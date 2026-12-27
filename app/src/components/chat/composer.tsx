@@ -1182,7 +1182,7 @@ function ComposerHeader({
               // outlined: `showInputBorder` is the field's own border. The
               // strongest tint of the stack, which fades from here up: the
               // caption grey would be too pale on it in light.
-              '-mb-4 rounded-t-xl bg-[linear-gradient(hsl(var(--foreground)/0.165),hsl(var(--foreground)/0.165))] px-3 pb-[1.375rem] pt-1.5 text-[11.5px] text-foreground/70',
+              '-mb-4 rounded-t-xl bg-[linear-gradient(hsl(var(--tray-veil-tone)/0.145),hsl(var(--tray-veil-tone)/0.145))] px-3 pb-[1.375rem] pt-1.5 text-[11.5px] text-foreground/70',
             ),
       )}>
         <div className="flex min-w-0 items-center gap-1.5">

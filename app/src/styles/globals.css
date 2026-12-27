@@ -72,6 +72,15 @@
        (`pr-[var(--timon-browser-w)]`) never end up with a missing value at
        the first paint. */
     --timon-browser-w: 0px;
+    /* Veil of the stack on the composer, and wash of an urgent header
+       (`.composer-stack`, below). The status colours are deep in light: the
+       same wash would weigh more there. */
+    --tray-veil-tone: 0 0% 100%;
+    --tray-wash: 0.2;
+  }
+  :root.light {
+    --tray-veil-tone: 0 0% 0%;
+    --tray-wash: 0.13;
   }
 
   * {
@@ -190,10 +199,14 @@
    * the top of the next one, which is painted over it: past the largest corner
    * of the scale (16px), so no rounded corner opens on the thread. The last
    * floor does the same under the composer's header tab. No floor has an
-   * outline: its fill alone tells it from the next, a veil of `--tray-tone`
+   * outline: its fill alone tells it from the next, a veil of `--tray-veil-tone`
    * over the page's opaque colour. The veil fades floor by floor from the
-   * header tab (16.5%, `composer.tsx`) to the top of the stack, where it still
-   * shows on the page. `--tray-strength` scales it for a tone that shows less.
+   * header tab (`composer.tsx`) to the top of the stack, where it still shows on
+   * the page. It is white or black, never the text colour nor a status: only the
+   * lightness moves, and every floor keeps the theme's own hue.
+   *
+   * Urgency is the header line's alone: `data-tray-urgency` lays a light wash of
+   * the status colour on it, which melts into the floor's fill.
    *
    * A floor never shows less than 2.25rem, the height of a folded card and
    * about the tab's: shorter than the room the stack keeps, it would stop above
@@ -211,14 +224,27 @@
     min-height: 2.25rem;
     flex-shrink: 0;
     border-radius: theme('borderRadius.xl') theme('borderRadius.xl') 0 0;
-    --tray-paint: hsl(var(--tray-tone, var(--foreground)) / calc(var(--tray-veil, 0.038) * var(--tray-strength, 1)));
+    --tray-paint: hsl(var(--tray-veil-tone) / var(--tray-veil, 0.035));
     background-color: hsl(var(--background));
     background-image: linear-gradient(var(--tray-paint), var(--tray-paint));
   }
-  .composer-stack > .composer-tray:nth-last-child(1) { --tray-veil: 0.135; }
-  .composer-stack > .composer-tray:nth-last-child(2) { --tray-veil: 0.105; }
-  .composer-stack > .composer-tray:nth-last-child(3) { --tray-veil: 0.08; }
-  .composer-stack > .composer-tray:nth-last-child(4) { --tray-veil: 0.057; }
+  .composer-stack > .composer-tray:nth-last-child(1) { --tray-veil: 0.12; }
+  .composer-stack > .composer-tray:nth-last-child(2) { --tray-veil: 0.095; }
+  .composer-stack > .composer-tray:nth-last-child(3) { --tray-veil: 0.073; }
+  .composer-stack > .composer-tray:nth-last-child(4) { --tray-veil: 0.053; }
+  .composer-stack > [data-tray-urgency='warning'] { --tray-urgency: var(--warning); }
+  .composer-stack > [data-tray-urgency='danger'] { --tray-urgency: var(--destructive); }
+  .composer-stack > [data-tray-urgency] {
+    background-image:
+      linear-gradient(
+        hsl(var(--tray-urgency) / var(--tray-wash)),
+        hsl(var(--tray-urgency) / calc(var(--tray-wash) * 0.4)) 50%,
+        hsl(var(--tray-urgency) / 0)
+      ),
+      linear-gradient(var(--tray-paint), var(--tray-paint));
+    background-repeat: no-repeat;
+    background-size: 100% 2.25rem, 100% 100%;
+  }
   .composer-stack > .composer-tray:not(:last-child),
   [data-composer-stack='docked'] .composer-stack > .composer-tray {
     min-height: 3.25rem;

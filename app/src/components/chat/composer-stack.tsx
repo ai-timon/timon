@@ -42,16 +42,13 @@ export function ComposerStack({ compact, wide, children }: { compact: boolean; w
 
 /**
  * The class of one floor of `ComposerStack`; its foot's padding is
- * `--tray-foot`. Never an outline: globals.css tells the floors apart by their
- * fill, which a floor tints with `--tray-tone`.
+ * `--tray-foot`. Never an outline, never a fill of its own: globals.css tells
+ * the floors apart by their lightness. A floor that needs the person says so on
+ * its header line, with `data-tray-urgency`.
  */
 export function composerTrayClass(): string {
   return 'composer-tray [--tray-foot:0.375rem]';
 }
 
-/**
- * A floor that waits or runs, in the warning's hue. The strength makes up for a
- * tone nearer the page than the text colour, so that the floor keeps its rank
- * in the stack's scale: more in light, where the gap is wider.
- */
-export const COMPOSER_TRAY_WARM = '[--tray-tone:var(--warning)] [--tray-strength:1.5] dark:[--tray-strength:1.3]';
+/** `data-tray-urgency`: a decision awaited or a limit met, or a failure. Absent otherwise. */
+export type TrayUrgency = 'warning' | 'danger';
