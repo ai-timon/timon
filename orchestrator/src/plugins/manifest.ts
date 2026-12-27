@@ -729,10 +729,10 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'speech:engine', // receives replies for synthesis
   'dictation:engine', // hears the user's voice and turns it into text, which may leave the window
   'forge:read', // a project's issues and pull requests, read with the project's GitHub account, private repositories included
-  'forge:issues:write',
-  'forge:reviews:write',
-  'forge:merge:write',
-  'forge:releases:write',
+  'forge:issues:write', // GitHub issue routes can also close pull requests
+  'forge:reviews:write', // approvals and dismissals affect merge eligibility
+  'forge:merge:write', // merges can change the protected target branch
+  'forge:releases:write', // publishing a release can create a tag
   'forge:propose', // puts a public comment, to be published under the project's GitHub account, before a person
   'http:public-images', // GETs any public host with no allowlist: the URL it asks for is seen by that host
   'google:use', // reads, and within its scopes writes, the mail, calendar and files of the Google accounts granted to it
@@ -1902,7 +1902,7 @@ export function readManifest(
   // `ctx.forge` is contract 19: a manifest written for an older one cannot know it.
   const write = manifest.permissions.find(permission => permission.startsWith('forge:') && permission.endsWith(':write'));
   if (write && manifest.apiVersion < FORGE_REQUEST_API_VERSION) {
-    return fail('manifest', `permission \`${write}\` needs \`apiVersion: 43\` or later`);
+    return fail('manifest', `permission \`${write}\` needs \`apiVersion: ${FORGE_REQUEST_API_VERSION}\` or later`);
   }
   const forge = manifest.permissions.find((permission) => permission === 'forge:read' || permission === 'forge:propose');
   if (forge && manifest.apiVersion < FORGE_API_VERSION) {

@@ -1989,7 +1989,7 @@ export function createPluginContext(
         let status = 'refused';
         let repo: string | null = null;
         try {
-          if (spec.manifest.apiVersion < FORGE_REQUEST_API_VERSION) throw new PluginForgeError('invalid', 'forge.request requires API 43');
+          if (spec.manifest.apiVersion < FORGE_REQUEST_API_VERSION) throw new PluginForgeError('invalid', `forge.request requires API ${FORGE_REQUEST_API_VERSION}`);
           if (!read && !pluginCallByPerson()) throw new PluginForgeError('forbidden');
           const permission = read ? 'forge:read' : writePermission(method, route);
           const result = await forge(permission).request(project, {
@@ -2002,15 +2002,20 @@ export function createPluginContext(
           throw error;
         } finally {
           if (!read) {
-            dbApi.insertAuditLog({
-              actor: `plugin:${id}`, userId: owner === `plugin:${id}` ? null : owner,
-              action: 'forge.request', target: repo, ip: null,
-              detail: JSON.stringify({
-                project: typeof project === 'string' ? project.slice(0, 128) : null, repo,
-                method: String(method).slice(0, 10),
-                path: route.slice(0, 8192), status,
-              }),
-            });
+            try {
+              dbApi.insertAuditLog({
+                actor: `plugin:${id}`, userId: owner === `plugin:${id}` ? null : owner,
+                action: 'forge.request', target: repo, ip: null,
+                detail: JSON.stringify({
+                  project: typeof project === 'string' ? project.slice(0, 128) : null, repo,
+                  method: String(method).slice(0, 10),
+                  path: route.slice(0, 8192), status,
+                }),
+              });
+            } catch {
+              // A misleading failure could prompt a duplicate GitHub write.
+              console.warn(prefix, 'Could not record the forge.request audit entry.');
+            }
           }
         }
       },

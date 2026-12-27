@@ -571,7 +571,7 @@ export type PluginContext = {
      * (`PluginForgeErrorCode`).
      */
     forge: {
-        /** API 43, forge:read. Use an empty path for the repository itself. */
+        /** API 43. Reads use forge:read. Writes need a person and the route's sensitive write permission. */
         request(project: string, input: PluginForgeRequest): Promise<PluginForgeResponse>;
         repository(project: string): Promise<PluginForgeRepository | undefined>;
         issues: {
