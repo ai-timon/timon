@@ -24,6 +24,8 @@
     "inherit": "Dziedzicz profil",
     "noAccess": "Brak dostępu do przeglądarki",
     "profileHint": "Jeden odizolowany profil. Ciasteczka i dostępy z innych profili nigdy nie są łączone.",
+    "generalProfile": "Agenci bez projektu",
+    "generalProfileHint": "Wspólny dla wszystkich twoich agentów, którzy nie należą do żadnego projektu. Logowania są zachowywane, a profil projektu nigdy nie jest tu używany.",
     "agentProfile": "Profil dla {agent}",
     "createProfile": "Utwórz odizolowany profil",
     "profileName": "Nazwa profilu",

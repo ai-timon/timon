@@ -781,6 +781,8 @@
   },
   "browserToggle": {
     "close": "ブラウザーを折りたたむ",
+    "closeFor": "{agent} のブラウザーを折りたたむ",
+    "openFor": "{agent} のブラウザーを開く",
     "open": "ブラウザーを開く"
   },
   "agentTrash": {

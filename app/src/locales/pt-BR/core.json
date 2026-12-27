@@ -781,6 +781,8 @@
   },
   "browserToggle": {
     "close": "Recolher o navegador",
+    "closeFor": "Recolher o navegador de {agent}",
+    "openFor": "Abrir o navegador de {agent}",
     "open": "Abrir o navegador"
   },
   "agentTrash": {

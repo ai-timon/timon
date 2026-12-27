@@ -42,6 +42,31 @@ for (const active of [true, false]) test(`the browser button and the desktop's l
     if (active) await waitUntil(React.act, () => document.querySelector('button') !== null, 'the browser button');
     else await React.act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     assert.equal(document.querySelectorAll('button').length, active ? 1 : 0);
+    // On the cockpit, the button is there for the agent of the card used last, once an island can host the browser.
+    const { announceIslandWorkspace, publishIslandTabs } = await import('@/lib/island-bus');
+    const { hideEmbeddedConversation, showEmbeddedConversation, touchEmbeddedConversation } = await import('@/lib/browser-panel-bus');
+    const shown: unknown[] = [];
+    const workspace = { open: (content: { params: unknown }) => { shown.push(content.params); return true; }, activate: () => {}, close: () => {} };
+    const withdraw = announceIslandWorkspace(workspace);
+    await React.act(async () => {
+      publishIslandTabs(workspace, [], false);
+      root.render(React.createElement(PathnameContext.Provider, { value: '/' },
+        React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams() },
+          React.createElement(BrowserToggle), React.createElement(NativeBrowserPanel))));
+    });
+    assert.equal(document.querySelectorAll('button').length, 0, 'no conversation on the page, no button');
+    await React.act(async () => {
+      showEmbeddedConversation('card-1', { agent: 'ada', missionId: null });
+      showEmbeddedConversation('card-2', { agent: 'grace', missionId: null });
+      touchEmbeddedConversation('card-1');
+    });
+    if (active) {
+      const button = document.querySelector('button')!;
+      assert.equal(button.title, 'Open ada\'s browser');
+      await React.act(async () => button.click());
+      assert.deepEqual(shown, [{ agent: 'ada', display: 'auto' }]);
+    } else assert.equal(document.querySelectorAll('button').length, 0);
+    await React.act(async () => { hideEmbeddedConversation('card-1'); hideEmbeddedConversation('card-2'); withdraw(); });
     if (!active) {
       openUrl!('https://example.test/');
       assert.deepEqual(opened, ['https://example.test/']);

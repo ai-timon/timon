@@ -781,6 +781,8 @@
   },
   "browserToggle": {
     "close": "Browser inklappen",
+    "closeFor": "Browser van {agent} inklappen",
+    "openFor": "Browser van {agent} openen",
     "open": "Browser openen"
   },
   "agentTrash": {

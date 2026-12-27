@@ -24,6 +24,8 @@
     "inherit": "Inherit profile",
     "noAccess": "No browser access",
     "profileHint": "One isolated profile. Cookies and access from other profiles are never merged.",
+    "generalProfile": "Agents without a project",
+    "generalProfileHint": "Shared by all your agents that belong to no project. Its sign-ins are kept, and no project's profile is ever used here.",
     "agentProfile": "Profile for {agent}",
     "createProfile": "Create an isolated profile",
     "profileName": "Profile name",

@@ -4,6 +4,7 @@
       "profile": "ブラウザープロファイル",
       "inherit": "プロファイルを継承",
       "noAccess": "ブラウザーへのアクセスなし",
+      "generalProfile": "プロジェクトのないエージェント",
       "profileHint": "独立したプロファイルです。他のプロファイルの Cookie やアクセス権が統合されることはありません。"
     },
     "annotations": {

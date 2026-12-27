@@ -828,6 +828,8 @@
   },
   "browserToggle": {
     "close": "Replier le navigateur",
+    "closeFor": "Replier le navigateur de {agent}",
+    "openFor": "Ouvrir le navigateur de {agent}",
     "open": "Ouvrir le navigateur"
   },
   "agentTrash": {
