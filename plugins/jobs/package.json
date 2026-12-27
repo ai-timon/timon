@@ -5,22 +5,32 @@
   "private": true,
   "type": "module",
   "main": "lib/index.js",
-  "exports": { ".": "./lib/index.js" },
+  "exports": { ".": "./lib/index.js", "./client": "./lib/client.js" },
   "files": ["lib", "icon.svg", "README.md", "NOTICE"],
   "scripts": {
     "build": "node ../../scripts/build-package.mjs .",
-    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
   },
   "timon": {
     "id": "jobs",
     "apiVersion": 40,
     "categories": ["development"],
-    "kind": ["behavior"],
-    "label": "Jobs",
-    "description": "Follow a request across projects, see what finished and find decisions waiting for you.",
+    "kind": ["behavior", "widget"],
+    "label": "Chantiers",
+    "description": "Follow your ongoing goals across projects: their progress, the next step and what waits for you.",
     "author": "Timon",
     "icon": "icon.svg",
-    "permissions": ["missions:read", "kanban:read", "questions:read", "approvals:read", "mcp-servers:write"],
+    "permissions": ["missions:read", "kanban:read", "questions:read", "approvals:read", "todos:read", "mcp-servers:write", "storage:sql", "settings", "realtime:publish"],
+    "migrations": "lib/migrations",
+    "settings": [
+      { "key": "activeLimit", "type": "number", "label": "Active workstreams before a warning", "default": 5 }
+    ],
+    "system": ["kit"],
+    "client": {
+      "slots": ["cockpit.widget"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
     "license": { "required": false }
   }
 }

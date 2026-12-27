@@ -1,0 +1,230 @@
+/** The workstreams of the distributed Jobs package, through the host's HTTP router. */
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import { test } from 'node:test';
+import express from 'express';
+import { Context } from '@deepseek-ai/cordis';
+import { createTestAccount, grantTestPermissions } from '../../tests/helpers/accounts.js';
+import { bus, type BusEvent } from '../bus.js';
+import { db, dbApi } from '../db.js';
+import { createHttpPlugin } from '../kernel/http-service.js';
+import { createBodyParser } from '../kernel/body-parser.js';
+import { PLUGINS_DIR } from '../paths.js';
+import { resolveMasterKey } from '../secrets/key.js';
+import type { RequestAuth } from '../users/identity.js';
+import { daemonHost } from './context.js';
+import { PluginLoader } from './loader.js';
+import { resolveBuiltins } from './builtin.js';
+
+resolveMasterKey({ keyring: null });
+
+function account(name: string, reads = ['missions:read', 'kanban:read']) {
+  const user = createTestAccount(dbApi, { email: name + '@example.test', name, passwordHash: 'unused' });
+  grantTestPermissions(dbApi, user.id, ['plugin:jobs', ...reads]);
+  return user.id;
+}
+const ada = account('ada');
+const bob = account('bob');
+const limited = account('limited', ['missions:read']);
+
+function mission(title: string, owner = ada) {
+  const id = randomUUID();
+  dbApi.createMission(id, 'pilot', 'Private prompt', undefined, owner);
+  db.prepare('UPDATE missions SET title = ? WHERE id = ?').run(title, id);
+  return id;
+}
+function task(title: string, creatorMissionId?: string, owner = ada) {
+  const id = randomUUID();
+  dbApi.createTask(id, title, 'coder', { ownerUserId: owner, project: 'web', creatorMissionId });
+  return id;
+}
+
+const root = new Context();
+const app = express();
+app.use((req, _res, next) => {
+  const user = dbApi.getUserById(String(req.headers['x-test-user'] ?? ''));
+  const missionId = req.headers['x-test-mission'];
+  if (user) {
+    req.auth = (typeof missionId === 'string'
+      ? { kind: 'api-token', user, isSuperadmin: false, missionId } : { kind: 'session', user, isSuperadmin: false }) as RequestAuth;
+  }
+  next();
+});
+app.use(createBodyParser());
+await root.plugin(createHttpPlugin(app));
+const loader = new PluginLoader(root, {
+  dir: PLUGINS_DIR, host: daemonHost(root), publicKeys: [],
+  builtins: () => resolveBuiltins({ release: null }).filter(b => b.pkg === '@timon-ai/plugin-jobs'),
+  plugins: () => ({ jobs: true }),
+});
+const [record] = await loader.update();
+assert.equal(record?.state, 'active', record?.reason ?? undefined);
+const server = app.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/plugins/jobs/workstreams`;
+test.after(async () => {
+  await new Promise(resolve => server.close(resolve));
+  await loader.dispose();
+  await root.fiber.dispose();
+});
+
+type Caller = { user?: string | null; mission?: string };
+function request(path: string, body?: unknown, { user = ada, mission: missionId }: Caller = {}) {
+  return fetch(base + path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...(user ? { 'x-test-user': user } : {}), ...(missionId ? { 'x-test-mission': missionId } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+type Detail = {
+  id: string; title: string; state: string; rank: number; closedAt: number | null; deliveryNote: string | null;
+  progress: { percent: number; validated: number; total: number; readyMilestoneIds: string[] };
+  activity: {
+    state: string; running: { tasks: number; missions: number }; lastMovementAt: number | null;
+    waitingFor: { kind: string; at: number }[]; blockers: { reason: string | null }[];
+  };
+  milestones: { id: string; title: string; validatedAt: number | null; proof: string | null }[];
+  work: { title: string; state: string; link: { milestoneId: string | null } }[];
+};
+type Saved = { workstream: Detail; warning: { count: number; limit: number } | null };
+type Overview = { workstreams: Detail[]; active: { count: number; limit: number }; unlinked: { id: string }[] };
+async function ok<T>(answer: Promise<Response>): Promise<T> {
+  const res = await answer;
+  assert.equal(res.status, 200, await res.clone().text());
+  return await res.json() as T;
+}
+async function refused(answer: Promise<Response>, status: number, code: string) {
+  const res = await answer;
+  assert.equal(res.status, status);
+  assert.equal((await res.json() as { code: string }).code, code);
+}
+const create = async (input: object = {}, caller?: Caller) =>
+  (await ok<Saved>(request('', { title: 'Ship', doneWhen: 'It is online', ...input }, caller))).workstream;
+
+test('every route refuses anonymous and underprivileged requests', async () => {
+  const { id } = await create();
+  for (const [path, body] of [
+    ['', undefined], ['/' + id, undefined], ['', { id, title: 'Taken' }],
+    ['/links', { workstreamId: id, kind: 'pull_request', ref: 'https://example.test/1' }], [`/${id}/delivery`, { confirm: true }],
+  ] as const) {
+    assert.equal((await request(path, body, { user: null })).status, 401);
+    assert.equal((await request(path, body, { user: limited })).status, 403);
+  }
+});
+
+test('another account neither reads nor writes a workstream', async () => {
+  const { id } = await create({ delivery: 'Online' });
+  for (const [path, body] of [
+    ['/' + id, undefined], ['', { id, title: 'Taken' }],
+    ['/links', { workstreamId: id, kind: 'pull_request', ref: 'https://example.test/1' }], [`/${id}/delivery`, { confirm: true }],
+  ] as const) await refused(request(path, body, { user: bob }), 404, 'not_found');
+  assert.deepEqual((await ok<Overview>(request('', undefined, { user: bob }))).workstreams, []);
+  assert.equal((await ok<Detail>(request('/' + id))).title, 'Ship');
+});
+
+test('an agent proposes a delivery, only a person confirms it', async () => {
+  const agent = { mission: mission('Pilot') };
+  const { id } = await create({ state: 'active' }, agent);
+  await refused(request(`/${id}/delivery`, { confirm: true }), 409, 'conflict');
+  await refused(request('', { id, state: 'delivered' }, agent), 400, 'invalid');
+  assert.equal((await ok<Saved>(request('', { id, delivery: 'Online' }, agent))).workstream.state, 'active');
+  await refused(request(`/${id}/delivery`, { confirm: true }, agent), 403, 'forbidden');
+  const delivered = await ok<Detail>(request(`/${id}/delivery`, { confirm: true }));
+  assert.equal(delivered.state, 'delivered');
+  assert.equal(delivered.deliveryNote, 'Online');
+  assert.ok(delivered.closedAt);
+  await refused(request('', { id, state: 'active' }, agent), 403, 'forbidden');
+  const reopened = (await ok<Saved>(request('', { id, state: 'active' }))).workstream;
+  assert.deepEqual([reopened.closedAt, reopened.deliveryNote], [null, null]);
+});
+
+test('milestones count by weight, and a proof validates them', async () => {
+  const made = await create({ milestones: [{ title: 'Data', weight: 3 }, { title: 'Screen' }, { title: 'Docs', weight: 2 }] });
+  const [data, screen] = made.milestones;
+  assert.deepEqual(made.milestones.map(m => m.title), ['Data', 'Screen', 'Docs']);
+  assert.deepEqual(made.progress, { percent: 0, validated: 0, total: 3, readyMilestoneIds: [] });
+  const half = (await ok<Saved>(request('', { id: made.id, milestones: [{ id: data!.id, proof: 'Merged' }] }))).workstream;
+  assert.deepEqual([half.progress.percent, half.progress.validated, half.progress.total], [50, 1, 3]);
+  const undone = (await ok<Saved>(request('', { id: made.id, milestones: [{ id: data!.id, proof: null }, { id: screen!.id, remove: true }] }))).workstream;
+  assert.equal(undone.milestones[0]!.validatedAt, null);
+  assert.deepEqual([undone.progress.percent, undone.progress.total], [0, 2]);
+  const other = await create();
+  await refused(request('', { id: other.id, title: 'Changed', milestones: [{ id: data!.id, proof: 'Merged' }] }), 404, 'not_found');
+  // Everything or nothing: the title of the refused write is not kept either.
+  assert.equal((await ok<Detail>(request('/' + other.id))).title, 'Ship');
+});
+
+test('a link to one task follows that task, not the rest of the conversation', async () => {
+  const pilot = mission('Pilot');
+  const [card, other] = [task('Build', pilot), task('Something else', pilot)];
+  const made = await create({ milestones: [{ title: 'Built' }] });
+  const milestoneId = made.milestones[0]!.id;
+  const link = { workstreamId: made.id, kind: 'task', ref: card };
+  await refused(request('/links', { ...link, milestoneId: (await create({ milestones: [{ title: 'Elsewhere' }] })).milestones[0]!.id }), 404, 'not_found');
+  assert.equal((await ok<Detail>(request('/links', { ...link, milestoneId }))).activity.state, 'working');
+
+  dbApi.updateTaskStatus(card, 'BLOCKED', { blockedReason: 'Missing domain' });
+  const blocked = await ok<Detail>(request('/' + made.id));
+  assert.equal(blocked.activity.state, 'blocked');
+  assert.equal(blocked.activity.blockers[0]?.reason, 'Missing domain');
+
+  dbApi.updateTaskStatus(card, 'DONE', { doneComment: 'Delivered' });
+  dbApi.updateTaskStatus(other, 'BLOCKED', { blockedReason: 'Unrelated' });
+  const done = await ok<Detail>(request('/' + made.id));
+  assert.equal(done.work[0]?.state, 'done');
+  assert.equal(done.activity.state, 'idle');
+  assert.ok(done.activity.lastMovementAt);
+  assert.deepEqual(done.progress, { percent: 0, validated: 0, total: 1, readyMilestoneIds: [milestoneId] });
+
+  dbApi.createChainApproval({ id: randomUUID(), rootTaskId: card, taskId: card, stepId: 'deploy', iteration: 1 });
+  const waiting = await ok<Detail>(request('/' + made.id));
+  assert.equal(waiting.activity.state, 'waiting');
+  assert.equal(waiting.activity.waitingFor[0]?.kind, 'step');
+  assert.ok(waiting.activity.waitingFor[0]!.at > 0);
+});
+
+test('only work the account can see is linked, and work that is gone can be unlinked', async () => {
+  const { id } = await create();
+  const hidden = task('Hidden', undefined, bob);
+  await refused(request('/links', { workstreamId: id, kind: 'task', ref: hidden }), 404, 'not_found');
+  await refused(request('/links', { workstreamId: id, kind: 'todo', ref: '999999' }), 404, 'not_found');
+  const card = task('Short-lived');
+  const link = { workstreamId: id, kind: 'task', ref: card, label: 'Kept name' };
+  await ok(request('/links', link));
+  db.prepare('DELETE FROM tasks WHERE id = ?').run(card);
+  const gone = await ok<Detail>(request('/' + id));
+  assert.deepEqual([gone.work[0]?.title, gone.work[0]?.state], ['Kept name', 'unknown']);
+  assert.deepEqual((await ok<Detail>(request('/links', { ...link, remove: true }))).work, []);
+  await refused(request('/links', { ...link, remove: true }), 404, 'not_found');
+});
+
+test('the list keeps unlinked work apart, warns over the limit and tells the owner', async () => {
+  const events: unknown[] = [];
+  const hear = (event: BusEvent) => { if (event.kind === 'plugin_realtime') events.push([event.topic, event.ownerUserId]); };
+  bus.on('event', hear);
+  const owner = { user: account('eve') };
+  const linked = task('Linked', undefined, owner.user);
+  const loose = task('Loose', undefined, owner.user);
+  const first = await create({ state: 'active' }, owner);
+  await ok(request('/links', { workstreamId: first.id, kind: 'task', ref: linked }, owner));
+  bus.off('event', hear);
+  assert.deepEqual(events, [['workstream.changed', owner.user], ['workstream.changed', owner.user]]);
+  let overview = await ok<Overview>(request('', undefined, owner));
+  assert.deepEqual(overview.unlinked.map(work => work.id), ['task:' + loose]);
+
+  for (let n = 0; n < 4; n++) await create({ state: 'active' }, owner);
+  const sixth = await ok<Saved>(request('', { title: 'One more', doneWhen: 'Done', state: 'active' }, owner));
+  assert.deepEqual([sixth.warning?.count, sixth.warning?.limit], [6, 5]);
+  await create({ title: 'Later' }, owner);
+  overview = await ok<Overview>(request('?states=active', undefined, owner));
+  assert.deepEqual([overview.workstreams.length, overview.active.count], [6, 6]);
+  assert.equal((await ok<Overview>(request('?states=queued&states=active', undefined, owner))).workstreams[0]?.title, 'Later');
+  await refused(request('?states=lost', undefined, owner), 400, 'invalid');
+});
