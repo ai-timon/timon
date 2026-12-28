@@ -1,12 +1,15 @@
 import type { Config } from 'tailwindcss';
 import animate from 'tailwindcss-animate';
 import plugin from 'tailwindcss/plugin';
+import { kitPreset } from './src/components/kit/tailwind-preset';
 
 /** A theme token with a fallback, both of them and the opacity overridable. */
 const tintable = (token: string, fallback: string): string =>
   `hsl(var(${token}, var(${fallback})) / var(${token}-alpha, <alpha-value>))`;
 
 const config: Config = {
+  // The component library's utilities, all named `*-kit-*` (components/kit/README.md).
+  presets: [kitPreset],
   darkMode: 'class',
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
