@@ -16,7 +16,8 @@ import { paidTestLicense } from '../../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { linkDirectory } from '../../../tests/helpers/symlinks.js';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -71,7 +72,7 @@ const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'plugi
 const PLUGINS = mkdtempSync(join(tmpdir(), 'timon-dev-mode-plugins-'));
 const dest = join(PLUGINS, 'node_modules', '@fixtures', 'plugin-ok');
 mkdirSync(dirname(dest), { recursive: true });
-symlinkSync(FIXTURE, dest, 'dir');
+linkDirectory(FIXTURE, dest);
 writeFileSync(join(PLUGINS, 'package.json'), JSON.stringify({ name: 'timon-plugins', private: true, dependencies: { '@fixtures/plugin-ok': 'file:fixture' } }));
 const loader = new PluginLoader(ctx, {
   dir: PLUGINS,

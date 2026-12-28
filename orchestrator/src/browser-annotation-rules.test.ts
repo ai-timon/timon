@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { linkFileOrSkip } from '../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as daemon from './browser-annotation-rules.js';
@@ -101,13 +102,12 @@ test('page text goes to an agent for a development origin only', () => {
   }
 });
 
-test('a source path is kept only inside the cwd, existing, without `..`', () => {
+test('a source path is kept only inside the cwd, existing, without `..`', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'ann-src-'));
   const cwd = join(root, 'project');
   mkdirSync(join(cwd, 'src'), { recursive: true });
   writeFileSync(join(cwd, 'src', 'App.tsx'), 'export {}');
   writeFileSync(join(root, 'outside.ts'), 'secret');
-  symlinkSync(join(root, 'outside.ts'), join(cwd, 'src', 'link.ts'));
   assert.equal(daemon.missionSourcePath(join(cwd, 'src', 'App.tsx'), cwd), 'src/App.tsx');
   assert.equal(daemon.missionSourcePath('src/App.tsx', cwd), 'src/App.tsx');
   // A dev server's served pathname, rooted at the project.
@@ -115,11 +115,14 @@ test('a source path is kept only inside the cwd, existing, without `..`', () => 
   assert.equal(daemon.missionSourcePath('src/../src/App.tsx', cwd), null);
   assert.equal(daemon.missionSourcePath('../outside.ts', cwd), null);
   assert.equal(daemon.missionSourcePath(join(root, 'outside.ts'), cwd), null);
-  assert.equal(daemon.missionSourcePath('src/link.ts', cwd), null, 'a symlink out of the cwd');
   assert.equal(daemon.missionSourcePath('src/Missing.tsx', cwd), null);
   assert.equal(daemon.missionSourcePath('src', cwd), null, 'a directory is not a file');
   assert.equal(daemon.missionSourcePath('~/.timon/timon.db', cwd), null);
   assert.equal(daemon.missionSourcePath('src/App.tsx', null), null);
+  await t.test('a file symlink out of the cwd is refused', (st) => {
+    if (!linkFileOrSkip(st, join(root, 'outside.ts'), join(cwd, 'src', 'link.ts'))) return;
+    assert.equal(daemon.missionSourcePath('src/link.ts', cwd), null, 'a symlink out of the cwd');
+  });
 });
 
 test('the comment keeps its lines and loses control characters', () => {

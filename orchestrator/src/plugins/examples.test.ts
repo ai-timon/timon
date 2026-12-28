@@ -14,7 +14,8 @@ import '../test-home.js';
 import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { linkDirectoryIfMissing } from '../../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,7 +81,7 @@ test('plugin-quota-monitor: keeps the last measure when a probe fails', async ()
 function installExample(root: string, folder: string, pkgName: string): void {
   const dest = join(root, 'node_modules', pkgName);
   mkdirSync(dirname(dest), { recursive: true });
-  try { symlinkSync(join(EXAMPLES, folder), dest, 'dir'); } catch { /* already linked */ }
+  linkDirectoryIfMissing(join(EXAMPLES, folder), dest);
   writeFileSync(
     join(root, 'package.json'),
     JSON.stringify({ name: 'timon-plugins', private: true, dependencies: { [pkgName]: 'file:example' } }, null, 2),

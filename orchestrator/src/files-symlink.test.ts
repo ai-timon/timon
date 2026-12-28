@@ -1,7 +1,8 @@
 /** A symlink inside an agent's folder never carries a write out of it, nor into `.git` under another name. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { linkDirectory } from '../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -19,35 +20,27 @@ mkdirSync(join(work, 'real'));
 writeFileSync(join(work, 'real', 'kept.txt'), 'kept');
 mkdirSync(join(work, 'docs'));
 
-// Creating a directory symlink needs a privilege on Windows (or developer
-// mode): where it is refused, there is nothing these tests can set up.
-let canLink = true;
-try {
-  symlinkSync(outside, join(work, 'link'), 'dir');
-  symlinkSync(join(work, '.git'), join(work, 'alias'), 'dir');
-  symlinkSync(join(work, 'real'), join(work, 'inner'), 'dir');
-  symlinkSync(join(outside, 'gone'), join(work, 'dangling'), 'file');
-} catch {
-  canLink = false;
-}
-const skip = canLink ? false : 'symlinks need a privilege on this machine';
+linkDirectory(outside, join(work, 'link'));
+linkDirectory(join(work, '.git'), join(work, 'alias'));
+linkDirectory(join(work, 'real'), join(work, 'inner'));
+linkDirectory(join(outside, 'gone'), join(work, 'dangling'));
 
 const gitConfig = () => readFileSync(join(work, '.git', 'config'), 'utf8');
 
-test('a write or a mkdir through a link to outside is refused, nothing created there', { skip }, () => {
+test('a write or a mkdir through a link to outside is refused, nothing created there', () => {
   assert.throws(() => files.writeAgentFile('a', 'link/new.txt', 'x'), /escapes/);
   assert.throws(() => files.writeAgentFile('a', 'link/sub/new.txt', 'x'), /escapes/);
   assert.throws(() => files.mkdirAgentPath('a', 'link/newdir'), /escapes/);
   assert.deepEqual(readdirSync(outside), []);
 });
 
-test('a write through a broken link is refused, its target never created', { skip }, () => {
+test('a write through a broken link is refused, its target never created', () => {
   assert.throws(() => files.writeAgentFile('a', 'dangling', 'x'), /escapes/);
   assert.throws(() => files.writeAgentFile('a', 'dangling/new.txt', 'x'), /escapes/);
   assert.equal(existsSync(join(outside, 'gone')), false);
 });
 
-test('an alias of .git is refused like .git itself', { skip }, () => {
+test('an alias of .git is refused like .git itself', () => {
   assert.throws(() => files.writeAgentFile('a', 'alias/config', '[core]\n\tfsmonitor = evil\n'), /refused/);
   assert.throws(() => files.writeAgentFile('a', 'alias/hooks/x', 'x'), /refused/);
   assert.throws(() => files.mkdirAgentPath('a', 'alias/newdir'), /refused/);
@@ -68,7 +61,7 @@ test('.git itself cannot be deleted, written or renamed into', () => {
   assert.ok(existsSync(join(work, '.git', 'config')));
 });
 
-test('a link to an ordinary folder inside stays usable', { skip }, () => {
+test('a link to an ordinary folder inside stays usable', () => {
   const r = files.writeAgentFile('a', 'inner/new.txt', 'hello');
   assert.equal(r.path, 'real/new.txt');
   assert.equal(readFileSync(join(work, 'real', 'new.txt'), 'utf8'), 'hello');
@@ -76,7 +69,7 @@ test('a link to an ordinary folder inside stays usable', { skip }, () => {
   assert.ok(lstatSync(join(work, 'real', 'made', 'deep')).isDirectory());
 });
 
-test('moving a link moves the link itself', { skip }, () => {
+test('moving a link moves the link itself', () => {
   assert.deepEqual(files.moveAgentPath('a', 'inner', 'docs'), { kind: 'moved', from: 'inner', path: 'docs/inner' });
   assert.ok(lstatSync(join(work, 'docs', 'inner')).isSymbolicLink());
   assert.equal(readFileSync(join(work, 'real', 'kept.txt'), 'utf8'), 'kept');
@@ -84,7 +77,7 @@ test('moving a link moves the link itself', { skip }, () => {
   assert.ok(lstatSync(join(work, 'docs', 'inner2')).isSymbolicLink());
 });
 
-test('deleting a link removes the link, never the folder it points to', { skip }, () => {
+test('deleting a link removes the link, never the folder it points to', () => {
   files.deleteAgentPath('a', 'docs/inner2');
   assert.equal(lstatSync(join(work, 'docs', 'inner2'), { throwIfNoEntry: false }), undefined);
   assert.equal(readFileSync(join(work, 'real', 'kept.txt'), 'utf8'), 'kept');

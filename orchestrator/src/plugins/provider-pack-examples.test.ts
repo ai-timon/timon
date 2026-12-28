@@ -8,7 +8,8 @@ import '../test-home.js';
 import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { linkDirectory } from '../../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,7 +56,7 @@ test('plugin-provider-openrouter: fixed Responses endpoint, live catalogue, key 
   const dir = mkdtempSync(join(tmpdir(), 'timon-openrouter-pack-'));
   const dest = join(dir, 'node_modules', pkg.name);
   mkdirSync(dirname(dest), { recursive: true });
-  symlinkSync(join(EXAMPLES, 'plugin-provider-openrouter'), dest, 'dir');
+  linkDirectory(join(EXAMPLES, 'plugin-provider-openrouter'), dest);
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ private: true, dependencies: { [pkg.name]: 'file:example' } }));
   const ctx = new Context();
   const loader = new PluginLoader(ctx, { dir, host: daemonHost(ctx), plugins: () => ({}), allowUnsigned: () => true });

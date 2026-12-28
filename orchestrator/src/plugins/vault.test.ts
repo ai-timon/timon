@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { linkDirectory, linkFileOrSkip } from '../../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
@@ -153,18 +154,21 @@ test('custom exclusions: a folder name at any depth and a path from the root', (
   assert.equal(root.isExcluded('archive.md', ['archive']), false);
 });
 
-test('a symbolic link out of the vault is not read, in the graph or as a note', () => {
+test('a symbolic link out of the vault is not read, in the graph or as a note', async (t) => {
   const secret = makeVault('secret', { 'private.md': '# secret' });
   const dir = makeVault('linked', { 'ok.md': '# ok' });
-  symlinkSync(join(secret, 'private.md'), join(dir, 'escape.md'));
-  symlinkSync(secret, join(dir, 'folder'));
+  linkDirectory(secret, join(dir, 'folder'));
   const out = root.addVault({ path: dir });
   assert.ok(out.ok);
   const id = out.ok ? out.vault.id : '';
   assert.deepEqual(getVaultGraph(id).nodes.map((n) => n.id), ['ok']);
-  assert.equal(getVaultNote('escape', id), null);
   assert.equal(getVaultNote('folder/private', id), null);
   assert.equal(getVaultNote('../../etc/passwd', id), null);
+  await t.test('file symlink out of the vault is not read', (st) => {
+    if (!linkFileOrSkip(st, join(secret, 'private.md'), join(dir, 'escape.md'))) return;
+    assert.deepEqual(getVaultGraph(id).nodes.map((n) => n.id), ['ok']);
+    assert.equal(getVaultNote('escape', id), null);
+  });
 });
 
 test('removing a vault, including the legacy one', () => {

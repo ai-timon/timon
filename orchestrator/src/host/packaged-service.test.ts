@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, open, writeFile, readFile, rm, symlink, stat } from 'node:fs/promises';
+import { mkdtemp, mkdir, open, writeFile, readFile, rm, stat } from 'node:fs/promises';
+import { linkDirectory } from '../../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { spawn, execFile } from 'node:child_process';
@@ -178,7 +179,7 @@ test('the packaged unit backs off its restarts; the legacy template it repairs k
 test('runtime staging omits links to the live tree without following them', async () => {
   const f = await fixture();
   try {
-    await symlink(f.root, join(f.installDir, 'node_modules'));
+    linkDirectory(f.root, join(f.installDir, 'node_modules'));
     await stagePackagedRuntime(f.home, f.executable, f.installDir);
     await assert.rejects(stat(join(runtimeReleaseDir(f.home), 'resources', 'orchestrator', 'node_modules')), { code: 'ENOENT' });
     assert.ok(await stat(f.root));
