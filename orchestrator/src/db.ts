@@ -11243,6 +11243,12 @@ export const dbApi = {
     const now = Date.now();
     db.transaction(() => { for (const id of ids) stmt.run(now, id); })();
   },
+  /** Hand still-pending work returns to the agent whose mission they belong to,
+   *  for it to continue that mission in another one (`wake.ts`). */
+  readdressPendingMessages(ids: readonly string[], toAgent: string): void {
+    const stmt = db.prepare(`UPDATE agent_messages SET to_agent = ? WHERE id = ? AND status = 'pending'`);
+    db.transaction(() => { for (const id of ids) stmt.run(toAgent, id); })();
+  },
   /** Take these still-pending messages out of delivery for good (recipient gone,
    *  or delivery abandoned after repeated failures). They stay listable as
    *  `expired`. Returns how many were pending. */

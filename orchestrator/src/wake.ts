@@ -43,7 +43,9 @@ import { composePrompt } from './prompt-presentation.js';
  *   (`notifyParentOnComplete`) — nobody was reading it.
  *   Spawning a fresh wake mission remains the fallback: messages without
  *   `to_mission`, target mission without a resumable session, or target busy
- *   for too long (see MAX_ROUTE_DEFERRALS).
+ *   for too long (see MAX_ROUTE_DEFERRALS). The user can also set a context
+ *   size above which a return opens a mission that continues the owner instead
+ *   of resuming it (`wake-handover.ts`, off by default).
  *
  * Hard guards:
  *   - Single-flight: a wake mission already in flight for this agent blocks
@@ -98,7 +100,10 @@ import {
   switchMissionBackend,
   taskWorktreeReclaimed,
   loadConfig,
+  parseExtraSkills,
+  type SpawnOptions,
 } from './agent.js';
+import { storedPreambleMode } from './preamble-mode.js';
 import { CwdUnusableError } from './cwd-check.js';
 import { discardLegacyWorkflowReturns, reconcileMissionReturns, recordTaskRestart, reportTurnEnd } from './mission-return.js';
 import { nameDelegatedMission } from './mission-title-delegated.js';
@@ -124,6 +129,7 @@ import { taskDepsGate } from './task-deps-gate.js';
 import { integrationTargetLabel, usesIntegrationBranch } from './git-integration.js';
 import { pluginActivity, type PluginActivity } from './plugins/plugin-activity.js';
 import { isPluginOwner, PLUGIN_OWNER_PREFIX } from './users/api-tokens.js';
+import { aboveReturnLimit, continuationOf, handoverNote, outgrewReturns } from './wake-handover.js';
 
 /** Aggregation window before a wake — absorbs bursts of task completions.
  *  Short (1 s) to keep the SLA "every inbox processed within a minute" while
@@ -499,6 +505,12 @@ function isPinnedExchange(msg: AgentMessageRow): boolean {
 }
 
 function ownerMissionOf(msg: AgentMessageRow, agent: string): string | null {
+  const owner = namedOwnerOf(msg, agent);
+  // An owner that outgrew the limit for returns has handed its work over.
+  return owner && isWorkReturn(msg) ? continuationOf(owner) : owner;
+}
+
+function namedOwnerOf(msg: AgentMessageRow, agent: string): string | null {
   if (msg.kind === 'request' && !msg.to_mission) {
     const previous = latestRequestMission(agent, msg.owner_user_id);
     if (previous && isRunning(previous)) return previous;
@@ -629,8 +641,12 @@ function sameAgent(a: string | null | undefined, b: string | null | undefined): 
  * it diverge — that is no longer orchestration. After the remap, later returns
  * of the series all land in that same mission, which is resurrected in place
  * as needed (`respawnWithResume`).
+ *
+ * `continued`: the mission the new one continues. It gives the helm up although
+ * it could be resumed. Its pending messages stay its own: an exact reply among
+ * them must still reach the conversation that asked.
  */
-function adoptSeries(messages: AgentMessageRow[], agent: string, newMissionId: string): void {
+function adoptSeries(messages: AgentMessageRow[], agent: string, newMissionId: string, continued: string | null): void {
   const seen = new Set<string>();
   for (const msg of messages) {
     // Only a work return hands over a series. A wake spawned to answer a
@@ -641,6 +657,14 @@ function adoptSeries(messages: AgentMessageRow[], agent: string, newMissionId: s
     const s = workSeriesOf(msg, agent);
     if (!s || seen.has(s.seriesId) || s.pilotMissionId === newMissionId) continue;
     seen.add(s.seriesId);
+    if (continued && dbApi.seriesPilotMission(s.seriesId) === continued) {
+      const moved = dbApi.remapSeriesOrchestratorMission(s.seriesId, null, newMissionId);
+      console.log(
+        `[wake] series ${s.seriesId.slice(0, 8)} handed over by mission ${continued.slice(0, 8)} ` +
+        `to ${newMissionId.slice(0, 8)} (${moved} task(s) repointed)`,
+      );
+      continue;
+    }
     // The outgoing pilot keeps the helm if it can still be resumed in place:
     // it is the one that has the project's plan in its head. Without this refusal, a single
     // mis-routed message was enough to transfer an entire series to a wake
@@ -689,19 +713,22 @@ function worktreeGoneForGood(missionId: string): boolean {
   return Boolean(cwd) && !existsSync(cwd!) && taskWorktreeReclaimed(missionId, cwd!);
 }
 
+/** Returns whose owner mission outgrew the limit: a new one continues it. */
+type Handover = { from: MissionRow; msgs: AgentMessageRow[] };
+
 /**
  * Deliver the messages into the mission that is waiting for them (`to_mission`).
  *
- * Returns the UNDELIVERED messages: those with no owner mission, and those
- * whose target could not be reached (no session to resume, spawn error).
- * The caller handles them on the historical path. Merely DEFERRED messages
- * (busy mission) are in neither list: they stay `pending` and the recurring
- * sweep presents them again.
+ * Returns the UNDELIVERED messages. `unrouted`: those with no owner mission, and
+ * those whose target could not be reached (no session to resume, spawn error);
+ * the caller handles them on the historical path. `handovers`: those whose owner
+ * must not be resumed. Merely DEFERRED messages (busy mission) are in neither
+ * list: they stay `pending` and the recurring sweep presents them again.
  */
 async function routeToOwnerMissions(
   agent: string,
   messages: AgentMessageRow[],
-): Promise<AgentMessageRow[]> {
+): Promise<{ unrouted: AgentMessageRow[]; handovers: Handover[] }> {
   // Backend whose session does not survive the process: NO routing by
   // mission. Resuming it would crash the turn ASYNCHRONOUSLY, after
   // sendToAgent/respawnWithResume returned true and the messages were marked
@@ -720,6 +747,7 @@ async function routeToOwnerMissions(
   catch { resumable = false; } // unreadable config → historical path
 
   const unrouted: AgentMessageRow[] = [];
+  const handovers: Handover[] = [];
   const byMission = new Map<string, AgentMessageRow[]>();
   for (const msg of messages) {
     const owner = ownerMissionOf(msg, agent);
@@ -833,6 +861,21 @@ async function routeToOwnerMissions(
       defer(missionId, msgs, exactReply, 'process still exiting');
       continue;
     }
+    // Checked once its turn is over: a second mission next to a working owner
+    // would duplicate its work. An exact reply resumes the conversation anyway,
+    // so the returns of its batch cost nothing more there.
+    if (!exactReply && msgs.some(isWorkReturn) && outgrewReturns(missionId)) {
+      const from = dbApi.getMission(missionId)!;
+      routeDeferrals.delete(missionId);
+      if (sameAgent(from.agent_name, agent)) {
+        handovers.push({ from, msgs });
+      } else {
+        // The pilot's own agent continues it, from its own inbox (see `pilotServes`).
+        dbApi.readdressPendingMessages(msgs.map((m) => m.id), from.agent_name);
+        scheduleWake(from.agent_name);
+      }
+      continue;
+    }
 
     const instruction = [
       `Mission return — delivered INTO THIS mission because it is the one that`,
@@ -917,7 +960,7 @@ async function routeToOwnerMissions(
       if (!exactReply) unrouted.push(...msgs);
     }
   }
-  return unrouted;
+  return { unrouted, handovers };
 }
 
 /**
@@ -1170,7 +1213,13 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
   // comes back has no precise destination (or could not be delivered) and
   // takes the historical path: spawn a wake mission. What calls for the turn
   // comes first: `requestDeliveryBatch` keeps the messages that match the first.
-  const deliverable = requestDeliveryBatch(await routeToOwnerMissions(agent, [...leaving, ...carried]));
+  const { unrouted, handovers } = await routeToOwnerMissions(agent, [...leaving, ...carried]);
+  const unowned = requestDeliveryBatch(unrouted);
+  // One mission continues one conversation: what is left stays pending and
+  // leaves with the flush that follows this wake's turn.
+  const handover = unowned.length === 0 ? handovers[0] : undefined;
+  const continued = handover?.from ?? null;
+  const deliverable = handover?.msgs ?? unowned;
   if (deliverable.length === 0) return;
 
   // Back-pressure (anti-freeze): at the global cap / under overload, defer and
@@ -1228,11 +1277,12 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
   ].join('\n') + '\n';
   const digest = presentInboxDigest(deliverable, { displayName: digestDisplayName });
   const composed = composePrompt([
-    { kind: 'instruction', text: instruction },
+    { kind: 'instruction', text: continued ? handoverNote(continued) + instruction : instruction },
     ...digest.presentation.parts,
   ], digest.presentation.segments);
   const prompt = composed.text;
-  const ownerUserId = deliveryOwner(deliverable);
+  const inherited = continued ? inheritedLaunch(continued) : {};
+  const ownerUserId = continued ? dbApi.missionOwnerId(continued.id) : deliveryOwner(deliverable);
   const remoteOrigin = readStoredRemoteOrigin(deliverable[0]!.remote_origin);
   try {
     // Resume only if (a) the agent does not already have an active mission (otherwise
@@ -1244,10 +1294,13 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
     // injected into the prompt, a fresh session loses nothing essential.
     // Never for a plugin (c): its missions all share one owner, and the latest
     // session may belong to an unrelated one it asked to keep apart (`newConversation`).
-    const session =
-      !remoteOrigin && !isPluginOwner(ownerUserId) && !deliverable.some((m) => m.kind === 'request') && !isAgentLive(agent) && canResumeForeignSession(agent)
+    // Nor when that conversation is above the limit for returns (d).
+    const latest =
+      !continued && !remoteOrigin && !isPluginOwner(ownerUserId) && !deliverable.some((m) => m.kind === 'request') && !isAgentLive(agent) && canResumeForeignSession(agent)
         ? dbApi.getLatestSessionForAgent(agent, ownerUserId)
         : null;
+    const latestMission = latest ? dbApi.getMissionBySessionId(latest) : null;
+    const session = latestMission && aboveReturnLimit(latestMission.id) ? null : latest;
     // Agent backend exhausted: the wake would be born dead. Spawn it on the
     // fallback — this is exactly the case that produced the cascade of dead
     // missions on 2026-08-20 (each return woke a `.main` with no quota).
@@ -1258,11 +1311,11 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
     // The mission piloting the series these returns come from: the wake is
     // its continuation, so the Missions widget nests it there. Outside a
     // series, a wake answering a request goes under the mission that asked.
-    const wakeParent = series.map((s) => s?.pilotMissionId).find(Boolean) ?? requestSenderMission(deliverable);
-    const redirect = await redirectIfStillDry(loadConfig(agent).backend ?? null, {
+    const wakeParent = continued?.id ?? series.map((s) => s?.pilotMissionId).find(Boolean) ?? requestSenderMission(deliverable);
+    const redirect = await redirectIfStillDry(continued?.backend_override ?? loadConfig(agent).backend ?? null, {
       seriesId: wakeSeries,
       scope: 'orchestrator',
-      fromModel: loadConfig(agent).model ?? null,
+      fromModel: continued?.model_override ?? loadConfig(agent).model ?? null,
       ownerUserId,
       agentName: agent,
     });
@@ -1270,17 +1323,20 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
       console.warn(`[wake] wake ${agent} redirected to ${redirect.backend} (backend exhausted)`);
     }
     // Read before the spawn, which may give the new row the same session id.
-    const resumesUserSession = !redirect && resumesUserConversation(session);
+    const resumesUserSession = continued
+      ? dbApi.getMissionOrigin(continued.id) === 'user'
+      : !redirect && resumesUserConversation(session);
     const missionId = await spawnAgent(
       agent,
       prompt,
-      { channel: 'wake', meta: { parent_agent: agent } },
+      { channel: 'wake', meta: { parent_agent: agent, ...(continued ? { continues_mission: continued.id } : {}) } },
       {
+        ...inherited,
         // A session belongs to its provider: we do not resume it on a
         // different CLI (resume would fail, silently empty conversation).
         explicitResume: redirect ? null : session,
-        backendOverride: redirect?.backend ?? null,
-        modelOverride: redirect?.model ?? null,
+        backendOverride: redirect ? redirect.backend : continued?.backend_override ?? null,
+        modelOverride: redirect ? redirect.model ?? null : continued?.model_override ?? null,
         // The chat names the real author of the digest, not the human.
         origin: { ...originOfDigest(deliverable), presentation: composed.presentation },
         ownerUserId,
@@ -1311,7 +1367,7 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
     for (const m of deliverable) dbApi.pickMessage(m.id);
     // THIS mission becomes the pilot of the projects these
     // returns come from: later ones will be delivered INTO it instead of spawning others.
-    if (!remoteOrigin) adoptSeries(deliverable, agent, missionId);
+    if (!remoteOrigin) adoptSeries(deliverable, agent, missionId, continued?.id ?? null);
     wakeMissions.set(missionId, agent);
     st.lastWakeAt = spawnedAt;
     st.spawnFailures = 0;
@@ -1320,6 +1376,23 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
   } catch (err) {
     recordSpawnFailure(agent, st, deliverable, err);
   }
+}
+
+/** What a mission that continues `from` is launched with: the settings `from` held
+ *  beyond its agent's, or it would work in another folder or with other permissions.
+ *  The account, the backend and the model are the caller's to set. */
+function inheritedLaunch(from: MissionRow): SpawnOptions {
+  return {
+    cwdOverride: from.cwd_override ?? undefined,
+    permissionModeOverride: from.permission_mode_override,
+    extraSkills: parseExtraSkills(from.extra_skills),
+    extraMcpServers: parseExtraSkills(from.extra_mcp_servers),
+    extraAllowedTools: parseExtraSkills(from.extra_allowed_tools),
+    mcpServersOverride: from.mcp_servers_override === null ? undefined : parseExtraSkills(from.mcp_servers_override),
+    reasoningEffort: from.reasoning_effort,
+    preamble: storedPreambleMode(from.preamble),
+    browserProfileId: from.browser_profile_resolved ? from.browser_profile_id : undefined,
+  };
 }
 
 /**

@@ -285,6 +285,23 @@ Once you write in a routine or wake conversation, it counts as your conversation
 
 The same tab holds **Worktree creation without progress** (2 min by default, `TIMON_WORKTREE_ADD_STALL_MS`): how long a Kanban task's worktree creation may go without git reporting any checkout progress before it is stopped and the task blocked. See [Kanban](kanban.md).
 
+## Long orchestrator conversations (Execution)
+
+When a task or a mission ends, its return resumes the conversation that started the work, however old it is: that conversation holds the plan. An orchestrator that launches work all day therefore keeps one conversation that never stops growing, and each reply reads all of it again.
+
+**Settings → Missions → Execution → Context limit for returns** (`TIMON_RETURN_RESUME_MAX_CONTEXT`, in tokens, `0` by default, which turns it off) sets a ceiling. When a return comes back to a conversation whose context is above it, Timon opens a new mission of the same agent. It starts with the return and a short handover: what was asked first, the old mission's summary if it has one, its last answer, and its id to look up the rest. It keeps the old mission's folder, permission mode, model and account, takes over the tasks still open, and receives the returns that follow. The old conversation stays where it is, with the new one listed under it.
+
+For example, `120000` starts afresh past 120,000 tokens. Choose a value well above what your orchestrator reads when it starts (its instructions, skills and memory), or every return opens a mission.
+
+Some conversations are resumed whatever their size:
+
+- the one that asked another agent a question, when the answer comes back;
+- a mission that runs a Kanban task, a workflow, or a job another agent delegated to it;
+- a conversation that belongs to a plugin, such as a messaging bot, or that another machine started;
+- one whose context size its provider does not report.
+
+[Compacting](missions.md#compacting-a-conversation) a conversation in place below the limit brings its returns back to it.
+
 ## Answer deadlines on autonomous missions (Permissions)
 
 A card opened by a mission nobody is watching (a Kanban task, a routine, a sub-mission) does not wait forever: past a delay, the agent is told it got no answer and goes on without it. The card shows the time left (**Expires in 12:34**). A conversation you are having never expires: a question or a plan the agent asks you waits until you answer, whatever its provider. One exception remains, an agent CLI with a limit of its own that Timon cannot lift (Hermes ends a call after 5 min): its card then stays answerable, and your answer reaches the mission as a new message. **Settings → Missions → Permissions** sets the delays:

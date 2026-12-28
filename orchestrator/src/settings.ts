@@ -465,6 +465,9 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_WAKE_PAIR_WINDOW_MS', type: 'int', default: 1_800_000, group: 'Wake', unit: 'ms',
     label: 'Agent-to-agent window', advanced: true,
     description: "Sliding window over which the agent-to-agent messages above are counted." },
+  { key: 'TIMON_RETURN_RESUME_MAX_CONTEXT', type: 'int', default: 0, group: 'Wake', unit: 'tokens', min: 0,
+    label: 'Context limit for returns',
+    description: "0 disables it (default): the return of a task or a mission always resumes the conversation that started the work. Above this many tokens of context, the return opens a new mission of the same agent instead, with a short handover from the old one, and later returns go there. An answer to a request still reaches the conversation that asked. A mission that runs a Kanban task, a workflow or a job another agent gave it, or that belongs to a plugin, is always resumed. Set it well above what the agent reads when it starts, or every return opens a mission." },
 
   // ── Memory: injection ─────────────────────────────────────────────────
   { key: 'TIMON_MEMORY_INJECTION_ENABLED', type: 'bool', default: true, group: 'Memory — injection',
