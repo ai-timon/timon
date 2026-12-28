@@ -1,0 +1,264 @@
+/* Tokens of the component library (`components/kit/`, whose README says how to
+ * use them). Every name starts with `--kit-`: this file adds, it never sets a
+ * token the app or a theme reads, so loading it changes no existing screen.
+ *
+ * Values are those of the Timon UI charter 2.2, under the charter's own names
+ * with the `kit-` prefix. Two families are left out on purpose: outlines
+ * (`--border`, `--input`, `--image-edge`), because the library is flat, and
+ * what Tailwind already has (the 4 px spacing grid, the breakpoints).
+ *
+ * Written as whole colours, not as the app's HSL triples: read them through
+ * the `*-kit-*` utilities or `var(--kit-…)`, never inside `hsl()`.
+ *
+ * `[data-kit-theme]` paints one part of a page in the other theme, and
+ * `[data-kit-density]` in the other density; a page needs neither. */
+
+:root {
+  /* Corners. A child is never rounder than its parent: radius − padding. */
+  --kit-radius-inline: 6px;
+  --kit-radius-item: 10px;
+  --kit-radius-card: 14px;
+  --kit-radius-menu: 14px;
+  --kit-radius-island: 20px;
+  --kit-radius-sheet: 20px;
+  --kit-radius-dialog: 22px;
+  --kit-radius-workspace: 28px;
+  --kit-radius-control: 999px;
+  --kit-radius-chip: 999px;
+
+  /* Motion and states. */
+  --kit-duration-fast: 120ms;
+  --kit-duration-base: 180ms;
+  --kit-duration-slow: 240ms;
+  --kit-duration-scene: 900ms;
+  --kit-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --kit-state-hover: 10%;
+  --kit-state-press: 18%;
+  --kit-disabled-opacity: 0.42;
+
+  /* Page layout. */
+  --kit-topbar-height: 52px;
+  --kit-island-gap: 8px;
+  --kit-phone-header-height: 48px;
+  --kit-phone-action-height: 36px;
+
+  /* Controls. */
+  --kit-button-height-sm: 28px;
+  --kit-button-height-lg: 44px;
+  --kit-touch-target: 44px;
+  --kit-icon-size: 16px;
+  --kit-icon-size-sm: 14px;
+  --kit-pill-height: 24px;
+  --kit-pill-row-height: 32px;
+  --kit-count-size: 20px;
+  --kit-badge-size: 16px;
+  --kit-badge-inset: 8px;
+  --kit-dot-size: 8px;
+  --kit-switch-width: 36px;
+  --kit-switch-height: 20px;
+  --kit-switch-thumb: 14px;
+  --kit-check-size: 18px;
+  --kit-slider-track: 6px;
+  --kit-slider-thumb: 16px;
+  --kit-progress-height: 6px;
+  --kit-settings-row-height: 64px;
+
+  /* Overlays. */
+  --kit-dialog-width: 440px;
+  --kit-dialog-width-lg: 560px;
+  --kit-toast-width: 360px;
+  --kit-drawer-width: 400px;
+  --kit-palette-width: 640px;
+  --kit-sheet-handle-width: 40px;
+  --kit-sheet-handle-height: 4px;
+
+  /* Conversation, agents, quotas, home. */
+  --kit-logo-mark-height: 20px;
+  --kit-message-max-width: 680px;
+  --kit-composer-min-height: 112px;
+  --kit-mascot-perch: 40px;
+  --kit-context-ring-size: 22px;
+  --kit-agent-tab-height: 36px;
+  --kit-askbox-width: 420px;
+  --kit-wheel-radius: 150px;
+  --kit-fab-size: 48px;
+  --kit-fab-inset: 16px;
+  --kit-quota-ring-size: 34px;
+  --kit-quota-ring-stroke: 3px;
+  --kit-quota-ring-gap: 2px;
+  --kit-quota-ring-overlap: -8.5px;
+  --kit-scene-height-home: 300px;
+  --kit-scene-height-cockpit: 220px;
+  --kit-scene-height-create: 180px;
+}
+
+/* What the Expert mode tightens. */
+:root,
+[data-kit-density='basic'] {
+  --kit-nav-width: 224px;
+  --kit-island-padding: 20px;
+  --kit-card-padding: 16px;
+  --kit-control-height: 38px;
+  --kit-row-height: 48px;
+  --kit-list-row-height: 56px;
+}
+[data-kit-density='expert'] {
+  --kit-nav-width: 56px;
+  --kit-island-padding: 16px;
+  --kit-card-padding: 12px;
+  --kit-control-height: 32px;
+  --kit-row-height: 38px;
+  --kit-list-row-height: 48px;
+}
+
+:root,
+[data-kit-theme='dark'] {
+  /* Surfaces, from the frame up to what floats. */
+  --kit-chrome: #0b090e;
+  --kit-surface-sunken: #1a171f;
+  --kit-surface-0: #221e27;
+  --kit-surface-1: #29242e;
+  --kit-surface-2: #38323e;
+  --kit-surface-3: #2f2a34;
+  --kit-surface-4: #38323e;
+  --kit-surface-chip: var(--kit-surface-2);
+  --kit-table-stripe: var(--kit-surface-1);
+  --kit-segment-active: var(--kit-surface-4);
+  --kit-step-1: color-mix(in oklab, var(--kit-foreground) 4.5%, var(--kit-surface-0));
+  --kit-step-2: color-mix(in oklab, var(--kit-foreground) 8.5%, var(--kit-surface-0));
+  --kit-step-3: color-mix(in oklab, var(--kit-foreground) 12.5%, var(--kit-surface-0));
+
+  /* The library's own, in the place of the charter's outlines. `control` fills
+   * a neutral control: a veil of the text colour, so it stands out on every
+   * surface. `control-off` fills a small control at rest (switch track, empty
+   * box, slider track): the colour the charter gave its outline, 3:1. */
+  --kit-control: color-mix(in srgb, var(--kit-foreground) 10%, transparent);
+  --kit-control-off: #7c7087;
+
+  /* Text. */
+  --kit-foreground: #f7efe7;
+  --kit-foreground-2: #d8d0d6;
+  --kit-muted-foreground: #bcaca4;
+  --kit-faint-foreground: #9a909e;
+
+  /* Accent. */
+  --kit-primary: #f9bb91;
+  --kit-primary-foreground: #1a171f;
+  --kit-primary-text: #f9bb91;
+  --kit-primary-glow: #f8cda3;
+  --kit-glow-warm: #f0975a;
+  --kit-ring: var(--kit-primary);
+
+  /* States. A state is always written: the colour repeats the word. */
+  --kit-success: #4ade80;
+  --kit-warning: #f5d06b;
+  --kit-destructive: #f58a7e;
+  --kit-state-working: #f0975a;
+  --kit-state-done: var(--kit-success);
+  --kit-state-waiting: var(--kit-warning);
+  --kit-state-blocked: var(--kit-destructive);
+  --kit-state-idle: var(--kit-muted-foreground);
+  --kit-status-tint: 14%;
+
+  /* Classification tags: never a state. */
+  --kit-tag-teal: #24393e;
+  --kit-tag-teal-ink: #2cbbae;
+  --kit-tag-azure: #27324e;
+  --kit-tag-azure-ink: #68a5fd;
+  --kit-tag-violet: #392d4c;
+  --kit-tag-violet-ink: #b591f7;
+  --kit-tag-orchid: #422c47;
+  --kit-tag-orchid-ink: #db86df;
+  --kit-tag-rose: #452c3d;
+  --kit-tag-rose-ink: #ea85b0;
+  --kit-tag-sand: #3c3435;
+  --kit-tag-sand-ink: #bba382;
+  --kit-syntax-keyword: var(--kit-tag-violet-ink);
+  --kit-syntax-function: var(--kit-tag-azure-ink);
+  --kit-syntax-string: var(--kit-tag-teal-ink);
+  --kit-syntax-number: var(--kit-tag-orchid-ink);
+
+  /* Depth: only for what floats. */
+  --kit-shadow-1: 0 1px 2px 0 #05020873;
+  --kit-shadow-2: 0 6px 18px -6px #05020899, 0 2px 6px -2px #05020866;
+  --kit-shadow-3: 0 18px 44px -12px #050208bf, 0 6px 14px -6px #05020880;
+  --kit-scrim: #050208a3;
+
+  /* Light of the active view and of the horizon scene. */
+  --kit-indicator-fill: linear-gradient(90deg, transparent, var(--kit-primary-glow) 50%, transparent);
+  --kit-indicator-glow: drop-shadow(0 0 5px var(--kit-primary));
+  --kit-backdrop-calm: radial-gradient(ellipse 64% 26% at 50% 106%, color-mix(in srgb, var(--kit-glow-warm) 13%, transparent), transparent), radial-gradient(ellipse 60% 50% at 88% -12%, rgba(96,70,150,.16), transparent 70%);
+  --kit-scene-base: linear-gradient(#120F18 0,#1A1521 60.5%,#0B090F 63.5%,#0E0C12 100%);
+  --kit-scene-glows: radial-gradient(ellipse 38% 4.5% at 50% 62%,rgba(255,226,196,0.620) 0.0%,rgba(255,226,196,0.593) 12.5%,rgba(255,226,196,0.523) 25.0%,rgba(255,226,196,0.424) 37.5%,rgba(255,226,196,0.310) 50.0%,rgba(255,226,196,0.196) 62.5%,rgba(255,226,196,0.097) 75.0%,rgba(255,226,196,0.027) 87.5%,rgba(255,226,196,0.000) 100.0%),radial-gradient(ellipse 62% 14.0% at 50% 62%,rgba(250,170,110,0.420) 0.0%,rgba(250,170,110,0.402) 9.4%,rgba(250,170,110,0.354) 18.8%,rgba(250,170,110,0.287) 28.1%,rgba(250,170,110,0.210) 37.5%,rgba(250,170,110,0.133) 46.9%,rgba(250,170,110,0.066) 56.2%,rgba(250,170,110,0.018) 65.6%,rgba(250,170,110,0.000) 75.0%),radial-gradient(ellipse 96% 50.0% at 50% 62%,rgba(214,112,74,0.220) 0.0%,rgba(214,112,74,0.211) 9.0%,rgba(214,112,74,0.186) 18.0%,rgba(214,112,74,0.150) 27.0%,rgba(214,112,74,0.110) 36.0%,rgba(214,112,74,0.070) 45.0%,rgba(214,112,74,0.034) 54.0%,rgba(214,112,74,0.009) 63.0%,rgba(214,112,74,0.000) 72.0%);
+}
+
+:root.light,
+[data-kit-theme='light'] {
+  --kit-chrome: #e7e0d8;
+  --kit-surface-sunken: #eae2d9;
+  --kit-surface-0: #fbf9f7;
+  --kit-surface-1: #f3eee8;
+  --kit-surface-2: #eae2d9;
+  --kit-surface-3: #f3eee8;
+  --kit-surface-4: #eae2d9;
+  --kit-surface-chip: var(--kit-surface-2);
+  --kit-table-stripe: var(--kit-surface-1);
+  --kit-segment-active: var(--kit-surface-3);
+  --kit-step-1: color-mix(in oklab, var(--kit-foreground) 4.5%, var(--kit-surface-0));
+  --kit-step-2: color-mix(in oklab, var(--kit-foreground) 8.5%, var(--kit-surface-0));
+  --kit-step-3: color-mix(in oklab, var(--kit-foreground) 12.5%, var(--kit-surface-0));
+
+  --kit-control: color-mix(in srgb, var(--kit-foreground) 10%, transparent);
+  --kit-control-off: #917e6e;
+
+  --kit-foreground: #251d1f;
+  --kit-foreground-2: #473c45;
+  --kit-muted-foreground: #544945;
+  --kit-faint-foreground: #665a63;
+
+  --kit-primary: #a75d35;
+  --kit-primary-foreground: #fdfcfb;
+  --kit-primary-text: #94441c;
+  --kit-primary-glow: #a75d35;
+  --kit-glow-warm: #c8642f;
+  --kit-ring: var(--kit-primary);
+
+  --kit-success: #1a733e;
+  --kit-warning: #7a5400;
+  --kit-destructive: #b3261e;
+  --kit-state-working: #a8481f;
+  --kit-state-done: var(--kit-success);
+  --kit-state-waiting: var(--kit-warning);
+  --kit-state-blocked: var(--kit-destructive);
+  --kit-state-idle: var(--kit-muted-foreground);
+  --kit-status-tint: 8%;
+
+  --kit-tag-teal: #deefec;
+  --kit-tag-teal-ink: #316d67;
+  --kit-tag-azure: #e0eaf8;
+  --kit-tag-azure-ink: #2b61b1;
+  --kit-tag-violet: #efe6f7;
+  --kit-tag-violet-ink: #7447c6;
+  --kit-tag-orchid: #f5e5f3;
+  --kit-tag-orchid-ink: #8f4594;
+  --kit-tag-rose: #f8e5eb;
+  --kit-tag-rose-ink: #a13f68;
+  --kit-tag-sand: #f1ece5;
+  --kit-tag-sand-ink: #70624d;
+  --kit-syntax-keyword: var(--kit-tag-violet-ink);
+  --kit-syntax-function: var(--kit-tag-azure-ink);
+  --kit-syntax-string: var(--kit-tag-teal-ink);
+  --kit-syntax-number: var(--kit-tag-orchid-ink);
+
+  --kit-shadow-1: 0 1px 2px 0 #422e2414;
+  --kit-shadow-2: 0 6px 18px -6px #422e2424, 0 2px 6px -2px #422e2414;
+  --kit-shadow-3: 0 18px 44px -12px #422e2433, 0 6px 14px -6px #422e241f;
+  --kit-scrim: #422e2452;
+
+  /* An image, like the dark one, so `background-image` reads both. */
+  --kit-indicator-fill: linear-gradient(var(--kit-primary-glow), var(--kit-primary-glow));
+  --kit-indicator-glow: none;
+  --kit-backdrop-calm: radial-gradient(ellipse 64% 26% at 50% 106%, rgba(240,150,96,.18), transparent);
+  --kit-scene-base: linear-gradient(#EFE0D2 0,#F6E0CB 60.5%,#EAD6C2 63.5%,#E2D2C0 100%);
+  --kit-scene-glows: radial-gradient(ellipse 50% 4.5% at 50% 62%,rgba(255,250,240,0.950) 0.0%,rgba(255,250,240,0.909) 12.5%,rgba(255,250,240,0.802) 25.0%,rgba(255,250,240,0.649) 37.5%,rgba(255,250,240,0.475) 50.0%,rgba(255,250,240,0.301) 62.5%,rgba(255,250,240,0.148) 75.0%,rgba(255,250,240,0.041) 87.5%,rgba(255,250,240,0.000) 100.0%),radial-gradient(ellipse 110% 60.0% at 50% 62%,rgba(247,178,120,0.500) 0.0%,rgba(247,178,120,0.479) 8.8%,rgba(247,178,120,0.422) 17.5%,rgba(247,178,120,0.342) 26.2%,rgba(247,178,120,0.250) 35.0%,rgba(247,178,120,0.158) 43.8%,rgba(247,178,120,0.078) 52.5%,rgba(247,178,120,0.021) 61.2%,rgba(247,178,120,0.000) 70.0%);
+}
