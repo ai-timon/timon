@@ -1,5 +1,6 @@
 import React from 'react';
 import { createTranslator, KitAgentHead, KitSheet } from '@timon/ui';
+import { timFace } from './mascots';
 
 export const t = createTranslator({
   en: {
@@ -19,11 +20,12 @@ export const t = createTranslator({
 });
 
 export const states = ['working', 'waiting', 'done', 'blocked', 'idle'] as const;
+const tims = ['sable', 'indigo', 'mousse', 'prune', 'cannelle'] as const;
 export const agents = states.map((state, index) => ({
-  name: ['Sable', 'Indigo', 'Moss', 'Plum', 'Maple'][index]!, state,
+  name: ['Sable', 'Indigo', 'Moss', 'Plum', 'Maple'][index]!, state, face: timFace(tims[index]!, state),
 }));
 export const sable = agents[0]!;
-export const head = <KitAgentHead {...sable} size={32} />;
+export const head = <KitAgentHead {...sable.face} name={sable.name} state={sable.state} size={32} />;
 export const options = (...labels: string[]) => labels.map(label => ({ label, value: label }));
 export const views = options('List', 'Board', 'Map');
 export const sheet = (content: React.ReactNode, close: () => void) =>

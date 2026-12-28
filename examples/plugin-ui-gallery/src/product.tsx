@@ -22,7 +22,8 @@ import {
   KitTag as Tag,
   KitDrawer as Drawer
 } from '@timon/ui';
-import { Row, Stack, agents, sable, star, plus, type Example } from './shared';
+import { TIMS, timFace } from './mascots';
+import { Row, Stack, agents, sable, star, states, plus, type Example } from './shared';
 
 const providers = [
   { name: 'Birch', mark: star, fiveHours: { used: 32 }, sevenDays: { used: 74 },
@@ -41,16 +42,38 @@ const notes = ['Atlas', 'Cedar', 'Lake', 'Trail', 'Ridge', 'Camp', 'Forest', 'Sk
   links: [all[(i + 1) % all.length] + '.md', 'Atlas.md'],
 }));
 const allNames = agents.map(agent => agent.name).join(' · ');
-const face = <svg viewBox="0 0 40 40" width="100%" aria-hidden="true">
-  <rect x="2" y="6" width="36" height="28" rx="13" fill="var(--kit-primary)" />
-  <path d="M14 18v5m12-5v5" stroke="var(--kit-primary-foreground)" strokeWidth="4" strokeLinecap="round" />
-</svg>;
+const title = (name: string) => name[0]!.toUpperCase() + name.slice(1);
+const portrait = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
+  + '<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#f8cda3"/><stop offset="1" stop-color="#6e3a27"/></linearGradient></defs>'
+  + '<path fill="url(#g)" d="M0 0h48v48H0z"/><circle cx="24" cy="20" r="8" fill="#fff3e6"/><path fill="#fff3e6" d="M8 48c0-11 7-17 16-17s16 6 16 17z"/></svg>');
+const kinds = [
+  { name: 'Indigo', ...timFace('indigo') }, { name: 'Zoe', variant: 'image' as const, src: portrait },
+  { name: 'Fox', variant: 'emoji' as const, emoji: '🦊' }, { name: 'Alex' },
+];
+const looks = [
+  { shape: 'squircle', color: '#b8743d', eyes: 'pill', acc: 'none' }, { shape: 'tri', color: '#f2efe9', eyes: 'happy', acc: 'telescope' },
+  { shape: 'gem', color: '#ff8a2a', eyes: 'big', acc: 'pen' }, { shape: 'round', color: '#3fa9ff', eyes: 'pill', acc: 'none' },
+  { shape: 'cloud', color: '#7ed957', eyes: 'happy', acc: 'gardener' }, { shape: 'hex', color: '#a35bff', eyes: 'wink', acc: 'brush' },
+] as const;
+const surfaces = ['chrome', 'surface-sunken', 'surface-0', 'surface-1', 'surface-3', 'surface-4'];
 
 export const product: Record<string, Example> = {
-  AgentHead: () => <><Row label="Initials">{agents.map((agent, i) =>
-    <AgentHead key={agent.name} {...agent} aria-label={agent.name} size={[24, 32, 40, 48, 64][i]} />)}</Row>
-    <Row label="Mascot · flat fallback">{[32, 64, 128].map(size =>
-      <AgentHead key={size} name="Indigo" variant="mascot" size={size} flat={face} />)}</Row></>,
+  AgentHead: () => <>
+    <Row label="Mascot · image · emoji · initial">{[50, 34, 25].map(size =>
+      <div key={size} style={{ display: 'flex', alignItems: 'center', gap: 12, marginInlineEnd: 24 }}>{kinds.map(kind =>
+        <AgentHead key={kind.name} {...kind} aria-label={kind.name} size={size} />)}</div>)}
+      <AgentHead {...timFace('cannelle')} name="Cannelle" size={50} unread aria-label="Cannelle, new reply" /></Row>
+    <Row label="Large rendering">{TIMS.map(tim =>
+      <AgentHead key={tim} {...timFace(tim, 'idle', true)} name={title(tim)} aria-label={title(tim)} size={128} />)}</Row>
+    <Row label="States">{TIMS.map(tim => <div key={tim} style={{ display: 'flex', gap: 8, marginInlineEnd: 16 }}>{states.map(state =>
+      <AgentHead key={state} {...timFace(tim, state)} name={title(tim)} aria-label={title(tim) + ', ' + state} size={40} />)}</div>)}</Row>
+    <Row label="Every size, 16 to 96">{[16, 20, 24, 32, 36, 48, 64, 96].map(size =>
+      <AgentHead key={size} {...timFace('sable', 'idle', size > 64)} name="Sable" size={size} />)}</Row>
+    <Row label="Every surface">{surfaces.map(surface => <div key={surface} style={{ display: 'flex', gap: 8, padding: 12, borderRadius: 14,
+      background: 'var(--kit-' + surface + ')' }}>{TIMS.map(tim => <AgentHead key={tim} {...timFace(tim)} name={title(tim)} size={36} />)}</div>)}</Row>
+    <Row label="Your own look, drawn by Timon in 3D or 2D">{looks.map((look, i) =>
+      <AgentHead key={look.shape} name={title(TIMS[i]!)} variant="mascot" look={look} state={states[i % 5]} size={96} />)}</Row>
+  </>,
   AgentTab({ report }) {
     const [chosen, choose] = useState('Sable');
     return <><Row label="Select a TIM"><Stack><AgentTabList aria-label="Team" onShowAll={() => report(allNames)}
