@@ -198,8 +198,17 @@ test('neutralTmpdir leaves a hidden or too long temp dir for the short fallback'
   }
 });
 
-test('neutralTmpdir keeps the temp dir when the fallback is unusable, and on Windows', () => {
+test('neutralTmpdir keeps the temp dir when the fallback is unusable, and leaves a hidden dir on Windows when a fallback exists', () => {
   const hidden = join(sep, 'home', 'u', '.timon', 'tmp');
   assert.equal(neutralTmpdir(hidden, { fallback: join(tmpdir(), 'tt-missing-dir'), platform: 'linux' }), hidden);
-  assert.equal(neutralTmpdir('C:\\Users\\u\\.cfg\\Temp', { platform: 'win32' }), 'C:\\Users\\u\\.cfg\\Temp');
+  assert.equal(neutralTmpdir('C:\\Users\\u\\.cfg\\Temp', { fallback: join(tmpdir(), 'tt-missing-dir'), platform: 'win32' }), 'C:\\Users\\u\\.cfg\\Temp');
+  const fallback = mkdtempSync(join(tmpdir(), 'tt-'));
+  try {
+    if (!fallback.split(/[\\/]/).some((p) => p.startsWith('.') && p !== '.' && p !== '..')) {
+      assert.equal(neutralTmpdir('C:\\Users\\u\\.timon\\tmp\\missions\\m', { fallback, platform: 'win32' }), fallback);
+    }
+    assert.equal(neutralTmpdir('C:\\Users\\u\\AppData\\Local\\Temp', { fallback, platform: 'win32' }), 'C:\\Users\\u\\AppData\\Local\\Temp');
+  } finally {
+    rmSync(fallback, { recursive: true, force: true });
+  }
 });
