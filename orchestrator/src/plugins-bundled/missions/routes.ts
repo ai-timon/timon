@@ -240,6 +240,30 @@ function communicationAllowed(req: Request, res: Response): boolean {
   return true;
 }
 
+/** Answers a message `sendAgentMessage` refused; false when `err` is something else. */
+function answerMessageRefusal(req: Request, res: Response, err: unknown): boolean {
+  // Both names come from the caller. Unvalidated, an agent addressing a
+  // name that only exists in the other home got a raw SQLite constraint
+  // back, which killed the SENDING mission (03/09/2026).
+  if (err instanceof UnknownAgentError) {
+    res.status(404).json(apiError('unknown_agent', err.message, { agent: err.agent }));
+    return true;
+  }
+  // A cross-team refusal is a rule, not a failure: 403 and the two names,
+  // so the sending agent reads why and stops retrying.
+  if (err instanceof CrossTeamError) {
+    return forbidden(req, res, {
+      kind: 'scope', reason: err.message,
+      hint: 'Message an agent of your own team, or ask the operator to put both agents in the same team.',
+    });
+  }
+  if (err instanceof UnknownMissionError || err instanceof InvalidReplyError) {
+    res.status(400).json(apiError('message_refused', err.message, { detail: err.message }));
+    return true;
+  }
+  return false;
+}
+
 const SPAN_CURSOR = z.string().regex(SPAN_CURSOR_PATTERN);
 const SpansQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(200),
@@ -2393,26 +2417,7 @@ export function registerRoutes(
     try {
       row = sendAgentMessage(message, scopedDb(viewerFromRequest(req)).enqueueMessage);
     } catch (err) {
-      // Both names come from the caller. Unvalidated, an agent addressing a
-      // name that only exists in the other home got a raw SQLite constraint
-      // back, which killed the SENDING mission (03/09/2026).
-      if (err instanceof UnknownAgentError) {
-        res.status(404).json(apiError('unknown_agent', err.message, { agent: err.agent }));
-        return;
-      }
-      // A cross-team refusal is a rule, not a failure: 403 and the two names,
-      // so the sending agent reads why and stops retrying.
-      if (err instanceof CrossTeamError) {
-        forbidden(req, res, {
-          kind: 'scope', reason: err.message,
-          hint: 'Message an agent of your own team, or ask the operator to put both agents in the same team.',
-        });
-        return;
-      }
-      if (err instanceof UnknownMissionError || err instanceof InvalidReplyError) {
-        res.status(400).json(apiError('message_refused', err.message, { detail: err.message }));
-        return;
-      }
+      if (answerMessageRefusal(req, res, err)) return;
       throw err;
     }
     // `agent_message` is now published centrally by enqueueMessage (db.ts).
