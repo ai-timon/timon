@@ -1,0 +1,22 @@
+{
+  "kitOverlays": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "back": "Back",
+    "notifications": "Notifications",
+    "agents": "TIMs",
+    "conversations": "Conversations",
+    "actions": "Actions",
+    "pages": "Pages",
+    "expert": "Switch to Expert",
+    "seeAll": "See all {count}",
+    "results": "{count, plural, one {# result} other {# results}}",
+    "search": "Search",
+    "loading": "Loading conversations…",
+    "empty": "No results for “{query}”. Try a different name or keyword.",
+    "home": "Timon, Home",
+    "cockpit": "Timon, Cockpit",
+    "skip": "Skip to content",
+    "main": "Main"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "kitOverlays": {
+    "close": "閉じる",
+    "cancel": "キャンセル",
+    "back": "戻る",
+    "notifications": "通知",
+    "agents": "TIM",
+    "conversations": "会話",
+    "actions": "アクション",
+    "pages": "ページ",
+    "expert": "エキスパートモードに切り替える",
+    "seeAll": "全{count}件を表示",
+    "results": "検索結果は{count}件です",
+    "search": "検索",
+    "loading": "会話を読み込んでいます…",
+    "empty": "「{query}」に一致する結果がありません。別の名前やキーワードをお試しください。",
+    "home": "Timon、ホーム",
+    "cockpit": "Timon、コックピット",
+    "skip": "コンテンツへ移動",
+    "main": "メイン"
+  }
+}

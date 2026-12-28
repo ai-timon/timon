@@ -1,0 +1,22 @@
+{
+  "kitOverlays": {
+    "close": "Chiudi",
+    "cancel": "Annulla",
+    "back": "Indietro",
+    "notifications": "Notifiche",
+    "agents": "TIM",
+    "conversations": "Conversazioni",
+    "actions": "Azioni",
+    "pages": "Pagine",
+    "expert": "Passa alla modalità esperto",
+    "seeAll": "Mostra tutti e {count}",
+    "results": "{count, plural, one {# risultato} other {# risultati}}",
+    "search": "Cerca",
+    "loading": "Caricamento delle conversazioni…",
+    "empty": "Nessun risultato per «{query}». Prova con un altro nome o parola chiave.",
+    "home": "Timon, Home",
+    "cockpit": "Timon, Cockpit",
+    "skip": "Vai al contenuto",
+    "main": "Principale"
+  }
+}

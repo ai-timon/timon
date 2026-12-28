@@ -1,0 +1,22 @@
+{
+  "kitOverlays": {
+    "close": "닫기",
+    "cancel": "취소",
+    "back": "뒤로",
+    "notifications": "알림",
+    "agents": "TIM",
+    "conversations": "대화",
+    "actions": "작업",
+    "pages": "페이지",
+    "expert": "전문가 모드로 전환",
+    "seeAll": "{count}개 모두 보기",
+    "results": "검색 결과 {count}개",
+    "search": "검색",
+    "loading": "대화 불러오는 중…",
+    "empty": "‘{query}’에 대한 결과가 없습니다. 다른 이름이나 키워드로 검색해 보세요.",
+    "home": "Timon, 홈",
+    "cockpit": "Timon, 콕핏",
+    "skip": "콘텐츠로 건너뛰기",
+    "main": "기본 탐색"
+  }
+}
