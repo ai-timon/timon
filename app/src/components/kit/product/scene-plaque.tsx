@@ -20,7 +20,7 @@ export function ScenePlaque({ children, className, dot, ...props }: ScenePlaqueP
   const { state, variant, ...rest } = props;
   return <span {...rest} className={cn(base, 'h-7 gap-1.5 pe-3 ps-2.5 text-kit-small', className)}>
     {mark}
-    <span className="truncate font-semibold">{children}</span>
+    <span className={cn('truncate font-semibold', state && 'lg:shrink-0')}>{children}</span>
     {state && <span className="sr-only min-w-0 shrink-[99] text-kit-micro text-kit-muted-foreground lg:not-sr-only lg:truncate">{state}</span>}
   </span>;
 }
