@@ -73,6 +73,14 @@ function isVarBag(value: unknown): value is Record<string, string> {
     && Object.values(value).every((v) => typeof v === 'string');
 }
 
+/** The daemon marked this prompt as one the chat never draws (text a workflow
+ *  wrote for an agent). Strictly `true`: anything else keeps the bubble. */
+export function isHiddenPrompt(origin?: unknown): boolean {
+  if (!origin || typeof origin !== 'object') return false;
+  const presentation = (origin as { presentation?: unknown }).presentation;
+  return !!presentation && typeof presentation === 'object' && (presentation as { hidden?: unknown }).hidden === true;
+}
+
 /** Reject stale or malformed metadata rather than hide any part of a message. */
 export function promptParts(text: string, origin?: unknown): PromptPart[] {
   const plain: PromptPart[] = [{ kind: 'text', text }];

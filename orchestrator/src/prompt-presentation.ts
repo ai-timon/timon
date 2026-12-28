@@ -92,6 +92,9 @@ export type PresentationAttachment = AnnotationAttachment | ReplyAttachment;
  *  not know them keeps rendering `parts`, which still cover the whole text. */
 export type PromptPresentation = {
   version: 1;
+  /** The chat draws no bubble for this prompt (text written for an agent by a
+   *  workflow). The text sent and stored is unchanged: only its display. */
+  hidden?: true;
   parts: PromptPart[];
   segments?: PromptSegment[];
   attachments?: PresentationAttachment[];
@@ -119,4 +122,10 @@ export function composePrompt(
   const presentation: PromptPresentation = { version: 1, parts: compact };
   if (segments?.length) presentation.segments = segments;
   return { text: compact.map((part) => part.text).join(''), presentation };
+}
+
+/** A prompt a workflow writes for its agents: sent and stored as it is, but
+ *  never drawn in the chat. */
+export function hiddenPromptPresentation(text: string): PromptPresentation {
+  return { ...composePrompt([{ kind: 'instruction', text }]).presentation, hidden: true };
 }

@@ -160,6 +160,19 @@ for (const backend of ['workflow-witness', 'workflow-witness-other']) test(`an a
     assert.ok(seen.some((entry) => entry.mission === parent.id && entry.input.includes(report.payload)));
     assert.equal(dbApi.getMessage(report.id)?.status, 'picked');
     assert.equal(dbApi.getMessage(final.id)?.status, 'picked');
+    // Every prompt the workflow wrote is hidden from the chat; its text is untouched.
+    const prompts = (missionId: string) => (db.prepare("SELECT payload FROM events WHERE mission_id = ? AND type = 'user'").all(missionId) as { payload: string }[])
+      .map((row) => JSON.parse(row.payload) as { message: { content: string }; origin?: { presentation?: { hidden?: boolean; parts: { text: string }[] } } })
+      .filter((event) => event.origin?.presentation);
+    const pilotPrompts = prompts(parent.id);
+    assert.ok(pilotPrompts.some((p) => p.message.content.includes('is starting.')), 'the pilot brief is logged');
+    assert.ok(pilotPrompts.some((p) => p.message.content.includes(report.payload)), 'the batched reports are logged');
+    const childPrompts = prompts(child.id);
+    assert.ok(childPrompts.length > 0, 'the node brief is logged');
+    for (const p of [...pilotPrompts, ...childPrompts]) {
+      assert.equal(p.origin?.presentation?.hidden, true);
+      assert.equal(p.origin?.presentation?.parts.map((part) => part.text).join(''), p.message.content, 'the presentation covers the exact text sent');
+    }
     await until(() => dbApi.getMission(parent.id)?.status === 'completed');
     assert.ok(dbApi.getMission(parent.id)?.ended_at);
     assert.deepEqual(dbApi.listInbox(agent, { status: 'pending', limit: 20 }), []);

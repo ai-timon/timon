@@ -1,7 +1,7 @@
 // french-ok-file: the French briefs and closing comments agents really send
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { promptParts, renderPromptSegments, renderPromptText } from './prompt-presentation';
+import { isHiddenPrompt, promptParts, renderPromptSegments, renderPromptText } from './prompt-presentation';
 import { setLocale } from './i18n';
 import './i18n-test-locales';
 
@@ -245,4 +245,11 @@ test('a blocked return reads its coded reason in the reader\'s language', () => 
   } finally {
     setLocale('en');
   }
+});
+
+test('a hidden presentation is flagged, anything else keeps its bubble', () => {
+  const parts = [{ kind: 'instruction', text: 'Graph: {}' }];
+  assert.equal(isHiddenPrompt({ kind: 'workflow', from: 'wf', presentation: { version: 1, hidden: true, parts } }), true);
+  for (const origin of [undefined, null, {}, 'x', { presentation: { version: 1, parts } },
+    { presentation: { version: 1, hidden: 'true', parts } }, { presentation: null }]) assert.equal(isHiddenPrompt(origin), false);
 });

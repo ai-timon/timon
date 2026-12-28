@@ -156,7 +156,7 @@ import {
   parseProposalResolution,
   type LayoutProposalView,
 } from '@/lib/layout-proposals';
-import { promptTypedText, readAnnotationAttachment, readReplyAttachment, renderPromptSegments, renderPromptText, type ReplyAttachment } from '@/lib/prompt-presentation';
+import { isHiddenPrompt, promptTypedText, readAnnotationAttachment, readReplyAttachment, renderPromptSegments, renderPromptText, type ReplyAttachment } from '@/lib/prompt-presentation';
 import { annotationCardView, applyAnnotationStatus, readAnnotationStatus, userEventImages, type AnnotationCardView } from '@/lib/annotation-card';
 import { AnnotationCard } from '@/components/chat/annotation-card';
 import { compressForChat } from '@/lib/chat-image';
@@ -4670,6 +4670,13 @@ export function ChatClient({
         turnSeq.current += 1;
         // The dropped attempt is over: its calls start again from scratch.
         setMessages(interruptUnfinishedTools);
+        setThinking(true);
+        return;
+      }
+      // Written for the agent by a workflow: no bubble, but the turn it opens
+      // is real, so the agent's reply still shows as its own.
+      if (isHiddenPrompt(payload.origin)) {
+        turnSeq.current += 1;
         setThinking(true);
         return;
       }
