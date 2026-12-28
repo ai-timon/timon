@@ -26,6 +26,7 @@ import {
   dropPreviewRect,
   islandDropTargetAt,
   planIslandDrop,
+  popupTargetAt,
   rootPreviewRect,
   sameDropTarget,
   tabInsertIndex,
@@ -33,7 +34,7 @@ import {
   type IslandDropTarget,
   type ResolvedContent,
 } from '@/lib/island-drop';
-import { boardDropOf, planBoardDrop, type BoardDrop } from '@/lib/island-slot';
+import { boardDropOf, boardTabTargetAt, boardTargetAt, planBoardDrop, type BoardDrop } from '@/lib/island-slot';
 import { collectLeaves, floatRectAt, type IslandContent, type IslandLayout, type IslandTree, type Rect } from '@/lib/island-tree';
 
 type Box = Rect & { gap: number };
@@ -158,13 +159,15 @@ export function IslandDropLayer({
       const rect = floatRectAt((x - localBox.x) / localBox.width, (y - localBox.y) / localBox.height);
       return { target: { kind: 'float', rect }, ghost: null };
     }
-    const target = islandDropTargetAt(localLayout, localBox, x, y, {
-      headerPx: split ? headerPx : 0,
-      rootBand: split ? ROOT_DROP_BAND : 0,
-      tabIndexAt: (islandId, px) => tabInsertIndex(handlesOf(islandId, origin), px, dragged),
-      floatIds: new Set((tree.floats ?? []).map((f) => f.leaf.id)),
-      tree,
-    });
+    const tabIndexAt = (islandId: string, px: number) => tabInsertIndex(handlesOf(islandId, origin), px, dragged);
+    const floatIds = new Set((tree.floats ?? []).map((f) => f.leaf.id));
+    const target = board && split
+      ? popupTargetAt(localLayout, x, y, floatIds, { headerPx, tabIndexAt })
+        ?? boardTabTargetAt(localLayout, localBox, x, y, tree, headerPx, tabIndexAt)
+        ?? boardTargetAt(localLayout, localBox, x, y, tree, floatIds)
+      : islandDropTargetAt(localLayout, localBox, x, y, {
+        headerPx: split ? headerPx : 0, rootBand: split ? ROOT_DROP_BAND : 0, tabIndexAt, floatIds, tree,
+      });
     let ghost: Rect | null = null;
     if (target?.kind === 'island' && target.index !== undefined) {
       const rect = localLayout.islands[target.islandId]!;

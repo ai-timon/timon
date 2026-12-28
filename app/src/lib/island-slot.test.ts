@@ -26,9 +26,13 @@ import {
 import { cycleIsland } from './island-keyboard';
 import type { IslandDropTarget, ResolvedContent } from './island-drop';
 import {
+  BOARD_EDGE_PX,
+  BOARD_SPAN_PX,
   MAX_SLOTS,
   boardDropOf,
-  boardMoveTargetsAt,
+  boardMoveTargetAt,
+  boardTabTargetAt,
+  boardTargetAt,
   closeInPlace,
   detachTab,
   dockInSlot,
@@ -200,21 +204,108 @@ test('a view that is not a board keeps closing up on what leaves', () => {
   assert.equal(removeLeaf(split, x.id).tree.root.kind, 'leaf');
 });
 
-test('moved by its title, the border and the gaps insert, the rest of a tile swaps', () => {
-  const tree = board();
+/** Where a point of `tree` lands, and the tile's rectangles to aim at. */
+const zones = (tree: IslandTree) => {
   const layout = layoutRects(tree, BOX, 8);
-  const at = (x: number, y: number, popup = false) => boardMoveTargetsAt(layout, BOX, x, y, BOX, new Set(), tree, popup);
-  const c = layout.islands.c!;
-  const middle = [c.x + c.width / 2, c.y + c.height / 2] as const;
-  assert.deepEqual(at(...middle)[0], onto('c'));
-  assert.deepEqual(at(c.x + c.width / 2, c.y + 16)[0], onto('c'), 'title to title');
-  assert.equal(at(2, 400)[0]!.kind, 'root');
-  assert.equal(at(c.x + c.width / 2, c.y - 4)[0]!.kind, 'between');
-  assert.ok(!at(...middle, true).some((target) => target.kind === 'island' && target.region === 'center'), 'a popup over a tile stays one');
+  const at = (x: number, y: number) => boardTargetAt(layout, BOX, x, y, tree);
+  return { at, tile: (id: string) => layout.islands[id]!, layout };
+};
+const side = (islandId: string, region: 'left' | 'right' | 'top' | 'bottom'): IslandDropTarget => ({ kind: 'island', islandId, region });
 
-  const closed = closeInPlace(tree, 'tabc').tree;
+test('zone 1: the middle of a tile is the tile itself', () => {
+  const { at, tile } = zones(board());
+  for (const id of ['a', 'b', 'c']) {
+    const r = tile(id);
+    assert.deepEqual(at(r.x + r.width / 2, r.y + r.height / 2), onto(id));
+  }
+});
+
+test('zone 2: near an edge, a tile is split alone, even beside a neighbour', () => {
+  const { at, tile } = zones(board());
+  const r = tile('c');
+  const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+  assert.deepEqual(at(x, r.y + 20), side('c', 'top'), 'towards b');
+  assert.deepEqual(at(r.x + 20, y), side('c', 'left'), 'towards a');
+  assert.deepEqual(at(x, r.y + r.height - BOARD_SPAN_PX - 4), side('c', 'bottom'), 'behind the border of the board');
+  assert.deepEqual(at(r.x + r.width - BOARD_SPAN_PX - 4, y), side('c', 'right'));
+  assert.deepEqual(at(x, r.y + BOARD_EDGE_PX + 1), onto('c'), 'no deeper than its band');
+  assert.deepEqual(at(r.x + 12, r.y + 30), side('c', 'left'), 'the nearest edge in a corner');
+});
+
+test('zone 2: a small tile keeps a middle', () => {
+  const tree = normalizeIslandTree({
+    v: 1, pageless: true, focus: 'a',
+    root: { id: 'col', kind: 'split', dir: 'column', ratios: [0.15, 0.85], children: [leaf('a'), leaf('b')] },
+  });
+  const { at, tile } = zones(tree);
+  const r = tile('a');
+  assert.deepEqual(at(500, r.y + r.height / 2), onto('a'));
+  assert.deepEqual(at(500, r.y + r.height * 0.8), side('a', 'bottom'));
+});
+
+test('zone 3: the thin middle of each border spans the board, its ends are the tile\'s', () => {
+  const { at } = zones(board());
+  assert.deepEqual(at(2, 400), { kind: 'root', edge: 'left' });
+  assert.deepEqual(at(998, 400), { kind: 'root', edge: 'right' });
+  assert.deepEqual(at(500, 2), { kind: 'root', edge: 'top' });
+  assert.deepEqual(at(500, 798), { kind: 'root', edge: 'bottom' });
+  assert.deepEqual(at(500, 800 - BOARD_SPAN_PX - 1), side('c', 'bottom'), 'just behind it, the tile');
+  assert.deepEqual(at(100, 798), side('a', 'bottom'), 'away from the middle, the tile');
+  assert.deepEqual(at(998, 60), side('b', 'right'));
+});
+
+test('past the board, a point counts as on its border', () => {
+  const { at } = zones(board());
+  assert.deepEqual(at(500, -30), { kind: 'root', edge: 'top' });
+  assert.deepEqual(at(-40, 400), { kind: 'root', edge: 'left' });
+  assert.deepEqual(at(100, -30), side('a', 'top'));
+});
+
+test('the gap between two tiles still inserts between them, and an empty place has no edges', () => {
+  const { at, tile } = zones(board());
+  const c = tile('c');
+  assert.equal(at(c.x + c.width / 2, c.y - 4)!.kind, 'between');
+  const closed = closeInPlace(board(), 'tabc').tree;
   const free = slots(closed)[0]!.id;
-  assert.deepEqual(boardMoveTargetsAt(layoutRects(closed, BOX, 8), BOX, ...middle, BOX, new Set(), closed, true), [onto(free)], 'but takes an empty place');
+  assert.deepEqual(zones(closed).at(c.x + 20, c.y + 200), onto(free));
+});
+
+test('each zone does what it says: the target halves, or the whole side is taken', () => {
+  const before = board();
+  const was = rects(before);
+  const split = drop(before, 'a', side('c', 'bottom'));
+  assert.equal(split.refused, null);
+  const is = rects(split.tree);
+  assert.deepEqual([is.a!.x, is.a!.width], [was.c!.x, was.c!.width]);
+  assert.ok(is.a!.y > is.c!.y && Math.abs(is.a!.height - is.c!.height) < 1);
+  assert.deepEqual(is.b, was.b, 'the other tile of the column does not move');
+  assert.deepEqual(rects(split.tree)[slots(split.tree)[0]!.id], was.a, 'its place stays empty');
+
+  const across = drop(before, 'b', side('c', 'left'));
+  assert.ok(rects(across.tree).b!.x < rects(across.tree).c!.x && rects(across.tree).b!.y === rects(across.tree).c!.y);
+
+  assert.equal(rects(drop(before, 'b', { kind: 'root', edge: 'bottom' }).tree).b!.width, BOX.width);
+  assert.equal(rects(drop(before, 'b', { kind: 'root', edge: 'left' }).tree).b!.height, BOX.height);
+});
+
+test('a popup takes an edge or an empty place, and stays one over the middle of a tile', () => {
+  const tree = board();
+  const at = (on: IslandTree, x: number, y: number) => boardMoveTargetAt(layoutRects(on, BOX, 8), BOX, x, y, on, new Set(), true);
+  const c = rects(tree).c!;
+  const middle = [c.x + c.width / 2, c.y + c.height / 2] as const;
+  assert.equal(at(tree, ...middle), null);
+  assert.deepEqual(at(tree, c.x + 20, middle[1]), side('c', 'left'));
+  const closed = closeInPlace(tree, 'tabc').tree;
+  assert.deepEqual(at(closed, ...middle), onto(slots(closed)[0]!.id));
+});
+
+test('a tab in the hand takes a place among the tabs of a stack, not on the title of a lone tile', () => {
+  const tree = addTab(board(), 'c', card('extra')).tree;
+  const { layout, tile } = zones(tree);
+  const at = (id: string, down: number) => boardTabTargetAt(layout, BOX, tile(id).x + 40, tile(id).y + down, tree, 32, () => 1);
+  assert.deepEqual(at('c', 16), { ...onto('c'), index: 1 });
+  assert.equal(at('c', 40), null);
+  assert.equal(at('b', 16), null);
 });
 
 test('a slot leaf names no island unless it is held for one', () => {

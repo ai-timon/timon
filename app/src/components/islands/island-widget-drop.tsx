@@ -12,14 +12,13 @@ import { useDndMonitor } from '@dnd-kit/core';
 import { WIDGET_CARD_TYPE } from '@/components/cockpit/cockpit-bento';
 import { useWidgetHost } from '@/components/widget-host/widget-host';
 import {
-  ROOT_DROP_BAND,
-  islandDropTargetAt,
+  popupTargetAt,
   sameDropTarget,
   type IslandDropRefusal,
   type IslandDropTarget,
   type ResolvedContent,
 } from '@/lib/island-drop';
-import { boardDropOf, planBoardDrop } from '@/lib/island-slot';
+import { boardDropOf, boardTargetAt, planBoardDrop } from '@/lib/island-slot';
 import type { IslandContent, IslandLayout, IslandTree, Rect } from '@/lib/island-tree';
 import { IslandDropPreview } from './island-drop-layer';
 
@@ -50,10 +49,9 @@ export function IslandWidgetDrop({ tree, layout, soloId, box, frame, headerPx, r
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
     const inside = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height;
+    const popups = new Set((tree.floats ?? []).map((f) => f.leaf.id));
     const target: IslandDropTarget | null = !inside ? null
-      : layout ? islandDropTargetAt(layout, box, x, y, {
-        headerPx, rootBand: ROOT_DROP_BAND, floatIds: new Set((tree.floats ?? []).map((f) => f.leaf.id)), tree,
-      })
+      : layout ? popupTargetAt(layout, x, y, popups) ?? boardTargetAt(layout, box, x, y, tree, popups)
         : { kind: 'island', islandId: soloId, region: 'center' };
     if (!target) { if (hovered.current) put(null); return; }
     if (hovered.current && sameDropTarget(hovered.current.target, target)) return;
