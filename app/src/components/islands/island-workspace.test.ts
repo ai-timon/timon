@@ -938,6 +938,26 @@ test('on a board, a tile dropped on another trades places with it, and no drag m
   assert.equal(w.calls.length, writes, 'let go over itself: nothing moves, nothing floats');
 });
 
+test('on a board, the place a tile would take shows: half of a tile near its edge, the whole width at the border', async (t) => {
+  const w = await twoTiles(t);
+  const preview = () => document.querySelector<HTMLElement>('[data-island-drop-preview]')!;
+  const b = w.chassis(w.b).style;
+  await w.press(w.chassis(w.a).querySelector('[data-island-tab-handle]')!, 'pointerdown', 100, 16);
+  await w.press(window, 'pointermove', 900, 40);
+  assert.equal(preview().dataset.islandDropPreview, 'top');
+  assert.deepEqual([preview().style.left, preview().style.width], [b.left, b.width]);
+  assert.equal(parseFloat(preview().style.height), parseFloat(b.height) / 2);
+  await w.press(window, 'pointermove', 600, 2);
+  assert.equal(preview().dataset.islandDropPreview, 'root:top');
+  assert.equal(preview().style.width, '1200px');
+  await w.press(window, 'pointermove', 900, 40);
+  await w.press(window, 'pointerup', 900, 40);
+  assert.equal(w.now().floats, undefined);
+  const [place, a, below] = collectLeaves(w.now().root);
+  assert.deepEqual([a!.id, below!.id], [w.a, w.b], 'above the tile it was dropped on');
+  assert.equal(document.querySelector<HTMLElement>('[data-island-slot]')!.dataset.island, place!.id, 'its own place stays empty');
+});
+
 test('on a board, a closed tile leaves an empty place, which its own control closes', async (t) => {
   const w = await twoTiles(t);
   const width = w.chassis(w.b).style.width;

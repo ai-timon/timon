@@ -17,14 +17,15 @@
  * island leaves it where it was.
  *
  * On a board (the cockpit) a docked tile always moves as an outline, small
- * enough to see what it goes over: dropped on a tile it trades places with it,
- * and no drag makes a popup of it (`boardMoveTargetsAt`).
+ * enough to see what it goes over. The middle of a tile trades places with it,
+ * an edge of a tile splits that tile, a border of the board spans it, and no
+ * drag makes a popup of it (`boardMoveTargetAt`).
  */
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { setIslandWindowMoving } from '@/lib/island-drag';
-import { planIslandDrop, sameDropTarget, windowSnapTargetsAt, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
-import { boardMoveTargetsAt, planBoardDrop } from '@/lib/island-slot';
+import { planIslandDrop, sameDropTarget, windowSnapTargetsAt, type IslandDropRefusal, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
+import { boardMoveTargetAt, planBoardDrop } from '@/lib/island-slot';
 import {
   clampFloatRect,
   floatLeaf,
@@ -58,6 +59,8 @@ export type IslandWindowMove = {
    * `null` = it stays where it is.
    */
   target: IslandDropTarget | null;
+  /** On a board, why that place cannot be taken (too many levels of splits): said rather than swapped for another. */
+  refused: IslandDropRefusal | null;
   /** The outline of an island that moves without becoming a popup, in the workspace's coordinates. */
   outline: Rect | null;
   /**
@@ -136,7 +139,7 @@ export function useIslandWindowMove({
     let travelled = false;
     let target: IslandDropTarget | null = null;
 
-    const accepted = (t: IslandDropTarget) => !plan(treeRef.current, { kind: 'island', islandId: leafId }, t, resolveRef.current).refused;
+    const refusalOf = (t: IslandDropTarget) => plan(treeRef.current, { kind: 'island', islandId: leafId }, t, resolveRef.current).refused;
     const targetAt = (x: number, y: number): IslandDropTarget | null => {
       const layout = layoutRef.current;
       travelled ||= Math.hypot(x - from.x, y - from.y) >= WINDOW_DOCK_TRAVEL;
@@ -144,9 +147,13 @@ export function useIslandWindowMove({
       const popups = new Set((treeRef.current.floats ?? []).map((f) => f.leaf.id));
       // Moved as an outline, the island still holds its place: over it, nothing to dock to.
       if (floats) popups.add(leafId);
+      const at = [layout, boxRef.current, x - origin.left, y - origin.top] as const;
+      if (board) {
+        const aimed = boardMoveTargetAt(...at, treeRef.current, popups, !tile);
+        return aimed && refusalOf(aimed) !== 'self' ? aimed : null;
+      }
       const viewport = { x: -origin.left, y: -origin.top, width: window.innerWidth, height: window.innerHeight };
-      const at = [layout, boxRef.current, x - origin.left, y - origin.top, viewport, popups, treeRef.current] as const;
-      return (board ? boardMoveTargetsAt(...at, !tile) : windowSnapTargetsAt(...at)).find(accepted) ?? null;
+      return windowSnapTargetsAt(...at, viewport, popups, treeRef.current).find((t) => !refusalOf(t)) ?? null;
     };
     const move = (ev: PointerEvent) => {
       if (!started) {
@@ -174,9 +181,10 @@ export function useIslandWindowMove({
       }
       target = targetAt(ev.clientX, ev.clientY);
       const next = target;
-      setState((old) => (old && sameDropTarget(old.target, next) && !outline && !old.outline && sameShift(old.shift, shift)
+      const refused = next && refusalOf(next);
+      setState((old) => (old && sameDropTarget(old.target, next) && old.refused === refused && !outline && !old.outline && sameShift(old.shift, shift)
         ? old
-        : { leafId, target: next, outline, shift }));
+        : { leafId, target: next, refused, outline, shift }));
     };
     const finish = (commit: boolean) => {
       cleanup.current?.();

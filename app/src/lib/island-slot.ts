@@ -10,8 +10,9 @@
 
 import { ADD_WIDGET_IDS } from '@/components/widget-host/add-widget';
 import {
+  ROOT_DROP_BAND_TOP,
   planIslandDrop,
-  windowSnapTargetsAt,
+  seamAt,
   type IslandDragSource,
   type IslandDropPlan,
   type IslandDropTarget,
@@ -35,7 +36,9 @@ import {
   placeAgainst,
   replaceNode,
   setFloatMinimized,
+  type DropRegion,
   type IslandContent,
+  type IslandEdge,
   type IslandId,
   type IslandLayout,
   type IslandLeaf,
@@ -227,36 +230,105 @@ export function planBoardDrop(
   return done.refused ? { tree, refused: done.refused } : done;
 }
 
-/**
- * How deep in a tile its border still inserts beside it: the gap and a little
- * more. A tile is mostly dragged by its title, along the titles of the others:
- * a deeper band would turn that swap into an insertion.
- */
-const INSERT_PX = 8;
+/** How thin the band along the board's own borders is: a tile that touches one keeps its own edge right behind it. */
+export const BOARD_SPAN_PX = 16;
+/** The part of a border, around its middle, that spans the board; towards its ends the tile there answers. */
+const BOARD_SPAN_MIDDLE = 0.5;
+/** How deep in a tile its edges split it: a share of the tile, so that a small one keeps a middle, and no more than this. */
+const BOARD_EDGE_SHARE = 0.25;
+export const BOARD_EDGE_PX = 96;
+/** What the gap between two tiles answers past its own few pixels. */
+const BOARD_SEAM_REACH = 2;
+
+const holds = (r: Rect, x: number, y: number) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
+
+/** How far a point is from each side, the nearest first. */
+const sidesOf = (r: Rect, x: number, y: number): { edge: IslandEdge; distance: number }[] => ([
+  { edge: 'left', distance: x - r.x },
+  { edge: 'right', distance: r.x + r.width - x },
+  { edge: 'top', distance: y - r.y },
+  { edge: 'bottom', distance: r.y + r.height - y },
+] as { edge: IslandEdge; distance: number }[]).sort((a, b) => a.distance - b.distance);
+
+/** The middle of a tile, or the edge of it the point is near. */
+function tileRegionAt(rect: Rect, x: number, y: number): DropRegion {
+  const near = sidesOf(rect, x, y).find(({ edge, distance }) => {
+    const length = edge === 'left' || edge === 'right' ? rect.width : rect.height;
+    return distance < Math.min(BOARD_EDGE_PX, length * BOARD_EDGE_SHARE);
+  });
+  return near?.edge ?? 'center';
+}
 
 /**
- * Where a tile moved by its handle may land on a board, best first: the
- * window's borders and the gaps insert it, the rest of a tile swaps with it.
- * A popup goes back to the grid by those borders and gaps, or on an empty
- * place; over a tile it stays the popup its owner made of it.
+ * Where a drag lands on a board, the same for a tile moved by its title, a tab
+ * and a widget from outside:
+ *  1. the middle of a tile: the tile itself (`boardDropOf` says what happens);
+ *  2. near an edge of a tile: that tile alone is split, on that side;
+ *  3. against a border of the board, around its middle: the whole width or height.
+ * The gap between two tiles goes in between, and an empty place is taken whole.
+ *
+ * A point past the board (the top bar, the nav rail) counts as on its border:
+ * a tile pushed too far still lands where it was pushed. `popups` never count.
  */
-export function boardMoveTargetsAt(
+export function boardTargetAt(
+  layout: IslandLayout,
+  box: Rect,
+  px: number,
+  py: number,
+  tree: IslandTree,
+  popups: ReadonlySet<IslandId> = new Set(),
+): IslandDropTarget | null {
+  if (box.width <= 0 || box.height <= 0) return null;
+  const x = Math.min(box.x + box.width, Math.max(box.x, px));
+  const y = Math.min(box.y + box.height, Math.max(box.y, py));
+  const span = sidesOf(box, x, y).find(({ edge, distance }) => {
+    const along = edge === 'left' || edge === 'right' ? (y - box.y) / box.height : (x - box.x) / box.width;
+    return distance < BOARD_SPAN_PX && Math.abs(along - 0.5) <= BOARD_SPAN_MIDDLE / 2;
+  });
+  if (span) return { kind: 'root', edge: span.edge };
+  const seam = seamAt(layout, x, y, BOARD_SEAM_REACH);
+  if (seam) return seam;
+  const under = Object.entries(layout.islands).find(([id, rect]) => !popups.has(id) && holds(rect, x, y));
+  return under ? boardTarget(tree, { kind: 'island', islandId: under[0], region: tileRegionAt(under[1], x, y) }) : null;
+}
+
+/**
+ * Over the tabs of a stack, a tab in the hand takes its place among them. Only
+ * a stack has a bar to aim at: the title of a lone tile is part of the tile.
+ */
+export function boardTabTargetAt(
   layout: IslandLayout,
   box: Rect,
   x: number,
   y: number,
-  viewport: Rect,
-  popups: ReadonlySet<IslandId>,
   tree: IslandTree,
+  headerPx: number,
+  tabIndexAt: (islandId: IslandId, x: number) => number,
+): IslandDropTarget | null {
+  // The sliver above the bars of the top tiles still belongs to the board's border.
+  if (y - box.y < ROOT_DROP_BAND_TOP) return null;
+  const stack = collectLeaves(tree.root).find((leaf) => {
+    const rect = layout.islands[leaf.id];
+    return leaf.tabs.length > 1 && rect && holds({ ...rect, height: headerPx }, x, y);
+  });
+  return stack ? { kind: 'island', islandId: stack.id, region: 'center', index: tabIndexAt(stack.id, x) } : null;
+}
+
+/**
+ * `boardTargetAt` for a tile moved by its title. A popup moves too, but stays one in
+ * the middle of a tile, where its owner may well want it.
+ */
+export function boardMoveTargetAt(
+  layout: IslandLayout,
+  box: Rect,
+  x: number,
+  y: number,
+  tree: IslandTree,
+  popups: ReadonlySet<IslandId>,
   popup: boolean,
-): IslandDropTarget[] {
-  const near = windowSnapTargetsAt(layout, box, x, y, viewport, popups, tree, popup ? undefined : { lane: INSERT_PX, seam: INSERT_PX });
-  if (near[0]?.kind === 'root') return near;
-  const under = Object.entries(layout.islands).find(([id, r]) => !popups.has(id)
-    && x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height);
-  const leaf = under ? findLeaf(tree, under[0]) : null;
-  if (!leaf) return near;
-  const onto: IslandDropTarget = { kind: 'island', islandId: leaf.id, region: 'center' };
-  if (isSlotLeaf(leaf)) return [onto];
-  return popup ? near : [...near, onto];
+): IslandDropTarget | null {
+  const target = boardTargetAt(layout, box, x, y, tree, popups);
+  if (!popup || target?.kind !== 'island' || target.region !== 'center') return target;
+  const leaf = findLeaf(tree, target.islandId);
+  return leaf && isSlotLeaf(leaf) ? target : null;
 }

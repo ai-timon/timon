@@ -1442,7 +1442,7 @@ export function IslandWorkspaceView({
             <IslandDropPreview
               tree={tree}
               target={windowMove.state.target}
-              refused={null}
+              refused={windowMove.state.refused}
               onto={ontoOf(tree, { kind: 'island', islandId: windowMove.state.leafId }, windowMove.state.target)}
               layout={layout}
               box={box}
@@ -1463,7 +1463,7 @@ export function IslandWorkspaceView({
           <IslandDropPreview
             tree={tree}
             target={windowMove.state.target}
-            refused={null}
+            refused={windowMove.state.refused}
             onto={ontoOf(tree, { kind: 'island', islandId: windowMove.state.leafId }, windowMove.state.target)}
             layout={layout}
             box={box}
