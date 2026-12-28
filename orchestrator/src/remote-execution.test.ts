@@ -79,6 +79,9 @@ test('the five refusals: fence not ready, Landlock below ABI 3, off, bypass, a U
   assert.equal(remoteLaunchRefusal(launch(linux(), { unguarded: true }))?.reason, 'bypass');
 
   assert.equal(remoteExecutionCapability(linux(READY, { unixSockets: 'allow' })).reason, 'unix_sockets');
+  const listed = remoteExecutionCapability(linux(READY, { unixSockets: ['~/.gnupg/S.gpg-agent'] }));
+  assert.equal(listed.reason, 'unix_sockets', 'one listed socket is an opening too');
+  assert.match(listed.detail ?? '', /lists sockets missions may open/);
   assert.equal(remoteLaunchRefusal(launch(linux(), { unixSocketsAllowed: true }))?.reason, 'unix_sockets');
 });
 

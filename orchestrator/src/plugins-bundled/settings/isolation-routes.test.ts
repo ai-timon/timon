@@ -106,7 +106,8 @@ test('a write lands in the file, every other key kept, and in the live config', 
   writeFileSync(CONFIG_FILE, `${JSON.stringify({ profile: 'local', host: { docker: 'auto', isolation: { deny: ['~/.secret'] } } }, null, 2)}\n`);
   const exceptions = {
     agents: { 'timon.deployer': { unixSockets: 'allow', writable: [] } },
-    projects: { site: { writable: ['~/.npm'] } },
+    // The app sends back a socket list the file holds: it must pass, and be kept as written.
+    projects: { site: { unixSockets: ['~/.gnupg/S.gpg-agent'], writable: ['~/.npm'] } },
   };
   const { status, json } = await call('PUT', { filesystem: 'enforce', unixSockets: 'deny', exceptions });
   assert.equal(status, 200, JSON.stringify(json));
@@ -135,6 +136,7 @@ test('a body the fence could not apply faithfully is refused before any write (4
     {},
     { filesystem: 'strict' },
     { unixSockets: 'maybe' },
+    { unixSockets: ['relative.sock'] },
     { runAs: 'nobody' },
     { exceptions: { agents: { '../escape': { writable: [] } }, projects: {} } },
     { exceptions: { agents: { ok: { writable: ['relative/path'] } }, projects: {} } },

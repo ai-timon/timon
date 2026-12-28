@@ -273,6 +273,35 @@ test('an invalid fence setting is refused, not silently defaulted', () => {
   }
 });
 
+test('unixSockets takes a list of socket paths, globally and per exception, and refuses an unsafe one', () => {
+  const list = ['~/.gnupg/S.gpg-agent', '/private/var/run/agent.sock'];
+  const iso = cfg({ unixSockets: list, exceptions: { agents: { coder: { unixSockets: list } }, projects: { app: { unixSockets: list } } } }).host.isolation;
+  assert.deepEqual(iso.unixSockets, list);
+  assert.deepEqual(iso.exceptions.agents.coder?.unixSockets, list);
+  assert.deepEqual(iso.exceptions.projects.app?.unixSockets, list);
+
+  const unsafe: unknown[] = [
+    [], [''], ['agent.sock'], ['./agent.sock'], ['~'], ['~/'], ['/'], ['/var/run/'],
+    ['~/../other/agent.sock'], ['/var/run/./docker.sock'], ['/var/run/a\nb'], ['/var/run/a\0b'],
+    [42], ['/var/run/ok.sock', 'relative.sock'], '/var/run/docker.sock', Array.from({ length: 65 }, (_, i) => `/run/${i}.sock`),
+  ];
+  for (const unixSockets of unsafe) {
+    for (const isolation of [{ unixSockets }, { exceptions: { agents: { coder: { unixSockets } } } }]) {
+      const parsed = TimonConfigSchema.safeParse({ host: { isolation } });
+      assert.equal(parsed.success, false, `${JSON.stringify(isolation)} must be refused`);
+    }
+  }
+  // The daemon refuses to start on it: its log must say which entry is wrong, or what the key takes.
+  const issue = (unixSockets: unknown) => {
+    const found = TimonConfigSchema.safeParse({ host: { isolation: { unixSockets } } }).error?.issues[0];
+    return `${found?.path.join('.')}: ${found?.message}`;
+  };
+  assert.match(issue(['/run/ok.sock', 'relative.sock']), /^host\.isolation\.unixSockets\.1: must be an absolute path/);
+  assert.match(issue(['/run/../x.sock']), /^host\.isolation\.unixSockets\.0: must name a socket file/);
+  assert.match(issue([]), /^host\.isolation\.unixSockets: must list at least one socket path/);
+  assert.match(issue('maybe'), /^host\.isolation\.unixSockets: must be "deny", "allow", or a list/);
+});
+
 /* ── The fence (`resolveFence`, `fenceAccess`) ─────────────────────────────── */
 
 const { resolveFence, fenceAccess } = await import('./isolation.js');
@@ -532,6 +561,47 @@ test('fence: Unix sockets are denied by default, an exception relaxes them per p
   assert.equal(resolveFence(cfg(iso), fullTarget({ agent: '__proto__', project: 'constructor' })).unixSockets, 'deny');
 });
 
+test('fence: listed sockets stay reachable on macOS while every other one is refused', () => {
+  const gpg = join(resolve(FAKE_HOME), '.gnupg', 'S.gpg-agent');
+  const mac = (iso: Record<string, unknown>, over: Record<string, unknown> = {}) => {
+    const { unixSockets, unixSocketPaths, ignored } = resolveFence(cfg(iso), fullTarget({ platform: 'darwin', ...over }));
+    return { unixSockets, unixSocketPaths, dropped: ignored.filter((i) => i.config) };
+  };
+  const listed = { unixSockets: 'deny', unixSocketPaths: [gpg], dropped: [] };
+  assert.deepEqual(mac({ unixSockets: ['~/.gnupg/S.gpg-agent', '~/.gnupg/S.gpg-agent'] }), listed);
+  const agents = { 'timon.coder': { unixSockets: ['~/.gnupg/S.gpg-agent'] } };
+  assert.deepEqual(mac({ exceptions: { agents } }), listed);
+  // The agent's value replaces the project's and the global one: a list narrows `allow`, `deny` closes a list.
+  assert.deepEqual(mac({ unixSockets: 'allow', exceptions: { agents } }), listed);
+  assert.equal(mac({ unixSockets: ['~/a.sock'], exceptions: { agents: { 'timon.coder': { unixSockets: 'deny' } } } }).unixSocketPaths, undefined);
+
+  // The two plain values are unchanged, and carry no list.
+  assert.deepEqual(mac({}), { unixSockets: 'deny', unixSocketPaths: undefined, dropped: [] });
+  assert.deepEqual(mac({ unixSockets: 'allow' }), { unixSockets: 'allow', unixSocketPaths: undefined, dropped: [] });
+  // A confined mission gets none, an unguarded one or a provider's own need all of them.
+  assert.deepEqual(mac({ exceptions: { agents } }, { confined: true }), { unixSockets: 'deny', unixSocketPaths: undefined, dropped: [] });
+  assert.equal(mac({ exceptions: { agents } }, { unguarded: true }).unixSockets, 'allow');
+  assert.equal(mac({ exceptions: { agents } }, { providerUnixSockets: true }).unixSockets, 'allow');
+});
+
+test('fence: on Linux a socket list opens nothing, and says so', () => {
+  const policy = resolveFence(cfg({ unixSockets: ['~/.gnupg/S.gpg-agent'] }), fullTarget());
+  assert.equal(policy.unixSockets, 'deny');
+  assert.equal(policy.unixSocketPaths, undefined);
+  const dropped = policy.ignored.filter((i) => i.config);
+  assert.equal(dropped.length, 1);
+  assert.match(dropped[0]!.reason, /only the macOS fence can open a single Unix socket/);
+});
+
+test('fence: a listed socket never leads into the Timon home', () => {
+  // macOS ignores case: the second spelling is the same folder.
+  for (const path of ['~/.timon/run/terminal-host.sock', '~/.TIMON/run/terminal-host.sock']) {
+    const policy = resolveFence(cfg({ unixSockets: [path] }), fullTarget({ platform: 'darwin' }));
+    assert.equal(policy.unixSocketPaths, undefined, path);
+    assert.ok(policy.ignored.some((i) => i.config && /cannot open a socket of the Timon home/.test(i.reason)), path);
+  }
+});
+
 test('fence: off confines nothing, enforce resolves the same projection as auto', () => {
   const off = resolveFence(cfg({ filesystem: 'off' }), fullTarget());
   assert.equal(off.enabled, false);
@@ -662,6 +732,29 @@ test('fence: a link planted in a worktree carries no grant into the Timon home',
   const viaConfig = resolveFence(cfg({ writable: [join(worktree, 'to-home')] }), linkTarget());
   assert.ok(viaConfig.ignored.some((i) => i.path === join(worktree, 'to-home')));
   assert.equal(access(viaConfig, join(LTH, 'daemon-token')), 'none');
+});
+
+test('fence: a listed socket is opened where its links lead, but not through a link a mission could have planted', () => {
+  // The links are described to `realpath`, so that this runs where creating one takes a privilege.
+  const at = (...parts: string[]) => join(resolve('/'), ...parts);
+  const docker = at('run', 'docker.sock');
+  const links = new Map([
+    [at('dotfiles-gnupg'), at('data', 'gnupg')],
+    [at('scratch', 'agent.sock'), docker],
+    [at('scratch', 'dir'), at('run')],
+  ]);
+  const socketsOf = (path: string) => resolveFence(cfg({ unixSockets: [path], writable: [at('scratch')] }), fullTarget({
+    platform: 'darwin', realpath: (p: string) => links.get(p) ?? p,
+  }));
+  assert.deepEqual(socketsOf(at('dotfiles-gnupg', 'S.gpg-agent')).unixSocketPaths, [at('data', 'gnupg', 'S.gpg-agent')]);
+  assert.deepEqual(socketsOf(at('scratch', 'plain.sock')).unixSocketPaths, [at('scratch', 'plain.sock')]);
+  for (const path of [at('scratch', 'agent.sock'), at('scratch', 'dir', 'docker.sock')]) {
+    const policy = socketsOf(path);
+    assert.equal(policy.unixSocketPaths, undefined, path);
+    assert.deepEqual(policy.ignored.filter((i) => i.config), [
+      { path, reason: `a link in a folder missions write leads it to ${docker}`, config: true },
+    ]);
+  }
 });
 
 test('fence: the mission\'s own folder is refused when a link leads it elsewhere in the Timon home', { skip: linkSkip }, () => {

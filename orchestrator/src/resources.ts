@@ -88,7 +88,7 @@ import { nodeRuntime } from './host/node-runtime.js';
 import { daemonRuntimePaths } from './mission-fence-target.js';
 import { FENCE_EXIT, fenceLaunchDecision, launcherCpuIncompatible, type FenceStatus } from './host/fence.js';
 import {
-  agentPackageCacheDir, backendHomeStateDirs, fenceConfigWritesCredentialStore, fenceRefusesUnixSockets, fenceWritesCredentialStore, isFenceAgent, isFenceSegment, missionTmpDir,
+  agentPackageCacheDir, backendHomeStateDirs, fenceConfigWritesCredentialStore, fenceRefusesUnixSockets, fenceUnixSockets, fenceWritesCredentialStore, isFenceAgent, isFenceSegment, missionTmpDir,
   providerSharedCacheDir, resolveFence, SERIES_WORKTREES_ENTRY,
   type FenceMode, type FencePolicy, type FenceTarget, type IsolationTarget,
 } from './host/isolation.js';
@@ -836,9 +836,9 @@ export function fenceMissionCommand(
     const status: FenceStatus = mode === 'off' ? { state: 'unsupported', reason: 'off', abi: 0 } : hostFenceStatus(fence);
     const isolation = { ...cfg.host.isolation, filesystem: mode };
     // The exceptions it would get as a local mission, its provider's own need included.
-    const unixSocketsAllowed = !fenceRefusesUnixSockets(cfg, {
+    const unixSocketsAllowed = fenceUnixSockets(cfg, {
       agent: target.agent, project: target.project, providerUnixSockets: target.providerUnixSockets, unguarded: false,
-    });
+    }) !== 'deny';
     const problem = status.state === 'ready' && fence ? confinedLaunchProblem(fence.mechanism, status.abi, target, status.fallback) : null;
     const refusal = remoteLaunchRefusal({
       platform: target.platform ?? getHost().platform,

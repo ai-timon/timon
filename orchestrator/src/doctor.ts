@@ -491,6 +491,9 @@ function noFenceReason(platform: NodeJS.Platform, status: FenceStatus): string {
   return platform === 'win32' ? 'no mission fence on Windows yet' : status.state === 'ready' ? 'no mission fence on this OS' : status.reason;
 }
 
+/** A per-socket list on Linux, whose launcher filters `socket()` without knowing which socket is meant. */
+const LISTED_SOCKETS_REFUSED = 'which the Linux fence cannot open one by one: every unix socket stays refused';
+
 /**
  * What the fence leaves open, one line each. Only meaningful while missions
  * are fenced: an unfenced mission reaches everything and the warning says so.
@@ -504,6 +507,10 @@ function fenceGaps(input: MissionIsolationInput, mechanism: 'landlock' | 'seatbe
   const iso = input.isolation;
   if (iso.unixSockets === 'allow') {
     gaps.push('unix sockets allowed for every mission (host.isolation.unixSockets): a mission reaches Docker, ssh-agent and the session bus, which act outside the fence.');
+  } else if (iso.unixSockets !== 'deny') {
+    gaps.push(mechanism === 'seatbelt'
+      ? `${iso.unixSockets.length} unix socket(s) allowed for every mission (host.isolation.unixSockets): ${iso.unixSockets.join(', ')}. The programs behind them act outside the fence.`
+      : `host.isolation.unixSockets lists single sockets, ${LISTED_SOCKETS_REFUSED}.`);
   }
   if (iso.writable.length > 0) {
     gaps.push(`${iso.writable.length} extra writable path(s) in the home for every mission (host.isolation.writable).`);
@@ -513,6 +520,11 @@ function fenceGaps(input: MissionIsolationInput, mechanism: 'landlock' | 'seatbe
       const entry = entries[name]!;
       const opened: string[] = [];
       if (entry.unixSockets === 'allow' && iso.unixSockets !== 'allow') opened.push('unix sockets allowed');
+      if (Array.isArray(entry.unixSockets)) {
+        opened.push(mechanism === 'seatbelt'
+          ? `${entry.unixSockets.length} unix socket(s) allowed (${entry.unixSockets.join(', ')})`
+          : `single unix sockets listed, ${LISTED_SOCKETS_REFUSED}`);
+      }
       if (entry.writable.length > 0) opened.push(`${entry.writable.length} extra writable path(s)`);
       if (opened.length > 0) gaps.push(`exception for ${kind} "${name}": ${opened.join(', ')}.`);
     }
@@ -537,7 +549,8 @@ export function missionIsolationReport(input: MissionIsolationInput): {
   };
   const base = {
     configured,
-    unixSockets: input.isolation.unixSockets,
+    // Refused but the listed ones, which `gaps` names: the published report keeps its two values.
+    unixSockets: input.isolation.unixSockets === 'allow' ? 'allow' as const : 'deny' as const,
     exceptions,
     launcher: input.launcher,
     maskedPaths: input.maskedPaths,
@@ -558,7 +571,7 @@ export function missionIsolationReport(input: MissionIsolationInput): {
     // Without Landlock the Linux launcher fences with namespaces: said as such,
     // never as a Landlock fence of ABI 0.
     const mechanism = input.mechanism === 'landlock' && status.fallback === 'namespaces' ? 'namespaces' : input.mechanism;
-    const sockets = input.isolation.unixSockets === 'deny' ? ' + unix-socket filter' : '';
+    const sockets = input.isolation.unixSockets === 'allow' ? '' : ' + unix-socket filter';
     const how = mechanism === 'landlock'
       ? `landlock ABI ${status.abi}${sockets}`
       : mechanism === 'namespaces' ? `user, mount and pid namespaces${sockets}; no Landlock on this kernel` : 'seatbelt';

@@ -136,7 +136,8 @@ export type SeatbeltProfile = {
  *   deepest listed ancestor decides, as `fenceAccess` defines it;
  * - executing is allowed under the `exec` roots and refused under the refused
  *   paths, with the same ordering;
- * - Unix sockets are refused, but the DNS resolver's, unless the policy allows them;
+ * - Unix sockets are refused, but the DNS resolver's and the ones the policy
+ *   lists, unless the policy allows them all;
  * - a few doors out of the fence are shut whatever the policy: `launchctl`
  *   (launchd already refuses a sandboxed `submit`, measured), opening an app
  *   through LaunchServices, which starts it unconfined, and Apple Events,
@@ -147,7 +148,9 @@ export function renderSeatbeltProfile(policy: FencePolicy, options: SeatbeltRend
   const spell = options.spellings ?? ((path: string) => [path]);
   const dropped: Array<{ path: string; reason: string }> = [];
 
-  for (const path of [...policy.ro, ...policy.rw, ...policy.exec, ...policy.deny, ...policy.denyUnderTimonHome]) {
+  for (const path of [
+    ...policy.ro, ...policy.rw, ...policy.exec, ...policy.deny, ...policy.denyUnderTimonHome, ...(policy.unixSocketPaths ?? []),
+  ]) {
     if (!posix.isAbsolute(path)) throw new SeatbeltRenderError(`fence paths must be absolute: ${path}`);
   }
 
@@ -201,7 +204,11 @@ export function renderSeatbeltProfile(policy: FencePolicy, options: SeatbeltRend
   for (const { path, allow } of execs) emit(`(${allow ? 'allow' : 'deny'} process-exec* (subpath ${sbplString(path)}))`);
   if (policy.unixSockets === 'deny') {
     lines.push('(deny network-outbound (remote unix-socket))');
-    lines.push(`(allow network-outbound (remote unix-socket (path-literal ${sbplString(MDNS_RESPONDER_SOCKET)})))`);
+    // The listed sockets are already resolved, and written as they are: resolving
+    // again here could follow a link that was not there when they were checked.
+    for (const path of [MDNS_RESPONDER_SOCKET, ...(policy.unixSocketPaths ?? [])]) {
+      lines.push(`(allow network-outbound (remote unix-socket (path-literal ${sbplString(path)})))`);
+    }
   }
   lines.push('(deny process-exec* (literal "/bin/launchctl"))'); // portability: macOS system binary
   lines.push('(deny lsopen)');

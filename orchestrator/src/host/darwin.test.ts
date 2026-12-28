@@ -27,7 +27,7 @@ const cfg = (isolation: Record<string, unknown> = {}) =>
  */
 const MACOS_FIXTURES = process.platform === 'win32' && 'macOS fixtures, resolved with Windows path rules';
 
-function fencePolicy(home: string, unixSockets: 'deny' | 'allow' = 'deny'): FencePolicy {
+function fencePolicy(home: string, unixSockets: 'deny' | 'allow' | string[] = 'deny'): FencePolicy {
   const timonHome = join(home, '.timon');
   return resolveFence(cfg({ unixSockets }), {
     timonHome, cwd: join(timonHome, 'worktrees', 'm1'), home, platform: 'darwin', missionId: 'm1', realpath: (path) => path,
@@ -166,7 +166,8 @@ c.on('error', (e) => { out.unixSocket = e.code; done(); });
 function done() { process.stdout.write(JSON.stringify(out)); }
 `;
 
-async function scenario(unixSockets: 'deny' | 'allow') {
+/** A name in place of `deny`/`allow` lists that one socket of the scenario's folder; the mission opens `s.sock`. */
+async function scenario(unixSockets: 'deny' | 'allow' | { list: string }) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'darwin-fence-scenario-')));
   const home = join(root, 'home');
   const timonHome = join(home, '.timon');
@@ -184,7 +185,7 @@ async function scenario(unixSockets: 'deny' | 'allow') {
   await new Promise<void>((resolve) => server.listen(socket, resolve));
   try {
     const launch = (realFence as NonNullable<typeof realFence>)
-      .wrap(fencePolicy(home, unixSockets), process.execPath, [script, timonHome, worktree, socket], join(root, 'fence.sb'));
+      .wrap(fencePolicy(home, typeof unixSockets === 'string' ? unixSockets : [join(root, unixSockets.list)]), process.execPath, [script, timonHome, worktree, socket], join(root, 'fence.sb'));
     return await new Promise<{ pid: number | undefined; report: Record<string, string | number> }>((resolve, reject) => {
       const child = spawn(launch.cmd, launch.args, { stdio: ['ignore', 'pipe', 'pipe'] });
       let stdout = '';
@@ -211,6 +212,14 @@ test('fenced on macOS: the Timon home is out of reach, the worktree is not, the 
   }
   assert.equal(report.writeWorktree, 'ok');
   assert.equal(report.pid, pid);
+});
+
+test('fenced on macOS: a listed socket is reached, one that is not listed is refused', { skip }, async () => {
+  const listed = await scenario({ list: 's.sock' });
+  assert.equal(listed.report.unixSocket, 'ok');
+  assert.notEqual(listed.report.readToken, 'ok');
+  const other = await scenario({ list: 'other.sock' });
+  assert.notEqual(other.report.unixSocket, 'ok');
 });
 
 test('fenced on macOS: unix-sockets allow reaches a socket, and still not the token', { skip }, async () => {

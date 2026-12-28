@@ -35,7 +35,7 @@ Generated from the configuration schema and the loader's environment override ta
 | `host.isolation.accounts` | "confined" &#124; "trusted" | "confined" | Missions of accounts other than a superadmin: `confined` always runs them inside the strict fence and refuses them where this machine cannot apply it; `trusted` treats them like the operator's own missions. | — |
 | `host.isolation.remoteExecution` | "isolated" &#124; "unisolated" | "isolated" | Missions another machine causes: `isolated` runs them only inside the strict fence and refuses them where this machine cannot fully apply it; `unisolated` accepts unisolated execution, where they run like local missions. Windows always refuses them. | — |
 | `host.isolation.writable` | string[] | [] | Extra paths missions may write; the rest of the user's home is read-only to them. | — |
-| `host.isolation.unixSockets` | "deny" &#124; "allow" | "deny" | Whether missions may open Unix sockets (Docker, ssh-agent, D-Bus). | — |
+| `host.isolation.unixSockets` | "deny" &#124; "allow" &#124; string[] | "deny" | Whether missions may open Unix sockets (Docker, ssh-agent, D-Bus): `deny`, `allow` for all of them, or the paths of the only ones they may open. A list works on macOS only; on Linux every socket stays refused. | — |
 | `host.isolation.exceptions` | object | See child fields | Confinement exceptions for some agents or projects. | — |
 | `host.isolation.exceptions.agents` | object | {} | Confinement exceptions by agent name. | — |
 | `host.isolation.exceptions.projects` | object | {} | Confinement exceptions by project slug. | — |

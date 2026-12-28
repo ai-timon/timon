@@ -85,7 +85,7 @@ export type RemoteExecutionMachine = {
 export type RemoteExecutionLaunch = RemoteExecutionMachine & {
   /** The mission would run with no guard (`bypassPermissions`). */
   unguarded: boolean;
-  /** A Unix socket exception (its agent's, its project's, or its provider's need) would apply to it. */
+  /** A Unix socket exception (its agent's, its project's, or its provider's need), even for one socket, would apply to it. */
   unixSocketsAllowed: boolean;
   /** What `confinedLaunchProblem` says of the mission's sign-in and folder, when anything. */
   confinedProblem?: { missing: 'host_sign_in' | 'home_folder'; detail: string } | null;
@@ -126,10 +126,13 @@ function machineRefusal(machine: RemoteExecutionMachine): RemoteExecutionRefused
       detail: `the kernel's Landlock ABI ${status.abi} lets a mission empty files it may only read (ABI ${CONFINED_LANDLOCK_MIN_ABI}, Linux 6.2, is required).`,
     };
   }
-  if (machine.isolation.unixSockets === 'allow') {
+  // A single listed socket counts too: whatever answers it (gpg-agent, Docker) acts for the operator.
+  if (machine.isolation.unixSockets !== 'deny') {
     return {
       reason: 'unix_sockets',
-      detail: 'host.isolation.unixSockets is "allow": Docker, ssh-agent and the session bus act outside the fence.',
+      detail: machine.isolation.unixSockets === 'allow'
+        ? 'host.isolation.unixSockets is "allow": Docker, ssh-agent and the session bus act outside the fence.'
+        : 'host.isolation.unixSockets lists sockets missions may open: the programs behind them act outside the fence.',
     };
   }
   return null;

@@ -119,10 +119,13 @@ test('remote refusal 5: a Unix socket exception, global, of its agent, or its pr
   withIsolation({ unixSockets: 'allow' }, () => {
     assert.throws(() => fenceMissionCommand('/usr/bin/claude', [], 'u', REMOTE, { mode: 'auto', fence: READY(), warn: () => {} }), refused('unix_sockets'));
   });
-  withIsolation({ exceptions: { agents: { 'app.coder': { unixSockets: 'allow', writable: [] } }, projects: {} } }, () => {
-    assert.throws(() => fenceMissionCommand('/usr/bin/claude', [], 'u', REMOTE, { mode: 'auto', fence: READY(), warn: () => {} }), refused('unix_sockets'));
-    assert.equal(fenceMissionCommand('/usr/bin/claude', [], 'u', LOCAL, { mode: 'auto', fence: READY(), warn: () => {} }).fence?.state, 'fenced');
-  });
+  // A list of single sockets opens less, but still something: refused the same way.
+  for (const unixSockets of ['allow' as const, ['~/.gnupg/S.gpg-agent']]) {
+    withIsolation({ exceptions: { agents: { 'app.coder': { unixSockets, writable: [] } }, projects: {} } }, () => {
+      assert.throws(() => fenceMissionCommand('/usr/bin/claude', [], 'u', REMOTE, { mode: 'auto', fence: READY(), warn: () => {} }), refused('unix_sockets'));
+      assert.equal(fenceMissionCommand('/usr/bin/claude', [], 'u', LOCAL, { mode: 'auto', fence: READY(), warn: () => {} }).fence?.state, 'fenced');
+    });
+  }
   assert.throws(
     () => fenceMissionCommand('/usr/bin/claude', [], 'u', { ...REMOTE, providerUnixSockets: true }, { mode: 'auto', fence: READY(), warn: () => {} }),
     refused('unix_sockets'),

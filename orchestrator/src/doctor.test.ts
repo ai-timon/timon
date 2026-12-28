@@ -251,6 +251,26 @@ test('the diagnostic names what the fence leaves open: unix sockets, writable pa
   assert.equal(open.message, "enforced (landlock ABI 6): missions cannot read Timon's private files.");
   assert.match(open.gaps[0] ?? '', /^unix sockets allowed for every mission/);
 
+  // A per-socket list: open on macOS, named; refused as a whole on Linux, and said.
+  const gpg = '~/.gnupg/S.gpg-agent';
+  const listed: IsoInput['isolation'] = {
+    unixSockets: [gpg], writable: [], exceptions: { agents: { signer: { unixSockets: [gpg, '/x/y.sock'], writable: [] } }, projects: {} },
+  };
+  const mac = missionIsolationReport(isoInput({ status: { state: 'ready', binary: '/usr/bin/sandbox-exec', abi: 0, seccomp: false }, mechanism: 'seatbelt', platform: 'darwin', isolation: listed })).report;
+  assert.equal(mac.unixSockets, 'deny');
+  assert.deepEqual(mac.gaps, [
+    `1 unix socket(s) allowed for every mission (host.isolation.unixSockets): ${gpg}. The programs behind them act outside the fence.`,
+    `exception for agent "signer": 2 unix socket(s) allowed (${gpg}, /x/y.sock).`,
+  ]);
+  for (const status of [ready, { ...ready, abi: 0, fallback: 'namespaces' as const }]) {
+    const linux = missionIsolationReport(isoInput({ status, isolation: listed })).report;
+    assert.match(linux.message, /\+ unix-socket filter/, 'the filter still refuses every socket');
+    assert.deepEqual(linux.gaps.filter((gap) => /socket/.test(gap)), [
+      'host.isolation.unixSockets lists single sockets, which the Linux fence cannot open one by one: every unix socket stays refused.',
+      'exception for agent "signer": single unix sockets listed, which the Linux fence cannot open one by one: every unix socket stays refused.',
+    ]);
+  }
+
   // Unfenced, the gaps are moot: the warning already says a mission reaches everything.
   const none = missionIsolationReport(isoInput({ status: { state: 'unsupported', reason: 'kernel without Landlock', abi: 0 }, isolation: { ...ISO_DEFAULTS, unixSockets: 'allow' } })).report;
   assert.deepEqual(none.gaps, []);
