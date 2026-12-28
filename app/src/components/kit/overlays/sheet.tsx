@@ -46,7 +46,8 @@ export function Sheet({ title, variant = 'content', scene, actions, children, cl
         <h2 id={id} className="min-w-0 flex-1 truncate text-kit-h2">{title}</h2>
         <button type="button" className={CLOSE} disabled={busy} aria-label={t('kitOverlays.close')} onClick={() => onOpenChange(false)}><X className="size-kit-icon-size" /></button>
       </div>
-      <div className="min-h-0 overflow-y-auto overscroll-contain scroll-p-4">{children}</div>
+      {/* The room a field's focus ring needs: a scroller clips on both axes. */}
+      <div className="-m-1 min-h-0 overflow-y-auto overscroll-contain scroll-p-4 p-1">{children}</div>
       {actions && <div className="mt-4 flex shrink-0 flex-col gap-2 [&_button]:min-h-kit-touch-target [&_button]:w-full">{actions}</div>}
     </Layer>
   );
