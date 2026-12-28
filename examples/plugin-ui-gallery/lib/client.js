@@ -3,7 +3,7 @@ import React9, { useState as useState6 } from "react";
 import {
   KitButton as Button6,
   KitLogo as Logo2,
-  KitPillTabs as PillTabs2,
+  KitPillTabs as PillTabs3,
   KitInput as Input4,
   KitIconButton as IconButton3,
   KitCount as Count4,
@@ -484,7 +484,7 @@ var display = {
 };
 
 // src/overlays.tsx
-import React5, { useState as useState3 } from "react";
+import React6, { useState as useState3 } from "react";
 import {
   KitDialog as Dialog,
   KitSheet as Sheet,
@@ -501,162 +501,30 @@ import {
   KitNavItem as NavItem,
   KitTabs as Tabs,
   KitLogo as Logo,
+  KitAgentTabList as AgentTabList,
+  KitAvatar as Avatar2,
   KitButton as Button3,
-  KitIconButton as IconButton2,
   KitCount as Count2,
-  KitInput as Input2,
-  KitKbd as Kbd3,
-  KitStatusDot as StatusDot2,
-  KitIslandWorkspace as IslandWorkspace,
-  KitHorizonScene as HorizonScene,
-  KitAgentTab as AgentTab
-} from "@timon/ui";
-function menu(report) {
-  return [{ items: [
-    { label: "New note", icon: plus, onSelect: () => report("New note") },
-    { label: "Favorite", icon: star, checked: true, onSelect: () => report("Favorite removed") },
-    { label: "Share", disabledReason: "Private project" }
-  ] }, { items: [{ label: "Remove", danger: true, onSelect: () => report("Removed from preview") }] }];
-}
-var routes = ["Home", "Notes", "Decisions"].map((label, index) => ({
-  href: "#" + label,
-  label,
-  icon: [star, search, plus][index],
-  active: index === 0,
-  count: index === 2 ? /* @__PURE__ */ React5.createElement(Count2, { value: 2 }) : void 0,
-  bottom: [1, 2, 3][index]
-}));
-var overlays = {
-  Dialog({ report }) {
-    const [mode, show] = useState3();
-    return /* @__PURE__ */ React5.createElement(Row, { label: "Open a dialog" }, ["confirm", "alert", "creation", "form"].map((variant) => /* @__PURE__ */ React5.createElement(Button3, { key: variant, onClick: () => show(variant) }, variant)), /* @__PURE__ */ React5.createElement(
-      Dialog,
-      {
-        title: mode === "alert" ? "Delete Atlas?" : "Save Atlas?",
-        variant: mode,
-        description: "This only affects the preview.",
-        open: !!mode,
-        onOpenChange: () => show(void 0),
-        action: mode === "alert" ? "Delete" : "Save",
-        onAction: () => {
-          report("Confirmed");
-          show(void 0);
-        },
-        scene: mode === "creation" && /* @__PURE__ */ React5.createElement(HorizonScene, { variant: "create", agents: [sable] })
-      },
-      (mode === "form" || mode === "creation") && /* @__PURE__ */ React5.createElement(Input2, { label: "Name", name: "name", required: true, defaultValue: "Atlas" })
-    ));
-  },
-  Sheet() {
-    const [mode, show] = useState3();
-    return /* @__PURE__ */ React5.createElement(Row, { label: "Close and reopen to keep the draft" }, ["content", "tall", "over-keyboard"].map((variant) => /* @__PURE__ */ React5.createElement(Button3, { key: variant, onClick: () => show(variant) }, variant)), /* @__PURE__ */ React5.createElement(Sheet, { title: "Route", open: !!mode, variant: mode, onOpenChange: () => show(void 0) }, /* @__PURE__ */ React5.createElement(Input2, { label: "Destination", defaultValue: "Pine Lake" })));
-  },
-  Drawer() {
-    const [mode, show] = useState3();
-    return /* @__PURE__ */ React5.createElement(Row, { label: "Details · form" }, /* @__PURE__ */ React5.createElement(Button3, { onClick: () => show("non-modal") }, "View details"), /* @__PURE__ */ React5.createElement(Button3, { onClick: () => show("modal") }, "Edit route"), /* @__PURE__ */ React5.createElement(Drawer, { title: "Atlas", open: !!mode, variant: mode, onOpenChange: () => show(void 0) }, mode === "modal" ? /* @__PURE__ */ React5.createElement(Input2, { label: "Name", defaultValue: "Atlas" }) : /* @__PURE__ */ React5.createElement(StatusDot2, { state: "working" })));
-  },
-  Popover: () => /* @__PURE__ */ React5.createElement(Row, { label: "Anchored panel · sheet on a phone" }, /* @__PURE__ */ React5.createElement(Popover, { title: "Project", trigger: /* @__PURE__ */ React5.createElement(Button3, null, "View project") }, "Atlas · ", /* @__PURE__ */ React5.createElement(StatusDot2, { state: "done" }))),
-  Menu: ({ report }) => /* @__PURE__ */ React5.createElement(Row, { label: "Checked · disabled · destructive" }, /* @__PURE__ */ React5.createElement(Menu, { title: "Actions", groups: menu(report), trigger: /* @__PURE__ */ React5.createElement(Button3, null, "Actions") })),
-  ContextMenu: ({ report }) => /* @__PURE__ */ React5.createElement(Row, { label: "Right-click or hold the note, or use Actions" }, /* @__PURE__ */ React5.createElement(ContextMenu, { title: "Note", groups: menu(report), trigger: /* @__PURE__ */ React5.createElement(Button3, { onClick: () => report("Note selected") }, "Atlas.md") }), /* @__PURE__ */ React5.createElement(Menu, { title: "Actions", groups: menu(report), trigger: /* @__PURE__ */ React5.createElement(Button3, null, "Actions") })),
-  Tooltip: ({ report }) => /* @__PURE__ */ React5.createElement(Row, { label: "Hover or focus" }, /* @__PURE__ */ React5.createElement(Tooltip2, { label: "Search", shortcut: /* @__PURE__ */ React5.createElement(Kbd3, null, "Ctrl K") }, /* @__PURE__ */ React5.createElement(IconButton2, { icon: search, "aria-label": "Search", onClick: () => report("Search") })), /* @__PURE__ */ React5.createElement(Tooltip2, { label: "New note" }, /* @__PURE__ */ React5.createElement(Button3, { onClick: () => report("Note added") }, "Add"))),
-  Toast({ report }) {
-    const [items, set] = useState3([]);
-    return /* @__PURE__ */ React5.createElement(Row, { label: "Dismiss or undo" }, ["done", "to-check", "error", "neutral"].map((variant) => /* @__PURE__ */ React5.createElement(Button3, { key: variant, onClick: () => set([...items.filter((i) => i.id !== variant), {
-      variant,
-      id: variant,
-      title: { done: "Note saved", "to-check": "Review the route", error: "Couldn’t save", neutral: "Note archived" }[variant],
-      action: variant === "neutral" ? { label: "Undo", onClick: () => report("Restored") } : void 0
-    }]) }, variant)), /* @__PURE__ */ React5.createElement(Toast, { items, onDismiss: (id) => set((current) => current.filter((i) => i.id !== id)) }));
-  },
-  CommandPalette({ report }) {
-    const [open, show] = useState3(false);
-    const [loading, wait] = useState3(false);
-    return /* @__PURE__ */ React5.createElement(Row, { label: "Recent results · search · loading" }, /* @__PURE__ */ React5.createElement(Button3, { onClick: () => {
-      wait(false);
-      show(true);
-    } }, "Find a page"), /* @__PURE__ */ React5.createElement(Button3, { onClick: () => {
-      wait(true);
-      show(true);
-    } }, "Loading"), /* @__PURE__ */ React5.createElement(
-      CommandPalette2,
-      {
-        open,
-        onOpenChange: show,
-        shortcut: false,
-        loading,
-        results: routes.map(({ label, icon }) => ({ label, icon, id: label, recent: true, group: "pages", run: () => report(label) }))
-      }
-    ));
-  },
-  Island: () => /* @__PURE__ */ React5.createElement(IslandWorkspace, null, /* @__PURE__ */ React5.createElement(Island, { title: "Routes", header: /* @__PURE__ */ React5.createElement(Count2, { value: 3 }) }, "Atlas"), /* @__PURE__ */ React5.createElement(Island, { title: "Field notes" }, /* @__PURE__ */ React5.createElement(StatusDot2, { state: "waiting" })), /* @__PURE__ */ React5.createElement(Island, { variant: "wide", title: "Team" }, head, " Sable")),
-  TopBar: ({ report }) => /* @__PURE__ */ React5.createElement(Row, { label: "Basic · expert" }, /* @__PURE__ */ React5.createElement(Stack, null, [false, true].map((expert) => /* @__PURE__ */ React5.createElement(
-    TopBar,
-    {
-      key: String(expert),
-      expert,
-      contentId: "example",
-      homeHref: "#example",
-      tabs: /* @__PURE__ */ React5.createElement(AgentTab, { agent: sable, selected: true, onClick: () => report("Sable") }),
-      heads: head,
-      notifications: /* @__PURE__ */ React5.createElement(Count2, { value: 2 }),
-      menu: /* @__PURE__ */ React5.createElement(Button3, { onClick: () => report("Menu") }, "Menu"),
-      search: /* @__PURE__ */ React5.createElement(Button3, { icon: search, onClick: () => report("Search") }, "Search")
-    }
-  )), /* @__PURE__ */ React5.createElement("div", { id: "example" }, "Atlas"))),
-  VerticalNav({ report }) {
-    const [open, show] = useState3(false);
-    const groups = [routes.map((entry) => ({ ...entry, onClick: (event) => {
-      event.preventDefault();
-      report(entry.label);
-      show(false);
-    } }))];
-    return /* @__PURE__ */ React5.createElement(Row, { label: "Pinned · rail · drawer · phone bar" }, /* @__PURE__ */ React5.createElement(VerticalNav, { groups }), /* @__PURE__ */ React5.createElement(VerticalNav, { groups, variant: "rail" }), /* @__PURE__ */ React5.createElement(Button3, { onClick: () => show(true) }, "Open drawer"), /* @__PURE__ */ React5.createElement(VerticalNav, { groups, variant: "drawer", open, onOpenChange: show }), /* @__PURE__ */ React5.createElement(VerticalNav, { groups, variant: "bottom-bar" }));
-  },
-  NavItem() {
-    const [current, set] = useState3("Home");
-    return /* @__PURE__ */ React5.createElement(Row, { label: "Active · count · rail" }, routes.map((entry) => /* @__PURE__ */ React5.createElement(NavItem, { key: entry.href, ...entry, active: current === entry.label, onClick: (e) => {
-      e.preventDefault();
-      set(entry.label);
-    } })), /* @__PURE__ */ React5.createElement(NavItem, { ...routes[1], variant: "rail", onClick: (e) => {
-      e.preventDefault();
-      set("Notes");
-    } }));
-  },
-  Tabs: () => /* @__PURE__ */ React5.createElement(Row, { label: "Switch views" }, /* @__PURE__ */ React5.createElement(Stack, null, /* @__PURE__ */ React5.createElement(Tabs, { label: "Project", tabs: views.map(({ label, value }, i) => ({
-    label,
-    value,
-    count: i === 1 && /* @__PURE__ */ React5.createElement(Count2, { value: 3 }),
-    disabledReason: i === 2 ? "No data" : void 0,
-    content: i ? "Three tasks on the board" : "Route · Pine Lake"
-  })) }))),
-  Logo: () => /* @__PURE__ */ React5.createElement(React5.Fragment, null, ["mark", "full", "scene", "monochrome"].map((variant) => /* @__PURE__ */ React5.createElement(Row, { key: variant, label: variant }, /* @__PURE__ */ React5.createElement(Logo, { variant, href: "#gallery", onClick: (e) => e.preventDefault() }))))
-};
-
-// src/conversation.tsx
-import React7, { useState as useState4 } from "react";
-import {
-  KitMessageBubble as MessageBubble,
-  KitReplyQuote as ReplyQuote,
-  KitToolCard as ToolCard,
-  KitCodeBlock as CodeBlock,
-  KitQueuedTurnsPanel as QueuedTurnsPanel,
-  KitComposer as Composer,
-  KitComposerContext as ComposerContext,
-  KitContextRing as ContextRing,
-  KitAskBox as AskBox,
   KitDecisionCard as DecisionCard,
-  KitPermissionCard as PermissionCard,
-  KitPlanCard as PlanCard,
-  KitElicitationCard as ElicitationCard,
-  KitButton as Button4,
-  KitInput as Input3,
-  KitSwitch as Switch3
+  KitHorizonScene as HorizonScene,
+  KitIconButton as IconButton2,
+  KitInput as Input2,
+  KitIslandWorkspace as IslandWorkspace,
+  KitKbd as Kbd3,
+  KitPillTabs as PillTabs2,
+  KitQuotaRings as QuotaRings,
+  KitSearchTrigger as SearchTrigger2,
+  KitSelect as Select2,
+  KitStatusDot as StatusDot2,
+  KitStatusPill as StatusPill2,
+  KitSwitch as Switch3,
+  KitToolCard as ToolCard
 } from "@timon/ui";
 
 // src/board.tsx
-import React6 from "react";
+import React5 from "react";
 function Board({ min = 288, gap = 24, children }) {
-  return /* @__PURE__ */ React6.createElement("div", { style: {
+  return /* @__PURE__ */ React5.createElement("div", { style: {
     display: "grid",
     width: "100%",
     minWidth: 0,
@@ -666,13 +534,13 @@ function Board({ min = 288, gap = 24, children }) {
   } }, children);
 }
 function State({ name, note, wide, children }) {
-  return /* @__PURE__ */ React6.createElement("div", { style: { display: "grid", gap: 10, minWidth: 0, gridTemplateColumns: "minmax(0,1fr)", gridColumn: wide ? "1 / -1" : void 0 } }, children, /* @__PURE__ */ React6.createElement("span", { style: { fontSize: 12, lineHeight: "17px", color: "var(--kit-muted-foreground)" } }, /* @__PURE__ */ React6.createElement("b", { style: { fontWeight: 600, color: "var(--kit-foreground-2)" } }, name), note && " · " + note));
+  return /* @__PURE__ */ React5.createElement("div", { style: { display: "grid", gap: 10, minWidth: 0, gridTemplateColumns: "minmax(0,1fr)", gridColumn: wide ? "1 / -1" : void 0 } }, children, /* @__PURE__ */ React5.createElement("span", { style: { fontSize: 12, lineHeight: "17px", color: "var(--kit-muted-foreground)" } }, /* @__PURE__ */ React5.createElement("b", { style: { fontWeight: 600, color: "var(--kit-foreground-2)" } }, name), note && " · " + note));
 }
 function On({ fill, pad = 16, radius = "var(--kit-radius-card)", style, children }) {
-  return /* @__PURE__ */ React6.createElement("div", { style: { minWidth: 0, padding: pad, borderRadius: radius, background: "var(--kit-" + fill + ")", ...style } }, children);
+  return /* @__PURE__ */ React5.createElement("div", { style: { minWidth: 0, padding: pad, borderRadius: radius, background: "var(--kit-" + fill + ")", ...style } }, children);
 }
 function PhoneBottom({ height, children }) {
-  return /* @__PURE__ */ React6.createElement("div", { style: {
+  return /* @__PURE__ */ React5.createElement("div", { style: {
     display: "flex",
     flexDirection: "column",
     justifyContent: "flex-end",
@@ -685,13 +553,379 @@ function PhoneBottom({ height, children }) {
   } }, children);
 }
 
+// src/overlays.tsx
+var noop = () => {
+};
+var icons = {
+  pen: /* @__PURE__ */ React6.createElement(Icon, { path: "M4 20l1-5L15 5a2 2 0 0 1 4 4L9 19ZM13 7l4 4" }),
+  copy: /* @__PURE__ */ React6.createElement(Icon, { path: "M9 9h10v10H9ZM15 9V5H5v10h4" }),
+  link: /* @__PURE__ */ React6.createElement(Icon, { path: "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1" }),
+  pin: /* @__PURE__ */ React6.createElement(Icon, { path: "M9 4h6l-1 6 3 3H7l3-3ZM12 13v7" }),
+  move: /* @__PURE__ */ React6.createElement(Icon, { path: "M4 6h6l2 2h8v10H4ZM10 13h6M13 10l3 3-3 3" }),
+  trash: /* @__PURE__ */ React6.createElement(Icon, { path: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" }),
+  redo: /* @__PURE__ */ React6.createElement(Icon, { path: "M19 8v4h-4M19 12a7 7 0 1 0-2 5" }),
+  home: /* @__PURE__ */ React6.createElement(Icon, { path: "M4 11l8-7 8 7v9h-5v-6H9v6H4Z" }),
+  list: /* @__PURE__ */ React6.createElement(Icon, { path: "M4 6h3M4 12h3M4 18h3M11 6h9M11 12h9M11 18h9" }),
+  chat: /* @__PURE__ */ React6.createElement(Icon, { path: "M4 5h16v11H9l-5 4Z" }),
+  folder: /* @__PURE__ */ React6.createElement(Icon, { path: "M4 6h6l2 2h8v10H4Z" }),
+  bolt: /* @__PURE__ */ React6.createElement(Icon, { path: "M13 3 5 14h6l-1 7 8-11h-6Z" }),
+  brain: /* @__PURE__ */ React6.createElement(Icon, { path: "M12 5v14M9 4a3 3 0 0 0-3 4 3 3 0 0 0 0 6 3 3 0 0 0 4 5h2M15 4a3 3 0 0 1 3 4 3 3 0 0 1 0 6 3 3 0 0 1-4 5h-2" }),
+  bell: /* @__PURE__ */ React6.createElement(Icon, { path: "M6 17v-6a6 6 0 0 1 12 0v6l1 2H5ZM10 21h4" }),
+  gear: /* @__PURE__ */ React6.createElement(Icon, { path: "M9 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2" }),
+  board: /* @__PURE__ */ React6.createElement(Icon, { path: "M4 5h4v14H4ZM10 5h4v9h-4ZM16 5h4v12h-4Z" }),
+  moon: /* @__PURE__ */ React6.createElement(Icon, { path: "M19 14A8 8 0 0 1 10 5a8 8 0 1 0 9 9Z" }),
+  open: /* @__PURE__ */ React6.createElement(Icon, { path: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" }),
+  more: /* @__PURE__ */ React6.createElement(Icon, { path: "M5 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M17 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0" }),
+  menu: /* @__PURE__ */ React6.createElement(Icon, { path: "M4 7h16M4 12h16M4 17h10" })
+};
+function Stage({ scrim, align = "center", height, pad = 16, children }) {
+  const bar = (width) => /* @__PURE__ */ React6.createElement("span", { style: { height: 12, width, borderRadius: 6, background: "color-mix(in srgb, var(--kit-surface-0), var(--kit-foreground) 14%)" } });
+  const block = /* @__PURE__ */ React6.createElement("span", { style: { height: 72, borderRadius: "var(--kit-radius-card)", background: "var(--kit-surface-1)" } });
+  return /* @__PURE__ */ React6.createElement("div", { style: {
+    position: "relative",
+    display: "grid",
+    alignItems: align,
+    justifyItems: "center",
+    minWidth: 0,
+    minHeight: height,
+    padding: pad,
+    overflow: "hidden",
+    gridTemplateColumns: "minmax(0,1fr)",
+    borderRadius: "var(--kit-radius-card)",
+    background: "var(--kit-surface-0)"
+  } }, /* @__PURE__ */ React6.createElement("div", { "aria-hidden": "true", style: { position: "absolute", inset: 0, display: "grid", alignContent: "start", gap: 12, padding: 20 } }, bar("40%"), bar("70%"), block, bar("60%"), block), scrim && /* @__PURE__ */ React6.createElement("div", { "aria-hidden": "true", style: { position: "absolute", inset: 0, background: "var(--kit-scrim)" } }), /* @__PURE__ */ React6.createElement("div", { style: { position: "relative", display: "grid", gridTemplateColumns: "minmax(0,1fr)", justifyItems: "center", width: "100%", minWidth: 0 } }, children));
+}
+var Foot = ({ children }) => /* @__PURE__ */ React6.createElement("div", { style: { width: "100%", maxWidth: 390 } }, /* @__PURE__ */ React6.createElement(Stage, { scrim: true, align: "end", height: 360, pad: 0 }, children));
+var group = (...items) => ({ items });
+function actions2(report) {
+  const say = (label) => () => report(label);
+  return [
+    group(
+      { label: "Rename", icon: icons.pen, shortcut: "F2", onSelect: say("Rename") },
+      { label: "Duplicate", icon: icons.copy, shortcut: "Ctrl D", onSelect: say("Duplicate") },
+      { label: "Copy link", icon: icons.link, shortcut: "Ctrl C", onSelect: say("Copy link") }
+    ),
+    group(
+      { label: "Pin", icon: icons.pin, onSelect: say("Pin") },
+      { label: "Move to", icon: icons.move, submenu: [group({ label: "Prune Studio", onSelect: say("Moved") }, { label: "Moss Garden", onSelect: say("Moved") })] }
+    ),
+    group({ label: "Delete…", icon: icons.trash, shortcut: "Del", danger: true, onSelect: say("Delete") })
+  ];
+}
+function View({ report, children }) {
+  const [hours, show] = useState3(true);
+  return /* @__PURE__ */ React6.createElement(React6.Fragment, null, children([{ title: "Show", items: [
+    { label: "Times", checked: hours, onSelect: () => show(!hours) },
+    { label: "Costs", onSelect: () => report("Costs") },
+    { label: "Subagents", onSelect: () => report("Subagents") },
+    { label: "Shared notes", disabledReason: "Private project" }
+  ] }]));
+}
+var page = (label, icon, rest = {}) => ({ href: "#" + label, label, icon, ...rest });
+var decisions = page("Decisions", icons.list, { count: 2, countLabel: "2 waiting", attention: true });
+var basic = [
+  { ...page("Home", icons.home, { active: true }), bottom: 1 },
+  { ...decisions, bottom: 3 },
+  { ...page("Conversations", icons.chat), bottom: 2 },
+  page("Projects", icons.folder),
+  page("Automations", icons.bolt),
+  page("Brain", icons.brain),
+  page("Notifications", icons.bell, { count: 5 })
+];
+var settings = page("Settings", icons.gear);
+function usePages(report, leave = noop) {
+  const [current, open] = useState3("Home");
+  const wire = (entry) => ({
+    ...entry,
+    active: entry.label === current,
+    onClick: (event) => {
+      event.preventDefault();
+      open(entry.label);
+      report(entry.label);
+      leave();
+    }
+  });
+  return { groups: [basic.map(wire)], settings: wire(settings), wire };
+}
+var team = [
+  { name: "Cannelle", state: "waiting", face: timFace("cannelle", "waiting") },
+  { name: "Indigo", state: "working", face: timFace("indigo", "working") },
+  { name: "Mousse", state: "blocked", face: timFace("mousse", "blocked") }
+];
+var quotas = [
+  { name: "Provider A", mark: star, fiveHours: { used: 42 }, sevenDays: { used: 18 } },
+  { name: "Provider B", mark: plus, fiveHours: { used: 74 }, sevenDays: { used: 51 } },
+  { name: "Provider C", mark: search, fiveHours: { used: 12 }, sevenDays: { used: 6 } }
+];
+function Bar({ expert: first, report }) {
+  const [mode, set] = useState3(first ? "expert" : "basic");
+  const [open, choose] = useState3("");
+  const tabs = (variant) => /* @__PURE__ */ React6.createElement(
+    AgentTabList,
+    {
+      "aria-label": "Team",
+      variant,
+      onShowAll: () => report("The whole team"),
+      tabs: team.map((agent) => ({ agent, selected: open === agent.name, onClick: () => choose(agent.name) }))
+    }
+  );
+  const bell = /* @__PURE__ */ React6.createElement("span", { style: { position: "relative", display: "inline-flex" } }, /* @__PURE__ */ React6.createElement(IconButton2, { icon: icons.bell, "aria-label": "Notifications, 2 waiting", onClick: () => report("Notifications") }), /* @__PURE__ */ React6.createElement(Count2, { "aria-hidden": "true", value: 2, variant: "badge", attention: true, style: { pointerEvents: "none", insetInlineEnd: 2, top: 2 } }));
+  return /* @__PURE__ */ React6.createElement("div", { style: { overflow: "hidden", borderRadius: "var(--kit-radius-card)" } }, /* @__PURE__ */ React6.createElement(
+    TopBar,
+    {
+      expert: mode === "expert",
+      contentId: "gallery-content",
+      homeHref: "#gallery-content",
+      tabs: tabs(),
+      heads: tabs("state-dots"),
+      search: /* @__PURE__ */ React6.createElement(SearchTrigger2, { globalShortcut: false, shortcut: /* @__PURE__ */ React6.createElement(Kbd3, null, "Ctrl K"), onOpen: () => report("Search") }),
+      compactSearch: /* @__PURE__ */ React6.createElement(SearchTrigger2, { globalShortcut: false, variant: "phone", onOpen: () => report("Search") }),
+      quotas: /* @__PURE__ */ React6.createElement(QuotaRings, { providers: quotas, onClick: () => report("Quotas") }),
+      mode: /* @__PURE__ */ React6.createElement(PillTabs2, { "aria-label": "Mode", options: [{ label: "Basic", value: "basic" }, { label: "Expert", value: "expert" }], value: mode, onValueChange: set, size: "sm" }),
+      notifications: bell,
+      account: /* @__PURE__ */ React6.createElement(Avatar2, { name: "Alex" }),
+      menu: /* @__PURE__ */ React6.createElement(IconButton2, { icon: icons.menu, "aria-label": "Menu", onClick: () => report("Menu") })
+    }
+  ));
+}
+var found = [
+  {
+    id: "indigo",
+    group: "agents",
+    label: "Indigo",
+    detail: "idle",
+    icon: /* @__PURE__ */ React6.createElement(Tim, { name: "indigo", size: 24 }),
+    run: noop,
+    actions: [{ id: "side", label: "Open on the right", icon: icons.open, run: noop }, { id: "tab", label: "Open in a tab", icon: plus, run: noop }]
+  },
+  { id: "ask", group: "agents", label: "Ask Indigo…", icon: icons.chat, shortcut: /* @__PURE__ */ React6.createElement(Kbd3, null, "Ctrl J"), run: noop },
+  { id: "mousse", group: "agents", label: "Mousse", detail: "waiting for your reply", icon: /* @__PURE__ */ React6.createElement(Tim, { name: "mousse", state: "waiting", size: 24 }), waiting: true, run: noop },
+  { id: "charter", group: "conversations", label: "Review the charter v2", detail: "Indigo · yesterday", icon: icons.chat, run: noop },
+  { id: "theme", group: "actions", label: "Switch to the light theme (indigo sky)", icon: icons.moon, run: noop },
+  { id: "board", group: "pages", label: "Board · Prune Studio", icon: icons.board, recent: true, run: noop },
+  { id: "home", group: "pages", label: "Home", icon: icons.home, recent: true, run: noop }
+];
+var tabViews = [
+  { value: "chat", label: "Conversations", content: "Your conversations with the team" },
+  { value: "decisions", label: "Decisions", count: /* @__PURE__ */ React6.createElement(Count2, { value: 2, attention: true }), content: "Two decisions wait for you" },
+  { value: "projects", label: "Projects", content: "Prune Studio · Moss Garden" },
+  { value: "automations", label: "Automations", disabledReason: "Nothing scheduled", content: null }
+].map((view) => ({ ...view, content: /* @__PURE__ */ React6.createElement("p", { style: { padding: "12px 12px 0", fontSize: 13, color: "var(--kit-muted-foreground)" } }, view.content) }));
+function NewTim({ onClose, onDone, ...props }) {
+  const [name, write] = useState3("Prune");
+  const [role, choose] = useState3("Review");
+  return /* @__PURE__ */ React6.createElement(
+    Dialog,
+    {
+      variant: "creation",
+      title: "New TIM",
+      open: true,
+      action: "Create " + (name || "the TIM"),
+      onOpenChange: onClose,
+      onAction: onDone,
+      ...props,
+      scene: /* @__PURE__ */ React6.createElement(HorizonScene, { variant: "create", agents: [{ name: name || "…", state: "idle", face: timFace("prune") }] })
+    },
+    /* @__PURE__ */ React6.createElement(Input2, { label: "Name", name: "name", required: true, value: name, onChange: (event) => write(event.target.value) }),
+    /* @__PURE__ */ React6.createElement(Select2, { label: "Role", name: "role", value: role, onValueChange: choose, options: options("Review", "Design", "Writing") })
+  );
+}
+var overlays = {
+  Dialog({ report }) {
+    const [mode, show] = useState3();
+    const [saving, save] = useState3(false);
+    const close = () => {
+      show(void 0);
+      save(false);
+    };
+    const done = (text) => () => {
+      report(text);
+      close();
+    };
+    const archive = {
+      title: "Archive the conversation with Indigo?",
+      action: "Archive",
+      description: "It leaves your current conversations. You can find it again in the archives, with its files and its history."
+    };
+    const remove = {
+      variant: "alert",
+      icon: icons.trash,
+      title: "Delete the Prune Studio project?",
+      action: "Delete the project",
+      description: "Its 14 conversations and their files will be erased. This cannot be undone."
+    };
+    return /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Row, { label: "Open one" }, /* @__PURE__ */ React6.createElement(Button3, { onClick: () => show("confirm") }, "Archive…"), /* @__PURE__ */ React6.createElement(Button3, { onClick: () => show("alert") }, "Delete…"), /* @__PURE__ */ React6.createElement(Button3, { onClick: () => show("creation") }, "New TIM"), mode === "confirm" && /* @__PURE__ */ React6.createElement(Dialog, { ...archive, open: true, onOpenChange: close, onAction: done("Archived") }), mode === "alert" && /* @__PURE__ */ React6.createElement(Dialog, { ...remove, open: true, busy: saving, onOpenChange: close, onAction: () => {
+      save(true);
+      setTimeout(done("Deleted"), 900);
+    } }), mode === "creation" && /* @__PURE__ */ React6.createElement(NewTim, { onClose: close, onDone: done("Created") })), /* @__PURE__ */ React6.createElement(Row, { label: "Variants" }, /* @__PURE__ */ React6.createElement(Board, { min: 440 }, /* @__PURE__ */ React6.createElement(State, { name: "Confirm", note: "what can be undone: primary, not danger" }, /* @__PURE__ */ React6.createElement(Stage, { scrim: true, height: 340 }, /* @__PURE__ */ React6.createElement(Dialog, { ...archive, inline: true, open: true, onOpenChange: noop, onAction: noop }))), /* @__PURE__ */ React6.createElement(State, { name: "Alert", note: "what cannot be undone" }, /* @__PURE__ */ React6.createElement(Stage, { scrim: true, height: 340 }, /* @__PURE__ */ React6.createElement(Dialog, { ...remove, inline: true, open: true, onOpenChange: noop, onAction: noop }))), /* @__PURE__ */ React6.createElement(State, { name: "Creation", note: "the name is written on the plate as you type" }, /* @__PURE__ */ React6.createElement(Stage, { scrim: true }, /* @__PURE__ */ React6.createElement(NewTim, { inline: true, onClose: noop, onDone: noop }))), /* @__PURE__ */ React6.createElement(State, { name: "Form, with an error" }, /* @__PURE__ */ React6.createElement(Stage, { scrim: true, height: 340 }, /* @__PURE__ */ React6.createElement(
+      Dialog,
+      {
+        inline: true,
+        open: true,
+        variant: "form",
+        title: "Rename the project",
+        action: "Rename",
+        error: "A project already has this name.",
+        onOpenChange: noop,
+        onAction: noop
+      },
+      /* @__PURE__ */ React6.createElement(Input2, { label: "Name", name: "project", defaultValue: "Prune Studio" })
+    ))), /* @__PURE__ */ React6.createElement(State, { name: "Busy", note: "the button keeps its width" }, /* @__PURE__ */ React6.createElement(Stage, { scrim: true, height: 340 }, /* @__PURE__ */ React6.createElement(Dialog, { ...archive, inline: true, busy: true, open: true, onOpenChange: noop, onAction: noop }))))));
+  },
+  Sheet({ report }) {
+    const [mode, show] = useState3();
+    return /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Row, { label: "Open one · what you type stays when it closes" }, ["content", "tall", "over-keyboard"].map((variant) => /* @__PURE__ */ React6.createElement(Button3, { key: variant, onClick: () => show(variant) }, variant)), /* @__PURE__ */ React6.createElement(
+      Sheet,
+      {
+        title: "Route",
+        open: !!mode,
+        variant: mode,
+        onOpenChange: () => show(void 0),
+        actions: mode === "tall" && /* @__PURE__ */ React6.createElement(Button3, { variant: "primary", size: "lg", onClick: () => {
+          report("Saved");
+          show(void 0);
+        } }, "Save")
+      },
+      /* @__PURE__ */ React6.createElement(Input2, { label: "Destination", defaultValue: "Pine Lake" })
+    )), /* @__PURE__ */ React6.createElement(Row, { label: "What becomes a sheet on a phone" }, /* @__PURE__ */ React6.createElement(Board, { min: 340 }, /* @__PURE__ */ React6.createElement(State, { name: "An alert", note: "the action on top, Cancel under the thumb" }, /* @__PURE__ */ React6.createElement(Foot, null, /* @__PURE__ */ React6.createElement(
+      Sheet,
+      {
+        inline: true,
+        open: true,
+        header: "title",
+        title: "Delete the Prune Studio project?",
+        onOpenChange: noop,
+        icon: /* @__PURE__ */ React6.createElement("span", { style: {
+          display: "grid",
+          placeItems: "center",
+          width: 40,
+          height: 40,
+          borderRadius: 999,
+          color: "var(--kit-destructive)",
+          background: "color-mix(in srgb, var(--kit-destructive) var(--kit-status-tint), transparent)"
+        } }, icons.trash),
+        actions: /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Button3, { variant: "danger", size: "lg" }, "Delete the project"), /* @__PURE__ */ React6.createElement(Button3, { variant: "ghost", size: "lg" }, "Cancel"))
+      },
+      /* @__PURE__ */ React6.createElement("p", { style: { fontSize: 14, fontWeight: 400, lineHeight: "21px", color: "var(--kit-foreground-2)" } }, "Its 14 conversations and their files will be erased. This cannot be undone.")
+    ))), /* @__PURE__ */ React6.createElement(State, { name: "Content", note: "title and close" }, /* @__PURE__ */ React6.createElement(Foot, null, /* @__PURE__ */ React6.createElement(Sheet, { inline: true, open: true, title: "Route", onOpenChange: noop }, /* @__PURE__ */ React6.createElement(Input2, { label: "Destination", defaultValue: "Pine Lake" })))), /* @__PURE__ */ React6.createElement(State, { name: "With its action", note: "full width, 44 high" }, /* @__PURE__ */ React6.createElement(Foot, null, /* @__PURE__ */ React6.createElement(
+      Sheet,
+      {
+        inline: true,
+        open: true,
+        title: "Route",
+        onOpenChange: noop,
+        actions: /* @__PURE__ */ React6.createElement(Button3, { variant: "primary", size: "lg" }, "Save")
+      },
+      /* @__PURE__ */ React6.createElement(Input2, { label: "Destination", defaultValue: "Pine Lake" })
+    ))))));
+  },
+  Drawer({ report }) {
+    const [mode, show] = useState3();
+    const field = (label, value) => /* @__PURE__ */ React6.createElement("div", { style: { display: "grid", gap: 6, justifyItems: "start" } }, /* @__PURE__ */ React6.createElement("span", { style: { fontSize: 12, color: "var(--kit-muted-foreground)" } }, label), /* @__PURE__ */ React6.createElement("span", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 500 } }, value));
+    const facts = /* @__PURE__ */ React6.createElement(React6.Fragment, null, field("State", /* @__PURE__ */ React6.createElement(StatusPill2, { state: "working", detail: "12 min" })), field("TIM", /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Tim, { name: "sable", state: "working", size: 24 }), "Sable")), field("Project", "Cannelle Studio"));
+    const foot = (close2) => /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Button3, { variant: "ghost", onClick: close2 }, "Cancel"), /* @__PURE__ */ React6.createElement(Button3, { variant: "primary", onClick: () => {
+      report("Saved");
+      close2();
+    } }, "Save"));
+    const close = () => show(void 0);
+    return /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Row, { label: "Open one" }, /* @__PURE__ */ React6.createElement(Button3, { onClick: () => show("non-modal") }, "Task details"), /* @__PURE__ */ React6.createElement(Button3, { onClick: () => show("modal") }, "Edit the task"), /* @__PURE__ */ React6.createElement(Drawer, { title: "Task details", open: mode === "non-modal", onOpenChange: close }, facts), /* @__PURE__ */ React6.createElement(Drawer, { title: "Edit the task", variant: "modal", open: mode === "modal", onOpenChange: close, actions: foot(close) }, /* @__PURE__ */ React6.createElement(Input2, { label: "Name", defaultValue: "Cannelle Studio quote" }), facts)), /* @__PURE__ */ React6.createElement(Row, { label: "Variants" }, /* @__PURE__ */ React6.createElement(Board, { min: 400 }, /* @__PURE__ */ React6.createElement(State, { name: "Beside the page", note: "no scrim, Escape closes it" }, /* @__PURE__ */ React6.createElement(Drawer, { inline: true, open: true, title: "Task details", onOpenChange: noop }, facts)), /* @__PURE__ */ React6.createElement(State, { name: "With a form", note: "modal: scrim, actions at the foot" }, /* @__PURE__ */ React6.createElement(Stage, { scrim: true, pad: 8 }, /* @__PURE__ */ React6.createElement(Drawer, { inline: true, open: true, variant: "modal", title: "Edit the task", onOpenChange: noop, actions: foot(noop) }, /* @__PURE__ */ React6.createElement(Input2, { label: "Name", defaultValue: "Cannelle Studio quote" }), facts))))));
+  },
+  Popover() {
+    const [times, setTimes] = useState3(true);
+    const [costs, setCosts] = useState3(false);
+    const body = /* @__PURE__ */ React6.createElement("div", { style: { display: "grid", gap: 12, width: 240, maxWidth: "100%" } }, /* @__PURE__ */ React6.createElement(Switch3, { label: "Show the times", checked: times, onCheckedChange: setTimes }), /* @__PURE__ */ React6.createElement(Switch3, { label: "Show the costs", checked: costs, onCheckedChange: setCosts }));
+    return /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Row, { label: "Anchored to its button · a sheet on a phone" }, /* @__PURE__ */ React6.createElement(Popover, { title: "Display", trigger: /* @__PURE__ */ React6.createElement(Button3, null, "Display") }, body)), /* @__PURE__ */ React6.createElement(Row, { label: "Open" }, /* @__PURE__ */ React6.createElement(Popover, { inline: true, title: "Display", trigger: /* @__PURE__ */ React6.createElement(Button3, null, "Display") }, body)));
+  },
+  Menu: ({ report }) => /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Row, { label: "Open one" }, /* @__PURE__ */ React6.createElement(Menu, { title: "Actions", groups: actions2(report), trigger: /* @__PURE__ */ React6.createElement(Button3, null, "Actions") }), /* @__PURE__ */ React6.createElement(View, { report }, (groups) => /* @__PURE__ */ React6.createElement(Menu, { title: "Show", groups, trigger: /* @__PURE__ */ React6.createElement(Button3, null, "Show") }))), /* @__PURE__ */ React6.createElement(Row, { label: "Groups are set apart by space" }, /* @__PURE__ */ React6.createElement(Board, null, /* @__PURE__ */ React6.createElement(State, { name: "Actions", note: "shortcuts, submenu, danger" }, /* @__PURE__ */ React6.createElement(Menu, { inline: true, title: "Actions", groups: actions2(report), trigger: /* @__PURE__ */ React6.createElement(Button3, null, "Actions") })), /* @__PURE__ */ React6.createElement(State, { name: "Choices", note: "title, tick, unavailable with its reason" }, /* @__PURE__ */ React6.createElement(View, { report }, (groups) => /* @__PURE__ */ React6.createElement(Menu, { inline: true, title: "Show", groups, trigger: /* @__PURE__ */ React6.createElement(Button3, null, "Show") })))))),
+  ContextMenu: ({ report }) => /* @__PURE__ */ React6.createElement(Row, { label: "Right-click or hold the note. The same actions are behind a button." }, /* @__PURE__ */ React6.createElement(Board, null, /* @__PURE__ */ React6.createElement(State, { name: "On the note" }, /* @__PURE__ */ React6.createElement(ContextMenu, { title: "Note", groups: actions2(report), trigger: /* @__PURE__ */ React6.createElement(Button3, { icon: icons.pen, onClick: () => report("Note opened") }, "Atlas.md") })), /* @__PURE__ */ React6.createElement(State, { name: "Open" }, /* @__PURE__ */ React6.createElement(ContextMenu, { inline: true, title: "Note", groups: actions2(report), trigger: /* @__PURE__ */ React6.createElement(Button3, { icon: icons.pen }, "Atlas.md") })))),
+  Tooltip: ({ report }) => {
+    const again = /* @__PURE__ */ React6.createElement(IconButton2, { variant: "secondary", icon: icons.redo, "aria-label": "Restart Indigo", onClick: () => report("Restarted") });
+    return /* @__PURE__ */ React6.createElement(Row, { label: "After half a second, or at once with the keyboard" }, /* @__PURE__ */ React6.createElement(Board, { min: 200 }, /* @__PURE__ */ React6.createElement(State, { name: "Hover or focus me" }, /* @__PURE__ */ React6.createElement("div", null, /* @__PURE__ */ React6.createElement(Tooltip2, { label: "Restart Indigo", shortcut: "Ctrl R" }, again))), /* @__PURE__ */ React6.createElement(State, { name: "With a shortcut" }, /* @__PURE__ */ React6.createElement("div", null, /* @__PURE__ */ React6.createElement(Tooltip2, { inline: true, label: "Restart Indigo", shortcut: "Ctrl R" }, again))), /* @__PURE__ */ React6.createElement(State, { name: "Alone" }, /* @__PURE__ */ React6.createElement("div", null, /* @__PURE__ */ React6.createElement(Tooltip2, { inline: true, label: "New note" }, /* @__PURE__ */ React6.createElement(IconButton2, { variant: "secondary", icon: plus, "aria-label": "New note" }))))));
+  },
+  Toast({ report }) {
+    const [items, set] = useState3([]);
+    const act = (label) => ({ label, onClick: () => report(label) });
+    const kinds2 = [
+      { id: "done", variant: "done", title: "Indigo finished “Review the charter”", detail: "12 min 04 s · €0.84", action: act("See the result") },
+      { id: "to-check", variant: "to-check", title: "Sable is waiting for your reply", detail: "A question about the Cannelle Studio quote", action: act("Reply") },
+      { id: "error", variant: "error", title: "Message to Mousse not sent", detail: "It is still in the field. The server does not answer.", action: act("Try again") },
+      { id: "neutral", variant: "neutral", icon: icons.link, title: "Link copied", action: act("Undo") }
+    ];
+    const names = ["Done", "To check", "Error", "Neutral"];
+    return /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Row, { label: "Send one · bottom right, three at most, the newest at the bottom" }, kinds2.map((item, i) => /* @__PURE__ */ React6.createElement(Button3, { key: item.id, onClick: () => set((current) => [...current.filter((other) => other.id !== item.id), item]) }, names[i])), /* @__PURE__ */ React6.createElement(Toast, { items, onDismiss: (id) => set((current) => current.filter((item) => item.id !== id)) })), /* @__PURE__ */ React6.createElement(Row, { label: "Four kinds" }, /* @__PURE__ */ React6.createElement(Board, { min: 320 }, kinds2.map((item, i) => /* @__PURE__ */ React6.createElement(State, { key: item.id, name: names[i], note: ["leaves after 5 s", "stays", "stays until you close it", "one line, leaves after 5 s"][i] }, /* @__PURE__ */ React6.createElement(Toast, { inline: true, items: [item], onDismiss: noop }))))));
+  },
+  CommandPalette() {
+    const [open, show] = useState3(false);
+    const still = { open: true, inline: true, shortcut: false, onOpenChange: noop, results: found };
+    return /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Row, { label: "Open it · arrows, Enter, Tab for the actions of a result" }, /* @__PURE__ */ React6.createElement(Button3, { icon: search, onClick: () => show(true) }, "Search"), /* @__PURE__ */ React6.createElement(CommandPalette2, { open, onOpenChange: show, shortcut: false, results: found })), /* @__PURE__ */ React6.createElement(Row, { label: "States" }, /* @__PURE__ */ React6.createElement(Board, { min: 440 }, /* @__PURE__ */ React6.createElement(State, { name: "Results", note: "the letters found are heavier, never coloured" }, /* @__PURE__ */ React6.createElement(CommandPalette2, { ...still, defaultQuery: "ind" })), /* @__PURE__ */ React6.createElement(State, { name: "Empty", note: "what you opened last and what waits for you" }, /* @__PURE__ */ React6.createElement(CommandPalette2, { ...still })), /* @__PURE__ */ React6.createElement(State, { name: "No result" }, /* @__PURE__ */ React6.createElement(CommandPalette2, { ...still, defaultQuery: "zzq" })), /* @__PURE__ */ React6.createElement(State, { name: "Loading", note: "pages and TIMs at once, conversations after 300 ms" }, /* @__PURE__ */ React6.createElement(CommandPalette2, { ...still, results: [], loading: true, defaultQuery: "charter" })))));
+  },
+  Island({ report }) {
+    const tools = /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(IconButton2, { size: "sm", icon: icons.open, "aria-label": "Open on its own", onClick: () => report("Opened") }), /* @__PURE__ */ React6.createElement(IconButton2, { size: "sm", icon: icons.more, "aria-label": "More", onClick: () => report("More") }));
+    const line = (tim, title2, detail) => /* @__PURE__ */ React6.createElement("div", { style: { display: "flex", alignItems: "center", gap: 12, minHeight: 48, fontSize: 13 } }, /* @__PURE__ */ React6.createElement(Tim, { name: tim, state: "working", size: 32 }), /* @__PURE__ */ React6.createElement("span", { style: { minWidth: 0 } }, /* @__PURE__ */ React6.createElement("b", { style: { display: "block", fontWeight: 600 } }, title2), /* @__PURE__ */ React6.createElement("span", { style: { fontSize: 12, color: "var(--kit-muted-foreground)" } }, detail)));
+    const card = /* @__PURE__ */ React6.createElement(
+      DecisionCard,
+      {
+        name: "Mousse",
+        head: /* @__PURE__ */ React6.createElement(Tim, { name: "mousse", state: "waiting", size: 32 }),
+        time: "2 min ago",
+        question: "The plan touches 14 files. Do I apply it as is?",
+        primary: "Apply the plan",
+        secondary: "Ask for a change",
+        onAnswer: report
+      }
+    );
+    return /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Row, { label: "On a page · space and contrast separate, never a line" }, /* @__PURE__ */ React6.createElement(Stack, null, /* @__PURE__ */ React6.createElement(IslandWorkspace, null, /* @__PURE__ */ React6.createElement(Island, { title: "Waiting for you", header: /* @__PURE__ */ React6.createElement(Count2, { value: 2, attention: true }), actions: "oldest first", variant: "wide" }, card), /* @__PURE__ */ React6.createElement(Island, { title: "In progress", header: /* @__PURE__ */ React6.createElement(Count2, { value: 2 }) }, line("indigo", "API v2 tests", "Indigo · Atlas"), line("prune", "API v2 docs", "Prune · Atlas")), /* @__PURE__ */ React6.createElement(Island, { title: "Indigo", header: /* @__PURE__ */ React6.createElement(StatusDot2, { state: "working" }) }, line("indigo", "Review the charter", "2 tasks out of 3 are done"))))), /* @__PURE__ */ React6.createElement(Row, { label: "Side by side · a header of 32, small actions" }, /* @__PURE__ */ React6.createElement(Stack, null, /* @__PURE__ */ React6.createElement(IslandWorkspace, null, /* @__PURE__ */ React6.createElement(Island, { compact: true, title: "Indigo · Review the charter", actions: tools }, /* @__PURE__ */ React6.createElement(ToolCard, { name: "Read", icon: icons.folder, argument: "topbar.tsx", variant: "done", duration: "12 ms", output: "214 lines" })), /* @__PURE__ */ React6.createElement(Island, { variant: "narrow", title: "Activity", actions: tools }, line("cannelle", "Cannelle is blocked", "The deployment needs a secret"))))));
+  },
+  TopBar: ({ report }) => /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Row, { label: "Expert · the logo, the TIMs, then search, quotas, mode and you" }, /* @__PURE__ */ React6.createElement(Stack, null, /* @__PURE__ */ React6.createElement(Bar, { expert: true, report }))), /* @__PURE__ */ React6.createElement(Row, { label: "Basic · the TIMs stand on the Home scene instead" }, /* @__PURE__ */ React6.createElement(Stack, null, /* @__PURE__ */ React6.createElement(Bar, { expert: false, report })))),
+  VerticalNav({ report, phone }) {
+    const [open, show] = useState3(false);
+    const { wire: _wire, ...nav } = usePages(report, () => show(false));
+    const frame = { flex: "none", borderRadius: "var(--kit-radius-card)", overflow: "hidden" };
+    return /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Row, { label: "On a computer" }, /* @__PURE__ */ React6.createElement(Board, { min: 240 }, /* @__PURE__ */ React6.createElement(State, { name: "Pinned", note: "Basic, 224 wide, a rail below 1024" }, /* @__PURE__ */ React6.createElement("div", { style: { display: "flex" } }, /* @__PURE__ */ React6.createElement(VerticalNav, { ...nav, className: "flex", style: frame }))), /* @__PURE__ */ React6.createElement(State, { name: "Rail", note: "Expert, 56 wide: a count becomes a dot" }, /* @__PURE__ */ React6.createElement("div", { style: { display: "flex" } }, /* @__PURE__ */ React6.createElement(VerticalNav, { ...nav, variant: "rail", className: "flex", style: { ...frame, width: 56 } }))))), /* @__PURE__ */ React6.createElement(Row, { label: "On a phone" }, /* @__PURE__ */ React6.createElement(Board, { min: 320 }, /* @__PURE__ */ React6.createElement(State, { name: "Bottom bar", note: "the three places of the day" }, /* @__PURE__ */ React6.createElement(VerticalNav, { ...nav, variant: "bottom-bar", "aria-label": "Places", style: { ...frame, position: "static", display: "flex", maxWidth: phone ? void 0 : 390 } })), /* @__PURE__ */ React6.createElement(State, { name: "Drawer", note: "the rest, behind Menu" }, /* @__PURE__ */ React6.createElement("div", null, /* @__PURE__ */ React6.createElement(Button3, { icon: icons.menu, onClick: () => show(true) }, "Menu")), /* @__PURE__ */ React6.createElement(VerticalNav, { ...nav, variant: "drawer", open, onOpenChange: show })))));
+  },
+  NavItem({ report }) {
+    const { wire } = usePages(report);
+    const [home, waiting, chat, , , , news] = basic.map(wire);
+    const entry = (item, variant) => {
+      const { bottom: _bottom, ...rest } = item;
+      return /* @__PURE__ */ React6.createElement(On, { fill: "chrome", pad: 8, style: { width: variant ? "max-content" : void 0 } }, /* @__PURE__ */ React6.createElement(NavItem, { ...rest, variant }));
+    };
+    return /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Row, { label: "Pinned" }, /* @__PURE__ */ React6.createElement(Board, { min: 200 }, /* @__PURE__ */ React6.createElement(State, { name: "Open page", note: "surface and weight, not the accent" }, entry(home)), /* @__PURE__ */ React6.createElement(State, { name: "Rest", note: "hover it" }, entry(chat)), /* @__PURE__ */ React6.createElement(State, { name: "Something waits" }, entry(waiting)), /* @__PURE__ */ React6.createElement(State, { name: "Neutral count" }, entry(news)))), /* @__PURE__ */ React6.createElement(Row, { label: "Rail and bottom bar" }, /* @__PURE__ */ React6.createElement(Board, { min: 120 }, /* @__PURE__ */ React6.createElement(State, { name: "Open page" }, entry(home, "rail")), /* @__PURE__ */ React6.createElement(State, { name: "Rest" }, entry(chat, "rail")), /* @__PURE__ */ React6.createElement(State, { name: "Something waits" }, entry(waiting, "rail")), /* @__PURE__ */ React6.createElement(State, { name: "Open page" }, entry(home, "bottom-bar")), /* @__PURE__ */ React6.createElement(State, { name: "Something waits" }, entry(waiting, "bottom-bar")))));
+  },
+  Tabs: () => /* @__PURE__ */ React6.createElement(Row, { label: "One light per group · the last one is unavailable, with its reason" }, /* @__PURE__ */ React6.createElement(Stack, null, /* @__PURE__ */ React6.createElement(Tabs, { label: "Workspace", tabs: tabViews }))),
+  Logo: () => {
+    const logo = (props) => /* @__PURE__ */ React6.createElement(Logo, { href: "#gallery", onClick: (event) => event.preventDefault(), ...props });
+    const stage = (content, fill = "chrome", height = 96) => /* @__PURE__ */ React6.createElement(On, { fill, style: { display: "grid", placeItems: "center", minHeight: height, overflow: "hidden" } }, content);
+    return /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Row, { label: "Hover or focus the T: the word unveils" }, /* @__PURE__ */ React6.createElement(Board, { min: 320 }, /* @__PURE__ */ React6.createElement(State, { name: "The T", note: "alone in the bar, its clear space is 0.6 of its height" }, stage(logo({ size: 56, style: { width: 156 } }), "chrome", 200)), /* @__PURE__ */ React6.createElement(State, { name: "The word", note: "drawn, never set in a font" }, stage(logo({ variant: "full", size: 40 }), "chrome", 200)))), /* @__PURE__ */ React6.createElement(Row, { label: "Smallest sizes, at their real scale" }, /* @__PURE__ */ React6.createElement(Board, { min: 150 }, /* @__PURE__ */ React6.createElement(State, { name: "T, 14", note: "smallest" }, stage(logo({ size: 14 }))), /* @__PURE__ */ React6.createElement(State, { name: "T, 20", note: "in the bar" }, stage(logo({}))), /* @__PURE__ */ React6.createElement(State, { name: "Word, 16", note: "smallest" }, stage(logo({ variant: "full", size: 16 }))), /* @__PURE__ */ React6.createElement(State, { name: "Word, 20", note: "on hover" }, stage(logo({ variant: "full" }))))), /* @__PURE__ */ React6.createElement(Row, { label: "Versions · the colour follows the theme, never a TIM's state" }, /* @__PURE__ */ React6.createElement(Board, { min: 200 }, /* @__PURE__ */ React6.createElement(State, { name: "Dark" }, /* @__PURE__ */ React6.createElement("div", { "data-kit-theme": "dark" }, stage(logo({ variant: "full", size: 18 })))), /* @__PURE__ */ React6.createElement(State, { name: "Light" }, /* @__PURE__ */ React6.createElement("div", { "data-kit-theme": "light" }, stage(logo({ variant: "full", size: 18 })))), /* @__PURE__ */ React6.createElement(State, { name: "On the scene" }, /* @__PURE__ */ React6.createElement("div", { "data-kit-theme": "dark" }, /* @__PURE__ */ React6.createElement(On, { fill: "chrome", style: { display: "grid", placeItems: "center", minHeight: 96, backgroundImage: "var(--kit-scene-glows), var(--kit-scene-base)" } }, logo({ variant: "scene", word: true, size: 18, style: { color: "var(--kit-foreground)" } })))), /* @__PURE__ */ React6.createElement(State, { name: "Monochrome", note: "print" }, /* @__PURE__ */ React6.createElement("div", { "data-kit-theme": "light" }, /* @__PURE__ */ React6.createElement(On, { fill: "chrome", style: { display: "grid", placeItems: "center", minHeight: 96, background: "white" } }, logo({ variant: "monochrome", word: true, size: 18 })))))));
+  }
+};
+
 // src/conversation.tsx
+import React7, { useState as useState4 } from "react";
+import {
+  KitMessageBubble as MessageBubble,
+  KitReplyQuote as ReplyQuote,
+  KitToolCard as ToolCard2,
+  KitCodeBlock as CodeBlock,
+  KitQueuedTurnsPanel as QueuedTurnsPanel,
+  KitComposer as Composer,
+  KitComposerContext as ComposerContext,
+  KitContextRing as ContextRing,
+  KitAskBox as AskBox,
+  KitDecisionCard as DecisionCard2,
+  KitPermissionCard as PermissionCard,
+  KitPlanCard as PlanCard,
+  KitElicitationCard as ElicitationCard,
+  KitButton as Button4,
+  KitInput as Input3,
+  KitSwitch as Switch4
+} from "@timon/ui";
 var from = (tim, name, state) => ({ name, head: /* @__PURE__ */ React7.createElement(Tim, { name: tim, state, size: 32 }) });
 var indigo = from("indigo", "Indigo");
 var mousse = from("mousse", "Mousse");
 var context = { project: "Prune Studio", branch: "feature/redesign-of-the-topbar-components", model: "Indigo · medium thinking", folder: "Prune Studio › working copy 2" };
 var draft = "Add the light theme too";
-var noop = () => {
+var noop2 = () => {
 };
 var file = /* @__PURE__ */ React7.createElement(Icon, { path: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Zm0 0v5h5" });
 var terminal = /* @__PURE__ */ React7.createElement(Icon, { path: "m5 8 4 4-4 4M12 17h7" });
@@ -730,11 +964,11 @@ var recipients = [
   { id: "mousse", name: "Mousse", state: "working", head: /* @__PURE__ */ React7.createElement(Tim, { name: "mousse", state: "working" }) }
 ];
 var message = "Check the light theme before you merge.";
-var page = "Board · “Review the charter v2”";
+var page2 = "Board · “Review the charter v2”";
 var conversation = {
-  MessageBubble: () => /* @__PURE__ */ React7.createElement(React7.Fragment, null, /* @__PURE__ */ React7.createElement(Row, { label: "A conversation, as one reads it" }, /* @__PURE__ */ React7.createElement("div", { style: { width: "100%", maxWidth: 820, display: "grid", gap: 20 } }, /* @__PURE__ */ React7.createElement(MessageBubble, { variant: "person", name: "Alex", time: "16:41" }, /* @__PURE__ */ React7.createElement(ReplyQuote, { author: "Indigo", time: "16:38" }, quote), /* @__PURE__ */ React7.createElement("p", null, "Approved, and run the tests before you push the branch.")), /* @__PURE__ */ React7.createElement(MessageBubble, { variant: "tim-thinking", ...indigo, time: "16:42", elapsed: "12 s" }, /* @__PURE__ */ React7.createElement(ToolCard, { variant: "stack", tools: [{ id: "1", ...read }, { id: "2", ...run }, { id: "3", ...lint }] }), /* @__PURE__ */ React7.createElement("p", null, "Done: the measures of the shell are in one place and the tests pass ", /* @__PURE__ */ React7.createElement("em", null, "before"), " the push. The linter raises two warnings, nothing serious."), /* @__PURE__ */ React7.createElement(CodeBlock, { language: "TypeScript", variant: "with-line-numbers", code })))), /* @__PURE__ */ React7.createElement(Row, { label: "States" }, /* @__PURE__ */ React7.createElement(Board, null, /* @__PURE__ */ React7.createElement(State, { name: "Person", note: "a bubble, on the right" }, /* @__PURE__ */ React7.createElement(MessageBubble, { variant: "person", name: "Alex", time: "16:41" }, "Approved.")), /* @__PURE__ */ React7.createElement(State, { name: "TIM", note: "no bubble: its answer takes the page" }, /* @__PURE__ */ React7.createElement(MessageBubble, { variant: "tim", ...mousse, time: "16:44" }, "The plan is ready.")), /* @__PURE__ */ React7.createElement(State, { name: "Thinking" }, /* @__PURE__ */ React7.createElement(MessageBubble, { variant: "tim-thinking", ...from("sable", "Sable", "working"), time: "16:45", elapsed: "4 s" }))))),
+  MessageBubble: () => /* @__PURE__ */ React7.createElement(React7.Fragment, null, /* @__PURE__ */ React7.createElement(Row, { label: "A conversation, as one reads it" }, /* @__PURE__ */ React7.createElement("div", { style: { width: "100%", maxWidth: 820, display: "grid", gap: 20 } }, /* @__PURE__ */ React7.createElement(MessageBubble, { variant: "person", name: "Alex", time: "16:41" }, /* @__PURE__ */ React7.createElement(ReplyQuote, { author: "Indigo", time: "16:38" }, quote), /* @__PURE__ */ React7.createElement("p", null, "Approved, and run the tests before you push the branch.")), /* @__PURE__ */ React7.createElement(MessageBubble, { variant: "tim-thinking", ...indigo, time: "16:42", elapsed: "12 s" }, /* @__PURE__ */ React7.createElement(ToolCard2, { variant: "stack", tools: [{ id: "1", ...read }, { id: "2", ...run }, { id: "3", ...lint }] }), /* @__PURE__ */ React7.createElement("p", null, "Done: the measures of the shell are in one place and the tests pass ", /* @__PURE__ */ React7.createElement("em", null, "before"), " the push. The linter raises two warnings, nothing serious."), /* @__PURE__ */ React7.createElement(CodeBlock, { language: "TypeScript", variant: "with-line-numbers", code })))), /* @__PURE__ */ React7.createElement(Row, { label: "States" }, /* @__PURE__ */ React7.createElement(Board, null, /* @__PURE__ */ React7.createElement(State, { name: "Person", note: "a bubble, on the right" }, /* @__PURE__ */ React7.createElement(MessageBubble, { variant: "person", name: "Alex", time: "16:41" }, "Approved.")), /* @__PURE__ */ React7.createElement(State, { name: "TIM", note: "no bubble: its answer takes the page" }, /* @__PURE__ */ React7.createElement(MessageBubble, { variant: "tim", ...mousse, time: "16:44" }, "The plan is ready.")), /* @__PURE__ */ React7.createElement(State, { name: "Thinking" }, /* @__PURE__ */ React7.createElement(MessageBubble, { variant: "tim-thinking", ...from("sable", "Sable", "working"), time: "16:45", elapsed: "4 s" }))))),
   ReplyQuote: () => /* @__PURE__ */ React7.createElement(Row, { label: "No coloured bar on the side" }, /* @__PURE__ */ React7.createElement(Board, null, /* @__PURE__ */ React7.createElement(State, { name: "Short" }, /* @__PURE__ */ React7.createElement(ReplyQuote, { author: "Indigo", time: "16:38" }, "Two corrections, then I merge.")), /* @__PURE__ */ React7.createElement(State, { name: "Long", note: "held to one line, two on a phone" }, /* @__PURE__ */ React7.createElement(ReplyQuote, { author: "Indigo", time: "16:38" }, quote.repeat(3))), /* @__PURE__ */ React7.createElement(State, { name: "In a message", note: "a click goes back to the original" }, /* @__PURE__ */ React7.createElement(MessageBubble, { variant: "person", name: "Alex", time: "16:41" }, /* @__PURE__ */ React7.createElement(ReplyQuote, { author: "Indigo", time: "16:38", messageId: "gallery-original" }, quote), /* @__PURE__ */ React7.createElement("p", null, "Approved."))), /* @__PURE__ */ React7.createElement(State, { name: "Original", note: "receives the focus" }, /* @__PURE__ */ React7.createElement(MessageBubble, { id: "gallery-original", variant: "tim", ...indigo, time: "16:38" }, quote)))),
-  ToolCard: () => /* @__PURE__ */ React7.createElement(Row, { label: "Folded by default, the state at the end of the line" }, /* @__PURE__ */ React7.createElement(Board, { min: 360 }, /* @__PURE__ */ React7.createElement(State, { name: "Done" }, /* @__PURE__ */ React7.createElement(ToolCard, { ...read })), /* @__PURE__ */ React7.createElement(State, { name: "Failed", note: "red, and the word for a screen reader" }, /* @__PURE__ */ React7.createElement(ToolCard, { ...lint })), /* @__PURE__ */ React7.createElement(State, { name: "Running", note: "no percentage" }, /* @__PURE__ */ React7.createElement(ToolCard, { name: "Search", icon: find, argument: "--kit-radius", variant: "running", output: "3 files so far" })), /* @__PURE__ */ React7.createElement(State, { name: "Running", note: "38%" }, /* @__PURE__ */ React7.createElement(ToolCard, { name: "Command", icon: terminal, argument: "npm run build", variant: "running", progress: 38, output: "Compiling…" })), /* @__PURE__ */ React7.createElement(State, { name: "Up to three", note: "one under the other" }, /* @__PURE__ */ React7.createElement(ToolCard, { variant: "stack", tools: [{ id: "1", ...read }, { id: "2", ...run }, { id: "3", ...lint }] })), /* @__PURE__ */ React7.createElement(State, { name: "From four", note: "one line, to unfold" }, /* @__PURE__ */ React7.createElement(ToolCard, { variant: "stack", tools: [
+  ToolCard: () => /* @__PURE__ */ React7.createElement(Row, { label: "Folded by default, the state at the end of the line" }, /* @__PURE__ */ React7.createElement(Board, { min: 360 }, /* @__PURE__ */ React7.createElement(State, { name: "Done" }, /* @__PURE__ */ React7.createElement(ToolCard2, { ...read })), /* @__PURE__ */ React7.createElement(State, { name: "Failed", note: "red, and the word for a screen reader" }, /* @__PURE__ */ React7.createElement(ToolCard2, { ...lint })), /* @__PURE__ */ React7.createElement(State, { name: "Running", note: "no percentage" }, /* @__PURE__ */ React7.createElement(ToolCard2, { name: "Search", icon: find, argument: "--kit-radius", variant: "running", output: "3 files so far" })), /* @__PURE__ */ React7.createElement(State, { name: "Running", note: "38%" }, /* @__PURE__ */ React7.createElement(ToolCard2, { name: "Command", icon: terminal, argument: "npm run build", variant: "running", progress: 38, output: "Compiling…" })), /* @__PURE__ */ React7.createElement(State, { name: "Up to three", note: "one under the other" }, /* @__PURE__ */ React7.createElement(ToolCard2, { variant: "stack", tools: [{ id: "1", ...read }, { id: "2", ...run }, { id: "3", ...lint }] })), /* @__PURE__ */ React7.createElement(State, { name: "From four", note: "one line, to unfold" }, /* @__PURE__ */ React7.createElement(ToolCard2, { variant: "stack", tools: [
     { id: "1", ...read },
     { id: "2", ...run },
     { id: "3", ...lint },
@@ -762,7 +996,7 @@ var conversation = {
     const [queue, enqueue] = useState4(turns);
     const [files, attach] = useState4([{ id: "topbar", name: "topbar.tsx" }]);
     const [dictating, dictate] = useState4(false);
-    const still = { name: "Indigo", onChange: noop, onSend: noop, onQueue: noop, onStop: noop };
+    const still = { name: "Indigo", onChange: noop2, onSend: noop2, onQueue: noop2, onStop: noop2 };
     return /* @__PURE__ */ React7.createElement(React7.Fragment, null, /* @__PURE__ */ React7.createElement(Row, { label: "Send, queue, stop" }, /* @__PURE__ */ React7.createElement("div", { style: { width: "100%", maxWidth: 620 } }, /* @__PURE__ */ React7.createElement(
       Composer,
       {
@@ -799,7 +1033,7 @@ var conversation = {
         phoneContext: /* @__PURE__ */ React7.createElement(ComposerContext, { ...context, onCopy: report, renderSheet: sheet, onChangeContext: () => report(context.project) }),
         ring
       }
-    ))), /* @__PURE__ */ React7.createElement(Row, { label: "States" }, /* @__PURE__ */ React7.createElement(Board, { min: 300 }, /* @__PURE__ */ React7.createElement(State, { name: "Typing", note: "Enter sends, Shift Enter starts a new line" }, /* @__PURE__ */ React7.createElement(Composer, { ...still, value: draft, onAttach: noop })), /* @__PURE__ */ React7.createElement(State, { name: "The TIM is working", note: "Stop takes the place of Send" }, /* @__PURE__ */ React7.createElement(Composer, { ...still, value: "", working: true, workingFor: "2 min", onAttach: noop })), /* @__PURE__ */ React7.createElement(State, { name: "Error", note: "the text stays, nothing is lost" }, /* @__PURE__ */ React7.createElement(Composer, { ...still, value: draft, error: "Message not sent: connection lost." })), /* @__PURE__ */ React7.createElement(State, { name: "Unavailable", note: "the reason is written" }, /* @__PURE__ */ React7.createElement(Composer, { ...still, value: "", onAttach: noop, disabledReason: "Indigo is paused." })))));
+    ))), /* @__PURE__ */ React7.createElement(Row, { label: "States" }, /* @__PURE__ */ React7.createElement(Board, { min: 300 }, /* @__PURE__ */ React7.createElement(State, { name: "Typing", note: "Enter sends, Shift Enter starts a new line" }, /* @__PURE__ */ React7.createElement(Composer, { ...still, value: draft, onAttach: noop2 })), /* @__PURE__ */ React7.createElement(State, { name: "The TIM is working", note: "Stop takes the place of Send" }, /* @__PURE__ */ React7.createElement(Composer, { ...still, value: "", working: true, workingFor: "2 min", onAttach: noop2 })), /* @__PURE__ */ React7.createElement(State, { name: "Error", note: "the text stays, nothing is lost" }, /* @__PURE__ */ React7.createElement(Composer, { ...still, value: draft, error: "Message not sent: connection lost." })), /* @__PURE__ */ React7.createElement(State, { name: "Unavailable", note: "the reason is written" }, /* @__PURE__ */ React7.createElement(Composer, { ...still, value: "", onAttach: noop2, disabledReason: "Indigo is paused." })))));
   },
   ComposerContext: ({ report }) => /* @__PURE__ */ React7.createElement(Row, { label: "On a phone: one chip at a time, the next one peeks" }, /* @__PURE__ */ React7.createElement(Board, { min: 320 }, /* @__PURE__ */ React7.createElement(State, { name: "Swipe, or the arrows", note: "project, branch, model; a tap opens the details" }, /* @__PURE__ */ React7.createElement(On, { fill: "surface-3", pad: "8px 8px 12px 12px", style: { maxWidth: 374, boxShadow: "var(--kit-shadow-2)" } }, /* @__PURE__ */ React7.createElement(ComposerContext, { ...context, showHint: true, renderSheet: sheet, onCopy: report, onChangeContext: () => report(context.project) }))), "  ")),
   ContextRing() {
@@ -832,15 +1066,15 @@ var conversation = {
     const still = {
       open: true,
       inline: true,
-      onOpenChange: noop,
+      onOpenChange: noop2,
       recipient,
       recipients,
       onRecipient: (r) => choose(recipients.find((x) => x.id === r.id)),
       value: message,
-      onChange: noop,
-      page,
-      onSubmit: noop,
-      onOpenConversation: noop
+      onChange: noop2,
+      page: page2,
+      onSubmit: noop2,
+      onOpenConversation: noop2
     };
     return /* @__PURE__ */ React7.createElement(React7.Fragment, null, /* @__PURE__ */ React7.createElement(Row, { label: "Without leaving the page" }, /* @__PURE__ */ React7.createElement(Button4, { onClick: () => {
       send(false);
@@ -875,15 +1109,15 @@ var conversation = {
   DecisionCard() {
     const [answer, set] = useState4("");
     const [several, setSeveral] = useState4("");
-    return /* @__PURE__ */ React7.createElement(Row, { label: "A TIM needs you" }, /* @__PURE__ */ React7.createElement(Board, null, /* @__PURE__ */ React7.createElement(State, { name: "Question" }, answer ? /* @__PURE__ */ React7.createElement(DecisionCard, { ...mousse, variant: "answered", answer, time: "16:44" }) : /* @__PURE__ */ React7.createElement(DecisionCard, { ...mousse, time: "2 min ago", question: "The plan touches 14 files of the shell. Do I apply it as it is?", primary: "Apply the plan", secondary: "Ask for a change", onAnswer: set })), /* @__PURE__ */ React7.createElement(State, { name: "Choices", note: "one, several, or your own words" }, several ? /* @__PURE__ */ React7.createElement(DecisionCard, { ...from("sable", "Sable"), variant: "answered", answer: several, time: "16:44" }) : /* @__PURE__ */ React7.createElement(DecisionCard, { ...from("sable", "Sable", "waiting"), time: "just now", onAnswers: (answers) => setSeveral(answers.length + " answers"), questions: [
+    return /* @__PURE__ */ React7.createElement(Row, { label: "A TIM needs you" }, /* @__PURE__ */ React7.createElement(Board, null, /* @__PURE__ */ React7.createElement(State, { name: "Question" }, answer ? /* @__PURE__ */ React7.createElement(DecisionCard2, { ...mousse, variant: "answered", answer, time: "16:44" }) : /* @__PURE__ */ React7.createElement(DecisionCard2, { ...mousse, time: "2 min ago", question: "The plan touches 14 files of the shell. Do I apply it as it is?", primary: "Apply the plan", secondary: "Ask for a change", onAnswer: set })), /* @__PURE__ */ React7.createElement(State, { name: "Choices", note: "one, several, or your own words" }, several ? /* @__PURE__ */ React7.createElement(DecisionCard2, { ...from("sable", "Sable"), variant: "answered", answer: several, time: "16:44" }) : /* @__PURE__ */ React7.createElement(DecisionCard2, { ...from("sable", "Sable", "waiting"), time: "just now", onAnswers: (answers) => setSeveral(answers.length + " answers"), questions: [
       { title: "Where do the tokens go?", options: [{ label: "One file", description: "kit.css" }, { label: "One per theme", description: "light.css, dark.css" }] },
       { title: "Who checks the contrast?", multiSelect: true, options: [{ label: "Run the script", actor: "agent" }, { label: "Look at it", actor: "user" }] }
-    ] })), /* @__PURE__ */ React7.createElement(Stack, null, /* @__PURE__ */ React7.createElement(State, { name: "Answered", note: "the card folds into one line" }, /* @__PURE__ */ React7.createElement(DecisionCard, { ...mousse, variant: "answered", answer: "Apply the plan", time: "16:44" })), /* @__PURE__ */ React7.createElement(State, { name: "Refused" }, /* @__PURE__ */ React7.createElement(DecisionCard, { ...mousse, variant: "denied", time: "16:44" })), /* @__PURE__ */ React7.createElement(State, { name: "Expired" }, /* @__PURE__ */ React7.createElement(DecisionCard, { ...mousse, variant: "expired", time: "16:46" }))), /* @__PURE__ */ React7.createElement(State, { name: "Sending" }, /* @__PURE__ */ React7.createElement(DecisionCard, { ...mousse, busy: true, question: "Do I open the pull request?", primary: "Open it", secondary: "Not yet", onAnswer: noop })), /* @__PURE__ */ React7.createElement(State, { name: "Error" }, /* @__PURE__ */ React7.createElement(DecisionCard, { ...mousse, error: "Your answer did not leave. Try again.", question: "Do I open the pull request?", primary: "Open it", secondary: "Not yet", onAnswer: noop }))));
+    ] })), /* @__PURE__ */ React7.createElement(Stack, null, /* @__PURE__ */ React7.createElement(State, { name: "Answered", note: "the card folds into one line" }, /* @__PURE__ */ React7.createElement(DecisionCard2, { ...mousse, variant: "answered", answer: "Apply the plan", time: "16:44" })), /* @__PURE__ */ React7.createElement(State, { name: "Refused" }, /* @__PURE__ */ React7.createElement(DecisionCard2, { ...mousse, variant: "denied", time: "16:44" })), /* @__PURE__ */ React7.createElement(State, { name: "Expired" }, /* @__PURE__ */ React7.createElement(DecisionCard2, { ...mousse, variant: "expired", time: "16:46" }))), /* @__PURE__ */ React7.createElement(State, { name: "Sending" }, /* @__PURE__ */ React7.createElement(DecisionCard2, { ...mousse, busy: true, question: "Do I open the pull request?", primary: "Open it", secondary: "Not yet", onAnswer: noop2 })), /* @__PURE__ */ React7.createElement(State, { name: "Error" }, /* @__PURE__ */ React7.createElement(DecisionCard2, { ...mousse, error: "Your answer did not leave. Try again.", question: "Do I open the pull request?", primary: "Open it", secondary: "Not yet", onAnswer: noop2 }))));
   },
   PermissionCard() {
     const [answer, set] = useState4("");
     const pending = { ...indigo, command: "git push origin redesign/charter-v2", effect: "Sends the branch to the remote repository. It becomes public.", seconds: 45 };
-    return /* @__PURE__ */ React7.createElement(Row, { label: "Before a command that leaves the machine" }, /* @__PURE__ */ React7.createElement(Board, null, /* @__PURE__ */ React7.createElement(State, { name: "Waiting", note: "the delay is written, never a bar that melts" }, answer ? /* @__PURE__ */ React7.createElement(PermissionCard, { ...indigo, variant: "answered", answer, time: "16:45" }) : /* @__PURE__ */ React7.createElement(PermissionCard, { ...pending, onDecide: (yes) => set(yes ? "Allowed" : "Refused") })), /* @__PURE__ */ React7.createElement(State, { name: "Sending" }, /* @__PURE__ */ React7.createElement(PermissionCard, { ...pending, busy: true, onDecide: noop })), /* @__PURE__ */ React7.createElement(Stack, null, /* @__PURE__ */ React7.createElement(State, { name: "Answered" }, /* @__PURE__ */ React7.createElement(PermissionCard, { ...indigo, variant: "answered", answer: "Allowed", time: "16:45" })), /* @__PURE__ */ React7.createElement(State, { name: "Expired" }, /* @__PURE__ */ React7.createElement(PermissionCard, { ...indigo, variant: "expired", at: "16:46" })))));
+    return /* @__PURE__ */ React7.createElement(Row, { label: "Before a command that leaves the machine" }, /* @__PURE__ */ React7.createElement(Board, null, /* @__PURE__ */ React7.createElement(State, { name: "Waiting", note: "the delay is written, never a bar that melts" }, answer ? /* @__PURE__ */ React7.createElement(PermissionCard, { ...indigo, variant: "answered", answer, time: "16:45" }) : /* @__PURE__ */ React7.createElement(PermissionCard, { ...pending, onDecide: (yes) => set(yes ? "Allowed" : "Refused") })), /* @__PURE__ */ React7.createElement(State, { name: "Sending" }, /* @__PURE__ */ React7.createElement(PermissionCard, { ...pending, busy: true, onDecide: noop2 })), /* @__PURE__ */ React7.createElement(Stack, null, /* @__PURE__ */ React7.createElement(State, { name: "Answered" }, /* @__PURE__ */ React7.createElement(PermissionCard, { ...indigo, variant: "answered", answer: "Allowed", time: "16:45" })), /* @__PURE__ */ React7.createElement(State, { name: "Expired" }, /* @__PURE__ */ React7.createElement(PermissionCard, { ...indigo, variant: "expired", at: "16:46" })))));
   },
   PlanCard() {
     const [done, set] = useState4(false);
@@ -894,7 +1128,7 @@ var conversation = {
       step("Wire the queue", "Indigo", "indigo"),
       step("Review and merge", "Cannelle", "cannelle")
     ] }] };
-    return /* @__PURE__ */ React7.createElement(Row, { label: "Who does what, before anything starts" }, /* @__PURE__ */ React7.createElement(Board, { min: 320 }, /* @__PURE__ */ React7.createElement(State, { name: "Waiting", note: "the TIM of each step is named" }, done ? /* @__PURE__ */ React7.createElement(PlanCard, { variant: "answered", answer: "3 tasks launched", time: "16:44" }) : /* @__PURE__ */ React7.createElement(PlanCard, { ...plan, settings: /* @__PURE__ */ React7.createElement(Switch3, { label: "Review before merging", checked: review, onCheckedChange: change }), onLaunch: () => set(true) })), /* @__PURE__ */ React7.createElement(State, { name: "Launched" }, /* @__PURE__ */ React7.createElement(PlanCard, { variant: "answered", answer: "3 tasks launched", time: "16:44" })), /* @__PURE__ */ React7.createElement(State, { name: "Launching" }, /* @__PURE__ */ React7.createElement(PlanCard, { ...plan, busy: true, onEdit: noop, onLaunch: noop }))));
+    return /* @__PURE__ */ React7.createElement(Row, { label: "Who does what, before anything starts" }, /* @__PURE__ */ React7.createElement(Board, { min: 320 }, /* @__PURE__ */ React7.createElement(State, { name: "Waiting", note: "the TIM of each step is named" }, done ? /* @__PURE__ */ React7.createElement(PlanCard, { variant: "answered", answer: "3 tasks launched", time: "16:44" }) : /* @__PURE__ */ React7.createElement(PlanCard, { ...plan, settings: /* @__PURE__ */ React7.createElement(Switch4, { label: "Review before merging", checked: review, onCheckedChange: change }), onLaunch: () => set(true) })), /* @__PURE__ */ React7.createElement(State, { name: "Launched" }, /* @__PURE__ */ React7.createElement(PlanCard, { variant: "answered", answer: "3 tasks launched", time: "16:44" })), /* @__PURE__ */ React7.createElement(State, { name: "Launching" }, /* @__PURE__ */ React7.createElement(PlanCard, { ...plan, busy: true, onEdit: noop2, onLaunch: noop2 }))));
   },
   ElicitationCard() {
     const [selected, choose] = useState4("css");
@@ -905,7 +1139,7 @@ var conversation = {
       { value: "dtcg", label: "DTCG format", description: "tokens.json" }
     ];
     const ask = { title: "Where do I export the tokens?", detail: "Sable · one choice required" };
-    return /* @__PURE__ */ React7.createElement(Row, { label: "What a TIM asks for, field by field" }, /* @__PURE__ */ React7.createElement(Board, null, /* @__PURE__ */ React7.createElement(State, { name: "Choice", note: "the chosen one is filled, on a lighter row" }, answer ? /* @__PURE__ */ React7.createElement(ElicitationCard, { variant: "answered", answer, time: "16:44" }) : /* @__PURE__ */ React7.createElement(ElicitationCard, { ...ask, time: "0:45", variant: "options", options: formats, selected, onSelect: choose, onSubmit: () => set(formats.find((f) => f.value === selected).label) })), /* @__PURE__ */ React7.createElement(State, { name: "Nothing chosen", note: "the button waits" }, /* @__PURE__ */ React7.createElement(ElicitationCard, { ...ask, variant: "options", options: formats.slice(0, 2), onSelect: noop, onSubmit: noop })), /* @__PURE__ */ React7.createElement(State, { name: "Form" }, /* @__PURE__ */ React7.createElement(ElicitationCard, { title: "Name the export", detail: "Sable · one field", variant: "form", onSubmit: noop }, /* @__PURE__ */ React7.createElement(Input3, { name: "file", label: "File name", required: true, defaultValue: "timon-tokens.css" }))), /* @__PURE__ */ React7.createElement(State, { name: "Answered" }, /* @__PURE__ */ React7.createElement(ElicitationCard, { variant: "answered", answer: "CSS file", time: "16:44" }))));
+    return /* @__PURE__ */ React7.createElement(Row, { label: "What a TIM asks for, field by field" }, /* @__PURE__ */ React7.createElement(Board, null, /* @__PURE__ */ React7.createElement(State, { name: "Choice", note: "the chosen one is filled, on a lighter row" }, answer ? /* @__PURE__ */ React7.createElement(ElicitationCard, { variant: "answered", answer, time: "16:44" }) : /* @__PURE__ */ React7.createElement(ElicitationCard, { ...ask, time: "0:45", variant: "options", options: formats, selected, onSelect: choose, onSubmit: () => set(formats.find((f) => f.value === selected).label) })), /* @__PURE__ */ React7.createElement(State, { name: "Nothing chosen", note: "the button waits" }, /* @__PURE__ */ React7.createElement(ElicitationCard, { ...ask, variant: "options", options: formats.slice(0, 2), onSelect: noop2, onSubmit: noop2 })), /* @__PURE__ */ React7.createElement(State, { name: "Form" }, /* @__PURE__ */ React7.createElement(ElicitationCard, { title: "Name the export", detail: "Sable · one field", variant: "form", onSubmit: noop2 }, /* @__PURE__ */ React7.createElement(Input3, { name: "file", label: "File name", required: true, defaultValue: "timon-tokens.css" }))), /* @__PURE__ */ React7.createElement(State, { name: "Answered" }, /* @__PURE__ */ React7.createElement(ElicitationCard, { variant: "answered", answer: "CSS file", time: "16:44" }))));
   }
 };
 
@@ -913,24 +1147,24 @@ var conversation = {
 import React8, { useState as useState5 } from "react";
 import {
   KitAgentHead as AgentHead,
-  KitAgentTab as AgentTab2,
+  KitAgentTab as AgentTab,
   KitAgentWheel as AgentWheel,
   KitHomeAgents as HomeAgents,
   KitWorkspaceDetails as WorkspaceDetails,
   KitKanbanColumn as KanbanColumn,
   KitKanbanCard as KanbanCard,
-  KitQuotaRings as QuotaRings,
+  KitQuotaRings as QuotaRings2,
   KitQuotaPanel as QuotaPanel,
   KitHorizonScene as HorizonScene2,
   KitScenePlaque as ScenePlaque,
   KitBrainPage as BrainPage,
-  KitAgentTabList as AgentTabList,
+  KitAgentTabList as AgentTabList2,
   KitButton as Button5,
   KitCount as Count3,
   KitStatusDot as StatusDot3,
   KitSheet as Sheet2,
-  KitDecisionCard as DecisionCard2,
-  KitSwitch as Switch4,
+  KitDecisionCard as DecisionCard3,
+  KitSwitch as Switch5,
   KitTag as Tag2,
   KitDrawer as Drawer2
 } from "@timon/ui";
@@ -992,14 +1226,14 @@ var product = {
   AgentTab({ report }) {
     const [chosen, choose] = useState5("Sable");
     return /* @__PURE__ */ React8.createElement(React8.Fragment, null, /* @__PURE__ */ React8.createElement(Row, { label: "Select a TIM" }, /* @__PURE__ */ React8.createElement(Stack, null, /* @__PURE__ */ React8.createElement(
-      AgentTabList,
+      AgentTabList2,
       {
         "aria-label": "Team",
         onShowAll: () => report(allNames),
         tabs: agents.map((agent) => ({ agent, selected: chosen === agent.name, onClick: () => choose(agent.name) }))
       }
     ))), /* @__PURE__ */ React8.createElement(Row, { label: "Layouts" }, ["stacked", "two-rows", "state-dots", "team"].map((variant) => /* @__PURE__ */ React8.createElement(
-      AgentTab2,
+      AgentTab,
       {
         key: variant,
         variant,
@@ -1015,7 +1249,7 @@ var product = {
   AgentWheel({ report }) {
     const [left, change] = useState5(false);
     const [chosen, choose] = useState5(sable.name);
-    return /* @__PURE__ */ React8.createElement(Row, { label: "Open the wheel in the bottom corner" }, /* @__PURE__ */ React8.createElement(Switch4, { label: "Left hand", checked: left, onCheckedChange: change }), /* @__PURE__ */ React8.createElement(
+    return /* @__PURE__ */ React8.createElement(Row, { label: "Open the wheel in the bottom corner" }, /* @__PURE__ */ React8.createElement(Switch5, { label: "Left hand", checked: left, onCheckedChange: change }), /* @__PURE__ */ React8.createElement(
       AgentWheel,
       {
         agents,
@@ -1037,7 +1271,7 @@ var product = {
         agents: [...agents, { name: "Mint", state: "idle" }],
         onChoose: (a) => report(a.name),
         onShowAll: () => report(allNames + " · Mint"),
-        waitingCards: !answer && /* @__PURE__ */ React8.createElement(DecisionCard2, { name: "Indigo", question: "Trace the lake shore?", primary: "Trace", secondary: "Skip", onAnswer: set })
+        waitingCards: !answer && /* @__PURE__ */ React8.createElement(DecisionCard3, { name: "Indigo", question: "Trace the lake shore?", primary: "Trace", secondary: "Skip", onAnswer: set })
       }
     )));
   },
@@ -1058,7 +1292,7 @@ var product = {
   },
   KanbanColumn({ phone }) {
     const [target, set] = useState5(false);
-    return /* @__PURE__ */ React8.createElement(Row, { label: "Filled · empty · drop target" }, /* @__PURE__ */ React8.createElement(Stack, null, /* @__PURE__ */ React8.createElement(Switch4, { label: "Highlight drop target", checked: target, onCheckedChange: set }), /* @__PURE__ */ React8.createElement(
+    return /* @__PURE__ */ React8.createElement(Row, { label: "Filled · empty · drop target" }, /* @__PURE__ */ React8.createElement(Stack, null, /* @__PURE__ */ React8.createElement(Switch5, { label: "Highlight drop target", checked: target, onCheckedChange: set }), /* @__PURE__ */ React8.createElement(
       KanbanColumn,
       {
         name: "Atlas",
@@ -1083,7 +1317,7 @@ var product = {
   )))),
   QuotaRings({ phone }) {
     const [open, show] = useState5(false);
-    return /* @__PURE__ */ React8.createElement(Row, { label: "Spaced · overlapping · details" }, ["spaced", "overlapped"].map((variant) => /* @__PURE__ */ React8.createElement(QuotaRings, { key: variant, providers, variant, onClick: () => show(true) })), open && (phone ? /* @__PURE__ */ React8.createElement(Sheet2, { open: true, title: "Atlas", onOpenChange: show }, /* @__PURE__ */ React8.createElement(QuotaPanel, { providers, variant: "sheet" })) : /* @__PURE__ */ React8.createElement(QuotaPanel, { providers, onClose: () => show(false) })));
+    return /* @__PURE__ */ React8.createElement(Row, { label: "Spaced · overlapping · details" }, ["spaced", "overlapped"].map((variant) => /* @__PURE__ */ React8.createElement(QuotaRings2, { key: variant, providers, variant, onClick: () => show(true) })), open && (phone ? /* @__PURE__ */ React8.createElement(Sheet2, { open: true, title: "Atlas", onOpenChange: show }, /* @__PURE__ */ React8.createElement(QuotaPanel, { providers, variant: "sheet" })) : /* @__PURE__ */ React8.createElement(QuotaPanel, { providers, onClose: () => show(false) })));
   },
   QuotaPanel: ({ phone }) => /* @__PURE__ */ React8.createElement(Row, { label: "Measured · exhausted · unavailable" }, /* @__PURE__ */ React8.createElement(Stack, null, /* @__PURE__ */ React8.createElement(QuotaPanel, { providers, variant: phone ? "narrow-tile" : "wide-tile" }))),
   HorizonScene: ({ report }) => /* @__PURE__ */ React8.createElement(React8.Fragment, null, ["home", "cockpit", "create", "flat"].map((variant) => /* @__PURE__ */ React8.createElement(
@@ -1103,7 +1337,7 @@ var product = {
   BrainPage({ report }) {
     const [empty, clear] = useState5(false);
     const [reviewed, review] = useState5(false);
-    return /* @__PURE__ */ React8.createElement(Row, { label: "Memory · seven graph styles · dreams" }, /* @__PURE__ */ React8.createElement(Stack, null, /* @__PURE__ */ React8.createElement(Switch4, { label: "Empty vault", checked: empty, onCheckedChange: clear }), /* @__PURE__ */ React8.createElement(
+    return /* @__PURE__ */ React8.createElement(Row, { label: "Memory · seven graph styles · dreams" }, /* @__PURE__ */ React8.createElement(Stack, null, /* @__PURE__ */ React8.createElement(Switch5, { label: "Empty vault", checked: empty, onCheckedChange: clear }), /* @__PURE__ */ React8.createElement(
       BrainPage,
       {
         now: 1e5,
@@ -1123,7 +1357,7 @@ var product = {
 
 // src/client.tsx
 var families = { actions, display, overlays, conversation, product };
-var catalog = Object.entries(families).flatMap(([family, group]) => Object.entries(group).map(([name, Demo]) => ({ family, name, Demo })));
+var catalog = Object.entries(families).flatMap(([family, group2]) => Object.entries(group2).map(([name, Demo]) => ({ family, name, Demo })));
 var arrow = (forward) => /* @__PURE__ */ React9.createElement(Icon, { path: forward ? "m9 6 6 6-6 6" : "m15 6-6 6 6 6" });
 var row = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" };
 var address = (name, theme) => "?" + new URLSearchParams({ component: name, theme });
@@ -1135,7 +1369,7 @@ function Gallery() {
   const [revision, reset] = useState6(0);
   const [query, setQuery] = useState6("");
   const [message2, report] = useState6("");
-  const [menu2, setMenu] = useState6(false);
+  const [menu, setMenu] = useState6(false);
   const [small, setSmall] = useState6(() => window.innerWidth < 760);
   const content = React9.useRef(null);
   const { family, name, Demo } = catalog[index];
@@ -1192,7 +1426,7 @@ function Gallery() {
     )));
   })));
   const toggle = (label, values, value, change) => /* @__PURE__ */ React9.createElement(
-    PillTabs2,
+    PillTabs3,
     {
       size: "sm",
       "aria-label": t(label),
@@ -1214,7 +1448,7 @@ function Gallery() {
   } }, /* @__PURE__ */ React9.createElement("header", { style: { ...row, justifyContent: "space-between" } }, compact ? /* @__PURE__ */ React9.createElement(Button6, { onClick: () => setMenu(true), icon: /* @__PURE__ */ React9.createElement(Icon, { path: "M4 6h16M4 12h16M4 18h16" }) }, t("choose")) : /* @__PURE__ */ React9.createElement("div", { style: row }, /* @__PURE__ */ React9.createElement(Logo2, { variant: "full", href: "#gallery", onClick: (e) => {
     e.preventDefault();
     select(0);
-  } }), /* @__PURE__ */ React9.createElement("strong", null, t("gallery")), /* @__PURE__ */ React9.createElement("span", { style: { fontSize: 13, color: "var(--kit-muted-foreground)" } }, t("count", { count: catalog.length }))), /* @__PURE__ */ React9.createElement("div", { style: row }, toggle("theme", ["dark", "light"], theme, setTheme), !small && toggle("width", ["wide", "phone"], width, setWidth))), /* @__PURE__ */ React9.createElement("div", { style: { display: "grid", minHeight: 0, flex: 1, gap: 24, gridTemplateColumns: compact ? "minmax(0,1fr)" : "252px minmax(0,1fr)" } }, compact ? /* @__PURE__ */ React9.createElement(Sheet3, { title: t("choose"), open: menu2, onOpenChange: setMenu, variant: "tall" }, navigation) : navigation, /* @__PURE__ */ React9.createElement("div", { ref: content, style: { overflow: "hidden auto", minWidth: 0, padding: "4px 4px 48px" } }, framed ? /* @__PURE__ */ React9.createElement("div", { style: {
+  } }), /* @__PURE__ */ React9.createElement("strong", null, t("gallery")), /* @__PURE__ */ React9.createElement("span", { style: { fontSize: 13, color: "var(--kit-muted-foreground)" } }, t("count", { count: catalog.length }))), /* @__PURE__ */ React9.createElement("div", { style: row }, toggle("theme", ["dark", "light"], theme, setTheme), !small && toggle("width", ["wide", "phone"], width, setWidth))), /* @__PURE__ */ React9.createElement("div", { style: { display: "grid", minHeight: 0, flex: 1, gap: 24, gridTemplateColumns: compact ? "minmax(0,1fr)" : "252px minmax(0,1fr)" } }, compact ? /* @__PURE__ */ React9.createElement(Sheet3, { title: t("choose"), open: menu, onOpenChange: setMenu, variant: "tall" }, navigation) : navigation, /* @__PURE__ */ React9.createElement("div", { ref: content, style: { overflow: "hidden auto", minWidth: 0, padding: "4px 4px 48px" } }, framed ? /* @__PURE__ */ React9.createElement("div", { style: {
     width: 390,
     height: "100%",
     minHeight: 640,
