@@ -1,8 +1,8 @@
 {
   "phoneBar": {
     "back": "Volver",
-    "open": "{name}: proyectos, pestañas y herramientas",
-    "sheet": "Proyectos, pestañas y herramientas",
+    "open": "{name}: pestañas y herramientas",
+    "sheet": "Pestañas y herramientas",
     "conversation": "Conversación",
     "projects": "Proyectos y agentes",
     "tabs": "Pestañas abiertas",

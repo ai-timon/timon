@@ -1,8 +1,8 @@
 {
   "phoneBar": {
     "back": "Voltar",
-    "open": "{name}: projetos, abas e ferramentas",
-    "sheet": "Projetos, abas e ferramentas",
+    "open": "{name}: abas e ferramentas",
+    "sheet": "Abas e ferramentas",
     "conversation": "Conversa",
     "projects": "Projetos e agentes",
     "tabs": "Abas abertas",

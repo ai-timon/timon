@@ -1,8 +1,8 @@
 {
   "phoneBar": {
     "back": "Terug",
-    "open": "{name}: projecten, tabbladen en hulpmiddelen",
-    "sheet": "Projecten, tabbladen en hulpmiddelen",
+    "open": "{name}: tabbladen en hulpmiddelen",
+    "sheet": "Tabbladen en hulpmiddelen",
     "conversation": "Gesprek",
     "projects": "Projecten en agents",
     "tabs": "Open tabbladen",

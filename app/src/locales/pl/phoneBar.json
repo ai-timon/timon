@@ -1,8 +1,8 @@
 {
   "phoneBar": {
     "back": "Wstecz",
-    "open": "{name}: projekty, karty i narzędzia",
-    "sheet": "Projekty, karty i narzędzia",
+    "open": "{name}: karty i narzędzia",
+    "sheet": "Karty i narzędzia",
     "conversation": "Rozmowa",
     "projects": "Projekty i agenci",
     "tabs": "Otwarte karty",

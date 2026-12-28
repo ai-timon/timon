@@ -10,7 +10,7 @@ import { SetupRestartBanner } from '@/components/setup-restart-banner';
 import { LicenseLockReload } from '@/components/license-lock-reload';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { BrowserToggle } from '@/components/browser-toggle';
-import { PhoneBarRow, PhoneBarSheet } from '@/components/phone-bar';
+import { PhoneBackButton, PhoneBarRow, PhoneBarSheet } from '@/components/phone-bar';
 import { VerticalNav } from '@/components/vertical-nav';
 import { InstanceBadge, useInstance } from '@/components/instance-provider';
 import { Slot } from '@/lib/plugin-host/render';
@@ -52,31 +52,32 @@ export function TopBar({
   const folded = collapsed ?? hiddenByScroll;
   const mobile = useMobile();
   const editing = useWidgetEditing();
-  // A phone showing a conversation, or tabs piled up, gets ONE bar: the agents
-  // row and the tabs go to the sheet it opens, the bar's widgets to the menu
-  // (`lib/phone-bar.ts`). Not in Edit Layout, where each zone is a drop target
-  // in its own place.
-  const single = mobile && !editing && (phone.conversation !== null || phone.tabs !== null);
+  // A phone gets ONE bar, the same on every page: the agents are a row of
+  // faces on it, the tabs go to the sheet it opens, the bar's widgets to the
+  // menu (`lib/phone-bar.ts`). Not in Edit Layout, where each zone is a drop
+  // target in its own place.
+  const single = mobile && !editing;
   useEffect(() => { if (folded) setPhoneSheetOpen(false); }, [folded]);
   // The middle of the bar is a widget zone, where the Working agents widget
-  // starts (TODO #479). From `md` it sits between the logo and the controls;
-  // on a phone it is a row of its own under the bar (see below). Mounted in
-  // ONE of the two places, picked after hydration: a zone is a drop target
-  // with an id, two of them would fight over it. No flash comes of it — the
-  // widgets only paint once the stored layout has answered, later still.
+  // starts (TODO #479). It sits between the logo and the controls, as faces on
+  // a phone; there, Edit Layout gives it a row of its own under the bar (see
+  // below). Mounted in ONE of these places, picked after hydration: a zone is a
+  // drop target with an id, two of them would fight over it. No flash comes of
+  // it — the widgets only paint once the stored layout has answered, later still.
   //
   // The cards in it may shrink (`min-w-0`), unlike on the right-hand line: the
   // strip scrolls sideways inside its card instead of pushing the controls off.
-  const centerZone = (
+  const centerZone = (className: string) => (
     <WidgetZone
       zone={TOPBAR_CENTER_ZONE}
       slot="topbar.widget"
       orientation="horizontal"
       hideWhenEmpty
       label={t('layout.topbarCenterWidgets')}
-      className="flex h-full min-w-0 flex-1 items-center justify-center [&>.widget-frame>.widget-content]:min-w-0 [&>.widget-frame]:min-w-0 [&>.widget-frame]:shrink"
+      className={cn('flex h-full items-center', className)}
     />
   );
+  const centerStrip = 'min-w-0 flex-1 justify-center [&>.widget-frame>.widget-content]:min-w-0 [&>.widget-frame]:min-w-0 [&>.widget-frame]:shrink';
 
   // The bar's widget zone: the bell by default, and any widget with a flat form
   // the user drops here in Edit Layout. One line, at the height of the controls
@@ -102,9 +103,8 @@ export function TopBar({
     </>
   );
 
-  // The active-agents row on phones (empty:hidden) and the folding bar make
-  // the header's height variable — the row disappears outright when no agent
-  // is running.
+  // The banners, the folding bar and, in Edit Layout on a phone, the agents
+  // row make the header's height variable.
   // Pages that overlay their content on the header (canvas,
   // fixed/absolute sidebars) can no longer rely on a fixed pixel value: we
   // publish the measured height as a global CSS variable, which those
@@ -212,27 +212,29 @@ export function TopBar({
             system's title bar, the row also keeps room at its ends for the
             window's buttons or the macOS traffic lights (both 0 elsewhere,
             see `components/window-frame.tsx`). */}
-        <div className={cn('flex items-center py-1.5', single ? 'gap-1' : 'gap-3', 'pl-[calc(0.75rem+var(--timon-window-lights-w,0px))] pr-[calc(0.75rem+var(--timon-window-controls-w,0px))] sm:pl-[calc(1rem+var(--timon-window-lights-w,0px))] sm:pr-[calc(1rem+var(--timon-window-controls-w,0px))]')}>
-          {single ? <PhoneBarRow /> : <Link
+        <div className={cn('flex items-center', single ? 'gap-1 py-0.5' : 'gap-3 py-1.5', 'pl-[calc(0.75rem+var(--timon-window-lights-w,0px))] pr-[calc(0.75rem+var(--timon-window-controls-w,0px))] sm:pl-[calc(1rem+var(--timon-window-lights-w,0px))] sm:pr-[calc(1rem+var(--timon-window-controls-w,0px))]')}>
+          {single && <PhoneBackButton />}
+          <Link
             prefetch={false}
             href="/"
             aria-label={`${instance.displayName} — cockpit`}
-            className="relative z-10 flex shrink-0 items-center no-underline"
+            className={cn('relative z-10 flex shrink-0 items-center no-underline', single && 'h-11 pr-1.5')}
           >
             {/* Discreet on purpose: the mark is ~1.6× as wide as it is
                 tall, a small height already reads at a glance. */}
             <BrandLogo className="h-5 md:h-6" />
             {/* Only the development instance paints anything here. */}
-            <InstanceBadge className="ml-1.5" />
-          </Link>}
+            {!single && <InstanceBadge className="ml-1.5" />}
+          </Link>
+          {single && <PhoneBarRow pins={centerZone('shrink-0')} />}
           {/* The machine the window drives, as the system's title bar named
               it: only in a desktop window that has none. */}
           <WindowMachineName className="hidden md:block" />
           {/* From `md` the middle zone sits in the bar, between the logo and
-              the controls. On a phone it has its own row below (see after
-              this bar): only a spacer here, pushing the controls to the right. */}
+              the controls. Here for Edit Layout on a phone, where it has its own
+              row below, only a spacer pushes the controls to the right. */}
           <div className="hidden min-w-0 flex-1 self-stretch md:flex">
-            {!mobile && centerZone}
+            {!mobile && centerZone(centerStrip)}
           </div>
           {!single && <div className="flex-1 md:hidden" />}
           {extra}
@@ -250,28 +252,23 @@ export function TopBar({
             onClick={() => setNavOpen(true)}
             aria-label={t('nav.openMenu')}
             aria-expanded={navOpen}
-            className="relative z-10 shrink-0 rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
+            className={cn('relative z-10 grid shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden', single ? '-mr-2 size-11' : 'size-8')}
           >
-            <Menu className="size-4" />
+            <Menu className={single ? 'size-5' : 'size-4'} />
           </button>
         </div>
       </div>
       </div>
-      {/* Phones: the middle zone — the agent tabs — is a bar of its own,
-          under the menu bar. It lives in the same sticky header but outside
-          the part that folds, so it stays on screen when the menu bar hides
-          on scroll. No agent tab, no row (outside Edit Layout, where the
-          zone must stay reachable). */}
+      {/* Edit Layout on a phone: the middle zone has a row of its own under the
+          bar, wide enough to drop a widget on. In the same sticky header but
+          outside the part that folds. */}
       <div
         ref={rowRef}
-        className={cn(
-          'timon-topbar-agents flex bg-chrome px-2 pb-1.5 pt-0.5 empty:hidden md:hidden',
-          !editing && '[&:not(:has([data-agent-tab],[data-project-tab]))]:hidden',
-        )}
+        className="timon-topbar-agents flex bg-chrome px-2 pb-1.5 pt-0.5 empty:hidden md:hidden"
       >
-        {mobile && !single && centerZone}
+        {mobile && editing && centerZone(centerStrip)}
       </div>
-      {single && <PhoneBarSheet projects={centerZone} />}
+      {single && <PhoneBarSheet />}
     </header>
     <VerticalNav mobileOpen={navOpen} onMobileClose={() => setNavOpen(false)} />
     </>

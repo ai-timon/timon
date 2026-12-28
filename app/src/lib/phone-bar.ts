@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * The single bar of a phone. Above a conversation, a phone has no room for the
- * menu bar, the agents row and the island tabs stacked on each other: the top
- * bar becomes one line, and what it no longer shows moves to the sheet it
+ * The single bar of a phone. It has no room for the menu bar, the agents row
+ * and the island tabs stacked on each other: the top bar becomes one line,
+ * the same on every page — the logotype, the agents as a row of faces, the
+ * bell, the menu. What it no longer shows moves to the sheet the active face
  * opens or to the menu.
  *
  * The pieces live far apart in the tree (the top bar, the island workspace, the
@@ -24,11 +25,13 @@ export type PhoneConversation = { agent: string; label: string; project: string 
 export type PhoneTabs = { count: number; shown: string; position: number | null };
 
 /**
+ * `agents`: the row of the single bar, for the agents of the chat card on
+ * screen; empty, the pinned agents show there.
  * `items`: the end of the single bar, before the menu button.
  * `menu`: under the header of the phone's menu.
  * `tools`, `tabs`: the sheet the bar opens.
  */
-export type PhoneBarHost = 'items' | 'menu' | 'tools' | 'tabs';
+export type PhoneBarHost = 'agents' | 'items' | 'menu' | 'tools' | 'tabs';
 
 export type PhoneBarSnapshot = {
   conversation: PhoneConversation | null;
@@ -42,7 +45,7 @@ const EMPTY: PhoneBarSnapshot = {
   conversation: null,
   tabs: null,
   open: false,
-  hosts: { items: null, menu: null, tools: null, tabs: null },
+  hosts: { agents: null, items: null, menu: null, tools: null, tabs: null },
 };
 
 let snapshot = EMPTY;
@@ -77,6 +80,7 @@ export function usePhoneBarHost(name: PhoneBarHost): HTMLElement | null {
 
 /** A `ref` for the element that hosts `name`. One constant function per host, or React would detach it at every render. */
 export const phoneBarHostRef: Readonly<Record<PhoneBarHost, (el: HTMLElement | null) => void>> = {
+  agents: (el) => setHost('agents', el),
   items: (el) => setHost('items', el),
   menu: (el) => setHost('menu', el),
   tools: (el) => setHost('tools', el),

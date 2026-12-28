@@ -31,10 +31,10 @@ import {
   DuplicateAgentDialog,
   findAgent,
   openAgentEditor as openAgentEditor2,
+  PhoneBarAgents,
   RenameAgentDialog,
   toast,
   useAgents,
-  useMobile,
   useProjects
 } from "@timon/system";
 
@@ -49,6 +49,7 @@ function AgentAdd({
   agents,
   projets,
   excluded,
+  onBar = false,
   onAdd
 }) {
   const bouton = useRef(null);
@@ -64,9 +65,13 @@ function AgentAdd({
     };
     const defilement = (e) => {
       if (panneau.current?.contains(e.target)) return;
+      if (onBar && !e.target.contains(bouton.current)) return;
       setOuvert(false);
     };
-    const fermer = () => setOuvert(false);
+    const largeur = window.innerWidth;
+    const fermer = () => {
+      if (!onBar || window.innerWidth !== largeur) setOuvert(false);
+    };
     document.addEventListener("mousedown", dehors);
     window.addEventListener("scroll", defilement, true);
     window.addEventListener("resize", fermer);
@@ -75,7 +80,7 @@ function AgentAdd({
       window.removeEventListener("scroll", defilement, true);
       window.removeEventListener("resize", fermer);
     };
-  }, [ouvert]);
+  }, [ouvert, onBar]);
   const basculer = () => {
     if (ouvert || !bouton.current) {
       setOuvert(false);
@@ -107,12 +112,12 @@ function AgentAdd({
       "aria-expanded": ouvert,
       onClick: basculer,
       className: cn(
-        "grid size-7 shrink-0 place-items-center rounded-full border border-dashed outline-none transition-colors",
-        "focus-visible:ring-2 focus-visible:ring-primary",
-        ouvert ? "border-primary/70 text-primary" : "border-border text-muted-foreground/60 hover:border-primary/50 hover:text-primary"
+        "shrink-0 place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
+        onBar ? "grid h-11 w-10" : "grid size-7 border border-dashed",
+        ouvert ? "border-primary/70 text-primary" : onBar ? "text-muted-foreground" : "border-border text-muted-foreground/60 hover:border-primary/50 hover:text-primary"
       )
     },
-    /* @__PURE__ */ createElement(Plus, { className: "size-3.5" })
+    onBar ? /* @__PURE__ */ createElement("span", { className: "grid size-8 place-items-center rounded-full bg-foreground/[0.06]" }, /* @__PURE__ */ createElement(Plus, { className: "size-4" })) : /* @__PURE__ */ createElement(Plus, { className: "size-3.5" })
   ), ouvert && createPortal(
     /* @__PURE__ */ createElement(Scope, null, /* @__PURE__ */ createElement(
       "div",
@@ -390,26 +395,17 @@ function AgentChatCard({
     if (suivante) onSave(suivante);
     else onDelete();
   }, [instance, onSave, onDelete]);
-  const phone = useMobile();
-  const avatars = /* @__PURE__ */ createElement5("div", { className: "flex shrink-0 items-center justify-center pr-2" }, /* @__PURE__ */ createElement5(
-    AgentShortcuts,
-    {
-      modes,
-      active: agent,
-      agents,
-      projets,
-      onSelect: changerAgent,
-      onContextMenu: (nom, e) => setMenu({ agent: nom, x: e.clientX, y: e.clientY })
-    }
-  ), /* @__PURE__ */ createElement5(
+  const openMenu = (nom, e) => setMenu({ agent: nom, x: e.clientX, y: e.clientY });
+  const add = (onBar) => /* @__PURE__ */ createElement5(
     AgentAdd,
     {
       agents,
       projets,
       excluded: onCard,
+      onBar,
       onAdd: (nom) => onSave({ ...instance, subAgents: [...instance.subAgents, { agent: nom }] })
     }
-  ));
+  );
   return /* @__PURE__ */ createElement5(
     Tile,
     {
@@ -417,7 +413,27 @@ function AgentChatCard({
       bodyClassName: "p-0",
       actions: editing ? handle : void 0
     },
-    /* @__PURE__ */ createElement5("div", { className: "flex min-h-0 flex-1 flex-col" }, !phone && avatars, /* @__PURE__ */ createElement5("div", { className: "min-h-0 flex-1" }, /* @__PURE__ */ createElement5(AgentConversation, { key: agent, agent, threadHeader: phone ? /* @__PURE__ */ createElement5(Scope, null, avatars) : void 0 }))),
+    /* @__PURE__ */ createElement5("div", { className: "flex min-h-0 flex-1 flex-col" }, /* @__PURE__ */ createElement5(
+      PhoneBarAgents,
+      {
+        agents: modes.map((m) => ({ name: m.value, label: m.label, visage: agentFace2(m.value, agents, projets, m.avatar) })),
+        active: agent,
+        onSelect: changerAgent,
+        onContextMenu: openMenu,
+        after: /* @__PURE__ */ createElement5(Scope, null, add(true))
+      },
+      /* @__PURE__ */ createElement5("div", { className: "flex shrink-0 items-center justify-center pr-2" }, /* @__PURE__ */ createElement5(
+        AgentShortcuts,
+        {
+          modes,
+          active: agent,
+          agents,
+          projets,
+          onSelect: changerAgent,
+          onContextMenu: openMenu
+        }
+      ), add(false))
+    ), /* @__PURE__ */ createElement5("div", { className: "min-h-0 flex-1" }, /* @__PURE__ */ createElement5(AgentConversation, { key: agent, agent }))),
     menu && /* @__PURE__ */ createElement5(
       AgentContextMenu,
       {

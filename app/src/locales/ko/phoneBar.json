@@ -1,8 +1,8 @@
 {
   "phoneBar": {
     "back": "뒤로",
-    "open": "{name}: 프로젝트, 탭, 도구",
-    "sheet": "프로젝트, 탭, 도구",
+    "open": "{name}: 탭 및 도구",
+    "sheet": "탭 및 도구",
     "conversation": "대화",
     "projects": "프로젝트 및 에이전트",
     "tabs": "열린 탭",

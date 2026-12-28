@@ -113,7 +113,7 @@ declare module '@timon/ui' {
   export const AnchoredPopover: PlatformComponent;
 
   /**
-   * On a phone showing a conversation, the top bar is one line and the widgets
+   * On a phone, the top bar is one line on every page and the widgets
    * placed on it wait in the menu. What a widget wraps in this stays on the bar:
    * the bell, a quota near its limit. Keep it to one icon. Props: `children`,
    * and `only` for something shown on that bar and nowhere else (a shorter form
