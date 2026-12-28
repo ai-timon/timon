@@ -19,7 +19,7 @@ export function useDelayedLoading(loading: boolean): boolean {
 const shapes = {
   line: 'h-2.5 w-full rounded-kit-inline',
   avatar: 'size-8 rounded-full',
-  block: 'h-16 w-full rounded-kit-card',
+  block: 'h-14 w-full rounded-kit-card',
   pill: 'h-kit-pill-height w-24 rounded-kit-chip',
 };
 
@@ -34,7 +34,7 @@ export function Skeleton({ variant = 'line', className, ...props }: SkeletonProp
     <span {...props} aria-hidden="true" className={cn(
       'block bg-[color:color-mix(in_srgb,var(--kit-foreground)_var(--kit-state-hover),transparent)]',
       shapes[variant],
-      visible ? 'motion-safe:animate-out motion-safe:fade-out-[.55] motion-safe:direction-alternate motion-safe:repeat-infinite motion-safe:[animation-duration:1.6s]' : 'invisible',
+      visible ? 'motion-safe:animate-out motion-safe:fade-out-[.55] motion-safe:direction-alternate motion-safe:repeat-infinite motion-safe:ease-in-out motion-safe:[animation-duration:.8s]' : 'invisible',
       className,
     )} />
   );

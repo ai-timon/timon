@@ -13,6 +13,6 @@
     "notifications": "Notifications",
     "emptyFeed": "Updates from your TIMs will appear here.",
     "select": "Select {title}",
-    "selection": "Selection"
+    "selectAll": "Select all"
   }
 }

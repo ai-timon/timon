@@ -13,6 +13,6 @@
     "notifications": "通知",
     "emptyFeed": "你的 TIM 的最新动态会显示在这里。",
     "select": "选择{title}",
-    "selection": "选择"
+    "selectAll": "全选"
   }
 }

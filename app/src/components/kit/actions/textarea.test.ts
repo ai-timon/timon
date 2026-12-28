@@ -28,5 +28,8 @@ test('a soft limit allows editing past it and announces only threshold changes',
   assert.match(live.textContent!, /exceeded/);
   await type(5);
   assert.equal(live.textContent, '');
+  await page.render(h(Textarea, { id: 'note', label: 'Note', note: 'Markdown' }));
+  assert.equal(page.get('textarea').getAttribute('aria-describedby'), 'note-note');
+  assert.equal(page.get('#note-note').textContent, 'Markdown');
   await page.unmount();
 });

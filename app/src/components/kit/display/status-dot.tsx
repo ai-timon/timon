@@ -25,7 +25,7 @@ export interface StatusDotProps extends Omit<ComponentProps<'span'>, 'children'>
 
 export function StatusDot({ state, size = 'small', compact, className, ...props }: StatusDotProps): ReactElement {
   return (
-    <span {...props} className={cn('inline-flex items-center gap-1.5 text-kit-muted-foreground', size === 'micro' ? 'text-kit-micro' : 'text-kit-small', className)}>
+    <span {...props} className={cn('inline-flex items-center gap-2 whitespace-nowrap text-kit-muted-foreground', size === 'micro' ? 'text-kit-micro' : 'text-kit-small font-medium', className)}>
       <span aria-hidden="true" className={cn('size-kit-dot-size shrink-0 rounded-full', states[state][0])} />
       <span className={compact ? 'max-lg:sr-only' : undefined}>{statusLabel(state)}</span>
     </span>

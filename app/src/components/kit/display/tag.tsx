@@ -58,11 +58,11 @@ export function Tag({ family, label, className, ...props }: TagProps): ReactElem
       };
     };
     return (
-      <span {...rest} className={cn(look, 'gap-1 ps-3', className)}>
+      <span {...rest} className={cn(look, 'ps-3', className)}>
         {label}
         <button type="button" className={cn(target, 'size-6 kit-coarse:min-w-kit-touch-target')} aria-label={t('kitDisplay.remove', { label })}
           onClick={event => remove(event.currentTarget)} onKeyDown={event => { if (event.key === 'Backspace') { event.preventDefault(); remove(event.currentTarget); } }}>
-          <X aria-hidden="true" className="size-kit-icon-size-sm" />
+          <X aria-hidden="true" strokeWidth={1.75} className="size-kit-icon-size-sm opacity-80" />
         </button>
       </span>
     );

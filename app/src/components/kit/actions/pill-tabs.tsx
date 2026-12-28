@@ -1,32 +1,61 @@
-import type { ComponentProps, ReactElement, ReactNode } from 'react';
+'use client';
+
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { cn } from '../cn';
-import { KIT_DISABLED, KIT_FILL, KIT_FOCUS } from '../states';
+import { KIT_DISABLED, KIT_FOCUS } from '../states';
 
 export interface PillTabsProps extends Omit<ComponentProps<'div'>, 'children'> {
   'aria-label': string;
-  options: readonly { label: ReactNode; value: string; disabled?: boolean }[];
+  options: readonly { label: ReactNode; value: string; disabled?: boolean; icon?: ReactNode }[];
   value: string;
   onValueChange: (value: string) => void;
-  size?: 'md' | 'sm';
+  /** `sm`: Basic or Expert, a dense bar. `xs`: at the end of a SettingsRow. */
+  size?: 'md' | 'sm' | 'xs';
   /** Separate pills on narrow screens. */
   phonePills?: boolean;
 }
 
+const RAIL = { md: 'h-kit-control-height p-1', sm: 'h-8 p-1', xs: 'h-kit-button-height-sm p-0.5' };
+
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
 export function PillTabs({ value, options, onValueChange, size = 'md', phonePills, className, ...props }: PillTabsProps): ReactElement {
+  const rail = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ left: number; width: number }>();
   const selected = options.findIndex((option) => option.value === value);
   const tabStop = options[selected] && !options[selected].disabled ? selected : options.findIndex((option) => !option.disabled);
   const disabled = props['aria-disabled'] === true || props['aria-disabled'] === 'true';
+
+  // Each segment is as wide as its word, so the pill that slides under them has to be measured.
+  useIsomorphicLayoutEffect(() => {
+    const node = rail.current;
+    if (!node) return;
+    const measure = (): void => {
+      const chosen = node.querySelector<HTMLElement>('[aria-checked=true]');
+      setPill((old) => {
+        if (!chosen?.offsetWidth) return undefined;
+        const next = { left: chosen.offsetLeft, width: chosen.offsetWidth };
+        return old?.left === next.left && old.width === next.width ? old : next;
+      });
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    node.querySelectorAll('[role=radio]').forEach((segment) => observer.observe(segment));
+    return () => observer.disconnect();
+  }, [value, options, size]);
+
   return (
     <div {...props} role="radiogroup" className={cn(
-      'inline-flex max-w-full rounded-kit-control bg-kit-surface-sunken p-1',
-      size === 'sm' ? 'h-8' : 'h-kit-control-height', 'kit-coarse:h-auto',
+      'inline-flex w-fit max-w-full rounded-kit-control bg-kit-surface-sunken', RAIL[size], 'kit-coarse:h-auto',
       phonePills && 'max-sm:h-auto max-sm:gap-2 max-sm:bg-transparent max-sm:p-0', className,
     )}>
-      <div className="relative grid min-w-0 flex-1 auto-cols-fr grid-flow-col">
-        {selected >= 0 && <span aria-hidden="true"
-          className={cn('absolute inset-y-0 rounded-kit-control bg-kit-segment-active motion-safe:transition-[inset-inline-start] motion-safe:duration-kit-base motion-safe:ease-kit-out',
+      <div ref={rail} className={cn('relative flex min-w-0 flex-1 gap-0.5', phonePills && 'max-sm:gap-2')}>
+        {pill && <span aria-hidden="true"
+          className={cn('absolute inset-y-0 left-0 rounded-kit-control bg-kit-segment-active motion-safe:transition-[transform,width] motion-safe:duration-kit-base motion-safe:ease-kit-out',
             phonePills && 'max-sm:hidden')}
-          style={{ width: 100 / options.length + '%', insetInlineStart: selected * 100 / options.length + '%' }} />}
+          style={{ width: pill.width, transform: `translateX(${pill.left}px)` }} />}
         {options.map((option, index) => (
           <button key={option.value} type="button" role="radio" aria-checked={selected === index}
             disabled={disabled || option.disabled} tabIndex={index === tabStop ? 0 : -1}
@@ -43,13 +72,16 @@ export function PillTabs({ value, options, onValueChange, size = 'md', phonePill
               target?.click();
             }}
             className={cn(
-              'relative min-h-6 truncate rounded-kit-control px-3 text-kit-ui kit-coarse:min-h-kit-touch-target',
-              '[--kit-fill:transparent]', KIT_FILL, KIT_DISABLED, KIT_FOCUS,
-              selected === index ? 'font-semibold text-kit-foreground' : 'text-kit-muted-foreground',
-              phonePills && 'max-sm:min-h-kit-touch-target max-sm:mx-1',
-              phonePills && (selected === index ? 'max-sm:[--kit-fill:var(--kit-segment-active)]' : 'max-sm:[--kit-fill:var(--kit-surface-sunken)]'),
+              'relative inline-flex min-h-6 min-w-0 flex-auto items-center justify-center gap-1.5 rounded-kit-control px-3 text-kit-ui kit-coarse:min-h-kit-touch-target',
+              'motion-safe:transition-colors motion-safe:duration-kit-fast', KIT_DISABLED, KIT_FOCUS, 'focus-visible:outline-offset-0',
+              selected === index ? 'font-semibold text-kit-foreground' : 'text-kit-muted-foreground kit-hover:text-kit-foreground kit-press:text-kit-foreground',
+              // Until it is measured (first paint, no layout), the chosen segment carries the fill itself.
+              selected === index && !pill && 'bg-kit-segment-active',
+              phonePills && 'max-sm:min-h-kit-touch-target',
+              phonePills && (selected === index ? 'max-sm:bg-kit-segment-active' : 'max-sm:bg-kit-surface-sunken'),
             )}>
-            {option.label}
+            {option.icon && <span aria-hidden="true" className="flex shrink-0 [&_svg]:size-kit-icon-size [&_svg]:stroke-[1.75]">{option.icon}</span>}
+            <span className="truncate">{option.label}</span>
           </button>
         ))}
       </div>

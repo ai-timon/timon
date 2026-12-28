@@ -88,8 +88,9 @@ state. The only outline is the keyboard's focus ring. Where a sheet draws one:
 | The sheet draws | Do instead |
 |---|---|
 | an outline on a `secondary` button or a neutral control | the fill `kit-control`, a veil that shows on every surface |
-| a field's `--input` outline | the fill `kit-surface-sunken`; on hover, `KIT_FILL`. Never place a field on a sunken surface |
-| the outline of an empty checkbox or radio, a switch or slider track | the fill `kit-control-off` (3:1) |
+| a field's `--input` outline | the fill `kit-surface-sunken`; on hover, `KIT_FILL`. Never place a field on a sunken surface. Read-only: the same fill, fainter |
+| the outline of an empty checkbox or radio, a switch's track | the fill `kit-control-off` (3:1) |
+| the ring of surface around a slider's thumb | the track is cut out around the thumb, so the surface shows through |
 | a red outline on a field in error | a tint of `kit-destructive` as the fill, the icon and the message under it |
 | an outline for selected, active or dragged | a fill one surface up, the word, or the light the sheet describes |
 | the idle dot's hollow ring | a full dot in `kit-state-idle` |
