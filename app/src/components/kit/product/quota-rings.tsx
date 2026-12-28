@@ -12,6 +12,8 @@ export interface ProviderQuota {
   mark: ReactNode;
   fiveHours?: QuotaWindow;
   sevenDays?: QuotaWindow;
+  /** Why there is no reading, e.g. "Not connected", with the command that connects it. */
+  note?: ReactNode;
   /** Oldest first. A gap in the readings stays a gap. */
   history?: readonly { day: string; used: number | null }[];
 }
@@ -53,17 +55,25 @@ export function QuotaMark({ provider, className }: { provider: ProviderQuota; cl
     <svg viewBox="0 0 34 34" className="absolute inset-0 size-full -rotate-90 fill-none [stroke-width:var(--kit-quota-ring-stroke)]">
       {[provider.fiveHours, provider.sevenDays].map((window, index) => {
         const used = quotaValue(window?.used);
-        const circle = { cx: 17, cy: 17, r: index ? 10.5 : 15.5, pathLength: 100 };
+        // One pixel between the two windows: 5 hours outside, 7 days inside.
+        const circle = { cx: 17, cy: 17, r: index ? 11.5 : 15.5 };
         return <g key={index}>
-          <circle {...circle} className="stroke-kit-foreground/10" strokeDasharray={used === null ? '3 3' : undefined} />
-          {used !== null && <circle {...circle} strokeDasharray="100" strokeDashoffset={100 - used}
+          <circle {...circle} className="stroke-kit-foreground/[.14]" strokeDasharray={used === null ? '1.5 3' : undefined} />
+          {!!used && <circle {...circle} pathLength={100} strokeLinecap="round" strokeDasharray="100 200" strokeDashoffset={100 - used}
             className={cn('stroke-current motion-safe:transition-[stroke-dashoffset] motion-safe:duration-kit-slow', quotaTone(used))} />}
         </g>;
       })}
     </svg>
-    <span className="grid size-[36%] place-items-center [&_svg]:size-full [&_svg]:fill-current">{provider.mark}</span>
+    <span className="grid size-[36%] place-items-center text-kit-micro font-semibold [&_svg:not([fill])]:fill-current [&_svg]:size-full">{provider.mark}</span>
   </span>;
 }
+
+/**
+ * Overlapped, the left ring sits on top and 2 px of air separate the two. The
+ * right one is cut out rather than covered, so it works on any surface.
+ */
+const BITE = '[mask-image:radial-gradient(circle_19px_at_-8.5px_50%,transparent_18.5px,currentColor_19px)]';
+const NARROW_BITE = 'max-lg:[mask-image:radial-gradient(circle_19px_at_-8.5px_50%,transparent_18.5px,currentColor_19px)]';
 
 export interface QuotaRingsProps extends ComponentProps<'button'> {
   providers: readonly ProviderQuota[];
@@ -77,9 +87,9 @@ export function QuotaRings({ providers, variant, className, onClick, ...props }:
   const label = [t('kitProduct.quotas'), ...providers.map(quotaDescription)].join(' · ');
   return <button type="button" aria-haspopup="dialog" title={label} {...props} aria-label={label}
     onClick={event => props['aria-disabled'] === true || props['aria-disabled'] === 'true' ? event.preventDefault() : onClick?.(event)}
-    className={cn('inline-flex min-w-0 items-center rounded-kit-control p-1 text-kit-foreground kit-coarse:min-h-kit-touch-target [--kit-fill:transparent]', KIT_FOCUS, KIT_FILL, KIT_PRESS, KIT_DISABLED, className)}>
+    className={cn('inline-flex h-9 min-w-0 items-center rounded-kit-control px-1.5 text-kit-foreground kit-coarse:min-h-kit-touch-target [--kit-fill:transparent]', KIT_FOCUS, KIT_FILL, KIT_PRESS, KIT_DISABLED, className)}>
     {providers.map((provider, i) => <QuotaMark provider={provider} key={provider.name}
-      className={cn('bg-kit-chrome', i > 0 && (overlap ? 'ml-kit-quota-ring-overlap' : 'ml-kit-quota-ring-overlap lg:ml-kit-quota-ring-gap'))} />)}
-    {!!values.length && <span className="ml-2 hidden text-kit-ui tabular-nums lg:inline">{percent(Math.max(...values))}</span>}
+      className={cn(i > 0 && (overlap ? cn('ml-kit-quota-ring-overlap', BITE) : 'max-lg:ml-kit-quota-ring-overlap lg:ml-kit-quota-ring-gap ' + NARROW_BITE))} />)}
+    {!!values.length && <span className="ms-1.5 hidden text-kit-micro font-[650] tabular-nums text-kit-foreground-2 lg:inline">{percent(Math.max(...values))}</span>}
   </button>;
 }
