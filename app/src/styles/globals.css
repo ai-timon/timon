@@ -254,6 +254,13 @@
   [data-composer-stack='docked']:has(.composer-tray) { margin-bottom: -1rem; }
   [data-composer-stack='loose'] .composer-stack > .composer-tray:last-child { border-radius: theme('borderRadius.xl'); }
 
+  /* A phone's stack is one line that counts the floors, until a tap or a new
+   * card opens it. Folded, the line is the floor right under the composer. A
+   * floor with nothing to count (a subagent's last state) stays hidden too. */
+  [data-stack-summed='folded'] .composer-stack > .composer-tray:not([data-stack-summary]) { display: none; }
+  [data-stack-summed='folded'] .composer-stack > [data-stack-summary] { --tray-fill: var(--timon-tray-1); margin-bottom: 0; }
+  [data-composer-stack][data-stack-summed='folded']:not(:has([data-stack-summary])) { margin-bottom: 0; min-height: 0; }
+
   /* An open form gives way before the other floors, down to its header, its
    * actions and a few lines; its actions stay in view while it scrolls. A
    * decision keeps its height and the whole stack scrolls instead: squeezed,

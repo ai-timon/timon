@@ -96,6 +96,7 @@ import { mergeAmbient, readAmbient, splitAmbient, type AmbientIslands } from '@/
 import { sharedPinnedIslandsScope } from '@/lib/workspace-scope';
 import { navLabelOf } from '@/lib/nav-labels';
 import { routeChatOfUrl } from '@/lib/chat-island-params';
+import { setPhoneSheetOpen, usePhoneBarHost, usePhoneTabs } from '@/lib/phone-bar';
 import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle } from '@/lib/island-bus';
 import { mayCloseTabs } from '@/lib/island-close';
 import { IslandDropLayer, IslandDropPreview } from './island-drop-layer';
@@ -642,6 +643,10 @@ export function IslandWorkspaceView({
   // Not measured yet (first paint of a stored split): not "too small" either,
   // or every load would flash the stacked picker before the islands.
   const stacked = painted && (narrow || (box.measured && !fitsMinimums(tree, box, box.gap, minOf)));
+  // On a phone the tabs leave their strip for the sheet of the top bar, which
+  // says the shown one; a screen that is only too small keeps the strip.
+  const sheetHost = usePhoneBarHost('tabs');
+  const tabsInSheet = stacked && narrow ? sheetHost : null;
   const layout = useMemo(() => {
     if (!painted || stacked) return null;
     const exact = layoutRects(tree, { x: box.x, y: box.y, width: box.width, height: box.height }, box.gap);
@@ -675,6 +680,8 @@ export function IslandWorkspaceView({
   const underPopups = useMemo(() => layout ? islandsUnderPopups(layout.islands, floatZ) : NONE_UNDER_POPUPS, [layout, floatZ]);
   const focusLeafOf = shownLeaves.find((leaf) => leaf.id === tree.focus) ?? shownLeaves[0]!;
   const shownInStack = focusLeafOf.active;
+  const stackedTab = allTabs.find((tab) => tab.id === shownInStack);
+  usePhoneTabs(stacked && narrow && announce && stackedTab ? { count: allTabs.length, shown: titleOf(stackedTab) } : null);
   const routeLeafId = leaves.find((leaf) => leaf.tabs.some((tab) => tab.content.type === HOST_ROUTE))?.id;
   const routeRect = routeLeafId ? layout?.islands[routeLeafId] : undefined;
   // Painted only for popups: the page keeps the frame it had alone. A "Page"
@@ -713,7 +720,7 @@ export function IslandWorkspaceView({
   const headerOf = (leafId: string): number => ((routeBare && leafId === routeLeafId) || bareLeaves.has(leafId) ? 0 : HEADER_PX);
   // Not measured yet: no size rather than a zero one, which would read as "narrow".
   const routeWidth = !painted || !box.measured ? null : stacked ? box.width : routeRect?.width ?? null;
-  const routeHeight = !painted || !box.measured ? null : stacked ? Math.max(0, box.height - PICKER_PX) : routeRect ? Math.max(0, routeRect.height - (routeLeafId ? headerOf(routeLeafId) : HEADER_PX)) : null;
+  const routeHeight = !painted || !box.measured ? null : stacked ? Math.max(0, box.height - (tabsInSheet ? 0 : PICKER_PX)) : routeRect ? Math.max(0, routeRect.height - (routeLeafId ? headerOf(routeLeafId) : HEADER_PX)) : null;
   const routeSize = useMemo(
     () => (routeWidth === null || routeHeight === null ? null : { width: routeWidth, height: routeHeight }),
     [routeWidth, routeHeight],
@@ -1119,28 +1126,32 @@ export function IslandWorkspaceView({
       }
     }
   } else if (stacked) {
-    chassis.push(
+    const picker = (
+      <StackPicker
+        sheet={tabsInSheet !== null}
+        tabs={allTabs}
+        shown={shownInStack}
+        titleOf={titleOf}
+        detachOf={(tab) => (tab.content.type === HOST_ROUTE ? undefined : types.get(tab.content.type)?.options.detach)}
+        onActivate={(tabId) => { apply((tr) => activateTab(tr, tabId)); setPhoneSheetOpen(false); }}
+        onClose={userClose}
+        onKeyActivate={activateFromKeyboard}
+        onKeyClose={closeFromKeyboard}
+        onReorder={reorderStacked}
+        islandOf={(tabId) => leaves.find((leaf) => leaf.tabs.some((x) => x.id === tabId))?.id}
+        canDrag={!narrow}
+        glassOf={(leafId) => leaves.find((leaf) => leaf.id === leafId)?.glassScope ?? null}
+        onGlassScope={(leafId, scope) => { apply((tr) => setLeafGlassScope(tr, leafId, scope)); }}
+      />
+    );
+    chassis.push(tabsInSheet ? createPortal(picker, tabsInSheet, 'stack') : (
       // In the flow, not placed from the measured box: a phone's top bar folds
       // and unfolds while the thread scrolls, and a box measured one frame
       // late made the content jump under it at every frame of the animation.
       <div key="stack" className="timon-island flex shrink-0 flex-col rounded-b-none" style={CONFINED_VARS}>
-        <StackPicker
-          tabs={allTabs}
-          shown={shownInStack}
-          titleOf={titleOf}
-          detachOf={(tab) => (tab.content.type === HOST_ROUTE ? undefined : types.get(tab.content.type)?.options.detach)}
-          onActivate={(tabId) => apply((tr) => activateTab(tr, tabId))}
-          onClose={userClose}
-          onKeyActivate={activateFromKeyboard}
-          onKeyClose={closeFromKeyboard}
-          onReorder={reorderStacked}
-          islandOf={(tabId) => leaves.find((leaf) => leaf.tabs.some((x) => x.id === tabId))?.id}
-          canDrag={!narrow}
-          glassOf={(leafId) => leaves.find((leaf) => leaf.id === leafId)?.glassScope ?? null}
-          onGlassScope={(leafId, scope) => { apply((tr) => setLeafGlassScope(tr, leafId, scope)); }}
-        />
-      </div>,
-    );
+        {picker}
+      </div>
+    ));
   }
 
   // ------------------------------------------------------------- contents
@@ -1167,7 +1178,7 @@ export function IslandWorkspaceView({
         wrapperClass = 'absolute inset-0 isolate flex flex-col overflow-hidden';
       } else if (stacked) {
         // Under the picker, in the flow (see the picker's chassis).
-        wrapperClass = 'timon-island relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-none';
+        wrapperClass = cn('timon-island relative flex min-h-0 flex-1 flex-col overflow-hidden', !tabsInSheet && 'rounded-t-none');
       } else {
         const rect = layout?.islands[leaf.id];
         wrapperClass = 'absolute flex flex-col overflow-hidden';
@@ -1939,6 +1950,7 @@ function CloseTabButton({ title, onClick, tabIndex }: { title: string; onClick: 
  * painted to split or to float over. Below 768 px nothing is draggable (§10).
  */
 function StackPicker({
+  sheet,
   tabs,
   shown,
   titleOf,
@@ -1953,6 +1965,8 @@ function StackPicker({
   glassOf,
   onGlassScope,
 }: {
+  /** In the sheet of a phone's top bar: one tab per line. */
+  sheet: boolean;
   tabs: readonly IslandTab[];
   shown: TabId;
   titleOf: (tab: IslandTab) => string;
@@ -1990,8 +2004,9 @@ function StackPicker({
     <div
       role="tablist"
       aria-label={t('islands.tabs')}
-      className="flex shrink-0 items-center gap-1 overflow-x-auto px-2"
-      style={{ height: PICKER_PX }}
+      aria-orientation={sheet ? 'vertical' : undefined}
+      className={sheet ? 'flex flex-col gap-1' : 'flex shrink-0 items-center gap-1 overflow-x-auto px-2'}
+      style={sheet ? undefined : { height: PICKER_PX }}
       onKeyDown={(e) => tabBarKeyDown(e, tabs, onKeyActivate, onKeyClose, setMenuTabId)}
     >
       {tabs.map((tab) => {
@@ -2025,7 +2040,9 @@ function StackPicker({
             }}
             onContextMenu={(e) => { e.preventDefault(); setMenuTabId(tab.id); }}
             className={cn(
-              'flex shrink-0 items-center gap-1 rounded-full pl-3 pr-1 text-xs',
+              'flex shrink-0 items-center gap-1 pl-3 pr-1',
+              // A finger picks and closes these: the height of a line of a menu.
+              sheet ? 'min-h-11 rounded-lg text-sm [&_svg]:size-4' : 'rounded-full text-xs',
               selected ? 'bg-card text-foreground shadow-sm' : 'bg-muted/60 text-muted-foreground',
               // Where the dragged tab lands: before this one.
               over === tab.id && accepts(tab.id) && 'ring-2 ring-primary',
@@ -2037,7 +2054,7 @@ function StackPicker({
               aria-selected={selected}
               tabIndex={selected ? 0 : -1}
               onClick={() => onActivate(tab.id)}
-              className="max-w-40 truncate rounded-full py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn('truncate py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring', sheet ? 'min-h-11 min-w-0 flex-1 rounded-lg text-left' : 'max-w-40 rounded-full')}
             >
               {titleOf(tab)}
             </button>

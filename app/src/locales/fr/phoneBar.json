@@ -1,0 +1,20 @@
+{
+  "phoneBar": {
+    "back": "Retour",
+    "open": "{name} : projets, onglets et outils",
+    "sheet": "Projets, onglets et outils",
+    "conversation": "Conversation",
+    "projects": "Projets et agents",
+    "tabs": "Onglets ouverts",
+    "stack": {
+      "questions": "{count, plural, one {# question} other {# questions}}",
+      "decisions": "{count, plural, one {# décision} other {# décisions}}",
+      "queued": "{count} en attente",
+      "tools": "{count, plural, one {# outil en cours} other {# outils en cours}}",
+      "subagents": "{count, plural, one {# sous-agent} other {# sous-agents}}",
+      "missions": "{count, plural, one {# mission} other {# missions}}",
+      "unfold": "Afficher le détail",
+      "fold": "Masquer le détail"
+    }
+  }
+}

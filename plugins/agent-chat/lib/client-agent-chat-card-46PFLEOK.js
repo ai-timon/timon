@@ -34,6 +34,7 @@ import {
   RenameAgentDialog,
   toast,
   useAgents,
+  useMobile,
   useProjects
 } from "@timon/system";
 
@@ -389,6 +390,26 @@ function AgentChatCard({
     if (suivante) onSave(suivante);
     else onDelete();
   }, [instance, onSave, onDelete]);
+  const phone = useMobile();
+  const avatars = /* @__PURE__ */ createElement5("div", { className: "flex shrink-0 items-center justify-center pr-2" }, /* @__PURE__ */ createElement5(
+    AgentShortcuts,
+    {
+      modes,
+      active: agent,
+      agents,
+      projets,
+      onSelect: changerAgent,
+      onContextMenu: (nom, e) => setMenu({ agent: nom, x: e.clientX, y: e.clientY })
+    }
+  ), /* @__PURE__ */ createElement5(
+    AgentAdd,
+    {
+      agents,
+      projets,
+      excluded: onCard,
+      onAdd: (nom) => onSave({ ...instance, subAgents: [...instance.subAgents, { agent: nom }] })
+    }
+  ));
   return /* @__PURE__ */ createElement5(
     Tile,
     {
@@ -396,25 +417,7 @@ function AgentChatCard({
       bodyClassName: "p-0",
       actions: editing ? handle : void 0
     },
-    /* @__PURE__ */ createElement5("div", { className: "flex min-h-0 flex-1 flex-col" }, /* @__PURE__ */ createElement5("div", { className: "flex shrink-0 items-center justify-center pr-2" }, /* @__PURE__ */ createElement5(
-      AgentShortcuts,
-      {
-        modes,
-        active: agent,
-        agents,
-        projets,
-        onSelect: changerAgent,
-        onContextMenu: (nom, e) => setMenu({ agent: nom, x: e.clientX, y: e.clientY })
-      }
-    ), /* @__PURE__ */ createElement5(
-      AgentAdd,
-      {
-        agents,
-        projets,
-        excluded: onCard,
-        onAdd: (nom) => onSave({ ...instance, subAgents: [...instance.subAgents, { agent: nom }] })
-      }
-    )), /* @__PURE__ */ createElement5("div", { className: "min-h-0 flex-1" }, /* @__PURE__ */ createElement5(AgentConversation, { key: agent, agent }))),
+    /* @__PURE__ */ createElement5("div", { className: "flex min-h-0 flex-1 flex-col" }, !phone && avatars, /* @__PURE__ */ createElement5("div", { className: "min-h-0 flex-1" }, /* @__PURE__ */ createElement5(AgentConversation, { key: agent, agent, threadHeader: phone ? /* @__PURE__ */ createElement5(Scope, null, avatars) : void 0 }))),
     menu && /* @__PURE__ */ createElement5(
       AgentContextMenu,
       {

@@ -93,7 +93,14 @@ test('globals.css keeps infrastructure vars and consumers, not palette values', 
   assert.match(css, /var\(--hl-fg\)/);
   assert.doesNotMatch(css, /--primary\s*:/);
   assert.doesNotMatch(css, /--surface-0\s*:/);
-  assert.doesNotMatch(css, /\.light\s*\{/);
+  // A structure may depend on the scheme (how far the composer's stack stands
+  // from the page): its own variables are welcome in a light block, the ones a
+  // theme owns are not, or replacing the theme would leave them behind.
+  const declared = (source: string) => [...source.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]!);
+  const palette = new Set(declared(THEME_TOKENS_CSS));
+  assert.ok(palette.has('--primary') && palette.has('--background'), 'the theme names its palette');
+  const lightBlocks = [...css.matchAll(/\.light\s*\{([^}]*)\}/g)].map((m) => m[1]!);
+  assert.deepEqual(lightBlocks.flatMap(declared).filter((name) => palette.has(name)), []);
 });
 
 /** Restricted viewer (M.4): `surfaces` lists what this account may see. */

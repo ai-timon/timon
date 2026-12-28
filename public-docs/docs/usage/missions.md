@@ -25,7 +25,7 @@ timon wait MISSION_ID --timeout=120
 
 `timon send` continues the conversation without stopping a turn; to change course during one, see [Writing while the agent works](#writing-while-the-agent-works).
 
-The top bar has a tab for each agent at work: its avatar, with a ring pulsing around it while it works, its state (thinking, needs you, done) and the elapsed time. The cross at the top right hides the tab until the agent's next mission; the pin at the bottom right keeps the tab in the bar even when the agent is idle. On a phone, the tabs have their own bar under the menu bar, which stays at the top of the screen when the menu bar hides as you scroll.
+The top bar has a tab for each agent at work: its avatar, with a ring pulsing around it while it works, its state (thinking, needs you, done) and the elapsed time. The cross at the top right hides the tab until the agent's next mission; the pin at the bottom right keeps the tab in the bar even when the agent is idle. On a phone, the tabs open from the agent's name in the top bar: see [A conversation on a phone](#a-conversation-on-a-phone).
 
 To start a blank conversation, click the pen at the top of the missions list, **New conv** on the mission card, or the pen at the right of the strip above the message box. In a project with several agents, it opens the list of the project's agents — its main agent first, each with its role, the agent open already selected: press Enter to start over with it, or pick another agent to open a new mission with that one. An agent alone in its project, or with no project, starts over in one click.
 
@@ -34,6 +34,18 @@ Press ↑ in the message box to bring back the prompts you already sent to this 
 When you scroll up to read earlier messages, a downward arrow button appears above the message box to jump straight back to the latest message; if the agent keeps replying while you read, the button expands to **New messages**.
 
 In the cockpit, the chat card shows its agents as one row of avatars, the one you are talking to larger. Click an avatar to switch the chat, or the **+** at the end of the row to add an agent from a searchable list. On the Agents page, the in-progress task list animates the «thinking» indicator on every mission being worked on.
+
+### A conversation on a phone
+
+On a phone, the conversation gets the screen and the rest is one tap away:
+
+- **One bar at the top**: back, the agent and its project, the notification bell and the menu. Tap the agent's name for the project's agents, the terminal, a new conversation, the tabs of the agents at work and the tabs of the page.
+- **LLM quotas** are in the menu. One that nears its limit also shows in the bar, from the warning threshold set in the widget's settings.
+- **Above the message box**, one line counts what is there, such as "1 question · 1 mission". Tap it to unfold it. A new question or authorisation request unfolds it by itself, once.
+- **The message box** is one line: the field, the microphone, and send or stop. The model, the permissions, the context gauge and the attachment button come when you tap the field.
+- The avatars and the title are at the top of the conversation and scroll away with it.
+
+Your layout is kept as it is: a tablet, a computer and **Edit Layout** show it in full. A phone held sideways is wide enough to get the tablet's display.
 
 ## Your conversations and automated missions
 

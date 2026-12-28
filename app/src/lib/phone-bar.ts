@@ -1,0 +1,137 @@
+'use client';
+
+/**
+ * The single bar of a phone. Above a conversation, a phone has no room for the
+ * menu bar, the agents row and the island tabs stacked on each other: the top
+ * bar becomes one line, and what it no longer shows moves to the sheet it
+ * opens or to the menu.
+ *
+ * The pieces live far apart in the tree (the top bar, the island workspace, the
+ * composer, a plugin's widget), hence this module store. Each piece says what
+ * is on screen (`usePhoneConversation`, `usePhoneTabs`); the top bar decides
+ * whether it shows the single bar and then opens HOSTS, elements the pieces
+ * paint themselves into. No host: every piece stays where it has always been,
+ * which is what a tablet, a computer and Edit Layout get.
+ */
+
+import { useId, useLayoutEffect, useSyncExternalStore } from 'react';
+
+export type PhoneConversation = { agent: string; label: string; project: string | null; title: string };
+/** The tabs of the islands, all in one row on a phone. */
+export type PhoneTabs = { count: number; shown: string };
+
+/**
+ * `items`: the end of the single bar, before the menu button.
+ * `menu`: under the header of the phone's menu.
+ * `tools`, `tabs`: the sheet the bar opens.
+ */
+export type PhoneBarHost = 'items' | 'menu' | 'tools' | 'tabs';
+
+export type PhoneBarSnapshot = {
+  conversation: PhoneConversation | null;
+  tabs: PhoneTabs | null;
+  /** The sheet under the bar. */
+  open: boolean;
+  hosts: Readonly<Record<PhoneBarHost, HTMLElement | null>>;
+};
+
+const EMPTY: PhoneBarSnapshot = {
+  conversation: null,
+  tabs: null,
+  open: false,
+  hosts: { items: null, menu: null, tools: null, tabs: null },
+};
+
+let snapshot = EMPTY;
+const listeners = new Set<() => void>();
+// Several can be mounted at once (a page's chat and a card): the last one shown speaks.
+const conversations = new Map<string, PhoneConversation>();
+const tabRows = new Map<string, PhoneTabs>();
+
+function publish(next: Partial<PhoneBarSnapshot>): void {
+  snapshot = { ...snapshot, ...next };
+  for (const listener of [...listeners]) listener();
+}
+
+const last = <T,>(map: Map<string, T>): T | null => [...map.values()].at(-1) ?? null;
+
+export function subscribePhoneBar(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export const phoneBarSnapshot = (): PhoneBarSnapshot => snapshot;
+const serverSnapshot = (): PhoneBarSnapshot => EMPTY;
+
+export function usePhoneBar(): PhoneBarSnapshot {
+  return useSyncExternalStore(subscribePhoneBar, phoneBarSnapshot, serverSnapshot);
+}
+
+/** The element to paint into, `null` while the piece keeps its usual place. */
+export function usePhoneBarHost(name: PhoneBarHost): HTMLElement | null {
+  return useSyncExternalStore(subscribePhoneBar, () => snapshot.hosts[name], () => null);
+}
+
+/** A `ref` for the element that hosts `name`. One constant function per host, or React would detach it at every render. */
+export const phoneBarHostRef: Readonly<Record<PhoneBarHost, (el: HTMLElement | null) => void>> = {
+  items: (el) => setHost('items', el),
+  menu: (el) => setHost('menu', el),
+  tools: (el) => setHost('tools', el),
+  tabs: (el) => setHost('tabs', el),
+};
+
+function setHost(name: PhoneBarHost, el: HTMLElement | null): void {
+  if (snapshot.hosts[name] !== el) publish({ hosts: { ...snapshot.hosts, [name]: el } });
+}
+
+export function setPhoneSheetOpen(open: boolean): void {
+  if (snapshot.open !== open) publish({ open });
+}
+
+/**
+ * Says which conversation is on screen, `null` when this one is not (another
+ * tab covers it, a wide screen). Before the paint: the bar would otherwise
+ * show its old rows for a frame.
+ */
+export function usePhoneConversation(value: PhoneConversation | null): void {
+  const key = useId();
+  const shown = value !== null;
+  const { agent = '', label = '', project = null, title = '' } = value ?? {};
+  useLayoutEffect(() => {
+    if (!shown) return;
+    conversations.set(key, { agent, label, project, title });
+    publish({ conversation: last(conversations) });
+  }, [key, shown, agent, label, project, title]);
+  useLayoutEffect(() => {
+    if (!shown) return;
+    return () => {
+      conversations.delete(key);
+      publish({ conversation: last(conversations) });
+    };
+  }, [key, shown]);
+}
+
+/** Says which island tabs the workspace piles up, `null` while it shows its islands. */
+export function usePhoneTabs(value: PhoneTabs | null): void {
+  const key = useId();
+  const piled = value !== null;
+  const { count = 0, shown = '' } = value ?? {};
+  useLayoutEffect(() => {
+    if (!piled) return;
+    tabRows.set(key, { count, shown });
+    publish({ tabs: last(tabRows) });
+  }, [key, piled, count, shown]);
+  useLayoutEffect(() => {
+    if (!piled) return;
+    return () => {
+      tabRows.delete(key);
+      publish({ tabs: last(tabRows) });
+    };
+  }, [key, piled]);
+}
+
+export function resetPhoneBarForTests(): void {
+  conversations.clear();
+  tabRows.clear();
+  snapshot = EMPTY;
+}

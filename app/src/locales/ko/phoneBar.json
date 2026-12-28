@@ -1,0 +1,20 @@
+{
+  "phoneBar": {
+    "back": "뒤로",
+    "open": "{name}: 프로젝트, 탭, 도구",
+    "sheet": "프로젝트, 탭, 도구",
+    "conversation": "대화",
+    "projects": "프로젝트 및 에이전트",
+    "tabs": "열린 탭",
+    "stack": {
+      "questions": "질문 {count}개",
+      "decisions": "결정 {count}개",
+      "queued": "대기 중 {count}개",
+      "tools": "실행 중인 도구 {count}개",
+      "subagents": "하위 에이전트 {count}개",
+      "missions": "미션 {count}개",
+      "unfold": "자세히 보기",
+      "fold": "자세히 숨기기"
+    }
+  }
+}

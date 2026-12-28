@@ -1,0 +1,20 @@
+{
+  "phoneBar": {
+    "back": "Indietro",
+    "open": "{name}: progetti, schede e strumenti",
+    "sheet": "Progetti, schede e strumenti",
+    "conversation": "Conversazione",
+    "projects": "Progetti e agenti",
+    "tabs": "Schede aperte",
+    "stack": {
+      "questions": "{count, plural, one {# domanda} other {# domande}}",
+      "decisions": "{count, plural, one {# decisione} other {# decisioni}}",
+      "queued": "{count} in coda",
+      "tools": "{count, plural, one {# strumento in corso} other {# strumenti in corso}}",
+      "subagents": "{count, plural, one {# subagente} other {# subagenti}}",
+      "missions": "{count, plural, one {# missione} other {# missioni}}",
+      "unfold": "Mostra i dettagli",
+      "fold": "Nascondi i dettagli"
+    }
+  }
+}

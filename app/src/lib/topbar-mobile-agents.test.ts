@@ -20,7 +20,7 @@ async function withDom<T>(run: (dom: Dom, react: typeof import('react')) => Prom
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
   };
   install('self', dom.window);
-  for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'Node', 'MutationObserver', 'Event', 'KeyboardEvent', 'getComputedStyle', 'localStorage', 'matchMedia', 'CustomEvent', 'EventTarget']) {
+  for (const key of ['window', 'document', 'navigator', 'Element', 'HTMLElement', 'Node', 'MutationObserver', 'Event', 'KeyboardEvent', 'getComputedStyle', 'localStorage', 'matchMedia', 'CustomEvent', 'EventTarget']) {
     install(key, key === 'window' ? dom.window : (dom.window as unknown as Record<string, unknown>)[key]);
   }
   install('IS_REACT_ACT_ENVIRONMENT', true);
@@ -39,7 +39,11 @@ async function withDom<T>(run: (dom: Dom, react: typeof import('react')) => Prom
 
 class NoopResizeObserver { observe() {} unobserve() {} disconnect() {} }
 
-async function renderTopBar(collapsed: boolean, run: (host: HTMLElement) => void) {
+async function renderTopBar(
+  collapsed: boolean | undefined,
+  run: (host: HTMLElement, act: typeof import('react')['act']) => void | Promise<void>,
+  beside: () => null = () => null,
+) {
   await withDom(async (dom, React) => {
     (dom.window as unknown as { matchMedia: unknown }).matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
     (globalThis as Record<string, unknown>).matchMedia = (dom.window as unknown as { matchMedia: unknown }).matchMedia;
@@ -80,10 +84,10 @@ async function renderTopBar(collapsed: boolean, run: (host: HTMLElement) => void
             React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams('agent=timon.main') },
               React.createElement(WorkspaceLayoutProvider, null,
                 React.createElement(ThemeProvider, null,
-                  React.createElement(WidgetHost, null, React.createElement(TopBar, { collapsed }))))))));
+                  React.createElement(WidgetHost, null, React.createElement(TopBar, { collapsed }), React.createElement(beside))))))));
       });
       await waitUntil(React.act, () => !!host.querySelector('a[href^="/chat?agent=timon.main"]'), 'the agent tab to be painted');
-      run(host);
+      await run(host, React.act);
     } finally {
       await React.act(async () => { root.unmount(); });
       globalThis.fetch = savedFetch;
@@ -110,6 +114,45 @@ test('on a phone the agent tabs have their own row, outside the folding bar', as
     assert.doesNotMatch(row.className, /max-h-0|opacity-0/, 'the agents row is not');
     assert.match(row.className, /md:hidden/, 'a phone row only');
     assert.ok(row.querySelector('a[href^="/chat?agent=timon.main"]'), 'the tab is in the phone row');
+  });
+});
+
+test('above a conversation a phone has one bar, and the rest is one tap away', async () => {
+  const { usePhoneConversation } = await import('./phone-bar');
+  const Conversation = () => {
+    usePhoneConversation({ agent: 'timon.main', label: 'Tim', project: 'Atlas', title: 'Plan the week' });
+    return null;
+  };
+  await renderTopBar(false, async (host, act) => {
+    const header = host.querySelector('header')!;
+    const title = header.querySelector<HTMLButtonElement>('[data-phone-title]')!;
+    const sheet = header.querySelector<HTMLElement>('[data-phone-sheet]')!;
+    assert.match(title.textContent!, /Tim.*Atlas/);
+    assert.equal(header.querySelector('.timon-topbar-agents')!.childElementCount, 0, 'no second row');
+    assert.ok(sheet.querySelector('a[href^="/chat?agent=timon.main"]'), 'the agent tabs are in the sheet');
+    assert.equal(sheet.hidden, true);
+    await act(async () => { title.click(); });
+    assert.equal(sheet.hidden, false);
+    assert.equal(title.getAttribute('aria-expanded'), 'true');
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    assert.equal(sheet.hidden, true);
+  }, Conversation);
+});
+
+test('the bar folds for a gesture, not for a thread that scrolls to its end by itself', async () => {
+  await renderTopBar(undefined, async (host, act) => {
+    const fold = () => host.querySelector<HTMLElement>('[data-topbar-fold]')!.dataset.topbarFold;
+    const thread = document.body.appendChild(document.createElement('div'));
+    Object.defineProperties(thread, { scrollHeight: { value: 5000 }, clientHeight: { value: 600 } });
+    const scrollTo = (top: number) => act(async () => {
+      thread.scrollTop = top;
+      thread.dispatchEvent(new Event('scroll'));
+    });
+    await scrollTo(2000);
+    assert.notEqual(fold(), 'folded', 'a conversation opening at its last message');
+    await act(async () => { thread.dispatchEvent(new Event('touchmove', { bubbles: true })); });
+    await scrollTo(2400);
+    assert.equal(fold(), 'folded', "the person's own scroll");
   });
 });
 

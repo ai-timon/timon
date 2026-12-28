@@ -1,0 +1,20 @@
+{
+  "phoneBar": {
+    "back": "Volver",
+    "open": "{name}: proyectos, pestañas y herramientas",
+    "sheet": "Proyectos, pestañas y herramientas",
+    "conversation": "Conversación",
+    "projects": "Proyectos y agentes",
+    "tabs": "Pestañas abiertas",
+    "stack": {
+      "questions": "{count, plural, one {# pregunta} other {# preguntas}}",
+      "decisions": "{count, plural, one {# decisión} other {# decisiones}}",
+      "queued": "{count} en cola",
+      "tools": "{count, plural, one {# herramienta en curso} other {# herramientas en curso}}",
+      "subagents": "{count, plural, one {# subagente} other {# subagentes}}",
+      "missions": "{count, plural, one {# misión} other {# misiones}}",
+      "unfold": "Mostrar los detalles",
+      "fold": "Ocultar los detalles"
+    }
+  }
+}
