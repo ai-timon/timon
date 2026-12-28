@@ -17,6 +17,9 @@ export interface HorizonSceneProps extends ComponentProps<'section'> {
   /** The session owner requests dawn only on the first visit. */
   dawn?: boolean;
   greeting?: { hour: number; name: string };
+  /** The title of a working screen, with a date beside it. Replaces the greeting. */
+  heading?: { title: string; detail?: string };
+  /** Anything else in the sky: replaces the heading and the greeting. */
   sky?: ReactNode;
   views?: ReactNode;
   agents?: readonly KitAgent[];
@@ -26,7 +29,7 @@ export interface HorizonSceneProps extends ComponentProps<'section'> {
 
 const PHONE = '(max-width: 639px)';
 
-export function HorizonScene({ variant = 'home', flat, dawn, greeting, sky, views, agents = [], onChoose, onShowAll,
+export function HorizonScene({ variant = 'home', flat, dawn, greeting, heading, sky, views, agents = [], onChoose, onShowAll,
   children, className, ...props }: HorizonSceneProps) {
   const phone = useMobile(PHONE);
   const contrast = useSceneContrast();
@@ -46,30 +49,33 @@ export function HorizonScene({ variant = 'home', flat, dawn, greeting, sky, view
       {!simple && <div aria-hidden="true" className="absolute inset-0 -z-10 bg-kit-scene-base">
         <div className={cn('size-full bg-kit-scene-glows motion-safe:transition-opacity motion-safe:duration-kit-scene', !lit && 'motion-safe:opacity-0')} />
       </div>}
-      <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 px-4 pt-3 sm:px-5 sm:pt-4">
-        {sky ?? (greeting && <h1 className="min-w-0 text-kit-h1-phone lg:text-kit-display">
-          <span className="block truncate">{greeting.hour >= 5 && greeting.hour < 12
+      <div className="absolute inset-x-5 top-3.5 z-10 flex items-start justify-between gap-3">
+        {sky ?? (heading ? <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+          <h1 className="text-kit-h1-phone sm:text-kit-h1">{heading.title}</h1>
+          {heading.detail && <span className="text-kit-small tabular-nums text-kit-muted-foreground max-sm:sr-only">{heading.detail}</span>}
+        </div> : greeting && <h1 className="min-w-0 text-balance text-kit-h1-phone md:text-kit-h1 lg:text-kit-display">
+          {/* A phone has room for one sentence: the one that asks for something. */}
+          {(!phone || !waiting) && <span>{greeting.hour >= 5 && greeting.hour < 12
             ? t('kitProduct.morning', { name: greeting.name }) : greeting.hour >= 12 && greeting.hour < 18
-              ? t('kitProduct.afternoon', { name: greeting.name }) : t('kitProduct.evening', { name: greeting.name })}</span>
-          {waiting && <span className="block truncate text-kit-ui">
-            {t('kitProduct.awaiting', { name: '\uFFFC' }).split('\uFFFC').map((part, i) =>
-              <span key={i}>{i > 0 && <em>{agentLabel(waiting)}</em>}{part}</span>)}
-          </span>}
+              ? t('kitProduct.afternoon', { name: greeting.name }) : t('kitProduct.evening', { name: greeting.name })} </span>}
+          {waiting && t('kitProduct.awaiting', { name: '\uFFFC' }).split('\uFFFC').map((part, i) =>
+            <span key={i}>{i > 0 && <em className="italic text-kit-primary-text">{agentLabel(waiting)}</em>}{part}</span>)}
         </h1>)}
-        {views && !phone && views}
+        {views && !phone && <div className="shrink-0">{views}</div>}
       </div>
-      {!cockpit && <div className="absolute inset-x-2 top-[62%] flex justify-center gap-2" style={{ marginTop: -size }}>
+      {!cockpit && <div className="absolute inset-x-2 top-[62%] flex justify-around" style={{ marginTop: 3 - size }}>
         {agents.slice(0, limit).map((agent, index) => {
           const content = <>
             <span className="relative inline-flex shrink-0">
               {headOf(agent, size)}
-              {!simple && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-full -z-10 -scale-y-100 opacity-[.16] blur-[1.5px] [.light_&]:opacity-[.22] [[data-kit-theme=light]_&]:opacity-[.22]">
+              {!simple && <span aria-hidden="true" style={{ top: size - 2, transform: 'translateY(55%) scaleY(-.55)' }}
+                className="pointer-events-none absolute inset-x-0 -z-10 origin-top opacity-[.16] blur-[1.5px] [.light_&]:opacity-[.22] [[data-kit-theme=light]_&]:opacity-[.22]">
                 {headOf(agent, size)}
               </span>}
             </span>
             <ScenePlaque dot={!create && dotOf(agent)} state={create ? undefined : statusLabel(agent.state)}>{agentLabel(agent)}</ScenePlaque>
           </>;
-          const item = cn('relative isolate flex min-w-0 flex-col items-center gap-2 rounded-kit-item', create ? 'max-w-full' : 'max-w-[25%]',
+          const item = cn('relative isolate flex min-w-0 flex-col items-center gap-2 rounded-kit-item px-1', create ? 'max-w-full' : 'flex-1',
             dawn && 'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-backwards motion-safe:duration-kit-slow');
           const style = dawn ? { animationDelay: 300 + 60 * index + 'ms' } : undefined;
           return create || !onChoose
@@ -78,8 +84,8 @@ export function HorizonScene({ variant = 'home', flat, dawn, greeting, sky, view
                 style={style} onClick={() => onChoose(agent)}>{content}</button>;
         })}
       </div>}
-      {cockpit && <div className="absolute inset-x-3 bottom-2 flex justify-center gap-2 sm:bottom-4">{children}</div>}
-      {all && <Button variant="ghost" size="sm" className="absolute bottom-1 left-1/2 -translate-x-1/2 [--kit-fill:var(--kit-surface-1)]"
+      {cockpit && <div className="absolute inset-x-3 top-[62%] flex justify-center gap-1.5 sm:gap-2" style={{ marginTop: 14 }}>{children}</div>}
+      {all && <Button variant="ghost" size="sm" className="absolute bottom-2 left-1/2 -translate-x-1/2"
         onClick={all}>{t('kitProduct.all')}</Button>}
     </div>
     {phone && views && <div className="mt-2">{views}</div>}
