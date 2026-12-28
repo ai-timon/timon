@@ -10,7 +10,7 @@
  */
 import express, { type Request, type Response } from 'express';
 import { z } from 'zod';
-import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientTurnState, getTurnState, interruptAgent, isAutonomousMission, isRunning, rewindMissionTo, undoMissionRewind, killAgent, listAgents, loadConfig, respawnWithResume, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, taskWorktreeReclaimed, turnPreparing, whileTurnPrepares } from '../../agent.js';
+import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, agentTurnRefusal, clientTurnState, getTurnState, interruptAgent, isAutonomousMission, isRunning, rewindMissionTo, undoMissionRewind, killAgent, listAgents, loadConfig, respawnWithResume, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, taskWorktreeReclaimed, turnPreparing, whileTurnPrepares } from '../../agent.js';
 import { missionModel } from '../../agent-config.js';
 import { sendAgentMessage, CrossTeamError, UnknownAgentError, UnknownMissionError, InvalidReplyError } from '../../agent-messages.js';
 import { cooldownReason, fallbackFor, refusedUntil } from '../../backend-fallback.js';
@@ -689,6 +689,9 @@ async function deliverMissionTurn(
       ? await sendPastForms({ missionId: m.id, text: turn.text, images, origin: inputOrigin, presentation: turn.presentation, logMessage }, writer, send)
       : await send();
     if (outcome === 'turn_in_flight') {
+      // Its other conversations hold every turn it may run: this one is at rest.
+      const full = agentTurnRefusal(m.agent_name, m.id);
+      if (full) return { status: launchErrorStatus(full, 409), body: { ...missionLaunchErrorBody(full) } };
       // The agent is SPEAKING. A one-shot backend has no input channel before
       // the turn ends. 409 (not 404) means "retry shortly", not a dead
       // conversation — the UI used to infer a lost mission and start a new

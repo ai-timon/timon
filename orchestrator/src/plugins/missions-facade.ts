@@ -31,6 +31,7 @@ import { buildTraceView } from '../trace-view.js';
 import { parseTimeBound } from '../mission-search.js';
 import { pluginCallerAllows } from './als.js';
 import { parseRemoteOrigin, REMOTE_MACHINE_MAX_CHARS, type RemoteOrigin } from '../remote-origin.js';
+import { TurnCapacityError } from '../turn-admission.js';
 import { assertSpawnAllowed } from './policy.js';
 import { sniffImageType } from './public-image.js';
 
@@ -311,6 +312,7 @@ export function missionControlFor(scope: MissionControlCallerScope): ScopedMissi
         return { resumed: false };
       } catch (err) {
         if (err instanceof PluginMissionError) throw err;
+        if (err instanceof TurnCapacityError) throw new PluginMissionError('turn_in_progress', err.message);
         if (err instanceof BackendExhaustedError) throw new PluginMissionError('backend_exhausted', `backend ${err.backend} is ${cooldownReason(err.backend)}`);
         throw new PluginMissionError('failed', (err as Error).message);
       }

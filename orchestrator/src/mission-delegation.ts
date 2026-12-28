@@ -21,6 +21,8 @@ import { agentCommunicationAllowed, isDeveloperAccount } from './users/agent-per
 import { overrideAuthority, rejectOverride, spawnOverrideRefusal, spawnWideningDenied } from './users/privileged-overrides.js';
 import { spawnOwnerOf } from './users/identity.js';
 import { apiError } from './api-error.js';
+import { launchErrorStatus, missionLaunchErrorBody } from './resources.js';
+import { TurnCapacityError } from './turn-admission.js';
 import { PreambleModeSchema, preambleRefusal } from './preamble-mode.js';
 
 const Ids = z.array(z.string().min(1).max(200)).max(50);
@@ -139,6 +141,10 @@ export function createDelegationHandler(launch: typeof spawnAgent = spawnAgent) 
       dbApi.setMissionLineage(missionId, { parentMissionId: parent.id, parentAgent: parent.agent_name });
       res.status(201).json({ mission_id: missionId });
     } catch (err) {
+      if (err instanceof TurnCapacityError) {
+        res.status(launchErrorStatus(err, 500)).json(missionLaunchErrorBody(err));
+        return;
+      }
       res.status(500).json(apiError('delegation_failed', (err as Error).message, { detail: (err as Error).message }));
     }
   };

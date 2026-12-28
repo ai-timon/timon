@@ -113,6 +113,7 @@ import {
   missionSlice,
 } from './host/units.js';
 import { RETIRED_SETTINGS, resolve, retiredSettingsInUse, settingBool, settingNum } from './settings.js';
+import { TurnCapacityError } from './turn-admission.js';
 import {
   diffScopeKills,
   formatKillNotice,
@@ -534,6 +535,8 @@ export function launchErrorStatus(err: unknown, otherwise: number): number {
   if (err instanceof MissionFenceRefusedError) return 503;
   // The agent's folder is gone or closed: the request is fine, the setup is not (TIM-0148).
   if (err instanceof CwdUnusableError) return 409;
+  // Here the chat's reading of a 409 is right: the message only has to wait.
+  if (err instanceof TurnCapacityError) return 409;
   return otherwise;
 }
 
@@ -546,6 +549,9 @@ export function missionLaunchErrorBody(err: unknown): { error: string; code?: st
   if (err instanceof MissionRemoteExecutionRefusedError) return { ...apiError('mission_remote_execution_refused', err.message, { reason: err.reason }) };
   if (err instanceof MissionFenceRefusedError) return { ...apiError('mission_fence_refused', err.message) };
   if (err instanceof CwdUnusableError) return { ...apiError('cwd_unusable', err.message, { path: err.path }) };
+  if (err instanceof TurnCapacityError) {
+    return { ...apiError('agent_turn_limit', err.message, { agent: err.agent, active: err.active, max: err.max }) };
+  }
   return { error: err instanceof Error ? err.message : String(err) };
 }
 

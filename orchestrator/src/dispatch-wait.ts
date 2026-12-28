@@ -14,7 +14,7 @@
  */
 import type { TaskRow } from './db.js';
 
-export type DispatchWaitCode = 'load' | 'global_cap' | 'max_parallel' | 'disk';
+export type DispatchWaitCode = 'load' | 'global_cap' | 'max_parallel' | 'disk' | 'agent_turns';
 
 /** What a tick held a task for, before the store dates it. */
 export type DispatchHold = {
@@ -24,7 +24,8 @@ export type DispatchHold = {
   /** `load`: one-minute load average and the threshold it is above. */
   load1?: number;
   threshold?: number;
-  /** `global_cap`: live missions and their cap; `max_parallel`: running tasks and theirs. */
+  /** `global_cap`: live missions and their cap; `max_parallel`: running tasks and theirs;
+   *  `agent_turns`: the turns its agent runs and may run. */
   current?: number;
   max?: number;
 };
