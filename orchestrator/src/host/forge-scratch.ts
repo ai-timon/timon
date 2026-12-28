@@ -400,7 +400,8 @@ function scratchAt(dir: string, options: ScratchOptions): ScratchRepo {
         if ((await run(['read-tree', tree], opts)).code !== 0) return null;
         if (entries.length > 0) {
           const pairs = entries.flatMap((e) => ['--cacheinfo', `${e.mode},${e.oid},${e.path}`]);
-          if ((await run(['update-index', '--add', ...pairs], opts)).code !== 0) return null;
+          // A bare scratch repository never checks files out to disk, so NTFS path checks must not block remote PR trees.
+          if ((await run(['-c', 'core.protectNTFS=false', 'update-index', '--add', ...pairs], opts)).code !== 0) return null;
         }
         return sha(await run(['write-tree'], opts));
       } finally {

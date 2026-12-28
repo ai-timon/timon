@@ -1,7 +1,8 @@
 /** Drag and drop in the Files widget moves inside the agent's folder, never out of it and never over something (TODO #243). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { linkDirectory } from '../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { foldsCase } from '../tests/helpers/case-folding.js';
@@ -19,7 +20,7 @@ mkdirSync(join(work, 'docs'));
 writeFileSync(join(work, 'a.txt'), 'x');
 writeFileSync(join(work, 'docs', 'a.txt'), 'y');
 writeFileSync(join(work, 'b.txt'), 'z');
-symlinkSync(outside, join(work, 'link'));
+linkDirectory(outside, join(work, 'link'));
 
 test('moves a file into a folder', () => {
   const r = moveAgentPath('a', 'b.txt', 'src');

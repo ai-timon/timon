@@ -23,7 +23,7 @@ type Mounted = Awaited<ReturnType<typeof mount>>;
 const DAY = 86_400_000;
 
 async function mount({
-  dismissed = [] as string[], session = true, firstOpenedAt = new Date().toISOString() as string | null, usageDays = [] as string[],
+  dismissed = [] as string[], session = true, firstOpenedAt = new Date().toISOString() as string | null | (() => string | null), usageDays = [] as string[],
   routes = {} as Record<string, () => Response>, url = 'http://localhost/',
 } = {}) {
   const { JSDOM } = await import('jsdom');
@@ -52,8 +52,9 @@ async function mount({
     if (init?.method && init.method !== 'GET') writes.push(`${init.method} ${url}`);
     if (url === '/api/ui/prefs/notices-first-opened') {
       if (!session) return Response.json({ error: 'unauthorized' }, { status: 401 });
-      if (firstOpened === null) return Response.json({ error: 'unavailable' }, { status: 503 });
-      return Response.json({ firstOpenedAt: firstOpened });
+      const resolved = typeof firstOpened === 'function' ? firstOpened() : firstOpened;
+      if (resolved === null) return Response.json({ error: 'unavailable' }, { status: 503 });
+      return Response.json({ firstOpenedAt: resolved });
     }
     if (url === '/api/ui/prefs/dismissed-notices') {
       if (!session) return Response.json({ error: 'unauthorized' }, { status: 401 });
@@ -401,7 +402,7 @@ test('a card with afterDays waits for that many days after the first opening, th
     await unknown.unmount();
   }
 
-  const m = await mount({ firstOpenedAt: daysAgo(2, -80) });
+  const m = await mount({ firstOpenedAt: () => daysAgo(2, -250) });
   try {
     await settle(m);
     const ctx = m.pluginContext('acme');

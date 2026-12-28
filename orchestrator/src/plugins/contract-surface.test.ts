@@ -68,8 +68,23 @@ const PROVIDER_TYPE_NAMES = ['BackendProfile', 'RegisteredProfile', 'Dialect', '
  * which also prints as its alias name. Opt-in: the provider snapshots were
  * recorded without it, and turning it on for them would read as a change.
  */
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
+const PROGRAM_OPTIONS: ts.CompilerOptions = {
+  target: ts.ScriptTarget.ESNext,
+  module: ts.ModuleKind.NodeNext,
+  skipLibCheck: true,
+  strict: true,
+};
+// Reuse parsed SourceFiles via `oldProgram` while keeping a fresh TypeChecker per call so union printing order stays identical.
+let previousProgram: ts.Program | undefined;
+function programFor(entry: string): ts.Program {
+  const program = ts.createProgram([entry], PROGRAM_OPTIONS, undefined, previousProgram);
+  previousProgram = program;
+  return program;
+}
+
 export function describeTypeExports(entry: string, names: readonly string[], expandLiterals = false): Record<string, Omit<TypeEntry, 'since'>> {
-  const program = ts.createProgram([entry], { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.NodeNext, skipLibCheck: true, strict: true });
+  const program = programFor(entry);
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(entry)!;
   const exports = checker.getExportsOfModule(checker.getSymbolAtLocation(source)!);
@@ -164,7 +179,6 @@ const KIT_TYPE_NAMES: Record<'provider' | 'testing', readonly string[]> = {
     'FakeDictationEngineOptions', 'FakeDictationSessionRecord', 'FakeHearing'],
 };
 
-const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 /**
  * Where each kit entry lives: `@timon-ai/sdk/provider` (MIT, types and constants) and the
  * conformance bench, `@timon-ai/sdk/testing` until it became its own AGPL package,

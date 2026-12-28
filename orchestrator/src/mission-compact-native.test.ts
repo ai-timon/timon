@@ -15,7 +15,7 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 const { witnessCli } = await import('../tests/helpers/witness-cli.js');
 const WITNESS_CLI = witnessCli(tmpdir());
 
-const { spawnAgent, upsertAgent, killAgent } = await import('./agent.js');
+const { spawnAgent, upsertAgent, killAgent, isRunning } = await import('./agent.js');
 const { dbApi } = await import('./db.js');
 const { bus } = await import('./bus.js');
 const { registerDialect, registerProfile } = await import('./backends/registry.js');
@@ -114,7 +114,7 @@ for (const backend of ['compact-live', 'compact-turn'] as const) {
     await until(() => results(missionId) === 1, 'the first result');
     await until(() => dbApi.getMission(missionId)?.session_id != null, 'the session id');
     // A one-turn process exits after its result: wait for it, as the chat would.
-    if (backend === 'compact-turn') await new Promise((r) => setTimeout(r, 200));
+    if (backend === 'compact-turn') await until(() => !isRunning(missionId), 'the one-turn process exited');
 
     const done = ended(missionId);
     const out = startCompaction(missionId, { message: 'after' }, defaultCompactDeps());

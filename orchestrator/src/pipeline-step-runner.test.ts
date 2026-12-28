@@ -366,7 +366,8 @@ test('one repository per chain: a launcher elsewhere is refused at creation; the
     await runVerificationChain(dbApi.getTask(review.id)!);
     const merge = dbApi.listTasks().find((t) => t.type === 'merge' && t.deps.includes(review.id));
     assert.ok(merge, 'the merge is created');
-    assert.equal(agentRepositoryOf(merge.agent_name), commonDir(projectRepo), 'its agent works in the project\'s repository');
+    const normPath = (p: string | null) => (process.platform === 'win32' && p ? p.toLowerCase() : p);
+    assert.equal(normPath(agentRepositoryOf(merge.agent_name)), normPath(commonDir(projectRepo)), 'its agent works in the project\'s repository');
     assert.equal(blockIfOutsideChainRepository(merge, null, [merge.agent_name]), false);
     const mergeWt = await resolveWorktree(merge);
     assert.ok(mergeWt);

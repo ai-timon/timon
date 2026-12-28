@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { linkDirectory } from '../../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -87,7 +88,7 @@ test('darwin on a real disk: a bundle and a symlink to it get open -R, a folder 
   mkdirSync(join(dir, 'Calculator.app', 'Contents'), { recursive: true });
   writeFileSync(join(dir, 'Calculator.app', 'Contents', 'Info.plist'), '<plist/>');
   mkdirSync(join(dir, 'Mes documents é'));
-  symlinkSync(join(dir, 'Calculator.app'), join(dir, 'Raccourci'));
+  linkDirectory(join(dir, 'Calculator.app'), join(dir, 'Raccourci'));
   const args = (p: string) => revealCommand('darwin', p, opensAsFolder('darwin', p)).args;
   assert.deepEqual(args(join(dir, 'Calculator.app')), ['-R', join(dir, 'Calculator.app')]);
   assert.deepEqual(args(join(dir, 'Raccourci')), ['-R', join(dir, 'Raccourci')]);

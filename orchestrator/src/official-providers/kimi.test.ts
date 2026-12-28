@@ -1,4 +1,5 @@
 import '../test-home.js';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -67,7 +68,8 @@ test('Kimi follows the claude dialect: the product\'s deny list in every guarded
       missionId: `mission-kimi-deny-${permission_mode}`, cfg: { cwd: scratch.path, permission_mode, mcp_servers: [] },
     } as never, { id: 'kimi', cmd: 'claude', env } as never);
     const at = spec.args.indexOf('--settings');
-    return at < 0 ? undefined : (JSON.parse(spec.args[at + 1]!) as { permissions?: { deny?: string[] } }).permissions?.deny;
+    const raw = at < 0 ? null : spec.args[at + 1]!;
+    return raw === null ? undefined : (JSON.parse(raw.startsWith('{') ? raw : readFileSync(raw, 'utf8')) as { permissions?: { deny?: string[] } }).permissions?.deny;
   };
   for (const mode of ['plan', 'default', 'acceptEdits']) assert.ok((await denyOf(mode))?.includes('Bash(timon service *)'), mode);
   assert.equal(await denyOf('bypassPermissions'), undefined);

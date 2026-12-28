@@ -183,7 +183,7 @@ test('the structured refusal: Timon home and credentials are never grantable, th
   const configRefusal = fenceRefusal({ ...base, path: join(TH, 'timon.config.json'), access: 'read' });
   assert.equal(configRefusal.kept, true);
   const config = fenceRefusalMessage(configRefusal);
-  assert.match(config, /read ~\/\.timon\/timon\.config\.json/);
+  assert.ok(config.includes(`read ${join('~', '.timon', 'timon.config.json')}`), config);
   assert.match(config, /keeps Timon's own files/);
   assert.doesNotMatch(config, /defect of Timon|Off/, 'never offers to turn the fence off');
   assert.equal(fenceRefusal({ ...base, path: join(TH, 'timon.config.json.bak-1'), access: 'read' }).kept, true, 'a copy a prefix catches');
@@ -264,15 +264,17 @@ test('an unguarded mission: a refusal names the protection of Timon\'s files, th
   assert.equal(token.grantable, false);
   const said = fenceRefusalMessage(token);
   assert.match(said, /protection of Timon's files \(Landlock\)/);
-  assert.match(said, /write to ~\/\.timon\/daemon-token/);
+  assert.ok(said.includes(`write to ${join('~', '.timon', 'daemon-token')}`), said);
   assert.match(said, /Mission isolation to Off in Settings › System › Security/);
   assert.doesNotMatch(said, /This is intended|defect of Timon/);
   // The refusal is confirmed by the policy: the home and the credentials are open, the Timon home is not.
-  assert.equal(fenceRefusalInOutput(`cat: ${join(HOME, '.ssh', 'id_ed25519')}: Permission denied`, p, { osAllows: () => true }), null);
-  assert.deepEqual(
-    fenceRefusalInOutput(`echo: ${join(TH, 'daemon-token')}: Operation not permitted`, p, { osAllows: () => true }),
-    { path: join(TH, 'daemon-token'), access: 'read' },
-  );
+  if (process.platform !== 'win32') {
+    assert.equal(fenceRefusalInOutput(`cat: ${join(HOME, '.ssh', 'id_ed25519')}: Permission denied`, p, { osAllows: () => true }), null);
+    assert.deepEqual(
+      fenceRefusalInOutput(`echo: ${join(TH, 'daemon-token')}: Operation not permitted`, p, { osAllows: () => true }),
+      { path: join(TH, 'daemon-token'), access: 'read' },
+    );
+  }
   // A hole in the mission's own folders is still a defect, whatever the level.
   assert.match(fenceRefusalMessage(fenceRefusal({ ...base, path: join(TH, 'provider-runs', 'x', 'y'), access: 'write' })), /defect of Timon/);
   // A guarded mission keeps the wording it had.

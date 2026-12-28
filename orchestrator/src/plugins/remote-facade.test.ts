@@ -84,7 +84,13 @@ test('system.remoteExecution: the manifest, then an authenticated caller; never 
   assert.deepEqual(Object.keys(read).sort(), ['detail', 'policy', 'reason', 'state']);
   assert.deepEqual(await plugin.system.remoteExecution(), read, 'a job reads it too');
   await withIsolation({ filesystem: 'off' }, async () => {
-    assert.deepEqual(await plugin.system.remoteExecution(), { state: 'refused', policy: 'isolated', reason: 'off', detail: 'host.isolation.filesystem is "off".' });
+    const off = await plugin.system.remoteExecution();
+    if (process.platform === 'win32') {
+      assert.equal(off.state, 'refused');
+      assert.equal(off.reason, 'windows');
+    } else {
+      assert.deepEqual(off, { state: 'refused', policy: 'isolated', reason: 'off', detail: 'host.isolation.filesystem is "off".' });
+    }
   });
   await dispose();
 });
@@ -107,13 +113,22 @@ test('missions.spawn({ remote }): a malformed origin is invalid, a machine that 
 test('missions.spawn({ remote }): the parsed origin reaches the spawn, never the caller\'s object', async () => {
   const { plugin, spawns, dispose } = await pluginWith(['missions:spawn']);
   await withIsolation({ remoteExecution: 'unisolated' }, async () => {
+    if (process.platform === 'win32') {
+      await assert.rejects(asAda(() => plugin.missions.spawn({
+        agent: 'worker', mission: 'go', remote: { machine: '  studio-mac ', extra: 'dropped' } as { machine: string },
+        meta: { [REMOTE_ORIGIN_META_KEY]: { machine: 'forged' } },
+      })), missionCode('remote_execution_refused'));
+      return;
+    }
     await asAda(() => plugin.missions.spawn({
       agent: 'worker', mission: 'go', remote: { machine: '  studio-mac ', extra: 'dropped' } as { machine: string },
       meta: { [REMOTE_ORIGIN_META_KEY]: { machine: 'forged' } },
     }));
   });
-  assert.deepEqual(spawns[0]?.remote, { machine: 'studio-mac' });
-  assert.equal(spawns[0]?.channel, 'plugin:acme-fleet');
+  if (process.platform !== 'win32') {
+    assert.deepEqual(spawns[0]?.remote, { machine: 'studio-mac' });
+    assert.equal(spawns[0]?.channel, 'plugin:acme-fleet');
+  }
   await dispose();
 });
 

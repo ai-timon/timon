@@ -10,7 +10,8 @@ import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { linkDirectory, linkFileOrSkip } from '../../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,12 +87,12 @@ test('refused: a listed file that is gone, or a plugin the manifest does not cov
   rmSync(root, { recursive: true, force: true });
 });
 
-test('refused: a symbolic link inside the plugin', () => {
+test('refused: a symbolic link inside the plugin', (t) => {
   const { root, dir, release } = packagedRoot();
-  symlinkSync(join(dir, 'package.json'), join(dir, 'link.json'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  if (!linkFileOrSkip(t, join(dir, 'package.json'), join(dir, 'link.json'))) return;
   const trust = verifyBuiltinFiles(dir, PREFIX, release);
   assert.match(trust.ok ? '' : trust.message, /symbolic link/);
-  rmSync(root, { recursive: true, force: true });
 });
 
 test('trusted: every file matches the verified release manifest', () => {
@@ -155,7 +156,7 @@ test('refused: a source outside the checkout', () => {
 
 test('refused: a source that reaches out of the checkout through a symbolic link', () => {
   const { repo, root } = checkout(() => '../examples/linked');
-  symlinkSync(FIXTURE, join(repo, 'examples', 'linked'));
+  linkDirectory(FIXTURE, join(repo, 'examples', 'linked'));
   const [resolved] = resolveBuiltins({ root, release: null });
   assert.equal(resolved?.trust.ok, false);
   rmSync(repo, { recursive: true, force: true });

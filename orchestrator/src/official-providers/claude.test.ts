@@ -366,7 +366,8 @@ test('#1369: the account\'s claude.ai connectors are cut on an endpoint other th
       cfg: { cwd: scratch.path, permission_mode: 'auto', mcp_servers: [] },
     } as never, { id, cmd: 'claude', env } as never);
     const at = args.indexOf('--settings');
-    return at === -1 ? {} : JSON.parse(args[at + 1]!) as { disableClaudeAiConnectors?: boolean };
+    const raw = at === -1 ? null : args[at + 1]!;
+    return raw === null ? {} : JSON.parse(raw.startsWith('{') ? raw : readFileSync(raw, 'utf8')) as { disableClaudeAiConnectors?: boolean };
   };
   assert.equal((await settingsOf('zai', { ANTHROPIC_BASE_URL: 'https://api.z.ai/api/anthropic' })).disableClaudeAiConnectors, true);
   // A proxy that turns tool search back on still serves a model the account's data should not reach unasked.
@@ -419,7 +420,8 @@ async function launchSettings(permission_mode: string, extra: Record<string, unk
     cfg: { cwd: scratch.path, permission_mode, mcp_servers: [] }, ...extra,
   } as never, { id: 'claude', cmd: 'claude', env: { ANTHROPIC_BASE_URL: 'https://example.invalid' } } as never);
   const at = spec.args.indexOf('--settings');
-  return at < 0 ? {} : JSON.parse(spec.args[at + 1]!) as never;
+  const raw = at < 0 ? null : spec.args[at + 1]!;
+  return raw === null ? {} : JSON.parse(raw.startsWith('{') ? raw : readFileSync(raw, 'utf8')) as never;
 }
 
 test('bypassPermissions installs no write-guard hook; every guarded mode keeps it', async () => {
@@ -436,9 +438,13 @@ test('auto pre-allows edits in the project folders, never the shell; other modes
     tmpDir: '/srv/home/tmp/missions/m-1',
     extraDirs: [{ path: '/srv/notes/', mode: 'write' }, { path: '/srv/library', mode: 'read' }, { path: '/srv/odd(dir)', mode: 'write' }],
   });
-  assert.deepEqual(auto.permissions?.allow, [
-    `Edit(/${root}/**)`, 'Edit(//srv/agent-memory/**)', 'Edit(//srv/home/tmp/missions/m-1/**)', 'Edit(//srv/notes/**)',
-  ]);
+  if (process.platform === 'win32') {
+    assert.equal(auto.permissions?.allow, undefined, 'Windows emits no POSIX Edit(//...) allow rules');
+  } else {
+    assert.deepEqual(auto.permissions?.allow, [
+      `Edit(/${root}/**)`, 'Edit(//srv/agent-memory/**)', 'Edit(//srv/home/tmp/missions/m-1/**)', 'Edit(//srv/notes/**)',
+    ]);
+  }
   assert.ok(!auto.permissions?.allow?.some((rule) => rule.startsWith('Bash')), 'a Bash rule cannot be bounded to a folder');
   for (const mode of ['acceptEdits', 'default', 'plan', 'bypassPermissions']) {
     assert.equal((await launchSettings(mode)).permissions?.allow, undefined, `${mode} gets no allow rule`);

@@ -14,6 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { canCreateFileSymlink, skipWithoutFileSymlinks } from '../../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -703,7 +704,7 @@ function mixedConversations(workspace: string, project: string): Conversation[] 
     { id: uuid(13), wal: true },
     { id: uuid(14), cascade: uuid(99) },
     { id: uuid(15), file: 'none' },
-    { id: uuid(16), file: 'link' },
+    ...(canCreateFileSymlink() ? [{ id: uuid(16), file: 'link' as const }] : []),
     { id: uuid(17), file: 'other' },
     { id: uuid(18), row: false },
     { id: 'not-a-conversation-id' },
@@ -816,7 +817,7 @@ test('agy\'s session decides the sign-in: opened, refused, or proved even when t
   assertCleanedUp(old);
 });
 
-test('only the empty conversations the probe opened in its own folder are leftovers; a person\'s is never one', async () => {
+test('only the empty conversations the probe opened in its own folder are leftovers; a person\'s is never one', async (t) => {
   const workspace = mkdtempSync(join(tmpdir(), 'timon-agy-ws-'));
   const project = mkdtempSync(join(tmpdir(), 'timon-agy-project-'));
   const dir = agyFolder(workspace, mixedConversations(workspace, project));
@@ -825,6 +826,12 @@ test('only the empty conversations the probe opened in its own folder are leftov
   assert.deepEqual(snapshot(join(dir, 'conversations')), before, 'read without a byte or a file written next to them');
   assert.deepEqual(await probeLeftovers(emptyAgyDir(), workspace), [], 'no agy folder, nothing');
   for (const d of [workspace, project, dir]) rmSync(d, { recursive: true, force: true });
+  await t.test('a symlinked conversation file is never treated as a leftover', { skip: skipWithoutFileSymlinks() }, async () => {
+    const ws = mkdtempSync(join(tmpdir(), 'timon-agy-ws-link-'));
+    const linkDir = agyFolder(ws, [{ id: uuid(16), file: 'link' }]);
+    assert.deepEqual(await probeLeftovers(linkDir, ws), []);
+    for (const d of [ws, linkDir]) rmSync(d, { recursive: true, force: true });
+  });
 });
 
 test('an agy history in another shape is doubt: nothing is a leftover', async () => {

@@ -179,7 +179,7 @@ function buildGraph(vault: ResolvedVault): VaultGraph {
     }
 
     const { data } = parseFrontMatter(content);
-    const id = relPath.replace(/\.md$/, '');
+    const id = relPath.replace(/\.md$/, '').replaceAll(sep, '/');
     const title = data['title'] ?? basename(relPath, '.md');
     const segments = relPath.split(sep);
     const folder = segments.length > 1 ? (segments[0] ?? '') : '';

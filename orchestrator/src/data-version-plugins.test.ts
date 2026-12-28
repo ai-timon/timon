@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { truncateSync, symlinkSync, lstatSync, readlinkSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { linkDirectory, linkFileOrSkip, skipWithoutFileSymlinks } from '../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -264,27 +265,30 @@ test('failed restore removes staged plugins when the live folders were absent', 
 test('TIM-0028: a directory link Windows refuses as a symlink is recreated as a junction', () => {
   const dir = mkdtempSync(join(tmpdir(), 'timon-link-'));
   const external = mkdtempSync(join(tmpdir(), 'timon-plugin-external-'));
-  symlinkSync(external, join(dir, 'quota-monitor'));
+  linkDirectory(external, join(dir, 'quota-monitor'));
+  const expectedTarget = readlinkSync(join(dir, 'quota-monitor'));
   const calls: Array<[string, string, string | undefined]> = [];
   copyLink(join(dir, 'quota-monitor'), join(dir, 'copy'), (target, path, type) => {
     calls.push([target, path, type]);
     if (!type) throw Object.assign(new Error('EPERM: operation not permitted, symlink'), { code: 'EPERM' });
   });
   assert.deepEqual(calls, [
-    [external, join(dir, 'copy'), undefined],
-    [external, join(dir, 'copy'), 'junction'],
+    [expectedTarget, join(dir, 'copy'), undefined],
+    [expectedTarget, join(dir, 'copy'), 'junction'],
   ]);
 });
 
-test('TIM-0028: a junction is only a fallback for directories, other failures still fail', () => {
+test('TIM-0028: a junction is only a fallback for directories, other failures still fail', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'timon-link-'));
   writeFileSync(join(dir, 'file'), 'x');
-  symlinkSync(join(dir, 'file'), join(dir, 'file-link'));
-  const eperm = () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
-  assert.throws(() => copyLink(join(dir, 'file-link'), join(dir, 'copy'), eperm), /EPERM/);
   const exists = () => { throw Object.assign(new Error('EEXIST'), { code: 'EEXIST' }); };
-  symlinkSync(dir, join(dir, 'dir-link'));
+  linkDirectory(dir, join(dir, 'dir-link'));
   assert.throws(() => copyLink(join(dir, 'dir-link'), join(dir, 'copy'), exists), /EEXIST/);
+  await t.test('file symlink does not fall back to a junction on EPERM', (st) => {
+    if (!linkFileOrSkip(st, join(dir, 'file'), join(dir, 'file-link'))) return;
+    const eperm = () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
+    assert.throws(() => copyLink(join(dir, 'file-link'), join(dir, 'copy'), eperm), /EPERM/);
+  });
 });
 
 test('plugins written to while they are copied are copied again instead of announcing a partial backup', () => {
@@ -305,7 +309,7 @@ test('plugins written to while they are copied are copied again instead of annou
   assert.equal(readFileSync(saved, 'utf8'), 'written meanwhile');
 });
 
-test('a relative link inside the plugins is no change between the plugins and their copy', () => {
+test('a relative link inside the plugins is no change between the plugins and their copy', { skip: skipWithoutFileSymlinks() }, () => {
   const files = home();
   seed(files, 'old').close();
   writeDataVersion(files.home, '0.1.1');

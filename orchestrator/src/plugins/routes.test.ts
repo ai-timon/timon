@@ -14,7 +14,8 @@ import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { linkDirectoryIfMissing } from '../../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,7 +60,7 @@ function install(root: string, fixtures: (keyof typeof PKG)[]): void {
     const pkg = PKG[f];
     const dest = join(root, 'node_modules', pkg);
     mkdirSync(dirname(dest), { recursive: true });
-    try { symlinkSync(join(FIXTURES, f), dest, 'dir'); } catch { /* already linked */ }
+    linkDirectoryIfMissing(join(FIXTURES, f), dest);
     dependencies[pkg] = 'file:fixture';
   }
   writeFileSync(

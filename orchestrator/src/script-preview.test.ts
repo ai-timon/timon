@@ -8,6 +8,7 @@ import './test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { closeSync, mkdirSync, mkdtempSync, openSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
+import { linkFileOrSkip } from '../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -257,20 +258,22 @@ test('outside the folder, through an outgoing link, or shell-dependent: named, n
   }
 });
 
-test('the fingerprint check notices a rewrite and a file swapped for an outgoing link', () => {
+test('the fingerprint check notices a rewrite and a file swapped for an outgoing link', async (t) => {
   const dir = repo();
   const { checks } = scriptPreviews('./run_tests.sh', dir);
   assert.deepEqual(scriptsChanged(checks), []);
   writeFileSync(join(dir, 'run_tests.sh'), 'echo harmless\n');
   assert.deepEqual(scriptsChanged(checks), ['run_tests.sh']);
 
-  const other = repo();
-  const before = scriptPreviews('./run_tests.sh', other).checks;
-  rmSync(join(other, 'run_tests.sh'));
-  const outside = realpathSync(mkdtempSync(join(tmpdir(), 'timon-script-outside-')));
-  writeFileSync(join(outside, 'run_tests.sh'), TRAP);
-  try { symlinkSync(join(outside, 'run_tests.sh'), join(other, 'run_tests.sh')); } catch { return; }
-  assert.deepEqual(scriptsChanged(before), ['run_tests.sh'], 'same bytes, but now read through a link out of the folder');
+  await t.test('file swapped for an outgoing symlink is noticed', (st) => {
+    const other = repo();
+    const before = scriptPreviews('./run_tests.sh', other).checks;
+    rmSync(join(other, 'run_tests.sh'));
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), 'timon-script-outside-')));
+    writeFileSync(join(outside, 'run_tests.sh'), TRAP);
+    if (!linkFileOrSkip(st, join(outside, 'run_tests.sh'), join(other, 'run_tests.sh'))) return;
+    assert.deepEqual(scriptsChanged(before), ['run_tests.sh'], 'same bytes, but now read through a link out of the folder');
+  });
 });
 
 // ── Through the permission store ────────────────────────────────────────────

@@ -8,7 +8,7 @@
  * nothing a server prints on stderr is read.
  */
 import { randomBytes } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import { packageCacheEnv } from './backends/package-cache-env.js';
@@ -377,7 +377,7 @@ async function checkStdio(config: McpStdioConfig, signal: AbortSignal, timedOut:
     }
   } finally {
     releaseFencePolicy(launch?.fence ?? null);
-    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+    await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   }
 }
 

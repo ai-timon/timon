@@ -24,7 +24,7 @@ import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -197,6 +197,23 @@ test('the official codex provider launches the CLI exactly as the dialect of the
  * (the Windows sandbox refuses a writable folder under a read-only one,
  * TIM-0121), and a path passed as an argument (`--image`) has its own separators.
  */
+function canSymlinkFiles(): boolean {
+  if (process.platform !== 'win32') return true;
+  const probe = join(SCRATCH, 'symlink-probe.txt');
+  const link = join(SCRATCH, 'symlink-probe-link.txt');
+  writeFileSync(probe, 'x');
+  try {
+    symlinkSync(probe, link);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    rmSync(link, { force: true });
+    rmSync(probe, { force: true });
+  }
+}
+const FILE_SYMLINKS = canSymlinkFiles();
+
 function onThisPlatform(expected: Described): Described {
   if (process.platform !== 'win32') return expected;
   const args = expected.args.map((a) => a.replace(/^(<[A-Z_]+>)(\/.*)$/, (_m, tag: string, rest: string) => tag + rest.replaceAll('/', '\\')));
@@ -205,7 +222,8 @@ function onThisPlatform(expected: Described): Described {
     config[table] = table === 'sandbox_workspace_write' ? lines.filter((l) => !l.startsWith('writable_roots')) : lines;
   }
   config.windows = ['sandbox = "unelevated"'];
-  return { ...expected, args, config };
+  const authJson = !FILE_SYMLINKS && expected.authJson === 'link' ? 'file' : expected.authJson;
+  return { ...expected, args, config, authJson };
 }
 
 test('the mission token never reaches config.toml', async () => {
