@@ -170,26 +170,26 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | `ListRow` | `title`, `head`, `subtitle`, `time`, `status`, `onClick` or `href` |
 | `SettingsRow` | `title`, `description`, `variant`, `control={(props) => …}` |
 | `NotificationFeed` | `items` (each may carry an `action`, a small button under its text), `onOpen`, `onMarkRead` |
-| `Dialog` | `open`, `onOpenChange`, `title`, `action`, `onAction(formData)` |
-| `Sheet`, `Drawer` | `open`, `onOpenChange`, `title`, `actions` |
+| `Dialog` | `open`, `onOpenChange`, `title`, `action`, `onAction(formData)`, `icon` for an alert, `scene` for a creation |
+| `Sheet`, `Drawer` | `open`, `onOpenChange`, `title`, `actions`; `header` (`full`, `title`, `hidden`) and `icon` on a `Sheet` |
 | `Popover` | `trigger`, `title` |
 | `Menu`, `ContextMenu` | `trigger`, `title`, `groups` (each item: `label`, `onSelect`, `danger`, `disabledReason`) |
 | `Tooltip` | `label`, `shortcut`, one child |
-| `Toast` | `items`, `onDismiss` |
-| `CommandPalette` | `open`, `onOpenChange`, `results` (`id`, `group`, `label`, `run`) |
-| `Island` | `title`, `header`, `variant` |
+| `Toast` | `items` (`title`, `detail`, `icon`, `action`), `onDismiss` |
+| `CommandPalette` | `open`, `onOpenChange`, `results` (`id`, `group`, `label`, `run`, `recent` to list it before anything is typed), `defaultQuery` |
+| `Island` | `title`, `header` (right after the title), `actions` (at the far end), `variant`; `compact` for islands side by side |
 | `TopBar` | `homeHref`, `contentId`, `notifications`, `menu`, and its slots |
-| `VerticalNav`, `NavItem` | `groups` / `href`, `icon`, `label`, `active` |
+| `VerticalNav`, `NavItem` | `groups` / `href`, `icon`, `label`, `active`, `count` (a number), `attention` |
 | `Tabs` | `label`, `tabs` (`value`, `label`, `content`) |
-| `Logo` | `href`, `variant` |
-| `MessageBubble`, `ReplyQuote` | `variant`, `name` / `author` |
-| `ToolCard` | `variant`, `name`, `output`; or `variant="stack"` with `tools` |
+| `Logo` | `href`, `variant`, `size`, `word` |
+| `MessageBubble`, `ReplyQuote` | `variant`, `name`, `elapsed` / `author`, `time` |
+| `ToolCard` | `variant`, `name`, `icon`, `output`; or `variant="stack"` with `tools` |
 | `CodeBlock` | `code`, `language`, `variant` |
 | `QueuedTurnsPanel` | `turns`, `onEdit`, `onRemove` |
-| `Composer` | `name`, `value`, `onChange`, `onSend`, `onStop`, `onQueue`, `onAttach`, `onDictate`, `model`, `onModel` |
+| `Composer` | `name`, `value`, `onChange`, `onSend`, `onStop`, `onQueue`, `onAttach`, `onDictate`, `model`, `onModel`, `attachments`, `onRemoveAttachment`, `workingFor` |
 | `ComposerContext` | `project`, `branch`, `folder`, `model`, `renderSheet`, `onCopy`, `onChangeContext` |
 | `ContextRing` | `used`, `limit` (`null` when unknown), `renderPanel` |
-| `AskBox` | `open`, `recipient`, `recipients`, `onRecipient`, `value`, `onChange`, `onSubmit`, `onOpenConversation` |
+| `AskBox` | `open`, `recipient`, `recipients`, `onRecipient`, `value`, `onChange`, `onSubmit`, `onOpenConversation`, `answer`, `pageJoined` |
 | `DecisionCard` | `question`, `primary`, `secondary`, `onAnswer`; or `questions`, `onAnswers` |
 | `PermissionCard` | `name`, `command`, `effect`, `seconds`, `onDecide` |
 | `PlanCard` | `title`, `groups`, `onLaunch` |
@@ -201,6 +201,10 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | `QuotaRings`, `QuotaPanel` | `providers` (`name`, `mark`, `fiveHours`, `sevenDays`, `history`, `note`) / `variant`, `onRefresh` |
 | `HorizonScene`, `ScenePlaque` | `variant`, `agents`, `greeting` or `heading` / children, `dot`, `state` or `figure` |
 | `BrainPage` | `notes`, `now`, `rules`, `dreams`, `mapStyle`, `onDecision`, `onOpenNote`, `renderSheet` |
+
+To show an overlay open in a guide or a preview, add `inline` to `Dialog`,
+`Sheet`, `Drawer`, `Popover`, `Menu`, `ContextMenu`, `Tooltip`, `Toast`,
+`CommandPalette` or `AskBox`: it is drawn in the page and never takes the focus.
 
 ## Rules that hold everywhere
 
