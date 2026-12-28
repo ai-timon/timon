@@ -1,10 +1,10 @@
 'use client';
 
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
-import { Hourglass } from 'lucide-react';
+import { CircleAlert, CirclePause, Clock, GitMerge, Hourglass, Network, ShieldAlert, Square, SquareArrowOutUpRight, type LucideIcon } from 'lucide-react';
 import { agentLabel } from '@/lib/agent-display-name-rule';
 import { t } from '@/lib/i18n';
-import { Button } from '../actions/button';
+import { IconButton } from '../actions/icon-button';
 import { cn } from '../cn';
 import { statusLabel } from '../display/status-dot';
 import { KIT_FOCUS } from '../states';
@@ -15,9 +15,11 @@ type CardState = 'rest' | 'dependency' | 'permission' | 'interrupted' | 'blocked
 
 export interface KanbanCardProps extends ComponentProps<'article'> {
   title: string;
-  kind: ReactNode;
+  /** Its tags, under the title. */
+  kind?: ReactNode;
   agent: KitAgent;
-  duration?: string;
+  /** The time spent, or an estimate; an icon may come before it. */
+  duration?: ReactNode;
   state?: CardState;
   detail?: string;
   actions?: Partial<Record<Action, () => void>>;
@@ -26,13 +28,18 @@ export interface KanbanCardProps extends ComponentProps<'article'> {
   move?: { columns: readonly string[]; index: number; onMove: (index: number) => void; onPreview?: (index: number | null) => void };
 }
 
-const ACTIONS: Action[] = ['graph', 'merge', 'open', 'stop'];
+const ACTIONS: [Action, LucideIcon][] = [['graph', Network], ['merge', GitMerge], ['open', SquareArrowOutUpRight], ['stop', Square]];
+/** The states written on a strip across the card. A card at work only says it next to its time. */
+const STRIPS: Partial<Record<CardState, LucideIcon>> = {
+  dependency: Hourglass, permission: ShieldAlert, interrupted: CirclePause, blocked: CircleAlert, scheduled: Clock,
+};
 
 export function KanbanCard({ title, kind, agent, duration, state = 'rest', detail, actions, dragged, move, className, onKeyDown, onBlur, ...props }: KanbanCardProps) {
   const heading = useId();
   const [target, setTarget] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const lifted = dragged || target !== null;
+  const Strip = STRIPS[state];
   const announce = (step: 'taken' | 'moved' | 'dropped' | 'cancelled', index: number | null) => {
     if (!move) return;
     setTarget(step === 'dropped' ? null : index);
@@ -60,24 +67,31 @@ export function KanbanCard({ title, kind, agent, duration, state = 'rest', detai
         announce('moved', Math.max(0, Math.min(move.columns.length - 1, target + delta)));
       }
     }}
-    className={cn('relative grid min-w-0 gap-2 rounded-kit-card p-kit-card-padding text-kit-foreground motion-safe:transition-[transform,box-shadow] motion-safe:duration-kit-fast',
-      KIT_FOCUS, lifted ? 'bg-kit-surface-3 shadow-kit-2 motion-safe:rotate-[1.5deg]' : 'bg-kit-surface-1', className)}>
+    className={cn('relative isolate grid min-w-0 gap-2 overflow-hidden rounded-kit-card p-3 text-kit-foreground motion-safe:transition-[transform,box-shadow,background-color] motion-safe:duration-kit-fast',
+      KIT_FOCUS, lifted ? 'bg-kit-surface-3 shadow-kit-2 motion-safe:rotate-[1.5deg]'
+        : 'bg-kit-surface-1 kit-hover:bg-[color:color-mix(in_srgb,var(--kit-surface-1),var(--kit-foreground)_var(--kit-state-hover))]', className)}>
     <h3 id={heading} className="break-words text-kit-ui font-semibold">{title}</h3>
-    <div className="flex flex-wrap items-center gap-2 text-kit-small">{kind}{headOf(agent, 20)}
-      <span className="min-w-0 truncate">{agentLabel(agent)}</span><span className="tabular-nums text-kit-muted-foreground">{duration}</span>
-    </div>
-    {state !== 'rest' && <p className={cn('flex w-fit max-w-full items-center gap-1 rounded-kit-chip px-2 py-1 text-kit-small text-kit-foreground-2',
-      state === 'permission' && 'bg-[color:color-mix(in_srgb,var(--kit-warning)_var(--kit-status-tint),transparent)] text-kit-warning',
-      state === 'blocked' && 'bg-[color:color-mix(in_srgb,var(--kit-destructive)_var(--kit-status-tint),transparent)] text-kit-destructive')}>
-      {state === 'dependency' && <Hourglass aria-hidden="true" className="size-kit-icon-size shrink-0" />}
-      <span className="min-w-0 break-words">{state === 'working' || state === 'blocked' ? statusLabel(state) : t(`kitProduct.${state}`)}{detail && <span className="tabular-nums"> · {detail}</span>}</span>
+    {kind && <div className="flex flex-wrap gap-1.5">{kind}</div>}
+    {Strip && state !== 'working' && <p className={cn('flex min-w-0 items-start gap-1.5 rounded-kit-inline bg-[color:color-mix(in_srgb,currentColor_var(--kit-status-tint),transparent)] px-2 py-1 text-kit-small font-medium',
+      state === 'permission' ? 'text-kit-warning' : state === 'blocked' ? 'text-kit-destructive' : 'text-kit-muted-foreground')}>
+      <Strip aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+      <span className="min-w-0 break-words">{state === 'blocked' ? statusLabel(state) : t(`kitProduct.${state}`)}{detail && <span className="tabular-nums"> · {detail}</span>}</span>
     </p>}
-    {actions && <div className="flex flex-wrap gap-1 kit-coarse:gap-4">
-      {ACTIONS.map(action => actions[action] && <Button key={action} size="sm" variant="ghost" onClick={actions[action]}>{t(`kitProduct.${action}`)}</Button>)}
+    {state === 'working' && detail && <p className="min-w-0 truncate text-kit-small text-kit-muted-foreground">{detail}</p>}
+    <div className="flex min-w-0 items-center gap-2 text-kit-small text-kit-foreground-2">{headOf(agent, 20)}
+      <span className="min-w-0 flex-1 truncate">{agentLabel(agent)}</span>
+      {(duration || state === 'working') && <span className="flex shrink-0 items-center gap-1 text-kit-micro tabular-nums text-kit-faint-foreground [&_svg]:size-3.5">
+        {state === 'working' && statusLabel(state)}{state === 'working' && duration && ' · '}{duration}
+      </span>}
+    </div>
+    {actions && <div className="-mb-1 -me-1 -mt-1 flex justify-end gap-0.5">
+      {ACTIONS.map(([action, Icon]) => actions[action] && <IconButton key={action} size="sm" aria-label={t(`kitProduct.${action}`)}
+        icon={<Icon />} className={action === 'stop' ? 'text-kit-destructive kit-hover:text-kit-destructive' : undefined} onClick={actions[action]} />)}
     </div>}
-    {state === 'working' && <span aria-hidden="true" className="pointer-events-none absolute inset-x-4 bottom-0 h-0.5 bg-kit-indicator-fill [filter:var(--kit-indicator-glow)]">
-      <span className="absolute inset-x-0 bottom-0 h-8 bg-[radial-gradient(ellipse_at_bottom,var(--kit-glow-warm),transparent_70%)] opacity-[.18] [.light_&]:hidden [[data-kit-theme=light]_&]:hidden" />
-    </span>}
+    {state === 'working' && <>
+      <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_60%_at_50%_120%,color-mix(in_srgb,var(--kit-glow-warm)_18%,transparent),transparent_70%)] [.light_&]:hidden [[data-kit-theme=light]_&]:hidden" />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-[12%] bottom-0 h-0.5 rounded-full bg-kit-indicator-fill [filter:var(--kit-indicator-glow)]" />
+    </>}
     {move && <span className="sr-only" role="status">{message}</span>}
   </article>;
 }
