@@ -203,7 +203,9 @@ export function AppFrame(): React.ReactElement {
     // host here would split the drag context. A third-party `root` that
     // wants its own host still can; this frame just consumes the nearest.
     <CockpitBoardProvider value={cockpit?.value ?? null}>
-    <div className="relative z-[1] flex h-dvh flex-col">
+    {/* The visible viewport, not `dvh`: the cockpit holds a chat, whose
+        composer must stay above an iPhone's keyboard (`viewport-height.ts`). */}
+    <div className="relative top-[var(--timon-vvt,0px)] z-[1] flex h-[var(--timon-vvh,100dvh)] flex-col">
       {/* The global banners moved INTO the TopBar: they belong at the very
           top of the page, and their height has to count in
           `--timon-topbar-h`. */}

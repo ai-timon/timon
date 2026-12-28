@@ -257,9 +257,13 @@
   /* An open form gives way before the other floors, down to its header, its
    * actions and a few lines; its actions stay in view while it scrolls. A
    * decision keeps its height and the whole stack scrolls instead: squeezed,
-   * the button that allows a command would show without the command. The
-   * thread keeps a few lines whatever the height left (a phone with its
-   * keyboard up), less once the person is inside the stack. */
+   * the button that allows a command would show without the command.
+   *
+   * The composer itself never gives way. When room is short (a phone with its
+   * keyboard up) the stack shrinks first, down to one floor; the thread keeps
+   * a few lines until then, fewer once the person is inside the stack, and
+   * only after that does it shrink in turn. Hence a basis and not a minimum
+   * for the thread: a minimum pushed the message box out of the screen. */
   .composer-stack > [data-waiting-dock='open'] { max-height: 22rem; }
   .composer-stack > [data-waiting-dock='open'][data-waiting-kind='form'] { max-height: none; min-height: 11rem; flex-shrink: 1; }
   [data-waiting-body] [data-card-actions] {
@@ -271,10 +275,10 @@
     /* The floor's own fill: opaque, and no seam with the card around. */
     background: var(--tray-fill, hsl(var(--background)));
   }
-  [data-composer-stack]:has(.composer-tray) { min-height: 2.25rem; }
+  [data-composer-stack]:has(.composer-tray) { min-height: 2.25rem; flex-shrink: 1000; }
   [data-composer-stack='docked']:has(.composer-tray) { min-height: 3.25rem; }
-  [data-chat-shell]:has(> [data-composer-stack] .composer-tray) > [data-chat-thread] { min-height: min(7rem, 30%); }
-  [data-chat-shell]:has(> [data-composer-stack]:focus-within) > [data-chat-thread] { min-height: min(3rem, 15%); }
+  [data-chat-shell]:has(> [data-composer-stack] .composer-tray) > [data-chat-thread] { flex-basis: min(7rem, 30%); }
+  [data-chat-shell]:has(> [data-composer-stack]:focus-within) > [data-chat-thread] { flex-basis: min(3rem, 15%); }
 
   /* The bubble a reply's quote leads back to: a short glow of the accent,
    * which fades by itself (`reply-quote.tsx`). */

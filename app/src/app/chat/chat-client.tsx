@@ -6789,9 +6789,9 @@ export function ChatClient({
             // phone 6px put the text against the glass; 14px lines it up with
             // the inset composer below.
             dense ? "px-0" : "px-[max(14px,var(--chat-pad))] sm:px-[max(6px,var(--chat-pad))]",
-            // pb-12: past the 40px bottom fade, so the last message (and its
-            // copy / read-aloud row) can be scrolled up out of the gradient.
-            dense ? "pt-2 pb-2" : "pt-3 pb-12 md:pt-6",
+            // No vertical padding here: a box never gets shorter than its own
+            // padding, and with a phone's keyboard up the thread has to give
+            // that room to the composer. The content below carries it.
             // The fade is a mask, and a mask hides the scrollbar with the rest:
             // `chat-thread-fade` keeps a solid strip over the scrollbar column
             // (globals.css), so the bar stays fully visible under the gradients.
@@ -6802,6 +6802,9 @@ export function ChatClient({
             <div className={cn(
               "flex w-full min-w-0 flex-col gap-4",
               dense ? "px-1" : !larg && "mx-auto max-w-[var(--chat-col,780px)]",
+              // pb-12: past the 40px bottom fade, so the last message (and its
+              // copy / read-aloud row) can be scrolled up out of the gradient.
+              dense ? "pt-2 pb-2" : "pt-3 pb-12 md:pt-6",
             )}>
               {purge && (messages.length > 0 || !thinking) && (
                 <p className={cn(
