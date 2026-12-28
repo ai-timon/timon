@@ -26,6 +26,10 @@ Existing imports such as `Button`, `Input`, `Switch`, `Select`, `Tooltip` and
 Two more exports help compose groups. Use `KitAgentTabList` to manage keyboard
 navigation and overflow, and `KitIslandWorkspace` to arrange islands.
 
+Before you build a control, read [Which component for which need](components.md):
+reuse comes first. To see them all with their states, install the gallery example,
+`timon plugin add ./examples/plugin-ui-gallery`, and open `/ui-gallery`.
+
 ## Shared primitives and hooks
 
 | Export | Use |

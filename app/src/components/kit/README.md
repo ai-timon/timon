@@ -4,6 +4,12 @@ The 64 components of the Timon UI charter. Reuse these before building a control
 Plugins import them from `@timon/ui` with a `Kit` prefix (API 42). Unprefixed
 plugin primitives keep their original behavior. Screens move over one at a time.
 
+Looking for the right one? [Which component for which
+need](../../../../public-docs/docs/plugins/components.md) is the guide for
+agents and people; `examples/plugin-ui-gallery` shows each of them. A change to
+a component's props or a new component updates both. This file is about building
+the library itself.
+
 `actions/button.tsx` and its test are the example to copy. `kit.test.ts` checks
 most of what follows on every file here.
 

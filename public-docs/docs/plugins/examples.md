@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-60 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+61 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
 
@@ -241,6 +241,38 @@ export function apply(ctx) {
     ExamplePage,
   )
 }
+```
+
+## Browse the flat components {#ui-gallery}
+
+Source: `examples/plugin-ui-gallery`. Manifest ID: `example-ui-gallery`. Minimum API: **42**.
+
+API 42. A page at /ui-gallery with one screen for each of the 64 `Kit` components of `@timon/ui`: its states and made-up data, in dark or light, on the desktop page or in a frame 390 px wide. It reads and writes nothing. The excerpt is the screen of the first component; `lib/client.js` is built from `src/` with `npm run build`.
+
+Permissions: none. Read the [related guide](ui-kit.md).
+
+`timon plugin add ./examples/plugin-ui-gallery` installs this package on the target instance.
+
+From `examples/plugin-ui-gallery/src/actions.tsx`, line 21 (excerpt):
+
+```js
+  Button({ report }) {
+    return <>
+      <Row label="Priority">
+        <Button variant="primary" icon={plus} onClick={() => report('Draft created')}>Create draft</Button>
+        <Button onClick={() => report('Draft saved')}>Save</Button>
+        <Button variant="ghost" onClick={() => report('Canceled')}>Cancel</Button>
+        <Button variant="link" onClick={() => report('Version 3 · Alex')}>View history</Button>
+      </Row>
+      <Row label="Sizes">{(['sm', 'md', 'lg'] as const).map(size =>
+        <Button key={size} size={size} onClick={() => report(size)}>Preview</Button>)}</Row>
+      <Row label="Busy · unavailable · destructive">
+        <Button loading>Saving</Button><Button disabled>Publish</Button>
+        <Button variant="danger" onClick={() => report('Demo only · nothing was deleted')}>Delete draft</Button>
+        <span>Review the draft before publishing.</span>
+      </Row>
+    </>;
+  },
 ```
 
 ## A page installed as an app {#standalone-app}
