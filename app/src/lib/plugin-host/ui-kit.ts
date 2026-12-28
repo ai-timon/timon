@@ -19,6 +19,7 @@ import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-p
 import { useDictationSettingsPage } from '@/lib/dictation/settings-page';
 import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
 import { AnchoredPopover } from '@/components/anchored-popover';
+import { PhoneBarItem } from '@/components/phone-bar-item';
 import { Dialog, DialogPortal, DialogOverlay, DialogTrigger, DialogClose, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectGroup, SelectValue, SelectTrigger, SelectContent, SelectLabel, SelectItem, SelectSeparator, SelectScrollUpButton, SelectScrollDownButton } from '@/components/ui/select';
 import { BrandMark } from '@/components/brand-mark';
@@ -146,6 +147,8 @@ export const UI_KIT = {
   Tooltip, TooltipTrigger, TooltipContent, TooltipProvider,
   // The panel a compact widget opens from its icon, kept inside the window.
   AnchoredPopover,
+  // What a widget of the top bar keeps on a phone's single bar.
+  PhoneBarItem,
   cn, t, getLocale, createTranslator,
   // The idea a `kanban.todo.badge` / `kanban.todo.detail` occupant is rendered for.
   useTodoItem, useTodoDetail,
@@ -355,7 +358,7 @@ export {
   AnchoredPopover, apiErrorMessage, BoardCard, BrandMark, Button, callInProgress, cn, confirmAction, createTranslator, DetailShell, Dialog, DialogClose,
   DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuTrigger, formatAgeShort, formatDate, formatDateTime, formatNumber, formatRelativeTime, getLocale,
-  HUD_SURFACE, Input, NativeViewCover, onCallStart, parseApiError, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, Tile, Tooltip,
+  HUD_SURFACE, Input, NativeViewCover, onCallStart, parseApiError, PhoneBarItem, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, Tile, Tooltip,
   TooltipContent, TooltipProvider, TooltipTrigger, useBackendCatalog, useJobDialog, useKanbanCard, usePipelineEditor, useProjectSettings,
   usePublishDialog, usePullRequestDialog, useTodoForm, useTodoItem, useTodoOpener, useWidgetAttention, useWidgetCount, useWidgetInFront,
   useWidgetMenu, useDictationSettingsPage,

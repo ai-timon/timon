@@ -916,6 +916,10 @@
       "useMessagingConnections": {
         "type": "export",
         "since": 41
+      },
+      "PhoneBarItem": {
+        "type": "export",
+        "since": 42
       }
     },
     "api.js": {

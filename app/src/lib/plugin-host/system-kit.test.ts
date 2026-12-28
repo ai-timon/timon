@@ -64,7 +64,7 @@ const NAMES = [
   'useAccess', 'useActiveAgents', 'useAgentIdentities', 'useAgentLabels', 'useAgents', 'useAgentsContentClass', 'useAttachmentItems',
   'useBoardOn', 'useBuiltInBrowser', 'useCan', 'useCapabilities', 'useChatConversation', 'useChatMcp', 'useChatProject', 'useChatRail',
   'useChatSkills', 'useColorScheme', 'useEndedWelcome', 'useGit', 'useHoldNavExpanded', 'useInIsland', 'useIslandBus', 'useIslandGesture',
-  'useIslandUnderPopup', 'useMe', 'useNativeViewsCovered', 'useNavChrome', 'usePageAddress', 'usePathname', 'usePendingCommandRequests',
+  'useIslandUnderPopup', 'useMe', 'useMobile', 'useNativeViewsCovered', 'useNavChrome', 'usePageAddress', 'usePathname', 'usePendingCommandRequests',
   'useProjectMeta', 'useProjects', 'useProjectsActivity', 'useProviderAccess', 'useReportedProblems', 'useReportedProblemsOf',
   'useRouter', 'useSearchParams', 'useSeededIslands', 'useSettingsNavigation', 'useSlotEntries', 'useSlotEntry', 'useStackProject',
   'useStoredLayout', 'useViewSearchShortcut', 'useWorkspaceLayout', 'useZoneVisible', 'visibleUrgencyKeys', 'waitingOnCount',

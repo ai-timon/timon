@@ -263,6 +263,8 @@ export const LogoField = dynamic(() => import('@/components/logo-field').then((m
 
 /** The whole chat of one agent, as `/chat` shows it, for a card. A `key` on the agent keeps one's state out of the next. */
 export { EmbeddedConversation as AgentConversation } from '@/components/chat/embedded-conversation';
+/** Whether the screen is a phone's, for what the `md:` variants cannot say: where a piece goes, not how it looks. */
+export { useMobile } from '@/hooks/use-mobile';
 
 // The welcome of the main agent, a step of the onboarding a page may host (`mainAgentChatMode` says when).
 export const MainAgentWelcome = dynamic(() => import('@/components/onboarding/main-agent-welcome').then((m) => m.MainAgentWelcome), { ssr: false });
