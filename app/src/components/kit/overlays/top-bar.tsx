@@ -22,12 +22,13 @@ export interface TopBarProps extends ComponentProps<'header'> {
 
 export function TopBar({ homeHref, contentId, expert, tabs, heads, search, compactSearch, quotas, mode, notifications, newTask, account, menu, className, ...props }: TopBarProps) {
   return (
-    <header {...props} className={cn('flex h-kit-phone-header-height items-center bg-kit-chrome pr-3 text-kit-muted-foreground sm:h-kit-topbar-height', className)}>
+    <header {...props} className={cn('flex h-kit-phone-header-height items-center bg-kit-chrome pr-1 text-kit-muted-foreground sm:h-kit-topbar-height sm:gap-1 sm:pl-1 sm:pr-3', className)}>
       <a href={'#' + contentId} className={cn('sr-only focus:not-sr-only focus:absolute focus:left-3 focus:z-50 focus:rounded-kit-control focus:bg-kit-surface-3 focus:px-4 focus:py-3 focus:text-kit-foreground', KIT_FOCUS)}>
         {t('kitOverlays.skip')}
       </a>
-      <Logo href={homeHref} expert={expert} className={expert && (tabs || heads) ? 'sm:w-[calc(5.716*var(--kit-logo-mark-height)+1.5rem)]' : undefined} />
-      {expert && <div className="hidden min-w-0 overflow-x-auto sm:block">
+      <Logo href={homeHref} expert={expert} className="peer" />
+      {/* The unveiled word lies over the first tab, which steps aside under it: nothing moves. */}
+      {expert && <div className="hidden min-w-0 overflow-x-auto [scrollbar-width:none] peer-hover:[mask-image:linear-gradient(to_right,transparent_84px,currentColor_112px)] peer-focus-visible:[mask-image:linear-gradient(to_right,transparent_84px,currentColor_112px)] sm:block">
         <div className="lg:hidden">{heads}</div>
         <div className="hidden lg:block">{tabs}</div>
       </div>}

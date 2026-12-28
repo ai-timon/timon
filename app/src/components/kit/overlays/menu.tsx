@@ -36,7 +36,7 @@ function Entries({ groups, choose, back }: { groups: MenuGroup[]; choose: (entry
   const [pointer, setPointer] = useState(false);
   const focus = cn(KIT_FOCUS_INSET, pointer && 'focus-visible:outline-0');
   return (
-    <div className="flex flex-col gap-2" onPointerMove={event => {
+    <div className="flex flex-col gap-4 sm:gap-2" onPointerMove={event => {
       if (event.pointerType !== 'mouse') return;
       setPointer(true);
       if (event.target instanceof Element) event.target.closest<HTMLElement>('[role^="menuitem"]')?.focus({ preventScroll: true });
@@ -65,12 +65,12 @@ function Entries({ groups, choose, back }: { groups: MenuGroup[]; choose: (entry
       items[(next + items.length) % items.length]?.focus();
     }}>
       {back && <button type="button" role="menuitem" tabIndex={-1} data-label={t('kitOverlays.back')}
-        className={cn('flex h-kit-touch-target items-center gap-2 rounded-kit-item px-3 text-kit-ui focus:bg-kit-surface-4 kit-hover:bg-kit-surface-4 sm:h-kit-control-height kit-coarse:min-h-kit-touch-target', focus)} onClick={back}>
+        className={cn('flex h-kit-touch-target items-center gap-2.5 rounded-kit-item px-3 text-kit-ui focus:bg-kit-surface-4 kit-hover:bg-kit-surface-4 sm:h-kit-control-height kit-coarse:min-h-kit-touch-target', focus)} onClick={back}>
         <ChevronLeft className="size-kit-icon-size" />{t('kitOverlays.back')}
       </button>}
       {groups.map((group, i) => (
-        <div key={i} role="group" aria-labelledby={group.title ? id + i : undefined}>
-          {group.title && <div id={id + i} className="px-3 py-1 text-kit-micro text-kit-muted-foreground">{group.title}</div>}
+        <div key={i} role="group" aria-labelledby={group.title ? id + i : undefined} className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:gap-0.5">
+          {group.title && <div id={id + i} className="px-3 pb-0.5 pt-1.5 text-kit-micro text-kit-muted-foreground">{group.title}</div>}
           {group.items.map((entry, j) => {
             const reason = id + i + '-' + j;
             return (
@@ -87,12 +87,12 @@ function Entries({ groups, choose, back }: { groups: MenuGroup[]; choose: (entry
                 onClick={() => choose(entry)}
                 className={cn('group flex min-h-kit-touch-target w-full items-center gap-2.5 rounded-kit-item px-3 text-left text-kit-ui focus:bg-kit-surface-4 kit-hover:bg-kit-surface-4 kit-press:bg-[color:color-mix(in_srgb,var(--kit-surface-4),var(--kit-foreground)_var(--kit-state-press))] sm:min-h-kit-control-height kit-coarse:min-h-kit-touch-target',
                   entry.danger ? 'text-kit-destructive' : 'text-kit-foreground-2 focus:text-kit-foreground kit-hover:text-kit-foreground',
-                  focus, KIT_DISABLED)}>
+                  entry.disabledReason && 'py-1.5', focus, KIT_DISABLED)}>
                 {entry.icon && <span aria-hidden="true" className="shrink-0 [&_svg]:size-kit-icon-size">{entry.icon}</span>}
                 <span className="min-w-0 flex-1 break-words">{entry.label}{entry.disabledReason && <span id={reason} className="block text-kit-small">{entry.disabledReason}</span>}</span>
                 {entry.shortcut && <span className="hidden text-kit-micro text-kit-muted-foreground group-active:text-kit-foreground-2 sm:block">{entry.shortcut}</span>}
-                {entry.checked && <Check className="size-kit-icon-size" />}
-                {entry.submenu && <ChevronRight className="size-kit-icon-size" />}
+                {entry.checked && <Check aria-hidden="true" className="size-kit-icon-size shrink-0" />}
+                {entry.submenu && <ChevronRight aria-hidden="true" className="size-kit-icon-size shrink-0 text-kit-muted-foreground group-hover:text-current group-focus:text-current" />}
               </button>
             );
           })}
@@ -111,7 +111,7 @@ export function Menu({ groups, open, onOpenChange, className, title, context, po
   const returnTo = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLElement>(null);
-  const expanded = open ?? local;
+  const expanded = props.inline || (open ?? local);
   useLayoutEffect(() => {
     if (!expanded) {
       returnTo.current = null;
@@ -147,7 +147,7 @@ export function Menu({ groups, open, onOpenChange, className, title, context, po
         setLast(event.key === 'ArrowUp');
         change(true);
       } }}
-      className={cn('w-full p-1 sm:w-[260px]', className)}>
+      className={cn('w-full p-0 sm:w-[248px] sm:p-1', className)}>
       <div ref={root}>
         <Entries groups={parent?.submenu ?? groups} choose={choose} back={parent ? () => setParent(undefined) : undefined} />
       </div>

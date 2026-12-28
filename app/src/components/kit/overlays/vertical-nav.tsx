@@ -50,12 +50,12 @@ export function VerticalNav({ groups, settings, variant, expert, open, onOpenCha
         links[(i + (event.key === keys[0] ? -1 : 1) + links.length) % links.length]?.focus();
       }}
       className={cn('flex min-h-0 flex-col gap-4 overflow-auto scroll-p-2',
-        bottom ? 'fixed inset-x-0 bottom-0 z-30 bg-kit-chrome px-3 pb-[env(safe-area-inset-bottom)] sm:hidden'
+        bottom ? 'fixed inset-x-0 bottom-0 z-30 overflow-visible bg-kit-chrome px-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] pt-2 sm:hidden'
           : mode === 'drawer' ? 'h-full [&_a]:min-h-kit-touch-target'
           : ['hidden w-kit-nav-width shrink-0 bg-kit-chrome p-2', rail ? 'sm:flex' : 'lg:flex'],
         className)}>
-      {rows.map((group, i) => <div key={i} className={cn('flex gap-1', !bottom && 'flex-col')}>{group.map(item)}</div>)}
-      {!bottom && settings && <div className="mt-auto">{item(settings)}</div>}
+      {rows.map((group, i) => <div key={i} className={cn('flex', bottom ? 'justify-around' : 'flex-col gap-0.5')}>{group.map(item)}</div>)}
+      {!bottom && settings && item(settings)}
     </nav>
   );
   return mode === 'drawer' ? <Drawer variant="modal" open={!!open} onOpenChange={next => onOpenChange?.(next)} title={t('kitOverlays.main')}>{nav}</Drawer> : nav;

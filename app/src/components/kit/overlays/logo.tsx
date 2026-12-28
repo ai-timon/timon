@@ -6,19 +6,24 @@ import { KIT_FOCUS } from '../states';
 export interface LogoProps extends ComponentProps<'a'> {
   href: string;
   expert?: boolean;
+  /** `scene` and `monochrome` are colours: over the horizon, and in print. */
   variant?: 'mark' | 'full' | 'scene' | 'monochrome';
+  /** The whole word without waiting for the pointer. On by itself with `full`. */
+  word?: boolean;
+  /** Height of the T in pixels, 20 in the bar. Never under 14, nor under 16 with the word. */
+  size?: number;
 }
 
 const REVEAL_MS = 280;
 const EXIT_MS = 160;
 
-export function Logo({ href, expert, variant = 'mark', className, style, ...props }: LogoProps) {
-  const full = variant === 'full';
+export function Logo({ href, expert, variant = 'mark', word: full = variant === 'full', size, className, style, ...props }: LogoProps) {
   return (
     <a href={href} aria-label={expert ? t('kitOverlays.cockpit') : t('kitOverlays.home')} {...props}
-      style={{ '--reveal': REVEAL_MS + 'ms', '--exit': EXIT_MS + 'ms', ...style } as React.CSSProperties}
-      className={cn('group relative inline-flex h-kit-touch-target shrink-0 items-center px-3 no-underline',
-        full ? 'w-[calc(5.716*var(--kit-logo-mark-height)+1.5rem)]' : 'w-[calc(1.564*var(--kit-logo-mark-height)+1.5rem)]',
+      style={{ '--reveal': REVEAL_MS + 'ms', '--exit': EXIT_MS + 'ms', ...(size && { '--kit-logo-mark-height': size + 'px' }), ...style } as React.CSSProperties}
+      // Around the drawing, its clear space: 0.6 of its height.
+      className={cn('group relative inline-flex h-[calc(2.2*var(--kit-logo-mark-height))] min-h-kit-touch-target shrink-0 items-center px-[calc(.6*var(--kit-logo-mark-height))] no-underline',
+        full ? 'w-[calc(6.916*var(--kit-logo-mark-height))]' : 'w-[calc(2.764*var(--kit-logo-mark-height))]',
         variant === 'monochrome' ? 'text-kit-foreground' : variant === 'scene' ? 'text-kit-foreground [[data-kit-theme=light]_&]:text-kit-primary [.light_&]:text-kit-primary' : 'text-kit-primary',
         KIT_FOCUS, className)}>
       <svg aria-hidden="true" viewBox="0 0 783.1 137" className="pointer-events-none absolute z-10 h-kit-logo-mark-height w-auto max-w-none fill-current">

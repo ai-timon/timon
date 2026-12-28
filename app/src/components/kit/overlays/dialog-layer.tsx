@@ -52,15 +52,20 @@ export interface LayerProps extends Omit<ComponentProps<'div'>, 'title'> {
   busy?: boolean;
   dismissOnScrim?: boolean;
   initialFocus?: string | ((content: HTMLElement) => HTMLElement | null);
+  /** Draws the panel in the page: no scrim, no portal, the focus stays where it is. For a preview or a guide. */
+  inline?: boolean;
 }
 
 type FrameProps = LayerProps & {
   modal?: boolean;
   placement: string;
+  size: string;
   animation: string;
 };
 
-function Frame({ open, onOpenChange, modal = true, busy, dismissOnScrim = true, initialFocus, placement, animation,
+const SURFACE = 'flex min-h-0 flex-1 flex-col bg-kit-surface-3 text-kit-ui text-kit-foreground shadow-kit-3';
+
+function Frame({ open, onOpenChange, modal = true, busy, dismissOnScrim = true, initialFocus, placement, size, animation,
   children, className, role = 'dialog', ref, animationRef, present, ...props }: FrameProps & {
     animationRef: React.RefObject<HTMLDivElement | null>; present: boolean;
   }) {
@@ -117,9 +122,9 @@ function Frame({ open, onOpenChange, modal = true, busy, dismissOnScrim = true, 
       onClick={event => { if (dismissOnScrim && event.target === event.currentTarget) close(); }}
       className={cn('fixed inset-x-0 top-[var(--timon-vvt,0px)] z-50 m-0 h-[var(--timon-vvh,100dvh)] max-h-none w-full max-w-none overflow-visible bg-transparent p-0 text-kit-foreground backdrop:bg-transparent open:flex',
         modal ? ['bg-kit-scrim duration-kit-fast', open ? 'animate-in fade-in' : 'animate-out fade-out fill-mode-forwards'] : 'pointer-events-none', placement)}>
-      <div ref={animationRef} data-state={open ? 'open' : 'closed'} className={cn('relative flex min-h-0 max-w-full flex-col', animation)}>
+      <div ref={animationRef} data-state={open ? 'open' : 'closed'} className={cn('relative flex min-h-0 max-w-full flex-col', size, animation)}>
         <div {...props} ref={ref} role={modal ? undefined : role} aria-busy={busy || undefined}
-          className={cn('pointer-events-auto flex min-h-0 flex-1 flex-col bg-kit-surface-3 text-kit-ui shadow-kit-3', KIT_FOCUS_INSET, className)}>
+          className={cn('pointer-events-auto', SURFACE, KIT_FOCUS_INSET, className)}>
           {children}
         </div>
       </div>
@@ -129,10 +134,18 @@ function Frame({ open, onOpenChange, modal = true, busy, dismissOnScrim = true, 
 
 export const SLIDE = 'data-[state=open]:animate-in data-[state=closed]:animate-out motion-safe:duration-kit-slow motion-safe:data-[state=closed]:duration-kit-base ease-kit-out motion-reduce:fade-in motion-reduce:fade-out motion-reduce:duration-kit-fast';
 
-export function Layer({ keepMounted, ...props }: FrameProps & { keepMounted?: boolean }) {
+function Still({ open, onOpenChange: _close, modal: _modal, busy, dismissOnScrim: _scrim, initialFocus: _focus, placement: _placement,
+  animation: _animation, size, className, role = 'dialog', ...props }: FrameProps) {
+  return open && <div className={cn('relative flex max-w-full flex-col', size, 'h-auto max-h-none sm:max-h-none')}>
+    <div {...props} role={role} aria-busy={busy || undefined} className={cn(SURFACE, className)} />
+  </div>;
+}
+
+export function Layer({ keepMounted, inline, ...props }: FrameProps & { keepMounted?: boolean }) {
   const { present, ref } = usePresence(props.open);
   const [visited, setVisited] = useState(props.open);
   if (props.open && !visited) setVisited(true);
+  if (inline) return <Still {...props} />;
   if (!present && !(keepMounted && visited)) return null;
   return (
     <Portal passive={!present}>

@@ -13,10 +13,18 @@
     "results": "{count, plural, one {# resultaat} other {# resultaten}}",
     "search": "Zoeken",
     "loading": "Gesprekken laden…",
-    "empty": "Geen resultaten voor ‘{query}’. Probeer een andere naam of zoekterm.",
     "home": "Timon, Start",
     "cockpit": "Timon, Cockpit",
     "skip": "Naar de inhoud",
-    "main": "Hoofdnavigatie"
+    "main": "Hoofdnavigatie",
+    "recent": "Recent",
+    "escape": "Esc",
+    "enter": "Enter",
+    "choose": "kiezen",
+    "open": "openen",
+    "resultActions": "acties voor dit resultaat",
+    "searchHint": "Zoek of voer een actie uit…",
+    "emptyTitle": "Niets voor ‘{query}’",
+    "emptyHint": "Probeer de naam van een TIM, een pagina of een gesprek."
   }
 }

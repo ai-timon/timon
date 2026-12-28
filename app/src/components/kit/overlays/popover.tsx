@@ -47,7 +47,11 @@ export interface PopoverProps extends Omit<ComponentProps<'div'>, 'title'> {
   title: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Draws the open panel under its trigger, in the page. For a preview or a guide. */
+  inline?: boolean;
 }
+
+const PANEL = 'overflow-auto rounded-kit-menu bg-kit-surface-3 text-kit-ui text-kit-foreground shadow-kit-2';
 
 type FloatingProps = PopoverProps & {
   menu?: boolean;
@@ -84,7 +88,7 @@ function Panel({ anchor, point, focusLast, menu, close, className, children, ...
     };
   }, [anchor, close]);
   return (
-    <div ref={panel} tabIndex={-1} className={cn('fixed z-[60] max-w-[calc(100vw-1rem)] overflow-auto rounded-kit-menu bg-kit-surface-3 text-kit-ui text-kit-foreground shadow-kit-2 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-[.97] motion-safe:duration-kit-fast', KIT_FOCUS_INSET)}
+    <div ref={panel} tabIndex={-1} className={cn('fixed z-[60] max-w-[calc(100vw-1rem)]', PANEL, 'motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-[.97] motion-safe:duration-kit-fast', KIT_FOCUS_INSET)}
       onKeyDown={event => {
         if (event.defaultPrevented || event.nativeEvent.isComposing || !['Escape', 'Tab'].includes(event.key)) return;
         const edge = firstControl(panel.current!, false, !event.shiftKey);
@@ -99,7 +103,7 @@ function Panel({ anchor, point, focusLast, menu, close, className, children, ...
   );
 }
 
-export function Popover({ trigger, title, open, onOpenChange, point, context, triggerEvents, triggerRef, menu, focusLast, id, children, ...props }: FloatingProps) {
+export function Popover({ trigger, title, open, onOpenChange, point, context, triggerEvents, triggerRef, menu, focusLast, inline, id, children, ...props }: FloatingProps) {
   const [local, setLocal] = useState(false);
   const expanded = open ?? local;
   const ownAnchor = useRef<HTMLElement>(null);
@@ -112,12 +116,23 @@ export function Popover({ trigger, title, open, onOpenChange, point, context, tr
     setLocal(next);
     onOpenChange?.(next);
   }
+  if (inline) return (
+    <div className="grid min-w-0 max-w-full justify-items-start gap-2">
+      {trigger}
+      <div className={cn('max-w-full', PANEL)}>
+        <div {...props} id={panelId} role={menu ? 'menu' : 'group'} aria-labelledby={titleId} className={cn('p-3', props.className)}>
+          <span id={titleId} className="sr-only">{title}</span>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
   return (
     <>
       <Slot ref={anchor} aria-haspopup={menu ? 'menu' : 'dialog'} aria-expanded={expanded} aria-controls={expanded ? panelId : undefined}
         className={KIT_FOCUS} onClick={context ? undefined : () => change(!expanded)} {...triggerEvents}>{trigger}</Slot>
       {phone ? (
-        <Sheet open={expanded} onOpenChange={change} title={<span id={titleId}>{title}</span>}
+        <Sheet open={expanded} onOpenChange={change} header={menu ? 'hidden' : 'full'} title={<span id={titleId}>{title}</span>}
           initialFocus={content => firstControl(content.querySelector<HTMLElement>('[data-popup]')!, menu, focusLast)}>
           <div {...props} data-popup="" id={panelId} role={menu ? 'menu' : undefined} aria-labelledby={menu ? titleId : undefined}>{children}</div>
         </Sheet>
