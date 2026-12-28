@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   KitAgentHead as AgentHead,
   KitAgentTab as AgentTab,
@@ -15,33 +15,25 @@ import {
   KitAgentTabList as AgentTabList,
   KitButton as Button,
   KitCount as Count,
+  KitPillTabs as PillTabs,
   KitStatusDot as StatusDot,
   KitSheet as Sheet,
   KitDecisionCard as DecisionCard,
   KitSwitch as Switch,
-  KitTag as Tag,
-  KitDrawer as Drawer
+  KitTag as Tag
 } from '@timon/ui';
 import { TIMS, timFace } from './mascots';
-import { Row, Stack, agents, sable, star, states, plus, type Example } from './shared';
+import { Icon, Row, Stack, agents, options, plus, star, states, type Example } from './shared';
+import { Columns, Line, Note, Show, Surface } from './specimen';
+import { dreams, NOW, rules, vault } from './vault';
 
-const providers = [
-  { name: 'Birch', mark: star, fiveHours: { used: 32 }, sevenDays: { used: 74 },
-    history: [25, 16, 44, null, 46, 60, 74].map((used, i) => ({ day: 'Day ' + (i + 1), used })) },
-  { name: 'Lime', mark: plus, fiveHours: { used: 94 }, sevenDays: { used: 100, reset: '14:30' } },
-  { name: 'Coral', mark: 'C', fiveHours: { used: null } },
-];
-const task = { title: 'Trace the cedar trail', agent: sable, duration: '3 min' };
-const kind = <Tag family="teal" label="Map" />;
-const details = {
-  rest: undefined, working: 'Reading Routes.md', dependency: 'The survey', permission: 'git status',
-  interrupted: 'The session closed', blocked: 'Missing contour file', scheduled: '14:30',
-};
-const notes = ['Atlas', 'Cedar', 'Lake', 'Trail', 'Ridge', 'Camp', 'Forest', 'Sky', 'Cloud', 'Harbor'].map((title, i, all) => ({
-  title, folder: i % 2 ? 'Routes' : 'Places', path: title + '.md', body: 'Field notes · ' + title,
-  links: [all[(i + 1) % all.length] + '.md', 'Atlas.md'],
-}));
-const allNames = agents.map(agent => agent.name).join(' · ');
+type Agent = React.ComponentProps<typeof AgentTab>['agent'];
+const [sable, indigo, moss, plum, maple] = agents as [Agent, Agent, Agent, Agent, Agent];
+const alex: Agent = { name: 'Alex', state: 'idle', face: timFace('alex') };
+/** Twelve TIMs, more than any bar shows at once. The last six have no picture: an initial stands in. */
+const team: Agent[] = [sable, indigo, moss, plum, maple, alex,
+  ...['Hazel', 'Reed', 'Clover', 'Juniper', 'Wren', 'Basil'].map((name, i) => ({ name, state: states[(i * 2 + 2) % 5]! }))];
+const allNames = team.map(agent => agent.name).join(' · ');
 const title = (name: string) => name[0]!.toUpperCase() + name.slice(1);
 const portrait = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
   + '<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#f8cda3"/><stop offset="1" stop-color="#6e3a27"/></linearGradient></defs>'
@@ -56,6 +48,45 @@ const looks = [
   { shape: 'cloud', color: '#7ed957', eyes: 'happy', acc: 'gardener' }, { shape: 'hex', color: '#a35bff', eyes: 'wink', acc: 'brush' },
 ] as const;
 const surfaces = ['chrome', 'surface-sunken', 'surface-0', 'surface-1', 'surface-3', 'surface-4'];
+
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const history = (...values: (number | null)[]) => values.map((used, i) => ({ day: DAYS[i]!, used }));
+const birch = { name: 'Birch', mark: star, fiveHours: { used: 32, reset: '14:30' }, sevenDays: { used: 74, reset: 'Mon 09:00' }, history: history(25, 16, 44, null, 46, 60, 74) };
+const lime = { name: 'Lime', mark: plus, fiveHours: { used: 12, reset: '16:00' }, sevenDays: { used: 41, reset: 'Thu 08:00' }, history: history(8, 14, 18, 22, 30, 33, 41) };
+const coral = { name: 'Coral', mark: 'C', fiveHours: { used: 58, reset: '15:10' }, sevenDays: { used: 22, reset: 'Sat 22:00' }, history: history(30, 28, 12, 9, 17, 40, 58) };
+const fern = { name: 'Fern', mark: 'F', note: 'Not connected. Sign in to see its limits.' };
+const others = ['Dune', 'Slate', 'Opal'].map((name, i) => ({ name, mark: name[0], fiveHours: { used: 20 + i * 30 }, sevenDays: { used: 10 + i * 12 } }));
+const readings = [
+  { word: 'Calm, below 70%', provider: lime }, { word: 'Soon full, from 70%', provider: birch },
+  { word: 'Almost full, from 90%', provider: { ...coral, fiveHours: { used: 94 } } },
+  { word: 'Limit reached', provider: { ...coral, fiveHours: { used: 100, reset: '14:30' }, sevenDays: { used: 100 } } },
+  { word: 'No reading yet', provider: fern },
+];
+
+const task = { title: 'Prepare the Maple Works quote', agent: sable, duration: '12 min' };
+const clock = <Icon path="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />;
+const TAGS = { teal: 'Quote', azure: 'Notes', violet: 'Design', sand: 'Docs', rose: 'Urgent' };
+const cards: { state: React.ComponentProps<typeof KanbanCard>['state']; title: string; tags: (keyof typeof TAGS)[]; agent: Agent; duration: React.ReactNode; detail?: string }[] = [
+  { state: 'rest', title: 'Sort the meeting notes', tags: ['azure'], agent: moss, duration: <>{clock}~ 20 min</> },
+  { state: 'working', title: 'Prepare the Maple Works quote', tags: ['teal'], agent: sable, duration: '12 min' },
+  { state: 'dependency', title: 'Publish the style guide', tags: ['violet', 'sand'], agent: indigo, duration: <>{clock}~ 5 min</> },
+  { state: 'permission', title: 'Send the quarterly report', tags: ['rose'], agent: moss, duration: '3 min', detail: 'Send an email' },
+  { state: 'interrupted', title: 'File the November screenshots', tags: ['sand'], agent: maple, duration: '8 min' },
+  { state: 'blocked', title: 'Update the dark theme', tags: ['violet'], agent: plum, duration: '2 min', detail: 'Missing colour file' },
+  { state: 'scheduled', title: 'Weekly backup', tags: ['azure'], agent: alex, duration: <>{clock}~ 10 min</>, detail: '02:00' },
+];
+const card = (index: number, extra: object = {}) => {
+  const { tags, ...rest } = cards[index]!;
+  return <KanbanCard key={rest.title} {...rest} {...extra} kind={tags.map(family => <Tag key={family} family={family} label={TAGS[family]} />)} />;
+};
+const count = (value: number) => <Count value={value} />;
+
+const members = [
+  { agent: indigo, task: 'Check the figures', duration: '4 min' }, { agent: moss, task: 'Find last year’s quote', duration: '2 min' },
+  { agent: plum, task: 'Lay out the cover', duration: '1 min' },
+];
+const files = [{ path: 'quotes/maple-works.md', added: 84, removed: 12 }, { path: 'quotes/prices.csv', added: 9, removed: 3 },
+  { path: 'assets/cover.svg', added: 41, removed: 0 }];
 
 export const product: Record<string, Example> = {
   AgentHead: () => <>
@@ -76,83 +107,141 @@ export const product: Record<string, Example> = {
   </>,
   AgentTab({ report }) {
     const [chosen, choose] = useState('Sable');
-    return <><Row label="Select a TIM"><Stack><AgentTabList aria-label="Team" onShowAll={() => report(allNames)}
-      tabs={agents.map(agent => ({ agent, selected: chosen === agent.name, onClick: () => choose(agent.name) }))} /></Stack></Row>
-      <Row label="Layouts">{(['stacked', 'two-rows', 'state-dots', 'team'] as const).map(variant =>
-        <AgentTab key={variant} variant={variant} group={agents} agent={sable} duration="3 min" waiting={2}
-          selected={variant === 'team'} onClick={() => report(variant)} />)}</Row></>;
+    const [busy, open] = useState('Sable');
+    const tab = (agent: Agent, extra: object = {}) => ({ agent, selected: chosen === agent.name, onClick: () => choose(agent.name), ...extra });
+    return <>
+      <Row label="In the bar: the open tab carries the light"><Stack><Surface on="frame" pad={4}><AgentTabList aria-label="Open TIMs" onShowAll={() => report(allNames)}
+        tabs={[tab(sable, { duration: '3 min' }), tab(indigo, { waiting: 2 }), tab(moss), tab(plum), tab(maple)]} /></Surface></Stack></Row>
+      <Row label="Capsules: a team shares one surface"><Stack><Surface on="frame" pad={4}><AgentTabList aria-label="Teams" onShowAll={() => report(allNames)}
+        tabs={[tab(sable, { capsule: 'maple', duration: '12 min' }), tab(indigo, { capsule: 'maple' }), tab(moss, { capsule: 'maple' }), tab(plum), tab(maple)]} /></Surface></Stack></Row>
+      <Row label="Twelve TIMs: the row scrolls, the count opens the list"><Stack><Surface on="frame" pad={4}><AgentTabList aria-label="Everyone" onShowAll={() => report(allNames)}
+        tabs={team.map(agent => ({ agent, selected: busy === agent.name, onClick: () => open(agent.name) }))} /></Surface></Stack></Row>
+      <Row label="Other layouts for a team"><Stack><Surface on="frame"><Line gap={28}>{(['stacked', 'state-dots', 'two-rows', 'team'] as const).map(variant =>
+        <Show key={variant} note={{ stacked: 'Stacked heads', 'state-dots': 'State dots', 'two-rows': 'Two rows', team: 'Team menu' }[variant]}>
+          <div style={{ paddingBottom: 12 }}><AgentTab variant={variant} group={[sable, indigo, moss]} agent={sable} duration="3 min" selected onClick={() => report(variant)} /></div></Show>)}</Line></Surface></Stack></Row>
+      <Row label="States"><Stack><Surface on="frame"><Line gap={20}>
+        {(['hover', 'press', 'focus'] as const).map(as => <Show key={as} as={as} note={{ hover: 'Hover', press: 'Pressed', focus: 'Keyboard focus' }[as]}><AgentTab agent={moss} tabIndex={0} /></Show>)}
+        <Show note="Dragged"><AgentTab agent={plum} dragged /></Show><Show note="Unavailable"><AgentTab agent={maple} aria-disabled /></Show>
+      </Line></Surface></Stack></Row>
+    </>;
   },
   AgentWheel({ report }) {
     const [left, change] = useState(false);
+    const [few, limit] = useState(false);
     const [chosen, choose] = useState(sable.name);
-    return <Row label="Open the wheel in the bottom corner"><Switch label="Left hand" checked={left} onCheckedChange={change} />
-      <AgentWheel agents={agents} chosen={chosen} variant={left ? 'left-handed' : 'right-handed'}
-        onChoose={agent => { choose(agent.name); report(agent.name); }} onShowAll={() => report(allNames)} />{chosen}</Row>;
+    return <Row label="Open the wheel in the bottom corner"><Stack>
+      <Switch label="Left hand" checked={left} onCheckedChange={change} />
+      <Switch label="Three TIMs: no “All”" checked={few} onCheckedChange={limit} />
+      <Note>Chosen: {chosen}</Note>
+      <AgentWheel agents={few ? team.slice(0, 3) : team} chosen={chosen} variant={left ? 'left-handed' : 'right-handed'}
+        onChoose={(agent: Agent) => { choose(agent.name); report(agent.name); }} onShowAll={() => report(allNames)} /></Stack></Row>;
   },
   HomeAgents({ report }) {
     const [answer, set] = useState('');
-    return <Row label="Waiting for you · team"><Stack>
-      <HomeAgents agents={[...agents, { name: 'Mint', state: 'idle' }]} onChoose={a => report(a.name)} onShowAll={() => report(allNames + ' · Mint')}
-        waitingCards={!answer && <DecisionCard name="Indigo" question="Trace the lake shore?" primary="Trace" secondary="Skip" onAnswer={set} />} />
-    </Stack></Row>;
+    const actions = { onChoose: (agent: Agent) => report(agent.name), onShowAll: () => report(allNames) };
+    return <><Row label="Twelve TIMs, two waiting for you"><Stack><HomeAgents agents={team} {...actions} waiting={[
+      { agent: indigo, detail: 'Do I keep the 16 px margin, or go up to 20?' }, { agent: plum, detail: 'The colour file is missing' }]} /></Stack></Row>
+      <Row label="With an answer in place"><Stack><HomeAgents agents={team.slice(0, 5)} {...actions}
+        waitingCards={!answer && <DecisionCard name="Indigo" question="Trace the lake shore?" primary="Trace" secondary="Skip" onAnswer={set} />} /></Stack></Row>
+      <Row label="Nothing waiting"><Stack><HomeAgents agents={team.slice(1, 5)} {...actions} /></Stack></Row></>;
   },
   WorkspaceDetails({ phone, report }) {
-    const [state, set] = useState<'running' | 'done' | 'blocked' | 'empty'>();
+    const [state, set] = useState<string>();
     const close = () => set(undefined);
-    const details = <WorkspaceDetails variant={phone ? 'sheet' : 'drawer'} onClose={close}
-      task={state === 'running' ? { ...task, state, step: 2, total: 4 } :
-        state === 'done' ? { ...task, state, completedAt: '10:24' } :
-        state === 'blocked' ? { ...task, state, cause: 'No route', resolution: <Button onClick={() => set('running')}>Retry</Button> } : null}
-      members={[{ agent: agents[1]!, task: 'Check the route', duration: '2 min', onOpen: () => report('Indigo') }]}
-      files={[{ path: 'Trail.svg', added: 12, removed: 3, onPreview: () => report('Trail.svg') }]} />;
-    return <Row label="Inspect a task">{(['running', 'blocked', 'done', 'empty'] as const).map(status =>
-      <Button key={status} onClick={() => set(status)}>{status}</Button>)}
-      {state && (phone ? <Sheet open title="Atlas" onOpenChange={close}>{details}</Sheet> :
-        <Drawer open title="Atlas" onOpenChange={close}>{details}</Drawer>)}</Row>;
+    const shared = { onClose: close, members: members.map(member => ({ ...member, onOpen: () => report(member.agent.name) })), fileCount: 7, onSeeAll: () => report('7 files'),
+      files: files.map(file => ({ ...file, onPreview: () => report(file.path) })) };
+    const examples: Record<'Running' | 'Blocked' | 'Done' | 'Empty', React.ComponentProps<typeof WorkspaceDetails>> = {
+      Running: { ...shared, task: { ...task, state: 'running', step: 3, total: 5 } },
+      Blocked: { ...shared, members: [], task: { ...task, agent: plum, state: 'blocked', cause: 'the price list is missing', resolution: <Button size="sm" onClick={() => report('Add the file')}>Add the file</Button> } },
+      Done: { ...shared, members: [], task: { ...task, agent: moss, state: 'done', completedAt: '10:24' } },
+      Empty: { onClose: close, task: null },
+    };
+    const names = Object.keys(examples) as (keyof typeof examples)[];
+    if (phone) return <Row label="In a sheet">{names.map(name => <Button key={name} onClick={() => set(name)}>{name}</Button>)}
+      {names.map(name => state === name && <Sheet key={name} open title="Details" onOpenChange={close}><WorkspaceDetails variant="sheet" {...examples[name]} /></Sheet>)}</Row>;
+    return <Row label="Beside the conversation"><Columns min={400}>{names.map(name => <Show key={name} note={name} fill><WorkspaceDetails {...examples[name]} /></Show>)}</Columns></Row>;
   },
   KanbanColumn({ phone }) {
-    const [target, set] = useState(false);
-    return <Row label="Filled · empty · drop target"><Stack>
-      <Switch label="Highlight drop target" checked={target} onCheckedChange={set} />
-      <KanbanColumn name="Atlas" dot={<StatusDot state="working" />} count={value => <Count value={value} />}
-        dropTarget={target} variant={phone ? 'phone' : 'default'}>
-        <KanbanCard {...task} kind={kind} state="working" />
-      </KanbanColumn>
-      <KanbanColumn name="Camp" dot={<StatusDot state="idle" />} count={value => <Count value={value} />} empty="No tasks" />
-    </Stack></Row>;
+    const [column, choose] = useState('To do');
+    const columns = {
+      'To do': { dot: 'idle', cards: [0, 2, 6] }, Running: { dot: 'working', cards: [1, 3] },
+      Blocked: { dot: 'blocked', cards: [5, 4] }, Done: { dot: 'done', cards: [] },
+    } as const;
+    const names = Object.keys(columns) as (keyof typeof columns)[];
+    const draw = (name: keyof typeof columns, extra: object = {}) => <KanbanColumn key={name} name={name} dot={<StatusDot state={columns[name].dot} />} count={count}
+      empty={<p style={{ padding: '4px 8px 12px', fontSize: 12, color: 'var(--kit-faint-foreground)' }}>Nothing here yet.</p>} {...extra}>
+      {columns[name].cards.map(index => card(index))}</KanbanColumn>;
+    if (phone) return <Row label="One column at a time"><Stack>{names.map(name => name === column && draw(name, { variant: 'phone',
+      tabs: <PillTabs aria-label="Column" phonePills options={options(...names)} value={column} onValueChange={choose} /> }))}</Stack></Row>;
+    return <><Row label="A board"><Columns min={230}>{names.map(name => draw(name))}</Columns></Row>
+      <Row label="A card is passing over"><Columns min={230}>{draw('Running', { dropTarget: true })}{draw('Done', { dropTarget: true })}</Columns></Row></>;
   },
-  KanbanCard: ({ report }) => <Row label="Task states"><Stack>
-    {(Object.entries(details) as [keyof typeof details, string | undefined][]).map(([state, detail]) =>
-      <KanbanCard key={state} {...task} state={state} kind={kind} detail={detail}
-        actions={{ graph: () => report('Graph'), open: () => report('Atlas'), stop: () => report('Stopped') }} />)}
-  </Stack></Row>,
+  KanbanCard({ report }) {
+    const [index, move] = useState(0);
+    const actions = { graph: () => report('Graph'), merge: () => report('Merge'), open: () => report('Open'), stop: () => report('Stopped') };
+    const notes = ['At rest', 'Running', 'Waiting for another task', 'Waiting for you', 'Interrupted', 'Blocked', 'Scheduled'];
+    return <><Row label="Seven states"><Columns min={230}>{cards.map(({ state }, i) => <Show key={state} note={notes[i]} fill>{card(i)}</Show>)}</Columns></Row>
+      <Row label="Handling a card"><Columns min={230}>
+        <Show note="Actions, on hover or on the selected card" fill>{card(1, { actions })}</Show>
+        <Show note="Dragged" fill>{card(0, { dragged: true })}</Show>
+        <Show note={'Space, arrows, Space: now in ' + ['To do', 'Running', 'Done'][index]} fill>{card(3, { move: { columns: ['To do', 'Running', 'Done'], index, onMove: move } })}</Show>
+      </Columns></Row></>;
+  },
   QuotaRings({ phone }) {
     const [open, show] = useState(false);
-    return <Row label="Spaced · overlapping · details">
-      {(['spaced', 'overlapped'] as const).map(variant => <QuotaRings key={variant} providers={providers} variant={variant} onClick={() => show(true)} />)}
-      {open && (phone ? <Sheet open title="Atlas" onOpenChange={show}><QuotaPanel providers={providers} variant="sheet" /></Sheet> :
-        <QuotaPanel providers={providers} onClose={() => show(false)} />)}
-    </Row>;
+    const all = [birch, lime, coral];
+    const click = () => show(!open);
+    return <><Row label="In the bar">{[[birch], all, [...all, fern], [...all, fern, ...others]].map(providers =>
+      <Show key={providers.length} note={providers.length === 1 ? 'One provider' : providers.length + ' providers'}><Surface on="frame" pad={4}><QuotaRings providers={providers} onClick={click} /></Surface></Show>)}
+      <Show note="Overlapping"><Surface on="frame" pad={4}><QuotaRings providers={all} variant="overlapped" onClick={click} /></Surface></Show>
+      {open && (phone ? <Sheet open title="Quotas" onOpenChange={show}><QuotaPanel providers={[...all, fern]} variant="sheet" /></Sheet> :
+        <QuotaPanel providers={[...all, fern]} onClose={() => show(false)} />)}</Row>
+      <Row label="Five hours outside, seven days inside">{readings.map(({ word, provider }) =>
+        <Show key={word} note={word}><QuotaRings providers={[provider]} /></Show>)}</Row></>;
   },
-  QuotaPanel: ({ phone }) => <Row label="Measured · exhausted · unavailable"><Stack>
-    <QuotaPanel providers={providers} variant={phone ? 'narrow-tile' : 'wide-tile'} /></Stack></Row>,
-  HorizonScene: ({ report }) => <>{(['home', 'cockpit', 'create', 'flat'] as const).map(variant =>
-    <HorizonScene key={variant} variant={variant} agents={agents} dawn={variant === 'home'}
-      greeting={{ hour: 9, name: 'Alex' }} onChoose={agent => report(agent.name)} onShowAll={() => report(allNames)}>
-      {variant === 'cockpit' && <ScenePlaque variant="figure" figure={12}>Tasks</ScenePlaque>}
-    </HorizonScene>)}</>,
-  ScenePlaque: () => <Row label="Name · status · figure"><ScenePlaque>Sable</ScenePlaque>
-    <ScenePlaque state="Working">Moss</ScenePlaque><ScenePlaque variant="figure" figure={28}>Notes</ScenePlaque></Row>,
+  QuotaPanel({ report }) {
+    const props = { providers: [birch, lime, coral, fern], onRefresh: () => report('Refreshed') };
+    return <><Row label="Opened from the bar · narrow tile"><Line gap={24}><QuotaPanel {...props} onClose={() => report('Closed')} />
+      <div style={{ width: 232, maxWidth: '100%' }}><QuotaPanel {...props} variant="narrow-tile" /></div></Line></Row>
+      <Row label="Wide tile"><Stack><QuotaPanel {...props} variant="wide-tile" /></Stack></Row></>;
+  },
+  HorizonScene({ phone, report }) {
+    const [view, look] = useState('List');
+    const shared = { greeting: { hour: 9, name: 'Alex' }, onChoose: (agent: Agent) => report(agent.name), onShowAll: () => report(allNames) };
+    return <>
+      <Show note="Home" fill><HorizonScene agents={team} dawn {...shared} /></Show>
+      <Show note="A working screen" fill><HorizonScene variant="cockpit" heading={{ title: 'Tasks', detail: 'Monday, December 28' }}
+        views={<PillTabs aria-label="View" phonePills={phone} options={options('List', 'Board')} value={view} onValueChange={look} />}>
+        <ScenePlaque variant="figure" figure={4} dot={<Dot state="working" />}>Running</ScenePlaque>
+        <ScenePlaque variant="figure" figure={2} dot={<Dot state="waiting" />}>Waiting</ScenePlaque>
+        <ScenePlaque variant="figure" figure={1} dot={<Dot state="blocked" />}>Blocked</ScenePlaque>
+      </HorizonScene></Show>
+      <Show note="Creating a TIM" fill><HorizonScene variant="create" agents={[alex]} /></Show>
+      <Show note="Without the scenery: reduced transparency, more contrast" fill><HorizonScene variant="flat" agents={team.slice(0, 5)} {...shared} /></Show>
+    </>;
+  },
+  ScenePlaque: () => <>
+    <Row label="Under a TIM: its name, then its state on a wide screen">{([['Sable', 'working', 'Working'], ['Indigo', 'waiting', 'Waiting'], ['Moss', 'done', 'Done'], ['Plum', 'blocked', 'Blocked'], ['Maple', 'idle', 'Idle']] as const).map(([name, state, word]) =>
+      <ScenePlaque key={name} state={word} dot={<Dot state={state} />}>{name}</ScenePlaque>)}<ScenePlaque>Alex</ScenePlaque></Row>
+    <Row label="A figure on the horizon"><ScenePlaque variant="figure" figure={4} dot={<Dot state="working" />}>Running</ScenePlaque>
+      <ScenePlaque variant="figure" figure={2} dot={<Dot state="waiting" />}>Waiting</ScenePlaque><ScenePlaque variant="figure" figure={28}>Notes</ScenePlaque></Row>
+  </>,
   BrainPage({ report }) {
-    const [empty, clear] = useState(false);
-    const [reviewed, review] = useState(false);
-    return <Row label="Memory · seven graph styles · dreams"><Stack>
-      <Switch label="Empty vault" checked={empty} onCheckedChange={clear} />
-      <BrainPage now={100000} notes={empty ? [] : notes}
-        rules={empty ? [] : [{ id: 'a', scope: 'project', type: 'preference', sentence: 'Use kilometers on the map.', date: 'May 8' }]}
-        dreams={empty || reviewed ? [] : [{ id: 'b', kind: 'link', title: 'Connect the trail to the lake', sources: ['Trail.md', 'Lake.md'] }]}
-        onDecision={(_, action) => { review(true); report(action); }} onOpenNote={note => report(note.title)}
-        renderSheet={({ title, children, onClose }) => <Sheet title={title} open onOpenChange={onClose}>{children}</Sheet>} />
-    </Stack></Row>;
+    const [size, resize] = useState('200');
+    const [handled, handle] = useState<string[]>([]);
+    const notes = useMemo(() => size === '0' ? [] : vault(Number(size)), [size]);
+    const empty = !notes.length;
+    return <>
+      <Line><Note>Notes in the vault</Note><PillTabs size="sm" aria-label="Notes in the vault" options={options('0', '10', '200', '2000')} value={size} onValueChange={resize} /></Line>
+      <BrainPage now={NOW} notes={notes} rules={empty ? [] : rules} dreams={empty ? [] : dreams.filter(dream => !handled.includes(dream.id))} dreamsAt="03:00"
+        onDecision={(id: string, action: string) => { handle([...handled, id]); report(action); }} onOpenNote={(note: { title: string }) => report(note.title)}
+        renderSheet={({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) =>
+          <Sheet title={title} open onOpenChange={onClose}>{children}</Sheet>} />
+    </>;
   },
 };
+
+/** The colour of a state, without its word: the plaque already says it. */
+function Dot({ state }: { state: typeof states[number] }) {
+  return <span style={{ width: 6, height: 6, borderRadius: 999, background: `var(--kit-state-${state})` }} />;
+}

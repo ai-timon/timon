@@ -1,9 +1,9 @@
 // src/client.tsx
-import React9, { useState as useState6 } from "react";
+import React10, { useState as useState6 } from "react";
 import {
   KitButton as Button6,
   KitLogo as Logo2,
-  KitPillTabs as PillTabs3,
+  KitPillTabs as PillTabs4,
   KitInput as Input4,
   KitIconButton as IconButton4,
   KitCount as Count4,
@@ -353,11 +353,11 @@ var actions = {
       gap: "20px 16px",
       alignItems: "center",
       gridTemplateColumns: phone ? "repeat(2,minmax(0,1fr))" : "88px repeat(6,minmax(0,1fr))"
-    } }, !phone && /* @__PURE__ */ React4.createElement(React4.Fragment, null, /* @__PURE__ */ React4.createElement("span", null), buttonStates.map(([state]) => /* @__PURE__ */ React4.createElement(Note, { key: state }, state))), kinds.map(({ variant, name, label, ...kind2 }) => /* @__PURE__ */ React4.createElement(React4.Fragment, { key: variant }, /* @__PURE__ */ React4.createElement("strong", { style: { fontSize: 13, fontWeight: 600, gridColumn: phone ? "1 / -1" : void 0 } }, name), buttonStates.map(([state, held]) => /* @__PURE__ */ React4.createElement(Show, { key: state, as: held, note: phone && state }, /* @__PURE__ */ React4.createElement(
+    } }, !phone && /* @__PURE__ */ React4.createElement(React4.Fragment, null, /* @__PURE__ */ React4.createElement("span", null), buttonStates.map(([state]) => /* @__PURE__ */ React4.createElement(Note, { key: state }, state))), kinds.map(({ variant, name, label, ...kind }) => /* @__PURE__ */ React4.createElement(React4.Fragment, { key: variant }, /* @__PURE__ */ React4.createElement("strong", { style: { fontSize: 13, fontWeight: 600, gridColumn: phone ? "1 / -1" : void 0 } }, name), buttonStates.map(([state, held]) => /* @__PURE__ */ React4.createElement(Show, { key: state, as: held, note: phone && state }, /* @__PURE__ */ React4.createElement(
       Button,
       {
         variant,
-        icon: "icon" in kind2 ? kind2.icon : void 0,
+        icon: "icon" in kind ? kind.icon : void 0,
         disabled: state === "Disabled",
         loading: state === "Loading",
         onClick: () => report(`${label} · demo only`),
@@ -1000,7 +1000,7 @@ var conversation = {
 };
 
 // src/product.tsx
-import React8, { useState as useState5 } from "react";
+import React9, { useMemo, useState as useState5 } from "react";
 import {
   KitAgentHead as AgentHead,
   KitAgentTab as AgentTab2,
@@ -1017,43 +1017,108 @@ import {
   KitAgentTabList as AgentTabList,
   KitButton as Button5,
   KitCount as Count3,
+  KitPillTabs as PillTabs3,
   KitStatusDot as StatusDot3,
   KitSheet as Sheet2,
   KitDecisionCard as DecisionCard2,
   KitSwitch as Switch4,
-  KitTag as Tag2,
-  KitDrawer as Drawer2
+  KitTag as Tag2
 } from "@timon/ui";
-var providers = [
-  {
-    name: "Birch",
-    mark: star,
-    fiveHours: { used: 32 },
-    sevenDays: { used: 74 },
-    history: [25, 16, 44, null, 46, 60, 74].map((used, i) => ({ day: "Day " + (i + 1), used }))
-  },
-  { name: "Lime", mark: plus, fiveHours: { used: 94 }, sevenDays: { used: 100, reset: "14:30" } },
-  { name: "Coral", mark: "C", fiveHours: { used: null } }
+
+// src/vault.tsx
+import React8 from "react";
+var FOLDERS = [
+  ["Projects", ["Maple Works", "Plum Studio"], ["Quote", "Style guide", "Launch plan", "Site map", "Review notes", "Budget", "Contract", "Moodboard"]],
+  ["Journal", ["Spring", "Summer"], ["Monday walk", "Meeting notes", "Rainy day", "Long weekend", "Train ride", "Quiet morning"]],
+  ["Reading", ["Essays", "Novels"], ["The slow map", "On rivers", "Night trains", "Paper cities", "A field guide", "Letters home"]],
+  ["Recipes", ["Bread"], ["Bread oven", "Oven notes", "Rye loaf", "Plum tart", "Broth", "Pickles"]],
+  ["Workshop", ["Tools"], ["Workbench", "Oak shelf", "Sharpening", "Varnish", "Hinges"]],
+  ["Garden", ["Sowing", "Beds"], ["Spring sowing", "Garden plan", "Compost", "Tomatoes", "Frost dates"]]
 ];
-var task = { title: "Trace the cedar trail", agent: sable, duration: "3 min" };
-var kind = /* @__PURE__ */ React8.createElement(Tag2, { family: "teal", label: "Map" });
-var details = {
-  rest: void 0,
-  working: "Reading Routes.md",
-  dependency: "The survey",
-  permission: "git status",
-  interrupted: "The session closed",
-  blocked: "Missing contour file",
-  scheduled: "14:30"
-};
-var notes = ["Atlas", "Cedar", "Lake", "Trail", "Ridge", "Camp", "Forest", "Sky", "Cloud", "Harbor"].map((title2, i, all) => ({
-  title: title2,
-  folder: i % 2 ? "Routes" : "Places",
-  path: title2 + ".md",
-  body: "Field notes · " + title2,
-  links: [all[(i + 1) % all.length] + ".md", "Atlas.md"]
-}));
-var allNames = agents.map((agent) => agent.name).join(" · ");
+var SHARE = [38, 49, 41, 34, 24, 14];
+var HOUR = 36e5;
+var NOW = Date.UTC(2026, 11, 28, 9);
+function draw(seed) {
+  let state = seed;
+  return () => {
+    state = Math.imul(state ^ state >>> 15, 2246822519) + 1831565813 | 0;
+    return (state >>> 0) / 4294967296;
+  };
+}
+function vault(size) {
+  const next = draw(7);
+  const all = FOLDERS.flatMap(([folder, sections, names], group) => Array.from({ length: Math.max(1, Math.round(SHARE[group] / 200 * size)) }, (_, i) => {
+    const title2 = names[i % names.length] + (i < names.length ? "" : " " + (Math.floor(i / names.length) + 1));
+    const section = sections[i % sections.length];
+    return {
+      title: title2,
+      group,
+      folder: folder + " / " + section,
+      path: [folder, section, title2 + ".md"].join("/"),
+      links: [],
+      modifiedAt: NOW - Math.round((3 + next() * 400) * 24) * HOUR
+    };
+  }));
+  all.forEach((note) => {
+    if (next() < 0.05) return;
+    const near = all.filter((other) => other.group === note.group && other !== note);
+    const targets = [near[Math.floor(next() ** 3 * near.length)], next() < 0.4 ? all[Math.floor(next() * all.length)] : void 0];
+    note.links = Array.from(new Set(targets.flatMap((target) => target && target !== note ? [target.path] : [])));
+  });
+  const sowing = all.find((note) => note.title === "Spring sowing");
+  const find = (title2) => all.find((note) => note.title === title2);
+  for (const [i, title2] of ["Spring sowing", "Meeting notes", "Oven notes"].entries()) {
+    const note = find(title2);
+    if (note) note.modifiedAt = NOW - (i + 1) * 5 * HOUR;
+  }
+  if (!sowing) return all;
+  const linked = ["Garden plan", "Compost", "Meeting notes"].flatMap((title2) => find(title2)?.path ?? []);
+  sowing.links = [...linked, "Seed swap"];
+  return all.map((note) => note !== sowing ? note : {
+    ...note,
+    properties: /* @__PURE__ */ React8.createElement("dl", null, /* @__PURE__ */ React8.createElement("dt", null, "Tags"), /* @__PURE__ */ React8.createElement("dd", null, "#garden #spring"), /* @__PURE__ */ React8.createElement("dt", null, "Status"), /* @__PURE__ */ React8.createElement("dd", null, "In progress"), /* @__PURE__ */ React8.createElement("dt", null, "Written by"), /* @__PURE__ */ React8.createElement("dd", null, "Moss")),
+    body: /* @__PURE__ */ React8.createElement("p", null, "Tomatoes and peppers under cover from mid-March, see ", /* @__PURE__ */ React8.createElement("a", { href: "#garden-plan", onClick: (event) => event.preventDefault() }, "Garden plan"), ". Prick out once the nights stay above 10 °C.")
+  });
+}
+var rules = [
+  { id: "reply", scope: "global", type: "preference", sentence: "Answer in English, first names only", date: "Nov 12" },
+  { id: "capture", scope: "global", type: "decision", sentence: "A screenshot before saying “it’s done”", date: "Dec 3" },
+  { id: "tests", scope: "project", scopeName: "Plum Studio", type: "pitfall", sentence: "Tests go through the package’s script", date: "Yesterday", source: "Garden/Sowing/Spring sowing.md" },
+  { id: "branch", scope: "project", scopeName: "Plum Studio", type: "decision", sentence: "One branch per step, never on main", date: "Dec 9", source: "Projects/Maple Works/Quote.md" },
+  { id: "temporary", scope: "project", scopeName: "Plum Studio", type: "pitfall", sentence: "The temporary folder is emptied at every restart", date: "Today" },
+  { id: "severity", scope: "role", scopeName: "Reviewer", type: "preference", sentence: "Sort remarks by severity", date: "Nov 28" }
+];
+var dreams = [
+  {
+    id: "merge",
+    kind: "merge",
+    title: "Merge two notes",
+    reason: "They describe the same oven, two weeks apart.",
+    sources: ["Recipes/Bread/Bread oven.md", "Recipes/Bread/Oven notes.md"]
+  },
+  {
+    id: "link",
+    kind: "link",
+    title: "Link a lone note",
+    reason: "It quotes three books you already have notes on.",
+    sources: ["Reading/Essays/A field guide.md", "Reading / 2026"]
+  },
+  { id: "archive", kind: "archive", title: "Archive the draft", reason: "Not opened for 140 days, and nothing links to it.", sources: ["Travel draft"] }
+];
+
+// src/product.tsx
+var [sable2, indigo, moss, plum, maple] = agents;
+var alex = { name: "Alex", state: "idle", face: timFace("alex") };
+var team = [
+  sable2,
+  indigo,
+  moss,
+  plum,
+  maple,
+  alex,
+  ...["Hazel", "Reed", "Clover", "Juniper", "Wren", "Basil"].map((name, i) => ({ name, state: states[(i * 2 + 2) % 5] }))
+];
+var allNames = team.map((agent) => agent.name).join(" · ");
 var title = (name) => name[0].toUpperCase() + name.slice(1);
 var portrait = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#f8cda3"/><stop offset="1" stop-color="#6e3a27"/></linearGradient></defs><path fill="url(#g)" d="M0 0h48v48H0z"/><circle cx="24" cy="20" r="8" fill="#fff3e6"/><path fill="#fff3e6" d="M8 48c0-11 7-17 16-17s16 6 16 17z"/></svg>');
 var kinds2 = [
@@ -1071,44 +1136,90 @@ var looks = [
   { shape: "hex", color: "#a35bff", eyes: "wink", acc: "brush" }
 ];
 var surfaces2 = ["chrome", "surface-sunken", "surface-0", "surface-1", "surface-3", "surface-4"];
+var DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+var history = (...values) => values.map((used, i) => ({ day: DAYS[i], used }));
+var birch = { name: "Birch", mark: star, fiveHours: { used: 32, reset: "14:30" }, sevenDays: { used: 74, reset: "Mon 09:00" }, history: history(25, 16, 44, null, 46, 60, 74) };
+var lime = { name: "Lime", mark: plus, fiveHours: { used: 12, reset: "16:00" }, sevenDays: { used: 41, reset: "Thu 08:00" }, history: history(8, 14, 18, 22, 30, 33, 41) };
+var coral = { name: "Coral", mark: "C", fiveHours: { used: 58, reset: "15:10" }, sevenDays: { used: 22, reset: "Sat 22:00" }, history: history(30, 28, 12, 9, 17, 40, 58) };
+var fern = { name: "Fern", mark: "F", note: "Not connected. Sign in to see its limits." };
+var others = ["Dune", "Slate", "Opal"].map((name, i) => ({ name, mark: name[0], fiveHours: { used: 20 + i * 30 }, sevenDays: { used: 10 + i * 12 } }));
+var readings = [
+  { word: "Calm, below 70%", provider: lime },
+  { word: "Soon full, from 70%", provider: birch },
+  { word: "Almost full, from 90%", provider: { ...coral, fiveHours: { used: 94 } } },
+  { word: "Limit reached", provider: { ...coral, fiveHours: { used: 100, reset: "14:30" }, sevenDays: { used: 100 } } },
+  { word: "No reading yet", provider: fern }
+];
+var task = { title: "Prepare the Maple Works quote", agent: sable2, duration: "12 min" };
+var clock = /* @__PURE__ */ React9.createElement(Icon, { path: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" });
+var TAGS = { teal: "Quote", azure: "Notes", violet: "Design", sand: "Docs", rose: "Urgent" };
+var cards = [
+  { state: "rest", title: "Sort the meeting notes", tags: ["azure"], agent: moss, duration: /* @__PURE__ */ React9.createElement(React9.Fragment, null, clock, "~ 20 min") },
+  { state: "working", title: "Prepare the Maple Works quote", tags: ["teal"], agent: sable2, duration: "12 min" },
+  { state: "dependency", title: "Publish the style guide", tags: ["violet", "sand"], agent: indigo, duration: /* @__PURE__ */ React9.createElement(React9.Fragment, null, clock, "~ 5 min") },
+  { state: "permission", title: "Send the quarterly report", tags: ["rose"], agent: moss, duration: "3 min", detail: "Send an email" },
+  { state: "interrupted", title: "File the November screenshots", tags: ["sand"], agent: maple, duration: "8 min" },
+  { state: "blocked", title: "Update the dark theme", tags: ["violet"], agent: plum, duration: "2 min", detail: "Missing colour file" },
+  { state: "scheduled", title: "Weekly backup", tags: ["azure"], agent: alex, duration: /* @__PURE__ */ React9.createElement(React9.Fragment, null, clock, "~ 10 min"), detail: "02:00" }
+];
+var card = (index, extra = {}) => {
+  const { tags, ...rest } = cards[index];
+  return /* @__PURE__ */ React9.createElement(KanbanCard, { key: rest.title, ...rest, ...extra, kind: tags.map((family) => /* @__PURE__ */ React9.createElement(Tag2, { key: family, family, label: TAGS[family] })) });
+};
+var count = (value) => /* @__PURE__ */ React9.createElement(Count3, { value });
+var members = [
+  { agent: indigo, task: "Check the figures", duration: "4 min" },
+  { agent: moss, task: "Find last year’s quote", duration: "2 min" },
+  { agent: plum, task: "Lay out the cover", duration: "1 min" }
+];
+var files = [
+  { path: "quotes/maple-works.md", added: 84, removed: 12 },
+  { path: "quotes/prices.csv", added: 9, removed: 3 },
+  { path: "assets/cover.svg", added: 41, removed: 0 }
+];
 var product = {
-  AgentHead: () => /* @__PURE__ */ React8.createElement(React8.Fragment, null, /* @__PURE__ */ React8.createElement(Row, { label: "Mascot · image · emoji · initial" }, [50, 34, 25].map((size) => /* @__PURE__ */ React8.createElement("div", { key: size, style: { display: "flex", alignItems: "center", gap: 12, marginInlineEnd: 24 } }, kinds2.map((kind2) => /* @__PURE__ */ React8.createElement(AgentHead, { key: kind2.name, ...kind2, "aria-label": kind2.name, size })))), /* @__PURE__ */ React8.createElement(AgentHead, { ...timFace("cannelle"), name: "Cannelle", size: 50, unread: true, "aria-label": "Cannelle, new reply" })), /* @__PURE__ */ React8.createElement(Row, { label: "Large rendering" }, TIMS.map((tim) => /* @__PURE__ */ React8.createElement(AgentHead, { key: tim, ...timFace(tim, "idle", true), name: title(tim), "aria-label": title(tim), size: 128 }))), /* @__PURE__ */ React8.createElement(Row, { label: "States" }, TIMS.map((tim) => /* @__PURE__ */ React8.createElement("div", { key: tim, style: { display: "flex", gap: 8, marginInlineEnd: 16 } }, states.map((state) => /* @__PURE__ */ React8.createElement(AgentHead, { key: state, ...timFace(tim, state), name: title(tim), "aria-label": title(tim) + ", " + state, size: 40 }))))), /* @__PURE__ */ React8.createElement(Row, { label: "Every size, 16 to 96" }, [16, 20, 24, 32, 36, 48, 64, 96].map((size) => /* @__PURE__ */ React8.createElement(AgentHead, { key: size, ...timFace("sable", "idle", size > 64), name: "Sable", size }))), /* @__PURE__ */ React8.createElement(Row, { label: "Every surface" }, surfaces2.map((surface) => /* @__PURE__ */ React8.createElement("div", { key: surface, style: {
+  AgentHead: () => /* @__PURE__ */ React9.createElement(React9.Fragment, null, /* @__PURE__ */ React9.createElement(Row, { label: "Mascot · image · emoji · initial" }, [50, 34, 25].map((size) => /* @__PURE__ */ React9.createElement("div", { key: size, style: { display: "flex", alignItems: "center", gap: 12, marginInlineEnd: 24 } }, kinds2.map((kind) => /* @__PURE__ */ React9.createElement(AgentHead, { key: kind.name, ...kind, "aria-label": kind.name, size })))), /* @__PURE__ */ React9.createElement(AgentHead, { ...timFace("cannelle"), name: "Cannelle", size: 50, unread: true, "aria-label": "Cannelle, new reply" })), /* @__PURE__ */ React9.createElement(Row, { label: "Large rendering" }, TIMS.map((tim) => /* @__PURE__ */ React9.createElement(AgentHead, { key: tim, ...timFace(tim, "idle", true), name: title(tim), "aria-label": title(tim), size: 128 }))), /* @__PURE__ */ React9.createElement(Row, { label: "States" }, TIMS.map((tim) => /* @__PURE__ */ React9.createElement("div", { key: tim, style: { display: "flex", gap: 8, marginInlineEnd: 16 } }, states.map((state) => /* @__PURE__ */ React9.createElement(AgentHead, { key: state, ...timFace(tim, state), name: title(tim), "aria-label": title(tim) + ", " + state, size: 40 }))))), /* @__PURE__ */ React9.createElement(Row, { label: "Every size, 16 to 96" }, [16, 20, 24, 32, 36, 48, 64, 96].map((size) => /* @__PURE__ */ React9.createElement(AgentHead, { key: size, ...timFace("sable", "idle", size > 64), name: "Sable", size }))), /* @__PURE__ */ React9.createElement(Row, { label: "Every surface" }, surfaces2.map((surface) => /* @__PURE__ */ React9.createElement("div", { key: surface, style: {
     display: "flex",
     gap: 8,
     padding: 12,
     borderRadius: 14,
     background: "var(--kit-" + surface + ")"
-  } }, TIMS.map((tim) => /* @__PURE__ */ React8.createElement(AgentHead, { key: tim, ...timFace(tim), name: title(tim), size: 36 }))))), /* @__PURE__ */ React8.createElement(Row, { label: "Your own look, drawn by Timon in 3D or 2D" }, looks.map((look, i) => /* @__PURE__ */ React8.createElement(AgentHead, { key: look.shape, name: title(TIMS[i]), variant: "mascot", look, state: states[i % 5], size: 96 })))),
+  } }, TIMS.map((tim) => /* @__PURE__ */ React9.createElement(AgentHead, { key: tim, ...timFace(tim), name: title(tim), size: 36 }))))), /* @__PURE__ */ React9.createElement(Row, { label: "Your own look, drawn by Timon in 3D or 2D" }, looks.map((look, i) => /* @__PURE__ */ React9.createElement(AgentHead, { key: look.shape, name: title(TIMS[i]), variant: "mascot", look, state: states[i % 5], size: 96 })))),
   AgentTab({ report }) {
     const [chosen, choose] = useState5("Sable");
-    return /* @__PURE__ */ React8.createElement(React8.Fragment, null, /* @__PURE__ */ React8.createElement(Row, { label: "Select a TIM" }, /* @__PURE__ */ React8.createElement(Stack, null, /* @__PURE__ */ React8.createElement(
+    const [busy, open] = useState5("Sable");
+    const tab = (agent, extra = {}) => ({ agent, selected: chosen === agent.name, onClick: () => choose(agent.name), ...extra });
+    return /* @__PURE__ */ React9.createElement(React9.Fragment, null, /* @__PURE__ */ React9.createElement(Row, { label: "In the bar: the open tab carries the light" }, /* @__PURE__ */ React9.createElement(Stack, null, /* @__PURE__ */ React9.createElement(Surface, { on: "frame", pad: 4 }, /* @__PURE__ */ React9.createElement(
       AgentTabList,
       {
-        "aria-label": "Team",
+        "aria-label": "Open TIMs",
         onShowAll: () => report(allNames),
-        tabs: agents.map((agent) => ({ agent, selected: chosen === agent.name, onClick: () => choose(agent.name) }))
+        tabs: [tab(sable2, { duration: "3 min" }), tab(indigo, { waiting: 2 }), tab(moss), tab(plum), tab(maple)]
       }
-    ))), /* @__PURE__ */ React8.createElement(Row, { label: "Layouts" }, ["stacked", "two-rows", "state-dots", "team"].map((variant) => /* @__PURE__ */ React8.createElement(
-      AgentTab2,
+    )))), /* @__PURE__ */ React9.createElement(Row, { label: "Capsules: a team shares one surface" }, /* @__PURE__ */ React9.createElement(Stack, null, /* @__PURE__ */ React9.createElement(Surface, { on: "frame", pad: 4 }, /* @__PURE__ */ React9.createElement(
+      AgentTabList,
       {
-        key: variant,
-        variant,
-        group: agents,
-        agent: sable,
-        duration: "3 min",
-        waiting: 2,
-        selected: variant === "team",
-        onClick: () => report(variant)
+        "aria-label": "Teams",
+        onShowAll: () => report(allNames),
+        tabs: [tab(sable2, { capsule: "maple", duration: "12 min" }), tab(indigo, { capsule: "maple" }), tab(moss, { capsule: "maple" }), tab(plum), tab(maple)]
       }
-    ))));
+    )))), /* @__PURE__ */ React9.createElement(Row, { label: "Twelve TIMs: the row scrolls, the count opens the list" }, /* @__PURE__ */ React9.createElement(Stack, null, /* @__PURE__ */ React9.createElement(Surface, { on: "frame", pad: 4 }, /* @__PURE__ */ React9.createElement(
+      AgentTabList,
+      {
+        "aria-label": "Everyone",
+        onShowAll: () => report(allNames),
+        tabs: team.map((agent) => ({ agent, selected: busy === agent.name, onClick: () => open(agent.name) }))
+      }
+    )))), /* @__PURE__ */ React9.createElement(Row, { label: "Other layouts for a team" }, /* @__PURE__ */ React9.createElement(Stack, null, /* @__PURE__ */ React9.createElement(Surface, { on: "frame" }, /* @__PURE__ */ React9.createElement(Line, { gap: 28 }, ["stacked", "state-dots", "two-rows", "team"].map((variant) => /* @__PURE__ */ React9.createElement(Show, { key: variant, note: { stacked: "Stacked heads", "state-dots": "State dots", "two-rows": "Two rows", team: "Team menu" }[variant] }, /* @__PURE__ */ React9.createElement("div", { style: { paddingBottom: 12 } }, /* @__PURE__ */ React9.createElement(AgentTab2, { variant, group: [sable2, indigo, moss], agent: sable2, duration: "3 min", selected: true, onClick: () => report(variant) })))))))), /* @__PURE__ */ React9.createElement(Row, { label: "States" }, /* @__PURE__ */ React9.createElement(Stack, null, /* @__PURE__ */ React9.createElement(Surface, { on: "frame" }, /* @__PURE__ */ React9.createElement(Line, { gap: 20 }, ["hover", "press", "focus"].map((as) => /* @__PURE__ */ React9.createElement(Show, { key: as, as, note: { hover: "Hover", press: "Pressed", focus: "Keyboard focus" }[as] }, /* @__PURE__ */ React9.createElement(AgentTab2, { agent: moss, tabIndex: 0 }))), /* @__PURE__ */ React9.createElement(Show, { note: "Dragged" }, /* @__PURE__ */ React9.createElement(AgentTab2, { agent: plum, dragged: true })), /* @__PURE__ */ React9.createElement(Show, { note: "Unavailable" }, /* @__PURE__ */ React9.createElement(AgentTab2, { agent: maple, "aria-disabled": true })))))));
   },
   AgentWheel({ report }) {
     const [left, change] = useState5(false);
-    const [chosen, choose] = useState5(sable.name);
-    return /* @__PURE__ */ React8.createElement(Row, { label: "Open the wheel in the bottom corner" }, /* @__PURE__ */ React8.createElement(Switch4, { label: "Left hand", checked: left, onCheckedChange: change }), /* @__PURE__ */ React8.createElement(
+    const [few, limit] = useState5(false);
+    const [chosen, choose] = useState5(sable2.name);
+    return /* @__PURE__ */ React9.createElement(Row, { label: "Open the wheel in the bottom corner" }, /* @__PURE__ */ React9.createElement(Stack, null, /* @__PURE__ */ React9.createElement(Switch4, { label: "Left hand", checked: left, onCheckedChange: change }), /* @__PURE__ */ React9.createElement(Switch4, { label: "Three TIMs: no “All”", checked: few, onCheckedChange: limit }), /* @__PURE__ */ React9.createElement(Note, null, "Chosen: ", chosen), /* @__PURE__ */ React9.createElement(
       AgentWheel,
       {
-        agents,
+        agents: few ? team.slice(0, 3) : team,
         chosen,
         variant: left ? "left-handed" : "right-handed",
         onChoose: (agent) => {
@@ -1117,104 +1228,133 @@ var product = {
         },
         onShowAll: () => report(allNames)
       }
-    ), chosen);
+    )));
   },
   HomeAgents({ report }) {
     const [answer, set] = useState5("");
-    return /* @__PURE__ */ React8.createElement(Row, { label: "Waiting for you · team" }, /* @__PURE__ */ React8.createElement(Stack, null, /* @__PURE__ */ React8.createElement(
+    const actions2 = { onChoose: (agent) => report(agent.name), onShowAll: () => report(allNames) };
+    return /* @__PURE__ */ React9.createElement(React9.Fragment, null, /* @__PURE__ */ React9.createElement(Row, { label: "Twelve TIMs, two waiting for you" }, /* @__PURE__ */ React9.createElement(Stack, null, /* @__PURE__ */ React9.createElement(HomeAgents, { agents: team, ...actions2, waiting: [
+      { agent: indigo, detail: "Do I keep the 16 px margin, or go up to 20?" },
+      { agent: plum, detail: "The colour file is missing" }
+    ] }))), /* @__PURE__ */ React9.createElement(Row, { label: "With an answer in place" }, /* @__PURE__ */ React9.createElement(Stack, null, /* @__PURE__ */ React9.createElement(
       HomeAgents,
       {
-        agents: [...agents, { name: "Mint", state: "idle" }],
-        onChoose: (a) => report(a.name),
-        onShowAll: () => report(allNames + " · Mint"),
-        waitingCards: !answer && /* @__PURE__ */ React8.createElement(DecisionCard2, { name: "Indigo", question: "Trace the lake shore?", primary: "Trace", secondary: "Skip", onAnswer: set })
+        agents: team.slice(0, 5),
+        ...actions2,
+        waitingCards: !answer && /* @__PURE__ */ React9.createElement(DecisionCard2, { name: "Indigo", question: "Trace the lake shore?", primary: "Trace", secondary: "Skip", onAnswer: set })
       }
-    )));
+    ))), /* @__PURE__ */ React9.createElement(Row, { label: "Nothing waiting" }, /* @__PURE__ */ React9.createElement(Stack, null, /* @__PURE__ */ React9.createElement(HomeAgents, { agents: team.slice(1, 5), ...actions2 }))));
   },
   WorkspaceDetails({ phone, report }) {
     const [state, set] = useState5();
     const close = () => set(void 0);
-    const details2 = /* @__PURE__ */ React8.createElement(
-      WorkspaceDetails,
-      {
-        variant: phone ? "sheet" : "drawer",
-        onClose: close,
-        task: state === "running" ? { ...task, state, step: 2, total: 4 } : state === "done" ? { ...task, state, completedAt: "10:24" } : state === "blocked" ? { ...task, state, cause: "No route", resolution: /* @__PURE__ */ React8.createElement(Button5, { onClick: () => set("running") }, "Retry") } : null,
-        members: [{ agent: agents[1], task: "Check the route", duration: "2 min", onOpen: () => report("Indigo") }],
-        files: [{ path: "Trail.svg", added: 12, removed: 3, onPreview: () => report("Trail.svg") }]
-      }
-    );
-    return /* @__PURE__ */ React8.createElement(Row, { label: "Inspect a task" }, ["running", "blocked", "done", "empty"].map((status) => /* @__PURE__ */ React8.createElement(Button5, { key: status, onClick: () => set(status) }, status)), state && (phone ? /* @__PURE__ */ React8.createElement(Sheet2, { open: true, title: "Atlas", onOpenChange: close }, details2) : /* @__PURE__ */ React8.createElement(Drawer2, { open: true, title: "Atlas", onOpenChange: close }, details2)));
+    const shared = {
+      onClose: close,
+      members: members.map((member) => ({ ...member, onOpen: () => report(member.agent.name) })),
+      fileCount: 7,
+      onSeeAll: () => report("7 files"),
+      files: files.map((file) => ({ ...file, onPreview: () => report(file.path) }))
+    };
+    const examples = {
+      Running: { ...shared, task: { ...task, state: "running", step: 3, total: 5 } },
+      Blocked: { ...shared, members: [], task: { ...task, agent: plum, state: "blocked", cause: "the price list is missing", resolution: /* @__PURE__ */ React9.createElement(Button5, { size: "sm", onClick: () => report("Add the file") }, "Add the file") } },
+      Done: { ...shared, members: [], task: { ...task, agent: moss, state: "done", completedAt: "10:24" } },
+      Empty: { onClose: close, task: null }
+    };
+    const names = Object.keys(examples);
+    if (phone) return /* @__PURE__ */ React9.createElement(Row, { label: "In a sheet" }, names.map((name) => /* @__PURE__ */ React9.createElement(Button5, { key: name, onClick: () => set(name) }, name)), names.map((name) => state === name && /* @__PURE__ */ React9.createElement(Sheet2, { key: name, open: true, title: "Details", onOpenChange: close }, /* @__PURE__ */ React9.createElement(WorkspaceDetails, { variant: "sheet", ...examples[name] }))));
+    return /* @__PURE__ */ React9.createElement(Row, { label: "Beside the conversation" }, /* @__PURE__ */ React9.createElement(Columns, { min: 400 }, names.map((name) => /* @__PURE__ */ React9.createElement(Show, { key: name, note: name, fill: true }, /* @__PURE__ */ React9.createElement(WorkspaceDetails, { ...examples[name] })))));
   },
   KanbanColumn({ phone }) {
-    const [target, set] = useState5(false);
-    return /* @__PURE__ */ React8.createElement(Row, { label: "Filled · empty · drop target" }, /* @__PURE__ */ React8.createElement(Stack, null, /* @__PURE__ */ React8.createElement(Switch4, { label: "Highlight drop target", checked: target, onCheckedChange: set }), /* @__PURE__ */ React8.createElement(
+    const [column, choose] = useState5("To do");
+    const columns = {
+      "To do": { dot: "idle", cards: [0, 2, 6] },
+      Running: { dot: "working", cards: [1, 3] },
+      Blocked: { dot: "blocked", cards: [5, 4] },
+      Done: { dot: "done", cards: [] }
+    };
+    const names = Object.keys(columns);
+    const draw2 = (name, extra = {}) => /* @__PURE__ */ React9.createElement(
       KanbanColumn,
       {
-        name: "Atlas",
-        dot: /* @__PURE__ */ React8.createElement(StatusDot3, { state: "working" }),
-        count: (value) => /* @__PURE__ */ React8.createElement(Count3, { value }),
-        dropTarget: target,
-        variant: phone ? "phone" : "default"
+        key: name,
+        name,
+        dot: /* @__PURE__ */ React9.createElement(StatusDot3, { state: columns[name].dot }),
+        count,
+        empty: /* @__PURE__ */ React9.createElement("p", { style: { padding: "4px 8px 12px", fontSize: 12, color: "var(--kit-faint-foreground)" } }, "Nothing here yet."),
+        ...extra
       },
-      /* @__PURE__ */ React8.createElement(KanbanCard, { ...task, kind, state: "working" })
-    ), /* @__PURE__ */ React8.createElement(KanbanColumn, { name: "Camp", dot: /* @__PURE__ */ React8.createElement(StatusDot3, { state: "idle" }), count: (value) => /* @__PURE__ */ React8.createElement(Count3, { value }), empty: "No tasks" })));
+      columns[name].cards.map((index) => card(index))
+    );
+    if (phone) return /* @__PURE__ */ React9.createElement(Row, { label: "One column at a time" }, /* @__PURE__ */ React9.createElement(Stack, null, names.map((name) => name === column && draw2(name, {
+      variant: "phone",
+      tabs: /* @__PURE__ */ React9.createElement(PillTabs3, { "aria-label": "Column", phonePills: true, options: options(...names), value: column, onValueChange: choose })
+    }))));
+    return /* @__PURE__ */ React9.createElement(React9.Fragment, null, /* @__PURE__ */ React9.createElement(Row, { label: "A board" }, /* @__PURE__ */ React9.createElement(Columns, { min: 230 }, names.map((name) => draw2(name)))), /* @__PURE__ */ React9.createElement(Row, { label: "A card is passing over" }, /* @__PURE__ */ React9.createElement(Columns, { min: 230 }, draw2("Running", { dropTarget: true }), draw2("Done", { dropTarget: true }))));
   },
-  KanbanCard: ({ report }) => /* @__PURE__ */ React8.createElement(Row, { label: "Task states" }, /* @__PURE__ */ React8.createElement(Stack, null, Object.entries(details).map(([state, detail]) => /* @__PURE__ */ React8.createElement(
-    KanbanCard,
-    {
-      key: state,
-      ...task,
-      state,
-      kind,
-      detail,
-      actions: { graph: () => report("Graph"), open: () => report("Atlas"), stop: () => report("Stopped") }
-    }
-  )))),
+  KanbanCard({ report }) {
+    const [index, move] = useState5(0);
+    const actions2 = { graph: () => report("Graph"), merge: () => report("Merge"), open: () => report("Open"), stop: () => report("Stopped") };
+    const notes = ["At rest", "Running", "Waiting for another task", "Waiting for you", "Interrupted", "Blocked", "Scheduled"];
+    return /* @__PURE__ */ React9.createElement(React9.Fragment, null, /* @__PURE__ */ React9.createElement(Row, { label: "Seven states" }, /* @__PURE__ */ React9.createElement(Columns, { min: 230 }, cards.map(({ state }, i) => /* @__PURE__ */ React9.createElement(Show, { key: state, note: notes[i], fill: true }, card(i))))), /* @__PURE__ */ React9.createElement(Row, { label: "Handling a card" }, /* @__PURE__ */ React9.createElement(Columns, { min: 230 }, /* @__PURE__ */ React9.createElement(Show, { note: "Actions, on hover or on the selected card", fill: true }, card(1, { actions: actions2 })), /* @__PURE__ */ React9.createElement(Show, { note: "Dragged", fill: true }, card(0, { dragged: true })), /* @__PURE__ */ React9.createElement(Show, { note: "Space, arrows, Space: now in " + ["To do", "Running", "Done"][index], fill: true }, card(3, { move: { columns: ["To do", "Running", "Done"], index, onMove: move } })))));
+  },
   QuotaRings({ phone }) {
     const [open, show] = useState5(false);
-    return /* @__PURE__ */ React8.createElement(Row, { label: "Spaced · overlapping · details" }, ["spaced", "overlapped"].map((variant) => /* @__PURE__ */ React8.createElement(QuotaRings, { key: variant, providers, variant, onClick: () => show(true) })), open && (phone ? /* @__PURE__ */ React8.createElement(Sheet2, { open: true, title: "Atlas", onOpenChange: show }, /* @__PURE__ */ React8.createElement(QuotaPanel, { providers, variant: "sheet" })) : /* @__PURE__ */ React8.createElement(QuotaPanel, { providers, onClose: () => show(false) })));
+    const all = [birch, lime, coral];
+    const click = () => show(!open);
+    return /* @__PURE__ */ React9.createElement(React9.Fragment, null, /* @__PURE__ */ React9.createElement(Row, { label: "In the bar" }, [[birch], all, [...all, fern], [...all, fern, ...others]].map((providers) => /* @__PURE__ */ React9.createElement(Show, { key: providers.length, note: providers.length === 1 ? "One provider" : providers.length + " providers" }, /* @__PURE__ */ React9.createElement(Surface, { on: "frame", pad: 4 }, /* @__PURE__ */ React9.createElement(QuotaRings, { providers, onClick: click })))), /* @__PURE__ */ React9.createElement(Show, { note: "Overlapping" }, /* @__PURE__ */ React9.createElement(Surface, { on: "frame", pad: 4 }, /* @__PURE__ */ React9.createElement(QuotaRings, { providers: all, variant: "overlapped", onClick: click }))), open && (phone ? /* @__PURE__ */ React9.createElement(Sheet2, { open: true, title: "Quotas", onOpenChange: show }, /* @__PURE__ */ React9.createElement(QuotaPanel, { providers: [...all, fern], variant: "sheet" })) : /* @__PURE__ */ React9.createElement(QuotaPanel, { providers: [...all, fern], onClose: () => show(false) }))), /* @__PURE__ */ React9.createElement(Row, { label: "Five hours outside, seven days inside" }, readings.map(({ word, provider }) => /* @__PURE__ */ React9.createElement(Show, { key: word, note: word }, /* @__PURE__ */ React9.createElement(QuotaRings, { providers: [provider] })))));
   },
-  QuotaPanel: ({ phone }) => /* @__PURE__ */ React8.createElement(Row, { label: "Measured · exhausted · unavailable" }, /* @__PURE__ */ React8.createElement(Stack, null, /* @__PURE__ */ React8.createElement(QuotaPanel, { providers, variant: phone ? "narrow-tile" : "wide-tile" }))),
-  HorizonScene: ({ report }) => /* @__PURE__ */ React8.createElement(React8.Fragment, null, ["home", "cockpit", "create", "flat"].map((variant) => /* @__PURE__ */ React8.createElement(
-    HorizonScene2,
-    {
-      key: variant,
-      variant,
-      agents,
-      dawn: variant === "home",
-      greeting: { hour: 9, name: "Alex" },
-      onChoose: (agent) => report(agent.name),
-      onShowAll: () => report(allNames)
-    },
-    variant === "cockpit" && /* @__PURE__ */ React8.createElement(ScenePlaque, { variant: "figure", figure: 12 }, "Tasks")
-  ))),
-  ScenePlaque: () => /* @__PURE__ */ React8.createElement(Row, { label: "Name · status · figure" }, /* @__PURE__ */ React8.createElement(ScenePlaque, null, "Sable"), /* @__PURE__ */ React8.createElement(ScenePlaque, { state: "Working" }, "Moss"), /* @__PURE__ */ React8.createElement(ScenePlaque, { variant: "figure", figure: 28 }, "Notes")),
+  QuotaPanel({ report }) {
+    const props = { providers: [birch, lime, coral, fern], onRefresh: () => report("Refreshed") };
+    return /* @__PURE__ */ React9.createElement(React9.Fragment, null, /* @__PURE__ */ React9.createElement(Row, { label: "Opened from the bar · narrow tile" }, /* @__PURE__ */ React9.createElement(Line, { gap: 24 }, /* @__PURE__ */ React9.createElement(QuotaPanel, { ...props, onClose: () => report("Closed") }), /* @__PURE__ */ React9.createElement("div", { style: { width: 232, maxWidth: "100%" } }, /* @__PURE__ */ React9.createElement(QuotaPanel, { ...props, variant: "narrow-tile" })))), /* @__PURE__ */ React9.createElement(Row, { label: "Wide tile" }, /* @__PURE__ */ React9.createElement(Stack, null, /* @__PURE__ */ React9.createElement(QuotaPanel, { ...props, variant: "wide-tile" }))));
+  },
+  HorizonScene({ phone, report }) {
+    const [view, look] = useState5("List");
+    const shared = { greeting: { hour: 9, name: "Alex" }, onChoose: (agent) => report(agent.name), onShowAll: () => report(allNames) };
+    return /* @__PURE__ */ React9.createElement(React9.Fragment, null, /* @__PURE__ */ React9.createElement(Show, { note: "Home", fill: true }, /* @__PURE__ */ React9.createElement(HorizonScene2, { agents: team, dawn: true, ...shared })), /* @__PURE__ */ React9.createElement(Show, { note: "A working screen", fill: true }, /* @__PURE__ */ React9.createElement(
+      HorizonScene2,
+      {
+        variant: "cockpit",
+        heading: { title: "Tasks", detail: "Monday, December 28" },
+        views: /* @__PURE__ */ React9.createElement(PillTabs3, { "aria-label": "View", phonePills: phone, options: options("List", "Board"), value: view, onValueChange: look })
+      },
+      /* @__PURE__ */ React9.createElement(ScenePlaque, { variant: "figure", figure: 4, dot: /* @__PURE__ */ React9.createElement(Dot, { state: "working" }) }, "Running"),
+      /* @__PURE__ */ React9.createElement(ScenePlaque, { variant: "figure", figure: 2, dot: /* @__PURE__ */ React9.createElement(Dot, { state: "waiting" }) }, "Waiting"),
+      /* @__PURE__ */ React9.createElement(ScenePlaque, { variant: "figure", figure: 1, dot: /* @__PURE__ */ React9.createElement(Dot, { state: "blocked" }) }, "Blocked")
+    )), /* @__PURE__ */ React9.createElement(Show, { note: "Creating a TIM", fill: true }, /* @__PURE__ */ React9.createElement(HorizonScene2, { variant: "create", agents: [alex] })), /* @__PURE__ */ React9.createElement(Show, { note: "Without the scenery: reduced transparency, more contrast", fill: true }, /* @__PURE__ */ React9.createElement(HorizonScene2, { variant: "flat", agents: team.slice(0, 5), ...shared })));
+  },
+  ScenePlaque: () => /* @__PURE__ */ React9.createElement(React9.Fragment, null, /* @__PURE__ */ React9.createElement(Row, { label: "Under a TIM: its name, then its state on a wide screen" }, [["Sable", "working", "Working"], ["Indigo", "waiting", "Waiting"], ["Moss", "done", "Done"], ["Plum", "blocked", "Blocked"], ["Maple", "idle", "Idle"]].map(([name, state, word]) => /* @__PURE__ */ React9.createElement(ScenePlaque, { key: name, state: word, dot: /* @__PURE__ */ React9.createElement(Dot, { state }) }, name)), /* @__PURE__ */ React9.createElement(ScenePlaque, null, "Alex")), /* @__PURE__ */ React9.createElement(Row, { label: "A figure on the horizon" }, /* @__PURE__ */ React9.createElement(ScenePlaque, { variant: "figure", figure: 4, dot: /* @__PURE__ */ React9.createElement(Dot, { state: "working" }) }, "Running"), /* @__PURE__ */ React9.createElement(ScenePlaque, { variant: "figure", figure: 2, dot: /* @__PURE__ */ React9.createElement(Dot, { state: "waiting" }) }, "Waiting"), /* @__PURE__ */ React9.createElement(ScenePlaque, { variant: "figure", figure: 28 }, "Notes"))),
   BrainPage({ report }) {
-    const [empty, clear] = useState5(false);
-    const [reviewed, review] = useState5(false);
-    return /* @__PURE__ */ React8.createElement(Row, { label: "Memory · seven graph styles · dreams" }, /* @__PURE__ */ React8.createElement(Stack, null, /* @__PURE__ */ React8.createElement(Switch4, { label: "Empty vault", checked: empty, onCheckedChange: clear }), /* @__PURE__ */ React8.createElement(
+    const [size, resize] = useState5("200");
+    const [handled, handle] = useState5([]);
+    const notes = useMemo(() => size === "0" ? [] : vault(Number(size)), [size]);
+    const empty = !notes.length;
+    return /* @__PURE__ */ React9.createElement(React9.Fragment, null, /* @__PURE__ */ React9.createElement(Line, null, /* @__PURE__ */ React9.createElement(Note, null, "Notes in the vault"), /* @__PURE__ */ React9.createElement(PillTabs3, { size: "sm", "aria-label": "Notes in the vault", options: options("0", "10", "200", "2000"), value: size, onValueChange: resize })), /* @__PURE__ */ React9.createElement(
       BrainPage,
       {
-        now: 1e5,
-        notes: empty ? [] : notes,
-        rules: empty ? [] : [{ id: "a", scope: "project", type: "preference", sentence: "Use kilometers on the map.", date: "May 8" }],
-        dreams: empty || reviewed ? [] : [{ id: "b", kind: "link", title: "Connect the trail to the lake", sources: ["Trail.md", "Lake.md"] }],
-        onDecision: (_, action) => {
-          review(true);
+        now: NOW,
+        notes,
+        rules: empty ? [] : rules,
+        dreams: empty ? [] : dreams.filter((dream) => !handled.includes(dream.id)),
+        dreamsAt: "03:00",
+        onDecision: (id, action) => {
+          handle([...handled, id]);
           report(action);
         },
         onOpenNote: (note) => report(note.title),
-        renderSheet: ({ title: title2, children, onClose }) => /* @__PURE__ */ React8.createElement(Sheet2, { title: title2, open: true, onOpenChange: onClose }, children)
+        renderSheet: ({ title: title2, children, onClose }) => /* @__PURE__ */ React9.createElement(Sheet2, { title: title2, open: true, onOpenChange: onClose }, children)
       }
-    )));
+    ));
   }
 };
+function Dot({ state }) {
+  return /* @__PURE__ */ React9.createElement("span", { style: { width: 6, height: 6, borderRadius: 999, background: `var(--kit-state-${state})` } });
+}
 
 // src/client.tsx
 var families2 = { actions, display, overlays, conversation, product };
 var catalog = Object.entries(families2).flatMap(([family, group]) => Object.entries(group).map(([name, Demo]) => ({ family, name, Demo })));
-var arrow = (forward) => /* @__PURE__ */ React9.createElement(Icon, { path: forward ? "m9 6 6 6-6 6" : "m15 6-6 6 6 6" });
+var arrow = (forward) => /* @__PURE__ */ React10.createElement(Icon, { path: forward ? "m9 6 6 6-6 6" : "m15 6-6 6 6 6" });
 var row = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" };
 var address = (name, theme) => "?" + new URLSearchParams({ component: name, theme });
 function Gallery() {
@@ -1227,19 +1367,19 @@ function Gallery() {
   const [message, report] = useState6("");
   const [menu2, setMenu] = useState6(false);
   const [small, setSmall] = useState6(() => window.innerWidth < 760);
-  const content = React9.useRef(null);
+  const content = React10.useRef(null);
   const { family, name, Demo } = catalog[index];
   const framed = !small && width === "phone";
   const compact = small;
-  React9.useEffect(() => {
+  React10.useEffect(() => {
     window.history.replaceState(window.history.state, "", address(name, theme));
   }, [name, theme]);
-  React9.useEffect(() => {
+  React10.useEffect(() => {
     const update = () => setSmall(window.innerWidth < 760);
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
-  React9.useLayoutEffect(() => {
+  React10.useLayoutEffect(() => {
     const before = document.body.getAttribute("data-kit-theme");
     document.body.setAttribute("data-kit-theme", theme);
     return () => {
@@ -1254,11 +1394,11 @@ function Gallery() {
     content.current?.scrollTo?.(0, 0);
   }
   const matches = catalog.filter((entry) => ("Kit" + entry.name).toLowerCase().includes(query.trim().toLowerCase()));
-  const navigation = /* @__PURE__ */ React9.createElement("div", { style: { display: "flex", flexDirection: "column", minHeight: 0, gap: 12 } }, /* @__PURE__ */ React9.createElement(
+  const navigation = /* @__PURE__ */ React10.createElement("div", { style: { display: "flex", flexDirection: "column", minHeight: 0, gap: 12 } }, /* @__PURE__ */ React10.createElement(
     Input4,
     {
       type: "search",
-      label: /* @__PURE__ */ React9.createElement("span", { className: "sr-only" }, t("find")),
+      label: /* @__PURE__ */ React10.createElement("span", { className: "sr-only" }, t("find")),
       placeholder: t("find"),
       icon: search,
       value: query,
@@ -1267,9 +1407,9 @@ function Gallery() {
         if (event.key === "Enter" && matches.length) select(catalog.indexOf(matches[0]));
       }
     }
-  ), /* @__PURE__ */ React9.createElement("nav", { "aria-label": t("choose"), style: { overflowY: "auto", padding: 4 } }, !matches.length && /* @__PURE__ */ React9.createElement(StatePanel2, { variant: "empty-compact", title: t("empty") }), Object.keys(families2).map((key) => {
+  ), /* @__PURE__ */ React10.createElement("nav", { "aria-label": t("choose"), style: { overflowY: "auto", padding: 4 } }, !matches.length && /* @__PURE__ */ React10.createElement(StatePanel2, { variant: "empty-compact", title: t("empty") }), Object.keys(families2).map((key) => {
     const items = matches.filter((entry) => entry.family === key);
-    return items.length > 0 && /* @__PURE__ */ React9.createElement("section", { key, style: { marginBottom: 20 } }, /* @__PURE__ */ React9.createElement("h2", { style: { ...row, padding: "8px 12px", fontWeight: 600, fontSize: 13, color: "var(--kit-muted-foreground)" } }, t(key), " ", /* @__PURE__ */ React9.createElement(Count4, { value: items.length })), items.map((item) => /* @__PURE__ */ React9.createElement(
+    return items.length > 0 && /* @__PURE__ */ React10.createElement("section", { key, style: { marginBottom: 20 } }, /* @__PURE__ */ React10.createElement("h2", { style: { ...row, padding: "8px 12px", fontWeight: 600, fontSize: 13, color: "var(--kit-muted-foreground)" } }, t(key), " ", /* @__PURE__ */ React10.createElement(Count4, { value: items.length })), items.map((item) => /* @__PURE__ */ React10.createElement(
       Button6,
       {
         key: item.name,
@@ -1281,8 +1421,8 @@ function Gallery() {
       item.name
     )));
   })));
-  const toggle = (label, values, value, change) => /* @__PURE__ */ React9.createElement(
-    PillTabs3,
+  const toggle = (label, values, value, change) => /* @__PURE__ */ React10.createElement(
+    PillTabs4,
     {
       size: "sm",
       "aria-label": t(label),
@@ -1291,7 +1431,7 @@ function Gallery() {
       onValueChange: change
     }
   );
-  return /* @__PURE__ */ React9.createElement("main", { "data-kit-theme": theme, style: {
+  return /* @__PURE__ */ React10.createElement("main", { "data-kit-theme": theme, style: {
     height: "100%",
     maxHeight: "100dvh",
     minWidth: 0,
@@ -1301,10 +1441,10 @@ function Gallery() {
     padding: compact ? 12 : 24,
     background: "var(--kit-chrome)",
     color: "var(--kit-foreground)"
-  } }, /* @__PURE__ */ React9.createElement("header", { style: { ...row, justifyContent: "space-between" } }, compact ? /* @__PURE__ */ React9.createElement(Button6, { onClick: () => setMenu(true), icon: /* @__PURE__ */ React9.createElement(Icon, { path: "M4 6h16M4 12h16M4 18h16" }) }, t("choose")) : /* @__PURE__ */ React9.createElement("div", { style: row }, /* @__PURE__ */ React9.createElement(Logo2, { variant: "full", href: "#gallery", onClick: (e) => {
+  } }, /* @__PURE__ */ React10.createElement("header", { style: { ...row, justifyContent: "space-between" } }, compact ? /* @__PURE__ */ React10.createElement(Button6, { onClick: () => setMenu(true), icon: /* @__PURE__ */ React10.createElement(Icon, { path: "M4 6h16M4 12h16M4 18h16" }) }, t("choose")) : /* @__PURE__ */ React10.createElement("div", { style: row }, /* @__PURE__ */ React10.createElement(Logo2, { variant: "full", href: "#gallery", onClick: (e) => {
     e.preventDefault();
     select(0);
-  } }), /* @__PURE__ */ React9.createElement("strong", null, t("gallery")), /* @__PURE__ */ React9.createElement("span", { style: { fontSize: 13, color: "var(--kit-muted-foreground)" } }, t("count", { count: catalog.length }))), /* @__PURE__ */ React9.createElement("div", { style: row }, toggle("theme", ["dark", "light"], theme, setTheme), !small && toggle("width", ["wide", "phone"], width, setWidth))), /* @__PURE__ */ React9.createElement("div", { style: { display: "grid", minHeight: 0, flex: 1, gap: 24, gridTemplateColumns: compact ? "minmax(0,1fr)" : "252px minmax(0,1fr)" } }, compact ? /* @__PURE__ */ React9.createElement(Sheet3, { title: t("choose"), open: menu2, onOpenChange: setMenu, variant: "tall" }, navigation) : navigation, /* @__PURE__ */ React9.createElement("div", { ref: content, style: { overflow: "hidden auto", minWidth: 0, padding: "4px 4px 48px" } }, framed ? /* @__PURE__ */ React9.createElement("div", { style: {
+  } }), /* @__PURE__ */ React10.createElement("strong", null, t("gallery")), /* @__PURE__ */ React10.createElement("span", { style: { fontSize: 13, color: "var(--kit-muted-foreground)" } }, t("count", { count: catalog.length }))), /* @__PURE__ */ React10.createElement("div", { style: row }, toggle("theme", ["dark", "light"], theme, setTheme), !small && toggle("width", ["wide", "phone"], width, setWidth))), /* @__PURE__ */ React10.createElement("div", { style: { display: "grid", minHeight: 0, flex: 1, gap: 24, gridTemplateColumns: compact ? "minmax(0,1fr)" : "252px minmax(0,1fr)" } }, compact ? /* @__PURE__ */ React10.createElement(Sheet3, { title: t("choose"), open: menu2, onOpenChange: setMenu, variant: "tall" }, navigation) : navigation, /* @__PURE__ */ React10.createElement("div", { ref: content, style: { overflow: "hidden auto", minWidth: 0, padding: "4px 4px 48px" } }, framed ? /* @__PURE__ */ React10.createElement("div", { style: {
     width: 390,
     height: "100%",
     minHeight: 640,
@@ -1313,7 +1453,7 @@ function Gallery() {
     boxSizing: "content-box",
     borderRadius: "var(--kit-radius-island)",
     background: "var(--kit-surface-1)"
-  } }, /* @__PURE__ */ React9.createElement(
+  } }, /* @__PURE__ */ React10.createElement(
     "iframe",
     {
       key: name + theme,
@@ -1321,10 +1461,10 @@ function Gallery() {
       src: address(name, theme),
       style: { display: "block", width: "100%", height: "100%", border: 0, borderRadius: "var(--kit-radius-card)" }
     }
-  )) : /* @__PURE__ */ React9.createElement("div", { style: { maxWidth: 1040, margin: "0 auto", display: "grid", gap: 12 } }, /* @__PURE__ */ React9.createElement("div", { style: { ...row, justifyContent: "space-between" } }, /* @__PURE__ */ React9.createElement("span", { style: { color: "var(--kit-primary-text)", fontWeight: 600, fontSize: 14 } }, t(family)), /* @__PURE__ */ React9.createElement("div", { style: row }, /* @__PURE__ */ React9.createElement(IconButton4, { "aria-label": t("prev"), icon: arrow(false), onClick: () => select(index - 1) }), /* @__PURE__ */ React9.createElement("span", { style: { fontVariantNumeric: "tabular-nums", fontSize: 14 } }, index + 1, " / ", catalog.length), /* @__PURE__ */ React9.createElement(IconButton4, { "aria-label": t("next"), icon: arrow(true), onClick: () => select(index + 1) }))), /* @__PURE__ */ React9.createElement("div", { style: { ...row, justifyContent: "space-between", marginBottom: 12 } }, /* @__PURE__ */ React9.createElement("div", null, /* @__PURE__ */ React9.createElement("h1", { style: { fontSize: compact ? 24 : 34, letterSpacing: "-0.035em", fontWeight: 650 } }, name), /* @__PURE__ */ React9.createElement("span", { style: { color: "var(--kit-muted-foreground)", fontSize: 14 } }, "@timon/ui · Kit", name)), /* @__PURE__ */ React9.createElement(Button6, { size: "sm", onClick: () => {
+  )) : /* @__PURE__ */ React10.createElement("div", { style: { maxWidth: 1040, margin: "0 auto", display: "grid", gap: 12 } }, /* @__PURE__ */ React10.createElement("div", { style: { ...row, justifyContent: "space-between" } }, /* @__PURE__ */ React10.createElement("span", { style: { color: "var(--kit-primary-text)", fontWeight: 600, fontSize: 14 } }, t(family)), /* @__PURE__ */ React10.createElement("div", { style: row }, /* @__PURE__ */ React10.createElement(IconButton4, { "aria-label": t("prev"), icon: arrow(false), onClick: () => select(index - 1) }), /* @__PURE__ */ React10.createElement("span", { style: { fontVariantNumeric: "tabular-nums", fontSize: 14 } }, index + 1, " / ", catalog.length), /* @__PURE__ */ React10.createElement(IconButton4, { "aria-label": t("next"), icon: arrow(true), onClick: () => select(index + 1) }))), /* @__PURE__ */ React10.createElement("div", { style: { ...row, justifyContent: "space-between", marginBottom: 12 } }, /* @__PURE__ */ React10.createElement("div", null, /* @__PURE__ */ React10.createElement("h1", { style: { fontSize: compact ? 24 : 34, letterSpacing: "-0.035em", fontWeight: 650 } }, name), /* @__PURE__ */ React10.createElement("span", { style: { color: "var(--kit-muted-foreground)", fontSize: 14 } }, "@timon/ui · Kit", name)), /* @__PURE__ */ React10.createElement(Button6, { size: "sm", onClick: () => {
     reset(revision + 1);
     report("");
-  } }, t("reset"))), /* @__PURE__ */ React9.createElement(Demo, { key: name + revision, phone: compact, report }), /* @__PURE__ */ React9.createElement("output", { "aria-live": "polite", style: { color: "var(--kit-primary-text)" } }, message)))));
+  } }, t("reset"))), /* @__PURE__ */ React10.createElement(Demo, { key: name + revision, phone: compact, report }), /* @__PURE__ */ React10.createElement("output", { "aria-live": "polite", style: { color: "var(--kit-primary-text)" } }, message)))));
 }
 function apply(ctx) {
   return ctx.slots.register({ slot: "page", key: "/ui-gallery" }, Gallery);
