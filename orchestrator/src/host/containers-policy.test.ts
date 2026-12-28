@@ -6,7 +6,7 @@
 import { strict as assert } from 'node:assert';
 import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-containers-policy-'));
@@ -52,7 +52,7 @@ test('a temporary home reached through a link is still temporary (macOS /var →
     home: resolve('/var/folders/x/T/tmp.home'),
     tmp: realTmp,
     platform: 'darwin',
-    realpath: (path) => (path.startsWith(resolve('/var/')) ? resolve('/private', path.slice(1)) : null),
+    realpath: (path) => (path.startsWith(resolve('/var/')) ? resolve('/private', relative(resolve('/'), path)) : null),
   });
   assert.equal(out?.reason, 'temporary-home');
 });

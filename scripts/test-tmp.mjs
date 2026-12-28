@@ -23,16 +23,28 @@ export const MAX_TMP_LENGTH = 64;
  * The temp dir the scratch roots go under. `os.tmpdir()` unless it would break
  * tests that are right to refuse it: a mission's TMPDIR sits inside the Timon
  * home (`~/.timon/tmp/missions/<id>`), a hidden folder where the upload check
- * rightly refuses to attach a file, and so long that a Unix socket path
- * overflows. Then the system's short temp folder; Windows has none that is
- * better (named pipes, no hidden-folder rule on its per-user temp dir).
+ * rightly refuses to attach a file, and (on POSIX) so long that a Unix socket
+ * path overflows. Falls back to `/tmp` on POSIX, or `%LOCALAPPDATA%\Temp` on
+ * Windows when `tmp` goes through a dot-folder.
  * @param {string} [tmp] os.tmpdir(), overridable for tests
  * @param {{ fallback?: string, platform?: string }} [opts] tests only
  */
 export function neutralTmpdir(tmp = tmpdir(), opts = {}) {
   const platform = opts.platform ?? process.platform;
-  if (platform === 'win32') return tmp;
-  const hidden = tmp.split(sep).some((part) => part.startsWith('.') && part !== '.' && part !== '..');
+  const isHidden = (p) => p.split(/[\\/]/).some((part) => part.startsWith('.') && part !== '.' && part !== '..');
+  const hidden = isHidden(tmp);
+  if (platform === 'win32') {
+    if (!hidden) return tmp;
+    const fallback = opts.fallback ?? (process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Temp') : null);
+    if (!fallback || isHidden(fallback)) return tmp;
+    try {
+      if (!statSync(fallback).isDirectory()) return tmp;
+      accessSync(fallback, constants.W_OK);
+      return fallback;
+    } catch {
+      return tmp;
+    }
+  }
   if (!hidden && tmp.length <= MAX_TMP_LENGTH) return tmp;
   const fallback = opts.fallback ?? '/tmp'; // portability: POSIX-only branch, win32 returned above
   try {

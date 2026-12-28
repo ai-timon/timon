@@ -96,7 +96,7 @@ test('arguments are strict: an unknown or valueless one is refused', () => {
 /** A throwaway repository: a base commit with code, then the given changes in a second one. */
 function repoWith(change, { stage = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ci-changes-'));
-  const git = (...args) => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' });
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.protectNTFS=false', ...args], { cwd: dir, encoding: 'utf8' });
   git('init', '-q');
   mkdirSync(join(dir, 'orchestrator', 'src'), { recursive: true });
   mkdirSync(join(dir, 'public-docs', 'docs'), { recursive: true });
@@ -113,7 +113,7 @@ function repoWith(change, { stage = true } = {}) {
 test('the diff reads the pull request\'s files, renames on both sides', () => {
   const docs = repoWith((dir) => writeFileSync(join(dir, 'public-docs', 'docs', 'a.md'), '# A, edited\n'));
   const moved = repoWith((_dir, git) => git('mv', 'orchestrator/src/guide.ts', 'public-docs/docs/guide.ts'));
-  const odd = repoWith((dir) => writeFileSync(join(dir, 'public-docs', 'docs', 'ñ "quoted".md'), 'x\n'));
+  const odd = repoWith((dir, git) => { git.cwd = dir; stageEntry(git, '100644', 'public-docs/docs/ñ "quoted".md'); }, { stage: false });
   try {
     assert.deepEqual(changedFiles('HEAD^1', 'HEAD', docs), ['public-docs/docs/a.md']);
     assert.equal(decideRun(['--event', 'pull_request', '--base', 'HEAD^1', '--head', 'HEAD'], docs).suites, 'guards');
@@ -303,7 +303,7 @@ test('ci.yml: the pull request that adds the classifier runs every suite, says s
 
 test('ci.yml: with the classifier in the base, the step runs the base\'s copy, not the pull request\'s', { skip: process.platform === 'win32' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'ci-changes-'));
-  const git = (...args) => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' });
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.protectNTFS=false', ...args], { cwd: dir, encoding: 'utf8' });
   try {
     git('init', '-q');
     mkdirSync(join(dir, 'scripts'), { recursive: true });

@@ -12,7 +12,7 @@
  */
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, posix, relative, resolve } from 'node:path';
 import { isBundledNode } from './bundled-node.js';
 import { linuxGraphicalSession } from './desktop-session.js';
 import { readReleaseSource } from './packaged-handback.js';
@@ -107,10 +107,10 @@ export function installedDesktopExecutable(executable: string, home: string, env
     const source = readReleaseSource(home);
     if (!source) return null;
     root = source.root;
-    name = isBundledNode(join(root, source.executable), 'linux') ? LINUX_DESKTOP_EXECUTABLE : basename(source.executable);
+    name = isBundledNode(posix.join(root, source.executable), 'linux') ? LINUX_DESKTOP_EXECUTABLE : posix.basename(source.executable);
   }
   if (/^\/tmp\/\.mount_/.test(root)) return null;
-  return join(root, name);
+  return posix.join(root, name);
 }
 
 /**

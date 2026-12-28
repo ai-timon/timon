@@ -37,6 +37,7 @@ const IMPORTS = [
 ];
 const work = mkdtempSync(join(tmpdir(), 'timon-cli-spawn-approver-src-'));
 after(() => {
+  try { db.close(); } catch { /* already closed */ }
   rmSync(home, { recursive: true, force: true });
   rmSync(work, { recursive: true, force: true });
 });

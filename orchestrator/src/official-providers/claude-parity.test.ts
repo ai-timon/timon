@@ -33,12 +33,13 @@ test('Claude launch preserves arguments, stdin and the system prompt of the old 
     const settingsAt = args.indexOf('--settings');
     // Bypass carries no write guard and no deny rule (decision of 06/12/2026): its settings only cut
     // the account connectors, blocked by default.
+    const parseSettings = (raw: string) => JSON.parse(raw.startsWith('{') ? raw : readFileSync(raw, 'utf8'));
     if (c.name === 'bypass') {
-      assert.deepEqual(JSON.parse(args[settingsAt + 1]!), { disableClaudeAiConnectors: true }, 'bypass blocks no command');
+      assert.deepEqual(parseSettings(args[settingsAt + 1]!), { disableClaudeAiConnectors: true }, 'bypass blocks no command');
       args.splice(settingsAt, 2);
     } else {
       assert.notEqual(settingsAt, -1, 'the product\'s deny list travels in the settings');
-      const settings = JSON.parse(args[settingsAt + 1]!) as {
+      const settings = parseSettings(args[settingsAt + 1]!) as {
         hooks?: { PreToolUse: { matcher: string; hooks: { command: string }[] }[] };
         permissions: { allow?: string[]; deny: string[] };
       };

@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const ORCH = fileURLToPath(new URL('../../', import.meta.url));
@@ -55,6 +55,7 @@ function folder(manifest: Record<string, unknown> = {}, code = 'export function 
   return dir;
 }
 
+describe('timon plugin check', { concurrency: 4 }, () => {
 test('a clean unsigned folder: exit 0, the warning printed, the line format kept', async () => {
   const r = await runTimon(['plugin', 'check', folder()]);
   assert.equal(r.code, 0, r.stderr);
@@ -129,9 +130,14 @@ test('npm found outside the PATH but unable to start (exit 127): the same fallba
 });
 
 test('usage errors exit 64: no folder, a missing folder, an unknown option', async () => {
-  for (const args of [['plugin', 'check'], ['plugin', 'check', join(WORK, 'nope')], ['plugin', 'check', folder(), '--fix']]) {
-    const r = await runTimon(args);
+  const results = await Promise.all(
+    [['plugin', 'check'], ['plugin', 'check', join(WORK, 'nope')], ['plugin', 'check', folder(), '--fix']].map(
+      async (args) => [args, await runTimon(args)] as const,
+    ),
+  );
+  for (const [args, r] of results) {
     assert.equal(r.code, 64, `${args.join(' ')}: ${r.stderr}`);
     assert.match(r.stderr, /usage: timon plugin check/);
   }
+});
 });

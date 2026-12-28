@@ -276,7 +276,13 @@ test('SUG-0063: a plugin installed from a folder (link) travels in the export an
 
   const to = mkdtempSync(join(tmpdir(), 'timon-import-link-'));
   importTimon({ file: out, to });
-  assert.ok(lstatSync(join(to, 'plugins', 'node_modules', '@acme', 'local')).isSymbolicLink());
+  const restored = join(to, 'plugins', 'node_modules', '@acme', 'local');
+  if (process.platform === 'win32') {
+    // Windows bsdtar archives NTFS junctions as directories rather than tar symlinks.
+    assert.ok(existsSync(join(restored, 'index.js')));
+  } else {
+    assert.ok(lstatSync(restored).isSymbolicLink());
+  }
 });
 
 /**
