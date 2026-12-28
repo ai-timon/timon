@@ -48,7 +48,9 @@
       "float": "{title} ouvert en popup",
       "minimized": "{title} réduit",
       "between": "{title} intercalé entre deux îlots",
-      "shown": "{title}, {position} sur {count}"
+      "shown": "{title}, {position} sur {count}",
+      "swap": "{title} échangé avec {target}",
+      "slot": "{title} placé dans l'emplacement vide"
     },
     "openIn": {
       "menu": "Ouvrir dans un split",
@@ -74,6 +76,8 @@
       "top": "Empiler au-dessus de {target}",
       "bottom": "Empiler sous {target}",
       "center": "Ajouter un onglet à {target}",
+      "swap": "Échanger avec {target}",
+      "slot": "Placer ici",
       "root": {
         "left": "Colonne sur toute la hauteur, à gauche",
         "right": "Colonne sur toute la hauteur, à droite",
@@ -127,6 +131,11 @@
     },
     "file": {
       "title": "Fichier"
+    },
+    "slot": {
+      "label": "Emplacement vide",
+      "close": "Fermer cet emplacement vide",
+      "closed": "Emplacement vide fermé"
     },
     "popup": {
       "open": "Ouvrir {title} en popup",

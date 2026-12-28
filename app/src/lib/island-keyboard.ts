@@ -8,7 +8,7 @@
  * the same rectangle and pill.
  */
 
-import { collectLeaves, leafOfTab, type DropRegion, type IslandId, type IslandLayout, type IslandTree, type Rect, type TabId } from './island-tree';
+import { collectLeaves, isSlotLeaf, leafOfTab, type DropRegion, type IslandId, type IslandLayout, type IslandTree, type Rect, type TabId } from './island-tree';
 import type { IslandDragSource } from './island-drop';
 
 export type IslandDirection = 'left' | 'right' | 'up' | 'down';
@@ -89,10 +89,13 @@ export function initialMoveTarget(tree: IslandTree, layout: IslandLayout, source
 
 /**
  * The island the focus shortcut goes to: the next one in reading order (the
- * tree's), wrapping, or the previous one with `back`.
+ * tree's), wrapping, or the previous one with `back`. An empty place has no
+ * tab to give the focus to: it is passed over.
  */
 export function cycleIsland(tree: IslandTree, from: IslandId | null, back = false): IslandId {
-  const leaves = collectLeaves(tree.root);
+  const all = collectLeaves(tree.root);
+  const filled = all.filter((leaf) => !isSlotLeaf(leaf));
+  const leaves = filled.length > 0 ? filled : all;
   const at = leaves.findIndex((leaf) => leaf.id === from);
   if (at < 0) return leaves[back ? leaves.length - 1 : 0]!.id;
   return leaves[(at + (back ? -1 : 1) + leaves.length) % leaves.length]!.id;

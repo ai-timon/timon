@@ -32,6 +32,10 @@ export const widgetCardIslandClient: BundledClientPlugin = {
             maxLength: 200,
             description: 'Placement id of a widget, as widgets_get lists them (e.g. "plugin:@timon/missions:Missions").',
           },
+          empty: {
+            type: 'boolean',
+            description: 'True for an empty space of the cockpit: the widget is not shown, its place is kept free.',
+          },
         },
         // One tab per widget: opening it again focuses it.
         singletonBy: ['widget'],

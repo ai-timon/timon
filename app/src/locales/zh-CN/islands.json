@@ -48,7 +48,9 @@
       "float": "已在浮窗中打开 {title}",
       "minimized": "已最小化 {title}",
       "between": "已将 {title} 插入两个面板之间",
-      "shown": "{title}，第 {position} 个，共 {count} 个"
+      "shown": "{title}，第 {position} 个，共 {count} 个",
+      "swap": "已将 {title} 与 {target} 互换",
+      "slot": "已将 {title} 放入空位"
     },
     "openIn": {
       "menu": "拆分打开",
@@ -74,6 +76,8 @@
       "top": "放在 {target} 上方",
       "bottom": "放在 {target} 下方",
       "center": "向 {target} 添加标签页",
+      "swap": "与 {target} 互换",
+      "slot": "放在这里",
       "root": {
         "left": "左侧整高的一列",
         "right": "右侧整高的一列",
@@ -127,6 +131,11 @@
     },
     "file": {
       "title": "文件"
+    },
+    "slot": {
+      "label": "空位",
+      "close": "关闭此空位",
+      "closed": "空位已关闭"
     },
     "popup": {
       "open": "在浮窗中打开 {title}",

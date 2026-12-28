@@ -48,7 +48,9 @@
       "float": "{title}을(를) 팝업으로 열었습니다",
       "minimized": "{title} 최소화됨",
       "between": "{title}을(를) 두 아일랜드 사이에 삽입했습니다",
-      "shown": "{title}, {count}개 중 {position}번째"
+      "shown": "{title}, {count}개 중 {position}번째",
+      "swap": "{title}와(과) {target}의 자리를 바꿨습니다",
+      "slot": "{title}을(를) 빈 공간에 놓았습니다"
     },
     "openIn": {
       "menu": "분할해서 열기",
@@ -74,6 +76,8 @@
       "top": "{target} 위에 쌓기",
       "bottom": "{target} 아래에 쌓기",
       "center": "{target}에 탭 추가",
+      "swap": "{target}와(과) 자리 바꾸기",
+      "slot": "여기에 놓기",
       "root": {
         "left": "왼쪽에 전체 높이 열",
         "right": "오른쪽에 전체 높이 열",
@@ -127,6 +131,11 @@
     },
     "file": {
       "title": "파일"
+    },
+    "slot": {
+      "label": "빈 공간",
+      "close": "이 빈 공간 닫기",
+      "closed": "빈 공간을 닫았습니다"
     },
     "popup": {
       "open": "{title}을(를) 팝업으로 열기",

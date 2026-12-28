@@ -11,37 +11,40 @@
  *  - no tree yet, or one saved while the cockpit was a page of columns: the
  *    columns become the bento, at the widths and heights they had. Nothing is
  *    rewritten by reading, the old rows stay as they were;
- *  - a card placed since joins the grid on the side of its zone;
- *  - a card taken out leaves it.
+ *  - a card placed since joins the grid on the side of its zone, never in an
+ *    empty place: those are the user's to fill;
+ *  - a card taken out leaves its place empty (`island-slot.ts`).
  *
  * Pure, and its ids come from the cards: the same rows give the same tree in
  * every window and at every render, or each read would remount the cards.
  */
 
-import { ADD_WIDGET_IDS } from '@/components/widget-host/add-widget';
 import type { WidgetLayout, ZoneId } from '@/components/widget-host/widget-layout';
+import { slotContent } from '@/lib/island-slot';
 import {
   HOST_ROUTE,
+  WIDGET_CARD_TYPE,
   allLeaves,
   collectLeaves,
   findNode,
-  insertAt,
+  isSlotLeaf,
+  isSlotTab,
   layoutRects,
   mapLeaves,
   normalizeIslandTree,
   placeAgainst,
   replaceNode,
   withIslandIds,
+  withoutLoneSlots,
   type IslandLeaf,
   type IslandNode,
-  type IslandResult,
   type IslandTab,
   type IslandTree,
 } from '@/lib/island-tree';
 import { COCKPIT_CENTER, COCKPIT_LEFT_RAIL, COCKPIT_RIGHT_RAIL } from './cockpit-zones';
 import type { CockpitColumns } from './cockpit-columns';
 
-export const WIDGET_CARD_TYPE = '@timon/ui-layout:widget-card';
+export { WIDGET_CARD_TYPE };
 
 /** The app's right sidebar: on the cockpit, its cards are part of the grid. */
 export const RIGHT_SIDEBAR: ZoneId = 'sidebar.right.widget';
@@ -90,10 +93,10 @@ function stableId(prefix: string, text: string): string {
 /** The id of the tab a placement makes: it tells a grid of cards from an island opened beside the page of columns. */
 export const cardTabId = (widget: string): string => stableId('c', widget);
 
-/** The widget a tab shows, `null` when the tab is not a card. */
+/** The widget a tab shows, `null` when the tab is not a card (an empty place shows none). */
 export function widgetOfTab(tab: IslandTab): string | null {
   const { widget } = tab.content.params;
-  return tab.content.type === WIDGET_CARD_TYPE && typeof widget === 'string' ? widget : null;
+  return tab.content.type === WIDGET_CARD_TYPE && !isSlotTab(tab) && typeof widget === 'string' ? widget : null;
 }
 
 /** Every widget shown as a card, popups included. */
@@ -153,11 +156,17 @@ export function boardTree(tree: IslandTree, { stacks, shares, known, current }: 
       : { ...tab, content: { ...tab.content, params: { ...tab.content.params, widget: current(widget) } } };
   };
   const keep = (leaf: IslandLeaf): IslandLeaf => ({ ...leaf, tabs: leaf.tabs.map(renamed).filter((tab) => !gone(tab)) });
-  let next: IslandTree = normalizeIslandTree({
+  const keepPlace = (leaf: IslandLeaf): IslandLeaf => {
+    const kept = keep(leaf);
+    if (kept.tabs.length > 0 || leaf.tabs.length === 0) return kept;
+    const tab = { id: stableId('e', leaf.id), content: slotContent() };
+    return { id: leaf.id, kind: 'leaf', tabs: [tab], active: tab.id };
+  };
+  let next: IslandTree = withoutLoneSlots(normalizeIslandTree({
     ...tree,
-    root: mapLeaves(tree.root, keep),
+    root: mapLeaves(tree.root, keepPlace),
     ...(tree.floats ? { floats: tree.floats.map((float) => (float.pinned ? float : { ...float, leaf: keep(float.leaf) })) } : {}),
-  });
+  }));
 
   const taken = new Set(allLeaves(next).flatMap((leaf) => [leaf.id, ...leaf.tabs.map((tab) => tab.id)]));
   const free = (wanted: string): string => {
@@ -201,7 +210,7 @@ export function boardTree(tree: IslandTree, { stacks, shares, known, current }: 
     }
   }
 
-  const board = (root: IslandNode): IslandTree => normalizeIslandTree({ ...next, root, pageless: true });
+  const board = (root: IslandNode): IslandTree => withoutLoneSlots(normalizeIslandTree({ ...next, root, pageless: true }));
   if (pending.length === 0) return board(next.root);
 
   if (!isBento) {
@@ -224,31 +233,6 @@ export function boardTree(tree: IslandTree, { stacks, shares, known, current }: 
     next = board(root);
   }
   return next;
-}
-
-/**
- * A card at the foot of the grid has nothing under it to trade height with:
- * pulled up by its bottom edge, it leaves the room to a "Your widget here"
- * card. `null` when both of those are already in the grid.
- */
-export function freePlaceholder(tree: IslandTree): string | null {
-  const shown = boardWidgets(tree);
-  return ADD_WIDGET_IDS.find((id) => !shown.has(id)) ?? null;
-}
-
-/** `leafId` keeps `share` of the height it has, `widget` takes the rest, under it. */
-export function shortenIsland(tree: IslandTree, leafId: string, widget: string, share: number): IslandResult {
-  const result = insertAt(tree, leafId, 'bottom', { type: WIDGET_CARD_TYPE, params: { widget } });
-  if (result.refused) return result;
-  const added = result.tree.focus;
-  const resize = (node: IslandNode): IslandNode => {
-    if (node.kind === 'leaf') return node;
-    const at = node.children.findIndex((child) => child.id === leafId);
-    if (at < 0 || node.children[at + 1]?.id !== added) return { ...node, children: node.children.map(resize) };
-    const pair = node.ratios[at]! + node.ratios[at + 1]!;
-    return { ...node, ratios: node.ratios.map((ratio, i) => (i === at ? pair * share : i === at + 1 ? pair * (1 - share) : ratio)) };
-  };
-  return { tree: { ...result.tree, root: resize(result.tree.root), focus: leafId }, refused: null };
 }
 
 /** What a card weighs in its column: its share, or its height for one saved in pixels. */
@@ -292,7 +276,8 @@ export function columnWidths(zones: readonly ZoneId[], shares: CockpitColumns): 
 function placeFor(root: IslandNode, zone: ZoneId): { target: string; edge: 'left' | 'right' | 'bottom' } {
   if (zone === COCKPIT_CENTER) {
     const { islands } = layoutRects({ v: 1, root, focus: null }, { x: 0, y: 0, width: 1, height: 1 }, 0);
-    const [largest] = Object.entries(islands).sort(([, a], [, b]) => b.width * b.height - a.width * a.height);
+    const empty = new Set(collectLeaves(root).filter(isSlotLeaf).map((leaf) => leaf.id));
+    const [largest] = Object.entries(islands).sort(([a, x], [b, y]) => Number(empty.has(a)) - Number(empty.has(b)) || y.width * y.height - x.width * x.height);
     return { target: largest![0], edge: 'bottom' };
   }
   const left = zone === COCKPIT_LEFT_RAIL;

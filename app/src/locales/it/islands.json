@@ -48,7 +48,9 @@
       "float": "{title} aperto come popup",
       "minimized": "{title} ridotto a icona",
       "between": "{title} inserito tra due isole",
-      "shown": "{title}, {position} di {count}"
+      "shown": "{title}, {position} di {count}",
+      "swap": "{title} scambiato con {target}",
+      "slot": "{title} inserito nello spazio vuoto"
     },
     "openIn": {
       "menu": "Apri in una divisione",
@@ -74,6 +76,8 @@
       "top": "Impila sopra {target}",
       "bottom": "Impila sotto {target}",
       "center": "Aggiungi una scheda a {target}",
+      "swap": "Scambia con {target}",
+      "slot": "Metti qui",
       "root": {
         "left": "Colonna a tutta altezza, a sinistra",
         "right": "Colonna a tutta altezza, a destra",
@@ -127,6 +131,11 @@
     },
     "file": {
       "title": "File"
+    },
+    "slot": {
+      "label": "Spazio vuoto",
+      "close": "Chiudi questo spazio vuoto",
+      "closed": "Spazio vuoto chiuso"
     },
     "popup": {
       "open": "Apri {title} come popup",

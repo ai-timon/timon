@@ -25,12 +25,15 @@ export const WIDGET_CARD_KEY = 'widget-card';
 /** Placement ids are `plugin:<module>:<key>`; the bound is the params' room, not a guess. */
 const WIDGET_ID = /^[A-Za-z0-9@:._/-]{1,200}$/;
 
-/** `{ widget }`: the placement id from `widgets_get`. The catalog says whether it exists. */
+/**
+ * `{ widget }`: the placement id from `widgets_get`. The catalog says whether
+ * it exists. `empty`: no card, a place of the grid left empty (`isSlotTab`).
+ */
 export function parseWidgetCardParams(raw: unknown): IslandParams | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { widget } = raw as Record<string, unknown>;
+  const { widget, empty } = raw as Record<string, unknown>;
   if (typeof widget !== 'string' || !WIDGET_ID.test(widget)) return null;
-  return { widget };
+  return empty === true ? { widget, empty } : { widget };
 }
 
 /**

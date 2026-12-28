@@ -48,7 +48,9 @@
       "float": "{title} se abrió como ventana emergente",
       "minimized": "{title} minimizado",
       "between": "{title} se insertó entre dos islas",
-      "shown": "{title}, {position} de {count}"
+      "shown": "{title}, {position} de {count}",
+      "swap": "{title} se intercambió con {target}",
+      "slot": "{title} se colocó en el espacio vacío"
     },
     "openIn": {
       "menu": "Abrir en una división",
@@ -74,6 +76,8 @@
       "top": "Apilar encima de {target}",
       "bottom": "Apilar debajo de {target}",
       "center": "Añadir una pestaña a {target}",
+      "swap": "Intercambiar con {target}",
+      "slot": "Colocar aquí",
       "root": {
         "left": "Columna a toda la altura, a la izquierda",
         "right": "Columna a toda la altura, a la derecha",
@@ -127,6 +131,11 @@
     },
     "file": {
       "title": "Archivo"
+    },
+    "slot": {
+      "label": "Espacio vacío",
+      "close": "Cerrar este espacio vacío",
+      "closed": "Espacio vacío cerrado"
     },
     "popup": {
       "open": "Abrir {title} como ventana emergente",

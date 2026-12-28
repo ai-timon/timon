@@ -13,10 +13,12 @@ import {
   addTab,
   childLength,
   dropRegionAt,
+  findLeaf,
   floatLeaf,
   floatOf,
   floatTab,
   findNode,
+  isSlotLeaf,
   insertAt,
   insertAtRoot,
   insertBetween,
@@ -224,6 +226,9 @@ export function islandDropTargetAt(
   if (seam) return seam;
   for (const [islandId, rect] of Object.entries(layout.islands)) {
     if (x < rect.x || x > rect.x + rect.width || y < rect.y || y > rect.y + rect.height) continue;
+    const leaf = tree ? findLeaf(tree, islandId) : null;
+    // An empty place has neither tabs nor sides: it is taken whole.
+    if (leaf && isSlotLeaf(leaf)) return { kind: 'island', islandId, region: 'center' };
     if (headerPx > 0 && y < rect.y + headerPx) {
       // Over the tab bar a drop is always a tab, never an edge (§9).
       return { kind: 'island', islandId, region: 'center', index: tabIndexAt?.(islandId, x) };
@@ -365,11 +370,13 @@ export function windowSnapTargetsAt(
   viewport: Rect,
   exclude: ReadonlySet<IslandId> = new Set(),
   tree?: IslandTree,
+  /** How deep inside an island its sides still answer, when the rest of it is a target too. */
+  depth: { lane: number; seam: number } = { lane: WINDOW_SNAP_LANE_PX, seam: WINDOW_SEAM_PX },
 ): IslandDropTarget[] {
   if (viewport.width <= 0 || viewport.height <= 0) return [];
   const pressed = windowSnapEdgesAt(x - viewport.x, y - viewport.y, viewport);
   if (pressed.length > 0) return pressed.map((edge) => ({ kind: 'root', edge }));
-  const lane = (length: number) => Math.min(WINDOW_SNAP_LANE_PX, length * WINDOW_SNAP_LANE_SHARE);
+  const lane = (length: number) => Math.min(depth.lane, length * WINDOW_SNAP_LANE_SHARE);
   // `inside`: how far past the workspace's edge; `margin`: from the screen's border to that edge.
   const sides: { edge: IslandEdge; inside: number; margin: number; depth: number }[] = [
     { edge: 'left', inside: x - box.x, margin: box.x - viewport.x, depth: lane(box.width) },
@@ -380,7 +387,7 @@ export function windowSnapTargetsAt(
   const lanes = sides
     .filter((s) => s.inside <= Math.max(0, WINDOW_SNAP_PX - s.margin) + s.depth)
     .map((s) => ({ distance: s.inside, target: laneTargetAt(layout, box, s.edge, s.edge === 'top' || s.edge === 'bottom' ? x : y, exclude) }));
-  return [...lanes, ...(tree ? innerTargetsAt(tree, layout, box, x, y, exclude) : [])]
+  return [...lanes, ...(tree ? innerTargetsAt(tree, layout, box, x, y, exclude, depth.seam) : [])]
     .sort((a, b) => a.distance - b.distance)
     .map((s) => s.target)
     .filter((target): target is IslandDropTarget => target !== null);
@@ -402,6 +409,7 @@ function innerTargetsAt(
   x: number,
   y: number,
   exclude: ReadonlySet<IslandId>,
+  reach: number,
 ): { distance: number; target: IslandDropTarget }[] {
   const seam = seamAt(layout, x, y, 0);
   if (seam) return [{ distance: 0, target: seam }];
@@ -409,7 +417,7 @@ function innerTargetsAt(
     && x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height);
   if (!under) return [];
   const [islandId, r] = under;
-  const deep = (length: number) => Math.min(WINDOW_SEAM_PX, length * WINDOW_SEAM_SHARE);
+  const deep = (length: number) => Math.min(reach, length * WINDOW_SEAM_SHARE);
   const sides: { edge: IslandEdge; distance: number; depth: number }[] = [
     { edge: 'left', distance: x - r.x, depth: deep(r.width) },
     { edge: 'right', distance: r.x + r.width - x, depth: deep(r.width) },

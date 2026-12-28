@@ -48,7 +48,9 @@
       "float": "{title} als Pop-up geöffnet",
       "minimized": "{title} minimiert",
       "between": "{title} zwischen zwei Inseln eingefügt",
-      "shown": "{title}, {position} von {count}"
+      "shown": "{title}, {position} von {count}",
+      "swap": "{title} mit {target} getauscht",
+      "slot": "{title} auf dem freien Platz abgelegt"
     },
     "openIn": {
       "menu": "In einer Teilung öffnen",
@@ -74,6 +76,8 @@
       "top": "Über {target} stapeln",
       "bottom": "Unter {target} stapeln",
       "center": "Tab zu {target} hinzufügen",
+      "swap": "Mit {target} tauschen",
+      "slot": "Hier ablegen",
       "root": {
         "left": "Neue Spalte links, volle Höhe",
         "right": "Neue Spalte rechts, volle Höhe",
@@ -127,6 +131,11 @@
     },
     "file": {
       "title": "Datei"
+    },
+    "slot": {
+      "label": "Freier Platz",
+      "close": "Diesen freien Platz schließen",
+      "closed": "Freier Platz geschlossen"
     },
     "popup": {
       "open": "{title} als Pop-up öffnen",
