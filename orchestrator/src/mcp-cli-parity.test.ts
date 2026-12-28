@@ -43,6 +43,7 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['mcp_server_put', { id: 'x', config: { transport: { type: 'stdio', command: 'c' } } }, 'POST /api/mcp', { id: 'x' }],
   ['mcp_server_rm', { id: 'x' }, 'DELETE /api/mcp/x'],
   ['mission_send', { mission_id: 'm', input: 'hi' }, 'POST /api/agents/m/send', { input: 'hi\n' }],
+  ['mission_send', { mission_id: 'm', input: 'hi', idempotency_key: 'k' }, 'POST /api/agents/m/send', { input: 'hi\n', idempotency_key: 'k' }],
   ['mission_steer', { mission_id: 'm', input: 'go left' }, 'POST /api/missions/m/steer', { input: 'go left' }],
   ['mission_status', { mission_id: 'm' }, 'GET /api/missions/m?view=status'],
   ['mission_status', { mission_id: 'm', view: 'full' }, 'GET /api/missions/m'],

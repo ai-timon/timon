@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, agentTurnRefusal, clientTurnState, getTurnState, interruptAgent, isAutonomousMission, isRunning, rewindMissionTo, undoMissionRewind, killAgent, listAgents, loadConfig, respawnWithResume, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, taskWorktreeReclaimed, turnPreparing, whileTurnPrepares } from '../../agent.js';
 import { missionModel } from '../../agent-config.js';
 import { sendAgentMessage, CrossTeamError, UnknownAgentError, UnknownMissionError, InvalidReplyError } from '../../agent-messages.js';
+import { HandoffConflictError, HandoffUndeliverableError, queueHandoff } from '../../mission-handoff.js';
 import { cooldownReason, fallbackFor, refusedUntil } from '../../backend-fallback.js';
 import { readAgentDisplayName } from '../../agent-display-name.js';
 import { messageDateTime } from '../../message-dates.js';
@@ -262,6 +263,54 @@ function answerMessageRefusal(req: Request, res: Response, err: unknown): boolea
     return true;
   }
   return false;
+}
+
+/** `POST /api/agents/:id/send` with a key: text only, a queued message carries no file. */
+const HandoffBodySchema = z.object({
+  input: z.string().max(100_000).refine((text) => text.trim() !== ''),
+  idempotency_key: z.string().trim().min(1).max(200),
+}).strict();
+
+/**
+ * A follow-up queued under a key for a mission the caller may write to. The key
+ * and the answer belong to the mission that sends: only its own token names it,
+ * never a header, a session or the daemon token. 202 says it is queued, which is
+ * no receipt; the same call again reads whether a turn took it (`picked`).
+ */
+function answerHandoff(req: Request, res: Response, target: MissionRow): void {
+  if (!communicationAllowed(req, res)) return;
+  const db = scopedDb(viewerFromRequest(req));
+  const sender = req.auth?.kind === 'api-token' && req.auth.missionId ? db.getMission(req.auth.missionId) : undefined;
+  if (!sender) {
+    forbidden(req, res, { kind: 'scope', reason: 'only a mission can queue a message under an idempotency_key' });
+    return;
+  }
+  const parsed = HandoffBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json(apiError('handoff_invalid',
+      'with idempotency_key, expected { input: string, idempotency_key: string of 1 to 200 characters } and nothing else'));
+    return;
+  }
+  try {
+    const { message, replayed } = queueHandoff(
+      { sender, target, text: parsed.data.input, key: parsed.data.idempotency_key }, db.enqueueMessage,
+    );
+    const queued = message.status === 'pending';
+    res.status(queued ? 202 : 200).json({
+      queued, status: message.status, message_id: message.id, ...(replayed ? { idempotent: true } : {}),
+    });
+  } catch (err) {
+    if (err instanceof HandoffConflictError) {
+      res.status(409).json(apiError('handoff_key_conflict', err.message));
+      return;
+    }
+    if (err instanceof HandoffUndeliverableError) {
+      res.status(409).json(apiError('handoff_undeliverable', err.message));
+      return;
+    }
+    if (answerMessageRefusal(req, res, err)) return;
+    throw err;
+  }
 }
 
 const SPAN_CURSOR = z.string().regex(SPAN_CURSOR_PATTERN);
@@ -1677,7 +1726,7 @@ export function registerRoutes(
   });
 
   app.post('/api/agents/:id/send', async (req, res) => {
-    const body = req.body as MissionTurnBody;
+    const body = req.body as MissionTurnBody & { idempotency_key?: unknown };
     if (typeof body?.input !== 'string') {
       res.status(400).json(apiError('input_required', 'input (string) required'));
       return;
@@ -1690,6 +1739,10 @@ export function registerRoutes(
       // The one answer that lets the chat start over on a new mission: anything
       // else means the conversation still exists (TIM-0167).
       res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    if (body.idempotency_key !== undefined) {
+      answerHandoff(req, res, m);
       return;
     }
     const origin = agentCallerOrigin(req);
