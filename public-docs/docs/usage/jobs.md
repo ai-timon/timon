@@ -1,18 +1,74 @@
 ---
-title: Following jobs
+title: Following workstreams and jobs
 ---
 
-A job follows one request across projects. For example, if an agent changes
-a website and asks another agent to update its documentation, you can check
-both pieces of work together. A request handled entirely by small delegated
-missions also counts as a job.
+The **Chantiers** plugin follows your work across projects, at two levels:
 
-## Ask your orchestrator
+- a **workstream** (*chantier* in French) is a goal you set, with milestones
+  and the work that serves it;
+- a **job** is one request and everything it started. For example, if an agent
+  changes a website and asks another agent to update its documentation, you can
+  check both pieces of work together. A request handled entirely by small
+  delegated missions also counts as a job.
 
-Enable the **Jobs** plugin and attach its **timon_jobs** MCP server to your
-orchestrator. The plugin is off by default. It provides one read-only tool,
-`job_status`. Checking progress reads existing work without waking the other
-agents.
+The plugin is off by default. Turn it on in **Marketplace → Installed**.
+
+## The workstreams card
+
+Open the widget window of the cockpit and add **Workstreams**. The card reads
+from top to bottom:
+
+| Section | What it lists |
+| --- | --- |
+| **Your turn** | Deliveries to confirm, questions, decisions and approvals waiting for you. |
+| **In progress** | One line per active workstream: progress, milestones, then what blocks it, what it waits for, or the next step. |
+| **Up next** | Workstreams not started yet. |
+| **Outside workstreams** | Recent work, running or blocked, that no workstream has. |
+| **Finished this week** | Workstreams delivered in the last 7 days. |
+
+Select a workstream to unfold it: what finished means, its milestones with
+their proof, the linked work and the conversation of its agent. Select an item
+of **Your turn** to open the conversation where the answer is expected. With
+several projects, a menu at the top keeps one of them.
+
+Progress counts the milestones that were validated, by weight. A milestone
+whose linked work is over says so, but it only counts once it is validated with
+a proof. Work linked to a workstream without a milestone does not change its
+progress.
+
+An agent proposes a delivery and you confirm it, or answer **Not yet**. No
+agent can mark a workstream as delivered. Once delivered, only you can change
+it.
+
+**Outside workstreams** counts whole conversations. If one conversation started
+several pieces of work and one of them is linked, the others do not show there:
+have your agent link each piece as it starts it.
+
+## Let an agent keep them up to date
+
+Attach the **timon_workstreams** MCP server to the agent that leads your
+projects. It gives four tools:
+
+- `workstream_list` reads every workstream in one call, and the recent work
+  that has none;
+- `workstream_get` reads one of them in detail;
+- `workstream_save` creates or changes one, validates a milestone with its
+  proof, or proposes a delivery;
+- `workstream_link` links a task, a mission, a series, a TO DO idea or a pull
+  request, or unlinks it.
+
+Then ask for what you want: “Open a workstream for the new checkout, finished
+when a customer has paid with it”, “Where are we?”. You can keep
+as many workstreams active as you want, in as many projects as you want.
+
+To talk to one agent about everything without ever waiting for it, see
+[A pilot agent that stays free](pilot-agent.md).
+
+## Ask about a job
+
+Attach the plugin's **timon_jobs** MCP server to your orchestrator. It provides
+one read-only tool, `job_status`. Checking progress reads existing work without
+waking the other agents.
 
 - Ask “What needs my attention?” to check the overview. The tool takes no
   arguments for this view.
@@ -24,7 +80,7 @@ The overview shows up to 20 jobs. It checks open questions and approvals
 first, then tasks in progress, blocked tasks, queued tasks, the 50 most
 recent missions and completed tasks. It considers up to 25 tasks per status.
 For blocked and completed tasks, the most recent status changes come first.
-On large boards, Jobs can only sort the first 1,000 tasks per status in
+On large boards, the plugin can only sort the first 1,000 tasks per status in
 priority order, oldest first within each priority. Use an ID if a job is
 missing from the overview.
 
@@ -45,7 +101,7 @@ counts. Use its state to see how it ended.
 
 The first matching state wins. Check `actions` and `blockers` for the items
 involved. Completed work stays complete when the orchestrator stops or
-Timon restarts. Jobs treats an idle delegation with no pending work, failure
+Timon restarts. The plugin treats an idle delegation with no pending work, failure
 or explicit outcome as a plain report. It cannot distinguish a manual stop
 from automatic cleanup in that case.
 
@@ -55,15 +111,22 @@ its outcome, so the latest outcome can be approximate.
 
 ## Read from an integration
 
-Use a signed-in account with access to Jobs, missions and Kanban. Your
-projects and account permissions determine which parts count. A job outside
-your access returns the same response as an unknown one.
+Use a signed-in account with access to the plugin, missions and Kanban. Your
+projects and account permissions determine which parts count. A job or a
+workstream outside your access returns the same response as an unknown one.
 
 - `GET /api/plugins/jobs/jobs` returns the overview in `jobs`.
 - `GET /api/plugins/jobs/jobs/mission:abc123` returns one summary and its
   `parts`. You can also use a `task:` reference.
-- The MCP server uses `POST /api/plugins/jobs/mcp` through Timon's relay.
-  The tool returns summaries only.
+- `GET /api/plugins/jobs/workstreams` returns the workstreams, the number of
+  active ones and the recent work without one. Add `?project=` or `?states=` to
+  narrow it.
+- `GET /api/plugins/jobs/workstreams/<id>` returns one workstream with its
+  milestones and its linked work.
+- The MCP servers use `POST /api/plugins/jobs/mcp` for jobs and
+  `POST /api/plugins/jobs/mcp/workstreams` for workstreams, through Timon's
+  relay.
 
-Disabling Jobs removes the tool and routes. Your missions and tasks stay
-where they are. When you enable Jobs again it reads them afresh.
+Disabling the plugin removes the card, the tools and the routes. Your missions
+and tasks stay where they are, and your workstreams are kept: you find them
+again when you enable it.
