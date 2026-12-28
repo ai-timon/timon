@@ -1,0 +1,18 @@
+{
+  "kitDisplay": {
+    "working": "Working",
+    "done": "Done",
+    "waiting": "Waiting for your answer",
+    "blocked": "Blocked",
+    "idle": "Idle",
+    "remove": "Remove {label}",
+    "unread": "Unread",
+    "soonFull": "Soon full",
+    "almostFull": "Almost full",
+    "retry": "Retry",
+    "notifications": "Notifications",
+    "emptyFeed": "Updates from your TIMs will appear here.",
+    "select": "Select {title}",
+    "selection": "Selection"
+  }
+}
