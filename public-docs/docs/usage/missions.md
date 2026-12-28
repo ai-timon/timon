@@ -315,6 +315,20 @@ Each accepted steer returns how it landed: `method: "live"` when the agent reads
 
 An agent in a team is also held to its team: it can read, write to, steer, stop or change its own missions, those of the agents of its team, of the agent that launched it and of the agent it reports to. Any other mission answers `mission_not_found`, even one it launched itself. This does not limit you, nor an agent that is in no team.
 
+### Queuing a follow-up under a key
+
+An agent that must not lose a follow-up, nor send it twice, gives it a key: `mission_send` with `idempotency_key`, or `timon send MISSION_ID "…" --idempotency-key KEY` from inside a mission. Instead of being refused while the other mission is busy, the message waits and becomes that mission's next turn, never another mission's. It also waits when the agent already runs [every turn it may](settings.md#active-turns-per-agent).
+
+The answer gives a `message_id` and a `status`:
+
+| `status` | Meaning |
+|---|---|
+| `pending` | Queued. This is not a receipt: nobody has read the message yet. |
+| `picked` | A turn of that mission took it. |
+| `held`, `expired` | It will not be delivered: the exchange between the two agents [was stopped](agent-tools.md), or the recipient is gone. |
+
+Sending the same key and the same text again queues nothing and returns the current status. The same key with another text, or for another mission, is refused with `handoff_key_conflict`. Each mission has its own keys. When the turn that took the message ends, its answer comes back to the mission that sent it. Without a key, `timon send` and `mission_send` work as before.
+
 ## Copying and replying to a message
 
 Hover a message to show its buttons; each one says what it does when you point at it. Under an agent's message:
