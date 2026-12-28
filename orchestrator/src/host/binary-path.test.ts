@@ -20,6 +20,7 @@ test('the Codex CLI embedded in the ChatGPT app is a macOS candidate', { skip: P
 });
 
 import { chmodSync, existsSync, mkdtempSync, mkdirSync, readdirSync, realpathSync, statSync, symlinkSync, writeFileSync, rmSync } from 'node:fs';
+import { linkFileOrSkip } from '../../tests/helpers/symlinks.js';
 import { diskTrustStat, untrustedPathProblem, type TrustStat } from './trusted-tree.js';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
@@ -73,7 +74,7 @@ test('Windows accepts an app execution alias that stat refuses (winget)', (t) =>
   mkdirSync(apps);
   mkdirSync(locked);
   writeFileSync(join(locked, 'winget.exe'), '');
-  symlinkSync(join(locked, 'winget.exe'), join(apps, 'winget.exe'));
+  if (!linkFileOrSkip(t, join(locked, 'winget.exe'), join(apps, 'winget.exe'))) return;
   chmodSync(locked, 0o000);
   if (process.getuid?.() === 0) { t.skip('root reads through any permission'); return; }
   const options = { platform: 'win32' as const, path: apps, homeDir: home, env: {} };

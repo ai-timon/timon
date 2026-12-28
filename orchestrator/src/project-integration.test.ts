@@ -1,6 +1,7 @@
 import './test-home.js';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { linkDirectory } from '../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { test } from 'node:test';
@@ -110,7 +111,7 @@ test('gh_config_dir: a folder an agent can write is refused', () => {
 test('gh_config_dir: a link out of the home is refused, a file is refused', () => {
   const outside = realpathSync(mkdtempSync(join(tmpdir(), 'timon-integration-out-')));
   const link = join(home, 'gh-link');
-  symlinkSync(outside, link, 'dir'); // portability: test-only link, Windows needs dir links
+  linkDirectory(outside, link);
   assert.match(String(ghConfigDirProblem(link, { home })), /inside your home/);
   const file = join(home, 'gh-file');
   writeFileSync(file, '');

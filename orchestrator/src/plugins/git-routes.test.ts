@@ -5,7 +5,8 @@
  * Witness server on 127.0.0.1:0, never :3000; real throwaway git repositories.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { linkDirectory } from '../../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -783,7 +784,7 @@ test('every read and gesture takes the repo; without it, the root as before', as
 });
 
 test('a repo outside the project is refused: .., absolute path, symbolic link out', async () => {
-  symlinkSync(outside, join(multi, 'out-link'), 'dir');
+  linkDirectory(outside, join(multi, 'out-link'));
   const bad = ['../x', '..', 'notes/../..', join(outside), '/etc', 'C:\\Windows', '\\\\server\\share', ''];
   for (const repo of bad) {
     const q = `slug=multiproj&repo=${encodeURIComponent(repo)}`;

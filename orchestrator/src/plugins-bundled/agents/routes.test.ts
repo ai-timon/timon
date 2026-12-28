@@ -3,7 +3,8 @@
  * require the matching permission. Ephemeral no longer trusts
  * `X-TIMON-Agent`. Isolated TIMON_HOME, witness on 127.0.0.1:0.
  */
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync, unlinkSync, utimesSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, unlinkSync, utimesSync } from 'node:fs';
+import { linkDirectory, linkFileOrSkip } from '../../../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -313,7 +314,7 @@ function zipOf(names: string[]): Buffer {
   return Buffer.concat([...locals, dir, end]);
 }
 
-test('the Files viewer serves raw bytes by magic bytes, inside the agent cwd only', async () => {
+test('the Files viewer serves raw bytes by magic bytes, inside the agent cwd only', async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'timon-files-raw-'));
   const outside = mkdtempSync(join(tmpdir(), 'timon-files-raw-outside-'));
   writeFileSync(join(outside, 'secret.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]));
@@ -331,8 +332,7 @@ test('the Files viewer serves raw bytes by magic bytes, inside the agent cwd onl
   writeFileSync(join(cwd, 'fake.png'), 'not really a png');
   writeFileSync(join(cwd, 'clip.mp4'), Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypmp42'), Buffer.alloc(64)]));
   mkdirSync(join(cwd, 'sub'));
-  symlinkSync(outside, join(cwd, 'link-out'));
-  symlinkSync(join(outside, 'secret.png'), join(cwd, 'secret-link.png'));
+  linkDirectory(outside, join(cwd, 'link-out'));
   const created = await call('POST', '/api/agents', {
     cookie: adminCookie,
     body: { name: 'files.raw', system_prompt: '# raw', config: { cwd } },
@@ -386,13 +386,19 @@ test('the Files viewer serves raw bytes by magic bytes, inside the agent cwd onl
     await r.arrayBuffer();
   }
 
-  // Outside the working directory — dot-dot, a symlinked folder, a symlinked
-  // file — is refused, and the bytes never leave.
-  for (const escape of ['../' + outside.split(/[\\/]/).pop() + '/secret.png', 'link-out/secret.png', 'secret-link.png']) {
+  // Outside the working directory — dot-dot, a symlinked folder — is refused,
+  // and the bytes never leave.
+  for (const escape of ['../' + outside.split(/[\\/]/).pop() + '/secret.png', 'link-out/secret.png']) {
     const r = await get(escape, { cookie: adminCookie });
     assert.equal(r.status, 403, escape);
     assert.match(JSON.stringify(await r.json()), /escapes/);
   }
+  await t.test('a file symlink out of the working directory is refused', async (st) => {
+    if (!linkFileOrSkip(st, join(outside, 'secret.png'), join(cwd, 'secret-link.png'))) return;
+    const r = await get('secret-link.png', { cookie: adminCookie });
+    assert.equal(r.status, 403, 'secret-link.png');
+    assert.match(JSON.stringify(await r.json()), /escapes/);
+  });
   // Network and drive paths are refused before anything touches disk.
   for (const network of ['//host/share/a.png', '\\\\host\\share\\a.png', 'C:\\Windows\\a.png', 'pic\0.png']) {
     const r = await get(network, { cookie: adminCookie });

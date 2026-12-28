@@ -11,7 +11,8 @@ import '../../tests/helpers/paid-license.js';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { linkDirectory } from '../../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -379,7 +380,7 @@ test('the real loader admits and activates the package (permissions, settings.se
   const dir = mkdtempSync(join(tmpdir(), 'timon-hermes-loader-'));
   const dest = join(dir, 'node_modules', '@timon-ai', 'plugin-hermes-gateway');
   mkdirSync(join(dir, 'node_modules', '@timon-ai'), { recursive: true });
-  symlinkSync(PACKAGE, dest, 'dir');
+  linkDirectory(PACKAGE, dest);
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'timon-plugins', private: true, dependencies: { '@timon-ai/plugin-hermes-gateway': 'file:hermes' } }));
   const loader = new PluginLoader(ctx, { dir, host: daemonHost(ctx), plugins: () => ({}), allowUnsigned: () => true });
   attachPluginLoader(app, loader);

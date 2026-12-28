@@ -8,7 +8,8 @@ import '../test-home.js';
 import '../../tests/helpers/paid-license.js';
 import { after, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { linkDirectory } from '../../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -100,7 +101,7 @@ async function withPlugin(body: (url: (path: string) => string) => Promise<void>
   const dir = mkdtempSync(join(tmpdir(), 'timon-github-issues-plugins-'));
   const dest = join(dir, 'node_modules', '@timon-ai', 'plugin-github-issues');
   mkdirSync(dirname(dest), { recursive: true });
-  symlinkSync(PACKAGE, dest, 'dir');
+  linkDirectory(PACKAGE, dest);
   writeFileSync(join(dir, 'package.json'), JSON.stringify({
     name: 'timon-plugins', private: true, dependencies: { '@timon-ai/plugin-github-issues': 'file:github-issues' },
   }));

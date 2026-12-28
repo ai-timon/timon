@@ -9,7 +9,8 @@
 import './test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { linkDirectory } from '../tests/helpers/symlinks.js';
 import { join, sep } from 'node:path';
 
 const claudeHome = mkdtempSync(join(process.env.TIMON_HOME as string, 'claude-home-'));
@@ -35,11 +36,7 @@ writeSkill(join(catRoot, 'skills', 'engineering'), 'review', 'ENGINEERING-REVIEW
 writeSkill(join(catRoot, 'skills', 'writing'), 'review', 'WRITING-REVIEW');
 writeSkill(join(catRoot, 'skills', 'writing'), 'edit', 'EDIT-PROCEDURE');
 writeSkill(outside, 'escape', 'ESCAPED');
-let linked = false;
-try {
-  symlinkSync(join(outside, 'escape'), join(catRoot, 'linked'), 'dir');
-  linked = true;
-} catch { /* no symlink right (Windows without developer mode) */ }
+linkDirectory(join(outside, 'escape'), join(catRoot, 'linked'));
 mkdirSync(join(catRoot, '.claude-plugin'), { recursive: true });
 writeFileSync(join(catRoot, '.claude-plugin', 'plugin.json'), JSON.stringify({
   name: 'mattpocock-skills',
@@ -108,7 +105,7 @@ test('a manifest path out of the plugin root is refused', () => {
   assert.equal(dirs.length, 3);
   assert.ok(dirs.every((d) => d.startsWith(catRoot + sep)));
   assert.ok(!listAllSkills().some((e) => e.id.endsWith(':escape')));
-  if (linked) assert.ok(!dirs.some((d) => d.endsWith(`${sep}linked`)));
+  assert.ok(!dirs.some((d) => d.endsWith(`${sep}linked`)));
 });
 
 test('one skill name in two categories: the smaller path wins, the other is shadowed', async () => {

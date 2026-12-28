@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { SKILLS_DIR, TIMON_HOME } from './paths.js';
 import { foldsCase } from '../tests/helpers/case-folding.js';
+import { canCreateFileSymlink, linkDirectory, linkFileOrSkip } from '../tests/helpers/symlinks.js';
 import { seal } from './secrets/box.js';
 import { resolveMasterKey } from './secrets/key.js';
 
@@ -68,12 +69,11 @@ put('nb-ref', '.env', 'SECRET=DOTFILE MARKER\n');
 put('nb-ref', '.git/config', 'GIT MARKER\n');
 // A file outside every skill, reachable only through a link.
 writeFileSync(join(TIMON_HOME, 'outside.txt'), 'OUTSIDE MARKER\n');
-// A link needs a privilege on Windows (developer mode): without it, those cases are not exercised.
-let linked = true;
-try {
+linkDirectory(TIMON_HOME, join(dir('nb-ref'), 'linked-dir'));
+const fileLinked = canCreateFileSymlink();
+if (fileLinked) {
   symlinkSync(join(TIMON_HOME, 'outside.txt'), join(dir('nb-ref'), 'link.md'), 'file');
-  symlinkSync(TIMON_HOME, join(dir('nb-ref'), 'linked-dir'), 'junction');
-} catch { linked = false; }
+}
 
 upsertSkill('nb-plain', '---\nname: nb-plain\ndescription: Nothing next to it.\n---\n\nPLAIN BODY\n');
 
@@ -93,7 +93,7 @@ test('readSkillFile: a text file of the folder is served', () => {
   assert.deepEqual(readSkillFile('nb-ref', 'references/api.md'), { path: 'references/api.md', content: 'API REFERENCE MARKER\n' });
 });
 
-test('readSkillFile refuses every way out of the skill folder', () => {
+test('readSkillFile refuses every way out of the skill folder', async (t) => {
   const refused = (rel: string, status: number, id = 'nb-ref') => {
     assert.throws(() => readSkillFile(id, rel), (err: unknown) => err instanceof SkillFileError && err.status === status, rel);
   };
@@ -106,14 +106,15 @@ test('readSkillFile refuses every way out of the skill folder', () => {
   refused('.git/config', 400);
   refused('references//api.md', 400);
   refused('SKILL.md', 400);
-  if (linked) {
-    refused('link.md', 404);
-    refused('linked-dir/outside.txt', 404);
-  }
+  refused('linked-dir/outside.txt', 404);
   refused('references', 404);
   refused('absent.md', 404);
   refused('logo.png', 415);
   refused('api.md', 400, '..');
+  await t.test('file symlink out of the skill folder is refused', (st) => {
+    if (!fileLinked && !linkFileOrSkip(st, join(TIMON_HOME, 'outside.txt'), join(dir('nb-ref'), 'link.md'))) return;
+    refused('link.md', 404);
+  });
 });
 
 test('remoteSkillFiles: whole text files while they fit, the rest named', () => {

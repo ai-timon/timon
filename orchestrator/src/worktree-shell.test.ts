@@ -4,7 +4,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { linkDirectory } from '../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isHeldByGrepai, purgeShell, sweepShells } from './worktree-shell.js';
@@ -70,7 +71,7 @@ test('a symlink under the root is neither followed nor removed', () => {
   const target = makeShell(makeRoot(), 'target', GRACE * 2);
   mkdirSync(root, { recursive: true });
   const link = join(root, 'task-f');
-  symlinkSync(target, link, 'dir');
+  linkDirectory(target, link);
   assert.equal(purgeShell(root, link, 0, Date.now(), []), 'not-shell');
   assert.equal(existsSync(link), true);
   assert.equal(existsSync(join(target, '.grepai', 'index.gob')), true);
@@ -81,7 +82,7 @@ test('purging a shell unlinks inner symlinks without emptying their target', () 
   const root = makeRoot();
   const deps = makeShell(makeRoot(), 'deps', 0);
   const path = makeShell(root, 'task-g', GRACE * 2);
-  symlinkSync(deps, join(path, 'node_modules'), 'dir');
+  linkDirectory(deps, join(path, 'node_modules'));
   const t = (Date.now() - GRACE * 2) / 1000;
   utimesSync(path, t, t);
   assert.equal(purgeShell(root, path, GRACE, Date.now(), []), 'purged');
@@ -94,9 +95,9 @@ test('purging a shell removes nested and dangling links first, never their targe
   const path = makeShell(root, 'task-n', GRACE * 2);
   mkdirSync(join(path, 'app'));
   mkdirSync(join(path, '.claude'));
-  symlinkSync(deps, join(path, 'app', 'node_modules'), 'dir');
-  symlinkSync(deps, join(path, '.claude', 'skills'), 'dir');
-  symlinkSync(join(deps, 'missing'), join(path, 'dangling'), 'dir');
+  linkDirectory(deps, join(path, 'app', 'node_modules'));
+  linkDirectory(deps, join(path, '.claude', 'skills'));
+  linkDirectory(join(deps, 'missing'), join(path, 'dangling'));
   const t = (Date.now() - GRACE * 2) / 1000;
   utimesSync(path, t, t);
   assert.equal(purgeShell(root, path, GRACE, Date.now(), []), 'purged');
@@ -111,7 +112,7 @@ test('a shell whose link cannot be removed is kept whole', { skip: (process.plat
   const path = makeShell(root, 'task-l', GRACE * 2);
   const locked = join(path, 'app');
   mkdirSync(locked);
-  symlinkSync(deps, join(locked, 'node_modules'), 'dir');
+  linkDirectory(deps, join(locked, 'node_modules'));
   chmodSync(locked, 0o555);
   const aged = (Date.now() - GRACE * 2) / 1000;
   utimesSync(path, aged, aged);

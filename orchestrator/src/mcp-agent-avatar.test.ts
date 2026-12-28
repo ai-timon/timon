@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { canCreateFileSymlink, linkDirectory, skipWithoutFileSymlinks } from '../tests/helpers/symlinks.js';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -29,7 +30,11 @@ writeFileSync(join(outside, 'secret.png'), PNG);
 writeFileSync(join(work, 'notes.txt'), 'hello');
 writeFileSync(join(work, 'big.png'), Buffer.alloc(AVATAR_MAX_BYTES + 1));
 mkdirSync(join(work, 'sub'));
-symlinkSync(join(outside, 'secret.png'), join(work, 'sub', 'link.png'));
+linkDirectory(outside, join(work, 'sub', 'linked-dir'));
+const hasFileSymlink = canCreateFileSymlink();
+if (hasFileSymlink) {
+  symlinkSync(join(outside, 'secret.png'), join(work, 'sub', 'link.png'));
+}
 
 type Seen = { method: string; url: string; body: Record<string, unknown> };
 
@@ -129,7 +134,8 @@ test('agent_set_avatar refuses a bad file, an escape and ambiguous input without
     const cases: Array<Record<string, unknown>> = [
       { agent_name: 'a.b', file: '../' + outside.split('/').pop() + '/secret.png' },
       { agent_name: 'a.b', file: join(outside, 'secret.png') },
-      { agent_name: 'a.b', file: 'sub/link.png' },
+      { agent_name: 'a.b', file: 'sub/linked-dir/secret.png' },
+      ...(hasFileSymlink ? [{ agent_name: 'a.b', file: 'sub/link.png' }] : []),
       { agent_name: 'a.b', file: 'notes.txt' },
       { agent_name: 'a.b', file: 'big.png' },
       { agent_name: 'a.b', file: 'missing.png' },
@@ -152,10 +158,13 @@ test('agent_set_avatar surfaces the daemon refusal (403)', async () => {
   });
 });
 
-test('readAvatarFile accepts a file inside the root and refuses the rest', () => {
+test('readAvatarFile accepts a file inside the root and refuses the rest', async (t) => {
   assert.equal(readAvatarFile('me.png', work).mime, 'image/png');
-  assert.throws(() => readAvatarFile('sub/link.png', work), /inside the working directory/);
+  assert.throws(() => readAvatarFile('sub/linked-dir/secret.png', work), /inside the working directory/);
   assert.throws(() => readAvatarFile('.', work));
+  await t.test('file symlink out of the working directory is refused', { skip: skipWithoutFileSymlinks() }, () => {
+    assert.throws(() => readAvatarFile('sub/link.png', work), /inside the working directory/);
+  });
 });
 
 test('timon agent set-avatar: sends the file, clears, and refuses an escape locally', async () => {

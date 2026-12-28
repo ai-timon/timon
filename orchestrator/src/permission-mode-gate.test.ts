@@ -11,7 +11,8 @@ import { createTestAccount } from '../tests/helpers/accounts.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { linkDirectory } from '../tests/helpers/symlinks.js';
 import type { AddressInfo } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -138,7 +139,7 @@ test('auto, in a task worktree under the Timon home: an edit in the project\'s c
     const id = randomUUID();
     const worktree = join(TIMON_HOME_DIR, 'worktrees', id);
     mkdirSync(worktree, { recursive: true });
-    symlinkSync(join(MOTION, 'docs'), join(worktree, 'docs'), 'dir');
+    linkDirectory(join(MOTION, 'docs'), join(worktree, 'docs'));
     dbApi.createMission(id, 'motion.coder', 'work', { channel }, owner.id);
     dbApi.setMissionPermissionModeOverride(id, 'auto');
     dbApi.setMissionCwdOverride(id, worktree);

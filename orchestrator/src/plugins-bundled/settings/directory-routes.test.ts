@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { linkDirectory } from '../../../tests/helpers/symlinks.js';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, parse } from 'node:path';
@@ -51,8 +52,7 @@ mkdirSync(join(root, 'beta'));
 mkdirSync(join(root, 'Alpha'));
 mkdirSync(join(root, '.hidden'));
 writeFileSync(join(root, 'notes.md'), 'not a folder');
-let linked = false;
-try { symlinkSync(join(root, 'beta'), join(root, 'gamma-link'), 'dir'); linked = true; } catch { /* Windows without the right to make links. */ }
+linkDirectory(join(root, 'beta'), join(root, 'gamma-link'));
 
 async function list(path: string | null, who: Fake | null, files?: string): Promise<{ status: number; json: Record<string, unknown> }> {
   const params = new URLSearchParams();
@@ -88,7 +88,7 @@ test('the folders of a directory, sorted, without its files, with their parent',
   assert.equal(out.json.parent, dirname(root));
   assert.equal(out.json.truncated, false);
   const entries = out.json.entries as Array<{ name: string; path: string; hidden: boolean }>;
-  const expected = ['.hidden', 'Alpha', 'beta', ...(linked ? ['gamma-link'] : [])];
+  const expected = ['.hidden', 'Alpha', 'beta', 'gamma-link'];
   assert.deepEqual(entries.map((e) => e.name), expected);
   assert.deepEqual(entries.find((e) => e.name === 'Alpha'), { name: 'Alpha', path: join(root, 'Alpha'), hidden: false });
   assert.equal(entries.find((e) => e.name === '.hidden')?.hidden, true);

@@ -12,7 +12,8 @@ import '../../tests/helpers/paid-license.js';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { linkDirectory, linkFileOrSkip } from '../../tests/helpers/symlinks.js';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -189,7 +190,7 @@ test('profiles: default and the named ones, never a deleted, stray, linked or mi
   const outside = mkdtempSync(join(tmpdir(), 'agent-import-hermes-out-'));
   cleanup.push(() => rmSync(outside, { recursive: true, force: true }));
   write(outside, { 'config.yaml': 'x: 1\n' });
-  symlinkSync(outside, join(hermes, 'profiles', 'linked'), 'dir');
+  linkDirectory(outside, join(hermes, 'profiles', 'linked'));
 
   const found = await lib.detectHermes(onHost(home));
   assert.ok(found);
@@ -216,7 +217,7 @@ test('.env names are read byte by byte; no value ever becomes a string', () => {
   assert.equal(capped.truncated, true);
 });
 
-test('.env is refused when it is a link, a hard link, a folder or too large', async () => {
+test('.env is refused when it is a link, a hard link, a folder or too large', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'agent-import-env-'));
   cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
   const outside = join(dir, 'outside.txt');
@@ -224,7 +225,6 @@ test('.env is refused when it is a link, a hard link, a folder or too large', as
   const cases: Array<[string, (root: string) => void, string | null, string[]]> = [
     ['absent', () => {}, null, []],
     ['plain', (root) => writeFileSync(join(root, '.env'), `KEY=${SECRETS[2]}\n`), null, ['KEY']],
-    ['symlink', (root) => symlinkSync(outside, join(root, '.env')), 'link', []],
     ['hard link', (root) => linkSync(outside, join(root, '.env')), 'hard-link', []],
     ['folder', (root) => mkdirSync(join(root, '.env')), 'special', []],
     ['too large', (root) => writeFileSync(join(root, '.env'), 'A=1\n'.repeat(lib.ENV_FILE_MAX_BYTES / 4 + 1)), 'too-large', []],
@@ -238,6 +238,15 @@ test('.env is refused when it is a link, a hard link, a folder or too large', as
     assert.deepEqual(out.names, names, label);
     noSecret(JSON.stringify(out), label);
   }
+  await t.test('file symlink .env is refused', async (st) => {
+    const root = join(dir, 'symlink');
+    mkdirSync(root);
+    if (!linkFileOrSkip(st, outside, join(root, '.env'))) return;
+    const out = await lib.readEnvNames(root);
+    assert.equal(out.skipped, 'link', 'symlink');
+    assert.deepEqual(out.names, [], 'symlink');
+    noSecret(JSON.stringify(out), 'symlink');
+  });
 });
 
 /* ── The manifest ───────────────────────────────────────────────────────── */

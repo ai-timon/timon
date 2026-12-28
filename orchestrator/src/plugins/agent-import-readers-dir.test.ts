@@ -6,7 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { linkDirectory, linkFileOrSkip } from '../../tests/helpers/symlinks.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { foldsCase } from '../../tests/helpers/case-folding.js';
@@ -77,18 +78,26 @@ test('the deny list applies before wants, even to an adapter asking for everythi
   }
 });
 
-test('symbolic links are reported and never followed, to a file or to a folder', async () => {
+test('symbolic links are reported and never followed, to a file or to a folder', async (t) => {
   const outside = tree({ 'secret.md': 'outside the root', 'dir/SKILL.md': 'outside skill' });
   const root = tree({ 'skills/real/SKILL.md': 'real' });
   try {
-    symlinkSync(join(outside, 'secret.md'), join(root, 'skills', 'leak.md'));
-    symlinkSync(join(outside, 'dir'), join(root, 'skills', 'linked'), 'dir');
+    linkDirectory(join(outside, 'dir'), join(root, 'skills', 'linked'));
     const out = await readDirSource(root, ['skills/**']);
     assert.deepEqual([...out.files.keys()], ['skills/real/SKILL.md']);
     assert.deepEqual(
       out.skipped.filter((s) => s.reason === 'link').map((s) => s.path).sort(),
-      ['skills/leak.md', 'skills/linked'],
+      ['skills/linked'],
     );
+    await t.test('file symlink is also reported and never followed', async (st) => {
+      if (!linkFileOrSkip(st, join(outside, 'secret.md'), join(root, 'skills', 'leak.md'))) return;
+      const withFile = await readDirSource(root, ['skills/**']);
+      assert.deepEqual([...withFile.files.keys()], ['skills/real/SKILL.md']);
+      assert.deepEqual(
+        withFile.skipped.filter((s) => s.reason === 'link').map((s) => s.path).sort(),
+        ['skills/leak.md', 'skills/linked'],
+      );
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });
