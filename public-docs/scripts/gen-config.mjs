@@ -4,7 +4,7 @@ import {readFileSync, writeFileSync, mkdtempSync, rmSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {tmpdir} from 'node:os';
 import {resolve, dirname, join} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {applyRewrites, assertPublishable, isExcluded, reportUnusedRewrites} from './doc-policy.mjs';
 const site = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const temporaryHome = mkdtempSync(join(tmpdir(), 'timon-docs-config-'));
@@ -12,7 +12,8 @@ process.env.TIMON_HOME = temporaryHome;
 try {
   // Load only the pure schema, never config/load.ts (which accesses the instance).
   const require = createRequire(resolve(site, '../orchestrator/package.json'));
-  const source = readFileSync(resolve(site, '../orchestrator/src/config/schema.ts'), 'utf8');
+  const schemaPath = resolve(site, '../orchestrator/src/config/schema.ts');
+  const source = readFileSync(schemaPath, 'utf8');
   // Since 12/09/2026 the schema derives `daemon.installDir` from its own
   // location (`import.meta.url`), which a CommonJS sandbox cannot evaluate. The
   // generator hands it a fictitious module URL: the value is never published
@@ -24,7 +25,7 @@ try {
   // Since 25/11/2026 `profile` defaults from the running OS. The sandbox gets
   // a fixed platform so the page does not depend on the machine that
   // generates it; its row describes the rule instead.
-  runInNewContext(compiled, {exports, __schemaModuleUrl: 'file:///timon/orchestrator/src/config/schema.ts', process: {platform: 'linux'}, require: name => {
+  runInNewContext(compiled, {exports, __schemaModuleUrl: pathToFileURL(schemaPath).href, process: {platform: 'linux'}, require: name => {
     if (!allowed.has(name)) throw new Error(`Unexpected schema dependency: ${name}`);
     return require(name);
   }}, {timeout: 5000});

@@ -45,7 +45,8 @@ try {
   for (const entry of entries) {
     const out = join(root, entry.folder);
     await plugin({siteDir: site, siteConfig: {presets: [['classic', {docs: {path: 'docs'}}]]}}, {
-      entryPoints: [resolve(site, '../packages', entry.pkg, 'src', entry.source)],
+      // TypeDoc treats entryPoints as globs and rejects Windows backslashes.
+      entryPoints: [resolve(site, '../packages', entry.pkg, 'src', entry.source).replaceAll('\\', '/')],
       tsconfig: resolve(site, '../packages', entry.pkg, 'tsconfig.json'),
       out,
       name: entry.name,
