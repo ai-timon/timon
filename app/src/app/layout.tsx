@@ -59,6 +59,7 @@ import { localeDirection } from '@/lib/i18n';
 import { headers } from 'next/headers';
 import { CSP_HEADER, scriptNonceOf } from '@/lib/content-security-policy';
 import '@/styles/globals.css';
+import '@/styles/kit.css';
 
 export const dynamic = 'force-dynamic';
 

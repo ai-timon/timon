@@ -1,5 +1,8 @@
 'use client';
 
+import * as kitComponents from './kit-components';
+export * from './kit-components';
+
 /**
  * `@timon/ui` — the component kit a plugin builds its surface with (§10.15).
  *
@@ -135,6 +138,7 @@ export function useSettingsOpen(): boolean {
 /** What `@timon/ui` exposes. One object, so `platform-globals` and the served
  *  module cannot list different members. */
 export const UI_KIT = {
+  ...kitComponents,
   Tile, Button, Input, Label, Separator, Switch,
   Dialog, DialogPortal, DialogOverlay, DialogTrigger, DialogClose, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription,
   Select, SelectGroup, SelectValue, SelectTrigger, SelectContent, SelectLabel, SelectItem, SelectSeparator, SelectScrollUpButton, SelectScrollDownButton,
