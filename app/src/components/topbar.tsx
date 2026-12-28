@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -9,6 +10,7 @@ import { SetupRestartBanner } from '@/components/setup-restart-banner';
 import { LicenseLockReload } from '@/components/license-lock-reload';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { BrowserToggle } from '@/components/browser-toggle';
+import { PhoneBarRow, PhoneBarSheet } from '@/components/phone-bar';
 import { VerticalNav } from '@/components/vertical-nav';
 import { InstanceBadge, useInstance } from '@/components/instance-provider';
 import { Slot } from '@/lib/plugin-host/render';
@@ -17,6 +19,7 @@ import { useWidgetEditing } from '@/components/widget-host/widget-host';
 import { TOPBAR_CENTER_ZONE } from '@/components/widget-host/widget-catalog';
 import { useMobile } from '@/hooks/use-mobile';
 import { t } from '@/lib/i18n';
+import { setPhoneSheetOpen, usePhoneBar } from '@/lib/phone-bar';
 import { WindowMachineName } from '@/components/window-frame';
 import { nextHeaderScrollState, topbarSlideFrames, TOPBAR_SLIDE } from '@/lib/header-scroll';
 
@@ -48,6 +51,13 @@ export function TopBar({
   const folded = collapsed ?? hiddenByScroll;
   const mobile = useMobile();
   const editing = useWidgetEditing();
+  // A phone showing a conversation, or tabs piled up, gets ONE bar: the agents
+  // row and the tabs go to the sheet it opens, the bar's widgets to the menu
+  // (`lib/phone-bar.ts`). Not in Edit Layout, where each zone is a drop target
+  // in its own place.
+  const phone = usePhoneBar();
+  const single = mobile && !editing && (phone.conversation !== null || phone.tabs !== null);
+  useEffect(() => { if (folded) setPhoneSheetOpen(false); }, [folded]);
   // The middle of the bar is a widget zone, where the Working agents widget
   // starts (TODO #479). From `md` it sits between the logo and the controls;
   // on a phone it is a row of its own under the bar (see below). Mounted in
@@ -66,6 +76,30 @@ export function TopBar({
       label={t('layout.topbarCenterWidgets')}
       className="flex h-full min-w-0 flex-1 items-center justify-center [&>.widget-frame>.widget-content]:min-w-0 [&>.widget-frame]:min-w-0 [&>.widget-frame]:shrink"
     />
+  );
+
+  // The bar's widget zone: the bell by default, and any widget with a flat form
+  // the user drops here in Edit Layout. One line, at the height of the controls
+  // next to it, so the band never grows and the phone fold keeps its fixed
+  // height. `topbar.item` stays beside it, unchanged, for plugins that register
+  // a plain control.
+  const barItems = (
+    <>
+      <WidgetZone
+        zone="topbar.widget"
+        slot="topbar.widget"
+        orientation="horizontal"
+        hideWhenEmpty
+        label={t('layout.topbarWidgets')}
+        className={cn(
+          'relative z-10 flex h-9 shrink-0 items-center gap-1',
+          // On a phone a wide card (the quotas) scrolls in place, down to
+          // the bell's own width: it would push the menu out of the screen.
+          !editing && 'max-md:min-w-0 max-md:shrink max-md:[&>.widget-frame]:min-w-9 max-md:[&>.widget-frame]:shrink max-md:[&>.widget-frame]:overflow-x-auto max-md:[&>.widget-frame]:[scrollbar-width:none]',
+        )}
+      />
+      <Slot name="topbar.item" />
+    </>
   );
 
   // The active-agents row on phones (empty:hidden) and the folding bar make
@@ -178,8 +212,8 @@ export function TopBar({
             system's title bar, the row also keeps room at its ends for the
             window's buttons or the macOS traffic lights (both 0 elsewhere,
             see `components/window-frame.tsx`). */}
-        <div className="flex items-center gap-3 py-1.5 pl-[calc(0.75rem+var(--timon-window-lights-w,0px))] pr-[calc(0.75rem+var(--timon-window-controls-w,0px))] sm:pl-[calc(1rem+var(--timon-window-lights-w,0px))] sm:pr-[calc(1rem+var(--timon-window-controls-w,0px))]">
-          <Link
+        <div className={cn('flex items-center py-1.5', single ? 'gap-1' : 'gap-3', 'pl-[calc(0.75rem+var(--timon-window-lights-w,0px))] pr-[calc(0.75rem+var(--timon-window-controls-w,0px))] sm:pl-[calc(1rem+var(--timon-window-lights-w,0px))] sm:pr-[calc(1rem+var(--timon-window-controls-w,0px))]')}>
+          {single ? <PhoneBarRow /> : <Link
             prefetch={false}
             href="/"
             aria-label={`${instance.displayName} — cockpit`}
@@ -190,7 +224,7 @@ export function TopBar({
             <BrandLogo className="h-5 md:h-6" />
             {/* Only the development instance paints anything here. */}
             <InstanceBadge className="ml-1.5" />
-          </Link>
+          </Link>}
           {/* The machine the window drives, as the system's title bar named
               it: only in a desktop window that has none. */}
           <WindowMachineName className="hidden md:block" />
@@ -200,27 +234,11 @@ export function TopBar({
           <div className="hidden min-w-0 flex-1 self-stretch md:flex">
             {!mobile && centerZone}
           </div>
-          <div className="flex-1 md:hidden" />
+          {!single && <div className="flex-1 md:hidden" />}
           {extra}
-          {/* The bar's widget zone: the bell by default, and any widget with a
-              flat form the user drops here in Edit Layout. One line, at the
-              height of the controls next to it, so the band never grows and
-              the phone fold keeps its fixed height. `topbar.item` stays
-              beside it, unchanged, for plugins that register a plain control. */}
-          <WidgetZone
-            zone="topbar.widget"
-            slot="topbar.widget"
-            orientation="horizontal"
-            hideWhenEmpty
-            label={t('layout.topbarWidgets')}
-            className={cn(
-              'relative z-10 flex h-9 shrink-0 items-center gap-1',
-              // On a phone a wide card (the quotas) scrolls in place, down to
-              // the bell's own width: it would push the menu out of the screen.
-              !editing && 'max-md:min-w-0 max-md:shrink max-md:[&>.widget-frame]:min-w-9 max-md:[&>.widget-frame]:shrink max-md:[&>.widget-frame]:overflow-x-auto max-md:[&>.widget-frame]:[scrollbar-width:none]',
-            )}
-          />
-          <Slot name="topbar.item" />
+          {/* The single bar of a phone keeps only what a widget puts there
+              itself (`PhoneBarItem`: the bell, a quota near its limit). */}
+          {single && phone.hosts.menu ? createPortal(barItems, phone.hosts.menu) : barItems}
           {/* Mobile: the hamburger takes the place of the theme toggle,
               which moves into the drawer (see VerticalNav). */}
           <div className="hidden items-center md:flex">
@@ -251,13 +269,19 @@ export function TopBar({
           !editing && '[&:not(:has([data-agent-tab],[data-project-tab]))]:hidden',
         )}
       >
-        {mobile && centerZone}
+        {mobile && !single && centerZone}
       </div>
+      {single && <PhoneBarSheet projects={centerZone} />}
     </header>
     <VerticalNav mobileOpen={navOpen} onMobileClose={() => setNavOpen(false)} />
     </>
   );
 }
+
+/** What a person does to scroll, as opposed to a thread that scrolls by itself. */
+const GESTURES = ['touchmove', 'wheel', 'pointerdown', 'keydown'] as const;
+/** How long a scroll still belongs to the gesture before it. */
+const GESTURE_MS = 1500;
 
 /**
  * Hides the header when scrolling down, reveals it as soon as scrolling up
@@ -279,6 +303,7 @@ function useHideOnScroll(enabled: boolean): boolean {
   // counter would read a jump between them as one giant scroll.
   const perEl = useRef<WeakMap<object, { lastY: number; upTravel: number }>>(new WeakMap());
   const shared = useRef({ hidden: false, lockUntil: 0 });
+  const lastGesture = useRef(Number.NEGATIVE_INFINITY);
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return;
@@ -309,12 +334,18 @@ function useHideOnScroll(enabled: boolean): boolean {
         { y, range: el.scrollHeight - el.clientHeight, now: performance.now() },
       );
       perEl.current.set(el, { lastY: next.lastY, upTravel: next.upTravel });
+      // A conversation that opens at its end, or follows its answer, scrolls by
+      // itself: the bar only leaves for the person's own gesture.
+      if (next.hidden && !shared.current.hidden && performance.now() - lastGesture.current > GESTURE_MS) return;
       shared.current = { hidden: next.hidden, lockUntil: next.lockUntil };
       setHidden(next.hidden);
     };
 
+    const onGesture = () => { lastGesture.current = performance.now(); };
+    for (const type of GESTURES) document.addEventListener(type, onGesture, { capture: true, passive: true });
     document.addEventListener('scroll', onScroll, true);
     return () => {
+      for (const type of GESTURES) document.removeEventListener(type, onGesture, { capture: true });
       document.removeEventListener('scroll', onScroll, true);
       mq.removeEventListener('change', syncMq);
     };

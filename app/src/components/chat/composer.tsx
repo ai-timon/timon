@@ -43,6 +43,7 @@ import {
   SquareTerminal,
   X,
 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
@@ -92,6 +93,8 @@ import { GitBranchPicker } from './git-branch-picker';
 import { COMPOSER_MAX_HEIGHT, COMPOSER_MAX_HEIGHT_CSS, fitTextarea, observeTextareaWidth } from '@/lib/textarea-autosize';
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
 import { textWithQuotes, useDraftText, type ComposerDraftSetter, type ComposerDraftStore, type ComposerQuote } from '@/lib/composer-draft';
+import { setPhoneSheetOpen } from '@/lib/phone-bar';
+import { useComposerEngaged } from './use-composer-engaged';
 import { useSlashMenu } from './use-slash-menu';
 import type {
   Agent,
@@ -135,6 +138,10 @@ export type ChatComposerValue = {
   /** Density and width, decided by the page (multichat, sidepanel). */
   dense: boolean;
   narrow: boolean;
+  /** On a phone: one line until the person writes. */
+  phone?: boolean;
+  /** Where the strip above the field is painted instead: the top bar's sheet of a phone (`lib/phone-bar.ts`). */
+  headerHost?: HTMLElement | null;
   input: string;
   /** `store: false`: shown, not kept as the draft (a recalled prompt). */
   setInput: ComposerDraftSetter;
@@ -352,6 +359,8 @@ function ChatComposer() {
     if (!el) return;
     return observeTextareaWidth(el, COMPOSER_MAX_HEIGHT);
   }, [taRef]);
+  const dock = useRef<HTMLDivElement>(null);
+  const { engaged, handlers } = useComposerEngaged(c?.phone === true, dock, taRef);
   if (!c) return null;
   const {
     agent, liveStats, currentMissionId, pendingModelOverride, pendingBackendOverride,
@@ -362,12 +371,16 @@ function ChatComposer() {
     slashOpen, slashSuggestions, slashSel, setSlashSel, setSlashDismissed, acceptSlash,
     recording, toggleDictation, dictationUnavailable, audioLevels, visualizerActive, missionCwd,
     call, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
-    columnToggles,
+    columnToggles, phone = false, headerHost = null,
   } = c;
   // Declared by the backend: a remote agent cannot open a file announced by
   // its path on this disk. Images still go inline (paste, drop).
   const acceptsFiles = capabilitiesFor(catalog, effBackend).attachments;
   const hasDraft = !!input.trim() || quotes.length > 0 || pendingImages.length > 0 || pendingFiles.length > 0 || boxed.length > 0;
+  // On a phone the field, the call and the action button share one line until
+  // the person writes; the same elements throughout, so the field keeps its
+  // focus and its keyboard when the other controls come.
+  const resting = phone && !engaged && !hasDraft && !reply && !recording && !dragging;
   // `send` empties the field: the prompt is taken before it goes.
   // `alternate` = Ctrl/Cmd+Enter: while the agent works, the other of steer
   // and queue than Enter does.
@@ -382,7 +395,7 @@ function ChatComposer() {
     setQuotes((draft) => draft.filter((quote) => quote.id !== id));
     taRef?.current?.focus({ preventScroll: true });
   };
-  const workingPlaceholder = thinking
+  const workingPlaceholder = thinking && !resting
     ? i18n(appearance.enterWhileWorking === 'steer' ? 'chatPage.workingHintSteer' : 'chatPage.workingHintQueue', {
       mod: detectTerminalPlatform() === 'mac' ? '⌘' : 'Ctrl',
     })
@@ -397,8 +410,21 @@ function ChatComposer() {
       ? i18n('voiceCall.connecting')
       : `${i18n('voiceCall.live')} · ${i18n('voiceCall.stop')}`;
 
+  const header = (
+    <ComposerHeader
+      agent={agent}
+      cwd={missionCwd ?? agent.cwd ?? null}
+      compact={dense}
+      narrow={narrow}
+      sheet={headerHost !== null}
+      onNewConversation={headerHost ? () => { setPhoneSheetOpen(false); onNewConversation(); } : onNewConversation}
+      newMission={newMission}
+      columnToggles={columnToggles}
+    />
+  );
+
   return (
-    <div data-composer-dock="" data-send-ready={canSend ? 'true' : 'false'} className={cn(
+    <div ref={dock} {...(phone ? handlers : {})} data-composer-dock="" data-composer-rest={resting ? '' : undefined} data-send-ready={canSend ? 'true' : 'false'} className={cn(
       // shrink-0: without this, a height-constrained flex-col (short
       // viewport) clipped the composer — and with it the small
       // decorative strip, pushed out of view below the fold. Only
@@ -418,15 +444,7 @@ function ChatComposer() {
       // touched the cell's coloured outline.
       dense ? "px-1.5 pb-1.5" : "px-[var(--chat-pad,0.375rem)] pb-1.5 md:pb-3 lg:pb-4",
     )}>
-      <ComposerHeader
-        agent={agent}
-        cwd={missionCwd ?? agent.cwd ?? null}
-        compact={dense}
-        narrow={narrow}
-        onNewConversation={onNewConversation}
-        newMission={newMission}
-        columnToggles={columnToggles}
-      />
+      {headerHost ? createPortal(header, headerHost) : header}
       <div
         onDragOver={(e) => {
           // Only a file drag arms the overlay: dragging selected text inside
@@ -450,6 +468,7 @@ function ChatComposer() {
         }}
         className={cn(
         "relative z-10 transition-colors",
+        resting && "flex items-center",
         dense
           ? "bg-transparent"
           : cn(
@@ -464,7 +483,11 @@ function ChatComposer() {
               // Borderless keeps a TRANSPARENT border rather than none:
               // dropping the 1px would move the whole input by one pixel
               // the moment the option is ticked.
-              appearance.showInputBorder
+              // A phone's is told by its fill alone, whatever the option: the
+              // surface that stands out from the page in each theme.
+              phone
+                ? "border border-transparent bg-muted [:root.light_&]:bg-card"
+                : appearance.showInputBorder
                 ? "border border-border focus-within:border-primary/50"
                 : "border border-transparent",
             ),
@@ -526,7 +549,7 @@ function ChatComposer() {
         })}
       </div>
     )}
-    <div className="relative flex items-end gap-2">
+    <div className={cn("relative flex items-end gap-2", resting && "min-w-0 flex-1")}>
       {slashOpen && (
         <SlashPopup
           items={slashSuggestions}
@@ -646,7 +669,11 @@ function ChatComposer() {
         onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         placeholder={workingPlaceholder}
         rows={1}
-        className="w-full resize-none overscroll-contain border-0 bg-transparent px-1 py-2 text-[13.5px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/70 [@media_(pointer:coarse)]:text-[16px]"
+        className={cn(
+          "w-full resize-none overscroll-contain border-0 bg-transparent px-1 py-2 text-[13.5px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/70 [@media_(pointer:coarse)]:text-[16px]",
+          // A long agent name must not wrap the hint onto a second line.
+          resting && "overflow-hidden whitespace-nowrap",
+        )}
         style={{ minHeight: 24, maxHeight: COMPOSER_MAX_HEIGHT_CSS }}
       />
     </div>
@@ -657,8 +684,9 @@ function ChatComposer() {
       * around the send button. */}
     {/* Measured as a container: the pills fold on the bar's own width,
       * so a phone and a narrow island on a desktop both get it. */}
-    <div className="flex items-center justify-between gap-2 pt-1 [container-type:inline-size]">
+    <div className={cn("flex items-center", resting ? "shrink-0" : "justify-between gap-2 pt-1 [container-type:inline-size]")}>
       <ComposerSettingsPills
+        hidden={resting}
         agent={agent}
         liveStats={liveStats}
         currentMissionId={currentMissionId}
@@ -727,7 +755,7 @@ function ChatComposer() {
         )}
         {/* The explanation sits on a wrapper: a disabled button gets no hover
           * in every browser, so its own title may never show. */}
-        <span title={acceptsFiles ? undefined : i18n('chatPage.attachImagesOnly')}>
+        <span hidden={resting} title={acceptsFiles ? undefined : i18n('chatPage.attachImagesOnly')}>
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
@@ -1144,6 +1172,7 @@ function ComposerHeader({
   cwd,
   compact,
   narrow,
+  sheet,
   onNewConversation,
   newMission,
   columnToggles,
@@ -1152,6 +1181,8 @@ function ComposerHeader({
   cwd: string | null;
   compact: boolean;
   narrow: boolean;
+  /** In the sheet of a phone's top bar: a plain line, its buttons a finger's size. */
+  sheet: boolean;
   onNewConversation: () => void;
   newMission?: NewMissionOptions | null;
   columnToggles?: ComposerColumnToggles | null;
@@ -1170,10 +1201,12 @@ function ComposerHeader({
 
   const sides = !compact && columnToggles && (columnToggles.left || columnToggles.right);
   return (
-    <div className={compact ? undefined : composerColumnClass(narrow)}>
+    <div className={compact || sheet ? undefined : composerColumnClass(narrow)}>
       <div data-composer-header="" className={cn(
         'group/composer-bar relative z-0 flex items-center justify-between gap-2 tabular-nums text-muted-foreground',
-        compact
+        sheet
+          ? 'text-[13px] text-foreground/80 [&_button]:min-h-10 [&_button]:min-w-10 [&_svg]:size-[1.125rem]'
+          : compact
           ? 'px-1 pb-1 pt-0.5 text-[9.5px]'
           : cn(
               // As wide as the card, and 1rem under it: past the card's rounded
@@ -1229,6 +1262,7 @@ function ComposerHeader({
  *   during the mission it switches the thread.
  */
 function ComposerSettingsPills({
+  hidden = false,
   agent,
   liveStats,
   currentMissionId,
@@ -1244,6 +1278,8 @@ function ComposerSettingsPills({
   onReasoningEffort,
   onOpenLlm,
 }: {
+  /** A phone's composer at rest: kept mounted, out of sight. */
+  hidden?: boolean;
   agent: Agent;
   liveStats: LiveStats;
   currentMissionId: string | null;
@@ -1315,7 +1351,7 @@ function ComposerSettingsPills({
   }
 
   return (
-    <div className="flex min-w-0 items-center gap-1.5">
+    <div className={cn("min-w-0 items-center gap-1.5", hidden ? "hidden" : "flex")}>
       {appearance.showModel && (
         <LlmMenu
           backend={effBackend}

@@ -3,7 +3,10 @@
 import dynamic from 'next/dynamic';
 import { ChatIslandHost, ChatIslandUnderlay } from '@/components/chat/chat-island-host';
 import { useChatChrome, WithoutChatChrome } from './chat-chrome';
-import { IslandRoutePrimary, useIslandRouteFocused } from '@/components/islands/island-workspace';
+import { IslandRoutePrimary, useIslandRouteFocused, useIslandRouteVisible } from '@/components/islands/island-workspace';
+import { IslandContentContext } from '@/components/islands/island-content';
+import { useMobile } from '@/hooks/use-mobile';
+import { usePhoneBarHost, usePhoneConversation } from '@/lib/phone-bar';
 import { toggledMcp } from '@/lib/mcp-grant';
 import { chatPin, fetchAgentDetails, missionOwnerAgent, requestedChatMission } from '@/lib/chat-entry';
 import { missionDetailUrl, takePreloadedChatMission } from '@/lib/chat-mission-preload';
@@ -19,7 +22,8 @@ import { markConversationShown, useAfterConversation } from '@/lib/load-priority
 import { useGlassBubble } from '@/components/chat/glass-bubbles';
 import { renderToolJson, tryRenderToolJson } from '@/lib/tool-json';
 import Link from 'next/link';
-import { Fragment, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { Fragment, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { EGRESS_DEEP_LINK_PARAM } from '@/lib/egress';
 import { useEgressDeepLink } from '@/lib/egress-deep-link';
@@ -1329,6 +1333,7 @@ export function ChatClient({
   onAgentSpoke,
   onSetupTrouble,
   routeParams,
+  threadHeader,
 }: {
   /** Override URL ?agent= param. Used by /multichat to pin a slot to a
    *  specific agent without depending on the page URL. */
@@ -1395,6 +1400,10 @@ export function ChatClient({
   /** The address this conversation was keyed on, from `ChatRoute`: the live
    *  one moves first, while the previous conversation is still on screen. */
   routeParams?: URLSearchParams;
+  /** What a host shows above the conversation (the agents of a card), handed
+   *  over on a phone only: it scrolls away with the thread, and stays in reach
+   *  in the top bar's sheet. */
+  threadHeader?: ReactNode;
 } = {}) {
   const liveParams = useSearchParams();
   const params = routeParams ?? liveParams;
@@ -2396,6 +2405,9 @@ export function ChatClient({
   const browserPanelOpen = useBrowserPanelOpen();
   const { dragging: widgetDragging, editing: layoutEditing, widgetsOf } = useWidgetHost();
   const appearance = useChatAppearance();
+  const phoneScreen = useMobile();
+  const routeVisible = useIslandRouteVisible();
+  const islandActive = useContext(IslandContentContext)?.active ?? true;
   // The stored title only: a conversation nobody named yet shows no header,
   // rather than the first line of its brief the rail falls back to.
   const conversationTitle = useMemo(() => {
@@ -6246,6 +6258,17 @@ export function ChatClient({
   // room of a real chat. `dense` therefore isolates the density, `compact`
   // keeps the chrome.
   const dense = compact && !chromeComplet;
+  // A phone gives the thread everything it can: the agent, the title and the
+  // conversation's tools are in the top bar and its sheet (`lib/phone-bar.ts`),
+  // the stack is one line and the composer another. A chat another tab covers
+  // stays mounted and must not speak for the one on screen.
+  const phone = phoneScreen && !dense && !setup;
+  const onPhoneBar = phone && routeVisible && islandActive;
+  usePhoneConversation(onPhoneBar && agent.name
+    ? { agent: agent.name, label: agentShown, project: project?.name || agent.project || null, title: conversationTitle }
+    : null);
+  const toolsHost = usePhoneBarHost('tools');
+  const phoneTools = onPhoneBar ? toolsHost : null;
 
   // Missions delegated by THIS conversation whose return has not come back.
   // Read here and only here: the rail card and the thread banner share the
@@ -6744,7 +6767,8 @@ export function ChatClient({
               <ThreadHandles onChange={(largeur, persist) => setThreadWidth(largeur, persist)} onReset={() => setThreadWidth(null)} />
             </div>
           )}
-          {appearance.showTitle && conversationTitle && (
+          {phoneTools && threadHeader && createPortal(<div className="order-first">{threadHeader}</div>, phoneTools)}
+          {!phone && appearance.showTitle && conversationTitle && (
             <div className={cn(
               'relative z-10 flex min-w-0 shrink-0 justify-center pt-1',
               !dense && 'mx-auto w-[calc(100%-var(--chat-pad)*2)]',
@@ -6806,6 +6830,22 @@ export function ChatClient({
               // copy / read-aloud row) can be scrolled up out of the gradient.
               dense ? "pt-2 pb-2" : "pt-3 pb-12 md:pt-6",
             )}>
+              {/* On a phone the agents of the card and the title open the
+                  thread and leave with it, instead of standing above it. */}
+              {phone && (threadHeader || (appearance.showTitle && conversationTitle)) && (
+                <div data-thread-header="" className="flex min-w-0 flex-col items-center gap-1">
+                  {threadHeader}
+                  {appearance.showTitle && conversationTitle && (
+                    <h2
+                      title={conversationTitle}
+                      data-testid="chat-conversation-title"
+                      className="min-w-0 max-w-full truncate px-3 text-center text-[12.5px] font-medium text-muted-foreground"
+                    >
+                      {conversationTitle}
+                    </h2>
+                  )}
+                </div>
+              )}
               {purge && (messages.length > 0 || !thinking) && (
                 <p className={cn(
                   "text-center text-[12.5px] text-muted-foreground/70",
@@ -6921,7 +6961,17 @@ export function ChatClient({
               wherever the reader is in the thread; then what is running: the
               queue, the tool in flight, and what the pilot still waits for
               (the same hook as the rail's card). */}
-          <ComposerStack compact={dense} wide={larg}>
+          <ComposerStack
+            compact={dense}
+            wide={larg}
+            summary={phone ? {
+              cards: readOnly ? [] : waitingCards.map((m) => ({ id: cardRequestId(m)!, form: waitingCardOf(m, currentMissionId, agentShown).form })),
+              queued: queuedView.length,
+              tools: inlineRunning ? 0 : barTools.length,
+              subagents: subagentRuns.filter((run) => run.status === 'running').length,
+              missions: delegations.length,
+            } : null}
+          >
             {!readOnly && waitingCards.map((m, i) => (
               <WaitingCardDock
                 key={m.id}
@@ -6995,6 +7045,8 @@ export function ChatClient({
               applyReasoningEffort,
               dense,
               narrow: larg,
+              phone,
+              headerHost: phoneTools,
               draft: composerDraft,
               setInput,
               quotes,

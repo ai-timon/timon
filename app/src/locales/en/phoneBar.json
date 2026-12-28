@@ -1,0 +1,20 @@
+{
+  "phoneBar": {
+    "back": "Back",
+    "open": "{name}: projects, tabs and tools",
+    "sheet": "Projects, tabs and tools",
+    "conversation": "Conversation",
+    "projects": "Projects and agents",
+    "tabs": "Open tabs",
+    "stack": {
+      "questions": "{count, plural, one {# question} other {# questions}}",
+      "decisions": "{count, plural, one {# decision} other {# decisions}}",
+      "queued": "{count} queued",
+      "tools": "{count, plural, one {# tool running} other {# tools running}}",
+      "subagents": "{count, plural, one {# subagent} other {# subagents}}",
+      "missions": "{count, plural, one {# mission} other {# missions}}",
+      "unfold": "Show the details",
+      "fold": "Hide the details"
+    }
+  }
+}

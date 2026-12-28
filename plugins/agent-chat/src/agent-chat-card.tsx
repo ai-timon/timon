@@ -1,7 +1,7 @@
 import { createElement, useCallback, useEffect, useMemo, useState } from 'react';
 import { apiErrorMessage, cn, confirmAction, Tile } from '@timon/ui';
 import {
-  AgentConversation, agentFace, AGENTS_CHANGED_EVENT, DuplicateAgentDialog, findAgent, openAgentEditor, RenameAgentDialog, toast, useAgents, useProjects,
+  AgentConversation, agentFace, AGENTS_CHANGED_EVENT, DuplicateAgentDialog, findAgent, openAgentEditor, RenameAgentDialog, toast, useAgents, useMobile, useProjects,
   type AgentRename, type WidgetProps,
 } from '@timon/system';
 import { AgentAdd } from './agent-add.js';
@@ -11,6 +11,7 @@ import { CustomizeAgentDialog } from './customize-agent-dialog.js';
 import {
   customizationOf, customizeAgent, instanceModes, removeAgent, shownAgent, type AgentChatInstance,
 } from './instances.js';
+import { Scope } from './scope.js';
 import { t } from './strings.js';
 
 type StopReport = { missions: unknown[]; messages: unknown[]; tasks: unknown[]; triggers: unknown[]; workflow_runs?: unknown[]; workflows?: unknown[] };
@@ -132,6 +133,28 @@ export function AgentChatCard({
     else onDelete();
   }, [instance, onSave, onDelete]);
 
+  const phone = useMobile();
+  // The one picture of the card: one avatar per agent, the current one larger.
+  // Right-click on one opens its menu.
+  const avatars = (
+    <div className="flex shrink-0 items-center justify-center pr-2">
+      <AgentShortcuts
+        modes={modes}
+        active={agent}
+        agents={agents}
+        projets={projets}
+        onSelect={changerAgent}
+        onContextMenu={(nom, e) => setMenu({ agent: nom, x: e.clientX, y: e.clientY })}
+      />
+      <AgentAdd
+        agents={agents}
+        projets={projets}
+        excluded={onCard}
+        onAdd={(nom) => onSave({ ...instance, subAgents: [...instance.subAgents, { agent: nom }] })}
+      />
+    </div>
+  );
+
   return (
     <Tile
       // The header row only exists while editing the layout, for the drag
@@ -142,30 +165,16 @@ export function AgentChatCard({
       actions={editing ? handle : undefined}
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        {/* The one picture of the card: one avatar per agent, the current
-            one larger. Right-click on one opens its menu. */}
-        <div className="flex shrink-0 items-center justify-center pr-2">
-          <AgentShortcuts
-            modes={modes}
-            active={agent}
-            agents={agents}
-            projets={projets}
-            onSelect={changerAgent}
-            onContextMenu={(nom, e) => setMenu({ agent: nom, x: e.clientX, y: e.clientY })}
-          />
-          <AgentAdd
-            agents={agents}
-            projets={projets}
-            excluded={onCard}
-            onAdd={(nom) => onSave({ ...instance, subAgents: [...instance.subAgents, { agent: nom }] })}
-          />
-        </div>
+        {/* On a phone they open the thread and leave with it: the row stood
+            above every message. Painted outside the card there, so inside the
+            reach of the package's styles. */}
+        {!phone && avatars}
 
         {/* `key` forces a full remount on agent change: without it the
             internal state (mission, messages, stream) would leak from one
             agent to the next. */}
         <div className="min-h-0 flex-1">
-          <AgentConversation key={agent} agent={agent} />
+          <AgentConversation key={agent} agent={agent} threadHeader={phone ? <Scope>{avatars}</Scope> : undefined} />
         </div>
       </div>
 

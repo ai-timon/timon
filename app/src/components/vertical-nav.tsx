@@ -58,6 +58,7 @@ import { NavFooter } from '@/components/nav-footer';
 import { WidgetZone } from '@/components/widget-host/widget-zone';
 import { t } from '@/lib/i18n';
 import { NativeViewCover } from '@/lib/native-view-cover';
+import { phoneBarHostRef } from '@/lib/phone-bar';
 
 // No entry list left in this file since U.10: every row of the rail — the
 // main group, the divider, the secondary group — is a `nav.item` registered
@@ -350,6 +351,10 @@ export function VerticalNav({
             <X className="size-4" />
           </button>
         </div>
+
+        {/* What the single bar of a phone no longer shows (`lib/phone-bar.ts`):
+            the quotas and the other widgets of the top bar. */}
+        {isMobile && <div ref={phoneBarHostRef.menu} data-phone-menu="" className="shrink-0 px-2 empty:hidden" />}
 
         <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2">
           <NavChromeProvider value={{ expanded, forceLabel: true, ...items }}>
