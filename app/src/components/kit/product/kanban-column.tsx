@@ -17,7 +17,7 @@ export interface KanbanColumnProps extends ComponentProps<'section'> {
 export function KanbanColumn({ name, dot, count, children, empty, variant = 'default', tabs, dropTarget, className, ...props }: KanbanColumnProps) {
   const total = Children.toArray(children).length;
   return <section {...props} className={cn('grid min-w-0 content-start gap-2 rounded-kit-card p-2 text-kit-foreground motion-safe:transition-colors motion-safe:duration-kit-fast',
-    dropTarget ? 'bg-kit-surface-3' : 'bg-kit-surface-sunken', className)}>
+    dropTarget ? 'bg-kit-primary/15' : 'bg-kit-surface-sunken', className)}>
     {variant === 'phone' && tabs}
     <h2 className="flex min-w-0 items-center gap-2 px-2 py-1.5 text-kit-ui font-semibold">
       {/* The column's name already says the state: a StatusDot keeps its word for screen readers only. */}
