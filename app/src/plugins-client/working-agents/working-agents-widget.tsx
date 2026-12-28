@@ -15,6 +15,8 @@ import type { ActiveAgent } from '@/lib/agent-state';
 import { activeAgentsNow, useActiveAgents } from '@/lib/active-agents';
 import { closeTab, reopenedTabs, updateClosedTabs, useClosedTabs, withoutTabs } from '@/lib/strip-closed';
 import { agentIdentity, useAgentIdentities, type AgentIdentity } from '@/components/agent-avatar';
+import { useInPhoneRail } from '@/components/phone-pill';
+import { usePhoneBar } from '@/lib/phone-bar';
 import { useProjectMeta } from '@/hooks/use-project-meta';
 import {
   groupWorkingTabs,
@@ -47,7 +49,8 @@ const PROJECT_KEY = 'project:';
  * The top bar's strip of agent tabs, become a widget of `@timon/agents`: it
  * starts in the middle of the top bar and moves or goes away like any other
  * card. It takes the shape of its zone — tabs side by side on the bar, faces
- * stacked in a narrow column (the nav rail), a card of rows anywhere else —
+ * stacked in a narrow column (the nav rail), round faces on the single bar of
+ * a phone, a card of rows anywhere else —
  * and shows what its options say (`lib/working-agents.ts`): the agents at
  * work or every agent, the orchestrators only, one tab per project.
  *
@@ -119,17 +122,21 @@ export function WorkingAgentsWidget({ orientation = 'vertical', compact = false,
   // The open chat's agent keeps its tab, even once done: it is how one moves
   // back and forth while talking to it. Read from the address, so the widget
   // knows it wherever it is placed.
+  // On the bar of a phone, the conversation on screen says it, whatever shows it.
   const pathname = usePathname();
   const params = useSearchParams();
-  const currentAgent = pathname === '/chat' ? params?.get('agent') || undefined : undefined;
-  const currentMission = currentAgent ? params?.get('mission') || undefined : undefined;
+  const pills = useInPhoneRail();
+  const { conversation } = usePhoneBar();
+  const addressed = pathname === '/chat' ? params?.get('agent') || undefined : undefined;
+  const currentAgent = (pills ? conversation?.agent : undefined) ?? addressed;
+  const currentMission = currentAgent && currentAgent === addressed ? params?.get('mission') || undefined : undefined;
 
   // The elapsed times tick in the tabs themselves (`AgentChip`), between the feed's polls. The tabs of agents at
   // rest carry the time they are built at, which no counter reads.
   const tabs = workingAgentTabs({ active, configured, pins, closed, currentAgent, currentMission, options, now: Date.now() });
 
   const horizontal = orientation === 'horizontal';
-  const shape: TabShape = horizontal ? 'chip' : compact ? 'avatar' : 'row';
+  const shape: TabShape = pills ? 'pill' : horizontal ? 'chip' : compact ? 'avatar' : 'row';
 
   // The tabs on screen, in order: an agent, or a project when grouped. `key`
   // is what the drag carries and what the pins hold (`project:` + slug for a
@@ -279,6 +286,7 @@ export function WorkingAgentsWidget({ orientation = 'vertical', compact = false,
           shape={shape}
           vertical={!horizontal}
           hoverList={options.projectHoverList}
+          highlighted={group.agents.some((a) => a.name === currentAgent)}
           pinned={pinned}
           onTogglePin={() => toggleProjectPin(group.project)}
           drag={dragOf({ key, kind: 'project', chat })}
@@ -327,6 +335,9 @@ export function WorkingAgentsWidget({ orientation = 'vertical', compact = false,
       </>
     );
   }
+
+  // The row slides its pills itself (`PhoneRail`), and is never edited.
+  if (shape === 'pill') return <div data-working-agents="pill" className="flex items-center">{content}</div>;
 
   // Centred in the free space by `mx-auto` on the inner track, NOT by
   // `justify-center` on the scroller: with `justify-center`, a track wider

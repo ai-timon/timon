@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { waitUntil } from './test-wait';
 import test from 'node:test';
+import type React from 'react';
 import { useState } from 'react';
 
 /**
- * The maintainer's request: on a phone the agent tabs are a top bar of their own, stuck under the
- * menu bar, and they stay when the menu bar hides on scroll. The row lives in
- * the sticky header but outside the part that folds.
+ * On a phone the header is one bar, the same on every page: the logotype, the
+ * agents of the top bar as a row of faces, the bell, the menu.
  */
 
 type Dom = { window: Window & typeof globalThis };
@@ -43,7 +43,8 @@ class NoopResizeObserver { observe() {} unobserve() {} disconnect() {} }
 async function renderTopBar(
   collapsed: boolean | undefined,
   run: (host: HTMLElement, act: typeof import('react')['act']) => void | Promise<void>,
-  beside: () => null = () => null,
+  beside: () => React.ReactNode = () => null,
+  pathname = '/chat',
 ) {
   await withDom(async (dom, React) => {
     (dom.window as unknown as { matchMedia: unknown }).matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
@@ -81,13 +82,13 @@ async function renderTopBar(
     try {
       await React.act(async () => {
         root.render(React.createElement(AppRouterContext.Provider, { value: router },
-          React.createElement(PathnameContext.Provider, { value: '/chat' },
+          React.createElement(PathnameContext.Provider, { value: pathname },
             React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams('agent=timon.main') },
               React.createElement(WorkspaceLayoutProvider, null,
                 React.createElement(ThemeProvider, null,
                   React.createElement(WidgetHost, null, React.createElement(TopBar, { collapsed }), React.createElement(beside))))))));
       });
-      await waitUntil(React.act, () => !!host.querySelector('a[href^="/chat?agent=timon.main"]'), 'the agent tab to be painted');
+      await waitUntil(React.act, () => !!host.querySelector('[data-agent-tab="timon.main"]'), 'the agent tab to be painted');
       await run(host, React.act);
     } finally {
       await React.act(async () => { root.unmount(); });
@@ -98,27 +99,45 @@ async function renderTopBar(
   });
 }
 
-test('on a phone the agent tabs have their own row, outside the folding bar', async () => {
+test('on a phone the header is one bar that slides away whole', async () => {
   await renderTopBar(true, (host) => {
     const header = host.querySelector('header')!;
     const bar = header.querySelector('.timon-topbar-bar')!;
-    const row = header.querySelector('.timon-topbar-agents')!;
-    assert.ok(bar && row);
-    assert.ok(!bar.contains(row), 'the row is not inside the part that folds');
-    assert.match(bar.className, /-translate-y-full/, 'the menu bar slides up out of view');
-    assert.doesNotMatch(bar.className, /opacity-0/, 'opaque while it slides: no fade over the agents row');
+    assert.equal(header.querySelector('.timon-topbar-agents')!.childElementCount, 0, 'no second row');
+    assert.match(bar.className, /-translate-y-full/, 'the bar slides up out of view');
+    assert.doesNotMatch(bar.className, /opacity-0/, 'opaque while it slides');
     const fold = header.querySelector<HTMLElement>('[data-topbar-fold]')!;
     assert.equal(fold.dataset.topbarFold, 'folded');
     assert.match(fold.className, /(^| )h-0( |$)/, 'its row folds to zero height at once');
     assert.doesNotMatch(fold.className, /transition/, 'no layout animation: the slide is transforms only');
-    assert.doesNotMatch(bar.className, /transition/, 'the bar slides by script, in step with the agents row and the page');
-    assert.doesNotMatch(row.className, /max-h-0|opacity-0/, 'the agents row is not');
-    assert.match(row.className, /md:hidden/, 'a phone row only');
-    assert.ok(row.querySelector('a[href^="/chat?agent=timon.main"]'), 'the tab is in the phone row');
+    assert.doesNotMatch(bar.className, /transition/, 'the bar slides by script, in step with the page');
   });
 });
 
-test('above a conversation a phone has one bar, and the rest is one tap away', async () => {
+test('a page without a conversation has the logotype and the agents as faces, each a tap away', async () => {
+  await renderTopBar(false, (host) => {
+    const bar = host.querySelector('.timon-topbar-bar')!;
+    assert.ok(bar.querySelector('a[href="/"] [data-brand-logo]'), 'the logotype leads home');
+    assert.equal(bar.querySelector('[data-phone-back]'), null, 'no way back on a page of the menu');
+    const pill = bar.querySelector('[data-phone-rail] [data-agent-tab="timon.main"]')!;
+    assert.equal(pill.getAttribute('data-phone-pill'), 'rest');
+    assert.equal(pill.querySelector('a')!.getAttribute('href'), '/chat?agent=timon.main&mission=m1');
+    assert.doesNotMatch(pill.textContent!, /main/, 'its name is for the one on screen');
+    assert.match(pill.querySelector('a')!.getAttribute('aria-label')!, /main/, 'and for a screen reader');
+    assert.ok(pill.querySelector('[data-phone-working]'), 'a dot says it works');
+    assert.equal(bar.querySelector('[data-phone-title]'), null, 'nothing to open');
+  }, undefined, '/missions');
+});
+
+test('a page under another one has the way back beside the logotype', async () => {
+  await renderTopBar(false, (host) => {
+    const bar = host.querySelector('.timon-topbar-bar')!;
+    assert.ok(bar.querySelector('[data-phone-back]'));
+    assert.ok(bar.querySelector('[data-brand-logo]'));
+  }, undefined, '/plugins/skills');
+});
+
+test('the agent on screen says its name, and opens the tools of its conversation', async () => {
   const { usePhoneConversation } = await import('./phone-bar');
   const Conversation = () => {
     usePhoneConversation({ agent: 'timon.main', label: 'Tim', project: 'Atlas', title: 'Plan the week' });
@@ -126,18 +145,61 @@ test('above a conversation a phone has one bar, and the rest is one tap away', a
   };
   await renderTopBar(false, async (host, act) => {
     const header = host.querySelector('header')!;
-    const title = header.querySelector<HTMLButtonElement>('[data-phone-title]')!;
+    const pill = header.querySelector('[data-agent-tab="timon.main"]')!;
     const sheet = header.querySelector<HTMLElement>('[data-phone-sheet]')!;
-    assert.match(title.textContent!, /Tim.*Atlas/);
-    assert.equal(header.querySelector('.timon-topbar-agents')!.childElementCount, 0, 'no second row');
-    assert.ok(sheet.querySelector('a[href^="/chat?agent=timon.main"]'), 'the agent tabs are in the sheet');
+    assert.equal(pill.getAttribute('data-phone-pill'), 'active');
+    assert.match(pill.textContent!, /main/);
+    assert.match(pill.className, /sticky/, 'it never slides out of the bar');
+    const title = pill.querySelector<HTMLButtonElement>('[data-phone-title]')!;
+    assert.match(sheet.textContent!, /Atlas · Plan the week/);
     assert.equal(sheet.hidden, true);
     await act(async () => { title.click(); });
     assert.equal(sheet.hidden, false);
     assert.equal(title.getAttribute('aria-expanded'), 'true');
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     assert.equal(sheet.hidden, true);
-  }, Conversation);
+  }, Conversation, '/');
+});
+
+test("the agents of the chat card on screen take the row, and give it back with the card", async () => {
+  const { usePhoneConversation, usePhoneTabs } = await import('./phone-bar');
+  const { PhoneBarAgents } = await import('@/components/phone-bar-agents');
+  const { createElement } = await import('react');
+  const picked: string[] = [];
+  let turnTo: (card: 'chat' | 'missions') => void = () => {};
+  const face = { image: null, glyphe: 'N', couleur: '#336699' };
+  const Cards = () => {
+    const [card, setCard] = useState<'chat' | 'missions'>('chat');
+    turnTo = setCard;
+    usePhoneConversation(card === 'chat' ? { agent: 'nova', label: 'Nova', project: null, title: '' } : null);
+    usePhoneTabs({ count: 2, shown: card === 'chat' ? 'Assistant' : 'Missions', position: card === 'chat' ? 0 : 1 });
+    return card === 'chat' ? createElement(PhoneBarAgents, {
+      agents: [{ name: 'sable', label: 'Sable', visage: face }, { name: 'nova', label: 'Nova', visage: face }],
+      active: 'nova',
+      onSelect: (name: string) => { picked.push(name); },
+      after: createElement('button', { 'data-add': '' }, '+'),
+      children: createElement('p', { 'data-own-row': '' }),
+    }) : null;
+  };
+  await renderTopBar(false, async (host, act) => {
+    const row = () => host.querySelector('[data-phone-favourites]')!;
+    const names = () => Array.from(row().querySelectorAll('[data-phone-favourite]')).map((el) => el.getAttribute('data-phone-favourite'));
+    assert.deepEqual(names(), ['sable', 'nova'], "the card's own order");
+    assert.equal(row().querySelector('[data-phone-pill=active]')!.getAttribute('data-phone-favourite'), 'nova');
+    assert.match(row().querySelector('[data-phone-pill=active]')!.textContent!, /Nova$/, 'its name shows');
+    assert.ok(row().querySelector('[data-phone-rail] [data-add]'), 'the + ends the row');
+    assert.equal(document.querySelector('[data-own-row]'), null, 'no second row of agents in the card');
+    assert.match(host.querySelector('[data-phone-agents]')!.className, /data-phone-favourites.*data-phone-pins.*:hidden/, 'the pinned ones give their place');
+    await act(async () => { row().querySelector<HTMLButtonElement>('[data-phone-favourite="sable"] button')!.click(); });
+    assert.deepEqual(picked, ['sable']);
+
+    await act(async () => { turnTo('missions'); });
+    assert.equal(row().childElementCount, 0);
+    assert.ok(host.querySelector('[data-phone-pins] [data-agent-tab="timon.main"]'), 'the pinned ones are back');
+    assert.equal(host.querySelector('[data-phone-pins] [data-phone-fallback]')!.textContent, 'Missions', 'the card leads the row');
+    await act(async () => { turnTo('chat'); });
+    assert.deepEqual(names(), ['sable', 'nova']);
+  }, Cards, '/');
 });
 
 test('the bar folds for a gesture, not for a thread that scrolls to its end by itself', async () => {
@@ -189,7 +251,7 @@ test('a swipe to another card brings the bar back, which holds its tabs', async 
   }, Cards);
 });
 
-test('the header clears the iOS status bar before the menu bar and the agents row', async () => {
+test('the header clears the iOS status bar before the bar', async () => {
   await renderTopBar(false, (host) => {
     const header = host.querySelector('header')!;
     const safe = header.firstElementChild!.firstElementChild!;

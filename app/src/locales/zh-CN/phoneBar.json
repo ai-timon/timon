@@ -1,8 +1,8 @@
 {
   "phoneBar": {
     "back": "返回",
-    "open": "{name}：项目、标签页和工具",
-    "sheet": "项目、标签页和工具",
+    "open": "{name}：标签页和工具",
+    "sheet": "标签页和工具",
     "conversation": "对话",
     "projects": "项目和代理",
     "tabs": "打开的标签页",

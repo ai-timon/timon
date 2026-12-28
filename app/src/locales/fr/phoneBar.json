@@ -1,8 +1,8 @@
 {
   "phoneBar": {
     "back": "Retour",
-    "open": "{name} : projets, onglets et outils",
-    "sheet": "Projets, onglets et outils",
+    "open": "{name} : onglets et outils",
+    "sheet": "Onglets et outils",
     "conversation": "Conversation",
     "projects": "Projets et agents",
     "tabs": "Onglets ouverts",

@@ -23,7 +23,7 @@ const SYSTEM_NAMES = [
   'KANBAN_CARD_SLOT', 'KanbanCardProvider', 'LANDING_CHOICES', 'LANDING_FILTER_KEYS', 'LOCAL_MACHINE_ID', 'Link', 'LogoField',
   'MACHINE_NAME_MAX', 'MACHINE_URL_MAX', 'MENU_DIMMED', 'MENU_FOLLOWS', 'MainAgentWelcome', 'MarkMergedSection', 'MissionSpansTimeline',
   'ModelPickerPopover', 'NotificationIconBadge', 'NotificationKindBadge', 'PIPELINE_EDITOR_SLOT', 'PLUGIN_DRAWER_PREFIX',
-  'PRIVACY_DOCS_URL', 'PRODUCT_NAME', 'PROGRESS_CLASS', 'PROJECT_SETTINGS_SLOT', 'PUBLISH_DIALOG_SLOT', 'PULL_REQUEST_DIALOG_SLOT',
+  'PRIVACY_DOCS_URL', 'PRODUCT_NAME', 'PROGRESS_CLASS', 'PROJECT_SETTINGS_SLOT', 'PUBLISH_DIALOG_SLOT', 'PULL_REQUEST_DIALOG_SLOT', 'PhoneBarAgents',
   'PipelineEditorProvider', 'PluginBoundary', 'PluginPermissionDialog', 'PluginPermissionNotificationAction', 'PoleDialog',
   'ProductTaskForm', 'ProjectDisc', 'ProjectEditDialog', 'ProjectSignalReporters', 'ProjectSignalSlot', 'PublishDialogContext',
   'PullRequestDialogContext', 'REPOSITORY_KIND', 'RenameAgentDialog', 'RoleBadge', 'RunStatusBadge', 'STATE_VISUALS',

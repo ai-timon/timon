@@ -1,8 +1,8 @@
 {
   "phoneBar": {
     "back": "戻る",
-    "open": "{name}：プロジェクト、タブ、ツール",
-    "sheet": "プロジェクト、タブ、ツール",
+    "open": "{name}：タブとツール",
+    "sheet": "タブとツール",
     "conversation": "会話",
     "projects": "プロジェクトとエージェント",
     "tabs": "開いているタブ",

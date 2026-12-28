@@ -263,6 +263,8 @@ export const LogoField = dynamic(() => import('@/components/logo-field').then((m
 
 /** The whole chat of one agent, as `/chat` shows it, for a card. A `key` on the agent keeps one's state out of the next. */
 export { EmbeddedConversation as AgentConversation } from '@/components/chat/embedded-conversation';
+/** The agents of a card of chats, on the single bar of a phone while that card is on screen; its children in place elsewhere. */
+export { PhoneBarAgents } from '@/components/phone-bar-agents';
 /** Whether the screen is a phone's, for what the `md:` variants cannot say: where a piece goes, not how it looks. */
 export { useMobile } from '@/hooks/use-mobile';
 

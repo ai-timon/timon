@@ -1333,7 +1333,6 @@ export function ChatClient({
   onAgentSpoke,
   onSetupTrouble,
   routeParams,
-  threadHeader,
 }: {
   /** Override URL ?agent= param. Used by /multichat to pin a slot to a
    *  specific agent without depending on the page URL. */
@@ -1400,10 +1399,6 @@ export function ChatClient({
   /** The address this conversation was keyed on, from `ChatRoute`: the live
    *  one moves first, while the previous conversation is still on screen. */
   routeParams?: URLSearchParams;
-  /** What a host shows above the conversation (the agents of a card), handed
-   *  over on a phone only: it scrolls away with the thread, and stays in reach
-   *  in the top bar's sheet. */
-  threadHeader?: ReactNode;
 } = {}) {
   const liveParams = useSearchParams();
   const params = routeParams ?? liveParams;
@@ -6767,7 +6762,6 @@ export function ChatClient({
               <ThreadHandles onChange={(largeur, persist) => setThreadWidth(largeur, persist)} onReset={() => setThreadWidth(null)} />
             </div>
           )}
-          {phoneTools && threadHeader && createPortal(<div className="order-first">{threadHeader}</div>, phoneTools)}
           {!phone && appearance.showTitle && conversationTitle && (
             <div className={cn(
               'relative z-10 flex min-w-0 shrink-0 justify-center pt-1',
@@ -6830,21 +6824,16 @@ export function ChatClient({
               // copy / read-aloud row) can be scrolled up out of the gradient.
               dense ? "pt-2 pb-2" : "pt-3 pb-12 md:pt-6",
             )}>
-              {/* On a phone the agents of the card and the title open the
-                  thread and leave with it, instead of standing above it. */}
-              {phone && (threadHeader || (appearance.showTitle && conversationTitle)) && (
-                <div data-thread-header="" className="flex min-w-0 flex-col items-center gap-1">
-                  {threadHeader}
-                  {appearance.showTitle && conversationTitle && (
-                    <h2
-                      title={conversationTitle}
-                      data-testid="chat-conversation-title"
-                      className="min-w-0 max-w-full truncate px-3 text-center text-[12.5px] font-medium text-muted-foreground"
-                    >
-                      {conversationTitle}
-                    </h2>
-                  )}
-                </div>
+              {/* On a phone the title opens the thread and leaves with it,
+                  instead of standing above it. */}
+              {phone && appearance.showTitle && conversationTitle && (
+                <h2
+                  title={conversationTitle}
+                  data-testid="chat-conversation-title"
+                  className="min-w-0 max-w-full truncate px-3 text-center text-[12.5px] font-medium text-muted-foreground"
+                >
+                  {conversationTitle}
+                </h2>
               )}
               {purge && (messages.length > 0 || !thinking) && (
                 <p className={cn(

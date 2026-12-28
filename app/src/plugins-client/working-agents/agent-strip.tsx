@@ -10,20 +10,23 @@ import {
   STATE_VISUALS,
   type ActiveAgent,
 } from '@/lib/agent-state';
-import { ActiveAgentAvatar, AgentAvatar, type AgentIdentity } from '@/components/agent-avatar';
+import { ActiveAgentAvatar, AgentHead, showsMascot, type AgentIdentity } from '@/components/agent-avatar';
+import { PhoneFace, PhonePill } from '@/components/phone-pill';
 import { useIslandBus } from '@/lib/island-bus';
 import { canDragToIsland, chatSplitActions, startChatIslandDrag } from '@/lib/chat-island-drag';
 import { chatHref } from '@/lib/chat-island-params';
 import { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
 
 /**
- * The tabs of the Working agents widget: one agent per tab, in three shapes.
+ * The tabs of the Working agents widget: one agent per tab, in four shapes.
  *
  * - `chip`, the top bar's tab: the avatar, the name, the state and its timer,
  *   close on top and pin at the bottom of a column on its right edge;
  * - `row`, the same at the full width of a card (cockpit, chat column, island);
  * - `avatar`, the face alone, for a narrow column (the nav rail): pin, close
- *   and the move entries live in its right-click menu.
+ *   and the move entries live in its right-click menu;
+ * - `pill`, the same on the single bar of a phone, the agent on screen with its
+ *   name (`components/phone-pill.tsx`).
  *
  * Elapsed times tick with one clock shared by every tab, so every tab moves
  * on the same second. Only the counters re-render each second, and the clock
@@ -98,7 +101,16 @@ export function ChipAvatar({ identity, state }: { identity: AgentIdentity; state
   );
 }
 
-export type TabShape = 'chip' | 'row' | 'avatar';
+/** The same face on the single bar of a phone. */
+export function PillFace({ identity }: { identity: AgentIdentity }) {
+  return (
+    <PhoneFace color={identity.accent} bare={showsMascot(identity)}>
+      <AgentHead identity={identity} px={32} />
+    </PhoneFace>
+  );
+}
+
+export type TabShape = 'chip' | 'row' | 'avatar' | 'pill';
 
 /** A tab's drag, given by the widget: along the strip it reorders, out of it it opens an island. */
 export type TabDrag = {
@@ -189,6 +201,23 @@ export function AgentChip({
   const contextMenu = menu && menuItems.length > 0 && (
     <FileContextMenu x={menu.x} y={menu.y} label={t('workingAgents.tabMenu', { name: shown })} items={menuItems} onClose={closeMenu} />
   );
+
+  if (shape === 'pill') {
+    return (
+      <>
+        <PhonePill
+          data-agent-tab={agent.name}
+          name={shown}
+          face={<PillFace identity={identity} />}
+          state={agent.state}
+          active={highlighted}
+          href={href}
+          onContextMenu={menuItems.length > 0 ? (e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); } : undefined}
+        />
+        {contextMenu}
+      </>
+    );
+  }
 
   if (shape === 'avatar') {
     return (
@@ -296,8 +325,8 @@ export function AgentChip({
 
 /**
  * The tab's own entries of its right-click menu: the moves of a pinned tab
- * (the drag's keyboard and touch form), and — on the bare avatar, which has no
- * buttons — pin and close.
+ * (the drag's keyboard and touch form), and — on the bare avatar and the pill,
+ * which have no buttons — pin and close.
  */
 function tabMenuItems({ agent, name, pinned, onTogglePin, onDismiss, shape, pinMove }: {
   agent: ActiveAgent;
@@ -316,7 +345,7 @@ function tabMenuItems({ agent, name, pinned, onTogglePin, onDismiss, shape, pinM
   if (pinMove?.later) {
     items.push({ key: 'move-later', label: t(pinMove.vertical ? 'workingAgents.moveDown' : 'workingAgents.moveRight', { name }), icon: pinMove.vertical ? <ArrowDown className="size-3.5" /> : <ArrowRight className="size-3.5" />, onSelect: pinMove.later });
   }
-  if (shape === 'avatar') {
+  if (shape === 'avatar' || shape === 'pill') {
     if (onTogglePin) items.push({ key: 'pin', label: pinned ? t('strip.unpin', { name }) : t('strip.pin', { name }), icon: pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />, onSelect: onTogglePin });
     if (onDismiss) items.push({ key: 'dismiss', label: t('strip.dismiss', { name }), icon: <X className="size-3.5" />, onSelect: onDismiss, danger: true });
   }

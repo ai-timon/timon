@@ -1,8 +1,8 @@
 {
   "phoneBar": {
     "back": "Back",
-    "open": "{name}: projects, tabs and tools",
-    "sheet": "Projects, tabs and tools",
+    "open": "{name}: tabs and tools",
+    "sheet": "Tabs and tools",
     "conversation": "Conversation",
     "projects": "Projects and agents",
     "tabs": "Open tabs",
