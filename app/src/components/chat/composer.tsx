@@ -89,7 +89,7 @@ import { useAfterConversation } from '@/lib/load-priority';
 import { agentGitId, useGit } from '@/lib/git-store';
 import { projectSlugOf } from '@/lib/project-slug';
 import { GitBranchPicker } from './git-branch-picker';
-import { COMPOSER_MAX_HEIGHT, fitTextarea, observeTextareaWidth } from '@/lib/textarea-autosize';
+import { COMPOSER_MAX_HEIGHT, COMPOSER_MAX_HEIGHT_CSS, fitTextarea, observeTextareaWidth } from '@/lib/textarea-autosize';
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
 import { textWithQuotes, useDraftText, type ComposerDraftSetter, type ComposerDraftStore, type ComposerQuote } from '@/lib/composer-draft';
 import { useSlashMenu } from './use-slash-menu';
@@ -647,7 +647,7 @@ function ChatComposer() {
         placeholder={workingPlaceholder}
         rows={1}
         className="w-full resize-none overscroll-contain border-0 bg-transparent px-1 py-2 text-[13.5px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/70 [@media_(pointer:coarse)]:text-[16px]"
-        style={{ minHeight: 24, maxHeight: COMPOSER_MAX_HEIGHT }}
+        style={{ minHeight: 24, maxHeight: COMPOSER_MAX_HEIGHT_CSS }}
       />
     </div>
     {/* Toolbar BELOW the textarea, full width: avoids any overlap on
