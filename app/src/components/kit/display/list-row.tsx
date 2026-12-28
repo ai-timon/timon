@@ -58,10 +58,10 @@ export function ListRow({
   const content = (
     <>
       {/* Kept when read: the heads of a feed stay on one line. */}
-      {leading && <span className="flex w-kit-dot-size shrink-0">{unread && dot}</span>}
+      {leading && <span className="flex h-5 w-kit-dot-size shrink-0 items-center self-start">{unread && dot}</span>}
       {head && <span aria-hidden="true" className="size-8 shrink-0 [&>*]:size-full">{head}</span>}
       <span className="min-w-0 flex-1">
-        <span className={cn('block truncate text-kit-ui', read && !unread ? 'font-medium text-kit-foreground-2' : 'font-semibold text-kit-foreground')}>{title}</span>
+        <span data-title="" className={cn('block truncate text-kit-ui', read && !unread ? 'font-medium text-kit-foreground-2' : 'font-semibold text-kit-foreground')}>{title}</span>
         {(subtitle != null || status) && (
           <span className={cn('flex items-center gap-2', status && 'mt-0.5')}>
             {status && <span className="flex shrink-0">{status}</span>}

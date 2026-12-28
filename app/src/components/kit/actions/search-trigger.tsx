@@ -49,7 +49,7 @@ export function SearchTrigger({ variant = 'frame', label, shortcut, globalShortc
   if (variant === 'phone') return <IconButton {...trigger} icon={<Search />} size="lg" className={className} />;
   return (
     <button {...trigger} type="button" className={cn(
-      'inline-flex min-w-[min(15rem,100%)] max-w-full items-center gap-2 rounded-kit-control text-start text-kit-ui font-normal text-kit-muted-foreground',
+      'inline-flex min-w-60 max-w-full items-center gap-2 rounded-kit-control text-start text-kit-ui font-normal text-kit-muted-foreground',
       'h-kit-control-height ps-4 pe-2 kit-coarse:min-h-kit-touch-target',
       variant === 'island' ? '[--kit-fill:var(--kit-surface-sunken)]' : '[--kit-fill:transparent]',
       KIT_FILL, KIT_PRESS, KIT_FOCUS, KIT_DISABLED, className,

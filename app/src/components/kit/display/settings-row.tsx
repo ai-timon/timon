@@ -28,7 +28,8 @@ export function SettingsRow({ title, description, variant, disabled = false, con
     <div {...props} className={cn('[container-type:inline-size]', className)}>
       <Row aria-disabled={disabled || undefined} className={cn(
         'flex min-h-kit-settings-row-height items-center justify-between gap-4 rounded-kit-item px-4 py-3',
-        variant === 'stacked' ? 'flex-col items-start' : '[@container(max-width:359px)]:flex-col [@container(max-width:359px)]:items-start',
+        // A switch is narrow enough to stay beside its text on any phone.
+        variant === 'stacked' ? 'flex-col items-start' : !toggle && '[@container(max-width:359px)]:flex-col [@container(max-width:359px)]:items-start',
         toggle && 'cursor-pointer kit-hover:bg-[color:color-mix(in_srgb,var(--kit-foreground)_var(--kit-state-hover),transparent)] motion-safe:transition-colors motion-safe:duration-kit-fast',
         KIT_DISABLED,
       )}>

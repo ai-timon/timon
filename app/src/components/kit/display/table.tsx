@@ -49,6 +49,9 @@ export type TableProps = Omit<ComponentProps<'table'>, 'children' | 'onSelect'> 
   onSort?: (sort: TableSort) => void;
 } & ({ variant?: 'read' } | ({ variant: 'grid' | 'selectable' } & Selection));
 
+/** The name of a row's box is hidden: the gap before it would only shift the box. */
+const BARE_BOX = '[&_label]:gap-0';
+
 function PhoneRow({ row, columns, selected, striped, checkbox }: {
   row: TableRow; columns: readonly TableColumn[]; selected: boolean; striped: boolean; checkbox?: ReactNode;
 }): ReactElement {
@@ -57,7 +60,7 @@ function PhoneRow({ row, columns, selected, striped, checkbox }: {
   return (
     <li>
       <div className={cn('flex items-center rounded-kit-item', selected ? 'bg-kit-surface-4' : striped && 'bg-kit-table-stripe')}>
-        {checkbox && <span className="flex shrink-0 ps-3">{checkbox}</span>}
+        {checkbox && <span className={cn('flex shrink-0 ps-3', BARE_BOX)}>{checkbox}</span>}
         <ListRow title={row.title} subtitle={row.subtitle} time={row.time} variant={selected ? 'selected' : 'default'}
           status={row.status && <StatusPill surface={striped ? 'card' : 'island'} state={row.status.state} detail={row.status.detail} />}
           aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} />
@@ -163,7 +166,7 @@ export function Table({ label, columns, rows, sort, onSort, className, ...props 
         onKeyDown={navigate} className={cn('hidden w-full border-separate border-spacing-0 text-start text-kit-ui font-normal text-kit-foreground-2 sm:table', className)}>
         <thead>
           <tr className="h-9 whitespace-nowrap text-kit-small text-kit-muted-foreground">
-            {selection && <th scope="col" {...cell(0, 0)} className={cn('w-11 px-3', KIT_FOCUS_INSET)}>{checkAll}</th>}
+            {selection && <th scope="col" {...cell(0, 0)} className={cn('w-11 px-3', BARE_BOX, KIT_FOCUS_INSET)}>{checkAll}</th>}
             {columns.map((column, i) => {
               const direction = sort?.column === column.key ? sort.direction : undefined;
               const Icon = direction === 'ascending' ? ChevronUp : ChevronDown;
@@ -196,7 +199,7 @@ export function Table({ label, columns, rows, sort, onSort, className, ...props 
                 selected ? '[--kit-fill:var(--kit-surface-4)]' : striped ? '[--kit-fill:var(--kit-table-stripe)]' : '[--kit-fill:var(--kit-surface-0)]',
                 KIT_FILL, '[&>td]:bg-inherit',
               )}>
-                {selection && <td {...cell(index + 1, 0)} className={cn('px-3', KIT_FOCUS_INSET)}>{check(row)}</td>}
+                {selection && <td {...cell(index + 1, 0)} className={cn('px-3', BARE_BOX, KIT_FOCUS_INSET)}>{check(row)}</td>}
                 {columns.map((column, i) => (
                   <td key={column.key} {...cell(index + 1, i + Number(!!selection))}
                     className={cn('px-3', i === 0 && 'font-medium text-kit-foreground', column.muted && 'text-kit-muted-foreground', column.numeric && 'text-end tabular-nums', KIT_FOCUS_INSET)}>

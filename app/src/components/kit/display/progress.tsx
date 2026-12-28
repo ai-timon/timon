@@ -46,9 +46,11 @@ export function Progress({ label, variant = 'determinate', value, max = 100, det
               : threshold === 'danger' ? 'bg-kit-destructive' : threshold ? 'bg-kit-warning' : 'bg-kit-primary',
           )}>
             {beam && now < end && (
-              <span className="absolute inset-y-0 end-0 w-1/4 overflow-hidden">
-                <span className="block h-full w-1/3 bg-kit-indicator-fill motion-safe:animate-progress-sweep motion-safe:[animation-duration:2.6s]" />
-              </span>
+              <>
+                {/* The lit tip, and the glint that runs up to it: both stop with the work. */}
+                <span className="absolute inset-y-0 end-0 w-3.5 bg-[radial-gradient(closest-side,var(--kit-beam-tip),transparent)]" />
+                <span className="absolute inset-y-0 start-0 w-[30%] bg-[linear-gradient(90deg,transparent,var(--kit-beam-glint),transparent)] motion-safe:animate-progress-sweep motion-safe:[animation-duration:2.6s] motion-reduce:hidden" />
+              </>
             )}
           </div>
         )}

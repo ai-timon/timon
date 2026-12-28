@@ -55,11 +55,11 @@ export function NotificationFeed({ items, onOpen, onMarkRead, emptyAction, class
             <li key={item.id} className={cn('rounded-kit-item [--kit-fill:transparent]', KIT_FILL)}>
               <ListRow title={item.title} head={item.head} subtitle={item.detail} time={item.time}
                 variant={item.unread ? 'unread' : 'default'} unreadColumn="start" read={!item.unread}
-                // The detail is the message: it wraps rather than being cut.
-                className="bg-transparent kit-hover:bg-transparent kit-press:bg-transparent [&_[data-secondary]]:whitespace-normal"
+                // Title and detail are the message: they wrap rather than being cut.
+                className="items-start bg-transparent py-3 kit-hover:bg-transparent kit-press:bg-transparent [&_[data-secondary]]:whitespace-normal [&_[data-title]]:whitespace-normal"
                 onClick={() => onOpen(item.id)} onSwipe={item.unread ? () => onMarkRead(item.id) : undefined} />
               {/* Under the text: past the padding, the dot's column and the head. */}
-              {item.action && <div className="flex flex-wrap gap-2 pb-3 pe-3 ps-[calc(var(--kit-dot-size)+4.25rem)]">{item.action}</div>}
+              {item.action && <div className="-mt-1 flex flex-wrap gap-2 pb-3 pe-3 ps-[calc(var(--kit-dot-size)+4.25rem)]">{item.action}</div>}
             </li>
           ))}
         </ul>

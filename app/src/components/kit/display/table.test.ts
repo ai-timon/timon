@@ -45,6 +45,24 @@ test('selectable rows expose a named checkbox and the phone action includes the 
   await page.unmount();
 });
 
+test('the box of the header selects every row, then none', async () => {
+  let selected: string[] = ['a'];
+  const table = () => h(Table, {
+    rows, columns, label: 'Tasks', variant: 'selectable', selected, onSelectionChange: ids => { selected = ids; },
+    checkbox: props => h('input', { ...props, type: 'checkbox' }),
+  });
+  const page = await mount(table());
+  const all = () => page.get<HTMLInputElement>('thead input[aria-label="Select all"]');
+  assert.equal(all().checked, false);
+  await page.click(all());
+  assert.deepEqual(selected, ['a', 'b']);
+  await page.render(table());
+  assert.equal(all().checked, true);
+  await page.click(all());
+  assert.deepEqual(selected, []);
+  await page.unmount();
+});
+
 test('the grid has one tab stop and selection follows the focused row', async () => {
   let selection: string[] = [];
   const page = await mount(h(Table, {
