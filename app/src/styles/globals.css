@@ -1020,6 +1020,10 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
 /* A widget's header is its toolbar, not a heading to rule off from the body. */
 .widget-frame > .widget-content > section > header,
 .widget-frame > .widget-content > [data-timon-plugin] > section > header { border-bottom: 0; }
+/* The top bar's widgets in a phone's menu: one that left its icon on the bar
+   (the bell) has nothing here, and keeps no room. Nor does the group, then. */
+[data-phone-menu] .widget-frame:not(:has(.widget-content :not([data-timon-plugin]))),
+[data-phone-menu]:not(:has(:not([data-widget-zone], .widget-frame, .widget-content, [data-timon-plugin]))) { display: none; }
 .widget-frame > .widget-content > section,
 .widget-frame > .widget-content > [data-timon-plugin] > section { min-width: 0; }
 
