@@ -5,12 +5,12 @@ import { mount } from '../test-support';
 import { AgentHead } from './agent-head';
 
 test('decorative initials use the display name and a failed photo falls back to it', async () => {
-  const page = await mount(h(AgentHead, { name: 'Élodie', variant: 'image', src: '/photo' }));
+  const page = await mount(h(AgentHead, { name: 'Élodie', variant: 'image', src: '/photo' })); // french-ok: an accented initial under test
   const image = page.get<HTMLImageElement>('img');
   assert.equal(image.alt, '');
   const { act } = await import('react');
   await act(async () => { image.dispatchEvent(new Event('error')); });
-  assert.equal(page.get('[aria-hidden]').textContent, 'É');
+  assert.equal(page.get('[aria-hidden]').textContent, 'É'); // french-ok: the initial of that name
   await page.render(h(AgentHead, { name: 'Lin', variant: 'emoji', emoji: '🐾', 'aria-label': 'Lin' }));
   assert.equal(page.get('[role="img"]').textContent, '🐾');
   await page.unmount();
