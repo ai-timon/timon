@@ -15,6 +15,10 @@ import test from 'node:test';
 import * as React from 'react';
 import { clientContext } from './plugin-host/loader';
 import { UI_KIT } from './plugin-host/ui-kit';
+import * as kit from './plugin-host/kit-components';
+import { KIT_SHEETS } from '../components/kit/sheets';
+import * as actions from '../components/kit/actions';
+import * as overlays from '../components/kit/overlays';
 import * as dialog from '../components/ui/dialog';
 import * as select from '../components/ui/select';
 import { HUD_SURFACE } from '../components/cockpit/hud-surface';
@@ -152,6 +156,24 @@ test('every recorded member states the apiVersion that introduced it', () => {
   for (const [path, entry] of entries) {
     assert.ok(Number.isInteger(entry.since) && entry.since >= 1 && entry.since <= snapshot.apiVersion,
       `\`${path}\` : \`since\` must be an apiVersion between 1 and ${snapshot.apiVersion}`);
+  }
+});
+
+test('API 42 serves the flat kit alongside the original controls', () => {
+  const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
+  const names = [...Object.values(KIT_SHEETS).flat(), 'AgentTabList', 'IslandWorkspace'];
+  assert.deepEqual(Object.keys(kit).sort(), names.map(name => 'Kit' + name).sort());
+  for (const [name, component] of Object.entries(kit)) {
+    assert.equal(typeof component, 'function', name);
+    assert.equal(UI_KIT[name as keyof typeof kit], component, name);
+    assert.ok(PLATFORM_MODULE_SOURCES['ui.js']!.includes(`${name}=u.${name}`), name);
+    assert.equal(snapshot.modules['ui.js']?.[name]?.since, 42, name);
+    assert.ok(declarations.includes(`export const ${name}: PlatformComponent;`), name);
+  }
+  for (const name of ['Button', 'Input', 'Select', 'Switch', 'Dialog', 'Tooltip'] as const) {
+    const original = UI_KIT[name];
+    assert.notEqual(original, { ...actions, ...overlays }[name], name);
+    assert.ok(PLATFORM_MODULE_SOURCES['ui.js']!.includes(`${name}=u.${name},`), name);
   }
 });
 

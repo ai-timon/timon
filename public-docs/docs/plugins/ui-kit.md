@@ -7,6 +7,27 @@ Import shared components from `@timon/ui` so your plugin uses the same React ins
 
 Timon serves these modules to the browser; nothing installs them. To type-check a browser half against them, add `"types": ["@timon-ai/sdk/ui"]` to your `tsconfig.json` (or `/// <reference types="@timon-ai/sdk/ui" />` at the top of a file): `@timon-ai/sdk/ui` declares `@timon/ui`, `@timon/api`, `@timon/theme` and `@timon/navigate`. The components are typed loosely (the SDK does not depend on React); narrow them in your own code if you need to.
 
+## Flat components
+
+With `apiVersion: 42`, import the 64 components below by adding `Kit` to each name.
+For example, `import { KitButton, KitStatusPill } from '@timon/ui'`. Timon supplies
+the styles and the React instance. Keep both `react` and `@timon/ui` external.
+Existing imports such as `Button`, `Input`, `Switch`, `Select`, `Tooltip` and
+`Dialog` keep their original props and behavior.
+
+| Family | Component names before the `Kit` prefix |
+| --- | --- |
+| Actions | Button, IconButton, Input, Textarea, Select, PillTabs, Switch, Checkbox, Radio, Slider, SearchTrigger |
+| Display | StatusDot, StatusPill, Tag, Count, Kbd, Avatar, Progress, Skeleton, StatePanel, Table, ListRow, SettingsRow, NotificationFeed |
+| Overlays | Dialog, Sheet, Drawer, Popover, Menu, ContextMenu, Tooltip, Toast, CommandPalette, Island, TopBar, VerticalNav, NavItem, Tabs, Logo |
+| Conversation | MessageBubble, ReplyQuote, ToolCard, CodeBlock, QueuedTurnsPanel, Composer, ComposerContext, ContextRing, AskBox, DecisionCard, PermissionCard, PlanCard, ElicitationCard |
+| Product | AgentHead, AgentTab, AgentWheel, HomeAgents, WorkspaceDetails, KanbanColumn, KanbanCard, QuotaRings, QuotaPanel, HorizonScene, ScenePlaque, BrainPage |
+
+Two more exports help compose groups. Use `KitAgentTabList` to manage keyboard
+navigation and overflow, and `KitIslandWorkspace` to arrange islands.
+
+## Shared primitives and hooks
+
 | Export | Use |
 | --- | --- |
 | `Slot`, `SlotKeyed` | Render extension points your component declares |

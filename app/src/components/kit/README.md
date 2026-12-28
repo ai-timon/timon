@@ -1,8 +1,8 @@
 # Component library
 
-The 64 components of the Timon UI charter, built **beside** the app: no screen,
-component or plugin uses them yet, and none changes because of them. A gallery
-will show them; screens move over later, one at a time.
+The 64 components of the Timon UI charter. Reuse these before building a control.
+Plugins import them from `@timon/ui` with a `Kit` prefix (API 42). Unprefixed
+plugin primitives keep their original behavior. Screens move over one at a time.
 
 `actions/button.tsx` and its test are the example to copy. `kit.test.ts` checks
 most of what follows on every file here.
@@ -42,9 +42,8 @@ the `CommandPalette` it opens is an overlay. `NotificationFeed` is a list of
 ## Tokens
 
 They live in `styles/kit.css`, all named `--kit-*`, with the charter's names and
-values: the sheet's `--surface-1` is `--kit-surface-1`. No existing screen loads
-that file: the gallery imports it (`import '@/styles/kit.css'`), as will the
-first screen that moves over. Without it, the components have no colours.
+values: the sheet's `--surface-1` is `--kit-surface-1`. The app layout loads
+the tokens for plugins and portals. An isolated preview needs that file too.
 
 A utility is the token's name without its dashes.
 
