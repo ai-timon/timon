@@ -19,13 +19,15 @@ function write(node: HTMLElement, box: Box): void {
  * Where the call is painted, in and out of a gesture. It alone writes the
  * place of the stage: while the person drags or zooms, the elements are moved
  * without a render, the stage by a transform so that its canvas is not drawn
- * again for each step. `settle` tells where it ended.
+ * again for each step. `carry` tells where a gesture has it, `settle` where
+ * it ended.
  */
-export function useCallHold({ box, bounds, kind, over, settle }: {
+export function useCallHold({ box, bounds, kind, over, carry, settle }: {
   box: Box;
   bounds: Bounds;
   kind: 'window' | 'sphere';
   over: boolean;
+  carry(box: Box): void;
   settle(box: Box, resized: boolean): void;
 }) {
   const stage = useRef<HTMLElement | null>(null);
@@ -34,8 +36,8 @@ export function useCallHold({ box, bounds, kind, over, settle }: {
   /** Where it is on screen now, and the box the stage's own size stands for. */
   const live = useRef(box);
   const drawn = useRef(box);
-  const now = useRef({ bounds, kind, over, settle });
-  now.current = { bounds, kind, over, settle };
+  const now = useRef({ bounds, kind, over, carry, settle });
+  now.current = { bounds, kind, over, carry, settle };
 
   const [{ hold, paint, arrange }] = useState(() => {
     const place = () => {
@@ -78,7 +80,7 @@ export function useCallHold({ box, bounds, kind, over, settle }: {
         box: () => live.current,
         bounds: () => now.current.bounds,
         zooms: () => now.current.kind === 'sphere',
-        paint: paintAt,
+        paint: (at) => { paintAt(at); now.current.carry(at); },
         settle: (at, resized) => now.current.settle(at, resized),
       }),
     };
