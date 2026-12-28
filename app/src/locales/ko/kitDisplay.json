@@ -1,0 +1,18 @@
+{
+  "kitDisplay": {
+    "working": "작업 중",
+    "done": "완료",
+    "waiting": "답변 대기 중",
+    "blocked": "차단됨",
+    "idle": "대기 중",
+    "remove": "{label} 삭제",
+    "unread": "읽지 않음",
+    "soonFull": "곧 가득 참",
+    "almostFull": "거의 가득 참",
+    "retry": "다시 시도",
+    "notifications": "알림",
+    "emptyFeed": "TIM의 소식이 여기에 표시됩니다.",
+    "select": "{title} 선택",
+    "selection": "선택"
+  }
+}

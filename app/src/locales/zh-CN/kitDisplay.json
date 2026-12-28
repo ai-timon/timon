@@ -1,0 +1,18 @@
+{
+  "kitDisplay": {
+    "working": "工作中",
+    "done": "已完成",
+    "waiting": "等待你回复",
+    "blocked": "已阻塞",
+    "idle": "空闲",
+    "remove": "移除{label}",
+    "unread": "未读",
+    "soonFull": "即将用满",
+    "almostFull": "接近上限",
+    "retry": "重试",
+    "notifications": "通知",
+    "emptyFeed": "你的 TIM 的最新动态会显示在这里。",
+    "select": "选择{title}",
+    "selection": "选择"
+  }
+}
