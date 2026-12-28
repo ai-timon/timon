@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
@@ -624,7 +625,7 @@ test('a local remote an agent can write is refused when saved, as the daemon\'s 
   execFileSync('git', ['init', '-q', '--bare', planted]);
   for (const [url, reason] of [
     [planted, /inside the Timon home/],
-    [`file://${planted}`, /inside the Timon home/],
+    [pathToFileURL(planted).href, /inside the Timon home/],
     [work, /inside /],
     [join(work, '.git'), /inside /],
   ] as const) {
@@ -643,7 +644,7 @@ test('a local remote an agent can write is refused when saved, as the daemon\'s 
   assert.equal(git(work, 'remote', 'get-url', 'origin'), bare);
 
   // A local repository outside those places is still saved and reached.
-  const r = await send('POST', '/api/git-remote/gitproj/remotes', { name: 'disk', url: `file://${bare}` });
+  const r = await send('POST', '/api/git-remote/gitproj/remotes', { name: 'disk', url: pathToFileURL(bare).href });
   assert.equal(r.status, 200);
   assert.deepEqual((await r.json() as RemoteChangeBody).check, { ok: true });
   assert.equal((await send('DELETE', '/api/git-remote/gitproj/remotes/disk')).status, 200);
