@@ -251,6 +251,10 @@ export function leavesOf(node: StoredNode): Extract<StoredNode, { kind: 'leaf' }
   return node.kind === 'leaf' ? [node] : node.children.flatMap(leavesOf);
 }
 
+/** An empty place of the cockpit's grid (`isSlotLeaf` of `island-tree.ts`): it counts against no bound. */
+const isEmptyPlace = (leaf: Extract<StoredNode, { kind: 'leaf' }>): boolean =>
+  leaf.tabs.every((tab) => tab.type === '@timon/ui-layout:widget-card' && tab.params.empty === true);
+
 /** Split levels above the deepest leaf (`splitDepth` of `island-tree.ts`). */
 export function storedDepth(node: StoredNode): number {
   return node.kind === 'leaf' ? 0 : 1 + Math.max(...node.children.map(storedDepth));
@@ -483,16 +487,17 @@ export function validateIslandsProposal(p: IslandsProposal, ctx: IslandProposalC
   const open = p.open!;
   if (open.content.type === HOST_ROUTE) fail('route_tab', `the view's page (${HOST_ROUTE}) is already open; it cannot be opened twice`);
   checkContent(open.content, 'open.content', ctx, fail, warn);
-  const leaves = leavesOf(ctx.current.root);
+  const all = leavesOf(ctx.current.root);
+  const leaves = all.filter((leaf) => !isEmptyPlace(leaf));
   const targetId = open.island ?? ctx.current.focus;
-  if (open.island && !leaves.some((l) => l.id === open.island)) {
+  if (open.island && !all.some((l) => l.id === open.island)) {
     fail('unknown_island', `${open.island} is not an island of ${p.view}: read islands_get again`);
     return { problems, warnings };
   }
   const tabs = leaves.reduce((n, l) => n + l.tabs.length, 0);
   if (tabs + 1 > ISLAND_LIMITS.tabs) fail('max_tabs', `the view already holds ${tabs} tabs: at most ${ISLAND_LIMITS.tabs}`);
   if (open.edge === 'center') {
-    const leaf = leaves.find((l) => l.id === targetId) ?? leaves[0]!;
+    const leaf = all.find((l) => l.id === targetId) ?? leaves[0] ?? all[0]!;
     if (leaf.tabs.length + 1 > ISLAND_LIMITS.tabsPerIsland) fail('max_tabs_per_island', `that island already holds ${leaf.tabs.length} tabs: at most ${ISLAND_LIMITS.tabsPerIsland}`);
     return { problems, warnings };
   }
