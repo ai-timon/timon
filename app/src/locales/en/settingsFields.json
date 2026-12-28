@@ -323,6 +323,11 @@
       "description": "Sliding window over which the agent-to-agent messages above are counted.",
       "unit": "ms"
     },
+    "TIMON_RETURN_RESUME_MAX_CONTEXT": {
+      "label": "Context limit for returns",
+      "description": "0 disables it (default): the return of a task or a mission always resumes the conversation that started the work. Above this many tokens of context, the return opens a new mission of the same agent instead, with a short handover from the old one, and later returns go there. An answer to a request still reaches the conversation that asked. A mission that runs a Kanban task, a workflow or a job another agent gave it, or that belongs to a plugin, is always resumed. Set it well above what the agent reads when it starts, or every return opens a mission.",
+      "unit": "tokens"
+    },
     "TIMON_MEMORY_INJECTION_ENABLED": {
       "label": "Inject memory into prompts",
       "description": "Injects learned rules and pitfalls into every agent's prompt at spawn. Disabling it makes agents amnesic from one mission to the next."
