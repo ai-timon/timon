@@ -27,14 +27,14 @@ export function SettingsRow({ title, description, variant, disabled = false, con
   return (
     <div {...props} className={cn('[container-type:inline-size]', className)}>
       <Row aria-disabled={disabled || undefined} className={cn(
-        'flex min-h-kit-settings-row-height items-center justify-between gap-3 rounded-kit-item px-4 py-3',
+        'flex min-h-kit-settings-row-height items-center justify-between gap-4 rounded-kit-item px-4 py-3',
         variant === 'stacked' ? 'flex-col items-start' : '[@container(max-width:359px)]:flex-col [@container(max-width:359px)]:items-start',
         toggle && 'cursor-pointer kit-hover:bg-[color:color-mix(in_srgb,var(--kit-foreground)_var(--kit-state-hover),transparent)] motion-safe:transition-colors motion-safe:duration-kit-fast',
         KIT_DISABLED,
       )}>
         <span className="min-w-0 [overflow-wrap:anywhere]">
           <span id={titleId} className="block text-kit-ui font-semibold text-kit-foreground">{title}</span>
-          <span id={descriptionId} className="block text-kit-small text-kit-muted-foreground">{description}</span>
+          <span id={descriptionId} className="mt-0.5 block text-kit-small text-kit-muted-foreground">{description}</span>
         </span>
         <span className="flex max-w-full shrink-0 items-center kit-coarse:min-h-kit-touch-target">
           {control({ 'aria-labelledby': titleId, 'aria-describedby': descriptionId, disabled })}

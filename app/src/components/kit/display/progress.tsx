@@ -29,7 +29,7 @@ export function Progress({ label, variant = 'determinate', value, max = 100, det
   const beam = variant === 'beam';
   const figure = valueText ?? (now / end).toLocaleString(getLocale(), { style: 'percent' });
   return (
-    <div {...props} className={cn('flex w-full flex-col gap-1.5 text-kit-ui text-kit-foreground', unknown && !visible && 'invisible', className)}>
+    <div {...props} className={cn('flex w-full flex-col gap-2 text-kit-ui text-kit-foreground', unknown && !visible && 'invisible', className)}>
       <div className="flex items-baseline justify-between gap-2">
         <span id={id}>{label}</span>
         <span className="text-end font-semibold tabular-nums">{unknown ? t('kitDisplay.working') : figure}</span>
@@ -53,12 +53,15 @@ export function Progress({ label, variant = 'determinate', value, max = 100, det
           </div>
         )}
       </div>
-      {variant === 'thresholds' && (
-        <span aria-live="polite" className={cn('text-kit-small empty:sr-only', threshold === 'danger' ? 'text-kit-destructive' : 'text-kit-warning')}>
-          {threshold === 'danger' ? t('kitDisplay.almostFull') : threshold ? t('kitDisplay.soonFull') : null}
-        </span>
+      {(variant === 'thresholds' || detail) && (
+        <div className={cn('text-kit-small text-kit-muted-foreground', !threshold && !detail && 'sr-only')}>
+          {/* The bar carries the colour, the word stays neutral. The region is there before the threshold, or the crossing is not announced. */}
+          {variant === 'thresholds' && <span aria-live="polite" className="font-semibold text-kit-foreground-2">
+            {threshold === 'danger' ? t('kitDisplay.almostFull') : threshold ? t('kitDisplay.soonFull') : null}
+          </span>}
+          {threshold && detail && ' · '}{detail}
+        </div>
       )}
-      {detail && <div className="text-kit-small text-kit-muted-foreground">{detail}</div>}
     </div>
   );
 }

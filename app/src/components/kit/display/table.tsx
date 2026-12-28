@@ -14,6 +14,8 @@ export interface TableColumn {
   label: string;
   numeric?: boolean;
   sortable?: boolean;
+  /** Secondary text: what helps to place the row without naming it. */
+  muted?: boolean;
 }
 
 export interface TableRow {
@@ -47,17 +49,17 @@ export type TableProps = Omit<ComponentProps<'table'>, 'children' | 'onSelect'> 
   onSort?: (sort: TableSort) => void;
 } & ({ variant?: 'read' } | ({ variant: 'grid' | 'selectable' } & Selection));
 
-function PhoneRow({ row, columns, selected, checkbox }: {
-  row: TableRow; columns: readonly TableColumn[]; selected: boolean; checkbox?: ReactNode;
+function PhoneRow({ row, columns, selected, striped, checkbox }: {
+  row: TableRow; columns: readonly TableColumn[]; selected: boolean; striped: boolean; checkbox?: ReactNode;
 }): ReactElement {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
     <li>
-      <div className="flex items-center gap-1">
-        {checkbox}
+      <div className={cn('flex items-center rounded-kit-item', selected ? 'bg-kit-surface-4' : striped && 'bg-kit-table-stripe')}>
+        {checkbox && <span className="flex shrink-0 ps-3">{checkbox}</span>}
         <ListRow title={row.title} subtitle={row.subtitle} time={row.time} variant={selected ? 'selected' : 'default'}
-          status={row.status && <StatusPill surface="island" state={row.status.state} detail={row.status.detail} />}
+          status={row.status && <StatusPill surface={striped ? 'card' : 'island'} state={row.status.state} detail={row.status.detail} />}
           aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} />
       </div>
       <dl id={id} hidden={!open} className="p-3 text-kit-small text-kit-foreground-2">
@@ -113,6 +115,13 @@ export function Table({ label, columns, rows, sort, onSort, className, ...props 
     tabIndex: grid && !phone ? -1 : 0,
     onChange: () => toggle(row.id),
   });
+  const everySelected = !!selection && rows.length > 0 && rows.every(row => selection.selected.includes(row.id));
+  const checkAll = selection?.checkbox({
+    'aria-label': t('kitDisplay.selectAll'),
+    checked: everySelected,
+    tabIndex: grid ? -1 : 0,
+    onChange: () => selection.onSelectionChange(everySelected ? [] : rows.map(row => row.id)),
+  });
   const cell = (row: number, col: number) => grid ? {
     tabIndex: Math.min(position.row, rows.length) === row && Math.min(position.col, lastColumn) === col ? 0 : -1,
     onFocus: () => setPosition({ row, col }),
@@ -135,7 +144,7 @@ export function Table({ label, columns, rows, sort, onSort, className, ...props 
       toggle(item.id);
     } else if (row === 0 && target === event.target && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
-      target.querySelector('button')?.click();
+      target.querySelector<HTMLElement>('button, input')?.click();
     } else {
       const moves: Record<string, [number, number]> = {
         ArrowLeft: [row, col - 1], ArrowRight: [row, col + 1], ArrowDown: [row + 1, col], ArrowUp: [row - 1, col],
@@ -153,8 +162,8 @@ export function Table({ label, columns, rows, sort, onSort, className, ...props 
       <table {...tableAttributes(props)} role={grid ? 'grid' : undefined} aria-label={label} aria-multiselectable={grid || undefined}
         onKeyDown={navigate} className={cn('hidden w-full border-separate border-spacing-0 text-start text-kit-ui font-normal text-kit-foreground-2 sm:table', className)}>
         <thead>
-          <tr className="h-9 text-kit-small text-kit-muted-foreground">
-            {selection && <th scope="col" {...cell(0, 0)} className={cn('w-10', KIT_FOCUS_INSET)}><span className="sr-only">{t('kitDisplay.selection')}</span></th>}
+          <tr className="h-9 whitespace-nowrap text-kit-small text-kit-muted-foreground">
+            {selection && <th scope="col" {...cell(0, 0)} className={cn('w-11 px-3', KIT_FOCUS_INSET)}>{checkAll}</th>}
             {columns.map((column, i) => {
               const direction = sort?.column === column.key ? sort.direction : undefined;
               const Icon = direction === 'ascending' ? ChevronUp : ChevronDown;
@@ -180,7 +189,7 @@ export function Table({ label, columns, rows, sort, onSort, className, ...props 
             const leaving = index === -1;
             return (
               <tr key={row.id} inert={leaving} aria-selected={selected} className={cn(
-                'h-kit-row-height',
+                'h-kit-row-height whitespace-nowrap',
                 leaving ? 'motion-safe:animate-out motion-safe:fade-out motion-safe:duration-kit-fast'
                   : 'motion-safe:animate-in motion-safe:slide-in-from-top-1 motion-safe:[animation-duration:var(--kit-duration-base)]',
                 '[&>td:first-child]:rounded-s-kit-item [&>td:last-child]:rounded-e-kit-item',
@@ -190,7 +199,7 @@ export function Table({ label, columns, rows, sort, onSort, className, ...props 
                 {selection && <td {...cell(index + 1, 0)} className={cn('px-3', KIT_FOCUS_INSET)}>{check(row)}</td>}
                 {columns.map((column, i) => (
                   <td key={column.key} {...cell(index + 1, i + Number(!!selection))}
-                    className={cn('px-3', i === 0 && 'font-medium text-kit-foreground', column.numeric && 'text-end tabular-nums', KIT_FOCUS_INSET)}>
+                    className={cn('px-3', i === 0 && 'font-medium text-kit-foreground', column.muted && 'text-kit-muted-foreground', column.numeric && 'text-end tabular-nums', KIT_FOCUS_INSET)}>
                     {row.status?.column === column.key
                       ? <StatusPill state={row.status.state} detail={row.status.detail} surface={striped ? 'card' : 'island'} />
                       : row.cells[column.key] ?? (i === 0 ? row.title : '—')}
@@ -201,8 +210,8 @@ export function Table({ label, columns, rows, sort, onSort, className, ...props 
           })}
         </tbody>
       </table>
-      <ul className="space-y-2 sm:hidden" aria-label={label}>
-        {rows.map(row => <PhoneRow key={row.id} row={row} columns={columns} checkbox={check(row, true)} selected={!!selection?.selected.includes(row.id)} />)}
+      <ul className="space-y-0.5 sm:hidden" aria-label={label}>
+        {rows.map((row, index) => <PhoneRow key={row.id} row={row} columns={columns} striped={index % 2 === 1} checkbox={check(row, true)} selected={!!selection?.selected.includes(row.id)} />)}
       </ul>
     </>
   );

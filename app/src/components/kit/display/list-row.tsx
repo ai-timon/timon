@@ -16,6 +16,8 @@ type RowContent = {
   variant?: 'default' | 'unread' | 'selected';
   /** An unread row can also be the current one. */
   unread?: boolean;
+  /** `start`: the dot has a column of its own before the head, as in the bell's list. */
+  unreadColumn?: 'start' | 'end';
   read?: boolean;
   onSwipe?: () => void;
 };
@@ -40,7 +42,7 @@ function moveOption(event: KeyboardEvent<HTMLButtonElement>): void {
 }
 
 export function ListRow({
-  title, subtitle, status, time, head, variant = 'default', unread = variant === 'unread', read, onSwipe, className, ...props
+  title, subtitle, status, time, head, variant = 'default', unread = variant === 'unread', unreadColumn = 'end', read, onSwipe, className, ...props
 }: ListRowProps): ReactElement {
   const start = useRef<{ x: number; y: number } | null>(null);
   const selected = variant === 'selected';
@@ -51,18 +53,28 @@ export function ListRow({
     selected ? '[--kit-fill:var(--kit-surface-4)]' : '[--kit-fill:transparent]',
     KIT_FILL, KIT_FOCUS_INSET, KIT_DISABLED, className,
   );
+  const leading = unreadColumn === 'start';
+  const dot = <span aria-hidden="true" className="size-kit-dot-size rounded-full bg-kit-primary" />;
   const content = (
     <>
+      {/* Kept when read: the heads of a feed stay on one line. */}
+      {leading && <span className="flex w-kit-dot-size shrink-0">{unread && dot}</span>}
       {head && <span aria-hidden="true" className="size-8 shrink-0 [&>*]:size-full">{head}</span>}
       <span className="min-w-0 flex-1">
         <span className={cn('block truncate text-kit-ui', read && !unread ? 'font-medium text-kit-foreground-2' : 'font-semibold text-kit-foreground')}>{title}</span>
-        {subtitle != null && <span data-secondary="" className="block truncate text-kit-small text-kit-muted-foreground">{subtitle}</span>}
-        {status && <span className="mt-1 flex">{status}</span>}
+        {(subtitle != null || status) && (
+          <span className={cn('flex items-center gap-2', status && 'mt-0.5')}>
+            {status && <span className="flex shrink-0">{status}</span>}
+            {subtitle != null && <span data-secondary="" className="block min-w-0 truncate text-kit-small text-kit-muted-foreground">{subtitle}</span>}
+          </span>
+        )}
       </span>
       {(time != null || unread) && (
-        <span className="flex shrink-0 flex-col items-end gap-1">
+        <span className="mt-1 flex shrink-0 flex-col items-end gap-1.5 self-start">
           <span data-time="" data-secondary="" className={cn('text-kit-micro tabular-nums', selected ? 'text-kit-muted-foreground' : 'text-kit-faint-foreground')}>{time}</span>
-          {unread && <><span aria-hidden="true" className="size-kit-dot-size rounded-full bg-kit-primary" /><span className="sr-only">{t('kitDisplay.unread')}</span></>}
+          {unread && !leading && dot}
+          {/* Always last: the title is what the row is called. */}
+          {unread && <span className="sr-only">{t('kitDisplay.unread')}</span>}
         </span>
       )}
     </>

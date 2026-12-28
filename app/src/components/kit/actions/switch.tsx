@@ -5,7 +5,7 @@ import { KIT_DISABLED, KIT_FILL, KIT_FOCUS } from '../states';
 export interface SwitchProps extends Omit<ComponentProps<'button'>, 'children' | 'type'> {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
-  /** Omit when a SettingsRow labels the button by id. */
+  /** Beside the switch. Omit when a SettingsRow labels the button by id. */
   label?: ReactNode;
 }
 
@@ -32,8 +32,8 @@ export function Switch({ checked, onCheckedChange, onClick, label, className, ..
     </button>
   );
   return label == null ? button : (
-    <label className="flex min-h-6 items-center justify-between gap-3 text-kit-ui text-kit-foreground kit-coarse:min-h-kit-touch-target">
-      <span className={cn(props.disabled && 'opacity-kit-disabled')}>{label}</span>{button}
+    <label className="inline-flex min-h-6 items-center gap-3 text-kit-ui text-kit-foreground kit-coarse:min-h-kit-touch-target has-[:disabled]:cursor-not-allowed">
+      {button}<span className={cn(props.disabled && 'opacity-kit-disabled')}>{label}</span>
     </label>
   );
 }
