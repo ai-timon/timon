@@ -19,6 +19,10 @@ same page in a frame 390 px wide, where overlays turn into phone sheets. The
 address names the component on screen, for example
 `/ui-gallery?component=Dialog&theme=light`.
 
+The mascots are still images from `assets/mascots/`, inlined by the build. They
+are not covered by the MIT licence of the code: see
+[`assets/mascots/NOTICE.md`](assets/mascots/NOTICE.md).
+
 `lib/client.js` is built from `src/`. After a change, from this folder:
 
 ```bash
