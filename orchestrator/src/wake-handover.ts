@@ -14,8 +14,10 @@
 import { existsSync } from 'node:fs';
 import { dbApi, type MissionRow } from './db.js';
 import { lastContextSnapshot } from './mission-context-usage.js';
+import { isReadOnlySource } from './read-only-mark.js';
 import { settingNum } from './settings.js';
 import { isPluginOwner } from './users/api-tokens.js';
+import { isConversionSource } from './users/conversion-mission.js';
 import { truncateFinalReport } from './wake-digest.js';
 
 const LIMIT_KEY = 'TIMON_RETURN_RESUME_MAX_CONTEXT';
@@ -33,8 +35,13 @@ function contextTokens(missionId: string): number {
  * outside knows the mission by its id and waits for it: a Kanban task or a
  * workflow it runs, the agent that delegated it and is owed its return, a
  * plugin (a bot's conversation) or another machine.
+ *
+ * Nor when its source confines it (a read-only mission, the conversion of a
+ * browser recording): the new mission would not carry that mark, and would read
+ * text nobody vouches for with every tool of the agent.
  */
 function canBeContinued(m: MissionRow): boolean {
+  if (isReadOnlySource(m.source_meta) || isConversionSource(m.source_meta)) return false;
   if (m.task_id || m.workflow_run_id || m.workflow_node_id) return false;
   if (m.parent_agent && m.parent_agent !== m.agent_name) return false;
   if (isPluginOwner(m.owner_user_id) || m.source_channel?.startsWith('plugin:')) return false;

@@ -298,6 +298,7 @@ Some conversations are resumed whatever their size:
 - the one that asked another agent a question, when the answer comes back;
 - a mission that runs a Kanban task, a workflow, or a job another agent delegated to it;
 - a conversation that belongs to a plugin, such as a messaging bot, or that another machine started;
+- a mission restricted for safety: a read-only one, or one that turns a browser recording into a skill;
 - one whose context size its provider does not report.
 
 [Compacting](missions.md#compacting-a-conversation) a conversation in place below the limit brings its returns back to it.

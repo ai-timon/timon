@@ -20,9 +20,10 @@ const { deliveredInto, emit, exitClean, launches, ONE_SHOT, sleep, until } = awa
 const { isRunning, spawnAgent, upsertAgent } = await import('./agent.js');
 const { dbApi } = await import('./db.js');
 const { getHost } = await import('./host/index.js');
+const { readOnlySourceMeta } = await import('./read-only-mission.js');
 const { setSetting } = await import('./settings.js');
 const { startWake } = await import('./wake.js');
-const { continuationOf } = await import('./wake-handover.js');
+const { continuationOf, outgrewReturns } = await import('./wake-handover.js');
 
 const LIMIT = 100_000;
 const LARGE = 150_000;
@@ -238,6 +239,42 @@ test('a series follows the mission that continues its pilot, even when the retur
   await endTurn(next, 'Done.', SMALL);
 });
 
+/** A finished conversation of the Claude Code agent, its context at `tokens`. */
+async function converse(tokens: number, source?: Parameters<typeof spawnAgent>[2]): Promise<{ id: string; session: string }> {
+  const id = await spawnAgent(CLAUDE, 'Look around.', source, { explicitResume: null });
+  const session = randomUUID();
+  emit(id, { type: 'system', subtype: 'init', session_id: session });
+  emit(id, { type: 'assistant', message: { role: 'assistant', model: 'claude-test', usage: { input_tokens: tokens },
+    content: [{ type: 'text', text: 'Seen.' }] } });
+  emit(id, { type: 'result', subtype: 'success', is_error: false, result: 'Seen.', session_id: session });
+  await until(() => dbApi.missionTurnEnded(id) && dbApi.getMission(id)?.session_id === session, 'the conversation');
+  exitClean(id);
+  await until(() => !isRunning(id), 'the process exit');
+  return { id, session };
+}
+
+// The new mission would lose the mark that confines the old one, and read its text.
+for (const [kind, meta] of [
+  ['a read-only mission', readOnlySourceMeta({})],
+  ['the conversion of a browser recording', { browser_recording_id: 'br-00000000-0000-4000-8000-000000000445' }],
+] as const) {
+  test(`${kind} is never continued by an unconfined mission above the limit`, { timeout: 20_000 }, async () => {
+    setLimit(LIMIT);
+    // The control: the same conversation without the mark is to be continued.
+    assert.equal(outgrewReturns((await converse(LARGE, { channel: 'chat' })).id), true);
+    const { id } = await converse(LARGE, { channel: 'chat', meta });
+    assert.equal(outgrewReturns(id), false);
+    const before = missionsOf(CLAUDE);
+    await picked(giveBack(id, 'confined-report', CLAUDE));
+    assert.ok(deliveredInto(id, 'confined-report'), 'the return stays in the confined mission');
+    assert.deepEqual(missionsOf(CLAUDE), before, 'no mission is opened');
+    emit(id, { type: 'result', subtype: 'success', is_error: false, result: 'Done.' });
+    await until(() => dbApi.missionTurnEnded(id), 'the end of the turn');
+    exitClean(id);
+    await until(() => !isRunning(id), 'the process exit');
+  });
+}
+
 test('a return with no owner mission does not resume a latest conversation above the limit', { timeout: 30_000 }, async (t) => {
   // Only the command line says which session a new mission of this CLI resumes.
   const host = getHost();
@@ -248,18 +285,6 @@ test('a return with no owner mission does not resume a latest conversation above
     return spawn(cmd, args, options);
   }) as typeof host.spawn;
   t.after(() => { host.spawn = spawn; });
-  const converse = async (tokens: number): Promise<string> => {
-    const id = await spawnAgent(CLAUDE, 'Look around.', undefined, { explicitResume: null });
-    const session = randomUUID();
-    emit(id, { type: 'system', subtype: 'init', session_id: session });
-    emit(id, { type: 'assistant', message: { role: 'assistant', model: 'claude-test', usage: { input_tokens: tokens },
-      content: [{ type: 'text', text: 'Seen.' }] } });
-    emit(id, { type: 'result', subtype: 'success', is_error: false, result: 'Seen.', session_id: session });
-    await until(() => dbApi.missionTurnEnded(id) && dbApi.getMission(id)?.session_id === session, 'the conversation');
-    exitClean(id);
-    await until(() => !isRunning(id), 'the process exit');
-    return session;
-  };
   const wakeResumes = async (report: string, session: string): Promise<boolean> => {
     const before = missionsOf(CLAUDE);
     await picked(giveBack(null, report, CLAUDE));
@@ -271,8 +296,8 @@ test('a return with no owner mission does not resume a latest conversation above
     await until(() => !isRunning(wake), 'the wake exit');
     return resumes;
   };
-  assert.equal(await wakeResumes('unowned-default', await converse(LARGE)), true, 'without a limit it is resumed, as before');
-  const large = await converse(LARGE);
+  assert.equal(await wakeResumes('unowned-default', (await converse(LARGE)).session), true, 'without a limit it is resumed, as before');
+  const large = (await converse(LARGE)).session;
   setLimit(LIMIT);
   assert.equal(await wakeResumes('unowned-limited', large), false, 'above the limit the wake starts empty');
 });
