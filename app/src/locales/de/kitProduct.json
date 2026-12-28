@@ -66,6 +66,16 @@
     "roots": "Wurzeln",
     "twigs": "Zweige",
     "lanes": "Bahnen",
-    "graphStyle": "Graphstil"
+    "graphStyle": "Graphstil",
+    "waitingForYou": "Wartet auf dich",
+    "yourTims": "Deine TIMs",
+    "othersLabel": "Weitere",
+    "refresh": "Aktualisieren",
+    "blockedBy": "Blockiert: {cause}",
+    "busiest": "Am stärksten ausgelastet: {name}",
+    "measured": "{count, plural, one {# Anbieter gemessen} other {# Anbieter gemessen}}",
+    "pending": "{count} ausstehend",
+    "passAt": "Nachtlauf um {time}",
+    "vault": "{count, plural, one {Vault · # Notiz} other {Vault · # Notizen}}"
   }
 }

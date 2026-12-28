@@ -15,7 +15,7 @@
     "seeAll": "See all",
     "column": "{name}, {count}",
     "dependency": "Waiting for another task",
-    "permission": "Waiting for permission",
+    "permission": "Waiting for your permission",
     "interrupted": "Interrupted",
     "scheduled": "Scheduled",
     "graph": "Graph",
@@ -66,6 +66,16 @@
     "roots": "Roots",
     "twigs": "Twigs",
     "lanes": "Lanes",
-    "graphStyle": "Graph style"
+    "graphStyle": "Graph style",
+    "waitingForYou": "Waiting for you",
+    "yourTims": "Your TIMs",
+    "othersLabel": "Others",
+    "refresh": "Refresh",
+    "blockedBy": "Blocked: {cause}",
+    "busiest": "Busiest: {name}",
+    "measured": "{count, plural, one {# provider measured} other {# providers measured}}",
+    "pending": "{count} pending",
+    "passAt": "night pass at {time}",
+    "vault": "{count, plural, one {Vault · # note} other {Vault · # notes}}"
   }
 }

@@ -10,7 +10,7 @@ test('Space picks up and drops, Escape cancels, child buttons never pick up the 
     agent: { name: 'Kai', state: 'waiting' }, title: 'Check', state: 'permission', detail: '3 min', kind: 'Code',
     move: { columns: ['New', 'Running'], index: 0, onMove: i => moves.push(i) }, actions: { open: () => moves.push(-1) },
   }));
-  assert.match(page.get('p').textContent!, /Waiting for permission · 3 min/);
+  assert.match(page.get('p').textContent!, /Waiting for your permission · 3 min/);
   page.get('button').focus();
   await page.key(' ');
   assert.equal(page.get('[role=status]').textContent, '');

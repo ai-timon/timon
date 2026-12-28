@@ -66,6 +66,16 @@
     "roots": "Wortels",
     "twigs": "Takjes",
     "lanes": "Banen",
-    "graphStyle": "Grafiekstijl"
+    "graphStyle": "Grafiekstijl",
+    "waitingForYou": "Wacht op jou",
+    "yourTims": "Je TIMs",
+    "othersLabel": "Andere",
+    "refresh": "Vernieuwen",
+    "blockedBy": "Geblokkeerd: {cause}",
+    "busiest": "Drukst: {name}",
+    "measured": "{count, plural, one {# provider gemeten} other {# providers gemeten}}",
+    "pending": "{count} in afwachting",
+    "passAt": "nachtronde om {time}",
+    "vault": "{count, plural, one {Kluis · # notitie} other {Kluis · # notities}}"
   }
 }

@@ -194,13 +194,13 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | `PermissionCard` | `name`, `command`, `effect`, `seconds`, `onDecide` |
 | `PlanCard` | `title`, `groups`, `onLaunch` |
 | `ElicitationCard` | `title`, `variant` (`options` or `form`), `onSubmit` |
-| `AgentHead`, `AgentTab` | `name`, `state`, `variant` / `agent`, `selected` |
-| `AgentWheel`, `HomeAgents` | `agents`, `onChoose`, `onShowAll` |
-| `WorkspaceDetails` | `task` (or `null`), `members`, `files`, `onClose` |
+| `AgentHead`, `AgentTab` | `name`, `state`, `variant`, or `look` for a mascot drawn by Timon / `agent`, `selected`, `duration`, `waiting` |
+| `AgentWheel`, `HomeAgents` | `agents`, `onChoose`, `onShowAll`; `waiting` lists on the home who needs the user |
+| `WorkspaceDetails` | `task` (or `null`), `members`, `files`, `onSeeAll`, `onClose`; `variant="sheet"` inside a `Sheet` |
 | `KanbanColumn`, `KanbanCard` | `name`, `dot`, `count` / `title`, `kind`, `agent`, `state`, `actions` |
-| `QuotaRings`, `QuotaPanel` | `providers` (`name`, `mark`, `fiveHours`, `sevenDays`) |
-| `HorizonScene`, `ScenePlaque` | `variant`, `agents`, `greeting` / children, `state` or `figure` |
-| `BrainPage` | `notes`, `now`, `rules`, `dreams`, `onDecision`, `onOpenNote`, `renderSheet` |
+| `QuotaRings`, `QuotaPanel` | `providers` (`name`, `mark`, `fiveHours`, `sevenDays`, `history`, `note`) / `variant`, `onRefresh` |
+| `HorizonScene`, `ScenePlaque` | `variant`, `agents`, `greeting` or `heading` / children, `dot`, `state` or `figure` |
+| `BrainPage` | `notes`, `now`, `rules`, `dreams`, `mapStyle`, `onDecision`, `onOpenNote`, `renderSheet` |
 
 ## Rules that hold everywhere
 

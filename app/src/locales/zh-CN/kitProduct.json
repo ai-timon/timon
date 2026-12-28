@@ -66,6 +66,16 @@
     "roots": "根系",
     "twigs": "枝条",
     "lanes": "泳道",
-    "graphStyle": "图谱样式"
+    "graphStyle": "图谱样式",
+    "waitingForYou": "等待你处理",
+    "yourTims": "你的 TIM",
+    "othersLabel": "其他",
+    "refresh": "刷新",
+    "blockedBy": "已阻塞：{cause}",
+    "busiest": "用量最高：{name}",
+    "measured": "已测量 {count} 个提供商",
+    "pending": "{count} 项待处理",
+    "passAt": "夜间整理 {time}",
+    "vault": "笔记库 · {count} 篇笔记"
   }
 }
