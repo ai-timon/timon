@@ -47,7 +47,8 @@
       "closed": "{title} gesloten",
       "float": "{title} als pop-up geopend",
       "minimized": "{title} geminimaliseerd",
-      "between": "{title} tussen twee eilanden ingevoegd"
+      "between": "{title} tussen twee eilanden ingevoegd",
+      "shown": "{title}, {position} van {count}"
     },
     "openIn": {
       "menu": "In een splitsing openen",

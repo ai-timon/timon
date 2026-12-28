@@ -360,6 +360,8 @@ On the cockpit every widget is a tile of one grid, the same as the islands of th
 
 The widgets you had in the right sidebar are part of this grid on the cockpit; other pages keep them in the sidebar. A cockpit you had arranged in columns opens as a grid with the same widgets, at the widths and heights they had. The arrangement is saved with the page's layout. In a window too small for the grid, the tiles become tabs.
 
+On a phone, one widget shows at a time. **Swipe left** for the next one and **right** for the previous one, in the order of the tabs; after the last comes the first, so either direction leads to another widget. The dots in the top bar show where you are, and a tap on the name in that bar opens the list of tabs. A swipe that starts on something that moves sideways itself (code, a table, a row of chips, a slider, a text field) or against the edge of the screen keeps its usual effect. Your layout does not change.
+
 The chat's side columns are resized by dragging their inner edge, and each side can get a second column from the right-click menu of its tab line; see [Column width and a second column](missions.md#column-width-and-a-second-column).
 
 The desktop app remembers its windows: each reopens at the size and position you left it, maximized or full screen if it was, and on the machine it showed; leaving either state gives back the size you had chosen before. If the screen a window was on is no longer connected, it opens inside a remaining screen, shrunk to fit if needed. See [Several windows in the desktop app](machines.md#several-windows-in-the-desktop-app). On Linux under Wayland, the compositor places the window itself: only its size is kept.

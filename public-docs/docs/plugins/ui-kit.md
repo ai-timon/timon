@@ -214,6 +214,10 @@ function Panel({ open, children }) {
 
 Mount it only while the surface is open: left mounted, it keeps the browser frozen on its capture, including for a surface you keep mounted and merely hide. Leave it out of tooltips, toasts and a persistent [overlay](overlay.md): they would freeze the browser for as long as they show. It is released on unmount, so unloading your plugin gives the browser back.
 
+## Swipes on a phone's cockpit
+
+On a phone, a sideways swipe on the cockpit turns to the neighbouring widget. An element that scrolls sideways (`overflow-x: auto` or `scroll`), a form field and a `role="slider"` keep their own gesture with nothing to do. For anything else that follows a finger sideways (a canvas, a chart you scrub, a drag handle), set the CSS `touch-action` it needs, `none` or `pan-y`: the swipe leaves every element that sets one of them alone.
+
 ## PhoneBarItem
 
 Requires `"apiVersion": 42` in the manifest. To run on an older Timon too, import the module as a namespace and test `ui.PhoneBarItem`.

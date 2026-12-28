@@ -47,7 +47,8 @@
       "closed": "{title} を閉じました",
       "float": "{title} をポップアップとして開きました",
       "minimized": "{title} を最小化しました",
-      "between": "{title} を 2 つのアイランドの間に挿入しました"
+      "between": "{title} を 2 つのアイランドの間に挿入しました",
+      "shown": "{title}、{count} 件中 {position} 件目"
     },
     "openIn": {
       "menu": "分割して開く",

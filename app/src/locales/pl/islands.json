@@ -47,7 +47,8 @@
       "closed": "Zamknięto {title}",
       "float": "Otwarto {title} jako okno wyskakujące",
       "minimized": "Zminimalizowano {title}",
-      "between": "Wstawiono {title} między dwie wyspy"
+      "between": "Wstawiono {title} między dwie wyspy",
+      "shown": "{title}, {position} z {count}"
     },
     "openIn": {
       "menu": "Otwórz w podziale",

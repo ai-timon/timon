@@ -53,6 +53,24 @@ function BackButton() {
   );
 }
 
+/** Where the shown card stands among those a swipe turns to. The sheet names them; this only situates. */
+function SwipeDots({ count, position }: { count: number; position: number }) {
+  return (
+    <span aria-hidden data-phone-dots="" className="pointer-events-none absolute inset-x-16 bottom-0.5 flex justify-center gap-1">
+      {Array.from({ length: count }, (_, index) => (
+        <span
+          key={index}
+          data-current={index === position || undefined}
+          className={cn(
+            'h-1 min-w-0 rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none',
+            index === position ? 'w-3 shrink-0 bg-foreground/70' : 'w-1 bg-muted-foreground/40',
+          )}
+        />
+      ))}
+    </span>
+  );
+}
+
 export function PhoneBarRow() {
   const { conversation, tabs, open } = usePhoneBar();
   const { identityOf } = useAgentIdentities({ daemonAsMain: true });
@@ -76,6 +94,7 @@ export function PhoneBarRow() {
         </span>
         <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </button>
+      {tabs && tabs.position !== null && <SwipeDots count={tabs.count} position={tabs.position} />}
       <div ref={phoneBarHostRef.items} data-phone-items="" className="relative z-10 flex shrink-0 items-center gap-0.5 empty:hidden" />
     </>
   );

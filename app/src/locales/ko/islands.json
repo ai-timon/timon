@@ -47,7 +47,8 @@
       "closed": "{title} 닫힘",
       "float": "{title}을(를) 팝업으로 열었습니다",
       "minimized": "{title} 최소화됨",
-      "between": "{title}을(를) 두 아일랜드 사이에 삽입했습니다"
+      "between": "{title}을(를) 두 아일랜드 사이에 삽입했습니다",
+      "shown": "{title}, {count}개 중 {position}번째"
     },
     "openIn": {
       "menu": "분할해서 열기",

@@ -17,8 +17,11 @@
 import { useId, useLayoutEffect, useSyncExternalStore } from 'react';
 
 export type PhoneConversation = { agent: string; label: string; project: string | null; title: string };
-/** The tabs of the islands, all in one row on a phone. */
-export type PhoneTabs = { count: number; shown: string };
+/**
+ * The tabs of the islands, all in one row on a phone. `position`: where the
+ * shown one stands, when a swipe turns to its neighbours; `null` otherwise.
+ */
+export type PhoneTabs = { count: number; shown: string; position: number | null };
 
 /**
  * `items`: the end of the single bar, before the menu button.
@@ -115,12 +118,12 @@ export function usePhoneConversation(value: PhoneConversation | null): void {
 export function usePhoneTabs(value: PhoneTabs | null): void {
   const key = useId();
   const piled = value !== null;
-  const { count = 0, shown = '' } = value ?? {};
+  const { count = 0, shown = '', position = null } = value ?? {};
   useLayoutEffect(() => {
     if (!piled) return;
-    tabRows.set(key, { count, shown });
+    tabRows.set(key, { count, shown, position });
     publish({ tabs: last(tabRows) });
-  }, [key, piled, count, shown]);
+  }, [key, piled, count, shown, position]);
   useLayoutEffect(() => {
     if (!piled) return;
     return () => {

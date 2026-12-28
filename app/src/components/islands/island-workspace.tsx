@@ -90,6 +90,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
 import { useStoredLayout } from '@/hooks/use-stored-layout';
 import { workspaceRowHandover } from '@/lib/workspace-route';
+import { useMobile } from '@/hooks/use-mobile';
 import { usePreviousScope } from '@/hooks/use-previous-scope';
 import { rowHandover } from '@/lib/layout-handover';
 import { mergeAmbient, readAmbient, splitAmbient, type AmbientIslands } from '@/lib/island-ambient';
@@ -103,6 +104,7 @@ import { IslandDropLayer, IslandDropPreview } from './island-drop-layer';
 import { IslandWidgetDrop } from './island-widget-drop';
 import { IslandBottomEdge } from './island-bottom-edge';
 import { IslandCrossing, IslandGutter } from './island-gutter';
+import { useTabSwipe } from './use-tab-swipe';
 import { gridHandles, type GridStage, type IslandBoundary } from '@/lib/island-grid';
 import { snapShortened } from '@/lib/island-snap';
 import { isAddWidgetPlaceholder } from '@/components/widget-host/add-widget';
@@ -681,7 +683,26 @@ export function IslandWorkspaceView({
   const focusLeafOf = shownLeaves.find((leaf) => leaf.id === tree.focus) ?? shownLeaves[0]!;
   const shownInStack = focusLeafOf.active;
   const stackedTab = allTabs.find((tab) => tab.id === shownInStack);
-  usePhoneTabs(stacked && narrow && announce && stackedTab ? { count: allTabs.length, shown: titleOf(stackedTab) } : null);
+  // The cards of a board on a phone: a swipe turns to the neighbour, in the
+  // order of the tabs. Past the last one comes the first, so that a swipe
+  // either way always shows another card.
+  const phone = useMobile();
+  const shownAt = allTabs.findIndex((tab) => tab.id === shownInStack);
+  const swipes = board !== null && phone && stacked && shownAt >= 0 && allTabs.length > 1;
+  useTabSwipe(container, {
+    enabled: swipes,
+    shown: shownInStack,
+    onTurn: (step) => {
+      const position = (shownAt + step + allTabs.length) % allTabs.length;
+      const next = allTabs[position];
+      if (!next) return;
+      apply((tr) => activateTab(tr, next.id));
+      setAnnouncement(t('islands.announce.shown', { title: titleOf(next), position: position + 1, count: allTabs.length }));
+    },
+  });
+  usePhoneTabs(stacked && narrow && announce && stackedTab
+    ? { count: allTabs.length, shown: titleOf(stackedTab), position: swipes ? shownAt : null }
+    : null);
   const routeLeafId = leaves.find((leaf) => leaf.tabs.some((tab) => tab.content.type === HOST_ROUTE))?.id;
   const routeRect = routeLeafId ? layout?.islands[routeLeafId] : undefined;
   // Painted only for popups: the page keeps the frame it had alone. A "Page"
@@ -1301,7 +1322,7 @@ export function IslandWorkspaceView({
       data-glass-scope={painted ? undefined : singleGlass ?? undefined}
       // `isolate`: the islands' own layers (popups, focus ring, resize handles)
       // stack among themselves, never above the nav rail or the top bar.
-      className={painted ? cn('timon-island-backdrop isolate', splitClassName, stacked && 'flex flex-col') : className}
+      className={painted ? cn('timon-island-backdrop isolate', splitClassName, stacked && 'flex flex-col', swipes && 'overflow-x-clip') : className}
     >
       {!painted && frameIsIsland && <IslandGlassScopeProvider value={singleGlass}><GlassClear /></IslandGlassScopeProvider>}
       {chassis}
