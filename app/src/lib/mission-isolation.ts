@@ -15,7 +15,10 @@ import type { SettingsTarget } from '@/lib/settings-layout';
 export type IsolationMode = 'auto' | 'enforce' | 'off';
 export type UnixSockets = 'deny' | 'allow';
 
-export type FenceException = { unixSockets?: UnixSockets; writable: string[] };
+/** `host.isolation.unixSockets`: a list names the only sockets allowed, written in `timon.config.json`. */
+export type UnixSocketSetting = UnixSockets | string[];
+
+export type FenceException = { unixSockets?: UnixSocketSetting; writable: string[] };
 export type FenceExceptions = { agents: Record<string, FenceException>; projects: Record<string, FenceException> };
 
 export type MissionIsolationStatus = {
@@ -57,7 +60,7 @@ export type AccountsIsolation = {
 
 export type IsolationSettingsState = {
   status: MissionIsolationStatus;
-  settings: { filesystem: IsolationMode; unixSockets: UnixSockets; exceptions: FenceExceptions };
+  settings: { filesystem: IsolationMode; unixSockets: UnixSocketSetting; exceptions: FenceExceptions };
 };
 
 export type IsolationPatch = Partial<{ filesystem: IsolationMode; unixSockets: UnixSockets; exceptions: FenceExceptions }>;
@@ -157,17 +160,27 @@ export function exceptionsSummary(exceptions: FenceExceptions): string {
   return t('missionIsolation.exceptions.count', { agents, projects });
 }
 
-/** One exception as the dialog edits it: a name, its kind, and the paths as typed. */
-export type ExceptionDraft = { kind: 'agent' | 'project'; name: string; unixSockets: boolean; writable: string };
+/**
+ * One exception as the dialog edits it: a name, its kind, and the paths as
+ * typed. `socketPaths` is a list written in the configuration file: the dialog
+ * does not show it, and carries it so that a save does not erase it.
+ */
+export type ExceptionDraft = {
+  kind: 'agent' | 'project'; name: string; unixSockets: boolean; socketPaths?: string[]; writable: string;
+};
 
 export function toDrafts(exceptions: FenceExceptions): ExceptionDraft[] {
   const rows = (kind: ExceptionDraft['kind'], map: Record<string, FenceException>): ExceptionDraft[] =>
-    Object.keys(map).sort().map((name) => ({
-      kind,
-      name,
-      unixSockets: map[name]!.unixSockets === 'allow',
-      writable: map[name]!.writable.join('\n'),
-    }));
+    Object.keys(map).sort().map((name) => {
+      const { unixSockets, writable } = map[name]!;
+      return {
+        kind,
+        name,
+        unixSockets: unixSockets === 'allow',
+        ...(Array.isArray(unixSockets) ? { socketPaths: unixSockets } : {}),
+        writable: writable.join('\n'),
+      };
+    });
   return [...rows('agent', exceptions.agents), ...rows('project', exceptions.projects)];
 }
 
@@ -176,8 +189,8 @@ export const EXCEPTION_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 /**
  * The drafts as the daemon takes them. A draft whose sockets are off writes
- * no `unixSockets` at all: the global value then applies, which is what
- * "not an exception" means. One path per line, blank lines dropped.
+ * no `unixSockets` at all, unless the file listed some: the global value then
+ * applies, which is what "not an exception" means. One path per line, blank lines dropped.
  */
 export function fromDrafts(drafts: readonly ExceptionDraft[]): FenceExceptions {
   const out: FenceExceptions = { agents: {}, projects: {} };
@@ -185,7 +198,8 @@ export function fromDrafts(drafts: readonly ExceptionDraft[]): FenceExceptions {
     const name = draft.name.trim();
     if (!name) continue;
     const writable = draft.writable.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    const entry: FenceException = { ...(draft.unixSockets ? { unixSockets: 'allow' as const } : {}), writable };
+    const unixSockets = draft.unixSockets ? 'allow' as const : draft.socketPaths;
+    const entry: FenceException = { ...(unixSockets ? { unixSockets } : {}), writable };
     (draft.kind === 'agent' ? out.agents : out.projects)[name] = entry;
   }
   return out;

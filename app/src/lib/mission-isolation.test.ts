@@ -68,6 +68,16 @@ test('drafts round-trip to the shape the daemon accepts', () => {
     { agents: { x: { writable: ['~/.cargo'] } }, projects: {} });
 });
 
+test('a socket list written in the configuration file survives a save of the dialog', () => {
+  const exceptions = { agents: { signer: { unixSockets: ['~/.gnupg/S.gpg-agent'], writable: [] } }, projects: {} };
+  const drafts = toDrafts(exceptions);
+  assert.equal(drafts[0]?.unixSockets, false, 'not every socket is allowed');
+  assert.deepEqual(fromDrafts(drafts), exceptions);
+  // Switched on in the dialog, the person asked for all of them.
+  assert.deepEqual(fromDrafts(drafts.map((draft) => ({ ...draft, unixSockets: true }))),
+    { agents: { signer: { unixSockets: 'allow', writable: [] } }, projects: {} });
+});
+
 test('a name the fence would ignore, or the same one twice, is refused before saving', () => {
   setLocale('en');
   assert.equal(draftsProblem([{ kind: 'agent', name: 'timon.coder', unixSockets: false, writable: '' }]), null);
