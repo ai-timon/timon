@@ -26,10 +26,25 @@ test('empty, typing, composing characters, queue, stop, retry and disabled', asy
   await page.click(page.get('[aria-label=Stop]'));
   await page.render(<Composer {...props} error="Offline" />);
   assert.equal(field.value, 'Draft');
-  await page.click(page.get('[role=alert] button'));
+  assert.equal(page.document.getElementById(field.getAttribute('aria-describedby')!)?.textContent, 'Offline');
+  await page.click(Array.from(page.document.querySelectorAll('button')).find(button => button.textContent === 'Retry')!);
   await page.render(<Composer {...props} disabledReason="Paused" />);
   assert.ok(field.matches(':disabled'));
   assert.equal(page.document.getElementById(field.getAttribute('aria-describedby')!)?.textContent, 'Paused');
   assert.deepEqual(calls, ['Draft', 'queue Draft', 'stop', 'Draft']);
+  await page.unmount();
+});
+
+test('an empty field says what the TIM is doing instead of the tools, and a file can be taken off', async () => {
+  const removed: string[] = [];
+  const props = { name: 'Indigo', onChange() {}, onSend() {}, onQueue() {}, onStop() {}, onAttach() {}, workingFor: '2 min',
+    attachments: [{ id: 'f', name: 'topbar.tsx' }], onRemoveAttachment: (id: string) => removed.push(id) };
+  const page = await mount(<Composer {...props} value="" working />);
+  assert.match(page.document.body.textContent!, /Indigo is working · 2 min/);
+  assert.equal(page.document.querySelector('[aria-label=Attach]'), null);
+  await page.render(<Composer {...props} value="Next" working />);
+  assert.ok(page.get('[aria-label=Attach]'));
+  await page.click(page.get('[aria-label="Remove “topbar.tsx”"]'));
+  assert.deepEqual(removed, ['f']);
   await page.unmount();
 });

@@ -27,6 +27,7 @@ export function CodeBlock({ code, language, variant, onCopy, className, ...props
   const [notice, setNotice] = useState<{ raw: string; result: 'copied' | 'failed' }>();
   const raw = typeof code === 'string' ? code : code.map(part => typeof part === 'string' ? part : part.text).join('');
   const result = raw === notice?.raw ? notice.result : undefined;
+  const short = variant === 'short';
   useEffect(() => {
     const node = pre.current!;
     const measure = () => setOverflow(node.scrollWidth > node.clientWidth);
@@ -48,22 +49,37 @@ export function CodeBlock({ code, language, variant, onCopy, className, ...props
       setNotice({ raw, result: 'failed' });
     }
   }
+  const button = (
+    <Button size="sm" variant="ghost" onClick={copy} icon={result === 'copied' ? <Check /> : <Copy />}
+      className={cn(short && 'absolute right-1 top-1 opacity-0 [--kit-fill:var(--kit-surface-sunken)] focus-visible:opacity-100 group-hover:opacity-100 kit-coarse:opacity-100', short && result && 'opacity-100')}>
+      <span aria-live="polite">{result === 'copied' ? t('kitConversation.copied') : t('kitConversation.copy')}</span>
+    </Button>
+  );
+  const failure = result === 'failed' && <p role="alert" className={cn('text-kit-small text-kit-destructive', !short && 'px-4')}>{t('kitConversation.copyFailed')}</p>;
+  const content = typeof code === 'string' ? code : code.map((part, i) => typeof part === 'string' ? part :
+    <span key={i} className={syntax[part.kind]}>{part.text}</span>);
+  // One command: a box of its own, wrapped so that nothing of what will run is out of sight.
+  if (short) return (
+    <div {...props} className={cn('group relative min-w-0 max-w-full rounded-kit-item bg-kit-surface-sunken px-3 py-2.5 text-kit-foreground-2 kit-coarse:pr-16', className)}>
+      {/* code-font: a command line. */}
+      <pre ref={pre} className="whitespace-pre-wrap font-mono text-kit-small font-normal leading-[18px] [overflow-wrap:anywhere]"><code>{content}</code></pre>
+      {button}
+      {failure}
+    </div>
+  );
   return (
-    <div {...props} className={cn('min-w-0 max-w-full rounded-kit-card bg-kit-surface-sunken p-4 text-kit-ui text-kit-foreground-2', className)}>
-      <div className={cn('flex items-center justify-end gap-2 text-kit-small text-kit-muted-foreground', variant !== 'short' && 'mb-2')}>
+    <div {...props} className={cn('min-w-0 max-w-full overflow-hidden rounded-kit-card bg-kit-surface-sunken text-kit-foreground-2', className)}>
+      <div className="flex items-center justify-between gap-2 pl-4 pr-1.5 pt-1.5 text-kit-small text-kit-muted-foreground">
         <span className="truncate">{language}</span>
-        <Button size="sm" variant="ghost" onClick={copy} icon={result === 'copied' ? <Check /> : <Copy />}>
-          <span aria-live="polite">{result === 'copied' ? t('kitConversation.copied') : t('kitConversation.copy')}</span>
-        </Button>
+        {button}
       </div>
-      {result === 'failed' && <p role="alert" className="text-kit-destructive">{t('kitConversation.copyFailed')}</p>}
+      {failure}
       {/* code-font: preserve columns in code and command output. */}
-      <pre ref={pre} tabIndex={overflow ? 0 : undefined} className={cn(KIT_FOCUS_INSET, 'flex gap-4 overflow-x-auto font-mono text-kit-ui')}>
-        {variant === 'with-line-numbers' && <span aria-hidden="true" className="select-none text-right text-kit-faint-foreground">
+      <pre ref={pre} tabIndex={overflow ? 0 : undefined} className={cn(KIT_FOCUS_INSET, 'flex overflow-x-auto rounded-kit-card px-4 pb-4 pt-2 font-mono text-kit-ui font-normal leading-5')}>
+        {variant === 'with-line-numbers' && <span aria-hidden="true" className="min-w-6 shrink-0 select-none pr-3 tabular-nums text-kit-faint-foreground">
           {raw.split('\n').map((_, i) => i + 1).join('\n')}
         </span>}
-        <code>{typeof code === 'string' ? code : code.map((part, i) => typeof part === 'string' ? part :
-          <span key={i} className={syntax[part.kind]}>{part.text}</span>)}</code>
+        <code>{content}</code>
       </pre>
     </div>
   );

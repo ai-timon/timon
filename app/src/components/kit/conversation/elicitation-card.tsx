@@ -7,11 +7,12 @@ import { DecisionFrame, DecisionOption, type Answered, type CardProps } from './
 
 export type ElicitationCardProps = Omit<CardProps, 'onSubmit' | 'onSelect'> & (Answered | {
   title: string;
+  /** Who asks and what is expected, under the title. */
   detail?: string;
   submitLabel?: string;
   onSubmit: (data: FormData) => void;
 } & (
-  { variant: 'options'; options: readonly { value: string; label: string }[]; selected?: string; onSelect: (value: string) => void }
+  { variant: 'options'; options: readonly { value: string; label: string; description?: string }[]; selected?: string; onSelect: (value: string) => void }
   | { variant: 'form'; children: ReactNode }
 ));
 
@@ -29,10 +30,10 @@ export function ElicitationCard(props: ElicitationCardProps) {
     const { variant, options, selected, onSelect, ...card } = rest;
     frame = card;
     missing = !options.some(o => o.value === selected);
-    fields = <div role="radiogroup" aria-labelledby={id} className="space-y-1">
-      {options.map(({ label, value }) => (
+    fields = <div role="radiogroup" aria-labelledby={id} className="space-y-1.5">
+      {options.map(({ label, value, description }) => (
         <DecisionOption key={value} required name="choice" value={value} checked={selected === value} onChange={() => onSelect(value)}>
-          {label}
+          <span className="min-w-0">{label}{description && <span className="block text-kit-small text-kit-muted-foreground">{description}</span>}</span>
         </DecisionOption>
       ))}
     </div>;
@@ -43,7 +44,7 @@ export function ElicitationCard(props: ElicitationCardProps) {
   }
   return (
     <DecisionFrame {...frame} title={title}>
-      {detail && <p className="text-kit-small text-kit-muted-foreground">{detail}</p>}
+      {detail && <p className="-mt-1.5 text-kit-small text-kit-muted-foreground">{detail}</p>}
       <form className="space-y-3" onSubmit={event => {
         event.preventDefault();
         if (!frame.busy && !missing) {
@@ -55,9 +56,11 @@ export function ElicitationCard(props: ElicitationCardProps) {
           <legend id={id} className="sr-only">{title}</legend>
           {fields}
         </fieldset>
-        <Button type="submit" className="w-full max-sm:min-h-kit-touch-target" variant="primary" loading={frame.busy} disabled={missing}>
-          {submitLabel ?? t('kitConversation.submit')}
-        </Button>
+        <div className="flex justify-end">
+          <Button type="submit" className="max-sm:min-h-kit-touch-target max-sm:w-full" variant="primary" loading={frame.busy} disabled={missing}>
+            {submitLabel ?? t('kitConversation.submit')}
+          </Button>
+        </div>
       </form>
     </DecisionFrame>
   );
