@@ -14,12 +14,12 @@ import { useWidgetHost } from '@/components/widget-host/widget-host';
 import {
   ROOT_DROP_BAND,
   islandDropTargetAt,
-  planIslandDrop,
   sameDropTarget,
   type IslandDropRefusal,
   type IslandDropTarget,
   type ResolvedContent,
 } from '@/lib/island-drop';
+import { boardDropOf, planBoardDrop } from '@/lib/island-slot';
 import type { IslandContent, IslandLayout, IslandTree, Rect } from '@/lib/island-tree';
 import { IslandDropPreview } from './island-drop-layer';
 
@@ -57,7 +57,7 @@ export function IslandWidgetDrop({ tree, layout, soloId, box, frame, headerPx, r
         : { kind: 'island', islandId: soloId, region: 'center' };
     if (!target) { if (hovered.current) put(null); return; }
     if (hovered.current && sameDropTarget(hovered.current.target, target)) return;
-    put({ target, refused: planIslandDrop(tree, { kind: 'content', content: contentOf(dragging) }, target, resolve).refused });
+    put({ target, refused: planBoardDrop(tree, { kind: 'content', content: contentOf(dragging) }, target, resolve).refused });
   };
   const locateRef = useRef(locate);
   locateRef.current = locate;
@@ -85,6 +85,7 @@ export function IslandWidgetDrop({ tree, layout, soloId, box, frame, headerPx, r
         tree={tree}
         target={hover.target}
         refused={hover.refused}
+        onto={boardDropOf(tree, { kind: 'content', content: contentOf(dragging) }, hover.target, resolve)}
         layout={layout ?? { islands: { [soloId]: solo }, gutters: [] }}
         box={layout ? box : solo}
         headerPx={layout ? headerPx : 0}

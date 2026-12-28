@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
@@ -9,8 +9,10 @@ import { t } from '@/lib/i18n';
 import { coverNativeViews } from '@/lib/native-view-cover';
 import { CallBubbleSlot, useCallBubbles, type BubbleFall } from '@/lib/voice/bubble';
 import { CALL_BUBBLE_SLOT, type CallBubbleContext } from '@/lib/voice/contract';
+import { aimSlotPlace, slotPlace, slotPlaceAt, subscribeSlotPlaces } from '@/lib/island-slot-places';
 import {
-  openingSizes, openingSpot, readSpot, sphereSize, storeSpot, toPlace, toPoint, windowSize, type Bounds, type Box,
+  centreOf, openingSizes, openingSpot, readSlot, readSpot, sphereAround, sphereIn, sphereSize, storeSlot, storeSpot, toPlace, toPoint, windowSize,
+  type Bounds, type Box,
 } from '@/lib/voice/frame-position';
 import { callConsentAsk, callFrame, hangUpCall, hearCall, mountCallStage, subscribeCall, type CallFrame } from '@/lib/voice/lease';
 import { isConversationShown, subscribeShownConversations } from '@/lib/voice/shown';
@@ -128,17 +130,38 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
   const place = kept?.place ?? opening.current!.spot.place;
   const width = sphereSize(kept?.size ?? opening.current?.spot.size.width ?? null, bounds);
   const outer = windowed ? windowSize(bounds, GUARD_STRIP_H) : { width, height: width };
-  const box: Box = { ...toPoint(place, bounds, outer), ...outer };
+  // Put in an empty place of the cockpit, it is there whenever that place is on
+  // screen, and at its own spot everywhere else.
+  const [slot, setSlot] = useState(readSlot);
+  const put = useSyncExternalStore(subscribeSlotPlaces, () => slotPlace(slot), nothing);
+  const docked = kind === 'sphere' && put !== null;
+  const box: Box = docked ? sphereIn(put, bounds) : { ...toPoint(place, bounds, outer), ...outer };
   const strip: Box = { ...box, height: GUARD_STRIP_H };
+  // The arrows move it by steps: a place that pulled it in would never let it go.
+  const byKey = useRef(false);
+  const slotUnder = (at: Box, resized: boolean) => {
+    const centre = centreOf(at);
+    return kind === 'sphere' && !resized && !byKey.current ? slotPlaceAt(centre.left, centre.top) : null;
+  };
 
   const { stage, guard, live, hold, arrange } = useCallHold({
     box, bounds, kind, over,
+    carry: (at) => aimSlotPlace(slotUnder(at, Math.abs(at.width - box.width) > 0.5)),
     settle: (at, resized) => {
-      const next = { place: toPlace(at, bounds, at, place), size: resized ? at.width : kept?.size ?? null };
+      aimSlotPlace(null);
+      const into = slotUnder(at, resized);
+      if (kind === 'sphere' && into !== slot && (into || docked)) { setSlot(into); storeSlot(into); }
+      if (into) return;
+      // Out of the place, it takes back the size it has on its own.
+      const own = docked && !resized ? sphereAround(centreOf(at), width, bounds) : at;
+      const next = { place: toPlace(own, bounds, own, place), size: resized ? at.width : kept?.size ?? null };
       setKept(next);
       storeSpot(next);
     },
   });
+  useEffect(() => () => aimSlotPlace(null), [kind, over]);
+  const onKey = (event: KeyboardEvent<HTMLElement>) => { byKey.current = true; hold.key(event); };
+  const onDown = (event: PointerEvent<HTMLElement>) => { byKey.current = false; hold.down(event); };
   const { asked, stay, onPress } = useAskedFor(hold.moved, (target) => !!stage.current?.contains(target) || target === guard.current);
   const covered = useCovered(kind === 'sphere' && calling, live, stage);
   useCoverBrowser(live, kind === 'sphere' ? CONTROLS_REACH : 0);
@@ -181,7 +204,7 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
             onMute={over || !commands ? null : () => commands.setMuted(!muted)}
             onOpen={here || !commands ? null : commands.openConversation}
             onRestart={over && commands ? commands.restart : null}
-            grab={over ? null : hold.down}
+            grab={over ? null : onDown}
             onPress={onPress}
             stay={stay}
           />
@@ -192,7 +215,7 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
             silent={silent}
             onEnd={hangUpCall}
             onHear={hearCall}
-            move={{ onPointerDown: hold.down, onKeyDown: hold.key }}
+            move={{ onPointerDown: onDown, onKeyDown: onKey }}
           />
         )}
       </CallGuard>
@@ -229,8 +252,8 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
               )}
               // Keeps the caret where the person was typing.
               onMouseDown={(event) => event.preventDefault()}
-              onPointerDown={hold.down}
-              onKeyDown={hold.key}
+              onPointerDown={onDown}
+              onKeyDown={onKey}
               onClick={onPress}
               {...stay}
             />

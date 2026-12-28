@@ -48,7 +48,9 @@
       "float": "Otwarto {title} jako okno wyskakujące",
       "minimized": "Zminimalizowano {title}",
       "between": "Wstawiono {title} między dwie wyspy",
-      "shown": "{title}, {position} z {count}"
+      "shown": "{title}, {position} z {count}",
+      "swap": "Zamieniono miejscami {title} i {target}",
+      "slot": "Umieszczono {title} w pustym miejscu"
     },
     "openIn": {
       "menu": "Otwórz w podziale",
@@ -74,6 +76,8 @@
       "top": "Ułóż nad {target}",
       "bottom": "Ułóż pod {target}",
       "center": "Dodaj kartę do {target}",
+      "swap": "Zamień miejscami z {target}",
+      "slot": "Umieść tutaj",
       "root": {
         "left": "Kolumna na całą wysokość, po lewej",
         "right": "Kolumna na całą wysokość, po prawej",
@@ -127,6 +131,11 @@
     },
     "file": {
       "title": "Plik"
+    },
+    "slot": {
+      "label": "Puste miejsce",
+      "close": "Zamknij to puste miejsce",
+      "closed": "Zamknięto puste miejsce"
     },
     "popup": {
       "open": "Otwórz {title} jako okno wyskakujące",

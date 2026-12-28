@@ -48,7 +48,9 @@
       "float": "{title} aberto como pop-up",
       "minimized": "{title} minimizado",
       "between": "{title} inserido entre duas ilhas",
-      "shown": "{title}, {position} de {count}"
+      "shown": "{title}, {position} de {count}",
+      "swap": "{title} trocado com {target}",
+      "slot": "{title} colocado no espaço vazio"
     },
     "openIn": {
       "menu": "Abrir em uma divisão",
@@ -74,6 +76,8 @@
       "top": "Empilhar acima de {target}",
       "bottom": "Empilhar abaixo de {target}",
       "center": "Adicionar uma aba a {target}",
+      "swap": "Trocar com {target}",
+      "slot": "Colocar aqui",
       "root": {
         "left": "Coluna de altura total, à esquerda",
         "right": "Coluna de altura total, à direita",
@@ -127,6 +131,11 @@
     },
     "file": {
       "title": "Arquivo"
+    },
+    "slot": {
+      "label": "Espaço vazio",
+      "close": "Fechar este espaço vazio",
+      "closed": "Espaço vazio fechado"
     },
     "popup": {
       "open": "Abrir {title} como pop-up",

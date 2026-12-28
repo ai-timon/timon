@@ -48,7 +48,9 @@
       "float": "{title} als pop-up geopend",
       "minimized": "{title} geminimaliseerd",
       "between": "{title} tussen twee eilanden ingevoegd",
-      "shown": "{title}, {position} van {count}"
+      "shown": "{title}, {position} van {count}",
+      "swap": "{title} verwisseld met {target}",
+      "slot": "{title} op de lege plek gezet"
     },
     "openIn": {
       "menu": "In een splitsing openen",
@@ -74,6 +76,8 @@
       "top": "Boven {target} stapelen",
       "bottom": "Onder {target} stapelen",
       "center": "Een tabblad aan {target} toevoegen",
+      "swap": "Verwisselen met {target}",
+      "slot": "Hier plaatsen",
       "root": {
         "left": "Kolom over de volle hoogte, links",
         "right": "Kolom over de volle hoogte, rechts",
@@ -127,6 +131,11 @@
     },
     "file": {
       "title": "Bestand"
+    },
+    "slot": {
+      "label": "Lege plek",
+      "close": "Deze lege plek sluiten",
+      "closed": "Lege plek gesloten"
     },
     "popup": {
       "open": "{title} als pop-up openen",

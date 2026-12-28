@@ -48,7 +48,9 @@
       "float": "{title} をポップアップとして開きました",
       "minimized": "{title} を最小化しました",
       "between": "{title} を 2 つのアイランドの間に挿入しました",
-      "shown": "{title}、{count} 件中 {position} 件目"
+      "shown": "{title}、{count} 件中 {position} 件目",
+      "swap": "{title} と {target} を入れ替えました",
+      "slot": "{title} を空きスペースに配置しました"
     },
     "openIn": {
       "menu": "分割して開く",
@@ -74,6 +76,8 @@
       "top": "{target} の上に重ねる",
       "bottom": "{target} の下に重ねる",
       "center": "{target} にタブを追加",
+      "swap": "{target} と入れ替え",
+      "slot": "ここに配置",
       "root": {
         "left": "左に全高の列",
         "right": "右に全高の列",
@@ -127,6 +131,11 @@
     },
     "file": {
       "title": "ファイル"
+    },
+    "slot": {
+      "label": "空きスペース",
+      "close": "この空きスペースを閉じる",
+      "closed": "空きスペースを閉じました"
     },
     "popup": {
       "open": "{title} をポップアップで開く",

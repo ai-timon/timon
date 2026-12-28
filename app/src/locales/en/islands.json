@@ -48,7 +48,9 @@
       "float": "{title} opened as a popup",
       "minimized": "{title} minimized",
       "between": "{title} inserted between two islands",
-      "shown": "{title}, {position} of {count}"
+      "shown": "{title}, {position} of {count}",
+      "swap": "{title} swapped with {target}",
+      "slot": "{title} placed in the empty space"
     },
     "openIn": {
       "menu": "Open in a split",
@@ -74,6 +76,8 @@
       "top": "Stack above {target}",
       "bottom": "Stack below {target}",
       "center": "Add a tab to {target}",
+      "swap": "Swap with {target}",
+      "slot": "Place here",
       "root": {
         "left": "Full-height column on the left",
         "right": "Full-height column on the right",
@@ -127,6 +131,11 @@
     },
     "file": {
       "title": "File"
+    },
+    "slot": {
+      "label": "Empty space",
+      "close": "Close this empty space",
+      "closed": "Empty space closed"
     },
     "popup": {
       "open": "Open {title} as a popup",

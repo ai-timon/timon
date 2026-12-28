@@ -22,7 +22,11 @@ export type IslandLeaf = {
   active: TabId;
   /** Where this island's glass sits (`lib/glass-scope.ts`); absent = the account's default. */
   glassScope?: GlassScope;
+  /** An empty place only: the island that left it, and comes back to it (`island-slot.ts`). */
+  heldFor?: SlotHolder;
 };
+/** `folded`: it was folded from there, not taken out as a popup, so showing it again puts it back. */
+export type SlotHolder = { island: IslandId; folded?: true };
 export type IslandSplit = {
   id: IslandId;
   kind: 'split';
@@ -70,6 +74,17 @@ export type Rect = { x: number; y: number; width: number; height: number };
 
 /** Reserved to the host: the page the URL names. Unique per tree, never closed. */
 export const HOST_ROUTE = 'host:route';
+
+/** A widget of the catalog as an island: `params.widget` names it. */
+export const WIDGET_CARD_TYPE = '@timon/ui-layout:widget-card';
+
+/**
+ * An empty place, kept in the tree so that its neighbours do not grow into it.
+ * Stored as a widget card carrying `empty: true`: a version that does not know
+ * the flag shows the card it names ("Your widget here") and loses nothing.
+ */
+export const isSlotTab = (tab: IslandTab): boolean => tab.content.type === WIDGET_CARD_TYPE && tab.content.params.empty === true;
+export const isSlotLeaf = (leaf: IslandLeaf): boolean => leaf.tabs.length > 0 && leaf.tabs.every(isSlotTab);
 
 /** What the screen and memory can bear, not what storage can (32 × 1 KiB < 64 KiB). */
 export const ISLAND_LIMITS = {
@@ -239,6 +254,11 @@ function readId(value: unknown): string {
   return typeof value === 'string' && ID_PATTERN.test(value) ? value : newIslandId();
 }
 
+function readHolder(raw: unknown): SlotHolder | null {
+  if (!isRecord(raw) || typeof raw.island !== 'string' || !ID_PATTERN.test(raw.island)) return null;
+  return { island: raw.island, ...(raw.folded === true ? { folded: true } : {}) };
+}
+
 function readNode(raw: unknown, depth: number): IslandNode | null {
   if (!isRecord(raw) || depth > MAX_READ_DEPTH) return null;
   if (raw.kind === 'leaf') {
@@ -254,7 +274,8 @@ function readNode(raw: unknown, depth: number): IslandNode | null {
     }
     const active = typeof raw.active === 'string' ? raw.active : '';
     const glassScope = readGlassScope(raw.glassScope);
-    return { id: readId(raw.id), kind: 'leaf', tabs, active, ...(glassScope ? { glassScope } : {}) };
+    const heldFor = readHolder(raw.heldFor);
+    return { id: readId(raw.id), kind: 'leaf', tabs, active, ...(glassScope ? { glassScope } : {}), ...(heldFor ? { heldFor } : {}) };
   }
   if (raw.kind === 'split') {
     if (raw.dir !== 'row' && raw.dir !== 'column') return null;
@@ -303,8 +324,13 @@ export function normalizeIslandTree(tree: IslandTree): IslandTree {
         tabs.push(tab);
       }
       if (tabs.length === 0) return null;
-      const active = tabs.some((tab) => tab.id === node.active) ? node.active : tabs[0]!.id;
-      return { ...node, tabs, active };
+      // A content that joins an empty place takes it: the place is not a tab
+      // beside it. The view's own page does not count, a board drops it.
+      const filled = tabs.some((tab) => !isSlotTab(tab) && tab.content.type !== HOST_ROUTE);
+      const kept = filled ? tabs.filter((tab) => !isSlotTab(tab)) : tabs;
+      const active = kept.some((tab) => tab.id === node.active) ? node.active : kept[0]!.id;
+      const { heldFor, ...rest } = node;
+      return { ...rest, tabs: kept, active, ...(heldFor && !filled ? { heldFor } : {}) };
     }
     const children: IslandNode[] = [];
     const weights: number[] = [];
@@ -338,7 +364,9 @@ export function normalizeIslandTree(tree: IslandTree): IslandTree {
   if (!routeSeen && !withoutRoute) {
     // The view must always be able to show its page (§1): first island, first place.
     const tab: IslandTab = { id: newIslandId(), content: routeContent() };
-    root = mapLeaves(root, (leaf, index) => (index === 0 ? { ...leaf, tabs: [tab, ...leaf.tabs] } : leaf));
+    const docked = collectLeaves(root);
+    const home = (docked.find((leaf) => !isSlotLeaf(leaf)) ?? docked[0]!).id;
+    root = mapLeaves(root, (leaf) => (leaf.id === home ? { ...leaf, tabs: [tab, ...leaf.tabs] } : leaf));
   }
   // Popups after the tree, so the tree wins any id clash. The route's page
   // never floats: its tab, if one got there, is dropped (the tree has one).
@@ -347,7 +375,7 @@ export function normalizeIslandTree(tree: IslandTree): IslandTree {
     if (floats.length >= MAX_FLOATS || seen.has(item.leaf.id)) continue;
     seen.add(item.leaf.id);
     const tabs = item.leaf.tabs.filter((tab) => {
-      if (tab.content.type === HOST_ROUTE || seen.has(tab.id)) return false;
+      if (tab.content.type === HOST_ROUTE || isSlotTab(tab) || seen.has(tab.id)) return false;
       seen.add(tab.id);
       return true;
     });
@@ -356,11 +384,20 @@ export function normalizeIslandTree(tree: IslandTree): IslandTree {
     floats.push({ ...item, leaf: { ...item.leaf, tabs, active }, rect: clampFloatRect(item.rect) });
   }
   const leaves = collectLeaves(root);
-  const named = (id: string | null): boolean => !!id && (leaves.some((leaf) => leaf.id === id) || floats.some((f) => f.leaf.id === id));
-  const focus = named(tree.focus)
-    ? tree.focus
-    : (leaves.find((leaf) => leaf.tabs.some((tab) => tab.content.type === HOST_ROUTE)) ?? leaves[0]!).id;
+  // An empty place never has the focus: what opens next would go into it unasked.
+  const named = (id: string | null): boolean => !!id && (leaves.some((leaf) => leaf.id === id && !isSlotLeaf(leaf)) || floats.some((f) => f.leaf.id === id));
+  const focus = named(tree.focus) ? tree.focus : mainLeaf(leaves).id;
   return { v: 1, root, focus, ...(floats.length > 0 ? { floats } : {}), ...(tree.pageless ? { pageless: true } : {}) };
+}
+
+/** The docked island the focus falls back to: the page's, else the first that holds something. */
+const mainLeaf = (leaves: readonly IslandLeaf[]): IslandLeaf =>
+  leaves.find((leaf) => leaf.tabs.some((tab) => tab.content.type === HOST_ROUTE)) ?? leaves.find((leaf) => !isSlotLeaf(leaf)) ?? leaves[0]!;
+
+/** A board with nothing but empty places is an empty board: its page comes back. Popups of its own may still return to theirs. */
+export function withoutLoneSlots(tree: IslandTree): IslandTree {
+  if (!tree.pageless || !collectLeaves(tree.root).every(isSlotLeaf) || tree.floats?.some((f) => !f.pinned)) return tree;
+  return normalizeIslandTree({ ...tree, root: defaultIslandTree().root });
 }
 
 function validRatios(raw: readonly number[], count: number): number[] {
@@ -447,11 +484,12 @@ export function countTabs(tree: IslandTree): number {
 type Metrics = { islands: number; depth: number; tabsPerIsland: number; tabs: number };
 
 function metrics(tree: IslandTree): Metrics {
-  const leaves = allLeaves(tree);
+  // An empty place costs the screen nothing: leaving one must not be what refuses a gesture.
+  const leaves = allLeaves(tree).filter((leaf) => !isSlotLeaf(leaf));
   return {
     islands: leaves.length,
     depth: splitDepth(tree.root),
-    tabsPerIsland: Math.max(...leaves.map((leaf) => leaf.tabs.length)),
+    tabsPerIsland: Math.max(0, ...leaves.map((leaf) => leaf.tabs.length)),
     tabs: leaves.reduce((n, leaf) => n + leaf.tabs.length, 0),
   };
 }
@@ -461,8 +499,8 @@ function metrics(tree: IslandTree): Metrics {
  * already over a limit (stored before the limit was lowered) can still be
  * rearranged or shrunk — only growing it further is refused.
  */
-function commit(before: IslandTree, candidate: IslandTree): IslandResult {
-  const tree = normalizeIslandTree(candidate);
+export function commit(before: IslandTree, candidate: IslandTree): IslandResult {
+  const tree = withoutLoneSlots(normalizeIslandTree(candidate));
   const a = metrics(before);
   const b = metrics(tree);
   const over = (key: keyof Metrics, limit: number) => b[key] > limit && b[key] > a[key];
@@ -700,7 +738,7 @@ export function tabsLeaving(
     ...(current.floats ?? []).filter((f) => !f.pinned).map((f) => f.leaf),
   ].flatMap((leaf) => leaf.tabs);
   return replaceable.filter((tab) => {
-    if (tab.content.type === HOST_ROUTE) return false;
+    if (tab.content.type === HOST_ROUTE || isSlotTab(tab)) return false;
     const same = sameContentAs(tab.content.params, singletonOf(tab.content.type));
     return !kept.some((other) => other.id === tab.id || (other.content.type === tab.content.type && same(other.content)));
   });
@@ -714,7 +752,7 @@ export type OpenOptions = {
 function existingTab(tree: IslandTree, content: IslandContent, options: OpenOptions): IslandTab | null {
   if (!options.existing) return null;
   for (const leaf of allLeaves(tree)) {
-    const tab = leaf.tabs.find((t) => t.content.type === content.type && options.existing!(t.content));
+    const tab = leaf.tabs.find((t) => t.content.type === content.type && !isSlotTab(t) && options.existing!(t.content));
     if (tab) return tab;
   }
   return null;
@@ -1063,8 +1101,7 @@ export function setFloatMinimized(tree: IslandTree, leafId: IslandId, minimized:
 
 /** The island of the tree holding the route's page: never a popup. */
 function routeLeafId(tree: IslandTree): IslandId {
-  const leaves = collectLeaves(tree.root);
-  return (leaves.find((leaf) => refusesRoute(leaf)) ?? leaves[0]!).id;
+  return mainLeaf(collectLeaves(tree.root)).id;
 }
 
 /** The popups folded into the corner, in their order. */

@@ -33,6 +33,7 @@ import {
   type IslandDropTarget,
   type ResolvedContent,
 } from '@/lib/island-drop';
+import { boardDropOf, planBoardDrop, type BoardDrop } from '@/lib/island-slot';
 import { collectLeaves, floatRectAt, type IslandContent, type IslandLayout, type IslandTree, type Rect } from '@/lib/island-tree';
 
 type Box = Rect & { gap: number };
@@ -83,6 +84,7 @@ export function IslandDropLayer({
   headerPx,
   resolve,
   leafTitle,
+  board = false,
   onDrop,
 }: {
   drag: IslandDrag;
@@ -94,8 +96,11 @@ export function IslandDropLayer({
   headerPx: number;
   resolve: (content: IslandContent) => ResolvedContent | null;
   leafTitle: (leafId: string) => string;
+  /** A board of tiles: they trade places, and no drop opens a popup. */
+  board?: boolean;
   onDrop: (drag: IslandDrag, target: IslandDropTarget) => void;
 }): ReactElement | null {
+  const plan = board ? planBoardDrop : planIslandDrop;
   const layer = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<Hover | null>(null);
   const split = layout !== null;
@@ -149,7 +154,7 @@ export function IslandDropLayer({
     const dragged = drag.source.kind === 'tab' ? drag.source.tabId : undefined;
     const inside = x >= localBox.x && y >= localBox.y && x <= localBox.x + localBox.width && y <= localBox.y + localBox.height;
     // Alt: wherever the pointer is, a popup of its own (`docs/ISLAND-WORKSPACE.md` §12).
-    if (e.altKey && inside && localBox.width > 0 && localBox.height > 0) {
+    if (!board && e.altKey && inside && localBox.width > 0 && localBox.height > 0) {
       const rect = floatRectAt((x - localBox.x) / localBox.width, (y - localBox.y) / localBox.height);
       return { target: { kind: 'float', rect }, ghost: null };
     }
@@ -176,7 +181,7 @@ export function IslandDropLayer({
     if (!carriesIslandDrag(e.dataTransfer)) return;
     e.preventDefault();
     const { target, ghost } = locate(e);
-    const refused = target ? planIslandDrop(tree, drag.source, target, resolve).refused : null;
+    const refused = target ? plan(tree, drag.source, target, resolve).refused : null;
     e.dataTransfer.dropEffect = !target || refused ? 'none' : dropEffectFor(e.dataTransfer.effectAllowed);
     // `dragover` fires every few dozen milliseconds: only a new target re-renders.
     setHover((old) => {
@@ -217,6 +222,7 @@ export function IslandDropLayer({
           tree={tree}
           target={hover.target}
           refused={hover.refused}
+          onto={board ? boardDropOf(tree, drag.source, hover.target, resolve) : null}
           ghost={hover.ghost}
           layout={localLayout}
           box={localBox}
@@ -241,6 +247,7 @@ export function IslandDropPreview({
   tree,
   target,
   refused,
+  onto = null,
   ghost = null,
   layout,
   box,
@@ -251,6 +258,8 @@ export function IslandDropPreview({
   tree: IslandTree;
   target: IslandDropTarget;
   refused: IslandDropRefusal | null;
+  /** On a board, what the middle of a tile does: it is taken whole, title included. */
+  onto?: BoardDrop | null;
   ghost?: Rect | null;
   layout: IslandLayout;
   box: Rect;
@@ -279,9 +288,9 @@ export function IslandDropPreview({
         }
         : target.kind === 'between'
           ? between
-          : islandRect ? dropPreviewRect(islandRect, target.region, headerPx) : null;
+          : islandRect && onto ? islandRect : islandRect ? dropPreviewRect(islandRect, target.region, headerPx) : null;
     pillAt = preview;
-    label = t(dropLabelKey(target), { target: target.kind === 'island' ? leafTitle(target.islandId) : '' });
+    label = t(onto ? `islands.drop.${onto}` : dropLabelKey(target), { target: target.kind === 'island' ? leafTitle(target.islandId) : '' });
   }
   return (
     <>
@@ -289,7 +298,7 @@ export function IslandDropPreview({
         <div
           data-island-drop-preview={target.kind === 'root' ? `root:${target.edge}`
             : target.kind === 'between' ? `between:${target.dir}`
-              : target.kind === 'float' ? 'float' : target.region}
+              : target.kind === 'float' ? 'float' : onto ?? target.region}
           // Frosted, not see-through: what lies under the place stays readable as a shape, not as text.
           className="pointer-events-none absolute rounded-[var(--timon-island-radius)] bg-primary/25 shadow-elev-2 backdrop-blur-md transition-all duration-100"
           style={rectStyle(preview)}

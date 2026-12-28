@@ -15,11 +15,16 @@
  * An island that cannot be a popup (the route's own, or one popup too many)
  * moves as an outline instead: the same places dock it, the middle of an
  * island leaves it where it was.
+ *
+ * On a board (the cockpit) a docked tile always moves as an outline, small
+ * enough to see what it goes over: dropped on a tile it trades places with it,
+ * and no drag makes a popup of it (`boardMoveTargetsAt`).
  */
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { setIslandWindowMoving } from '@/lib/island-drag';
 import { planIslandDrop, sameDropTarget, windowSnapTargetsAt, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
+import { boardMoveTargetsAt, planBoardDrop } from '@/lib/island-slot';
 import {
   clampFloatRect,
   floatLeaf,
@@ -41,6 +46,8 @@ const WINDOW_DOCK_TRAVEL = 48;
 /** A docked island torn off keeps its size, up to these fractions of the workspace. */
 const TORN_MAX_WIDTH = 0.6;
 const TORN_MAX_HEIGHT = 0.7;
+/** The outline of a tile of a board, in pixels: the tiles it may trade with stay in view. */
+const TILE_OUTLINE = { width: 280, height: 160 };
 
 export type IslandWindowMove = {
   leafId: string;
@@ -71,6 +78,7 @@ export function useIslandWindowMove({
   box,
   apply,
   resolve,
+  board,
   onDocked,
 }: {
   container: RefObject<HTMLDivElement | null>;
@@ -79,8 +87,10 @@ export function useIslandWindowMove({
   box: Box;
   apply: (op: (current: IslandTree) => IslandResult, persist?: boolean, force?: boolean) => IslandResult;
   resolve: (content: IslandContent) => ResolvedContent | null;
-  /** Told once a move docked the island. */
-  onDocked: (leafId: string, target: IslandDropTarget) => void;
+  /** The view is a board of tiles: they trade places. */
+  board: boolean;
+  /** Told once a move docked the island, with the tree as it was before. */
+  onDocked: (leafId: string, target: IslandDropTarget, before: IslandTree) => void;
 }): { state: IslandWindowMove | null; start: (e: ReactPointerEvent<HTMLElement>, leafId: string) => void } {
   const [state, setState] = useState<IslandWindowMove | null>(null);
   const boxRef = useRef(box);
@@ -112,9 +122,12 @@ export function useIslandWindowMove({
     const b = boxRef.current;
     const popup = floatOf(startTree, leafId);
     // Checked once, before anything moves: a gesture never leaves a half-applied tree.
-    const floats = !floatLeaf(startTree, leafId, popup?.rect ?? { x: 0, y: 0, width: 0.5, height: 0.5 }).refused;
-    const width = popup || !floats ? placed.width : Math.min(placed.width, b.width * TORN_MAX_WIDTH);
-    const height = popup || !floats ? placed.height : Math.min(placed.height, b.height * TORN_MAX_HEIGHT);
+    const tile = board && !popup;
+    const plan = board ? planBoardDrop : planIslandDrop;
+    const floats = !tile && !floatLeaf(startTree, leafId, popup?.rect ?? { x: 0, y: 0, width: 0.5, height: 0.5 }).refused;
+    const most = tile ? TILE_OUTLINE : popup || !floats ? placed : { width: b.width * TORN_MAX_WIDTH, height: b.height * TORN_MAX_HEIGHT };
+    const width = Math.min(placed.width, most.width);
+    const height = Math.min(placed.height, most.height);
     // The point of the header under the pointer stays under it, scaled with a narrower window.
     const grabX = (e.clientX - origin.left - placed.x) * (width / Math.max(1, placed.width));
     const grabY = Math.min(e.clientY - origin.top - placed.y, height);
@@ -123,7 +136,7 @@ export function useIslandWindowMove({
     let travelled = false;
     let target: IslandDropTarget | null = null;
 
-    const accepted = (t: IslandDropTarget) => !planIslandDrop(treeRef.current, { kind: 'island', islandId: leafId }, t, resolveRef.current).refused;
+    const accepted = (t: IslandDropTarget) => !plan(treeRef.current, { kind: 'island', islandId: leafId }, t, resolveRef.current).refused;
     const targetAt = (x: number, y: number): IslandDropTarget | null => {
       const layout = layoutRef.current;
       travelled ||= Math.hypot(x - from.x, y - from.y) >= WINDOW_DOCK_TRAVEL;
@@ -132,7 +145,8 @@ export function useIslandWindowMove({
       // Moved as an outline, the island still holds its place: over it, nothing to dock to.
       if (floats) popups.add(leafId);
       const viewport = { x: -origin.left, y: -origin.top, width: window.innerWidth, height: window.innerHeight };
-      return windowSnapTargetsAt(layout, boxRef.current, x - origin.left, y - origin.top, viewport, popups, treeRef.current).find(accepted) ?? null;
+      const at = [layout, boxRef.current, x - origin.left, y - origin.top, viewport, popups, treeRef.current] as const;
+      return (board ? boardMoveTargetsAt(...at, !tile) : windowSnapTargetsAt(...at)).find(accepted) ?? null;
     };
     const move = (ev: PointerEvent) => {
       if (!started) {
@@ -154,7 +168,9 @@ export function useIslandWindowMove({
         const y = Math.round(top - (box.y + kept.y * box.height));
         shift = x !== 0 || y !== 0 ? { x, y } : null;
       } else {
-        outline = { x: left, y: top, width, height };
+        // A tile's stays in the grid: past it, it would give the page scrollbars.
+        const inside = (at: number, start: number, room: number) => (tile ? Math.max(start, Math.min(at, start + room)) : at);
+        outline = { x: inside(left, box.x, box.width - width), y: inside(top, box.y, box.height - height), width, height };
       }
       target = targetAt(ev.clientX, ev.clientY);
       const next = target;
@@ -170,10 +186,11 @@ export function useIslandWindowMove({
         return;
       }
       if (target) {
-        const plan = planIslandDrop(treeRef.current, { kind: 'island', islandId: leafId }, target, resolveRef.current);
-        if (!plan.refused) {
-          applyRef.current(() => ({ tree: plan.tree, refused: null }));
-          onDockedRef.current(leafId, target);
+        const before = treeRef.current;
+        const done = plan(before, { kind: 'island', islandId: leafId }, target, resolveRef.current);
+        if (!done.refused) {
+          applyRef.current(() => ({ tree: done.tree, refused: null }));
+          onDockedRef.current(leafId, target, before);
           return;
         }
       }
@@ -202,7 +219,7 @@ export function useIslandWindowMove({
       setIslandWindowMoving(false);
       setState(null);
     };
-  }, [container, treeRef, layoutRef]);
+  }, [container, treeRef, layoutRef, board]);
 
   return { state, start };
 }

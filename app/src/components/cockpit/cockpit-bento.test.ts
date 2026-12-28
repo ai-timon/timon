@@ -7,10 +7,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WidgetLayout, ZoneId } from '../widget-host/widget-layout';
 import {
-  HOST_ROUTE, allLeaves, collectLeaves, defaultIslandTree, insertAt, layoutRects, readIslandTree,
+  HOST_ROUTE, allLeaves, collectLeaves, defaultIslandTree, insertAt, isSlotLeaf, layoutRects, readIslandTree,
   type IslandSplit, type IslandTree,
 } from '../../lib/island-tree';
-import { RIGHT_SIDEBAR, WIDGET_CARD_TYPE, boardTree, boardWidgets, cardTabId, freePlaceholder, shortenIsland, type BoardCards } from './cockpit-bento';
+import { shortenIsland } from '../../lib/island-slot';
+import { RIGHT_SIDEBAR, WIDGET_CARD_TYPE, boardTree, boardWidgets, cardTabId, type BoardCards } from './cockpit-bento';
 import { COCKPIT_CENTER, COCKPIT_LEFT_RAIL, COCKPIT_RIGHT_RAIL } from './cockpit-zones';
 
 const card = (id: string, rail: ZoneId, more: Partial<WidgetLayout> = {}): WidgetLayout =>
@@ -96,15 +97,30 @@ test('a popup kept everywhere is the account\'s: the board neither drops nor pla
   assert.equal(boardTree(pinned, cards(four())).floats?.length, 1);
 });
 
-test('a card alone in its column can be shortened: a free place takes the rest', () => {
+test('a card alone in its column can be shortened: an empty place takes the rest, and no card is placed for it', () => {
   const tree = boardTree(defaultIslandTree(), cards(four()));
   const chat = collectLeaves(tree.root)[0]!.id;
-  const free = freePlaceholder(tree)!;
-  const { tree: next, refused } = shortenIsland(tree, chat, free, 0.6);
+  const { tree: next, refused } = shortenIsland(tree, chat, 0.6);
   assert.equal(refused, null);
-  assert.ok(boardWidgets(next).has(free));
-  assert.notEqual(freePlaceholder(next), free);
+  assert.equal(collectLeaves(next.root).filter(isSlotLeaf).length, 1);
+  assert.deepEqual(boardWidgets(next), boardWidgets(tree));
   near(layoutRects(next, { x: 0, y: 0, width: 1, height: 1 }, 0).islands[chat]!.height, 0.6, 'the card');
+});
+
+test('a card taken out by other means leaves its place empty, the same at every read; a card placed since does not fill it', () => {
+  const tree = boardTree(defaultIslandTree(), cards(four()));
+  const rects = (of: IslandTree) => layoutRects(of, { x: 0, y: 0, width: 1, height: 1 }, 0).islands;
+  const home = collectLeaves(tree.root).find((leaf) => leaf.tabs[0]!.id === cardTabId('jobs'))!.id;
+  const without = four().filter(([zone]) => zone !== COCKPIT_CENTER);
+  const read = () => boardTree(stored(tree), cards(without));
+  assert.deepEqual(read(), read());
+  assert.ok(isSlotLeaf(collectLeaves(read().root).find((leaf) => leaf.id === home)!));
+  assert.deepEqual(rects(read()), rects(tree));
+
+  without.push([COCKPIT_CENTER, [[card('graph', COCKPIT_CENTER)]]]);
+  const added = boardTree(stored(tree), cards(without));
+  assert.ok(boardWidgets(added).has('graph'));
+  assert.ok(collectLeaves(added.root).some(isSlotLeaf), 'never filled on its own');
 });
 
 test('an empty board shows its page again', () => {
