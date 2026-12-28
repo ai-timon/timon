@@ -1,13 +1,15 @@
 'use client';
 
 import { useEffect, useId, useImperativeHandle, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, CircleAlert, X } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { Button } from '../actions/button';
 import { choiceInput, choiceMark } from '../actions/checkbox';
+import { fieldClass } from '../actions/input-field';
 import { StatusPill } from '../display/status-pill';
 import { cn } from '../cn';
 import { KIT_FILL, KIT_FOCUS } from '../states';
+import { HeadSlot } from './ask-box-picker';
 
 export interface CardProps extends Omit<ComponentProps<'div'>, 'title' | 'children'> {
   time?: ReactNode;
@@ -23,6 +25,8 @@ export type Answered = { variant: 'answered'; answer: string };
 
 type FrameProps = CardProps & {
   title: string;
+  /** The title is the sentence that opens with the TIM's name ("Indigo wants to run"). */
+  spoken?: boolean;
   children?: ReactNode;
   effect?: string;
   actions?: ReactNode;
@@ -30,12 +34,12 @@ type FrameProps = CardProps & {
   notice?: string;
 };
 
-export const cardActions = 'flex flex-col-reverse gap-2 max-sm:[&_button]:min-h-kit-touch-target sm:flex-row sm:justify-end';
+export const cardActions = 'flex flex-col-reverse gap-2 max-sm:[&_button]:min-h-kit-touch-target sm:flex-row sm:flex-wrap sm:justify-end';
 /** Use the kit's native choice controls in a full-width selectable row. */
 export function DecisionOption({ children, type = 'radio', ...input }: ComponentProps<'input'>) {
   return (
     <label className={cn(KIT_FILL,
-      'flex min-h-kit-touch-target cursor-pointer items-center gap-2 rounded-kit-item px-3 py-2 text-kit-body [--kit-fill:var(--kit-surface-2)] has-[:checked]:[--kit-fill:var(--kit-surface-4)] has-[:disabled]:cursor-not-allowed')}>
+      'flex min-h-kit-touch-target cursor-pointer items-center gap-3 rounded-kit-item px-3 py-2 text-kit-ui [--kit-fill:var(--kit-surface-2)] has-[:checked]:[--kit-fill:var(--kit-surface-4)] has-[:disabled]:cursor-not-allowed')}>
       <span className="relative flex shrink-0 items-center justify-center">
         <input {...input} type={type} className={cn(choiceInput, type === 'radio' ? 'rounded-full' : 'rounded-kit-inline')} />
         {type === 'radio' ? <span aria-hidden="true" className={cn(choiceMark, 'size-1.5 rounded-full bg-current')} />
@@ -44,6 +48,12 @@ export function DecisionOption({ children, type = 'radio', ...input }: Component
       {children}
     </label>
   );
+}
+
+/** A sentence whose named part stands out, wherever each language puts it. */
+export function emphasise(sentence: (part: string) => string, part: ReactNode): ReactNode {
+  const [before, after] = sentence('\uFFFC').split('\uFFFC');
+  return <>{before}{part}{after}</>;
 }
 
 function FoldedLine({ id, answer, notice, time }: Pick<FrameProps, 'id' | 'answer' | 'notice' | 'time'>) {
@@ -61,10 +71,13 @@ function FoldedLine({ id, answer, notice, time }: Pick<FrameProps, 'id' | 'answe
     return () => observer?.disconnect();
   }, [label, expanded]);
   return (
-    <p id={id} className="flex items-center gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-kit-base">
-      {answer !== undefined && <Check aria-hidden="true" className="size-kit-icon-size shrink-0 text-kit-success" />}
-      <span ref={text} className={expanded ? 'min-w-0 whitespace-pre-wrap' : 'truncate'}>{label}</span>
-      {time && <span className="shrink-0 text-kit-muted-foreground">· {time}</span>}
+    <p id={id} className="flex items-center gap-2 text-kit-small text-kit-muted-foreground motion-safe:animate-in motion-safe:fade-in motion-safe:duration-kit-base">
+      {answer !== undefined ? <Check aria-hidden="true" className="size-kit-icon-size-sm shrink-0 text-kit-success" />
+        : <X aria-hidden="true" className="size-kit-icon-size-sm shrink-0" />}
+      <span ref={text} className={answer === undefined || expanded ? 'min-w-0 whitespace-pre-wrap' : 'truncate'}>
+        {answer === undefined ? label : emphasise(part => t('kitConversation.answered', { answer: part }), <b className="font-semibold text-kit-foreground-2">{answer}</b>)}
+      </span>
+      {time && <span className="shrink-0 tabular-nums">· {time}</span>}
       {clipped && <button type="button" aria-expanded={expanded} aria-label={label} onClick={() => setExpanded(!expanded)}
         className={cn(KIT_FOCUS, KIT_FILL, 'ml-auto grid size-6 shrink-0 place-items-center rounded-full [--kit-fill:transparent] kit-coarse:size-kit-touch-target')}>
         <ChevronDown aria-hidden="true" className={cn('size-kit-icon-size', expanded && 'rotate-180')} />
@@ -75,7 +88,7 @@ function FoldedLine({ id, answer, notice, time }: Pick<FrameProps, 'id' | 'answe
 
 /** Once folded, a request can be read but never submitted again. */
 export function DecisionFrame({
-  title, name, head, time, focusOnArrival, busy, error, children, effect, actions, answer, notice, ref, className, ...props
+  title, spoken, name, head, time, focusOnArrival, busy, error, children, effect, actions, answer, notice, ref, className, ...props
 }: FrameProps) {
   const id = useId();
   const node = useRef<HTMLDivElement>(null);
@@ -94,15 +107,20 @@ export function DecisionFrame({
       {folded ? (
         <FoldedLine id={id} answer={answer} notice={notice} time={time} />
       ) : <>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-kit-small text-kit-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-kit-micro tabular-nums text-kit-faint-foreground">
           <StatusPill state="waiting" />
           {time}
         </div>
-        {name && <div className="flex items-center gap-2 font-semibold">{head && <span aria-hidden="true">{head}</span>}{name}</div>}
-        <h3 id={id} className="text-kit-title">{title}</h3>
+        {name && !spoken && <div className="flex min-w-0 items-center gap-2 font-semibold">{head && <HeadSlot size={24}>{head}</HeadSlot>}<span className="truncate">{name}</span></div>}
+        {spoken && name ? <h3 id={id} className="flex min-w-0 items-center gap-2 text-kit-ui font-normal text-kit-muted-foreground">
+          {head && <HeadSlot size={24}>{head}</HeadSlot>}
+          <span className="min-w-0">{emphasise(part => title.replace(name, part), <b className="font-semibold text-kit-foreground">{name}</b>)}</span>
+        </h3> : <h3 id={id} className="text-kit-title">{title}</h3>}
         {children}
-        {effect && <p id={id + '-effect'} className="text-kit-body text-kit-foreground-2">{effect}</p>}
-        {error && <p role="alert" className="text-kit-small text-kit-destructive">{error}</p>}
+        {effect && <p id={id + '-effect'} className="text-kit-small text-kit-muted-foreground">{effect}</p>}
+        {error && <p role="alert" className="flex items-center gap-2 text-kit-small text-kit-destructive">
+          <CircleAlert aria-hidden="true" className="size-kit-icon-size-sm shrink-0" />{error}
+        </p>}
         {actions}
       </>}
     </div>
@@ -167,6 +185,8 @@ function QuestionForm({ card: props, questions, direct, onAnswers }: Questions &
     setOther(false);
     document.getElementById(id + '-tab-' + next)?.focus();
   }
+  const otherwise = <Button variant="link" className="min-h-6 max-sm:min-h-kit-touch-target" aria-expanded={showText}
+    disabled={props.busy} onClick={() => !direct && reply.text ? input.current?.focus() : setOther(!other)}>{t('kitConversation.other')}</Button>;
   return (
     <DecisionFrame {...props} title={question.title}>
       {questions.length > 1 && <div role="tablist" aria-label={t('kitConversation.questions')} className="flex gap-2">
@@ -192,30 +212,30 @@ function QuestionForm({ card: props, questions, direct, onAnswers }: Questions &
           if (!last) go(index + 1);
           else if (missing < 0) onAnswers(answers);
         }}>
-        {direct && !other && <>
+        {direct && !other && <div className="ml-auto flex w-full flex-col gap-2 sm:w-fit sm:max-w-full">
           <Button className="w-full max-sm:min-h-kit-touch-target" variant="primary" loading={props.busy}
             onClick={() => direct.onAnswer(direct.primary)}>{direct.primary}</Button>
           <Button className="w-full max-sm:min-h-kit-touch-target" disabled={props.busy}
             onClick={() => direct.onAnswer(direct.secondary)}>{direct.secondary}</Button>
-        </>}
+          {otherwise}
+        </div>}
         {question.options?.map(({ label, description, actor }, i) => (
           <DecisionOption key={i} disabled={props.busy} type={question.multiSelect ? 'checkbox' : 'radio'}
             name={id} checked={reply.selected.includes(i)}
             // Clicking a checked radio again must allow a text-only answer.
             onClick={() => toggle(i)} onChange={() => {}}>
             <span>{label}{description && <span className="block text-kit-small text-kit-muted-foreground">{description}</span>}</span>
-            {actor && <span className="ml-auto rounded-kit-chip bg-kit-control px-2 py-1 text-kit-small">
+            {actor && <span className="ml-auto shrink-0 rounded-kit-chip bg-kit-control px-2 py-0.5 text-kit-small text-kit-foreground-2">
               {actor === 'agent' ? props.name ?? t('kitConversation.agent') : t('kitConversation.you')}
             </span>}
           </DecisionOption>
         ))}
-        {canChoose && <Button variant="link" className="min-h-6 max-sm:min-h-kit-touch-target" aria-expanded={showText}
-          disabled={props.busy} onClick={() => !direct && reply.text ? input.current?.focus() : setOther(!other)}>{t('kitConversation.other')}</Button>}
-        {showText && <textarea ref={input} aria-label={question.title} value={reply.text} disabled={props.busy}
+        {canChoose && (!direct || other) && otherwise}
+        {showText && <textarea ref={input} rows={2} aria-label={question.title} value={reply.text} disabled={props.busy}
           onChange={event => update({ ...reply, text: event.target.value })}
-          className={cn(KIT_FILL, KIT_FOCUS, 'block w-full rounded-kit-item p-3 text-kit-body [--kit-fill:var(--kit-surface-sunken)] kit-coarse:text-base')} />}
-        {(!direct || other) && <Button type="submit" variant="primary" className="w-full max-sm:min-h-kit-touch-target"
-          loading={props.busy} disabled={missing === index}>{last ? t('kitConversation.send') : t('kitConversation.next')}</Button>}
+          className={cn(fieldClass(undefined), 'block h-auto min-h-16 kit-coarse:min-h-16 resize-none rounded-kit-card py-2.5 text-kit-body [field-sizing:content] kit-coarse:text-base')} />}
+        {(!direct || other) && <div className="flex justify-end pt-1"><Button type="submit" variant="primary" className="max-sm:min-h-kit-touch-target max-sm:w-full"
+          loading={props.busy} disabled={missing === index}>{last ? t('kitConversation.send') : t('kitConversation.next')}</Button></div>}
       </form>
     </DecisionFrame>
   );

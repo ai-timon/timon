@@ -13,10 +13,18 @@
     "results": "{count, plural, one {# Ergebnis} other {# Ergebnisse}}",
     "search": "Suchen",
     "loading": "Unterhaltungen werden geladen…",
-    "empty": "Keine Ergebnisse für „{query}“. Probiere einen anderen Namen oder Suchbegriff.",
     "home": "Timon, Startseite",
     "cockpit": "Timon, Cockpit",
     "skip": "Zum Inhalt springen",
-    "main": "Hauptnavigation"
+    "main": "Hauptnavigation",
+    "recent": "Zuletzt verwendet",
+    "escape": "Esc",
+    "enter": "Enter",
+    "choose": "auswählen",
+    "open": "öffnen",
+    "resultActions": "Aktionen zum Ergebnis",
+    "searchHint": "Suchen oder eine Aktion starten…",
+    "emptyTitle": "Nichts zu „{query}“",
+    "emptyHint": "Probiere den Namen eines TIMs, einer Seite oder einer Unterhaltung."
   }
 }

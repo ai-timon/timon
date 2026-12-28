@@ -4,6 +4,17 @@ import { createElement as h } from 'react';
 import { mount } from '../test-support';
 import { Sheet } from './sheet';
 
+test('a hidden header still names the sheet and keeps its close button', async () => {
+  let open = true;
+  const page = await mount(h(Sheet, { open, onOpenChange: value => { open = value; }, title: 'Actions', header: 'hidden' }, 'Rename'));
+  const heading = page.get('h2');
+  assert.equal(heading.textContent, 'Actions');
+  assert.ok(heading.closest('.sr-only'));
+  await page.click(page.get('.sr-only [aria-label="Close"]'));
+  assert.equal(open, false);
+  await page.unmount();
+});
+
 test('closing a sheet restores focus and keeps the draft for next time', async () => {
   let close = false;
   const view = (open: boolean) => h('div', null, h('button', { id: 'opener' }), h(Sheet, {

@@ -24,9 +24,31 @@ test('shortcut opens the field, recipient search and page removal affect the sub
   await page.key('Enter', { ctrlKey: true });
   await page.key('Escape');
   assert.deepEqual(calls, [true, ['ask', 'Draft', 'Settings'], 'Blue', ['inform', 'Draft', undefined], false]);
-  await page.render(<AskBox {...props} open sent answer />);
-  assert.equal(page.get('button').textContent, 'Indigo · sent');
+  await page.render(<AskBox {...props} open sent />);
+  assert.equal(page.get('button').textContent, 'IndigoAsked · waiting');
+  assert.equal(page.document.querySelector('[role=status]'), null);
+  await page.render(<AskBox {...props} open sent answer="On it." />);
+  assert.equal(page.get('button').textContent, 'Indigo answeredOn it.');
   assert.ok(page.get('[role=status]'));
+  await page.click(page.get('[aria-label=Close]'));
+  assert.equal(calls.at(-1), false);
+  await page.unmount();
+});
+
+test('after a failure, Retry sends the same way as before', async () => {
+  const calls: unknown[] = [];
+  const recipients = [{ id: 'a', name: 'Indigo' }, { id: 'b', name: 'Blue' }];
+  const props = { open: true, inline: true, recipient: recipients[0]!, recipients, onRecipient: (r: { name: string }) => calls.push(r.name), picker: 'heads' as const,
+    onChange() {}, value: 'Draft', onOpenConversation() {}, onOpenChange() {}, onSubmit: (intent: string) => calls.push(intent) };
+  const button = (name: string) => Array.from(page.document.querySelectorAll('button')).find(b => b.textContent === name)!;
+  const page = await mount(<AskBox {...props} />);
+  assert.equal(page.document.activeElement, page.document.body);
+  await page.click(button('Inform'));
+  await page.render(<AskBox {...props} error="Offline" />);
+  await page.click(button('Retry'));
+  page.get('[role=radio][aria-checked=true]').focus();
+  await page.key('ArrowRight');
+  assert.deepEqual(calls, ['inform', 'inform', 'Blue']);
   await page.unmount();
 });
 

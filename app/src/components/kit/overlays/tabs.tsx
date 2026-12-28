@@ -50,7 +50,9 @@ export function Tabs({ label, tabs, value, defaultValue, onValueChange, classNam
   }
   return (
     <div {...props} className={cn('min-w-0 text-kit-foreground', className)}>
-      <div role="tablist" aria-label={label} ref={list} className="relative flex overflow-x-auto">
+      <div role="tablist" aria-label={label} ref={list}
+        // The room below is the light's: a scroller would cut its glow. It lets the pointer through to the view.
+        className="pointer-events-none relative -mb-2 flex gap-1 overflow-x-auto pb-2 [scrollbar-width:none]">
         {tabs.map((tab, i) => (
           <button key={tab.value} id={id + i} type="button" role="tab" disabled={!!tab.disabledReason}
             aria-selected={tab === selected} aria-controls={id + 'panel' + i} tabIndex={tab === selected ? 0 : -1}
@@ -66,12 +68,12 @@ export function Tabs({ label, tabs, value, defaultValue, onValueChange, classNam
               document.getElementById(id + tabs.indexOf(target))?.focus();
               select(target);
             }}
-            className={cn('flex h-kit-touch-target shrink-0 items-center gap-2 whitespace-nowrap px-3 text-kit-ui text-kit-muted-foreground aria-selected:font-semibold aria-selected:text-kit-foreground kit-hover:text-kit-foreground sm:h-kit-control-height kit-coarse:min-h-kit-touch-target', KIT_FOCUS_INSET, KIT_DISABLED)}>
+            className={cn('pointer-events-auto flex h-kit-touch-target shrink-0 rounded-kit-inline items-center gap-2 whitespace-nowrap px-3 text-kit-ui text-kit-muted-foreground aria-selected:font-semibold aria-selected:text-kit-foreground kit-hover:text-kit-foreground sm:h-kit-control-height kit-coarse:min-h-kit-touch-target', KIT_FOCUS_INSET, KIT_DISABLED)}>
             {tab.label}{tab.count}
             {tab.disabledReason && <span className="sr-only" id={id + 'reason' + i}>{tab.disabledReason}</span>}
           </button>
         ))}
-        {selected && <span ref={light} aria-hidden="true" className="pointer-events-none absolute bottom-0 h-0.5 bg-kit-indicator-fill [filter:var(--kit-indicator-glow)] contrast-more:bg-kit-primary-glow contrast-more:bg-none contrast-more:filter-none motion-safe:transition-[left,width] motion-safe:duration-kit-slow motion-safe:ease-kit-out" />}
+        {selected && <span ref={light} aria-hidden="true" className="pointer-events-none absolute bottom-2 h-0.5 rounded-kit-chip bg-kit-indicator-fill [filter:var(--kit-indicator-glow)] contrast-more:bg-kit-primary-glow contrast-more:bg-none contrast-more:filter-none motion-safe:transition-[left,width] motion-safe:duration-kit-slow motion-safe:ease-kit-out" />}
       </div>
       {tabs.map((tab, i) => (
         <div key={tab.value} id={id + 'panel' + i} role="tabpanel" aria-labelledby={id + i} hidden={tab !== selected} tabIndex={0} className={KIT_FOCUS_INSET}>

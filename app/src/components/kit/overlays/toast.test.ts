@@ -22,6 +22,17 @@ test('the newest three are announced and F6 reaches the first action without ste
   await page.unmount();
 });
 
+test('a line that leaves by itself with its action has no cross, one that waits keeps it', async () => {
+  const action = { label: 'Undo', onClick() {} };
+  const page = await mount(h(Toast, { items: [
+    { id: '1', title: 'Archived', variant: 'done', action },
+    { id: '2', title: 'Review', variant: 'to-check', action },
+  ], onDismiss() {} }));
+  assert.deepEqual(Array.from(page.document.querySelectorAll('button'), button => button.getAttribute('aria-label') ?? button.textContent),
+    ['Undo', 'Undo', 'Close']);
+  await page.unmount();
+});
+
 test('focus pauses a temporary notice and a warning waits for dismissal', async t => {
   const page = await mount(h('div'));
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });

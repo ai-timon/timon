@@ -13,10 +13,18 @@
     "results": "共 {count} 条结果",
     "search": "搜索",
     "loading": "正在加载对话…",
-    "empty": "没有找到与“{query}”匹配的结果。请尝试其他名称或关键词。",
     "home": "Timon，主页",
     "cockpit": "Timon，驾驶舱",
     "skip": "跳到内容",
-    "main": "主导航"
+    "main": "主导航",
+    "recent": "最近使用",
+    "escape": "Esc",
+    "enter": "Enter",
+    "choose": "选择",
+    "open": "打开",
+    "resultActions": "结果操作",
+    "searchHint": "搜索或执行操作…",
+    "emptyTitle": "没有与“{query}”匹配的内容",
+    "emptyHint": "试试 TIM、页面或对话的名称。"
   }
 }

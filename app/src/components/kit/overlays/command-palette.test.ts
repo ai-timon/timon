@@ -23,15 +23,35 @@ test('Ctrl K opens from a field, arrows wrap and Tab exposes actions in the list
   assert.ok(page.document.activeElement === field);
   assert.equal(page.document.querySelectorAll('[role="option"]').length, 2);
   await page.key('ArrowUp');
-  assert.equal(page.document.getElementById(field.getAttribute('aria-activedescendant')!)?.textContent, 'Home');
+  assert.match(page.document.getElementById(field.getAttribute('aria-activedescendant')!)?.textContent ?? '', /^Home/);
   await page.key('ArrowDown');
   await page.key('Tab');
-  assert.equal(page.get('[role="option"]').textContent, 'Ask Indigo');
+  assert.match(page.get('[role="option"]').textContent ?? '', /^Ask Indigo/);
   await page.key('Enter');
   assert.equal(ran, 'ask');
   assert.equal(open, false);
   await page.render(view());
   assert.equal(page.document.activeElement?.id, 'outside');
+  await page.unmount();
+});
+
+test('nothing typed shows one Recent list, typing brings the groups back, Ctrl K closes', async () => {
+  let open = true;
+  const page = await mount(h(CommandPalette, { open, onOpenChange: next => { open = next; }, results: [
+    { id: 'a', label: 'Indigo', group: 'agents', waiting: true, run() {} },
+    { id: 'b', label: 'Home', group: 'pages', recent: true, run() {} },
+  ] }));
+  const titles = () => Array.from(page.document.querySelectorAll('[role="listbox"] > [role="group"]'),
+    group => page.document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent);
+  assert.deepEqual(titles(), ['Recent']);
+  await act(async () => {
+    const input = page.get<HTMLInputElement>('input');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'o');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  assert.equal(titles().length, 2);
+  await page.key('k', { ctrlKey: true });
+  assert.equal(open, false);
   await page.unmount();
 });
 

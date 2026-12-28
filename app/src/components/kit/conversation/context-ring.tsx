@@ -10,6 +10,7 @@ import { KIT_FOCUS, KIT_PRESS } from '../states';
 const DANGER = 40;
 const ADVISE_COMPACTION = 80;
 const STROKE = 2.5;
+const FIGURE = 7.5;
 
 export interface ContextRingProps extends Omit<ComponentProps<'button'>, 'children'> {
   used: number;
@@ -46,7 +47,7 @@ export function ContextRing({
         onClick?.(event);
         if (!event.defaultPrevented) setAnchor(anchor ? null : event.currentTarget);
       }} className={cn(KIT_FOCUS, KIT_PRESS,
-        'relative inline-flex size-8 shrink-0 items-center justify-center rounded-full kit-hover:bg-kit-foreground/[.07] kit-press:bg-kit-control kit-coarse:size-kit-touch-target',
+        'group relative inline-flex size-8 shrink-0 items-center justify-center rounded-full kit-hover:bg-kit-foreground/[.07] kit-press:bg-kit-control kit-coarse:size-kit-touch-target',
         danger ? 'text-kit-destructive' : 'text-kit-foreground/70', className)}>
       <span role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined}
         aria-valuetext={label} className={cn('relative', size === 20 ? 'size-5' : 'size-kit-context-ring-size')}>
@@ -55,9 +56,11 @@ export function ContextRing({
           {percent !== null && percent > 0 && <circle {...circle} transform="rotate(-90 11 11)" stroke="currentColor"
             strokeLinecap="round" strokeDasharray="100" strokeDashoffset={100 - percent}
             className="motion-safe:transition-[stroke-dashoffset] motion-safe:duration-kit-slow" />}
-          {center && <text x="11" y="11" dominantBaseline="central" textAnchor="middle" fill="currentColor" fontSize="7"
-            textLength={Math.min(13, center.length * 4)} lengthAdjust="spacingAndGlyphs"
-            strokeWidth="1" paintOrder="stroke" className="stroke-kit-surface-3 tabular-nums">{center}</text>}
+          {/* The figure wears a halo of its button: where it nears the arc, the background passes between the two. */}
+          {center && <text x="11" y={11 + FIGURE * .36} textAnchor="middle" fill="currentColor" fontSize={FIGURE} fontWeight="500" letterSpacing="-.02em"
+            textLength={center.length >= 4 ? 13 : undefined} lengthAdjust={center.length >= 4 ? 'spacingAndGlyphs' : undefined}
+            strokeWidth="2" strokeLinejoin="round" paintOrder="stroke"
+            className="stroke-kit-surface-3 tabular-nums group-hover:stroke-[color-mix(in_srgb,var(--kit-surface-3),var(--kit-foreground)_7%)]">{center}</text>}
           {compacting && <circle {...circle} strokeLinecap="round" strokeDasharray="25 75"
             className="origin-center stroke-kit-primary motion-safe:animate-spin motion-reduce:animate-pulse" />}
         </svg>
@@ -65,17 +68,19 @@ export function ContextRing({
     </button>
     {anchor && renderPanel(
       <div className="space-y-2 text-kit-ui text-kit-foreground">
-        <p className="flex justify-between gap-2">{t('kitConversation.window')}
+        <p className="flex justify-between gap-2 font-semibold">{t('kitConversation.window')}
           {percent !== null && <span className={cn('tabular-nums', danger && 'text-kit-destructive')}>{Math.round(percent)}%</span>}
         </p>
         {percent !== null && <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-kit-control">
           <div className={cn('h-full', danger ? 'bg-kit-destructive' : 'bg-kit-foreground/50')} style={{ width: percent + '%' }} />
         </div>}
-        <p className="tabular-nums">{maximum ? t('kitConversation.tokens', { used, limit: maximum }) : label}</p>
-        {generated !== undefined && <p>{t('kitConversation.generated', { count: generated })}</p>}
-        {model && <p>{t('kitConversation.model')} · {model}</p>}
-        {engine && <p>{t('kitConversation.engine')} · {engine}</p>}
-        {percent !== null && percent >= ADVISE_COMPACTION && <p className="text-kit-destructive">{t('kitConversation.advice')}</p>}
+        <div className="space-y-1 text-kit-small tabular-nums text-kit-muted-foreground">
+          <p>{maximum ? t('kitConversation.tokens', { used, limit: maximum }) : label}</p>
+          {generated !== undefined && <p>{t('kitConversation.generated', { count: generated })}</p>}
+          {model && <p>{t('kitConversation.model')} · {model}</p>}
+          {engine && <p>{t('kitConversation.engine')} · {engine}</p>}
+          {percent !== null && percent >= ADVISE_COMPACTION && <p className="text-kit-destructive">{t('kitConversation.advice')}</p>}
+        </div>
         {actions}
       </div>, anchor, () => { setAnchor(null); anchor.focus(); })}
   </>;

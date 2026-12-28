@@ -6,8 +6,8 @@ import { MessageBubble } from './message-bubble';
 
 test('only the end of a TIM turn is announced, without taking focus', async () => {
   const turn = (streaming: boolean, text: string) => <MessageBubble name="Indigo" variant="tim" streaming={streaming}>{text}</MessageBubble>;
-  const page = await mount(<MessageBubble name="Indigo" variant="tim-thinking" />);
-  assert.match(page.get('article').textContent!, /Thinking/);
+  const page = await mount(<MessageBubble name="Indigo" variant="tim-thinking" elapsed="12 s">Partial answer</MessageBubble>);
+  assert.match(page.get('article').textContent!, /Partial answer.*Indigo is thinking · 12 s/);
   const live = () => page.get('[aria-live="polite"]').textContent;
   await page.render(turn(true, 'Part'));
   assert.equal(live(), '');

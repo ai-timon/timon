@@ -16,6 +16,17 @@ export interface TooltipProps extends Omit<ComponentProps<'div'>, 'children'> {
   children: ReactElement;
   label: string;
   shortcut?: ReactNode;
+  /** Draws the bubble under its trigger, in the page. For a preview or a guide. */
+  inline?: boolean;
+}
+
+const BUBBLE = 'flex h-7 items-center gap-2 whitespace-nowrap rounded-kit-inline bg-kit-surface-3 px-2.5 text-kit-small font-medium text-kit-foreground shadow-kit-2';
+
+function Words({ label, shortcut }: Pick<TooltipProps, 'label' | 'shortcut'>) {
+  return <>
+    <span className="truncate">{Array.from(label).slice(0, 40).join('')}</span>
+    {shortcut && <span className="text-kit-muted-foreground">{shortcut}</span>}
+  </>;
 }
 
 function Hint({ anchor, children, ...props }: ComponentProps<'div'> & { anchor: React.RefObject<HTMLElement | null> }) {
@@ -24,7 +35,7 @@ function Hint({ anchor, children, ...props }: ComponentProps<'div'> & { anchor: 
   return <div ref={panel} className="fixed z-[70] max-w-[calc(100vw-1rem)]"><div {...props}>{children}</div></div>;
 }
 
-export function Tooltip({ children, label, shortcut, className, id, ...props }: TooltipProps) {
+export function Tooltip({ children, label, shortcut, inline, className, id, ...props }: TooltipProps) {
   const phone = usePhone();
   const uid = useId();
   const anchor = useRef<HTMLElement>(null);
@@ -49,6 +60,10 @@ export function Tooltip({ children, label, shortcut, className, id, ...props }: 
       document.removeEventListener('keydown', escape, true);
     };
   }, [visible, phone]);
+  if (inline) return <span className="inline-grid max-w-full justify-items-start gap-2">
+    {children}
+    <span {...props} id={id ?? uid} role="tooltip" className={cn(BUBBLE, 'max-w-full', className)}><Words label={label} shortcut={shortcut} /></span>
+  </span>;
   return (
     <>
       <Slot ref={anchor} className={KIT_FOCUS} aria-describedby={visible ? id ?? uid : undefined}
@@ -63,9 +78,8 @@ export function Tooltip({ children, label, shortcut, className, id, ...props }: 
       </Slot>
       {visible && <Portal passive anchor={anchor.current}>
         <Hint {...props} anchor={anchor} id={id ?? uid} role="tooltip" onPointerEnter={stop} onPointerLeave={hide}
-          className={cn('flex h-7 items-center gap-2 whitespace-nowrap rounded-kit-inline bg-kit-surface-3 px-2.5 text-kit-small font-medium text-kit-foreground shadow-kit-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-kit-fast', className)}>
-          <span className="truncate">{Array.from(label).slice(0, 40).join('')}</span>
-          {shortcut && <span className="text-kit-muted-foreground">{shortcut}</span>}
+          className={cn(BUBBLE, 'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-kit-fast', className)}>
+          <Words label={label} shortcut={shortcut} />
         </Hint>
       </Portal>}
     </>

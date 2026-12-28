@@ -29,7 +29,7 @@ function Countdown({ seconds }: { seconds: number }) {
     previous.current = seconds;
   }, [seconds, label]);
   return <>
-    <span className="tabular-nums">{label}</span>
+    <span className="text-kit-small tabular-nums text-kit-muted-foreground">{label}</span>
     <span aria-live="polite" className="sr-only">{announcement}</span>
   </>;
 }
@@ -46,10 +46,10 @@ export function PermissionCard(props: PermissionCardProps) {
   const { command, effect, seconds, onDecide, variant, name, head, ...card } = props;
   if (!(seconds > 0)) return <DecisionFrame {...card} title="" notice={t('kitConversation.expired')} />;
   return (
-    <DecisionFrame {...card} title={t('kitConversation.run', { name })} effect={effect}
+    <DecisionFrame {...card} spoken name={name} head={head} title={t('kitConversation.run', { name })} effect={effect}
       time={<Countdown seconds={Math.ceil(seconds)} />}
       actions={<div className={cardActions}>
-        <Button disabled={card.busy} onClick={() => onDecide(false)}>{t('kitConversation.refuse')}</Button>
+        <Button variant="ghost" disabled={card.busy} onClick={() => onDecide(false)}>{t('kitConversation.refuse')}</Button>
         <Button variant="primary" disabled={card.busy} onClick={() => onDecide(true)}>{t('kitConversation.allow')}</Button>
       </div>}>
       <CodeBlock variant="short" code={command} />

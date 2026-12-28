@@ -1,13 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Copy, Folder, GitBranch, Sparkles } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { Button } from '../actions/button';
 import { cn } from '../cn';
-import { KIT_FILL, KIT_FOCUS_INSET } from '../states';
+import { KIT_FILL, KIT_FOCUS } from '../states';
 
 const SWIPE_DISTANCE = 24;
 const HINT_DURATION = 600;
+const ICONS = [Folder, GitBranch, Sparkles];
 
 export interface ComposerContextProps extends Omit<ComponentProps<'div'>, 'onCopy'> {
   project: string;
@@ -44,9 +46,9 @@ export function ComposerContext({ project, branch, folder, model, renderSheet, o
   }, [showHint, onHintShown]);
   const chars = Array.from(branch);
   return (
-    <div {...props} className={cn('flex min-w-0 items-center gap-2 text-kit-small text-kit-muted-foreground', className)}>
+    <div {...props} className={cn('min-w-0 space-y-1.5 text-kit-small text-kit-foreground-2', className)}>
       <button ref={button} type="button" aria-label={items[index]!.join(' ')} aria-haspopup="dialog" aria-expanded={open}
-        className={cn(KIT_FOCUS_INSET, 'h-kit-touch-target min-w-0 flex-1 touch-pan-y overflow-hidden rounded-kit-chip text-left')}
+        className={cn(KIT_FOCUS, "relative block h-kit-button-height-sm w-full touch-pan-y rounded-kit-chip text-left before:absolute before:-inset-y-2 before:inset-x-0 before:content-['']")}
         onKeyDown={event => {
           if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
             event.preventDefault();
@@ -67,27 +69,37 @@ export function ComposerContext({ project, branch, folder, model, renderSheet, o
           if (swiped.current) move(dx < 0 ? 1 : -1);
         }}
         onClick={event => { if (!swiped.current || !event.detail) setOpen(true); }}>
-        <span ref={line} aria-hidden="true" style={{ transform: 'translateX(-' + index * 100 + '%)' }}
-          className="flex w-[calc(100%-24px)] motion-safe:transition-transform motion-safe:duration-kit-slow motion-safe:ease-kit-out">
-          {items.map(([label, value], i) => <span key={label} className={cn('w-full shrink-0 pr-1', i === index && 'motion-reduce:animate-in motion-reduce:fade-in motion-reduce:duration-kit-fast')}>
-            <span className={cn(KIT_FILL, 'block h-kit-button-height-sm truncate rounded-kit-chip px-3 [--kit-fill:var(--kit-surface-4)] leading-[var(--kit-button-height-sm)]')}>
-              {i === 1 && chars.length > 21 ? chars.slice(0, 10).join('') + '…' + chars.slice(-11).join('') : value}
-            </span>
-          </span>)}
+        <span aria-hidden="true" className="block overflow-hidden rounded-kit-chip">
+          {/* One chip at a time; 6 apart, the next one shows 24 of itself: that is what says there is more. */}
+          <span ref={line} style={{ transform: 'translateX(calc(' + index * -100 + '% - ' + index * 6 + 'px))' }}
+            className="flex w-[calc(100%-30px)] gap-1.5 motion-safe:transition-transform motion-safe:duration-kit-slow motion-safe:ease-kit-out">
+            {items.map(([label, value], i) => {
+              const Icon = ICONS[i]!;
+              return (
+                <span key={label} className={cn(KIT_FILL, 'flex h-kit-button-height-sm w-full shrink-0 items-center gap-1.5 rounded-kit-chip px-2.5 font-medium [--kit-fill:var(--kit-surface-4)]',
+                  i === index && 'motion-reduce:animate-in motion-reduce:fade-in motion-reduce:duration-kit-fast')}>
+                  <Icon className="size-kit-icon-size-sm shrink-0 text-kit-muted-foreground" />
+                  <span className="truncate">{i === 1 && chars.length > 21 ? chars.slice(0, 10).join('') + '…' + chars.slice(-11).join('') : value}</span>
+                </span>
+              );
+            })}
+          </span>
         </span>
       </button>
-      <span aria-hidden="true" className="flex gap-1">
-        {items.map(([label], i) => <span key={label} className={cn('size-1.5 rounded-full', i === index ? 'bg-current' : 'bg-kit-control-off')} />)}
+      <span aria-hidden="true" className="flex justify-center gap-1">
+        {items.map(([label], i) => <span key={label} className={cn('size-1.5 rounded-full', i === index ? 'bg-kit-foreground-2' : 'bg-kit-foreground/25')} />)}
       </span>
-      {open && renderSheet(<div className="space-y-3">
-        <dl className="space-y-2 text-kit-body">
+      {open && renderSheet(<div className="space-y-4">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5 text-kit-ui text-kit-foreground">
           {[items[0]!, items[1]!, [t('kitConversation.folder'), folder], items[2]!].map(([label, value]) => (
-            <div key={label}><dt className="text-kit-muted-foreground">{label}</dt>
-              <dd className="text-kit-foreground [overflow-wrap:anywhere]">{value}</dd></div>
+            <div key={label} className="contents"><dt className="text-kit-small text-kit-muted-foreground">{label}</dt>
+              <dd className="[overflow-wrap:anywhere]">{value}</dd></div>
           ))}
         </dl>
-        <Button className="w-full" onClick={() => onCopy(branch)}>{t('kitConversation.copyBranch')}</Button>
-        <Button className="w-full" onClick={() => { close(); onChangeContext(); }}>{t('kitConversation.change')}</Button>
+        <div className="space-y-2">
+          <Button size="lg" className="w-full" icon={<Copy />} onClick={() => onCopy(branch)}>{t('kitConversation.copyBranch')}</Button>
+          <Button size="lg" variant="ghost" className="w-full" onClick={() => { close(); onChangeContext(); }}>{t('kitConversation.change')}</Button>
+        </div>
       </div>, close)}
     </div>
   );
