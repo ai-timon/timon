@@ -1,0 +1,22 @@
+{
+  "kitOverlays": {
+    "close": "关闭",
+    "cancel": "取消",
+    "back": "返回",
+    "notifications": "通知",
+    "agents": "TIM",
+    "conversations": "对话",
+    "actions": "操作",
+    "pages": "页面",
+    "expert": "切换到专家模式",
+    "seeAll": "查看全部 {count} 项",
+    "results": "共 {count} 条结果",
+    "search": "搜索",
+    "loading": "正在加载对话…",
+    "empty": "没有找到与“{query}”匹配的结果。请尝试其他名称或关键词。",
+    "home": "Timon，主页",
+    "cockpit": "Timon，驾驶舱",
+    "skip": "跳到内容",
+    "main": "主导航"
+  }
+}

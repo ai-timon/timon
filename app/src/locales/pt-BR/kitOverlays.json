@@ -1,0 +1,22 @@
+{
+  "kitOverlays": {
+    "close": "Fechar",
+    "cancel": "Cancelar",
+    "back": "Voltar",
+    "notifications": "Notificações",
+    "agents": "TIMs",
+    "conversations": "Conversas",
+    "actions": "Ações",
+    "pages": "Páginas",
+    "expert": "Mudar para o modo especialista",
+    "seeAll": "Ver todos os {count}",
+    "results": "{count, plural, one {# resultado} other {# resultados}}",
+    "search": "Pesquisar",
+    "loading": "Carregando conversas…",
+    "empty": "Nenhum resultado para “{query}”. Tente outro nome ou palavra-chave.",
+    "home": "Timon, Início",
+    "cockpit": "Timon, Cockpit",
+    "skip": "Pular para o conteúdo",
+    "main": "Principal"
+  }
+}

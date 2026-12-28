@@ -1,0 +1,22 @@
+{
+  "kitOverlays": {
+    "close": "Zamknij",
+    "cancel": "Anuluj",
+    "back": "Wstecz",
+    "notifications": "Powiadomienia",
+    "agents": "TIM-y",
+    "conversations": "Rozmowy",
+    "actions": "Działania",
+    "pages": "Strony",
+    "expert": "Przełącz na tryb eksperta",
+    "seeAll": "Pokaż wszystkie ({count})",
+    "results": "{count, plural, one {# wynik} few {# wyniki} many {# wyników} other {# wyniku}}",
+    "search": "Szukaj",
+    "loading": "Wczytywanie rozmów…",
+    "empty": "Brak wyników dla „{query}”. Spróbuj użyć innej nazwy lub słowa kluczowego.",
+    "home": "Timon, Strona główna",
+    "cockpit": "Timon, Kokpit",
+    "skip": "Przejdź do treści",
+    "main": "Nawigacja główna"
+  }
+}
