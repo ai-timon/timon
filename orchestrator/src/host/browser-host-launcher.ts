@@ -18,7 +18,7 @@
  */
 import { spawn } from 'node:child_process';
 import { constants } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Copy of `BROWSER_HOST_EXIT.unsupported` (`desktop/src/browser-host.ts`): the unit's `RestartPreventExitStatus`. */
@@ -43,7 +43,7 @@ export function sandboxRefused(output: string): boolean {
 
 /** What the journal shows when the host cannot start for its sandbox: the cause, then the repair. */
 export function sandboxRefusalMessage(executable: string, unit: string | null): string {
-  const helper = join(dirname(executable), 'chrome-sandbox');
+  const helper = posix.join(posix.dirname(executable), 'chrome-sandbox');
   return '[browser-host] the built-in browser cannot start: Chromium has no usable sandbox on this system.'
     + ' Ubuntu 23.10 and later refuse user namespaces to programs without an AppArmor profile'
     + ` (kernel.apparmor_restrict_unprivileged_userns=1), and ${helper} is not setuid root.`

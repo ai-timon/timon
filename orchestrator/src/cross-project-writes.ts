@@ -149,14 +149,21 @@ export function shellSegments(command: string): Segment[] {
     const c = command[i]!;
     if (quote) {
       if (c === quote) quote = null;
-      else if (c === '\\' && quote === '"' && i + 1 < command.length) word += command[++i];
-      else word += c;
+      else if (c === '\\' && quote === '"' && i + 1 < command.length) {
+        const next = command[i + 1]!;
+        if (next === '"' || next === '\\' || next === '$' || next === '`' || next === '\n') {
+          word += next; i++;
+        } else word += c;
+      } else word += c;
       continue;
     }
     if (c === "'" || c === '"') { quote = c; inWord = true; continue; }
     if (c === '\\' && i + 1 < command.length) {
       const next = command[i + 1]!;
       if (next === '\n') { i++; continue; }
+      if (process.platform === 'win32' && !/[\s'"`&|;<>()]/.test(next)) {
+        word += c; inWord = true; continue;
+      }
       word += next; inWord = true; i++; continue;
     }
     if (c === ' ' || c === '\t') { endWord(); continue; }

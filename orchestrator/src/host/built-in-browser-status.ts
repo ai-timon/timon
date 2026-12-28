@@ -18,7 +18,7 @@
 import { access, readdir, readFile, stat } from 'node:fs/promises';
 import type { Dirent } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import type { BuiltInBrowserProblem, BuiltInBrowserReport } from '../plugins/sdk-contract/system.js';
 import type { BrowserHostService } from './browser-host-service.js';
 import { linuxGraphicalSessionAsync, type AsyncSessionExec } from './desktop-session.js';
@@ -29,7 +29,7 @@ export const SERVER_FONT_PACKAGES = ['fonts-liberation', 'fonts-noto-core', 'fon
 export const CJK_FONT_PACKAGE = 'fonts-noto-cjk';
 export const INSTALL_SCRIPT_COMMAND = 'curl -fsSL https://timon-ai.com/install.sh | sh';
 /** Where the deb installs the app; portability: a Linux package path, read on Linux only. */
-export const LINUX_PACKAGE_DIR = join('/opt', 'Timon');
+export const LINUX_PACKAGE_DIR = posix.join('/opt', 'Timon');
 /** The unit's exit status for a host that can never start here (`browser-host-launcher.ts`), its sandbox included. */
 const HOST_REFUSED_EXIT = 78;
 /** The host left the browser to Timon desktop and waits for it to quit (`BROWSER_HOST_EXIT.yielded`): restarts are meant. */
@@ -37,9 +37,9 @@ const HOST_YIELDED_EXIT = 75;
 /** The shell's and systemd's "command not found": here, a shared library the dynamic loader cannot find. */
 const MISSING_LIBRARY_EXIT = 127;
 // portability: Linux kernel and AppArmor files, read on Linux only.
-const USERNS_RESTRICTION = join('/proc', 'sys', 'kernel', 'apparmor_restrict_unprivileged_userns');
+const USERNS_RESTRICTION = posix.join('/proc', 'sys', 'kernel', 'apparmor_restrict_unprivileged_userns');
 // portability: the AppArmor profile the deb installs, Linux only.
-const APPARMOR_PROFILE = join('/etc', 'apparmor.d', 'timon-desktop');
+const APPARMOR_PROFILE = posix.join('/etc', 'apparmor.d', 'timon-desktop');
 
 /** The few file reads the sandbox check makes, faked in the tests: no real /proc there. */
 export type FileProbe = {
@@ -245,7 +245,7 @@ function noSandbox(f: BuiltInBrowserFacts): BuiltInBrowserProblem | null {
   const unusable = sandbox !== null && sandbox.restricted && !sandbox.profile && !sandbox.helperSetuid;
   const refused = f.host?.state === 'failed' && f.host.exitStatus === HOST_REFUSED_EXIT;
   if (!unusable && !refused) return null;
-  const helper = join(LINUX_PACKAGE_DIR, 'chrome-sandbox');
+  const helper = posix.join(LINUX_PACKAGE_DIR, 'chrome-sandbox');
   return {
     id: 'no-sandbox', blocking: true,
     message: 'Chromium has no usable sandbox: the Timon app and the built-in browser cannot start.',
