@@ -506,8 +506,9 @@ function isPinnedExchange(msg: AgentMessageRow): boolean {
 
 function ownerMissionOf(msg: AgentMessageRow, agent: string): string | null {
   const owner = namedOwnerOf(msg, agent);
-  // An owner that outgrew the limit for returns has handed its work over.
-  return owner && isWorkReturn(msg) ? continuationOf(owner) : owner;
+  // An owner that outgrew the limit for returns has handed its work over. An
+  // exact exchange stays in its own conversation, whatever its text looks like.
+  return owner && !isPinnedExchange(msg) && isWorkReturn(msg) ? continuationOf(owner) : owner;
 }
 
 function namedOwnerOf(msg: AgentMessageRow, agent: string): string | null {
