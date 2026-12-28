@@ -47,7 +47,8 @@ export function TopBar({
   const instance = useInstance();
   const headerRef = useRef<HTMLElement | null>(null);
   const [navOpen, setNavOpen] = useState(false);
-  const hiddenByScroll = useHideOnScroll(collapsed === undefined);
+  const phone = usePhoneBar();
+  const hiddenByScroll = useHideOnScroll(collapsed === undefined, phone.tabs?.position ?? null);
   const folded = collapsed ?? hiddenByScroll;
   const mobile = useMobile();
   const editing = useWidgetEditing();
@@ -55,7 +56,6 @@ export function TopBar({
   // row and the tabs go to the sheet it opens, the bar's widgets to the menu
   // (`lib/phone-bar.ts`). Not in Edit Layout, where each zone is a drop target
   // in its own place.
-  const phone = usePhoneBar();
   const single = mobile && !editing && (phone.conversation !== null || phone.tabs !== null);
   useEffect(() => { if (folded) setPhoneSheetOpen(false); }, [folded]);
   // The middle of the bar is a widget zone, where the Working agents widget
@@ -295,8 +295,11 @@ const GESTURE_MS = 1500;
  *
  * The decision itself (thresholds, lock against the flicker of TIM-0060) lives
  * in `lib/header-scroll.ts`.
+ *
+ * `card`: the card a swipe turned to. It may have nothing to scroll, and the
+ * bar holding its tabs would never come back: each turn shows it again.
  */
-function useHideOnScroll(enabled: boolean): boolean {
+function useHideOnScroll(enabled: boolean, card: number | null): boolean {
   const [hidden, setHidden] = useState(false);
   // Position remembered PER container: several zones scroll
   // independently (conversation thread, missions rail…). A single
@@ -304,6 +307,13 @@ function useHideOnScroll(enabled: boolean): boolean {
   const perEl = useRef<WeakMap<object, { lastY: number; upTravel: number }>>(new WeakMap());
   const shared = useRef({ hidden: false, lockUntil: 0 });
   const lastGesture = useRef(Number.NEGATIVE_INFINITY);
+
+  useEffect(() => {
+    shared.current.hidden = false;
+    // A thread opening at its last message is not what the swipe scrolled.
+    lastGesture.current = Number.NEGATIVE_INFINITY;
+    setHidden(false);
+  }, [card]);
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return;

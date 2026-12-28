@@ -47,7 +47,8 @@
       "closed": "{title} closed",
       "float": "{title} opened as a popup",
       "minimized": "{title} minimized",
-      "between": "{title} inserted between two islands"
+      "between": "{title} inserted between two islands",
+      "shown": "{title}, {position} of {count}"
     },
     "openIn": {
       "menu": "Open in a split",

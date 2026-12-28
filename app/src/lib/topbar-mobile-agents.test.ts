@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { waitUntil } from './test-wait';
 import test from 'node:test';
+import { useState } from 'react';
 
 /**
  * The maintainer's request: on a phone the agent tabs are a top bar of their own, stuck under the
@@ -154,6 +155,38 @@ test('the bar folds for a gesture, not for a thread that scrolls to its end by i
     await scrollTo(2400);
     assert.equal(fold(), 'folded', "the person's own scroll");
   });
+});
+
+test('a swipe to another card brings the bar back, which holds its tabs', async () => {
+  const { usePhoneTabs } = await import('./phone-bar');
+  let turnTo: (position: number) => void = () => {};
+  const Cards = () => {
+    const [position, setPosition] = useState(0);
+    turnTo = setPosition;
+    usePhoneTabs({ count: 3, shown: ['Assistant', 'Missions', 'Usage'][position]!, position });
+    return null;
+  };
+  await renderTopBar(undefined, async (host, act) => {
+    const fold = () => host.querySelector<HTMLElement>('[data-topbar-fold]')!.dataset.topbarFold;
+    const dots = () => Array.from(host.querySelectorAll('[data-phone-dots] > *')).map((dot) => dot.hasAttribute('data-current'));
+    const thread = document.body.appendChild(document.createElement('div'));
+    Object.defineProperties(thread, { scrollHeight: { value: 5000 }, clientHeight: { value: 600 } });
+    const scrollTo = (top: number) => act(async () => {
+      thread.scrollTop = top;
+      thread.dispatchEvent(new Event('scroll'));
+    });
+    const touch = () => act(async () => { thread.dispatchEvent(new Event('touchmove', { bubbles: true })); });
+    assert.deepEqual(dots(), [true, false, false]);
+    await touch();
+    await scrollTo(2000);
+    assert.equal(fold(), 'folded');
+    await touch();
+    await act(async () => { turnTo(1); });
+    assert.equal(fold(), 'open', 'the next card may have nothing to scroll');
+    assert.deepEqual(dots(), [false, true, false]);
+    await scrollTo(4000);
+    assert.equal(fold(), 'open', 'a thread opening at its end is not the swipe');
+  }, Cards);
 });
 
 test('the header clears the iOS status bar before the menu bar and the agents row', async () => {

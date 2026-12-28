@@ -5,12 +5,13 @@
  */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import type { IslandBoard } from '@/components/cockpit/use-cockpit-board';
 import { waitUntil } from '@/lib/test-wait';
 import { HOST_ROUTE, collectLeaves, defaultIslandTree, insertAt, openFloat, setFloatMinimized, setFloatPinned, type IslandParams, type IslandTree } from '@/lib/island-tree';
 
 const FAKE = 'fixture:board';
 
-async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive = false, keepMounted = false, beforeClose, onClose, viewKey }: { width?: number; height?: number; exclusive?: boolean; keepMounted?: boolean; beforeClose?: (params: IslandParams, tabId: string) => boolean | Promise<boolean>; onClose?: (params: IslandParams, tabId: string) => void; viewKey?: string } = {}) {
+async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive = false, keepMounted = false, beforeClose, onClose, viewKey, board = null }: { board?: IslandBoard | null; width?: number; height?: number; exclusive?: boolean; keepMounted?: boolean; beforeClose?: (params: IslandParams, tabId: string) => boolean | Promise<boolean>; onClose?: (params: IslandParams, tabId: string) => void; viewKey?: string } = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/kanban', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -36,6 +37,7 @@ async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive =
   const bus = await import('@/lib/island-bus');
   const { IslandWorkspaceView, useIslandRoutePrimary, useIslandRouteFocused, useIslandRouteVisible } = await import('./island-workspace');
   const { startSecondaryPoll } = await import('@/lib/secondary-poll');
+  const { WidgetHost } = await import('@/components/widget-host/widget-host');
   const { useIslandContent } = await import('./island-content');
 
   slots.resetSlotsForTests();
@@ -88,13 +90,16 @@ async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive =
       announce,
       ...(exclusive ? { routeExclusive: 'boards' } : {}),
       ...(viewKey ? { viewKey } : {}),
+      board,
     });
   }
   const root = createRoot(document.getElementById('root')!);
   const act = (fn: () => void | Promise<void>) => React.act(async () => { await fn(); });
   const render = (initial: IslandTree, withAnnounce = false) => {
     announce = withAnnounce;
-    return act(() => { root.render(React.createElement(Harness, { initial })); });
+    const harness = React.createElement(Harness, { initial });
+    // A board takes the widgets dragged by the host around it.
+    return act(() => { root.render(board ? React.createElement(WidgetHost, null, harness) : harness); });
   };
   ctx.after(async () => {
     await act(() => root.unmount());
@@ -297,6 +302,93 @@ test('below 768 px the workspace stacks: one content, every tab in a picker', as
   assert.match(wrapper.className, /\bflex-1\b/);
   assert.doesNotMatch(wrapper.className, /\babsolute\b/);
   assert.equal(wrapper.style.top, '', 'no top computed from the measured box');
+});
+
+const BOARD: IslandBoard = { settled: true, ready: true, read: (tree) => tree, removed: () => {}, shown: () => {} };
+
+/** Three cards stacked on a phone, and a finger. */
+async function phoneBoard(ctx: TestContext, board: IslandBoard | null = BOARD) {
+  const w = await mount(ctx, { width: 390, height: 780, board });
+  window.matchMedia = ((query: string) => ({ matches: query.includes('767px'), addEventListener() {}, removeEventListener() {} })) as never;
+  let tree = w.tree.defaultIslandTree();
+  for (const id of ['q1', 'q2']) tree = w.tree.insertAt(tree, tree.root.kind === 'leaf' ? tree.root.id : collectLeaves(tree.root).at(-1)!.id, 'right', { type: FAKE, params: { id } }).tree;
+  const first = collectLeaves(tree.root)[0]!;
+  await w.render(w.tree.activateTab(tree, first.tabs[0]!.id).tree, true);
+  let clock = 1000;
+  const touch = (target: Element, type: string, x: number, y: number, extra: Record<string, unknown> = {}) => {
+    const event = new window.Event(type, { bubbles: true, cancelable: true });
+    const touches = type === 'touchend' || type === 'touchcancel' ? [] : [{ identifier: 1, clientX: x, clientY: y }];
+    for (const [key, value] of Object.entries({ touches, timeStamp: (clock += 20), ...extra })) Object.defineProperty(event, key, { value });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const swipe = async (target: Element, dx: number, dy = 0, { x = 200, hold = 0, end = 'touchend' } = {}) => {
+    let taken = false;
+    await w.act(() => {
+      touch(target, 'touchstart', x, 400);
+      clock += hold;
+      // A browser may repeat the last position before the finger leaves.
+      for (const share of [0.25, 0.5, 0.75, 1, 1]) taken = touch(target, 'touchmove', x + dx * share, 400 + dy * share).defaultPrevented;
+      touch(target, end, x + dx, 400 + dy);
+    });
+    return taken;
+  };
+  const card = () => Array.from(document.querySelectorAll<HTMLElement>('[data-island-tab]')).find((el) => !el.hasAttribute('inert'))!;
+  const shown = () => card().querySelector<HTMLElement>('[data-board]')?.dataset.board ?? 'page';
+  return { ...w, swipe, card, shown };
+}
+
+test('on a phone, a swipe turns the cards of a board in the order of the tabs, round and back', async (t) => {
+  const w = await phoneBoard(t);
+  const shape = () => JSON.stringify(collectLeaves(w.calls.at(-1)!.tree.root).map((leaf) => leaf.tabs.map((tab) => tab.id)));
+  assert.equal(w.shown(), 'page');
+  const seen: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    assert.equal(await w.swipe(w.card(), -150), true, 'the browser is refused the move');
+    seen.push(w.shown());
+  }
+  assert.deepEqual(seen, ['q1', 'q2', 'page']);
+  const before = shape();
+  await w.swipe(w.card(), 150);
+  assert.equal(w.shown(), 'q2', 'left to right from the first card: the last one');
+  assert.match(document.querySelector('[aria-live="polite"]')!.textContent!, /3 of 3/);
+  await w.swipe(w.card(), 150);
+  assert.equal(w.shown(), 'q1');
+  assert.equal(shape(), before, 'the arrangement is untouched');
+  assert.equal(w.card().style.transform, '');
+});
+
+test('a swipe leaves alone every touch that has another use', async (t) => {
+  const w = await phoneBoard(t);
+  const stays = async (why: string, run: () => Promise<boolean>) => {
+    assert.equal(await run(), false, `${why}: the browser keeps the move`);
+    assert.equal(w.shown(), 'page', why);
+  };
+  await stays('vertical scroll', () => w.swipe(w.card(), 20, -200));
+  await stays('diagonal', () => w.swipe(w.card(), 150, 140));
+  await stays('left edge, the system\'s Back', () => w.swipe(w.card(), 180, 0, { x: 5 }));
+  await stays('right edge', () => w.swipe(w.card(), -180, 0, { x: 386 }));
+  await stays('held press', () => w.swipe(w.card(), 150, 0, { hold: 600 }));
+  const add = (html: string) => {
+    document.getElementById('route')!.insertAdjacentHTML('beforeend', html);
+    return document.getElementById('route')!.lastElementChild!;
+  };
+  const code = add('<pre style="overflow-x: auto"><code>x</code></pre>');
+  Object.defineProperties(code, { scrollWidth: { value: 900 }, clientWidth: { value: 300 } });
+  await stays('code that scrolls sideways', () => w.swipe(code.firstElementChild!, 150));
+  await stays('slider', () => w.swipe(add('<input type="range">'), 150));
+  await stays('field', () => w.swipe(add('<textarea></textarea>'), 150));
+  await stays('custom slider', () => w.swipe(add('<div role="slider"><i></i></div>').firstElementChild!, 150));
+  await w.swipe(w.card(), 150, 0, { end: 'touchcancel' });
+  assert.equal(w.shown(), 'page', 'taken over by the system');
+  await w.swipe(w.card(), 60);
+  assert.equal(w.shown(), 'q2', 'a flick is enough');
+});
+
+test('a view that is not a board keeps its own sideways gestures', async (t) => {
+  const w = await phoneBoard(t, null);
+  assert.equal(await w.swipe(w.card(), -150), false);
+  assert.equal(w.shown(), 'page');
 });
 
 test('stacked for lack of room, a tab keeps its menu and its drag, within its own island', async (t) => {

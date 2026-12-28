@@ -47,7 +47,8 @@
       "closed": "{title} chiuso",
       "float": "{title} aperto come popup",
       "minimized": "{title} ridotto a icona",
-      "between": "{title} inserito tra due isole"
+      "between": "{title} inserito tra due isole",
+      "shown": "{title}, {position} di {count}"
     },
     "openIn": {
       "menu": "Apri in una divisione",
