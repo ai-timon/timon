@@ -24,15 +24,15 @@ export function HeadSlot({ size, className, children }: { size: 20 | 24 | 28 | 3
 }
 
 /** The field is at the bottom, next to what opened the list: it does not move while the list shortens above it. */
-export function RecipientPicker({ id, phone, recipient, recipients, onChoose }: {
-  id: string; phone: boolean; recipient: Recipient; recipients: readonly Recipient[]; onChoose: (item: Recipient) => void;
+export function RecipientPicker({ id, phone, takeFocus, recipient, recipients, onChoose }: {
+  id: string; phone: boolean; takeFocus: boolean;recipient: Recipient; recipients: readonly Recipient[]; onChoose: (item: Recipient) => void;
 }) {
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(() => Math.max(0, recipients.findIndex(r => r.id === recipient.id)));
   const search = useRef<HTMLInputElement>(null);
   const matches = recipients.filter(r => r.name.toLowerCase().includes(query.trim().toLowerCase()));
-  useEffect(() => { search.current?.focus(); }, []);
-  useEffect(() => { document.getElementById(id + index)?.scrollIntoView?.({ block: 'nearest' }); }, [id, index]);
+  useEffect(() => { if (takeFocus) search.current?.focus(); }, [takeFocus]);
+  useEffect(() => { if (takeFocus) document.getElementById(id + index)?.scrollIntoView?.({ block: 'nearest' }); }, [id, index, takeFocus]);
   return (
     <div className={cn(phone ? 'space-y-2' : 'absolute bottom-full left-0 mb-2 w-[260px] max-w-full space-y-1.5 rounded-kit-menu bg-kit-surface-3 p-1 shadow-kit-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-kit-fast')}>
       {phone && <p className="px-1 pt-1 text-kit-ui font-semibold">{t('kitConversation.writeTo')}</p>}

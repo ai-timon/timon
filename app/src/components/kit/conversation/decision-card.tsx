@@ -233,7 +233,7 @@ function QuestionForm({ card: props, questions, direct, onAnswers }: Questions &
         {canChoose && (!direct || other) && otherwise}
         {showText && <textarea ref={input} rows={2} aria-label={question.title} value={reply.text} disabled={props.busy}
           onChange={event => update({ ...reply, text: event.target.value })}
-          className={cn(fieldClass(undefined), 'block h-auto min-h-16 resize-none rounded-kit-card py-2.5 text-kit-body [field-sizing:content] kit-coarse:text-base')} />}
+          className={cn(fieldClass(undefined), 'block h-auto min-h-16 kit-coarse:min-h-16 resize-none rounded-kit-card py-2.5 text-kit-body [field-sizing:content] kit-coarse:text-base')} />}
         {(!direct || other) && <div className="flex justify-end pt-1"><Button type="submit" variant="primary" className="max-sm:min-h-kit-touch-target max-sm:w-full"
           loading={props.busy} disabled={missing === index}>{last ? t('kitConversation.send') : t('kitConversation.next')}</Button></div>}
       </form>

@@ -67,7 +67,7 @@
     "expand": "Ouvrir la conversation",
     "hasAnswered": "{name} a répondu",
     "queued": "En file · {count}",
-    "queuedNote": "après ce tour",
+    "queuedNote": "partiront après ce tour",
     "queueHint": "Écrire à {name}… (Entrée met en file)",
     "thinkingAs": "{name} réfléchit",
     "to": "À",

@@ -121,7 +121,7 @@ export function Composer({ name, value, onChange, onSend, onStop, onQueue, worki
             {failed && <Button size="sm" variant="ghost" onClick={send}>{t('kitConversation.retry')}</Button>}
             {ring}
             <IconButton variant={working ? 'secondary' : 'primary'} aria-label={working ? t('kitConversation.stop') : t('kitConversation.send')}
-              disabled={!working && !value.trim()} className="size-8 rounded-full" onClick={working ? onStop : send} icon={working ? <Square /> : <ArrowUp />} />
+              disabled={!working && !value.trim()} className="size-8 rounded-full" onClick={working ? onStop : send} icon={working ? <Square strokeWidth={4} style={{ width: 10, height: 10 }} /> : <ArrowUp />} />
           </div>
         </div>
       </fieldset>

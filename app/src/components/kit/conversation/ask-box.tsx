@@ -31,6 +31,8 @@ export interface AskBoxProps extends Omit<ComponentProps<'div'>, 'onChange' | 'o
   onChange: (text: string) => void;
   /** A safe written reference provided by the caller, never read from the DOM. */
   page?: string;
+  /** Whether the page goes along until the person decides otherwise. */
+  pageJoined?: boolean;
   onSubmit: (intent: Intent, text: string, page?: string) => void;
   sending?: Intent;
   error?: string;
@@ -40,6 +42,8 @@ export interface AskBoxProps extends Omit<ComponentProps<'div'>, 'onChange' | 'o
   onOpenConversation: () => void;
   /** Draws the box where it is written, in a panel, instead of above the page: no shortcut, no focus taken. */
   inline?: boolean;
+  /** Opens with the list of recipients already unfolded. */
+  pickerOpen?: boolean;
 }
 
 function defaultShortcut(event: KeyboardEvent) {
@@ -47,12 +51,14 @@ function defaultShortcut(event: KeyboardEvent) {
 }
 
 export function AskBox({ variant = 'desktop', open, onOpenChange, shortcut = defaultShortcut, recipient, recipients, onRecipient,
-  picker = 'list', value, onChange, page, onSubmit, sending, error, sent, answer, onOpenConversation, inline, className, style, onKeyDown, ...props }: AskBoxProps) {
+  picker = 'list', value, onChange, page, pageJoined = true, onSubmit, sending, error, sent, answer, onOpenConversation, inline, pickerOpen = false, className, style, onKeyDown, ...props }: AskBoxProps) {
   const id = useId();
   const bottom = useKeyboardInset();
   const [present, setPresent] = useState(open);
-  const [joined, setJoined] = useState(true);
-  const [picking, setPicking] = useState(false);
+  const [joined, setJoined] = useState(pageJoined);
+  const [picking, setPicking] = useState(pickerOpen);
+  // A list that was already there when an inline box appeared did not ask for the focus.
+  const asked = useRef(!inline);
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -94,12 +100,12 @@ export function AskBox({ variant = 'desktop', open, onOpenChange, shortcut = def
   }, [open]);
   const picked = useRef(false);
   useEffect(() => {
-    if (sent) setJoined(true);
+    if (sent) setJoined(pageJoined);
     if (!open || sent) setPicking(false);
     // The list takes the focus itself; leaving it gives the focus back to the message.
     else if (!picking && (!inline || picked.current)) field.current?.focus();
     picked.current = picking;
-  }, [open, picking, sent, inline]);
+  }, [open, picking, sent, inline, pageJoined]);
   if ((!open && !present) || typeof document === 'undefined') return null;
   const place = (node: ReactNode) => inline ? node : createPortal(node, document.body);
   if (sent) return place(
@@ -149,15 +155,15 @@ export function AskBox({ variant = 'desktop', open, onOpenChange, shortcut = def
         else dismiss();
       }}>
       <NativeViewCover />
-      {picking && !phone && <RecipientPicker id={id} phone={false} recipient={recipient} recipients={recipients} onChoose={choose} />}
+      {picking && !phone && <RecipientPicker id={id} phone={false} takeFocus={asked.current}recipient={recipient} recipients={recipients} onChoose={choose} />}
       <div className={cn('overflow-y-auto', phone ? 'space-y-2 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))]' : 'space-y-2.5 p-3')}
         style={inline ? undefined : { maxHeight: 'calc(100dvh - ' + (bottom + (phone ? 0 : 32)) + 'px)' }}>
         {phone && <div aria-hidden="true" className="mx-auto mt-2 h-kit-sheet-handle-height w-kit-sheet-handle-width rounded-full bg-kit-foreground/25" />}
-        {picking && phone ? <RecipientPicker id={id} phone recipient={recipient} recipients={recipients} onChoose={choose} /> : <>
+        {picking && phone ? <RecipientPicker id={id} phone takeFocus={asked.current} recipient={recipient} recipients={recipients} onChoose={choose} /> : <>
           <div className={cn('flex items-center gap-1', phone && 'h-kit-touch-target')}>
             <span className={cn('text-kit-small text-kit-muted-foreground', !phone && 'ml-1')}>{t('kitConversation.to')}</span>
             {picker === 'heads' ? <RecipientHeads recipient={recipient} recipients={recipients} disabled={!!sending} onChoose={onRecipient} />
-              : <button type="button" aria-haspopup="listbox" aria-expanded={picking} disabled={!!sending} onClick={() => setPicking(!picking)}
+              : <button type="button" aria-haspopup="listbox" aria-expanded={picking} disabled={!!sending} onClick={() => { asked.current = true; setPicking(!picking); }}
                 className={cn(KIT_FILL, KIT_FOCUS, "relative flex h-kit-button-height-sm min-w-0 items-center gap-1.5 rounded-kit-control pl-1 pr-2 font-semibold [--kit-fill:transparent] kit-coarse:before:absolute kit-coarse:before:-inset-y-2 kit-coarse:before:inset-x-0 kit-coarse:before:content-['']")}>
                 {recipient.head && <HeadSlot size={20}>{recipient.head}</HeadSlot>}
                 <span className="truncate">{recipient.name}</span>
@@ -175,7 +181,7 @@ export function AskBox({ variant = 'desktop', open, onOpenChange, shortcut = def
           <textarea ref={field} rows={phone ? 2 : 3} value={value} readOnly={!!sending} aria-label={t('kitConversation.message', { name: recipient.name })}
             aria-invalid={!!error} aria-describedby={error ? id + '-error' : undefined}
             placeholder={t('kitConversation.write', { name: recipient.name })} onChange={event => onChange(event.target.value)}
-            className={cn(fieldClass(error), 'block h-auto max-h-48 min-h-[72px] resize-none rounded-kit-card py-2.5 text-kit-body [field-sizing:content] kit-coarse:text-base')}
+            className={cn(fieldClass(error), 'block h-auto max-h-48 min-h-[72px] kit-coarse:min-h-[72px] resize-none rounded-kit-card py-2.5 text-kit-body [field-sizing:content] kit-coarse:text-base')}
             onKeyDown={event => {
               if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
               event.preventDefault();

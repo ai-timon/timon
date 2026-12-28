@@ -44,7 +44,7 @@ export function ElicitationCard(props: ElicitationCardProps) {
   }
   return (
     <DecisionFrame {...frame} title={title}>
-      {detail && <p className="-mt-1.5 text-kit-small text-kit-muted-foreground">{detail}</p>}
+      {detail && <p className="!mt-1.5 text-kit-small text-kit-muted-foreground">{detail}</p>}
       <form className="space-y-3" onSubmit={event => {
         event.preventDefault();
         if (!frame.busy && !missing) {
