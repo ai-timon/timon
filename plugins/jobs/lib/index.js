@@ -3323,7 +3323,6 @@ function serveMcp(router, path, server2, tools) {
 // src/workstreams/types.ts
 var WORKSTREAM_STATES = ["queued", "active", "delivered", "dropped"];
 var LINK_KINDS = ["task", "mission", "series", "todo", "pull_request"];
-var DEFAULT_ACTIVE_LIMIT = 5;
 var WORKSTREAM_CHANGED = "workstream.changed";
 var WorkstreamError = class extends Error {
   constructor(code, message) {
@@ -3666,11 +3665,6 @@ function createWorkstreamService(ctx) {
   }
   const milestonesOf = (id2) => sql.prepare("SELECT * FROM milestone WHERE workstream_id = ? ORDER BY position, rowid").all(id2).map(toMilestone);
   const linksOf = (id2) => sql.prepare("SELECT * FROM link WHERE workstream_id = ? ORDER BY created_at, rowid").all(id2).map(toLink);
-  function active(account) {
-    const setting = Number(ctx.settings.get("activeLimit"));
-    const count = Number(sql.prepare("SELECT COUNT(*) AS n FROM workstream WHERE owner_user_id = ? AND state = 'active'").get(account)?.n);
-    return { count, limit: Number.isInteger(setting) && setting > 0 ? setting : DEFAULT_ACTIVE_LIMIT };
-  }
   async function detail(workstream, reader) {
     const milestones = milestonesOf(workstream.id);
     const read = [];
@@ -3724,7 +3718,11 @@ function createWorkstreamService(ctx) {
         const { milestones: _, work: __, ...summary } = await detail(item, reader);
         workstreams.push(summary);
       }
-      return { workstreams, active: active(account), unlinked: await reader.unlinked(links, project) };
+      return {
+        workstreams,
+        active: { count: all.filter((item) => item.state === "active").length },
+        unlinked: await reader.unlinked(links, project)
+      };
     },
     async get(id2) {
       return reread(owner(), id2);
@@ -3787,11 +3785,7 @@ function createWorkstreamService(ctx) {
         return id2;
       });
       publish(account, saved);
-      const { count, limit } = active(account);
-      return {
-        workstream: await reread(account, saved),
-        warning: count > limit ? { code: "active_limit", count, limit } : null
-      };
+      return { workstream: await reread(account, saved) };
     },
     async link({ workstreamId, kind, ref, milestoneId, label, remove }) {
       const account = owner();
@@ -3886,7 +3880,7 @@ function workstreamTools(service) {
     // WorkstreamSaved
     tool({
       name: "workstream_save",
-      description: "Create or change a workstream, validate a milestone with its proof, or propose the delivery. Fields left out stay as they are. Only a person confirms a delivery. A warning says when too many are active.",
+      description: "Create or change a workstream, validate a milestone with its proof, or propose the delivery. Fields left out stay as they are. Only a person confirms a delivery.",
       readOnly: false
     }, saveInput, (input) => service.save(input)),
     // WorkstreamDetail

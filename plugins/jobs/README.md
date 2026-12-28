@@ -59,7 +59,7 @@ the screen, are listed in `src/workstreams/routes.ts`.
 - Unlinked work is counted by job: a conversation with one linked part is not
   listed, even if it also started work that no workstream has.
 - An agent proposes a delivery, a person confirms it.
-- Going over `activeLimit` active workstreams (5) warns, it never refuses.
+- Any number of workstreams can be active at once.
 - The tools have their own server, **timon_workstreams**, so that an agent
   given the read-only `timon_jobs` gains no tool that writes.
 - Migrations are written by hand in `lib/migrations/`, because a release

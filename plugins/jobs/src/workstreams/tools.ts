@@ -53,7 +53,7 @@ export function workstreamTools(service: WorkstreamService): Tool[] {
     // WorkstreamSaved
     tool({
       name: 'workstream_save',
-      description: 'Create or change a workstream, validate a milestone with its proof, or propose the delivery. Fields left out stay as they are. Only a person confirms a delivery. A warning says when too many are active.',
+      description: 'Create or change a workstream, validate a milestone with its proof, or propose the delivery. Fields left out stay as they are. Only a person confirms a delivery.',
       readOnly: false,
     }, saveInput, input => service.save(input)),
     // WorkstreamDetail

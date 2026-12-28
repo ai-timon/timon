@@ -56,6 +56,8 @@ app.use((req, _res, next) => {
 });
 app.use(createBodyParser());
 await root.plugin(createHttpPlugin(app));
+// Left by a version that warned over a number of active workstreams.
+daemonHost(root).kv.set('jobs', '@settings/activeLimit', '1');
 const loader = new PluginLoader(root, {
   dir: PLUGINS_DIR, host: daemonHost(root), publicKeys: [],
   builtins: () => resolveBuiltins({ release: null }).filter(b => b.pkg === '@timon-ai/plugin-jobs'),
@@ -93,8 +95,8 @@ type Detail = {
   milestones: { id: string; title: string; validatedAt: number | null; proof: string | null }[];
   work: { title: string; state: string; link: { milestoneId: string | null } }[];
 };
-type Saved = { workstream: Detail; warning: { count: number; limit: number } | null };
-type Overview = { workstreams: Detail[]; active: { count: number; limit: number }; unlinked: { id: string }[] };
+type Saved = { workstream: Detail };
+type Overview = { workstreams: Detail[]; active: { count: number }; unlinked: { id: string }[] };
 async function ok<T>(answer: Promise<Response>): Promise<T> {
   const res = await answer;
   assert.equal(res.status, 200, await res.clone().text());
@@ -205,7 +207,7 @@ test('only work the account can see is linked, and work that is gone can be unli
   await refused(request('/links', { ...link, remove: true }), 404, 'not_found');
 });
 
-test('the list keeps unlinked work apart, warns over the limit and tells the owner', async () => {
+test('the list keeps unlinked work apart, sets no limit on active workstreams and tells the owner', async () => {
   const events: unknown[] = [];
   const hear = (event: BusEvent) => { if (event.kind === 'plugin_realtime') events.push([event.topic, event.ownerUserId]); };
   bus.on('event', hear);
@@ -221,10 +223,11 @@ test('the list keeps unlinked work apart, warns over the limit and tells the own
 
   for (let n = 0; n < 4; n++) await create({ state: 'active' }, owner);
   const sixth = await ok<Saved>(request('', { title: 'One more', doneWhen: 'Done', state: 'active' }, owner));
-  assert.deepEqual([sixth.warning?.count, sixth.warning?.limit], [6, 5]);
+  assert.deepEqual(Object.keys(sixth), ['workstream']);
   await create({ title: 'Later' }, owner);
   overview = await ok<Overview>(request('?states=active', undefined, owner));
-  assert.deepEqual([overview.workstreams.length, overview.active.count], [6, 6]);
+  assert.equal(overview.workstreams.length, 6);
+  assert.deepEqual(overview.active, { count: 6 });
   assert.equal((await ok<Overview>(request('?states=queued&states=active', undefined, owner))).workstreams[0]?.title, 'Later');
   await refused(request('?states=lost', undefined, owner), 400, 'invalid');
 });

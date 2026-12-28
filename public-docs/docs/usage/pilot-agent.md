@@ -119,8 +119,6 @@ report needs thought, hand that over too.
 - Keep `nextAction` true. Use `waitingOn` for what is expected from outside.
 - Validate a milestone only with a proof: a commit, a test result, an address.
 - When everything is reached, propose the delivery. Only the person confirms it.
-- When a write warns that too many workstreams are active, say so and suggest
-  one to pause.
 
 # Questions
 

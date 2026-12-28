@@ -58,8 +58,8 @@ projects. It gives four tools:
   request, or unlinks it.
 
 Then ask for what you want: “Open a workstream for the new checkout, finished
-when a customer has paid with it”, “Where are we?”. Beyond five active
-workstreams the agent is warned. Change this number in the plugin's settings.
+when a customer has paid with it”, “Where are we?”. You can keep
+as many workstreams active as you want, in as many projects as you want.
 
 To talk to one agent about everything without ever waiting for it, see
 [A pilot agent that stays free](pilot-agent.md).

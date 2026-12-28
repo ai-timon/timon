@@ -4,7 +4,7 @@ import { readLinkedWork, type LinkedWorkReader } from './linked.js';
 import { computeActivity, computeProgress } from './progress.js';
 import type { DeliveryInput, LinkInput, ListInput, SaveInput } from './schemas.js';
 import {
-  DEFAULT_ACTIVE_LIMIT, WORKSTREAM_CHANGED, WORKSTREAM_STATES, WorkstreamError,
+  WORKSTREAM_CHANGED, WORKSTREAM_STATES, WorkstreamError,
   type LinkKind, type Milestone, type MilestoneWeight, type WorkLink, type Workstream, type WorkstreamDetail,
   type WorkstreamOverview, type WorkstreamSaved, type WorkstreamState,
 } from './types.js';
@@ -96,12 +96,6 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
   const linksOf = (id: string) =>
     (sql.prepare('SELECT * FROM link WHERE workstream_id = ? ORDER BY created_at, rowid').all(id) as LinkRow[]).map(toLink);
 
-  function active(account: string) {
-    const setting = Number(ctx.settings.get('activeLimit'));
-    const count = Number(sql.prepare("SELECT COUNT(*) AS n FROM workstream WHERE owner_user_id = ? AND state = 'active'").get(account)?.n);
-    return { count, limit: Number.isInteger(setting) && setting > 0 ? setting : DEFAULT_ACTIVE_LIMIT };
-  }
-
   async function detail(workstream: Workstream, reader: LinkedWorkReader): Promise<WorkstreamDetail> {
     const milestones = milestonesOf(workstream.id);
     const read = [];
@@ -159,7 +153,11 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
         const { milestones: _, work: __, ...summary } = await detail(item, reader);
         workstreams.push(summary);
       }
-      return { workstreams, active: active(account), unlinked: await reader.unlinked(links, project) };
+      return {
+        workstreams,
+        active: { count: all.filter(item => item.state === 'active').length },
+        unlinked: await reader.unlinked(links, project),
+      };
     },
 
     async get(id) {
@@ -214,11 +212,7 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
         return id;
       });
       publish(account, saved);
-      const { count, limit } = active(account);
-      return {
-        workstream: await reread(account, saved),
-        warning: count > limit ? { code: 'active_limit', count, limit } : null,
-      };
+      return { workstream: await reread(account, saved) };
     },
 
     async link({ workstreamId, kind, ref, milestoneId, label, remove }) {

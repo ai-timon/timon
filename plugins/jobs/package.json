@@ -20,11 +20,8 @@
     "description": "Follow your ongoing goals across projects: their progress, the next step and what waits for you.",
     "author": "Timon",
     "icon": "icon.svg",
-    "permissions": ["missions:read", "kanban:read", "questions:read", "approvals:read", "todos:read", "mcp-servers:write", "storage:sql", "settings", "realtime:publish"],
+    "permissions": ["missions:read", "kanban:read", "questions:read", "approvals:read", "todos:read", "mcp-servers:write", "storage:sql", "realtime:publish"],
     "migrations": "lib/migrations",
-    "settings": [
-      { "key": "activeLimit", "type": "number", "label": "Active workstreams before a warning", "default": 5 }
-    ],
     "system": ["kit"],
     "client": {
       "slots": ["cockpit.widget"],
