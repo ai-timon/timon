@@ -186,7 +186,7 @@ const SURFACE: Record<string, string[]> = {
   ],
   mcp: ['deleteMcp', 'getMcp', 'globalRefusal', 'listMcp', 'upsertMcp'],
   memory: [
-    'AGENT_DOC_MAX_BYTES', 'MemoryRuleError', 'addMemoryRule', 'decideProposal', 'deleteDoc', 'deleteMemory', 'deleteProjectMemory',
+    'AGENT_DOC_MAX_BYTES', 'MemoryRuleError', 'RULE_KINDS', 'RULE_SCOPES', 'addMemoryRule', 'decideProposal', 'deleteDoc', 'deleteMemory', 'deleteProjectMemory',
     'editMemoryRule', 'getProposal', 'getRule', 'groupedLearnings', 'listAudit', 'listDocs', 'listMemory', 'listProjectMemory', 'listRules',
     'memoryOverview', 'previewMemoryRuleRemoval', 'readDoc', 'readMemory', 'readProjectMemory', 'removeMemoryRule', 'runBackfill',
     'runSynthesisNow', 'searchMemoryHits', 'start','writeDoc', 'writeMemory', 'writeProjectMemory',

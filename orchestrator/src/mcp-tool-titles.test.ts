@@ -38,7 +38,7 @@ const TITLED = [
   'routine_list', 'routine_create', 'routine_update',
   'routine_delete',
   // mcp-tools-projects.mjs
-  'project_list', 'project_roles', 'project_set_role', 'project_integration_get', 'project_integration_set', 'memory_rule_rm', 'memory_search', 'memory_overview',
+  'project_list', 'project_roles', 'project_set_role', 'project_integration_get', 'project_integration_set', 'memory_rule_update', 'memory_rule_rm', 'memory_search', 'memory_overview',
   'memory_show', 'notify', 'agent_reply',
   // mcp-tools-system.mjs
   'browser_recording_get',

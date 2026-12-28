@@ -235,6 +235,7 @@ export const TIMON_COMPACT = {
   project_set_role: 'Assign',
   project_integration_get: 'Landing policy',
   project_integration_set: 'Set',
+  memory_rule_update: 'Edit',
   memory_rule_rm: 'Delete',
   memory_search: 'Find',
   memory_overview: 'Counters',
