@@ -66,6 +66,16 @@
     "roots": "根",
     "twigs": "小枝",
     "lanes": "レーン",
-    "graphStyle": "グラフのスタイル"
+    "graphStyle": "グラフのスタイル",
+    "waitingForYou": "あなたの対応待ち",
+    "yourTims": "あなたのTIM",
+    "othersLabel": "その他",
+    "refresh": "更新",
+    "blockedBy": "ブロック中: {cause}",
+    "busiest": "最も使用中: {name}",
+    "measured": "{count}件のプロバイダーを計測済み",
+    "pending": "{count}件が保留中",
+    "passAt": "夜間処理 {time}",
+    "vault": "保管庫 · {count}件のノート"
   }
 }
