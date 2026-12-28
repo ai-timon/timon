@@ -4,6 +4,7 @@
  * installing, the command a person runs when sudo wants a password, and the
  * hand-over to the new package's CLI.
  */
+import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { UpdateStatus } from './checker.js';
@@ -136,7 +137,7 @@ test('install: sudo -n through the package tool, then the new CLI finishes outsi
   const plan = h.plans[0]!;
   assert.equal(plan.kind, 'run');
   assert.deepEqual((plan as { command: { args: string[] } }).command.args.slice(0, 2), ['-n', '/usr/bin/apt-get']);
-  assert.deepEqual(h.finishers, [{ launcher: '/opt/Timon/cli/timon', args: ['upgrade', '--finish', '--force', '--json'], logFile: '/home/ann/.timon/updates/upgrade.log' }]);
+  assert.deepEqual(h.finishers, [{ launcher: '/opt/Timon/cli/timon', args: ['upgrade', '--finish', '--force', '--json'], logFile: join('/home/ann/.timon', 'updates', 'upgrade.log') }]);
   // A second click while it applies is refused.
   await rejects(h.updater.install({ version: '0.1.16', force: false }), 'update_in_progress');
 });

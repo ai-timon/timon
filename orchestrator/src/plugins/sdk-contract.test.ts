@@ -49,10 +49,10 @@ function daemonFiles(dir: string): string[] {
 }
 
 /** Specifiers a file names, and whether each naming is type-only. */
-function references(file: string): Array<{ specifier: string; typeOnly: boolean; line: number }> {
-  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+function references(file: string, text = readFileSync(file, 'utf8')): Array<{ specifier: string; typeOnly: boolean; line: number }> {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false);
   const found: Array<{ specifier: string; typeOnly: boolean; line: number }> = [];
-  const at = (node: ts.Node): number => source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+  const at = (node: ts.Node): number => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const clause = node.importClause;
@@ -83,7 +83,9 @@ test('the daemon names the contract declarations type-only', () => {
   const values: string[] = [];
   let named = 0;
   for (const file of files) {
-    for (const { specifier, typeOnly, line } of references(file)) {
+    const text = readFileSync(file, 'utf8');
+    if (!text.includes('sdk-contract/')) continue;
+    for (const { specifier, typeOnly, line } of references(file, text)) {
       if (!specifier.includes('sdk-contract/')) continue;
       named += 1;
       if (!typeOnly) values.push(`${rel(file)}:${line} → ${specifier}`);
@@ -97,7 +99,9 @@ test('the daemon names the contract declarations type-only', () => {
 test('the daemon sources never name the SDK package', () => {
   const stray: string[] = [];
   for (const file of daemonFiles(SRC).filter((f) => !f.endsWith('.test.ts'))) {
-    for (const { specifier, line } of references(file)) {
+    const text = readFileSync(file, 'utf8');
+    if (!text.includes('packages/sdk') && !text.includes('@timon-ai/sdk')) continue;
+    for (const { specifier, line } of references(file, text)) {
       if (specifier.includes('packages/sdk') || specifier.startsWith('@timon-ai/sdk')) stray.push(`${rel(file)}:${line} → ${specifier}`);
     }
   }

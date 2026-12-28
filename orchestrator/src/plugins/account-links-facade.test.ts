@@ -652,6 +652,12 @@ test('a link that serves another machine makes its missions and tasks remote, re
     assert.equal(spawned.length, 0);
   });
   await withIsolation({ remoteExecution: 'unisolated' }, async () => {
+    if (process.platform === 'win32') {
+      // Windows has no mission fence and refuses remote execution even under `unisolated`.
+      assert.equal(await codeOf(() => acts.missions.spawn({ agent: 'worker', mission: 'go' }, KEY())), 'PluginMissionError:remote_execution_refused');
+      assert.equal(await codeOf(() => acts.kanban.add({ title: 'Placed', agent: 'worker' }, KEY())), 'PluginTaskError:remote_execution_refused');
+      return;
+    }
     await acts.missions.spawn({ agent: 'worker', mission: 'go' }, KEY());
     assert.deepEqual(spawned[0]?.remote, { machine: 'studio-mac' });
     assert.equal(spawned[0]?.ownerUserId, hal.id, 'owner = the account');

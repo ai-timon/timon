@@ -38,7 +38,7 @@ function opts(excluded: string[], noAccountConnectors?: boolean): BuildSpawnOpts
 
 function settingsOf(args: string[]): Record<string, unknown> {
   const raw = args.flatMap((a, i) => (args[i - 1] === '--settings' ? [a] : []));
-  return Object.assign({}, ...raw.map((r) => JSON.parse(r) as Record<string, unknown>));
+  return Object.assign({}, ...raw.map((r) => JSON.parse(r.startsWith('{') ? r : readFileSync(r, 'utf8')) as Record<string, unknown>));
 }
 
 test('every connector excluded: Claude Code is told not to load the claude.ai connectors', async () => {

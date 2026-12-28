@@ -63,7 +63,7 @@ test('each profile is checked on its own folders and on the private files, and t
   assert.deepEqual([token?.expect, token?.policy, token?.kernel], ['refused', 'refused', 'refused']);
   // The folders made for the check are gone, the probes with them.
   for (const path of asked.flat()) {
-    if (path.includes(`${join('tmp', 'missions')}`) || path.includes('.timon-doctor-')) assert.equal(existsSync(path), false, path);
+    if (path.startsWith(join(TIMON_HOME, 'tmp', 'missions')) || path.includes('.timon-doctor-')) assert.equal(existsSync(path), false, path);
   }
   assert.deepEqual(readdirSync(join(TIMON_HOME)).filter((name) => !before.includes(name) && name !== 'tmp' && name !== 'provider-runs' && name !== 'run'), []);
 });

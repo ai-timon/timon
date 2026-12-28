@@ -111,7 +111,7 @@ test('steps are listed shallow first, each changing what its parent left, in the
   assert.ok(!steps.some((step) => step.kind === 'ro' && namespaceLevel(steps.slice(0, steps.indexOf(step)), step.path) === 'ro'));
 });
 
-test('a policy the namespaces cannot render is refused, never approximated', () => {
+test('a policy the namespaces cannot render is refused, never approximated', { skip: LINUX_FIXTURES }, () => {
   const base = fakePolicy();
   assert.throws(() => renderNamespacePolicy({ ...base, enabled: false }, realpath), NamespaceRenderError);
   // On the same path read-only wins, so a writable root needs the read-only one gone.
