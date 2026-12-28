@@ -66,6 +66,16 @@
     "roots": "Korzenie",
     "twigs": "Gałązki",
     "lanes": "Pasy",
-    "graphStyle": "Styl grafu"
+    "graphStyle": "Styl grafu",
+    "waitingForYou": "Czekają na ciebie",
+    "yourTims": "Twoje TIM-y",
+    "othersLabel": "Inne",
+    "refresh": "Odśwież",
+    "blockedBy": "Zablokowane: {cause}",
+    "busiest": "Najbardziej obciążony: {name}",
+    "measured": "{count, plural, one {# zmierzony dostawca} few {# zmierzonych dostawców} many {# zmierzonych dostawców} other {# zmierzonych dostawców}}",
+    "pending": "Oczekujące: {count}",
+    "passAt": "nocny przebieg o {time}",
+    "vault": "{count, plural, one {Skarbiec · # notatka} few {Skarbiec · # notatki} many {Skarbiec · # notatek} other {Skarbiec · # notatki}}"
   }
 }

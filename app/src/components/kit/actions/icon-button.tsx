@@ -20,7 +20,7 @@ export function IconButton({ icon, variant = 'ghost', size = 'md', tooltip, clas
           size === 'lg' ? 'w-kit-button-height-lg' : 'w-kit-control-height',
         className,
       )}>
-      <span aria-hidden="true" className={cn('flex', size === 'sm' ? '[&_svg]:size-kit-icon-size-sm' : '[&_svg]:size-kit-icon-size')}>
+      <span aria-hidden="true" className={cn('flex [&_svg]:stroke-[1.75]', size === 'sm' ? '[&_svg]:size-kit-icon-size-sm' : '[&_svg]:size-kit-icon-size')}>
         {icon}
       </span>
     </Button>

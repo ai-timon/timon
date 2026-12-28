@@ -15,7 +15,7 @@
     "seeAll": "Tout voir",
     "column": "{name}, {count}",
     "dependency": "En attente d’une autre tâche",
-    "permission": "En attente d’autorisation",
+    "permission": "Attend votre permission",
     "interrupted": "Interrompu",
     "scheduled": "Planifié",
     "graph": "Graphe",
@@ -66,6 +66,16 @@
     "roots": "Racines",
     "twigs": "Brindilles",
     "lanes": "Couloirs",
-    "graphStyle": "Style du graphe"
+    "graphStyle": "Style du graphe",
+    "waitingForYou": "En attente de vous",
+    "yourTims": "Vos TIM",
+    "othersLabel": "Autres",
+    "refresh": "Actualiser",
+    "blockedBy": "Bloqué : {cause}",
+    "busiest": "Le plus chargé : {name}",
+    "measured": "{count, plural, one {# fournisseur mesuré} other {# fournisseurs mesurés}}",
+    "pending": "{count} en attente",
+    "passAt": "passe de {time}",
+    "vault": "{count, plural, one {Coffre · # note} other {Coffre · # notes}}"
   }
 }

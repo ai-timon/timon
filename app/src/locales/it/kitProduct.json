@@ -66,6 +66,16 @@
     "roots": "Radici",
     "twigs": "Rametti",
     "lanes": "Corsie",
-    "graphStyle": "Stile del grafo"
+    "graphStyle": "Stile del grafo",
+    "waitingForYou": "In attesa di te",
+    "yourTims": "I tuoi TIM",
+    "othersLabel": "Altri",
+    "refresh": "Aggiorna",
+    "blockedBy": "Bloccato: {cause}",
+    "busiest": "Il più carico: {name}",
+    "measured": "{count, plural, one {# provider misurato} other {# provider misurati}}",
+    "pending": "{count} in attesa",
+    "passAt": "passaggio delle {time}",
+    "vault": "{count, plural, one {Vault · # nota} other {Vault · # note}}"
   }
 }

@@ -27,8 +27,10 @@ export function SelectList({ anchor, children, phone, inSheet, activeId, onDismi
       const below = window.innerHeight - rect.bottom;
       const listHeight = node.querySelector('[role=listbox]')?.scrollHeight ?? node.scrollHeight;
       const above = below < listHeight + 2 * gap && rect.top > below;
-      node.style.width = rect.width + 'px';
-      node.style.left = Math.max(gap, Math.min(rect.left, window.innerWidth - rect.width - gap)) + 'px';
+      // As wide as the field, wider when an option needs it: a compact field is only as wide as its value.
+      node.style.minWidth = rect.width + 'px';
+      node.style.maxWidth = window.innerWidth - 2 * gap + 'px';
+      node.style.left = Math.max(gap, Math.min(rect.left, window.innerWidth - Math.max(rect.width, node.offsetWidth) - gap)) + 'px';
       node.style.top = above ? 'auto' : rect.bottom + gap + 'px';
       node.style.bottom = above ? window.innerHeight - rect.top + gap + 'px' : 'auto';
       node.style.maxHeight = Math.max(0, (above ? rect.top : below) - 2 * gap) + 'px';

@@ -1,8 +1,8 @@
 'use client';
 
-import { useId, type ComponentProps, type ReactElement } from 'react';
+import { useId, type ComponentProps, type CSSProperties, type ReactElement } from 'react';
 import { cn } from '../cn';
-import { KIT_DISABLED, KIT_FOCUS } from '../states';
+import { KIT_DISABLED } from '../states';
 
 export interface SliderProps extends Omit<ComponentProps<'input'>, 'type' | 'defaultValue' | 'value' | 'step' | 'min' | 'max'> {
   label: string;
@@ -22,6 +22,7 @@ export function Slider({ label, variant, value, min = 0, max = 100, step = 1, fo
   const generated = useId();
   const field = id ?? generated;
   const fraction = max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0;
+  const at: CSSProperties & Record<'--fraction', number> = { '--fraction': fraction };
   const text = formatValue(value);
   return (
     <div className="flex min-w-0 flex-col gap-1 text-kit-ui text-kit-foreground has-[:disabled]:opacity-kit-disabled">
@@ -33,12 +34,22 @@ export function Slider({ label, variant, value, min = 0, max = 100, step = 1, fo
         'relative flex items-center',
         'kit-hover:[&_.halo]:bg-[color:color-mix(in_srgb,var(--kit-foreground)_var(--kit-state-hover),transparent)]',
         'kit-press:[&_.halo]:bg-[color:color-mix(in_srgb,var(--kit-foreground)_var(--kit-state-press),transparent)]',
+        // The ring goes around the thumb, not around the whole row.
+        'has-[:focus-visible]:[&_.thumb]:outline has-[:focus-visible]:[&_.thumb]:outline-2 has-[:focus-visible]:[&_.thumb]:outline-offset-2 has-[:focus-visible]:[&_.thumb]:outline-kit-ring',
       )}>
-        <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-kit-slider-track overflow-hidden rounded-full bg-kit-control-off">
-          <span className="block h-full bg-kit-primary" style={{ width: fraction * 100 + '%' }} />
+        {/* Cut out around the thumb: the surface shows between them, whatever it is, and the thumb stays legible on the filled part. */}
+        <span aria-hidden="true" style={at} className={cn(
+          'pointer-events-none absolute inset-x-0 flex h-kit-slider-track items-center overflow-hidden rounded-full bg-kit-surface-sunken rtl:-scale-x-100',
+          // The browser keeps the thumb inside the track: its centre runs from half a thumb to half a thumb.
+          '[--thumb-at:calc(var(--kit-slider-thumb)_/_2_+_(100%_-_var(--kit-slider-thumb))_*_var(--fraction))]',
+          '[mask-image:radial-gradient(circle_at_var(--thumb-at)_50%,transparent_calc(var(--kit-slider-thumb)_/_2_+_1.5px),black_calc(var(--kit-slider-thumb)_/_2_+_2px))]',
+        )}>
+          <span className="block h-full w-[var(--thumb-at)] bg-kit-primary" />
         </span>
         <span aria-hidden="true" className="pointer-events-none absolute inset-x-2 flex items-center">
           <span className="halo absolute size-8 -translate-x-1/2 rounded-full motion-safe:transition-colors motion-safe:duration-kit-fast rtl:translate-x-1/2"
+            style={{ insetInlineStart: fraction * 100 + '%' }} />
+          <span className="thumb absolute size-kit-slider-thumb -translate-x-1/2 rounded-full rtl:translate-x-1/2"
             style={{ insetInlineStart: fraction * 100 + '%' }} />
         </span>
         <input {...props} type="range" id={field} min={min} max={max} step={step} value={value}
@@ -64,7 +75,7 @@ export function Slider({ label, variant, value, min = 0, max = 100, step = 1, fo
             'motion-safe:[&::-webkit-slider-thumb]:transition-transform motion-safe:[&::-moz-range-thumb]:transition-transform',
             'motion-safe:[&::-webkit-slider-thumb]:duration-kit-fast motion-safe:[&::-moz-range-thumb]:duration-kit-fast',
             'motion-safe:kit-press:[&::-webkit-slider-thumb]:scale-[1.125] motion-safe:kit-press:[&::-moz-range-thumb]:scale-[1.125]',
-            'forced-colors:appearance-auto', KIT_FOCUS, KIT_DISABLED, 'disabled:opacity-100', className,
+            'forced-colors:appearance-auto focus-visible:outline-none', KIT_DISABLED, 'disabled:opacity-100', className,
           )} />
       </div>
       {variant === 'with-bounds' && (

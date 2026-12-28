@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
+import { Search, X } from 'lucide-react';
 import { usePrefersReducedMotion } from '@/components/mascot/reduced-motion';
 import { agentLabel } from '@/lib/agent-display-name-rule';
 import { t } from '@/lib/i18n';
@@ -39,7 +40,9 @@ export function AgentWheel({ agents, variant = 'right-handed', chosen, onChoose,
   const visible = agents.slice(0, LIMIT);
   const selected = agents.find(agent => agent.name === chosen);
   if (selected && !visible.includes(selected)) visible[LIMIT - 1] = selected;
-  const current = Math.min(cursor, visible.length);
+  // The full list only takes a place on the arc when some TIMs have none.
+  const options: (KitAgent | null)[] = agents.length > LIMIT ? [...visible, null] : visible;
+  const current = Math.min(cursor, options.length - 1);
   const show = () => {
     setClosing(false);
     setCursor(Math.max(0, visible.findIndex(agent => agent.name === chosen)));
@@ -86,20 +89,21 @@ export function AgentWheel({ agents, variant = 'right-handed', chosen, onChoose,
   return createPortal(<div {...props} className={cn('fixed bottom-kit-fab-inset z-50 text-kit-foreground', left ? 'left-kit-fab-inset' : 'right-kit-fab-inset', className)}>
     {(open || closing) && <>
       <NativeViewCover />
-      {open && <div aria-hidden="true" className="fixed inset-0" onMouseDown={event => event.preventDefault()} onClick={close} />}
+      {open && <div aria-hidden="true" className="fixed inset-0 bg-kit-scrim/60 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-kit-base"
+        onMouseDown={event => event.preventDefault()} onClick={close} />}
+      {/* A whole disc centred on the button: the corner of the screen cuts it into a quarter. The active option carries the focus. */}
       <div id={id} ref={list} role="listbox" inert={!open} aria-hidden={!open} aria-label={label} aria-activedescendant={id + '-' + current} tabIndex={-1}
-        className={cn('absolute bottom-0 bg-kit-surface-3 shadow-kit-3', KIT_FOCUS,
-          reduced ? 'bottom-full mb-2 grid w-48 rounded-kit-menu p-2' : 'size-[calc(var(--kit-wheel-radius)+2*var(--kit-fab-size))] touch-none',
-          open ? 'motion-safe:animate-in motion-safe:zoom-in motion-safe:duration-kit-slow' : 'motion-safe:animate-out motion-safe:zoom-out motion-safe:duration-kit-fast',
-          left ? 'left-0 origin-bottom-left' : 'right-0 origin-bottom-right',
-          !reduced && (left ? 'rounded-tr-full' : 'rounded-tl-full'))}
+        className={cn('absolute bg-kit-surface-3 shadow-kit-3 focus-visible:outline-none',
+          reduced ? cn('bottom-full mb-2 grid w-48 rounded-kit-menu p-2', left ? 'left-0' : 'right-0')
+            : 'touch-none rounded-full inset-[calc(var(--kit-fab-size)/2-var(--kit-wheel-radius)-52px)]',
+          open ? 'motion-safe:animate-in motion-safe:zoom-in-[.3] motion-safe:duration-kit-slow' : 'motion-safe:animate-out motion-safe:fade-out motion-safe:zoom-out-[.3] motion-safe:duration-kit-fast')}
         onBlur={() => { setOpen(false); setRotation(0); start.current = null; }}
         onKeyDown={event => {
           if (event.altKey || event.metaKey || event.ctrlKey) return;
           const key = event.key;
           if (key === 'Escape') close();
           else if (key === 'Enter' || key === ' ') pick(current);
-          else if (key === 'ArrowDown' || key === 'ArrowUp') setCursor((current + (key === 'ArrowDown' ? 1 : visible.length)) % (visible.length + 1));
+          else if (key === 'ArrowDown' || key === 'ArrowUp') setCursor((current + (key === 'ArrowDown' ? 1 : options.length - 1)) % options.length);
           else if (key.length === 1) {
             const index = visible.findIndex(agent => agentLabel(agent).toLocaleLowerCase().startsWith(key.toLocaleLowerCase()));
             if (index >= 0) setCursor(index);
@@ -119,27 +123,36 @@ export function AgentWheel({ agents, variant = 'right-handed', chosen, onChoose,
           }
         }}
         onPointerUp={() => {
-          if (rotation) setCursor(Math.max(0, Math.min(visible.length, current + Math.sign(rotation))));
+          if (rotation) setCursor(Math.max(0, Math.min(options.length - 1, current + Math.sign(rotation))));
           start.current = null;
           setRotation(0);
         }}
         onPointerCancel={() => { start.current = null; setRotation(0); }}>
-        {[...visible, null].map((agent, index) => {
-          // Keep the full arc for heads. The list shortcut sits inside it, clear of the touch targets.
-          const degrees = visible.length === 1 ? 50 : 95 - SWEEP * index / (visible.length - 1);
+        {options.map((agent, index) => {
+          // From just past the top down to the thumb's side.
+          const degrees = options.length === 1 ? 50 : 95 - SWEEP * index / (options.length - 1);
           const radians = (degrees + rotation) * Math.PI / 180;
-          const position = { '--arc-x': agent ? Math.cos(radians) : 0.27, '--arc-y': agent ? Math.sin(radians) : 0.32 } as CSSProperties;
+          const position = { '--arc-x': (left ? 1 : -1) * Math.cos(radians), '--arc-y': -Math.sin(radians) } as CSSProperties;
           const name = agent ? agentName(agent) : t('kitProduct.allCount', { count: agents.length });
           return <div key={agent?.name ?? id} role="option" id={id + '-' + index} aria-label={name}
             aria-selected={!!agent && chosen === agent.name} title={name} onClick={() => pick(index)}
             style={reduced ? undefined : position}
-            className={cn('flex min-h-kit-touch-target cursor-pointer items-center justify-center rounded-kit-item text-kit-micro kit-hover:bg-kit-control',
-              current === index && 'bg-kit-surface-4', agent && chosen === agent.name && 'font-semibold text-kit-primary-text',
-              reduced ? 'gap-2' : 'absolute w-14 translate-y-1/2 flex-col [bottom:calc(var(--kit-fab-size)+var(--kit-wheel-radius)*var(--arc-y))]',
-              !reduced && (left ? '-translate-x-1/2 [left:calc(var(--kit-fab-size)+var(--kit-wheel-radius)*var(--arc-x))]' : 'translate-x-1/2 [right:calc(var(--kit-fab-size)+var(--kit-wheel-radius)*var(--arc-x))]'),
-              !rotation && 'motion-safe:transition-[left,right,bottom] motion-safe:duration-kit-base')}>
-            {agent && headOf(agent, 36)}
-            <span className="max-w-full truncate">{agent ? agentLabel(agent) : name}</span>
+            className={cn('group flex min-h-kit-touch-target cursor-pointer items-center text-kit-micro text-kit-foreground-2',
+              agent && chosen === agent.name && 'font-[650] text-kit-foreground',
+              reduced ? 'gap-2' : 'absolute -ml-8 -mt-5 w-16 [left:calc(50%+var(--kit-wheel-radius)*var(--arc-x))] [top:calc(50%+var(--kit-wheel-radius)*var(--arc-y))]',
+              !rotation && 'motion-safe:transition-[left,top] motion-safe:duration-kit-base')}>
+            {/* The heads arrive one after the other. */}
+            <span className={cn('flex w-full items-center', reduced ? 'gap-2' : 'flex-col gap-1',
+              open && 'motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-75 motion-safe:fill-mode-backwards motion-safe:duration-kit-base')}
+              style={{ animationDelay: 60 + 40 * index + 'ms' }}>
+              <span className="relative inline-flex shrink-0">
+                {/* A disc behind the head stands for the charter's ring: nothing here has an outline. */}
+                <span aria-hidden="true" className={cn('absolute -inset-1 rounded-full group-hover:bg-kit-control', current === index && 'bg-kit-primary/25 group-hover:bg-kit-primary/25')} />
+                <span className="relative inline-flex">{agent ? headOf(agent, 36)
+                  : <span className="grid size-9 place-items-center rounded-full bg-kit-surface-4 text-kit-foreground"><Search aria-hidden="true" className="size-kit-icon-size" /></span>}</span>
+              </span>
+              <span className="max-w-full truncate">{agent ? agentLabel(agent) : name}</span>
+            </span>
           </div>;
         })}
       </div>
@@ -148,8 +161,9 @@ export function AgentWheel({ agents, variant = 'right-handed', chosen, onChoose,
       aria-keyshortcuts={shortcut ? 'Alt+' + shortcut : undefined}
       onMouseDown={event => event.preventDefault()} onClick={open ? close : show}
       className={cn('relative flex size-kit-fab-size items-center justify-center rounded-full shadow-kit-2 [--kit-fill:var(--kit-surface-3)]', KIT_FILL, KIT_FOCUS, KIT_PRESS)}>
-      {agents.slice(0, 2).map(agent => <span key={agent.name} className="inline-flex [&+span]:-ml-2">{headOf(agent, 24)}</span>)}
-      {!!waiting && <span className="absolute right-0 top-0 min-w-kit-badge-size rounded-full bg-kit-primary text-kit-micro tabular-nums text-kit-primary-foreground">{waiting}</span>}
+      {open ? <X aria-hidden="true" className="size-5" />
+        : agents.slice(0, 2).map(agent => <span key={agent.name} className="inline-flex [&+span]:-ml-2">{headOf(agent, 24)}</span>)}
+      {!open && !!waiting && <span className="absolute right-0.5 top-0.5 grid h-kit-badge-size min-w-kit-badge-size place-items-center rounded-kit-chip bg-kit-warning px-1 text-kit-micro font-[650] tabular-nums text-kit-primary-foreground">{waiting}</span>}
     </button>
   </div>, document.body);
 }

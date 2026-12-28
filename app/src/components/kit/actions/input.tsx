@@ -17,9 +17,9 @@ export function Input({ label, help, error, icon, end, loading, id, type = 'text
   const generated = useId();
   const field = id ?? generated;
   return (
-    <InputField id={field} label={label} help={help} error={error} required={props.required}>
+    <InputField id={field} label={label} help={help} error={error} marked required={props.required}>
       <div className="relative flex min-w-0 items-center">
-        {icon && <span aria-hidden="true" className="pointer-events-none absolute start-4 text-kit-muted-foreground [&_svg]:size-kit-icon-size">{icon}</span>}
+        {icon && <span aria-hidden="true" className="pointer-events-none absolute start-4 text-kit-muted-foreground [&_svg]:size-kit-icon-size [&_svg]:stroke-[1.75]">{icon}</span>}
         <input {...props} id={field} type={type}
           aria-invalid={error ? true : props['aria-invalid']}
           aria-describedby={description(field, { help, error }, props['aria-describedby'])}
@@ -36,7 +36,7 @@ export function Input({ label, help, error, icon, end, loading, id, type = 'text
             input.setRangeText('', 0, input.value.length);
             input.dispatchEvent(new Event('input', { bubbles: true }));
           }} />
-        {error ? <CircleAlert aria-hidden="true" className="pointer-events-none absolute end-4 size-kit-icon-size text-kit-destructive" /> :
+        {error ? <CircleAlert aria-hidden="true" strokeWidth={1.75} className="pointer-events-none absolute end-4 size-kit-icon-size text-kit-destructive" /> :
           loading ? <span role="status" className="pointer-events-none absolute end-4 max-w-[38%] truncate text-kit-micro text-kit-muted-foreground">{t('kitActions.searching')}</span> :
             end && <span className="absolute end-1">{end}</span>}
       </div>

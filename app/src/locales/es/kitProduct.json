@@ -66,6 +66,16 @@
     "roots": "Raíces",
     "twigs": "Ramitas",
     "lanes": "Carriles",
-    "graphStyle": "Estilo del grafo"
+    "graphStyle": "Estilo del grafo",
+    "waitingForYou": "Te esperan",
+    "yourTims": "Tus TIM",
+    "othersLabel": "Otros",
+    "refresh": "Actualizar",
+    "blockedBy": "Bloqueado: {cause}",
+    "busiest": "El más cargado: {name}",
+    "measured": "{count, plural, one {# proveedor medido} other {# proveedores medidos}}",
+    "pending": "{count} pendientes",
+    "passAt": "pasada de las {time}",
+    "vault": "{count, plural, one {Bóveda · # nota} other {Bóveda · # notas}}"
   }
 }

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { t } from '@/lib/i18n';
 import { cn } from '../cn';
+import { KIT_FILL } from '../states';
 import { ListRow } from './list-row';
 import { StatePanel } from './state-panel';
 
@@ -13,6 +14,8 @@ export interface FeedNotification {
   detail?: string;
   time: string;
   head?: ReactNode;
+  /** A small secondary Button under the text, when one gesture settles it. */
+  action?: ReactNode;
   unread: boolean;
   state?: 'waiting' | 'blocked';
   answered?: boolean;
@@ -46,12 +49,17 @@ export function NotificationFeed({ items, onOpen, onMarkRead, emptyAction, class
         {additions.map(item => <p key={item.id}>{item.title}</p>)}
       </div>
       {rows.length ? (
-        <ul aria-label={t('kitDisplay.notifications')}>
+        <ul aria-label={t('kitDisplay.notifications')} className="flex flex-col gap-0.5">
           {rows.map(item => (
-            <li key={item.id}>
+            // The fill covers the row and its action: they are one notification.
+            <li key={item.id} className={cn('rounded-kit-item [--kit-fill:transparent]', KIT_FILL)}>
               <ListRow title={item.title} head={item.head} subtitle={item.detail} time={item.time}
-                variant={item.unread ? 'unread' : 'default'} read={!item.unread}
+                variant={item.unread ? 'unread' : 'default'} unreadColumn="start" read={!item.unread}
+                // Title and detail are the message: they wrap rather than being cut.
+                className="items-start bg-transparent py-3 kit-hover:bg-transparent kit-press:bg-transparent [&_[data-secondary]]:whitespace-normal [&_[data-title]]:whitespace-normal"
                 onClick={() => onOpen(item.id)} onSwipe={item.unread ? () => onMarkRead(item.id) : undefined} />
+              {/* Under the text: past the padding, the dot's column and the head. */}
+              {item.action && <div className="-mt-1 flex flex-wrap gap-2 pb-3 pe-3 ps-[calc(var(--kit-dot-size)+4.25rem)]">{item.action}</div>}
             </li>
           ))}
         </ul>

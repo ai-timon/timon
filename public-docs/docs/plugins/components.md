@@ -152,24 +152,24 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | --- | --- |
 | `Button` | `variant`, `size` (`sm`, `md`, `lg`), `icon`, `loading` |
 | `IconButton` | `aria-label`, `icon`, `tooltip={(trigger, name) => …}` |
-| `Input`, `Textarea` | `label`, `help`, `error`; `Textarea variant="with-counter" limit` |
-| `Select` | `label`, `value`, `options`, `onValueChange`, `sheet={(content, close) => <Sheet …>}` for phones |
-| `PillTabs` | `aria-label`, `value`, `options`, `onValueChange` |
+| `Input`, `Textarea` | `label`, `help`, `error`; `Textarea variant="with-counter" limit`, `note` for a few words facing the counter |
+| `Select` | `label`, `value`, `options` (with an `icon` if useful), `onValueChange`, `placeholder`, `sheet={(content, close) => <Sheet …>}` for phones; `size="sm"` and no label in a `SettingsRow` |
+| `PillTabs` | `aria-label`, `value`, `options` (with an `icon` if useful), `onValueChange`, `size` (`md`, `sm`, `xs` in a `SettingsRow`) |
 | `Switch` | `checked`, `onCheckedChange`, `label` |
 | `Checkbox`, `Radio` | `label`; `checked` (or `'mixed'`) / `options`, `onValueChange` |
 | `Slider` | `label`, `value`, `onValueChange`, `formatValue` |
-| `SearchTrigger` | `onOpen`; `globalShortcut={false}` if your screen already has one |
+| `SearchTrigger` | `onOpen`; `label` when it does not look through everything; `globalShortcut={false}` if your screen already has one |
 | `StatusDot`, `StatusPill` | `state`: `working`, `waiting`, `done`, `blocked`, `idle` |
 | `Tag` | `family` (colour), `label`; `variant="clickable"` or `"removable"` |
 | `Count`, `Kbd` | `value` / children |
 | `Avatar` | `name`, `src`; `decorative` beside the written name |
-| `Progress` | `label`, `value`, `variant` |
+| `Progress` | `label`, `value`, `variant`; `detail` under the bar, `valueText` for a figure other than a percentage |
 | `Skeleton` | `variant` (`line`, `block`, `avatar`, `pill`) |
-| `StatePanel` | `variant`, then `title`, `description`, its action or `onRetry` and `cause` |
-| `Table` | `label`, `columns`, `rows`, `sort`, `onSort`; `variant="selectable"` adds `selected`, `onSelectionChange`, `checkbox` |
+| `StatePanel` | `variant`, then `title`, `description`, its action (`actionLabel`, `actionIcon`, `onAction`) or `onRetry` and `cause` |
+| `Table` | `label`, `columns` (`numeric`, `sortable`, `muted`), `rows`, `sort`, `onSort`; `variant="selectable"` adds `selected`, `onSelectionChange`, `checkbox` |
 | `ListRow` | `title`, `head`, `subtitle`, `time`, `status`, `onClick` or `href` |
 | `SettingsRow` | `title`, `description`, `variant`, `control={(props) => …}` |
-| `NotificationFeed` | `items`, `onOpen`, `onMarkRead` |
+| `NotificationFeed` | `items` (each may carry an `action`, a small button under its text), `onOpen`, `onMarkRead` |
 | `Dialog` | `open`, `onOpenChange`, `title`, `action`, `onAction(formData)` |
 | `Sheet`, `Drawer` | `open`, `onOpenChange`, `title`, `actions` |
 | `Popover` | `trigger`, `title` |
@@ -194,13 +194,13 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | `PermissionCard` | `name`, `command`, `effect`, `seconds`, `onDecide` |
 | `PlanCard` | `title`, `groups`, `onLaunch` |
 | `ElicitationCard` | `title`, `variant` (`options` or `form`), `onSubmit` |
-| `AgentHead`, `AgentTab` | `name`, `state`, `variant` / `agent`, `selected` |
-| `AgentWheel`, `HomeAgents` | `agents`, `onChoose`, `onShowAll` |
-| `WorkspaceDetails` | `task` (or `null`), `members`, `files`, `onClose` |
+| `AgentHead`, `AgentTab` | `name`, `state`, `variant`, or `look` for a mascot drawn by Timon / `agent`, `selected`, `duration`, `waiting` |
+| `AgentWheel`, `HomeAgents` | `agents`, `onChoose`, `onShowAll`; `waiting` lists on the home who needs the user |
+| `WorkspaceDetails` | `task` (or `null`), `members`, `files`, `onSeeAll`, `onClose`; `variant="sheet"` inside a `Sheet` |
 | `KanbanColumn`, `KanbanCard` | `name`, `dot`, `count` / `title`, `kind`, `agent`, `state`, `actions` |
-| `QuotaRings`, `QuotaPanel` | `providers` (`name`, `mark`, `fiveHours`, `sevenDays`) |
-| `HorizonScene`, `ScenePlaque` | `variant`, `agents`, `greeting` / children, `state` or `figure` |
-| `BrainPage` | `notes`, `now`, `rules`, `dreams`, `onDecision`, `onOpenNote`, `renderSheet` |
+| `QuotaRings`, `QuotaPanel` | `providers` (`name`, `mark`, `fiveHours`, `sevenDays`, `history`, `note`) / `variant`, `onRefresh` |
+| `HorizonScene`, `ScenePlaque` | `variant`, `agents`, `greeting` or `heading` / children, `dot`, `state` or `figure` |
+| `BrainPage` | `notes`, `now`, `rules`, `dreams`, `mapStyle`, `onDecision`, `onOpenNote`, `renderSheet` |
 
 ## Rules that hold everywhere
 

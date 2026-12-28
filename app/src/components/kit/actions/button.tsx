@@ -25,7 +25,7 @@ const button = cva(
         secondary: [KIT_FILL, KIT_PRESS, '[--kit-fill:var(--kit-control)] text-kit-foreground'],
         ghost: [KIT_FILL, KIT_PRESS, '[--kit-fill:transparent] text-kit-foreground-2 kit-hover:text-kit-foreground'],
         danger: [KIT_FILL, KIT_PRESS, '[--kit-fill:var(--kit-destructive)] text-kit-primary-foreground'],
-        link: 'text-kit-primary-text underline-offset-4 kit-hover:underline kit-press:underline forced-colors:border-0',
+        link: 'text-kit-primary-text underline-offset-[3px] kit-hover:underline kit-press:underline forced-colors:border-0',
       },
       size: {
         // The target of a small button grows around it, the button does not.
@@ -34,7 +34,7 @@ const button = cva(
         lg: 'h-kit-button-height-lg px-5',
       },
     },
-    compoundVariants: [{ variant: 'link', className: 'h-auto px-0 kit-coarse:min-h-0' }],
+    compoundVariants: [{ variant: 'link', className: 'h-auto rounded-kit-inline px-0 kit-coarse:min-h-0' }],
     defaultVariants: { variant: 'secondary', size: 'md' },
   },
 );
@@ -65,10 +65,10 @@ export function Button({ variant, size, icon, loading = false, className, childr
     <button {...props} type={type} aria-busy={loading || undefined} onClick={click} className={buttonClass({ variant, size, className: cn(loading && 'cursor-progress', className) })}>
       {/* Faded, not hidden: a hidden label would take the button's name with it. */}
       <span className={cn('inline-flex min-w-0 items-center gap-2', loading && 'opacity-0')}>
-        {icon ? <span aria-hidden="true" className={cn('inline-flex shrink-0', size === 'sm' ? '[&_svg]:size-kit-icon-size-sm' : '[&_svg]:size-kit-icon-size')}>{icon}</span> : null}
+        {icon ? <span aria-hidden="true" className={cn('inline-flex shrink-0 [&_svg]:stroke-[1.75]', size === 'sm' ? '[&_svg]:size-kit-icon-size-sm' : '[&_svg]:size-kit-icon-size')}>{icon}</span> : null}
         <span className="truncate">{children}</span>
       </span>
-      {loading ? <span className="absolute inset-0 flex items-center justify-center"><Spinner /></span> : null}
+      {loading ? <span className="absolute inset-0 flex items-center justify-center"><Spinner className="size-[18px]" /></span> : null}
     </button>
   );
 }

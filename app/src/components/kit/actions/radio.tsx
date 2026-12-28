@@ -21,7 +21,7 @@ export function Radio({ id, name, label, help, error, options, value, defaultVal
       aria-invalid={error ? true : props['aria-invalid']}
       aria-describedby={description(group, { help, error }, props['aria-describedby'])}
       className={cn('min-w-0 text-kit-foreground', className)}>
-      <legend className="mb-3 text-kit-ui font-semibold">{label}</legend>
+      <legend className="mb-1 text-kit-ui font-semibold">{label}</legend>
       <div className="flex flex-col gap-3">
         {options.map((option, index) => {
           const field = group + '-' + index;

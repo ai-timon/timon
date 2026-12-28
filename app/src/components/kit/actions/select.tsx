@@ -17,17 +17,25 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
-export interface SelectProps extends FieldCopy, Omit<ComponentProps<'button'>, 'children' | 'type' | 'value' | 'onChange'> {
+export interface SelectProps extends Omit<FieldCopy, 'label'>, Omit<ComponentProps<'button'>, 'children' | 'type' | 'value' | 'onChange'> {
+  /** Omit when a SettingsRow names the field through `aria-labelledby`. */
+  label?: ReactNode;
+  /** `sm`: as wide as its value, at the end of a SettingsRow. */
+  size?: 'md' | 'sm';
   value: string;
   options: readonly SelectOption[];
   onValueChange: (value: string) => void;
+  /** Shown faintly while no option matches the value. */
+  placeholder?: string;
   /** Render the overlay family's Sheet on a phone. */
   sheet?: (content: ReactElement, close: () => void) => ReactElement;
 }
 
 const SEARCH_THRESHOLD = 10;
+/** An icon, or a colour dot: `<span className="size-2 rounded-full" />`. */
+const iconClass = 'flex shrink-0 [&_svg]:size-kit-icon-size [&_svg]:stroke-[1.75]';
 
-export function Select({ label, options, value, onValueChange, help, error, id, className, sheet,
+export function Select({ label, size = 'md', options, value, onValueChange, placeholder, help, error, id, className, sheet,
   onKeyDown, onClick, onBlur, name, ...props }: SelectProps): ReactElement {
   const generated = useId();
   const field = id ?? generated;
@@ -43,6 +51,7 @@ export function Select({ label, options, value, onValueChange, help, error, id, 
   const expanded = open && !disabled;
   const searchable = phone && options.length > SEARCH_THRESHOLD;
   const activeId = expanded && visible[active] ? list + '-' + active : undefined;
+  const labelledBy = props['aria-labelledby'] ?? (label != null ? field + '-label' : undefined);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -65,19 +74,19 @@ export function Select({ label, options, value, onValueChange, help, error, id, 
 
   const content = expanded && (
     <SelectList phone={phone} inSheet={phone && !!sheet} anchor={anchor} activeId={activeId} onDismiss={close}>
-      <div role="listbox" id={list} aria-labelledby={field + '-label'} className="min-h-0 overflow-y-auto p-1">
+      <div role="listbox" id={list} aria-label={props['aria-label']} aria-labelledby={labelledBy} className="flex min-h-0 flex-col gap-0.5 overflow-y-auto p-1">
         {visible.map((option, index) => (
           <div key={option.value} id={list + '-' + index} role="option" aria-selected={value === option.value}
             aria-disabled={option.disabled} onPointerMove={(event) => { if (event.pointerType !== 'touch') setActive(index); }}
             onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}
             className={cn(
-              'flex h-kit-control-height items-center gap-2 rounded-kit-item px-3 text-kit-ui kit-coarse:min-h-kit-touch-target max-sm:min-h-kit-touch-target',
+              'flex h-kit-control-height shrink-0 items-center gap-2 rounded-kit-item px-3 text-kit-ui kit-coarse:min-h-kit-touch-target max-sm:min-h-kit-touch-target',
               option.disabled ? 'cursor-not-allowed opacity-kit-disabled' : 'cursor-pointer',
-              active === index ? 'bg-kit-surface-4 text-kit-foreground' : 'text-kit-foreground-2',
+              active === index ? 'bg-kit-surface-4 text-kit-foreground' : value === option.value ? 'text-kit-foreground' : 'text-kit-foreground-2',
             )}>
-            {option.icon && <span aria-hidden="true" className="[&_svg]:size-kit-icon-size">{option.icon}</span>}
+            {option.icon && <span aria-hidden="true" className={iconClass}>{option.icon}</span>}
             <span className="truncate">{option.label}</span>
-            {value === option.value && <Check aria-hidden="true" className="ms-auto size-kit-icon-size shrink-0" />}
+            {value === option.value && <Check aria-hidden="true" strokeWidth={1.75} className="ms-auto size-kit-icon-size shrink-0" />}
           </div>
         ))}
       </div>
@@ -118,16 +127,16 @@ export function Select({ label, options, value, onValueChange, help, error, id, 
       }}>
         <button {...props} type="button" id={field} role="combobox" aria-haspopup="listbox"
           aria-expanded={expanded} aria-controls={expanded ? list : undefined} aria-activedescendant={activeId}
-          aria-labelledby={props['aria-labelledby'] ?? field + '-label'}
+          aria-labelledby={labelledBy}
           aria-invalid={error ? true : props['aria-invalid']}
           aria-describedby={description(field, { help, error }, props['aria-describedby'])}
           onKeyDown={onKeyDown}
           onBlur={(event) => { onBlur?.(event); if (!phone) close(); }}
           onClick={(event) => { onClick?.(event); if (!event.defaultPrevented) expanded ? close() : show(); }}
-          className={cn(fieldClass(error), 'flex items-center gap-2 text-start', className)}>
-          {current?.icon && <span aria-hidden="true" className="[&_svg]:size-kit-icon-size">{current.icon}</span>}
-          <span className="truncate">{current?.label}</span>
-          <ChevronDown aria-hidden="true" className={cn('ms-auto size-kit-icon-size-sm shrink-0 text-kit-muted-foreground motion-safe:transition-transform motion-safe:duration-kit-fast', expanded && 'rotate-180')} />
+          className={cn(fieldClass(error), 'flex items-center gap-2 text-start', size === 'sm' && 'h-kit-button-height-sm w-auto max-w-full pe-2.5 ps-3', className)}>
+          {current?.icon && <span aria-hidden="true" className={iconClass}>{current.icon}</span>}
+          {current ? <span className="truncate">{current.label}</span> : <span className="truncate text-kit-faint-foreground">{placeholder}</span>}
+          <ChevronDown aria-hidden="true" strokeWidth={1.75} className={cn('ms-auto size-kit-icon-size-sm shrink-0 text-kit-muted-foreground motion-safe:transition-transform motion-safe:duration-kit-fast', expanded && 'rotate-180')} />
         </button>
         {name && <input type="hidden" name={name} form={props.form} value={value} disabled={disabled} />}
         {content && createPortal(<>

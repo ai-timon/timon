@@ -66,6 +66,16 @@
     "roots": "뿌리",
     "twigs": "잔가지",
     "lanes": "레인",
-    "graphStyle": "그래프 스타일"
+    "graphStyle": "그래프 스타일",
+    "waitingForYou": "내 응답 대기 중",
+    "yourTims": "내 TIM",
+    "othersLabel": "기타",
+    "refresh": "새로 고침",
+    "blockedBy": "차단됨: {cause}",
+    "busiest": "사용량이 가장 많음: {name}",
+    "measured": "제공업체 {count}개 측정됨",
+    "pending": "{count}개 대기 중",
+    "passAt": "야간 작업 {time}",
+    "vault": "보관함 · 노트 {count}개"
   }
 }

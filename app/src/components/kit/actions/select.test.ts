@@ -37,6 +37,18 @@ test('arrows can reach disabled options, but only enabled choices commit', async
   await page.unmount();
 });
 
+test('without a label, the field and its list take the name of the row, and an unknown value shows the placeholder', async () => {
+  const page = await mount(h('div', null, h('span', { id: 'row' }, 'Default model'),
+    h(Select, { 'aria-labelledby': 'row', size: 'sm', value: '', placeholder: 'Choose a model', options, onValueChange: () => {} })));
+  const field = page.get('[role=combobox]');
+  assert.equal(page.document.querySelector('label'), null);
+  assert.equal(field.getAttribute('aria-labelledby'), 'row');
+  assert.equal(field.textContent, 'Choose a model');
+  await page.click(field);
+  assert.equal(page.get('[role=listbox]').getAttribute('aria-labelledby'), 'row');
+  await page.unmount();
+});
+
 test('Escape and Tab abandon the highlighted choice', async () => {
   const page = await mount(h(Select, { label: 'Fruit', value: 'apple', options, onValueChange: () => assert.fail() }));
   const field = page.get('button');
