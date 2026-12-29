@@ -48,7 +48,7 @@ const dryClaude = (): void => noteBackendRateLimit('claude', {
 beforeEach(() => { for (const backend of backendNames()) clearBackendCooldown(backend); });
 
 test('the default is on, and a full rewrite that omits the switch keeps it', () => {
-  assert.equal(getAgent(LOOSE)!.auto_fallback, true);
+  assert.ok(!('auto_fallback' in getAgent(LOOSE)!), 'never set: not answered, read as on');
   assert.equal(getAgent(PINNED)!.auto_fallback, false);
   assert.equal(listAgents().find((a) => a.name === PINNED)!.auto_fallback, false);
   agent(PINNED);

@@ -212,7 +212,7 @@ function autoFallbackRefusal(value: unknown): ReturnType<typeof apiError> | null
   return apiError('agent_update_refused', AUTO_FALLBACK_REFUSAL, { detail: AUTO_FALLBACK_REFUSAL });
 }
 
-const ICON_URL_REFUSAL ='icon_url must be a picture served by Timon (/api/uploads/…); upload it with PUT /api/agents/:name/avatar';
+const ICON_URL_REFUSAL = 'icon_url must be a picture served by Timon (/api/uploads/…); upload it with PUT /api/agents/:name/avatar';
 
 /** One literal code per import failure: the locale guard reads each one, and the values predate `apiError`. */
 function skillImportErrorBody(err: SkillImportError): ReturnType<typeof apiError> {

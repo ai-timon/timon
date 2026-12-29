@@ -63,13 +63,27 @@ test('a value that is not a boolean is refused by both routes', async () => {
   assert.equal(stored(), undefined);
 });
 
-test('the PATCH turns it off and on; the sheet reads it back', async () => {
-  assert.equal((await call('GET', `/api/agents/${AGENT}`)).json.auto_fallback, true, 'on by default');
+/** What the sheet and the list answer for the agent, `absent` when the key is not there. */
+async function answered(): Promise<unknown[]> {
+  const sheet = (await call('GET', `/api/agents/${AGENT}`)).json;
+  const list = (await call('GET', '/api/agents')).json.agents as Record<string, unknown>[];
+  const row = list.find((agent) => agent.name === AGENT);
+  assert.ok(row, 'the agent is listed');
+  return [sheet, row].map((agent) => 'auto_fallback' in agent ? agent.auto_fallback : 'absent');
+}
+
+test('an agent that never set it answers without the field', async () => {
+  assert.equal(stored(), undefined);
+  assert.deepEqual(await answered(), ['absent', 'absent']);
+});
+
+test('the PATCH turns it off and on; the sheet and the list read it back', async () => {
   assert.equal((await patch(false)).status, 200);
   assert.equal(stored(), false);
-  assert.equal((await call('GET', `/api/agents/${AGENT}`)).json.auto_fallback, false);
+  assert.deepEqual(await answered(), [false, false]);
   assert.equal((await patch(true)).status, 200);
   assert.equal(stored(), true);
+  assert.deepEqual(await answered(), [true, true]);
 });
 
 test('the CLI and the MCP tool carry the switch', async () => {
