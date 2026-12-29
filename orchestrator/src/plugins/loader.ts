@@ -45,6 +45,7 @@ import { PLUGINS_DIR } from '../paths.js';
 import type { Assert } from '../type-equality.js';
 import { covers, fixedComposition, licenseCurrentlyValid, licenseState, withCompositionWrite } from '../license/index.js';
 import { BundleRegistry } from './bundles.js';
+import { boundPluginPackage } from './package-binding.js';
 import { CoverRegistry } from './covers.js';
 import { dictationHostProblem, forbiddenInject, readManifest, type ManifestErrorCode, type PluginManifest } from './manifest.js';
 import { parseTeamDocument, type TeamDocument } from './team-document.js';
@@ -146,7 +147,7 @@ type PluginModule = {
   apply?: (ctx: PluginContext, config: Record<string, unknown>) => void | Promise<void>;
 };
 
-type Discovered = ({
+export type Discovered = ({
   pkg: string;
   dir: string;
   version: string;
@@ -185,6 +186,45 @@ export function installedPackages(root: string = PLUGINS_DIR): string[] {
   }
 }
 
+/** The id a package folder declares, `null` when it has no readable manifest. */
+export function declaredPluginId(dir: string): string | null {
+  try {
+    const res = readManifest(readJson(join(dir, 'package.json')));
+    return res.ok ? res.manifest.id : null;
+  } catch { return null; }
+}
+
+/** Installed packages other than `except` whose manifest declares `id`. */
+export function otherClaimants(root: string, id: string, except: string): string[] {
+  return installedPackages(root).filter((pkg) => pkg !== except && declaredPluginId(join(root, 'node_modules', pkg)) === id);
+}
+
+/** Which package is on record for an id (`package-binding.ts`), `null` when none is. */
+export type PluginHolder = (id: string) => string | null;
+
+const recordedHolder: PluginHolder = (id) => boundPluginPackage(id)?.pkg ?? null;
+
+/**
+ * Installed packages, the one on record for its id first. Two packages claiming
+ * one id never settle it on their npm names: the one that holds what was granted
+ * keeps it until it leaves. The record is read only when two of them meet.
+ */
+function holdersFirst(root: string, packages: string[], holderOf: PluginHolder): string[] {
+  const claims = new Map<string, string[]>();
+  for (const pkg of packages) {
+    const id = declaredPluginId(join(root, 'node_modules', pkg));
+    if (id !== null) claims.set(id, [...(claims.get(id) ?? []), pkg]);
+  }
+  const holders = new Set<string>();
+  for (const [id, claimants] of claims) {
+    if (claimants.length < 2) continue;
+    const held = holderOf(id);
+    if (held !== null && claimants.includes(held)) holders.add(held);
+  }
+  if (holders.size === 0) return packages;
+  return [...packages.filter((p) => holders.has(p)), ...packages.filter((p) => !holders.has(p))];
+}
+
 /**
  * Reads installed packages and validates their manifests without importing a
  * line of their code. This is P.1's requirement: a manifest must never be
@@ -195,14 +235,19 @@ export function installedPackages(root: string = PLUGINS_DIR): string[] {
  *
  * Built-in plugins are read FIRST, so their ids win: a user who also
  * installed one under `~/.timon/plugins/` sees that copy refused as a
- * duplicate, with the way to remove it.
+ * duplicate, with the way to remove it. Between two installed packages, the one
+ * on record for the id wins (`holdersFirst`).
  */
-export function discoverPlugins(root: string = PLUGINS_DIR, builtins: readonly ResolvedBuiltin[] = []): Discovered[] {
+export function discoverPlugins(
+  root: string = PLUGINS_DIR,
+  builtins: readonly ResolvedBuiltin[] = [],
+  holderOf: PluginHolder = recordedHolder,
+): Discovered[] {
   const out: Discovered[] = [];
   const seen = new Map<string, { pkg: string; builtin: boolean }>();
   const sources = [
     ...builtins.map((b) => ({ pkg: b.pkg, dir: b.dir, builtin: b.trust, offByDefault: b.enabledByDefault === false })),
-    ...installedPackages(root).map((pkg) => ({ pkg, dir: join(root, 'node_modules', pkg), builtin: undefined, offByDefault: false })),
+    ...holdersFirst(root, installedPackages(root), holderOf).map((pkg) => ({ pkg, dir: join(root, 'node_modules', pkg), builtin: undefined, offByDefault: false })),
   ];
   for (const { pkg, dir, builtin, offByDefault } of sources) {
     const file = join(dir, 'package.json');
@@ -230,7 +275,7 @@ export function discoverPlugins(root: string = PLUGINS_DIR, builtins: readonly R
     if (previous) {
       const message = previous.builtin
         ? `\`${res.manifest.id}\` is built into Timon, which runs its own copy — this one is ignored and can be removed with \`timon plugin remove ${pkg}\``
-        : `id \`${res.manifest.id}\` is already claimed by \`${previous.pkg}\` — two plugins cannot share an id (storage, routes, and data directory depend on it)`;
+        : `id \`${res.manifest.id}\` is already claimed by \`${previous.pkg}\` — two plugins cannot share an id (storage, routes, and data directory depend on it). Remove one of the two (\`timon plugin remove ${pkg}\` drops this one)`;
       out.push({ pkg, dir, version, refusal: { code: 'duplicate-id', message }, builtin });
       continue;
     }

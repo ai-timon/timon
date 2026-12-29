@@ -77,7 +77,7 @@ test('--restart-missions is sent, and stderr says how many were restarted', asyn
 });
 
 test('with a prompt, the full upsert carries the same field', async () => {
-  const r = await run([...UPDATE, '--restart-missions'], { _killed: 0, _deferred: 0, _restart_pending: 0 }, 'You are a.\n');
+  const r = await run([...UPDATE, '--restart-missions', '--prompt-stdin'], { _killed: 0, _deferred: 0, _restart_pending: 0 }, 'You are a.\n');
   assert.equal(r.code, 0, r.stderr);
   const post = r.seen.find((s) => s.method === 'POST');
   assert.equal((JSON.parse(post!.body) as { restart_missions?: boolean }).restart_missions, true);

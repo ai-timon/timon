@@ -27,7 +27,7 @@ import { UpdateStore } from './marketplace/update-store.js';
 import { markBuiltinRemoved, presentBuiltins } from './removed-builtins.js';
 import { builtinNamed } from './builtin-names.js';
 import { readJson, writeJson, type Json } from './config-json.js';
-import { discoverPlugins, engineRefusal, formerModuleSettings, hasHostHalf, installedPackages, isPureTeamPack } from './loader.js';
+import { declaredPluginId, discoverPlugins, engineRefusal, formerModuleSettings, hasHostHalf, installedPackages, isPureTeamPack, otherClaimants } from './loader.js';
 import { readManifest, type PluginManifest, type PluginPermission } from './manifest.js';
 import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed, type PluginPublicKey } from './pubkey.js';
 import { verifyPluginDirectory } from './signature.js';
@@ -270,6 +270,12 @@ export type InstallOptions = {
   /** Removes the plugin shipped with Timon under this id, even when an installed copy bears the same name. */
   shipped?: boolean;
   /**
+   * The installed package, under the same id as the incoming one, that a person
+   * agreed to replace: it is uninstalled once the incoming one has landed.
+   * Without it, `addPlugin` refuses to put two packages under one id.
+   */
+  replaces?: string;
+  /**
    * The Node the daemon runs plugins on. This process's own by default — the
    * daemon's when the gallery installs. The CLI runs on another Node and
    * passes the daemon's (TODO #763).
@@ -296,6 +302,19 @@ export class PluginAlreadyInstalledError extends Error {
   constructor(readonly pkg: string, readonly version: string) {
     super(`${pkg}@${version} is already installed — remove it first (timon plugin remove ${pkg}) to install the same release again`);
     this.name = 'PluginAlreadyInstalledError';
+  }
+}
+
+/**
+ * Another installed package declares the id of the incoming one. Which of the
+ * two keeps it is never left to the loader, and nothing is withdrawn from the
+ * installed one without a person saying so.
+ */
+export class PluginIdTakenError extends Error {
+  constructor(readonly id: string, readonly pkg: string, readonly holder: string) {
+    super(`\`${holder}\` is installed under the id \`${id}\`: two plugins cannot share an id, so \`${pkg}\` was not installed. `
+      + `Remove the installed one first (timon plugin remove ${holder}), or replace it from the app. What it was granted does not carry over.`);
+    this.name = 'PluginIdTakenError';
   }
 }
 
@@ -438,9 +457,40 @@ async function addPluginAdmitted(
   // necessarily contain the npm name (`./examples/plugin-widget` ≠ `@timon-ai/plugin-widget`)
   // — it is then read from the `package.json` of the named folder, or of the archive.
   const named = packageNameOf(localSpecDir(spec)) ?? archive?.name ?? null;
-  const d = found[0]
+  let d = found[0]
     ?? discoverPlugins(root).find((x) => (named ? x.pkg === named : spec.includes(x.pkg)));
   if (!d) throw new Error(`installed, but no new package detected in ${root} — check \`${spec}\``);
+
+  const id = declaredPluginId(d.dir);
+  const others = id === null ? [] : otherClaimants(root, id, d.pkg);
+  const replaced = others.find((p) => p === opts.replaces);
+  // An update of a package already there brings no new claim on the id.
+  if (id !== null && others.length > 0 && (added.includes(d.pkg) || replaced)) {
+    const incoming: string = d.pkg;
+    const uninstall = (pkg: string) => run(['uninstall', '--prefix', root, '--no-audit', '--no-fund', pkg], root);
+    const withdraw = async () => { if (added.includes(incoming)) await uninstall(incoming); };
+    const unconfirmed = others.filter((p) => p !== opts.replaces);
+    if (unconfirmed.length > 0) {
+      await withdraw();
+      const onRecord = boundPluginPackages().get(id)?.pkg;
+      throw new PluginIdTakenError(id, incoming, unconfirmed.find((p) => p === onRecord) ?? unconfirmed[0]!);
+    }
+    // Read as if it already held the id. Nothing leaves for a package the daemon would not run.
+    const read = discoverPlugins(root, [], () => incoming).find((x) => x.pkg === incoming)!;
+    const verdict = signatureOf(read.dir, keys);
+    const tampered = !verdict.ok && verdict.code === 'tampered';
+    const unfit = 'refusal' in read || tampered ? null : engineRefusal(read, runtime);
+    if ('refusal' in read || tampered || (unfit && enforced)) {
+      await withdraw();
+      if (unfit) throw new PluginEngineError(unfit);
+      const refused = 'refusal' in read
+        ? { id: read.pkg, manifest: null, refused: `skipped:${read.refusal.code}`, message: read.refusal.message }
+        : { id, manifest: read.manifest, refused: 'skipped:tampered', message: verdict.ok ? null : verdict.message };
+      return { pkg: read.pkg, version: read.version, ...refused, children: [], signature: verdict, updatesUnsigned: false };
+    }
+    await uninstall(replaced!);
+    d = read;
+  }
 
   if ('refusal' in d) {
     return { pkg: d.pkg, id: d.pkg, version: d.version, manifest: null, refused: `skipped:${d.refusal.code}`, message: d.refusal.message, children: [], signature: signatureOf(d.dir, keys), updatesUnsigned: false };

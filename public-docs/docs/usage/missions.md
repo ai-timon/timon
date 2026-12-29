@@ -288,6 +288,8 @@ Once the agent has answered, you can send a follow-up immediately. For backends 
 
 Each accepted steer returns how it landed: `method: "live"` when the agent reads the instruction inside the turn, `method: "restart"` when the turn was stopped and the instruction opened the next one. An agent can only steer missions of the account it works for; any other mission does not exist as far as it is concerned.
 
+An agent in a team is also held to its team: it can read, write to, steer, stop or change its own missions, those of the agents of its team, of the agent that launched it and of the agent it reports to. Any other mission answers `mission_not_found`, even one it launched itself. This does not limit you, nor an agent that is in no team.
+
 ## Copying and replying to a message
 
 Hover a message to show its buttons; each one says what it does when you point at it. Under an agent's message:

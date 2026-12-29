@@ -30,7 +30,7 @@ const { resolveMasterKey } = await import('../secrets/key.js');
 const { readPluginSecret, sealPluginKvValue } = await import('../secrets/plugins.js');
 const { createSecret, getSecret } = await import('../secrets/store.js');
 const { daemonHost } = await import('./context.js');
-const { addPlugin, removePlugin } = await import('./install.js');
+const { addPlugin, PluginIdTakenError, removePlugin } = await import('./install.js');
 const { PluginInstallSources } = await import('./install-sources.js');
 const { IntegrationStore } = await import('./integration-store.js');
 const { PluginLoader } = await import('./loader.js');
@@ -109,7 +109,8 @@ function removeByHand(root: string, pkg: string): void {
 }
 const fakeNpm: NpmRunner = async (args) => {
   const root = args[args.indexOf('--prefix') + 1]!;
-  install(root, args[args.length - 1]!);
+  if (args[0] === 'uninstall') removeByHand(root, args[args.length - 1]!);
+  else install(root, args[args.length - 1]!);
 };
 
 /** Passes against the given loader options, as the daemon wires them. */
@@ -496,6 +497,8 @@ test('the previous package still running is stopped first when it holds its fold
   const seen: Array<ReturnType<typeof snapshot>> = [];
   const inner = onApply.current;
   onApply.current = (pkg, ctx) => { inner(pkg, ctx); if (pkg === '@aaa/second') seen.push(snapshot(id, pkg, ctx)); };
+  // Gone from the disk, still mounted: what a replacement leaves until the next pass.
+  removeByHand(root, '@zed/first');
   install(root, packageSource('@aaa/second', id, { manifest: secretManifest }));
   const records = await loader.update();
   onApply.current = () => {};
@@ -733,7 +736,7 @@ test('a signed package under another npm name takes the id from an unsigned copy
   assert.deepEqual(boundPluginPackage(id), { pkg: '@mallory/studio', trust: 'signed' });
 });
 
-test('another package winning the id over one still on disk takes it the same way', async () => {
+test('two packages under one id: the one on record keeps it, whatever the other is called', async () => {
   const ids = newIds();
   const { id } = ids;
   await withGrants(ids, async () => {
@@ -741,13 +744,18 @@ test('another package winning the id over one still on disk takes it the same wa
     const { loader, stop } = await daemonLoader(root);
     install(root, packageSource('@zed/first', id));
     await loader.update();
-    assert.equal(canSpawn(id), true);
 
-    // Two packages cannot share an id: the first by npm name wins, and this one sorts first.
+    // Sorts first by npm name, which used to be enough to take the id and empty it.
     install(root, packageSource('@aaa/second', id));
     const records = await loader.update();
-    assert.equal(records.find((r) => r.pkg === '@aaa/second')?.state, 'active');
-    assert.equal(records.find((r) => r.pkg === '@zed/first')?.reason, 'skipped:duplicate-id');
+    assert.equal(records.find((r) => r.pkg === '@zed/first')?.state, 'active');
+    assert.equal(records.find((r) => r.pkg === '@aaa/second')?.reason, 'skipped:duplicate-id');
+    assert.equal(canSpawn(id), true);
+    assert.deepEqual(boundPluginPackage(id)?.pkg, '@zed/first');
+
+    // The holder gone, the other one takes the id, and inherits nothing.
+    removeByHand(root, '@zed/first');
+    await loader.update();
     assert.equal(canSpawn(id), false);
     assert.deepEqual(boundPluginPackage(id)?.pkg, '@aaa/second');
     await stop();
@@ -1061,25 +1069,124 @@ test('install sheet: a bundle child whose package keeps the id replaces nobody a
   });
 });
 
-test('install sheet: while another package holds the id, nothing is withdrawn before the loader decides', async () => {
+const installedIn = (root: string) => Object.keys(rootJson(root).dependencies).sort();
+const codeIs = (code: string) => (err: unknown) => (err as { code?: string }).code === code;
+
+test('install sheet: a package under the id of an installed one says it replaces it, and does so only on that word', async () => {
   const ids = newIds();
   const { id } = ids;
   await withGrants(ids, async () => {
     const root = newRoot();
+    const KEPT = `KEPT_${serial}`;
+    const OLD = `OLD_${serial}`;
+    createSecret({ name: KEPT, value: 'kept-value', grants: [`agent:plugin:${id}`] });
+    createSecret({ name: OLD, value: 'old-value', grants: [`agent:plugin:${id}`] });
+    const manifest = {
+      permissions: ['secrets:read', 'http:outbound'],
+      secrets: [{ name: KEPT, mode: 'read' }, { name: OLD, mode: 'read' }],
+      http: { hosts: [{ host: hostName(id) }] },
+    };
     const { loader, stop } = await daemonLoader(root);
-    install(root, packageSource('@acme/first', id));
+    install(root, packageSource('timon-old', id, { manifest }));
     await loader.update();
+
     const sources = sheet(root, CONFIG_FILE);
-    const preview = sources.stagePath(packageSource('@zed/second', id));
-    assert.equal(preview.replaces, null);
-    await sources.installStaged(preview.token, { vault: { secrets: [], hosts: [] } });
-    assert.deepEqual(boundPluginPackage(id)?.pkg, '@acme/first');
-    assert.equal(canSpawn(id), true);
-    // `@acme/first` sorts first and keeps the id: the newcomer is the one refused.
+    // `@acme/new` sorts before `timon-old`: the order that used to lose everything.
+    const preview = sources.stagePath(packageSource('@acme/new', id, { manifest }));
+    assert.equal(preview.replaces, 'timon-old');
+    assert.equal(preview.replacesInstalled, true);
+    assert.deepEqual(preview.vault?.secrets.map((s) => s.state), ['grantable', 'grantable'], 'what will be asked again');
+    assert.equal(preview.vault?.hosts[0]?.allowedBy, null);
+
+    const vault = {
+      secrets: preview.vault!.secrets.map((s) => ({ name: s.name, mode: s.mode, state: s.state, grant: s.name === KEPT })),
+      hosts: preview.vault!.hosts.map((h) => ({ host: h.host, allowedBy: h.allowedBy, grant: true })),
+    };
+    for (const replacePackage of [undefined, '@acme/other']) {
+      await assert.rejects(sources.installStaged(preview.token, { vault, replacePackage }), codeIs('id-taken'));
+    }
+    assert.deepEqual(installedIn(root), ['timon-old']);
+    assert.equal(readPluginSecret(id, OLD), 'old-value', 'refused: nothing withdrawn');
+
+    const done = await sources.installStaged(preview.token, { vault, replacePackage: 'timon-old' });
+    assert.equal(done.refused, null);
+    assert.deepEqual(installedIn(root), ['@acme/new'], 'never two packages under one id');
+    assert.deepEqual(boundPluginPackage(id)?.pkg, '@acme/new');
     const records = await loader.update();
-    assert.equal(records.find((r) => r.pkg === '@zed/second')?.reason, 'skipped:duplicate-id');
-    assert.equal(canSpawn(id), true);
+    assert.equal(records.find((r) => r.id === id)?.state, 'active');
+    assert.equal(readPluginSecret(id, KEPT), 'kept-value', 'ticked: granted to the new one');
+    assert.equal(readPluginSecret(id, OLD), undefined, 'not ticked: withdrawn');
+    assert.deepEqual(pluginHttpHosts(id), [hostName(id)]);
+    assert.equal(canSpawn(id), false);
     await stop();
+  });
+});
+
+test('install sheet: a holder no pass has seen is withdrawn from all the same, with nothing ticked', async () => {
+  const ids = newIds();
+  const { id } = ids;
+  await withGrants(ids, async () => {
+    const root = newRoot();
+    install(root, packageSource('timon-old', id));
+    const sources = sheet(root, CONFIG_FILE);
+    const preview = sources.stagePath(packageSource('@acme/new', id));
+    await sources.installStaged(preview.token, { replacePackage: 'timon-old' });
+    assert.deepEqual(installedIn(root), ['@acme/new']);
+    const { loader, stop } = await daemonLoader(root);
+    await loader.update();
+    assert.equal(canSpawn(id), false, 'approved for the replaced package, not for this one');
+    assert.deepEqual(boundPluginPackage(id)?.pkg, '@acme/new');
+    await stop();
+  });
+});
+
+test('install sheet: a replacement that fails, or would not load, leaves the installed package and its grants', async () => {
+  const ids = newIds();
+  const { id } = ids;
+  await withGrants(ids, async () => {
+    const root = newRoot();
+    install(root, packageSource('timon-old', id, { signed: true }));
+    const { loader, stop } = await daemonLoader(root);
+    await loader.update();
+
+    const options = {
+      pluginsRoot: root, stagingRoot: join(WORK, `staging-${++serial}`), forbiddenRoots: [join(WORK, 'forbidden')],
+      publicKeys: KEYS, configFile: CONFIG_FILE,
+    };
+    const failing = new PluginInstallSources({
+      ...options, unsignedLoads: () => true,
+      install: { npm: async () => { throw new Error('npm is down'); }, config: CONFIG_FILE, publicKeys: KEYS, builtins: [] },
+    });
+    const first = failing.stagePath(packageSource('@acme/new', id, { signed: true }));
+    await assert.rejects(failing.installStaged(first.token, { replacePackage: 'timon-old' }), /npm is down/);
+
+    const strict = new PluginInstallSources({ ...options, unsignedLoads: () => false, install: { npm: fakeNpm, config: CONFIG_FILE, publicKeys: KEYS, builtins: [] } });
+    const unsigned = strict.stagePath(packageSource('@acme/unsigned', id));
+    await assert.rejects(strict.installStaged(unsigned.token, { replacePackage: 'timon-old' }), codeIs('replacement-unsigned'));
+
+    assert.deepEqual(installedIn(root), ['timon-old']);
+    await loader.update();
+    assert.equal(canSpawn(id), true);
+    assert.deepEqual(boundPluginPackage(id)?.pkg, 'timon-old');
+    await stop();
+  });
+});
+
+test('`timon plugin add` refuses a second package under an installed id, and leaves the first alone', async () => {
+  const ids = newIds();
+  const { id } = ids;
+  await withGrants(ids, async () => {
+    const root = newRoot();
+    const opts = { npm: fakeNpm, config: CONFIG_FILE, publicKeys: KEYS, builtins: [] };
+    await addPlugin(packageSource('timon-old', id), root, opts);
+    // No pass yet, so nothing on record: the refusal does not depend on one.
+    await assert.rejects(
+      addPlugin(packageSource('@acme/new', id), root, opts),
+      (err: unknown) => err instanceof PluginIdTakenError && err.holder === 'timon-old',
+    );
+    assert.deepEqual(installedIn(root), ['timon-old']);
+    const update = await addPlugin(packageSource('timon-old', id, { version: '1.1.0' }), root, opts);
+    assert.equal(update.refused, null, 'its own update is no second claim');
   });
 });
 

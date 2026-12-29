@@ -32,11 +32,12 @@ function followMissions(): void {
     if (event.kind === 'event' && event.type === 'result') completeWorkflowTurn(event.missionId, event.payload);
     if (event.kind === 'event' && event.type === 'turn_interrupted') failWorkflowMission(event.missionId, 'turn interrupted');
     if (event.kind === 'event' && event.type === 'rate_limit') failWorkflowMission(event.missionId, 'rate limited');
-    // A mission that ends with its node still running will never close it: a
-    // `completed` one already delivered its `result`, so only these two are
-    // left for the 30 s reconcile, which would blame a restart.
-    if (event.kind === 'mission_complete' && (event.status === 'failed' || event.status === 'terminated')) {
-      failWorkflowMission(event.missionId, `mission ${event.status}`);
+    // A mission that ends with its node still running will never close it, and
+    // the 30 s reconcile would blame a restart. A `completed` one too: an
+    // explicit node's successful `result` leaves it open. A node already
+    // closed is left alone.
+    if (event.kind === 'mission_complete') {
+      failWorkflowMission(event.missionId, event.status === 'completed' ? 'mission completed without closing its workflow node' : `mission ${event.status}`);
     }
     // What can end a Kanban chain a `kanban.pipeline` node waits for.
     if (event.kind === 'task_done' || event.kind === 'task_blocked' || event.kind === 'task_deleted' || event.kind === 'approval_resolved') {

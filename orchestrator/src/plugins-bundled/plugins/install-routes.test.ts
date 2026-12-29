@@ -121,6 +121,12 @@ const npm: NpmRunner = async (args, cwd) => {
   const spec = args[args.length - 1] as string;
   const pkgFile = join(root, 'package.json');
   const pkg = JSON.parse(readFileSync(pkgFile, 'utf8')) as { dependencies?: Record<string, string> };
+  if (args[0] === 'uninstall') {
+    rmSync(join(root, 'node_modules', spec), { recursive: true, force: true });
+    delete pkg.dependencies?.[spec];
+    writeFileSync(pkgFile, JSON.stringify(pkg));
+    return;
+  }
   const tmp = mkdtempSync(join(tmpdir(), 'npm-x-'));
   const source = spec.endsWith('.tgz') ? (extractTarGz(readFileSync(spec), tmp), tmp) : spec;
   const name = (JSON.parse(readFileSync(join(source, 'package.json'), 'utf8')) as { name: string }).name;
@@ -262,6 +268,26 @@ test('upload: a signed archive is previewed, then installed only on confirmation
 
   const again = await call('POST', '/confirm', { token: preview.json.token, confirm: true });
   assert.equal(again.status, 404, 'a token installs once');
+});
+
+test('confirm: replacing an installed package of the same id takes its name in `replacePackage`', async () => {
+  const id = 'acme-twice';
+  const first = await call('POST', '/upload', tgzOf(pluginFolder({ name: 'timon-twice', id })));
+  await call('POST', '/confirm', { token: first.json.token, confirm: true });
+
+  const preview = await call('POST', '/upload', tgzOf(pluginFolder({ name: '@acme/twice', id })));
+  assert.equal(preview.json.replaces, 'timon-twice');
+  assert.equal(preview.json.replacesInstalled, true);
+
+  const silent = await call('POST', '/confirm', { token: preview.json.token, confirm: true });
+  assert.equal(silent.status, 409, silent.text);
+  assert.equal(silent.json.error, 'id-taken');
+
+  const done = await call('POST', '/confirm', { token: preview.json.token, confirm: true, replacePackage: 'timon-twice' });
+  assert.equal(done.status, 200, done.text);
+  assert.equal(done.json.ok, true);
+  const installed = Object.keys((JSON.parse(readFileSync(join(PLUGINS, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies);
+  assert.ok(installed.includes('@acme/twice') && !installed.includes('timon-twice'), installed.join(', '));
 });
 
 test('confirmation must say so: `confirm: true` is required', async () => {

@@ -59,11 +59,13 @@ Agents & missions:
   timon trace <traceId|missionId> [--json]
   timon trace backfill [--days N]         explicitly replay cold events into spans
 
-  timon agent create <name> [flags]       new agent (prompt via --prompt-file or stdin)
+  timon agent create <name> [flags]       new agent (needs a system prompt, see below)
   timon agent update <name> [flags]       partial update: only the fields you pass change.
-                                         Text piped on stdin REPLACES the system prompt, even next to
-                                         other flags; in a script, CI or ssh, add < /dev/null to keep it
-    flags: --backend NAME          --model SLUG   --permission-mode MODE
+    prompt: --prompt-file PATH | --prompt-stdin
+                                    Next to any setting flag below, stdin is read only with
+                                    --prompt-stdin. With the name alone, piped stdin REPLACES
+                                    the system prompt (update) or is it (create)
+    flags: --backend NAME         --model SLUG   --permission-mode MODE
            --reasoning-effort LEVEL (checked by the daemon against the model; null clears)
            --cwd PATH               --project SLUG
            --role ROLE              (coder, reviewer, merger, research, ops, librarian,
@@ -807,19 +809,19 @@ usage: timon mcp account-connectors [blocked|allowed|removed]
 usage: timon mcp <list|get|put|rm|account-connectors> …
 ```
 
-### timon agent create name [--prompt-file PATH] [--backend …] [--model …] …
+### timon agent create name [--prompt-file PATH | --prompt-stdin] [--backend …] …
 
 ```text
-usage: timon agent create <name> [--prompt-file PATH] [--backend …] [--model …] …
-       (system prompt: pipe on stdin or pass --prompt-file)
+usage: timon agent create <name> [--prompt-file PATH | --prompt-stdin] [--backend …] [--model …] …
+       (next to other flags, stdin is read only with --prompt-stdin)
 ```
 
 ### timon agent update name [--timeout SECONDS] [--restart-missions] …
 
 ```text
-usage: timon agent update <name> [--timeout SECONDS] [--restart-missions] [--prompt-file PATH] [--backend …] [--model …] …
+usage: timon agent update <name> [--timeout SECONDS] [--restart-missions] [--prompt-file PATH | --prompt-stdin] [--backend …] [--model …] …
        (everything optional; supply only the fields to change)
-       (text piped on stdin replaces the system prompt; add < /dev/null to keep it)
+       (next to other settings, stdin replaces the system prompt only with --prompt-stdin)
 ```
 
 ### timon agent set-scope name NONE|SESSION|AGENT|GLOBAL

@@ -79,6 +79,7 @@ import { useWidgetHost } from '@/components/widget-host/widget-host';
 import { BROWSER_ANNOTATIONS_POSTED, BROWSER_PANEL_CONTEXT, BROWSER_PANEL_CONTEXT_QUERY, useBrowserPanelOpen, type BrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 import { resultErrorText, isRateLimitMessage } from '@/lib/result-error';
 import { streamIsClosed, watchdogAction } from '@/lib/stream-watchdog';
+import { holdWhileVisible, type HiddenStreamHold } from '@/lib/hidden-stream';
 import { SEND_RETRY_DELAY_MS, missionGone } from '@/lib/mission-gone';
 import { agentRoleKey, resolveRole } from '@/lib/roles';
 import {
@@ -2038,6 +2039,8 @@ export function ChatClient({
   const fileRef = useRef<HTMLInputElement>(null);
   const activeMissionId = useRef<string | null>(null);
   const activeStream = useRef<EventSource | null>(null);
+  /** Gives the mission stream up while the tab is hidden (`hidden-stream.ts`). */
+  const hiddenStream = useRef<HiddenStreamHold | null>(null);
   /** Last sign of life from the stream (open, event, delta): the watchdog
    *  measures the silence from here. */
   const lastStreamAt = useRef(0);
@@ -3215,6 +3218,7 @@ export function ChatClient({
       const clearView = () => {
         activeStream.current?.close();
         activeStream.current = null;
+        hiddenStream.current?.forget();
         activeMissionId.current = null;
         hideQueue();
         // The first conversation of the page is the one a call begun meanwhile is with.
@@ -3439,6 +3443,7 @@ export function ChatClient({
     bindFailed.current = null;
     activeStream.current?.close();
     activeStream.current = null;
+    hiddenStream.current?.forget();
     activeMissionId.current = null;
     // Pending turns belong to the conversation we're leaving: they are kept
     // in the browser under its id and come back with it, never sent into the
@@ -5241,6 +5246,7 @@ export function ChatClient({
     resetStream();
     const es = new EventSource('/api/ui/missions/' + missionId + '/stream' + streamClientQuery('c'));
     activeStream.current = es;
+    hiddenStream.current?.opened();
     lastStreamAt.current = Date.now();
     es.addEventListener('event', (e: MessageEvent) => {
       lastStreamAt.current = Date.now();
@@ -5317,6 +5323,65 @@ export function ChatClient({
     };
   }
 
+  /**
+   * Back on screen after the stream was given up: the rows missed come from the
+   * newest page, then the stream attaches again. A page that shares no row with
+   * the thread means more happened than it holds, and the conversation is read
+   * anew rather than left with a hole.
+   */
+  async function resumeStream() {
+    const missionId = activeMissionId.current;
+    if (!missionId) {
+      hiddenStream.current?.forget();
+      return;
+    }
+    const generation = bindGeneration.current;
+    const moved = () => bindGeneration.current !== generation || activeMissionId.current !== missionId;
+    try {
+      const r = await fetch(historyPageUrl(missionId, null), { cache: 'no-store' });
+      if (r.ok) {
+        const detail = await r.json() as Record<string, unknown>;
+        if (moved()) return;
+        const events = parseHistoryEvents(detail.events)
+          .filter((ev) => !belowHistoryFloor(ev.timestamp, historyCursor.current));
+        const overlaps = events.some((ev) => seenEvents.current.has(eventSeenKey(ev.type, ev.timestamp)));
+        if (!overlaps && detail.has_more === true && seenEvents.current.size > 0) {
+          await bindMission(missionId, true);
+          return;
+        }
+        applyMissionDetail(missionId, detail);
+        replayHistory(events);
+        lastEventId.current = newestEventId(events) ?? lastEventId.current;
+        setThinking(detail.turn_active === true || detail.turn_preparing === true);
+        if (detail.turn_active !== true) setMessages(interruptUnfinishedTools);
+      }
+    } catch {
+      // The stream's own replay catches up with what it can.
+    }
+    if (!moved()) openStream(missionId);
+  }
+
+  const resumeStreamLatest = useRef(resumeStream);
+  resumeStreamLatest.current = resumeStream;
+  useEffect(() => {
+    const hold = holdWhileVisible({
+      release: () => {
+        if (!activeStream.current) return 'none';
+        // A queued message leaves on this stream's `turn_complete`.
+        if (queuedTurns.current.length > 0) return 'busy';
+        activeStream.current.close();
+        activeStream.current = null;
+        return 'released';
+      },
+      resume: () => resumeStreamLatest.current(),
+    });
+    hiddenStream.current = hold;
+    return () => {
+      hold.dispose();
+      hiddenStream.current = null;
+    };
+  }, []);
+
   // A turn whose end never reached the stream leaves "thinking" up forever
   // while the reply is already stored (#145). While a turn runs, a quiet
   // stream is checked against the daemon; reopening replays the mission, and
@@ -5329,6 +5394,8 @@ export function ChatClient({
      *  the stream had lost has been replayed. */
     let reopened = false;
     const tick = async () => {
+      // Closed on purpose while the tab is hidden: not a lost stream.
+      if (hiddenStream.current?.released()) return;
       const state = {
         thinking: true,
         quietMs: Date.now() - lastStreamAt.current,
@@ -5360,7 +5427,7 @@ export function ChatClient({
         // already be old.
         if (lastStreamAt.current !== streamAt) return;
       }
-      if (cancelled || activeMissionId.current !== missionId) return;
+      if (cancelled || activeMissionId.current !== missionId || hiddenStream.current?.released()) return;
       if (action === 'abandon') {
         activeStream.current?.close();
         activeStream.current = null;

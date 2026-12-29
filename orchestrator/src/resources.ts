@@ -75,6 +75,7 @@
  * `IOWeight=` on a user unit is therefore silently inert: the
  * disk priority goes through `ionice` on the process, not through the cgroup.
  */
+import { randomInt } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, homedir, loadavg } from 'node:os';
 import { basename, isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path';
@@ -101,6 +102,7 @@ import type { FenceMechanism, HostFence, HostFenceWitness } from './host/types.j
 import { fenceMechanismName, fenceRefusalMessage, type FenceRefusal } from './fence-refusal.js';
 import { argsUnderFence, type NestedSandboxDeclaration } from './backends/permission-models.js';
 import { hasSystemd, systemctl, systemctlCallCount } from './host/systemd.js';
+import { SCOPE_SYSTEMCTL_TIMEOUT_MS, stopScopesWithoutWaiting } from './host/mission-scopes.js';
 import type { LaunchInterpreter } from './host/launch-path.js';
 import {
   instancePrefix,
@@ -413,7 +415,9 @@ export function resetAppliedProfileForTest(): void {
  *  back on a bare spawn). See `probeWrapper()`. */
 let wrapUsable: boolean | null = null;
 
-let scopeSeq = 0;
+// Starts anywhere rather than at 0: the scopes of the previous daemon may still
+// be stopping while this one launches, and a reused name fails the launch.
+let scopeSeq = randomInt(1_000_000);
 
 /** Name of the scope carrying ONE TURN of a mission. A long mission chains
  *  several backend processes (one per turn): reusing the same unit name
@@ -1193,7 +1197,9 @@ export function listMissionScopes(home?: string): string[] {
 /** Stops the remaining mission scopes. Called at boot (scopes may have
  *  survived a restart of the orchestrator, since they are no longer in its
  *  cgroup) and at shutdown (so as not to leave orphaned agents).
- *  Returns the number of scopes stopped.
+ *  Returns the number of scopes asked to stop, without waiting for them to be
+ *  gone: neither the boot nor the stop may hang on a mission
+ *  (`host/mission-scopes.ts`).
  *
  *  Sees and stops ONLY the prefix of THIS `TIMON_HOME`. The scopes of another
  *  home, and the legacy `timon-mission-*.scope` without a prefix, are invisible
@@ -1208,12 +1214,14 @@ export function stopMissionScopes(home?: string): number {
   if (!guardEnabled()) return 0;
   if (!hasSystemd()) return 0;
   const units = parseScopeUnits(
-    systemctl(['list-units', '--plain', '--no-legend', '--no-pager', missionScopePattern(home)]).out,
+    systemctl(
+      ['list-units', '--plain', '--no-legend', '--no-pager', missionScopePattern(home)],
+      { timeoutMs: SCOPE_SYSTEMCTL_TIMEOUT_MS },
+    ).out,
   ).filter((u) => isOwnMissionScope(u, home));
   if (!units.length) return 0;
-  const host = getHost();
-  for (const unit of units) host.services.stop(unit);
-  console.log(`[resources] ${units.length} mission scope(s) stopped: ${units.join(', ')}`);
+  stopScopesWithoutWaiting(units);
+  console.log(`[resources] ${units.length} mission scope(s) asked to stop: ${units.join(', ')}`);
   return units.length;
 }
 

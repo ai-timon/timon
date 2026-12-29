@@ -870,11 +870,13 @@ Agents & missions:
   timon trace <traceId|missionId> [--json]
   timon trace backfill [--days N]         explicitly replay cold events into spans
 
-  timon agent create <name> [flags]       new agent (prompt via --prompt-file or stdin)
+  timon agent create <name> [flags]       new agent (needs a system prompt, see below)
   timon agent update <name> [flags]       partial update: only the fields you pass change.
-                                         Text piped on stdin REPLACES the system prompt, even next to
-                                         other flags; in a script, CI or ssh, add < /dev/null to keep it
-    flags: --backend NAME          --model SLUG   --permission-mode MODE
+    prompt: --prompt-file PATH | --prompt-stdin
+                                    Next to any setting flag below, stdin is read only with
+                                    --prompt-stdin. With the name alone, piped stdin REPLACES
+                                    the system prompt (update) or is it (create)
+    flags: --backend NAME         --model SLUG   --permission-mode MODE
            --reasoning-effort LEVEL (checked by the daemon against the model; null clears)
            --cwd PATH               --project SLUG
            --role ROLE              (coder, reviewer, merger, research, ops, librarian,
@@ -1901,12 +1903,28 @@ async function patchReasoningEffort(name, effort, restartMissions = false) {
   process.exit(1);
 }
 
+/**
+ * Stdin is the system prompt of `agent create|update` only when asked for
+ * (`--prompt-stdin`), or when no setting is given at all. Next to a setting it is
+ * left alone: under `ssh host 'bash -s'`, CI or `while read`, it holds the rest
+ * of the script. Call it before the setting flags are consumed: a misspelled or
+ * empty-valued one counts too.
+ */
+function promptComesFromStdin(argv, promptStdin) {
+  return promptStdin || argv.every((arg) => arg === '--json');
+}
+
+function refusePromptArgs(message) {
+  process.stderr.write(`timon: ${message}\n`);
+  process.exit(64);
+}
+
 async function cmdAgentCreate(argv) {
   const name = argv.shift();
   if (!name) {
     process.stderr.write(
-      'usage: timon agent create <name> [--prompt-file PATH] [--backend …] [--model …] …\n' +
-      '       (system prompt: pipe on stdin or pass --prompt-file)\n',
+      'usage: timon agent create <name> [--prompt-file PATH | --prompt-stdin] [--backend …] [--model …] …\n' +
+      '       (next to other flags, stdin is read only with --prompt-stdin)\n',
     );
     process.exit(64);
   }
@@ -1916,14 +1934,21 @@ async function cmdAgentCreate(argv) {
     process.stderr.write(`timon: agent "${name}" already exists — use \`timon agent update\`\n`);
     process.exit(1);
   }
+  const promptStdin = takeSwitch(argv, 'prompt-stdin');
+  const fromStdin = promptComesFromStdin(argv, promptStdin);
   const { rest: config, effort } = splitReasoningEffort(takeConfigFlags(argv));
-  // The usage line says --prompt-file; readContent only knows --file.
-  const promptFile = takeFlag(argv, 'prompt-file');
-  if (promptFile) argv.push('--file', promptFile);
-  const system_prompt = (await readContent(argv, 'system prompt')).replace(/\s+$/, '') + '\n';
-  if (!system_prompt.trim()) {
-    process.stderr.write('timon: empty system prompt\n');
-    process.exit(64);
+  // `--file` is the older spelling, still accepted.
+  const promptFile = takeFlag(argv, 'prompt-file') ?? takeFlag(argv, 'file');
+  if (promptFile && promptStdin) refusePromptArgs('give the prompt once: --prompt-file PATH or --prompt-stdin');
+  if (!promptFile) {
+    if (!fromStdin) refusePromptArgs('no system prompt: pass --prompt-file PATH, or --prompt-stdin to read it from stdin');
+    if (process.stdin.isTTY) refusePromptArgs('pipe the system prompt on stdin or pass --prompt-file PATH');
+  }
+  const prompt = promptFile ? fs.readFileSync(promptFile, 'utf8') : await readAll(process.stdin);
+  const system_prompt = prompt.replace(/\s+$/, '') + '\n';
+  if (!system_prompt.trim()) refusePromptArgs('empty system prompt');
+  if (!promptFile) {
+    process.stderr.write(`timon: system prompt of "${name}" read from stdin (${Buffer.byteLength(prompt)} bytes)\n`);
   }
   const j = await http('POST', '/api/agents', {
     name, system_prompt,
@@ -1962,9 +1987,9 @@ async function cmdAgentUpdate(argv) {
   const name = argv.shift();
   if (!name) {
     process.stderr.write(
-      'usage: timon agent update <name> [--timeout SECONDS] [--restart-missions] [--prompt-file PATH] [--backend …] [--model …] …\n' +
+      'usage: timon agent update <name> [--timeout SECONDS] [--restart-missions] [--prompt-file PATH | --prompt-stdin] [--backend …] [--model …] …\n' +
       '       (everything optional; supply only the fields to change)\n' +
-      '       (text piped on stdin replaces the system prompt; add < /dev/null to keep it)\n',
+      '       (next to other settings, stdin replaces the system prompt only with --prompt-stdin)\n',
     );
     process.exit(64);
   }
@@ -1991,16 +2016,18 @@ async function cmdAgentUpdate(argv) {
     process.exit(1);
   }
   const restartMissions = takeSwitch(argv, 'restart-missions');
+  const promptStdin = takeSwitch(argv, 'prompt-stdin');
+  const fromStdin = promptComesFromStdin(argv, promptStdin);
   const { rest: cfgPatch, effort } = splitReasoningEffort(takeConfigFlags(argv));
   const promptFile = takeFlag(argv, 'prompt-file');
-  // Read new prompt only if explicitly requested (file or stdin-with-content);
-  // without --prompt-file and with a TTY stdin we leave the prompt untouched.
+  if (promptFile && promptStdin) refusePromptArgs('give the prompt once: --prompt-file PATH or --prompt-stdin');
+  if (promptStdin && process.stdin.isTTY) refusePromptArgs('--prompt-stdin needs piped input');
   let newPrompt = null;
   if (promptFile) {
     newPrompt = fs.readFileSync(promptFile, 'utf8');
-  } else if (!process.stdin.isTTY) {
-    // Piped prompts are still supported alongside config flags. An unfinished
-    // pipe must fail before any write so a partial prompt is never saved.
+  } else if (fromStdin && !process.stdin.isTTY) {
+    // An unfinished pipe must fail before any write so a partial prompt is
+    // never saved.
     const signal = AbortSignal.timeout(timeoutMs);
     try {
       const piped = await readAll(addAbortSignal(signal, process.stdin));
@@ -2009,12 +2036,14 @@ async function cmdAgentUpdate(argv) {
       if (!signal.aborted) throw error;
       throw new Error(`stdin did not close within ${timeoutS} s. Close the pipe or pass the prompt with --prompt-file.`);
     }
-    // Under `ssh host 'bash -s'`, CI or `while read`, stdin holds the rest of
-    // the script: say it becomes the prompt. On stderr, stdout is the JSON.
+    // Asked for and blank: saving the other settings alone would look like success.
+    if (newPrompt == null && promptStdin) refusePromptArgs('empty system prompt');
+    // With the name alone, the pipe may be the rest of a script: say it becomes
+    // the prompt. On stderr, stdout is the JSON.
     if (newPrompt != null) {
       process.stderr.write(
-        `timon: warning: replacing the system prompt of "${name}" with ${Buffer.byteLength(newPrompt)} bytes read from stdin; ` +
-        'to keep the prompt, run the command with < /dev/null\n',
+        `timon: warning: replacing the system prompt of "${name}" with ${Buffer.byteLength(newPrompt)} bytes read from stdin` +
+        `${promptStdin ? '' : '; to keep the prompt, run the command with < /dev/null'}\n`,
       );
     }
   }
@@ -2056,7 +2085,7 @@ async function cmdAgentUpdate(argv) {
     return;
   }
   if (Object.keys(cfgPatch).length === 0) {
-    process.stderr.write('timon: nothing to update — pass --prompt-file/stdin or any --config flag\n');
+    process.stderr.write('timon: nothing to update — pass --prompt-file, --prompt-stdin or any --config flag\n');
     process.exit(64);
   }
   const j = await request(http, 'PATCH', `${agentPath}/config`, {
@@ -6231,7 +6260,7 @@ async function cmdPlugin(argv) {
       try {
         result = await sources.addFromCli(spec, yes ? undefined : confirmAdd);
       } catch (err) {
-        if (!(err instanceof PluginSourceError) && !(err instanceof mod.PluginEngineError)) throw err;
+        if (!(err instanceof PluginSourceError) && !(err instanceof mod.PluginEngineError) && !(err instanceof mod.PluginIdTakenError)) throw err;
         process.stderr.write(`cannot install ${spec}: ${err.message}\n`);
         process.exit(1);
       }
