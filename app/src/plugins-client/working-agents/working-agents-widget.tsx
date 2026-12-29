@@ -1,15 +1,16 @@
 'use client';
 
-import { useContext, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useContext, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Tile } from '@/components/tile';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import { t } from '@/lib/i18n';
+import { useStripClosed } from '@/hooks/use-strip-closed';
 import { useStripRow } from '@/hooks/use-strip-row';
 import { parsePinnedProjects, parsePinnedTabs, setPinnedTab, withPinnedProjects, withPinnedTabs } from '@/lib/strip-tabs';
 import type { ActiveAgent } from '@/lib/agent-state';
 import { activeAgentsNow, useActiveAgents } from '@/lib/active-agents';
-import { closeTab, reopenedTabs, updateClosedTabs, useClosedTabs, withoutTabs } from '@/lib/strip-closed';
+import { closeTab, updateClosedTabs } from '@/lib/strip-closed';
 import { agentIdentity, useAgentIdentities, type AgentIdentity } from '@/components/agent-avatar';
 import { PhoneMenuContext } from '@/lib/phone-bar';
 import { useProjectMeta } from '@/hooks/use-project-meta';
@@ -88,18 +89,10 @@ export function WorkingAgentsWidget({ orientation = 'vertical', compact = false,
     void updateRow((raw) => withWorkingAgentsOptions(raw, patch));
   };
 
-  // Tabs closed by hand, persisted and shared with every mount
-  // (cf. lib/strip-closed.ts): a reload must not bring back what was put away.
-  const closed = useClosedTabs();
+  const closed = useStripClosed(active);
   const dismiss = (a: ActiveAgent) => {
     updateClosedTabs((tabs) => closeTab(tabs, a, activeAgentsNow()));
   };
-  // A tab a newer mission brought back stays back: forget its close.
-  const reopened = reopenedTabs(closed, active).join('\n');
-  useEffect(() => {
-    if (!reopened) return;
-    updateClosedTabs((tabs) => withoutTabs(tabs, reopened.split('\n')));
-  }, [reopened]);
   // The open chat's agent keeps its tab, even once done: it is how one moves
   // back and forth while talking to it. Read from the address, so the widget
   // knows it wherever it is placed.
