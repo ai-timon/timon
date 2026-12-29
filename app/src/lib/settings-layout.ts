@@ -50,7 +50,7 @@ export const SETTINGS_NAV_GROUPS: readonly { id: SettingsNavGroupId; titled: boo
 export const SETTINGS_CATEGORY_IDS: readonly SettingsCategoryId[] = SETTINGS_NAV_GROUPS.flatMap((group) => group.categories);
 
 /** Device-local panes: no row in the settings table. */
-export type NativePaneId = 'language' | 'push' | 'voice' | 'webui' | 'desktop' | 'installation' | 'instructions' | 'preamble' | 'fallback' | 'secrets' | 'connections' | 'devices' | 'developer' | 'isolation' | 'accountLinks' | 'privacy';
+export type NativePaneId = 'language' | 'push' | 'voice' | 'webui' | 'desktop' | 'installation' | 'instructions' | 'preamble' | 'fallback' | 'secrets' | 'connections' | 'devices' | 'developer' | 'isolation' | 'computerTimonAccess' | 'accountLinks' | 'privacy';
 
 type Placement = { category: SettingsCategoryId; tab: string };
 
@@ -143,6 +143,8 @@ export const STATIC_TABS: Readonly<Record<SettingsCategoryId, readonly StaticTab
   security: [
     // The mission fence (GHSA-f58g): superadmin only, like the machine it guards.
     { id: 'isolation', kind: 'native', pane: 'isolation' },
+    // Agents in Timon's own windows: superadmin only, it can let one approve its own requests.
+    { id: 'computer-use', kind: 'native', pane: 'computerTimonAccess' },
     // Plugins acting for the signed-in account: personal, so every account has it.
     { id: 'account-links', kind: 'native', pane: 'accountLinks' },
   ],
@@ -363,7 +365,7 @@ export function buildSettingsLayout(input: SettingsLayoutInput): SettingsCategor
       } else if (tab.kind === 'native') {
         if (tab.pane === 'desktop' && !input.desktop) continue;
         if (tab.pane === 'secrets' && !input.secrets) continue;
-        if ((tab.pane === 'installation' || tab.pane === 'developer' || tab.pane === 'isolation') && !input.superadmin) continue;
+        if ((tab.pane === 'installation' || tab.pane === 'developer' || tab.pane === 'isolation' || tab.pane === 'computerTimonAccess') && !input.superadmin) continue;
         if (tab.pane === 'accountLinks' && !input.signedIn) continue;
         if (tab.hosts) {
           const plugin = pluginById.get(tab.hosts);

@@ -23,6 +23,7 @@ import { PrivacySettings, TelemetryOffSettings } from '@/components/settings/pri
 import { PluginConnectionsSettings } from '@/components/settings/plugin-connections';
 import { DevicesSettings } from '@/components/settings/devices-settings';
 import { DeveloperModeSettings } from '@/components/settings/developer-mode-settings';
+import { ComputerTimonAccessSettings } from '@/components/settings/computer-timon-access-settings';
 import { MissionIsolationSettings } from '@/components/settings/mission-isolation-settings';
 import { LanguageSettings } from '@/components/settings/language-settings';
 import { VoiceDictationSettings } from '@/components/voice-dictation-settings';
@@ -654,6 +655,8 @@ function TabContent({
         return <DeveloperModeSettings />;
       case 'isolation':
         return <MissionIsolationSettings />;
+      case 'computerTimonAccess':
+        return <ComputerTimonAccessSettings />;
       case 'accountLinks':
         return <AccountLinksSettings />;
       case 'privacy':

@@ -249,7 +249,7 @@ export function registerComputerRoutes(app: Router, deps: { call?: ComputerCall 
     res.status(out.status).json(out.body);
   });
   // How far an agent may see and act in Timon itself. A person reads it, on any of their devices.
-  app.get('/api/computer/timon-access',(req: Request, res: Response) => {
+  app.get('/api/computer/timon-access', (req: Request, res: Response) => {
     if (!timon.identity.requireAuth(req, res)) return;
     res.setHeader('Cache-Control', 'no-store');
     if (!timon.identity.isPersonAuth(req.auth)) {
@@ -260,7 +260,7 @@ export function registerComputerRoutes(app: Router, deps: { call?: ComputerCall 
   });
   // Written from a superadmin's signed-in session only. The daemon token speaks as a superadmin and a mission's token
   // for its owner: neither is a session, so no agent, CLI or MCP server gives itself this right.
-  app.put('/api/computer/timon-access',(req: Request, res: Response) => {
+  app.put('/api/computer/timon-access', (req: Request, res: Response) => {
     if (!timon.identity.requireAuth(req, res)) return;
     res.setHeader('Cache-Control', 'no-store');
     if (!timon.identity.isSessionAuth(req.auth)) {
