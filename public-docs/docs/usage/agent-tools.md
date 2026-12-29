@@ -168,6 +168,15 @@ the app. Choose:
   on a card you have not answered yet, which pastes it for you first.
 - **Refuse**: the agent is told not to run or propose it again.
 
+Two conversations can ask for the same command, the same rebuild for instance.
+Once you have allowed it, pasted it or pressed **I ran it** on one card, your
+other cards still waiting for that command close and read "Already run from
+another conversation", with a link to it: they have no button left, so one click
+cannot run it a second time. The command must be identical and run in the same
+place: the same project's terminal, or an absolute folder the command moves to
+itself (`cd /path && …`). An **Allow** given to an agent working in its own copy
+of a project closes the others only in that second case.
+
 The card keeps its answer, also after a reload, and a project with a command
 waiting for you shows a badge on the Projects page. A card you leave unanswered
 for seven days closes as dismissed, and leaves the badge. Pasting needs an

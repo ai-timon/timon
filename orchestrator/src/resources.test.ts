@@ -37,6 +37,7 @@ const {
   LEGACY_MISSION_SCOPE_PATTERN,
 } = await import('./resources.js');
 const { setHasSystemdForTest, setSystemctlForTest } = await import('./host/systemd.js');
+const { cancelScopeKillsForTest } = await import('./host/mission-scopes.js');
 
 const at = (h: number) => new Date(2026, 7, 13, h, 0, 0);
 
@@ -152,10 +153,8 @@ test("stopMissionScopes of home A builds no command with B's prefix", async () =
     const stopped = stopMissionScopes(homeA);
     assert.equal(stopped, 1);
     assert.ok(calls.some((a) => a[0] === 'list-units' && a.includes(missionScopePattern(homeA))));
-    const stopCalls = calls.filter((a) => a[0] === 'stop');
-    for (const args of stopCalls) {
-      assert.ok(args.includes(unitA));
-    }
+    // Never a waiting `stop`: it holds the daemon as long as a mission ignores SIGTERM.
+    assert.deepEqual(calls.filter((a) => a[0] === 'stop'), [['stop', '--no-block', unitA]]);
     for (const args of calls) {
       const joined = args.join(' ');
       assert.equal(joined.includes(prefixB), false, `command with B's prefix: ${joined}`);
@@ -164,6 +163,7 @@ test("stopMissionScopes of home A builds no command with B's prefix", async () =
       assert.equal(args.includes(legacy), false);
     }
   } finally {
+    cancelScopeKillsForTest();
     setSystemctlForTest(null);
     setHasSystemdForTest(null);
     delete process.env.TIMON_RESOURCE_GUARD_ENABLED;

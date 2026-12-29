@@ -25,7 +25,7 @@ const { dbApi } = await import('../db.js');
 const { AGENTS_DIR } = await import('../paths.js');
 const { createProject } = await import('../projects.js');
 const { registerProjectMembershipSource } = await import('./project-access.js');
-const { createProjectSharingGate, missionSendTargetOf, sharingActionOf, sharingTargetOf } = await import('./sharing-gate.js');
+const { createProjectSharingGate, missionPathTargetOf, missionSendTargetOf, sharingActionOf, sharingTargetOf } = await import('./sharing-gate.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
 const { registerRoutes: registerAgentRoutes } = await import('../plugins-bundled/agents/routes.js');
 const { registerRoutes: registerMemoryRoutes } = await import('../../../plugins/memory/src/routes.js');
@@ -166,6 +166,27 @@ test('a message to a mission names a mission, not an agent; every other path und
     assert.equal(sharingTargetOf(method, path)?.key, 'y.coder', `${method} ${path}`);
   }
   assert.equal(missionSendTargetOf('POST', '/api/agents/%E0%A4%A/send'), null, 'a malformed escape is the route\'s to refuse');
+});
+
+test('a path under /api/missions names its mission, except the exact collections', () => {
+  for (const [method, path] of [
+    ['GET', '/api/missions/m-1'], ['DELETE', '/api/missions/m-1/'], ['POST', '/API/Missions/m-1/Steer'],
+    ['PUT', '/api/missions/m-1/shares/u-1'], ['POST', '/api/missions/m%2D1/a-route-added-later'],
+  ] as const) {
+    assert.equal(missionPathTargetOf(method, path), 'm-1', `${method} ${path}`);
+    assert.equal(sharingTargetOf(method, path), null, `${method} ${path}`);
+  }
+  // Another method, a sub-route or an escaped name is a mission's to Express too.
+  assert.equal(missionPathTargetOf('DELETE', '/api/missions/latest'), 'latest');
+  assert.equal(missionPathTargetOf('GET', '/api/missions/latest/spans'), 'latest');
+  assert.equal(missionPathTargetOf('GET', '/api/missions/%73earch'), 'search');
+  for (const [method, path] of [
+    ['GET', '/api/missions'], ['POST', '/api/missions'], ['GET', '/api/missions/latest'], ['HEAD', '/api/missions/Search/'],
+    ['POST', '/api/missions/search/reindex'], ['POST', '/api/missions/delegate'], ['GET', '/api/agents/m-1'],
+    ['GET', '/api/missions/%E0%A4%A'],
+  ] as const) {
+    assert.equal(missionPathTargetOf(method, path), null, `${method} ${path}`);
+  }
 });
 
 test('a read needs view, a write edit, deleting or renaming an agent administer', () => {

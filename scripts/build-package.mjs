@@ -146,6 +146,33 @@ function extraEntries(pkg) {
     .map(([, value]) => basename(value, '.js'));
 }
 
+/**
+ * The licences of the libraries a build inlined, as one comment to end its entry
+ * with, the parts loaded on demand included. `legalComments` keeps only the
+ * comments a library wrote in its own code, and most write none, or name their
+ * licence without its text: each licence asks for that text in every copy.
+ */
+function licenceNotices(dir, metafile) {
+  const libraries = new Map();
+  for (const output of Object.values(metafile.outputs)) {
+    for (const [input, { bytesInOutput }] of Object.entries(output.inputs)) {
+      const found = bytesInOutput > 0 && input.match(/^(.*node_modules\/)((?:@[^/]+\/)?[^/]+)\//);
+      if (found) libraries.set(found[2], resolve(dir, found[1], found[2]));
+    }
+  }
+  // Keyed by text: the modules of one project share one licence.
+  const texts = new Map();
+  for (const name of [...libraries.keys()].sort()) {
+    const folder = libraries.get(name);
+    const file = readdirSync(folder).sort().find((entry) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(entry));
+    if (!file) throw new Error(`${name} is bundled and has no licence file in ${folder}`);
+    const text = readFileSync(join(folder, file), 'utf8').replaceAll('\r\n', '\n').replaceAll('*/', '* /').trim();
+    texts.set(text, [...(texts.get(text) ?? []), name]);
+  }
+  if (!texts.size) return '';
+  return `/*! Licences of the bundled libraries\n\n${[...texts].map(([text, names]) => `${names.join(', ')}\n\n${text}`).join('\n\n----\n\n')}\n*/\n`;
+}
+
 /** Output path, relative to the package → content. */
 export async function buildPackage(dir) {
   const { build } = fromApp('esbuild');
@@ -158,19 +185,20 @@ export async function buildPackage(dir) {
   // lockfile points its paths at the copies the daemon and the app lock: what
   // it installs for itself follows the registry, and `lib/` would go stale with
   // no source changed (`plugins/agent-import`).
-  const common = { absWorkingDir: dir, bundle: true, write: false, format: 'esm', target: 'es2022', charset: 'utf8', logLevel: 'silent', legalComments: 'none', preserveSymlinks: true };
+  // A library a half bundles keeps its notices: its own comments at the end of
+  // each file, and its licence at the end of the entry (`licenceNotices`).
+  const common = { absWorkingDir: dir, bundle: true, write: false, format: 'esm', target: 'es2022', charset: 'utf8', logLevel: 'silent', legalComments: 'eof', metafile: true, preserveSymlinks: true };
   const entry = async (name, options) => {
     const source = sourceOf(dir, name);
     if (!source) return;
     if (source.ext === 'js') { outputs[`lib/${name}.js`] = readFileSync(join(dir, source.file), 'utf8'); return; }
-    const { outputFiles } = await build({ ...common, ...options, entryPoints: [source.file] });
-    outputs[`lib/${name}.js`] = outputFiles[0].text;
+    const { outputFiles, metafile } = await build({ ...common, ...options, entryPoints: [source.file] });
+    outputs[`lib/${name}.js`] = outputFiles[0].text + licenceNotices(dir, metafile);
   };
   // The daemon half. `.md` travels as the text an installed package ships, and
   // `module` is the node builtin: a dependency that asks for the npm package of
-  // that name would get a polyfill of its own. A library it bundles keeps its
-  // licence notice, which its licence asks of every copy.
-  await entry('index', { platform: 'node', legalComments: 'eof', loader: { '.md': 'text' }, alias: { module: 'node:module' } });
+  // that name would get a polyfill of its own.
+  await entry('index', { platform: 'node', loader: { '.md': 'text' }, alias: { module: 'node:module' } });
   // An entry the browser imports (`./hooks`): the client's compilation without
   // its styles or its chunks, `react` among what the platform serves.
   for (const name of extraEntries(pkg)) await entry(name, { ...BROWSER });
@@ -185,13 +213,14 @@ export async function buildPackage(dir) {
         b.onLoad({ filter: /.*/, namespace: 'timon' }, async () => ({ contents: await packageStyles(dir, timon.id), loader: 'text' }));
       },
     };
-    const { outputFiles } = await build({
+    const { outputFiles, metafile } = await build({
       ...common, entryPoints: [client.file], outdir: 'lib', splitting: true, chunkNames: 'client-[name]-[hash]',
       // An address and not a relative path: `client.js` is itself served under `/<id>?rev=…`.
       publicPath: `/api/ui/plugin-bundles/${timon.id}`,
       ...BROWSER, plugins: [REACT_FOR_LIBRARIES, styles],
     });
     for (const file of outputFiles) outputs[`lib/${basename(file.path)}`] = file.text;
+    outputs['lib/client.js'] += licenceNotices(dir, metafile);
   }
   return outputs;
 }
