@@ -116,7 +116,8 @@ export function timonReserved(why: 'reserved' | 'unidentified' | 'capture' | 'ke
     unidentified: 'What this Timon window shows could not be identified for certain, so the action is refused. Only a window of the Timon desktop app on this computer, showing '
       + 'its own interface, can be worked in; a Timon page in a browser never can. Guide the user with words instead.',
     capture: 'Take a screenshot of the Timon window first (computer_screenshot with its windowId), then act in the pixels of that capture. In Timon you work from screenshots and '
-      + 'coordinates only: no marks, no accessibility tree, no real pointer.',
+      + 'coordinates only: no marks, no accessibility tree, no real pointer. If Timon is only in front of the window you need, name that window instead '
+      + '(a screenshot with its windowId, or computer_focus_window).',
     keys: 'In Timon only the left button, plain keys and the editing shortcuts (select all, copy, paste, cut, undo) are accepted.',
     'not-editable': 'No text field of Timon that you may write in has the keyboard: click one first.',
   }[why];

@@ -88,7 +88,8 @@ const SURFACE: Record<string, string[]> = {
     'isAutonomousMission', 'isComputerCommand', 'isDesktopMissing', 'isGuardedComputerCommand', 'journalArgs', 'journalOfAgent',
     'journalOfMission', 'listHosts', 'machineDisplayName', 'mission', 'nextCommand', 'offerAfterRefusal', 'parseGuardedComputerCommand',
     'preparedAction', 'proposeComputerUse', 'readThumbnail', 'recordJournal', 'reducedArgs', 'refusalOfferMessage', 'registerProposalKind',
-    'requestPermission', 'saveThumbnail', 'timonPageMessage', 'withoutThumbData',
+    'requestPermission', 'saveThumbnail', 'setTimonAccess', 'timonAccess', 'timonAccessBody', 'timonPageMessage',
+    'withoutThumbData',
   ],
   database: ['openReadOnly'],
   documents: [

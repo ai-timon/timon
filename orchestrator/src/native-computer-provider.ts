@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { TIMON_HOME } from './paths.js';
 import { apiError, type ApiErrorBody } from './api-error.js';
 import type { ComputerUseMode } from './computer-use-mode.js';
+import { timonAccess } from './computer-use/timon-access.js';
 
 /**
  * A refusal the computer-use routes answer with. A bare string is text with no
@@ -174,6 +175,11 @@ function desktopRefusal(body: { error?: unknown; code?: unknown; app?: unknown }
     // The route words it again for a mission nobody watches, or a shared computer (`timonPageMessage`).
     return new NativeComputerError(apiError('computer_timon_page', timonPageMessage({ watched: true })), 403);
   }
+  if (code === 'computer_timon_protected') {
+    // "Protected access" is on: the desktop knows which part of Timon was refused and what to do instead.
+    const found = message ?? 'That part of Timon is reserved for the user.';
+    return new NativeComputerError(apiError('computer_timon_protected', found), 403);
+  }
   if (code === 'computer_timon_minimize_unavailable') {
     return new NativeComputerError(apiError('computer_timon_minimize_unavailable', 'Timon cannot be minimised on this computer: ask the user to move it out of the way themselves, then try again.'), 501);
   }
@@ -237,6 +243,10 @@ function desktopRefusal(body: { error?: unknown; code?: unknown; app?: unknown }
 function agentScope(options: Parameters<typeof callNativeComputer>[3]): Record<string, unknown> {
   const scope: Record<string, unknown> = { allowedApps: options?.allowedApps ?? [], mode: options?.mode ?? 'foreground' };
   if (options?.allApps === true) Object.assign(scope, { allApps: true, excludedApps: options.excludedApps ?? [] });
+  // Read here and never from the caller: it is the setting of the computer whose screen is driven, so a daemon
+  // that drives this one from elsewhere brings no level of its own. Sent only when on, like `allApps`.
+  const timon = timonAccess();
+  if (timon !== 'off') scope.timonAccess = timon;
   return scope;
 }
 

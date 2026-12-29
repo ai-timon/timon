@@ -15,6 +15,7 @@ await import('../tests/helpers/claude-provider.js');
 const { getBackend } = await import('./backends/index.js');
 const { registerDialect, registerProfile } = await import('./backends/registry.js');
 const { COMPUTER_METHOD_TOOLS, computerUseSection } = await import('./computer-use-method.js');
+const { setTimonAccess, TIMON_ACCESS_LEVELS } = await import('./computer-use/timon-access.js');
 type Dialect = import('./backends/types.js').Dialect;
 
 const OWNER = 'preamble-computer-use-test';
@@ -67,10 +68,10 @@ test('every computer tool the method names is one the computer MCP server expose
   const server = readFileSync(fileURLToPath(new URL('../bin/computer-mcp.mjs', import.meta.url)), 'utf8');
   const exposed = new Set([...server.matchAll(/\{ name: '(computer_[a-z0-9_]+)'/g)].map((m) => m[1]));
   assert.ok(exposed.size > 10, 'the tool list of the server was read');
-  const named = new Set([...computerUseSection().matchAll(/`(computer_[a-z0-9_]+)`/g)].map((m) => m[1]));
+  const named = new Set(TIMON_ACCESS_LEVELS.flatMap((level) => [...computerUseSection(level).matchAll(/`(computer_[a-z0-9_]+)`/g)].map((m) => m[1])));
   for (const tool of COMPUTER_METHOD_TOOLS) assert.ok(named.has(tool), `${tool} is listed and named in the method`);
   const refusals = new Set([
-    'computer_app_not_allowed', 'computer_background_only', 'computer_screen_locked', 'computer_action_denied', 'computer_timon_page',
+    'computer_app_not_allowed', 'computer_background_only', 'computer_screen_locked', 'computer_action_denied', 'computer_timon_page', 'computer_timon_protected',
   ]);
   for (const tool of named) {
     if (refusals.has(tool!)) continue;
@@ -78,8 +79,19 @@ test('every computer tool the method names is one the computer MCP server expose
   }
 });
 
-test('the method stays short', () => {
-  assert.ok(computerUseSection().split('\n').length <= 25, 'about twenty lines at most: it is read at every spawn');
+test('the method stays short, at every level of access to Timon', () => {
+  for (const level of TIMON_ACCESS_LEVELS) {
+    assert.ok(computerUseSection(level).split('\n').length <= 26, 'about twenty lines at most: it is read at every spawn');
+  }
+});
+
+test('what an agent reads about Timon follows the level, off unless a person chose another', () => {
+  assert.match(computerUseSection(), /you never act in Timon/);
+  assert.match(preambleFor('claude', true), /you never act in Timon/);
+  assert.match(computerUseSection('protected'), /`computer_timon_protected` means tell them what to click/);
+  assert.match(computerUseSection('full'), /never approve your own request there/);
+  setTimonAccess('protected');
+  try { assert.ok(preambleFor('claude', true).includes(computerUseSection('protected'))); } finally { setTimonAccess('off'); }
 });
 
 test('the method is system-neutral and carries the diff, background and driver guidance', () => {

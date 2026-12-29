@@ -58,6 +58,7 @@ import { redactDeep, redactText } from './secrets/redact.js';
 import { readSkillsContent, readSkillsAllowedTools } from './skills.js';
 import { anyProfilePaired } from './chrome-extension/autonomous.js';
 import { computerUseSection } from './computer-use-method.js';
+import { timonAccess } from './computer-use/timon-access.js';
 import { describeSkill } from './skill-registry.js';
 import { listSkillFiles, remoteSkillFiles, REMOTE_SKILL_FILES_BUDGET, REMOTE_SKILL_FILES_PROMPT_BUDGET, skillFilesOnDisk } from './skill-files.js';
 import {
@@ -1191,7 +1192,7 @@ ${!builtInBrowserOn() ? '' : ctx.timonMcp ? timonBrowserBullet() : timonBrowserB
   never at a hard-coded path of the system's shared temporary folder: it is this mission's own
   folder, which Timon removes when the mission ends. Nothing to clean up yourself: no \`rm -rf\`
   on a temporary path.
-${NATIVE_EDITS_BULLET}${ctx.computer && ctx.timonMcp ? `\n${computerUseSection()}` : ''}${ctx.pilot && ctx.timonMcp ? pilotSection() : ''}
+${NATIVE_EDITS_BULLET}${ctx.computer && ctx.timonMcp ? `\n${computerUseSection(timonAccess())}` : ''}${ctx.pilot && ctx.timonMcp ? pilotSection() : ''}
 ${ctx.timonMcp ? timonOfficialTools() : ''}`;
 }
 

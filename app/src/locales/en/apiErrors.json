@@ -637,6 +637,8 @@
     "computer_proposal_all_apps_refused": "\"All applications\" and its exclusions are not proposed: only a person sets them, from the agent's Permissions. Propose the applications you need instead.",
     "computer_app_excluded": "{detail}",
     "computer_timon_page": "The window in front shows a Timon page: an agent may not click, type or act in Timon, where only a person approves a card or a permission.",
+    "computer_timon_protected": "That part of Timon is reserved for you, or could not be identified, so the agent was refused.",
+    "computer_timon_access_people_only": "Only a superadmin signed in to Timon can change what agents may do in Timon's own windows.",
     "computer_background_only": "This agent works in the background: use a11y_tree and a11y_action. The screen, the mouse, the keyboard and focusing a window are refused.",
     "computer_screen_locked": "The screen is locked, asleep or not this user's, so the action was refused. Stop and tell the user, who must unlock it themselves; never try to unlock it or type a password.",
     "computer_window_not_found": "That window no longer exists. List the open windows again.",

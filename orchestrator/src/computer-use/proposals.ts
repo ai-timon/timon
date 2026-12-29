@@ -39,6 +39,7 @@ import { db, dbApi, type LayoutProposalRow, type LayoutProposalStatus, type Miss
 import { BRAND } from '../brand.js';
 import type { RefusedApp } from '../native-computer-provider.js';
 import { conversationGrants, grantForConversation, withConversationGrants } from './conversation-grants.js';
+import { timonAccess } from './timon-access.js';
 import { deliverLate } from '../late-delivery.js';
 import { missionPermissionState } from '../mission-permission-mode.js';
 import { overrideAuthority } from '../users/privileged-overrides.js';
@@ -413,11 +414,12 @@ export type RefusalOffer = { id: string; created: boolean; app: string };
  * always, without the agent having to ask. One open card per application and conversation.
  *
  * Nothing is offered to a mission nobody watches (Kanban task, routine, sub-mission), for Timon itself
- * or for an excluded application (the desktop never names one: its refusal has another code). It is
- * never applied without the click, Bypass included: only an agent's own request is applied at once there.
+ * unless a superadmin opened it to computer use (`timon-access.ts`), or for an excluded application (the
+ * desktop never names one: its refusal has another code). It is never applied without the click, Bypass
+ * included: only an agent's own request is applied at once there.
  */
 export function offerAfterRefusal(missionId: string, refused: RefusedApp, now = Date.now()): RefusalOffer | null {
-  if (isTimonItself(refused)) return null;
+  if (isTimonItself(refused) && timonAccess() === 'off') return null;
   const mission = dbApi.getMission(missionId);
   if (!mission || mission.status !== 'running' || isAutonomousMission(mission) || mission.parent_mission_id) return null;
   const owner: UserRow | undefined = dbApi.missionAccount(mission.id);
