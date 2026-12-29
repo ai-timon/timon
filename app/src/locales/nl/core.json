@@ -1688,7 +1688,7 @@
     "addColumnTab": "Een tabblad aan deze kolom toevoegen",
     "closeColumnTab": "Dit tabblad sluiten",
     "closeColumnTabHint": "Dit tabblad sluiten — de kaarten gaan naar het eerste tabblad",
-    "resizeColumn": "{column}: grootte wijzigen — sleep of gebruik de pijltjestoetsen; de andere kolom volgt, houd Ctrl ingedrukt om alleen deze te wijzigen; dubbelklik herstelt de standaardbreedte",
+    "resizeColumn": "{column}: grootte wijzigen — sleep of gebruik de pijltjestoetsen; houd Ctrl (⌘ op een Mac) ingedrukt om de andere kolom gespiegeld mee te bewegen; dubbelklik herstelt de standaardbreedte",
     "resizeThread": "Gesprek: grootte wijzigen — sleep of gebruik de pijltjestoetsen; dubbelklik herstelt de automatische breedte",
     "addColumn": "Kolom toevoegen",
     "addColumnHint": "Een tweede kolom naast deze toevoegen — die wordt een tabblad als het scherm te smal is",

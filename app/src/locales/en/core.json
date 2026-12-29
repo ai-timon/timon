@@ -1844,7 +1844,7 @@
     "addColumnTab": "Add a tab to this column",
     "closeColumnTab": "Close this tab",
     "closeColumnTabHint": "Close this tab — its cards move to the first tab",
-    "resizeColumn": "{column}: resize — drag, or use the arrow keys; the other column follows, hold Ctrl to resize this one alone; double-click restores the default width",
+    "resizeColumn": "{column}: resize — drag, or use the arrow keys; hold Ctrl (⌘ on a Mac) to move the other column in mirror; double-click restores the default width",
     "resizeThread": "Conversation: resize — drag, or use the arrow keys; double-click restores the automatic width",
     "addColumn": "Add a column",
     "addColumnHint": "Add a second column beside this one — it folds into a tab when the screen is too narrow",

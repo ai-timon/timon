@@ -863,12 +863,12 @@ export type RailResize = {
   width: number;
   max: number;
   /**
-   * The column on the other side, resized by the same amount so the screen
-   * stays symmetrical. Absent = nothing to mirror. Ctrl (⌘ on a Mac) held
-   * during the gesture resizes this column alone.
+   * The column on the other side, on a page of exactly three columns: Ctrl (⌘
+   * on a Mac) held during the gesture resizes it by the same amount, the
+   * thread absorbing both. Absent = nothing to mirror.
    */
   twin?: { width: number; max: number };
-  /** `persist: false` while dragging. `jumelle`: the mirror's new width, `null` when not mirrored. */
+  /** `persist: false` while dragging. `twin`: the other column's width, `null` when the gesture leaves it alone. */
   onChange: (width: number, persist: boolean, twin: number | null) => void;
   onReset: () => void;
 };
@@ -879,8 +879,8 @@ export type RailResize = {
  * A thin vertical line shows on hover, focus and drag — no rule drawn at rest
  * (AGENTS.md rule 16). Drag with mouse, pen or finger (pointer capture), arrows
  * from the keyboard (Shift for larger steps), Home / End for the bounds,
- * double-click for the default width. The column on the other side follows
- * (`jumelle`) unless Ctrl / ⌘ is held.
+ * double-click for the default width. The column on the other side stays as it
+ * is, unless Ctrl / ⌘ is held: it then moves in mirror (`twin`).
  */
 function WidthHandle({
   side,
@@ -893,22 +893,31 @@ function WidthHandle({
 }) {
   const { width, max, twin, onChange, onReset } = resize;
   const min = Math.min(WIDTH_MIN, max);
-  const clamp = useCallback((v: number) => Math.round(Math.max(min, Math.min(max, v))), [min, max]);
   // The edge follows the pointer: on the left the column grows to the right,
   // on the right it grows to the left.
   const direction = side === 'left' ? 1 : -1;
-  const drag = useRef<{ pointerId: number; x: number; width: number; twin: { width: number; max: number } | null; moved: boolean } | null>(null);
+  // `max` as it was at the start: it counts the room left, which the mirror
+  // takes from too.
+  type Start = { width: number; max: number; twin: { width: number; max: number } | null; paired: boolean };
+  const drag = useRef<Start & { pointerId: number; x: number; moved: boolean } | null>(null);
   const frame = useRef<number | null>(null);
   const [active, setActive] = useState(false);
   useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
 
-  /** Where the gesture lands: this column, and its mirror unless `seul`. */
-  const aim = (start: number, twin: { width: number; max: number } | null, wanted: number, alone: boolean): [number, number | null] => {
-    if (!twin || alone) return [clamp(wanted), null];
-    const r = pairedWidths(start, wanted, max, twin);
-    return [r.width, r.twin];
+  /** Where the gesture lands: this column, and the other one when `mirror`. */
+  const aim = (start: Start, wanted: number, mirror: boolean): [number, number | null] => {
+    if (start.twin && mirror) {
+      start.paired = true;
+      const r = pairedWidths(start.width, wanted, start.max, start.twin);
+      return [r.width, r.twin];
+    }
+    // The key let go on the way: the other column goes back where it was.
+    return [
+      Math.round(Math.max(Math.min(WIDTH_MIN, start.max), Math.min(start.max, wanted))),
+      start.twin && start.paired ? start.twin.width : null,
+    ];
   };
-  const follow = (x: number, alone: boolean) => {
+  const follow = (x: number, mirror: boolean) => {
     const start = drag.current;
     if (!start) return;
     start.moved = true;
@@ -917,19 +926,17 @@ function WidthHandle({
     if (frame.current !== null) cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
       frame.current = null;
-      const [w, j] = aim(start.width, start.twin, start.width + direction * (x - start.x), alone);
+      const [w, j] = aim(start, start.width + direction * (x - start.x), mirror);
       onChange(w, false, j);
     });
   };
-  const finish = (x: number | null, alone: boolean) => {
+  const finish = (x: number | null, mirror: boolean) => {
     const start = drag.current;
     drag.current = null;
     setActive(false);
     if (frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; }
     if (!start) return;
-    const [w, j] = x === null
-      ? [start.width, start.twin ? start.twin.width : null]
-      : aim(start.width, start.twin, start.width + direction * (x - start.x), alone);
+    const [w, j] = aim(start, x === null ? start.width : start.width + direction * (x - start.x), x !== null && mirror);
     // A click, or the first half of a double-click, moved nothing: no write.
     if (start.moved || w !== start.width) onChange(w, true, j);
   };
@@ -955,7 +962,7 @@ function WidthHandle({
         if (e.button !== 0) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        drag.current = { pointerId: e.pointerId, x: e.clientX, width, twin: twin ?? null, moved: false };
+        drag.current = { pointerId: e.pointerId, x: e.clientX, width, max, twin: twin ?? null, paired: false, moved: false };
         setActive(true);
       }}
       onPointerMove={(e) => {
@@ -968,7 +975,7 @@ function WidthHandle({
       }}
       // Capture lost without a release (window left, touch cancelled): the
       // column goes back to where the gesture started.
-      onLostPointerCapture={() => { if (drag.current) finish(null, true); }}
+      onLostPointerCapture={() => { if (drag.current) finish(null, false); }}
       onKeyDown={(e) => {
         const step = e.shiftKey ? 64 : 16;
         const target = {
@@ -979,7 +986,7 @@ function WidthHandle({
         }[e.key];
         if (target === undefined) return;
         e.preventDefault();
-        const [w, j] = aim(width, twin ?? null, target, e.ctrlKey || e.metaKey);
+        const [w, j] = aim({ width, max, twin: twin ?? null, paired: false }, target, e.ctrlKey || e.metaKey);
         onChange(w, true, j);
       }}
       onDoubleClick={onReset}

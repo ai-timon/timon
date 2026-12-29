@@ -1688,7 +1688,7 @@
     "addColumnTab": "Añadir una pestaña a esta columna",
     "closeColumnTab": "Cerrar esta pestaña",
     "closeColumnTabHint": "Cerrar esta pestaña — sus tarjetas pasan a la primera pestaña",
-    "resizeColumn": "{column}: cambiar tamaño — arrastra o usa las flechas del teclado; la otra columna sigue, mantén Ctrl para cambiar solo esta; doble clic restablece el ancho predeterminado",
+    "resizeColumn": "{column}: cambiar tamaño — arrastra o usa las flechas del teclado; mantén Ctrl (⌘ en Mac) para mover la otra columna en espejo; doble clic restablece el ancho predeterminado",
     "resizeThread": "Conversación: cambiar tamaño — arrastra o usa las flechas del teclado; doble clic restablece el ancho automático",
     "addColumn": "Añadir una columna",
     "addColumnHint": "Añadir una segunda columna junto a esta — se pliega en una pestaña cuando la pantalla es demasiado estrecha",

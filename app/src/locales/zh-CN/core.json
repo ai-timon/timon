@@ -1717,7 +1717,7 @@
     "addColumnTab": "在此栏中添加标签页",
     "closeColumnTab": "关闭此标签页",
     "closeColumnTabHint": "关闭此标签页，其中的卡片将移到第一个标签页",
-    "resizeColumn": "{column}：拖动或使用方向键调整宽度，另一栏会同步调整；按住 Ctrl 可单独调整此栏；双击恢复默认宽度",
+    "resizeColumn": "{column}：拖动或使用方向键调整宽度，按住 Ctrl（Mac 上为 ⌘）可让另一栏对称调整；双击恢复默认宽度",
     "resizeThread": "对话：拖动或使用方向键调整宽度，双击恢复自动宽度",
     "addColumn": "添加一栏",
     "addColumnHint": "在此栏旁添加第二栏，屏幕过窄时会折叠为标签页",

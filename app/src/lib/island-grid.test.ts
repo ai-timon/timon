@@ -105,3 +105,49 @@ test('a grid that would nest too deep keeps its whole line', () => {
   assert.equal(handles.filter((h) => h.dir === 'column').length, 2);
   assert.equal(crossings.length, 1, 'the crossing still moves the widths of both rows');
 });
+
+test('three columns: the mirror widens or narrows both sides, the middle absorbs', () => {
+  const tree: IslandTree = { v: 1, focus: 'b', root: split('root', 'row', [0.25, 0.5, 0.25], [leaf('a'), leaf('b'), leaf('c')]) };
+  const was = rectsOf(tree);
+  const grab = (before: string, after: string) => grabBoundary(tree, { dir: 'row', before, after }, stage)!;
+  for (const [line, px] of [[grab('a', 'b'), 60], [grab('b', 'c'), -60]] as const) {
+    const now = rectsOf(line.mirror!.op(line.mirror!.hold(px, true))(tree).tree);
+    close(now.a!, { ...was.a!, width: was.a!.width + 60 }, 'a');
+    close(now.c!, { ...was.c!, x: was.c!.x - 60, width: was.c!.width + 60 }, 'c');
+  }
+  // Alone, the other side stays; the key let go on the way puts it back.
+  const line = grab('a', 'b');
+  const mirrored = line.mirror!.op(60)(tree).tree;
+  for (const from of [tree, mirrored]) {
+    const now = rectsOf(line.op(60)(from).tree);
+    close(now.a!, { ...was.a!, width: was.a!.width + 60 }, 'a');
+    close(now.c!, was.c!, 'c');
+  }
+  // The middle keeps its minimum, whatever is asked.
+  const wide = rectsOf(line.mirror!.op(line.mirror!.hold(5000, true))(tree).tree);
+  assert.ok(wide.b!.width >= 100 - 1e-6);
+});
+
+test('no mirror on a page of two or four columns, nor in a row that does not span the page', () => {
+  assert.equal(grabBoundary(rows(), { dir: 'row', before: 'chat', after: 'a' }, stage)!.mirror, undefined);
+  const four: IslandTree = { v: 1, focus: 'a', root: split('root', 'row', [0.25, 0.25, 0.25, 0.25], [leaf('a'), leaf('b'), leaf('c'), leaf('d')]) };
+  assert.equal(grabBoundary(four, { dir: 'row', before: 'a', after: 'b' }, stage)!.mirror, undefined);
+  const nested: IslandTree = { v: 1, focus: 'x', root: split('root', 'row', [0.5, 0.5], [leaf('x'), split('col', 'column', [0.5, 0.5], [
+    leaf('y'), split('row', 'row', [0.3, 0.4, 0.3], [leaf('a'), leaf('b'), leaf('c')]),
+  ])]) };
+  assert.equal(grabBoundary(nested, { dir: 'row', before: 'a', after: 'b' }, stage)!.mirror, undefined);
+});
+
+test('three columns of two rows: the mirror of a portion moves its own row', () => {
+  const tree: IslandTree = { v: 1, focus: 'a', root: split('root', 'row', [0.25, 0.5, 0.25], [
+    split('c1', 'column', [0.5, 0.5], [leaf('a'), leaf('d')]),
+    split('c2', 'column', [0.5, 0.5], [leaf('b'), leaf('e')]),
+    split('c3', 'column', [0.5, 0.5], [leaf('c'), leaf('f')]),
+  ]) };
+  const was = rectsOf(tree);
+  const line = grabBoundary(tree, { dir: 'row', before: 'a', after: 'b' }, stage)!;
+  const now = rectsOf(line.mirror!.op(40)(tree).tree);
+  close(now.a!, { ...was.a!, width: was.a!.width + 40 }, 'a');
+  close(now.c!, { ...was.c!, x: was.c!.x - 40, width: was.c!.width + 40 }, 'c');
+  for (const id of ['d', 'e', 'f']) close(now[id]!, was[id]!, id);
+});

@@ -414,7 +414,7 @@ To put a widget in another tab, drag it onto that tab (tabs grow while you drag)
 
 ## Column width and a second column
 
-Drag the inner edge of a side column — the one facing the conversation — to make it wider or narrower; a thin line shows under the pointer. The column on the other side follows by the same amount, so the screen stays symmetrical; hold `Ctrl` (`⌘` on macOS) while dragging to resize only the column you hold. You can also click the edge and use the left and right arrow keys (hold Shift for bigger steps), `Home` and `End` for the narrowest and widest. Double-click the edge to go back to the default width. Widths are saved with your layout.
+Drag the inner edge of a side column — the one facing the conversation — to make it wider or narrower; a thin line shows under the pointer. Each side keeps its own width. With one column on each side of the conversation, hold `Ctrl` (`⌘` on macOS) while dragging to move both in mirror: they widen or narrow together and the conversation takes up the difference. You can also click the edge and use the left and right arrow keys (hold Shift for bigger steps), `Home` and `End` for the narrowest and widest. Double-click the edge to go back to the default width. Widths are saved with your layout.
 
 The conversation itself can be made wider or narrower too: drag either edge of the text column (a thin line shows under the pointer just outside the messages). It stays centred, so both edges move. Double-click an edge to let the width follow the room the chat has again.
 

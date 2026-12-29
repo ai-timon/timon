@@ -1688,7 +1688,7 @@
     "addColumnTab": "Aggiungi una scheda a questa colonna",
     "closeColumnTab": "Chiudi questa scheda",
     "closeColumnTabHint": "Chiudi questa scheda — le sue schede passano alla prima",
-    "resizeColumn": "{column}: ridimensiona — trascina, oppure usa i tasti freccia; l’altra colonna segue, tieni premuto Ctrl per ridimensionare solo questa; il doppio clic ripristina la larghezza predefinita",
+    "resizeColumn": "{column}: ridimensiona — trascina, oppure usa i tasti freccia; tieni premuto Ctrl (⌘ su Mac) per muovere l’altra colonna a specchio; il doppio clic ripristina la larghezza predefinita",
     "resizeThread": "Conversazione: ridimensiona — trascina, oppure usa i tasti freccia; il doppio clic ripristina la larghezza automatica",
     "addColumn": "Aggiungi una colonna",
     "addColumnHint": "Aggiungi una seconda colonna accanto a questa — diventa una scheda quando lo schermo è troppo stretto",

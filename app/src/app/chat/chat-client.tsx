@@ -6626,11 +6626,11 @@ export function ChatClient({
               pushedAside={focus}
               offset={rail.offset}
               resize={(() => {
-                // The same rank on the other side — a column mirrors a column,
-                // a second column a second column — so the screen stays
-                // symmetrical. Ctrl resizes this one alone (`WidthHandle`).
+                // Three columns exactly, the thread in the middle: Ctrl moves
+                // the other side in mirror (`WidthHandle`). A second column on
+                // either side makes four, and nothing to mirror.
                 const autre = cote.side === 'left' ? rails.right : rails.left;
-                const jumelle = autre.visible ? autre.rails.find((r) => r.second === rail.second) : undefined;
+                const jumelle = autre.visible && autre.rails.length === 1 && cote.rails.length === 1 ? autre.rails[0] : undefined;
                 return {
                   width: rail.width,
                   max: rail.max,

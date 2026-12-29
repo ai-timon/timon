@@ -1844,7 +1844,7 @@
     "addColumnTab": "Ajouter un onglet à cette colonne",
     "closeColumnTab": "Fermer cet onglet",
     "closeColumnTabHint": "Fermer cet onglet — ses cartes passent dans le premier onglet",
-    "resizeColumn": "{column} : redimensionner — glisser, ou flèches du clavier ; l'autre colonne suit, maintenir Ctrl pour ne redimensionner que celle-ci ; double-clic pour la largeur par défaut",
+    "resizeColumn": "{column} : redimensionner — glisser, ou flèches du clavier ; maintenir Ctrl (⌘ sur Mac) pour que l'autre colonne bouge en miroir ; double-clic pour la largeur par défaut",
     "resizeThread": "Conversation : redimensionner — glisser, ou flèches du clavier ; double-clic pour la largeur automatique",
     "addColumn": "Ajouter une colonne",
     "addColumnHint": "Ajouter une deuxième colonne à côté de celle-ci — elle se replie en onglet si l'écran est trop étroit",
