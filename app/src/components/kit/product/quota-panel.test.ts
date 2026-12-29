@@ -23,3 +23,20 @@ test('only measured windows get meters and Escape returns to the opener', async 
   assert.ok(!page.document.querySelector('[role=dialog]'));
   await page.unmount();
 });
+
+test('measured providers share a two-column grid, the others take a full row', async () => {
+  const providers = [
+    { name: 'One', mark: null, fiveHours: { used: 42, reset: '18:00' } },
+    { name: 'Two', mark: null, sevenDays: { used: 91 } },
+    { name: 'Three', mark: null, note: 'Not connected' },
+  ];
+  const page = await mount(h(QuotaPanel, { providers, variant: 'wide-tile' }));
+  const grid = page.get('[data-quota-grid]');
+  assert.match(grid.getAttribute('class')!, /\bgrid-cols-2\b/);
+  assert.deepEqual(Array.from(grid.querySelectorAll(':scope > section')).map(tile => tile.getAttribute('aria-label')), ['One', 'Two']);
+  assert.match(page.get('[data-quota-rows]').textContent!, /Three.*Not connected/);
+  // The tile shows the time alone; the meter keeps the sentence.
+  assert.ok(!grid.textContent!.includes('Resets'));
+  assert.match(page.get('[role=meter]').getAttribute('aria-valuetext')!, /Resets at 18:00/);
+  await page.unmount();
+});

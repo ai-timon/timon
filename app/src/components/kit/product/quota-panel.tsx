@@ -52,6 +52,37 @@ function Trend({ providers }: { providers: readonly ProviderQuota[] }) {
   </div>;
 }
 
+/** Stacked where a tile is too narrow for both on a line: the name would shrink to one letter. */
+function ProviderHead({ provider, stacked }: { provider: ProviderQuota; stacked?: boolean }) {
+  const highest = busiest(provider);
+  return <h3 className={cn('flex min-w-0 text-kit-small font-semibold', stacked ? 'flex-col' : 'items-baseline justify-between gap-2')}>
+    <span className="min-w-0 truncate" title={provider.name}>{provider.name}</span>
+    <span className="shrink-0 font-medium tabular-nums text-kit-muted-foreground"><span className="sr-only">{quotaWord(highest)} </span>
+      {highest === null ? <span aria-hidden="true">—</span> : percent(highest)}</span>
+  </h3>;
+}
+
+/** In a tile half the panel wide, the line shows the time alone; the meter says the whole sentence. */
+function Meters({ provider }: { provider: ProviderQuota }) {
+  return <div className="mt-auto grid gap-1.5">{(['fiveHours', 'sevenDays'] as const).map(key => {
+    const reading = provider[key];
+    if (!reading) return null;
+    const value = quotaValue(reading.used);
+    const label = t(`kitProduct.${key}`);
+    const used = value === null ? t('kitProduct.unread') : percent(value);
+    const reset = reading.reset && t('kitProduct.reset', { time: reading.reset });
+    return <div key={key} className="grid gap-1">
+      <div className="flex flex-wrap justify-between gap-x-1 text-kit-micro tabular-nums text-kit-muted-foreground">
+        <span>{label}</span><span title={reset}>{value === null ? '—' : reading.reset}</span>
+      </div>
+      {value !== null && <div role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}
+        aria-valuetext={[used, label, reset].filter(Boolean).join(' · ')} className="h-1 overflow-hidden rounded-full bg-kit-foreground/10">
+        <div style={{ width: value + '%' }} className={cn('h-full rounded-full bg-current motion-safe:transition-[width] motion-safe:duration-kit-slow', quotaTone(value))} />
+      </div>}
+    </div>;
+  })}</div>;
+}
+
 export function QuotaPanel({ providers, variant = 'popover', onRefresh, onClose, returnFocus, onKeyDown, className, ...props }: QuotaPanelProps) {
   const floating = variant === 'popover' || variant === 'sheet';
   const wide = variant === 'wide-tile';
@@ -62,7 +93,10 @@ export function QuotaPanel({ providers, variant = 'popover', onRefresh, onClose,
     title.current?.focus();
     return () => { if (previous instanceof HTMLElement) previous.focus(); };
   }, [floating, returnFocus]);
-  const read = providers.filter(provider => busiest(provider) !== null).length;
+  const measured = providers.filter(provider => busiest(provider) !== null);
+  const unmeasured = providers.filter(provider => busiest(provider) === null);
+  const narrow = variant === 'narrow-tile';
+  const ring = wide ? 'size-[38px]' : narrow ? 'size-7' : 'size-8';
 
   return <section {...props} role={floating ? 'dialog' : 'region'} aria-label={t('kitProduct.quotas')}
     className={cn('relative grid min-w-0 text-kit-ui text-kit-foreground',
@@ -81,42 +115,30 @@ export function QuotaPanel({ providers, variant = 'popover', onRefresh, onClose,
     {/* A Sheet writes the title itself. */}
     <div className={cn('flex h-8 items-center justify-end gap-2', variant === 'sheet' && !onRefresh && !onClose && 'sr-only')}>
       <h2 tabIndex={floating ? -1 : undefined} ref={title} className={cn('text-kit-ui font-semibold', variant === 'sheet' ? 'sr-only' : !wide && 'flex-1', 'focus-visible:outline-none')}>{t('kitProduct.quotas')}</h2>
-      {wide && <span className="min-w-0 flex-1 truncate text-kit-small text-kit-muted-foreground">{t('kitProduct.measured', { count: read })}</span>}
+      {wide && <span className="min-w-0 flex-1 truncate text-kit-small text-kit-muted-foreground">{t('kitProduct.measured', { count: measured.length })}</span>}
       {onRefresh && <IconButton size="sm" className="text-kit-muted-foreground" aria-label={t('kitProduct.refresh')} icon={<RefreshCw />} onClick={onRefresh} />}
       {floating && onClose && <IconButton size="sm" className="text-kit-muted-foreground" aria-label={t('kitProduct.close')} icon={<X />} onClick={onClose} />}
     </div>
     {!providers.length && <p className="py-3 text-kit-small text-kit-muted-foreground">{t('kitProduct.unread')}</p>}
-    {providers.map(provider => {
-      const highest = busiest(provider);
-      return <section key={provider.name} aria-label={provider.name} className="grid min-h-kit-touch-target min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 py-3">
-        <QuotaMark provider={provider} className={wide ? 'size-[38px]' : 'size-8'} />
-        <div className="min-w-0">
-          <h3 className="flex items-baseline justify-between gap-3 text-kit-small font-semibold">
-            <span className="min-w-0 truncate">{provider.name}</span>
-            <span className="shrink-0 font-medium tabular-nums text-kit-muted-foreground"><span className="sr-only">{quotaWord(highest)} </span>
-              {highest === null ? <span aria-hidden="true">—</span> : percent(highest)}</span>
-          </h3>
-          {highest === null ? <p className="mt-1 text-kit-small text-kit-muted-foreground">{provider.note ?? t('kitProduct.unread')}</p>
-            : <div className="mt-2 grid gap-2">{(['fiveHours', 'sevenDays'] as const).map(key => {
-              const reading = provider[key];
-              if (!reading) return null;
-              const value = quotaValue(reading.used);
-              const label = t(`kitProduct.${key}`);
-              const used = value === null ? t('kitProduct.unread') : percent(value);
-              const reset = reading.reset && t('kitProduct.reset', { time: reading.reset });
-              return <div key={key} className="grid gap-1">
-                <div className="flex justify-between gap-2 text-kit-micro tabular-nums text-kit-muted-foreground">
-                  <span>{label}</span><span className="min-w-0 truncate">{value === null ? used : reset}</span>
-                </div>
-                {value !== null && <div role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}
-                  aria-valuetext={[used, label, reset].filter(Boolean).join(' · ')} className="h-1 overflow-hidden rounded-full bg-kit-foreground/10">
-                  <div style={{ width: value + '%' }} className={cn('h-full rounded-full bg-current motion-safe:transition-[width] motion-safe:duration-kit-slow', quotaTone(value))} />
-                </div>}
-              </div>;
-            })}</div>}
+    {/* Measured providers side by side; one with nothing to draw takes a full line for its reason. */}
+    {measured.length > 0 && <div data-quota-grid="measured" className="grid grid-cols-2 gap-2 pt-2">
+      {measured.map(provider => <section key={provider.name} aria-label={provider.name} className="flex min-w-0 flex-col gap-2 rounded-kit-item bg-kit-foreground/[.05] p-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <QuotaMark provider={provider} className={ring} />
+          <div className="min-w-0 flex-1"><ProviderHead provider={provider} stacked={narrow} /></div>
         </div>
-      </section>;
-    })}
+        <Meters provider={provider} />
+      </section>)}
+    </div>}
+    {unmeasured.length > 0 && <div data-quota-rows="unmeasured" className="grid gap-1.5 pt-2">
+      {unmeasured.map(provider => <section key={provider.name} aria-label={provider.name} className="flex min-h-kit-touch-target min-w-0 items-start gap-2.5 rounded-kit-item bg-kit-foreground/[.03] px-2.5 py-2">
+        <QuotaMark provider={provider} className="size-7" />
+        <div className="min-w-0 flex-1">
+          <ProviderHead provider={provider} />
+          <p className="mt-1 text-kit-small text-kit-muted-foreground">{provider.note ?? t('kitProduct.unread')}</p>
+        </div>
+      </section>)}
+    </div>}
     {variant !== 'narrow-tile' && <Trend providers={providers} />}
   </section>;
 }

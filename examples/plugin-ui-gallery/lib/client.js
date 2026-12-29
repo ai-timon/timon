@@ -1664,7 +1664,7 @@ var product = {
   },
   QuotaPanel({ report }) {
     const props = { providers: [birch, lime, coral, fern], onRefresh: () => report("Refreshed") };
-    return /* @__PURE__ */ React10.createElement(React10.Fragment, null, /* @__PURE__ */ React10.createElement(Row, { label: "Opened from the bar · narrow tile" }, /* @__PURE__ */ React10.createElement(Line, { gap: 24 }, /* @__PURE__ */ React10.createElement(QuotaPanel, { ...props, onClose: () => report("Closed") }), /* @__PURE__ */ React10.createElement("div", { style: { width: 232, maxWidth: "100%" } }, /* @__PURE__ */ React10.createElement(QuotaPanel, { ...props, variant: "narrow-tile" })))), /* @__PURE__ */ React10.createElement(Row, { label: "Wide tile" }, /* @__PURE__ */ React10.createElement(Stack, null, /* @__PURE__ */ React10.createElement(QuotaPanel, { ...props, variant: "wide-tile" }))));
+    return /* @__PURE__ */ React10.createElement(React10.Fragment, null, /* @__PURE__ */ React10.createElement(Row, { label: "Opened from the bar · narrow tile" }, /* @__PURE__ */ React10.createElement(Line, { gap: 24 }, /* @__PURE__ */ React10.createElement(QuotaPanel, { ...props, onClose: () => report("Closed") }), /* @__PURE__ */ React10.createElement("div", { style: { width: 232, maxWidth: "100%" } }, /* @__PURE__ */ React10.createElement(QuotaPanel, { ...props, variant: "narrow-tile" })))), /* @__PURE__ */ React10.createElement(Row, { label: "Wide tile · measured providers two by two, one with nothing to draw on a full line" }, /* @__PURE__ */ React10.createElement(Stack, null, /* @__PURE__ */ React10.createElement(QuotaPanel, { ...props, variant: "wide-tile" }))));
   },
   HorizonScene({ phone, report }) {
     const [view, look] = React10.useState("List");

@@ -203,7 +203,7 @@ export const product: Record<string, Example> = {
     const props = { providers: [birch, lime, coral, fern], onRefresh: () => report('Refreshed') };
     return <><Row label="Opened from the bar · narrow tile"><Line gap={24}><QuotaPanel {...props} onClose={() => report('Closed')} />
       <div style={{ width: 232, maxWidth: '100%' }}><QuotaPanel {...props} variant="narrow-tile" /></div></Line></Row>
-      <Row label="Wide tile"><Stack><QuotaPanel {...props} variant="wide-tile" /></Stack></Row></>;
+      <Row label="Wide tile · measured providers two by two, one with nothing to draw on a full line"><Stack><QuotaPanel {...props} variant="wide-tile" /></Stack></Row></>;
   },
   HorizonScene({ phone, report }) {
     const [view, look] = React.useState('List');
