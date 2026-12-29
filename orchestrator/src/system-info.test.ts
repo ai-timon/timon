@@ -63,15 +63,15 @@ test('windowsTaskStale: the current revision marked is current; unmarked or olde
 
 test('windowsTaskStale (#116): a current task switched to a console is stale; the shapes Timon writes are not', () => {
   const current = WINDOWS_SERVICE_REVISION;
-  const consoleTask = { logon: 'InteractiveToken' as const, program: 'cmd.exe', triggers: ['Logon' as const], consoleVisible: true };
+  const consoleTask = { logon: 'InteractiveToken' as const, program: 'cmd.exe', command: 'cmd.exe', triggers: ['Logon' as const], consoleVisible: true };
   // Revision and marker look right: only the definition shows the console.
   assert.equal(windowsTaskStale({ revision: current, launcherMarked: true, packagedRuntime: true, shape: consoleTask }), true);
   assert.equal(windowsTaskStale({ revision: current, launcherMarked: null, packagedRuntime: false, shape: consoleTask }), true);
   // The off-session task: node.exe under S4U shows no window.
-  const s4u = { logon: 'S4U' as const, program: 'node.exe', triggers: ['Boot' as const, 'Time' as const], consoleVisible: false };
+  const s4u = { logon: 'S4U' as const, program: 'node.exe', command: 'C:\\Timon\\resources\\node\\node.exe', triggers: ['Boot' as const, 'Time' as const], consoleVisible: false };
   assert.equal(windowsTaskStale({ revision: current, launcherMarked: true, packagedRuntime: true, shape: s4u }), false);
   // A source checkout's session task is a hidden PowerShell by design: reinstalling writes the same.
-  const checkout = { logon: 'InteractiveToken' as const, program: 'powershell.exe', triggers: ['Logon' as const], consoleVisible: true };
+  const checkout = { logon: 'InteractiveToken' as const, program: 'powershell.exe', command: 'powershell.exe', triggers: ['Logon' as const], consoleVisible: true };
   assert.equal(windowsTaskStale({ revision: current, launcherMarked: null, packagedRuntime: false, shape: checkout }), false);
   // Unreadable definition: nothing claimed beyond revision and marker.
   assert.equal(windowsTaskStale({ revision: current, launcherMarked: true, packagedRuntime: true, shape: null }), false);

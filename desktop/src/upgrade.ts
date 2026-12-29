@@ -20,18 +20,19 @@
  * `WINDOWS_SERVICE_REVISION` — the logon task of revision 1, recognised by its
  * launcher since it recorded none — is rewritten by the same runner, which
  * restores it if the new one does not answer. So is a task of the current
- * revision whose launcher does not mark its daemon as packaged (TIM-0087).
+ * revision whose launcher does not mark its daemon as packaged (TIM-0087), or
+ * one that still runs another installation directory (#789).
  */
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, win32 as winPath } from 'node:path';
 import type { DesktopConfig } from './config.js';
-import { withRuntimeEnv } from './daemon-runtime.js';
+import { bundledNodeOf, withRuntimeEnv } from './daemon-runtime.js';
 import { shellText } from './shell-i18n.js';
 import { startupText } from './startup-text.js';
 import {
-  WINDOWS_SERVICE_REVISION, windowsLauncherUnmarked, windowsLegacyLauncher, windowsRepairDeclinedFile, windowsRewriteDeclinedFile,
+  WINDOWS_SERVICE_REVISION, windowsLauncherTarget, windowsLauncherUnmarked, windowsLegacyLauncher, windowsRepairDeclinedFile, windowsRewriteDeclinedFile,
   windowsServiceRefusedFile, windowsServiceRevisionFile,
 } from './service.js';
 import type { WindowsTaskShape } from './windows-task-shape.js';
@@ -69,6 +70,55 @@ export function activeReleaseFile(home: string): string {
   return join(home, 'desktop-runtime', 'active-release');
 }
 
+/** Where the running desktop is installed: `process.execPath` and `process.resourcesPath`. */
+export type DesktopInstall = { execPath: string; resourcesPath: string };
+
+/** Every spelling of a Windows path worth comparing: as written, and as the disk names it (a junction, a short 8.3 name). */
+function windowsPathForms(path: string): string[] {
+  const forms = [winPath.resolve(path).toLowerCase()];
+  try { forms.push(realpathSync.native(path).toLowerCase()); } catch { /* Not on this disk: the written form alone. */ }
+  return forms;
+}
+
+function sameWindowsPath(a: string, b: string): boolean {
+  const others = windowsPathForms(b);
+  return windowsPathForms(a).some((form) => others.includes(form));
+}
+
+/**
+ * Is `current` the program the task names? `schtasks /XML` prints another
+ * character, or none, for what the console code page lacks: a user folder
+ * outside ASCII would then never match, and the task would be rewritten, with
+ * its permission prompt, at every launch. Those characters match anything
+ * within their folder name.
+ */
+function commandRuns(command: string, current: string): boolean {
+  if (sameWindowsPath(command, current)) return true;
+  const printed = winPath.resolve(current).toLowerCase()
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/[^\x00-\x7f]+/g, '[^\\\\]*');
+  return new RegExp(`^${printed}$`).test(winPath.resolve(command).toLowerCase());
+}
+
+/**
+ * Does the task still run another installation (#789)? Timon moved from
+ * `%LOCALAPPDATA%\Programs` to `C:\Program Files` keeps its data folder, hence
+ * its revision, while the task and its launcher configuration name files that
+ * are gone: Windows fails with 0x80070002 and nothing starts the daemon. A
+ * missing file needs no check of its own: it is never the running install's.
+ * Only a program Timon registers is judged, by its full path.
+ */
+function windowsTaskMoved(home: string, shape: WindowsTaskShape | null | undefined, install: DesktopInstall): boolean {
+  const node = bundledNodeOf(install.resourcesPath, 'win32');
+  const launcher = windowsLauncherTarget(home);
+  if (launcher.node !== null && !sameWindowsPath(launcher.node, node)) return true;
+  if (launcher.cwd !== null && !sameWindowsPath(launcher.cwd, join(install.resourcesPath, 'orchestrator'))) return true;
+  const command = shape?.command;
+  if (!command || !winPath.isAbsolute(command)) return false;
+  const current = [install.execPath, node].find((path) => winPath.basename(path).toLowerCase() === shape.program);
+  return current !== undefined && !commandRuns(command, current);
+}
+
 export function serviceUpgradeNeeded(
   home: string,
   version: string,
@@ -78,11 +128,16 @@ export function serviceUpgradeNeeded(
     taskExists?: boolean;
     /** Windows: what that task runs (`readWindowsTaskShape`), `null` when unreadable. */
     taskShape?: WindowsTaskShape | null;
+    /** Windows: the installation the task must run. Absent: its paths are not compared. */
+    install?: DesktopInstall;
   },
 ): boolean {
   const platform = facts.platform ?? process.platform;
   if (platform === 'win32') {
     if (!facts.packaged) return false;
+    // Before the declined repair: that answer kept a task that serves, and one
+    // of another installation does not run this version, if it runs at all.
+    if (facts.taskExists && facts.install && windowsTaskMoved(home, facts.taskShape, facts.install)) return true;
     // Declined for this version: asked again at the next one, or by an explicit
     // install, rather than at every launch.
     if (windowsTaskRepair(home, facts) && windowsRewriteDeclined(home, version)) return false;

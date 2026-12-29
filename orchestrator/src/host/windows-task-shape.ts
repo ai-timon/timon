@@ -24,6 +24,13 @@ export type WindowsTaskShape = {
   logon: WindowsTaskLogon;
   /** File name of the first action's program, lower case (`node.exe`); `null` when the task has no program action. */
   program: string | null;
+  /**
+   * That program as the task names it, without its quotes: the full path tells
+   * which installation it runs (#789). `schtasks /XML` replaces the characters
+   * the console code page lacks, so a path outside ASCII is not exact. Absent
+   * when the task has no program action.
+   */
+  command?: string;
   /** The start triggers Timon writes, in document order, each named once. */
   triggers: WindowsTaskTrigger[];
   /** Runs in the user's session and starts a console program: Windows shows its window. */
@@ -47,6 +54,11 @@ function decodeXmlText(value: string): string {
     .replace(/&amp;/g, '&');
 }
 
+/** A task command as a path: XML entities decoded, quotes and blanks around it dropped. */
+function commandPath(command: string): string {
+  return decodeXmlText(command).trim().replace(/^"+|"+$/g, '').trim();
+}
+
 /**
  * The file name of a task command, lower case: quotes and blanks around it
  * dropped, `.exe` added to a bare name (`cmd` runs `cmd.exe`). Both separators,
@@ -54,8 +66,7 @@ function decodeXmlText(value: string): string {
  */
 export function windowsProgramName(command: string | null | undefined): string | null {
   if (typeof command !== 'string') return null;
-  const path = decodeXmlText(command).trim().replace(/^"+|"+$/g, '').trim();
-  const name = path.split(/[\\/]/).pop()?.trim().toLowerCase() ?? '';
+  const name = commandPath(command).split(/[\\/]/).pop()?.trim().toLowerCase() ?? '';
   if (!name) return null;
   return name.includes('.') ? name : `${name}.exe`;
 }
@@ -78,5 +89,6 @@ export function windowsTaskShape(xml: string | null | undefined): WindowsTaskSha
     if (!triggers.includes(kind)) triggers.push(kind);
   }
   const consoleVisible = logon === 'InteractiveToken' && program !== null && WINDOWS_CONSOLE_PROGRAMS.includes(program);
-  return { logon, program, triggers, consoleVisible };
+  const path = command === undefined ? '' : commandPath(command);
+  return { logon, program, ...(path ? { command: path } : {}), triggers, consoleVisible };
 }

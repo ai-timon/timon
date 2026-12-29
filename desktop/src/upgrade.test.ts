@@ -388,6 +388,81 @@ test('windows #116: a task that opens a console is rewritten whatever its revisi
 });
 
 /**
+ * #789: Timon reinstalled in another folder keeps its data folder, so the
+ * revision still reads as current while the task names files that are gone.
+ */
+const PER_USER = 'C:\\Users\\sam\\AppData\\Local\\Programs\\Timon';
+const MACHINE_WIDE = 'C:\\Program Files\\Timon';
+const installAt = (root: string) => ({ execPath: `${root}\\Timon.exe`, resourcesPath: `${root}\\resources` });
+const sessionTask = (root: string) => windowsTaskShape(taskXml('InteractiveToken', `${root}\\Timon.exe`, 'Logon'));
+const bootTask = (root: string) => windowsTaskShape(taskXml('S4U', `${root}\\resources\\node\\node.exe`, 'Boot'));
+
+/** A home whose task is of the current revision, with a launcher configuration for the installation at `root`. */
+function homeServing(t: { after: (fn: () => void) => void }, root: string | null, over: { node?: string; cwd?: string } = {}): string {
+  const home = mkdtempSync(join(tmpdir(), 'timon-upgrade-moved-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(join(home, 'run'), { recursive: true });
+  writeFileSync(windowsServiceRevisionFile(home), `${WINDOWS_SERVICE_REVISION}\n`);
+  if (root !== null) {
+    writeFileSync(windowsLauncher(home), JSON.stringify({
+      format: 1, node: `${root}\\resources\\node\\node.exe`, cwd: `${root}\\resources\\orchestrator`,
+      env: { TIMON_DESKTOP_SERVICE: '1' }, ...over,
+    }));
+  }
+  return home;
+}
+const serving = { platform: 'win32' as NodeJS.Platform, packaged: true, serviceInstalled: true, taskExists: true };
+
+test('windows #789: a task left on the previous installation folder is rewritten', (t) => {
+  const install = installAt(MACHINE_WIDE);
+  const moved = homeServing(t, PER_USER);
+  assert.equal(serviceUpgradeNeeded(moved, '0.2.0', { ...serving, install, taskShape: sessionTask(PER_USER) }), true, 'session task');
+  assert.equal(serviceUpgradeNeeded(moved, '0.2.0', { ...serving, install, taskShape: bootTask(PER_USER) }), true, 'boot task');
+  assert.equal(serviceUpgradeNeeded(moved, '0.2.0', { ...serving, install, taskShape: null }), true, 'task unreadable: the launcher configuration says it');
+  // Each place on its own: the task, then either path of the configuration.
+  assert.equal(serviceUpgradeNeeded(homeServing(t, null), '0.2.0', { ...serving, install, taskShape: sessionTask(PER_USER) }), true, 'session task alone');
+  assert.equal(serviceUpgradeNeeded(homeServing(t, MACHINE_WIDE), '0.2.0', { ...serving, install, taskShape: bootTask(PER_USER) }), true, 'boot task alone');
+  for (const over of [{ node: `${MACHINE_WIDE}\\resources\\gone\\node.exe` }, { cwd: `${PER_USER}\\resources\\orchestrator` }]) {
+    const home = homeServing(t, MACHINE_WIDE, over);
+    assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...serving, install, taskShape: bootTask(MACHINE_WIDE) }), true, JSON.stringify(over));
+  }
+  // A declined repair kept a task that served: this one cannot.
+  declineWindowsRewrite(moved, '0.2.0');
+  const consoleTask = windowsTaskShape(taskXml('InteractiveToken', `${PER_USER}\\resources\\node\\node.exe`, 'Boot'));
+  assert.equal(serviceUpgradeNeeded(moved, '0.2.0', { ...serving, install, taskShape: consoleTask }), true, 'not silenced by a declined repair');
+  // Never a task where there is none, nor for a source checkout.
+  assert.equal(serviceUpgradeNeeded(moved, '0.2.0', { ...serving, install, taskExists: false, taskShape: null }), false, 'no task: the repair offer decides');
+  assert.equal(serviceUpgradeNeeded(moved, '0.2.0', { ...serving, install, packaged: false, taskShape: sessionTask(PER_USER) }), false, 'dev and portable: never');
+});
+
+test('windows #789: a task of the running installation is left alone, however its path is written', (t) => {
+  const install = installAt(MACHINE_WIDE);
+  const home = homeServing(t, MACHINE_WIDE);
+  for (const root of [MACHINE_WIDE, MACHINE_WIDE.toUpperCase(), 'c:/program files/timon', 'C:\\Program Files\\.\\Timon']) {
+    for (const [name, shape] of [['session', sessionTask(root)], ['boot', bootTask(root)]] as const) {
+      assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...serving, install, taskShape: shape }), false, `${name} task, ${root}`);
+    }
+    assert.equal(serviceUpgradeNeeded(homeServing(t, root), '0.2.0', { ...serving, install, taskShape: null }), false, `configuration, ${root}`);
+  }
+  const quoted = windowsTaskShape(taskXml('InteractiveToken', `&quot;${MACHINE_WIDE}\\Timon.exe&quot;`, 'Logon'));
+  assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...serving, install, taskShape: quoted }), false, 'quoted command');
+  const other = windowsTaskShape(taskXml('S4U', 'C:\\Tools\\wrapper.exe', 'Boot'));
+  assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...serving, install, taskShape: other }), false, 'a program Timon never registers is not judged');
+});
+
+/** `schtasks /XML` prints `?`, a replacement character or a close letter for what the console code page lacks. */
+test('windows #789: a user folder outside ASCII, garbled by schtasks, is not taken for a move', (t) => {
+  const folder = (user: string) => `C:\\Users\\${user}\\AppData\\Local\\Programs\\Timon`;
+  const root = folder('Zoł Łuk');
+  const home = homeServing(t, root);
+  for (const printed of ['Zoł Łuk', 'Zo? ?uk', 'Zo\ufffd \ufffd\ufffduk', 'Zol Luk', 'Zo uk']) {
+    assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...serving, install: installAt(root), taskShape: sessionTask(folder(printed)) }), false, printed);
+  }
+  assert.equal(serviceUpgradeNeeded(homeServing(t, null), '0.2.0', { ...serving, install: installAt(root), taskShape: sessionTask(MACHINE_WIDE) }), true, 'moved into it');
+  assert.equal(serviceUpgradeNeeded(homeServing(t, null), '0.2.0', { ...serving, install: installAt(MACHINE_WIDE), taskShape: sessionTask(folder('Zo? ?uk')) }), true, 'moved out of it');
+});
+
+/**
  * A repair declined at launch used to ask for elevation again at every launch,
  * as tiresome as the console it fixes. Remembered for the version: the next
  * one asks again, an explicit install removes the file (host adapter).

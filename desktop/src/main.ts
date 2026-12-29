@@ -2178,6 +2178,7 @@ async function main(): Promise<void> {
     packaged: app.isPackaged,
     serviceInstalled,
     ...(taskState ? { taskExists: taskState.exists, taskShape } : {}),
+    install: { execPath: process.execPath, resourcesPath: process.resourcesPath },
   });
   console.log(`[desktop] service installed: ${serviceInstalled}; upgrade needed: ${upgradeNeeded}`);
   // Not a revision upgrade but the repair of a task changed outside Timon (#116):
