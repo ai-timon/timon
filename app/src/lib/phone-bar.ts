@@ -36,17 +36,16 @@ export type PhoneTabs = { count: number; shown: string; position: number | null 
 /**
  * `agents`: the single bar, for the agents of the chat card on screen; the
  * bar shows its own while there is none (`card`).
- * `panel`: under the bar, for the panel of all the agents.
  * `corner`: over the page, for the button of the agents while no composer has
  * it (`corner` of the snapshot).
  * `items`: the end of the single bar, before the menu button.
  * `menu`: under the header of the phone's menu.
  * `tools`, `tabs`: the sheet the bar opens.
  */
-export type PhoneBarHost = 'agents' | 'panel' | 'corner' | 'items' | 'menu' | 'tools' | 'tabs';
+export type PhoneBarHost = 'agents' | 'corner' | 'items' | 'menu' | 'tools' | 'tabs';
 
-/** What is open, one at a time: under the bar, the tools and tabs or all the agents; around the button of the agents, their wheel. */
-export type PhonePanelName = 'sheet' | 'agents' | 'wheel';
+/** What is open, one at a time: under the bar, the tools and tabs; around the button of the agents, their wheel. */
+export type PhonePanelName = 'sheet' | 'wheel';
 
 export type PhoneBarSnapshot = {
   conversation: PhoneConversation | null;
@@ -68,7 +67,7 @@ const EMPTY: PhoneBarSnapshot = {
   card: false,
   corner: null,
   open: null,
-  hosts: { agents: null, panel: null, corner: null, items: null, menu: null, tools: null, tabs: null },
+  hosts: { agents: null, corner: null, items: null, menu: null, tools: null, tabs: null },
 };
 
 let snapshot = EMPTY;
@@ -107,7 +106,6 @@ export function usePhoneBarHost(name: PhoneBarHost): HTMLElement | null {
 /** A `ref` for the element that hosts `name`. One constant function per host, or React would detach it at every render. */
 export const phoneBarHostRef: Readonly<Record<PhoneBarHost, (el: HTMLElement | null) => void>> = {
   agents: (el) => setHost('agents', el),
-  panel: (el) => setHost('panel', el),
   corner: (el) => setHost('corner', el),
   items: (el) => setHost('items', el),
   menu: (el) => setHost('menu', el),

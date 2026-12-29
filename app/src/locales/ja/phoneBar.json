@@ -7,9 +7,6 @@
     "agentsWorking": "{count} 件が作業中",
     "agentsWaiting": "{count, plural, other {# 件が確認待ち}}",
     "atHand": "手元のエージェント",
-    "onCard": "このチャットカードの他のエージェント",
-    "addAgent": "追加",
-    "all": "全員 · {count}",
     "closeWheel": "閉じる",
     "tabs": "開いているタブ",
     "stack": {

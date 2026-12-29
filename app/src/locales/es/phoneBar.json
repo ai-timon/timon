@@ -7,9 +7,6 @@
     "agentsWorking": "{count} trabajando",
     "agentsWaiting": "{count, plural, one {# te espera} other {# te esperan}}",
     "atHand": "Agentes a mano",
-    "onCard": "También en esta tarjeta de chat",
-    "addAgent": "Añadir",
-    "all": "Todos · {count}",
     "closeWheel": "Cerrar",
     "tabs": "Pestañas abiertas",
     "stack": {
