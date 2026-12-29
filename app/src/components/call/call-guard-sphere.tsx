@@ -8,11 +8,9 @@ import type { GuardState } from './call-guard';
 /** The host has the size of the sphere: a percentage is a share of its diameter. The mark sits on the edge of its glass. */
 const STYLES = `
 .sphere { position: absolute; inset: 0; color: hsl(var(--foreground)); }
-.mic { position: absolute; left: 78.5%; top: 78.5%; width: 24px; height: 24px; margin: -12px 0 0 -12px; pointer-events: auto; touch-action: none;
-  color: hsl(var(--foreground) / 0.75); background: hsl(var(--background) / 0.75); box-shadow: 0 0 0 1px hsl(var(--border) / 0.6); }
-.mic:hover { background: hsl(var(--background)); }
+.mic, .mic:hover { position: absolute; left: 78.5%; top: 78.5%; width: 24px; height: 24px; margin: -12px 0 0 -12px; pointer-events: auto; touch-action: none;
+  color: hsl(var(--background)); background: hsl(var(--foreground) / 0.9); box-shadow: 0 0 0 1px hsl(var(--border) / 0.6); }
 .mic svg { width: 13px; height: 13px; }
-.mic[data-state='muted'], .mic[data-state='muted']:hover { color: hsl(var(--background)); background: hsl(var(--foreground) / 0.9); }
 .controls { position: absolute; display: flex; align-items: center; gap: 2px; width: max-content; max-width: min(340px, calc(100vw - 16px)); min-height: 38px;
   padding: 3px 3px 3px 14px; pointer-events: auto; cursor: grab; touch-action: none;
   background: hsl(var(--background) / 0.92); border: 1px solid hsl(var(--border) / 0.6); border-radius: 20px;
@@ -62,9 +60,9 @@ export type GuardSphereProps = {
 };
 
 /**
- * The guard around a sphere left alone on the page: a mark on its edge for the
- * microphone, always there, and the controls, there when they are asked for.
- * The mark brings them too, so hanging up never depends on what is under it.
+ * The guard around a sphere left alone on the page: the controls, there when
+ * they are asked for, and a mark on its edge while the microphone is muted.
+ * Nothing marks an open one: the sphere itself says a call is on.
  */
 export function CallGuardSphere(props: GuardSphereProps): ReactElement {
   const { state, name, service, line, problem, silent, shown, arrange, onEnd, onHear, onMute, onOpen, onRestart, grab, onPress, stay } = props;
@@ -73,7 +71,6 @@ export function CallGuardSphere(props: GuardSphereProps): ReactElement {
   useLayoutEffect(() => { arrange(controls.current); });
   const status = t(state === 'ended' ? 'call.guard.ended' : state === 'muted' ? 'call.guard.muted' : 'call.guard.open');
   const mark = `${status} · ${service}`;
-  const Icon = state === 'open' ? Mic : MicOff;
   const mute = t(state === 'muted' ? 'call.guard.unmute' : 'call.guard.mute');
   const end = t(state === 'ended' ? 'call.guard.close' : 'call.guard.hangUp');
   const button = (action: string, label: string, Picto: typeof Mic, onClick: () => void, className?: string) => (
@@ -92,11 +89,12 @@ export function CallGuardSphere(props: GuardSphereProps): ReactElement {
         onMouseDown={(event) => event.preventDefault()}
         {...stay}
       >
-        <span className="sr">{status}</span>
-        {state !== 'ended' && (
+        {/* With the service: an open microphone has no mark to give it. */}
+        <span className="sr">{state === 'ended' ? status : mark}</span>
+        {state === 'muted' && (
           <button type="button" className="mic" data-state={state} aria-label={mark} title={mark} aria-expanded={shown}
             onPointerDown={grab ?? undefined} onClick={onPress}>
-            <Icon aria-hidden />
+            <MicOff aria-hidden />
           </button>
         )}
         <div
