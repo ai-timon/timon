@@ -119,7 +119,7 @@ import { beginIslandDrag, setIslandWindowMoving, useIslandDrag, type IslandDrag 
 import { exclusiveOwner, type ExclusiveCandidate } from '@/lib/island-exclusive';
 import { IslandUnderPopupContext, islandsUnderPopups } from '@/lib/island-cover';
 import { dropLabelKey, type IslandDragSource, type IslandDropRefusal, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
-import { closeColumn, columnsAway, gestureTree, holdsOfPage, lentCards, planDropWithColumns, withoutColumns, type PageColumns } from '@/lib/page-columns';
+import { closeColumn, columnsAway, columnsBeside, gestureTree, holdsOfPage, lentCards, planDropWithColumns, withoutColumns, type PageColumns } from '@/lib/page-columns';
 import {
   tileDropOf,
   wholeSlot,
@@ -1145,11 +1145,15 @@ export function IslandWorkspaceView({
   columnGestures.current = { start: windowMove.start, move: startMove, page: pageColumns };
   const awayKey = columnsHome ? '' : [...movedColumns.keys()].join('\n');
   const away = useMemo(() => new Set(awayKey ? awayKey.split('\n') : []), [awayKey]);
+  // By value, for the same reason: a written arrangement is a new tree, not another order.
+  const besideKey = columnsHome && narrow ? JSON.stringify(columnsBeside(full)) : '[]';
+  const beside = useMemo(() => JSON.parse(besideKey) as PageColumnsApi['beside'], [besideKey]);
   const alone = tree.root.kind !== 'split' || tree.root.dir !== 'row';
   const columnsApi = useMemo<PageColumnsApi>(() => {
     const islandOf = (zone: string) => columnGestures.current.page()?.homes.find((home) => home.zone === zone)?.leafId;
     return {
       away,
+      beside,
       places: held.places,
       held: held.held,
       alone,
@@ -1164,7 +1168,7 @@ export function IslandWorkspaceView({
       hold: held.hold,
       setPlace: held.setPlace,
     };
-  }, [away, held.places, held.held, held.hold, held.setPlace, alone, columnsMovable]);
+  }, [away, beside, held.places, held.held, held.hold, held.setPlace, alone, columnsMovable]);
 
   // A popup carried past the workspace's edge is painted where the pointer is (see `IslandWindowMove.shift`).
   const moved = windowMove.state;

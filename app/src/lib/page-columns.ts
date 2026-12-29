@@ -25,6 +25,7 @@ import {
   findLeaf,
   findNode,
   isSlotLeaf,
+  layoutRects,
   lentCardOf,
   mapLeaves,
   normalizeIslandTree,
@@ -120,6 +121,28 @@ export function withoutColumns(tree: IslandTree): IslandTree {
 function pageLeaf(tree: IslandTree, tabId: TabId | null): IslandLeaf | null {
   return collectLeaves(tree.root).find((leaf) => leaf.tabs.some((tab) => (
     tabId === null ? tab.content.type === HOST_ROUTE : tab.id === tabId))) ?? null;
+}
+
+/**
+ * The moved columns that stand beside the view's page, from left to right:
+ * what a phone, which shows them one at a time, keeps of the arrangement. One
+ * above, below, in the page's own island or in a popup has no side of its own
+ * and is left out: it has that of its home.
+ */
+export function columnsBeside(tree: IslandTree): { zone: string; side: PageSide }[] {
+  const page = pageLeaf(tree, null);
+  if (!page) return [];
+  const { islands } = layoutRects(tree, { x: 0, y: 0, width: 1000, height: 1000 }, 0);
+  const at = islands[page.id]!;
+  const EPSILON = 0.5;
+  return collectLeaves(tree.root)
+    .flatMap((leaf) => leaf.tabs.map((tab) => ({ zone: columnOf(tab), rect: islands[leaf.id]! })))
+    .flatMap(({ zone, rect }) => {
+      const side: PageSide | null = rect.x + rect.width <= at.x + EPSILON ? 'left' : rect.x >= at.x + at.width - EPSILON ? 'right' : null;
+      return zone !== null && side ? [{ zone, side, rect }] : [];
+    })
+    .sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y)
+    .map(({ zone, side }) => ({ zone, side }));
 }
 
 /** An id no node of the tree has: the same for the same tree, so that a gesture may look twice. */

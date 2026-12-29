@@ -307,7 +307,9 @@ import {
   ThreadHandles,
   type ChatRailValue,
 } from '@/components/chat/chat-rails';
-import { activeTab, EDGE, GAP, isCollapsed, sideOf, tabsOf, type ColumnSide } from '@/components/chat/chat-columns';
+import { activeTab, CHAT_PAGE, EDGE, GAP, isCollapsed, MISSIONS_PAGE, phonePages, sideOf, tabsOf, type ColumnSide } from '@/components/chat/chat-columns';
+import { ChatPhonePages } from '@/components/chat/chat-phone-pages';
+import { SWIPE_PAGE } from '@/components/islands/use-tab-swipe';
 import { usePageColumns, usePageColumnsHost, type PageColumnsHost } from '@/components/islands/page-columns';
 import { PageCards } from '@/components/islands/widget-card-island';
 import {
@@ -1783,7 +1785,11 @@ export function ChatClient({
    *  when no column holds it. Picking a mission or starting a new one closes
    *  it, otherwise it stays over the composer that was just emptied. */
   const [panneauOuvert, setPanneauOuvert] = useState<'left' | 'right' | 'missions' | null>(null);
-  const fermerPanneau = useCallback(() => setPanneauOuvert(null), []);
+  /** On a phone, the page on screen instead: the conversation, or a column one
+   *  swiped to (`phonePages`). What closes a panel comes back to the conversation. */
+  const [pageTelephone, setPageTelephone] = useState<string>(CHAT_PAGE);
+  const fermerPanneau = useCallback(() => { setPanneauOuvert(null); setPageTelephone(CHAT_PAGE); }, []);
+  const zoneGlissement = useRef<HTMLDivElement | null>(null);
   /** Images pasted from the clipboard (or attached via the paperclip).
    *  Stored as base64 + media type so they can be POSTed inline with the
    *  next user turn. `previewUrl` is a transient blob:// for the
@@ -2423,7 +2429,7 @@ export function ChatClient({
     chrome.setCollapsed(headerCollapsed);
   }, [chrome, headerCollapsed]);
   const browserPanelOpen = useBrowserPanelOpen();
-  const { dragging: widgetDragging, editing: layoutEditing, widgetsOf, lent: lentWidgets } = useWidgetHost();
+  const { dragging: widgetDragging, editing: layoutEditing, widgetsOf, widget, lent: lentWidgets } = useWidgetHost();
   const appearance = useChatAppearance();
   const phoneScreen = useMobile();
   const routeVisible = useIslandRouteVisible();
@@ -6301,12 +6307,21 @@ export function ChatClient({
   // narrow chat it covers the thread the user is going to.
   const choisirMission = useCallback((id: string, permId?: string | null) => {
     pickMission(id, permId);
-    setPanneauOuvert(null);
-  }, [pickMission]);
+    fermerPanneau();
+  }, [pickMission, fermerPanneau]);
   const nouvelleConversation = useCallback(() => {
     newConversation();
-    setPanneauOuvert(null);
-  }, [newConversation]);
+    fermerPanneau();
+  }, [newConversation, fermerPanneau]);
+  // A phone opens every conversation on itself, whatever brought it (a link of
+  // a card, a notification). Not when the first one lands: the user may have
+  // swiped while it was loading.
+  const conversationVue = useRef({ agentId, missionId: currentMissionId });
+  useEffect(() => {
+    const avant = conversationVue.current;
+    conversationVue.current = { agentId, missionId: currentMissionId };
+    if (avant.agentId !== agentId || (avant.missionId && avant.missionId !== currentMissionId)) setPageTelephone(CHAT_PAGE);
+  }, [agentId, currentMissionId]);
   // The New buttons' agent picker (TODO #344): the agents of the project, the
   // page's chat only — an embedded chat does not own the address bar.
   const newMission = useMemo<NewMissionOptions | null>(() => {
@@ -6317,11 +6332,11 @@ export function ChatClient({
       choices,
       identityOf,
       onPick: (name: string) => {
-        setPanneauOuvert(null);
+        fermerPanneau();
         openChat(newMissionHref(name), router);
       },
     };
-  }, [forcedAgent, forcedMission, compact, knownAgents, agent.project, agentId, identityOf, router]);
+  }, [forcedAgent, forcedMission, compact, knownAgents, agent.project, agentId, identityOf, router, fermerPanneau]);
   // What the three rail panels used to receive as props. A widget is mounted by
   // the host without props: state therefore goes through a context, and
   // memoisation avoids re-rendering the three cards on every keystroke.
@@ -6392,7 +6407,11 @@ export function ChatClient({
   // A column moved out of the chat is painted into its island (`page-columns.tsx`).
   const pageColumns = usePageColumns();
   const columnsAway = compact ? undefined : pageColumns?.away;
-  const rails = useChatRailsLayout(colonnes, { compact, away: columnsAway });
+  // On a phone, each column is a page beside the conversation, not a panel over it.
+  const parPages = phone && !compact;
+  const rails = useChatRailsLayout(colonnes, { compact, away: columnsAway, paged: parPages });
+  const mesurerRails = rails.measure;
+  const poserZone = useCallback((node: HTMLDivElement | null) => { zoneGlissement.current = node; mesurerRails(node); }, [mesurerRails]);
   const zoneGauche = rails.left.column;
   const zoneDroite = rails.right.column;
   const colonneGaucheOccupee = rails.left.occupied;
@@ -6423,15 +6442,34 @@ export function ChatClient({
     // Not the primary chat: its columns are triggers only, as on a narrow chat.
     const passif = !compact && !holdsZones;
     const tiroir = rails.drawer || passif;
+    const accesMissions = tiroir && !compact && !missionsEnColonne && missionsAutorisees;
+    const pages = parPages && rails.drawer && !passif
+      ? phonePages(
+        [rails.left, rails.right].map((c) => ({ side: c.side, column: c.column, zones: c.rails.map((r) => r.zone) })),
+        pageColumns?.beside,
+        accesMissions,
+      )
+      : null;
     return {
       passif,
       tiroir,
+      /** The pages of a phone, from left to right; `null` everywhere else. */
+      pages,
+      // A column emptied while it was on screen has no page any more.
+      page: pages?.includes(pageTelephone) ? pageTelephone : CHAT_PAGE,
       railGaucheVisible: rails.left.visible && !tiroir,
       railDroitVisible: rails.right.visible && !tiroir,
-      panneau: tiroir && !compact && !passif ? panneauOuvert : null,
-      accesMissions: tiroir && !compact && !missionsEnColonne && missionsAutorisees,
+      panneau: tiroir && !compact && !passif && !pages ? panneauOuvert : null,
+      accesMissions,
     };
   };
+  const montrerPage = useCallback((id: string) => {
+    setPageTelephone(id);
+    // The bar may have folded with the thread, and a column may have nothing to scroll it back with.
+    headerTransitionUntil.current = performance.now() + 280;
+    upTravel.current = 0;
+    setHeaderCollapsed(false);
+  }, []);
   // A trigger of a passive chat: the click already focused its island, which
   // makes it primary. The panel opens only if that chat is narrow; wide, its
   // columns simply come back beside the thread.
@@ -6551,7 +6589,16 @@ export function ChatClient({
       <ChatIslandHost embedded={compact || inIsland || !!chrome}>
       <IslandRoutePrimary>{(routePrimary) => {
       const holdsZones = inIsland ? primary : routePrimary;
-      const { passif, tiroir, railGaucheVisible, railDroitVisible, panneau, accesMissions } = disposition(holdsZones);
+      const { passif, tiroir, pages, page, railGaucheVisible, railDroitVisible, panneau, accesMissions } = disposition(holdsZones);
+      // Named after what it holds: on a phone nothing says any more which side a column is on.
+      const nomDePage = (id: string): string => {
+        if (id === CHAT_PAGE) return i18n('phoneBar.conversation');
+        if (id === MISSIONS_PAGE) return i18n('chatPage.missionsPanel');
+        const cote = [rails.left, rails.right].find((c) => c.rails.some((r) => r.zone === id));
+        const cartes = (cote?.rails.find((r) => r.zone === id)?.tabs ?? []).flatMap((z) => widgetsOf(z))
+          .slice(0, 3).map((w) => widget(w.id)?.title).filter(Boolean).join(' · ');
+        return cartes || i18n(cote?.side === 'right' ? 'chatPage.rightRail' : 'chatPage.leftRail');
+      };
       // The thread's width: the reading column (centred, capped) unless the
       // columns are out of the way or the room beside them is slim, then the
       // whole of it. Measured from the island, not the viewport: a chat in a
@@ -6640,7 +6687,16 @@ export function ChatClient({
           page, the chat zones do not exist. Only the
           primary chat of the view registers them (Q10). */}
       {!compact && !passif && <ChatRailWidgets />}
-      <div ref={rails.measure} className="relative min-h-0 flex-1 overflow-hidden">
+      {pages && (
+        <ChatPhonePages
+          area={zoneGlissement}
+          pages={pages.map((id) => ({ id, label: nomDePage(id) }))}
+          shown={page}
+          onShow={montrerPage}
+          swipe={widgetDragging === null && !layoutEditing}
+        />
+      )}
+      <div ref={poserZone} className="relative min-h-0 flex-1 overflow-hidden">
         {!compact && !inIsland && <ChatIslandUnderlay />}
         {/* The columns on each side, from the edge towards the thread. The
             right one takes the place of the mission sheet, whose blocks it now
@@ -6650,8 +6706,8 @@ export function ChatClient({
           const colonne = i18n(cote.side === 'left' ? 'chatPage.leftRail' : 'chatPage.rightRail');
           const label = rail.second ? i18n('chatPage.secondColumn', { column: colonne }) : colonne;
           if (tiroir) {
-            // A panel: the column's real tabs and cards, none of the wide
-            // screen's chrome (collapse, width, second column).
+            // A panel, or a page of a phone: the column's real tabs and cards,
+            // none of the wide screen's chrome (collapse, width).
             return (
               <ChatWidgetRail
                 key={rail.zone}
@@ -6662,15 +6718,20 @@ export function ChatClient({
                 names={rail.names}
                 side={cote.side}
                 label={label}
-                onSwap={swapColumns}
-                onSelectTab={(z: string) => choisirOngletColonne(cote.column, z)}
-                onAddTab={() => ajouterOngletColonne(cote.column)}
-                onCloseTab={(z: string) => fermerOngletColonne(cote.column, z)}
+                {...(rail.second ? {
+                  onRemoveColumn: () => retirerSecondeColonne(cote.column),
+                } : {
+                  onSwap: swapColumns,
+                  onSelectTab: (z: string) => choisirOngletColonne(cote.column, z),
+                  onAddTab: () => ajouterOngletColonne(cote.column),
+                  onCloseTab: (z: string) => fermerOngletColonne(cote.column, z),
+                })}
                 drawer={{
-                  id: `chat-panel-${cote.side}`,
-                  open: panneau === cote.side,
+                  id: `chat-panel-${cote.side}${rail.second ? '-second' : ''}`,
+                  open: pages ? page === rail.zone : panneau === cote.side,
                   onClose: fermerPanneau,
                   width: rail.width,
+                  page: pages !== null,
                 }}
               />
             );
@@ -6767,8 +6828,9 @@ export function ChatClient({
             id="chat-panel-missions"
             side="left"
             label={i18n('chatPage.missionsPanel')}
-            open={panneau === 'missions'}
+            open={pages ? page === MISSIONS_PAGE : panneau === 'missions'}
             onClose={fermerPanneau}
+            page={pages !== null}
             width={340}
           >
             <ChatMissionsList />
@@ -6785,8 +6847,11 @@ export function ChatClient({
           />
         )}
 
-        <div ref={shellRef} className={cn(
+        {/* Behind a column, the conversation stays laid out: hidden outright
+            (`display`), it would lose its place and its hold on the last message. */}
+        <div ref={shellRef} {...(pages ? { ...SWIPE_PAGE, inert: page !== CHAT_PAGE } : {})} className={cn(
           "relative flex h-full min-h-0 flex-col",
+          pages && page !== CHAT_PAGE && "invisible",
           !compact && "chat-thread-layout",
           // Unconditional pl: the vertical nav (VerticalNav) is a fixed
           // rail always visible, even on mobile — cf. `lg:pl-[calc(...)]`
@@ -7152,8 +7217,9 @@ export function ChatClient({
               // Narrow chat: one trigger per column that holds something, on
               // its own side of the composer's tab, plus the missions list
               // when no column holds it. Floating over the thread, they
-              // covered its last line and crowded the composer on a phone.
-              columnToggles: tiroir && !compact ? {
+              // covered its last line and crowded the composer. None on a
+              // phone, which swipes to them (`ChatPhonePages`).
+              columnToggles: tiroir && !compact && !parPages ? {
                 left: (rails.left.visible || accesMissions) ? (
                   <>
                     {rails.left.visible && (

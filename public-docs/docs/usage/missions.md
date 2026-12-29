@@ -50,6 +50,14 @@ On a phone, the conversation gets the screen and the rest is one tap away:
 
 Your layout is kept as it is: a tablet, a computer and **Edit Layout** show it in full. A phone held sideways is wide enough to get the tablet's display.
 
+#### The columns on a phone
+
+A chat always opens on the conversation. **Swipe right** to reach the columns on its left, **swipe left** for those on its right: one page per column, in the order they have on a computer, a second column included. A column with no widget has no page. If no column holds the **Missions** list, it has a page of its own, the furthest to the left.
+
+The dots under the top bar show where you are. Tap one to go straight to its page: that is also the way in a narrow window without a touch screen. Opening or starting a conversation from the list brings you back to the conversation.
+
+A swipe that starts on something that moves sideways itself (code, a table, a row of chips, a text field) or against the edge of the screen keeps its usual effect.
+
 ## Your conversations and automated missions
 
 The **Missions** table shows the total cost reported in USD. For a Claude mission, Timon carries that total across process restarts. When a turn stops before the provider reports its total, Timon keeps an estimate based on the token usage it has received for models with known prices.
@@ -445,7 +453,7 @@ A single widget can leave its column too. Drag it by its title out of the column
 
 The conversation always keeps enough room. When the window gets too narrow, the second columns fold back into a tab of their first column (one tab per column), then the columns narrow; they come back as the window widens again.
 
-On a phone, or in a window too narrow for the columns to sit beside the conversation (a docked browser included), each column that holds widgets gets a button at the top of the conversation, on its own side. It opens the column as a panel inside the chat, with its tabs and widgets (press and hold a tab for the column's menu); tap outside it, swipe it towards its edge or press `Escape` to close it. If no column holds the **Missions** list, a separate button opens it.
+On a phone, each column is a page beside the conversation: see [The columns on a phone](#the-columns-on-a-phone). In a wider window that is still too narrow for the columns to sit beside the conversation (a docked browser included), each column that holds widgets gets a button at the top of the conversation, on its own side. It opens the column as a panel inside the chat, with its tabs and widgets (press and hold a tab for the column's menu); tap outside it, swipe it towards its edge or press `Escape` to close it. If no column holds the **Missions** list, a separate button opens it.
 
 ## Several conversations side by side
 

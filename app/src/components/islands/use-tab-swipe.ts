@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * A sideways swipe that turns the tabs piled up on a phone, the content under
- * the finger. It only takes a touch nobody else has a use for:
+ * A sideways swipe that turns the tabs piled up on a phone, or the pages of a
+ * chat and its columns, the content under the finger. It only takes a touch
+ * nobody else has a use for:
  *
  * - the first pixels decide: a move that is not clearly sideways is left to
  *   the browser for good, so a page never scrolls and turns at once;
@@ -77,20 +78,34 @@ type Press = {
   trail: Array<{ at: number; dx: number }>;
 };
 
+/** Marks what a swipe turns, among the children of its area; `data-island-tab` does too. The hidden ones are `inert`. */
+export const SWIPE_PAGE = { 'data-swipe-page': '' } as const;
+
 const contentOf = (area: HTMLElement): HTMLElement | null =>
-  Array.from(area.children).find((el): el is HTMLElement => el instanceof HTMLElement && el.hasAttribute('data-island-tab') && !el.hasAttribute('inert')) ?? null;
+  Array.from(area.children).find((el): el is HTMLElement => el instanceof HTMLElement
+    && (el.hasAttribute('data-island-tab') || el.hasAttribute('data-swipe-page')) && !el.hasAttribute('inert')) ?? null;
+
+/** Past the last page the content still answers the finger, without following it. */
+const HELD_BACK = 0.25;
+
+/** The touches an area inside another one already follows: a chat with its columns, opened among the cards of a board. */
+const taken = new WeakSet<Event>();
 
 const stillMotion = (): boolean =>
   typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function useTabSwipe(area: RefObject<HTMLElement | null>, { enabled, shown, onTurn }: {
+export function useTabSwipe(area: RefObject<HTMLElement | null>, { enabled, shown, onTurn, canTurn }: {
   enabled: boolean;
   /** The tab on screen: the one a turn brings slides in when it changes. */
   shown: string;
   onTurn: (step: 1 | -1) => void;
+  /** Whether there is a neighbour on that side; absent, there always is one. */
+  canTurn?: (step: 1 | -1) => boolean;
 }): void {
   const turn = useRef(onTurn);
   turn.current = onTurn;
+  const leads = useRef(canTurn);
+  leads.current = canTurn;
   /** Where the next content slides in from, `null` for a tab picked by other means. */
   const entersFrom = useRef<number | null>(null);
   const sliding = useRef<Animation | null>(null);
@@ -135,6 +150,8 @@ export function useTabSwipe(area: RefObject<HTMLElement | null>, { enabled, show
       release();
       entersFrom.current = null;
       const touch = e.touches[0];
+      if (taken.has(e)) return;
+      taken.add(e);
       if (e.touches.length !== 1 || !touch || e.defaultPrevented) return;
       if (touch.clientX < SWIPE_EDGE || touch.clientX > window.innerWidth - SWIPE_EDGE) return;
       // Zoomed in, a sideways move looks around the page.
@@ -162,9 +179,10 @@ export function useTabSwipe(area: RefObject<HTMLElement | null>, { enabled, show
         sliding.current?.cancel();
       }
       if (e.cancelable) e.preventDefault();
-      press.dx = dx;
-      press.trail = [...press.trail.filter(({ at }) => e.timeStamp - at <= TRAIL_MS), { at: e.timeStamp, dx }];
-      if (!stillMotion()) press.content.style.transform = `translateX(${dx}px)`;
+      const free = leads.current?.(dx < 0 ? 1 : -1) !== false;
+      press.dx = free ? dx : dx * HELD_BACK;
+      press.trail = [...press.trail.filter(({ at }) => e.timeStamp - at <= TRAIL_MS), { at: e.timeStamp, dx: press.dx }];
+      if (!stillMotion()) press.content.style.transform = `translateX(${press.dx}px)`;
     };
 
     const onEnd = (e: TouchEvent): void => {
@@ -174,7 +192,8 @@ export function useTabSwipe(area: RefObject<HTMLElement | null>, { enabled, show
       // Nothing recent: the finger stopped before it left the screen.
       const from = trail.find(({ at }) => e.timeStamp - at <= TRAIL_MS);
       const speed = from && e.timeStamp > from.at ? (dx - from.dx) / (e.timeStamp - from.at) : 0;
-      const step = content && e.type === 'touchend' ? swipeTurn(dx, speed, width) : 0;
+      const wanted = content && e.type === 'touchend' ? swipeTurn(dx, speed, width) : 0;
+      const step = wanted !== 0 && leads.current?.(wanted) === false ? 0 : wanted;
       release(step !== 0);
       if (step === 0) return;
       // Side by side with the one that leaves: it enters where that one ended.

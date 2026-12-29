@@ -68,6 +68,8 @@ export type PageColumnsHost = {
 export type PageColumnsApi = {
   /** The columns shown by an island: their page does not paint them at home. */
   away: ReadonlySet<string>;
+  /** On a screen too narrow for them, the moved columns back in their page: the side each one was moved to, from left to right. */
+  beside: readonly { zone: string; side: PageSide }[];
   /** Where to paint those on screen; one hidden behind another tab has no place. */
   places: ReadonlyMap<string, HTMLElement>;
   /** Some page holds the columns: without one, a moved column has nothing to show. */

@@ -6,7 +6,7 @@ import {
   collectLeaves, columnOf, isSlotLeaf, readIslandTree, ISLAND_LIMITS, PAGE_COLUMN_TYPE,
   type IslandContent, type IslandLeaf, type IslandNode, type IslandTree,
 } from './island-tree';
-import { closeColumn, columnsAway, gestureTree, lentCards, planDropWithColumns, withHomes, withoutColumns, type PageColumns } from './page-columns';
+import { closeColumn, columnsAway, columnsBeside, gestureTree, lentCards, planDropWithColumns, withHomes, withoutColumns, type PageColumns } from './page-columns';
 
 const LEFT = 'chat.left.widget';
 const RIGHT = 'chat.right.widget';
@@ -156,4 +156,15 @@ test('columns at home count in no limit; one that leaves does', () => {
   const out = planDropWithColumns(full, { kind: 'island', islandId: 'coll' }, { kind: 'root', edge: 'right' }, columns, resolve);
   assert.equal(out.refused, 'maxIslands');
   assert.equal(out.tree, full);
+});
+
+test('a phone keeps the side a column was moved to, from left to right', () => {
+  const column = (id: string, zone: string) => tabs(id, { type: PAGE_COLUMN_TYPE, params: { zone } });
+  assert.deepEqual(columnsBeside(tree(row('s', [0.2, 0.2, 0.6], [column('r', RIGHT), column('l', LEFT), page]))), [
+    { zone: RIGHT, side: 'left' },
+    { zone: LEFT, side: 'left' },
+  ]);
+  assert.deepEqual(columnsBeside(tree(row('s', [0.6, 0.2, 0.2], [page, file('f'), column('l', LEFT)]))), [{ zone: LEFT, side: 'right' }]);
+  const above: IslandNode = { id: 'v', kind: 'split', dir: 'column', ratios: [0.3, 0.7], children: [column('l', LEFT), page] };
+  assert.deepEqual(columnsBeside(tree(above)), [], 'above the page, it has no side of its own');
 });
