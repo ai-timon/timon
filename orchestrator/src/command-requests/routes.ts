@@ -20,8 +20,8 @@ import { auditRequest } from '../users/audit-actor.js';
 import { forbidden, isPersonAuth } from '../users/identity.js';
 import { decideAccess, denialBody, denialStatus } from './terminal-access.js';
 import {
+  cardReply,
   COMMAND_DECISIONS,
-  commandReply,
   commandRequestView,
   createCommandRequest,
   expectLateAnswer,
@@ -182,7 +182,7 @@ export function registerProposalRoute(app: Router, opts: ProposalRouteOptions = 
       res.status(202).json({ id, status: 'pending', choices, message: waiting(PENDING_REPLY) });
       return;
     }
-    res.json({ id, status: decided.status, choices, message: commandReply(decided.status, decided.command) });
+    res.json({ id, status: decided.status, choices, message: cardReply(decided) });
   });
 
   // The caller's requests, for one conversation or the whole account.
