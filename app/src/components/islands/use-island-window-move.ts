@@ -12,18 +12,20 @@
  *
  * A popup follows the pointer itself, and docks by the same places; over the
  * middle of a tile it stays the popup it is.
+ *
+ * A column of the page moves the same way from its own handle, before it is
+ * an island at all: the stage has it as a tile (`lib/page-columns.ts`).
  */
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { setIslandWindowMoving } from '@/lib/island-drag';
-import { sameDropTarget, type IslandDropRefusal, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
-import { planTileDrop, tileMoveTargetAt } from '@/lib/island-slot';
+import { sameDropTarget, type IslandDragSource, type IslandDropRefusal, type IslandDropTarget } from '@/lib/island-drop';
+import { tileMoveTargetAt } from '@/lib/island-slot';
 import {
   clampFloatRect,
   floatLeaf,
   floatOf,
   floatRectAt,
-  type IslandContent,
   type IslandLayout,
   type IslandResult,
   type IslandTree,
@@ -58,58 +60,69 @@ export type IslandWindowMove = {
   shift: { x: number; y: number } | null;
 };
 
-type Box = Rect;
+/** What a gesture looks at: tiles, where they are, and where that is on screen. */
+export type IslandStage = {
+  tree: IslandTree;
+  layout: IslandLayout;
+  box: Rect & { gap: number };
+  /** The point of the screen the rectangles are counted from. */
+  origin: { left: number; top: number };
+  /** The page paints alone: nothing on screen is positioned over these rectangles. */
+  alone: boolean;
+};
 
 export function useIslandWindowMove({
   container,
   treeRef,
-  layoutRef,
-  box,
+  stageOf,
   apply,
-  resolve,
+  refusalOf,
+  drop,
   headerOf,
-  onDocked,
 }: {
   container: RefObject<HTMLDivElement | null>;
   treeRef: { readonly current: IslandTree };
-  layoutRef: { readonly current: IslandLayout | null };
-  box: Box;
+  stageOf: (source: IslandDragSource) => IslandStage | null;
   apply: (op: (current: IslandTree) => IslandResult, persist?: boolean, force?: boolean) => IslandResult;
-  resolve: (content: IslandContent) => ResolvedContent | null;
+  refusalOf: (source: IslandDragSource, target: IslandDropTarget) => IslandDropRefusal | null;
+  /** Docks the island, and says so; `false` when it could not be. */
+  drop: (leafId: string, target: IslandDropTarget) => boolean;
   /** The title bar of an island, which stacks what is dropped on it. */
   headerOf: (leafId: string) => number;
-  /** Told once a move docked the island, with the tree as it was before. */
-  onDocked: (leafId: string, target: IslandDropTarget, before: IslandTree) => void;
-}): { state: IslandWindowMove | null; start: (e: ReactPointerEvent<HTMLElement>, leafId: string) => void } {
+}): { state: IslandWindowMove | null; start: (e: ReactPointerEvent<HTMLElement>, leafId: string, fromButton?: boolean) => void } {
   const [state, setState] = useState<IslandWindowMove | null>(null);
-  const boxRef = useRef(box);
-  boxRef.current = box;
+  const stageRef = useRef(stageOf);
+  stageRef.current = stageOf;
   const applyRef = useRef(apply);
   applyRef.current = apply;
-  const resolveRef = useRef(resolve);
-  resolveRef.current = resolve;
+  const refusalRef = useRef(refusalOf);
+  refusalRef.current = refusalOf;
   const headerRef = useRef(headerOf);
   headerRef.current = headerOf;
-  const onDockedRef = useRef(onDocked);
-  onDockedRef.current = onDocked;
+  const dropRef = useRef(drop);
+  dropRef.current = drop;
   const cleanup = useRef<(() => void) | null>(null);
   // Unmounted in mid-move: the listeners go, and whatever sits above the DOM comes back.
   useEffect(() => () => { cleanup.current?.(); }, []);
 
-  const start = useCallback((e: ReactPointerEvent<HTMLElement>, leafId: string) => {
+  /** `fromButton`: the handle is a button of its own (a column's tab), whose click still does what it does. */
+  const start = useCallback((e: ReactPointerEvent<HTMLElement>, leafId: string, fromButton = false) => {
     if (e.button !== 0) return;
     // A press on a button of the header (close, ⋯, a tab) is not the start of a move.
-    if ((e.target as Element).closest('button, a, input, [role="tab"]')) return;
-    const layout = layoutRef.current;
-    const placed = layout?.islands[leafId];
+    if (!fromButton && (e.target as Element).closest('button, a, input, [role="tab"]')) return;
+    const source: IslandDragSource = { kind: 'island', islandId: leafId };
+    const stage = stageRef.current(source);
+    const placed = stage?.layout.islands[leafId];
     const frame = container.current;
-    if (!placed || !frame) return;
-    e.preventDefault();
+    if (!stage || !placed || !frame) return;
+    if (!fromButton) e.preventDefault();
     cleanup.current?.();
     const handle = e.currentTarget;
-    handle.setPointerCapture?.(e.pointerId);
+    const { pointerId } = e;
+    // Taken at once, the pointer would send the click of a mere press to the handle rather than to the tab under it.
+    if (!fromButton) handle.setPointerCapture?.(pointerId);
     const startTree = treeRef.current;
-    const origin = frame.getBoundingClientRect();
+    const { origin } = stage;
     const tile = !floatOf(startTree, leafId);
     const width = Math.min(placed.width, tile ? TILE_OUTLINE.width : placed.width);
     const height = Math.min(placed.height, tile ? TILE_OUTLINE.height : placed.height);
@@ -121,28 +134,29 @@ export function useIslandWindowMove({
     let travelled = false;
     let target: IslandDropTarget | null = null;
 
-    const refusalOf = (t: IslandDropTarget) => planTileDrop(treeRef.current, { kind: 'island', islandId: leafId }, t, resolveRef.current).refused;
+    const refusalOf = (t: IslandDropTarget) => refusalRef.current(source, t);
     const targetAt = (ev: PointerEvent): IslandDropTarget | null => {
-      const layout = layoutRef.current;
+      const stage = stageRef.current(source);
       travelled ||= Math.hypot(ev.clientX - from.x, ev.clientY - from.y) >= WINDOW_DOCK_TRAVEL;
-      if (!layout || !travelled) return null;
-      const box = boxRef.current;
+      if (!stage || !travelled) return null;
+      const { box, layout } = stage;
       const x = ev.clientX - origin.left;
       const y = ev.clientY - origin.top;
       if (tile && ev.altKey) return { kind: 'float', rect: floatRectAt((x - box.x) / box.width, (y - box.y) / box.height) };
-      const popups = new Set((treeRef.current.floats ?? []).map((f) => f.leaf.id));
+      const popups = new Set((stage.tree.floats ?? []).map((f) => f.leaf.id));
       const bars = { headerOf: headerRef.current, tabIndexAt: tabIndexIn(frame, origin.left) };
-      const aimed = tileMoveTargetAt(layout, box, x, y, treeRef.current, popups, !tile, bars);
+      const aimed = tileMoveTargetAt(layout, box, x, y, stage.tree, popups, !tile, bars);
       return aimed && refusalOf(aimed) !== 'self' ? aimed : null;
     };
     const move = (ev: PointerEvent) => {
       if (!started) {
         if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < WINDOW_MOVE_THRESHOLD) return;
         started = true;
+        if (fromButton && handle.isConnected) handle.setPointerCapture?.(pointerId);
         setIslandWindowMoving(true);
       }
-      const box = boxRef.current;
-      if (box.width <= 0 || box.height <= 0) return;
+      const box = stageRef.current(source)?.box;
+      if (!box || box.width <= 0 || box.height <= 0) return;
       const left = ev.clientX - origin.left - grabX;
       const top = ev.clientY - origin.top - grabY;
       let outline: Rect | null = null;
@@ -169,19 +183,13 @@ export function useIslandWindowMove({
     const finish = (commit: boolean) => {
       cleanup.current?.();
       if (!started) return;
+      if (fromButton) swallowClick();
       if (!commit) {
-        applyRef.current(() => ({ tree: startTree, refused: null }), true, true);
+        // Only a popup moved in the tree on the way.
+        if (!tile) applyRef.current(() => ({ tree: startTree, refused: null }), true, true);
         return;
       }
-      if (target) {
-        const before = treeRef.current;
-        const done = planTileDrop(before, { kind: 'island', islandId: leafId }, target, resolveRef.current);
-        if (!done.refused) {
-          applyRef.current(() => ({ tree: done.tree, refused: null }));
-          onDockedRef.current(leafId, target, before);
-          return;
-        }
-      }
+      if (target && dropRef.current(leafId, target)) return;
       // A popup left where it is: written once, now that the gesture is over.
       if (!tile) applyRef.current((tr) => ({ tree: tr, refused: null }), true, true);
     };
@@ -203,13 +211,20 @@ export function useIslandWindowMove({
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('keydown', key, true);
-      if (handle.isConnected && handle.hasPointerCapture?.(e.pointerId)) handle.releasePointerCapture(e.pointerId);
+      if (handle.isConnected && handle.hasPointerCapture?.(pointerId)) handle.releasePointerCapture(pointerId);
       setIslandWindowMoving(false);
       setState(null);
     };
-  }, [container, treeRef, layoutRef]);
+  }, [container, treeRef]);
 
   return { state, start };
+}
+
+/** The click the browser makes of the release that ended a move: it is not one on the handle. */
+function swallowClick(): void {
+  const stop = (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); };
+  window.addEventListener('click', stop, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener('click', stop, true), 0);
 }
 
 function sameShift(a: { x: number; y: number } | null, b: { x: number; y: number } | null): boolean {

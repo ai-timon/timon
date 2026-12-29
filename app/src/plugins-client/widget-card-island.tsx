@@ -13,9 +13,10 @@ import {
   WIDGET_ZONE_KEY,
   WidgetZoneIsland,
 } from '@/components/islands/widget-zone-island';
+import { PAGE_COLUMN_KEY, PageColumnIsland, parsePageColumnParams } from '@/components/islands/page-columns';
 import type { BundledClientPlugin } from './types';
 
-/** Client half of `@timon/ui-layout`'s island contents: a catalog widget, or a zone of widgets, as an island. */
+/** Client half of `@timon/ui-layout`'s island contents: a catalog widget, a zone of widgets or a side column of the page, as an island. */
 export const widgetCardIslandClient: BundledClientPlugin = {
   module: '@timon/ui-layout',
   apply(ctx) {
@@ -55,5 +56,26 @@ export const widgetCardIslandClient: BundledClientPlugin = {
         minWidth: 240,
       },
     }, WidgetZoneIsland);
+    // A side column of the page on screen, taken out of it (`lib/page-columns.ts`).
+    ctx.register({
+      slot: 'island.content',
+      key: PAGE_COLUMN_KEY,
+      island: {
+        title: t('islands.pageColumn.title'),
+        icon: ISLAND_ICON_WIDGET_ZONE,
+        parseParams: parsePageColumnParams,
+        params: {
+          zone: {
+            type: 'string',
+            required: true,
+            maxLength: 80,
+            description: 'Widget zone of a side column of the page, e.g. "chat.left.widget". The page shows it there instead of beside its content; closing the tab brings it back.',
+          },
+        },
+        // A page has each of its columns once.
+        singletonBy: ['zone'],
+        minWidth: 240,
+      },
+    }, PageColumnIsland);
   },
 };

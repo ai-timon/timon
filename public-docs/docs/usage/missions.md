@@ -420,6 +420,17 @@ The conversation itself can be made wider or narrower too: drag either edge of t
 
 On a wide screen, each side can show a second column beside the first. Right-click the tab line of the column and choose **Add a column**: an empty column opens next to it, on the conversation's side, and you drag widgets into it like anywhere else. To remove it, right-click the thin bar at its top and choose **Remove this column**: an empty one goes away, one that still holds widgets becomes a tab of the first column, widgets included.
 
+### Move a column
+
+A side column moves like the tiles of [the cockpit](settings.md#the-cockpits-grid), with its tabs and its widgets. Drag the line at its top; a highlighted area shows where it will go before you release:
+
+- on the middle of the other column, or of another tile, the two swap;
+- on the title bar of a tile, it stacks there as a tab;
+- near an edge of a tile, it takes that side of it: a column can go above or below the conversation, for example;
+- against a border of the page, it takes the full width or the full height.
+
+With the keyboard, right-click the line at its top (or press the Menu key), choose **Move the column…**, then use the arrow keys, **Tab** and **Enter**. Once moved, the column has a title bar with the same buttons as any tile. Close it to put it back beside the conversation, or choose **Put back beside the page** in the menu of its line. Its widgets, tabs and names stay the same everywhere. In a window under 1024 pixels wide, and while you focus on the conversation, moved columns go back to the chat; they return to their place afterwards.
+
 The conversation always keeps enough room. When the window gets too narrow, the second columns fold back into a tab of their first column (one tab per column), then the columns narrow; they come back as the window widens again.
 
 On a phone, or in a window too narrow for the columns to sit beside the conversation (a docked browser included), each column that holds widgets gets a button at the top of the conversation, on its own side. It opens the column as a panel inside the chat, with its tabs and widgets (press and hold a tab for the column's menu); tap outside it, swipe it towards its edge or press `Escape` to close it. If no column holds the **Missions** list, a separate button opens it.

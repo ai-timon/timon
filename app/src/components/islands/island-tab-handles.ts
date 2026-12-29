@@ -20,5 +20,9 @@ export function tabHandlesOf(frame: HTMLElement | null, islandId: IslandId, orig
 
 /** The place among those tabs a drop at `x` takes, `dragged` left out. */
 export function tabIndexIn(frame: HTMLElement | null, originLeft: number, dragged?: TabId): (islandId: IslandId, x: number) => number {
-  return (islandId, x) => tabInsertIndex(tabHandlesOf(frame, islandId, originLeft), x, dragged);
+  return (islandId, x) => {
+    const handles = tabHandlesOf(frame, islandId, originLeft);
+    // A column still in its page paints no title bar: what joins it goes after it.
+    return handles.length === 0 ? 1 : tabInsertIndex(handles, x, dragged);
+  };
 }

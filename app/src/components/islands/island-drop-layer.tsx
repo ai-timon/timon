@@ -27,11 +27,12 @@ import {
   popupTargetAt,
   rootPreviewRect,
   sameDropTarget,
+  type IslandDragSource,
   type IslandDropRefusal,
   type IslandDropTarget,
   type ResolvedContent,
 } from '@/lib/island-drop';
-import { tileDropOf, tileBarTargetAt, tileTargetAt, planTileDrop, type TileDrop } from '@/lib/island-slot';
+import { tileDropOf, tileBarTargetAt, tileTargetAt, type TileDrop } from '@/lib/island-slot';
 import { collectLeaves, dropRegionAt, floatRectAt, type IslandContent, type IslandLayout, type IslandTree, type Rect } from '@/lib/island-tree';
 import { tabHandlesOf, tabIndexIn } from './island-tab-handles';
 
@@ -76,6 +77,27 @@ function frameRect(el: Element): ScreenRect | null {
   return { left, top, width: right - left, height: bottom - top };
 }
 
+/**
+ * Where a page alone paints, on screen, for a gesture over it. A frame without
+ * a box: the page's own wrapper, not every child of the frame (the announcer
+ * is a 1 px box at its static place). A page that paints edge to edge (the
+ * chat) reaches under the nav rail and the top bar, which are no place to
+ * drop: the rectangle stops at them.
+ */
+export function pageFrameRect(el: HTMLElement | null): Rect | null {
+  const own = el?.getBoundingClientRect();
+  const source = el && own && own.width > 0 && own.height > 0
+    ? el
+    : el?.querySelector('[data-island-tab="host:route"]') ?? el;
+  const r = source ? frameRect(source) : null;
+  if (!r) return null;
+  const root = getComputedStyle(document.documentElement);
+  const px = (name: string) => { const v = parseFloat(root.getPropertyValue(name)); return Number.isFinite(v) && v > 0 ? v : 0; };
+  const left = Math.max(r.left, px('--timon-nav-w'));
+  const top = Math.max(r.top, px('--timon-topbar-h'));
+  return { x: left, y: top, width: Math.max(0, r.left + r.width - left), height: Math.max(0, r.top + r.height - top) };
+}
+
 export function IslandDropLayer({
   drag,
   tree,
@@ -85,6 +107,7 @@ export function IslandDropLayer({
   headerPx,
   headerOf,
   resolve,
+  refusalOf,
   leafTitle,
   onDrop,
 }: {
@@ -98,6 +121,8 @@ export function IslandDropLayer({
   /** The title bar of each island; 0 for one that paints none. */
   headerOf: (leafId: string) => number;
   resolve: (content: IslandContent) => ResolvedContent | null;
+  /** Why the drop cannot be, told by whoever does it. */
+  refusalOf: (source: IslandDragSource, target: IslandDropTarget) => IslandDropRefusal | null;
   leafTitle: (leafId: string) => string;
   onDrop: (drag: IslandDrag, target: IslandDropTarget) => void;
 }): ReactElement | null {
@@ -108,24 +133,7 @@ export function IslandDropLayer({
 
   useLayoutEffect(() => {
     if (split) return;
-    const read = () => {
-      const el = frame.current;
-      // A frame without a box: the page's own wrapper, not every child of the
-      // frame (the announcer is a 1 px box at its static place).
-      const own = el?.getBoundingClientRect();
-      const source = el && own && own.width > 0 && own.height > 0
-        ? el
-        : el?.querySelector('[data-island-tab="host:route"]') ?? el;
-      const r = source ? frameRect(source) : null;
-      if (!r) { setFixedRect(null); return; }
-      // A page that paints edge to edge (the chat) reaches under the nav rail
-      // and the top bar, which are no place to drop: the layer stops at them.
-      const root = getComputedStyle(document.documentElement);
-      const px = (name: string) => { const v = parseFloat(root.getPropertyValue(name)); return Number.isFinite(v) && v > 0 ? v : 0; };
-      const left = Math.max(r.left, px('--timon-nav-w'));
-      const top = Math.max(r.top, px('--timon-topbar-h'));
-      setFixedRect({ x: left, y: top, width: Math.max(0, r.left + r.width - left), height: Math.max(0, r.top + r.height - top) });
-    };
+    const read = () => setFixedRect(pageFrameRect(frame.current));
     read();
     window.addEventListener('resize', read);
     return () => window.removeEventListener('resize', read);
@@ -171,7 +179,7 @@ export function IslandDropLayer({
     if (!carriesIslandDrag(e.dataTransfer)) return;
     e.preventDefault();
     const { target, ghost } = locate(e);
-    const refused = target ? planTileDrop(tree, drag.source, target, resolve).refused : null;
+    const refused = target ? refusalOf(drag.source, target) : null;
     e.dataTransfer.dropEffect = !target || refused ? 'none' : dropEffectFor(e.dataTransfer.effectAllowed);
     // `dragover` fires every few dozen milliseconds: only a new target re-renders.
     setHover((old) => {

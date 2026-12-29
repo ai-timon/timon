@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "小组件"
     },
+    "pageColumn": {
+      "title": "栏",
+      "home": "放回页面旁边",
+      "absent": "此栏属于此处未打开的页面。请关闭它，或在旁边打开该页面。"
+    },
     "widgetCard": {
       "title": "小组件",
       "missing": "此处无法使用小组件 {widget}。"

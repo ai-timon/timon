@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widget"
     },
+    "pageColumn": {
+      "title": "Colonna",
+      "home": "Rimetti accanto alla pagina",
+      "absent": "Questa colonna appartiene a una pagina che qui non è aperta. Chiudila oppure apri la pagina accanto."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "Il widget {widget} non è disponibile qui."

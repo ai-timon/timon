@@ -300,12 +300,14 @@ import {
   ChatWidgetRail,
   MISSIONS_WIDGET_ID,
   DrawerPanel,
+  HiddenColumn,
   useChatColumns,
   useChatRailsLayout,
   ThreadHandles,
   type ChatRailValue,
 } from '@/components/chat/chat-rails';
-import { isCollapsed } from '@/components/chat/chat-columns';
+import { activeTab, EDGE, GAP, isCollapsed, sideOf, tabsOf, type ColumnSide } from '@/components/chat/chat-columns';
+import { usePageColumns, usePageColumnsHost, type PageColumnsHost } from '@/components/islands/page-columns';
 import {
   contextLimitFor,
   contextNudgePct,
@@ -1312,6 +1314,12 @@ function applyTodoToolUse(
 function SignalerFocus({ onChange }: { onChange: (focused: boolean) => void }) {
   const focused = useIslandRouteFocused();
   useEffect(() => { onChange(focused); }, [focused, onChange]);
+  return null;
+}
+
+/** Tells the workspace of the columns this chat holds, from below the node that says whether it does. */
+function PageColumnsHolder({ host }: { host: PageColumnsHost | null }) {
+  usePageColumnsHost(host);
   return null;
 }
 
@@ -2402,7 +2410,9 @@ export function ChatClient({
   const appearance = useChatAppearance();
   const phoneScreen = useMobile();
   const routeVisible = useIslandRouteVisible();
-  const islandActive = useContext(IslandContentContext)?.active ?? true;
+  const island = useContext(IslandContentContext);
+  const islandActive = island?.active ?? true;
+  const islandTab = inIsland ? island?.tabId ?? null : null;
   // The stored title only: a conversation nobody named yet shows no header,
   // rather than the first line of its brief the rail falls back to.
   const conversationTitle = useMemo(() => {
@@ -6362,7 +6372,10 @@ export function ChatClient({
   // otherwise a rail emptied of its cards would leave a 300 px blank.
   // Across all tabs: an empty shown tab does not take the column away. Widths
   // come from the layout, then from the room the chat has (`planRails`).
-  const rails = useChatRailsLayout(colonnes, { compact });
+  // A column moved out of the chat is painted into its island (`page-columns.tsx`).
+  const pageColumns = usePageColumns();
+  const columnsAway = compact ? undefined : pageColumns?.away;
+  const rails = useChatRailsLayout(colonnes, { compact, away: columnsAway });
   const zoneGauche = rails.left.column;
   const zoneDroite = rails.right.column;
   const colonneGaucheOccupee = rails.left.occupied;
@@ -6380,7 +6393,8 @@ export function ChatClient({
   // columns (moved it elsewhere, or removed it). Not when the role has no right
   // to the card: that is why it is in no column.
   const missionsEnColonne = [rails.left, rails.right].some((c) =>
-    c.visible && c.rails.some((r) => r.tabs.some((z) => widgetsOf(z).some((w) => w.id === MISSIONS_WIDGET_ID))));
+    c.visible && c.rails.some((r) => r.tabs.some((z) => widgetsOf(z).some((w) => w.id === MISSIONS_WIDGET_ID))))
+    || [...columnsAway ?? []].some((column) => tabsOf(colonnes, column).some((z) => widgetsOf(z).some((w) => w.id === MISSIONS_WIDGET_ID)));
   /**
    * What the columns look like, given whether this chat holds the zones (Q10).
    * Computed where the page's own flag is read synchronously: a chat that
@@ -6560,8 +6574,49 @@ export function ChatClient({
       // The reading column's edges can be dragged wherever the thread floats
       // between columns: not in a panel layout, a grid cell or the setup.
       const filRedimensionnable = !compact && !dense && !setup && !narrow && !tiroir;
+      const colonneDe = (cote: ColumnSide) => i18n(cote === 'left' ? 'chatPage.leftRail' : 'chatPage.rightRail');
       return (<>
       {!inIsland && <SignalerFocus onChange={setPageFocused} />}
+      <PageColumnsHolder
+        host={compact || passif || setup ? null : {
+          tabId: islandTab,
+          columns: ([rails.left, rails.right] as const).map((cote) => ({
+            zone: cote.column,
+            side: cote.side,
+            label: colonneDe(cote.side),
+            // Folded into a panel, or away already: nothing of it is beside the thread.
+            room: cote.visible && !tiroir && !focus ? cote.gutter : 0,
+          })),
+          width: rails.available,
+          aside: focus,
+          swap: swapColumns,
+          // What the thread reserves is wider than the column, by its margins.
+          setRoom: (zone, room) => poserLargeurColonne(zone, room - EDGE - (rails.left.column === zone ? EDGE : GAP)),
+        }}
+      />
+      {!passif && [...columnsAway ?? []].filter((column) => colonnes.ordre.includes(column)).map((column) => {
+        const cote = sideOf(colonnes, column) ?? 'left';
+        const place = pageColumns?.places.get(column);
+        const tabs = tabsOf(colonnes, column);
+        if (!place) return <HiddenColumn key={column} zone={column} tabs={tabs} label={colonneDe(cote)} />;
+        return createPortal(
+          <ChatWidgetRail
+            docked
+            zone={column}
+            tabs={tabs}
+            active={activeTab(colonnes, column)}
+            names={colonnes.noms ?? {}}
+            side={cote}
+            label={colonneDe(cote)}
+            onSelectTab={(z: string) => choisirOngletColonne(column, z)}
+            onAddTab={() => ajouterOngletColonne(column)}
+            onCloseTab={(z: string) => fermerOngletColonne(column, z)}
+            onBringHome={() => pageColumns?.bringHome(column)}
+          />,
+          place,
+          column,
+        );
+      })}
       {/* The three panels register while the chat is on screen: outside this
           page, the chat zones do not exist. Only the
           primary chat of the view registers them (Q10). */}
@@ -6622,6 +6677,8 @@ export function ChatClient({
                 onAddTab: () => ajouterOngletColonne(cote.column),
                 onCloseTab: (z: string) => fermerOngletColonne(cote.column, z),
                 onAddColumn: cote.hasSecond ? undefined : () => ajouterSecondeColonne(cote.column),
+                onMoveStart: pageColumns?.start && ((e) => pageColumns.start?.(e, cote.column)),
+                onMove: pageColumns?.move && (() => pageColumns.move?.(cote.column)),
               })}
               pushedAside={focus}
               offset={rail.offset}
@@ -6630,7 +6687,8 @@ export function ChatClient({
                 // the other side in mirror (`WidthHandle`). A second column on
                 // either side makes four, and nothing to mirror.
                 const autre = cote.side === 'left' ? rails.right : rails.left;
-                const jumelle = autre.visible && autre.rails.length === 1 && cote.rails.length === 1 ? autre.rails[0] : undefined;
+                const trois = autre.visible && autre.rails.length === 1 && cote.rails.length === 1 && pageColumns?.alone !== false;
+                const jumelle = trois ? autre.rails[0] : undefined;
                 return {
                   width: rail.width,
                   max: rail.max,

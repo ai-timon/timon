@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Spalte",
+      "home": "Zurück neben die Seite",
+      "absent": "Diese Spalte gehört zu einer Seite, die hier nicht geöffnet ist. Schließen Sie sie oder öffnen Sie die Seite daneben."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "Das Widget {widget} ist hier nicht verfügbar."

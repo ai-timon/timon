@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Kolom",
+      "home": "Terugzetten naast de pagina",
+      "absent": "Deze kolom hoort bij een pagina die hier niet geopend is. Sluit de kolom of open de pagina ernaast."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "De widget {widget} is hier niet beschikbaar."

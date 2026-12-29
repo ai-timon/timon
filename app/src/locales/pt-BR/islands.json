@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Coluna",
+      "home": "Devolver ao lado da página",
+      "absent": "Esta coluna pertence a uma página que não está aberta aqui. Feche-a ou abra a página ao lado."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "O widget {widget} não está disponível aqui."
