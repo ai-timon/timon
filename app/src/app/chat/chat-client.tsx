@@ -7175,6 +7175,13 @@ export function ChatClient({
               page mounts the slot, not the input. */}
           {/* A conversation shared with the person read-only: nothing to write
               with, so no composer; its place says whose it is. */}
+          {/* What keeps no corner for the button of a phone's agents — a
+              conversation to read, a plugin's own input — has it floating
+              over this place, and stands beside it. */}
+          <div className={onPhoneBar && page === CHAT_PAGE
+            ? 'shrink-0 pl-[var(--timon-phone-room-l)] pr-[var(--timon-phone-room-r)]'
+            : 'contents'}
+          >
           {readOnly && currentMissionId ? (
             <ChatReadOnlySlot missionId={currentMissionId} owner={shownOwner} onLeft={() => { newConversation(); reloadMissions(); }} />
           ) : (
@@ -7197,6 +7204,7 @@ export function ChatClient({
               dense,
               narrow: larg,
               phone,
+              phoneCorner: phone && toolsHost ? (onPhoneBar && page === CHAT_PAGE ? 'here' : 'away') : null,
               headerHost: phoneTools,
               draft: composerDraft,
               setInput,
@@ -7276,6 +7284,7 @@ export function ChatClient({
             }}
           />
           )}
+          </div>
         </div>
 
       </div>
