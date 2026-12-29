@@ -33,6 +33,12 @@ The close calls: `PillTabs` changes how one view is shown, so it is an input;
 the `CommandPalette` it opens is an overlay. `NotificationFeed` is a list of
 `ListRow`. `AskBox` is a small composer.
 
+A card that waits for an answer (`DecisionCard`, `PermissionCard`, `PlanCard`,
+`ElicitationCard`) sits above the composer, stuck with it, and never scrolls
+with the conversation: it is passed to `Composer` as `waiting`, and `Composer`
+is `sticky` at the bottom of the scrolling area. Once answered it belongs to
+the conversation.
+
 ## Files
 
 - One sheet, one file, in kebab case: `StatusPill` is `display/status-pill.tsx`

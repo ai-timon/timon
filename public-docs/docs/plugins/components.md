@@ -105,6 +105,11 @@ for example `/ui-gallery?component=Dialog`.
 | A TIM proposes a plan | `PlanCard` |
 | A TIM asks for an option or a structured answer | `ElicitationCard` |
 
+While such a card waits for an answer, it sits above the composer, stuck there:
+it does not scroll with the conversation. In a conversation you build, pass it
+to `Composer` as `waiting`; several cards go in an array and pile up. Once
+answered, the card leaves `waiting` and takes its place in the conversation.
+
 ## Show content
 
 | Need | Use | Not |

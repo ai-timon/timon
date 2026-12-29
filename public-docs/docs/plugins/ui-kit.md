@@ -23,6 +23,11 @@ Existing imports such as `Button`, `Input`, `Switch`, `Select`, `Tooltip` and
 | Conversation | MessageBubble, ReplyQuote, ToolCard, CodeBlock, QueuedTurnsPanel, Composer, ComposerContext, ContextRing, AskBox, DecisionCard, PermissionCard, PlanCard, ElicitationCard |
 | Product | AgentHead, AgentTab, AgentWheel, HomeAgents, WorkspaceDetails, KanbanColumn, KanbanCard, QuotaRings, QuotaPanel, HorizonScene, ScenePlaque, BrainPage |
 
+`KitDecisionCard`, `KitPermissionCard`, `KitPlanCard` and `KitElicitationCard`
+ask the user for something. While one waits, it belongs above the composer, stuck
+there, never in the scrolling conversation where it would go out of sight: give
+it to `KitComposer` as `waiting`.
+
 Two more exports help compose groups. Use `KitAgentTabList` to manage keyboard
 navigation and overflow, and `KitIslandWorkspace` to arrange islands.
 

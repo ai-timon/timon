@@ -58,6 +58,19 @@ const recipients = [
 const message = 'Check the light theme before you merge.';
 const page = 'Board · “Review the charter v2”';
 
+/** A card that waits is not part of the conversation yet: it sits on the composer and stays there. */
+function Waiting({ card }: { card: React.ReactNode }) {
+  const [text, edit] = React.useState('');
+  return <Row label="While it waits: on the composer, stuck there, and the conversation scrolls behind it">
+    <div style={{ width: '100%', maxWidth: 620, height: 460, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <MessageBubble variant="person" name="Alex" time="16:40">Put the measures of the shell in one place.</MessageBubble>
+      <MessageBubble variant="tim" {...indigo} time="16:41">{quote}</MessageBubble>
+      <MessageBubble variant="person" name="Alex" time="16:41">Approved, go on.</MessageBubble>
+      <MessageBubble variant="tim" {...indigo} time="16:42">The measures are in one place and the tests pass.</MessageBubble>
+      <Composer name="Indigo" value={text} onChange={edit} onSend={noop} onQueue={noop} onStop={noop} onDictate={noop} waiting={card} />
+    </div></Row>;
+}
+
 export const conversation: Record<string, Example> = {
   MessageBubble: () => <>
     <Row label="A conversation, as one reads it"><div style={{ width: '100%', maxWidth: 820, display: 'grid', gap: 20 }}>
@@ -200,7 +213,7 @@ export const conversation: Record<string, Example> = {
   DecisionCard() {
     const [answer, set] = React.useState('');
     const [several, setSeveral] = React.useState('');
-    return <Row label="A TIM needs you"><Board>
+    return <><Row label="A TIM needs you"><Board>
       <State name="Question">{answer ? <DecisionCard {...mousse} variant="answered" answer={answer} time="16:44" /> :
         <DecisionCard {...mousse} time="2 min ago" question="The plan touches 14 files of the shell. Do I apply it as it is?" primary="Apply the plan" secondary="Ask for a change" onAnswer={set} />}</State>
       <State name="Choices" note="one, several, or your own words">{several ? <DecisionCard {...from('sable', 'Sable')} variant="answered" answer={several} time="16:44" /> :
@@ -215,12 +228,13 @@ export const conversation: Record<string, Example> = {
       </Stack>
       <State name="Sending"><DecisionCard {...mousse} busy question="Do I open the pull request?" primary="Open it" secondary="Not yet" onAnswer={noop} /></State>
       <State name="Error"><DecisionCard {...mousse} error="Your answer did not leave. Try again." question="Do I open the pull request?" primary="Open it" secondary="Not yet" onAnswer={noop} /></State>
-    </Board></Row>;
+    </Board></Row>
+    <Waiting card={<DecisionCard {...mousse} question="Do I open the pull request?" primary="Open it" secondary="Not yet" onAnswer={noop} />} /></>;
   },
   PermissionCard() {
     const [answer, set] = React.useState('');
     const pending = { ...indigo, command: 'git push origin redesign/charter-v2', effect: 'Sends the branch to the remote repository. It becomes public.', seconds: 45 };
-    return <Row label="Before a command that leaves the machine"><Board>
+    return <><Row label="Before a command that leaves the machine"><Board>
       <State name="Waiting" note="the delay is written, never a bar that melts">{answer ? <PermissionCard {...indigo} variant="answered" answer={answer} time="16:45" /> :
         <PermissionCard {...pending} onDecide={yes => set(yes ? 'Allowed' : 'Refused')} />}</State>
       <State name="Sending"><PermissionCard {...pending} busy onDecide={noop} /></State>
@@ -228,7 +242,8 @@ export const conversation: Record<string, Example> = {
         <State name="Answered"><PermissionCard {...indigo} variant="answered" answer="Allowed" time="16:45" /></State>
         <State name="Expired"><PermissionCard {...indigo} variant="expired" at="16:46" /></State>
       </Stack>
-    </Board></Row>;
+    </Board></Row>
+    <Waiting card={<PermissionCard {...pending} onDecide={noop} />} /></>;
   },
   PlanCard() {
     const [done, set] = React.useState(false);
@@ -237,12 +252,13 @@ export const conversation: Record<string, Example> = {
     const plan = { title: 'Three tasks for the Quotas page', groups: [{ title: 'Quotas page', steps: [
       step('Mock up the tab', 'Mousse', 'mousse'), step('Wire the queue', 'Indigo', 'indigo'), step('Review and merge', 'Cannelle', 'cannelle'),
     ] }] };
-    return <Row label="Who does what, before anything starts"><Board min={320}>
+    return <><Row label="Who does what, before anything starts"><Board min={320}>
       <State name="Waiting" note="the TIM of each step is named">{done ? <PlanCard variant="answered" answer="3 tasks launched" time="16:44" /> :
         <PlanCard {...plan} settings={<Switch label="Review before merging" checked={review} onCheckedChange={change} />} onLaunch={() => set(true)} />}</State>
       <State name="Launched"><PlanCard variant="answered" answer="3 tasks launched" time="16:44" /></State>
       <State name="Launching"><PlanCard {...plan} busy onEdit={noop} onLaunch={noop} /></State>
-    </Board></Row>;
+    </Board></Row>
+    <Waiting card={<PlanCard {...plan} onLaunch={noop} />} /></>;
   },
   ElicitationCard() {
     const [selected, choose] = React.useState('css');
@@ -250,13 +266,14 @@ export const conversation: Record<string, Example> = {
     const formats = [{ value: 'css', label: 'CSS file', description: 'timon-tokens.css' }, { value: 'design', label: 'Design tool', description: 'variables and styles' },
       { value: 'dtcg', label: 'DTCG format', description: 'tokens.json' }];
     const ask = { title: 'Where do I export the tokens?', detail: 'Sable · one choice required' };
-    return <Row label="What a TIM asks for, field by field"><Board>
+    return <><Row label="What a TIM asks for, field by field"><Board>
       <State name="Choice" note="the chosen one is filled, on a lighter row">{answer ? <ElicitationCard variant="answered" answer={answer} time="16:44" /> :
         <ElicitationCard {...ask} time="0:45" variant="options" options={formats} selected={selected} onSelect={choose} onSubmit={() => set(formats.find(f => f.value === selected)?.label ?? selected)} />}</State>
       <State name="Nothing chosen" note="the button waits"><ElicitationCard {...ask} variant="options" options={formats.slice(0, 2)} onSelect={noop} onSubmit={noop} /></State>
       <State name="Form"><ElicitationCard title="Name the export" detail="Sable · one field" variant="form" onSubmit={noop}>
         <Input name="file" label="File name" required defaultValue="timon-tokens.css" /></ElicitationCard></State>
       <State name="Answered"><ElicitationCard variant="answered" answer="CSS file" time="16:44" /></State>
-    </Board></Row>;
+    </Board></Row>
+    <Waiting card={<ElicitationCard {...ask} variant="options" options={formats} selected={selected} onSelect={choose} onSubmit={noop} />} /></>;
   },
 };
