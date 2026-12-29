@@ -17,6 +17,11 @@
       "copy": "Befehl kopieren",
       "copied": "Befehl in die Zwischenablage kopiert.",
       "hint": "Ohne Enter eingefügt: Lies ihn und drücke dann selbst Enter.",
+      "superseded": {
+        "elsewhere": "Bereits aus einer anderen Unterhaltung ausgeführt",
+        "here": "Bereits über eine andere Karte ausgeführt",
+        "open": "Diese Unterhaltung öffnen"
+      },
       "state": {
         "allow": "Erlaubt: Der Agent führt ihn aus",
         "paste": "In ein Terminal eingefügt",
