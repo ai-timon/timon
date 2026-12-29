@@ -109,7 +109,7 @@ Nobody may be talking while the agent works, so both levels can stay near 0 for 
 ## Rules for the drawing
 
 - **Fill the box**, a square of any size: from the preview in the settings (80 × 80 CSS pixels at the default text size) to a sphere the person enlarged. Timon clips what goes past it. An SVG with a `viewBox` or a canvas you resize both work.
-- **Draw a round figure of about 80% of the box, without a border.** The person drags the sphere by its disc, and the microphone mark sits on its edge.
+- **Draw a round figure of about 80% of the box, without a border.** The person drags the sphere by its disc, and the mark of a muted microphone sits on its edge.
 - **Read well in light and dark.** Use the theme's colours, such as `hsl(var(--primary))`, or bring your own background, as the template below does with fixed colours.
 - **Respect `prefers-reduced-motion`.** Keep the figure still and let only its light answer. `levels()` already rises and falls slowly then.
 - **Keep it light.** A plugin's preview runs the whole time it is on screen, chosen or not, and several can run at once.
