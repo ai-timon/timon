@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { cn } from '../cn';
-import { KIT_DISABLED, KIT_FILL, KIT_FOCUS } from '../states';
+import { KIT_DISABLED, KIT_FIELD_FILL, KIT_FOCUS } from '../states';
 
 export interface FieldCopy {
   label: ReactNode;
@@ -60,7 +60,7 @@ export function fieldClass(error: ReactNode, readOnly = false): string {
   return cn(
     'w-full min-w-0 appearance-none rounded-kit-control px-4 h-kit-control-height kit-coarse:min-h-kit-touch-target',
     'text-kit-ui font-normal text-kit-foreground caret-kit-primary placeholder:text-kit-faint-foreground',
-    KIT_FOCUS, KIT_DISABLED, KIT_FILL,
+    KIT_FOCUS, KIT_DISABLED, KIT_FIELD_FILL,
     readOnly && 'text-kit-foreground-2', fieldFill(error, readOnly),
   );
 }

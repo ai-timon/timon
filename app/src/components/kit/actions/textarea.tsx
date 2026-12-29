@@ -3,7 +3,7 @@
 import { useId, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { t } from '@/lib/i18n';
 import { cn } from '../cn';
-import { KIT_FILL, KIT_FOCUS } from '../states';
+import { KIT_FIELD_FILL, KIT_FOCUS } from '../states';
 import { description, fieldClass, fieldFill, InputField, type FieldCopy } from './input-field';
 
 const WARNING_FRACTION = 0.9;
@@ -41,7 +41,7 @@ export function Textarea({ label, help, error, note, variant, limit, rows = 3, i
     <InputField id={field} label={label} help={help} error={error} required={props.required}>
       {!foot ? area : (
         <div data-disabled={props.disabled || undefined} className={cn(
-          'flex min-w-0 flex-col gap-2 rounded-kit-card px-4 py-3', KIT_FILL, fieldFill(error, props.readOnly),
+          'flex min-w-0 flex-col gap-2 rounded-kit-card px-4 py-3', KIT_FIELD_FILL, fieldFill(error, props.readOnly),
           'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-kit-ring',
           props.disabled && 'cursor-not-allowed opacity-kit-disabled',
         )}>

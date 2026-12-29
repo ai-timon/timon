@@ -4,7 +4,7 @@ import { useEffect, type ComponentProps, type ReactElement, type ReactNode } fro
 import { Search } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { cn } from '../cn';
-import { KIT_DISABLED, KIT_FILL, KIT_FOCUS, KIT_PRESS } from '../states';
+import { KIT_DISABLED, KIT_FIELD_FILL, KIT_FILL, KIT_FOCUS, KIT_PRESS } from '../states';
 import { Kbd } from '../display/kbd';
 import { IconButton } from './icon-button';
 
@@ -51,8 +51,9 @@ export function SearchTrigger({ variant = 'frame', label, shortcut, globalShortc
     <button {...trigger} type="button" className={cn(
       'inline-flex min-w-60 max-w-full items-center gap-2 rounded-kit-control text-start text-kit-ui font-normal text-kit-muted-foreground',
       'h-kit-control-height ps-4 pe-2 kit-coarse:min-h-kit-touch-target',
-      variant === 'island' ? '[--kit-fill:var(--kit-surface-sunken)]' : '[--kit-fill:transparent]',
-      KIT_FILL, KIT_PRESS, KIT_FOCUS, KIT_DISABLED, className,
+      // The island variant is drawn as a field, the frame one as a bare button.
+      variant === 'island' ? cn('[--kit-fill:var(--kit-surface-sunken)]', KIT_FIELD_FILL) : cn('[--kit-fill:transparent]', KIT_FILL),
+      KIT_PRESS, KIT_FOCUS, KIT_DISABLED, className,
     )}>
       <Search aria-hidden="true" strokeWidth={1.75} className="size-kit-icon-size shrink-0" />
       <span className="truncate">{label ?? t('kitActions.search')}</span>

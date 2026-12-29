@@ -34,6 +34,7 @@
   --kit-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --kit-state-hover: 10%;
   --kit-state-press: 18%;
+  --kit-field-hover: 4%;
   --kit-disabled-opacity: 0.42;
 
   /* Page layout. */

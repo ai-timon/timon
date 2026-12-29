@@ -25,6 +25,18 @@ export const KIT_FILL = [
   'motion-safe:transition-[background-color,transform] motion-safe:duration-kit-fast motion-safe:ease-kit-out',
 ].join(' ');
 
+/**
+ * The same answer for a field, barely: it is a large area sunk into its box, and
+ * the wash of a button lifts it to the colour of that box. Pressing adds nothing,
+ * or a click into a text area would flash it.
+ */
+export const KIT_FIELD_FILL = [
+  'bg-[color:var(--kit-fill)]',
+  'kit-hover:bg-[color:color-mix(in_srgb,var(--kit-fill),var(--kit-foreground)_var(--kit-field-hover))]',
+  'kit-press:bg-[color:color-mix(in_srgb,var(--kit-fill),var(--kit-foreground)_var(--kit-field-hover))]',
+  'motion-safe:transition-[background-color,transform] motion-safe:duration-kit-fast motion-safe:ease-kit-out',
+].join(' ');
+
 /** The slight shrink of a pressed button. */
 export const KIT_PRESS = 'motion-safe:kit-press:scale-[.98]';
 

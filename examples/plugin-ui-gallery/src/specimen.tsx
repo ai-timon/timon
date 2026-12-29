@@ -8,6 +8,7 @@ import React from 'react';
 const HELD = `
 [data-show=hover] [class*='--kit-fill:']{background-color:color-mix(in srgb,var(--kit-fill),var(--kit-foreground) var(--kit-state-hover))!important}
 [data-show=press] [class*='--kit-fill:']{background-color:color-mix(in srgb,var(--kit-fill),var(--kit-foreground) var(--kit-state-press))!important;transform:scale(.98)}
+[data-show=hover] [class*='--kit-field-hover']{background-color:color-mix(in srgb,var(--kit-fill),var(--kit-foreground) var(--kit-field-hover))!important}
 [data-show=focus] :is(button,textarea,input:not([type=range])):not([tabindex='-1']),[data-show=focus] .thumb{outline:2px solid var(--kit-ring)!important;outline-offset:2px}
 [data-show=focus] input[type=radio]:not(:checked){outline:0!important}
 [data-show=focus] [role=radio]{outline-offset:0!important}
