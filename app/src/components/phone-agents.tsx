@@ -32,7 +32,7 @@ import { STATE_VISUALS, type ActiveAgent, type ActiveState } from '@/lib/agent-s
 import { chatHref } from '@/lib/chat-island-params';
 import { t } from '@/lib/i18n';
 import type { Visage } from '@/lib/installed-agents';
-import { phoneAgents, stackFaces } from '@/lib/phone-agents';
+import { phoneAgents, stackFaces, tightBar } from '@/lib/phone-agents';
 import { setPhonePanel, usePhoneBar } from '@/lib/phone-bar';
 import { closeTab, updateClosedTabs } from '@/lib/strip-closed';
 import { parsePinnedTabs, setPinnedTab, withPinnedTabs } from '@/lib/strip-tabs';
@@ -54,7 +54,7 @@ const GRID = 'grid grid-cols-4 gap-1';
 const CELL = 'flex w-full min-w-0 touch-manipulation select-none flex-col items-center gap-1 rounded-xl px-1 py-2 no-underline outline-none transition-colors [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 
 /** Measured before the paint: the name never shows cut and then whole. */
-function useStackFaces(count: number, name: string, hidden: boolean): { faces: number; nameRef: RefObject<HTMLSpanElement | null>; endRef: RefObject<HTMLSpanElement | null> } {
+function useStackFaces(count: number, name: string, hidden: boolean): { faces: number; tight: boolean; nameRef: RefObject<HTMLSpanElement | null>; endRef: RefObject<HTMLSpanElement | null> } {
   const nameRef = useRef<HTMLSpanElement>(null);
   const endRef = useRef<HTMLSpanElement>(null);
   const [size, setSize] = useState({ room: 0, name: 0 });
@@ -69,9 +69,11 @@ function useStackFaces(count: number, name: string, hidden: boolean): { faces: n
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
+    // Its words change size when the font arrives.
+    if (nameRef.current) observer.observe(nameRef.current);
     return () => observer.disconnect();
   }, [name, hidden]);
-  return { faces: stackFaces({ ...size, count }), nameRef, endRef };
+  return { faces: stackFaces({ ...size, count }), tight: tightBar({ ...size, count }), nameRef, endRef };
 }
 
 /** `hidden`: gives the bar to another one, and stays mounted to be back at once. */
@@ -100,7 +102,7 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
   };
   // Without an agent on screen, the line under the bar names what is.
   const name = !shown ? '' : card ? nameOf(shown.name) : conversation?.label ?? '';
-  const { faces, nameRef, endRef } = useStackFaces(others.length, name, hidden);
+  const { faces, tight, nameRef, endRef } = useStackFaces(others.length, name, hidden);
   if (hidden) return null;
 
   const faceOf = (entry: ActiveAgent, size: PhoneFaceSize, ring?: string, live = true): ReactNode => {
@@ -163,7 +165,7 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
 
   return (
     <>
-      {shown && name && <PhonePill name={name} nameRef={nameRef} face={faceOf(shown, 'md')} state={shown.state} />}
+      {shown && name && <PhonePill name={name} nameRef={nameRef} tight={tight} face={faceOf(shown, 'md')} state={shown.state} />}
       <span ref={endRef} className="min-w-0 flex-1" />
       {/* Nobody else at hand: a chat card still has its own agents, and its "+", to offer. */}
       {(others.length > 0 || card) && (
@@ -181,7 +183,7 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
           {others.length === 0 ? (
             <span className="grid size-9 place-items-center rounded-full bg-muted text-muted-foreground"><Users className="size-4" /></span>
           ) : (
-            <span className="isolate flex h-9 items-center rounded-full bg-muted px-1.5">
+            <span className={cn('isolate flex h-9 items-center rounded-full bg-muted', tight ? 'px-1' : 'px-1.5')}>
               {others.slice(0, faces).map((entry, index) => (
                 // The first one on top: the next would cover its dot.
                 <span key={entry.name} data-phone-stacked={entry.name} className={cn('relative rounded-full bg-muted', index > 0 && '-ml-1.5')} style={{ zIndex: faces - index }}>
@@ -189,7 +191,7 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
                 </span>
               ))}
               {others.length > faces && (
-                <span className="pl-1.5 pr-0.5 text-[12px] font-semibold tabular-nums text-foreground">+{others.length - faces}</span>
+                <span className={cn('pr-0.5 text-[12px] font-semibold tabular-nums text-foreground', tight ? 'pl-0.5' : 'pl-1.5')}>+{others.length - faces}</span>
               )}
             </span>
           )}

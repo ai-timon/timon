@@ -57,27 +57,44 @@ export function phoneAgents({ configured, active, closed, pins, current, now }: 
 /** Faces of the stack at most; the number says the rest. */
 export const STACK_FACES = 3;
 
-/** What the classes of `phone-pill.tsx` and of the stack add up to (px). */
-const PILL_AROUND_NAME = 70;
+/**
+ * What the classes of `phone-pill.tsx` and of the stack add up to (px), and one
+ * more for the name: its measure is rounded, and half a pixel short cuts a word.
+ */
+const PILL_AROUND_NAME = 71;
 const GAPS = 8;
 const FACE = 24;
 const OVERLAP = 6;
 const STACK_PADDING = 12;
 const DIGIT = 8;
 
+type BarRoom = { room: number; name: number; count: number };
+
 const stackWidth = (faces: number, count: number): number => (
   STACK_PADDING + faces * FACE - (faces - 1) * OVERLAP
   + (count > faces ? OVERLAP + 2 + DIGIT * `+${count - faces}`.length : 0)
 );
 
+/** What is left to the stack beside the whole name. */
+const leftOf = ({ room, name }: BarRoom): number => room - (name > 0 ? PILL_AROUND_NAME + name + GAPS : GAPS);
+
+/**
+ * One face is still too much beside the whole name: the pill gives up its
+ * chevron and the stack its margins, before the name loses a letter.
+ */
+export function tightBar(bar: BarRoom): boolean {
+  return bar.room > 0 && bar.name > 0 && (bar.count > 0 ? stackWidth(1, bar.count) : 0) > leftOf(bar);
+}
+
 /**
  * How many faces the stack shows: the name of the agent on screen has its room
  * first, and the stack gives way down to one face. `room` is 0 until measured.
  */
-export function stackFaces({ room, name, count }: { room: number; name: number; count: number }): number {
+export function stackFaces(bar: BarRoom): number {
+  const { room, count } = bar;
   const most = Math.min(STACK_FACES, count);
   if (room <= 0) return most;
-  const left = room - (name > 0 ? PILL_AROUND_NAME + name + GAPS : GAPS);
+  const left = leftOf(bar);
   for (let faces = most; faces > 1; faces -= 1) if (stackWidth(faces, count) <= left) return faces;
   return Math.min(1, count);
 }
