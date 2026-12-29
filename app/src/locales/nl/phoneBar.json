@@ -4,11 +4,10 @@
     "open": "{name}: tabbladen en hulpmiddelen",
     "sheet": "Tabbladen en hulpmiddelen",
     "conversation": "Gesprek",
-    "agents": "{count, plural, one {# agent} other {# agents}}",
     "agentsWorking": "{count} aan het werk",
     "agentsWaiting": "{count, plural, one {# wacht op je} other {# wachten op je}}",
-    "allAgents": "Alle agents",
-    "otherAgents": "Andere agents",
+    "atHand": "Agents bij de hand",
+    "onCard": "Ook in deze chatkaart",
     "addAgent": "Toevoegen",
     "tabs": "Open tabbladen",
     "stack": {

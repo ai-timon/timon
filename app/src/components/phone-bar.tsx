@@ -4,7 +4,7 @@
  * The single bar of a phone and the sheet it opens (`lib/phone-bar.ts`): a way
  * back where a page has one above it, the agent on screen, the others in a
  * stack, then what must stay in reach (the bell) and the menu; under them, the
- * title of the conversation. A tap on the agent or on the title opens the rest
+ * name of what is on screen. A tap on the agent or on that name opens the rest
  * — the conversation's tools and the island tabs — which used to be two more
  * rows above the thread.
  */
@@ -89,20 +89,24 @@ export function PhoneBarRow() {
 }
 
 /**
- * Under that line: the title of the conversation, on the whole width, which
- * opens the same sheet as its agent; then the dots of the cards a swipe turns to.
+ * Under that line, on the whole width: the name of what is on screen. The
+ * title of the conversation, or the column or card a swipe turned to; it opens
+ * the same sheet as the agent. Never empty beside a swipe: the line coming and
+ * going would move the page under the finger. Then the dots of the cards.
  */
 export function PhoneBarTitle() {
-  const { conversation, tabs, open } = usePhoneBar();
-  const title = conversation && conversation.titleShown !== false ? conversation.title : '';
+  const { conversation, tabs, column, open } = usePhoneBar();
+  const title = column
+    ?? (conversation ? (conversation.titleShown !== false && conversation.title) || t('phoneBar.conversation') : tabs?.shown);
   const expanded = open === 'sheet';
   return (
     <>
-      {title && (
+      {title !== undefined && (
         <button
           type="button"
           data-phone-title=""
-          aria-label={t('phoneBar.open', { name: title })}
+          // No name while the plugin of a card is still on its way.
+          aria-label={title ? t('phoneBar.open', { name: title }) : t('phoneBar.sheet')}
           aria-expanded={expanded}
           aria-controls={phonePanelId('sheet')}
           onClick={() => setPhonePanel(expanded ? null : 'sheet')}

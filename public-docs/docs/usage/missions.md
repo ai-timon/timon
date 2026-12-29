@@ -41,10 +41,10 @@ In the cockpit, the chat card shows its agents as one row of avatars, the one yo
 
 On a phone, the conversation gets the screen and the rest is one tap away:
 
-- **One bar at the top**, the same on every page: the Timon logo (it opens the cockpit), the agent on screen with its name, your other agents as a stack of faces, the notification bell and the menu. Tap the agent for the conversation's tools, such as the terminal or a new conversation, and for the tabs of the page. A page opened from another one also has a back arrow.
-- **The title of the conversation** has the line under it, on the whole width. A tap on it opens the same tools.
-- **The stack** shows three faces and the number of the others. An agent that waits for you comes first, then those at work, each with a dot. Tap the stack for all your agents, with what each is doing; tap one to go to it, press and hold it to pin it ahead of the others at rest.
-- **On the cockpit**, while a chat card is on screen, its agents come first in that panel, with the **Add** button that puts another one on the card; a tap on one of them changes the agent of the card.
+- **One bar at the top**, the same on every page: the Timon logo (it opens the cockpit), the agent on screen with its name, the other agents you have at hand as a stack of faces, the notification bell and the menu. Tap the agent for the conversation's tools, such as the terminal or a new conversation, and for the tabs of the page. A page opened from another one also has a back arrow.
+- **The line under it** always names what is on screen: the title of the conversation, or the name of the column or widget you swiped to. A tap on it opens the same tools.
+- **The stack** holds the agents you pinned and those in a conversation with you, not the ones busy with tasks or routines (unless one has a question for you). It shows three faces at most, fewer beside a long name, and the number of the others. An agent that waits for you comes first, then those at work, each with a dot, then your pinned agents. Tap the stack to see the whole group, with what each is doing; tap one to go to it, press and hold it to pin or hide it. A hidden agent comes back with its next mission. Every other agent is on the **Agents** page.
+- **On the cockpit**, while a chat card is on screen, the agents of that card that are not in the group have their own part of the panel, with the **Add** button that puts another one on the card; a tap on one of them changes the agent of the card.
 - **The menu** scrolls, with **LLM quotas** at its top.
 - **Above the message box**, one line counts what is there, such as "1 question · 1 mission". Tap it to unfold it. A new question or authorisation request unfolds it by itself, once.
 - **The message box** is one line: the field, the microphone, and send or stop. The model, the permissions, the context gauge and the attachment button come when you tap the field.
@@ -57,7 +57,7 @@ A chat always opens on the conversation. **Swipe right** to reach the columns on
 
 The thin dots under the top bar show where you are. Tap one to go straight to its page: that is also the way in a narrow window without a touch screen. Press and hold the dot of a column (or right-click it) for the column's menu: add or close a tab, swap the columns. Opening or starting a conversation from the list brings you back to the conversation.
 
-A swipe that starts on something that moves sideways itself (code, a table, a row of chips, a text field) or against the edge of the screen keeps its usual effect.
+A swipe that starts on something that moves sideways itself (code, a table, a row of chips, a text field) or against the edge of the screen keeps its usual effect. That edge belongs to the Back gesture of Android and iOS, which a web page cannot turn off: start your swipe a little further in.
 
 ## Your conversations and automated missions
 
@@ -186,7 +186,7 @@ The lists name a mission by its title, in this order of precedence:
 
 Without any, the first line of the message is shown. In the chat's mission list, a title takes up to two lines and ends with an ellipsis beyond; hover it to read it whole. Which model writes the generated titles, and whether they are generated at all, is chosen in [Settings → Missions](settings.md#conversation-titles).
 
-The title of the conversation you are in is shown, centred and on one line, at the top of the chat (in the chat page, in a chat island and in each cell of the multichat); hover it to read it whole. On a phone, it has its own line in the [top bar](#a-conversation-on-a-phone). Nothing is shown until the conversation has a title, and a rename appears at once. In an island, the tab reads `agent · title`. To hide it, untick **Conversation title** in **Customize interface**, then **Chat appearance**.
+The title of the conversation you are in is shown, centred and on one line, at the top of the chat (in the chat page, in a chat island and in each cell of the multichat); hover it to read it whole. On a phone, it has its own line in the [top bar](#a-conversation-on-a-phone). Nothing is shown until the conversation has a title, and a rename appears at once. In an island, the tab reads `agent · title`. To hide it, untick **Conversation title** in **Customize interface**, then **Chat appearance**; on a phone, its line then reads **Conversation**.
 
 The same right-click menu has **Copy ID**, Timon's own id of the mission, and **Copy CLI session ID**, the id of the session of the command-line tool that runs it (a Claude Code session, a Codex thread…), shown shortened beside the entry and copied in full. Give both when you report a problem. The entry is missing until the tool has started its session; a mission resumed later may carry a new one.
 

@@ -7,7 +7,7 @@
  */
 
 // Explicit import: the test compilation turns JSX into `React.createElement` (tsconfig `jsx: preserve`).
-import React, { type ReactNode } from 'react';
+import React, { type ReactNode, type Ref } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { phonePanelId } from '@/components/phone-panel';
 import { accentVars } from '@/lib/accent-color';
@@ -60,14 +60,14 @@ export function PhoneFace({ color, bare = false, size = 'md', state = 'idle', ri
   );
 }
 
-/**
- * The agent on screen, or the page's widget without one. It gives its name's
- * room first when the bar is short of it.
- */
-export function PhonePill({ name, face, state = 'idle' }: {
+/** The agent on screen. Its name has the room of the bar first (`stackFaces`), and is cut only past that. */
+export function PhonePill({ name, nameRef, tight = false, face, state = 'idle' }: {
   name: string;
-  /** Absent for a page or a widget: the name alone. */
-  face?: ReactNode;
+  /** The words, whose whole width decides what is left to the others. */
+  nameRef?: Ref<HTMLSpanElement>;
+  /** The chevron gives its room to a long name (`tightBar`). */
+  tight?: boolean;
+  face: ReactNode;
   state?: ActiveState;
 }) {
   const open = usePhoneBar().open === 'sheet';
@@ -84,10 +84,10 @@ export function PhonePill({ name, face, state = 'idle' }: {
       onClick={() => setPhonePanel(open ? null : 'sheet')}
       className="flex h-11 min-w-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
-      <span className={cn('flex h-9 min-w-0 items-center gap-1.5 rounded-full bg-muted pr-2', face ? 'pl-0.5' : 'pl-3')}>
+      <span className="flex h-9 min-w-0 items-center gap-1.5 rounded-full bg-muted pl-0.5 pr-2">
         {face}
-        <span className="min-w-0 truncate text-[13.5px] font-semibold text-foreground">{name}</span>
-        <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
+        <span ref={nameRef} className="min-w-0 truncate text-[13.5px] font-semibold text-foreground">{name}</span>
+        {!tight && <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')} />}
       </span>
     </button>
   );

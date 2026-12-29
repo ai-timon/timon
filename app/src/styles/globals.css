@@ -1385,6 +1385,31 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
 .widget-frame[data-untitled] > .widget-content > [data-timon-plugin] > section > header > span:first-child { display: none; }
 .widget-frame[data-untitled] > .widget-content > section > header:not(:has(button, a, input, select)),
 .widget-frame[data-untitled] > .widget-content > [data-timon-plugin] > section > header:not(:has(button, a, input, select)) { display: none; }
+/* The same on a phone for the only card of a column, which the top bar names
+ * right above it. The missions list may stand there without a frame. */
+.chat-widget-page[data-titled-above] > section > header > span:first-child,
+.chat-widget-page[data-titled-above] .widget-frame > .widget-content > section > header > span:first-child,
+.chat-widget-page[data-titled-above] .widget-frame > .widget-content > [data-timon-plugin] > section > header > span:first-child { display: none; }
+.chat-widget-page[data-titled-above] > section > header:not(:has(button, a, input, select)),
+.chat-widget-page[data-titled-above] .widget-frame > .widget-content > section > header:not(:has(button, a, input, select)),
+.chat-widget-page[data-titled-above] .widget-frame > .widget-content > [data-timon-plugin] > section > header:not(:has(button, a, input, select)) { display: none; }
+
+/* A phone's swipe between tabs or columns (`use-tab-swipe.ts`) against the
+ * browser's own sideways gestures. An overscroll no longer goes back in the
+ * history; wider than a phone, a trackpad keeps that gesture. Every box that
+ * scrolls or clips gives its content the panning back, hence each level; what
+ * scrolls sideways inside keeps its own. */
+@media (max-width: 767px) {
+  html, body { overscroll-behavior-x: none; }
+  [data-swipe-area],
+  [data-swipe-area] > :is([data-island-tab], [data-swipe-page]),
+  [data-swipe-area] [data-chat-thread] {
+    overscroll-behavior-x: none;
+    touch-action: pan-y pinch-zoom;
+  }
+  /* A pixel too wide, and the whole thread would keep the swipe for itself. */
+  [data-swipe-area] [data-chat-thread] { overflow-x: hidden; }
+}
 
 @layer base {
   button, input, select, textarea { accent-color: hsl(var(--primary)); }

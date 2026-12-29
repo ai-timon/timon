@@ -4,11 +4,10 @@
     "open": "{name} : onglets et outils",
     "sheet": "Onglets et outils",
     "conversation": "Conversation",
-    "agents": "{count, plural, one {# agent} other {# agents}}",
     "agentsWorking": "{count} au travail",
     "agentsWaiting": "{count, plural, one {# vous attend} other {# vous attendent}}",
-    "allAgents": "Tous les agents",
-    "otherAgents": "Autres agents",
+    "atHand": "Agents du moment",
+    "onCard": "Aussi dans cette carte de chat",
     "addAgent": "Ajouter",
     "tabs": "Onglets ouverts",
     "stack": {

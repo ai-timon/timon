@@ -358,6 +358,20 @@ test('on a phone, a swipe turns the cards of a board in the order of the tabs, r
   assert.equal(w.card().style.transform, '');
 });
 
+test('a natural swipe turns the card: a thumb that draws an arc, from near the edge, over a box a pixel too wide', async (t) => {
+  const w = await phoneBoard(t);
+  assert.ok(document.querySelector('[data-swipe-area] > [data-island-tab]'), 'the stylesheet knows where the swipe is');
+  await w.swipe(w.card(), -150, 110);
+  assert.equal(w.shown(), 'q1', 'an arc');
+  await w.swipe(w.card(), 150, 0, { x: 24 });
+  assert.equal(w.shown(), 'page', 'close to the edge');
+  document.getElementById('route')!.insertAdjacentHTML('beforeend', '<div style="overflow: auto"><p>x</p></div>');
+  const box = document.getElementById('route')!.lastElementChild!;
+  Object.defineProperties(box, { scrollWidth: { value: 304 }, clientWidth: { value: 300 } });
+  await w.swipe(box.firstElementChild!, -150);
+  assert.equal(w.shown(), 'q1', 'nothing to scroll there');
+});
+
 test('a swipe leaves alone every touch that has another use', async (t) => {
   const w = await phoneBoard(t);
   const stays = async (why: string, run: () => Promise<boolean>) => {
@@ -365,7 +379,9 @@ test('a swipe leaves alone every touch that has another use', async (t) => {
     assert.equal(w.shown(), 'page', why);
   };
   await stays('vertical scroll', () => w.swipe(w.card(), 20, -200));
-  await stays('diagonal', () => w.swipe(w.card(), 150, 140));
+  await stays('more vertical than sideways', () => w.swipe(w.card(), 140, 150));
+  assert.equal(await w.swipe(w.card(), 150, 140), true, 'in between: held, so the browser does not go back');
+  assert.equal(w.shown(), 'page', 'and nothing turns');
   await stays('left edge, the system\'s Back', () => w.swipe(w.card(), 180, 0, { x: 5 }));
   await stays('right edge', () => w.swipe(w.card(), -180, 0, { x: 386 }));
   await stays('held press', () => w.swipe(w.card(), 150, 0, { hold: 600 }));

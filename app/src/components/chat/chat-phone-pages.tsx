@@ -17,6 +17,7 @@
 import React, { useState, type ReactElement, type RefObject } from 'react';
 import { useTabSwipe } from '@/components/islands/use-tab-swipe';
 import { t } from '@/lib/i18n';
+import { usePhoneColumn } from '@/lib/phone-bar';
 import { cn } from '@/lib/utils';
 import { useMenuPress } from './chat-column-menu';
 import { FileContextMenu, type FileMenuItem } from './file-context-menu';
@@ -58,7 +59,7 @@ function PageDot({ page, current, onShow, onMenu }: {
   );
 }
 
-export function ChatPhonePages({ area, pages, shown, onShow, swipe }: {
+export function ChatPhonePages({ area, pages, shown, onShow, swipe, column }: {
   area: RefObject<HTMLElement | null>;
   /** From left to right. */
   pages: readonly ChatPhonePage[];
@@ -66,7 +67,10 @@ export function ChatPhonePages({ area, pages, shown, onShow, swipe }: {
   onShow: (id: string) => void;
   /** Off while a card is dragged or the layout edited: those gestures move too. */
   swipe: boolean;
+  /** What the top bar calls the column on screen; `null` for the conversation, which says its own title. */
+  column: string | null;
 }): ReactElement | null {
+  usePhoneColumn(column);
   const at = pages.findIndex((page) => page.id === shown);
   const several = at >= 0 && pages.length > 1;
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);

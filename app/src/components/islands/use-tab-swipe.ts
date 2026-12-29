@@ -5,8 +5,9 @@
  * chat and its columns, the content under the finger. It only takes a touch
  * nobody else has a use for:
  *
- * - the first pixels decide: a move that is not clearly sideways is left to
- *   the browser for good, so a page never scrolls and turns at once;
+ * - the first pixels decide: a move more vertical than sideways is left to the
+ *   browser for good, so a page never scrolls and turns at once. One in between
+ *   (a thumb draws an arc) is held until it says which it is;
  * - a touch that starts in something that scrolls sideways, in a field, or on
  *   an element that says it handles sideways moves itself (`touch-action`: a
  *   slider, a canvas, a chart, a drawer) is not a turn;
@@ -15,19 +16,28 @@
  *
  * Native listeners, not React's: the browser takes a sideways move for its own
  * (the history, on Android) unless `touchmove` is refused, and React listens
- * to it passively.
+ * to it passively. The first move it takes is lost for good, the next ones
+ * cannot be refused: `SWIPE_AREA` has the stylesheet keep it from panning
+ * sideways there at all, and from turning an overscroll into a Back. The
+ * system's own gesture from the edge of the screen is out of a page's reach.
  */
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
-/** Kept for the system's Back gesture, on both sides of the screen (px). */
-export const SWIPE_EDGE = 32;
+/**
+ * Kept for the system's Back gesture, on both sides of the screen (px). No
+ * wider: a thumb starts its swipe close to the edge, and a touch the system
+ * does take ends in a `touchcancel`, which turns nothing.
+ */
+export const SWIPE_EDGE = 20;
 /** Below it a move says nothing yet (px). */
 const SLOP = 8;
 /** How much more sideways than vertical a move has to be. */
-const SIDEWAYS = 1.5;
+const SIDEWAYS = 1.2;
 /** A finger that rested this long before moving is holding, not swiping (ms). */
-const HOLD_MS = 400;
+const HOLD_MS = 500;
+/** Content wider than its box by less than this has nothing to show sideways (px). */
+const SCROLL_ROOM = 12;
 /** What turns the tab: a quarter of the screen, or a flick (px/ms) of a few pixels. */
 const TURN_SHARE = 0.25;
 const FLICK_SPEED = 0.35;
@@ -39,6 +49,12 @@ const SLIDE: KeyframeAnimationOptions = { duration: 220, easing: 'cubic-bezier(0
 /** What a finger moves sideways in a field: the caret, the value, the text itself. */
 const FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="scrollbar"], video, audio';
 
+/** Marks the area a swipe turns, while it does: `globals.css` keeps the browser's own sideways moves out of it. */
+export const SWIPE_AREA = { 'data-swipe-area': '' } as const;
+
+/** What that stylesheet gives a `touch-action` for the swipe itself: it is no claim on the move. */
+const OURS = '[data-swipe-area], [data-swipe-page], [data-island-tab], [data-chat-thread]';
+
 /** Whether something between the touch and the workspace has its own use for a sideways move. */
 export function takesSideways(path: readonly EventTarget[], area: Element): boolean {
   for (const node of path) {
@@ -47,8 +63,8 @@ export function takesSideways(path: readonly EventTarget[], area: Element): bool
     if (!(node instanceof Element)) continue;
     if (node.matches(FIELD)) return true;
     const style = getComputedStyle(node);
-    if (style.touchAction && style.touchAction !== 'auto' && style.touchAction !== 'manipulation') return true;
-    if ((style.overflowX === 'auto' || style.overflowX === 'scroll') && node.scrollWidth > node.clientWidth + 1) return true;
+    if (style.touchAction && style.touchAction !== 'auto' && style.touchAction !== 'manipulation' && !node.matches(OURS)) return true;
+    if ((style.overflowX === 'auto' || style.overflowX === 'scroll') && node.scrollWidth > node.clientWidth + SCROLL_ROOM) return true;
   }
   return false;
 }
@@ -170,10 +186,13 @@ export function useTabSwipe(area: RefObject<HTMLElement | null>, { enabled, show
       const dy = touch.clientY - press.y;
       if (!press.content) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) < SLOP) return;
-        const ours = Math.abs(dx) > SIDEWAYS * Math.abs(dy)
+        const ours = Math.abs(dx) > Math.abs(dy)
           && e.cancelable && !e.defaultPrevented
           && e.timeStamp - press.at < HOLD_MS
           && document.getSelection()?.isCollapsed !== false;
+        // Neither a scroll nor a swipe yet. Refused meanwhile, or the browser
+        // would take the rest of the touch.
+        if (ours && Math.abs(dx) <= SIDEWAYS * Math.abs(dy)) { e.preventDefault(); return; }
         press.content = ours ? contentOf(el) : null;
         if (!press.content) { release(); return; }
         sliding.current?.cancel();

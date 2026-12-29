@@ -709,17 +709,23 @@ test('GET /api/agents/active lists running and recently ended missions, scoped t
   dbApi.finishMission('active-failed', 'failed', 1, 'crash');
   dbApi.createMission('active-old', 'active.old', 'x', undefined, adaId);
   dbApi.createMission('active-admin', 'active.admin', 'x', undefined, adminId);
+  dbApi.createMission('active-routine', 'active.routine', 'x', undefined, adaId);
+  db.prepare(`UPDATE missions SET source_channel = 'routine' WHERE id = 'active-routine'`).run();
   const end = db.prepare(`UPDATE missions SET status = 'completed', ended_at = ? WHERE id = ?`);
   end.run(now - 10 * 60 * 1000, 'active-recent');
   end.run(now - 3 * 60 * 60 * 1000, 'active-old');
 
   const namesFor = async (cookie?: string) => {
     const res = await call('GET', '/api/agents/active', cookie ? { cookie } : {});
-    return { status: res.status, names: ((res.json as { agents?: { name: string; state: string; started_at: number; failed?: boolean }[] })?.agents ?? []) };
+    return { status: res.status, names: ((res.json as { agents?: { name: string; state: string; started_at: number; failed?: boolean; attended: boolean }[] })?.agents ?? []) };
   };
 
   const ada = await namesFor(adaCookie);
   assert.equal(ada.status, 200);
+  const attended = Object.fromEntries(ada.names.map((a) => [a.name, a.attended]));
+  assert.equal(attended['active.runner'], true, 'a conversation in progress');
+  assert.equal(attended['active.routine'], false, 'nobody takes part in a routine');
+  assert.equal(attended['active.recent'], false, 'a conversation that ended is no longer in progress');
   const adaStates = Object.fromEntries(ada.names.map((a) => [a.name, a.state]));
   // The strip keys a closed tab on the mission's start, which turns do not move.
   const started = (id: string) => (db.prepare('SELECT started_at FROM missions WHERE id = ?').get(id) as { started_at: number }).started_at;
