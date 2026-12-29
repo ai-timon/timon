@@ -1,6 +1,5 @@
 /**
- * "All applications": a switch row, then, once on, the mode of the unlisted applications and the
- * exclusions, edited in a dialog on a copy and restorable to the defaults from the row's menu.
+ * The exclusions of a shared computer: edited in a dialog, on a copy.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -37,42 +36,9 @@ async function withDom<T>(run: (ctx: { React: typeof import('react'); root: impo
   }
 }
 
-test('off: one row with the switch; on: the unlisted mode and the exclusions, no list painted on the page', async () => {
-  await withDom(async ({ React, root, doc }) => {
-    const { ComputerUseAllApps } = await import('./computer-use-all-apps');
-    const { DEFAULT_EXCLUDED_APPS } = await import('@/lib/computer-use');
-    const changes: unknown[] = [];
-    const render = (enabled: boolean, excluded: string[] = [...DEFAULT_EXCLUDED_APPS], mode: 'foreground' | 'background' = 'foreground') => React.act(async () => {
-      root.render(React.createElement(ComputerUseAllApps, {
-        enabled, mode, excluded,
-        onEnabledChange: (next) => changes.push(['enabled', next]),
-        onModeChange: (next) => changes.push(['mode', next]),
-        onExcludedChange: (next) => changes.push(['excluded', next]),
-      }));
-    });
-    await render(false);
-    assert.equal(doc.querySelector('[data-computer-use-all-apps]')?.getAttribute('data-computer-use-all-apps'), 'off');
-    assert.ok(!doc.querySelector('[data-computer-use-unlisted-mode]'));
-    assert.ok(!doc.querySelector('[data-computer-use-excluded]'));
-    await React.act(async () => { (doc.querySelector('[data-computer-use-all-apps-switch]') as HTMLElement).click(); });
-    assert.deepEqual(changes.at(-1), ['enabled', true]);
-
-    await render(true, [...DEFAULT_EXCLUDED_APPS], 'background');
-    assert.equal(doc.querySelector('[data-computer-use-unlisted-mode]')?.getAttribute('data-computer-use-unlisted-mode'), 'background');
-    assert.equal(doc.querySelector('[data-computer-use-excluded]')?.getAttribute('data-computer-use-excluded'), 'default');
-    assert.ok(!doc.querySelector('[data-computer-use-excluded-app]'), 'the list is not painted on the page');
-    assert.match(doc.body.textContent ?? '', new RegExp(String(DEFAULT_EXCLUDED_APPS.length)));
-    await React.act(async () => { (doc.querySelector('[data-computer-use-unlisted-option="foreground"]') as HTMLElement).click(); });
-    assert.deepEqual(changes.at(-1), ['mode', 'foreground']);
-
-    await render(true, ['Slack']);
-    assert.equal(doc.querySelector('[data-computer-use-excluded]')?.getAttribute('data-computer-use-excluded'), 'edited');
-  });
-});
-
 test('the dialog edits a copy: add and remove change nothing until Save', async () => {
   await withDom(async ({ React, root, doc }) => {
-    const { ExcludedAppsDialog } = await import('./computer-use-all-apps');
+    const { ExcludedAppsDialog } = await import('./excluded-apps-dialog');
     let saved: string[] | null = null;
     let cancelled = 0;
     await React.act(async () => {

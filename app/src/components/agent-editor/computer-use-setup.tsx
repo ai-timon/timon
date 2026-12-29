@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The setup card under the Computer use switch: one line per prerequisite the
+ * The setup card under the Computer use level: one line per prerequisite the
  * desktop reports (✅/❌), the "Allow" button that triggers the macOS prompts,
  * and the exact steps where the system cannot be asked. It refreshes itself
  * while something is missing, so the person sees each line turn green as they
@@ -12,11 +12,12 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
 import {
-  COMPUTER_CHECK_KEYS, COMPUTER_UNREACHABLE, fetchComputerJournal, fetchComputerSetup, repairComputerPermissions, requestComputerPermissions, resetComputerPermission, restartComputerApp, runComputerCuaGesture,
+  COMPUTER_CHECK_KEYS, COMPUTER_UNREACHABLE, fetchComputerJournal, fetchComputerSetup, isComputerUseLevel, repairComputerPermissions, requestComputerPermissions, resetComputerPermission, restartComputerApp, runComputerCuaGesture,
   type ComputerCheck, type ComputerCuaGesture, type ComputerCheckKey, type ComputerEngine, type ComputerPermissionKind, type ComputerJournalEntry, type ComputerSetup,
 } from '@/lib/computer-use';
 import { formatTime } from '@/lib/intl';
 import { ComputerUseCursor } from './computer-use-cursor';
+import { computerUseLevelLabel } from './computer-use-level';
 
 const POLL_MS = 3_000;
 
@@ -236,13 +237,10 @@ export function ComputerUseSetupView({
   );
 }
 
-/** A command as the journal names it; the switch of "All applications" reads as a sentence. */
+/** A command as the journal names it; a change of the agent's level reads as a sentence. */
 export function journalCommand(command: string, args: Record<string, unknown> = {}): string {
-  if (command === 'all_apps_on') return t('computerSetup.journalAllAppsOn');
-  if (command === 'all_apps_off') return t('computerSetup.journalAllAppsOff');
-  // An application a person allowed from a card, for one conversation only.
-  if (command === 'app_allowed_conversation' && typeof args.app === 'string') {
-    return t('computerSetup.journalAllowedConversation', { app: args.app, mode: t(args.mode === 'background' ? 'computerProposal.modeBackground' : 'computerProposal.modeForeground') });
+  if (command === 'level' && isComputerUseLevel(args.level)) {
+    return t('computerSetup.journalLevel', { level: computerUseLevelLabel(args.level) });
   }
   return command;
 }
