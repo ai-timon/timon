@@ -109,7 +109,7 @@ import { IslandBottomEdge } from './island-bottom-edge';
 import { IslandCrossing, IslandGutter } from './island-gutter';
 import { revealClasses, useIslandReveal, useIslandRevealed, type IslandReveal } from './island-reveal';
 import { IslandSlotPlace } from './island-slot-place';
-import { useTabSwipe } from './use-tab-swipe';
+import { SWIPE_AREA, useTabSwipe } from './use-tab-swipe';
 import { gridHandles, type GridStage, type IslandBoundary } from '@/lib/island-grid';
 import { snapShortened } from '@/lib/island-snap';
 import { isAddWidgetPlaceholder } from '@/components/widget-host/add-widget';
@@ -1514,6 +1514,7 @@ export function IslandWorkspaceView({
     <div
       ref={container}
       data-island-workspace={painted ? (stacked ? 'stacked' : 'split') : 'single'}
+      {...(swipes ? SWIPE_AREA : {})}
       // Alone, the page keeps the glass its island chose before the others closed.
       data-glass-scope={painted ? undefined : singleGlass ?? undefined}
       // `isolate`: the islands' own layers (popups, focus ring, resize handles)

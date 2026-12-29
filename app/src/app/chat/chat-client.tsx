@@ -311,7 +311,7 @@ import {
 import { activeTab, CHAT_PAGE, EDGE, GAP, isCollapsed, MISSIONS_PAGE, phonePages, sideOf, tabsOf, type ColumnSide } from '@/components/chat/chat-columns';
 import { columnMenuItems } from '@/components/chat/chat-column-menu';
 import { ChatPhonePages } from '@/components/chat/chat-phone-pages';
-import { SWIPE_PAGE } from '@/components/islands/use-tab-swipe';
+import { SWIPE_AREA, SWIPE_PAGE } from '@/components/islands/use-tab-swipe';
 import { usePageColumns, usePageColumnsHost, type PageColumnsHost } from '@/components/islands/page-columns';
 import { PageCards } from '@/components/islands/widget-card-island';
 import {
@@ -6724,7 +6724,7 @@ export function ChatClient({
         />
       )}
       {/* `isolate`: the dots are above whatever the pages hold, and under the top bar and its sheet. */}
-      <div ref={poserZone} className={cn('relative min-h-0 flex-1 overflow-hidden', pages && 'isolate')}>
+      <div ref={poserZone} {...(pages ? SWIPE_AREA : {})} className={cn('relative min-h-0 flex-1 overflow-hidden', pages && 'isolate')}>
         {!compact && !inIsland && <ChatIslandUnderlay />}
         {/* The columns on each side, from the edge towards the thread. The
             right one takes the place of the mission sheet, whose blocks it now

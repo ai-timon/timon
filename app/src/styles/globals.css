@@ -1394,6 +1394,23 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
 .chat-widget-page[data-titled-above] .widget-frame > .widget-content > section > header:not(:has(button, a, input, select)),
 .chat-widget-page[data-titled-above] .widget-frame > .widget-content > [data-timon-plugin] > section > header:not(:has(button, a, input, select)) { display: none; }
 
+/* A phone's swipe between tabs or columns (`use-tab-swipe.ts`) against the
+ * browser's own sideways gestures. An overscroll no longer goes back in the
+ * history; wider than a phone, a trackpad keeps that gesture. Every box that
+ * scrolls or clips gives its content the panning back, hence each level; what
+ * scrolls sideways inside keeps its own. */
+@media (max-width: 767px) {
+  html, body { overscroll-behavior-x: none; }
+  [data-swipe-area],
+  [data-swipe-area] > :is([data-island-tab], [data-swipe-page]),
+  [data-swipe-area] [data-chat-thread] {
+    overscroll-behavior-x: none;
+    touch-action: pan-y pinch-zoom;
+  }
+  /* A pixel too wide, and the whole thread would keep the swipe for itself. */
+  [data-swipe-area] [data-chat-thread] { overflow-x: hidden; }
+}
+
 @layer base {
   button, input, select, textarea { accent-color: hsl(var(--primary)); }
   :where(button, a, input, textarea, select, [tabindex]):focus-visible {
