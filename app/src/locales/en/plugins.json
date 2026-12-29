@@ -769,6 +769,10 @@
         "speechEngine": "Read replies aloud",
         "callBubble": "Show the call bubble and read recent turns",
         "forge": "Read or propose changes on code forges",
+        "forgeIssues": "Manage GitHub issues, comments, labels and milestones, including closing pull requests",
+        "forgeReviews": "Submit or dismiss GitHub reviews, manage review comments and request reviewers",
+        "forgeMerge": "Merge GitHub pull requests or update their branches",
+        "forgeReleases": "Publish, edit or delete GitHub releases and create tags when publishing",
         "google": "Use your Google connection"
       },
       "childrenTitle": "Also installed from the catalog",

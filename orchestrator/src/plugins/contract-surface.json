@@ -1,5 +1,5 @@
 {
-  "apiVersion": 42,
+  "apiVersion": 43,
   "members": {
     "accountLinks": {
       "type": "object",
@@ -601,6 +601,11 @@
       "type": "function",
       "arity": 1,
       "since": 19
+    },
+    "forge.request": {
+      "type": "function",
+      "arity": 2,
+      "since": 43
     },
     "google": {
       "type": "object",

@@ -353,6 +353,7 @@ export type {
 export type {
   PluginForgeCheck, PluginForgeChecks, PluginForgeErrorCode, PluginForgeIssue, PluginForgeIssueDetails,
   PluginForgeIssueRef, PluginForgeLabel, PluginForgeMergeState, PluginForgeProposal, PluginForgeProposalInput,
+  PluginForgeRequest, PluginForgeResponse,
   PluginForgeProposalState, PluginForgeProposeResult, PluginForgePull, PluginForgePullDetails, PluginForgeRepository,
 } from './contract/forge.js';
 

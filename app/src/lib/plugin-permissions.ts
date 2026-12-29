@@ -15,6 +15,10 @@ import { t } from './i18n';
 
 /** Permissions said apart from their family: what they open is not what the family does. */
 const OWN_LINE: Readonly<Record<string, string>> = {
+  'forge:issues:write': 'forgeIssues',
+  'forge:reviews:write': 'forgeReviews',
+  'forge:merge:write': 'forgeMerge',
+  'forge:releases:write': 'forgeReleases',
   'voice:engine': 'voiceEngine', 'speech:engine': 'speechEngine', 'call:bubble': 'callBubble',
   'http:outbound': 'httpOutbound',
   'http:public': 'httpPublic',

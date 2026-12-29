@@ -1497,6 +1497,26 @@ calls of one plugin run at once (`busy`). Errors carry a `code`
 
 `Promise`\<`Readonly`\<\{ `project`: `string`; `repo`: `string`; `url`: `string`; \}\> \| `undefined`\>
 
+#### request()
+
+> **request**(`project`, `input`): `Promise`\<[`PluginForgeResponse`](../interfaces/PluginForgeResponse.md)\>
+
+API 43. Reads use forge:read. Writes need a person and the route's sensitive write permission.
+
+##### Parameters
+
+###### project
+
+`string`
+
+###### input
+
+[`PluginForgeRequest`](../interfaces/PluginForgeRequest.md)
+
+##### Returns
+
+`Promise`\<[`PluginForgeResponse`](../interfaces/PluginForgeResponse.md)\>
+
 ***
 
 ### google

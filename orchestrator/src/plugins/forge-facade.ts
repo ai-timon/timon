@@ -24,6 +24,8 @@ import {
   getForgeProposal, getForgeProposalByKey, listPluginForgeProposals, openPluginForgeProposals, pluginAuthor, proposeForgeWrite,
   type ForgeProposalDeps, type ForgeProposalRefusal, type ForgeProposalRow,
 } from '../forge-proposals.js';
+import { githubRequest } from '../host/forge.js';
+import type { PluginForgeRequest, PluginForgeResponse } from './sdk-contract/forge.js';
 import { projectRepository } from '../external-pr-review.js';
 import {
   FORGE_BODY_LIMIT, githubForge, type ForgeChecksReader, type ForgeIssueReader, type ForgeReader,
@@ -61,6 +63,7 @@ export type ForgeFacadeDeps = {
 };
 
 export type ScopedForge = {
+  request(project: string, input: PluginForgeRequest, resolved?: (repo: string) => void): Promise<PluginForgeResponse>;
   repository(project: string): PluginForgeRepository | undefined;
   issues: {
     list(project: string, opts: { label: string }): Promise<PluginForgeIssue[]>;
@@ -80,6 +83,7 @@ export type ScopedForge = {
 
 /** Forge calls one plugin may have running at once: each is a `gh` process. */
 export const FORGE_CALLS_PER_PLUGIN = 4;
+const FORGE_REQUESTS_PER_PLUGIN = 4;
 /** Proposals of one plugin that may wait for a person at once: each raises a card. */
 export const FORGE_OPEN_PROPOSALS_PER_PLUGIN = 20;
 /** Most characters of a plugin's proposal key; the stored key names the plugin too. */
@@ -95,6 +99,77 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 const NOT_FOUND = /could not resolve to an? (?:issue|pull ?request)|no pull requests? found|not found/i;
 
 const inFlight = new Map<string, number>();
+const requests = new Map<string, number>();
+const READ_PATHS = [
+  /^$/,
+  /^issues(?:\/\d+(?:\/(?:comments|labels|events|timeline))?|\/(?:comments|events)(?:\/\d+)?)?$/,
+  /^labels(?:\/(?:[\w.-]|%[\da-fA-F]{2})+)?$/,
+  /^milestones(?:\/\d+(?:\/labels)?)?$/,
+  /^pulls(?:\/comments(?:\/\d+)?|\/\d+(?:\/(?:files|comments|commits|reviews(?:\/\d+(?:\/comments)?)?))?)?$/,
+  /^releases(?:\/(?:latest|\d+|tags\/[\w.-]+))?$/,
+  /^commits\/[\w.-]+\/(?:check-runs|status)$/,
+  /^actions\/(?:runs(?:\/\d+)?|workflows(?:\/[\w.-]+(?:\/runs)?)?)$/,
+  /^(?:code-scanning|dependabot)\/alerts(?:\/\d+)?$/,
+];
+
+const writes = {
+  'forge:issues:write': [
+    /^POST (?:issues|issues\/\d+\/(?:comments|labels|assignees)|labels|milestones)$/,
+    /^PATCH (?:issues\/(?:\d+|comments\/\d+)|milestones\/\d+|labels\/(?:[\w.-]|%[\da-fA-F]{2})+)$/,
+    /^PUT issues\/\d+\/labels$/,
+    /^DELETE (?:issues\/comments\/\d+|issues\/\d+\/(?:assignees|labels(?:\/(?:[\w.-]|%[\da-fA-F]{2})+)?)|labels\/(?:[\w.-]|%[\da-fA-F]{2})+|milestones\/\d+)$/,
+  ],
+  'forge:reviews:write': [
+    /^POST pulls\/\d+\/(?:reviews(?:\/\d+\/events)?|comments(?:\/\d+\/replies)?|requested_reviewers)$/,
+    /^PUT pulls\/\d+\/reviews\/\d+\/dismissals$/,
+    /^PATCH pulls\/comments\/\d+$/,
+    /^DELETE pulls\/(?:comments\/\d+|\d+\/requested_reviewers)$/,
+  ],
+  'forge:merge:write': [/^PUT pulls\/\d+\/(?:merge|update-branch)$/],
+  'forge:releases:write': [/^POST releases$/, /^(?:PATCH|DELETE) releases\/\d+$/],
+};
+
+export function writePermission(method: string, route: string) {
+  for (const [permission, patterns] of Object.entries(writes)) {
+    if (patterns.some(pattern => pattern.test(method + ' ' + route))) return permission as keyof typeof writes;
+  }
+  throw new PluginForgeError('invalid');
+}
+
+function requestOptions(repo: string, input: PluginForgeRequest) {
+  const invalid = new PluginForgeError('invalid');
+  if (!input) throw invalid;
+  const { method, path, headers = {} } = input;
+  if (typeof path !== 'string' || path.length > 8192 || /[\\#]/.test(path) || CONTROL.test(path)) throw invalid;
+  const route = path.split('?')[0]!;
+  if (/\.\.|%(?:2e|2f|5c|25|0[0-9a-f]|1[0-9a-f]|7f)/i.test(route)) throw invalid;
+  const reading = method === 'GET' || method === 'HEAD';
+  if (reading && (input.body !== undefined || !READ_PATHS.some(pattern => pattern.test(route)))) throw invalid;
+  if (!reading) writePermission(method, route);
+  const base = '/repos/' + repo;
+  const url = new URL('https://api.github.com' + base + (route ? '/' : '') + path);
+  if (url.origin !== 'https://api.github.com' || url.pathname !== base + (route ? '/' + route : '')) throw invalid;
+  if (!headers || typeof headers !== 'object' || Array.isArray(headers)) throw invalid;
+  const allowed = new Headers({ accept: 'application/vnd.github+json' });
+  for (const [name, value] of Object.entries(headers)) {
+    const key = name.toLowerCase();
+    if (typeof value !== 'string' || value.length > 1024 || CONTROL.test(value)) throw invalid;
+    if (key === 'accept') {
+      if (!/^application\/vnd\.github(?:\.[a-z0-9-]+)*\+json$/i.test(value)) throw invalid;
+    } else if (key !== 'if-none-match' || /[^\x20-\x7e]/.test(value)) throw invalid;
+    allowed.set(key, value);
+  }
+  let payload: string | undefined;
+  if (!reading && input.body !== undefined) {
+    if (!input.body || typeof input.body !== 'object' || Array.isArray(input.body)) throw invalid;
+    try {
+      payload = JSON.stringify(input.body);
+    } catch { throw invalid; }
+    if (!payload?.startsWith('{') || Buffer.byteLength(payload) > 256 * 1024) throw invalid;
+    allowed.set('content-type', 'application/json');
+  }
+  return { method, url, headers: allowed, payload };
+}
 
 function slugOf(project: unknown): string {
   if (typeof project !== 'string' || !SLUG.test(project)) throw new PluginForgeError('invalid', 'not a project slug');
@@ -219,6 +294,23 @@ export function forgeFor(scope: ForgeCallerScope, deps: ForgeFacadeDeps = {}): S
   };
 
   return {
+    async request(project, input, resolved) {
+      const { repo, configDir } = where(slugOf(project));
+      resolved?.(repo);
+      const { method, url, headers, payload } = requestOptions(repo, input);
+      const running = requests.get(pluginId) ?? 0;
+      if (running >= FORGE_REQUESTS_PER_PLUGIN) throw new PluginForgeError('busy');
+      requests.set(pluginId, running + 1);
+      try {
+        return await githubRequest(configDir, url, method, headers, payload);
+      } catch {
+        throw new PluginForgeError('unavailable');
+      } finally {
+        const left = (requests.get(pluginId) ?? 1) - 1;
+        if (left) requests.set(pluginId, left);
+        else requests.delete(pluginId);
+      }
+    },
     repository(project) {
       const out = projectRepository(slugOf(project));
       return out.ok ? { project: out.value.slug, repo: out.value.repo, url: `https://github.com/${out.value.repo}` } : undefined;

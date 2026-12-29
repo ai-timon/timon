@@ -1,5 +1,20 @@
 /** Public plugin types of `ctx.forge` (API 19), the forge of a Timon project. */
 
+/** Repository-relative REST request (API 43). Writes require a signed-in person. */
+export interface PluginForgeRequest {
+  method: 'GET' | 'HEAD' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  path: string;
+  headers?: Record<string, string>;
+  body?: Record<string, unknown>;
+}
+
+/** Response of `ctx.forge.request` (API 43): HTTP status, allowlisted headers and redacted JSON data. */
+export interface PluginForgeResponse {
+  status: number;
+  headers: Record<string, string>;
+  data: unknown;
+}
+
 /**
  * The GitHub repository of a project whose integration opens pull requests.
  * Nothing about the account Timon signs in with: a plugin never learns it.

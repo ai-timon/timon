@@ -344,8 +344,10 @@ import type { Capability } from '../host/types.js';
  * reaches the agent as data from a third party: it answers no question and no
  * permission. Additive and not gated: without `cards` nothing changes, and an
  * older daemon ignores it.
+ * 43 — ctx.forge.request: repository-scoped GitHub REST reads (GET/HEAD) under
+ * forge:read; gated: a manifest using it must declare 43.
  */
-export const PLUGIN_API_VERSION = 42;
+export const PLUGIN_API_VERSION = 43;
 
 /** First contract that knows `license.features` and `ctx.license.entitled`. */
 export const LICENSE_FEATURES_API_VERSION = 32;
@@ -396,6 +398,8 @@ export const TEAM_API_VERSION = 21;
 
 /** First contract that knows `ctx.forge` and the `forge:read` / `forge:propose` permissions. */
 export const FORGE_API_VERSION = 19;
+/** First contract that allows repository REST reads through `ctx.forge.request`. */
+export const FORGE_REQUEST_API_VERSION = 43;
 
 /**
  * Bound on a provider manifest's `provider.credentialDirs`, for the WHOLE plugin. Every folder listed is
@@ -627,6 +631,10 @@ export const PLUGIN_PERMISSIONS = [
   // API 19 — the GitHub repository of a project (`ctx.forge`). Both sensitive.
   'forge:read',
   'forge:propose',
+  'forge:issues:write',
+  'forge:reviews:write',
+  'forge:merge:write',
+  'forge:releases:write',
   // API 20 — images from any public host (`ctx.fetchPublicImage`). Sensitive.
   'http:public-images',
   // API 22 — Gmail, Calendar and Drive of the Google accounts granted to the plugin (`ctx.google`). Sensitive.
@@ -721,6 +729,10 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'speech:engine', // receives replies for synthesis
   'dictation:engine', // hears the user's voice and turns it into text, which may leave the window
   'forge:read', // a project's issues and pull requests, read with the project's GitHub account, private repositories included
+  'forge:issues:write', // GitHub issue routes can also close pull requests
+  'forge:reviews:write', // approvals and dismissals affect merge eligibility
+  'forge:merge:write', // merges can change the protected target branch
+  'forge:releases:write', // publishing a release can create a tag
   'forge:propose', // puts a public comment, to be published under the project's GitHub account, before a person
   'http:public-images', // GETs any public host with no allowlist: the URL it asks for is seen by that host
   'google:use', // reads, and within its scopes writes, the mail, calendar and files of the Google accounts granted to it
@@ -1888,6 +1900,10 @@ export function readManifest(
     return fail('manifest', '`webhooks` requires permission `webhooks:receive`');
   }
   // `ctx.forge` is contract 19: a manifest written for an older one cannot know it.
+  const write = manifest.permissions.find(permission => permission.startsWith('forge:') && permission.endsWith(':write'));
+  if (write && manifest.apiVersion < FORGE_REQUEST_API_VERSION) {
+    return fail('manifest', `permission \`${write}\` needs \`apiVersion: ${FORGE_REQUEST_API_VERSION}\` or later`);
+  }
   const forge = manifest.permissions.find((permission) => permission === 'forge:read' || permission === 'forge:propose');
   if (forge && manifest.apiVersion < FORGE_API_VERSION) {
     return fail('manifest', `permission \`${forge}\` needs \`apiVersion: ${FORGE_API_VERSION}\` or later`);
