@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-61 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+62 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
 
@@ -245,7 +245,7 @@ export function apply(ctx) {
 
 ## Browse the flat components {#ui-gallery}
 
-Source: `examples/plugin-ui-gallery`. Manifest ID: `example-ui-gallery`. Minimum API: **42**.
+Source: `examples/plugin-ui-gallery`. Manifest ID: `example-ui-gallery`. Minimum API: **43**.
 
 API 43. A page at /ui-gallery with one screen for each of the 64 `Kit` components of `@timon/ui`: its states and made-up data, in dark or light, on the desktop page or in a frame 390 px wide. It reads and writes nothing. The excerpt is the screen of the first component; `lib/client.js` is built from `src/` with `npm run build`.
 
@@ -253,24 +253,35 @@ Permissions: none. Read the [related guide](ui-kit.md).
 
 `timon plugin add ./examples/plugin-ui-gallery` installs this package on the target instance.
 
-From `examples/plugin-ui-gallery/src/actions.tsx`, line 21 (excerpt):
+From `examples/plugin-ui-gallery/src/actions.tsx`, line 43 (excerpt):
 
 ```js
-  Button({ report }) {
+  Button({ phone, report }) {
     return <>
-      <Row label="Priority">
-        <Button variant="primary" icon={plus} onClick={() => report('Draft created')}>Create draft</Button>
-        <Button onClick={() => report('Draft saved')}>Save</Button>
-        <Button variant="ghost" onClick={() => report('Canceled')}>Cancel</Button>
-        <Button variant="link" onClick={() => report('Version 3 · Alex')}>View history</Button>
+      <Row label="Five variants, six states">
+        <div style={{ display: 'grid', width: '100%', gap: '20px 16px', alignItems: 'center',
+          gridTemplateColumns: phone ? 'repeat(2,minmax(0,1fr))' : '88px repeat(6,minmax(0,1fr))' }}>
+          {!phone && <><span />{buttonStates.map(([state]) => <Note key={state}>{state}</Note>)}</>}
+          {kinds.map(({ variant, name, label, ...kind }) => <React.Fragment key={variant}>
+            <strong style={{ fontSize: 13, fontWeight: 600, gridColumn: phone ? '1 / -1' : undefined }}>{name}</strong>
+            {buttonStates.map(([state, held]) => <Show key={state} as={held} note={phone && state}>
+              <Button variant={variant} icon={'icon' in kind ? kind.icon : undefined} disabled={state === 'Disabled'} loading={state === 'Loading'}
+                onClick={() => report(`${label} · demo only`)}
+                style={held !== 'hover' && held !== 'press' ? undefined
+                  : variant === 'link' ? { textDecoration: 'underline' } : variant === 'ghost' ? { color: 'var(--kit-foreground)' } : undefined}>{label}</Button>
+            </Show>)}
+          </React.Fragment>)}
+        </div>
       </Row>
-      <Row label="Sizes">{(['sm', 'md', 'lg'] as const).map(size =>
-        <Button key={size} size={size} onClick={() => report(size)}>Preview</Button>)}</Row>
-      <Row label="Busy · unavailable · destructive">
-        <Button loading>Saving</Button><Button disabled>Publish</Button>
-        <Button variant="danger" onClick={() => report('Demo only · nothing was deleted')}>Delete draft</Button>
-        <span>Review the draft before publishing.</span>
+      <Row label="Three heights">
+        <Show note="sm · 28"><Button variant="primary" size="sm" onClick={() => report('sm')}>Create</Button></Show>
+        <Show note="md · 38, 32 in Expert"><Button variant="primary" onClick={() => report('md')}>Create task</Button></Show>
+        <Show note="lg · 44"><Button variant="primary" size="lg" onClick={() => report('lg')}>Create task</Button></Show>
       </Row>
+      <Row label="One primary, on the right"><Button variant="ghost" onClick={() => report('Canceled')}>Cancel</Button>
+        <Button variant="primary" icon={plus} onClick={() => report('Task created')}>New task</Button></Row>
+      <Row label="Say why it is disabled"><Button variant="primary" disabled aria-describedby="why-disabled">Create task</Button>
+        <span id="why-disabled" style={{ fontSize: 13, color: 'var(--kit-muted-foreground)' }}>Add a title to create the task.</span></Row>
     </>;
   },
 ```
