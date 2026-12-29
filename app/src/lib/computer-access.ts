@@ -59,6 +59,8 @@ const ISLANDS: Readonly<Record<string, ComputerAccess>> = {
 
 /** Cards of the boards and rails, by placement id. The files, the secrets, the network, Git, Docker and MCP stay closed. */
 const WIDGETS: Readonly<Record<string, ComputerAccess>> = {
+  // The chat's list of missions: stopping one asks in a dialog, which stays closed.
+  'plugin:@timon/missions:Missions': 'act',
   'plugin:@timon/missions:recent': 'act',
   'plugin:@timon/missions:delegations': 'act',
   'plugin:@timon/ui-layout:clock': 'act',

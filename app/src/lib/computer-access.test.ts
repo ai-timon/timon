@@ -29,6 +29,7 @@ test('files, terminals, browsers, secrets and unknown contents stay closed', () 
     assert.equal(accessOfIsland(type), 'none', type);
   }
   assert.equal(accessOfWidget('plugin:@timon/missions:recent'), 'act');
+  assert.equal(accessOfWidget('plugin:@timon/missions:Missions'), 'act');
   assert.equal(accessOfWidget('plugin:projects:overview'), 'act');
   assert.equal(accessOfWidget('plugin:kanban:todo'), 'see');
   for (const id of ['plugin:@timon/missions:secrets', 'plugin:@timon/missions:egress', 'plugin:files-widget:Files', 'plugin:mcp-widget:mcp', 'plugin:git:Git',
