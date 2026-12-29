@@ -89,6 +89,7 @@ import { createHttpPlugin } from './kernel/http-service.js';
 import { createHostPlugin } from './kernel/host-service.js';
 import { apply as applyBusBridge } from './kernel/bus-bridge.js';
 import { auditActivation } from './kernel/activation-audit.js';
+import { watchUnloading } from './kernel/unloading.js';
 import {
   licensedModulesOf, planEntries, toLoaderEntries,
   type EntryDecision, type ModuleDescriptor,
@@ -195,11 +196,12 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   traceBootStep('config, licence and module plan ready');
 
   // The mission scopes a previous daemon left running are not in this service's
-  // cgroup: systemd did not end them with it. Swept before any module or plugin
-  // mounts, so none of the missions of this process can be among them, and long
-  // before the zombie sweep marks their missions dead. Here rather than in the
-  // `resources-guard` package: it mounts late, can be switched on in the middle
-  // of a day's work, and removing it must not leave agents nobody reads.
+  // cgroup: systemd did not end them with it. Listed before any module or plugin
+  // mounts, so none of the missions of this process can be among them, and asked
+  // to stop without being waited for: the boot goes on, and what ignores the
+  // stop is killed behind it. Here rather than in the `resources-guard` package:
+  // it mounts late, can be switched on in the middle of a day's work, and
+  // removing it must not leave agents nobody reads.
   sweepMissionScopes('boot-time');
 
   const app = express();
@@ -255,7 +257,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   ctx.baseUrl = new URL('./', import.meta.url).href;
 
   // Same scopes, same reason, at the stop: before the modules are released.
-  ctx.effect(() => onDaemonShutdown(() => sweepMissionScopes('shutdown')));
+  ctx.effect(() => onDaemonShutdown(() => sweepMissionScopes('shutdown'), 'mission scope sweep'));
 
   await ctx.plugin(Timer);
   await ctx.plugin(createHttpPlugin(app, { upgradeAuth, unserved: absentPackageAnswer({ records: () => loaderFromApp(app)?.list() ?? null }) }));
@@ -602,9 +604,15 @@ function startMissionSearchBackfill(): () => void {
 // The stop signals are caught before the boot: one arriving mid-boot still
 // exits through `process.exit`, with whatever tree exists by then.
 let root: Context | null = null;
+let unreleased = (): string[] => [];
 installDaemonShutdown({
   signals: stopSignalsFor(process.platform),
-  release: async () => { await root?.fiber.dispose(); },
+  release: async () => {
+    if (!root) return;
+    unreleased = watchUnloading(root);
+    await root.fiber.dispose();
+  },
+  pendingModules: () => unreleased(),
 });
 // Every module of the daemon is evaluated by now, `db.ts` and its migrations included.
 traceBootStep('modules loaded, database open');
