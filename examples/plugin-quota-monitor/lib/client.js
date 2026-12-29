@@ -603,9 +603,14 @@ function groupRings(windows) {
   const known = windows.filter(([, window]) => Number.isFinite(window.utilization))
   const highest = (items) => items.length ? Math.max(...items.map(([, window]) => windowUsed(window))) : null
   let riskiest = null
+  let riskiestScore = null
   for (const group of new Set(known.map(([, window]) => window.group).filter(Boolean))) {
     const items = known.filter(([, window]) => window.group === group)
-    if (!riskiest || highest(items) > highest(riskiest)) riskiest = items
+    const score = highest(items)
+    if (score !== null && (riskiestScore === null || score > riskiestScore)) {
+      riskiest = items
+      riskiestScore = score
+    }
   }
   if (!riskiest) return null
   // A window with no group speaks for the whole account: it bounds every reserve.
