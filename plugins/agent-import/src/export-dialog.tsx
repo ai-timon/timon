@@ -8,7 +8,7 @@
  * staying the default): a name and a version, the agents, and "What leaves
  * this machine", answered by `export/pack/preview` before the zip exists.
  */
-import React from 'react';
+import React, { createElement, Fragment } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import * as ui from '@timon/ui';
 import type { ClientContext } from '@timon-ai/sdk';

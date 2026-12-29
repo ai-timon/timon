@@ -7,12 +7,12 @@ import { fetchCapabilities } from '@/lib/capabilities';
 import { sharedGet } from '@/lib/shared-read';
 import { sseOn } from '@/lib/sse-stream';
 import type { UsageEntry } from './usage-types';
-import type { CallBubbleOptions, VoiceEngine, SpeechEngine } from '../voice/contract';
+import type { CallBubbleOptions, CallSphereOptions, VoiceEngine, SpeechEngine } from '../voice/contract';
 import { recordCallDeclarations } from '../voice/destination';
 import { callIsLive } from '../voice/lease';
 import { requestNavigation } from '@/lib/navigate-proposals';
 import type { DictationEngine } from '@/lib/dictation/contract';
-import { recordDictationDeclarations } from '@/lib/dictation/destination';
+import { LOCAL_DICTATION_PLUGIN, recordDictationDeclarations } from '@/lib/dictation/destination';
 import type { MascotPart } from '@/lib/mascot/parts-contract';
 import { recordMascotDeclarations } from '@/lib/mascot/parts-declarations';
 import { createClientRealtime } from './realtime';
@@ -248,6 +248,8 @@ export function clientContext(id: string, declaredSlots: readonly string[], subs
           speech?: SpeechEngine;
           /** API 40: read for `call.bubble` only. */
           bubble?: CallBubbleOptions;
+          /** API 43: read for `call.sphere.style` only, the style's name in the settings. */
+          sphere?: CallSphereOptions;
           /** API 15: read for `mascot.parts` only, a part the manifest declares (`timon.mascot`). */
           mascotPart?: MascotPart;
           /** API 37: read for `project.settings` only, the panel section the row goes in. */
@@ -391,11 +393,21 @@ async function syncClientPluginPass(epoch: number): Promise<void> {
     const next = wanted.get(id);
     if (!next?.client || next.client.rev !== current.rev) { current.dispose(); loaded.delete(id); }
   }
-  for (const plugin of wanted.values()) {
+  for (const plugin of desktopEngineFirst([...wanted.values()])) {
     await mountClient(plugin, whitelabel, epoch);
     if (epoch !== syncEpoch) return;
   }
   markSynced(true);
+}
+
+/**
+ * The desktop's dictation engine before the other halves, as when it was
+ * compiled into the app: an engine id belongs to whoever registers it first,
+ * and a plugin naming its engine `local` would keep the product's out.
+ */
+function desktopEngineFirst(plugins: readonly PublicPlugin[]): PublicPlugin[] {
+  const own = (plugin: PublicPlugin) => plugin.id === LOCAL_DICTATION_PLUGIN && plugin.client?.system === true;
+  return [...plugins.filter(own), ...plugins.filter((plugin) => !own(plugin))];
 }
 
 async function mountClient(plugin: PublicPlugin, whitelabel: boolean, epoch: number): Promise<void> {

@@ -14,8 +14,8 @@
 import { z } from 'zod';
 import { dbApi } from '../../db.js';
 import { DestinationRefusedError, guardedFetch } from '../../plugins/net-guard.js';
-import { redactDeep } from '../../secrets/redact.js';
 import { userAllows } from '../../users/permissions.js';
+import { scrubJson, scrubText } from '../scrub.js';
 import { interpolateTemplate } from '../template.js';
 
 export const HTTP_NODE_PERMISSION = 'http:outbound';
@@ -158,6 +158,11 @@ export async function runHttpNode(run: HttpNodeRun): Promise<HttpNodeOutput> {
   if (contentType?.toLowerCase().includes('json') && text) {
     try { parsed = JSON.parse(text); } catch { parsed = text; }
   }
-  if (!response.ok) throw new Error(String(redactDeep(`HTTP ${response.status}: ${text.slice(0, 500)}`)));
-  return redactDeep({ status: response.status, headers: { 'content-type': contentType }, body: parsed });
+  // Scrubbed on the whole body, then cut: a value is never split by the cut.
+  if (!response.ok) throw new Error(`HTTP ${response.status}: ${scrubText(text, secrets).slice(0, 500)}`);
+  return {
+    status: response.status,
+    headers: { 'content-type': contentType === null ? null : scrubText(contentType, secrets) },
+    body: scrubJson(parsed, secrets),
+  };
 }

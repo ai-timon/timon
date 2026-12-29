@@ -97,6 +97,8 @@ const LAYOUT_DECLARES: Record<string, SlotMode> = {
   'kanban.todo.badge': 'list',
   // Head of the MCP tab of Capabilities (the official connectors).
   'mcp.featured': 'list',
+  // Above what Discover offers, under its head (API 42).
+  'mcp.lead': 'list',
   // The built-in browser's chrome (TODO #461).
   'browser.toolbar': 'list',
   'browser.drawer': 'keyed',
@@ -118,6 +120,7 @@ const LAYOUT_DECLARES: Record<string, SlotMode> = {
   'voice.engine': 'keyed',
   'speech.engine': 'keyed',
   'call.bubble': 'single',
+  'call.sphere.style': 'keyed',
 };
 
 const FALLBACK: BundledIdentity = {

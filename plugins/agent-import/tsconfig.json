@@ -16,8 +16,11 @@
     "baseUrl": ".",
     "paths": {
       "@timon-ai/sdk": ["../../packages/sdk/src/index.ts"],
-      "zod/mini": ["../../orchestrator/node_modules/zod/mini"],
-      "js-yaml": ["../../orchestrator/node_modules/js-yaml"],
+      // The copies the daemon and the app lock. Two entries when the types and the ES module
+      // are not found under one name: TypeScript stops at the first, esbuild at the second.
+      "zod/mini": ["../../orchestrator/node_modules/zod/mini/index"],
+      "js-yaml": ["../../orchestrator/node_modules/js-yaml/dist/js-yaml", "../../orchestrator/node_modules/js-yaml/dist/js-yaml.mjs"],
+      "fflate": ["../../app/node_modules/fflate/lib/index", "../../app/node_modules/fflate/esm/index.mjs"],
       "react": ["../../app/node_modules/@types/react"],
       "react/jsx-runtime": ["../../app/node_modules/@types/react/jsx-runtime"]
     }

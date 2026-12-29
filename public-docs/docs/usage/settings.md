@@ -299,7 +299,7 @@ All three stay under the **Silent turn before reap** delay above.
 
 ## Conversation titles
 
-A conversation you open in the chat gets a short title at the end of its first reply: four to six words in the language of your message, shown in the chat's mission list, in the Missions table and in the multichat picker instead of the first line of your message. The model reads your first messages only, up to three, never the replies; if the first reply fails, the next one brings the title. Missions started by a Kanban task, a routine, a trigger, a workflow or another agent keep the name their launcher gave them, or the name of the mission that delegated them; nothing is generated for them. Right-click a mission in the chat's list and choose **Rename** to give it a name of your own: that name is kept, and never replaced by a generated one. Clear it to show the first line of your message again: Timon generates a title only once, and clearing it does not bring generation back.
+A conversation you open in the chat gets a short title as soon as the agent starts on your first message: four to six words in the language of your message, shown in the chat's mission list, in the Missions table and in the multichat picker instead of the first line of your message. The model reads your first messages only, up to three, never the replies; when the first message is only an image or a file, the next one with text brings the title. If the call that writes the title fails, Timon tries once more, then keeps the first line of your message. Missions started by a Kanban task, a routine, a trigger, a workflow or another agent keep the name their launcher gave them, or the name of the mission that delegated them; nothing is generated for them. Right-click a mission in the chat's list and choose **Rename** to give it a name of your own: that name is kept, and never replaced by a generated one. Clear it to show the first line of your message again: Timon generates a title only once, and clearing it does not bring generation back.
 
 **Settings → Missions → Execution → Conversation titles** chooses, for your account, the model that writes these titles:
 
@@ -308,7 +308,7 @@ A conversation you open in the chat gets a short title at the end of its first r
 - **A model of my choice…** opens the [model picker](missions.md#choosing-a-model) on the models that can write titles; a backend served remotely, which cannot answer such a short call, is left out and named under the picker with the reason;
 - **Off** generates nothing: only the names you type and the names launchers give remain.
 
-Each generated title is one short call on the quota or credits of the chosen backend, and the first message of the conversation is sent to that backend. Conversations that already exist are not renamed.
+Each generated title is one short call on the quota or credits of the chosen backend (two when the first one fails), and the first message of the conversation is sent to that backend. Conversations that already exist are not renamed.
 
 ## Appearance and plugin settings
 
@@ -417,6 +417,12 @@ The conversation goes on when you open another page of Timon or another mission.
 - **With the keyboard**: when it has the focus, the arrow keys move it, and **+** and **−** resize it.
 
 A small microphone on the edge of the sun shows whether yours is on or muted.
+
+You can swap the sun for another look. **Settings → Interface → Voice → Call sphere** shows four styles, yours among them; **See more** shows the others and **See less** folds them back. The previews play a short made-up call, without using your microphone: among Timon's own styles, only yours and the one you point at move, while a plugin's style always does. Timon comes with **Sun**, the default, and eleven animated orbs: **Quantum**, **Bricks**, **Pixels**, **Water light**, **Storm**, **Terminal**, **Planet**, **Radar**, **LED wall**, **Meadow** and **Thermal**. A [plugin](../plugins/call-sphere-style.md) can add more, listed after Timon's own. Everything above works the same with any of them. Your choice is kept for your account, on every device you use, and applies at once, even during a conversation.
+
+![The Call sphere setting on a phone: four styles, the chosen one in the last place, and See more](/img/call-sphere/first-four.webp)
+
+The orbs are drawn by your device's graphics chip. Where it cannot draw them (WebGL turned off, for instance), you get the sun, as you do when a plugin's style breaks or its plugin is removed. When your system asks for less motion, the orbs keep still: their look changes when the agent starts working or talking, and their light follows the voices. The orbs are adapted from [OrbKit](https://github.com/zzzzshawn/orbkit) by zzzzshawn, under the MIT licence.
 
 Click the conversation button again, or hang up from the sun's controls, to end the conversation. The microphone is released as soon as it ends. Dictation and a voice conversation never share the microphone: starting a conversation stops a dictation, which keeps what it wrote, and dictation waits for the end of the conversation.
 

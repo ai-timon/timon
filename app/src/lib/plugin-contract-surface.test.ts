@@ -159,7 +159,7 @@ test('every recorded member states the apiVersion that introduced it', () => {
   }
 });
 
-test('API 42 serves the flat kit alongside the original controls', () => {
+test('API 43 serves the flat kit alongside the original controls', () => {
   const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
   const names = [...Object.values(KIT_SHEETS).flat(), 'AgentTabList', 'IslandWorkspace'];
   assert.deepEqual(Object.keys(kit).sort(), names.map(name => 'Kit' + name).sort());
@@ -167,7 +167,7 @@ test('API 42 serves the flat kit alongside the original controls', () => {
     assert.equal(typeof component, 'function', name);
     assert.equal(UI_KIT[name as keyof typeof kit], component, name);
     assert.ok(PLATFORM_MODULE_SOURCES['ui.js']!.includes(`${name}=u.${name}`), name);
-    assert.equal(snapshot.modules['ui.js']?.[name]?.since, 42, name);
+    assert.equal(snapshot.modules['ui.js']?.[name]?.since, 43, name);
     assert.ok(declarations.includes(`export const ${name}: PlatformComponent;`), name);
   }
   for (const name of ['Button', 'Input', 'Select', 'Switch', 'Dialog', 'Tooltip'] as const) {

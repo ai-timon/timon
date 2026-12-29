@@ -1,7 +1,7 @@
 // The agent's Cua cursor and virtual display, against a fake Cua session. No real driver runs.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CuaError, cuaSessionLabel } from './computer-use-cua.js';
+import { CuaError, cuaProtocol, cuaSessionLabel, parseCuaVersion } from './computer-use-cua.js';
 import {
   AgentCursor, AgentDisplay, DEFAULT_CURSOR_SETTINGS, cursorMotionArgs, frameOnDisplay, parseVirtualDisplay, resolveAgentCursorSettings,
   type CuaCaller,
@@ -82,6 +82,38 @@ test('stop hides the cursor once', async () => {
   await cursor.stop();
   assert.deepEqual(f.calls, [{ tool: 'set_agent_cursor_enabled', args: { enabled: false } }]);
 });
+
+/** The cursor's whole life on each driver: shown, moved to a point, hidden. */
+const TARGET = { kind: 'window', pid: 10, window_id: 20 };
+const LEGACY_LIFE = [
+  { tool: 'set_agent_cursor_enabled', args: { enabled: true } },
+  { tool: 'set_agent_cursor_badge', args: { show_session_label: true } },
+  { tool: 'set_agent_cursor_motion', args: { style: 'adaptive', timing: 'fixed', glide_duration_ms: 200 } },
+  { tool: 'move_cursor', args: { target: TARGET, x: 5, y: 6 } },
+  { tool: 'set_agent_cursor_enabled', args: { enabled: false } },
+];
+const modernLife = (move: { tool: string; args: Record<string, unknown> }) => [
+  { tool: 'set_agent_cursor', args: { enabled: true, badge: { show_session_label: true } } },
+  move,
+  { tool: 'set_agent_cursor', args: { enabled: false } },
+];
+const LIVES: Array<[string, Array<{ tool: string; args: Record<string, unknown> }>]> = [
+  ['0.73.7', LEGACY_LIFE],
+  ['0.81.1', LEGACY_LIFE],
+  ['0.82.0', LEGACY_LIFE],
+  ['0.86.0', modernLife({ tool: 'click', args: { target: TARGET, x: 5, y: 6, button: 'none' } })],
+  ['0.87.0', modernLife({ tool: 'hover', args: { target: TARGET, x: 5, y: 6 } })],
+];
+for (const [version, life] of LIVES) {
+  test(`Cua Driver ${version}: the cursor is shown, moved and hidden with the tools of this version`, async () => {
+    const f = fakeSession();
+    const cursor = new AgentCursor({ ...f.session, protocol: cuaProtocol(parseCuaVersion(version)) });
+    assert.equal(await cursor.start(), true);
+    await cursor.moveTo({ pid: 10, windowId: 20, x: 5, y: 6 });
+    await cursor.stop();
+    assert.deepEqual(f.calls, life);
+  });
+}
 
 test('a fixed glide is passed to the motion', () => {
   assert.deepEqual(cursorMotionArgs({ style: 'signature_arc', timing: 'fixed', glideMs: 800 }), { style: 'signature_arc', timing: 'fixed', glide_duration_ms: 800 });

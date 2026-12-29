@@ -19,7 +19,7 @@ route or keeps your records.
 
 | Where you work | Import |
 | --- | --- |
-| A plugin (`apiVersion: 42`) | `import { KitButton } from '@timon/ui'` (the name with `Kit` in front) |
+| A plugin (`apiVersion: 43`) | `import { KitButton } from '@timon/ui'` (the name with `Kit` in front) |
 | The Timon app (`app/src`) | `import { Button } from '@/components/kit/actions'` (by family: `actions`, `display`, `overlays`, `conversation`, `product`) |
 
 The gallery is an example plugin: install

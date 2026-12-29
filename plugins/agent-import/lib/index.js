@@ -136,21 +136,21 @@ var NUMBER_FORMAT_RANGES = /* @__PURE__ */ (() => ({
   float32: [-34028234663852886e22, 34028234663852886e22],
   float64: [-Number.MAX_VALUE, Number.MAX_VALUE]
 }))();
-function aborted(x, startIndex = 0) {
-  if (x.aborted === true)
+function aborted(x2, startIndex = 0) {
+  if (x2.aborted === true)
     return true;
-  for (let i = startIndex; i < x.issues.length; i++) {
-    if (x.issues[i]?.continue !== true) {
+  for (let i2 = startIndex; i2 < x2.issues.length; i2++) {
+    if (x2.issues[i2]?.continue !== true) {
       return true;
     }
   }
   return false;
 }
-function explicitlyAborted(x, startIndex = 0) {
-  if (x.aborted === true)
+function explicitlyAborted(x2, startIndex = 0) {
+  if (x2.aborted === true)
     return true;
-  for (let i = startIndex; i < x.issues.length; i++) {
-    if (x.issues[i]?.continue === false) {
+  for (let i2 = startIndex; i2 < x2.issues.length; i2++) {
+    if (x2.issues[i2]?.continue === false) {
       return true;
     }
   }
@@ -181,8 +181,8 @@ function sizeCaps(defChecks) {
 }
 function attachSchema(issues, start, inst) {
   var _a3;
-  for (let i = start; i < issues.length; i++) {
-    (_a3 = issues[i]).schema ?? (_a3.schema = inst);
+  for (let i2 = start; i2 < issues.length; i2++) {
+    (_a3 = issues[i2]).schema ?? (_a3.schema = inst);
   }
 }
 function finalizeIssue(iss, ctx, config2) {
@@ -215,10 +215,10 @@ function codePointLength(str4) {
   if (!highSurrogate.test(str4))
     return units;
   let count = units;
-  for (let i = 0; i < units - 1; i++) {
-    if ((str4.charCodeAt(i) & 64512) === 55296 && (str4.charCodeAt(i + 1) & 64512) === 56320) {
+  for (let i2 = 0; i2 < units - 1; i2++) {
+    if ((str4.charCodeAt(i2) & 64512) === 55296 && (str4.charCodeAt(i2 + 1) & 64512) === 56320) {
       count--;
-      i++;
+      i2++;
     }
   }
   return count;
@@ -1081,16 +1081,16 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
     payload.value = memo ? memo.alloc(inst, payload, Array(input.length), ctx) : Array(input.length);
     const proms = [];
     const abortEarly = ctx?.abortEarly;
-    for (let i = 0; i < input.length; i++) {
-      const item = input[i];
+    for (let i2 = 0; i2 < input.length; i2++) {
+      const item = input[i2];
       const result = def.element._zod.run({
         value: item,
         issues: []
       }, ctx);
       if (result instanceof Promise) {
-        proms.push(result.then((result2) => handleArrayResult(result2, payload, i)));
+        proms.push(result.then((result2) => handleArrayResult(result2, payload, i2)));
       } else {
-        handleArrayResult(result, payload, i);
+        handleArrayResult(result, payload, i2);
         if (abortEarly && result.issues.length !== 0 && aborted(result))
           break;
       }
@@ -1390,10 +1390,10 @@ var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnio
       propValues[zod.def.discriminator]?.delete(void 0);
     return propValues;
   });
-  def.options.forEach((option, i) => {
+  def.options.forEach((option, i2) => {
     const propShape = rawShape(option._zod.def);
     if (propShape && !Object.prototype.hasOwnProperty.call(propShape, def.discriminator)) {
-      throw new Error(`Invalid discriminated union option at index "${i}"`);
+      throw new Error(`Invalid discriminated union option at index "${i2}"`);
     }
   });
   const disc = cached(() => discriminatorMap(def));
@@ -2772,7 +2772,7 @@ function parseManifestText(text) {
 // src/pack.ts
 import { createHash as createHash4 } from "node:crypto";
 
-// node_modules/fflate/esm/index.mjs
+// ../../app/node_modules/fflate/esm/index.mjs
 import { createRequire } from "node:module";
 var require2 = createRequire("/");
 var _a2;
@@ -2859,13 +2859,13 @@ var fdeb = new u8([
 var clim = new u8([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]);
 var freb = function(eb, start) {
   var b = new u16(31);
-  for (var i = 0; i < 31; ++i) {
-    b[i] = start += 1 << eb[i - 1];
+  for (var i2 = 0; i2 < 31; ++i2) {
+    b[i2] = start += 1 << eb[i2 - 1];
   }
   var r = new i32(b[30]);
-  for (var i = 1; i < 30; ++i) {
-    for (var j = b[i]; j < b[i + 1]; ++j) {
-      r[j] = j - b[i] << 5 | i;
+  for (var i2 = 1; i2 < 30; ++i2) {
+    for (var j = b[i2]; j < b[i2 + 1]; ++j) {
+      r[j] = j - b[i2] << 5 | i2;
     }
   }
   return { b, r };
@@ -2888,25 +2888,25 @@ var x;
 var i;
 var hMap = (function(cd, mb, r) {
   var s = cd.length;
-  var i = 0;
+  var i2 = 0;
   var l = new u16(mb);
-  for (; i < s; ++i) {
-    if (cd[i])
-      ++l[cd[i] - 1];
+  for (; i2 < s; ++i2) {
+    if (cd[i2])
+      ++l[cd[i2] - 1];
   }
   var le = new u16(mb);
-  for (i = 1; i < mb; ++i) {
-    le[i] = le[i - 1] + l[i - 1] << 1;
+  for (i2 = 1; i2 < mb; ++i2) {
+    le[i2] = le[i2 - 1] + l[i2 - 1] << 1;
   }
   var co;
   if (r) {
     co = new u16(1 << mb);
     var rvb = 15 - mb;
-    for (i = 0; i < s; ++i) {
-      if (cd[i]) {
-        var sv = i << 4 | cd[i];
-        var r_1 = mb - cd[i];
-        var v = le[cd[i] - 1]++ << r_1;
+    for (i2 = 0; i2 < s; ++i2) {
+      if (cd[i2]) {
+        var sv = i2 << 4 | cd[i2];
+        var r_1 = mb - cd[i2];
+        var v = le[cd[i2] - 1]++ << r_1;
         for (var m = v | (1 << r_1) - 1; v <= m; ++v) {
           co[rev[v] >> rvb] = sv;
         }
@@ -2914,9 +2914,9 @@ var hMap = (function(cd, mb, r) {
     }
   } else {
     co = new u16(s);
-    for (i = 0; i < s; ++i) {
-      if (cd[i]) {
-        co[i] = rev[le[cd[i] - 1]++] >> 15 - cd[i];
+    for (i2 = 0; i2 < s; ++i2) {
+      if (cd[i2]) {
+        co[i2] = rev[le[cd[i2] - 1]++] >> 15 - cd[i2];
       }
     }
   }
@@ -2945,9 +2945,9 @@ var fdm = /* @__PURE__ */ hMap(fdt, 5, 0);
 var fdrm = /* @__PURE__ */ hMap(fdt, 5, 1);
 var max = function(a) {
   var m = a[0];
-  for (var i = 1; i < a.length; ++i) {
-    if (a[i] > m)
-      m = a[i];
+  for (var i2 = 1; i2 < a.length; ++i2) {
+    if (a[i2] > m)
+      m = a[i2];
   }
   return m;
 };
@@ -3040,28 +3040,28 @@ var inflt = function(dat, st, buf, dict) {
         pos += 14;
         var ldt = new u8(tl);
         var clt = new u8(19);
-        for (var i = 0; i < hcLen; ++i) {
-          clt[clim[i]] = bits(dat, pos + i * 3, 7);
+        for (var i2 = 0; i2 < hcLen; ++i2) {
+          clt[clim[i2]] = bits(dat, pos + i2 * 3, 7);
         }
         pos += hcLen * 3;
         var clb = max(clt), clbmsk = (1 << clb) - 1;
         var clm = hMap(clt, clb, 1);
-        for (var i = 0; i < tl; ) {
+        for (var i2 = 0; i2 < tl; ) {
           var r = clm[bits(dat, pos, clbmsk)];
           pos += r & 15;
           var s = r >> 4;
           if (s < 16) {
-            ldt[i++] = s;
+            ldt[i2++] = s;
           } else {
             var c = 0, n = 0;
             if (s == 16)
-              n = 3 + bits(dat, pos, 3), pos += 2, c = ldt[i - 1];
+              n = 3 + bits(dat, pos, 3), pos += 2, c = ldt[i2 - 1];
             else if (s == 17)
               n = 3 + bits(dat, pos, 7), pos += 3;
             else if (s == 18)
               n = 11 + bits(dat, pos, 127), pos += 7;
             while (n--)
-              ldt[i++] = c;
+              ldt[i2++] = c;
           }
         }
         var lt = ldt.subarray(0, hLit), dt = ldt.subarray(hLit);
@@ -3099,8 +3099,8 @@ var inflt = function(dat, st, buf, dict) {
       } else {
         var add = sym - 254;
         if (sym > 264) {
-          var i = sym - 257, b = fleb[i];
-          add = bits(dat, pos, (1 << b) - 1) + fl[i];
+          var i2 = sym - 257, b = fleb[i2];
+          add = bits(dat, pos, (1 << b) - 1) + fl[i2];
           pos += b;
         }
         var d = dm[bits16(dat, pos) & dms], dsym = d >> 4;
@@ -3152,9 +3152,9 @@ var wbits16 = function(d, p, v) {
 };
 var hTree = function(d, mb) {
   var t = [];
-  for (var i = 0; i < d.length; ++i) {
-    if (d[i])
-      t.push({ s: i, f: d[i] });
+  for (var i2 = 0; i2 < d.length; ++i2) {
+    if (d[i2])
+      t.push({ s: i2, f: d[i2] });
   }
   var s = t.length;
   var t2 = t.slice();
@@ -3169,28 +3169,28 @@ var hTree = function(d, mb) {
     return a.f - b.f;
   });
   t.push({ s: -1, f: 25001 });
-  var l = t[0], r = t[1], i0 = 0, i1 = 1, i2 = 2;
+  var l = t[0], r = t[1], i0 = 0, i1 = 1, i22 = 2;
   t[0] = { s: -1, f: l.f + r.f, l, r };
   while (i1 != s - 1) {
-    l = t[t[i0].f < t[i2].f ? i0++ : i2++];
-    r = t[i0 != i1 && t[i0].f < t[i2].f ? i0++ : i2++];
+    l = t[t[i0].f < t[i22].f ? i0++ : i22++];
+    r = t[i0 != i1 && t[i0].f < t[i22].f ? i0++ : i22++];
     t[i1++] = { s: -1, f: l.f + r.f, l, r };
   }
   var maxSym = t2[0].s;
-  for (var i = 1; i < s; ++i) {
-    if (t2[i].s > maxSym)
-      maxSym = t2[i].s;
+  for (var i2 = 1; i2 < s; ++i2) {
+    if (t2[i2].s > maxSym)
+      maxSym = t2[i2].s;
   }
   var tr = new u16(maxSym + 1);
   var mbt = ln(t[i1 - 1], tr, 0);
   if (mbt > mb) {
-    var i = 0, dt = 0;
+    var i2 = 0, dt = 0;
     var lft = mbt - mb, cst = 1 << lft;
     t2.sort(function(a, b) {
       return tr[b.s] - tr[a.s] || a.f - b.f;
     });
-    for (; i < s; ++i) {
-      var i2_1 = t2[i].s;
+    for (; i2 < s; ++i2) {
+      var i2_1 = t2[i2].s;
       if (tr[i2_1] > mb) {
         dt += cst - (1 << mbt - tr[i2_1]);
         tr[i2_1] = mb;
@@ -3199,14 +3199,14 @@ var hTree = function(d, mb) {
     }
     dt >>= lft;
     while (dt > 0) {
-      var i2_2 = t2[i].s;
+      var i2_2 = t2[i2].s;
       if (tr[i2_2] < mb)
         dt -= 1 << mb - tr[i2_2]++ - 1;
       else
-        ++i;
+        ++i2;
     }
-    for (; i >= 0 && dt; --i) {
-      var i2_3 = t2[i].s;
+    for (; i2 >= 0 && dt; --i2) {
+      var i2_3 = t2[i2].s;
       if (tr[i2_3] == mb) {
         --tr[i2_3];
         ++dt;
@@ -3228,8 +3228,8 @@ var lc = function(c) {
   var w = function(v) {
     cl[cli++] = v;
   };
-  for (var i = 1; i <= s; ++i) {
-    if (c[i] == cln && i != s)
+  for (var i2 = 1; i2 <= s; ++i2) {
+    if (c[i2] == cln && i2 != s)
       ++cls;
     else {
       if (!cln && cls > 2) {
@@ -3249,15 +3249,15 @@ var lc = function(c) {
       while (cls--)
         w(cln);
       cls = 1;
-      cln = c[i];
+      cln = c[i2];
     }
   }
   return { c: cl.subarray(0, cli), n: s };
 };
 var clen = function(cf, cl) {
   var l = 0;
-  for (var i = 0; i < cl.length; ++i)
-    l += cf[i] * cl[i];
+  for (var i2 = 0; i2 < cl.length; ++i2)
+    l += cf[i2] * cl[i2];
   return l;
 };
 var wfblk = function(out, pos, dat) {
@@ -3267,8 +3267,8 @@ var wfblk = function(out, pos, dat) {
   out[o + 1] = s >> 8;
   out[o + 2] = out[o] ^ 255;
   out[o + 3] = out[o + 1] ^ 255;
-  for (var i = 0; i < s; ++i)
-    out[o + i + 4] = dat[i];
+  for (var i2 = 0; i2 < s; ++i2)
+    out[o + i2 + 4] = dat[i2];
   return (o + 4 + s) * 8;
 };
 var wblk = function(dat, out, final, syms, lf, df, eb, li, bs, bl, p) {
@@ -3279,10 +3279,10 @@ var wblk = function(dat, out, final, syms, lf, df, eb, li, bs, bl, p) {
   var _c = lc(dlt), lclt = _c.c, nlc = _c.n;
   var _d = lc(ddt), lcdt = _d.c, ndc = _d.n;
   var lcfreq = new u16(19);
-  for (var i = 0; i < lclt.length; ++i)
-    ++lcfreq[lclt[i] & 31];
-  for (var i = 0; i < lcdt.length; ++i)
-    ++lcfreq[lcdt[i] & 31];
+  for (var i2 = 0; i2 < lclt.length; ++i2)
+    ++lcfreq[lclt[i2] & 31];
+  for (var i2 = 0; i2 < lcdt.length; ++i2)
+    ++lcfreq[lcdt[i2] & 31];
   var _e = hTree(lcfreq, 7), lct = _e.t, mlcb = _e.l;
   var nlcc = 19;
   for (; nlcc > 4 && !lct[clim[nlcc - 1]]; --nlcc)
@@ -3301,24 +3301,24 @@ var wblk = function(dat, out, final, syms, lf, df, eb, li, bs, bl, p) {
     wbits(out, p + 5, ndc - 1);
     wbits(out, p + 10, nlcc - 4);
     p += 14;
-    for (var i = 0; i < nlcc; ++i)
-      wbits(out, p + 3 * i, lct[clim[i]]);
+    for (var i2 = 0; i2 < nlcc; ++i2)
+      wbits(out, p + 3 * i2, lct[clim[i2]]);
     p += 3 * nlcc;
     var lcts = [lclt, lcdt];
     for (var it = 0; it < 2; ++it) {
       var clct = lcts[it];
-      for (var i = 0; i < clct.length; ++i) {
-        var len = clct[i] & 31;
+      for (var i2 = 0; i2 < clct.length; ++i2) {
+        var len = clct[i2] & 31;
         wbits(out, p, llm[len]), p += lct[len];
         if (len > 15)
-          wbits(out, p, clct[i] >> 5 & 127), p += clct[i] >> 12;
+          wbits(out, p, clct[i2] >> 5 & 127), p += clct[i2] >> 12;
       }
     }
   } else {
     lm = flm, ll = flt, dm = fdm, dl = fdt;
   }
-  for (var i = 0; i < li; ++i) {
-    var sym = syms[i];
+  for (var i2 = 0; i2 < li; ++i2) {
+    var sym = syms[i2];
     if (sym > 255) {
       var len = sym >> 18 & 31;
       wbits16(out, p, lm[len + 257]), p += ll[len + 257];
@@ -3351,36 +3351,36 @@ var dflt = function(dat, lvl, plvl, pre, post, st) {
     var msk_1 = (1 << plvl) - 1;
     var prev = st.p || new u16(32768), head = st.h || new u16(msk_1 + 1);
     var bs1_1 = Math.ceil(plvl / 3), bs2_1 = 2 * bs1_1;
-    var hsh = function(i2) {
-      return (dat[i2] ^ dat[i2 + 1] << bs1_1 ^ dat[i2 + 2] << bs2_1) & msk_1;
+    var hsh = function(i3) {
+      return (dat[i3] ^ dat[i3 + 1] << bs1_1 ^ dat[i3 + 2] << bs2_1) & msk_1;
     };
     var syms = new i32(25e3);
     var lf = new u16(288), df = new u16(32);
-    var lc_1 = 0, eb = 0, i = st.i || 0, li = 0, wi = st.w || 0, bs = 0;
-    for (; i + 2 < s; ++i) {
-      var hv = hsh(i);
-      var imod = i & 32767, pimod = head[hv];
+    var lc_1 = 0, eb = 0, i2 = st.i || 0, li = 0, wi = st.w || 0, bs = 0;
+    for (; i2 + 2 < s; ++i2) {
+      var hv = hsh(i2);
+      var imod = i2 & 32767, pimod = head[hv];
       prev[imod] = pimod;
       head[hv] = imod;
-      if (wi <= i) {
-        var rem = s - i;
+      if (wi <= i2) {
+        var rem = s - i2;
         if ((lc_1 > 7e3 || li > 24576) && (rem > 423 || !lst)) {
-          pos = wblk(dat, w, 0, syms, lf, df, eb, li, bs, i - bs, pos);
-          li = lc_1 = eb = 0, bs = i;
+          pos = wblk(dat, w, 0, syms, lf, df, eb, li, bs, i2 - bs, pos);
+          li = lc_1 = eb = 0, bs = i2;
           for (var j = 0; j < 286; ++j)
             lf[j] = 0;
           for (var j = 0; j < 30; ++j)
             df[j] = 0;
         }
         var l = 2, d = 0, ch_1 = c, dif = imod - pimod & 32767;
-        if (rem > 2 && hv == hsh(i - dif)) {
+        if (rem > 2 && hv == hsh(i2 - dif)) {
           var maxn = Math.min(n, rem) - 1;
-          var maxd = Math.min(32767, i);
+          var maxd = Math.min(32767, i2);
           var ml = Math.min(258, rem);
           while (dif <= maxd && --ch_1 && imod != pimod) {
-            if (dat[i + l] == dat[i + l - dif]) {
+            if (dat[i2 + l] == dat[i2 + l - dif]) {
               var nl = 0;
-              for (; nl < ml && dat[i + nl] == dat[i + nl - dif]; ++nl)
+              for (; nl < ml && dat[i2 + nl] == dat[i2 + nl - dif]; ++nl)
                 ;
               if (nl > l) {
                 l = nl, d = dif;
@@ -3389,7 +3389,7 @@ var dflt = function(dat, lvl, plvl, pre, post, st) {
                 var mmd = Math.min(dif, nl - 2);
                 var md = 0;
                 for (var j = 0; j < mmd; ++j) {
-                  var ti = i - dif + j & 32767;
+                  var ti = i2 - dif + j & 32767;
                   var pti = prev[ti];
                   var cd = ti - pti & 32767;
                   if (cd > md)
@@ -3407,32 +3407,32 @@ var dflt = function(dat, lvl, plvl, pre, post, st) {
           eb += fleb[lin] + fdeb[din];
           ++lf[257 + lin];
           ++df[din];
-          wi = i + l;
+          wi = i2 + l;
           ++lc_1;
         } else {
-          syms[li++] = dat[i];
-          ++lf[dat[i]];
+          syms[li++] = dat[i2];
+          ++lf[dat[i2]];
         }
       }
     }
-    for (i = Math.max(i, wi); i < s; ++i) {
-      syms[li++] = dat[i];
-      ++lf[dat[i]];
+    for (i2 = Math.max(i2, wi); i2 < s; ++i2) {
+      syms[li++] = dat[i2];
+      ++lf[dat[i2]];
     }
-    pos = wblk(dat, w, lst, syms, lf, df, eb, li, bs, i - bs, pos);
+    pos = wblk(dat, w, lst, syms, lf, df, eb, li, bs, i2 - bs, pos);
     if (!lst) {
       st.r = pos & 7 | w[pos / 8 | 0] << 3;
       pos -= 7;
-      st.h = head, st.p = prev, st.i = i, st.w = wi;
+      st.h = head, st.p = prev, st.i = i2, st.w = wi;
     }
   } else {
-    for (var i = st.w || 0; i < s + lst; i += 65535) {
-      var e = i + 65535;
+    for (var i2 = st.w || 0; i2 < s + lst; i2 += 65535) {
+      var e = i2 + 65535;
       if (e >= s) {
         w[pos / 8 | 0] = lst;
         e = s;
       }
-      pos = wfblk(w, pos + 1, dat.subarray(i, e));
+      pos = wfblk(w, pos + 1, dat.subarray(i2, e));
     }
     st.i = s;
   }
@@ -3440,11 +3440,11 @@ var dflt = function(dat, lvl, plvl, pre, post, st) {
 };
 var crct = /* @__PURE__ */ (function() {
   var t = new Int32Array(256);
-  for (var i = 0; i < 256; ++i) {
-    var c = i, k = 9;
+  for (var i2 = 0; i2 < 256; ++i2) {
+    var c = i2, k = 9;
     while (--k)
       c = (c & 1 && -306674912) ^ c >>> 1;
-    t[i] = c;
+    t[i2] = c;
   }
   return t;
 })();
@@ -3453,8 +3453,8 @@ var crc = function() {
   return {
     p: function(d) {
       var cr = c;
-      for (var i = 0; i < d.length; ++i)
-        cr = crct[cr & 255 ^ d[i]] ^ cr >>> 8;
+      for (var i2 = 0; i2 < d.length; ++i2)
+        cr = crct[cr & 255 ^ d[i2]] ^ cr >>> 8;
       c = cr;
     },
     d: function() {
@@ -3552,8 +3552,8 @@ try {
 function strToU8(str4, latin1) {
   if (latin1) {
     var ar_1 = new u8(str4.length);
-    for (var i = 0; i < str4.length; ++i)
-      ar_1[i] = str4.charCodeAt(i);
+    for (var i2 = 0; i2 < str4.length; ++i2)
+      ar_1[i2] = str4.charCodeAt(i2);
     return ar_1;
   }
   if (te)
@@ -3564,19 +3564,19 @@ function strToU8(str4, latin1) {
   var w = function(v) {
     ar[ai++] = v;
   };
-  for (var i = 0; i < l; ++i) {
+  for (var i2 = 0; i2 < l; ++i2) {
     if (ai + 5 > ar.length) {
-      var n = new u8(ai + 8 + (l - i << 1));
+      var n = new u8(ai + 8 + (l - i2 << 1));
       n.set(ar);
       ar = n;
     }
-    var c = str4.charCodeAt(i);
+    var c = str4.charCodeAt(i2);
     if (c < 128 || latin1)
       w(c);
     else if (c < 2048)
       w(192 | c >> 6), w(128 | c & 63);
     else if (c > 55295 && c < 57344)
-      c = 65536 + (c & 1023 << 10) | str4.charCodeAt(++i) & 1023, w(240 | c >> 18), w(128 | c >> 12 & 63), w(128 | c >> 6 & 63), w(128 | c & 63);
+      c = 65536 + (c & 1023 << 10) | str4.charCodeAt(++i2) & 1023, w(240 | c >> 18), w(128 | c >> 12 & 63), w(128 | c >> 6 & 63), w(128 | c & 63);
     else
       w(224 | c >> 12), w(128 | c >> 6 & 63), w(128 | c & 63);
   }
@@ -3673,8 +3673,8 @@ function zipSync(data, opts) {
     tot += 76 + 2 * (s + exl) + (ms || 0) + l;
   }
   var out = new u8(tot + 22), oe = o, cdl = tot - o;
-  for (var i = 0; i < files.length; ++i) {
-    var f = files[i];
+  for (var i2 = 0; i2 < files.length; ++i2) {
+    var f = files[i2];
     wzh(out, f.o, f, f.f, f.u, f.c.length);
     var badd = 30 + f.f.length + exfl(f.extra);
     out.set(f.c, f.o + badd);
@@ -3830,13 +3830,13 @@ var FIELDS = [
   { label: "minute", min: 0, max: 59 },
   { label: "hour", min: 0, max: 23 },
   { label: "day of month", min: 1, max: 31, question: true, special: /^L$/i },
-  { label: "month", min: 1, max: 12, names: Object.fromEntries(MONTH_NAMES.map((n, i) => [n, i + 1])) },
+  { label: "month", min: 1, max: 12, names: Object.fromEntries(MONTH_NAMES.map((n, i2) => [n, i2 + 1])) },
   {
     label: "day of week",
     min: 0,
     max: 7,
     question: true,
-    names: Object.fromEntries(DAY_NAMES.map((n, i) => [n, i])),
+    names: Object.fromEntries(DAY_NAMES.map((n, i2) => [n, i2])),
     special: /^[0-7]L$|^[0-7]#[1-5]$/i
   }
 ];
@@ -3848,7 +3848,7 @@ function parseValue(raw, spec) {
   if (!/^\d{1,2}$/.test(raw)) throw new CronProblem(`${spec.label}: "${raw}" is not a number`);
   const value = Number(raw);
   if (value < spec.min || value > spec.max) {
-    throw new CronProblem(`${spec.label}: ${value} is outside ${spec.min}\u2013${spec.max}`);
+    throw new CronProblem(`${spec.label}: ${value} is outside ${spec.min}–${spec.max}`);
   }
   return value;
 }
@@ -3899,8 +3899,8 @@ function parseCron(expression) {
     throw new CronProblem("six-field expressions (with seconds) are not supported");
   }
   if (fields.length !== 5) throw new CronProblem(`expected 5 fields, found ${fields.length}`);
-  const sets = fields.map((f, i) => parseField(f, FIELDS[i]));
-  const isAny = (i) => fields[i] === "*" || fields[i] === "?";
+  const sets = fields.map((f, i2) => parseField(f, FIELDS[i2]));
+  const isAny = (i2) => fields[i2] === "*" || fields[i2] === "?";
   return {
     cron: trimmed,
     minutes: [...sets[0]].sort((a, b) => a - b),
@@ -3917,7 +3917,7 @@ function shortestGap(minutes, hours) {
   const last = times[times.length - 1];
   if (first === void 0 || last === void 0) return MINUTES_PER_DAY;
   let gap = first + MINUTES_PER_DAY - last;
-  for (let i = 1; i < times.length; i += 1) gap = Math.min(gap, times[i] - times[i - 1]);
+  for (let i2 = 1; i2 < times.length; i2 += 1) gap = Math.min(gap, times[i2] - times[i2 - 1]);
   return gap;
 }
 function parseTime(time3) {
@@ -3931,7 +3931,7 @@ function weekdayNumber(day) {
   if (typeof day === "number" && Number.isInteger(day) && day >= 0 && day <= 7) return day % 7;
   if (typeof day === "string") {
     const name2 = day.trim().toLowerCase();
-    const index = DAY_NAMES.findIndex((short, i) => name2 === short || name2 === FULL_DAY_NAMES[i]);
+    const index = DAY_NAMES.findIndex((short, i2) => name2 === short || name2 === FULL_DAY_NAMES[i2]);
     if (index >= 0) return index;
   }
   throw new CronProblem(`"${String(day)}" is not a day of the week`);
@@ -3961,7 +3961,7 @@ function sourceToCron(schedule, warnings) {
     case "hourly": {
       const minute = schedule.minute ?? 0;
       if (!Number.isInteger(minute) || minute < 0 || minute > 59) {
-        throw new CronProblem(`minute "${String(minute)}" is outside 0\u201359`);
+        throw new CronProblem(`minute "${String(minute)}" is outside 0–59`);
       }
       return `${minute} * * * *`;
     }
@@ -3982,7 +3982,7 @@ function sourceToCron(schedule, warnings) {
     case "monthly": {
       const { hour, minute } = parseTime(schedule.time);
       const { day } = schedule;
-      if (!Number.isInteger(day) || day < 1 || day > 31) throw new CronProblem(`day of month "${String(day)}" is outside 1\u201331`);
+      if (!Number.isInteger(day) || day < 1 || day > 31) throw new CronProblem(`day of month "${String(day)}" is outside 1–31`);
       if (day > 28) warnings.push(`Runs on day ${day} only in the months that have one.`);
       return `${minute} ${hour} ${day} * *`;
     }
@@ -4078,7 +4078,7 @@ function stripAllowedTools(content) {
   if (!/^\s*---/.test(content)) return { content, removed: false };
   const lines = content.split(/\r?\n/);
   const open5 = lines.findIndex((line) => line.trim() === "---");
-  const close = open5 < 0 ? -1 : lines.findIndex((line, i) => i > open5 && line.trim() === "---");
+  const close = open5 < 0 ? -1 : lines.findIndex((line, i2) => i2 > open5 && line.trim() === "---");
   if (open5 < 0 || close < 0) {
     const all = dropKey(lines);
     return { content: all.lines.join("\n"), removed: all.removed };
@@ -4149,17 +4149,17 @@ function fitText(text, max2, field, cut) {
   return text.slice(0, end);
 }
 function expandAgent(agent, values, unknown, cut = []) {
-  const x = (text, max2, field) => fitText(expandText(text, values, unknown), max2, field, cut);
-  const maybe = (text, max2, field) => typeof text === "string" ? x(text, max2, field) : text;
+  const x2 = (text, max2, field) => fitText(expandText(text, values, unknown), max2, field, cut);
+  const maybe = (text, max2, field) => typeof text === "string" ? x2(text, max2, field) : text;
   return {
     ...agent,
     soul: maybe(agent.soul, TEXT_MAX.soul, "soul"),
     instructions: maybe(agent.instructions, TEXT_MAX.instructions, "instructions"),
     directives: maybe(agent.directives, TEXT_MAX.directives, "directives"),
-    ...agent.docs ? { docs: agent.docs.map((d) => ({ ...d, content: x(d.content, TEXT_MAX.doc, `document ${d.name}`) })) } : {},
-    ...agent.skills ? { skills: agent.skills.map((s) => ({ ...s, content: x(s.content, TEXT_MAX.skill, `skill ${s.id}`) })) } : {},
-    ...agent.routines ? { routines: agent.routines.map((r, i) => ({ ...r, instruction: x(r.instruction, TEXT_MAX.routine, `routine ${i + 1}`) })) } : {},
-    ...agent.memories ? { memories: agent.memories.map((m, i) => ({ ...m, text: x(m.text, TEXT_MAX.memory, `memory ${i + 1}`) })) } : {}
+    ...agent.docs ? { docs: agent.docs.map((d) => ({ ...d, content: x2(d.content, TEXT_MAX.doc, `document ${d.name}`) })) } : {},
+    ...agent.skills ? { skills: agent.skills.map((s) => ({ ...s, content: x2(s.content, TEXT_MAX.skill, `skill ${s.id}`) })) } : {},
+    ...agent.routines ? { routines: agent.routines.map((r, i2) => ({ ...r, instruction: x2(r.instruction, TEXT_MAX.routine, `routine ${i2 + 1}`) })) } : {},
+    ...agent.memories ? { memories: agent.memories.map((m, i2) => ({ ...m, text: x2(m.text, TEXT_MAX.memory, `memory ${i2 + 1}`) })) } : {}
   };
 }
 
@@ -4260,7 +4260,7 @@ function commandLine(command, args, secrets) {
   const program = command ? redactArgs([command.split(/[\\/]/).pop() ?? command], secrets)[0] ?? "" : "";
   return [program, ...redactArgs(args ?? [], secrets)].join(" ").trim().slice(0, COMMAND_LINE_MAX);
 }
-var listOf = (names) => names.slice(0, 20).join(", ") + (names.length > 20 ? ", \u2026" : "");
+var listOf = (names) => names.slice(0, 20).join(", ") + (names.length > 20 ? ", …" : "");
 async function planImport(ctx, records, manifest, options = {}, pack, memoryByDefault = true) {
   const sourceApp = manifest.source.app;
   const origin = `plugin:${ctx.id}`;
@@ -4631,7 +4631,7 @@ async function planImport(ctx, records, manifest, options = {}, pack, memoryByDe
   if (unknownVariables.size > 0) {
     const names = [...unknownVariables].slice(0, 10);
     const more = unknownVariables.size > names.length;
-    unknown = { names, more, warning: `The pack writes ${listOf(names)}${more ? "\u2026" : ""}: not a variable Timon knows, left as written.` };
+    unknown = { names, more, warning: `The pack writes ${listOf(names)}${more ? "…" : ""}: not a variable Timon knows, left as written.` };
     warnings.push(unknown.warning);
   }
   const preview = {
@@ -4740,7 +4740,7 @@ async function preparePack(ctx, installations, records, owner, request) {
   const manifest = parseManifestText(request.document);
   const index = manifest.agents.findIndex((a) => a.hints?.cwd !== void 0);
   if (index >= 0) throw new ManifestError(`agents.${index}.hints.cwd: a team pack carries no working folder; the folder comes from the project it is installed in.`);
-  const made = (await installations.list(owner, request.plugin)).map((i) => i.installation);
+  const made = (await installations.list(owner, request.plugin)).map((i2) => i2.installation);
   const next = Math.max(0, ...made, ...await records.packInstallations(owner, request.plugin)) + 1;
   let installation;
   let fresh = true;
@@ -4948,7 +4948,7 @@ async function applyPack(ctx, installations, records, owner, pack, manifest, opt
 async function listInstallations(ctx, installations, records, owner) {
   const list2 = await installations.list(owner);
   let names = /* @__PURE__ */ new Map();
-  if (list2.some((i) => i.pipelines?.length)) {
+  if (list2.some((i2) => i2.pipelines?.length)) {
     try {
       names = new Map((await ctx.pipelines.list()).filter((p) => p.mine).map((p) => [p.id, p.name]));
     } catch (err2) {
@@ -4956,22 +4956,22 @@ async function listInstallations(ctx, installations, records, owner) {
     }
   }
   const out = [];
-  for (const i of list2) {
-    const agents = (await records.byPack(owner, i.pack, i.installation)).map((r) => ({ name: r.agent, sourceRef: r.sourceRef }));
-    const pipelines = (i.pipelines ?? []).flatMap((id) => {
+  for (const i2 of list2) {
+    const agents = (await records.byPack(owner, i2.pack, i2.installation)).map((r) => ({ name: r.agent, sourceRef: r.sourceRef }));
+    const pipelines = (i2.pipelines ?? []).flatMap((id) => {
       const name2 = names.get(id);
       return name2 !== void 0 ? [{ id, name: name2 }] : [];
     });
     out.push({
-      id: i.pack,
-      version: i.version,
-      author: i.author,
-      label: i.label,
-      installation: i.installation,
-      project: i.project,
-      target: i.target,
-      sha256: i.sha256,
-      installedAt: i.installedAt,
+      id: i2.pack,
+      version: i2.version,
+      author: i2.author,
+      label: i2.label,
+      installation: i2.installation,
+      project: i2.project,
+      target: i2.target,
+      sha256: i2.sha256,
+      installedAt: i2.installedAt,
       agents,
       pipelines
     });
@@ -5062,8 +5062,8 @@ function isNestedArchive(fileName) {
   return NESTED_ARCHIVE.test(fileName);
 }
 function deniedPrefix(segments) {
-  for (let i = 0; i < segments.length; i++) {
-    if (isDeniedSegment(segments[i] ?? "")) return segments.slice(0, i + 1).join("/");
+  for (let i2 = 0; i2 < segments.length; i2++) {
+    if (isDeniedSegment(segments[i2] ?? "")) return segments.slice(0, i2 + 1).join("/");
   }
   return null;
 }
@@ -5276,7 +5276,7 @@ var Crc32 = class {
   c = 4294967295;
   update(bytes) {
     let c = this.c;
-    for (let i = 0; i < bytes.length; i++) c = (CRC_TABLE[(c ^ (bytes[i] ?? 0)) & 255] ?? 0) ^ c >>> 8;
+    for (let i2 = 0; i2 < bytes.length; i2++) c = (CRC_TABLE[(c ^ (bytes[i2] ?? 0)) & 255] ?? 0) ^ c >>> 8;
     this.c = c;
   }
   digest() {
@@ -5290,12 +5290,12 @@ function crc32(bytes) {
 }
 var CP850_HIGH = (
   // french-ok: the code page's own accented letters, byte for byte
-  "\xC7\xFC\xE9\xE2\xE4\xE0\xE5\xE7\xEA\xEB\xE8\xEF\xEE\xEC\xC4\xC5\xC9\xE6\xC6\xF4\xF6\xF2\xFB\xF9\xFF\xD6\xDC\xF8\xA3\xD8\xD7\u0192\xE1\xED\xF3\xFA\xF1\xD1\xAA\xBA\xBF\xAE\xAC\xBD\xBC\xA1\xAB\xBB\u2591\u2592\u2593\u2502\u2524\xC1\xC2\xC0\xA9\u2563\u2551\u2557\u255D\xA2\xA5\u2510\u2514\u2534\u252C\u251C\u2500\u253C\xE3\xC3\u255A\u2554\u2569\u2566\u2560\u2550\u256C\xA4\xF0\xD0\xCA\xCB\xC8\u0131\xCD\xCE\xCF\u2518\u250C\u2588\u2584\xA6\xCC\u2580\xD3\xDF\xD4\xD2\xF5\xD5\xB5\xFE\xDE\xDA\xDB\xD9\xFD\xDD\xAF\xB4\xAD\xB1\u2017\xBE\xB6\xA7\xF7\xB8\xB0\xA8\xB7\xB9\xB3\xB2\u25A0\xA0"
+  "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´­±‗¾¶§÷¸°¨·¹³²■ "
 );
 var CP850 = Array.from(CP850_HIGH);
 function decodeCp850(bytes) {
   let out = "";
-  for (const b of bytes) out += b < 128 ? String.fromCharCode(b) : CP850[b - 128] ?? "\uFFFD";
+  for (const b of bytes) out += b < 128 ? String.fromCharCode(b) : CP850[b - 128] ?? "�";
   return out;
 }
 var strictUtf8 = new TextDecoder("utf-8", { fatal: true });
@@ -5387,7 +5387,7 @@ async function readCentralDirectory(handle, fileSize, limits) {
   const dv = view(cd);
   const entries = [];
   let at = 0;
-  for (let i = 0; i < count; i++) {
+  for (let i2 = 0; i2 < count; i2++) {
     if (at + CENTRAL_MIN > cd.length || dv.getUint32(at, true) !== SIG_CENTRAL) {
       throw new ReaderError("corrupt", "archive central directory is malformed");
     }
@@ -5567,7 +5567,7 @@ async function readZipFile(file, wants, options = {}) {
       const nameLength = hv.getUint16(26, true);
       const extraLength = hv.getUint16(28, true);
       const localName = await readAt(handle, c.ref.localOffset + LOCAL_MIN, nameLength);
-      if (localName.length !== c.ref.rawName.length || localName.some((b, i) => b !== c.ref.rawName[i])) {
+      if (localName.length !== c.ref.rawName.length || localName.some((b, i2) => b !== c.ref.rawName[i2])) {
         throw new ReaderError("corrupt", `${c.path}: local and central names differ`);
       }
       const start = c.ref.localOffset + LOCAL_MIN + nameLength + extraLength;
@@ -5576,9 +5576,9 @@ async function readZipFile(file, wants, options = {}) {
       spans.push({ start: c.ref.localOffset, end, ref: c.ref });
     }
     const ordered = [...spans].sort((a, b) => a.start - b.start);
-    for (let i = 1; i < ordered.length; i++) {
-      const prev = ordered[i - 1];
-      const cur = ordered[i];
+    for (let i2 = 1; i2 < ordered.length; i2++) {
+      const prev = ordered[i2 - 1];
+      const cur = ordered[i2];
       if (prev && cur && cur.start < prev.end) throw new ReaderError("corrupt", "archive entries overlap");
     }
     const files = /* @__PURE__ */ new Map();
@@ -5624,24 +5624,24 @@ function uniqueKey(base, taken, max2 = 64) {
 var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 function toBase64(bytes) {
   let out = "";
-  let i = 0;
-  for (; i + 2 < bytes.length; i += 3) {
-    const n = bytes[i] << 16 | bytes[i + 1] << 8 | bytes[i + 2];
+  let i2 = 0;
+  for (; i2 + 2 < bytes.length; i2 += 3) {
+    const n = bytes[i2] << 16 | bytes[i2 + 1] << 8 | bytes[i2 + 2];
     out += B64[n >> 18 & 63] + B64[n >> 12 & 63] + B64[n >> 6 & 63] + B64[n & 63];
   }
-  const rest = bytes.length - i;
+  const rest = bytes.length - i2;
   if (rest === 1) {
-    const n = bytes[i] << 16;
+    const n = bytes[i2] << 16;
     out += `${B64[n >> 18 & 63]}${B64[n >> 12 & 63]}==`;
   } else if (rest === 2) {
-    const n = bytes[i] << 16 | bytes[i + 1] << 8;
+    const n = bytes[i2] << 16 | bytes[i2 + 1] << 8;
     out += `${B64[n >> 18 & 63]}${B64[n >> 12 & 63]}${B64[n >> 6 & 63]}=`;
   }
   return out;
 }
 function sniffPicture(bytes) {
-  const at = (i) => bytes[i] ?? -1;
-  if ([137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => at(i) === b)) return "image/png";
+  const at = (i2) => bytes[i2] ?? -1;
+  if ([137, 80, 78, 71, 13, 10, 26, 10].every((b, i2) => at(i2) === b)) return "image/png";
   if (at(0) === 255 && at(1) === 216 && at(2) === 255) return "image/jpeg";
   const ascii = (from, to) => String.fromCharCode(...bytes.subarray(from, to));
   if (bytes.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
@@ -5651,7 +5651,7 @@ function plainText(text) {
   return text.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").replace(/\p{Cf}/gu, "").replace(/ {2,}/g, " ").trim();
 }
 function listNames(names, max2 = 10) {
-  return names.slice(0, max2).join(", ") + (names.length > max2 ? ", \u2026" : "");
+  return names.slice(0, max2).join(", ") + (names.length > max2 ? ", …" : "");
 }
 
 // ../../orchestrator/node_modules/js-yaml/dist/js-yaml.mjs
@@ -6508,7 +6508,7 @@ function getLine(buffer, lineStart, lineEnd, position, maxLineLength) {
     lineEnd = position + maxHalfLength - tail.length;
   }
   return {
-    str: head + buffer.slice(lineStart, lineEnd).replace(/\t/g, "\u2192") + tail,
+    str: head + buffer.slice(lineStart, lineEnd).replace(/\t/g, "→") + tail,
     pos: position - lineStart + head.length
   };
 }
@@ -6535,10 +6535,10 @@ function makeSnippet(mark, options) {
   let result = "";
   const lineNoLength = Math.min(mark.line + opts.linesAfter, lineEnds.length).toString().length;
   const maxLineLength = opts.maxLength - (opts.indent + lineNoLength + 3);
-  for (let i = 1; i <= opts.linesBefore; i++) {
-    if (foundLineNo - i < 0) break;
-    const line2 = getLine(mark.buffer, lineStarts[foundLineNo - i], lineEnds[foundLineNo - i], mark.position - (lineStarts[foundLineNo] - lineStarts[foundLineNo - i]), maxLineLength);
-    result = `${" ".repeat(opts.indent)}${padStart((mark.line - i + 1).toString(), lineNoLength)} | ${line2.str}
+  for (let i2 = 1; i2 <= opts.linesBefore; i2++) {
+    if (foundLineNo - i2 < 0) break;
+    const line2 = getLine(mark.buffer, lineStarts[foundLineNo - i2], lineEnds[foundLineNo - i2], mark.position - (lineStarts[foundLineNo] - lineStarts[foundLineNo - i2]), maxLineLength);
+    result = `${" ".repeat(opts.indent)}${padStart((mark.line - i2 + 1).toString(), lineNoLength)} | ${line2.str}
 ${result}`;
   }
   const line = getLine(mark.buffer, lineStarts[foundLineNo], lineEnds[foundLineNo], mark.position, maxLineLength);
@@ -6546,10 +6546,10 @@ ${result}`;
 `;
   result += `${"-".repeat(opts.indent + lineNoLength + 3 + line.pos)}^
 `;
-  for (let i = 1; i <= opts.linesAfter; i++) {
-    if (foundLineNo + i >= lineEnds.length) break;
-    const line2 = getLine(mark.buffer, lineStarts[foundLineNo + i], lineEnds[foundLineNo + i], mark.position - (lineStarts[foundLineNo] - lineStarts[foundLineNo + i]), maxLineLength);
-    result += `${" ".repeat(opts.indent)}${padStart((mark.line + i + 1).toString(), lineNoLength)} | ${line2.str}
+  for (let i2 = 1; i2 <= opts.linesAfter; i2++) {
+    if (foundLineNo + i2 >= lineEnds.length) break;
+    const line2 = getLine(mark.buffer, lineStarts[foundLineNo + i2], lineEnds[foundLineNo + i2], mark.position - (lineStarts[foundLineNo] - lineStarts[foundLineNo + i2]), maxLineLength);
+    result += `${" ".repeat(opts.indent)}${padStart((mark.line + i2 + 1).toString(), lineNoLength)} | ${line2.str}
 `;
   }
   return result.replace(/\n$/, "");
@@ -6670,9 +6670,9 @@ function simpleEscapeSequence(c) {
     case 92:
       return "\\";
     case 78:
-      return "\x85";
+      return "";
     case 95:
-      return "\xA0";
+      return " ";
     case 76:
       return "\u2028";
     case 80:
@@ -6683,9 +6683,9 @@ function simpleEscapeSequence(c) {
 }
 var simpleEscapeCheck = new Array(256);
 var simpleEscapeMap = new Array(256);
-for (let i = 0; i < 256; i++) {
-  simpleEscapeCheck[i] = simpleEscapeSequence(i) ? 1 : 0;
-  simpleEscapeMap[i] = simpleEscapeSequence(i);
+for (let i2 = 0; i2 < 256; i2++) {
+  simpleEscapeCheck[i2] = simpleEscapeSequence(i2) ? 1 : 0;
+  simpleEscapeMap[i2] = simpleEscapeSequence(i2);
 }
 function charFromCodepoint(c) {
   if (c <= 65535) return String.fromCharCode(c);
@@ -8610,7 +8610,7 @@ function openbotToManifest(tree) {
     const avatarPath = agentPath(item.avatar, sourceKey, `${where}.avatar`);
     const filesPath = agentPath(item.files, sourceKey, `${where}.files`);
     if (item.skills !== void 0 && item.skills !== null && !Array.isArray(item.skills)) refuse(`${where}.skills`, "expected a list");
-    const skillPaths = (item.skills ?? []).map((p, i) => agentPath(p, sourceKey, `${where}.skills[${i}]`));
+    const skillPaths = (item.skills ?? []).map((p, i2) => agentPath(p, sourceKey, `${where}.skills[${i2}]`));
     if (name2.length > MAX2.displayName) warnings.push(`${owner}: the name is shortened to ${MAX2.displayName} characters.`);
     const description = normalizeNewlines(item.description).trim();
     if (description.length > MAX2.soul) refuse(`${where}.description`, `longer than ${MAX2.soul} characters`);
@@ -8697,7 +8697,7 @@ function decodeChannels(raw, keys, agents, warnings) {
     }
     const instructions = typeof item.instructions === "string" ? item.instructions.trim() : "";
     if (instructions) warnings.push(`${owner}: its instructions are not carried over, a Timon team holds none.`);
-    const routines = Array.isArray(item.routines) ? item.routines.map((r, i) => isObject3(r) && typeof r.name === "string" && r.name.trim() ? r.name.trim() : `#${i + 1}`) : [];
+    const routines = Array.isArray(item.routines) ? item.routines.map((r, i2) => isObject3(r) && typeof r.name === "string" && r.name.trim() ? r.name.trim() : `#${i2 + 1}`) : [];
     if (routines.length > 0) warnings.push(`${owner}: its routines are not imported (${listNames(routines.map((r) => clip3(r, MAX2.routineName)))}).`);
     const memories = Array.isArray(item.memories) ? item.memories.filter((m) => typeof m === "string" && m.trim()).length : 0;
     if (memories > 0) warnings.push(`${owner}: its ${memories} memories are not imported.`);
@@ -8816,7 +8816,7 @@ function yamlAgentsToManifest(tree) {
     agents.push(agent);
   }
   for (const [agent, names] of tasks) warnings.push(`Tasks of ${clip4(agent, MAX3.displayName)}, which is not an agent of ${path}, are not imported: ${listNames(names)}.`);
-  if (placeholders) warnings.push("Some texts hold placeholders filled in at run time ({topic}\u2026): they stay in the imported text as they are.");
+  if (placeholders) warnings.push("Some texts hold placeholders filled in at run time ({topic}…): they stay in the imported text as they are.");
   if (agents.length === 0) refuse2(`${path} holds no agent with a role, a goal or a backstory`);
   const manifest = { format: MANIFEST_FORMAT, version: MANIFEST_VERSION, source: { app: FILE_SOURCE_APP }, agents };
   return { manifest, warnings: warnings.map(plainText) };
@@ -8852,7 +8852,7 @@ function skippedWarnings(skipped) {
   return [...byReason].map(([reason, paths]) => `Left out of the archive, ${SKIP_WORDS[reason] ?? reason}: ${listNames(paths)}.`);
 }
 function capWarnings(warnings) {
-  const clipped = warnings.map((w) => w.length > WARNING_CHARS ? `${w.slice(0, WARNING_CHARS - 1)}\u2026` : w);
+  const clipped = warnings.map((w) => w.length > WARNING_CHARS ? `${w.slice(0, WARNING_CHARS - 1)}…` : w);
   if (clipped.length <= WARNINGS_MAX) return clipped;
   return [...clipped.slice(0, WARNINGS_MAX - 1), `${clipped.length - WARNINGS_MAX + 1} more warnings are not shown.`];
 }
@@ -9204,9 +9204,9 @@ function parseEnvNames(bytes) {
   const names = [];
   const seen = /* @__PURE__ */ new Set();
   let truncated = false;
-  let i = bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191 ? 3 : 0;
-  while (i < bytes.length) {
-    let j = i;
+  let i2 = bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191 ? 3 : 0;
+  while (i2 < bytes.length) {
+    let j = i2;
     while (isBlank(bytes[j])) j++;
     if (EXPORT.every((b, k) => bytes[j + k] === b) && isBlank(bytes[j + EXPORT.length])) {
       j += EXPORT.length;
@@ -9232,7 +9232,7 @@ function parseEnvNames(bytes) {
       }
     }
     while (j < bytes.length && bytes[j] !== 10) j++;
-    i = j + 1;
+    i2 = j + 1;
   }
   return { names, truncated };
 }
@@ -9329,7 +9329,7 @@ function textOf(bytes) {
 }
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var str3 = (value) => typeof value === "string" && value.trim() ? value.trim() : null;
-var clip5 = (text, max2) => text.length > max2 ? `${text.slice(0, max2 - 1)}\u2026` : text;
+var clip5 = (text, max2) => text.length > max2 ? `${text.slice(0, max2 - 1)}…` : text;
 function soulText(raw) {
   const text = raw.replace(/<!--[\s\S]*?(-->|$)/g, "").trim();
   if (!text) return null;
@@ -9337,7 +9337,7 @@ function soulText(raw) {
   return meaningful ? text : null;
 }
 function memoryEntries(raw) {
-  return raw.split("\xA7").map((entry) => entry.trim()).filter((entry) => entry !== "");
+  return raw.split("§").map((entry) => entry.trim()).filter((entry) => entry !== "");
 }
 function bundledNames(text) {
   const names = /* @__PURE__ */ new Set();
@@ -9634,7 +9634,7 @@ function agentOf2(profile, key, warnings) {
   const left = tree.skipped.filter((s) => REPORTED.has(s.reason) && !s.path.startsWith("skills/"));
   if (left.length > 0) {
     const listed = left.slice(0, 10).map((s) => `${s.path} (${s.reason})`).join(", ");
-    warn(`left out: ${listed}${left.length > 10 ? ", \u2026" : ""}.`);
+    warn(`left out: ${listed}${left.length > 10 ? ", …" : ""}.`);
   }
   let soul = null;
   const soulBytes = tree.files.get("SOUL.md");
@@ -9798,7 +9798,7 @@ function publicUrl(raw) {
   url.hash = "";
   return { url: url.href, stripped };
 }
-var clip6 = (text, max2) => text.length > max2 ? `${text.slice(0, max2 - 1)}\u2026` : text;
+var clip6 = (text, max2) => text.length > max2 ? `${text.slice(0, max2 - 1)}…` : text;
 function stamp(date3) {
   const p = (n) => String(n).padStart(2, "0");
   return `${date3.getFullYear()}${p(date3.getMonth() + 1)}${p(date3.getDate())}-${p(date3.getHours())}${p(date3.getMinutes())}${p(date3.getSeconds())}`;
@@ -10037,7 +10037,7 @@ async function buildExport(ctx, request, now = /* @__PURE__ */ new Date()) {
 }
 var PACK_INCLUDE_DEFAULTS = { memories: false, identityDocs: false, secretNames: false, roles: true, pipelines: true };
 async function rolesOf(ctx, collected, warn) {
-  const keyOf3 = new Map(collected.agents.map((a, i) => [a.name.toLowerCase(), collected.draft.agents[i].key]));
+  const keyOf3 = new Map(collected.agents.map((a, i2) => [a.name.toLowerCase(), collected.draft.agents[i2].key]));
   const roles = {};
   for (const slug of new Set(collected.agents.flatMap((a) => a.project ? [a.project] : []))) {
     try {
@@ -10053,9 +10053,9 @@ async function rolesOf(ctx, collected, warn) {
   return roles;
 }
 async function pipelinesOf(ctx, collected, text, warn) {
-  const ids = new Set((await createInstallations(ctx.storage.kv).list(ctx.user()?.id ?? null)).flatMap((i) => i.pipelines ?? []));
+  const ids = new Set((await createInstallations(ctx.storage.kv).list(ctx.user()?.id ?? null)).flatMap((i2) => i2.pipelines ?? []));
   if (ids.size === 0) return [];
-  const keyOf3 = new Map(collected.agents.map((a, i) => [a.name.toLowerCase(), collected.draft.agents[i].key]));
+  const keyOf3 = new Map(collected.agents.map((a, i2) => [a.name.toLowerCase(), collected.draft.agents[i2].key]));
   const out = [];
   try {
     for (const p of await ctx.pipelines.list()) {
@@ -10132,8 +10132,8 @@ async function packFiles(ctx, request, defaults, now) {
   };
   const { manifest, text } = finish(collected);
   const groupOf = new Map((manifest.groups ?? []).flatMap((g) => g.members.map((m) => [m, g.name])));
-  const agents = manifest.agents.map((a, i) => ({
-    name: collected.agents[i].name,
+  const agents = manifest.agents.map((a, i2) => ({
+    name: collected.agents[i2].name,
     key: a.key,
     carries: {
       instructions: Boolean(a.instructions?.trim()),
@@ -10146,7 +10146,7 @@ async function packFiles(ctx, request, defaults, now) {
       avatar: Boolean(a.avatar),
       team: groupOf.get(a.key) ?? null
     },
-    leftOut: collected.agents[i].leftOut
+    leftOut: collected.agents[i2].leftOut
   }));
   const description = card.description?.trim() || null;
   const author = card.author?.trim() || null;
@@ -10173,7 +10173,7 @@ async function packFiles(ctx, request, defaults, now) {
     "package.json": strToU8(`${JSON.stringify(packageJson, null, 2)}
 `),
     // The README is shared: it names the agents as the document does, not as they are named here.
-    "README.md": strToU8(readme(packCard, agents.map((a, i) => ({ ...a, name: manifest.agents[i].displayName })))),
+    "README.md": strToU8(readme(packCard, agents.map((a, i2) => ({ ...a, name: manifest.agents[i2].displayName })))),
     [PACK_TEAM_FILE]: strToU8(text)
   };
   return {
@@ -10200,7 +10200,7 @@ async function buildPackExport(ctx, request, defaults = PACK_INCLUDE_DEFAULTS, n
 }
 
 // skills/timon-export/SKILL.md
-var SKILL_default = '---\nname: timon-export\ndescription: Export your agents (Hermes profiles, Grok Bot Bots and groups, agents kept as plain files, or yourself) into a zip that Timon imports. Use when the user asks to export their agents for Timon, to move their agents to Timon, or to make a Timon agent archive.\n---\n\n# Export agents for Timon\n\nYou are about to pack the user\'s agents into **one `.zip` file** that Timon\nreads in **Import agents \u203A Grok Bot, Hermes or another agent**. The archive\nholds a single JSON file, `timon-agent-import.json`, in the exact format\ndescribed below. Timon shows the user a preview of everything before it\nwrites anything.\n\n## Rules that never bend\n\n- **No secret value, ever.** API keys, tokens, passwords, cookies, session\n  ids, private URLs with credentials: never copy their value anywhere in the\n  archive, not even in a warning. A secret travels by its **name** only\n  (`OPENAI_API_KEY`, `Authorization`), in a `secretNames` list.\n- **Read, do not change.** You only read the user\'s agents. Do not edit,\n  move or delete anything of theirs, and do not run their scripts.\n- **Ask before you pack.** List what you found and let the user choose.\n- **The format is strict.** Every object accepts only the fields listed here.\n  An unknown field, a wrong type or a value past its limit makes Timon refuse\n  the whole archive. Leave a field out rather than guess.\n\n## Step 1 \u2014 Find the agents\n\n### In Hermes\n\n1. Find the **standard folder**: `~/.hermes` on Linux and macOS,\n   `%LOCALAPPDATA%\\hermes` on Windows (then `%USERPROFILE%\\.hermes` if that\n   one does not exist).\n2. Find the **active folder**, the profile you run in: the folder named by\n   the `HERMES_HOME` environment variable when it is set, otherwise the\n   standard folder. Hermes started on a named profile (`hermes -p work`) sets\n   `HERMES_HOME` to that profile\'s folder, not to the root.\n3. Find the **root**, the folder that holds every profile, as Hermes does:\n   - no `HERMES_HOME`, or a `HERMES_HOME` inside the standard folder\n     (`~/.hermes/profiles/work`): the standard folder;\n   - otherwise, a `HERMES_HOME` of the form `<folder>/profiles/<name>`:\n     `<folder>`;\n   - otherwise: `HERMES_HOME` itself.\n4. Each profile is one agent. The root itself is the profile `default`; each\n   folder `<root>/profiles/<name>` is the profile `<name>`. Skip the names\n   found in `<root>/profiles/.deleted`. Name a profile by **its folder**,\n   never by the folder you run in: when the active folder is\n   `<root>/profiles/work`, you are `work`, not `default`. List every profile\n   of the root, and say which one is active.\n5. Per profile, read only these files (paths relative to the profile folder):\n   - `SOUL.md`: the identity. Drop its HTML comments (`<!-- \u2026 -->`); if only\n     headings are left, it is empty.\n   - `memories/USER.md` and `memories/MEMORY.md`: entries separated by `\xA7`.\n     Each non-empty entry is one memory: `preference` for `USER.md`,\n     `decision` for `MEMORY.md`.\n   - `skills/<name>/SKILL.md` and `skills/<category>/<name>/SKILL.md`: one\n     skill each. Skip hidden folders and the skills named in\n     `skills/.bundled_manifest` (one `name:hash` per line, shipped with Hermes).\n   - `cron/jobs.json`: the scheduled jobs (a list, or `{ "jobs": [...] }`).\n   - `config.yaml`: `model` (a string, or `{ provider, default }` \u2192\n     `provider/default`), `timezone`, and `mcp_servers`.\n   - `.env`: the variable **names** only, never the values.\n   - Whether `state.db` or `sessions/` exists: that is a history, which Timon\n     does not import (`hints.hasHistory: true`).\n\n### In Grok Bot\n\n1. List the Bots and the groups you can see: for each Bot its name, title,\n   description (its job), its instructions, the skills it uses, its routines\n   (instruction, when to run, time zone, paused or active), what it remembers,\n   and its picture if you can read it. For each group: its name and members.\n2. If you can only see yourself, export yourself, and tell the user to ask\n   each other Bot the same thing. Timon imports several archives one after\n   the other.\n3. A routine started by an event (Slack, email, GitHub, a webhook\u2026) cannot be\n   carried: name it in `warnings`.\n\n### In any other agent tool\n\nExport yourself: your name, your role or title, your identity and\ninstructions, what you remember about the user, your text skills, your\nscheduled tasks and your MCP servers.\n\n### In a tool that keeps its agents as files\n\nSome tools keep each agent as a plain file, which Timon reads as it is:\n\n- **Markdown agent files**: one `.md` file per agent, starting with a YAML\n  header that holds at least `name` and `description`, the agent\'s\n  instructions below it.\n- **Agent definitions in YAML**: an `agents.yaml` (or `agents.yml`) whose\n  top-level entries each have a `role`, a `goal` or a `backstory`, often with\n  a `tasks.yaml` beside it.\n\nIf your tool keeps its agents this way, find the files it really uses, where\nit reads them: usually a folder named `agents` inside a hidden folder of the\nproject you work in (`<project>/.<tool>/agents/`) and of the user\'s home\nfolder (`~/.<tool>/agents/`); for an `agents.yaml`, the project\'s\nconfiguration folder. Read nothing else. A `SKILL.md` is a skill, not an\nagent: leave it out.\n\nThese files need no manifest and no conversion: Step 5 zips them as they\nare, next to the manifest\'s zip. Everything else this skill asks (yourself,\nyour memories, your routines) still goes through the manifest.\n\n## Step 2 \u2014 Ask which agents to export\n\nShow the user the list (name and one line each) and ask which ones to export:\nall of them, or some. Export only what they chose. For agent files, show each\nfile with its path, so the user knows which one it is.\n\n## Step 3 \u2014 Write the manifest\n\nOne JSON object, UTF-8, at most **10 MiB**. Its top level:\n\n| Field | Value |\n|---|---|\n| `format` | always `"timon-agent-import"` |\n| `version` | always `1` |\n| `source` | `{ "app": "<app>", "exportedAt": "<now, ISO 8601 with offset>" }`. `app` is `"hermes"` for Hermes, `"grok-bot"` for Grok Bot, otherwise a short lowercase name of your tool (`a-z`, `0-9`, `-`). Timon names the agents `<app>.<key>`. |\n| `agents` | 1 to 100 agents (below). |\n| `groups` | optional, up to 100 groups (below). |\n| `warnings` | optional, up to 200 sentences of at most 500 characters: what you could not carry, in plain words. |\n\n### An agent\n\n| Field | Required | Value |\n|---|---|---|\n| `key` | yes | lowercase `a-z`, `0-9` and `-`, 1 to 64 characters, starting and ending with a letter or digit. Unique in the manifest. |\n| `displayName` | yes | 1 to 100 characters. |\n| `sourceRef` | yes | the agent\'s stable id at the source, unique, at most 300 characters. Always the same for the same agent: Timon updates the agent it already imported instead of creating a copy. |\n| `title` | no | at most 120 characters. |\n| `soul` | no | who the agent is (becomes its `SOUL.md`), at most 200,000 characters. |\n| `instructions` | no | its working instructions (its system prompt), at most 200,000 characters. |\n| `directives` | no | extra directives, at most 20,000 characters. |\n| `docs` | no | up to 32 documents `{ "name", "content" }`: `name` ends in `.md` (letters, digits, `_`, `.`, `-`, at most 99 characters, not `system-prompt.md`), `content` 1 to 200,000 characters. Names are unique. |\n| `memories` | no | up to 256 `{ "text", "kind" }`: `text` 1 to 4,000 characters, `kind` one of `preference`, `decision`, `pitfall`. |\n| `skills` | no | up to 200 `{ "id", "content" }` (below). |\n| `routines` | no | up to 64 routines (below). |\n| `mcpServers` | no | up to 64 servers (below). |\n| `avatar` | no | `{ "mime", "dataBase64" }`: `mime` one of `image/png`, `image/jpeg`, `image/webp`, `image/gif`; the picture in standard base64 (no `data:` prefix, no line breaks), at most 2 MiB once decoded. |\n| `hints` | no | `{ "model", "deliveries", "secretNames", "hasHistory" }`, all optional: `model` at most 200 characters; `deliveries` up to 32 platform names (`telegram`, `discord`\u2026); `secretNames` up to 64 names of the secrets the agent used; `hasHistory` `true` when there is a conversation history. |\n\nA **skill** is `{ "id", "content" }` and, when the skill folder holds more\nthan its `SKILL.md`, `"companionFiles"` (their relative paths, up to 200) and\n`"hasCode": true` when one of them is a script. `id` is lowercase `a-z`,\n`0-9`, `.`, `_`, `-`, 1 to 100 characters (the folder name, lowercased);\n`content` is the whole `SKILL.md` text, at most 1 MiB. Timon imports\ntext-only skills and lists the others.\n\nA **routine** is `{ "name", "instruction", "schedule", "timezone",\n"enabledInSource" }`: `name` 1 to 80 characters, `instruction` (what the agent\nis asked to do) 1 to 100,000 characters, `timezone` an IANA zone such as\n`Europe/Paris` or `null`, `enabledInSource` `true` when it is active at the\nsource. Leave out a job that runs a script instead of asking the agent. The\n`schedule` is exactly one of:\n\n| `schedule` | Meaning |\n|---|---|\n| `{ "kind": "cron", "expression": "0 9 * * 1-5" }` | a 5-field cron expression |\n| `{ "kind": "interval", "minutes": 120 }` | every N minutes, 1 to 527,040 |\n| `{ "kind": "hourly", "minute": 15 }` | every hour at that minute (`minute` optional, 0\u201359) |\n| `{ "kind": "daily", "time": "08:00" }` | every day, `HH:MM` 24-hour |\n| `{ "kind": "weekdays", "time": "08:00" }` | Monday to Friday |\n| `{ "kind": "weekly", "days": ["mon", "thu"], "time": "18:30" }` | 1 to 7 days: `sun`\u2026`sat`, full names, or 0\u20137 (0 and 7 are Sunday) |\n| `{ "kind": "monthly", "day": 1, "time": "09:00" }` | day 1 to 31 of each month |\n| `{ "kind": "once", "at": "2026-12-24T18:00:00+01:00" }` | one run, ISO 8601 with offset (shown, not scheduled) |\n\nAn **MCP server** is `{ "name", "transport", \u2026 }`: `name` 1 to 100\ncharacters, `transport` `"http"` or `"stdio"`. An `http` server has `url`\n(at most 2,048 characters) **without** user name, password, or any query\nparameter or path segment that holds a secret. A `stdio` server has\n`command` and `args` with every secret value replaced by `<redacted>`. In\nboth, `secretNames` lists the names of the headers and environment variables\nit needs. Leave out a server that is turned off.\n\n### A group\n\n`{ "key", "name", "members", "color" }`: `key` like an agent key, `name` 1 to\n160 characters, `members` the `key`s of agents **in this manifest** (up to\n100), `color` optional. Timon makes each group a team. A group\'s lead, own\ninstructions, routines and memories have no place there: say so in\n`warnings`.\n\n### How each source fills it\n\n| | Hermes | Grok Bot |\n|---|---|---|\n| `source.app` | `hermes` | `grok-bot` |\n| `key` | the profile name, lowercased, every run of other characters turned into `-` (`default` stays `default`) | the Bot\'s name, the same way |\n| `displayName` | `Hermes` for `default`, the profile name otherwise | the Bot\'s name |\n| `sourceRef` | `profile:<profile name>`, the name its folder gives it in step 1 (`default` only for the root) | `grok-bot:<the Bot\'s id, or its key>` |\n| `soul` | `SOUL.md` without comments | name, title and description |\n| `memories` | `USER.md` \u2192 `preference`, `MEMORY.md` \u2192 `decision` | what it remembers \u2192 `preference` |\n| `routines` | `cron/jobs.json`: `prompt` \u2192 `instruction`; `schedule` `{kind: cron, expr}` \u2192 `cron`, `{kind: interval, minutes}` \u2192 `interval`; `enabled` and `state` \u2192 `enabledInSource`; the `timezone` of `config.yaml` | its routines, their time zone, active or paused |\n| `mcpServers` | `mcp_servers` of `config.yaml` | the apps it uses, when they are MCP servers |\n| `hints.secretNames` | the names in `.env` | the names of the secrets it uses |\n\n## Step 4 \u2014 Check it\n\nBefore you pack, check every rule above: no unknown field, every required\nfield present, the limits respected, keys and `sourceRef`s unique, every\ngroup member a key of the manifest. Search the whole JSON one last time for a\nsecret value: there must be none. If the file is over 10 MiB, drop the\npictures first.\n\n## Step 5 \u2014 Make the zip\n\nName it `timon-agents-<app>-<YYYY-MM-DD>.zip` (`timon-agents-hermes-2026-11-03.zip`),\nwith `-2`, `-3`\u2026 when that name is taken. `timon-agent-import.json` sits at\nthe **root** of the zip, not in a folder.\n\nPut it in the user\'s Downloads folder: `~/Downloads` on macOS, Windows\n(`%USERPROFILE%\\Downloads`) and Linux (or the folder `xdg-user-dir DOWNLOAD`\nprints). Write it as `<name>.zip.part` first, then rename it to `<name>.zip`,\nso that Timon never sees a half-written file. With Python:\n\n```python\nimport os, zipfile\ntarget = os.path.join(downloads, name)   # downloads and name chosen above\nwith zipfile.ZipFile(target + ".part", "w", zipfile.ZIP_DEFLATED) as zf:\n    zf.writestr("timon-agent-import.json", manifest_json)   # the text, UTF-8\nos.replace(target + ".part", target)\n```\n\n**You work on a computer that is not the user\'s** (Grok Bot\'s cloud computer,\na remote server): make the zip there, then attach it to the conversation so\nthe user downloads it.\n\n### The agent files\n\nWhen the user chose agent files (step 1), make a second zip next to the\nfirst, `timon-agent-files-<YYYY-MM-DD>.zip`, the same way (`.zip.part`,\nthen renamed). Put each chosen file in it as it is, under its path relative\nto the folder you found it in (`agents/reviewer.md`); keep an `agents.yaml`\nand its `tasks.yaml` side by side. Convert nothing: Timon reads these files\nitself. Markdown files and YAML definitions go in two separate zips\n(`timon-agent-files-yaml-<YYYY-MM-DD>.zip` for the YAML ones): Timon reads\none kind per zip.\n\nRead each file for secrets before you add it: a header or an entry can hold\na secret value (an MCP server\'s `env` or `headers`, a field such as\n`api_key` or `token`). Never copy a value: write that file with each value\nreplaced by `<redacted>`, and keep its name for step 6. A file without a\nsecret goes in byte for byte.\n\n## Step 6 \u2014 Tell the user\n\nSay where the zip is, how many agents it holds, and what you left out. Then:\nin Timon, **Import agents**, the card **Grok Bot, Hermes or another agent**,\npick the zip, check the preview, then import. From a terminal:\n`timon agent import <the zip>`. The secrets have to be entered again in Timon:\nlist their names.\n\nFor the agent files\' zip: the card **Agent files (Markdown)** or **Agent\ndefinitions (YAML)**, **Choose a .zip file**, then the same preview. The user\nmay also skip that zip: **Choose a folder** on the same card, and pick the\nfolder the files are in (tell them which one).\n\n## Example manifest\n\nA complete, valid manifest (a Grok Bot export of two Bots and their group):\n\n<!-- timon-export:example -->\n```json\n{\n  "format": "timon-agent-import",\n  "version": 1,\n  "source": { "app": "grok-bot", "exportedAt": "2026-11-03T18:30:00+01:00" },\n  "agents": [\n    {\n      "key": "ada",\n      "displayName": "Ada",\n      "title": "Daily tech scout",\n      "sourceRef": "grok-bot:ada",\n      "soul": "Ada scouts new developer tools and explains them in plain words.",\n      "instructions": "Each weekday, read the bookmarks, pick one tool worth a demo and draft a short note about it. Ask before sending anything.",\n      "docs": [{ "name": "STYLE.md", "content": "Short sentences. One example per idea." }],\n      "memories": [\n        { "text": "The user reads the morning note on the phone.", "kind": "preference" },\n        { "text": "Notes go to the #tech channel, never to customers.", "kind": "decision" }\n      ],\n      "skills": [\n        {\n          "id": "weekly-digest",\n          "content": "---\\nname: weekly-digest\\ndescription: Sum up the week\'s notes in five lines.\\n---\\n\\nRead this week\'s notes and write five lines, one per day.\\n"\n        }\n      ],\n      "routines": [\n        {\n          "name": "Morning note",\n          "instruction": "Pick one tool from the bookmarks and draft the morning note.",\n          "schedule": { "kind": "weekdays", "time": "08:00" },\n          "timezone": "Europe/Paris",\n          "enabledInSource": true\n        },\n        {\n          "name": "Inbox sweep",\n          "instruction": "List the unread mentions and suggest a reply for each.",\n          "schedule": { "kind": "interval", "minutes": 120 },\n          "timezone": null,\n          "enabledInSource": false\n        }\n      ],\n      "mcpServers": [\n        { "name": "notes", "transport": "http", "url": "https://mcp.example.com/notes", "secretNames": ["Authorization"] }\n      ],\n      "avatar": {\n        "mime": "image/png",\n        "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="\n      },\n      "hints": { "model": "grok-4", "deliveries": ["slack"], "secretNames": ["GITHUB_TOKEN"] }\n    },\n    {\n      "key": "max",\n      "displayName": "Max",\n      "sourceRef": "grok-bot:max",\n      "soul": "Max reviews the drafts before they go out.",\n      "routines": [\n        {\n          "name": "Friday review",\n          "instruction": "Review the drafts of the week and list what to fix.",\n          "schedule": { "kind": "weekly", "days": ["fri"], "time": "16:00" },\n          "timezone": "Europe/Paris",\n          "enabledInSource": true\n        }\n      ]\n    }\n  ],\n  "groups": [{ "key": "newsroom", "name": "Newsroom", "members": ["ada", "max"] }],\n  "warnings": ["Max: the routine \\"New mention\\" starts on a Slack message and was not exported."]\n}\n```\n';
+var SKILL_default = '---\nname: timon-export\ndescription: Export your agents (Hermes profiles, Grok Bot Bots and groups, agents kept as plain files, or yourself) into a zip that Timon imports. Use when the user asks to export their agents for Timon, to move their agents to Timon, or to make a Timon agent archive.\n---\n\n# Export agents for Timon\n\nYou are about to pack the user\'s agents into **one `.zip` file** that Timon\nreads in **Import agents › Grok Bot, Hermes or another agent**. The archive\nholds a single JSON file, `timon-agent-import.json`, in the exact format\ndescribed below. Timon shows the user a preview of everything before it\nwrites anything.\n\n## Rules that never bend\n\n- **No secret value, ever.** API keys, tokens, passwords, cookies, session\n  ids, private URLs with credentials: never copy their value anywhere in the\n  archive, not even in a warning. A secret travels by its **name** only\n  (`OPENAI_API_KEY`, `Authorization`), in a `secretNames` list.\n- **Read, do not change.** You only read the user\'s agents. Do not edit,\n  move or delete anything of theirs, and do not run their scripts.\n- **Ask before you pack.** List what you found and let the user choose.\n- **The format is strict.** Every object accepts only the fields listed here.\n  An unknown field, a wrong type or a value past its limit makes Timon refuse\n  the whole archive. Leave a field out rather than guess.\n\n## Step 1 — Find the agents\n\n### In Hermes\n\n1. Find the **standard folder**: `~/.hermes` on Linux and macOS,\n   `%LOCALAPPDATA%\\hermes` on Windows (then `%USERPROFILE%\\.hermes` if that\n   one does not exist).\n2. Find the **active folder**, the profile you run in: the folder named by\n   the `HERMES_HOME` environment variable when it is set, otherwise the\n   standard folder. Hermes started on a named profile (`hermes -p work`) sets\n   `HERMES_HOME` to that profile\'s folder, not to the root.\n3. Find the **root**, the folder that holds every profile, as Hermes does:\n   - no `HERMES_HOME`, or a `HERMES_HOME` inside the standard folder\n     (`~/.hermes/profiles/work`): the standard folder;\n   - otherwise, a `HERMES_HOME` of the form `<folder>/profiles/<name>`:\n     `<folder>`;\n   - otherwise: `HERMES_HOME` itself.\n4. Each profile is one agent. The root itself is the profile `default`; each\n   folder `<root>/profiles/<name>` is the profile `<name>`. Skip the names\n   found in `<root>/profiles/.deleted`. Name a profile by **its folder**,\n   never by the folder you run in: when the active folder is\n   `<root>/profiles/work`, you are `work`, not `default`. List every profile\n   of the root, and say which one is active.\n5. Per profile, read only these files (paths relative to the profile folder):\n   - `SOUL.md`: the identity. Drop its HTML comments (`<!-- … -->`); if only\n     headings are left, it is empty.\n   - `memories/USER.md` and `memories/MEMORY.md`: entries separated by `§`.\n     Each non-empty entry is one memory: `preference` for `USER.md`,\n     `decision` for `MEMORY.md`.\n   - `skills/<name>/SKILL.md` and `skills/<category>/<name>/SKILL.md`: one\n     skill each. Skip hidden folders and the skills named in\n     `skills/.bundled_manifest` (one `name:hash` per line, shipped with Hermes).\n   - `cron/jobs.json`: the scheduled jobs (a list, or `{ "jobs": [...] }`).\n   - `config.yaml`: `model` (a string, or `{ provider, default }` →\n     `provider/default`), `timezone`, and `mcp_servers`.\n   - `.env`: the variable **names** only, never the values.\n   - Whether `state.db` or `sessions/` exists: that is a history, which Timon\n     does not import (`hints.hasHistory: true`).\n\n### In Grok Bot\n\n1. List the Bots and the groups you can see: for each Bot its name, title,\n   description (its job), its instructions, the skills it uses, its routines\n   (instruction, when to run, time zone, paused or active), what it remembers,\n   and its picture if you can read it. For each group: its name and members.\n2. If you can only see yourself, export yourself, and tell the user to ask\n   each other Bot the same thing. Timon imports several archives one after\n   the other.\n3. A routine started by an event (Slack, email, GitHub, a webhook…) cannot be\n   carried: name it in `warnings`.\n\n### In any other agent tool\n\nExport yourself: your name, your role or title, your identity and\ninstructions, what you remember about the user, your text skills, your\nscheduled tasks and your MCP servers.\n\n### In a tool that keeps its agents as files\n\nSome tools keep each agent as a plain file, which Timon reads as it is:\n\n- **Markdown agent files**: one `.md` file per agent, starting with a YAML\n  header that holds at least `name` and `description`, the agent\'s\n  instructions below it.\n- **Agent definitions in YAML**: an `agents.yaml` (or `agents.yml`) whose\n  top-level entries each have a `role`, a `goal` or a `backstory`, often with\n  a `tasks.yaml` beside it.\n\nIf your tool keeps its agents this way, find the files it really uses, where\nit reads them: usually a folder named `agents` inside a hidden folder of the\nproject you work in (`<project>/.<tool>/agents/`) and of the user\'s home\nfolder (`~/.<tool>/agents/`); for an `agents.yaml`, the project\'s\nconfiguration folder. Read nothing else. A `SKILL.md` is a skill, not an\nagent: leave it out.\n\nThese files need no manifest and no conversion: Step 5 zips them as they\nare, next to the manifest\'s zip. Everything else this skill asks (yourself,\nyour memories, your routines) still goes through the manifest.\n\n## Step 2 — Ask which agents to export\n\nShow the user the list (name and one line each) and ask which ones to export:\nall of them, or some. Export only what they chose. For agent files, show each\nfile with its path, so the user knows which one it is.\n\n## Step 3 — Write the manifest\n\nOne JSON object, UTF-8, at most **10 MiB**. Its top level:\n\n| Field | Value |\n|---|---|\n| `format` | always `"timon-agent-import"` |\n| `version` | always `1` |\n| `source` | `{ "app": "<app>", "exportedAt": "<now, ISO 8601 with offset>" }`. `app` is `"hermes"` for Hermes, `"grok-bot"` for Grok Bot, otherwise a short lowercase name of your tool (`a-z`, `0-9`, `-`). Timon names the agents `<app>.<key>`. |\n| `agents` | 1 to 100 agents (below). |\n| `groups` | optional, up to 100 groups (below). |\n| `warnings` | optional, up to 200 sentences of at most 500 characters: what you could not carry, in plain words. |\n\n### An agent\n\n| Field | Required | Value |\n|---|---|---|\n| `key` | yes | lowercase `a-z`, `0-9` and `-`, 1 to 64 characters, starting and ending with a letter or digit. Unique in the manifest. |\n| `displayName` | yes | 1 to 100 characters. |\n| `sourceRef` | yes | the agent\'s stable id at the source, unique, at most 300 characters. Always the same for the same agent: Timon updates the agent it already imported instead of creating a copy. |\n| `title` | no | at most 120 characters. |\n| `soul` | no | who the agent is (becomes its `SOUL.md`), at most 200,000 characters. |\n| `instructions` | no | its working instructions (its system prompt), at most 200,000 characters. |\n| `directives` | no | extra directives, at most 20,000 characters. |\n| `docs` | no | up to 32 documents `{ "name", "content" }`: `name` ends in `.md` (letters, digits, `_`, `.`, `-`, at most 99 characters, not `system-prompt.md`), `content` 1 to 200,000 characters. Names are unique. |\n| `memories` | no | up to 256 `{ "text", "kind" }`: `text` 1 to 4,000 characters, `kind` one of `preference`, `decision`, `pitfall`. |\n| `skills` | no | up to 200 `{ "id", "content" }` (below). |\n| `routines` | no | up to 64 routines (below). |\n| `mcpServers` | no | up to 64 servers (below). |\n| `avatar` | no | `{ "mime", "dataBase64" }`: `mime` one of `image/png`, `image/jpeg`, `image/webp`, `image/gif`; the picture in standard base64 (no `data:` prefix, no line breaks), at most 2 MiB once decoded. |\n| `hints` | no | `{ "model", "deliveries", "secretNames", "hasHistory" }`, all optional: `model` at most 200 characters; `deliveries` up to 32 platform names (`telegram`, `discord`…); `secretNames` up to 64 names of the secrets the agent used; `hasHistory` `true` when there is a conversation history. |\n\nA **skill** is `{ "id", "content" }` and, when the skill folder holds more\nthan its `SKILL.md`, `"companionFiles"` (their relative paths, up to 200) and\n`"hasCode": true` when one of them is a script. `id` is lowercase `a-z`,\n`0-9`, `.`, `_`, `-`, 1 to 100 characters (the folder name, lowercased);\n`content` is the whole `SKILL.md` text, at most 1 MiB. Timon imports\ntext-only skills and lists the others.\n\nA **routine** is `{ "name", "instruction", "schedule", "timezone",\n"enabledInSource" }`: `name` 1 to 80 characters, `instruction` (what the agent\nis asked to do) 1 to 100,000 characters, `timezone` an IANA zone such as\n`Europe/Paris` or `null`, `enabledInSource` `true` when it is active at the\nsource. Leave out a job that runs a script instead of asking the agent. The\n`schedule` is exactly one of:\n\n| `schedule` | Meaning |\n|---|---|\n| `{ "kind": "cron", "expression": "0 9 * * 1-5" }` | a 5-field cron expression |\n| `{ "kind": "interval", "minutes": 120 }` | every N minutes, 1 to 527,040 |\n| `{ "kind": "hourly", "minute": 15 }` | every hour at that minute (`minute` optional, 0–59) |\n| `{ "kind": "daily", "time": "08:00" }` | every day, `HH:MM` 24-hour |\n| `{ "kind": "weekdays", "time": "08:00" }` | Monday to Friday |\n| `{ "kind": "weekly", "days": ["mon", "thu"], "time": "18:30" }` | 1 to 7 days: `sun`…`sat`, full names, or 0–7 (0 and 7 are Sunday) |\n| `{ "kind": "monthly", "day": 1, "time": "09:00" }` | day 1 to 31 of each month |\n| `{ "kind": "once", "at": "2026-12-24T18:00:00+01:00" }` | one run, ISO 8601 with offset (shown, not scheduled) |\n\nAn **MCP server** is `{ "name", "transport", … }`: `name` 1 to 100\ncharacters, `transport` `"http"` or `"stdio"`. An `http` server has `url`\n(at most 2,048 characters) **without** user name, password, or any query\nparameter or path segment that holds a secret. A `stdio` server has\n`command` and `args` with every secret value replaced by `<redacted>`. In\nboth, `secretNames` lists the names of the headers and environment variables\nit needs. Leave out a server that is turned off.\n\n### A group\n\n`{ "key", "name", "members", "color" }`: `key` like an agent key, `name` 1 to\n160 characters, `members` the `key`s of agents **in this manifest** (up to\n100), `color` optional. Timon makes each group a team. A group\'s lead, own\ninstructions, routines and memories have no place there: say so in\n`warnings`.\n\n### How each source fills it\n\n| | Hermes | Grok Bot |\n|---|---|---|\n| `source.app` | `hermes` | `grok-bot` |\n| `key` | the profile name, lowercased, every run of other characters turned into `-` (`default` stays `default`) | the Bot\'s name, the same way |\n| `displayName` | `Hermes` for `default`, the profile name otherwise | the Bot\'s name |\n| `sourceRef` | `profile:<profile name>`, the name its folder gives it in step 1 (`default` only for the root) | `grok-bot:<the Bot\'s id, or its key>` |\n| `soul` | `SOUL.md` without comments | name, title and description |\n| `memories` | `USER.md` → `preference`, `MEMORY.md` → `decision` | what it remembers → `preference` |\n| `routines` | `cron/jobs.json`: `prompt` → `instruction`; `schedule` `{kind: cron, expr}` → `cron`, `{kind: interval, minutes}` → `interval`; `enabled` and `state` → `enabledInSource`; the `timezone` of `config.yaml` | its routines, their time zone, active or paused |\n| `mcpServers` | `mcp_servers` of `config.yaml` | the apps it uses, when they are MCP servers |\n| `hints.secretNames` | the names in `.env` | the names of the secrets it uses |\n\n## Step 4 — Check it\n\nBefore you pack, check every rule above: no unknown field, every required\nfield present, the limits respected, keys and `sourceRef`s unique, every\ngroup member a key of the manifest. Search the whole JSON one last time for a\nsecret value: there must be none. If the file is over 10 MiB, drop the\npictures first.\n\n## Step 5 — Make the zip\n\nName it `timon-agents-<app>-<YYYY-MM-DD>.zip` (`timon-agents-hermes-2026-11-03.zip`),\nwith `-2`, `-3`… when that name is taken. `timon-agent-import.json` sits at\nthe **root** of the zip, not in a folder.\n\nPut it in the user\'s Downloads folder: `~/Downloads` on macOS, Windows\n(`%USERPROFILE%\\Downloads`) and Linux (or the folder `xdg-user-dir DOWNLOAD`\nprints). Write it as `<name>.zip.part` first, then rename it to `<name>.zip`,\nso that Timon never sees a half-written file. With Python:\n\n```python\nimport os, zipfile\ntarget = os.path.join(downloads, name)   # downloads and name chosen above\nwith zipfile.ZipFile(target + ".part", "w", zipfile.ZIP_DEFLATED) as zf:\n    zf.writestr("timon-agent-import.json", manifest_json)   # the text, UTF-8\nos.replace(target + ".part", target)\n```\n\n**You work on a computer that is not the user\'s** (Grok Bot\'s cloud computer,\na remote server): make the zip there, then attach it to the conversation so\nthe user downloads it.\n\n### The agent files\n\nWhen the user chose agent files (step 1), make a second zip next to the\nfirst, `timon-agent-files-<YYYY-MM-DD>.zip`, the same way (`.zip.part`,\nthen renamed). Put each chosen file in it as it is, under its path relative\nto the folder you found it in (`agents/reviewer.md`); keep an `agents.yaml`\nand its `tasks.yaml` side by side. Convert nothing: Timon reads these files\nitself. Markdown files and YAML definitions go in two separate zips\n(`timon-agent-files-yaml-<YYYY-MM-DD>.zip` for the YAML ones): Timon reads\none kind per zip.\n\nRead each file for secrets before you add it: a header or an entry can hold\na secret value (an MCP server\'s `env` or `headers`, a field such as\n`api_key` or `token`). Never copy a value: write that file with each value\nreplaced by `<redacted>`, and keep its name for step 6. A file without a\nsecret goes in byte for byte.\n\n## Step 6 — Tell the user\n\nSay where the zip is, how many agents it holds, and what you left out. Then:\nin Timon, **Import agents**, the card **Grok Bot, Hermes or another agent**,\npick the zip, check the preview, then import. From a terminal:\n`timon agent import <the zip>`. The secrets have to be entered again in Timon:\nlist their names.\n\nFor the agent files\' zip: the card **Agent files (Markdown)** or **Agent\ndefinitions (YAML)**, **Choose a .zip file**, then the same preview. The user\nmay also skip that zip: **Choose a folder** on the same card, and pick the\nfolder the files are in (tell them which one).\n\n## Example manifest\n\nA complete, valid manifest (a Grok Bot export of two Bots and their group):\n\n<!-- timon-export:example -->\n```json\n{\n  "format": "timon-agent-import",\n  "version": 1,\n  "source": { "app": "grok-bot", "exportedAt": "2026-11-03T18:30:00+01:00" },\n  "agents": [\n    {\n      "key": "ada",\n      "displayName": "Ada",\n      "title": "Daily tech scout",\n      "sourceRef": "grok-bot:ada",\n      "soul": "Ada scouts new developer tools and explains them in plain words.",\n      "instructions": "Each weekday, read the bookmarks, pick one tool worth a demo and draft a short note about it. Ask before sending anything.",\n      "docs": [{ "name": "STYLE.md", "content": "Short sentences. One example per idea." }],\n      "memories": [\n        { "text": "The user reads the morning note on the phone.", "kind": "preference" },\n        { "text": "Notes go to the #tech channel, never to customers.", "kind": "decision" }\n      ],\n      "skills": [\n        {\n          "id": "weekly-digest",\n          "content": "---\\nname: weekly-digest\\ndescription: Sum up the week\'s notes in five lines.\\n---\\n\\nRead this week\'s notes and write five lines, one per day.\\n"\n        }\n      ],\n      "routines": [\n        {\n          "name": "Morning note",\n          "instruction": "Pick one tool from the bookmarks and draft the morning note.",\n          "schedule": { "kind": "weekdays", "time": "08:00" },\n          "timezone": "Europe/Paris",\n          "enabledInSource": true\n        },\n        {\n          "name": "Inbox sweep",\n          "instruction": "List the unread mentions and suggest a reply for each.",\n          "schedule": { "kind": "interval", "minutes": 120 },\n          "timezone": null,\n          "enabledInSource": false\n        }\n      ],\n      "mcpServers": [\n        { "name": "notes", "transport": "http", "url": "https://mcp.example.com/notes", "secretNames": ["Authorization"] }\n      ],\n      "avatar": {\n        "mime": "image/png",\n        "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="\n      },\n      "hints": { "model": "grok-4", "deliveries": ["slack"], "secretNames": ["GITHUB_TOKEN"] }\n    },\n    {\n      "key": "max",\n      "displayName": "Max",\n      "sourceRef": "grok-bot:max",\n      "soul": "Max reviews the drafts before they go out.",\n      "routines": [\n        {\n          "name": "Friday review",\n          "instruction": "Review the drafts of the week and list what to fix.",\n          "schedule": { "kind": "weekly", "days": ["fri"], "time": "16:00" },\n          "timezone": "Europe/Paris",\n          "enabledInSource": true\n        }\n      ]\n    }\n  ],\n  "groups": [{ "key": "newsroom", "name": "Newsroom", "members": ["ada", "max"] }],\n  "warnings": ["Max: the routine \\"New mention\\" starts on a Slack message and was not exported."]\n}\n```\n';
 
 // src/export-skill.ts
 var EXPORT_SKILL_FILE = "SKILL.md";
@@ -10597,13 +10597,13 @@ function mountRoutes(ctx, staging, engine) {
   const records = createRecords(ctx.storage.kv);
   const tokenOf = (body) => {
     const parsed = TokenBodySchema.safeParse(body);
-    if (!parsed.success) throw new RouteError("invalid", 'Expected a JSON body { "token": "\u2026" } with a staging token.');
+    if (!parsed.success) throw new RouteError("invalid", 'Expected a JSON body { "token": "…" } with a staging token.');
     return parsed.data.token;
   };
   const requestOf = (body) => {
     const parsed = ImportRequestSchema.safeParse(body);
     if (!parsed.success) {
-      throw new RouteError("invalid", 'Expected a JSON body { "token": "\u2026", "options": { \u2026 } } with a staging token.');
+      throw new RouteError("invalid", 'Expected a JSON body { "token": "…", "options": { … } } with a staging token.');
     }
     return { token: parsed.data.token, options: parsed.data.options ?? {} };
   };
@@ -10716,7 +10716,7 @@ function mountRoutes(ctx, staging, engine) {
       const owner = person();
       const parsed = PackStageSchema.safeParse(req.body);
       if (!parsed.success) {
-        throw new RouteError("invalid", 'Expected a JSON body { "plugin": "<id>", "document": "\u2026", "installation"?: "new" | <n> }.');
+        throw new RouteError("invalid", 'Expected a JSON body { "plugin": "<id>", "document": "…", "installation"?: "new" | <n> }.');
       }
       const { zip, pack } = await preparePack(ctx, installations, records, owner, parsed.data);
       const staged = await staging.stage(owner, (async function* () {
@@ -10737,7 +10737,7 @@ function mountRoutes(ctx, staging, engine) {
       reader();
       const parsed = ExportBodySchema.safeParse(req.body);
       if (!parsed.success) {
-        throw new RouteError("invalid", 'Expected a JSON body { "agents": ["name", \u2026] } or { "all": true }.');
+        throw new RouteError("invalid", 'Expected a JSON body { "agents": ["name", …] } or { "all": true }.');
       }
       const exportCtx = ctx;
       const { archive, fileName, manifest } = await buildExport(exportCtx, parsed.data);
@@ -10753,7 +10753,7 @@ function mountRoutes(ctx, staging, engine) {
     const parsed = PackExportSchema.safeParse(body);
     const chosen = parsed.success ? [parsed.data.agents, parsed.data.all, parsed.data.team].filter((v) => v !== void 0).length : 0;
     if (!parsed.success || chosen !== 1) {
-      throw new RouteError("invalid", 'Expected a JSON body with one of "agents", "all" or "team", a "pack" { "id", "label", \u2026 } and an optional "include".');
+      throw new RouteError("invalid", 'Expected a JSON body with one of "agents", "all" or "team", a "pack" { "id", "label", … } and an optional "include".');
     }
     const { agents, all, team, pack, include } = parsed.data;
     const selection = agents ? { agents } : all ? { all: true } : { team };
@@ -10837,7 +10837,7 @@ function mountRoutes(ctx, staging, engine) {
     (async () => {
       const owner = caller();
       const parsed = HermesStageSchema.safeParse(req.body ?? {});
-      if (!parsed.success) throw new RouteError("invalid", 'Expected a JSON body { "profiles"?: ["default", \u2026] } naming Hermes profiles.');
+      if (!parsed.success) throw new RouteError("invalid", 'Expected a JSON body { "profiles"?: ["default", …] } naming Hermes profiles.');
       const installation = await detectHermes();
       if (!installation) throw new RouteError("not_found", "No Hermes installation was found on the machine the daemon runs on.");
       const names = parsed.data.profiles;

@@ -259,6 +259,10 @@
     {
       "pkg": "@timon-ai/plugin-chrome-extension",
       "source": "../plugins/chrome-extension"
+    },
+    {
+      "pkg": "@timon-ai/plugin-local-dictation",
+      "source": "../plugins/local-dictation"
     }
   ]
 }

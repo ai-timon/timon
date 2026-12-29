@@ -15,7 +15,7 @@
   },
   "timon": {
     "id": "example-ui-gallery",
-    "apiVersion": 42,
+    "apiVersion": 43,
     "kind": "page",
     "label": "Component gallery",
     "description": "Explore Timon's flat components with fictional data.",

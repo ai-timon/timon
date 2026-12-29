@@ -20,6 +20,9 @@ declare module '@timon/ui' {
   /** API 40. Available inside the active call.bubble occupant. */
   export function useCallBubble(): import('./voice.js').CallBubbleContext;
 
+  /** Client API 43. Available inside a component registered in `call.sphere.style`. */
+  export function useCallSphere(): import('./voice.js').CallSphereContext;
+
   /**
    * A voice call is connecting or on, in any tab or window of this browser
    * (client API 40). Ask just before you play a sound of your own, and drop the
@@ -42,7 +45,7 @@ declare module '@timon/ui' {
   /** A component the product owns, rendered by the host's React. */
   export type PlatformComponent = (props: Record<string, unknown>) => unknown;
 
-  /** API 42. The flat component library. Existing unprefixed components keep their original props. */
+  /** API 43. The flat component library. Existing unprefixed components keep their original props. */
   export const KitButton: PlatformComponent;
   export const KitIconButton: PlatformComponent;
   export const KitInput: PlatformComponent;

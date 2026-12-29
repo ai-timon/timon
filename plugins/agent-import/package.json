@@ -15,7 +15,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --tsconfig-raw={} --preserve-symlinks --loader:.md=text --alias:module=node:module --outfile=lib/index.js && esbuild src/client.tsx --bundle --format=esm --external:react --external:@timon/ui --outfile=lib/client.js && esbuild src/hooks.ts --bundle --format=esm --external:react --outfile=lib/hooks.js",
+    "build": "node ../../scripts/build-package.mjs .",
     "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json",
     "test": "cd ../../orchestrator && npm test -- src/plugins/agent-import*.test.ts"
   },

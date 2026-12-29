@@ -8,7 +8,7 @@
  * it is painted. The staging token lives in the provider only: no state, no
  * hook value and no prop carries it.
  */
-import React from 'react';
+import React, { createElement, Fragment } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import * as ui from '@timon/ui';
 import type { ClientContext } from '@timon-ai/sdk';

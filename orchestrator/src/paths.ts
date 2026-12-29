@@ -135,6 +135,10 @@ export const browserProfileDir = (slug: string) => join(BROWSER_PROFILES_DIR, sl
  */
 export const RUN_DIR = join(TIMON_HOME, 'run');
 export const childPidFile = (label: string) => join(RUN_DIR, `${label}.pid`);
+/** Last model list a provider's discovery found, one file per profile
+ *  (`backends/model-discovery-cache.ts`). Encoded: an id is not always a file name. */
+export const discoveredModelsFile = (profileId: string) =>
+  join(RUN_DIR, 'discovered-models', `${encodeURIComponent(profileId)}.json`);
 
 /** Third-party plugins: `plugins/` is the npm tree installed by `timon plugin add`
  *  (P.3), `plugins-data/<id>/` the working folder a plugin receives in

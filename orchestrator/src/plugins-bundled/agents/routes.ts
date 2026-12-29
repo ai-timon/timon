@@ -891,6 +891,9 @@ export function registerRoutes(app: express.IRouter): void {
       liveness: MissionLiveness;
       interrupted_reason: string | null;
       pending_messages: number;
+      /** Of those, the ones that call for a turn, and the ones that only wait to be read. */
+      pending_deliverable: number;
+      pending_informational: number;
       open_deliveries: number;
     };
     const fineOf = (m: { id: string; agent_name: string; status: string }, turn: ReturnType<typeof getTurnState>) => {
@@ -1106,7 +1109,7 @@ export function registerRoutes(app: express.IRouter): void {
         ? scopedDb(viewerFromRequest(req)).getMission(query.data.mission_id)
         : undefined;
       const overrides = mission && mission.agent_name.toLowerCase() === req.params.name.toLowerCase()
-        ? { ...mission, delegated: isDelegatedJob(mission) } : null;
+        ? { ...mission, delegated: isDelegatedJob(mission), attended: dbApi.missionAttended(mission.id) } : null;
       res.json(buildInjections(req.params.name, query.data.mission_text ?? '', overrides));
     } catch (err) {
       res.status(500).json(apiError('injections_failed', (err as Error).message, { detail: (err as Error).message }));

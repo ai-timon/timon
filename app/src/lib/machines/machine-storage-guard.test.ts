@@ -23,7 +23,6 @@ const DEVICE_STATE: Record<string, string> = {
   'lib/push-to-talk.ts': 'a key binding of this keyboard',
   'lib/stt-mic-exclusif.ts': 'the microphone of this device',
   'components/voice-dictation-settings.tsx': 'dictation of this device',
-  'plugins-client/local-dictation/voice-settings.ts': 'language and models of the desktop\'s local dictation: the models are on this computer',
   'components/theme-provider.tsx': 'drops the pre-paint theme cache of this browser',
   'lib/agent-editor-diagnostic.ts': 'a local debug switch',
   'lib/dev-logo.ts': 'the development copy\'s product-logo switch, kept per browser for screenshots',

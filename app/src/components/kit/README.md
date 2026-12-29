@@ -1,7 +1,7 @@
 # Component library
 
 The 64 components of the Timon UI charter. Reuse these before building a control.
-Plugins import them from `@timon/ui` with a `Kit` prefix (API 42). Unprefixed
+Plugins import them from `@timon/ui` with a `Kit` prefix (API 43). Unprefixed
 plugin primitives keep their original behavior. Screens move over one at a time.
 
 Looking for the right one? [Which component for which
