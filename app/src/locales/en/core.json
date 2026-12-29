@@ -1207,6 +1207,7 @@
       },
       "security": {
         "isolation": "Mission isolation",
+        "computer-use": "Computer use in Timon",
         "account-links": "Linked plugins"
       }
     }
@@ -1279,6 +1280,7 @@
       },
       "security": {
         "isolation": "security isolation fence sandbox confinement landlock seatbelt mission unix sockets docker ssh agent exception enforce",
+        "computer-use": "computer use agent screen see timon window screenshot click guide me protected full access approve own requests",
         "account-links": "plugins acting for you act on my behalf account link linked authorization authorize request accept revoke unlink"
       }
     },
@@ -4354,6 +4356,29 @@
       "unsupported": "This server cannot be updated from here. Run timon upgrade on it.",
       "unsupportedWindows": "This Windows server is updated from its Timon app, or with timon upgrade on it.",
       "unsupportedAppImage": "This server runs an AppImage: replace its file on the machine to update it."
+    }
+  },
+  "computerTimonAccess": {
+    "section": "Computer use in Timon",
+    "title": "Agents in Timon's own windows",
+    "saved": "Access to Timon updated",
+    "forbidden": "Only the superadmin, signed in to the app, can see and change this setting.",
+    "loadError": "This setting could not be loaded. Check that Timon is running, then reload the page.",
+    "saveError": "The setting could not be saved. Try again.",
+    "level": {
+      "off": "Off",
+      "protected": "Protected access",
+      "full": "Full access"
+    },
+    "hint": {
+      "off": "Agents that use the computer can't see or touch Timon.",
+      "protected": "Agents with Timon in their allowed applications can see it and guide you. Permission cards and modes, secrets, accounts and settings stay hidden from them.",
+      "full": "Agents with Timon in their allowed applications can do everything you can here, including approving their own requests."
+    },
+    "confirmFull": {
+      "title": "Give agents full access to Timon?",
+      "description": "Every protection is lifted. An agent that uses the computer can then click Allow on its own requests, change its permissions, open your secrets and change this setting. Choose Protected access if you only want to be guided.",
+      "confirm": "Give full access"
     }
   },
   "missionIsolation": {

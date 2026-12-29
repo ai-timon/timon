@@ -4,6 +4,7 @@ import { useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
 import { Check, MessageSquareWarning } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { PERSON_ONLY } from '@/lib/computer-access';
 import { t } from '@/lib/i18n';
 import { APPROVAL_COMMENT_MAX, decideApproval, type TaskApproval } from '@/lib/task-approval';
 
@@ -45,7 +46,7 @@ export function TaskApprovalSection({ approval, output, onDecided }: {
 
   const entries = Object.entries(output ?? {});
   return (
-    <div data-task-approval={approval.id} className="space-y-3 rounded-lg bg-warning/10 p-3">
+    <div {...PERSON_ONLY} data-task-approval={approval.id}className="space-y-3 rounded-lg bg-warning/10 p-3">
       <div className="space-y-1">
         <div className="text-xs font-medium">
           {approval.can_resolve

@@ -44,6 +44,7 @@ import { rowHandover } from '@/lib/layout-handover';
 import { leftoverNavScope, navPinnedOf, resolvedNavScope, sharedNavScope } from '@/lib/workspace-scope';
 import { useLayoutSeed, useSeededNavScope } from '@/components/layout-seeds';
 import { useColorScheme } from '@/components/theme-provider';
+import { computerAccess } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/brand-logo';
 import { toggleBrowserPanel } from '@/lib/browser-panel-bus';
@@ -247,6 +248,7 @@ export function VerticalNav({
     <>
       {/* Desktop rail — unchanged: collapsed, expands on hover, pinnable. */}
       <nav
+        {...computerAccess('act')}
         ref={railRef}
         aria-label={t('nav.mainNav')}
         onMouseEnter={() => setHovered(true)}
@@ -325,6 +327,7 @@ export function VerticalNav({
       {/* Mobile drawer — enters from the right, under the thumb. Always
           mounted (translated off-screen): an unmounted drawer can't animate. */}
       <nav
+        {...computerAccess('act')}
         aria-label={t('nav.mainNav')}
         aria-hidden={!mobileOpen}
         className={cn(

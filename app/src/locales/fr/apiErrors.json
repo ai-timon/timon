@@ -626,6 +626,8 @@
     "computer_proposal_all_apps_refused": "« Toutes les applications » et ses exclusions ne se proposent pas : seule une personne les règle, depuis les Permissions de l'agent. Proposez plutôt les applications dont vous avez besoin.",
     "computer_app_excluded": "{detail}",
     "computer_timon_page": "La fenêtre au premier plan affiche une page Timon : un agent ne peut ni cliquer, ni taper, ni agir dans Timon, où seule une personne valide une carte ou une autorisation.",
+    "computer_timon_protected": "Cette partie de Timon vous est réservée, ou n'a pas pu être identifiée : l'agent a été refusé.",
+    "computer_timon_access_people_only": "Seul un superadmin connecté à Timon peut changer ce que les agents peuvent faire dans les fenêtres de Timon.",
     "computer_background_only": "Cet agent travaille en arrière-plan : utilisez a11y_tree et a11y_action. L'écran, la souris, le clavier et la mise au premier plan d'une fenêtre sont refusés.",
     "computer_screen_locked": "L'écran est verrouillé, en veille ou occupé par une autre session : l'action a été refusée. Arrêtez-vous et prévenez l'utilisateur, qui doit le déverrouiller lui-même ; n'essayez jamais de le déverrouiller ni de taper un mot de passe.",
     "computer_window_not_found": "Cette fenêtre n'existe plus. Listez de nouveau les fenêtres ouvertes.",

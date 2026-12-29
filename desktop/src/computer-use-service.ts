@@ -7,7 +7,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import {
-  COMPUTER_DEFAULT_MAX_WIDTH, ComputerCommandError, FRONT_WINDOW, type AllAppsScope, type RefusedApp, type AllowedApp, type ComputerActor, type ComputerUseMode, type ComputerCommand, type ComputerRequest, type PermissionKind, type ComputerUnavailableReason,
+  COMPUTER_DEFAULT_MAX_WIDTH, ComputerCommandError, FRONT_WINDOW, type AllAppsScope, type RefusedApp, type AllowedApp, type ComputerActor, type ComputerUseMode, type ComputerCommand, type ComputerRequest, type PermissionKind, type ComputerUnavailableReason, type TimonAccess,
 } from './computer-use-protocol.js';
 import { clipToDisplay, imageToPoints, pointsToImage, screenshotSize, type DisplayInfo, type Frame, type ImageSize, type Region } from './computer-use-geometry.js';
 import { A11Y_DEFAULT_MAX_DEPTH, A11Y_MAX_DEPTH, A11Y_MAX_NODES, A11Y_PROBE_MAX_NODES, A11yError, buildTree, elementId, parseElementId, probeVerdict, type A11yBackend, type A11yBounds, type A11yTargetApproval, type A11yTree } from './computer-use-a11y.js';
@@ -23,6 +23,7 @@ import {
   type AppIdentity, type ScreenPoint, type WindowBounds, type WindowEntry,
 } from './computer-use-windows.js';
 import { isOwnProcess, isTimonApp, isTimonPage } from './computer-use-timon-page.js';
+import { actInTimon, captureTimon, judgeTimonAction, sameWindow, timonReserved, type SurfaceAction, type TimonPage } from './computer-use-timon-surface.js';
 import type { MinimizedWindows } from './computer-use-timon-windows.js';
 import { AppOpenError, openApp, resolveApp } from './computer-use-apps.js';
 import { appxCommand, appxFamiliesOf, findByExe, listedWindowsApps, parseAppx, windowsExeOf, type AppxApp } from './computer-use-apps-win32.js';
@@ -39,11 +40,14 @@ import {
 } from './computer-use-wait-for.js';
 import { ALL, ComputerLease, ComputerLocks, SCREEN, appLock, windowLock } from './computer-use-locks.js';
 
-/** What an agent may act in: its listed applications and, when on, "All applications" with its exclusions. */
-interface AppAccess { apps: readonly AllowedApp[]; everything: AllAppsScope | null }
+/**
+ * What an agent may act in: its listed applications and, when on, "All applications" with its exclusions.
+ * `timon`: how far Timon's own windows are open to it, on top of its applications.
+ */
+interface AppAccess { apps: readonly AllowedApp[]; everything: AllAppsScope | null; timon: TimonAccess }
 
 type ActionTarget = {
-  engine: 'native' | 'driver';
+  engine: 'native' | 'driver' | 'timon';
   app: AppIdentity;
   window?: { id: string; pid?: number; title: string };
   a11yApproval?: A11yTargetApproval;
@@ -126,6 +130,11 @@ export interface ComputerUseDeps {
    * whatever its title says. Absent: only the title decides.
    */
   ownPids?: () => readonly number[];
+  /**
+   * The interface pages this app shows, and the names Timon goes by in a list of allowed applications: what
+   * "protected access" works on. Absent: that level finds no page and refuses.
+   */
+  timon?: { identity: AppIdentity; pages: () => readonly TimonPage[] };
   /**
    * Cua Driver, the engine that drives other apps' windows on the three systems. When it answers, windows,
    * trees, captures of a window and every input go through it (in the background unless a person chose
@@ -213,6 +222,11 @@ interface Lane {
   frame: Frame | null;
   /** The window of this agent's last isolated capture: its pixels map to that window and to no other. */
   capturedWindow: Pick<CaptureTarget, 'window' | 'pid'> | null;
+  /**
+   * The Timon window this agent works in under "protected access", with the picture its coordinates are pixels of
+   * (null until a capture) and the page's size then. While set, its pointer and its keys go to that page only.
+   */
+  timon: { windowId: string; frame: (ImageSize & { page: ImageSize }) | null } | null;
   /** Scoped to the command the lane runs: the read-only pass of a confirmation, or the approval being carried out. */
   confirmation: 'prepare' | PreparedAction | null;
   /** The locks the running command holds, let go when it ends. */
@@ -652,7 +666,7 @@ export class ComputerUseService {
     if (!lane) {
       lane = {
         key, agent: actor === 'agent' ? agent : undefined, drawing: actor === 'agent', tail: Promise.resolve(), frame: null,
-        capturedWindow: null, confirmation: null, lease: new ComputerLease(this.locks), sentAt: 0,
+        capturedWindow: null, timon: null, confirmation: null, lease: new ComputerLease(this.locks), sentAt: 0,
       };
       this.lanes.set(key, lane);
     }
@@ -666,6 +680,7 @@ export class ComputerUseService {
    */
   handle(
     actor: ComputerActor, command: ComputerRequest, allowedApps: readonly (string | AllowedApp)[] = [], mode: ComputerUseMode = 'foreground', everything: AllAppsScope | null = null, agent?: string,
+    timon: TimonAccess = 'off',
   ): Promise<unknown> {
     // A bare name takes `mode`, the agent's default.
     const apps = allowedApps.map((entry): AllowedApp => (typeof entry === 'string' ? { app: entry, mode } : entry));
@@ -684,9 +699,9 @@ export class ComputerUseService {
       lane.sentAt = sentAt;
       try {
         if (command.command === 'prepare_action' || command.command === 'confirmed_action') {
-          return await this.confirmedDispatch(lane, actor, command, { apps, everything });
+          return await this.confirmedDispatch(lane, actor, command, { apps, everything, timon });
         }
-        return await this.dispatch(lane, actor, command, { apps, everything });
+        return await this.dispatch(lane, actor, command, { apps, everything, timon });
       } finally { lane.lease.drop(); }
     });
     lane.tail = run.catch(() => undefined);
@@ -799,6 +814,12 @@ export class ComputerUseService {
     if (!display) throw new ComputerCommandError('Computer use is unavailable: no-desktop.', 503, 'computer_unavailable');
     if (actor === 'agent' && lane.confirmation !== 'prepare') this.touch();
     const platform = this.deps.platform as InputPlatform;
+    // Timon's own pages under "protected access", before any engine that injects input into a window: what follows
+    // keeps refusing every window that shows Timon.
+    if (actor === 'agent') {
+      const done = await this.timonCommand(lane, display, command, access);
+      if (done !== LEGACY) return done;
+    }
     // Cua first: every guard above has already run, and the application of the target window is judged
     // again inside, on the window the action really lands in.
     const cuaUp = await this.cuaAvailable();
@@ -815,7 +836,7 @@ export class ComputerUseService {
     if (actor === 'agent' && FOREGROUND_GATED.has(command.command)) {
       const front = await readForegroundWindow(platform, this.exec);
       // Before the allowed applications: a browser on the list must not open Timon to the agent's clicks.
-      if (TIMON_PAGE_GATED.has(command.command)) this.refuseTimonPage(front, 'The window in front');
+      if (TIMON_PAGE_GATED.has(command.command)) this.refuseTimonPage(front, 'The window in front', access);
       await this.requireForeground(front.app, access, 'The foreground application');
     }
     if (command.command === 'a11y_probe_app' && actor !== 'human') {
@@ -847,34 +868,158 @@ export class ComputerUseService {
       return new ComputerCommandError(`${where}, which this agent's excluded applications name, so this action is refused even with all applications allowed. Only the user can lift the exclusion.`, 403, 'computer_app_excluded');
     }
     const why = access.apps.length === 0 ? 'this agent has no allowed applications' : 'it is not in this agent\'s allowed applications';
-    return new ComputerCommandError(`${where}, and ${why}, so this action is refused.`, 403, 'computer_app_not_allowed', this.refusedApp(app, needs));
+    return new ComputerCommandError(`${where}, and ${why}, so this action is refused.`, 403, 'computer_app_not_allowed', this.refusedApp(app, needs, access));
   }
 
   /**
    * What the daemon may offer the person to allow from the conversation: the application's names.
-   * Nothing for an unreadable application, nor for Timon itself, which no card ever offers.
+   * Nothing for an unreadable application, nor for Timon itself unless the person opened it to agents.
    */
-  private refusedApp(app: Parameters<typeof describeApp>[0], needs: RefusedApp['needs']): RefusedApp | undefined {
+  private refusedApp(app: Parameters<typeof describeApp>[0], needs: RefusedApp['needs'], access?: AppAccess): RefusedApp | undefined {
     if (!app) return undefined;
     let ownBundle: string | null = null;
     try { ownBundle = this.deps.bundleId?.() ?? null; } catch { /* the names still decide */ }
-    if (isTimonApp(app, undefined, [], ownBundle)) return undefined;
+    if ((access?.timon ?? 'off') === 'off' && isTimonApp(app, undefined, [], ownBundle)) return undefined;
     return { ...(app.name ? { name: app.name } : {}), ...(app.bundle ? { bundle: app.bundle } : {}), ...(app.exe ? { exe: app.exe } : {}), needs };
   }
 
   /**
    * Only a person approves what Timon asks (a card, a permission), and the app cannot tell an injected
    * click from theirs: an agent's input is refused on any window showing Timon, whatever its application.
+   * "Protected access" changes nothing here: it has its own way in (`timonCommand`), and this one would
+   * bypass it. Only "full access", where the person gave that approval away, lifts the refusal.
    */
-  private refuseTimonPage(window: { title: string; pid?: number }, subject: string): void {
+  private refuseTimonPage(window: { title: string; pid?: number }, subject: string, access: AppAccess): void {
+    if (access.timon === 'full') return;
     let own: readonly number[] = [];
     try { own = this.deps.ownPids?.() ?? []; } catch { /* unreadable: the title still decides */ }
-    if (!isOwnProcess(window.pid, own)) {
+    const ours = isOwnProcess(window.pid, own);
+    if (!ours) {
       let origins: readonly string[] = [];
       try { origins = this.deps.timonOrigins?.() ?? []; } catch { /* an unreadable configuration: the title's product name still decides */ }
       if (!isTimonPage(window.title, origins)) return;
     }
+    if (access.timon === 'protected') throw timonReserved(ours ? 'capture' : 'unidentified');
     throw timonPageRefusal(subject);
+  }
+
+  /** Reading a Timon window as text shows what a capture paints out: refused once protected access promises that. */
+  private refuseTimonRead(entry: WindowEntry, access: AppAccess): void {
+    if (access.timon === 'protected') this.refuseCuaTimon(entry, access);
+  }
+
+  /** The Timon page a command names: by its window's id, or the one with the keyboard for the window in front. */
+  private timonTarget(id: string | undefined): TimonPage | null {
+    let pages: readonly TimonPage[] = [];
+    try { pages = this.deps.timon?.pages() ?? []; } catch { /* no page: the usual path refuses the window */ }
+    return pages.find((page) => (id === undefined || id === FRONT_WINDOW ? page.focused : sameWindow(page, id))) ?? null;
+  }
+
+  /**
+   * "Protected access" (`computer-use-timon-surface.ts`): a capture of a Timon page without what is reserved, and
+   * input in the regions its interface declares. LEGACY for anything else, a window of another application included.
+   */
+  private async timonCommand(lane: Lane, display: DisplayInfo, command: ComputerCommand, access: AppAccess): Promise<unknown> {
+    if (access.timon !== 'protected' || !this.deps.timon) { lane.timon = null; return LEGACY; }
+    const app = this.deps.timon.identity;
+    const cua = this.cuaStates.get(lane.key);
+    const enter = (windowId: string, frame: NonNullable<Lane['timon']>['frame']): void => {
+      lane.timon = { windowId, frame };
+      lane.frame = null;
+      lane.capturedWindow = null;
+      if (cua) { cua.frame = null; cua.marks = null; cua.current = null; }
+    };
+    switch (command.command) {
+      case 'screenshot': {
+        const page = this.timonTarget(command.windowId);
+        if (!page) { lane.timon = null; return LEGACY; }
+        this.requireDrivable(app, access, 'The application of that window');
+        await this.hold(lane, 'agent', [windowLock(page.windowId)]);
+        const size = page.size();
+        const shot = await captureTimon(page, command.maxWidth);
+        this.refuseStopped(lane, 'agent');
+        enter(page.windowId, { width: shot.width, height: shot.height, page: size });
+        return {
+          mimeType: shot.mimeType, data: shot.data.toString('base64'), ...this.thumbnailField(shot.data, shot.width), width: shot.width, height: shot.height,
+          window: { id: page.windowId, title: page.title, app: app.name }, ...(command.marks === undefined ? {} : { marks: [], marksUnavailable: true }),
+        };
+      }
+      case 'focus_window': {
+        const page = this.timonTarget(command.id);
+        if (!page) { lane.timon = null; return LEGACY; }
+        const mode = this.requireDrivable(app, access, 'The application of that window');
+        if (!page.local()) throw timonReserved('unidentified');
+        await this.hold(lane, 'agent', mode === 'virtual' ? [windowLock(page.windowId)] : [windowLock(page.windowId), SCREEN]);
+        this.confirmTarget(lane, { engine: 'timon', app, window: { id: page.windowId, pid: process.pid, title: page.title }, detail: mode });
+        // The last capture still tells where things are: coming forward moves nothing in the page.
+        enter(page.windowId, lane.timon?.windowId === page.windowId ? lane.timon.frame : null);
+        if (mode === 'virtual') return { focused: true, virtual: true };
+        page.focus();
+        return { focused: true };
+      }
+      // Each names or takes another window: the keys that follow are for that one.
+      case 'open_app': case 'a11y_tree': case 'a11y_action': lane.timon = null; return LEGACY;
+      case 'move': case 'click': case 'double_click': case 'drag': case 'scroll': case 'type': case 'key': break;
+      default: return LEGACY;
+    }
+    const held = lane.timon;
+    if (!held) return LEGACY;
+    const page = this.timonTarget(held.windowId);
+    if (!page) {
+      lane.timon = null;
+      throw new ComputerCommandError('That window is gone: list the windows and name another one.', 404, 'window_not_found');
+    }
+    this.requireDrivable(app, access, 'The application of that window');
+    const action = this.timonAction(held, page, command);
+    await this.hold(lane, 'agent', [windowLock(page.windowId)]);
+    await judgeTimonAction(page, action);
+    this.confirmTarget(lane, { engine: 'timon', app, window: { id: page.windowId, pid: process.pid, title: page.title }, detail: action }, [held]);
+    // A stop or the end of an approval may have come while the page was asked.
+    this.refuseStopped(lane, 'agent');
+    await actInTimon(page, action);
+    this.drawTimon(lane, display, page, action);
+    return {};
+  }
+
+  /** The command in fractions of the page, from the pixels of the lane's last capture of it. */
+  private timonAction(held: NonNullable<Lane['timon']>, page: TimonPage, command: ComputerCommand): SurfaceAction {
+    if (command.command === 'type') return { kind: 'type', text: command.text };
+    if (command.command === 'key') return { kind: 'key', keys: command.keys };
+    if ('mark' in command && command.mark !== undefined) return this.staleMark();
+    const frame = held.frame;
+    const now = page.size();
+    // A resized window laid its page out again: the picture no longer says where anything is.
+    if (!frame || frame.page.width !== now.width || frame.page.height !== now.height) throw timonReserved('capture');
+    const at = (x: number, y: number) => ({ x: x / frame.width, y: y / frame.height });
+    switch (command.command) {
+      case 'move': return { kind: 'move', ...at(command.x ?? 0, command.y ?? 0) };
+      case 'click': return { kind: 'click', ...at(command.x ?? 0, command.y ?? 0), button: command.button, count: 1 };
+      case 'double_click': return { kind: 'click', ...at(command.x ?? 0, command.y ?? 0), button: 'left', count: 2 };
+      case 'scroll': return { kind: 'scroll', ...at(command.x ?? 0, command.y ?? 0), deltaX: command.deltaX, deltaY: command.deltaY };
+      case 'drag': {
+        const from = at(command.fromX, command.fromY);
+        const to = at(command.toX, command.toY);
+        return { kind: 'drag', fromX: from.x, fromY: from.y, toX: to.x, toY: to.y };
+      }
+      default: throw new ComputerCommandError('Unknown computer command.', 404, 'unknown_command');
+    }
+  }
+
+  /** The agent's pointer over the page: how it shows the person where to look. */
+  private drawTimon(lane: Lane, display: DisplayInfo, page: TimonPage, action: SurfaceAction): void {
+    if (action.kind === 'type' || action.kind === 'key') return;
+    const { width, height } = page.size();
+    const origin = page.place();
+    const screen = (x: number, y: number) => ({ x: origin.x + x * width - (display.originX ?? 0), y: origin.y + y * height - (display.originY ?? 0) });
+    if (action.kind === 'drag') {
+      const from = screen(action.fromX, action.fromY);
+      const to = screen(action.toX, action.toY);
+      this.drawVirtual(lane, { kind: 'drag', fromX: from.x, fromY: from.y, toX: to.x, toY: to.y });
+      return;
+    }
+    const point = screen(action.x, action.y);
+    this.drawVirtual(lane, { kind: 'move', ...point });
+    if (action.kind === 'click') this.pointer(lane, { t: 'click', ...point, n: action.count, virtual: true });
   }
 
   /**
@@ -1006,7 +1151,10 @@ export class ComputerUseService {
     try { info = window ?? await findWindow(platform, this.exec, command.windowId ?? null); }
     catch (error) { throw windowsFailure(error); }
     if (!info) throw new ComputerCommandError(command.windowId ? 'No open window has this id.' : 'No window is in front.', 404, 'window_not_found');
-    if (actor === 'agent') this.requireAllowed(info.identity, access, 'The application of that window');
+    if (actor === 'agent') {
+      this.refuseTimonRead(info, access);
+      this.requireAllowed(info.identity, access, 'The application of that window');
+    }
     const query = command.query?.trim().toLowerCase();
     let raw;
     try { raw = await this.a11y.tree({ windowId: info.id, maxDepth: command.maxDepth, maxNodes: command.maxNodes, ...(query ? { query } : {}) }); }
@@ -1035,10 +1183,10 @@ export class ComputerUseService {
     // Pressing a button through accessibility approves a card as surely as a click does. On macOS the
     // list's title comes from the window server; the window's AXTitle is judged as well.
     if (actor === 'agent') {
-      this.refuseTimonPage(entry, 'That window');
+      this.refuseTimonPage(entry, 'That window', access);
       const axTitle = await readAccessibilityTitle(platform, this.exec, entry.id);
       if (axTitle) {
-        this.refuseTimonPage({ title: axTitle }, 'That window');
+        this.refuseTimonPage({ title: axTitle, pid: entry.pid }, 'That window', access);
         title = axTitle;
       }
     }
@@ -1091,7 +1239,7 @@ export class ComputerUseService {
       if (mode === 'virtual') this.requireVirtualInput(app);
       if (actor === 'agent') {
         const front = await readForegroundWindow(platform, this.exec);
-        this.refuseTimonPage(front, 'The window in front');
+        this.refuseTimonPage(front, 'The window in front', access);
         await this.requireForeground(front.app, access, 'The foreground application');
       }
       await this.input(lane, actor, platform, display, { command: 'key', keys: platform === 'darwin' ? 'cmd+a' : 'ctrl+a' }, access);
@@ -1111,7 +1259,7 @@ export class ComputerUseService {
     if (actor === 'agent' && this.requireAllowed(app, access, 'The application of that window', 'foreground') === 'virtual') this.requireVirtualInput(app);
     // An agent only brings forward the windows of the applications it may drive in the foreground.
     if (actor === 'agent') await this.requireForeground(app, access, 'The application of that window');
-    if (lane.confirmation) this.refuseTimonPage(entry, 'That window');
+    if (lane.confirmation) this.refuseTimonPage(entry, 'That window', access);
     this.confirmTarget(lane, { engine: 'native', app, window: { id, pid: entry.pid, title: entry.title } });
     let focused = false;
     try { focused = await focusWindow(platform, this.exec, id); }
@@ -1133,7 +1281,7 @@ export class ComputerUseService {
         try { own = this.deps.ownPids?.() ?? []; } catch { /* the names still decide */ }
         let ownBundle: string | null = null;
         try { ownBundle = this.deps.bundleId?.() ?? null; } catch { /* idem */ }
-        if (isTimonApp(app.identity, app.pid, own, ownBundle)) {
+        if (access.timon !== 'full' && isTimonApp(app.identity, app.pid, own, ownBundle)) {
           throw new ComputerCommandError('Timon itself cannot be opened by an agent: only the user acts in Timon, where cards and permissions are approved.', 403, 'computer_timon_page');
         }
         if (this.requireAllowed(app.identity, access, 'That application', 'foreground') === 'virtual') this.requireVirtualInput(app.identity);
@@ -1202,7 +1350,15 @@ export class ComputerUseService {
           if (!info) return null;
           let app;
           try { app = await windowApp(platform, this.exec, info.id); } catch { throw new ComputerCommandError('Reading the windows failed.', 502, 'windows_failed'); }
-          if (actor === 'agent') this.requireAllowed(app, access, 'The application of that window');
+          if (actor === 'agent') {
+            // The list carries no process: read again with it, and only at the level that needs to know.
+            if (access.timon === 'protected') {
+              const entry = await findWindow(platform, this.exec, info.id).catch(() => null);
+              if (!entry) return null;
+              this.refuseTimonRead(entry, access);
+            }
+            this.requireAllowed(app, access, 'The application of that window');
+          }
           pinned = info.id;
           return pinned;
         };
@@ -1269,7 +1425,7 @@ export class ComputerUseService {
     catch { throw new ComputerCommandError('Listing the windows failed.', 502, 'windows_failed'); }
     if (!entry) throw new ComputerCommandError(front ? 'No window is in front.' : 'No open window has this id.', 404, 'window_not_found');
     if (actor === 'agent') {
-      this.refuseTimonPage(entry, 'That window');
+      this.refuseTimonPage(entry, 'That window', access);
       await this.requireForeground(entry.identity, access, 'The application of that window');
       if (entry.pid === undefined) throw new ComputerCommandError('The window owner could not be verified.', 503, 'computer_capture_isolation_unavailable');
     }
@@ -1414,11 +1570,11 @@ export class ComputerUseService {
    * unreadable title in front does: refusing it would stop computer use on a machine missing a tool
    * (xprop), while the window in front was already judged.
    */
-  private async refuseTimonUnder(lane: Lane, platform: InputPlatform, display: DisplayInfo, action: InputAction): Promise<void> {
+  private async refuseTimonUnder(lane: Lane, platform: InputPlatform, display: DisplayInfo, action: InputAction, access: AppAccess): Promise<void> {
     for (const point of actionPoints(action)) {
       const screen: ScreenPoint = { x: (display.originX ?? 0) + point.x, y: (display.originY ?? 0) + point.y };
       const under = await readWindowAt(platform, this.exec, screen, display.scaleFactor);
-      if (under) this.refuseTimonPage(under, 'The window under that point');
+      if (under) this.refuseTimonPage(under, 'The window under that point', access);
       const target = lane.capturedWindow;
       if (target && (under?.id !== target.window.id || under.pid !== target.pid)) {
         throw new ComputerCommandError('The captured window is no longer under that point. Bring it to the front and take a new screenshot.', 409, 'computer_capture_target_changed');
@@ -1430,7 +1586,7 @@ export class ComputerUseService {
     const points = actionPoints(action);
     if (points.length === 0) {
       const front = await readForegroundWindow(platform, this.exec, true);
-      this.refuseTimonPage(front, 'The window in front');
+      this.refuseTimonPage(front, 'The window in front', access);
       if (!front.app || !front.id || !front.pid) throw actionTargetChanged();
       await this.requireForeground(front.app, access, 'The foreground application');
       this.confirmTarget(lane, { engine: 'native', app: front.app, window: { id: front.id, pid: front.pid, title: front.title } });
@@ -1448,7 +1604,7 @@ export class ComputerUseService {
     for (const point of points) {
       const hit = await readAt(point);
       if (hit?.id !== under.id || hit.pid !== under.pid) throw actionTargetChanged();
-      this.refuseTimonPage(hit, 'The window under that point');
+      this.refuseTimonPage(hit, 'The window under that point', access);
     }
     this.confirmTarget(lane, { engine: 'native', app: entry.identity, window: { id: entry.id, pid: entry.pid, title: under.title || entry.title },
       detail: { points, bounds, display } }, [lane.frame, lane.capturedWindow]);
@@ -1477,7 +1633,7 @@ export class ComputerUseService {
       case 'scroll': action = { kind: 'scroll', ...await aimed(command), deltaX: command.deltaX, deltaY: command.deltaY }; break;
       default: throw new ComputerCommandError('Unknown computer command.', 404, 'unknown_command');
     }
-    if (actor === 'agent') await this.refuseTimonUnder(lane, platform, display, action);
+    if (actor === 'agent') await this.refuseTimonUnder(lane, platform, display, action, access);
     if (lane.confirmation) await this.confirmNativeInput(lane, platform, display, action, access);
     const motion = lane.confirmation ? undefined : this.motion(display);
     // The ghost pointer glides alongside the real one, from the same place and for the same time.
@@ -1701,13 +1857,14 @@ export class ComputerUseService {
   }
 
   /** Timon is never driven: by its process, its bundle or its window's title. */
-  private refuseCuaTimon(entry: WindowEntry): void {
+  private refuseCuaTimon(entry: WindowEntry, access: AppAccess): void {
+    if (access.timon === 'full') return;
     let ownBundle: string | null = null;
     try { ownBundle = this.deps.bundleId?.() ?? null; } catch { /* the names still decide */ }
     let own: readonly number[] = [];
     try { own = this.deps.ownPids?.() ?? []; } catch { /* the title still decides */ }
-    if (isTimonApp(entry.identity, entry.pid, own, ownBundle)) throw timonPageRefusal('That window');
-    this.refuseTimonPage(entry, 'That window');
+    if (isTimonApp(entry.identity, entry.pid, own, ownBundle)) throw access.timon === 'protected' ? timonReserved('capture') : timonPageRefusal('That window');
+    this.refuseTimonPage(entry, 'That window', access);
   }
 
   private async cuaListWindows(state: CuaState): Promise<unknown> {
@@ -1722,7 +1879,7 @@ export class ComputerUseService {
     const entry = cuaEntry(win, scan.apps, scan.front?.id === win.id);
     let mode: ComputerUseMode = 'foreground';
     if (actor === 'agent') {
-      this.refuseCuaTimon(entry);
+      this.refuseCuaTimon(entry, access);
       mode = this.requireDrivable(entry.identity, access, 'The application of that window');
     }
     // With a free pointer nothing comes forward: the window is the one the agent works in. Otherwise the
@@ -1756,7 +1913,7 @@ export class ComputerUseService {
       try { own = this.deps.ownPids?.() ?? []; } catch { /* the names still decide */ }
       let ownBundle: string | null = null;
       try { ownBundle = this.deps.bundleId?.() ?? null; } catch { /* idem */ }
-      if (isTimonApp(identity, found.pid, own, ownBundle)) {
+      if (access.timon !== 'full' && isTimonApp(identity, found.pid, own, ownBundle)) {
         throw new ComputerCommandError('Timon itself cannot be opened by an agent: only the user acts in Timon, where cards and permissions are approved.', 403, 'computer_timon_page');
       }
       mode = this.requireDrivable(identity, access, 'That application');
@@ -1859,7 +2016,11 @@ export class ComputerUseService {
             const wanted = condition.windowId && condition.windowId !== FRONT_WINDOW ? condition.windowId : null;
             const win = wanted ? scan.wins.find((w) => w.id === wanted || this.nativeWindowId(w) === wanted) : scan.front;
             if (!win) return null;
-            if (actor === 'agent') this.requireAllowed(cuaEntry(win, scan.apps, false).identity, access, 'The application of that window');
+            if (actor === 'agent') {
+              const seen = cuaEntry(win, scan.apps, false);
+              this.refuseTimonRead(seen, access);
+              this.requireAllowed(seen.identity, access, 'The application of that window');
+            }
             pinned = win;
           }
           const entry = await this.cuaNativeWindow(pinned);
@@ -1878,7 +2039,7 @@ export class ComputerUseService {
           const target = current.wins.find((w) => w.id === win.id && w.pid === win.pid);
           if (!target) throw new ComputerCommandError('The target window changed during the wait.', 409, 'window_not_found');
           const entry = cuaEntry(target, current.apps, current.front?.id === target.id);
-          this.refuseCuaTimon(entry);
+          this.refuseCuaTimon(entry, access);
           this.requireDrivable(entry.identity, access, 'The application of that window');
           if (this.deps.platform === 'win32') {
             return this.changeSample(await this.deps.captureIsolated?.(CHANGE_THUMBNAIL, target.id) ?? null);
@@ -1957,7 +2118,7 @@ export class ComputerUseService {
     if (!win) throw this.a11yFailure(new A11yError('stale', 'No such window.'), '');
     const entry = cuaEntry(win, scan.apps, scan.front?.id === win.id);
     if (actor === 'agent') {
-      this.refuseCuaTimon(entry);
+      this.refuseCuaTimon(entry, access);
       this.requireAllowed(entry.identity, access, 'The application of that element');
     }
     // Agents take turns in one window: the driver's id and the native one name it apart, both are held.
@@ -1981,7 +2142,7 @@ export class ComputerUseService {
     const win = this.cuaPick(scan, command.windowId);
     const entry = cuaEntry(win, scan.apps, scan.front?.id === win.id);
     if (actor === 'agent') {
-      this.refuseCuaTimon(entry);
+      this.refuseCuaTimon(entry, access);
       this.requireDrivable(entry.identity, access, 'The application of that window');
     }
     await this.hold(state.lane, actor, [windowLock(win.id)]);
@@ -2064,7 +2225,7 @@ export class ComputerUseService {
     }
     if (state.lane.confirmation && state.frame && state.frame.pid !== win.pid) throw actionTargetChanged();
     const entry = cuaEntry(win, scan.apps, scan.front?.id === win.id);
-    this.refuseCuaTimon(entry);
+    this.refuseCuaTimon(entry, access);
     const mode = this.requireDrivable(entry.identity, access, 'The application of that window');
     // Agents take turns in one window. Under X11 an application in the Foreground mode takes real events, which
     // land wherever the person's pointer and focus are: one agent at a time there, whatever the window.

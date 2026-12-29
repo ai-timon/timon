@@ -369,6 +369,37 @@ function registerComputerRoutes(app, deps = {}) {
     const out = timon.computer.proposeComputerUse(req, req.body);
     res.status(out.status).json(out.body);
   });
+  app.get("/api/computer/timon-access", (req, res) => {
+    if (!timon.identity.requireAuth(req, res)) return;
+    res.setHeader("Cache-Control", "no-store");
+    if (!timon.identity.isPersonAuth(req.auth)) {
+      res.status(403).json(timon.kit.apiError("computer_timon_access_people_only", "Access to Timon for computer use is read and changed by a person, in Timon's settings."));
+      return;
+    }
+    res.json({ ok: true, level: timon.computer.timonAccess() });
+  });
+  app.put("/api/computer/timon-access", (req, res) => {
+    if (!timon.identity.requireAuth(req, res)) return;
+    res.setHeader("Cache-Control", "no-store");
+    if (!timon.identity.isSessionAuth(req.auth)) {
+      timon.identity.auditRequest(req, "authz.denied", "computer_use.timon_access");
+      res.status(403).json(timon.kit.apiError("computer_timon_access_people_only", "Access to Timon for computer use is read and changed by a person, in Timon's settings."));
+      return;
+    }
+    if (req.auth.isSuperadmin !== true) {
+      timon.identity.forbidden(req, res, { kind: "operator" });
+      return;
+    }
+    const parsed = timon.computer.timonAccessBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(timon.kit.apiError("computer_args_invalid", 'The level must be "off", "protected" or "full".'));
+      return;
+    }
+    const { level } = parsed.data;
+    timon.computer.setTimonAccess(level);
+    timon.identity.auditRequest(req, "computer_use.timon_access", level);
+    res.json({ ok: true, level });
+  });
   app.get("/api/computer/journal", (req, res) => {
     if (!timon.identity.requireAuth(req, res)) return;
     res.setHeader("Cache-Control", "no-store");

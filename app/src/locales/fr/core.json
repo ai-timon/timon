@@ -1207,6 +1207,7 @@
       },
       "security": {
         "isolation": "Isolation des missions",
+        "computer-use": "Contrôle de l'ordinateur dans Timon",
         "account-links": "Plugins liés"
       }
     }
@@ -1279,6 +1280,7 @@
       },
       "security": {
         "isolation": "sécurité isolation clôture bac à sable confinement landlock seatbelt mission sockets unix docker ssh agent exception imposer",
+        "computer-use": "contrôle de l'ordinateur computer use agent écran voir fenêtre timon capture cliquer guider accès protégé complet approuver ses demandes",
         "account-links": "plugins qui agissent pour vous agir en mon nom compte lien lié autorisation autoriser demande accepter révoquer délier"
       }
     },
@@ -4354,6 +4356,29 @@
       "unsupported": "Ce serveur ne peut pas être mis à jour d'ici. Lancez timon upgrade dessus.",
       "unsupportedWindows": "Ce serveur Windows se met à jour depuis son app Timon, ou avec timon upgrade sur la machine.",
       "unsupportedAppImage": "Ce serveur fait tourner une AppImage : remplacez son fichier sur la machine pour le mettre à jour."
+    }
+  },
+  "computerTimonAccess": {
+    "section": "Contrôle de l'ordinateur dans Timon",
+    "title": "Les agents dans les fenêtres de Timon",
+    "saved": "Accès à Timon mis à jour",
+    "forbidden": "Seul le superadmin, connecté à l'application, peut voir et modifier ce réglage.",
+    "loadError": "Ce réglage n'a pas pu être chargé. Vérifiez que Timon tourne, puis rechargez la page.",
+    "saveError": "Le réglage n'a pas pu être enregistré. Réessayez.",
+    "level": {
+      "off": "Désactivé",
+      "protected": "Accès protégé",
+      "full": "Accès complet"
+    },
+    "hint": {
+      "off": "Les agents qui utilisent l'ordinateur ne voient pas Timon et n'y touchent pas.",
+      "protected": "Les agents qui ont Timon dans leurs applications autorisées peuvent le voir et vous guider. Cartes et modes de permission, secrets, comptes et réglages leur restent cachés.",
+      "full": "Les agents qui ont Timon dans leurs applications autorisées peuvent tout faire ici comme vous, y compris approuver leurs propres demandes."
+    },
+    "confirmFull": {
+      "title": "Donner aux agents un accès complet à Timon ?",
+      "description": "Toutes les protections sont levées. Un agent qui utilise l'ordinateur peut alors cliquer sur Autoriser pour ses propres demandes, changer ses permissions, ouvrir vos secrets et modifier ce réglage. Choisissez l'accès protégé si vous voulez seulement être guidé.",
+      "confirm": "Donner l'accès complet"
     }
   },
   "missionIsolation": {

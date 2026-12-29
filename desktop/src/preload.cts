@@ -143,3 +143,121 @@ contextBridge.exposeInMainWorld('timonDesktop', {
     openApp: (): Promise<unknown> => ipcRenderer.invoke('timon:tailscale-open-app'),
   },
 });
+
+/*
+ * The page's half of "protected access" (computer-use-timon-surface.ts): what an agent driving the screen may touch
+ * in this page. The interface declares its regions with `data-computer-access` (`act`, `see`, `none`); what declares
+ * nothing is `none`. Here, in the preload, for two reasons: these listeners are the first of the page, so a shortcut
+ * the page listens for never runs before the event was judged, and the page can neither call nor replace them.
+ */
+{
+  type Access = 'act' | 'see' | 'none';
+  type Answer = { ok: boolean; reason?: 'unidentified' | 'reserved' | 'not-editable'; blocked?: boolean };
+  const ATTRIBUTE = 'data-computer-access';
+  /** The regions of another document, or of a password: never read, whatever surrounds them. */
+  const OPAQUE = 'iframe,object,embed,webview,input[type="password"]';
+  /** An armed guard nobody disarmed lets go by itself: it also holds back the person's own clicks. */
+  const ARMED_MS = 3000;
+  let armedUntil = 0;
+  let blocked = false;
+
+  const parentOf = (node: Element): Element | null => {
+    if (node.parentElement) return node.parentElement;
+    const root = node.getRootNode();
+    return root instanceof ShadowRoot ? root.host : null;
+  };
+  /** `none` wins over everything inside it; otherwise the nearest declaration decides. */
+  const accessOf = (target: Element | null): Access => {
+    if (!target || target.matches(OPAQUE)) return 'none';
+    let found: Access | null = null;
+    for (let node: Element | null = target; node; node = parentOf(node)) {
+      const declared = node.getAttribute(ATTRIBUTE);
+      if (declared === null) continue;
+      if (declared !== 'act' && declared !== 'see') return 'none';
+      found ??= declared;
+    }
+    return found ?? 'none';
+  };
+  /** This computer's own interface, of a version that declares its regions. */
+  const identified = (): boolean => {
+    const root = document.documentElement;
+    return root.getAttribute('data-computer-guard') === '1' && root.getAttribute('data-timon-machine') === 'local';
+  };
+  const elementAt = (x: number, y: number): Element | null => {
+    let hit = document.elementFromPoint(x * window.innerWidth, y * window.innerHeight);
+    while (hit?.shadowRoot) {
+      const inner = hit.shadowRoot.elementFromPoint(x * window.innerWidth, y * window.innerHeight);
+      if (!inner || inner === hit) break;
+      hit = inner;
+    }
+    return hit;
+  };
+  const judgePoint = (x: number, y: number, need: 'act' | 'see'): Answer => {
+    const access = accessOf(elementAt(x, y));
+    return access === 'act' || access === need ? { ok: true } : { ok: false, reason: 'reserved' };
+  };
+  const judgeKeys = (typing: boolean): Answer => {
+    let active = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    if (accessOf(active) !== 'act') return { ok: false, reason: 'reserved' };
+    const editable = active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement || (active instanceof HTMLElement && active.isContentEditable);
+    return typing && !editable ? { ok: false, reason: 'not-editable' } : { ok: true };
+  };
+  const arm = (answer: Answer): Answer => {
+    blocked = false;
+    if (answer.ok) armedUntil = Date.now() + ARMED_MS;
+    return answer;
+  };
+  /** Every wrapper of a declared region is only a wrapper: text written straight in one belongs to no region. */
+  const looseText = (): boolean => {
+    const visit = (node: Element): boolean => {
+      for (const child of node.childNodes) if (child.nodeType === Node.TEXT_NODE && child.textContent?.trim()) return true;
+      for (const child of node.children) {
+        if (child.hasAttribute(ATTRIBUTE) || !child.querySelector(`[${ATTRIBUTE}]`)) continue;
+        if (visit(child)) return true;
+      }
+      return false;
+    };
+    return visit(document.body);
+  };
+  const painted = async (): Promise<Answer> => {
+    if (looseText()) return { ok: false, reason: 'unidentified' };
+    await new Promise<void>((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve())); });
+    return { ok: true };
+  };
+
+  const judgeEvent = (event: Event): void => {
+    if (!armedUntil) return;
+    if (Date.now() > armedUntil) { armedUntil = 0; return; }
+    const target = event.composedPath()[0];
+    if (target instanceof Element && accessOf(target) === 'act') return;
+    blocked = true;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'dragstart', 'drop',
+    'keydown', 'keypress', 'keyup', 'beforeinput', 'paste', 'cut', 'copy']) window.addEventListener(type, judgeEvent, true);
+
+  const answer = async (request: { op?: unknown; x?: unknown; y?: unknown; need?: unknown; typing?: unknown; points?: unknown }): Promise<Answer> => {
+    if (request.op === 'disarm') { armedUntil = 0; return { ok: true, blocked }; }
+    if (!identified()) return { ok: false, reason: 'unidentified' };
+    switch (request.op) {
+      case 'point': return judgePoint(Number(request.x), Number(request.y), request.need === 'see' ? 'see' : 'act');
+      case 'arm': {
+        const points = Array.isArray(request.points) ? request.points as { x: number; y: number }[] : [];
+        const refused = points.map((point) => judgePoint(point.x, point.y, 'act')).find((one) => !one.ok);
+        return arm(refused ?? { ok: points.length > 0, ...(points.length ? {} : { reason: 'unidentified' as const }) });
+      }
+      case 'keys': return judgeKeys(request.typing === true);
+      case 'arm-keys': return arm(judgeKeys(request.typing === true));
+      case 'painted': return painted();
+      default: return { ok: false, reason: 'unidentified' };
+    }
+  };
+  ipcRenderer.on('timon:computer-guard', (_event: unknown, payload: unknown) => {
+    const { id, request } = (payload ?? {}) as { id?: unknown; request?: Parameters<typeof answer>[0] };
+    if (typeof id !== 'string' || !request) return;
+    void answer(request).catch((): Answer => ({ ok: false, reason: 'unidentified' }))
+      .then((result) => { ipcRenderer.send('timon:computer-guard-reply', { id, result }); });
+  });
+}

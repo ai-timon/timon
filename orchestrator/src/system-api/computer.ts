@@ -17,6 +17,7 @@ import {
 import {
   COMPUTER_USE_PROPOSAL_KIND, offerAfterRefusal, proposeComputerUse, refusalOfferMessage, registerComputerUseProposalKind,
 } from '../computer-use/proposals.js';
+import { setTimonAccess, timonAccess, timonAccessBody } from '../computer-use/timon-access.js';
 import { appOfResult, readThumbnail, saveThumbnail, withoutThumbData } from '../computer-use/thumbs.js';
 import { config } from '../config/load.js';
 import { dbApi, type MissionRow } from '../db.js';
@@ -69,6 +70,8 @@ export function open({ ctx }: SystemScope) {
     mission: (viewer: Parameters<typeof scopedDb>[0], id: string): MissionRow | undefined => scopedDb(viewer).getMission(id),
     /** The rules a person wrote for sensitive actions, read at each command. */
     actionRules: () => config().computerUse.actionRules,
+    /** How far Timon's own windows are open to an agent. Who may write it is the route's to check. */
+    timonAccess, timonAccessBody, setTimonAccess,
     /** A card in the conversation, answered by a person. */
     requestPermission,
     /** What an agent asks for, and a person grants: the card is served while the package is there. */
