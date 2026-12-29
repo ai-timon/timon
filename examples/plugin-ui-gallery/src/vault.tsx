@@ -24,19 +24,19 @@ function draw(seed: number): () => number {
 
 export function vault(size: number) {
   const next = draw(7);
-  const all = FOLDERS.flatMap(([folder, sections, names], group) =>
+  const notes = FOLDERS.flatMap(([folder, sections, names], group) =>
     Array.from({ length: Math.max(1, Math.round(SHARE[group]! / 200 * size)) }, (_, i) => {
       const title = names[i % names.length]! + (i < names.length ? '' : ' ' + (Math.floor(i / names.length) + 1));
       const section = sections[i % sections.length]!;
-      return { title, group, folder: folder + ' / ' + section, path: [folder, section, title + '.md'].join('/'), links: [] as string[],
+      return { title, group, folder: folder + ' / ' + section, path: [folder, section, title + '.md'].join('/'),
         modifiedAt: NOW - Math.round((3 + next() * 400) * 24) * HOUR };
     }));
   // Each folder has one or two notes that most of the others point to; few links leave it.
-  all.forEach(note => {
-    if (next() < 0.05) return;
-    const near = all.filter(other => other.group === note.group && other !== note);
-    const targets = [near[Math.floor(next() ** 3 * near.length)], next() < 0.4 ? all[Math.floor(next() * all.length)] : undefined];
-    note.links = Array.from(new Set(targets.flatMap(target => target && target !== note ? [target.path] : [])));
+  const all = notes.map(note => {
+    if (next() < 0.05) return { ...note, links: [] };
+    const near = notes.filter(other => other.group === note.group && other !== note);
+    const targets = [near[Math.floor(next() ** 3 * near.length)], next() < 0.4 ? notes[Math.floor(next() * notes.length)] : undefined];
+    return { ...note, links: Array.from(new Set(targets.flatMap(target => target && target !== note ? [target.path] : []))) };
   });
   const sowing = all.find(note => note.title === 'Spring sowing');
   const find = (title: string) => all.find(note => note.title === title);

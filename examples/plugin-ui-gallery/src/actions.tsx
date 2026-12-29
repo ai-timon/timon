@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   KitButton as Button,
   KitIconButton as IconButton,
@@ -111,9 +111,9 @@ export const actions: Record<string, Example> = {
     </Columns></Row>;
   },
   Select() {
-    const [project, setProject] = useState('Plum Studio');
-    const [place, setPlace] = useState('');
-    const [model, setModel] = useState('Balanced');
+    const [project, setProject] = React.useState('Plum Studio');
+    const [place, setPlace] = React.useState('');
+    const [model, setModel] = React.useState('Balanced');
     const dotted = projects.map((option, index) => index ? option : { ...option, icon: dot });
     return <>
       <Row label="Open one: arrows, letters and Escape work"><Columns min={240}>
@@ -130,10 +130,10 @@ export const actions: Record<string, Example> = {
     </>;
   },
   PillTabs() {
-    const [filter, setFilter] = useState('All');
-    const [view, setView] = useState('Board');
-    const [mode, setMode] = useState('Basic');
-    const [theme, setTheme] = useState('Light');
+    const [filter, setFilter] = React.useState('All');
+    const [view, setView] = React.useState('Board');
+    const [mode, setMode] = React.useState('Basic');
+    const [theme, setTheme] = React.useState('Light');
     return <>
       <Row label="Two to five short choices">
         <Show note="Regular · 38"><PillTabs aria-label="Filter" options={filters} value={filter} onValueChange={setFilter} /></Show>
@@ -153,8 +153,8 @@ export const actions: Record<string, Example> = {
     </>;
   },
   Switch() {
-    const [on, set] = useState(true);
-    const [offline, setOffline] = useState(false);
+    const [on, set] = React.useState(true);
+    const [offline, setOffline] = React.useState(false);
     return <>
       <Row label="Acts at once">
         <Show note="On"><Switch label="Notify me when done" checked={on} onCheckedChange={set} /></Show>
@@ -168,8 +168,8 @@ export const actions: Record<string, Example> = {
     </>;
   },
   Checkbox() {
-    const [chosen, set] = useState([true, true, false]);
-    const [agreed, agree] = useState(false);
+    const [chosen, set] = React.useState([true, true, false]);
+    const [agreed, agree] = React.useState(false);
     return <>
       <Row label="Every state"><Columns min={230}>
         <Show note="Rest"><Checkbox label="Tell me at the end" /></Show>
@@ -202,8 +202,8 @@ export const actions: Record<string, Example> = {
     </Columns></Row>
   </>,
   Slider() {
-    const [level, change] = useState(65);
-    const [zoom, setZoom] = useState(40);
+    const [level, change] = React.useState(65);
+    const [zoom, setZoom] = React.useState(40);
     return <><Row label="Drag it, or use the arrow and Page keys"><Columns min={300}>
       <Show fill note="With its bounds"><Slider variant="with-bounds" label="Light intensity" value={level} onValueChange={change} formatValue={percent} /></Show>
       <Show fill note="Steps of 5"><Slider label="Zoom" step={5} value={zoom} onValueChange={setZoom} formatValue={percent} /></Show>
@@ -216,7 +216,7 @@ export const actions: Record<string, Example> = {
       </Columns></Row></>;
   },
   SearchTrigger({ report }) {
-    const [open, show] = useState(false);
+    const [open, show] = React.useState(false);
     const trigger = { globalShortcut: false, onOpen: () => show(true) };
     return <>
       <Row label="On the frame: no fill until hover"><Surface on="frame"><Line gap={16}>

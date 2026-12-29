@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   KitButton as Button,
   KitLogo as Logo,
@@ -26,15 +26,15 @@ const row = { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } 
 const address = (name: string, theme: string) => '?' + new URLSearchParams({ component: name, theme });
 
 export function Gallery() {
-  const [asked] = useState(() => new URLSearchParams(window.location.search));
-  const [theme, setTheme] = useState(asked.get('theme') === 'light' ? 'light' : 'dark');
-  const [width, setWidth] = useState('wide');
-  const [index, setIndex] = useState(() => Math.max(0, catalog.findIndex(entry => entry.name === asked.get('component'))));
-  const [revision, reset] = useState(0);
-  const [query, setQuery] = useState('');
-  const [message, report] = useState('');
-  const [menu, setMenu] = useState(false);
-  const [small, setSmall] = useState(() => window.innerWidth < 760);
+  const [asked] = React.useState(() => new URLSearchParams(window.location.search));
+  const [theme, setTheme] = React.useState(asked.get('theme') === 'light' ? 'light' : 'dark');
+  const [width, setWidth] = React.useState('wide');
+  const [index, setIndex] = React.useState(() => Math.max(0, catalog.findIndex(entry => entry.name === asked.get('component'))));
+  const [revision, reset] = React.useState(0);
+  const [query, setQuery] = React.useState('');
+  const [message, report] = React.useState('');
+  const [menu, setMenu] = React.useState(false);
+  const [small, setSmall] = React.useState(() => window.innerWidth < 760);
   const content = React.useRef<HTMLDivElement>(null);
   const { family, name, Demo } = catalog[index]!;
   // A narrow column would keep the desktop's media queries: the phone preview is

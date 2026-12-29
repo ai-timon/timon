@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   KitDialog as Dialog,
   KitSheet as Sheet,
@@ -91,7 +91,7 @@ function actions(report: (text: string) => void): React.ComponentProps<typeof Me
   ];
 }
 function View({ report, children }: { report: (text: string) => void; children: (groups: React.ComponentProps<typeof Menu>['groups']) => React.ReactNode }) {
-  const [hours, show] = useState(true);
+  const [hours, show] = React.useState(true);
   return <>{children([{ title: 'Show', items: [
     { label: 'Times', checked: hours, onSelect: () => show(!hours) },
     { label: 'Costs', onSelect: () => report('Costs') },
@@ -110,7 +110,7 @@ const basic = [
 const settings = page('Settings', icons.gear);
 /** One open page for every nav on the screen. */
 function usePages(report: (text: string) => void, leave = noop) {
-  const [current, open] = useState('Home');
+  const [current, open] = React.useState('Home');
   const wire = <T extends { label: string }>(entry: T) => ({ ...entry, active: entry.label === current,
     onClick: (event: React.MouseEvent) => { event.preventDefault(); open(entry.label); report(entry.label); leave(); } });
   return { groups: [basic.map(wire)], settings: wire(settings), wire };
@@ -127,8 +127,8 @@ const quotas = [
   { name: 'Provider C', mark: search, fiveHours: { used: 12 }, sevenDays: { used: 6 } },
 ];
 function Bar({ expert: first, report }: { expert: boolean; report: (text: string) => void }) {
-  const [mode, set] = useState(first ? 'expert' : 'basic');
-  const [open, choose] = useState('');
+  const [mode, set] = React.useState(first ? 'expert' : 'basic');
+  const [open, choose] = React.useState('');
   const tabs = (variant?: 'state-dots') => <AgentTabList aria-label="Team" variant={variant} onShowAll={() => report('The whole team')}
     tabs={team.map(agent => ({ agent, selected: open === agent.name, onClick: () => choose(agent.name) }))} />;
   const bell = <span style={{ position: 'relative', display: 'inline-flex' }}>
@@ -162,8 +162,8 @@ const tabViews = [
 ].map(view => ({ ...view, content: <p style={{ padding: '12px 12px 0', fontSize: 13, color: 'var(--kit-muted-foreground)' }}>{view.content}</p> }));
 
 function NewTim({ onClose, onDone, ...props }: { onClose: () => void; onDone: () => void } & Partial<React.ComponentProps<typeof Dialog>>) {
-  const [name, write] = useState('Prune');
-  const [role, choose] = useState('Review');
+  const [name, write] = React.useState('Prune');
+  const [role, choose] = React.useState('Review');
   return <Dialog variant="creation" title="New TIM" open action={'Create ' + (name || 'the TIM')} onOpenChange={onClose} onAction={onDone} {...props}
     scene={<HorizonScene variant="create" agents={[{ name: name || '…', state: 'idle', face: timFace('prune') }]} />}>
     <Input label="Name" name="name" required value={name} onChange={event => write(event.target.value)} />
@@ -173,8 +173,8 @@ function NewTim({ onClose, onDone, ...props }: { onClose: () => void; onDone: ()
 
 export const overlays: Record<string, Example> = {
   Dialog({ report }) {
-    const [mode, show] = useState<'confirm' | 'alert' | 'creation'>();
-    const [saving, save] = useState(false);
+    const [mode, show] = React.useState<'confirm' | 'alert' | 'creation'>();
+    const [saving, save] = React.useState(false);
     const close = () => { show(undefined); save(false); };
     const done = (text: string) => () => { report(text); close(); };
     const archive = { title: 'Archive the conversation with Indigo?', action: 'Archive',
@@ -198,7 +198,7 @@ export const overlays: Record<string, Example> = {
       </Board></Row></>;
   },
   Sheet({ report }) {
-    const [mode, show] = useState<'content' | 'tall' | 'over-keyboard'>();
+    const [mode, show] = React.useState<'content' | 'tall' | 'over-keyboard'>();
     return <>
       <Row label="Open one · what you type stays when it closes">{(['content', 'tall', 'over-keyboard'] as const).map(variant =>
         <Button key={variant} onClick={() => show(variant)}>{variant}</Button>)}
@@ -218,7 +218,7 @@ export const overlays: Record<string, Example> = {
       </Board></Row></>;
   },
   Drawer({ report }) {
-    const [mode, show] = useState<'modal' | 'non-modal'>();
+    const [mode, show] = React.useState<'modal' | 'non-modal'>();
     const field = (label: string, value: React.ReactNode) => <div style={{ display: 'grid', gap: 6, justifyItems: 'start' }}>
       <span style={{ fontSize: 12, color: 'var(--kit-muted-foreground)' }}>{label}</span>
       <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 500 }}>{value}</span></div>;
@@ -236,8 +236,8 @@ export const overlays: Record<string, Example> = {
       </Board></Row></>;
   },
   Popover() {
-    const [times, setTimes] = useState(true);
-    const [costs, setCosts] = useState(false);
+    const [times, setTimes] = React.useState(true);
+    const [costs, setCosts] = React.useState(false);
     const body = <div style={{ display: 'grid', gap: 12, width: 240, maxWidth: '100%' }}>
       <Switch label="Show the times" checked={times} onCheckedChange={setTimes} /><Switch label="Show the costs" checked={costs} onCheckedChange={setCosts} /></div>;
     return <><Row label="Anchored to its button · a sheet on a phone">
@@ -264,7 +264,7 @@ export const overlays: Record<string, Example> = {
     </Board></Row>;
   },
   Toast({ report }) {
-    const [items, set] = useState<React.ComponentProps<typeof Toast>['items']>([]);
+    const [items, set] = React.useState<React.ComponentProps<typeof Toast>['items']>([]);
     const act = (label: string) => ({ label, onClick: () => report(label) });
     const kinds: React.ComponentProps<typeof Toast>['items'] = [
       { id: 'done', variant: 'done', title: 'Indigo finished “Review the charter”', detail: '12 min 04 s · €0.84', action: act('See the result') },
@@ -281,7 +281,7 @@ export const overlays: Record<string, Example> = {
         <State key={item.id} name={names[i]!} note={['leaves after 5 s', 'stays', 'stays until you close it', 'one line, leaves after 5 s'][i]}><Toast inline items={[item]} onDismiss={noop} /></State>)}</Board></Row></>;
   },
   CommandPalette() {
-    const [open, show] = useState(false);
+    const [open, show] = React.useState(false);
     const still = { open: true, inline: true, shortcut: false, onOpenChange: noop, results: found };
     return <>
       <Row label="Open it · arrows, Enter, Tab for the actions of a result"><Button icon={search} onClick={() => show(true)}>Search</Button>
@@ -314,7 +314,7 @@ export const overlays: Record<string, Example> = {
   TopBar: ({ report }) => <><Row label="Expert · the logo, the TIMs, then search, quotas, mode and you"><Stack><Bar expert report={report} /></Stack></Row>
     <Row label="Basic · the TIMs stand on the Home scene instead"><Stack><Bar expert={false} report={report} /></Stack></Row></>,
   VerticalNav({ report, phone }) {
-    const [open, show] = useState(false);
+    const [open, show] = React.useState(false);
     const { wire: _wire, ...nav } = usePages(report, () => show(false));
     const frame = { flex: 'none', borderRadius: 'var(--kit-radius-card)', overflow: 'hidden' };
     return <>

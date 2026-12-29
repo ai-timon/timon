@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   KitStatusDot as StatusDot,
   KitStatusPill as StatusPill,
@@ -62,8 +62,8 @@ export const display: Record<string, Example> = {
     <Row label="With a detail"><StatusPill surface="island" state="working" detail="2 of 5" /><StatusPill surface="island" state="blocked" detail="Missing file" /></Row>
   </>,
   Tag() {
-    const [pressed, press] = useState(false);
-    const [removed, remove] = useState(false);
+    const [pressed, press] = React.useState(false);
+    const [removed, remove] = React.useState(false);
     return <><Row label="Six families, to sort">{families.map(([family, label]) =>
       <Show key={family} note={family}><Tag family={family} label={label} /></Show>)}</Row>
       <Row label="Removable: a 24 px target, 44 under a finger">{removed ? <Button size="sm" onClick={() => remove(false)}>Undo</Button>
@@ -111,7 +111,7 @@ export const display: Record<string, Example> = {
     </Columns></Row>
   </>,
   StatePanel({ report }) {
-    const [ready, set] = useState(false);
+    const [ready, set] = React.useState(false);
     return <><Row label="Empty · loading · error"><Columns min={280}>
       <StatePanel variant="empty" head={<Tim name="mousse" size={72} />} title="No conversations yet"
         description="Write to Moss, it takes care of the rest." actionIcon={plus} actionLabel="New conversation" onAction={() => report('Conversation started')} />
@@ -126,8 +126,8 @@ export const display: Record<string, Example> = {
       </Columns></Row></>;
   },
   Table({ phone }) {
-    const [selected, set] = useState<string[]>(['tokens']);
-    const [sort, order] = useState<React.ComponentProps<typeof Table>['sort']>({ column: 'time', direction: 'descending' });
+    const [selected, set] = React.useState<string[]>(['tokens']);
+    const [sort, order] = React.useState<React.ComponentProps<typeof Table>['sort']>({ column: 'time', direction: 'descending' });
     const way = sort?.direction === 'ascending' ? 1 : -1;
     const rows = [...tasks].sort((a, b) => way * (sort?.column === 'time' ? a.seconds - b.seconds : a.title.localeCompare(b.title))).map(task => ({
       id: task.id, title: task.title, status: { column: 'state', state: task.state }, subtitle: 'cost' in task ? `${task.name} · ${task.time}` : task.name,
@@ -147,7 +147,7 @@ export const display: Record<string, Example> = {
     </>;
   },
   ListRow({ phone }) {
-    const [chosen, choose] = useState('Indigo');
+    const [chosen, choose] = React.useState('Indigo');
     const face = (tim?: TimName, name = 'Alex') => tim ? <Tim name={tim} /> : <Avatar name={name} decorative />;
     return <>
       <Row label="States"><div style={{ width: '100%', maxWidth: 520 }}><Surface pad={4}><div style={{ display: 'grid', gap: 2 }}>
@@ -164,9 +164,9 @@ export const display: Record<string, Example> = {
     </>;
   },
   SettingsRow() {
-    const [on, set] = useState(true);
-    const [model, setModel] = useState('Balanced');
-    const [theme, setTheme] = useState('Light');
+    const [on, set] = React.useState(true);
+    const [model, setModel] = React.useState('Balanced');
+    const [theme, setTheme] = React.useState('Light');
     return <Row label="The whole first line is the switch’s label"><div style={{ width: '100%', maxWidth: 560 }}><Surface pad={4}><div>
       <SettingsRow variant="switch" title="Restart a blocked TIM" description="After 30 s without an answer, Timon restarts it once."
         control={props => <Switch {...props} checked={on} onCheckedChange={set} />} />
@@ -179,7 +179,7 @@ export const display: Record<string, Example> = {
     </div></Surface></div></Row>;
   },
   NotificationFeed({ report }) {
-    const [items, set] = useState<React.ComponentProps<typeof NotificationFeed>['items']>(() => notices.map(({ tim, ...notice }) => ({ ...notice, head: <Tim name={tim} state={'state' in notice ? notice.state : 'done'} /> })));
+    const [items, set] = React.useState<React.ComponentProps<typeof NotificationFeed>['items']>(() => notices.map(({ tim, ...notice }) => ({ ...notice, head: <Tim name={tim} state={'state' in notice ? notice.state : 'done'} /> })));
     const read = (id: string) => set(items.map(item => item.id === id ? { ...item, unread: false } : item));
     return <>
       <Row label="Blocked with an action · waiting for you · read"><Stack><div style={{ width: '100%', maxWidth: 440 }}><Surface pad={0}>

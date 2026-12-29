@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React from 'react';
 import {
   KitAgentHead as AgentHead,
   KitAgentTab as AgentTab,
@@ -106,8 +106,8 @@ export const product: Record<string, Example> = {
       <AgentHead key={look.shape} name={title(TIMS[i]!)} variant="mascot" look={look} state={states[i % 5]} size={96} />)}</Row>
   </>,
   AgentTab({ report }) {
-    const [chosen, choose] = useState('Sable');
-    const [busy, open] = useState('Sable');
+    const [chosen, choose] = React.useState('Sable');
+    const [busy, open] = React.useState('Sable');
     const tab = (agent: Agent, extra: object = {}) => ({ agent, selected: chosen === agent.name, onClick: () => choose(agent.name), ...extra });
     return <>
       <Row label="In the bar: the open tab carries the light"><Stack><Surface on="frame" pad={4}><AgentTabList aria-label="Open TIMs" onShowAll={() => report(allNames)}
@@ -126,9 +126,9 @@ export const product: Record<string, Example> = {
     </>;
   },
   AgentWheel({ report }) {
-    const [left, change] = useState(false);
-    const [few, limit] = useState(false);
-    const [chosen, choose] = useState(sable.name);
+    const [left, change] = React.useState(false);
+    const [few, limit] = React.useState(false);
+    const [chosen, choose] = React.useState(sable.name);
     return <Row label="Open the wheel in the bottom corner"><Stack>
       <Switch label="Left hand" checked={left} onCheckedChange={change} />
       <Switch label="Three TIMs: no “All”" checked={few} onCheckedChange={limit} />
@@ -137,7 +137,7 @@ export const product: Record<string, Example> = {
         onChoose={(agent: Agent) => { choose(agent.name); report(agent.name); }} onShowAll={() => report(allNames)} /></Stack></Row>;
   },
   HomeAgents({ report }) {
-    const [answer, set] = useState('');
+    const [answer, set] = React.useState('');
     const actions = { onChoose: (agent: Agent) => report(agent.name), onShowAll: () => report(allNames) };
     return <><Row label="Twelve TIMs, two waiting for you"><Stack><HomeAgents agents={team} {...actions} waiting={[
       { agent: indigo, detail: 'Do I keep the 16 px margin, or go up to 20?' }, { agent: plum, detail: 'The colour file is missing' }]} /></Stack></Row>
@@ -146,7 +146,7 @@ export const product: Record<string, Example> = {
       <Row label="Nothing waiting"><Stack><HomeAgents agents={team.slice(1, 5)} {...actions} /></Stack></Row></>;
   },
   WorkspaceDetails({ phone, report }) {
-    const [state, set] = useState<string>();
+    const [state, set] = React.useState<string>();
     const close = () => set(undefined);
     const shared = { onClose: close, members: members.map(member => ({ ...member, onOpen: () => report(member.agent.name) })), fileCount: 7, onSeeAll: () => report('7 files'),
       files: files.map(file => ({ ...file, onPreview: () => report(file.path) })) };
@@ -162,7 +162,7 @@ export const product: Record<string, Example> = {
     return <Row label="Beside the conversation"><Columns min={400}>{names.map(name => <Show key={name} note={name} fill><WorkspaceDetails {...examples[name]} /></Show>)}</Columns></Row>;
   },
   KanbanColumn({ phone }) {
-    const [column, choose] = useState('To do');
+    const [column, choose] = React.useState('To do');
     const columns = {
       'To do': { dot: 'idle', cards: [0, 2, 6] }, Running: { dot: 'working', cards: [1, 3] },
       Blocked: { dot: 'blocked', cards: [5, 4] }, Done: { dot: 'done', cards: [] },
@@ -177,7 +177,7 @@ export const product: Record<string, Example> = {
       <Row label="A card is passing over"><Columns min={230}>{draw('Running', { dropTarget: true })}{draw('Done', { dropTarget: true })}</Columns></Row></>;
   },
   KanbanCard({ report }) {
-    const [index, move] = useState(0);
+    const [index, move] = React.useState(0);
     const actions = { graph: () => report('Graph'), merge: () => report('Merge'), open: () => report('Open'), stop: () => report('Stopped') };
     const notes = ['At rest', 'Running', 'Waiting for another task', 'Waiting for you', 'Interrupted', 'Blocked', 'Scheduled'];
     return <><Row label="Seven states"><Columns min={230}>{cards.map(({ state }, i) => <Show key={state} note={notes[i]} fill>{card(i)}</Show>)}</Columns></Row>
@@ -188,7 +188,7 @@ export const product: Record<string, Example> = {
       </Columns></Row></>;
   },
   QuotaRings({ phone }) {
-    const [open, show] = useState(false);
+    const [open, show] = React.useState(false);
     const all = [birch, lime, coral];
     const click = () => show(!open);
     return <><Row label="In the bar">{[[birch], all, [...all, fern], [...all, fern, ...others]].map(providers =>
@@ -206,7 +206,7 @@ export const product: Record<string, Example> = {
       <Row label="Wide tile"><Stack><QuotaPanel {...props} variant="wide-tile" /></Stack></Row></>;
   },
   HorizonScene({ phone, report }) {
-    const [view, look] = useState('List');
+    const [view, look] = React.useState('List');
     const shared = { greeting: { hour: 9, name: 'Alex' }, onChoose: (agent: Agent) => report(agent.name), onShowAll: () => report(allNames) };
     return <>
       <Show note="Home" fill><HorizonScene agents={team} dawn {...shared} /></Show>
@@ -227,9 +227,9 @@ export const product: Record<string, Example> = {
       <ScenePlaque variant="figure" figure={2} dot={<Dot state="waiting" />}>Waiting</ScenePlaque><ScenePlaque variant="figure" figure={28}>Notes</ScenePlaque></Row>
   </>,
   BrainPage({ report }) {
-    const [size, resize] = useState('200');
-    const [handled, handle] = useState<string[]>([]);
-    const notes = useMemo(() => size === '0' ? [] : vault(Number(size)), [size]);
+    const [size, resize] = React.useState('200');
+    const [handled, handle] = React.useState<string[]>([]);
+    const notes = React.useMemo(() => size === '0' ? [] : vault(Number(size)), [size]);
     const empty = !notes.length;
     return <>
       <Line><Note>Notes in the vault</Note><PillTabs size="sm" aria-label="Notes in the vault" options={options('0', '10', '200', '2000')} value={size} onValueChange={resize} /></Line>

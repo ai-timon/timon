@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   KitMessageBubble as MessageBubble,
   KitReplyQuote as ReplyQuote,
@@ -100,8 +100,8 @@ export const conversation: Record<string, Example> = {
     <State name="Copy refused" note="the reason is written"><CodeBlock language="Shell" code="npm test" onCopy={() => Promise.reject(new Error())} /></State>
   </Board></Row>,
   QueuedTurnsPanel() {
-    const [queue, set] = useState(turns);
-    const [text, edit] = useState('');
+    const [queue, set] = React.useState(turns);
+    const [text, edit] = React.useState('');
     return <Row label="What leaves after this turn"><Board min={360}>
       <State name="Queue" note="edit puts the text back in the field; empty, the panel goes away">
         <QueuedTurnsPanel turns={queue} onEdit={turn => { edit(turn.text); set(queue.filter(t => t !== turn)); }}
@@ -111,13 +111,13 @@ export const conversation: Record<string, Example> = {
     </Board></Row>;
   },
   Composer({ phone, report }) {
-    const [text, edit] = useState('');
-    const [working, set] = useState(false);
-    const [queue, enqueue] = useState(turns);
-    const [files, attach] = useState([{ id: 'topbar', name: 'topbar.tsx' }]);
-    const [dictating, dictate] = useState(false);
-    const [asked, answer] = useState('');
-    const [hand, holds] = useState<'left' | 'right'>('right');
+    const [text, edit] = React.useState('');
+    const [working, set] = React.useState(false);
+    const [queue, enqueue] = React.useState(turns);
+    const [files, attach] = React.useState([{ id: 'topbar', name: 'topbar.tsx' }]);
+    const [dictating, dictate] = React.useState(false);
+    const [asked, answer] = React.useState('');
+    const [hand, holds] = React.useState<'left' | 'right'>('right');
     const still = { name: 'Indigo', onChange: noop, onSend: noop, onQueue: noop, onStop: noop, onAttach: noop, onDictate: noop, model: context.model };
     const tims = <IconButton size="lg" variant="secondary" aria-label="Your TIMs" icon={<Tim name="mousse" size={28} />} onClick={() => report('Your TIMs')} />;
     const onPhone = { ...still, variant: 'phone', corner: tims, hand } as const;
@@ -170,10 +170,10 @@ export const conversation: Record<string, Example> = {
     </Board></Row>;
   },
   AskBox({ phone, report }) {
-    const [recipient, choose] = useState<(typeof recipients)[number]>(recipients[1]);
-    const [open, show] = useState(false);
-    const [sent, send] = useState(false);
-    const [text, edit] = useState(message);
+    const [recipient, choose] = React.useState<(typeof recipients)[number]>(recipients[1]);
+    const [open, show] = React.useState(false);
+    const [sent, send] = React.useState(false);
+    const [text, edit] = React.useState(message);
     const still = { open: true, inline: true, onOpenChange: noop, recipient, recipients, onRecipient: (r: { id: string }) => choose(recipients.find(x => x.id === r.id)!),
       value: message, onChange: noop, page, onSubmit: noop, onOpenConversation: noop } as const;
     return <>
@@ -198,8 +198,8 @@ export const conversation: Record<string, Example> = {
     </>;
   },
   DecisionCard() {
-    const [answer, set] = useState('');
-    const [several, setSeveral] = useState('');
+    const [answer, set] = React.useState('');
+    const [several, setSeveral] = React.useState('');
     return <Row label="A TIM needs you"><Board>
       <State name="Question">{answer ? <DecisionCard {...mousse} variant="answered" answer={answer} time="16:44" /> :
         <DecisionCard {...mousse} time="2 min ago" question="The plan touches 14 files of the shell. Do I apply it as it is?" primary="Apply the plan" secondary="Ask for a change" onAnswer={set} />}</State>
@@ -218,7 +218,7 @@ export const conversation: Record<string, Example> = {
     </Board></Row>;
   },
   PermissionCard() {
-    const [answer, set] = useState('');
+    const [answer, set] = React.useState('');
     const pending = { ...indigo, command: 'git push origin redesign/charter-v2', effect: 'Sends the branch to the remote repository. It becomes public.', seconds: 45 };
     return <Row label="Before a command that leaves the machine"><Board>
       <State name="Waiting" note="the delay is written, never a bar that melts">{answer ? <PermissionCard {...indigo} variant="answered" answer={answer} time="16:45" /> :
@@ -231,8 +231,8 @@ export const conversation: Record<string, Example> = {
     </Board></Row>;
   },
   PlanCard() {
-    const [done, set] = useState(false);
-    const [review, change] = useState(true);
+    const [done, set] = React.useState(false);
+    const [review, change] = React.useState(true);
     const step = (title: string, name: string, tim: TimName) => ({ title, name, head: <Tim name={tim} size={20} /> });
     const plan = { title: 'Three tasks for the Quotas page', groups: [{ title: 'Quotas page', steps: [
       step('Mock up the tab', 'Mousse', 'mousse'), step('Wire the queue', 'Indigo', 'indigo'), step('Review and merge', 'Cannelle', 'cannelle'),
@@ -245,14 +245,14 @@ export const conversation: Record<string, Example> = {
     </Board></Row>;
   },
   ElicitationCard() {
-    const [selected, choose] = useState('css');
-    const [answer, set] = useState('');
+    const [selected, choose] = React.useState('css');
+    const [answer, set] = React.useState('');
     const formats = [{ value: 'css', label: 'CSS file', description: 'timon-tokens.css' }, { value: 'design', label: 'Design tool', description: 'variables and styles' },
       { value: 'dtcg', label: 'DTCG format', description: 'tokens.json' }];
     const ask = { title: 'Where do I export the tokens?', detail: 'Sable · one choice required' };
     return <Row label="What a TIM asks for, field by field"><Board>
       <State name="Choice" note="the chosen one is filled, on a lighter row">{answer ? <ElicitationCard variant="answered" answer={answer} time="16:44" /> :
-        <ElicitationCard {...ask} time="0:45" variant="options" options={formats} selected={selected} onSelect={choose} onSubmit={() => set(formats.find(f => f.value === selected)!.label)} />}</State>
+        <ElicitationCard {...ask} time="0:45" variant="options" options={formats} selected={selected} onSelect={choose} onSubmit={() => set(formats.find(f => f.value === selected)?.label ?? selected)} />}</State>
       <State name="Nothing chosen" note="the button waits"><ElicitationCard {...ask} variant="options" options={formats.slice(0, 2)} onSelect={noop} onSubmit={noop} /></State>
       <State name="Form"><ElicitationCard title="Name the export" detail="Sable · one field" variant="form" onSubmit={noop}>
         <Input name="file" label="File name" required defaultValue="timon-tokens.css" /></ElicitationCard></State>
