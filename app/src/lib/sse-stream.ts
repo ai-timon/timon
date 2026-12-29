@@ -1,8 +1,10 @@
 /**
  * Singleton SSE connection to /api/ui/stream.
- * All components share one EventSource instead of each opening their own —
- * prevents exhausting the browser's 6-connection-per-domain HTTP/1.1 limit.
+ * All components share one EventSource instead of each opening their own, and
+ * all tabs of the browser share one too (`shared-stream.ts`) — prevents
+ * exhausting the browser's 6-connection-per-domain HTTP/1.1 limit.
  */
+import { SharedStream } from './shared-stream';
 
 type Listener = (event: MessageEvent) => void;
 type EventMap = Map<string, Set<Listener>>;
@@ -29,15 +31,47 @@ export function streamClientQuery(kind: string): string {
   return `?client=${documentId}.${slot}`;
 }
 
-let es: EventSource | null = null;
+/** What the singleton uses of an `EventSource`; `SharedStream` offers the same. */
+type GlobalStream = {
+  readonly readyState: number;
+  addEventListener(type: string, listener: EventListener): void;
+  removeEventListener(type: string, listener: EventListener): void;
+  close(): void;
+};
+
+let es: GlobalStream | null = null;
 let refCount = 0;
 const listeners: EventMap = new Map();
+/** The shared worker failed to load: this tab keeps a stream of its own. */
+let unshared = false;
 
-function getOrOpen(): EventSource | null {
+/**
+ * The stream shared with the other tabs, so that they cost one connection
+ * together; this tab's own where the browser has no `SharedWorker`.
+ */
+function openStream(): GlobalStream {
+  if (!unshared && typeof SharedWorker !== 'undefined') {
+    try {
+      const shared: SharedStream = new SharedStream(() => {
+        unshared = true;
+        if (es !== shared) return;
+        shared.close();
+        es = null;
+        getOrOpen();
+      });
+      return shared;
+    } catch {
+      unshared = true;
+    }
+  }
+  return new EventSource(`/api/ui/stream${streamClientQuery('g')}`);
+}
+
+function getOrOpen(): GlobalStream | null {
   if (typeof window === 'undefined' || typeof EventSource === 'undefined') return null;
   if (!es || es.readyState === EventSource.CLOSED) {
     try {
-      es = new EventSource(`/api/ui/stream${streamClientQuery('g')}`);
+      es = openStream();
     } catch {
       es = null;
       return null;

@@ -157,6 +157,13 @@ test('the proxy is exported under the name Next 16 loads, with its matcher', asy
   assert.ok(mod.config.matcher.length > 0);
 });
 
+test('the login gate stays off the worker scripts: a browser refuses a redirected one', async () => {
+  const { config } = await import('../proxy');
+  const gated = new RegExp(`^${config.matcher[0]}$`);
+  assert.equal(gated.test('/chat'), true);
+  for (const path of ['/sw.js', '/stream-worker.js']) assert.equal(gated.test(path), false, path);
+});
+
 test('a blank session cookie is no session', async () => {
   const res = await throughAdapter('http://localhost:3110/dashboard', {
     host: '127.0.0.1:3110',

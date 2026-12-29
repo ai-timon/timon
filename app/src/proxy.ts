@@ -72,9 +72,10 @@ export function proxy(req: NextRequest): NextResponse {
 
 // A `.webmanifest` stays out of the gate like an image: the manifest of a
 // standalone app answers its own 401, where a redirect would hand the browser
-// the login page as a manifest.
+// the login page as a manifest. So do the two workers: a browser refuses a
+// redirected worker script.
 export const config = {
   matcher: [
-    '/((?!api/|_next/static|_next/image|favicon.ico|logo-|icon-|manifest|sw\\.js|workbox|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|json|webmanifest)$).*)',
+    '/((?!api/|_next/static|_next/image|favicon.ico|logo-|icon-|manifest|sw\\.js|stream-worker\\.js|workbox|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|json|webmanifest)$).*)',
   ],
 };

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAT_CACHE_MISSIONS, chatMissionCacheContents, forgetAllChatMissions, forgetChatMission, hasCachedChatMission, putCachedChatMission } from './chat-mission-cache';
 import { announceAccount } from './account-change';
+import { HIDDEN_STREAM_GRACE_MS } from './hidden-stream';
 
 const ev = (id: number, type: string, payload: Record<string, unknown>) => ({ id, type, timestamp: id * 10, payload });
 const userSays = (id: number, text: string) => ev(id, 'user', { type: 'user', message: { content: text } });
@@ -45,10 +46,17 @@ async function chatDom() {
   install('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
   /** `event` listeners of the mission streams the chat opened, newest last. */
   const streams: Array<(data: unknown) => void> = [];
+  /** m1's streams not closed yet. */
+  const held = new Set<object>();
+  let hidden = false;
+  Object.defineProperty(dom.window.document, 'hidden', { get: () => hidden, configurable: true });
   install('EventSource', class {
     private readonly mission: boolean;
-    constructor(url: string) { this.mission = url.startsWith('/api/ui/missions/m1/stream'); }
-    close() {}
+    constructor(url: string) {
+      this.mission = url.startsWith('/api/ui/missions/m1/stream');
+      if (this.mission) held.add(this);
+    }
+    close() { held.delete(this); }
     removeEventListener() {}
     addEventListener(kind: string, listener: (e: { data: string }) => void) {
       if (this.mission && kind === 'event') streams.push((data) => listener({ data: JSON.stringify(data) }));
@@ -113,7 +121,14 @@ async function chatDom() {
     },
     mount,
     unmount,
-    answer: (next: (query: URLSearchParams) => Reply) => { answer = next; },
+    held: () => held.size,
+    /** The tab goes to the background, or comes back. */
+    async show(visible: boolean) {
+      hidden = !visible;
+      await React.act(async () => { dom.window.document.dispatchEvent(new dom.window.Event('visibilitychange')); });
+    },
+    async act(run: () => void) { await React.act(async () => { run(); }); },
+    answer:(next: (query: URLSearchParams) => Reply) => { answer = next; },
     text: () => document.body.textContent ?? '',
     count: (needle: string) => (document.body.textContent ?? '').split(needle).length - 1,
     async close() {
@@ -362,6 +377,59 @@ test('a conversation holding Google content is read again from the daemon, not f
     assert.doesNotMatch(chat.text(), /Invoice from ACME/);
     assert.match(chat.text(), /Google content expired \(30-day rule\)/);
     assert.match(chat.text(), /you have one invoice/, 'the rest of the conversation stays');
+  } finally {
+    await chat.close();
+  }
+});
+
+/** A conversation at work, its tab then left in the background past the grace delay. */
+async function leftInBackground(t: import('node:test').TestContext) {
+  const chat = await chatDom();
+  chat.answer(() => Response.json({ ...TAIL, running: true }));
+  await chat.mount();
+  await chat.settle();
+  assert.equal(chat.held(), 1, 'a running mission is streamed');
+  chat.reads.length = 0;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await chat.show(false);
+  await chat.act(() => t.mock.timers.tick(HIDDEN_STREAM_GRACE_MS));
+  t.mock.timers.reset();
+  assert.equal(chat.held(), 0, 'a background tab holds no connection for it');
+  return chat;
+}
+
+test('a background tab gives the mission stream back, and catches up once on screen', async (t) => {
+  const chat = await leftInBackground(t);
+  try {
+    chat.answer(() => Response.json(detail({
+      running: true, has_more: true, oldest_event_id: 101,
+      events: [agentSays(101, 'first answer'), agentSays(102, 'second answer'), agentSays(103, 'written meanwhile')],
+    })));
+    await chat.show(true);
+    await chat.settle();
+    assert.equal(chat.held(), 1);
+    assert.deepEqual(chat.reads, ['?tail=300']);
+    assert.match(chat.text(), /first question/, 'the thread on screen stays');
+    assert.match(chat.text(), /written meanwhile/);
+    assert.equal(chat.count('second answer'), 1);
+  } finally {
+    await chat.close();
+  }
+});
+
+test('more written in the background than a page holds reads the conversation anew', async (t) => {
+  const chat = await leftInBackground(t);
+  try {
+    chat.answer(() => Response.json(detail({
+      running: true, has_more: true, oldest_event_id: 900, events: [agentSays(900, 'far later answer')],
+    })));
+    await chat.show(true);
+    await chat.settle();
+    // The catch-up page, then the two reads of a first opening.
+    assert.deepEqual(chat.reads, ['?tail=300', '?tail=40', '?tail=300'], 'no row in common: no hole is left in the thread');
+    assert.match(chat.text(), /far later answer/);
+    assert.doesNotMatch(chat.text(), /first question/);
+    assert.equal(chat.held(), 1);
   } finally {
     await chat.close();
   }
