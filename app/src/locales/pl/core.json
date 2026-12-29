@@ -552,6 +552,10 @@
   "appearance": {
     "title": "Wygląd",
     "dockIconRow": "Ikona podczas działania Timona",
+    "phoneTitle": "Na tym telefonie",
+    "hand": "Ręka",
+    "handRight": "Prawa",
+    "handLeft": "Lewa",
     "themeLayoutTitle": "Motyw i układ",
     "tintNative": "Natywne szarości",
     "tintLightTitle": "Odcień trybu jasnego",

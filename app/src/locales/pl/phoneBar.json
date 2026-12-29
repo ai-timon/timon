@@ -9,6 +9,8 @@
     "atHand": "Agenci pod ręką",
     "onCard": "Także w tej karcie czatu",
     "addAgent": "Dodaj",
+    "all": "Wszyscy · {count}",
+    "closeWheel": "Zamknij",
     "tabs": "Otwarte karty",
     "stack": {
       "questions": "{count, plural, one {# pytanie} few {# pytania} many {# pytań} other {# pytania}}",

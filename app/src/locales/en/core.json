@@ -599,6 +599,10 @@
   "appearance": {
     "title": "Appearance",
     "dockIconRow": "Icon while Timon runs",
+    "phoneTitle": "On this phone",
+    "hand": "Hand",
+    "handRight": "Right",
+    "handLeft": "Left",
     "themeLayoutTitle": "Theme and layout",
     "tintNative": "Native greys",
     "tintLightTitle": "Light mode tint",
