@@ -1506,6 +1506,58 @@ export function handleTaskBlocked(taskId: string, reason: string | null, opts: {
   scheduleWake(agent);
 }
 
+/** A task that has waited on its dependencies past the alert threshold. */
+export type LongWait = { task: TaskRow; waitedMs: number; waitingFor: string };
+
+/**
+ * Tells the pilots of high-priority tasks that they have been waiting for long
+ * (#793). The tasks stay PENDING and nothing is asked to be undone: this takes
+ * the way of the `task_blocked` recap because `notifyUser` writes to the
+ * person, never to the agent. One recap per pilot and series: a sequence of
+ * urgent tasks crosses the threshold in one go, and must cost one turn.
+ *
+ * The recap carries no `task_id`: `representBlockedTasks` reads the latest
+ * recap of a blocked task, and must not take this one for its block.
+ *
+ * Returns the tasks whose pilot was told: a recap that could not be written
+ * must neither be lost nor make the others go out again.
+ */
+export function notifyLongWaits(waits: readonly LongWait[]): string[] {
+  const told: string[] = [];
+  const groups = new Map<string, { recipient: TaskRecipient; waits: LongWait[] }>();
+  for (const wait of waits) {
+    const recipient = recipientForTask(wait.task);
+    const key = JSON.stringify([recipient.agent, recipient.toMission, wait.task.series_id, wait.task.owner_user_id]);
+    const group = groups.get(key);
+    if (group) group.waits.push(wait);
+    else groups.set(key, { recipient, waits: [wait] });
+  }
+  for (const { recipient: { agent, toMission, standIn }, waits: held } of groups.values()) {
+    const tasks = held.map((w) => w.task);
+    const title = held.length === 1
+      ? `High-priority task still waiting: ${tasks[0]!.title}`
+      : `${held.length} high-priority tasks still waiting`;
+    const body = [
+      ...held.map(({ task, waitedMs, waitingFor }) =>
+        `- \`${task.id}\` "${task.title}" (priority ${task.priority}) has waited ${Math.round(waitedMs / 60_000)} min for: ${waitingFor}`),
+      ``,
+      `Still PENDING: each starts by itself once what it waits for is done, and those tasks already take its priority in the queue.`,
+      `Check that they are moving; act only if one is stuck (blocked, silent, or no longer needed as a dependency).`,
+      `This is said once per wait.`,
+      ...(standIn ? [``, standIn] : []),
+    ].join('\n');
+    try {
+      enqueueRecap(agent, null, title, body, null, tasks[0]!.owner_user_id, toMission, recapRemoteOrigin(tasks), tasks);
+    } catch (err) {
+      console.error(`[wake] long wait of ${tasks.length} task(s) not reported to ${agent}: ${(err as Error).message}`);
+      continue;
+    }
+    told.push(...tasks.map((t) => t.id));
+    scheduleWake(agent);
+  }
+  return told;
+}
+
 /**
  * Boot pass over the BLOCKED tasks: hands the pilot only those it has not
  * been told about. Every BLOCKED task used to be re-sent at each start, so a
