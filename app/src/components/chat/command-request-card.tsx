@@ -12,7 +12,9 @@
  * project. The user runs it themselves, so "I ran it" (offered while pending
  * and after pasting) reports it done, with the output they may paste: the daemon
  * hands it to the agent as a message. The final state comes back with `command_request_resolved`, a
- * persisted event: a reload shows the card as it was left.
+ * persisted event: a reload shows the card as it was left. A card whose command
+ * ran from another one comes back superseded: no button, a link to that
+ * conversation.
  */
 
 import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
@@ -20,6 +22,8 @@ import { Check, CheckCheck, ClipboardPaste, Copy, Play, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { ChatLink } from '@/components/chat/chat-link';
+import { chatMissionHref } from '@/lib/chat-island-params';
 import {
   commandScope,
   fetchCommandRequests,
@@ -30,6 +34,7 @@ import {
   type CommandDecision,
   type CommandRequestView,
   type ResolveOutcome,
+  type SupersededBy,
 } from '@/lib/command-requests';
 import { copyToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
@@ -58,6 +63,28 @@ export function CommandLine({ command }: { command: string }): ReactElement {
       >
         <Copy className="size-3.5" />
       </button>
+    </div>
+  );
+}
+
+/** The card the daemon closed because this command already ran elsewhere: no button, a way to that conversation. */
+function SupersededState({ by, missionId }: { by: SupersededBy; missionId: string }): ReactElement {
+  const here = by.missionId === missionId;
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-superseded>
+      <span className="flex w-fit items-center gap-1 rounded bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+        <CheckCheck className="size-3 shrink-0" />
+        {t(here ? 'terminal.request.superseded.here' : 'terminal.request.superseded.elsewhere')}
+      </span>
+      {by.missionId && !here && (
+        <ChatLink
+          href={chatMissionHref(by.missionId)}
+          title={by.missionTitle || undefined}
+          className="text-[11.5px] text-primary underline-offset-2 hover:underline"
+        >
+          {t('terminal.request.superseded.open')}
+        </ChatLink>
+      )}
     </div>
   );
 }
@@ -236,6 +263,8 @@ export function CommandRequestCard({
                 <span className="text-[11px] text-muted-foreground">{t('terminal.request.hint')}</span>
               )}
             </div>
+          ) : shown.supersededBy ? (
+            <SupersededState by={shown.supersededBy} missionId={shown.missionId} />
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               <span
