@@ -2,5 +2,68 @@
   "widget": {
     "title": "Frentes de trabalho",
     "description": "Seus objetivos em andamento em todos os projetos: progresso, próximo passo e o que espera por você."
-  }
+  },
+  "section": {
+    "turn": "Sua vez",
+    "active": "Em andamento",
+    "queued": "A seguir",
+    "unlinked": "Fora das frentes de trabalho",
+    "finished": "Concluídos nesta semana"
+  },
+  "empty": {
+    "turn": "Nenhuma decisão a tomar.",
+    "active": "Nenhuma frente de trabalho ativa. Um agente pode abrir uma quando você pedir."
+  },
+  "filter": {
+    "label": "Filtrar por projeto",
+    "all": "Todos os projetos"
+  },
+  "turn": {
+    "delivery": "Entrega a confirmar",
+    "decision": "Decisão",
+    "person": "Sua ação",
+    "step": "Etapa a aprovar",
+    "publish": "Publicação a aprovar",
+    "question": "Pergunta",
+    "series_plan": "Plano a aprovar"
+  },
+  "next": {
+    "blocked": "Bloqueado: {reason}",
+    "waitingOn": "Aguardando: {what}"
+  },
+  "progress": {
+    "milestones": "{validated}/{total, plural, one {# marco} other {# marcos}}",
+    "none": "Nenhum marco"
+  },
+  "milestone": {
+    "validated": "validado",
+    "ready": "trabalho feito, a validar"
+  },
+  "state": {
+    "waiting": "Sua vez",
+    "blocked": "Bloqueado",
+    "working": "Em andamento",
+    "done": "Concluído"
+  },
+  "link": {
+    "task": "Tarefa",
+    "mission": "Conversa",
+    "series": "Série",
+    "todo": "TO DO",
+    "pull_request": "Solicitação de alteração"
+  },
+  "delivery": {
+    "question": "Esta frente de trabalho foi entregue?",
+    "confirm": "Confirmar a entrega",
+    "decline": "Ainda não"
+  },
+  "detail": {
+    "doneWhen": "Concluída quando",
+    "milestones": "Marcos",
+    "work": "Trabalho vinculado",
+    "conversation": "Abrir a conversa"
+  },
+  "loading": "Carregando…",
+  "retry": "Tentar de novo",
+  "unreachable": "O Timon não responde."
 }
