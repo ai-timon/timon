@@ -704,21 +704,24 @@ function finishAgentNode(runId: string, nodeId: string, status: 'ok' | 'error' |
 export function completeWorkflowTurn(missionId: string, payload: unknown): void {
   const mission = dbApi.getMission(missionId); if (!mission?.workflow_run_id) return;
   if (!dbApi.getWorkflowRun(mission.workflow_run_id)) return;
-  if (mission.workflow_node_id === null) {
-    aggregateRunUsage(mission.workflow_run_id);
-    return;
-  }
-  const nodeId = missionNodeId(missionId, mission.workflow_run_id);
-  if (!nodeId) return;
-  const { definition } = load(mission.workflow_run_id);
-  const node = definition.nodes.find((item) => item.id === nodeId);
-  if (!node || node.config.completion === 'explicit') return;
-  if (resultFailed(payload)) finishAgentNode(mission.workflow_run_id, nodeId, 'error', resultFailureMessage(payload));
-  else {
-    const result = parseAgentOutput(payload);
-    finishAgentNode(mission.workflow_run_id, nodeId, 'ok', null, result.output, result.port);
-  }
+  if (mission.workflow_node_id !== null) settleNodeTurn(mission.workflow_run_id, missionId, payload);
+  // Every turn costs, the one that follows `workflow_node_done` included.
   aggregateRunUsage(mission.workflow_run_id);
+}
+
+/** What a turn's `result` decides for the node its mission runs. */
+function settleNodeTurn(runId: string, missionId: string, payload: unknown): void {
+  const nodeId = missionNodeId(missionId, runId);
+  // A turn a steer cut is not the node's answer: the turn that follows is.
+  if (!nodeId || (payload as { timon_steered?: unknown } | null)?.timon_steered === true) return;
+  const node = load(runId).definition.nodes.find((item) => item.id === nodeId);
+  if (!node) return;
+  if (resultFailed(payload)) finishAgentNode(runId, nodeId, 'error', resultFailureMessage(payload));
+  // An explicit node succeeds only through `completeWorkflowNode`.
+  else if (node.config.completion !== 'explicit') {
+    const result = parseAgentOutput(payload);
+    finishAgentNode(runId, nodeId, 'ok', null, result.output, result.port);
+  }
 }
 
 function resultFailed(payload: unknown): boolean {
@@ -739,6 +742,8 @@ export function failWorkflowMission(missionId: string, error: string): void {
   // A settled attempt can exit after the next one has taken over the node.
   const nodeId = missionNodeId(missionId, mission.workflow_run_id);
   if (nodeId) finishAgentNode(mission.workflow_run_id, nodeId, 'error', error);
+  // A turn cut or a mission that dies may never send a `result`: count it here.
+  if (dbApi.getWorkflowRun(mission.workflow_run_id)) aggregateRunUsage(mission.workflow_run_id);
 }
 
 export function completeWorkflowNode(runId: string, nodeId: string, output: unknown, route = 'done'): boolean {
@@ -760,7 +765,8 @@ export function answerWorkflowHuman(runId: string, nodeId: string, answer: strin
 }
 
 function aggregateRunUsage(runId: string): void {
-  const rows = latestNodes(dbApi.listWorkflowRunNodes(runId)).filter((row) => row.mission_id);
+  // Every attempt, not the latest: a retried or looped node was paid for each time.
+  const rows = dbApi.listWorkflowRunNodes(runId).filter((row) => row.mission_id);
   const missions = [...new Set(rows.map((row) => row.mission_id!))].map((id) => dbApi.getMission(id)).filter((item): item is NonNullable<typeof item> => !!item);
   const pilot = dbApi.listMissionsByTrace(runId).find((mission) => mission.workflow_run_id === runId && mission.workflow_node_id === null);
   if (pilot && !missions.some((mission) => mission.id === pilot.id)) missions.push(pilot);
