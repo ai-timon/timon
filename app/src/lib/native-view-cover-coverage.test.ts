@@ -43,7 +43,7 @@ const PORTAL_EXEMPT: Record<string, string> = {
   'components/window-frame.tsx': 'the window controls, drawn for good in the title strip',
   'components/topbar.tsx': 'the bar\'s own icons, moved into the single bar of a phone, in place',
   'components/phone-bar-item.tsx': 'a widget\'s icon in the single bar of a phone, in place',
-  'components/phone-agents.tsx': 'the panel of all the agents is PhonePanel, which poses the marker in phone-panel.tsx',
+  'components/phone-agents.tsx': 'the panel of the agents is PhonePanel, which poses the marker in phone-panel.tsx',
   'components/phone-bar-agents.tsx': 'the agents of a chat card in the single bar of a phone, in place',
   'components/chat/composer.tsx': 'the composer\'s header, moved into the single bar of a phone, in place',
   'components/islands/island-drop-layer.tsx': 'drawn during an island drag, which detaches the view itself (useIslandGesture)',

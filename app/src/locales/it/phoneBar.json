@@ -4,11 +4,10 @@
     "open": "{name}: schede e strumenti",
     "sheet": "Schede e strumenti",
     "conversation": "Conversazione",
-    "agents": "{count, plural, one {# agente} other {# agenti}}",
     "agentsWorking": "{count} al lavoro",
     "agentsWaiting": "{count, plural, one {# ti aspetta} other {# ti aspettano}}",
-    "allAgents": "Tutti gli agenti",
-    "otherAgents": "Altri agenti",
+    "atHand": "Agenti a portata di mano",
+    "onCard": "Anche in questa scheda chat",
     "addAgent": "Aggiungi",
     "tabs": "Schede aperte",
     "stack": {

@@ -4,11 +4,10 @@
     "open": "{name}: abas e ferramentas",
     "sheet": "Abas e ferramentas",
     "conversation": "Conversa",
-    "agents": "{count, plural, one {# agente} other {# agentes}}",
     "agentsWorking": "{count} trabalhando",
     "agentsWaiting": "{count, plural, one {# espera você} other {# esperam você}}",
-    "allAgents": "Todos os agentes",
-    "otherAgents": "Outros agentes",
+    "atHand": "Agentes à mão",
+    "onCard": "Também neste cartão de chat",
     "addAgent": "Adicionar",
     "tabs": "Abas abertas",
     "stack": {

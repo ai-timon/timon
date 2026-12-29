@@ -177,7 +177,7 @@ test('a conversation whose title is hidden has no second line', async () => {
   }, Conversation, '/');
 });
 
-test('the agents of the chat card on screen come first, and give the bar back with the card', async () => {
+test('the agents of the chat card on screen wait in the panel, and give the bar back with the card', async () => {
   const { usePhoneConversation, usePhoneTabs } = await import('./phone-bar');
   const { PhoneBarAgents } = await import('@/components/phone-bar-agents');
   const { createElement } = await import('react');
@@ -202,12 +202,12 @@ test('the agents of the chat card on screen come first, and give the bar back wi
     const stack = () => host.querySelector<HTMLButtonElement>('[data-phone-stack]')!;
     const stacked = () => Array.from(host.querySelectorAll('[data-phone-stacked]')).map((el) => el.getAttribute('data-phone-stacked'));
     assert.deepEqual(pills(), ['NNova'], 'one agent on screen, the name it has on the card');
-    assert.deepEqual(stacked(), ['timon.main', 'sable'], 'the one at work leads');
+    assert.deepEqual(stacked(), ['timon.main'], 'the one in a conversation, not the ones at rest on the card');
     assert.equal(document.querySelector('[data-own-row]'), null, 'no second row of agents in the card');
     await act(async () => { stack().click(); });
     const panel = host.querySelector<HTMLElement>('[data-phone-panel=agents]')!;
     const names = Array.from(panel.querySelectorAll('[data-phone-agent]')).map((el) => el.getAttribute('data-phone-agent'));
-    assert.deepEqual(names, ['nova', 'sable', 'timon.main'], "the card's own, then the others");
+    assert.deepEqual(names, ['timon.main', 'nova', 'sable'], 'the agents at hand, then the rest of the card');
     assert.ok(panel.querySelector('[data-add]'), 'the + ends the agents of the card');
     await act(async () => { panel.querySelector<HTMLButtonElement>('[data-phone-agent="sable"]')!.click(); });
     assert.deepEqual(picked, ['sable']);

@@ -7,7 +7,7 @@
  */
 
 // Explicit import: the test compilation turns JSX into `React.createElement` (tsconfig `jsx: preserve`).
-import React, { type ReactNode } from 'react';
+import React, { type ReactNode, type Ref } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { phonePanelId } from '@/components/phone-panel';
 import { accentVars } from '@/lib/accent-color';
@@ -61,11 +61,13 @@ export function PhoneFace({ color, bare = false, size = 'md', state = 'idle', ri
 }
 
 /**
- * The agent on screen, or the page's widget without one. It gives its name's
- * room first when the bar is short of it.
+ * The agent on screen, or the page's widget without one. Its name has the room
+ * of the bar first (`stackFaces`), and is cut only past that.
  */
-export function PhonePill({ name, face, state = 'idle' }: {
+export function PhonePill({ name, nameRef, face, state = 'idle' }: {
   name: string;
+  /** The words, whose whole width decides what is left to the others. */
+  nameRef?: Ref<HTMLSpanElement>;
   /** Absent for a page or a widget: the name alone. */
   face?: ReactNode;
   state?: ActiveState;
@@ -86,7 +88,7 @@ export function PhonePill({ name, face, state = 'idle' }: {
     >
       <span className={cn('flex h-9 min-w-0 items-center gap-1.5 rounded-full bg-muted pr-2', face ? 'pl-0.5' : 'pl-3')}>
         {face}
-        <span className="min-w-0 truncate text-[13.5px] font-semibold text-foreground">{name}</span>
+        <span ref={nameRef} className="min-w-0 truncate text-[13.5px] font-semibold text-foreground">{name}</span>
         <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
       </span>
     </button>

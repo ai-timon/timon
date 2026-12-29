@@ -4,11 +4,10 @@
     "open": "{name}: pestañas y herramientas",
     "sheet": "Pestañas y herramientas",
     "conversation": "Conversación",
-    "agents": "{count, plural, one {# agente} other {# agentes}}",
     "agentsWorking": "{count} trabajando",
     "agentsWaiting": "{count, plural, one {# te espera} other {# te esperan}}",
-    "allAgents": "Todos los agentes",
-    "otherAgents": "Otros agentes",
+    "atHand": "Agentes a mano",
+    "onCard": "También en esta tarjeta de chat",
     "addAgent": "Añadir",
     "tabs": "Pestañas abiertas",
     "stack": {

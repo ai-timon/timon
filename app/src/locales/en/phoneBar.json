@@ -4,11 +4,10 @@
     "open": "{name}: tabs and tools",
     "sheet": "Tabs and tools",
     "conversation": "Conversation",
-    "agents": "{count, plural, one {# agent} other {# agents}}",
     "agentsWorking": "{count} at work",
     "agentsWaiting": "{count, plural, one {# needs you} other {# need you}}",
-    "allAgents": "All agents",
-    "otherAgents": "Other agents",
+    "atHand": "Agents at hand",
+    "onCard": "Also in this chat card",
     "addAgent": "Add",
     "tabs": "Open tabs",
     "stack": {

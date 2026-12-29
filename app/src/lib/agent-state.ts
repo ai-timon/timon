@@ -28,6 +28,9 @@ export type ActiveAgent = {
   interrupted_reason?: string | null;
   pending_messages?: number;
   open_deliveries?: number;
+  /** A person takes part in one of its running missions, as opposed to a task,
+   *  a routine or another agent's. Absent on an older daemon. */
+  attended?: boolean;
   project: string | null;
   emoji?: string | null;
   color?: string | null;

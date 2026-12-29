@@ -4,11 +4,10 @@
     "open": "{name}: karty i narzędzia",
     "sheet": "Karty i narzędzia",
     "conversation": "Rozmowa",
-    "agents": "{count, plural, one {# agent} few {# agenci} many {# agentów} other {# agenta}}",
     "agentsWorking": "{count} przy pracy",
     "agentsWaiting": "{count, plural, one {# czeka na Ciebie} few {# czekają na Ciebie} many {# czeka na Ciebie} other {# czeka na Ciebie}}",
-    "allAgents": "Wszyscy agenci",
-    "otherAgents": "Inni agenci",
+    "atHand": "Agenci pod ręką",
+    "onCard": "Także w tej karcie czatu",
     "addAgent": "Dodaj",
     "tabs": "Otwarte karty",
     "stack": {
