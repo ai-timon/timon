@@ -523,6 +523,8 @@
       },
       "alreadyInstalled": "La version {version} est déjà installée. L'installation la remplace.",
       "replacesPackage": "Cet identifiant appartenait à {pkg}, un autre paquet qui n'est plus installé. Installer celui-ci retire ce qui avait été accordé à {pkg} : secrets du coffre, hôtes ouverts, approbations. Ses réglages et ses données sont effacés (les réglages secrets devront être ressaisis) et son dossier de données part en corbeille. Les connexions des utilisateurs repassent en attente d'approbation et leurs clés sont effacées.",
+      "replacesInstalledPackage": "{pkg} est installé et utilise le même identifiant. Installer celui-ci le remplace : {pkg} est désinstallé et ce qui lui avait été accordé est retiré, notamment les secrets du coffre, les hôtes ouverts, les approbations, l'accès aux comptes Google et les comptes liés. Accordez ici ou ensuite ce dont celui-ci a besoin. Ses réglages et ses données sont effacés (les réglages secrets devront être ressaisis), son dossier de données part en corbeille, ses routines et déclencheurs sont désactivés, et les connexions des utilisateurs repassent en attente d'approbation sans leurs clés.",
+      "replaceInstalled": "Remplacer",
       "replaced": {
         "signedOverCopy": "Ce fichier est signé. Il remplace la copie de développement non signée installée ici (version {version}) ; ses données, ses réglages et ses autorisations sont conservés.",
         "signedOverFolder": "Ce fichier est signé. Il remplace la copie de développement non signée qui tourne ici depuis un dossier de cette machine (version {version}) : Timon n'utilisera plus ce dossier, et ses fichiers restent tels quels. Les données, les réglages et les autorisations du plugin sont conservés.",
@@ -644,7 +646,9 @@
         "not-provider": "Ce plugin n'est pas un fournisseur.",
         "not-grantable": "Un secret coché ne peut pas être accordé depuis cette fiche.",
         "conflict": "Le coffre a refusé l’accord : un secret de ce nom y est déjà accordé. Réglez-le sur la page Secrets.",
-        "unreviewed-acknowledgement-required": "Personne n'a relu ce plugin et il demande des permissions sensibles : acceptez-les d'abord sur la fiche d'installation."
+        "unreviewed-acknowledgement-required": "Personne n'a relu ce plugin et il demande des permissions sensibles : acceptez-les d'abord sur la fiche d'installation.",
+        "id-taken": "Un autre plugin installé utilise le même identifiant. Relisez la fiche avant de le remplacer, ou supprimez d'abord celui qui est installé.",
+        "replacement-unsigned": "Ce plugin n'est pas signé et ne serait pas chargé : celui qui est installé reste. Activez d'abord le mode développeur."
       },
       "pickFolderRemote": "Choisir un dossier de plugin sur la machine connectée…",
       "pickArchiveRemote": "Choisir une archive de plugin sur la machine connectée…",

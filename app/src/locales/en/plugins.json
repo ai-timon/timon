@@ -523,6 +523,8 @@
       },
       "alreadyInstalled": "Version {version} is already installed. Installing replaces it.",
       "replacesPackage": "This id belonged to {pkg}, a different package that is no longer installed. Installing this one withdraws what {pkg} was granted: vault secrets, opened hosts, approvals. Its settings and stored data are deleted (secret settings must be typed again) and its data folder is moved to the trash. User connections go back to approval and their keys are deleted.",
+      "replacesInstalledPackage": "{pkg} is installed and uses the same id. Installing this one replaces it: {pkg} is uninstalled, and what it was granted is withdrawn, including vault secrets, opened hosts, approvals, Google account access and linked accounts. Grant again here or afterwards what this one needs. Its settings and stored data are deleted (secret settings must be typed again), its data folder is moved to the trash, its routines and triggers are switched off, and user connections go back to approval without their keys.",
+      "replaceInstalled": "Replace",
       "replaced": {
         "signedOverCopy": "This file is signed. It replaces the unsigned development copy installed here (version {version}); its data, settings and grants are kept.",
         "signedOverFolder": "This file is signed. It replaces the unsigned development copy that runs here from a folder on this machine (version {version}): Timon stops using that folder, and its files stay as they are. The plugin's data, settings and grants are kept.",
@@ -644,7 +646,9 @@
         "not-provider": "This plugin is not a provider.",
         "not-grantable": "A ticked secret cannot be granted from this sheet.",
         "conflict": "The vault refused the grant: a secret of this name is already granted there. Resolve it on the Secrets page.",
-        "unreviewed-acknowledgement-required": "This plugin was not reviewed by a person and asks for sensitive permissions: accept them on the install sheet first."
+        "unreviewed-acknowledgement-required": "This plugin was not reviewed by a person and asks for sensitive permissions: accept them on the install sheet first.",
+        "id-taken": "Another installed plugin uses the same id. Review the sheet before replacing it, or remove the installed one first.",
+        "replacement-unsigned": "This plugin is unsigned and would not load, so the installed one stays. Turn on developer mode first."
       },
       "pickFolderRemote": "Choose a plugin folder on the connected machine…",
       "pickArchiveRemote": "Choose a plugin archive on the connected machine…",
