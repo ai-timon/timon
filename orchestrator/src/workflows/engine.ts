@@ -21,6 +21,7 @@ import { secretsEnvFor, systemEnv } from '../secrets/env.js';
 import { redactDeep } from '../secrets/redact.js';
 import { scriptNodeApproval, scriptNodeDenied } from './nodes/script.js';
 import { runHttpNode } from './nodes/http.js';
+import { scrubJson, scrubText } from './scrub.js';
 import { prepareWorkflowCoordinator, reportToWorkflowCoordinator } from './coordinator.js';
 import { kanbanPipelineNodeConfigSchema } from './nodes/kanban-pipeline-config.js';
 import { chainTasksOf, kanbanChainEnd, kanbanPipelineReasonText, startKanbanPipeline, type KanbanPipelineOutput } from './nodes/kanban-pipeline.js';
@@ -508,7 +509,7 @@ async function runNode(runId: string, nodeId: string, attempt: number, definitio
         const denied = scriptNodeDenied(workflow.owner_user_id) ?? (run.owner_user_id === workflow.owner_user_id ? null : scriptNodeDenied(run.owner_user_id));
         if (denied) throw new Error(denied);
         const secrets = secretsEnvFor({ agent: `wf.${workflow.slug}.${nodeId}`, project: workflow.project });
-        const env = Object.fromEntries((cfg.env ?? []).filter((name) => Object.hasOwn(secrets, name)).map((name) => [name, secrets[name]!])) as NodeJS.ProcessEnv;
+        const env = Object.fromEntries((cfg.env ?? []).filter((name) => Object.hasOwn(secrets, name)).map((name) => [name, secrets[name]!]));
         // Checked right before the spawn, nothing awaited in between: what
         // runs is what was read, and only what a person approved.
         const { cwd, problem } = scriptNodeApproval(workflow, cfg);
@@ -517,9 +518,11 @@ async function runNode(runId: string, nodeId: string, attempt: number, definitio
         // `loadSecretsAtBoot` puts there would reach any program a workflow names
         // (same rule as a trigger's script, `triggers/script-run.ts`).
         const result = await getHost().execAsync(cfg.bin, cfg.args ?? [], { cwd, env: { ...systemEnv(), TIMON_HOME, ...env }, timeout: cfg.timeoutMs ?? 30_000, maxBuffer: 1_048_576 });
-        if (result.code !== 0) throw new Error(String(redactDeep(`script failed (code ${result.code}): ${result.stderr}`)));
+        // Only what this node injected is replaced by name: the system variables
+        // next to it are no secret, and masking them would garble the output.
+        if (result.code !== 0) throw new Error(`script failed (code ${result.code}): ${scrubText(result.stderr, env)}`);
         try { output = JSON.parse(result.stdout); } catch { output = { text: result.stdout }; }
-        output = redactDeep(output);
+        output = scrubJson(output, env);
         break;
       }
       case 'http': {

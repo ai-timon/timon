@@ -1,5 +1,6 @@
 import { migrateTodoOutcomeColumns } from './todo-outcome-migration.js';
 import { backfillWakeParentsOnce } from './wake-parent-backfill.js';
+import { callsForTurn } from './wake-turn.js';
 import { migrateSeriesLanding } from './series-landing-schema.js';
 import { builtinDefinitionFor, definitionFor, isBuiltinPipelineId, isSelfMergePipeline, setUserPipelineResolver } from './pipeline-modes.js';
 import type { PipelineDefinition, PipelineStep } from './pipeline-definition.js';
@@ -249,6 +250,16 @@ db.function('timon_agent_in_bound', { deterministic: false }, (agent: unknown, j
   const project = missionProjectResolver(null, null, agent, bound.registry);
   return !project || !bound.registered.has(project) || bound.visible.has(project) ? 1 : 0;
 });
+
+// 1 when an inbox message calls for a turn of its recipient: the wake-loop's
+// own rule, so a count made here cannot disagree with what it delivers.
+db.function('timon_calls_for_turn', { deterministic: true }, (kind: unknown, inReplyTo: unknown, fromAgent: unknown, payload: unknown) =>
+  callsForTurn({
+    kind: String(kind),
+    in_reply_to: typeof inReplyTo === 'string' ? inReplyTo : null,
+    from_agent: String(fromAgent),
+    payload: String(payload),
+  }) ? 1 : 0);
 
 let missionRegistryStmt: Database.Statement | null = null;
 function missionRegistry(): MissionRegistryRow[] {
@@ -1936,6 +1947,8 @@ CREATE TABLE IF NOT EXISTS user_prefs (
   // The account's default series plan (`users/series-plan-default.ts`, issue #203):
   // a JSON object `{mode, primaryPresetId, fallbackPresetId, skipDialog}`; NULL = none.
   if (!prefCols.includes('series_plan_default')) db.exec(`ALTER TABLE user_prefs ADD COLUMN series_plan_default TEXT`);
+  // The look of the account's voice call sphere (`users/call-sphere-style.ts`); NULL = the default one.
+  if (!prefCols.includes('call_sphere_style')) db.exec(`ALTER TABLE user_prefs ADD COLUMN call_sphere_style TEXT`);
   // The notices the account closed for good (`users/dismissed-notices.ts`): a
   // JSON array of `<pluginId>:<noticeId>`, so a card closed on one client stays closed on the others.
   if (!prefCols.includes('dismissed_notices')) db.exec(`ALTER TABLE user_prefs ADD COLUMN dismissed_notices TEXT`);
@@ -3466,6 +3479,9 @@ export { PIPELINES, isCodeOnlyPipeline, isSelfMergePipeline } from './pipeline-m
  *  merges the job's branch into its local target (`local-landing.ts`). */
 export const TASK_LANDINGS = ['pr', 'local'] as const;
 
+/** What a stop says of each task it leaves without a pilot. */
+export type OwnedOpenTask = Pick<TaskRow, 'id' | 'title' | 'status' | 'agent_name'>;
+
 export type TaskRow = {
   id: string;
   title: string;
@@ -4259,6 +4275,14 @@ export type AgentMessageRow = {
   /** Last time the wake loop put this request off because its recipient was busy.
    *  Its age counts from there (`expireStalePending`). NULL = never. */
   deferred_at: number | null;
+};
+
+/** What a mission's agent has yet to read or answer (`missionPendingWork`). */
+export type MissionPendingWork = {
+  pending_messages: number;
+  pending_deliverable: number;
+  pending_informational: number;
+  open_deliveries: number;
 };
 
 export type RoutineRow = {
@@ -5317,11 +5341,13 @@ function scanMissionEvents(missionId: string, scan: MissionEventScan): unknown[]
 const listRecentEventsStmt = db.prepare(`SELECT * FROM events ORDER BY id DESC LIMIT ?`);
 // database and SQLite does not reference across
 // an ATTACH. Last events of ONE mission,
-// newest first. Used to derive the death cause after the fact (see
+// newest first. Used to derive the death cause after the fact.
+// `orphaned_tasks` is Timon's own note about a stop: counted as the last event, it
+// would push the quota refusal that came before out of the window.
 const lastMissionEventsStmt = db.prepare(
-  `SELECT * FROM events WHERE mission_id = ? ORDER BY id DESC LIMIT ?`,
+  `SELECT * FROM events WHERE mission_id = ? AND type <> 'orphaned_tasks' ORDER BY id DESC LIMIT ?`,
 );
-// detectMissionDeathSignal): the reliable signal is in
+// (see detectMissionDeathSignal): the reliable signal is in
 // the persisted stream, not in the
 // process exit code. Date of a mission's last
 const lastMissionEventAtStmt = db.prepare(
@@ -5596,9 +5622,12 @@ const countEventsStmt = db.prepare(`SELECT COUNT(*) as n FROM events WHERE missi
 // Inbox items still owed to a mission: addressed to it, or — while it is the
 // agent's live mission — to its agent with no mission named. Human escalations
 // (`from_agent = 'orchestrator'`) wait for a person and never wake an agent, so
-// they are not "owed" to the mission.
+// they are not "owed" to the mission. `deliverable` counts the ones that call
+// for a turn: the others wait to be read and never wake the agent.
 const countPendingMessagesStmt = db.prepare(
-  `SELECT COUNT(*) AS n FROM agent_messages
+  `SELECT COUNT(*) AS n,
+          COUNT(*) FILTER (WHERE timon_calls_for_turn(kind, in_reply_to, from_agent, payload) = 1) AS deliverable
+     FROM agent_messages
     WHERE status = 'pending' AND from_agent != 'orchestrator'
       AND (to_mission = ? OR (? = 1 AND to_mission IS NULL AND to_agent = ?))`,
 );
@@ -6283,6 +6312,20 @@ const seriesOfMissionStmt = db.prepare(
 const listTasksBySeriesStmt = db.prepare(
   `SELECT * FROM tasks WHERE series_id = ? ORDER BY created_at ASC`,
 );
+// The open tasks a mission answers for. A series keeps the id of the mission that
+// opened it for life: a task another mission pilots by now is not the opener's.
+const listOpenTasksOwnedByMissionStmt = db.prepare(
+  `SELECT id, title, status, agent_name FROM tasks
+    WHERE (creator_mission_id = @id OR (creator_mission_id IS NULL AND series_id = @id))
+      AND status IN ('PENDING', 'IN_PROGRESS', 'BLOCKED')
+    ORDER BY created_at ASC`,
+);
+// Only a stop newer than the last turn counts: whoever reopened the mission since took it back.
+const orphanedTasksStopStmt = db.prepare(
+  `SELECT json_extract(e.payload, '$.mission_status') FROM events e JOIN missions m ON m.id = e.mission_id
+    WHERE e.mission_id = ? AND e.type = 'orphaned_tasks' AND e.id > COALESCE(m.turn_opened_event, -1)
+    ORDER BY e.id DESC LIMIT 1`,
+).pluck();
 const remapSeriesStmt = db.prepare(
   `UPDATE tasks SET creator_mission_id = ?, updated_at = ?
     WHERE series_id = ? AND status IN ('PENDING', 'IN_PROGRESS', 'BLOCKED')`,
@@ -8645,6 +8688,16 @@ export const dbApi = {
   listTasksBySeries(seriesId: string): TaskRow[] {
     return listTasksBySeriesStmt.all(seriesId) as TaskRow[];
   },
+  /** Open tasks this mission pilots, oldest first: what a stop leaves without a pilot. */
+  listOpenTasksOwnedByMission(missionId: string): OwnedOpenTask[] {
+    return listOpenTasksOwnedByMissionStmt.all({ id: missionId }) as OwnedOpenTask[];
+  },
+  /** How the mission ended when a stop left open tasks behind (`orphaned_tasks` event)
+   *  and no turn opened since; null otherwise. `interrupted_reason` cannot tell: the idle
+   *  reaper records `killed` too. */
+  orphanedTasksStop(missionId: string): 'terminated' | 'failed' | null {
+    return (orphanedTasksStopStmt.get(missionId) as 'terminated' | 'failed' | undefined) ?? null;
+  },
   /** Series piloted by this orchestrator mission, if it pilots one.
    *  Accepts either the series id or the current pilot's id. */
   seriesIdForMission(missionId: string): string | null {
@@ -9884,10 +9937,18 @@ export const dbApi = {
    *  statements above) — what its agent has yet to read or answer. The agent's
    *  unaddressed inbox counts only for a mission still `running`: it goes to the
    *  agent's next mission, so crediting it to every finished one would stamp the
-   *  same count on the whole history. */
-  missionPendingWork(missionId: string, agent: string, status: string): { pending_messages: number; open_deliveries: number } {
+   *  same count on the whole history.
+   *
+   *  `pending_messages` is the sum of `pending_deliverable` (they call for a
+   *  turn, `wake-turn.ts`) and `pending_informational` (free messages,
+   *  notifications, uncorrelated responses): without the split, unread notes
+   *  hide a request nobody delivered. */
+  missionPendingWork(missionId: string, agent: string, status: string): MissionPendingWork {
+    const pending = countPendingMessagesStmt.get(missionId, status === 'running' ? 1 : 0, agent) as { n: number; deliverable: number };
     return {
-      pending_messages: (countPendingMessagesStmt.get(missionId, status === 'running' ? 1 : 0, agent) as { n: number }).n,
+      pending_messages: pending.n,
+      pending_deliverable: pending.deliverable,
+      pending_informational: pending.n - pending.deliverable,
       open_deliveries: (countOpenDeliveriesStmt.get(missionId) as { n: number }).n,
     };
   },
@@ -12912,6 +12973,25 @@ export const dbApi = {
          updated_at=excluded.updated_at`,
     ).run(userId, DEFAULT_USER_PREFS.theme, DEFAULT_USER_PREFS.layout, DEFAULT_USER_PREFS.scheme, now, value ? JSON.stringify(value) : null);
     return value;
+  },
+
+  /** The account's call sphere style; null with no account, no row or nothing chosen: the default one. */
+  userCallSphereStyleGet(userId: string | null | undefined): string | null {
+    if (!userId) return null;
+    const row = db.prepare(`SELECT call_sphere_style FROM user_prefs WHERE user_id=?`).get(userId) as { call_sphere_style: string | null } | undefined;
+    return row?.call_sphere_style ?? null;
+  },
+  /** Already validated by the route; null goes back to the default. The chrome columns keep their defaults when the row is new. */
+  userCallSphereStyleSet(userId: string, style: string | null): string | null {
+    if (!userId) throw new Error('user_prefs.user_id must not be empty');
+    db.prepare(
+      `INSERT INTO user_prefs (user_id, theme, layout, scheme, updated_at, call_sphere_style)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         call_sphere_style=excluded.call_sphere_style,
+         updated_at=excluded.updated_at`,
+    ).run(userId, DEFAULT_USER_PREFS.theme, DEFAULT_USER_PREFS.layout, DEFAULT_USER_PREFS.scheme, Date.now(), style);
+    return style;
   },
 
   // ── plugin_kv : third-party plugin storage ──────────────────────────────

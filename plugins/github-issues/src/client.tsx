@@ -12,7 +12,7 @@
  * The list is read again when an imported idea moves elsewhere: the host half
  * says so on the plugin's realtime topic.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import * as ui from '@timon/ui';
 import type { ClientContext, WidgetChromeProps } from '@timon-ai/sdk';

@@ -1,7 +1,8 @@
 /**
  * The voice packages of the release open with `missions:spawn`, as calling did
  * before they were packages: their line in the gallery, their browser half and
- * their own router. Nothing else opens, and nobody else's package does. A real
+ * their own router. The dictation engine opens its browser half to every
+ * account. Nothing else opens, and nobody else's package does. A real
  * loader and real requests: the proof that a package comes with the release has
  * to reach each of the three doors.
  */
@@ -31,7 +32,7 @@ const { SESSION_COOKIE } = await import('../users/session.js');
 const { dbApi } = await import('../db.js');
 const { createTestAccount, grantTestPermissions } = await import('../../tests/helpers/accounts.js');
 
-const IDS = ['call', 'gpt-live', 'acme-voice'] as const;
+const IDS = ['call', 'gpt-live', 'local-dictation', 'acme-voice'] as const;
 /** Where the files come from, as the loader finds them. */
 type Origin = 'shipped' | 'altered' | 'installed';
 
@@ -165,4 +166,36 @@ test('the three doors are all it opens: no page, no menu entry, no plugin the in
     method: 'POST', headers: { cookie: caller, 'content-type': 'application/json' }, body: JSON.stringify({ enabled: false }),
   });
   assert.ok([403, 404].includes(off.status), 'its switch');
+});
+
+/** Listed and served to the browser; its own router stays shut. */
+const HALF = [true, 200, 404] as const;
+
+test('the dictation engine of the release reaches every account, whatever its role, and only its browser half', async (t) => {
+  const { loader, base, get, doors } = await daemon(t, 'shipped');
+  for (const permissions of [[], ['page:/chat'], ['missions:spawn']]) {
+    assert.deepEqual(await doors('local-dictation', await member(base, permissions)), HALF, permissions.join() || 'no grant');
+    const view = surfacesForViewer({ id: 'member', isSuperadmin: false, permissions }, publicPlugins(loader));
+    assert.ok(view.all !== true);
+    assert.equal(view.plugins.includes('local-dictation') || view.pages.includes('/local-dictation') || view.nav.includes('local-dictation'), false);
+  }
+  const none = await member(base, []);
+  for (const id of ['call', 'gpt-live', 'acme-voice']) assert.deepEqual(await doors(id, none), SHUT, id);
+  assert.ok([403, 404].includes((await get('/api/plugins/local-dictation/settings', none)).status), 'its settings');
+  const off = await fetch(`${base}/api/plugins/local-dictation/enabled`, {
+    method: 'POST', headers: { cookie: none, 'content-type': 'application/json' }, body: JSON.stringify({ enabled: false }),
+  });
+  assert.ok([403, 404].includes(off.status), 'its switch');
+  assert.deepEqual(await doors('local-dictation'), [401, 401, 401], 'nobody signed in');
+});
+
+test('the dictation engine stays refused by a role, and its id opens nothing from another source', async (t) => {
+  const { base, doors } = await daemon(t, 'shipped');
+  for (const refusal of ['-plugin:local-dictation', '-plugin:*']) {
+    assert.deepEqual(await doors('local-dictation', await member(base, ['page:/chat', refusal])), SHUT, refusal);
+  }
+  for (const origin of ['installed', 'altered'] as const) {
+    const other = await daemon(t, origin);
+    assert.deepEqual(await other.doors('local-dictation', await member(other.base, ['page:/chat'])), SHUT, origin);
+  }
 });

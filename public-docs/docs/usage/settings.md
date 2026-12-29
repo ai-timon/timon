@@ -440,7 +440,13 @@ The conversation goes on when you open another page of Timon or another mission.
 - **See the controls**: point at it, or tap it. The name of the agent appears next to it, with buttons to mute the microphone, go back to the conversation when it is not on screen, and hang up. They come by themselves when something needs you, and while a dialog covers the sun.
 - **With the keyboard**: when it has the focus, the arrow keys move it, and **+** and **−** resize it.
 
-A small microphone on the edge of the sun shows whether yours is on or muted.
+While your microphone is muted, a small crossed-out microphone stays on the edge of the sun. Nothing is shown there while it is on.
+
+You can swap the sun for another look. **Settings → Interface → Voice → Call sphere** shows four styles, yours among them; **See more** shows the others and **See less** folds them back. The previews play a short made-up call, without using your microphone: among Timon's own styles, only yours and the one you point at move, while a plugin's style always does. Timon comes with **Sun**, the default, and eleven animated orbs: **Quantum**, **Bricks**, **Pixels**, **Water light**, **Storm**, **Terminal**, **Planet**, **Radar**, **LED wall**, **Meadow** and **Thermal**. A [plugin](../plugins/call-sphere-style.md) can add more, listed after Timon's own. Everything above works the same with any of them. Your choice is kept for your account, on every device you use, and applies at once, even during a conversation.
+
+![The Call sphere setting on a phone: four styles, the chosen one in the last place, and See more](/img/call-sphere/first-four.webp)
+
+The orbs are drawn by your device's graphics chip. Where it cannot draw them (WebGL turned off, for instance), you get the sun, as you do when a plugin's style breaks or its plugin is removed. When your system asks for less motion, the orbs keep still: their look changes when the agent starts working or talking, and their light follows the voices. The orbs are adapted from [OrbKit](https://github.com/zzzzshawn/orbkit) by zzzzshawn, under the MIT licence.
 
 Click the conversation button again, or hang up from the sun's controls, to end the conversation. The microphone is released as soon as it ends. Dictation and a voice conversation never share the microphone: starting a conversation stops a dictation, which keeps what it wrote, and dictation waits for the end of the conversation.
 

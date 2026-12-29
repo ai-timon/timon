@@ -23,7 +23,7 @@ declare global {
         info: () => Promise<{ home: string; platform: string; appImage: string | null }>;
         run: (request: { mode: 'keep' | 'delete'; confirmation: string; locale: string }) => Promise<{ cancelled: boolean }>;
       };
-      /** Local dictation (TODO #443); read through `plugins-client/local-dictation/desktop-speech`. Absent before it. */
+      /** Local dictation (TODO #443); read through `plugins/local-dictation/src/desktop-speech`. Absent before it. */
       speech?: unknown;
       /**
        * Download of a newer Timon (docs/AUTO-UPDATE.md P2): the shell reads the

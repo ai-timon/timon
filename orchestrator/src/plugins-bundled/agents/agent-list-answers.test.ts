@@ -63,13 +63,13 @@ test('the agent list answers stay the same for 10 and 100 agents, flat, star and
 
 test('GET /api/agents/active answers stay the same, for the operator and for one account', async () => {
   assert.deepEqual(await activeAnswers(), {
-    '20 agents, 500 missions operator': '317949b4ec24bbbf53d7728ba2b31ba4b14a060e77b4832843e89f7fcbbb370c',
-    '20 agents, 500 missions alex': '7b361c92493d5bf43a86ae0673218cada5e0c332064eff0f7832d2f637a3b113',
-    '20 agents, 500 missions, mixed operator': 'ef1f675ca59dc8d58b5963ec5a586029a9367518c38c90eae0a4492bfb83e3d6',
-    '20 agents, 500 missions, mixed alex': '9fab19b1254a55c9805a2b1dadf678922bda64a41eee3e904359489920f8192f',
-    '100 agents, 100 missions operator': '84d068d47041ad487fed3b9e875fa15593ba3cae1c1b39a018f5c75f2687aefb',
-    '100 agents, 100 missions alex': '9379b7326e19a7cfea79d60b6b48c423a72b75edcd40fbab4a557274a98eb60f',
-    '13 agents, 180 missions, mixed operator': '2af692a21b15dff9f2426eb6a42d6aad1164f4633fa8b4ad63ab6dacd257ce26',
-    '13 agents, 180 missions, mixed alex': '27aa5432d2d7aca8cc3a293ef90d148e6d2ac294122628ca8db82e82c1d70f64',
+    '20 agents, 500 missions operator': 'd96e417724e4e68b850cf0a35b30fa9553b2da6a7530c4d27e4126c9128b94e4',
+    '20 agents, 500 missions alex': '1f96df5888997dc73a439086117ba94a4c69c077cb79e8755ef62ce6d92200fe',
+    '20 agents, 500 missions, mixed operator': '24a587df234a9820e53857f05f0736a7040911e9152b0393d45800673da59efe',
+    '20 agents, 500 missions, mixed alex': 'c6d1b94c19be713f2e7ac5289bfa4e4784bccb0670da7ce2324c524397645a89',
+    '100 agents, 100 missions operator': '734f1ebf5781f1c9624066939809930d78abedef6a50065277f8dc37f5d98108',
+    '100 agents, 100 missions alex': 'fdb753e16ae28a64ee6d471873217775082389585c7bfeeacf7fd546f0c12803',
+    '13 agents, 180 missions, mixed operator': 'd7285cae641f61e71a3dc7c77fc7c6a711666166c3e96bdb505d597afd27f3b6',
+    '13 agents, 180 missions, mixed alex': 'd51cec2985263b1fe1ba84e89d4ee03e96ab3a4033832f43d8186b8424970bf0',
   });
 });

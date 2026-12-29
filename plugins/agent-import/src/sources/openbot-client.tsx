@@ -6,7 +6,7 @@
  * archive the user picks is staged as is: the engine recognises it by its
  * content (`timon-agent-import.json`, or the older `openbot-import.json`).
  */
-import React from 'react';
+import React, { createElement } from 'react';
 import type { ClientContext } from '@timon-ai/sdk';
 import { useAgentImport } from '../hooks.js';
 

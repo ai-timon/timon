@@ -91,7 +91,7 @@ const RETURN_KINDS = new Set(['mission_complete', 'task_closed']);
 
 /** Returns the work-return payload carried by this message, or null if
  *  it is another one (wake recap, agent→agent message, free text). */
-export function returnPayloadOf(msg: DigestMessage): ReturnPayload | null {
+export function returnPayloadOf(msg: Pick<DigestMessage, 'payload'>): ReturnPayload | null {
   let parsed: unknown;
   try { parsed = JSON.parse(msg.payload); } catch { return null; }
   if (!parsed || typeof parsed !== 'object') return null;

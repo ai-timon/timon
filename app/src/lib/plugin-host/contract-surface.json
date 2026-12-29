@@ -1,5 +1,5 @@
 {
-  "apiVersion": 42,
+  "apiVersion": 43,
   "clientContext": {
     "api": {
       "type": "function",
@@ -919,7 +919,11 @@
       },
       "PhoneBarItem": {
         "type": "export",
-        "since": 42
+        "since": 43
+      },
+      "useCallSphere": {
+        "type": "export",
+        "since": 43
       }
     },
     "api.js": {

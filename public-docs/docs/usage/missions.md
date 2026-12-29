@@ -62,7 +62,7 @@ A swipe that starts on something that moves sideways itself (code, a table, a ro
 
 ## Your conversations and automated missions
 
-The **Missions** table shows the total cost reported in USD. For a Claude mission, Timon carries that total across process restarts. When a turn stops before the provider reports its total, Timon keeps an estimate based on the token usage it has received for models with known prices.
+The **Missions** table shows the total cost reported in USD. For a Claude mission, Timon carries that total across process restarts. When a turn stops before the provider reports its total, Timon keeps an estimate based on the token usage it has received for models with known prices. For regional and global Amazon Bedrock inference profiles, Timon uses the underlying Claude model for this estimate.
 
 Many missions are not conversations you started: Kanban tasks, routines and triggers, an agent delegating to another or waking up on a message, Timon's own maintenance. A small icon before each title in the Missions table tells who started it (hover it for the label), and the **Origin** filter keeps only one kind:
 
@@ -228,6 +228,8 @@ On the Agents graph, the ring still pulses for an agent at work; a small dot on 
 
 The same fields (`liveness`, `interrupted_reason`, `pending_messages`, `open_deliveries`) come back from `GET /api/missions` and `GET /api/missions/:id`, and `timon status` reads them from the mission.
 
+The API also splits `pending_messages` in two: `pending_deliverable` counts the messages that call for a turn of the agent (a request, the answer to a request, the result of a task or a mission), and `pending_informational` the ones that only wait to be read and never wake it.
+
 When the mission waits on a permission or a question, `GET /api/missions/:id` and `timon status` also carry `pending_permission`: the tool, when the request was raised, when it is refused automatically (`null` for a conversation, which waits for you), and how many requests wait. The command stays in the chat, on the request itself.
 
 `GET /api/missions/:id`, `timon status` and the `mission_status` tool also say how full the conversation's context window is, so an agent can hand its work over before it runs out of room:
@@ -241,6 +243,8 @@ When the mission waits on a permission or a question, `GET /api/missions/:id` an
 A conversation left idle for a long time (an hour by default) has its process closed to free a slot; it stays in the list and keeps its session. Your next message, even one sent while that process is still shutting down, reopens the same mission with its context: the conversation never splits into a second mission on the same session.
 
 To interrupt work deliberately, use the mission's stop control or `timon kill MISSION_ID`. In the chat, the send button turns into a stop square while a turn runs and the message box is empty; once you type, it sends again (your message waits for the turn) and the stop square sits just before it. Interruption does not mean the requested work was completed: check files and task status before retrying.
+
+Stopping a mission does not cancel the Kanban tasks it launched. When some are still open, Timon records them in the mission's events and in the daemon log, and the answer of `timon kill`, of the `mission_kill` tool and of `DELETE /api/missions/<id>` lists them under `orphaned_tasks` (id, title, status, agent). The tasks carry on: the next result that needs an orchestrator opens a new mission of the same agent, which takes over the series, instead of reopening the one you stopped. To keep the stopped conversation in charge, send it a message.
 
 A tool call that had not finished when its turn ended (stopped, killed, or cut by a restart) is marked **interrupted** in the conversation, with a dashed outline in the compact view of tool calls. It is not running any more, even while the next turn is being prepared.
 

@@ -891,6 +891,9 @@ export function registerRoutes(app: express.IRouter): void {
       liveness: MissionLiveness;
       interrupted_reason: string | null;
       pending_messages: number;
+      /** Of those, the ones that call for a turn, and the ones that only wait to be read. */
+      pending_deliverable: number;
+      pending_informational: number;
       open_deliveries: number;
       /** A person takes part in one of its RUNNING missions, not always the one
        *  shown: an agent may run a task while its conversation stays open. */

@@ -5257,6 +5257,8 @@ export async function switchMissionBackend(
 export type KillOrigin = {
   /** Closing a process because its turn failed, not a deliberate stop by the user. */
   failed?: boolean;
+  /** Only the process goes: the conversation still takes the returns of the tasks it pilots. */
+  resumable?: boolean;
   /** The code path: `DELETE /api/missions/:id`, `kanban: task closed`… */
   source: string;
   /** Who asked, when a request did (`requestActor`). */
@@ -5277,6 +5279,38 @@ export function describeKillOrigin(origin: KillOrigin): string {
     origin.actor ? `actor ${logField(origin.actor)}` : null,
     origin.detail ? `(${logField(origin.detail)})` : null,
   ].filter(Boolean).join(' ');
+}
+
+/** Tasks named in the log line of a stop. The event lists them all. */
+const ORPHANED_TASKS_LOGGED = 10;
+
+/**
+ * Says which open tasks a stop leaves without a pilot, in the log and in the
+ * thread. They are left as they are: another mission can take them over. The
+ * event also tells `wake.ts` not to bring back a pilot stopped on purpose.
+ */
+function reportOrphanedTasks(missionId: string, origin: KillOrigin): void {
+  if (origin.resumable) return;
+  try {
+    // A second stop while the process exits says nothing new.
+    if (dbApi.orphanedTasksStop(missionId)) return;
+    const tasks = dbApi.listOpenTasksOwnedByMission(missionId);
+    if (tasks.length === 0) return;
+    const named = tasks.slice(0, ORPHANED_TASKS_LOGGED).map((t) => `${t.id.slice(0, 8)} ${t.status}`).join(', ');
+    const more = tasks.length > ORPHANED_TASKS_LOGGED ? `, and ${tasks.length - ORPHANED_TASKS_LOGGED} more` : '';
+    console.warn(`[orphaned-tasks] mission ${missionId.slice(0, 8)} stopped with ${tasks.length} open task(s) left without a pilot: ${named}${more}`);
+    const payload = {
+      type: 'orphaned_tasks',
+      mission_status: origin.failed ? 'failed' : 'terminated',
+      source: logField(origin.source),
+      tasks,
+    };
+    const row = dbApi.insertEvent(missionId, 'orphaned_tasks', payload);
+    bus.publish({ kind: 'event', missionId, type: 'orphaned_tasks', timestamp: row.timestamp, payload });
+  } catch (err) {
+    // The mission is already stopped: a note that fails must not make the stop fail.
+    console.warn(`[orphaned-tasks] mission ${missionId.slice(0, 8)}: could not report its open tasks: ${(err as Error).message}`);
+  }
 }
 
 /**
@@ -5309,6 +5343,7 @@ export function killAgent(missionId: string, origin: KillOrigin): 'killed' | 'cl
     bus.publish({ kind: 'mission_complete', missionId, status, exitCode, reason });
     notifyParentOnComplete(missionId, status);
     console.warn(`[kill] mission ${missionId.slice(0, 8)} (${m.agent_name}) had no process — row closed, ${describeKillOrigin(origin)}`);
+    reportOrphanedTasks(missionId, origin);
     return abortedCompaction ? 'killed' : 'closed';
   }
   console.warn(`[kill] mission ${missionId.slice(0, 8)} (${agent.agentName}) stopped, ${describeKillOrigin(origin)}`);
@@ -5320,6 +5355,7 @@ export function killAgent(missionId: string, origin: KillOrigin): 'killed' | 'cl
   // (`stopClosedTaskMission`), and the next message to it resumed a thread
   // whose rollout had just been deleted ("no rollout found", TIM-0111).
   agent.backend.dispose?.(missionId);
+  reportOrphanedTasks(missionId, origin);
   return 'killed';
 }
 
@@ -6346,7 +6382,7 @@ export function reapStaleMissions(processTable?: readonly ProcessEntry[], now = 
         ? liveDone && !live.switching && !live.terminationIntent
         : now - (dbApi.lastEventAt(m.id) ?? m.started_at) >= REAP_ORPHAN_GRACE_MS();
       if (canClose && workflowMissionDone(m, run)) {
-        killAgent(m.id, { source: 'workflow: work ended' });
+        killAgent(m.id, { source: 'workflow: work ended', resumable: true });
         idled++;
         continue;
       }

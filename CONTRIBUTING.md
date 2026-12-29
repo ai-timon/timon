@@ -17,6 +17,7 @@ below exist for that reason.
 - **A translation?** Follow [CONTRIBUTING-TRANSLATIONS.md](CONTRIBUTING-TRANSLATIONS.md):
   you edit JSON files, you never touch TypeScript.
 - **A vulnerability?** Never in an issue: see [SECURITY.md](SECURITY.md).
+- **Using an AI coding agent?** See [contrib/skills/timon-pr-contrib/SKILL.md](contrib/skills/timon-pr-contrib/SKILL.md) for a reusable PR workflow and checklist.
 
 Your first pull request asks you to sign the [Contributor Licence
 Agreement](CLA.md), once, with a comment. [LICENSING.md](LICENSING.md)

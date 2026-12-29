@@ -136,7 +136,7 @@ test('in its own conversation as on any page the call is the same sphere, which 
   const stage = () => document.querySelector<HTMLElement>('[data-timon-call-frame]')!;
   const [host, node] = [rect(page.strip().host!), stage()];
   assert.equal(node.dataset.timonCallFrame, 'sphere');
-  assert.ok(page.strip().root.querySelector('.mic'));
+  assert.ok(page.strip().root.querySelector('.controls'));
   assert.match(node.querySelector(':scope > button')!.className, /pointer-events-auto.*cursor-grab/);
   const actions = () => Array.from(page.strip().root.querySelectorAll('.controls button'), (button) => (button as HTMLElement).dataset.action);
   assert.deepEqual(actions(), ['mute', 'end'], 'no way back to where the person already is');
@@ -251,7 +251,7 @@ async function floating(t: TestContext) {
 }
 const centre = (box: ReturnType<typeof rect>) => [box.left + box.width / 2, box.top + box.height / 2].map(Math.round);
 
-test('the call is the sphere alone, with nothing but the mark of the microphone', async (t) => {
+test('the call is the sphere alone, with a mark only while the microphone is muted', async (t) => {
   const page = await floating(t);
   assert.equal(page.stage().dataset.timonCallFrame, 'sphere');
   assert.deepEqual(rect(page.stage()), page.host());
@@ -259,11 +259,13 @@ test('the call is the sphere alone, with nothing but the mark of the microphone'
   assert.match(page.stage().className, /pointer-events-none/, 'the corners belong to the page');
   assert.match(page.grab().className, /pointer-events-auto.*rounded-full/);
   assert.equal(page.controls().dataset.shown, undefined);
-  const mark = () => page.strip().root.querySelector<HTMLElement>('.mic')!;
-  assert.equal(mark().dataset.state, 'open');
-  assert.equal(mark().title, 'Microphone on · api.acme.com');
+  const mark = () => page.strip().root.querySelector<HTMLElement>('.mic');
+  assert.equal(mark(), null);
+  assert.equal(page.strip().root.querySelector('.sr')!.textContent, 'Microphone on · api.acme.com', 'a screen reader still hears it');
   await page.act(() => { page.lease.setMuted(true); });
-  assert.equal(mark().dataset.state, 'muted');
+  assert.equal(mark()!.title, 'Microphone muted · api.acme.com');
+  await page.act(() => { page.lease.setMuted(false); });
+  assert.equal(mark(), null);
 });
 
 test('the pointer, the focus or a finger brings the controls, which leave after a while', async (t) => {
@@ -295,7 +297,10 @@ test('the pointer, the focus or a finger brings the controls, which leave after 
   });
   await tap(page.grab());
   assert.equal(shown(), true);
+  assert.ok(page.controls().querySelector('[data-action="mute"]'), 'a finger mutes from there');
   await tap(page.grab());
+  assert.equal(shown(), false);
+  await page.act(() => { page.lease.setMuted(true); });
   assert.equal(shown(), false);
   await tap(page.strip().root.querySelector('.mic')!);
   assert.equal(shown(), true, 'the mark brings them too, whatever lies over the sphere');
@@ -475,5 +480,5 @@ test('a plugin that takes the bubble keeps a window with the bar of the core, or
   await wear({ frame: 'none' });
   assert.equal(page.stage().dataset.timonCallFrame, 'sphere');
   assert.ok(page.stage().querySelector('#skin'));
-  assert.ok(page.strip().root.querySelector('.mic'));
+  assert.ok(page.strip().root.querySelector('.controls'));
 });

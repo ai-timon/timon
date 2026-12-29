@@ -738,6 +738,18 @@ test('GET /api/agents/active lists running and recently ended missions, scoped t
   assert.equal(adaStates['active.old'], undefined, 'a mission ended hours ago is not active');
   assert.equal(adaStates['active.admin'], undefined, "another user's mission stays invisible");
 
+  // A note to read and a request to answer: only the request calls for a turn.
+  for (const kind of ['msg', 'request'] as const) {
+    dbApi.enqueueMessage({
+      id: `active-${kind}`, fromMission: 'active-recent', fromAgent: 'active.recent', toAgent: 'active.runner', toMission: 'active-running', kind, payload: 'x',
+    });
+  }
+  const { agents } = (await call('GET', '/api/agents/active', { cookie: adaCookie })).json as {
+    agents: { name: string; pending_messages: number; pending_deliverable: number; pending_informational: number }[];
+  };
+  const runner = agents.find((a) => a.name === 'active.runner')!;
+  assert.deepEqual([runner.pending_messages, runner.pending_deliverable, runner.pending_informational], [2, 1, 1]);
+
   const eve = await namesFor(eveCookie);
   assert.equal(eve.status, 200);
   assert.deepEqual(eve.names.filter((a) => a.name.startsWith('active.')), []);

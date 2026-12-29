@@ -73,7 +73,6 @@ export const CLIENT_OWNERS = {
   'ui-theme-zoom': 'ui-theme',
   'working-agents': 'agents',
   // Client halves whose daemon half is not in the catalog: each owns itself.
-  'local-dictation': 'local-dictation',
   'mcp-remote-access': 'mcp-remote-access',
   'project-signals': 'project-signals',
   'provider-acp': 'provider-acp',

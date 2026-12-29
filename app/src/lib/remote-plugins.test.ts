@@ -195,3 +195,22 @@ test('a plugin that only takes the id is not anchored here', async () => {
   assert.deepEqual((await syncOnRemote([], [impostor])).loaded, []);
   assert.deepEqual((await syncOnRemote(null, [impostor])).loaded, []);
 });
+
+// ---- Local dictation: its engine is the desktop app of this computer ----
+
+const dictationHere = (over: Partial<PublicPlugin> = {}): PublicPlugin => withClient(builtinHere('local-dictation', over), { system: true, slots: ['dictation.engine'] });
+const dictationThere = (over: Partial<PublicPlugin> = {}): PublicPlugin => withClient(builtinThere('local-dictation', over), { system: true, slots: ['dictation.engine'] });
+const DICTATION = '/api/ui/plugin-bundles/local-dictation?rev=local-rev';
+
+test('local dictation works whatever machine is driven, an older Timon without the package included', async () => {
+  assert.deepEqual((await syncOnRemote([], [dictationHere()])).loaded, [DICTATION], 'that machine lacks the package');
+  assert.deepEqual((await syncOnRemote([dictationThere({ state: 'disabled' })], [dictationHere()])).loaded, [DICTATION], 'off there');
+  assert.deepEqual((await syncOnRemote(null, [dictationHere()])).loaded, [DICTATION], 'that machine does not answer');
+  assert.deepEqual((await syncOnRemote([dictationThere()], [dictationHere({ state: 'disabled' })])).loaded, [], 'off here');
+  assert.deepEqual((await syncOnRemote([dictationThere()], [withClient(dictationHere(), { system: undefined })])).loaded, [], 'only the id here');
+});
+
+test('the desktop\'s engine mounts before the plugins listed ahead of it, so none takes its engine id', async () => {
+  const { loaded } = await syncOnRemote([third('hello')], [localCopy('hello'), dictationHere()]);
+  assert.deepEqual(loaded, [DICTATION, '/api/ui/plugin-bundles/hello?rev=local-rev']);
+});

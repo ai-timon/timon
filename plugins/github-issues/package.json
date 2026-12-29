@@ -14,7 +14,7 @@
     "README.md"
   ],
   "scripts": {
-    "build:client": "cd ../../orchestrator && npx esbuild ../plugins/github-issues/src/client.tsx --bundle --format=esm --external:react --external:@timon/ui --outfile=../plugins/github-issues/lib/client.js",
+    "build": "node ../../scripts/build-package.mjs .",
     "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
   },
   "timon": {

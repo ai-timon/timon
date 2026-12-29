@@ -18,7 +18,7 @@ export type StagedUpload = {
 };
 
 export type StageOptions = {
-  /** Where the temporary folder is created: a directory of the plugin's own, never a fixed `/tmp`. */
+  /** Where the temporary folder is created: a directory of the plugin's own, never a fixed `/tmp`. */ // portability: the comment names the folder this code avoids
   dir: string;
   /** A lower ceiling than ZIP_UPLOAD_MAX_BYTES; a higher one is ignored. */
   maxBytes?: number;

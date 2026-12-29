@@ -10,7 +10,7 @@ import { resolveRoleSpec } from '../dispatcher.js';
 import { dbApi } from '../db.js';
 import { db } from '../db.js';
 import { saveBackendOverlay } from './overlays.js';
-import { activeProfiles, inactiveProfiles, installedProfiles, registerProfile, registerFileProfile } from './registry.js';
+import { activeProfiles, inactiveProfiles, installedProfiles, registerProfile, registerFileProfile, registerTrustedProfile } from './registry.js';
 import { backendNames, defaultBackendName, getBackend } from './index.js';
 
 {
@@ -209,6 +209,57 @@ test('a model added by hand keeps its stamp once discovery lists it', async () =
     saveBackendOverlay(id, { models: [{ slug: 'built-in' }, { slug: 'typed', label: 'Mine' }] });
     assert.equal(addedAtOf(id, 'typed'), 1234);
   });
+});
+
+test('a saved model leaves the catalogue once discovery stops listing it; one added by hand stays', async () => {
+  const id = 'overlay-dropped';
+  const profile = { id, dialect: 'claude', label: id, models: [{ slug: 'built-in', label: 'Built-in' }], defaultModel: 'built-in' };
+  const remove = registerTrustedProfile('discovery-witness', profile);
+  const slugs = () => catalogBackend(id)!.models.map((model) => model.slug).sort();
+  try {
+    await refreshModels(profile, true, async () => ['built-in', 'found-a', 'found-b']);
+    saveBackendOverlay(id, {
+      models: [{ slug: 'found-b', label: 'Renamed' }, { slug: 'found-a' }, { slug: 'built-in' }, { slug: 'typed' }],
+      defaultModel: 'found-b',
+    });
+    assert.deepEqual(slugs(), ['built-in', 'found-a', 'found-b', 'typed']);
+    assert.equal(catalogBackend(id)!.defaultModel, 'found-b');
+
+    await refreshModels(profile, true, async () => ['built-in', 'found-a']);
+    assert.deepEqual(slugs(), ['built-in', 'found-a', 'typed']);
+    assert.ok(slugs().includes(catalogBackend(id)!.defaultModel!), 'the default is a model still listed');
+
+    // An empty or failed refresh is no answer: the last known list keeps serving.
+    await refreshModels(profile, true, async () => []);
+    await refreshModels(profile, true, async () => { throw new Error('unreachable'); });
+    assert.deepEqual(slugs(), ['built-in', 'found-a', 'typed']);
+
+    // The saved row was only filtered on read: a model that comes back finds its label again.
+    await refreshModels(profile, true, async () => ['built-in', 'found-a', 'found-b']);
+    assert.equal(catalogBackend(id)!.models.find((model) => model.slug === 'found-b')?.label, 'Renamed');
+  } finally { remove(); db.prepare('DELETE FROM backend_overlays').run(); }
+});
+
+test('saved models all stay while discovery has not answered', async () => {
+  const id = 'overlay-unanswered';
+  const profile = { id, dialect: 'claude', label: id, models: [{ slug: 'built-in', label: 'Built-in' }], defaultModel: 'built-in' };
+  const remove = registerTrustedProfile('discovery-witness', profile);
+  try {
+    dbApi.saveBackendOverlay({
+      id, label: null, icon: null, brand: null, rank: null, disabled: 0, updated_at: 1,
+      models: JSON.stringify({ models: [{ slug: 'found-a' }, { slug: 'built-in' }, { slug: 'typed', addedAt: 1 }] }),
+    });
+    const slugs = () => catalogBackend(id)!.models.map((model) => model.slug);
+    assert.equal(discoveredModels(id), null);
+    assert.deepEqual(slugs(), ['found-a', 'built-in', 'typed']);
+    await refreshModels(profile, true, async () => []);
+    assert.equal(discoveredModels(id), null);
+    assert.deepEqual(slugs(), ['found-a', 'built-in', 'typed']);
+    assert.deepEqual(
+      mergeModelPreferences(profile.models, [], modelPreferences(id)!.models).map((model) => model.slug),
+      ['found-a', 'built-in', 'typed'],
+    );
+  } finally { remove(); db.prepare('DELETE FROM backend_overlays').run(); }
 });
 
 test('a disabled backend still exposes session metadata so existing missions can be stopped', () => {

@@ -3,7 +3,9 @@ import { useSyncExternalStore } from 'react';
 import { desktopBridge } from '@/lib/desktop';
 import { getLocale, t, type Locale } from '@/lib/i18n';
 import { regionalTag } from '@/lib/intl';
-import { pluginsSynced } from '@/lib/plugin-host/loader';
+import { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
+import { activeMachineId } from '@/lib/machines/machine-storage';
+import { pluginsListed } from '@/lib/plugin-host/loader';
 import { settingsPath } from '@/lib/settings-path';
 import { webSpeechWithoutEngine } from '@/lib/stt-dictation';
 
@@ -11,7 +13,7 @@ import { startMicrophoneCapture } from './audio-capture';
 import { AUTO_CHOICE, dictationChoice, resetDictationChoice, subscribeDictationChoice, type DictationChoice } from './choice';
 import { admitEngine, type ConsentRequest } from './consent';
 import type { DictationAvailability } from './contract';
-import { engineDestination, isProductEngine } from './destination';
+import { engineDestination, isProductEngine, LOCAL_DICTATION_PLUGIN } from './destination';
 import { EngineRecognition, type RecognitionLike } from './engine-recognition';
 import { dictationEngine, dictationEngines, knownAvailability, subscribeDictationEngines } from './engines';
 import { systemMicrophone } from './microphone';
@@ -108,16 +110,19 @@ export function choiceLabel(choice: DictationChoice): string {
 }
 
 /**
- * A chosen engine whose plugin is gone for good: once the plugins are synced,
- * a third-party plugin that no longer declares the engine (uninstalled, or an
- * update that dropped it). One that still declares it but is not registered
- * (switched off, its permission taken back, its bundle failing) is only
- * unavailable: it may come back, and the choice waits for it. The product's
- * engines and Web Speech are never reset — they depend on this window, not
- * on an install.
+ * A chosen engine whose plugin is gone for good: once the plugin list was read
+ * (`listed`; a daemon that did not answer says nothing of what is installed),
+ * a plugin that no longer declares the engine (uninstalled, or an update that
+ * dropped it). One that still declares it but is not registered (switched
+ * off, its permission taken back, its bundle failing) is only unavailable: it
+ * may come back, and the choice waits for it. A product engine that is
+ * registered and Web Speech are never reset. Nor is the desktop's engine from
+ * another machine: it belongs to this computer, whose plugins that list does
+ * not name.
  */
-export function choiceGone(choice: DictationChoice, synced: boolean): boolean {
-  if (choice.kind !== 'engine' || !synced || isProductEngine(choice.pluginId)) return false;
+export function choiceGone(choice: DictationChoice, listed: boolean): boolean {
+  if (choice.kind !== 'engine' || !listed || isProductEngine(choice.pluginId)) return false;
+  if (choice.pluginId === LOCAL_DICTATION_PLUGIN && activeMachineId() !== LOCAL_MACHINE_ID) return false;
   return engineDestination(choice.pluginId, choice.engineId).kind === 'undeclared';
 }
 
@@ -131,10 +136,10 @@ export type ChoiceFailure =
  * resetting a choice whose engine is gone. Nothing starts on that click
  * either way: a reset is said before `auto` ever hears a word.
  */
-export function choiceFailure(synced: boolean = pluginsSynced()): ChoiceFailure {
+export function choiceFailure(listed: boolean = pluginsListed()): ChoiceFailure {
   const choice = dictationChoice();
   const label = choiceLabel(choice);
-  if (choiceGone(choice, synced)) {
+  if (choiceGone(choice, listed)) {
     resetDictationChoice(label);
     return { kind: 'reset', label, message: t('dictation.choice.reset', { engine: label }) };
   }

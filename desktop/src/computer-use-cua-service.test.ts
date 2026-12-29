@@ -7,7 +7,7 @@ import { ComputerCommandError, parseComputerCommand, parseComputerRequest } from
 import { createFakeA11yBackend } from './computer-use-a11y-fake.js';
 import type { A11yRawNode } from './computer-use-a11y.js';
 import { captureIsolatedWindow } from './computer-use-capture.js';
-import { CuaError, type CuaToolResult } from './computer-use-cua.js';
+import { CuaError, cuaProtocol, parseCuaVersion, type CuaToolResult } from './computer-use-cua.js';
 import type { CuaPort, CuaSessionPort } from './computer-use-cua-engine.js';
 import type { AllowedApp } from './computer-use-protocol.js';
 import type { SystemCommand } from './computer-use-input.js';
@@ -490,6 +490,61 @@ test('Windows skips only the glide when the window has no screen bounds', async 
   assert.equal(cua.of('move_cursor').length, 0);
   assert.equal(cua.of('scroll').length, 1);
 });
+
+// ── The versions of the driver ──────────────────────────────────────────────
+
+/** The scripted Cua speaking the protocol of one driver version. */
+function versioned(version: string, windows: unknown[] = [CALC]) {
+  const cua = fakeCua({ get_window_state: SHOT }, windows);
+  const port: CuaPort = {
+    ready: cua.port.ready,
+    session: (id, name) => ({ ...cua.port.session(id, name), protocol: cuaProtocol(parseCuaVersion(version)) }),
+  };
+  return { ...cua, port };
+}
+
+const DRIVERS = [
+  { version: '0.73.7', limit: 'max_dimension', modern: false, move: 'move_cursor' },
+  { version: '0.81.1', limit: 'max_dimension', modern: false, move: 'move_cursor' },
+  { version: '0.82.0', limit: 'max_image_dimension', modern: false, move: 'move_cursor' },
+  { version: '0.86.0', limit: 'max_image_dimension', modern: true, move: 'click' },
+  { version: '0.87.0', limit: 'max_image_dimension', modern: true, move: 'hover' },
+];
+
+for (const { version, limit, modern, move } of DRIVERS) {
+  const at = { pid: CALC.pid, window_id: CALC.window_id };
+
+  test(`Cua Driver ${version}: captures, stability waits and thumbnails cap the picture with ${limit}`, async () => {
+    const cua = versioned(version);
+    const { run } = setup(cua.port, { sampleChange: () => Buffer.alloc(96 * 60), thumbnail: () => Buffer.from('tiny') });
+    await run('screenshot', { windowId: '1726', maxWidth: 800 });
+    await run('wait_for', { condition: 'stable', windowId: '1726' });
+    await run('type', { text: 'hi' });
+    const read = { ...at, include_accessibility_tree: false };
+    assert.deepEqual(cua.of('get_window_state').map((c) => c.args), [800, 96, 96, 96, 640].map((pixels) => ({ ...read, [limit]: pixels })));
+  });
+
+  test(`Cua Driver ${version}: a double click is one gesture this version knows`, async () => {
+    const cua = versioned(version);
+    const { run } = setup(cua.port);
+    await run('screenshot', { windowId: '1726' });
+    await run('double_click', { x: 10, y: 20 });
+    assert.deepEqual(cua.of('double_click').map((c) => c.args), modern ? [] : [{ ...at, x: 10, y: 20 }]);
+    assert.deepEqual(cua.of('click').map((c) => c.args), modern ? [{ ...at, x: 10, y: 20, button: 'left', count: 2 }] : []);
+  });
+
+  test(`Cua Driver ${version}: on Windows the cursor glides with ${move}, in ${modern ? 'capture pixels' : 'screen coordinates'}`, async () => {
+    const cua = versioned(version);
+    const { run } = setup(cua.port, { platform: 'win32', captureIsolated: async () => Buffer.from(PNG, 'base64') });
+    await run('screenshot', { windowId: '1726' });
+    await run('move', { x: 50, y: 60 });
+    // The capture is twice the window, which sits at (100, 200).
+    const point = modern ? { x: 50, y: 60 } : { x: 125, y: 230 };
+    const button = move === 'click' ? { button: 'none' } : {};
+    const moves = cua.calls.filter((c) => ['move_cursor', 'click', 'hover'].includes(c.tool));
+    assert.deepEqual(moves, [{ tool: move, args: { target: { kind: 'window', ...at }, ...point, ...button } }]);
+  });
+}
 
 test('with the cursor off nothing is drawn by Cua and the free-pointer drawing stays', async () => {
   const cua = fakeCua({ get_window_state: SHOT });

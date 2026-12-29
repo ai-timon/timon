@@ -1760,7 +1760,10 @@ export function registerRoutes(
     }
     // `closed`: no process to kill, but the database row was still `running` —
     // finalize it. The caller deserves to know which of the two it was.
-    res.json({ ok: true, outcome });
+    // Nothing cancels the open tasks it piloted: name those the caller may see.
+    const scope = scopedDb(viewerFromRequest(req));
+    const orphaned = dbApi.listOpenTasksOwnedByMission(owned.id).filter((task) => scope.getTask(task.id));
+    res.json({ ok: true, outcome, ...(orphaned.length > 0 ? { orphaned_tasks: orphaned } : {}) });
   });
 
   /**

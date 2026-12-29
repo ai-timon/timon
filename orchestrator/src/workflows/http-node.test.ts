@@ -29,6 +29,7 @@ const server = createServer((req, res) => {
     if (req.url === '/echo-text') { res.setHeader('content-type', 'text/plain'); res.end(`you sent ${key}`); return; }
     if (req.url === '/echo-401') { res.statusCode = 401; res.end(`invalid key ${key}`); return; }
     if (req.url === '/echo-at-cut') { res.statusCode = 500; res.end(`${'.'.repeat(492)}${key} rejected`); return; }
+    if (req.url === '/echo-json-at-cut') { res.statusCode = 500; res.end(JSON.stringify({ pad: '.'.repeat(470), key })); return; }
     if (req.url === '/boom') { res.statusCode = 500; res.end('kaput'); return; }
     if (req.url === '/huge') { res.setHeader('content-type', 'text/plain'); res.end('x'.repeat(HTTP_MAX_RESPONSE_BYTES + 10)); return; }
     if (req.url === '/metadata') { res.statusCode = 302; res.setHeader('location', 'http://169.254.169.254/latest/meta-data/'); res.end(); return; }
@@ -169,6 +170,17 @@ test('a secret that contains another one is replaced whole', async () => {
   const { call } = await echo('/echo-401', '{{secrets.HTTP_INNER}} {{secrets.HTTP_OUTER}}');
   assert.equal(seen.headers?.['x-key'], 'ab12cd ab12cd-wxyz');
   assert.equal(call.error, 'HTTP 401: invalid key [secret HTTP_INNER] [secret HTTP_OUTER]');
+});
+
+test('a secret echoed JSON-escaped in an error body is replaced before the cut', async () => {
+  const value = 'QWE"RTY\\UIOP-0123456789';
+  vaultSecret('HTTP_ESCAPED_KEY', value);
+  const { run: failed, call } = await echo('/echo-json-at-cut', '{{secrets.HTTP_ESCAPED_KEY}}');
+  assert.equal(seen.headers?.['x-key'], value);
+  assert.equal(failed.status, 'failed');
+  const body = `{"pad":"${'.'.repeat(470)}","key":"[secret HTTP_ESCAPED_KEY]"}`;
+  assert.equal(call.error, `HTTP 500: ${body.slice(0, 500)}`);
+  assert.ok(!failed.error?.includes('QWE'), failed.error ?? '');
 });
 
 test('loopback is refused unless the node allows the private network', async () => {
