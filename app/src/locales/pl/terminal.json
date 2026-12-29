@@ -17,6 +17,11 @@
       "copy": "Kopiuj polecenie",
       "copied": "Polecenie skopiowane do schowka.",
       "hint": "Wklejone bez Enter: przeczytaj je, a potem sam naciśnij Enter.",
+      "superseded": {
+        "elsewhere": "Uruchomiono już z innej rozmowy",
+        "here": "Uruchomiono już z innej karty",
+        "open": "Otwórz tę rozmowę"
+      },
       "state": {
         "allow": "Zezwolono: agent je uruchamia",
         "paste": "Wklejono do terminala",

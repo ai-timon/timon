@@ -497,8 +497,8 @@ function followMissions() {
     if (event.kind === "event" && event.type === "result") completeWorkflowTurn(event.missionId, event.payload);
     if (event.kind === "event" && event.type === "turn_interrupted") failWorkflowMission(event.missionId, "turn interrupted");
     if (event.kind === "event" && event.type === "rate_limit") failWorkflowMission(event.missionId, "rate limited");
-    if (event.kind === "mission_complete" && (event.status === "failed" || event.status === "terminated")) {
-      failWorkflowMission(event.missionId, `mission ${event.status}`);
+    if (event.kind === "mission_complete") {
+      failWorkflowMission(event.missionId, event.status === "completed" ? "mission completed without closing its workflow node" : `mission ${event.status}`);
     }
     if (event.kind === "task_done" || event.kind === "task_blocked" || event.kind === "task_deleted" || event.kind === "approval_resolved") {
       scheduleKanbanPipelineCheck();

@@ -17,6 +17,11 @@
       "copy": "Copia il comando",
       "copied": "Comando copiato negli appunti.",
       "hint": "Incollato senza Enter: leggilo, poi premi Enter tu.",
+      "superseded": {
+        "elsewhere": "Già eseguito da un’altra conversazione",
+        "here": "Già eseguito da un’altra scheda",
+        "open": "Apri quella conversazione"
+      },
       "state": {
         "allow": "Consentito: lo esegue l’agente",
         "paste": "Incollato in un terminale",

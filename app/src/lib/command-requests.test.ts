@@ -103,3 +103,11 @@ test('a pasted card moves to done once, and a decision never moves back', () => 
   assert.equal(applyResolution(applyResolution(pending, { id: 'r1', status: 'deny', resolvedAt: 5 }), { id: 'r1', status: 'done', resolvedAt: 9 }).status, 'deny');
   assert.equal(freshest(pasted, done).status, 'done');
 });
+
+test('a card closed by another conversation\'s run keeps who ran it, live and replayed', () => {
+  const supersededBy = { missionId: 'm2', missionTitle: 'Release' };
+  const resolution = parseCommandResolution({ id: 'r1', status: 'deny', origin: 'superseded', resolvedAt: 5, supersededBy })!;
+  assert.deepEqual(applyResolution(parseCommandRequest(raw)!, resolution).supersededBy, supersededBy);
+  assert.deepEqual(parseCommandRequest({ ...raw, status: 'deny', supersededBy })?.supersededBy, supersededBy);
+  assert.equal(parseCommandRequest(raw)?.supersededBy, null);
+});
