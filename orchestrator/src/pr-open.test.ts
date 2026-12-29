@@ -526,6 +526,7 @@ function privatePathsRefusal(out: Awaited<ReturnType<typeof openPullRequest>>): 
 }
 
 test('an ignored file added then removed by a later commit: refused, naming the commit that added it', async () => {
+  // french-ok: a non-ASCII file name, which git quotes unless read with -z
   for (const file of ['docs/notes.md', 'docs/été notes.md']) {
     const f = fixture();
     git(f.repo, 'checkout', '-q', f.branch);
