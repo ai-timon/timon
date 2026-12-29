@@ -7,7 +7,8 @@
  * `components/phone-agents.tsx`'s.
  *
  * The wheel is painted over the whole window, around the centre of the button:
- * inside the composer it would be cut by every box that clips.
+ * inside the composer it would be cut by every box that clips. The disc, the
+ * faces and the turn (`use-wheel-turn.ts`) share that one centre.
  */
 
 // Explicit import: the test compilation turns JSX into `React.createElement` (tsconfig `jsx: preserve`).
@@ -15,9 +16,10 @@ import React, { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { phonePanelId } from '@/components/phone-panel';
+import { useWheelTurn } from '@/components/use-wheel-turn';
 import { t } from '@/lib/i18n';
 import { NativeViewCover } from '@/lib/native-view-cover';
-import { WHEEL_EDGE, wheelSpots } from '@/lib/phone-agents';
+import { WHEEL_EDGE } from '@/lib/phone-agents';
 import { setPhonePanel, usePhoneBar } from '@/lib/phone-bar';
 import type { PhoneHand } from '@/lib/phone-hand';
 import { cn } from '@/lib/utils';
@@ -75,10 +77,12 @@ function useCentre(button: RefObject<HTMLElement | null>, open: boolean): Point 
   return at;
 }
 
-/** Leaves the focus, and the keyboard with it, to the field being written in. */
-const keepFocus = (event: MouseEvent) => { event.preventDefault(); };
+/** Leaves the focus, and the keyboard with it, to the field being written in. What the "+" opens sends its events up here too, and has a field of its own. */
+const keepFocus = (event: MouseEvent) => { if (event.currentTarget.contains(event.target as Node)) event.preventDefault(); };
 
-export function PhoneWheel({ place, floating, hand, face, label, waiting, items, onOpen }: {
+type WheelItem = { key: string; node: ReactNode };
+
+export function PhoneWheel({ place, floating, hand, face, label, waiting, items, after, onOpen }: {
   /** Where the button goes. */
   place: HTMLElement;
   /** Over the page, not in a composer. */
@@ -88,13 +92,14 @@ export function PhoneWheel({ place, floating, hand, face, label, waiting, items,
   label: string;
   /** Agents that wait for the person. */
   waiting: number;
-  /** From the top of the wheel to its foot. */
-  items: readonly { key: string; node: ReactNode }[];
+  /** The agents, from the top of the wheel to its foot and round again. */
+  items: readonly WheelItem[];
+  /** The "+" that adds an agent: it stays in place while the wheel turns. */
+  after?: ReactNode;
   onOpen: () => void;
 }): ReactNode {
   const open = usePhoneBar().open === 'wheel';
   const button = useRef<HTMLButtonElement>(null);
-  const wheel = useRef<HTMLDivElement>(null);
   const at = useCentre(button, open);
   /** Opened from the keyboard: its first agent takes the focus. */
   const byKey = useRef(false);
@@ -106,32 +111,8 @@ export function PhoneWheel({ place, floating, hand, face, label, waiting, items,
     return () => { document.documentElement.removeAttribute(FLOAT_ATTRIBUTE); };
   }, [floating, hand]);
 
-  const shown = at !== null;
-  useEffect(() => {
-    if (shown && byKey.current) wheel.current?.querySelector<HTMLElement>('[data-phone-agent], [data-phone-all]')?.focus();
-    byKey.current = false;
-  }, [shown]);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      // A menu opened from the wheel takes the key first.
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[role="menu"]')) return;
-      if (wheel.current?.contains(document.activeElement)) button.current?.focus();
-      setPhonePanel(null);
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [open]);
-
-  const onArrow = (event: KeyboardEvent) => {
-    const step = { ArrowDown: 1, ArrowLeft: hand === 'left' ? -1 : 1, ArrowUp: -1, ArrowRight: hand === 'left' ? 1 : -1 }[event.key];
-    const all = Array.from(wheel.current?.querySelectorAll<HTMLElement>('[data-phone-agent], [data-phone-all]') ?? []);
-    const from = all.indexOf(document.activeElement as HTMLElement);
-    if (!step || from < 0) return;
-    event.preventDefault();
-    all[(from + step + all.length) % all.length]?.focus();
-  };
-  const spots = wheelSpots(items.length, hand);
+  // Left with the page: it must not come back open with the next one.
+  useEffect(() => () => { setPhonePanel(null); }, []);
 
   return (
     <>
@@ -165,40 +146,101 @@ export function PhoneWheel({ place, floating, hand, face, label, waiting, items,
         place,
       )}
       {open && at && createPortal(
-        <div data-phone-wheel="" className="fixed inset-0 z-50 touch-none overflow-hidden" onContextMenu={keepFocus}>
-          <NativeViewCover />
-          <div aria-hidden onMouseDown={keepFocus} onClick={() => setPhonePanel(null)} className="absolute inset-0 bg-background/50 animate-in fade-in-0" />
-          <div ref={wheel} id={phonePanelId('wheel')} role="dialog" aria-label={label} onKeyDown={onArrow} onMouseDown={keepFocus}>
-            <span
-              aria-hidden
-              className="absolute rounded-full bg-popover shadow-elev-3 duration-200 ease-out animate-in fade-in-0 zoom-in-[.3]"
-              style={{ left: at.x - WHEEL_EDGE, top: at.y - WHEEL_EDGE, width: 2 * WHEEL_EDGE, height: 2 * WHEEL_EDGE }}
-            />
-            <ul>
-              {items.map((item, index) => (
-                <li
-                  key={item.key}
-                  className="absolute -ml-[29px] -mt-[22px] w-[58px] duration-200 ease-out animate-in fade-in-0 zoom-in-75 [animation-fill-mode:both]"
-                  style={{ left: at.x + spots[index]!.x, top: at.y + spots[index]!.y, animationDelay: `${40 + index * 30}ms` }}
-                >
-                  {item.node}
-                </li>
-              ))}
-            </ul>
-            <button
-              type="button"
-              aria-label={t('phoneBar.closeWheel')}
-              title={t('phoneBar.closeWheel')}
-              onClick={() => { if (wheel.current?.contains(document.activeElement)) button.current?.focus(); setPhonePanel(null); }}
-              className="absolute -ml-6 -mt-6 grid size-12 place-items-center rounded-full bg-muted text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              style={{ left: at.x, top: at.y }}
-            >
-              <X aria-hidden className="size-5" />
-            </button>
-          </div>
-        </div>,
+        <OpenWheel centre={at} hand={hand} label={label} items={items} after={after} opener={button} byKey={byKey} />,
         document.body,
       )}
     </>
+  );
+}
+
+/** Mounted while open: it always opens on its first agents. */
+function OpenWheel({ centre, hand, label, items, after, opener, byKey }: {
+  centre: Point;
+  hand: PhoneHand;
+  label: string;
+  items: readonly WheelItem[];
+  after?: ReactNode;
+  opener: RefObject<HTMLButtonElement | null>;
+  byKey: RefObject<boolean>;
+}) {
+  const wheel = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const { reveal, handlers } = useWheelTurn({ list, centre, hand, keys: items.map((item) => item.key) });
+
+  useEffect(() => {
+    if (byKey.current) wheel.current?.querySelector<HTMLElement>('[data-phone-agent]')?.focus({ preventScroll: true });
+    byKey.current = false;
+  }, [byKey]);
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // A menu, or the list of the "+", opened from the wheel takes the key first.
+      const dialog = document.activeElement?.closest('[role="dialog"]');
+      if (document.querySelector('[role="menu"]') || (dialog && dialog !== wheel.current)) return;
+      if (wheel.current?.contains(document.activeElement)) opener.current?.focus();
+      setPhonePanel(null);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [opener]);
+
+  const onArrow = (event: KeyboardEvent) => {
+    const step = { ArrowDown: 1, ArrowLeft: hand === 'left' ? -1 : 1, ArrowUp: -1, ArrowRight: hand === 'left' ? 1 : -1 }[event.key];
+    const all = Array.from(list.current?.querySelectorAll<HTMLElement>('[data-phone-agent]') ?? []);
+    const from = all.indexOf(document.activeElement as HTMLElement);
+    if (!step || from < 0) return;
+    event.preventDefault();
+    all[(from + step + all.length) % all.length]?.focus({ preventScroll: true });
+  };
+
+  return (
+    // `overflow-clip`, not hidden: the focus going to an agent out of sight must turn the wheel, not scroll it.
+    <div data-phone-wheel="" className="fixed inset-0 z-50 touch-none select-none overflow-clip" onContextMenu={keepFocus} onDragStart={keepFocus} {...handlers}>
+      <NativeViewCover />
+      <div aria-hidden onMouseDown={keepFocus} onClick={() => setPhonePanel(null)} className="absolute inset-0 bg-background/50 animate-in fade-in-0" />
+      {/* No size of its own: it is the centre, of the disc, of the faces and of the way they all grow in. */}
+      <div
+        ref={wheel}
+        id={phonePanelId('wheel')}
+        role="dialog"
+        aria-label={label}
+        onKeyDown={onArrow}
+        onMouseDown={keepFocus}
+        className="absolute size-0 duration-200 ease-out animate-in fade-in-0 zoom-in-90 motion-reduce:animate-none"
+        style={{ left: centre.x, top: centre.y }}
+      >
+        {/* The same shadow all around: the theme's falls below, and the disc looked oval. */}
+        <span
+          aria-hidden
+          data-wheel-disc=""
+          className="absolute rounded-full bg-popover shadow-[0_0_40px_hsl(0_0%_0%/0.24)]"
+          style={{ left: -WHEEL_EDGE, top: -WHEEL_EDGE, width: 2 * WHEEL_EDGE, height: 2 * WHEEL_EDGE }}
+        />
+        <ul
+          ref={list}
+          onFocus={(event) => {
+            const index = Array.from(event.currentTarget.children).findIndex((el) => el.contains(event.target));
+            if (index >= 0) reveal(index);
+          }}
+        >
+          {/* Placed by `useWheelTurn`. */}
+          {items.map((item) => <li key={item.key} className="absolute left-0 top-0 size-0 will-change-transform">{item.node}</li>)}
+        </ul>
+        {after && (
+          <div data-wheel-add="" className={cn('absolute -top-[45px] w-max -translate-x-1/2 -translate-y-1/2', hand === 'left' ? 'left-[45px]' : '-left-[45px]')}>
+            {after}
+          </div>
+        )}
+        <button
+          type="button"
+          aria-label={t('phoneBar.closeWheel')}
+          title={t('phoneBar.closeWheel')}
+          onClick={() => { if (wheel.current?.contains(document.activeElement)) opener.current?.focus(); setPhonePanel(null); }}
+          className="absolute -left-6 -top-6 grid size-12 place-items-center rounded-full bg-muted text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X aria-hidden className="size-5" />
+        </button>
+      </div>
+    </div>
   );
 }

@@ -20,7 +20,6 @@ const FACE = {
   sm: { frame: 'size-6 text-[10.5px]', dot: 'size-2' },
   md: { frame: 'size-8 text-[13px]', dot: 'size-2' },
   wheel: { frame: 'size-9 text-[14px]', dot: 'size-2.5' },
-  lg: { frame: 'size-11 text-[17px]', dot: 'size-2.5' },
 } as const;
 
 export type PhoneFaceSize = keyof typeof FACE;

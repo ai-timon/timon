@@ -7,9 +7,6 @@
     "agentsWorking": "{count} aan het werk",
     "agentsWaiting": "{count, plural, one {# wacht op je} other {# wachten op je}}",
     "atHand": "Agents bij de hand",
-    "onCard": "Ook in deze chatkaart",
-    "addAgent": "Toevoegen",
-    "all": "Alle · {count}",
     "closeWheel": "Sluiten",
     "tabs": "Open tabbladen",
     "stack": {

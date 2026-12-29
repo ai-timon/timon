@@ -274,7 +274,6 @@ export function TopBar({
         {mobile && editing && centerZone(centerStrip)}
       </div>
       {single && <PhoneBarSheet />}
-      {single && <div ref={phoneBarHostRef.panel} />}
     </header>
     {/* Not over the setup's inert backdrop, which paints this bar as a picture. */}
     {single && banners && <PhoneCorner />}

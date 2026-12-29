@@ -7,9 +7,6 @@
     "agentsWorking": "{count}개 작업 중",
     "agentsWaiting": "{count, plural, other {#개 응답 대기 중}}",
     "atHand": "지금 쓰는 에이전트",
-    "onCard": "이 채팅 카드의 다른 에이전트",
-    "addAgent": "추가",
-    "all": "전체 · {count}",
     "closeWheel": "닫기",
     "tabs": "열린 탭",
     "stack": {
