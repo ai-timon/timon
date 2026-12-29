@@ -107,7 +107,7 @@ import { PageColumnsContext, useHeldColumns, type PageColumnsApi } from './page-
 import { IslandWidgetDrop, LentWidgets, type WidgetOrigin } from './island-widget-drop';
 import { IslandBottomEdge } from './island-bottom-edge';
 import { IslandCrossing, IslandGutter } from './island-gutter';
-import { revealClasses, useIslandReveal, useIslandRevealed, type IslandReveal } from './island-reveal';
+import { revealClasses, revealZone, useIslandReveal, useIslandRevealed, type IslandReveal } from './island-reveal';
 import { IslandSlotPlace } from './island-slot-place';
 import { SWIPE_AREA, useTabSwipe } from './use-tab-swipe';
 import { gridHandles, type GridStage, type IslandBoundary } from '@/lib/island-grid';
@@ -1305,26 +1305,12 @@ export function IslandWorkspaceView({
           />}
         </div>,
       );
-      if (leaf.id === tree.focus && shownLeaves.length > 1 && pageOptions?.focusRing !== false && !board) {
-        // Inside the island, above its content: an outer ring would be cut by
-        // the nav rail, the top bar or a neighbour, and the content covers the
-        // chassis' own inside.
-        const above = floatZ.get(leaf.id);
-        chassis.push(
-          <div
-            key={`${leaf.id}:focus`}
-            data-island-focus-ring=""
-            aria-hidden
-            className="pointer-events-none absolute rounded-[var(--timon-island-radius)] ring-2 ring-inset ring-primary/60"
-            style={{ ...rectStyle(rect), zIndex: above !== undefined ? above + 2 : 15, ...shiftStyle(leaf.id) }}
-          />,
-        );
-      }
       if (popup && canDrop) {
         const above = floatZ.get(leaf.id);
         chassis.push(
           <FloatResizeFrame
             key={`${leaf.id}:resize`}
+            islandId={leaf.id}
             rect={popup.rect}
             at={rect}
             zIndex={above !== undefined ? above + 2 : undefined}
@@ -1517,7 +1503,7 @@ export function IslandWorkspaceView({
       {...(swipes ? SWIPE_AREA : {})}
       // Alone, the page keeps the glass its island chose before the others closed.
       data-glass-scope={painted ? undefined : singleGlass ?? undefined}
-      // `isolate`: the islands' own layers (popups, focus ring, resize handles)
+      // `isolate`: the islands' own layers (popups, resize handles)
       // stack among themselves, never above the nav rail or the top bar.
       className={painted ? cn('timon-island-backdrop isolate', splitClassName, stacked && 'flex flex-col', swipes && 'overflow-x-clip') : className}
     >
@@ -1831,7 +1817,7 @@ function IslandHeader({
     </button>
   ) : null;
   return (
-    <div className="group/head flex shrink-0 items-center gap-1 px-1.5" style={{ height: HEADER_PX }}>
+    <div {...revealZone(leaf.id)} className="group/head flex shrink-0 items-center gap-1 px-1.5" style={{ height: HEADER_PX }}>
       {onMoveWindow && (
         // The island's handle: the whole island, all its tabs, moved like a window (§12).
         <span
@@ -2069,6 +2055,7 @@ const FLOAT_RESIZE_HANDLES: { key: string; edges: FloatEdges; className: string 
  * pointer's pixels into the fractions the model stores.
  */
 function FloatResizeFrame({
+  islandId,
   rect,
   at,
   zIndex,
@@ -2076,6 +2063,7 @@ function FloatResizeFrame({
   box,
   onResize,
 }: {
+  islandId: string;
   /** The popup's place in the model (fractions). */
   rect: Rect;
   /** The same, on screen (pixels of the workspace). */
@@ -2105,6 +2093,8 @@ function FloatResizeFrame({
         <div
           key={key}
           data-island-float-resize-handle={key}
+          // The top ones lie over the header: on them, the pointer has not left it.
+          {...revealZone(edges.n ? islandId : undefined)}
           aria-hidden
           title={t('islands.resize')}
           className={cn('pointer-events-auto absolute touch-none', className)}
@@ -2228,9 +2218,11 @@ function StackPicker({
   const later = menuTab ? step(menuTab, 1) : undefined;
   const glassOn = useGlassScope() !== null;
   const menuIsland = menuTab ? islandOf(menuTab.id) : undefined;
-  const controls = revealClasses(reveal !== null, useIslandRevealed(reveal, STACK_REVEAL));
+  const revealed = useIslandRevealed(reveal, STACK_REVEAL);
+  const controls = revealClasses(reveal !== null, revealed || menuTab !== null);
   return (
     <div
+      {...revealZone(STACK_REVEAL)}
       role="tablist"
       aria-label={t('islands.tabs')}
       aria-orientation={sheet ? 'vertical' : undefined}

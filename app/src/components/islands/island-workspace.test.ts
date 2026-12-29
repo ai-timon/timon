@@ -139,9 +139,6 @@ test('splitting keeps the very same page node, paints islands, and confines the 
   assert.equal(document.getElementById('route')!.parentElement!.style.getPropertyValue('--timon-nav-w'), '0px', 'the page is confined');
   assert.equal(document.querySelectorAll('[data-island]').length, 2);
   assert.ok(document.querySelector('[data-board="q3"]'), 'the content reads its params');
-  const ring = document.querySelectorAll<HTMLElement>('[data-island-focus-ring]');
-  assert.equal(ring.length, 1, 'one focus ring, the focused island\'s');
-  assert.match(ring[0]!.className, /ring-inset/, 'drawn inside: nothing around the island can cut it');
   assert.match(document.body.textContent ?? '', /Kanban/);
   assert.match(document.body.textContent ?? '', /Board/);
   const separator = document.querySelector<HTMLElement>('[role="separator"]')!;
@@ -151,38 +148,6 @@ test('splitting keeps the very same page node, paints islands, and confines the 
   await w.set(base);
   assert.equal(document.getElementById('route'), page);
   assert.equal(w.workspace().dataset.islandWorkspace, 'single');
-});
-
-test('a view whose page asks for no focus ring paints none, whichever island is clicked', async (t) => {
-  const w = await mount(t);
-  const React = await import('react');
-  const { createRoot } = await import('react-dom/client');
-  const slots = await import('@/lib/plugin-host/slots');
-  const { PathnameContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
-  const { IslandWorkspaceView } = await import('./island-workspace');
-  slots.declareSlot('page', 'keyed');
-  const disposePage = slots.register({ slot: 'page', pluginId: 'fixture', key: '/native', page: { focusRing: false } }, () => null);
-  const base = w.tree.defaultIslandTree();
-  const split = w.tree.insertAt(base, base.root.id, 'right', { type: FAKE, params: { id: 'n1' } }).tree;
-  const host = document.createElement('div');
-  document.body.appendChild(host);
-  const root = createRoot(host);
-  const show = (pathname: string, tree: IslandTree) => w.act(() => {
-    root.render(React.createElement(PathnameContext.Provider, { value: pathname },
-      React.createElement(IslandWorkspaceView, { tree, onTree: () => {}, route: React.createElement('div', { id: 'native-route' }), routeTitle: 'Native' })));
-  });
-
-  await show('/native', split);
-  assert.equal(host.querySelectorAll('[data-island]').length, 2, 'split: two islands');
-  assert.equal(host.querySelectorAll('[data-island-focus-ring]').length, 0, 'no ring around the focused island');
-  const other = collectLeaves(split.root).find((leaf) => leaf.id !== split.focus)!;
-  await show('/native', { ...split, focus: other.id });
-  assert.equal(host.querySelectorAll('[data-island-focus-ring]').length, 0, 'nor around the other one once focused');
-  // Any other view keeps its ring: the option belongs to the page that sets it.
-  await show('/kanban', split);
-  assert.equal(host.querySelectorAll('[data-island-focus-ring]').length, 1);
-  await w.act(() => root.unmount());
-  disposePage();
 });
 
 test('a view whose page asks for a bare route paints no tab bar over the page, until a second tab joins it', async (t) => {
@@ -1068,7 +1033,7 @@ test('on a board, a closed tile leaves an empty place, which its own control clo
   assert.equal(w.chassis(w.b).style.width, '1200px');
 });
 
-test('on a board, the controls of a tile show under the pointer or a long press only, and keep their room', async (t) => {
+test('on a board, the controls of a tile show with the pointer on its header or a long press only, and keep their room', async (t) => {
   const w = await twoTiles(t);
   const hidden = (id: string) => w.controls(id).className.split(' ').includes('opacity-0');
   const on = (target: EventTarget, type: string, pointerType: string, x = 0, extra: MouseEventInit = {}) => w.act(() => {
@@ -1082,8 +1047,14 @@ test('on a board, the controls of a tile show under the pointer or a long press 
   assert.match(w.controls(w.a).className, /has-\[:focus-visible\]:opacity-100/, 'the keyboard brings them');
   assert.ok(w.controls(w.a).querySelector('[data-island-close]'), 'hidden, not taken out: nothing moves when they show');
 
+  const header = (id: string) => w.chassis(id).querySelector<HTMLElement>('[data-island-reveal]')!;
   await on(body('a'), 'pointerover', 'mouse');
-  assert.ok(!hidden(w.a) && hidden(w.b), 'from the content as from the title');
+  assert.ok(hidden(w.a) && hidden(w.b), 'the content asks for nothing');
+  await on(header(w.a), 'pointerover', 'mouse');
+  assert.ok(!hidden(w.a) && hidden(w.b), 'anywhere on the header');
+  await on(body('a'), 'pointerover', 'mouse');
+  assert.ok(hidden(w.a), 'back on the content');
+  await on(header(w.a), 'pointerover', 'mouse');
   await on(w.workspace(), 'pointerleave', 'mouse');
   assert.ok(hidden(w.a));
 
@@ -1113,11 +1084,13 @@ test('on a board, a folded tile keeps its place and comes back to it', async (t)
   assert.deepEqual(collectLeaves(w.now().root).map((leaf) => leaf.id), [w.a, w.b]);
 });
 
-test('beside a page too, the controls of an island show under the pointer only', async (t) => {
+test('beside a page too, the controls of an island show with the pointer on its header only', async (t) => {
   const w = await pageAndBoard(t);
   const controls = document.querySelector<HTMLElement>(`[data-island="${w.a}"] [data-island-controls]`)!;
   assert.match(controls.className, /opacity-0/);
   await w.act(() => { document.querySelector('[data-board="a"]')!.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
+  assert.match(controls.className, /(^| )opacity-0/, 'not from the content');
+  await w.act(() => { controls.parentElement!.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
   assert.doesNotMatch(controls.className, /(^| )opacity-0/);
 });
 
