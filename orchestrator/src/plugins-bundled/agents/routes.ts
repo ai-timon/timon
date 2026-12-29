@@ -203,7 +203,16 @@ function noAccountConnectorsRefusal(value: unknown): ReturnType<typeof apiError>
   return apiError('agent_no_account_connectors_refused', 'no_account_connectors must be true or false');
 }
 
-const ICON_URL_REFUSAL = 'icon_url must be a picture served by Timon (/api/uploads/…); upload it with PUT /api/agents/:name/avatar';
+/** Same for `auto_fallback`: a string `"false"` would be stored and read as "on". */
+const autoFallbackSchema = z.boolean();
+const AUTO_FALLBACK_REFUSAL = 'auto_fallback must be true or false';
+
+function autoFallbackRefusal(value: unknown): ReturnType<typeof apiError> | null {
+  if (autoFallbackSchema.safeParse(value).success) return null;
+  return apiError('agent_update_refused', AUTO_FALLBACK_REFUSAL, { detail: AUTO_FALLBACK_REFUSAL });
+}
+
+const ICON_URL_REFUSAL ='icon_url must be a picture served by Timon (/api/uploads/…); upload it with PUT /api/agents/:name/avatar';
 
 /** One literal code per import failure: the locale guard reads each one, and the values predate `apiError`. */
 function skillImportErrorBody(err: SkillImportError): ReturnType<typeof apiError> {
@@ -1191,6 +1200,10 @@ export function registerRoutes(app: express.IRouter): void {
       const refused = noAccountConnectorsRefusal(body.config.no_account_connectors);
       if (refused) { res.status(400).json(refused); return; }
     }
+    if (body.config && 'auto_fallback' in body.config) {
+      const refused = autoFallbackRefusal(body.config.auto_fallback);
+      if (refused) { res.status(400).json(refused); return; }
+    }
     // Project sharing: an existing agent is the gate's only under its own
     // name's route, so its current project is checked here, then where the
     // save puts it.
@@ -1474,7 +1487,7 @@ export function registerRoutes(app: express.IRouter): void {
       const allowed: (keyof import('../../agent.js').AgentConfig)[] = [
         'backend', 'cwd', 'model', 'permission_mode',
         'allowed_tools', 'disallowed_tools',
-        'skills', 'mcp_servers', 'excluded_mcp_servers', 'no_account_connectors', 'project',
+        'skills', 'mcp_servers', 'excluded_mcp_servers', 'no_account_connectors', 'auto_fallback', 'project',
         'emoji', 'color', 'icon_url', 'look', 'avatar', 'display_name',
         'role', 'directives', 'global_context', 'prompt_mode', 'browser_profile_id', 'computer_use', 'computer_use_machine',
         'team', 'reports_to', 'memory_scope', 'reasoningEffort',
@@ -1538,6 +1551,10 @@ export function registerRoutes(app: express.IRouter): void {
       }
       if ('no_account_connectors' in patch) {
         const refused = noAccountConnectorsRefusal(patch.no_account_connectors);
+        if (refused) { res.status(400).json(refused); return; }
+      }
+      if ('auto_fallback' in patch) {
+        const refused = autoFallbackRefusal(patch.auto_fallback);
         if (refused) { res.status(400).json(refused); return; }
       }
       if ('cwd' in patch) validateCwd(patch.cwd);

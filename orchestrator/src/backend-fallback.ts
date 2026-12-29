@@ -54,7 +54,7 @@ import { backendBinaryAvailable } from './backends/binary-check.js';
 import { primeProviderSignIn, providerSignedOut } from './backends/sign-in-state.js';
 import { builtinSignInKeys, hostSignInKept } from './backends/registry.js';
 import { inheritEnvEnabled, injectedSecretsFor } from './secrets/env.js';
-import { loadConfig } from './agent-config.js';
+import { allowsAutoFallback, loadConfig } from './agent-config.js';
 import { projectFromCwd } from './task-project.js';
 import { messageDateTime, messageTime } from './message-dates.js';
 import { bus } from './bus.js';
@@ -592,7 +592,8 @@ type FallbackScopeArg = {
   taskId?: string | null;
   /** Critical work never moves to a weaker model (the pool only). */
   critical?: boolean;
-  /** The agent this launch runs, for the sign-in keys the vault gives it alone (`plannedSignedOut`). */
+  /** The agent this launch runs, for the sign-in keys the vault gives it alone (`plannedSignedOut`) and
+   *  for its own refusal of the automatic levels (`auto_fallback: false`). */
   agentName?: string;
 };
 
@@ -774,6 +775,8 @@ export function fallbackFor(
   // different agent, with other tools, on this machine (issue #598). Only a
   // fallback someone declared above may move it.
   if (runsRemotely(from)) return null;
+  // Same rule for an agent whose owner switched it off (`auto_fallback: false`).
+  if (!allowsAutoFallback(scope?.agentName)) return null;
   const pilot = scope?.scope === 'orchestrator';
   // The pool replaces every automatic level, accounts included: being listed is
   // the consent the account guard below asks for. Never anything outside it.
@@ -1149,6 +1152,12 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
   // of. Loading it at call time avoids wiring an import cycle at load time for
   // a path that only serves a quota outage.
   const { switchMissionBackend, setMissionModel, loadConfig, logBackendSwitch } = await import('./agent.js');
+  const { previewTaskRouting } = await import('./dispatcher.js');
+
+  /** The agent that will run the task: a role's holder may not be the one it names. */
+  const runnerOf = (task: (typeof tasks)[number]): string => {
+    try { return previewTaskRouting(task).agent; } catch { return task.agent_name; }
+  };
 
   /** The backend this agent actually uses today — the row's override if there
    *  is one, otherwise its config. Without this we would "switch over" an actor
@@ -1187,6 +1196,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
         scope: 'orchestrator',
         fromModel: effectiveModel(pilot),
         missionOwnerUserId: pilot.owner_user_id ?? null,
+        agentName: pilot.agent_name,
       })
     : null;
 
@@ -1296,7 +1306,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
   // its own rules: that is the whole point of a series plan. A type whose scope
   // says "no fallback" (or whose backup is dry itself) is simply left in place.
   const moved: string[] = [];
-  const movedKeys: { type: TaskType; planGroup: string | null; strict?: boolean }[] = [];
+  const movedKeys: { type: TaskType; planGroup: string | null; strict?: boolean; except?: readonly string[] }[] = [];
   let firstTaskTarget: FallbackTarget | null = null;
   let changed = 0;
   /** Types a hot-posted rule governs: the exact type it names, or — for the
@@ -1332,29 +1342,44 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     const ofKey = tasks.filter((t) => t.type === type && (t.plan_group ?? null) === planGroup);
     // A task still on the dry backend speaks for the type, not one a previous
     // pass already moved: the cascade has to start from what is dry.
-    const sample = ofKey.find((t) => (t.status === 'PENDING' || t.status === 'BLOCKED') && isDry(t)) ?? ofKey[0]!;
+    // Nor, if another one can, a task whose agent refuses the automatic levels.
+    const waiting = ofKey.filter((t) => t.status === 'PENDING' || t.status === 'BLOCKED');
+    const refusing = waiting.filter((t) => !allowsAutoFallback(runnerOf(t)));
+    const dry = waiting.filter(isDry);
+    const sample = dry.find((t) => !refusing.includes(t)) ?? dry[0] ?? ofKey[0]!;
     const already = movesOfSeries.get(key);
     if (!opts.ruleScope && already && !isDry(sample)
         && movePair(effective(sample.backend_override, sample.agent_name), effectiveModel(sample)) === already) continue;
-    const fallbackArgs = [
-      effective(sample.backend_override, sample.agent_name),
-      { seriesId, scope: type, planGroup, fromModel: effectiveModel(sample), ownerUserId: sample.owner_user_id ?? null },
-      { backend: sample.fallback_backend_override, model: sample.fallback_model_override },
+    const fallbackArgsOf = (t: (typeof tasks)[number]) => [
+      effective(t.backend_override, t.agent_name),
+      { seriesId, scope: type, planGroup, fromModel: effectiveModel(t), ownerUserId: t.owner_user_id ?? null },
+      { backend: t.fallback_backend_override, model: t.fallback_model_override },
     ] as const;
-    const target = fallbackFor(...fallbackArgs);
+    const declaredFor = (t: (typeof tasks)[number]): FallbackTarget | null => {
+      const [from, scope, own] = fallbackArgsOf(t);
+      return fallbackFor(from, { ...scope, declaredOnly: true }, own);
+    };
+    const target = fallbackFor(...fallbackArgsOf(sample));
     if (!target) continue;
     // `strict_agent` tasks only follow a declared fallback: the cascade's
     // automatic levels leave them where they are (TODO #1383).
-    const declared = fallbackFor(fallbackArgs[0], { ...fallbackArgs[1], declaredOnly: true }, fallbackArgs[2]) !== null;
+    const declared = declaredFor(sample) !== null;
+    // An agent with `auto_fallback: false` too, and only its own: the sample's
+    // may be the choice of one other task.
+    const except = refusing.filter((t) => {
+      const own = declaredFor(t);
+      return own?.backend !== target.backend || own.model !== target.model;
+    }).map((t) => t.id);
+    const movedKey = { type, planGroup, ...(declared ? {} : { strict: false }), ...(except.length ? { except } : {}) };
     // With a pool the choice is made again at every launch: writing one here would
     // keep the task on it long after its planned model is back. Only the block goes.
     if (!opts.ruleScope && llmPool(type).length > 0) {
-      movedKeys.push(declared ? { type, planGroup } : { type, planGroup, strict: false });
+      movedKeys.push(movedKey);
       continue;
     }
-    const n = declared
-      ? dbApi.setSeriesLlmOverride(seriesId, type, target.backend, target.model, planGroup)
-      : dbApi.setSeriesLlmOverride(seriesId, type, target.backend, target.model, planGroup, false);
+    const n = dbApi.setSeriesLlmOverride(
+      seriesId, type, target.backend, target.model, planGroup, declared ? undefined : false, except,
+    );
     if (n === 0) continue;
     changed += n;
     announceFallback(effective(sample.backend_override, sample.agent_name), target.backend);
@@ -1363,7 +1388,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
       const landed = effectiveModel({ ...sample, backend_override: target.backend, model_override: target.model });
       movesOfSeries.set(key, movePair(target.backend, landed));
     }
-    movedKeys.push(declared ? { type, planGroup } : { type, planGroup, strict: false });
+    movedKeys.push(movedKey);
     firstTaskTarget ??= target;
     moved.push(`${type}${planGroup ? `@${planGroup}` : ''} → ${target.backend}${target.model ? `/${target.model}` : ''} (${n})`);
   }

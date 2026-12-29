@@ -6635,6 +6635,8 @@ export type AgentSummary = {
   excluded_mcp_servers: string[];
   /** The whole claude.ai connector family is sealed for this agent. */
   no_account_connectors: boolean;
+  /** Timon may move it to another backend on its own when its own is unavailable. */
+  auto_fallback: boolean;
   has_system_prompt: boolean;
   /** Explicit project from config, or inferred from cwd. Null = orphan. */
   project: string | null;
@@ -6726,6 +6728,7 @@ export function getAgent(name: string): AgentDetails | null {
     ...globalServersOf(cfg, globalMcpServerIds()),
     excluded_mcp_servers: cfg.excluded_mcp_servers ?? [],
     no_account_connectors: cfg.no_account_connectors === true,
+    auto_fallback: cfg.auto_fallback !== false,
     has_system_prompt: existsSync(agentSystemPrompt(name)),
     system_prompt: existsSync(agentSystemPrompt(name))
       ? readFileSync(agentSystemPrompt(name), 'utf8')
@@ -6847,7 +6850,7 @@ export function upsertAgent(input: {
     for (const key of [
       'reports_to', 'team', 'orchestrator', 'orchestrates', 'directives', 'created_by', 'uid',
       'look', 'avatar', 'extra_dirs', 'computer_use_machine', 'display_name',
-      'memory_scope', 'disallowed_tools', 'no_account_connectors',
+      'memory_scope', 'disallowed_tools', 'no_account_connectors', 'auto_fallback',
     ] as const) {
       if (!(key in config) && current[key] !== undefined) (config as Record<string, unknown>)[key] = current[key];
     }
@@ -7837,6 +7840,7 @@ export function listAgents(): AgentSummary[] {
       ...globalServersOf(cfg, everyAgentServers),
       excluded_mcp_servers: cfg.excluded_mcp_servers ?? [],
       no_account_connectors: cfg.no_account_connectors === true,
+      auto_fallback: cfg.auto_fallback !== false,
       has_system_prompt: existsSync(agentSystemPrompt(name)),
       reports_to: cfg.reports_to,
       team: cfg.team ?? null,
@@ -8295,6 +8299,7 @@ function fallbackRejectedChat(agent: RunningAgent): void {
     scope: 'orchestrator',
     fromModel: missionModel(loadConfig(agent.agentName), mission),
     missionOwnerUserId: mission.owner_user_id ?? null,
+    agentName: agent.agentName,
   });
   if (!target) return;
   void switchMissionBackend(agent.missionId, {

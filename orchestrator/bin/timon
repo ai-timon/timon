@@ -884,6 +884,8 @@ Agents & missions:
            --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'
                                     (mascot look; --look null clears it)
            --avatar emoji|image|mascot   (head shown; --avatar null = picture, logo, emoji, initial)
+           --auto-fallback true|false    (false: never moved to another backend on its own when its own
+                                          is unavailable; a fallback set on a task or series still applies)
     update only: --timeout SECONDS  limit per daemon request or stdin read (default ${AGENT_UPDATE_TIMEOUT_S})
            --restart-missions       also restart the agent's RUNNING missions now. Without it they are
                                     left alone and pick the change (model, permission mode, tools,
@@ -1810,7 +1812,7 @@ const AGENT_CONFIG_KEYS = [
   'backend', 'model', 'permission_mode', 'cwd', 'project', 'role',
   'allowed_tools', 'disallowed_tools',
   'skills', 'mcp_servers', 'excluded_mcp_servers', 'no_account_connectors',
-  'memory_scope', 'look', 'avatar', 'display_name', 'reasoningEffort',
+  'auto_fallback', 'memory_scope', 'look', 'avatar', 'display_name', 'reasoningEffort',
 ];
 
 /** Pull config flags off argv and return them as a partial AgentConfig.
@@ -1822,6 +1824,7 @@ const AGENT_CONFIG_KEYS = [
  *  --avatar emoji|image|mascot (null clears it).
  *  --display-name TEXT (the name shown on screen; empty or null clears it).
  *  --no-account-connectors true|false (seal every claude.ai connector, even undiscovered ones).
+ *  --auto-fallback true|false (false: Timon never moves the agent to another backend on its own).
  *  --reasoning-effort LEVEL (stored as `reasoningEffort`; the daemon checks it
  *  against the model, `null` or `default` clears it). */
 function takeConfigFlags(argv) {
@@ -1873,14 +1876,19 @@ function takeConfigFlags(argv) {
   // Free text, checked by the daemon; an agent cannot be shown as the word `null`.
   const shown = takeFlag(argv, 'display-name');
   if (shown !== undefined) cfg.display_name = shown.trim() === '' || shown === 'null' ? null : shown;
-  // A switch: `--no-account-connectors true` seals every claude.ai connector, `false` lifts it.
-  const noAccount = takeFlag(argv, 'no-account-connectors');
-  if (noAccount !== undefined) {
-    if (noAccount !== 'true' && noAccount !== 'false') {
-      process.stderr.write('timon: --no-account-connectors expects true or false\n');
+  // Switches: `--no-account-connectors true` seals every claude.ai connector, `--auto-fallback false`
+  // keeps the agent on its own backend; the other value lifts each.
+  for (const [flag, key] of [
+    ['no-account-connectors', 'no_account_connectors'],
+    ['auto-fallback', 'auto_fallback'],
+  ]) {
+    const v = takeFlag(argv, flag);
+    if (v === undefined) continue;
+    if (v !== 'true' && v !== 'false') {
+      process.stderr.write(`timon: --${flag} expects true or false\n`);
       process.exit(64);
     }
-    cfg.no_account_connectors = noAccount === 'true';
+    cfg[key] = v === 'true';
   }
   const effort = takeFlag(argv, 'reasoning-effort');
   if (effort !== undefined) cfg.reasoningEffort = effort === 'null' || effort === 'default' ? null : effort;

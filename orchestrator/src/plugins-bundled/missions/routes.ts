@@ -729,6 +729,7 @@ async function deliverMissionTurn(
         scope: 'orchestrator',
         fromModel,
         missionOwnerUserId: m.owner_user_id ?? null,
+        agentName: m.agent_name,
       });
       // The turn's files were announced by their path on this disk: a
       // fallback that cannot open them would answer as if it had read them.
