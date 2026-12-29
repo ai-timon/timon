@@ -46,8 +46,11 @@ function buildHost(): { host: HTMLElement; root: ShadowRoot } {
   return { host, root: host.attachShadow({ mode: 'closed' }) };
 }
 
-/** Always there and always taking the pointer: the microphone's mark, or what closes a call already over. */
-const MARK = '.mic, [data-action="end"]';
+/**
+ * What takes the pointer now: the mark of a muted microphone, or the button that ends the call.
+ * Not the hidden controls of a sphere: the page would always seem to cover them.
+ */
+const MARK = 'button.mic, .strip [data-action="end"], .controls[data-shown] [data-action="end"]';
 
 /**
  * What the core says of an open microphone, whatever the page or a plugin

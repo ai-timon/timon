@@ -81,7 +81,7 @@ for (const form of ['window bar', 'sphere'] as const) test(`under a modal dialog
   assert.equal(host.style.pointerEvents, form === 'window bar' ? 'auto' : 'none');
   assert.equal(host.shadowRoot, null);
   assert.match(page.shadow.textContent ?? '', /Microphone on/);
-  assert.match(form === 'sphere' ? page.shadow.querySelector('.mic')!.getAttribute('aria-label')! : page.shadow.textContent ?? '', /Acme Voice/);
+  assert.match(page.shadow.textContent ?? '', /Acme Voice/);
 
   const field = document.getElementById('field')!;
   field.focus();
