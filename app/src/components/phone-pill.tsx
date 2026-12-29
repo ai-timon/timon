@@ -60,16 +60,12 @@ export function PhoneFace({ color, bare = false, size = 'md', state = 'idle', ri
   );
 }
 
-/**
- * The agent on screen, or the page's widget without one. Its name has the room
- * of the bar first (`stackFaces`), and is cut only past that.
- */
+/** The agent on screen. Its name has the room of the bar first (`stackFaces`), and is cut only past that. */
 export function PhonePill({ name, nameRef, face, state = 'idle' }: {
   name: string;
   /** The words, whose whole width decides what is left to the others. */
   nameRef?: Ref<HTMLSpanElement>;
-  /** Absent for a page or a widget: the name alone. */
-  face?: ReactNode;
+  face: ReactNode;
   state?: ActiveState;
 }) {
   const open = usePhoneBar().open === 'sheet';
@@ -86,7 +82,7 @@ export function PhonePill({ name, nameRef, face, state = 'idle' }: {
       onClick={() => setPhonePanel(open ? null : 'sheet')}
       className="flex h-11 min-w-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
-      <span className={cn('flex h-9 min-w-0 items-center gap-1.5 rounded-full bg-muted pr-2', face ? 'pl-0.5' : 'pl-3')}>
+      <span className="flex h-9 min-w-0 items-center gap-1.5 rounded-full bg-muted pl-0.5 pr-2">
         {face}
         <span ref={nameRef} className="min-w-0 truncate text-[13.5px] font-semibold text-foreground">{name}</span>
         <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')} />

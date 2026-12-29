@@ -76,7 +76,7 @@ function useStackFaces(count: number, name: string, hidden: boolean): { faces: n
 
 /** `hidden`: gives the bar to another one, and stays mounted to be back at once. */
 export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; hidden?: boolean }): ReactNode {
-  const { conversation, tabs, open, hosts } = usePhoneBar();
+  const { conversation, open, hosts } = usePhoneBar();
   const { agents: configured, identityOf } = useAgentIdentities();
   const active = useActiveAgents();
   const closed = useStripClosed(active);
@@ -98,7 +98,8 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
     const own = onCard.get(agent);
     return own && own.label !== own.name ? own.label : identityOf(agent).label;
   };
-  const name = shown ? (card ? nameOf(shown.name) : conversation?.label ?? '') : tabs?.shown ?? '';
+  // Without an agent on screen, the line under the bar names what is.
+  const name = !shown ? '' : card ? nameOf(shown.name) : conversation?.label ?? '';
   const { faces, nameRef, endRef } = useStackFaces(others.length, name, hidden);
   if (hidden) return null;
 
@@ -162,7 +163,7 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
 
   return (
     <>
-      {name && <PhonePill name={name} nameRef={nameRef} face={shown && faceOf(shown, 'md')} state={shown?.state} />}
+      {shown && name && <PhonePill name={name} nameRef={nameRef} face={faceOf(shown, 'md')} state={shown.state} />}
       <span ref={endRef} className="min-w-0 flex-1" />
       {/* Nobody else at hand: a chat card still has its own agents, and its "+", to offer. */}
       {(others.length > 0 || card) && (

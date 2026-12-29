@@ -80,6 +80,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { accentVars } from '@/lib/accent-color';
 import { useWidgetHost } from '@/components/widget-host/widget-host';
+import { widgetStacks } from '@/components/widget-host/widget-layout';
 import { BROWSER_ANNOTATIONS_POSTED, BROWSER_PANEL_CONTEXT, BROWSER_PANEL_CONTEXT_QUERY, useBrowserPanelOpen, type BrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 import { resultErrorText, isRateLimitMessage } from '@/lib/result-error';
 import { streamIsClosed, watchdogAction } from '@/lib/stream-watchdog';
@@ -6599,6 +6600,11 @@ export function ChatClient({
         const cartes = widgetsOf(id).slice(0, 3).map((w) => widget(w.id)?.title).filter(Boolean).join(' · ');
         return colonnes.noms?.[id] || cartes || i18n(cote?.side === 'right' ? 'chatPage.rightRail' : 'chatPage.leftRail');
       };
+      // The same, for the line under the top bar: the cards in sight, so the front tab alone of a stack.
+      const enVue = (id: string) => widgetStacks(widgetsOf(id)).map((pile) => pile.find((w) => w.activeTab) ?? pile[0]!);
+      const titreDePage = (id: string): string => (colonnes.noms?.[id]
+        || enVue(id).slice(0, 3).map((w) => widget(w.id)?.title).filter(Boolean).join(' · ')
+        || nomDePage(id));
       // What the line of tabs of a column carries on a wider screen; on a phone, its dot.
       const commandesDe = (cote: typeof rails.left, second: boolean) => (second ? {
         onRemoveColumn: () => retirerSecondeColonne(cote.column),
@@ -6714,6 +6720,7 @@ export function ChatClient({
           shown={page}
           onShow={montrerPage}
           swipe={widgetDragging === null && !layoutEditing}
+          column={onPhoneBar && page !== CHAT_PAGE ? titreDePage(page) : null}
         />
       )}
       {/* `isolate`: the dots are above whatever the pages hold, and under the top bar and its sheet. */}
@@ -6751,6 +6758,7 @@ export function ChatClient({
                   onClose: fermerPanneau,
                   width: rail.width,
                   page: pages !== null,
+                  titled: !colonnes.noms?.[rail.zone] && widgetsOf(rail.zone).length === 1,
                 }}
               />
             );
@@ -6850,6 +6858,7 @@ export function ChatClient({
             open={pages ? page === MISSIONS_PAGE : panneau === 'missions'}
             onClose={fermerPanneau}
             page={pages !== null}
+            titled
             width={340}
           >
             <ChatMissionsList />

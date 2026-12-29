@@ -4,9 +4,10 @@
  * The single bar of a phone. It has no room for the menu bar, the agents row
  * and the island tabs stacked on each other: the top bar becomes one line,
  * the same on every page — the logotype, the agent on screen, the others as a
- * stack of faces, the bell, the menu — and, under it, the title of the
- * conversation. What it no longer shows moves to the sheet the agent and the
- * title open, or to the menu.
+ * stack of faces, the bell, the menu — and, under it, the name of what is on
+ * screen: the title of the conversation, or the column or card a swipe turned
+ * to. What it no longer shows moves to the sheet the agent and the title open,
+ * or to the menu.
  *
  * The pieces live far apart in the tree (the top bar, the island workspace, the
  * composer, a plugin's widget), hence this module store. Each piece says what
@@ -48,6 +49,8 @@ export type PhonePanelName = 'sheet' | 'agents';
 export type PhoneBarSnapshot = {
   conversation: PhoneConversation | null;
   tabs: PhoneTabs | null;
+  /** The column of the chat on screen in the place of its conversation, by its name. */
+  column: string | null;
   /** A chat card is on screen and paints its own agents on the bar. */
   card: boolean;
   open: PhonePanelName | null;
@@ -57,6 +60,7 @@ export type PhoneBarSnapshot = {
 const EMPTY: PhoneBarSnapshot = {
   conversation: null,
   tabs: null,
+  column: null,
   card: false,
   open: null,
   hosts: { agents: null, panel: null, items: null, menu: null, tools: null, tabs: null },
@@ -67,6 +71,7 @@ const listeners = new Set<() => void>();
 // Several can be mounted at once (a page's chat and a card): the last one shown speaks.
 const conversations = new Map<string, PhoneConversation>();
 const tabRows = new Map<string, PhoneTabs>();
+const columns = new Map<string, string>();
 const cards = new Set<string>();
 
 function publish(next: Partial<PhoneBarSnapshot>): void {
@@ -159,6 +164,20 @@ export function usePhoneTabs(value: PhoneTabs | null): void {
   }, [key, piled]);
 }
 
+/** Names the column of the chat on screen, `null` while the conversation itself is. */
+export function usePhoneColumn(name: string | null): void {
+  const key = useId();
+  useLayoutEffect(() => {
+    if (name === null) return;
+    columns.set(key, name);
+    publish({ column: last(columns) });
+    return () => {
+      columns.delete(key);
+      publish({ column: last(columns) });
+    };
+  }, [key, name]);
+}
+
 /** Says that a chat card paints its agents on the bar, which then keeps its own back. */
 export function usePhoneCard(onScreen: boolean): void {
   const key = useId();
@@ -176,6 +195,7 @@ export function usePhoneCard(onScreen: boolean): void {
 export function resetPhoneBarForTests(): void {
   conversations.clear();
   tabRows.clear();
+  columns.clear();
   cards.clear();
   snapshot = EMPTY;
 }

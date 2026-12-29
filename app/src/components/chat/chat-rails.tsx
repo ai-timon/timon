@@ -443,6 +443,7 @@ export function DrawerPanel({
   width,
   swipe = true,
   page = false,
+  titled = false,
   className,
   children,
 }: {
@@ -457,6 +458,8 @@ export function DrawerPanel({
   swipe?: boolean;
   /** A page of a phone, not a panel over the thread. */
   page?: boolean;
+  /** A page whose only card is named right above, by the top bar: its own title would say it twice. */
+  titled?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -493,7 +496,7 @@ export function DrawerPanel({
       data-open={open || undefined}
       // Scrolling inside the drawer is not scrolling the page: the top bar stays put.
       data-header-scroll="ignore"
-      {...(page ? { ...SWIPE_PAGE, inert: !open } : {})}
+      {...(page ? { ...SWIPE_PAGE, inert: !open, 'data-titled-above': titled || undefined } : {})}
       style={page ? {
         left: 'var(--timon-nav-w, 0px)',
         ...(open ? {} : { visibility: 'hidden' }),
@@ -1198,7 +1201,7 @@ export function ChatWidgetRail({
    * island (`DrawerPanel`), open or closed. Position, width handle and focus
    * mode are the wide screen's and do not apply.
    */
-  drawer?: { id: string; open: boolean; onClose: () => void; width: number; page?: boolean };
+  drawer?: { id: string; open: boolean; onClose: () => void; width: number; page?: boolean; titled?: boolean };
   /** An island of the view holds it (`page-columns.tsx`): the column fills it, and stays when it is empty. */
   docked?: boolean;
   /** A press on its line of tabs: the column moves like any tile of the page. */
@@ -1313,6 +1316,7 @@ export function ChatWidgetRail({
         onClose={drawer.onClose}
         width={drawer.width}
         page={drawer.page}
+        titled={drawer.titled}
         swipe={dragging === null && !editing}
       >
         {content}

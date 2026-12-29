@@ -166,14 +166,24 @@ test('the agent on screen says its name, the title has its own line, and both op
   }, Conversation, '/');
 });
 
-test('a conversation whose title is hidden has no second line', async () => {
-  const { usePhoneConversation } = await import('./phone-bar');
+test('the line under the bar never goes away: a title the person hides, a column in the place of the conversation', async () => {
+  const { usePhoneColumn, usePhoneConversation } = await import('./phone-bar');
+  let turnTo: (column: string | null) => void = () => {};
   const Conversation = () => {
+    const [column, setColumn] = useState<string | null>(null);
+    turnTo = setColumn;
     usePhoneConversation({ agent: 'timon.main', label: 'Tim', project: null, title: 'Plan the week', titleShown: false });
+    usePhoneColumn(column);
     return null;
   };
-  await renderTopBar(false, (host) => {
-    assert.equal(host.querySelector('[data-phone-title]'), null);
+  await renderTopBar(false, async (host, act) => {
+    const line = () => host.querySelector('[data-phone-title]')?.textContent;
+    assert.equal(line(), 'Conversation');
+    await act(async () => { turnTo('Missions'); });
+    assert.equal(line(), 'Missions');
+    assert.ok(host.querySelector('[data-phone-pill]'), 'its agent stays');
+    await act(async () => { turnTo(null); });
+    assert.equal(line(), 'Conversation');
   }, Conversation, '/');
 });
 
@@ -214,7 +224,8 @@ test('the agents of the chat card on screen wait in the panel, and give the bar 
     assert.equal(panel.hidden, true);
 
     await act(async () => { turnTo('missions'); });
-    assert.deepEqual(pills(), ['Missions'], 'the card leads the bar');
+    assert.deepEqual(pills(), [], 'no agent on screen');
+    assert.equal(host.querySelector('[data-phone-title]')!.textContent, 'Missions', 'the line under the bar names the card');
     assert.deepEqual(stacked(), ['timon.main']);
     await act(async () => { turnTo('chat'); });
     assert.deepEqual(pills(), ['NNova']);
