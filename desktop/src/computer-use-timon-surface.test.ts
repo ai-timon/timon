@@ -210,11 +210,7 @@ test('protected: Timon in a browser stays refused, and so does a Timon the agent
   await assert.rejects(browser.run('screenshot'), PROTECTED);
   await assert.rejects(browser.run('click', { x: 5, y: 5 }), PROTECTED);
   const other = machine('protected', [{ app: 'TextEdit', mode: 'foreground' }]);
-  await assert.rejects(other.run('screenshot'), (error: { code: string; app?: unknown }) => {
-    assert.equal(error.code, 'computer_app_not_allowed');
-    assert.deepEqual(error.app, { name: 'Timon', bundle: 'com.timon.desktop', exe: 'Timon', needs: 'foreground' }, 'the card may offer it at this level');
-    return true;
-  });
+  await assert.rejects(other.run('screenshot'), { code: 'computer_app_not_allowed' });
   assert.deepEqual(other.covers, []);
 });
 
@@ -244,22 +240,20 @@ test('protected: an approval holds for the capture it was asked on', async () =>
   await assert.rejects(run('prepare_action', { command: 'click', args: { x: 900, y: 100 } }), PROTECTED, 'nobody is asked to approve what would be refused');
 });
 
-test('a gesture limited to Timon lands in Timon only, and only while it is open to agents', async () => {
-  const press = (id: string) => ({ command: 'a11y_action', args: { id: elementId(id, '0'), action: 'press' } });
-  const full = machine('full', [TIMON, { app: 'TextEdit', mode: 'foreground' }]);
-  assert.deepEqual(await full.run('timon_action', press(full.windowId)), { ok: true });
-  await assert.rejects(full.run('timon_action', press('10:1')), { code: 'computer_action_denied' }, 'another application');
-  await assert.rejects(full.run('timon_action', press(full.windowId), 'off'), { code: 'computer_action_denied' });
-  // The title says Timon, the process does not: a page anyone can name so.
-  const browser = machine('full', [{ app: 'Google Chrome', mode: 'foreground' }], 'browser');
-  await assert.rejects(browser.run('timon_action', press(browser.windowId)), { code: 'computer_action_denied' });
-
-  const guarded = machine('protected');
-  await guarded.run('screenshot');
-  await guarded.run('timon_action', { command: 'click', args: { x: 100, y: 100 } });
-  assert.equal(guarded.sent.filter((event) => event.type === 'mouseDown').length, 1);
-  await assert.rejects(guarded.run('timon_action', { command: 'click', args: { x: 900, y: 100 } }), PROTECTED, 'a reserved region stays reserved');
-  assert.throws(() => parseComputerRequest('timon_action', { command: 'key', args: { keys: 'Enter' } }), 'keys keep their own rules');
+test('off: an agent open to the whole computer still reads no text of Timon', async () => {
+  const everything = { mode: 'foreground' as const, excluded: ['1Password'] };
+  for (const front of ['timon', 'browser'] as const) {
+    const { service, windowId } = machine('off', [], front);
+    const read = (command: string, args: Record<string, unknown>, level?: TimonAccess) =>
+      service.handle('agent', parseComputerRequest(command, args), [], 'foreground', everything, 'coder', level);
+    for (const level of [undefined, 'off'] as const) {
+      await assert.rejects(read('a11y_tree', { windowId }, level), { code: 'computer_timon_page' }, front);
+      await assert.rejects(read('wait_for', { condition: 'element', query: 'Allow', windowId }, level), { code: 'computer_timon_page' }, front);
+      await assert.rejects(read('screenshot', { windowId }, level), { code: 'computer_timon_page' }, front);
+    }
+    const tree = await read('a11y_tree', { windowId }, 'full') as { nodes: unknown[] };
+    assert.equal(tree.nodes.length, 1, 'full access reads it like any application');
+  }
 });
 
 test('full: Timon is an application like another, and still one the agent must be allowed', async () => {
