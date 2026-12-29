@@ -35,6 +35,12 @@ Before you build a control, read [Which component for which need](components.md)
 reuse comes first. To see them all with their states, install the gallery example,
 `timon plugin add ./examples/plugin-ui-gallery`, and open `/ui-gallery`.
 
+![The component gallery in the dark theme, on the Composer screen: a permission card waiting for an answer and two queued messages sit on the composer](/img/ui-kit/gallery.webp)
+
+![The component gallery in the light theme, on the Button screen: five variants in six states, then three heights](/img/ui-kit/gallery-light.webp)
+
+![The gallery's QuotaPanel screen: providers with a reading in two columns, one without a reading on a full row](/img/ui-kit/quota-panel.webp)
+
 ## Shared primitives and hooks
 
 | Export | Use |
