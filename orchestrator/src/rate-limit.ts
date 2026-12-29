@@ -28,6 +28,7 @@
  * TIMON's normalised event vocabulary (`system` / `assistant` / `result` /
  * `rate_limit_event`), which is what makes a single detection possible.
  */
+import { isAuthFailureText } from './auth-failure-text.js';
 
 /**
  * What is known about a limit reached.
@@ -96,9 +97,10 @@ const RATE_LIMIT_TEXT =
 const EXHAUSTED_TEXT =
   /payment required|(status|code|http[_ ]?status)["'\s:=]{0,4}402\b|insufficient[\s_-]*(credit|balance|funds|quota)|balance exhausted|out of credits?|billing (issue|problem|error)|(credit|balance|funds|payment).{0,20}billing/i;
 
-/** True if a free error message announces a usage limit. */
+/** True if a free error message announces a usage limit. A failed sign-in some
+ *  gateway answered with 429 is not one: waiting reopens nothing (issue #598). */
 export function isRateLimitText(msg: unknown): boolean {
-  return typeof msg === 'string' && RATE_LIMIT_TEXT.test(msg);
+  return typeof msg === 'string' && RATE_LIMIT_TEXT.test(msg) && !isAuthFailureText(msg);
 }
 
 /** True when a free-form error message announces an account with no credit
@@ -311,7 +313,15 @@ export function rateLimitFromEvent(type: string, payload: unknown, at: number = 
   if (p.api_error_status === 402) {
     return { kind: 'exhausted', window: null, resetsAt: null, source: 'status', pending: false };
   }
-  if (p.api_error_status === 429) {
+  //    A failed sign-in keeps no window either, whatever number came with it: a
+  //    gateway answering "HTTP 429 … no Claude subscription login found" would
+  //    otherwise sideline a healthy backend for hours (issue #598). Read on all
+  //    the words of the result: the number and the reason may sit apart.
+  const errors: unknown[] = Array.isArray(p.errors) ? p.errors : [];
+  const signInFailed = isAuthFailureText(
+    [p.error, p.result, ...errors].filter((text) => typeof text === 'string').join(' — '),
+  );
+  if (p.api_error_status === 429 && !signInFailed) {
     return { kind: 'rate_limit', window: null, resetsAt: null, source: 'status', pending: false };
   }
 
@@ -326,26 +336,28 @@ export function rateLimitFromEvent(type: string, payload: unknown, at: number = 
   //    The text may say when the window reopens ("try again at 1:56 AM", codex):
   //    an exact time, which must not be lost to the 5 h default. A dry account
   //    keeps none, whatever its sentence says: nothing reopens without a top-up.
-  const fromError = textKind(p.error);
+  const kindOf = (text: unknown): RateLimitHit['kind'] | null => {
+    const kind = textKind(text);
+    return kind === 'rate_limit' && signInFailed ? null : kind;
+  };
+  const fromError = kindOf(p.error);
   if (fromError) {
     const resetsAt = fromError === 'rate_limit' ? quotaReopening(p.error, at) : null;
     return { kind: fromError, window: null, resetsAt, source: 'text', pending: false };
   }
-  if (Array.isArray(p.errors)) {
-    // `exhausted` wins over a `rate_limit` found in another entry of the same
-    // array, for the reason given on `textKind`.
-    const kinds = p.errors.map(textKind).filter((k): k is RateLimitHit['kind'] => k !== null);
-    if (kinds.length) {
-      const kind = kinds.includes('exhausted') ? 'exhausted' : 'rate_limit';
-      let resetsAt: number | null = null;
-      if (kind === 'rate_limit') {
-        for (const e of p.errors) {
-          resetsAt = isRateLimitText(e) ? quotaReopening(e, at) : null;
-          if (resetsAt !== null) break;
-        }
+  // `exhausted` wins over a `rate_limit` found in another entry of the same
+  // array, for the reason given on `textKind`.
+  const kinds = errors.map(kindOf).filter((k): k is RateLimitHit['kind'] => k !== null);
+  if (kinds.length) {
+    const kind = kinds.includes('exhausted') ? 'exhausted' : 'rate_limit';
+    let resetsAt: number | null = null;
+    if (kind === 'rate_limit') {
+      for (const e of errors) {
+        resetsAt = isRateLimitText(e) ? quotaReopening(e, at) : null;
+        if (resetsAt !== null) break;
       }
-      return { kind, window: null, resetsAt, source: 'text', pending: false };
     }
+    return { kind, window: null, resetsAt, source: 'text', pending: false };
   }
   return null;
 }

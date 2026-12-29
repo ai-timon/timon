@@ -14,6 +14,7 @@
  *
  * Pure: no database, no bus, no process. Exported for tests.
  */
+import { isAuthFailureText } from './auth-failure-text.js';
 
 export type TurnFailureClass = 'transient' | 'fatal';
 
@@ -65,7 +66,7 @@ export function classifyTurnFailure(input: TurnFailureInput): TurnFailureClass {
     if (status === 408 || (status >= 500 && status < 600)) return 'transient';
   }
   const text = input.error;
-  if (FATAL_TEXT.test(text)) return 'fatal';
+  if (FATAL_TEXT.test(text) || isAuthFailureText(text)) return 'fatal';
   if (TRANSIENT_TEXT.test(text)) return 'transient';
   return input.providerRetries > 0 ? 'transient' : 'fatal';
 }
