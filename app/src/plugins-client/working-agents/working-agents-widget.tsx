@@ -5,11 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { Tile } from '@/components/tile';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import { t } from '@/lib/i18n';
-import { useStoredLayout } from '@/hooks/use-stored-layout';
-import { usePreviousScope } from '@/hooks/use-previous-scope';
-import { rowHandover } from '@/lib/layout-handover';
-import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
-import { sharedStripScope } from '@/lib/workspace-scope';
+import { useStripRow } from '@/hooks/use-strip-row';
 import { parsePinnedProjects, parsePinnedTabs, setPinnedTab, withPinnedProjects, withPinnedTabs } from '@/lib/strip-tabs';
 import type { ActiveAgent } from '@/lib/agent-state';
 import { activeAgentsNow, useActiveAgents } from '@/lib/active-agents';
@@ -76,20 +72,7 @@ export function WorkingAgentsWidget({ orientation = 'vertical', compact = false,
       : agentIdentity(a, a.project ? projects.get(a.project) ?? null : null)
   );
 
-  // Pins and options: a habit of the account, one row for every view.
-  const { owner, previousOwner } = useWorkspaceLayout();
-  const [stripScope, setStripScope] = useState<{ owner: string; scope: string } | null>(null);
-  useEffect(() => {
-    if (!owner) { setStripScope(null); return; }
-    let alive = true;
-    void sharedStripScope(owner).then((scope) => { if (alive) setStripScope({ owner, scope }); });
-    return () => { alive = false; };
-  }, [owner]);
-  const previousStrip = usePreviousScope(previousOwner, sharedStripScope);
-  const { raw: row, ready, update: updateRow } = useStoredLayout(
-    stripScope?.owner === owner && previousStrip !== undefined ? stripScope.scope : null,
-    rowHandover(previousStrip),
-  );
+  const { raw: row, ready, update: updateRow } = useStripRow();
   const pins = parsePinnedTabs(row);
   const options = parseWorkingAgentsOptions(row);
   const setPins = (next: (pins: string[]) => string[]) => {
