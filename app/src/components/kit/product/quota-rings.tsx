@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { getLocale, t } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
+import { formatPercent } from '@/lib/intl';
 import { cn } from '../cn';
 import { KIT_DISABLED, KIT_FILL, KIT_FOCUS, KIT_PRESS } from '../states';
 
@@ -29,7 +30,7 @@ export function busiest(provider: ProviderQuota) {
   return values.length ? Math.max(...values) : null;
 }
 export function percent(value: number) {
-  return (value / 100).toLocaleString(getLocale(), { style: 'percent', maximumFractionDigits: 1 });
+  return formatPercent(value / 100, { maximumFractionDigits: 1 });
 }
 export function quotaTone(value: number | null) {
   if (value !== null && value >= DANGER) return 'text-kit-destructive';

@@ -32,7 +32,7 @@ test('arrows can reach disabled options, but only enabled choices commit', async
   await page.key('Enter');
   assert.deepEqual(changes, ['mango']);
   assert.equal(field.getAttribute('aria-expanded'), 'false');
-  assert.equal(page.document.querySelector('[role=listbox]'), null);
+  assert.ok(!page.document.querySelector('[role=listbox]'));
   assert.equal(page.document.activeElement, field);
   await page.unmount();
 });
@@ -41,7 +41,7 @@ test('without a label, the field and its list take the name of the row, and an u
   const page = await mount(h('div', null, h('span', { id: 'row' }, 'Default model'),
     h(Select, { 'aria-labelledby': 'row', size: 'sm', value: '', placeholder: 'Choose a model', options, onValueChange: () => {} })));
   const field = page.get('[role=combobox]');
-  assert.equal(page.document.querySelector('label'), null);
+  assert.ok(!page.document.querySelector('label'));
   assert.equal(field.getAttribute('aria-labelledby'), 'row');
   assert.equal(field.textContent, 'Choose a model');
   await page.click(field);

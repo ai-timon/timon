@@ -20,6 +20,6 @@ test('only measured windows get meters and Escape returns to the opener', async 
   assert.ok(closed);
   assert.equal(page.document.activeElement, opener);
   await page.render(h(QuotaPanel, { providers, variant: 'wide-tile' }));
-  assert.equal(page.document.querySelector('[role=dialog]'), null);
+  assert.ok(!page.document.querySelector('[role=dialog]'));
   await page.unmount();
 });

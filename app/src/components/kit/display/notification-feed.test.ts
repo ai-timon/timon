@@ -10,7 +10,7 @@ test('the action of a notice runs without opening the notice', async () => {
     items: [{ id: 'a', title: 'Lee is blocked', time: '10:00', unread: true, action: h('button', { id: 'go', onClick: () => done.push('action') }, 'Open') }],
     onOpen: () => done.push('open'), onMarkRead: () => {},
   }));
-  assert.equal(page.document.querySelector('button button'), null);
+  assert.ok(!page.document.querySelector('button button'));
   await page.click(page.get('#go'));
   assert.deepEqual(done, ['action']);
   await page.unmount();
@@ -41,7 +41,7 @@ test('new notices are announced once, urgent ones lead and answered questions di
   row.dispatchEvent(Object.assign(new Event('touchend', { bubbles: true }), { changedTouches: touch(8) }));
   assert.deepEqual(marked, ['b']);
   await page.render(feed([{ ...question, answered: true }]));
-  assert.equal(page.document.querySelector('li'), null);
+  assert.ok(!page.document.querySelector('li'));
   assert.equal(live.textContent, '');
   assert.match(page.get('h3').textContent!, /Updates/);
   await page.unmount();

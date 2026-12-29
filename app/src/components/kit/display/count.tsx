@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactElement } from 'react';
-import { getLocale } from '@/lib/i18n';
+import { formatNumber } from '@/lib/intl';
 import { cn } from '../cn';
 
 export interface CountProps extends Omit<ComponentProps<'span'>, 'children'> {
@@ -10,7 +10,7 @@ export interface CountProps extends Omit<ComponentProps<'span'>, 'children'> {
 }
 
 export function Count({ value, variant = 'neutral', attention, className, ...props }: CountProps): ReactElement {
-  const count = value.toLocaleString(getLocale());
+  const count = formatNumber(value);
   const dot = variant === 'dot';
   return (
     <span {...props} className={cn(

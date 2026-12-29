@@ -12,6 +12,6 @@ test('a linked quotation moves focus to the named original', async () => {
   await page.click(page.get('a'));
   assert.equal(page.document.activeElement, page.get('article'));
   await page.render(<ReplyQuote author="Alex">Hi</ReplyQuote>);
-  assert.equal(page.document.querySelector('a'), null);
+  assert.ok(!page.document.querySelector('a'));
   await page.unmount();
 });

@@ -41,7 +41,7 @@ test('an empty field says what the TIM is doing instead of the tools, and a file
     attachments: [{ id: 'f', name: 'topbar.tsx' }], onRemoveAttachment: (id: string) => removed.push(id) };
   const page = await mount(<Composer {...props} value="" working />);
   assert.match(page.document.body.textContent!, /Indigo is working · 2 min/);
-  assert.equal(page.document.querySelector('[aria-label=Attach]'), null);
+  assert.ok(!page.document.querySelector('[aria-label=Attach]'));
   await page.render(<Composer {...props} value="Next" working />);
   assert.ok(page.get('[aria-label=Attach]'));
   await page.click(page.get('[aria-label="Remove “topbar.tsx”"]'));

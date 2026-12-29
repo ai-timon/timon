@@ -24,7 +24,7 @@ test('unanswered questions gate the tabs, multi-select and single answers are se
   assert.deepEqual(result, [{ selected: [0], text: '' }, { selected: [0, 1], text: '' }]);
   await page.render(<DecisionCard variant="answered" answer="One, Two, Three" time="16:44" />);
   assert.equal(page.get('p').textContent, 'You answered: One, Two, Three· 16:44');
-  assert.equal(page.document.querySelector('button'), null);
+  assert.ok(!page.document.querySelector('button'));
   await page.unmount();
 });
 

@@ -37,7 +37,7 @@ test('right opens a submenu, left goes back and Escape closes', async () => {
   await page.key('ArrowLeft');
   assert.equal(page.document.activeElement?.textContent, 'More');
   await page.key('Escape');
-  assert.equal(page.document.querySelector('[role="menu"]'), null);
+  assert.ok(!page.document.querySelector('[role="menu"]'));
   await page.unmount();
 });
 

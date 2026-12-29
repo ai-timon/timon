@@ -25,8 +25,8 @@ test('drawn in the page, an overlay stays where it is put and leaves the focus a
     h(Tooltip, { inline: true, label: 'Copy the link', children: button }),
     h(Toast, { inline: true, items: [{ id: '1', title: 'Copied', variant: 'done' }], onDismiss: id => calls.push(id) }),
   ));
-  assert.equal(page.document.querySelector('dialog'), null);
-  assert.equal(page.document.querySelector('[data-native-view-cover]'), null);
+  assert.ok(!page.document.querySelector('dialog'));
+  assert.ok(!page.document.querySelector('[data-native-view-cover]'));
   const main = page.get('main').textContent ?? '';
   for (const text of ['Archive?', 'Pine Lake', 'Facts', 'Home', 'Times', 'Rename', 'Copy the link', 'Copied']) assert.ok(main.includes(text), text);
   assert.ok(page.document.activeElement === page.document.body);

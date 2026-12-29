@@ -1,7 +1,8 @@
 'use client';
 
 import { useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
-import { getLocale, t } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
+import { formatPercent } from '@/lib/intl';
 import { cn } from '../cn';
 import { useDelayedLoading } from './skeleton';
 
@@ -27,7 +28,7 @@ export function Progress({ label, variant = 'determinate', value, max = 100, det
   const percent = now / end * 100;
   const threshold = variant !== 'thresholds' ? null : percent >= DANGER_AT ? 'danger' : percent >= WARNING_AT ? 'warning' : null;
   const beam = variant === 'beam';
-  const figure = valueText ?? (now / end).toLocaleString(getLocale(), { style: 'percent' });
+  const figure = valueText ?? formatPercent(now / end);
   return (
     <div {...props} className={cn('flex w-full flex-col gap-2 text-kit-ui text-kit-foreground', unknown && !visible && 'invisible', className)}>
       <div className="flex items-baseline justify-between gap-2">

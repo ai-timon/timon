@@ -10,7 +10,7 @@ test('details leave the page usable, a form takes a modal and a phone gets a she
   const page = await mount(h(Drawer, props));
   const details = page.get('[role="complementary"]');
   assert.equal(page.document.getElementById(details.getAttribute('aria-labelledby')!)?.textContent, 'Details');
-  assert.equal(page.document.querySelector('[aria-modal]'), null);
+  assert.ok(!page.document.querySelector('[aria-modal]'));
   await page.key('Escape');
   assert.equal(open, false);
   await page.render(h(Drawer, { ...props, variant: 'modal' },

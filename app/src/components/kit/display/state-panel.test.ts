@@ -11,7 +11,7 @@ test('loading names the awaited content, only user-triggered failures alert, and
   const retry = () => { calls++; };
   const error = { variant: 'error', title: 'Could not load chats', description: 'Your chats are safe.', cause: 'Offline', onRetry: retry } as const;
   await page.render(h(StatePanel, error));
-  assert.equal(page.document.querySelector('[role="alert"]'), null);
+  assert.ok(!page.document.querySelector('[role="alert"]'));
   await page.render(h(StatePanel, { ...error, userInitiated: true }));
   assert.equal(page.get('[role="alert"] h3').textContent, error.title);
   assert.equal(page.get('button').textContent, 'Retry');

@@ -26,7 +26,7 @@ test('shortcut opens the field, recipient search and page removal affect the sub
   assert.deepEqual(calls, [true, ['ask', 'Draft', 'Settings'], 'Blue', ['inform', 'Draft', undefined], false]);
   await page.render(<AskBox {...props} open sent />);
   assert.equal(page.get('button').textContent, 'IndigoAsked · waiting');
-  assert.equal(page.document.querySelector('[role=status]'), null);
+  assert.ok(!page.document.querySelector('[role=status]'));
   await page.render(<AskBox {...props} open sent answer="On it." />);
   assert.equal(page.get('button').textContent, 'Indigo answeredOn it.');
   assert.ok(page.get('[role=status]'));
@@ -62,7 +62,7 @@ test('phone picker closes first and Escape returns to the opener with the draft 
   page.get('#open').focus();
   await page.render(view(true));
   await page.click(page.get('[aria-haspopup=listbox]'));
-  assert.equal(page.document.querySelector('textarea'), null);
+  assert.ok(!page.document.querySelector('textarea'));
   await page.key('Escape');
   assert.equal(closed, false);
   const field = page.get<HTMLTextAreaElement>('textarea');
@@ -73,6 +73,6 @@ test('phone picker closes first and Escape returns to the opener with the draft 
   assert.equal(closed, true);
   assert.equal(page.document.activeElement, page.get('#open'));
   await page.render(view(false));
-  assert.equal(page.document.querySelector('[role=dialog]'), null);
+  assert.ok(!page.document.querySelector('[role=dialog]'));
   await page.unmount();
 });

@@ -23,7 +23,7 @@ test('only threshold changes are announced, and an expired request cannot be app
   await page.click(page.get('div:last-child > button:last-child'));
   assert.deepEqual(answers, [true]);
   await page.render(card(0));
-  assert.equal(page.document.querySelector('button'), null);
+  assert.ok(!page.document.querySelector('button'));
   await page.render(<PermissionCard variant="expired" name="Indigo" at="16:46" />);
   assert.match(page.get('p').textContent!, /16:46 · Indigo stopped/);
   await page.unmount();

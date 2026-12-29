@@ -15,8 +15,8 @@ test('only the end of a TIM turn is announced, without taking focus', async () =
   assert.equal(live(), 'Indigo finished answering');
   assert.equal(page.document.activeElement, page.document.body);
   await page.render(<MessageBubble variant="tim" name="Indigo" history>Previous</MessageBubble>);
-  assert.equal(page.document.querySelector('[aria-live]'), null);
+  assert.ok(!page.document.querySelector('[aria-live]'));
   await page.render(<MessageBubble variant="person" name="Alex">Hello</MessageBubble>);
-  assert.equal(page.document.querySelector('[aria-live]'), null);
+  assert.ok(!page.document.querySelector('[aria-live]'));
   await page.unmount();
 });

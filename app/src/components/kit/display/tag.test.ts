@@ -7,7 +7,7 @@ import { Tag } from './tag';
 test('only a filter toggles and only the remove button deletes a tag', async () => {
   const common = { family: 'teal', label: 'Design' } as const;
   const page = await mount(h(Tag, common));
-  assert.equal(page.document.querySelector('button'), null);
+  assert.ok(!page.document.querySelector('button'));
   let pressed = false;
   await page.render(h(Tag, { ...common, variant: 'clickable', pressed, onPressedChange: next => { pressed = next; } }));
   assert.equal(page.get('button').getAttribute('aria-pressed'), 'false');

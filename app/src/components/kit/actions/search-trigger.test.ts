@@ -11,7 +11,7 @@ test('click and Ctrl K open the palette once, including in the phone bar', async
   const trigger = page.get('button');
   assert.equal(trigger.getAttribute('aria-haspopup'), 'dialog');
   assert.equal(trigger.getAttribute('aria-label'), 'Search (Ctrl K)');
-  assert.equal(page.document.querySelector('input'), null);
+  assert.ok(!page.document.querySelector('input'));
   await page.click(trigger);
   await page.key('k', { ctrlKey: true });
   await page.key('k', { ctrlKey: true, repeat: true });

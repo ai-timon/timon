@@ -225,7 +225,7 @@ export function CommandPalette({ results, loading, skeleton, expert, defaultQuer
       {selected && <div aria-hidden="true" className="hidden shrink-0 flex-wrap gap-x-4 gap-y-1 px-3 pb-1 pt-2 text-kit-micro text-kit-muted-foreground sm:flex">
         <span><Kbd className="mr-1 bg-kit-surface-4">↑ ↓</Kbd>{t('kitOverlays.choose')}</span>
         <span><Kbd className="mr-1 bg-kit-surface-4">{t('kitOverlays.enter')}</Kbd>{t('kitOverlays.open')}</span>
-        {(parent || selected.actions?.length) && <span><Kbd className="mr-1 bg-kit-surface-4">Tab</Kbd>{parent ? t('kitOverlays.back') : t('kitOverlays.resultActions')}</span>}
+        {(parent || selected.actions?.length) && <span><Kbd className="mr-1 bg-kit-surface-4">{/* i18n-exempt: name of a key, written the same on every keyboard */}Tab</Kbd>{parent ? t('kitOverlays.back') : t('kitOverlays.resultActions')}</span>}
       </div>}
       <span role="status" className="sr-only">{announcement}</span>
     </Layer>

@@ -30,8 +30,8 @@ test('closing a sheet restores focus and keeps the draft for next time', async (
   assert.equal(close, true);
   await page.render(view(false));
   assert.equal(page.document.activeElement?.id, opener.id);
-  assert.equal(page.document.querySelector('dialog[open]'), null);
-  assert.equal(page.document.querySelector('[data-native-view-cover]'), null);
+  assert.ok(!page.document.querySelector('dialog[open]'));
+  assert.ok(!page.document.querySelector('[data-native-view-cover]'));
   await page.render(view(true));
   assert.equal(page.get<HTMLTextAreaElement>('textarea').value, 'Unfinished');
   await page.click(page.get('dialog'));
