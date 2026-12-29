@@ -182,7 +182,7 @@ test('the internal MCPs receive the mission token through env_vars, never its va
 test('computer use receives the mission token through env_vars too', async () => {
   // WHY (live test of the branch, 27/11): the server was declared without the line, so it
   // called the daemon with no token and every action came back computer_mission_token_required.
-  const toml = await buildConfigToml({ computer_use: true });
+  const toml = await buildConfigToml({ computer_use: 'write' });
   const lines = serverTables(toml).get('timon-computer');
   assert.ok(lines, `[mcp_servers.timon-computer] absent:\n${toml}`);
   assert.ok(lines.some((line) => line.startsWith('env_vars = ["TIMON_API_TOKEN", ')), `timon-computer without the token:\n${toml}`);

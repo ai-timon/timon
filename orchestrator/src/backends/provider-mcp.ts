@@ -23,6 +23,7 @@ import { ASK_MCP_FORMS_ONLY_ENV, ASK_MCP_SERVER, CLAUDE_PERMISSION_PROMPT_TOOL, 
 import { CHROME_DEVTOOLS_MCP_KEY, chromeDevtoolsMcpEntry } from '../browser-mcp.js';
 import { getMcp, grepaiMcpEntry, resolveLaunchServers, listMcp, isDiscoveredMcp, isBridgedStdioMcp, isGoogleMcpServer } from '../mcp.js';
 import { loadConfig } from '../agent-config.js';
+import { storedComputerUse } from '../computer-use/level.js';
 import { accountConnectorsBlocked } from '../account-connectors.js';
 import { isInjectedMcpServer } from '../injected-mcp.js';
 import { mcpRelayLaunchTarget } from '../mcp-relay.js';
@@ -188,10 +189,9 @@ export async function providerMcpPlan(input: {
       env: { ...(browser.env ?? {}), ...identityEnv },
     });
   }
-  // Screen, mouse and keyboard: only for an agent a person turned computer use on for,
-  // and never for a mission that must stay read-only. The daemon checks the flag again per call.
-  // `computer_use` is read through a local type: `ProviderAgentConfig` is the SDK's published contract and does not carry it.
-  if ((cfg as { computer_use?: boolean }).computer_use === true && !spawn.readOnlyTools && spawn.timonMcp !== false) {
+  // The computer: only for an agent a person let look at it or use it, and never for a
+  // mission that must stay read-only. The daemon checks the level again per call.
+  if (storedComputerUse(cfg) !== 'off' && !spawn.readOnlyTools && spawn.timonMcp !== false) {
     const node = input.node ?? nodeRuntime(config());
     servers.push({
       role: 'computer', type: 'stdio', name: COMPUTER_MCP_SERVER, command: node.command, args: [COMPUTER_MCP_PATH],

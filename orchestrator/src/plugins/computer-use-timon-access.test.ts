@@ -18,7 +18,6 @@ import { createTestAccount } from '../../tests/helpers/accounts.js';
 import { systemApi } from '../../tests/helpers/system-api.js';
 import { registerComputerRoutes } from '../../../plugins/computer-use/src/routes.js';
 import { useTimon } from '../../../plugins/computer-use/src/timon.js';
-import { offerAfterRefusal } from '../computer-use/proposals.js';
 import { setTimonAccess, TIMON_ACCESS_KEY, timonAccess } from '../computer-use/timon-access.js';
 import { dbApi } from '../db.js';
 import { callNativeComputer, NativeComputerError } from '../native-computer-provider.js';
@@ -40,7 +39,7 @@ function sessionOf(userId: string): string {
 // The strongest agent there is: computer use on, working for the superadmin.
 const AGENT = 'timon-access-agent';
 mkdirSync(agentDir(AGENT), { recursive: true });
-writeFileSync(agentConfig(AGENT), JSON.stringify({ computer_use: true }));
+writeFileSync(agentConfig(AGENT), JSON.stringify({ computer_use: 'write' }));
 const mission = randomUUID();
 dbApi.createMission(mission, AGENT, 'test', undefined, admin.id);
 const paired = redeemPairingCode({ code: issuePairingCode(admin.id).code, name: 'Laptop', ip: null, userAgent: null });
@@ -158,11 +157,4 @@ test('the daemon sends its own level to the desktop, with an agent\'s commands o
     assert.equal((await send('agent')).timonAccess, 'protected');
     assert.equal('timonAccess' in await send('human'), false);
   } finally { setTimonAccess('off'); desktop.close(); }
-});
-
-test('the card that allows an application is offered for Timon only once Timon is open to agents', () => {
-  const refused = { name: 'Timon', bundle: 'com.timon.desktop', exe: 'Timon', needs: 'foreground' as const };
-  assert.equal(offerAfterRefusal(mission, refused), null);
-  setTimonAccess('protected');
-  try { assert.equal(offerAfterRefusal(mission, refused)?.created, true); } finally { setTimonAccess('off'); }
 });
