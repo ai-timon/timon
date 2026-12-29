@@ -52,9 +52,9 @@ Your layout is kept as it is: a tablet, a computer and **Edit Layout** show it i
 
 #### The columns on a phone
 
-A chat always opens on the conversation. **Swipe right** to reach the columns on its left, **swipe left** for those on its right: one page per column, in the order they have on a computer, a second column included. A column with no widget has no page. If no column holds the **Missions** list, it has a page of its own, the furthest to the left.
+A chat always opens on the conversation. **Swipe right** to reach the columns on its left, **swipe left** for those on its right: one page per column, in the order they have on a computer, a second column included. The tabs of a column follow each other as pages of their own. A column or a tab with no widget has no page. If no column holds the **Missions** list, it has a page of its own, the furthest to the left.
 
-The dots under the top bar show where you are. Tap one to go straight to its page: that is also the way in a narrow window without a touch screen. Opening or starting a conversation from the list brings you back to the conversation.
+The thin dots under the top bar show where you are. Tap one to go straight to its page: that is also the way in a narrow window without a touch screen. Press and hold the dot of a column (or right-click it) for the column's menu: add or close a tab, swap the columns. Opening or starting a conversation from the list brings you back to the conversation.
 
 A swipe that starts on something that moves sideways itself (code, a table, a row of chips, a text field) or against the edge of the screen keeps its usual effect.
 
