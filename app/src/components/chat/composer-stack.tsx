@@ -18,6 +18,9 @@ export function composerColumnClass(wide: boolean): string {
   return cn('max-sm:px-2', !wide && 'mx-auto max-w-[calc(var(--chat-col,780px)+48px)]');
 }
 
+/** The first-run conversation's composer: its own width, which the stack above it takes too. */
+export const SETUP_COMPOSER_COLUMN = 'mx-auto w-full max-w-2xl';
+
 /** What the stack holds, counted: what a phone reads instead of the floors. */
 export type StackSummary = {
   /** The cards waiting for the person, oldest first. */
@@ -88,14 +91,17 @@ function useStackOpen(summary: StackSummary | null): [boolean, () => void] {
  * content scrolling inside it; past that, the stack itself scrolls.
  *
  * The dense composer of a multichat cell has no tab to slip under: its last
- * floor keeps its own rounded foot.
+ * floor keeps its own rounded foot. The setup composer has no tab either, but
+ * its card is opaque and painted over the stack: the last floor slips under
+ * the card itself.
  *
  * With a `summary` (a phone), the floors stay behind one line that counts them.
  * They are hidden, not unmounted: a form being filled in lives in its card.
  */
-export function ComposerStack({ compact, wide, summary = null, children }: {
+export function ComposerStack({ compact, wide, setup = false, summary = null, children }: {
   compact: boolean;
   wide: boolean;
+  setup?: boolean;
   summary?: StackSummary | null;
   children: ReactNode;
 }) {
@@ -105,9 +111,12 @@ export function ComposerStack({ compact, wide, summary = null, children }: {
     <div
       data-composer-stack={compact ? 'loose' : 'docked'}
       data-stack-summed={summary ? (open ? 'open' : 'folded') : undefined}
-      className={cn('relative z-10 flex min-h-0 shrink flex-col', compact ? 'px-1.5' : 'px-[var(--chat-pad,0.375rem)]')}
+      className={cn(
+        'relative z-10 flex min-h-0 shrink flex-col',
+        !setup && (compact ? 'px-1.5' : 'px-[var(--chat-pad,0.375rem)]'),
+      )}
     >
-      <div className={cn('flex min-h-0 w-full flex-col', !compact && composerColumnClass(wide))}>
+      <div className={cn('flex min-h-0 w-full flex-col', setup ? SETUP_COMPOSER_COLUMN : !compact && composerColumnClass(wide))}>
         <div className="composer-stack scrollbar-none">
           {parts.length > 0 && (
             <button

@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientTurnState, getTurnState, interruptAgent, isAutonomousMission, isRunning, rewindMissionTo, undoMissionRewind, killAgent, listAgents, loadConfig, respawnWithResume, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, taskWorktreeReclaimed, turnPreparing, whileTurnPrepares } from '../../agent.js';
 import { missionModel } from '../../agent-config.js';
 import { sendAgentMessage, CrossTeamError, UnknownAgentError, UnknownMissionError, InvalidReplyError } from '../../agent-messages.js';
-import { cooldownReason, fallbackFor } from '../../backend-fallback.js';
+import { cooldownReason, fallbackFor, refusedUntil } from '../../backend-fallback.js';
 import { readAgentDisplayName } from '../../agent-display-name.js';
 import { messageDateTime } from '../../message-dates.js';
 import { asBackendName, defaultBackendName } from '../../backends/index.js';
@@ -24,8 +24,10 @@ import { agentCommunicationAllowed } from '../../users/agent-permissions.js';
 import { createDelegationHandler } from '../../mission-delegation.js';
 import { messageOrigin } from '../../message-origin.js';
 import { missionLiveness } from '../../mission-liveness.js';
+import { missionUsageLimit } from '../../mission-usage-limit.js';
 import { MISSION_VIEWS, parseMissionView } from '../../mission-events-view.js';
 import { ServerTiming, sendTimedJson } from '../../server-timing.js';
+import { missionContextUsage } from '../../mission-context-usage.js';
 import { isDeltaQuery, parseHistoryQuery, readHistoryDelta, readHistoryPage, readHistoryPrelude, readLaterResolutions } from '../../mission-history-page.js';
 import { MISSION_ORIGIN_FILTERS, isMissionOriginFilter } from '../../mission-origin.js';
 import { parseTimeBound } from '../../mission-search.js';
@@ -57,6 +59,7 @@ import { ChatPostRequestSchema, MAX_CHAT_POST_CHARS, postAgentMessage } from '..
 import { declareOutcome, MissionReportSchema, OUTCOME_SUMMARY_MAX, type DeclaredOutcome } from '../../mission-return.js';
 import { bus } from '../../bus.js';
 import { providerMediaRoots } from '../../backends/provider-media.js';
+import { keepsChosenAi } from '../../onboarding-ai-choice.js';
 import { viewerFromRequest, type DbViewer, type RequestAuth, isPersonAuth } from '../../users/identity.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import { missionAccess, readMission } from '../../users/mission-shares.js';
@@ -721,7 +724,7 @@ async function deliverMissionTurn(
       // The row the caller already read through its own viewer.
       const fromModel = m.model_override
         ?? (() => { try { return loadConfig(m.agent_name).model ?? null; } catch { return null; } })();
-      const target = fallbackFor(err.backend, {
+      const target = keepsChosenAi(m) ? null : fallbackFor(err.backend, {
         seriesId: dbApi.seriesIdForMission(m.id) ?? m.id,
         scope: 'orchestrator',
         fromModel,
@@ -732,7 +735,6 @@ async function deliverMissionTurn(
       const fallbackRefusal = target ? attachmentsRefusal(target.backend, body.attachments) : null;
       let fallbackFailure: { fallback: string; reason: string } | null = null;
       if (target && fallbackRefusal) {
-        const cooldown = dbApi.getBackendCooldown(err.backend);
         return {
           status: 400,
           body: {
@@ -741,22 +743,25 @@ async function deliverMissionTurn(
                 + `remove the files to continue on ${target.backend}, or send again once ${err.backend} is back.`),
             backend: err.backend,
             fallback: target.backend,
-            resetsAt: cooldown?.until ?? null,
+            resetsAt: refusedUntil(err.backend, err.model),
           },
         };
       }
       if (target) {
         try {
-          await switchMissionBackend(m.id, {
+          const switched = await switchMissionBackend(m.id, {
             backend: target.backend,
             model: target.model,
             message: turn.text,
+            images,
             logMessage,
             inputOrigin,
             inputPresentation: turn.presentation,
             cause: 'fallback',
             causeDetail: `${err.backend} ${cooldownReason(err.backend)}`,
           });
+          // Never answer "sent" for a message no turn received.
+          if (!switched?.turnStarted) throw new Error('the message was not delivered');
           console.warn(
             `[send] mission ${m.id.slice(0, 8)} switched to ${target.backend} ` +
             `(${err.backend} ${cooldownReason(err.backend)}) — message delivered through fallback`,
@@ -767,9 +772,9 @@ async function deliverMissionTurn(
             body: {
               ok: true,
               switched: { from: err.backend, backend: target.backend, model: target.model },
-              // Images do not survive the switch: the resume prompt is text.
-              // Say so rather than losing them silently.
-              imagesDropped: Array.isArray(images) && images.length > 0,
+              // Images do not survive a move to another backend: the resume
+              // prompt is text. Say so rather than losing them silently.
+              imagesDropped: switched.mode === 'backend' && Array.isArray(images) && images.length > 0,
               ...skippedAttachmentsField(skipped),
             },
           };
@@ -782,7 +787,6 @@ async function deliverMissionTurn(
       }
       // No usable fallback (refused, unconfigured, or also out of quota), or
       // one that would not start: only then ask the user to wait, and say until when.
-      const cooldown = dbApi.getBackendCooldown(err.backend);
       const outOfService = `backend ${err.backend} is ${cooldownReason(err.backend)}`;
       return {
         status: 429,
@@ -793,7 +797,7 @@ async function deliverMissionTurn(
           code: 'backend_exhausted',
           backend: err.backend,
           ...(fallbackFailure ? { fallback: fallbackFailure.fallback } : {}),
-          resetsAt: cooldown?.until ?? null,
+          resetsAt: refusedUntil(err.backend, err.model),
         },
       };
     }
@@ -1422,6 +1426,9 @@ export function registerRoutes(
       status: c.status,
       started_at: c.started_at,
     }));
+    // The agent may be gone: its missions stay readable.
+    let agentCfg: Pick<ReturnType<typeof loadConfig>, 'backend' | 'model'> = {};
+    try { agentCfg = loadConfig(m.agent_name); } catch { /* the mission's own overrides and events are left */ }
     const body = {
       id: m.id,
       agent_name: m.agent_name,
@@ -1451,6 +1458,9 @@ export function registerRoutes(
       total_cost_usd: m.total_cost_usd,
       tokens_in: m.tokens_in,
       tokens_out: m.tokens_out,
+      // How full the conversation is now, which `tokens_in` cannot say: it
+      // leaves the cached prompt out.
+      ...missionContextUsage(m, agentCfg),
       backend_override: m.backend_override,
       model_override: m.model_override,
       reasoning_effort: m.reasoning_effort,
@@ -1471,6 +1481,8 @@ export function registerRoutes(
       turn_complete: turnComplete,
       liveness: fine.liveness,
       interrupted_reason: fine.interrupted_reason,
+      // The owner's quota is not a reader's business.
+      usage_limit: readOnly ? null : missionUsageLimit(m, turnActive),
       ...dbApi.missionPendingWork(m.id, m.agent_name, m.status),
       ...(lightView ? {} : { events }),
       ...pageFields,
@@ -2314,7 +2326,7 @@ export function registerRoutes(
     } catch (err) {
       // 429 = the target is dry: nothing moved, and the toast says until when.
       if (err instanceof BackendExhaustedError) {
-        const until = dbApi.getBackendCooldown(err.backend)?.until ?? null;
+        const until = refusedUntil(err.backend, err.model);
         res.status(429).json({
           error: `backend ${err.backend} is ${cooldownReason(err.backend)}${until ? ` until ${messageDateTime(until)}` : ''}: the conversation stays where it is`,
           code: 'backend_exhausted',

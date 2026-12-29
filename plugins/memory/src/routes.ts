@@ -98,6 +98,13 @@ function rejectIfRuleTargetDenied(req: Request, res: Response, place: { project?
   return typeof place.agent === 'string' && place.agent !== '' && timon.identity.rejectIfAgentDenied(req, res, place.agent, 'edit');
 }
 
+/** `?dry_run=`: `null` for a value that is neither yes nor no, so that a typo never deletes. */
+function dryRunOf(req: Request): boolean | null {
+  const value = req.query.dry_run;
+  if (value === undefined || value === '0' || value === 'false') return false;
+  return value === '1' || value === 'true' ? true : null;
+}
+
 export function registerRoutes(app: Router): void {
   const { memory } = timon;
   const { apiError } = timon.kit;
@@ -315,9 +322,18 @@ export function registerRoutes(app: Router): void {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id)) { res.status(400).json(apiError('rule_id_invalid', 'invalid rule id')); return; }
+      const dryRun = dryRunOf(req);
+      if (dryRun === null) { res.status(400).json(apiError('dry_run_invalid', 'dry_run must be 1, true, 0 or false')); return; }
       const rule = memory.getRule(id);
       if (rule && !visibleToCaller(req, rule)) { res.status(404).json(apiError('rule_not_found', 'rule not found')); return; }
       if (rule && rejectIfRuleTargetDenied(req, res, rule)) return;
+      if (dryRun) {
+        const preview = memory.previewMemoryRuleRemoval(id);
+        if (!preview) { res.status(404).json(apiError('rule_not_found', 'rule not found')); return; }
+        // No `deleted`: a client must not take the preview for the removal.
+        res.json({ ok: true, dry_run: true, rule: preview.rule, fresh_conversation: preview.freshConversation });
+        return;
+      }
       const removed = memory.removeMemoryRule(id, requestActor(req));
       if (!removed) { res.status(404).json(apiError('rule_not_found', 'rule not found')); return; }
       // `fresh_conversation`: the agents whose next mission starts without their old session.
@@ -338,6 +354,11 @@ export function registerRoutes(app: Router): void {
       const patch: Parameters<typeof memory.editMemoryRule>[1] = {};
       for (const k of ['scope', 'project', 'agent', 'role', 'kind', 'text', 'tier', 'status'] as const) {
         if (k in b) (patch as Record<string, unknown>)[k] = b[k];
+      }
+      if ('attended_only' in b) {
+        const refused = 'attended_only must be true or false';
+        if (typeof b.attended_only !== 'boolean') { res.status(400).json(apiError('memory_rule_refused', refused, { detail: refused })); return; }
+        patch.attended_only = b.attended_only;
       }
       if ('supersedes' in b) patch.supersedes = b.supersedes == null ? null : Number(b.supersedes);
       const edited = memory.editMemoryRule(id, patch);

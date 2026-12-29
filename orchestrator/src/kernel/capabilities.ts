@@ -77,8 +77,8 @@ export type CapabilitiesPayload = CapabilitiesReport & {
   /** `true` while step 3 (naming the main agent) has not been answered. The
    *  first-run gate routes there before the team screen. */
   mainAgentOnboarding: boolean;
-  /** `true` while the daemon is still the process that wrote
-   *  `timon.config.json` — the last step of the wizard waits for its restart. */
+  /** `true` while the daemon is still the process that wrote, in
+   *  `timon.config.json`, a value it reads only at startup (`onboarding-restart.ts`). */
   restartOnboarding: boolean;
   beta: boolean;
   /** Whether a layout plugin may replace the whole interface here. The only
@@ -86,7 +86,7 @@ export type CapabilitiesPayload = CapabilitiesReport & {
    *  features, just the answer its second barrier needs. */
   whitelabel: boolean;
   /** The MCP access for outside AI apps is switched on (`remote-mcp/switch.ts`):
-   *  the MCP page shows its address only then. */
+   *  the MCP page shows its address then, and the button that turns it on otherwise. */
   remoteMcp: boolean;
 };
 
