@@ -76,6 +76,7 @@
       "top": "Apilar encima de {target}",
       "bottom": "Apilar debajo de {target}",
       "center": "Añadir una pestaña a {target}",
+      "stack": "Apilar con {target}",
       "swap": "Intercambiar con {target}",
       "slot": "Colocar aquí",
       "root": {

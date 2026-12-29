@@ -76,6 +76,7 @@
       "top": "{target} 위에 쌓기",
       "bottom": "{target} 아래에 쌓기",
       "center": "{target}에 탭 추가",
+      "stack": "{target}와(과) 쌓기",
       "swap": "{target}와(과) 자리 바꾸기",
       "slot": "여기에 놓기",
       "root": {

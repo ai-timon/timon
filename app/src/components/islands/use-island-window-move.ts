@@ -18,8 +18,8 @@
  *
  * On a board (the cockpit) a docked tile always moves as an outline, small
  * enough to see what it goes over. The middle of a tile trades places with it,
- * an edge of a tile splits that tile, a border of the board spans it, and no
- * drag makes a popup of it (`boardMoveTargetAt`).
+ * its title bar stacks the two, an edge of a tile splits that tile, a border
+ * of the board spans it, and no drag makes a popup of it (`boardMoveTargetAt`).
  */
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
@@ -36,6 +36,7 @@ import {
   type IslandTree,
   type Rect,
 } from '@/lib/island-tree';
+import { tabIndexIn } from './island-tab-handles';
 
 /** The pointer must travel this far before a press on the handle becomes a move: a click stays a click. */
 export const WINDOW_MOVE_THRESHOLD = 4;
@@ -81,6 +82,7 @@ export function useIslandWindowMove({
   box,
   apply,
   resolve,
+  headerOf,
   board,
   onDocked,
 }: {
@@ -90,6 +92,8 @@ export function useIslandWindowMove({
   box: Box;
   apply: (op: (current: IslandTree) => IslandResult, persist?: boolean, force?: boolean) => IslandResult;
   resolve: (content: IslandContent) => ResolvedContent | null;
+  /** The title bar of an island, which stacks what is dropped on it. */
+  headerOf: (leafId: string) => number;
   /** The view is a board of tiles: they trade places. */
   board: boolean;
   /** Told once a move docked the island, with the tree as it was before. */
@@ -102,6 +106,8 @@ export function useIslandWindowMove({
   applyRef.current = apply;
   const resolveRef = useRef(resolve);
   resolveRef.current = resolve;
+  const headerRef = useRef(headerOf);
+  headerRef.current = headerOf;
   const onDockedRef = useRef(onDocked);
   onDockedRef.current = onDocked;
   const cleanup = useRef<(() => void) | null>(null);
@@ -149,7 +155,8 @@ export function useIslandWindowMove({
       if (floats) popups.add(leafId);
       const at = [layout, boxRef.current, x - origin.left, y - origin.top] as const;
       if (board) {
-        const aimed = boardMoveTargetAt(...at, treeRef.current, popups, !tile);
+        const bars = { headerOf: headerRef.current, tabIndexAt: tabIndexIn(frame, origin.left) };
+        const aimed = boardMoveTargetAt(...at, treeRef.current, popups, !tile, bars);
         return aimed && refusalOf(aimed) !== 'self' ? aimed : null;
       }
       const viewport = { x: -origin.left, y: -origin.top, width: window.innerWidth, height: window.innerHeight };

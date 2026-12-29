@@ -938,6 +938,17 @@ test('on a board, a tile dropped on another trades places with it, and no drag m
   assert.equal(w.calls.length, writes, 'let go over itself: nothing moves, nothing floats');
 });
 
+test('on a board, a tile dropped on the title of another becomes its tab, and its place stays empty', async (t) => {
+  const w = await twoTiles(t);
+  await w.press(w.chassis(w.a).querySelector('[data-island-tab-handle]')!, 'pointerdown', 100, 16);
+  await w.press(window, 'pointermove', 900, 16);
+  assert.equal(document.querySelector<HTMLElement>('[data-island-drop-preview]')!.dataset.islandDropPreview, 'stack');
+  assert.equal(document.querySelector('[data-island-drop-label]')!.textContent, 'Stack with Board');
+  await w.press(window, 'pointerup', 900, 16);
+  assert.equal(collectLeaves(w.now().root).find((leaf) => leaf.id === w.b)!.tabs.length, 2);
+  assert.ok(w.empty());
+});
+
 test('on a board, the place a tile would take shows: half of a tile near its edge, the whole width at the border', async (t) => {
   const w = await twoTiles(t);
   const preview = () => document.querySelector<HTMLElement>('[data-island-drop-preview]')!;
@@ -1193,10 +1204,12 @@ test('a tab dropped on the tab bar of another island joins it at the place under
   const dt = fakeTransfer();
   await w.act(async () => { tabB.dispatchEvent(dragEvent('dragstart', dt)); await tick(); });
   const layer = document.querySelector<HTMLElement>('[data-island-drop-layer]')!;
-  // Over the page's header (y < 32): a tab, never an edge.
+  // Over the page's header (y < 32): a tab, never an edge. The bar alone lights up.
   await w.act(() => { layer.dispatchEvent(dragEvent('dragover', dt, 300, 16)); });
-  assert.equal(document.querySelector<HTMLElement>('[data-island-drop-preview]')!.dataset.islandDropPreview, 'center');
-  assert.equal(document.querySelector('[data-island-drop-label]')!.textContent, 'Add a tab to Kanban');
+  const preview = document.querySelector<HTMLElement>('[data-island-drop-preview]')!;
+  assert.equal(preview.dataset.islandDropPreview, 'stack');
+  assert.equal(preview.style.height, '32px');
+  assert.equal(document.querySelector('[data-island-drop-label]')!.textContent, 'Stack with Kanban');
   await w.act(() => { layer.dispatchEvent(dragEvent('drop', dt, 300, 16)); });
   const leaves = w.tree.collectLeaves(w.calls.at(-1)!.tree.root);
   assert.equal(leaves.length, 2);
@@ -1315,6 +1328,8 @@ test('"Move…" from a tab\'s M key: arrows and Tab pick the place, the preview 
   assert.equal(document.querySelector<HTMLElement>('[data-island-drop-preview]')!.dataset.islandDropPreview, 'center');
   assert.equal(document.querySelector('[data-island-drop-label]')!.textContent, 'Add a tab to Kanban');
   await w.act(() => { key(document.body, 'Tab'); });
+  assert.equal(document.querySelector<HTMLElement>('[data-island-drop-preview]')!.dataset.islandDropPreview, 'stack');
+  await w.act(() => { key(document.body, 'Tab'); });
   await w.act(() => { key(document.body, 'Tab'); });
   assert.equal(document.querySelector<HTMLElement>('[data-island-drop-preview]')!.dataset.islandDropPreview, 'bottom');
   assert.equal(announced(), 'Stack below Kanban');
@@ -1324,8 +1339,7 @@ test('"Move…" from a tab\'s M key: arrows and Tab pick the place, the preview 
   assert.equal(w.calls.length, 0, 'nothing written');
 
   await openMove();
-  await w.act(() => { key(document.body, 'Tab'); });
-  await w.act(() => { key(document.body, 'Tab'); });
+  for (let i = 0; i < 3; i += 1) await w.act(() => { key(document.body, 'Tab'); });
   await w.act(() => { key(document.body, 'Enter'); });
   const after = w.calls.at(-1)!.tree;
   assert.equal(after.root.kind === 'split' ? after.root.dir : '', 'column', 'stacked under the page');

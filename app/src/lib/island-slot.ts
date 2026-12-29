@@ -163,8 +163,12 @@ export function boardTarget(tree: IslandTree, target: IslandDropTarget): IslandD
   return leaf && isSlotLeaf(leaf) ? { kind: 'island', islandId: leaf.id, region: 'center' } : target;
 }
 
-/** The island a drag carries whole: its handle's, or the one whose only tab is the content dragged in again. */
+/** The island a drag carries whole: its handle's, or the one whose only tab is dragged, or is the content dragged in again. */
 function carried(tree: IslandTree, source: IslandDragSource, resolve: (content: IslandContent) => ResolvedContent | null): IslandDragSource {
+  if (source.kind === 'tab') {
+    const own = leafOfTab(tree, source.tabId);
+    return own?.tabs.length === 1 ? { kind: 'island', islandId: own.id } : source;
+  }
   if (source.kind !== 'content') return source;
   const resolved = resolve(source.content);
   const same = resolved?.options.existing;
@@ -187,6 +191,8 @@ export function boardDropOf(
   if (at.kind !== 'island' || at.region !== 'center') return null;
   const onto = findLeaf(tree, at.islandId);
   if (onto && isSlotLeaf(onto)) return 'slot';
+  // On its title bar: one more tab there.
+  if (at.index !== undefined) return null;
   const source = carried(tree, given, resolve);
   const trades = source.kind === 'island' && !floatOf(tree, source.islandId) && !floatOf(tree, at.islandId);
   return trades ? 'swap' : null;
@@ -194,9 +200,10 @@ export function boardDropOf(
 
 /**
  * A drop on a board, with the contract of `planIslandDrop`: an island on
- * another trades places with it, on an empty place it takes it, and wherever
- * else it goes its own place stays empty. A tab of a stack still joins the
- * tile it is dropped on. No drop makes a popup.
+ * another trades places with it, on its title bar it joins its tabs, on an
+ * empty place it takes it, and wherever it leaves for its own place stays
+ * empty. A tab of a stack joins the tile it is dropped on. No drop makes a
+ * popup.
  */
 export function planBoardDrop(
   tree: IslandTree,
@@ -266,6 +273,7 @@ function tileRegionAt(rect: Rect, x: number, y: number): DropRegion {
  *  2. near an edge of a tile: that tile alone is split, on that side;
  *  3. against a border of the board, around its middle: the whole width or height.
  * The gap between two tiles goes in between, and an empty place is taken whole.
+ * The title bar of a tile stacks; it is asked for first (`boardTabTargetAt`).
  *
  * A point past the board (the top bar, the nav rail) counts as on its border:
  * a tile pushed too far still lands where it was pushed. `popups` never count.
@@ -277,6 +285,7 @@ export function boardTargetAt(
   py: number,
   tree: IslandTree,
   popups: ReadonlySet<IslandId> = new Set(),
+  headerOf: (islandId: IslandId) => number = () => 0,
 ): IslandDropTarget | null {
   if (box.width <= 0 || box.height <= 0) return null;
   const x = Math.min(box.x + box.width, Math.max(box.x, px));
@@ -289,33 +298,40 @@ export function boardTargetAt(
   const seam = seamAt(layout, x, y, BOARD_SEAM_REACH);
   if (seam) return seam;
   const under = Object.entries(layout.islands).find(([id, rect]) => !popups.has(id) && holds(rect, x, y));
-  return under ? boardTarget(tree, { kind: 'island', islandId: under[0], region: tileRegionAt(under[1], x, y) }) : null;
+  if (!under) return null;
+  const [islandId, rect] = under;
+  // The bar has its own answer (`boardTabTargetAt`): the top edge starts under it, or it could hardly be aimed at.
+  const bar = Math.min(headerOf(islandId), rect.height / 2);
+  const body = { ...rect, y: rect.y + bar, height: rect.height - bar };
+  return boardTarget(tree, { kind: 'island', islandId, region: tileRegionAt(body, x, y) });
 }
 
-/**
- * Over the tabs of a stack, a tab in the hand takes its place among them. Only
- * a stack has a bar to aim at: the title of a lone tile is part of the tile.
- */
+/** The title bars of the tiles: how high each one is (0: the tile paints none), and the place among its tabs at `x`. */
+export type TileBars = {
+  headerOf: (islandId: IslandId) => number;
+  tabIndexAt: (islandId: IslandId, x: number) => number;
+};
+
+/** Over the title bar of a tile, alone in it or a stack already, what is in the hand becomes a tab there. */
 export function boardTabTargetAt(
   layout: IslandLayout,
   box: Rect,
   x: number,
   y: number,
   tree: IslandTree,
-  headerPx: number,
-  tabIndexAt: (islandId: IslandId, x: number) => number,
+  { headerOf, tabIndexAt }: TileBars,
 ): IslandDropTarget | null {
   // The sliver above the bars of the top tiles still belongs to the board's border.
   if (y - box.y < ROOT_DROP_BAND_TOP) return null;
-  const stack = collectLeaves(tree.root).find((leaf) => {
+  const under = collectLeaves(tree.root).find((leaf) => {
     const rect = layout.islands[leaf.id];
-    return leaf.tabs.length > 1 && rect && holds({ ...rect, height: headerPx }, x, y);
+    return !isSlotLeaf(leaf) && rect && headerOf(leaf.id) > 0 && holds({ ...rect, height: headerOf(leaf.id) }, x, y);
   });
-  return stack ? { kind: 'island', islandId: stack.id, region: 'center', index: tabIndexAt(stack.id, x) } : null;
+  return under ? { kind: 'island', islandId: under.id, region: 'center', index: tabIndexAt(under.id, x) } : null;
 }
 
 /**
- * `boardTargetAt` for a tile moved by its title. A popup moves too, but stays one in
+ * Where a tile moved by its title lands. A popup moves too, but stays one in
  * the middle of a tile, where its owner may well want it.
  */
 export function boardMoveTargetAt(
@@ -326,8 +342,11 @@ export function boardMoveTargetAt(
   tree: IslandTree,
   popups: ReadonlySet<IslandId>,
   popup: boolean,
+  bars: TileBars,
 ): IslandDropTarget | null {
-  const target = boardTargetAt(layout, box, x, y, tree, popups);
+  const bar = boardTabTargetAt(layout, box, x, y, tree, bars);
+  if (bar) return bar;
+  const target = boardTargetAt(layout, box, x, y, tree, popups, bars.headerOf);
   if (!popup || target?.kind !== 'island' || target.region !== 'center') return target;
   const leaf = findLeaf(tree, target.islandId);
   return leaf && isSlotLeaf(leaf) ? target : null;

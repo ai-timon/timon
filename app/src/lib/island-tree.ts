@@ -935,15 +935,19 @@ export function moveLeafBetween(tree: IslandTree, leafId: IslandId, splitId: Isl
   return commit(tree, { ...tree, root: placeBetween(vacated, splitId, index, leaf), focus: leafId });
 }
 
-/** The whole island dropped in the centre of another: its tabs join the target. */
-export function mergeLeaf(tree: IslandTree, srcId: IslandId, targetId: IslandId): IslandResult {
+/** The whole island dropped on another: its tabs join the target's, from `index` on, or after them. */
+export function mergeLeaf(tree: IslandTree, srcId: IslandId, targetId: IslandId, index?: number): IslandResult {
   const source = findLeaf(tree, srcId);
   if (!source || !findLeaf(tree, targetId)) return refuse(tree, 'unknownTarget');
   if (srcId === targetId) return unchanged(tree);
   if (floatOf(tree, targetId) && refusesRoute(source)) return refuse(tree, 'routeTab');
   const next = mapAllLeaves(tree, (leaf) => {
     if (leaf.id === srcId) return { ...leaf, tabs: [] };
-    if (leaf.id === targetId) return { ...leaf, tabs: [...leaf.tabs, ...source.tabs], active: source.active };
+    if (leaf.id === targetId) {
+      const tabs = [...leaf.tabs];
+      tabs.splice(clampIndex(index, tabs.length), 0, ...source.tabs);
+      return { ...leaf, tabs, active: source.active };
+    }
     return leaf;
   });
   return commit(tree, { ...unfold(next, targetId), focus: targetId });

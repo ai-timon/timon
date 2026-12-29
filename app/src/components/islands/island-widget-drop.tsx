@@ -18,13 +18,14 @@ import {
   type IslandDropTarget,
   type ResolvedContent,
 } from '@/lib/island-drop';
-import { boardDropOf, boardTargetAt, planBoardDrop } from '@/lib/island-slot';
+import { boardDropOf, boardTabTargetAt, boardTargetAt, planBoardDrop } from '@/lib/island-slot';
 import type { IslandContent, IslandLayout, IslandTree, Rect } from '@/lib/island-tree';
-import { IslandDropPreview } from './island-drop-layer';
+import { IslandDropPreview, NO_BAR } from './island-drop-layer';
+import { tabIndexIn } from './island-tab-handles';
 
 type Hover = { target: IslandDropTarget; refused: IslandDropRefusal | null };
 
-export function IslandWidgetDrop({ tree, layout, soloId, box, frame, headerPx, resolve, leafTitle, onDrop }: {
+export function IslandWidgetDrop({ tree, layout, soloId, box, frame, headerOf, resolve, leafTitle, onDrop }: {
   tree: IslandTree;
   /** The islands on screen; `null` while there is only one place (an empty board, a phone). */
   layout: IslandLayout | null;
@@ -32,7 +33,7 @@ export function IslandWidgetDrop({ tree, layout, soloId, box, frame, headerPx, r
   soloId: string;
   box: Rect;
   frame: RefObject<HTMLDivElement | null>;
-  headerPx: number;
+  headerOf: (leafId: string) => number;
   resolve: (content: IslandContent) => ResolvedContent | null;
   leafTitle: (leafId: string) => string;
   onDrop: (content: IslandContent, target: IslandDropTarget) => void;
@@ -51,7 +52,9 @@ export function IslandWidgetDrop({ tree, layout, soloId, box, frame, headerPx, r
     const inside = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height;
     const popups = new Set((tree.floats ?? []).map((f) => f.leaf.id));
     const target: IslandDropTarget | null = !inside ? null
-      : layout ? popupTargetAt(layout, x, y, popups) ?? boardTargetAt(layout, box, x, y, tree, popups)
+      : layout ? popupTargetAt(layout, x, y, popups)
+        ?? boardTabTargetAt(layout, box, x, y, tree, { headerOf, tabIndexAt: tabIndexIn(frame.current, rect.left) })
+        ?? boardTargetAt(layout, box, x, y, tree, popups, headerOf)
         : { kind: 'island', islandId: soloId, region: 'center' };
     if (!target) { if (hovered.current) put(null); return; }
     if (hovered.current && sameDropTarget(hovered.current.target, target)) return;
@@ -86,7 +89,7 @@ export function IslandWidgetDrop({ tree, layout, soloId, box, frame, headerPx, r
         onto={boardDropOf(tree, { kind: 'content', content: contentOf(dragging) }, hover.target, resolve)}
         layout={layout ?? { islands: { [soloId]: solo }, gutters: [] }}
         box={layout ? box : solo}
-        headerPx={layout ? headerPx : 0}
+        headerOf={layout ? headerOf : NO_BAR}
         leafTitle={leafTitle}
       />
     </div>

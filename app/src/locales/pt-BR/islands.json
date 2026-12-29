@@ -76,6 +76,7 @@
       "top": "Empilhar acima de {target}",
       "bottom": "Empilhar abaixo de {target}",
       "center": "Adicionar uma aba a {target}",
+      "stack": "Empilhar com {target}",
       "swap": "Trocar com {target}",
       "slot": "Colocar aqui",
       "root": {

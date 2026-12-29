@@ -76,6 +76,7 @@
       "top": "Boven {target} stapelen",
       "bottom": "Onder {target} stapelen",
       "center": "Een tabblad aan {target} toevoegen",
+      "stack": "Stapelen met {target}",
       "swap": "Verwisselen met {target}",
       "slot": "Hier plaatsen",
       "root": {

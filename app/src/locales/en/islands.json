@@ -76,6 +76,7 @@
       "top": "Stack above {target}",
       "bottom": "Stack below {target}",
       "center": "Add a tab to {target}",
+      "stack": "Stack with {target}",
       "swap": "Swap with {target}",
       "slot": "Place here",
       "root": {

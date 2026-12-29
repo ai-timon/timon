@@ -76,6 +76,7 @@
       "top": "Ułóż nad {target}",
       "bottom": "Ułóż pod {target}",
       "center": "Dodaj kartę do {target}",
+      "stack": "Ułóż razem z {target}",
       "swap": "Zamień miejscami z {target}",
       "slot": "Umieść tutaj",
       "root": {

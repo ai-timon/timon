@@ -204,6 +204,8 @@ test('a view that is not a board keeps closing up on what leaves', () => {
   assert.equal(removeLeaf(split, x.id).tree.root.kind, 'leaf');
 });
 
+const BARS = { headerOf: () => 32, tabIndexAt: () => 1 };
+
 /** Where a point of `tree` lands, and the tile's rectangles to aim at. */
 const zones = (tree: IslandTree) => {
   const layout = layoutRects(tree, BOX, 8);
@@ -290,22 +292,48 @@ test('each zone does what it says: the target halves, or the whole side is taken
 
 test('a popup takes an edge or an empty place, and stays one over the middle of a tile', () => {
   const tree = board();
-  const at = (on: IslandTree, x: number, y: number) => boardMoveTargetAt(layoutRects(on, BOX, 8), BOX, x, y, on, new Set(), true);
+  const at = (on: IslandTree, x: number, y: number) => boardMoveTargetAt(layoutRects(on, BOX, 8), BOX, x, y, on, new Set(), true, BARS);
   const c = rects(tree).c!;
   const middle = [c.x + c.width / 2, c.y + c.height / 2] as const;
   assert.equal(at(tree, ...middle), null);
+  assert.deepEqual(at(tree, c.x + 40, c.y + 16), { ...onto('c'), index: 1 }, 'its title stacks it');
   assert.deepEqual(at(tree, c.x + 20, middle[1]), side('c', 'left'));
   const closed = closeInPlace(tree, 'tabc').tree;
   assert.deepEqual(at(closed, ...middle), onto(slots(closed)[0]!.id));
 });
 
-test('a tab in the hand takes a place among the tabs of a stack, not on the title of a lone tile', () => {
-  const tree = addTab(board(), 'c', card('extra')).tree;
+test('the title bar of a tile stacks, alone in it or not; a tile without one, and an empty place, do not', () => {
+  const tree = closeInPlace(addTab(board(), 'c', card('extra')).tree, 'tabb').tree;
   const { layout, tile } = zones(tree);
-  const at = (id: string, down: number) => boardTabTargetAt(layout, BOX, tile(id).x + 40, tile(id).y + down, tree, 32, () => 1);
+  const at = (id: string, down: number, headerOf = BARS.headerOf) => boardTabTargetAt(layout, BOX, tile(id).x + 40, tile(id).y + down, tree, { ...BARS, headerOf });
   assert.deepEqual(at('c', 16), { ...onto('c'), index: 1 });
+  assert.deepEqual(at('a', 16), { ...onto('a'), index: 1 });
+  assert.equal(at('a', 2), null, 'the border of the board, above the bar');
   assert.equal(at('c', 40), null);
-  assert.equal(at('b', 16), null);
+  assert.equal(at('a', 16, () => 0), null);
+  assert.equal(at(slots(tree)[0]!.id, 16), null);
+});
+
+test('the top edge of a tile starts under its bar', () => {
+  const { layout, tile } = zones(board());
+  const c = tile('c');
+  const at = (down: number) => boardTargetAt(layout, BOX, c.x + c.width / 2, c.y + down, board(), new Set(), BARS.headerOf);
+  assert.deepEqual(at(32 + BOARD_EDGE_PX - 4), side('c', 'top'));
+  assert.deepEqual(at(32 + BOARD_EDGE_PX + 4), onto('c'));
+});
+
+test('a tile dropped on the bar of another becomes its tab, and its own place stays empty', () => {
+  const before = addTab(board(), 'c', card('extra')).tree;
+  const target: IslandDropTarget = { kind: 'island', islandId: 'c', region: 'center', index: 1 };
+  assert.equal(boardDropOf(before, { kind: 'island', islandId: 'a' }, target, resolve), null, 'neither a swap nor a free place');
+  const { tree, refused } = drop(before, 'a', target);
+  assert.equal(refused, null);
+  assert.deepEqual(findLeaf(tree, 'c')!.tabs.map((tab) => tab.content.params.widget), ['c', 'a', 'extra']);
+  assert.equal(findLeaf(tree, 'c')!.active, 'taba');
+  assert.deepEqual(rects(tree)[slots(tree)[0]!.id], rects(before).a);
+  assert.equal(tree.floats, undefined);
+  // The only tab of a tile is that tile: from the keyboard as from its title.
+  assert.equal(boardDropOf(before, { kind: 'tab', tabId: 'taba' }, onto('b'), resolve), 'swap');
 });
 
 test('a slot leaf names no island unless it is held for one', () => {

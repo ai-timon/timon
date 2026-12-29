@@ -76,6 +76,7 @@
       "top": "{target} の上に重ねる",
       "bottom": "{target} の下に重ねる",
       "center": "{target} にタブを追加",
+      "stack": "{target} と重ねる",
       "swap": "{target} と入れ替え",
       "slot": "ここに配置",
       "root": {

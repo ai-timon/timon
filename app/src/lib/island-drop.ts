@@ -124,7 +124,7 @@ export function planIslandDrop(
     if (target.kind === 'root') result = moveLeafToRoot(tree, source.islandId, target.edge);
     else if (target.kind === 'between') result = moveLeafBetween(tree, source.islandId, target.splitId, target.index);
     else if (source.islandId === target.islandId) return { tree, refused: 'self' };
-    else if (target.region === 'center') result = mergeLeaf(tree, source.islandId, target.islandId);
+    else if (target.region === 'center') result = mergeLeaf(tree, source.islandId, target.islandId, target.index);
     else result = moveLeaf(tree, source.islandId, target.islandId, target.region);
   }
   if (result.refused) return { tree, refused: result.refused };
@@ -262,6 +262,9 @@ function bodyOf(rect: Rect, headerPx: number): Rect {
 export function tabInsertIndex(tabs: readonly { id: TabId; left: number; width: number }[], x: number, dragged?: TabId): number {
   return tabs.filter((tab) => tab.id !== dragged && tab.left + tab.width / 2 < x).length;
 }
+
+/** The title bar of an island, for a drop that stacks on it. */
+export const barRect = (rect: Rect, headerPx: number): Rect => ({ ...rect, height: Math.min(headerPx, rect.height) });
 
 /** The place a drop on an island would take: half of it against an edge, its body in the centre. */
 export function dropPreviewRect(rect: Rect, region: DropRegion, headerPx: number): Rect {
@@ -466,6 +469,7 @@ function laneTargetAt(
 export function dropLabelKey(target: IslandDropTarget): string {
   if (target.kind === 'float') return 'islands.drop.float';
   if (target.kind === 'between') return `islands.drop.between.${target.dir}`;
+  if (target.kind === 'island' && target.index !== undefined) return 'islands.drop.stack';
   return target.kind === 'root' ? `islands.drop.root.${target.edge}` : `islands.drop.${target.region}`;
 }
 

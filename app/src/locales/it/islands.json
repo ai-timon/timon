@@ -76,6 +76,7 @@
       "top": "Impila sopra {target}",
       "bottom": "Impila sotto {target}",
       "center": "Aggiungi una scheda a {target}",
+      "stack": "Impila con {target}",
       "swap": "Scambia con {target}",
       "slot": "Metti qui",
       "root": {

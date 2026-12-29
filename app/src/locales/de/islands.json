@@ -76,6 +76,7 @@
       "top": "Über {target} stapeln",
       "bottom": "Unter {target} stapeln",
       "center": "Tab zu {target} hinzufügen",
+      "stack": "Mit {target} stapeln",
       "swap": "Mit {target} tauschen",
       "slot": "Hier ablegen",
       "root": {

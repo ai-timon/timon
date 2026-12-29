@@ -135,6 +135,7 @@ import {
 import {
   arrowDirection,
   cycleIsland,
+  dropOfMove,
   initialMoveTarget,
   islandInDirection,
   isIslandFocusKey,
@@ -997,7 +998,7 @@ export function IslandWorkspaceView({
       e.preventDefault();
       e.stopPropagation();
       if (e.key === 'Escape') { end(t('islands.move.cancelled')); return; }
-      const drop: IslandDropTarget = { kind: 'island', ...m.target };
+      const drop = dropOfMove(treeRef.current, m.target);
       if (e.key === 'Enter') {
         const before = treeRef.current;
         const plan = planDrop(before, m.source, drop, resolve);
@@ -1013,7 +1014,7 @@ export function IslandWorkspaceView({
       }
       if (target) {
         setMoving({ ...m, target });
-        const next: IslandDropTarget = { kind: 'island', ...target };
+        const next = dropOfMove(treeRef.current, target);
         const { refused } = planDrop(treeRef.current, m.source, next, resolve);
         const onto = ontoOf(treeRef.current, m.source, next);
         setAnnouncement(refused
@@ -1041,6 +1042,7 @@ export function IslandWorkspaceView({
     box,
     apply,
     resolve,
+    headerOf,
     board: isBoard,
     onDocked: (leafId, target, before) => {
       const vars = { title: leafTitle(leafId), target: target.kind === 'island' ? leafTitle(target.islandId) : '' };
@@ -1402,7 +1404,7 @@ export function IslandWorkspaceView({
       {contents}
       {gutters}
       {moving && layout && (() => {
-        const aimed: IslandDropTarget = { kind: 'island', ...moving.target };
+        const aimed = dropOfMove(tree, moving.target);
         const target = isBoard ? boardTarget(tree, aimed) : aimed;
         return (
           <div data-island-move-layer="" className="pointer-events-none absolute inset-0 z-40">
@@ -1413,7 +1415,7 @@ export function IslandWorkspaceView({
               onto={ontoOf(tree, moving.source, target)}
               layout={layout}
               box={box}
-              headerPx={HEADER_PX}
+              headerOf={headerOf}
               leafTitle={leafTitle}
             />
             <div className="absolute inset-x-0 bottom-3 grid place-items-center" style={{ paddingLeft: box.x }}>
@@ -1446,7 +1448,7 @@ export function IslandWorkspaceView({
               onto={ontoOf(tree, { kind: 'island', islandId: windowMove.state.leafId }, windowMove.state.target)}
               layout={layout}
               box={box}
-              headerPx={HEADER_PX}
+              headerOf={headerOf}
               leafTitle={leafTitle}
               part="place"
             />
@@ -1467,7 +1469,7 @@ export function IslandWorkspaceView({
             onto={ontoOf(tree, { kind: 'island', islandId: windowMove.state.leafId }, windowMove.state.target)}
             layout={layout}
             box={box}
-            headerPx={HEADER_PX}
+            headerOf={headerOf}
             leafTitle={leafTitle}
             part="label"
           />
@@ -1486,6 +1488,7 @@ export function IslandWorkspaceView({
           box={box}
           frame={container}
           headerPx={HEADER_PX}
+          headerOf={headerOf}
           resolve={resolve}
           leafTitle={leafTitle}
           board={isBoard}
@@ -1499,7 +1502,7 @@ export function IslandWorkspaceView({
           soloId={focusLeafOf.id}
           box={box}
           frame={container}
-          headerPx={HEADER_PX}
+          headerOf={headerOf}
           resolve={resolve}
           leafTitle={leafTitle}
           onDrop={onWidgetDrop}
