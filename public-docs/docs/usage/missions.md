@@ -201,6 +201,8 @@ If the mission reports twice in a turn, the last outcome counts. A new instructi
 
 A delegated mission can also go quiet without telling anyone how the job ended, for instance when your own message opened its last turn after it reported a blockage, or when a request it read is never answered. After 30 minutes with nothing left to wait for, Timon tells the delegating agent once that the job **stopped without a conclusion**. The delay counts across a restart. In the chat, the card of the report shows the outcome.
 
+An agent that talks to Timon through the Agent Client Protocol (opencode or Hermes, for example) can hang in the middle of a turn. After 30 minutes without a word from it, Timon stops the turn and tells the delegating agent why: in the mission's report, or in a separate warning when the mission runs a Kanban task that is still open or when Timon replays the turn. The warning is sent once, then again only if the agent answers and goes silent later. Time spent waiting for your answer to a card does not count.
+
 On the Agents graph, the ring still pulses for an agent at work; a small dot on the node marks the other cases: green for a finished turn, grey for an open mission, red for an interrupted one. Hover the dot for the detail.
 
 The same fields (`liveness`, `interrupted_reason`, `pending_messages`, `open_deliveries`) come back from `GET /api/missions` and `GET /api/missions/:id`, and `timon status` reads them from the mission.

@@ -201,6 +201,9 @@ export type AcpTurnOutcome = {
   usage?: AcpUsage | null;
   /** The turn failed (process died, request rejected). Wins over `stopReason`. */
   error?: string | null;
+  /** The driver stopped the turn after this much silence, ms. Absent for any
+   *  other end, a stop someone asked for included. */
+  idleTimeoutMs?: number;
 };
 
 /** stopReasons that mean the agent gave up rather than finished. */
@@ -511,6 +514,8 @@ export class AcpEventMapper {
         ...(failed ? { error: outcome.error ?? `agent stopped: ${stop}` } : {}),
         ...(this.lastText ? { result: this.lastText } : {}),
         ...(stop ? { stop_reason: stop } : {}),
+        // A field of its own (`idle-timeout.ts`): the words of `error` are for people.
+        ...(outcome.idleTimeoutMs !== undefined ? { idle_timeout: true, idle_ms: outcome.idleTimeoutMs } : {}),
         total_cost_usd: cost,
         // Per turn, unlike the Claude CLI's per-process count: the mission's
         // running sum adds it whole (`mission-cost.ts`).

@@ -95,6 +95,7 @@ import { assertUsableCwd, CwdUnusableError } from './cwd-check.js';
 import { catalogKeeping, mascotPartCatalog, parseAgentAvatar, parseAgentLook, readAgentAvatar, readAgentLook, type AgentAvatarMode, type AgentLook } from './agent-look.js';
 import { parseAgentDisplayName, readAgentDisplayName } from './agent-display-name.js';
 import { bestRateLimit, isOverloadedEvent } from './rate-limit.js';
+import { IDLE_TIMEOUT, idleStopOf, silenceText, type IdleStop, type IdleTimeoutEvent } from './idle-timeout.js';
 import {
   classifyTurnFailure, isFailedResult, resultFailureText, tallyProviderRetry, turnRetryDelayMs, turnRetryPrompt,
   type ProviderRetryTally, type TransientFailureFields,
@@ -8536,6 +8537,11 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   // on: the 30-day retention and a disconnect erase them by that mark.
   if (type === 'assistant') noteGoogleToolUses(agent.missionId, payload);
   else if (type === 'user') stored = markGoogleToolResults(agent.missionId, stored);
+  // Before the row of the `result`: the last event of an ended turn stays its
+  // `result` (the death autopsy reads it), and "repeated" looks at the previous one.
+  // A turn we were cutting anyway is our gesture, not a silent agent.
+  const idleStop = type === 'result' && !steered && !echo && !agent.terminationIntent ? idleStopOf(payload) : null;
+  if (idleStop) journalIdleStop(agent, idleStop, replaying);
   // What the previous `result` saved, read before this one replaces it (token budget baseline).
   const tokenBudget = settingNum('TIMON_MISSION_TOKEN_BUDGET');
   const prior = type === 'result' && tokenBudget > 0 ? dbApi.getMission(agent.missionId) : undefined;
@@ -8657,6 +8663,21 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     missionId: agent.missionId, type, ts: row.timestamp, payload: stored,
   });
   if (type === 'result') fallbackRejectedChat(agent);
+}
+
+/** One event per turn stopped for its silence, in the journal and on the bus:
+ *  `wake.ts` decides whether the mission's pilot has to hear of it. */
+function journalIdleStop(agent: RunningAgent, stop: IdleStop, retrying: boolean): void {
+  const { missionId } = agent;
+  const payload: IdleTimeoutEvent = {
+    type: IDLE_TIMEOUT, idle_ms: stop.idle_ms, retrying, repeated: dbApi.lastIdleStop(missionId) !== null,
+  };
+  console.warn(
+    `[idle-timeout] ${missionId.slice(0, 8)} (${agent.agentName}, ${agent.backend.name}) turn stopped, silent ${silenceText(stop)}`
+    + (retrying ? ', Timon replays it' : ''),
+  );
+  const row = dbApi.insertEvent(missionId, IDLE_TIMEOUT, payload);
+  bus.publish({ kind: 'event', missionId, type: IDLE_TIMEOUT, timestamp: row.timestamp, payload, id: row.id });
 }
 
 /* ── Replaying a turn the provider dropped (TODO #459) ──────────────────── */
