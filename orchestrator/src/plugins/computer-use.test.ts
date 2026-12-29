@@ -18,6 +18,7 @@ import { issueMissionApiToken } from '../users/api-tokens.js';
 import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
 import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
 import { journalArgs } from '../computer-use/commands.js';
+import { setTimonAccess } from '../computer-use/timon-access.js';
 import { registerComputerRoutes } from '../../../plugins/computer-use/src/routes.js';
 import { useTimon } from '../../../plugins/computer-use/src/timon.js';
 import { systemApi } from '../../tests/helpers/system-api.js';
@@ -813,6 +814,27 @@ test('ambiguous mutations are refused before local or remote dispatch without an
       assert.equal((await res.json() as { code: string }).code, 'computer_action_denied', command);
     }
   }
+  assert.equal(calls.length, before);
+});
+
+test('once a person opened Timon, a gesture without a rule goes to the desktop for Timon only; a rule still wins', async (t) => {
+  const original = config();
+  t.after(() => { setConfig(original); setTimonAccess('off'); });
+  const click = { x: 1, y: 2 };
+  for (const level of ['protected', 'full'] as const) {
+    setTimonAccess(level);
+    assert.equal((await post('click', click)).status, 200, level);
+    assert.deepEqual(calls.at(-1), { command: 'timon_action', args: { command: 'click', args: click }, actor: 'agent' });
+  }
+  const before = calls.length;
+  assert.equal((await post('click', click, 'anonymous')).status, 401);
+  assert.equal((await post('click', click, 'daemon')).status, 403);
+  assert.equal((await post('timon_action', { command: 'click', args: click })).status, 400, 'no agent sends it itself');
+  assert.equal((await post('key', { keys: 'f5' })).json.code, 'computer_action_denied', 'keys keep their own rules');
+  const remote = agentWith('computer-remote-timon', { computer_use: true, computer_use_machine: 'shared-host' });
+  assert.equal((await post('click', click, { token: remote })).json.code, 'computer_action_denied', 'a shared computer has its own level');
+  setConfig({ ...original, computerUse: { actionRules: [{ command: 'click', decision: 'deny' }] } });
+  assert.equal((await post('click', click)).json.code, 'computer_action_denied');
   assert.equal(calls.length, before);
 });
 

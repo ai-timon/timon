@@ -32,12 +32,28 @@ function shortcutOf(raw: unknown): { name: string; key: string; modifiers: strin
   return { name: [...ordered, key].join('+'), key, modifiers: ordered };
 }
 
+function ruleFor(command: string, args: Record<string, unknown>, rules: readonly ComputerActionRule[], shortcut: string | undefined): ComputerActionRule | undefined {
+  return rules.find((r) => r.command === command
+    && (r.action === undefined || r.action === args.action)
+    && (r.shortcut === undefined || shortcutOf(r.shortcut)?.name === shortcut));
+}
+
+/** Refused by default because the daemon cannot tell what they land on. */
+const GESTURES = new Set(['click', 'double_click', 'drag', 'a11y_action']);
+
+/**
+ * A gesture refused only because no rule names it. In Timon's own windows the person already answered, by the level
+ * they chose (`computer_use.timon_access`), so the desktop may be asked to do it there and nowhere else. A rule that
+ * names the gesture is their word too, and always wins.
+ */
+export function deniedForWantOfRule(command: string, args: Record<string, unknown>, rules: readonly ComputerActionRule[]): boolean {
+  return GESTURES.has(command) && !ruleFor(command, args, rules, undefined) && computerActionDecision(command, args, rules) === 'deny';
+}
+
 export function computerActionDecision(command: string, args: Record<string, unknown>, rules: readonly ComputerActionRule[]): ComputerActionRule['decision'] {
   const shortcut = command === 'key' ? shortcutOf(args.keys) : null;
   if (command === 'key' && (!shortcut || rules.some((r) => r.shortcut !== undefined && !shortcutOf(r.shortcut)))) return 'deny';
-  const rule = rules.find((r) => r.command === command
-    && (r.action === undefined || r.action === args.action)
-    && (r.shortcut === undefined || shortcutOf(r.shortcut)?.name === shortcut?.name));
+  const rule = ruleFor(command, args, rules, shortcut?.name);
   if (rule) return rule.decision;
   if (!shortcut) {
     // Its own person-only card is the confirmation; only a deny rule refuses it before that card.

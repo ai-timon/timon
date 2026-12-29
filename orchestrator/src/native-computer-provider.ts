@@ -180,6 +180,10 @@ function desktopRefusal(body: { error?: unknown; code?: unknown; app?: unknown }
     const found = message ?? 'That part of Timon is reserved for the user.';
     return new NativeComputerError(apiError('computer_timon_protected', found), 403);
   }
+  if (code === 'computer_action_denied') {
+    // A gesture sent for Timon's own windows only (`timon_action`) that would have landed in another one.
+    return new NativeComputerError(apiError('computer_action_denied', 'The computer-use rules refused this action.'), 403);
+  }
   if (code === 'computer_timon_minimize_unavailable') {
     return new NativeComputerError(apiError('computer_timon_minimize_unavailable', 'Timon cannot be minimised on this computer: ask the user to move it out of the way themselves, then try again.'), 501);
   }
@@ -276,7 +280,7 @@ export async function callNativeComputer(
     return { available: false, active: false, stopped: false };
   }
   if (!provider) throw new NativeComputerError(apiError('computer_unavailable', `${NO_DESKTOP} Ask the user to open it.`), 503);
-  const entered = (command === 'prepare_action' || command === 'confirmed_action') && args.args && typeof args.args === 'object'
+  const entered = (command === 'prepare_action' || command === 'confirmed_action' || command === 'timon_action') && args.args && typeof args.args === 'object'
     ? args.args as Record<string, unknown> : args;
   const typed = [entered.text, entered.value].filter((value): value is string => typeof value === 'string');
   let response: Response;
