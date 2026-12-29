@@ -139,9 +139,6 @@ test('splitting keeps the very same page node, paints islands, and confines the 
   assert.equal(document.getElementById('route')!.parentElement!.style.getPropertyValue('--timon-nav-w'), '0px', 'the page is confined');
   assert.equal(document.querySelectorAll('[data-island]').length, 2);
   assert.ok(document.querySelector('[data-board="q3"]'), 'the content reads its params');
-  const ring = document.querySelectorAll<HTMLElement>('[data-island-focus-ring]');
-  assert.equal(ring.length, 1, 'one focus ring, the focused island\'s');
-  assert.match(ring[0]!.className, /ring-inset/, 'drawn inside: nothing around the island can cut it');
   assert.match(document.body.textContent ?? '', /Kanban/);
   assert.match(document.body.textContent ?? '', /Board/);
   const separator = document.querySelector<HTMLElement>('[role="separator"]')!;
@@ -151,38 +148,6 @@ test('splitting keeps the very same page node, paints islands, and confines the 
   await w.set(base);
   assert.equal(document.getElementById('route'), page);
   assert.equal(w.workspace().dataset.islandWorkspace, 'single');
-});
-
-test('a view whose page asks for no focus ring paints none, whichever island is clicked', async (t) => {
-  const w = await mount(t);
-  const React = await import('react');
-  const { createRoot } = await import('react-dom/client');
-  const slots = await import('@/lib/plugin-host/slots');
-  const { PathnameContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
-  const { IslandWorkspaceView } = await import('./island-workspace');
-  slots.declareSlot('page', 'keyed');
-  const disposePage = slots.register({ slot: 'page', pluginId: 'fixture', key: '/native', page: { focusRing: false } }, () => null);
-  const base = w.tree.defaultIslandTree();
-  const split = w.tree.insertAt(base, base.root.id, 'right', { type: FAKE, params: { id: 'n1' } }).tree;
-  const host = document.createElement('div');
-  document.body.appendChild(host);
-  const root = createRoot(host);
-  const show = (pathname: string, tree: IslandTree) => w.act(() => {
-    root.render(React.createElement(PathnameContext.Provider, { value: pathname },
-      React.createElement(IslandWorkspaceView, { tree, onTree: () => {}, route: React.createElement('div', { id: 'native-route' }), routeTitle: 'Native' })));
-  });
-
-  await show('/native', split);
-  assert.equal(host.querySelectorAll('[data-island]').length, 2, 'split: two islands');
-  assert.equal(host.querySelectorAll('[data-island-focus-ring]').length, 0, 'no ring around the focused island');
-  const other = collectLeaves(split.root).find((leaf) => leaf.id !== split.focus)!;
-  await show('/native', { ...split, focus: other.id });
-  assert.equal(host.querySelectorAll('[data-island-focus-ring]').length, 0, 'nor around the other one once focused');
-  // Any other view keeps its ring: the option belongs to the page that sets it.
-  await show('/kanban', split);
-  assert.equal(host.querySelectorAll('[data-island-focus-ring]').length, 1);
-  await w.act(() => root.unmount());
-  disposePage();
 });
 
 test('a view whose page asks for a bare route paints no tab bar over the page, until a second tab joins it', async (t) => {

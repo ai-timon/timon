@@ -1305,21 +1305,6 @@ export function IslandWorkspaceView({
           />}
         </div>,
       );
-      if (leaf.id === tree.focus && shownLeaves.length > 1 && pageOptions?.focusRing !== false && !board) {
-        // Inside the island, above its content: an outer ring would be cut by
-        // the nav rail, the top bar or a neighbour, and the content covers the
-        // chassis' own inside.
-        const above = floatZ.get(leaf.id);
-        chassis.push(
-          <div
-            key={`${leaf.id}:focus`}
-            data-island-focus-ring=""
-            aria-hidden
-            className="pointer-events-none absolute rounded-[var(--timon-island-radius)] ring-2 ring-inset ring-primary/60"
-            style={{ ...rectStyle(rect), zIndex: above !== undefined ? above + 2 : 15, ...shiftStyle(leaf.id) }}
-          />,
-        );
-      }
       if (popup && canDrop) {
         const above = floatZ.get(leaf.id);
         chassis.push(
@@ -1517,7 +1502,7 @@ export function IslandWorkspaceView({
       {...(swipes ? SWIPE_AREA : {})}
       // Alone, the page keeps the glass its island chose before the others closed.
       data-glass-scope={painted ? undefined : singleGlass ?? undefined}
-      // `isolate`: the islands' own layers (popups, focus ring, resize handles)
+      // `isolate`: the islands' own layers (popups, resize handles)
       // stack among themselves, never above the nav rail or the top bar.
       className={painted ? cn('timon-island-backdrop isolate', splitClassName, stacked && 'flex flex-col', swipes && 'overflow-x-clip') : className}
     >
