@@ -107,7 +107,7 @@ import { PageColumnsContext, useHeldColumns, type PageColumnsApi } from './page-
 import { IslandWidgetDrop, LentWidgets, type WidgetOrigin } from './island-widget-drop';
 import { IslandBottomEdge } from './island-bottom-edge';
 import { IslandCrossing, IslandGutter } from './island-gutter';
-import { revealClasses, useIslandReveal, useIslandRevealed, type IslandReveal } from './island-reveal';
+import { revealClasses, revealZone, useIslandReveal, useIslandRevealed, type IslandReveal } from './island-reveal';
 import { IslandSlotPlace } from './island-slot-place';
 import { SWIPE_AREA, useTabSwipe } from './use-tab-swipe';
 import { gridHandles, type GridStage, type IslandBoundary } from '@/lib/island-grid';
@@ -1310,6 +1310,7 @@ export function IslandWorkspaceView({
         chassis.push(
           <FloatResizeFrame
             key={`${leaf.id}:resize`}
+            islandId={leaf.id}
             rect={popup.rect}
             at={rect}
             zIndex={above !== undefined ? above + 2 : undefined}
@@ -1816,7 +1817,7 @@ function IslandHeader({
     </button>
   ) : null;
   return (
-    <div className="group/head flex shrink-0 items-center gap-1 px-1.5" style={{ height: HEADER_PX }}>
+    <div {...revealZone(leaf.id)} className="group/head flex shrink-0 items-center gap-1 px-1.5" style={{ height: HEADER_PX }}>
       {onMoveWindow && (
         // The island's handle: the whole island, all its tabs, moved like a window (§12).
         <span
@@ -2054,6 +2055,7 @@ const FLOAT_RESIZE_HANDLES: { key: string; edges: FloatEdges; className: string 
  * pointer's pixels into the fractions the model stores.
  */
 function FloatResizeFrame({
+  islandId,
   rect,
   at,
   zIndex,
@@ -2061,6 +2063,7 @@ function FloatResizeFrame({
   box,
   onResize,
 }: {
+  islandId: string;
   /** The popup's place in the model (fractions). */
   rect: Rect;
   /** The same, on screen (pixels of the workspace). */
@@ -2090,6 +2093,8 @@ function FloatResizeFrame({
         <div
           key={key}
           data-island-float-resize-handle={key}
+          // The top ones lie over the header: on them, the pointer has not left it.
+          {...revealZone(edges.n ? islandId : undefined)}
           aria-hidden
           title={t('islands.resize')}
           className={cn('pointer-events-auto absolute touch-none', className)}
@@ -2213,9 +2218,11 @@ function StackPicker({
   const later = menuTab ? step(menuTab, 1) : undefined;
   const glassOn = useGlassScope() !== null;
   const menuIsland = menuTab ? islandOf(menuTab.id) : undefined;
-  const controls = revealClasses(reveal !== null, useIslandRevealed(reveal, STACK_REVEAL));
+  const revealed = useIslandRevealed(reveal, STACK_REVEAL);
+  const controls = revealClasses(reveal !== null, revealed || menuTab !== null);
   return (
     <div
+      {...revealZone(STACK_REVEAL)}
       role="tablist"
       aria-label={t('islands.tabs')}
       aria-orientation={sheet ? 'vertical' : undefined}

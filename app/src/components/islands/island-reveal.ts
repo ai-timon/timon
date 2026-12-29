@@ -1,12 +1,13 @@
 'use client';
 
 /**
- * Which tile of a board shows its controls. They are hidden until the pointer
- * is on the tile, the keyboard reaches them, or a finger rests on it.
+ * Which island shows its controls. They are hidden until the pointer is on its
+ * header, the keyboard reaches them, or a finger rests anywhere on it.
  *
- * A store and not a state of the workspace: the pointer crosses tiles all the
- * time, and each crossing would render every content again. A tile's header
- * and its content are siblings in the DOM, so no CSS `:hover` covers both.
+ * A store and not a state of the workspace: the pointer crosses islands all the
+ * time, and each crossing would render every content again. Not a CSS `:hover`
+ * either: a long press reveals from the content, a sibling of the header, and
+ * a popup's resize edge lies over its header.
  */
 
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
@@ -54,7 +55,18 @@ export function revealClasses(hides: boolean, shown: boolean): string {
   return `${base} ${shown ? 'opacity-100' : 'pointer-events-none opacity-0'}`;
 }
 
-/** Follows the pointer over `container`; `null` while `enabled` is false. */
+/**
+ * What a pointer must be on to show the controls of `id`: its whole header, or
+ * all of an empty place, which has none.
+ */
+export function revealZone(id: string | undefined): { 'data-island-reveal'?: string } {
+  return id === undefined ? {} : { 'data-island-reveal': id };
+}
+
+/**
+ * Follows the pointer over the `revealZone`s of `container`, and a finger's
+ * long press over whole islands (`islandOf`); `null` while `enabled` is false.
+ */
 export function useIslandReveal(
   container: RefObject<HTMLElement | null>,
   enabled: boolean,
@@ -70,7 +82,11 @@ export function useIslandReveal(
     let held = false;
     const drop = () => { if (hold) clearTimeout(hold.timer); hold = null; };
     const idOf = (e: Event) => (e.target instanceof Element && el.contains(e.target) ? find.current(e.target) : null);
-    const over = (e: PointerEvent) => { if (e.pointerType !== 'touch') reveal.show(idOf(e)); };
+    const over = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      const zone = e.target instanceof Element ? e.target.closest('[data-island-reveal]') : null;
+      reveal.show(zone?.getAttribute('data-island-reveal') ?? null);
+    };
     const leave = (e: PointerEvent) => { if (e.pointerType !== 'touch') reveal.show(null); };
     // On the document: the next touch elsewhere is a finger's way to leave.
     const down = (e: PointerEvent) => {

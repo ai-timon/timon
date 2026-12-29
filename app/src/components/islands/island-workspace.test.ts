@@ -1033,7 +1033,7 @@ test('on a board, a closed tile leaves an empty place, which its own control clo
   assert.equal(w.chassis(w.b).style.width, '1200px');
 });
 
-test('on a board, the controls of a tile show under the pointer or a long press only, and keep their room', async (t) => {
+test('on a board, the controls of a tile show with the pointer on its header or a long press only, and keep their room', async (t) => {
   const w = await twoTiles(t);
   const hidden = (id: string) => w.controls(id).className.split(' ').includes('opacity-0');
   const on = (target: EventTarget, type: string, pointerType: string, x = 0, extra: MouseEventInit = {}) => w.act(() => {
@@ -1047,8 +1047,14 @@ test('on a board, the controls of a tile show under the pointer or a long press 
   assert.match(w.controls(w.a).className, /has-\[:focus-visible\]:opacity-100/, 'the keyboard brings them');
   assert.ok(w.controls(w.a).querySelector('[data-island-close]'), 'hidden, not taken out: nothing moves when they show');
 
+  const header = (id: string) => w.chassis(id).querySelector<HTMLElement>('[data-island-reveal]')!;
   await on(body('a'), 'pointerover', 'mouse');
-  assert.ok(!hidden(w.a) && hidden(w.b), 'from the content as from the title');
+  assert.ok(hidden(w.a) && hidden(w.b), 'the content asks for nothing');
+  await on(header(w.a), 'pointerover', 'mouse');
+  assert.ok(!hidden(w.a) && hidden(w.b), 'anywhere on the header');
+  await on(body('a'), 'pointerover', 'mouse');
+  assert.ok(hidden(w.a), 'back on the content');
+  await on(header(w.a), 'pointerover', 'mouse');
   await on(w.workspace(), 'pointerleave', 'mouse');
   assert.ok(hidden(w.a));
 
@@ -1078,11 +1084,13 @@ test('on a board, a folded tile keeps its place and comes back to it', async (t)
   assert.deepEqual(collectLeaves(w.now().root).map((leaf) => leaf.id), [w.a, w.b]);
 });
 
-test('beside a page too, the controls of an island show under the pointer only', async (t) => {
+test('beside a page too, the controls of an island show with the pointer on its header only', async (t) => {
   const w = await pageAndBoard(t);
   const controls = document.querySelector<HTMLElement>(`[data-island="${w.a}"] [data-island-controls]`)!;
   assert.match(controls.className, /opacity-0/);
   await w.act(() => { document.querySelector('[data-board="a"]')!.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
+  assert.match(controls.className, /(^| )opacity-0/, 'not from the content');
+  await w.act(() => { controls.parentElement!.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
   assert.doesNotMatch(controls.className, /(^| )opacity-0/);
 });
 

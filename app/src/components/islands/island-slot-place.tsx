@@ -6,7 +6,7 @@ import { t } from '@/lib/i18n';
 import { aimedSlotPlace, reportSlotPlace, subscribeSlotPlaces } from '@/lib/island-slot-places';
 import type { Rect } from '@/lib/island-tree';
 import { cn } from '@/lib/utils';
-import { revealClasses, useIslandRevealed, type IslandReveal } from './island-reveal';
+import { revealClasses, revealZone, useIslandRevealed, type IslandReveal } from './island-reveal';
 
 const nowhere = () => null;
 
@@ -41,6 +41,7 @@ export function IslandSlotPlace({ id, rect, reveal, inviting, onClose }: {
       aria-label={t('islands.slot.label')}
       data-island={id}
       data-island-slot=""
+      {...revealZone(id)}
       data-aimed={aimed || undefined}
       className={cn(
         'absolute rounded-[var(--timon-island-radius)] transition-colors',
