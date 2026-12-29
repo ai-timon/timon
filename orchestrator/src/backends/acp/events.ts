@@ -15,11 +15,12 @@
  *  - `agent_message_chunk`: streamed as ephemeral deltas, and the assembled text
  *    is persisted once as an `assistant` message (deltas are never stored).
  *  - `tool_call` / `tool_call_update`: an agent opens a call with an empty
- *    `rawInput` (opencode) and fills it in on the next update. The `tool_use`
- *    is held until it carries its input, so the span does not record `{}`.
- *    Kimi Code streams the arguments first, already `in_progress`, as the
- *    text of the call's `content`, and sends `rawInput` only once they are
- *    whole: the hold lasts as long as the call runs without input.
+ *    `rawInput` (opencode 1.x) or only a workspace location such as `cwd`
+ *    (opencode 2.x), and fills it in on the next update. The `tool_use` is
+ *    held until it carries its input, so the span does not record `{}` or the
+ *    placeholder. Kimi Code streams the arguments first, already `in_progress`,
+ *    as the text of the call's `content`, and sends `rawInput` only once they
+ *    are whole: the hold lasts as long as the call runs without input.
  *  - `usage_update.cost` is cumulative for the session; a turn's cost is the
  *    difference to its start.
  *
@@ -59,6 +60,31 @@ function isEmptyInput(v: unknown): boolean {
   if (v === undefined || v === null) return true;
   const r = asRecord(v);
   return r !== null && Object.keys(r).length === 0;
+}
+
+/** Workspace fields an agent may send before the call's real arguments. */
+const PLACEHOLDER_FIELDS = new Set(['cwd', 'workdir']);
+const LOCATION_FIELDS = new Set([...PLACEHOLDER_FIELDS, 'directory']);
+
+/** A `rawOutput` that only wraps metadata (`{metadata}`): not the tool's output. */
+function isMetadataOnly(raw: unknown): boolean {
+  const r = asRecord(raw);
+  return r !== null && Object.keys(r).length === 1 && 'metadata' in r;
+}
+
+/** An input whose keys are only workspace locations is the placeholder opencode
+ *  2.x sends on `tool_call`; the real arguments arrive in a later update. */
+function isLocationOnlyInput(v: unknown, fields: ReadonlySet<string>): boolean {
+  const r = asRecord(v);
+  if (!r) return false;
+  const keys = Object.keys(r);
+  return keys.length > 0 && keys.every((key) => fields.has(key));
+}
+
+/** Whether an input can be shown as the call's arguments: non-empty and not a
+ *  location-only placeholder. */
+function hasInput(v: unknown): boolean {
+  return !isEmptyInput(v) && !isLocationOnlyInput(v, PLACEHOLDER_FIELDS);
 }
 
 /** Kind of an update (`agent_message_chunk`, …), null when the params are not
@@ -159,13 +185,18 @@ function toolContentText(content: unknown): string | null {
   return parts.length ? parts.join('\n') : null;
 }
 
-/** `rawOutput` as text: a string as is, `{output}` unwrapped, else its JSON. */
+/** `rawOutput` as text: a string as is, `{output}`/`{stdout}` unwrapped, a
+ *  metadata-only envelope as nothing (opencode 2.x puts the text in `content`), else its JSON. */
 function rawOutputText(raw: unknown): string | null {
   if (raw === undefined || raw === null) return null;
   if (typeof raw === 'string') return raw;
   const r = asRecord(raw);
   const inner = r ? (str(r.output) ?? str(r.stdout)) : null;
   if (inner !== null) return inner;
+  if (r) {
+    const keys = Object.keys(r);
+    if (keys.length > 0 && keys.every((k) => k === 'metadata')) return null;
+  }
   try {
     return JSON.stringify(raw);
   } catch {
@@ -264,7 +295,9 @@ export class AcpEventMapper {
   knownCall(id: string | null): { title: string | null; kind: string | null; rawInput: unknown } | null {
     const t = id ? this.tools.get(id) : undefined;
     if (!t) return null;
-    const rawInput = isEmptyInput(t.rawInput) ? (parsedArgs(t.streamedArgs) ?? t.rawInput) : t.rawInput;
+    const rawInput = hasInput(t.rawInput)
+      ? t.rawInput
+      : (parsedArgs(t.streamedArgs) ?? (isEmptyInput(t.rawInput) ? t.rawInput : undefined));
     return { title: t.title, kind: t.kind, rawInput };
   }
 
@@ -383,12 +416,13 @@ export class AcpEventMapper {
     if (kind) t.kind = kind;
     const status = str(u.status);
     if (status) t.status = status;
-    if (!isEmptyInput(u.rawInput)) t.rawInput = u.rawInput;
+    // A later location-only update never replaces the real input it followed.
+    if (!isEmptyInput(u.rawInput) && (!isLocationOnlyInput(u.rawInput, LOCATION_FIELDS) || !hasInput(t.rawInput))) t.rawInput = u.rawInput;
     const content = toolContentText(u.content);
-    if (content !== null && isEmptyInput(t.rawInput) && u.rawOutput === undefined && !TERMINAL_STATUSES.has(t.status)) {
+    if (content !== null && !hasInput(t.rawInput) && u.rawOutput === undefined && !TERMINAL_STATUSES.has(t.status)) {
       t.streamedArgs = content;
     }
-    const out = rawOutputText(u.rawOutput) ?? content;
+    const out = (isMetadataOnly(u.rawOutput) && content !== null ? content : rawOutputText(u.rawOutput)) ?? content;
     if (out !== null) t.output = out;
   }
 
@@ -397,7 +431,7 @@ export class AcpEventMapper {
    *  held: its arguments may still be streaming in (Kimi Code). */
   private emitToolUse(t: ToolState, force: boolean): NormalizedEvent[] {
     if (t.emitted) return [];
-    const ready = force || !isEmptyInput(t.rawInput) || TERMINAL_STATUSES.has(t.status);
+    const ready = force || hasInput(t.rawInput) || TERMINAL_STATUSES.has(t.status);
     if (!ready) return [];
     t.emitted = true;
     const out = this.flushBuffers();
