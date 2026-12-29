@@ -14,7 +14,7 @@
  * so the layer is portalled to `<body>`, `fixed` over the frame's rectangle.
  */
 
-import { useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactElement, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -35,6 +35,7 @@ import {
 import { tileDropOf, tileBarTargetAt, tileTargetAt, type TileDrop } from '@/lib/island-slot';
 import { collectLeaves, dropRegionAt, floatRectAt, type IslandContent, type IslandLayout, type IslandTree, type Rect } from '@/lib/island-tree';
 import { tabHandlesOf, tabIndexIn } from './island-tab-handles';
+import type { IslandStage } from './use-island-window-move';
 
 type Box = Rect & { gap: number };
 
@@ -232,6 +233,26 @@ export function IslandDropLayer({
   );
   if (split) return body;
   return typeof document === 'undefined' ? null : createPortal(body, document.body);
+}
+
+/**
+ * What a gesture draws, over the tiles it looks at. A page alone has no box of
+ * its own (`display: contents`): the layer is then laid over its place, from
+ * `<body>`, like the drop layer.
+ */
+export function StageLayer({ stage, name, zIndex, children }: { stage: IslandStage; name: string; zIndex: number; children: ReactNode }): ReactElement | null {
+  const data = { [`data-${name}`]: '' };
+  if (!stage.alone) return <div {...data} className="pointer-events-none absolute inset-0" style={{ zIndex }}>{children}</div>;
+  return createPortal(
+    <div
+      {...data}
+      className="pointer-events-none fixed"
+      style={{ zIndex, left: stage.origin.left, top: stage.origin.top, width: stage.box.width, height: stage.box.height }}
+    >
+      {children}
+    </div>,
+    document.body,
+  );
 }
 
 /**

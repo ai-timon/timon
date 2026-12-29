@@ -431,6 +431,8 @@ A side column moves like the tiles of [the cockpit](settings.md#the-cockpits-gri
 
 With the keyboard, right-click the line at its top (or press the Menu key), choose **Move the column…**, then use the arrow keys, **Tab** and **Enter**. Once moved, the column has a title bar with the same buttons as any tile. Close it to put it back beside the conversation, or choose **Put back beside the page** in the menu of its line. Its widgets, tabs and names stay the same everywhere. In a window under 1024 pixels wide, and while you focus on the conversation, moved columns go back to the chat; they return to their place afterwards.
 
+A single widget can leave its column too. Drag it by its title out of the columns: near an edge of a tile, onto a title bar, into an empty space or against a border of the page, it becomes a tile of its own; let go in the middle of the conversation, it stays where it was. Over a column, it goes into that column as usual. Close its tile to put it back in its column, at the place it had.
+
 The conversation always keeps enough room. When the window gets too narrow, the second columns fold back into a tab of their first column (one tab per column), then the columns narrow; they come back as the window widens again.
 
 On a phone, or in a window too narrow for the columns to sit beside the conversation (a docked browser included), each column that holds widgets gets a button at the top of the conversation, on its own side. It opens the column as a panel inside the chat, with its tabs and widgets (press and hold a tab for the column's menu); tap outside it, swipe it towards its edge or press `Escape` to close it. If no column holds the **Missions** list, a separate button opens it.

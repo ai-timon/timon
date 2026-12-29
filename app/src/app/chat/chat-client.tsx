@@ -308,6 +308,7 @@ import {
 } from '@/components/chat/chat-rails';
 import { activeTab, EDGE, GAP, isCollapsed, sideOf, tabsOf, type ColumnSide } from '@/components/chat/chat-columns';
 import { usePageColumns, usePageColumnsHost, type PageColumnsHost } from '@/components/islands/page-columns';
+import { PageCards } from '@/components/islands/widget-card-island';
 import {
   contextLimitFor,
   contextNudgePct,
@@ -2406,7 +2407,7 @@ export function ChatClient({
     chrome.setCollapsed(headerCollapsed);
   }, [chrome, headerCollapsed]);
   const browserPanelOpen = useBrowserPanelOpen();
-  const { dragging: widgetDragging, editing: layoutEditing, widgetsOf } = useWidgetHost();
+  const { dragging: widgetDragging, editing: layoutEditing, widgetsOf, lent: lentWidgets } = useWidgetHost();
   const appearance = useChatAppearance();
   const phoneScreen = useMobile();
   const routeVisible = useIslandRouteVisible();
@@ -6394,6 +6395,7 @@ export function ChatClient({
   // to the card: that is why it is in no column.
   const missionsEnColonne = [rails.left, rails.right].some((c) =>
     c.visible && c.rails.some((r) => r.tabs.some((z) => widgetsOf(z).some((w) => w.id === MISSIONS_WIDGET_ID))))
+    || (!compact && lentWidgets.has(MISSIONS_WIDGET_ID))
     || [...columnsAway ?? []].some((column) => tabsOf(colonnes, column).some((z) => widgetsOf(z).some((w) => w.id === MISSIONS_WIDGET_ID)));
   /**
    * What the columns look like, given whether this chat holds the zones (Q10).
@@ -6594,6 +6596,7 @@ export function ChatClient({
           setRoom: (zone, room) => poserLargeurColonne(zone, room - EDGE - (rails.left.column === zone ? EDGE : GAP)),
         }}
       />
+      {!compact && !passif && !setup && <PageCards />}
       {!passif && [...columnsAway ?? []].filter((column) => colonnes.ordre.includes(column)).map((column) => {
         const cote = sideOf(colonnes, column) ?? 'left';
         const place = pageColumns?.places.get(column);

@@ -6,7 +6,7 @@ import {
   collectLeaves, columnOf, isSlotLeaf, readIslandTree, ISLAND_LIMITS, PAGE_COLUMN_TYPE,
   type IslandContent, type IslandLeaf, type IslandNode, type IslandTree,
 } from './island-tree';
-import { closeColumn, columnsAway, gestureTree, planDropWithColumns, withHomes, withoutColumns, type PageColumns } from './page-columns';
+import { closeColumn, columnsAway, gestureTree, lentCards, planDropWithColumns, withHomes, withoutColumns, type PageColumns } from './page-columns';
 
 const LEFT = 'chat.left.widget';
 const RIGHT = 'chat.right.widget';
@@ -125,6 +125,21 @@ test('a screen without room shows the page whole, the arrangement untouched', ()
   assert.deepEqual(shape(shown), ['page', 'a']);
   assert.equal(collectLeaves(shown.root)[1]!.active, 'at', 'the other tab of the stack takes over');
   assert.equal(columnsAway(away).size, 2);
+});
+
+test('a widget taken out of a column is a tile, and the column has it back where there is no room', () => {
+  const card: IslandContent = { type: '@timon/ui-layout:widget-card', params: { widget: 'plugin:x:notes', lent: true } };
+  const { tree: next, refused } = planDropWithColumns(tree(page), { kind: 'content', content: card }, on('page', 'bottom'), columns, resolve);
+  assert.equal(refused, null);
+  assert.equal(columnsAway(next).size, 0, 'the columns stay in their page');
+  assert.equal(collectLeaves(next.root).length, 2);
+  assert.deepEqual(lentCards(next), ['plugin:x:notes']);
+  assert.equal(next.root.kind === 'split' && next.root.dir, 'column', 'under the page');
+  assert.deepEqual(shape(withoutColumns(next)), ['page']);
+  // One placed by hand or by an agent is nobody's: it stays.
+  const own = planDropWithColumns(tree(page), { kind: 'content', content: { ...card, params: { widget: 'plugin:x:notes' } } }, on('page', 'right'), columns, resolve).tree;
+  assert.deepEqual(lentCards(own), []);
+  assert.equal(withoutColumns(own), own);
 });
 
 test('columns at home count in no limit; one that leaves does', () => {

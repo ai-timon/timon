@@ -90,6 +90,15 @@ export const columnOf = (tab: IslandTab): string | null =>
   (tab.content.type === PAGE_COLUMN_TYPE && typeof tab.content.params.zone === 'string' ? tab.content.params.zone : null);
 
 /**
+ * A widget taken out of a zone of the page to be a tile: `lent: true`. It
+ * keeps its place in that zone, which does not show it for as long as the
+ * tile does, and which has it back when the tile is closed.
+ */
+export const lentCardOf = (tab: IslandTab): string | null =>
+  (tab.content.type === WIDGET_CARD_TYPE && tab.content.params.lent === true && typeof tab.content.params.widget === 'string'
+    ? tab.content.params.widget : null);
+
+/**
  * An empty place, kept in the tree so that its neighbours do not grow into it.
  * Stored as a widget card carrying `empty: true`: a version that does not know
  * the flag shows the card it names ("Your widget here") and loses nothing.

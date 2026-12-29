@@ -25,6 +25,7 @@ import {
   findLeaf,
   findNode,
   isSlotLeaf,
+  lentCardOf,
   mapLeaves,
   normalizeIslandTree,
   removeLeaf,
@@ -78,16 +79,28 @@ export function columnsAway(tree: IslandTree): Map<string, IslandTab> {
   return out;
 }
 
+/** What its page shows itself when the tile cannot: one of its columns, or a widget taken out of one. */
+const ofPage = (tab: IslandTab): boolean => columnOf(tab) !== null || lentCardOf(tab) !== null;
+
+/** Whether an island holds something of its page, in the grid or as a popup: it belongs to its view. */
+export const holdsOfPage = (leaf: IslandLeaf): boolean => leaf.tabs.some(ofPage);
+
+/** The widgets shown by a tile instead of the zone they are placed in. */
+export function lentCards(tree: IslandTree): string[] {
+  return allLeaves(tree).flatMap((leaf) => leaf.tabs).map(lentCardOf).filter((id): id is string => id !== null);
+}
+
 /**
- * The tree with every column back in its page, their places given back with
- * them: what a screen too small for them shows. It is only shown: gestures
- * keep running on the stored tree, so none of them can lose a column.
+ * The tree with every column back in its page, and every widget in its
+ * column, their places given back with them: what a screen too small for them
+ * shows. It is only shown: gestures keep running on the stored tree, so none
+ * of them can lose a column.
  */
 export function withoutColumns(tree: IslandTree): IslandTree {
-  if (columnsAway(tree).size === 0) return tree;
+  if (!allLeaves(tree).some(holdsOfPage)) return tree;
   const gone = new Set<IslandId>();
   const strip = (leaf: IslandLeaf): IslandLeaf => {
-    const tabs = leaf.tabs.filter((tab) => columnOf(tab) === null);
+    const tabs = leaf.tabs.filter((tab) => !ofPage(tab));
     if (tabs.length === 0) gone.add(leaf.id);
     return tabs.length === leaf.tabs.length ? leaf : { ...leaf, tabs };
   };
@@ -288,7 +301,3 @@ function sameTree(a: IslandTree, b: IslandTree): boolean {
     typeof value === 'number' ? Math.round(value * 1e9) / 1e9 : value));
   return round(a) === round(b);
 }
-
-/** Whether an island is a column out of its page, in the grid or as a popup: it belongs to its view. */
-export const holdsColumn = (leaf: IslandLeaf): boolean => leaf.tabs.some((tab) => columnOf(tab) !== null);
-

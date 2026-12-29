@@ -37,6 +37,10 @@ export const widgetCardIslandClient: BundledClientPlugin = {
             type: 'boolean',
             description: 'True for an empty space of the cockpit: the widget is not shown, its place is kept free.',
           },
+          lent: {
+            type: 'boolean',
+            description: 'True for a widget taken out of a column of the page: the column does not show it while this tab is open, and has it back when the tab closes.',
+          },
         },
         // One tab per widget: opening it again focuses it.
         singletonBy: ['widget'],
