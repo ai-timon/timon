@@ -25,7 +25,7 @@ timon wait MISSION_ID --timeout=120
 
 `timon send` continues the conversation without stopping a turn; to change course during one, see [Writing while the agent works](#writing-while-the-agent-works).
 
-Each agent at work has a tab in the top bar. It shows the agent’s avatar, state (thinking, needs you, done or failed) and elapsed time. A ring pulses around the avatar while the agent works. The cross at the top right hides the tab until the agent’s next mission. The pin at the bottom right keeps the tab visible even when the agent is idle. On a phone, the tabs are round faces in the top bar: see [A conversation on a phone](#a-conversation-on-a-phone).
+Each agent at work has a tab in the top bar. It shows the agent’s avatar, state (thinking, needs you, done or failed) and elapsed time. A ring pulses around the avatar while the agent works. The cross at the top right hides the tab until the agent’s next mission. The pin at the bottom right keeps the tab visible even when the agent is idle. On a phone, the agents are a stack of faces in the top bar: see [A conversation on a phone](#a-conversation-on-a-phone).
 
 If you group tabs by project, the project tab shows **failed** when a mission has failed and no other agent in the project is still working or waiting for you.
 
@@ -35,18 +35,19 @@ Press ↑ in the message box to bring back the prompts you already sent to this 
 
 When you scroll up to read earlier messages, a downward arrow button appears above the message box to jump straight back to the latest message; if the agent keeps replying while you read, the button expands to **New messages**.
 
-In the cockpit, the chat card shows its agents as one row of avatars, the one you are talking to larger. Click an avatar to switch the chat, or the **+** at the end of the row to add an agent from a searchable list. On a phone, this row is in the top bar. On the Agents page, the in-progress task list animates the «thinking» indicator on every mission being worked on.
+In the cockpit, the chat card shows its agents as one row of avatars, the one you are talking to larger. Click an avatar to switch the chat, or the **+** at the end of the row to add an agent from a searchable list. On a phone, these agents are in the panel the top bar opens. On the Agents page, the in-progress task list animates the «thinking» indicator on every mission being worked on.
 
 ### A conversation on a phone
 
 On a phone, the conversation gets the screen and the rest is one tap away:
 
-- **One bar at the top**, the same on every page: the Timon logo (it opens the cockpit), the agents of the top bar as round faces, the notification bell and the menu. Slide the faces sideways to see them all; a dot marks an agent at work. Tap a face to go to that agent; press and hold it to pin or hide it. The agent on screen shows its name and never slides out of the bar: tap it for the conversation's tools, such as the terminal or a new conversation, and for the tabs of the page. A page opened from another one also has a back arrow.
-- **On the cockpit**, while a chat card is on screen, the bar shows the agents of that card, in its order, with the **+** that adds one. Swipe to another card and the bar shows your usual agents again.
-- **The menu** scrolls, with **LLM quotas** at its top. A quota that nears its limit also shows in the bar, from the warning threshold set in the widget's settings.
+- **One bar at the top**, the same on every page: the Timon logo (it opens the cockpit), the agent on screen with its name, your other agents as a stack of faces, the notification bell and the menu. Tap the agent for the conversation's tools, such as the terminal or a new conversation, and for the tabs of the page. A page opened from another one also has a back arrow.
+- **The title of the conversation** has the line under it, on the whole width. A tap on it opens the same tools.
+- **The stack** shows three faces and the number of the others. An agent that waits for you comes first, then those at work, each with a dot. Tap the stack for all your agents, with what each is doing; tap one to go to it, press and hold it to pin it ahead of the others at rest.
+- **On the cockpit**, while a chat card is on screen, its agents come first in that panel, with the **Add** button that puts another one on the card; a tap on one of them changes the agent of the card.
+- **The menu** scrolls, with **LLM quotas** at its top.
 - **Above the message box**, one line counts what is there, such as "1 question · 1 mission". Tap it to unfold it. A new question or authorisation request unfolds it by itself, once.
 - **The message box** is one line: the field, the microphone, and send or stop. The model, the permissions, the context gauge and the attachment button come when you tap the field.
-- The title is at the top of the conversation and scrolls away with it.
 
 Your layout is kept as it is: a tablet, a computer and **Edit Layout** show it in full. A phone held sideways is wide enough to get the tablet's display.
 
@@ -185,7 +186,7 @@ The lists name a mission by its title, in this order of precedence:
 
 Without any, the first line of the message is shown. In the chat's mission list, a title takes up to two lines and ends with an ellipsis beyond; hover it to read it whole. Which model writes the generated titles, and whether they are generated at all, is chosen in [Settings → Missions](settings.md#conversation-titles).
 
-The title of the conversation you are in is shown, centred and on one line, at the top of the chat (in the chat page, in a chat island and in each cell of the multichat); hover it to read it whole. Nothing is shown until the conversation has a title, and a rename appears at once. In an island, the tab reads `agent · title`. To hide it, untick **Conversation title** in **Customize interface**, then **Chat appearance**.
+The title of the conversation you are in is shown, centred and on one line, at the top of the chat (in the chat page, in a chat island and in each cell of the multichat); hover it to read it whole. On a phone, it has its own line in the [top bar](#a-conversation-on-a-phone). Nothing is shown until the conversation has a title, and a rename appears at once. In an island, the tab reads `agent · title`. To hide it, untick **Conversation title** in **Customize interface**, then **Chat appearance**.
 
 The same right-click menu has **Copy ID**, Timon's own id of the mission, and **Copy CLI session ID**, the id of the session of the command-line tool that runs it (a Claude Code session, a Codex thread…), shown shortened beside the entry and copied in full. Give both when you report a problem. The entry is missing until the tool has started its session; a mission resumed later may carry a new one.
 

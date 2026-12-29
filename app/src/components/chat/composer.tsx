@@ -93,7 +93,7 @@ import { GitBranchPicker } from './git-branch-picker';
 import { COMPOSER_MAX_HEIGHT, COMPOSER_MAX_HEIGHT_CSS, fitTextarea, observeTextareaWidth } from '@/lib/textarea-autosize';
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
 import { textWithQuotes, useDraftText, type ComposerDraftSetter, type ComposerDraftStore, type ComposerQuote } from '@/lib/composer-draft';
-import { setPhoneSheetOpen } from '@/lib/phone-bar';
+import { setPhonePanel } from '@/lib/phone-bar';
 import { useComposerEngaged } from './use-composer-engaged';
 import { useSlashMenu } from './use-slash-menu';
 import type {
@@ -417,7 +417,7 @@ function ChatComposer() {
       compact={dense}
       narrow={narrow}
       sheet={headerHost !== null}
-      onNewConversation={headerHost ? () => { setPhoneSheetOpen(false); onNewConversation(); } : onNewConversation}
+      onNewConversation={headerHost ? () => { setPhonePanel(null); onNewConversation(); } : onNewConversation}
       newMission={newMission}
       columnToggles={columnToggles}
     />

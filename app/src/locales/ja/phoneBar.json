@@ -4,7 +4,12 @@
     "open": "{name}：タブとツール",
     "sheet": "タブとツール",
     "conversation": "会話",
-    "projects": "プロジェクトとエージェント",
+    "agents": "{count, plural, other {エージェント # 件}}",
+    "agentsWorking": "{count} 件が作業中",
+    "agentsWaiting": "{count, plural, other {# 件が確認待ち}}",
+    "allAgents": "すべてのエージェント",
+    "otherAgents": "ほかのエージェント",
+    "addAgent": "追加",
     "tabs": "開いているタブ",
     "stack": {
       "questions": "質問 {count} 件",

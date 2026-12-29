@@ -10,7 +10,7 @@ import { SetupRestartBanner } from '@/components/setup-restart-banner';
 import { LicenseLockReload } from '@/components/license-lock-reload';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { BrowserToggle } from '@/components/browser-toggle';
-import { PhoneBackButton, PhoneBarRow, PhoneBarSheet } from '@/components/phone-bar';
+import { PhoneBackButton, PhoneBarRow, PhoneBarSheet, PhoneBarTitle } from '@/components/phone-bar';
 import { VerticalNav } from '@/components/vertical-nav';
 import { InstanceBadge, useInstance } from '@/components/instance-provider';
 import { Slot } from '@/lib/plugin-host/render';
@@ -19,7 +19,7 @@ import { useWidgetEditing } from '@/components/widget-host/widget-host';
 import { TOPBAR_CENTER_ZONE } from '@/components/widget-host/widget-catalog';
 import { useMobile } from '@/hooks/use-mobile';
 import { t } from '@/lib/i18n';
-import { setPhoneSheetOpen, usePhoneBar } from '@/lib/phone-bar';
+import { phoneBarHostRef, PhoneMenuContext, setPhonePanel, usePhoneBar } from '@/lib/phone-bar';
 import { WindowMachineName } from '@/components/window-frame';
 import { nextHeaderScrollState, topbarSlideFrames, TOPBAR_SLIDE } from '@/lib/header-scroll';
 
@@ -52,18 +52,20 @@ export function TopBar({
   const folded = collapsed ?? hiddenByScroll;
   const mobile = useMobile();
   const editing = useWidgetEditing();
-  // A phone gets ONE bar, the same on every page: the agents are a row of
+  // A phone gets ONE bar, the same on every page: the agents are a stack of
   // faces on it, the tabs go to the sheet it opens, the bar's widgets to the
   // menu (`lib/phone-bar.ts`). Not in Edit Layout, where each zone is a drop
   // target in its own place.
   const single = mobile && !editing;
-  useEffect(() => { if (folded) setPhoneSheetOpen(false); }, [folded]);
+  useEffect(() => { if (folded) setPhonePanel(null); }, [folded]);
   // The middle of the bar is a widget zone, where the Working agents widget
-  // starts (TODO #479). It sits between the logo and the controls, as faces on
-  // a phone; there, Edit Layout gives it a row of its own under the bar (see
-  // below). Mounted in ONE of these places, picked after hydration: a zone is a
-  // drop target with an id, two of them would fight over it. No flash comes of
-  // it — the widgets only paint once the stored layout has answered, later still.
+  // starts (TODO #479). It sits between the logo and the controls. A phone's
+  // single bar has its own agents there (`PhoneAgents`): what else the zone
+  // holds waits in the menu, and Edit Layout gives it a row of its own under
+  // the bar (see below). Mounted in ONE of these places, picked after hydration:
+  // a zone is a drop target with an id, two of them would fight over it. No flash
+  // comes of it — the widgets only paint once the stored layout has answered,
+  // later still.
   //
   // The cards in it may shrink (`min-w-0`), unlike on the right-hand line: the
   // strip scrolls sideways inside its card instead of pushing the controls off.
@@ -226,7 +228,7 @@ export function TopBar({
             {/* Only the development instance paints anything here. */}
             {!single && <InstanceBadge className="ml-1.5" />}
           </Link>
-          {single && <PhoneBarRow pins={centerZone('shrink-0')} />}
+          {single && <PhoneBarRow />}
           {/* The machine the window drives, as the system's title bar named
               it: only in a desktop window that has none. */}
           <WindowMachineName className="hidden md:block" />
@@ -239,8 +241,10 @@ export function TopBar({
           {!single && <div className="flex-1 md:hidden" />}
           {extra}
           {/* The single bar of a phone keeps only what a widget puts there
-              itself (`PhoneBarItem`: the bell, a quota near its limit). */}
-          {single && phone.hosts.menu ? createPortal(barItems, phone.hosts.menu) : barItems}
+              itself (`PhoneBarItem`: the bell). */}
+          {single && phone.hosts.menu
+            ? createPortal(<PhoneMenuContext.Provider value={true}>{barItems}{centerZone('shrink-0')}</PhoneMenuContext.Provider>, phone.hosts.menu)
+            : barItems}
           {/* Mobile: the hamburger takes the place of the theme toggle,
               which moves into the drawer (see VerticalNav). */}
           <div className="hidden items-center md:flex">
@@ -257,6 +261,7 @@ export function TopBar({
             <Menu className={single ? 'size-5' : 'size-4'} />
           </button>
         </div>
+        {single && <PhoneBarTitle />}
       </div>
       </div>
       {/* Edit Layout on a phone: the middle zone has a row of its own under the
@@ -269,6 +274,7 @@ export function TopBar({
         {mobile && editing && centerZone(centerStrip)}
       </div>
       {single && <PhoneBarSheet />}
+      {single && <div ref={phoneBarHostRef.panel} />}
     </header>
     <VerticalNav mobileOpen={navOpen} onMobileClose={() => setNavOpen(false)} />
     </>

@@ -4,7 +4,12 @@
     "open": "{name}: 탭 및 도구",
     "sheet": "탭 및 도구",
     "conversation": "대화",
-    "projects": "프로젝트 및 에이전트",
+    "agents": "{count, plural, other {에이전트 #개}}",
+    "agentsWorking": "{count}개 작업 중",
+    "agentsWaiting": "{count, plural, other {#개 응답 대기 중}}",
+    "allAgents": "모든 에이전트",
+    "otherAgents": "다른 에이전트",
+    "addAgent": "추가",
     "tabs": "열린 탭",
     "stack": {
       "questions": "질문 {count}개",

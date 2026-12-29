@@ -6294,7 +6294,7 @@ export function ChatClient({
   const phone = phoneScreen && !dense && !setup;
   const onPhoneBar = phone && routeVisible && islandActive;
   usePhoneConversation(onPhoneBar && agent.name
-    ? { agent: agent.name, label: agentShown, project: project?.name || agent.project || null, title: conversationTitle }
+    ? { agent: agent.name, label: agentShown, project: project?.name || agent.project || null, title: conversationTitle, titleShown: appearance.showTitle }
     : null);
   const toolsHost = usePhoneBarHost('tools');
   const phoneTools = onPhoneBar ? toolsHost : null;
@@ -6923,6 +6923,7 @@ export function ChatClient({
               <ThreadHandles onChange={(largeur, persist) => setThreadWidth(largeur, persist)} onReset={() => setThreadWidth(null)} />
             </div>
           )}
+          {/* On a phone the title is in the top bar. */}
           {!phone && appearance.showTitle && conversationTitle && (
             <div className={cn(
               'relative z-10 flex min-w-0 shrink-0 justify-center pt-1',
@@ -6985,17 +6986,6 @@ export function ChatClient({
               // copy / read-aloud row) can be scrolled up out of the gradient.
               dense ? "pt-2 pb-2" : "pt-3 pb-12 md:pt-6",
             )}>
-              {/* On a phone the title opens the thread and leaves with it,
-                  instead of standing above it. */}
-              {phone && appearance.showTitle && conversationTitle && (
-                <h2
-                  title={conversationTitle}
-                  data-testid="chat-conversation-title"
-                  className="min-w-0 max-w-full truncate px-3 text-center text-[12.5px] font-medium text-muted-foreground"
-                >
-                  {conversationTitle}
-                </h2>
-              )}
               {purge && (messages.length > 0 || !thinking) && (
                 <p className={cn(
                   "text-center text-[12.5px] text-muted-foreground/70",

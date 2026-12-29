@@ -358,7 +358,7 @@ These keep every right:
 
 ## Working agents
 
-The **Working agents** widget shows the agents doing something right now: thinking, waiting for you, or done in the last minutes. It starts in the middle of the top bar (on a phone, as [round faces you slide sideways](missions.md#a-conversation-on-a-phone)). A click on a tab opens that agent's chat.
+The **Working agents** widget shows the agents doing something right now: thinking, waiting for you, or done in the last minutes. It starts in the middle of the top bar (on a phone, the bar has [its own stack of agents](missions.md#a-conversation-on-a-phone)). A click on a tab opens that agent's chat.
 
 - **Pin** an agent with the pin at the bottom right of its tab, shown when you hover the tab: its tab stays, even when the agent rests, and pinned tabs come first. Your pins are kept for your account, on every device.
 - **Reorder the pinned tabs** by dragging a tab along the widget: a coloured line shows where it will land. A tab that was not pinned becomes pinned where you drop it. From the keyboard, right-click a pinned tab (the menu key) and choose **Move left** or **Move right** (**Move up** / **Move down** in a column).

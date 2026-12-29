@@ -1,22 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Tile } from '@/components/tile';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import { t } from '@/lib/i18n';
-import { useStoredLayout } from '@/hooks/use-stored-layout';
-import { usePreviousScope } from '@/hooks/use-previous-scope';
-import { rowHandover } from '@/lib/layout-handover';
-import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
-import { sharedStripScope } from '@/lib/workspace-scope';
+import { useStripRow } from '@/hooks/use-strip-row';
 import { parsePinnedProjects, parsePinnedTabs, setPinnedTab, withPinnedProjects, withPinnedTabs } from '@/lib/strip-tabs';
 import type { ActiveAgent } from '@/lib/agent-state';
 import { activeAgentsNow, useActiveAgents } from '@/lib/active-agents';
 import { closeTab, reopenedTabs, updateClosedTabs, useClosedTabs, withoutTabs } from '@/lib/strip-closed';
 import { agentIdentity, useAgentIdentities, type AgentIdentity } from '@/components/agent-avatar';
-import { useInPhoneRail } from '@/components/phone-pill';
-import { usePhoneBar } from '@/lib/phone-bar';
+import { PhoneMenuContext } from '@/lib/phone-bar';
 import { useProjectMeta } from '@/hooks/use-project-meta';
 import {
   groupWorkingTabs,
@@ -49,8 +44,7 @@ const PROJECT_KEY = 'project:';
  * The top bar's strip of agent tabs, become a widget of `@timon/agents`: it
  * starts in the middle of the top bar and moves or goes away like any other
  * card. It takes the shape of its zone — tabs side by side on the bar, faces
- * stacked in a narrow column (the nav rail), round faces on the single bar of
- * a phone, a card of rows anywhere else —
+ * stacked in a narrow column (the nav rail), a card of rows anywhere else —
  * and shows what its options say (`lib/working-agents.ts`): the agents at
  * work or every agent, the orchestrators only, one tab per project.
  *
@@ -76,20 +70,7 @@ export function WorkingAgentsWidget({ orientation = 'vertical', compact = false,
       : agentIdentity(a, a.project ? projects.get(a.project) ?? null : null)
   );
 
-  // Pins and options: a habit of the account, one row for every view.
-  const { owner, previousOwner } = useWorkspaceLayout();
-  const [stripScope, setStripScope] = useState<{ owner: string; scope: string } | null>(null);
-  useEffect(() => {
-    if (!owner) { setStripScope(null); return; }
-    let alive = true;
-    void sharedStripScope(owner).then((scope) => { if (alive) setStripScope({ owner, scope }); });
-    return () => { alive = false; };
-  }, [owner]);
-  const previousStrip = usePreviousScope(previousOwner, sharedStripScope);
-  const { raw: row, ready, update: updateRow } = useStoredLayout(
-    stripScope?.owner === owner && previousStrip !== undefined ? stripScope.scope : null,
-    rowHandover(previousStrip),
-  );
+  const { raw: row, ready, update: updateRow } = useStripRow();
   const pins = parsePinnedTabs(row);
   const options = parseWorkingAgentsOptions(row);
   const setPins = (next: (pins: string[]) => string[]) => {
@@ -122,21 +103,18 @@ export function WorkingAgentsWidget({ orientation = 'vertical', compact = false,
   // The open chat's agent keeps its tab, even once done: it is how one moves
   // back and forth while talking to it. Read from the address, so the widget
   // knows it wherever it is placed.
-  // On the bar of a phone, the conversation on screen says it, whatever shows it.
   const pathname = usePathname();
   const params = useSearchParams();
-  const pills = useInPhoneRail();
-  const { conversation } = usePhoneBar();
-  const addressed = pathname === '/chat' ? params?.get('agent') || undefined : undefined;
-  const currentAgent = (pills ? conversation?.agent : undefined) ?? addressed;
-  const currentMission = currentAgent && currentAgent === addressed ? params?.get('mission') || undefined : undefined;
+  const onPhoneBar = useContext(PhoneMenuContext);
+  const currentAgent = pathname === '/chat' ? params?.get('agent') || undefined : undefined;
+  const currentMission = currentAgent ? params?.get('mission') || undefined : undefined;
 
   // The elapsed times tick in the tabs themselves (`AgentChip`), between the feed's polls. The tabs of agents at
   // rest carry the time they are built at, which no counter reads.
   const tabs = workingAgentTabs({ active, configured, pins, closed, currentAgent, currentMission, options, now: Date.now() });
 
   const horizontal = orientation === 'horizontal';
-  const shape: TabShape = pills ? 'pill' : horizontal ? 'chip' : compact ? 'avatar' : 'row';
+  const shape: TabShape = horizontal ? 'chip' : compact ? 'avatar' : 'row';
 
   // The tabs on screen, in order: an agent, or a project when grouped. `key`
   // is what the drag carries and what the pins hold (`project:` + slug for a
@@ -286,7 +264,6 @@ export function WorkingAgentsWidget({ orientation = 'vertical', compact = false,
           shape={shape}
           vertical={!horizontal}
           hoverList={options.projectHoverList}
-          highlighted={group.agents.some((a) => a.name === currentAgent)}
           pinned={pinned}
           onTogglePin={() => toggleProjectPin(group.project)}
           drag={dragOf({ key, kind: 'project', chat })}
@@ -306,6 +283,9 @@ export function WorkingAgentsWidget({ orientation = 'vertical', compact = false,
       style={horizontal ? { left: gap.at - 1 } : { top: gap.at - 1 }}
     />
   );
+
+  // The single bar of a phone has them all (`components/phone-agents.tsx`).
+  if (onPhoneBar) return null;
 
   const menu = <WorkingAgentsOptionsMenu options={options} onChange={setOptions} disabled={!ready} />;
 
@@ -335,9 +315,6 @@ export function WorkingAgentsWidget({ orientation = 'vertical', compact = false,
       </>
     );
   }
-
-  // The row slides its pills itself (`PhoneRail`), and is never edited.
-  if (shape === 'pill') return <div data-working-agents="pill" className="flex items-center">{content}</div>;
 
   // Centred in the free space by `mx-auto` on the inner track, NOT by
   // `justify-center` on the scroller: with `justify-center`, a track wider

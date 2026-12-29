@@ -1,170 +1,94 @@
 'use client';
 
 /**
- * The agents on the single bar of a phone (`lib/phone-bar.ts`): a row of round
- * faces the finger slides sideways, the one on screen alone saying its name.
- * Shared by the tabs of the Working agents widget and the agents of a chat
- * card, which take turns on that row.
+ * The pieces of a face on the single bar of a phone (`lib/phone-bar.ts`): its
+ * round frame, the dot of an agent at work, and the pill of the agent on
+ * screen, which opens the tools and the tabs.
  */
 
 // Explicit import: the test compilation turns JSX into `React.createElement` (tsconfig `jsx: preserve`).
-import React, { createContext, useContext, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import React, { type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { ChatLink } from '@/components/chat/chat-link';
+import { phonePanelId } from '@/components/phone-panel';
 import { accentVars } from '@/lib/accent-color';
 import { STATE_VISUALS, type ActiveState } from '@/lib/agent-state';
 import { t } from '@/lib/i18n';
-import { setPhoneSheetOpen, usePhoneBar } from '@/lib/phone-bar';
+import { setPhonePanel, usePhoneBar } from '@/lib/phone-bar';
 import { cn } from '@/lib/utils';
 
-/** The id of what the bar opens (`PhoneBarSheet`). */
-export const PHONE_SHEET_ID = 'timon-phone-sheet';
+const FACE = {
+  sm: { frame: 'size-6 text-[10.5px]', dot: 'size-2' },
+  md: { frame: 'size-8 text-[13px]', dot: 'size-2' },
+  lg: { frame: 'size-11 text-[17px]', dot: 'size-2.5' },
+} as const;
 
-const PhoneRailContext = createContext(false);
+export type PhoneFaceSize = keyof typeof FACE;
 
-/** Whether the piece is painted on that row, where it takes the pill's shape. */
-export const useInPhoneRail = (): boolean => useContext(PhoneRailContext);
-
-/**
- * The row. It pans sideways and nothing else, and its track is always a pixel
- * wider than the row: a pull past its end would otherwise be the browser's own
- * (the previous page, on Android), which `overscroll-behavior` only stops on
- * something that scrolls.
- */
-export function PhoneRail({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      data-phone-rail=""
-      className={cn('min-w-0 flex-1 touch-pan-x overflow-x-auto overscroll-x-contain scrollbar-none', className)}
-    >
-      <div className="flex w-max min-w-[calc(100%+1px)] items-center">
-        <PhoneRailContext.Provider value={true}>{children}</PhoneRailContext.Provider>
-      </div>
-    </div>
-  );
-}
-
-/** Rows that already placed their active pill once: only the next moves glide. */
-const placed = new WeakSet<Element>();
-
-/** Brings the active pill to the middle of its row, so its neighbours show on both sides. */
-function centre(pill: HTMLElement): void {
-  const rail = pill.closest('[data-phone-rail]');
-  if (!rail || typeof rail.scrollTo !== 'function') return;
-  // Its own place, not the edge it sticks to.
-  pill.style.position = 'static';
-  const box = pill.getBoundingClientRect();
-  pill.style.position = '';
-  const view = rail.getBoundingClientRect();
-  const still = !placed.has(rail) || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  placed.add(rail);
-  rail.scrollTo({ left: rail.scrollLeft + box.left - view.left - (view.width - box.width) / 2, behavior: still ? 'auto' : 'smooth' });
-}
-
-/** The round frame of a face on the row, in the agent's colour. */
-export function PhoneFace({ color, bare = false, children }: {
+/** A face in the agent's colour and, while the agent works or waits, its dot. */
+export function PhoneFace({ color, bare = false, size = 'md', state = 'idle', ring = 'ring-muted', children }: {
   color?: string | null;
   /** A mascot is its own frame. */
   bare?: boolean;
+  size?: PhoneFaceSize;
+  state?: ActiveState;
+  /** The surface behind, which cuts the dot out. */
+  ring?: string;
   children: ReactNode;
 }) {
-  return (
-    <span
-      className={cn(
-        'grid size-8 shrink-0 place-items-center text-[13px] font-semibold',
-        !bare && 'overflow-hidden rounded-full bg-[var(--accent-soft)] text-[var(--accent)] dark:bg-[var(--accent-soft-dark)] dark:text-[var(--accent-dark)]',
-      )}
-      style={bare ? undefined : accentVars(color)}
-    >
-      {children}
-    </span>
-  );
-}
-
-/**
- * One agent or project. At rest, its face and, while it works, a dot; a tap
- * goes to it. On screen, its name too: it sticks to the row's edges, so it
- * never leaves the bar, and a tap opens the sheet of its tools and tabs.
- */
-export function PhonePill({ name, face, state = 'idle', active = false, href, onSelect, onContextMenu, ...data }: {
-  name: string;
-  /** Absent for a page or a widget: the name alone. */
-  face?: ReactNode;
-  state?: ActiveState;
-  active?: boolean;
-  /** Where a tap goes; or `onSelect`, for a choice that is no address. */
-  href?: string;
-  onSelect?: () => void;
-  onContextMenu?: (event: MouseEvent) => void;
-} & { [key: `data-${string}`]: string | true | undefined }) {
-  const root = useRef<HTMLSpanElement>(null);
-  const { open, conversation, tabs } = usePhoneBar();
-  useLayoutEffect(() => { if (active && root.current) centre(root.current); }, [active, name]);
   const working = state === 'thinking' || state === 'needs_action';
-  const title = working ? `${name} — ${t(`chatSurface.activeState.${state}`)}` : name;
-  const opensSheet = active && (conversation !== null || tabs !== null);
-  const picture = face && (
+  return (
     <span className="relative grid shrink-0 place-items-center">
-      {face}
+      <span
+        className={cn(
+          'grid shrink-0 place-items-center font-semibold',
+          FACE[size].frame,
+          !bare && 'overflow-hidden rounded-full bg-[var(--accent-soft)] text-[var(--accent)] dark:bg-[var(--accent-soft-dark)] dark:text-[var(--accent-dark)]',
+        )}
+        style={bare ? undefined : accentVars(color)}
+      >
+        {children}
+      </span>
       {working && (
         <span
           aria-hidden
           data-phone-working={state}
-          className={cn('absolute bottom-0 right-0 size-2 rounded-full ring-2', active ? 'ring-muted' : 'ring-chrome')}
+          className={cn('absolute bottom-0 right-0 rounded-full ring-2', FACE[size].dot, ring)}
           style={{ background: STATE_VISUALS[state].colorVar }}
         />
       )}
     </span>
   );
-  const content = active ? (
-    <span className={cn('flex h-9 items-center gap-1.5 rounded-full bg-muted pr-2.5', face ? 'pl-0.5' : 'pl-3')}>
-      {picture}
-      <span className="max-w-[8.5rem] truncate text-[13.5px] font-semibold text-foreground">{name}</span>
-      {opensSheet && <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />}
-    </span>
-  ) : picture;
-  const target = cn(
-    'flex h-11 items-center justify-center rounded-full no-underline outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-    active ? 'px-0.5' : 'w-10',
-  );
+}
+
+/**
+ * The agent on screen, or the page's widget without one. It gives its name's
+ * room first when the bar is short of it.
+ */
+export function PhonePill({ name, face, state = 'idle' }: {
+  name: string;
+  /** Absent for a page or a widget: the name alone. */
+  face?: ReactNode;
+  state?: ActiveState;
+}) {
+  const open = usePhoneBar().open === 'sheet';
+  const working = state === 'thinking' || state === 'needs_action';
+  const title = working ? `${name} — ${t(`chatSurface.activeState.${state}`)}` : name;
   return (
-    <span
-      ref={root}
-      {...data}
-      data-phone-pill={active ? 'active' : 'rest'}
-      className={cn('flex shrink-0', active && 'sticky inset-x-0 z-[1]')}
+    <button
+      type="button"
+      data-phone-pill=""
+      title={title}
+      aria-label={t('phoneBar.open', { name: title })}
+      aria-expanded={open}
+      aria-controls={phonePanelId('sheet')}
+      onClick={() => setPhonePanel(open ? null : 'sheet')}
+      className="flex h-11 min-w-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
-      {href && !opensSheet ? (
-        <ChatLink
-          href={href}
-          // A long press opens the pill's menu, it never lifts the link.
-          draggable={false}
-          title={title}
-          aria-label={title}
-          aria-current={active ? 'page' : undefined}
-          onContextMenu={onContextMenu}
-          className={target}
-        >
-          {content}
-        </ChatLink>
-      ) : (
-        <button
-          type="button"
-          data-phone-title={active ? '' : undefined}
-          title={title}
-          aria-label={opensSheet ? t('phoneBar.open', { name: title }) : title}
-          aria-current={active ? 'true' : undefined}
-          aria-expanded={opensSheet ? open : undefined}
-          aria-controls={opensSheet ? PHONE_SHEET_ID : undefined}
-          onClick={opensSheet ? () => setPhoneSheetOpen(!open) : onSelect}
-          onContextMenu={onContextMenu}
-          className={target}
-        >
-          {content}
-        </button>
-      )}
-    </span>
+      <span className={cn('flex h-9 min-w-0 items-center gap-1.5 rounded-full bg-muted pr-2', face ? 'pl-0.5' : 'pl-3')}>
+        {face}
+        <span className="min-w-0 truncate text-[13.5px] font-semibold text-foreground">{name}</span>
+        <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
+      </span>
+    </button>
   );
 }

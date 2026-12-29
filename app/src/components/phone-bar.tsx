@@ -2,10 +2,11 @@
 
 /**
  * The single bar of a phone and the sheet it opens (`lib/phone-bar.ts`): a way
- * back where a page has one above it, the agents as a row of faces, then what
- * must stay in reach (the bell, a quota near its limit) and the menu. A tap on
- * the active face opens the rest — the conversation's tools and the island
- * tabs — which used to be two more rows above the thread.
+ * back where a page has one above it, the agent on screen, the others in a
+ * stack, then what must stay in reach (the bell) and the menu; under them, the
+ * title of the conversation. A tap on the agent or on the title opens the rest
+ * — the conversation's tools and the island tabs — which used to be two more
+ * rows above the thread.
  */
 
 // Explicit import: the test compilation turns JSX into `React.createElement` (tsconfig `jsx: preserve`).
@@ -13,11 +14,10 @@ import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
-import { useAgentIdentities, AgentHead, showsMascot } from '@/components/agent-avatar';
-import { PHONE_SHEET_ID, PhoneFace, PhonePill, PhoneRail } from '@/components/phone-pill';
+import { PhoneAgents } from '@/components/phone-agents';
+import { PhonePanel, phonePanelId } from '@/components/phone-panel';
 import { t } from '@/lib/i18n';
-import { NativeViewCover } from '@/lib/native-view-cover';
-import { phoneBarHostRef, setPhoneSheetOpen, usePhoneBar } from '@/lib/phone-bar';
+import { phoneBarHostRef, setPhonePanel, usePhoneBar } from '@/lib/phone-bar';
 import { cn } from '@/lib/utils';
 
 /** The browser's own answer where it has one: `history.length` also counts what is ahead and other sites. */
@@ -71,48 +71,48 @@ function SwipeDots({ count, position }: { count: number; position: number }) {
 }
 
 /**
- * The row of agents, and the end of the bar. `pins`: the agents and projects of
- * the top bar's middle, which give their place to the agents of the chat card
- * on screen (`PhoneBarAgents`). They stay mounted, only hidden: a swipe from
+ * The agents, and the end of the bar. The bar's own agents give their place to
+ * the chat card on screen (`PhoneBarAgents`), and stay mounted: a swipe from
  * card to card goes from one to the other and back.
- *
- * What is on screen without being one of them (a widget of the cockpit, an
- * agent whose tabs were taken off the bar) leads the row, name and all: it is
- * what opens the sheet.
  */
-export function PhoneBarRow({ pins }: { pins: ReactNode }) {
-  const { conversation, tabs } = usePhoneBar();
-  const { identityOf } = useAgentIdentities({ daemonAsMain: true });
-  const name = conversation?.label ?? tabs?.shown ?? '';
-  const identity = conversation ? identityOf(conversation.agent) : null;
+export function PhoneBarRow() {
+  const { card } = usePhoneBar();
   return (
     <>
-      <div
-        data-phone-agents=""
-        className={cn(
-          'flex min-w-0 flex-1',
-          '[&:has([data-phone-favourites]>*)>[data-phone-pins]]:hidden',
-          '[&:has([data-phone-pill=active]:not([data-phone-fallback]))_[data-phone-fallback]]:hidden',
-        )}
-      >
-        <div data-phone-pins="" className="flex min-w-0 flex-1">
-          <PhoneRail label={t('phoneBar.projects')}>
-            {name && (
-              <PhonePill
-                data-phone-fallback=""
-                name={name}
-                face={identity && <PhoneFace color={identity.accent} bare={showsMascot(identity)}><AgentHead identity={identity} px={32} /></PhoneFace>}
-                active
-              />
-            )}
-            {/* As under the bar before: no agent there, nothing of the zone. */}
-            <div className="flex items-center [&:not(:has([data-agent-tab],[data-project-tab]))]:hidden">{pins}</div>
-          </PhoneRail>
-        </div>
-        <div ref={phoneBarHostRef.agents} data-phone-favourites="" className="flex min-w-0 flex-1 empty:hidden" />
+      <div data-phone-agents="" className="flex min-w-0 flex-1 items-center gap-1">
+        <PhoneAgents hidden={card} />
+        <div ref={phoneBarHostRef.agents} data-phone-card="" className="contents" />
       </div>
-      {tabs && tabs.position !== null && <SwipeDots count={tabs.count} position={tabs.position} />}
       <div ref={phoneBarHostRef.items} data-phone-items="" className="relative z-10 flex shrink-0 items-center gap-0.5 empty:hidden" />
+    </>
+  );
+}
+
+/**
+ * Under that line: the title of the conversation, on the whole width, which
+ * opens the same sheet as its agent; then the dots of the cards a swipe turns to.
+ */
+export function PhoneBarTitle() {
+  const { conversation, tabs, open } = usePhoneBar();
+  const title = conversation && conversation.titleShown !== false ? conversation.title : '';
+  const expanded = open === 'sheet';
+  return (
+    <>
+      {title && (
+        <button
+          type="button"
+          data-phone-title=""
+          aria-label={t('phoneBar.open', { name: title })}
+          aria-expanded={expanded}
+          aria-controls={phonePanelId('sheet')}
+          onClick={() => setPhonePanel(expanded ? null : 'sheet')}
+          // The room under the words is the dots'.
+          className="flex h-8 w-full touch-manipulation items-center px-3 pb-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <span className="min-w-0 truncate text-[14px] font-medium leading-5 text-foreground">{title}</span>
+        </button>
+      )}
+      {tabs && tabs.position !== null && <SwipeDots count={tabs.count} position={tabs.position} />}
     </>
   );
 }
@@ -132,7 +132,7 @@ function Section({ caption, filled, children }: { caption: string; filled: strin
  * state between two openings; `hidden` while closed.
  */
 export function PhoneBarSheet() {
-  const { conversation, tabs, open } = usePhoneBar();
+  const { conversation, tabs } = usePhoneBar();
   const pathname = usePathname();
   // Gone to what was picked: another page, another agent, another tab.
   const place = `${pathname}\n${conversation?.agent ?? ''}\n${tabs?.shown ?? ''}`;
@@ -140,45 +140,16 @@ export function PhoneBarSheet() {
   useEffect(() => {
     if (lastPlace.current === place) return;
     lastPlace.current = place;
-    setPhoneSheetOpen(false);
+    setPhonePanel(null);
   }, [place]);
-  useEffect(() => () => setPhoneSheetOpen(false), []);
-  useEffect(() => {
-    if (!open) return;
-    // A menu opened from the sheet takes the key first, and says so.
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) setPhoneSheetOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
   return (
-    <>
-      {open && <NativeViewCover />}
-      {open && (
-        <div
-          aria-hidden
-          data-phone-veil=""
-          onClick={() => setPhoneSheetOpen(false)}
-          className="absolute inset-x-0 top-full h-dvh bg-background/60 backdrop-blur-sm"
-        />
-      )}
-      <div
-        id={PHONE_SHEET_ID}
-        role="dialog"
-        aria-label={t('phoneBar.sheet')}
-        hidden={!open}
-        data-phone-sheet=""
-        className={cn(
-          'absolute inset-x-0 top-full max-h-[calc(var(--timon-vvh,100dvh)-var(--timon-topbar-h,3rem)-1.5rem)] flex-col gap-4 overflow-y-auto overscroll-contain rounded-b-2xl bg-popover p-3 pb-4 shadow-elev-3',
-          open && 'flex',
-        )}
-      >
-        <Section caption={[conversation?.project, conversation?.title].filter(Boolean).join(' · ') || t('phoneBar.conversation')} filled="[&:not(:has([data-phone-tools]>*))]:hidden">
-          <div ref={phoneBarHostRef.tools} data-phone-tools="" className="flex flex-col gap-1" />
-        </Section>
-        <Section caption={t('phoneBar.tabs')} filled="[&:not(:has([role=tab]))]:hidden">
-          <div ref={phoneBarHostRef.tabs} />
-        </Section>
-      </div>
-    </>
+    <PhonePanel name="sheet" label={t('phoneBar.sheet')}>
+      <Section caption={[conversation?.project, conversation?.title].filter(Boolean).join(' · ') || t('phoneBar.conversation')} filled="[&:not(:has([data-phone-tools]>*))]:hidden">
+        <div ref={phoneBarHostRef.tools} data-phone-tools="" className="flex flex-col gap-1" />
+      </Section>
+      <Section caption={t('phoneBar.tabs')} filled="[&:not(:has([role=tab]))]:hidden">
+        <div ref={phoneBarHostRef.tabs} />
+      </Section>
+    </PhonePanel>
   );
 }

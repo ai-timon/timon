@@ -1,4 +1,4 @@
 ---
 type: changed
 ---
-On a phone, every page has the same top bar: the Timon logo, then your agents as round faces you slide sideways (the agents of the chat card while it is on screen), the bell and the menu.
+On a phone, the top bar shows the agent you are talking to with its name, your other agents as a stack of faces with those that wait or work first, and the title of the conversation on its own line; tap the stack to see every agent and what it is doing.

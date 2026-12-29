@@ -424,14 +424,10 @@ test('the rings open their detail on click, under them on the line and beside th
       assert.ok(!document.querySelector('[role="dialog"]'), 'a second click closes it');
     }
 
-    // A phone's single bar: the widget waits in the menu, what nears its limit does not.
+    // A phone's single bar: the quotas wait in the menu, all of them.
     const bar = document.body.appendChild(document.createElement('div'));
     await React.act(async () => { phoneBarHostRef.items(bar); });
-    assert.deepEqual(
-      Array.from(bar.querySelectorAll('[role="img"]'), (ring) => ring.getAttribute('aria-label')),
-      ['95% used', '80% used'],
-      'past the warning threshold only, the nearest first, two at most',
-    );
+    assert.equal(bar.childElementCount, 0, 'the bar keeps its room for the agents');
     assert.equal(rings('horizontal')!.querySelectorAll('[role="img"]').length, entries.length, 'the menu keeps them all');
     await React.act(async () => { phoneBarHostRef.items(null); });
   } finally {
