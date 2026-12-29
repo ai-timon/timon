@@ -278,6 +278,11 @@ Coordinates are in the pixels of the last screenshot; the shell converts them to
     sheet sits at the screen-saver level); the window manager's `_NET_CLIENT_LIST_STACKING` on Linux, topmost visible titled window whose
     frame holds the point (no pointer move). A window that cannot be read there passes (no `xprop`, no window manager), as an unreadable
     title in front does. On macOS an `a11y_action` is also judged on the AXTitle of its window.
+  - Timon, opened by the person: an agent command may carry `timonAccess` (`protected` or `full`; absent means off, the rule above, and any other
+    value is a 400). `full` skips every Timon refusal. `protected` keeps the usual engines out of Timon (`computer_timon_protected`, 403) and works
+    through the page instead (`computer-use-timon-surface.ts`): the interface declares its regions with `data-computer-access` (`act`, `see`,
+    `none`; undeclared is `none`), the guard in `preload.cts` judges each event as it lands, and a capture is kept only once the closed regions are
+    proven painted out. Only an interface page of this app, showing this computer's Timon, qualifies. The per-application permission still applies.
 - Code: `desktop/src/computer-use-*.ts`. Scripts are fixed text fed with JSON; typed text never reaches a script or a shell.
 
 ## Uninstall
