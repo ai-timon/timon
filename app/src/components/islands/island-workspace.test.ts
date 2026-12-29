@@ -1384,7 +1384,10 @@ test('"Move…" from a tab\'s M key: arrows and Tab pick the place, the preview 
   for (let i = 0; i < 3; i += 1) await w.act(() => { key(document.body, 'Tab'); });
   await w.act(() => { key(document.body, 'Enter'); });
   const after = w.calls.at(-1)!.tree;
-  assert.equal(after.root.kind === 'split' ? after.root.dir : '', 'column', 'stacked under the page');
+  // The place Board left stays empty beside them (`keep their place empty`): the stack is the first child.
+  const stack = after.root.kind === 'split' ? after.root.children[0] : undefined;
+  assert.equal(stack?.kind === 'split' ? stack.dir : '', 'column', 'stacked under the page');
+  assert.equal(w.tree.collectLeaves(after.root).length, 3, 'the page, Board under it, and the place Board left');
   assert.equal(announced(), 'Board opened below Kanban');
   assert.ok(!document.querySelector('[data-island-move-layer]'));
   assert.equal(w.mounts.filter((m) => m === 'a').length, 1, 'moved, not remounted');
