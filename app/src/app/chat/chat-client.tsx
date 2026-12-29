@@ -73,6 +73,7 @@ import {
 } from '@/lib/question-forms';
 import { resolveCard, type CardResolution, type DecisionOrigin } from '@/lib/resolve-card';
 import { toast } from 'sonner';
+import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { accentVars } from '@/lib/accent-color';
 import { useWidgetHost } from '@/components/widget-host/widget-host';
@@ -8385,6 +8386,7 @@ function PermissionCard({
       // 46px further right than the transcript it belongs to.
       className={docked ? 'min-w-0' : 'grid grid-cols-1 items-start gap-3 scroll-mt-24 sm:grid-cols-[34px_minmax(0,1fr)_34px]'}
       data-perm-id={perm.request_id}
+      {...PERSON_ONLY}
       id={`perm-${perm.request_id}`}
     >
       {!docked && <BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />}

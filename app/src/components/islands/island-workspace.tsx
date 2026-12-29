@@ -37,6 +37,7 @@ import { ChatTabIcon } from '@/plugins-client/missions/chat-tab-icon';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { t } from '@/lib/i18n';
+import { accessOfIsland, accessOfRoute, computerAccess } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
 import { useSlotEntry } from '@/lib/plugin-host/render';
@@ -1162,6 +1163,7 @@ export function IslandWorkspaceView({
           // The route's tab id is minted per render of a default tree: on the
           // server and in the browser alike, a constant keeps hydration quiet.
           data-island-tab={isRoute ? HOST_ROUTE : tab.id}
+          {...computerAccess(isRoute ? accessOfRoute(pathname) : accessOfIsland(tab.content.type))}
           // The chassis is a sibling, not a parent: the contents carry the
           // island's glass themselves, for the widgets they hold.
           data-glass-scope={painted ? leaf.glassScope : undefined}

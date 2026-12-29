@@ -31,6 +31,7 @@ import {
   type ProposalResolveOutcome,
 } from '@/lib/layout-proposals';
 import { t } from '@/lib/i18n';
+import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { cardFrameClass, useDockedCard } from './docked-card';
 import { PROPOSAL_KINDS } from './layout-proposal-kinds';
@@ -174,6 +175,7 @@ export function LayoutProposalCard({
           </div>
         )}
         <div
+          {...PERSON_ONLY}
           className={cn(
             'flex flex-col gap-2.5',
             cardFrameClass(docked, pending

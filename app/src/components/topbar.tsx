@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Menu } from 'lucide-react';
+import { computerAccess } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/brand-logo';
 import { SetupRestartBanner } from '@/components/setup-restart-banner';
@@ -126,6 +127,8 @@ export function TopBar({
   return (
     <>
     <header
+      // Seen, not touched: it carries the account, the machine and the built-in browser's switch.
+      {...computerAccess('see')}
       ref={headerRef}
       className="sticky top-0 z-20 w-full"
     >
