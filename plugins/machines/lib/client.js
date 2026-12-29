@@ -10,7 +10,7 @@ import {
   t,
   updateFleetMachine,
   useFleet
-} from "/api/ui/plugin-bundles/machines/client-chunk-R6GFD2DY.js";
+} from "/api/ui/plugin-bundles/machines/client-chunk-USMOF6YR.js";
 
 // src/client.tsx
 import { createElement as createElement4, lazy, Suspense } from "react";
@@ -154,7 +154,7 @@ function MachineSwitcher() {
 }
 
 // src/client.tsx
-var Settings = lazy(() => import("/api/ui/plugin-bundles/machines/client-settings-BNC4VGIX.js").then((m) => ({ default: m.MachinesSettings })));
+var Settings = lazy(() => import("/api/ui/plugin-bundles/machines/client-settings-WU6SYZGP.js").then((m) => ({ default: m.MachinesSettings })));
 function apply(ctx) {
   ctx.effect(() => installPackageStyles(PLUGIN, styles_default));
   ctx.effect(() => ctx.slots.register({ slot: "settings.section" }, scopedToPackage2(PLUGIN, () => /* @__PURE__ */ createElement4(Suspense, { fallback: null }, /* @__PURE__ */ createElement4(Settings, null)))));
@@ -163,3 +163,23 @@ function apply(ctx) {
 export {
   apply
 };
+/*! Licences of the bundled libraries
+
+lucide-react
+
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+*/
