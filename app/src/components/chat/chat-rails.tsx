@@ -42,6 +42,7 @@ import {
   readColumns,
   activeTab,
   tabsOf,
+  tabZone,
   planRails,
   setWidth,
   setThreadWidth,
@@ -510,7 +511,8 @@ export function DrawerPanel({
       className={page ? cn(
         // Nothing of a panel: the column stands where the thread was, and the
         // swipe, which leaves alone what has a `touch-action`, is its parent's.
-        'chat-widget-page absolute inset-y-0 right-0 z-20 flex min-h-0 flex-col gap-2 px-2 pb-[max(8px,env(safe-area-inset-bottom))]',
+        // The gap above it is where the dots of the pages are.
+        'chat-widget-page absolute inset-y-0 right-0 z-20 flex min-h-0 flex-col px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]',
         !open && 'pointer-events-none',
         className,
       ) : cn(
@@ -604,7 +606,8 @@ export function useChatColumns(known: readonly string[] = COLUMNS): {
   columns: ChatColumns;
   swap: () => void;
   toggle: (zone: string) => void;
-  addTab: (column: string) => void;
+  /** Returns the zone of the new tab. */
+  addTab: (column: string) => string;
   selectTab: (column: string, zone: string) => void;
   closeTab: (column: string, zone: string) => void;
   /** `persist: false` while a drag is under way: shown, not written yet. */
@@ -653,6 +656,7 @@ export function useChatColumns(known: readonly string[] = COLUMNS): {
   const add = useCallback((column: string) => {
     const suffix = Date.now().toString(36);
     mutate((c) => addTab(c, column, suffix));
+    return tabZone(column, suffix);
   }, [mutate]);
   const select = useCallback(
     (column: string, zone: string) => mutate((c) => selectTab(c, column, zone)),
@@ -750,10 +754,12 @@ export type ShownSide = {
  */
 export function useChatRailsLayout(
   columns: ChatColumns,
-  { compact = false, away = NONE_AWAY, paged = false }: {
+  { compact = false, away = NONE_AWAY, paged = false, page }: {
     compact?: boolean;
-    /** Too narrow, each column has a page to itself (a phone): a second one is not folded into the tabs of the first. */
+    /** Too narrow, each tab of a column has a page to itself (a phone), a second column included. */
     paged?: boolean;
+    /** The page on screen: a tab just opened there holds nothing yet, and stays for as long as it is looked at. */
+    page?: string;
     /** Columns an island of the view shows: they take nothing here. */
     away?: ReadonlySet<string>;
   } = {},
@@ -816,12 +822,11 @@ export function useChatRailsLayout(
     if (drawer) {
       // One panel per side, every tab in its bar — a second column included,
       // there is no room beside anything. The thread reserves nothing.
-      // On a phone (`paged`) nothing is beside anything either, but a second
-      // column has its own page: it is shown apart, as on a computer.
+      // On a phone (`paged`) there is no bar: every tab that holds something is
+      // a rail of its own, hence a page.
       const panel = (c: typeof g): ShownSide => {
         const active = activeTab(columns, c.column);
-        const apart = paged ? c.second : null;
-        const tabs = apart ? c.withoutSecond : c.tabs;
+        const hasPage = (zone: string) => ui || isOccupied(zone) || zone === page;
         const railOf = (zone: string, own: string[], second: boolean): ShownRail => ({
           zone,
           slot: c.column,
@@ -839,10 +844,9 @@ export function useChatRailsLayout(
           visible: c.visible,
           occupied: c.occupied,
           hasSecond: c.second !== null,
-          rails: !c.visible ? [] : [
-            ...(!apart || c.request?.first ? [railOf(c.column, tabs, false)] : []),
-            ...(apart && c.request?.second != null ? [railOf(apart, [apart], true)] : []),
-          ],
+          rails: !c.visible ? []
+            : paged ? [...c.withoutSecond, ...(c.second ? [c.second] : [])].filter(hasPage).map((zone) => railOf(zone, [zone], zone === c.second))
+              : [railOf(c.column, c.tabs, false)],
           gutter: 0,
         };
       };
@@ -892,7 +896,7 @@ export function useChatRailsLayout(
       };
     };
     return { left: layoutSide(g, plan.left), right: layoutSide(d, plan.right), drawer, available, measure: setElement };
-  }, [columns, compact, away, paged, ui, isOccupied, available, drawer]);
+  }, [columns, compact, away, paged, page, ui, isOccupied, available, drawer]);
 }
 
 const NONE_AWAY: ReadonlySet<string> = new Set();
@@ -1216,11 +1220,18 @@ export function ChatWidgetRail({
     [tabsKey, zone],
   );
   const shown = active && tabs.includes(active) ? active : zone;
+  // The page of a tab mounts when it is first turned to: until then its cards
+  // would read the daemon for nothing, like those of any tab not shown.
+  const turnedTo = useRef(false);
+  if (drawer?.open) turnedTo.current = true;
+  const waiting = drawer?.page === true && zone !== slot && !turnedTo.current;
   const occupied = useMemo(() => tabs.some((z) => widgetsOf(z).length > 0), [tabs, widgetsOf]);
-  useHiddenTabs(tabs, shown, slot, label);
+  useHiddenTabs(tabs, waiting ? '' : shown, slot, label);
   // The tab whose menu is open, and where: the menu sits at the pointer.
   const [menu, setMenu] = useState<{ zone: string; x: number; y: number } | null>(null);
-  if (!occupied && dragging === null && !editing && !docked) return null;
+  if (waiting) return null;
+  // A page is there because the chat gave it one, empty or not.
+  if (!occupied && dragging === null && !editing && !docked && !drawer?.page) return null;
 
   const multiple = tabs.length > 1;
   const commands: ColumnCommands = { side, zone, onAddTab, onCloseTab, onAddColumn, onRemoveColumn, onSwap, onCollapse, onMove, onBringHome };
@@ -1237,7 +1248,8 @@ export function ChatWidgetRail({
 
   const content = (
     <>
-      {multiple ? (
+      {/* A page of a phone has no line of its own: its menu is on its dot (`ChatPhonePages`). */}
+      {drawer?.page ? null : multiple ? (
         // The column's own line: its tabs. Everything else about the column
         // is in the menu of a right click on them; the widgets' own controls
         // live on the widgets, never here.
@@ -1370,7 +1382,7 @@ function useHiddenTabs(
     () => tabs.flatMap((zone, i) => (zone === shown ? [] : [{
       id: zone,
       slot: column,
-      label: `${label} · ${i18n('chatPage.columnTab', { n: String(i + 1) })}`,
+      label: tabs.length > 1 ? `${label} · ${i18n('chatPage.columnTab', { n: String(i + 1) })}` : label,
       hidden: true,
     }])),
     [tabs, shown, column, label],

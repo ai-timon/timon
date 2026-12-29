@@ -297,6 +297,9 @@ export function activeTab(c: ChatColumns, column: string): string {
   return chosen && tabsOf(c, column).includes(chosen) ? chosen : column;
 }
 
+/** Zone of the tab a suffix names in a column. */
+export const tabZone = (column: string, suffix: string): string => `${column}${TAB_SEPARATOR}${suffix}`;
+
 /**
  * Opens a tab at the end of the column and shows it.
  *
@@ -306,7 +309,7 @@ export function activeTab(c: ChatColumns, column: string): string {
  * plugin returns.
  */
 export function addTab(c: ChatColumns, column: string, suffix: string): ChatColumns {
-  const zone = `${column}${TAB_SEPARATOR}${suffix}`;
+  const zone = tabZone(column, suffix);
   if (!c.ordre.includes(column) || !isTabOf(zone, column) || tabsOf(c, column).includes(zone)) return withPatch(c, {});
   return withPatch(c, {
     onglets: { ...c.onglets, [column]: [...(c.onglets?.[column] ?? []), zone] },
@@ -402,7 +405,7 @@ export function secondOf(c: ChatColumns, column: string): string | null {
  */
 export function addSecond(c: ChatColumns, column: string, suffix: string): ChatColumns {
   if (secondOf(c, column) !== null) return withPatch(c, {});
-  const zone = `${column}${TAB_SEPARATOR}${suffix}`;
+  const zone = tabZone(column, suffix);
   const opened = addTab(c, column, suffix);
   if (!tabsOf(opened, column).includes(zone)) return opened;
   return withPatch(opened, {
@@ -541,14 +544,15 @@ export const MISSIONS_PAGE = 'missions';
  * The pages of a phone, from left to right: every column where it stands on a
  * computer, the conversation in the middle. A column that was moved out of the
  * chat (`beside`, from left to right) keeps the side it was moved to; it is
- * further out than those at home, which touch the thread.
+ * further out than those at home, which touch the thread. The tabs of a column
+ * are pages that follow each other, read from left to right on both sides.
  */
 export function phonePages(
   sides: readonly {
     side: ColumnSide;
     column: string;
-    /** What it shows, from the edge of the screen towards the thread. Empty: no page. */
-    zones: readonly string[];
+    /** The tabs it shows, column by column from the edge of the screen towards the thread. Empty: no page. */
+    zones: readonly (readonly string[])[];
   }[],
   beside: readonly { zone: string; side: ColumnSide }[] = [],
   missions = false,
@@ -558,8 +562,8 @@ export function phonePages(
     const moved = beside.flatMap(({ zone, side }) => (side === at ? sides.filter((s) => s.column === zone) : []));
     const home = sides.filter((s) => s.side === at && !placed.has(s.column));
     return at === 'left'
-      ? [...moved, ...home].flatMap((s) => [...s.zones])
-      : [...home, ...moved].flatMap((s) => [...s.zones].reverse());
+      ? [...moved, ...home].flatMap((s) => s.zones.flat())
+      : [...home, ...moved].flatMap((s) => [...s.zones].reverse().flat());
   };
   return [...(missions ? [MISSIONS_PAGE] : []), ...pagesOf('left'), CHAT_PAGE, ...pagesOf('right')];
 }

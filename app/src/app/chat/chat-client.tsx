@@ -308,6 +308,7 @@ import {
   type ChatRailValue,
 } from '@/components/chat/chat-rails';
 import { activeTab, CHAT_PAGE, EDGE, GAP, isCollapsed, MISSIONS_PAGE, phonePages, sideOf, tabsOf, type ColumnSide } from '@/components/chat/chat-columns';
+import { columnMenuItems } from '@/components/chat/chat-column-menu';
 import { ChatPhonePages } from '@/components/chat/chat-phone-pages';
 import { SWIPE_PAGE } from '@/components/islands/use-tab-swipe';
 import { usePageColumns, usePageColumnsHost, type PageColumnsHost } from '@/components/islands/page-columns';
@@ -6407,9 +6408,9 @@ export function ChatClient({
   // A column moved out of the chat is painted into its island (`page-columns.tsx`).
   const pageColumns = usePageColumns();
   const columnsAway = compact ? undefined : pageColumns?.away;
-  // On a phone, each column is a page beside the conversation, not a panel over it.
+  // On a phone, each column is a page beside the conversation, not a panel over it, and so is each tab of one.
   const parPages = phone && !compact;
-  const rails = useChatRailsLayout(colonnes, { compact, away: columnsAway, paged: parPages });
+  const rails = useChatRailsLayout(colonnes, { compact, away: columnsAway, paged: parPages, page: pageTelephone });
   const mesurerRails = rails.measure;
   const poserZone = useCallback((node: HTMLDivElement | null) => { zoneGlissement.current = node; mesurerRails(node); }, [mesurerRails]);
   const zoneGauche = rails.left.column;
@@ -6445,7 +6446,7 @@ export function ChatClient({
     const accesMissions = tiroir && !compact && !missionsEnColonne && missionsAutorisees;
     const pages = parPages && rails.drawer && !passif
       ? phonePages(
-        [rails.left, rails.right].map((c) => ({ side: c.side, column: c.column, zones: c.rails.map((r) => r.zone) })),
+        [rails.left, rails.right].map((c) => ({ side: c.side, column: c.column, zones: [c.rails.filter((r) => !r.second).map((r) => r.zone), c.rails.filter((r) => r.second).map((r) => r.zone)] })),
         pageColumns?.beside,
         accesMissions,
       )
@@ -6595,9 +6596,28 @@ export function ChatClient({
         if (id === CHAT_PAGE) return i18n('phoneBar.conversation');
         if (id === MISSIONS_PAGE) return i18n('chatPage.missionsPanel');
         const cote = [rails.left, rails.right].find((c) => c.rails.some((r) => r.zone === id));
-        const cartes = (cote?.rails.find((r) => r.zone === id)?.tabs ?? []).flatMap((z) => widgetsOf(z))
-          .slice(0, 3).map((w) => widget(w.id)?.title).filter(Boolean).join(' · ');
-        return cartes || i18n(cote?.side === 'right' ? 'chatPage.rightRail' : 'chatPage.leftRail');
+        const cartes = widgetsOf(id).slice(0, 3).map((w) => widget(w.id)?.title).filter(Boolean).join(' · ');
+        return colonnes.noms?.[id] || cartes || i18n(cote?.side === 'right' ? 'chatPage.rightRail' : 'chatPage.leftRail');
+      };
+      // What the line of tabs of a column carries on a wider screen; on a phone, its dot.
+      const commandesDe = (cote: typeof rails.left, second: boolean) => (second ? {
+        onRemoveColumn: () => retirerSecondeColonne(cote.column),
+      } : {
+        onSwap: swapColumns,
+        onAddTab: () => {
+          const zone = ajouterOngletColonne(cote.column);
+          if (pages) montrerPage(zone);
+        },
+        onCloseTab: (z: string) => {
+          fermerOngletColonne(cote.column, z);
+          // Its cards went to the first tab: so does the person who was looking at them.
+          if (pages && page === z) montrerPage(cote.column);
+        },
+      });
+      const menuDePage = (id: string) => {
+        const cote = [rails.left, rails.right].find((c) => c.rails.some((r) => r.zone === id));
+        const rail = cote?.rails.find((r) => r.zone === id);
+        return cote && rail ? columnMenuItems({ side: cote.side, zone: cote.column, ...commandesDe(cote, rail.second) }, id) : [];
       };
       // The thread's width: the reading column (centred, capped) unless the
       // columns are out of the way or the room beside them is slim, then the
@@ -6690,13 +6710,14 @@ export function ChatClient({
       {pages && (
         <ChatPhonePages
           area={zoneGlissement}
-          pages={pages.map((id) => ({ id, label: nomDePage(id) }))}
+          pages={pages.map((id) => ({ id, label: nomDePage(id), menu: menuDePage(id) }))}
           shown={page}
           onShow={montrerPage}
           swipe={widgetDragging === null && !layoutEditing}
         />
       )}
-      <div ref={poserZone} className="relative min-h-0 flex-1 overflow-hidden">
+      {/* `isolate`: the dots are above whatever the pages hold, and under the top bar and its sheet. */}
+      <div ref={poserZone} className={cn('relative min-h-0 flex-1 overflow-hidden', pages && 'isolate')}>
         {!compact && !inIsland && <ChatIslandUnderlay />}
         {/* The columns on each side, from the edge towards the thread. The
             right one takes the place of the mission sheet, whose blocks it now
@@ -6704,7 +6725,11 @@ export function ChatClient({
             nothing and the thread gets the width back. */}
         {!passif && ([rails.left, rails.right] as const).map((cote) => cote.visible && cote.rails.map((rail) => {
           const colonne = i18n(cote.side === 'left' ? 'chatPage.leftRail' : 'chatPage.rightRail');
-          const label = rail.second ? i18n('chatPage.secondColumn', { column: colonne }) : colonne;
+          const onglets = tabsOf(colonnes, cote.column);
+          const label = rail.second ? i18n('chatPage.secondColumn', { column: colonne })
+            : pages && onglets.length > 1
+              ? `${colonne} · ${rail.names[rail.zone] ?? i18n('chatPage.columnTab', { n: String(onglets.indexOf(rail.zone) + 1) })}`
+              : colonne;
           if (tiroir) {
             // A panel, or a page of a phone: the column's real tabs and cards,
             // none of the wide screen's chrome (collapse, width).
@@ -6718,16 +6743,10 @@ export function ChatClient({
                 names={rail.names}
                 side={cote.side}
                 label={label}
-                {...(rail.second ? {
-                  onRemoveColumn: () => retirerSecondeColonne(cote.column),
-                } : {
-                  onSwap: swapColumns,
-                  onSelectTab: (z: string) => choisirOngletColonne(cote.column, z),
-                  onAddTab: () => ajouterOngletColonne(cote.column),
-                  onCloseTab: (z: string) => fermerOngletColonne(cote.column, z),
-                })}
+                {...commandesDe(cote, rail.second)}
+                onSelectTab={(z: string) => choisirOngletColonne(cote.column, z)}
                 drawer={{
-                  id: `chat-panel-${cote.side}${rail.second ? '-second' : ''}`,
+                  id: pages ? `chat-page-${rail.zone}` : `chat-panel-${cote.side}`,
                   open: pages ? page === rail.zone : panneau === cote.side,
                   onClose: fermerPanneau,
                   width: rail.width,
