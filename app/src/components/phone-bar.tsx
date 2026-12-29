@@ -2,11 +2,11 @@
 
 /**
  * The single bar of a phone and the sheet it opens (`lib/phone-bar.ts`): a way
- * back where a page has one above it, the agent on screen, the others in a
- * stack, then what must stay in reach (the bell) and the menu; under them, the
- * name of what is on screen. A tap on the agent or on that name opens the rest
- * — the conversation's tools and the island tabs — which used to be two more
- * rows above the thread.
+ * back where a page has one above it, the agent on screen, then what must stay
+ * in reach (the bell) and the menu; under them, the name of what is on screen.
+ * A tap on the agent or on that name opens the rest — the conversation's tools
+ * and the island tabs — which used to be two more rows above the thread. The
+ * other agents are in the corner of the thumb (`phone-wheel.tsx`).
  */
 
 // Explicit import: the test compilation turns JSX into `React.createElement` (tsconfig `jsx: preserve`).
@@ -18,6 +18,7 @@ import { PhoneAgents } from '@/components/phone-agents';
 import { PhonePanel, phonePanelId } from '@/components/phone-panel';
 import { t } from '@/lib/i18n';
 import { phoneBarHostRef, setPhonePanel, usePhoneBar } from '@/lib/phone-bar';
+import { usePhoneHand } from '@/lib/phone-hand';
 import { cn } from '@/lib/utils';
 
 /** The browser's own answer where it has one: `history.length` also counts what is ahead and other sites. */
@@ -85,6 +86,26 @@ export function PhoneBarRow() {
       </div>
       <div ref={phoneBarHostRef.items} data-phone-items="" className="relative z-10 flex shrink-0 items-center gap-0.5 empty:hidden" />
     </>
+  );
+}
+
+/**
+ * Over the page, where the button of the agents floats while no composer holds
+ * it. Its centre is the one it has in a composer, or a swipe to a column would
+ * make it jump; the visible height, not the window's, keeps it above an
+ * iPhone's keyboard. Painted beside the header, whose bar slides away.
+ */
+export function PhoneCorner() {
+  const hand = usePhoneHand();
+  return (
+    <div
+      ref={phoneBarHostRef.corner}
+      data-phone-corner=""
+      className={cn(
+        'fixed top-[calc(var(--timon-vvt,0px)+var(--timon-vvh,100dvh)-var(--timon-phone-corner-b))] z-[16] -translate-y-full empty:hidden',
+        hand === 'left' ? 'left-[var(--timon-phone-corner-x)]' : 'right-[var(--timon-phone-corner-x)]',
+      )}
+    />
   );
 }
 

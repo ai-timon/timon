@@ -80,6 +80,8 @@ function keepClear(bounds: Bounds): Box[] {
     // The buttons, not their row: it is as wide as the thread.
     ...Array.from(chat.querySelectorAll('[data-message-actions]')).slice(-1).flatMap((row) => Array.from(row.querySelectorAll('button'))),
   ]);
+  // A phone's button of the agents, where it floats beside the message box.
+  nodes.push(...Array.from(document.querySelectorAll('[data-phone-thumb="floating"]')));
   return [{ left: bounds.left, top: 0, width: bounds.width, height: topbar }, ...nodes.map((node) => node.getBoundingClientRect())]
     .filter(({ width, height }) => width > 0 && height > 0);
 }

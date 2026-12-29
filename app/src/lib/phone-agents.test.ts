@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ActiveAgent, ActiveState } from './agent-state';
-import { phoneAgents, stackFaces, tightBar } from './phone-agents';
+import { phoneAgents, WHEEL_RADIUS, wheelAgents, wheelSpots } from './phone-agents';
 
 const live = (name: string, state: ActiveState, attended?: boolean): ActiveAgent => ({ name, state, mission_id: `m-${name}`, at: 0, started_at: 10, pending_count: 0, project: null, attended });
 const configured = Array.from({ length: 145 }, (_, index) => ({ name: `agent-${index}` })).concat(['ash', 'birch', 'cedar', 'elm'].map((name) => ({ name })));
@@ -36,20 +36,21 @@ test('an older daemon does not say who takes part: every running mission counts'
   assert.deepEqual(names({ active: [live('ash', 'thinking'), live('birch', 'done')] }), ['ash']);
 });
 
-test('the stack gives way to the name, down to one face', () => {
-  assert.equal(stackFaces({ room: 0, name: 100, count: 9 }), 3, 'not measured yet');
-  assert.equal(stackFaces({ room: 230, name: 40, count: 9 }), 3);
-  assert.equal(stackFaces({ room: 230, name: 70, count: 9 }), 2);
-  assert.equal(stackFaces({ room: 230, name: 110, count: 9 }), 1);
-  assert.equal(stackFaces({ room: 230, name: 300, count: 9 }), 1);
-  assert.equal(stackFaces({ room: 230, name: 40, count: 2 }), 2);
-  assert.equal(stackFaces({ room: 230, name: 40, count: 0 }), 0);
+test('the wheel holds four agents, which keep their places while it is open', () => {
+  const others = ['ash', 'birch', 'cedar', 'elm', 'fir'].map((name) => live(name, 'idle', true));
+  const wheel = (kept: string[], from = others) => wheelAgents(from, kept).map((agent) => agent.name);
+  assert.deepEqual(wheel([]), ['ash', 'birch', 'cedar', 'elm'], 'closed: the order of the moment');
+  assert.deepEqual(wheel(['fir', 'elm', 'cedar', 'birch']), ['fir', 'elm', 'cedar', 'birch']);
+  assert.deepEqual(wheel(['ash', 'birch', 'cedar', 'elm'], others.slice(1)), ['birch', 'cedar', 'elm', 'fir'], 'a hidden one gives its place');
 });
 
-test('past one face, the bar tightens before the name is cut', () => {
-  assert.equal(tightBar({ room: 0, name: 100, count: 5 }), false, 'not measured yet');
-  assert.equal(tightBar({ room: 214, name: 70, count: 5 }), false);
-  assert.equal(tightBar({ room: 214, name: 100, count: 5 }), true);
-  assert.equal(tightBar({ room: 214, name: 100, count: 0 }), false, 'nobody else: all the room is its own');
-  assert.equal(tightBar({ room: 214, name: 0, count: 5 }), false);
+test('the wheel opens away from the hand, from above its button down to beside it', () => {
+  const right = wheelSpots(5, 'right');
+  assert.equal(right.length, 5);
+  assert.ok(right[0]!.y < -140 && right[4]!.x < -140);
+  for (const [index, spot] of right.entries()) {
+    assert.ok(Math.abs(Math.hypot(spot.x, spot.y) - WHEEL_RADIUS) < 1.5);
+    assert.equal(wheelSpots(5, 'left')[index]!.x + spot.x, 0, 'the other hand mirrors it');
+    if (index) assert.ok(Math.hypot(spot.x - right[index - 1]!.x, spot.y - right[index - 1]!.y) >= 54, 'no two faces touch');
+  }
 });

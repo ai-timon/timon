@@ -1411,6 +1411,35 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
   [data-swipe-area] [data-chat-thread] { overflow-x: hidden; }
 }
 
+/* The button of a phone's agents floats over a page without a message box
+ * (`components/phone-wheel.tsx`): what scrolls under it ends above it, and what
+ * stands in that corner reads these to step aside. `corner-x` and `corner-b`
+ * are the button's distances to the side and to the bottom, where the composer
+ * of the same page holds it, or a swipe would make it jump: the chat page, the
+ * same with islands, the cockpit and its cards. The rooms are its 48 px, that
+ * distance and some air. */
+:root {
+  --timon-phone-corner-x: 13px;
+  --timon-phone-corner-b: calc(11px + max(8px, env(safe-area-inset-bottom, 0px)));
+  --timon-phone-room-b: 0px;
+  --timon-phone-room-l: 0px;
+  --timon-phone-room-r: 0px;
+}
+:root:has([data-island-workspace="stacked"]) { --timon-phone-corner-b: calc(11px + var(--timon-island-gap) + max(8px, env(safe-area-inset-bottom, 0px))); }
+:root:has(main.timon-island-backdrop) {
+  --timon-phone-corner-x: 20px;
+  --timon-phone-corner-b: calc(12px + var(--timon-island-gap) + max(8px, env(safe-area-inset-bottom, 0px)));
+}
+:root[data-phone-float] { --timon-phone-room-b: calc(56px + var(--timon-phone-corner-b)); }
+:root[data-phone-float="left"] { --timon-phone-room-l: calc(56px + var(--timon-phone-corner-x)); }
+:root[data-phone-float="right"] { --timon-phone-room-r: calc(56px + var(--timon-phone-corner-x)); }
+:root[data-phone-float] [data-island-workspace] :is(.overflow-auto, .overflow-y-auto):is(.h-full, .flex-1):not([data-chat-thread])::after {
+  content: '';
+  display: block;
+  flex: none;
+  height: var(--timon-phone-room-b);
+}
+
 @layer base {
   button, input, select, textarea { accent-color: hsl(var(--primary)); }
   :where(button, a, input, textarea, select, [tabindex]):focus-visible {

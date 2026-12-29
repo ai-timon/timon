@@ -215,8 +215,10 @@ export function AppFrame(): React.ReactElement {
       <TopBar />
       {/* The right gutter follows the browser side panel: it is `fixed`, so
           the content has to shift — same opt-in contract as `--timon-nav-w`
-          on the left. */}
-      <main className="timon-island-backdrop flex min-h-0 flex-1 gap-[var(--timon-island-gap)] overflow-hidden pb-[var(--timon-island-gap)] pl-[var(--timon-nav-w)] pr-[var(--timon-island-gap)]">
+          on the left. None on a phone, which has no rail on the left either:
+          a chat's composer keeps the place it has on the chat page
+          (`page-island-host.tsx`). */}
+      <main className="timon-island-backdrop flex min-h-0 flex-1 gap-[var(--timon-island-gap)] overflow-hidden pb-[var(--timon-island-gap)] pl-[var(--timon-nav-w)] md:pr-[var(--timon-island-gap)]">
         {/* The page keeps the column it has always had; the right widget
             rail is a flex sibling, so it steals width from the page only
             once a widget is placed there. The island workspace is that
