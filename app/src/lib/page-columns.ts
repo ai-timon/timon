@@ -54,6 +54,8 @@ export type PageColumns = {
   homes: readonly { zone: string; side: PageSide; share: number; leafId: IslandId; tabId: TabId }[];
   /** The side each column has, painted there or moved away. */
   sides: Readonly<Record<string, PageSide>>;
+  /** Its columns have a side each for good: traded, they are tiles like any other. */
+  fixed?: boolean;
 };
 
 /** What a gesture did, past the tree itself. */
@@ -188,7 +190,7 @@ export function settle(tree: IslandTree, page: PageColumns, moved: string | null
     };
     const left = columnAt(index - 1);
     const right = columnAt(index + 1);
-    swapped = left !== null && right !== null && page.sides[left] === 'right' && page.sides[right] === 'left';
+    swapped = !page.fixed && left !== null && right !== null && page.sides[left] === 'right' && page.sides[right] === 'left';
     const folds = new Map<number, string>();
     if (left !== null && (swapped || page.sides[left] === 'left')) folds.set(index - 1, left);
     if (right !== null && (swapped || page.sides[right] === 'right')) folds.set(index + 1, right);

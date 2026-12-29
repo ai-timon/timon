@@ -55,13 +55,14 @@ export type PageColumnsHost = {
     /** What the page reserves for it, in pixels, while it paints it at home; 0 when it does not. */
     room: number;
   }[];
-  /** The width of the page these are taken from. */
-  width: number;
+  /** The width of the page these are taken from; a function is read when a gesture asks. */
+  width: number | (() => number);
   /** The page put its columns aside (focus mode): the moved ones go back to it, to leave with the others. */
   aside: boolean;
-  swap: () => void;
-  /** A column came home with this room, counted as `columns.room`. */
-  setRoom: (zone: string, room: number) => void;
+  /** Trades the sides of its two columns; absent when each has its own for good. */
+  swap?: () => void;
+  /** A column came home with this room, counted as `columns.room`; absent when their width is fixed. */
+  setRoom?: (zone: string, room: number) => void;
 };
 
 export type PageColumnsApi = {
@@ -109,7 +110,7 @@ export function useHeldColumns(treeRef: { readonly current: IslandTree }) {
   // A page hidden behind one of its own columns measures nothing: it keeps the width it had.
   const lastWidth = useRef(0);
   const hold = useCallback((value: PageColumnsHost | null, from: object) => {
-    if (value && value.width > 0) lastWidth.current = value.width;
+    if (value && typeof value.width === 'number' && value.width > 0) lastWidth.current = value.width;
     if (value) host.current = { from, value: { ...value, width: value.width || lastWidth.current } };
     else if (host.current?.from === from) host.current = null;
     else return;
@@ -129,7 +130,8 @@ export function useHeldColumns(treeRef: { readonly current: IslandTree }) {
   /** The columns as tiles, for the length of a gesture. A column keeps its ids until the tree has taken them. */
   const read = useCallback((gap: number): PageColumns | null => {
     const page = host.current?.value;
-    if (!page || page.width <= 0) return null;
+    const width = typeof page?.width === 'function' ? page.width() : page?.width ?? 0;
+    if (!page || width <= 0) return null;
     const taken = new Set(allLeaves(treeRef.current).flatMap((leaf) => [leaf.id, ...leaf.tabs.map((tab) => tab.id)]));
     const idsOf = (zone: string) => {
       const known = ids.current.get(zone);
@@ -141,8 +143,9 @@ export function useHeldColumns(treeRef: { readonly current: IslandTree }) {
     return {
       tabId: page.tabId,
       homes: page.aside ? [] : page.columns.filter((column) => column.room > 0)
-        .map(({ zone, side, room }) => ({ zone, side, share: room / (page.width + gap), ...idsOf(zone) })),
+        .map(({ zone, side, room }) => ({ zone, side, share: room / (width + gap), ...idsOf(zone) })),
       sides: Object.fromEntries(page.columns.map(({ zone, side }) => [zone, side])),
+      fixed: !page.swap,
     };
   }, [treeRef]);
 

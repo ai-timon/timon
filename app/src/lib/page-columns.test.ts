@@ -88,6 +88,13 @@ test('the two columns trade their sides: the page only swaps them', () => {
   assert.equal(moves!.swapped, true);
 });
 
+test('on a page whose columns have a side each for good, traded they are two tiles', () => {
+  const { tree: next, moves } = drop(tree(page), 'coll', on('colr', 'center'), { ...columns, fixed: true });
+  assert.deepEqual(shape(next), ['right', 'page', 'left']);
+  assert.equal(moves!.swapped, false);
+  assert.equal(columnsAway(next).size, 2);
+});
+
 test('a column trades places with the conversation, each at its own width', () => {
   const { tree: next } = drop(tree(page), 'coll', on('page', 'center'));
   assert.deepEqual(shape(next), ['page', 'left', 'right']);

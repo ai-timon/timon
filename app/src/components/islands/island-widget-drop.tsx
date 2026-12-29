@@ -44,8 +44,8 @@ export type IslandWidgetDropProps = {
   tree: IslandTree;
   /** The tiles the widget may join; `null` while there is only one place (an empty board, a phone). */
   stageOf: (source: IslandDragSource) => IslandStage | null;
-  /** The island that takes the drop while there is only one place. */
-  soloId: string;
+  /** The island of a board that takes the drop while there is only one place; a page is no such place. */
+  soloId: string | null;
   frame: RefObject<HTMLDivElement | null>;
   headerOf: (leafId: string) => number;
   resolve: (content: IslandContent) => ResolvedContent | null;
@@ -113,7 +113,8 @@ function WidgetDrop({ tree, stageOf, soloId, frame, headerOf, resolve, refusalOf
       : rect;
     const inside = e.clientX >= area.left && e.clientY >= area.top && e.clientX <= area.left + area.width && e.clientY <= area.top + area.height;
     const target: IslandDropTarget | null = !inside ? null
-      : stage ? targetAt(stage, e.clientX, e.clientY) : { kind: 'island', islandId: soloId, region: 'center' };
+      : stage ? targetAt(stage, e.clientX, e.clientY)
+        : soloId ? { kind: 'island', islandId: soloId, region: 'center' } : null;
     if (!target) { if (hovered.current) put(null); return; }
     if (hovered.current && sameDropTarget(hovered.current.target, target)) return;
     put({ target, refused: refusalOf(source, target) });
@@ -152,7 +153,7 @@ function WidgetDrop({ tree, stageOf, soloId, frame, headerOf, resolve, refusalOf
       target={hover.target}
       refused={hover.refused}
       onto={tileDropOf(seen, source, hover.target, resolve)}
-      layout={stage?.layout ?? { islands: { [soloId]: solo }, gutters: [] }}
+      layout={stage?.layout ?? { islands: soloId ? { [soloId]: solo } : {}, gutters: [] }}
       box={stage?.box ?? solo}
       headerOf={stage && !stage.alone ? headerOf : NO_BAR}
       leafTitle={leafTitle}

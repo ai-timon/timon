@@ -922,11 +922,11 @@ export function IslandWorkspaceView({
     });
     if (plan.moves && stage) {
       const host = heldHost.current;
-      if (plan.moves.swapped) host?.swap();
+      if (plan.moves.swapped) host?.swap?.();
       const placed = plan.moves.back.length > 0 ? layoutRects(plan.moves.placed, stage.box, stage.box.gap) : null;
       for (const { zone, islandId } of plan.moves.back) {
         const width = placed?.islands[islandId]?.width;
-        if (width) host?.setRoom(zone, width + stage.box.gap);
+        if (width) host?.setRoom?.(zone, width + stage.box.gap);
       }
     }
     setAnnouncement(t(announceKeyOf(target, onto), vars));
@@ -1609,7 +1609,7 @@ export function IslandWorkspaceView({
         <IslandWidgetDrop
           tree={tree}
           stageOf={(source) => stageOf(source, !isBoard)}
-          soloId={focusLeafOf.id}
+          soloId={isBoard ? focusLeafOf.id : null}
           frame={container}
           headerOf={headerOf}
           resolve={resolve}
