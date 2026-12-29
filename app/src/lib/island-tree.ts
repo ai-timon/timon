@@ -24,6 +24,12 @@ export type IslandLeaf = {
   glassScope?: GlassScope;
   /** An empty place only: the island that left it, and comes back to it (`island-slot.ts`). */
   heldFor?: SlotHolder;
+  /**
+   * Never stored: a column still in its page, lent to the tree for the length
+   * of a gesture (`page-columns.ts`). It counts in no limit, being part of its
+   * page.
+   */
+  home?: true;
 };
 /** `folded`: it was folded from there, not taken out as a popup, so showing it again puts it back. */
 export type SlotHolder = { island: IslandId; folded?: true };
@@ -77,6 +83,11 @@ export const HOST_ROUTE = 'host:route';
 
 /** A widget of the catalog as an island: `params.widget` names it. */
 export const WIDGET_CARD_TYPE = '@timon/ui-layout:widget-card';
+
+/** A side column out of its page (`page-columns.ts`): `params.zone` names it. */
+export const PAGE_COLUMN_TYPE = '@timon/ui-layout:page-column';
+export const columnOf = (tab: IslandTab): string | null =>
+  (tab.content.type === PAGE_COLUMN_TYPE && typeof tab.content.params.zone === 'string' ? tab.content.params.zone : null);
 
 /**
  * An empty place, kept in the tree so that its neighbours do not grow into it.
@@ -485,7 +496,7 @@ type Metrics = { islands: number; depth: number; tabsPerIsland: number; tabs: nu
 
 function metrics(tree: IslandTree): Metrics {
   // An empty place costs the screen nothing: leaving one must not be what refuses a gesture.
-  const leaves = allLeaves(tree).filter((leaf) => !isSlotLeaf(leaf));
+  const leaves = allLeaves(tree).filter((leaf) => !isSlotLeaf(leaf) && !leaf.home);
   return {
     islands: leaves.length,
     depth: splitDepth(tree.root),

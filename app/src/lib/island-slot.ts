@@ -27,6 +27,7 @@ import {
   clampFloatRect,
   closeTab,
   collectLeaves,
+  columnOf,
   commit,
   findLeaf,
   floatLeaf,
@@ -79,7 +80,22 @@ const holdsPage = (leaf: IslandLeaf): boolean => leaf.tabs.some((tab) => tab.con
 
 const vacated = (tree: IslandTree, id: IslandId, heldFor?: SlotHolder): IslandNode => replaceNode(tree.root, id, () => slotLeaf(heldFor));
 
-/** The two islands trade places, sizes included: each takes the other's. An empty place is one of them like any other. */
+/** Whether an island is nothing but side columns: narrow by nature. */
+const isColumn = (leaf: IslandLeaf): boolean => leaf.tabs.every((tab) => columnOf(tab) !== null);
+
+/** A column and its neighbour of the same row keep their own widths when they trade places: the page would end up as thin as a column. */
+function widthsKept(node: IslandNode, a: IslandId, b: IslandId): IslandNode {
+  if (node.kind === 'leaf') return node;
+  const i = node.children.findIndex((child) => child.id === a);
+  const j = node.children.findIndex((child) => child.id === b);
+  if (i < 0 || j < 0 || node.dir !== 'row') return { ...node, children: node.children.map((child) => widthsKept(child, a, b)) };
+  return { ...node, ratios: node.ratios.map((ratio, at) => (at === i ? node.ratios[j]! : at === j ? node.ratios[i]! : ratio)) };
+}
+
+/**
+ * The two islands trade places, sizes included: each takes the other's. An
+ * empty place is one of them like any other.
+ */
 export function swapIslands(tree: IslandTree, a: IslandId, b: IslandId): IslandResult {
   const docked = collectLeaves(tree.root);
   const first = docked.find((leaf) => leaf.id === a);
@@ -87,7 +103,8 @@ export function swapIslands(tree: IslandTree, a: IslandId, b: IslandId): IslandR
   if (!first || !second) return { tree, refused: 'unknownTarget' };
   if (a === b) return { tree, refused: null };
   const root = mapLeaves(tree.root, (leaf) => (leaf.id === a ? second : leaf.id === b ? first : leaf));
-  return commit(tree, { ...tree, root, focus: a });
+  const uneven = isColumn(first) !== isColumn(second) && !isSlotLeaf(first) && !isSlotLeaf(second);
+  return commit(tree, { ...tree, root: uneven ? widthsKept(root, a, b) : root, focus: a });
 }
 
 /** A popup into an empty place. It keeps its id. */
@@ -156,12 +173,16 @@ export function closeBesidePage(tree: IslandTree, tabId: TabId): IslandResult {
   const closed = closeTab(tree, tabId);
   if (closed.refused || !source || findLeaf(closed.tree, source.id)) return closed;
   const place = placeHeldFor(closed.tree, source.id);
-  const rest = place ? removeLeaf(closed.tree, place.id).tree : closed.tree;
-  const docked = collectLeaves(rest.root);
+  return { tree: wholeAgain(place ? removeLeaf(closed.tree, place.id).tree : closed.tree), refused: null };
+}
+
+/** The tree without its empty places when nothing else is left beside its page. */
+export function wholeAgain(tree: IslandTree): IslandTree {
+  const docked = collectLeaves(tree.root);
   const [page, ...others] = docked.filter((leaf) => !isSlotLeaf(leaf));
   const alone = docked.length > 1 && page !== undefined && others.length === 0 && page.tabs.length === 1 && holdsPage(page)
-    && !rest.floats?.some((f) => !f.pinned);
-  return alone ? commit(tree, { ...rest, root: page }) : { tree: rest, refused: null };
+    && !tree.floats?.some((f) => !f.pinned);
+  return alone ? normalizeIslandTree({ ...tree, root: page }) : tree;
 }
 
 /** `leafId` keeps `share` of the height it has; an empty place takes the rest, under it. */
