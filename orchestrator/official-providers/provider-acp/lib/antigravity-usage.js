@@ -87,7 +87,8 @@ const LEFTOVER_POLL_MS = 50;
 
 /**
  * A weekly quota moves slowly, and each reading is an `agy` process and a session: one every 15 minutes
- * at most keeps the probe's footprint close to a person's use. A person's ↻ still reads at once.
+ * at most keeps the probe's footprint close to a person's use. A person's ↻ still reads at once, and a
+ * reading older than a limit the account hit since is read again (`notBefore`).
  */
 const CACHE_TTL_MS = 15 * 60_000;
 /** A failure is asked again sooner, but never at the gauge's polling rate. */
@@ -957,13 +958,17 @@ export function createAntigravityUsage(opts) {
    * floor) skips the cache, a cached failure included; it never starts a second process while one runs.
    * A server that could not be stopped holds the failure until that ↻.
    *
+   * `notBefore` (the daemon re-checking an account that hit its limit then) only drops a reading taken
+   * earlier: a cached failure still answers, the held one included.
+   *
    * @param {ProbeProfile} profile
-   * @param {{ force?: boolean; now?: number }} [options]
+   * @param {{ force?: boolean; notBefore?: number; now?: number }} [options]
    * @returns {Promise<AccountUsage>}
    */
   async function getUsage(profile, options = {}) {
     const now = options.now ?? Date.now();
-    if (options.force !== true && cache) {
+    const outdated = cache?.usage !== undefined && options.notBefore !== undefined && cache.at < options.notBefore;
+    if (options.force !== true && cache && !outdated) {
       const ttl = cache.usage ? CACHE_TTL_MS : isUsageNotSignedInError(cache.error) ? SIGNED_OUT_TTL_MS : ERROR_TTL_MS;
       // A server left behind: each new reading could leave one more, so only the person decides when to retry.
       if (cache.held || now - cache.at < ttl) {
@@ -972,10 +977,12 @@ export function createAntigravityUsage(opts) {
       }
     }
     if (inFlight) return inFlight;
+    // A reading is dated from its start: a limit hit while agy was answering is newer than what it said.
+    const startedAt = Date.now();
     const request = (async () => {
       try {
         const usage = await probeOnce(profile);
-        cache = { at: Date.now(), usage };
+        cache = { at: startedAt, usage };
         return usage;
       } catch (error) {
         const err = error instanceof Error ? error : new Error('Antigravity quota unavailable');

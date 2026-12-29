@@ -404,6 +404,100 @@ test('redirectIfStillDry: an exclusion the probe disproves redirects nowhere', a
   dbApi.clearBackendCooldown('codex');
 });
 
+// The real probe path, over a provider whose cache outlives the interval (antigravity: 15 min).
+{
+  const { getDialect } = await import('./backends/registry.js');
+  const { getBackendUsage, resetForcedUsageProbes } = await import('./usage.js');
+  type Ask = { force?: boolean; notBefore?: number } | undefined;
+
+  /** Codex answering `cached`, read `ageMs` ago, unless a newer reading is asked for: then `fresh`
+   *  (null: the probe holds a failure). */
+  async function withCachedReading(
+    { cached, ageMs, fresh }: { cached: number; ageMs: number; fresh: number | null },
+    body: (asked: Ask[]) => Promise<void>,
+  ): Promise<void> {
+    const dialect = getDialect('codex') as { accountUsage?: unknown };
+    const original = dialect.accountUsage;
+    const asked: Ask[] = [];
+    const readAt = Date.now() - ageMs;
+    const usage = (utilization: number) => ({
+      windows: { weekly: { utilization, resets_at: new Date(Date.now() + 24 * HOUR).toISOString(), group: 'gpt' } },
+      extra: null,
+      modelGroups: { 'gpt-5.6-sol': 'gpt' },
+    });
+    dialect.accountUsage = async (_profile: unknown, options: Ask) => {
+      asked.push(options);
+      if (!options?.force && (options?.notBefore ?? 0) <= readAt) return usage(cached);
+      if (fresh === null) throw new Error('held until a person retries');
+      return usage(fresh);
+    };
+    setUsageProbeForTest(null);
+    resetForcedUsageProbes();
+    try {
+      await body(asked);
+    } finally {
+      dialect.accountUsage = original;
+      resetForcedUsageProbes();
+      setUsageProbeForTest(null);
+      forgetQuotaGroups();
+      dbApi.clearBackendCooldown('codex');
+      dbApi.clearBackendGroupCooldowns('codex');
+    }
+  }
+
+  test('a cached reading older than the failure does not lift the exclusion', async () => {
+    await withCachedReading({ cached: 60, ageMs: 10 * 60_000, fresh: 100 }, async (asked) => {
+      sideline('codex', STALE);
+      const notedAt = dbApi.getBackendCooldown('codex')!.noted_at;
+      assert.equal(await backendStillDry('codex', { claimTrial: true }), true);
+      assert.equal(dbApi.getBackendCooldown('codex')?.quota_window, 'weekly', 'the new reading confirms it');
+      assert.deepEqual(asked, [undefined, { notBefore: notedAt }], 'never as a person\'s ↻');
+    });
+  });
+
+  test('a cached reading older than the failure does not lift a quota group either, sweep included', async () => {
+    await withCachedReading({ cached: 60, ageMs: 10 * 60_000, fresh: 100 }, async () => {
+      sidelineGroup('codex', 'gpt', STALE);
+      await sweepQuotaCooldowns();
+      assert.equal(dbApi.getBackendGroupCooldown('codex', 'gpt')?.exact, 1);
+    });
+  });
+
+  test('a new reading that shows quota left lifts the exclusion', async () => {
+    await withCachedReading({ cached: 60, ageMs: 10 * 60_000, fresh: 5 }, async () => {
+      sideline('codex', STALE);
+      assert.equal(await backendStillDry('codex', { claimTrial: true }), false);
+      assert.equal(dbApi.getBackendCooldown('codex'), undefined);
+    });
+  });
+
+  test('a cached reading taken since the failure lifts the exclusion on its own', async () => {
+    await withCachedReading({ cached: 60, ageMs: 30_000, fresh: 100 }, async () => {
+      sideline('codex', STALE);
+      assert.equal(await backendStillDry('codex', { claimTrial: true }), false);
+      assert.equal(dbApi.getBackendCooldown('codex'), undefined);
+    });
+  });
+
+  test('a cached reading that is already full asks for no new one', async () => {
+    await withCachedReading({ cached: 100, ageMs: 10 * 60_000, fresh: 5 }, async (asked) => {
+      sideline('codex', STALE);
+      assert.equal(await backendStillDry('codex', { claimTrial: true }), true);
+      assert.deepEqual(asked, [undefined]);
+    });
+  });
+
+  test('a probe that holds a failure lifts nothing, and leaves a person\'s ↻ its turn', async () => {
+    await withCachedReading({ cached: 60, ageMs: 10 * 60_000, fresh: null }, async (asked) => {
+      sideline('codex', STALE);
+      await sweepQuotaCooldowns();
+      assert.ok(dbApi.getBackendCooldown('codex'), 'the old reading did not stand in for the answer');
+      await assert.rejects(getBackendUsage('codex', { force: true }));
+      assert.deepEqual(asked.at(-1), { force: true }, 'the re-check did not start the floor of the ↻');
+    });
+  });
+}
+
 // TIM-0122 — an account nobody spawns on is re-tested by the background sweep.
 {
   const { createBackendAccount, accountInstance, getBackendAccount } = await import('./backends/accounts.js');

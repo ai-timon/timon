@@ -4425,7 +4425,8 @@
       "since": 14,
       "signature": "UsageProbeOptions",
       "members": {
-        "force?": "boolean | undefined"
+        "force?": "boolean | undefined",
+        "notBefore?": "number | undefined"
       }
     },
     "NestedSandboxDeclaration": {
