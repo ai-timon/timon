@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import type { Request, Response, Router } from 'express';
 import type { AgentScope, ComputerActor, ComputerCommand, PreparedAction } from '../../../orchestrator/src/system-api/computer.js';
-import { computerActionDecision } from './action-rules.js';
+import { computerActionDecision, deniedForWantOfRule } from './action-rules.js';
 import { registerComputerHostRoutes } from './hosts-routes.js';
 import { timon } from './timon.js';
 
@@ -381,6 +381,12 @@ export function registerComputerRoutes(app: Router, deps: { call?: ComputerCall 
         : call(verb, body, actor, { ...(scope ? { ...scope, ...(agent ? { agent } : {}) } : {}), ...timon.computer.commandTimeout(command) });
       try {
         const decision = actor === 'agent' ? computerActionDecision(command, args, timon.computer.actionRules()) : 'allow';
+        // Only the desktop knows which window a gesture lands in: it carries this one out in Timon's own windows and
+        // refuses it anywhere else. Never for a shared computer, whose Timon has a level of its own.
+        if (decision === 'deny' && !machine && timon.computer.timonAccess() !== 'off' && deniedForWantOfRule(command, args, timon.computer.actionRules())) {
+          res.json({ ok: true, result: answered(await dispatch('timon_action', { command, args })) });
+          return;
+        }
         if (decision === 'deny') refuse(timon.kit.apiError('computer_action_denied', 'The computer-use rules refused this action.'), 403);
         if (decision === 'confirm') {
           if (!ctx) refuse(timon.kit.apiError('computer_action_confirmation_required', 'This action requires confirmation from a person watching the conversation.'), 403);

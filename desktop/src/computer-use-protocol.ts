@@ -100,14 +100,22 @@ const NAMES = new Set(['status', 'screenshot', 'cursor_position', 'move', 'click
 
 export type ComputerRequest = ComputerCommand
   | { command: 'prepare_action'; action: ComputerCommand }
-  | { command: 'confirmed_action'; action: ComputerCommand; approval: string };
+  | { command: 'confirmed_action'; action: ComputerCommand; approval: string }
+  /** An action no rule allows, except in Timon's own windows when the person opened them: refused on any other window. */
+  | { command: 'timon_action'; action: ComputerCommand };
 
 // Separate IPC verbs keep an older desktop from treating an approved action as unguarded input.
 const CONFIRMABLE = new Set(['move', 'click', 'double_click', 'drag', 'scroll', 'type', 'key', 'a11y_action', 'focus_window', 'open_app']);
+/** The gestures the daemon's default rules refuse because it cannot tell what they land on. */
+const TIMON_GESTURES = new Set(['click', 'double_click', 'drag', 'a11y_action']);
 export function parseComputerRequest(name: unknown, rawArgs: unknown): ComputerRequest {
-  if (name !== 'prepare_action' && name !== 'confirmed_action') return parseComputerCommand(name, rawArgs);
+  if (name !== 'prepare_action' && name !== 'confirmed_action' && name !== 'timon_action') return parseComputerCommand(name, rawArgs);
   if (!rawArgs || typeof rawArgs !== 'object' || Array.isArray(rawArgs)) throw new ComputerCommandError('Invalid confirmation arguments.');
   const { command, args, approval } = rawArgs as Record<string, unknown>;
+  if (name === 'timon_action') {
+    if (typeof command !== 'string' || !TIMON_GESTURES.has(command)) throw new ComputerCommandError('This command is not a gesture for Timon\'s windows.');
+    return { command: name, action: parseComputerCommand(command, args) };
+  }
   if (typeof command !== 'string' || !CONFIRMABLE.has(command)) throw new ComputerCommandError('This command cannot be confirmed.');
   const action = parseComputerCommand(command, args);
   if (name === 'prepare_action') return { command: name, action };

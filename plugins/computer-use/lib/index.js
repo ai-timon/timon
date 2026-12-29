@@ -63,10 +63,17 @@ function shortcutOf(raw) {
   const ordered = [...new Set(modifiers)].sort();
   return { name: [...ordered, key].join("+"), key, modifiers: ordered };
 }
+function ruleFor(command, args, rules, shortcut) {
+  return rules.find((r) => r.command === command && (r.action === void 0 || r.action === args.action) && (r.shortcut === void 0 || shortcutOf(r.shortcut)?.name === shortcut));
+}
+var GESTURES = /* @__PURE__ */ new Set(["click", "double_click", "drag", "a11y_action"]);
+function deniedForWantOfRule(command, args, rules) {
+  return GESTURES.has(command) && !ruleFor(command, args, rules, void 0) && computerActionDecision(command, args, rules) === "deny";
+}
 function computerActionDecision(command, args, rules) {
   const shortcut = command === "key" ? shortcutOf(args.keys) : null;
   if (command === "key" && (!shortcut || rules.some((r) => r.shortcut !== void 0 && !shortcutOf(r.shortcut)))) return "deny";
-  const rule = rules.find((r) => r.command === command && (r.action === void 0 || r.action === args.action) && (r.shortcut === void 0 || shortcutOf(r.shortcut)?.name === shortcut?.name));
+  const rule = ruleFor(command, args, rules, shortcut?.name);
   if (rule) return rule.decision;
   if (!shortcut) {
     if (command === "minimize_timon") return "confirm";
@@ -488,6 +495,10 @@ function registerComputerRoutes(app, deps = {}) {
       const dispatch = (verb, body) => machine && ctx ? callHost(machine, machineName ?? timon.computer.machineDisplayName(machine), verb, body, ctx, scope ?? { allowedApps: [], mode: "foreground" }) : call(verb, body, actor, { ...scope ? { ...scope, ...agent ? { agent } : {} } : {}, ...timon.computer.commandTimeout(command) });
       try {
         const decision = actor === "agent" ? computerActionDecision(command, args, timon.computer.actionRules()) : "allow";
+        if (decision === "deny" && !machine && timon.computer.timonAccess() !== "off" && deniedForWantOfRule(command, args, timon.computer.actionRules())) {
+          res.json({ ok: true, result: answered(await dispatch("timon_action", { command, args })) });
+          return;
+        }
         if (decision === "deny") refuse(timon.kit.apiError("computer_action_denied", "The computer-use rules refused this action."), 403);
         if (decision === "confirm") {
           if (!ctx) refuse(timon.kit.apiError("computer_action_confirmation_required", "This action requires confirmation from a person watching the conversation."), 403);

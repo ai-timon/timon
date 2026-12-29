@@ -72,6 +72,11 @@ function actionTargetChanged(): ComputerCommandError {
   return new ComputerCommandError('The target of the confirmed action changed or the approval expired. Inspect the window and request a new confirmation.', 409, 'computer_action_target_changed');
 }
 
+/** The daemon's own refusal, given here because only the desktop knows which window the gesture lands in. */
+function outsideTimon(): ComputerCommandError {
+  return new ComputerCommandError('The computer-use rules refused this action.', 403, 'computer_action_denied');
+}
+
 /** The width, in pixels, of the capture the conversation's card keeps. */
 const THUMBNAIL_WIDTH = 640;
 
@@ -229,6 +234,8 @@ interface Lane {
   timon: { windowId: string; frame: (ImageSize & { page: ImageSize }) | null } | null;
   /** Scoped to the command the lane runs: the read-only pass of a confirmation, or the approval being carried out. */
   confirmation: 'prepare' | PreparedAction | null;
+  /** The running command (`timon_action`) may only land in a window of this app: `confirmTarget` refuses any other. */
+  timonOnly: boolean;
   /** The locks the running command holds, let go when it ends. */
   lease: ComputerLease;
   /** `stops` when the running command was sent (-1 if it was sent while stopped): a stop since refuses it, even after a resume. */
@@ -666,7 +673,7 @@ export class ComputerUseService {
     if (!lane) {
       lane = {
         key, agent: actor === 'agent' ? agent : undefined, drawing: actor === 'agent', tail: Promise.resolve(), frame: null,
-        capturedWindow: null, timon: null, confirmation: null, lease: new ComputerLease(this.locks), sentAt: 0,
+        capturedWindow: null, timon: null, confirmation: null, timonOnly: false, lease: new ComputerLease(this.locks), sentAt: 0,
       };
       this.lanes.set(key, lane);
     }
@@ -701,14 +708,21 @@ export class ComputerUseService {
         if (command.command === 'prepare_action' || command.command === 'confirmed_action') {
           return await this.confirmedDispatch(lane, actor, command, { apps, everything, timon });
         }
+        if (command.command === 'timon_action') {
+          if (actor !== 'agent') throw new ComputerCommandError('Only an agent\'s action is limited to Timon.', 403, 'forbidden');
+          // The daemon asks only when the person opened Timon; a level turned off since closes it here as well.
+          if (timon === 'off') throw outsideTimon();
+          lane.timonOnly = true;
+          return await this.dispatch(lane, actor, command.action, { apps, everything, timon });
+        }
         return await this.dispatch(lane, actor, command, { apps, everything, timon });
-      } finally { lane.lease.drop(); }
+      } finally { lane.timonOnly = false; lane.lease.drop(); }
     });
     lane.tail = run.catch(() => undefined);
     return run;
   }
 
-  private async confirmedDispatch(lane: Lane, actor: ComputerActor, request: Exclude<ComputerRequest, ComputerCommand>, access: AppAccess): Promise<unknown> {
+  private async confirmedDispatch(lane: Lane, actor: ComputerActor, request: Extract<ComputerRequest, { command: 'prepare_action' | 'confirmed_action' }>, access: AppAccess): Promise<unknown> {
     if (actor !== 'agent') throw new ComputerCommandError('Only agent actions use confirmation.', 403, 'forbidden');
     const digest = createHash('sha256').update(JSON.stringify(request.action)).digest('hex');
     if (request.command === 'prepare_action') {
@@ -740,7 +754,21 @@ export class ComputerUseService {
     }
   }
 
+  /**
+   * Under `timon_action`, any window this app did not draw is refused. Told by the owning process only: a title is
+   * whatever another application writes, and here it would open the gesture instead of closing it.
+   */
+  private refuseOutsideTimon(lane: Lane, pid: number | undefined): void {
+    if (!lane.timonOnly) return;
+    let own: readonly number[] = [];
+    try { own = this.deps.ownPids?.() ?? []; } catch { /* unreadable: nothing is known to be ours, so it is refused */ }
+    if (!isOwnProcess(pid, own)) throw outsideTimon();
+  }
+
+  /** The last check before any action, on the window it lands in. */
   private confirmTarget(lane: Lane, target: ActionTarget, observations: PreparedAction['observations'] = []): void {
+    // The `timon` engine only knows this app's own pages.
+    if (target.engine !== 'timon') this.refuseOutsideTimon(lane, target.window?.pid);
     const approved = lane.confirmation;
     if (!approved) return;
     if (this.stopped || (target.window && (!target.window.id || !target.window.pid))) throw actionTargetChanged();
@@ -1634,7 +1662,7 @@ export class ComputerUseService {
       default: throw new ComputerCommandError('Unknown computer command.', 404, 'unknown_command');
     }
     if (actor === 'agent') await this.refuseTimonUnder(lane, platform, display, action, access);
-    if (lane.confirmation) await this.confirmNativeInput(lane, platform, display, action, access);
+    if (lane.confirmation || lane.timonOnly) await this.confirmNativeInput(lane, platform, display, action, access);
     const motion = lane.confirmation ? undefined : this.motion(display);
     // The ghost pointer glides alongside the real one, from the same place and for the same time.
     this.drawAction(lane, action, motion);
@@ -2226,6 +2254,8 @@ export class ComputerUseService {
     if (state.lane.confirmation && state.frame && state.frame.pid !== win.pid) throw actionTargetChanged();
     const entry = cuaEntry(win, scan.apps, scan.front?.id === win.id);
     this.refuseCuaTimon(entry, access);
+    // Before `cuaPlace`, which may move the window: a refused gesture leaves the other application as it was.
+    this.refuseOutsideTimon(state.lane, win.pid);
     const mode = this.requireDrivable(entry.identity, access, 'The application of that window');
     // Agents take turns in one window. Under X11 an application in the Foreground mode takes real events, which
     // land wherever the person's pointer and focus are: one agent at a time there, whatever the window.

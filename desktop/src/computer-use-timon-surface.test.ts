@@ -244,6 +244,24 @@ test('protected: an approval holds for the capture it was asked on', async () =>
   await assert.rejects(run('prepare_action', { command: 'click', args: { x: 900, y: 100 } }), PROTECTED, 'nobody is asked to approve what would be refused');
 });
 
+test('a gesture limited to Timon lands in Timon only, and only while it is open to agents', async () => {
+  const press = (id: string) => ({ command: 'a11y_action', args: { id: elementId(id, '0'), action: 'press' } });
+  const full = machine('full', [TIMON, { app: 'TextEdit', mode: 'foreground' }]);
+  assert.deepEqual(await full.run('timon_action', press(full.windowId)), { ok: true });
+  await assert.rejects(full.run('timon_action', press('10:1')), { code: 'computer_action_denied' }, 'another application');
+  await assert.rejects(full.run('timon_action', press(full.windowId), 'off'), { code: 'computer_action_denied' });
+  // The title says Timon, the process does not: a page anyone can name so.
+  const browser = machine('full', [{ app: 'Google Chrome', mode: 'foreground' }], 'browser');
+  await assert.rejects(browser.run('timon_action', press(browser.windowId)), { code: 'computer_action_denied' });
+
+  const guarded = machine('protected');
+  await guarded.run('screenshot');
+  await guarded.run('timon_action', { command: 'click', args: { x: 100, y: 100 } });
+  assert.equal(guarded.sent.filter((event) => event.type === 'mouseDown').length, 1);
+  await assert.rejects(guarded.run('timon_action', { command: 'click', args: { x: 900, y: 100 } }), PROTECTED, 'a reserved region stays reserved');
+  assert.throws(() => parseComputerRequest('timon_action', { command: 'key', args: { keys: 'Enter' } }), 'keys keep their own rules');
+});
+
 test('full: Timon is an application like another, and still one the agent must be allowed', async () => {
   const { run, inputs, asked } = machine('full');
   await run('screenshot');
