@@ -4,6 +4,7 @@ import { collectLeaves, defaultIslandTree, insertAt, layoutRects, type IslandCon
 import {
   arrowDirection,
   cycleIsland,
+  dropOfMove,
   initialMoveTarget,
   islandInDirection,
   isIslandFocusKey,
@@ -39,7 +40,11 @@ test('arrows pick the island on that side, the one straight ahead first', () => 
 });
 
 test('Tab walks the places of an island, both ways, wrapping', () => {
-  assert.equal(nextRegion('center'), 'right');
+  assert.equal(nextRegion('center'), 'stack');
+  assert.equal(nextRegion('stack'), 'right');
+  const { tree, a } = threeIslands();
+  assert.deepEqual(dropOfMove(tree, { islandId: a, region: 'stack' }), { kind: 'island', islandId: a, region: 'center', index: 1 }, 'after the tabs already there');
+  assert.deepEqual(dropOfMove(tree, { islandId: a, region: 'left' }), { kind: 'island', islandId: a, region: 'left' });
   assert.equal(nextRegion('top'), 'center');
   assert.equal(nextRegion('center', true), 'top');
   assert.equal(arrowDirection('ArrowUp'), 'up');

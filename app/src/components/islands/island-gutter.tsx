@@ -18,6 +18,8 @@ const KEY_STEP = 0.02;
 const KEY_STEP_LARGE = 0.1;
 /** Under it a press is not a drag yet: the magnet would move the edge on a mere click. */
 const DRAG_START_PX = 3;
+/** Held, the other side of a page of three columns moves in mirror. */
+const mirrors = (e: { ctrlKey: boolean; metaKey: boolean }): boolean => e.ctrlKey || e.metaKey;
 /** How far around a crossing the pointer takes it: the gap alone is too small to aim at. */
 const CROSSING_REACH_PX = 5;
 
@@ -34,7 +36,7 @@ const ARROWS: Record<string, { dir: Dir; sign: 1 | -1 } | undefined> = {
  * gesture keeps to that axis.
  */
 function useLineDrag(dir: Dir | null, grab: (dir: Dir) => LineGrab | null, apply: Apply, onHold?: (held: boolean) => void) {
-  const drag = useRef<{ x: number; y: number; taken: { dir: Dir; line: LineGrab } | null; px: number | null } | null>(null);
+  const drag = useRef<{ x: number; y: number; taken: { dir: Dir; line: LineGrab } | null; op: ReturnType<LineGrab['op']> | null } | null>(null);
   const [moving, setMoving] = useState<Dir | null>(null);
   const [pressed, setPressed] = useState(false);
 
@@ -46,7 +48,7 @@ function useLineDrag(dir: Dir | null, grab: (dir: Dir) => LineGrab | null, apply
     setPressed(false);
     onHold?.(false);
     // One write per gesture, at release.
-    if (d.taken && d.px !== null) apply(d.taken.line.op(d.px), true, true);
+    if (d.op) apply(d.op, true, true);
   };
   return {
     moving,
@@ -56,7 +58,7 @@ function useLineDrag(dir: Dir | null, grab: (dir: Dir) => LineGrab | null, apply
         if (e.button !== 0) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        drag.current = { x: e.clientX, y: e.clientY, taken: null, px: null };
+        drag.current = { x: e.clientX, y: e.clientY, taken: null, op: null };
         setPressed(true);
         onHold?.(true);
       },
@@ -73,8 +75,15 @@ function useLineDrag(dir: Dir | null, grab: (dir: Dir) => LineGrab | null, apply
           d.taken = { dir: axis, line };
           setMoving(axis);
         }
-        const px = d.taken.line.hold(d.taken.dir === 'row' ? dx : dy, ignoresMagnet(e));
-        if (!apply(d.taken.line.op(px), false).refused) d.px = px;
+        const px = d.taken.dir === 'row' ? dx : dy;
+        const { line } = d.taken;
+        // A grid already turned by this gesture may have no mirror left: the boundary then moves alone.
+        for (const way of mirrors(e) && line.mirror ? [line.mirror, line] : [line]) {
+          const op = way.op(way.hold(px, ignoresMagnet(e)));
+          if (apply(op, false).refused) continue;
+          d.op = op;
+          break;
+        }
       },
       onPointerUp: end,
       onPointerCancel: end,
@@ -83,8 +92,9 @@ function useLineDrag(dir: Dir | null, grab: (dir: Dir) => LineGrab | null, apply
 }
 
 /** One keyboard step of a line, freely: the magnet would swallow a small one. */
-function step(line: LineGrab | null, share: number, apply: Apply): void {
-  if (line) apply(line.op(line.hold(share * line.whole, true)));
+function step(line: LineGrab | null, share: number, apply: Apply, mirror = false): void {
+  const way = mirror ? line?.mirror ?? line : line;
+  if (line && way) apply(way.op(way.hold(share * line.whole, true)));
 }
 
 /**
@@ -93,7 +103,8 @@ function step(line: LineGrab | null, share: number, apply: Apply): void {
  * pointer or while dragging, a centred grip and a primary line that dissolves
  * at both ends — never a permanent line (rule 16) — as long as what will move.
  * It sticks to the known shares and to the other tiles' boundaries
- * (`lib/island-snap.ts`); Alt or Shift drags it freely.
+ * (`lib/island-snap.ts`); Alt or Shift drags it freely. On a page of exactly
+ * three columns, Ctrl (⌘ on a Mac) moves the other side in mirror.
  */
 export function IslandGutter({ handle, tree, stage, apply, others, onHold }: {
   handle: BoundaryHandle;
@@ -118,7 +129,7 @@ export function IslandGutter({ handle, tree, stage, apply, others, onHold }: {
     else if (e.key === 'End') share = 1;
     if (share === null) return;
     e.preventDefault();
-    step(grab(), share, apply);
+    step(grab(), share, apply, mirrors(e));
   };
   return (
     <>

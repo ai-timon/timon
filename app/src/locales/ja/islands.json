@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "ウィジェット"
     },
+    "pageColumn": {
+      "title": "列",
+      "home": "ページの横に戻す",
+      "absent": "この列は、ここで開いていないページのものです。閉じるか、横にそのページを開いてください。"
+    },
     "widgetCard": {
       "title": "ウィジェット",
       "missing": "ウィジェット {widget} はここでは利用できません。"
@@ -76,6 +81,7 @@
       "top": "{target} の上に重ねる",
       "bottom": "{target} の下に重ねる",
       "center": "{target} にタブを追加",
+      "stack": "{target} と重ねる",
       "swap": "{target} と入れ替え",
       "slot": "ここに配置",
       "root": {

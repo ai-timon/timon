@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import { useDroppable } from '@dnd-kit/core';
@@ -52,6 +53,7 @@ import {
   pairedWidths,
   SECOND_COLUMN_WIDTH,
   showsDrawers,
+  EDGE,
   type ChatColumns,
   type ColumnSide,
   type SideRequest,
@@ -729,7 +731,11 @@ export type ShownSide = {
  */
 export function useChatRailsLayout(
   columns: ChatColumns,
-  { compact = false }: { compact?: boolean } = {},
+  { compact = false, away = NONE_AWAY }: {
+    compact?: boolean;
+    /** Columns an island of the view shows: they take nothing here. */
+    away?: ReadonlySet<string>;
+  } = {},
 ): {
   left: ShownSide;
   right: ShownSide;
@@ -743,13 +749,15 @@ export function useChatRailsLayout(
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [available, setAvailable] = useState(0);
   const [drawer, setDrawer] = useState(false);
+  // The room asked for is that of two columns: each one out of the chat asks for its own less.
+  const lent = columns.ordre.filter((zone) => away.has(zone)).length * (SECOND_COLUMN_WIDTH + EDGE);
   useLayoutEffect(() => {
     if (!element) return;
     const read = () => {
       const nav = Number.parseFloat(getComputedStyle(element).getPropertyValue('--timon-nav-w')) || 0;
       const width = element.getBoundingClientRect().width;
       setAvailable(Math.max(0, width - nav));
-      setDrawer(showsDrawers(width));
+      setDrawer(showsDrawers(width > 0 ? width + lent : width));
     };
     read();
     if (typeof ResizeObserver === 'undefined') return;
@@ -760,7 +768,7 @@ export function useChatRailsLayout(
     const rootObserver = new MutationObserver(read);
     rootObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     return () => { observer.disconnect(); rootObserver.disconnect(); };
-  }, [element]);
+  }, [element, lent]);
 
   const ui = dragging !== null || editing;
   const isOccupied = useCallback((zone: string) => widgetsOf(zone).length > 0, [widgetsOf]);
@@ -769,9 +777,9 @@ export function useChatRailsLayout(
     const sides = (['left', 'right'] as const).map((side) => {
       const column = zoneOfSide(columns, side) ?? (side === 'left' ? CHAT_LEFT_ZONE : CHAT_RIGHT_ZONE);
       const tabs = tabsOf(columns, column);
-      const occupied = tabs.some(isOccupied);
+      const occupied = !away.has(column) && tabs.some(isOccupied);
       // Collapsing is the wide screen's gesture: a panel is closed already.
-      const visible = !compact && (drawer || !isCollapsed(columns, column)) && (occupied || ui);
+      const visible = !compact && !away.has(column) && (drawer || !isCollapsed(columns, column)) && (occupied || ui);
       const second = secondOf(columns, column);
       const withoutSecond = second ? tabs.filter((z) => z !== second) : tabs;
       const request: SideRequest | null = visible
@@ -855,20 +863,22 @@ export function useChatRailsLayout(
       };
     };
     return { left: layoutSide(g, plan.left), right: layoutSide(d, plan.right), drawer, available, measure: setElement };
-  }, [columns, compact, ui, isOccupied, available, drawer]);
+  }, [columns, compact, away, ui, isOccupied, available, drawer]);
 }
+
+const NONE_AWAY: ReadonlySet<string> = new Set();
 
 /** What a column needs to be resized: its width and where it may go. */
 export type RailResize = {
   width: number;
   max: number;
   /**
-   * The column on the other side, resized by the same amount so the screen
-   * stays symmetrical. Absent = nothing to mirror. Ctrl (⌘ on a Mac) held
-   * during the gesture resizes this column alone.
+   * The column on the other side, on a page of exactly three columns: Ctrl (⌘
+   * on a Mac) held during the gesture resizes it by the same amount, the
+   * thread absorbing both. Absent = nothing to mirror.
    */
   twin?: { width: number; max: number };
-  /** `persist: false` while dragging. `jumelle`: the mirror's new width, `null` when not mirrored. */
+  /** `persist: false` while dragging. `twin`: the other column's width, `null` when the gesture leaves it alone. */
   onChange: (width: number, persist: boolean, twin: number | null) => void;
   onReset: () => void;
 };
@@ -879,8 +889,8 @@ export type RailResize = {
  * A thin vertical line shows on hover, focus and drag — no rule drawn at rest
  * (AGENTS.md rule 16). Drag with mouse, pen or finger (pointer capture), arrows
  * from the keyboard (Shift for larger steps), Home / End for the bounds,
- * double-click for the default width. The column on the other side follows
- * (`jumelle`) unless Ctrl / ⌘ is held.
+ * double-click for the default width. The column on the other side stays as it
+ * is, unless Ctrl / ⌘ is held: it then moves in mirror (`twin`).
  */
 function WidthHandle({
   side,
@@ -893,22 +903,31 @@ function WidthHandle({
 }) {
   const { width, max, twin, onChange, onReset } = resize;
   const min = Math.min(WIDTH_MIN, max);
-  const clamp = useCallback((v: number) => Math.round(Math.max(min, Math.min(max, v))), [min, max]);
   // The edge follows the pointer: on the left the column grows to the right,
   // on the right it grows to the left.
   const direction = side === 'left' ? 1 : -1;
-  const drag = useRef<{ pointerId: number; x: number; width: number; twin: { width: number; max: number } | null; moved: boolean } | null>(null);
+  // `max` as it was at the start: it counts the room left, which the mirror
+  // takes from too.
+  type Start = { width: number; max: number; twin: { width: number; max: number } | null; paired: boolean };
+  const drag = useRef<Start & { pointerId: number; x: number; moved: boolean } | null>(null);
   const frame = useRef<number | null>(null);
   const [active, setActive] = useState(false);
   useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
 
-  /** Where the gesture lands: this column, and its mirror unless `seul`. */
-  const aim = (start: number, twin: { width: number; max: number } | null, wanted: number, alone: boolean): [number, number | null] => {
-    if (!twin || alone) return [clamp(wanted), null];
-    const r = pairedWidths(start, wanted, max, twin);
-    return [r.width, r.twin];
+  /** Where the gesture lands: this column, and the other one when `mirror`. */
+  const aim = (start: Start, wanted: number, mirror: boolean): [number, number | null] => {
+    if (start.twin && mirror) {
+      start.paired = true;
+      const r = pairedWidths(start.width, wanted, start.max, start.twin);
+      return [r.width, r.twin];
+    }
+    // The key let go on the way: the other column goes back where it was.
+    return [
+      Math.round(Math.max(Math.min(WIDTH_MIN, start.max), Math.min(start.max, wanted))),
+      start.twin && start.paired ? start.twin.width : null,
+    ];
   };
-  const follow = (x: number, alone: boolean) => {
+  const follow = (x: number, mirror: boolean) => {
     const start = drag.current;
     if (!start) return;
     start.moved = true;
@@ -917,19 +936,17 @@ function WidthHandle({
     if (frame.current !== null) cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
       frame.current = null;
-      const [w, j] = aim(start.width, start.twin, start.width + direction * (x - start.x), alone);
+      const [w, j] = aim(start, start.width + direction * (x - start.x), mirror);
       onChange(w, false, j);
     });
   };
-  const finish = (x: number | null, alone: boolean) => {
+  const finish = (x: number | null, mirror: boolean) => {
     const start = drag.current;
     drag.current = null;
     setActive(false);
     if (frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; }
     if (!start) return;
-    const [w, j] = x === null
-      ? [start.width, start.twin ? start.twin.width : null]
-      : aim(start.width, start.twin, start.width + direction * (x - start.x), alone);
+    const [w, j] = aim(start, x === null ? start.width : start.width + direction * (x - start.x), x !== null && mirror);
     // A click, or the first half of a double-click, moved nothing: no write.
     if (start.moved || w !== start.width) onChange(w, true, j);
   };
@@ -955,7 +972,7 @@ function WidthHandle({
         if (e.button !== 0) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        drag.current = { pointerId: e.pointerId, x: e.clientX, width, twin: twin ?? null, moved: false };
+        drag.current = { pointerId: e.pointerId, x: e.clientX, width, max, twin: twin ?? null, paired: false, moved: false };
         setActive(true);
       }}
       onPointerMove={(e) => {
@@ -968,7 +985,7 @@ function WidthHandle({
       }}
       // Capture lost without a release (window left, touch cancelled): the
       // column goes back to where the gesture started.
-      onLostPointerCapture={() => { if (drag.current) finish(null, true); }}
+      onLostPointerCapture={() => { if (drag.current) finish(null, false); }}
       onKeyDown={(e) => {
         const step = e.shiftKey ? 64 : 16;
         const target = {
@@ -979,7 +996,7 @@ function WidthHandle({
         }[e.key];
         if (target === undefined) return;
         e.preventDefault();
-        const [w, j] = aim(width, twin ?? null, target, e.ctrlKey || e.metaKey);
+        const [w, j] = aim({ width, max, twin: twin ?? null, paired: false }, target, e.ctrlKey || e.metaKey);
         onChange(w, true, j);
       }}
       onDoubleClick={onReset}
@@ -1107,6 +1124,10 @@ export function ChatWidgetRail({
   onRemoveColumn,
   pushedAside = false,
   drawer,
+  docked = false,
+  onMoveStart,
+  onMove,
+  onBringHome,
   names,
 }: {
   /** The column's zone, which is also its first tab. */
@@ -1145,6 +1166,14 @@ export function ChatWidgetRail({
    * mode are the wide screen's and do not apply.
    */
   drawer?: { id: string; open: boolean; onClose: () => void; width: number };
+  /** An island of the view holds it (`page-columns.tsx`): the column fills it, and stays when it is empty. */
+  docked?: boolean;
+  /** A press on its line of tabs: the column moves like any tile of the page. */
+  onMoveStart?: (e: ReactPointerEvent<HTMLElement>) => void;
+  /** The same from the keyboard. */
+  onMove?: () => void;
+  /** Back beside its conversation. */
+  onBringHome?: () => void;
   /** Names of the tabs, by zone. */
   names?: Readonly<Record<string, string>>;
 }) {
@@ -1162,11 +1191,11 @@ export function ChatWidgetRail({
   useHiddenTabs(tabs, shown, slot, label);
   // The tab whose menu is open, and where: the menu sits at the pointer.
   const [menu, setMenu] = useState<{ zone: string; x: number; y: number } | null>(null);
-  if (!occupied && dragging === null && !editing) return null;
+  if (!occupied && dragging === null && !editing && !docked) return null;
 
   const multiple = tabs.length > 1;
-  const commands: ColumnCommands = { side, zone, onAddTab, onCloseTab, onAddColumn, onRemoveColumn, onSwap, onCollapse };
-  const hasCommands = !!(onAddTab || onCollapse || onSwap || onAddColumn || onRemoveColumn);
+  const commands: ColumnCommands = { side, zone, onAddTab, onCloseTab, onAddColumn, onRemoveColumn, onSwap, onCollapse, onMove, onBringHome };
+  const hasCommands = !!(onAddTab || onCollapse || onSwap || onAddColumn || onRemoveColumn || onBringHome);
   const openAt = (z: string) => (columnMenuItems(commands, z).length > 0
     ? (x: number, y: number) => setMenu({ zone: z, x, y })
     : undefined);
@@ -1174,6 +1203,8 @@ export function ChatWidgetRail({
   // (that is in their tooltip). A named one needs the line height for its
   // text, and a drag needs targets a card can be dropped on.
   const thin = !tabs.some((z) => names?.[z]) && dragging === null;
+  // A finger's press is the menu's (`useMenuPress`).
+  const grab = onMoveStart ? (e: ReactPointerEvent<HTMLElement>) => { if (e.pointerType !== 'touch') onMoveStart(e); } : undefined;
 
   const content = (
     <>
@@ -1184,8 +1215,10 @@ export function ChatWidgetRail({
         <div
           role="tablist"
           aria-label={i18n('chatPage.columnTabs')}
+          onPointerDown={grab}
           className={cn(
             'flex min-w-0 shrink-0 items-center',
+            grab && 'active:cursor-grabbing',
             thin ? 'gap-1' : 'gap-0.5 rounded-lg bg-muted p-[3px]',
           )}
         >
@@ -1202,11 +1235,12 @@ export function ChatWidgetRail({
               titles={widgetsOf(z).map((w) => widget(w.id)?.title ?? w.id)}
               onSelect={() => onSelectTab?.(z)}
               onMenu={openAt(z)}
+              movable={!!grab}
             />
           ))}
         </div>
       ) : hasCommands && (
-        <SingleTab label={label} accent={editing} onMenu={openAt(zone)} />
+        <SingleTab label={label} accent={editing} onMenu={openAt(zone)} onGrab={grab} />
       )}
       {menu && (
         <FileContextMenu
@@ -1225,6 +1259,8 @@ export function ChatWidgetRail({
       />
     </>
   );
+
+  if (docked) return <div className="flex min-h-0 flex-1 flex-col gap-2 p-2">{content}</div>;
 
   if (drawer) {
     return (
@@ -1278,6 +1314,13 @@ export function ChatWidgetRail({
   );
 }
 
+/** A column whose island is behind another tab: nothing of it is mounted, its cards still have a zone. */
+export function HiddenColumn({ zone, tabs, label }: { zone: string; tabs: readonly string[]; label: string }): null {
+  const key = tabs.join('\n');
+  useHiddenTabs(useMemo(() => key.split('\n'), [key]), '', zone, label);
+  return null;
+}
+
 /**
  * Declares to the host the column's tabs that are not shown.
  *
@@ -1323,6 +1366,8 @@ type TabProps = {
   onSelect: () => void;
   /** Opens the column menu on this tab. Absent = the menu would be empty. */
   onMenu?: OpenMenu;
+  /** Dragged, it moves the column. */
+  movable?: boolean;
 };
 
 /**
@@ -1370,6 +1415,7 @@ function TabButton({
   titles,
   onSelect,
   onMenu,
+  movable = false,
   active,
   target = false,
   hovered = false,
@@ -1392,7 +1438,7 @@ function TabButton({
       role="tab"
       aria-selected={active}
       aria-label={description}
-      title={onMenu ? `${description}\n${i18n('chatPage.columnMenuHint')}` : description}
+      title={[description, movable && i18n('chatPage.columnDragHint'), onMenu && i18n('chatPage.columnMenuHint')].filter(Boolean).join('\n')}
       onClick={onSelect}
       {...menuPress}
       className={cn(
@@ -1425,7 +1471,13 @@ function TabButton({
  * carry the column menu (right click, Menu key, long press — or a plain click,
  * since it has nothing else to do). Firmer while the layout is being edited.
  */
-function SingleTab({ label, accent, onMenu }: { label: string; accent: boolean; onMenu?: OpenMenu }) {
+function SingleTab({ label, accent, onMenu, onGrab }: {
+  label: string;
+  accent: boolean;
+  onMenu?: OpenMenu;
+  /** Dragged, it moves the column; a plain click still opens the menu. */
+  onGrab?: (e: ReactPointerEvent<HTMLElement>) => void;
+}) {
   const menuPress = useMenuPress(onMenu);
   if (!onMenu) return null;
   return (
@@ -1433,7 +1485,8 @@ function SingleTab({ label, accent, onMenu }: { label: string; accent: boolean; 
       type="button"
       data-column-tab
       aria-label={i18n('chatPage.columnMenu', { column: label })}
-      title={i18n('chatPage.columnMenuHint')}
+      title={[onGrab && i18n('chatPage.columnDragHint'), i18n('chatPage.columnMenuHint')].filter(Boolean).join('\n')}
+      onPointerDownCapture={onGrab}
       onClick={(e) => {
         // A keyboard click has no pointer: the menu opens under the pill.
         const r = e.currentTarget.getBoundingClientRect();
@@ -1441,7 +1494,7 @@ function SingleTab({ label, accent, onMenu }: { label: string; accent: boolean; 
         else onMenu(e.clientX, e.clientY);
       }}
       {...menuPress}
-      className="group/tab flex h-3 w-full shrink-0 items-center rounded-full outline-none"
+      className={cn('group/tab flex h-3 w-full shrink-0 items-center rounded-full outline-none', onGrab && 'cursor-grab active:cursor-grabbing')}
     >
       <span
         aria-hidden

@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "위젯"
     },
+    "pageColumn": {
+      "title": "열",
+      "home": "페이지 옆으로 되돌리기",
+      "absent": "이 열은 여기에 열려 있지 않은 페이지에 속합니다. 열을 닫거나 옆에 해당 페이지를 여세요."
+    },
     "widgetCard": {
       "title": "위젯",
       "missing": "위젯 {widget}은(는) 여기서 사용할 수 없습니다."
@@ -76,6 +81,7 @@
       "top": "{target} 위에 쌓기",
       "bottom": "{target} 아래에 쌓기",
       "center": "{target}에 탭 추가",
+      "stack": "{target}와(과) 쌓기",
       "swap": "{target}와(과) 자리 바꾸기",
       "slot": "여기에 놓기",
       "root": {

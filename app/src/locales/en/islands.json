@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Column",
+      "home": "Put back beside the page",
+      "absent": "This column belongs to a page that is not open here. Close it, or open the page beside it."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "The widget {widget} is not available here."
@@ -76,6 +81,7 @@
       "top": "Stack above {target}",
       "bottom": "Stack below {target}",
       "center": "Add a tab to {target}",
+      "stack": "Stack with {target}",
       "swap": "Swap with {target}",
       "slot": "Place here",
       "root": {

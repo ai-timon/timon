@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Columna",
+      "home": "Volver a poner junto a la página",
+      "absent": "Esta columna pertenece a una página que no está abierta aquí. Ciérrala o abre la página al lado."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "El widget {widget} no está disponible aquí."
@@ -76,6 +81,7 @@
       "top": "Apilar encima de {target}",
       "bottom": "Apilar debajo de {target}",
       "center": "Añadir una pestaña a {target}",
+      "stack": "Apilar con {target}",
       "swap": "Intercambiar con {target}",
       "slot": "Colocar aquí",
       "root": {

@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Colonne",
+      "home": "Remettre à côté de la page",
+      "absent": "Cette colonne appartient à une page qui n'est pas ouverte ici. Fermez-la, ou ouvrez la page à côté."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "Le widget {widget} n'est pas disponible ici."
@@ -76,6 +81,7 @@
       "top": "Empiler au-dessus de {target}",
       "bottom": "Empiler sous {target}",
       "center": "Ajouter un onglet à {target}",
+      "stack": "Empiler avec {target}",
       "swap": "Échanger avec {target}",
       "slot": "Placer ici",
       "root": {

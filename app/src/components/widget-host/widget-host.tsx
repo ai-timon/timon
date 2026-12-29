@@ -116,8 +116,11 @@ type WidgetHostValue = {
   paletteOpen: boolean;
   setPaletteOpen: (value: boolean) => void;
   zones: readonly WidgetZoneDef[];
-  /** Placed widgets of a zone, ordered, minus those whose module is off. */
+  /** Placed widgets of a zone, ordered, minus those whose module is off and those a tile shows (`lent`). */
   widgetsOf: (zone: ZoneId) => WidgetLayout[];
+  /** Widgets a tile of the page shows instead of their zone, where they keep their place. */
+  lent: ReadonlySet<string>;
+  lend: (ids: readonly string[]) => void;
   /** Declares a zone for as long as it is mounted. Returns its disposer. */
   registerZone: (zone: WidgetZoneDef) => () => void;
   /** Widget being dragged right now, `null` outside of a gesture. */
@@ -156,6 +159,9 @@ export function useWidgetHost(): WidgetHostValue {
   if (!value) throw new Error('WidgetZone used outside of a WidgetHost');
   return value;
 }
+
+/** The same where a page may be painted without a host: `null` there. */
+export const useOptionalWidgetHost = (): WidgetHostValue | null => useContext(WidgetHostContext);
 
 /** Is a layout gesture under way (widget window open, widget in the hand)? False outside a host. */
 export function useWidgetEditing(): boolean {
@@ -255,6 +261,8 @@ function previewFromWindow(e: DragStartEvent, height: number): DragPreview {
   const py = cardRect && typeof ev.clientY === 'number' ? ev.clientY - cardRect.top : 0;
   return { live: widgetIdOfDrag(String(e.active.id)), w: PREVIEW_WIDTH, h: height, dx: px - 28 * scale, dy: py - 14 * scale, gx: 0, gy: 0, scale };
 }
+
+const NONE_LENT: ReadonlySet<string> = new Set();
 
 export function WidgetHost({ children }: { children: React.ReactNode }) {
   const catalog = useWidgetCatalog();
@@ -391,9 +399,18 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     owner: workspace.owner, entries: catalog.entries, visible: isVisible, view: workspace.view, zones: publishedZones,
   });
 
+  const [lent, setLent] = useState<ReadonlySet<string>>(NONE_LENT);
+  const lend = useCallback((ids: readonly string[]) => {
+    setLent((old) => (old.size === ids.length && ids.every((id) => old.has(id)) ? old : new Set(ids)));
+  }, []);
+  const layoutInZones = useMemo(
+    () => (lent.size === 0 ? layoutVisible : layoutVisible.filter((w) => !lent.has(w.id))),
+    [layoutVisible, lent],
+  );
+
   const widgetsOf = useCallback(
-    (zone: ZoneId) => widgetsOfZone(layoutVisible, zone),
-    [layoutVisible],
+    (zone: ZoneId) => widgetsOfZone(layoutInZones, zone),
+    [layoutInZones],
   );
 
   const accepts = useCallback(
@@ -448,7 +465,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
   // is the usual cross-container move, which follows its node from one parent
   // to another; freezing the inventory during the drag would render it twice,
   // hence two nodes registered under a single id.
-  const paletteWidgets = useMemo(() => availableWidgets(layoutVisible, zones.map(z => z.id)), [layoutVisible, zones]);
+  const paletteWidgets = useMemo(() => availableWidgets(layoutInZones, zones.map(z => z.id)), [layoutInZones, zones]);
 
   /** Mounted zone that would take the widget back, its default zone by preference. */
   const restoreTargetOf = useCallback(
@@ -614,6 +631,8 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     () => ({
       editing, paletteOpen, setPaletteOpen, zones,
       widgetsOf,
+      lent,
+      lend,
       registerZone,
       dragging,
       accepts,
@@ -635,6 +654,8 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       ready,
       editing, paletteOpen, zones,
       widgetsOf,
+      lent,
+      lend,
       registerZone,
       dragging,
       accepts,

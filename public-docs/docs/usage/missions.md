@@ -414,11 +414,24 @@ To put a widget in another tab, drag it onto that tab (tabs grow while you drag)
 
 ## Column width and a second column
 
-Drag the inner edge of a side column — the one facing the conversation — to make it wider or narrower; a thin line shows under the pointer. The column on the other side follows by the same amount, so the screen stays symmetrical; hold `Ctrl` (`⌘` on macOS) while dragging to resize only the column you hold. You can also click the edge and use the left and right arrow keys (hold Shift for bigger steps), `Home` and `End` for the narrowest and widest. Double-click the edge to go back to the default width. Widths are saved with your layout.
+Drag the inner edge of a side column — the one facing the conversation — to make it wider or narrower; a thin line shows under the pointer. Each side keeps its own width. With one column on each side of the conversation, hold `Ctrl` (`⌘` on macOS) while dragging to move both in mirror: they widen or narrow together and the conversation takes up the difference. You can also click the edge and use the left and right arrow keys (hold Shift for bigger steps), `Home` and `End` for the narrowest and widest. Double-click the edge to go back to the default width. Widths are saved with your layout.
 
 The conversation itself can be made wider or narrower too: drag either edge of the text column (a thin line shows under the pointer just outside the messages). It stays centred, so both edges move. Double-click an edge to let the width follow the room the chat has again.
 
 On a wide screen, each side can show a second column beside the first. Right-click the tab line of the column and choose **Add a column**: an empty column opens next to it, on the conversation's side, and you drag widgets into it like anywhere else. To remove it, right-click the thin bar at its top and choose **Remove this column**: an empty one goes away, one that still holds widgets becomes a tab of the first column, widgets included.
+
+### Move a column
+
+A side column moves like the tiles of [the cockpit](settings.md#the-cockpits-grid), with its tabs and its widgets. Drag the line at its top; a highlighted area shows where it will go before you release:
+
+- on the middle of the other column, or of another tile, the two swap;
+- on the title bar of a tile, it stacks there as a tab;
+- near an edge of a tile, it takes that side of it: a column can go above or below the conversation, for example;
+- against a border of the page, it takes the full width or the full height.
+
+With the keyboard, right-click the line at its top (or press the Menu key), choose **Move the column…**, then use the arrow keys, **Tab** and **Enter**. Once moved, the column has a title bar with the same buttons as any tile. Close it to put it back beside the conversation, or choose **Put back beside the page** in the menu of its line. Its widgets, tabs and names stay the same everywhere. In a window under 1024 pixels wide, and while you focus on the conversation, moved columns go back to the chat; they return to their place afterwards.
+
+A single widget can leave its column too. Drag it by its title out of the columns: near an edge of a tile, onto a title bar, into an empty space or against a border of the page, it becomes a tile of its own; let go in the middle of the conversation, it stays where it was. Over a column, it goes into that column as usual. Close its tile to put it back in its column, at the place it had.
 
 The conversation always keeps enough room. When the window gets too narrow, the second columns fold back into a tab of their first column (one tab per column), then the columns narrow; they come back as the window widens again.
 

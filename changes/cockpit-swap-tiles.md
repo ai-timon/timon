@@ -1,4 +1,4 @@
 ---
 type: changed
 ---
-On the cockpit, dropping a tile on the middle of another swaps the two, near one of its edges splits it in two, and against the border of the grid takes the full width or height; dragging a tile never turns it into a popup, which now opens from the arrow in its title.
+Tiles now move the same way on every page, from the cockpit to the chat of a project: dropped on the middle of another, a tile swaps with it; on its title bar, the two stack as tabs; near one of its edges, it splits it in two; against the border of the page, it takes the full width or height. A drag opens a popup only while you hold Alt, or use the arrow in the title of the tile.

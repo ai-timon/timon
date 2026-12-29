@@ -424,9 +424,9 @@ export function detachSecond(c: ChatColumns, column: string): ChatColumns {
 /** Room the thread keeps, whatever the columns ask for. */
 export const THREAD_MIN = 480;
 /** Gap between a column and the screen edge, or the thread on the left. */
-const EDGE = 16;
+export const EDGE = 16;
 /** Gap between two columns of a side, and between the column and the thread on the right. */
-const GAP = 12;
+export const GAP = 12;
 
 /** What a side asks for, before the screen has its say. */
 export type SideRequest = {

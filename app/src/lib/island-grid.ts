@@ -79,6 +79,8 @@ export type LineGrab = {
   hold: (px: number, free: boolean) => number;
   /** The move as an op, from the shares of the start: moves do not add up. */
   op: (px: number) => (tree: IslandTree) => IslandResult;
+  /** The same move with the other side of a page of three columns in mirror, the middle one absorbing both. */
+  mirror?: Pick<LineGrab, 'hold' | 'op'>;
 };
 
 const across = (dir: Dir): Dir => (dir === 'row' ? 'column' : 'row');
@@ -336,11 +338,65 @@ export function grabBoundary(tree: IslandTree, boundary: IslandBoundary, { box, 
   const mins = minFractions(split, gutter.size, gap, minOf);
   // Read on the turned tree: the portions left behind are levels to come back to.
   const levels = neighbourLevels(place.tree, split.id);
+  const mirror = grabMirror(tree, boundary, place, { box, gap, minOf });
   return {
     whole,
     hold: (px, free) => snapBoundary(ratios, index, px / whole, mins, levels, !free) * whole,
-    op: (px) => (current) => atBoundary(current, boundary, (tr, id, at) =>
+    // The mirror first undone: its key may have been let go on the way.
+    op: (px) => (current) => atBoundary(mirror?.restore(current) ?? current, boundary, (tr, id, at) =>
       resizeAt(setSplitRatios(tr, id, ratios), id, at, px / whole, mins)),
+    ...(mirror ? { mirror } : {}),
+  };
+}
+
+/**
+ * The mirror of a boundary on a page of exactly three columns: what one side
+ * gains the other gains too. A portion of a grid moves its own row of three
+ * when it has one, the three whole columns otherwise.
+ */
+function grabMirror(
+  tree: IslandTree, boundary: IslandBoundary, alone: Place, { box, gap, minOf }: GridStage,
+): (NonNullable<LineGrab['mirror']> & { restore: (tree: IslandTree) => IslandTree }) | null {
+  const threeColumns = (place: Place | null): number | null => {
+    if (!place || place.split.dir !== 'row' || place.split.children.length !== 3) return null;
+    const size = layoutRects(place.tree, box, gap).gutters.find((g) => g.splitId === place.split.id)?.size;
+    return size !== undefined && Math.abs(size - box.width) <= SAME_LINE_PX ? size : null;
+  };
+  const portion = threeColumns(alone);
+  const place = portion !== null ? alone : placeOf(tree, boundary);
+  const size = portion ?? threeColumns(place);
+  if (!place || size === null) return null;
+  const { split, index } = place;
+  const [left, middle, right] = split.ratios as [number, number, number];
+  const mins = minFractions(split, size, gap, minOf);
+  const whole = Math.max(1, size + gap);
+  const levels = neighbourLevels(place.tree, split.id);
+  // The right boundary goes left for its column to grow.
+  const towards = index === 0 ? 1 : -1;
+  const least = -Math.max(0, Math.min(left - (mins[0] ?? 0), right - (mins[2] ?? 0)));
+  const most = Math.max(0, (middle - (mins[1] ?? 0)) / 2);
+  const at = (current: IslandTree, op: (tr: IslandTree, id: IslandId) => IslandResult): IslandResult => {
+    if (portion !== null) return atBoundary(current, boundary, op);
+    const found = placeOf(current, boundary);
+    return found ? op(found.tree, found.split.id) : { tree: current, refused: 'unknownTarget' };
+  };
+  const put = (tr: IslandTree, id: IslandId, ratios: readonly number[]): IslandResult => {
+    const found = findNode(tr.root, id);
+    return found?.kind === 'split' && found.dir === 'row' && found.children.length === 3
+      ? { tree: setSplitRatios(tr, id, ratios), refused: null }
+      : { tree: tr, refused: 'unknownTarget' };
+  };
+  return {
+    hold: (px, free) => {
+      const moved = snapBoundary(split.ratios, index, px / whole, mins, levels, !free);
+      return towards * Math.max(least, Math.min(most, towards * moved)) * whole;
+    },
+    op: (px) => (current) => {
+      const gain = Math.max(least, Math.min(most, towards * px / whole));
+      return at(current, (tr, id) => put(tr, id, [left + gain, middle - 2 * gain, right + gain]));
+    },
+    // Its own row is set back by the move itself; the whole columns are not.
+    restore: (current) => (portion !== null ? current : setSplitRatios(current, split.id, split.ratios)),
   };
 }
 

@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widżety"
     },
+    "pageColumn": {
+      "title": "Kolumna",
+      "home": "Przywróć obok strony",
+      "absent": "Ta kolumna należy do strony, która nie jest tu otwarta. Zamknij ją lub otwórz stronę obok."
+    },
     "widgetCard": {
       "title": "Widżet",
       "missing": "Widżet {widget} nie jest tu dostępny."
@@ -76,6 +81,7 @@
       "top": "Ułóż nad {target}",
       "bottom": "Ułóż pod {target}",
       "center": "Dodaj kartę do {target}",
+      "stack": "Ułóż razem z {target}",
       "swap": "Zamień miejscami z {target}",
       "slot": "Umieść tutaj",
       "root": {

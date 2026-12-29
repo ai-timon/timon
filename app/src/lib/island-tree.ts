@@ -24,6 +24,12 @@ export type IslandLeaf = {
   glassScope?: GlassScope;
   /** An empty place only: the island that left it, and comes back to it (`island-slot.ts`). */
   heldFor?: SlotHolder;
+  /**
+   * Never stored: a column still in its page, lent to the tree for the length
+   * of a gesture (`page-columns.ts`). It counts in no limit, being part of its
+   * page.
+   */
+  home?: true;
 };
 /** `folded`: it was folded from there, not taken out as a popup, so showing it again puts it back. */
 export type SlotHolder = { island: IslandId; folded?: true };
@@ -77,6 +83,20 @@ export const HOST_ROUTE = 'host:route';
 
 /** A widget of the catalog as an island: `params.widget` names it. */
 export const WIDGET_CARD_TYPE = '@timon/ui-layout:widget-card';
+
+/** A side column out of its page (`page-columns.ts`): `params.zone` names it. */
+export const PAGE_COLUMN_TYPE = '@timon/ui-layout:page-column';
+export const columnOf = (tab: IslandTab): string | null =>
+  (tab.content.type === PAGE_COLUMN_TYPE && typeof tab.content.params.zone === 'string' ? tab.content.params.zone : null);
+
+/**
+ * A widget taken out of a zone of the page to be a tile: `lent: true`. It
+ * keeps its place in that zone, which does not show it for as long as the
+ * tile does, and which has it back when the tile is closed.
+ */
+export const lentCardOf = (tab: IslandTab): string | null =>
+  (tab.content.type === WIDGET_CARD_TYPE && tab.content.params.lent === true && typeof tab.content.params.widget === 'string'
+    ? tab.content.params.widget : null);
 
 /**
  * An empty place, kept in the tree so that its neighbours do not grow into it.
@@ -485,7 +505,7 @@ type Metrics = { islands: number; depth: number; tabsPerIsland: number; tabs: nu
 
 function metrics(tree: IslandTree): Metrics {
   // An empty place costs the screen nothing: leaving one must not be what refuses a gesture.
-  const leaves = allLeaves(tree).filter((leaf) => !isSlotLeaf(leaf));
+  const leaves = allLeaves(tree).filter((leaf) => !isSlotLeaf(leaf) && !leaf.home);
   return {
     islands: leaves.length,
     depth: splitDepth(tree.root),
@@ -567,28 +587,6 @@ export function placeAgainst(root: IslandNode, targetId: IslandId, edge: IslandE
 
 /** The boundary between children `index` and `index + 1` of a split: where a content is inserted between two neighbours. */
 export type IslandSeam = { splitId: IslandId; index: number; dir: 'row' | 'column' };
-
-/**
- * The boundary `edge` of island `leafId` shares with its neighbour of the same
- * column (top, bottom) or row (left, right); `null` when it has none there.
- */
-export function seamOf(tree: IslandTree, leafId: IslandId, edge: IslandEdge): IslandSeam | null {
-  const walk = (node: IslandNode): IslandSeam | null => {
-    if (node.kind === 'leaf') return null;
-    const at = node.children.findIndex((child) => child.id === leafId);
-    if (at === -1) {
-      for (const child of node.children) {
-        const found = walk(child);
-        if (found) return found;
-      }
-      return null;
-    }
-    const index = before(edge) ? at - 1 : at;
-    if (node.dir !== axisOf(edge) || index < 0 || index + 1 >= node.children.length) return null;
-    return { splitId: node.id, index, dir: node.dir };
-  };
-  return walk(tree.root);
-}
 
 /** The split a seam names, or `null` once the tree has no such boundary. */
 function splitOfSeam(tree: IslandTree, splitId: IslandId, index: number): IslandSplit | null {
@@ -935,15 +933,19 @@ export function moveLeafBetween(tree: IslandTree, leafId: IslandId, splitId: Isl
   return commit(tree, { ...tree, root: placeBetween(vacated, splitId, index, leaf), focus: leafId });
 }
 
-/** The whole island dropped in the centre of another: its tabs join the target. */
-export function mergeLeaf(tree: IslandTree, srcId: IslandId, targetId: IslandId): IslandResult {
+/** The whole island dropped on another: its tabs join the target's, from `index` on, or after them. */
+export function mergeLeaf(tree: IslandTree, srcId: IslandId, targetId: IslandId, index?: number): IslandResult {
   const source = findLeaf(tree, srcId);
   if (!source || !findLeaf(tree, targetId)) return refuse(tree, 'unknownTarget');
   if (srcId === targetId) return unchanged(tree);
   if (floatOf(tree, targetId) && refusesRoute(source)) return refuse(tree, 'routeTab');
   const next = mapAllLeaves(tree, (leaf) => {
     if (leaf.id === srcId) return { ...leaf, tabs: [] };
-    if (leaf.id === targetId) return { ...leaf, tabs: [...leaf.tabs, ...source.tabs], active: source.active };
+    if (leaf.id === targetId) {
+      const tabs = [...leaf.tabs];
+      tabs.splice(clampIndex(index, tabs.length), 0, ...source.tabs);
+      return { ...leaf, tabs, active: source.active };
+    }
     return leaf;
   });
   return commit(tree, { ...unfold(next, targetId), focus: targetId });
