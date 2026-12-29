@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import { LONG_PRESS_MS } from '@/components/chat/chat-column-menu';
-import { WHEEL_SHOWN, WHEEL_STEP, wheelNameShift, wheelPlace, wheelReach, wheelSpot, wheelTurnKept } from '@/lib/phone-agents';
+import { WHEEL_SHOWN, WHEEL_STEP, wheelPlace, wheelReach, wheelSpot, wheelTurnKept } from '@/lib/phone-agents';
 import type { PhoneHand } from '@/lib/phone-hand';
 
 /** Below it a touch is a tap or a long press: the drift `useMenuPress` allows (px). */
@@ -59,7 +59,6 @@ export function useWheelTurn({ list, centre, hand, keys }: {
   const deafUntil = useRef(0);
   const deaf = useRef(false);
   const before = useRef<readonly string[] | null>(null);
-  const sizes = useRef<Array<{ width: number; height: number }>>([]);
   const count = keys.length;
   const now = useRef({ centre, hand, count });
   now.current = { centre, hand, count };
@@ -72,11 +71,6 @@ export function useWheelTurn({ list, centre, hand, keys }: {
       el.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
       el.style.opacity = String(spot.opacity);
       el.style.pointerEvents = spot.opacity < 0.5 ? 'none' : '';
-      const name = el.querySelector<HTMLElement>('[data-wheel-name]');
-      const size = sizes.current[index];
-      if (!name || !size) return;
-      const shift = wheelNameShift(spot, size.width, size.height);
-      name.style.transform = `translate(calc(-50% + ${shift.x}px), calc(-50% + ${shift.y}px))`;
     });
   }, [list]);
 
@@ -133,21 +127,8 @@ export function useWheelTurn({ list, centre, hand, keys }: {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `names` is `keys`, by value.
   }, [names]);
 
-  // After every render: a name may have changed its size.
-  useLayoutEffect(() => {
-    sizes.current = Array.from(list.current?.children ?? []).map((el) => {
-      const name = el.querySelector<HTMLElement>('[data-wheel-name]');
-      if (!name) return { width: 0, height: 0 };
-      // The text itself: the box of a name on two lines is wider than its lines.
-      const range = document.createRange();
-      range.selectNodeContents(name);
-      const text = range.getBoundingClientRect?.().width ?? 0;
-      // The wheel may be growing: back to its own scale.
-      const scale = name.getBoundingClientRect().width / (name.offsetWidth || 1) || 1;
-      return { width: text / scale, height: name.offsetHeight };
-    });
-    paint();
-  });
+  // After every render: an agent added or gone moves the others.
+  useLayoutEffect(() => { paint(); });
 
   const settle = () => goTo(Math.round(turn.current), SETTLE_MS);
 

@@ -53,8 +53,11 @@ export type PhoneCardAgents = {
 
 /** Around the middle of its face, which the wheel puts in place. */
 const SPOT = 'absolute -left-[22px] -top-[22px] grid size-11 select-none place-items-center rounded-full text-foreground no-underline outline-none transition-colors [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
-/** Moved next to the face by the wheel (`wheelNameShift`), and no wider than the room between two agents. */
-const SPOT_NAME = 'absolute left-1/2 top-1/2 line-clamp-2 w-max max-w-[72px] text-balance text-center text-[11px] font-medium leading-[13px] [overflow-wrap:anywhere]';
+/**
+ * Centred under its face wherever the wheel stands, as the face turns with it, and no wider than
+ * `WHEEL_NAME_WIDTH`: wider, two names would touch.
+ */
+const SPOT_NAME = 'absolute left-1/2 top-full mt-0.5 line-clamp-2 w-max max-w-[68px] -translate-x-1/2 text-balance text-center text-[11px] font-medium leading-[13px] [overflow-wrap:anywhere]';
 
 const PX: Record<PhoneFaceSize, number> = { sm: 24, md: 32, wheel: 36 };
 /** Time for a phone to put its keyboard away and give the page its height back. */

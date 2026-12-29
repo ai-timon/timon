@@ -76,13 +76,17 @@ export function wheelName(label: string): string {
 
 /** Agents in sight at once. Up to that many, the wheel does not turn. */
 export const WHEEL_SHOWN = 4;
-/** From one agent to the next (degrees): four of them fill the quarter exactly, from straight above the button to straight beside it. */
-export const WHEEL_STEP = 30;
+/**
+ * From one agent to the next (degrees): the first stands straight above the button, the fourth a little above
+ * its side, so that the name under it stays on screen.
+ */
+export const WHEEL_STEP = 25;
+const WHEEL_TOP = 90;
 /** From the button's centre to the middle of every face, and to the edge of the disc (px). */
-export const WHEEL_RADIUS = 186;
-export const WHEEL_EDGE = 218;
-/** Kept clear around the middle of a face: the face and some air (px). */
-const FACE_ROOM = 22;
+export const WHEEL_RADIUS = 204;
+export const WHEEL_EDGE = 244;
+/** The widest a name may be under its face (px), the `max-w` of `SPOT_NAME`: wider, two names would touch. */
+export const WHEEL_NAME_WIDTH = 68;
 
 const mod = (value: number, by: number): number => ((value % by) + by) % by;
 
@@ -119,36 +123,14 @@ export function wheelTurnKept(before: readonly string[], after: readonly string[
   return 0;
 }
 
-/** The middle of the face at a place, from the centre of the button, away from the hand. Fewer than four stay together, around the diagonal. */
+/** The middle of the face at a place, from the centre of the button, away from the hand. Fewer than four stay together, around the middle of the four places. */
 export function wheelSpot(place: number, count: number, hand: 'right' | 'left'): { x: number; y: number; opacity: number } {
-  const first = 45 + (WHEEL_STEP * (Math.min(count, WHEEL_SHOWN) - 1)) / 2;
+  const middle = WHEEL_TOP - (WHEEL_STEP * (WHEEL_SHOWN - 1)) / 2;
+  const first = middle + (WHEEL_STEP * (Math.min(count, WHEEL_SHOWN) - 1)) / 2;
   const angle = ((first - WHEEL_STEP * place) * Math.PI) / 180;
   return {
     x: (hand === 'left' ? 1 : -1) * WHEEL_RADIUS * Math.cos(angle),
     y: -WHEEL_RADIUS * Math.sin(angle),
     opacity: Math.max(0, 1 - Math.max(0, -place, place - (WHEEL_SHOWN - 1))),
   };
-}
-
-/**
- * From the middle of a face to the middle of its name, a box of this size: on the
- * line to the centre of the wheel, as close as the face lets it. Under the face
- * instead, a name would lower the agents at the top and widen those beside, and
- * the faces would no longer look at the same distance from the edge.
- */
-export function wheelNameShift(spot: { x: number; y: number }, width: number, height: number): { x: number; y: number } {
-  const length = Math.hypot(spot.x, spot.y) || 1;
-  const cos = Math.abs(spot.x) / length;
-  const sin = Math.abs(spot.y) / length;
-  const w = width / 2;
-  const h = height / 2;
-  const beside = (w + FACE_ROOM) / cos;
-  const under = (h + FACE_ROOM) / sin;
-  const middle = cos * w + sin * h;
-  let far: number;
-  if (beside * sin <= h) far = beside;
-  else if (under * cos <= w) far = under;
-  // Past the corner of the box.
-  else far = middle + Math.sqrt(Math.max(0, middle * middle - (w * w + h * h - FACE_ROOM * FACE_ROOM)));
-  return { x: (-spot.x / length) * far, y: (-spot.y / length) * far };
 }
