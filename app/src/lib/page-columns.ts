@@ -311,6 +311,8 @@ export function planDropWithColumns(
   const leaf = pageLeaf(tree, page.tabId);
   if (moved === null && leaf && target.kind === 'island' && target.islandId === leaf.id
     && tileDropOf(seen, source, target, resolve) === 'swap') return plain();
+  // Against an edge of the page, a tile docks against the whole of it: its columns stay in it, beside the page.
+  if (moved === null && leaf && target.kind === 'island' && target.islandId === leaf.id && target.region !== 'center') return plain();
   const plan = planTileDrop(seen, source, target, resolve);
   if (plan.refused) return { tree, refused: plan.refused, moves: null };
   const { tree: settled, ...moves } = settle(plan.tree, page, moved);
