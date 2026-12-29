@@ -2,15 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import type { Request, Response, Router } from 'express';
 import type { AgentScope, ComputerActor, ComputerCommand, PreparedAction } from '../../../orchestrator/src/system-api/computer.js';
-import { computerActionDecision, deniedForWantOfRule } from './action-rules.js';
+import { computerActionDecision } from './action-rules.js';
 import { registerComputerHostRoutes } from './hosts-routes.js';
 import { timon } from './timon.js';
 
-// A person's session may read the state, list the open windows (to fill the allowed applications) and use the stop switch; nothing else.
-const personCommands = new Set<ComputerCommand>(['status', 'list_windows', 'a11y_probe_app', 'stop', 'resume', 'request_permissions', 'reset_permission', 'repair_permissions', 'cua_install', 'cua_update', 'cua_grant', 'cursor_settings', 'restart_app']);
+// A person's session may read the state, list the open windows (to fill a shared computer's applications) and use the stop switch; nothing else.
+const personCommands = new Set<ComputerCommand>(['status', 'list_windows', 'stop', 'resume', 'request_permissions', 'reset_permission', 'repair_permissions', 'cua_install', 'cua_update', 'cua_grant', 'cursor_settings', 'restart_app']);
 // The user's switch: an agent never stops or resumes itself.
 // Setting up the machine (system prompts, restart) is the person's too.
-const humanOnly = new Set<ComputerCommand>(['stop', 'resume', 'request_permissions', 'reset_permission', 'repair_permissions', 'cua_install', 'cua_update', 'cua_grant', 'cursor_settings', 'restart_app', 'a11y_probe_app']);
+const humanOnly = new Set<ComputerCommand>(['stop', 'resume', 'request_permissions', 'reset_permission', 'repair_permissions', 'cua_install', 'cua_update', 'cua_grant', 'cursor_settings', 'restart_app']);
 
 // The caller builds the error with a literal code: the catalogue test reads the codes from the call sites.
 function refuse(error: ReturnType<typeof timon.kit.apiError>, status: number): never {
@@ -30,9 +30,13 @@ function actorOf(req: Request, command: ComputerCommand): { actor: ComputerActor
   const mission = timon.computer.mission(timon.identity.viewerFromRequest(req), req.auth.missionId);
   const access = mission ? timon.computer.accessOf(mission) : null;
   if (!access) refuse(timon.kit.apiError('computer_use_disabled', 'Computer use is turned off for this agent.'), 403);
-  const { scope, machine } = access;
-  // Read here, from the agent's own config, and handed to the desktop with every command: the desktop refuses what is not listed.
-  // The mode travels the same way: the desktop enforces it, the caller cannot choose it.
+  const { level, scope, machine } = access;
+  // Read at each command, so lowering the level holds a running mission back at once. The same on a shared computer.
+  if (level === 'read' && !timon.computer.isReadingCommand(command)) {
+    refuse(timon.kit.apiError('computer_read_only', 'This agent may look at the computer, not act on it: only captures, window lists and accessibility trees are open to it. '
+      + 'Do not look for another way in: finish by reading if you can, or ask the user to set computer use to "Read and write" in this agent\'s Permissions.'), 403);
+  }
+  // The scope is the daemon's, handed to the desktop with every command: the caller cannot widen it.
   // The agent's name only labels the pointer the desktop draws over the screen: it grants nothing.
   return { actor: 'agent', scope, ...(mission ? { agent: mission.agent_name } : {}), ...(machine ? { machine } : {}) };
 }
@@ -79,7 +83,7 @@ async function callHost(
     refuse(timon.kit.apiError('computer_host_offline', `The computer ${name} is not connected: open Timon on it and turn on sharing with this machine.`, { machine: name }), 503);
   }
   try {
-    return await timon.computer.dispatchToHost(machine, { agent: ctx.agent, missionId: ctx.missionId, command, args, allowedApps: scope.allowedApps, mode: scope.mode, ...(scope.allApps ? { allApps: true as const, excludedApps: scope.excludedApps ?? [] } : {}) });
+    return await timon.computer.dispatchToHost(machine, { agent: ctx.agent, missionId: ctx.missionId, command, args, ...scope });
   } catch (error) {
     if (!(error instanceof timon.computer.NativeComputerError)) throw error;
     let message = error.body.error;
@@ -216,14 +220,6 @@ function restoreTimonWhenTurnsEnd(call: ComputerCall): Map<string, string> {
   return minimizedBy;
 }
 
-/** A conversation that ends takes its grants with it. */
-function forgetGrantsWhenMissionsEnd(): void {
-  timon.events.on((ev) => {
-    if (ev.kind !== 'mission_complete') return;
-    try { timon.computer.forgetConversationGrants(ev.missionId); } catch { /* the next read erases them */ }
-  });
-}
-
 /** What the agent reads after Timon was minimised, or after nothing could be. */
 function minimizedNote(result: unknown): Record<string, unknown> {
   const count = result && typeof result === 'object' && typeof (result as { minimized?: unknown }).minimized === 'number' ? (result as { minimized: number }).minimized : 0;
@@ -238,7 +234,6 @@ type ComputerCall = typeof timon.computer.callNativeComputer;
 export function registerComputerRoutes(app: Router, deps: { call?: ComputerCall } = {}): void {
   const call = deps.call ?? timon.computer.callNativeComputer;
   timon.computer.registerProposalKind();
-  forgetGrantsWhenMissionsEnd();
   const minimizedBy = restoreTimonWhenTurnsEnd(call);
   registerComputerHostRoutes(app);
   // Before `/:command`, which would read "proposals" as an unknown command.
@@ -376,17 +371,11 @@ export function registerComputerRoutes(app: Router, deps: { call?: ComputerCall 
         return;
       }
       if (machine && ctx) machineName = timon.computer.machineDisplayName(machine);
-      const dispatch = (verb: string, body: Record<string, unknown>) => machine && ctx
-        ? callHost(machine, machineName ?? timon.computer.machineDisplayName(machine), verb, body, ctx, scope ?? { allowedApps: [], mode: 'foreground' })
+      const dispatch = (verb: string, body: Record<string, unknown>) => machine && ctx && scope
+        ? callHost(machine, machineName ?? timon.computer.machineDisplayName(machine), verb, body, ctx, scope)
         : call(verb, body, actor, { ...(scope ? { ...scope, ...(agent ? { agent } : {}) } : {}), ...timon.computer.commandTimeout(command) });
       try {
-        const decision = actor === 'agent' ? computerActionDecision(command, args, timon.computer.actionRules()) : 'allow';
-        // Only the desktop knows which window a gesture lands in: it carries this one out in Timon's own windows and
-        // refuses it anywhere else. Never for a shared computer, whose Timon has a level of its own.
-        if (decision === 'deny' && !machine && timon.computer.timonAccess() !== 'off' && deniedForWantOfRule(command, args, timon.computer.actionRules())) {
-          res.json({ ok: true, result: answered(await dispatch('timon_action', { command, args })) });
-          return;
-        }
+        const decision = actor === 'agent' ? computerActionDecision(command, args, timon.computer.actionRules(), machine !== undefined) : 'allow';
         if (decision === 'deny') refuse(timon.kit.apiError('computer_action_denied', 'The computer-use rules refused this action.'), 403);
         if (decision === 'confirm') {
           if (!ctx) refuse(timon.kit.apiError('computer_action_confirmation_required', 'This action requires confirmation from a person watching the conversation.'), 403);
@@ -398,7 +387,7 @@ export function registerComputerRoutes(app: Router, deps: { call?: ComputerCall 
           await confirmAction(req, res, ctx, command, args, target.data, machineName ?? hostname());
           // Permission to act may have changed while the card was open.
           const current = actorOf(req, command);
-          if (current.machine !== machine || computerActionDecision(command, args, timon.computer.actionRules()) === 'deny') {
+          if (current.machine !== machine || computerActionDecision(command, args, timon.computer.actionRules(), machine !== undefined) === 'deny') {
             refuse(timon.kit.apiError('computer_action_denied', 'The computer-use rules refused this action.'), 403);
           }
           ({ actor, scope, agent, machine } = current);
@@ -416,13 +405,6 @@ export function registerComputerRoutes(app: Router, deps: { call?: ComputerCall 
         if (actor === 'agent' && timon.computer.isDesktopMissing(error)) {
           const known = timon.computer.listHosts({ userId: req.auth?.user?.id ?? null, isSuperadmin: req.auth?.isSuperadmin === true }).map((host) => `${host.name} (${host.online ? 'online' : 'offline'})`);
           throw new timon.computer.NativeComputerError(timon.kit.apiError('computer_unavailable', noScreenMessage(timon.computer.computerErrorBody(error).error, hostname(), known)), 503);
-        }
-        // An application the person could allow: the card goes in the conversation, the agent is told to wait for it.
-        if (!machine && actor === 'agent' && ctx && error instanceof timon.computer.NativeComputerError && error.refusedApp
-          && (error.body.code === 'computer_app_not_allowed' || error.body.code === 'computer_background_only' || error.body.code === 'computer_virtual_input_unsupported')) {
-          let offer: ReturnType<typeof timon.computer.offerAfterRefusal> = null;
-          try { offer = timon.computer.offerAfterRefusal(ctx.missionId, error.refusedApp); } catch { /* the refusal itself still reaches the agent */ }
-          if (offer) throw new timon.computer.NativeComputerError({ ...error.body, error: `${error.body.error} ${timon.computer.refusalOfferMessage(offer)}` }, error.status);
         }
         throw error;
       }

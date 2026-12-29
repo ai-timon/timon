@@ -155,37 +155,24 @@ export async function fetchComputerSetup(): Promise<ComputerSetup> {
   }
 }
 
-/** An open window, as `list_windows` answers it. */
-export interface ComputerWindow { id: string; title: string; app: string; focused: boolean }
+/**
+ * What an agent may do with the computer, every application at once: nothing, look (captures, text, windows), or
+ * look and act. A copy of the daemon's `ComputerUseLevel` (orchestrator/src/computer-use/level.ts).
+ */
+export const COMPUTER_USE_LEVELS = ['off', 'read', 'write'] as const;
+export type ComputerUseLevel = (typeof COMPUTER_USE_LEVELS)[number];
 
-/** Reads a `list_windows` answer defensively: anything unexpected is an empty list. */
-export function parseComputerWindows(raw: unknown): ComputerWindow[] {
-  const result = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).result : undefined;
-  if (!Array.isArray(result)) return [];
-  const out: ComputerWindow[] = [];
-  for (const item of result) {
-    if (!item || typeof item !== 'object') continue;
-    const w = item as Record<string, unknown>;
-    if (typeof w.id !== 'string' || typeof w.app !== 'string' || !w.app.trim()) continue;
-    out.push({ id: w.id, title: typeof w.title === 'string' ? w.title : '', app: w.app, focused: w.focused === true });
-  }
-  return out;
+export function isComputerUseLevel(value: unknown): value is ComputerUseLevel {
+  return typeof value === 'string' && (COMPUTER_USE_LEVELS as readonly string[]).includes(value);
 }
 
-/** The open windows, to offer their applications for the agent's list. Null when the desktop cannot answer. */
-export async function fetchComputerWindows(): Promise<ComputerWindow[] | null> {
-  try {
-    const r = await fetch('/api/ui/computer/list_windows', { method: 'POST' });
-    return r.ok ? parseComputerWindows(await r.json()) : null;
-  } catch {
-    return null;
-  }
-}
+/** A served level read defensively: anything unknown is off. */
+export const computerUseLevel = (value: unknown): ComputerUseLevel => (isComputerUseLevel(value) ? value : 'off');
 
 /**
- * How an application is driven: `foreground` (the screen, the real pointer and keyboard), `virtual`
- * ("Foreground, free pointer", macOS: its own window, the person keeps their pointer and keyboard) or
- * `background` (accessibility only). A copy of the daemon's `ComputerUseMode`.
+ * How a computer shared with another machine lets an application be driven: `foreground` (the screen, the real
+ * pointer and keyboard), `virtual` ("Foreground, free pointer", macOS: its own window, the person keeps their
+ * pointer and keyboard) or `background` (accessibility only). A copy of the daemon's `ComputerUseMode`.
  */
 export type ComputerAppMode = 'foreground' | 'virtual' | 'background';
 
@@ -225,10 +212,9 @@ export function normalizeAllowedApps(raw: unknown, fallback: ComputerAppMode = '
 }
 
 /**
- * What "All applications" leaves out until a person edits the list. A copy of the daemon's
- * `DEFAULT_COMPUTER_USE_EXCLUDED_APPS` (orchestrator/src/agent-config.ts): the editor needs it for an
- * agent not saved yet, and to tell whether a list is still the default one. `computer-use.test.ts`
- * compares the two.
+ * What "All applications" of a shared computer leaves out until its person edits the list. A copy of the daemon's
+ * `DEFAULT_SHARED_EXCLUDED_APPS` (orchestrator/src/machines/computer-host.ts), whose first part is
+ * `COMPUTER_SECRET_APPS` (computer-use/level.ts). `computer-use.test.ts` compares the two.
  */
 export const DEFAULT_EXCLUDED_APPS: readonly string[] = Object.freeze([
   // Password managers and key stores.
@@ -263,68 +249,6 @@ export function normalizeExcludedApps(raw: unknown): string[] {
     out.push(app);
   }
   return out;
-}
-
-/** Whether a list names exactly the default applications, in any order and case. */
-export function isDefaultExcludedApps(list: readonly string[]): boolean {
-  const wanted = new Set(DEFAULT_EXCLUDED_APPS.map((app) => app.toLowerCase()));
-  const got = new Set(list.map((app) => app.trim().toLowerCase()));
-  return got.size === wanted.size && [...wanted].every((app) => got.has(app));
-}
-
-/**
- * What a save sends: null while the list is the default one, so the agent keeps following the product's
- * defaults (an absent key would keep a list stored earlier), the names otherwise.
- */
-export function excludedAppsToSave(list: readonly string[]): string[] | null {
-  return isDefaultExcludedApps(list) ? null : [...list];
-}
-
-/** How rich an application's accessibility tree is: `rich` can be driven in the background. */
-export type AppVerdict = 'rich' | 'poor' | 'empty';
-
-/**
- * What the desktop knows of an open window's application: how rich its accessibility tree is, and, on a Mac
- * where the free pointer is possible, whether the application is known to take it (`works`) or to ignore it
- * (`refuses`); absent when nothing is known.
- */
-export interface AppProbe { verdict: AppVerdict; virtualInput?: 'works' | 'refuses' }
-
-/**
- * The mode a probe suggests: a rich tree works without the screen (background); otherwise the free pointer
- * when the application is known to take it, so the person keeps their mouse; otherwise the foreground.
- */
-export function modeForVerdict(probe: AppVerdict | AppProbe): ComputerAppMode {
-  const { verdict, virtualInput } = typeof probe === 'string' ? { verdict: probe, virtualInput: undefined } : probe;
-  if (verdict === 'rich') return 'background';
-  return virtualInput === 'works' ? 'virtual' : 'foreground';
-}
-
-/** Reads an `a11y_probe_app` answer defensively. */
-export function parseProbeVerdict(raw: unknown): AppVerdict | null {
-  return parseAppProbe(raw)?.verdict ?? null;
-}
-
-/** Reads an `a11y_probe_app` answer defensively, with what is known of the free pointer. */
-export function parseAppProbe(raw: unknown): AppProbe | null {
-  const result = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).result : undefined;
-  const fields = result && typeof result === 'object' ? result as Record<string, unknown> : {};
-  const verdict = fields.verdict;
-  if (verdict !== 'rich' && verdict !== 'poor' && verdict !== 'empty') return null;
-  const virtualInput = fields.virtualInput === 'works' || fields.virtualInput === 'refuses' ? fields.virtualInput : undefined;
-  return { verdict, ...(virtualInput ? { virtualInput } : {}) };
-}
-
-/** Asks the desktop what an open window's application allows (background, free pointer). Null when it cannot answer. */
-export async function probeComputerApp(windowId: string): Promise<AppProbe | null> {
-  try {
-    const r = await fetch('/api/ui/computer/a11y_probe_app', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ windowId }),
-    });
-    return r.ok ? parseAppProbe(await r.json()) : null;
-  } catch {
-    return null;
-  }
 }
 
 /** "Allow": the desktop shows the system prompts, or opens the Settings pane. */
@@ -387,8 +311,7 @@ export async function restartComputerApp(): Promise<boolean> {
 const UI_ALLOWED: Record<'GET' | 'POST', ReadonlySet<string>> = {
   GET: new Set(['status']),
   // The person's setup of the machine: system prompts and the restart they may need.
-  // list_windows is read-only: a person fills the agent's allowed applications from it. focus_window stays the agent's.
-  POST: new Set(['status', 'list_windows', 'a11y_probe_app', 'stop', 'resume', 'request_permissions', 'reset_permission', 'repair_permissions', 'cua_install', 'cua_update', 'cua_grant', 'cursor_settings', 'restart_app']),
+  POST: new Set(['status', 'stop', 'resume', 'request_permissions', 'reset_permission', 'repair_permissions', 'cua_install', 'cua_update', 'cua_grant', 'cursor_settings', 'restart_app']),
 };
 
 export function uiComputerPath(method: 'GET' | 'POST', command: string): string | null {
@@ -452,16 +375,14 @@ export async function sendCursorSettings(patch: Partial<CursorSettings> = {}): P
   }
 }
 
-/** The only bodies the UI proxy forwards: a window id for the probe, a fixed kind for the reset, nothing for every other command. */
+/** The only bodies the UI proxy forwards: a fixed kind for the reset, validated cursor settings, nothing for every other command. */
 export function uiComputerBody(command: string, raw: unknown): Record<string, unknown> | null {
   if (command === 'reset_permission') {
     const kind = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).kind : undefined;
     return kind === 'accessibility' || kind === 'screen' ? { kind } : null;
   }
   if (command === 'cursor_settings') return cursorSettingsBody(raw);
-  if (command !== 'a11y_probe_app') return {};
-  const id = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).windowId : undefined;
-  return typeof id === 'string' && /^[A-Za-z0-9:_.-]{1,64}$/.test(id) ? { windowId: id } : null;
+  return {};
 }
 
 /**

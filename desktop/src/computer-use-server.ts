@@ -63,9 +63,7 @@ export async function startComputerServer(
       response.end(JSON.stringify({
         ok: false,
         error: known ? error.message : 'Computer command failed.',
-        code: known ? error.code : 'internal_error',
-        ...(known && error.app ? { app: error.app } : {}),
-      }));
+        code: known ? error.code : 'internal_error',      }));
     }
   });
   server.requestTimeout = 60_000;

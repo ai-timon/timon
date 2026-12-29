@@ -228,7 +228,7 @@ const policyAgentSchema = z.object({
   }).strict()).max(200),
   /** Every application of this computer but `excludedApps`; only a person sets it. Absent = the applications listed above. */
   allApps: z.boolean().optional(),
-  /** Never driven while `allApps` is on. Absent = the same defaults as an agent's (`DEFAULT_COMPUTER_USE_EXCLUDED_APPS`). */
+  /** Never driven while `allApps` is on. Absent = `DEFAULT_SHARED_EXCLUDED_APPS` (computer-host.ts). */
   excludedApps: z.array(z.string().trim().min(1).max(200)).max(200).optional(),
 }).strict();
 export const computerHostPolicySchema = z.object({

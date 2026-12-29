@@ -130,7 +130,7 @@ async function startDaemon(label, home, port) {
   await mkdir(home, { recursive: true });
   // The two plugins this scenario needs: the fleet (off by default) and the computer-use routes (optional).
   // The action rules allow the two accessibility writes the scenario makes: with no rule, writing into a field
-  // or pressing a control is refused by default, on whichever daemon the call reaches first.
+  // or pressing a control of a shared computer is refused by default.
   const actionRules = [
     { command: 'a11y_action', action: 'set_value', decision: 'allow' },
     { command: 'a11y_action', action: 'press', decision: 'allow' },
@@ -275,7 +275,7 @@ async function main() {
   log('agent: pointed at the host');
   const created = await call(agentBase, 'POST', '/api/agents', {
     cookie: agentPerson.cookie,
-    body: { name: AGENT, system_prompt: 'remote computer use e2e', config: { computer_use: true, computer_use_apps: asApps('foreground'), computer_use_machine: device.id } },
+    body: { name: AGENT, system_prompt: 'remote computer use e2e', config: { computer_use: 'write', computer_use_machine: device.id } },
   });
   if (created.status >= 300) throw fail(`Creating the agent failed: HTTP ${created.status} ${JSON.stringify(created.json)}`);
   const missionToken = await runNode([join(root, 'scripts', 'computer-use-remote-mission.mjs'), orchestrator, AGENT, agentPerson.email], { TIMON_HOME: agentHome });
@@ -348,13 +348,13 @@ async function main() {
     await expectEventually(outText, 'clicked', 'press clicked the button on the host');
   }
 
-  log('the host policy: both sides filter');
+  log('the host policy: the host decides which applications are open');
   const policyOf = async (agents) => {
     const saved = await sharePolicy(agents);
     if (saved.status !== 200) throw fail(`Saving the policy failed: HTTP ${saved.status} ${JSON.stringify(saved.json)}`);
   };
   const before = await textarea();
-  // An agent absent from the policy is refused by the host, by name, whatever its own list says.
+  // An agent absent from the policy is refused by the host, by name, whatever its level.
   await policyOf([{ agent: OTHER_AGENT, apps: asApps('foreground') }]);
   const notAllowed = await send('type', { text: 'LEAK' }, 'type (agent not in the policy)');
   await expectRefusal(notAllowed, 403, 'computer_remote_not_allowed', 'agent absent from the host policy');
@@ -364,10 +364,10 @@ async function main() {
   const notShared = await send('type', { text: 'LEAK' }, 'type (application not shared)');
   await expectRefusal(notShared, 403, 'computer_app_not_allowed', 'application not shared by the host');
   if ((await textarea()) !== before) throw fail('A refused remote command changed the page.');
-  // The stricter mode wins: the host shares the application in the background only.
+  // The host's mode decides: it shares the application in the background only.
   await policyOf([{ agent: AGENT, apps: asApps('background') }]);
   const backgroundOnly = await send('type', { text: 'LEAK' }, 'type (host shares in the background)');
-  await expectRefusal(backgroundOnly, 403, 'computer_background_only', 'background wins over the agent\'s foreground');
+  await expectRefusal(backgroundOnly, 403, 'computer_background_only', 'the background mode of the host refuses the keyboard');
   if ((await textarea()) !== before) throw fail('A refused remote command changed the page.');
   await policyOf([{ agent: AGENT, apps: asApps('foreground') }]);
   // The accessibility steps left the focus on the name field and the button: put it back in the
@@ -377,15 +377,15 @@ async function main() {
   await expectEventually(textarea, `${before}!`, 'the host applies a changed policy at once');
 
   log('the host policy: "All applications" on the host');
-  // No application is listed on the host: the agent's own list is the only filter, and it is accepted.
+  // No application is listed on the host: everything it does not exclude is open.
   await policyOf([{ agent: AGENT, apps: [], allApps: true, excludedApps: ['definitely-not-this-app'] }]);
   await js('document.getElementById("t").focus()');
   await agent('type', { text: '?' }, 'type (host: all applications)');
   await expectEventually(textarea, `${before}!?`, 'an application the host never listed is driven through "All applications"');
-  // An exclusion of the host always wins, even for an application the agent lists.
+  // An exclusion of the host always wins, whatever the agent's level.
   await policyOf([{ agent: AGENT, apps: [], allApps: true, excludedApps: ALLOWED }]);
   const excluded = await send('type', { text: 'LEAK' }, 'type (host excludes the application)');
-  await expectRefusal(excluded, 403, 'computer_app_not_allowed', 'application excluded by the host');
+  await expectRefusal(excluded, 403, 'computer_app_excluded', 'application excluded by the host');
   if ((await textarea()) !== `${before}!?`) throw fail('A command refused by a host exclusion changed the page.');
   await policyOf([{ agent: AGENT, apps: asApps('foreground') }]);
 

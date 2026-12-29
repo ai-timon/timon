@@ -7,10 +7,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import {
-  COMPUTER_DEFAULT_MAX_WIDTH, ComputerCommandError, FRONT_WINDOW, type AllAppsScope, type RefusedApp, type AllowedApp, type ComputerActor, type ComputerUseMode, type ComputerCommand, type ComputerRequest, type PermissionKind, type ComputerUnavailableReason, type TimonAccess,
+  COMPUTER_DEFAULT_MAX_WIDTH, ComputerCommandError, FRONT_WINDOW, type AllAppsScope, type AllowedApp, type ComputerActor, type ComputerUseMode, type ComputerCommand, type ComputerRequest, type PermissionKind, type ComputerUnavailableReason, type TimonAccess,
 } from './computer-use-protocol.js';
 import { clipToDisplay, imageToPoints, pointsToImage, screenshotSize, type DisplayInfo, type Frame, type ImageSize, type Region } from './computer-use-geometry.js';
-import { A11Y_DEFAULT_MAX_DEPTH, A11Y_MAX_DEPTH, A11Y_MAX_NODES, A11Y_PROBE_MAX_NODES, A11yError, buildTree, elementId, parseElementId, probeVerdict, type A11yBackend, type A11yBounds, type A11yTargetApproval, type A11yTree } from './computer-use-a11y.js';
+import { A11Y_DEFAULT_MAX_DEPTH, A11Y_MAX_DEPTH, A11Y_MAX_NODES, A11yError, buildTree, elementId, parseElementId, type A11yBackend, type A11yBounds, type A11yTargetApproval, type A11yTree } from './computer-use-a11y.js';
 import { MarkStaleError, resolveMark, selectMarks, type MarkSnapshot, type ScreenMark } from './computer-use-marks.js';
 import type { PointerEvent } from './computer-use-pointer.js';
 import { selectA11yBackend } from './computer-use-a11y-select.js';
@@ -70,11 +70,6 @@ class ActionPrepared {
 
 function actionTargetChanged(): ComputerCommandError {
   return new ComputerCommandError('The target of the confirmed action changed or the approval expired. Inspect the window and request a new confirmation.', 409, 'computer_action_target_changed');
-}
-
-/** The daemon's own refusal, given here because only the desktop knows which window the gesture lands in. */
-function outsideTimon(): ComputerCommandError {
-  return new ComputerCommandError('The computer-use rules refused this action.', 403, 'computer_action_denied');
 }
 
 /** The width, in pixels, of the capture the conversation's card keeps. */
@@ -234,8 +229,6 @@ interface Lane {
   timon: { windowId: string; frame: (ImageSize & { page: ImageSize }) | null } | null;
   /** Scoped to the command the lane runs: the read-only pass of a confirmation, or the approval being carried out. */
   confirmation: 'prepare' | PreparedAction | null;
-  /** The running command (`timon_action`) may only land in a window of this app: `confirmTarget` refuses any other. */
-  timonOnly: boolean;
   /** The locks the running command holds, let go when it ends. */
   lease: ComputerLease;
   /** `stops` when the running command was sent (-1 if it was sent while stopped): a stop since refuses it, even after a resume. */
@@ -673,7 +666,7 @@ export class ComputerUseService {
     if (!lane) {
       lane = {
         key, agent: actor === 'agent' ? agent : undefined, drawing: actor === 'agent', tail: Promise.resolve(), frame: null,
-        capturedWindow: null, timon: null, confirmation: null, timonOnly: false, lease: new ComputerLease(this.locks), sentAt: 0,
+        capturedWindow: null, timon: null, confirmation: null, lease: new ComputerLease(this.locks), sentAt: 0,
       };
       this.lanes.set(key, lane);
     }
@@ -708,15 +701,8 @@ export class ComputerUseService {
         if (command.command === 'prepare_action' || command.command === 'confirmed_action') {
           return await this.confirmedDispatch(lane, actor, command, { apps, everything, timon });
         }
-        if (command.command === 'timon_action') {
-          if (actor !== 'agent') throw new ComputerCommandError('Only an agent\'s action is limited to Timon.', 403, 'forbidden');
-          // The daemon asks only when the person opened Timon; a level turned off since closes it here as well.
-          if (timon === 'off') throw outsideTimon();
-          lane.timonOnly = true;
-          return await this.dispatch(lane, actor, command.action, { apps, everything, timon });
-        }
         return await this.dispatch(lane, actor, command, { apps, everything, timon });
-      } finally { lane.timonOnly = false; lane.lease.drop(); }
+      } finally { lane.lease.drop(); }
     });
     lane.tail = run.catch(() => undefined);
     return run;
@@ -754,21 +740,8 @@ export class ComputerUseService {
     }
   }
 
-  /**
-   * Under `timon_action`, any window this app did not draw is refused. Told by the owning process only: a title is
-   * whatever another application writes, and here it would open the gesture instead of closing it.
-   */
-  private refuseOutsideTimon(lane: Lane, pid: number | undefined): void {
-    if (!lane.timonOnly) return;
-    let own: readonly number[] = [];
-    try { own = this.deps.ownPids?.() ?? []; } catch { /* unreadable: nothing is known to be ours, so it is refused */ }
-    if (!isOwnProcess(pid, own)) throw outsideTimon();
-  }
-
   /** The last check before any action, on the window it lands in. */
   private confirmTarget(lane: Lane, target: ActionTarget, observations: PreparedAction['observations'] = []): void {
-    // The `timon` engine only knows this app's own pages.
-    if (target.engine !== 'timon') this.refuseOutsideTimon(lane, target.window?.pid);
     const approved = lane.confirmation;
     if (!approved) return;
     if (this.stopped || (target.window && (!target.window.id || !target.window.pid))) throw actionTargetChanged();
@@ -867,9 +840,6 @@ export class ComputerUseService {
       if (TIMON_PAGE_GATED.has(command.command)) this.refuseTimonPage(front, 'The window in front', access);
       await this.requireForeground(front.app, access, 'The foreground application');
     }
-    if (command.command === 'a11y_probe_app' && actor !== 'human') {
-      throw new ComputerCommandError('Only a person can probe an application.', 403, 'forbidden');
-    }
     switch (command.command) {
       case 'list_windows': return this.windows(platform);
       case 'focus_window': return this.focus(lane, actor, platform, command.id, access);
@@ -877,7 +847,6 @@ export class ComputerUseService {
       case 'wait_for': return this.waitFor(lane, actor, platform, display, command, access);
       case 'a11y_tree': return this.a11yTree(lane, actor, platform, display, command, access);
       case 'a11y_action': return this.a11yAction(lane, actor, platform, command, access, display);
-      case 'a11y_probe_app': return this.probeApp(lane, display, command.windowId);
       case 'screenshot': return this.screenshot(lane, actor, platform, display, command, access);
       case 'cursor_position': {
         const point = this.deps.cursor();
@@ -890,25 +859,13 @@ export class ComputerUseService {
     }
   }
 
-  private notAllowed(app: Parameters<typeof describeApp>[0], access: AppAccess, subject = 'The foreground application', needs: RefusedApp['needs'] = 'any'): ComputerCommandError {
+  private notAllowed(app: Parameters<typeof describeApp>[0], access: AppAccess, subject = 'The foreground application'): ComputerCommandError {
     const where = app ? `${subject} is ${describeApp(app)}` : 'The foreground application could not be read';
     if (app && access.everything && isAppExcluded(app, access.everything.excluded)) {
-      return new ComputerCommandError(`${where}, which this agent's excluded applications name, so this action is refused even with all applications allowed. Only the user can lift the exclusion.`, 403, 'computer_app_excluded');
+      return new ComputerCommandError(`${where}, which stays closed to agents on this computer (a password manager, or an application its owner closed), so this action is refused.`, 403, 'computer_app_excluded');
     }
-    const why = access.apps.length === 0 ? 'this agent has no allowed applications' : 'it is not in this agent\'s allowed applications';
-    return new ComputerCommandError(`${where}, and ${why}, so this action is refused.`, 403, 'computer_app_not_allowed', this.refusedApp(app, needs, access));
-  }
-
-  /**
-   * What the daemon may offer the person to allow from the conversation: the application's names.
-   * Nothing for an unreadable application, nor for Timon itself unless the person opened it to agents.
-   */
-  private refusedApp(app: Parameters<typeof describeApp>[0], needs: RefusedApp['needs'], access?: AppAccess): RefusedApp | undefined {
-    if (!app) return undefined;
-    let ownBundle: string | null = null;
-    try { ownBundle = this.deps.bundleId?.() ?? null; } catch { /* the names still decide */ }
-    if ((access?.timon ?? 'off') === 'off' && isTimonApp(app, undefined, [], ownBundle)) return undefined;
-    return { ...(app.name ? { name: app.name } : {}), ...(app.bundle ? { bundle: app.bundle } : {}), ...(app.exe ? { exe: app.exe } : {}), needs };
+    const why = access.apps.length === 0 ? 'no application is open to this agent' : 'it is not one of the applications open to this agent';
+    return new ComputerCommandError(`${where}, and ${why}, so this action is refused.`, 403, 'computer_app_not_allowed');
   }
 
   /**
@@ -931,9 +888,12 @@ export class ComputerUseService {
     throw timonPageRefusal(subject);
   }
 
-  /** Reading a Timon window as text shows what a capture paints out: refused once protected access promises that. */
+  /**
+   * Reading a Timon window as text shows what a capture refuses or paints out: closed like one, at every level but
+   * "full". An agent may read the whole computer, so no list of applications keeps it out of Timon's text.
+   */
   private refuseTimonRead(entry: WindowEntry, access: AppAccess): void {
-    if (access.timon === 'protected') this.refuseCuaTimon(entry, access);
+    this.refuseCuaTimon(entry, access);
   }
 
   /** The Timon page a command names: by its window's id, or the one with the keyboard for the window in front. */
@@ -1074,9 +1034,9 @@ export class ComputerUseService {
   }
 
   /** The application must be allowed in any mode (reading and acting through accessibility). */
-  private requireAllowed(app: Parameters<typeof describeApp>[0], access: AppAccess, subject: string, needs: RefusedApp['needs'] = 'any'): ComputerUseMode {
+  private requireAllowed(app: Parameters<typeof describeApp>[0], access: AppAccess, subject: string): ComputerUseMode {
     const mode = appMode(app, access.apps, 'foreground', access.everything);
-    if (!mode) throw this.notAllowed(app, access, subject, needs);
+    if (!mode) throw this.notAllowed(app, access, subject);
     return mode;
   }
 
@@ -1086,10 +1046,10 @@ export class ComputerUseService {
    * real screen, pointer or keyboard for it instead is refused, never run.
    */
   private async requireForeground(app: Parameters<typeof describeApp>[0], access: AppAccess, subject: string): Promise<void> {
-    const mode = this.requireAllowed(app, access, subject, 'foreground');
+    const mode = this.requireAllowed(app, access, subject);
     const name = app?.name || app?.exe || app?.bundle || 'This application';
     if (mode === 'background') {
-      throw new ComputerCommandError(`${name} is allowed in the background only: use a11y_tree / a11y_action. Screenshots, the mouse and the keyboard are refused for it.`, 403, 'computer_background_only', this.refusedApp(app, 'foreground'));
+      throw new ComputerCommandError(`${name} is allowed in the background only: use a11y_tree / a11y_action. Screenshots, the mouse and the keyboard are refused for it.`, 403, 'computer_background_only');
     }
     if (mode === 'virtual') {
       throw new ComputerCommandError(
@@ -1110,8 +1070,8 @@ export class ComputerUseService {
     throw new ComputerCommandError(
       `${name} is set to "Foreground, free pointer", but Cua Driver ${this.cuaProblem ? 'cannot be used' : 'is not running'}, and nothing else can send events to one application.${why} `
       + 'Nothing was done, and the real pointer was not used instead. '
-      + 'Ask the user to set this application to Foreground in the agent\'s allowed applications, then try again.',
-      422, 'computer_virtual_input_unsupported', this.refusedApp(app, 'foreground'));
+      + 'Ask the owner of this computer to set this application to Foreground, then try again.',
+      422, 'computer_virtual_input_unsupported');
   }
 
   /** The rectangle of the display a window covers, or `window_not_visible`. */
@@ -1221,7 +1181,7 @@ export class ComputerUseService {
     // An application driven in the background never gets the user's focus, mouse or keyboard.
     const mode = actor === 'agent' ? this.requireAllowed(app, access, 'The application of that element') : 'foreground';
     if (mode === 'background' && command.action === 'focus') {
-      throw new ComputerCommandError('This application is allowed in the background only: use a11y_tree and a11y_action. Focusing an element would take the user\'s focus.', 403, 'computer_background_only', this.refusedApp(app, 'foreground'));
+      throw new ComputerCommandError('This application is allowed in the background only: use a11y_tree and a11y_action. Focusing an element would take the user\'s focus.', 403, 'computer_background_only');
     }
     if (window && command.action === 'focus') {
       throw new ComputerCommandError('Focusing an element would take the user\'s focus while the driver works in the background.', 422, 'a11y_action_unsupported');
@@ -1284,7 +1244,7 @@ export class ComputerUseService {
     catch { throw new ComputerCommandError('Reading the windows failed.', 502, 'windows_failed'); }
     if (!entry) throw new ComputerCommandError('No open window has this id.', 404, 'window_not_found');
     const app = entry.identity;
-    if (actor === 'agent' && this.requireAllowed(app, access, 'The application of that window', 'foreground') === 'virtual') this.requireVirtualInput(app);
+    if (actor === 'agent' && this.requireAllowed(app, access, 'The application of that window') === 'virtual') this.requireVirtualInput(app);
     // An agent only brings forward the windows of the applications it may drive in the foreground.
     if (actor === 'agent') await this.requireForeground(app, access, 'The application of that window');
     if (lane.confirmation) this.refuseTimonPage(entry, 'That window', access);
@@ -1312,7 +1272,7 @@ export class ComputerUseService {
         if (access.timon !== 'full' && isTimonApp(app.identity, app.pid, own, ownBundle)) {
           throw new ComputerCommandError('Timon itself cannot be opened by an agent: only the user acts in Timon, where cards and permissions are approved.', 403, 'computer_timon_page');
         }
-        if (this.requireAllowed(app.identity, access, 'That application', 'foreground') === 'virtual') this.requireVirtualInput(app.identity);
+        if (this.requireAllowed(app.identity, access, 'That application') === 'virtual') this.requireVirtualInput(app.identity);
         await this.requireForeground(app.identity, access, 'That application');
       }
       this.confirmTarget(lane, { engine: 'native', app: app.identity, detail: app });
@@ -1379,8 +1339,8 @@ export class ComputerUseService {
           let app;
           try { app = await windowApp(platform, this.exec, info.id); } catch { throw new ComputerCommandError('Reading the windows failed.', 502, 'windows_failed'); }
           if (actor === 'agent') {
-            // The list carries no process: read again with it, and only at the level that needs to know.
-            if (access.timon === 'protected') {
+            // The list carries no process: read again with it, unless Timon is open like any application.
+            if (access.timon !== 'full') {
               const entry = await findWindow(platform, this.exec, info.id).catch(() => null);
               if (!entry) return null;
               this.refuseTimonRead(entry, access);
@@ -1409,16 +1369,6 @@ export class ComputerUseService {
         return answer(found !== null, waitedMs, found ? { quietMs: condition.quietMs } : {});
       }
     }
-  }
-
-  /** For a person adding an application: is its accessibility tree rich enough to be driven in the background? */
-  private async probeApp(lane: Lane, display: DisplayInfo, windowId: string): Promise<unknown> {
-    await this.requireA11y();
-    let raw;
-    try { raw = await this.a11y.tree({ windowId, maxDepth: A11Y_DEFAULT_MAX_DEPTH, maxNodes: A11Y_PROBE_MAX_NODES }); }
-    catch (error) { throw this.a11yFailure(error, 'Reading the accessibility tree failed.'); }
-    const tree = buildTree({ id: windowId, title: '', app: '' }, raw, { maxDepth: A11Y_DEFAULT_MAX_DEPTH, maxNodes: A11Y_PROBE_MAX_NODES }, display, this.currentFrame(lane, display));
-    return probeVerdict(tree.nodes);
   }
 
   /**
@@ -1607,6 +1557,12 @@ export class ComputerUseService {
       if (target && (under?.id !== target.window.id || under.pid !== target.pid)) {
         throw new ComputerCommandError('The captured window is no longer under that point. Bring it to the front and take a new screenshot.', 409, 'computer_capture_target_changed');
       }
+      // Without a capture the point is a guess, and every other application is open: a password manager left
+      // visible beside the window in front must not take it.
+      if (!target && under?.id && access.everything?.excluded.length) {
+        const entry = await findWindow(platform, this.exec, under.id).catch(() => null);
+        if (entry && isAppExcluded(entry.identity, access.everything.excluded)) throw this.notAllowed(entry.identity, access, 'The application under that point');
+      }
     }
   }
 
@@ -1662,7 +1618,7 @@ export class ComputerUseService {
       default: throw new ComputerCommandError('Unknown computer command.', 404, 'unknown_command');
     }
     if (actor === 'agent') await this.refuseTimonUnder(lane, platform, display, action, access);
-    if (lane.confirmation || lane.timonOnly) await this.confirmNativeInput(lane, platform, display, action, access);
+    if (lane.confirmation) await this.confirmNativeInput(lane, platform, display, action, access);
     const motion = lane.confirmation ? undefined : this.motion(display);
     // The ghost pointer glides alongside the real one, from the same place and for the same time.
     this.drawAction(lane, action, motion);
@@ -1876,10 +1832,10 @@ export class ComputerUseService {
    * two differ only on the usual path: Cua works in the background for both). Background only: a11y only.
    */
   private requireDrivable(app: AppIdentity, access: AppAccess, subject: string): ComputerUseMode {
-    const mode = this.requireAllowed(app, access, subject, 'foreground');
+    const mode = this.requireAllowed(app, access, subject);
     if (mode === 'background') {
       const name = app.name || app.exe || app.bundle || 'This application';
-      throw new ComputerCommandError(`${name} is allowed in the background only: use a11y_tree / a11y_action. Screenshots, the mouse and the keyboard are refused for it.`, 403, 'computer_background_only', this.refusedApp(app, 'foreground'));
+      throw new ComputerCommandError(`${name} is allowed in the background only: use a11y_tree / a11y_action. Screenshots, the mouse and the keyboard are refused for it.`, 403, 'computer_background_only');
     }
     return mode;
   }
@@ -2254,8 +2210,6 @@ export class ComputerUseService {
     if (state.lane.confirmation && state.frame && state.frame.pid !== win.pid) throw actionTargetChanged();
     const entry = cuaEntry(win, scan.apps, scan.front?.id === win.id);
     this.refuseCuaTimon(entry, access);
-    // Before `cuaPlace`, which may move the window: a refused gesture leaves the other application as it was.
-    this.refuseOutsideTimon(state.lane, win.pid);
     const mode = this.requireDrivable(entry.identity, access, 'The application of that window');
     // Agents take turns in one window. Under X11 an application in the Foreground mode takes real events, which
     // land wherever the person's pointer and focus are: one agent at a time there, whatever the window.

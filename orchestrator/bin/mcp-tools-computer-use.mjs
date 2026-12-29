@@ -2,12 +2,11 @@
  * MCP tool that asks the user to let an agent control their computer (CLI
  * `timon computer propose`).
  *
- * Nothing is granted from here. Widening `computer_use` or `computer_use_apps`
- * stays a person's decision: `computer_use_propose` raises a card in the
- * mission's conversation, the person allows or refuses it there, and the answer
- * comes back as a message. The daemon reads the mission from the token, and
- * applies the proposal at once for a mission that runs in bypassPermissions
- * (its free shell can already drive the screen) when its account may allow it.
+ * Nothing is granted from here. The level of an agent (`computer_use`) stays a
+ * person's decision: `computer_use_propose` raises a card in the mission's
+ * conversation, the person allows or refuses it there, and the answer comes back
+ * as a message, whatever the permission mode of the mission. The daemon reads
+ * the mission from the token.
  */
 
 export const tools = [
@@ -15,33 +14,21 @@ export const tools = [
     name: 'computer_use_propose',
     title: 'Ask to allow computer use',
     description:
-      'Asks the user to let an agent control the computer (CLI `timon computer propose`): turn computer use on, add '
-      + 'applications it may click and type in, or remove some. Usually it changes nothing by itself: it shows a card in THIS '
-      + 'conversation with the agent\'s current state and the state after, and only the user\'s click on Allow applies it '
-      + '(the proposal expires after 24 hours). Their decision comes back to you as a message; the answer is then {status: "pending"}. '
-      + 'When a computer_ call says this machine has no Timon screen, use it, or ask the user: the other computer must share its screen with this machine (Machines settings, on that computer) and be set as the agent\'s target machine (agent settings). '
-      + 'When this mission runs in bypassPermissions (no guardrails) and its account may allow computer use, it is applied at once, '
-      + 'with no card: the answer is {status: "applied"} and its message says what is in place. Either way, never propose the same '
-      + 'change twice. `agent` is the exact name from agent_list. Name an application as the user '
-      + 'says it ("Discord") or, better, as the system names it (macOS bundle id `com.hnc.Discord`, Windows `Discord.exe`, '
-      + 'Linux `discord`): the desktop accepts either. Each application is driven in the foreground (the user\'s screen, mouse and keyboard) or the background (accessibility only): the card shows the mode of each one. At most 20 applications per list, 200 characters each.',
+      'Asks the user to change what an agent may do with the computer (CLI `timon computer propose`): nothing, look at the '
+      + 'whole computer, or also click and type in it. It changes nothing by itself: it shows a card in THIS '
+      + 'conversation with the agent\'s level now and after, and only the user\'s click on Allow applies it, in every permission mode '
+      + '(the proposal expires after 24 hours). The answer is {status: "pending"}; their decision comes back to you as a message. '
+      + 'Never propose the same change twice, and ask for "read" when looking is enough. `agent` is the exact name from agent_list. '
+      + 'When a computer_ call says this machine has no Timon screen, use it, or ask the user: the other computer must share its screen with this machine (Machines settings, on that computer) and be set as the agent\'s target machine (agent settings).',
     inputSchema: {
       type: 'object',
       properties: {
         agent: { type: 'string', description: 'Exact name of the agent that would get the access (agent_list).' },
-        addApps: {
-          type: 'array', maxItems: 20,
-          items: {
-            oneOf: [
-              { type: 'string' },
-              { type: 'object', properties: { app: { type: 'string' }, mode: { type: 'string', enum: ['foreground', 'background'] } }, required: ['app', 'mode'], additionalProperties: false },
-            ],
-          },
-          description: 'Applications to allow: a name (the agent\'s default mode) or { app, mode } with mode "foreground" or "background". Native applications with a rich accessibility tree (TextEdit, Notes, Finder) can run in the background; games and canvas applications (Discord, browsers\' web pages, games) have an empty tree and need "foreground". Listing an application already allowed changes its mode.',
+        level: {
+          type: 'string', enum: ['off', 'read', 'write'],
+          description: '"off": no access. "read": it sees the whole computer (captures, windows, their text) and touches nothing. "write": it also uses the mouse, the keyboard and the windows, in every application, with no confirmation on the way.',
         },
-        removeApps: { type: 'array', items: { type: 'string' }, maxItems: 20, description: 'Applications to stop allowing.' },
-        enable: { type: 'boolean', description: 'true turns computer use on for the agent, false turns it off.' },
-        machine: { type: ['string', 'null'], description: 'The computer the agent drives: the current name (or device id) of a machine of the user\'s own account that shares its screen with this daemon, e.g. their laptop when you run on a server with no screen. null or "" = the machine the agent runs on. The card shows the target before and after; a proposal that names a machine always goes through a card, even without guardrails.' },
+        machine: { type: ['string', 'null'], description: 'The computer the agent drives: the current name (or device id) of a machine of the user\'s own account that shares its screen with this daemon, e.g. their laptop when you run on a server with no screen. null or "" = the machine the agent runs on. The card shows the target before and after.' },
         note: { type: 'string', description: 'Plain text shown on the card: why (max 300 characters).' },
       },
       required: ['agent'],
@@ -54,7 +41,7 @@ export const handlers = {
   async computer_use_propose(args, { call, env }) {
     if (!env.missionId) throw new Error('computer_use_propose only works inside a mission (TIMON_MISSION_ID is not set)');
     const body = {};
-    for (const key of ['agent', 'addApps', 'removeApps', 'enable', 'machine', 'note']) {
+    for (const key of ['agent', 'level', 'machine', 'note']) {
       if (args[key] !== undefined) body[key] = args[key];
     }
     const r = await call('POST', '/api/computer/proposals', body);

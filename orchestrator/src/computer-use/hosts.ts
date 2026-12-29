@@ -10,7 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import { apiError } from '../api-error.js';
 import { NativeComputerError } from '../native-computer-provider.js';
-import type { ComputerUseApp } from '../agent-config.js';
+import type { ComputerUseApp } from '../computer-use-mode.js';
 import { getDevice, listDevices } from '../users/devices.js';
 
 /** A host is offline once it has not announced itself for this long (it does every 15 s). */
@@ -35,7 +35,7 @@ export type HostCommand = {
   command: string;
   args: Record<string, unknown>;
   allowedApps: ComputerUseApp[];
-  /** The agent's own "All applications" switch, its exclusions and its default mode: the host intersects them with its policy. */
+  /** What this side asks for: every application but the password managers. The host intersects it with its own policy, which decides. */
   allApps?: true;
   excludedApps?: string[];
   mode?: ComputerUseApp['mode'];

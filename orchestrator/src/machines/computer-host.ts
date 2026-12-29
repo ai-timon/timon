@@ -13,9 +13,10 @@
  *
  * Each command is executed by the local desktop provider as an AGENT, with the
  * applications of the command INTERSECTED with this machine's policy for that
- * agent, the stricter mode winning: the agent daemon filters with the agent's
- * own list, this side with the person's. "All applications" (the agent's or this computer's) is
- * resolved by `hostScope`. An agent absent from the policy is
+ * agent, the stricter mode winning. The agent daemon no longer holds a list: it
+ * names every application but the password managers, so this side's list decides
+ * (a daemon that predates the levels still sends its own). "All applications" on
+ * either side is resolved by `hostScope`. An agent absent from the policy is
  * refused (`computer_remote_not_allowed`). `stop` from the agent daemon is
  * accepted (stopping is always allowed, as a person's act); `resume` and the
  * set-up commands are never taken from the network. Every command is journaled
@@ -29,7 +30,7 @@ import { hostname } from 'node:os';
 import { z } from 'zod';
 import { apiError } from '../api-error.js';
 import { dbApi } from '../db.js';
-import { DEFAULT_COMPUTER_USE_EXCLUDED_APPS } from '../agent-config.js';
+import { COMPUTER_SECRET_APPS } from '../computer-use/level.js';
 import { loosestComputerUseMode, stricterComputerUseMode, type ComputerUseMode } from '../computer-use-mode.js';
 import { callNativeComputer, computerErrorBody, NativeComputerError } from '../native-computer-provider.js';
 import { commandTimeout, isComputerCommand, isGuardedComputerCommand, journalArgs, parseGuardedComputerCommand, SCHEMAS } from '../computer-use/commands.js';
@@ -85,6 +86,25 @@ export type HostOutcome =
 
 const norm = (app: string): string => app.trim().toLowerCase();
 
+/**
+ * What "All applications" of a shared computer leaves out until its person edits the list: password managers,
+ * the usual terminals of the three systems (a shell runs anything), and Timon itself (an agent from elsewhere
+ * would reach this computer's permissions). Named as `COMPUTER_SECRET_APPS` is.
+ */
+export const DEFAULT_SHARED_EXCLUDED_APPS: readonly string[] = Object.freeze([
+  ...COMPUTER_SECRET_APPS,
+  // Terminals.
+  'Terminal', 'com.apple.Terminal', 'iTerm2', 'com.googlecode.iterm2', 'Warp', 'dev.warp.Warp-Stable',
+  'Ghostty', 'com.mitchellh.ghostty', 'Alacritty', 'kitty', 'WezTerm', 'wezterm-gui', 'org.wezfurlong.wezterm',
+  'Hyper', 'Tabby',
+  'gnome-terminal', 'gnome-terminal-server', 'org.gnome.Terminal', 'kgx', 'org.gnome.Console', 'ptyxis', 'org.gnome.Ptyxis',
+  'konsole', 'xterm', 'uxterm', 'urxvt', 'rxvt', 'xfce4-terminal', 'tilix', 'terminator', 'mate-terminal', 'lxterminal',
+  'qterminal', 'foot', 'terminology', 'deepin-terminal', 'guake', 'yakuake', 'tilda', 'st',
+  'WindowsTerminal', 'Windows Terminal', 'wt', 'cmd', 'powershell', 'pwsh', 'Windows PowerShell', 'conhost', 'OpenConsole', 'mintty',
+  // Timon itself, packaged and run from the sources.
+  'Timon', 'com.timon.desktop', 'timon-desktop', 'timon-dev',
+]);
+
 /** What the desktop may drive: the applications in BOTH lists, in the stricter mode. */
 export function intersectApps(commandApps: readonly AppEntry[], policyApps: readonly AppEntry[]): AppEntry[] {
   const own = new Map(policyApps.map((entry) => [norm(entry.app), entry]));
@@ -118,7 +138,7 @@ export function hostScope(
   const agentMode: Mode = cmd.mode ?? 'foreground';
   const agentApps = cmd.allowedApps ?? [];
   const agentExcluded = cmd.excludedApps ?? [];
-  const hostExcluded = entry.excludedApps ?? [...DEFAULT_COMPUTER_USE_EXCLUDED_APPS];
+  const hostExcluded = entry.excludedApps ?? [...DEFAULT_SHARED_EXCLUDED_APPS];
   const strict = stricterComputerUseMode;
   // The default a list implies: the loosest of its modes (bare names never reach this side).
   const implied = (apps: readonly AppEntry[]): Mode => loosestComputerUseMode(apps.map((one) => one.mode));
@@ -162,7 +182,7 @@ function refusal(error: NativeComputerError): HostOutcome {
 /** Commands a person may give from the agent daemon: stopping only. The rest of the set-up is this computer's. */
 const REMOTE_PERSON_COMMANDS = new Set(['stop']);
 // Minimising Timon needs the approval of the person in front of it: the agent daemon's card is not theirs.
-const NEVER_REMOTE = new Set(['resume', 'request_permissions', 'reset_permission', 'repair_permissions', 'cua_install', 'cua_update', 'cua_grant', 'cursor_settings', 'restart_app', 'a11y_probe_app', 'minimize_timon', 'restore_timon']);
+const NEVER_REMOTE = new Set(['resume', 'request_permissions', 'reset_permission', 'repair_permissions', 'cua_install', 'cua_update', 'cua_grant', 'cursor_settings', 'restart_app', 'minimize_timon', 'restore_timon']);
 
 /** One command against this computer's policy, run by the local desktop. */
 export async function executeHostCommand(
@@ -191,7 +211,7 @@ export async function executeHostCommand(
     if (REMOTE_PERSON_COMMANDS.has(cmd.command)) return { ok: true, result: await call(cmd.command, args, 'human') };
     const entry = policy.agents.find((candidate) => candidate.agent === cmd.agent);
     // A refusal leaves a request for the person of this computer (their decision, in Settings › Machines).
-    const hostExcluded = new Set((entry?.excludedApps ?? [...DEFAULT_COMPUTER_USE_EXCLUDED_APPS]).map(norm));
+    const hostExcluded = new Set((entry?.excludedApps ?? [...DEFAULT_SHARED_EXCLUDED_APPS]).map(norm));
     // With "All applications" on this computer, an application not excluded needs no request.
     const asked = (cmd.allowedApps ?? []).filter((wanted) => !(entry?.allApps === true && !hostExcluded.has(norm(wanted.app))) && !entry?.apps.some((have) => have.app.trim().toLowerCase() === wanted.app.trim().toLowerCase()));
     const wantsAll = cmd.allApps === true && entry?.allApps !== true;

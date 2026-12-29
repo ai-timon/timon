@@ -34,7 +34,7 @@ var KEY_ALIAS = {
 var NAVIGATION = /* @__PURE__ */ new Set(["escape", "tab", "up", "down", "left", "right", "home", "end", "pageup", "pagedown"]);
 var KNOWN_KEYS = /* @__PURE__ */ new Set([...NAVIGATION, "enter", "space", "backspace", "delete"]);
 var COMMON_SHORTCUTS = /* @__PURE__ */ new Set(["a", "b", "c", "f", "i", "n", "q", "s", "u", "v", "w", "x", "z", "backspace", "delete"]);
-var DEFAULT_ALLOWED_COMMANDS = /* @__PURE__ */ new Set([
+var SHARED_ALLOWED_COMMANDS = /* @__PURE__ */ new Set([
   "status",
   "screenshot",
   "list_windows",
@@ -64,23 +64,37 @@ function shortcutOf(raw) {
   return { name: [...ordered, key].join("+"), key, modifiers: ordered };
 }
 function ruleFor(command, args, rules, shortcut) {
-  return rules.find((r) => r.command === command && (r.action === void 0 || r.action === args.action) && (r.shortcut === void 0 || shortcutOf(r.shortcut)?.name === shortcut));
+  return rules.find((r) => r.command === command && (r.action === void 0 || r.action === args.action) && (r.shortcut === void 0 || shortcutOf(r.shortcut)?.name === shortcut))?.decision;
 }
-var GESTURES = /* @__PURE__ */ new Set(["click", "double_click", "drag", "a11y_action"]);
-function deniedForWantOfRule(command, args, rules) {
-  return GESTURES.has(command) && !ruleFor(command, args, rules, void 0) && computerActionDecision(command, args, rules) === "deny";
+var STRICTNESS = { allow: 0, confirm: 1, deny: 2 };
+function keysTyped(text) {
+  if (typeof text !== "string") return [];
+  return [
+    .../[\r\n]/.test(text) ? ["enter"] : [],
+    ...text.includes("	") ? ["tab"] : [],
+    .../^[ \t]*$/.test(text) && text.includes(" ") ? ["space"] : []
+  ];
 }
-function computerActionDecision(command, args, rules) {
-  const shortcut = command === "key" ? shortcutOf(args.keys) : null;
-  if (command === "key" && (!shortcut || rules.some((r) => r.shortcut !== void 0 && !shortcutOf(r.shortcut)))) return "deny";
-  const rule = ruleFor(command, args, rules, shortcut?.name);
-  if (rule) return rule.decision;
-  if (!shortcut) {
+function writtenDecision(command, args, rules) {
+  if (command === "key") {
+    const shortcut = shortcutOf(args.keys);
+    const named = rules.filter((r) => r.command === "key" && r.shortcut !== void 0);
+    if (named.length > 0 && (!shortcut || named.some((r) => !shortcutOf(r.shortcut)))) return "deny";
+    return ruleFor(command, args, rules, shortcut?.name) ?? null;
+  }
+  const found = [ruleFor(command, args, rules)];
+  if (command === "type") found.push(...keysTyped(args.text).map((key) => ruleFor("key", {}, rules, key)));
+  return found.reduce((strictest, next) => next !== void 0 && (strictest === null || STRICTNESS[next] > STRICTNESS[strictest]) ? next : strictest, null);
+}
+function sharedDefault(command, args) {
+  if (command !== "key") {
     if (command === "minimize_timon") return "confirm";
     if (command === "a11y_action") return args.action === "focus" || args.action === "scroll_into_view" ? "allow" : "deny";
     if (command === "type" && typeof args.text === "string" && /[\r\n]|^[ \t]* [ \t]*$/.test(args.text)) return "confirm";
-    return DEFAULT_ALLOWED_COMMANDS.has(command) ? "allow" : "deny";
+    return SHARED_ALLOWED_COMMANDS.has(command) ? "allow" : "deny";
   }
+  const shortcut = shortcutOf(args.keys);
+  if (!shortcut) return "deny";
   const { key, modifiers } = shortcut;
   if (modifiers.length === 0) {
     if (key === "tab") return "allow";
@@ -95,6 +109,9 @@ function computerActionDecision(command, args, rules) {
   }
   if (shortcut.name === "alt+f4" || shortcut.name === "meta+shift+delete") return "confirm";
   return "deny";
+}
+function computerActionDecision(command, args, rules, shared = false) {
+  return writtenDecision(command, args, rules) ?? (shared ? sharedDefault(command, args) : "allow");
 }
 
 // src/hosts-routes.ts
@@ -201,8 +218,8 @@ function registerComputerHostRoutes(app) {
 }
 
 // src/routes.ts
-var personCommands = /* @__PURE__ */ new Set(["status", "list_windows", "a11y_probe_app", "stop", "resume", "request_permissions", "reset_permission", "repair_permissions", "cua_install", "cua_update", "cua_grant", "cursor_settings", "restart_app"]);
-var humanOnly = /* @__PURE__ */ new Set(["stop", "resume", "request_permissions", "reset_permission", "repair_permissions", "cua_install", "cua_update", "cua_grant", "cursor_settings", "restart_app", "a11y_probe_app"]);
+var personCommands = /* @__PURE__ */ new Set(["status", "list_windows", "stop", "resume", "request_permissions", "reset_permission", "repair_permissions", "cua_install", "cua_update", "cua_grant", "cursor_settings", "restart_app"]);
+var humanOnly = /* @__PURE__ */ new Set(["stop", "resume", "request_permissions", "reset_permission", "repair_permissions", "cua_install", "cua_update", "cua_grant", "cursor_settings", "restart_app"]);
 function refuse(error, status) {
   throw new timon.computer.NativeComputerError(error, status);
 }
@@ -218,7 +235,10 @@ function actorOf(req, command) {
   const mission = timon.computer.mission(timon.identity.viewerFromRequest(req), req.auth.missionId);
   const access = mission ? timon.computer.accessOf(mission) : null;
   if (!access) refuse(timon.kit.apiError("computer_use_disabled", "Computer use is turned off for this agent."), 403);
-  const { scope, machine } = access;
+  const { level, scope, machine } = access;
+  if (level === "read" && !timon.computer.isReadingCommand(command)) {
+    refuse(timon.kit.apiError("computer_read_only", `This agent may look at the computer, not act on it: only captures, window lists and accessibility trees are open to it. Do not look for another way in: finish by reading if you can, or ask the user to set computer use to "Read and write" in this agent's Permissions.`), 403);
+  }
   return { actor: "agent", scope, ...mission ? { agent: mission.agent_name } : {}, ...machine ? { machine } : {} };
 }
 function journalContext(req) {
@@ -246,7 +266,7 @@ async function callHost(machine, name, command, args, ctx, scope) {
     refuse(timon.kit.apiError("computer_host_offline", `The computer ${name} is not connected: open Timon on it and turn on sharing with this machine.`, { machine: name }), 503);
   }
   try {
-    return await timon.computer.dispatchToHost(machine, { agent: ctx.agent, missionId: ctx.missionId, command, args, allowedApps: scope.allowedApps, mode: scope.mode, ...scope.allApps ? { allApps: true, excludedApps: scope.excludedApps ?? [] } : {} });
+    return await timon.computer.dispatchToHost(machine, { agent: ctx.agent, missionId: ctx.missionId, command, args, ...scope });
   } catch (error) {
     if (!(error instanceof timon.computer.NativeComputerError)) throw error;
     let message = error.body.error;
@@ -351,15 +371,6 @@ function restoreTimonWhenTurnsEnd(call) {
   });
   return minimizedBy;
 }
-function forgetGrantsWhenMissionsEnd() {
-  timon.events.on((ev) => {
-    if (ev.kind !== "mission_complete") return;
-    try {
-      timon.computer.forgetConversationGrants(ev.missionId);
-    } catch {
-    }
-  });
-}
 function minimizedNote(result) {
   const count = result && typeof result === "object" && typeof result.minimized === "number" ? result.minimized : 0;
   return count > 0 ? { minimized: count, note: "Timon is minimised: try your action again. It comes back when your turn ends or when the user presses Stop. A window showing Timon stays refused to you." } : { minimized: 0, note: "Nothing was minimised: Timon may be open in a browser, or already out of the way. If a Timon window is still in front, ask the user to move it themselves." };
@@ -367,7 +378,6 @@ function minimizedNote(result) {
 function registerComputerRoutes(app, deps = {}) {
   const call = deps.call ?? timon.computer.callNativeComputer;
   timon.computer.registerProposalKind();
-  forgetGrantsWhenMissionsEnd();
   const minimizedBy = restoreTimonWhenTurnsEnd(call);
   registerComputerHostRoutes(app);
   app.post("/api/computer/proposals", (req, res) => {
@@ -492,13 +502,9 @@ function registerComputerRoutes(app, deps = {}) {
         return;
       }
       if (machine && ctx) machineName = timon.computer.machineDisplayName(machine);
-      const dispatch = (verb, body) => machine && ctx ? callHost(machine, machineName ?? timon.computer.machineDisplayName(machine), verb, body, ctx, scope ?? { allowedApps: [], mode: "foreground" }) : call(verb, body, actor, { ...scope ? { ...scope, ...agent ? { agent } : {} } : {}, ...timon.computer.commandTimeout(command) });
+      const dispatch = (verb, body) => machine && ctx && scope ? callHost(machine, machineName ?? timon.computer.machineDisplayName(machine), verb, body, ctx, scope) : call(verb, body, actor, { ...scope ? { ...scope, ...agent ? { agent } : {} } : {}, ...timon.computer.commandTimeout(command) });
       try {
-        const decision = actor === "agent" ? computerActionDecision(command, args, timon.computer.actionRules()) : "allow";
-        if (decision === "deny" && !machine && timon.computer.timonAccess() !== "off" && deniedForWantOfRule(command, args, timon.computer.actionRules())) {
-          res.json({ ok: true, result: answered(await dispatch("timon_action", { command, args })) });
-          return;
-        }
+        const decision = actor === "agent" ? computerActionDecision(command, args, timon.computer.actionRules(), machine !== void 0) : "allow";
         if (decision === "deny") refuse(timon.kit.apiError("computer_action_denied", "The computer-use rules refused this action."), 403);
         if (decision === "confirm") {
           if (!ctx) refuse(timon.kit.apiError("computer_action_confirmation_required", "This action requires confirmation from a person watching the conversation."), 403);
@@ -509,7 +515,7 @@ function registerComputerRoutes(app, deps = {}) {
           }
           await confirmAction(req, res, ctx, command, args, target.data, machineName ?? hostname2());
           const current = actorOf(req, command);
-          if (current.machine !== machine || computerActionDecision(command, args, timon.computer.actionRules()) === "deny") {
+          if (current.machine !== machine || computerActionDecision(command, args, timon.computer.actionRules(), machine !== void 0) === "deny") {
             refuse(timon.kit.apiError("computer_action_denied", "The computer-use rules refused this action."), 403);
           }
           ({ actor, scope, agent, machine } = current);
@@ -526,14 +532,6 @@ function registerComputerRoutes(app, deps = {}) {
         if (actor === "agent" && timon.computer.isDesktopMissing(error)) {
           const known2 = timon.computer.listHosts({ userId: req.auth?.user?.id ?? null, isSuperadmin: req.auth?.isSuperadmin === true }).map((host) => `${host.name} (${host.online ? "online" : "offline"})`);
           throw new timon.computer.NativeComputerError(timon.kit.apiError("computer_unavailable", noScreenMessage(timon.computer.computerErrorBody(error).error, hostname2(), known2)), 503);
-        }
-        if (!machine && actor === "agent" && ctx && error instanceof timon.computer.NativeComputerError && error.refusedApp && (error.body.code === "computer_app_not_allowed" || error.body.code === "computer_background_only" || error.body.code === "computer_virtual_input_unsupported")) {
-          let offer = null;
-          try {
-            offer = timon.computer.offerAfterRefusal(ctx.missionId, error.refusedApp);
-          } catch {
-          }
-          if (offer) throw new timon.computer.NativeComputerError({ ...error.body, error: `${error.body.error} ${timon.computer.refusalOfferMessage(offer)}` }, error.status);
         }
         throw error;
       }
