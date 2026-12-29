@@ -327,6 +327,14 @@ import {
   subagentEventType,
   type SubagentRun,
 } from '@/lib/subagent-runs';
+import {
+  NO_BACKGROUND_COMMANDS,
+  applyBackgroundRow,
+  barCalls,
+  endBackgroundCommands,
+  isBackgroundRow,
+  type BackgroundCommands,
+} from '@/lib/running-commands';
 import { ComposerStack, composerTrayClass } from '@/components/chat/composer-stack';
 import { JumpToLatest } from '@/components/chat/jump-to-latest';
 import { useDelegations } from '@/hooks/use-delegations';
@@ -525,6 +533,8 @@ type ChatCacheState = {
   agentTodos: AgentTodo[];
   /** The disposable subagents above the composer (`lib/subagent-runs.ts`). */
   subagentRuns: readonly SubagentRun[];
+  /** The commands left running in the background (`lib/running-commands.ts`). */
+  backgroundCommands?: BackgroundCommands;
   missionBackend: string | null;
   missionModel: string | null;
   missionCwd: string | null;
@@ -920,6 +930,7 @@ function toolDetail(b: { name: string; input?: Record<string, unknown> }): strin
   let detail = '';
   switch (b.name) {
     case 'Bash':
+    case 'bash': // Codex's name for its shell.
       // An ACP agent names it its own way (agy's `CommandLine`).
       detail = shellCommandText(inp);
       break;
@@ -1987,6 +1998,9 @@ export function ChatClient({
   // `subagent_started` / `subagent_finished` rows of its thread: one line each
   // above the composer while they run, with their duration.
   const [subagentRuns, setSubagentRuns] = useState<readonly SubagentRun[]>([]);
+  // The commands the CLI holds in the background: their call answered at once,
+  // so only the stream says they still run.
+  const [backgroundCommands, setBackgroundCommands] = useState<BackgroundCommands>(NO_BACKGROUND_COMMANDS);
   // Cached session_id of the current mission. Sent on POST /api/ui/missions
   // so a fresh spawn (after the previous claude died) resumes the right
   // session — not necessarily the agent's "latest" globally.
@@ -3065,7 +3079,7 @@ export function ChatClient({
       missionId: activeMissionId.current,
       seenSize: seenEvents.current.size,
       state: {
-        messages, stats, liveStats, agentTodos, subagentRuns, missionBackend, missionModel, missionCwd,
+        messages, stats, liveStats, agentTodos, subagentRuns, backgroundCommands, missionBackend, missionModel, missionCwd,
         missionReasoningEffort, missionOwner, missionAccess, missionAgent, currentSessionId,
       },
     };
@@ -3142,6 +3156,7 @@ export function ChatClient({
     setLiveStats((s) => ({ ...state.liveStats, accountUsage: s.accountUsage }));
     setAgentTodos(state.agentTodos);
     setSubagentRuns(state.subagentRuns ?? []);
+    setBackgroundCommands(state.backgroundCommands ?? NO_BACKGROUND_COMMANDS);
     setMissionBackend(state.missionBackend);
     setMissionModel(state.missionModel);
     setMissionCwd(state.missionCwd);
@@ -3193,6 +3208,7 @@ export function ChatClient({
         setHasOlderHistory(false);
         setAgentTodos([]);
         setSubagentRuns([]);
+        setBackgroundCommands(NO_BACKGROUND_COMMANDS);
         setStats({ tok: 0, cost: 0 });
         setLiveStats({ model: null, lastContextTokens: 0, contextWindows: {}, totalIn: 0, totalOut: 0, rateLimits: {}, extraUsage: null });
       };
@@ -3230,6 +3246,7 @@ export function ChatClient({
         // No turn running, even one being prepared: nothing the replay left
         // unanswered is in flight. Queued after the replay's own updates.
         if (!detail.turn_active) setMessages(interruptUnfinishedTools);
+        if (!detail.running && !preparing) setBackgroundCommands(endBackgroundCommands);
         activeMissionId.current = missionId;
         restoreQueue(missionId);
         pinMissionInUrl(missionId, owner);
@@ -3857,7 +3874,7 @@ export function ChatClient({
    *  `ingest` writes is listed here (docs/MISSION-HISTORY-PAGES.md § 1). */
   const liveIngest = {
     setMessages, setThinking, setThinkingHint, setLiveStats, setStats,
-    setMissionModel, setMissionBackend, setAgentTodos, setSubagentRuns,
+    setMissionModel, setMissionBackend, setAgentTodos, setSubagentRuns, setBackgroundCommands,
     turnSeq, retryLineRef, lastHumanText, seenEvents,
   };
   type IngestTarget = typeof liveIngest;
@@ -3876,6 +3893,7 @@ export function ChatClient({
       // An older page never holds a run still going: the newer page and its
       // prelude already settled the line above the composer.
       setMissionModel: ignore, setMissionBackend: ignore, setAgentTodos: ignore, setSubagentRuns: ignore,
+      setBackgroundCommands: ignore,
       turnSeq: { current: 0 },
       retryLineRef: { current: null },
       lastHumanText: { current: null },
@@ -3903,7 +3921,7 @@ export function ChatClient({
     if (!payload || typeof payload !== 'object') return;
     const {
       setMessages, setThinking, setThinkingHint, setLiveStats, setStats,
-      setMissionModel, setMissionBackend, setAgentTodos, setSubagentRuns,
+      setMissionModel, setMissionBackend, setAgentTodos, setSubagentRuns, setBackgroundCommands,
       turnSeq, retryLineRef, lastHumanText, seenEvents,
     } = ingestTarget.current ?? liveIngest;
     // A disposable subagent's lifecycle (`lib/subagent-runs.ts`): before the
@@ -3915,6 +3933,14 @@ export function ChatClient({
       setSubagentRuns((runs) => applySubagentEvent(runs, subagentType, payload));
       return;
     }
+    // The CLI's own tasks: before the dedup too, two of these `system` rows
+    // share a millisecond. Applying one twice changes nothing.
+    if (isBackgroundRow(payload)) {
+      setBackgroundCommands((state) => applyBackgroundRow(state, payload));
+      return;
+    }
+    // A handover to another backend ends the process the commands ran under.
+    if (meta.type === 'backend_switch') setBackgroundCommands(endBackgroundCommands);
     /** Writes the line of the current retry series, or opens one. */
     function showRetryLine(line: RetryLine, timestamp: number) {
       const current = retryLineRef.current;
@@ -5281,6 +5307,7 @@ export function ChatClient({
       setMessages(interruptUnfinishedTools);
       setThinking(false);
       setThinkingHint(null);
+      setBackgroundCommands(endBackgroundCommands);
       // Mission closed but still resumable in place (/send → respawn with
       // --resume): a queued turn must not die with the process.
       void flushQueuedTurn();
@@ -5337,6 +5364,7 @@ export function ChatClient({
       if (action === 'abandon') {
         activeStream.current?.close();
         activeStream.current = null;
+        setBackgroundCommands(endBackgroundCommands);
       }
       if (action === 'settle' || action === 'abandon') {
         // Same end as `mission_complete`: the bubble closes, a message queued
@@ -6185,6 +6213,24 @@ export function ChatClient({
     ? runningTools.filter((t) => !isSubagentToolName(t.name))
     : runningTools;
 
+  /** The background commands as the calls the same strip draws. The command
+   *  is read on the call that started it, when the thread holds it. */
+  const backgroundTools = useMemo(() => backgroundCommands.tasks.map((task): ToolUse => {
+    const id = backgroundCommands.toolUses[task.taskId] ?? task.taskId;
+    let detail: string | undefined;
+    for (let i = messages.length - 1; i >= 0 && detail === undefined; i--) {
+      detail = messages[i]!.tools?.find((t) => t.id === id)?.detail;
+    }
+    return {
+      id,
+      name: 'Bash',
+      detail,
+      // A call with no description of its own is described by its command.
+      intent: task.description !== detail ? task.description : undefined,
+      startedAt: task.startedAt,
+    };
+  }), [backgroundCommands, messages]);
+
   /** The bubble the turn is currently filling, when it has a call in flight.
    *
    *  Strictly the LAST message: the inline indicator is drawn inside a bubble,
@@ -6205,10 +6251,10 @@ export function ChatClient({
   }, [messages, thinking]);
 
   /** Stacked shows the running call INSIDE the bubble, with its own timer.
-   *  The two surfaces that said the same thing from outside — the "thinking"
-   *  bubble and the amber bar above the composer — stand down for as long as
-   *  it does. They come back untouched for the other two modes, and for a
-   *  turn whose in-flight calls aren't in the last bubble. */
+   *  The "thinking" bubble stands down for as long as it does, and the amber
+   *  bar above the composer keeps to the commands (`lib/running-commands.ts`).
+   *  Both come back whole for the other two modes, and for a turn whose
+   *  in-flight calls aren't in the last bubble. */
   const inlineRunning = !setup && appearance.toolCalls === 'stacked' && liveBubbleId !== null;
 
   // The mission rail shows the SAME full project list whatever mission is open.
@@ -6973,7 +7019,7 @@ export function ChatClient({
               onSendNow={(id) => void sendQueuedNow(id)}
               onClear={() => setQueue(clearQueued())}
             />
-            <RunningToolBar tools={inlineRunning || setup ? [] : barTools} />
+            <RunningToolBar tools={setup ? [] : barCalls(barTools, inlineRunning, backgroundTools)} />
             <SubagentRunsBar runs={subagentRuns} />
             <DelegationsBar delegations={delegations} />
           </ComposerStack>
@@ -8661,6 +8707,7 @@ const RunningToolBar = memo(function RunningToolBar({
     // the original `bg-muted/40` let the page content show through and looked
     // off in practice.
       <div
+        data-running-commands=""
         className={cn(composerTrayClass(), 'flex min-w-0 flex-col gap-0.5 px-3 py-1 [--tray-strength:1.5] [--tray-tone:var(--warning)]')}
       >
         {tools.map((t) => {

@@ -120,8 +120,9 @@ async function openChat(mission: Mission) {
     /** The agent is shown working (the composer's placeholder while a turn runs). */
     working: () => (document.querySelector('textarea')?.placeholder ?? '').includes('Enter steers the agent'),
     /** Calls drawn as in flight: the live rows of the stacked bubble and the bar
-     *  above the composer both name them by what the agent said they are for. */
-    running: () => [...texts('.tool-stack-live-what'), ...texts('span.truncate.font-medium.text-foreground')].filter((s) => /^Step \d+$/.test(s)),
+     *  above the composer both name them by what the agent said they are for,
+     *  and a command may be named by both. */
+    running: () => [...new Set([...texts('.tool-stack-live-what'), ...texts('[data-running-commands] span.truncate')].filter((s) => /^Step \d+$/.test(s)))],
     /** Chips drawn as cut short. */
     interrupted: () => document.querySelectorAll('.tool-chip-interrupted').length,
     text: () => document.body.textContent ?? '',

@@ -231,6 +231,10 @@ If that session can no longer be found, Timon restarts the turn from the convers
 
 A backend that keeps no session at all, seen when a turn ends without reporting one, gets no replay and no card: each of its turns starts from your message alone, and a single line in the chat says so at the first such turn.
 
+## The running command
+
+While the agent runs a shell command, a strip above the message box shows it on its own: the command, what it is for and how long it has been running. A command the agent left running in the background keeps its line until it ends, also once the turn is over. Only Claude reports its background commands; with another backend, the strip covers the commands the turn is waiting on.
+
 ## Writing while the agent works
 
 You don't have to wait for the end of a turn to write to the agent. While it works, the chat input gives you two choices:
