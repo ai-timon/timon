@@ -119,9 +119,9 @@ test('a page without a conversation has the logotype, and the agents in the corn
   await renderTopBar(false, async (host, act) => {
     const bar = host.querySelector('.timon-topbar-bar')!;
     assert.ok(bar.querySelector('a[href="/"] [data-brand-logo]'), 'the logotype leads home');
-    assert.equal(bar.querySelector('[data-phone-back]'), null, 'no way back on a page of the menu');
-    assert.equal(bar.querySelector('[data-phone-pill], [data-phone-title]'), null, 'nothing on screen to name');
-    assert.equal(bar.querySelector('[data-phone-thumb]'), null, 'nor any other agent');
+    assert.ok(!bar.querySelector('[data-phone-back]'), 'no way back on a page of the menu');
+    assert.ok(!bar.querySelector('[data-phone-pill], [data-phone-title]'), 'nothing on screen to name');
+    assert.ok(!bar.querySelector('[data-phone-thumb]'), 'nor any other agent');
     const button = host.querySelector<HTMLButtonElement>('[data-phone-corner] [data-phone-thumb="floating"]')!;
     assert.ok(button.querySelector('[data-phone-working]'), 'a dot says it works');
     assert.equal(document.documentElement.getAttribute('data-phone-float'), 'right', 'the page leaves that corner free');
@@ -222,7 +222,7 @@ test('the agents of the chat card on screen are on the wheel, and give the bar b
     assert.equal(document.querySelectorAll('[data-phone-thumb]').length, 1);
     await press('[data-phone-thumb]');
     assert.deepEqual(wheel(), ['timon.main', 'nova', 'sable'], 'the agents at hand, then the rest of the card');
-    assert.equal(document.querySelector('[data-own-row]'), null, 'no second row of agents in the card');
+    assert.ok(!document.querySelector('[data-own-row]'), 'no second row of agents in the card');
     assert.ok(document.querySelector('[data-phone-wheel] [data-add]'), 'the + of the card is on the wheel');
     await press('[data-phone-agent="sable"]');
     assert.deepEqual(picked, ['sable']);

@@ -148,7 +148,7 @@ test('without a summary the stack has no line: a tablet and a computer keep thei
     await render(React.createElement(ComposerStack, { compact: false, wide: false, children: 'floor' }));
     const stack = document.querySelector<HTMLElement>('[data-composer-stack]')!;
     assert.equal(stack.dataset.stackSummed, undefined);
-    assert.equal(document.querySelector('[data-stack-summary]'), null);
+    assert.ok(!document.querySelector('[data-stack-summary]'));
     assert.equal(stack.textContent, 'floor');
   });
 });
@@ -197,7 +197,7 @@ test("a phone's composer is one line until the person writes, the same field thr
     assert.equal(phoneBarSnapshot().corner, corner);
     assert.equal(send(), null, 'nothing to send yet');
     assert.ok(attach(), 'the attachment waits for the keyboard');
-    assert.equal(dock().querySelector('[data-composer-header]'), null);
+    assert.ok(!dock().querySelector('[data-composer-header]'));
     assert.ok(host.querySelector('[data-composer-header]'), "the strip is in the bar's sheet");
 
     const field = dock().querySelector('textarea')!;
