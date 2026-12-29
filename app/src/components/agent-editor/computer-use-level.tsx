@@ -9,7 +9,6 @@
  */
 import React from 'react';
 import { TriangleAlert } from 'lucide-react';
-import { ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { SegmentedChoice } from '@/components/settings/row-controls';
 import { COMPUTER_USE_LEVELS, type ComputerUseLevel } from '@/lib/computer-use';
 import { t } from '@/lib/i18n';
@@ -33,20 +32,20 @@ export function ComputerUseLevelRow({ value, onChange, shared = false }: {
   return (
     <>
       <div className="rounded-xl bg-panel p-1">
-        <ProviderSettingRow
-          data-computer-use-level={value}
-          title={t('editPage.computerLevel')}
-          status={t(STATUS[value])}
-          action={(
-            <SegmentedChoice
-              name="computer-use-level"
-              label={t('editPage.computerLevel')}
-              options={COMPUTER_USE_LEVELS.map((id) => ({ id, label: computerUseLevelLabel(id) }))}
-              value={value}
-              onChoose={onChange}
-            />
-          )}
-        />
+        {/* Drawn like a `ProviderSettingRow`, but it wraps: three choices do not fit beside the text on a phone. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-3 py-2.5" data-computer-use-level={value}>
+          <div className="min-w-0 flex-1 basis-52 space-y-0.5">
+            <div className="text-[13px] font-medium">{t('editPage.computerLevel')}</div>
+            <div className="text-xs text-muted-foreground">{t(STATUS[value])}</div>
+          </div>
+          <SegmentedChoice
+            name="computer-use-level"
+            label={t('editPage.computerLevel')}
+            options={COMPUTER_USE_LEVELS.map((id) => ({ id, label: computerUseLevelLabel(id) }))}
+            value={value}
+            onChoose={onChange}
+          />
+        </div>
       </div>
       {value !== 'off' && (
         <p
