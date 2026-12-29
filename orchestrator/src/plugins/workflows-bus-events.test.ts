@@ -40,7 +40,7 @@ function agentRun(): { runId: string; missionId: string } {
 
 const nodeA = (runId: string) => dbApi.listWorkflowRunNodes(runId).find((node) => node.node_id === 'a');
 
-test('a failed or terminated workflow mission fails its node at once; a completed one is left to its result', async () => {
+test('a workflow mission that ends with its node still open fails it at once, a completed one included', async () => {
   const root = new Context();
   await root.plugin(createHttpPlugin(express()));
   await root.plugin({ name: 'stub-db', apply(ctx: Context) { ctx.provide('db', {}); } });
@@ -54,10 +54,17 @@ test('a failed or terminated workflow mission fails its node at once; a complete
       assert.equal(node?.status, 'error', `${status}: the node closes without waiting for the reconcile`);
       assert.equal(node?.error, `mission ${status}`);
     }
-    // A completed mission delivered its `result` first: that event closes the node.
-    const completed = agentRun();
-    bus.publish({ kind: 'mission_complete', missionId: completed.missionId, status: 'completed', exitCode: 0 });
-    assert.equal(nodeA(completed.runId)?.status, 'running');
+    // A node the turn's `result` already closed is left alone by the exit that follows.
+    const closed = agentRun();
+    bus.publish({ kind: 'event', missionId: closed.missionId, type: 'result', timestamp: Date.now(), payload: { result: 'done' } });
+    bus.publish({ kind: 'mission_complete', missionId: closed.missionId, status: 'completed', exitCode: 0 });
+    assert.equal(nodeA(closed.runId)?.status, 'ok');
+    // A clean exit with the node still open (an explicit node that never called
+    // `workflow_node_done`) is said for what it is, not blamed on a restart.
+    const open = agentRun();
+    bus.publish({ kind: 'mission_complete', missionId: open.missionId, status: 'completed', exitCode: 0 });
+    assert.equal(nodeA(open.runId)?.status, 'error');
+    assert.equal(nodeA(open.runId)?.error, 'mission completed without closing its workflow node');
   } finally {
     await root.fiber.dispose();
   }
