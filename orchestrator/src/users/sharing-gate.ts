@@ -40,15 +40,19 @@ const PROJECT_PREFIXES: readonly (readonly string[])[] = [
 /** Path prefixes whose next segment is an agent name. */
 const AGENT_PREFIX = ['api', 'agents'] as const;
 
+/** Path prefix whose next segment is a mission id: the team gate's alone, see `missionPathTargetOf`. */
+const MISSION_PREFIX = ['api', 'missions'] as const;
+
 /** Reads an agent into a workflow of the caller's own: a read of the agent. */
 const AGENT_IMPORT_PREFIX = ['api', 'workflows', 'import', 'agent'] as const;
 
 /**
  * The fixed routes those prefixes serve: a collection or a verb, never a
- * project or an agent. Only the exact method and path are left alone; an agent
- * named `main` or a project named `demo` is still a target everywhere else
- * (`GET /api/agents/main`, `/api/projects/demo/meta`, `/api/grepai/demo`), or
- * its name alone would open it to a member of another project.
+ * project, an agent or a mission. Only the exact method and path are left
+ * alone; an agent named `main` or a project named `demo` is still a target
+ * everywhere else (`GET /api/agents/main`, `/api/projects/demo/meta`,
+ * `/api/grepai/demo`), or its name alone would open it to a member of another
+ * project.
  */
 const FIXED_ROUTES: ReadonlySet<string> = new Set([
   'POST /api/agents/spawn',
@@ -59,6 +63,12 @@ const FIXED_ROUTES: ReadonlySet<string> = new Set([
   'GET /api/projects/scores',
   'POST /api/projects/score',
   'POST /api/projects/demo',
+  'POST /api/missions/delegate',
+  'GET /api/missions/latest',
+  'GET /api/missions/search',
+  'POST /api/missions/search/reindex',
+  'GET /api/missions/find',
+  'GET /api/missions/shared',
 ]);
 
 /**
@@ -108,9 +118,20 @@ export function missionSendTargetOf(method: string, path: string): string | null
 }
 
 /**
+ * The mission a `/api/missions/:id…` request is about, whatever its method and
+ * the module serving it, or null for any other request (the collections of that
+ * prefix included). A route added there is covered without being named here.
+ */
+export function missionPathTargetOf(method: string, path: string): string | null {
+  const segments = segmentsOf(path);
+  if (!segments || !startsWith(segments, MISSION_PREFIX) || isFixedRoute(method, path)) return null;
+  return segments[MISSION_PREFIX.length] ?? null;
+}
+
+/**
  * The project or the agent `method` on a path is about, or null for any other
- * request. A message to a mission is about neither: its route checks who may
- * write to the mission, and `createTeamGate` holds it to the caller's team.
+ * request. A request about a mission is about neither: its route checks who may
+ * reach the mission, and `createTeamGate` holds it to the caller's team.
  */
 export function sharingTargetOf(method: string, path: string): Target | null {
   const segments = segmentsOf(path);
