@@ -511,6 +511,90 @@ test('deleting one ignored file does not hide another one added: refused, naming
   assert.deepEqual(calls.push, []);
 });
 
+/** Deletes `file` in a commit of its own, on the branch checked out. */
+function removeCommit(repo: string, file: string): string {
+  git(repo, 'rm', '-q', file);
+  git(repo, 'commit', '-q', '-m', 'chore(x): drop a file');
+  return git(repo, 'rev-parse', 'HEAD');
+}
+
+/** The refusal of the ignored files check, which must be the only one. */
+function privatePathsRefusal(out: Awaited<ReturnType<typeof openPullRequest>>): string {
+  assert.deepEqual(failedChecks(out), ['private_paths']);
+  assert.deepEqual(calls.push, []);
+  return out.ok ? '' : out.reason;
+}
+
+test('an ignored file added then removed by a later commit: refused, naming the commit that added it', async () => {
+  for (const file of ['docs/notes.md', 'docs/été notes.md']) {
+    const f = fixture();
+    git(f.repo, 'checkout', '-q', f.branch);
+    const added = commit(f.repo, file, 'feat(x): add notes', { force: true });
+    const removed = removeCommit(f.repo, file);
+    git(f.repo, 'checkout', '-q', 'main');
+    const reason = privatePathsRefusal(await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo)));
+    assert.ok(reason.includes(file), reason);
+    assert.ok(reason.includes(added.slice(0, 7)), reason);
+    assert.ok(!reason.includes(removed.slice(0, 7)), reason);
+    assert.match(reason, /a person has to rewrite the branch/);
+    assert.equal(git(f.repo, 'rev-parse', f.branch), removed, 'the branch is left as it was');
+  }
+});
+
+test('an ignored file a merge commit itself adds, then removed: refused, naming the merge', async () => {
+  const f = fixture();
+  git(f.repo, 'checkout', '-q', '-b', 'side', 'main');
+  commit(f.repo, 'src/side.ts', 'feat(x): side');
+  git(f.repo, 'checkout', '-q', f.branch);
+  git(f.repo, 'merge', '-q', '--no-ff', '--no-commit', 'side');
+  commit(f.repo, 'docs/notes.md', 'merge: side work', { force: true });
+  const merge = git(f.repo, 'rev-parse', 'HEAD');
+  assert.equal(git(f.repo, 'rev-list', '--parents', '-1', merge).split(' ').length, 3, 'a real merge commit');
+  removeCommit(f.repo, 'docs/notes.md');
+  git(f.repo, 'checkout', '-q', 'main');
+  const reason = privatePathsRefusal(await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo)));
+  assert.ok(reason.includes('docs/notes.md') && reason.includes(merge.slice(0, 7)), reason);
+});
+
+test('an ignored file added and removed on a branch merged into the job\'s: refused', async () => {
+  const f = fixture();
+  git(f.repo, 'checkout', '-q', '-b', 'side', 'main');
+  const added = commit(f.repo, 'docs/notes.md', 'feat(x): side notes', { force: true });
+  removeCommit(f.repo, 'docs/notes.md');
+  git(f.repo, 'checkout', '-q', f.branch);
+  git(f.repo, 'merge', '-q', '--no-ff', '--no-edit', 'side');
+  git(f.repo, 'checkout', '-q', 'main');
+  const reason = privatePathsRefusal(await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo)));
+  assert.ok(reason.includes('docs/notes.md') && reason.includes(added.slice(0, 7)), reason);
+});
+
+test('a merge of the target that brings an ignored file the target tracks: accepted', async () => {
+  const f = fixture();
+  commit(f.repo, 'docs/public.md', 'docs(x): tracked on purpose', { force: true });
+  git(f.repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git(f.repo, 'checkout', '-q', f.branch);
+  git(f.repo, 'merge', '-q', '--no-ff', '--no-edit', 'main');
+  commit(f.repo, 'src/y.ts', 'feat(x): add y');
+  git(f.repo, 'checkout', '-q', 'main');
+  const out = await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo));
+  assert.ok(out.ok, JSON.stringify(out));
+});
+
+test('open pull request: an ignored file added then removed is refused until the remote holds it', async () => {
+  const f = await openedFixture();
+  remoteSha = git(f.repo, 'rev-parse', f.branch);
+  git(f.repo, 'checkout', '-q', f.branch);
+  const added = commit(f.repo, 'docs/notes.md', 'feat(x): add notes', { force: true });
+  removeCommit(f.repo, 'docs/notes.md');
+  git(f.repo, 'checkout', '-q', 'main');
+  assert.deepEqual(refusedUpdate(await pushIntegrationUpdate(f.row(), [], deps(f.repo))), ['private_paths']);
+  assert.deepEqual(calls.push, []);
+  // Already on the forge: refusing the push that removes it protects nothing.
+  remoteSha = added;
+  const out = await pushIntegrationUpdate(f.row(), [], deps(f.repo));
+  assert.ok(out.ok && out.pushed, JSON.stringify(out));
+});
+
 test('the public tree check finds a blocker: refused', async () => {
   const f = fixture();
   publicTree = { ran: true, ok: false, summary: 'Blockers: 2' };
