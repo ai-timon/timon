@@ -28,11 +28,8 @@ export function unattendedMessage(enabled: boolean, scripts: boolean): string {
       ? `Created and switched on ${NO_SAFEGUARDS} and its owner may run scripts. ${SCRIPTS_PINNED} ${TELL_THE_USER}`
       : `Created and switched on ${NO_SAFEGUARDS}. ${TELL_THE_USER}`;
   }
-  return scripts
-    ? `Created switched off, as asked, ${NO_SAFEGUARDS}. ${SCRIPTS_PINNED} It runs only once the user switches it on `
-      + `(Triggers page). ${TELL_THE_USER}`
-    : `Created switched off, as asked, ${NO_SAFEGUARDS}. It runs once switched on: by the user (Triggers page), or `
-      + `by you while this mission runs with no safeguards. ${TELL_THE_USER}`;
+  return `Created switched off, as asked, ${NO_SAFEGUARDS}. ${scripts ? `${SCRIPTS_PINNED} ` : ''}It runs once switched on: `
+    + `by the user (Triggers page), or by you while this mission runs with no safeguards. ${TELL_THE_USER}`;
 }
 
 /** Mission tokens are agents. Read from the credential, never from a header. */
