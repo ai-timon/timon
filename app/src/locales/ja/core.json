@@ -552,6 +552,10 @@
   "appearance": {
     "title": "外観",
     "dockIconRow": "Timon 実行中のアイコン",
+    "phoneTitle": "このスマートフォン",
+    "hand": "持つ手",
+    "handRight": "右",
+    "handLeft": "左",
     "themeLayoutTitle": "テーマとレイアウト",
     "tintNative": "標準のグレー",
     "tintLightTitle": "ライトモードの色合い",

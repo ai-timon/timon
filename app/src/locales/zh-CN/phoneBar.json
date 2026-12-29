@@ -9,6 +9,8 @@
     "atHand": "当前代理",
     "onCard": "此聊天卡片中的其他代理",
     "addAgent": "添加",
+    "all": "全部 · {count}",
+    "closeWheel": "关闭",
     "tabs": "打开的标签页",
     "stack": {
       "questions": "{count} 个问题",

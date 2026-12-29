@@ -25,7 +25,7 @@ timon wait MISSION_ID --timeout=120
 
 `timon send` continues the conversation without stopping a turn; to change course during one, see [Writing while the agent works](#writing-while-the-agent-works).
 
-Each agent at work has a tab in the top bar. It shows the agent’s avatar, state (thinking, needs you, done or failed) and elapsed time. A ring pulses around the avatar while the agent works. The cross at the top right hides the tab until the agent’s next mission. The pin at the bottom right keeps the tab visible even when the agent is idle. On a phone, the agents are a stack of faces in the top bar: see [A conversation on a phone](#a-conversation-on-a-phone).
+Each agent at work has a tab in the top bar. It shows the agent’s avatar, state (thinking, needs you, done or failed) and elapsed time. A ring pulses around the avatar while the agent works. The cross at the top right hides the tab until the agent’s next mission. The pin at the bottom right keeps the tab visible even when the agent is idle. On a phone, the agents are behind a button in the bottom corner: see [A conversation on a phone](#a-conversation-on-a-phone).
 
 If you group tabs by project, the project tab shows **failed** when a mission has failed and no other agent in the project is still working or waiting for you.
 
@@ -35,19 +35,20 @@ Press ↑ in the message box to bring back the prompts you already sent to this 
 
 When you scroll up to read earlier messages, a downward arrow button appears above the message box to jump straight back to the latest message; if the agent keeps replying while you read, the button expands to **New messages**.
 
-In the cockpit, the chat card shows its agents as one row of avatars, the one you are talking to larger. Click an avatar to switch the chat, or the **+** at the end of the row to add an agent from a searchable list. On a phone, these agents are in the panel the top bar opens. On the Agents page, the in-progress task list animates the «thinking» indicator on every mission being worked on.
+In the cockpit, the chat card shows its agents as one row of avatars, the one you are talking to larger. Click an avatar to switch the chat, or the **+** at the end of the row to add an agent from a searchable list. On a phone, these agents are in the panel that **All** opens, on the wheel of the agents. On the Agents page, the in-progress task list animates the «thinking» indicator on every mission being worked on.
 
 ### A conversation on a phone
 
 On a phone, the conversation gets the screen and the rest is one tap away:
 
-- **One bar at the top**, the same on every page: the Timon logo (it opens the cockpit), the agent on screen with its name, the other agents you have at hand as a stack of faces, the notification bell and the menu. Tap the agent for the conversation's tools, such as the terminal or a new conversation, and for the tabs of the page. A page opened from another one also has a back arrow.
+- **One bar at the top**, the same on every page: the Timon logo (it opens the cockpit), the agent on screen with its name, the notification bell and the menu. Tap the agent for the conversation's tools, such as the terminal or a new conversation, and for the tabs of the page. A page opened from another one also has a back arrow.
 - **The line under it** always names what is on screen: the title of the conversation, or the name of the column or widget you swiped to. A tap on it opens the same tools.
-- **The stack** holds the agents you pinned and those in a conversation with you, not the ones busy with tasks or routines (unless one has a question for you). It shows three faces at most, fewer beside a long name, and the number of the others. An agent that waits for you comes first, then those at work, each with a dot, then your pinned agents. Tap the stack to see the whole group, with what each is doing; tap one to go to it, press and hold it to pin or hide it. A hidden agent comes back with its next mission. Every other agent is on the **Agents** page.
+- **The button of the agents** is in the bottom corner, under your thumb: inside the message box, or floating at the same place on a page without one. It wears the face of the agent on screen, and a number when other agents wait for you. Tap it to open a wheel of up to four agents, then **All**. They are the agents you pinned and those in a conversation with you, not the ones busy with tasks or routines (unless one has a question for you); the ones that wait for you come first, then those at work, each with a dot, then your pinned agents. Tap one to go to it, press and hold it to pin or hide it. A hidden agent comes back with its next mission. **All** shows the whole group, with what each is doing. Every other agent is on the **Agents** page.
+- **Left-handed?** **Settings → Interface → Appearance → On this phone → Hand** puts that button in the left corner. The choice is kept on this phone only.
 - **On the cockpit**, while a chat card is on screen, the agents of that card that are not in the group have their own part of the panel, with the **Add** button that puts another one on the card; a tap on one of them changes the agent of the card.
 - **The menu** scrolls, with **LLM quotas** at its top.
 - **Above the message box**, one line counts what is there, such as "1 question · 1 mission". Tap it to unfold it. A new question or authorisation request unfolds it by itself, once.
-- **The message box** is one line: the field, the microphone, and send or stop. The model, the permissions, the context gauge and the attachment button come when you tap the field.
+- **The message box** is one line: the field, the microphone and the button of the agents, plus stop while the agent works. Send comes at its top right when you tap the field, and the model, the permissions, the context gauge and the attachment button under it.
 
 Your layout is kept as it is: a tablet, a computer and **Edit Layout** show it in full. A phone held sideways is wide enough to get the tablet's display.
 

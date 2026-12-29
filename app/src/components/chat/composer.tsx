@@ -93,7 +93,8 @@ import { GitBranchPicker } from './git-branch-picker';
 import { COMPOSER_MAX_HEIGHT, COMPOSER_MAX_HEIGHT_CSS, fitTextarea, observeTextareaWidth } from '@/lib/textarea-autosize';
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
 import { textWithQuotes, useDraftText, type ComposerDraftSetter, type ComposerDraftStore, type ComposerQuote } from '@/lib/composer-draft';
-import { setPhonePanel } from '@/lib/phone-bar';
+import { setPhonePanel, usePhoneCorner } from '@/lib/phone-bar';
+import { usePhoneHand } from '@/lib/phone-hand';
 import { useComposerEngaged } from './use-composer-engaged';
 import { useSlashMenu } from './use-slash-menu';
 import type {
@@ -140,6 +141,13 @@ export type ChatComposerValue = {
   narrow: boolean;
   /** On a phone: one line until the person writes. */
   phone?: boolean;
+  /**
+   * The corner kept for the button of a phone's agents (`phone-wheel.tsx`):
+   * `here` when this composer is on screen and holds it, `away` when it floats
+   * over the page beside this one. The room stays either way, or a swipe would
+   * lay the composer out under the finger. Absent: no such button.
+   */
+  phoneCorner?: 'here' | 'away' | null;
   /** Where the strip above the field is painted instead: the top bar's sheet of a phone (`lib/phone-bar.ts`). */
   headerHost?: HTMLElement | null;
   input: string;
@@ -361,6 +369,9 @@ function ChatComposer() {
   }, [taRef]);
   const dock = useRef<HTMLDivElement>(null);
   const { engaged, handlers } = useComposerEngaged(c?.phone === true, dock, taRef);
+  const hand = usePhoneHand();
+  const [corner, setCorner] = useState<HTMLElement | null>(null);
+  usePhoneCorner(c?.phoneCorner === 'here' ? corner : null);
   if (!c) return null;
   const {
     agent, liveStats, currentMissionId, pendingModelOverride, pendingBackendOverride,
@@ -373,13 +384,15 @@ function ChatComposer() {
     call, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
     columnToggles, phone = false, headerHost = null,
   } = c;
+  /** The side where the button of the agents has its room. */
+  const cornerSide = phone && c.phoneCorner ? hand : null;
   // Declared by the backend: a remote agent cannot open a file announced by
   // its path on this disk. Images still go inline (paste, drop).
   const acceptsFiles = capabilitiesFor(catalog, effBackend).attachments;
   const hasDraft = !!input.trim() || quotes.length > 0 || pendingImages.length > 0 || pendingFiles.length > 0 || boxed.length > 0;
-  // On a phone the field, the call and the action button share one line until
-  // the person writes; the same elements throughout, so the field keeps its
-  // focus and its keyboard when the other controls come.
+  // On a phone the field, the call and the microphone share one line until the
+  // person writes; the same elements throughout, so the field keeps its focus
+  // and its keyboard when the other controls come.
   const resting = phone && !engaged && !hasDraft && !reply && !recording && !dragging;
   // `send` empties the field: the prompt is taken before it goes.
   // `alternate` = Ctrl/Cmd+Enter: while the agent works, the other of steer
@@ -409,6 +422,27 @@ function ChatComposer() {
     : callConnects
       ? i18n('voiceCall.connecting')
       : `${i18n('voiceCall.live')} · ${i18n('voiceCall.stop')}`;
+
+  const sendButton = (
+    <SendButton
+      onClick={() => submit()}
+      disabled={!canSend || !hasDraft}
+      label={canSend ? i18n('chatPage.send') : i18n('chatPage.sendWhenLoaded')}
+    />
+  );
+  const stopButton = (
+    <ActionButton
+      onClick={() => void stopTurn()}
+      disabled={stopping}
+      label={i18n('chatPage.interruptTurn')}
+      title={turnResumable
+        ? i18n('chatPage.interruptTurnResumable')
+        : i18n('chatPage.interruptTurnFinal')}
+      tone="stop"
+    >
+      <Square className="size-3 fill-current" />
+    </ActionButton>
+  );
 
   const header = (
     <ComposerHeader
@@ -490,8 +524,14 @@ function ChatComposer() {
                 : appearance.showInputBorder
                 ? "border border-border focus-within:border-primary/50"
                 : "border border-transparent",
+              resting && cornerSide && (cornerSide === 'left' ? 'pl-[54px]' : 'pr-[54px]'),
             ),
       )}>
+    {/* Out of the flow, at the same place at rest and while writing: what is
+        beside it leaves its room. */}
+    {cornerSide && (
+      <div ref={setCorner} data-composer-corner={cornerSide} className={cn('absolute bottom-1.5 z-10 size-11', cornerSide === 'left' ? 'left-1.5' : 'right-1.5')} />
+    )}
     {dragging && (
       <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center rounded-2xl border-2 border-dashed border-primary/60 bg-primary/5">
         <span className="text-xs font-medium text-primary">{i18n('chatPage.dropToAttach')}</span>
@@ -549,7 +589,7 @@ function ChatComposer() {
         })}
       </div>
     )}
-    <div className={cn("relative flex items-end gap-2", resting && "min-w-0 flex-1")}>
+    <div className={cn("relative flex items-end", phone ? 'gap-1' : 'gap-2', resting && "min-w-0 flex-1")}>
       {slashOpen && (
         <SlashPopup
           items={slashSuggestions}
@@ -676,6 +716,15 @@ function ChatComposer() {
         )}
         style={{ minHeight: 24, maxHeight: COMPOSER_MAX_HEIGHT_CSS }}
       />
+      {/* On a phone, sending is at the top right of the field, on its first
+        * line, clear of the button of the agents; there while the field is
+        * empty too, or the first letter would narrow it. At rest, only the
+        * stop of a running turn. */}
+      {phone && !recording && (hasDraft || thinking || !resting) && (
+        <div data-composer-send="" className={cn('shrink-0', resting ? 'self-center' : 'mr-1.5 mt-[5px] self-start')}>
+          {thinking && !hasDraft ? stopButton : sendButton}
+        </div>
+      )}
     </div>
     {/* Toolbar BELOW the textarea, full width: avoids any overlap on
       * mobile since the input field no longer has to share its line
@@ -684,7 +733,13 @@ function ChatComposer() {
       * around the send button. */}
     {/* Measured as a container: the pills fold on the bar's own width,
       * so a phone and a narrow island on a desktop both get it. */}
-    <div className={cn("flex items-center", resting ? "shrink-0" : "justify-between gap-2 pt-1 [container-type:inline-size]")}>
+    <div className={cn(
+      "flex items-center",
+      resting ? "shrink-0" : "justify-between gap-2 [container-type:inline-size]",
+      // As high as the button of the agents, and clear of it.
+      cornerSide ? "min-h-11" : !resting && "pt-1",
+      !resting && cornerSide && (cornerSide === 'left' ? 'pl-[46px]' : 'pr-12'),
+    )}>
       <ComposerSettingsPills
         hidden={resting}
         agent={agent}
@@ -755,7 +810,7 @@ function ChatComposer() {
         )}
         {/* The explanation sits on a wrapper: a disabled button gets no hover
           * in every browser, so its own title may never show. */}
-        <span hidden={resting} title={acceptsFiles ? undefined : i18n('chatPage.attachImagesOnly')}>
+        <span hidden={resting || (phone && recording)} title={acceptsFiles ? undefined : i18n('chatPage.attachImagesOnly')}>
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
@@ -790,7 +845,8 @@ function ChatComposer() {
         <Slot name="chat.composer.action" />
         {/* One button, four faces, picked by what the next tap should do:
           * stop the dictation under way, send what is written, stop the
-          * running turn, or start a dictation. */}
+          * running turn, or start a dictation. On a phone, the first and the
+          * last only: the two others are beside the field. */}
         {recording ? (
           <ActionButton
             onClick={toggleDictation}
@@ -799,21 +855,7 @@ function ChatComposer() {
           >
             <MicOff className="size-4" />
           </ActionButton>
-        ) : hasDraft ? (
-          <SendButton onClick={() => submit()} disabled={!canSend} label={canSend ? i18n('chatPage.send') : i18n('chatPage.sendWhenLoaded')} />
-        ) : thinking ? (
-          <ActionButton
-            onClick={() => void stopTurn()}
-            disabled={stopping}
-            label={i18n('chatPage.interruptTurn')}
-            title={turnResumable
-              ? i18n('chatPage.interruptTurnResumable')
-              : i18n('chatPage.interruptTurnFinal')}
-            tone="stop"
-          >
-            <Square className="size-3 fill-current" />
-          </ActionButton>
-        ) : (
+        ) : !phone && hasDraft ? sendButton : !phone && thinking ? stopButton : (
           // Shown even when dictation cannot run here: the tap says why.
           <ActionButton
             onClick={toggleDictation}

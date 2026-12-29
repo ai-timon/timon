@@ -552,6 +552,10 @@
   "appearance": {
     "title": "Weergave",
     "dockIconRow": "Pictogram terwijl Timon draait",
+    "phoneTitle": "Op deze telefoon",
+    "hand": "Hand",
+    "handRight": "Rechts",
+    "handLeft": "Links",
     "themeLayoutTitle": "Thema en indeling",
     "tintNative": "Standaard grijstinten",
     "tintLightTitle": "Tint van de lichte modus",

@@ -10,7 +10,7 @@ import { SetupRestartBanner } from '@/components/setup-restart-banner';
 import { LicenseLockReload } from '@/components/license-lock-reload';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { BrowserToggle } from '@/components/browser-toggle';
-import { PhoneBackButton, PhoneBarRow, PhoneBarSheet, PhoneBarTitle } from '@/components/phone-bar';
+import { PhoneBackButton, PhoneBarRow, PhoneBarSheet, PhoneBarTitle, PhoneCorner } from '@/components/phone-bar';
 import { VerticalNav } from '@/components/vertical-nav';
 import { InstanceBadge, useInstance } from '@/components/instance-provider';
 import { Slot } from '@/lib/plugin-host/render';
@@ -52,10 +52,10 @@ export function TopBar({
   const folded = collapsed ?? hiddenByScroll;
   const mobile = useMobile();
   const editing = useWidgetEditing();
-  // A phone gets ONE bar, the same on every page: the agents are a stack of
-  // faces on it, the tabs go to the sheet it opens, the bar's widgets to the
-  // menu (`lib/phone-bar.ts`). Not in Edit Layout, where each zone is a drop
-  // target in its own place.
+  // A phone gets ONE bar, the same on every page: the tabs go to the sheet it
+  // opens, the bar's widgets to the menu, the agents to the corner of the thumb
+  // (`lib/phone-bar.ts`). Not in Edit Layout, where each zone is a drop target
+  // in its own place.
   const single = mobile && !editing;
   useEffect(() => { if (folded) setPhonePanel(null); }, [folded]);
   // The middle of the bar is a widget zone, where the Working agents widget
@@ -276,6 +276,8 @@ export function TopBar({
       {single && <PhoneBarSheet />}
       {single && <div ref={phoneBarHostRef.panel} />}
     </header>
+    {/* Not over the setup's inert backdrop, which paints this bar as a picture. */}
+    {single && banners && <PhoneCorner />}
     <VerticalNav mobileOpen={navOpen} onMobileClose={() => setNavOpen(false)} />
     </>
   );

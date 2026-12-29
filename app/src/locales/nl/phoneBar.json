@@ -9,6 +9,8 @@
     "atHand": "Agents bij de hand",
     "onCard": "Ook in deze chatkaart",
     "addAgent": "Toevoegen",
+    "all": "Alle · {count}",
+    "closeWheel": "Sluiten",
     "tabs": "Open tabbladen",
     "stack": {
       "questions": "{count, plural, one {# vraag} other {# vragen}}",

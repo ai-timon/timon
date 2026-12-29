@@ -9,6 +9,8 @@
     "atHand": "Agenten zur Hand",
     "onCard": "Auch in dieser Chat-Karte",
     "addAgent": "Hinzufügen",
+    "all": "Alle · {count}",
+    "closeWheel": "Schließen",
     "tabs": "Offene Tabs",
     "stack": {
       "questions": "{count, plural, one {# Frage} other {# Fragen}}",

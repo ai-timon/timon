@@ -2,8 +2,9 @@
 
 /**
  * Whether the person is writing, on a phone: the composer is one line until
- * then. "Writing" is the focus anywhere in the composer, menus it opened
- * included — a phone's tap on a button takes the focus out of the field.
+ * then. "Writing" starts in the field and lasts while the focus is anywhere in
+ * the composer, menus it opened included — a phone's tap on a button takes the
+ * focus out of the field.
  */
 
 import { useEffect, useState, type FocusEvent, type RefObject } from 'react';
@@ -17,7 +18,7 @@ const OPEN_LAYER = '[role="menu"][data-state="open"], [role="dialog"][data-state
 
 export function useComposerEngaged(on: boolean, dock: RefObject<HTMLElement | null>, field: RefObject<HTMLTextAreaElement | null> | undefined): {
   engaged: boolean;
-  handlers: { onFocus: () => void; onBlur: (e: FocusEvent) => void };
+  handlers: { onFocus: (e: FocusEvent) => void; onBlur: (e: FocusEvent) => void };
 } {
   const [engaged, setEngaged] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -56,7 +57,9 @@ export function useComposerEngaged(on: boolean, dock: RefObject<HTMLElement | nu
   return {
     engaged: on && engaged,
     handlers: {
-      onFocus: () => { setLeaving(false); setEngaged(true); },
+      // Only the field unfolds the composer: a button that did would move away
+      // between the press and the release, and lose its own tap.
+      onFocus: (e) => { setLeaving(false); if (e.target === field?.current) setEngaged(true); },
       onBlur: (e) => { if (!(e.relatedTarget instanceof Node) || !dock.current?.contains(e.relatedTarget)) setLeaving(true); },
     },
   };

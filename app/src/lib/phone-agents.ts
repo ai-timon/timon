@@ -1,7 +1,7 @@
 /**
- * The agents of a phone's top bar: which ones, in which order, and how many
- * faces fit beside the name of the one on screen. Pure module, painted by
- * `components/phone-agents.tsx`.
+ * The agents at hand on a phone: which ones, in which order, and their places
+ * on the wheel in the thumb's corner. Pure module, painted by
+ * `components/phone-agents.tsx` and `components/phone-wheel.tsx`.
  */
 
 import type { ActiveAgent } from './agent-state';
@@ -54,47 +54,35 @@ export function phoneAgents({ configured, active, closed, pins, current, now }: 
   }).sort((a, b) => (RANK[b.state] ?? 0) - (RANK[a.state] ?? 0));
 }
 
-/** Faces of the stack at most; the number says the rest. */
-export const STACK_FACES = 3;
+/** Agents on the wheel at most; the rest is one tap further, in the panel. */
+export const WHEEL_AGENTS = 4;
 
 /**
- * What the classes of `phone-pill.tsx` and of the stack add up to (px), and one
- * more for the name: its measure is rounded, and half a pixel short cuts a word.
+ * The agents of the open wheel. `kept`: those it opened with, which keep their
+ * places while it is open: the feed moves on every few seconds, and a face must
+ * not slide away from under the thumb. One that left (hidden) gives its place
+ * to the next.
  */
-const PILL_AROUND_NAME = 71;
-const GAPS = 8;
-const FACE = 24;
-const OVERLAP = 6;
-const STACK_PADDING = 12;
-const DIGIT = 8;
-
-type BarRoom = { room: number; name: number; count: number };
-
-const stackWidth = (faces: number, count: number): number => (
-  STACK_PADDING + faces * FACE - (faces - 1) * OVERLAP
-  + (count > faces ? OVERLAP + 2 + DIGIT * `+${count - faces}`.length : 0)
-);
-
-/** What is left to the stack beside the whole name. */
-const leftOf = ({ room, name }: BarRoom): number => room - (name > 0 ? PILL_AROUND_NAME + name + GAPS : GAPS);
-
-/**
- * One face is still too much beside the whole name: the pill gives up its
- * chevron and the stack its margins, before the name loses a letter.
- */
-export function tightBar(bar: BarRoom): boolean {
-  return bar.room > 0 && bar.name > 0 && (bar.count > 0 ? stackWidth(1, bar.count) : 0) > leftOf(bar);
+export function wheelAgents(others: readonly ActiveAgent[], kept: readonly string[]): ActiveAgent[] {
+  const held = kept.flatMap((name) => others.find((agent) => agent.name === name) ?? []);
+  return [...held, ...others.filter((agent) => !kept.includes(agent.name))].slice(0, WHEEL_AGENTS);
 }
 
+/** From the button's centre to the middle of a place, and to the edge of the disc (px): any closer, a name would cover the next face. */
+export const WHEEL_RADIUS = 164;
+export const WHEEL_EDGE = 216;
+/** First and last places, from the horizontal (degrees): past the top, a name would leave the screen. */
+const WHEEL_ARC = { from: 92, to: 4 };
+
 /**
- * How many faces the stack shows: the name of the agent on screen has its room
- * first, and the stack gives way down to one face. `room` is 0 until measured.
+ * Where the places of the wheel are, from the centre of its button: a quarter
+ * of a circle from straight above it down to beside it, away from the hand.
  */
-export function stackFaces(bar: BarRoom): number {
-  const { room, count } = bar;
-  const most = Math.min(STACK_FACES, count);
-  if (room <= 0) return most;
-  const left = leftOf(bar);
-  for (let faces = most; faces > 1; faces -= 1) if (stackWidth(faces, count) <= left) return faces;
-  return Math.min(1, count);
+export function wheelSpots(count: number, hand: 'right' | 'left'): { x: number; y: number }[] {
+  const away = hand === 'left' ? 1 : -1;
+  return Array.from({ length: count }, (_, index) => {
+    const degrees = WHEEL_ARC.from - (count > 1 ? (index * (WHEEL_ARC.from - WHEEL_ARC.to)) / (count - 1) : 0);
+    const angle = (degrees * Math.PI) / 180;
+    return { x: Math.round(away * WHEEL_RADIUS * Math.cos(angle)), y: Math.round(-WHEEL_RADIUS * Math.sin(angle)) };
+  });
 }

@@ -9,6 +9,8 @@
     "atHand": "手元のエージェント",
     "onCard": "このチャットカードの他のエージェント",
     "addAgent": "追加",
+    "all": "全員 · {count}",
+    "closeWheel": "閉じる",
     "tabs": "開いているタブ",
     "stack": {
       "questions": "質問 {count} 件",

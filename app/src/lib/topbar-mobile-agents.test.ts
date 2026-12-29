@@ -6,7 +6,8 @@ import { useState } from 'react';
 
 /**
  * On a phone the header is one bar, the same on every page: the logotype, the
- * agent on screen, the others in a stack, the bell, the menu; then the title.
+ * agent on screen, the bell, the menu; then the title. The other agents are on
+ * the wheel a button opens in the corner of the thumb.
  */
 
 type Dom = { window: Window & typeof globalThis };
@@ -88,7 +89,7 @@ async function renderTopBar(
                 React.createElement(ThemeProvider, null,
                   React.createElement(WidgetHost, null, React.createElement(TopBar, { collapsed }), React.createElement(beside))))))));
       });
-      await waitUntil(React.act, () => !!host.querySelector('[data-phone-stack], [data-phone-pill]'), 'the agents to be painted');
+      await waitUntil(React.act, () => !!host.querySelector('[data-phone-thumb]'), 'the agents to be painted');
       await run(host, React.act);
     } finally {
       await React.act(async () => { root.unmount(); });
@@ -114,17 +115,27 @@ test('on a phone the header is one bar that slides away whole', async () => {
   });
 });
 
-test('a page without a conversation has the logotype and the agents in a stack, which opens them all', async () => {
+test('a page without a conversation has the logotype, and the agents in the corner: their wheel, then them all', async () => {
   await renderTopBar(false, async (host, act) => {
     const bar = host.querySelector('.timon-topbar-bar')!;
     assert.ok(bar.querySelector('a[href="/"] [data-brand-logo]'), 'the logotype leads home');
     assert.equal(bar.querySelector('[data-phone-back]'), null, 'no way back on a page of the menu');
     assert.equal(bar.querySelector('[data-phone-pill], [data-phone-title]'), null, 'nothing on screen to name');
-    const stack = bar.querySelector<HTMLButtonElement>('[data-phone-stack]')!;
-    assert.ok(stack.querySelector('[data-phone-stacked="timon.main"] [data-phone-working]'), 'a dot says it works');
+    assert.equal(bar.querySelector('[data-phone-thumb]'), null, 'nor any other agent');
+    const button = host.querySelector<HTMLButtonElement>('[data-phone-corner] [data-phone-thumb="floating"]')!;
+    assert.ok(button.querySelector('[data-phone-working]'), 'a dot says it works');
+    assert.equal(document.documentElement.getAttribute('data-phone-float'), 'right', 'the page leaves that corner free');
+    const wheel = () => document.querySelector<HTMLElement>('[data-phone-wheel]');
     const panel = host.querySelector<HTMLElement>('[data-phone-panel=agents]')!;
+    assert.equal(wheel(), null);
     assert.equal(panel.hidden, true);
-    await act(async () => { stack.click(); });
+    await act(async () => { button.click(); });
+    assert.equal(wheel()!.querySelector('[data-phone-agent="timon.main"]')!.getAttribute('href'), '/chat?agent=timon.main&mission=m1');
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    assert.equal(wheel(), null);
+    await act(async () => { button.click(); });
+    await act(async () => { wheel()!.querySelector<HTMLButtonElement>('[data-phone-all]')!.click(); });
+    assert.equal(wheel(), null, 'one at a time');
     assert.equal(panel.hidden, false);
     const cell = panel.querySelector('[data-phone-agent="timon.main"]')!;
     assert.equal(cell.getAttribute('href'), '/chat?agent=timon.main&mission=m1');
@@ -153,8 +164,12 @@ test('the agent on screen says its name, the title has its own line, and both op
     const sheet = header.querySelector<HTMLElement>('[data-phone-panel=sheet]')!;
     assert.equal(pill.textContent, 'TTim');
     assert.equal(title.textContent, 'Plan the week');
-    assert.equal(header.querySelector('[data-phone-stack]'), null, 'nobody else to show');
     assert.match(sheet.textContent!, /Atlas · Plan the week/);
+    const panel = header.querySelector<HTMLElement>('[data-phone-panel=agents]')!;
+    await act(async () => { host.querySelector<HTMLButtonElement>('[data-phone-thumb]')!.click(); });
+    assert.equal(document.querySelector('[data-phone-wheel]'), null, 'nobody else to go to: no wheel');
+    assert.equal(panel.hidden, false);
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     for (const opener of [pill, title]) {
       assert.equal(sheet.hidden, true);
       await act(async () => { opener.click(); });
@@ -209,12 +224,14 @@ test('the agents of the chat card on screen wait in the panel, and give the bar 
   };
   await renderTopBar(false, async (host, act) => {
     const pills = () => Array.from(host.querySelectorAll('[data-phone-pill]')).map((el) => el.textContent);
-    const stack = () => host.querySelector<HTMLButtonElement>('[data-phone-stack]')!;
-    const stacked = () => Array.from(host.querySelectorAll('[data-phone-stacked]')).map((el) => el.getAttribute('data-phone-stacked'));
+    const press = (what: string) => act(async () => { document.querySelector<HTMLButtonElement>(what)!.click(); });
+    const wheel = () => Array.from(document.querySelectorAll('[data-phone-wheel] [data-phone-agent]')).map((el) => el.getAttribute('data-phone-agent'));
     assert.deepEqual(pills(), ['NNova'], 'one agent on screen, the name it has on the card');
-    assert.deepEqual(stacked(), ['timon.main'], 'the one in a conversation, not the ones at rest on the card');
+    assert.equal(document.querySelectorAll('[data-phone-thumb]').length, 1);
+    await press('[data-phone-thumb]');
+    assert.deepEqual(wheel(), ['timon.main'], 'the one in a conversation, not the ones at rest on the card');
     assert.equal(document.querySelector('[data-own-row]'), null, 'no second row of agents in the card');
-    await act(async () => { stack().click(); });
+    await press('[data-phone-all]');
     const panel = host.querySelector<HTMLElement>('[data-phone-panel=agents]')!;
     const names = Array.from(panel.querySelectorAll('[data-phone-agent]')).map((el) => el.getAttribute('data-phone-agent'));
     assert.deepEqual(names, ['timon.main', 'nova', 'sable'], 'the agents at hand, then the rest of the card');
@@ -226,7 +243,7 @@ test('the agents of the chat card on screen wait in the panel, and give the bar 
     await act(async () => { turnTo('missions'); });
     assert.deepEqual(pills(), [], 'no agent on screen');
     assert.equal(host.querySelector('[data-phone-title]')!.textContent, 'Missions', 'the line under the bar names the card');
-    assert.deepEqual(stacked(), ['timon.main']);
+    assert.equal(document.querySelectorAll('[data-phone-thumb]').length, 1, 'their button stays');
     await act(async () => { turnTo('chat'); });
     assert.deepEqual(pills(), ['NNova']);
   }, Cards, '/');

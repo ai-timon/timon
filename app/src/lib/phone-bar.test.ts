@@ -154,18 +154,21 @@ test('without a summary the stack has no line: a tablet and a computer keep thei
 });
 
 test("a phone's composer is one line until the person writes, the same field throughout", async () => {
+  const { phoneBarSnapshot, resetPhoneBarForTests } = await import('./phone-bar');
+  resetPhoneBarForTests();
   const { ChatComposerSlot } = await import('@/components/chat/composer');
   const { useComposerDraftStore } = await import('./composer-draft');
   const { WidgetHost } = await import('@/components/widget-host/widget-host');
   const { resetSlotsForTests } = await import('./plugin-host/slots');
   resetSlotsForTests();
   await withDom(async (render, window) => {
-    function Fixture({ phone, headerHost }: { phone: boolean; headerHost: HTMLElement | null }) {
+    type Corner = 'here' | 'away' | null;
+    function Fixture({ phone, headerHost, phoneCorner }: { phone: boolean; headerHost: HTMLElement | null; phoneCorner: Corner }) {
       const draft = useComposerDraftStore('phone-fixture');
       const value = {
         agent: { name: 'sable', model: 'sonnet', kind: 'live', status: 'idle' },
         liveStats: { model: null }, currentMissionId: null, effBackend: 'claude', effModel: 'sonnet',
-        phone, headerHost, narrow: true, dense: false,
+        phone, headerHost, phoneCorner, narrow: true, dense: false,
         draft, setInput: draft.set, quotes: [], setQuotes: () => {}, allSkills: [],
         placeholder: 'Write a message', send: () => {}, sendReady: true,
         taRef: React.useRef<HTMLTextAreaElement>(null),
@@ -175,8 +178,9 @@ test("a phone's composer is one line until the person writes, the same field thr
       };
       return React.createElement(ChatComposerSlot, { value: value as unknown as React.ComponentProps<typeof ChatComposerSlot>['value'] });
     }
-    const mount = (phone: boolean, headerHost: HTMLElement | null = null) => render(
-      React.createElement(WidgetHost, null, React.createElement(Fixture, { phone, headerHost })));
+    const mount = (phone: boolean, headerHost: HTMLElement | null = null, phoneCorner: Corner = null) => render(
+      React.createElement(WidgetHost, null, React.createElement(Fixture, { phone, headerHost, phoneCorner })));
+    const send = () => dock().querySelector<HTMLButtonElement>('[data-composer-send] button');
     const dock = () => document.querySelector<HTMLElement>('[data-composer-dock]')!;
     const atRest = () => dock().dataset.composerRest !== undefined;
     const attach = () => dock().querySelector('input[type="file"]')!.parentElement!.querySelector('span[hidden]');
@@ -186,8 +190,12 @@ test("a phone's composer is one line until the person writes, the same field thr
     assert.ok(dock().querySelector('[data-composer-header]'), 'and the strip above the field');
 
     const host = document.querySelector<HTMLElement>('#host')!;
-    await mount(true, host);
+    await mount(true, host, 'here');
     assert.equal(atRest(), true);
+    const corner = dock().querySelector<HTMLElement>('[data-composer-corner="right"]');
+    assert.ok(corner, "the thumb's corner is kept for the button of the agents");
+    assert.equal(phoneBarSnapshot().corner, corner);
+    assert.equal(send(), null, 'nothing to send yet');
     assert.ok(attach(), 'the attachment waits for the keyboard');
     assert.equal(dock().querySelector('[data-composer-header]'), null);
     assert.ok(host.querySelector('[data-composer-header]'), "the strip is in the bar's sheet");
@@ -198,8 +206,14 @@ test("a phone's composer is one line until the person writes, the same field thr
     assert.equal(attach(), null);
     assert.equal(dock().querySelector('textarea'), field, 'the same element, or the keyboard would close');
     assert.equal(window.document.activeElement, field);
+    assert.equal(send()?.disabled, true, 'send stands beside the field, not in the corner');
+    assert.equal(dock().querySelector('[data-composer-corner]'), corner, 'the button of the agents does not move');
 
     await React.act(async () => { field.blur(); });
     await waitUntil(React.act, atRest, 'the composer to rest again');
+
+    await mount(true, host, 'away');
+    assert.equal(phoneBarSnapshot().corner, null, 'a column took the screen: the button floats');
+    assert.equal(dock().querySelector('[data-composer-corner]'), corner, 'and its room stays');
   });
 });

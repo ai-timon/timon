@@ -599,6 +599,10 @@
   "appearance": {
     "title": "Apparence",
     "dockIconRow": "Icône pendant que Timon tourne",
+    "phoneTitle": "Sur ce téléphone",
+    "hand": "Main",
+    "handRight": "Droite",
+    "handLeft": "Gauche",
     "themeLayoutTitle": "Thème et disposition",
     "tintNative": "Gris natifs",
     "tintLightTitle": "Teinte du mode clair",

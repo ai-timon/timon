@@ -76,7 +76,7 @@ export function AgentsMobileBarView({ active, holdCenter, holdMenu, holdSearch, 
   return <div
     ref={bar}
     data-agents-mobile-bar
-    className="fixed bottom-0 left-[var(--timon-nav-w,0px)] right-0 z-[7] px-2 pb-[calc(env(safe-area-inset-bottom,0px)+8px)]"
+    className="fixed bottom-0 left-[var(--timon-nav-w,0px)] right-0 z-[7] pl-[max(0.5rem,var(--timon-phone-room-l,0px))] pr-[max(0.5rem,var(--timon-phone-room-r,0px))] pb-[calc(env(safe-area-inset-bottom,0px)+8px)]"
   >
     <PageFrameProbe ref={frame} />
     <div className="flex h-14 items-center gap-1 rounded-full bg-card/95 px-1.5 shadow-elev-2">

@@ -1,12 +1,13 @@
 'use client';
 
 /**
- * The agents on the single bar of a phone (`lib/phone-bar.ts`): the one on
- * screen with its name, then the others at hand (`lib/phone-agents.ts`: the
- * pinned ones and those in a conversation with the person) as a stack, three
- * faces at most and a number. A tap on the stack opens the panel of the whole
- * group, with what each does. Every other agent is where it is on a computer:
- * the Agents page, the "+" of a chat card.
+ * The agents of a phone: the one on screen, with its name, on the single bar at
+ * the top (`lib/phone-bar.ts`); the others at hand (`lib/phone-agents.ts`: the
+ * pinned ones and those in a conversation with the person) behind its face in
+ * the corner of the thumb. A tap there opens a wheel (`phone-wheel.tsx`) of four
+ * of them, the ones that wait first, then "All": the panel of the whole group,
+ * with what each does. Every other agent is where it is on a computer: the
+ * Agents page, the "+" of a chat card.
  *
  * With `card`, the agents of the chat card on screen that are not at hand have
  * their own section in the panel, which is the only row of agents the card has
@@ -15,7 +16,7 @@
  */
 
 // Explicit import: the test compilation turns JSX into `React.createElement` (tsconfig `jsx: preserve`).
-import React, { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import React, { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Pin, PinOff, Users, X } from 'lucide-react';
 import { AgentHead, glyphOf, showsMascot, useAgentIdentities } from '@/components/agent-avatar';
@@ -23,8 +24,9 @@ import { FaceAgent } from '@/components/agent-face';
 import { useMenuPress } from '@/components/chat/chat-column-menu';
 import { ChatLink } from '@/components/chat/chat-link';
 import { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
-import { PhonePanel, phonePanelId } from '@/components/phone-panel';
+import { PhonePanel } from '@/components/phone-panel';
 import { PhoneFace, PhonePill, type PhoneFaceSize } from '@/components/phone-pill';
+import { PhoneWheel, writingField } from '@/components/phone-wheel';
 import { useStripClosed } from '@/hooks/use-strip-closed';
 import { useStripRow } from '@/hooks/use-strip-row';
 import { activeAgentsNow, useActiveAgents } from '@/lib/active-agents';
@@ -32,8 +34,9 @@ import { STATE_VISUALS, type ActiveAgent, type ActiveState } from '@/lib/agent-s
 import { chatHref } from '@/lib/chat-island-params';
 import { t } from '@/lib/i18n';
 import type { Visage } from '@/lib/installed-agents';
-import { phoneAgents, stackFaces, tightBar } from '@/lib/phone-agents';
+import { phoneAgents, wheelAgents } from '@/lib/phone-agents';
 import { setPhonePanel, usePhoneBar } from '@/lib/phone-bar';
+import { usePhoneHand } from '@/lib/phone-hand';
 import { closeTab, updateClosedTabs } from '@/lib/strip-closed';
 import { parsePinnedTabs, setPinnedTab, withPinnedTabs } from '@/lib/strip-tabs';
 import { cn } from '@/lib/utils';
@@ -51,39 +54,28 @@ export type PhoneCardAgents = {
 };
 
 const GRID = 'grid grid-cols-4 gap-1';
-const CELL = 'flex w-full min-w-0 touch-manipulation select-none flex-col items-center gap-1 rounded-xl px-1 py-2 no-underline outline-none transition-colors [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+const PRESS = 'flex w-full min-w-0 touch-manipulation select-none flex-col items-center rounded-xl no-underline outline-none transition-colors [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+const CELL = `${PRESS} gap-1 px-1 py-2`;
+/** On the wheel: a face and a word, no wider than the room between two places. */
+const SPOT = `${PRESS} gap-0.5 px-0.5 pb-0.5 pt-1 text-foreground`;
+const SPOT_NAME = 'max-w-full truncate text-[11px] font-medium leading-[14px]';
 
-/** Measured before the paint: the name never shows cut and then whole. */
-function useStackFaces(count: number, name: string, hidden: boolean): { faces: number; tight: boolean; nameRef: RefObject<HTMLSpanElement | null>; endRef: RefObject<HTMLSpanElement | null> } {
-  const nameRef = useRef<HTMLSpanElement>(null);
-  const endRef = useRef<HTMLSpanElement>(null);
-  const [size, setSize] = useState({ room: 0, name: 0 });
-  useLayoutEffect(() => {
-    const bar = endRef.current?.closest<HTMLElement>('[data-phone-agents]');
-    if (hidden || !bar) return undefined;
-    // `scrollWidth`: the whole name, even while it is cut.
-    const measure = () => {
-      const next = { room: bar.clientWidth, name: nameRef.current?.scrollWidth ?? 0 };
-      setSize((last) => (last.room === next.room && last.name === next.name ? last : next));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(bar);
-    // Its words change size when the font arrives.
-    if (nameRef.current) observer.observe(nameRef.current);
-    return () => observer.disconnect();
-  }, [name, hidden]);
-  return { faces: stackFaces({ ...size, count }), tight: tightBar({ ...size, count }), nameRef, endRef };
-}
+const PX: Record<PhoneFaceSize, number> = { sm: 24, md: 32, wheel: 36, lg: 44 };
+/** Time for a phone to put its keyboard away and give the page its height back. */
+const KEYBOARD_MS = 350;
 
 /** `hidden`: gives the bar to another one, and stays mounted to be back at once. */
 export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; hidden?: boolean }): ReactNode {
-  const { conversation, open, hosts } = usePhoneBar();
+  const { conversation, open, hosts, corner } = usePhoneBar();
+  const hand = usePhoneHand();
   const { agents: configured, identityOf } = useAgentIdentities();
   const active = useActiveAgents();
   const closed = useStripClosed(active);
   const { raw: row, ready, update } = useStripRow();
   const [menu, setMenu] = useState<{ agent: ActiveAgent; x: number; y: number } | null>(null);
+  /** Who was on the wheel when it opened (`wheelAgents`). */
+  const [kept, setKept] = useState<readonly string[]>([]);
+  if (hidden) return null;
 
   const pins = parsePinnedTabs(row);
   const current = card?.active ?? conversation?.agent ?? null;
@@ -102,8 +94,6 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
   };
   // Without an agent on screen, the line under the bar names what is.
   const name = !shown ? '' : card ? nameOf(shown.name) : conversation?.label ?? '';
-  const { faces, tight, nameRef, endRef } = useStackFaces(others.length, name, hidden);
-  if (hidden) return null;
 
   const faceOf = (entry: ActiveAgent, size: PhoneFaceSize, ring?: string, live = true): ReactNode => {
     const visage = onCard.get(entry.name)?.visage;
@@ -114,31 +104,47 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
       return <PhoneFace color={visage.couleur} bare={!!visage.look} size={size} state={entry.state} ring={ring}><FaceAgent visage={face} agent={entry.name} live={live} /></PhoneFace>;
     }
     const identity = identityOf(entry.name);
-    return <PhoneFace color={identity.accent} bare={showsMascot(identity)} size={size} state={entry.state} ring={ring}><AgentHead identity={identity} px={size === 'lg' ? 44 : 32} live={live} /></PhoneFace>;
+    return <PhoneFace color={identity.accent} bare={showsMascot(identity)} size={size} state={entry.state} ring={ring}><AgentHead identity={identity} px={PX[size]} live={live} /></PhoneFace>;
   };
 
-  const count = (state: ActiveState) => entries.filter((entry) => entry.state === state).length;
-  const summary = [
-    count('needs_action') > 0 && t('phoneBar.agentsWaiting', { count: count('needs_action') }),
-    count('thinking') > 0 && t('phoneBar.agentsWorking', { count: count('thinking') }),
+  const count = (agents: readonly ActiveAgent[], state: ActiveState) => agents.filter((entry) => entry.state === state).length;
+  const summaryOf = (agents: readonly ActiveAgent[]) => [
+    count(agents, 'needs_action') > 0 && t('phoneBar.agentsWaiting', { count: count(agents, 'needs_action') }),
+    count(agents, 'thinking') > 0 && t('phoneBar.agentsWorking', { count: count(agents, 'thinking') }),
   ].filter(Boolean).join(' · ');
+  const summary = summaryOf(entries);
   const expanded = open === 'agents';
 
-  const cell = (entry: ActiveAgent) => {
+  /**
+   * The menu takes the focus, which puts the keyboard of a message being
+   * written away, and the page's new height would close it: once that is done.
+   */
+  const openMenu = (agent: ActiveAgent, x: number, y: number): void => {
+    const field = writingField();
+    if (!field) { setMenu({ agent, x, y }); return; }
+    field.blur();
+    setTimeout(() => {
+      const box = document.querySelector(`[data-phone-wheel] [data-phone-agent="${CSS.escape(agent.name)}"]`)?.getBoundingClientRect();
+      setMenu({ agent, x: box ? box.left + box.width / 2 : x, y: box ? box.top + box.height / 2 : y });
+    }, KEYBOARD_MS);
+  };
+  const cell = (entry: ActiveAgent, spot = false) => {
     const own = card && onCard.has(entry.name) ? card : null;
-    const openMenu = own?.onContextMenu;
+    const cardMenu = own?.onContextMenu;
+    const surface = entry.name === current && !spot ? 'ring-muted' : 'ring-popover';
     return (
       <AgentCell
         key={entry.name}
         entry={entry}
         name={nameOf(entry.name)}
         // Still at rest: many moving faces would cost the page its frames.
-        face={faceOf(entry, 'lg', entry.name === current ? 'ring-muted' : 'ring-popover', entry.state !== 'idle')}
+        face={faceOf(entry, spot ? 'wheel' : 'lg', surface, entry.state !== 'idle')}
         current={entry.name === current}
+        spot={spot}
         onPick={entry.name === current ? () => {} : own ? () => own.onSelect(entry.name) : undefined}
         onMenu={own
-          ? openMenu && ((x, y) => openMenu(entry.name, { clientX: x, clientY: y }))
-          : ready ? (x, y) => setMenu({ agent: entry, x, y }) : undefined}
+          ? cardMenu && ((x, y) => cardMenu(entry.name, { clientX: x, clientY: y }))
+          : ready ? (x, y) => openMenu(entry, x, y) : undefined}
       />
     );
   };
@@ -163,39 +169,59 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
     ];
   };
 
+  const place = corner ?? hosts.corner;
+  const openPanel = (): void => {
+    // The panel needs the height a keyboard takes.
+    writingField()?.blur();
+    setPhonePanel('agents');
+  };
+  const spots = [
+    ...wheelAgents(others, kept).map((entry) => ({ key: entry.name, node: cell(entry, true) })),
+    {
+      key: '\nall',
+      node: (
+        <button type="button" data-phone-all="" onClick={openPanel} className={SPOT}>
+          <span className="grid size-9 place-items-center rounded-full bg-muted"><Users aria-hidden className="size-4" /></span>
+          <span className={cn(SPOT_NAME, 'tabular-nums')}>{t('phoneBar.all', { count: entries.length + cardRest.length })}</span>
+        </button>
+      ),
+    },
+  ];
+  const plate = corner ? 'ring-muted' : 'ring-popover';
+
   return (
     <>
-      {shown && name && <PhonePill name={name} nameRef={nameRef} tight={tight} face={faceOf(shown, 'md')} state={shown.state} />}
-      <span ref={endRef} className="min-w-0 flex-1" />
-      {/* Nobody else at hand: a chat card still has its own agents, and its "+", to offer. */}
-      {(others.length > 0 || card) && (
-        <button
-          type="button"
-          data-phone-stack=""
-          title={t('phoneBar.atHand')}
-          aria-label={[t('phoneBar.atHand'), summary].filter(Boolean).join(' — ')}
-          aria-haspopup="dialog"
-          aria-expanded={expanded}
-          aria-controls={phonePanelId('agents')}
-          onClick={() => setPhonePanel(expanded ? null : 'agents')}
-          className="flex h-11 shrink-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        >
-          {others.length === 0 ? (
-            <span className="grid size-9 place-items-center rounded-full bg-muted text-muted-foreground"><Users className="size-4" /></span>
-          ) : (
-            <span className={cn('isolate flex h-9 items-center rounded-full bg-muted', tight ? 'px-1' : 'px-1.5')}>
-              {others.slice(0, faces).map((entry, index) => (
-                // The first one on top: the next would cover its dot.
-                <span key={entry.name} data-phone-stacked={entry.name} className={cn('relative rounded-full bg-muted', index > 0 && '-ml-1.5')} style={{ zIndex: faces - index }}>
-                  {faceOf(entry, 'sm')}
+      {shown && name && <PhonePill name={name} face={faceOf(shown, 'md')} state={shown.state} />}
+      <span className="min-w-0 flex-1" />
+      {/* Nobody at hand: a chat card still has its own agents, and its "+", to offer. */}
+      {place && (entries.length > 0 || card) && (
+        <PhoneWheel
+          place={place}
+          floating={!corner}
+          hand={hand}
+          // The agent on screen says its own state with its dot: the number is the others'.
+          waiting={count(others, 'needs_action')}
+          label={[t('phoneBar.atHand'), summaryOf(others)].filter(Boolean).join(' — ')}
+          face={shown ? faceOf(shown, 'md', plate)
+            : others.length === 0 ? <Users aria-hidden className="size-5 text-muted-foreground" />
+              : (
+                <span className="isolate flex">
+                  {others.slice(0, 2).map((entry, index) => (
+                    // The first one on top: the next would cover its dot.
+                    <span key={entry.name} className={cn('relative rounded-full bg-popover', index > 0 && '-ml-1.5')} style={{ zIndex: 2 - index }}>
+                      {faceOf(entry, 'sm', plate, false)}
+                    </span>
+                  ))}
                 </span>
-              ))}
-              {others.length > faces && (
-                <span className={cn('pr-0.5 text-[12px] font-semibold tabular-nums text-foreground', tight ? 'pl-0.5' : 'pl-1.5')}>+{others.length - faces}</span>
               )}
-            </span>
-          )}
-        </button>
+          items={spots}
+          onOpen={() => {
+            // Nobody else to go to: straight to the panel, a wheel would only hold its door.
+            if (others.length === 0) { openPanel(); return; }
+            setKept(wheelAgents(others, []).map((entry) => entry.name));
+            setPhonePanel('wheel');
+          }}
+        />
       )}
       {hosts.panel && createPortal(
         <PhonePanel name="agents" label={t('phoneBar.atHand')}>
@@ -205,12 +231,12 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
                 <h2 className="shrink-0 text-[14px] font-semibold">{t('phoneBar.atHand')}</h2>
                 {summary && <p className="min-w-0 truncate text-[12px] text-muted-foreground">{summary}</p>}
               </header>
-              <div className={GRID}>{entries.map(cell)}</div>
+              <div className={GRID}>{entries.map((entry) => cell(entry))}</div>
               {(cardRest.length > 0 || card?.after) && (
                 <section aria-label={t('phoneBar.onCard')} className="flex flex-col gap-1.5">
                   <h3 className="px-1.5 text-[12px] font-medium text-muted-foreground">{t('phoneBar.onCard')}</h3>
                   <div className={GRID}>
-                    {cardRest.map(cell)}
+                    {cardRest.map((entry) => cell(entry))}
                     {card?.after && (
                       // The whole cell is the card's own button, whatever its size.
                       <div className={cn(CELL, 'relative [&_button]:after:absolute [&_button]:after:inset-0')}>
@@ -226,7 +252,7 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
         </PhonePanel>,
         hosts.panel,
       )}
-      {menu && expanded && (
+      {menu && (expanded || open === 'wheel') && (
         <FileContextMenu
           x={menu.x}
           y={menu.y}
@@ -239,12 +265,13 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
   );
 }
 
-/** One agent of the panel: its face, its name, what it does. */
-function AgentCell({ entry, name, face, current, onPick, onMenu }: {
+/** One agent of the panel or of the wheel (`spot`): its face, its name, and in the panel what it does. */
+function AgentCell({ entry, name, face, current, spot, onPick, onMenu }: {
   entry: ActiveAgent;
   name: string;
   face: ReactNode;
   current: boolean;
+  spot: boolean;
   /** Without it, a tap goes to the agent's chat. */
   onPick?: () => void;
   onMenu?: (x: number, y: number) => void;
@@ -253,7 +280,12 @@ function AgentCell({ entry, name, face, current, onPick, onMenu }: {
   const failed = entry.state === 'done' && entry.failed === true;
   const visual = STATE_VISUALS[entry.state];
   const state = t(failed ? 'chatSurface.activeState.failed' : visual.labelKey);
-  const content = (
+  const content = spot ? (
+    <>
+      {face}
+      <span className={cn(SPOT_NAME, entry.state === 'needs_action' && visual.textClass)}>{name}</span>
+    </>
+  ) : (
     <>
       {face}
       <span className="max-w-full truncate text-[12.5px] font-medium text-foreground">{name}</span>
@@ -265,7 +297,7 @@ function AgentCell({ entry, name, face, current, onPick, onMenu }: {
     title: name,
     'aria-label': `${name} — ${state}`,
     'aria-current': current ? 'true' as const : undefined,
-    className: cn(CELL, current ? 'bg-muted' : 'hover:bg-foreground/[0.05]'),
+    className: spot ? SPOT : cn(CELL, current ? 'bg-muted' : 'hover:bg-foreground/[0.05]'),
     ...menuPress,
   };
   return onPick

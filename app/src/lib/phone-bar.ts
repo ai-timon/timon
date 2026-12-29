@@ -3,11 +3,11 @@
 /**
  * The single bar of a phone. It has no room for the menu bar, the agents row
  * and the island tabs stacked on each other: the top bar becomes one line,
- * the same on every page — the logotype, the agent on screen, the others as a
- * stack of faces, the bell, the menu — and, under it, the name of what is on
- * screen: the title of the conversation, or the column or card a swipe turned
- * to. What it no longer shows moves to the sheet the agent and the title open,
- * or to the menu.
+ * the same on every page — the logotype, the agent on screen, the bell, the
+ * menu — and, under it, the name of what is on screen: the title of the
+ * conversation, or the column or card a swipe turned to. What it no longer
+ * shows moves to the sheet the agent and the title open, or to the menu; the
+ * other agents are behind a button in the corner of the thumb.
  *
  * The pieces live far apart in the tree (the top bar, the island workspace, the
  * composer, a plugin's widget), hence this module store. Each piece says what
@@ -37,14 +37,16 @@ export type PhoneTabs = { count: number; shown: string; position: number | null 
  * `agents`: the single bar, for the agents of the chat card on screen; the
  * bar shows its own while there is none (`card`).
  * `panel`: under the bar, for the panel of all the agents.
+ * `corner`: over the page, for the button of the agents while no composer has
+ * it (`corner` of the snapshot).
  * `items`: the end of the single bar, before the menu button.
  * `menu`: under the header of the phone's menu.
  * `tools`, `tabs`: the sheet the bar opens.
  */
-export type PhoneBarHost = 'agents' | 'panel' | 'items' | 'menu' | 'tools' | 'tabs';
+export type PhoneBarHost = 'agents' | 'panel' | 'corner' | 'items' | 'menu' | 'tools' | 'tabs';
 
-/** What opens under the bar, one at a time: the tools and tabs, or all the agents. */
-export type PhonePanelName = 'sheet' | 'agents';
+/** What is open, one at a time: under the bar, the tools and tabs or all the agents; around the button of the agents, their wheel. */
+export type PhonePanelName = 'sheet' | 'agents' | 'wheel';
 
 export type PhoneBarSnapshot = {
   conversation: PhoneConversation | null;
@@ -53,6 +55,8 @@ export type PhoneBarSnapshot = {
   column: string | null;
   /** A chat card is on screen and paints its own agents on the bar. */
   card: boolean;
+  /** The place the composer on screen keeps for the button of the agents. */
+  corner: HTMLElement | null;
   open: PhonePanelName | null;
   hosts: Readonly<Record<PhoneBarHost, HTMLElement | null>>;
 };
@@ -62,8 +66,9 @@ const EMPTY: PhoneBarSnapshot = {
   tabs: null,
   column: null,
   card: false,
+  corner: null,
   open: null,
-  hosts: { agents: null, panel: null, items: null, menu: null, tools: null, tabs: null },
+  hosts: { agents: null, panel: null, corner: null, items: null, menu: null, tools: null, tabs: null },
 };
 
 let snapshot = EMPTY;
@@ -73,6 +78,7 @@ const conversations = new Map<string, PhoneConversation>();
 const tabRows = new Map<string, PhoneTabs>();
 const columns = new Map<string, string>();
 const cards = new Set<string>();
+const corners = new Map<string, HTMLElement>();
 
 function publish(next: Partial<PhoneBarSnapshot>): void {
   snapshot = { ...snapshot, ...next };
@@ -102,6 +108,7 @@ export function usePhoneBarHost(name: PhoneBarHost): HTMLElement | null {
 export const phoneBarHostRef: Readonly<Record<PhoneBarHost, (el: HTMLElement | null) => void>> = {
   agents: (el) => setHost('agents', el),
   panel: (el) => setHost('panel', el),
+  corner: (el) => setHost('corner', el),
   items: (el) => setHost('items', el),
   menu: (el) => setHost('menu', el),
   tools: (el) => setHost('tools', el),
@@ -192,7 +199,22 @@ export function usePhoneCard(onScreen: boolean): void {
   }, [key, onScreen]);
 }
 
+/** Gives the button of the agents its place in the composer on screen; `null` for one that is not. */
+export function usePhoneCorner(el: HTMLElement | null): void {
+  const key = useId();
+  useLayoutEffect(() => {
+    if (!el) return;
+    corners.set(key, el);
+    publish({ corner: last(corners) });
+    return () => {
+      corners.delete(key);
+      publish({ corner: last(corners) });
+    };
+  }, [key, el]);
+}
+
 export function resetPhoneBarForTests(): void {
+  corners.clear();
   conversations.clear();
   tabRows.clear();
   columns.clear();
