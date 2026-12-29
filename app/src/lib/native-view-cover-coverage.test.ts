@@ -48,6 +48,9 @@ const PORTAL_EXEMPT: Record<string, string> = {
   'components/islands/island-drop-layer.tsx': 'drawn during an island drag, which detaches the view itself (useIslandGesture)',
   'components/islands/island-workspace.tsx': 'the window-move layer (useIslandGesture) and the folded popups\' tray (deliberately out)',
   'app/agents/workspace-sheet.tsx': 'the sheet is SteppedSheet, which poses the marker in bottom-sheet.tsx',
+  'app/agents/agents-widget-rails.tsx': 'a side column moved out as a tile, painted inside the place of its island',
+  'app/chat/chat-client.tsx': 'a side column moved out as a tile, painted inside the place of its island',
+  'components/islands/widget-card-island.tsx': 'a widget left its column as a tile, painted inside the place of its island',
 };
 
 /** Radix content that hands its marker to whoever fills it. */
