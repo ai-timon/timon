@@ -4,7 +4,12 @@
     "open": "{name}：标签页和工具",
     "sheet": "标签页和工具",
     "conversation": "对话",
-    "projects": "项目和代理",
+    "agents": "{count, plural, other {# 个代理}}",
+    "agentsWorking": "{count} 个工作中",
+    "agentsWaiting": "{count, plural, other {# 个等待你}}",
+    "allAgents": "所有代理",
+    "otherAgents": "其他代理",
+    "addAgent": "添加",
     "tabs": "打开的标签页",
     "stack": {
       "questions": "{count} 个问题",

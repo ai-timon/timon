@@ -99,7 +99,7 @@ import { mergeAmbient, readAmbient, splitAmbient, type AmbientIslands } from '@/
 import { sharedPinnedIslandsScope } from '@/lib/workspace-scope';
 import { navLabelOf } from '@/lib/nav-labels';
 import { routeChatOfUrl } from '@/lib/chat-island-params';
-import { setPhoneSheetOpen, usePhoneBarHost, usePhoneTabs } from '@/lib/phone-bar';
+import { setPhonePanel, usePhoneBarHost, usePhoneTabs } from '@/lib/phone-bar';
 import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle } from '@/lib/island-bus';
 import { mayCloseTabs } from '@/lib/island-close';
 import { IslandDropLayer, IslandDropPreview, pageFrameRect, StageLayer } from './island-drop-layer';
@@ -1344,7 +1344,7 @@ export function IslandWorkspaceView({
         shown={shownInStack}
         titleOf={titleOf}
         detachOf={(tab) => (tab.content.type === HOST_ROUTE ? undefined : types.get(tab.content.type)?.options.detach)}
-        onActivate={(tabId) => { apply((tr) => activateTab(tr, tabId)); setPhoneSheetOpen(false); }}
+        onActivate={(tabId) => { apply((tr) => activateTab(tr, tabId)); setPhonePanel(null); }}
         onClose={userClose}
         onKeyActivate={activateFromKeyboard}
         onKeyClose={closeFromKeyboard}

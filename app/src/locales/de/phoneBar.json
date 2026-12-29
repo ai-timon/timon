@@ -4,7 +4,12 @@
     "open": "{name}: Tabs und Werkzeuge",
     "sheet": "Tabs und Werkzeuge",
     "conversation": "Unterhaltung",
-    "projects": "Projekte und Agenten",
+    "agents": "{count, plural, one {# Agent} other {# Agenten}}",
+    "agentsWorking": "{count} bei der Arbeit",
+    "agentsWaiting": "{count, plural, one {# wartet auf Sie} other {# warten auf Sie}}",
+    "allAgents": "Alle Agenten",
+    "otherAgents": "Andere Agenten",
+    "addAgent": "Hinzufügen",
     "tabs": "Offene Tabs",
     "stack": {
       "questions": "{count, plural, one {# Frage} other {# Fragen}}",

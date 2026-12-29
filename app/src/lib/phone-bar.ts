@@ -3,9 +3,10 @@
 /**
  * The single bar of a phone. It has no room for the menu bar, the agents row
  * and the island tabs stacked on each other: the top bar becomes one line,
- * the same on every page — the logotype, the agents as a row of faces, the
- * bell, the menu. What it no longer shows moves to the sheet the active face
- * opens or to the menu.
+ * the same on every page — the logotype, the agent on screen, the others as a
+ * stack of faces, the bell, the menu — and, under it, the title of the
+ * conversation. What it no longer shows moves to the sheet the agent and the
+ * title open, or to the menu.
  *
  * The pieces live far apart in the tree (the top bar, the island workspace, the
  * composer, a plugin's widget), hence this module store. Each piece says what
@@ -15,9 +16,16 @@
  * which is what a tablet, a computer and Edit Layout get.
  */
 
-import { useId, useLayoutEffect, useSyncExternalStore } from 'react';
+import { createContext, useId, useLayoutEffect, useSyncExternalStore } from 'react';
 
-export type PhoneConversation = { agent: string; label: string; project: string | null; title: string };
+export type PhoneConversation = {
+  agent: string;
+  label: string;
+  project: string | null;
+  title: string;
+  /** `false`: the person hides the titles of the conversations (chat appearance). */
+  titleShown?: boolean;
+};
 /**
  * The tabs of the islands, all in one row on a phone. `position`: where the
  * shown one stands, when a swipe turns to its neighbours; `null` otherwise.
@@ -25,27 +33,33 @@ export type PhoneConversation = { agent: string; label: string; project: string 
 export type PhoneTabs = { count: number; shown: string; position: number | null };
 
 /**
- * `agents`: the row of the single bar, for the agents of the chat card on
- * screen; empty, the pinned agents show there.
+ * `agents`: the single bar, for the agents of the chat card on screen; the
+ * bar shows its own while there is none (`card`).
+ * `panel`: under the bar, for the panel of all the agents.
  * `items`: the end of the single bar, before the menu button.
  * `menu`: under the header of the phone's menu.
  * `tools`, `tabs`: the sheet the bar opens.
  */
-export type PhoneBarHost = 'agents' | 'items' | 'menu' | 'tools' | 'tabs';
+export type PhoneBarHost = 'agents' | 'panel' | 'items' | 'menu' | 'tools' | 'tabs';
+
+/** What opens under the bar, one at a time: the tools and tabs, or all the agents. */
+export type PhonePanelName = 'sheet' | 'agents';
 
 export type PhoneBarSnapshot = {
   conversation: PhoneConversation | null;
   tabs: PhoneTabs | null;
-  /** The sheet under the bar. */
-  open: boolean;
+  /** A chat card is on screen and paints its own agents on the bar. */
+  card: boolean;
+  open: PhonePanelName | null;
   hosts: Readonly<Record<PhoneBarHost, HTMLElement | null>>;
 };
 
 const EMPTY: PhoneBarSnapshot = {
   conversation: null,
   tabs: null,
-  open: false,
-  hosts: { agents: null, items: null, menu: null, tools: null, tabs: null },
+  card: false,
+  open: null,
+  hosts: { agents: null, panel: null, items: null, menu: null, tools: null, tabs: null },
 };
 
 let snapshot = EMPTY;
@@ -53,6 +67,7 @@ const listeners = new Set<() => void>();
 // Several can be mounted at once (a page's chat and a card): the last one shown speaks.
 const conversations = new Map<string, PhoneConversation>();
 const tabRows = new Map<string, PhoneTabs>();
+const cards = new Set<string>();
 
 function publish(next: Partial<PhoneBarSnapshot>): void {
   snapshot = { ...snapshot, ...next };
@@ -81,6 +96,7 @@ export function usePhoneBarHost(name: PhoneBarHost): HTMLElement | null {
 /** A `ref` for the element that hosts `name`. One constant function per host, or React would detach it at every render. */
 export const phoneBarHostRef: Readonly<Record<PhoneBarHost, (el: HTMLElement | null) => void>> = {
   agents: (el) => setHost('agents', el),
+  panel: (el) => setHost('panel', el),
   items: (el) => setHost('items', el),
   menu: (el) => setHost('menu', el),
   tools: (el) => setHost('tools', el),
@@ -91,7 +107,13 @@ function setHost(name: PhoneBarHost, el: HTMLElement | null): void {
   if (snapshot.hosts[name] !== el) publish({ hosts: { ...snapshot.hosts, [name]: el } });
 }
 
-export function setPhoneSheetOpen(open: boolean): void {
+/**
+ * True around the top bar's widgets while they wait in the menu of a phone: the
+ * agents at hand, which the single bar shows itself, then paint nothing.
+ */
+export const PhoneMenuContext = createContext(false);
+
+export function setPhonePanel(open: PhonePanelName | null): void {
   if (snapshot.open !== open) publish({ open });
 }
 
@@ -103,12 +125,12 @@ export function setPhoneSheetOpen(open: boolean): void {
 export function usePhoneConversation(value: PhoneConversation | null): void {
   const key = useId();
   const shown = value !== null;
-  const { agent = '', label = '', project = null, title = '' } = value ?? {};
+  const { agent = '', label = '', project = null, title = '', titleShown = true } = value ?? {};
   useLayoutEffect(() => {
     if (!shown) return;
-    conversations.set(key, { agent, label, project, title });
+    conversations.set(key, { agent, label, project, title, titleShown });
     publish({ conversation: last(conversations) });
-  }, [key, shown, agent, label, project, title]);
+  }, [key, shown, agent, label, project, title, titleShown]);
   useLayoutEffect(() => {
     if (!shown) return;
     return () => {
@@ -137,8 +159,23 @@ export function usePhoneTabs(value: PhoneTabs | null): void {
   }, [key, piled]);
 }
 
+/** Says that a chat card paints its agents on the bar, which then keeps its own back. */
+export function usePhoneCard(onScreen: boolean): void {
+  const key = useId();
+  useLayoutEffect(() => {
+    if (!onScreen) return;
+    cards.add(key);
+    publish({ card: true });
+    return () => {
+      cards.delete(key);
+      publish({ card: cards.size > 0 });
+    };
+  }, [key, onScreen]);
+}
+
 export function resetPhoneBarForTests(): void {
   conversations.clear();
   tabRows.clear();
+  cards.clear();
   snapshot = EMPTY;
 }

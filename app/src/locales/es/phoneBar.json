@@ -4,7 +4,12 @@
     "open": "{name}: pestañas y herramientas",
     "sheet": "Pestañas y herramientas",
     "conversation": "Conversación",
-    "projects": "Proyectos y agentes",
+    "agents": "{count, plural, one {# agente} other {# agentes}}",
+    "agentsWorking": "{count} trabajando",
+    "agentsWaiting": "{count, plural, one {# te espera} other {# te esperan}}",
+    "allAgents": "Todos los agentes",
+    "otherAgents": "Otros agentes",
+    "addAgent": "Añadir",
     "tabs": "Pestañas abiertas",
     "stack": {
       "questions": "{count, plural, one {# pregunta} other {# preguntas}}",

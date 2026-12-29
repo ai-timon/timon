@@ -11,8 +11,7 @@ import type { AgentIdentity } from '@/components/agent-avatar';
 import type { ProjectGroup } from '@/lib/working-agents';
 import { FileContextMenu } from '@/components/chat/file-context-menu';
 import { ChatLink } from '@/components/chat/chat-link';
-import { PhonePill } from '@/components/phone-pill';
-import { ChipAvatar, PillFace, type TabDrag, type TabShape } from './agent-strip';
+import { ChipAvatar, type TabDrag, type TabShape } from './agent-strip';
 import { NativeViewCover } from '@/lib/native-view-cover';
 
 /** Long enough to cross the gap between the tab and its list, short enough not to linger. */
@@ -39,7 +38,7 @@ let openList: { hide: () => void } | null = null;
  * The pin is the project's: grouped, a tab is a project, and a pinned project
  * stays on the bar with none of its agents at work.
  */
-export function ProjectTab({ group, identity, label, href, size, shape, vertical, hoverList, highlighted = false, pinned, onTogglePin, drag = null, children }: {
+export function ProjectTab({ group, identity, label, href, size, shape, vertical, hoverList, pinned, onTogglePin, drag = null, children }: {
   group: ProjectGroup;
   identity: AgentIdentity;
   label: string;
@@ -51,8 +50,6 @@ export function ProjectTab({ group, identity, label, href, size, shape, vertical
   /** The tabs run down a column: the list opens beside the tab, not under it. */
   vertical: boolean;
   hoverList: boolean;
-  /** The agent on screen is one of the project's: said by the pill of a phone only. */
-  highlighted?: boolean;
   pinned: boolean;
   onTogglePin: () => void;
   /** The widget's drag: along the strip it reorders, out of it it opens the orchestrator in an island. */
@@ -79,24 +76,6 @@ export function ProjectTab({ group, identity, label, href, size, shape, vertical
       onClose={closeMenu}
     />
   );
-  // No list on a phone's bar: there is no hover, and the tap leaves for the orchestrator.
-  if (shape === 'pill') {
-    return (
-      <>
-        <PhonePill
-          data-project-tab={group.project}
-          name={label}
-          face={<PillFace identity={identity} />}
-          state={group.state}
-          active={highlighted}
-          href={href}
-          onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
-        />
-        {contextMenu}
-      </>
-    );
-  }
-
   const face = <ChipAvatar identity={identity} state={group.state} />;
   return (
     <span

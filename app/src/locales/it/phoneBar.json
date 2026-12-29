@@ -4,7 +4,12 @@
     "open": "{name}: schede e strumenti",
     "sheet": "Schede e strumenti",
     "conversation": "Conversazione",
-    "projects": "Progetti e agenti",
+    "agents": "{count, plural, one {# agente} other {# agenti}}",
+    "agentsWorking": "{count} al lavoro",
+    "agentsWaiting": "{count, plural, one {# ti aspetta} other {# ti aspettano}}",
+    "allAgents": "Tutti gli agenti",
+    "otherAgents": "Altri agenti",
+    "addAgent": "Aggiungi",
     "tabs": "Schede aperte",
     "stack": {
       "questions": "{count, plural, one {# domanda} other {# domande}}",
