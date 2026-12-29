@@ -23,7 +23,7 @@ const { registerRoutes } = await import('../../../plugins/triggers/src/routes.js
 (await import('../../../plugins/triggers/src/timon.js')).useTimon(await (await import('../../tests/helpers/system-api.js')).systemApi('triggers'));
 const { registerLayoutProposalRoutes } = await import('../plugins-bundled/settings/layout-proposals.js');
 const { createBodyParser } = await import('../kernel/body-parser.js');
-const { getTrigger, listDeliveries, setNextRun } = await import('./store.js');
+const { getTrigger, listDeliveries, recordDelivery, setNextRun } = await import('./store.js');
 const { tickSchedules } = await import('./engine.js');
 const { runActions } = await import('./actions.js');
 const { MAX_CONCURRENT_SCRIPTS, SCRIPT_DISABLE_AFTER, runningScripts } = await import('./script-run.js');
@@ -272,6 +272,21 @@ test('a missing executable is a failed run, and repeated failures switch the tri
   assert.match(String(finished(id)[0]!.reason), /could not start/);
   assert.equal(getTrigger(id)!.enabled, false);
   assert.ok(alerts(id).some((a) => /switched off/.test(a.title)));
+});
+
+test('events the filter ignores between two runs do not reset the count of failures', async () => {
+  const created = await create([{ type: 'script', command: 'timon-no-such-binary-780', cwd: projectDir }]);
+  const id = String((created.body.trigger as Json).id);
+  for (let i = 1; i < SCRIPT_DISABLE_AFTER; i += 1) {
+    runActions(getTrigger(id)!, { body: {}, headers: {} });
+    await waitFor(() => finished(id).length === i);
+  }
+  for (let i = 0; i < 250; i += 1) recordDelivery({ triggerId: id, status: 'ignored', reason: 'filter' });
+  assert.equal(finished(id).length, SCRIPT_DISABLE_AFTER - 1, 'the finished runs are still in the journal');
+  assert.equal(getTrigger(id)!.enabled, true);
+  runActions(getTrigger(id)!, { body: {}, headers: {} });
+  await waitFor(() => finished(id).length === SCRIPT_DISABLE_AFTER);
+  assert.equal(getTrigger(id)!.enabled, false, 'the last failure completes the streak');
 });
 
 test('a kept script survives its folder going away; an unsigned webhook never runs one', async () => {
