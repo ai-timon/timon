@@ -71,7 +71,7 @@ test('a closed empty stdin allows a model-only update', async () => {
 });
 
 test('a piped prompt is still read', async () => {
-  const r = await run(UPDATE, { stdin: 'You are a.\n' });
+  const r = await run([...UPDATE, '--prompt-stdin'], { stdin: 'You are a.\n' });
   assert.equal(r.code, 0, r.stderr);
   const post = r.seen.find((s) => s.method === 'POST');
   assert.ok(post, 'the full upsert was sent');
@@ -96,14 +96,14 @@ test('an unanswered agent lookup exits with a clear timeout', async () => {
 });
 
 test('an unfinished prompt update reply also times out', async () => {
-  const r = await run(QUICK_UPDATE, { stdin: 'You are a.\n', stall: 'POST' });
+  const r = await run([...QUICK_UPDATE, '--prompt-stdin'], { stdin: 'You are a.\n', stall: 'POST' });
   assert.equal(r.code, 1);
   assert.match(r.stderr, /did not answer POST \/api\/agents within 1 s/);
   assert.deepEqual(r.seen.map(({ method }) => method), ['GET', 'POST']);
 });
 
 test('a stdin pipe left open fails before any write', async () => {
-  const r = await run(QUICK_UPDATE, { stdin: null });
+  const r = await run([...QUICK_UPDATE, '--prompt-stdin'], { stdin: null });
   assert.equal(r.code, 1);
   assert.match(r.stderr, /stdin did not close within 1 s/);
   assert.deepEqual(r.seen.map(({ method }) => method), ['GET']);

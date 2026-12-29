@@ -7653,8 +7653,8 @@ checks so you can't accidentally clobber an agent on create:
 
 \`\`\`bash
 # Create (fails if the agent already exists). Prompt comes from stdin
-# (heredoc) or --prompt-file PATH. Config flags are optional.
-timon agent create codex_helper \\
+# (heredoc, with --prompt-stdin) or --prompt-file PATH. Config flags are optional.
+timon agent create codex_helper --prompt-stdin \\
   --backend codex \\
   --permission-mode auto \\
   --cwd "${exampleCwd}" <<'PROMPT'
@@ -7662,8 +7662,8 @@ You are a coding sidekick. Be terse.
 PROMPT
 
 # Update (fails if the agent doesn't exist). Pass only the fields to
-# change — others are preserved. Omit stdin/--prompt-file to leave the
-# system prompt untouched.
+# change — others are preserved. Next to them, the system prompt changes
+# only with --prompt-file or --prompt-stdin.
 timon agent update codex_helper --model <slug listed by \`timon backends\`>
 \`\`\`
 
