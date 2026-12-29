@@ -28,7 +28,7 @@ const { attachPluginLoader } = await import('./runtime.js');
 const { registerRoutes } = await import('../plugins-bundled/plugins/routes.js');
 const { pendingPluginPermissionRequests } = await import('./permission-requests.js');
 const { closePluginSpawnCards } = await import('./policy.js');
-const { preserveLastUsage, quotaShouldKeepPolling, readHistory } = await import('../../../examples/plugin-quota-monitor/lib/index.js');
+const { preserveLastUsage, quotaShouldKeepPolling, readHistory, usageRisk } = await import('../../../examples/plugin-quota-monitor/lib/index.js');
 const { resetClaudeUsageCache } = await import('../../tests/helpers/claude-provider.js');
 
 const EXAMPLES = join(dirname(fileURLToPath(import.meta.url)), '../../../examples');
@@ -74,6 +74,55 @@ test('plugin-quota-monitor: keeps the last measure when a probe fails', async ()
   ]), true);
   assert.equal(quotaShouldKeepPolling([{ state: 'unavailable' }]), true);
   assert.equal(quotaShouldKeepPolling([]), true);
+  // A signed-out provider does not freeze the figures of the connected ones.
+  for (const state of ['available', 'stale', 'unavailable']) {
+    assert.equal(quotaShouldKeepPolling([{ state: 'disconnected' }, { state }]), true, state);
+  }
+});
+
+test('plugin-quota-monitor: a window whose reset time has passed counts as 0', () => {
+  const now = Date.parse('2026-09-04T18:00:00Z');
+  const window = (utilization: number, resets_at: string | null) => ({ utilization, resets_at });
+  const past = '2026-09-04T18:00:00Z';
+  const ahead = '2026-09-04T18:00:01Z';
+  assert.equal(usageRisk({ windows: { five_hour: window(97, past), seven_day: window(12, ahead) }, extra: null }, now), 12);
+  assert.equal(usageRisk({ windows: { five_hour: window(97, past) }, extra: null }, now), 0, 'a known zero, not an unknown');
+  assert.equal(usageRisk({ windows: { five_hour: window(97, ahead) }, extra: null }, now), 97);
+  assert.equal(usageRisk({ windows: { five_hour: window(40, null) }, extra: null }, now), 40, 'no reset time: the figure stands');
+  assert.equal(usageRisk({ windows: { five_hour: null }, extra: null }, now), null);
+});
+
+test('plugin-quota-monitor: a kept reading follows its resets, then expires', async () => {
+  const values = new Map<string, unknown>();
+  const ctx = { storage: { kv: {
+    get: async (key: string) => values.get(key),
+    set: async (key: string, value: unknown) => { values.set(key, value); },
+  } } };
+  const hour = 60 * 60_000;
+  const at = Date.parse('2026-09-04T12:00:00Z');
+  const usage = {
+    windows: {
+      'Gemini Models (5h)': { utilization: 90, resets_at: new Date(at + hour).toISOString(), group: 'Gemini Models' },
+      'Gemini Models (weekly)': { utilization: 35, resets_at: null, group: 'Gemini Models' },
+    },
+    extra: null,
+  };
+  await preserveLastUsage(ctx, { backend: 'antigravity', available: true, usage }, at);
+  const failing = { backend: 'antigravity', available: false, usage: null, error: 'timeout' };
+
+  const recent = await preserveLastUsage(ctx, failing, at + hour / 2);
+  assert.deepEqual([recent.state, recent.risk], ['stale', 90]);
+  const afterReset = await preserveLastUsage(ctx, failing, at + 2 * hour);
+  assert.deepEqual([afterReset.state, afterReset.risk], ['stale', 35], 'the window that reset no longer weighs');
+  const last = await preserveLastUsage(ctx, failing, at + 5 * hour);
+  assert.equal(last.state, 'stale');
+
+  const expired = await preserveLastUsage(ctx, failing, at + 5 * hour + 1);
+  assert.deepEqual(
+    [expired.state, expired.stale, expired.usage, expired.risk],
+    ['unavailable', false, null, null],
+    'past the limit the provider reads as unavailable, with no figure',
+  );
 });
 
 /** Installs a folder of `examples/` the way `timon plugin add` would. */

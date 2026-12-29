@@ -820,3 +820,161 @@ test('monthly and >6-day quota resets render calendar dates while short-term and
     }
   }
 });
+
+type TestEntry = {
+  backend: string; label: string; brand: string; state: string; risk: number | null;
+  usage: { windows: Record<string, { utilization: number; resets_at: string | null; group?: string } | null>; extra: null } | null;
+};
+
+/** The widget's wide tile over `entries`, with the delays it asks `setTimeout` for. */
+async function withTile(entries: TestEntry[], run: (view: { delays: number[]; tile: (backend: string) => HTMLElement }) => Promise<void> | void) {
+  setLocale('en');
+  const { apply, cleanup } = await loadClient();
+  const { createRoot } = await import('react-dom/client');
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
+  const saved = new Map<string, PropertyDescriptor | undefined>();
+  const install = (key: string, value: unknown) => {
+    saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  };
+  install('self', dom.window);
+  for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'Node', 'Event', 'MouseEvent', 'KeyboardEvent', 'SVGElement', 'getComputedStyle']) {
+    install(key, key === 'window' ? dom.window : (dom.window as unknown as Record<string, unknown>)[key]);
+  }
+  install('IS_REACT_ACT_ENVIRONMENT', true);
+  const delays: number[] = [];
+  const realSetTimeout = globalThis.setTimeout;
+  install('setTimeout', (callback: () => void, delay = 0, ...args: []) => {
+    delays.push(delay);
+    return realSetTimeout(callback, delay, ...args);
+  });
+  const registrations: Registration[] = [];
+  let historyReads = 0;
+  const dispose = apply({
+    id: 'quota-monitor',
+    slots: { register: (options: Registration['options'], Component: Registration['Component']) => { registrations.push({ options, Component }); return () => {}; } },
+    api: async (path: string) => {
+      if (path === 'history') { historyReads += 1; return Response.json({ points: [] }); }
+      return Response.json({ entries, thresholds: { warning: 70, critical: 90 } });
+    },
+    settings: { set: async () => new Response(null) },
+  });
+  const widget = registrations.find((r) => r.options.slot === 'cockpit.widget')!;
+  const root = createRoot(dom.window.document.getElementById('root')!);
+  try {
+    await React.act(async () => { root.render(React.createElement(widget.Component, { orientation: 'vertical', handle: null })); });
+    await waitUntil(React.act, () => historyReads > 0
+      && document.querySelectorAll('[data-quota-tile], [data-quota-row]').length === entries.length, 'every provider painted');
+    await run({ delays, tile: (backend) => document.querySelector<HTMLElement>(`[data-quota-tile="${backend}"]`)! });
+  } finally {
+    await React.act(async () => { root.unmount(); });
+    dispose();
+    cleanup();
+    dom.window.close();
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete (globalThis as Record<string, unknown>)[key];
+    }
+  }
+}
+
+/** What each ring of a tile shows, outer first, read back from its arc. */
+function ringValues(tile: HTMLElement): number[] {
+  return Array.from(tile.querySelectorAll('[role="img"] circle[stroke-dashoffset]'), (arc) => {
+    const circumference = 2 * Math.PI * Number(arc.getAttribute('r'));
+    return Math.round((1 - Number(arc.getAttribute('stroke-dashoffset')) / circumference) * 100);
+  });
+}
+
+test('an account split into model groups shows the short and long rings of the group closest to its limit', async () => {
+  const ahead = new Date(Date.now() + 3_600_000).toISOString();
+  const grouped = (group: string, utilization: number) => ({ utilization, resets_at: ahead, group });
+  const entry = (backend: string, windows: NonNullable<TestEntry['usage']>['windows']): TestEntry => ({
+    backend, label: backend, brand: 'gemini', state: 'available', risk: 0, usage: { windows, extra: null },
+  });
+  await withTile([
+    entry('two-horizons', {
+      'Gemini Models (5h)': grouped('Gemini Models', 12),
+      'Gemini Models (weekly)': grouped('Gemini Models', 80),
+      'Claude and GPT models (5h)': grouped('Claude and GPT models', 50),
+      'Claude and GPT models (weekly)': grouped('Claude and GPT models', 3),
+    }),
+    entry('weekly-only', {
+      'Gemini Models': grouped('Gemini Models', 20),
+      'Claude and GPT models': grouped('Claude and GPT models', 50),
+    }),
+    entry('bucket-ids', {
+      'Gemini Models (gemini-weekly)': grouped('Gemini Models', 61),
+      'Gemini Models (gemini-24h)': grouped('Gemini Models', 7),
+    }),
+    entry('unavailable-pool', {
+      'Gemini Models (daily)': grouped('Gemini Models', 9),
+      'Gemini Models (weekly)': null,
+    }),
+    entry('same-name-twice', {
+      'Pool (5h)': grouped('Pool', 1),
+      'Pool (weekly)': grouped('Pool', 2),
+      'Pool (5h) 2': grouped('Pool 2', 40),
+      'Pool (weekly) 2': grouped('Pool 2', 30),
+    }),
+    entry('no-group', { five_hour: { utilization: 33, resets_at: ahead }, seven_day: { utilization: 44, resets_at: ahead } }),
+  ], ({ tile }) => {
+    assert.deepEqual(ringValues(tile('two-horizons')), [80, 12], 'weekly outside, 5h inside, both from Gemini Models');
+    assert.deepEqual(ringValues(tile('weekly-only')), [50], 'one window per group: one ring');
+    assert.deepEqual(ringValues(tile('bucket-ids')), [61, 7], 'the window order of the provider does not matter');
+    assert.deepEqual(ringValues(tile('unavailable-pool')), [9]);
+    assert.deepEqual(ringValues(tile('same-name-twice')), [30, 40]);
+    assert.deepEqual(ringValues(tile('no-group')), [44, 33], 'a provider with no group is read as before');
+  });
+});
+
+test('a window whose reset time has passed is drawn as 0% on the rings, the bars and the figure', async () => {
+  const past = new Date(Date.now() - 60_000).toISOString();
+  const ahead = new Date(Date.now() + 3_600_000).toISOString();
+  await withTile([
+    {
+      backend: 'antigravity', label: 'Antigravity', brand: 'gemini', state: 'stale', risk: 25,
+      usage: {
+        windows: {
+          'Gemini Models (5h)': { utilization: 95, resets_at: past, group: 'Gemini Models' },
+          'Gemini Models (weekly)': { utilization: 25, resets_at: ahead, group: 'Gemini Models' },
+        },
+        extra: null,
+      },
+    },
+    {
+      backend: 'claude', label: 'Claude', brand: 'claude', state: 'available', risk: 0,
+      usage: { windows: { five_hour: { utilization: 88, resets_at: past } }, extra: null },
+    },
+  ], ({ tile }) => {
+    assert.deepEqual(ringValues(tile('antigravity')), [25, 0]);
+    assert.match(tile('antigravity').textContent ?? '', /25%/);
+    assert.doesNotMatch(tile('antigravity').textContent ?? '', /95%/);
+    assert.deepEqual(
+      Array.from(tile('antigravity').querySelectorAll<HTMLElement>('[data-quota-bars] .h-full'), (bar) => bar.style.width),
+      ['0%', '25%'],
+    );
+    assert.deepEqual(ringValues(tile('claude')), [0]);
+    assert.match(tile('claude').textContent ?? '', /reset unknown/, 'a reset already past is not announced');
+  });
+});
+
+test('a signed-out provider does not stop the automatic refresh of the connected ones', async () => {
+  const measured: TestEntry = {
+    backend: 'antigravity', label: 'Antigravity', brand: 'gemini', state: 'available', risk: 10,
+    usage: { windows: { 'Gemini Models': { utilization: 10, resets_at: null, group: 'Gemini Models' } }, extra: null },
+  };
+  const idle = (backend: string, state: string): TestEntry => ({ backend, label: backend, brand: backend, state, risk: null, usage: null });
+  const polls = (delays: number[]) => delays.filter((delay) => delay >= 60_000).length;
+  await withTile([idle('copilot', 'disconnected'), measured], async ({ delays }) => {
+    await waitUntil(React.act, () => polls(delays) > 0, 'the next automatic reading to be planned');
+  });
+  await withTile([idle('copilot', 'disconnected'), idle('grok', 'unavailable')], async ({ delays }) => {
+    await waitUntil(React.act, () => polls(delays) > 0, 'a failing provider to be asked again');
+  });
+  await withTile([idle('copilot', 'disconnected'), idle('other', 'unsupported')], async ({ delays }) => {
+    await React.act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
+    assert.equal(polls(delays), 0, 'nothing left to read: a sign-in will not appear by retrying');
+  });
+});

@@ -32,7 +32,13 @@ inside and weekly or monthly quota outside, or a single ring when one window is
 reported — around a scaled brand mark (including fallbacks for Mistral Vibe and
 other known backends), and the borderless chart pairs a high-contrast
 dual-theme palette and visible point markers with a hover-only time guide and
-usage tooltip.
+usage tooltip. When an account holds one quota per model group, the rings are
+those of the group closest to its limit.
+
+A window whose reset time has passed counts as 0%. While a probe fails, the last
+reading stays on screen, marked as stale, for five hours at most; after that the
+provider reads as unavailable. A provider that is not signed in does not stop
+the automatic refresh of the others.
 
 ## Capabilities used
 

@@ -555,17 +555,27 @@ function usageWindows(entry) {
   return (entry.usage && entry.usage.windows) || {}
 }
 
+/** A window whose reset time has passed has its whole quota back, even while
+ *  the last reading still carries the figure from before. */
+function windowExpired(window) {
+  return Boolean(window.resets_at) && Date.parse(window.resets_at) <= Date.now()
+}
+
+function windowUsed(window) {
+  return windowExpired(window) ? 0 : window.utilization
+}
+
 function quotaRisk(entry) {
   const windows = usageWindows(entry)
   const values = Object.values(windows)
     .filter((window) => window && Number.isFinite(window.utilization))
-    .map((window) => window.utilization)
+    .map(windowUsed)
   const extra = entry.usage && entry.usage.extra
   if (extra && extra.is_enabled && Number.isFinite(extra.utilization)) values.push(extra.utilization)
   if (values.length) return Math.max(...values)
   if (entry.risk !== null && entry.risk !== undefined) return entry.risk
   const first = Object.values(windows).find(Boolean) || null
-  return first ? first.utilization : null
+  return first ? windowUsed(first) : null
 }
 
 function quotaWindows(entry) {
@@ -573,15 +583,49 @@ function quotaWindows(entry) {
   return Object.entries(windows).filter(([, window]) => window)
 }
 
+/** Whether a window lasts a day at most, read from the name the provider gave
+ *  it (`five_hour`, `Gemini Models (5h)`). A name that states no duration is
+ *  not short: the only window of a group is its long-term one. */
+function isShortWindow(name) {
+  const inner = /\(([^()]*)\)(?: \d+)?$/.exec(name)
+  const text = (inner ? inner[1] : name).toLowerCase()
+  if (/(?:^|[\s_-])(?:hourly|five[\s_-]hour|daily)(?:$|[\s_-])/.test(text)) return true
+  const stated = /(?:^|[\s_-])(\d+)[\s_-]*(days?|d|hours?|hrs?|h|minutes?|mins?|m)(?:$|[\s_-])/.exec(text)
+  if (!stated) return false
+  const hours = { d: 24, h: 1, m: 1 / 60 }[stated[2][0]]
+  return Number(stated[1]) * hours <= 24
+}
+
+/** Rings of an account that holds several independent reserves (one per family
+ *  of models): those of the reserve closest to its limit. Mixing reserves would
+ *  pair the short window of one with the long window of another. */
+function groupRings(windows) {
+  const known = windows.filter(([, window]) => Number.isFinite(window.utilization))
+  const highest = (items) => items.length ? Math.max(...items.map(([, window]) => windowUsed(window))) : null
+  let riskiest = null
+  for (const group of new Set(known.map(([, window]) => window.group).filter(Boolean))) {
+    const items = known.filter(([, window]) => window.group === group)
+    if (!riskiest || highest(items) > highest(riskiest)) riskiest = items
+  }
+  if (!riskiest) return null
+  // A window with no group speaks for the whole account: it bounds every reserve.
+  const items = [...riskiest, ...known.filter(([, window]) => !window.group)]
+  const short = highest(items.filter(([windowName]) => isShortWindow(windowName)))
+  const long = highest(items.filter(([windowName]) => !isShortWindow(windowName)))
+  return short === null ? { value: long, outerValue: null } : { value: short, outerValue: long }
+}
+
 function quotaRings(entry) {
+  const grouped = groupRings(quotaWindows(entry))
+  if (grouped) return grouped
   const windows = usageWindows(entry)
   const short = windows.five_hour || windows.daily || null
   const long = windows.seven_day || windows.weekly || windows.monthly || null
   if (short && long) {
-    return { value: short.utilization, outerValue: long.utilization }
+    return { value: windowUsed(short), outerValue: windowUsed(long) }
   }
   const only = short || long || null
-  if (only) return { value: only.utilization, outerValue: null }
+  if (only) return { value: windowUsed(only), outerValue: null }
   return { value: quotaRisk(entry), outerValue: null }
 }
 
@@ -697,9 +741,10 @@ function createQuotaStore(ctx) {
     if (!listeners.size) return
     const entries = (snapshot.data && snapshot.data.entries) || []
     // Same rule as quotaShouldKeepPolling in the host half: a missing CLI
-    // session will not appear by retrying, even when another backend is
-    // only unsupported. Manual refresh and tab focus still re-check.
-    if (entries.length && entries.some((entry) => entry.state === 'disconnected')) return
+    // session will not appear by retrying, but it never stops the readings of
+    // the providers that have one. Manual refresh and tab focus still re-check.
+    if (entries.some((entry) => entry.state === 'disconnected')
+      && !entries.some((entry) => entry.state !== 'disconnected' && entry.state !== 'unsupported')) return
     timer = setTimeout(() => { void refresh() }, document.visibilityState === 'visible' ? ACTIVE_REFRESH_MS : BACKGROUND_REFRESH_MS)
   }
   const onVisibility = () => {
@@ -909,8 +954,10 @@ function QuotaRows({ entries, compact = false, warning = 70, critical = 90 }) {
               h('div', { className: 'mb-0.5 flex items-baseline justify-between gap-1 text-muted-foreground', style: SMALL },
                 // Known provider windows are localized; unfamiliar names stay readable.
                 h('span', { className: 'min-w-0 truncate', title: label }, label),
-                h('span', { className: 'shrink-0 tabular-nums' }, resetLabel(window.resets_at, windowName))),
-              h(Bar, { value: window.utilization, warning, critical }))
+                // A reset already past says nothing of the next one.
+                h('span', { className: 'shrink-0 tabular-nums' },
+                  resetLabel(windowExpired(window) ? null : window.resets_at, windowName))),
+              h(Bar, { value: windowUsed(window), warning, critical }))
           }),
           extra && extra.is_enabled
             ? h('div', null,
