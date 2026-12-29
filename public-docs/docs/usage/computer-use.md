@@ -402,9 +402,11 @@ By default, agents that use the computer can't look at Timon's own windows or ac
 
 The level alone gives no agent access. Each agent also needs **Computer use** and Timon in its **Allowed applications**; with **All applications** on, take Timon off the excluded list. An agent that lacks it can ask you with a [card in the conversation](#allow-from-the-conversation).
 
+[Action rules](#set-action-rules) apply in Timon too, at every level. By default they refuse clicks: the agent can see Timon, scroll and tell you where to click, and it clicks itself only once you add a rule for `click`.
+
 **With Protected access**, the agent works from screenshots of the Timon window.
 
-- **It can click** in the navigation, the cockpit, the dashboard, the lists of missions, the events and the Kanban board.
+- **It can click**, if your action rules allow it, in the navigation, the cockpit, the dashboard, the lists of missions, the events and the Kanban board.
 - **It can only look at** conversations, agents, memory, notifications and the dialogs of a few pages. It never writes in a conversation for you: a message in the composer counts as yours.
 - **Hidden and refused**: permission and question cards, permission modes, secrets, accounts, tokens, settings, plugins, files, terminals, the built-in browser, and every part of Timon that is not on the list. The agent gets `computer_timon_protected` and tells you where to click instead. Hidden parts are left out of its screenshots; you may see them blink while a capture is taken.
 - It works only in the Timon desktop app, showing the Timon of this computer. A Timon page in a browser, or another machine's Timon, stays refused.
