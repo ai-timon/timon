@@ -30,7 +30,7 @@ function chatCard(load) {
     return chat && /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Panel, { agentId: chat.agentId, slug: chat.slug }));
   });
 }
-var Line = lazy(() => import("/api/ui/plugin-bundles/git/client-git-line-NMKQCX7Z.js").then((m) => ({ default: m.GitSignalLine })));
+var Line = lazy(() => import("/api/ui/plugin-bundles/git/client-git-line-KTRBVMTR.js").then((m) => ({ default: m.GitSignalLine })));
 function apply(ctx) {
   ctx.effect(() => installPackageStyles(PLUGIN, styles_default));
   ctx.slots.register({ slot: "project.signal", key: "git", order: 10 }, () => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Line, null)));
@@ -47,11 +47,31 @@ function apply(ctx) {
       formerIds: [`plugin:@timon/git:${key}`, ...FORMER_CARD]
     }
   }, Component);
-  register("branches", chatCard(() => import("/api/ui/plugin-bundles/git/client-git-panel-VGCJ6UJE.js").then((m) => ({ default: m.GitBranchesPanel }))));
-  register("graph", chatCard(() => import("/api/ui/plugin-bundles/git/client-git-panel-VGCJ6UJE.js").then((m) => ({ default: m.GitGraphPanel }))));
-  const Publish = chatCard(() => import("/api/ui/plugin-bundles/git/client-git-panel-VGCJ6UJE.js").then((m) => ({ default: m.GitPublishPanel })));
+  register("branches", chatCard(() => import("/api/ui/plugin-bundles/git/client-git-panel-NZFKVIXB.js").then((m) => ({ default: m.GitBranchesPanel }))));
+  register("graph", chatCard(() => import("/api/ui/plugin-bundles/git/client-git-panel-NZFKVIXB.js").then((m) => ({ default: m.GitGraphPanel }))));
+  const Publish = chatCard(() => import("/api/ui/plugin-bundles/git/client-git-panel-NZFKVIXB.js").then((m) => ({ default: m.GitPublishPanel })));
   ctx.effect(() => whileZoneVisible("chat.panel.git-remote", () => register("publish", Publish)));
 }
 export {
   apply
 };
+/*! Licences of the bundled libraries
+
+lucide-react
+
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+*/

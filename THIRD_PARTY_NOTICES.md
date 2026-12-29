@@ -18,6 +18,7 @@ packages; the installed app ships them with the code.
 | `plugins/discord/lib/index.js` | Zod Mini | MIT | [NOTICE](plugins/discord/NOTICE) |
 | `plugins/hermes-gateway/` | run handling ported from Hermes Web UI (`api/gateway_chat.py`) | MIT | [NOTICE](plugins/hermes-gateway/NOTICE) |
 | `plugins/jobs/lib/` | Zod Mini | MIT | [NOTICE](plugins/jobs/NOTICE) |
+| `plugins/*/lib/` | The libraries `scripts/build-package.mjs` bundles into a package: Lucide, xterm.js and its fit add-on, React Flow (`@xyflow/react`, `@xyflow/system`), zustand, classcat, use-sync-external-store, d3 modules, d3-force-3d, d3-binarytree, d3-octree, three.js, Zod, js-yaml, fflate | MIT, ISC, BSD-3-Clause (`d3-ease`) | Each built half ends with the licence texts of what it bundles ("Licences of the bundled libraries") |
 
 ## Dependencies that call for a notice
 

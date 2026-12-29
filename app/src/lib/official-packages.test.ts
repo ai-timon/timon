@@ -9,8 +9,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, join, relative, resolve } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { officialPackages, officialPackageSources, packageDirs } from '../../../scripts/official-packages.mjs';
@@ -48,6 +49,33 @@ test('every file that draws imports what the build turns its JSX into', () => {
 });
 
 test('there is at least one official package to check', () => assert.ok(packages.length > 0));
+
+test('a browser half that bundles a licensed library keeps its notice', async (t) => {
+  const { buildPackage } = await import(pathToFileURL(join(REPO, 'scripts', 'build-package.mjs')).href) as { buildPackage(dir: string): Promise<Record<string, string>> };
+  const dir = mkdtempSync(join(tmpdir(), 'package-licences-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const write = (file: string, text: string) => {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    writeFileSync(join(dir, file), text);
+  };
+  write('package.json', JSON.stringify({ name: 'fixture', timon: { id: 'fixture' } }));
+  // One library the entry imports, one that only a part loaded on demand does.
+  write('src/client.tsx', "import { X } from 'lucide-react';\nexport default [X, () => import('./page.js')];\n");
+  write('src/page.ts', "export { forceSimulation } from 'd3-force-3d';\n");
+
+  const outputs = await buildPackage(dir);
+  const client = outputs['lib/client.js']!;
+  // What the library wrote in its code, then the text of its licence.
+  assert.match(client, /@license lucide-react/);
+  assert.match(client, /Copyright \(c\) for portions of Lucide/);
+  // d3-force-3d writes no comment: its licence file is all there is.
+  assert.match(client, /Copyright \(c\) 2017 Vasco Asturiano/);
+
+  // A library that states no licence stops the build.
+  write('node_modules/unlicensed/index.js', 'export const answer = 42;\n');
+  write('src/client.tsx', "export { answer } from 'unlicensed';\n");
+  await assert.rejects(buildPackage(dir), /unlicensed is bundled and has no licence file/);
+});
 
 test('every package of plugins/ is one of them', () => {
   const withManifest = readdirSync(PLUGINS, { withFileTypes: true })
