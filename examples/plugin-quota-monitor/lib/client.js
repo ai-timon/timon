@@ -585,12 +585,6 @@ function quotaRings(entry) {
   return { value: quotaRisk(entry), outerValue: null }
 }
 
-/** The highest figure the rings of `entry` draw, 0 when they draw none. */
-function ringPeak(entry) {
-  const { value, outerValue } = quotaRings(entry)
-  return Math.max(value ?? 0, outerValue ?? 0)
-}
-
 /** Quotas measure the Claude product, not its parent company. Other providers
  * keep the brand declared by the runtime catalogue, or fall back to matching
  * their backend id or display label when the runtime omits `brand`. */
@@ -1164,19 +1158,14 @@ function compactPopoverMaxHeight() {
   return Math.min(viewportHeight * 0.68, 640)
 }
 
-/** What the single bar of a phone has room for, the nearest to its limit first. */
-const NEAR_RINGS = 2
-
 /**
  * The rings, in a compact zone: side by side on the top bar's line, stacked in
  * a sidebar. A click opens the detail in the platform's anchored popover —
  * under the rings on the line, beside them in a column — which keeps it inside
  * the window, phone included.
- *
- * `near`: only the rings past the warning threshold, and nothing while there is none.
  */
 function makeCompact(store) {
-  return function QuotaCompact({ vertical = false, near = false }) {
+  return function QuotaCompact({ vertical = false }) {
     const { data, history, failed } = store.useQuota()
     const [open, setOpen] = React.useState(false)
     const [maxHeight, setMaxHeight] = React.useState(compactPopoverMaxHeight)
@@ -1198,13 +1187,6 @@ function makeCompact(store) {
         window.visualViewport?.removeEventListener('resize', update)
       }
     }, [open])
-    const rings = near
-      ? entries
-        .filter((entry) => ringPeak(entry) >= thresholds.warning)
-        .sort((a, b) => ringPeak(b) - ringPeak(a))
-        .slice(0, NEAR_RINGS)
-      : entries
-    if (near && rings.length === 0) return null
     return h(React.Fragment, null,
       h('button', {
         ref: anchor,
@@ -1221,10 +1203,10 @@ function makeCompact(store) {
         ),
       },
       h('span', { 'data-quota-rings': vertical ? 'vertical' : 'horizontal', className: cn('flex items-center gap-1', vertical && 'flex-col') },
-        rings.map((entry) => h(QuotaRing, {
+        entries.map((entry) => h(QuotaRing, {
           key: entry.backend,
           ...quotaRings(entry),
-          size: near ? 28 : 34,
+          size: 34,
           brand: entry.brand,
           backend: entry.backend,
           label: entry.label,
@@ -1282,9 +1264,6 @@ function makeWidget(store) {
     if (compact || orientation === 'horizontal') {
       return h(React.Fragment, null,
         h(QuotaCompact, { vertical: orientation !== 'horizontal' }),
-        // A phone's single bar sends the widget to the menu: a quota near its
-        // limit still shows on the bar (client API 42, absent from an older Timon).
-        platform.PhoneBarItem && h(platform.PhoneBarItem, { only: true }, h(QuotaCompact, { near: true })),
         handle)
     }
     const entries = (data && data.entries) || []
