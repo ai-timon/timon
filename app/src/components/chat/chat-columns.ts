@@ -533,6 +533,37 @@ export function planRails(
   };
 }
 
+/** The page of the conversation among those a phone swipes through, and that of the missions list no column holds. */
+export const CHAT_PAGE = 'chat';
+export const MISSIONS_PAGE = 'missions';
+
+/**
+ * The pages of a phone, from left to right: every column where it stands on a
+ * computer, the conversation in the middle. A column that was moved out of the
+ * chat (`beside`, from left to right) keeps the side it was moved to; it is
+ * further out than those at home, which touch the thread.
+ */
+export function phonePages(
+  sides: readonly {
+    side: ColumnSide;
+    column: string;
+    /** What it shows, from the edge of the screen towards the thread. Empty: no page. */
+    zones: readonly string[];
+  }[],
+  beside: readonly { zone: string; side: ColumnSide }[] = [],
+  missions = false,
+): string[] {
+  const placed = new Map(beside.map(({ zone, side }) => [zone, side]));
+  const pagesOf = (at: ColumnSide): string[] => {
+    const moved = beside.flatMap(({ zone, side }) => (side === at ? sides.filter((s) => s.column === zone) : []));
+    const home = sides.filter((s) => s.side === at && !placed.has(s.column));
+    return at === 'left'
+      ? [...moved, ...home].flatMap((s) => [...s.zones])
+      : [...home, ...moved].flatMap((s) => [...s.zones].reverse());
+  };
+  return [...(missions ? [MISSIONS_PAGE] : []), ...pagesOf('left'), CHAT_PAGE, ...pagesOf('right')];
+}
+
 /** Below this width the columns stop floating beside the thread: each one
  *  becomes a panel of the chat's island, opened on demand. The same breakpoint
  *  as `lg`, which used to hide them outright. */

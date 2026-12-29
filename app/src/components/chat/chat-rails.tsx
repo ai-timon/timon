@@ -24,6 +24,7 @@ import { workspaceRowHandover } from '@/lib/workspace-route';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
 import { WidgetZone } from '@/components/widget-host/widget-zone';
 import { GlassClear } from '@/components/glass-scope';
+import { SWIPE_PAGE } from '@/components/islands/use-tab-swipe';
 import { useAfterConversation } from '@/lib/load-priority';
 import { useWidgetHost } from '@/components/widget-host/widget-host';
 import { declareSlot, register, slotKind, type WidgetOptions } from '@/lib/plugin-host/slots';
@@ -427,6 +428,10 @@ export function ChatMissionsList() {
  * of a closed column would show up in the palette as cards without a zone.
  * Escape and a swipe towards its edge close it; a tap outside is the page's
  * (the scrim belongs to whatever is under the panel).
+ *
+ * `page`: on a phone it takes the whole place of the thread instead, as a
+ * page one swipes to (`chat-phone-pages.tsx`). The same element, so that a
+ * card is not mounted twice while the screen is being measured.
  */
 export function DrawerPanel({
   id,
@@ -436,6 +441,7 @@ export function DrawerPanel({
   onClose,
   width,
   swipe = true,
+  page = false,
   className,
   children,
 }: {
@@ -448,6 +454,8 @@ export function DrawerPanel({
   width: number;
   /** Off while a card is dragged or the layout edited: those gestures move too. */
   swipe?: boolean;
+  /** A page of a phone, not a panel over the thread. */
+  page?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -484,7 +492,12 @@ export function DrawerPanel({
       data-open={open || undefined}
       // Scrolling inside the drawer is not scrolling the page: the top bar stays put.
       data-header-scroll="ignore"
-      style={{
+      {...(page ? { ...SWIPE_PAGE, inert: !open } : {})}
+      style={page ? {
+        left: 'var(--timon-nav-w, 0px)',
+        ...(open ? {} : { visibility: 'hidden' }),
+        ...(!open && atRest ? { contentVisibility: 'hidden' } : {}),
+      } : {
         // A strip of the thread stays visible beside it: that is where a tap
         // closes it.
         width: `min(${width}px, calc(100% - var(--timon-nav-w, 0px) - 2 * var(--timon-island-gap) - 48px))`,
@@ -494,7 +507,13 @@ export function DrawerPanel({
         ...(open ? {} : { transform: offscreen, visibility: 'hidden', transitionDelay: `0s, ${DRAWER_SLIDE_MS}ms` }),
         ...(!open && atRest ? { contentVisibility: 'hidden' } : {}),
       }}
-      className={cn(
+      className={page ? cn(
+        // Nothing of a panel: the column stands where the thread was, and the
+        // swipe, which leaves alone what has a `touch-action`, is its parent's.
+        'chat-widget-page absolute inset-y-0 right-0 z-20 flex min-h-0 flex-col gap-2 px-2 pb-[max(8px,env(safe-area-inset-bottom))]',
+        !open && 'pointer-events-none',
+        className,
+      ) : cn(
         'chat-widget-drawer timon-island absolute top-[var(--timon-island-gap)] bottom-[var(--timon-island-gap)] z-30 flex min-h-0 flex-col gap-2 p-2 shadow-elev-2',
         // Inside the island where it is painted (md+), on the page below.
         'md:bottom-[calc(2*var(--timon-island-gap))]',
@@ -506,7 +525,7 @@ export function DrawerPanel({
       )}
       onPointerDown={(e) => {
         // A swipe is a touch gesture: with a mouse, the same move selects text.
-        if (!swipe || !open || e.pointerType === 'mouse') return;
+        if (!swipe || page || !open || e.pointerType === 'mouse') return;
         start.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY };
       }}
       onPointerUp={(e) => {
@@ -525,7 +544,7 @@ export function DrawerPanel({
           it lays its own frosted copy of the wallpaper, like an island of the
           workspace, so the thread never shows through it. The scope decides
           the rest (frosted plate, or the wallpaper left sharp). */}
-      <GlassClear />
+      {!page && <GlassClear />}
       {children}
     </div>
   );
@@ -731,8 +750,10 @@ export type ShownSide = {
  */
 export function useChatRailsLayout(
   columns: ChatColumns,
-  { compact = false, away = NONE_AWAY }: {
+  { compact = false, away = NONE_AWAY, paged = false }: {
     compact?: boolean;
+    /** Too narrow, each column has a page to itself (a phone): a second one is not folded into the tabs of the first. */
+    paged?: boolean;
     /** Columns an island of the view shows: they take nothing here. */
     away?: ReadonlySet<string>;
   } = {},
@@ -795,25 +816,33 @@ export function useChatRailsLayout(
     if (drawer) {
       // One panel per side, every tab in its bar — a second column included,
       // there is no room beside anything. The thread reserves nothing.
+      // On a phone (`paged`) nothing is beside anything either, but a second
+      // column has its own page: it is shown apart, as on a computer.
       const panel = (c: typeof g): ShownSide => {
         const active = activeTab(columns, c.column);
+        const apart = paged ? c.second : null;
+        const tabs = apart ? c.withoutSecond : c.tabs;
+        const railOf = (zone: string, own: string[], second: boolean): ShownRail => ({
+          zone,
+          slot: c.column,
+          tabs: own,
+          active: own.includes(active) ? active : zone,
+          width: widthOf(columns, c.column, DRAWER_WIDTH),
+          max: WIDTH_MAX,
+          offset: 0,
+          second,
+          names: columns.noms ?? {},
+        });
         return {
           side: c.side,
           column: c.column,
           visible: c.visible,
           occupied: c.occupied,
           hasSecond: c.second !== null,
-          rails: c.visible ? [{
-            zone: c.column,
-            slot: c.column,
-            tabs: c.tabs,
-            active: c.tabs.includes(active) ? active : c.column,
-            width: widthOf(columns, c.column, DRAWER_WIDTH),
-            max: WIDTH_MAX,
-            offset: 0,
-            second: false,
-            names: columns.noms ?? {},
-          }] : [],
+          rails: !c.visible ? [] : [
+            ...(!apart || c.request?.first ? [railOf(c.column, tabs, false)] : []),
+            ...(apart && c.request?.second != null ? [railOf(apart, [apart], true)] : []),
+          ],
           gutter: 0,
         };
       };
@@ -863,7 +892,7 @@ export function useChatRailsLayout(
       };
     };
     return { left: layoutSide(g, plan.left), right: layoutSide(d, plan.right), drawer, available, measure: setElement };
-  }, [columns, compact, away, ui, isOccupied, available, drawer]);
+  }, [columns, compact, away, paged, ui, isOccupied, available, drawer]);
 }
 
 const NONE_AWAY: ReadonlySet<string> = new Set();
@@ -1165,7 +1194,7 @@ export function ChatWidgetRail({
    * island (`DrawerPanel`), open or closed. Position, width handle and focus
    * mode are the wide screen's and do not apply.
    */
-  drawer?: { id: string; open: boolean; onClose: () => void; width: number };
+  drawer?: { id: string; open: boolean; onClose: () => void; width: number; page?: boolean };
   /** An island of the view holds it (`page-columns.tsx`): the column fills it, and stays when it is empty. */
   docked?: boolean;
   /** A press on its line of tabs: the column moves like any tile of the page. */
@@ -1271,6 +1300,7 @@ export function ChatWidgetRail({
         open={drawer.open}
         onClose={drawer.onClose}
         width={drawer.width}
+        page={drawer.page}
         swipe={dragging === null && !editing}
       >
         {content}
