@@ -6231,7 +6231,7 @@ async function cmdPlugin(argv) {
       try {
         result = await sources.addFromCli(spec, yes ? undefined : confirmAdd);
       } catch (err) {
-        if (!(err instanceof PluginSourceError) && !(err instanceof mod.PluginEngineError)) throw err;
+        if (!(err instanceof PluginSourceError) && !(err instanceof mod.PluginEngineError) && !(err instanceof mod.PluginIdTakenError)) throw err;
         process.stderr.write(`cannot install ${spec}: ${err.message}\n`);
         process.exit(1);
       }

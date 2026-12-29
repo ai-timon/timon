@@ -349,6 +349,11 @@ export class MarketplaceUpdates {
         if (update.addedPermissions.length > 0 || diff.requiresConsent) return 'consent';
         const path = this.deps.installPath();
         const preview = path.stageCatalog(archive);
+        // A release under another npm name uninstalls the one in place: a person says so.
+        if (preview.replacesInstalled) {
+          path.discard(preview.token);
+          return 'consent';
+        }
         if (!preview.installable) {
           path.discard(preview.token);
           this.log(`${update.id} ${update.to.version} not applied: ${preview.blocked ?? 'not installable'}`);
