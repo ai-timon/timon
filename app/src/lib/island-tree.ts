@@ -568,28 +568,6 @@ export function placeAgainst(root: IslandNode, targetId: IslandId, edge: IslandE
 /** The boundary between children `index` and `index + 1` of a split: where a content is inserted between two neighbours. */
 export type IslandSeam = { splitId: IslandId; index: number; dir: 'row' | 'column' };
 
-/**
- * The boundary `edge` of island `leafId` shares with its neighbour of the same
- * column (top, bottom) or row (left, right); `null` when it has none there.
- */
-export function seamOf(tree: IslandTree, leafId: IslandId, edge: IslandEdge): IslandSeam | null {
-  const walk = (node: IslandNode): IslandSeam | null => {
-    if (node.kind === 'leaf') return null;
-    const at = node.children.findIndex((child) => child.id === leafId);
-    if (at === -1) {
-      for (const child of node.children) {
-        const found = walk(child);
-        if (found) return found;
-      }
-      return null;
-    }
-    const index = before(edge) ? at - 1 : at;
-    if (node.dir !== axisOf(edge) || index < 0 || index + 1 >= node.children.length) return null;
-    return { splitId: node.id, index, dir: node.dir };
-  };
-  return walk(tree.root);
-}
-
 /** The split a seam names, or `null` once the tree has no such boundary. */
 function splitOfSeam(tree: IslandTree, splitId: IslandId, index: number): IslandSplit | null {
   const node = findNode(tree.root, splitId);

@@ -1,11 +1,14 @@
 /**
- * The places of a board (the cockpit): a tile that leaves one, moved, closed
- * or opened as a popup, leaves it EMPTY instead of handing it to its
- * neighbours. The place (`isSlotLeaf`) takes what is dropped on it, and only
- * closing it gives the room back.
+ * What the tiles of a page do when they are dragged, the same on every page
+ * (the cockpit's cards, the islands of the chat and of a project): two of them
+ * trade places, one stacks on the title bar of another, splits it from an edge
+ * or spans the page from its border.
  *
- * Pure, over the operations of `island-tree.ts`. Other views keep those as
- * they are: only a board plans its drops here.
+ * A tile that leaves its place, moved, folded or opened as a popup, leaves it
+ * EMPTY instead of handing it to its neighbours. The place (`isSlotLeaf`)
+ * takes what is dropped on it, and closing it gives the room back.
+ *
+ * Pure, over the operations of `island-tree.ts`.
  */
 
 import { ADD_WIDGET_IDS } from '@/components/widget-host/add-widget';
@@ -33,7 +36,9 @@ import {
   leafOfTab,
   mapLeaves,
   newIslandId,
+  normalizeIslandTree,
   placeAgainst,
+  removeLeaf,
   replaceNode,
   setFloatMinimized,
   type DropRegion,
@@ -66,9 +71,11 @@ export const slotsLeft = (tree: IslandTree): number => MAX_SLOTS - collectLeaves
 /** The docked island `id` when its place can be kept empty behind it. */
 function leaving(tree: IslandTree, id: IslandId | undefined): IslandLeaf | null {
   const leaf = id === undefined ? undefined : collectLeaves(tree.root).find((x) => x.id === id);
-  if (!leaf || isSlotLeaf(leaf) || leaf.tabs.some((tab) => tab.content.type === HOST_ROUTE)) return null;
+  if (!leaf || isSlotLeaf(leaf)) return null;
   return slotsLeft(tree) > 0 ? leaf : null;
 }
+
+const holdsPage = (leaf: IslandLeaf): boolean => leaf.tabs.some((tab) => tab.content.type === HOST_ROUTE);
 
 const vacated = (tree: IslandTree, id: IslandId, heldFor?: SlotHolder): IslandNode => replaceNode(tree.root, id, () => slotLeaf(heldFor));
 
@@ -132,11 +139,29 @@ export function unfoldIsland(tree: IslandTree, leafId: IslandId): IslandResult {
   return place?.heldFor?.folded ? dockInSlot(shown.tree, leafId, place.id) : shown;
 }
 
-/** Closes a tab; the last one of an island leaves its place empty. */
+/** Closes a tab of a board of cards; the last one of an island leaves its place empty. */
 export function closeInPlace(tree: IslandTree, tabId: TabId): IslandResult {
   const source = leafOfTab(tree, tabId);
-  const leaf = source?.tabs.length === 1 ? leaving(tree, source.id) : null;
+  const leaf = source?.tabs.length === 1 && !holdsPage(source) ? leaving(tree, source.id) : null;
   return leaf ? commit(tree, { ...tree, root: vacated(tree, leaf.id) }) : closeTab(tree, tabId);
+}
+
+/**
+ * Closes a tab beside a page. What was opened next to it was taking its room:
+ * the last tab of an island gives it back, with the place kept for a popup
+ * that is closed. A page left with nothing but empty places is whole again.
+ */
+export function closeBesidePage(tree: IslandTree, tabId: TabId): IslandResult {
+  const source = leafOfTab(tree, tabId);
+  const closed = closeTab(tree, tabId);
+  if (closed.refused || !source || findLeaf(closed.tree, source.id)) return closed;
+  const place = placeHeldFor(closed.tree, source.id);
+  const rest = place ? removeLeaf(closed.tree, place.id).tree : closed.tree;
+  const docked = collectLeaves(rest.root);
+  const [page, ...others] = docked.filter((leaf) => !isSlotLeaf(leaf));
+  const alone = docked.length > 1 && page !== undefined && others.length === 0 && page.tabs.length === 1 && holdsPage(page)
+    && !rest.floats?.some((f) => !f.pinned);
+  return alone ? commit(tree, { ...rest, root: page }) : { tree: rest, refused: null };
 }
 
 /** `leafId` keeps `share` of the height it has; an empty place takes the rest, under it. */
@@ -157,7 +182,7 @@ export function shortenIsland(tree: IslandTree, leafId: IslandId, share: number)
 // ---------------------------------------------------------------- drops
 
 /** An empty place has no sides: wherever it is aimed at, it is taken whole. */
-export function boardTarget(tree: IslandTree, target: IslandDropTarget): IslandDropTarget {
+export function wholeSlot(tree: IslandTree, target: IslandDropTarget): IslandDropTarget {
   if (target.kind !== 'island') return target;
   const leaf = findLeaf(tree, target.islandId);
   return leaf && isSlotLeaf(leaf) ? { kind: 'island', islandId: leaf.id, region: 'center' } : target;
@@ -178,16 +203,16 @@ function carried(tree: IslandTree, source: IslandDragSource, resolve: (content: 
   return home?.tabs.length === 1 ? { kind: 'island', islandId: home.id } : source;
 }
 
-/** What a drop on the middle of a tile does on a board, when it is neither a tab nor an insertion. */
-export type BoardDrop = 'swap' | 'slot';
+/** What a drop on the middle of a tile does, when it is neither a tab nor an insertion. */
+export type TileDrop = 'swap' | 'slot';
 
-export function boardDropOf(
+export function tileDropOf(
   tree: IslandTree,
   given: IslandDragSource,
   target: IslandDropTarget,
   resolve: (content: IslandContent) => ResolvedContent | null,
-): BoardDrop | null {
-  const at = boardTarget(tree, target);
+): TileDrop | null {
+  const at = wholeSlot(tree, target);
   if (at.kind !== 'island' || at.region !== 'center') return null;
   const onto = findLeaf(tree, at.islandId);
   if (onto && isSlotLeaf(onto)) return 'slot';
@@ -198,23 +223,57 @@ export function boardDropOf(
   return trades ? 'swap' : null;
 }
 
+/** What the page's tab is called while its tile is carried as a popup: the page itself never floats. */
+const CARRIED_PAGE = 'host:carried';
+
+function renameTabs(tree: IslandTree, from: string, to: string): IslandTree {
+  const rename = (leaf: IslandLeaf): IslandLeaf => ({
+    ...leaf, tabs: leaf.tabs.map((tab) => (tab.content.type === from ? { ...tab, content: { ...tab.content, type: to } } : tab)),
+  });
+  return {
+    ...tree,
+    root: mapLeaves(tree.root, rename),
+    ...(tree.floats ? { floats: tree.floats.map((f) => ({ ...f, leaf: rename(f.leaf) })) } : {}),
+  };
+}
+
+/** The drop of a docked tile, its own place left empty; the caller knows it is allowed. */
+function dropLifted(tree: IslandTree, leaf: IslandLeaf, run: (lifted: IslandTree) => IslandDropPlan): IslandDropPlan {
+  const page = holdsPage(leaf);
+  // `pageless`: nothing puts the page back in while its tile is out of the grid.
+  const base: IslandTree = page ? { ...renameTabs(tree, HOST_ROUTE, CARRIED_PAGE), pageless: true } : tree;
+  // Out of the grid first, as a popup that never shows: its place is then
+  // empty, and the seams around it are still where the drop saw them.
+  const done = run({
+    ...base,
+    root: vacated(base, leaf.id),
+    floats: [...(base.floats ?? []), { leaf: findLeaf(base, leaf.id)!, rect: { x: 0, y: 0, width: 1, height: 1 } }],
+  });
+  if (done.refused) return { tree, refused: done.refused };
+  if (!page) return done;
+  const { pageless: _carried, ...back } = renameTabs(done.tree, CARRIED_PAGE, HOST_ROUTE);
+  return { tree: normalizeIslandTree(back), refused: null };
+}
+
 /**
- * A drop on a board, with the contract of `planIslandDrop`: an island on
+ * A drop on a page, with the contract of `planIslandDrop`: an island on
  * another trades places with it, on its title bar it joins its tabs, on an
  * empty place it takes it, and wherever it leaves for its own place stays
- * empty. A tab of a stack joins the tile it is dropped on. No drop makes a
- * popup.
+ * empty. A tab of a stack joins the tile it is dropped on.
  */
-export function planBoardDrop(
+export function planTileDrop(
   tree: IslandTree,
   given: IslandDragSource,
   aimed: IslandDropTarget,
   resolve: (content: IslandContent) => ResolvedContent | null,
 ): IslandDropPlan {
-  if (aimed.kind === 'float') return { tree, refused: 'self' };
-  const target = boardTarget(tree, aimed);
+  const target = wholeSlot(tree, aimed);
   const source = carried(tree, given, resolve);
-  const drop = boardDropOf(tree, source, target, resolve);
+  if (target.kind === 'float' && source.kind === 'island' && !floatOf(tree, source.islandId)) {
+    const done = floatInPlace(tree, source.islandId, target.rect, false);
+    return done.refused ? { tree, refused: done.refused } : { tree: done.tree, refused: null };
+  }
+  const drop = tileDropOf(tree, source, target, resolve);
   if (source.kind === 'island' && target.kind === 'island' && drop) {
     if (source.islandId === target.islandId) return { tree, refused: 'self' };
     const done = floatOf(tree, source.islandId)
@@ -223,29 +282,19 @@ export function planBoardDrop(
     return done.refused ? { tree, refused: done.refused } : { tree: done.tree, refused: null };
   }
   const plain = planIslandDrop(tree, source, target, resolve);
-  const from = source.kind === 'island' ? source.islandId : source.kind === 'tab' ? leafOfTab(tree, source.tabId)?.id : undefined;
-  const leaf = source.kind === 'tab' && leafOfTab(tree, source.tabId)?.tabs.length !== 1 ? null : leaving(tree, from);
-  if (plain.refused || !leaf) return plain;
-  // Out of the grid first, as a popup that never shows: its place is then
-  // empty, and the seams around it are still where the drop saw them.
-  const lifted: IslandTree = {
-    ...tree,
-    root: vacated(tree, leaf.id),
-    floats: [...(tree.floats ?? []), { leaf, rect: { x: 0, y: 0, width: 1, height: 1 } }],
-  };
-  const done = planIslandDrop(lifted, source, target, resolve);
-  return done.refused ? { tree, refused: done.refused } : done;
+  const leaf = source.kind === 'island' ? leaving(tree, source.islandId) : null;
+  return plain.refused || !leaf ? plain : dropLifted(tree, leaf, (lifted) => planIslandDrop(lifted, source, target, resolve));
 }
 
-/** How thin the band along the board's own borders is: a tile that touches one keeps its own edge right behind it. */
-export const BOARD_SPAN_PX = 16;
-/** The part of a border, around its middle, that spans the board; towards its ends the tile there answers. */
-const BOARD_SPAN_MIDDLE = 0.5;
+/** How thin the band along the page's own borders is: a tile that touches one keeps its own edge right behind it. */
+export const TILE_SPAN_PX = 16;
+/** The part of a border, around its middle, that spans the page; towards its ends the tile there answers. */
+const TILE_SPAN_MIDDLE = 0.5;
 /** How deep in a tile its edges split it: a share of the tile, so that a small one keeps a middle, and no more than this. */
-const BOARD_EDGE_SHARE = 0.25;
-export const BOARD_EDGE_PX = 96;
+const TILE_EDGE_SHARE = 0.25;
+export const TILE_EDGE_PX = 96;
 /** What the gap between two tiles answers past its own few pixels. */
-const BOARD_SEAM_REACH = 2;
+const TILE_SEAM_REACH = 2;
 
 const holds = (r: Rect, x: number, y: number) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
 
@@ -261,24 +310,24 @@ const sidesOf = (r: Rect, x: number, y: number): { edge: IslandEdge; distance: n
 function tileRegionAt(rect: Rect, x: number, y: number): DropRegion {
   const near = sidesOf(rect, x, y).find(({ edge, distance }) => {
     const length = edge === 'left' || edge === 'right' ? rect.width : rect.height;
-    return distance < Math.min(BOARD_EDGE_PX, length * BOARD_EDGE_SHARE);
+    return distance < Math.min(TILE_EDGE_PX, length * TILE_EDGE_SHARE);
   });
   return near?.edge ?? 'center';
 }
 
 /**
- * Where a drag lands on a board, the same for a tile moved by its title, a tab
+ * Where a drag lands on a page, the same for a tile moved by its title, a tab
  * and a widget from outside:
- *  1. the middle of a tile: the tile itself (`boardDropOf` says what happens);
+ *  1. the middle of a tile: the tile itself (`tileDropOf` says what happens);
  *  2. near an edge of a tile: that tile alone is split, on that side;
- *  3. against a border of the board, around its middle: the whole width or height.
+ *  3. against a border of the page, around its middle: the whole width or height.
  * The gap between two tiles goes in between, and an empty place is taken whole.
- * The title bar of a tile stacks; it is asked for first (`boardTabTargetAt`).
+ * The title bar of a tile stacks; it is asked for first (`tileBarTargetAt`).
  *
- * A point past the board (the top bar, the nav rail) counts as on its border:
+ * A point past the workspace (the top bar, the nav rail) counts as on its border:
  * a tile pushed too far still lands where it was pushed. `popups` never count.
  */
-export function boardTargetAt(
+export function tileTargetAt(
   layout: IslandLayout,
   box: Rect,
   px: number,
@@ -292,18 +341,18 @@ export function boardTargetAt(
   const y = Math.min(box.y + box.height, Math.max(box.y, py));
   const span = sidesOf(box, x, y).find(({ edge, distance }) => {
     const along = edge === 'left' || edge === 'right' ? (y - box.y) / box.height : (x - box.x) / box.width;
-    return distance < BOARD_SPAN_PX && Math.abs(along - 0.5) <= BOARD_SPAN_MIDDLE / 2;
+    return distance < TILE_SPAN_PX && Math.abs(along - 0.5) <= TILE_SPAN_MIDDLE / 2;
   });
   if (span) return { kind: 'root', edge: span.edge };
-  const seam = seamAt(layout, x, y, BOARD_SEAM_REACH);
+  const seam = seamAt(layout, x, y, TILE_SEAM_REACH);
   if (seam) return seam;
   const under = Object.entries(layout.islands).find(([id, rect]) => !popups.has(id) && holds(rect, x, y));
   if (!under) return null;
   const [islandId, rect] = under;
-  // The bar has its own answer (`boardTabTargetAt`): the top edge starts under it, or it could hardly be aimed at.
+  // The bar has its own answer (`tileBarTargetAt`): the top edge starts under it, or it could hardly be aimed at.
   const bar = Math.min(headerOf(islandId), rect.height / 2);
   const body = { ...rect, y: rect.y + bar, height: rect.height - bar };
-  return boardTarget(tree, { kind: 'island', islandId, region: tileRegionAt(body, x, y) });
+  return wholeSlot(tree, { kind: 'island', islandId, region: tileRegionAt(body, x, y) });
 }
 
 /** The title bars of the tiles: how high each one is (0: the tile paints none), and the place among its tabs at `x`. */
@@ -313,7 +362,7 @@ export type TileBars = {
 };
 
 /** Over the title bar of a tile, alone in it or a stack already, what is in the hand becomes a tab there. */
-export function boardTabTargetAt(
+export function tileBarTargetAt(
   layout: IslandLayout,
   box: Rect,
   x: number,
@@ -321,7 +370,7 @@ export function boardTabTargetAt(
   tree: IslandTree,
   { headerOf, tabIndexAt }: TileBars,
 ): IslandDropTarget | null {
-  // The sliver above the bars of the top tiles still belongs to the board's border.
+  // The sliver above the bars of the top tiles still belongs to the page's border.
   if (y - box.y < ROOT_DROP_BAND_TOP) return null;
   const under = collectLeaves(tree.root).find((leaf) => {
     const rect = layout.islands[leaf.id];
@@ -334,7 +383,7 @@ export function boardTabTargetAt(
  * Where a tile moved by its title lands. A popup moves too, but stays one in
  * the middle of a tile, where its owner may well want it.
  */
-export function boardMoveTargetAt(
+export function tileMoveTargetAt(
   layout: IslandLayout,
   box: Rect,
   x: number,
@@ -344,9 +393,9 @@ export function boardMoveTargetAt(
   popup: boolean,
   bars: TileBars,
 ): IslandDropTarget | null {
-  const bar = boardTabTargetAt(layout, box, x, y, tree, bars);
+  const bar = tileBarTargetAt(layout, box, x, y, tree, bars);
   if (bar) return bar;
-  const target = boardTargetAt(layout, box, x, y, tree, popups, bars.headerOf);
+  const target = tileTargetAt(layout, box, x, y, tree, popups, bars.headerOf);
   if (!popup || target?.kind !== 'island' || target.region !== 'center') return target;
   const leaf = findLeaf(tree, target.islandId);
   return leaf && isSlotLeaf(leaf) ? target : null;

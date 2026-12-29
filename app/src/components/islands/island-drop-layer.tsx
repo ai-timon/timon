@@ -20,13 +20,10 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { carriesIslandDrag, dropEffectFor, readIslandDrop, type IslandDrag } from '@/lib/island-drag';
 import {
-  ROOT_DROP_BAND,
   barRect,
   betweenPreviewRect,
   dropLabelKey,
   dropPreviewRect,
-  islandDropTargetAt,
-  planIslandDrop,
   popupTargetAt,
   rootPreviewRect,
   sameDropTarget,
@@ -34,8 +31,8 @@ import {
   type IslandDropTarget,
   type ResolvedContent,
 } from '@/lib/island-drop';
-import { boardDropOf, boardTabTargetAt, boardTargetAt, planBoardDrop, type BoardDrop } from '@/lib/island-slot';
-import { collectLeaves, floatRectAt, type IslandContent, type IslandLayout, type IslandTree, type Rect } from '@/lib/island-tree';
+import { tileDropOf, tileBarTargetAt, tileTargetAt, planTileDrop, type TileDrop } from '@/lib/island-slot';
+import { collectLeaves, dropRegionAt, floatRectAt, type IslandContent, type IslandLayout, type IslandTree, type Rect } from '@/lib/island-tree';
 import { tabHandlesOf, tabIndexIn } from './island-tab-handles';
 
 type Box = Rect & { gap: number };
@@ -89,7 +86,6 @@ export function IslandDropLayer({
   headerOf,
   resolve,
   leafTitle,
-  board = false,
   onDrop,
 }: {
   drag: IslandDrag;
@@ -103,11 +99,8 @@ export function IslandDropLayer({
   headerOf: (leafId: string) => number;
   resolve: (content: IslandContent) => ResolvedContent | null;
   leafTitle: (leafId: string) => string;
-  /** A board of tiles: they trade places, and no drop opens a popup. */
-  board?: boolean;
   onDrop: (drag: IslandDrag, target: IslandDropTarget) => void;
 }): ReactElement | null {
-  const plan = board ? planBoardDrop : planIslandDrop;
   const layer = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<Hover | null>(null);
   const split = layout !== null;
@@ -151,19 +144,17 @@ export function IslandDropLayer({
     const dragged = drag.source.kind === 'tab' ? drag.source.tabId : undefined;
     const inside = x >= localBox.x && y >= localBox.y && x <= localBox.x + localBox.width && y <= localBox.y + localBox.height;
     // Alt: wherever the pointer is, a popup of its own (`docs/ISLAND-WORKSPACE.md` §12).
-    if (!board && e.altKey && inside && localBox.width > 0 && localBox.height > 0) {
+    if (e.altKey && inside && localBox.width > 0 && localBox.height > 0) {
       const rect = floatRectAt((x - localBox.x) / localBox.width, (y - localBox.y) / localBox.height);
       return { target: { kind: 'float', rect }, ghost: null };
     }
     const tabIndexAt = tabIndexIn(frame.current, origin.left, dragged);
     const floatIds = new Set((tree.floats ?? []).map((f) => f.leaf.id));
-    const target = board && split
+    const target: IslandDropTarget | null = split
       ? popupTargetAt(localLayout, x, y, floatIds, { headerPx, tabIndexAt })
-        ?? boardTabTargetAt(localLayout, localBox, x, y, tree, { headerOf, tabIndexAt })
-        ?? boardTargetAt(localLayout, localBox, x, y, tree, floatIds, headerOf)
-      : islandDropTargetAt(localLayout, localBox, x, y, {
-        headerPx: split ? headerPx : 0, rootBand: split ? ROOT_DROP_BAND : 0, tabIndexAt, floatIds, tree,
-      });
+        ?? tileBarTargetAt(localLayout, localBox, x, y, tree, { headerOf, tabIndexAt })
+        ?? tileTargetAt(localLayout, localBox, x, y, tree, floatIds, headerOf)
+      : inside ? { kind: 'island', islandId: singleId, region: dropRegionAt(localBox, x, y) } : null;
     let ghost: Rect | null = null;
     if (target?.kind === 'island' && target.index !== undefined) {
       const rect = localLayout.islands[target.islandId]!;
@@ -180,7 +171,7 @@ export function IslandDropLayer({
     if (!carriesIslandDrag(e.dataTransfer)) return;
     e.preventDefault();
     const { target, ghost } = locate(e);
-    const refused = target ? plan(tree, drag.source, target, resolve).refused : null;
+    const refused = target ? planTileDrop(tree, drag.source, target, resolve).refused : null;
     e.dataTransfer.dropEffect = !target || refused ? 'none' : dropEffectFor(e.dataTransfer.effectAllowed);
     // `dragover` fires every few dozen milliseconds: only a new target re-renders.
     setHover((old) => {
@@ -221,7 +212,7 @@ export function IslandDropLayer({
           tree={tree}
           target={hover.target}
           refused={hover.refused}
-          onto={board ? boardDropOf(tree, drag.source, hover.target, resolve) : null}
+          onto={tileDropOf(tree, drag.source, hover.target, resolve)}
           ghost={hover.ghost}
           layout={localLayout}
           box={localBox}
@@ -257,8 +248,8 @@ export function IslandDropPreview({
   tree: IslandTree;
   target: IslandDropTarget;
   refused: IslandDropRefusal | null;
-  /** On a board, what the middle of a tile does: it is taken whole, title included. */
-  onto?: BoardDrop | null;
+  /** What the middle of a tile does: it is taken whole, title included. */
+  onto?: TileDrop | null;
   ghost?: Rect | null;
   layout: IslandLayout;
   box: Rect;

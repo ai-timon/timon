@@ -18,7 +18,7 @@ import {
   type IslandDropTarget,
   type ResolvedContent,
 } from '@/lib/island-drop';
-import { boardDropOf, boardTabTargetAt, boardTargetAt, planBoardDrop } from '@/lib/island-slot';
+import { tileDropOf, tileBarTargetAt, tileTargetAt, planTileDrop } from '@/lib/island-slot';
 import type { IslandContent, IslandLayout, IslandTree, Rect } from '@/lib/island-tree';
 import { IslandDropPreview, NO_BAR } from './island-drop-layer';
 import { tabIndexIn } from './island-tab-handles';
@@ -53,12 +53,12 @@ export function IslandWidgetDrop({ tree, layout, soloId, box, frame, headerOf, r
     const popups = new Set((tree.floats ?? []).map((f) => f.leaf.id));
     const target: IslandDropTarget | null = !inside ? null
       : layout ? popupTargetAt(layout, x, y, popups)
-        ?? boardTabTargetAt(layout, box, x, y, tree, { headerOf, tabIndexAt: tabIndexIn(frame.current, rect.left) })
-        ?? boardTargetAt(layout, box, x, y, tree, popups, headerOf)
+        ?? tileBarTargetAt(layout, box, x, y, tree, { headerOf, tabIndexAt: tabIndexIn(frame.current, rect.left) })
+        ?? tileTargetAt(layout, box, x, y, tree, popups, headerOf)
         : { kind: 'island', islandId: soloId, region: 'center' };
     if (!target) { if (hovered.current) put(null); return; }
     if (hovered.current && sameDropTarget(hovered.current.target, target)) return;
-    put({ target, refused: planBoardDrop(tree, { kind: 'content', content: contentOf(dragging) }, target, resolve).refused });
+    put({ target, refused: planTileDrop(tree, { kind: 'content', content: contentOf(dragging) }, target, resolve).refused });
   };
   const locateRef = useRef(locate);
   locateRef.current = locate;
@@ -86,7 +86,7 @@ export function IslandWidgetDrop({ tree, layout, soloId, box, frame, headerOf, r
         tree={tree}
         target={hover.target}
         refused={hover.refused}
-        onto={boardDropOf(tree, { kind: 'content', content: contentOf(dragging) }, hover.target, resolve)}
+        onto={tileDropOf(tree, { kind: 'content', content: contentOf(dragging) }, hover.target, resolve)}
         layout={layout ?? { islands: { [soloId]: solo }, gutters: [] }}
         box={layout ? box : solo}
         headerOf={layout ? headerOf : NO_BAR}

@@ -1,35 +1,28 @@
 'use client';
 
 /**
- * An island moved by its handle, like a window (`docs/ISLAND-WORKSPACE.md` §12).
+ * An island moved by its title or its grip (`docs/ISLAND-WORKSPACE.md` §12).
  *
- * A pointer gesture, not an HTML5 drag: the island itself follows the pointer.
- * Past a few pixels a docked island becomes a popup, then nothing is drawn
- * while it travels in the page. Near an edge, the place it would take shows,
- * and only then does releasing it dock it: against the screen's border, a band
- * across the whole workspace; a little further in, one column (or one row)
- * only; around the gap between two islands, between the two
- * (`windowSnapTargetsAt`). Released anywhere else, it stays a popup where it
- * is.
+ * A pointer gesture, not an HTML5 drag. A docked island stays in the grid
+ * while an outline of it follows the pointer, small enough to see what it goes
+ * over: the middle of a tile trades places with it, its title bar stacks the
+ * two, an edge splits that tile, a border of the page spans it
+ * (`tileMoveTargetAt`). With Alt held it opens as a popup where it is let go,
+ * the only way a drag makes one.
  *
- * An island that cannot be a popup (the route's own, or one popup too many)
- * moves as an outline instead: the same places dock it, the middle of an
- * island leaves it where it was.
- *
- * On a board (the cockpit) a docked tile always moves as an outline, small
- * enough to see what it goes over. The middle of a tile trades places with it,
- * its title bar stacks the two, an edge of a tile splits that tile, a border
- * of the board spans it, and no drag makes a popup of it (`boardMoveTargetAt`).
+ * A popup follows the pointer itself, and docks by the same places; over the
+ * middle of a tile it stays the popup it is.
  */
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { setIslandWindowMoving } from '@/lib/island-drag';
-import { planIslandDrop, sameDropTarget, windowSnapTargetsAt, type IslandDropRefusal, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
-import { boardMoveTargetAt, planBoardDrop } from '@/lib/island-slot';
+import { sameDropTarget, type IslandDropRefusal, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
+import { planTileDrop, tileMoveTargetAt } from '@/lib/island-slot';
 import {
   clampFloatRect,
   floatLeaf,
   floatOf,
+  floatRectAt,
   type IslandContent,
   type IslandLayout,
   type IslandResult,
@@ -45,24 +38,16 @@ export const WINDOW_MOVE_THRESHOLD = 4;
  * page already sits near an edge, and nudging it must not dock it elsewhere.
  */
 const WINDOW_DOCK_TRAVEL = 48;
-/** A docked island torn off keeps its size, up to these fractions of the workspace. */
-const TORN_MAX_WIDTH = 0.6;
-const TORN_MAX_HEIGHT = 0.7;
-/** The outline of a tile of a board, in pixels: the tiles it may trade with stay in view. */
+/** The outline of a tile, in pixels: the tiles it may trade with stay in view. */
 const TILE_OUTLINE = { width: 280, height: 160 };
 
 export type IslandWindowMove = {
   leafId: string;
-  /**
-   * Where the window docks on release, drawn: across the whole workspace, in
-   * one column (or row) of it, from how close the pointer is to the edge, or
-   * between two islands.
-   * `null` = it stays where it is.
-   */
+  /** Where it goes on release, drawn; `null` = it stays where it is. */
   target: IslandDropTarget | null;
-  /** On a board, why that place cannot be taken (too many levels of splits): said rather than swapped for another. */
+  /** Why that place cannot be taken (too many levels of splits): said rather than swapped for another. */
   refused: IslandDropRefusal | null;
-  /** The outline of an island that moves without becoming a popup, in the workspace's coordinates. */
+  /** The outline of a docked island, in the workspace's coordinates. */
   outline: Rect | null;
   /**
    * How far the pointer took the popup past the workspace, in pixels. The tree
@@ -83,7 +68,6 @@ export function useIslandWindowMove({
   apply,
   resolve,
   headerOf,
-  board,
   onDocked,
 }: {
   container: RefObject<HTMLDivElement | null>;
@@ -94,8 +78,6 @@ export function useIslandWindowMove({
   resolve: (content: IslandContent) => ResolvedContent | null;
   /** The title bar of an island, which stacks what is dropped on it. */
   headerOf: (leafId: string) => number;
-  /** The view is a board of tiles: they trade places. */
-  board: boolean;
   /** Told once a move docked the island, with the tree as it was before. */
   onDocked: (leafId: string, target: IslandDropTarget, before: IslandTree) => void;
 }): { state: IslandWindowMove | null; start: (e: ReactPointerEvent<HTMLElement>, leafId: string) => void } {
@@ -128,16 +110,10 @@ export function useIslandWindowMove({
     handle.setPointerCapture?.(e.pointerId);
     const startTree = treeRef.current;
     const origin = frame.getBoundingClientRect();
-    const b = boxRef.current;
-    const popup = floatOf(startTree, leafId);
-    // Checked once, before anything moves: a gesture never leaves a half-applied tree.
-    const tile = board && !popup;
-    const plan = board ? planBoardDrop : planIslandDrop;
-    const floats = !tile && !floatLeaf(startTree, leafId, popup?.rect ?? { x: 0, y: 0, width: 0.5, height: 0.5 }).refused;
-    const most = tile ? TILE_OUTLINE : popup || !floats ? placed : { width: b.width * TORN_MAX_WIDTH, height: b.height * TORN_MAX_HEIGHT };
-    const width = Math.min(placed.width, most.width);
-    const height = Math.min(placed.height, most.height);
-    // The point of the header under the pointer stays under it, scaled with a narrower window.
+    const tile = !floatOf(startTree, leafId);
+    const width = Math.min(placed.width, tile ? TILE_OUTLINE.width : placed.width);
+    const height = Math.min(placed.height, tile ? TILE_OUTLINE.height : placed.height);
+    // The point of the header under the pointer stays under it, scaled with a narrower outline.
     const grabX = (e.clientX - origin.left - placed.x) * (width / Math.max(1, placed.width));
     const grabY = Math.min(e.clientY - origin.top - placed.y, height);
     const from = { x: e.clientX, y: e.clientY };
@@ -145,22 +121,19 @@ export function useIslandWindowMove({
     let travelled = false;
     let target: IslandDropTarget | null = null;
 
-    const refusalOf = (t: IslandDropTarget) => plan(treeRef.current, { kind: 'island', islandId: leafId }, t, resolveRef.current).refused;
-    const targetAt = (x: number, y: number): IslandDropTarget | null => {
+    const refusalOf = (t: IslandDropTarget) => planTileDrop(treeRef.current, { kind: 'island', islandId: leafId }, t, resolveRef.current).refused;
+    const targetAt = (ev: PointerEvent): IslandDropTarget | null => {
       const layout = layoutRef.current;
-      travelled ||= Math.hypot(x - from.x, y - from.y) >= WINDOW_DOCK_TRAVEL;
+      travelled ||= Math.hypot(ev.clientX - from.x, ev.clientY - from.y) >= WINDOW_DOCK_TRAVEL;
       if (!layout || !travelled) return null;
+      const box = boxRef.current;
+      const x = ev.clientX - origin.left;
+      const y = ev.clientY - origin.top;
+      if (tile && ev.altKey) return { kind: 'float', rect: floatRectAt((x - box.x) / box.width, (y - box.y) / box.height) };
       const popups = new Set((treeRef.current.floats ?? []).map((f) => f.leaf.id));
-      // Moved as an outline, the island still holds its place: over it, nothing to dock to.
-      if (floats) popups.add(leafId);
-      const at = [layout, boxRef.current, x - origin.left, y - origin.top] as const;
-      if (board) {
-        const bars = { headerOf: headerRef.current, tabIndexAt: tabIndexIn(frame, origin.left) };
-        const aimed = boardMoveTargetAt(...at, treeRef.current, popups, !tile, bars);
-        return aimed && refusalOf(aimed) !== 'self' ? aimed : null;
-      }
-      const viewport = { x: -origin.left, y: -origin.top, width: window.innerWidth, height: window.innerHeight };
-      return windowSnapTargetsAt(...at, viewport, popups, treeRef.current).find((t) => !refusalOf(t)) ?? null;
+      const bars = { headerOf: headerRef.current, tabIndexAt: tabIndexIn(frame, origin.left) };
+      const aimed = tileMoveTargetAt(layout, box, x, y, treeRef.current, popups, !tile, bars);
+      return aimed && refusalOf(aimed) !== 'self' ? aimed : null;
     };
     const move = (ev: PointerEvent) => {
       if (!started) {
@@ -174,19 +147,19 @@ export function useIslandWindowMove({
       const top = ev.clientY - origin.top - grabY;
       let outline: Rect | null = null;
       let shift: { x: number; y: number } | null = null;
-      if (floats) {
+      if (tile) {
+        // Kept in the grid: past it, it would give the page scrollbars.
+        const inside = (at: number, start: number, room: number) => Math.max(start, Math.min(at, start + room));
+        outline = { x: inside(left, box.x, box.width - width), y: inside(top, box.y, box.height - height), width, height };
+      } else {
         const rect = { x: (left - box.x) / box.width, y: (top - box.y) / box.height, width: width / box.width, height: height / box.height };
         applyRef.current((tr) => floatLeaf(tr, leafId, rect), false);
         const kept = clampFloatRect(rect);
         const x = Math.round(left - (box.x + kept.x * box.width));
         const y = Math.round(top - (box.y + kept.y * box.height));
         shift = x !== 0 || y !== 0 ? { x, y } : null;
-      } else {
-        // A tile's stays in the grid: past it, it would give the page scrollbars.
-        const inside = (at: number, start: number, room: number) => (tile ? Math.max(start, Math.min(at, start + room)) : at);
-        outline = { x: inside(left, box.x, box.width - width), y: inside(top, box.y, box.height - height), width, height };
       }
-      target = targetAt(ev.clientX, ev.clientY);
+      target = targetAt(ev);
       const next = target;
       const refused = next && refusalOf(next);
       setState((old) => (old && sameDropTarget(old.target, next) && old.refused === refused && !outline && !old.outline && sameShift(old.shift, shift)
@@ -202,15 +175,15 @@ export function useIslandWindowMove({
       }
       if (target) {
         const before = treeRef.current;
-        const done = plan(before, { kind: 'island', islandId: leafId }, target, resolveRef.current);
+        const done = planTileDrop(before, { kind: 'island', islandId: leafId }, target, resolveRef.current);
         if (!done.refused) {
           applyRef.current(() => ({ tree: done.tree, refused: null }));
           onDockedRef.current(leafId, target, before);
           return;
         }
       }
-      // Left where it is: written once, now that the gesture is over.
-      if (floats) applyRef.current((tr) => ({ tree: tr, refused: null }), true, true);
+      // A popup left where it is: written once, now that the gesture is over.
+      if (!tile) applyRef.current((tr) => ({ tree: tr, refused: null }), true, true);
     };
     const up = () => finish(true);
     const cancel = () => finish(false);
@@ -234,7 +207,7 @@ export function useIslandWindowMove({
       setIslandWindowMoving(false);
       setState(null);
     };
-  }, [container, treeRef, layoutRef, board]);
+  }, [container, treeRef, layoutRef]);
 
   return { state, start };
 }
