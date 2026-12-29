@@ -48,7 +48,7 @@ Rather than listing applications one by one, you can let the agent use every app
 
 ## Set action rules
 
-Timon checks action rules for every agent command, including each step of `computer_actions`. The application permissions still apply. Clicks, double-clicks, drags and accessibility actions such as pressing a button or setting a value require an explicit rule. Accessibility focus and scrolling into view are allowed by default.
+Timon checks action rules for every agent command, including each step of `computer_actions`. The application permissions still apply. Clicks, double-clicks, drags and accessibility actions such as pressing a button or setting a value require an explicit rule, except in Timon's own windows once you [open them to agents](#let-agents-see-and-guide-in-timon). Accessibility focus and scrolling into view are allowed by default.
 
 Tab and Shift+Tab are allowed by default. Space, Enter, Delete, arrow keys and common shortcuts such as Ctrl+S and Cmd+Q require a one-time confirmation. Typing only spaces or typing a line break also requires confirmation. Other shortcuts need an explicit rule. Confirmation-only commands are refused in unattended missions.
 
@@ -402,11 +402,11 @@ By default, agents that use the computer can't look at Timon's own windows or ac
 
 The level alone gives no agent access. Each agent also needs **Computer use** and Timon in its **Allowed applications**; with **All applications** on, take Timon off the excluded list. An agent that lacks it can ask you with a [card in the conversation](#allow-from-the-conversation).
 
-[Action rules](#set-action-rules) apply in Timon too, at every level. By default they refuse clicks: the agent can see Timon, scroll and tell you where to click, and it clicks itself only once you add a rule for `click`.
+In the windows of the Timon desktop app on this computer, the level you choose is enough for the agent to click, drag and press buttons: you don't need to add an [action rule](#set-action-rules). In every other application, those actions still need one. A rule you wrote always wins: with a `click` rule set to `deny`, the agent doesn't click in Timon either. Keys follow the action rules everywhere, so Enter or Space asks you to confirm by default.
 
 **With Protected access**, the agent works from screenshots of the Timon window.
 
-- **It can click**, if your action rules allow it, in the navigation, the cockpit, the dashboard, the lists of missions, the events and the Kanban board.
+- **It can click** in the navigation, the cockpit, the dashboard, the lists of missions, the events and the Kanban board.
 - **It can only look at** conversations, agents, memory, notifications and the dialogs of a few pages. It never writes in a conversation for you: a message in the composer counts as yours.
 - **Hidden and refused**: permission and question cards, permission modes, secrets, accounts, tokens, settings, plugins, files, terminals, the built-in browser, and every part of Timon that is not on the list. The agent gets `computer_timon_protected` and tells you where to click instead. Hidden parts are left out of its screenshots; you may see them blink while a capture is taken.
 - It works only in the Timon desktop app, showing the Timon of this computer. A Timon page in a browser, or another machine's Timon, stays refused.
