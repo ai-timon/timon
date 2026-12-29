@@ -65,7 +65,7 @@ If `agy` starts its final reply with a provider error such as `⚠ NOT_FOUND (co
 
 ## Quota
 
-The LLM quotas widget and the strip under the chat composer show Antigravity's quota: one gauge per model group of your plan (for example **Gemini Models** and **Claude and GPT models**), each with the share of its weekly limit already used and when it resets. The models of a group share one weekly limit.
+The LLM quotas widget and the strip under the chat composer show Antigravity's quota: one gauge per model group of your plan (for example **Gemini Models** and **Claude and GPT models**), each with the share of its weekly limit already used and when it resets. The models of a group share one weekly limit. The strip shows only the group of the conversation's model, or every group when `agy` does not say which one the model belongs to.
 
 When one group runs out and the other still has quota, the quota fallback can stay on Antigravity: Timon moves the work to a model of the other group, in the same conversation, and sends the message that met the limit again. A fallback you set on a task or a series is tried first, and it may name an Antigravity model of the other group. This needs a quota reading that says which group each model belongs to: without one, a limit sets the whole provider aside, and the fallback goes to another one.
 

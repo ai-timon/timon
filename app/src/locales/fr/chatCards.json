@@ -25,7 +25,8 @@
       "sevenDay": "plafond 7 j",
       "sevenDayTitle": "limite glissante de l'abonnement sur 7 jours",
       "monthly": "plafond mensuel",
-      "monthlyTitle": "quota mensuel de requêtes premium"
+      "monthlyTitle": "quota mensuel de requêtes premium",
+      "groupTitle": "limite partagée par les modèles du groupe {group}"
     },
     "capLabel": "{cap} :",
     "reset": "remise à zéro : {when}",

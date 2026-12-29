@@ -25,7 +25,8 @@
       "sevenDay": "7d cap",
       "sevenDayTitle": "rolling 7-day subscription limit",
       "monthly": "month cap",
-      "monthlyTitle": "monthly premium request allowance"
+      "monthlyTitle": "monthly premium request allowance",
+      "groupTitle": "limit shared by the models of the group {group}"
     },
     "capLabel": "{cap}:",
     "reset": "reset {when}",
