@@ -30,11 +30,18 @@ const CLE = 'timon.stt.mic-exclusif';
  * recognition also claims the system's audio focus, which interrupts the
  * current playback. Continuous listening while the agent spoke therefore
  * chopped its voice every five seconds, at the pace of the restarts.
+ *
+ * `userAgentData.mobile` describes the form factor, not the system: Chromium
+ * reports `false` on an Android tablet, whose microphone is just as exclusive.
+ * Only `true` is conclusive; otherwise the platform, then the user agent decide.
  */
 export function microExclusif(): boolean {
-  if (typeof window === 'undefined') return false;
-  const ua = navigator as Navigator & { userAgentData?: { mobile?: boolean } };
-  if (typeof ua.userAgentData?.mobile === 'boolean') return ua.userAgentData.mobile;
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const { userAgentData } = navigator as Navigator & {
+    userAgentData?: { mobile?: boolean; platform?: string };
+  };
+  if (userAgentData?.mobile === true) return true;
+  if (userAgentData?.platform?.toLowerCase() === 'android') return true;
   return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 }
 
