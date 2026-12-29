@@ -186,7 +186,7 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | `ToolCard` | `variant`, `name`, `icon`, `output`; or `variant="stack"` with `tools` |
 | `CodeBlock` | `code`, `language`, `variant` |
 | `QueuedTurnsPanel` | `turns`, `onEdit`, `onRemove` |
-| `Composer` | `name`, `value`, `onChange`, `onSend`, `onStop`, `onQueue`, `onAttach`, `onDictate`, `model`, `onModel`, `attachments`, `onRemoveAttachment`, `workingFor` |
+| `Composer` | `name`, `value`, `onChange`, `onSend`, `onStop`, `onQueue`, `onAttach`, `onDictate`, `model`, `onModel`, `project`, `branch`, `onContext`, `attachments`, `onRemoveAttachment`, `waiting`, `queue`; on a phone `variant="phone"`, `hand` (`left` or `right`), `corner`, `phoneContext` |
 | `ComposerContext` | `project`, `branch`, `folder`, `model`, `renderSheet`, `onCopy`, `onChangeContext` |
 | `ContextRing` | `used`, `limit` (`null` when unknown), `renderPanel` |
 | `AskBox` | `open`, `recipient`, `recipients`, `onRecipient`, `value`, `onChange`, `onSubmit`, `onOpenConversation`, `answer`, `pageJoined` |

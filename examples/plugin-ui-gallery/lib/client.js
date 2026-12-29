@@ -5,7 +5,7 @@ import {
   KitLogo as Logo2,
   KitPillTabs as PillTabs5,
   KitInput as Input4,
-  KitIconButton as IconButton4,
+  KitIconButton as IconButton5,
   KitCount as Count4,
   KitSheet as Sheet3,
   KitStatePanel as StatePanel2
@@ -1110,6 +1110,8 @@ import {
   KitPlanCard as PlanCard,
   KitElicitationCard as ElicitationCard,
   KitButton as Button4,
+  KitIconButton as IconButton4,
+  KitPillTabs as Segment,
   KitInput as Input3,
   KitSwitch as Switch4
 } from "@timon/ui";
@@ -1183,24 +1185,30 @@ var conversation = {
       }
     ), /* @__PURE__ */ React8.createElement(Input3, { label: "Your message", value: text, onChange: (event) => edit(event.target.value) }))));
   },
-  Composer({ report }) {
+  Composer({ phone, report }) {
     const [text, edit] = useState4("");
     const [working, set] = useState4(false);
     const [queue, enqueue] = useState4(turns);
     const [files2, attach] = useState4([{ id: "topbar", name: "topbar.tsx" }]);
     const [dictating, dictate] = useState4(false);
-    const still = { name: "Indigo", onChange: noop2, onSend: noop2, onQueue: noop2, onStop: noop2 };
-    return /* @__PURE__ */ React8.createElement(React8.Fragment, null, /* @__PURE__ */ React8.createElement(Row, { label: "Send, queue, stop" }, /* @__PURE__ */ React8.createElement("div", { style: { width: "100%", maxWidth: 620 } }, /* @__PURE__ */ React8.createElement(
+    const [asked, answer] = useState4("");
+    const [hand, holds] = useState4("right");
+    const still = { name: "Indigo", onChange: noop2, onSend: noop2, onQueue: noop2, onStop: noop2, onAttach: noop2, onDictate: noop2, model: context.model };
+    const tims2 = /* @__PURE__ */ React8.createElement(IconButton4, { size: "lg", variant: "secondary", "aria-label": "Your TIMs", icon: /* @__PURE__ */ React8.createElement(Tim, { name: "mousse", size: 28 }), onClick: () => report("Your TIMs") });
+    const onPhone = { ...still, variant: "phone", corner: tims2, hand };
+    return /* @__PURE__ */ React8.createElement(React8.Fragment, null, /* @__PURE__ */ React8.createElement(Row, { label: "Send, queue, stop, and what waits for you stacked on top" }, /* @__PURE__ */ React8.createElement("div", { style: { width: "100%", maxWidth: 620 } }, /* @__PURE__ */ React8.createElement(
       Composer,
       {
         name: "Indigo",
         project: context.project,
         branch: "redesign/charter-v2",
         model: context.model,
+        variant: phone ? "phone" : "desktop",
+        hand,
+        corner: tims2,
         value: text,
         onChange: edit,
         working,
-        workingFor: "2 min",
         dictating,
         onSend: (value) => {
           report(value);
@@ -1212,6 +1220,7 @@ var conversation = {
           enqueue([...queue, { id: String(Date.now()), text: value }]);
           edit("");
         },
+        waiting: !asked && /* @__PURE__ */ React8.createElement(PermissionCard, { ...indigo, command: "git push origin redesign/charter-v2", effect: "Sends the branch to the remote repository.", seconds: 45, onDecide: (yes) => answer(yes ? "Allowed" : "Refused") }),
         queue: /* @__PURE__ */ React8.createElement(QueuedTurnsPanel, { turns: queue, onEdit: (turn) => {
           edit(turn.text);
           enqueue(queue.filter((t2) => t2 !== turn));
@@ -1226,7 +1235,15 @@ var conversation = {
         phoneContext: /* @__PURE__ */ React8.createElement(ComposerContext, { ...context, onCopy: report, renderSheet: sheet, onChangeContext: () => report(context.project) }),
         ring
       }
-    ))), /* @__PURE__ */ React8.createElement(Row, { label: "States" }, /* @__PURE__ */ React8.createElement(Board, { min: 300 }, /* @__PURE__ */ React8.createElement(State, { name: "Typing", note: "Enter sends, Shift Enter starts a new line" }, /* @__PURE__ */ React8.createElement(Composer, { ...still, value: draft, onAttach: noop2 })), /* @__PURE__ */ React8.createElement(State, { name: "The TIM is working", note: "Stop takes the place of Send" }, /* @__PURE__ */ React8.createElement(Composer, { ...still, value: "", working: true, workingFor: "2 min", onAttach: noop2 })), /* @__PURE__ */ React8.createElement(State, { name: "Error", note: "the text stays, nothing is lost" }, /* @__PURE__ */ React8.createElement(Composer, { ...still, value: draft, error: "Message not sent: connection lost." })), /* @__PURE__ */ React8.createElement(State, { name: "Unavailable", note: "the reason is written" }, /* @__PURE__ */ React8.createElement(Composer, { ...still, value: "", onAttach: noop2, disabledReason: "Indigo is paused." })))));
+    ))), /* @__PURE__ */ React8.createElement(Row, { label: "States" }, /* @__PURE__ */ React8.createElement(Board, { min: 300 }, /* @__PURE__ */ React8.createElement(State, { name: "Empty", note: "the round button starts a dictation" }, /* @__PURE__ */ React8.createElement(Composer, { ...still, value: "", project: context.project, branch: "redesign/charter-v2" })), /* @__PURE__ */ React8.createElement(State, { name: "Typing", note: "Enter sends, Shift Enter starts a new line" }, /* @__PURE__ */ React8.createElement(Composer, { ...still, value: draft })), /* @__PURE__ */ React8.createElement(State, { name: "The TIM is working", note: "Stop takes the place of Send" }, /* @__PURE__ */ React8.createElement(Composer, { ...still, value: "", working: true })), /* @__PURE__ */ React8.createElement(State, { name: "Working, a message written", note: "it joins the queue, Stop stays beside" }, /* @__PURE__ */ React8.createElement(Composer, { ...still, value: draft, working: true })), /* @__PURE__ */ React8.createElement(State, { name: "Dictating" }, /* @__PURE__ */ React8.createElement(Composer, { ...still, value: "", dictating: true })), /* @__PURE__ */ React8.createElement(State, { name: "Error", note: "the text stays, nothing is lost" }, /* @__PURE__ */ React8.createElement(Composer, { ...still, value: draft, error: "Message not sent: connection lost." })), /* @__PURE__ */ React8.createElement(State, { name: "Unavailable", note: "the reason is written" }, /* @__PURE__ */ React8.createElement(Composer, { ...still, value: "", disabledReason: "Indigo is paused." })))), /* @__PURE__ */ React8.createElement(Row, { label: "On a phone: the button of your TIMs sits under the thumb" }, /* @__PURE__ */ React8.createElement(
+      Segment,
+      {
+        "aria-label": "Hand holding the phone",
+        options: [{ value: "left", label: "Left hand" }, { value: "right", label: "Right hand" }],
+        value: hand,
+        onValueChange: (value) => holds(value === "left" ? "left" : "right")
+      }
+    ), /* @__PURE__ */ React8.createElement(Board, { min: 320 }, /* @__PURE__ */ React8.createElement(State, { name: "At rest", note: "one line until the field takes the focus" }, /* @__PURE__ */ React8.createElement(PhoneBottom, null, /* @__PURE__ */ React8.createElement(Composer, { ...onPhone, value: "" }))), /* @__PURE__ */ React8.createElement(State, { name: "Writing", note: "send at the top right of the field" }, /* @__PURE__ */ React8.createElement(PhoneBottom, null, /* @__PURE__ */ React8.createElement(Composer, { ...onPhone, value: draft }))), /* @__PURE__ */ React8.createElement(State, { name: "Working", note: "stop at the same place" }, /* @__PURE__ */ React8.createElement(PhoneBottom, null, /* @__PURE__ */ React8.createElement(Composer, { ...onPhone, value: "", working: true }))))));
   },
   ComposerContext: ({ report }) => /* @__PURE__ */ React8.createElement(Row, { label: "On a phone: one chip at a time, the next one peeks" }, /* @__PURE__ */ React8.createElement(Board, { min: 320 }, /* @__PURE__ */ React8.createElement(State, { name: "Swipe, or the arrows", note: "project, branch, model; a tap opens the details" }, /* @__PURE__ */ React8.createElement(On, { fill: "surface-3", pad: "8px 8px 12px 12px", style: { maxWidth: 374, boxShadow: "var(--kit-shadow-2)" } }, /* @__PURE__ */ React8.createElement(ComposerContext, { ...context, showHint: true, renderSheet: sheet, onCopy: report, onChangeContext: () => report(context.project) }))), "  ")),
   ContextRing() {
@@ -1798,7 +1815,7 @@ function Gallery() {
       src: address(name, theme),
       style: { display: "block", width: "100%", height: "100%", border: 0, borderRadius: "var(--kit-radius-card)" }
     }
-  )) : /* @__PURE__ */ React11.createElement("div", { style: { maxWidth: 1040, margin: "0 auto", display: "grid", gap: 12 } }, /* @__PURE__ */ React11.createElement("div", { style: { ...row, justifyContent: "space-between" } }, /* @__PURE__ */ React11.createElement("span", { style: { color: "var(--kit-primary-text)", fontWeight: 600, fontSize: 14 } }, t(family)), /* @__PURE__ */ React11.createElement("div", { style: row }, /* @__PURE__ */ React11.createElement(IconButton4, { "aria-label": t("prev"), icon: arrow(false), onClick: () => select(index - 1) }), /* @__PURE__ */ React11.createElement("span", { style: { fontVariantNumeric: "tabular-nums", fontSize: 14 } }, index + 1, " / ", catalog.length), /* @__PURE__ */ React11.createElement(IconButton4, { "aria-label": t("next"), icon: arrow(true), onClick: () => select(index + 1) }))), /* @__PURE__ */ React11.createElement("div", { style: { ...row, justifyContent: "space-between", marginBottom: 12 } }, /* @__PURE__ */ React11.createElement("div", null, /* @__PURE__ */ React11.createElement("h1", { style: { fontSize: compact ? 24 : 34, letterSpacing: "-0.035em", fontWeight: 650 } }, name), /* @__PURE__ */ React11.createElement("span", { style: { color: "var(--kit-muted-foreground)", fontSize: 14 } }, "@timon/ui · Kit", name)), /* @__PURE__ */ React11.createElement(Button6, { size: "sm", onClick: () => {
+  )) : /* @__PURE__ */ React11.createElement("div", { style: { maxWidth: 1040, margin: "0 auto", display: "grid", gap: 12 } }, /* @__PURE__ */ React11.createElement("div", { style: { ...row, justifyContent: "space-between" } }, /* @__PURE__ */ React11.createElement("span", { style: { color: "var(--kit-primary-text)", fontWeight: 600, fontSize: 14 } }, t(family)), /* @__PURE__ */ React11.createElement("div", { style: row }, /* @__PURE__ */ React11.createElement(IconButton5, { "aria-label": t("prev"), icon: arrow(false), onClick: () => select(index - 1) }), /* @__PURE__ */ React11.createElement("span", { style: { fontVariantNumeric: "tabular-nums", fontSize: 14 } }, index + 1, " / ", catalog.length), /* @__PURE__ */ React11.createElement(IconButton5, { "aria-label": t("next"), icon: arrow(true), onClick: () => select(index + 1) }))), /* @__PURE__ */ React11.createElement("div", { style: { ...row, justifyContent: "space-between", marginBottom: 12 } }, /* @__PURE__ */ React11.createElement("div", null, /* @__PURE__ */ React11.createElement("h1", { style: { fontSize: compact ? 24 : 34, letterSpacing: "-0.035em", fontWeight: 650 } }, name), /* @__PURE__ */ React11.createElement("span", { style: { color: "var(--kit-muted-foreground)", fontSize: 14 } }, "@timon/ui · Kit", name)), /* @__PURE__ */ React11.createElement(Button6, { size: "sm", onClick: () => {
     reset(revision + 1);
     report("");
   } }, t("reset"))), /* @__PURE__ */ React11.createElement(Demo, { key: name + revision, phone: compact, report }), /* @__PURE__ */ React11.createElement("output", { "aria-live": "polite", style: { color: "var(--kit-primary-text)" } }, message2)))));

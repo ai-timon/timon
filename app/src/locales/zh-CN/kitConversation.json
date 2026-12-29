@@ -18,6 +18,8 @@
     "copy": "复制",
     "delay": "{delay} 后拒绝",
     "dictate": "听写",
+    "listening": "正在聆听…",
+    "stopDictation": "停止语音输入",
     "done": "已完成",
     "editTurn": "编辑“{text}”",
     "edit": "编辑",
@@ -72,7 +74,6 @@
     "thinkingAs": "{name} 正在思考",
     "to": "发给",
     "toInform": "告知",
-    "workingAs": "{name} 正在处理",
     "writeTo": "写给…"
   }
 }

@@ -96,8 +96,10 @@ state. The only outline is the keyboard's focus ring. Where a sheet draws one:
 | the idle dot's hollow ring | a full dot in `kit-state-idle` |
 | an image's edge, a card's `--border` | nothing: the surface tells them apart |
 
-Shadows are for what floats: `shadow-kit-2` (menu, toast, composer),
-`shadow-kit-3` (dialog, drawer, sheet).
+Shadows are for what floats: `shadow-kit-2` (menu, toast, question box),
+`shadow-kit-3` (dialog, drawer, sheet). The composer casts none: it is docked,
+and the stack on it is opaque bands of the field's hue (`--kit-tray-tab`,
+`--kit-tray-1`, `--kit-tray-2`), the strongest against the field.
 
 ## States
 

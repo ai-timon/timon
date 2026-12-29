@@ -128,6 +128,16 @@
   --kit-step-2: color-mix(in oklab, var(--kit-foreground) 8.5%, var(--kit-surface-0));
   --kit-step-3: color-mix(in oklab, var(--kit-foreground) 12.5%, var(--kit-surface-0));
 
+  /* The stack on the composer: opaque bands of the field's hue, the strongest
+   * on the composer's tab and fading upward, never reaching the page. An urgent
+   * band washes its header with the status colour. */
+  --kit-tray-tab: #3a3246;
+  --kit-tray-1: #2f2939;
+  --kit-tray-2: #25202d;
+  --kit-tray-wash: 22%;
+  /* A phone's message box is told from the page by its fill alone. */
+  --kit-composer-phone-fill: var(--kit-surface-2);
+
   /* The library's own, in the place of the charter's outlines. `control` fills
    * a neutral control: a veil of the text colour, so it stands out on every
    * surface. `control-off` fills a small control at rest (switch track, empty
@@ -210,6 +220,12 @@
   --kit-step-1: color-mix(in oklab, var(--kit-foreground) 4.5%, var(--kit-surface-0));
   --kit-step-2: color-mix(in oklab, var(--kit-foreground) 8.5%, var(--kit-surface-0));
   --kit-step-3: color-mix(in oklab, var(--kit-foreground) 12.5%, var(--kit-surface-0));
+
+  --kit-tray-tab: #ddd0c5;
+  --kit-tray-1: #e6dcd3;
+  --kit-tray-2: #eee7e0;
+  --kit-tray-wash: 13%;
+  --kit-composer-phone-fill: var(--kit-surface-1);
 
   --kit-control: color-mix(in srgb, var(--kit-foreground) 10%, transparent);
   --kit-control-off: #917e6e;

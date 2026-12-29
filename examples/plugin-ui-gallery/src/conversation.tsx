@@ -14,6 +14,8 @@ import {
   KitPlanCard as PlanCard,
   KitElicitationCard as ElicitationCard,
   KitButton as Button,
+  KitIconButton as IconButton,
+  KitPillTabs as Segment,
   KitInput as Input,
   KitSwitch as Switch
 } from '@timon/ui';
@@ -108,29 +110,46 @@ export const conversation: Record<string, Example> = {
       </State>
     </Board></Row>;
   },
-  Composer({ report }) {
+  Composer({ phone, report }) {
     const [text, edit] = useState('');
     const [working, set] = useState(false);
     const [queue, enqueue] = useState(turns);
     const [files, attach] = useState([{ id: 'topbar', name: 'topbar.tsx' }]);
     const [dictating, dictate] = useState(false);
-    const still = { name: 'Indigo', onChange: noop, onSend: noop, onQueue: noop, onStop: noop };
+    const [asked, answer] = useState('');
+    const [hand, holds] = useState<'left' | 'right'>('right');
+    const still = { name: 'Indigo', onChange: noop, onSend: noop, onQueue: noop, onStop: noop, onAttach: noop, onDictate: noop, model: context.model };
+    const tims = <IconButton size="lg" variant="secondary" aria-label="Your TIMs" icon={<Tim name="mousse" size={28} />} onClick={() => report('Your TIMs')} />;
+    const onPhone = { ...still, variant: 'phone', corner: tims, hand } as const;
     return <>
-      <Row label="Send, queue, stop"><div style={{ width: '100%', maxWidth: 620 }}><Composer name="Indigo" project={context.project} branch="redesign/charter-v2" model={context.model}
-        value={text} onChange={edit} working={working} workingFor="2 min" dictating={dictating}
+      <Row label="Send, queue, stop, and what waits for you stacked on top"><div style={{ width: '100%', maxWidth: 620 }}><Composer name="Indigo" project={context.project} branch="redesign/charter-v2" model={context.model}
+        variant={phone ? 'phone' : 'desktop'} hand={hand} corner={tims}
+        value={text} onChange={edit} working={working} dictating={dictating}
         onSend={value => { report(value); set(true); edit(''); }} onStop={() => set(false)}
         onQueue={value => { enqueue([...queue, { id: String(Date.now()), text: value }]); edit(''); }}
+        waiting={!asked && <PermissionCard {...indigo} command="git push origin redesign/charter-v2" effect="Sends the branch to the remote repository." seconds={45} onDecide={yes => answer(yes ? 'Allowed' : 'Refused')} />}
         queue={<QueuedTurnsPanel turns={queue} onEdit={turn => { edit(turn.text); enqueue(queue.filter(t => t !== turn)); }} onRemove={turn => enqueue(queue.filter(t => t !== turn))} />}
         attachments={files} onRemoveAttachment={id => attach(files.filter(f => f.id !== id))}
         mascot={<Tim name="indigo" size={40} state={working ? 'working' : 'idle'} />}
         onAttach={() => attach([{ id: 'topbar', name: 'topbar.tsx' }])} onDictate={() => dictate(!dictating)} onModel={() => report(context.model)} onContext={() => report(context.branch)}
         phoneContext={<ComposerContext {...context} onCopy={report} renderSheet={sheet} onChangeContext={() => report(context.project)} />} ring={ring} /></div></Row>
       <Row label="States"><Board min={300}>
-        <State name="Typing" note="Enter sends, Shift Enter starts a new line"><Composer {...still} value={draft} onAttach={noop} /></State>
-        <State name="The TIM is working" note="Stop takes the place of Send"><Composer {...still} value="" working workingFor="2 min" onAttach={noop} /></State>
+        <State name="Empty" note="the round button starts a dictation"><Composer {...still} value="" project={context.project} branch="redesign/charter-v2" /></State>
+        <State name="Typing" note="Enter sends, Shift Enter starts a new line"><Composer {...still} value={draft} /></State>
+        <State name="The TIM is working" note="Stop takes the place of Send"><Composer {...still} value="" working /></State>
+        <State name="Working, a message written" note="it joins the queue, Stop stays beside"><Composer {...still} value={draft} working /></State>
+        <State name="Dictating"><Composer {...still} value="" dictating /></State>
         <State name="Error" note="the text stays, nothing is lost"><Composer {...still} value={draft} error="Message not sent: connection lost." /></State>
-        <State name="Unavailable" note="the reason is written"><Composer {...still} value="" onAttach={noop} disabledReason="Indigo is paused." /></State>
+        <State name="Unavailable" note="the reason is written"><Composer {...still} value="" disabledReason="Indigo is paused." /></State>
       </Board></Row>
+      <Row label="On a phone: the button of your TIMs sits under the thumb">
+        <Segment aria-label="Hand holding the phone" options={[{ value: 'left', label: 'Left hand' }, { value: 'right', label: 'Right hand' }]}
+          value={hand} onValueChange={value => holds(value === 'left' ? 'left' : 'right')} />
+        <Board min={320}>
+          <State name="At rest" note="one line until the field takes the focus"><PhoneBottom><Composer {...onPhone} value="" /></PhoneBottom></State>
+          <State name="Writing" note="send at the top right of the field"><PhoneBottom><Composer {...onPhone} value={draft} /></PhoneBottom></State>
+          <State name="Working" note="stop at the same place"><PhoneBottom><Composer {...onPhone} value="" working /></PhoneBottom></State>
+        </Board></Row>
     </>;
   },
   ComposerContext: ({ report }) => <Row label="On a phone: one chip at a time, the next one peeks"><Board min={320}>

@@ -18,6 +18,8 @@
     "copy": "복사",
     "delay": "{delay} 후 거부",
     "dictate": "받아쓰기",
+    "listening": "듣는 중…",
+    "stopDictation": "받아쓰기 중지",
     "done": "완료",
     "editTurn": "“{text}” 편집",
     "edit": "편집",
@@ -72,7 +74,6 @@
     "thinkingAs": "{name} 생각 중",
     "to": "받는 TIM",
     "toInform": "로 알림",
-    "workingAs": "{name} 작업 중",
     "writeTo": "받는 TIM 선택…"
   }
 }

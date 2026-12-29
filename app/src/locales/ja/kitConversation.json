@@ -18,6 +18,8 @@
     "copy": "コピー",
     "delay": "{delay} 後に拒否",
     "dictate": "音声入力",
+    "listening": "聞き取り中…",
+    "stopDictation": "音声入力を停止",
     "done": "完了",
     "editTurn": "「{text}」を編集",
     "edit": "編集",
@@ -72,7 +74,6 @@
     "thinkingAs": "{name} が考えています",
     "to": "宛先",
     "toInform": "で通知",
-    "workingAs": "{name} が作業中です",
     "writeTo": "宛先を選択…"
   }
 }

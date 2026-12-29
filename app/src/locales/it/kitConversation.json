@@ -18,6 +18,8 @@
     "copy": "Copia",
     "delay": "Rifiuto tra {delay}",
     "dictate": "Detta",
+    "listening": "In ascolto…",
+    "stopDictation": "Ferma la dettatura",
     "done": "Fatto",
     "editTurn": "Modifica “{text}”",
     "edit": "Modifica",
@@ -72,7 +74,6 @@
     "thinkingAs": "{name} sta pensando",
     "to": "A",
     "toInform": "per informare",
-    "workingAs": "{name} sta lavorando",
     "writeTo": "Scrivi a…"
   }
 }

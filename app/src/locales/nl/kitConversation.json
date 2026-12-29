@@ -18,6 +18,8 @@
     "copy": "Kopiëren",
     "delay": "Weigering over {delay}",
     "dictate": "Dicteren",
+    "listening": "Luisteren…",
+    "stopDictation": "Dictee stoppen",
     "done": "Klaar",
     "editTurn": "‘{text}’ bewerken",
     "edit": "Bewerken",
@@ -72,7 +74,6 @@
     "thinkingAs": "{name} denkt na",
     "to": "Aan",
     "toInform": "om te informeren",
-    "workingAs": "{name} is bezig",
     "writeTo": "Schrijven aan…"
   }
 }
