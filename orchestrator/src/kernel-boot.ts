@@ -366,7 +366,8 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
       // and triggers pause; back when it is active again (TODO #1378).
       onActivity: ({ activated, deactivated }) => {
         for (const { id, cause } of deactivated) {
-          try { suspendPluginWork(id, cause, killAgent); } catch (err) {
+          // Its work is on hold, not given up: its pilots take their returns again once it is back.
+          try { suspendPluginWork(id, cause, (missionId, origin) => killAgent(missionId, { ...origin, resumable: true })); } catch (err) {
             console.warn(`[plugins] ${id}: could not hold its work: ${(err as Error).message}`);
           }
           // Its accepted account links read as suspended now; the holders and the plugin hear it.

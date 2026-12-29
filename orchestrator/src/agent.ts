@@ -1462,11 +1462,16 @@ export type MemoryInjection = {
  *  so the view can never drift from what the agent actually receives. */
 const NO_MEMORY_INJECTION: MemoryInjection = Object.freeze({ globalDigest: '', rules: [], pitfalls: [], slug: null, role: null });
 
+/**
+ * `taskProject`: the project of the task the mission runs, for an agent without one (`projectForMission`).
+ * `attended`: a person takes part in the mission (`dbApi.missionAttended`). Without it, the attended-only rules stay out.
+ */
 export function collectMemoryInjection(
   agentName: string,
   cfg: AgentConfig,
   missionText = '',
   taskProject?: string | null,
+  attended = false,
 ): MemoryInjection {
   const empty: MemoryInjection = { globalDigest: '', rules: [], pitfalls: [], slug: null, role: null };
   // The module first, the setting second. This code reads `dbApi` directly: the
@@ -1509,12 +1514,12 @@ export function collectMemoryInjection(
     // exactly when it is needed — a "run the targeted tests" rule must
     // reach a mission that does not mention tests. Volume is bounded
     // (≤5 per project today).
-    const projectCore = slug ? dbApi.coreRulesForProject(slug) : [];
+    const projectCore = slug ? dbApi.coreRulesForProject(slug, { includeAttendedOnly: attended }) : [];
     const core = dbApi.searchRules(missionText, {
-      project: slug, agent: agentName, role, includeGlobal: true, tier: 'core', limit: CORE_CAP,
+      project: slug, agent: agentName, role, includeGlobal: true, includeAttendedOnly: attended, tier: 'core', limit: CORE_CAP,
     });
     const normal = dbApi.searchRules(missionText, {
-      project: slug, agent: agentName, role, includeGlobal: true, tier: 'normal', limit: normalN,
+      project: slug, agent: agentName, role, includeGlobal: true, includeAttendedOnly: attended, tier: 'normal', limit: normalN,
     });
     const seen = new Set<number>();
     const picked: MemoryRuleRow[] = [];
@@ -1911,6 +1916,8 @@ export type PromptLaunch = {
   delegated?: boolean;
   /** The project of the task the mission runs: an agent without a project gets that project's skills and memory. */
   taskProject?: string | null;
+  /** A person takes part in the mission: it gets the attended-only memory rules too. Absent is unattended. */
+  attended?: boolean;
 };
 
 /**
@@ -1959,7 +1966,8 @@ export function buildPromptSegments(
   // mode changed mid-mission reaches the preamble with the CLI's relaunch.
   const mode = resolvedPermissionModeFor(backend.name, cfg.permission_mode);
   const unguarded = runsUnguarded(mode);
-  const inj = readOnly ? NO_MEMORY_INJECTION : collectMemoryInjection(agentName, cfg, missionText, launch.taskProject);
+  const inj = readOnly ? NO_MEMORY_INJECTION
+    : collectMemoryInjection(agentName, cfg, missionText, launch.taskProject, launch.attended === true);
   const vault = readOnly ? '' : configuredVaultRoot();
   const memory = formatMemoryInjection(inj);
   const shownAs = readAgentDisplayName(cfg.display_name);
@@ -2118,6 +2126,9 @@ export type SpawnOptions = {
    *  what the spawn source implies (`originFromSpawnSource`); callers that
    *  know the real sender (wake digest) pass it explicitly. */
   origin?: UserEventOrigin | null;
+  /** The mission carries on a conversation a person had (`missions.user_engaged`).
+   *  Marked before the first launch, whose prompt depends on it. */
+  userEngaged?: boolean;
   /** Display-only sectioning of that first message (a slash expansion folds
    *  the inlined skill away). Carries no sender: the bubble stays the
    *  human's. */
@@ -2349,6 +2360,7 @@ export async function spawnAgent(
     opts.traceId ?? null,
     opts.workflow ?? null,
   );
+  if (opts.userEngaged) dbApi.markMissionUserEngaged(missionId);
   dbApi.setMissionBrowserProfile(missionId, browserProfile?.id ?? null);
   if (typeof opts.title === 'string' && opts.title.trim()) {
     dbApi.setMissionPresetTitle(missionId, opts.title.replace(/\s+/g, ' ').trim().slice(0, 200));
@@ -3220,6 +3232,7 @@ async function spawnTurn(args: {
     preamble: storedPreambleMode(missionRow?.preamble),
     delegated: !!missionRow && isDelegatedJob(missionRow),
     taskProject,
+    attended: dbApi.missionAttended(missionId),
   });
 
   // Resolve memory dir based on scope. Create it if needed.
@@ -4897,7 +4910,7 @@ async function switchModelAndSend(
   try {
     // Refused while nothing has moved, like a backend switch.
     const launch = missionLaunchBackend(missionId) ?? backend;
-    if (await backendStillDry(launch, { claimTrial: false }, model)) throw new BackendExhaustedError(launch);
+    if (await backendStillDry(launch, { claimTrial: false }, model)) throw new BackendExhaustedError(launch, model);
     const first = running.get(missionId);
     if (first && !first.backend.persistentProcess && !first.turnActive) await waitForOneShotExit(first);
     // The CLI may have opened a turn of its own during those waits.
@@ -5240,6 +5253,8 @@ export async function switchMissionBackend(
 export type KillOrigin = {
   /** Closing a process because its turn failed, not a deliberate stop by the user. */
   failed?: boolean;
+  /** Only the process goes: the conversation still takes the returns of the tasks it pilots. */
+  resumable?: boolean;
   /** The code path: `DELETE /api/missions/:id`, `kanban: task closed`… */
   source: string;
   /** Who asked, when a request did (`requestActor`). */
@@ -5260,6 +5275,38 @@ export function describeKillOrigin(origin: KillOrigin): string {
     origin.actor ? `actor ${logField(origin.actor)}` : null,
     origin.detail ? `(${logField(origin.detail)})` : null,
   ].filter(Boolean).join(' ');
+}
+
+/** Tasks named in the log line of a stop. The event lists them all. */
+const ORPHANED_TASKS_LOGGED = 10;
+
+/**
+ * Says which open tasks a stop leaves without a pilot, in the log and in the
+ * thread. They are left as they are: another mission can take them over. The
+ * event also tells `wake.ts` not to bring back a pilot stopped on purpose.
+ */
+function reportOrphanedTasks(missionId: string, origin: KillOrigin): void {
+  if (origin.resumable) return;
+  try {
+    // A second stop while the process exits says nothing new.
+    if (dbApi.orphanedTasksStop(missionId)) return;
+    const tasks = dbApi.listOpenTasksOwnedByMission(missionId);
+    if (tasks.length === 0) return;
+    const named = tasks.slice(0, ORPHANED_TASKS_LOGGED).map((t) => `${t.id.slice(0, 8)} ${t.status}`).join(', ');
+    const more = tasks.length > ORPHANED_TASKS_LOGGED ? `, and ${tasks.length - ORPHANED_TASKS_LOGGED} more` : '';
+    console.warn(`[orphaned-tasks] mission ${missionId.slice(0, 8)} stopped with ${tasks.length} open task(s) left without a pilot: ${named}${more}`);
+    const payload = {
+      type: 'orphaned_tasks',
+      mission_status: origin.failed ? 'failed' : 'terminated',
+      source: logField(origin.source),
+      tasks,
+    };
+    const row = dbApi.insertEvent(missionId, 'orphaned_tasks', payload);
+    bus.publish({ kind: 'event', missionId, type: 'orphaned_tasks', timestamp: row.timestamp, payload });
+  } catch (err) {
+    // The mission is already stopped: a note that fails must not make the stop fail.
+    console.warn(`[orphaned-tasks] mission ${missionId.slice(0, 8)}: could not report its open tasks: ${(err as Error).message}`);
+  }
 }
 
 /**
@@ -5292,6 +5339,7 @@ export function killAgent(missionId: string, origin: KillOrigin): 'killed' | 'cl
     bus.publish({ kind: 'mission_complete', missionId, status, exitCode, reason });
     notifyParentOnComplete(missionId, status);
     console.warn(`[kill] mission ${missionId.slice(0, 8)} (${m.agent_name}) had no process — row closed, ${describeKillOrigin(origin)}`);
+    reportOrphanedTasks(missionId, origin);
     return abortedCompaction ? 'killed' : 'closed';
   }
   console.warn(`[kill] mission ${missionId.slice(0, 8)} (${agent.agentName}) stopped, ${describeKillOrigin(origin)}`);
@@ -5303,6 +5351,7 @@ export function killAgent(missionId: string, origin: KillOrigin): 'killed' | 'cl
   // (`stopClosedTaskMission`), and the next message to it resumed a thread
   // whose rollout had just been deleted ("no rollout found", TIM-0111).
   agent.backend.dispose?.(missionId);
+  reportOrphanedTasks(missionId, origin);
   return 'killed';
 }
 
@@ -6251,8 +6300,9 @@ export async function reattachRemoteMissions(): Promise<Set<string>> {
 }
 
 /**
- * Boot sweep: fails every mission a previous daemon left `running`, except the
+ * Boot sweep: ends every mission a previous daemon left `running`, except the
  * remote ones this boot reattached (`keep`), and announces each end on the bus.
+ * A mission cut at work fails; one idle between two turns ends without a cause.
  *
  * A mission whose turn was still open also gets a persisted `turn_interrupted`
  * (reason `daemon_restarted`) BEFORE its end is announced (TIM-0119). The bus
@@ -6282,8 +6332,8 @@ export function sweepZombieMissions(keep: ReadonlySet<string> = new Set(), boote
       reason: 'daemon_restarted',
     });
   }
-  for (const { id, reason } of swept) {
-    bus.publish({ kind: 'mission_complete', missionId: id, status: 'failed', exitCode: -1, reason });
+  for (const { id, status, exitCode, reason } of swept) {
+    bus.publish({ kind: 'mission_complete', missionId: id, status, exitCode, reason });
   }
   return swept.map((s) => s.id);
 }
@@ -6328,7 +6378,7 @@ export function reapStaleMissions(processTable?: readonly ProcessEntry[], now = 
         ? liveDone && !live.switching && !live.terminationIntent
         : now - (dbApi.lastEventAt(m.id) ?? m.started_at) >= REAP_ORPHAN_GRACE_MS();
       if (canClose && workflowMissionDone(m, run)) {
-        killAgent(m.id, { source: 'workflow: work ended' });
+        killAgent(m.id, { source: 'workflow: work ended', resumable: true });
         idled++;
         continue;
       }

@@ -16,7 +16,7 @@ import { dictationEngines, subscribeDictationEngines, type RegisteredEngine } fr
 import { DictationSettingsPageProvider } from '@/lib/dictation/settings-page';
 import { choiceGone, choiceLabel, currentDictationRoute, routeEngineId, webSpeechOffered } from '@/lib/dictation/recognition';
 import { t } from '@/lib/i18n';
-import { pluginsSynced, subscribePluginSync } from '@/lib/plugin-host/loader';
+import { pluginsListed, subscribePluginSync } from '@/lib/plugin-host/loader';
 import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
 import { settingsSlotForGroup } from '@/lib/plugin-host/settings-slots';
 import { slotEntries } from '@/lib/plugin-host/slots';
@@ -42,7 +42,7 @@ export function DictationEnginesSettings({ navigation, overview }: {
     // A chosen engine whose plugin went away is reset here too, and said.
     const reconcile = () => {
       const choice = dictationChoice();
-      if (choiceGone(choice, pluginsSynced())) resetDictationChoice(choiceLabel(choice));
+      if (choiceGone(choice, pluginsListed())) resetDictationChoice(choiceLabel(choice));
       repaint();
     };
     const offEngines = subscribeDictationEngines(reconcile);

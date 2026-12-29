@@ -31,7 +31,7 @@ import {
   MAC_TRUST_SCRIPT, macCommand, runInput, type Exec, type InputAction, type InputPlatform, type PointerMotion, type SystemCommand,
 } from './computer-use-input.js';
 import {
-  CUA_SCREEN_LOCKED, cuaCapture, cuaCommandError, cuaEntry, cuaFindApp, cuaKey, cuaLaunchArgs, cuaLaunchedWindows, cuaMarkPixels, cuaPackagedAumid, cuaScroll,
+  CUA_SCREEN_LOCKED, cuaCapture, cuaCommandError, cuaEntry, cuaFindApp, cuaImageLimit, cuaKey, cuaLaunchArgs, cuaLaunchedWindows, cuaMarkPixels, cuaPackagedAumid, cuaScroll,
   frontCuaWindow, parseCuaApps, parseCuaWindows,
   type CuaAppEntry, type CuaAppInfo, type CuaPort, type CuaSessionPort, type CuaWindow,
 } from './computer-use-cua-engine.js';
@@ -1739,7 +1739,7 @@ export class ComputerUseService {
         const jpeg = small && this.deps.thumbnail(small, size.width);
         return jpeg?.length ? { ...answer, thumbData: jpeg.toString('base64') } : answer;
       }
-      const shot = await state.session.call('get_window_state', { pid: win.pid, window_id: win.windowId, include_accessibility_tree: false, max_dimension: THUMBNAIL_WIDTH }, ACTION_THUMB_TIMEOUT_MS);
+      const shot = await state.session.call('get_window_state', { pid: win.pid, window_id: win.windowId, include_accessibility_tree: false, ...cuaImageLimit(state.session.protocol, THUMBNAIL_WIDTH) }, ACTION_THUMB_TIMEOUT_MS);
       // A locked screen hides the window: no picture of it, and no error either.
       if (shot.data?.degraded_reason === CUA_SCREEN_LOCKED) return answer;
       const picture = cuaCapture(shot);
@@ -2029,7 +2029,7 @@ export class ComputerUseService {
             return this.changeSample(await this.deps.captureIsolated?.(CHANGE_THUMBNAIL, target.id) ?? null);
           }
           const shot = await state.session.call('get_window_state', {
-            pid: target.pid, window_id: target.windowId, include_accessibility_tree: false, max_dimension: CHANGE_THUMBNAIL.width,
+            pid: target.pid, window_id: target.windowId, include_accessibility_tree: false, ...cuaImageLimit(state.session.protocol, CHANGE_THUMBNAIL.width),
           }, ACTION_THUMB_TIMEOUT_MS);
           this.cuaLocked(shot.data);
           return this.changeSample(cuaCapture(shot)?.data ?? null);
@@ -2134,7 +2134,7 @@ export class ComputerUseService {
     const started = this.now();
     state.marks = null;
     const answer = await state.session.call('get_window_state', {
-      pid: win.pid, window_id: win.windowId, include_accessibility_tree: false, max_dimension: command.maxWidth,
+      pid: win.pid, window_id: win.windowId, include_accessibility_tree: false, ...cuaImageLimit(state.session.protocol, command.maxWidth),
     }, 30_000);
     this.cuaLocked(answer.data);
     const shot = cuaCapture(answer);
@@ -2242,9 +2242,10 @@ export class ComputerUseService {
     // so an explicit move first would play the animation twice.
     const aim = command.command === 'click' || command.command === 'double_click' ? null : aimed ?? cuaAim(command);
     if (aim && state.cursor && (command.command === 'move' || !state.lane.confirmation)) {
-      // Cua 0.73.7 on Windows draws directly at screen coordinates even with a window target.
-      // macOS and Linux map the capture pixels themselves. The gestures below always use pixels.
-      const point = this.deps.platform === 'win32' ? absolute(aim.x, aim.y) : aim;
+      // Before 0.86, Cua on Windows draws directly at screen coordinates even with a window target.
+      // Since then it maps the capture pixels itself, as macOS and Linux always did: converting them
+      // here as well would shift the cursor twice. The gestures below always use pixels.
+      const point = this.deps.platform === 'win32' && !state.session.protocol?.modernTools ? absolute(aim.x, aim.y) : aim;
       if (point) await state.cursor.moveTo({ pid: win.pid, windowId: win.windowId, ...point });
     }
     switch (command.command) {
@@ -2257,7 +2258,8 @@ export class ComputerUseService {
       }
       case 'double_click': {
         const x = aimed?.x ?? command.x ?? 0; const y = aimed?.y ?? command.y ?? 0;
-        await state.session.call('double_click', { ...at, x, y });
+        if (state.session.protocol?.modernTools) await state.session.call('click', { ...at, x, y, button: 'left', count: 2 });
+        else await state.session.call('double_click', { ...at, x, y });
         drawn = { kind: 'click', ...screen(x, y), button: 'left', count: 2 };
         break;
       }

@@ -10,7 +10,7 @@
  * Cua capture of that window. Accessibility element IDs come from Timon's OS readers.
  */
 import { ComputerCommandError } from './computer-use-protocol.js';
-import { CuaError, type CuaToolResult } from './computer-use-cua.js';
+import { CuaError, type CuaProtocol, type CuaToolResult } from './computer-use-cua.js';
 import type { A11yBounds } from './computer-use-a11y.js';
 import type { ScreenMark } from './computer-use-marks.js';
 import type { DrawnMark } from './computer-use-marks-draw.js';
@@ -19,8 +19,15 @@ import { parseKeys } from './computer-use-input.js';
 
 /** What the engine needs of a Cua session: `CuaSession` satisfies it, tests script it. */
 export interface CuaSessionPort {
+  /** The tool names of the installed driver; absent means the oldest supported ones. */
+  readonly protocol?: CuaProtocol;
   call(tool: string, args?: Record<string, unknown>, timeoutMs?: number): Promise<CuaToolResult>;
   end(): Promise<void>;
+}
+
+/** The `get_window_state` argument that caps the long edge of the picture, under the name this driver knows. */
+export function cuaImageLimit(protocol: CuaProtocol | undefined, pixels: number): Record<string, number> {
+  return protocol?.maxImageDimension ? { max_image_dimension: pixels } : { max_dimension: pixels };
 }
 
 /** What the service needs of the Cua client: `CuaClient` satisfies it. */

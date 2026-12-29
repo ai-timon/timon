@@ -26,6 +26,7 @@ import { DeveloperModeSettings } from '@/components/settings/developer-mode-sett
 import { ComputerTimonAccessSettings } from '@/components/settings/computer-timon-access-settings';
 import { MissionIsolationSettings } from '@/components/settings/mission-isolation-settings';
 import { LanguageSettings } from '@/components/settings/language-settings';
+import { CallSphereStyleSettings } from '@/components/call/sphere-style-settings';
 import { VoiceDictationSettings } from '@/components/voice-dictation-settings';
 import { DictationEnginesSettings } from '@/components/dictation/dictation-engines-settings';
 import { SecretsClient } from '@/plugins-client/secrets-vault/secrets-page';
@@ -614,6 +615,7 @@ function TabContent({
             overview={(controls) => (
               <div className="space-y-6">
                 {grafts}
+                <CallSphereStyleSettings />
                 <section className="max-w-2xl space-y-2" aria-labelledby="dictation-title">
                   <h3 id="dictation-title" className="text-[13px] font-semibold tracking-[-0.01em]">{t('voiceSettings.title')}</h3>
                   <div className="flex flex-col gap-4 rounded-xl bg-panel p-4">

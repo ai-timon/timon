@@ -79,7 +79,7 @@ function agentPath(value: unknown, key: string, where: string): string | null {
   if (typeof value !== 'string') refuse(where, 'not a path');
   // Archive names reach the adapter NFC-normalised; the manifest's may not be.
   const path = value.normalize('NFC').replace(/\/+$/, '');
-  if (!path.startsWith(`agents/${key.normalize('NFC')}/`) || !isSafeRelativePath(path)) refuse(where, 'path outside its agent folder');
+  if (!path.startsWith(`agents/${key.normalize('NFC')}/`) || !isSafeRelativePath(path)) refuse(where, 'path outside its agent folder'); // portability: path inside the archive, always written with /
   return path;
 }
 
@@ -258,7 +258,7 @@ function decodeSkill(tree: AdapterTree, path: string, owner: string, warnings: s
     warnings.push(`${owner}: skill "${clip(folder, 100)}" has no usable name, not imported.`);
     return null;
   }
-  const prefix = `${path}/`;
+  const prefix = `${path}/`; // portability: prefix of the archive's own paths, always written with /
   const inside = [...tree.files.keys()].filter((p) => p.startsWith(prefix)).map((p) => p.slice(prefix.length));
   const main = inside.find((p) => p.toLowerCase() === 'skill.md');
   if (main === undefined) {

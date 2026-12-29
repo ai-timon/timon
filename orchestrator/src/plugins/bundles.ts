@@ -44,7 +44,7 @@ import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import type { Request, Response, Router } from 'express';
 import express from 'express';
 import { viewerFromRequest } from '../users/identity.js';
-import { releasePackageOpens, thirdPartyAssetVisible } from '../users/surfaces.js';
+import { releaseHalfOpens, thirdPartyAssetVisible } from '../users/surfaces.js';
 import { apiError } from '../api-error.js';
 import { BRAND } from '../brand.js';
 
@@ -224,7 +224,7 @@ function admittedBundle(req: Request, res: Response, registry: BundleRegistry | 
     return null;
   }
   const viewer = viewerFromRequest(req);
-  if (!thirdPartyAssetVisible(viewer, id, getKinds(req, id)) && !releasePackageOpens(viewer, { id, shipped: registry.get(id)?.builtin === true })) {
+  if (!thirdPartyAssetVisible(viewer, id, getKinds(req, id)) && !releaseHalfOpens(viewer, { id, shipped: registry.get(id)?.builtin === true })) {
     res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
     return null;
   }

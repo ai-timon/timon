@@ -134,11 +134,21 @@ function xdotoolKey(key: string): string {
 
 // ── macOS: JXA + CGEvent ───────────────────────────────────────────────────
 
+/** Between the move, the press and the release of a click: posted back to back, they can be missed. */
+const MAC_PRESS_MS = 20;
+/**
+ * CGEventPost only queues the event, and what the window server has not taken when the posting process
+ * exits is dropped: a click then answered "ok" without ever reaching its window. The script waits this
+ * long after the last event it posted. Short next to the start of `osascript` itself.
+ */
+const MAC_SETTLE_MS = 100;
+
 /** Fixed text. The steps arrive as JSON in argv[0]; nothing of them is ever evaluated. */
 export const MAC_INPUT_SCRIPT = `
 ObjC.import('CoreGraphics');
 ObjC.import('Foundation');
-function post(event) { $.CGEventPost($.kCGHIDEventTap, event); }
+let posted = false;
+function post(event) { $.CGEventPost($.kCGHIDEventTap, event); posted = true; }
 function pause(ms) { $.NSThread.sleepForTimeInterval(ms / 1000); }
 const MOUSE = {
   left: { down: $.kCGEventLeftMouseDown, up: $.kCGEventLeftMouseUp, drag: $.kCGEventLeftMouseDragged, button: $.kCGMouseButtonLeft },
@@ -170,6 +180,7 @@ function run(argv) {
     else if (step.t === 'chord') events.keystroke(step.s, { using: step.using });
     else if (step.t === 'sleep') pause(step.ms);
   }
+  if (posted) pause(${MAC_SETTLE_MS});
   return 'ok';
 }
 `.trim();
@@ -214,9 +225,9 @@ function macActionSteps(action: InputAction): MacStep[] {
   switch (action.kind) {
     case 'move': return [{ t: 'move', x: action.x, y: action.y }];
     case 'click': {
-      const steps: MacStep[] = [{ t: 'move', x: action.x, y: action.y }];
+      const steps: MacStep[] = [{ t: 'move', x: action.x, y: action.y }, { t: 'sleep', ms: MAC_PRESS_MS }];
       for (let n = 1; n <= action.count; n++) {
-        steps.push({ t: 'down', b: action.button, n }, { t: 'up', b: action.button, n });
+        steps.push({ t: 'down', b: action.button, n }, { t: 'sleep', ms: MAC_PRESS_MS }, { t: 'up', b: action.button, n });
         if (n < action.count) steps.push({ t: 'sleep', ms: 40 });
       }
       return steps;

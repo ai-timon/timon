@@ -11,6 +11,7 @@
  * `node --test --import tsx src/backends/model-discovery.test.ts` (or `npm test`).
  */
 
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 

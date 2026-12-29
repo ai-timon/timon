@@ -3,8 +3,9 @@
  *
  * - The cursor: an overlay owned by the Cua session, named after the agent, that glides with a
  *   natural motion. It replaces the macOS "free pointer" drawing of Timon's own overlay. It never
- *   moves the person's real mouse: aiming goes through `move_cursor` in `window` scope, which only
- *   moves the overlay. Nothing here ever uses the `desktop` scope or the foreground delivery mode.
+ *   moves the person's real mouse: aiming goes through `move_cursor` (a buttonless `click` on Cua
+ *   Driver 0.86, `hover` since 0.87) on a window, which only moves the overlay. Nothing here ever
+ *   uses the `desktop` scope or the foreground delivery mode.
  * - The virtual display: an extra screen created for the session (`agent_display`), where windows
  *   are moved (`set_window_frame`) so the agent works off the person's screen. It is removed when
  *   the work ends, and Cua removes it too when the session ends or the daemon exits.
@@ -12,13 +13,13 @@
  * Everything here is cosmetic or reversible: a failure to draw the cursor never fails an action.
  * Nothing imports Electron; it runs on a {@link CuaSession}.
  */
-import { CuaError, type CuaSession, type CuaToolResult } from './computer-use-cua.js';
+import { CuaError, type CuaProtocol, type CuaSession, type CuaToolResult } from './computer-use-cua.js';
 import { POINTER_SETTINGS_FILE } from './computer-use-pointer.js';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** The subset of a Cua session these helpers need; a fake in the tests. */
-export type CuaCaller = Pick<CuaSession, 'call'> & { label?: string };
+export type CuaCaller = Pick<CuaSession, 'call'> & { label?: string; readonly protocol?: CuaProtocol };
 
 // ── Settings ────────────────────────────────────────────────────────────────
 
@@ -172,7 +173,10 @@ export function parseCursorSettingsPatch(args: Record<string, unknown>): { patch
 
 // ── The cursor ──────────────────────────────────────────────────────────────
 
-/** A window target for move_cursor. Windows takes screen coordinates, macOS and Linux take capture pixels. */
+/**
+ * A point of a window to glide to, in capture pixels. `move_cursor` on Windows (before Cua Driver 0.86) is the
+ * exception: it takes screen coordinates.
+ */
 export interface WindowAim { pid: number; windowId: number; x: number; y: number }
 
 export class AgentCursor {
@@ -187,13 +191,19 @@ export class AgentCursor {
    * builds from the agent's name alone, numbered only when another live session uses it (see
    * `cuaSessionLabel` and `CuaClient.session`). Returns false, without throwing, when the
    * settings turn it off or the driver refuses: a missing cursor must not stop the work.
+   * Since Cua Driver 0.86 one tool does it all, and the driver's own motion is kept: 0.87 has no
+   * motion setting left and refuses the field.
    */
   async start(): Promise<boolean> {
     if (!this.settings.enabled) return false;
     try {
-      await this.session.call('set_agent_cursor_enabled', { enabled: true });
-      await this.session.call('set_agent_cursor_badge', { show_session_label: true });
-      await this.session.call('set_agent_cursor_motion', cursorMotionArgs(this.settings));
+      if (this.session.protocol?.modernTools) {
+        await this.session.call('set_agent_cursor', { enabled: true, badge: { show_session_label: true } });
+      } else {
+        await this.session.call('set_agent_cursor_enabled', { enabled: true });
+        await this.session.call('set_agent_cursor_badge', { show_session_label: true });
+        await this.session.call('set_agent_cursor_motion', cursorMotionArgs(this.settings));
+      }
       this.shown = true;
     } catch {
       this.shown = false;
@@ -210,12 +220,13 @@ export class AgentCursor {
    */
   async moveTo(aim: WindowAim): Promise<void> {
     if (!this.shown) return;
+    const { protocol } = this.session;
+    const to = { target: { kind: 'window', pid: aim.pid, window_id: aim.windowId }, x: aim.x, y: aim.y };
     try {
-      await this.session.call('move_cursor', {
-        target: { kind: 'window', pid: aim.pid, window_id: aim.windowId },
-        x: aim.x,
-        y: aim.y,
-      });
+      if (protocol?.hoverTool) await this.session.call('hover', to);
+      // Never without `button: 'none'`: it is what makes this click a move.
+      else if (protocol?.modernTools) await this.session.call('click', { ...to, button: 'none' });
+      else await this.session.call('move_cursor', to);
     } catch { /* cosmetic */ }
   }
 
@@ -223,7 +234,8 @@ export class AgentCursor {
   async stop(): Promise<void> {
     if (!this.shown) return;
     this.shown = false;
-    try { await this.session.call('set_agent_cursor_enabled', { enabled: false }); } catch { /* the session is gone */ }
+    const tool = this.session.protocol?.modernTools ? 'set_agent_cursor' : 'set_agent_cursor_enabled';
+    try { await this.session.call(tool, { enabled: false }); } catch { /* the session is gone */ }
   }
 }
 

@@ -302,6 +302,8 @@ In **Settings → Computer use**, under **Agent cursor**, you can:
 
 Changes apply from the agent's next session. They are saved in `computer-pointer.json`, next to the settings above.
 
+With Cua Driver 0.86 or newer, the cursor moves the driver's own way: the movement and pace settings have no effect there.
+
 ## Several agents at once
 
 Several agents can use the computer at the same time, each with its own cursor labelled with its name, its own captures and its own element numbers.

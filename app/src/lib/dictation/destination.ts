@@ -3,6 +3,8 @@ import { hostMatches, egressDestination, egressFingerprint } from '../audio/dest
 export { egressDestination, egressFingerprint } from '../audio/destination';
 
 import { t } from '@/lib/i18n';
+import { slotEntries } from '@/lib/plugin-host/slots';
+import { DICTATION_ENGINE_SLOT } from './contract';
 import { readDictationDecl, type DictationDecl, type DictationEgress } from './declaration';
 
 export { readDictationDecl, type DictationDecl, type DictationEgress, type DictationEngineDecl } from './declaration';
@@ -32,6 +34,9 @@ export type VoiceDestination =
   | { kind: 'undeclared' };
 
 const PRODUCT_SCOPE = '@timon/';
+
+/** The package that carries the desktop's own engine (`plugins/local-dictation`). */
+export const LOCAL_DICTATION_PLUGIN = 'local-dictation';
 
 type Declared = { label: string | null; decl: DictationDecl };
 
@@ -115,14 +120,24 @@ export function dictationPluginLabel(pluginId: string): string {
   return declared.get(pluginId)?.label ?? pluginId;
 }
 
+/**
+ * Whether the engine `pluginId` registered is the product's own: a bundled half
+ * (`@timon/…`, an id no manifest can take), or the desktop's engine in its
+ * package. That package has an id anyone can write in a manifest, so the id
+ * proves nothing: what counts is the mark the loader put on the registration
+ * (`official`), from this computer's daemon, which gives it only to a package
+ * shipped with Timon or signed by it. A plugin that takes the id is a third
+ * party's like any other: its destination is its manifest's, and it is asked for.
+ */
 export function isProductEngine(pluginId: string): boolean {
-  return pluginId.startsWith(PRODUCT_SCOPE);
+  if (pluginId.startsWith(PRODUCT_SCOPE)) return true;
+  return pluginId === LOCAL_DICTATION_PLUGIN
+    && slotEntries(DICTATION_ENGINE_SLOT).some((entry) => entry.pluginId === pluginId && entry.official === true);
 }
 
 /**
  * Where the voice of `engineId`, registered by `pluginId`, goes. A product
- * engine (`@timon/…`, an id no third-party manifest can take) is the
- * desktop's; any other engine is what its plugin's manifest declares for
+ * engine (`isProductEngine`) is the desktop's; any other engine is what its plugin's manifest declares for
  * that id, or `undeclared`.
  */
 export function engineDestination(pluginId: string, engineId: string): VoiceDestination {
