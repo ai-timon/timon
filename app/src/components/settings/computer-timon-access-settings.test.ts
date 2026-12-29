@@ -112,7 +112,7 @@ test('a refused change leaves the level as it was, and an account without the ri
     });
   await withPane(() => json(403, { error: 'forbidden' }), async ({ text }) => {
     assert.match(text(), /Only the superadmin/);
-    assert.equal(document.querySelector('[role="combobox"]'), null);
+    assert.ok(!document.querySelector('[role="combobox"]'));
   });
   // A daemon that answers something else is not read as "off".
   await withPane(() => json(200, { ok: true, level: 'everything' }), async ({ text }) => {
