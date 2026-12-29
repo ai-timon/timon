@@ -4,7 +4,7 @@
  * What can be decided without Electron lives in `computer-use-service.ts`; this file only wires it.
  */
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { BrowserWindow, app, desktopCapturer, globalShortcut, nativeImage, screen, shell, systemPreferences } from 'electron';
 import { ComputerUseService } from './computer-use-service.js';
 import { captureIsolatedWindow } from './computer-use-capture.js';
@@ -18,6 +18,7 @@ import { readPointerSettings } from './computer-use-pointer.js';
 import { readAgentCursorSettings, writeAgentCursorSettings } from './computer-use-cua-cursor.js';
 import { GhostPointer } from './computer-use-overlay.js';
 import { minimizeOwnWindows } from './computer-use-timon-windows.js';
+import { timonPage, type ShownPage } from './computer-use-timon-electron.js';
 import { loadDesktopConfig, originOf } from './config.js';
 import { CHANGE_THUMBNAIL, changeThumbnail } from './computer-use-wait-for.js';
 
@@ -170,6 +171,8 @@ export interface ComputerUseOptions {
    * reads (environment, configuration) can lift the guard.
    */
   ownPids?: () => readonly number[];
+  /** The interface pages on screen, read at each action. Absent: "protected access" finds no page and refuses. */
+  timonPages?: () => readonly ShownPage[];
 }
 
 /** This app's own processes: the browser process owns the top-level windows; the helpers are listed too. */
@@ -209,6 +212,11 @@ export async function startComputerUse(home: string, t: ShellText, restart?: () 
     // The windows this app draws, told by the process that owns them: their title can name a machine
     // or anything else.
     ownPids: options.ownPids ?? appPids,
+    timon: {
+      // Every spelling the lists of allowed applications know Timon by, whatever the system would report.
+      identity: { name: 'Timon', bundle: readOwnBundleId() ?? 'com.timon.desktop', exe: basename(process.execPath, '.exe') },
+      pages: () => (options.timonPages?.() ?? []).flatMap((shown) => timonPage(shown) ?? []),
+    },
     // This app's windows go to the taskbar or the Dock; the bar with Stop and the pointer's sheet stay.
     minimizeTimon: () => minimizeOwnWindows(BrowserWindow.getAllWindows()),
     capture: (size, region) => ghost.withoutGhost(() => capturePrimary(size, region)),
@@ -246,7 +254,7 @@ export async function startComputerUse(home: string, t: ShellText, restart?: () 
   // A person can always stop, even when the agent has focus on another window.
   const registered = globalShortcut.register(COMPUTER_STOP_SHORTCUT, () => service.stop());
   if (!registered) console.warn('[computer-use] The global stop shortcut is taken by another application; the indicator button still stops.');
-  const provider = await startComputerServer(home, (actor, command, allowedApps, mode, everything, agent) => service.handle(actor, command, allowedApps, mode, everything, agent));
+  const provider = await startComputerServer(home, (actor, command, allowedApps, mode, everything, agent, timonAccess) => service.handle(actor, command, allowedApps, mode, everything, agent, timonAccess));
   return {
     service,
     close: async () => {

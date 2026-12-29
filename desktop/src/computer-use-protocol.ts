@@ -215,6 +215,19 @@ export function parseComputerMode(value: unknown): ComputerUseMode {
   throw new ComputerCommandError('"mode" must be "foreground", "virtual" or "background".');
 }
 
+/**
+ * What an agent may do in Timon's own windows, the setting of the daemon that drives this computer: nothing (`off`),
+ * the regions the interface declares (`protected`), or everything (`full`), its own requests included.
+ */
+export type TimonAccess = 'off' | 'protected' | 'full';
+
+/** As the daemon sends it with each agent command. Absent (an older daemon) is off; anything unknown is refused. */
+export function parseTimonAccess(value: unknown): TimonAccess {
+  if (value === undefined || value === null) return 'off';
+  if (value === 'off' || value === 'protected' || value === 'full') return value;
+  throw new ComputerCommandError('"timonAccess" must be "off", "protected" or "full".');
+}
+
 export function parseComputerActor(value: unknown): ComputerActor {
   if (value === 'agent' || value === 'human') return value;
   throw new ComputerCommandError('"actor" must be "agent" or "human".');

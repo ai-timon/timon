@@ -2135,6 +2135,12 @@ async function main(): Promise<void> {
       const options = relaunchOptions(process.platform, process.env, process.argv);
       if (options.execPath) queueAppImageRelaunch(options.execPath, options.args, desktopHome); else app.relaunch(options);
       app.quit();
+    }, {
+      timonPages: () => liveWindows().flatMap((record) => {
+        const page = record.pages.active;
+        // A page still waiting for the interface shows the shell's own document: its origin tells it apart.
+        return page ? [{ window: record.window, view: page.view.view, origin: record.origin, otherMachine: page.machineId !== null && page.machineId !== LOCAL_MACHINE_ID }] : [];
+      }),
     })).close;
   } catch (error) {
     console.error('[computer-use] The computer-native service did not start.', error);

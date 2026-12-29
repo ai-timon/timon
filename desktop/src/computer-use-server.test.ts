@@ -11,7 +11,9 @@ test('provider publishes a private descriptor, authenticates, validates, and cle
   const seen: unknown[] = [];
   const modes: string[] = [];
   const scopes: unknown[] = [];
-  const provider = await startComputerServer(home, async (actor, command, allowedApps, mode, everything) => {
+  const levels: string[] = [];
+  const provider = await startComputerServer(home, async (actor, command, allowedApps, mode, everything, _agent, timonAccess) => {
+    levels.push(timonAccess);
     modes.push(mode);
     scopes.push(everything);
     seen.push(allowedApps.length ? [actor, command, allowedApps] : [actor, command]);
@@ -45,6 +47,10 @@ test('provider publishes a private descriptor, authenticates, validates, and cle
     await post({ command: 'a11y_tree', actor: 'agent', mode: 'background', allApps: true, excludedApps: ['KeePassXC'] });
     assert.deepEqual(scopes.at(-1), { mode: 'background', excluded: ['KeePassXC'] }, 'the scope takes the agent\'s default mode');
     assert.equal((await post({ command: 'a11y_tree', actor: 'agent', allApps: true })).status, 400, 'on without its exclusions is refused');
+    assert.equal(levels.at(-1), 'off', 'no level sent (an older daemon) = Timon stays closed');
+    await post({ command: 'screenshot', actor: 'agent', timonAccess: 'protected' });
+    assert.equal(levels.at(-1), 'protected');
+    assert.equal((await post({ command: 'screenshot', actor: 'agent', timonAccess: 'everything' })).status, 400);
     assert.equal((await post({ command: 'click', args: { x: 1 }, actor: 'agent' })).status, 400);
     assert.equal((await post({ command: 'click', args: { x: 1, y: 1 } })).status, 400);
     assert.equal((await post({ command: 'nope', actor: 'agent' })).status, 404);
