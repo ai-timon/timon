@@ -6,7 +6,7 @@ function useTimon(api) {
 
 // src/vault-disc.ts
 import { lstatSync, existsSync, readFileSync, readdirSync, statSync, watch } from "node:fs";
-import { basename, join, sep } from "node:path";
+import { basename, join, relative } from "node:path";
 
 // src/vault-disc-dates.ts
 var ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -64,7 +64,7 @@ var TYPE_ALIAS = {
 var SKIP_DIRS = /* @__PURE__ */ new Set(["node_modules"]);
 var SKIP_FILES = /* @__PURE__ */ new Set(["claude.md", "readme.md", "license.md"]);
 var WIKILINK = /!?\[\[([^\[\]|#^]+)(?:[#^][^\[\]|]*)?(?:\|[^\[\]]*)?\]\]/g;
-var MDLINK = /\[[^\]]*\]\(([^)\s]+\.md)(?:\s[^)]*)?\)/g;
+var MDLINK = /\[[^\]]*\]\(([^)\s]+\.md)(?:\s[^)]*)?\)/gi;
 function emptyDisc() {
   return {
     vault: "vault",
@@ -277,8 +277,7 @@ function flattenFmList(v) {
   return arr.flatMap((t) => String(t).split(/[,\s]+/)).map((t) => t.replace(/^#/, "").trim()).filter(Boolean);
 }
 function relativePosix(root, abs) {
-  const rel = abs.startsWith(root + sep) ? abs.slice(root.length + 1) : abs;
-  return rel.split("\\").join("/");
+  return relative(root, abs).split("\\").join("/");
 }
 function buildDisc(vault) {
   const root = vault.root;
@@ -304,7 +303,7 @@ function buildDisc(vault) {
       continue;
     }
     const { fm, body } = parseFrontmatter(raw);
-    const name = basename(abs, ".md");
+    const name = basename(abs).replace(/\.md$/i, "");
     const dated = resolveCreated(fm, name, st.ctimeMs, st.mtimeMs);
     dates[dated.source]++;
     const tags = [...flattenFmList(fm.tags), ...flattenFmList(fm.tag)].filter(
@@ -325,7 +324,7 @@ function buildDisc(vault) {
       links: mineLinks(body, fm)
     };
     const idx = notes.push(note) - 1;
-    const keys = [name, note.id, note.id.replace(/\.md$/, ""), ...flattenFmList(fm.aliases), ...flattenFmList(fm.alias)];
+    const keys = [name, note.id, note.id.replace(/\.md$/i, ""), ...flattenFmList(fm.aliases), ...flattenFmList(fm.alias)];
     for (const k of keys) {
       const kk = String(k).toLowerCase().trim();
       if (kk && !byKey.has(kk)) byKey.set(kk, idx);
@@ -417,10 +416,21 @@ function invalidateCache(st) {
 function initWatcher(root, st) {
   if (st.watchInitialized) return;
   try {
-    st.watcher = watch(root, { recursive: true }, () => {
+    const watcher = watch(root, { recursive: true }, () => {
       invalidateCache(st);
     });
-    st.watcher.unref();
+    watcher.on("error", () => {
+      if (st.watcher !== watcher) return;
+      st.watcher = null;
+      st.watchInitialized = false;
+      st.cached = null;
+      try {
+        watcher.close();
+      } catch {
+      }
+    });
+    st.watcher = watcher;
+    watcher.unref();
     st.watchInitialized = true;
   } catch {
   }
@@ -485,7 +495,7 @@ function getVaultDisc(vaultId) {
 
 // src/vault-graph.ts
 import { realpathSync, readFileSync as readFileSync2, readdirSync as readdirSync2, statSync as statSync2, watch as watch2 } from "node:fs";
-import { basename as basename2, dirname, join as join2, resolve, sep as sep2 } from "node:path";
+import { basename as basename2, dirname, join as join2, resolve, sep } from "node:path";
 var states2 = /* @__PURE__ */ new Map();
 function stateFor2(root) {
   let st = states2.get(root);
@@ -586,7 +596,7 @@ function buildGraph(vault) {
     const { data } = parseFrontMatter(content);
     const id = relPath.replace(/\.md$/, "");
     const title = data["title"] ?? basename2(relPath, ".md");
-    const segments = relPath.split(sep2);
+    const segments = relPath.split(sep);
     const folder = segments.length > 1 ? segments[0] ?? "" : "";
     const tags = data["tags"] ? parseTags(data["tags"]) : [];
     contents.set(id, content);
@@ -682,7 +692,7 @@ function getVaultNote(id, vaultId) {
     return null;
   }
   const { data } = parseFrontMatter(content);
-  const segments = relId.split(sep2);
+  const segments = relId.split(sep);
   return {
     id,
     title: data["title"] ?? basename2(relId),
