@@ -42,6 +42,19 @@ export async function sendMessage(token: string, chatId: number, text: string, p
 function chunkBy(s: string, n: number): string[] {
   if (s.length <= n) return [s];
   const out: string[] = [];
-  for (let i = 0; i < s.length; i += n) out.push(s.slice(i, i + n));
+  for (let i = 0; i < s.length;) {
+    let end = Math.min(i + n, s.length);
+    // Telegram refuses or garbles half an emoji: a pair on the boundary moves whole to the
+    // next chunk, or stays whole in this one when it is all the chunk holds, so `i` always advances.
+    if (splitsSurrogatePair(s, end)) end += end - 1 > i ? -1 : 1;
+    out.push(s.slice(i, end));
+    i = end;
+  }
   return out;
+}
+
+function splitsSurrogatePair(s: string, at: number): boolean {
+  if (at >= s.length) return false;
+  const before = s.charCodeAt(at - 1), after = s.charCodeAt(at);
+  return before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
 }
