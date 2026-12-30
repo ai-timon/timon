@@ -35,7 +35,7 @@ export function DelegationsBar({
       <div
         className={cn(
           composerTrayClass(),
-          'flex min-w-0 items-center gap-2 px-3 py-1 text-[11px] text-muted-foreground',
+          'flex min-w-0 items-center gap-2 px-3 py-1.5 text-[11px] text-muted-foreground',
         )}
       >
         <span
@@ -46,7 +46,7 @@ export function DelegationsBar({
           aria-hidden="true"
         />
         <span className="flex-none">{t('delegations.inline', { count: delegations.length })}</span>
-        <span className="min-w-0 flex-1 truncate text-[10.5px] text-muted-foreground/70">
+        <span className="min-w-0 flex-1 truncate text-[10.5px] text-muted-foreground/80">
           {agents.join(', ')}
         </span>
       </div>

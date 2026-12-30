@@ -113,7 +113,7 @@ function stopClosedTaskMission(getTask: ScopedTaskReader, missionId: string, tas
     // The closing caller may have lost access to the project during the turn.
     const status = getTask(taskId)?.status;
     if (status !== 'DONE' && status !== 'BLOCKED') return;
-    killAgent(missionId, { source: 'kanban: task closed', detail });
+    killAgent(missionId, { source: 'kanban: task closed', detail, resumable: true });
   };
   const armGrace = (): void => {
     clearTimeout(grace);

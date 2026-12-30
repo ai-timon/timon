@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { TopBar } from '@/components/topbar';
 import { WidgetZone } from '@/components/widget-host/widget-zone';
+import { CockpitBoardProvider, useCockpitBoard } from '@/components/cockpit/use-cockpit-board';
 import { IslandWorkspace } from '@/components/islands/island-workspace';
 import { Slot, SlotKeyed, SlotRegion } from './render';
 import type { SlotChildren } from './slots';
@@ -98,6 +99,9 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   // the user's own servers (the official connectors of the `mcp-apps` package).
   // Declared at boot for the same reason: the space opens much later.
   'mcp.featured': 'list',
+  // Sections at the very top of the Discover page of the same space, above the
+  // catalogue (client API 42).
+  'mcp.lead': 'list',
   // The built-in browser's chrome (`components/browser-chrome.tsx`): controls
   // in its address bar, drawers it opens over the page, and layers over the
   // page's picture. Declared at boot for the same reason: a client half
@@ -145,6 +149,8 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   'voice.engine': 'keyed',
   'speech.engine': 'keyed',
   'call.bubble': 'single',
+  // Looks of the call sphere (client API 43), keyed `<pluginId>:<key>` by the registry.
+  'call.sphere.style': 'keyed',
 };
 
 /**
@@ -193,20 +199,28 @@ export function OverlayLayer(): React.ReactElement | null {
 }
 
 export function AppFrame(): React.ReactElement {
+  // On the cockpit the cards are the islands, the right sidebar's included:
+  // one grid, where that sidebar was a column nothing could resize.
+  const cockpit = useCockpitBoard();
   return (
     // WidgetHost lives on the root layout: Agents/Multichat/Chat render
     // TopBar → VerticalNav → WidgetZone without this frame, and a second
     // host here would split the drag context. A third-party `root` that
     // wants its own host still can; this frame just consumes the nearest.
-    <div className="relative z-[1] flex h-dvh flex-col">
+    <CockpitBoardProvider value={cockpit?.value ?? null}>
+    {/* The visible viewport, not `dvh`: the cockpit holds a chat, whose
+        composer must stay above an iPhone's keyboard (`viewport-height.ts`). */}
+    <div className="relative top-[var(--timon-vvt,0px)] z-[1] flex h-[var(--timon-vvh,100dvh)] flex-col">
       {/* The global banners moved INTO the TopBar: they belong at the very
           top of the page, and their height has to count in
           `--timon-topbar-h`. */}
       <TopBar />
       {/* The right gutter follows the browser side panel: it is `fixed`, so
           the content has to shift — same opt-in contract as `--timon-nav-w`
-          on the left. */}
-      <main className="timon-island-backdrop flex min-h-0 flex-1 gap-[var(--timon-island-gap)] overflow-hidden pb-[var(--timon-island-gap)] pl-[var(--timon-nav-w)] pr-[var(--timon-island-gap)]">
+          on the left. None on a phone, which has no rail on the left either:
+          a chat's composer keeps the place it has on the chat page
+          (`page-island-host.tsx`). */}
+      <main className="timon-island-backdrop flex min-h-0 flex-1 gap-[var(--timon-island-gap)] overflow-hidden pb-[var(--timon-island-gap)] pl-[var(--timon-nav-w)] md:pr-[var(--timon-island-gap)]">
         {/* The page keeps the column it has always had; the right widget
             rail is a flex sibling, so it steals width from the page only
             once a widget is placed there. The island workspace is that
@@ -216,13 +230,14 @@ export function AppFrame(): React.ReactElement {
           // `relative`: a clear island (glass, widgets scope) lays its copy of the wallpaper inside.
           className="timon-island relative flex min-h-0 flex-1 flex-col"
           route={<SlotKeyed name="page" entryKey={NEXT_ROUTER_KEY} />}
+          board={cockpit?.board ?? null}
         />
         {/* Chrome, like the nav rail: a compact zone, where the bell and the
             quota rings show as icons. Content zones (cockpit, chat columns)
             keep the cards. Its colour is the island's fill, not a `bg-*`
             utility: with the glass on, it follows the glass scope (a plate
             over the chrome's frost, or clear) like the other islands. */}
-        <WidgetZone
+        {!cockpit && <WidgetZone
           zone="sidebar.right.widget"
           slot="sidebar.right.widget"
           compact
@@ -230,8 +245,9 @@ export function AppFrame(): React.ReactElement {
           label={t('layout.rightWidgets')}
           className="timon-island flex w-72 shrink-0 flex-col gap-3 overflow-y-auto p-3 [--timon-island-fill:hsl(var(--surface-1))]"
           emptyClassName="w-56 border-dashed bg-transparent"
-        />
+        />}
       </main>
     </div>
+    </CockpitBoardProvider>
   );
 }

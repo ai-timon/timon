@@ -72,6 +72,24 @@
        (`pr-[var(--timon-browser-w)]`) never end up with a missing value at
        the first paint. */
     --timon-browser-w: 0px;
+    /* Fills of the stack on the composer (`.composer-stack`, below), opaque.
+       A theme may name them (`--tray-tab`, `--tray-1`, `--tray-2`). Otherwise
+       the tab is the page's own colour with only its lightness moved: `none`
+       takes the page's hue and saturation, where a white or black veil would
+       grey it. The floors then go back towards the page. */
+    --tray-far: 100%;
+    --tray-shift: 14.5%;
+    --timon-tray-tab: var(--tray-tab, color-mix(in hsl, hsl(none none var(--tray-far)) var(--tray-shift), hsl(var(--background))));
+    --timon-tray-1: var(--tray-1, color-mix(in srgb, var(--timon-tray-tab) 63%, hsl(var(--background))));
+    --timon-tray-2: var(--tray-2, color-mix(in srgb, var(--timon-tray-tab) 32%, hsl(var(--background))));
+    /* Wash of an urgent header. The status colours are deep in light: the
+       same wash would weigh more there. */
+    --tray-wash: 0.22;
+  }
+  :root.light {
+    --tray-far: 0%;
+    --tray-shift: 12%;
+    --tray-wash: 0.13;
   }
 
   * {
@@ -190,10 +208,16 @@
    * the top of the next one, which is painted over it: past the largest corner
    * of the scale (16px), so no rounded corner opens on the thread. The last
    * floor does the same under the composer's header tab. No floor has an
-   * outline: its fill alone tells it from the next, a veil of `--tray-tone`
-   * over an opaque base. The veil alternates from the foot of the stack, so two
-   * neighbours never match, nor does the last one match the tab (5%).
-   * `--tray-strength` scales it for a tone that shows less. */
+   * outline: its opaque fill alone tells it from the next, in the message
+   * field's own hue. The header tab (`composer.tsx`) is the furthest from the
+   * page, and each floor going up comes nearer without ever reaching it.
+   *
+   * Urgency is the header line's alone: `data-tray-urgency` lays a light wash of
+   * the status colour on it, which melts into the floor's fill.
+   *
+   * A floor never shows less than 2.25rem, the height of a folded card and
+   * about the tab's: shorter than the room the stack keeps, it would stop above
+   * the next floor and leave that one's rounded corners open. */
   .composer-stack {
     display: flex;
     min-height: 0;
@@ -204,29 +228,49 @@
   }
   .composer-stack > .composer-tray {
     position: relative;
+    min-height: 2.25rem;
     flex-shrink: 0;
     border-radius: theme('borderRadius.xl') theme('borderRadius.xl') 0 0;
-    --tray-paint: hsl(var(--tray-tone, var(--foreground)) / calc(var(--tray-veil, 0.05) * var(--tray-strength, 1)));
-    background-color: hsl(var(--tray-fill, var(--background)));
-    background-image: linear-gradient(var(--tray-paint), var(--tray-paint));
+    --tray-fill: color-mix(in srgb, var(--timon-tray-2) 30%, hsl(var(--background)));
+    background-color: var(--tray-fill);
   }
-  .composer-stack > .composer-tray:nth-last-child(odd) { --tray-veil: 0.09; }
+  .composer-stack > .composer-tray:nth-last-child(1) { --tray-fill: var(--timon-tray-1); }
+  .composer-stack > .composer-tray:nth-last-child(2) { --tray-fill: var(--timon-tray-2); }
+  .composer-stack > .composer-tray:nth-last-child(3) { --tray-fill: color-mix(in srgb, var(--timon-tray-2) 70%, hsl(var(--background))); }
+  .composer-stack > .composer-tray:nth-last-child(4) { --tray-fill: color-mix(in srgb, var(--timon-tray-2) 48%, hsl(var(--background))); }
+  .composer-stack > [data-tray-urgency='warning'] { --tray-urgency: var(--warning); }
+  .composer-stack > [data-tray-urgency='danger'] { --tray-urgency: var(--destructive); }
+  .composer-stack > [data-tray-urgency] {
+    background-image: linear-gradient(hsl(var(--tray-urgency) / var(--tray-wash)), hsl(var(--tray-urgency) / 0));
+    background-repeat: no-repeat;
+    background-size: 100% 34px;
+  }
   .composer-stack > .composer-tray:not(:last-child),
   [data-composer-stack='docked'] .composer-stack > .composer-tray {
+    min-height: 3.25rem;
     padding-bottom: calc(var(--tray-foot, 0rem) + 1rem);
   }
   .composer-stack > .composer-tray:not(:last-child) { margin-bottom: -1rem; }
   [data-composer-stack='docked']:has(.composer-tray) { margin-bottom: -1rem; }
   [data-composer-stack='loose'] .composer-stack > .composer-tray:last-child { border-radius: theme('borderRadius.xl'); }
-  /* Opaque once a floor slips under it: it would show through otherwise. */
-  [data-composer-stack='docked']:has(.composer-tray) + [data-composer-dock] [data-composer-header] { background-color: hsl(var(--background)); }
+
+  /* A phone's stack is one line that counts the floors, until a tap or a new
+   * card opens it. Folded, the line is the floor right under the composer. A
+   * floor with nothing to count (a subagent's last state) stays hidden too. */
+  [data-stack-summed='folded'] .composer-stack > .composer-tray:not([data-stack-summary]) { display: none; }
+  [data-stack-summed='folded'] .composer-stack > [data-stack-summary] { --tray-fill: var(--timon-tray-1); margin-bottom: 0; }
+  [data-composer-stack][data-stack-summed='folded']:not(:has([data-stack-summary])) { margin-bottom: 0; min-height: 0; }
 
   /* An open form gives way before the other floors, down to its header, its
    * actions and a few lines; its actions stay in view while it scrolls. A
    * decision keeps its height and the whole stack scrolls instead: squeezed,
-   * the button that allows a command would show without the command. The
-   * thread keeps a few lines whatever the height left (a phone with its
-   * keyboard up), less once the person is inside the stack. */
+   * the button that allows a command would show without the command.
+   *
+   * The composer itself never gives way. When room is short (a phone with its
+   * keyboard up) the stack shrinks first, down to one floor; the thread keeps
+   * a few lines until then, fewer once the person is inside the stack, and
+   * only after that does it shrink in turn. Hence a basis and not a minimum
+   * for the thread: a minimum pushed the message box out of the screen. */
   .composer-stack > [data-waiting-dock='open'] { max-height: 22rem; }
   .composer-stack > [data-waiting-dock='open'][data-waiting-kind='form'] { max-height: none; min-height: 11rem; flex-shrink: 1; }
   [data-waiting-body] [data-card-actions] {
@@ -235,12 +279,13 @@
     z-index: 1;
     margin-bottom: -0.75rem;
     padding-block: 0.5rem 0.75rem;
-    /* The floor's own two layers: opaque, and no seam with the card around. */
-    background: linear-gradient(var(--tray-paint, transparent), var(--tray-paint, transparent)) hsl(var(--tray-fill, var(--card)));
+    /* The floor's own fill: opaque, and no seam with the card around. */
+    background: var(--tray-fill, hsl(var(--background)));
   }
-  [data-composer-stack]:has(.composer-tray) { min-height: 3.25rem; }
-  [data-chat-shell]:has(> [data-composer-stack] .composer-tray) > [data-chat-thread] { min-height: min(7rem, 30%); }
-  [data-chat-shell]:has(> [data-composer-stack]:focus-within) > [data-chat-thread] { min-height: min(3rem, 15%); }
+  [data-composer-stack]:has(.composer-tray) { min-height: 2.25rem; flex-shrink: 1000; }
+  [data-composer-stack='docked']:has(.composer-tray) { min-height: 3.25rem; }
+  [data-chat-shell]:has(> [data-composer-stack] .composer-tray) > [data-chat-thread] { flex-basis: min(7rem, 30%); }
+  [data-chat-shell]:has(> [data-composer-stack]:focus-within) > [data-chat-thread] { flex-basis: min(3rem, 15%); }
 
   /* The bubble a reply's quote leads back to: a short glow of the accent,
    * which fades by itself (`reply-quote.tsx`). */
@@ -685,6 +730,17 @@
     mask-image: linear-gradient(#000, #000), linear-gradient(to bottom, transparent, #000 40px);
   }
 
+  /* The line of a resize handle dissolves at both ends instead of being cut
+     square against the next area. `-y`: a vertical line, `-x`: a horizontal one. */
+  .timon-fade-ends-y {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+  }
+  .timon-fade-ends-x {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 30%, #000 70%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 30%, #000 70%, transparent);
+  }
+
   /* Hides the scrollbar while keeping scrolling (wheel / touch). Avoids the
      scroll arrows flickering when an overflow-x-auto container hovers around
      its overflow threshold (e.g. the topbar's strip of active agents, whose
@@ -820,6 +876,78 @@
   }
 }
 
+/* A featured card (the MCP page's "Timon in your other tools"): soft light
+   pools of the theme's primary on a surface one step above the page, like the
+   site's footer. Each pool keeps the primary's own lightness at a low alpha:
+   darkening it to deepen the tint turns a pale primary brown. The second pool
+   leans the hue a little, for depth, and stays fainter. Light themes get
+   fainter pools, or a white page turns pink. A browser without relative
+   colours keeps two plain mixes of the primary. */
+.timon-glow-card {
+  --timon-glow-a: color-mix(in oklab, hsl(var(--primary)) 22%, transparent);
+  --timon-glow-b: color-mix(in oklab, hsl(var(--primary)) 14%, transparent);
+  background:
+    radial-gradient(55% 140% at 18% -20%, var(--timon-glow-a) 0%, transparent 70%),
+    radial-gradient(45% 120% at 92% 120%, var(--timon-glow-b) 0%, transparent 70%),
+    var(--timon-step-1);
+}
+:root.light .timon-glow-card {
+  --timon-glow-a: color-mix(in oklab, hsl(var(--primary)) 10%, transparent);
+  --timon-glow-b: color-mix(in oklab, hsl(var(--primary)) 6%, transparent);
+}
+@supports (color: oklch(from red l c h)) {
+  .timon-glow-card {
+    --timon-glow-a: oklch(from hsl(var(--primary)) l c h / 0.22);
+    --timon-glow-b: oklch(from hsl(var(--primary)) l c calc(h - 35) / 0.14);
+  }
+  :root.light .timon-glow-card {
+    --timon-glow-a: oklch(from hsl(var(--primary)) l c h / 0.1);
+    --timon-glow-b: oklch(from hsl(var(--primary)) l c calc(h - 35) / 0.06);
+  }
+}
+
+/* A hairline of light that goes slowly round a rounded element. The ring is
+   the pseudo-element's 1px padding, the content box masked out, so it follows
+   the element's own radius. Only the registered angle changes from frame to
+   frame: a repaint of the ring, never a layout. Still, and even all round,
+   when the person asks for less motion. */
+@property --timon-glow-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes timon-glow-turn { to { --timon-glow-angle: 360deg; } }
+.timon-glow-border {
+  position: relative;
+  isolation: isolate;
+}
+.timon-glow-border::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--timon-glow-angle),
+    hsl(var(--primary) / 0.14) 0deg,
+    hsl(var(--primary) / 0.14) 200deg,
+    hsl(var(--primary) / 0.9) 270deg,
+    hsl(var(--primary) / 0.14) 340deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: timon-glow-turn 9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .timon-glow-border::before {
+    animation: none;
+    background: hsl(var(--primary) / 0.3);
+  }
+}
+
 /* The agent's mascot (components/mascot, docs/AGENT-MASCOT.md). A still mascot
    blinks by CSS while on screen and allowed to move (`data-blink`, set by the
    component); a live one is driven by mascot-motion.ts, which also puts the
@@ -891,18 +1019,29 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
   .timon-code-shake { animation: none; }
 }
 
-/* Widget chrome is a user preference, independent of a plugin's own frame. */
+/* Widget chrome is a user preference, independent of a plugin's own frame.
+   A widget of a package (the chat, the tasks) is painted inside the package's
+   scope, a box-less `[data-timon-plugin]` node between the content and its
+   section: a rule about the section names both, or it misses half the cards. */
 .widget-frame[data-borderless] > .widget-content > section,
 .widget-frame[data-borderless] > .widget-content > section > header,
+.widget-frame[data-borderless] > .widget-content > [data-timon-plugin] > section,
+.widget-frame[data-borderless] > .widget-content > [data-timon-plugin] > section > header,
 .widget-frame[data-borderless] { border-color: transparent; box-shadow: none; }
 .widget-frame[data-transparent],
 .widget-frame[data-transparent] > .widget-content > section,
 .widget-frame[data-transparent] > .widget-content > section > header,
 .widget-frame[data-transparent] > .widget-content > section > div,
+.widget-frame[data-transparent] > .widget-content > [data-timon-plugin] > section,
+.widget-frame[data-transparent] > .widget-content > [data-timon-plugin] > section > header,
+.widget-frame[data-transparent] > .widget-content > [data-timon-plugin] > section > div,
 .widget-frame[data-transparent] .agent-chat-content { background: transparent; backdrop-filter: none; box-shadow: none; }
-.widget-stack > .widget-content > section { border: 0; border-radius: 0; box-shadow: none; }
-.widget-stack > .widget-content > section > header > span:first-child { display: none; }
-.widget-stack > .widget-content > section > header { min-height: 36px; padding-block: 0; }
+.widget-stack > .widget-content > section,
+.widget-stack > .widget-content > [data-timon-plugin] > section { border: 0; border-radius: 0; box-shadow: none; }
+.widget-stack > .widget-content > section > header > span:first-child,
+.widget-stack > .widget-content > [data-timon-plugin] > section > header > span:first-child { display: none; }
+.widget-stack > .widget-content > section > header,
+.widget-stack > .widget-content > [data-timon-plugin] > section > header { min-height: 36px; padding-block: 0; }
 /* A chat in a widget card takes its margins from the card (the maintainer, 05/11/2026).
    Bordered: the same small margin on the sides and under the composer, inside
    the card's edge. Borderless: none at all, so it lines up with the widgets
@@ -915,12 +1054,20 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
 .widget-frame[data-borderless] [data-chat-shell] { --chat-pad: 0px; }
 .widget-stack[data-borderless] [data-chat-shell],
 .timon-island .widget-frame[data-borderless] [data-chat-shell] { --chat-pad: 6px; }
+/* An island's content is painted beside its plate, not inside it. */
+[data-island-tab] .widget-frame[data-borderless] [data-chat-shell] { --chat-pad: 6px; }
 @media (max-width: 767px) {
   .widget-frame[data-borderless] [data-chat-shell] { --chat-pad: 6px; }
 }
 /* A widget's header is its toolbar, not a heading to rule off from the body. */
-.widget-frame > .widget-content > section > header { border-bottom: 0; }
-.widget-frame > .widget-content > section { min-width: 0; }
+.widget-frame > .widget-content > section > header,
+.widget-frame > .widget-content > [data-timon-plugin] > section > header { border-bottom: 0; }
+/* The top bar's widgets in a phone's menu: one that left its icon on the bar
+   (the bell) has nothing here, and keeps no room. Nor does the group, then. */
+[data-phone-menu] .widget-frame:not(:has(.widget-content :not([data-timon-plugin]))),
+[data-phone-menu]:not(:has(:not([data-widget-zone], .widget-frame, .widget-content, [data-timon-plugin]))) { display: none; }
+.widget-frame > .widget-content > section,
+.widget-frame > .widget-content > [data-timon-plugin] > section { min-width: 0; }
 
 /* Frosted glass (Settings → Appearance). Opt-in: nothing here applies without
  * the attribute the Appearance screen sets on <html>.
@@ -1208,18 +1355,25 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
  * scrollbar inside the pill would cut it in two. */
 .widget-tablist { scrollbar-width: none; }
 .widget-tablist::-webkit-scrollbar { display: none; }
+/* The page of a column on a phone (chat-rails.tsx): its tabs keep their whole
+ * title and the strip slides, without handing the rest of the move over. */
+.chat-widget-page .widget-tablist { overscroll-behavior-x: contain; }
+.chat-widget-page .widget-tab { flex-shrink: 0; }
 /* Set by `fitTabs` when a title would be cut at the roomy size. */
 .widget-tablist[data-tight] > [role="tab"] { gap: 2px; padding-inline: 2px; font-size: 10.5px; min-width: 34px; }
 /* A title bar is a handle, not text to select: no I-beam over the title
  * before the hint shows, and a press there never starts a selection. Fields
  * placed in a header keep their own cursor. */
 .widget-frame > .widget-content > section > header,
+.widget-frame > .widget-content > [data-timon-plugin] > section > header,
 .widget-frame > .widget-tabbar { cursor: default; user-select: none; -webkit-user-select: none; }
-.widget-frame > .widget-content > section > header :is(input, textarea, [contenteditable="true"]) { cursor: text; user-select: text; -webkit-user-select: text; }
+.widget-frame > .widget-content > section > header :is(input, textarea, [contenteditable="true"]),
+.widget-frame > .widget-content > [data-timon-plugin] > section > header :is(input, textarea, [contenteditable="true"]) { cursor: text; user-select: text; -webkit-user-select: text; }
 /* The drag hint: once the pointer has rested on a card's title, the title bar
  * (a stack's tab strip, a whole bare form) takes the open hand. Its controls
  * keep their own cursor. */
 .widget-frame[data-drag-ready] > .widget-content > section > header,
+.widget-frame[data-drag-ready] > .widget-content > [data-timon-plugin] > section > header,
 .widget-frame[data-drag-ready] > .widget-tabbar,
 .widget-frame[data-drag-ready] > .widget-tabbar [role="tab"],
 .widget-frame[data-drag-ready][data-compact] { cursor: grab; }
@@ -1227,8 +1381,64 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
 .widget-dragging, .widget-dragging * { cursor: grabbing !important; }
 /* Untitled: the header keeps its buttons, loses its title, and goes away when
  * nothing is left in it. */
-.widget-frame[data-untitled] > .widget-content > section > header > span:first-child { display: none; }
-.widget-frame[data-untitled] > .widget-content > section > header:not(:has(button, a, input, select)) { display: none; }
+.widget-frame[data-untitled] > .widget-content > section > header > span:first-child,
+.widget-frame[data-untitled] > .widget-content > [data-timon-plugin] > section > header > span:first-child { display: none; }
+.widget-frame[data-untitled] > .widget-content > section > header:not(:has(button, a, input, select)),
+.widget-frame[data-untitled] > .widget-content > [data-timon-plugin] > section > header:not(:has(button, a, input, select)) { display: none; }
+/* The same on a phone for the only card of a column, which the top bar names
+ * right above it. The missions list may stand there without a frame. */
+.chat-widget-page[data-titled-above] > section > header > span:first-child,
+.chat-widget-page[data-titled-above] .widget-frame > .widget-content > section > header > span:first-child,
+.chat-widget-page[data-titled-above] .widget-frame > .widget-content > [data-timon-plugin] > section > header > span:first-child { display: none; }
+.chat-widget-page[data-titled-above] > section > header:not(:has(button, a, input, select)),
+.chat-widget-page[data-titled-above] .widget-frame > .widget-content > section > header:not(:has(button, a, input, select)),
+.chat-widget-page[data-titled-above] .widget-frame > .widget-content > [data-timon-plugin] > section > header:not(:has(button, a, input, select)) { display: none; }
+
+/* A phone's swipe between tabs or columns (`use-tab-swipe.ts`) against the
+ * browser's own sideways gestures. An overscroll no longer goes back in the
+ * history; wider than a phone, a trackpad keeps that gesture. Every box that
+ * scrolls or clips gives its content the panning back, hence each level; what
+ * scrolls sideways inside keeps its own. */
+@media (max-width: 767px) {
+  html, body { overscroll-behavior-x: none; }
+  [data-swipe-area],
+  [data-swipe-area] > :is([data-island-tab], [data-swipe-page]),
+  [data-swipe-area] [data-chat-thread] {
+    overscroll-behavior-x: none;
+    touch-action: pan-y pinch-zoom;
+  }
+  /* A pixel too wide, and the whole thread would keep the swipe for itself. */
+  [data-swipe-area] [data-chat-thread] { overflow-x: hidden; }
+}
+
+/* The button of a phone's agents floats over a page without a message box
+ * (`components/phone-wheel.tsx`): what scrolls under it ends above it, and what
+ * stands in that corner reads these to step aside. `corner-x` and `corner-b`
+ * are the button's distances to the side and to the bottom, where the composer
+ * of the same page holds it, or a swipe would make it jump: the chat page, the
+ * same with islands, the cockpit and its cards. The rooms are its 48 px, that
+ * distance and some air. */
+:root {
+  --timon-phone-corner-x: 13px;
+  --timon-phone-corner-b: calc(11px + max(8px, env(safe-area-inset-bottom, 0px)));
+  --timon-phone-room-b: 0px;
+  --timon-phone-room-l: 0px;
+  --timon-phone-room-r: 0px;
+}
+:root:has([data-island-workspace="stacked"]) { --timon-phone-corner-b: calc(11px + var(--timon-island-gap) + max(8px, env(safe-area-inset-bottom, 0px))); }
+:root:has(main.timon-island-backdrop) {
+  --timon-phone-corner-x: 20px;
+  --timon-phone-corner-b: calc(12px + var(--timon-island-gap) + max(8px, env(safe-area-inset-bottom, 0px)));
+}
+:root[data-phone-float] { --timon-phone-room-b: calc(56px + var(--timon-phone-corner-b)); }
+:root[data-phone-float="left"] { --timon-phone-room-l: calc(56px + var(--timon-phone-corner-x)); }
+:root[data-phone-float="right"] { --timon-phone-room-r: calc(56px + var(--timon-phone-corner-x)); }
+:root[data-phone-float] [data-island-workspace] :is(.overflow-auto, .overflow-y-auto):is(.h-full, .flex-1):not([data-chat-thread])::after {
+  content: '';
+  display: block;
+  flex: none;
+  height: var(--timon-phone-room-b);
+}
 
 @layer base {
   button, input, select, textarea { accent-color: hsl(var(--primary)); }
@@ -1243,7 +1453,8 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
 
 .widget-zone:not([data-orientation="horizontal"]) > .widget-frame ~ .widget-frame { margin-top: 12px; }
 
-.widget-stack > .widget-content > section > header:not(:has(button, a, input, select)) { display: none; }
+.widget-stack > .widget-content > section > header:not(:has(button, a, input, select)),
+.widget-stack > .widget-content > [data-timon-plugin] > section > header:not(:has(button, a, input, select)) { display: none; }
 
 
 /* The desktop window without the system's title bar (`components/window-frame.tsx`).
@@ -1298,6 +1509,29 @@ html[data-timon-drag] :is(
 ) {
   -webkit-app-region: no-drag;
   app-region: no-drag;
+}
+/* The shell takes a cut-out at its full box, whatever scrolls or clips it. The
+ * agent tabs scrolled out of the strip then lay, unseen, over the machine's
+ * name and the gaps of the bar, and the buttons a page scrolled away over the
+ * rest of it: in a narrow window nothing was left to grab. So a widget of the
+ * bar cuts itself out alone, its content does not (`*`, the property is
+ * inherited), and neither does what lies under the bar. A layer (a menu, a
+ * dialog) keeps its cut-out wherever it is painted from. */
+html[data-timon-drag] .timon-topbar-bar .widget-frame *:not(
+  [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], [role='tooltip'], [aria-modal='true'],
+  [data-radix-popper-content-wrapper], .timon-window-layer
+),
+html[data-timon-drag] :is([data-island-tab], .timon-nav-rail, .timon-island, [data-standalone-bar] ~ *) :is(
+  a, button, input, select, textarea, label, summary, iframe,
+  [role='button'], [role='link'], [role='menuitem'], [role='tab'], [role='combobox'], [role='switch'], [role='checkbox'], [role='slider'], [role='option'],
+  [tabindex]:not([tabindex='-1']), [contenteditable]:not([contenteditable='false']), .widget-frame
+):not(
+  [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], [role='tooltip'], [aria-modal='true'],
+  [data-radix-popper-content-wrapper], .timon-window-layer
+) {
+  /* Not `none`: Chromium reads it as "like the parent", cut out here. */
+  -webkit-app-region: initial;
+  app-region: initial;
 }
 /* The drawn buttons stay on top of everything, so a layer that reaches the
  * top right corner (a side sheet, a full-screen view, each with its own

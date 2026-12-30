@@ -10,6 +10,25 @@ test('narrow threshold: the lg breakpoint, or the docked shell one', async () =>
   assert.equal(showsDrawers(1024), false);
 });
 
+test('phone pages: the columns on their side of the conversation, in their order, none for an empty one', async () => {
+  const { phonePages } = await import('../components/chat/chat-columns');
+  const left = { side: 'left' as const, column: 'l', zones: [['l'], ['l#2']] };
+  const right = { side: 'right' as const, column: 'r', zones: [['r'], ['r#2']] };
+  assert.deepEqual(phonePages([left, right]), ['l', 'l#2', 'chat', 'r#2', 'r'], 'a second column is on the thread\'s side');
+  assert.deepEqual(phonePages([{ ...left, zones: [] }, { ...right, zones: [] }]), ['chat']);
+  assert.deepEqual(phonePages([left, { ...right, zones: [] }], [], true), ['missions', 'l', 'l#2', 'chat']);
+  // Moved to the far left on the computer: it is the furthest page there.
+  assert.deepEqual(
+    phonePages([{ ...left, zones: [['l']] }, { ...right, zones: [['r']] }], [{ zone: 'r', side: 'left' }]),
+    ['r', 'l', 'chat'],
+  );
+  assert.deepEqual(
+    phonePages([{ ...left, zones: [['l', 'l#t'], ['l#2']] }, { ...right, zones: [['r', 'r#t'], ['r#2']] }]),
+    ['l', 'l#t', 'l#2', 'chat', 'r#2', 'r', 'r#t'],
+    'the tabs of a column follow each other in their order, on both sides',
+  );
+});
+
 /**
  * A narrow chat, wired as the page wires it: each column that holds a card is
  * a panel of the island with its real tabs and cards — the second column one

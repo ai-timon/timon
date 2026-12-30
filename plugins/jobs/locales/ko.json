@@ -2,5 +2,68 @@
   "widget": {
     "title": "워크스트림",
     "description": "모든 프로젝트의 진행 중인 목표: 진행률, 다음 단계, 내 처리를 기다리는 항목."
-  }
+  },
+  "section": {
+    "turn": "내 차례",
+    "active": "진행 중",
+    "queued": "다음",
+    "unlinked": "워크스트림 밖",
+    "finished": "이번 주 완료"
+  },
+  "empty": {
+    "turn": "내릴 결정이 없습니다.",
+    "active": "진행 중인 워크스트림이 없습니다. 요청하면 에이전트가 하나를 엽니다."
+  },
+  "filter": {
+    "label": "프로젝트로 필터",
+    "all": "모든 프로젝트"
+  },
+  "turn": {
+    "delivery": "확인할 납품",
+    "decision": "결정",
+    "person": "내 작업",
+    "step": "승인할 단계",
+    "publish": "승인할 게시",
+    "question": "질문",
+    "series_plan": "승인할 계획"
+  },
+  "next": {
+    "blocked": "차단됨: {reason}",
+    "waitingOn": "대기 중: {what}"
+  },
+  "progress": {
+    "milestones": "{validated}/{total, plural, other {마일스톤 #개}}",
+    "none": "마일스톤 없음"
+  },
+  "milestone": {
+    "validated": "승인됨",
+    "ready": "작업 완료, 승인 필요"
+  },
+  "state": {
+    "waiting": "내 차례",
+    "blocked": "차단됨",
+    "working": "진행 중",
+    "done": "완료"
+  },
+  "link": {
+    "task": "작업",
+    "mission": "대화",
+    "series": "시리즈",
+    "todo": "TO DO",
+    "pull_request": "풀 리퀘스트"
+  },
+  "delivery": {
+    "question": "이 워크스트림이 납품되었나요?",
+    "confirm": "납품 확인",
+    "decline": "아직 아님"
+  },
+  "detail": {
+    "doneWhen": "완료 조건",
+    "milestones": "마일스톤",
+    "work": "연결된 작업",
+    "conversation": "대화 열기"
+  },
+  "loading": "불러오는 중…",
+  "retry": "다시 시도",
+  "unreachable": "Timon이 응답하지 않습니다."
 }

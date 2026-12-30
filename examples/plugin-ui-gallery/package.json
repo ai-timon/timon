@@ -1,0 +1,32 @@
+{
+  "name": "@timon-ai/plugin-ui-gallery",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": { "./client": "./lib/client.js" },
+  "files": ["lib", "README.md", "SIGNATURE"],
+  "scripts": {
+    "build": "esbuild src/client.tsx --bundle --format=esm --jsx=transform --tsconfig-raw={} --charset=utf8 --loader:.webp=dataurl --external:react --external:@timon/ui --outfile=lib/client.js"
+  },
+  "devDependencies": {
+    "@timon-ai/sdk": "^0.42.0",
+    "esbuild": "^0.25.0"
+  },
+  "timon": {
+    "id": "example-ui-gallery",
+    "apiVersion": 43,
+    "kind": "page",
+    "label": "Component gallery",
+    "description": "Explore Timon's flat components with fictional data.",
+    "route": "/ui-gallery",
+    "permissions": [],
+    "client": {
+      "slots": ["page"],
+      "external": ["react", "@timon/ui"],
+      "mode": "esm"
+    },
+    "settings": [],
+    "license": { "required": false }
+  }
+}

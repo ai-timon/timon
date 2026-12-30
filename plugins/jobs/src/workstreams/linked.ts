@@ -9,7 +9,7 @@ import type {
   PluginContext, PluginLineageMission as Mission, PluginLineagePage as Page, PluginLineageTask as Task,
 } from '@timon-ai/sdk';
 import { recentJobs, summarize } from '../jobs.js';
-import { key } from '../work.js';
+import { breathe, key } from '../work.js';
 import type { ReadWork } from './progress.js';
 import type { UnlinkedWork, WorkLink } from './types.js';
 
@@ -51,6 +51,7 @@ function gather(ctx: PluginContext) {
   }
 
   async function addChain(id: string): Promise<Task | undefined> {
+    await breathe();
     const page = await ctx.kanban.lineage(id, { limit: LIMIT });
     if (!page) return;
     await addTasks(await everyItem(page.chain, async chain =>
@@ -64,6 +65,7 @@ function gather(ctx: PluginContext) {
   async function addMission(id: string): Promise<Mission | undefined> {
     if (visited.has(id)) return missions.get(id);
     visited.add(id);
+    await breathe();
     const page = await ctx.missions.lineage(id, { limit: LIMIT });
     if (!page) return;
     missions.set(id, page.mission);

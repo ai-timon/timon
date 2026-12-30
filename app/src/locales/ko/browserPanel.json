@@ -4,6 +4,7 @@
       "profile": "브라우저 프로필",
       "inherit": "프로필 상속",
       "noAccess": "브라우저 액세스 없음",
+      "generalProfile": "프로젝트가 없는 에이전트",
       "profileHint": "격리된 프로필입니다. 다른 프로필의 쿠키와 액세스 권한은 절대 합쳐지지 않습니다."
     },
     "annotations": {

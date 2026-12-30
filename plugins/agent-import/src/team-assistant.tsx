@@ -8,7 +8,7 @@
  * pack's document. The request is kept from the moment it is sent, so the app
  * may send it, then move to the Agents page, where the assistant paints.
  */
-import React from 'react';
+import React, { createElement, Fragment } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import * as ui from '@timon/ui';
 import type { ClientContext } from '@timon-ai/sdk';

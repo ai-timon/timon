@@ -1,0 +1,23 @@
+{
+  "phoneBar": {
+    "back": "Voltar",
+    "open": "{name}: abas e ferramentas",
+    "sheet": "Abas e ferramentas",
+    "conversation": "Conversa",
+    "agentsWorking": "{count} trabalhando",
+    "agentsWaiting": "{count, plural, one {# espera você} other {# esperam você}}",
+    "atHand": "Agentes à mão",
+    "closeWheel": "Fechar",
+    "tabs": "Abas abertas",
+    "stack": {
+      "questions": "{count, plural, one {# pergunta} other {# perguntas}}",
+      "decisions": "{count, plural, one {# decisão} other {# decisões}}",
+      "queued": "{count} na fila",
+      "tools": "{count, plural, one {# ferramenta em uso} other {# ferramentas em uso}}",
+      "subagents": "{count, plural, one {# subagente} other {# subagentes}}",
+      "missions": "{count, plural, one {# missão} other {# missões}}",
+      "unfold": "Mostrar os detalhes",
+      "fold": "Ocultar os detalhes"
+    }
+  }
+}

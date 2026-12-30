@@ -244,6 +244,8 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
   // Nothing to read and no failure to explain it: the pilot must not take it for a success.
   if (owesByJob(m) && status === 'completed' && !finalText) inconclusive = true;
   const outcome: ReportedOutcome | null = m.outcome ?? (inconclusive ? 'no_conclusion' : null);
+  // Why it failed, when Timon stopped a silent agent: without it the pilot reads a bare failure.
+  const idleStop = !task && status === 'failed' && dbApi.lastTurnFailed(missionId) ? dbApi.lastIdleStop(missionId) : null;
   // enqueueMessage publishes synchronously. A listener can re-enter this
   // path before it returns, so both markers must already be visible.
   if (task) dbApi.markTaskReturnNotified(task.id);
@@ -288,6 +290,7 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
       // this text IS the deliverable, no task holds it in full, and the pointer
       // has to name a command that actually opens it.
       final_text: finalText ? truncateFinalReport(finalText, missionId) : null,
+      ...(idleStop ? { idle_timeout: true, idle_ms: idleStop.idle_ms } : {}),
     }),
   });
   if (outcome === 'no_conclusion') bus.publish({ kind: 'mission_quiet', missionId, at: Date.now() });

@@ -113,6 +113,60 @@ test('a click outside leaves the dialog open while a row holds an unsaved value;
   });
 });
 
+/** A page under the dialog, with a popup of the island workspace over it. */
+function addPage(): { page: HTMLElement; popup: HTMLElement; input: HTMLElement } {
+  const shell = document.createElement('main');
+  shell.innerHTML = '<section id="page"><button>page</button></section><div id="popup" data-beside-settings=""><input></div>';
+  document.body.append(shell);
+  return { page: shell.querySelector('#page')!, popup: shell.querySelector('#popup')!, input: shell.querySelector('input')! };
+}
+
+test('the page is inert under the dialog, a popup over it is not, and closing gives the page back', async () => {
+  await withDom(async (env) => {
+    const { page, popup } = addPage();
+    await mount(env, false);
+    assert.ok(page.hasAttribute('inert'));
+    assert.ok(!popup.closest('[inert]'));
+    assert.ok(!document.getElementById('inside')!.closest('[inert]'), 'nor the dialog');
+    await env.React.act(async () => { env.root.render(null); });
+    assert.ok(!document.querySelector('[inert]'));
+  });
+});
+
+test('clicking and typing in a popup leaves the dialog open, Escape included', async () => {
+  await withDom(async (env) => {
+    const { input } = addPage();
+    const { closes } = await mount(env, false);
+    await env.React.act(async () => {
+      pointerDown(env.dom, input);
+      input.focus();
+    });
+    assert.equal(document.activeElement, input, 'the focus is not pulled back');
+    await env.React.act(async () => {
+      input.dispatchEvent(new env.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    assert.equal(closes.length, 0);
+  });
+});
+
+test('the layer is cut where a popup stands, and whole again once it is gone', async () => {
+  await withDom(async (env) => {
+    const { publishCutouts } = await import('@/lib/settings-cutout');
+    await mount(env, false);
+    const layer = document.querySelector<HTMLElement>('[data-settings-layer]')!;
+    const inside = document.getElementById('inside');
+    const by = Symbol('test');
+    // jsdom does not know `path()`: the style it is given is read from the setter.
+    const given: string[] = [];
+    Object.defineProperty(layer.style, 'clipPath', { set: (value: string) => { given.push(value); }, configurable: true });
+    await env.React.act(async () => { publishCutouts(by, [{ x: 1, y: 2, width: 30, height: 40, radius: 0 }]); });
+    await env.React.act(async () => { publishCutouts(by, []); });
+    assert.match(given[0] ?? '', /M1 2h30v40h-30Z/);
+    assert.equal(given.at(-1), '');
+    assert.equal(document.getElementById('inside'), inside, 'the panel is not mounted again');
+  });
+});
+
 /** A terminal opened from inside Settings is an island of the page under the modal. */
 async function showTerminal(env: Parameters<Parameters<typeof withDom>[0]>[0]) {
   const { TERMINAL_SHOWN_EVENT } = await import('@/lib/terminal-web');

@@ -24,6 +24,8 @@
     "inherit": "Eredita il profilo",
     "noAccess": "Nessun accesso al browser",
     "profileHint": "Un unico profilo isolato. Cookie e accessi di altri profili non vengono mai uniti.",
+    "generalProfile": "Agenti senza progetto",
+    "generalProfileHint": "Condiviso da tutti i tuoi agenti che non appartengono a nessun progetto. Gli accessi vengono conservati e qui non si usa mai il profilo di un progetto.",
     "agentProfile": "Profilo per {agent}",
     "createProfile": "Crea un profilo isolato",
     "profileName": "Nome del profilo",

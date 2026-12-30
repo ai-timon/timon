@@ -447,6 +447,16 @@ the tasks that depend on it start. Otherwise, create a new coding task with the
 latest review feedback and point dependent tasks at the new task. The original
 chain keeps its reports and reviews.
 
+To have the coder answer the last review instead, run
+`timon task continue TASK_ID` in a terminal, with the id of any task of the
+chain. Timon creates one repair round on the same branch with the latest
+feedback, and merges only if its new review passes. The tasks that depend on the
+chain stay attached and keep waiting. The limit does not move: if that review
+also requests changes, the chain stops again, and you can continue it once more.
+Running the command twice never starts two rounds. Only a person can continue a
+chain, so Timon refuses the command from an agent. In a custom pipeline, a chain
+stopped by a step's visit budget cannot be continued.
+
 A project can also land its jobs through a pull request instead of a local merge: see [Land a job through a pull request](pull-requests.md).
 
 Git coding tasks use dedicated worktrees. This isolates tracked files, not an external database or a running service. A completed code task can still require downstream integration in a full pipeline.
@@ -476,7 +486,7 @@ The board works without Git installed, but the `code`, `review` and `merge` task
 
 Every task agent receives the `timon-task` skill, and the `timon-worktree` skill when its task runs in a worktree: they tell it how to close its task, write a review verdict and integrate a branch. Each is a short text pasted into the task, with reference files next to it (`references/…`: creating and scheduling tasks, pipelines, landing, the merger's steps) that the agent reads only when its task needs them. Both ship with Timon and appear in **Marketplace → Skills**; Timon never overwrites a copy you edited, nor a reference file you edited, and puts back one you deleted.
 
-Inspect a task with `timon task get TASK_ID` and its Git context with `timon worktree info TASK_ID`. Record a precise completion comment; for longer text use `--comment-file`.
+Inspect a task with `timon task get TASK_ID` and its Git context with `timon worktree info TASK_ID`. Both also accept the start of the id, 8 characters or more, when it matches only one task you can see. Record a precise completion comment; for longer text use `--comment-file`.
 
 ```bash
 timon task done TASK_ID --comment-file result.md --merged-sha FULL_MERGE_SHA
@@ -1681,6 +1691,8 @@ An agent can no longer restart such a task as it is: it has to change its agent,
 
 A task blocked by a usage limit waits for the quota to reopen, and restarts on its own after that. To run it now instead, run `timon task retry TASK_ID` (agents: `kanban_retry`): the task goes back to Pending at once, the wait is cleared, and it keeps its place in its chain (review round, series, branch and worktree). Add `--agent NAME` to run it on another agent, or `--backend NAME --model SLUG` (both, taken from `timon backends`) to run it on another backend. Only a Blocked task can be retried; any other status is refused. A retry from an agent follows the same limits as a restart through `timon task update` (see below).
 
+`timon task get TASK_ID` (agents: `kanban_get`) says how often that was done: `manual_retry_count` is the number of accepted retries, from you or from an agent, and `last_manual_retry_at` the time of the last one, in milliseconds since 1970. A refused retry, an automatic restart, a review round or a move back to Pending from the board or with `timon task update` does not change them, and they stay once the task is done. On a task created before Timon kept this count, `manual_retry_count` is `null`: unknown, not zero.
+
 Interruptions caused by a usage limit, an account without credit or a backend that is unavailable are not counted: those tasks move to their fallback plan, or restart on their own once the backend reopens. The exception is a task whose mission keeps stopping while its backend is out of quota, with no sign of the limit in that mission's own output: after three such stops, the next ones count as ordinary failures.
 
 Run `timon task block TASK_ID --reason "…"` to cancel that automatic retry, even if the task already shows **Blocked**. Timon saves your reason and keeps the task blocked until you move it back to **Pending**.
@@ -1712,6 +1724,10 @@ The delay before an autonomous mission's Allow / Deny card is refused comes from
 Timon holds back new tasks while the machine is busy: the one-minute load is above the threshold (`TIMON_LOAD_THRESHOLD` per core, 0.9 by default), the live-mission cap (`TIMON_MAX_LIVE_MISSIONS`) or the parallel-task cap (`TIMON_MAX_PARALLEL`) is reached, or the disk is almost full. A pending task that is ready to run says so on its card: **Waiting to start: machine load 9.9 > 5.4 for 7 min**, **Waiting to start: 4/4 missions running**, **Waiting to start: 8/8 tasks running** or **Waiting to start: disk almost full**. The line goes as soon as the task starts. A task that still waits for one of its dependencies does not show it: it waits for that task, not for the machine.
 
 `timon task get TASK_ID` reports the same hold: a `dispatch_wait` field in its JSON (`code`, `reason`, `since`, and the figures: `load1` and `threshold`, or `current` and `max`), and one line on stderr. `timon task list` carries the field on every held task, and agents read it with `kanban_get` and `kanban_list`. `timon health` prints the load threshold next to the current load, and a `dispatch` line while the whole queue is held, with its reason and since when; `timon health --json` returns them as `loadThreshold` and `dispatchHold`.
+
+Pending tasks start in order of priority, then age. A task that others wait for takes the highest priority among them, directly or through a chain of dependencies: a priority 1 task that a priority 5 task depends on starts before an unrelated priority 3 task. The priority shown on its card does not change.
+
+When a pending task of priority 4 or 5 has waited on its dependencies for 15 minutes, the agent that pilots it is told once, with what the task waits for. The task stays pending and starts by itself when its dependencies are done. Change the delay with `TIMON_PRIORITY_WAIT_ALERT_MS` (in milliseconds, 0 turns it off).
 
 ## Detach a task's worktree
 

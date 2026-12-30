@@ -51,7 +51,10 @@ export function mergeModelPreferences(
   for (const model of base) {
     if (model.addedAt !== undefined && !gone.has(model.slug) && !merged.has(model.slug)) merged.set(model.slug, model);
   }
-  const local = preferences ?? [];
+  // The saved list names every model the user saw: one discovery no longer lists goes, unless they added
+  // it by hand. No answer yet (null) or an empty one says nothing about what exists, so all of it stays.
+  const offered = discovered?.length ? new Set(discovered.map((model) => model.slug)) : null;
+  const local = (preferences ?? []).filter((model) => model.addedAt !== undefined || !offered || offered.has(model.slug));
   const result: CatalogModel[] = [];
   for (const { contextWindow: declaredWindow, ...model } of local) {
     const original = merged.get(model.slug) ?? known.get(model.slug);

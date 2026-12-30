@@ -397,6 +397,10 @@ function combineSystemAndUser(systemPrompt, message) {
     return `# Instructions\n${systemPrompt}\n\n# Task\n${message}`;
 }
 
+/** Stands in for the text of an image-only message: `codex exec` refuses a blank stdin ("No prompt
+ *  provided via stdin."), even when `-i` hands it images (#797). */
+const IMAGE_ONLY_PROMPT = 'See the attached image(s).';
+
 /**
  * What a resumed turn writes on stdin (#316). `sent` is what the thread already holds of the
  * instructions (`codexSentInstructions`), null when the preamble must be sent whole.
@@ -416,20 +420,23 @@ function combineSystemAndUser(systemPrompt, message) {
  * all (a compaction, a lost rollout) gets it whole, replay or not: an agent without its rules costs
  * more than the tokens.
  *
+ * A message sent alone may hold images and no text (`images`): `IMAGE_ONLY_PROMPT` stands in for it.
+ *
  * @param {string} systemPrompt
  * @param {string} message
  * @param {Set<string> | null} sent
- * @param {{ replay?: boolean }} [turn]
+ * @param {{ replay?: boolean, images?: boolean }} [turn]
  */
 export function resumedTurnInput(systemPrompt, message, sent, turn = {}) {
     if (!sent)
         return combineSystemAndUser(systemPrompt, message);
+    const alone = turn.images && !message.trim() ? IMAGE_ONLY_PROMPT : message;
     if (turn.replay)
-        return message;
+        return alone;
     const lines = systemPrompt.split('\n').map((l) => l.trim()).filter(Boolean);
     const added = [...new Set(lines.filter((l) => !sent.has(l)))];
     if (added.length === 0)
-        return message;
+        return alone;
     if (added.length * 2 > new Set(lines).size)
         return combineSystemAndUser(systemPrompt, message);
     return '# Instructions update\n'
@@ -709,7 +716,7 @@ export function createCodexProvider(services, log) {
                 // relaunched with resumeSession null, so it gets the full preamble again. The replay
                 // of a cut turn adds nothing to the instructions (#1367).
                 initialStdin: opts.resumeSession
-                    ? resumedTurnInput(opts.systemPrompt, opts.message, codexSentInstructions(scratch.path, opts.resumeSession), { replay })
+                    ? resumedTurnInput(opts.systemPrompt, opts.message, codexSentInstructions(scratch.path, opts.resumeSession), { replay, images: imagePaths.length > 0 })
                     : combineSystemAndUser(opts.systemPrompt, opts.message),
             };
         },

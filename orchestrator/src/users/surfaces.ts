@@ -192,9 +192,10 @@ const OPENED_BY_ACTION: Readonly<Record<string, string>> = Object.freeze({
 
 /**
  * Whether an action opens this package without `plugin:<id>`. Three doors ask,
- * and no other: its line in the gallery (`filterGallery`), its browser half
- * (`bundles.ts`) and its own router (`context.ts`), whose routes keep their own
- * checks. Not its pages, its settings nor its card's art.
+ * and no other: its line in the gallery (`filterGallery`) and its browser half
+ * (`bundles.ts`), both through `releaseHalfOpens`, and its own router
+ * (`context.ts`), whose routes keep their own checks. Not its pages, its
+ * settings nor its card's art.
  *
  * `shipped`: the release vouches for its files (`builtin.ts`), as the loader
  * established it. Neither the id nor anything the manifest says proves it: an
@@ -206,11 +207,36 @@ export function releasePackageOpens(
   { id, shipped }: { id: string; shipped: boolean },
 ): boolean {
   const action = Object.hasOwn(OPENED_BY_ACTION, id) ? OPENED_BY_ACTION[id] : undefined;
-  if (!shipped || action === undefined || !viewer) return false;
+  if (!shipped || action === undefined || !viewer || refusesPlugin(viewer, id)) return false;
+  return viewerAllows(viewer, action);
+}
+
+/** A role that names the plugin, its former module or every plugin to refuse it. */
+function refusesPlugin(viewer: DbViewer, id: string): boolean {
+  if (viewer.isSuperadmin) return false;
   const former = formerModuleId(id);
   const names = [`plugin:${id}`, ...(former === null ? [] : [`plugin:${former}`])];
-  if (!viewer.isSuperadmin && explainGrantsAll(viewer.permissions ?? [], names).some(({ deniedBy }) => deniedBy.length > 0)) return false;
-  return viewerAllows(viewer, action);
+  return explainGrantsAll(viewer.permissions ?? [], names).some(({ deniedBy }) => deniedBy.length > 0);
+}
+
+/**
+ * Packages whose browser half carries what every account had while the app held
+ * it, whatever its role: the dictation engine of the desktop app.
+ */
+const HALF_OPEN_TO_ACCOUNTS: ReadonlySet<string> = new Set(['local-dictation']);
+
+/**
+ * Whether the browser half of a release package, and the line of the gallery
+ * the interface loads it from, open without `plugin:<id>`. Same proof and same
+ * refusal as `releasePackageOpens`. The router never asks this one: a daemon
+ * half added to such a package would stay behind `plugin:<id>`.
+ */
+export function releaseHalfOpens(
+  viewer: DbViewer | null | undefined,
+  { id, shipped }: { id: string; shipped: boolean },
+): boolean {
+  if (releasePackageOpens(viewer, { id, shipped })) return true;
+  return shipped && !!viewer && HALF_OPEN_TO_ACCOUNTS.has(id) && !refusesPlugin(viewer, id);
 }
 
 export function filterGallery(
@@ -219,7 +245,7 @@ export function filterGallery(
 ): PluginPublic[] {
   if (viewerSurfacesUnrestricted(viewer)) return [...plugins];
   return plugins.filter((plugin) => pluginVisible(plugin, viewer)
-    || releasePackageOpens(viewer, { id: plugin.id, shipped: plugin.client?.shipped === true }));
+    || releaseHalfOpens(viewer, { id: plugin.id, shipped: plugin.client?.shipped === true }));
 }
 
 export function declaredPages(plugins: readonly PluginPublic[] = []): string[] {

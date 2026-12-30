@@ -3,7 +3,7 @@ title: Settings
 sidebar_position: 8
 ---
 
-Open **Settings** from the navigation rail, or press **Ctrl+,** (**Cmd+,** on macOS) from any page: it opens as a dialog over the page you are on. Close it with the **×** at the top right, with Escape, with the Back button, or by clicking the dimmed page outside it. If a field holds a value you typed and did not save, a click outside leaves the dialog open and says so; the **×** and Escape still close it and drop that value. The left column groups the categories: **Interface** first; under **Agents**, AI models, Instructions, Memory, Missions and Resources; under **This computer**, Access & network, Secrets, Security and System; then **Plugins**. Each category splits into tabs across the top; on a phone, the column becomes a drop-down list at the top of the dialog and your account comes at the end of the page. A plugin's settings appear in the category they concern, or under **Plugins** otherwise, and disappear while the plugin is disabled. Each registry setting shows where its effective value comes from.
+Open **Settings** from the navigation rail, or press **Ctrl+,** (**Cmd+,** on macOS) from any page: it opens as a dialog over the page you are on. Close it with the **×** at the top right, with Escape, with the Back button, or by clicking the dimmed page outside it. If a field holds a value you typed and did not save, a click outside leaves the dialog open and says so; the **×** and Escape still close it and drop that value. A chat, a terminal or any other content open as a popup stays above the dialog, where you can move it, type in it or fold it, so you can follow an agent's instructions while you change a setting. The left column groups the categories: **Interface** first; under **Agents**, AI models, Instructions, Memory, Missions and Resources; under **This computer**, Access & network, Secrets, Security and System; then **Plugins**. Each category splits into tabs across the top; on a phone, the column becomes a drop-down list at the top of the dialog and your account comes at the end of the page. A plugin's settings appear in the category they concern, or under **Plugins** otherwise, and disappear while the plugin is disabled. Each registry setting shows where its effective value comes from.
 
 ## Search
 
@@ -299,7 +299,7 @@ All three stay under the **Silent turn before reap** delay above.
 
 ## Conversation titles
 
-A conversation you open in the chat gets a short title at the end of its first reply: four to six words in the language of your message, shown in the chat's mission list, in the Missions table and in the multichat picker instead of the first line of your message. The model reads your first messages only, up to three, never the replies; if the first reply fails, the next one brings the title. Missions started by a Kanban task, a routine, a trigger, a workflow or another agent keep the name their launcher gave them, or the name of the mission that delegated them; nothing is generated for them. Right-click a mission in the chat's list and choose **Rename** to give it a name of your own: that name is kept, and never replaced by a generated one. Clear it to show the first line of your message again: Timon generates a title only once, and clearing it does not bring generation back.
+A conversation you open in the chat gets a short title as soon as the agent starts on your first message: four to six words in the language of your message, shown in the chat's mission list, in the Missions table and in the multichat picker instead of the first line of your message. The model reads your first messages only, up to three, never the replies; when the first message is only an image or a file, the next one with text brings the title. If the call that writes the title fails, Timon tries once more, then keeps the first line of your message. Missions started by a Kanban task, a routine, a trigger, a workflow or another agent keep the name their launcher gave them, or the name of the mission that delegated them; nothing is generated for them. Right-click a mission in the chat's list and choose **Rename** to give it a name of your own: that name is kept, and never replaced by a generated one. Clear it to show the first line of your message again: Timon generates a title only once, and clearing it does not bring generation back.
 
 **Settings → Missions → Execution → Conversation titles** chooses, for your account, the model that writes these titles:
 
@@ -308,7 +308,7 @@ A conversation you open in the chat gets a short title at the end of its first r
 - **A model of my choice…** opens the [model picker](missions.md#choosing-a-model) on the models that can write titles; a backend served remotely, which cannot answer such a short call, is left out and named under the picker with the reason;
 - **Off** generates nothing: only the names you type and the names launchers give remain.
 
-Each generated title is one short call on the quota or credits of the chosen backend, and the first message of the conversation is sent to that backend. Conversations that already exist are not renamed.
+Each generated title is one short call on the quota or credits of the chosen backend (two when the first one fails), and the first message of the conversation is sent to that backend. Conversations that already exist are not renamed.
 
 ## Appearance and plugin settings
 
@@ -321,6 +321,8 @@ Appearance is laid out like the other settings pages: each section is a card of 
 **Dark mode tint** and **Light mode tint**, under the accent colour, set the mood of the neutral surfaces from a single colour per mode. The colour you pick is the page background: its hue colours every background level, border and secondary text, and its lightness moves them all together, so the steps between canvas, cards and fields stay the same. A dark blue-grey turns the dark mode bluish, a light beige warms the light mode. The lightness stays within a range where text remains readable, and a very vivid colour is toned down to a tinted grey. **Use the native greys**, in the row's **…** menu, goes back to the default. The accent colour, for buttons and links, stays independent.
 
 **Mascots** in Appearance sets how agents' mascots look: **Animate mascots** lets them move (off, they show their state with their eyes only), and **Mascot style** draws them in **3D** (the default) or **2D**. A browser that cannot draw in 3D shows them in 2D, and the setting says so. See [What a mascot shows](agents.md#what-a-mascot-shows).
+
+**On this phone** in Appearance, on a phone only, says which **Hand** you hold it with: **Right** (the default) or **Left**. It is the side of the button that opens your agents, see [A conversation on a phone](missions.md#a-conversation-on-a-phone). The choice is kept on that phone.
 
 **Dock icon** in Appearance, in the desktop app on macOS only, chooses the icon the Dock shows for Timon while the app runs: **Classic**, in Timon's colours, or **Dark**, in black and white. The change is immediate and kept for the next launches. Finder, and the Dock before Timon starts, keep the classic icon: it belongs to the signed app.
 
@@ -349,7 +351,28 @@ The bell opens the recent notifications: mark one or all as read, or open the fu
 
 Like every placement, this one is saved per page: moving the bell on the cockpit leaves it in the top bar of the chat.
 
-The chat's side columns are resized by dragging their inner edge, and each side can get a second column from the right-click menu of its tab line; see [Column width and a second column](missions.md#column-width-and-a-second-column).
+### The cockpit's grid
+
+On the cockpit every widget is a tile of one grid, the same as the islands of the chat page. All tiles are flat, without a border.
+
+- **Resize**: drag the gap between two tiles, sideways for the width, up or down for the height; a double-click on the gap makes both equal. The bottom edge of a tile at the foot of the page can be dragged up too: it leaves an empty space under it. A height or a width sticks to a quarter, a third, a half, two thirds and three quarters of its column or row, and to the edges of the tiles in the others: a faint line shows when they are level, and they stay level when the window changes size. Hold **Alt** (or **Shift**) while dragging to place the edge freely. On a page of exactly three columns, hold **Ctrl** (**Cmd** on macOS) to move the other side in mirror: the left and right columns widen or narrow together, and the middle one takes up the difference. From the keyboard, focus the gap with **Tab**, then use the arrow keys (Shift for bigger steps).
+- **Resize one tile of a grid**: when the gaps line up, as with four tiles two by two, the part of a line you drag moves alone. Drag the gap under a tile to change the height in its column only, or the gap beside it to change the width in its row only. To move a **whole line**, drag the point where the gaps cross, up and down or sideways: both lines show at their full length when the pointer is on it. If the gaps are a few pixels apart, drag one until it sticks to the other first. Beside other tiles, a grid with a full-width tile above or below it keeps its line in one piece.
+- **Show its buttons**: point at the header of a tile (the line of its title), reach it with the keyboard (**F6**, then **Tab**), or press and hold the tile on a touch screen. The arrow, minimize and close buttons appear at its top right; the rest of the time they stay hidden.
+- **Move**: drag a tile by its title. A highlighted area and a label show where it will go before you release, and there are three places to aim at:
+  - **The middle of a tile** swaps the two: they trade places and sizes.
+  - **Near an edge of a tile** (top, bottom, left or right) splits that tile in two, and the one you drag takes that side.
+  - **Right against a border of the grid, around the middle of that side**, takes the full width (top or bottom) or the full height (left or right). A little further in, or towards a corner, you are back on the edge of the tile there.
+
+  Release on the gap between two tiles to insert it between them: both give it some room. Dragging a tile never makes a popup of it: to open one above the grid, use the arrow in its title. **Dock to the workspace**, in the same menu, puts it back in its place. From the keyboard, press **Shift+M** on the title of a tile, choose another tile with the arrow keys and its middle or one of its edges with **Tab**, then press **Enter**.
+- **Empty spaces**: a tile you move, minimize, open as a popup or remove leaves its place empty, and its neighbours keep their size. Drop a tile or a widget on the space to fill it. To give the room to the neighbours, point at the space (or press and hold it) and click its cross. A minimized tile returns to its space when you show it again. A grid holds up to eight empty spaces; after that, a tile that leaves gives its room to its neighbours.
+- **Add**: open the widget window and drag a widget into an empty space, into the gap between two tiles, near an edge of a tile to split it, against a border of the grid to take the whole side, onto the middle of a tile to stack both as tabs, or onto **Your widget here** to take its place.
+- **Remove**: the cross of the tile. **Undo**, offered for a few seconds, puts it back where it was.
+
+The widgets you had in the right sidebar are part of this grid on the cockpit; other pages keep them in the sidebar. A cockpit you had arranged in columns opens as a grid with the same widgets, at the widths and heights they had. The arrangement is saved with the page's layout. In a window too small for the grid, the tiles become tabs.
+
+On a phone, one widget shows at a time. **Swipe left** for the next one and **right** for the previous one, in the order of the tabs; after the last comes the first, so either direction leads to another widget. The dots in the top bar show where you are, and a tap on the name of the widget, on the line under that bar, opens the list of tabs. A swipe that starts on something that moves sideways itself (code, a table, a row of chips, a slider, a text field) or against the edge of the screen keeps its usual effect. Your layout does not change.
+
+The chat's side columns are resized by dragging their inner edge, and each side can get a second column from the right-click menu of its tab line; see [Column width and a second column](missions.md#column-width-and-a-second-column). They also move like the tiles of the cockpit, whole or one widget at a time: see [Move a column](missions.md#move-a-column).
 
 The desktop app remembers its windows: each reopens at the size and position you left it, maximized or full screen if it was, and on the machine it showed; leaving either state gives back the size you had chosen before. If the screen a window was on is no longer connected, it opens inside a remaining screen, shrunk to fit if needed. See [Several windows in the desktop app](machines.md#several-windows-in-the-desktop-app). On Linux under Wayland, the compositor places the window itself: only its size is kept.
 
@@ -412,17 +435,26 @@ If Timon confirms delivery but warns that the reply may not be read aloud, look 
 The conversation goes on when you open another page of Timon or another mission. It stays with the agent you called, and the sun stays where it is. It works the same in the conversation and everywhere else:
 
 - **Move it**: grab it anywhere and drag it. It stays where you let go, and starts there next time.
+- **Put it in the cockpit**: drop it on an [empty space of the grid](#the-cockpits-grid). It fills that space whenever the cockpit is open, and goes back to its own place on the other pages. Drag it out to free the space.
 - **Resize it**: turn the wheel or pinch on a trackpad while pointing at it, or use two fingers on a touch screen. Its size is kept too.
 - **See the controls**: point at it, or tap it. The name of the agent appears next to it, with buttons to mute the microphone, go back to the conversation when it is not on screen, and hang up. They come by themselves when something needs you, and while a dialog covers the sun.
 - **With the keyboard**: when it has the focus, the arrow keys move it, and **+** and **−** resize it.
 
-A small microphone on the edge of the sun shows whether yours is on or muted.
+While your microphone is muted, a small crossed-out microphone stays on the edge of the sun. Nothing is shown there while it is on.
+
+You can swap the sun for another look. **Settings → Interface → Voice → Call sphere** shows four styles, yours among them; **See more** shows the others and **See less** folds them back. The previews play a short made-up call, without using your microphone: among Timon's own styles, only yours and the one you point at move, while a plugin's style always does. Timon comes with **Sun**, the default, and eleven animated orbs: **Quantum**, **Bricks**, **Pixels**, **Water light**, **Storm**, **Terminal**, **Planet**, **Radar**, **LED wall**, **Meadow** and **Thermal**. A [plugin](../plugins/call-sphere-style.md) can add more, listed after Timon's own. Everything above works the same with any of them. Your choice is kept for your account, on every device you use, and applies at once, even during a conversation.
+
+![The Call sphere setting on a phone: four styles, the chosen one in the last place, and See more](/img/call-sphere/first-four.webp)
+
+The orbs are drawn by your device's graphics chip. Where it cannot draw them (WebGL turned off, for instance), you get the sun, as you do when a plugin's style breaks or its plugin is removed. When your system asks for less motion, the orbs keep still: their look changes when the agent starts working or talking, and their light follows the voices. The orbs are adapted from [OrbKit](https://github.com/zzzzshawn/orbkit) by zzzzshawn, under the MIT licence.
 
 Click the conversation button again, or hang up from the sun's controls, to end the conversation. The microphone is released as soon as it ends. Dictation and a voice conversation never share the microphone: starting a conversation stops a dictation, which keeps what it wrote, and dictation waits for the end of the conversation.
 
 [Notification sounds](notifications.md#sounds) stay off from the moment the conversation connects until it ends, in every tab and window of the same browser, even while your microphone is muted. The notifications themselves still arrive, and the sounds you missed are not played afterwards.
 
 The voice tells you instead when a job started from this conversation is finished, blocked, or waiting for you: "The floating sphere is finished and merged." It waits until nobody is speaking, groups the jobs that end close together into one sentence, and does not repeat what the agent has already told you. If the agent comes back later to a job you have heard about, the voice only says what is new. You hear about a job as a whole, not about its review or its merge. Jobs from your other conversations, and those that ended before the call, are not mentioned. Say "stop telling me" to hear no more of them until the end of the call. To know where the work stands, ask "what is finished?": the agent answers.
+
+During a conversation, only you give the agent its next turn. What its missions, its tasks and other agents send back waits in its inbox, and reaches it within a minute after you hang up. Ask about a result to have the agent read it sooner. The agent is also told to hand long work (code, tests, research) to a mission or a task, so that it stays free to answer you. If it is already in the middle of a turn, your next request still waits for a pause in that work.
 
 The voice is your agent's: ask who it is, and it gives the agent's name. The work itself is done in writing, and the voice does not claim any it was not told about. Ask what the agent runs on and it names the backend and the model as they were when the conversation opened. The service that hears your microphone is named in the settings, when Timon asks for your agreement, and next to the microphone mark of the sun.
 

@@ -69,7 +69,7 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Read whether agents get the [connectors of your claude.ai account](connectors.md#connectors-of-your-claudeai-account) (only you change it) | `mcp_account_connectors` |
 | Create or edit a project, list the workspaces and the project's roles | `project_create`, `project_update`, `workspace_list`, `project_list`, `project_roles`, `project_set_role` |
 | Read or change how a project's Kanban jobs land (local merge or pull request) and check which GitHub account gh signs in as | `project_integration_get`, `project_integration_set` |
-| Open the pull request of a job that lands through one, after Timon's checks ([Land a job through a pull request](pull-requests.md)) | `pr_open` |
+| Open the pull request of a job that lands through one, after Timon's checks, or push the job's new commits to the one already open ([Land a job through a pull request](pull-requests.md)) | `pr_open` |
 | Adopt a pull request opened or merged directly on GitHub for a job's branch ([Adopt a pull request opened on GitHub](pull-requests.md#adopt-a-pull-request-opened-on-github)) | `pr_reconcile` |
 | Land a job whose work was kept on its branch: merged into the local target, or its pull request opened ([Land a branch you kept](pull-requests.md#land-a-branch-you-kept)) | `pr_land` |
 | Get the integration branch of a job run sequentially, and a working folder on it ([Land a job through a pull request](pull-requests.md#a-job-run-sequentially)) | `pr_branch` |
@@ -97,7 +97,7 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Set the models and fallbacks of a series | `series_role_set`, `series_role_list`, `series_role_clear`, `series_fallback_set`, `series_fallback_list`, `series_fallback_clear` |
 | Run a blocked task again now, optionally on another agent or backend and model ([Kanban](kanban.md)) | `kanban_retry` |
 | Attach a task chain created outside a mission to a series, so its returns reach the pilot ([Task returns in the chat](kanban.md#task-returns-in-the-chat)) | `kanban_attach_series` |
-| Remember a rule for later missions, or look memory up | `memory_rule_add`, `memory_rule_list`, `memory_rule_rm`, `memory_search`, `memory_overview`, `memory_show` |
+| Remember a rule for later missions, or look memory up | `memory_rule_add`, `memory_rule_list`, `memory_rule_update`, `memory_rule_rm`, `memory_search`, `memory_overview`, `memory_show` |
 | Read this documentation (from a terminal: `timon docs search` and `timon docs read`) | `docs_search`, `docs_read` |
 | Post a message in the chat: a report, a comparison table, a step report during a long job | `chat_post_message` |
 | Show you an image or a video in the chat | `chat_show_media` |
@@ -364,7 +364,9 @@ back to the mission that asked. A plain `msg`, a `notification` and a `response`
 that answers nothing are informational: they wait in the recipient's inbox
 (`agent_recv_messages`) and never start or resume a turn. A plain `msg` stays
 there until the agent reads it, however long that takes. Use `request` when you
-need the other agent to act.
+need the other agent to act. When the conversation a `request` goes to is in the
+middle of a turn, or waiting for you to answer a card, the request waits for that
+turn to end, however long that takes.
 Two agents that keep messaging each other with no input from you are stopped:
 past 30 requests and answers between them within 30 minutes (both directions counted),
 their next messages are held in the Inbox with the status **Held**, neither

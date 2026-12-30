@@ -1,4 +1,5 @@
 import { MAX_FIELD, forgetChoiceMemory, readStoredChoice, storeChoice } from '../audio/choice';
+import { LOCAL_DICTATION_PLUGIN } from './destination';
 
 /**
  * The dictation engine the user chose (TODO #492), kept per machine through
@@ -34,9 +35,20 @@ type Stored = { v: typeof VERSION; choice: DictationChoice; resetFrom?: string }
 
 const listeners = new Set<() => void>();
 
+/**
+ * The desktop's engine was registered by `@timon/settings` before it became a
+ * package: a choice kept from then names the package from now on. Read this way
+ * rather than rewritten, so an older Timon still finds the choice it wrote.
+ */
+function sinceMoved(choice: DictationChoice): DictationChoice {
+  return choice.kind === 'engine' && choice.pluginId === '@timon/settings' && choice.engineId === 'local'
+    ? { ...choice, pluginId: LOCAL_DICTATION_PLUGIN }
+    : choice;
+}
+
 function readStored(): Stored {
   const stored = readStoredChoice(STORAGE_KEY);
-  return stored?.choice ? { ...stored, choice: stored.choice } : { v: VERSION, choice: AUTO_CHOICE };
+  return stored?.choice ? { ...stored, choice: sinceMoved(stored.choice) } : { v: VERSION, choice: AUTO_CHOICE };
 }
 
 function writeStored(stored: Stored): void {

@@ -25,11 +25,14 @@ export function AgentAdd({
   agents,
   projets,
   excluded,
+  onBar = false,
   onAdd,
 }: {
   agents: readonly PickableAgent[];
   projets: readonly KnownProject[];
   excluded: ReadonlySet<string>;
+  /** At the end of the row on a phone's top bar: the size of a finger, no outline. */
+  onBar?: boolean;
   onAdd: (agent: string) => void;
 }) {
   const bouton = useRef<HTMLButtonElement>(null);
@@ -47,9 +50,13 @@ export function AgentAdd({
     // Scrolling inside the list is the list's business, not a reason to close.
     const defilement = (e: Event) => {
       if (panneau.current?.contains(e.target as Node)) return;
+      // The bar stays put: only its own row moves the button.
+      if (onBar && !(e.target as Node).contains(bouton.current)) return;
       setOuvert(false);
     };
-    const fermer = () => setOuvert(false);
+    const largeur = window.innerWidth;
+    // The search opens the keyboard of a phone, which makes the window shorter.
+    const fermer = () => { if (!onBar || window.innerWidth !== largeur) setOuvert(false); };
     document.addEventListener('mousedown', dehors);
     window.addEventListener('scroll', defilement, true);
     window.addEventListener('resize', fermer);
@@ -58,7 +65,7 @@ export function AgentAdd({
       window.removeEventListener('scroll', defilement, true);
       window.removeEventListener('resize', fermer);
     };
-  }, [ouvert]);
+  }, [ouvert, onBar]);
 
   // Measured at the click: the popover closes on any scroll or resize, so the
   // button cannot move while it is open.
@@ -94,14 +101,16 @@ export function AgentAdd({
         aria-expanded={ouvert}
         onClick={basculer}
         className={cn(
-          'grid size-7 shrink-0 place-items-center rounded-full border border-dashed outline-none transition-colors',
-          'focus-visible:ring-2 focus-visible:ring-primary',
+          'shrink-0 place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary',
+          onBar ? 'grid h-11 w-10' : 'grid size-7 border border-dashed',
           ouvert
             ? 'border-primary/70 text-primary'
-            : 'border-border text-muted-foreground/60 hover:border-primary/50 hover:text-primary',
+            : onBar ? 'text-muted-foreground' : 'border-border text-muted-foreground/60 hover:border-primary/50 hover:text-primary',
         )}
       >
-        <Plus className="size-3.5" />
+        {onBar
+          ? <span className="grid size-8 place-items-center rounded-full bg-foreground/[0.06]"><Plus className="size-4" /></span>
+          : <Plus className="size-3.5" />}
       </button>
       {ouvert && createPortal(
         <Scope><div

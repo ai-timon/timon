@@ -1,0 +1,30 @@
+{
+  "kitOverlays": {
+    "close": "閉じる",
+    "cancel": "キャンセル",
+    "back": "戻る",
+    "notifications": "通知",
+    "agents": "TIM",
+    "conversations": "会話",
+    "actions": "アクション",
+    "pages": "ページ",
+    "expert": "エキスパートモードに切り替える",
+    "seeAll": "全{count}件を表示",
+    "results": "検索結果は{count}件です",
+    "search": "検索",
+    "loading": "会話を読み込んでいます…",
+    "home": "Timon、ホーム",
+    "cockpit": "Timon、コックピット",
+    "skip": "コンテンツへ移動",
+    "main": "メイン",
+    "recent": "最近使った項目",
+    "escape": "Esc",
+    "enter": "Enter",
+    "choose": "選択",
+    "open": "開く",
+    "resultActions": "結果のアクション",
+    "searchHint": "検索またはアクションを実行…",
+    "emptyTitle": "「{query}」に一致するものはありません",
+    "emptyHint": "TIM、ページ、会話の名前をお試しください。"
+  }
+}

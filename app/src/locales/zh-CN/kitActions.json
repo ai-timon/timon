@@ -1,0 +1,13 @@
+{
+  "kitActions": {
+    "required": "必填",
+    "search": "搜索",
+    "shortcut": "Ctrl K",
+    "searchShortcut": "搜索（Ctrl K）",
+    "searching": "正在搜索…",
+    "counter": "{count} / {limit}",
+    "near": "即将达到字符数上限。",
+    "over": "已超出字符数上限。",
+    "empty": "没有匹配项"
+  }
+}

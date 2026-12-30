@@ -27,16 +27,18 @@ export const NAV_FOOTER_SLOT = 'nav.footer';
 
 const NO_MENU: NavLayout = { order: [], footer: null };
 
-export function NavFooter({ expanded, forceLabel, holdExpanded, hidden, editing, stored = NO_MENU }: Pick<NavChrome, 'expanded' | 'forceLabel' | 'holdExpanded' | 'hidden' | 'editing'> & {
+export function NavFooter({ expanded, forceLabel, holdExpanded, hidden, editing, stored = NO_MENU, className = 'flex shrink-0 flex-col gap-0.5 px-2 pt-1' }: Pick<NavChrome, 'expanded' | 'forceLabel' | 'holdExpanded' | 'hidden' | 'editing'> & {
   /** The person's menu: its `footer` pages are painted here. */
   stored?: NavLayout;
+  /** The phone's drawer spaces it like its other groups. */
+  className?: string;
 }): React.ReactElement | null {
   const entries = useSlotEntries(NAV_FOOTER_SLOT);
   const menu = useNavMenu(stored);
   const pages = isNavEditable({ editing, expanded, forceLabel }) ? [] : renderNavRows(menu.footer, hidden ?? []);
   if (entries.length === 0 && pages.length === 0) return null;
   return (
-    <div data-nav-footer="" className="flex shrink-0 flex-col gap-0.5 px-2 pt-1">
+    <div data-nav-footer="" className={className}>
       <NavChromeProvider value={{ expanded, forceLabel, holdExpanded, hidden }}>
         {pages}
         {renderSlotEntries(entries)}

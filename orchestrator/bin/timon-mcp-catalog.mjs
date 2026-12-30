@@ -1051,7 +1051,8 @@ const TOOLS = [
       + '"note that down" / "remember this pitfall". Writing to `pieges.md`, `instructions.md` '
       + 'or `decisions.md` no longer injects anything: those files are only imported at '
       + 'the very first bootstrap of the database. By default the rule targets the calling agent '
-      + '(scope=agent, kind=pitfall). An exact duplicate on the same scope is refused.',
+      + '(scope=agent, kind=pitfall). An exact duplicate on the same scope is refused. '
+      + 'To reword a rule, use memory_rule_update.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1070,6 +1071,10 @@ const TOOLS = [
           enum: ['normal', 'core'],
           description: '`core` = always injected for this scope, independent of the FTS match. Default `normal`.',
         },
+        attended_only: {
+          type: 'boolean',
+          description: '`true` = injected only in missions the user takes part in, never in an unattended one (Kanban task, routine, trigger, delegated mission): for a rule about talking to the user. Default: every mission.',
+        },
       },
       required: ['text'],
     },
@@ -1079,7 +1084,8 @@ const TOOLS = [
     title: 'List memory rules',
     description:
       'Lists memory rules, filterable by scope/agent/project. Without a filter, '
-      + 'returns those of the calling agent.',
+      + 'returns those of the calling agent. `attended_only: 1` marks a rule injected only in '
+      + 'missions the user takes part in.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1862,6 +1868,7 @@ async function runTool(rawName, args, ctx) {
       if (project) body.project = project;
       if (args.role !== undefined) body.role = args.role;
       if (args.tier !== undefined) body.tier = args.tier;
+      if (args.attended_only !== undefined) body.attended_only = args.attended_only;
       const r = await call('POST', '/api/memory/rules', body);
       return r.rule;
     }

@@ -1,5 +1,8 @@
 'use client';
 
+import * as kitComponents from './kit-components';
+export * from './kit-components';
+
 /**
  * `@timon/ui` — the component kit a plugin builds its surface with (§10.15).
  *
@@ -19,6 +22,7 @@ import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-p
 import { useDictationSettingsPage } from '@/lib/dictation/settings-page';
 import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
 import { AnchoredPopover } from '@/components/anchored-popover';
+import { PhoneBarItem } from '@/components/phone-bar-item';
 import { Dialog, DialogPortal, DialogOverlay, DialogTrigger, DialogClose, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectGroup, SelectValue, SelectTrigger, SelectContent, SelectLabel, SelectItem, SelectSeparator, SelectScrollUpButton, SelectScrollDownButton } from '@/components/ui/select';
 import { BrandMark } from '@/components/brand-mark';
@@ -71,6 +75,7 @@ import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prom
 import { MessageActionButton, useChatMessage, useComposerReply } from '@/components/chat/message-actions';
 import { useChatMission } from '@/components/chat/chat-mission';
 import { useCallBubble } from '../voice/bubble';
+import { useCallSphere } from '../voice/sphere';
 import { callInProgress, onCallStart } from '../voice/quiet';
 import { useModelPicker } from '@/components/model-picker/picker-context';
 import { useProviderCliCards } from '@/components/provider-cli/provider-cli-context';
@@ -135,6 +140,7 @@ export function useSettingsOpen(): boolean {
 /** What `@timon/ui` exposes. One object, so `platform-globals` and the served
  *  module cannot list different members. */
 export const UI_KIT = {
+  ...kitComponents,
   Tile, Button, Input, Label, Separator, Switch,
   Dialog, DialogPortal, DialogOverlay, DialogTrigger, DialogClose, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription,
   Select, SelectGroup, SelectValue, SelectTrigger, SelectContent, SelectLabel, SelectItem, SelectSeparator, SelectScrollUpButton, SelectScrollDownButton,
@@ -146,6 +152,8 @@ export const UI_KIT = {
   Tooltip, TooltipTrigger, TooltipContent, TooltipProvider,
   // The panel a compact widget opens from its icon, kept inside the window.
   AnchoredPopover,
+  // What a widget of the top bar keeps on a phone's single bar.
+  PhoneBarItem,
   cn, t, getLocale, createTranslator,
   // The idea a `kanban.todo.badge` / `kanban.todo.detail` occupant is rendered for.
   useTodoItem, useTodoDetail,
@@ -340,6 +348,8 @@ export const UI_KIT = {
   // A voice call is on in this browser (client API 40): a plugin that makes a sound asks first,
   // and cuts the one it is playing when a call begins.
   callInProgress, onCallStart,
+  // What a style of the call sphere draws from (client API 43): who is heard and how loud.
+  useCallSphere,
   // The window of a standalone app (client API 30): the badge on its icon, a
   // notification, the title after its name; `null` outside such a window.
   useStandaloneApp,
@@ -347,7 +357,7 @@ export const UI_KIT = {
 
 /**
  * A few members by name, as the served `ui.js` hands them to a third-party
- * bundle: a bundled half that holds itself to the public surface
+ * bundle: a half that holds itself to the public surface
  * (`local-dictation`, TODO #484 §3.5) imports them from `@timon/ui` the same
  * way, and so does a test that reads the sources of a package. Values of `UI_KIT`, never other ones.
  */
@@ -355,7 +365,7 @@ export {
   AnchoredPopover, apiErrorMessage, BoardCard, BrandMark, Button, callInProgress, cn, confirmAction, createTranslator, DetailShell, Dialog, DialogClose,
   DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuTrigger, formatAgeShort, formatDate, formatDateTime, formatNumber, formatRelativeTime, getLocale,
-  HUD_SURFACE, Input, NativeViewCover, onCallStart, parseApiError, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, Tile, Tooltip,
+  HUD_SURFACE, Input, NativeViewCover, onCallStart, parseApiError, PhoneBarItem, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, Tile, Tooltip,
   TooltipContent, TooltipProvider, TooltipTrigger, useBackendCatalog, useJobDialog, useKanbanCard, usePipelineEditor, useProjectSettings,
   usePublishDialog, usePullRequestDialog, useTodoForm, useTodoItem, useTodoOpener, useWidgetAttention, useWidgetCount, useWidgetInFront,
   useWidgetMenu, useDictationSettingsPage,

@@ -552,6 +552,10 @@
   "appearance": {
     "title": "Wygląd",
     "dockIconRow": "Ikona podczas działania Timona",
+    "phoneTitle": "Na tym telefonie",
+    "hand": "Ręka",
+    "handRight": "Prawa",
+    "handLeft": "Lewa",
     "themeLayoutTitle": "Motyw i układ",
     "tintNative": "Natywne szarości",
     "tintLightTitle": "Odcień trybu jasnego",
@@ -781,6 +785,8 @@
   },
   "browserToggle": {
     "close": "Zwiń przeglądarkę",
+    "closeFor": "Zwiń przeglądarkę agenta {agent}",
+    "openFor": "Otwórz przeglądarkę agenta {agent}",
     "open": "Otwórz przeglądarkę"
   },
   "agentTrash": {
@@ -1677,10 +1683,14 @@
     "openRightColumn": "Otwórz prawą kolumnę",
     "openMissions": "Otwórz listę misji",
     "missionsPanel": "Misje",
+    "phonePages": "Rozmowa i jej kolumny",
     "swapColumns": "Zamień kolumny",
     "columnMenu": "{column}: menu kolumny",
     "swapColumnsHint": "Zamień miejscami dwie kolumny czatu",
+    "moveColumn": "Przenieś kolumnę…",
+    "moveColumnHint": "Przenieś strzałkami; myszą przeciągnij kreskę u góry kolumny",
     "columnMenuHint": "Prawy klik: opcje kolumny",
+    "columnDragHint": "Przeciągnij: przenieś kolumnę",
     "columnTabs": "Karty kolumny",
     "columnTab": "Karta {n}",
     "columnTabEmpty": "Karta {n} — pusta",
@@ -1688,7 +1698,7 @@
     "addColumnTab": "Dodaj kartę do tej kolumny",
     "closeColumnTab": "Zamknij tę kartę",
     "closeColumnTabHint": "Zamknij tę kartę — jej zawartość przejdzie do pierwszej karty",
-    "resizeColumn": "{column}: zmiana rozmiaru — przeciągnij lub użyj strzałek; druga kolumna podąża, przytrzymaj Ctrl, by zmienić tylko tę; dwuklik przywraca domyślną szerokość",
+    "resizeColumn": "{column}: zmiana rozmiaru — przeciągnij lub użyj strzałek; przytrzymaj Ctrl (⌘ na Macu), by druga kolumna poruszała się lustrzanie; dwuklik przywraca domyślną szerokość",
     "resizeThread": "Rozmowa: zmiana rozmiaru — przeciągnij lub użyj strzałek; dwuklik przywraca automatyczną szerokość",
     "addColumn": "Dodaj kolumnę",
     "addColumnHint": "Dodaj drugą kolumnę obok tej — zwija się do karty, gdy ekran jest za wąski",
@@ -3164,7 +3174,7 @@
   },
   "missionTitles": {
     "title": "Tytuły rozmów",
-    "description": "Otwarta przez ciebie rozmowa dostaje krótki tytuł pod koniec pierwszej odpowiedzi, widoczny na listach misji. Wybierz, który model go pisze: Automatycznie bierze najlżejszy model backendu rozmowy; backend obsługiwany zdalnie nie może tego zrobić.",
+    "description": "Otwarta przez ciebie rozmowa dostaje krótki tytuł na początku pierwszej odpowiedzi, widoczny na listach misji. Wybierz, który model go pisze: Automatycznie bierze najlżejszy model backendu rozmowy; backend obsługiwany zdalnie nie może tego zrobić.",
     "quotaNote": "Każdy wygenerowany tytuł zużywa limit lub kredyty wybranego backendu, a pierwsza wiadomość rozmowy jest wysyłana do tego backendu.",
     "model": "Model tytułów",
     "mode": "Ustawienie modelu tytułów",

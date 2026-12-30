@@ -389,6 +389,7 @@ test('a profile is named with its owner; one\'s own profile stays bare in the li
   assert.equal(part.profileOwnerLabel({ kind: 'user', name: 'Alice' }), 'Alice');
   assert.equal(part.profileOwnerLabel({ kind: 'user', name: null }), 'another account');
   assert.equal(part.profileOwnerLabel({ kind: 'system', name: null }), 'system');
-  assert.equal(part.profileOptionLabel({ ...base, owner: { kind: 'you', name: null } }), 'General');
-  assert.equal(part.profileOptionLabel({ ...base, owner: { kind: 'plugin', name: 'acme-scraper' } }), 'General · plugin acme-scraper');
+  assert.equal(part.profileOptionLabel({ ...base, owner: { kind: 'you', name: null } }), 'Agents without a project');
+  assert.equal(part.profileOptionLabel({ ...base, owner: { kind: 'plugin', name: 'acme-scraper' } }), 'Agents without a project · plugin acme-scraper');
+  assert.equal(part.profileOptionLabel({ ...base, name: 'Project shop', scope_kind: 'project', owner: { kind: 'you', name: null } }), 'Project shop');
 });

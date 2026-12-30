@@ -49,7 +49,10 @@ import { explainRefusal, mayDelegate } from './agent-orchestration.js';
 import { messageTime } from './message-dates.js';
 import { CONVENTION_ROLES, inheritedLlm, judgeNamedAgent, namedAgentBelongs, previewRoleAgent, resolveRoleAgentPreview, roleForTaskType, roleSeedCwd, type RoleAgentPreview } from './agent-seed.js';
 import { repairWaitStall } from './merge-gate.js';
-import { taskDepsGate } from './task-deps-gate.js';
+import { describeDepsWait, openBlockersReader, taskDepsGate } from './task-deps-gate.js';
+import { LONG_WAIT_MIN_PRIORITY, LongWaitTracker, sortByEffectivePriority } from './dispatch-priority.js';
+import { notifyLongWaits, type LongWait } from './wake.js';
+import { settingInt } from './settings.js';
 import {
   describeInterruption,
   interruptionMessage,
@@ -2073,6 +2076,37 @@ function readyIds(candidates: readonly TaskRow[]): string[] {
   return candidates.filter((t) => !isMirrorTask(t) && taskDepsGate(t).ok).map((t) => t.id);
 }
 
+const longWaits = new LongWaitTracker();
+
+/**
+ * Reports, once per wait, the high-priority tasks held by their dependencies
+ * for longer than `TIMON_PRIORITY_WAIT_ALERT_MS` (#793). They stay PENDING: a
+ * wait the gate will end by itself is no reason to block a task. A task the
+ * gate refuses for good, or one a person or an account holds, is left to the
+ * dispatch loop, which says so its own way. Exported for its test.
+ */
+export function reportLongWaits(now = Date.now()): void {
+  const thresholdMs = settingInt('TIMON_PRIORITY_WAIT_ALERT_MS');
+  if (!(thresholdMs > 0)) return;
+  const waiting = new Map<string, { task: TaskRow; waitingFor: string }>();
+  for (const task of dbApi.listPendingReady()) {
+    if (task.priority < LONG_WAIT_MIN_PRIORITY) continue;
+    if (isMirrorTask(task) || holdsForPerson(task) || accountBlock(task.owner_user_id)) continue;
+    const gate = taskDepsGate(task);
+    if (gate.ok || gate.blockedReason) continue;
+    waiting.set(task.id, { task, waitingFor: describeDepsWait(task, gate) });
+  }
+  const due: LongWait[] = longWaits.observe(waiting.keys(), now, thresholdMs)
+    .map(({ taskId, waitedMs }) => ({ ...waiting.get(taskId)!, waitedMs }));
+  if (due.length === 0) return;
+  const told = new Set(notifyLongWaits(due));
+  for (const { task, waitedMs, waitingFor } of due) {
+    if (!told.has(task.id)) continue;
+    longWaits.markTold(task.id);
+    console.warn(`[dispatcher] task ${task.id} (priority ${task.priority}) waiting for ${Math.round(waitedMs / 60_000)} min: ${waitingFor}`);
+  }
+}
+
 /** The dispatch pass running, if any, and when it started. */
 let dispatchInFlight: { pass: Promise<void>; startedAt: number } | null = null;
 /** Past this, a pass is taken for stuck and no longer holds the next ones back. */
@@ -2120,6 +2154,13 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
   } catch (err) {
     console.error(`[dispatcher] requeue of backend-blocked tasks failed: ${(err as Error).message}`);
   }
+  // Before it too: a queue at its cap is what keeps a dependency waiting, and
+  // the loop below is not reached then.
+  try {
+    reportLongWaits();
+  } catch (err) {
+    console.error(`[dispatcher] report of long waits failed: ${(err as Error).message}`);
+  }
   // GLOBAL back-pressure (anti-freeze): past the cap of live missions
   // across all sources, or under overheating (loadavg), we dispatch
   // NOTHING this tick — we defer to the next one. Bounds actual
@@ -2150,7 +2191,9 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
   }
 
   const slots = MAX_PARALLEL() - inProgress;
-  const candidates = dbApi.listPendingReady();
+  // A task others wait for is taken at the priority of the most urgent of them:
+  // by its own, it stays behind work nobody needs while they are held (#793).
+  const candidates = sortByEffectivePriority(dbApi.listPendingReady(), openBlockersReader());
   let spawned = 0;
   // Repos with a merge already in progress. Recomputed each tick then
   // kept up to date along the loop, so we don't launch two in the same

@@ -10,7 +10,7 @@ import {
   STATE_VISUALS,
   type ActiveAgent,
 } from '@/lib/agent-state';
-import { ActiveAgentAvatar, AgentAvatar, type AgentIdentity } from '@/components/agent-avatar';
+import { ActiveAgentAvatar, type AgentIdentity } from '@/components/agent-avatar';
 import { useIslandBus } from '@/lib/island-bus';
 import { canDragToIsland, chatSplitActions, startChatIslandDrag } from '@/lib/chat-island-drag';
 import { chatHref } from '@/lib/chat-island-params';
@@ -297,8 +297,8 @@ export function AgentChip({
 
 /**
  * The tab's own entries of its right-click menu: the moves of a pinned tab
- * (the drag's keyboard and touch form), and — on the bare avatar, which has no
- * buttons — pin and close.
+ * (the drag's keyboard and touch form), and — on the bare avatar,
+ * which has no buttons — pin and close.
  */
 function tabMenuItems({ agent, name, pinned, onTogglePin, onDismiss, shape, pinMove }: {
   agent: ActiveAgent;

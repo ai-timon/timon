@@ -148,7 +148,7 @@ const SURFACE: Record<string, string[]> = {
     'accountCrew', 'agentCwd', 'agentProject', 'agentRequeueDelayMs', 'agentRequeueRefusal', 'alreadyPromoted', 'announceProjectUpdated',
     'applyTodoClosure', 'attachmentHeaders', 'attachmentStream', 'automationOriginOf', 'backendCatalog', 'backendRefusal', 'boardOn',
     'chainCapHold', 'checkScheduledAtPlausibility', 'checkStepClose', 'clearSeriesFallbackRule', 'clearSeriesRoleChoice', 'closeHumanStepWith',
-    'closeTask', 'codeAwaitsMerge', 'codeCloseRefusal', 'countTaskAttachments', 'createKanbanPipeline', 'createPipeline', 'createStepTemplate',
+    'closeTask', 'codeAwaitsMerge', 'codeCloseRefusal', 'continueCappedChain', 'countTaskAttachments', 'createKanbanPipeline', 'createPipeline', 'createStepTemplate',
     'createTaskFromBody', 'crossProjectRefusal', 'db', 'delegatingAgent', 'deleteKanbanPipeline', 'deletePipeline', 'deleteProjectAdjustment',
     'deleteStepTemplate', 'deleteTaskAttachment', 'deleteTodoAttachment', 'describeIssues', 'describeStepOutputIssues', 'dispatchWaitOf',
     'duplicateKanbanPipeline', 'duplicateStepTemplate', 'effectiveMergeSha', 'emitAutomationEvent', 'emitKanbanPipelineEvent',
@@ -159,7 +159,7 @@ const SURFACE: Record<string, string[]> = {
     'listSeriesFallbackRules', 'listSeriesRoleChoices', 'listStepTemplates', 'listTaskWindow', 'listTasksCut', 'listTodoAttachments',
     'llmChoiceRefusal', 'loadConfig', 'locatedIssues', 'mayCloseHumanStep', 'mergeCloseRefusal', 'mergedShaRefusal', 'missionComesFromTask',
     'missionLlm', 'missionProjectOf', 'normalizeTaskStatusInput', 'orchestratorForProject', 'overrideAuthority', 'ownMissionTaskId',
-    'parseAttachSeriesBody', 'parseMarkMergedBody', 'parseStrictBody', 'parseTaskCloseBody', 'parseTaskCreateBody', 'parseTaskRetryBody',
+    'parseAttachSeriesBody', 'parseMarkMergedBody', 'parseStrictBody', 'parseTaskCloseBody', 'parseTaskContinueBody', 'parseTaskCreateBody', 'parseTaskRetryBody',
     'parseTaskUpdateBody', 'parseTodoLink', 'parseTodoProgress', 'parseTodoUrgency', 'patchTodo', 'pendingPermissionSummaries',
     'pipelineProjectFor', 'pipelineProjects', 'pipelineRunVisibleTo', 'pipelineUnavailable', 'pipelineVisibleTo', 'pipelineWritableBy',
     'preambleToStore', 'previewRoleAgent', 'previewTaskRouting', 'projectDefaultPipeline', 'projectRoleRefusal', 'projectsByDefaultPipeline',
@@ -186,7 +186,7 @@ const SURFACE: Record<string, string[]> = {
   ],
   mcp: ['deleteMcp', 'getMcp', 'globalRefusal', 'listMcp', 'upsertMcp'],
   memory: [
-    'AGENT_DOC_MAX_BYTES', 'MemoryRuleError', 'addMemoryRule', 'decideProposal', 'deleteDoc', 'deleteMemory', 'deleteProjectMemory',
+    'AGENT_DOC_MAX_BYTES', 'MemoryRuleError', 'RULE_KINDS', 'RULE_SCOPES', 'addMemoryRule', 'decideProposal', 'deleteDoc', 'deleteMemory', 'deleteProjectMemory',
     'editMemoryRule', 'getProposal', 'getRule', 'groupedLearnings', 'listAudit', 'listDocs', 'listMemory', 'listProjectMemory', 'listRules',
     'memoryOverview', 'previewMemoryRuleRemoval', 'readDoc', 'readMemory', 'readProjectMemory', 'removeMemoryRule', 'runBackfill',
     'runSynthesisNow', 'searchMemoryHits', 'start','writeDoc', 'writeMemory', 'writeProjectMemory',
@@ -247,7 +247,7 @@ const SURFACE: Record<string, string[]> = {
   vault: [
     'DEFAULT_VAULT_EXCLUDES', 'addVault', 'configuredVaults', 'declaredVaults', 'isExcluded', 'isInsideRoot', 'removeVault', 'setVaultExcludes',
   ],
-  voice: ['answer', 'begin', 'end', 'onPage'],
+  voice: ['answer', 'begin', 'end', 'follow', 'onPage'],
   workers: [
     'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelChats', 'channelCursor',
     'channelImported', 'channelsDir', 'config',

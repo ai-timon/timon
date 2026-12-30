@@ -31,7 +31,10 @@ function groups(half: string): Group[] {
     const name = basename(dir);
     const file = join(dir, half);
     if (!existsSync(file)) continue;
-    const { include, compilerOptions: { paths = {}, ...options }, ...rest } = JSON.parse(readFileSync(file, 'utf8')) as Config;
+    // Read as the compiler reads it: a tsconfig may hold comments.
+    const { config, error } = ts.readConfigFile(file, ts.sys.readFile);
+    assert.equal(error, undefined, `${file}: ${ts.flattenDiagnosticMessageText(error?.messageText, ' ')}`);
+    const { include, compilerOptions: { paths = {}, ...options }, ...rest } = config as Config;
     const key = `${half} ${JSON.stringify({ ...rest, options })}`;
     const group: Group = found.get(key) ?? { half, names: [], extends: file, include: new Set<string>(), paths: {}, packages: [] };
     group.names.push(name);

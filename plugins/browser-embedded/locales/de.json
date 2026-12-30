@@ -24,6 +24,8 @@
     "inherit": "Profil erben",
     "noAccess": "Kein Browserzugriff",
     "profileHint": "Ein isoliertes Profil. Cookies und Zugänge anderer Profile werden nie zusammengeführt.",
+    "generalProfile": "Agenten ohne Projekt",
+    "generalProfileHint": "Gemeinsam für alle deine Agenten, die zu keinem Projekt gehören. Die Anmeldungen bleiben erhalten, und das Profil eines Projekts wird hier nie verwendet.",
     "agentProfile": "Profil für {agent}",
     "createProfile": "Isoliertes Profil erstellen",
     "profileName": "Profilname",

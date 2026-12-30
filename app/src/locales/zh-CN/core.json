@@ -581,6 +581,10 @@
   "appearance": {
     "title": "外观",
     "dockIconRow": "Timon 运行时的图标",
+    "phoneTitle": "在此手机上",
+    "hand": "惯用手",
+    "handRight": "右手",
+    "handLeft": "左手",
     "themeLayoutTitle": "主题和布局",
     "tintNative": "原生灰色",
     "tintLightTitle": "浅色模式色调",
@@ -810,6 +814,8 @@
   },
   "browserToggle": {
     "close": "收起浏览器",
+    "closeFor": "收起 {agent} 的浏览器",
+    "openFor": "打开 {agent} 的浏览器",
     "open": "打开浏览器"
   },
   "agentTrash": {
@@ -1706,10 +1712,14 @@
     "openRightColumn": "打开右栏",
     "openMissions": "打开任务会话列表",
     "missionsPanel": "任务会话",
+    "phonePages": "对话及其侧栏",
     "swapColumns": "交换两栏",
     "columnMenu": "{column}：侧栏菜单",
     "swapColumnsHint": "交换聊天区两侧的栏",
+    "moveColumn": "移动此栏…",
+    "moveColumnHint": "用方向键移动；使用鼠标时，拖动栏顶部的线条",
     "columnMenuHint": "右键点击查看侧栏选项",
+    "columnDragHint": "拖动：移动此栏",
     "columnTabs": "侧栏标签页",
     "columnTab": "标签页 {n}",
     "columnTabEmpty": "标签页 {n} — 空",
@@ -1717,7 +1727,7 @@
     "addColumnTab": "在此栏中添加标签页",
     "closeColumnTab": "关闭此标签页",
     "closeColumnTabHint": "关闭此标签页，其中的卡片将移到第一个标签页",
-    "resizeColumn": "{column}：拖动或使用方向键调整宽度，另一栏会同步调整；按住 Ctrl 可单独调整此栏；双击恢复默认宽度",
+    "resizeColumn": "{column}：拖动或使用方向键调整宽度，按住 Ctrl（Mac 上为 ⌘）可让另一栏对称调整；双击恢复默认宽度",
     "resizeThread": "对话：拖动或使用方向键调整宽度，双击恢复自动宽度",
     "addColumn": "添加一栏",
     "addColumnHint": "在此栏旁添加第二栏，屏幕过窄时会折叠为标签页",
@@ -3230,7 +3240,7 @@
   },
   "missionTitles": {
     "title": "会话标题",
-    "description": "你发起的会话会在首次回复结束后生成简短标题，并显示在任务会话列表中。你可以选择生成标题的模型。「自动」会使用会话后端中最轻量的模型；远程托管的后端不支持自动生成标题。",
+    "description": "你发起的会话会在首次回复开始时生成简短标题，并显示在任务会话列表中。你可以选择生成标题的模型。「自动」会使用会话后端中最轻量的模型；远程托管的后端不支持自动生成标题。",
     "quotaNote": "每次生成标题都会消耗所选后端的配额或额度，并将会话的第一条消息发送给该后端。",
     "model": "标题生成模型",
     "mode": "标题生成模型设置",

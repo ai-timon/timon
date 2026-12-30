@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "小组件"
     },
+    "pageColumn": {
+      "title": "栏",
+      "home": "放回页面旁边",
+      "absent": "此栏属于此处未打开的页面。请关闭它，或在旁边打开该页面。"
+    },
     "widgetCard": {
       "title": "小组件",
       "missing": "此处无法使用小组件 {widget}。"
@@ -24,6 +29,7 @@
     "closeTab": "关闭 {title}",
     "detach": "在独立窗口中打开",
     "resize": "调整大小",
+    "resizeLine": "拖动以移动整条线",
     "unavailable": "内容不可用 — {plugin}",
     "refused": {
       "maxIslands": "最多 8 个面板",
@@ -45,7 +51,11 @@
       "root": "已在工作区边缘打开 {title}",
       "closed": "已关闭 {title}",
       "float": "已在浮窗中打开 {title}",
-      "minimized": "已最小化 {title}"
+      "minimized": "已最小化 {title}",
+      "between": "已将 {title} 插入两个面板之间",
+      "shown": "{title}，第 {position} 个，共 {count} 个",
+      "swap": "已将 {title} 与 {target} 互换",
+      "slot": "已将 {title} 放入空位"
     },
     "openIn": {
       "menu": "拆分打开",
@@ -71,13 +81,20 @@
       "top": "放在 {target} 上方",
       "bottom": "放在 {target} 下方",
       "center": "向 {target} 添加标签页",
+      "stack": "与 {target} 叠放",
+      "swap": "与 {target} 互换",
+      "slot": "放在这里",
       "root": {
-        "left": "在左侧新建一列",
-        "right": "在右侧新建一列",
-        "top": "在顶部新建一行",
-        "bottom": "在底部新建一行"
+        "left": "左侧整高的一列",
+        "right": "右侧整高的一列",
+        "top": "顶部整宽的一行",
+        "bottom": "底部整宽的一行"
       },
-      "float": "在浮窗中打开（Alt）"
+      "float": "在浮窗中打开（Alt）",
+      "between": {
+        "column": "插入两者之间（本列）",
+        "row": "插入两者之间（并排）"
+      }
     },
     "drag": {
       "island": "拖动以移动此面板"
@@ -120,6 +137,11 @@
     },
     "file": {
       "title": "文件"
+    },
+    "slot": {
+      "label": "空位",
+      "close": "关闭此空位",
+      "closed": "空位已关闭"
     },
     "popup": {
       "open": "在浮窗中打开 {title}",

@@ -134,7 +134,7 @@ export function PreparationCard({ step, stays }: { step: OnboardingStepId; stays
       aria-hidden={!shown}
       data-preparation={headline}
       className={cn(
-        'fixed bottom-[18px] right-[18px] z-40 rounded-[15px] bg-card text-card-foreground shadow-elev-3 ring-1 ring-border',
+        'fixed bottom-[max(18px,var(--timon-phone-room-b,0px))] right-[18px] z-40 rounded-[15px] bg-card text-card-foreground shadow-elev-3 ring-1 ring-border',
         'transition-all duration-500 ease-out motion-reduce:transition-none',
         folded ? 'w-[184px] px-3 py-[9px]' : 'w-[270px] px-3.5 py-3',
         headline === 'failed' && !folded && 'w-[320px]',

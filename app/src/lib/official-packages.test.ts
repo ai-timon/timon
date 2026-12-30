@@ -49,6 +49,16 @@ test('every file that draws imports what the build turns its JSX into', () => {
 
 test('there is at least one official package to check', () => assert.ok(packages.length > 0));
 
+test('every package of plugins/ is one of them', () => {
+  const withManifest = readdirSync(PLUGINS, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(PLUGINS, entry.name, 'package.json')))
+    .map((entry) => entry.name);
+  const unchecked = withManifest.filter((name) => !packages.includes(name));
+  // A package whose script does not name `scripts/build-package.mjs` is built by
+  // nobody's check: this file is what reads them all.
+  assert.deepEqual(unchecked, [], `these packages escape every check here: ${unchecked.join(', ')}`);
+});
+
 for (const name of packages) {
   const dir = join(PLUGINS, name);
 

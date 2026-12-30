@@ -1,6 +1,15 @@
 /** Height cap of the chat composer, shared by the keystroke fit and the width observer. */
 export const COMPOSER_MAX_HEIGHT = 200;
 
+/**
+ * The same cap as CSS, lower on a short screen: with a phone's keyboard up,
+ * a long message at the full cap pushed the composer's buttons out of view.
+ * 340px is what surrounds the text at most there (the top bars, one floor of
+ * the stack, the composer's own rows). Two lines always show; past the cap the
+ * text scrolls in its box.
+ */
+export const COMPOSER_MAX_HEIGHT_CSS = `max(72px, min(${COMPOSER_MAX_HEIGHT}px, calc(var(--timon-vvh, 100dvh) - 340px)))`;
+
 /** Subset of HTMLTextAreaElement the fit needs, so tests can drive it without a DOM. */
 export interface FitTarget {
   style: { height: string };

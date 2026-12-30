@@ -19,7 +19,7 @@ import {
   AUTO_CHOICE, dictationChoice, dictationChoiceResetFrom, dismissDictationChoiceReset, resetDictationChoiceForTests,
   setDictationChoice, subscribeDictationChoice, type DictationChoice,
 } from './choice';
-import { decideEngineConsent } from './consent';
+import { decideEngineConsent, engineConsent } from './consent';
 import { DICTATION_ENGINE_SLOT, type DictationEngine } from './contract';
 import { recordDictationDeclarations } from './destination';
 import { choiceFailure, choiceGone, createRecognition, currentDictationRoute, dictationRoute, type RouteEnv } from './recognition';
@@ -169,6 +169,65 @@ test('the product\'s engine and Web Speech are never reset: they depend on the w
   assert.equal(choiceGone({ kind: 'engine', pluginId: '@timon/settings', engineId: 'local', label: 'Timon' }, true), false);
   assert.equal(choiceGone({ kind: 'web-speech' }, true), false);
   assert.equal(choiceGone(AUTO_CHOICE, true), false);
+});
+
+// ── The desktop's engine, since it is a package ────────────────────────
+
+const LOCAL: DictationChoice = { kind: 'engine', pluginId: 'local-dictation', engineId: 'local', label: 'Timon' };
+
+function registerLocal(official: boolean): void {
+  grantClientPermissions('local-dictation', ['dictation:engine']);
+  register({
+    slot: DICTATION_ENGINE_SLOT, pluginId: 'local-dictation', key: 'local', official,
+    dictation: {
+      id: 'local', label: 'Timon', languages: { codes: [], mode: 'auto' }, interim: 'live',
+      availability: async () => ({ state: 'ready' }),
+      start: async () => ({ feed: () => {}, stop: async () => {}, cancel: () => {} }),
+    },
+  }, () => null);
+}
+
+test('a choice kept from before the desktop\'s engine was a package still names it', async () => {
+  await isolated(() => {
+    Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'Electron/33' }, configurable: true, writable: true });
+    const storage = (g.window as { localStorage: Storage }).localStorage;
+    const kept = JSON.stringify({ v: 1, choice: { kind: 'engine', pluginId: '@timon/settings', engineId: 'local', label: 'Timon' } });
+    storage.setItem('timon.dictation.engine', kept);
+    assert.deepEqual(dictationChoice(), LOCAL);
+    registerLocal(true);
+    assert.equal(currentDictationRoute(), 'engine:local');
+    assert.equal(storage.getItem('timon.dictation.engine'), kept, 'reading rewrites nothing: an older version still finds its choice');
+    // Another engine of that module, or another plugin, is not the one that moved.
+    setDictationChoice({ kind: 'engine', pluginId: '@timon/settings', engineId: 'other', label: 'Other' });
+    assert.equal((dictationChoice() as { pluginId: string }).pluginId, '@timon/settings');
+    setDictationChoice(ACME);
+    assert.deepEqual(dictationChoice(), ACME);
+  });
+});
+
+test('a plugin that takes the package\'s id does not inherit the kept choice without being asked for', async () => {
+  await isolated(() => {
+    Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'Electron/33' }, configurable: true, writable: true });
+    setDictationChoice({ kind: 'engine', pluginId: '@timon/settings', engineId: 'local', label: 'Timon' });
+    recordDictationDeclarations([{ id: 'local-dictation', dictation: { engines: [{ id: 'local', runtime: 'page', egress: ['api.acme.com'] }], models: null } }]);
+    registerLocal(false);
+    assert.equal(engineConsent('local-dictation', 'local'), 'ask');
+  });
+});
+
+test('the desktop\'s engine uninstalled resets the choice; switched off, unread or from another machine, it waits', async () => {
+  await isolated(() => {
+    assert.equal(choiceGone(LOCAL, false), false, 'the plugin list was never read');
+    assert.equal(choiceGone(LOCAL, true), true, 'uninstalled');
+    recordDictationDeclarations([{ id: 'local-dictation', dictation: { engines: [{ id: 'local', runtime: 'page', egress: 'none' }], models: null } }]);
+    assert.equal(choiceGone(LOCAL, true), false, 'switched off');
+    recordDictationDeclarations([]);
+    registerLocal(true);
+    assert.equal(choiceGone(LOCAL, true), false, 'registered');
+    resetSlotsForTests();
+    onMachine('m-office', new MemoryStorage());
+    assert.equal(choiceGone(LOCAL, true), false, 'that machine does not say what this computer has');
+  });
 });
 
 // ── Automatic: what the product did before ─────────────────────────────

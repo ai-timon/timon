@@ -1,0 +1,23 @@
+{
+  "phoneBar": {
+    "back": "뒤로",
+    "open": "{name}: 탭 및 도구",
+    "sheet": "탭 및 도구",
+    "conversation": "대화",
+    "agentsWorking": "{count}개 작업 중",
+    "agentsWaiting": "{count, plural, other {#개 응답 대기 중}}",
+    "atHand": "지금 쓰는 에이전트",
+    "closeWheel": "닫기",
+    "tabs": "열린 탭",
+    "stack": {
+      "questions": "질문 {count}개",
+      "decisions": "결정 {count}개",
+      "queued": "대기 중 {count}개",
+      "tools": "실행 중인 도구 {count}개",
+      "subagents": "하위 에이전트 {count}개",
+      "missions": "미션 {count}개",
+      "unfold": "자세히 보기",
+      "fold": "자세히 숨기기"
+    }
+  }
+}

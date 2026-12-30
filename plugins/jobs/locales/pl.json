@@ -2,5 +2,68 @@
   "widget": {
     "title": "Strumienie pracy",
     "description": "Twoje bieżące cele we wszystkich projektach: postęp, następny krok i to, co czeka na Ciebie."
-  }
+  },
+  "section": {
+    "turn": "Twoja kolej",
+    "active": "W toku",
+    "queued": "Następne",
+    "unlinked": "Poza strumieniami pracy",
+    "finished": "Zakończone w tym tygodniu"
+  },
+  "empty": {
+    "turn": "Brak decyzji do podjęcia.",
+    "active": "Brak aktywnego strumienia pracy. Agent może go otworzyć na prośbę."
+  },
+  "filter": {
+    "label": "Filtruj według projektu",
+    "all": "Wszystkie projekty"
+  },
+  "turn": {
+    "delivery": "Dostawa do potwierdzenia",
+    "decision": "Decyzja",
+    "person": "Twoje działanie",
+    "step": "Krok do zatwierdzenia",
+    "publish": "Publikacja do zatwierdzenia",
+    "question": "Pytanie",
+    "series_plan": "Plan do zatwierdzenia"
+  },
+  "next": {
+    "blocked": "Zablokowane: {reason}",
+    "waitingOn": "Czeka na: {what}"
+  },
+  "progress": {
+    "milestones": "{validated}/{total, plural, one {# kamień milowy} few {# kamienie milowe} many {# kamieni milowych} other {# kamienia milowego}}",
+    "none": "Brak kamieni milowych"
+  },
+  "milestone": {
+    "validated": "zatwierdzony",
+    "ready": "praca wykonana, do zatwierdzenia"
+  },
+  "state": {
+    "waiting": "Twoja kolej",
+    "blocked": "Zablokowane",
+    "working": "W toku",
+    "done": "Gotowe"
+  },
+  "link": {
+    "task": "Zadanie",
+    "mission": "Rozmowa",
+    "series": "Seria",
+    "todo": "TO DO",
+    "pull_request": "Prośba o scalenie"
+  },
+  "delivery": {
+    "question": "Czy ten strumień pracy został dostarczony?",
+    "confirm": "Potwierdź dostawę",
+    "decline": "Jeszcze nie"
+  },
+  "detail": {
+    "doneWhen": "Zakończone, gdy",
+    "milestones": "Kamienie milowe",
+    "work": "Powiązana praca",
+    "conversation": "Otwórz rozmowę"
+  },
+  "loading": "Wczytywanie…",
+  "retry": "Spróbuj ponownie",
+  "unreachable": "Timon nie odpowiada."
 }

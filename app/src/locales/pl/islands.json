@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widżety"
     },
+    "pageColumn": {
+      "title": "Kolumna",
+      "home": "Przywróć obok strony",
+      "absent": "Ta kolumna należy do strony, która nie jest tu otwarta. Zamknij ją lub otwórz stronę obok."
+    },
     "widgetCard": {
       "title": "Widżet",
       "missing": "Widżet {widget} nie jest tu dostępny."
@@ -24,6 +29,7 @@
     "closeTab": "Zamknij {title}",
     "detach": "Otwórz w oknie",
     "resize": "Zmień rozmiar",
+    "resizeLine": "Przeciągnij, aby przesunąć całą linię",
     "unavailable": "Zawartość niedostępna — {plugin}",
     "refused": {
       "maxIslands": "Najwyżej 8 wysp",
@@ -45,7 +51,11 @@
       "root": "Otwarto {title} wzdłuż krawędzi obszaru roboczego",
       "closed": "Zamknięto {title}",
       "float": "Otwarto {title} jako okno wyskakujące",
-      "minimized": "Zminimalizowano {title}"
+      "minimized": "Zminimalizowano {title}",
+      "between": "Wstawiono {title} między dwie wyspy",
+      "shown": "{title}, {position} z {count}",
+      "swap": "Zamieniono miejscami {title} i {target}",
+      "slot": "Umieszczono {title} w pustym miejscu"
     },
     "openIn": {
       "menu": "Otwórz w podziale",
@@ -71,13 +81,20 @@
       "top": "Ułóż nad {target}",
       "bottom": "Ułóż pod {target}",
       "center": "Dodaj kartę do {target}",
+      "stack": "Ułóż razem z {target}",
+      "swap": "Zamień miejscami z {target}",
+      "slot": "Umieść tutaj",
       "root": {
-        "left": "Nowa kolumna po lewej",
-        "right": "Nowa kolumna po prawej",
-        "top": "Nowy wiersz u góry",
-        "bottom": "Nowy wiersz u dołu"
+        "left": "Kolumna na całą wysokość, po lewej",
+        "right": "Kolumna na całą wysokość, po prawej",
+        "top": "Wiersz na całą szerokość, u góry",
+        "bottom": "Wiersz na całą szerokość, u dołu"
       },
-      "float": "Otwórz jako okno wyskakujące (Alt)"
+      "float": "Otwórz jako okno wyskakujące (Alt)",
+      "between": {
+        "column": "Wstaw pomiędzy, w tej kolumnie",
+        "row": "Wstaw pomiędzy, obok siebie"
+      }
     },
     "drag": {
       "island": "Przeciągnij, aby przenieść tę wyspę"
@@ -120,6 +137,11 @@
     },
     "file": {
       "title": "Plik"
+    },
+    "slot": {
+      "label": "Puste miejsce",
+      "close": "Zamknij to puste miejsce",
+      "closed": "Zamknięto puste miejsce"
     },
     "popup": {
       "open": "Otwórz {title} jako okno wyskakujące",

@@ -20,6 +20,9 @@ declare module '@timon/ui' {
   /** API 40. Available inside the active call.bubble occupant. */
   export function useCallBubble(): import('./voice.js').CallBubbleContext;
 
+  /** Client API 43. Available inside a component registered in `call.sphere.style`. */
+  export function useCallSphere(): import('./voice.js').CallSphereContext;
+
   /**
    * A voice call is connecting or on, in any tab or window of this browser
    * (client API 40). Ask just before you play a sound of your own, and drop the
@@ -41,6 +44,74 @@ declare module '@timon/ui' {
 
   /** A component the product owns, rendered by the host's React. */
   export type PlatformComponent = (props: Record<string, unknown>) => unknown;
+
+  /** API 43. The flat component library. Existing unprefixed components keep their original props. */
+  export const KitButton: PlatformComponent;
+  export const KitIconButton: PlatformComponent;
+  export const KitInput: PlatformComponent;
+  export const KitTextarea: PlatformComponent;
+  export const KitSelect: PlatformComponent;
+  export const KitPillTabs: PlatformComponent;
+  export const KitSwitch: PlatformComponent;
+  export const KitCheckbox: PlatformComponent;
+  export const KitRadio: PlatformComponent;
+  export const KitSlider: PlatformComponent;
+  export const KitSearchTrigger: PlatformComponent;
+  export const KitStatusDot: PlatformComponent;
+  export const KitStatusPill: PlatformComponent;
+  export const KitTag: PlatformComponent;
+  export const KitCount: PlatformComponent;
+  export const KitKbd: PlatformComponent;
+  export const KitAvatar: PlatformComponent;
+  export const KitProgress: PlatformComponent;
+  export const KitSkeleton: PlatformComponent;
+  export const KitStatePanel: PlatformComponent;
+  export const KitTable: PlatformComponent;
+  export const KitListRow: PlatformComponent;
+  export const KitSettingsRow: PlatformComponent;
+  export const KitNotificationFeed: PlatformComponent;
+  export const KitDialog: PlatformComponent;
+  export const KitSheet: PlatformComponent;
+  export const KitDrawer: PlatformComponent;
+  export const KitPopover: PlatformComponent;
+  export const KitMenu: PlatformComponent;
+  export const KitContextMenu: PlatformComponent;
+  export const KitTooltip: PlatformComponent;
+  export const KitToast: PlatformComponent;
+  export const KitCommandPalette: PlatformComponent;
+  export const KitIsland: PlatformComponent;
+  export const KitTopBar: PlatformComponent;
+  export const KitVerticalNav: PlatformComponent;
+  export const KitNavItem: PlatformComponent;
+  export const KitTabs: PlatformComponent;
+  export const KitLogo: PlatformComponent;
+  export const KitIslandWorkspace: PlatformComponent;
+  export const KitMessageBubble: PlatformComponent;
+  export const KitReplyQuote: PlatformComponent;
+  export const KitToolCard: PlatformComponent;
+  export const KitCodeBlock: PlatformComponent;
+  export const KitQueuedTurnsPanel: PlatformComponent;
+  export const KitComposer: PlatformComponent;
+  export const KitComposerContext: PlatformComponent;
+  export const KitContextRing: PlatformComponent;
+  export const KitAskBox: PlatformComponent;
+  export const KitDecisionCard: PlatformComponent;
+  export const KitPermissionCard: PlatformComponent;
+  export const KitPlanCard: PlatformComponent;
+  export const KitElicitationCard: PlatformComponent;
+  export const KitAgentHead: PlatformComponent;
+  export const KitAgentTab: PlatformComponent;
+  export const KitAgentWheel: PlatformComponent;
+  export const KitHomeAgents: PlatformComponent;
+  export const KitWorkspaceDetails: PlatformComponent;
+  export const KitKanbanColumn: PlatformComponent;
+  export const KitKanbanCard: PlatformComponent;
+  export const KitQuotaRings: PlatformComponent;
+  export const KitQuotaPanel: PlatformComponent;
+  export const KitHorizonScene: PlatformComponent;
+  export const KitScenePlaque: PlatformComponent;
+  export const KitBrainPage: PlatformComponent;
+  export const KitAgentTabList: PlatformComponent;
 
   /** Renders whatever plugins registered in a slot this surface declares. */
   export const Slot: PlatformComponent;
@@ -111,6 +182,19 @@ declare module '@timon/ui' {
    * Client API 6: a plugin importing it declares `"apiVersion": 6`.
    */
   export const AnchoredPopover: PlatformComponent;
+
+  /**
+   * On a phone, the top bar is one line on every page and the widgets
+   * placed on it wait in the menu. What a widget wraps in this stays on the bar:
+   * the bell, an alert. Keep it to one icon. Props: `children`,
+   * and `only` for something shown on that bar and nowhere else (a shorter form
+   * of what the widget already paints in place). Without `only`, the children
+   * are painted in place everywhere else.
+   * Client API 42: a plugin naming it in braces declares `"apiVersion": 42`; one
+   * that also runs on an older Timon reads the module as a namespace and tests
+   * `ui.PhoneBarItem`.
+   */
+  export const PhoneBarItem: PlatformComponent;
 
   /**
    * For a floating surface you mount yourself (your own portal, Radix or

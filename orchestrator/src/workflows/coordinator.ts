@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { agentDir } from '../paths.js';
 import { sendAgentMessage } from '../agent-messages.js';
 import { redactDeep } from '../secrets/redact.js';
+import { missionInCall } from '../plugins/voice-facade.js';
 
 /**
  * The pilot of a workflow is the agent assigned to it (`workflows.agent_name`,
@@ -130,12 +131,13 @@ const delivering = new Set<string>();
 export const workflowReportDeliveryActive = (missionId: string): boolean => delivering.has(missionId);
 
 /** Delivery belongs to workflows even when Kanban and its wake loop are disabled.
- * Pending rows survive restarts; busy pilots receive one batch between turns. */
+ * Pending rows survive restarts; busy pilots receive one batch between turns, and
+ * a pilot in a voice call once the call is over, as with the wake loop. */
 export async function flushWorkflowReports(): Promise<void> {
   const messages = db.prepare("SELECT * FROM agent_messages WHERE status='pending' AND id LIKE 'workflow-report:%' ORDER BY created_at LIMIT 1000").all() as AgentMessageRow[];
   const targets = new Set(messages.flatMap((message) => message.to_mission ? [message.to_mission] : []));
   for (const missionId of targets) {
-    if (delivering.has(missionId) || getTurnState(missionId)?.turnActive) continue;
+    if (delivering.has(missionId) || getTurnState(missionId)?.turnActive || missionInCall(missionId)) continue;
     const batch = messages.filter((message) => message.to_mission === missionId && dbApi.getMessage(message.id)?.status === 'pending');
     if (!batch.length) continue;
     delivering.add(missionId);

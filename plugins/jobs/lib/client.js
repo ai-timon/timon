@@ -12,7 +12,70 @@ var de_default = {
   widget: {
     title: "Vorhaben",
     description: "Ihre laufenden Ziele in allen Projekten: Fortschritt, nächster Schritt und was auf Sie wartet."
-  }
+  },
+  section: {
+    turn: "Sie sind dran",
+    active: "In Arbeit",
+    queued: "Als Nächstes",
+    unlinked: "Außerhalb der Vorhaben",
+    finished: "Diese Woche abgeschlossen"
+  },
+  empty: {
+    turn: "Keine Entscheidung zu treffen.",
+    active: "Kein aktives Vorhaben. Ein Agent kann auf Anfrage eines eröffnen."
+  },
+  filter: {
+    label: "Nach Projekt filtern",
+    all: "Alle Projekte"
+  },
+  turn: {
+    delivery: "Lieferung zu bestätigen",
+    decision: "Entscheidung",
+    person: "Ihre Aktion",
+    step: "Schritt zu genehmigen",
+    publish: "Veröffentlichung zu genehmigen",
+    question: "Frage",
+    series_plan: "Plan zu genehmigen"
+  },
+  next: {
+    blocked: "Blockiert: {reason}",
+    waitingOn: "Wartet auf: {what}"
+  },
+  progress: {
+    milestones: "{validated}/{total, plural, one {# Meilenstein} other {# Meilensteine}}",
+    none: "Keine Meilensteine"
+  },
+  milestone: {
+    validated: "bestätigt",
+    ready: "Arbeit erledigt, zu bestätigen"
+  },
+  state: {
+    waiting: "Sie sind dran",
+    blocked: "Blockiert",
+    working: "In Arbeit",
+    done: "Erledigt"
+  },
+  link: {
+    task: "Aufgabe",
+    mission: "Unterhaltung",
+    series: "Serie",
+    todo: "TO DO",
+    pull_request: "Pull Request"
+  },
+  delivery: {
+    question: "Ist dieses Vorhaben geliefert?",
+    confirm: "Lieferung bestätigen",
+    decline: "Noch nicht"
+  },
+  detail: {
+    doneWhen: "Abgeschlossen, wenn",
+    milestones: "Meilensteine",
+    work: "Verknüpfte Arbeit",
+    conversation: "Unterhaltung öffnen"
+  },
+  loading: "Wird geladen…",
+  retry: "Erneut versuchen",
+  unreachable: "Timon antwortet nicht."
 };
 
 // locales/en.json
@@ -91,7 +154,70 @@ var es_default = {
   widget: {
     title: "Líneas de trabajo",
     description: "Tus objetivos en curso en todos los proyectos: progreso, próximo paso y lo que te espera."
-  }
+  },
+  section: {
+    turn: "Te toca",
+    active: "En curso",
+    queued: "A continuación",
+    unlinked: "Fuera de las líneas de trabajo",
+    finished: "Terminados esta semana"
+  },
+  empty: {
+    turn: "Ninguna decisión que tomar.",
+    active: "Ninguna línea de trabajo activa. Un agente puede abrir una si se lo pides."
+  },
+  filter: {
+    label: "Filtrar por proyecto",
+    all: "Todos los proyectos"
+  },
+  turn: {
+    delivery: "Entrega por confirmar",
+    decision: "Decisión",
+    person: "Tu acción",
+    step: "Paso por aprobar",
+    publish: "Publicación por aprobar",
+    question: "Pregunta",
+    series_plan: "Plan por aprobar"
+  },
+  next: {
+    blocked: "Bloqueado: {reason}",
+    waitingOn: "Esperando: {what}"
+  },
+  progress: {
+    milestones: "{validated}/{total, plural, one {# hito} other {# hitos}}",
+    none: "Sin hitos"
+  },
+  milestone: {
+    validated: "validado",
+    ready: "trabajo hecho, por validar"
+  },
+  state: {
+    waiting: "Te toca",
+    blocked: "Bloqueado",
+    working: "En curso",
+    done: "Terminado"
+  },
+  link: {
+    task: "Tarea",
+    mission: "Conversación",
+    series: "Serie",
+    todo: "TO DO",
+    pull_request: "Solicitud de cambios"
+  },
+  delivery: {
+    question: "¿Está entregada esta línea de trabajo?",
+    confirm: "Confirmar la entrega",
+    decline: "Todavía no"
+  },
+  detail: {
+    doneWhen: "Terminada cuando",
+    milestones: "Hitos",
+    work: "Trabajo vinculado",
+    conversation: "Abrir la conversación"
+  },
+  loading: "Cargando…",
+  retry: "Reintentar",
+  unreachable: "Timon no responde."
 };
 
 // locales/fr.json
@@ -170,7 +296,70 @@ var it_default = {
   widget: {
     title: "Filoni di lavoro",
     description: "I tuoi obiettivi in corso in tutti i progetti: avanzamento, prossimo passo e ciò che ti attende."
-  }
+  },
+  section: {
+    turn: "Tocca a te",
+    active: "In corso",
+    queued: "Prossimi",
+    unlinked: "Fuori dai filoni di lavoro",
+    finished: "Conclusi questa settimana"
+  },
+  empty: {
+    turn: "Nessuna decisione da prendere.",
+    active: "Nessun filone di lavoro attivo. Un agente può aprirne uno se glielo chiedi."
+  },
+  filter: {
+    label: "Filtra per progetto",
+    all: "Tutti i progetti"
+  },
+  turn: {
+    delivery: "Consegna da confermare",
+    decision: "Decisione",
+    person: "Azione tua",
+    step: "Passo da approvare",
+    publish: "Pubblicazione da approvare",
+    question: "Domanda",
+    series_plan: "Piano da approvare"
+  },
+  next: {
+    blocked: "Bloccato: {reason}",
+    waitingOn: "In attesa di: {what}"
+  },
+  progress: {
+    milestones: "{validated}/{total, plural, one {# traguardo} other {# traguardi}}",
+    none: "Nessun traguardo"
+  },
+  milestone: {
+    validated: "convalidato",
+    ready: "lavoro fatto, da convalidare"
+  },
+  state: {
+    waiting: "Tocca a te",
+    blocked: "Bloccato",
+    working: "In corso",
+    done: "Fatto"
+  },
+  link: {
+    task: "Attività",
+    mission: "Conversazione",
+    series: "Serie",
+    todo: "TO DO",
+    pull_request: "Richiesta di modifica"
+  },
+  delivery: {
+    question: "Questo filone di lavoro è consegnato?",
+    confirm: "Conferma la consegna",
+    decline: "Non ancora"
+  },
+  detail: {
+    doneWhen: "Concluso quando",
+    milestones: "Traguardi",
+    work: "Lavoro collegato",
+    conversation: "Apri la conversazione"
+  },
+  loading: "Caricamento…",
+  retry: "Riprova",
+  unreachable: "Timon non risponde."
 };
 
 // locales/ja.json
@@ -178,7 +367,70 @@ var ja_default = {
   widget: {
     title: "ワークストリーム",
     description: "全プロジェクトで進行中の目標：進捗、次のステップ、あなたの対応待ちの項目。"
-  }
+  },
+  section: {
+    turn: "あなたの番",
+    active: "進行中",
+    queued: "次に",
+    unlinked: "ワークストリーム外",
+    finished: "今週完了"
+  },
+  empty: {
+    turn: "決めることはありません。",
+    active: "進行中のワークストリームはありません。頼めばエージェントが開きます。"
+  },
+  filter: {
+    label: "プロジェクトで絞り込む",
+    all: "すべてのプロジェクト"
+  },
+  turn: {
+    delivery: "確認待ちの納品",
+    decision: "決定",
+    person: "あなたの操作",
+    step: "承認待ちのステップ",
+    publish: "承認待ちの公開",
+    question: "質問",
+    series_plan: "承認待ちの計画"
+  },
+  next: {
+    blocked: "ブロック中: {reason}",
+    waitingOn: "待機中: {what}"
+  },
+  progress: {
+    milestones: "{validated}/{total, plural, other {# 件のマイルストーン}}",
+    none: "マイルストーンなし"
+  },
+  milestone: {
+    validated: "承認済み",
+    ready: "作業完了、承認待ち"
+  },
+  state: {
+    waiting: "あなたの番",
+    blocked: "ブロック中",
+    working: "進行中",
+    done: "完了"
+  },
+  link: {
+    task: "タスク",
+    mission: "会話",
+    series: "シリーズ",
+    todo: "TO DO",
+    pull_request: "プルリクエスト"
+  },
+  delivery: {
+    question: "このワークストリームは納品されましたか？",
+    confirm: "納品を確認",
+    decline: "まだ"
+  },
+  detail: {
+    doneWhen: "完了の条件",
+    milestones: "マイルストーン",
+    work: "関連する作業",
+    conversation: "会話を開く"
+  },
+  loading: "読み込み中…",
+  retry: "再試行",
+  unreachable: "Timon が応答しません。"
 };
 
 // locales/ko.json
@@ -186,7 +438,70 @@ var ko_default = {
   widget: {
     title: "워크스트림",
     description: "모든 프로젝트의 진행 중인 목표: 진행률, 다음 단계, 내 처리를 기다리는 항목."
-  }
+  },
+  section: {
+    turn: "내 차례",
+    active: "진행 중",
+    queued: "다음",
+    unlinked: "워크스트림 밖",
+    finished: "이번 주 완료"
+  },
+  empty: {
+    turn: "내릴 결정이 없습니다.",
+    active: "진행 중인 워크스트림이 없습니다. 요청하면 에이전트가 하나를 엽니다."
+  },
+  filter: {
+    label: "프로젝트로 필터",
+    all: "모든 프로젝트"
+  },
+  turn: {
+    delivery: "확인할 납품",
+    decision: "결정",
+    person: "내 작업",
+    step: "승인할 단계",
+    publish: "승인할 게시",
+    question: "질문",
+    series_plan: "승인할 계획"
+  },
+  next: {
+    blocked: "차단됨: {reason}",
+    waitingOn: "대기 중: {what}"
+  },
+  progress: {
+    milestones: "{validated}/{total, plural, other {마일스톤 #개}}",
+    none: "마일스톤 없음"
+  },
+  milestone: {
+    validated: "승인됨",
+    ready: "작업 완료, 승인 필요"
+  },
+  state: {
+    waiting: "내 차례",
+    blocked: "차단됨",
+    working: "진행 중",
+    done: "완료"
+  },
+  link: {
+    task: "작업",
+    mission: "대화",
+    series: "시리즈",
+    todo: "TO DO",
+    pull_request: "풀 리퀘스트"
+  },
+  delivery: {
+    question: "이 워크스트림이 납품되었나요?",
+    confirm: "납품 확인",
+    decline: "아직 아님"
+  },
+  detail: {
+    doneWhen: "완료 조건",
+    milestones: "마일스톤",
+    work: "연결된 작업",
+    conversation: "대화 열기"
+  },
+  loading: "불러오는 중…",
+  retry: "다시 시도",
+  unreachable: "Timon이 응답하지 않습니다."
 };
 
 // locales/nl.json
@@ -194,7 +509,70 @@ var nl_default = {
   widget: {
     title: "Werkstromen",
     description: "Je lopende doelen in alle projecten: voortgang, volgende stap en wat op jou wacht."
-  }
+  },
+  section: {
+    turn: "Jouw beurt",
+    active: "Bezig",
+    queued: "Hierna",
+    unlinked: "Buiten de werkstromen",
+    finished: "Deze week afgerond"
+  },
+  empty: {
+    turn: "Geen beslissing te nemen.",
+    active: "Geen actieve werkstroom. Een agent kan er een openen als je het vraagt."
+  },
+  filter: {
+    label: "Filteren op project",
+    all: "Alle projecten"
+  },
+  turn: {
+    delivery: "Oplevering te bevestigen",
+    decision: "Beslissing",
+    person: "Jouw actie",
+    step: "Stap goed te keuren",
+    publish: "Publicatie goed te keuren",
+    question: "Vraag",
+    series_plan: "Plan goed te keuren"
+  },
+  next: {
+    blocked: "Geblokkeerd: {reason}",
+    waitingOn: "Wacht op: {what}"
+  },
+  progress: {
+    milestones: "{validated}/{total, plural, one {# mijlpaal} other {# mijlpalen}}",
+    none: "Geen mijlpalen"
+  },
+  milestone: {
+    validated: "bevestigd",
+    ready: "werk gedaan, te bevestigen"
+  },
+  state: {
+    waiting: "Jouw beurt",
+    blocked: "Geblokkeerd",
+    working: "Bezig",
+    done: "Klaar"
+  },
+  link: {
+    task: "Taak",
+    mission: "Gesprek",
+    series: "Reeks",
+    todo: "TO DO",
+    pull_request: "Pull-request"
+  },
+  delivery: {
+    question: "Is deze werkstroom opgeleverd?",
+    confirm: "Oplevering bevestigen",
+    decline: "Nog niet"
+  },
+  detail: {
+    doneWhen: "Klaar wanneer",
+    milestones: "Mijlpalen",
+    work: "Gekoppeld werk",
+    conversation: "Gesprek openen"
+  },
+  loading: "Laden…",
+  retry: "Opnieuw proberen",
+  unreachable: "Timon antwoordt niet."
 };
 
 // locales/pl.json
@@ -202,7 +580,70 @@ var pl_default = {
   widget: {
     title: "Strumienie pracy",
     description: "Twoje bieżące cele we wszystkich projektach: postęp, następny krok i to, co czeka na Ciebie."
-  }
+  },
+  section: {
+    turn: "Twoja kolej",
+    active: "W toku",
+    queued: "Następne",
+    unlinked: "Poza strumieniami pracy",
+    finished: "Zakończone w tym tygodniu"
+  },
+  empty: {
+    turn: "Brak decyzji do podjęcia.",
+    active: "Brak aktywnego strumienia pracy. Agent może go otworzyć na prośbę."
+  },
+  filter: {
+    label: "Filtruj według projektu",
+    all: "Wszystkie projekty"
+  },
+  turn: {
+    delivery: "Dostawa do potwierdzenia",
+    decision: "Decyzja",
+    person: "Twoje działanie",
+    step: "Krok do zatwierdzenia",
+    publish: "Publikacja do zatwierdzenia",
+    question: "Pytanie",
+    series_plan: "Plan do zatwierdzenia"
+  },
+  next: {
+    blocked: "Zablokowane: {reason}",
+    waitingOn: "Czeka na: {what}"
+  },
+  progress: {
+    milestones: "{validated}/{total, plural, one {# kamień milowy} few {# kamienie milowe} many {# kamieni milowych} other {# kamienia milowego}}",
+    none: "Brak kamieni milowych"
+  },
+  milestone: {
+    validated: "zatwierdzony",
+    ready: "praca wykonana, do zatwierdzenia"
+  },
+  state: {
+    waiting: "Twoja kolej",
+    blocked: "Zablokowane",
+    working: "W toku",
+    done: "Gotowe"
+  },
+  link: {
+    task: "Zadanie",
+    mission: "Rozmowa",
+    series: "Seria",
+    todo: "TO DO",
+    pull_request: "Prośba o scalenie"
+  },
+  delivery: {
+    question: "Czy ten strumień pracy został dostarczony?",
+    confirm: "Potwierdź dostawę",
+    decline: "Jeszcze nie"
+  },
+  detail: {
+    doneWhen: "Zakończone, gdy",
+    milestones: "Kamienie milowe",
+    work: "Powiązana praca",
+    conversation: "Otwórz rozmowę"
+  },
+  loading: "Wczytywanie…",
+  retry: "Spróbuj ponownie",
+  unreachable: "Timon nie odpowiada."
 };
 
 // locales/pt-BR.json
@@ -210,7 +651,70 @@ var pt_BR_default = {
   widget: {
     title: "Frentes de trabalho",
     description: "Seus objetivos em andamento em todos os projetos: progresso, próximo passo e o que espera por você."
-  }
+  },
+  section: {
+    turn: "Sua vez",
+    active: "Em andamento",
+    queued: "A seguir",
+    unlinked: "Fora das frentes de trabalho",
+    finished: "Concluídos nesta semana"
+  },
+  empty: {
+    turn: "Nenhuma decisão a tomar.",
+    active: "Nenhuma frente de trabalho ativa. Um agente pode abrir uma quando você pedir."
+  },
+  filter: {
+    label: "Filtrar por projeto",
+    all: "Todos os projetos"
+  },
+  turn: {
+    delivery: "Entrega a confirmar",
+    decision: "Decisão",
+    person: "Sua ação",
+    step: "Etapa a aprovar",
+    publish: "Publicação a aprovar",
+    question: "Pergunta",
+    series_plan: "Plano a aprovar"
+  },
+  next: {
+    blocked: "Bloqueado: {reason}",
+    waitingOn: "Aguardando: {what}"
+  },
+  progress: {
+    milestones: "{validated}/{total, plural, one {# marco} other {# marcos}}",
+    none: "Nenhum marco"
+  },
+  milestone: {
+    validated: "validado",
+    ready: "trabalho feito, a validar"
+  },
+  state: {
+    waiting: "Sua vez",
+    blocked: "Bloqueado",
+    working: "Em andamento",
+    done: "Concluído"
+  },
+  link: {
+    task: "Tarefa",
+    mission: "Conversa",
+    series: "Série",
+    todo: "TO DO",
+    pull_request: "Solicitação de alteração"
+  },
+  delivery: {
+    question: "Esta frente de trabalho foi entregue?",
+    confirm: "Confirmar a entrega",
+    decline: "Ainda não"
+  },
+  detail: {
+    doneWhen: "Concluída quando",
+    milestones: "Marcos",
+    work: "Trabalho vinculado",
+    conversation: "Abrir a conversa"
+  },
+  loading: "Carregando…",
+  retry: "Tentar de novo",
+  unreachable: "O Timon não responde."
 };
 
 // locales/zh-CN.json
@@ -218,7 +722,70 @@ var zh_CN_default = {
   widget: {
     title: "工作流线",
     description: "所有项目中正在推进的目标：进度、下一步以及等待你处理的事项。"
-  }
+  },
+  section: {
+    turn: "轮到你了",
+    active: "进行中",
+    queued: "接下来",
+    unlinked: "工作流线之外",
+    finished: "本周完成"
+  },
+  empty: {
+    turn: "没有需要做的决定。",
+    active: "没有进行中的工作流线。需要时可让智能体新建一个。"
+  },
+  filter: {
+    label: "按项目筛选",
+    all: "所有项目"
+  },
+  turn: {
+    delivery: "待确认的交付",
+    decision: "决定",
+    person: "你的操作",
+    step: "待批准的步骤",
+    publish: "待批准的发布",
+    question: "问题",
+    series_plan: "待批准的计划"
+  },
+  next: {
+    blocked: "受阻：{reason}",
+    waitingOn: "等待：{what}"
+  },
+  progress: {
+    milestones: "{validated}/{total, plural, other {# 个里程碑}}",
+    none: "没有里程碑"
+  },
+  milestone: {
+    validated: "已确认",
+    ready: "工作已完成，待确认"
+  },
+  state: {
+    waiting: "轮到你了",
+    blocked: "受阻",
+    working: "进行中",
+    done: "已完成"
+  },
+  link: {
+    task: "任务",
+    mission: "对话",
+    series: "系列",
+    todo: "TO DO",
+    pull_request: "拉取请求"
+  },
+  delivery: {
+    question: "这个工作流线已交付吗？",
+    confirm: "确认交付",
+    decline: "还没有"
+  },
+  detail: {
+    doneWhen: "完成条件",
+    milestones: "里程碑",
+    work: "关联的工作",
+    conversation: "打开对话"
+  },
+  loading: "加载中…",
+  retry: "重试",
+  unreachable: "Timon 没有响应。"
 };
 
 // src/strings.ts

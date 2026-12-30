@@ -13,7 +13,7 @@ sidebar_position: 2
 | **Projects** | One card per project, with its agents, grouped in one section per workspace (see [Projects](projects.md)). |
 | **Company** | An org chart of your agents, with a job title each. It comes with the **Company** plugin, switched off until you enable it on the Plugins page. |
 
-The address follows the view (`/agents?view=projects`), so a view can be bookmarked, opened in a new tab or reached with the browser's back button. The top bar, the side menu and the two widget columns of the page stay in place whatever the view.
+The address follows the view (`/agents?view=projects`), so a view can be bookmarked, opened in a new tab or reached with the browser's back button. The top bar, the side menu and the two widget columns of the page stay in place whatever the view. On a wide window, point just above a column and drag the handle that shows to move the whole column like a tile; its widgets can leave it too, as in [the chat](missions.md#move-a-column).
 
 **Projects** no longer has its own entry in the side menu: open **Agents** and select **Projects**. The former address `/projects` still works and opens that view.
 
@@ -319,9 +319,21 @@ The project's `AGENTS.md` and `CLAUDE.md`, when they exist in the working folder
 
 Select a row to read it. Items you can change carry an **editable** badge: **Edit** opens an editor and **Save** writes to the real source (the agent's file, its directives, the role, the memory rule or the skill), then the list is read again. Editing a role changes it for every agent that has it. Preamble, backend description and digest are written by Timon and cannot be edited.
 
+### Keep a memory rule out of unattended missions
+
+A rule about talking to you ("offer to continue in a new conversation when this one gets long") makes no sense in a mission nobody watches. Add it with `--attended-only`, or `attended_only: true` in the `memory_rule_add` tool, and only the missions you take part in receive it:
+
+```bash
+timon memory rule add "Offer the user a new conversation when the subject changes." --scope global --attended-only
+```
+
+Your conversations receive it, from the app or a messaging channel, and so does a run an agent's message starts to carry on one of them. Kanban tasks, routines, triggers, workflows and missions delegated by another agent do not. When you write in a run that started without you, other than a Kanban task or a routine, the rule is added the next time the agent's CLI starts. Without the option, a rule reaches every mission in its scope. `timon memory rule list` and the **Agent injections** widget mark these rules **attended only**. An agent archive or a team pack does not carry the limit: add such a rule again after an import.
+
 ### Removing or rewriting a memory rule
 
-A new mission normally picks up the agent's previous conversation, and that conversation still holds every rule the agent was given. So when you remove a memory rule (`timon memory rule rm`, the `memory_rule_rm` tool, or a plugin), or change its text, who it applies to, or switch it off, and when the memory curation rewords, replaces, merges or archives a rule on its own, every agent the rule could have reached starts a **fresh conversation** at its next mission: the agent itself for an agent rule, the agents of the project or the role, every agent for a global rule. The command, the tool and the injections widget name those agents. To know them before you delete a rule, run `timon memory rule rm <id> --dry-run` (`dry_run: true` in the tool): it lists the agents and leaves the rule in place. A conversation still open in a chat keeps its context until it ends; start a new one if the old rule must stop at once. Changing only a rule's tier or kind does not reset anything.
+A new mission normally picks up the agent's previous conversation, and that conversation still holds every rule the agent was given. So when you remove a memory rule (`timon memory rule rm`, the `memory_rule_rm` tool, or a plugin), or change its text, who it applies to, or switch it off, and when the memory curation rewords, replaces, merges or archives a rule on its own, every agent the rule could have reached starts a **fresh conversation** at its next mission: the agent itself for an agent rule, the agents of the project or the role, every agent for a global rule. For an attended-only rule, an agent you never talked to keeps its conversation. The command, the tool and the injections widget name those agents. To know them before you delete a rule, run `timon memory rule rm <id> --dry-run` (`dry_run: true` in the tool): it lists the agents and leaves the rule in place. A conversation still open in a chat keeps its context until it ends; start a new one if the old rule must stop at once. Changing only a rule's tier or kind does not reset anything.
+
+To correct a rule, edit it instead of adding a new one and deleting the old: `timon memory rule update <id> "<new text>"` (the `memory_rule_update` tool) changes its text, kind or tier and keeps its id. A new text resets the agents as above, the same ones `rm --dry-run` lists. When the meaning stays the same (a typo, a date), add `--keep-conversations` (`keep_conversations: true` in the tool): nobody starts over, and the agents get the new wording from their next mission on. Their earlier conversations still hold the old wording, so do not use it to take back an instruction that was wrong.
 
 A secret from the vault appears masked on this screen, and the item says what the agent receives: **masked here** means the agent gets the value in clear, **masked when sent** means it does not (a skill pasted for a backend that reaches neither the skill's folder nor Timon's tools). An item that contains a secret cannot be edited from the list, because saving the masked text would replace the real one. Next to a chat, the widget follows the open mission: its backend and model, and the skills it adds to the agent's own (a Kanban task adds `timon-task`, and `timon-worktree` when it works in a worktree), are listed as that mission received them. Elsewhere, the list shows the agent's start-up in general. Tools a task adds and the mission's own text are never part of it.
 
@@ -348,7 +360,7 @@ These keep every right:
 
 ## Working agents
 
-The **Working agents** widget shows the agents doing something right now: thinking, waiting for you, or done in the last minutes. It starts in the middle of the top bar (on a phone, in a row under it). A click on a tab opens that agent's chat.
+The **Working agents** widget shows the agents doing something right now: thinking, waiting for you, or done in the last minutes. It starts in the middle of the top bar (on a phone, the bar has [its own stack of agents](missions.md#a-conversation-on-a-phone)). A click on a tab opens that agent's chat.
 
 - **Pin** an agent with the pin at the bottom right of its tab, shown when you hover the tab: its tab stays, even when the agent rests, and pinned tabs come first. Your pins are kept for your account, on every device.
 - **Reorder the pinned tabs** by dragging a tab along the widget: a coloured line shows where it will land. A tab that was not pinned becomes pinned where you drop it. From the keyboard, right-click a pinned tab (the menu key) and choose **Move left** or **Move right** (**Move up** / **Move down** in a column).

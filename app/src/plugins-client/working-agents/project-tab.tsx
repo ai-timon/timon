@@ -67,6 +67,15 @@ export function ProjectTab({ group, identity, label, href, size, shape, vertical
   const closeMenu = useCallback(() => setMenu(null), []);
   const pinLabel = pinned ? t('strip.unpin', { name: label }) : t('strip.pin', { name: label });
 
+  const contextMenu = menu && (
+    <FileContextMenu
+      x={menu.x}
+      y={menu.y}
+      label={label}
+      items={[{ key: 'pin', label: pinLabel, icon: pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />, onSelect: onTogglePin }]}
+      onClose={closeMenu}
+    />
+  );
   const face = <ChipAvatar identity={identity} state={group.state} />;
   return (
     <span
@@ -143,15 +152,7 @@ export function ProjectTab({ group, identity, label, href, size, shape, vertical
           </button>
         </span>
       )}
-      {menu && (
-        <FileContextMenu
-          x={menu.x}
-          y={menu.y}
-          label={label}
-          items={[{ key: 'pin', label: pinLabel, icon: pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />, onSelect: onTogglePin }]}
-          onClose={closeMenu}
-        />
-      )}
+      {contextMenu}
       {list.open && list.at && createPortal(
         <div
           ref={list.panel}

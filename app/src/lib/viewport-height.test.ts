@@ -66,6 +66,8 @@ test('full-page shells are sized on the visible viewport, never on bare 100dvh',
     '../app/agents/agents-route.tsx',
     '../app/setup/agent/page.tsx',
     '../components/settings/settings-dialog-frame.tsx',
+    // The cockpit, whose chat card has a composer of its own.
+    './plugin-host/ui-layout.tsx',
   ]) {
     const source = read(file);
     assert.match(source, /h-\[var\(--timon-vvh,100dvh\)\]/, `${file} reads --timon-vvh`);
@@ -112,7 +114,28 @@ test('full-page shells shift by the keyboard pan', () => {
     '../app/agents/agents-route.tsx',
     '../app/setup/agent/page.tsx',
     '../components/settings/settings-dialog-frame.tsx',
+    './plugin-host/ui-layout.tsx',
   ]) {
     assert.match(read(file), /top-\[(calc\(50%\+)?var\(--timon-vvt,0px\)/, `${file} reads --timon-vvt`);
   }
+});
+
+test('with the keyboard up, the thread and the stack give way, never the composer', () => {
+  // jsdom lays nothing out: these are the three ways the thread or the text
+  // once kept a height the composer's buttons then paid for.
+  const css = read('../styles/globals.css');
+  const threadRules = css.match(/> \[data-chat-thread\] \{[^}]*\}/g) ?? [];
+  assert.equal(threadRules.length, 2);
+  for (const rule of threadRules) {
+    assert.match(rule, /flex-basis:/);
+    assert.doesNotMatch(rule, /min-height/, 'a minimum on the thread pushes the composer out');
+  }
+  assert.match(css, /\[data-composer-stack\]:has\(\.composer-tray\) \{[^}]*flex-shrink: 1000;/, 'the stack gives way before the thread');
+
+  const chat = read('../app/chat/chat-client.tsx');
+  const thread = chat.slice(chat.indexOf('data-chat-thread=""'), chat.indexOf('<BlockResizeContext.Provider value={blockResize}>'));
+  assert.ok(thread.length > 0);
+  assert.doesNotMatch(thread, /["\s:]p[tby]?-\d/, 'a box never gets shorter than its own padding');
+
+  assert.match(read('../components/chat/composer.tsx'), /maxHeight: COMPOSER_MAX_HEIGHT_CSS/);
 });

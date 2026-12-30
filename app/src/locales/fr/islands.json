@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Colonne",
+      "home": "Remettre à côté de la page",
+      "absent": "Cette colonne appartient à une page qui n'est pas ouverte ici. Fermez-la, ou ouvrez la page à côté."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "Le widget {widget} n'est pas disponible ici."
@@ -24,6 +29,7 @@
     "closeTab": "Fermer {title}",
     "detach": "Ouvrir dans une fenêtre",
     "resize": "Redimensionner",
+    "resizeLine": "Tirer pour déplacer toute la ligne",
     "unavailable": "Contenu indisponible — {plugin}",
     "refused": {
       "maxIslands": "8 îlots au plus",
@@ -45,7 +51,11 @@
       "root": "{title} ouvert le long du bord de l'espace",
       "closed": "{title} fermé",
       "float": "{title} ouvert en popup",
-      "minimized": "{title} réduit"
+      "minimized": "{title} réduit",
+      "between": "{title} intercalé entre deux îlots",
+      "shown": "{title}, {position} sur {count}",
+      "swap": "{title} échangé avec {target}",
+      "slot": "{title} placé dans l'emplacement vide"
     },
     "openIn": {
       "menu": "Ouvrir dans un split",
@@ -71,13 +81,20 @@
       "top": "Empiler au-dessus de {target}",
       "bottom": "Empiler sous {target}",
       "center": "Ajouter un onglet à {target}",
+      "stack": "Empiler avec {target}",
+      "swap": "Échanger avec {target}",
+      "slot": "Placer ici",
       "root": {
-        "left": "Nouvelle colonne à gauche",
-        "right": "Nouvelle colonne à droite",
-        "top": "Nouvelle rangée en haut",
-        "bottom": "Nouvelle rangée en bas"
+        "left": "Colonne sur toute la hauteur, à gauche",
+        "right": "Colonne sur toute la hauteur, à droite",
+        "top": "Rangée sur toute la largeur, en haut",
+        "bottom": "Rangée sur toute la largeur, en bas"
       },
-      "float": "Ouvrir en popup (Alt)"
+      "float": "Ouvrir en popup (Alt)",
+      "between": {
+        "column": "Intercaler entre les deux, dans cette colonne",
+        "row": "Intercaler entre les deux, côte à côte"
+      }
     },
     "drag": {
       "island": "Glisser pour déplacer cet îlot"
@@ -120,6 +137,11 @@
     },
     "file": {
       "title": "Fichier"
+    },
+    "slot": {
+      "label": "Emplacement vide",
+      "close": "Fermer cet emplacement vide",
+      "closed": "Emplacement vide fermé"
     },
     "popup": {
       "open": "Ouvrir {title} en popup",

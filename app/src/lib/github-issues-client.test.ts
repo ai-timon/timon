@@ -122,7 +122,9 @@ async function mount(reply: Reply = () => undefined) {
 async function loadClient(kit?: object): Promise<{ apply: (ctx: unknown) => () => void; cleanup: () => void }> {
   const source = readFileSync(resolve(process.cwd(), '..', 'plugins', 'github-issues', 'lib', 'client.js'), 'utf8');
   const platform = source
-    .replace(/import React, \{([^}]*)\} from "react";\n/, 'const React = globalThis.__issuesTestReact;\nconst {$1} = React;\n')
+    // `import { createElement as c }` renames with `as`; a destructuring const renames with `:`.
+    .replace(/import React, \{([^}]*)\} from "react";\n/, (_line, names) => `const React = globalThis.__issuesTestReact;\nconst {${names.replace(/ as /g, ': ')}} = React;\n`)
+    .replace(/import \{([^}]*)\} from "react";\n/, (_line, names) => `const {${names.replace(/ as /g, ': ')}} = globalThis.__issuesTestReact;\n`)
     .replace(/import \* as ui from "@timon\/ui";\n/, 'const ui = globalThis.__issuesTestUi;\n');
   assert.ok(!/from "(react|@timon\/ui)"/.test(platform), 'the bundle imports nothing but react and @timon/ui');
   const React = await import('react');

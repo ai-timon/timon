@@ -102,6 +102,20 @@ test('a type that declares no params is let through with a warning, not silently
   assert.match(result.warnings.join('\n'), /declares no params/);
 });
 
+test('the empty places of the cockpit take no island from the limit', () => {
+  const card = (id: string, params: Record<string, unknown>) =>
+    ({ id, kind: 'leaf', active: `t${id}`, tabs: [{ id: `t${id}`, content: { type: '@timon/ui-layout:widget-card', params } }] });
+  const problems = (empty: boolean) => {
+    const children = Array.from({ length: 8 }, (_, i) => card(`leaf${i}`, { widget: `plugin:acme:w${i}`, ...(empty && i === 7 ? { empty: true } : {}) }));
+    const stored = readStoredTree({ v: 1, focus: 'leaf0', pageless: true, root: { id: 'row', kind: 'split', dir: 'row', ratios: children.map(() => 1), children } });
+    const parsed = parseIslandsProposal({ view: '/', open: { content: board({ id: 'q3' }), edge: 'right' } });
+    assert.ok(parsed?.success);
+    return validateIslandsProposal(parsed.data, { ...ctx, current: stored }).problems.map((p) => p.code);
+  };
+  assert.deepEqual(problems(false), ['max_islands']);
+  assert.deepEqual(problems(true), []);
+});
+
 test('a layout holds the page exactly once, within the bounds', () => {
   const route = { tabs: [{ type: HOST_ROUTE }] };
   const leaf = { tabs: [board({ id: 'q' })] };

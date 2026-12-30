@@ -607,6 +607,7 @@ function createCalls(deps) {
     call.page = null;
     call.conversation = conversation2;
     call.heard = heardUntil;
+    deps.voice.follow(call.id, conversation2.missionId);
   }
   function join(userId, callId2, conversation2) {
     const call = liveCall(userId, callId2);
@@ -789,8 +790,20 @@ var SphereReport = schema((z) => z.object({
   longTasks: z.number().int().min(0).max(1e8).nullable(),
   longTaskMs: z.number().min(0).max(864e5).nullable()
 }).strict());
+var ReplySound = schema((z) => z.object({
+  reply: z.number().int().min(1).max(10),
+  by: z.enum(["sound", "words"]),
+  at: z.number().int().min(0).max(864e5),
+  windowMs: z.number().int().min(0).max(864e5),
+  received: z.number().min(0).max(1),
+  energy: z.number().min(0).max(1e9).nullable(),
+  clockMs: z.number().int().min(0).max(864e5),
+  context: z.enum(["running", "suspended", "other"]),
+  attachedAt: z.number().int().min(0).max(864e5).nullable(),
+  playingAt: z.number().int().min(0).max(864e5).nullable()
+}).strict());
 var PlaybackReport = schema((z) => z.object({
-  when: z.enum(["anomaly", "end"]),
+  when: z.enum(["anomaly", "reply", "end"]),
   verdict: z.enum(["nothing_received", "received_not_played", "played"]),
   refusal: z.enum(["NotAllowedError", "NotSupportedError", "other"]).nullable(),
   attached: z.boolean(),
@@ -822,7 +835,8 @@ var PlaybackReport = schema((z) => z.object({
     energy: z.number().min(0).max(1e9).nullable(),
     playedSeconds: z.number().int().min(0).max(86400),
     micMuted: z.boolean()
-  }).strict().optional()
+  }).strict().optional(),
+  reply: ReplySound().optional()
 }).strict());
 var REPORTS_PER_MINUTE = 10;
 function createPlaybackLog() {

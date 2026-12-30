@@ -12,7 +12,7 @@
  */
 import { useRef, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { composerTrayClass } from '@/components/chat/composer-stack';
+import { composerTrayClass, type TrayUrgency } from '@/components/chat/composer-stack';
 import { DockedCardProvider } from '@/components/chat/docked-card';
 import { PermissionCountdown } from '@/components/chat/permission-countdown';
 import { askQuestionAnswered, type AskUserQuestion } from '@/lib/ask-user-answers';
@@ -40,7 +40,7 @@ export function WaitingCardDock({ card, oldest, agent, highlighted = false, chil
   /** The first one waiting: open unless the person folded it. */
   oldest: boolean;
   agent: string;
-  /** A link led here: a stronger tint for a moment. */
+  /** A link led here: a stronger wash on the header for a moment. */
   highlighted?: boolean;
   children: ReactNode;
 }) {
@@ -66,11 +66,12 @@ export function WaitingCardDock({ card, oldest, agent, highlighted = false, chil
       data-waiting-card={card.id}
       data-waiting-dock={folded ? 'folded' : 'open'}
       data-waiting-kind={card.form ? 'form' : 'decision'}
+      data-tray-urgency={'warning' satisfies TrayUrgency}
       aria-label={heading}
       className={cn(
         composerTrayClass(),
-        'flex flex-col [--tray-fill:var(--card)] [--tray-foot:0rem] [--tray-tone:var(--warning)] dark:[--tray-fill:var(--surface-2)]',
-        highlighted ? '[--tray-strength:3.5]' : '[--tray-strength:1.5]',
+        'flex flex-col [--tray-foot:0rem]',
+        highlighted && '[--tray-wash:0.4]',
       )}
     >
       <button

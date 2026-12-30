@@ -599,6 +599,10 @@
   "appearance": {
     "title": "Apparence",
     "dockIconRow": "Icône pendant que Timon tourne",
+    "phoneTitle": "Sur ce téléphone",
+    "hand": "Main",
+    "handRight": "Droite",
+    "handLeft": "Gauche",
     "themeLayoutTitle": "Thème et disposition",
     "tintNative": "Gris natifs",
     "tintLightTitle": "Teinte du mode clair",
@@ -828,6 +832,8 @@
   },
   "browserToggle": {
     "close": "Replier le navigateur",
+    "closeFor": "Replier le navigateur de {agent}",
+    "openFor": "Ouvrir le navigateur de {agent}",
     "open": "Ouvrir le navigateur"
   },
   "agentTrash": {
@@ -1833,10 +1839,14 @@
     "openRightColumn": "Ouvrir la colonne de droite",
     "openMissions": "Ouvrir la liste des missions",
     "missionsPanel": "Missions",
+    "phonePages": "La conversation et ses colonnes",
     "swapColumns": "Inverser les colonnes",
     "columnMenu": "{column} : menu de la colonne",
     "swapColumnsHint": "Inverser les deux colonnes du chat",
+    "moveColumn": "Déplacer la colonne…",
+    "moveColumnHint": "La déplacer avec les flèches du clavier ; à la souris, glisser le trait en haut de la colonne",
     "columnMenuHint": "Clic droit : options de la colonne",
+    "columnDragHint": "Glisser : déplacer la colonne",
     "columnTabs": "Onglets de la colonne",
     "columnTab": "Onglet {n}",
     "columnTabEmpty": "Onglet {n} — vide",
@@ -1844,7 +1854,7 @@
     "addColumnTab": "Ajouter un onglet à cette colonne",
     "closeColumnTab": "Fermer cet onglet",
     "closeColumnTabHint": "Fermer cet onglet — ses cartes passent dans le premier onglet",
-    "resizeColumn": "{column} : redimensionner — glisser, ou flèches du clavier ; l'autre colonne suit, maintenir Ctrl pour ne redimensionner que celle-ci ; double-clic pour la largeur par défaut",
+    "resizeColumn": "{column} : redimensionner — glisser, ou flèches du clavier ; maintenir Ctrl (⌘ sur Mac) pour que l'autre colonne bouge en miroir ; double-clic pour la largeur par défaut",
     "resizeThread": "Conversation : redimensionner — glisser, ou flèches du clavier ; double-clic pour la largeur automatique",
     "addColumn": "Ajouter une colonne",
     "addColumnHint": "Ajouter une deuxième colonne à côté de celle-ci — elle se replie en onglet si l'écran est trop étroit",
@@ -3716,7 +3726,7 @@
   },
   "missionTitles": {
     "title": "Titres des conversations",
-    "description": "Une conversation que vous ouvrez reçoit un titre court à la fin de sa première réponse, affiché dans les listes de missions. Choisissez le modèle qui l'écrit : Automatique prend le modèle le plus léger du backend de la conversation ; un backend servi à distance ne peut pas le faire.",
+    "description": "Une conversation que vous ouvrez reçoit un titre court dès le début de sa première réponse, affiché dans les listes de missions. Choisissez le modèle qui l'écrit : Automatique prend le modèle le plus léger du backend de la conversation ; un backend servi à distance ne peut pas le faire.",
     "quotaNote": "Chaque titre généré consomme le quota ou les crédits du backend choisi, et le premier message de la conversation est envoyé à ce backend.",
     "model": "Modèle des titres",
     "mode": "Réglage du modèle des titres",

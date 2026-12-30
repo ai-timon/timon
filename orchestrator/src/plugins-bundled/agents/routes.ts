@@ -891,7 +891,13 @@ export function registerRoutes(app: express.IRouter): void {
       liveness: MissionLiveness;
       interrupted_reason: string | null;
       pending_messages: number;
+      /** Of those, the ones that call for a turn, and the ones that only wait to be read. */
+      pending_deliverable: number;
+      pending_informational: number;
       open_deliveries: number;
+      /** A person takes part in one of its RUNNING missions, not always the one
+       *  shown: an agent may run a task while its conversation stays open. */
+      attended: boolean;
     };
     const fineOf = (m: { id: string; agent_name: string; status: string }, turn: ReturnType<typeof getTurnState>) => {
       const reason = scoped.getMission(m.id)?.interrupted_reason ?? null;
@@ -907,8 +913,9 @@ export function registerRoutes(app: express.IRouter): void {
       };
     };
     // Rank first. Only the displayed mission needs the extra reads.
-    type Candidate = Omit<Entry, keyof ReturnType<typeof fineOf>> & { details: () => ReturnType<typeof fineOf> };
+    type Candidate = Omit<Entry, 'attended' | keyof ReturnType<typeof fineOf>> & { details: () => ReturnType<typeof fineOf> };
     const byAgent = new Map<string, Candidate>();
+    const attended = new Set<string>();
     const bump = (name: string, candidate: Candidate) => {
       const cur = byAgent.get(name);
       if (!cur || STATE_RANK[candidate.state] > STATE_RANK[cur.state]) {
@@ -923,6 +930,7 @@ export function registerRoutes(app: express.IRouter): void {
 
     for (const m of missions) {
       if (m.status === 'running') {
+        if (!attended.has(m.agent_name) && dbApi.missionAttended(m.id)) attended.add(m.agent_name);
         const pendingForMission = pending.filter((p) => p.mission_id === m.id);
         const hasPending = pendingByMission.has(m.id);
         // 'running' in the DB only means the process is alive — for
@@ -972,7 +980,7 @@ export function registerRoutes(app: express.IRouter): void {
     // is not shown.
     const visible = agentVisibility(viewerFromRequest(req));
     const out = [...byAgent.values()]
-      .map(({ details, ...entry }): Entry => ({ ...entry, ...details() }))
+      .map(({ details, ...entry }): Entry => ({ ...entry, ...details(), attended: attended.has(entry.name) }))
       .flatMap((e) => {
         const a = getActivityBadge(e.name);
         if (visible && a && !visible(a)) return [];
@@ -1106,7 +1114,7 @@ export function registerRoutes(app: express.IRouter): void {
         ? scopedDb(viewerFromRequest(req)).getMission(query.data.mission_id)
         : undefined;
       const overrides = mission && mission.agent_name.toLowerCase() === req.params.name.toLowerCase()
-        ? { ...mission, delegated: isDelegatedJob(mission) } : null;
+        ? { ...mission, delegated: isDelegatedJob(mission), attended: dbApi.missionAttended(mission.id) } : null;
       res.json(buildInjections(req.params.name, query.data.mission_text ?? '', overrides));
     } catch (err) {
       res.status(500).json(apiError('injections_failed', (err as Error).message, { detail: (err as Error).message }));

@@ -1,0 +1,60 @@
+{
+  "name": "@timon-ai/plugin-local-dictation",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": "./lib/client.js"
+  },
+  "files": [
+    "lib",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "local-dictation",
+    "apiVersion": 39,
+    "categories": [
+      "voice"
+    ],
+    "kind": [
+      "dictation"
+    ],
+    "label": "Local dictation",
+    "description": "Speech to text on this computer: the model is downloaded here and every word is recognised here, never sent anywhere.",
+    "author": "Timon",
+    "permissions": [
+      "dictation:engine"
+    ],
+    "system": [
+      "kit"
+    ],
+    "dictation": {
+      "engines": [
+        {
+          "id": "local",
+          "runtime": "page",
+          "egress": "none"
+        }
+      ]
+    },
+    "client": {
+      "slots": [
+        "dictation.engine"
+      ],
+      "external": [
+        "react",
+        "@timon/ui",
+        "@timon/system"
+      ],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

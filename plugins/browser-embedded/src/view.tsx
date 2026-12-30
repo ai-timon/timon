@@ -8,7 +8,7 @@ import {
   type PluginDrawer,
 } from '@timon/system';
 import { apiErrorMessage, cn, getLocale } from '@timon/ui';
-import { addressBarTarget, browserPanelBounds, detachedFrame, LANE_FOLLOW_QUIET_MS, laneCommandInput, laneLabel, laneToFollow, MAIN_BROWSER_LANE, nativeBrowserCommand, profileOptionLabel, profileOwnerLabel, SHARED_ORIGIN_WARNING, sharedLaneSites, shouldAutoClaim } from './browser.js';
+import { addressBarTarget, browserPanelBounds, detachedFrame, LANE_FOLLOW_QUIET_MS, laneCommandInput, laneLabel, laneToFollow, MAIN_BROWSER_LANE, nativeBrowserCommand, profileName, profileOptionLabel, profileOwnerLabel, SHARED_ORIGIN_WARNING, sharedLaneSites, shouldAutoClaim } from './browser.js';
 import { BrowserChromeSignin, chromeSigninReport, type ChromeSigninReason, type ChromeSigninStatus } from './chrome-signin.js';
 import { BrowserCredentials } from './credentials.js';
 import { DESKTOP_RES } from './display.js';
@@ -703,7 +703,8 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
       </label>
       <button type="button" className={button} disabled={!available || missionBound} aria-label={t('native.createProfile')} title={t('native.createProfile')} onClick={() => setCreating(!creating)}><Plus className="size-4" /></button>
               </div>
-    {profile && <p className="px-2 pt-1 text-[10px] text-muted-foreground">{t('native.profileOwner', { profile: profile.name, owner: profileOwnerLabel(profile.owner) })}</p>}
+    {profile && <p className="px-2 pt-1 text-[10px] text-muted-foreground">{t('native.profileOwner', { profile: profileName(profile), owner: profileOwnerLabel(profile.owner) })}</p>}
+    {profile?.scope_kind === 'general' && <p className="px-2 pt-1 text-[10px] text-muted-foreground">{t('native.generalProfileHint')}</p>}
     {missionForeign && <p role="status" className="px-2 py-1 text-[10px] text-muted-foreground">{t('native.foreignMission')}</p>}
     {missionBound && <p className="px-2 py-1 text-[10px] text-muted-foreground">{t('native.frozenProfile')} <a className="underline" href={`/edit?agent=${encodeURIComponent(agent)}`} onClick={(e) => { e.preventDefault(); openAgentEditor({ agent }); }}>{t('native.editAgent')}</a></p>}
     {creating && <form className="flex gap-1 p-1.5" onSubmit={(event) => { event.preventDefault(); void createProfile(); }}><input className={cn(field, 'flex-1')} autoFocus placeholder={t('native.profileName')} aria-label={t('native.profileName')} value={newProfileName} onChange={(event) => setNewProfileName(event.target.value)} /><button type="submit" className={button} disabled={!newProfileName.trim()}>{t('native.create')}</button></form>}

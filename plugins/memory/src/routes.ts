@@ -25,6 +25,25 @@ const JsonDocBody = schema((z) => z.object({ content: z.string() }).strict());
 const TextDocBody = schema((z) => z.union([z.string(), z.object({}).strict(), z.undefined()]));
 
 /**
+ * An edit of a rule: only the fields it names change. A field it does not know
+ * (`source`, say) is dropped, never written. `keep_conversations` is about the
+ * edit, not the rule.
+ */
+const RulePatchBody = schema((z) => z.object({
+  scope: z.enum(timon.memory.RULE_SCOPES),
+  project: z.string().nullable(),
+  agent: z.string().nullable(),
+  role: z.string().nullable(),
+  kind: z.enum(timon.memory.RULE_KINDS),
+  text: z.string().trim().min(1, 'cannot be empty'),
+  tier: z.enum(['normal', 'core']),
+  status: z.enum(['active', 'superseded', 'archived']),
+  supersedes: z.coerce.number().int().nullable(),
+  attended_only: z.boolean('attended_only must be true or false'),
+  keep_conversations: z.boolean(),
+}).partial());
+
+/**
  * The agent whose identity docs a write may touch, or `null` once refused.
  * Every `*.md` at the agent root is injected into the missions it runs
  * (`loadIdentityDocs`), so writing one rewrites its prompt: a mission-bound
@@ -103,6 +122,14 @@ function dryRunOf(req: Request): boolean | null {
   const value = req.query.dry_run;
   if (value === undefined || value === '0' || value === 'false') return false;
   return value === '1' || value === 'true' ? true : null;
+}
+
+/** A refused rule write: the daemon's own status and the rule already there, else 400. */
+function refuseRule(res: Response, err: unknown): void {
+  const { message } = err as Error;
+  const refusal = timon.kit.apiError('memory_rule_refused', message, { detail: message });
+  if (err instanceof timon.memory.MemoryRuleError) res.status(err.status).json({ ...refusal, duplicate: err.duplicate ?? null });
+  else res.status(400).json(refusal);
 }
 
 export function registerRoutes(app: Router): void {
@@ -296,13 +323,7 @@ export function registerRoutes(app: Router): void {
     try {
       const rule = memory.addMemoryRule((req.body ?? {}) as Record<string, unknown>, { actor: requestActor(req) });
       res.status(201).json({ ok: true, rule });
-    } catch (err) {
-      if (err instanceof memory.MemoryRuleError) {
-        res.status(err.status).json({ ...apiError('memory_rule_refused', err.message, { detail: err.message }), duplicate: err.duplicate ?? null });
-        return;
-      }
-      res.status(400).json(apiError('memory_rule_refused', (err as Error).message, { detail: (err as Error).message }));
-    }
+    } catch (err) { refuseRule(res, err); }
   });
 
   app.get('/api/memory/rules', (req, res) => {
@@ -345,21 +366,26 @@ export function registerRoutes(app: Router): void {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id)) { res.status(400).json(apiError('rule_id_invalid', 'invalid rule id')); return; }
-      const b = (req.body ?? {}) as Record<string, unknown>;
+      const body = RulePatchBody().safeParse(req.body ?? {});
+      if (!body.success) {
+        const issue = body.error.issues[0];
+        const field = issue?.path.join('.') || 'body';
+        const message = issue?.message ?? 'invalid';
+        // A message that names its field already (`attended_only`, worded as an addition words it) goes as it is.
+        refuseRule(res, new Error(message.startsWith(field) ? message : `${field}: ${message}`));
+        return;
+      }
+      const { keep_conversations: keepConversations, ...patch } = body.data;
+      if (Object.keys(patch).length === 0) { refuseRule(res, new Error('nothing to change: name at least one field of the rule')); return; }
       const rule = memory.getRule(id);
       if (rule && !visibleToCaller(req, rule)) { res.status(404).json(apiError('rule_not_found', 'rule not found')); return; }
       // Both where the rule is and where the patch moves it must be the caller's to edit.
       if (rule && rejectIfRuleTargetDenied(req, res, rule)) return;
-      if (rejectIfRuleTargetDenied(req, res, b)) return;
-      const patch: Parameters<typeof memory.editMemoryRule>[1] = {};
-      for (const k of ['scope', 'project', 'agent', 'role', 'kind', 'text', 'tier', 'status'] as const) {
-        if (k in b) (patch as Record<string, unknown>)[k] = b[k];
-      }
-      if ('supersedes' in b) patch.supersedes = b.supersedes == null ? null : Number(b.supersedes);
-      const edited = memory.editMemoryRule(id, patch);
+      if (rejectIfRuleTargetDenied(req, res, patch)) return;
+      const edited = memory.editMemoryRule(id, patch, { keepConversations });
       if (!edited) { res.status(404).json(apiError('rule_not_found', 'rule not found')); return; }
       res.json({ ...edited.rule, fresh_conversation: edited.freshConversation });
-    } catch (err) { res.status(400).json(apiError('memory_rule_refused', (err as Error).message, { detail: (err as Error).message })); }
+    } catch (err) { refuseRule(res, err); }
   });
 
   app.get('/api/memory/audit', (req, res) => {
