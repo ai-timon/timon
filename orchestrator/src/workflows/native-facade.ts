@@ -15,7 +15,7 @@
  */
 import { CronExpressionParser } from 'cron-parser';
 import { db, type WorkflowRow } from '../db.js';
-import { deleteTrigger, insertTrigger, parseTrigger, updateTriggerRow, type TriggerRow } from '../triggers/store.js';
+import { deleteTrigger, getTriggerRow, insertTrigger, parseTrigger, setTriggerSecret, updateTriggerRow, type TriggerRow } from '../triggers/store.js';
 import { nextScheduleAt } from '../triggers/engine.js';
 import { generateSecret, AUTH_SCHEMES, type AuthScheme } from '../triggers/signature.js';
 import { EVENT_KINDS, SLUG_RE, scheduleCadenceProblem, type EventKind, type TriggerAction } from '../triggers/schema.js';
@@ -90,7 +90,12 @@ function desired(workflow: WorkflowRow, node: Node, existing: TriggerRow | undef
   if (node.type === 'trigger.schedule') {
     const cron = String(node.config.cron ?? '');
     const tz = typeof node.config.tz === 'string' && node.config.tz ? node.config.tz : undefined;
-    try { CronExpressionParser.parse(cron, { tz }); } catch (err) { throw new Error(`node ${node.id}: invalid cron: ${(err as Error).message}`); }
+    // The cron parser accepts an unknown time zone and only fails on its first
+    // tick, once the row is being written: ask for the zone and a tick here.
+    if (tz) {
+      try { new Intl.DateTimeFormat(undefined, { timeZone: tz }); } catch { throw new Error(`node ${node.id}: invalid time zone ${JSON.stringify(tz)}`); }
+    }
+    try { CronExpressionParser.parse(cron, { tz }).next(); } catch (err) { throw new Error(`node ${node.id}: invalid cron: ${(err as Error).message}`); }
     const tooOften = scheduleCadenceProblem(cron, tz);
     if (tooOften) throw new Error(`node ${node.id}: ${tooOften}`);
     return { source: 'schedule', config: tz ? { cron, tz } : { cron }, slug: null };
@@ -134,7 +139,7 @@ function update(row: TriggerRow, workflow: WorkflowRow, node: Node, want: Desire
   const cronMoved = want.source === 'schedule' && JSON.stringify(kept) !== JSON.stringify(want.config);
   const nextRunAt = want.source !== 'schedule' || !enabled ? null
     : cronMoved || row.next_run_at === null ? nextScheduleAt(want.config, Date.now()) : row.next_run_at;
-  return updateTriggerRow(row.id, {
+  const updated = updateTriggerRow(row.id, {
     name: row.name,
     slug: want.slug,
     enabled,
@@ -145,6 +150,12 @@ function update(row: TriggerRow, workflow: WorkflowRow, node: Node, want: Desire
     actingAgent: null,
     nextRunAt,
   });
+  // A webhook first published without authentication has no secret, and a
+  // signed route without one refuses every call. An existing secret is never
+  // replaced: the sender already holds it.
+  if (want.source !== 'webhook' || want.config.auth === 'none' || row.secret !== null) return updated;
+  setTriggerSecret(row.id, generateSecret(want.config.auth));
+  return getTriggerRow(row.id)!;
 }
 
 /**
