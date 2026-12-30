@@ -93,7 +93,7 @@ const deviceToken = paired.kind === 'ok' ? paired.token : '';
 
 // What a configured install looks like: a file the person wrote, four-space
 // indent, keys this feature must not touch.
-const ORIGINAL = { version: 1, edition: 'expert', daemon: { listen: { port: 3999 } }, host: { gui: 'disabled' }, modules: { '@timon/video-factory': false } };
+const ORIGINAL = { version: 1, edition: 'expert', daemon: { listen: { port: 3999 } }, host: { gui: 'disabled' }, modules: { '@timon/tts': false } };
 writeFileSync(CONFIG_FILE, `${JSON.stringify(ORIGINAL, null, 4)}\n`);
 
 const CMD = checkBackendBinaries()[0]!.cmd;

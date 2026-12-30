@@ -7,7 +7,6 @@
     "@timon/browser-recording": false,
     "@timon/browser-annotations": false,
     "@timon/orchestrator-self": false,
-    "@timon/video-factory": false,
     "@timon/terminal-native": false,
     "@timon/todo-outcomes": false
   },
@@ -22,8 +21,7 @@
       "chat.panel.grepai",
       "chat.panel.docker",
       "chat.panel.git-remote",
-      "chat.panel.orchestrator-self",
-      "chat.panel.video-factory"
+      "chat.panel.orchestrator-self"
     ]
   }
 }
