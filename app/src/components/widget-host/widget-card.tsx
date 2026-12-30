@@ -5,6 +5,7 @@ import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { accessOfWidget, computerAccess } from '@/lib/computer-access';
 import { revealZone, useIslandReveal, useIslandRevealed } from '@/components/islands/island-reveal';
 import { Picto } from '@/components/picto';
+import { TileProblemMark } from '@/components/tile-header/tile-about';
 import { TILE_HEADER_PX, TileHandle, TileHeader, TileTitle } from '@/components/tile-header/tile-header';
 import { TileMenuButton, TilePointerMenu, useTileMenu } from '@/components/tile-header/tile-menu';
 import { cn } from '@/lib/utils';
@@ -15,7 +16,7 @@ import { useWidgetHost } from './widget-host';
 import { insertionSide, type WidgetLayout } from './widget-layout';
 import { WidgetMenuItems, wantsNativeMenu } from './widget-menu';
 import { effectiveWidgetStyle, useWidgetStyleDefaults } from './use-widget-style';
-import { WidgetPictoContext, WidgetSelfProvider, type WidgetMenuItem, type WidgetSelf } from './widget-self';
+import { WidgetPictoContext, WidgetSelfProvider, type WidgetAbout, type WidgetMenuItem, type WidgetSelf } from './widget-self';
 import type { WidgetOrientation } from './widget-dnd';
 
 /** Side where the insertion cursor is drawn on `targetId`. A widget coming
@@ -35,8 +36,10 @@ const fingerSlides = (e: React.PointerEvent, mobile: boolean, editing: boolean):
 
 /** A tab is a drag source AND a drop target, at any time: a stack is reordered
  *  between its tabs, not in the card's body, which belongs to docking. */
-function WidgetTab({ entry, selected, onSelect, panelId, side, count, attention }: { entry: WidgetLayout; selected: boolean; onSelect: () => void; panelId: string; side: 'avant' | 'apres' | null; count: number | null; attention: string | null }) {
+function WidgetTab({ entry, selected, onSelect, panelId, side, count, attention: waiting, about }: { entry: WidgetLayout; selected: boolean; onSelect: () => void; panelId: string; side: 'avant' | 'apres' | null; count: number | null; attention: string | null; about: WidgetAbout | null }) {
   const host = useWidgetHost();
+  // What is wrong is said with what waits: a tab has one name and one tooltip.
+  const attention = [waiting, ...about?.problems ?? []].filter(Boolean).join(' · ') || null;
   const widget = host.widget(entry.id);
   // A short name on the tab, the full one in the tooltip and for a screen reader.
   const short = widget?.tabTitle && widget.tabTitle !== widget.title ? widget.tabTitle : null;
@@ -68,7 +71,8 @@ function WidgetTab({ entry, selected, onSelect, panelId, side, count, attention 
     {widget?.icon && <span data-tab-picto="" className="flex shrink-0"><Picto icon={widget.icon} className="size-3.5" /></span>}
     <span data-tab-title="" className="min-w-0 max-w-40 truncate">{short ?? widget?.title}</span>
     {!!count && <span data-tab-count="" className="shrink-0 tabular-nums text-muted-foreground">{count}</span>}
-    {attention && <span aria-hidden data-tab-attention="" className="size-1.5 shrink-0 rounded-full bg-warning" />}
+    <TileProblemMark about={about} />
+    {waiting && <span aria-hidden data-tab-attention="" className="size-1.5 shrink-0 rounded-full bg-warning" />}
   </button>;
 }
 
@@ -206,13 +210,18 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   const publishMenu = useCallback((id: string, items: readonly WidgetMenuItem[] | null) => {
     setMenus((current) => (current[id] ?? null) === items ? current : { ...current, [id]: items });
   }, []);
+  // What each widget says of itself (`useWidgetAbout`), for the menu and, when something is wrong, the header.
+  const [abouts, setAbouts] = useState<Record<string, WidgetAbout | null>>({});
+  const publishAbout = useCallback((id: string, about: WidgetAbout | null) => {
+    setAbouts((current) => (current[id] ?? null) === about ? current : { ...current, [id]: about });
+  }, []);
   // What each widget reads about its card (`WidgetSelfProvider`), one object as
   // long as it says the same: a new one per render had React search every
   // widget of the page for its readers each time the page rendered.
   const selves = useMemo(() => new Map([entry, ...members].map(({ id }): [string, WidgetSelf] =>
-    [id, { id, tabbed, named: !bare, selected: id === entry.id, publishCount, publishMenu, publishAttention }])),
+    [id, { id, tabbed, named: !bare, selected: id === entry.id, publishCount, publishMenu, publishAttention, publishAbout }])),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [memberKey, tabbed, bare, entry.id, publishCount, publishMenu, publishAttention]);
+  [memberKey, tabbed, bare, entry.id, publishCount, publishMenu, publishAttention, publishAbout]);
   // The controls of the header, shown as an island's are: by the pointer on
   // it, or a finger's long press anywhere on the card.
   const reveal = useIslandReveal(frame, !bare && widget !== undefined, () => CARD_REVEAL, (el) => (
@@ -250,7 +259,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   }, [tabbed, memberKey]);
   // The strip's width follows the card's, not its own content: observing the
   // tab bar cannot loop on the change `fitTabs` makes.
-  const badgesKey = members.map(({ id }) => `${counts[id] ?? ''}:${attentions[id] ? 'dot' : ''}`).join('|');
+  const badgesKey = members.map(({ id }) => `${counts[id] ?? ''}:${attentions[id] ? 'dot' : ''}:${abouts[id]?.problems.length ? 'mark' : ''}`).join('|');
   useLayoutEffect(() => {
     const el = tablist.current;
     const bar = el?.parentElement;
@@ -282,7 +291,8 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
     !!frame.current && e.target instanceof Element && isOnTitleHandle(frame.current, e.target, shape, includeTabs);
   const headerShown = headerHidden && (revealed || menu.open || host.dragging !== null || host.paletteOpen);
   const menuLabel = t('widgets.settingsFor', { title: widget.title });
-  const menuItems = <WidgetMenuItems entry={entry} grouped={grouped} bare={bare} headerHidden={headerHidden} extra={menus[entry.id] ?? undefined} />;
+  const about = abouts[entry.id] ?? null;
+  const menuItems = <WidgetMenuItems entry={entry} grouped={grouped} bare={bare} headerHidden={headerHidden} about={about} extra={menus[entry.id] ?? undefined} />;
   const showTools = bare ? hintShown || menu.open || host.paletteOpen : revealed || host.paletteOpen;
   // The keyboard lifts the card by its handle, a real button.
   const handle = <TileHandle revealed={showTools} title={t('cockpit.board.move', { title: widget.title })} keyboard={{ ref: setActivatorNodeRef, props: { ...attributes, ...listeners } }} />;
@@ -348,6 +358,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
         {widget.icon && <span data-tile-picto="" className="flex shrink-0 text-muted-foreground"><Picto icon={widget.icon} className="size-4" /></span>}
         <TileTitle hidden={untitled}>{widget.title}</TileTitle>
         {!!count && <span data-tile-count="" className="shrink-0 text-xs tabular-nums text-muted-foreground">{count}</span>}
+        <TileProblemMark about={about} onOpen={menu.openFromButton} />
       </div>}
       {tabbed && <><div ref={tablist} role="tablist" aria-label={t('widgets.tabs')} className="widget-tablist flex min-w-0 items-center overflow-x-auto rounded-lg bg-muted p-[3px]"
       onKeyDown={(e) => {
@@ -359,11 +370,15 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
         host.onSelectTab(members[next]!.id);
         document.getElementById(`tab-${members[next]!.id}`)?.focus();
       }}>
-      {members.map((member) => <WidgetTab key={member.id} entry={member} selected={member.id === entry.id} onSelect={() => host.onSelectTab(member.id)} panelId={`panel-${member.id}`} side={cursorSide(members, host.dragging, member.id)} count={counts[member.id] ?? null} attention={attentions[member.id] ?? null} />)}
+      {members.map((member) => <WidgetTab key={member.id} entry={member} selected={member.id === entry.id} onSelect={() => host.onSelectTab(member.id)} panelId={`panel-${member.id}`} side={cursorSide(members, host.dragging, member.id)} count={counts[member.id] ?? null} attention={attentions[member.id] ?? null} about={abouts[member.id] ?? null} />)}
     </div><WidgetTabEnd entry={entry} members={members} /></>}
     </TileHeader>}
     {/* Over the content, so a frame or a canvas inside it does not swallow the pointer. */}
     {headerHidden && !headerShown && <div data-widget-header-edge="" aria-hidden {...revealZone(CARD_REVEAL)} className="absolute inset-x-0 top-0 z-[24] h-3" />}
+    {/* The header is away, what is wrong is not: pointed at, it brings the header back. */}
+    {headerHidden && !headerShown && about && about.problems.length > 0 && <div {...revealZone(CARD_REVEAL)} className="absolute right-2 top-2 z-[25] rounded bg-card p-0.5">
+      <TileProblemMark about={about} />
+    </div>}
     {leadingGrip}
     {bare && <TilePointerMenu menu={menu}>{menuItems}</TilePointerMenu>}
     {/* One panel per member, keyed, so a widget that publishes a count

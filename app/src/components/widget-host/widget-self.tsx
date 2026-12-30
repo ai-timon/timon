@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { Picto } from '@/components/picto';
+import type { TileAbout } from '@/components/tile-header/tile-about';
 
 /**
  * What the host tells a widget about the card that paints it, and the three
@@ -34,7 +35,11 @@ export type WidgetSelf = {
   publishCount: (id: string, count: number | null) => void;
   publishMenu: (id: string, items: readonly WidgetMenuItem[] | null) => void;
   publishAttention: (id: string, label: string | null) => void;
+  publishAbout?: (id: string, about: WidgetAbout | null) => void;
 };
+
+/** What a widget says of itself, and what the person may do to it: all of it for the menu of its header. */
+export type WidgetAbout = TileAbout & { actions: readonly WidgetMenuItem[] };
 
 const WidgetSelfContext = createContext<WidgetSelf | null>(null);
 
@@ -114,6 +119,33 @@ export function useWidgetMenu(items: readonly WidgetMenuItem[]): boolean {
     return () => { publish(id, null); };
   }, [publish, id, tabbed, signature]);
   return tabbed;
+}
+
+/**
+ * Hands the header's menu what a widget would otherwise keep on screen in a
+ * line of its own: who filled it, how fresh it is, and what may be done to it.
+ * Unlike `useWidgetMenu`, wherever it is shown: a card alone, a tab, an
+ * island, a popup. `problems` also put a mark in the header, so keep them for
+ * what is wrong now. For the product's own packages (`@timon/system`).
+ */
+export function useWidgetAbout(about: WidgetAbout): void {
+  const self = useContext(WidgetSelfContext);
+  const publish = self?.publishAbout;
+  const id = self?.id;
+  const latest = useRef(about);
+  latest.current = about;
+  const signature = JSON.stringify([about.facts, about.problems, about.actions.map(({ key, label }) => [key, label])]);
+  useEffect(() => {
+    if (!publish || !id) return;
+    publish(id, {
+      ...latest.current,
+      actions: latest.current.actions.map((action) => ({
+        ...action,
+        onSelect: () => { latest.current.actions.find(({ key }) => key === action.key)?.onSelect(); },
+      })),
+    });
+    return () => { publish(id, null); };
+  }, [publish, id, signature]);
 }
 
 /**

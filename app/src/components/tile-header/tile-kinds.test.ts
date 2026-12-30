@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import type { WidgetAbout } from '@/components/widget-host/widget-self';
 import type { IslandTree } from '@/lib/island-tree';
 import { waitUntil } from '@/lib/test-wait';
 
@@ -12,7 +13,9 @@ const ZONE = 'chat.right.widget';
 const CARD = 'plugin:fixture:notes';
 const BOARD = 'fixture:board';
 
-async function mount(ctx: TestContext, look: Record<string, unknown> = {}) {
+const SILENT: WidgetAbout = { facts: [], problems: [], actions: [] };
+
+async function mount(ctx: TestContext, look: Record<string, unknown> = {}, about: WidgetAbout = SILENT) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -45,14 +48,21 @@ async function mount(ctx: TestContext, look: Record<string, unknown> = {}) {
   const { WorkspaceLayoutProvider } = await import('@/components/workspace-layout-provider');
   const { WidgetHost, useWidgetHost } = await import('@/components/widget-host/widget-host');
   const { WidgetZone } = await import('@/components/widget-host/widget-zone');
+  const { useWidgetAbout } = await import('@/components/widget-host/widget-self');
   const { IslandWorkspaceView } = await import('@/components/islands/island-workspace');
   const { WidgetCardIsland, parseWidgetCardParams } = await import('@/components/islands/widget-card-island');
   const h = React.createElement;
 
+  let speak: (about: WidgetAbout) => void = () => {};
   slots.resetSlotsForTests();
   slots.declareSlot('island.content', 'list');
   slots.declareSlot(ZONE, 'list');
-  slots.register({ slot: ZONE, pluginId: 'fixture', key: 'notes', widget: { title: 'Notes', icon: '<svg/>' } }, () => h('p', { 'data-notes': '' }, 'notes'));
+  slots.register({ slot: ZONE, pluginId: 'fixture', key: 'notes', widget: { title: 'Notes', icon: '<svg/>' } }, () => {
+    const [said, say] = React.useState(about);
+    speak = say;
+    useWidgetAbout(said);
+    return h('p', { 'data-notes': '' }, 'notes');
+  });
   slots.register({
     slot: 'island.content', pluginId: '@timon/ui-layout', key: 'widget-card',
     island: { title: 'Widget', parseParams: parseWidgetCardParams, singletonBy: ['widget'] },
@@ -100,6 +110,7 @@ async function mount(ctx: TestContext, look: Record<string, unknown> = {}) {
   const item = (key: string) => document.querySelector<HTMLElement>(`[data-tile-menu="${key}"], [data-tile-look="${key}"]`)!;
   return {
     act, until, card, entries, item,
+    say: (next: WidgetAbout) => act(() => { speak(next); }),
     board: (id: string) => island((params) => params.id === id)!,
     lent: () => island((params) => params.widget === CARD),
     lookOf: (id: string) => tabOf((params) => params.id === id)?.tab.look,
@@ -221,4 +232,54 @@ test('a card opened as a popup is the same widget: it brings its look, and what 
   await w.until(() => w.lent() === null, 'the popup to close');
   assert.equal(w.placement(), undefined, 'and out of its zone too');
   assert.equal(w.card(), null);
+});
+
+test('what a widget says of itself is in its menu, wherever it is shown, and only a problem marks its header', async (t) => {
+  const renamed: string[] = [];
+  const about: WidgetAbout = {
+    facts: [{ text: 'Filled by Atlas · 5 min ago', title: 'December 30' }, { text: 'Live' }],
+    problems: [],
+    actions: [{ key: 'edit', label: 'Rename', onSelect: () => { renamed.push('asked'); } }],
+  };
+  const broken: WidgetAbout = { ...about, facts: about.facts.slice(0, 1), problems: ['“Channel” isn\'t answering.'] };
+  const w = await mount(t, {}, about);
+  const said = () => Array.from(document.querySelectorAll('[role="menu"] [data-tile-about] > span')).map((line) => line.textContent);
+  const mark = (holder: HTMLElement) => holder.querySelector<HTMLElement>('[data-tile-header] [data-tile-problem]');
+
+  const check = async (holder: () => HTMLElement, place: string) => {
+    assert.equal(mark(holder()), null, `${place}: nothing at rest`);
+    assert.doesNotMatch(holder().textContent ?? '', /Atlas|Live/);
+    await w.openMenu(holder());
+    assert.deepEqual(said(), ['Filled by Atlas · 5 min ago', 'Live'], place);
+    assert.equal(w.entries()[0], 'edit', 'then what can be done to it');
+    await w.pick('edit');
+
+    await w.say(broken);
+    await w.until(() => mark(holder()) !== null, `${place}: the mark`);
+    assert.equal(mark(holder())!.getAttribute('title'), '“Channel” isn\'t answering.');
+    // A finger has no tooltip: the mark opens the menu that spells it out.
+    await w.until(() => document.querySelectorAll('[role="menu"]').length === 0, 'the menu to close');
+    await w.act(() => { mark(holder())!.click(); });
+    await w.until(() => said().length > 0, 'the menu to open');
+    assert.deepEqual(said(), ['“Channel” isn\'t answering.', 'Filled by Atlas · 5 min ago']);
+    await w.pick('edit');
+    await w.say(about);
+    await w.until(() => mark(holder()) === null, `${place}: the mark to leave with the problem`);
+  };
+
+  await check(() => w.card()!, 'a card');
+  await w.openMenu(w.card()!);
+  await w.pick('popup');
+  await w.until(() => w.lent() !== null, 'the widget to open in a popup');
+  await check(() => w.lent()!, 'a popup');
+  assert.equal(renamed.length, 4);
+});
+
+test('a problem still shows on a card whose header is hidden', async (t) => {
+  const w = await mount(t, { headerHidden: true }, { ...SILENT, problems: ['“Channel” isn\'t answering.'] });
+  const alone = () => Array.from(w.card()!.querySelectorAll<HTMLElement>('[data-tile-problem]')).filter((mark) => !mark.closest('[data-tile-header]'));
+  await w.until(() => alone().length === 1, 'the mark over the content');
+  assert.equal(alone()[0]!.getAttribute('aria-label'), '“Channel” isn\'t answering.');
+  await w.say(SILENT);
+  assert.equal(alone().length, 0);
 });
