@@ -26,6 +26,7 @@ import { settingBool, settingNum, settingStr } from './settings.js';
 import { reviseMemoryRule, supersedeMemoryRule } from './memory-session-fence.js';
 import { oneShotTarget } from './backends/index.js';
 import { createSingleFlight } from './single-flight.js';
+import { localDay } from './log-file.js';
 
 const MAX_DECISIONS = 24;
 const TICK_MS = 30 * 60_000; // checks the window every 30 min
@@ -71,7 +72,8 @@ Produce ONLY a JSON array, nothing else:
 [{"action":"new|merge|supersede|reject","kind":"decision|pitfall|preference","text":"…","tier":"core|normal","rule_scope":"project|role|global|agent","role":"merger","target_id":N,"cluster_size":N,"rationale":"…"}]
 At most ${MAX_DECISIONS} decisions. If nothing deserves action: answer exactly "[]".`;
 
-function parseDecisions(out: string): Decision[] {
+/** Reads the curator's answer; whatever is malformed is dropped. Exported for the tests. */
+export function parseDecisions(out: string): Decision[] {
   const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(out);
   const body = (fenced ? fenced[1]! : out).trim();
   const start = body.indexOf('[');
@@ -100,7 +102,9 @@ function parseDecisions(out: string): Decision[] {
     out2.push({
       action, kind, text, tier, targetId, ruleScope, role,
       rationale: typeof o.rationale === 'string' ? o.rationale.trim() : undefined,
-      clusterSize: typeof o.cluster_size === 'number' ? o.cluster_size : undefined,
+      // It is added to a rule's support: only a whole, positive number of facts counts.
+      clusterSize: typeof o.cluster_size === 'number' && Number.isFinite(o.cluster_size) && o.cluster_size >= 1
+        ? Math.floor(o.cluster_size) : undefined,
     });
     if (out2.length >= MAX_DECISIONS) break;
   }
@@ -189,19 +193,25 @@ export function applyCuration(
     if (effScope === 'project' && !project) effScope = 'global';
     if (effScope === 'project') { ruleAgent = null; role = null; }
     if (effScope === 'global') { project = null; ruleAgent = null; role = null; }
+    // A hallucinated target replaces nothing: the rule goes in as a new one.
+    const supersededTarget = d.action === 'supersede' && d.targetId != null ? byId.get(d.targetId) : undefined;
+    // The replaced rule leaves its core slot, which its replacement may take.
+    if (supersededTarget?.tier === 'core' && supersededTarget.status === 'active') coreActive--;
     let tier = d.tier ?? 'normal';
     if (tier === 'core' && coreActive >= settingNum('TIMON_MEMORY_CORE_CAP')) tier = 'normal'; // hard cap of the core tier
     const newId = dbApi.insertRule({
       scope: effScope, project, agent: ruleAgent, role, kind: d.kind ?? 'pitfall', text: d.text!,
       source: 'synthesis', tier, status: 'active', support: d.clusterSize ?? 1,
-      supersedes: d.action === 'supersede' ? d.targetId ?? null : null,
+      supersedes: supersededTarget?.id ?? null,
       // The curator does not decide who hears a rule: a replacement keeps the restriction of the one it replaces.
-      attended_only: d.action === 'supersede' && d.targetId != null && byId.get(d.targetId)?.attended_only === 1,
+      attended_only: supersededTarget?.attended_only === 1,
     });
     if (tier === 'core') coreActive++;
-    if (d.action === 'supersede' && d.targetId != null && byId.has(d.targetId)) {
-      logFresh(d.targetId, supersedeMemoryRule(d.targetId, newId));
-      dbApi.logMemoryAudit({ ...auditBase, action: 'supersede', ruleId: newId, targetRuleId: d.targetId, candidateText: d.text ?? null, rationale: d.rationale ?? null });
+    if (supersededTarget) {
+      logFresh(supersededTarget.id, supersedeMemoryRule(supersededTarget.id, newId));
+      // A second decision on the same target must not free its core slot again.
+      byId.set(supersededTarget.id, { ...supersededTarget, status: 'superseded' });
+      dbApi.logMemoryAudit({ ...auditBase, action: 'supersede', ruleId: newId, targetRuleId: supersededTarget.id, candidateText: d.text ?? null, rationale: d.rationale ?? null });
       stats.superseded++;
     } else {
       dbApi.logMemoryAudit({ ...auditBase, action: 'new', ruleId: newId, candidateText: d.text ?? null, rationale: d.rationale ?? null });
@@ -297,7 +307,7 @@ export function startMemorySynthesizer(): () => void {
   let lastRunDay = '';
   const tick = () => {
     const now = new Date();
-    const day = now.toISOString().slice(0, 10);
+    const day = localDay(now); // same clock as the window below
     const h = now.getHours();
     if (day === lastRunDay) return;
     if (h < settingNum('TIMON_MEMORY_SYNTH_HOUR') || h >= settingNum('TIMON_MEMORY_SYNTH_HOUR') + settingNum('TIMON_MEMORY_SYNTH_WINDOW_H')) return;
