@@ -1725,6 +1725,10 @@ Timon holds back new tasks while the machine is busy: the one-minute load is abo
 
 `timon task get TASK_ID` reports the same hold: a `dispatch_wait` field in its JSON (`code`, `reason`, `since`, and the figures: `load1` and `threshold`, or `current` and `max`), and one line on stderr. `timon task list` carries the field on every held task, and agents read it with `kanban_get` and `kanban_list`. `timon health` prints the load threshold next to the current load, and a `dispatch` line while the whole queue is held, with its reason and since when; `timon health --json` returns them as `loadThreshold` and `dispatchHold`.
 
+Pending tasks start in order of priority, then age. A task that others wait for takes the highest priority among them, directly or through a chain of dependencies: a priority 1 task that a priority 5 task depends on starts before an unrelated priority 3 task. The priority shown on its card does not change.
+
+When a pending task of priority 4 or 5 has waited on its dependencies for 15 minutes, the agent that pilots it is told once, with what the task waits for. The task stays pending and starts by itself when its dependencies are done. Change the delay with `TIMON_PRIORITY_WAIT_ALERT_MS` (in milliseconds, 0 turns it off).
+
 ## Detach a task's worktree
 
 A pending or blocked task that has a worktree shows **Detach the worktree** in its editor. From the CLI, run `timon worktree detach TASK_ID`. Detaching removes the folder and keeps the local branch and commits. A code or merge task that runs again can reuse that branch. Timon refuses to detach while a task or mission is using the folder.
