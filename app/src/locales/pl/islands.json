@@ -131,7 +131,6 @@
       "gone": "rozmieszczenie „{name}” zostało usunięte, nic nie zmieniono",
       "stale": "To rozmieszczenie zostało usunięte od czasu propozycji: nic nie zmieniono."
     },
-    "menu": "Akcje wyspy",
     "move": {
       "keys": "M: przenieś tę kartę · Shift+M: przenieś wyspę",
       "start": "Przenoszenie {title}. Strzałki wybierają wyspę, Tab miejsce, Enter upuszcza, Escape anuluje.",

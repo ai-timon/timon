@@ -2145,9 +2145,8 @@
       "dropped": "{title}을(를) 놓았습니다.",
       "cancelled": "{title} 이동이 취소되었습니다."
     },
-    "style": "위젯 모양",
+    "style": "모양",
     "followSiteStyle": "사이트 스타일 따르기",
-    "settings": "위젯 설정",
     "settingsFor": "{title}의 설정",
     "delete": "삭제",
     "removed": "{title} 제거됨",
@@ -2155,7 +2154,6 @@
     "borderless": "테두리 없음",
     "transparent": "투명한 배경",
     "untitled": "제목 숨기기",
-    "hideHeader": "헤더 숨기기",
     "detach": "탭 분리",
     "tabs": "위젯",
     "insert": "여기에 삽입",

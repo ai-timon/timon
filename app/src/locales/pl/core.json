@@ -2145,9 +2145,8 @@
       "dropped": "Upuszczono {title}.",
       "cancelled": "Anulowano przenoszenie {title}."
     },
-    "style": "Wygląd widżetu",
+    "style": "Wygląd",
     "followSiteStyle": "Zgodnie ze stylem witryny",
-    "settings": "Ustawienia widżetu",
     "settingsFor": "Ustawienia {title}",
     "delete": "Usuń",
     "removed": "Usunięto {title}",
@@ -2155,7 +2154,6 @@
     "borderless": "Bez obramowań",
     "transparent": "Przezroczyste tło",
     "untitled": "Ukryj tytuł",
-    "hideHeader": "Ukryj nagłówek",
     "detach": "Odłącz kartę",
     "tabs": "Widżety",
     "insert": "Wstaw tutaj",

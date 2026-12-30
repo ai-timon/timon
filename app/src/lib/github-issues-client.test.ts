@@ -315,7 +315,8 @@ test('the hidden issues are reviewed from the list and shown again one by one', 
     return undefined;
   };
   await withWidget(reply, async (m) => {
-    await m.until(() => q('[data-issues-hidden]')?.textContent?.includes('2 hidden issues') === true, 'the hidden count');
+    await m.until(() => q('[data-issues-review]')?.getAttribute('title') === 'Review hidden issues (2)', 'the hidden count');
+    assert.ok(q('[data-issues-review]')?.closest('header'), 'an action of the header, not a line under the list');
     await m.click(q('[data-issues-review]'));
     await m.until(() => document.querySelectorAll('[data-hidden-row]').length === 2, 'the hidden issues');
     assert.ok((q('[data-hidden-row="12"]')?.textContent ?? '').includes(HOSTILE), 'a title stays text');
@@ -324,7 +325,7 @@ test('the hidden issues are reviewed from the list and shown again one by one', 
     await m.click(q('[data-hidden-show="12"]'));
     await m.until(() => document.querySelectorAll('[data-hidden-row]').length === 1, 'shown again');
     assert.deepEqual(writes(m.calls).map((c) => [c.url, c.body]), [[`${BASE}dismiss`, { project: 'acme', issue: 12, hidden: false }]]);
-    await m.until(() => q('[data-issues-hidden]')?.textContent?.includes('1 hidden issue') === true, 'the list read again');
+    await m.until(() => q('[data-issues-review]')?.getAttribute('title') === 'Review hidden issues (1)', 'the list read again');
   });
 });
 

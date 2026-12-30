@@ -14,7 +14,13 @@ export type IslandId = string;
 export type TabId = string;
 export type IslandParams = Record<string, string | number | boolean | null>;
 export type IslandContent = { type: string; params: IslandParams };
-export type IslandTab = { id: TabId; content: IslandContent };
+/**
+ * What a tab was asked to look like (the Appearance entry of its menu). A
+ * field left out follows the look of where the tab is: a popup has an edge, a
+ * docked island none.
+ */
+export type TabLook = { borderless?: boolean; transparent?: boolean; untitled?: boolean };
+export type IslandTab = { id: TabId; content: IslandContent; look?: TabLook };
 export type IslandLeaf = {
   id: IslandId;
   kind: 'leaf';
@@ -285,6 +291,17 @@ function readHolder(raw: unknown): SlotHolder | null {
   return { island: raw.island, ...(raw.folded === true ? { folded: true } : {}) };
 }
 
+/** `undefined` when nothing was chosen: the field then stays out of the row. */
+function readLook(raw: unknown): TabLook | undefined {
+  if (!isRecord(raw)) return undefined;
+  const look: TabLook = {};
+  for (const key of ['borderless', 'transparent', 'untitled'] as const) {
+    const value = raw[key];
+    if (typeof value === 'boolean') look[key] = value;
+  }
+  return Object.keys(look).length > 0 ? look : undefined;
+}
+
 function readNode(raw: unknown, depth: number): IslandNode | null {
   if (!isRecord(raw) || depth > MAX_READ_DEPTH) return null;
   if (raw.kind === 'leaf') {
@@ -296,7 +313,8 @@ function readNode(raw: unknown, depth: number): IslandNode | null {
       if (typeof type !== 'string' || !TYPE_PATTERN.test(type)) continue;
       const params = sanitizeParams(rawTab.content.params);
       if (!params) continue;
-      tabs.push({ id: readId(rawTab.id), content: { type, params } });
+      const look = readLook(rawTab.look);
+      tabs.push({ id: readId(rawTab.id), content: { type, params }, ...(look ? { look } : {}) });
     }
     const active = typeof raw.active === 'string' ? raw.active : '';
     const glassScope = readGlassScope(raw.glassScope);
@@ -984,6 +1002,20 @@ export function setTabParams(tree: IslandTree, tabId: TabId, params: IslandParam
   return {
     tree: mapAllLeaves(tree, (leaf) => (leaf.tabs.some((x) => x.id === tabId)
       ? { ...leaf, tabs: leaf.tabs.map((x) => (x.id === tabId ? { ...x, content: { ...x.content, params } } : x)) }
+      : leaf)),
+    refused: null,
+  };
+}
+
+/** Changes what `patch` names of a tab's look; it goes with the tab wherever the tab moves. */
+export function setTabLook(tree: IslandTree, tabId: TabId, patch: TabLook): IslandResult {
+  const tab = tabById(tree, tabId);
+  if (!tab) return refuse(tree, 'unknownTarget');
+  const look = readLook({ ...tab.look, ...patch });
+  if (JSON.stringify(look) === JSON.stringify(tab.look)) return unchanged(tree);
+  return {
+    tree: mapAllLeaves(tree, (leaf) => (leaf.tabs.some((x) => x.id === tabId)
+      ? { ...leaf, tabs: leaf.tabs.map((x) => (x.id === tabId ? { id: x.id, content: x.content, ...(look ? { look } : {}) } : x)) }
       : leaf)),
     refused: null,
   };

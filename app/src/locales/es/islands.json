@@ -131,7 +131,6 @@
       "gone": "la disposición \"{name}\" se eliminó, no se cambió nada",
       "stale": "Esta disposición se eliminó después de la propuesta: no se cambió nada."
     },
-    "menu": "Acciones de la isla",
     "move": {
       "keys": "M: mover esta pestaña · Shift+M: mover la isla",
       "start": "Moviendo {title}. Las flechas eligen la isla, Tab el lugar, Enter lo suelta, Escape cancela.",

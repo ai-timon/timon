@@ -27,19 +27,19 @@ A page can show figures that update by themselves, without a reload, without an 
 
 The figures are yours: a widget shows only what your account can see in Timon. They are read while the card is on screen, when something changes and every few seconds to a minute depending on the source.
 
-The bottom of the card says **Live** while the sources answer; hover over it for the time of the last value. When a source stops, because its service fails or its plugin is off, the card names it and gives the age of the last value it still shows.
+The card shows the page and nothing else. Its menu (the arrow in its header, or a right click on the header) says **Live** while the sources answer; hover over it for the time of the last value. When a source stops, because its service fails, its plugin is off or you lost access to it, a warning sign appears in the header: hover over it, or select it, to see which source it is and the age of the last value the page still shows.
 
-For a figure no source provides, an agent can send its own values, and send new ones later without writing the page again. Ask for that in a [trigger](triggers.md) or a routine to have it done regularly, by the same agent. The card then shows how old these values are.
+For a figure no source provides, an agent can send its own values, and send new ones later without writing the page again. Ask for that in a [trigger](triggers.md) or a routine to have it done regularly, by the same agent. The menu then says how old these values are.
 
 ## Change the page
 
-Ask the same agent whenever you want another page; it can start from the one it wrote. The bottom of the card shows which agent that is. A page without live figures is a snapshot, and the card gives its age.
+Ask the same agent whenever you want another page; it can start from the one it wrote. The menu of the card says which agent that is, and when it wrote the page. A page without live figures is a snapshot.
 
 A page belongs to the agent that wrote it. Another agent cannot replace it until you empty the card.
 
 ## Rename, empty or delete
 
-Click the pencil at the bottom of the card. When the card is a tab of a stack, use **Edit this widget** in the widget's menu instead.
+Open the menu of the card, with the arrow in its header or a right click on the header, and choose **Rename or edit**. It is the same in a stack of tabs, an island or a popup.
 
 | Action | What it does |
 | --- | --- |

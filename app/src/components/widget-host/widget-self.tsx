@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { Picto } from '@/components/picto';
+import type { TileAbout } from '@/components/tile-header/tile-about';
 
 /**
  * What the host tells a widget about the card that paints it, and the three
@@ -12,8 +13,8 @@ import { Picto } from '@/components/picto';
  * In a stack, a widget's own title is hidden (its tab names it), so a count
  * painted next to that title stood alone at the top of the body and meant
  * nothing; and a header left with a single button kept a whole line for it.
- * The count goes to the tab ("PR 3"), the button to the widget's menu (the
- * gear, or a right click on the tabs): at 300 px the tab strip has no room
+ * The count goes to the tab ("PR 3"), the button to the widget's menu (its
+ * arrow, or a right click on the tabs): at 300 px the tab strip has no room
  * left for it.
  */
 export type WidgetMenuItem = {
@@ -27,12 +28,18 @@ export type WidgetSelf = {
   id: string;
   /** The widget is one tab of a stack. */
   tabbed: boolean;
+  /** Its card's header says its title, and its count beside it. */
+  named?: boolean;
   /** Its tab is the one in front (a `liveCount` widget stays mounted behind). */
   selected: boolean;
   publishCount: (id: string, count: number | null) => void;
   publishMenu: (id: string, items: readonly WidgetMenuItem[] | null) => void;
   publishAttention: (id: string, label: string | null) => void;
+  publishAbout?: (id: string, about: WidgetAbout | null) => void;
 };
+
+/** What a widget says of itself, and what the person may do to it: all of it for the menu of its header. */
+export type WidgetAbout = TileAbout & { actions: readonly WidgetMenuItem[] };
 
 const WidgetSelfContext = createContext<WidgetSelf | null>(null);
 
@@ -51,11 +58,11 @@ export function WidgetTitlePicto(): ReactNode {
 }
 
 /**
- * Publishes the number the widget's tab shows next to its title (nothing for
- * `null` or 0). Returns whether the host shows it: when it does not (a card
- * alone, or outside the widget host), the widget paints it next to its own
- * title. The count leaves with the widget, so a tab never shows a number its
- * widget no longer stands behind.
+ * Publishes the number shown next to the widget's title, on its tab or in the
+ * header of its card (nothing for `null` or 0). Returns whether the host shows
+ * it: when it does not (a tile of the grid, a page), the widget paints it next
+ * to its own title. The count leaves with the widget, so a header never shows
+ * a number its widget no longer stands behind.
  */
 export function useWidgetCount(count: number | null | undefined): boolean {
   const self = useContext(WidgetSelfContext);
@@ -67,7 +74,7 @@ export function useWidgetCount(count: number | null | undefined): boolean {
     publish(id, value);
     return () => { publish(id, null); };
   }, [publish, id, value]);
-  return !!self?.tabbed;
+  return !!self?.tabbed || !!self?.named;
 }
 
 /**
@@ -112,6 +119,33 @@ export function useWidgetMenu(items: readonly WidgetMenuItem[]): boolean {
     return () => { publish(id, null); };
   }, [publish, id, tabbed, signature]);
   return tabbed;
+}
+
+/**
+ * Hands the header's menu what a widget would otherwise keep on screen in a
+ * line of its own: who filled it, how fresh it is, and what may be done to it.
+ * Unlike `useWidgetMenu`, wherever it is shown: a card alone, a tab, an
+ * island, a popup. `problems` also put a mark in the header, so keep them for
+ * what is wrong now. For the product's own packages (`@timon/system`).
+ */
+export function useWidgetAbout(about: WidgetAbout): void {
+  const self = useContext(WidgetSelfContext);
+  const publish = self?.publishAbout;
+  const id = self?.id;
+  const latest = useRef(about);
+  latest.current = about;
+  const signature = JSON.stringify([about.facts, about.problems, about.actions.map(({ key, label }) => [key, label])]);
+  useEffect(() => {
+    if (!publish || !id) return;
+    publish(id, {
+      ...latest.current,
+      actions: latest.current.actions.map((action) => ({
+        ...action,
+        onSelect: () => { latest.current.actions.find(({ key }) => key === action.key)?.onSelect(); },
+      })),
+    });
+    return () => { publish(id, null); };
+  }, [publish, id, signature]);
 }
 
 /**

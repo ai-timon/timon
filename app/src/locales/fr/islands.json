@@ -131,7 +131,6 @@
       "gone": "l'agencement « {name} » a été supprimé, rien n'a été modifié",
       "stale": "Cet agencement a été supprimé depuis la proposition : rien n'a été modifié."
     },
-    "menu": "Actions de l'îlot",
     "move": {
       "keys": "M : déplacer cet onglet · Maj+M : déplacer l'îlot",
       "start": "Déplacement de {title}. Les flèches choisissent l'îlot, Tab la place, Entrée dépose, Échap annule.",

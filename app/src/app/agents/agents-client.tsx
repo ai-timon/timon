@@ -2570,12 +2570,12 @@ export function AgentsClient() {
            card (widgets scope) nor a faint surface on its island (island
            scope), and the reading column's card is no exception. */
         html:has(#graph) [class*='backdrop-blur'],
-        html:has(#graph) :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .timon-nav-rail, .widget-stack, .widget-frame > .widget-content > section)::before {
+        html:has(#graph) :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .timon-nav-rail, .widget-framed, .widget-frame > .widget-content > section)::before {
           -webkit-backdrop-filter: none !important;
           backdrop-filter: none !important;
         }
         html[data-glass]:has(#graph) :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .timon-nav-rail)::before { background: hsl(var(--chrome) / 0.92) !important; }
-        html[data-glass]:has(#graph) :is(.widget-stack, .widget-frame > .widget-content > section)::before,
+        html[data-glass]:has(#graph) :is(.widget-framed, .widget-frame > .widget-content > section)::before,
         html[data-glass]:has(#graph) .timon-glass-chat-card > div { background: hsl(var(--card) / 0.92) !important; }
         html:has(#graph) .timon-glass-chat-card > div { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
         /* No rim: links stop short of captions instead (cf. trimmed()). */

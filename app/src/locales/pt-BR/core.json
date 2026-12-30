@@ -2145,9 +2145,8 @@
       "dropped": "{title} solto.",
       "cancelled": "A movimentação de {title} foi cancelada."
     },
-    "style": "Aparência do widget",
+    "style": "Aparência",
     "followSiteStyle": "Seguir o estilo do site",
-    "settings": "Configurações do widget",
     "settingsFor": "Configurações de {title}",
     "delete": "Excluir",
     "removed": "{title} removido",
@@ -2155,7 +2154,6 @@
     "borderless": "Sem bordas",
     "transparent": "Fundo transparente",
     "untitled": "Ocultar título",
-    "hideHeader": "Ocultar cabeçalho",
     "detach": "Destacar aba",
     "tabs": "Widgets",
     "insert": "Inserir aqui",

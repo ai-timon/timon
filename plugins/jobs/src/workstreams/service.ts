@@ -118,7 +118,7 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
       progress: computeProgress(milestones, read),
       activity: computeActivity(read),
       milestones,
-      work: read.map(({ runningSources: _, ...work }) => work),
+      work: read.map(({ runningWork: _, ...work }) => work),
     };
   }
   const reread = async (account: string, id: string) => detail(find(account, id), await readLinkedWork(ctx));

@@ -23,7 +23,7 @@
   "live": {
     "on": "实时",
     "waiting": "正在获取首批数据…",
-    "dates": "数据时间：{read}。页面写于：{written}。",
+    "filled": "由 {agent} 填写",
     "failing": "“{source}”没有响应。",
     "off": "“{source}”不可用：其插件已关闭或已移除。",
     "denied": "你已无权访问“{source}”。",
@@ -32,7 +32,7 @@
     "none": "暂无数据。"
   },
   "edit": {
-    "open": "编辑这个小组件",
+    "open": "重命名或编辑",
     "title": "小组件设置",
     "save": "保存",
     "cancel": "取消",

@@ -23,7 +23,7 @@
   "live": {
     "on": "Live",
     "waiting": "Erste Werte werden geladen…",
-    "dates": "Werte vom {read}. Seite geschrieben am {written}.",
+    "filled": "Ausgefüllt von {agent}",
     "failing": "„{source}“ antwortet nicht.",
     "off": "„{source}“ ist nicht verfügbar: Das Plugin ist ausgeschaltet oder wurde entfernt.",
     "denied": "Sie haben keinen Zugriff mehr auf „{source}“.",
@@ -32,7 +32,7 @@
     "none": "Noch kein Wert."
   },
   "edit": {
-    "open": "Widget bearbeiten",
+    "open": "Umbenennen oder bearbeiten",
     "title": "Widget-Einstellungen",
     "save": "Speichern",
     "cancel": "Abbrechen",

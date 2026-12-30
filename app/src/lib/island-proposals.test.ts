@@ -17,6 +17,7 @@ import {
   readIslandTree,
   setLeafGlassScope,
   setLeafHeaderHidden,
+  setTabLook,
   type IslandParams,
   type IslandTree,
 } from './island-tree';
@@ -99,6 +100,7 @@ test('an island that keeps its id keeps the glass its menu chose; a new one foll
   current = insertAt(current, page, 'right', { type: TERMINAL, params: { scope: null, sessionId: 's1' } }).tree;
   const shells = collectLeaves(current.root)[1]!.id;
   current = setLeafHeaderHidden(setLeafGlassScope(current, shells, 'widgets').tree, shells, true).tree;
+  current = setTabLook(current, collectLeaves(current.root)[1]!.active, { transparent: true }).tree;
   const proposal = parseIslandsProposal({
     view: '/',
     layout: { root: { dir: 'row', children: [{ tabs: [term('s1')] }, { tabs: [term('s2')] }, { tabs: [{ type: HOST_ROUTE }] }] } },
@@ -107,6 +109,7 @@ test('an island that keeps its id keeps the glass its menu chose; a new one foll
   assert.equal(leaves[0]!.id, shells);
   assert.equal(leaves[0]!.glassScope, 'widgets');
   assert.deepEqual(leaves.map((leaf) => leaf.headerHidden), [true, undefined, undefined], 'and its hidden header');
+  assert.deepEqual(leaves.map((leaf) => leaf.tabs[0]!.look), [{ transparent: true }, undefined, undefined], 'and the look of its tab');
   assert.equal(leaves[1]!.glassScope, undefined);
   assert.equal(leaves[2]!.glassScope, undefined);
 });

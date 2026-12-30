@@ -10,6 +10,7 @@ import type { ComponentType } from 'react';
 import type { Figures, Reading } from '../../../plugins/blank-widget/src/figures';
 import type * as Widgets from '../../../plugins/blank-widget/src/widgets';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
+import type { WidgetAbout, WidgetSelf } from '@/components/widget-host/widget-self';
 import type { WidgetOptions } from '@/lib/plugin-host/slots';
 
 const REPORT = '0b6f3c1e-2a4d-4e8f-9a1b-3c5d7e9f1a2b';
@@ -117,10 +118,17 @@ async function mountPackage() {
 
 async function paint(card: Card, props: Partial<WidgetProps> = {}) {
   const { createRoot } = await import('react-dom/client');
+  const { WidgetSelfProvider } = await import('@/components/widget-host/widget-self');
+  // The menu of the card's header, painted by the host (`tile-kinds.test.ts`).
+  let about: WidgetAbout | null = null;
+  const self: WidgetSelf = {
+    id: card.key, tabbed: false, named: true, selected: true, publishCount() {}, publishMenu() {}, publishAttention() {},
+    publishAbout: (_id, next) => { about = next; },
+  };
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  await React.act(async () => { root.render(React.createElement(card.Component, { handle: null, className: 'h-full', ...props })); });
+  await React.act(async () => { root.render(React.createElement(WidgetSelfProvider, { value: self }, React.createElement(card.Component, { handle: null, className: 'h-full', ...props }))); });
   await settle();
   const button = (name: string) => {
     const found = Array.from(host.querySelectorAll('button')).find((candidate) => candidate.getAttribute('aria-label') === name || candidate.textContent === name);
@@ -128,6 +136,15 @@ async function paint(card: Card, props: Partial<WidgetProps> = {}) {
   };
   return {
     host,
+    facts: () => about?.facts.map(({ text }) => text) ?? [],
+    dates: () => about?.facts.map(({ title }) => title) ?? [],
+    problems: () => about?.problems ?? [],
+    /** Everything the card itself keeps on screen, its page aside (the frame has a button of its own for the keyboard). */
+    shown: () => (host.textContent ?? '').replace('Interact with the document', ''),
+    menu: async (label: string) => {
+      const action = about?.actions.find((candidate) => candidate.label === label) ?? assert.fail(`no "${label}" in the menu`);
+      await React.act(async () => { action.onSelect(); });
+    },
     click: async (name: string) => { await React.act(async () => { button(name).click(); }); await settle(); },
     type: async (value: string) => {
       const field = host.querySelector('input') ?? assert.fail('no field');
@@ -186,7 +203,7 @@ test('an empty widget says how to ask an agent, with its own name in the request
   page.stop();
 });
 
-test('a filled one shows the page in the sandboxed frame, its author and its date, and follows a new content', async () => {
+test('a filled one shows the page in the sandboxed frame and nothing under it: its author and its date are in the menu', async () => {
   rows = [filled(REPORT, 'Morning report')];
   const page = await mountPackage();
   const card = await paint(page.cards.get(REPORT)!);
@@ -194,8 +211,12 @@ test('a filled one shows the page in the sandboxed frame, its author and its dat
   assert.equal(frame().getAttribute('sandbox'), 'allow-scripts allow-forms');
   assert.equal(frame().getAttribute('src'), `/api/ui/blank-widgets/${REPORT}/document?v=1`);
   assert.equal(frame().style.height, '100%', 'the page has the height of its card');
-  assert.match(card.host.textContent ?? '', /Atlas·5 min/);
-  assert.ok(card.host.querySelector('time')?.getAttribute('title'), 'the exact date is one hover away');
+  assert.equal(card.shown(), 'Morning report', 'no line of its own for who wrote it and when');
+  assert.deepEqual(Array.from(card.host.querySelectorAll('button'), (button) => button.textContent).filter((name) => name !== 'Interact with the document'), [], 'nor for a pencil');
+  assert.equal(card.facts().length, 1);
+  assert.match(card.facts()[0]!, /^Filled by Atlas · 5 min/);
+  assert.ok(card.dates()[0], 'the exact date is one hover away');
+  assert.deepEqual(card.problems(), []);
   const first = frame();
   await page.announce();
   assert.equal(frame(), first, 'the same content is not loaded again');
@@ -229,7 +250,8 @@ test('a page bound to sources gets their values, and new ones when a source move
   await say({ jsonrpc: '2.0', id: 1, method: 'ui/initialize', params: {} });
   await say({ jsonrpc: '2.0', method: 'ui/notifications/initialized' });
   assert.deepEqual(received(), [{ total: 1 }]);
-  assert.match(card.host.textContent ?? '', /Atlas·Live/);
+  assert.equal(card.facts()[1], 'Live');
+  assert.equal(card.shown(), 'Usage');
 
   live = figures({ tokens: { value: { total: 2 } }, 'acme-video/channel': {} });
   await page.moved({ source: 'quotas' });
@@ -286,34 +308,39 @@ test('a card in a hidden tab reads nothing, and reads at once when it is back', 
   page.stop();
 });
 
-test('a source that stopped is said on the card, with the age of its last value', async () => {
+test('a source that stopped is a problem for the header, with the age of its last value, and the card stays as it was', async () => {
   rows = [{ ...filled(REPORT, 'Usage'), sources: ['tokens'] }];
   const at = Date.now() - 2 * 3_600_000;
   const page = await mountPackage();
   const card = await paint(page.cards.get(REPORT)!);
-  const says = async (readings: Record<string, Partial<Reading>> | null, expected: RegExp, never = /Live/) => {
+  const says = async (readings: Record<string, Partial<Reading>> | null, problems: RegExp[], fresh?: string) => {
     live = readings && figures(readings);
     await page.moved({ source: 'tokens' });
-    assert.match(card.host.textContent ?? '', expected);
-    assert.doesNotMatch(card.host.textContent ?? '', never);
+    assert.equal(card.problems().length, problems.length, card.problems().join(' | '));
+    problems.forEach((expected, index) => assert.match(card.problems()[index]!, expected));
+    assert.match(card.facts()[0]!, /^Filled by Atlas/);
+    assert.equal(card.facts()[1], fresh);
+    assert.equal(card.shown(), 'Usage');
   };
-  await says({ tokens: { status: 'failing', title: 'Channel', at } }, /“Channel” isn't answering\. Last value: 2 hr ago\.Atlas·2 hr ago/);
-  await says({ tokens: { status: 'off', title: null, at: null } }, /“tokens” isn't available: its plugin is off or was removed\. No value yet\./);
-  await says({ tokens: { status: 'denied', title: 'Channel', at: null } }, /You no longer have access to “Channel”\./, /No value yet|Live/);
-  await says({ tokens: { status: 'waiting', at: null } }, /Getting the first values…/);
-  await says({ tokens: {} }, /Atlas·Live/, /isn't|Getting/);
-  await says(null, /Timon isn't responding/);
+  await says({ tokens: { status: 'failing', title: 'Channel', at } }, [/^“Channel” isn't answering\. Last value: 2 hr ago\.$/]);
+  await says({ tokens: { status: 'off', title: null, at: null } }, [/^“tokens” isn't available: its plugin is off or was removed\. No value yet\.$/]);
+  await says({ tokens: { status: 'denied', title: 'Channel', at: null } }, [/^You no longer have access to “Channel”\.$/]);
+  await says({ tokens: { status: 'waiting', at: null } }, [], 'Getting the first values…');
+  await says({ tokens: { at } }, [], 'Live');
+  await says(null, [/^Timon isn't responding/], 'Last value: 2 hr ago.');
   await card.close();
+  assert.deepEqual([card.facts(), card.problems()], [[], []], 'a card that left says nothing more');
   page.stop();
 });
 
-test('values an agent sends date the card, not the page they are shown in', async () => {
+test('values an agent sends have their own age, beside the page\'s', async () => {
   rows = [filled(REPORT, 'Visits')];
   live = { data: { sources: {}, values: { visits: 12 }, valuesAt: Date.now() - 2 * 60_000 }, refreshSeconds: null };
   const page = await mountPackage();
   const card = await paint(page.cards.get(REPORT)!);
-  assert.match(card.host.textContent ?? '', /Atlas·2 min/);
-  assert.match(card.host.querySelector('time')?.getAttribute('title') ?? '', /^Values from .+ Page written .+/);
+  assert.match(card.facts()[0]!, /^Filled by Atlas · 5 min/);
+  assert.match(card.facts()[1]!, /^Last value: 2 min/);
+  assert.ok(card.dates()[1]);
   await card.close();
   page.stop();
 });
@@ -328,13 +355,13 @@ test('the person renames it, empties it and deletes it, the last two after a con
   const placed: string[] = [];
   // The place is given back while the card is still there to hold it.
   const card = await paint(page.cards.get(REPORT)!, { onReplace: (id) => { placed.push(id); assert.ok(page.cards.has(REPORT)); } });
-  await card.click('Edit this widget');
+  await card.menu('Rename or edit');
   await card.type('Evening report');
   await card.click('Save');
   assert.equal(rows[0]?.title, 'Evening report');
   assert.ok(!card.host.querySelector('form'), 'the settings fold back once saved');
 
-  await card.click('Edit this widget');
+  await card.menu('Rename or edit');
   await card.click('Empty');
   await card.click('Delete for good');
   assert.deepEqual(asked, ['Empty “Evening report”?', 'Delete “Evening report”?']);
@@ -344,7 +371,7 @@ test('the person renames it, empties it and deletes it, the last two after a con
   await card.click('Empty');
   assert.ok(!card.host.querySelector('iframe'), 'an empty widget shows no page');
   assert.match(card.host.textContent ?? '', /This widget is empty/);
-  await card.click('Edit this widget');
+  await card.menu('Rename or edit');
   await card.click('Delete for good');
   assert.deepEqual(rows, []);
   assert.equal(card.host.textContent, '');

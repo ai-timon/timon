@@ -153,6 +153,7 @@ export {
   PRIVACY_DOCS_URL, fetchTelemetryPreference, putTelemetryPreference, telemetryStatusText, type TelemetryPreferenceView,
 } from '@/lib/telemetry-preference';
 export { reportUsage, usageSurface, type UsageEvent, type UsageSurface } from '@/lib/usage-events';
+export { useWidgetAbout } from '@/components/widget-host/widget-self';
 export { WIDGET_SELECT, WidgetButton } from '@/components/widget-toolbar';
 export { useAccess, useProviderAccess } from '@/hooks/use-me';
 export { responseErrorText } from '@/lib/permission-refusal';

@@ -131,7 +131,6 @@
       "gone": "the arrangement \"{name}\" was deleted, nothing was changed",
       "stale": "This arrangement was deleted since the proposal: nothing was changed."
     },
-    "menu": "Island actions",
     "move": {
       "keys": "M: move this tab · Shift+M: move the island",
       "start": "Moving {title}. Arrow keys choose the island, Tab the place, Enter drops it, Escape cancels.",

@@ -7,11 +7,12 @@
     "turn": "Sua vez",
     "active": "Em andamento",
     "queued": "A seguir",
-    "unlinked": "Fora das frentes de trabalho",
+    "blocked": "Bloqueados fora das frentes de trabalho",
+    "working": "Em andamento fora das frentes de trabalho",
     "finished": "Concluídos nesta semana"
   },
   "empty": {
-    "turn": "Nenhuma decisão a tomar.",
+    "turn": "Nenhuma decisão a tomar",
     "active": "Nenhuma frente de trabalho ativa. Um agente pode abrir uma quando você pedir."
   },
   "filter": {
@@ -35,6 +36,10 @@
     "milestones": "{validated}/{total, plural, one {# marco} other {# marcos}}",
     "none": "Nenhum marco"
   },
+  "missions": {
+    "active": "{count, plural, one {# missão ativa} other {# missões ativas}}",
+    "waiting": "Em espera"
+  },
   "milestone": {
     "validated": "validado",
     "ready": "trabalho feito, a validar"
@@ -47,7 +52,7 @@
   },
   "link": {
     "task": "Tarefa",
-    "mission": "Conversa",
+    "mission": "Missão",
     "series": "Série",
     "todo": "TO DO",
     "pull_request": "Solicitação de alteração"
@@ -62,6 +67,10 @@
     "milestones": "Marcos",
     "work": "Trabalho vinculado",
     "conversation": "Abrir a conversa"
+  },
+  "finished": {
+    "more": "Mostrar mais {count}",
+    "less": "Mostrar menos"
   },
   "loading": "Carregando…",
   "retry": "Tentar de novo",

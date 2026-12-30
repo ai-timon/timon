@@ -23,7 +23,7 @@
   "live": {
     "on": "Live",
     "waiting": "Getting the first values…",
-    "dates": "Values from {read}. Page written {written}.",
+    "filled": "Filled by {agent}",
     "failing": "“{source}” isn't answering.",
     "off": "“{source}” isn't available: its plugin is off or was removed.",
     "denied": "You no longer have access to “{source}”.",
@@ -32,7 +32,7 @@
     "none": "No value yet."
   },
   "edit": {
-    "open": "Edit this widget",
+    "open": "Rename or edit",
     "title": "Widget settings",
     "save": "Save",
     "cancel": "Cancel",

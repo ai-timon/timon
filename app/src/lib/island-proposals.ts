@@ -166,7 +166,7 @@ function buildLayout(
     const found = reusable.find((tab) => !used.has(tab.id) && tab.content.type === content.type && same(tab.content));
     if (found) {
       used.add(found.id);
-      return { id: found.id, content };
+      return { ...found, content };
     }
     const tab = { id: newIslandId(), content };
     added.push(tab.id);

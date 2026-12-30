@@ -72,7 +72,7 @@ const SYSTEM_NAMES = [
   'useIslandUnderPopup', 'useMe', 'useMobile', 'useNativeViewsCovered', 'useNavChrome', 'usePageAddress', 'usePathname', 'usePendingCommandRequests',
   'useProjectMeta', 'useProjects', 'useProjectsActivity', 'useProviderAccess', 'useReportedProblems', 'useReportedProblemsOf',
   'useRouter', 'useSearchParams', 'useSeededIslands', 'useSettingsNavigation', 'useSlotEntries', 'useSlotEntry', 'useStackProject',
-  'useStoredLayout', 'useViewSearchShortcut', 'useWorkspaceLayout', 'useZoneVisible', 'visibleUrgencyKeys', 'waitingOnCount',
+  'useStoredLayout', 'useViewSearchShortcut', 'useWidgetAbout', 'useWorkspaceLayout', 'useZoneVisible', 'visibleUrgencyKeys', 'waitingOnCount',
   'whileModuleOff', 'whileModuleOption', 'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass', 'widgetPicto', 'widgetSegmentClass',
   'withProject', 'withTaskModel', 'workspaceRowHandover', 'writeKanbanFilters',
 ] as const;
