@@ -113,11 +113,11 @@ export function sweepDeletedAgentMemory(): DeletedAgentMemorySweep {
   // No agents folder: a home not set up yet, or not mounted — every name would look gone.
   if (!existsSync(AGENTS_DIR)) return out;
   const newest = new Map<string, string>();
-  for (const entry of listAgentTrash()) if (!newest.has(entry.name)) newest.set(entry.name, entry.id);
+  for (const entry of listAgentTrash({ includeGhosts: true })) if (!newest.has(entry.name)) newest.set(entry.name, entry.id);
   for (const ref of distinctRefs()) {
     if (ref.startsWith(TRASHED_AGENT_MEMORY_PREFIX)) {
       const trashId = ref.slice(TRASHED_AGENT_MEMORY_PREFIX.length);
-      if (!getAgentTrashEntry(trashId)) out.dropped += total(dropTrashedAgentMemory(trashId));
+      if (!getAgentTrashEntry(trashId, { includeGhosts: true })) out.dropped += total(dropTrashedAgentMemory(trashId));
       continue;
     }
     if (!isAgentName(ref) || existsSync(agentDir(ref))) continue;
