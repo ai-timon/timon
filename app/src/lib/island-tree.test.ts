@@ -862,7 +862,7 @@ test('the look of a tab is stored with it and follows it to a popup, into a stac
   assert.deepEqual(lookOf(ok(moveLeafToRoot(floated, leafId, 'left'))), { transparent: true, borderless: false });
   assert.deepEqual(ok(setTabLook(set, tabId, { transparent: undefined, borderless: undefined })), tree, 'given up, it leaves no trace');
   assert.equal(setTabLook(tree, 'nope', { transparent: true }).refused, 'unknownTarget');
-  const hostile = JSON.parse(JSON.stringify(set).replace('"look":{"transparent":true,"borderless":false}', '"look":{"transparent":"yes","color":"red"}'));
+  const hostile = JSON.parse(JSON.stringify(set), (key, value: unknown) => (key === 'look' ? { transparent: 'yes', color: 'red' } : value));
   assert.equal(allLeaves(readIslandTree(hostile)).some((l) => l.tabs.some((x) => 'look' in x)), false);
 });
 
