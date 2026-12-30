@@ -100,3 +100,16 @@ test('a call opens off what must stay clear: in the corner beside a chat, else f
   const full = opens(phone, [bar(phone, 56), { left: 8, top: 60, width: 359, height: 470 }, composer]);
   assert.ok(isInside(full, phone) && !overlap(full, composer));
 });
+
+test('a corner that is taken comes after any place no worse, and still wins when it is the least covered', () => {
+  for (const bounds of [wide, phone]) {
+    const { place } = openingSpot(bounds, openingSizes(bounds), [bounds]);
+    assert.deepEqual(place, { x: 1, y: 0 });
+  }
+  const size = { width: 192, height: 192 };
+  // The whole bottom row is covered alike, and less than what is above it.
+  assert.deepEqual(openingSpot(wide, [size], [wide, { ...wide, height: 596 }]).place, { x: 0, y: 1 });
+  // All but the corner is covered twice: nowhere else is as good.
+  const twice = [{ ...wide, width: 996 }, { ...wide, height: 596 }];
+  assert.deepEqual(openingSpot(wide, [size], [wide, ...twice]).place, { x: 1, y: 1 });
+});

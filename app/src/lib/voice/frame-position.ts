@@ -16,6 +16,8 @@ const DEFAULT_PLACE: Place = { x: 1, y: 1 };
 /** The air kept around what a call that opens must not cover, and how finely a free spot is looked for. */
 const CLEAR_GAP = 4;
 const OPENING_STEP = 4;
+/** Covered areas closer than this, in square pixels, are the same one: the rest is rounding. */
+const SAME_COVER = 0.01;
 
 /** The window of a bubble that keeps one, without its bar. */
 const WINDOW: Size = { width: 320, height: 220 };
@@ -122,6 +124,8 @@ export function openingSizes(bounds: Bounds): Size[] {
   return [1, 0.75, 0.5].map((share) => Math.max(SPHERE_MIN, whole * share)).map((width) => ({ width, height: width }));
 }
 
+const isDefaultPlace = (place: Place) => place.x === DEFAULT_PLACE.x && place.y === DEFAULT_PLACE.y;
+
 /**
  * Where a call opens while the person has put none anywhere: off everything in
  * `clear`, or as little on it as can be. The bottom right corner when it is
@@ -139,7 +143,10 @@ export function openingSpot(bounds: Bounds, sizes: readonly Size[], clear: reado
       const over = clear.reduce((sum, other) => sum + covered(box, other), 0);
       if (over === 0) return { place, size };
       // Taken, the corner is where a phone has its composer: anywhere else that is no worse comes first.
-      if (over < best.over && place !== DEFAULT_PLACE) best = { place, size, over };
+      // By value: the places looked through hold the corner a second time.
+      const less = over < best.over - SAME_COVER;
+      const noWorseThanCorner = isDefaultPlace(best.place) && over <= best.over + SAME_COVER;
+      if (less || (noWorseThanCorner && !isDefaultPlace(place))) best = { place, size, over };
     }
   }
   return { place: best.place, size: best.size };
