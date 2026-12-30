@@ -1070,58 +1070,58 @@ export interface SystemForge {
   chainLanding: (task: LandingTask, repo?: string | null) => ChainLanding;
   /** The integration row the task's chain merges into. */
   integrationOfTask: (task: LandingTask, repo?: string | null) => IntegrationRow | undefined;
-  listPullRequests(slug: string, deps?: ExternalPrDeps): Promise<ListOutcome>;
+  listPullRequests: (slug: string, deps?: ExternalPrDeps) => Promise<ListOutcome>;
   /** Reads the pull request and its diff, and writes the brief its relecture would start with. */
-  prepareReview(slug: string, number: number, deps?: ExternalPrDeps): Promise<PrepareOutcome>;
+  prepareReview: (slug: string, number: number, deps?: ExternalPrDeps) => Promise<PrepareOutcome>;
   /** The GitHub repository a project's pull requests live in, from its integration setting. */
   projectRepository: (slug: string) => {
     ok: true;
     value: ProjectRepository;
   } | ExternalPrRefusal;
-  readPullRequestDiff(slug: string, number: number, deps?: ExternalPrDeps): Promise<DiffOutcome>;
+  readPullRequestDiff: (slug: string, number: number, deps?: ExternalPrDeps) => Promise<DiffOutcome>;
   /** Listens for the end of the reviewers' turns. */
   watchReviewMissions: () => () => void;
   AVATAR_CACHE_MS: number;
-  readForgeAvatar(raw: string, deps?: AvatarDeps): Promise<AvatarOutcome>;
+  readForgeAvatar: (raw: string, deps?: AvatarDeps) => Promise<AvatarOutcome>;
   /** Read from the list's summary: no call to the forge. */
   branchGestures: (repo: string, pull: Pick<PullRequestSummary, 'headRepository' | 'maintainerCanModify' | 'mergeStateStatus'>,
     setting: Pick<ProjectIntegration, 'contributor_conflicts'>) => BranchGestures;
   /** Prepares the update of a pull request's branch for a person to publish. */
-  proposeBranchUpdate(project: string, number: number, by: string, deps?: ForgeProposalDeps): Promise<ProposeOutcome>;
+  proposeBranchUpdate: (project: string, number: number, by: string, deps?: ForgeProposalDeps) => Promise<ProposeOutcome>;
   MAX_CONFLICT_FILE_BYTES: number;
   /** The resolution as the dialog shows it, the texts read from its scratch repository. */
-  conflictView(row: ForgeConflictRow, deps?: ForgeProposalDeps): Promise<ConflictView>;
+  conflictView: (row: ForgeConflictRow, deps?: ForgeProposalDeps) => Promise<ConflictView>;
   /** Drops a resolution, its objects and its waiting publication. */
-  discardConflict(project: string, id: string, by: string, deps?: ForgeProposalDeps): {
+  discardConflict: (project: string, id: string, by: string, deps?: ForgeProposalDeps) => {
     ok: true;
     row: ForgeConflictRow;
   } | ForgeConflictsRefusal;
   getForgeConflict: (project: string, id: string) => ForgeConflictRow | undefined;
   /** Merges a contributor's pull request with its target, objects only, and keeps what conflicts for a person to resolve. */
-  prepareConflict(project: string, number: number, by: string, deps?: ForgeProposalDeps): Promise<Resolved>;
+  prepareConflict: (project: string, number: number, by: string, deps?: ForgeProposalDeps) => Promise<Resolved>;
   /** Prepares the templated comment that asks the contributor to resolve their conflict. */
-  proposeAskContributor(project: string, number: number, by: string, deps?: ForgeProposalDeps): Promise<ProposeOutcome>;
+  proposeAskContributor: (project: string, number: number, by: string, deps?: ForgeProposalDeps) => Promise<ProposeOutcome>;
   /**
    * Commits the resolution and prepares its publication: the person sees the diff of the resolution alone
    * (resolved tree against the merged one) and the comment, then publishes or discards it.
    */
-  proposeConflictResolution(project: string, id: string, by: string, deps?: ForgeProposalDeps): Promise<ProposedResolution | ForgeConflictsRefusal>;
+  proposeConflictResolution: (project: string, id: string, by: string, deps?: ForgeProposalDeps) => Promise<ProposedResolution | ForgeConflictsRefusal>;
   /** The diff of a proposed resolution, read again for the dialog. */
-  resolutionDiff(row: ForgeConflictRow, deps?: ForgeProposalDeps): Promise<{
+  resolutionDiff: (row: ForgeConflictRow, deps?: ForgeProposalDeps) => Promise<{
     text: string;
     truncated: boolean;
   } | null>;
   /** Sets the resolution of one file: the contributor's version, the target's, or a text. */
-  resolveConflictFile(project: string, id: string, input: {
+  resolveConflictFile: (project: string, id: string, input: {
     path: string;
     choice: ConflictChoice;
     text?: string;
-  }, deps?: ForgeProposalDeps): Promise<{
+  }, deps?: ForgeProposalDeps) => Promise<{
     ok: true;
     row: ForgeConflictRow;
   } | ForgeConflictsRefusal>;
   /** Asks an agent with no tool for a resolution of one file. */
-  suggestConflictResolution(project: string, id: string, path: string, deps?: ConflictDeps): Promise<{
+  suggestConflictResolution: (project: string, id: string, path: string, deps?: ConflictDeps) => Promise<{
     ok: true;
     text: string;
   } | ForgeConflictsRefusal>;
@@ -1129,7 +1129,7 @@ export interface SystemForge {
    * Drops what was never published: resolutions older than `CONFLICT_MAX_AGE_MS`, and the folders of the scratch
    * root no live resolution holds (a stop in the middle of a preparation leaves one).
    */
-  sweepConflictScratch(deps?: ForgeProposalDeps): number;
+  sweepConflictScratch: (deps?: ForgeProposalDeps) => number;
   /**
    * The links of a project's open pull requests: the job behind one of ours, and for any of them the ideas that
    * imported an issue it closes.
@@ -1144,15 +1144,15 @@ export interface SystemForge {
   FORGE_PROPOSAL_STATES: readonly ['draft', 'publishing', 'published', 'failed', 'discarded'];
   FORGE_PROPOSAL_TARGETS: readonly ['issue', 'pull'];
   /** "Do not publish": the proposal stays, closed, and its card goes away. */
-  discardForgeProposal(project: string, id: string, by: string, deps?: ForgeProposalDeps): Change;
+  discardForgeProposal: (project: string, id: string, by: string, deps?: ForgeProposalDeps) => Change;
   /** Replaces the text of a proposal still waiting (or whose publication failed). */
-  editForgeProposal(project: string, id: string, body: string, by: string, deps?: ForgeProposalDeps): Change;
+  editForgeProposal: (project: string, id: string, body: string, by: string, deps?: ForgeProposalDeps) => Change;
   getForgeProposal: (project: string, id: string) => ForgeProposalRow | undefined;
   listForgeProposals: (project: string, state?: ForgeProposalState) => ForgeProposalRow[];
   /** Prepares a write on the forge and tells the people who validate it. */
-  proposeForgeWrite(input: ProposeInput, deps?: ForgeProposalDeps): ProposeOutcome;
+  proposeForgeWrite: (input: ProposeInput, deps?: ForgeProposalDeps) => ProposeOutcome;
   /** Publishes a proposal a signed-in person validated: claims it, checks the account `gh` answers for, then writes once. */
-  publishForgeProposal(project: string, id: string, by: string, body: string | undefined, deps?: ForgeProposalDeps): Promise<PublishOutcome>;
+  publishForgeProposal: (project: string, id: string, by: string, body: string | undefined, deps?: ForgeProposalDeps) => Promise<PublishOutcome>;
   /**
    * A daemon stopped while `gh` ran leaves rows 'publishing': they become 'failed' ("interrupted"), and their next
    * publication looks for the comment on the forge before writing it again.
@@ -1174,13 +1174,13 @@ export interface SystemForge {
   /** True for a refusal of the pull request's own action (`pr_*` codes). */
   isPrRefusal: (out: IntegrationLandRefusal | PrRefusal) => out is PrRefusal;
   /** Lands `row`: see the head of this file. */
-  landIntegrationBranch(row: IntegrationRow, request?: LandRequest, deps?: LandDeps): Promise<LandOutcome>;
+  landIntegrationBranch: (row: IntegrationRow, request?: LandRequest, deps?: LandDeps) => Promise<LandOutcome>;
   /** Adds `KeptState` to each job; the tasks are read only for a kept one. */
   withKeptState: <T extends JobRef & Pick<IntegrationRow, 'id' | 'state' | 'remote'>>(views: readonly T[]) => Array<T & KeptState>;
   /** The integration `id` was merged into its target. */
   concludeMerged: (id: string, mergeSha: string | null, notify?: Notify) => Promise<void>;
   /** Arms the poller; returns its stop. */
-  startIntegrationPoller(intervalMs?: number, deps?: DaemonDeps): () => void;
+  startIntegrationPoller: (intervalMs?: number, deps?: DaemonDeps) => () => void;
   integrationView: (row: IntegrationRow) => IntegrationView;
   /**
    * Whether a caller may read a job's landing: the same rule as its series (the pilot mission, or one of its
@@ -1189,19 +1189,19 @@ export interface SystemForge {
   integrationVisibleTo: (viewer: DbViewer | null, row: IntegrationRow) => boolean;
   listIntegrationViews: (filter: IntegrationFilter, viewer: DbViewer | null) => IntegrationView[];
   /** Commits, diff, conflict and dry pre-checks of a job's integration branch. */
-  previewIntegration(row: IntegrationRow, request: PreviewRequest, deps?: PreviewDeps): Promise<IntegrationPreview>;
+  previewIntegration: (row: IntegrationRow, request: PreviewRequest, deps?: PreviewDeps) => Promise<IntegrationPreview>;
   /**
    * Reads the checks of the job's open pull request from the forge, at most once per `CHECKS_MIN_INTERVAL_MS`;
    * concurrent askers share one call.
    */
-  refreshIntegrationChecks(row: IntegrationRow, deps?: PreviewDeps): Promise<ChecksRefreshOutcome>;
+  refreshIntegrationChecks: (row: IntegrationRow, deps?: PreviewDeps) => Promise<ChecksRefreshOutcome>;
   /** Listens for resolved ideas. */
-  watchIssueOutcomes(deps?: ForgeProposalDeps): () => void;
+  watchIssueOutcomes: (deps?: ForgeProposalDeps) => () => void;
   /** Runs `fn` alone for `branch`: every other holder of the same name waits. */
   withLandingBranchLock: <T>(branch: string, fn: () => Promise<T> | T) => Promise<T>;
   REPAIR_KINDS: readonly ['checks', 'comments', 'conflict'];
   /** Asks for a repair of `kind` on the job's open pull request, on behalf of the signed-in person `userId`. */
-  requestRepair(row: IntegrationRow, kind: RepairKind, userId: string | null, deps?: RepairDeps): Promise<RepairOutcome>;
+  requestRepair: (row: IntegrationRow, kind: RepairKind, userId: string | null, deps?: RepairDeps) => Promise<RepairOutcome>;
   /** Each job with its repairs: the counter and the gestures the board offers. */
   withRepairs: <V extends IntegrationView>(views: V[]) => Array<V & {
     repairs: RepairsSummary;
@@ -1221,9 +1221,9 @@ export interface SystemForge {
     repo: string | null;
   } | null;
   /** Checks, pushes the job's integration branch and opens its pull request, or pushes the branch forward to the one already open. */
-  openPullRequest(request: PrOpenRequest, deps?: PrOpenDeps): Promise<PrOpenOutcome>;
+  openPullRequest: (request: PrOpenRequest, deps?: PrOpenDeps) => Promise<PrOpenOutcome>;
   /** Reconciles a `pr`-mode integration row against the configured forge when its pull request was opened or merged outside `pr_open`. */
-  reconcilePullRequest(request: PrReconcileRequest, deps?: PrOpenDeps): Promise<PrReconcileOutcome>;
+  reconcilePullRequest: (request: PrReconcileRequest, deps?: PrOpenDeps) => Promise<PrReconcileOutcome>;
   ProjectIntegrationError: typeof ProjectIntegrationError;
   ProjectIntegrationPatchSchema: z.ZodObject<{
     mode: z.ZodOptional<z.ZodType<'local' | 'pr'>>;
@@ -1252,16 +1252,16 @@ export interface SystemForge {
     guard?: (current: ProjectIntegration, next: ProjectIntegration) => void;
   }) => ProjectIntegration;
   /** The end of a failed check's log, when it is a job of the repository's own CI (`failedCheckLog` refuses any other address). */
-  readCheckLog(slug: string, checkUrl: string, deps?: PageDeps): Promise<CheckLogOutcome>;
-  readPullRequestPage(slug: string, number: number, deps?: PageDeps, opts?: {
+  readCheckLog: (slug: string, checkUrl: string, deps?: PageDeps) => Promise<CheckLogOutcome>;
+  readPullRequestPage: (slug: string, number: number, deps?: PageDeps, opts?: {
     fresh?: boolean;
     updatedAt?: string | null;
-  }): Promise<PageOutcome>;
+  }) => Promise<PageOutcome>;
   /** Drops a project's pages when one of its jobs moves: its pull request was opened, merged, closed or got new checks. */
   watchPullRequestPages: () => () => void;
   /**
    * Cuts (or finds) the integration branch `proposed` of the sequential job piloted by `seriesId`, records it for
    * the series, and gives the pilot its worktree.
    */
-  prepareSeriesBranch(seriesId: string, proposed: string, deps?: SeriesBranchDeps): Promise<SeriesBranchOutcome>;
+  prepareSeriesBranch: (seriesId: string, proposed: string, deps?: SeriesBranchDeps) => Promise<SeriesBranchOutcome>;
 }

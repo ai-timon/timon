@@ -4,6 +4,6 @@ import type { ReconcileRule } from './shared.js';
 /** What `timon.upkeep` holds. */
 export interface SystemUpkeep {
   /** Runs at its cadence until the package unloads. */
-  rule(rule: ReconcileRule): void;
+  rule: (rule: ReconcileRule) => void;
   settingInt: (key: string) => number;
 }

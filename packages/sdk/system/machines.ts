@@ -204,12 +204,12 @@ export interface SystemMachines {
   /** The app's own server asks for this machine's token: never a browser, whatever it sends. */
   isAppRelay: (headers: IncomingHttpHeaders, machineId: string) => boolean;
   /** A machine joined, left or changed what it shares: the relays follow without waiting for their next pass. */
-  fleetChanged(): void;
+  fleetChanged: () => void;
   /** The policy or the fleet changed: align at once rather than at the next tick. */
   computerHostChanged: () => void;
   /**
    * Until the package unloads: one event stream per machine, whose notifications are raised here, and one outgoing
    * channel per machine a person shares this computer with.
    */
-  startRelays(): void;
+  startRelays: () => void;
 }

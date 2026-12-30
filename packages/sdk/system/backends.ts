@@ -37,9 +37,9 @@ export type BackendAccountStatus = 'active' | 'reauth';
 export interface SystemBackends {
   BackendAccountError: typeof BackendAccountError;
   /** The folder of the sign-in this person's missions use on a backend: their account, else the host sign-in Timon keeps. */
-  signInFolder(backend: string, userId: string | null): string | null;
+  signInFolder: (backend: string, userId: string | null) => string | null;
   /** Every sign-in this person may use on a backend by right of their own, the one their missions use first. */
-  ownSignIns(backend: string, userId: string): {
+  ownSignIns: (backend: string, userId: string) => {
     id: string;
     name: string | null;
     coolingDown: boolean;

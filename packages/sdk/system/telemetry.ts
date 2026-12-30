@@ -55,7 +55,7 @@ export interface SystemTelemetry {
   storedPreference: () => string | null;
   storePreference: (enabled: boolean) => void;
   /** Status, reason and plan of the licence. */
-  license(): {
+  license: () => {
     status: 'valid' | 'unlicensed';
     reason: string | null;
     planId: string | undefined;
@@ -63,7 +63,7 @@ export interface SystemTelemetry {
   };
   hasAccounts: () => boolean;
   /** The account's rank among every account ever created (1 = the first), never its id. */
-  accountRank(userId: string): number | null;
+  accountRank: (userId: string) => number | null;
   /** Who the installation's first account uses Timon for. */
   usageKind: () => UsageKind | null;
   /** The closed lists the onboarding speaks with. */
@@ -95,7 +95,7 @@ export interface SystemTelemetry {
     model: string | null;
   } | null;
   /** What a task is and how it ended, without its title or its text beyond the closing comment. */
-  task(taskId: string): {
+  task: (taskId: string) => {
     type: 'code' | 'doc' | 'review' | 'merge' | 'chore' | 'research';
     pipeline: string | null;
     status: TaskStatus;
@@ -113,10 +113,10 @@ export interface SystemTelemetry {
     (id: string | null | undefined): string | null;
   };
   /** Whether the product's catalogue lists `model` for `backend`; one a person added does not count. */
-  isCatalogModel(backend: string, model: string): boolean;
+  isCatalogModel: (backend: string, model: string) => boolean;
   /** The plugins as the gallery shows them, and whether the marketplace signed one. */
   plugins: () => PluginPublic[];
-  signedByMarketplace(plugin: PluginPublic): boolean;
+  signedByMarketplace: (plugin: PluginPublic) => boolean;
   /** Best hit of a list of events, or null. */
   rateLimitOf: (events: Iterable<{
     type: string;
@@ -128,7 +128,7 @@ export interface SystemTelemetry {
   /** Extracts the verdict from a review done_comment. */
   reviewVerdictOf: (comment: string | null) => ParsedReview;
   /** Hears how each request ended, until the package unloads or the returned function is called. */
-  onRequestFinished(listener: RequestListener): () => void;
+  onRequestFinished: (listener: RequestListener) => () => void;
   /** Whether `key` is claimed for the first time since the daemon started: a package loaded again is not a new start. */
-  claimOnce(key: string): boolean;
+  claimOnce: (key: string) => boolean;
 }

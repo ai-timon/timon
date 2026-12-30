@@ -8,13 +8,13 @@ import type { PushFanoutResult } from './shared.js';
 
 /** What the `web-push` package plugs behind the notification centre. */
 export type PushSink = {
-  notify(n: NotificationRow, opts: {
+  notify: (n: NotificationRow, opts: {
     permissionId: string | null;
-  }): Promise<PushFanoutResult>;
+  }) => Promise<PushFanoutResult>;
   /** Closes on the devices the system notification matching this row. */
-  closeFor(n: Pick<NotificationRow, 'id' | 'anchor'>): Promise<void>;
+  closeFor: (n: Pick<NotificationRow, 'id' | 'anchor'>) => Promise<void>;
   /** Same, when only the anchor is known (the row is already dismissed). */
-  closeForAnchor(anchor: string): Promise<void>;
+  closeForAnchor: (anchor: string) => Promise<void>;
 };
 
 /** What `timon.push` holds. */
@@ -29,7 +29,7 @@ export interface SystemPush {
     auth: string;
   }, payload: unknown) => Promise<void>;
   /** Receives every notification the centre creates, until the package unloads. */
-  registerSink(sink: PushSink): void;
+  registerSink: (sink: PushSink) => void;
   /** The machine of the fleet a relayed card came from, or `null`. */
   relayedMachineId: (source: string | null | undefined) => string | null;
   listSubscriptions: () => PushSubscriptionRow[];

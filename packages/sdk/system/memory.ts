@@ -174,5 +174,5 @@ export interface SystemMemory {
   /** Triggers an immediate pass (debug / manual test via endpoint). */
   runSynthesisNow: () => Promise<void>;
   /** Readies the memory, then captures and synthesizes until the package unloads. */
-  start(): void;
+  start: () => void;
 }

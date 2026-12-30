@@ -3,7 +3,7 @@ export type TtsSource = 'external' | 'container' | 'none';
 /** What `timon.speech` holds. */
 export interface SystemSpeech {
   /** Read now: the URL is a setting, the stack a file on disk. */
-  service(): {
+  service: () => {
     repoRoot: string;
     composeFile: string;
     containers: boolean;

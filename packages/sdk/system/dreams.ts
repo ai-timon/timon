@@ -4,12 +4,12 @@ import type { DbViewer } from './shared.js';
 /** What `timon.dreams` holds. */
 export interface SystemDreams {
   /** What this caller may review, by default the queue: pending, and snoozed ones that are due. */
-  list(viewer: DbViewer | null, status?: string): {
+  list: (viewer: DbViewer | null, status?: string) => {
     dreams: DreamProposalRow[];
     active: number;
   };
   /** `null` when this caller sees no such dream. */
-  decide(viewer: DbViewer | null, id: number, status: 'accepted' | 'rejected' | 'snoozed', snoozeUntil: number | null): DreamProposalRow | null;
+  decide: (viewer: DbViewer | null, id: number, status: 'accepted' | 'rejected' | 'snoozed', snoozeUntil: number | null) => DreamProposalRow | null;
   /**
    * ON/OFF toggle of dreaming, persistent and read EVERY night (runtime, without restart) — e.g. disable it during
    * holidays so as not to pile up leads to handle.
@@ -31,5 +31,5 @@ export interface SystemDreams {
     skipped: number;
   }>;
   /** The two nightly passes, until the package unloads, and the template of the instructions they read. */
-  startNightly(): void;
+  startNightly: () => void;
 }

@@ -351,5 +351,5 @@ export interface SystemGit {
   /** The next read asks git again. */
   invalidateGitReads: () => void;
   /** The folder a project is registered with; `null` without one. */
-  projectCwd(slug: string): string | null;
+  projectCwd: (slug: string) => string | null;
 }

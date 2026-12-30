@@ -333,7 +333,7 @@ export interface SystemComputer {
   /** A card in the conversation, answered by a person. */
   requestPermission: (input: RequestInput) => Promise<PermissionDecision>;
   /** What an agent asks for, and a person grants: the card is served while the package is there. */
-  registerProposalKind(): void;
+  registerProposalKind: () => void;
   /** `POST /api/computer/proposals`: a mission's token only. */
   proposeComputerUse: (req: Request, raw: unknown) => {
     status: number;

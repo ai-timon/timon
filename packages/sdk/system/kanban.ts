@@ -487,7 +487,7 @@ export type RegisteredProof = ProofDeclaration & {
   proof: PluginProofId;
   pluginId: string;
   pluginVersion: string;
-  check(value: unknown, settings: Record<string, PluginConfigValue>): unknown;
+  check: (value: unknown, settings: Record<string, PluginConfigValue>) => unknown;
 };
 
 export type ProofDeclaration = {
@@ -514,7 +514,7 @@ export type RegisteredStepKind = StepKindDeclaration & {
   pluginId: string;
   pluginVersion: string;
   /** `ownerUserId`: whose job it is; the plugin host runs the step in that account's identity when it may use the plugin. */
-  run(ctx: PluginStepRunContext, job: PluginStepJob, ownerUserId: string | null): unknown;
+  run: (ctx: PluginStepRunContext, job: PluginStepJob, ownerUserId: string | null) => unknown;
 };
 
 export type StepKindDeclaration = {
@@ -1681,31 +1681,31 @@ export interface SystemKanban {
   boardOn: () => boolean;
   /** The rows the board reads and writes itself, by name: never the whole store. */
   db: {
-    getTask(id: string, viewer?: DbViewer | null): TaskRow | undefined;
-    updateTaskStatus(id: string, status: TaskStatus, opts?: {
+    getTask: (id: string, viewer?: DbViewer | null) => TaskRow | undefined;
+    updateTaskStatus: (id: string, status: TaskStatus, opts?: {
       blockedReason?: string | null;
       blockedReasonCode?: DaemonMessage | null;
       doneComment?: string | null;
       byPerson?: boolean;
-    }): void;
-    setTaskStepOutput(taskId: string, stepId: string, output: Record<string, unknown>): void;
-    getTaskStepOutput(taskId: string): {
+    }) => void;
+    setTaskStepOutput: (taskId: string, stepId: string, output: Record<string, unknown>) => void;
+    getTaskStepOutput: (taskId: string) => {
       step_id: string;
       output: Record<string, unknown>;
     } | undefined;
-    getChainApproval(id: string): ChainApprovalRow | undefined;
-    chainApprovalOfTask(taskId: string): ChainApprovalRow | undefined;
-    publicationApprovalOfTask(taskId: string): ChainApprovalRow | undefined;
-    listPendingChainApprovals(): ChainApprovalRow[];
-    getHumanStep(id: string): ChainHumanStepRow | undefined;
-    humanStepOfTask(taskId: string): ChainHumanStepRow | undefined;
-    listPendingHumanSteps(): ChainHumanStepRow[];
-    listChainSteps(rootId: string): TaskRow[];
-    gateDefinitionOf(dep: {
+    getChainApproval: (id: string) => ChainApprovalRow | undefined;
+    chainApprovalOfTask: (taskId: string) => ChainApprovalRow | undefined;
+    publicationApprovalOfTask: (taskId: string) => ChainApprovalRow | undefined;
+    listPendingChainApprovals: () => ChainApprovalRow[];
+    getHumanStep: (id: string) => ChainHumanStepRow | undefined;
+    humanStepOfTask: (taskId: string) => ChainHumanStepRow | undefined;
+    listPendingHumanSteps: () => ChainHumanStepRow[];
+    listChainSteps: (rootId: string) => TaskRow[];
+    gateDefinitionOf: (dep: {
       id: string;
       pipeline?: string | null;
-    }): StoredPipelineDefinition;
-    updateTask(id: string, fields: {
+    }) => StoredPipelineDefinition;
+    updateTask: (id: string, fields: {
       title?: string | null;
       description?: string | null;
       agentName?: string | null;
@@ -1726,32 +1726,32 @@ export interface SystemKanban {
       permissionModeOverride?: string | null;
       clearPermissionMode?: boolean;
       preamble?: string | null;
-    }): void;
-    getTaskByMission(missionId: string): TaskRow | undefined;
-    deleteTask(id: string, opts?: {
+    }) => void;
+    getTaskByMission: (missionId: string) => TaskRow | undefined;
+    deleteTask: (id: string, opts?: {
       chain?: boolean;
       canDelete?: (task: TaskRow) => boolean;
-    }): TaskDeleteOutcome;
-    setTaskMergedSha(id: string, sha: string | null): void;
-    appendTaskDoneComment(id: string, text: string): void;
-    resetTaskRequeues(id: string): void;
-    recordManualRetry(id: string): void;
-    deferTask(id: string, until: number): void;
-    setTaskBaseBranch(id: string, base: string): void;
-    getIntegrationById(id: string): IntegrationRow | undefined;
-    listIntegrationsBySeries(seriesId: string): IntegrationRow[];
-    setTaskTodoId(id: string, todoId: number | null): void;
-    verificationChainLookup(): (rootId: string) => TaskRow[];
-    seriesIdForMission(missionId: string): string | null;
-    seriesPilotMission(seriesId: string): string | null;
-    listTaskLineage(taskId: string): TaskRow[] | undefined;
-    attachTasksToSeries(taskIds: readonly string[], seriesId: string, pilotMissionId: string): number;
-    getMissionRunner(id: string): MissionRunnerRow | undefined;
-    getLayoutProposal(id: string): LayoutProposalRow | undefined;
-    getPipelineRun(runId: string): PipelineRunRow | undefined;
-    getProjectRow(slug: string): ProjectRow | undefined;
-    getProjectTodo(id: number, viewer?: DbViewer | null): ProjectTodoRow | undefined;
-    deleteProjectTodo(id: number): boolean;
-    getUserById(id: string): UserRow | undefined;
+    }) => TaskDeleteOutcome;
+    setTaskMergedSha: (id: string, sha: string | null) => void;
+    appendTaskDoneComment: (id: string, text: string) => void;
+    resetTaskRequeues: (id: string) => void;
+    recordManualRetry: (id: string) => void;
+    deferTask: (id: string, until: number) => void;
+    setTaskBaseBranch: (id: string, base: string) => void;
+    getIntegrationById: (id: string) => IntegrationRow | undefined;
+    listIntegrationsBySeries: (seriesId: string) => IntegrationRow[];
+    setTaskTodoId: (id: string, todoId: number | null) => void;
+    verificationChainLookup: () => (rootId: string) => TaskRow[];
+    seriesIdForMission: (missionId: string) => string | null;
+    seriesPilotMission: (seriesId: string) => string | null;
+    listTaskLineage: (taskId: string) => TaskRow[] | undefined;
+    attachTasksToSeries: (taskIds: readonly string[], seriesId: string, pilotMissionId: string) => number;
+    getMissionRunner: (id: string) => MissionRunnerRow | undefined;
+    getLayoutProposal: (id: string) => LayoutProposalRow | undefined;
+    getPipelineRun: (runId: string) => PipelineRunRow | undefined;
+    getProjectRow: (slug: string) => ProjectRow | undefined;
+    getProjectTodo: (id: number, viewer?: DbViewer | null) => ProjectTodoRow | undefined;
+    deleteProjectTodo: (id: number) => boolean;
+    getUserById: (id: string) => UserRow | undefined;
   };
 }

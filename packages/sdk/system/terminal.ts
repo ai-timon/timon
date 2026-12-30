@@ -11,17 +11,17 @@ import type { RequestAuth } from './shared.js';
 export type TerminalDenial = 'unauthorized' | 'session_required' | 'forbidden' | 'disabled';
 
 export interface SessionStore {
-  list(ownerId: string): Promise<TerminalSessionInfo[]>;
-  get(ownerId: string, id: string): Promise<TerminalSessionInfo | null>;
-  create(ownerId: string, input: StoreCreateInput): Promise<TerminalSessionInfo>;
-  kill(ownerId: string, id: string): Promise<boolean>;
-  attach(ownerId: string, id: string, client: TerminalClient): Promise<AttachHandle | null>;
+  list: (ownerId: string) => Promise<TerminalSessionInfo[]>;
+  get: (ownerId: string, id: string) => Promise<TerminalSessionInfo | null>;
+  create: (ownerId: string, input: StoreCreateInput) => Promise<TerminalSessionInfo>;
+  kill: (ownerId: string, id: string) => Promise<boolean>;
+  attach: (ownerId: string, id: string, client: TerminalClient) => Promise<AttachHandle | null>;
   /** Where the shells run. */
-  persistence(): Promise<Persistence>;
+  persistence: () => Promise<Persistence>;
   /** Kills every shell, wherever it runs — the module was disabled. */
-  dispose(): Promise<void>;
+  dispose: () => Promise<void>;
   /** Lets go without killing: what a daemon restart amounts to. */
-  disconnect(): void;
+  disconnect: () => void;
 }
 
 export type TerminalSessionInfo = {
@@ -56,8 +56,8 @@ export type PtySpawnOptions = {
 
 /** A connected viewer: a WebSocket in production, a recorder in tests. */
 export type TerminalClient = {
-  send(message: ServerMessage): void;
-  close(): void;
+  send: (message: ServerMessage) => void;
+  close: () => void;
 };
 
 export type ServerMessage = {
@@ -69,9 +69,9 @@ export type ServerMessage = {
 };
 
 export type AttachHandle = {
-  input(data: string): void;
-  resize(cols: unknown, rows: unknown): void;
-  detach(): void;
+  input: (data: string) => void;
+  resize: (cols: unknown, rows: unknown) => void;
+  detach: () => void;
 };
 
 /** `host`: shells survive a daemon restart. */
@@ -110,7 +110,7 @@ export interface SystemTerminal {
   /** Cross-site WebSocket hijacking guard. */
   isSameOriginUpgrade: (req: IncomingMessage) => boolean;
   /** The sessions, wherever they run. */
-  openSessions(): SessionStore;
+  openSessions: () => SessionStore;
   /** Whether this machine can start one at all. */
   available: () => boolean;
   LimitError: typeof TerminalLimitError;
