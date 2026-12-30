@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import { Copy } from 'lucide-react';
 import { toast } from 'sonner';
+import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { t } from '@/lib/i18n';
@@ -42,7 +43,11 @@ function copy(value: string, key: string): void {
  * "Done" — masked, copied from memory, never rendered; one the service made
  * is pasted into a password field and never comes back from the daemon.
  */
-export function PluginWebhooksPane({ pluginId }: { pluginId: string }): ReactElement | null {
+export function PluginWebhooksPane({ pluginId, className = 'mt-8' }: {
+  pluginId: string;
+  /** The space above: a page that already spaces its sections passes none. */
+  className?: string;
+}): ReactElement | null {
   const [rows, setRows] = useState<PluginWebhookRow[]>([]);
   const [fresh, setFresh] = useState<Fresh | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -92,38 +97,34 @@ export function PluginWebhooksPane({ pluginId }: { pluginId: string }): ReactEle
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
 
   return (
-    <section className="mt-8">
-      <h3 className="text-[13px] font-medium">{t('pluginWebhooks.title')}</h3>
-      <p className="mt-1 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('pluginWebhooks.description')}</p>
-      <div className="mt-3 flex flex-col gap-3">
-        {rows.map((row) => {
-          const url = `${origin}${row.path}`;
-          const canGenerate = row.secretSources.includes('generated');
-          const canPaste = row.secretSources.includes('provided');
-          const publicKey = row.secretKind === 'public-key';
-          return (
-            <div key={row.name} className="flex flex-col gap-2 rounded-lg bg-panel/20 p-3">
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="text-[12px] font-medium">{row.name}</span>
-                <span className="text-[11px] text-muted-foreground">{row.label}</span>
-                <span className="text-[11px] text-muted-foreground">
-                  · {row.configured && !row.needsRegeneration ? t('pluginWebhooks.configured') : t('pluginWebhooks.notConfigured')}
-                </span>
-              </div>
-              <p className={`text-[11px] ${row.level === 'weak' ? 'text-warning' : 'text-muted-foreground'}`}>
+    <ProviderSection title={t('pluginWebhooks.title')} description={t('pluginWebhooks.description')} className={className}>
+      {rows.map((row) => {
+        const url = `${origin}${row.path}`;
+        const canGenerate = row.secretSources.includes('generated');
+        const canPaste = row.secretSources.includes('provided');
+        const publicKey = row.secretKind === 'public-key';
+        return (
+          <ProviderSettingRow
+            key={row.name}
+            title={<><span>{row.name}</span><span className="font-normal text-muted-foreground">{row.label}</span></>}
+            status={row.configured && !row.needsRegeneration ? t('pluginWebhooks.configured') : t('pluginWebhooks.notConfigured')}
+          >
+              <p className={`m-0 text-[11px] ${row.level === 'weak' ? 'text-warning' : 'text-muted-foreground'}`}>
                 {t(`pluginWebhooks.level.${row.level}`)}
               </p>
               {row.needsRegeneration && (
-                <p role="alert" className="text-[11px] text-warning">{row.regenerationReason === 'publisher'
+                <p role="alert" className="m-0 text-[11px] text-warning">{row.regenerationReason === 'publisher'
                   ? t('pluginWebhooks.needsRegenerationPublisher')
                   : t('pluginWebhooks.needsRegeneration', { format: row.label })}</p>
               )}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-w-0 items-center gap-1 rounded-md bg-background py-0.5 pl-2 pr-0.5">
                 {/* code-font: the address is pasted as is into the sending service. */}
-                <code className="min-w-0 flex-1 truncate rounded-md bg-background px-2 py-1 font-mono text-[11px]">{url}</code>
-                <Button type="button" size="sm" variant="ghost" aria-label={t('pluginWebhooks.copyUrl')} onClick={() => copy(url, 'pluginWebhooks.urlCopied')}>
+                <code className="min-w-0 flex-1 truncate font-mono text-[11px]">{url}</code>
+                <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0" title={t('pluginWebhooks.copyUrl')} aria-label={t('pluginWebhooks.copyUrl')} onClick={() => copy(url, 'pluginWebhooks.urlCopied')}>
                   <Copy className="size-3.5" />
                 </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 empty:hidden">
                 {canGenerate && (
                   <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" disabled={busy === row.name} onClick={() => void call(row.name, 'secret')}>
                     {row.configured && !row.needsRegeneration ? t('pluginWebhooks.regenerate') : t('pluginWebhooks.generate')}
@@ -152,13 +153,13 @@ export function PluginWebhooksPane({ pluginId }: { pluginId: string }): ReactEle
                 </form>
               )}
               {row.configured && (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="m-0 text-[11px] text-muted-foreground">
                   {row.owner ? t('pluginWebhooks.actsAs', { name: row.owner.name }) : t('pluginWebhooks.actsAsPlugin')}
                   {!row.listening && <> · {t('pluginWebhooks.notListening')}</>}
                 </p>
               )}
               {row.previousUntil !== null && (
-                <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                <p className="m-0 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                   {t('pluginWebhooks.previousUntil', { date: formatDateTime(row.previousUntil) })}
                   <Button type="button" size="sm" variant="ghost" className="h-6 text-[11px]" disabled={busy === row.name} onClick={() => void call(row.name, 'revoke-previous')}>
                     {t('pluginWebhooks.revokePrevious')}
@@ -167,10 +168,10 @@ export function PluginWebhooksPane({ pluginId }: { pluginId: string }): ReactEle
               )}
               {fresh?.name === row.name && (
                 <div className="rounded-md bg-background p-3">
-                  <p role="alert" className="text-[12px] text-muted-foreground">
+                  <p role="alert" className="m-0 text-[12px] text-muted-foreground">
                     {t(fresh.kind === 'secret' ? 'pluginWebhooks.once' : 'pluginWebhooks.verifyTokenOnce')}
                   </p>
-                  <div className="mt-2 flex items-center gap-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     {/* Masked, and not even in the DOM: copied from memory only. */}
                     <span
                       aria-label={t(fresh.kind === 'secret' ? 'pluginWebhooks.secretLabel' : 'pluginWebhooks.verifyTokenLabel')}
@@ -188,10 +189,9 @@ export function PluginWebhooksPane({ pluginId }: { pluginId: string }): ReactEle
                   </div>
                 </div>
               )}
-            </div>
-          );
-        })}
-      </div>
-    </section>
+          </ProviderSettingRow>
+        );
+      })}
+    </ProviderSection>
   );
 }
