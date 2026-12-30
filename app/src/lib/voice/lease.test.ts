@@ -4,6 +4,7 @@
  * engine does.
  */
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
 import { test, type TestContext } from 'node:test';
 import { announceAccount } from '../account-change';
 import { decideEngineConsent, engineConsent } from '../dictation/consent';
@@ -189,6 +190,77 @@ test('hanging up cuts the microphone and the sound whatever the engine and the p
   lease.onEnd((reason) => { late.push(reason); });
   await flush();
   assert.deepEqual(late, ['hung-up']);
+});
+
+const abortListeners = (signal: AbortSignal) => getEventListeners(signal, 'abort').length;
+
+test('a session cut by its own signal leaves no listener behind, however many times the call reconnects', async (t) => {
+  let stopped = 0;
+  setup(t, { start: async () => ({ say: async () => 'said', interrupt() {}, stop() { stopped += 1; } }) });
+  const lease = await openAllowed();
+  const before = abortListeners(lease.signal);
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    const own = new AbortController();
+    await lease.engine.start(options(lease, own.signal));
+    assert.equal(abortListeners(lease.signal), before + 1, 'a running session still ends with the call');
+    assert.equal(abortListeners(own.signal), 1);
+    own.abort();
+    assert.equal(abortListeners(lease.signal), before);
+    assert.equal(abortListeners(own.signal), 0);
+    assert.equal(stopped, attempt);
+  }
+  // The other way round: the call ends, the signal of the attempt lives on.
+  const own = new AbortController();
+  await lease.engine.start(options(lease, own.signal));
+  hangUpCall();
+  assert.equal(stopped, 6);
+  assert.equal(abortListeners(own.signal), 0);
+  assert.equal(abortListeners(lease.signal), 0);
+});
+
+test('a stopped session leaves no listener behind, and keeps the rest of what it can do', async (t) => {
+  const seen: string[] = [];
+  setup(t, { start: async () => ({
+    say: async () => 'said', interrupt() { seen.push('interrupt'); }, stop() { seen.push('stop'); },
+    setHidden(hidden) { seen.push(`hidden ${hidden}`); },
+  }) });
+  const lease = await openAllowed();
+  const before = abortListeners(lease.signal);
+  const own = new AbortController();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const session = await lease.engine.start(options(lease, own.signal));
+    assert.equal(await session.say({ id: 'u', text: 'hello', kind: 'answer' }), 'said');
+    session.setHidden?.(true);
+    session.interrupt();
+    session.stop();
+    assert.equal(abortListeners(lease.signal), before);
+    assert.equal(abortListeners(own.signal), 0);
+    assert.deepEqual(seen.splice(0), ['hidden true', 'interrupt', 'stop']);
+  }
+  hangUpCall();
+  assert.deepEqual(seen, [], 'stopped once');
+});
+
+test('a start that is refused, fails or is cut on the way leaves no listener behind', async (t) => {
+  let fail = true;
+  setup(t, { start: () => fail ? Promise.reject(new Error('down')) : new Promise(() => {}) });
+  const lease = await openAllowed();
+  const before = abortListeners(lease.signal);
+  const own = new AbortController();
+  const clean = () => {
+    assert.equal(abortListeners(lease.signal), before);
+    assert.equal(abortListeners(own.signal), 0);
+  };
+  await assert.rejects(lease.engine.start(options(lease, own.signal)));
+  clean();
+  fail = false;
+  const cut = assert.rejects(lease.engine.start(options(lease, own.signal)));
+  await flush();
+  own.abort();
+  clean();
+  await cut;
+  await assert.rejects(lease.engine.start(options(lease, own.signal)), /Call ended/);
+  clean();
 });
 
 test('the voice is queued, dropped at once by an interruption, and cut without the plugin', async (t) => {

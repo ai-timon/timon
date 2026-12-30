@@ -9,8 +9,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
-import type { BrowserProfile } from '../../../orchestrator/src/browser-profiles.js';
-import type { BrowserRecordingMetadata, BrowserRecordingOrigin, RecordedStep } from '../../../orchestrator/src/browser-recordings.js';
+import type { BrowserProfile, BrowserRecordingMetadata, BrowserRecordingOrigin, RecordedStep } from '../../../packages/sdk/system/index.js';
 import { timon, type Timon } from './timon.js';
 
 /** The bundled skill the conversion mission applies; it stays with the skills of the daemon. */

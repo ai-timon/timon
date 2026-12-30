@@ -16,7 +16,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync } from 'node:fs';
 import { basename, join, win32 } from 'node:path';
-import type { CwdReport } from '../../../orchestrator/src/project-cwd.js';
+import type { CwdReport } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 /** Files written by grepai in `<cwd>/.grepai/`. `index.gob` carries the

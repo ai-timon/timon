@@ -2,19 +2,21 @@
  * GC passes added for #298 / #342: a folder a DONE task let go of is reclaimed
  * (a live task's never is), a worktree with a clean initialized submodule is
  * removed instead of retried forever, a dirty one is kept, and a folder that
- * keeps being refused is backed off.
+ * keeps being refused is backed off. For #864: a folder without its own `.git`
+ * is never mistaken for part of a repository around the Timon home, and an
+ * orphan waiting for its integration branch is counted in the summary.
  */
 import './test-home.js';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { db, dbApi } from './db.js';
 import { agentConfig, agentDir } from './paths.js';
 import { setSetting } from './settings.js';
-import { createWorktree } from './worktree.js';
+import { WORKTREES_ROOT, createWorktree } from './worktree.js';
 import { reconcileStaleWorktrees } from './worktree-gc.js';
 import { BACKOFF_BASE_MS, GIVE_UP_AFTER, inBackoff, recordFailure, resetBackoff } from './worktree-gc-guards.js';
 
@@ -84,6 +86,64 @@ test('a worktree with a clean initialized submodule is removed, a dirty one is k
   assert.equal(existsSync(clean.path), false, 'clean submodule: removed');
   assert.equal(existsSync(dirty.path), true, 'untracked file in the submodule: kept');
   assert.equal(dbApi.getTask(dirty.id)?.worktree_path, dirty.path, 'and still recorded');
+});
+
+/** One GC pass, with every line it logged. */
+async function reconcileLogged(): Promise<string[]> {
+  const lines: string[] = [];
+  const { log, warn } = console;
+  console.log = console.warn = (...args: unknown[]) => { lines.push(args.join(' ')); };
+  try { await reconcileStaleWorktrees(); }
+  finally { Object.assign(console, { log, warn }); }
+  return lines;
+}
+
+test('a folder without its own .git is purged as a shell when the Timon home sits in a repository', async () => {
+  const home = process.env.TIMON_HOME!;
+  // A dotfiles repository: it ignores everything it was not told to track, so it reads as clean.
+  git(home, 'init', '-q', '-b', 'main');
+  try {
+    git(home, 'config', 'user.email', 't@example.com');
+    git(home, 'config', 'user.name', 'T');
+    writeFileSync(join(home, '.gitignore'), '*\n');
+    git(home, 'add', '-f', '.gitignore');
+    git(home, 'commit', '-q', '-m', 'dotfiles');
+    const refs = git(home, 'for-each-ref');
+
+    const id = randomUUID();
+    const shell = join(WORKTREES_ROOT, id);
+    mkdirSync(join(shell, '.grepai'), { recursive: true });
+    writeFileSync(join(shell, '.grepai', 'index'), 'x');
+    const old = new Date(LONG_AGO);
+    utimesSync(shell, old, old);
+
+    const lines = await reconcileLogged();
+    assert.equal(existsSync(shell), false, 'the shell is purged');
+    assert.deepEqual(lines.filter((l) => l.includes(id.slice(0, 8))), [], 'and was never treated as a worktree of the outer repository');
+    assert.equal(git(home, 'for-each-ref'), refs, 'the outer repository keeps its refs');
+    assert.equal(git(home, 'status', '--porcelain'), '', 'and its tracked files');
+  } finally {
+    rmSync(join(home, '.git'), { recursive: true, force: true });
+    rmSync(join(home, '.gitignore'), { force: true });
+  }
+});
+
+test('an orphan waiting for its integration branch is counted in the summary', async () => {
+  const repo = makeRepo('awaiting');
+  const agent = makeAgent(repo);
+  git(repo, 'branch', 'feat/awaiting', 'main');
+  dbApi.recordIntegration({ repo, branch: 'feat/awaiting', remote: 'origin', target: 'main', mode: 'pr' });
+  const id = randomUUID();
+  dbApi.createTask(id, 'feature', agent, { type: 'code', baseBranch: 'feat/awaiting', integrationMode: 'pr', baseRef: 'origin/main' });
+  const { path } = await createWorktree(id, repo, 'feat/awaiting');
+  // DONE without a merge sha, recording neither folder nor branch: only the pass over the disk sees it.
+  db.prepare(`UPDATE tasks SET status = 'DONE', worktree_path = NULL, branch_name = NULL, updated_at = ? WHERE id = ?`).run(LONG_AGO, id);
+  const old = new Date(LONG_AGO);
+  utimesSync(path, old, old);
+
+  const lines = await reconcileLogged();
+  assert.equal(existsSync(path), true, 'kept until its chain settles');
+  assert.ok(lines.some((l) => l.includes(', 1 kept — integration branch not landed yet')), lines.join('\n'));
 });
 
 test('a refused folder backs off, doubling, and is reported as given up once', () => {

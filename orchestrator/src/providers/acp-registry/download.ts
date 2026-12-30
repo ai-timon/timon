@@ -49,6 +49,24 @@ function assertHttps(url: string): URL {
   return parsed;
 }
 
+/**
+ * Gives up on a body nobody will read: left alone, it keeps its connection open.
+ * Cancelling a stream that already failed rejects, and that failure is reported elsewhere.
+ */
+function discard(body: { cancel(): Promise<void> } | null): void {
+  void body?.cancel().catch(() => {});
+}
+
+/** A write may take only part of the buffer, while the hash covers all of it. */
+function writeFully(fd: number, chunk: Uint8Array): void {
+  let written = 0;
+  while (written < chunk.byteLength) {
+    const count = writeSync(fd, chunk, written, chunk.byteLength - written);
+    if (count <= 0) throw new Error('the file could not be written in full');
+    written += count;
+  }
+}
+
 export async function downloadVerified(
   url: string,
   dest: string,
@@ -60,6 +78,8 @@ export async function downloadVerified(
   const timer = setTimeout(() => abort.abort(), opts.timeoutMs ?? 15 * 60_000);
   timer.unref();
   let fd: number | null = null;
+  let opened = false;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   try {
     let current = assertHttps(url).href;
     let response: Response | null = null;
@@ -71,38 +91,42 @@ export async function downloadVerified(
         throw new DownloadError('network', `download failed: ${reasonOf(err)}`);
       }
       if (res.status >= 300 && res.status < 400) {
+        // Before the destination is checked: a refused redirect must free its connection too.
+        discard(res.body);
         const location = res.headers.get('location');
         if (!location) throw new DownloadError('http', `unexpected redirect (${res.status}) without a destination`);
         current = assertHttps(new URL(location, current).href).href;
-        void res.body?.cancel();
         continue;
       }
       response = res;
       break;
     }
     if (!response) throw new DownloadError('redirects', 'too many redirects');
-    if (!response.ok || !response.body) throw new DownloadError('http', `download refused (HTTP ${response.status})`);
+    if (!response.ok || !response.body) {
+      discard(response.body);
+      throw new DownloadError('http', `download refused (HTTP ${response.status})`);
+    }
     const declared = Number(response.headers.get('content-length') ?? '0');
     if (Number.isFinite(declared) && declared > opts.maxBytes) {
-      void response.body.cancel();
+      discard(response.body);
       throw new DownloadError('too-large', 'the download is larger than the allowed size');
     }
 
     mkdirSync(dirname(dest), { recursive: true });
     fd = openSync(dest, 'w', 0o600);
+    opened = true;
     const hash = createHash('sha256');
     let bytes = 0;
-    const reader = response.body.getReader();
+    reader = response.body.getReader();
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
       if (bytes > opts.maxBytes) {
-        void reader.cancel();
         throw new DownloadError('too-large', 'the download is larger than the allowed size');
       }
       hash.update(value);
-      writeSync(fd, value);
+      writeFully(fd, value);
     }
     closeSync(fd);
     fd = null;
@@ -112,8 +136,11 @@ export async function downloadVerified(
     }
     return { sha256, bytes };
   } catch (err) {
+    discard(reader);
+    // Closed first: Windows does not delete an open file.
     if (fd !== null) { try { closeSync(fd); } catch { /* already closed */ } }
-    rmSync(dest, { force: true });
+    // Until this download opened it, a file at `dest` belongs to an earlier one.
+    if (opened) rmSync(dest, { force: true });
     if (err instanceof DownloadError) throw err;
     throw new DownloadError('network', `download failed: ${reasonOf(err)}`);
   } finally {

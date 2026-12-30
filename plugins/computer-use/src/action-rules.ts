@@ -1,4 +1,4 @@
-import type { ComputerActionRule } from '../../../orchestrator/src/system-api/computer.js';
+import type { ComputerActionRule } from '../../../packages/sdk/system/index.js';
 
 type Decision = ComputerActionRule['decision'];
 type Shortcut = { name: string; key: string; modifiers: string[] };

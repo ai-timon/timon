@@ -1,11 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Request, Response, Router } from 'express';
-import type { ApiErrorBody } from '../../../orchestrator/src/api-error.js';
-import type { BrowserAnnotationOrigin } from '../../../orchestrator/src/browser-annotations.js';
-import type { BrowserProfile } from '../../../orchestrator/src/browser-profiles.js';
-import type { BrowserRecordingMetadata, BrowserRecordingOrigin } from '../../../orchestrator/src/browser-recordings.js';
-import type { DbViewer } from '../../../orchestrator/src/db.js';
-import type { ChromeDetection } from '../../../orchestrator/src/host/chrome-binary.js';
+import type {
+  ApiErrorBody, BrowserAnnotationOrigin, BrowserProfile, BrowserRecordingMetadata, BrowserRecordingOrigin,
+  ChromeDetection, DbViewer,
+} from '../../../packages/sdk/system/index.js';
 import { browserControls, type BrowserActor } from './control.js';
 import { registerBrowserCredentialRoutes } from './credential-routes.js';
 import { browserLaneMode, browserMaxLanes, MAIN_BROWSER_LANE, missionLaneId, missionLanes, type BrowserLaneMode } from './lanes.js';

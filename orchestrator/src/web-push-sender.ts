@@ -16,6 +16,7 @@
  * Generate the pair once: `node orchestrator/scripts/generate-vapid.mjs`.
  * Without the keys nothing is sent, and no loud error says so.
  */
+import { createHash } from 'node:crypto';
 import webpush from 'web-push';
 import { daemonSecret } from './secrets/daemon-secret.js';
 import { settingStr } from './settings.js';
@@ -31,26 +32,47 @@ export function resolveVapidKeys(): VapidKeys | null {
   return { publicKey, privateKey, subject };
 }
 
-let configured: boolean | null = null;
+let lastState: 'disabled' | 'invalid' | 'active' | null = null;
+/** Fingerprint of the last keys handed to the library, accepted or refused; null without keys. */
+let lastFingerprint: string | null = null;
 let publicKey = '';
 
+/** A digest, so that no second copy of the private key stays in memory. */
+function fingerprint(keys: VapidKeys): string {
+  return createHash('sha256')
+    .update(keys.subject).update('\0')
+    .update(keys.publicKey).update('\0')
+    .update(keys.privateKey)
+    .digest('hex');
+}
+
+/**
+ * Reads the keys again on every call: they can be added, rotated or removed
+ * while the daemon runs. The library is called, and the journal written, only
+ * when something changed.
+ */
 function ensureConfigured(): boolean {
-  if (configured !== null) return configured;
   const keys = resolveVapidKeys();
   if (!keys) {
-    configured = false;
-    console.log('[push] disabled — TIMON_VAPID_PUBLIC_KEY / TIMON_VAPID_PRIVATE_KEY missing');
+    if (lastState !== 'disabled') {
+      console.log('[push] disabled — TIMON_VAPID_PUBLIC_KEY / TIMON_VAPID_PRIVATE_KEY missing');
+    }
+    lastState = 'disabled';
+    lastFingerprint = null;
     return false;
   }
+  const current = fingerprint(keys);
+  if (current === lastFingerprint) return lastState === 'active';
+  lastFingerprint = current;
   try {
     webpush.setVapidDetails(keys.subject, keys.publicKey, keys.privateKey);
   } catch (err) {
-    configured = false;
+    lastState = 'invalid';
     console.warn('[push] invalid VAPID keys:', (err as Error).message);
     return false;
   }
   publicKey = keys.publicKey;
-  configured = true;
+  lastState = 'active';
   console.log('[push] active (VAPID configured)');
   return true;
 }

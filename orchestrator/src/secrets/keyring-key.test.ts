@@ -11,10 +11,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { SECRET_KEY_FILE, SECRET_KEY_LOCATION_FILE } from '../paths.js';
+import { PENDING_SECRET_KEY_FILE, SECRET_KEY_FILE, SECRET_KEY_LOCATION_FILE } from '../paths.js';
 import type { Keyring } from '../host/types.js';
 import { MASTER_KEY_BYTES, open, seal } from './box.js';
 import { KEYRING_ACCOUNT, SecretKeyError, requireMasterKey, resetMasterKeyCache, resolveMasterKey } from './key.js';
+import {
+  createSecret,
+  deleteSecret,
+  masterKeyWitness,
+  readSecretValue,
+  recoverVaultRotation,
+  rekeyVault,
+  resetRotationCheck,
+} from './store.js';
 
 type FakeKeyring = Keyring & { store: Map<string, string> };
 
@@ -33,6 +42,7 @@ function clean(): void {
   resetMasterKeyCache();
   rmSync(SECRET_KEY_FILE, { recursive: true, force: true });
   rmSync(SECRET_KEY_LOCATION_FILE, { recursive: true, force: true });
+  rmSync(PENDING_SECRET_KEY_FILE, { force: true });
 }
 
 /**
@@ -330,3 +340,114 @@ test('neither key opens the witness: degraded, nothing written, nothing deleted'
   assert.equal(readFileSync(SECRET_KEY_FILE, 'utf8').trim(), onFile.toString('base64'));
   assert.equal(readFileSync(SECRET_KEY_LOCATION_FILE, 'utf8').trim(), 'keyring');
 });
+
+/**
+ * Rotation of a key the keyring holds (§4.5), against the real store: each case
+ * ends with a reboot, because that is where a misplaced key was demoted to the
+ * file or rolled back.
+ */
+
+/** A fresh home whose master key lives in `keyring`, resolved and cached. */
+function keyringVault(keyring: FakeKeyring): Buffer {
+  clean();
+  resetRotationCheck();
+  return resolveMasterKey({ keyring, ...masterKeyWitness() });
+}
+
+/** The next boot: cold cache, interrupted rotation looked at again. */
+function reboot(keyring: FakeKeyring): Buffer {
+  resetMasterKeyCache();
+  resetRotationCheck();
+  recoverVaultRotation({ keyring });
+  return resolveMasterKey({ keyring, ...masterKeyWitness() });
+}
+
+function assertOnlyInKeyring(keyring: FakeKeyring, key: Buffer): void {
+  assert.equal(keyring.store.get(KEYRING_ACCOUNT), key.toString('base64'));
+  assert.equal(existsSync(SECRET_KEY_FILE), false, 'the key was written to the plaintext file');
+  assert.equal(existsSync(PENDING_SECRET_KEY_FILE), false, 'the staged key was left on disk');
+  assert.equal(readFileSync(SECRET_KEY_LOCATION_FILE, 'utf8').trim(), 'keyring');
+}
+
+test('rekey of a keyring-held key: the new key stays in the keyring across a reboot', () => {
+  const keyring = fakeKeyring();
+  const before = keyringVault(keyring);
+  const secret = createSecret({ name: 'REKEY_KEYRING', value: 'v-rekey' });
+  try {
+    assert.equal(rekeyVault({ keyring }).rotated, 1);
+    const after = reboot(keyring);
+    assert.notDeepEqual(after, before);
+    assertOnlyInKeyring(keyring, after);
+    assert.equal(readSecretValue(secret.id), 'v-rekey');
+  } finally {
+    deleteSecret(secret.id);
+    clean();
+  }
+});
+
+test('rekey of an empty keyring vault is not undone by the next boot', () => {
+  const keyring = fakeKeyring();
+  const before = keyringVault(keyring);
+  try {
+    assert.equal(rekeyVault({ keyring }).rotated, 0);
+    const rotated = resolveMasterKey({ keyring });
+    assert.notDeepEqual(rotated, before);
+    assert.deepEqual(reboot(keyring), rotated);
+    assertOnlyInKeyring(keyring, rotated);
+  } finally {
+    clean();
+  }
+});
+
+test('a rekey killed after the commit is promoted into the keyring at the next boot', () => {
+  const keyring = fakeKeyring();
+  const before = keyringVault(keyring);
+  const secret = createSecret({ name: 'REKEY_CRASH', value: 'v-crash' });
+  try {
+    assert.throws(
+      () => rekeyVault({ keyring, afterCommit: () => { throw new Error('process killed'); } }),
+      /process killed/,
+    );
+    const staged = Buffer.from(readFileSync(PENDING_SECRET_KEY_FILE, 'utf8'), 'base64');
+    assert.equal(keyring.store.get(KEYRING_ACCOUNT), before.toString('base64'));
+
+    resetMasterKeyCache();
+    resetRotationCheck();
+    assert.equal(recoverVaultRotation({ keyring }), 'promoted');
+    assert.deepEqual(reboot(keyring), staged);
+    assertOnlyInKeyring(keyring, staged);
+    assert.equal(readSecretValue(secret.id), 'v-crash');
+  } finally {
+    deleteSecret(secret.id);
+    clean();
+  }
+});
+
+const refusals: { name: string; breakKeyring: (keyring: FakeKeyring) => void }[] = [
+  { name: 'refuses the write', breakKeyring: (k) => { k.set = () => { throw new Error('read-only collection'); }; } },
+  { name: 'silently keeps the old key', breakKeyring: (k) => { k.set = () => { /* dropped */ }; } },
+  { name: 'stores a truncated key', breakKeyring: (k) => { k.set = (account, value) => { k.store.set(account, value.slice(0, 8)); }; } },
+];
+
+for (const { name, breakKeyring } of refusals) {
+  test(`rekey with a keyring that ${name}: the file takes over, nothing is lost`, () => {
+    const keyring = fakeKeyring();
+    const before = keyringVault(keyring);
+    const secret = createSecret({ name: 'REKEY_REFUSED', value: 'v-refused' });
+    try {
+      breakKeyring(keyring);
+      rekeyVault({ keyring });
+      const onFile = Buffer.from(readFileSync(SECRET_KEY_FILE, 'utf8'), 'base64');
+      assert.notDeepEqual(onFile, before);
+      assert.equal(existsSync(PENDING_SECRET_KEY_FILE), false);
+
+      assert.deepEqual(reboot(keyring), onFile);
+      assert.equal(keyring.store.has(KEYRING_ACCOUNT), false, 'the retired key was kept');
+      assert.equal(existsSync(SECRET_KEY_LOCATION_FILE), false, 'the marker still names the keyring');
+      assert.equal(readSecretValue(secret.id), 'v-refused');
+    } finally {
+      deleteSecret(secret.id);
+      clean();
+    }
+  });
+}

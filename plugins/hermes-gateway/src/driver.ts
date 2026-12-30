@@ -102,6 +102,8 @@ type Turn = {
   /** Wakes a waiting retry, so a STOP is seen at once. */
   wake: AbortController;
   cancelRequested: boolean;
+  /** Ends the turn when the gateway never confirms a STOP. */
+  cancelGrace: ReturnType<typeof setTimeout> | null;
   done: boolean;
   /** The stream of this run cannot be read again (degraded mode). */
   streamGone: boolean;
@@ -154,6 +156,11 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
     }
     signal?.addEventListener('abort', done, { once: true });
   });
+}
+
+function clearCancelGrace(turn: Turn): void {
+  if (turn.cancelGrace) clearTimeout(turn.cancelGrace);
+  turn.cancelGrace = null;
 }
 
 function hermesError(value: unknown): string {
@@ -266,10 +273,12 @@ export class HermesDriver implements SessionDriver {
     turn.wake.abort();
     // The gateway confirms with `run.cancelled`; if it never does, the turn
     // still ends, so STOP is never a dead button.
-    const grace = setTimeout(() => {
+    clearCancelGrace(turn);
+    turn.cancelGrace = setTimeout(() => {
+      turn.cancelGrace = null;
       if (!turn.done) this.finishTurn(turn, { kind: 'cancelled' });
     }, this.timing.cancelGraceMs);
-    grace.unref?.();
+    turn.cancelGrace.unref?.();
     if (turn.runId) await this.stopRun(turn.runId);
   }
 
@@ -279,6 +288,7 @@ export class HermesDriver implements SessionDriver {
     const turn = this.turn;
     if (!turn || turn.done) return;
     turn.done = true;
+    clearCancelGrace(turn);
     turn.abort.abort();
     turn.wake.abort();
     // A close is a stop: the run must not go on with nobody to read it. A
@@ -314,6 +324,7 @@ export class HermesDriver implements SessionDriver {
       status = (await call(this.deps.fetch, this.target!, 'GET', `v1/runs/${encodeURIComponent(runId)}`)).body;
     } catch (err) {
       turn.done = true;
+      clearCancelGrace(turn);
       if (err instanceof GatewayError && err.status === 404) throw new Error(RUN_GONE);
       throw new Error(readable(err));
     }
@@ -334,6 +345,7 @@ export class HermesDriver implements SessionDriver {
       abort: new AbortController(),
       wake: new AbortController(),
       cancelRequested: false,
+      cancelGrace: null,
       done: false,
       streamGone: false,
       approvals: new Set(),
@@ -348,6 +360,7 @@ export class HermesDriver implements SessionDriver {
     } catch (err) {
       if (turn.done) return;
       turn.done = true;
+      clearCancelGrace(turn);
       turn.abort.abort();
       const settle = turn.settle;
       turn.settle = null;
@@ -385,6 +398,12 @@ export class HermesDriver implements SessionDriver {
         return runId;
       } catch (err) {
         if (turn.done || turn.abort.signal.aborted) return null;
+        // A STOP that came while the POST was in flight: a retry would wait on
+        // a new `wake`, which that STOP can no longer abort.
+        if (turn.cancelRequested) {
+          this.finishTurn(turn, { kind: 'cancelled' });
+          return null;
+        }
         if (err instanceof GatewayError && err.status === 429) {
           if (Date.now() - started >= this.timing.rateLimitBudgetMs) {
             this.finishTurn(turn, { kind: 'failed', message: err.message });
@@ -682,6 +701,7 @@ export class HermesDriver implements SessionDriver {
   private finishTurn(turn: Turn, end: TurnEnd): void {
     if (turn.done) return;
     turn.done = true;
+    clearCancelGrace(turn);
     this.emitAll(turn.mapper.finish(end));
     turn.abort.abort();
     turn.wake.abort();

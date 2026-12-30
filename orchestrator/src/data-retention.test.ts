@@ -3,7 +3,8 @@
  * default, and once on, it deletes what is past the horizon and nothing else —
  * never a running mission's history.
  */
-import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -314,6 +315,67 @@ test('a pass asked to stop leaves the rest for the next one', async () => {
 
   assert.equal(await pruneOldEvents({ now: NOW, pauseMs: 0, stopped: () => true }), 0);
   assert.equal(await prune(), 4);
+});
+
+for (const sliceRows of [0, -1, Number.NaN, 0.5]) {
+  test(`a slice size of ${sliceRows} still deletes the expired history, and the pass ends`, async () => {
+    const done = missionWithHistory();
+    setDays(30, null);
+
+    // The bound turns an endless pass into a failed assertion.
+    let checks = 0;
+    const dropped = await pruneOldEvents({ now: NOW, sliceRows, pauseMs: 0, stopped: () => ++checks > 1_000 });
+
+    assert.ok(checks <= 1_000, 'the pass ended by itself');
+    assert.equal(dropped, 2);
+    assert.equal(eventsOf(done.id), 0);
+  });
+}
+
+/** Runs one learnings pass on an expired file, with `write` standing in for the copy's write. */
+function pruneWithCopyWrite(agent: string, write: (real: typeof fs.writeFileSync, copy: string, source: string) => void) {
+  mkdirSync(agentMemoryDir(agent), { recursive: true });
+  const source = agentMemoryFile(agent, 'learnings.jsonl');
+  const copy = `${source}.retention-tmp`;
+  writeFileSync(source, JSON.stringify({ kind: 'pitfall', text: 'old dated', ts: OLD }) + '\n');
+  setDays(null, 30);
+
+  const real = fs.writeFileSync;
+  let intercepted = 0;
+  fs.writeFileSync = ((...args: Parameters<typeof fs.writeFileSync>) => {
+    if (args[0] !== copy) return real(...args);
+    intercepted++;
+    write(real, copy, source);
+  }) as typeof fs.writeFileSync;
+  syncBuiltinESMExports();
+  try {
+    assert.deepEqual(pruneOldLearnings(NOW), { rows: 0, lines: 0 });
+  } finally {
+    fs.writeFileSync = real;
+    syncBuiltinESMExports();
+  }
+  assert.equal(intercepted, 1, 'the pass wrote its copy');
+  const left = { copy: existsSync(copy), source: existsSync(source) ? readFileSync(source, 'utf8') : null };
+  rmSync(agentMemoryDir(agent), { recursive: true }); // the next pass would count this file
+  return left;
+}
+
+test('a learnings file that disappears during the pass leaves no temporary copy', () => {
+  const left = pruneWithCopyWrite('retention-vanished', (real, copy, source) => {
+    real(copy, '');
+    rmSync(source);
+  });
+  assert.equal(left.copy, false);
+  assert.equal(left.source, null, 'the deleted file is not brought back');
+});
+
+test('a copy whose write fails halfway is removed, and the learnings file stays whole', () => {
+  const left = pruneWithCopyWrite('retention-disk-full', (real, copy) => {
+    real(copy, '{"kind"');
+    throw new Error('ENOSPC: no space left on device');
+  });
+  assert.equal(left.copy, false);
+  assert.match(left.source ?? '', /old dated/);
 });
 
 test('raw facts past the retention go, from the database and from the agents\' files', () => {

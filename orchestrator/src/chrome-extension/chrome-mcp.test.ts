@@ -97,6 +97,52 @@ test('chrome mcp: the daemon sees the mission token and the tool, never anything
   assert.deepEqual(seen, [{ body: { tool: 'find', args: { query: 'Buy' } }, auth: 'Bearer mission-secret' }]);
 });
 
+/** Writes every request at once, closes stdin straight away, and returns what the server answered before it exited by itself. */
+async function runToEof(requests: Array<{ id: number; method: string; params?: unknown }>, replyDelayMs = 0) {
+  const http = createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      setTimeout(() => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ content: [{ type: 'text', text: 'late answer' }] }));
+      }, replyDelayMs);
+    });
+  });
+  http.listen(0, '127.0.0.1');
+  await once(http, 'listening');
+  const child = spawn(process.execPath, [SCRIPT], {
+    env: { ...process.env, TIMON_ORCH_URL: `http://127.0.0.1:${(http.address() as AddressInfo).port}`, TIMON_API_TOKEN: 'mission-secret', TIMON_AGENT: 'witness' },
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  let out = '';
+  child.stdout.on('data', (chunk) => { out += chunk; });
+  try {
+    // 'close' comes once stdout is drained; the limit turns a server that never exits into a failure.
+    const closed = once(child, 'close', { signal: AbortSignal.timeout(15_000) });
+    child.stdin.end(requests.map((r) => `${JSON.stringify({ jsonrpc: '2.0', ...r })}\n`).join(''));
+    const [code, signal] = await closed as [number | null, string | null];
+    return { code, signal, messages: out.split('\n').filter(Boolean).map((l) => JSON.parse(l) as { id: number; result?: unknown }) };
+  } finally {
+    child.kill();
+    http.close();
+    http.closeAllConnections();
+  }
+}
+
+test('chrome mcp: a call still running when stdin closes is answered before the server exits', async () => {
+  const { code, signal, messages } = await runToEof([
+    { id: 1, method: 'initialize', params: {} },
+    { id: 2, method: 'tools/call', params: { name: 'tabs_context', arguments: {} } },
+  ], 80);
+  assert.deepEqual(messages.map((m) => m.id), [1, 2]);
+  assert.deepEqual(messages[1]!.result, { content: [{ type: 'text', text: 'late answer' }] });
+  assert.deepEqual({ code, signal }, { code: 0, signal: null });
+});
+
+test('chrome mcp: closing stdin with no call running exits cleanly', async () => {
+  assert.deepEqual(await runToEof([]), { code: 0, signal: null, messages: [] });
+});
+
 test('the agent is told to call switch_profile when a profile is named, never to conclude "not paired" without it', async () => {
   const { chromeBullet } = await import('../agent.js');
   const text = chromeBullet().replace(/\s+/g, ' ');

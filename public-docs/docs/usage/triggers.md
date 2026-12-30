@@ -199,7 +199,7 @@ A burst still waiting when Timon stops is dropped, and the journal says so.
 
 **Test** in a trigger's sheet lets you paste a JSON payload (and headers) and see what the actions would produce, without doing anything. Tick the option to really run them.
 
-The sheet lists the last five runs; **Full journal** shows the last calls of a trigger: received, ignored by the filter, duplicate, grouped, refused, error or test, with the reason, the delivery id and an excerpt of the data.
+The sheet lists the last five runs; **Full journal** shows the last calls of a trigger: received, ignored by the filter, duplicate, grouped, refused, error or test, with the reason, the delivery id and an excerpt of the data. Timon keeps the last 200 calls of each trigger, plus the last 20 ignored by its filter: ignored calls never push the others out.
 
 ## What a sender receives
 

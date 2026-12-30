@@ -270,6 +270,82 @@ test('update --all goes through every update offered', async () => {
   });
 });
 
+const NOT_LOADED: Answer = { status: 200, body: { ok: false, id: 'kanban-stats', pkg: '@acme/kanban-stats', version: '1.4.1', refused: 'skipped:dependency' } };
+
+test('install --json: stdout is the JSON document alone, the consent sheet goes to stderr', async () => {
+  await withCatalog(catalogDaemon(), async (base) => {
+    const run = await cli(base, ['plugin', 'install', 'kanban-stats', '--yes', '--json']);
+    assert.equal(run.code, 0, run.out);
+    const results = JSON.parse(run.stdout) as Array<{ ok: boolean }>;
+    assert.deepEqual(results.map((done) => done.ok), [true, true]);
+    assert.match(run.out, /publisher: acme-tools/);
+
+    const cancelled = await cli(base, ['plugin', 'install', 'kanban-stats', '--json']);
+    assert.equal(cancelled.code, 1);
+    assert.equal(cancelled.stdout, '');
+    assert.match(cancelled.out, /Install and activate\? \[y\/N\]/);
+  });
+});
+
+test('install of a plugin that does not load exits 1, with --json too', async () => {
+  await withCatalog(catalogDaemon({ 'POST /api/plugins/-/install/confirm': NOT_LOADED }), async (base) => {
+    const text = await cli(base, ['plugin', 'install', 'kanban-stats', '--yes']);
+    assert.equal(text.code, 1, text.out);
+    const run = await cli(base, ['plugin', 'install', 'kanban-stats', '--yes', '--json']);
+    assert.equal(run.code, 1, run.out);
+    const results = JSON.parse(run.stdout) as Array<{ ok: boolean; refused: string }>;
+    assert.deepEqual(results.map((done) => [done.ok, done.refused]), [[false, 'skipped:dependency'], [false, 'skipped:dependency']]);
+  });
+});
+
+test('update --json: stdout is the JSON document alone, for one plugin and for --all', async () => {
+  const prepared: Answer = {
+    status: 201,
+    body: {
+      id: 'acme-notes', from: '1.0.0', to: '1.1.0', standing: { trust: 'community', sensitive: [] },
+      diff: { added: { ...EMPTY_SURFACE, slots: ['page'] }, removed: { ...EMPTY_SURFACE, hosts: ['old.example.com'] }, requiresConsent: false },
+      preview: preview(UPDATE_TOKEN, 'acme-notes', '1.1.0', '1.0.0'),
+    },
+  };
+  const notes = { id: 'acme-notes', from: '1.0.0', to: '1.1.0', updated: true, refused: null };
+  await withCatalog(catalogDaemon({ 'POST /api/marketplace/updates/acme-notes/prepare': prepared }), async (base) => {
+    const one = await cli(base, ['plugin', 'update', 'acme-notes', '--yes', '--json']);
+    assert.equal(one.code, 0, one.out);
+    assert.deepEqual(JSON.parse(one.stdout), [notes]);
+    assert.match(one.out, /adds: slots page\n {2}removes: hosts old\.example\.com\nUNVERIFIED/);
+
+    const all = await cli(base, ['plugin', 'update', '--all', '--yes', '--json']);
+    assert.equal(all.code, 0, all.out);
+    assert.deepEqual(JSON.parse(all.stdout), [notes, { id: 'acme-mail', from: '2.0.0', to: '2.1.0', updated: false }]);
+  });
+  await withCatalog(catalogDaemon({ 'POST /api/plugins/-/install/confirm': NOT_LOADED }), async (base) => {
+    const run = await cli(base, ['plugin', 'update', 'acme-notes', '--yes', '--json']);
+    assert.equal(run.code, 1, run.out);
+    assert.deepEqual(JSON.parse(run.stdout), [{ ...notes, updated: false, refused: 'skipped:dependency' }]);
+  });
+});
+
+test('with --json, the questions asked in a terminal stay off stdout', async () => {
+  const { cmdPluginCatalog } = await import('../bin/cli-marketplace.mjs');
+  let out = '';
+  let err = '';
+  await cmdPluginCatalog('install', ['kanban-stats', '--json'], {
+    api: 'http://127.0.0.1:0',
+    httpRaw: async (method: string, path: string) => {
+      const answer = catalogDaemon()[`${method} ${path}`];
+      assert.ok(answer, `${method} ${path}`);
+      return { ok: answer.status < 400, ...answer };
+    },
+    // As the CLI does in a terminal: the question is written to stdout.
+    confirm: async (question: string) => { out += question; return true; },
+    out: (text: string) => { out += text; },
+    err: (text: string) => { err += text; },
+    exit: (code: number) => assert.fail(`exit ${code}`),
+  });
+  assert.equal((JSON.parse(out) as unknown[]).length, 2);
+  assert.match(err, /Install and activate\? \[y\/N\] /);
+});
+
 test('rollback asks, then puts the kept version back; with nothing kept it says so', async () => {
   await withCatalog(catalogDaemon(), async (base, seen) => {
     const asked = await cli(base, ['plugin', 'rollback', 'acme-notes']);

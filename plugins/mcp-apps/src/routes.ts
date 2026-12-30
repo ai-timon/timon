@@ -12,7 +12,7 @@
  * at a host of the caller's choosing.
  */
 import type { Request, Response, Router } from 'express';
-import type { McpSummary } from '../../../orchestrator/src/mcp.js';
+import type { McpSummary } from '../../../packages/sdk/system/index.js';
 import { appCatalog, appEntry, appServerId } from './catalog.js';
 import type { AppEntry } from './schema.js';
 import { timon } from './timon.js';

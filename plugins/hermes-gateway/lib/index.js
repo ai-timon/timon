@@ -624,6 +624,10 @@ function sleep(ms, signal) {
     signal?.addEventListener("abort", done, { once: true });
   });
 }
+function clearCancelGrace(turn) {
+  if (turn.cancelGrace) clearTimeout(turn.cancelGrace);
+  turn.cancelGrace = null;
+}
 function hermesError(value) {
   const text = typeof value === "string" ? value : str2(record4(value)?.message);
   const flat = text?.replace(/\s+/g, " ").trim();
@@ -722,10 +726,12 @@ var HermesDriver = class {
     if (!turn || turn.done) return;
     turn.cancelRequested = true;
     turn.wake.abort();
-    const grace = setTimeout(() => {
+    clearCancelGrace(turn);
+    turn.cancelGrace = setTimeout(() => {
+      turn.cancelGrace = null;
       if (!turn.done) this.finishTurn(turn, { kind: "cancelled" });
     }, this.timing.cancelGraceMs);
-    grace.unref?.();
+    turn.cancelGrace.unref?.();
     if (turn.runId) await this.stopRun(turn.runId);
   }
   close() {
@@ -734,6 +740,7 @@ var HermesDriver = class {
     const turn = this.turn;
     if (!turn || turn.done) return;
     turn.done = true;
+    clearCancelGrace(turn);
     turn.abort.abort();
     turn.wake.abort();
     if (turn.runId) void this.stopRun(turn.runId);
@@ -765,6 +772,7 @@ var HermesDriver = class {
       status = (await call(this.deps.fetch, this.target, "GET", `v1/runs/${encodeURIComponent(runId)}`)).body;
     } catch (err) {
       turn.done = true;
+      clearCancelGrace(turn);
       if (err instanceof GatewayError && err.status === 404) throw new Error(RUN_GONE);
       throw new Error(readable(err));
     }
@@ -782,6 +790,7 @@ var HermesDriver = class {
       abort: new AbortController(),
       wake: new AbortController(),
       cancelRequested: false,
+      cancelGrace: null,
       done: false,
       streamGone: false,
       approvals: /* @__PURE__ */ new Set()
@@ -795,6 +804,7 @@ var HermesDriver = class {
     } catch (err) {
       if (turn.done) return;
       turn.done = true;
+      clearCancelGrace(turn);
       turn.abort.abort();
       const settle = turn.settle;
       turn.settle = null;
@@ -833,6 +843,10 @@ var HermesDriver = class {
         return runId;
       } catch (err) {
         if (turn.done || turn.abort.signal.aborted) return null;
+        if (turn.cancelRequested) {
+          this.finishTurn(turn, { kind: "cancelled" });
+          return null;
+        }
         if (err instanceof GatewayError && err.status === 429) {
           if (Date.now() - started >= this.timing.rateLimitBudgetMs) {
             this.finishTurn(turn, { kind: "failed", message: err.message });
@@ -1111,6 +1125,7 @@ var HermesDriver = class {
   finishTurn(turn, end) {
     if (turn.done) return;
     turn.done = true;
+    clearCancelGrace(turn);
     this.emitAll(turn.mapper.finish(end));
     turn.abort.abort();
     turn.wake.abort();

@@ -57,9 +57,25 @@ export async function queueAppImageRelaunch(
         // Keep the descriptor open until process exit, without keeping Node
         // alive. No timer, polling, PID reuse or single-instance lock race.
         if ('unref' in control && typeof control.unref === 'function') control.unref();
+        // Startup is settled. A later error (EPIPE when the helper is already
+        // gone, a refused signal) has no one to report to, but without any
+        // listener it would crash the app.
+        for (const emitter of [child, control]) {
+          emitter.on('error', () => {});
+          emitter.off('error', failed);
+        }
         resolve();
       });
     });
   });
-  return () => { child.kill(); control.destroy(); };
+  let cancelled = false;
+  return () => {
+    if (cancelled) return;
+    cancelled = true;
+    // Closing FD 3 alone reads as "the parent exited" and launches the AppImage
+    // if the shell sees EOF before SIGTERM. The line makes it exit either way;
+    // end() closes the pipe only once the line is written.
+    if (!control.destroyed && !control.writableEnded) control.end('cancel\n');
+    child.kill();
+  };
 }

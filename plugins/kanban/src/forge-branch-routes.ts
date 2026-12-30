@@ -26,7 +26,7 @@
  */
 import type { Request, Response, Router } from 'express';
 import type { z as Zod } from 'zod';
-import type { ConflictDeps } from '../../../orchestrator/src/forge-conflicts.js';
+import type { ConflictDeps } from '../../../packages/sdk/system/index.js';
 import { personAt, refusalBody } from './forge-proposal-routes.js';
 import { timon } from './timon.js';
 

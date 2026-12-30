@@ -84,6 +84,105 @@ test('the progress events move the operation, an older one changes nothing', asy
   assert.ok(!h.subscribed(), 'unwatched, the store leaves the stream');
 });
 
+/** A store whose POST answers only when told to: what the stream says meanwhile arrives first. */
+async function startHeld(initial: CompactOperation | null = null) {
+  let respond: (r: Response) => void = () => {};
+  let emit: (data: unknown) => void = () => {};
+  let reads = 0;
+  let answerRead: (r: Response) => void = () => {};
+  const store = createCompactStore({
+    fetch: (_url, init) => new Promise<Response>((resolve) => {
+      if (init?.method === 'POST') respond = resolve;
+      else { reads += 1; answerRead = resolve; }
+    }),
+    onProgress: (fn) => { emit = fn; return () => { emit = () => {}; }; },
+    pollMs: 60_000,
+  });
+  const settled: CompactSettled[] = [];
+  const off = store.subscribe('m1', () => {});
+  store.onSettled('m1', (s) => settled.push(s));
+  if (initial) {
+    answerRead(json(200, { operation: initial }));
+    await until(() => store.get('m1').operation !== null, 'the first read');
+  }
+  const started = store.start('m1');
+  assert.equal(reads, 1);
+  return {
+    store, settled, off,
+    emit: (operationId: string, phase: string, at: number, extra: Record<string, unknown> = {}) =>
+      emit({ kind: 'compact_progress', missionId: 'm1', operationId, mode: 'fork', phase, targetMissionId: null, error: null, at, ...extra }),
+    answerRead: (r: Response) => answerRead(r),
+    respond: (r: Response) => { respond(r); return started; },
+  };
+}
+
+const seen = (settled: CompactSettled[]) => settled.map((s) => [s.operation.id, s.operation.phase, s.local]);
+
+test('started and done on the stream before the 202: the end is announced once, as local', async () => {
+  const h = await startHeld();
+  h.emit('op-1', 'started', 1000);
+  h.emit('op-1', 'done', 2000, { targetMissionId: 'm2' });
+  assert.equal(h.settled.length, 0, 'whose operation it is is not known yet');
+  assert.equal((await h.respond(json(202, { operation: OP }))).ok, true);
+  assert.deepEqual(seen(h.settled), [['op-1', 'done', true]]);
+  assert.equal(h.settled[0]?.operation.targetMissionId, 'm2');
+  h.emit('op-1', 'done', 3000);
+  assert.equal(h.settled.length, 1, 'a repeated end is not announced again');
+  assert.equal(h.store.get('m1').operation?.phase, 'done');
+  h.off();
+});
+
+for (const phase of ['done', 'error'] as const) {
+  for (const initial of [null, { ...OP, id: 'op-0', phase: 'done' as const, startedAt: 500, updatedAt: 600 }]) {
+    test(`${phase} alone on the stream before the 202 (${initial ? 'after an earlier compaction' : 'first compaction'}): announced once, as local`, async () => {
+      const h = await startHeld(initial);
+      h.emit('op-1', phase, 2000, phase === 'error' ? { error: 'boom' } : {});
+      assert.equal((await h.respond(json(202, { operation: OP }))).ok, true);
+      assert.deepEqual(seen(h.settled), [['op-1', phase, true]]);
+      assert.equal(h.store.get('m1').operation?.phase, phase);
+      h.off();
+    });
+  }
+}
+
+test("another operation's end while the start is refused: announced once, not as local", async () => {
+  const refusals: Array<() => Response> = [
+    () => json(409, { error: 'the agent is answering', code: 'turn_in_flight' }),
+    () => json(409, { error: 'busy', code: 'compact_in_progress', operation: { ...OP, id: 'op-other' } }),
+    () => json(500, { error: 'boom' }),
+  ];
+  for (const refusal of refusals) {
+    for (const phases of [['done'], ['started', 'done']]) {
+      const h = await startHeld();
+      phases.forEach((phase, i) => h.emit('op-other', phase, 2000 + i));
+      await h.respond(refusal());
+      assert.deepEqual(seen(h.settled), [['op-other', 'done', false]]);
+      assert.equal(h.store.get('m1').starting, false);
+      h.off();
+    }
+  }
+});
+
+test('the read finds the operation over before the 202: announced once, as local', async () => {
+  const h = await startHeld();
+  h.answerRead(json(200, { operation: { ...OP, phase: 'done', updatedAt: 2000 } }));
+  await until(() => h.store.get('m1').operation !== null, 'the read');
+  h.emit('op-1', 'done', 2000);
+  await h.respond(json(202, { operation: OP }));
+  assert.deepEqual(seen(h.settled), [['op-1', 'done', true]]);
+  h.off();
+});
+
+test('an earlier compaction read while the POST is out announces nothing', async () => {
+  const h = await startHeld();
+  h.answerRead(json(200, { operation: { ...OP, id: 'op-0', phase: 'done', startedAt: 500, updatedAt: 600 } }));
+  await until(() => h.store.get('m1').operation !== null, 'the read');
+  await h.respond(json(202, { operation: OP }));
+  assert.deepEqual(seen(h.settled), []);
+  assert.equal(h.store.get('m1').operation?.id, 'op-1');
+  h.off();
+});
+
 test('409 turn_in_flight: a readable refusal, no operation', async () => {
   const h = harness((call) => call.method === 'POST'
     ? json(409, { error: 'the agent is answering', code: 'turn_in_flight' })

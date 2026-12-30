@@ -900,3 +900,114 @@ test('on a phone, Enter breaks the line and the send button sends', async () => 
     await chat.close();
   }
 });
+
+/** A paste in the chat's field, as the browser hands it to the page: text, or a file. */
+async function pasteInto(chat: Awaited<ReturnType<typeof chatDom>>, data: { text?: string; file?: File }) {
+  const event = new window.Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'clipboardData', {
+    value: {
+      items: data.file ? [{ kind: 'file', getAsFile: () => data.file }] : [],
+      getData: (type: string) => (type === 'text/plain' ? data.text ?? '' : ''),
+    },
+  });
+  await chat.React.act(async () => { chat.textarea().dispatchEvent(event); });
+  await chat.settle();
+}
+
+/** Clicks the first Pasted chip's insert button, then waits for the frame that places the caret. */
+async function insertFirstChip(chat: Awaited<ReturnType<typeof chatDom>>) {
+  const button = document.querySelector<HTMLButtonElement>('button[aria-label="Insert into the message"]');
+  assert.ok(button, 'a Pasted chip offers to insert');
+  await chat.React.act(async () => { button.click(); });
+  await chat.settle();
+  await chat.React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+}
+
+test('a Pasted chip goes back into the field at the caret, then leaves; a file chip has no such button', async () => {
+  const chat = await chatDom();
+  try {
+    const field = chat.textarea();
+    field.focus();
+    for (const char of 'Hello world') await chat.type(char);
+    field.setSelectionRange(5, 5);
+    const paste = (data: { text?: string; file?: File }) => pasteInto(chat, data);
+    const notes = Array.from({ length: 40 }, (_, i) => `Line ${i} of the made-up meeting notes`).join('\n');
+    assert.ok(notes.length >= 1200, 'long enough to become a chip');
+    await paste({ text: notes });
+    await paste({ file: new window.File(['%PDF-1.4'], 'brief.pdf', { type: 'application/pdf' }) });
+    const chips = () => document.querySelectorAll('[data-composer-dock] svg.lucide-clipboard-type').length;
+    const inserts = () => Array.from(document.querySelectorAll<HTMLButtonElement>('button[aria-label="Insert into the message"]'));
+    assert.equal(chips(), 1, 'the paste became a Pasted chip');
+    assert.ok(document.body.textContent?.includes('brief.pdf'), 'the file is a chip too');
+    assert.equal(inserts().length, 1, 'only the Pasted chip offers to insert');
+    assert.equal(field.value, 'Hello world', 'the field kept the typed words');
+    // jsdom has no editing command: this goes through the value set by hand,
+    // the path of a browser without `execCommand`.
+    await chat.React.act(async () => { inserts()[0]!.click(); });
+    await chat.settle();
+    // The caret is put back on the next frame, after React wrote the value.
+    await chat.React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    assert.equal(chat.textarea().value, `Hello${notes} world`, 'the text went in at the caret');
+    assert.equal(chat.textarea().selectionStart, 5 + notes.length, 'the caret is right after it');
+    assert.equal(chips(), 0, 'the Pasted chip left');
+    assert.ok(document.body.textContent?.includes('brief.pdf'), 'the file chip stayed');
+    assert.equal(document.activeElement, chat.textarea(), 'the focus is in the field');
+    // A clipboard with Windows line ends: the field only knows \n, and the caret counts in it.
+    const crlf = Array.from({ length: 60 }, (_, i) => `Row ${i} of the made-up export`).join('\r\n');
+    chat.textarea().setSelectionRange(0, 0);
+    await paste({ text: crlf });
+    await chat.React.act(async () => { inserts()[0]!.click(); });
+    await chat.settle();
+    await chat.React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    const lf = crlf.replace(/\r\n/g, '\n');
+    assert.equal(chat.textarea().value, `${lf}Hello${notes} world`, 'the text went in with \\n line ends');
+    assert.equal(chat.textarea().selectionStart, lf.length, 'the caret is right after it, counted without \\r');
+  } finally {
+    await chat.close();
+  }
+});
+
+test('with the editing command, the caret ends after the text even when the browser leaves it one short', async () => {
+  const chat = await chatDom();
+  // Chrome's `insertHTML` of a text that ends with a line break, at the end of
+  // the field, leaves the caret before that break: the stub does the same.
+  const calls: string[] = [];
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: (command: string, _ui: boolean, markup: string) => {
+      calls.push(command);
+      const ta = chat.textarea();
+      const text = markup.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+      const at = ta.selectionStart + text.length;
+      ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end');
+      ta.setSelectionRange(at - 1, at - 1);
+      ta.dispatchEvent(new window.Event('input', { bubbles: true }));
+      return true;
+    },
+  });
+  try {
+    chat.textarea().focus();
+    const block = (tag: string) => Array.from({ length: 60 }, (_, i) => `${tag}${i} <made-up> & notes`).join('\n') + '\n';
+    const a = block('A');
+    const b = block('B');
+    await pasteInto(chat, { text: a });
+    await pasteInto(chat, { text: b });
+    await insertFirstChip(chat);
+    assert.deepEqual(calls, ['insertHTML'], 'the editing command did the insertion');
+    assert.equal(chat.textarea().value, a, 'the text, markup characters included');
+    assert.equal(chat.textarea().selectionStart, a.length, 'the caret is after the final line break');
+    await insertFirstChip(chat);
+    assert.equal(chat.textarea().value, a + b, 'the second text starts on its own line');
+    assert.equal(chat.textarea().selectionStart, a.length + b.length);
+    // A key typed now goes in at the caret, as the browser would put it.
+    await chat.React.act(async () => {
+      const ta = chat.textarea();
+      ta.setRangeText('Z', ta.selectionStart, ta.selectionEnd, 'end');
+      ta.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    assert.equal(chat.textarea().value, `${a}${b}Z`, 'the next key goes after the last line break');
+  } finally {
+    delete (document as { execCommand?: unknown }).execCommand;
+    await chat.close();
+  }
+});

@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Request } from 'express';
-import type { BusEvent } from '../../../orchestrator/src/bus.js';
-import type { BrowserNavigationExecutor } from '../../../orchestrator/src/system-api/browser.js';
+import type { BrowserNavigationExecutor, BusEvent } from '../../../packages/sdk/system/index.js';
 import { resolvePilotModel } from './pilot-model.js';
 import { timon, type Timon } from './timon.js';
 

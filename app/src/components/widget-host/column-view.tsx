@@ -296,7 +296,7 @@ function NameField({ column, onName, onCancel }: { column: WidgetColumn | undefi
         if (Date.now() - since.current < MENU_CLOSES_MS) { setTimeout(() => field.current?.focus(), 0); return; }
         leave(() => onName(value));
       }}
-      className="h-6 min-w-0 flex-1 rounded-md bg-muted px-2 text-center text-xs text-foreground outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring"
+      className="h-6 min-w-0 flex-1 rounded-md bg-muted px-2 text-center text-xs text-foreground outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
     />
   );
 }

@@ -162,6 +162,45 @@ test('a request that is cut fails at once, a refusal keeps its code and its dela
   await assert.rejects(pending, refusedWith('unavailable'));
 });
 
+test('a request the socket refuses to send fails at once and leaves nothing waiting', async (t) => {
+  // A duration no other timer has, to find the one of the request.
+  const requestMs = 34_567;
+  const fake = await relay();
+  const client = connect(fake.url, { timing: { requestMs } });
+  await until(() => client.online);
+  const route = fake.addRoute(fake.connected[0]!, 'telegram', '42');
+  await until(() => client.routes.length === 1);
+
+  const started = t.mock.method(globalThis, 'setTimeout');
+  const cleared = t.mock.method(globalThis, 'clearTimeout');
+  const send = t.mock.method(WebSocket.prototype, 'send', () => { throw new Error('The socket is closing'); });
+  await assert.rejects(client.call(route.id, 'places', {}), refusedWith('unavailable'));
+  send.mock.restore();
+  const timers = started.mock.calls.filter((call) => call.arguments[1] === requestMs).map((call) => call.result);
+  assert.equal(timers.length, 1);
+  const clears = () => cleared.mock.calls.filter((call) => call.arguments[0] === timers[0]).length;
+  assert.equal(clears(), 1, 'its timer does not outlive it');
+
+  // A cut clears the timer of every request still waiting: this one is no longer among them.
+  fake.cut();
+  await until(() => !client.online);
+  assert.equal(clears(), 1, 'it is forgotten');
+  assert.deepEqual(await client.call(route.id, 'places', {}), { places: fake.places });
+});
+
+test('a socket that refuses to send the check of a silent relay is closed at once, and replaced', async (t) => {
+  const fake = await relay();
+  const reasons: string[] = [];
+  const client = connect(fake.url, { timing: { firstDelayMs: 200, silenceMs: 40, answerMs: 60_000 }, onOffline: (reason) => { reasons.push(reason); } });
+  await until(() => client.online);
+  const send = t.mock.method(WebSocket.prototype, 'send', () => { throw new Error('The socket is closing'); });
+  await until(() => reasons.length > 0);
+  send.mock.restore();
+  assert.match(reasons[0]!, /stopped answering/);
+  await until(() => fake.connected.length === 0, 'the end of the dead socket');
+  await until(() => client.online && fake.hellos.length === 2, 'the second connection');
+});
+
 test('files go both ways in pieces, whole, and within a limit', async () => {
   const fake = await relay();
   const client = connect(fake.url);

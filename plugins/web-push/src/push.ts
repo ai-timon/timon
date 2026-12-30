@@ -20,8 +20,7 @@
  * message to be sent, and never holds the private key.
  */
 import { randomUUID } from 'node:crypto';
-import type { NotificationRow, PushSubscriptionRow } from '../../../orchestrator/src/db.js';
-import type { PushFanoutResult } from '../../../orchestrator/src/notifications.js';
+import type { NotificationRow, PushFanoutResult, PushSubscriptionRow } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 /**

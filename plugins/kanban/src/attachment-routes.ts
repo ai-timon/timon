@@ -11,9 +11,8 @@
  */
 import type { Request, Response, Router } from 'express';
 import type { z as Zod } from 'zod';
-import type { ProjectTodoRow, TaskRow } from '../../../orchestrator/src/db.js';
-import type { AttachmentUploadSchema, StoredAttachment } from '../../../orchestrator/src/attachments.js';
-import { timon } from './timon.js';
+import type { ProjectTodoRow, StoredAttachment, TaskRow } from '../../../packages/sdk/system/index.js';
+import { timon, type Timon } from './timon.js';
 
 const { z } = timon.kit;
 // The notebook's tile shows the count: tell the client the idea moved.
@@ -101,7 +100,7 @@ function serve(req: Request, res: Response, found: StoredAttachment | null): voi
   stream.pipe(res);
 }
 
-function uploadBody(req: Request, res: Response): Zod.infer<typeof AttachmentUploadSchema> | null {
+function uploadBody(req: Request, res: Response): Zod.infer<Timon['kanban']['AttachmentUploadSchema']> | null {
   const body = timon.kanban.AttachmentUploadSchema.safeParse(req.body ?? {});
   if (!body.success) {
     res.status(400).json(timon.kit.apiError('attachment_invalid', 'Expected { name, data } with data in base64.'));

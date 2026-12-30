@@ -18,7 +18,10 @@ export type FenceRefusedPayload = {
   stage?: unknown;
   backend?: unknown;
   timonHome?: unknown;
-  /** An entry of the Timon home the fence refuses on purpose (configuration, secrets, tokens), computed by the daemon. */
+  /**
+   * A path of the Timon home the fence refuses on purpose (the home itself, its configuration,
+   * secrets and tokens, another agent's folder), computed by the daemon.
+   */
   kept?: unknown;
   grantable?: unknown;
   /** The mission ran unguarded (bypass): its fence keeps only Timon's own files. */
@@ -66,7 +69,7 @@ export function fenceRefusalNotice(payload: FenceRefusedPayload): string {
     stage: payload.stage === 'launch' ? 'launch' : 'run',
     settingsPath: settingsPath('security'),
   };
-  // The gesture depends on where the path is: an entry of the Timon home kept on purpose, met by a
+  // The gesture depends on where the path is: a path of the Timon home kept on purpose, met by a
   // running turn, needs nothing; any other path of the home (at launch, or a hole in what the fence
   // reopens) is a defect of Timon with a workaround; a credential folder has none; any other folder
   // takes an exception.

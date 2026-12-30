@@ -179,6 +179,9 @@ type Entry = {
   settled: Set<(s: CompactSettled) => void>;
   /** Operation this page started: only it navigates and toasts. */
   localOpId: string | null;
+  /** An end reached while the POST is in flight, held until its answer says
+   *  whether that operation is ours. */
+  pendingSettled: CompactOperation | null;
   loaded: boolean;
   poll: ReturnType<typeof setInterval> | null;
 };
@@ -225,7 +228,7 @@ export function createCompactStore(deps: CompactStoreDeps) {
   function entry(missionId: string): Entry {
     let e = entries.get(missionId);
     if (!e) {
-      e = { snapshot: IDLE, listeners: new Set(), settled: new Set(), localOpId: null, loaded: false, poll: null };
+      e = { snapshot: IDLE, listeners: new Set(), settled: new Set(), localOpId: null, pendingSettled: null, loaded: false, poll: null };
       entries.set(missionId, e);
     }
     return e;
@@ -241,7 +244,14 @@ export function createCompactStore(deps: CompactStoreDeps) {
     // Settled = watched running, now ended. An operation found already over
     // (a reload, another tab) announces nothing: nobody here was waiting on it.
     if (after && isTerminalPhase(after.phase) && before && before.id === after.id && !isTerminalPhase(before.phase)) {
-      const settled: CompactSettled = { operation: after, local: e.localOpId === after.id };
+      e.pendingSettled = after;
+    }
+    // Announced only once no POST is in flight: before its answer, our own
+    // operation cannot be told from one started in another tab.
+    const pending = next.starting ? null : e.pendingSettled;
+    if (pending) {
+      e.pendingSettled = null; // first: a subscriber may come back in here
+      const settled: CompactSettled = { operation: pending, local: e.localOpId === pending.id };
       for (const fn of [...e.settled]) fn(settled);
     }
     syncPoll(missionId);
@@ -300,7 +310,12 @@ export function createCompactStore(deps: CompactStoreDeps) {
     const e = entries.get(missionId);
     if (!e) return;
     const next = applyProgress(e.snapshot.operation, data);
-    if (next !== e.snapshot.operation) set(missionId, { operation: next });
+    if (next === e.snapshot.operation) return;
+    // An end whose earlier phases were missed while the POST is in flight: it
+    // may be the operation being started, so it is held too. The read does not
+    // do this: it also answers with compactions over long ago.
+    if (next && e.snapshot.starting && isTerminalPhase(next.phase)) e.pendingSettled = next;
+    set(missionId, { operation: next });
   }
 
   function syncProgress(): void {
@@ -377,10 +392,10 @@ export function createCompactStore(deps: CompactStoreDeps) {
       e.localOpId = operation.id;
       // The stream may already have moved it on before the 202 came back.
       const current = e.snapshot.operation;
-      set(missionId, {
-        starting: false,
-        operation: current && current.id === operation.id && current.updatedAt >= operation.updatedAt ? current : operation,
-      });
+      const shown = current && current.id === operation.id && current.updatedAt >= operation.updatedAt ? current : operation;
+      // Already over, whoever said so first (the stream or the read): ours to announce.
+      if (isTerminalPhase(shown.phase)) e.pendingSettled = shown;
+      set(missionId, { starting: false, operation: shown });
       return { ok: true, operation };
     },
 

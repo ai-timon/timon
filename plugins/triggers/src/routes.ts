@@ -49,10 +49,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
-import type { ApiErrorBody } from '../../../orchestrator/src/api-error.js';
-import type { MissionRow } from '../../../orchestrator/src/db.js';
-import type { LayoutProposalRow, LayoutProposalStatus } from '../../../orchestrator/src/system-api/proposals.js';
-import type { ScriptPin, TriggerAction, TriggerDefinition, TriggerRow, TriggerSource } from '../../../orchestrator/src/system-api/triggers.js';
+import type {
+  ApiErrorBody, LayoutProposalRow, LayoutProposalStatus, MissionRow, ScriptPin, TriggerAction, TriggerDefinition,
+  TriggerRow, TriggerSource,
+} from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const TRIGGERS_PERMISSION = 'triggers:manage';

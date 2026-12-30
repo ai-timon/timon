@@ -119,6 +119,19 @@ test('a call returns status and parsed JSON, fills its templates and reads vault
   assert.deepEqual(JSON.parse(nodes.ok!.output!), JSON.stringify(output.body));
 });
 
+for (const method of ['GET', 'HEAD']) {
+  test(`${method} with the empty body the builder form saves sends no body and no content type`, async () => {
+    const { run: done, call } = await run(seed({ url: `${base}/json/empty-${method}`, method, body: '', allowPrivateNetwork: true }));
+    assert.equal(done.status, 'completed', call.error ?? '');
+    assert.equal((JSON.parse(call.output!) as { status: number }).status, 200);
+    assert.equal(seen.method, method);
+    assert.equal(seen.url, `/json/empty-${method}`);
+    assert.equal(seen.body, '');
+    assert.equal(seen.headers?.['content-type'], undefined);
+    assert.equal(seen.headers?.['content-length'], undefined);
+  });
+}
+
 test('a secret the node cannot read fails the node instead of sending an empty header', async () => {
   const id = seed({ url: `${base}/plain`, headers: { Authorization: 'Bearer {{secrets.NOT_IN_THE_VAULT}}' }, allowPrivateNetwork: true });
   const { run: failed, call } = await run(id);

@@ -1634,6 +1634,7 @@
     "attachmentsSkipped": "Non joints au message : {names}.",
     "imageStack": "{count, plural, one {# image} other {# images}}",
     "pendingImageAlt": "Image jointe",
+    "insertPasted": "Insérer dans le message",
     "removeAttachment": "Retirer la pièce jointe",
     "attachFile": "Joindre un fichier",
     "attachImagesOnly": "Ce backend n’accepte que des images : collez ou déposez une image.",

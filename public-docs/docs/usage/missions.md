@@ -33,7 +33,7 @@ To start a blank conversation, click the pen at the top of the missions list, **
 
 Press ↑ in the message box to bring back the prompts you already sent to this agent, one by one, and ↓ to come back toward the latest — past it, you find what you were typing. In a message shown on several lines, ↑ works from the start of the text and ↓ from its end; elsewhere the arrows move the cursor as usual, and they browse the `/` menu while it is open. The last 50 prompts per agent are kept in this browser only.
 
-When you scroll up to read earlier messages, a downward arrow button appears above the message box to jump straight back to the latest message; if the agent keeps replying while you read, the button expands to **New messages**.
+While the agent writes, the conversation follows its answer until you scroll up, even a little: it then stays where you leave it, and follows again once you are back at the end. When you scroll up to read earlier messages, a downward arrow button appears above the message box to jump straight back to the latest message; if the agent keeps replying while you read, the button expands to **New messages**.
 
 In the cockpit, the chat card shows its agents as one row of avatars, the one you are talking to larger. Click an avatar to switch the chat, or the **+** at the end of the row to add an agent from a searchable list. On a phone, these agents and the **+** are on the [wheel of the agents](#a-conversation-on-a-phone). On the Agents page, the in-progress task list animates the «thinking» indicator on every mission being worked on.
 
@@ -365,7 +365,8 @@ A stop only reaches your own missions, tasks, messages and triggers; an administ
 Paste an image into the message box, drop files on it, or use the paperclip. Images go to the model with your message; other files (PDF, spreadsheets, archives…) are saved on the machine that runs Timon, and the agent opens them with its own tools. Some backends accept images only: the chat says so when you add another file.
 
 - **Images are resized before sending**: longest side 2048 px, as JPEG, or PNG when the image has transparency. Models do not look at more detail than that. An image still larger than 8 MB afterwards is refused.
-- **One message carries at most 18 MB** of images, files and long pastes together. An attachment that would go past it is not added, and a message says how many were left out: send them in a second message.
+- **One message carries at most 18 MB** of images, files and long pastes kept as cards together. An attachment that would go past it is not added, and a message says how many were left out: send them in a second message.
+- **A long paste becomes a card**: from 1,200 characters, pasted text leaves the message box and shows as a **Pasted** card with its number of lines, so the box stays readable; it is sent with your message. To read or edit it before sending, hover the card (tap it on a phone) and choose **Insert into the message**: the text goes into the box where the cursor is, replacing any selected text, and the card goes. Where the browser allows it (Chrome does), **Ctrl+Z** (**Cmd+Z** on macOS) takes the inserted text out again in one step; elsewhere the text goes in without undo. The card does not come back.
 - **More than three images fold into a stack** that shows their number. Click it to see them all and remove one; click it again, click elsewhere or press Escape to fold it back.
 
 ## Images and videos in the chat

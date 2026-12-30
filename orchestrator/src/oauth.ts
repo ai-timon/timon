@@ -398,6 +398,9 @@ export async function discoverOAuth(mcpUrl: string, registered?: OAuthMetadata):
       const ccm = Array.isArray(md?.code_challenge_methods_supported)
         ? (md!.code_challenge_methods_supported as unknown[]).filter((x): x is string => typeof x === 'string')
         : undefined;
+      const authMethods = Array.isArray(md?.token_endpoint_auth_methods_supported)
+        ? (md!.token_endpoint_auth_methods_supported as unknown[]).filter((x): x is string => typeof x === 'string')
+        : undefined;
       return {
         resource,
         authorization_endpoint: auth,
@@ -405,6 +408,7 @@ export async function discoverOAuth(mcpUrl: string, registered?: OAuthMetadata):
         registration_endpoint: reg,
         scopes_supported: scopes,
         code_challenge_methods_supported: ccm,
+        token_endpoint_auth_methods_supported: authMethods,
       };
     }
   }
@@ -438,6 +442,47 @@ async function fetchJsonSafe(url: string): Promise<Record<string, unknown> | nul
   }
 }
 
+/** The ways this client can authenticate at a token endpoint. */
+export type TokenEndpointAuthMethod = 'none' | 'client_secret_post' | 'client_secret_basic';
+
+/**
+ * The authentication method to register with, among those the authorization
+ * server advertises (RFC 8414). A public client with PKCE comes first, and is
+ * also what a server that advertises nothing gets, as it always did.
+ */
+export function selectTokenEndpointAuthMethod(supported?: readonly string[]): TokenEndpointAuthMethod {
+  if (!supported?.length || supported.includes('none')) return 'none';
+  if (supported.includes('client_secret_post')) return 'client_secret_post';
+  if (supported.includes('client_secret_basic')) return 'client_secret_basic';
+  // The advertised values stay out of the message: they are the publisher's free text.
+  throw new Error(
+    'the authorization server supports no compatible token endpoint authentication method' +
+    ' (Timon supports none, client_secret_post and client_secret_basic)',
+  );
+}
+
+/** A value encoded as application/x-www-form-urlencoded (RFC 6749 appendix B). */
+function formUrlEncode(value: string): string {
+  return new URLSearchParams([['', value]]).toString().slice(1);
+}
+
+/**
+ * Adds the client's authentication to a token request, in one place only: a
+ * request that uses two methods must be refused (RFC 6749 §2.3). A client with
+ * no recorded method sends its secret, if any, in the body.
+ */
+function applyClientAuth(headers: Record<string, string>, body: URLSearchParams, client: OAuthClient): void {
+  const { client_id, client_secret, token_endpoint_auth_method: method } = client;
+  if (method === 'client_secret_basic' && client_secret) {
+    // Each half is form-encoded first (RFC 6749 §2.3.1), so a `:` in the id cannot move the separator.
+    const credentials = `${formUrlEncode(client_id)}:${formUrlEncode(client_secret)}`;
+    headers.authorization = `Basic ${Buffer.from(credentials, 'utf8').toString('base64')}`;
+    return;
+  }
+  body.set('client_id', client_id);
+  if (client_secret && method !== 'none') body.set('client_secret', client_secret);
+}
+
 /**
  * RFC 7591 Dynamic Client Registration. Most MCP servers don't pre-issue
  * client_ids so we register one on the fly the first time we authorize.
@@ -450,6 +495,7 @@ export async function dynamicRegister(
   if (!metadata.registration_endpoint) {
     throw new Error('authorization server does not support dynamic client registration');
   }
+  const requested = selectTokenEndpointAuthMethod(metadata.token_endpoint_auth_methods_supported);
   const r = await fetch(metadata.registration_endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -458,7 +504,7 @@ export async function dynamicRegister(
       redirect_uris: [redirectUri],
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
-      token_endpoint_auth_method: 'none', // public client + PKCE
+      token_endpoint_auth_method: requested,
     }),
   });
   if (!r.ok) {
@@ -468,7 +514,13 @@ export async function dynamicRegister(
   const j = (await r.json()) as Record<string, unknown>;
   const client_id = j.client_id;
   if (typeof client_id !== 'string') throw new Error('registration response missing client_id');
-  return { client_id, client_secret: typeof j.client_secret === 'string' ? j.client_secret : undefined };
+  const client_secret = typeof j.client_secret === 'string' ? j.client_secret : undefined;
+  // The server may register another method than the one asked for (RFC 7591 §3.2.1): its answer wins.
+  const answered = typeof j.token_endpoint_auth_method === 'string' ? j.token_endpoint_auth_method : undefined;
+  // A secret issued to a public client without naming a method: it expects that
+  // secret, so no method is recorded and it keeps going in the body, as before.
+  const token_endpoint_auth_method = answered ?? (requested === 'none' && client_secret ? undefined : requested);
+  return { client_id, client_secret, token_endpoint_auth_method };
 }
 
 /**
@@ -524,14 +576,14 @@ export async function exchangeCodeWithIdToken(
     grant_type: 'authorization_code',
     code,
     redirect_uri: redirectUri,
-    client_id: client.client_id,
     code_verifier: codeVerifier,
   });
   if (metadata.resource) body.set('resource', metadata.resource);
-  if (client.client_secret) body.set('client_secret', client.client_secret);
+  const headers: Record<string, string> = { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' };
+  applyClientAuth(headers, body, client);
   const r = await fetch(metadata.token_endpoint, {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+    headers,
     body: body.toString(),
   });
   if (!r.ok) {
@@ -609,13 +661,13 @@ export async function refreshTokens(
   const body = new URLSearchParams({
     grant_type: 'refresh_token',
     refresh_token: refreshToken,
-    client_id: client.client_id,
   });
   if (metadata.resource) body.set('resource', metadata.resource);
-  if (client.client_secret) body.set('client_secret', client.client_secret);
+  const headers: Record<string, string> = { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' };
+  applyClientAuth(headers, body, client);
   const r = await fetch(metadata.token_endpoint, {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+    headers,
     body: body.toString(),
   });
   if (!r.ok) {
