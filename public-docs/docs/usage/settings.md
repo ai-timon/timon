@@ -405,7 +405,7 @@ If the agent cannot take your message yet, the voice says so, and the message go
 
 ### Lost connection, other pages and hanging up
 
-If the connection drops while you send a request, Timon checks the conversation without sending the request again. If you see **Delivery not confirmed**, check for a message to the agent or a reply before repeating yourself. A **voice** bubble alone only shows what Timon heard.
+If the connection drops while you send a request, Timon checks the conversation without sending the request again. If you see **Delivery not confirmed**, check for a message to the agent or a reply before repeating yourself. A **voice** bubble alone only shows what Timon heard. When Timon refuses a request and says why, you get that reason instead.
 
 If Timon confirms delivery but warns that the reply may not be read aloud, look for the written answer in the conversation. You do not need to ask again.
 
