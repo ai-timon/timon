@@ -408,6 +408,67 @@
       "chrome-extension": {
         "label": "Chrome extension",
         "description": "Talk to your agents from Chrome and lend them your tabs."
+      },
+      "provider-acp": {
+        "description": "Runs your agents on opencode, Hermes or Google Antigravity, with each one's own sign-in and providers."
+      },
+      "provider-claude": {
+        "description": "Runs your agents on your Claude subscription, through the Claude command line."
+      },
+      "provider-codex": {
+        "description": "Runs your agents on your ChatGPT subscription or an API key, through the Codex command line."
+      },
+      "provider-copilot": {
+        "description": "Runs your agents on your GitHub Copilot subscription, personal or company."
+      },
+      "provider-grok": {
+        "description": "Runs your agents on Grok Build, with your SuperGrok or X Premium+ subscription."
+      },
+      "provider-kimi-code": {
+        "description": "Runs your agents on Kimi Code, with your Kimi account."
+      },
+      "provider-kimi": {
+        "description": "Runs your agents on Moonshot's Kimi models, through the Claude command line."
+      },
+      "provider-llmtr": {
+        "description": "Runs your agents on LLMTR with your own API key."
+      },
+      "provider-ollama-cloud": {
+        "description": "Runs your agents on Ollama Cloud with your own Ollama API key."
+      },
+      "provider-ollama-local": {
+        "description": "Runs your agents on local models with Ollama. No cloud account needed."
+      },
+      "provider-pi": {
+        "description": "Runs your agents on Pi (pi.dev), with its own sign-in and the Allow or Deny card."
+      },
+      "provider-qwen": {
+        "description": "Runs your agents on Qwen Code, with its own sign-in and plan."
+      },
+      "provider-zai": {
+        "description": "Runs your agents on the GLM models from Z.ai, through the Claude command line."
+      },
+      "github-issues": {
+        "label": "GitHub issues",
+        "description": "Shows the GitHub issues of a project that carry a label, and turns the one you pick into a TO DO idea. Nothing is written on GitHub."
+      },
+      "hermes-gateway": {
+        "description": "Lets the Hermes agents on your own Hermes gateway answer in Timon like any other agent."
+      },
+      "jobs": {
+        "label": "Jobs",
+        "description": "Follow a request across projects, see what finished and find the decisions waiting for you."
+      },
+      "local-dictation": {
+        "label": "Local dictation",
+        "description": "Speech to text on this computer: what you say is never sent anywhere."
+      },
+      "theme-timon": {
+        "description": "The Timon colours, dark and light."
+      },
+      "quota-monitor": {
+        "label": "AI quota monitor",
+        "description": "Follows how much of your AI accounts you have used, with a history and alert thresholds."
       }
     },
     "modules": {

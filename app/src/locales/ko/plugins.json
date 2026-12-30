@@ -132,55 +132,59 @@
     "modules": {
       "@timon/db": {
         "label": "데이터베이스",
-        "description": "SQLite 저장소와 그 콜드 아카이브. 다른 모든 모듈이 이를 주입하므로 처음 읽기 전에 스키마가 최신 상태가 됩니다."
+        "description": "데이터를 이 컴퓨터에 보관합니다."
       },
       "@timon/settings": {
         "label": "설정",
-        "description": "제품 설정 페이지와 다른 모듈이 읽는 테이블."
+        "description": "Timon의 설정 페이지입니다."
       },
       "@timon/http": {
         "label": "HTTP 및 통계",
-        "description": "공유 Express 앱, UI 프록시 인증, 통계 대시보드."
+        "description": "화면을 제공하고 활동 수치를 보여 줍니다."
       },
       "@timon/users": {
         "label": "계정",
-        "description": "내 계정, 세션, 로그인 화면."
+        "description": "내 계정, 세션, 로그인 화면입니다."
       },
       "@timon/plugins": {
         "label": "Marketplace",
-        "description": "포함된 모듈과 서드파티 패키지를 나열하고 켜기/끄기 상태를 기록합니다."
+        "description": "플러그인과 모듈을 보고 켜거나 끕니다."
       },
       "@timon/secrets-vault": {
         "label": "시크릿",
-        "description": "봉인된 시크릿 볼트. 값은 절대 평문으로 데몬 밖으로 나가지 않습니다."
+        "description": "비밀번호와 키를 암호화해 보관합니다."
       },
       "@timon/ui-layout": {
         "label": "레이아웃",
-        "description": "앱의 외곽: 탐색, 상단 바, 콕핏 레일, 오버레이 층. 교체 가능 — 루트 슬롯을 차지합니다."
+        "description": "화면을 배치합니다: 메뉴, 상단 바, 열."
       },
       "@timon/ui-theme": {
         "label": "테마",
-        "description": "제품 색상 토큰. 테마 슬롯을 차지하며, 끄면 외곽에 색이 칠해지지 않습니다."
+        "description": "Timon의 색상입니다."
       },
       "@timon/backends": {
         "label": "LLM 공급자",
-        "description": "언어 모델 공급자와 그 자격 증명 카탈로그."
+        "description": "에이전트가 사용하는 AI 제공업체를 연결합니다."
       },
       "@timon/agents": {
         "label": "에이전트",
-        "description": "에이전트 목록, 스킬, MCP 서버. 페이지: /agents, /skills, /mcp."
+        "description": "내 에이전트와 그 스킬, 연결입니다."
       },
       "@timon/missions": {
         "label": "미션",
-        "description": "미션을 생성하고, 추적하고, 기록합니다. 페이지: /missions, /multichat, /messages."
+        "description": "에이전트와의 대화를 시작하고 따라가며 보관합니다."
       },
       "@timon/web-app": {
         "label": "웹 앱",
-        "description": "Compose 대신 Next.js UI를 데몬의 자식 프로세스로 실행합니다."
+        "description": "Timon의 웹 화면을 실행합니다."
       },
       "@timon/marketplace": {
         "label": "플러그인 카탈로그",
-        "description": "timon-ai.com에 있는 Timon 서명 온라인 플러그인 카탈로그를 둘러보고 오프라인에서도 쓸 수 있도록 보관합니다. 끄면 사이트에 전혀 접속하지 않으며 Marketplace에는 설치된 플러그인만 표시됩니다."
+        "description": "온라인 플러그인 카탈로그입니다. 끄면 Timon은 연결하지 않습니다."
+      },
+      "@timon/updates": {
+        "label": "Timon 업데이트",
+        "description": "Timon의 새 버전이 나오면 알려 줍니다. 내 정보는 아무것도 보내지 않습니다."
       }
     },
     "install": {
@@ -457,7 +461,48 @@
         "dictation": "받아쓰기 엔진 제공",
         "callSphere": "음성 통화 구체 그리기",
         "forge": "코드 호스팅의 변경 사항 읽기 또는 제안",
-        "google": "내 Google 연결 사용"
+        "google": "내 Google 연결 사용",
+        "approvals": "자기 작업에서 대기 중인 승인 보기",
+        "kanbanPipelines": "칸반 파이프라인을 읽거나 변경하고 단계 추가",
+        "voiceEngine": "통화 중 내 목소리를 듣고 말하기",
+        "speechEngine": "답변을 소리 내어 읽기",
+        "callBubble": "통화 버블을 표시하고 최근 대화 읽기"
+      },
+      "beta": "베타",
+      "checksTitle": "이 컴퓨터에서 확인한 항목",
+      "checks": {
+        "indexSigned": "카탈로그 항목은 Timon이 서명했으며 최신입니다",
+        "archiveDigest": "내려받은 파일이 카탈로그가 서명한 것과 같습니다",
+        "packageSignature": "파일에 카탈로그 서명이 있습니다({keyId})",
+        "publisherSignature": "게시자가 보낸 내용에 서명했습니다",
+        "notRevoked": "취소되지 않았습니다",
+        "compatible": "이 Timon에서 작동합니다(Node {node})",
+        "reviewed": "사람이 코드를 검토했습니다",
+        "automated": "사람이 검토하지 않았습니다. 자동 검사만 거쳤습니다"
+      },
+      "childAbsent": "카탈로그에 없어 번들은 이것 없이 설치됩니다.",
+      "childGrantsLater": "이 클릭으로는 아무것도 허용되지 않습니다. 필요한 것은 해당 페이지에서 묻습니다.",
+      "childRefused": {
+        "revoked": "카탈로그에서 취소되어 설치하지 않습니다.",
+        "other": "이 컴퓨터에는 제공되지 않아 설치하지 않습니다."
+      },
+      "childrenTitle": "카탈로그에서 함께 설치됨",
+      "errors": {
+        "catalog-off": "이 Timon에서는 플러그인 카탈로그가 꺼져 있습니다.",
+        "catalog-empty": "플러그인 카탈로그를 아직 읽지 않았습니다. 잠시 후 다시 시도하세요.",
+        "not-in-catalog": "이 플러그인은 카탈로그에 없습니다.",
+        "version-not-found": "카탈로그는 이 버전을 제공하지 않습니다.",
+        "yanked": "게시자가 이 버전을 철회했습니다.",
+        "revoked": "카탈로그에서 이 플러그인을 취소해 설치하지 않습니다.",
+        "incompatible": "이 버전은 이 Timon에서 작동하지 않습니다.",
+        "download-failed": "플러그인을 내려받지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+        "size-mismatch": "내려받은 크기가 카탈로그에 표시된 것과 달라 버렸습니다.",
+        "sha256-mismatch": "내려받은 파일이 카탈로그가 서명한 것이 아니어서 버렸습니다.",
+        "catalog-mismatch": "패키지가 카탈로그가 서명한 것이 아니어서 버렸습니다."
+      },
+      "requires": {
+        "api": "{version}보다 최신 Timon이 필요합니다.",
+        "node": "Node {range}이 필요합니다. 이 Timon은 Node {node}에서 플러그인을 실행합니다."
       }
     },
     "discover": {
@@ -628,6 +673,83 @@
       "projects": {
         "label": "프로젝트",
         "description": "프로젝트 한눈에 보기, 활동과 사용량."
+      },
+      "provider-acp": {
+        "description": "opencode, Hermes, Google Antigravity에서 에이전트를 실행합니다. 로그인과 제공업체는 각자의 것을 사용합니다."
+      },
+      "provider-claude": {
+        "description": "Claude 명령줄을 통해 내 Claude 구독으로 에이전트를 실행합니다."
+      },
+      "provider-codex": {
+        "description": "Codex 명령줄을 통해 ChatGPT 구독이나 API 키로 에이전트를 실행합니다."
+      },
+      "provider-copilot": {
+        "description": "개인 또는 회사의 GitHub Copilot 구독으로 에이전트를 실행합니다."
+      },
+      "provider-grok": {
+        "description": "SuperGrok 또는 X Premium+ 구독으로 Grok Build에서 에이전트를 실행합니다."
+      },
+      "provider-kimi-code": {
+        "description": "내 Kimi 계정으로 Kimi Code에서 에이전트를 실행합니다."
+      },
+      "provider-kimi": {
+        "description": "Claude 명령줄을 통해 Moonshot의 Kimi 모델로 에이전트를 실행합니다."
+      },
+      "provider-llmtr": {
+        "description": "내 API 키로 LLMTR에서 에이전트를 실행합니다."
+      },
+      "provider-ollama-cloud": {
+        "description": "내 Ollama API 키로 Ollama Cloud에서 에이전트를 실행합니다."
+      },
+      "provider-ollama-local": {
+        "description": "Ollama로 로컬 모델에서 에이전트를 실행합니다. 클라우드 계정이 필요 없습니다."
+      },
+      "provider-pi": {
+        "description": "Pi(pi.dev)에서 에이전트를 실행합니다. Pi 자체 로그인과 허용/거부 카드를 사용합니다."
+      },
+      "provider-qwen": {
+        "description": "Qwen Code에서 에이전트를 실행합니다. 로그인과 요금제는 Qwen Code의 것을 사용합니다."
+      },
+      "provider-zai": {
+        "description": "Claude 명령줄을 통해 Z.ai의 GLM 모델로 에이전트를 실행합니다."
+      },
+      "github-issues": {
+        "label": "GitHub 이슈",
+        "description": "라벨이 붙은 프로젝트의 GitHub 이슈를 보여 주고, 고른 이슈를 TO DO 아이디어로 만듭니다. GitHub에는 아무것도 쓰지 않습니다."
+      },
+      "hermes-gateway": {
+        "description": "내 Hermes 게이트웨이의 Hermes 에이전트가 다른 에이전트처럼 Timon에서 응답합니다."
+      },
+      "jobs": {
+        "label": "작업 묶음",
+        "description": "프로젝트에 걸친 요청을 따라가며 끝난 일과 내 결정을 기다리는 일을 확인합니다."
+      },
+      "local-dictation": {
+        "label": "로컬 받아쓰기",
+        "description": "이 컴퓨터에서 음성을 글로 바꿉니다. 말한 내용은 어디에도 전송되지 않습니다."
+      },
+      "theme-timon": {
+        "description": "Timon의 색상입니다. 어두운 테마와 밝은 테마."
+      },
+      "quota-monitor": {
+        "label": "AI 사용량 모니터",
+        "description": "AI 계정의 사용량을 기록과 경고 기준과 함께 보여 줍니다."
+      },
+      "agent-import": {
+        "label": "에이전트 가져오기",
+        "description": "Hermes, Grok Bot, 다른 도구나 다른 Timon에서 에이전트를 가져옵니다. 만들어질 내용을 미리 본 뒤 가져옵니다."
+      },
+      "computer-use": {
+        "label": "컴퓨터 조작",
+        "description": "권한이 있는 에이전트가 데스크톱 앱을 통해 이 컴퓨터의 마우스와 키보드를 조작합니다. 사람이 켜기 전까지 모든 에이전트에서 꺼져 있습니다."
+      },
+      "google-connector": {
+        "label": "에이전트용 Google",
+        "description": "Google 계정을 연결하면 에이전트가 Google 서버에서 Gmail, 캘린더, 드라이브를 서비스별로 고른 권한으로 사용합니다."
+      },
+      "chrome-extension": {
+        "label": "Chrome 확장 프로그램",
+        "description": "Chrome에서 에이전트와 대화하고 탭을 빌려줍니다."
       }
     }
   },
