@@ -1940,7 +1940,10 @@ function IslandHeader({
   const onMoveKey = onMove ? (tabId: TabId, what: 'tab' | 'island') => {
     if (what === 'island' ? canMoveIsland : canMoveTab) onMove(what === 'island' ? { kind: 'island', islandId: leaf.id } : { kind: 'tab', tabId });
   } : undefined;
-  const moveHint = onMove ? t('islands.move.keys') : undefined;
+  const dragHint = t(floating ? 'islands.drag.popup' : 'islands.drag.island');
+  const moveKeys = onMove ? t('islands.move.keys') : undefined;
+  // A popup docks with Shift only, and nothing on screen says so before.
+  const moveHint = floating && onMoveWindow ? [dragHint, moveKeys].filter(Boolean).join('\n') : moveKeys;
   // With the glass on, every island's menu says where its glass sits.
   const glassOn = useGlassScope() !== null && !!onGlassScope;
   const hasItems = (tab: IslandTab) => glassOn || tab.content.type !== HOST_ROUTE || (floating === true && !!(onDock || onPin || onMinimize));
@@ -2026,7 +2029,7 @@ function IslandHeader({
         <span
           data-island-move-handle=""
           onPointerDown={(e) => onMoveWindow(e, leaf.id)}
-          title={t('islands.drag.island')}
+          title={dragHint}
           aria-hidden
           // Seen with the pointer on the header only. Its room stays, and so does its press: a finger has no hover.
           className={cn(
