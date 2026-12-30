@@ -77,7 +77,7 @@ type Harness = {
   waves: UpdateWave[];
   /** Archives the stub serves, by `id@version`. */
   served: Map<string, Buffer>;
-  plugins: Array<{ id: string; versions: IndexVersion[]; access?: 'pro' }>;
+  plugins: Array<{ id: string; versions: IndexVersion[]; access?: 'pro'; trust?: 'official' | 'verified' | 'community' }>;
   /** What the Pro download answers instead of the archive. */
   proRefusal: { code: ProRefusalCode | null };
   /** The revoked versions, by `id@version`. */
@@ -117,7 +117,7 @@ function harness(): Harness {
   };
   const index = (): CatalogIndexPayload => ({
     schema: 1, kind: 'catalog-index', seq: 1, generatedAt: '2026-12-01T00:00:00Z', expiresAt: '2026-12-02T00:00:00Z',
-    plugins: plugins.map((plugin) => ({ id: plugin.id, publisher: 'acme-tools', trust: 'verified', access: plugin.access, latest: { stable: null, beta: null }, versions: plugin.versions })),
+    plugins: plugins.map((plugin) => ({ id: plugin.id, publisher: 'acme-tools', trust: plugin.trust ?? 'verified', access: plugin.access, latest: { stable: null, beta: null }, versions: plugin.versions })),
   });
   const proRefusal: Harness['proRefusal'] = { code: null };
   const revoked = new Set<string>();
@@ -230,6 +230,36 @@ test('a manual update is staged on the gallery path; its confirmation lands it w
   assert.equal(h.installedVersion('acme-notes'), '1.2.0');
   const plugin = h.service.list().plugins.find((entry) => entry.id === 'acme-notes');
   assert.equal(plugin?.rollback, '1.0.0');
+});
+
+test('a community update asking for a sensitive permission is confirmed only with the acknowledgement', async () => {
+  const h = harness();
+  const asks = { permissions: ['agents:manage'] };
+  const community = async (id: string, trust: 'community' | 'verified', timon: Json = asks) => {
+    await install(h, id, '1.0.0', timon);
+    publish(h, id, '1.1.0', timon, { permissions: (timon.permissions ?? []) as string[] });
+    h.plugins.find((plugin) => plugin.id === id)!.trust = trust;
+    return h.service.prepare(id);
+  };
+
+  // Granted at install already: the new code is still unreviewed.
+  const prepared = await community('acme-notes', 'community');
+  assert.equal(prepared.diff.requiresConsent, false);
+  await assert.rejects(h.sources.installStaged(prepared.preview.token), { status: 428, code: 'unreviewed-acknowledgement-required' });
+  assert.equal(h.installedVersion('acme-notes'), '1.0.0', 'refused before anything is written');
+  assert.equal((await h.sources.installStaged(prepared.preview.token, { acknowledgeUnreviewed: true })).refused, null);
+  assert.equal(h.installedVersion('acme-notes'), '1.1.0');
+
+  // Reviewed, or nothing sensitive asked: the token alone confirms.
+  const reviewed = await community('acme-board', 'verified');
+  assert.equal((await h.sources.installStaged(reviewed.preview.token)).refused, null);
+  const harmless = await community('acme-quiet', 'community', { permissions: ['notify'] });
+  assert.equal((await h.sources.installStaged(harmless.preview.token)).refused, null);
+
+  // Automatic updates, switched on by a person, ask only for what is new (decision 13).
+  publish(h, 'acme-notes', '1.2.0', asks, asks);
+  h.service.setAuto('acme-notes', true);
+  assert.deepEqual((await h.service.check()).applied, ['acme-notes']);
 });
 
 test('rollback puts the previous version back with its data and settings, and auto-update leaves it', async () => {
