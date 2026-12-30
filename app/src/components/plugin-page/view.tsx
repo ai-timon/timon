@@ -50,7 +50,7 @@ import { PermissionsTab } from './permissions-tab';
 import { pluginPlaces } from './places';
 import { SettingsTab } from './settings-tab';
 import { VersionsTab } from './versions-tab';
-import { WhereItAppears } from './where-it-appears';
+import { FitsInto, WhereItAppears } from './where-it-appears';
 
 export const PAGE_TABS = ['overview', 'settings', 'permissions', 'versions'] as const;
 export type PageTab = (typeof PAGE_TABS)[number];
@@ -181,7 +181,6 @@ export function PageAside({ model, page, view, tab, onTab, facts }: {
   const sections = useSlotEntries(MARKETPLACE_SECTION_SLOT);
   const entry = page?.entry ?? view?.entry ?? null;
   const declares = Object.entries(model.declares).map(([name, mode]) => `${name} (${mode})`);
-  const inserts = [...model.slots, ...(model.route ? [model.route] : [])];
   return (
     <aside className="flex min-w-0 flex-col gap-5">
       {/* A module of the product asks nothing: its card is not there at all. */}
@@ -207,7 +206,9 @@ export function PageAside({ model, page, view, tab, onTab, facts }: {
           </Fact>
         )}
         <Fact label={t('pluginsPlugin.identifier')}><Identifiers values={[model.id]} /></Fact>
-        {inserts.length > 0 && <Fact label={t('pluginsPage.inserts')}><Identifiers values={inserts} /></Fact>}
+        {(model.slots.length > 0 || model.route) && (
+          <Fact label={t('pluginsPage.inserts')}><FitsInto kinds={model.kinds} slots={model.slots} route={model.route} /></Fact>
+        )}
         {declares.length > 0 && <Fact label={t('pluginsPage.declares')}><Identifiers values={declares} /></Fact>}
         {model.modifies.length > 0 && <Fact label={t('pluginsPage.modifies')}><Identifiers values={model.modifies} /></Fact>}
         {facts}

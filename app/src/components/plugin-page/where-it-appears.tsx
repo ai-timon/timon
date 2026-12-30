@@ -8,7 +8,8 @@
 import { useState, type ReactElement } from 'react';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { ZONES, type Place, type Zone } from './places';
+import { Identifiers } from './parts';
+import { pluginPlaces, unnamedSlots, ZONES, type Place, type Zone } from './places';
 
 const ZONE_AREAS: Record<Zone, string> = {
   nav: 'col-start-1 row-start-1 row-span-3',
@@ -20,6 +21,31 @@ const ZONE_AREAS: Record<Zone, string> = {
   set: 'col-start-4 row-start-3',
   ov: 'absolute bottom-[24%] right-[26%] aspect-square w-[13%] rounded-full',
 };
+
+/**
+ * What a manifest fits into, in the words of "Where it appears" (a page keeps
+ * its address). A slot with no name here keeps the manifest's own.
+ */
+export function FitsInto({ kinds, slots, route }: {
+  kinds: readonly string[];
+  slots: readonly string[];
+  route: string | null;
+}): ReactElement | null {
+  const places = pluginPlaces({ kinds, slots, route });
+  const unnamed = unnamedSlots(slots);
+  if (places.length === 0 && unnamed.length === 0) return null;
+  return (
+    <span className="flex flex-wrap justify-end gap-1" data-testid="fits-into">
+      {places.map((place) => (
+        <span key={place.id} className="break-words rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+          {t(`pluginsPlugin.where.${place.id}.name`)}
+          {place.id === 'page' && route ? ` (${route})` : ''}
+        </span>
+      ))}
+      {unnamed.length > 0 && <Identifiers values={unnamed} />}
+    </span>
+  );
+}
 
 export function WhereItAppears({ places, route }: { places: readonly Place[]; route: string | null }): ReactElement | null {
   const [hot, setHot] = useState<readonly Zone[]>([]);

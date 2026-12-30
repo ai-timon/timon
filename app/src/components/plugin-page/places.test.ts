@@ -1,7 +1,7 @@
 /** "Where it appears": read from the manifest alone, an unknown slot left out. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pluginPlaces } from './places';
+import { pluginPlaces, unnamedSlots } from './places';
 
 const ids = (manifest: Partial<Parameters<typeof pluginPlaces>[0]>) =>
   pluginPlaces({ kinds: [], slots: [], route: null, ...manifest }).map((place) => place.id);
@@ -18,6 +18,11 @@ test('slots, route and kind give the places, in one order whatever the manifest 
 test('a slot this version does not know is ignored, and nothing to show is nothing', () => {
   assert.deepEqual(ids({ slots: ['future.thing', 'nav.item'] }), ['nav']);
   assert.deepEqual(ids({ slots: ['future.thing'], kinds: ['behavior'] }), []);
+});
+
+test('the slots with no name here are kept apart, to be shown as they are', () => {
+  assert.deepEqual(unnamedSlots(['nav.item', 'future.thing', 'other-plugin:panel']), ['future.thing', 'other-plugin:panel']);
+  assert.deepEqual(unnamedSlots(['settings.section']), []);
 });
 
 test('a page also lights the navigation that leads to it', () => {

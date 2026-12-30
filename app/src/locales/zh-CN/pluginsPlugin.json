@@ -1,0 +1,87 @@
+{
+  "pluginsPlugin": {
+    "where": {
+      "title": "出现位置",
+      "everywhere": {
+        "name": "全局",
+        "text": "整个界面的外观"
+      },
+      "page": {
+        "name": "页面",
+        "text": "在导航中有自己的入口",
+        "at": "在导航中有自己的入口：{route}"
+      },
+      "nav": {
+        "name": "导航",
+        "text": "左侧栏中的一个入口"
+      },
+      "widget": {
+        "name": "小组件",
+        "text": "放在驾驶舱或聊天旁"
+      },
+      "island": {
+        "name": "浮岛",
+        "text": "在对话旁打开"
+      },
+      "conversation": {
+        "name": "对话",
+        "text": "在聊天消息内"
+      },
+      "composer": {
+        "name": "消息输入框",
+        "text": "你输入或听写的地方"
+      },
+      "model": {
+        "name": "模型选择器",
+        "text": "在消息输入框和每个智能体上"
+      },
+      "overlay": {
+        "name": "屏幕之上",
+        "text": "可移动的悬浮徽标"
+      },
+      "notices": {
+        "name": "提示",
+        "text": "向你说明情况的横幅和对话框"
+      },
+      "kanban": {
+        "name": "看板",
+        "text": "在看板的任务上"
+      },
+      "agents": {
+        "name": "智能体",
+        "text": "在智能体界面中"
+      },
+      "projects": {
+        "name": "项目",
+        "text": "在项目界面中"
+      },
+      "plugins": {
+        "name": "应用市场",
+        "text": "在应用市场界面中"
+      },
+      "apps": {
+        "name": "应用",
+        "text": "在应用列表中"
+      },
+      "dialogs": {
+        "name": "对话框",
+        "text": "确认窗口和文件夹窗口"
+      },
+      "settings": {
+        "name": "设置",
+        "text": "Timon 设置中的一个分区"
+      },
+      "providers": {
+        "name": "服务商",
+        "text": "在 AI 服务商设置中"
+      }
+    },
+    "permissions": {
+      "summary": "它能做什么",
+      "all": "查看全部权限",
+      "contacts": "它会连接 {hosts}。",
+      "added": "版本 {version} 还要求",
+      "consent": "要求更多权限的更新总是等待你批准。"
+    }
+  }
+}

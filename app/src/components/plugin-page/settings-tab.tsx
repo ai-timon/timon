@@ -91,7 +91,7 @@ export function SettingsTab({ view, canUninstall, onRemoved }: {
           )}
         </ProviderSection>
       )}
-      {webhooks && <PluginWebhooksPane pluginId={view.id} />}
+      {webhooks && <PluginWebhooksPane pluginId={view.id} className="" />}
       {isTeam && <PluginTeamInstallations pluginId={view.id} label={view.name} canInstall={view.card.enabled === true} />}
       {offersApp && <StandaloneInstallSection pluginId={view.id} view={standalone.view} onOpen={() => setAppOpen(true)} />}
       {!hasRows && !webhooks && !isTeam && !hasApp && (

@@ -87,6 +87,11 @@ function placeOfSlot(slot: string): PlaceId | null {
   return SLOTS[slot] ?? FAMILIES.find(([prefix]) => slot.startsWith(prefix))?.[1] ?? null;
 }
 
+/** The slots this version cannot name: another plugin's, or a newer Timon's. */
+export function unnamedSlots(slots: readonly string[]): string[] {
+  return slots.filter((slot) => placeOfSlot(slot) === null);
+}
+
 export function pluginPlaces(manifest: {
   kinds: readonly string[];
   slots: readonly string[];

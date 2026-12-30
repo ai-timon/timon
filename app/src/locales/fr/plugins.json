@@ -408,6 +408,67 @@
       "chrome-extension": {
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
+      },
+      "provider-acp": {
+        "description": "Fait tourner vos agents sur opencode, Hermes ou Google Antigravity, avec la connexion et les fournisseurs de chacun."
+      },
+      "provider-claude": {
+        "description": "Fait tourner vos agents sur votre abonnement Claude, par la ligne de commande Claude."
+      },
+      "provider-codex": {
+        "description": "Fait tourner vos agents sur votre abonnement ChatGPT ou une clé d'API, par la ligne de commande Codex."
+      },
+      "provider-copilot": {
+        "description": "Fait tourner vos agents sur votre abonnement GitHub Copilot, personnel ou d'entreprise."
+      },
+      "provider-grok": {
+        "description": "Fait tourner vos agents sur Grok Build, avec votre abonnement SuperGrok ou X Premium+."
+      },
+      "provider-kimi-code": {
+        "description": "Fait tourner vos agents sur Kimi Code, avec votre compte Kimi."
+      },
+      "provider-kimi": {
+        "description": "Fait tourner vos agents sur les modèles Kimi de Moonshot, par la ligne de commande Claude."
+      },
+      "provider-llmtr": {
+        "description": "Fait tourner vos agents sur LLMTR avec votre propre clé d'API."
+      },
+      "provider-ollama-cloud": {
+        "description": "Fait tourner vos agents sur Ollama Cloud avec votre propre clé d'API Ollama."
+      },
+      "provider-ollama-local": {
+        "description": "Fait tourner vos agents sur des modèles locaux avec Ollama. Aucun compte en ligne."
+      },
+      "provider-pi": {
+        "description": "Fait tourner vos agents sur Pi (pi.dev), avec sa propre connexion et la carte Autoriser ou Refuser."
+      },
+      "provider-qwen": {
+        "description": "Fait tourner vos agents sur Qwen Code, avec sa propre connexion et son offre."
+      },
+      "provider-zai": {
+        "description": "Fait tourner vos agents sur les modèles GLM de Z.ai, par la ligne de commande Claude."
+      },
+      "github-issues": {
+        "label": "Issues GitHub",
+        "description": "Affiche les issues GitHub d'un projet qui portent un label, et transforme celle que vous choisissez en idée TO DO. Rien n'est écrit sur GitHub."
+      },
+      "hermes-gateway": {
+        "description": "Les agents Hermes de votre passerelle Hermes répondent dans Timon comme n'importe quel autre agent."
+      },
+      "jobs": {
+        "label": "Chantiers",
+        "description": "Suivez une demande d'un projet à l'autre, voyez ce qui est terminé et retrouvez les décisions qui vous attendent."
+      },
+      "local-dictation": {
+        "label": "Dictée locale",
+        "description": "La voix transcrite sur cet ordinateur : ce que vous dites n'est envoyé nulle part."
+      },
+      "theme-timon": {
+        "description": "Les couleurs de Timon, en sombre et en clair."
+      },
+      "quota-monitor": {
+        "label": "Suivi des quotas IA",
+        "description": "Suit la consommation de vos comptes d'IA, avec un historique et des seuils d'alerte."
       }
     },
     "modules": {
