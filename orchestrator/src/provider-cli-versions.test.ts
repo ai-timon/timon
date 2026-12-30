@@ -39,6 +39,44 @@ test('versions compare as releases, a prerelease below its release', () => {
   assert.equal(compareVersions('1.0.0', '1.0.0-beta.1'), 1);
 });
 
+test('prereleases compare by SemVer precedence, never as strings (#884)', () => {
+  const ascending: Array<[string, string]> = [
+    ['0.2.0-rc.2', '0.2.0-rc.10'],
+    ['1.0.0-alpha', '1.0.0-alpha.1'],
+    ['1.0.0-alpha.1', '1.0.0-alpha.beta'],
+    // A hyphen inside the prerelease belongs to it.
+    ['1.0.0-alpha-1', '1.0.0-alpha-2'],
+  ];
+  for (const [older, newer] of ascending) {
+    assert.ok(compareVersions(newer, older) > 0, `${newer} is newer than ${older}`);
+    assert.ok(compareVersions(older, newer) < 0, `${older} is older than ${newer}`);
+  }
+  assert.equal(compareVersions('0.2.0-rc.10', '0.2.0-rc.10'), 0);
+  assert.equal(compareVersions('1.0.0-rc.1+build-5', '1.0.0-rc.1'), 0, 'build metadata has no precedence');
+});
+
+test('a failed check rejects for its caller only, and the next one runs (#884)', async () => {
+  resetCliVersionsForTests();
+  const unhandled: unknown[] = [];
+  const listen = (reason: unknown): void => { unhandled.push(reason); };
+  process.on('unhandledRejection', listen);
+  try {
+    const failing = { locate: () => { throw new Error('locate failed'); }, enabled: OFF };
+    const first = refreshCliVersions(undefined, failing);
+    assert.equal(refreshCliVersions(undefined, failing), first, 'concurrent callers share the run');
+    await assert.rejects(first, /locate failed/);
+    // Unhandled rejections are reported once the microtasks are drained.
+    await new Promise((resolve) => { setImmediate(resolve); });
+    assert.deepEqual(unhandled, []);
+
+    let located = 0;
+    await refreshCliVersions(undefined, { locate: () => { located += 1; return null; }, enabled: OFF });
+    assert.ok(located > 0, 'the failed run no longer stands for the next one');
+  } finally {
+    process.off('unhandledRejection', listen);
+  }
+});
+
 test('the registry is asked for a scoped package with its slash encoded', () => {
   assert.equal(npmLatestUrl('@anthropic-ai/claude-code'), 'https://registry.npmjs.org/@anthropic-ai%2Fclaude-code/latest');
   assert.equal(npmLatestUrl('opencode-ai'), 'https://registry.npmjs.org/opencode-ai/latest');
