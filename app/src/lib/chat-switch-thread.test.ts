@@ -113,15 +113,19 @@ async function chatDom(options: { compact: boolean }) {
   const writes: Array<{ to: string; input: string }> = [];
   /** Mission reads the chat gave up on, by mission id. */
   const aborted: string[] = [];
+  /** When the daemon answers a write; a test holds it back. */
+  let writeAnswered: Promise<void> = Promise.resolve();
   install('fetch', async (url: string, init?: { method?: string; body?: string; signal?: AbortSignal }) => {
     if (url.startsWith('/api/ui/missions?')) return Response.json(LIST);
     if (url === '/api/ui/missions' && init?.method === 'POST') {
       writes.push({ to: 'spawn', input: String(JSON.parse(init.body ?? '{}').input) });
+      await writeAnswered;
       return Response.json({ mission_id: 'm-new' });
     }
     const send = /^\/api\/ui\/missions\/([^/?]+)\/send$/.exec(url);
     if (send?.[1]) {
       writes.push({ to: send[1], input: String(JSON.parse(init?.body ?? '{}').input).trim() });
+      await writeAnswered;
       return Response.json({ ok: true });
     }
     if (url.includes('view=status')) return Response.json({ turn_active: false, turn_preparing: false });
@@ -216,6 +220,12 @@ async function chatDom(options: { compact: boolean }) {
     },
     mount,
     unmount,
+    /** Holds the daemon's answer to every write until the returned function is called. */
+    holdWrites() {
+      let release = () => {};
+      writeAnswered = new Promise<void>((resolve) => { release = resolve; });
+      return release;
+    },
     answer: (next: (mission: string) => Reply) => { answer = next; },
     text: () => document.body.textContent ?? '',
     /**
@@ -274,6 +284,34 @@ test('a chat left while its conversation loads never opens a stream for it', asy
     await chat.close();
   }
 });
+
+// A stream opened by a chat gone is never closed: it holds one of the
+// browser's six connections to Timon until the page is reloaded.
+for (const [what, to, begin] of [
+  ['a message', 'm1', async () => {}],
+  ['a new conversation', 'spawn', (chat: Awaited<ReturnType<typeof chatDom>>) => chat.newConversation()],
+] as const) {
+  test(`a chat left while ${what} is on its way opens no stream`, async () => {
+    const chat = await chatDom({ compact: false });
+    try {
+      await chat.mount();
+      await chat.settle();
+      await begin(chat);
+      const release = chat.holdWrites();
+      await chat.type('sent just before leaving');
+      await chat.settle();
+      assert.deepEqual(chat.writes, [{ to, input: 'sent just before leaving' }]);
+      await chat.unmount();
+      window.history.replaceState(null, '', '/kanban');
+      release();
+      await chat.settle();
+      assert.deepEqual(chat.streams, [], 'no stream opened after leaving');
+      assert.equal(window.location.pathname + window.location.search, '/kanban', 'the page gone to keeps its address');
+    } finally {
+      await chat.close();
+    }
+  });
+}
 
 test('a chat still on screen opens the stream of a running conversation', async () => {
   const chat = await chatDom({ compact: true });
