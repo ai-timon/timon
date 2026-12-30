@@ -12,6 +12,7 @@ import { installPackageStyles, scopedToPackage, type ClientContext, type WidgetP
 import { onAccountChange } from '@timon/ui';
 import css from 'timon:styles';
 import { BlankWidgetCard, NewWidgetCard } from './card.js';
+import { figuresMoved } from './figures.js';
 import { t } from './strings.js';
 import { connectWidgets, currentWidgets, forgetWidgets, reloadWidgets, subscribeWidgets } from './widgets.js';
 
@@ -81,6 +82,7 @@ export function apply(ctx: ClientContext): void {
   });
   ctx.effect(() => connectWidgets((path, init) => ctx.api(path, init)));
   ctx.effect(() => ctx.realtime.subscribe('changed', () => { void reloadWidgets(); }));
+  ctx.effect(() => ctx.realtime.subscribe('data', figuresMoved));
   ctx.effect(() => {
     // A change announced while the machine slept, or the stream was down, is not told again.
     const onVisible = () => { if (!document.hidden) void reloadWidgets(); };

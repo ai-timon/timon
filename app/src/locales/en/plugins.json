@@ -834,6 +834,7 @@
         "speechEngine": "Read replies aloud",
         "callBubble": "Show the call bubble and read recent turns",
         "callSphere": "Draw the voice call sphere",
+        "dataSources": "Provide live data to your blank widgets",
         "forge": "Read or propose changes on code forges",
         "google": "Use your Google connection"
       },

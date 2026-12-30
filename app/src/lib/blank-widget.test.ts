@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import test, { after, before, beforeEach } from 'node:test';
 import type { ComponentType } from 'react';
+import type { Figures, Reading } from '../../../plugins/blank-widget/src/figures';
 import type * as Widgets from '../../../plugins/blank-widget/src/widgets';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import type { WidgetOptions } from '@/lib/plugin-host/slots';
@@ -15,7 +16,14 @@ const REPORT = '0b6f3c1e-2a4d-4e8f-9a1b-3c5d7e9f1a2b';
 const PLAN = '1c7a4d2f-3b5e-4f90-8b2c-4d6e8f0a2b3c';
 const ADDED = '2d8b5e30-4c6f-4a01-9c3d-5e7f901b3c4d';
 
-type Row = { id: string; title: string; status: string; author: string | null; revision: number; createdAt: number; updatedAt: number | null };
+type Row = { id: string; title: string; status: string; author: string | null; revision: number; createdAt: number; updatedAt: number | null; sources?: string[] };
+type Live = { data: Figures; refreshSeconds: number | null };
+const NO_FIGURES: Live = { data: { sources: {}, values: null, valuesAt: null }, refreshSeconds: null };
+/** The figures of a widget bound to `readings`. */
+const figures = (readings: Record<string, Partial<Reading>>, refreshSeconds = 60): Live => ({
+  data: { ...NO_FIGURES.data, sources: Object.fromEntries(Object.entries(readings).map(([id, reading]) => [id, { status: 'live', title: id, at: Date.now(), value: null, ...reading }])) },
+  refreshSeconds,
+});
 const blank = (id: string, title: string): Row => ({ id, title, status: 'blank', author: null, revision: 0, createdAt: 1, updatedAt: null });
 const filled = (id: string, title: string, revision = 1): Row => ({ ...blank(id, title), status: 'filled', author: 'atlas.helper', revision, updatedAt: Date.now() - 5 * 60_000 });
 
@@ -28,6 +36,8 @@ let closeDom: () => void;
 let rows: Row[] = [];
 let calls: string[] = [];
 let status = 200;
+/** What `widgets/:id/data` answers; `null`: the daemon does not. */
+let live: Live | null = NO_FIGURES;
 
 before(async () => {
   const { JSDOM } = await import('jsdom');
@@ -48,7 +58,7 @@ before(async () => {
   closeDom = () => dom.window.close();
 });
 after(() => { closeDom(); });
-beforeEach(() => { rows = []; calls = []; status = 200; });
+beforeEach(() => { rows = []; calls = []; status = 200; live = NO_FIGURES; });
 
 /** The routes of the package, as the daemon answers a person. */
 async function api(path: string, init: RequestInit = {}): Promise<Response> {
@@ -65,6 +75,7 @@ async function api(path: string, init: RequestInit = {}): Promise<Response> {
   const [, id, action] = path.split('/');
   const row = rows.find((candidate) => candidate.id === id);
   if (!row) return Response.json({ error: 'not_found' }, { status: 404 });
+  if (action === 'data') return live ? Response.json(live) : Response.json({ error: 'internal' }, { status: 503 });
   if (method === 'DELETE') { rows = rows.filter((candidate) => candidate !== row); return Response.json({ ok: true }); }
   const next = action === 'empty' ? { ...blank(row.id, row.title), revision: row.revision + 1 } : { ...row, title: body.title ?? row.title };
   rows = rows.map((candidate) => (candidate === row ? next : candidate));
@@ -77,12 +88,16 @@ const settle = () => React.act(async () => { for (let i = 0; i < 4; i++) await n
 async function mountPackage() {
   const cards = new Map<string, Card>();
   const leave: Array<() => void> = [];
-  let changed = () => {};
+  const heard = new Map<string, (payload: unknown) => void>();
+  const tell = async (topic: string, payload: unknown = {}) => {
+    await React.act(async () => { (heard.get(topic) ?? assert.fail(`nobody listens to "${topic}"`))(payload); });
+    await settle();
+  };
   module.apply({
     id: 'blank-widget',
     api,
     effect: (setup: () => void | (() => void)) => { const stop = setup(); if (stop) leave.push(stop); },
-    realtime: { subscribe: (topic: string, handler: () => void) => { assert.equal(topic, 'changed'); changed = handler; return () => { changed = () => {}; }; } },
+    realtime: { subscribe: (topic: string, handler: (payload: unknown) => void) => { heard.set(topic, handler); return () => { heard.delete(topic); }; } },
     slots: {
       register: (options: { key: string; widget: WidgetOptions }, Component: ComponentType<WidgetProps>) => {
         const card = { ...options, Component };
@@ -94,7 +109,8 @@ async function mountPackage() {
   await settle();
   return {
     cards,
-    announce: async () => { changed(); await settle(); },
+    announce: () => tell('changed'),
+    moved: (payload: { source: string } | { widget: string }) => tell('data', payload),
     stop: () => { for (const dispose of leave.reverse()) dispose(); },
   };
 }
@@ -193,6 +209,88 @@ test('a filled one shows the page in the sandboxed frame, its author and its dat
   const phone = await paint(page.cards.get(REPORT)!, { className: undefined });
   assert.equal(phone.host.querySelector('iframe')?.style.height, '160px');
   await phone.close();
+  page.stop();
+});
+
+const reads = () => calls.filter((call) => call === `GET widgets/${REPORT}/data`).length;
+
+test('a page bound to sources gets their values, and new ones when a source moves, without a reload', async () => {
+  rows = [{ ...filled(REPORT, 'Usage'), sources: ['tokens', 'acme-video/channel'] }];
+  live = figures({ tokens: { value: { total: 1 } }, 'acme-video/channel': { value: { views: 10 } } });
+  const page = await mountPackage();
+  const card = await paint(page.cards.get(REPORT)!);
+  const frame = card.host.querySelector('iframe') ?? assert.fail('no page');
+  const inside = frame.contentWindow ?? assert.fail('no window');
+  const posted: Array<{ method?: string; params?: Figures }> = [];
+  inside.postMessage = ((message: { method?: string; params?: Figures }) => { posted.push(message); }) as typeof inside.postMessage;
+  const say = (data: unknown) => React.act(async () => { window.dispatchEvent(new MessageEvent('message', { data, origin: 'null', source: inside })); });
+  const received = () => posted.filter(({ method }) => method === 'timon/notifications/data').map(({ params }) => params?.sources.tokens?.value);
+  assert.deepEqual(received(), [], 'nothing before the page is ready to hear it');
+  await say({ jsonrpc: '2.0', id: 1, method: 'ui/initialize', params: {} });
+  await say({ jsonrpc: '2.0', method: 'ui/notifications/initialized' });
+  assert.deepEqual(received(), [{ total: 1 }]);
+  assert.match(card.host.textContent ?? '', /Atlas·Live/);
+
+  live = figures({ tokens: { value: { total: 2 } }, 'acme-video/channel': {} });
+  await page.moved({ source: 'quotas' });
+  assert.equal(reads(), 1, 'a source it does not show asks for nothing');
+  await page.moved({ source: 'tokens' });
+  await page.moved({ widget: REPORT });
+  assert.deepEqual(received(), [{ total: 1 }, { total: 2 }, { total: 2 }]);
+  assert.equal(card.host.querySelector('iframe'), frame, 'the page is not loaded again');
+  await card.close();
+  await page.moved({ source: 'tokens' });
+  assert.equal(reads(), 3, 'a card that left the screen reads nothing');
+  page.stop();
+});
+
+test('a card in a hidden tab reads nothing, and reads at once when it is back', async (t) => {
+  let hidden = true;
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  t.after(() => { Reflect.deleteProperty(document, 'hidden'); });
+  rows = [{ ...filled(REPORT, 'Usage'), sources: ['tokens'] }];
+  live = figures({ tokens: {} });
+  const page = await mountPackage();
+  const card = await paint(page.cards.get(REPORT)!);
+  await page.moved({ source: 'tokens' });
+  assert.equal(reads(), 0);
+  hidden = false;
+  await React.act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  await settle();
+  assert.equal(reads(), 1);
+  await card.close();
+  page.stop();
+});
+
+test('a source that stopped is said on the card, with the age of its last value', async () => {
+  rows = [{ ...filled(REPORT, 'Usage'), sources: ['tokens'] }];
+  const at = Date.now() - 2 * 3_600_000;
+  const page = await mountPackage();
+  const card = await paint(page.cards.get(REPORT)!);
+  const says = async (readings: Record<string, Partial<Reading>> | null, expected: RegExp, never = /Live/) => {
+    live = readings && figures(readings);
+    await page.moved({ source: 'tokens' });
+    assert.match(card.host.textContent ?? '', expected);
+    assert.doesNotMatch(card.host.textContent ?? '', never);
+  };
+  await says({ tokens: { status: 'failing', title: 'Channel', at } }, /“Channel” isn't answering\. Last value: 2 (h|hr)/);
+  await says({ tokens: { status: 'off', title: null, at: null } }, /“tokens” isn't available: its plugin is off or was removed\. No value yet\./);
+  await says({ tokens: { status: 'denied', title: 'Channel', at: null } }, /You no longer have access to “Channel”\./, /No value yet|Live/);
+  await says({ tokens: { status: 'waiting', at: null } }, /Getting the first values…/);
+  await says({ tokens: {} }, /Atlas·Live/, /isn't|Getting/);
+  await says(null, /Timon isn't responding/);
+  await card.close();
+  page.stop();
+});
+
+test('values an agent sends date the card, not the page they are shown in', async () => {
+  rows = [filled(REPORT, 'Visits')];
+  live = { data: { sources: {}, values: { visits: 12 }, valuesAt: Date.now() - 2 * 60_000 }, refreshSeconds: null };
+  const page = await mountPackage();
+  const card = await paint(page.cards.get(REPORT)!);
+  assert.match(card.host.textContent ?? '', /Atlas·2 min/);
+  assert.match(card.host.querySelector('time')?.getAttribute('title') ?? '', /^Values from .+ Page written .+/);
+  await card.close();
   page.stop();
 });
 

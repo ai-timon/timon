@@ -4,10 +4,10 @@ import { installPackageStyles, scopedToPackage } from "@timon/system";
 import { onAccountChange } from "@timon/ui";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-blank-widget]) .sr-only, :where([data-timon-in-blank-widget]).sr-only {\nposition: absolute;\nwidth: 1px;\nheight: 1px;\npadding: 0;\nmargin: -1px;\noverflow: hidden;\nclip: rect(0, 0, 0, 0);\nwhite-space: nowrap;\nborder-width: 0\n}\n:where([data-timon-in-blank-widget]) .mx-3, :where([data-timon-in-blank-widget]).mx-3 {\nmargin-left: 0.75rem;\nmargin-right: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .ml-auto, :where([data-timon-in-blank-widget]).ml-auto {\nmargin-left: auto\n}\n:where([data-timon-in-blank-widget]) .mt-2, :where([data-timon-in-blank-widget]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-blank-widget]) .flex, :where([data-timon-in-blank-widget]).flex {\ndisplay: flex\n}\n:where([data-timon-in-blank-widget]) .hidden, :where([data-timon-in-blank-widget]).hidden {\ndisplay: none\n}\n:where([data-timon-in-blank-widget]) .size-3, :where([data-timon-in-blank-widget]).size-3 {\nwidth: 0.75rem;\nheight: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .size-3\\.5, :where([data-timon-in-blank-widget]).size-3\\.5 {\nwidth: 0.875rem;\nheight: 0.875rem\n}\n:where([data-timon-in-blank-widget]) .h-7, :where([data-timon-in-blank-widget]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-blank-widget]) .h-8, :where([data-timon-in-blank-widget]).h-8 {\nheight: 2rem\n}\n:where([data-timon-in-blank-widget]) .h-full, :where([data-timon-in-blank-widget]).h-full {\nheight: 100%\n}\n:where([data-timon-in-blank-widget]) .min-w-0, :where([data-timon-in-blank-widget]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-blank-widget]) .flex-1, :where([data-timon-in-blank-widget]).flex-1 {\nflex: 1 1 0%\n}\n:where([data-timon-in-blank-widget]) .shrink-0, :where([data-timon-in-blank-widget]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-blank-widget]) .grow, :where([data-timon-in-blank-widget]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-blank-widget]) .flex-col, :where([data-timon-in-blank-widget]).flex-col {\nflex-direction: column\n}\n:where([data-timon-in-blank-widget]) .flex-wrap, :where([data-timon-in-blank-widget]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-blank-widget]) .items-start, :where([data-timon-in-blank-widget]).items-start {\nalign-items: flex-start\n}\n:where([data-timon-in-blank-widget]) .items-center, :where([data-timon-in-blank-widget]).items-center {\nalign-items: center\n}\n:where([data-timon-in-blank-widget]) .gap-1, :where([data-timon-in-blank-widget]).gap-1 {\ngap: 0.25rem\n}\n:where([data-timon-in-blank-widget]) .gap-1\\.5, :where([data-timon-in-blank-widget]).gap-1\\.5 {\ngap: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .gap-2\\.5, :where([data-timon-in-blank-widget]).gap-2\\.5 {\ngap: 0.625rem\n}\n:where([data-timon-in-blank-widget]) .gap-3, :where([data-timon-in-blank-widget]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .self-start, :where([data-timon-in-blank-widget]).self-start {\nalign-self: flex-start\n}\n:where([data-timon-in-blank-widget]) .truncate, :where([data-timon-in-blank-widget]).truncate {\noverflow: hidden;\ntext-overflow: ellipsis;\nwhite-space: nowrap\n}\n:where([data-timon-in-blank-widget]) .rounded-lg, :where([data-timon-in-blank-widget]).rounded-lg {\nborder-radius: var(--radius)\n}\n:where([data-timon-in-blank-widget]) .bg-muted\\/50, :where([data-timon-in-blank-widget]).bg-muted\\/50 {\nbackground-color: hsl(var(--muted) / 0.5)\n}\n:where([data-timon-in-blank-widget]) .bg-muted\\/60, :where([data-timon-in-blank-widget]).bg-muted\\/60 {\nbackground-color: hsl(var(--muted) / 0.6)\n}\n:where([data-timon-in-blank-widget]) .p-0, :where([data-timon-in-blank-widget]).p-0 {\npadding: 0px\n}\n:where([data-timon-in-blank-widget]) .p-3, :where([data-timon-in-blank-widget]).p-3 {\npadding: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .px-2\\.5, :where([data-timon-in-blank-widget]).px-2\\.5 {\npadding-left: 0.625rem;\npadding-right: 0.625rem\n}\n:where([data-timon-in-blank-widget]) .px-4, :where([data-timon-in-blank-widget]).px-4 {\npadding-left: 1rem;\npadding-right: 1rem\n}\n:where([data-timon-in-blank-widget]) .py-1, :where([data-timon-in-blank-widget]).py-1 {\npadding-top: 0.25rem;\npadding-bottom: 0.25rem\n}\n:where([data-timon-in-blank-widget]) .py-1\\.5, :where([data-timon-in-blank-widget]).py-1\\.5 {\npadding-top: 0.375rem;\npadding-bottom: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .pb-2, :where([data-timon-in-blank-widget]).pb-2 {\npadding-bottom: 0.5rem\n}\n:where([data-timon-in-blank-widget]) .pl-3, :where([data-timon-in-blank-widget]).pl-3 {\npadding-left: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .pr-1\\.5, :where([data-timon-in-blank-widget]).pr-1\\.5 {\npadding-right: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .pt-2, :where([data-timon-in-blank-widget]).pt-2 {\npadding-top: 0.5rem\n}\n:where([data-timon-in-blank-widget]) .text-\\[11\\.5px\\], :where([data-timon-in-blank-widget]).text-\\[11\\.5px\\] {\nfont-size: 11.5px\n}\n:where([data-timon-in-blank-widget]) .text-\\[11px\\], :where([data-timon-in-blank-widget]).text-\\[11px\\] {\nfont-size: 11px\n}\n:where([data-timon-in-blank-widget]) .text-xs, :where([data-timon-in-blank-widget]).text-xs {\nfont-size: 0.75rem;\nline-height: 1rem\n}\n:where([data-timon-in-blank-widget]) .font-medium, :where([data-timon-in-blank-widget]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-blank-widget]) .tabular-nums, :where([data-timon-in-blank-widget]).tabular-nums {\n--tw-numeric-spacing: tabular-nums;\nfont-variant-numeric: var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)\n}\n:where([data-timon-in-blank-widget]) .leading-relaxed, :where([data-timon-in-blank-widget]).leading-relaxed {\nline-height: 1.625\n}\n:where([data-timon-in-blank-widget]) .leading-snug, :where([data-timon-in-blank-widget]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-blank-widget]) .text-destructive, :where([data-timon-in-blank-widget]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-blank-widget]) .text-foreground, :where([data-timon-in-blank-widget]).text-foreground {\ncolor: hsl(var(--foreground))\n}\n:where([data-timon-in-blank-widget]) .text-muted-foreground, :where([data-timon-in-blank-widget]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-blank-widget]) .filter, :where([data-timon-in-blank-widget]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-blank-widget]) .\\[overflow-wrap\\:anywhere\\], :where([data-timon-in-blank-widget]).\\[overflow-wrap\\:anywhere\\] {\noverflow-wrap: anywhere\n}\n:where([data-timon-in-blank-widget]) .hover\\:bg-destructive\\/10:hover, :where([data-timon-in-blank-widget]).hover\\:bg-destructive\\/10:hover {\nbackground-color: hsl(var(--destructive) / 0.1)\n}\n:where([data-timon-in-blank-widget]) .hover\\:text-destructive:hover, :where([data-timon-in-blank-widget]).hover\\:text-destructive:hover {\ncolor: hsl(var(--destructive))\n}\n@media (min-width: 768px) {\n:is([data-timon-in-blank-widget]) .md\\:text-xs, :is([data-timon-in-blank-widget]).md\\:text-xs {\nfont-size: 0.75rem;\nline-height: 1rem\n}\n}";
+var styles_default = ":where([data-timon-in-blank-widget]) .sr-only, :where([data-timon-in-blank-widget]).sr-only {\nposition: absolute;\nwidth: 1px;\nheight: 1px;\npadding: 0;\nmargin: -1px;\noverflow: hidden;\nclip: rect(0, 0, 0, 0);\nwhite-space: nowrap;\nborder-width: 0\n}\n:where([data-timon-in-blank-widget]) .mx-3, :where([data-timon-in-blank-widget]).mx-3 {\nmargin-left: 0.75rem;\nmargin-right: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .ml-auto, :where([data-timon-in-blank-widget]).ml-auto {\nmargin-left: auto\n}\n:where([data-timon-in-blank-widget]) .mt-2, :where([data-timon-in-blank-widget]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-blank-widget]) .flex, :where([data-timon-in-blank-widget]).flex {\ndisplay: flex\n}\n:where([data-timon-in-blank-widget]) .hidden, :where([data-timon-in-blank-widget]).hidden {\ndisplay: none\n}\n:where([data-timon-in-blank-widget]) .size-3, :where([data-timon-in-blank-widget]).size-3 {\nwidth: 0.75rem;\nheight: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .size-3\\.5, :where([data-timon-in-blank-widget]).size-3\\.5 {\nwidth: 0.875rem;\nheight: 0.875rem\n}\n:where([data-timon-in-blank-widget]) .h-7, :where([data-timon-in-blank-widget]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-blank-widget]) .h-8, :where([data-timon-in-blank-widget]).h-8 {\nheight: 2rem\n}\n:where([data-timon-in-blank-widget]) .h-full, :where([data-timon-in-blank-widget]).h-full {\nheight: 100%\n}\n:where([data-timon-in-blank-widget]) .min-h-0, :where([data-timon-in-blank-widget]).min-h-0 {\nmin-height: 0px\n}\n:where([data-timon-in-blank-widget]) .min-w-0, :where([data-timon-in-blank-widget]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-blank-widget]) .flex-1, :where([data-timon-in-blank-widget]).flex-1 {\nflex: 1 1 0%\n}\n:where([data-timon-in-blank-widget]) .shrink-0, :where([data-timon-in-blank-widget]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-blank-widget]) .grow, :where([data-timon-in-blank-widget]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-blank-widget]) .flex-col, :where([data-timon-in-blank-widget]).flex-col {\nflex-direction: column\n}\n:where([data-timon-in-blank-widget]) .flex-wrap, :where([data-timon-in-blank-widget]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-blank-widget]) .items-start, :where([data-timon-in-blank-widget]).items-start {\nalign-items: flex-start\n}\n:where([data-timon-in-blank-widget]) .items-center, :where([data-timon-in-blank-widget]).items-center {\nalign-items: center\n}\n:where([data-timon-in-blank-widget]) .gap-0\\.5, :where([data-timon-in-blank-widget]).gap-0\\.5 {\ngap: 0.125rem\n}\n:where([data-timon-in-blank-widget]) .gap-1, :where([data-timon-in-blank-widget]).gap-1 {\ngap: 0.25rem\n}\n:where([data-timon-in-blank-widget]) .gap-1\\.5, :where([data-timon-in-blank-widget]).gap-1\\.5 {\ngap: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .gap-2\\.5, :where([data-timon-in-blank-widget]).gap-2\\.5 {\ngap: 0.625rem\n}\n:where([data-timon-in-blank-widget]) .gap-3, :where([data-timon-in-blank-widget]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .self-start, :where([data-timon-in-blank-widget]).self-start {\nalign-self: flex-start\n}\n:where([data-timon-in-blank-widget]) .truncate, :where([data-timon-in-blank-widget]).truncate {\noverflow: hidden;\ntext-overflow: ellipsis;\nwhite-space: nowrap\n}\n:where([data-timon-in-blank-widget]) .rounded-lg, :where([data-timon-in-blank-widget]).rounded-lg {\nborder-radius: var(--radius)\n}\n:where([data-timon-in-blank-widget]) .bg-muted\\/50, :where([data-timon-in-blank-widget]).bg-muted\\/50 {\nbackground-color: hsl(var(--muted) / 0.5)\n}\n:where([data-timon-in-blank-widget]) .bg-muted\\/60, :where([data-timon-in-blank-widget]).bg-muted\\/60 {\nbackground-color: hsl(var(--muted) / 0.6)\n}\n:where([data-timon-in-blank-widget]) .p-0, :where([data-timon-in-blank-widget]).p-0 {\npadding: 0px\n}\n:where([data-timon-in-blank-widget]) .p-3, :where([data-timon-in-blank-widget]).p-3 {\npadding: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .px-2\\.5, :where([data-timon-in-blank-widget]).px-2\\.5 {\npadding-left: 0.625rem;\npadding-right: 0.625rem\n}\n:where([data-timon-in-blank-widget]) .px-3, :where([data-timon-in-blank-widget]).px-3 {\npadding-left: 0.75rem;\npadding-right: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .px-4, :where([data-timon-in-blank-widget]).px-4 {\npadding-left: 1rem;\npadding-right: 1rem\n}\n:where([data-timon-in-blank-widget]) .py-1, :where([data-timon-in-blank-widget]).py-1 {\npadding-top: 0.25rem;\npadding-bottom: 0.25rem\n}\n:where([data-timon-in-blank-widget]) .py-1\\.5, :where([data-timon-in-blank-widget]).py-1\\.5 {\npadding-top: 0.375rem;\npadding-bottom: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .pb-2, :where([data-timon-in-blank-widget]).pb-2 {\npadding-bottom: 0.5rem\n}\n:where([data-timon-in-blank-widget]) .pl-3, :where([data-timon-in-blank-widget]).pl-3 {\npadding-left: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .pr-1\\.5, :where([data-timon-in-blank-widget]).pr-1\\.5 {\npadding-right: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .pt-1\\.5, :where([data-timon-in-blank-widget]).pt-1\\.5 {\npadding-top: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .pt-2, :where([data-timon-in-blank-widget]).pt-2 {\npadding-top: 0.5rem\n}\n:where([data-timon-in-blank-widget]) .text-\\[11\\.5px\\], :where([data-timon-in-blank-widget]).text-\\[11\\.5px\\] {\nfont-size: 11.5px\n}\n:where([data-timon-in-blank-widget]) .text-\\[11px\\], :where([data-timon-in-blank-widget]).text-\\[11px\\] {\nfont-size: 11px\n}\n:where([data-timon-in-blank-widget]) .text-xs, :where([data-timon-in-blank-widget]).text-xs {\nfont-size: 0.75rem;\nline-height: 1rem\n}\n:where([data-timon-in-blank-widget]) .font-medium, :where([data-timon-in-blank-widget]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-blank-widget]) .tabular-nums, :where([data-timon-in-blank-widget]).tabular-nums {\n--tw-numeric-spacing: tabular-nums;\nfont-variant-numeric: var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)\n}\n:where([data-timon-in-blank-widget]) .leading-relaxed, :where([data-timon-in-blank-widget]).leading-relaxed {\nline-height: 1.625\n}\n:where([data-timon-in-blank-widget]) .leading-snug, :where([data-timon-in-blank-widget]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-blank-widget]) .text-destructive, :where([data-timon-in-blank-widget]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-blank-widget]) .text-foreground, :where([data-timon-in-blank-widget]).text-foreground {\ncolor: hsl(var(--foreground))\n}\n:where([data-timon-in-blank-widget]) .text-muted-foreground, :where([data-timon-in-blank-widget]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-blank-widget]) .text-warning, :where([data-timon-in-blank-widget]).text-warning {\ncolor: hsl(var(--warning))\n}\n:where([data-timon-in-blank-widget]) .filter, :where([data-timon-in-blank-widget]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-blank-widget]) .running, :where([data-timon-in-blank-widget]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-blank-widget]) .\\[overflow-wrap\\:anywhere\\], :where([data-timon-in-blank-widget]).\\[overflow-wrap\\:anywhere\\] {\noverflow-wrap: anywhere\n}\n:where([data-timon-in-blank-widget]) .hover\\:bg-destructive\\/10:hover, :where([data-timon-in-blank-widget]).hover\\:bg-destructive\\/10:hover {\nbackground-color: hsl(var(--destructive) / 0.1)\n}\n:where([data-timon-in-blank-widget]) .hover\\:text-destructive:hover, :where([data-timon-in-blank-widget]).hover\\:text-destructive:hover {\ncolor: hsl(var(--destructive))\n}\n@media (min-width: 768px) {\n:is([data-timon-in-blank-widget]) .md\\:text-xs, :is([data-timon-in-blank-widget]).md\\:text-xs {\nfont-size: 0.75rem;\nline-height: 1rem\n}\n}";
 
 // src/card.tsx
-import { createElement as createElement3, Fragment, useEffect, useId, useRef, useState } from "react";
+import { createElement as createElement3, Fragment, useEffect as useEffect2, useId, useRef, useState as useState2 } from "react";
 
 // ../../app/node_modules/lucide-react/dist/esm/createLucideIcon.js
 import { forwardRef as forwardRef2, createElement as createElement2 } from "react";
@@ -105,6 +105,208 @@ var Pencil = createLucideIcon("Pencil", [
 import { copyToClipboard, SandboxedDocument, useAgentLabels, WidgetButton } from "@timon/system";
 import { apiErrorMessage, Button, confirmAction, formatDateTime, formatRelativeTime, Input, Tile, useWidgetMenu } from "@timon/ui";
 
+// src/figures.ts
+import { useEffect, useState } from "react";
+
+// src/widgets.ts
+var RETRY_MS = 1e4;
+var ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+var api = null;
+var widgets = [];
+var latest = 0;
+var retry;
+var listeners = /* @__PURE__ */ new Set();
+var currentWidgets = () => widgets;
+function subscribeWidgets(listener) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+function publish(next) {
+  widgets = next;
+  for (const listener of [...listeners]) listener();
+}
+function readWidget(raw) {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { id, title, author, revision, updatedAt, sources } = raw;
+  if (typeof id !== "string" || !ID.test(id) || typeof title !== "string" || typeof revision !== "number") return null;
+  return {
+    id,
+    title,
+    author: typeof author === "string" ? author : null,
+    revision,
+    updatedAt: typeof updatedAt === "number" ? updatedAt : null,
+    sources: Array.isArray(sources) ? sources.filter((source) => typeof source === "string") : []
+  };
+}
+async function reloadWidgets() {
+  if (!api) return;
+  const read = ++latest;
+  clearTimeout(retry);
+  let status = 0;
+  let body = null;
+  try {
+    const response = await api("widgets", { cache: "no-store" });
+    status = response.status;
+    body = await response.json().catch(() => null);
+  } catch {
+  }
+  if (read !== latest) return;
+  const list = status === 200 ? body?.widgets : null;
+  if (Array.isArray(list)) {
+    publish(list.map(readWidget).filter((widget) => widget !== null));
+  } else if (status === 0 || status >= 500) {
+    retry = setTimeout(() => {
+      void reloadWidgets();
+    }, RETRY_MS);
+  }
+}
+function connectWidgets(call) {
+  api = call;
+  void reloadWidgets();
+  return () => {
+    if (api !== call) return;
+    api = null;
+    forgetWidgets();
+  };
+}
+function forgetWidgets() {
+  latest += 1;
+  clearTimeout(retry);
+  publish([]);
+}
+async function callApi(method, path2, body) {
+  if (!api) return { ok: false, status: 0, body: null };
+  try {
+    const response = await api(path2, {
+      method,
+      ...method === "GET" ? { cache: "no-store" } : {},
+      ...body === void 0 ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }
+    });
+    const answer = await response.json().catch(() => null);
+    return response.ok ? { ok: true, value: answer } : { ok: false, status: response.status, body: answer };
+  } catch {
+    return { ok: false, status: 0, body: null };
+  }
+}
+async function send(method, path2, body) {
+  const outcome = await callApi(method, path2, body);
+  return outcome.ok ? { ok: true, value: readWidget(outcome.value?.widget) } : outcome;
+}
+var path = (id) => `widgets/${encodeURIComponent(id)}`;
+function keep(outcome) {
+  if (!outcome.ok || !outcome.value) return;
+  const changed = outcome.value;
+  latest += 1;
+  publish(widgets.some(({ id }) => id === changed.id) ? widgets.map((widget) => widget.id === changed.id ? changed : widget) : [...widgets, changed]);
+}
+async function createWidget(title) {
+  const outcome = await send("POST", "widgets", { title });
+  keep(outcome);
+  return outcome;
+}
+async function renameWidget(id, title) {
+  const outcome = await send("PATCH", path(id), { title });
+  keep(outcome);
+  return outcome;
+}
+async function emptyWidget(id) {
+  const outcome = await send("POST", `${path(id)}/empty`, {});
+  keep(outcome);
+  return outcome;
+}
+async function deleteWidget(id, onGone) {
+  const outcome = await send("DELETE", path(id));
+  if (outcome.ok || outcome.status === 404) {
+    onGone?.();
+    latest += 1;
+    publish(widgets.filter((widget) => widget.id !== id));
+    return { ok: true, value: null };
+  }
+  return outcome;
+}
+
+// src/figures.ts
+var RETRY_SECONDS = 10;
+var VALUES_SECONDS = 60;
+var NOTHING = { figures: null, unreachable: false };
+var listeners2 = /* @__PURE__ */ new Set();
+function figuresMoved(payload) {
+  const moved = payload && typeof payload === "object" ? payload : {};
+  for (const listener of [...listeners2]) listener(moved);
+}
+function readAnswer(body) {
+  const { data, refreshSeconds } = body ?? {};
+  if (!data || typeof data.sources !== "object" || data.sources === null) return null;
+  const figures = { sources: data.sources, values: data.values ?? null, valuesAt: data.valuesAt ?? null };
+  const idle = figures.valuesAt === null ? null : VALUES_SECONDS;
+  return { figures, waitSeconds: typeof refreshSeconds === "number" ? Math.max(2, refreshSeconds) : idle };
+}
+function useOnScreen(ref) {
+  const [inView, setInView] = useState(typeof IntersectionObserver !== "function");
+  const [shown, setShown] = useState(() => !document.hidden);
+  useEffect(() => {
+    const onVisible = () => setShown(!document.hidden);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof IntersectionObserver !== "function") return;
+    const observer = new IntersectionObserver((entries) => setInView(entries.at(-1)?.isIntersecting ?? false));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return inView && shown;
+}
+function useFigures({ id, sources }, active) {
+  const [state, setState] = useState(NOTHING);
+  const bound = sources.join(" ");
+  useEffect(() => {
+    if (!active) return;
+    let stopped = false;
+    let running = false;
+    let again = false;
+    let timer;
+    const read = async () => {
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      clearTimeout(timer);
+      const outcome = await callApi("GET", `widgets/${encodeURIComponent(id)}/data`);
+      running = false;
+      if (stopped) return;
+      const answer = outcome.ok ? readAnswer(outcome.value) : null;
+      const refused = !outcome.ok && outcome.status >= 400 && outcome.status < 500 && outcome.status !== 429;
+      if (answer) setState({ figures: answer.figures, unreachable: false });
+      else if (!refused) setState((last) => ({ ...last, unreachable: true }));
+      if (again) {
+        again = false;
+        void read();
+        return;
+      }
+      const wait = answer ? answer.waitSeconds : refused ? null : RETRY_SECONDS;
+      if (wait !== null) timer = setTimeout(() => {
+        void read();
+      }, wait * 1e3);
+    };
+    const heard = ({ source, widget }) => {
+      if (widget === id || typeof source === "string" && bound.split(" ").includes(source)) void read();
+    };
+    listeners2.add(heard);
+    void read();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      listeners2.delete(heard);
+    };
+  }, [id, bound, active]);
+  return state;
+}
+
 // src/strings.ts
 import { createTranslator } from "@timon/ui";
 
@@ -126,10 +328,21 @@ var de_default = {
   },
   empty: {
     body: "Dieses Widget ist leer. Bitten Sie einen Ihrer Agenten, es zu füllen, zum Beispiel:",
-    example: "Fülle mein Widget „{title}“ mit einer Übersicht meiner Aufgaben für diese Woche.",
-    hint: "Der Agent schreibt die Seite einmal. Bitten Sie ihn erneut, wenn sie aktualisiert werden soll.",
+    example: "Fülle mein Widget „{title}“ mit Live-Zahlen zu meinen Aufgaben und meinem Token-Verbrauch.",
+    hint: "Live-Zahlen aktualisieren sich von selbst. Fragen Sie nur erneut, wenn sich die Seite ändern soll.",
     copy: "Anfrage kopieren",
     copied: "Kopiert"
+  },
+  live: {
+    on: "Live",
+    waiting: "Erste Werte werden geladen…",
+    dates: "Werte vom {read}. Seite geschrieben am {written}.",
+    failing: "„{source}“ antwortet nicht.",
+    off: "„{source}“ ist nicht verfügbar: Das Plugin ist ausgeschaltet oder wurde entfernt.",
+    denied: "Sie haben keinen Zugriff mehr auf „{source}“.",
+    unreachable: "Timon antwortet nicht. Diese Werte sind möglicherweise veraltet.",
+    last: "Letzter Wert: {age}.",
+    none: "Noch kein Wert."
   },
   edit: {
     open: "Widget bearbeiten",
@@ -171,10 +384,21 @@ var en_default = {
   },
   empty: {
     body: "This widget is empty. Ask any of your agents to fill it, for example:",
-    example: "Fill my “{title}” widget with a summary of my tasks for this week.",
-    hint: "The agent writes the page once. Ask again whenever you want it updated.",
+    example: "Fill my “{title}” widget with live figures on my tasks and token usage.",
+    hint: "Live figures update by themselves. Ask again only to change the page.",
     copy: "Copy this request",
     copied: "Copied"
+  },
+  live: {
+    on: "Live",
+    waiting: "Getting the first values…",
+    dates: "Values from {read}. Page written {written}.",
+    failing: "“{source}” isn't answering.",
+    off: "“{source}” isn't available: its plugin is off or was removed.",
+    denied: "You no longer have access to “{source}”.",
+    unreachable: "Timon isn't responding. These values may be out of date.",
+    last: "Last value: {age}.",
+    none: "No value yet."
   },
   edit: {
     open: "Edit this widget",
@@ -216,10 +440,21 @@ var es_default = {
   },
   empty: {
     body: "Este widget está vacío. Pide a cualquiera de tus agentes que lo rellene, por ejemplo:",
-    example: "Rellena mi widget «{title}» con un resumen de mis tareas de esta semana.",
-    hint: "El agente escribe la página una vez. Vuelve a pedírselo cuando quieras actualizarla.",
+    example: "Rellena mi widget «{title}» con cifras en directo de mis tareas y mi consumo de tokens.",
+    hint: "Las cifras en directo se actualizan solas. Vuelve a pedírselo solo para cambiar la página.",
     copy: "Copiar esta petición",
     copied: "Copiado"
+  },
+  live: {
+    on: "En directo",
+    waiting: "Obteniendo los primeros valores…",
+    dates: "Valores del {read}. Página escrita el {written}.",
+    failing: "«{source}» no responde.",
+    off: "«{source}» no está disponible: su plugin está desactivado o se ha eliminado.",
+    denied: "Ya no tienes acceso a «{source}».",
+    unreachable: "Timon no responde. Puede que estos valores no estén al día.",
+    last: "Último valor: {age}.",
+    none: "Todavía no hay ningún valor."
   },
   edit: {
     open: "Editar este widget",
@@ -261,10 +496,21 @@ var fr_default = {
   },
   empty: {
     body: "Ce widget est vide. Demandez à l'un de vos agents de le remplir, par exemple :",
-    example: "Remplis mon widget « {title} » avec un résumé de mes tâches de la semaine.",
-    hint: "L'agent écrit la page une fois. Redemandez-lui quand vous voulez la mettre à jour.",
+    example: "Remplis mon widget « {title} » avec les chiffres en direct de mes tâches et de mes tokens.",
+    hint: "Les chiffres en direct se mettent à jour tout seuls. Ne redemandez que pour changer la page.",
     copy: "Copier cette demande",
     copied: "Copié"
+  },
+  live: {
+    on: "En direct",
+    waiting: "Premières valeurs en cours…",
+    dates: "Valeurs du {read}. Page écrite le {written}.",
+    failing: "« {source} » ne répond pas.",
+    off: "« {source} » n'est pas disponible : son plugin est désactivé ou a été retiré.",
+    denied: "Vous n'avez plus accès à « {source} ».",
+    unreachable: "Timon ne répond pas. Ces valeurs ne sont peut-être plus à jour.",
+    last: "Dernière valeur : {age}.",
+    none: "Aucune valeur pour l'instant."
   },
   edit: {
     open: "Modifier ce widget",
@@ -306,10 +552,21 @@ var it_default = {
   },
   empty: {
     body: "Questo widget è vuoto. Chiedi a uno dei tuoi agenti di riempirlo, per esempio:",
-    example: "Riempi il mio widget «{title}» con un riepilogo delle mie attività di questa settimana.",
-    hint: "L'agente scrive la pagina una volta. Chiediglielo di nuovo quando vuoi aggiornarla.",
+    example: "Riempi il mio widget «{title}» con i dati in tempo reale delle mie attività e del consumo di token.",
+    hint: "I dati in tempo reale si aggiornano da soli. Chiedi di nuovo solo per cambiare la pagina.",
     copy: "Copia questa richiesta",
     copied: "Copiato"
+  },
+  live: {
+    on: "In tempo reale",
+    waiting: "Recupero dei primi valori…",
+    dates: "Valori del {read}. Pagina scritta il {written}.",
+    failing: "«{source}» non risponde.",
+    off: "«{source}» non è disponibile: il suo plugin è disattivato o è stato rimosso.",
+    denied: "Non hai più accesso a «{source}».",
+    unreachable: "Timon non risponde. Questi valori potrebbero non essere aggiornati.",
+    last: "Ultimo valore: {age}.",
+    none: "Ancora nessun valore."
   },
   edit: {
     open: "Modifica questo widget",
@@ -351,10 +608,21 @@ var ja_default = {
   },
   empty: {
     body: "このウィジェットは空です。エージェントに内容を頼んでください。例:",
-    example: "ウィジェット「{title}」に、今週のタスクのまとめを書いてください。",
-    hint: "エージェントがページを書くのは 1 回だけです。更新したいときは、もう一度頼んでください。",
+    example: "ウィジェット「{title}」に、タスクとトークン使用量のライブデータを表示してください。",
+    hint: "ライブデータは自動で更新されます。ページを変えたいときだけ、もう一度頼んでください。",
     copy: "この依頼文をコピー",
     copied: "コピーしました"
+  },
+  live: {
+    on: "ライブ",
+    waiting: "最初の値を取得中…",
+    dates: "値の取得: {read}。ページの作成: {written}。",
+    failing: "「{source}」が応答しません。",
+    off: "「{source}」は利用できません。プラグインがオフか、削除されています。",
+    denied: "「{source}」へのアクセス権がなくなりました。",
+    unreachable: "Timon が応答しません。値が古い可能性があります。",
+    last: "最後の値: {age}。",
+    none: "まだ値がありません。"
   },
   edit: {
     open: "このウィジェットを編集",
@@ -396,10 +664,21 @@ var ko_default = {
   },
   empty: {
     body: "이 위젯은 비어 있습니다. 에이전트에게 채워 달라고 요청하세요. 예:",
-    example: "내 위젯 “{title}”을(를) 이번 주 작업 요약으로 채워 줘.",
-    hint: "에이전트는 페이지를 한 번만 작성합니다. 업데이트하려면 다시 요청하세요.",
+    example: "내 위젯 “{title}”을(를) 내 작업과 토큰 사용량의 실시간 수치로 채워 줘.",
+    hint: "실시간 수치는 저절로 업데이트됩니다. 페이지를 바꾸고 싶을 때만 다시 요청하세요.",
     copy: "이 요청 복사",
     copied: "복사됨"
+  },
+  live: {
+    on: "실시간",
+    waiting: "첫 값을 가져오는 중…",
+    dates: "값: {read}. 페이지 작성: {written}.",
+    failing: "“{source}”이(가) 응답하지 않습니다.",
+    off: "“{source}”을(를) 사용할 수 없습니다. 플러그인이 꺼져 있거나 제거되었습니다.",
+    denied: "“{source}”에 더 이상 접근할 수 없습니다.",
+    unreachable: "Timon이 응답하지 않습니다. 값이 최신이 아닐 수 있습니다.",
+    last: "마지막 값: {age}.",
+    none: "아직 값이 없습니다."
   },
   edit: {
     open: "이 위젯 편집",
@@ -441,10 +720,21 @@ var nl_default = {
   },
   empty: {
     body: "Dit widget is leeg. Vraag een van je agents om het te vullen, bijvoorbeeld:",
-    example: "Vul mijn widget ‘{title}’ met een overzicht van mijn taken voor deze week.",
-    hint: "De agent schrijft de pagina één keer. Vraag het opnieuw wanneer je haar wilt bijwerken.",
+    example: "Vul mijn widget ‘{title}’ met live cijfers over mijn taken en tokenverbruik.",
+    hint: "Live cijfers werken zichzelf bij. Vraag het alleen opnieuw als je de pagina wilt veranderen.",
     copy: "Dit verzoek kopiëren",
     copied: "Gekopieerd"
+  },
+  live: {
+    on: "Live",
+    waiting: "Eerste waarden ophalen…",
+    dates: "Waarden van {read}. Pagina geschreven op {written}.",
+    failing: "‘{source}’ reageert niet.",
+    off: "‘{source}’ is niet beschikbaar: de plugin staat uit of is verwijderd.",
+    denied: "Je hebt geen toegang meer tot ‘{source}’.",
+    unreachable: "Timon reageert niet. Deze waarden zijn mogelijk verouderd.",
+    last: "Laatste waarde: {age}.",
+    none: "Nog geen waarde."
   },
   edit: {
     open: "Dit widget bewerken",
@@ -486,10 +776,21 @@ var pl_default = {
   },
   empty: {
     body: "Ten widżet jest pusty. Poproś dowolnego agenta, aby go wypełnił, na przykład:",
-    example: "Wypełnij mój widżet „{title}” podsumowaniem moich zadań na ten tydzień.",
-    hint: "Agent pisze stronę jeden raz. Poproś ponownie, gdy zechcesz ją zaktualizować.",
+    example: "Wypełnij mój widżet „{title}” danymi na żywo o moich zadaniach i zużyciu tokenów.",
+    hint: "Dane na żywo aktualizują się same. Poproś ponownie tylko wtedy, gdy chcesz zmienić stronę.",
     copy: "Kopiuj tę prośbę",
     copied: "Skopiowano"
+  },
+  live: {
+    on: "Na żywo",
+    waiting: "Pobieranie pierwszych wartości…",
+    dates: "Wartości z {read}. Strona napisana {written}.",
+    failing: "„{source}” nie odpowiada.",
+    off: "„{source}” jest niedostępne: wtyczka jest wyłączona lub została usunięta.",
+    denied: "Nie masz już dostępu do „{source}”.",
+    unreachable: "Timon nie odpowiada. Te wartości mogą być nieaktualne.",
+    last: "Ostatnia wartość: {age}.",
+    none: "Nie ma jeszcze wartości."
   },
   edit: {
     open: "Edytuj ten widżet",
@@ -531,10 +832,21 @@ var pt_BR_default = {
   },
   empty: {
     body: "Este widget está vazio. Peça a qualquer um dos seus agentes para preenchê-lo, por exemplo:",
-    example: "Preencha meu widget “{title}” com um resumo das minhas tarefas desta semana.",
-    hint: "O agente escreve a página uma vez. Peça de novo quando quiser atualizá-la.",
+    example: "Preencha meu widget “{title}” com números ao vivo das minhas tarefas e do consumo de tokens.",
+    hint: "Os números ao vivo se atualizam sozinhos. Peça de novo só para mudar a página.",
     copy: "Copiar este pedido",
     copied: "Copiado"
+  },
+  live: {
+    on: "Ao vivo",
+    waiting: "Buscando os primeiros valores…",
+    dates: "Valores de {read}. Página escrita em {written}.",
+    failing: "“{source}” não está respondendo.",
+    off: "“{source}” não está disponível: o plugin está desativado ou foi removido.",
+    denied: "Você não tem mais acesso a “{source}”.",
+    unreachable: "O Timon não está respondendo. Estes valores podem estar desatualizados.",
+    last: "Último valor: {age}.",
+    none: "Nenhum valor ainda."
   },
   edit: {
     open: "Editar este widget",
@@ -576,10 +888,21 @@ var zh_CN_default = {
   },
   empty: {
     body: "这个小组件还是空的。让任意一个智能体来填写，例如：",
-    example: "在我的小组件“{title}”里写一份本周任务摘要。",
-    hint: "智能体只写一次页面。需要更新时，再让它写一次。",
+    example: "在我的小组件“{title}”里显示我的任务和 Token 用量的实时数据。",
+    hint: "实时数据会自动更新。只有想改页面时才需要再次请求。",
     copy: "复制这条请求",
     copied: "已复制"
+  },
+  live: {
+    on: "实时",
+    waiting: "正在获取首批数据…",
+    dates: "数据时间：{read}。页面写于：{written}。",
+    failing: "“{source}”没有响应。",
+    off: "“{source}”不可用：其插件已关闭或已移除。",
+    denied: "你已无权访问“{source}”。",
+    unreachable: "Timon 没有响应。这些数据可能已过时。",
+    last: "最近一次数据：{age}。",
+    none: "暂无数据。"
   },
   edit: {
     open: "编辑这个小组件",
@@ -606,132 +929,19 @@ var zh_CN_default = {
 // src/strings.ts
 var t = createTranslator({ de: de_default, en: en_default, es: es_default, fr: fr_default, it: it_default, ja: ja_default, ko: ko_default, nl: nl_default, pl: pl_default, "pt-BR": pt_BR_default, "zh-CN": zh_CN_default });
 
-// src/widgets.ts
-var RETRY_MS = 1e4;
-var ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-var api = null;
-var widgets = [];
-var latest = 0;
-var retry;
-var listeners = /* @__PURE__ */ new Set();
-var currentWidgets = () => widgets;
-function subscribeWidgets(listener) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-function publish(next) {
-  widgets = next;
-  for (const listener of [...listeners]) listener();
-}
-function readWidget(raw) {
-  if (typeof raw !== "object" || raw === null) return null;
-  const { id, title, author, revision, updatedAt } = raw;
-  if (typeof id !== "string" || !ID.test(id) || typeof title !== "string" || typeof revision !== "number") return null;
-  return {
-    id,
-    title,
-    author: typeof author === "string" ? author : null,
-    revision,
-    updatedAt: typeof updatedAt === "number" ? updatedAt : null
-  };
-}
-async function reloadWidgets() {
-  if (!api) return;
-  const read = ++latest;
-  clearTimeout(retry);
-  let status = 0;
-  let body = null;
-  try {
-    const response = await api("widgets", { cache: "no-store" });
-    status = response.status;
-    body = await response.json().catch(() => null);
-  } catch {
-  }
-  if (read !== latest) return;
-  const list = status === 200 ? body?.widgets : null;
-  if (Array.isArray(list)) {
-    publish(list.map(readWidget).filter((widget) => widget !== null));
-  } else if (status === 0 || status >= 500) {
-    retry = setTimeout(() => {
-      void reloadWidgets();
-    }, RETRY_MS);
-  }
-}
-function connectWidgets(call) {
-  api = call;
-  void reloadWidgets();
-  return () => {
-    if (api !== call) return;
-    api = null;
-    forgetWidgets();
-  };
-}
-function forgetWidgets() {
-  latest += 1;
-  clearTimeout(retry);
-  publish([]);
-}
-async function send(method, path2, body) {
-  if (!api) return { ok: false, status: 0, body: null };
-  try {
-    const response = await api(path2, {
-      method,
-      ...body === void 0 ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }
-    });
-    const answer = await response.json().catch(() => null);
-    if (!response.ok) return { ok: false, status: response.status, body: answer };
-    return { ok: true, value: readWidget(answer?.widget) };
-  } catch {
-    return { ok: false, status: 0, body: null };
-  }
-}
-var path = (id) => `widgets/${encodeURIComponent(id)}`;
-function keep(outcome) {
-  if (!outcome.ok || !outcome.value) return;
-  const changed = outcome.value;
-  latest += 1;
-  publish(widgets.some(({ id }) => id === changed.id) ? widgets.map((widget) => widget.id === changed.id ? changed : widget) : [...widgets, changed]);
-}
-async function createWidget(title) {
-  const outcome = await send("POST", "widgets", { title });
-  keep(outcome);
-  return outcome;
-}
-async function renameWidget(id, title) {
-  const outcome = await send("PATCH", path(id), { title });
-  keep(outcome);
-  return outcome;
-}
-async function emptyWidget(id) {
-  const outcome = await send("POST", `${path(id)}/empty`, {});
-  keep(outcome);
-  return outcome;
-}
-async function deleteWidget(id, onGone) {
-  const outcome = await send("DELETE", path(id));
-  if (outcome.ok || outcome.status === 404) {
-    onGone?.();
-    latest += 1;
-    publish(widgets.filter((widget) => widget.id !== id));
-    return { ok: true, value: null };
-  }
-  return outcome;
-}
-
 // src/card.tsx
 var MAX_TITLE = 120;
 var AGE_MS = 6e4;
+var FOOT = "flex min-w-0 shrink-0 items-center gap-1.5 py-1 pl-3 pr-1.5";
 function failureText(outcome) {
   if (outcome.body?.error === "too_many_widgets") return t("error.tooMany");
   return outcome.status === 0 ? t("error.unreachable") : apiErrorMessage(outcome.body, { status: outcome.status });
 }
 function useGesture() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState2(false);
+  const [error, setError] = useState2(null);
   const mounted = useRef(true);
-  useEffect(() => {
+  useEffect2(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -770,7 +980,7 @@ function Failure({ children }) {
   return /* @__PURE__ */ createElement3("p", { role: "alert", className: "text-[11.5px] leading-snug text-destructive" }, children);
 }
 function NewWidgetCard({ handle, className, onReplace, widgetId: widgetId2 }) {
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState2("");
   const { busy, error, run } = useGesture();
   const create = async (event) => {
     event.preventDefault();
@@ -780,9 +990,9 @@ function NewWidgetCard({ handle, className, onReplace, widgetId: widgetId2 }) {
   return /* @__PURE__ */ createElement3(Tile, { title: t("new.title"), className, actions: handle }, /* @__PURE__ */ createElement3("form", { onSubmit: (event) => void create(event), className: "flex min-w-0 flex-col gap-3" }, /* @__PURE__ */ createElement3("p", { className: "text-xs leading-relaxed text-muted-foreground" }, t("new.body")), /* @__PURE__ */ createElement3(TitleField, { value: title, onChange: setTitle, disabled: busy }), error && /* @__PURE__ */ createElement3(Failure, null, error), /* @__PURE__ */ createElement3(Button, { type: "submit", size: "sm", disabled: busy, className: "self-start" }, t("new.create"))));
 }
 function EmptyState({ title }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState2(false);
   const request = t("empty.example", { title });
-  useEffect(() => {
+  useEffect2(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 2e3);
     return () => clearTimeout(timer);
@@ -799,7 +1009,7 @@ function EmptyState({ title }) {
   )), /* @__PURE__ */ createElement3("p", { className: "text-[11.5px] leading-relaxed text-muted-foreground" }, t("empty.hint")), /* @__PURE__ */ createElement3("span", { className: "sr-only", "aria-live": "polite" }, copied ? t("empty.copied") : ""));
 }
 function EditPanel({ widget, onClose, onGone }) {
-  const [title, setTitle] = useState(widget.title);
+  const [title, setTitle] = useState2(widget.title);
   const { busy, error, run } = useGesture();
   const save = async (event) => {
     event.preventDefault();
@@ -855,19 +1065,65 @@ function EditPanel({ widget, onClose, onGone }) {
     ))
   );
 }
-function Signature({ author, updatedAt }) {
-  const labelOf = useAgentLabels();
-  const [, tick] = useState(0);
-  useEffect(() => {
+function useAges() {
+  const [, tick] = useState2(0);
+  useEffect2(() => {
     const timer = setInterval(() => tick((count) => count + 1), AGE_MS);
     return () => clearInterval(timer);
   }, []);
-  return /* @__PURE__ */ createElement3("p", { className: "flex min-w-0 flex-1 items-center gap-1.5 text-[11px] text-muted-foreground" }, /* @__PURE__ */ createElement3("span", { className: "min-w-0 truncate", title: author }, labelOf(author)), updatedAt !== null && /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3("span", { "aria-hidden": true }, "·"), /* @__PURE__ */ createElement3("time", { className: "shrink-0 tabular-nums", dateTime: new Date(updatedAt).toISOString(), title: formatDateTime(updatedAt) }, formatRelativeTime(updatedAt))));
+}
+function Signature({ widget: { updatedAt, sources }, author, state: { figures, unreachable } }) {
+  const labelOf = useAgentLabels();
+  const readings = Object.values(figures?.sources ?? {});
+  const readAt = readings.reduce((last, { status, at: at2 }) => status === "live" && at2 !== null ? Math.max(last ?? 0, at2) : last, null);
+  const live = readAt !== null && !unreachable;
+  const waiting = sources.length > 0 && !unreachable && readings.every(({ status, at: at2 }) => status === "waiting" && at2 === null);
+  const at = sources.length > 0 ? readAt ?? updatedAt : figures?.valuesAt ?? updatedAt;
+  const exact = at === null ? "" : at === updatedAt || updatedAt === null ? formatDateTime(at) : t("live.dates", { read: formatDateTime(at), written: formatDateTime(updatedAt) });
+  return /* @__PURE__ */ createElement3("p", { className: "flex min-w-0 flex-1 items-center gap-1.5 text-[11px] text-muted-foreground" }, /* @__PURE__ */ createElement3("span", { className: "min-w-0 truncate", title: author }, labelOf(author)), waiting ? /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3("span", { "aria-hidden": true }, "·"), /* @__PURE__ */ createElement3("span", { className: "shrink-0" }, t("live.waiting"))) : at !== null && /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3("span", { "aria-hidden": true }, "·"), /* @__PURE__ */ createElement3("time", { className: "shrink-0 tabular-nums", dateTime: new Date(at).toISOString(), title: exact }, live ? t("live.on") : formatRelativeTime(at))));
+}
+function Trouble({ widget, state: { figures, unreachable } }) {
+  const age = (at) => at === null ? t("live.none") : t("live.last", { age: formatRelativeTime(at) });
+  const lines = unreachable ? widget.sources.length > 0 || figures?.values != null ? [{ key: "", text: t("live.unreachable") }] : [] : Object.entries(figures?.sources ?? {}).flatMap(([id, { status, title, at }]) => {
+    const source = title ?? id;
+    if (status === "denied") return [{ key: id, text: t("live.denied", { source }) }];
+    if (status === "off") return [{ key: id, text: `${t("live.off", { source })} ${age(at)}` }];
+    return status === "failing" ? [{ key: id, text: `${t("live.failing", { source })} ${age(at)}` }] : [];
+  });
+  if (!lines.length) return null;
+  return /* @__PURE__ */ createElement3("div", { role: "status", className: "flex min-w-0 shrink-0 flex-col gap-0.5 px-3 pt-1.5" }, lines.map(({ key, text }) => /* @__PURE__ */ createElement3("p", { key, className: "text-[11.5px] leading-snug text-warning [overflow-wrap:anywhere]" }, text)));
+}
+function FilledPage({ widget, author, fill, children, action }) {
+  const box = useRef(null);
+  const state = useFigures(widget, useOnScreen(box));
+  useAges();
+  return /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3("div", { ref: box, className: fill ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0" }, /* @__PURE__ */ createElement3(
+    SandboxedDocument,
+    {
+      id: widget.id,
+      title: widget.title,
+      src: `/api/ui/blank-widgets/${encodeURIComponent(widget.id)}/document?v=${widget.revision}`,
+      fill,
+      data: state.figures
+    }
+  )), children, /* @__PURE__ */ createElement3(Trouble, { widget, state }), /* @__PURE__ */ createElement3("div", { className: FOOT }, /* @__PURE__ */ createElement3(Signature, { widget, author, state }), action));
 }
 function BlankWidgetCard({ widget, handle, className, onReplace, templateId }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState2(false);
   const inMenu = useWidgetMenu([{ key: "edit", label: t("edit.open"), icon: /* @__PURE__ */ createElement3(Pencil, { "aria-hidden": true, className: "size-3" }), onSelect: () => setEditing(true) }]);
   const label = t("edit.open");
+  const panel = editing && /* @__PURE__ */ createElement3(EditPanel, { key: widget.id, widget, onClose: () => setEditing(false), onGone: () => onReplace?.(templateId) });
+  const action = !inMenu && /* @__PURE__ */ createElement3(
+    WidgetButton,
+    {
+      title: label,
+      "aria-label": label,
+      "aria-expanded": editing,
+      onClick: () => setEditing((open) => !open),
+      className: "ml-auto",
+      icon: /* @__PURE__ */ createElement3(Pencil, { "aria-hidden": true, className: "size-3.5" })
+    }
+  );
   return /* @__PURE__ */ createElement3(
     Tile,
     {
@@ -876,28 +1132,10 @@ function BlankWidgetCard({ widget, handle, className, onReplace, templateId }) {
       bodyClassName: "p-0",
       actions: handle
     },
-    widget.author !== null ? /* @__PURE__ */ createElement3(
-      SandboxedDocument,
-      {
-        key: `${widget.id}:${widget.revision}`,
-        id: widget.id,
-        title: widget.title,
-        src: `/api/ui/blank-widgets/${encodeURIComponent(widget.id)}/document?v=${widget.revision}`,
-        fill: className !== void 0
-      }
-    ) : /* @__PURE__ */ createElement3("div", { className: "shrink-0 grow px-4 pb-2 pt-2" }, /* @__PURE__ */ createElement3(EmptyState, { title: widget.title })),
-    editing && /* @__PURE__ */ createElement3(EditPanel, { key: widget.id, widget, onClose: () => setEditing(false), onGone: () => onReplace?.(templateId) }),
-    (widget.author !== null || !inMenu) && /* @__PURE__ */ createElement3("div", { className: "flex min-w-0 shrink-0 items-center gap-1.5 py-1 pl-3 pr-1.5" }, widget.author !== null && /* @__PURE__ */ createElement3(Signature, { author: widget.author, updatedAt: widget.updatedAt }), !inMenu && /* @__PURE__ */ createElement3(
-      WidgetButton,
-      {
-        title: label,
-        "aria-label": label,
-        "aria-expanded": editing,
-        onClick: () => setEditing((open) => !open),
-        className: "ml-auto",
-        icon: /* @__PURE__ */ createElement3(Pencil, { "aria-hidden": true, className: "size-3.5" })
-      }
-    ))
+    widget.author !== null ? (
+      // A phone stacks its cards at their natural height: no `h-full`, so the page says how tall it is.
+      /* @__PURE__ */ createElement3(FilledPage, { key: `${widget.id}:${widget.revision}`, widget, author: widget.author, fill: className !== void 0, action }, panel)
+    ) : /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3("div", { className: "shrink-0 grow px-4 pb-2 pt-2" }, /* @__PURE__ */ createElement3(EmptyState, { title: widget.title })), panel, action && /* @__PURE__ */ createElement3("div", { className: FOOT }, action))
   );
 }
 
@@ -957,6 +1195,7 @@ function apply(ctx) {
   ctx.effect(() => ctx.realtime.subscribe("changed", () => {
     void reloadWidgets();
   }));
+  ctx.effect(() => ctx.realtime.subscribe("data", figuresMoved));
   ctx.effect(() => {
     const onVisible = () => {
       if (!document.hidden) void reloadWidgets();

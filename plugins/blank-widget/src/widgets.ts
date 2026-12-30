@@ -13,6 +13,8 @@ export type BlankWidget = {
   revision: number;
   /** When the content was written, in milliseconds; `null` while it is blank. */
   updatedAt: number | null;
+  /** The live data sources its page reads, by id. */
+  sources: readonly string[];
 };
 
 /** `ctx.api`: a call to this package's own routes. */
@@ -46,7 +48,7 @@ function publish(next: readonly BlankWidget[]): void {
 /** One widget of an answer, or null: the id names a card and an address, so its shape is checked. */
 export function readWidget(raw: unknown): BlankWidget | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { id, title, author, revision, updatedAt } = raw as Record<string, unknown>;
+  const { id, title, author, revision, updatedAt, sources } = raw as Record<string, unknown>;
   if (typeof id !== 'string' || !ID.test(id) || typeof title !== 'string' || typeof revision !== 'number') return null;
   return {
     id,
@@ -54,6 +56,7 @@ export function readWidget(raw: unknown): BlankWidget | null {
     author: typeof author === 'string' ? author : null,
     revision,
     updatedAt: typeof updatedAt === 'number' ? updatedAt : null,
+    sources: Array.isArray(sources) ? sources.filter((source): source is string => typeof source === 'string') : [],
   };
 }
 
@@ -96,19 +99,25 @@ export function forgetWidgets(): void {
   publish([]);
 }
 
-async function send(method: string, path: string, body?: unknown): Promise<Outcome<BlankWidget | null>> {
+/** One call to the package's routes; `value` is the answer's body. */
+export async function callApi(method: string, path: string, body?: unknown): Promise<Outcome<unknown>> {
   if (!api) return { ok: false, status: 0, body: null };
   try {
     const response = await api(path, {
       method,
+      ...(method === 'GET' ? { cache: 'no-store' } : {}),
       ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     });
     const answer: unknown = await response.json().catch(() => null);
-    if (!response.ok) return { ok: false, status: response.status, body: answer };
-    return { ok: true, value: readWidget((answer as { widget?: unknown } | null)?.widget) };
+    return response.ok ? { ok: true, value: answer } : { ok: false, status: response.status, body: answer };
   } catch {
     return { ok: false, status: 0, body: null };
   }
+}
+
+async function send(method: string, path: string, body?: unknown): Promise<Outcome<BlankWidget | null>> {
+  const outcome = await callApi(method, path, body);
+  return outcome.ok ? { ok: true, value: readWidget((outcome.value as { widget?: unknown } | null)?.widget) } : outcome;
 }
 
 const path = (id: string): string => `widgets/${encodeURIComponent(id)}`;
