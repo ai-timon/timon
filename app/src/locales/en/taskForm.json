@@ -114,7 +114,7 @@
         "kept": "Branch {branch}, kept",
         "opensPr": "Branch {branch}, opens a pull request into {target}",
         "nameOf": "Name of the branch of {bloc}",
-        "prDecides": "Its “Open a pull request” step decides the end: only the branch can change.",
+        "prDecides": "Its “Pull request” step decides the end: only the branch can change.",
         "applies": "Applies to every bloc of this pipeline in this series.",
         "shared": "Shared with the bloc “{bloc}”: same pipeline, same branch."
       },
@@ -161,12 +161,12 @@
           "target": "Each finished task lands in {target}; no shared branch.",
           "merge": "The tasks gather on one branch; a last task merges it into {target}.",
           "mergePr": "The tasks gather on one branch; a last task opens its pull request into {target}.",
-          "mergeStep": "The tasks gather on one branch; the pipeline's “Open a pull request” step opens its pull request.",
+          "mergeStep": "The tasks gather on one branch; the pipeline's “Pull request” step opens its pull request.",
           "keep": "The tasks gather on one branch; nothing is merged until you land it from the Jobs widget."
         },
         "unavailable": {
           "target": "Not for this pipeline: it works on a branch. Change that in the pipeline itself.",
-          "keep": "Not for this pipeline: its “Open a pull request” step ends it."
+          "keep": "Not for this pipeline: its “Pull request” step ends it."
         },
         "none": "None: this pipeline does not touch the repository",
         "changed": "Changed for this series only; the pipeline is not changed.",

@@ -436,19 +436,21 @@ export function stagedCatalogChildren(preview: PluginPreview): Array<{ id: strin
 }
 
 /**
- * What no person reviewed in this install: whether the plugin or a child its
- * bundle brings from the catalog is `community`, and the sensitive permissions
- * those ask for, each once. The daemon refuses the latter without
- * `acknowledgeUnreviewed`; `official` and `verified` never count.
+ * What no person reviewed in this install or update: whether the plugin or a
+ * child its bundle brings from the catalog is `community`, and the sensitive
+ * permissions those ask for, each once. The daemon refuses the latter without
+ * `acknowledgeUnreviewed`; `official` and `verified` never count. An update
+ * carries no `catalog`: its trust level is in `standing`.
  */
 export function unreviewedCatalogRisk(preview: PluginPreview): { unreviewed: boolean; rootUnreviewed: boolean; sensitive: string[] } {
+  const root = preview.catalog ?? preview.standing;
   const facts = [
-    ...(preview.catalog ? [preview.catalog] : []),
+    ...(root ? [root] : []),
     ...stagedCatalogChildren(preview).map((child) => child.catalog),
   ].filter((catalog) => catalog.trust === 'community');
   return {
     unreviewed: facts.length > 0,
-    rootUnreviewed: preview.catalog?.trust === 'community',
+    rootUnreviewed: root?.trust === 'community',
     sensitive: [...new Set(facts.flatMap((catalog) => catalog.sensitive))],
   };
 }

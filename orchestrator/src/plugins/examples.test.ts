@@ -223,12 +223,15 @@ test('plugin-quota-monitor: the whole product fits in the SDK', { concurrency: f
   });
 });
 
-test('plugin-hello: an `apiVersion 1` manifest still loads', async () => {
-  // The additive policy (sdk.1) in one test: the daemon implements contract
-  // 2, this template asks for 1, it runs.
+test('plugin-hello: the host route answers and the menu entry has its page', async () => {
   await withExample('plugin-hello', '@timon-ai/plugin-hello', async (url) => {
     const body = await (await fetch(url('/api/plugins/plugin-hello/hello'))).json() as { greeting: string };
-    assert.equal(body.greeting, 'Bonjour depuis un plugin');
+    assert.equal(body.greeting, 'Hello from a plugin');
+    const gallery = await (await fetch(url('/api/plugins/plugin-hello'))).json() as {
+      kind: string[]; client: { slots: string[] } | null;
+    };
+    assert.deepEqual(gallery.kind, ['page', 'widget']);
+    assert.deepEqual(gallery.client?.slots, ['nav.item', 'page', 'cockpit.widget']);
   });
 });
 

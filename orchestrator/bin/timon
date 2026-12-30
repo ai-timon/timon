@@ -1445,7 +1445,9 @@ Plugin catalog (through the daemon; installs and updates need this machine's ter
                                              an unreviewed plugin's sensitive permissions need
                                              --accept-unreviewed with --yes
   timon plugin outdated [--json]             updates offered for the plugins installed from the catalog
-  timon plugin update <id> | --all [--yes]   updates; a version that asks for more is always asked
+  timon plugin update <id> | --all [--yes] [--accept-unreviewed]
+                                             updates; a version that asks for more is always asked,
+                                             unreviewed sensitive permissions as at install
   timon plugin rollback <id> [--yes]         puts back the version the last update replaced
 
 Web app served by the daemon (NEVER an orchestrator restart):
