@@ -3,20 +3,15 @@
 /**
  * Where the canvas's workspace selector is painted: a box at the bottom of
  * the canvas, in the middle, between the canvas's style buttons and the
- * page's buttons, clear of the widget rails. The canvas owns the place; what fills
+ * page's buttons. The canvas owns the place; what fills
  * it is the occupant of `agents.workspace.selector`, the product's wheel of
  * cards by default.
  */
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { useWidgetHost } from '@/components/widget-host/widget-host';
 import { AGENTS_WORKSPACE_SELECTOR_SLOT, AgentsWorkspaceSelectorContext, type AgentsWorkspaceSelector } from '@/lib/agents-workspace-selector';
 import { SlotSingle } from '@/lib/plugin-host/render';
 import { dockPlacement, type DockPlacement } from '@/lib/workspace-dock';
 import { useNoticesAbove } from './agents-view-selector';
-import { AGENTS_LEFT_ZONE, AGENTS_RIGHT_ZONE } from './agents-widget-rails';
-
-/** A rail's box is this wide at most; wider, it is the disclosure that covers a narrow page. */
-const RAIL_MAX_WIDTH = 320;
 /** The notice cards are this wide from the menu: a selector that starts further right is not under them. */
 const NOTICES_WIDTH = 400;
 const same = (a: DockPlacement | null, b: DockPlacement) =>
@@ -26,18 +21,11 @@ export function WorkspaceDock({ selector }: { selector: AgentsWorkspaceSelector 
   const probe = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<DockPlacement | null>(null);
-  const { widgetsOf, editing } = useWidgetHost();
-  const leftRail = editing || widgetsOf(AGENTS_LEFT_ZONE).length > 0;
-  const rightRail = editing || widgetsOf(AGENTS_RIGHT_ZONE).length > 0;
 
   useLayoutEffect(() => {
     const el = probe.current;
     if (!el) return;
     const scope: ParentNode = el.closest('[data-agents-page]') ?? document;
-    const railBox = (zone: string, held: boolean) => {
-      const rect = held ? document.getElementById(`rail-${zone}`)?.getBoundingClientRect() : null;
-      return rect && rect.width > 0 && rect.width <= RAIL_MAX_WIDTH ? rect : null;
-    };
     const watched = new Set<Element>();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => measure());
     const watch = (target: Element | null) => {
@@ -59,8 +47,8 @@ export function WorkspaceDock({ selector }: { selector: AgentsWorkspaceSelector 
         navEnd: Number.parseFloat(window.getComputedStyle(el!).getPropertyValue('--timon-nav-w')) || 0,
         corner: cornerBox && cornerBox.width > 0 ? { right: cornerBox.right - box.left, rise: box.bottom - cornerBox.top } : null,
         actionsStart: actionsBox && actionsBox.width > 0 ? actionsBox.left - box.left : null,
-        railEnd: (() => { const rail = railBox(AGENTS_LEFT_ZONE, leftRail); return rail ? rail.right - box.left : null; })(),
-        railStart: (() => { const rail = railBox(AGENTS_RIGHT_ZONE, rightRail); return rail ? rail.left - box.left : null; })(),
+        railEnd: null,
+        railStart: null,
       };
       const next = dockPlacement(around);
       setPlace((previous) => (same(previous, next) ? previous : next));
@@ -76,7 +64,7 @@ export function WorkspaceDock({ selector }: { selector: AgentsWorkspaceSelector 
       mutations?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [leftRail, rightRail]);
+  }, []);
 
   useNoticesAbove(dock, place !== null, 'workspaces', NOTICES_WIDTH, place);
 

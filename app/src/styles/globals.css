@@ -1384,20 +1384,23 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
   background: color-mix(in srgb, var(--bubble-user) calc(var(--timon-glass-bubble-alpha, 0.55) * 100%), transparent);
 }
 
-/* Tabs are a segmented control (shadcn "tabs"): a muted pill holding the
- * titles, the active one raised on the background colour, sitting inside the
- * card at its top. */
-/* Scrolling stays (wheel, touch, keyboard); only the bar goes — a native
- * scrollbar inside the pill would cut it in two. */
-.widget-tablist { scrollbar-width: none; }
-.widget-tablist::-webkit-scrollbar { display: none; }
-/* The page of a column on a phone (chat-rails.tsx): its tabs keep their whole
- * title and the strip slides, without handing the rest of the move over. */
-.chat-widget-page .widget-tablist { overscroll-behavior-x: contain; }
-.chat-widget-page .widget-tab { flex-shrink: 0; }
-/* Set by `fitTabs` when a title would be cut at the roomy size. */
-.widget-tablist[data-tight] > [role="tab"] { gap: 2px; padding-inline: 2px; font-size: 10.5px; min-width: 34px; }
-.widget-tablist[data-tight] [data-tab-picto] { display: none; }
+/* The thumb alone changes on hover, so the pills keep their height and position. */
+.tile-tab-strip {
+  --tab-fade-left: black;
+  --tab-fade-right: black;
+  background: var(--kit-surface-sunken);
+  border-radius: var(--kit-radius-control);
+  overscroll-behavior-x: contain;
+  scrollbar-color: transparent transparent;
+  mask-image: linear-gradient(to right, var(--tab-fade-left), black 16px, black calc(100% - 16px), var(--tab-fade-right));
+}
+.tile-tab-strip[data-hidden-left] { --tab-fade-left: transparent; }
+.tile-tab-strip[data-hidden-right] { --tab-fade-right: transparent; }
+.tile-tab-strip:is([data-hidden-left], [data-hidden-right]):hover { scrollbar-color: var(--timon-scrollbar-thumb) transparent; }
+.tile-tab-strip::-webkit-scrollbar-thumb { background-color: transparent; }
+.tile-tab-strip:is([data-hidden-left], [data-hidden-right]):hover::-webkit-scrollbar-thumb { background-color: var(--timon-scrollbar-thumb); }
+.tile-tab:not([data-selected], :hover, :focus-within) > [data-tile-tab-close] { opacity: 0; }
+.tile-tab:not([data-selected], :hover, :focus-within) > [data-tile-tab-close]:not(:focus) { pointer-events: none; }
 /* A title bar is a handle, not text to select: no I-beam over the
  * title, and a press there never starts a selection. Fields
  * placed in a header keep their own cursor. */
@@ -1442,8 +1445,6 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
 /* The widget's own buttons come out under the card's header, or the tab strip. */
 .widget-framed[data-header-hidden][data-header-hidden] > .widget-content > section > header,
 .widget-framed[data-header-hidden][data-header-hidden] > .widget-content > [data-timon-plugin] > section > header { top: 2rem; border-radius: 0; }
-.widget-stack[data-header-hidden][data-header-hidden] > .widget-content > section > header,
-.widget-stack[data-header-hidden][data-header-hidden] > .widget-content > [data-timon-plugin] > section > header { top: 2.5rem; }
 .widget-frame[data-header-hidden][data-header-hidden]:is(
   [data-header-shown],
   :has(> .widget-header :is(:focus-visible, [aria-haspopup][aria-expanded="true"])),

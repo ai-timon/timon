@@ -33,12 +33,13 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { AppWindow, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Plus, X } from 'lucide-react';
+import { AppWindow, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Move, Plus, X } from 'lucide-react';
 import { Picto } from '@/components/picto';
 import { ChatTabIcon } from '@/plugins-client/missions/chat-tab-icon';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { t } from '@/lib/i18n';
+import { migrateSideColumnIslands } from '@/lib/chat-column-migration';
 import { accessOfIsland, accessOfRoute, computerAccess } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
@@ -110,7 +111,8 @@ import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle 
 import { mayCloseTabs } from '@/lib/island-close';
 import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-poll';
 import { BESIDE_SETTINGS, cutoutOf, publishCutouts } from '@/lib/settings-cutout';
-import { columnOfZone, isColumnWidget } from '@/components/widget-host/column-widget';
+import { columnOfZone, columnZoneOf, isColumnWidget } from '@/components/widget-host/column-widget';
+import { ColumnIslandZones } from '@/components/widget-host/column-widget-card';
 import { ColumnAddButton, columnBarClasses, columnFocus, columnHover, useColumnBarHost, useColumnBarShown } from '@/components/widget-host/column-bar';
 import { COLUMN_STRIP_PX, holdColumnStrip } from '@/components/widget-host/column-strip';
 import { aimAtColumns, aimAtColumnWidget } from './column-drop';
@@ -160,18 +162,12 @@ import {
   tabForKey,
   type MoveTarget,
 } from '@/lib/island-keyboard';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuPointerTrigger,
-  DropdownMenuTrigger,
-  POINTER_MENU_PLACE,
-} from '@/components/ui/dropdown-menu';
 import { GlassClear, IslandGlassScopeProvider, useGlassScope } from '@/components/glass-scope';
 import { type GlassScope } from '@/lib/glass-scope';
 import { TileProblemMark } from '@/components/tile-header/tile-about';
 import { TILE_HEADER_PX, TileHandle, TileHeader, TileTitle } from '@/components/tile-header/tile-header';
-import { TILE_BUTTON, TileMenuItems, useTileMenu } from '@/components/tile-header/tile-menu';
+import { TILE_BUTTON, TileMenuItems, TilePointerMenu, useTileMenu } from '@/components/tile-header/tile-menu';
+import { TileTab, TileTabStrip } from '@/components/tile-header/tile-tabs';
 import { useIslandAbout } from '@/components/widget-host/widget-about';
 import { useOptionalWidgetHost } from '@/components/widget-host/widget-host';
 import { shownLook, useTabLooks } from './tab-look';
@@ -414,6 +410,10 @@ export type IslandWorkspaceViewProps = {
    * chat's widget zones like a chat island does (Q10).
    */
   routeExclusive?: string;
+  /** The chat's phone pages are the tabs of its workspace. */
+  swipeTabs?: boolean;
+  /** While focusing on the conversation, other islands stay reachable as tabs. */
+  focusChat?: boolean;
   /** The view this tree is stored under: a recall aimed at it releases the tabs it replaces. */
   viewKey?: string | null;
   /**
@@ -436,6 +436,8 @@ export function IslandWorkspaceView({
   splitClassName = 'relative min-h-0 min-w-0 flex-1',
   announce = false,
   routeExclusive,
+  swipeTabs = false,
+  focusChat = false,
   viewKey = null,
   board = null,
 }: IslandWorkspaceViewProps): ReactElement {
@@ -471,6 +473,8 @@ export function IslandWorkspaceView({
   const box = useBoxSize(container, painted);
   const [titles, setTitles] = useState<Record<TabId, string>>({});
   const [announcement, setAnnouncement] = useState('');
+  const [chatPick, setChatPick] = useState<{ viewKey: string | null; tabId: TabId } | null>(null);
+  const chatPicker = useRef(false);
 
   // Every op is a function of the tree it is handed, never of the tree on
   // screen: it runs again, with the same ids, when its write is refused
@@ -492,6 +496,11 @@ export function IslandWorkspaceView({
     }
     return result;
   }, [onTree]);
+  const selectTab = useCallback((tabId: TabId) => {
+    // Looking at a phone page should preserve the desktop's active tabs and folds.
+    if (chatPicker.current) setChatPick({ viewKey, tabId });
+    else apply((tree) => activateTab(tree, tabId));
+  }, [apply, viewKey]);
 
   // Stable per tab: a content that puts `setTitle` in an effect's dependencies
   // must not re-run it on every render of the workspace (a gutter drag is
@@ -544,14 +553,26 @@ export function IslandWorkspaceView({
     isBoard || columnsHome || narrow || !roomForColumns ? null : held.read(box.gap)
   ), [isBoard, columnsHome, narrow, roomForColumns, held.read, box.gap]);
   const heldHost = held.host;
+  const widgetHost = useOptionalWidgetHost();
+  const widgetOf = widgetHost?.widget;
+  const columnsOf = widgetHost?.columnsOf;
+  const widgetsOf = widgetHost?.widgetsOf;
 
   const titleOf = useCallback((tab: IslandTab): string => {
     if (tab.content.type === HOST_ROUTE) return routeTitle || t('islands.page');
-    const card = cockpit?.titleOf(widgetOfTab(tab) ?? '');
+    const widget = widgetOfTab(tab);
+    if (widget && isColumnWidget(widget)) {
+      const columns = columnsOf?.(widget);
+      const name = columns?.columns.find((column) => column.id === columns.front)?.name;
+      const children = columns && widgetsOf?.(columnZoneOf(widget, columns.front));
+      return name || children?.slice(0, 3).map(({ id }) => widgetOf?.(id)?.title).filter(Boolean).join(' · ')
+        || widgetOf?.(widget)?.title || t('widgetCatalog.column.title');
+    }
+    const card = widget && (cockpit?.titleOf(widget) ?? widgetOf?.(widget)?.title);
     const column = columnOf(tab);
     const label = column === null ? undefined : heldHost.current?.columns.find((c) => c.zone === column)?.label;
     return titles[tab.id] ?? card ?? label ?? (waiting ? '' : types.get(tab.content.type)?.options.title ?? pluginOfType(tab.content.type));
-  }, [routeTitle, titles, types, waiting, cockpit, heldHost]);
+  }, [routeTitle, titles, types, waiting, cockpit, heldHost, widgetOf, columnsOf, widgetsOf]);
 
   /** Closes a tab and says so (§11): otherwise it vanishes from under a screen reader. */
   const close = useCallback((tabId: TabId): IslandResult => {
@@ -680,8 +701,10 @@ export function IslandWorkspaceView({
       title: type.options.title,
       target: where,
     }));
-    return openedTab(result.tree, clean, options.existing);
-  }, [resolve, types, narrow, apply, titleOf]);
+    const opened = openedTab(result.tree, clean, options.existing);
+    if (opened && chatPicker.current) selectTab(opened);
+    return opened;
+  }, [resolve, types, narrow, apply, titleOf, selectTab]);
 
   const openRef = useRef(open);
   openRef.current = open;
@@ -691,7 +714,7 @@ export function IslandWorkspaceView({
     open: (content, edge, pinned) => openRef.current(content, edge, pinned) !== null,
     openTab: (content, edge, pinned) => openRef.current(content, edge, pinned),
     setParams: (tabId, params) => setParamsRef.current(tabId, params) === null,
-    activate: (tabId) => { apply((tr) => activateTab(tr, tabId)); },
+    activate: selectTab,
     close: (tabId) => { closeRef.current(tabId); },
     openGrid: (grid, cells) => {
       const clean = cells.map((cell) => cell ? resolve(cell)?.content ?? null : null);
@@ -716,7 +739,7 @@ export function IslandWorkspaceView({
       };
     },
     owns: (key) => !!viewKeyRef.current && key === viewKeyRef.current,
-  }), [apply, resolve, mayClose]);
+  }), [apply, resolve, mayClose, selectTab]);
 
   useEffect(() => {
     if (!announce) return;
@@ -725,7 +748,15 @@ export function IslandWorkspaceView({
 
   const leaves = useMemo(() => allLeaves(tree), [tree]);
   // An empty place is no tab to pick, to swipe to or to tell the app about.
-  const allTabs = useMemo(() => leaves.filter((leaf) => !isSlotLeaf(leaf)).flatMap((leaf) => leaf.tabs), [leaves]);
+  const allTabs = useMemo(() => {
+    if (!swipeTabs) return leaves.filter((leaf) => !isSlotLeaf(leaf)).flatMap((leaf) => leaf.tabs);
+    const parked = new Map(leaves.flatMap((leaf) => leaf.heldFor?.folded ? [[leaf.heldFor.island, leaf.id]] : []));
+    return leaves.flatMap((leaf) => {
+      if (leaf.heldFor?.folded) return leaves.find(({ id }) => id === leaf.heldFor!.island)?.tabs ?? [];
+      return isSlotLeaf(leaf) || parked.has(leaf.id) ? [] : leaf.tabs;
+    });
+  }, [leaves, swipeTabs]);
+  const columnWidgets = new Set(allTabs.map(widgetOfTab).filter((id): id is string => id !== null && isColumnWidget(id)));
   useEffect(() => {
     if (announce) publishIslandTabs(handle, allTabs, narrow);
   }, [announce, handle, allTabs, narrow]);
@@ -734,7 +765,11 @@ export function IslandWorkspaceView({
   const folded = useMemo(() => new Set((tree.floats ?? []).filter((f) => f.minimized === true).map((f) => f.leaf.id)), [tree.floats]);
   // Not measured yet (first paint of a stored split): not "too small" either,
   // or every load would flash the stacked picker before the islands.
-  const stacked = painted && (narrow || (box.measured && !fitsMinimums(tree, box, box.gap, minOf)));
+  const stacked = painted && (focusChat || narrow || (box.measured && !fitsMinimums(tree, box, box.gap, minOf)));
+  chatPicker.current = swipeTabs && stacked;
+  useEffect(() => {
+    if (!stacked) setChatPick(null);
+  }, [stacked]);
   // Too small with the moved columns: they go back to their page before
   // anything is folded into tabs. Tried again once the window grows, or the
   // arrangement changes.
@@ -775,28 +810,33 @@ export function IslandWorkspaceView({
     return () => publishCutouts(by, []);
   }, []);
   const underPopups = useMemo(() => layout ? islandsUnderPopups(layout.islands, floatZ) : NONE_UNDER_POPUPS, [layout, floatZ]);
-  const focusLeafOf = shownLeaves.find((leaf) => leaf.id === tree.focus)
+  const selectedChatTab = chatPicker.current && (
+    (chatPick?.viewKey === viewKey && allTabs.find(({ id }) => id === chatPick?.tabId))
+    || allTabs.find((tab) => tab.content.type === HOST_ROUTE)
+  );
+  const focusLeafOf = (selectedChatTab ? leafOfTab(tree, selectedChatTab.id) : null)
+    ?? shownLeaves.find((leaf) => leaf.id === tree.focus)
     ?? shownLeaves.find((leaf) => !isSlotLeaf(leaf))
     ?? leaves.find((leaf) => !isSlotLeaf(leaf))
     ?? shownLeaves[0]!;
   // The cards of a board hide theirs on a phone too; a page keeps there the buttons it always had.
   const reveal = useIslandReveal(container, painted && !tabsInSheet && (isBoard || !narrow), (el) => (stacked ? STACK_REVEAL : islandOfElement(treeRef.current, el, container.current)));
-  const shownInStack = focusLeafOf.active;
+  const shownInStack = selectedChatTab ? selectedChatTab.id : focusLeafOf.active;
   const stackedTab = allTabs.find((tab) => tab.id === shownInStack);
   // The cards of a board on a phone: a swipe turns to the neighbour, in the
   // order of the tabs. Past the last one comes the first, so that a swipe
   // either way always shows another card.
   const phone = useMobile();
   const shownAt = allTabs.findIndex((tab) => tab.id === shownInStack);
-  const swipes = board !== null && phone && stacked && shownAt >= 0 && allTabs.length > 1;
+  const swipes = (board !== null || swipeTabs) && phone && stacked && shownAt >= 0 && allTabs.length > 1;
   useTabSwipe(container, {
     enabled: swipes,
     shown: shownInStack,
     onTurn: (step) => {
-      const position = (shownAt + step + allTabs.length) % allTabs.length;
+      const position = swipeTabs ? shownAt + step : (shownAt + step + allTabs.length) % allTabs.length;
       const next = allTabs[position];
       if (!next) return;
-      apply((tr) => activateTab(tr, next.id));
+      selectTab(next.id);
       setAnnouncement(t('islands.announce.shown', { title: titleOf(next), position: position + 1, count: allTabs.length }));
     },
   });
@@ -951,7 +991,6 @@ export function IslandWorkspaceView({
     // Aimed at only by what the column takes (`columnsTaking`).
     target.kind === 'column' ? null : planDropWithColumns(treeRef.current, source, target, pageFor(source, joining), resolve).refused
   ), [pageFor, resolve]);
-  const widgetHost = useOptionalWidgetHost();
   /** The page's columns that take what a gesture carries; `null` when it does not carry widgets. */
   const columnsTaking = (source: IslandDragSource): PageColumns | null => {
     const page = pageColumns();
@@ -1119,9 +1158,9 @@ export function IslandWorkspaceView({
     void requestClose([tabId], { after: () => { if (leafId) focusActiveOf(treeRef.current, leafId); } });
   }, [requestClose, focusActiveOf]);
   const activateFromKeyboard = useCallback((tabId: TabId) => {
-    apply((tr) => activateTab(tr, tabId));
+    selectTab(tabId);
     setFocusRequest({ tabId });
-  }, [apply]);
+  }, [selectTab]);
 
   // F6 / Shift+F6: the focus goes to the next island's tab bar. Only while
   // islands are laid out; a key already handled (a terminal's) is left alone.
@@ -1475,7 +1514,7 @@ export function IslandWorkspaceView({
         shown={shownInStack}
         titleOf={titleOf}
         detachOf={(tab) => (tab.content.type === HOST_ROUTE ? undefined : types.get(tab.content.type)?.options.detach)}
-        onActivate={(tabId) => { apply((tr) => activateTab(tr, tabId)); setPhonePanel(null); }}
+        onActivate={(tabId) => { selectTab(tabId); setPhonePanel(null); }}
         onClose={userClose}
         onKeyActivate={activateFromKeyboard}
         onKeyClose={closeFromKeyboard}
@@ -1496,7 +1535,7 @@ export function IslandWorkspaceView({
     ));
     // One frame, tabs and content: the dashes are over the whole of it.
     if (columnKeyOf(stackedTab ?? undefined) !== null) {
-      chassis.unshift(<ColumnStripPlace key="stack:strip" leaf={focusLeafOf} popup={false} />);
+      chassis.unshift(<ColumnStripPlace key="stack:strip" leaf={{ ...focusLeafOf, active: shownInStack }} popup={false} />);
     }
   }
 
@@ -1583,7 +1622,7 @@ export function IslandWorkspaceView({
             <IslandPaintedContext.Provider value={painted}>
               <IslandRouteSizeContext.Provider value={routeSize}>
               <IslandRoutePrimaryContext.Provider value={!painted || isPrimary(tab, routeExclusive)}>
-                <IslandRouteFocusedContext.Provider value={!painted || leaf.id === tree.focus}>
+                <IslandRouteFocusedContext.Provider value={!painted || leaf.id === (stacked ? focusLeafOf.id : tree.focus)}>
                 <IslandRouteVisibleContext.Provider value={visible}>
                   <IslandRouteTabContext.Provider value={routeTab}>{route}</IslandRouteTabContext.Provider>
                 </IslandRouteVisibleContext.Provider>
@@ -1599,7 +1638,7 @@ export function IslandWorkspaceView({
                 tab={tab}
                 type={type}
                 waiting={waiting}
-                focused={leaf.id === tree.focus}
+                focused={leaf.id === (stacked ? focusLeafOf.id : tree.focus)}
                 active={visible}
                 primary={isPrimary(tab, type?.options.exclusive)}
                 actions={actionsOf(tab.id)}
@@ -1751,7 +1790,10 @@ export function IslandWorkspaceView({
         />
       )}
       {/* A board's cards are tiles already: only those of a "Column" on it are lent. */}
-      <LentWidgets ids={isBoard ? lentCards(tree).filter((id) => columnOfZone(widgetHost?.placement(id)?.rail ?? '') !== null) : lentCards(tree)} />
+      <LentWidgets ids={isBoard ? lentCards(tree).filter((id) => columnOfZone(widgetHost?.placement(id)?.rail ?? '') !== null) : [
+        ...lentCards(tree), ...columnWidgets,
+      ]} />
+      {widgetHost && [...columnWidgets].map((id) => <ColumnIslandZones key={id} id={id} />)}
       {/* Where the columns cannot be tiles, a widget would go straight back to its column. */}
       {(board ? board.settled && announce : canDrop && roomForColumns && !columnsHome) && (
         <IslandWidgetDrop
@@ -1855,7 +1897,7 @@ function tabBarKeyDown(
   tabs: readonly IslandTab[],
   onKeyActivate: (tabId: TabId) => void,
   onKeyClose: (tabId: TabId) => void,
-  onMenu?: (tabId: TabId) => void,
+  onMenu?: (tabId: TabId, anchor: HTMLElement) => void,
   onMoveKey?: (tabId: TabId, what: 'tab' | 'island') => void,
 ): void {
   const current = (e.target as HTMLElement).closest<HTMLElement>('[data-island-tab-handle]')?.dataset.islandTabHandle;
@@ -1869,7 +1911,7 @@ function tabBarKeyDown(
   }
   if (onMenu && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
     e.preventDefault();
-    onMenu(current);
+    onMenu(current, e.target as HTMLElement);
     return;
   }
   const move = onMoveKey ? moveKeyOf(e) : null;
@@ -2009,7 +2051,7 @@ function ColumnStripPlace({ leaf, popup, style, onFocusIsland }: {
 }
 
 /** The mark of a widget that has a problem to tell (`useWidgetAbout`), on its tab or its title. */
-function TabProblem({ tab, onOpen, className }: { tab: IslandTab; onOpen?: () => void; className?: string }): ReactElement {
+function TabProblem({ tab, onOpen, className }: { tab: IslandTab; onOpen?: React.MouseEventHandler<HTMLButtonElement>; className?: string }): ReactElement {
   return <TileProblemMark about={useIslandAbout(aboutKeyOf(tab))} onOpen={onOpen} className={className} />;
 }
 
@@ -2152,7 +2194,11 @@ function IslandHeader({
   const revealed = useIslandRevealed(reveal, leaf.id);
   useColumnBarHost(column, menuOpen);
   const menuTab =leaf.tabs.find((tab) => tab.id === menuTabId) ?? active;
-  const openMenuFor = onMove ? (tabId: TabId) => { setMenuTabId(tabId); menu.openFromButton(); } : undefined;
+  const openMenuFor = onMove ? (tabId: TabId, anchor: HTMLElement) => {
+    setMenuTabId(tabId);
+    if (single) menu.openFromButton();
+    else menu.openFromAnchor(anchor);
+  } : undefined;
   const canMoveTab = !single || canMoveIsland;
   const onMoveKey = onMove ? (tabId: TabId, what: 'tab' | 'island') => {
     if (what === 'island' ? canMoveIsland : canMoveTab) onMove(what === 'island' ? { kind: 'island', islandId: leaf.id } : { kind: 'tab', tabId });
@@ -2176,6 +2222,7 @@ function IslandHeader({
     menu.openAt({ x: e.clientX, y: e.clientY });
   } : undefined;
   const menuIsRoute = menuTab.content.type === HOST_ROUTE;
+  const menuDetach = !menuIsRoute ? types.get(menuTab.content.type)?.options.detach : undefined;
   const menuLook = shownLook(looks.own(menuTab), floating === true);
   // A widget lent by a zone goes back to it when closed: taking it out for good is another entry.
   const menuCard = lentCardOf(menuTab);
@@ -2184,12 +2231,22 @@ function IslandHeader({
     <TileMenuItems
       title={titleOf(menuTab)}
       about={menuAbout}
-      extra={menuAbout?.actions}
+      extra={[
+        ...menuAbout?.actions ?? [],
+        ...(!single && menuDetach ? [{
+          key: 'detach', label: t('islands.detach'), icon: <ExternalLink className="size-4" aria-hidden />,
+          onSelect: () => onClose(menuTab.id, () => menuDetach(menuTab.content.params)),
+        }] : []),
+        ...(!single && canMoveIsland ? [{
+          key: 'move-island', label: t('islands.move.island'), icon: <Move className="size-4" aria-hidden />,
+          onSelect: () => onMove({ kind: 'island', islandId: leaf.id }),
+        }] : []),
+      ]}
       onPopup={onPopup && !floating && !menuIsRoute ? () => onPopup(menuTab.id) : undefined}
       onDock={floating ? onDock : undefined}
       onPin={floating ? onPin : undefined}
       pinned={pinned}
-      onMinimize={floating ? onMinimize : undefined}
+      onMinimize={floating || !single ? onMinimize : undefined}
       glass={glassOn && onGlassScope ? { value: leaf.glassScope ?? null, onChange: onGlassScope } : undefined}
       header={onHideHeader ? { hidden: headerHidden === true, onChange: onHideHeader } : undefined}
       appearance={onLook ? {
@@ -2199,10 +2256,12 @@ function IslandHeader({
         onChange: (patch) => { if (!looks.writeCard(menuTab, patch)) onLook(menuTab.id, patch); },
       } : undefined}
       onClose={menuIsRoute ? undefined : () => onClose(menuTab.id)}
+      closeGroup={!single && onCloseIsland ? { label: t(floating ? 'islands.popup.close' : 'islands.closeIsland'), onSelect: onCloseIsland } : undefined}
       onDelete={menuCard !== null && host?.placement(menuCard) ? () => onClose(menuTab.id, () => host.onRemove(menuCard)) : undefined}
     />
   ) : undefined;
-  const closeLabel = t(leaf.tabs.every((tab) => columnOf(tab) !== null) ? 'islands.pageColumn.home' : 'islands.popup.close');
+  const closeLabel = leaf.tabs.every((tab) => columnOf(tab) !== null) ? t('islands.pageColumn.home')
+    : column !== null && !floating ? t('islands.closeTab', { title: titleOf(menuTab) }) : t('islands.popup.close');
   // Right after the last tab, not at the far end of the bar: it adds to that row.
   const newTabButton = onNewTab && active.content.type !== HOST_ROUTE && types.get(active.content.type)?.options.newTab ? (
     <button
@@ -2225,11 +2284,12 @@ function IslandHeader({
       menu={menu}
       menuLabel={t('widgets.settingsFor', { title: titleOf(menuTab) })}
       menuItems={menuItems}
+      menuButton={single}
       onContextMenu={onHeaderContextMenu}
       dockHint={dockHint}
       // The island's handle: the whole island, all its tabs, moved like a window (§12).
-      handle={onMoveWindow && <TileHandle revealed={revealed} title={dragHint} onPointerDown={(e) => onMoveWindow(e, leaf.id)} />}
-      buttons={detach && (
+      handle={single && onMoveWindow && <TileHandle revealed={revealed} title={dragHint} onPointerDown={(e) => onMoveWindow(e, leaf.id)} />}
+      buttons={single && detach && (
         <button
           type="button"
           aria-label={t('islands.detach')}
@@ -2240,9 +2300,8 @@ function IslandHeader({
           <ExternalLink className="size-3.5" />
         </button>
       )}
-      onMinimize={onMinimize}
-      onClose={onCloseIsland}
-      // Closed, a column is not gone: its page has it back.
+      onMinimize={single ? onMinimize : undefined}
+      onClose={single ? onCloseIsland : undefined}
       closeLabel={closeLabel}
     >
       {single ? (
@@ -2255,7 +2314,7 @@ function IslandHeader({
           aria-keyshortcuts={onMove ? 'M Shift+M' : undefined}
           title={moveHint}
           onKeyDown={openMenuFor ? (e) => {
-            if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); openMenuFor(active.id); return; }
+            if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); openMenuFor(active.id, e.currentTarget); return; }
             const move = moveKeyOf(e);
             if (move && onMoveKey) { e.preventDefault(); onMoveKey(active.id, move); }
           } : undefined}
@@ -2269,56 +2328,36 @@ function IslandHeader({
           {newTabButton}
         </div>
       ) : (
-        <div
-          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
-          // Too many tabs for the width: the bar scrolls, wheel included (§8).
-          onWheel={(e) => { if (e.deltaY !== 0) e.currentTarget.scrollLeft += e.deltaY; }}
-        >
-        <div
-          role="tablist"
+        <TileTabStrip
+          active={leaf.active}
           aria-label={t('islands.tabs')}
-          className="flex shrink-0 items-center gap-1"
           onKeyDown={(e) => tabBarKeyDown(e, leaf.tabs, onKeyActivate, onKeyClose, openMenuFor, onMoveKey)}
         >
           {leaf.tabs.map((tab) => {
-            const selected = tab.id === leaf.active;
-            const closable = tab.content.type !== HOST_ROUTE;
+            const title = titleOf(tab);
             return (
-              <div
+              <TileTab
                 key={tab.id}
                 data-island-tab-handle={tab.id}
+                selected={tab.id === leaf.active}
+                label={title}
+                close={tab.content.type !== HOST_ROUTE ? { onClick: () => onClose(tab.id) } : undefined}
                 draggable={!!onDragTab}
                 onDragStart={onDragTab ? (e) => onDragTab(e, tab) : undefined}
-                className={cn(
-                  'group flex shrink-0 items-center gap-1 rounded-md pl-2 pr-1 text-xs transition-colors',
-                  // Surface contrast, never an underline (rule 16).
-                  selected ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                )}
+                button={{
+                  'aria-keyshortcuts': onMove ? 'M Shift+M' : undefined,
+                  title: moveHint,
+                  onClick: () => onActivate(tab.id),
+                }}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  // Roving focus: Tab enters the bar on the shown tab, the arrows walk it.
-                  tabIndex={selected ? 0 : -1}
-                  aria-keyshortcuts={onMove ? 'M Shift+M' : undefined}
-                  title={moveHint}
-                  onClick={() => onActivate(tab.id)}
-                  onAuxClick={(e) => { if (e.button === 1 && closable) { e.preventDefault(); onClose(tab.id); } }}
-                  className="flex max-w-48 items-center gap-1.5 rounded-sm py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <TabGlyph tab={tab} types={types} routeAgent={routeAgent} />
-                  <span className="truncate">{titleOf(tab)}</span>
-                  <TabProblem tab={tab} />
-                </button>
-                {/* Delete closes from the keyboard: the button stays out of the Tab order. */}
-                {closable && <CloseTabButton title={titleOf(tab)} onClick={() => onClose(tab.id)} tabIndex={-1} />}
-              </div>
+                <TabGlyph tab={tab} types={types} routeAgent={routeAgent} />
+                <span data-tab-title="">{title}</span>
+                <TabProblem tab={tab} />
+              </TileTab>
             );
           })}
-        </div>
-        {newTabButton}
-        </div>
+          {newTabButton}
+        </TileTabStrip>
       )}
     </TileHeader>
   );
@@ -2497,7 +2536,7 @@ function CloseTabButton({ title, onClick, tabIndex }: { title: string; onClick: 
  * The narrow (or too small) rendering's header: every tab of every island in
  * one row. It keeps the gestures of an island's header that still mean
  * something when only one content shows (§12, "Un seul en-tête") — close,
- * Detach, the tab menu (right click, Menu key, the arrow of the shown tab) and
+ * Detach, the tab menu (right click, Menu key, the arrow in the phone list) and
  * dragging a tab to reorder it, with its keyboard twin in the menu. A tab only
  * moves within its own island: the shape of the tree is the desktop's and is
  * never rewritten from here (§10). There is no drop layer: no island is
@@ -2544,9 +2583,11 @@ function StackPicker({
   onGlassScope: (leafId: string, scope: GlassScope | null) => void;
 }): ReactElement {
   const [menuTabId, setMenuTabId] = useState<TabId | null>(null);
-  /** Where a right click asked for it; `null`: from the arrow or the keyboard. */
-  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
-  const openMenu = (tabId: TabId, at: { x: number; y: number } | null = null) => { setMenuAt(at); setMenuTabId(tabId); };
+  const menu = useTileMenu(() => setMenuTabId(null));
+  const showMenu = (tabId: TabId, anchor: HTMLElement) => {
+    setMenuTabId(tabId);
+    menu.openFromAnchor(anchor);
+  };
   const [dragged, setDragged] = useState<TabId | null>(null);
   const [over, setOver] = useState<TabId | null>(null);
   const menuTab = tabs.find((tab) => tab.id === menuTabId) ?? null;
@@ -2563,67 +2604,53 @@ function StackPicker({
   const menuIsland = menuTab ? islandOf(menuTab.id) : undefined;
   const revealed = useIslandRevealed(reveal, STACK_REVEAL);
   const controls = revealClasses(reveal !== null, revealed || menuTab !== null);
-  return (
-    <div
-      {...revealZone(STACK_REVEAL)}
-      role="tablist"
-      aria-label={t('islands.tabs')}
-      aria-orientation={sheet ? 'vertical' : undefined}
-      className={sheet ? 'flex flex-col gap-1' : 'flex shrink-0 items-center gap-1 overflow-x-auto px-2'}
-      style={sheet ? undefined : { height: PICKER_PX }}
-      onKeyDown={(e) => tabBarKeyDown(e, tabs, onKeyActivate, onKeyClose, openMenu)}
-    >
-      {tabs.map((tab) => {
-        const selected = tab.id === shown;
-        const detach = selected ? detachOf(tab) : undefined;
-        return (
-          <div
-            key={tab.id}
-            data-island-tab-handle={tab.id}
-            data-stack-drop={over === tab.id && accepts(tab.id) ? '' : undefined}
-            draggable={canDrag || undefined}
-            onDragStart={(e) => {
-              e.dataTransfer.effectAllowed = 'move';
-              e.dataTransfer.setData('text/plain', titleOf(tab));
-              setDragged(tab.id);
-            }}
-            onDragEnd={() => { setDragged(null); setOver(null); }}
-            onDragOver={(e) => {
-              if (!accepts(tab.id)) return;
-              e.preventDefault();
-              e.dataTransfer.dropEffect = 'move';
-              if (over !== tab.id) setOver(tab.id);
-            }}
-            onDragLeave={() => { if (over === tab.id) setOver(null); }}
-            onDrop={(e) => {
-              if (!dragged || !accepts(tab.id)) return;
-              e.preventDefault();
-              onReorder(dragged, tab.id);
-              setDragged(null);
-              setOver(null);
-            }}
-            onContextMenu={(e) => { e.preventDefault(); openMenu(tab.id, { x: e.clientX, y: e.clientY }); }}
-            className={cn(
-              'group/head flex shrink-0 items-center gap-1 pl-3 pr-1',
-              // A finger picks and closes these: the height of a line of a menu.
-              sheet ? 'min-h-11 rounded-lg text-sm [&_svg]:size-4' : 'rounded-full text-xs',
-              selected ? 'bg-card text-foreground shadow-sm' : 'bg-muted/60 text-muted-foreground',
-              // Where the dragged tab lands: before this one.
-              over === tab.id && accepts(tab.id) && 'ring-2 ring-primary',
-            )}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => onActivate(tab.id)}
-              className={cn('truncate py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring', sheet ? 'min-h-11 min-w-0 flex-1 rounded-lg text-left' : 'max-w-40 rounded-full')}
-            >
-              {titleOf(tab)}
-            </button>
-            <TabProblem tab={tab} onOpen={() => openMenu(tab.id)} />
-            <span className={cn('flex shrink-0 items-center gap-1 empty:hidden', controls)}>
+  const keys = (e: ReactKeyboardEvent<HTMLDivElement>) => tabBarKeyDown(e, tabs, onKeyActivate, onKeyClose, showMenu);
+  const showPickerButtons = sheet || tabs.length === 1;
+  const pills = tabs.map((tab) => {
+    const selected = tab.id === shown;
+    const detach = selected ? detachOf(tab) : undefined;
+    const title = titleOf(tab);
+    return (
+      <TileTab
+        key={tab.id}
+        data-island-tab-handle={tab.id}
+        label={title}
+        selected={selected}
+        vertical={sheet}
+        close={tab.content.type !== HOST_ROUTE ? { onClick: () => onClose(tab.id) } : undefined}
+        button={{ onClick: () => onActivate(tab.id) }}
+        data-stack-drop={over === tab.id && accepts(tab.id) ? '' : undefined}
+        draggable={canDrag || undefined}
+        onDragStart={canDrag ? (e) => {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', title);
+          setDragged(tab.id);
+        } : undefined}
+        onDragEnd={() => { setDragged(null); setOver(null); }}
+        onDragOver={(e) => {
+          if (!accepts(tab.id)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (over !== tab.id) setOver(tab.id);
+        }}
+        onDragLeave={() => { if (over === tab.id) setOver(null); }}
+        onDrop={(e) => {
+          if (!dragged || !accepts(tab.id)) return;
+          e.preventDefault();
+          const { left, width } = e.currentTarget.getBoundingClientRect();
+          onReorder(dragged, tab.id, e.clientX > left + width / 2);
+          setDragged(null);
+          setOver(null);
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setMenuTabId(tab.id);
+          menu.openAt({ x: e.clientX, y: e.clientY });
+        }}
+        className={cn(sheet && 'min-w-max rounded-lg', over === tab.id && accepts(tab.id) && 'ring-2 ring-primary')}
+        trailing={<>
+          <TabProblem tab={tab} onOpen={(event) => showMenu(tab.id, event.currentTarget)} />
+          {showPickerButtons && <span className={cn('flex shrink-0 items-center gap-1 empty:hidden', controls)}>
             {detach && (
               <button
                 type="button"
@@ -2631,7 +2658,7 @@ function StackPicker({
                 title={t('islands.detach')}
                 tabIndex={-1}
                 onClick={() => { onClose(tab.id, () => detach(tab.content.params)); }}
-                className="shrink-0 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className={TILE_BUTTON}
               >
                 <ExternalLink className="size-3.5" />
               </button>
@@ -2640,46 +2667,49 @@ function StackPicker({
               <button
                 type="button"
                 data-stack-menu=""
-                aria-label={t('widgets.settingsFor', { title: titleOf(tab) })}
-                title={t('widgets.settingsFor', { title: titleOf(tab) })}
+                aria-label={t('widgets.settingsFor', { title })}
+                title={t('widgets.settingsFor', { title })}
                 tabIndex={-1}
-                onClick={() => openMenu(tab.id)}
-                className="shrink-0 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={(event) => showMenu(tab.id, event.currentTarget)}
+                className={TILE_BUTTON}
               >
                 <ChevronDown className="size-3.5" />
               </button>
             )}
-            {tab.content.type !== HOST_ROUTE && <CloseTabButton title={titleOf(tab)} onClick={() => onClose(tab.id)} tabIndex={-1} />}
-            </span>
-          </div>
-        );
-      })}
-      {/* One menu for the row, anchored to nothing visible: opened by the arrow, a right click or the Menu key. */}
-      <DropdownMenu modal={false} open={menuTab !== null} onOpenChange={(open) => { if (!open) setMenuTabId(null); }}>
-        {menuAt
-          ? <DropdownMenuPointerTrigger at={menuAt} />
-          : <DropdownMenuTrigger aria-hidden tabIndex={-1} className="pointer-events-none size-0 shrink-0 opacity-0" />}
-        {menuTab && (
-          <DropdownMenuContent {...(menuAt ? POINTER_MENU_PLACE : { align: 'end' as const })}>
-            <TileMenuItems
-              title={titleOf(menuTab)}
-              about={menuAbout}
-              extra={[
-                ...menuAbout?.actions ?? [],
-                ...(earlier ? [{ key: 'earlier', label: t('islands.stack.earlier', { title: titleOf(menuTab) }), icon: <ChevronLeft className="size-4" aria-hidden />, onSelect: earlier }] : []),
-                ...(later ? [{ key: 'later', label: t('islands.stack.later', { title: titleOf(menuTab) }), icon: <ChevronRight className="size-4" aria-hidden />, onSelect: later }] : []),
-                ...(menuDetach ? [{
-                  key: 'detach', label: t('islands.detach'), icon: <ExternalLink className="size-4" aria-hidden />,
-                  onSelect: () => onClose(menuTab.id, () => menuDetach(menuTab.content.params)),
-                }] : []),
-              ]}
-              glass={glassOn && menuIsland ? { value: glassOf(menuIsland), onChange: (scope) => { onGlassScope(menuIsland, scope); } } : undefined}
-              // No Appearance: a single content fills the screen, with no edge nor plate of its own to change.
-              onClose={menuTab.content.type !== HOST_ROUTE ? () => onClose(menuTab.id) : undefined}
-            />
-          </DropdownMenuContent>
-        )}
-      </DropdownMenu>
+          </span>}
+        </>}
+      >
+        <span data-tab-title="">{title}</span>
+      </TileTab>
+    );
+  });
+  return (
+    <div {...revealZone(STACK_REVEAL)} className={sheet ? undefined : 'flex shrink-0 px-1.5'} style={sheet ? undefined : { height: PICKER_PX }}>
+      {sheet ? (
+        <div role="tablist" aria-label={t('islands.tabs')} aria-orientation="vertical" className="flex flex-col gap-1 overflow-x-auto" onKeyDown={keys}>{pills}</div>
+      ) : (
+        <TileTabStrip active={shown} aria-label={t('islands.tabs')} onKeyDown={keys}>{pills}</TileTabStrip>
+      )}
+      {menuTab && (
+        <TilePointerMenu menu={menu} modal={false}>
+          <TileMenuItems
+            title={titleOf(menuTab)}
+            about={menuAbout}
+            extra={[
+              ...menuAbout?.actions ?? [],
+              ...(earlier ? [{ key: 'earlier', label: t('islands.stack.earlier', { title: titleOf(menuTab) }), icon: <ChevronLeft className="size-4" aria-hidden />, onSelect: earlier }] : []),
+              ...(later ? [{ key: 'later', label: t('islands.stack.later', { title: titleOf(menuTab) }), icon: <ChevronRight className="size-4" aria-hidden />, onSelect: later }] : []),
+              ...(menuDetach ? [{
+                key: 'detach', label: t('islands.detach'), icon: <ExternalLink className="size-4" aria-hidden />,
+                onSelect: () => onClose(menuTab.id, () => menuDetach(menuTab.content.params)),
+              }] : []),
+            ]}
+            glass={glassOn && menuIsland ? { value: glassOf(menuIsland), onChange: (scope) => { onGlassScope(menuIsland, scope); } } : undefined}
+            // No Appearance: a single content fills the screen, with no edge nor plate of its own to change.
+            onClose={menuTab.content.type !== HOST_ROUTE ? () => onClose(menuTab.id) : undefined}
+          />
+        </TilePointerMenu>
+      )}
     </div>
   );
 }
@@ -2697,9 +2727,12 @@ const shapeOf = (tree: IslandTree): string =>
  * to it hands `null` to `useStoredLayout`, which erases the row (a `DELETE`) —
  * the daemon refuses to store `null` itself.
  */
-export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspaceViewProps, 'tree' | 'onTree' | 'announce' | 'routeTitle' | 'viewKey' | 'board'> & {
+export function IslandWorkspace({ board = null, sideColumnsWidth, sideColumnsGap = DEFAULT_GAP, ...props }: Omit<IslandWorkspaceViewProps, 'tree' | 'onTree' | 'announce' | 'routeTitle' | 'viewKey' | 'board'> & {
   /** The view's page is a board: its cards are islands of this workspace. */
   board?: IslandBoard | null;
+  /** The room the chat's old columns had, without the window chrome. */
+  sideColumnsWidth?: number;
+  sideColumnsGap?: number;
 }): ReactElement {
   const { key, owner, previousKey, previousOwner } = useWorkspaceLayout();
   const pathname = usePathname();
@@ -2727,7 +2760,14 @@ export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspace
   // Memoised on the stored value: a fresh default tree on every render would
   // be a fresh one for every gesture to start from.
   const isBoard = board !== null;
-  const view = useMemo(() => readIslandTree(raw, { board: isBoard }), [raw, isBoard]);
+  const legacy = useOptionalWidgetHost()?.sideColumnMigration;
+  const migrate = useCallback((tree: IslandTree) => (
+    sideColumnsWidth && legacy ? migrateSideColumnIslands(tree, legacy.columns, legacy.occupied, sideColumnsWidth, sideColumnsGap) : tree
+  ), [sideColumnsWidth, sideColumnsGap, legacy]);
+  const storedView = useMemo(() => readIslandTree(raw, { board: isBoard }), [raw, isBoard]);
+  const view = useMemo(() => migrate(storedView), [storedView, migrate]);
+  const migrateRef = useRef(migrate);
+  migrateRef.current = migrate;
   const tree = useMemo(() => {
     const merged = mergeAmbient(view, ambient);
     return board ? board.read(merged) : merged;
@@ -2744,7 +2784,7 @@ export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspace
   // No row is the default tree, whose ids are drawn at each read: a replay on
   // an empty row starts from the one on screen, which the gestures name.
   const defaultView = useRef<IslandTree | null>(null);
-  if (raw === null) defaultView.current = view;
+  if (raw === null) defaultView.current = storedView;
   /**
    * Each row gets the gesture's result the first time — the tree on screen it
    * was computed from — and the gesture itself afterwards: replayed on a row
@@ -2758,12 +2798,13 @@ export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspace
     const split = splitAmbient(next);
     // A lone page whose island chose its glass keeps its row: nothing is
     // painted around it, but the choice outlives the other islands.
-    const viewRow = (view: IslandTree) => (isDefaultIslandTree(view) && !(view.root.kind === 'leaf' && view.root.glassScope) ? null : view);
+    const viewRow = (view: IslandTree) => (isDefaultIslandTree(view) && !view.sideColumnsMigrated && !(view.root.kind === 'leaf' && view.root.glassScope) ? null : view);
     const ambientRow = (pinned: AmbientIslands) => (pinned.floats.length > 0 ? pinned : null);
     let firstView = true;
     void update((stored) => {
       if (firstView) { firstView = false; return viewRow(split.view); }
-      const tree = replay(read(mergeAmbient(stored === null && defaultView.current ? defaultView.current : readIslandTree(stored, { board: onBoard }), ambientRef.current)));
+      const current = stored === null && defaultView.current ? defaultView.current : readIslandTree(stored, { board: onBoard });
+      const tree = replay(read(mergeAmbient(migrateRef.current(current), ambientRef.current)));
       return tree ? viewRow(splitAmbient(tree).view) : stored;
     }, persist);
     if (JSON.stringify(split.ambient) !== JSON.stringify(ambientRef.current)) {
@@ -2828,7 +2869,7 @@ export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspace
       {...props}
       tree={tree}
       onTree={onTree}
-      announce={ready && (board === null || board.ready)}
+      announce={ready && (board === null || board.ready) && (sideColumnsWidth === undefined || (sideColumnsWidth > 0 && legacy?.ready === true))}
       board={board}
       routeTitle={routeTitle}
       routeAgent={routeAgent}

@@ -8,6 +8,7 @@ import {
 import { ignoresMagnet } from '@/lib/island-snap';
 import { equalizeAt, type IslandResult, type IslandSplit, type IslandTree } from '@/lib/island-tree';
 import { cn } from '@/lib/utils';
+import { ResizeGrip } from '@/components/resize-grip';
 import { IslandLevelGuide } from './island-level-guide';
 
 type Dir = IslandSplit['dir'];
@@ -158,14 +159,7 @@ export function IslandGutter({ handle, tree, stage, apply, others, onHold }: {
             pressed && 'opacity-100',
           )}
         />
-        <span
-          aria-hidden
-          className={cn(
-            'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
-            row ? 'h-10 w-1.5' : 'h-1.5 w-10',
-            pressed && 'opacity-100',
-          )}
-        />
+        <ResizeGrip dir={dir} active={pressed} />
       </div>
     </>
   );

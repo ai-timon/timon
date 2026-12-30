@@ -26,6 +26,7 @@
     },
     "tabs": "面板标签页",
     "close": "关闭",
+    "closeIsland": "关闭此岛",
     "closeTab": "关闭 {title}",
     "detach": "在独立窗口中打开",
     "resize": "调整大小",
@@ -137,6 +138,7 @@
       "stale": "此布局在提议后已被删除，未进行任何更改。"
     },
     "move": {
+      "island": "移动此岛",
       "keys": "M：移动此标签页 · Shift+M：移动面板",
       "start": "正在移动 {title}。按方向键选择面板，按 Tab 选择位置，按 Enter 放置，按 Escape 取消。",
       "hint": "方向键：选面板 · Tab：选位置 · Enter：放置 · Esc：取消",

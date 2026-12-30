@@ -26,6 +26,7 @@
     },
     "tabs": "Schede delle isole",
     "close": "Chiudi",
+    "closeIsland": "Chiudi quest’isola",
     "closeTab": "Chiudi {title}",
     "detach": "Apri in una finestra",
     "resize": "Ridimensiona",
@@ -137,6 +138,7 @@
       "stale": "Questa disposizione è stata eliminata dopo la proposta: nulla è stato modificato."
     },
     "move": {
+      "island": "Sposta quest’isola",
       "keys": "M: sposta questa scheda · Shift+M: sposta l’isola",
       "start": "Spostamento di {title}. Le frecce scelgono l’isola, Tab la posizione, Invio la rilascia, Esc annulla.",
       "hint": "Frecce: isola · Tab: posizione · Invio: rilascia · Esc: annulla",

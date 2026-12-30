@@ -54,9 +54,9 @@ Your layout is kept as it is: a tablet, a computer and **Edit Layout** show it i
 
 #### The columns on a phone
 
-A chat always opens on the conversation. **Swipe right** to reach the columns on its left, **swipe left** for those on its right: one page per column, in the order they have on a computer: those behind a dash and a second column each have their own. A column with no widget has no page. If no column holds the **Missions** list, it has a page of its own, the furthest to the left.
+A chat opens on the conversation. Swipe to the next or previous Column in the layout. You can also tap the dots or open **Tabs and tools** in the top bar and choose a Column. Use the dashes at the top of a Column to switch between its groups of widgets.
 
-The thin dots under the top bar show where you are. Tap one to go straight to its page: that is also the way in a narrow window without a touch screen. Press and hold the dot of a column (or right-click it) for the column's menu: add or remove a column, swap the two sides. Opening or starting a conversation from the list brings you back to the conversation.
+If the layout has no **Missions** widget, the conversation offers a separate Missions button when space is tight. Opening or starting a mission from a Column returns you to the conversation.
 
 A swipe that starts on something that moves sideways itself (code, a table, a row of chips, a text field) or against the edge of the screen keeps its usual effect. That edge belongs to the Back gesture of Android and iOS, which a web page cannot turn off: start your swipe a little further in.
 
@@ -439,50 +439,20 @@ Each file gets one tab, wherever it is: opening a file that is already in an isl
 
 When you rename, move or delete a file or a folder from the tree, the islands showing it close. **Open in a window**, in the island's header, sends the file back to the viewer window. The viewer window works the other way too: drag the handle (six dots) of its title bar onto the page, or use its **Place in the workspace** menu; the editor offers it once the file's changes are saved. Islands, tabs and gaps work as described in [Next to a page: split the screen](terminal.md#next-to-a-page-split-the-screen).
 
-## The chat's side columns
+## Columns beside a conversation
 
-Each side of a chat is a [Column](settings.md#several-columns-in-one-widget): it holds several columns of widgets, one shown at a time, so the same place can switch between, say, a single widget filling the full height and three widgets sharing it. The dashes at its top switch from one to another; hover a dash to see which widgets it holds. A column with a name shows it in place of its dash while it is in front.
+The Columns beside a chat or a project's conversation are [Column widgets](settings.md#several-columns-in-one-widget). Each occupies its own island. Point at the dashes at the top of a Column to reveal its toolbar. On a touch screen, tap the active dash.
 
-Point at the line of the dashes, or reach it with the keyboard, to show its controls: the **+** on the left adds a column, the handle and the menu are on the right. On a touch screen, tap the dash in front. A right click on a dash opens the menu too, for the column of that dash (or focus it and press the Menu key or `Shift+F10`; on a touch screen, press and hold it). The menu can:
+- **Move** a Column by its handle. Drop it next to another island, or stack it as a tab. Its widgets move with it.
+- **Resize** a docked Column by dragging the gap between islands. **Minimize** takes it off screen and keeps a tab you can use to restore it.
+- **Close** the Column from its options to remove its island. Its widgets stay available. To reopen it, choose **Customize interface → Add widget**, find **Column** and use its add button or drag it into the layout.
+- **Drop a widget** into a Column or onto one of its dashes. Use the Column's **+** and options to add, rename or remove a group of widgets. Removing a group moves its widgets to the next available group.
 
-- **Add a column**, **Rename this column** or **Remove this column**: the widgets of a column you remove go to the one beside it;
-- **Add a column beside it**, to see two at once (see [below](#column-width-and-a-second-column));
-- **Move the column…**, **Swap the columns**, or **Collapse to the edge** to give the conversation its room.
+Saved side columns open as independent Columns with their widgets, group names and order. The old collapsed columns use the workspace's minimized tabs. The layout stores widths as shares of the docked area once you arrange the islands.
 
-The columns you had as tabs are here as you left them: same order, same names, same widgets.
+When the window is too narrow for the islands to stand side by side, use the workspace tabs to reach the Columns. Phone pages also support swiping. **Focus mode** shows the conversation first and keeps the other islands accessible in the tabs.
 
-To put a widget in another column, drop it on that column's dash: it goes to the end of it, and the column comes in front. Widgets always share the whole height of their column, down to the bottom and never past it; drag the gap between two widgets to give one more room than the other. The edge sticks at 25 %, 33 %, 50 %, 67 %, 75 % and 100 % of the column; hold Shift to drag it freely. Everything follows when you swap the two sides, and is saved with your layout.
-
-## Column width and a second column
-
-Drag the inner edge of a side column — the one facing the conversation — to make it wider or narrower; a thin line shows under the pointer. Each side keeps its own width. With one column on each side of the conversation, hold `Ctrl` (`⌘` on macOS) while dragging to move both in mirror: they widen or narrow together and the conversation takes up the difference. You can also click the edge and use the left and right arrow keys (hold Shift for bigger steps), `Home` and `End` for the narrowest and widest. Double-click the edge to go back to the default width. Widths are saved with your layout.
-
-The conversation itself can be made wider or narrower too: drag either edge of the text column (a thin line shows under the pointer just outside the messages). It stays centred, so both edges move. Double-click an edge to let the width follow the room the chat has again.
-
-On a wide screen, each side can show a second column beside the first. Choose **Add a column beside it** in the menu of the side: an empty column opens next to it, on the conversation's side, and you drag widgets into it like anywhere else. To remove it, choose **Remove this column** in its own menu: an empty one goes away, one that still holds widgets goes behind a dash of the first, widgets included.
-
-### Move a column
-
-A side column moves like the tiles of [the cockpit](settings.md#the-cockpits-grid), with everything in it. Drag the line of its dashes, or its handle; a highlighted area shows where it will go before you release:
-
-- on the middle of the other column, or the lower half of another tile, the two swap;
-- on the title bar or the upper half of a tile, it stacks there as a tab;
-- near an edge of a tile, it takes that side of it: a column can go above or below the conversation, for example;
-- against a border of the page, it takes the full width or the full height.
-
-With the keyboard, open its menu, choose **Move the column…**, then use the arrow keys, **Tab** and **Enter**. Once moved, it is a tile like any [Column](settings.md#several-columns-in-one-widget): its dashes stand above the frame, and a bar with its controls slides in when you point at it. Its cross puts it back beside the conversation. Its columns, their widgets and their names stay the same everywhere. In a window under 1024 pixels wide, and while you focus on the conversation, moved columns go back to the chat; they return to their place afterwards.
-
-A single widget can leave its column too. Drag it by its title out of the columns: near an edge of a tile, onto a title bar, into an empty space or against a border of the page, it becomes a tile of its own; let go in the middle of the conversation, it stays where it was. Over a column, it goes into that column as usual. Close its tile to put it back in its column, at the place it had.
-
-You can also drag its tile back over a column that shows beside the page. On a widget of that column, the top puts it above, the upper half stacks the two as tabs, the lower half swaps the tile with the whole column, and the bottom puts it below. On **Your widget here**, it takes that place. For a popup, hold **Shift** while you drag it.
-
-### Bring a side column back
-
-A side column goes away when you remove or move its last widget. To bring it back, open the **Customize interface** menu (the palette in the top bar) and choose **Add the left column** or **Add the right column**: it returns with the widgets it had at first, or with **Your widget here** if you placed them elsewhere. You can also drop the tile of a widget on that side of the page: the highlighted area says **Side column on the left** or **Side column on the right**. The project views and the **Agents** page work the same way.
-
-The conversation always keeps enough room. When the window gets too narrow, the second columns fold behind a dash of the first, then the columns narrow; they come back as the window widens again.
-
-On a phone, each column is a page beside the conversation: see [The columns on a phone](#the-columns-on-a-phone). In a wider window that is still too narrow for the columns to sit beside the conversation (a docked browser included), each column that holds widgets gets a button at the top of the conversation, on its own side. It opens the column as a panel inside the chat, with its dashes and widgets (press and hold a dash for the menu); tap outside it, swipe it towards its edge or press `Escape` to close it. If no column holds the **Missions** list, a separate button opens it.
+You can still resize the conversation's reading column in a wide chat. Drag either edge of the text column. Double-click an edge to return to the automatic width.
 
 ## Several conversations side by side
 

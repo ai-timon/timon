@@ -11,7 +11,7 @@ import { HOST_ROUTE, collectLeaves, defaultIslandTree, findLeaf, insertAt, openF
 
 const FAKE = 'fixture:board';
 
-async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive = false, keepMounted = false, framed = false, beforeClose, onClose, viewKey, board = null }: { board?: IslandBoard | null; framed?: boolean; width?: number; height?: number; exclusive?: boolean; keepMounted?: boolean; beforeClose?: (params: IslandParams, tabId: string) => boolean | Promise<boolean>; onClose?: (params: IslandParams, tabId: string) => void; viewKey?: string } = {}) {
+async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive = false, keepMounted = false, framed = false, beforeClose, onClose, viewKey, board = null, swipeTabs = false }: { board?: IslandBoard | null; framed?: boolean; width?: number; height?: number; exclusive?: boolean; keepMounted?: boolean; beforeClose?: (params: IslandParams, tabId: string) => boolean | Promise<boolean>; onClose?: (params: IslandParams, tabId: string) => void; viewKey?: string; swipeTabs?: boolean } = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/kanban', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -92,6 +92,7 @@ async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive =
       routeTitle: 'Kanban',
       className: 'timon-island flex min-h-0 flex-1 flex-col',
       announce,
+      swipeTabs,
       ...(exclusive ? { routeExclusive: 'boards' } : {}),
       ...(viewKey ? { viewKey } : {}),
       board,
@@ -334,8 +335,8 @@ test('below 768 px the workspace stacks: one content, every tab in a picker', as
 const BOARD: IslandBoard = { settled: true, ready: true, read: (tree) => tree, removed: () => {}, shown: () => {} };
 
 /** Three cards stacked on a phone, and a finger. */
-async function phoneBoard(ctx: TestContext, board: IslandBoard | null = BOARD) {
-  const w = await mount(ctx, { width: 390, height: 780, board });
+async function phoneBoard(ctx: TestContext, board: IslandBoard | null = BOARD, swipeTabs = false) {
+  const w = await mount(ctx, { width: 390, height: 780, board, swipeTabs });
   window.matchMedia = ((query: string) => ({ matches: query.includes('767px'), addEventListener() {}, removeEventListener() {} })) as never;
   let tree = w.tree.defaultIslandTree();
   for (const id of ['q1', 'q2']) tree = w.tree.insertAt(tree, tree.root.kind === 'leaf' ? tree.root.id : collectLeaves(tree.root).at(-1)!.id, 'right', { type: FAKE, params: { id } }).tree;
@@ -362,7 +363,7 @@ async function phoneBoard(ctx: TestContext, board: IslandBoard | null = BOARD) {
   };
   const card = () => Array.from(document.querySelectorAll<HTMLElement>('[data-island-tab]')).find((el) => !el.hasAttribute('inert'))!;
   const shown = () => card().querySelector<HTMLElement>('[data-board]')?.dataset.board ?? 'page';
-  return { ...w, swipe, card, shown };
+  return { ...w, swipe, card, shown, arrangement: tree };
 }
 
 test('on a phone, a swipe turns the cards of a board in the order of the tabs, round and back', async (t) => {
@@ -432,6 +433,22 @@ test('a view that is not a board keeps its own sideways gestures', async (t) => 
   const w = await phoneBoard(t, null);
   assert.equal(await w.swipe(w.card(), -150), false);
   assert.equal(w.shown(), 'page');
+});
+
+test('a chat phone page shows a minimized island in its original order without changing the saved layout', async (t) => {
+  const w = await phoneBoard(t, null, true);
+  const { foldIsland } = await import('@/lib/island-slot');
+  const folded = foldIsland(w.arrangement, collectLeaves(w.arrangement.root)[1]!.id, { x: 0.1, y: 0, width: 0.3, height: 1 });
+  assert.equal(folded.refused, null);
+  await w.render(folded.tree, true);
+  assert.equal(w.shown(), 'page');
+  await w.swipe(w.card(), -150);
+  assert.equal(w.shown(), 'q1');
+  await w.swipe(w.card(), -150);
+  assert.equal(w.shown(), 'q2');
+  await w.swipe(w.card(), -150);
+  assert.equal(w.shown(), 'q2', 'the last chat page stays in view');
+  assert.deepEqual(w.calls, [], 'looking at the minimized page leaves it minimized in the desktop layout');
 });
 
 test('stacked for lack of room, a tab keeps its menu and its drag, within its own island', async (t) => {
@@ -901,6 +918,44 @@ test('a drop that changes nothing, or a forged one, is refused', async (t) => {
   forged.setData(drag.ISLAND_DRAG_TYPE, 'not-ours');
   await w.act(() => { layer.dispatchEvent(dragEvent('drop', forged, 300, 760)); });
   assert.equal(w.calls.length, calls, 'nothing written');
+});
+
+test('a multi-tab popup reorders using its strip and keeps its controls in the keyboard menu', async (t) => {
+  const w = await mount(t);
+  const drag = await import('@/lib/island-drag');
+  t.after(() => drag.resetIslandDragForTests());
+  const opened = w.tree.openFloat(w.tree.defaultIslandTree(), { type: FAKE, params: { id: 'a' } }, { x: 0.1, y: 0.1, width: 0.5, height: 0.5 }).tree;
+  const id = opened.focus!;
+  const stacked = w.tree.addTab(opened, id, { type: FAKE, params: { id: 'b' } }).tree;
+  await w.render(stacked, true);
+  const chassis = document.querySelector<HTMLElement>(`[data-island="${id}"]`)!;
+  const strip = chassis.querySelector('[data-tile-tab-strip]')!;
+  const handles = Array.from(strip.querySelectorAll<HTMLElement>('[data-island-tab-handle]'));
+  assert.equal(handles.length, 2);
+  assert.equal(strip.querySelectorAll('[data-tile-tab-close]').length, 2);
+  assert.ok(!chassis.querySelector(':is([data-tile-handle], [data-tile-menu-button], [data-tile-minimize], [data-tile-close])'));
+  handles.forEach((handle, i) => { handle.getBoundingClientRect = () => ({ left: 140 + i * 120, width: 110 }) as DOMRect; });
+
+  const transfer = fakeTransfer();
+  await w.act(async () => { handles[0]!.dispatchEvent(dragEvent('dragstart', transfer)); await tick(); });
+  const layer = document.querySelector('[data-island-drop-layer]')!;
+  await w.act(() => { layer.dispatchEvent(dragEvent('drop', transfer, 390, 95)); });
+  const reordered = w.calls.at(-1)!.tree;
+  assert.deepEqual(w.tree.findLeaf(reordered, id)?.tabs.map((tab) => tab.content.params.id), ['b', 'a']);
+
+  const active = strip.querySelector<HTMLElement>('[aria-selected="true"]')!;
+  await w.act(() => {
+    active.focus();
+    active.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }));
+  });
+  const action = (name: string) => document.querySelector<HTMLElement>(`[data-tile-menu="${name}"]`);
+  assert.ok(action('move-island'));
+  assert.ok(action('close'));
+  assert.ok(action('close-island'));
+  assert.ok(action('minimize'));
+  await w.act(() => { action('minimize')!.click(); });
+  assert.equal(w.tree.floatOf(w.calls.at(-1)!.tree, id)?.minimized, true);
+  assert.ok(document.activeElement?.hasAttribute('data-island-minimized'));
 });
 
 function pointer(type: string, x: number, y: number, init: MouseEventInit = {}): Event {
@@ -2221,14 +2276,18 @@ test('beforeClose: closing an island keeps every tab when one of them is kept', 
   const leafId = popup.floats![0]!.leaf.id;
   popup = w.tree.addTab(popup, leafId, { type: FAKE, params: { id: 'b' } }).tree;
   await w.render(popup, true);
-  const cross = () => document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-tile-close]`)!;
-  await w.act(() => { cross().click(); });
+  const closeIsland = async () => {
+    const tab = document.querySelector(`[data-island="${leafId}"] [role="tab"]`)!;
+    await w.act(() => { tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+    await w.act(() => { document.querySelector<HTMLElement>('[data-tile-menu="close-island"]')!.click(); });
+  };
+  await closeIsland();
   assert.deepEqual(asked, ['a', 'b'], 'each tab is asked, in order');
   assert.equal(w.calls.length, 0, 'nothing written: neither tab closed');
   assert.equal(document.querySelectorAll(`[data-island="${leafId}"] [role="tab"]`).length, 2);
 
   keep.clear();
-  await w.act(() => { cross().click(); });
+  await closeIsland();
   assert.equal(w.calls.at(-1)!.tree.floats?.length ?? 0, 0, 'the island closes once every tab agrees');
 });
 

@@ -10,7 +10,7 @@
  * last what takes it away.
  */
 
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { AppWindow, ChevronDown, Minus, Palette, PanelRight, PanelTopClose, PanelTopOpen, Pin, PinOff, Trash2, Ungroup, X } from 'lucide-react';
 import { IslandGlassSubmenu } from '@/components/islands/island-glass-menu';
 import {
@@ -60,11 +60,12 @@ export type TileMenuItemsProps = {
   onDetachTab?: () => void;
   appearance?: TileAppearance;
   onClose?: () => void;
+  closeGroup?: { label: string; onSelect: () => void };
   onDelete?: () => void;
 };
 
 export function TileMenuItems({
-  title, about, extra, onPopup, onDock, onPin, pinned, onMinimize, glass, header, onDetachTab, appearance, onClose, onDelete,
+  title, about, extra, onPopup, onDock, onPin, pinned, onMinimize, glass, header, onDetachTab, appearance, onClose, closeGroup, onDelete,
 }: TileMenuItemsProps): ReactElement {
   return (
     <>
@@ -119,6 +120,12 @@ export function TileMenuItems({
           {t('islands.closeTab', { title })}
         </DropdownMenuItem>
       )}
+      {closeGroup && (
+        <DropdownMenuItem data-tile-menu="close-island" onSelect={closeGroup.onSelect}>
+          <X className="size-4" aria-hidden />
+          {closeGroup.label}
+        </DropdownMenuItem>
+      )}
       {onDelete && (
         <DropdownMenuItem data-tile-menu="delete" variant="destructive" className="mt-1" aria-label={t('widgets.remove', { title })} onSelect={onDelete}>
           <Trash2 className="size-4" aria-hidden />
@@ -162,6 +169,8 @@ export type TileMenu = {
   from: 'button' | 'pointer' | null;
   at: { x: number; y: number } | null;
   openFromButton: () => void;
+  openFromAnchor: (anchor: HTMLElement) => void;
+  restoreFocus: () => void;
   openAt: (at: { x: number; y: number }) => void;
   close: () => void;
 };
@@ -173,12 +182,23 @@ export type TileMenu = {
 export function useTileMenu(onClosed?: () => void): TileMenu {
   const [from, setFrom] = useState<TileMenu['from']>(null);
   const [at, setAt] = useState<TileMenu['at']>(null);
+  const anchor = useRef<HTMLElement | null>(null);
   return {
     open: from !== null,
     from,
     at,
     openFromButton: () => setFrom('button'),
-    openAt: (point) => { setAt(point); setFrom('pointer'); },
+    openAt: (point) => { anchor.current = null; setAt(point); setFrom('pointer'); },
+    openFromAnchor: (element) => {
+      anchor.current = element;
+      const { left, bottom } = element.getBoundingClientRect();
+      setAt({ x: left, y: bottom });
+      setFrom('pointer');
+    },
+    restoreFocus: () => {
+      anchor.current?.focus({ preventScroll: true });
+      anchor.current = null;
+    },
     close: () => { setFrom(null); onClosed?.(); },
   };
 }
@@ -203,12 +223,15 @@ export function TileMenuButton({ menu, label, children }: {
 }
 
 /** The same menu, under the pointer that asked for it. */
-export function TilePointerMenu({ menu, children }: { menu: TileMenu; children: ReactNode }): ReactElement | null {
+export function TilePointerMenu({ menu, modal, children }: { menu: TileMenu; modal?: boolean; children: ReactNode }): ReactElement | null {
   if (!menu.at) return null;
   return (
-    <DropdownMenu open={menu.from === 'pointer'} onOpenChange={(open) => { if (!open) menu.close(); }}>
+    <DropdownMenu modal={modal} open={menu.from === 'pointer'} onOpenChange={(open) => { if (!open) menu.close(); }}>
       <DropdownMenuPointerTrigger at={menu.at} />
-      <DropdownMenuContent {...POINTER_MENU_PLACE} onCloseAutoFocus={(e) => e.preventDefault()}>{children}</DropdownMenuContent>
+      <DropdownMenuContent {...POINTER_MENU_PLACE} onCloseAutoFocus={(e) => {
+        e.preventDefault();
+        menu.restoreFocus();
+      }}>{children}</DropdownMenuContent>
     </DropdownMenu>
   );
 }

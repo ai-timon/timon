@@ -3,8 +3,9 @@
 /**
  * The command bar of a "Column": its "+" on the left, the controls of any
  * widget on the right, no title. Away at rest, it slides in at the top of the
- * card while the pointer is on the card or on its dashes, the keyboard on the
- * dashes or in the bar, or its menu is open. The content makes room for it.
+ * card while the pointer is on the line of its dashes or on the bar, the
+ * keyboard on the dashes or in the bar, or its menu is open. The content makes
+ * room for it.
  *
  * The bar belongs to whoever frames the card (`widget-card.tsx`, a tile of the
  * workspace), the room to the card's own content, and the page may paint the
@@ -87,7 +88,7 @@ export function useColumnBarHost(widget: string | null, menuOpen: boolean): void
   }, [widget, menuOpen]);
 }
 
-/** What a part of the card listens to so that the bar comes: the pointer anywhere on it. */
+/** What the line of the dashes and the bar listen to: the pointer on them brings the bar, or keeps it. */
 export function columnHover(widget: string) {
   return {
     // Not `enter`: after a drop, the pointer is already inside.

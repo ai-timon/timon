@@ -77,6 +77,8 @@ export type IslandTree = {
   root: IslandNode;
   focus: IslandId | null;
   floats?: IslandFloat[];
+  /** This view has adopted its legacy chat columns, even if they were all closed. */
+  sideColumnsMigrated?: true;
   /**
    * The view is a board: its page has nothing of its own to paint, so the
    * route's tab only stands in while no other tab is docked. Asked by the view
@@ -237,6 +239,7 @@ export function readIslandTree(raw: unknown, { board = false }: { board?: boolea
   const focus = typeof raw.focus === 'string' ? raw.focus : null;
   return normalizeIslandTree({
     v: 1, root, focus, floats: readFloats(raw.floats), ...(board && raw.pageless === true ? { pageless: true } : {}),
+    ...(raw.sideColumnsMigrated === true ? { sideColumnsMigrated: true } : {}),
   });
 }
 
@@ -431,7 +434,10 @@ export function normalizeIslandTree(tree: IslandTree): IslandTree {
   // An empty place never has the focus: what opens next would go into it unasked.
   const named = (id: string | null): boolean => !!id && (leaves.some((leaf) => leaf.id === id && !isSlotLeaf(leaf)) || floats.some((f) => f.leaf.id === id));
   const focus = named(tree.focus) ? tree.focus : mainLeaf(leaves).id;
-  return { v: 1, root, focus, ...(floats.length > 0 ? { floats } : {}), ...(tree.pageless ? { pageless: true } : {}) };
+  return {
+    v: 1, root, focus, ...(floats.length > 0 ? { floats } : {}), ...(tree.pageless ? { pageless: true } : {}),
+    ...(tree.sideColumnsMigrated ? { sideColumnsMigrated: true } : {}),
+  };
 }
 
 /** The docked island the focus falls back to: the page's, else the first that holds something. */

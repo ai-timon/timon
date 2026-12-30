@@ -1,13 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
+import { Move } from 'lucide-react';
 import { accessOfWidget, computerAccess } from '@/lib/computer-access';
 import { revealZone, useIslandReveal, useIslandRevealed } from '@/components/islands/island-reveal';
 import { Picto } from '@/components/picto';
 import { TileProblemMark } from '@/components/tile-header/tile-about';
 import { TILE_HEADER_PX, TileHandle, TileHeader, TileTitle } from '@/components/tile-header/tile-header';
 import { TileMenuButton, TilePointerMenu, useTileMenu } from '@/components/tile-header/tile-menu';
+import { TileTab, TileTabStrip } from '@/components/tile-header/tile-tabs';
+import { moveKeyOf, tabForKey } from '@/lib/island-keyboard';
 import { cn } from '@/lib/utils';
 import { useMobile } from '@/hooks/use-mobile';
 import { t } from '@/lib/i18n';
@@ -38,71 +41,63 @@ const fingerSlides = (e: React.PointerEvent, mobile: boolean, editing: boolean):
 
 /** A tab is a drag source AND a drop target, at any time: a stack is reordered
  *  between its tabs, not in the card's body, which belongs to docking. */
-function WidgetTab({ entry, selected, onSelect, panelId, side, count, attention: waiting, about }: { entry: WidgetLayout; selected: boolean; onSelect: () => void; panelId: string; side: 'avant' | 'apres' | null; count: number | null; attention: string | null; about: WidgetAbout | null }) {
+function WidgetTab({ entry, selected, panelId, side, count, attention: waiting, about }: { entry: WidgetLayout; selected: boolean; panelId: string; side: 'avant' | 'apres' | null; count: number | null; attention: string | null; about: WidgetAbout | null }) {
   const host = useWidgetHost();
   // What is wrong is said with what waits: a tab has one name and one tooltip.
   const attention = [waiting, ...about?.problems ?? []].filter(Boolean).join(' · ') || null;
   const widget = host.widget(entry.id);
-  // A short name on the tab, the full one in the tooltip and for a screen reader.
-  const short = widget?.tabTitle && widget.tabTitle !== widget.title ? widget.tabTitle : null;
+  const title = widget?.title ?? '';
+  const label = widget?.tabTitle || title;
   const { listeners, setNodeRef, isDragging } = useDraggable({ id: entry.id });
   const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `tab:${entry.id}`, disabled: !host.editing || host.dragging === entry.id });
   const mobile = useMobile();
   const cursor = isOver && side !== null && host.dragging !== entry.id ? side : null;
-  // Only the pointer lifts a tab: dnd-kit's attributes and keyboard listener
-  // would turn Enter and Space on a tab into a drag. A tab keeps its tab
-  // semantics; the stack's grip carries the keyboard drag.
-  return <button ref={(node) => { setNodeRef(node); setDropRef(node); }} type="button"
-    onPointerDown={(e) => { if (!fingerSlides(e, mobile, host.editing)) (listeners?.onPointerDown as React.PointerEventHandler<HTMLButtonElement> | undefined)?.(e); }}
-    role="tab" id={`tab-${entry.id}`} aria-controls={panelId} aria-selected={selected}
-    tabIndex={selected ? 0 : -1} onClick={onSelect}
-    // The full name and what waits in it, for the tooltip and a screen reader;
-    // a plain tab keeps its own text as its name.
-    title={short || attention ? [short ? widget?.title : null, attention].filter(Boolean).join(' · ') : undefined}
-    aria-label={(short || attention) && widget ? [[widget.title, count || null].filter(Boolean).join(' '), attention].filter(Boolean).join(' · ') : undefined}
-    // Five French tabs fit a 300 px rail. Past that (a count of two digits, a
-    // wider system font), the strip goes tight (`fitTabs`), then the tabs
-    // shrink and truncate their title, keeping the count, before it scrolls.
-    className={cn('widget-tab relative flex h-7 min-w-10 shrink items-center justify-center gap-1 rounded-md px-[5px] text-[11.5px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring', selected ? 'bg-field-page text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground', isDragging && 'opacity-40')}>
+  return <TileTab
+    ref={(node) => { setNodeRef(node); setDropRef(node); }}
+    selected={selected}
+    label={title}
+    close={{ onClick: () => host.onRemove(entry.id) }}
+    className={isDragging ? 'opacity-40' : undefined}
+    button={{
+      id: `tab-${entry.id}`,
+      'aria-controls': panelId,
+      'aria-keyshortcuts': 'M Shift+M Delete Shift+F10',
+      title: [label !== title ? title : null, attention].filter(Boolean).join(' · ') || undefined,
+      'aria-label': label !== title || attention ? [[title, count || null].filter(Boolean).join(' '), attention].filter(Boolean).join(' · ') : undefined,
+      onClick: () => host.onSelectTab(entry.id),
+      onPointerDown: (e) => {
+        if (!fingerSlides(e, mobile, host.editing)) listeners?.onPointerDown?.(e);
+      },
+      onKeyDown: (e) => {
+        if (moveKeyOf(e) === 'tab') listeners?.onKeyDown?.(e);
+      },
+    }}
+  >
     {/* A line BETWEEN two tabs, not a highlighted tab: highlighting the
         target shows what is hovered, which still leaves you guessing on which
         side the tab will fall. The side is the one `insertionSide` will decide
         on drop; same function, so the line cannot lie. */}
     {cursor && <span aria-hidden data-cursor={cursor} className={cn('pointer-events-none absolute inset-y-0.5 z-10 w-[3px] rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary)/0.7)]', cursor === 'avant' ? '-left-[2px]' : '-right-[2px]')} />}
-    {/* Gone first when the strip runs out of room (`data-tight`). */}
     {widget?.icon && <span data-tab-picto="" className="flex shrink-0"><Picto icon={widget.icon} className="size-3.5" /></span>}
-    <span data-tab-title="" className="min-w-0 max-w-40 truncate">{short ?? widget?.title}</span>
+    <span data-tab-title="">{label}</span>
     {!!count && <span data-tab-count="" className="shrink-0 tabular-nums text-muted-foreground">{count}</span>}
     <TileProblemMark about={about} />
     {waiting && <span aria-hidden data-tab-attention="" className="size-1.5 shrink-0 rounded-full bg-warning" />}
-  </button>;
+  </TileTab>;
 }
 
 /** The free space after the tab group: the target that puts a widget at the
  *  END of the stack. A tab only orders around itself, and a widget from
  *  elsewhere lands before it; without this target, the last place was out of
- *  reach. Outside the tablist, `min-w-6` keeps it visible even when the tabs
- *  overflow. */
+ *  reach. It scrolls with the last tab and fills any remaining space. */
 function WidgetTabEnd({ entry, members }: { entry: WidgetLayout; members: WidgetLayout[] }) {
   const host = useWidgetHost();
   const { setNodeRef, isOver } = useDroppable({ id: `tab-end:${entry.id}`, disabled: !host.editing });
   // Already last: the drop changes nothing, the line must promise nothing.
   const cursor = isOver && !!host.dragging && members[members.length - 1]?.id !== host.dragging;
-  return <div ref={setNodeRef} aria-hidden className="relative h-8 min-w-1 flex-1 self-center">
+  return <div ref={setNodeRef} aria-hidden className="relative h-full min-w-4 flex-1 self-center">
     {cursor && <span className="pointer-events-none absolute inset-y-0.5 left-0 z-10 w-[3px] rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary)/0.7)]" />}
   </div>;
-}
-
-/**
- * Tightens a stack's tab strip (`data-tight`, smaller padding and type) only
- * when a title would otherwise be cut: measured, since what fits depends on
- * the language, the counts and the system's font. Reset first so a strip that
- * grew wider goes back to its roomy form.
- */
-export function fitTabs(list: HTMLElement): void {
-  delete list.dataset.tight;
-  const cut = Array.from(list.querySelectorAll<HTMLElement>('[data-tab-title]')).some((title) => title.scrollWidth > title.clientWidth);
-  if (cut) list.dataset.tight = '';
 }
 
 /** What a press may never lift the card from: the controls inside the title
@@ -111,9 +106,6 @@ const INTERACTIVE = 'button, a[href], input, textarea, select, label, summary, [
 
 /** How long the pointer rests on a bare form before its handle and its menu show. */
 export const DRAG_HINT_DELAY = 2000;
-
-/** The tab strip is a raised pill: it needs more height than a title. */
-const STACK_HEADER_PX = 40;
 
 /** What the card's header is called for its controls: each card has a store of its own (`useIslandReveal`). */
 const CARD_REVEAL = 'widget-card';
@@ -137,8 +129,9 @@ export function isOnTitleHandle(
   if (!isOwn(frame, target)) return false;
   // A stack's tabs ARE its titles: they take the right click. They are left
   // out of the press only, since each lifts itself.
-  const tab = shape.tabbed && includeTabs ? target.closest('.widget-tabbar [role="tab"]') : null;
-  if (tab && frame.contains(tab)) return true;
+  const tab = shape.tabbed ? target.closest('.widget-tabbar [data-tile-tab]') : null;
+  if (tab && frame.contains(tab)) return includeTabs;
+  if (!includeTabs && target.closest('[data-tile-tab-strip]') === target) return false;
   const control = target.closest(INTERACTIVE);
   if (control && frame.contains(control)) return false;
   if (shape.bare || target.closest('.widget-header')) return true;
@@ -199,10 +192,10 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   const untitled = !grouped && !!entry.untitled;
   const tabbed = grouped;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({ id: tabbed ? `frame:${entry.id}` : entry.id });
-  const menu = useTileMenu();
+  const [menuTabId, setMenuTabId] = useState<string | null>(null);
+  const menu = useTileMenu(() => setMenuTabId(null));
   const { setNodeRef: setDockRef, isOver } = useDroppable({ id: `dock:${entry.id}`, disabled: bare || !host.editing || host.dragging === entry.id });
   const mobile = useMobile();
-  const tablist = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement | null>(null);
   const memberKey = members.map((m) => m.id).join('|');
   // Counts published by the stack's widgets (`useWidgetCount`), shown on their tabs.
@@ -253,51 +246,6 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   useColumnBarHost(columnAlone ? entry.id : null, menu.open);
   const barShown = useColumnBarShown(columnAlone ? entry.id : null);
   const headerHidden = !bare && !columnAlone && ((!grouped && isAddWidgetPlaceholder(entry.id)) || members.every((member) => member.headerHidden === true));
-  // The scrollbar is hidden, so a mouse without a horizontal wheel needs its
-  // vertical wheel translated. Non-passive listener (React's onWheel is passive,
-  // it cannot preventDefault), and only while the strip can still move that
-  // way: at either end the page keeps its scroll.
-  useEffect(() => {
-    const el = tablist.current;
-    if (!tabbed || !el) return;
-    const onWheel = (e: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth + 1 || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientWidth : 1);
-      const max = el.scrollWidth - el.clientWidth;
-      if ((delta < 0 && el.scrollLeft <= 0) || (delta > 0 && el.scrollLeft >= max - 1)) return;
-      e.preventDefault();
-      el.scrollLeft = Math.min(max, Math.max(0, el.scrollLeft + delta));
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => { el.removeEventListener('wheel', onWheel); };
-  }, [tabbed, memberKey]);
-  // The strip's width follows the card's, not its own content: observing the
-  // tab bar cannot loop on the change `fitTabs` makes.
-  const badgesKey = members.map(({ id }) => `${counts[id] ?? ''}:${attentions[id] ? 'dot' : ''}:${abouts[id]?.problems.length ? 'mark' : ''}`).join('|');
-  useLayoutEffect(() => {
-    const el = tablist.current;
-    const bar = el?.parentElement;
-    if (!tabbed || !el || !bar) return;
-    fitTabs(el);
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => fitTabs(el));
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, [tabbed, memberKey, badgesKey]);
-  // Brings the selected tab back into view, keyboard included. Done by hand on
-  // the strip: `scrollIntoView` would also scroll the page to a card below the
-  // fold when it mounts.
-  useEffect(() => {
-    const el = tablist.current;
-    const tab = el?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (!el || !tab) return;
-    const box = el.getBoundingClientRect();
-    const rect = tab.getBoundingClientRect();
-    const left = rect.left - box.left + el.scrollLeft;
-    const right = left + rect.width;
-    if (left < el.scrollLeft) el.scrollLeft = left;
-    else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth;
-  }, [entry.id, memberKey]);
   if (!widget) return null;
   const minimum = Math.max(...members.map((member) => host.widget(member.id)?.minHeight ?? 0)) + (tabbed ? 46 : 0);
   const shape = { bare, tabbed };
@@ -306,7 +254,22 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   const headerShown = headerHidden && (revealed || menu.open || host.dragging !== null || host.paletteOpen);
   const menuLabel = t('widgets.settingsFor', { title: widget.title });
   const about = abouts[entry.id] ?? null;
-  const menuItems = <WidgetMenuItems entry={entry} grouped={grouped} bare={bare} headerHidden={headerHidden} about={about} extra={menus[entry.id] ?? undefined} />;
+  const menuEntry = tabbed && menu.open ? members.find(({ id }) => id === menuTabId) ?? entry : entry;
+  const moveFromMenu = () => {
+    const tab = document.getElementById(`tab-${menuEntry.id}`);
+    // Let the menu release focus before handing control to dnd-kit's keyboard sensor.
+    tab?.ownerDocument.defaultView?.requestAnimationFrame(() => {
+      tab?.focus({ preventScroll: true });
+      tab?.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true, cancelable: true }));
+    });
+  };
+  const menuItems = <WidgetMenuItems entry={menuEntry} grouped={grouped} bare={bare} headerHidden={headerHidden} about={abouts[menuEntry.id] ?? null} extra={[
+    ...menus[menuEntry.id] ?? [],
+    ...(tabbed ? [{
+      key: 'move-tab', label: t('cockpit.board.move', { title: host.widget(menuEntry.id)?.title ?? widget.title }),
+      icon: <Move className="size-4" aria-hidden />, onSelect: moveFromMenu,
+    }] : []),
+  ]} />;
   const showTools = bare ? hintShown || menu.open || host.paletteOpen : columnAlone ? barShown : revealed || host.paletteOpen;
   // The keyboard lifts the card by its handle, a real button.
   const handle = <TileHandle revealed={showTools} title={t('cockpit.board.move', { title: widget.title })} keyboard={{ ref: setActivatorNodeRef, props: { ...attributes, ...listeners } }} />;
@@ -330,8 +293,9 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
     onContextMenu={(e) => {
       if (wantsNativeMenu(e.target) || !onTitle(e, true)) return;
       if (tabbed) {
-        const tab = (e.target as Element).closest<HTMLElement>('[role="tab"]');
+        const tab = (e.target as Element).closest('[data-tile-tab]')?.querySelector<HTMLElement>('[role="tab"]');
         const id = tab?.id.startsWith('tab-') ? tab.id.slice(4) : null;
+        setMenuTabId(id);
         if (id && id !== entry.id) host.onSelectTab(id);
       }
       e.preventDefault();
@@ -364,13 +328,13 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
       menu={menu}
       menuLabel={menuLabel}
       menuItems={menuItems}
-      handle={handle}
-      onClose={() => host.onRemove(entry.id)}
+      menuButton={!tabbed}
+      handle={!tabbed && handle}
+      onClose={tabbed ? undefined : () => host.onRemove(entry.id)}
       closeLabel={t('widgets.remove', { title: widget.title })}
-      // A stack has no room to spare: at 300 px, five tabs keep their whole title only with the controls close together.
       listens={columnAlone ? { 'data-column-bar': entry.id, ...columnHover(entry.id), ...columnFocus(entry.id) } : undefined}
-      className={cn('widget-header z-[1] cursor-grab active:cursor-grabbing', columnAlone ? cn('absolute inset-x-0 top-0', columnBarClasses(barShown)) : 'relative', tabbed &&'widget-tabbar mb-1.5 gap-0 px-1 pt-1.5 [&>[data-tile-controls]]:gap-0')}
-      style={{ height: tabbed ? STACK_HEADER_PX : TILE_HEADER_PX }}
+      className={cn('widget-header z-[1] cursor-grab active:cursor-grabbing', columnAlone ? cn('absolute inset-x-0 top-0', columnBarClasses(barShown)) : 'relative', tabbed && 'widget-tabbar')}
+      style={{ height: TILE_HEADER_PX }}
     >
       {!tabbed && <div className="flex min-w-0 flex-1 items-center gap-1.5">
         {columnAlone ? <ColumnAddButton actions={about?.actions} />
@@ -379,18 +343,41 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
         {!!count && <span data-tile-count="" className="shrink-0 text-xs tabular-nums text-muted-foreground">{count}</span>}
         <TileProblemMark about={about} onOpen={menu.openFromButton} />
       </div>}
-      {tabbed && <><div ref={tablist} role="tablist" aria-label={t('widgets.tabs')} className="widget-tablist flex min-w-0 items-center overflow-x-auto rounded-lg bg-muted p-[3px]"
+      {tabbed && <TileTabStrip active={entry.id} aria-label={t('widgets.tabs')}
       onKeyDown={(e) => {
-        if (host.dragging) return;
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+        if (host.dragging || e.defaultPrevented || !(e.target instanceof HTMLElement) || e.target.getAttribute('role') !== 'tab') return;
+        const id = e.target.id.slice(4);
+        if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+          e.preventDefault();
+          setMenuTabId(id);
+          menu.openFromAnchor(e.target);
+          return;
+        }
+        if (moveKeyOf(e) === 'island') {
+          listeners?.onKeyDown?.(e);
+          return;
+        }
+        if (e.key === 'Delete') {
+          e.preventDefault();
+          const next = entry.id === id ? members.find((member) => member.id !== id)?.id : entry.id;
+          const owner = e.target.ownerDocument;
+          host.onRemove(id);
+          owner.defaultView?.requestAnimationFrame(() => {
+            const control = owner.getElementById(`tab-${next}`)
+              ?? Array.from(owner.querySelectorAll<HTMLElement>('[data-widget-id]')).find((card) => card.dataset.widgetId === next)?.querySelector<HTMLElement>('[data-tile-handle]');
+            control?.focus({ preventScroll: true });
+          });
+          return;
+        }
+        const next = tabForKey(members.map((member) => member.id), id, e.key);
+        if (!next) return;
         e.preventDefault();
-        const index = members.findIndex((w) => w.id === entry.id);
-        const next = e.key === 'Home' ? 0 : e.key === 'End' ? members.length - 1 : (index + (e.key === 'ArrowRight' ? 1 : -1) + members.length) % members.length;
-        host.onSelectTab(members[next]!.id);
-        document.getElementById(`tab-${members[next]!.id}`)?.focus();
+        host.onSelectTab(next);
+        document.getElementById(`tab-${next}`)?.focus({ preventScroll: true });
       }}>
-      {members.map((member) => <WidgetTab key={member.id} entry={member} selected={member.id === entry.id} onSelect={() => host.onSelectTab(member.id)} panelId={`panel-${member.id}`} side={cursorSide(members, host.dragging, member.id)} count={counts[member.id] ?? null} attention={attentions[member.id] ?? null} about={abouts[member.id] ?? null} />)}
-    </div><WidgetTabEnd entry={entry} members={members} /></>}
+      {members.map((member) => <WidgetTab key={member.id} entry={member} selected={member.id === entry.id} panelId={`panel-${member.id}`} side={cursorSide(members, host.dragging, member.id)} count={counts[member.id] ?? null} attention={attentions[member.id] ?? null} about={abouts[member.id] ?? null} />)}
+      <WidgetTabEnd entry={entry} members={members} />
+      </TileTabStrip>}
     </TileHeader>}
     {/* Over the content, so a frame or a canvas inside it does not swallow the pointer. */}
     {headerHidden && !headerShown && <div data-widget-header-edge="" aria-hidden {...revealZone(CARD_REVEAL)} className="absolute inset-x-0 top-0 z-[24] h-3" />}
