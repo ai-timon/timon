@@ -17,7 +17,10 @@ test('a call alone is asked about as a call, staying by default, in every shippe
   assert.equal(en.buttons[LEAVE], 'Hang up and leave');
   assert.equal(en.defaultId, 1, 'Enter stays on the call');
   assert.equal(en.cancelId, 1, 'Escape stays on the call');
-  for (const tag of readdirSync(new URL('../../app/src/locales', import.meta.url))) {
+  // `.generated`, written by the app's locale build, is not a language.
+  const tags = readdirSync(new URL('../../app/src/locales', import.meta.url)).filter((tag) => !tag.startsWith('.'));
+  assert.ok(tags.includes('fr'));
+  for (const tag of tags) {
     const call = unloadPrompt(tag, 'Timon', true);
     const changes = unloadPrompt(tag, 'Timon');
     assert.notEqual(call.message, changes.message, tag);
