@@ -26,7 +26,7 @@
  */
 
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { TIMON_HOME } from './paths.js';
 import { drain } from './sliced-work.js';
@@ -66,13 +66,42 @@ export type PersistedAttachment = {
   mime: string;
 };
 
+const MAX_NAME_CHARS = 120;
+
+/** Device names Windows refuses as a file name, whatever the extension
+ *  (same rule as `attachments.ts`). */
+const WINDOWS_RESERVED = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
+
+/** Cuts a name to the limit. Windows drops trailing dots and spaces, so the
+ *  file would not be found under the name announced: none is left, even by the cut. */
+function boundName(name: string): string {
+  return name.slice(0, MAX_NAME_CHARS).replace(/[. ]+$/, '');
+}
+
 /** Reduces a name provided by the client to a harmless basename. Anything that
  *  is neither a letter, nor a digit, nor `. - _ ( ) space` becomes `_`: the
- *  separators and `..` disappear by construction. */
+ *  separators and `..` disappear by construction. A Windows device name gets a
+ *  `_` prefix on every system, so a name does not depend on the host. */
 export function safeAttachmentName(raw: unknown): string {
   const base = typeof raw === 'string' ? raw.split(/[\\/]/).pop() ?? '' : '';
-  const cleaned = base.replace(/[^\w.() -]+/g, '_').replace(/^\.+/, '').trim();
-  return (cleaned || 'file').slice(0, 120);
+  const name = boundName(base.replace(/[^\w.() -]+/g, '_').replace(/^\.+/, '').trim()) || 'file';
+  // Trimmed: Windows also reads `NUL .txt` as the device.
+  return WINDOWS_RESERVED.test(name.split('.')[0]!.trim()) ? boundName(`_${name}`) : name;
+}
+
+/** `name`, or `stem-2.ext`, `stem-3.ext`… when the turn already holds it.
+ *  `used` holds lowercase names: Windows and macOS ignore case by default. */
+function uniqueName(name: string, used: ReadonlySet<string>): string {
+  let candidate = name;
+  for (let n = 2; used.has(candidate.toLowerCase()); n += 1) {
+    const suffix = `-${n}`;
+    // An "extension" that leaves no room for a stem is just part of the name.
+    const found = extname(name);
+    const ext = found.length + suffix.length < MAX_NAME_CHARS ? found : '';
+    const stem = name.slice(0, name.length - ext.length);
+    candidate = `${stem.slice(0, MAX_NAME_CHARS - suffix.length - ext.length)}${suffix}${ext}`;
+  }
+  return candidate;
 }
 
 /**
@@ -92,6 +121,7 @@ export function persistChatAttachments(
   // the name announced to the agent stays the one the human attached.
   const dir = join(chatAttachmentsRoot(), safeAttachmentName(missionId), randomUUID());
   const saved: PersistedAttachment[] = [];
+  const used = new Set<string>();
   let total = 0;
   for (const raw of inputs as ChatAttachmentInput[]) {
     if (!raw || typeof raw !== 'object' || typeof raw.data !== 'string') continue;
@@ -113,13 +143,15 @@ export function persistChatAttachments(
       continue;
     }
     if (saved.length === 0) mkdirSync(dir, { recursive: true, mode: 0o700 });
-    // The name stays readable for the agent; the folder's uuid is enough to avoid
-    // any collision between two turns.
-    const full = join(dir, name);
-    writeFileSync(full, bytes);
+    // The name stays readable for the agent. The folder's uuid avoids a collision
+    // between two turns; within this one, a taken name gets a number.
+    const savedName = uniqueName(name, used);
+    used.add(savedName.toLowerCase());
+    const full = join(dir, savedName);
+    writeFileSync(full, bytes, { mode: 0o600 });
     total += bytes.length;
     saved.push({
-      name,
+      name: savedName,
       path: full,
       size: bytes.length,
       mime: typeof raw.mime === 'string' && raw.mime ? raw.mime : 'application/octet-stream',
