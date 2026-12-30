@@ -216,7 +216,7 @@ function buildLayout(
     ?? null;
   // The popups stay where they are: the proposal describes the docked tree.
   // A popup whose every tab the layout took in is dropped by the normalisation.
-  return { tree: normalizeIslandTree({ v: 1, root, focus, ...(current.floats ? { floats: current.floats } : {}) }), dropped, added };
+  return { tree: normalizeIslandTree({ v: 1, root, focus, floats: current.floats, sideColumnsMigrated: current.sideColumnsMigrated }), dropped, added };
 }
 
 /**
