@@ -75,7 +75,6 @@ export const CLIENT_OWNERS = {
   'working-agents': 'agents',
   // Client halves whose daemon half is not in the catalog: each owns itself.
   'mcp-remote-access': 'mcp-remote-access',
-  'project-signals': 'project-signals',
   'provider-acp': 'provider-acp',
   'provider-claude': 'provider-claude',
   'widget-card-island': 'widget-card-island',
