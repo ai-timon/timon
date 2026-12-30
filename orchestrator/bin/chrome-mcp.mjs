@@ -139,5 +139,5 @@ const send = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
       send({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: String(error?.message ?? error) } });
     }
   });
-  lines.on('close', () => process.exit(0));
+  // No exit on 'close': stdin may end while calls are still running. Once they are answered nothing keeps the process alive.
 }
