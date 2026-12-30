@@ -98,7 +98,9 @@
     },
     "drag": {
       "island": "Drag to move this island",
-      "popup": "Drag to move this popup. Hold Shift while dragging to dock it."
+      "popup": "Drag to move this popup. Hold Shift while dragging to dock it.",
+      "dockKey": "Shift to dock",
+      "dockEdge": "Move to an edge to dock"
     },
     "chat": {
       "title": "Chat",

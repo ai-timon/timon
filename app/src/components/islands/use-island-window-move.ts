@@ -59,6 +59,12 @@ export type IslandWindowMove = {
    * back inside on release.
    */
   shift: { x: number; y: number } | null;
+  /**
+   * What the header of a moved popup says about docking: the key to hold, then,
+   * once held, where to go. `null` = nothing: a place is drawn and speaks for
+   * itself, a docked island needs no key, a finger has none to hold.
+   */
+  hint: 'key' | 'edge' | null;
 };
 
 /** What a gesture looks at: tiles, where they are, and where that is on screen. */
@@ -128,6 +134,7 @@ export function useIslandWindowMove({
     const startTree = treeRef.current;
     const { origin } = stage;
     const tile = !floatOf(startTree, leafId);
+    const hinted = !tile && e.pointerType !== 'touch';
     const width = Math.min(placed.width, tile ? TILE_OUTLINE.width : placed.width);
     const height = Math.min(placed.height, tile ? TILE_OUTLINE.height : placed.height);
     // The point of the header under the pointer stays under it, scaled with a narrower outline.
@@ -184,9 +191,10 @@ export function useIslandWindowMove({
       target = targetAt(ev);
       const next = target;
       const refused = next && refusalOf(next);
-      setState((old) => (old && sameDropTarget(old.target, next) && old.refused === refused && !outline && !old.outline && sameShift(old.shift, shift)
+      const hint = !hinted || next ? null : ev.shiftKey ? 'edge' : 'key';
+      setState((old) => (old && sameDropTarget(old.target, next) && old.refused === refused && !outline && !old.outline && sameShift(old.shift, shift) && old.hint === hint
         ? old
-        : { leafId, target: next, refused, outline, shift }));
+        : { leafId, target: next, refused, outline, shift, hint }));
     };
     const finish = (commit: boolean) => {
       cleanup.current?.();

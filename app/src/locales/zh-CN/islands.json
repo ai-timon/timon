@@ -98,7 +98,9 @@
     },
     "drag": {
       "island": "拖动以移动此面板",
-      "popup": "拖动以移动此浮窗。拖动时按住 Shift 可将其停靠。"
+      "popup": "拖动以移动此浮窗。拖动时按住 Shift 可将其停靠。",
+      "dockKey": "按住 Shift 停靠",
+      "dockEdge": "移到边缘即可停靠"
     },
     "chat": {
       "title": "聊天",
