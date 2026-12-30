@@ -190,7 +190,7 @@ When the pull request is open and the job's branch holds commits it does not hav
 
 The row's button is otherwise the repair the pull request calls for, when one may start (below); otherwise **Preview** while the job has something to land, and **Open the pull request** once it is merged or closed. Its menu (**…**) holds the other repairs the pull request calls for, **Preview** or **Open the pull request**, **Show the TO DO (#n)** for each idea the job carries, **Open the job** for the conversation of the mission that pilots it, and **Refresh the checks**. A row marked **to approve** has a comment waiting for you in [Publish on GitHub](#publish-on-github): click the mark to read it. In an agent's chat the widget lists the jobs of the conversation's project; elsewhere, the project picked for **Pull requests**, or every project.
 
-The list is read again each time its tab comes to the front. Inside the stack, **Refresh** sits in the widget's menu (the gear, or a right click on the tabs); a **Jobs** card on its own keeps it in its header.
+The list is read again each time its tab comes to the front. Inside the stack, **Refresh** sits in the widget's menu (its arrow, or a right click on the tabs); a **Jobs** card on its own keeps it in its header.
 
 Timon reads the checks from GitHub when the widget appears, then about once a minute while a check is still running and the page is visible. The background poller that notices a merged pull request keeps its own five-minute pace.
 
@@ -255,7 +255,7 @@ Once the idea has a job, its pull request closes the issue for you (below); you 
 
 Each row is an issue: its title, then its number, its author and its label. The issues you have not imported come first. One button imports the issue as an idea; once imported, the row shows **TO DO** (and **PR #51** when the idea's job has a pull request), and the same button opens the idea. The row's menu (**…**) has **Import and plan…**, **Read the text**, **Open on GitHub**, **Copy the link** and **Do not suggest again**, which hides the issue from the list. **Import and plan…** imports the issue, then opens its idea: **Send back to the orchestrator** there hands it to the orchestrator, which plans it with you. The list is read again on its own when an imported idea is done, resolved or deleted elsewhere.
 
-Under the list, **2 hidden issues** counts the issues you asked not to suggest again; **Review** lists them, with the title they had, and the eye button shows one again. The number on the tab (**Issues 2**) is how many issues are left to import, and **Refresh** sits in the widget's menu (the gear, or a right click on the tabs); an **Issues** card on its own shows both in its header.
+Under the list, **2 hidden issues** counts the issues you asked not to suggest again; **Review** lists them, with the title they had, and the eye button shows one again. The number on the tab (**Issues 2**) is how many issues are left to import, and **Refresh** sits in the widget's menu (its arrow, or a right click on the tabs); an **Issues** card on its own shows both in its header.
 
 **Read the text** opens the **Issue** window: the issue's description as written on GitHub, shown as plain text and marked as outside data, whole as the idea will keep it, with the project and the link the idea will keep. **Import as TO DO** imports it, **Import and plan…** imports it and opens its idea; a closed issue cannot be imported.
 
