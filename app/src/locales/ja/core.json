@@ -2145,9 +2145,8 @@
       "dropped": "{title} を配置しました。",
       "cancelled": "{title} の移動をキャンセルしました。"
     },
-    "style": "ウィジェットの外観",
+    "style": "外観",
     "followSiteStyle": "サイトのスタイルに従う",
-    "settings": "ウィジェットの設定",
     "settingsFor": "{title} の設定",
     "delete": "削除",
     "removed": "{title} を削除しました",
@@ -2155,7 +2154,6 @@
     "borderless": "枠線なし",
     "transparent": "透明な背景",
     "untitled": "タイトルを隠す",
-    "hideHeader": "ヘッダーを隠す",
     "detach": "タブを切り離す",
     "tabs": "ウィジェット",
     "insert": "ここに挿入",

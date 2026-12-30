@@ -2375,9 +2375,8 @@
       "dropped": "Dropped {title}.",
       "cancelled": "Moving {title} was cancelled."
     },
-    "style": "Widget appearance",
+    "style": "Appearance",
     "followSiteStyle": "Follow the site style",
-    "settings": "Widget settings",
     "settingsFor": "Settings of {title}",
     "delete": "Delete",
     "removed": "{title} removed",
@@ -2385,7 +2384,6 @@
     "borderless": "No borders",
     "transparent": "Transparent background",
     "untitled": "Hide title",
-    "hideHeader": "Hide header",
     "detach": "Detach tab",
     "tabs": "Widgets",
     "insert": "Insert here",

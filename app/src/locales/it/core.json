@@ -2145,9 +2145,8 @@
       "dropped": "Rilasciato {title}.",
       "cancelled": "Lo spostamento di {title} è stato annullato."
     },
-    "style": "Aspetto del widget",
+    "style": "Aspetto",
     "followSiteStyle": "Segui lo stile del sito",
-    "settings": "Impostazioni del widget",
     "settingsFor": "Impostazioni di {title}",
     "delete": "Elimina",
     "removed": "{title} rimosso",
@@ -2155,7 +2154,6 @@
     "borderless": "Senza bordi",
     "transparent": "Sfondo trasparente",
     "untitled": "Nascondi il titolo",
-    "hideHeader": "Nascondi l’intestazione",
     "detach": "Scollega la scheda",
     "tabs": "Widget",
     "insert": "Inserisci qui",
