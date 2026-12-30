@@ -49,8 +49,8 @@ export async function session(base: string, requests: Array<Record<string, unkno
   });
 }
 
-/** One CLI process: runs `timon <argv...>` against the stub, returns exit code + output. */
-export async function cli(base: string, argv: string[], envExtra: NodeJS.ProcessEnv = {}, input?: string): Promise<{ code: number; out: string }> {
+/** One CLI process: runs `timon <argv...>` against the stub, returns exit code + output (`out` is both streams, `stdout` what a pipe would read). */
+export async function cli(base: string, argv: string[], envExtra: NodeJS.ProcessEnv = {}, input?: string): Promise<{ code: number; out: string; stdout: string }> {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     TIMON_HOME: mkdtempSync(join(tmpdir(), 'timon-cli-parity-')),
@@ -71,7 +71,7 @@ export async function cli(base: string, argv: string[], envExtra: NodeJS.Process
   return await new Promise((resolve, reject) => {
     const timer = setTimeout(() => { child.kill(); reject(new Error('CLI timeout')); }, 15_000);
     child.on('error', (e) => { clearTimeout(timer); reject(e); });
-    child.on('exit', (code) => { clearTimeout(timer); resolve({ code: code ?? 0, out: out + err }); });
+    child.on('exit', (code) => { clearTimeout(timer); resolve({ code: code ?? 0, out: out + err, stdout: out }); });
   });
 }
 
