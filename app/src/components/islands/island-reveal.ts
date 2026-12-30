@@ -20,18 +20,29 @@ const HOLD_SLACK_PX = 10;
 export type IslandReveal = {
   shown: () => string | null;
   show: (id: string | null) => void;
+  /** The island whose hidden header the keyboard is in: the pointer leaving another does not hide it. */
+  kept: () => string | null;
+  keep: (id: string | null) => void;
   subscribe: (listener: () => void) => () => void;
 };
 
 function createIslandReveal(): IslandReveal {
   let current: string | null = null;
+  let kept: string | null = null;
   const listeners = new Set<() => void>();
+  const emit = () => { for (const listener of [...listeners]) listener(); };
   return {
     shown: () => current,
     show: (id) => {
       if (id === current) return;
       current = id;
-      for (const listener of [...listeners]) listener();
+      emit();
+    },
+    kept: () => kept,
+    keep: (id) => {
+      if (id === kept) return;
+      kept = id;
+      emit();
     },
     subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
@@ -41,7 +52,7 @@ const nobody = () => () => {};
 
 /** Whether the controls of `id` show. Always, without a store (a view that does not hide them). */
 export function useIslandRevealed(reveal: IslandReveal | null, id: string): boolean {
-  return useSyncExternalStore(reveal?.subscribe ?? nobody, () => !reveal || reveal.shown() === id, () => !reveal);
+  return useSyncExternalStore(reveal?.subscribe ?? nobody, () => !reveal || reveal.shown() === id || reveal.kept() === id, () => !reveal);
 }
 
 /**

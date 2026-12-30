@@ -122,7 +122,7 @@ import { boardWidgets, closedCards, holdsGrid, WIDGET_CARD_TYPE, widgetOfTab } f
 import { useCockpitBoardValue, type IslandBoard } from '@/components/cockpit/use-cockpit-board';
 import { beginIslandDrag, setIslandWindowMoving, useIslandDrag, type IslandDrag } from '@/lib/island-drag';
 import { exclusiveOwner, type ExclusiveCandidate } from '@/lib/island-exclusive';
-import { IslandUnderPopupContext, islandsUnderPopups } from '@/lib/island-cover';
+import { IslandUnderPopupContext, islandsUnderPopups, useIslandUnderPopup } from '@/lib/island-cover';
 import { dropLabelKey, type IslandDragSource, type IslandDropRefusal, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
 import { closeColumn, columnsAway, columnsBeside, gestureTree, holdsOfPage, lentCards, planDropWithColumns, withoutColumns, type PageColumns } from '@/lib/page-columns';
 import {
@@ -1500,6 +1500,7 @@ export function IslandWorkspaceView({
             </IslandPaintedContext.Provider>
           ) : (
             <IslandUnderPopupContext.Provider value={underPopups.has(leaf.id)}>
+            <UnderHiddenHeader islandId={leaf.id} reveal={reveal} hides={!stacked && hidesHeader(leaf)}>
               <IslandTabBody
                 islandId={leaf.id}
                 tab={tab}
@@ -1510,6 +1511,7 @@ export function IslandWorkspaceView({
                 primary={isPrimary(tab, type?.options.exclusive)}
                 actions={actionsOf(tab.id)}
               />
+            </UnderHiddenHeader>
             </IslandUnderPopupContext.Provider>
           )}
           </IslandGlassScopeProvider>
@@ -1787,6 +1789,22 @@ function tabBarKeyDown(
 }
 
 /**
+ * Tells the content of an island that its hidden header is out over it, the way
+ * a popup above it does: the desktop's native browser view, painted above the
+ * whole DOM, would cover the title and the buttons.
+ */
+function UnderHiddenHeader({ islandId, reveal, hides, children }: {
+  islandId: string;
+  reveal: IslandReveal | null;
+  hides: boolean;
+  children: ReactNode;
+}): ReactElement {
+  const underPopup = useIslandUnderPopup();
+  const shown = useIslandRevealed(reveal, islandId);
+  return <IslandUnderPopupContext.Provider value={underPopup || (hides && shown)}>{children}</IslandUnderPopupContext.Provider>;
+}
+
+/**
  * The header of an island that hides it: over the content, whose place does not
  * move, and seen with the pointer on the island's top edge, the keyboard in it,
  * a long press on the island, or its menu open. Under the popups and gutters.
@@ -1800,6 +1818,8 @@ function HiddenIslandHeader({ islandId, rect, reveal, wanted, onFocusIsland, chi
   children: ReactNode;
 }): ReactElement {
   const shown = useIslandRevealed(reveal, islandId) || wanted;
+  // The keyboard shows it by CSS alone: said too, for what lies under it.
+  useEffect(() => () => { if (reveal?.kept() === islandId) reveal.keep(null); }, [reveal, islandId]);
   return (
     <div
       data-island-header={islandId}
@@ -1807,6 +1827,8 @@ function HiddenIslandHeader({ islandId, rect, reveal, wanted, onFocusIsland, chi
       className="pointer-events-none absolute z-[5]"
       style={{ ...rectStyle(rect), ...CONFINED_VARS, height: HEADER_PX }}
       onPointerDownCapture={onFocusIsland}
+      onFocus={(e) => { if (e.target.matches(':focus-visible')) reveal?.keep(islandId); }}
+      onBlur={() => { reveal?.keep(null); }}
     >
       <div aria-hidden data-island-header-edge="" className="pointer-events-auto absolute inset-x-0 top-0" style={{ height: HEADER_EDGE_PX }} />
       <div

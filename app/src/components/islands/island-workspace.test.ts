@@ -39,6 +39,7 @@ async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive =
   const { startSecondaryPoll } = await import('@/lib/secondary-poll');
   const { WidgetHost } = await import('@/components/widget-host/widget-host');
   const { useIslandContent } = await import('./island-content');
+  const { useIslandUnderPopup } = await import('@/lib/island-cover');
 
   slots.resetSlotsForTests();
   slots.declareSlot('island.content', 'list');
@@ -46,9 +47,10 @@ async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive =
   const setters = new Map<string, (next: IslandParams) => void>();
   function Board() {
     const { params, active, primary, setParams } = useIslandContent();
+    const covered = useIslandUnderPopup();
     setters.set(String(params.id), setParams);
     React.useEffect(() => { mounts.push(String(params.id)); }, [params.id]);
-    return React.createElement('p', { 'data-board': String(params.id), 'data-active': String(active), 'data-primary': String(primary) }, `board ${String(params.id)}`);
+    return React.createElement('p', { 'data-board': String(params.id), 'data-active': String(active), 'data-primary': String(primary), 'data-covered': String(covered) }, `board ${String(params.id)}`);
   }
   // The route page polls its list the way Missions, the inbox and Stats do.
   const pageReads = { count: 0 };
@@ -1162,6 +1164,31 @@ test('a hidden header still takes the focus key and a drop on its title; the pag
   assert.equal(document.activeElement?.closest('[data-island-header]')?.getAttribute('data-island-header'), a);
   await w.act(() => { key(document.activeElement!, 'F6'); });
   assert.equal(document.activeElement?.closest('[data-island]')?.getAttribute('data-island'), page, 'and leaves from it');
+});
+
+test('a hidden header out over its island tells the content under it, and it alone', async (t) => {
+  // The native browser view is painted above the DOM: it leaves on this signal.
+  const w = await twoTiles(t);
+  await w.act(() => { w.chassis(w.a).querySelector('[data-island-tab-handle]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+  await w.act(() => { document.querySelector<HTMLElement>('[data-island-menu="hide-header"]')!.click(); });
+  await w.set(w.now());
+  await w.act(() => { (document.activeElement as HTMLElement | null)?.blur(); });
+  const covered = (id: string) => document.querySelector<HTMLElement>(`[data-board="${id}"]`)!.dataset.covered;
+  const over = (el: Element) => w.act(() => { el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
+  assert.deepEqual([covered('a'), covered('b')], ['false', 'false']);
+  await over(document.querySelector(`[data-island-header="${w.a}"] [data-island-header-edge]`)!);
+  assert.deepEqual([covered('a'), covered('b')], ['true', 'false']);
+  await over(document.querySelector('[data-board="b"]')!);
+  assert.equal(covered('a'), 'false');
+
+  // jsdom never matches `:focus-visible` on its own terms: the keyboard is said here.
+  const title = document.querySelector<HTMLElement>(`[data-island-header="${w.a}"] [data-island-tab-handle]`)!;
+  const matches = title.matches.bind(title);
+  title.matches = (selector: string) => selector === ':focus-visible' || matches(selector);
+  await w.act(() => { title.focus(); });
+  assert.equal(covered('a'), 'true', 'the keyboard brings it too');
+  await w.act(() => { title.blur(); });
+  assert.equal(covered('a'), 'false');
 });
 
 test('a popup against the border shows where it docks, docks there on release, and Escape puts it back', async (t) => {
