@@ -208,6 +208,8 @@ export type PluginPreview = {
   declares: Record<string, string>;
   modifies: string[];
   contains: string[];
+  /** Installing it may put code in the daemon's process ({@link mayRunInDaemon}); `true` when the manifest is refused. */
+  runsInDaemon: boolean;
   settings: string[];
   webhooks: string[];
   /**
@@ -339,7 +341,15 @@ type StagedSibling = { dir: string; pkg: string; rel: string };
 /** Where a package's files are, to read its bundle's children from. */
 type ChildSource = Pick<Staged, 'dir' | 'format' | 'install' | 'siblings'>;
 
-type ConfirmAdd = (preview: Pick<AddResult, 'id' | 'version' | 'signature' | 'updatesUnsigned'> & { manifest: PluginManifest }) => Promise<boolean>;
+type ConfirmAdd = (preview: Pick<AddResult, 'id' | 'version' | 'signature' | 'updatesUnsigned'> & { manifest: PluginManifest; runsInDaemon: boolean }) => Promise<boolean>;
+
+/**
+ * A browser-only package or a data pack puts nothing in the daemon. A bundle
+ * counts whatever its own files are: what it brings is installed with it.
+ */
+function mayRunInDaemon(dir: string, json: unknown, manifest: PluginManifest): boolean {
+  return manifest.kind.includes('bundle') || hasHostHalf(dir, json, manifest);
+}
 
 /** A child as read, with the manifest the preview does not hand out. */
 type ChildRead = { preview: BundleChildPreview; manifest: PluginManifest | null; takenOver: boolean };
@@ -1121,6 +1131,7 @@ export class PluginInstallSources {
     const { manifest } = res;
     return confirm({
       id: manifest.id, version: typeof json.version === 'string' ? json.version : '0.0.0', manifest,
+      runsInDaemon: mayRunInDaemon(dir, json, manifest),
       signature: signature.ok ? { ok: true, keyId: signature.signature.keyId } : signature,
       updatesUnsigned: signature.ok && signsUnsignedCopy(boundPluginPackage(manifest.id), { pkg: json.name, trust: 'signed' }),
     });
@@ -1229,6 +1240,7 @@ export class PluginInstallSources {
       declares: manifest?.declares ?? {},
       modifies: manifest?.modifies ?? [],
       contains: manifest?.contains ?? [],
+      runsInDaemon: manifest ? mayRunInDaemon(dir, json, manifest) : true,
       settings: (manifest?.settings ?? []).map((s) => s.label),
       webhooks: (manifest?.webhooks ?? []).map((w) => w.name),
       provider: manifest ? providerPreview(manifest) : null,

@@ -13,9 +13,9 @@ const { cmdPluginCatalog, unreviewedRisk } = await import('../bin/cli-marketplac
 type Trust = 'official' | 'verified' | 'community';
 type Call = { method: string; path: string; body: unknown };
 
-function staged(trust: Trust, sensitive: string[]) {
+function staged(trust: Trust, sensitive: string[], runsInDaemon?: boolean) {
   return {
-    preview: { token: 'a'.repeat(48), label: 'Shell helper', pkg: 'shell-helper', installable: true, installed: null },
+    preview: { token: 'a'.repeat(48), label: 'Shell helper', pkg: 'shell-helper', installable: true, installed: null, runsInDaemon },
     catalog: {
       id: 'shell-helper', version: '1.0.0', channel: 'stable', publisher: 'acme', trust,
       permissions: ['usage:read', ...sensitive], sensitive, checks: [{ check: 'review', reviewed: trust !== 'community' }],
@@ -24,7 +24,7 @@ function staged(trust: Trust, sensitive: string[]) {
   };
 }
 
-async function run(argv: string[], answer: { trust: Trust; sensitive: string[] }, replies: boolean[] = []) {
+async function run(argv: string[], answer: { trust: Trust; sensitive: string[]; runsInDaemon?: boolean }, replies: boolean[] = []) {
   const calls: Call[] = [];
   const questions: string[] = [];
   let out = '';
@@ -34,7 +34,7 @@ async function run(argv: string[], answer: { trust: Trust; sensitive: string[] }
     api: 'http://127.0.0.1:1',
     httpRaw: async (method: string, path: string, body: unknown) => {
       calls.push({ method, path, body });
-      if (path === '/api/marketplace/install') return { ok: true, status: 201, body: staged(answer.trust, answer.sensitive) };
+      if (path === '/api/marketplace/install') return { ok: true, status: 201, body: staged(answer.trust, answer.sensitive, answer.runsInDaemon) };
       if (path === '/api/plugins/-/install/confirm') return { ok: true, status: 200, body: { ok: true, id: 'shell-helper', version: '1.0.0', refused: null } };
       return { ok: true, status: 200, body: {} };
     },
@@ -91,6 +91,14 @@ for (const trust of ['official', 'verified'] as const) {
     assert.deepEqual(r.confirms, [{ token: 'a'.repeat(48), confirm: true }]);
   });
 }
+
+test('the daemon warning follows what the daemon says of the package, and stays when it says nothing', async () => {
+  const asked = async (runsInDaemon?: boolean): Promise<string> =>
+    (await run(['shell-helper'], { trust: 'official', sensitive: [], runsInDaemon }, [false])).questions[0] ?? '';
+  assert.match(await asked(true), /runs IN the daemon process/);
+  assert.match(await asked(), /runs IN the daemon process/);
+  assert.equal(await asked(false), 'Install and activate? [y/N] ');
+});
 
 test('a bundle\'s community child counts: its sensitive permissions are listed once', () => {
   const root = staged('verified', ['host:exec']);

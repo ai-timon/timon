@@ -139,6 +139,44 @@ test('a non-interactive add keeps the linked checkout, vault grant and HTTP host
   assert.equal(realpathSync(join(home, 'plugins', 'node_modules', id)), realpathSync(dir));
 });
 
+const DAEMON_WARNING = /This plugin runs IN the daemon process/;
+
+test('the daemon warning is kept for a package with a host half, or a bundle', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'timon-cli-zip-'));
+  const work = mkdtempSync(join(tmpdir(), 'timon-cli-zip-src-'));
+  const manifest = (n: number, kind: string, extra: Record<string, unknown> = {}) => ({
+    id: `acme-zip-demo-${n}`, apiVersion: 1, kind, permissions: [], client: { slots: [kind === 'theme' ? 'theme' : 'cockpit.widget'] }, ...extra,
+  });
+  const browserOnly = { main: undefined, exports: { './client': './client.js' } };
+  const asked = async (n: number, extra: Record<string, unknown>): Promise<string> => {
+    const r = await runTimon(['plugin', 'add', pluginZip(work, n, extra)], home, 'n');
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /Install and activate\? \[y\/N\]/);
+    return r.stdout;
+  };
+  try {
+    assert.match(await asked(8, { timon: manifest(8, 'widget') }), DAEMON_WARNING, '`main` is a host half');
+    // The zip carries an `index.js`: without `main` the daemon still imports it.
+    assert.match(await asked(9, { ...browserOnly, timon: manifest(9, 'widget') }), DAEMON_WARNING);
+    const bundle = join(work, 'bundle.zip');
+    writeFileSync(bundle, buildZip([{ path: 'p/package.json', data: JSON.stringify({ name: '@acme/bundle', version: '1.0.0', timon: manifest(10, 'bundle', { client: undefined, contains: ['acme-child'] }) }) }]));
+    const bundled = await runTimon(['plugin', 'add', bundle], home, 'n');
+    assert.match(bundled.stdout, DAEMON_WARNING, bundled.stderr);
+    const browser = join(work, 'browser.zip');
+    writeFileSync(browser, buildZip([
+      { path: 'p/package.json', data: JSON.stringify({ name: '@acme/theme', version: '1.0.0', exports: { './client': './client.js' }, timon: manifest(11, 'theme') }) },
+      { path: 'p/client.js', data: 'export default {};\n' },
+    ]));
+    const r = await runTimon(['plugin', 'add', browser], home, 'n');
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /Install and activate\? \[y\/N\]/);
+    assert.doesNotMatch(r.stdout, DAEMON_WARNING);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
 test('a zip update only replaces an installed folder after confirmation', async () => {
   const home = mkdtempSync(join(tmpdir(), 'timon-cli-zip-'));
   const zip = pluginZip(home, 6);
