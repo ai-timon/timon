@@ -15,9 +15,6 @@ export type WorkstreamState = typeof WORKSTREAM_STATES[number];
 export const LINK_KINDS = ['task', 'mission', 'series', 'todo', 'pull_request'] as const;
 export type LinkKind = typeof LINK_KINDS[number];
 
-/** Default of the `activeLimit` setting. Going over it warns, it never refuses. */
-export const DEFAULT_ACTIVE_LIMIT = 5;
-
 /** Live update topic, published to the owner after each write. Its payload is `{ id }`. */
 export const WORKSTREAM_CHANGED = 'workstream.changed';
 
@@ -38,13 +35,23 @@ export type Workstream = {
   pilotAgent: string | null;
   /** The pilot's latest conversation. It changes during the work, the agent does not. */
   lastMissionId: string | null;
-  /** An agent proposed the delivery. The state stays as it is until a person confirms. */
+  /** An agent proposed the delivery. The state stays as it is until a person confirms or an agent closes it. */
   deliveryProposedAt: number | null;
   deliveryNote: string | null;
   createdAt: number;
   updatedAt: number;
   /** When it was delivered or dropped. */
   closedAt: number | null;
+  /** Set when an agent closed it, `null` when a person confirmed the delivery. */
+  closedBy: ClosedBy | null;
+};
+
+export type ClosedBy = {
+  agent: string;
+  /** The conversation it was closed from. */
+  missionId: string;
+  /** The person's words. `null`: closed because every milestone was validated. */
+  request: string | null;
 };
 
 export type MilestoneWeight = 1 | 2 | 3;
@@ -134,15 +141,11 @@ export type WorkstreamOverview = {
   /** By state in the order of `WORKSTREAM_STATES`, then by rank, or latest closed first. */
   workstreams: WorkstreamSummary[];
   /** Every active workstream of the account, whatever the filter of the call. */
-  active: { count: number; limit: number };
+  active: { count: number };
   unlinked: UnlinkedWork[];
 };
 
-/** `warning` is set when the write leaves more active workstreams than the limit. The write is kept. */
-export type WorkstreamSaved = {
-  workstream: WorkstreamDetail;
-  warning: { code: 'active_limit'; count: number; limit: number } | null;
-};
+export type WorkstreamSaved = { workstream: WorkstreamDetail };
 
 export type WorkstreamErrorCode = 'invalid' | 'not_found' | 'forbidden' | 'conflict';
 
