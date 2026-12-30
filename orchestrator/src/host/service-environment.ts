@@ -62,12 +62,16 @@ export function serviceOptsFromEnvironment(
  * Where the installing shell finds the agent CLIs. The systemd unit has a fixed
  * `PATH`: a CLI installed under an npm prefix (`~/.npm-global/bin`) is absent
  * from it, so the service ran an older copy from `/usr/bin`, or none at all.
+ * Every declared name counts, the canonical one first: a profile may launch any
+ * of them, and an alias can sit in a folder of its own (`hermes`).
  */
 export function agentBinDirs(find: (name: string) => string | null = (name) => findExecutableBinary(name)): string[] {
   const dirs = new Set<string>();
   for (const binary of builtinBinaries()) {
-    const found = find(binary.names[0]!);
-    if (found) dirs.add(dirname(found));
+    for (const name of binary.names) {
+      const found = find(name);
+      if (found) dirs.add(dirname(found));
+    }
   }
   return [...dirs];
 }
