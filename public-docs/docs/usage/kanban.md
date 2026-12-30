@@ -224,9 +224,9 @@ A bloc done in this mission, or not launched this round, shows only its **Pipeli
 
 The **Models** tab has a column per role the pipeline's steps run on, with a **Model** row and a **Fallback** row, and your presets above them; a step run by a person has a column that says so instead. A bloc that goes to a new mission has a single column, the mission's model (its fallback is the one of the mission you are talking to). A change applies to that bloc only, and **Reset** puts the pipeline's models back.
 
-The **Integration** tab, for a bloc on the Kanban of a job with a project, says how the bloc's work reaches the project, as its pipeline's [integration](#a-pipelines-integration) and the project's setting decide. It shows three choices as cards, each with one line saying what happens to the work, the pipeline's own marked **what the pipeline says**: **Directly in `main`**, **On a branch, merged into `main` at the end** (through a pull request in a project that lands through pull requests, or the pipeline's **Open a pull request** step), or **On a branch, kept**. It reads **None** for a pipeline that does not touch the repository. Hover the tab to see the branch by name. Each pipeline of the plan gets a branch of its own: the first is named after the job's title, a further one adds the pipeline's id (`feat/add-csv-export-careful`), and two blocs sent to the same pipeline share it (the tab says which bloc it is shared with). A later round of the series carries on with the branch its pipeline already has.
+The **Integration** tab, for a bloc on the Kanban of a job with a project, says how the bloc's work reaches the project, as its pipeline's [integration](#a-pipelines-integration) and the project's setting decide. It shows three choices as cards, each with one line saying what happens to the work, the pipeline's own marked **what the pipeline says**: **Directly in `main`**, **On a branch, merged into `main` at the end** (through a pull request in a project that lands through pull requests, or the pipeline's **Pull request** step), or **On a branch, kept**. It reads **None** for a pipeline that does not touch the repository. Hover the tab to see the branch by name. Each pipeline of the plan gets a branch of its own: the first is named after the job's title, a further one adds the pipeline's id (`feat/add-csv-export-careful`), and two blocs sent to the same pipeline share it (the tab says which bloc it is shared with). A later round of the series carries on with the branch its pipeline already has.
 
-Pick another card to change the integration for this series only. When the work goes on a branch, the branch shows under the cards: **New**, a name you type after the project's prefix, or **Existing**, a branch the repository already has, each checked as you go (see [Choose the job's branch and where it ends](pull-requests.md#choose-the-jobs-branch-and-where-it-ends)). A pipeline that works on a branch cannot be sent directly to the target from here, and a pipeline whose **Open a pull request** step decides the end lets you change only the branch; both say so on the card they leave disabled. A change applies to the pipeline, so every bloc on that pipeline shows it; the tab says it is for this series only, and **Back to the pipeline's** undoes it. **Resolves its issues entirely** sits in the same tab when a pull request will be opened. The pipeline itself is not changed.
+Pick another card to change the integration for this series only. When the work goes on a branch, the branch shows under the cards: **New**, a name you type after the project's prefix, or **Existing**, a branch the repository already has, each checked as you go (see [Choose the job's branch and where it ends](pull-requests.md#choose-the-jobs-branch-and-where-it-ends)). A pipeline that works on a branch cannot be sent directly to the target from here, and a pipeline whose **Pull request** step decides the end lets you change only the branch; both say so on the card they leave disabled. A change applies to the pipeline, so every bloc on that pipeline shows it; the tab says it is for this series only, and **Back to the pipeline's** undoes it. **Resolves its issues entirely** sits in the same tab when a pull request will be opened. The pipeline itself is not changed.
 
 A bloc the agent thinks is not ready (a decision or an answer is missing) opens dimmed, set to **Not ready, we talk again**, with what is missing. Type your answer in the field under it: the agent reads it with the result. You can still send that bloc, or hold back one the agent proposed. The card does not move a task from one bloc to another: if a bloc is cut wrong, hold it back, say why in its field, and the agent comes back with other blocs.
 
@@ -433,7 +433,7 @@ pipelines](#custom-pipelines)).
 | --- | --- | --- |
 | `full` | Code, review, merge, doc | Code proceeds through automatic review and merge stages |
 | `code-self` | Code and self-merge | The coding agent integrates its own branch and supplies the merge SHA |
-| `code-group` | Code in parts, one grouped merge | Coding tasks form a group integrated by a designated final merge task |
+| `code-group` | Code in parts, merge once | Coding tasks form a group integrated by a designated final merge task |
 
 ![With changes in Git, full runs code, review, merge and optional docs. A review can send changes back for up to three coding rounds. The other built-ins skip automatic review. Job integration can keep a branch, merge it or open a pull request.](/img/diagrams/kanban-pipeline.svg)
 
@@ -538,9 +538,9 @@ while the board shows one project, it names that project's agents:
   steps) sit after it, marked **once per job**;
 - on each step card, its title and icon, who runs it in plain words
   (**run by a Reviewer agent**; for a step saved before agent types, **run by
-  acme.reviewer, the review agent of the project**, or **run by test-coder**
+  acme.reviewer, the project's review agent**, or **run by test-coder**
   for an agent the step names), an instructions badge (**no instructions** or **own
-  instructions**) and a **Leaves when** band with its proofs in plain words;
+  instructions**) and a **Done when** band with its proofs in plain words;
   what a kind always does (a review only when the branch has changes, a merge
   only in a Git project, a doc only when an agent holds the librarian role)
   shows as grey lines;
@@ -561,17 +561,18 @@ Selecting a step opens it in the inspector, from top to bottom: its **Built-in
 behaviour** (not editable); **Run by**, the agent type that runs it or **A
 person**, and for an agent type its **Repository** and **Passes when**, each
 with one line on what the choice means ([Steps run by an agent
-type](#steps-run-by-an-agent-type)); the **Agent** (**Model, backend**,
+type](#steps-run-by-an-agent-type)); the **Agent** (**Model and backend**,
 **Fallback**, **Instructions for this step**, then the **Generated context**,
 **Workspace rules** and **Closing rules** Timon adds itself, shown locked);
-what it **Hands over**; when it **Leaves when**; and where it goes **Then**.
+what it **Hands over**; what it needs to be **Done when**; and where it goes
+**Then**.
 There is no kind to choose: what Timon does with the step follows from its
 repository setting.
 
 A built-in opens read-only, with **Duplicate to edit**. In a pipeline of your
 own you can rename it, insert a step with the **+** on an arrow (**Insert a
 step**: each step template by its icon and name, the built-in code, review,
-merge and doc steps, **Person's step** ([A person's step](#a-persons-step))
+merge and doc steps, **Manual step** ([A person's step](#a-persons-step))
 and the steps of **your step library**, linked to their template; the menu
 ends with **Create a new step type…**, which opens the **Steps** tab on a new
 template while your pipeline's changes wait: **Save** brings you back with a
@@ -586,7 +587,7 @@ passes**: any other step, an earlier one included), its **Max rounds** and its
 starts a pipeline from scratch, **Delete** removes one after a confirmation.
 
 A new pipeline starts empty: its canvas holds only **Add the first step**,
-which opens the same list as every **+** (the built-in steps, **Person's
+which opens the same list as every **+** (the built-in steps, **Manual
 step**, your step library, **Create a new step type…**). Nothing is filled in
 for you. **Save** on a pipeline with no step is refused, with a line under the
 canvas saying a step is needed. A duplicate keeps the copied steps.
@@ -635,25 +636,26 @@ replaced and takes no arrow. Clicking it opens the **Integration** panel in
 place of the step's settings, with one choice among four, each with a line
 saying what happens to the work:
 
-- **As the project** (the default): the project's integration setting decides.
+- **Same as the project** (the default): the project's integration setting
+  decides.
 - **Directly in the target**: no shared branch; each part starts from the
   project's target branch and lands there.
 - **On a branch, merged into the target at the end**: the job's parts gather
   on one branch, named after the job's title, which lands in the target the
   way the project lands (a merge on your machine, or a pull request in a
   project set to pull requests).
-- **On a branch, kept**: the parts gather on one branch, and the work stays
-  there until you land it from the **Jobs** widget.
+- **On a branch, left unmerged**: the parts gather on one branch, and the work
+  stays there until you land it from the **Jobs** widget.
 
-The planner card uses the same sentences, with the project's target branch
-named in place of "the target".
+The planner card names the project's target branch in place of "the target",
+and calls the last choice **On a branch, kept**.
 
-**As the project** keeps what a pipeline always did: the project's
+**Same as the project** keeps what a pipeline always did: the project's
 integration setting decides ([Land a job through a pull request](pull-requests.md)).
 A project that lands through pull requests then gets one branch per job and
 its pull request; a project that merges locally gets no job branch, each part
 merging into the target. The built-ins follow the project and open read-only:
-duplicate one to choose another integration. A pipeline with an **Open a pull
+duplicate one to choose another integration. A pipeline with a **Pull
 request** step always works on a branch and ends with its pull request: the
 panel shows it read-only, and the marker says the step above opens the pull
 request. A pipeline with no step that touches the repository has no marker
@@ -662,7 +664,7 @@ and no integration.
 The integration is saved with the steps. In a pipeline file of `timon task
 pipeline`, it is `"landing": { "branch": "job" | "target", "finish": "merge" |
 "keep" }` beside the steps; it is refused on a pipeline with no step that
-touches the repository, as `target` beside **Open a pull request**, and with
+touches the repository, as `target` beside **Pull request**, and with
 `finish` beside `target`. A chain freezes it with the rest of its pipeline.
 
 A project does not adjust a pipeline's integration: it already has its own
@@ -742,8 +744,8 @@ line says who runs it.
 
 **In the editor.** Such a step shows the agent type it stands for: its
 post's (the `review` post is the reviewer type), or the role of the agent it
-names. A line under **Run by** says what it was saved with, and **Run it by
-the … type** (or picking a type) converts it: its post and named agent go,
+names. A line under **Run by** says what it was saved with, and **Use the …
+type** (or picking a type) converts it: its post and named agent go,
 its repository setting and pass rule follow from its kind and proofs, and its
 arrows stay. Until you save, it keeps running as written. The editor no longer
 offers a kind, another post or a named agent. A doc step keeps running on the
@@ -905,11 +907,11 @@ field: **Run by**, an agent type (with **Repository** and **Passes when**,
 filled in from the type and editable, then its models and instructions; [Steps
 run by an agent type](#steps-run-by-an-agent-type)) or **A person** (who
 answers, the instructions they read, and a preview of the form they fill in),
-what it **Hands over** and when it **Leaves when**. There is no kind to
+what it **Hands over** and what it needs to be **Done when**. There is no kind to
 choose. The agent types are the roles of your instance: **Manage agent types**
 under the picker opens the roles page, where you create one. A template saved
-with a kind or a named agent says so under the picker, with **Run it by the
-… type** to convert it. The template's name, badges and actions sit in one bar
+with a kind or a named agent says so under the picker, with **Use the …
+type** to convert it. The template's name, badges and actions sit in one bar
 above its fields, as in the Pipelines tab. Where the chain goes next is not
 set here: each pipeline that uses the step sets it. **Save** writes a new
 version from the one you opened (a field you clear goes back to its default);
@@ -1011,7 +1013,7 @@ Each step has these fields:
 | `terminal` | The step whose completion ends the chain and releases the tasks waiting on it |
 | `instructions` | Text for the agent that runs the step |
 | `output` | The contract: the fields the step's agent hands over (**Hands over**), each typed and required or not |
-| `proof` | What lets the step leave (**Leaves when**): a review's verdict (`review_verdict`), a merge's commit (`merged_sha`), your approval (`approved_by_human`), the forge's state on a wait step (`checks_green`, `pr_merged`) or a plugin's proof |
+| `proof` | What lets the step leave (**Done when**): a review's verdict (`review_verdict`), a merge's commit (`merged_sha`), your approval (`approved_by_human`), the forge's state on a wait step (`checks_green`, `pr_merged`) or a plugin's proof |
 | `backend`, `model`, `fallbackBackend`, `fallbackModel` | The models of the step's task ([Instructions and models of a step](#instructions-and-models-of-a-step)) |
 | `scope` | `part` (the default): the step runs in each part's chain. `job`: it runs once per job, after every part ([Steps run once per job](#steps-run-once-per-job)) |
 | `createdBy` | Who creates a job step: `daemon` (the default) or `pilot`, the orchestrator of the job, from the plan's commands |
@@ -1257,7 +1259,7 @@ with the reason, instead of asking someone else: choose another assignee in
 the pipeline, or a superadmin closes the step once the task is back in the
 queue.
 
-In the pipeline editor, the **+** on an arrow inserts a **Person's step** with
+In the pipeline editor, the **+** on an arrow inserts a **Manual step** with
 a decision (`approve` passes, `changes_requested` fails) and an optional
 comment, or one of your person's templates. Its inspector shows, in place of
 an agent: **Who answers** (**The chain's owner**, or **A specific person…**,
@@ -1273,7 +1275,7 @@ On the board, the step's card sits in the [Needs you](#needs-you) column. It
 says **Waiting for your answer** to the person who may answer it (with its
 deadline, when it has one) and **Waiting for a person** to anyone else,
 without naming them. **Answer** opens the step's instructions and its form,
-and **Send the answer** closes the step. A required field left empty, or one
+and **Send answer** closes the step. A required field left empty, or one
 the contract refuses, is said on the field; a step that no longer waits
 (answered, past its deadline, its task moved) closes the dialog and says so.
 
@@ -1294,7 +1296,7 @@ A person's step is the general way to put someone in a chain. When an agent
 does the work and you only decide whether it goes on, add your approval to
 its step instead. Any part step of your own pipeline can leave only once you
 approve it: in the
-editor, **Leaves when → Add a proof: Approved by you**, or `{"id":
+editor, **Done when → Add a proof: Approved by you**, or `{"id":
 "approved_by_human"}` in the step's `proof`. It names no field, a step has one
 at most, and the built-ins never carry it.
 
@@ -1364,7 +1366,7 @@ instructions and hand nothing over; a definition that gives them one is
 refused. Their proofs are `checks_green` (on `wait_checks`) and `pr_merged`
 (on `wait_remote_merge`), which name no field.
 
-**Pull request** can also wait for your approval (**Approved by you before
+**Pull request** can also wait for your approval (**Approve before
 pushing**, the `approved_by_human` proof): the job's pull request task then
 waits on the board until you approve it, and nothing of the job is pushed or
 opened before, whoever asks (the task's own `timon pr open`, or the board's
@@ -1402,7 +1404,7 @@ series on another branch changes nothing for it.
 A pipeline that pushes and opens pull requests is a decision you take: the
 first time you save one (a new one, a duplicate, or one that gains **Pull
 request**), the editor asks you to allow it, and Timon records who allowed it
-and when, shown on the pipeline (**Writes on GitHub**). That record is written
+and when, shown on the pipeline (**Writes to GitHub**). That record is written
 by Timon from your signed-in session (or the operator's CLI), never from what
 is sent: a duplicate keeps the steps and records whoever duplicates it.
 
