@@ -374,7 +374,7 @@ const room = () => document.querySelector<HTMLElement>('[data-column-bar-room]')
 const TWO = [{ id: '1' }, { id: '2' }];
 
 for (const where of ['a side column', 'tile', 'popup'] as const) {
-  test(`in ${where}, no title, the dashes above the frame, and a bar of commands that comes with the pointer`, async (t) => {
+  test(`in ${where}, no title, the dashes above the frame, and a bar of commands that comes with the pointer on their line`, async (t) => {
     const tiles = where === 'a side column' ? undefined : where;
     const w = await mount(t, { row: [at(COLUMN, tiles ? 'elsewhere' : 'droite', 0, { columns: TWO, column: '1' }), at(NOTES, zone(1)), at(BELL, zone(2))] }, tiles);
     await w.until(() => inside(1, NOTES) !== null && strip() !== null, 'the card');
@@ -400,19 +400,24 @@ for (const where of ['a side column', 'tile', 'popup'] as const) {
       assert.ok(card.hasAttribute('data-column-card') && !card.classList.contains('overflow-hidden'), 'what is above the frame is not cut');
     }
 
-    await over(document.querySelector('[data-body="notes"]')!, 1);
-    await w.act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)); });
-    assert.ok(!barSeen(), 'nothing moves while a button is held');
+    const later = (ms: number) => w.act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
     await over(document.querySelector('[data-body="notes"]')!);
-    await w.until(barSeen, 'the bar');
+    await later(200);
+    assert.ok(!barSeen(), 'the pointer on what the column holds brings nothing');
+    await over(w.dashes()[0]!, 1);
+    await later(200);
+    assert.ok(!barSeen(), 'nothing moves while a button is held');
+    assert.ok(strip().classList.contains('pointer-events-auto'), 'the whole line takes the pointer, not the dashes alone');
+    await over(strip());
+    await w.until(barSeen, 'the bar, from the line');
     assert.equal(room(), '32px', 'the content makes room for it');
     const order = Array.from(bar().querySelectorAll('[data-column-add], [data-tile-handle], [data-tile-menu-button], [data-tile-minimize], [data-tile-close]'))
       .map((el) => Object.keys((el as HTMLElement).dataset).find((key) => key.startsWith('tile') || key === 'columnAdd'));
     assert.deepEqual(order, ['columnAdd', 'tileHandle', 'tileMenuButton', ...(tiles ? ['tileMinimize'] : []), 'tileClose']);
 
-    await out(document.querySelector('[data-body="notes"]')!);
+    await out(strip());
     await over(bar());
-    await w.act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+    await later(300);
     assert.ok(barSeen(), 'the pointer that goes to it keeps it');
     await w.act(() => bar().querySelector<HTMLElement>('[data-column-add]')!.click());
     await w.until(() => w.dashes().length === 3 && w.shown() === 3, 'one more column');

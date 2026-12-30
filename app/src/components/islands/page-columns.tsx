@@ -194,8 +194,8 @@ export function PageColumnIsland(): ReactElement {
     return () => clearTimeout(timer);
   }, []);
   return (
-    // Without its page, a "Column" still brings the bar that closes it (`column-bar.tsx`).
-    <div className="relative flex h-full min-h-0 flex-col" {...(columns?.held ? {} : columnHover(zone))}>
+    // Without its page, a "Column" has no dashes to point at: its whole body brings the bar that closes it (`column-bar.tsx`).
+    <div className="relative flex h-full min-h-0 flex-col" {...(waited && !columns?.held ? columnHover(zone) : {})}>
       {waited && !columns?.held && (
         <p className="m-auto max-w-72 p-6 text-center text-sm text-muted-foreground">{t('islands.pageColumn.absent')}</p>
       )}

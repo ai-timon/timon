@@ -145,8 +145,8 @@ export function ColumnDashes({ view, place }: { view: ColumnView; place?: unknow
 function ColumnStrip({ view, place, hanging }: { view: ColumnView; place?: unknown; hanging: boolean }): ReactElement {
   const { id } = view.model;
   return (
-    // Only what can be pressed takes the pointer: beside it, what lies under a popup's strip does.
-    <div data-widget-columns={id} data-column-strip={id} {...columnFocus(id)} className={cn('pointer-events-none flex h-7 items-start justify-center px-1.5', hanging && 'absolute inset-x-0 bottom-full')}>
+    // The whole line brings the bar, not the column under it. In a popup only the dashes take the pointer.
+    <div data-widget-columns={id} data-column-strip={id} {...columnHover(id)} {...columnFocus(id)} className={cn('pointer-events-auto flex h-7 items-start justify-center px-1.5 group-data-[column-popup]/strip:pointer-events-none', hanging && 'absolute inset-x-0 bottom-full')}>
       <div data-column-strip-bar="" className={cn('pointer-events-auto flex min-w-0 max-w-full items-center', view.naming !== null && 'w-full',
         // A popup lies over anything: its dashes are read on a plate of their own.
         'group-data-[column-popup]/strip:rounded-full group-data-[column-popup]/strip:bg-popover group-data-[column-popup]/strip:px-1 group-data-[column-popup]/strip:shadow-elev-2')}>
@@ -163,7 +163,7 @@ export function ColumnBody({ view, className }: { view: ColumnView; className?: 
   const barShown = useColumnBarShown(id);
   const strip = <ColumnStrip view={view} place={place} hanging={!place} />;
   return (
-    <div data-widget-columns={id} {...columnHover(id)} className={cn(className, 'flex min-h-0 flex-col')}>
+    <div data-widget-columns={id} className={cn(className, 'flex min-h-0 flex-col')}>
       {place ? createPortal(strip, place) : strip}
       <div aria-hidden data-column-bar-room="" className="shrink-0 transition-[height] duration-150" style={{ height: barShown ? TILE_HEADER_PX : 0 }} />
       <ColumnPanels
