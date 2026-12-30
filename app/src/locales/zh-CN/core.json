@@ -738,6 +738,10 @@
     "menu": {
       "title": "自定义界面",
       "addWidget": "添加小组件",
+      "addColumn": {
+        "left": "添加左栏",
+        "right": "添加右栏"
+      },
       "focusMode": "专注模式",
       "done": "完成",
       "presets": {

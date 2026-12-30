@@ -55,6 +55,7 @@
       "between": "Wstawiono {title} między dwie wyspy",
       "shown": "{title}, {position} z {count}",
       "swap": "Zamieniono miejscami {title} i {target}",
+      "column": "Umieszczono {title} w kolumnie bocznej",
       "slot": "Umieszczono {title} w pustym miejscu"
     },
     "openIn": {
@@ -81,7 +82,11 @@
       "top": "Ułóż nad {target}",
       "bottom": "Ułóż pod {target}",
       "center": "Dodaj kartę do {target}",
-      "stack": "Ułóż razem z {target}",
+      "stack": "Ułóż w kartach razem z {target}",
+      "column": {
+        "left": "Kolumna boczna po lewej",
+        "right": "Kolumna boczna po prawej"
+      },
       "swap": "Zamień miejscami z {target}",
       "slot": "Umieść tutaj",
       "root": {
@@ -100,7 +105,7 @@
       "island": "Przeciągnij, aby przenieść tę wyspę",
       "popup": "Przeciągnij, aby przenieść to okno wyskakujące. Przytrzymaj Shift podczas przeciągania, aby je zadokować.",
       "dockKey": "Shift, aby zadokować",
-      "dockEdge": "Przesuń do krawędzi, aby zadokować"
+      "dockEdge": "Przesuń na wyspę lub do krawędzi, aby zadokować"
     },
     "chat": {
       "title": "Czat",

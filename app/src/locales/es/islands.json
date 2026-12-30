@@ -55,6 +55,7 @@
       "between": "{title} se insertó entre dos islas",
       "shown": "{title}, {position} de {count}",
       "swap": "{title} se intercambió con {target}",
+      "column": "{title} se colocó en la columna lateral",
       "slot": "{title} se colocó en el espacio vacío"
     },
     "openIn": {
@@ -81,7 +82,11 @@
       "top": "Apilar encima de {target}",
       "bottom": "Apilar debajo de {target}",
       "center": "Añadir una pestaña a {target}",
-      "stack": "Apilar con {target}",
+      "stack": "Apilar en pestañas con {target}",
+      "column": {
+        "left": "Columna lateral a la izquierda",
+        "right": "Columna lateral a la derecha"
+      },
       "swap": "Intercambiar con {target}",
       "slot": "Colocar aquí",
       "root": {
@@ -100,7 +105,7 @@
       "island": "Arrastra para mover esta isla",
       "popup": "Arrastra para mover esta ventana emergente. Mantén pulsada la tecla Mayús al arrastrar para acoplarla.",
       "dockKey": "Mayús para acoplar",
-      "dockEdge": "Acerca a un borde para acoplar"
+      "dockEdge": "Lleva a una isla o a un borde para acoplar"
     },
     "chat": {
       "title": "Chat",

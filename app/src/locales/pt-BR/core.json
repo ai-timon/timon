@@ -709,6 +709,10 @@
     "menu": {
       "title": "Personalizar a interface",
       "addWidget": "Adicionar widget",
+      "addColumn": {
+        "left": "Adicionar a coluna esquerda",
+        "right": "Adicionar a coluna direita"
+      },
       "focusMode": "Modo foco",
       "done": "Concluído",
       "presets": {

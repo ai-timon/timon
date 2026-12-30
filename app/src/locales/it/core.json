@@ -709,6 +709,10 @@
     "menu": {
       "title": "Personalizza l’interfaccia",
       "addWidget": "Aggiungi widget",
+      "addColumn": {
+        "left": "Aggiungi la colonna sinistra",
+        "right": "Aggiungi la colonna destra"
+      },
       "focusMode": "Modalità focus",
       "done": "Fatto",
       "presets": {

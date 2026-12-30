@@ -55,6 +55,7 @@
       "between": "{title} inserito tra due isole",
       "shown": "{title}, {position} di {count}",
       "swap": "{title} scambiato con {target}",
+      "column": "{title} inserito nella colonna laterale",
       "slot": "{title} inserito nello spazio vuoto"
     },
     "openIn": {
@@ -81,7 +82,11 @@
       "top": "Impila sopra {target}",
       "bottom": "Impila sotto {target}",
       "center": "Aggiungi una scheda a {target}",
-      "stack": "Impila con {target}",
+      "stack": "Impila in schede con {target}",
+      "column": {
+        "left": "Colonna laterale a sinistra",
+        "right": "Colonna laterale a destra"
+      },
       "swap": "Scambia con {target}",
       "slot": "Metti qui",
       "root": {
@@ -100,7 +105,7 @@
       "island": "Trascina per spostare questa isola",
       "popup": "Trascina per spostare questo popup. Tieni premuto Maiusc mentre trascini per ancorarlo.",
       "dockKey": "Maiusc per ancorare",
-      "dockEdge": "Avvicina a un bordo per ancorare"
+      "dockEdge": "Porta su un’isola o verso un bordo per ancorare"
     },
     "chat": {
       "title": "Chat",

@@ -709,6 +709,10 @@
     "menu": {
       "title": "인터페이스 맞춤 설정",
       "addWidget": "위젯 추가",
+      "addColumn": {
+        "left": "왼쪽 열 추가",
+        "right": "오른쪽 열 추가"
+      },
       "focusMode": "집중 모드",
       "done": "완료",
       "presets": {
