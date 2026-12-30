@@ -23,7 +23,7 @@
   "live": {
     "on": "Na żywo",
     "waiting": "Pobieranie pierwszych wartości…",
-    "dates": "Wartości z {read}. Strona napisana {written}.",
+    "filled": "Wypełnione przez: {agent}",
     "failing": "„{source}” nie odpowiada.",
     "off": "„{source}” jest niedostępne: wtyczka jest wyłączona lub została usunięta.",
     "denied": "Nie masz już dostępu do „{source}”.",
@@ -32,7 +32,7 @@
     "none": "Nie ma jeszcze wartości."
   },
   "edit": {
-    "open": "Edytuj ten widżet",
+    "open": "Zmień nazwę lub edytuj",
     "title": "Ustawienia widżetu",
     "save": "Zapisz",
     "cancel": "Anuluj",

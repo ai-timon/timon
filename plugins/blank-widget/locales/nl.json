@@ -23,7 +23,7 @@
   "live": {
     "on": "Live",
     "waiting": "Eerste waarden ophalen…",
-    "dates": "Waarden van {read}. Pagina geschreven op {written}.",
+    "filled": "Ingevuld door {agent}",
     "failing": "‘{source}’ reageert niet.",
     "off": "‘{source}’ is niet beschikbaar: de plugin staat uit of is verwijderd.",
     "denied": "Je hebt geen toegang meer tot ‘{source}’.",
@@ -32,7 +32,7 @@
     "none": "Nog geen waarde."
   },
   "edit": {
-    "open": "Dit widget bewerken",
+    "open": "Naam wijzigen of bewerken",
     "title": "Widgetinstellingen",
     "save": "Opslaan",
     "cancel": "Annuleren",

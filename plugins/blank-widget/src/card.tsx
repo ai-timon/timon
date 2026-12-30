@@ -1,17 +1,16 @@
 /**
- * A blank widget: the page an agent wrote, with its name and the date, or the
- * way to ask for one. What the person may do to the card (name it, empty it,
- * delete it) sits behind one button at its foot, or in the widget's menu when
- * the card is a tab. Not in the header: an island shows the title itself, and
- * would keep an empty line for that button alone.
+ * A blank widget: the page an agent wrote and nothing else, or the way to ask
+ * for one. Who wrote it, how fresh it is and what the person may do to the card
+ * (name it, empty it, delete it) are in the menu of its header; only a source
+ * that stopped answering shows by itself, as a mark there (`useWidgetAbout`).
  *
  * The page never touches the app: `SandboxedDocument` is the frame of a
  * conversation's documents, and its address answers with their headers.
  */
-import { createElement, Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createElement, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Check, Copy, Pencil } from 'lucide-react';
-import { copyToClipboard, SandboxedDocument, useAgentLabels, WidgetButton, type WidgetProps } from '@timon/system';
-import { apiErrorMessage, Button, confirmAction, formatDateTime, formatRelativeTime, Input, Tile, useWidgetMenu } from '@timon/ui';
+import { copyToClipboard, SandboxedDocument, useAgentLabels, useWidgetAbout, WidgetButton, type WidgetProps } from '@timon/system';
+import { apiErrorMessage, Button, confirmAction, formatDateTime, formatRelativeTime, Input, Tile } from '@timon/ui';
 import { useFigures, useOnScreen, type FiguresState } from './figures.js';
 import { t } from './strings.js';
 import { createWidget, deleteWidget, emptyWidget, renameWidget, type BlankWidget, type Outcome } from './widgets.js';
@@ -20,8 +19,10 @@ import { createWidget, deleteWidget, emptyWidget, renameWidget, type BlankWidget
 const MAX_TITLE = 120;
 /** How often "5 minutes ago" is counted again. */
 const AGE_MS = 60_000;
-/** The card's last line. */
-const FOOT = 'flex min-w-0 shrink-0 items-center gap-1.5 py-1 pl-3 pr-1.5';
+
+type About = Parameters<typeof useWidgetAbout>[0];
+type Actions = About['actions'];
+type Fact = About['facts'][number];
 
 function failureText(outcome: Extract<Outcome<unknown>, { ok: false }>): string {
   if ((outcome.body as { error?: unknown } | null)?.error === 'too_many_widgets') return t('error.tooMany');
@@ -139,7 +140,7 @@ function EditPanel({ widget, onClose, onGone }: { widget: BlankWidget; onClose: 
   };
   return (
     <form onSubmit={(event) => void save(event)} onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }}
-      aria-label={t('edit.title')} className="mx-3 mt-2 flex shrink-0 flex-col gap-2.5 rounded-lg bg-muted/50 p-3">
+      aria-label={t('edit.title')} className="mx-3 my-2 flex shrink-0 flex-col gap-2.5 rounded-lg bg-muted/50 p-3">
       <TitleField value={title} onChange={setTitle} disabled={busy} />
       {error && <Failure>{error}</Failure>}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -166,84 +167,72 @@ function useAges(): void {
   }, []);
 }
 
-/**
- * Who wrote the page, and how old what it shows is: "Live" while its sources
- * answer, else the age of the values an agent sent, else the page's own.
- */
-function Signature({ widget: { updatedAt, sources }, author, state: { figures, unreachable } }: { widget: BlankWidget; author: string; state: FiguresState }) {
-  const labelOf = useAgentLabels();
-  const readings = Object.values(figures?.sources ?? {});
-  const readAt = readings.reduce<number | null>((last, { at }) => (at === null ? last : Math.max(last ?? 0, at)), null);
-  const live = !unreachable && readings.some(({ status }) => status === 'live');
-  const waiting = sources.length > 0 && !unreachable && readings.every(({ status, at }) => status === 'waiting' && at === null);
-  const at = sources.length > 0 ? readAt ?? updatedAt : figures?.valuesAt ?? updatedAt;
-  const exact = at === null ? '' : at === updatedAt || updatedAt === null ? formatDateTime(at)
-    : t('live.dates', { read: formatDateTime(at), written: formatDateTime(updatedAt) });
-  return (
-    <p className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px] text-muted-foreground">
-      <span className="min-w-0 truncate" title={author}>{labelOf(author)}</span>
-      {waiting ? <><span aria-hidden>·</span><span className="shrink-0">{t('live.waiting')}</span></> : at !== null && <>
-        <span aria-hidden>·</span>
-        <time className="shrink-0 tabular-nums" dateTime={new Date(at).toISOString()} title={exact}>{live ? t('live.on') : formatRelativeTime(at)}</time>
-      </>}
-    </p>
-  );
+const lastValue = (at: number | null): string => (at === null ? t('live.none') : t('live.last', { age: formatRelativeTime(at) }));
+
+/** What keeps the page from being up to date, one sentence per reason, with the age of what it shows instead. */
+function problemsOf({ sources }: BlankWidget, { figures, unreachable }: FiguresState): string[] {
+  if (unreachable) return sources.length > 0 || figures?.values != null ? [t('live.unreachable')] : [];
+  return Object.entries(figures?.sources ?? {}).flatMap(([id, { status, title, at }]) => {
+    const source = title ?? id;
+    if (status === 'denied') return [t('live.denied', { source })];
+    if (status === 'off') return [`${t('live.off', { source })} ${lastValue(at)}`];
+    return status === 'failing' ? [`${t('live.failing', { source })} ${lastValue(at)}`] : [];
+  });
 }
 
-/** What keeps the page from being up to date, one line per reason, with the age of what it shows instead. */
-function Trouble({ widget, state: { figures, unreachable } }: { widget: BlankWidget; state: FiguresState }) {
-  const age = (at: number | null) => (at === null ? t('live.none') : t('live.last', { age: formatRelativeTime(at) }));
-  const lines = unreachable
-    ? (widget.sources.length > 0 || figures?.values != null ? [{ key: '', text: t('live.unreachable') }] : [])
-    : Object.entries(figures?.sources ?? {}).flatMap(([id, { status, title, at }]) => {
-      const source = title ?? id;
-      if (status === 'denied') return [{ key: id, text: t('live.denied', { source }) }];
-      if (status === 'off') return [{ key: id, text: `${t('live.off', { source })} ${age(at)}` }];
-      return status === 'failing' ? [{ key: id, text: `${t('live.failing', { source })} ${age(at)}` }] : [];
-    });
-  if (!lines.length) return null;
+/** How old what the page shows is: "Live" while its sources answer, else the age of its values. `null` for a page without any. */
+function freshness({ sources }: BlankWidget, { figures, unreachable }: FiguresState): Fact | null {
+  const readings = Object.values(figures?.sources ?? {});
+  if (sources.length > 0 && !unreachable && readings.every(({ status, at }) => status === 'waiting' && at === null)) return { text: t('live.waiting') };
+  const readAt = readings.reduce<number | null>((last, { at }) => (at === null ? last : Math.max(last ?? 0, at)), null);
+  const at = sources.length > 0 ? readAt : figures?.valuesAt ?? null;
+  if (at === null) return null;
+  if (!unreachable && readings.some(({ status }) => status === 'live')) return { text: t('live.on'), title: formatDateTime(at) };
+  // A source that stopped already says the age of its last value, among the problems.
+  if (!unreachable && readings.some(({ status }) => status !== 'waiting')) return null;
+  return { text: lastValue(at), title: formatDateTime(at) };
+}
+
+/** The page an agent wrote, fed with its figures while it is on screen. Who wrote it and how fresh it is are in the widget's menu. */
+function FilledPage({ widget, author, fill, actions }: { widget: BlankWidget; author: string; fill: boolean; actions: Actions }) {
+  const box = useRef<HTMLDivElement>(null);
+  const state = useFigures(widget, useOnScreen(box));
+  const labelOf = useAgentLabels();
+  useAges();
+  const { updatedAt } = widget;
+  const fresh = freshness(widget, state);
+  const filled = t('live.filled', { agent: labelOf(author) });
+  useWidgetAbout({
+    problems: problemsOf(widget, state),
+    facts: [
+      updatedAt === null ? { text: filled } : { text: `${filled} · ${formatRelativeTime(updatedAt)}`, title: formatDateTime(updatedAt) },
+      ...(fresh ? [fresh] : []),
+    ],
+    actions,
+  });
   return (
-    <div role="status" className="flex min-w-0 shrink-0 flex-col gap-0.5 px-3 pt-1.5">
-      {lines.map(({ key, text }) => <p key={key} className="text-[11.5px] leading-snug text-warning [overflow-wrap:anywhere]">{text}</p>)}
+    // No `min-h-0`: the frame has a least height, and a low card scrolls.
+    <div ref={box} className={fill ? 'flex min-w-0 flex-1 flex-col' : 'min-w-0'}>
+      <SandboxedDocument
+        id={widget.id}
+        title={widget.title}
+        src={`/api/ui/blank-widgets/${encodeURIComponent(widget.id)}/document?v=${widget.revision}`}
+        fill={fill}
+        data={state.figures}
+      />
     </div>
   );
 }
 
-/** The page an agent wrote, fed with its figures while it is on screen. `children` sit between the page and its signature. */
-function FilledPage({ widget, author, fill, children, action }: { widget: BlankWidget; author: string; fill: boolean; children: ReactNode; action: ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  const state = useFigures(widget, useOnScreen(box));
-  useAges();
-  return (
-    <>
-      {/* No `min-h-0`: the frame has a least height, and a low card scrolls instead of laying its foot over the page. */}
-      <div ref={box} className={fill ? 'flex min-w-0 flex-1 flex-col' : 'min-w-0'}>
-        <SandboxedDocument
-          id={widget.id}
-          title={widget.title}
-          src={`/api/ui/blank-widgets/${encodeURIComponent(widget.id)}/document?v=${widget.revision}`}
-          fill={fill}
-          data={state.figures}
-        />
-      </div>
-      {children}
-      <Trouble widget={widget} state={state} />
-      <div className={FOOT}>
-        <Signature widget={widget} author={author} state={state} />
-        {action}
-      </div>
-    </>
-  );
+function EmptyPage({ title, actions }: { title: string; actions: Actions }) {
+  useWidgetAbout({ problems: [], facts: [], actions });
+  return <div className="shrink-0 grow px-4 pb-4 pt-2"><EmptyState title={title} /></div>;
 }
 
 /** `templateId`: the card that adds a widget. It takes the place of a deleted one, which would otherwise stay as a hole. */
 export function BlankWidgetCard({ widget, handle, className, onReplace, templateId }: WidgetProps & { widget: BlankWidget; templateId: string }) {
   const [editing, setEditing] = useState(false);
-  const inMenu = useWidgetMenu([{ key: 'edit', label: t('edit.open'), icon: <Pencil aria-hidden className="size-3" />, onSelect: () => setEditing(true) }]);
-  const label = t('edit.open');
-  const panel = editing && <EditPanel key={widget.id} widget={widget} onClose={() => setEditing(false)} onGone={() => onReplace?.(templateId)} />;
-  const action = !inMenu && <WidgetButton title={label} aria-label={label} aria-expanded={editing} onClick={() => setEditing((open) => !open)}
-    className="ml-auto" icon={<Pencil aria-hidden className="size-3.5" />} />;
+  const actions: Actions = [{ key: 'edit', label: t('edit.open'), icon: <Pencil aria-hidden className="size-4" />, onSelect: () => setEditing(true) }];
   return (
     <Tile
       title={widget.title}
@@ -253,16 +242,9 @@ export function BlankWidgetCard({ widget, handle, className, onReplace, template
     >
       {widget.author !== null ? (
         // A phone stacks its cards at their natural height: no `h-full`, so the page says how tall it is.
-        <FilledPage key={`${widget.id}:${widget.revision}`} widget={widget} author={widget.author} fill={className !== undefined} action={action}>
-          {panel}
-        </FilledPage>
-      ) : (
-        <>
-          <div className="shrink-0 grow px-4 pb-2 pt-2"><EmptyState title={widget.title} /></div>
-          {panel}
-          {action && <div className={FOOT}>{action}</div>}
-        </>
-      )}
+        <FilledPage key={`${widget.id}:${widget.revision}`} widget={widget} author={widget.author} fill={className !== undefined} actions={actions} />
+      ) : <EmptyPage title={widget.title} actions={actions} />}
+      {editing && <EditPanel key={widget.id} widget={widget} onClose={() => setEditing(false)} onGone={() => onReplace?.(templateId)} />}
     </Tile>
   );
 }
