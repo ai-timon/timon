@@ -134,7 +134,7 @@ export const BUILTIN_SOURCES: readonly BuiltinSource[] = [
     sample: {
       days: [{
         date: '2026-01-31', output: 9800, turns: 37,
-        backends: [{ backend: 'claude', input: 41000, output: 9800, cacheRead: 910000, cacheWrite: 52000, turns: 37 }],
+        backends: [{ backend: 'example', input: 41000, output: 9800, cacheRead: 910000, cacheWrite: 52000, turns: 37 }],
       }],
     },
     // Every answer of every mission announces one: the sum is not free, and nobody reads it by the second.
@@ -148,7 +148,7 @@ export const BUILTIN_SOURCES: readonly BuiltinSource[] = [
       + 'group: the family of models the window counts, null for the whole account. '
       + 'state: ok, signed_out or unavailable (windows is then empty). A backend with no quota to read is absent.',
     refreshSeconds: 60,
-    sample: { backends: [{ backend: 'claude', label: 'Claude Code', state: 'ok', windows: [{ name: 'five_hour', usedPercent: 42, resetsAt: '2026-01-31T18:00:00Z', group: null }] }] },
+    sample: { backends: [{ backend: 'example', label: 'Example provider', state: 'ok', windows: [{ name: 'five_hour', usedPercent: 42, resetsAt: '2026-01-31T18:00:00Z', group: null }] }] },
     read: quotas,
   },
 ];
