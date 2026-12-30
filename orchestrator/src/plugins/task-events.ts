@@ -29,7 +29,7 @@ import { bus, type BusEvent, type TaskDeletedSnapshot } from '../bus.js';
 import { dbApi } from '../db.js';
 import { currentTaskOrigin, type TaskOrigin } from '../task-origin.js';
 import { PLUGIN_OWNER_PREFIX } from '../users/api-tokens.js';
-import { runPluginRequest, type PluginRequestIdentity } from './als.js';
+import { outsidePluginRequest, runPluginRequest, type PluginRequestIdentity } from './als.js';
 import { integrationRequestIdentity } from './integration-host.js';
 import { grantedKanbanProjects } from './policy.js';
 import { projectOfTask, toPluginTask } from './tasks-facade.js';
@@ -162,7 +162,7 @@ class PluginTaskEventHub {
         for (const handler of [...(this.handlers.get(ev.kind) ?? [])]) {
           const run = () => handler(ev);
           try {
-            await (identity ? runPluginRequest(identity, run) : run());
+            await (identity ? runPluginRequest(identity, run) : outsidePluginRequest(run));
           } catch (err) {
             console.error(`[plugin:${this.pluginId}] ${ev.kind} handler failed:`, (err as Error).message);
           }

@@ -14,6 +14,7 @@ import type {
   PluginGoogleScope,
 } from './sdk-contract/google.js';
 import type { Assert, Equals } from '../type-equality.js';
+import { outsidePluginRequest } from './als.js';
 
 export type {
   PluginGoogle, PluginGoogleAccount, PluginGoogleAccountChange, PluginGoogleAccountChangedEvent, PluginGoogleConsent,
@@ -121,7 +122,7 @@ async function drain(pluginId: string, hub: Hub): Promise<void> {
     for (let ev = hub.queue.shift(); ev; ev = hub.queue.shift()) {
       for (const handler of [...(hub.handlers.get(ev.kind) ?? [])]) {
         try {
-          await handler(ev);
+          await outsidePluginRequest(() => handler(ev));
         } catch (err) {
           console.error(`[plugin:${pluginId}] ${ev.kind} handler failed:`, (err as Error).message);
         }

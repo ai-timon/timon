@@ -89,6 +89,7 @@ import {
   currentPluginUser,
   currentPluginViewer,
   identityFromRequest,
+  outsidePluginRequest,
   pluginCallerAllows,
   runPluginRequest,
   type PluginCaller,
@@ -1851,7 +1852,7 @@ export function createPluginContext(
               ? (stepCtx: PluginStepRunContext, job: PluginStepJob, ownerUserId: string | null) => {
                 const identity = ownerUserId ? todoEventAudience(id, ownerUserId) : undefined;
                 const call = () => run(stepCtx, job);
-                return identity ? runPluginRequest(identity, call) : call();
+                return identity ? runPluginRequest(identity, call) : outsidePluginRequest(call);
               }
               : undefined;
             return registerPluginStepKind(id, spec.version, declaration, asOwner);
@@ -2643,8 +2644,9 @@ export function daemonHost(ctx: Context): PluginHost {
     },
     subscribe(kind, handler) {
       // The bus is connected READ-only: listen to its single channel and
-      // filter it. No facade exposes `bus.publish` (§6).
-      const onEvent = (ev: { kind: string }) => { if (ev.kind === kind) handler(ev); };
+      // filter it. No facade exposes `bus.publish` (§6). Delivered inside the
+      // emission, hence inside the request that publishes: leave it.
+      const onEvent = (ev: { kind: string }) => { if (ev.kind === kind) outsidePluginRequest(() => handler(ev)); };
       bus.on('event', onEvent);
       return () => void bus.off('event', onEvent);
     },
