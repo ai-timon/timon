@@ -26,6 +26,7 @@
     },
     "tabs": "Onglets de l'îlot",
     "close": "Fermer",
+    "closeIsland": "Fermer cet îlot",
     "closeTab": "Fermer {title}",
     "detach": "Ouvrir dans une fenêtre",
     "resize": "Redimensionner",
@@ -137,6 +138,7 @@
       "stale": "Cet agencement a été supprimé depuis la proposition : rien n'a été modifié."
     },
     "move": {
+      "island": "Déplacer cet îlot",
       "keys": "M : déplacer cet onglet · Maj+M : déplacer l'îlot",
       "start": "Déplacement de {title}. Les flèches choisissent l'îlot, Tab la place, Entrée dépose, Échap annule.",
       "hint": "Flèches : îlot · Tab : place · Entrée : déposer · Échap : annuler",

@@ -7,7 +7,7 @@
  * tooltip and in the menu.
  */
 
-import type { ReactElement } from 'react';
+import type { MouseEventHandler, ReactElement } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { DropdownMenuLabel } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -40,7 +40,7 @@ export function TileAboutLines({ about }: { about: TileAbout | null | undefined 
 /** `onOpen`: opens the menu that spells it out, where a finger has no tooltip. */
 export function TileProblemMark({ about, onOpen, className }: {
   about: TileAbout | null | undefined;
-  onOpen?: () => void;
+  onOpen?: MouseEventHandler<HTMLButtonElement>;
   className?: string;
 }): ReactElement | null {
   if (!about?.problems.length) return null;

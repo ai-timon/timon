@@ -920,6 +920,44 @@ test('a drop that changes nothing, or a forged one, is refused', async (t) => {
   assert.equal(w.calls.length, calls, 'nothing written');
 });
 
+test('a multi-tab popup reorders using its strip and keeps its controls in the keyboard menu', async (t) => {
+  const w = await mount(t);
+  const drag = await import('@/lib/island-drag');
+  t.after(() => drag.resetIslandDragForTests());
+  const opened = w.tree.openFloat(w.tree.defaultIslandTree(), { type: FAKE, params: { id: 'a' } }, { x: 0.1, y: 0.1, width: 0.5, height: 0.5 }).tree;
+  const id = opened.focus!;
+  const stacked = w.tree.addTab(opened, id, { type: FAKE, params: { id: 'b' } }).tree;
+  await w.render(stacked, true);
+  const chassis = document.querySelector<HTMLElement>(`[data-island="${id}"]`)!;
+  const strip = chassis.querySelector('[data-tile-tab-strip]')!;
+  const handles = Array.from(strip.querySelectorAll<HTMLElement>('[data-island-tab-handle]'));
+  assert.equal(handles.length, 2);
+  assert.equal(strip.querySelectorAll('[data-tile-tab-close]').length, 2);
+  assert.ok(!chassis.querySelector(':is([data-tile-handle], [data-tile-menu-button], [data-tile-minimize], [data-tile-close])'));
+  handles.forEach((handle, i) => { handle.getBoundingClientRect = () => ({ left: 140 + i * 120, width: 110 }) as DOMRect; });
+
+  const transfer = fakeTransfer();
+  await w.act(async () => { handles[0]!.dispatchEvent(dragEvent('dragstart', transfer)); await tick(); });
+  const layer = document.querySelector('[data-island-drop-layer]')!;
+  await w.act(() => { layer.dispatchEvent(dragEvent('drop', transfer, 390, 95)); });
+  const reordered = w.calls.at(-1)!.tree;
+  assert.deepEqual(w.tree.findLeaf(reordered, id)?.tabs.map((tab) => tab.content.params.id), ['b', 'a']);
+
+  const active = strip.querySelector<HTMLElement>('[aria-selected="true"]')!;
+  await w.act(() => {
+    active.focus();
+    active.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }));
+  });
+  const action = (name: string) => document.querySelector<HTMLElement>(`[data-tile-menu="${name}"]`);
+  assert.ok(action('move-island'));
+  assert.ok(action('close'));
+  assert.ok(action('close-island'));
+  assert.ok(action('minimize'));
+  await w.act(() => { action('minimize')!.click(); });
+  assert.equal(w.tree.floatOf(w.calls.at(-1)!.tree, id)?.minimized, true);
+  assert.ok(document.activeElement?.hasAttribute('data-island-minimized'));
+});
+
 function pointer(type: string, x: number, y: number, init: MouseEventInit = {}): Event {
   return new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, ...init });
 }
@@ -2238,14 +2276,18 @@ test('beforeClose: closing an island keeps every tab when one of them is kept', 
   const leafId = popup.floats![0]!.leaf.id;
   popup = w.tree.addTab(popup, leafId, { type: FAKE, params: { id: 'b' } }).tree;
   await w.render(popup, true);
-  const cross = () => document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-tile-close]`)!;
-  await w.act(() => { cross().click(); });
+  const closeIsland = async () => {
+    const tab = document.querySelector(`[data-island="${leafId}"] [role="tab"]`)!;
+    await w.act(() => { tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+    await w.act(() => { document.querySelector<HTMLElement>('[data-tile-menu="close-island"]')!.click(); });
+  };
+  await closeIsland();
   assert.deepEqual(asked, ['a', 'b'], 'each tab is asked, in order');
   assert.equal(w.calls.length, 0, 'nothing written: neither tab closed');
   assert.equal(document.querySelectorAll(`[data-island="${leafId}"] [role="tab"]`).length, 2);
 
   keep.clear();
-  await w.act(() => { cross().click(); });
+  await closeIsland();
   assert.equal(w.calls.at(-1)!.tree.floats?.length ?? 0, 0, 'the island closes once every tab agrees');
 });
 

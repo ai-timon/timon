@@ -29,6 +29,7 @@ export type TileHeaderProps = {
   menuLabel: string;
   /** The entries of the menu; absent where nothing may change. */
   menuItems?: ReactNode;
+  menuButton?: boolean;
   onContextMenu?: (e: MouseEvent<HTMLElement>) => void;
   /** Said while it is dragged: which key docks it, then where to go. */
   dockHint?: 'key' | 'edge' | null;
@@ -48,7 +49,7 @@ export type TileHeaderProps = {
 };
 
 export function TileHeader({
-  zone, revealed, hides, menu, menuLabel, menuItems, onContextMenu, dockHint, handle, buttons,
+  zone, revealed, hides, menu, menuLabel, menuItems, menuButton = true, onContextMenu, dockHint, handle, buttons,
   onMinimize, onClose, closeLabel, className, style, listens, children,
 }: TileHeaderProps): ReactElement {
   return (
@@ -76,8 +77,7 @@ export function TileHeader({
       {handle}
       <div data-tile-controls="" className={cn('flex shrink-0 items-center gap-1 empty:hidden', revealClasses(hides, revealed || menu.open))}>
         {buttons}
-        {menuItems && <TileMenuButton menu={menu} label={menuLabel}>{menuItems}</TileMenuButton>}
-        {menuItems && <TilePointerMenu menu={menu}>{menuItems}</TilePointerMenu>}
+        {menuItems && menuButton && <TileMenuButton menu={menu} label={menuLabel}>{menuItems}</TileMenuButton>}
         {onMinimize && (
           <button type="button" data-tile-minimize="" aria-label={t('islands.popup.minimize')} title={t('islands.popup.minimize')} onClick={onMinimize} className={TILE_BUTTON}>
             <Minus className="size-3.5" />
@@ -96,6 +96,7 @@ export function TileHeader({
           </button>
         )}
       </div>
+      {menuItems && <TilePointerMenu menu={menu}>{menuItems}</TilePointerMenu>}
     </div>
   );
 }

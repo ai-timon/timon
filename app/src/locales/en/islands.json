@@ -26,6 +26,7 @@
     },
     "tabs": "Island tabs",
     "close": "Close",
+    "closeIsland": "Close this island",
     "closeTab": "Close {title}",
     "detach": "Open in a window",
     "resize": "Resize",
@@ -137,6 +138,7 @@
       "stale": "This arrangement was deleted since the proposal: nothing was changed."
     },
     "move": {
+      "island": "Move this island",
       "keys": "M: move this tab · Shift+M: move the island",
       "start": "Moving {title}. Arrow keys choose the island, Tab the place, Enter drops it, Escape cancels.",
       "hint": "Arrows: island · Tab: place · Enter: drop · Esc: cancel",

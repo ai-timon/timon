@@ -26,6 +26,7 @@
     },
     "tabs": "아일랜드 탭",
     "close": "닫기",
+    "closeIsland": "이 아일랜드 닫기",
     "closeTab": "{title} 닫기",
     "detach": "창에서 열기",
     "resize": "크기 조정",
@@ -137,6 +138,7 @@
       "stale": "제안 이후 이 배치가 삭제되어 아무것도 바뀌지 않았습니다."
     },
     "move": {
+      "island": "이 아일랜드 이동",
       "keys": "M: 이 탭 이동 · Shift+M: 아일랜드 이동",
       "start": "{title} 이동 중. 화살표 키로 아일랜드를, Tab으로 위치를 고르고, Enter로 놓으며, Escape로 취소합니다.",
       "hint": "화살표: 아일랜드 · Tab: 위치 · Enter: 놓기 · Esc: 취소",

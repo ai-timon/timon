@@ -26,6 +26,7 @@
     },
     "tabs": "Abas da ilha",
     "close": "Fechar",
+    "closeIsland": "Fechar esta ilha",
     "closeTab": "Fechar {title}",
     "detach": "Abrir em uma janela",
     "resize": "Redimensionar",
@@ -137,6 +138,7 @@
       "stale": "Este arranjo foi excluído desde a proposta: nada foi alterado."
     },
     "move": {
+      "island": "Mover esta ilha",
       "keys": "M: mover esta aba · Shift+M: mover a ilha",
       "start": "Movendo {title}. As setas escolhem a ilha, Tab o lugar, Enter solta, Escape cancela.",
       "hint": "Setas: ilha · Tab: lugar · Enter: soltar · Esc: cancelar",

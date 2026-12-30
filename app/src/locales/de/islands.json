@@ -26,6 +26,7 @@
     },
     "tabs": "Insel-Tabs",
     "close": "Schließen",
+    "closeIsland": "Diese Insel schließen",
     "closeTab": "{title} schließen",
     "detach": "In einem Fenster öffnen",
     "resize": "Größe ändern",
@@ -137,6 +138,7 @@
       "stale": "Diese Anordnung wurde seit dem Vorschlag gelöscht: Nichts wurde geändert."
     },
     "move": {
+      "island": "Diese Insel verschieben",
       "keys": "M: diesen Tab verschieben · Umschalt+M: die Insel verschieben",
       "start": "{title} wird verschoben. Pfeiltasten wählen die Insel, Tab den Platz, Enter legt ab, Escape bricht ab.",
       "hint": "Pfeile: Insel · Tab: Platz · Enter: ablegen · Esc: abbrechen",
