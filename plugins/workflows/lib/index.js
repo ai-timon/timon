@@ -47,6 +47,17 @@ function workflowError(res, e) {
   }
   res.status(400).json(timon.workflows.describeWorkflowError(e));
 }
+function mayCloseNode(req, runId, missionId, node) {
+  if (!node?.mission_id) return false;
+  if (node.mission_id === missionId) return true;
+  const run = visibleTo(req).getWorkflowRun(runId);
+  if (!run) return false;
+  try {
+    return JSON.parse(run.context)?.coordinatorMissionId === missionId;
+  } catch {
+    return false;
+  }
+}
 function assignedAgent(value, required) {
   if (value === void 0 || value === null) {
     if (required) throw new Error("agent_name required");
@@ -237,8 +248,8 @@ function registerRoutes(app) {
       return;
     }
     const row = timon.workflows.store.listWorkflowRunNodes(req.params.runId).filter((item) => item.node_id === req.params.nodeId).reduce((latest, item) => !latest || item.attempt > latest.attempt ? item : latest, void 0);
-    if (!row || row.mission_id !== missionId) {
-      res.status(403).json(timon.kit.apiError("workflow_node_not_owned", "mission token does not own this workflow node"));
+    if (!mayCloseNode(req, req.params.runId, missionId, row)) {
+      res.status(403).json(timon.kit.apiError("workflow_node_not_owned", "mission token neither owns this workflow node nor coordinates its run"));
       return;
     }
     const body = req.body;
