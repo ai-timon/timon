@@ -33,8 +33,9 @@ export type BoundedRegex = {
 };
 
 const COMPILE = new Script('re = new RegExp(pattern, flags);');
-const TEST = new Script('re.test(subject)');
-const FIRST_GROUP = new Script('(() => { const m = re.exec(subject); return m === null ? null : (m[1] ?? m[0]); })()');
+// With the `g` or `y` flag a RegExp resumes from `lastIndex`: each call is a fresh match, so it starts at 0.
+const TEST = new Script('re.lastIndex = 0; re.test(subject)');
+const FIRST_GROUP = new Script('(() => { re.lastIndex = 0; const m = re.exec(subject); return m === null ? null : (m[1] ?? m[0]); })()');
 
 /**
  * Throws a `SyntaxError` of this realm when `pattern` is not a regular expression; `test` and `firstGroup`
