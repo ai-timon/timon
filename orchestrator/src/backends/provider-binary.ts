@@ -45,7 +45,12 @@ const MAX_OUTPUT_BYTES = 1024 * 1024;
 const OUTPUT_TAIL_CHARS = 16 * 1024;
 const MAX_SERVERS_PER_PLUGIN = 4;
 const DEFAULT_CONVERSATION_MS = 20_000;
-const MAX_CONVERSATION_MS = 600_000;
+/**
+ * Ceiling of a conversation whose caller names its own budget. A session compaction gets the
+ * operator's configured timeout, which a lower ceiling would cut without a word; a day still ends
+ * a conversation nobody stops, and stays under the longest delay `setTimeout` can hold.
+ */
+export const MAX_CONVERSATION_MS = 24 * 60 * 60_000;
 const STOP_GRACE_MS = 3_000;
 const MAX_READY_PATTERN = 200;
 
@@ -134,9 +139,15 @@ export function createProviderBinary(scope: ProviderBinaryScope): { api: Provide
     });
     let tail = '';
     let exited = false;
-    const exitedPromise = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
-      child.once('exit', (code, signal) => { exited = true; resolve({ code, signal }); });
-      child.once('error', () => { exited = true; resolve({ code: null, signal: null }); });
+    let timedOut = false;
+    // `timedOut` is there only when the deadline ended the process: a CLI stopped that way can still exit with 0.
+    const exitedPromise = new Promise<{ code: number | null; signal: NodeJS.Signals | null; timedOut?: true }>((resolve) => {
+      const settle = (code: number | null, signal: NodeJS.Signals | null): void => {
+        exited = true;
+        resolve({ code, signal, ...(timedOut ? { timedOut: true as const } : {}) });
+      };
+      child.once('exit', settle);
+      child.once('error', () => settle(null, null));
     });
     // A closed pipe is the exit handler's to report.
     child.stdin?.on('error', () => { /* reported by `exited` */ });
@@ -147,7 +158,7 @@ export function createProviderBinary(scope: ProviderBinaryScope): { api: Provide
       const bytes = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
       for (const listener of [...listeners]) listener(bytes);
     });
-    const deadline = setTimeout(() => { void conversation.stop(); }, clamp(options.timeoutMs, DEFAULT_CONVERSATION_MS, MAX_CONVERSATION_MS));
+    const deadline = setTimeout(() => { timedOut = true; void conversation.stop(); }, clamp(options.timeoutMs, DEFAULT_CONVERSATION_MS, MAX_CONVERSATION_MS));
     deadline.unref();
     const conversation: ProviderConversation = {
       pid: child.pid ?? null,

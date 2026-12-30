@@ -1,3 +1,5 @@
+import { closeSync, openSync, readSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { codexContextSnapshot, codexContextSnapshotAfter, codexRolloutMarker } from './context.js';
 
 /**
@@ -45,10 +47,85 @@ function abortError(signal) {
     return new Error('codex compaction aborted');
 }
 
+const TIMED_OUT = 'codex compaction timed out';
+/** How long a stopped app-server has to be gone before its rollout is read: the daemon forces the kill after 3 s. */
+const STOP_WAIT_MS = 4_500;
+/** What one attempt appends to a rollout is far below this; past it the file is not read. */
+const MAX_APPENDED_BYTES = 64 * 1024 * 1024;
+
+/** The rollout of `threadId` and its current size, or null. By name: a sub-agent's rollout sits in the same folder. */
+function threadRollout(codexHome, threadId) {
+    let best = null;
+    try {
+        const dir = join(codexHome, 'sessions');
+        for (const rel of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
+            if (!/rollout-[^/\\]*\.jsonl$/.test(rel) || !rel.includes(threadId)) continue;
+            const path = join(dir, rel);
+            const { mtimeMs, size } = statSync(path);
+            if (!best || mtimeMs > best.mtimeMs) best = { path, size, mtimeMs };
+        }
+    } catch {
+        return null;
+    }
+    return best;
+}
+
+/**
+ * Whether Codex saved a compaction since `before` (a `threadRollout` taken ahead of the attempt):
+ * `saved`, `absent`, or `unknown` when the file allows neither answer. A compaction is a top-level
+ * `{"type":"compacted","payload":{...}}` line (see `codexSentInstructions`), and the thread may hold
+ * older ones: only what was appended counts.
+ */
+function savedCompaction(before) {
+    if (!before) return 'unknown';
+    let text;
+    try {
+        const length = statSync(before.path).size - before.size;
+        if (length < 0 || length > MAX_APPENDED_BYTES) return 'unknown';
+        const bytes = Buffer.alloc(length);
+        const fd = openSync(before.path, 'r');
+        try {
+            let read = 0;
+            while (read < length) {
+                const n = readSync(fd, bytes, read, length - read, before.size + read);
+                if (n === 0) return 'unknown';
+                read += n;
+            }
+        } finally {
+            closeSync(fd);
+        }
+        text = bytes.toString('utf8');
+    } catch {
+        return 'unknown';
+    }
+    let damaged = false;
+    for (const line of text.split('\n')) {
+        if (!line.trim()) continue;
+        try {
+            const row = asRecord(JSON.parse(line));
+            if (row?.type === 'compacted' && asRecord(row.payload)) return 'saved';
+        } catch {
+            damaged = true;
+        }
+    }
+    // The line that cannot be read may be the compaction.
+    return damaged ? 'unknown' : 'absent';
+}
+
+/** Whether `promise` settles within `ms`. */
+function settlesWithin(promise, ms) {
+    return new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(false), ms);
+        void promise.then(() => { clearTimeout(timer); resolve(true); });
+    });
+}
+
 /**
  * Compacts an existing Codex thread in place using `codex app-server`.
  * Runs `initialize` → `initialized` → `thread/resume` → `thread/compact/start`
- * and waits for the compaction turn's `turn/completed` notification.
+ * and waits for the compaction turn's `turn/completed` notification. When the
+ * deadline or an early exit comes first, the thread's rollout says whether the
+ * compaction was saved all the same.
  */
 export async function compactCodexThread(binary, ctx, binaryName = 'codex') {
     const sessionId = typeof ctx?.sessionId === 'string' ? ctx.sessionId.trim() : '';
@@ -62,7 +139,9 @@ export async function compactCodexThread(binary, ctx, binaryName = 'codex') {
         throw abortError(ctx.signal);
     }
 
-    const preRollout = codexRolloutMarker(ctx.scratch);
+    const startedAt = Date.now();
+    const threadBefore = threadRollout(ctx.scratch, sessionId);
+    const preRollout =codexRolloutMarker(ctx.scratch);
     let preTokens = positiveNumber(codexContextSnapshot(ctx.scratch)?.tokens);
     let notifiedPostTokens;
     const env = { ...(ctx.env ?? {}), CODEX_HOME: ctx.scratch };
@@ -74,12 +153,16 @@ export async function compactCodexThread(binary, ctx, binaryName = 'codex') {
     return new Promise((resolve, reject) => {
         let settled = false;
         let buffer = '';
+        let compactRequested = false;
         let compactStarted = false;
         let sawCompactionItem = false;
+        let ending = false;
         let unsubscribe = () => {};
 
         const onAbort = () => {
-            finish(abortError(ctx.signal));
+            // The operation's deadline is no cancellation: what Codex saved still counts.
+            if (ctx.signal.reason?.name === 'TimeoutError') void endEarly(TIMED_OUT);
+            else finish(abortError(ctx.signal));
         };
 
         const finish = (err, result) => {
@@ -92,9 +175,42 @@ export async function compactCodexThread(binary, ctx, binaryName = 'codex') {
             else resolve(result);
         };
 
+        const succeed = () => {
+            const postTokens = notifiedPostTokens
+                ?? positiveNumber(codexContextSnapshotAfter(ctx.scratch, preRollout)?.tokens);
+            finish(null, {
+                metadata: {
+                    method: 'thread/compact/start',
+                    ...(sawCompactionItem ? { context_compaction: true } : {}),
+                    ...(preTokens !== undefined ? { pre_tokens: preTokens } : {}),
+                    ...(postTokens !== undefined ? { post_tokens: postTokens } : {}),
+                },
+            });
+        };
+
+        /** The attempt ends without `turn/completed`: `cause` says why, the rollout what became of the thread. */
+        const endEarly = async (cause) => {
+            if (settled || ending) return;
+            ending = true;
+            const summary = `${cause} after ${Math.round((Date.now() - startedAt) / 100) / 10} s`;
+            // What the app-server says while it is being stopped is about the stop.
+            unsubscribe();
+            void conversation.stop();
+            const gone = await settlesWithin(conversation.exited, STOP_WAIT_MS);
+            if (!compactRequested) return finish(new Error(`${summary}, before the compaction started`));
+            const outcome = savedCompaction(threadBefore);
+            if (outcome === 'saved') {
+                sawCompactionItem = true;
+                return succeed();
+            }
+            // A process still running may yet write it.
+            if (outcome === 'absent' && gone) return finish(new Error(`${summary}: no compaction was saved`));
+            finish(new Error(`${summary}: outcome uncertain, Codex may or may not have saved the compaction`));
+        };
+
         if (ctx.signal) {
             if (ctx.signal.aborted) {
-                return finish(abortError(ctx.signal));
+                return onAbort();
             }
             ctx.signal.addEventListener('abort', onAbort, { once: true });
         }
@@ -103,8 +219,8 @@ export async function compactCodexThread(binary, ctx, binaryName = 'codex') {
             conversation.write(`${JSON.stringify(payload)}\n`);
         };
 
-        void conversation.exited.then(({ code, signal }) => {
-            finish(new Error(`codex app-server exited before compaction completed (${code ?? signal ?? 'unknown'})`));
+        void conversation.exited.then(({ code, signal, timedOut }) => {
+            void endEarly(timedOut ? TIMED_OUT : `codex app-server exited before compaction completed (${code ?? signal ?? 'unknown'})`);
         });
 
         unsubscribe = conversation.onData((chunk) => {
@@ -141,6 +257,7 @@ export async function compactCodexThread(binary, ctx, binaryName = 'codex') {
                     if (msg.error) {
                         return finish(new Error(`codex app-server thread/resume failed: ${rpcErrorMessage(msg.error)}`));
                     }
+                    compactRequested = true;
                     send({ id: 3, method: 'thread/compact/start', params: { threadId: sessionId } });
                     continue;
                 }
@@ -186,16 +303,7 @@ export async function compactCodexThread(binary, ctx, binaryName = 'codex') {
                             : '';
                         return finish(new Error(`codex compaction ${status}${detail}`));
                     }
-                    const postTokens = notifiedPostTokens
-                        ?? positiveNumber(codexContextSnapshotAfter(ctx.scratch, preRollout)?.tokens);
-                    return finish(null, {
-                        metadata: {
-                            method: 'thread/compact/start',
-                            ...(sawCompactionItem ? { context_compaction: true } : {}),
-                            ...(preTokens !== undefined ? { pre_tokens: preTokens } : {}),
-                            ...(postTokens !== undefined ? { post_tokens: postTokens } : {}),
-                        },
-                    });
+                    return succeed();
                 }
 
                 if (msg.method === 'error' && compactStarted && params?.willRetry === false) {
