@@ -134,7 +134,10 @@
       "message": "Je hebt niet-opgeslagen wijzigingen.",
       "detail": "Een document dat je hebt geopend, heeft niet-opgeslagen wijzigingen. Ze gaan verloren als je doorgaat.",
       "leave": "Verlaten zonder opslaan",
-      "stay": "Blijven"
+      "stay": "Blijven",
+      "callMessage": "Er is een gesprek bezig.",
+      "callDetail": "Als je doorgaat, wordt er opgehangen.",
+      "hangUp": "Ophangen en verlaten"
     },
     "pageHealth": {
       "hangMessage": "Dit venster reageert niet.",

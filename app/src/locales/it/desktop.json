@@ -134,7 +134,10 @@
       "message": "Hai modifiche non salvate.",
       "detail": "Un documento che hai aperto ha modifiche non salvate. Andranno perse se continui.",
       "leave": "Esci senza salvare",
-      "stay": "Resta"
+      "stay": "Resta",
+      "callMessage": "C'è una chiamata in corso.",
+      "callDetail": "Se continui, la chiamata verrà chiusa.",
+      "hangUp": "Riaggancia ed esci"
     },
     "pageHealth": {
       "hangMessage": "Questa finestra non risponde.",

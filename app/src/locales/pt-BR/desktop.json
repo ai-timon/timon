@@ -134,7 +134,10 @@
       "message": "Você tem alterações não salvas.",
       "detail": "Um documento que você abriu tem alterações não salvas. Elas serão perdidas se você continuar.",
       "leave": "Sair sem salvar",
-      "stay": "Ficar"
+      "stay": "Ficar",
+      "callMessage": "Há uma chamada em andamento.",
+      "callDetail": "Se você continuar, a chamada será encerrada.",
+      "hangUp": "Desligar e sair"
     },
     "pageHealth": {
       "hangMessage": "Esta janela não está respondendo.",

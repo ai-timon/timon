@@ -134,7 +134,10 @@
       "message": "Masz niezapisane zmiany.",
       "detail": "Otwarty dokument ma niezapisane zmiany. Jeśli kontynuujesz, zostaną utracone.",
       "leave": "Wyjdź bez zapisywania",
-      "stay": "Zostań"
+      "stay": "Zostań",
+      "callMessage": "Trwa rozmowa.",
+      "callDetail": "Jeśli kontynuujesz, rozmowa zostanie zakończona.",
+      "hangUp": "Rozłącz i wyjdź"
     },
     "pageHealth": {
       "hangMessage": "To okno nie odpowiada.",

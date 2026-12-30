@@ -16,6 +16,9 @@ contextBridge.exposeInMainWorld('timonDesktop', {
   openLogsFolder: (): Promise<string> => ipcRenderer.invoke('timon:open-logs'),
   // About Timon and the speech-model licences (TODO #582).
   openAbout: (): Promise<void> => ipcRenderer.invoke('timon:open-about'),
+  // Said inside `beforeunload` while a call is on: `true` when the call alone holds the page.
+  // Synchronous, so the shell has it before Electron asks it about that very close.
+  unloadHeldByCall: (alone: boolean): void => { ipcRenderer.sendSync('timon:unload-held-by-call', alone === true); },
   uninstall: {
     info: () => ipcRenderer.invoke('timon:uninstall-info'),
     run: (request: { mode: 'keep' | 'delete'; confirmation: string; locale: string }) => ipcRenderer.invoke('timon:uninstall', request),

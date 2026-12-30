@@ -3,7 +3,7 @@
 /**
  * A call lives in the document: whatever loads another one hangs it up. The
  * lease's answer to `beforeunload` is only a last resort — the browser asks
- * about "unsaved changes" and the desktop app does so in a box that blocks the
+ * about "unsaved changes" and the desktop app asks in a box that blocks the
  * window, so the page that was asked for never shows until the call is cut.
  * While a call is on, a page is therefore opened in place wherever it can be.
  */
