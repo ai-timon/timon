@@ -2039,6 +2039,8 @@ export function ChatClient({
   const fileRef = useRef<HTMLInputElement>(null);
   const activeMissionId = useRef<string | null>(null);
   const activeStream = useRef<EventSource | null>(null);
+  /** The chat left the screen: a send answered afterwards opens nothing. */
+  const chatGone = useRef(false);
   /** Gives the mission stream up while the tab is hidden (`hidden-stream.ts`). */
   const hiddenStream = useRef<HiddenStreamHold | null>(null);
   /** Last sign of life from the stream (open, event, delta): the watchdog
@@ -2916,9 +2918,11 @@ export function ChatClient({
   const toggleNoAccountConnectors = useNoAccountConnectorsToggle(patchAgentConfig);
 
   useEffect(() => {
+    chatGone.current = false;
     return () => {
-      // A bind still in flight would otherwise open a stream for a chat gone,
-      // one nothing ever closes.
+      // A bind or a send still in flight would otherwise open a stream for a
+      // chat gone, one nothing ever closes.
+      chatGone.current = true;
       bindGeneration.current += 1;
       activeStream.current?.close();
     };
@@ -3070,7 +3074,8 @@ export function ChatClient({
    *  view, the page's panel keeps it instead (`keepInView`, TIM-0140). */
   function pinMissionInUrl(id: string, owner: string | null) {
     onConversationShownRef.current?.(id, owner || hostAgentId);
-    if (forcedAgent || forcedMission || compact) return;
+    // The address is the next page's once the chat is gone.
+    if (chatGone.current || forcedAgent || forcedMission || compact) return;
     const kept = !!owner && keepInViewRef.current?.(id, owner) === true;
     const pin = chatPin(new URL(window.location.href), id, owner, kept, window.history.state);
     if (pin) window.history.replaceState(pin.state, '', pin.href);
@@ -5242,6 +5247,9 @@ export function ChatClient({
   }
 
   function openStream(missionId: string) {
+    // Each stream holds one of the browser's six connections to Timon: opened
+    // after the page changed, it would keep it until a reload.
+    if (chatGone.current) return;
     activeStream.current?.close();
     resetStream();
     const es = new EventSource('/api/ui/missions/' + missionId + '/stream' + streamClientQuery('c'));
