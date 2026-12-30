@@ -487,6 +487,9 @@ function runTree(host: Host, name: string, args: string[], opts: ExecTreeOpts, l
     const stop = () => {
       if (stopped) return;
       stopped = true;
+      // Why it was stopped is settled: a limit reached while it dies must not turn an overflow into a timeout.
+      clearTimeout(limit);
+      clearTimeout(stall);
       stopProcessGroup(child, 'SIGKILL', host.platform);
     };
     // Once. POSIX as soon as the program is over or stopped. Windows once its root has exited: the sweep
@@ -520,9 +523,11 @@ function runTree(host: Host, name: string, args: string[], opts: ExecTreeOpts, l
     rearmStall();
 
     const keep = (held: string, chunk: string): string => {
-      rearmStall();
       const next = held + chunk;
-      if (next.length <= opts.maxBuffer) return next;
+      if (next.length <= opts.maxBuffer) {
+        rearmStall();
+        return next;
+      }
       overflowed = true;
       stop();
       if (posix) clean();
