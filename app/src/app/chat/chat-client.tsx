@@ -2508,6 +2508,15 @@ export function ChatClient({
    * Starts true: a freshly opened conversation opens at its end.
    */
   const stickToBottom = useRef(true);
+  /** Puts the thread at its end. */
+  const pinToEnd = useCallback((el: HTMLElement) => {
+    // Push the 'ignore scroll events' window 250 ms into the future.
+    // Streaming an agent reply pins on every chunk; a window is more robust
+    // than a one-shot flag because the browser may coalesce or delay scroll
+    // events relative to the scrollTop assignments that produced them.
+    programmaticUntil.current = performance.now() + 250;
+    el.scrollTop = el.scrollHeight;
+  }, []);
   /** Re-arms autoscroll and covers the smooth jump so it never toggles the mobile header. */
   const jumpToLatest = useCallback(() => {
     stickToBottom.current = true;
@@ -3684,17 +3693,9 @@ export function ChatClient({
       // answer threw you back down the moment the agent said anything, which
       // during a long turn is every few seconds.
       if (!stickToBottom.current) return;
-      if (scrollRef.current) {
-        // Push the 'ignore scroll events' window 250 ms into the future.
-        // Streaming an agent reply triggers this effect on every chunk;
-        // a window is more robust than a one-shot flag because the
-        // browser may coalesce or delay scroll events relative to the
-        // scrollTop assignments that produced them.
-        programmaticUntil.current = performance.now() + 250;
-        scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-      }
+      if (scrollRef.current) pinToEnd(scrollRef.current);
     });
-  }, [messages, thinking]);
+  }, [messages, thinking, pinToEnd]);
 
   // The thread also grows after the autoscroll above without a new message:
   // the web font swapping in, code blocks highlighting, a late image. Pinned
@@ -3707,15 +3708,14 @@ export function ChatClient({
     if (!root || typeof ResizeObserver === 'undefined') return;
     const follow = new ResizeObserver(() => {
       if (!stickToBottom.current) return;
-      programmaticUntil.current = performance.now() + 250;
-      root.scrollTop = root.scrollHeight;
+      pinToEnd(root);
     });
     for (const child of Array.from(root.children)) follow.observe(child);
     // The box itself too: a card opening above the composer takes its height from
     // the thread, whose end would slip under it.
     follow.observe(root);
     return () => follow.disconnect();
-  }, [hasMessages]);
+  }, [hasMessages, pinToEnd]);
 
   // A block that changes height on its own (a document resizing itself) does
   // not go through the autoscroll above: ADR-MCPUI D10, `chat-scroll-anchor.ts`.
@@ -3733,11 +3733,14 @@ export function ChatClient({
         nativeShift: before === null ? 0 : root.scrollTop - before,
       });
       if (adjustment.kind === 'none') return;
+      if (adjustment.kind === 'bottom') {
+        pinToEnd(root);
+        return;
+      }
       programmaticUntil.current = performance.now() + 250;
-      if (adjustment.kind === 'bottom') root.scrollTop = root.scrollHeight;
-      else root.scrollTop += adjustment.by;
+      root.scrollTop += adjustment.by;
     },
-  }), []);
+  }), [pinToEnd]);
 
   // What the conversation lends its documents (ADR-MCPUI D6, D11): whether a
   // card waits for the user — the full screen gives way to it — and the
@@ -3881,9 +3884,8 @@ export function ChatClient({
     // Wide margin: a streaming frame just added a few lines, we still
     // consider the user "at the bottom".
     if (distanceToBottom > FOLLOW_SLACK) return;
-    programmaticUntil.current = performance.now() + 250;
-    el.scrollTop = el.scrollHeight;
-  }, []);
+    pinToEnd(el);
+  }, [pinToEnd]);
 
   function fmtTimeAt(ms?: number) {
     if (!ms) return nowTime();
