@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import childProcess, { execFile, type ChildProcess, type SpawnOptions } from 'node:child_process';
+import { EventEmitter, once } from 'node:events';
 import { appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
+import { Writable } from 'node:stream';
+import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import ts from 'typescript';
@@ -121,6 +124,72 @@ test('cancelling an armed AppImage restart does not reopen on exit', { skip: !li
   try {
     await launch(f, 'cancel', process.execPath, [join(f.root, 'target.cjs')]);
     assert.equal(existsSync(join(f.home, 'result.json')), false);
+  } finally { rmSync(f.root, { recursive: true, force: true }); }
+});
+
+/** Replace the `spawn` that appimage-restart.ts imported, for the time of one test. */
+function replaceSpawn(t: TestContext, replacement: (command: string, args: string[], options: SpawnOptions) => ChildProcess) {
+  const mocked = t.mock.method(childProcess, 'spawn', replacement as typeof childProcess.spawn);
+  syncBuiltinESMExports();
+  t.after(() => { mocked.mock.restore(); syncBuiltinESMExports(); });
+}
+
+test('cancelling writes the cancel line before the signal, once, and startup error listeners are gone', async (t) => {
+  const f = fixture();
+  try {
+    const events: string[] = [];
+    const control = new Writable({
+      write(chunk, _encoding, done) { events.push(`write ${String(chunk).trim()}`); done(); },
+      destroy(error, done) { events.push('destroy'); done(error); },
+    });
+    const child = Object.assign(new EventEmitter(), {
+      stdio: [null, null, null, control],
+      kill: () => { events.push('kill'); return true; },
+      unref: () => {},
+    });
+    replaceSpawn(t, () => {
+      setImmediate(() => child.emit('spawn'));
+      return child as unknown as ChildProcess;
+    });
+    const cancel = await queueAppImageRelaunch(process.execPath, [], f.home);
+    assert.deepEqual(events, ['write restart']);
+
+    // The startup handler kills the helper: a late error must neither do that nor be uncaught.
+    child.emit('error', new Error('late child error'));
+    control.emit('error', Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }));
+    assert.deepEqual(events, ['write restart']);
+
+    cancel();
+    assert.deepEqual(events, ['write restart', 'write cancel', 'kill']);
+    cancel();
+    await new Promise((resolve) => setImmediate(resolve));
+    cancel();
+    assert.deepEqual(events.filter((event) => event !== 'destroy'), ['write restart', 'write cancel', 'kill']);
+  } finally { rmSync(f.root, { recursive: true, force: true }); }
+});
+
+test('cancelling stops the helper through FD 3 even when SIGTERM has no effect', { skip: process.platform === 'win32' }, async (t) => {
+  const f = fixture();
+  try {
+    const target = join(f.root, 'fake AppImage');
+    writeFileSync(target, '#!/bin/sh\n: > "$TIMON_HOME/started"\n', { mode: 0o755 });
+    const realSpawn = childProcess.spawn;
+    let helper: ChildProcess | undefined;
+    // The real shell and script, deaf to SIGTERM: only the control pipe can stop it.
+    replaceSpawn(t, (command, [flag, script, ...rest], options) => {
+      helper = realSpawn(command, [flag!, `trap '' TERM\n${script}`, ...rest], options);
+      return helper;
+    });
+    const cancel = await queueAppImageRelaunch(target, [], f.home);
+    assert.ok(helper);
+    helper.ref();
+    const exited = once(helper, 'exit');
+    // Let the shell install its trap and reach the second read.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    cancel();
+    cancel();
+    assert.deepEqual(await exited, [0, null]);
+    assert.equal(existsSync(join(f.home, 'started')), false, 'a cancelled restart must not start the AppImage');
   } finally { rmSync(f.root, { recursive: true, force: true }); }
 });
 
