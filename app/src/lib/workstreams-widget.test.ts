@@ -1,14 +1,14 @@
 /**
- * The Workstreams card (`plugins/jobs`), mounted for real from its sources: a
- * ring with its milestones for each active workstream, the missions at work by
- * their title only and the app's running dots for those that run, the rest
- * folded in one row, the project filter.
+ * The Workstreams card (`plugins/jobs`), mounted for real from its sources: one
+ * row and one button for each active workstream, what it unfolds in one column,
+ * the app's running dots for the missions that run, the rest folded in one row,
+ * the project filter.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ComponentType } from 'react';
 import type * as Model from '../../../plugins/jobs/src/workstreams/widget-model';
-import type { RunningWork, WorkstreamOverview, WorkstreamSummary } from '../../../plugins/jobs/src/workstreams/types';
+import type { LinkedWork, Milestone, RunningWork, WorkstreamDetail, WorkstreamOverview, WorkstreamSummary } from '../../../plugins/jobs/src/workstreams/types';
 import { packagePart } from '@/lib/package-client-test-dom';
 
 type Part = typeof Model & { workstreamsWidget(ctx: unknown): ComponentType<Record<string, unknown>> };
@@ -52,7 +52,7 @@ const listOf = (toggle: HTMLElement): HTMLElement => {
   return list;
 };
 
-async function mount(data: WorkstreamOverview, run: (card: Card) => Promise<void>) {
+async function mount(data: WorkstreamOverview, run: (card: Card) => Promise<void>, detail: Partial<WorkstreamDetail> = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -78,7 +78,7 @@ async function mount(data: WorkstreamOverview, run: (card: Card) => Promise<void
   const handlers = new Map<string, (event: unknown) => void>();
   let reads = 0;
   const Widget = part.workstreamsWidget({
-    api: async (path: string) => { if (path === 'workstreams') reads += 1; return Response.json(path === 'workstreams' ? data : { ...data.workstreams[0], milestones: [], work: [] }); },
+    api: async (path: string) => { if (path === 'workstreams') reads += 1; return Response.json(path === 'workstreams' ? data : { ...data.workstreams[0], milestones: [], work: [], ...detail }); },
     realtime: { subscribe: () => () => {} },
     events: { subscribe: (kind: string, handler: (event: unknown) => void) => { handlers.set(kind, handler); return () => {}; } },
   });
@@ -110,49 +110,81 @@ async function mount(data: WorkstreamOverview, run: (card: Card) => Promise<void
   }
 }
 
-test('an active workstream shows its progress, and its missions by their title only once unfolded', async () => {
-  // An older daemon still sends the opening of the brief: it never reaches the screen.
-  const briefed = { detail: 'Owner bug report, project views:' } as Partial<RunningWork>;
-  const work = [running('1', briefed), running('2', { live: false }), running('3', { source: 'mission:m-3' })];
-  await mount(overview([workstream('a', { nextAction: 'Test the build' }, work)]), async ({ host, text, button, click }) => {
+test('an active workstream is one row and one button: progress, title, project, milestones, running dots', async () => {
+  await mount(overview([workstream('a', { nextAction: 'Test the build' }, [running('1'), running('2')])]), async ({ host, text, button }) => {
     assert.match(text(), /No decision to make/);
-    assert.match(text(), /14%/);
-    assert.match(host.querySelector('[title="1/5 milestones"]')?.textContent ?? '', /1\/5/);
-    assert.match(text(), /Test the build/);
-    const toggle = button(/^3 active missions · Goal a$/);
-    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
-    assert.match(toggle.textContent!, /3 active missions/);
-    assert.equal(moving(toggle).length, 1);
-    await click(toggle);
-    // The same button folds it back, still named, but the count left the screen for the titles.
-    assert.equal(button(/^3 active missions · Goal a$/), toggle);
-    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-    assert.doesNotMatch(text(), /active missions/);
-    const rows = Array.from(listOf(toggle).querySelectorAll('li'));
-    assert.deepEqual(rows.map((row) => row.textContent), ['Task 1', 'Task 2', 'Task 3']);
-    assert.deepEqual(rows.map((row) => moving(row).length), [1, 0, 1]);
-    assert.ok(rows[1]!.querySelector('[aria-label="Waiting"]'));
-    assert.deepEqual(rows.map((row) => row.querySelector('a')?.getAttribute('href')), ['/chat?task=1', '/chat?task=2', '/chat?mission=m-3']);
-    await click(toggle);
-    assert.match(text(), /3 active missions/);
+    const row = button(/Goal a/);
+    assert.equal(row.textContent, '14%Goal aWebsite1/5 milestones');
+    // The ring says the percentage and nothing else.
+    assert.equal(row.firstElementChild!.textContent, '14%');
+    assert.equal(row.getAttribute('aria-expanded'), 'false');
+    assert.equal(moving(row).length, 1);
+    assert.equal(row.querySelectorAll('.lucide-chevron-down').length, 1);
+    assert.equal(row.closest('li')!.querySelectorAll('button, a').length, 1);
+    assert.doesNotMatch(host.textContent!, /Test the build|Task 1|active mission/);
   });
 });
 
 test('nothing moves when no mission runs', async () => {
-  await mount(overview([workstream('a', {}, [running('1', { live: false })]), workstream('b')]), async ({ host, button }) => {
-    button(/^1 active mission · Goal a$/);
+  await mount(overview([workstream('a', {}, [running('1', { live: false })]), workstream('b')]), async ({ host, button, click }) => {
     assert.equal(moving(host).length, 0);
-    assert.equal(Array.from(host.querySelectorAll('button')).filter((el) => /active mission/.test(el.textContent ?? '')).length, 1);
+    await click(button(/Goal a/));
+    assert.equal(moving(host).length, 0);
+    assert.ok(host.querySelector('[aria-label="Waiting"]'));
   });
 });
 
-test('the line of a workstream unfolds its detail, and the whole of what comes next', async () => {
-  await mount(overview([workstream('a', { nextAction: 'Test the build' })]), async ({ host, text, button, click }) => {
-    const next = () => Array.from(host.querySelectorAll('span')).find((el) => el.textContent === 'Test the build' && !el.children.length)!;
-    assert.match(next().className, /line-clamp-2/);
+test('unfolded, one column: next step, missions, finished when, milestones, linked work, actions', async () => {
+  // An older daemon still sends the opening of the brief: it never reaches the screen.
+  const briefed = { detail: 'Owner bug report, project views:' } as Partial<RunningWork>;
+  const work = [running('1', briefed), running('2', { live: false }), running('3', { source: 'mission:m-3' })];
+  const milestone = (id: string, extra: Partial<Milestone> = {}): Milestone =>
+    ({ id, workstreamId: 'a', title: `Step ${id}`, weight: 1, position: 0, validatedAt: null, proof: null, ...extra });
+  const linked: LinkedWork = {
+    link: { id: 'l', workstreamId: 'a', milestoneId: null, kind: 'task', ref: '9', label: null, createdAt: 0 },
+    title: 'Linked task', state: 'done', running: { tasks: 0, missions: 0 }, waitingFor: [], blockers: [], lastMovementAt: null,
+  };
+  const item = workstream('a', { nextAction: 'Test the build', pilotAgent: 'tim', deliveryProposedAt: 1 }, work);
+  await mount(overview([item]), async ({ host, text, button, click }) => {
+    const row = button(/^14%Goal a/);
+    await click(row);
+    assert.equal(row.getAttribute('aria-expanded'), 'true');
+    const unfolded = row.nextElementSibling!;
+    assert.equal(unfolded.textContent, [
+      'Test the build', 'Task 1', 'Task 2', 'Task 3', 'Finished when', 'Online', 'Milestones', 'Step 1', 'Step 2', 'Step 3',
+      'Linked work', 'Linked task', 'Done', 'Is this workstream delivered?', 'Confirm the delivery', 'Not yet', 'Open the conversation',
+    ].join(''));
+    // Never side by side, and no surface of its own at rest.
+    const classes = Array.from(unfolded.querySelectorAll('*')).filter((el) => !el.closest('a[class*="ml-2"], button')).map((el) => el.getAttribute('class') ?? '');
+    assert.deepEqual(classes.filter((name) => /(^|\s)(grid|bg-foreground\/\[|bg-primary|bg-card|border)/.test(name)), []);
+    assert.equal(unfolded.querySelectorAll('[aria-expanded]').length, 0);
+
+    const missions = Array.from(unfolded.querySelectorAll('ul')[0]!.children);
+    assert.deepEqual(missions.map((line) => moving(line as HTMLElement).length), [1, 0, 1]);
+    assert.ok(missions[1]!.querySelector('[aria-label="Waiting"]'));
+    assert.deepEqual(missions.map((line) => line.querySelector('a')?.getAttribute('href')), ['/chat?task=1', '/chat?task=2', '/chat?mission=m-3']);
+    assert.equal(unfolded.querySelectorAll('ul')[0]!.querySelectorAll('button').length, 0);
+
+    // The proof stays on the mark of the milestone.
+    assert.equal(host.querySelector('[role="img"][aria-label="validated"]')?.getAttribute('title'), 'Merged in 0a1b2c3');
+    assert.ok(host.querySelector('[role="img"][aria-label="work done, to validate"]'));
+    await click(row);
+    assert.doesNotMatch(text(), /Finished when/);
+  }, {
+    milestones: [milestone('1', { validatedAt: 1, proof: 'Merged in 0a1b2c3' }), milestone('2'), milestone('3')],
+    progress: { percent: 14, validated: 1, total: 3, readyMilestoneIds: ['2'] },
+    work: [linked],
+  });
+});
+
+test('what blocks a workstream comes before its next step', async () => {
+  const item = workstream('a', { nextAction: 'Test the build' });
+  const blockers = [{ source: 'task:x', title: 'Task x', reason: 'No access', at: 1 }];
+  await mount(overview([{ ...item, activity: { ...item.activity, blockers } }]), async ({ text, button, click }) => {
+    assert.doesNotMatch(text(), /No access/);
     await click(button(/Goal a/));
-    assert.match(text(), /Finished when/);
-    assert.doesNotMatch(next().className, /line-clamp/);
+    assert.match(text(), /Blocked: No access/);
+    assert.doesNotMatch(text(), /Test the build/);
   });
 });
 

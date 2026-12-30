@@ -37,7 +37,6 @@
     "none": "Aucun jalon"
   },
   "missions": {
-    "active": "{count, plural, one {# mission active} other {# missions actives}}",
     "waiting": "En attente"
   },
   "milestone": {

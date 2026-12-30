@@ -37,7 +37,6 @@
     "none": "Nenhum marco"
   },
   "missions": {
-    "active": "{count, plural, one {# missão ativa} other {# missões ativas}}",
     "waiting": "Em espera"
   },
   "milestone": {

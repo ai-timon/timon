@@ -1,11 +1,10 @@
-/** The pieces the card is made of: a heading, a progress ring, the missions at work, a line that unfolds. */
-import { createElement, Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+/** The pieces the card is made of: a heading, a progress ring, a line that unfolds, the row of what is folded. */
+import { createElement, Fragment, useEffect, useId, useRef, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { ChatLink, RunningDots } from '@timon/system';
+import { RunningDots } from '@timon/system';
 import { cn, formatNumber, formatPercent, KitCount } from '@timon/ui';
 import { t } from '../strings.js';
-import type { RunningWork, WorkstreamProgress } from './types.js';
-import { sourceHref } from './widget-model.js';
+import type { WorkstreamProgress } from './types.js';
 
 const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
 export const LINE = cn(FOCUS, 'flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] leading-5 transition-colors hover:bg-foreground/[0.06] [@media_(pointer:coarse)]:min-h-11');
@@ -28,70 +27,17 @@ export function Section({ title, count, aside, children }: { title: string; coun
   );
 }
 
-/** The dots of the Tasks card while a turn is open, a still one otherwise, in the same room so that titles line up. */
-function RunningMark({ live }: { live: boolean }) {
+/** The percentage and nothing else: the milestones are counted at the end of the row. */
+function ProgressRing({ progress: { percent, total } }: { progress: WorkstreamProgress }) {
+  const circle = { cx: 20, cy: 20, r: 18, fill: 'none', strokeWidth: 3, pathLength: 100 };
   return (
-    <span className="flex h-5 w-[18px] shrink-0 items-center justify-center" title={live ? undefined : t('missions.waiting')}>
-      {live ? <RunningDots label={t('state.working')} />
-        : <span role="img" aria-label={t('missions.waiting')} className="size-1.5 rounded-full bg-muted-foreground/40" />}
-    </span>
-  );
-}
-
-/** The progress, and the milestones validated under it: a line of their own would cost one per workstream. */
-export function ProgressRing({ progress: { percent, validated, total } }: { progress: WorkstreamProgress }) {
-  const circle = { cx: 22, cy: 22, r: 20, fill: 'none', strokeWidth: 3, pathLength: 100 };
-  const milestones = total ? t('progress.milestones', { validated, total }) : t('progress.none');
-  return (
-    <span className="relative z-[1] grid size-11 shrink-0 place-items-center" title={milestones}>
-      <svg viewBox="0 0 44 44" className="absolute inset-0 size-full -rotate-90" aria-hidden>
+    <span className="relative grid size-10 shrink-0 place-items-center" title={total ? undefined : t('progress.none')}>
+      <svg viewBox="0 0 40 40" className="absolute inset-0 size-full -rotate-90" aria-hidden>
         <circle {...circle} className="stroke-foreground/[0.12]" />
         {percent > 0 && <circle {...circle} className="stroke-primary" strokeDasharray={`${percent} 100`} />}
       </svg>
-      {total ? (
-        <span className="relative flex flex-col items-center tabular-nums">
-          <span className="text-[11px] font-semibold leading-[13px] tracking-[-0.03em]">{formatPercent(percent / 100)}</span>
-          <span className="text-[10px] leading-[11px] text-muted-foreground" aria-hidden>{formatNumber(validated)}/{formatNumber(total)}</span>
-        </span>
-      ) : <span className="relative text-[11px] text-muted-foreground" aria-hidden>–</span>}
-      <span className="sr-only"> {milestones} </span>
+      <span className="relative text-[10px] font-semibold tabular-nums tracking-[-0.03em]">{formatPercent(percent / 100)}</span>
     </span>
-  );
-}
-
-/**
- * The missions at work, one block: folded, how many; unfolded, their titles in
- * its place. The button stays the same element, so it keeps the focus.
- */
-function RunningMissions({ work, workstream, open, onToggle }: {
-  work: readonly RunningWork[]; workstream: string; open: boolean; onToggle: () => void;
-}) {
-  const list = useId();
-  const label = t('missions.active', { count: work.length });
-  return (
-    <div className={cn('relative z-[1] min-w-0 rounded-md bg-foreground/[0.05]', open ? 'w-full' : '[@container_(min-width:500px)]:!ml-auto')}>
-      <button type="button" aria-expanded={open} aria-controls={open ? list : undefined} aria-label={`${label} · ${workstream}`} onClick={onToggle}
-        className={cn(FOCUS, 'flex h-7 items-center rounded-md transition-colors hover:bg-foreground/[0.06] [@media_(pointer:coarse)]:h-11',
-          open ? 'absolute right-0 top-0 z-[1] w-8 justify-center [@media_(pointer:coarse)]:w-11' : 'w-full gap-2 px-2')}>
-        {!open && <>
-          <RunningMark live={work.some(item => item.live)} />
-          <span className="min-w-0 flex-1 truncate text-left text-xs tabular-nums">{label}</span>
-        </>}
-        <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground motion-safe:transition-transform', open && 'rotate-180')} aria-hidden />
-      </button>
-      {open && (
-        <ul id={list} className="pr-8 [@media_(pointer:coarse)]:pr-11">
-          {work.map(item => (
-            <li key={item.source}>
-              <ChatLink href={sourceHref(item.source)} title={item.agent} className={cn(LINE, 'min-h-7 items-start text-xs')}>
-                <RunningMark live={item.live} />
-                <span className="line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]">{item.title}</span>
-              </ChatLink>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 
@@ -107,7 +53,7 @@ function useShownOnceOpen(open: boolean) {
 /** A line that unfolds its detail. */
 export function Foldable({ open, onToggle, detail, children }: Unfolding & { children: ReactNode }) {
   return (
-    <li ref={useShownOnceOpen(open)} className={cn('rounded-lg', open && 'bg-foreground/[0.04]')}>
+    <li ref={useShownOnceOpen(open)}>
       <button type="button" aria-expanded={open} onClick={onToggle} className={LINE}>{children}</button>
       {open && detail}
     </li>
@@ -115,41 +61,31 @@ export function Foldable({ open, onToggle, detail, children }: Unfolding & { chi
 }
 
 /**
- * An active workstream: the ring beside its title only, what comes next and the
- * missions at work across the whole card under it. In a wide card the missions,
- * while folded, share the row of what comes next, or the title's when nothing
- * does. The button covers the whole head: a click
- * anywhere on it unfolds the detail, but on the missions.
+ * An active workstream, one row: its progress, its title, how many milestones
+ * are validated, and the dots of the Tasks card while a mission runs. The whole
+ * row is the one button that unfolds it; the dots only say something. In a
+ * narrow card the project and the count go under the title, which needs the width.
  */
-export function ActiveItem({ open, onToggle, detail, title, project, progress, work, next }: Unfolding & {
+export function ActiveItem({ open, onToggle, detail, title, project, progress, live }: Unfolding & {
   title: string;
   project: string | null;
   progress: WorkstreamProgress;
-  work: readonly RunningWork[];
-  next: ReactNode;
+  live: boolean;
 }) {
-  const [missionsOpen, setMissionsOpen] = useState(false);
-  const besideTitle = !next && work.length > 0 && !missionsOpen;
+  const { validated, total } = progress;
   return (
-    <li ref={useShownOnceOpen(open)} className={cn('rounded-lg', open && 'bg-foreground/[0.04]')}>
-      <div className="relative space-y-0.5 rounded-lg px-2 py-1 transition-colors hover:bg-foreground/[0.04]">
-        <button type="button" aria-expanded={open} onClick={onToggle}
-          className={cn('flex w-full min-w-0 items-center gap-2.5 text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring',
-            besideTitle && '[@container_(min-width:500px)]:!pr-48')}>
-          <ProgressRing progress={progress} />
-          <span className={cn('min-w-0 flex-1 text-[13px] font-semibold leading-5 [overflow-wrap:anywhere]', !open && 'line-clamp-2')}>
-            {title}
-            {project && <span className="ml-2 text-xs font-normal text-muted-foreground">{project}</span>}
-          </span>
-        </button>
-        {(next || work.length > 0) && (
-          <div className={cn('flex min-w-0 flex-col gap-1', !missionsOpen && '[@container_(min-width:500px)]:!flex-row [@container_(min-width:500px)]:!items-center [@container_(min-width:500px)]:!gap-3',
-            besideTitle && '[@container_(min-width:500px)]:!absolute [@container_(min-width:500px)]:!right-2 [@container_(min-width:500px)]:!top-0.5 [@container_(min-width:500px)]:!h-11 [@container_(min-width:500px)]:!max-w-[11.5rem]')}>
-            {next && <div className="min-w-0 flex-1 text-xs leading-[1.125rem]">{next}</div>}
-            {work.length > 0 && <RunningMissions work={work} workstream={title} open={missionsOpen} onToggle={() => setMissionsOpen(!missionsOpen)} />}
-          </div>
-        )}
-      </div>
+    <li ref={useShownOnceOpen(open)}>
+      <button type="button" aria-expanded={open} onClick={onToggle} className={cn(LINE, 'gap-2.5')}>
+        <ProgressRing progress={progress} />
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground [@container_(min-width:500px)]:!flex-nowrap">
+          <span className={cn('min-w-0 basis-full text-[13px] font-semibold leading-5 text-foreground [overflow-wrap:anywhere] [@container_(min-width:500px)]:!basis-auto', !open && 'line-clamp-2')} title={title}>{title}</span>
+          {project && <span className="min-w-0 flex-1 truncate [@container_(min-width:500px)]:!max-w-[40%] [@container_(min-width:500px)]:!flex-none">{project}</span>}
+          {total > 0 && <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">{t('progress.milestones', { validated, total })}</span>}
+        </span>
+        {/* The same room without the dots, so that the counts line up. */}
+        <span className="flex w-[18px] shrink-0 justify-center">{live && <RunningDots label={t('state.working')} />}</span>
+        <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground motion-safe:transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
       {open && detail}
     </li>
   );

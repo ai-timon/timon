@@ -37,7 +37,6 @@
     "none": "마일스톤 없음"
   },
   "missions": {
-    "active": "{count, plural, other {진행 중인 미션 #개}}",
     "waiting": "대기 중"
   },
   "milestone": {
