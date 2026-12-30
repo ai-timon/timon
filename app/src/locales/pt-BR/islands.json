@@ -29,7 +29,7 @@
     "closeTab": "Fechar {title}",
     "detach": "Abrir em uma janela",
     "resize": "Redimensionar",
-    "resizeLine": "Arraste para mover a linha inteira",
+    "resizeLine": "Arraste em qualquer direção para mover as duas linhas",
     "unavailable": "Conteúdo indisponível — {plugin}",
     "refused": {
       "maxIslands": "No máximo 8 ilhas",

@@ -29,7 +29,7 @@
     "closeTab": "{title} を閉じる",
     "detach": "ウィンドウで開く",
     "resize": "サイズを変更",
-    "resizeLine": "ドラッグして線全体を移動",
+    "resizeLine": "任意の方向にドラッグして両方の線を移動",
     "unavailable": "コンテンツを利用できません — {plugin}",
     "refused": {
       "maxIslands": "アイランドは最大 8 個",

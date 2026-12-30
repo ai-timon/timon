@@ -29,7 +29,7 @@
     "closeTab": "Chiudi {title}",
     "detach": "Apri in una finestra",
     "resize": "Ridimensiona",
-    "resizeLine": "Trascina per spostare l'intera linea",
+    "resizeLine": "Trascina in qualsiasi direzione per spostare entrambe le linee",
     "unavailable": "Contenuto non disponibile — {plugin}",
     "refused": {
       "maxIslands": "Al massimo 8 isole",
