@@ -209,6 +209,38 @@ test('a file that changes between the scan and the copy is refused', async () =>
   await refused(copyScannedFile(source, encoder, target), 'changed');
 });
 
+test('external weights that do not fit on the disk are refused before they are copied; an exact fit imports', async () => {
+  const margin = 256 * 1024 * 1024;
+  const weights = Buffer.alloc(64 * 1024, 1);
+  const source = transducerFolder('big-weights', { 'encoder.int8.onnx': externalDataModel(), [DATA_NAME]: weights });
+  const total = (await scanModelFolder(source)).reduce((sum, file) => sum + file.sizeBytes, 0);
+  const { run, modelsDir, manager, deps, probes } = setup();
+  let staged: string[] = [];
+  deps.manager = {
+    has: (id) => manager.has(id),
+    stage: (id) => manager.stage(id),
+    commitImport: (model) => manager.commitImport(model),
+    discardStage: async (id) => {
+      staged = readdirSync(modelsDir, { recursive: true, encoding: 'utf8' });
+      await manager.discardStage(id);
+    },
+  };
+
+  // Room for the graphs and the tokenizer, then for all but one byte of the weights too.
+  for (const free of [total - weights.length + margin, total + margin - 1]) {
+    deps.freeBytes = async () => free;
+    staged = [];
+    await refused(run(source), 'disk-full');
+    assert.ok(staged.some((path) => path.endsWith('encoder.int8.onnx')), 'the graph was copied and inspected');
+    assert.ok(!staged.some((path) => path.endsWith(DATA_NAME)), 'the weights were not copied');
+    assert.deepEqual(probes, []);
+    assert.deepEqual(readdirSync(modelsDir), []);
+  }
+
+  deps.freeBytes = async () => total + margin;
+  assert.equal((await run(source)).state.status, 'ready');
+});
+
 // Then what passes.
 
 test('a transducer folder imports: copied, hashed, loaded once, ready, and found again after a restart', async () => {
