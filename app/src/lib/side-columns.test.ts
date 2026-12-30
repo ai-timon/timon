@@ -181,7 +181,7 @@ test('no stored layout, an empty one and a damaged one all open, and write nothi
     const w = await mount(t, rows);
     await w.until(() => w.side(LEFT).length === left.length && w.side(RIGHT).length === right.length, `the sides of: ${name}`);
     assert.deepEqual([w.side(LEFT), w.side(RIGHT)], [left, right], name);
-    if (name === 'many') assert.equal(document.querySelector(`[data-side-column="${LEFT}"] [data-column-add]`), null, 'no room for one more');
+    if (name === 'many') assert.ok(!document.querySelector(`[data-side-column="${LEFT}"] [data-column-add]`), 'no room for one more');
     assert.deepEqual(w.writes, [], name);
     assert.deepEqual(rows, before, name);
     await w.close();
