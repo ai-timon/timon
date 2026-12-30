@@ -91,6 +91,7 @@ const SURFACE: Record<string, string[]> = {
     'requestPermission', 'saveThumbnail', 'setTimonAccess', 'timonAccess', 'timonAccessBody', 'timonPageMessage',
     'withoutThumbData',
   ],
+  'data-sources': ['list', 'onChange', 'read'],
   database: ['openReadOnly'],
   documents: [
     'CreateBody', 'DocumentId', 'HtmlFileError', 'ListQuery', 'MAX_DOCUMENTS_PER_MISSION', 'MAX_HTML_BYTES', 'MAX_REPLY_BYTES',

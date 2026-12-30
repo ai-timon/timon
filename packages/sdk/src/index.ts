@@ -540,6 +540,11 @@ export type {
 /** HTML cards an agent shows, carried to a messaging service and back, available from apiVersion 42. */
 export type { PluginCardAction, PluginCardResult, PluginReplyCard, PluginTransportCards } from './contract/integration.js';
 
+/** Live figures a plugin offers to the blank widgets (`ctx.dataSources`), available from apiVersion 44. */
+export type {
+  PluginDataSourceDefinition, PluginDataSourceHandle, PluginDataSourceRequest, PluginDataSources,
+} from './contract/data-sources.js';
+
 /** Quota shapes carried by `ctx.usage` / `clientCtx.usage`. */
 export type { AccountUsage, UsageProbeOptions, UsageWindow } from './provider/types.js';
 
