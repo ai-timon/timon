@@ -1,7 +1,8 @@
 /**
  * `session/update` → normalized events and spans, replayed from fixtures
  * reconstituted from the opencode 1.18.33 and hermes-agent 0.21.0 probes
- * (2026-09-29). No agent is started.
+ * (2026-09-29) and the opencode 2.6.1 wire trace of issue #727. No agent is
+ * started.
  */
 
 import { test } from 'node:test';
@@ -163,6 +164,84 @@ test('opencode spans: turn, tool spans keyed by toolCallId, closed with their ou
   assert.equal(turn.tokens_in, 1500);
   assert.equal(turn.tokens_out, 210);
   assert.equal(turn.cost_usd, 0.0034);
+});
+
+/* ── opencode 2 ────────────────────────────────────────────────────────── */
+
+test('opencode 2 turn: placeholder input is held, the real command and content text are kept', () => {
+  const events = replay('opencode-v2-turn.jsonl');
+  assert.deepEqual(events.map(shape), ['assistant:tool_use(Bash)', 'user:tool_result', 'result']);
+  const use = blocks(events[0]!)[0]!;
+  assert.equal(use.id, 'call_v2_1');
+  assert.equal(use.name, 'Bash');
+  assert.deepEqual(use.input, { command: 'echo ACP_PROBE_OK', cwd: '/work/project' });
+  const result = blocks(events[1]!)[0]!;
+  assert.equal(result.tool_use_id, 'call_v2_1');
+  assert.equal(result.content, 'ACP_PROBE_OK\n');
+  assert.equal(result.is_error, false);
+});
+
+test('a call that ends with only the workspace placeholder is emitted once at its terminal status', () => {
+  const mapper = new AcpEventMapper();
+  mapper.beginTurn();
+  assert.deepEqual(mapper.update(upd({ sessionUpdate: 'tool_call', toolCallId: 'p1', title: 'shell', kind: 'execute', status: 'pending', rawInput: { cwd: '/work' } })), []);
+  assert.deepEqual(mapper.update(upd({ sessionUpdate: 'tool_call_update', toolCallId: 'p1', status: 'in_progress', rawInput: { cwd: '/work' } })), []);
+  const done = mapper.update(upd({
+    sessionUpdate: 'tool_call_update', toolCallId: 'p1', status: 'completed',
+    content: [{ type: 'content', content: { type: 'text', text: 'done\n' } }],
+    rawOutput: { metadata: { exit: 0 } },
+  }));
+  assert.deepEqual(done.map(shape), ['assistant:tool_use(shell)', 'user:tool_result']);
+  assert.deepEqual(blocks(done[0]!)[0]!.input, { cwd: '/work' });
+  assert.equal(blocks(done[1]!)[0]!.content, 'done\n');
+  assert.deepEqual(mapper.finishTurn({ stopReason: 'end_turn' }).map(shape), ['result'], 'never emitted twice');
+});
+
+test('knownCall treats a location-only input as no input, and a later location update keeps the real one', () => {
+  const mapper = new AcpEventMapper();
+  assert.deepEqual(mapper.update(upd({ sessionUpdate: 'tool_call', toolCallId: 'c1', title: 'Bash', kind: 'execute', status: 'pending', rawInput: { cwd: '/work' } })), []);
+  assert.equal(mapper.knownCall('c1')!.rawInput, undefined);
+  const opened = mapper.update(upd({
+    sessionUpdate: 'tool_call_update', toolCallId: 'c1', title: 'Bash', kind: 'execute', status: 'in_progress',
+    rawInput: { command: 'echo hi', cwd: '/work' },
+  }));
+  assert.deepEqual(opened.map(shape), ['assistant:tool_use(Bash)']);
+  assert.deepEqual(blocks(opened[0]!)[0]!.input, { command: 'echo hi', cwd: '/work' });
+  assert.deepEqual(mapper.knownCall('c1')!.rawInput, { command: 'echo hi', cwd: '/work' });
+  for (const rawInput of [{ cwd: '/elsewhere' }, { workdir: '/work' }, { directory: '/work' }]) {
+    assert.deepEqual(mapper.update(upd({ sessionUpdate: 'tool_call_update', toolCallId: 'c1', rawInput })), []);
+    assert.deepEqual(mapper.knownCall('c1')!.rawInput, { command: 'echo hi', cwd: '/work' }, JSON.stringify(rawInput));
+  }
+});
+
+test('rawOutput that is only metadata leaves the content text as the result', () => {
+  const mapper = new AcpEventMapper();
+  mapper.update(upd({ sessionUpdate: 'tool_call', toolCallId: 'm1', title: 'Bash', kind: 'execute', status: 'in_progress', rawInput: { command: 'echo ok' } }));
+  const done = mapper.update(upd({
+    sessionUpdate: 'tool_call_update', toolCallId: 'm1', status: 'completed',
+    content: [{ type: 'content', content: { type: 'text', text: 'ok\n' } }],
+    rawOutput: { metadata: { status: 'completed', truncated: false, exit: 0 } },
+  }));
+  assert.deepEqual(done.map(shape), ['user:tool_result']);
+  assert.equal(blocks(done[0]!)[0]!.content, 'ok\n');
+});
+
+test('rawOutput with output or stdout, or a string, still wins; other structured payloads stay JSON', () => {
+  const resultFor = (id: string, rawOutput: unknown, withContent = true): unknown => {
+    const mapper = new AcpEventMapper();
+    mapper.update(upd({ sessionUpdate: 'tool_call', toolCallId: id, title: 'shell', kind: 'execute', status: 'in_progress', rawInput: { command: 'x' } }));
+    const done = mapper.update(upd({
+      sessionUpdate: 'tool_call_update', toolCallId: id, status: 'completed',
+      ...(withContent ? { content: [{ type: 'content', content: { type: 'text', text: 'from content\n' } }] } : {}),
+      rawOutput,
+    }));
+    return blocks(done[0]!)[0]!.content;
+  };
+  assert.equal(resultFor('o1', { output: 'real output', metadata: { exit: 0 } }), 'real output');
+  assert.equal(resultFor('o2', { stdout: 'real stdout' }), 'real stdout');
+  assert.equal(resultFor('o3', 'plain string', false), 'plain string');
+  assert.equal(resultFor('o4', { result: 42 }), '{"result":42}');
+  assert.equal(resultFor('o5', { metadata: { exit: 0 }, extra: 1 }), '{"metadata":{"exit":0},"extra":1}');
 });
 
 /* ── hermes ─────────────────────────────────────────────────────────────── */
