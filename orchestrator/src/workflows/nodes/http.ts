@@ -145,7 +145,10 @@ export async function runHttpNode(run: HttpNodeRun): Promise<HttpNodeOutput> {
   const headerContext = { ...(run.context as Record<string, unknown>), secrets };
   const headers = new Headers();
   for (const [name, value] of Object.entries(config.headers)) headers.set(name, interpolateTemplate(value, headerContext));
-  const body = config.body === undefined ? undefined : interpolateTemplate(config.body, run.context);
+  // The builder form saves an untouched body as '', and `Request` throws on any
+  // GET/HEAD body, even an empty one. The schema already refused a filled one.
+  const bodyless = config.method === 'GET' || config.method === 'HEAD';
+  const body = bodyless || config.body === undefined ? undefined : interpolateTemplate(config.body, run.context);
   if (body !== undefined && !headers.has('content-type')) headers.set('content-type', 'application/json');
 
   const response = await guardedFetch(url, { method: config.method, headers, body, signal: AbortSignal.timeout(config.timeoutMs) }, {
