@@ -165,7 +165,7 @@ test('an empty widget says how to ask an agent, with its own name in the request
   const page = await mountPackage();
   const card = await paint(page.cards.get(PLAN)!);
   assert.match(card.host.textContent ?? '', /Ask any of your agents.*Fill my “Trip plan” widget/s);
-  assert.equal(card.host.querySelector('iframe'), null);
+  assert.ok(!card.host.querySelector('iframe'), 'an empty widget shows no page');
   await card.close();
   page.stop();
 });
@@ -210,7 +210,7 @@ test('the person renames it, empties it and deletes it, the last two after a con
   await card.type('Evening report');
   await card.click('Save');
   assert.equal(rows[0]?.title, 'Evening report');
-  assert.equal(card.host.querySelector('form'), null, 'the settings fold back once saved');
+  assert.ok(!card.host.querySelector('form'), 'the settings fold back once saved');
 
   await card.click('Edit this widget');
   await card.click('Empty');
@@ -220,7 +220,7 @@ test('the person renames it, empties it and deletes it, the last two after a con
 
   yes = true;
   await card.click('Empty');
-  assert.equal(card.host.querySelector('iframe'), null);
+  assert.ok(!card.host.querySelector('iframe'), 'an empty widget shows no page');
   assert.match(card.host.textContent ?? '', /This widget is empty/);
   await card.click('Edit this widget');
   await card.click('Delete for good');
