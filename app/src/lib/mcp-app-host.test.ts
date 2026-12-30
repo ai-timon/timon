@@ -175,6 +175,17 @@ test('theme tokens are translated to the spec names, HSL triplets wrapped', () =
   assert.equal('--color-text-secondary' in vars, false);
 });
 
+test('the scrollbar colours of the theme reach the document, which has no stylesheet of the app', () => {
+  const tokens: Record<string, string> = {
+    '--timon-scrollbar-thumb': ' hsl(262 80% 60% / 0.32)',
+    '--timon-scrollbar-thumb-hover': ' hsl(262 80% 60% / 0.52)',
+  };
+  assert.deepEqual(themeVariables((token) => tokens[token] ?? ''), {
+    '--timon-scrollbar-thumb': 'hsl(262 80% 60% / 0.32)',
+    '--timon-scrollbar-thumb-hover': 'hsl(262 80% 60% / 0.52)',
+  });
+});
+
 /** The interactive host: every callback the card gives, recording what reached it. */
 function interactive(overrides: Partial<Parameters<typeof createMcpAppHost>[0]> = {}) {
   const out: JsonRpcOut[] = [];
