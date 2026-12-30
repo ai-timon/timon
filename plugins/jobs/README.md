@@ -58,7 +58,15 @@ the screen, are listed in `src/workstreams/routes.ts`.
   series with its tasks. States follow the same rules in both.
 - Unlinked work is counted by job: a conversation with one linked part is not
   listed, even if it also started work that no workstream has.
-- An agent proposes a delivery, a person confirms it.
+- An agent proposes a delivery, a person confirms it on screen.
+- An agent closes a workstream itself with `workstream_close`, when the person
+  asked for it (their words go in `request`) or every milestone is validated
+  with its proof. The row keeps the agent, the mission and the quote
+  (`closedBy`), and `state: active` in `workstream_save` reopens it. A delivery
+  a person confirmed stays theirs.
+- The plugin cannot check that the person did ask: the trace and the reopening
+  are the safeguard. The mission id comes from `req.auth`, set by the daemon,
+  because `ctx.caller()` names no id; without it the tool refuses.
 - Any number of workstreams can be active at once.
 - The tools have their own server, **timon_workstreams**, so that an agent
   given the read-only `timon_jobs` gains no tool that writes.
