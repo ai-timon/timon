@@ -13,6 +13,8 @@
  *    adds it here, in the same commit;
  *  - a row leaves out its secrets (a password's hash, a sealed token), and the
  *    adapter of the machine leaves out the keyring and the mission fence;
+ *  - a function is a property (`f: (x: X) => Y`), never a method: TypeScript
+ *    does not hold the arguments of a method to those of the daemon;
  *  - what the daemon's tests put in place of git or the forge is `DaemonDeps`.
  *
  * The daemon stays the reference: a test holds every area to what the daemon

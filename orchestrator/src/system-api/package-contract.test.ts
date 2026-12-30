@@ -5,10 +5,15 @@
  * refuses the SDK's sources), so the comparison is a program of its own,
  * compiled here with the repository's TypeScript.
  *
- * Each area of the daemon must fit the area a package sees. What an area gives
- * back is compared in full. What it takes is compared either way round
- * (`strictFunctionTypes: false`): a row a package received without its secret
- * goes back to the daemon that still holds it.
+ * Each area of the daemon must fit the area a package sees, in what it gives
+ * back and in what it takes: a field the daemon starts to require is one the
+ * packages do not send. The functions of `HANDED_BACK` are the exception, by
+ * name. TypeScript only compares arguments this way for a member written as a
+ * property, so the contract holds no method.
+ *
+ * One thing stays out of reach: an object a package hands to the daemon
+ * (`todos.registerExtension`) is read through the daemon's own type, and what a
+ * METHOD of that type receives is compared either way round.
  */
 import '../test-home.js';
 import { after, test } from 'node:test';
@@ -32,23 +37,61 @@ const posix = (path: string): string => path.replace(/\\/g, '/');
 const contractFiles = readdirSync(CONTRACT).filter((name) => name.endsWith('.ts')).sort();
 
 /**
- * The lines of `body` the compiler refuses, as `line: message`, with the two
- * sides in scope. Only the comparison is checked: the errors the daemon or the
- * contract have of their own belong to their type-checks.
+ * Functions that take back a row or an adapter the package received without a
+ * part of it: the daemon asks for the whole, and the object it gets is its own.
+ * Their arguments are compared either way round. A name leaves this list as
+ * soon as its function fits without it.
  */
-function refused(body: readonly string[]): string[] {
+const HANDED_BACK = [
+  // An account, without its password's hash.
+  'chrome.answerCard', 'chrome.controlSnapshot', 'chrome.pendingCards', 'chrome.touchesControl', 'proposals.create',
+  // The access of a request, whose account and device are cut the same way.
+  'identity.isPersonAuth', 'identity.isSessionAuth', 'identity.reauthenticate', 'terminal.decideAccess',
+  // A machine, without its sealed token.
+  'machines.machineToken', 'machines.toPublicMachine',
+  // A plugin as the gallery shows it, alone or in an event of the bus: the contract keeps five of its fields.
+  'telemetry.signedByMarketplace', 'events.publish', 'triggers.createEventDispatcher',
+  // The configuration, reduced to what a worker reads, and the adapter of the machine, without its keyring and its fence.
+  'workers.appDirOf', 'workers.nodeRuntime', 'workers.supervise',
+] as const;
+
+const handedBack = HANDED_BACK.map((name) => {
+  const [area = '', member = ''] = name.split('.');
+  return { name, area, member };
+});
+
+/** The types the comparison is written with. `Loosely` rests on what TypeScript grants a method, and keeps an `x is T`. */
+const PRELUDE = `
+import type { SystemApi as Daemon } from ${JSON.stringify(posix(join(REPO, 'orchestrator', 'src', 'system-api', 'index.js')))};
+import type { SystemApi as Contract } from ${JSON.stringify(posix(join(CONTRACT, 'api.js')))};
+declare const daemon: Daemon;
+type Loosely<F> =
+  F extends (...args: infer A) => infer R
+    ? F extends (value: any) => value is infer P ? { f(value: A[0]): value is A[0] & P }['f'] : { f(...args: A): Loosely<R> }['f']
+    : F;
+type Seen<A extends keyof Contract, L extends keyof Contract[A] = never> = Omit<Contract[A], L> & { [K in L]: Loosely<Contract[A][K]> };
+type Swap<T, More> = Omit<T, keyof More> & More;
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Create = Contract['secrets']['createSecret'];
+declare const drifted: Swap<Contract['secrets'], { createSecret: (input: Parameters<Create>[0] & { added: string }) => ReturnType<Create> }>;
+declare const relaxed: Swap<Contract['secrets'], { createSecret: (input: Parameters<Create>[0] & { added?: string }) => ReturnType<Create> }>;
+`;
+
+/**
+ * The claims (`type = value`, by name) the compiler refuses, and why. Only the
+ * comparison is checked: the errors the daemon or the contract have of their
+ * own belong to their type-checks.
+ */
+function refused(claims: Readonly<Record<string, string>>): Record<string, string> {
   const file = posix(join(work, 'check.ts'));
-  writeFileSync(file, [
-    `import type { SystemApi as Daemon } from ${JSON.stringify(posix(join(REPO, 'orchestrator', 'src', 'system-api', 'index.js')))};`,
-    `import type { SystemApi as Contract } from ${JSON.stringify(posix(join(CONTRACT, 'api.js')))};`,
-    'declare const daemon: Daemon;',
-    ...body,
-  ].join('\n'));
+  const names = Object.keys(claims);
+  const first = PRELUDE.split('\n').length;
+  writeFileSync(file, [PRELUDE, ...names.map((name, i) => `export const claim${i}: ${claims[name]};`)].join('\n'));
   const daemonConfig = join(REPO, 'orchestrator', 'tsconfig.json');
   const { rootDir: _, ...own } = (ts.readConfigFile(daemonConfig, ts.sys.readFile).config as { compilerOptions: Record<string, unknown> }).compilerOptions;
   const { options, errors } = ts.convertCompilerOptionsFromJson({
     ...own,
-    noEmit: true, strictFunctionTypes: false, types: ['node'], typeRoots: [posix(join(MODULES, '@types'))],
+    noEmit: true, strictFunctionTypes: true, types: ['node'], typeRoots: [posix(join(MODULES, '@types'))],
     paths: {
       express: [posix(join(MODULES, '@types', 'express', 'index.d.ts'))],
       ws: [posix(join(MODULES, '@types', 'ws', 'index.d.ts'))],
@@ -60,30 +103,61 @@ function refused(body: readonly string[]): string[] {
   assert.ok(source, 'the compiler did not read the comparison');
   const text = (d: ts.Diagnostic): string => ts.flattenDiagnosticMessageText(d.messageText, '\n');
   assert.deepEqual([...errors, ...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics(), ...program.getSyntacticDiagnostics(source)].map(text), []);
-  return program.getSemanticDiagnostics(source).map((d) => `${source.getLineAndCharacterOfPosition(d.start ?? 0).line + 1}: ${text(d)}`);
+  return Object.fromEntries(program.getSemanticDiagnostics(source).map((d) => {
+    const line = source.getLineAndCharacterOfPosition(d.start ?? 0).line;
+    return [names[line - first] ?? `line ${line + 1} of the comparison`, text(d)];
+  }));
 }
 
-/** Claims the daemon does not honour: the compiler must refuse the first three, or it compares nothing. */
-const LIES = [
-  "export const missing: Lie<'settings', { settingDate: (key: string) => Date }> = daemon.settings;",
-  "export const result: Lie<'settings', { settingInt: (key: string) => string }> = daemon.settings;",
-  "export const argument: Lie<'settings', { settingInt: (key: number) => number }> = daemon.settings;",
-  "export const honest: Lie<'settings', { settingInt: (key: string) => number }> = daemon.settings;",
-];
+/** What the compiler must refuse, or it compares nothing. */
+const LIES = {
+  'a name the daemon does not have': "Swap<Contract['settings'], { settingDate: (key: string) => Date }> = daemon.settings",
+  'another result': "Swap<Contract['settings'], { settingInt: (key: string) => string }> = daemon.settings",
+  'another argument': "Swap<Contract['settings'], { settingInt: (key: number) => number }> = daemon.settings",
+  'a field the daemon now requires': "Seen<'secrets'> = drifted",
+  'another result of a function compared loosely': "Loosely<(row: { id: string }) => number> = (row: { id: string; secret: string }) => row.secret",
+};
 
-test('the contract has the areas of the daemon, each one held to what the daemon hands out', { timeout: 120_000 }, () => {
-  // One compilation for both questions: it reads the whole daemon.
-  const found = refused([
-    'type Lie<A extends keyof Contract, More> = Omit<Contract[A], keyof More> & More;',
+/** The same claims, true this time: a refusal above is about what it says. */
+const TRUTHS = {
+  'the same argument and result': "Swap<Contract['settings'], { settingInt: (key: string) => number }> = daemon.settings",
+  'a field the daemon now accepts': "Seen<'secrets'> = relaxed",
+  'a row handed back without its secret': "Loosely<(row: { id: string }) => string> = (row: { id: string; secret: string }) => row.secret",
+};
+
+test('the contract has the areas of the daemon, each one held to what the daemon hands out and takes', { timeout: 120_000 }, () => {
+  // One compilation for every question: it reads the whole daemon.
+  const found = refused({
     ...LIES,
-    'type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;',
-    'export const areas: Same<keyof Daemon, keyof Contract> = true;',
-    ...SYSTEM_AREAS.map((area, i) => `export const area${i}: Contract['${area}'] = daemon['${area}'];`),
-  ]);
-  const lies = found.filter((line) => /^[567]: /.test(line));
-  assert.equal(lies.length, 3, `a result the daemon does not give, or a name it does not have, went through:\n${found.join('\n')}`);
-  assert.deepEqual(found.filter((line) => !lies.includes(line)), [],
-    'the daemon changed what an area hands out: change packages/sdk/system/ with it, and rebuild the packages that use it');
+    ...TRUTHS,
+    ...Object.fromEntries(handedBack.map(({ name, area, member }) => [name, `Contract['${area}']['${member}'] = daemon['${area}']['${member}']`])),
+    'the list of areas': 'Same<keyof Daemon, keyof Contract> = true',
+    ...Object.fromEntries(SYSTEM_AREAS.map((area) => {
+      const loose = handedBack.filter((entry) => entry.area === area).map((entry) => `'${entry.member}'`).join(' | ');
+      return [`area ${area}`, `Seen<'${area}', ${loose || 'never'}> = daemon['${area}']`];
+    })),
+  });
+  const through = (names: readonly string[]): string[] => names.filter((name) => !(name in found));
+  assert.deepEqual(through(Object.keys(LIES)), [], 'the comparison lets these through');
+  assert.deepEqual(through(HANDED_BACK), [], 'these fit as they are: take them out of HANDED_BACK');
+  const expected = new Set<string>([...Object.keys(LIES), ...HANDED_BACK]);
+  assert.deepEqual(Object.fromEntries(Object.entries(found).filter(([name]) => !expected.has(name))), {},
+    'the daemon changed what an area hands out or takes: change packages/sdk/system/ with it, and rebuild the packages that use it');
+});
+
+test('the contract writes its functions as properties: the arguments of a method are not held to anything', () => {
+  const found: string[] = [];
+  for (const name of contractFiles) {
+    const source = ts.createSourceFile(name, readFileSync(join(CONTRACT, name), 'utf8'), ts.ScriptTarget.ESNext, true);
+    const visit = (node: ts.Node): void => {
+      if (ts.isMethodSignature(node) || ts.isMethodDeclaration(node)) {
+        found.push(`${name}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}: ${node.name.getText()}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  assert.deepEqual(found, [], 'write `f: (x: X) => Y`, not `f(x: X): Y`');
 });
 
 test('no secret, no licence and no protection of the machine is in the contract', () => {
