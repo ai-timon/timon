@@ -17,7 +17,9 @@ import { pluginPlacementId } from './widget-catalog';
 import type { ZoneId } from './widget-layout';
 
 export const COLUMN_WIDGET_MODULE = '@timon/ui-layout';
-export const COLUMN_WIDGET_KEYS = ['column', 'column-2', 'column-3', 'column-4'] as const;
+export const LEGACY_CHAT_COLUMN_KEYS = ['column-chat-left', 'column-chat-right', 'column-chat-left-extra', 'column-chat-right-extra'] as const;
+export const LEGACY_CHAT_COLUMN_IDS: readonly string[] = LEGACY_CHAT_COLUMN_KEYS.map((key) => pluginPlacementId(COLUMN_WIDGET_MODULE, key));
+export const COLUMN_WIDGET_KEYS = ['column', 'column-2', 'column-3', 'column-4', ...LEGACY_CHAT_COLUMN_KEYS] as const;
 export const COLUMN_WIDGET_IDS: readonly string[] = COLUMN_WIDGET_KEYS.map((key) => pluginPlacementId(COLUMN_WIDGET_MODULE, key));
 
 /** The slot of its zones: the last segment says they take any widget (`slot-compat.ts`). */

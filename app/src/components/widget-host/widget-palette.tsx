@@ -1,16 +1,18 @@
 'use client';
 
 import { isAddWidgetPlaceholder } from './add-widget';
-import { COLUMN_WIDGET_IDS, isColumnWidget } from './column-widget';
+import { COLUMN_WIDGET_IDS, isColumnWidget, LEGACY_CHAT_COLUMN_IDS } from './column-widget';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDraggable } from '@dnd-kit/core';
-import { GripVertical, Search, X } from 'lucide-react';
+import { GripVertical, Plus, Search, X } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Picto } from '@/components/picto';
 import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
 import { t } from '@/lib/i18n';
+import { openInIsland } from '@/lib/island-bus';
+import { WIDGET_CARD_TYPE } from '@/lib/island-tree';
 import { NativeViewCover } from '@/lib/native-view-cover';
 import { useWidgetHost } from './widget-host';
 import { widgetOrigin, widgetPage, WIDGET_PAGES, type WidgetPage } from './widget-catalog';
@@ -70,7 +72,7 @@ export function WidgetPalette() {
   const visibleEntries = useMemo(() => {
     const needle = query.trim().toLowerCase();
     // The "Column" cards are all the same one to whoever picks: the first that is free.
-    const column = COLUMN_WIDGET_IDS.find((id) => palette.some((entry) => entry.id === id));
+    const column = [...LEGACY_CHAT_COLUMN_IDS, ...COLUMN_WIDGET_IDS].find((id) => palette.some((entry) => entry.id === id));
     return palette.filter((entry) => {
       if (isAddWidgetPlaceholder(entry.id) || (isColumnWidget(entry.id) && entry.id !== column)) return false;
       const widget = entryOf(entry.id);
@@ -236,7 +238,7 @@ function SchematicPreview({ bar, icon }: { bar: boolean; icon?: string }) {
  * placing the widget somewhere invisible.
  */
 function PaletteItem({ entry }: { entry: WidgetLayout }) {
-  const { widget: entryOf } = useWidgetHost();
+  const { widget: entryOf, sideColumnMigration, setPaletteOpen } = useWidgetHost();
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: entry.id });
   const widget = entryOf(entry.id);
 
@@ -281,7 +283,19 @@ function PaletteItem({ entry }: { entry: WidgetLayout }) {
           <span className="truncate text-[9.5px] leading-tight text-muted-foreground/60">{context}</span>
         </span>
       </button>
-
+      {sideColumnMigration && isColumnWidget(entry.id) && (
+        <button
+          type="button"
+          aria-label={t('widgets.column.add')}
+          title={t('widgets.column.add')}
+          className="self-end rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+          onClick={() => {
+            if (openInIsland({ type: WIDGET_CARD_TYPE, params: { widget: entry.id } })) setPaletteOpen(false);
+          }}
+        >
+          <Plus className="size-4" aria-hidden />
+        </button>
+      )}
     </li>
   );
 }

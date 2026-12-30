@@ -59,7 +59,8 @@ import {
   DEFAULT_WIDGET_SLOTS,
   type WidgetZoneDef,
 } from './widget-dnd';
-import { COLUMN_DROP_PREFIX, COLUMN_WIDGET_SLOT, columnOfZone, columnZoneOf, isColumnWidget, nestsColumns } from './column-widget';
+import { COLUMN_DROP_PREFIX, COLUMN_WIDGET_SLOT, columnOfZone, columnZoneOf, isColumnWidget, LEGACY_CHAT_COLUMN_IDS, nestsColumns } from './column-widget';
+import { chatColumnPlacements, legacyAgentsColumns, legacyChatColumns } from '@/lib/chat-column-migration';
 import { columnsOf as columnsIn, columnTitle, showColumn, type CardColumns } from './widget-columns';
 import { useWidgetCatalog, type RenderableEntry } from './use-widget-catalog';
 import { usePublishWidgetSnapshot } from './use-widget-snapshot';
@@ -188,6 +189,9 @@ type WidgetHostValue = {
   columnsOf: (id: string) => CardColumns;
   /** A gesture on them (`widget-columns.ts`), written at once. */
   onColumns: (op: (layout: WidgetLayout[]) => WidgetLayout[]) => void;
+  /** The workspace has a place to adopt the legacy placements. */
+  setSideColumnsMounted: (mounted: boolean) => void;
+  sideColumnMigration?: { columns: ReturnType<typeof legacyChatColumns>; occupied: ReadonlySet<string>; ready: boolean };
 };
 
 /** `open` unfolds a column that was collapsed before it was emptied. */
@@ -325,6 +329,15 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     // On `/agents`, the cards the former `/projects` page held come next (`FORMER_VIEWS`).
     workspaceRowHandover(workspace.previousKey, 'widgets', 'cockpit', workspace.formerKey),
   );
+  const [sideColumnsMounted, setSideColumnsMounted] = useState(false);
+  const chatView = sideColumnsMounted && workspace.view === '/chat' && !!workspace.key;
+  const agentsView = sideColumnsMounted && workspace.view === '/agents' && !!workspace.key;
+  const legacy = useStoredLayout(chatView ? `${workspace.key}.columns` : null, workspaceRowHandover(workspace.previousKey, 'columns', 'chat.columns'));
+  const legacyColumns = useMemo(() => {
+    if (agentsView) return legacyAgentsColumns();
+    return chatView && legacy.known ? legacyChatColumns(legacy.raw) : null;
+  }, [agentsView, chatView, legacy.known, legacy.raw]);
+  const chatPlacements = useMemo(() => legacyColumns && chatColumnPlacements(legacyColumns), [legacyColumns]);
   const [dragging, setDragging] = useState<string | null>(null);
   // The whole widget in the hand, not a label: a snapshot taken at pickup.
   const [preview, setPreview] = useState<DragPreview | null>(null);
@@ -350,9 +363,21 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
   // A chat open on a view that is not `/chat` starts from `/chat`'s places (Q14).
   const chatZonesMounted = useMemo(() => mountedZones.some((z) => isChatZone(z.id)), [mountedZones]);
   const layout = useMemo(
-    () => workspaceWidgets(stored, known, catalog.entries, workspace.view, chatZonesMounted),
-    [stored, known, catalog, workspace.view, chatZonesMounted],
+    () => {
+      const placements = workspaceWidgets(stored, known, catalog.entries, workspace.view, chatZonesMounted);
+      return chatPlacements?.read(placements) ?? placements;
+    },
+    [stored, known, catalog, workspace.view, chatZonesMounted, chatPlacements],
   );
+  const sideColumnMigration = useMemo(() => {
+    if (!known || !legacyColumns || !chatPlacements) return undefined;
+    const occupied = new Set(layout.concat(chatPlacements.read(orphanPlacements(stored, catalog.entries))).flatMap((widget) => {
+      const column = widget.removed ? null : columnOfZone(widget.rail);
+      return column ? [column.widget] : [];
+    }));
+    if (chatView && stored === null) for (const id of LEGACY_CHAT_COLUMN_IDS.slice(0, 2)) occupied.add(id);
+    return { columns: legacyColumns, occupied, ready: ready && (!chatView || legacy.ready) };
+  }, [known, legacyColumns, chatPlacements, layout, stored, catalog, ready, chatView, legacy.ready]);
   // A "Column" of this page paints nothing behind another tab, yet its widgets
   // are placed: without its zones they would be offered in the widget window.
   const zones = useMemo<readonly WidgetZoneDef[]>(() => {
@@ -376,14 +401,14 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
   const mutate = useCallback(
     (op: (l: WidgetLayout[]) => WidgetLayout[], write: boolean) => {
       updateLayout((raw: unknown) => {
-        const next = [
-          ...op(mergeWorkspaceWidgets(raw, catalog.entries, workspace.view, chatZonesMounted)),
+        const merged = mergeWorkspaceWidgets(raw, catalog.entries, workspace.view, chatZonesMounted);
+        return [
+          ...(chatPlacements ? chatPlacements.write(op(chatPlacements.read(merged))) : op(merged)),
           ...orphanPlacements(raw, catalog.entries),
         ];
-        return next;
       }, write);
     },
-    [catalog, updateLayout, workspace.view, chatZonesMounted],
+    [catalog, updateLayout, workspace.view, chatZonesMounted, chatPlacements],
   );
 
   /** Slots a widget declares, i.e. where admission will let it land. */
@@ -526,7 +551,9 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
   // is the usual cross-container move, which follows its node from one parent
   // to another; freezing the inventory during the drag would render it twice,
   // hence two nodes registered under a single id.
-  const paletteWidgets = useMemo(() => availableWidgets(layoutInZones, zones.map(z => z.id)), [layoutInZones, zones]);
+  const paletteWidgets = useMemo(() => availableWidgets(layoutInZones, zones.map(z => z.id)).filter(({ id }) => (
+    !LEGACY_CHAT_COLUMN_IDS.includes(id) || sideColumnMigration?.occupied.has(id)
+  )), [layoutInZones, zones, sideColumnMigration]);
 
   /** Mounted zone that would take the widget back, its default zone by preference. */
   const restoreTargetOf = useCallback(
@@ -743,7 +770,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       onMergeZone,
       onShares,
       onSelectTab, onDetach, onStyle, onHideHeader,
-      columnTakes, onPlaceInColumn, emptyColumns, onEmptyColumns, onRebuildColumn, columnsOf, onColumns,
+      columnTakes, onPlaceInColumn, emptyColumns, onEmptyColumns, onRebuildColumn, columnsOf, onColumns, setSideColumnsMounted, sideColumnMigration,
     }),
     [
       known,
@@ -766,7 +793,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       onMergeZone,
       onShares,
       onSelectTab, onDetach, onStyle, onHideHeader,
-      columnTakes, onPlaceInColumn, emptyColumns, onEmptyColumns, onRebuildColumn, columnsOf, onColumns,
+      columnTakes, onPlaceInColumn, emptyColumns, onEmptyColumns, onRebuildColumn, columnsOf, onColumns, sideColumnMigration,
     ],
   );
 

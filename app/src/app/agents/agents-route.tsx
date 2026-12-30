@@ -4,7 +4,7 @@
  * `/agents` — one route, several views.
  *
  * The page keeps its chassis whatever it shows: the TopBar (which carries the
- * vertical nav), the Notifications and Tasks rails, the view selector at the
+ * vertical nav), the widget islands, the view selector at the
  * top, in the middle, and the "+" and "?" buttons at the bottom right. Only the middle changes, and the middle is an occupant of
  * the `agents.view` slot: the canvas (the view the page opens on), the
  * Projects view, and any view a plugin registers. The address names the
@@ -22,7 +22,7 @@
  * view, it opens the canvas first (`agents-reveal.ts`).
  */
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Waypoints } from 'lucide-react';
@@ -40,9 +40,10 @@ import {
 } from '@/lib/agents-views';
 import { t } from '@/lib/i18n';
 import { useMobile } from '@/hooks/use-mobile';
+import { useWorkspaceWidth } from '@/hooks/use-workspace-width';
+import { useOptionalWidgetHost } from '@/components/widget-host/widget-host';
 import { AGENTS_SWITCH_HEIGHT, AGENTS_SWITCH_HEIGHT_VAR, AgentsViewSelector } from './agents-view-selector';
 import { AgentsMobileBarContext, AgentsMobileBarView, type AgentsMobileBar } from './agents-mobile-bar';
-import { AgentsWidgetRails } from './agents-widget-rails';
 import { AgentsActionMenuHost } from './agents-action-menu';
 import { TeamPackPicker } from '@/components/team-pack-picker';
 import { AgentsHelp } from './agents-help';
@@ -121,13 +122,19 @@ export function AgentsRoute() {
   }), [activeKey, views, select]);
 
   const View = active?.Component ?? null;
-  // The TopBar stays out of the workspace; the view and the rails are the
-  // route's island, their `fixed` surfaces confined to it.
+  const { width, gap, measure } = useWorkspaceWidth(true, true);
+  const setMounted = useOptionalWidgetHost()?.setSideColumnsMounted;
+  useLayoutEffect(() => {
+    setMounted?.(true);
+    return () => { setMounted?.(false); };
+  }, [setMounted]);
+
+  // The TopBar stays out of the workspace. The active view fills the route's island.
   // The views leave the selector its band at their top: none while it is not painted.
   const switchRoom = { [AGENTS_SWITCH_HEIGHT_VAR]: `${views.length >= 2 ? AGENTS_SWITCH_HEIGHT : 0}px` } as CSSProperties;
-  return <div className="relative top-[var(--timon-vvt,0px)] z-[1] h-[var(--timon-vvh,100dvh)] overflow-hidden" style={switchRoom}>
+  return <div ref={measure} className="relative top-[var(--timon-vvt,0px)] z-[1] h-[var(--timon-vvh,100dvh)] overflow-hidden" style={switchRoom}>
     <div className="fixed inset-x-0 top-0 z-[6]"><TopBar /></div>
-    <PageIslandHost>
+    <PageIslandHost sideColumnsWidth={width} sideColumnsGap={gap}>
       <AgentsViewContext.Provider value={page}>
         <AgentsMobileBarContext.Provider value={bar}>
           <AgentsActionMenuHost run={run} canOpenOrganization={canOpenOrganization} triggerHost={narrow ? barActions : undefined}>
@@ -142,7 +149,6 @@ export function AgentsRoute() {
                   </div>}
               </AgentsRevealContext.Provider>
             </AgentsOrganizationContext.Provider>
-            <AgentsWidgetRails />
             <AgentsViewSelector views={views} active={activeKey} onSelect={select} />
             {narrow
               ? <AgentsMobileBarView

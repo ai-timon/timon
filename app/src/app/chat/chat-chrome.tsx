@@ -14,10 +14,13 @@
  * after a switch; only the conversation is new (`docs/CHAT-NAVIGATION.md`).
  */
 
-import { createContext, useContext, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { TopBar } from '@/components/topbar';
 import { ChatIslandHost } from '@/components/chat/chat-island-host';
-import { ChatRailProvider, type ChatInfoValue, type ChatRailValue } from '@/components/chat/chat-rails';
+import { useWorkspaceWidth } from '@/hooks/use-workspace-width';
+import { ChatRailProvider, ChatRailWidgets, type ChatInfoValue, type ChatRailValue } from '@/components/chat/chat-rails';
+import { useChatAppearance } from '@/components/chat/chat-appearance-menu';
+import { useOptionalWidgetHost } from '@/components/widget-host/widget-host';
 
 export type ChatRailState = { value: ChatRailValue; info: ChatInfoValue };
 
@@ -43,18 +46,26 @@ export function WithoutChatChrome({ children }: { children: ReactNode }): ReactE
 }
 
 export function ChatChrome({ children }: { children: ReactNode }): ReactElement {
+  const { width, gap, measure } = useWorkspaceWidth(true, true);
+  const appearance = useChatAppearance();
+  const widgets = useOptionalWidgetHost();
+  const setMounted = widgets?.setSideColumnsMounted;
+  useLayoutEffect(() => {
+    setMounted?.(true);
+    return () => { setMounted?.(false); };
+  }, [setMounted]);
   const [collapsed, setCollapsed] = useState(false);
   const [rail, setRail] = useState<ChatRailState | null>(null);
   const api = useMemo<ChatChromeApi>(() => ({ setCollapsed, setRail }), []);
   // Same element as the conversation used to paint around itself.
   return (
     <ChatChromeContext.Provider value={api}>
-      <div className="relative top-[var(--timon-vvt,0px)] z-[1] flex flex-col h-[var(--timon-vvh,100dvh)]">
+      <div ref={measure} className="relative top-[var(--timon-vvt,0px)] z-[1] flex flex-col h-[var(--timon-vvh,100dvh)]">
         <TopBar collapsed={collapsed} />
-        {/* The islands beside the chat read the rail one commit behind the
-            conversation, which provides its own, current one to its body. */}
+        {/* Widget islands read the same active conversation as the page. */}
         <ChatRailProvider value={rail?.value ?? null} info={rail?.info ?? null}>
-          <ChatIslandHost embedded={false}>{children}</ChatIslandHost>
+          <ChatRailWidgets />
+          <ChatIslandHost embedded={false} sideColumnsWidth={width} sideColumnsGap={gap} focusChat={appearance.focusMode && !widgets?.editing}>{children}</ChatIslandHost>
         </ChatRailProvider>
       </div>
     </ChatChromeContext.Provider>

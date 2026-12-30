@@ -14,9 +14,9 @@
 
 import type { ReactElement } from 'react';
 import { cn } from '@/lib/utils';
-import { ColumnBody, useColumnView } from './column-view';
+import { ColumnBody, UnseenColumn, useColumnView } from './column-view';
 import { COLUMN_WIDGET_SLOT, columnZoneOf, MAX_COLUMNS } from './column-widget';
-import { addColumn, removeColumn, renameColumn, showColumn } from './widget-columns';
+import { addColumn, columnTitle, removeColumn, renameColumn, showColumn } from './widget-columns';
 import { useWidgetHost } from './widget-host';
 import type { WidgetProps } from './widget-props';
 import { useWidgetAbout, useWidgetId } from './widget-self';
@@ -25,6 +25,12 @@ export function ColumnWidget({ className }: WidgetProps): ReactElement {
   const id = useWidgetId();
   // The widget window and the card in the hand paint it without a place: no zone of theirs may answer a drop.
   return id === null ? <ColumnSketch className={className} /> : <Columns id={id} className={className} />;
+}
+
+/** Widgets stay placed while their Column island is behind a tab or minimized. */
+export function ColumnIslandZones({ id }: { id: string }): ReactElement {
+  const { columns } = useWidgetHost().columnsOf(id);
+  return <>{columns.map((column) => <UnseenColumn key={column.id} zone={columnZoneOf(id, column.id)} slot={COLUMN_WIDGET_SLOT} label={columnTitle(columns, column.id)} />)}</>;
 }
 
 function ColumnSketch({ className }: { className?: string }): ReactElement {
