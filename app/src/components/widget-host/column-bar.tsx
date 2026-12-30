@@ -16,10 +16,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore, type FocusEvent, type PointerEvent, type ReactElement } from 'react';
 import { Plus } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { MAX_COLUMNS } from './column-widget';
-import { addColumn } from './widget-columns';
-import { useOptionalWidgetHost } from './widget-host';
+import type { WidgetMenuItem } from './widget-self';
 
 /** The pointer that only crosses the card opens nothing; the one that slips off it for a moment closes nothing. */
 const SHOW_AFTER_MS = 120;
@@ -128,17 +125,17 @@ export function toggleColumnBar(widget: string): void {
 export const columnBarClasses = (shown: boolean): string => (
   `transition-[opacity,translate] duration-150 ${shown ? 'opacity-100' : 'pointer-events-none -translate-y-1 opacity-0'}`);
 
-/** The left end of the bar. */
-export function ColumnAddButton({ widget }: { widget: string }): ReactElement | null {
-  const host = useOptionalWidgetHost();
-  if (!host || host.columnsOf(widget).columns.length >= MAX_COLUMNS) return null;
+/** The left end of the bar: the `add-column` of what the "Column" says may be done to it (`column-view.tsx`). */
+export function ColumnAddButton({ actions }: { actions: readonly WidgetMenuItem[] | undefined }): ReactElement | null {
+  const add = actions?.find(({ key }) => key === 'add-column');
+  if (!add) return null;
   return (
     <button
       type="button"
       data-column-add=""
-      aria-label={t('widgets.column.add')}
-      title={t('widgets.column.add')}
-      onClick={() => host.onColumns((l) => addColumn(l, widget))}
+      aria-label={add.label}
+      title={add.label}
+      onClick={add.onSelect}
       // The bar around it is a handle: a click is not a move.
       onPointerDown={(e) => e.stopPropagation()}
       className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"

@@ -2254,7 +2254,7 @@ function IslandHeader({
             if (move && onMoveKey) { e.preventDefault(); onMoveKey(active.id, move); }
           } : undefined}
         >
-          {column !== null ? <ColumnAddButton widget={column} /> : <TabGlyph tab={active} types={types} routeAgent={routeAgent} />}
+          {column !== null ? <ColumnAddButton actions={menuAbout?.actions} /> : <TabGlyph tab={active} types={types} routeAgent={routeAgent} />}
           <TileTitle hidden={column !== null || shownLook(looks.own(active), floating === true).untitled}>{titleOf(active)}</TileTitle>
           <TabProblem tab={active} onOpen={menuItems && menu.openFromButton} />
           {active.content.type !== HOST_ROUTE && !onCloseIsland && (
