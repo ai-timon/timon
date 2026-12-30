@@ -184,12 +184,31 @@ const coalesceSchema = z.object({
 
 const rateLimit = z.number().int().min(1).max(600);
 
+function isTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const scheduleConfigSchema = z.object({
   cron: z.string().min(1).max(200),
   tz: z.string().min(1).max(100).optional(),
 }).strict().superRefine((config, ctx) => {
+  // cron-parser does not check the zone in `parse()`: an unknown one only
+  // fails once a run is computed, and it reads `UTC+2` as a zone.
+  if (config.tz !== undefined && !isTimeZone(config.tz)) {
+    ctx.addIssue({
+      code: 'custom', path: ['tz'],
+      message: `invalid time zone ${JSON.stringify(config.tz)}: use an IANA name such as "Europe/Paris" or "UTC"`,
+    });
+    return;
+  }
   try {
-    CronExpressionParser.parse(config.cron, { tz: config.tz });
+    // `next()` too: a schedule whose next run cannot be computed is refused here.
+    CronExpressionParser.parse(config.cron, { tz: config.tz }).next();
   } catch (err) {
     ctx.addIssue({ code: 'custom', message: `invalid cron: ${(err as Error).message}` });
   }
