@@ -45,6 +45,9 @@ const WidgetSelfContext = createContext<WidgetSelf | null>(null);
 
 export const WidgetSelfProvider = WidgetSelfContext.Provider;
 
+/** The placement the widget is painted for; `null` where it is only pictured (the widget window, a card in the hand). */
+export const useWidgetId = (): string | null => useContext(WidgetSelfContext)?.id ?? null;
+
 /**
  * The picto the widget declares (`WidgetOptions.icon`), for the title of the
  * tile it paints. `null` where something else already wears it (a tab, an

@@ -1,6 +1,7 @@
 'use client';
 
 import { isAddWidgetPlaceholder } from './add-widget';
+import { COLUMN_WIDGET_IDS, isColumnWidget } from './column-widget';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import { GripVertical, Search, X } from 'lucide-react';
@@ -68,8 +69,10 @@ export function WidgetPalette() {
   const activePage = page === 'all' || presentPages.includes(page) ? page : 'all';
   const visibleEntries = useMemo(() => {
     const needle = query.trim().toLowerCase();
+    // The "Column" cards are all the same one to whoever picks: the first that is free.
+    const column = COLUMN_WIDGET_IDS.find((id) => palette.some((entry) => entry.id === id));
     return palette.filter((entry) => {
-      if (isAddWidgetPlaceholder(entry.id)) return false;
+      if (isAddWidgetPlaceholder(entry.id) || (isColumnWidget(entry.id) && entry.id !== column)) return false;
       const widget = entryOf(entry.id);
       if (activePage !== 'all' && (!widget || widgetPage(widget) !== activePage)) return false;
       if (!needle) return true;

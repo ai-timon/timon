@@ -2052,6 +2052,10 @@
     "topbarCenterWidgets": "Midden van de bovenbalk"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Kolom",
+      "description": "Meerdere widgetkolommen op één plek: stapel in elke kolom wat je wilt en wissel met de streepjes bovenaan."
+    },
     "clock": {
       "title": "Klok",
       "description": "De tijd en de datum."
@@ -2106,6 +2110,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Kolommen",
+      "numbered": "Kolom {n}",
+      "add": "Kolom toevoegen",
+      "rename": "Deze kolom hernoemen",
+      "remove": "Deze kolom verwijderen",
+      "name": "Naam van de kolom",
+      "placed": "{title} in de kolom geplaatst."
+    },
     "placeholder": {
       "title": "Jouw widget hier",
       "add": "Widget toevoegen",
