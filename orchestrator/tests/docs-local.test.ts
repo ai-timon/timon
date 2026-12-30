@@ -58,6 +58,33 @@ test('a heading inside a code block does not end a section', () => {
   assert.equal(sectionOf(pages[1].markdown, 'from a checkout'), '## From a checkout\n\n```bash\n# not a heading\nnpm ci\n```\n\nBuild it.\n');
 });
 
+test('an empty heading matches no section', () => {
+  for (const heading of ['', '   ', '##']) {
+    assert.equal(sectionOf(pages[1].markdown, heading), null, JSON.stringify(heading));
+  }
+  assert.throws(() => readDoc(pages, '/installation/linux', '##'), /No heading matching "##"/);
+});
+
+// A fence closes only on a bare run of its own character, at least as long as the one that opened it.
+const nestedFences = {
+  'backticks in longer backticks': '````markdown\n```bash\n# comment\n```\n## Fake\n````',
+  'backticks in tildes': '~~~markdown\n```bash\n# comment\n```\n## Fake\n~~~',
+  'an unbalanced inner fence': '~~~markdown\n```\n## Fake\n~~~',
+  'a fence with text after it': '```markdown\n```bash\n## Fake\n```',
+};
+
+for (const [name, block] of Object.entries(nestedFences)) {
+  test(`nested code fences: ${name}`, () => {
+    const section = `## Example\n\n${block}\n\nAfter the block.\n`;
+    const markdown = `# Page\n\n${section}\n## Next\n\nEnd.\n`;
+    assert.equal(sectionOf(markdown, 'example'), section);
+    assert.equal(sectionOf(markdown, 'fake'), null);
+    assert.equal(sectionOf(markdown, 'next'), '## Next\n\nEnd.\n');
+    const page: Page = { route: '/nested', file: 'nested.md', title: 'Page', description: '', section: 'Start', markdown };
+    assert.throws(() => readDoc([page], '/nested', 'missing'), /Headings: Example \| Next$/);
+  });
+}
+
 test('the page list is grouped by section', () => {
   assert.equal(docsIndex(pages), '## Start\n- / — Timon documentation: Start here.\n\n## Installation\n- /installation/linux — Linux\n\n## Using Timon\n- /usage/agents — Agents: Permission mode and backends.\n');
 });
