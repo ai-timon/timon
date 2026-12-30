@@ -279,6 +279,23 @@ const RUNS_IN_DAEMON = 'This plugin runs IN the daemon process, with your accoun
 /** Silent only when the daemon says so of every package; an older one says nothing, and is warned about. */
 const daemonWarning = (previews) => (previews.some((preview) => preview?.runsInDaemon !== false) ? RUNS_IN_DAEMON : '');
 
+/**
+ * Where the text for a person goes. With `--json`, stdout carries the document
+ * alone: the consent sheet and the questions move to stderr. `io.confirm` asks
+ * on stdout in a terminal, so it is handed an empty question there.
+ */
+function personIo(io, json) {
+  if (!json) return io;
+  return {
+    ...io,
+    out: io.err,
+    confirm: (question) => {
+      io.err(question);
+      return io.confirm('');
+    },
+  };
+}
+
 async function discard(io, tokens) {
   for (const token of tokens) {
     await request(io, 'DELETE', `/api/plugins/-/install/staged/${encodeURIComponent(token)}`).catch(() => undefined);
@@ -343,7 +360,8 @@ async function install(args, io) {
     await discard(io, tokens);
     throw new Stop(`${sheetText(staged)}cannot install ${spec}: the package is refused (${staged.preview.blocked ?? 'not installable'}): ${staged.preview.manifestError ?? staged.preview.engineError ?? 'see the daemon log'}\n`, 1);
   }
-  io.out(sheetText(staged));
+  const person = personIo(io, json);
+  person.out(sheetText(staged));
   const risk = unreviewedRisk(staged);
   // `--yes` answers the usual question only: unreviewed sensitive permissions
   // are accepted by their own flag, or by a second answer at the terminal.
@@ -353,9 +371,9 @@ async function install(args, io) {
       + 'Read them, then add --accept-unreviewed to install it with --yes.\n', 1);
   }
   const warning = daemonWarning([staged.preview, ...children.map((child) => child.preview)]);
-  let ok = yes || await io.confirm(`${warning}Install and activate? [y/N] `);
+  let ok = yes || await person.confirm(`${warning}Install and activate? [y/N] `);
   if (ok && risk.sensitive.length && !acceptUnreviewed) {
-    ok = await io.confirm(`No person reviewed this plugin, and it asks for ${risk.sensitive.join(', ')}.\nAccept these permissions anyway? [y/N] `);
+    ok = await person.confirm(`No person reviewed this plugin, and it asks for ${risk.sensitive.join(', ')}.\nAccept these permissions anyway? [y/N] `);
   }
   if (!ok) {
     await discard(io, tokens);
@@ -366,8 +384,8 @@ async function install(args, io) {
   const results = [];
   for (const child of children) results.push(await confirmStaged(io, child.preview.token, `cannot install ${child.id}`, acknowledged));
   results.push(await confirmStaged(io, staged.preview.token, `cannot install ${spec}`, acknowledged));
-  if (json) return io.out(JSON.stringify(results, null, 2) + '\n');
-  for (const done of results) io.out(installedLine(done));
+  if (json) io.out(JSON.stringify(results, null, 2) + '\n');
+  else for (const done of results) io.out(installedLine(done));
   if (results.some((done) => !done.ok)) throw new Stop('', 1);
 }
 
@@ -445,7 +463,7 @@ async function update(args, io) {
   let failed = false;
   for (const id of ids) {
     try {
-      const result = await updateOne(io, id, yes, acceptUnreviewed);
+      const result = await updateOne(personIo(io, json), id, yes, acceptUnreviewed);
       results.push(result);
       if (!json) {
         io.out(result.updated
