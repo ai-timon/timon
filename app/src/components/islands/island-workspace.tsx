@@ -1327,7 +1327,6 @@ export function IslandWorkspaceView({
         chassis.push(
           <FloatResizeFrame
             key={`${leaf.id}:resize`}
-            islandId={leaf.id}
             rect={popup.rect}
             at={rect}
             zIndex={above !== undefined ? above + 2 : undefined}
@@ -1771,7 +1770,7 @@ function IslandHeader({
 }: {
   leaf: IslandLeaf;
   types: ReadonlyMap<string, IslandContentType>;
-  /** The controls at its right end hide at rest; `null`: they always show. */
+  /** The controls at its right end hide at rest; `null`, or on a popup: they always show. */
   reveal: IslandReveal | null;
   titleOf: (tab: IslandTab) => string;
   onActivate: (tabId: TabId) => void;
@@ -1924,7 +1923,7 @@ function IslandHeader({
         {newTabButton}
         </div>
       )}
-      <div data-island-controls="" className={cn('flex shrink-0 items-center gap-1 empty:hidden', revealClasses(reveal !== null, revealed || menuOpen))}>
+      <div data-island-controls="" className={cn('flex shrink-0 items-center gap-1 empty:hidden', revealClasses(reveal !== null && !floating, revealed || menuOpen))}>
       {detach && (
         <button
           type="button"
@@ -2078,7 +2077,6 @@ const FLOAT_RESIZE_HANDLES: { key: string; edges: FloatEdges; className: string 
  * pointer's pixels into the fractions the model stores.
  */
 function FloatResizeFrame({
-  islandId,
   rect,
   at,
   zIndex,
@@ -2086,7 +2084,6 @@ function FloatResizeFrame({
   box,
   onResize,
 }: {
-  islandId: string;
   /** The popup's place in the model (fractions). */
   rect: Rect;
   /** The same, on screen (pixels of the workspace). */
@@ -2116,8 +2113,6 @@ function FloatResizeFrame({
         <div
           key={key}
           data-island-float-resize-handle={key}
-          // The top ones lie over the header: on them, the pointer has not left it.
-          {...revealZone(edges.n ? islandId : undefined)}
           aria-hidden
           title={t('islands.resize')}
           className={cn('pointer-events-auto absolute touch-none', className)}
