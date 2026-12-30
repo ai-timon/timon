@@ -109,8 +109,8 @@ async function setup(t: TestContext, relay?: string) {
     return (made.body.connection as { id: string }).id;
   };
   /** The driver alone, on the fake server. */
-  const driver = (receive: () => Promise<void> = async () => undefined) => openTelegram({
-    signal: new AbortController().signal, config: {}, secrets: { token }, log: kit.ctx.log, online() {}, connecting() {}, failed() {}, receive,
+  const driver = (receive: () => Promise<void> = async () => undefined, failed: (error: unknown) => void = () => undefined) => openTelegram({
+    signal: new AbortController().signal, config: {}, secrets: { token }, log: kit.ctx.log, online() {}, connecting() {}, failed, receive,
     fetch: (url, init) => fetch(String(url).replace('https://api.telegram.org', 'http://127.0.0.1:' + port), init),
   }, kv, { conflictMs: 20 });
   return { calls, pending, state, daemon, connect, driver, shown: (id: string) => kit.open.get(id)?.known, migrate: () => importChannels(kit),
@@ -438,6 +438,26 @@ test('a tap Timon could not keep is answered at once and not read again: the que
   while (!of('getUpdates').some(c => c.args.offset === 4)) await new Promise(resolve => setTimeout(resolve, 10));
   assert.deepEqual(of('answerWidgetQuery').map(c => JSON.parse(c.args.data as string)), [{ error: 'Timon could not take this. Tap again.' }]);
   await open.close();
+});
+
+test('a message Timon could not keep is asked again, without those kept before it', async t => {
+  const { driver, pending, of } = await setup(t);
+  /** One connection that reads `batch`, whose message number `refused` cannot be kept. */
+  const failing = async (batch: unknown[], refused: number) => {
+    let received = 0;
+    let failure: unknown;
+    pending.push(...batch);
+    const open = driver(async () => { if (++received === refused) throw new Error('the daemon is busy'); }, error => { failure = error; });
+    while (!failure) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.match(String(failure), /could not keep a message/);
+    await open.close();
+  };
+  await failing([message(5), message(6), message(7)], 2);
+  await failing([message(6), message(7)], 1);
+  const open = driver();
+  while (of('getUpdates').length < 3) await new Promise(resolve => setTimeout(resolve, 10));
+  await open.close();
+  assert.deepEqual(of('getUpdates').slice(0, 3).map(c => c.args.offset), [0, 6, 6], 'past the first one once kept, and no further when nothing was');
 });
 
 test('a group, a card too large and a refusal of Telegram leave the title, and never a half-sent card', async t => {
