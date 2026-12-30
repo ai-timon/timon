@@ -10,9 +10,10 @@
  */
 import express, { type Request, type Response } from 'express';
 import { z } from 'zod';
-import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientTurnState, getTurnState, interruptAgent, isAutonomousMission, isRunning, rewindMissionTo, undoMissionRewind, killAgent, listAgents, loadConfig, respawnWithResume, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, taskWorktreeReclaimed, turnPreparing, whileTurnPrepares } from '../../agent.js';
+import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, agentTurnRefusal, clientTurnState, getTurnState, interruptAgent, isAutonomousMission, isRunning, rewindMissionTo, undoMissionRewind, killAgent, listAgents, loadConfig, respawnWithResume, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, taskWorktreeReclaimed, turnPreparing, whileTurnPrepares } from '../../agent.js';
 import { missionModel } from '../../agent-config.js';
 import { sendAgentMessage, CrossTeamError, UnknownAgentError, UnknownMissionError, InvalidReplyError } from '../../agent-messages.js';
+import { HandoffConflictError, HandoffUndeliverableError, queueHandoff } from '../../mission-handoff.js';
 import { cooldownReason, fallbackFor, refusedUntil } from '../../backend-fallback.js';
 import { readAgentDisplayName } from '../../agent-display-name.js';
 import { messageDateTime } from '../../message-dates.js';
@@ -238,6 +239,78 @@ function communicationAllowed(req: Request, res: Response): boolean {
     return false;
   }
   return true;
+}
+
+/** Answers a message `sendAgentMessage` refused; false when `err` is something else. */
+function answerMessageRefusal(req: Request, res: Response, err: unknown): boolean {
+  // Both names come from the caller. Unvalidated, an agent addressing a
+  // name that only exists in the other home got a raw SQLite constraint
+  // back, which killed the SENDING mission (03/09/2026).
+  if (err instanceof UnknownAgentError) {
+    res.status(404).json(apiError('unknown_agent', err.message, { agent: err.agent }));
+    return true;
+  }
+  // A cross-team refusal is a rule, not a failure: 403 and the two names,
+  // so the sending agent reads why and stops retrying.
+  if (err instanceof CrossTeamError) {
+    return forbidden(req, res, {
+      kind: 'scope', reason: err.message,
+      hint: 'Message an agent of your own team, or ask the operator to put both agents in the same team.',
+    });
+  }
+  if (err instanceof UnknownMissionError || err instanceof InvalidReplyError) {
+    res.status(400).json(apiError('message_refused', err.message, { detail: err.message }));
+    return true;
+  }
+  return false;
+}
+
+/** `POST /api/agents/:id/send` with a key: text only, a queued message carries no file. */
+const HandoffBodySchema = z.object({
+  input: z.string().max(100_000).refine((text) => text.trim() !== ''),
+  idempotency_key: z.string().trim().min(1).max(200),
+}).strict();
+
+/**
+ * A follow-up queued under a key for a mission the caller may write to. The key
+ * and the answer belong to the mission that sends: only its own token names it,
+ * never a header, a session or the daemon token. 202 says it is queued, which is
+ * no receipt; the same call again reads whether a turn took it (`picked`).
+ */
+function answerHandoff(req: Request, res: Response, target: MissionRow): void {
+  if (!communicationAllowed(req, res)) return;
+  const db = scopedDb(viewerFromRequest(req));
+  const sender = req.auth?.kind === 'api-token' && req.auth.missionId ? db.getMission(req.auth.missionId) : undefined;
+  if (!sender) {
+    forbidden(req, res, { kind: 'scope', reason: 'only a mission can queue a message under an idempotency_key' });
+    return;
+  }
+  const parsed = HandoffBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json(apiError('handoff_invalid',
+      'with idempotency_key, expected { input: string, idempotency_key: string of 1 to 200 characters } and nothing else'));
+    return;
+  }
+  try {
+    const { message, replayed } = queueHandoff(
+      { sender, target, text: parsed.data.input, key: parsed.data.idempotency_key }, db.enqueueMessage,
+    );
+    const queued = message.status === 'pending';
+    res.status(queued ? 202 : 200).json({
+      queued, status: message.status, message_id: message.id, ...(replayed ? { idempotent: true } : {}),
+    });
+  } catch (err) {
+    if (err instanceof HandoffConflictError) {
+      res.status(409).json(apiError('handoff_key_conflict', err.message));
+      return;
+    }
+    if (err instanceof HandoffUndeliverableError) {
+      res.status(409).json(apiError('handoff_undeliverable', err.message));
+      return;
+    }
+    if (answerMessageRefusal(req, res, err)) return;
+    throw err;
+  }
 }
 
 const SPAN_CURSOR = z.string().regex(SPAN_CURSOR_PATTERN);
@@ -665,6 +738,9 @@ async function deliverMissionTurn(
       ? await sendPastForms({ missionId: m.id, text: turn.text, images, origin: inputOrigin, presentation: turn.presentation, logMessage }, writer, send)
       : await send();
     if (outcome === 'turn_in_flight') {
+      // Its other conversations hold every turn it may run: this one is at rest.
+      const full = agentTurnRefusal(m.agent_name, m.id);
+      if (full) return { status: launchErrorStatus(full, 409), body: { ...missionLaunchErrorBody(full) } };
       // The agent is SPEAKING. A one-shot backend has no input channel before
       // the turn ends. 409 (not 404) means "retry shortly", not a dead
       // conversation — the UI used to infer a lost mission and start a new
@@ -1650,7 +1726,7 @@ export function registerRoutes(
   });
 
   app.post('/api/agents/:id/send', async (req, res) => {
-    const body = req.body as MissionTurnBody;
+    const body = req.body as MissionTurnBody & { idempotency_key?: unknown };
     if (typeof body?.input !== 'string') {
       res.status(400).json(apiError('input_required', 'input (string) required'));
       return;
@@ -1663,6 +1739,10 @@ export function registerRoutes(
       // The one answer that lets the chat start over on a new mission: anything
       // else means the conversation still exists (TIM-0167).
       res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    if (body.idempotency_key !== undefined) {
+      answerHandoff(req, res, m);
       return;
     }
     const origin = agentCallerOrigin(req);
@@ -2393,26 +2473,7 @@ export function registerRoutes(
     try {
       row = sendAgentMessage(message, scopedDb(viewerFromRequest(req)).enqueueMessage);
     } catch (err) {
-      // Both names come from the caller. Unvalidated, an agent addressing a
-      // name that only exists in the other home got a raw SQLite constraint
-      // back, which killed the SENDING mission (03/09/2026).
-      if (err instanceof UnknownAgentError) {
-        res.status(404).json(apiError('unknown_agent', err.message, { agent: err.agent }));
-        return;
-      }
-      // A cross-team refusal is a rule, not a failure: 403 and the two names,
-      // so the sending agent reads why and stops retrying.
-      if (err instanceof CrossTeamError) {
-        forbidden(req, res, {
-          kind: 'scope', reason: err.message,
-          hint: 'Message an agent of your own team, or ask the operator to put both agents in the same team.',
-        });
-        return;
-      }
-      if (err instanceof UnknownMissionError || err instanceof InvalidReplyError) {
-        res.status(400).json(apiError('message_refused', err.message, { detail: err.message }));
-        return;
-      }
+      if (answerMessageRefusal(req, res, err)) return;
       throw err;
     }
     // `agent_message` is now published centrally by enqueueMessage (db.ts).

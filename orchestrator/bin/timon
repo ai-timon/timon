@@ -675,10 +675,11 @@ async function cmdSpawn(argv) {
 }
 
 async function cmdSend(argv) {
+  const key = takeFlag(argv, 'idempotency-key');
   const input = await takeTextInput(argv, 'send');
   const id = argv[0];
   if (!id || !input) {
-    process.stderr.write('usage: timon send <mission_id> <input...|--input-file PATH|--input-stdin>\n');
+    process.stderr.write('usage: timon send <mission_id> <input...|--input-file PATH|--input-stdin> [--idempotency-key KEY]\n');
     process.exit(64);
   }
   // Real route: /api/agents/:missionId/send (index.ts). The param really is
@@ -687,6 +688,7 @@ async function cmdSend(argv) {
   // steer a mission in flight.
   const j = await http('POST', `/api/agents/${encodeURIComponent(id)}/send`, {
     input: input + '\n',
+    ...(key !== undefined ? { idempotency_key: key } : {}),
   });
   process.stdout.write(JSON.stringify(j) + '\n');
 }
@@ -866,6 +868,8 @@ Agents & missions:
              [--preamble full|minimal|none] how much of Timon's preamble it reads (default full;
                                           none needs the right to set the agent's system prompt)
   timon send <mission_id> <input...>      send a follow-up to a running mission, without stopping its turn
+             [--idempotency-key KEY]      from a mission: queue it once for that mission's next turn;
+                                          the same call again says what became of it
   timon steer <mission_id> <input...> [--json]
                                          redirect the turn running now: the agent changes course
                                          without waiting for its end

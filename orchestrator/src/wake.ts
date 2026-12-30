@@ -86,6 +86,7 @@ import { askedBy, completeRequestReplies, latestRequestMission, reconcileRequest
 import { awaitChainBarriers, hasOpenChainBarrier, openChainBarriers } from './chain-barrier.js';
 import { workKeyOf, workReader, type WorkReader } from './series-motion.js';
 import {
+  agentTurnRefusal,
   canResumeForeignSession,
   canSpawnMission,
   getTurnState,
@@ -102,6 +103,7 @@ import {
   loadConfig,
 } from './agent.js';
 import { CwdUnusableError } from './cwd-check.js';
+import { TurnCapacityError } from './turn-admission.js';
 import { discardLegacyWorkflowReturns, reconcileMissionReturns, recordTaskRestart, reportTurnEnd } from './mission-return.js';
 import { nameDelegatedMission } from './mission-title-delegated.js';
 import { sharedAsker } from './mission-wait.js';
@@ -840,6 +842,15 @@ async function routeToOwnerMissions(
       defer(missionId, msgs, exactReply, 'turn in progress');
       continue;
     }
+    // Its agent already runs every turn it may. Not a deferral of `defer`, whose
+    // count ends on a new mission: that one would need the same missing slot. The
+    // end of any turn of the agent flushes again.
+    const targetAgent = dbApi.getMission(missionId)?.agent_name ?? agent;
+    const full = agentTurnRefusal(targetAgent, missionId);
+    if (full) {
+      noteTurnLimit(agent, full, batch);
+      continue;
+    }
     // A one-shot backend publishes `turn_complete` on its `result`, while its
     // process stays registered until it exits: neither a send nor a resume
     // can reach the mission before that. Its exit wakes this agent again
@@ -923,6 +934,11 @@ async function routeToOwnerMissions(
       // already written): a persistent backend never reaches `sendToAgent`'s own check.
       if (err instanceof CwdUnusableError) {
         onCwdRefused(missionId, msgs, exactReply);
+        continue;
+      }
+      // The last slot went during this delivery: the batch stays pending.
+      if (err instanceof TurnCapacityError) {
+        noteTurnLimit(agent, err, batch);
         continue;
       }
       console.error(
@@ -1188,6 +1204,13 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
   const deliverable = requestDeliveryBatch(await routeToOwnerMissions(agent, [...leaving, ...carried]));
   if (deliverable.length === 0) return;
 
+  // A limit someone set, not a stall: no escalation, the next turn to end flushes again.
+  const full = agentTurnRefusal(agent);
+  if (full) {
+    noteTurnLimit(agent, full, deliverablePending(agent));
+    return;
+  }
+
   // Back-pressure (anti-freeze): at the global cap / under overload, defer and
   // retry in BACKPRESSURE_RETRY_MS (the recurring sweep retries too).
   const adm = canSpawnMission();
@@ -1336,8 +1359,17 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
     st.retryAfter = 0;
     console.log(`[wake] wake ${agent} (mission ${missionId.slice(0, 8)}, ${deliverable.length} msg delivereds)`);
   } catch (err) {
-    recordSpawnFailure(agent, st, deliverable, err);
+    // Nothing was launched, so nothing failed: counted, it would end up expiring the batch.
+    if (err instanceof TurnCapacityError) noteTurnLimit(agent, err, deliverablePending(agent));
+    else recordSpawnFailure(agent, st, deliverable, err);
   }
+}
+
+/** The agent is busy with its other turns: its requests are put off, like behind
+ *  any busy mission, or they would expire while the limit holds them. */
+function noteTurnLimit(agent: string, full: TurnCapacityError, waiting: AgentMessageRow[]): void {
+  dbApi.markRequestsDeferred(waiting.map((m) => m.id));
+  console.log(`[wake] ${agent}: delivery waits — ${full.message}`);
 }
 
 /**

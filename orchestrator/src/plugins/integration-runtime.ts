@@ -160,7 +160,7 @@ export function daemonIntegrationHost(): IntegrationHost {
             { text: prepared.shown, presentation: { version: 1, parts: [{ kind: 'text', text: prepared.shown }] } },
             { id: connection.identity.ownerUserId, isSuperadmin: false, permissions: [] });
           if (status < 300) { delivered = true; outcome = 'sent'; }
-          else if (body.code === 'turn_in_progress') outcome = 'busy';
+          else if (body.code === 'turn_in_progress' || body.code === 'agent_turn_limit') outcome = 'busy';
           // Its session or its folder is gone for good: the conversation goes on in a new mission.
           else if (status !== 404 && body.code !== 'cwd_unusable') throw new Error(typeof body.error === 'string' ? body.error : `The turn was refused (${status})`);
         } finally { if (!delivered) prepared.discard(); }

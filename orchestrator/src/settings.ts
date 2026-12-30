@@ -182,6 +182,11 @@ export const SETTINGS: SettingDef[] = [
     label: 'Live missions (hard circuit breaker)',
     description: "Absolute ceiling, all sources combined. 0 = automatic (2× the soft cap). Last resort against runaway.",
     advanced: true },
+  { key: 'TIMON_MAX_ACTIVE_TURNS_PER_AGENT', type: 'int', default: 0, group: 'Missions', min: 0, max: 1_000, advanced: true,
+    label: 'Active turns per agent (limit)',
+    description: "0 disables it (default). Turns one agent may run at once, all sources combined. A mission waiting "
+      + "between two turns does not count. At the limit, Kanban tasks, wakes and keyed handoffs wait for a turn to end; "
+      + "any other new turn is refused. Lowering it stops no running turn." },
   { key: 'TIMON_MAX_PARALLEL', type: 'int', default: 8, group: 'Missions',
     label: 'Kanban tasks dispatched in parallel',
     description: "Number of Kanban tasks dispatched at the same time. The global live-mission cap bounds the rest." },

@@ -41,6 +41,8 @@ Agents & missions:
              [--preamble full|minimal|none] how much of Timon's preamble it reads (default full;
                                           none needs the right to set the agent's system prompt)
   timon send <mission_id> <input...>      send a follow-up to a running mission, without stopping its turn
+             [--idempotency-key KEY]      from a mission: queue it once for that mission's next turn;
+                                          the same call again says what became of it
   timon steer <mission_id> <input...> [--json]
                                          redirect the turn running now: the agent changes course
                                          without waiting for its end
@@ -701,10 +703,10 @@ usage: timon spawn <agent> <input...|--input-file PATH|--input-stdin> [--idempot
        [--allow "Bash(timon:*),Read(/tmp/*)"]
 ```
 
-### timon send mission_id input...|--input-file PATH|--input-stdin
+### timon send mission_id input...|--input-file PATH|--input-stdin …
 
 ```text
-usage: timon send <mission_id> <input...|--input-file PATH|--input-stdin>
+usage: timon send <mission_id> <input...|--input-file PATH|--input-stdin> [--idempotency-key KEY]
 ```
 
 ### timon steer mission_id input...|--input-file PATH|--input-stdin [--json]

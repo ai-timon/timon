@@ -37,10 +37,19 @@ export const tools = [
     description:
       'Sends a follow-up message to a mission, without ever stopping its turn (CLI `timon send`). With no turn ' +
       'running it opens the next one. During a turn, the agent takes it when its backend can (between two ' +
-      'steps or after the turn); a backend that cannot refuses with `turn_in_progress`. To change course now, use mission_steer.',
+      'steps or after the turn); a backend that cannot refuses with `turn_in_progress`. To change course now, use mission_steer. ' +
+      'With `idempotency_key` the message is queued instead, and handed to this very mission as its next turn once it can open one.',
     inputSchema: {
       type: 'object',
-      properties: { mission_id, input: { type: 'string', description: 'Message to deliver.' } },
+      properties: {
+        mission_id,
+        input: { type: 'string', description: 'Message to deliver.' },
+        idempotency_key: {
+          type: 'string', maxLength: 200,
+          description: 'Queues the message once under this key. `status: "pending"` = queued, not delivered; call again with the ' +
+            'same key and input to read it (`picked` = a turn took it), never delivered twice. The answer comes back to your mission.',
+        },
+      },
       required: ['mission_id', 'input'],
     },
   },
@@ -253,7 +262,10 @@ export const handlers = {
   },
   async mission_send(args, { call }) {
     // The route really takes a mission id despite its /agents prefix (see the CLI).
-    return await call('POST', `/api/agents/${enc(args.mission_id)}/send`, { input: `${args.input}\n` });
+    return await call('POST', `/api/agents/${enc(args.mission_id)}/send`, {
+      input: `${args.input}\n`,
+      ...(args.idempotency_key !== undefined ? { idempotency_key: args.idempotency_key } : {}),
+    });
   },
   async mission_steer(args, { call }) {
     return await call('POST', `/api/missions/${enc(args.mission_id)}/steer`, { input: args.input });

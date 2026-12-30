@@ -125,6 +125,7 @@ import { fenceUnixSocketsOf, nestedSandboxOf } from './backends/capabilities.js'
 import { accountConfinement, confinedToolchain, type AccountConfinement } from './account-confinement.js';
 import { config as timonConfig } from './config/load.js';
 import { settingBool, settingInt, settingNum } from './settings.js';
+import { reserveTurn, turnRefusal, type TurnCapacityError } from './turn-admission.js';
 import { boundHookEvent } from './hook-events.js';
 import { appendCappedLine } from './agent-log.js';
 import {
@@ -645,6 +646,30 @@ export function clientTurnState(missionId: string, turnEnded: boolean): { turnAc
  *  A replay Timon still owes counts as work in progress (TODO #666). */
 export function missionTurnActive(missionId: string): boolean {
   return clientTurnState(missionId, false).turnActive;
+}
+
+/**
+ * Why `agentName` cannot open one more turn now, or null when it can (always,
+ * with the limit off). A replay Timon still owes counts: its turn is not over.
+ * `missionId`: the mission that would open it, never refused while it holds a turn.
+ */
+export function agentTurnRefusal(agentName: string, missionId?: string): TurnCapacityError | null {
+  const max = settingInt('TIMON_MAX_ACTIVE_TURNS_PER_AGENT');
+  if (!(max > 0)) return null;
+  const agent = canonicalAgentName(agentName);
+  const busy: string[] = [];
+  for (const live of running.values()) if (live.agentName === agent && live.turnActive) busy.push(live.missionId);
+  for (const id of turnRetries.keys()) {
+    if (turnRetryAwaited(id) && dbApi.getMission(id)?.agent_name === agent) busy.push(id);
+  }
+  return turnRefusal(agent, busy, max, missionId);
+}
+
+/** Holds a slot for the turn `missionId` is about to open, or throws `TurnCapacityError`. */
+function admitTurn(agentName: string, missionId: string): () => void {
+  const refusal = agentTurnRefusal(agentName, missionId);
+  if (refusal) throw refusal;
+  return reserveTurn(agentName, missionId);
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -2345,6 +2370,10 @@ export async function spawnAgent(
       cwdOverride: opts.cwdOverride, agentCwd: browserCfg.cwd }),
     workflowSlug: workflow?.slug, selection });
   const missionId = opts.missionId ?? randomUUID();
+  // Refused before the row exists: a full agent leaves no failed mission behind.
+  // Nothing awaits from here to the reservation below, so the slot is still free there.
+  const refusal = agentTurnRefusal(agentName, missionId);
+  if (refusal) throw refusal;
   // The remote mark is the daemon's: one a caller's meta carried is dropped, one the call path gave
   // is written, and a child of a remote mission inherits it before its first launch (its lineage
   // columns are only written after it).
@@ -2406,6 +2435,7 @@ export async function spawnAgent(
   for (const event of opts.openingEvents ?? []) dbApi.insertEvent(missionId, event.type, event.payload);
   const resumeSession = resolveSpawnResume(agentName, missionId, opts.explicitResume, opts.backendOverride, ownerUserId);
   bus.publish({ kind: 'mission_started', missionId, agent: agentName, channel: source?.channel ?? null, ownerUserId, at: Date.now() });
+  const release = reserveTurn(agentName, missionId);
   try {
     await spawnTurn({
       missionId, agentName, message: mission,
@@ -2432,6 +2462,8 @@ export async function spawnAgent(
       : launchFailureCause(err);
     dbApi.finishMission(missionId, 'failed', -1, cause);
     throw err;
+  } finally {
+    release();
   }
   return missionId;
 }
@@ -3775,7 +3807,9 @@ async function outliveStoppingProcess(live: RunningAgent): Promise<RunningAgent 
  *
  *  - `delivered`      : the message went out (or relaunched a one-shot turn).
  *  - `turn_in_flight` : a turn is running on a one-shot backend — there's
- *                       no input channel until it hands back control.
+ *                       no input channel until it hands back control. Also
+ *                       the answer when the agent runs as many turns as it
+ *                       may (`turnRefusal`): same meaning, not now.
  *  - `no_live_process`: no more process for this mission → the caller
  *                       may attempt `respawnWithResume`.
  *  - `cwd_unusable`   : the folder this mission would launch into is gone,
@@ -3866,6 +3900,27 @@ export async function sendToAgent(
   /** What the thread keeps instead of `input` (see `spawnTurn`'s `logMessage`). */
   logMessage?: string,
   turn: TurnSendOptions = {},
+): Promise<SendOutcome> {
+  const agentName = dbApi.getMission(missionId)?.agent_name;
+  if (agentName === undefined) return deliverInput(missionId, input, images, origin, presentation, logMessage, turn);
+  // Before `deliverInput` changes anything: refused, the mission is as it was.
+  if (agentTurnRefusal(agentName, missionId)) return 'turn_in_flight';
+  const release = reserveTurn(agentName, missionId);
+  try {
+    return await deliverInput(missionId, input, images, origin, presentation, logMessage, turn);
+  } finally {
+    release();
+  }
+}
+
+async function deliverInput(
+  missionId: string,
+  input: string,
+  images: ImageAttachment[] | undefined,
+  origin: UserEventOrigin | null | undefined,
+  presentation: PromptPresentation | null | undefined,
+  logMessage: string | undefined,
+  turn: TurnSendOptions,
 ): Promise<SendOutcome> {
   assertLicensedExecution(licenseState());
   {
@@ -4214,6 +4269,8 @@ export async function respawnWithResume(
     agentCommand: turn.agentCommand,
     welcomeRetry: turn.welcomeRetry,
   };
+  // Thrown, never `false`: the conversation can be resumed, only not now.
+  const release = admitTurn(m.agent_name, missionId);
   try {
     // Checked BEFORE the row is reopened or its context replayed (#567): a
     // folder gone for good must refuse the turn before any state changes —
@@ -4241,6 +4298,8 @@ export async function respawnWithResume(
     dbApi.setMissionInterrupted(missionId, null);
     dbApi.finishMission(missionId, 'failed', -1, launchFailureCause(err));
     throw err;
+  } finally {
+    release();
   }
   return true;
 }
@@ -4907,6 +4966,7 @@ async function switchModelAndSend(
     }
   };
   refuseBusy();
+  const release = admitTurn(m.agent_name, missionId);
   backendSwitches.add(missionId);
   try {
     // Refused while nothing has moved, like a backend switch.
@@ -4976,6 +5036,7 @@ async function switchModelAndSend(
     }
   } finally {
     backendSwitches.delete(missionId);
+    release();
   }
 }
 
@@ -5077,6 +5138,8 @@ export async function switchMissionBackend(
     );
   }
 
+  // The handover opens a turn: held from here, across the summary it may wait for.
+  const release = admitTurn(m.agent_name, missionId);
   backendSwitches.add(missionId);
   try {
 
@@ -5243,6 +5306,7 @@ export async function switchMissionBackend(
   };
   } finally {
     backendSwitches.delete(missionId);
+    release();
   }
 }
 
@@ -5455,8 +5519,24 @@ export async function steerMission(
   if (!live || !live.turnActive) return { outcome: 'no_turn' };
   // A backend switch or a relaunch owns the process: nothing to redirect yet.
   if (backendSwitches.has(missionId) || live.switching) return { outcome: 'unsupported' };
-  const cleaned = input.replace(/\n+$/, '');
-  const session = live.session;
+  // Kept while the turn is stopped and opened again: another mission of this agent
+  // taking the slot in between would leave the instruction with no turn to run in.
+  const release = reserveTurn(live.agentName, missionId);
+  try {
+    return await redirectTurn(live, input.replace(/\n+$/, ''), origin, images, presentation);
+  } finally {
+    release();
+  }
+}
+
+async function redirectTurn(
+  live: RunningAgent,
+  cleaned: string,
+  origin: UserEventOrigin | null | undefined,
+  images: ImageAttachment[] | undefined,
+  presentation: PromptPresentation | null | undefined,
+): Promise<SteerResult> {
+  const { missionId, session } = live;
 
   if (session?.speaksProtocol && session.canSteer && !images?.length) {
     if (!(await session.steer(cleaned))) return { outcome: 'no_turn' };

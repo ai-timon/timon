@@ -13,7 +13,8 @@ import {
   type TaskType,
 } from './db.js';
 import { isSelfMergePipeline } from './pipeline-modes.js';
-import { BackendExhaustedError, spawnAgent, canSpawnMission } from './agent.js';
+import { agentTurnRefusal, BackendExhaustedError, spawnAgent, canSpawnMission } from './agent.js';
+import { TurnCapacityError } from './turn-admission.js';
 import { CwdUnusableError } from './cwd-check.js';
 import { taskProjectSlug } from './task-project.js';
 import { taskWorkspaceRefusal } from './task-workspace.js';
@@ -2107,6 +2108,10 @@ export function reportLongWaits(now = Date.now()): void {
   }
 }
 
+function agentTurnHold(full: TurnCapacityError): DispatchHold {
+  return { code: 'agent_turns', reason: full.message, current: full.active, max: full.max };
+}
+
 /** The dispatch pass running, if any, and when it started. */
 let dispatchInFlight: { pass: Promise<void>; startedAt: number } | null = null;
 /** Past this, a pass is taken for stuck and no longer holds the next ones back. */
@@ -2315,6 +2320,12 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
       continue;
     }
     const effectiveAgentName = routing.agent;
+    // This agent is full, not the board: the tasks of the others still start.
+    const full = agentTurnRefusal(effectiveAgentName);
+    if (full) {
+      tick.holdSome(agentTurnHold(full), readyIds([task]));
+      continue;
+    }
     const rerouted = effectiveAgentName !== task.agent_name;
     let claimed: TaskRow | null = null;
     // The definition a root about to start is judged on, read below: a launch
@@ -2581,6 +2592,11 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
       // The mission never got the task: back to PENDING before the paths below
       // block it or leave it for the next tick.
       if (claimed) dbApi.releaseTaskClaim(claimed);
+      // The last slot went while the worktree was being prepared: the task waits, nothing failed.
+      if (err instanceof TurnCapacityError) {
+        tick.holdSome(agentTurnHold(err), readyIds([task]));
+        continue;
+      }
       // Refused before spawn: nothing failed, and no spawn would do better until
       // the backend reopens. Counted below, three refusals made a `crash` that ate
       // the task's requeue budget and ended in a block nothing lifts (TIM-0134).

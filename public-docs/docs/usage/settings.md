@@ -17,6 +17,18 @@ Every setting is always listed: nothing hides behind a "show advanced" button, a
 
 An on/off setting is a switch. A setting whose value is not its default shows the default underneath; a value you set in Settings also gets a **Default** button that restores it. On a computer, hover over a setting's name to see its key, such as `TIMON_MAX_LIVE_MISSIONS`, the name to use in the configuration file or the environment; on any device, the search finds a setting by its key.
 
+## Active turns per agent
+
+`TIMON_MAX_ACTIVE_TURNS_PER_AGENT` limits how many turns one agent runs at once, whatever starts them. The default, `0`, sets no limit. With `2`, an agent has at most two missions working at the same time; a mission at rest between two turns does not count, so its conversation stays open.
+
+When the agent has no turn left:
+
+- its Kanban tasks stay **Pending**, and the messages, returns and [keyed handoffs](missions.md#queuing-a-follow-up-under-a-key) addressed to it stay in the queue; they leave when one of its turns ends;
+- any other new turn is refused with `agent_turn_limit`, and no mission is created. In the chat, a message to an open conversation goes to the **Queued** panel: choose **Send now** once a turn is free;
+- a message or an instruction for a turn that is already running still goes through.
+
+A workflow step that starts a full agent fails with the same reason. Lowering the limit stops no running turn, and an agent CLI that resumes work by itself, or a remote session found again after a restart, can go over it. The other limits, such as `TIMON_MAX_LIVE_MISSIONS`, still apply.
+
 ## Global instructions
 
 **Settings → Instructions** opens on this tab, **Global instructions**, and holds what you want from **every** agent: the language to answer in, your commit style, how you test. It is one Markdown file, `global-instructions.md` in the Timon folder (the table in [Where Timon keeps its files](../installation/configuration.md) gives its place on your OS).
