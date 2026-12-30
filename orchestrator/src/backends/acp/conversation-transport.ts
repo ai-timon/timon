@@ -44,8 +44,16 @@ export function acpTransportOver(
   const stdout = new PassThrough();
   stdin.on('data', (chunk: Buffer) => conversation.write(chunk));
   const unlisten = conversation.onData((chunk) => { stdout.write(chunk); });
+  let outputEnded = false;
+  const endOutput = (): void => {
+    if (outputEnded) return;
+    outputEnded = true;
+    unlisten();
+    stdout.end();
+  };
   // The process is gone: its stdout ends, which is how the transport learns it.
-  void conversation.exited.then(() => { unlisten(); stdout.end(); });
+  // A rejected `exited` means the same here: nothing more will be read.
+  void conversation.exited.then(endOutput, endOutput);
   const transport = new AcpTransport({
     io: { stdin, stdout },
     ...(options.requestTimeoutMs !== undefined ? { requestTimeoutMs: options.requestTimeoutMs } : {}),
@@ -57,9 +65,13 @@ export function acpTransportOver(
     stderr: () => conversation.stderr(),
     stop() {
       stopped ??= (async () => {
-        await transport.stop();
-        unlisten();
-        await conversation.stop();
+        try {
+          await transport.stop();
+        } finally {
+          // Whatever the protocol did, the daemon's process must not outlive us.
+          endOutput();
+          await conversation.stop();
+        }
       })();
       return stopped;
     },
