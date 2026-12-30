@@ -127,6 +127,9 @@ async function mount(t: TestContext, store: { row: unknown }) {
     };
     register({ slot: 'cockpit.widget', pluginId: 'fixture', key, widget: { title: key } }, Body);
   }
+  const { SandboxedDocument } = await import('../components/chat/ui-document-block');
+  register({ slot: 'cockpit.widget', pluginId: 'fixture', key: 'page', widget: { title: 'page' } }, () => (
+    React.createElement(SandboxedDocument, { id: 'page', title: 'page', src: '/api/ui/blank-widgets/page/document?v=1' })));
 
   const seen = { host: null as unknown as ReturnType<typeof useWidgetHost> };
   function Probe() { seen.host = useWidgetHost(); return null; }
@@ -283,6 +286,33 @@ test('the whole card moves, leaves and comes back with what it holds', async (t)
   assert.equal(Array.from(document.querySelectorAll('[role="dialog"] li')).filter((li) => li.textContent?.startsWith('Column')).length, 1, 'one "Column" to pick, not four');
   await w.act(() => w.seen.host.onRestore(COLUMN, 'droite'));
   await w.until(() => inside(1, NOTES) !== null, 'the card back, with its widgets');
+});
+
+test('a page an agent wrote stays shown when its card moves, and when its column is turned away and back', async (t) => {
+  const PAGE = 'plugin:fixture:page';
+  const w = await mount(t, { row: [at(COLUMN, 'droite', 0, { columns: [{ id: '1' }, { id: '2' }], column: '1' }), at(PAGE, zone(1))] });
+  // A browser loads a frame each time its node is put somewhere; jsdom leaves the `load` to us.
+  const windows = new WeakMap<HTMLIFrameElement, unknown>();
+  const shows = async (what: string) => {
+    await w.until(() => inside(1, PAGE)?.querySelector('iframe') != null, what);
+    const frame = inside(1, PAGE)!.querySelector('iframe')!;
+    if (windows.get(frame) !== frame.contentWindow) {
+      windows.set(frame, frame.contentWindow);
+      await w.act(() => { frame.dispatchEvent(new Event('load')); });
+    }
+    assert.ok(inside(1, PAGE)!.querySelector('iframe'), what);
+    assert.doesNotMatch(document.body.textContent ?? '', /left its page/, what);
+  };
+  await shows('the page');
+  for (const side of ['gauche', 'droite']) {
+    await w.act(() => w.seen.host.onRestore(COLUMN, side));
+    await w.until(() => document.querySelector(`[data-widget-zone="${side}"] > [data-widget-id="${COLUMN}"]`) !== null, side);
+    await shows(`the card moved to ${side}`);
+  }
+  await w.act(() => { w.dashes()[1]!.click(); });
+  await w.until(() => w.shown() === 2 && inside(1, PAGE) === null, 'the other column');
+  await w.act(() => { w.dashes()[0]!.click(); });
+  await shows('its column again');
 });
 
 test('its menu adds, names and removes a column', async (t) => {
