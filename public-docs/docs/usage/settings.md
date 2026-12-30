@@ -366,15 +366,18 @@ The arrow opens the menu, and a right click anywhere on the header opens it unde
 
 ### Several columns in one widget
 
-The **Column** widget holds columns of widgets, one shown at a time. Add it from the widget window like any other, on any page: it goes in a side column, in the cockpit's grid or in a popup, and moves with everything in it.
+The **Column** widget holds columns of widgets, one shown at a time. Add it from the widget window like any other, on any page: it goes in the cockpit's grid, in the sidebar, beside a page or in a popup, and moves with everything in it. The side columns of a chat are Columns already: see [The chat's side columns](missions.md#the-chats-side-columns).
 
 - **Fill it**: drag widgets into it, from the window or from the page. They stack one under the other at the full width of the column; drag them to change their order, or drop one on the middle of another to make tabs of the two.
-- **Switch columns**: click a dash at the top. With the keyboard, focus the dashes, then use the left and right arrow keys.
-- **Add a column**: the **+** beside the dashes, up to eight.
+- **Switch columns**: click a dash above the widget. With the keyboard, focus the dashes, then use the left and right arrow keys. When there are more dashes than fit, they stay on one line: scroll to see the others.
+- **Show its controls**: the widget has no title and no header. Point at it, or reach it with the keyboard, and a bar slides in under the dashes with the **+** on the left, and the handle, the menu and the cross on the right. On a touch screen, tap the dash of the column in front.
+- **Add a column**: the **+** in that bar, up to eight. When the widget is one tab among others, **Add a column** is in its menu.
 - **Move a widget to another column**: drop it on that column's dash, or rest on the dash until the column opens and choose the place.
 - **Rename this column** and **Remove this column** are in the menu of the widget. A column with a name shows it in place of its dash while it is in front. The widgets of a column you remove go to the one beside it.
 
-A view holds up to four **Column** widgets, and one cannot go inside another. If you delete one, its widgets are in the widget window; put the **Column** back and it returns with those you have not placed elsewhere.
+A widget with nothing to show, such as **Docker containers** in a project without any, keeps only its title there, and the others take the room.
+
+A view holds up to four **Column** widgets, and one cannot go inside another, nor inside the side column of a chat. If you delete one, its widgets are in the widget window; put the **Column** back and it returns with those you have not placed elsewhere.
 
 ### The cockpit's grid
 
@@ -399,7 +402,7 @@ The widgets you had in the right sidebar are part of this grid on the cockpit; o
 
 On a phone, one widget shows at a time. **Swipe left** for the next one and **right** for the previous one, in the order of the tabs; after the last comes the first, so either direction leads to another widget. The dots in the top bar show where you are, and a tap on the name of the widget, on the line under that bar, opens the list of tabs. A swipe that starts on something that moves sideways itself (code, a table, a row of chips, a slider, a text field) or against the edge of the screen keeps its usual effect. Your layout does not change.
 
-The chat's side columns are resized by dragging their inner edge, and each side can get a second column from the right-click menu of its tab line; see [Column width and a second column](missions.md#column-width-and-a-second-column). They also move like the tiles of the cockpit, whole or one widget at a time: see [Move a column](missions.md#move-a-column).
+The chat's side columns are resized by dragging their inner edge, and each side can get a second column from its menu; see [Column width and a second column](missions.md#column-width-and-a-second-column). They also move like the tiles of the cockpit, whole or one widget at a time: see [Move a column](missions.md#move-a-column).
 
 The desktop app remembers its windows: each reopens at the size and position you left it, maximized or full screen if it was, and on the machine it showed; leaving either state gives back the size you had chosen before. If the screen a window was on is no longer connected, it opens inside a remaining screen, shrunk to fit if needed. See [Several windows in the desktop app](machines.md#several-windows-in-the-desktop-app). On Linux under Wayland, the compositor places the window itself: only its size is kept.
 

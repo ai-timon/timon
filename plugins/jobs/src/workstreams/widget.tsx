@@ -4,12 +4,12 @@
  * window's.
  *
  * Kept low on purpose, for a person with several workstreams on each of several
- * projects: what waits for them, each active workstream in two or three lines,
- * then the rest folded in one row. Everything else is one click away, in the
- * detail unfolded under the line (`widget-detail.tsx`).
+ * projects: what waits for them, each active workstream in one row, then the
+ * rest folded in another. Everything else is one click away, in the detail
+ * unfolded under the line (`widget-detail.tsx`).
  */
 import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleMinus, Hourglass } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleDot, CircleMinus } from 'lucide-react';
 import { ChatLink, useProjects, type ClientContext, type WidgetProps } from '@timon/system';
 import { apiErrorMessage, Button, cn, formatDate, KitSelect, Tile, useTodoOpener, useWidgetAttention } from '@timon/ui';
 import { t } from '../strings.js';
@@ -97,20 +97,6 @@ function TurnLine({ turn, onOpen }: { turn: Turn; onOpen: (id: string) => void }
   return <button type="button" className={className} onClick={() => onOpen(target.workstreamId)}>{content}</button>;
 }
 
-/** Why it is stuck, else what it waits for outside, else what comes next: cut short until the workstream is unfolded. */
-function nextStep(item: WorkstreamSummary, open: boolean): ReactNode {
-  const blocker = item.activity.blockers[0];
-  const [Icon, text] = blocker ? [CircleAlert, t('next.blocked', { reason: blocker.reason || blocker.title })]
-    : item.waitingOn ? [Hourglass, t('next.waitingOn', { what: item.waitingOn })] : [null, item.nextAction];
-  if (!text) return null;
-  return (
-    <span className={cn('flex min-w-0 items-start gap-1.5', blocker ? 'text-destructive' : 'text-muted-foreground')}>
-      {Icon && <Icon className="mt-0.5 size-3.5 shrink-0" aria-hidden />}
-      <span className={cn('min-w-0 [overflow-wrap:anywhere]', open ? 'whitespace-pre-wrap' : 'line-clamp-2')}>{text}</span>
-    </span>
-  );
-}
-
 function UnlinkedLine({ work }: { work: UnlinkedWork }) {
   const blocked = work.state === 'blocked';
   const Icon = blocked ? CircleMinus : CircleDot;
@@ -166,7 +152,7 @@ export function workstreamsWidget(ctx: ClientContext) {
     const foldable = (item: WorkstreamSummary) => ({
       open: openId === item.id,
       onToggle: () => setOpenId(openId === item.id ? null : item.id),
-      detail: <Detail ctx={ctx} id={item.id} revision={revision} onChanged={changed} onOpenTodo={openTodo} />,
+      detail: <Detail ctx={ctx} item={item} revision={revision} onChanged={changed} onOpenTodo={openTodo} />,
     });
     const short = (item: WorkstreamSummary, icon: ReactNode, aside: string | null) => (
       <Foldable key={item.id} {...foldable(item)}>
@@ -227,7 +213,7 @@ export function workstreamsWidget(ctx: ClientContext) {
                 <ul>
                   {sections.active.map(item => (
                     <ActiveItem key={item.id} {...foldable(item)} title={item.title} project={projectOf(item)} progress={item.progress}
-                      work={item.activity.runningWork} next={nextStep(item, openId === item.id)} />
+                      live={item.activity.runningWork.some(work => work.live)} />
                   ))}
                 </ul>
               ) : <p className="px-2 text-[13px] text-muted-foreground">{t('empty.active')}</p>}

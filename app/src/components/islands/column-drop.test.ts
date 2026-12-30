@@ -71,6 +71,13 @@ test('a tile of widgets goes back among the cards of a column', async (t) => {
   assert.equal(place(200, 460), 'replace', 'the free place is taken');
   assert.equal(place(200, 700), 'end');
   assert.equal(place(62, 180), TILES, 'on its side, it stands beside the column');
+
+  const dash = document.createElement('button');
+  dash.dataset.columnDash = `${LEFT}#3`;
+  dash.getBoundingClientRect = () => ({ left: 80, top: 50, width: 24, height: 24, x: 80, y: 50, right: 104, bottom: 74, toJSON() {} });
+  document.body.prepend(dash);
+  const spot = at(90, 60);
+  assert.deepEqual(spot?.kind === 'column' && [spot.zone, spot.place, spot.card], [`${LEFT}#3`, 'end', null], 'on the dash of another column, it goes to that one');
 });
 
 test('a column folded past the edge of its page is not found under the tile next to it', async (t) => {
@@ -102,7 +109,8 @@ test('a "Column" tile takes a tile of widgets among its cards, or on the dash of
     return node;
   };
   const card = el(el(document.body, { islandTab: 'boxt' }, 60, 80, 600, 770), { widgetColumns: COLUMN }, 60, 80, 600, 770);
-  el(card, { columnDash: OTHER }, 380, 82, 24, 24);
+  // The dashes of a tile are above its frame, out of its body.
+  el(el(el(document.body, { islandStrip: 'box' }, 60, 80, 600, 28), { widgetColumns: COLUMN }, 60, 80, 600, 28), { columnDash: OTHER }, 380, 82, 24, 24);
   el(el(card, { widgetZone: FIRST }, 60, 110, 600, 740), { widgetId: 'one' }, 60, 110, 600, 300);
 
   const layout = layoutRects(tree, BOX, 0);

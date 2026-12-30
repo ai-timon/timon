@@ -110,7 +110,9 @@ import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle 
 import { mayCloseTabs } from '@/lib/island-close';
 import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-poll';
 import { BESIDE_SETTINGS, cutoutOf, publishCutouts } from '@/lib/settings-cutout';
-import { columnOfZone } from '@/components/widget-host/column-widget';
+import { columnOfZone, isColumnWidget } from '@/components/widget-host/column-widget';
+import { ColumnAddButton, columnBarClasses, columnFocus, columnHover, useColumnBarHost, useColumnBarShown } from '@/components/widget-host/column-bar';
+import { COLUMN_STRIP_PX, holdColumnStrip } from '@/components/widget-host/column-strip';
 import { aimAtColumns, aimAtColumnWidget } from './column-drop';
 import { IslandDropLayer, IslandDropPreview, pageFrameRect, StageLayer } from './island-drop-layer';
 import { PageColumnsContext, useHeldColumns, type PageColumnsApi } from './page-columns';
@@ -123,6 +125,7 @@ import { SWIPE_AREA, useTabSwipe } from './use-tab-swipe';
 import { gridHandles, type GridStage, type IslandBoundary } from '@/lib/island-grid';
 import { snapShortened } from '@/lib/island-snap';
 import { isAddWidgetPlaceholder } from '@/components/widget-host/add-widget';
+import { isChatZone } from '@/components/widget-host/widget-defaults';
 import { useWidgetCatalog } from '@/components/widget-host/use-widget-catalog';
 import { boardWidgets, closedCards, holdsGrid, WIDGET_CARD_TYPE, widgetOfTab } from '@/components/cockpit/cockpit-bento';
 import { useCockpitBoardValue, type IslandBoard } from '@/components/cockpit/use-cockpit-board';
@@ -764,7 +767,7 @@ export function IslandWorkspaceView({
   const settingsOpen = useSyncExternalStore(subscribeSettingsOverlay, settingsOverlayOpen, () => false);
   const cutoutOwner = useRef(Symbol('island-workspace'));
   useLayoutEffect(() => {
-    const popups = settingsOpen && layout ? container.current?.querySelectorAll('[data-island-float]') : undefined;
+    const popups = settingsOpen && layout ? container.current?.querySelectorAll('[data-island-float], [data-column-popup] [data-column-strip-bar]') : undefined;
     publishCutouts(cutoutOwner.current, Array.from(popups ?? [], cutoutOf));
   });
   useLayoutEffect(() => {
@@ -838,9 +841,10 @@ export function IslandWorkspaceView({
   const headerOf = (leafId: string): number => ((routeBare && leafId === routeLeafId) || bareLeaves.has(leafId) ? 0 : HEADER_PX);
   // The page's island and the popups always show theirs.
   const mayHideHeader = (leafId: string): boolean => leafId !== routeLeafId && !floatOf(tree, leafId) && !bareLeaves.has(leafId);
-  const hidesHeader = (leaf: IslandLeaf): boolean => leaf.headerHidden === true && mayHideHeader(leaf.id);
-  /** What the header takes from the content: a hidden one is laid over it. */
-  const headerRoomOf = (leaf: IslandLeaf): number => (hidesHeader(leaf) ? HEADER_EDGE_PX : headerOf(leaf.id));
+  // A "Column" alone has a bar in place of one, popup or not (`column-bar.tsx`).
+  const hidesHeader = (leaf: IslandLeaf): boolean => leaf.headerHidden === true && mayHideHeader(leaf.id) && columnAlone(leaf) === null;
+  /** What the header takes from the content: a hidden one is laid over it, and a "Column" makes room for its bar itself. */
+  const headerRoomOf = (leaf: IslandLeaf): number => (columnAlone(leaf) !== null ? 0 : hidesHeader(leaf) ? HEADER_EDGE_PX : headerOf(leaf.id));
   // Not measured yet: no size rather than a zero one, which would read as "narrow".
   const routeWidth = !painted || !box.measured ? null : stacked ? box.width : routeRect?.width ?? null;
   const routeHeight = !painted || !box.measured ? null : stacked ? Math.max(0, box.height - (tabsInSheet ? 0 : PICKER_PX)) : routeRect ? Math.max(0, routeRect.height - (routeLeafId ? headerOf(routeLeafId) : HEADER_PX)) : null;
@@ -1350,12 +1354,28 @@ export function IslandWorkspaceView({
       }
       const popup = floatOf(tree, leaf.id);
       const hides = hidesHeader(leaf);
+      const alone = columnAlone(leaf);
+      const plate = plateOf(leaf, rect);
+      const layer = popup ? floatZ.get(leaf.id) : undefined;
+      if (plate !== rect) {
+        chassis.push(
+          <ColumnStripPlace
+            key={`${leaf.id}:strip`}
+            leaf={leaf}
+            popup={popup !== null}
+            style={{ ...rectStyle({ ...rect, height: COLUMN_STRIP_PX }), ...(layer !== undefined ? { zIndex: layer + 1 } : {}), ...shiftStyle(leaf.id) }}
+            onFocusIsland={() => focusIsland(leaf.id)}
+          />,
+        );
+      }
       // The page alone keeps no header, only the island's own fill.
       const header = !(routeBare && leaf.id === routeLeafId) && !bareLeaves.has(leaf.id) && (
         <IslandHeader
           leaf={leaf}
           types={types}
-          reveal={reveal}
+          // In the bar of a "Column", they come with the bar.
+          reveal={alone === null ? reveal : null}
+          column={alone}
           titleOf={titleOf}
           onDragTab={canDrag ? startTabDrag : undefined}
           onMoveWindow={canDrag ? windowMove.start : undefined}
@@ -1384,18 +1404,32 @@ export function IslandWorkspaceView({
           onCloseIsland={leaf.id !== routeLeafId ? () => { void requestClose(leaf.tabs.map((tab) => tab.id)); } : undefined}
           onGlassScope={(scope) => { apply((tr) => setLeafGlassScope(tr, leaf.id, scope)); }}
           headerHidden={hides}
-          onHideHeader={mayHideHeader(leaf.id) ? (hidden) => { hideHeader(leaf.id, hidden); } : undefined}
+          onHideHeader={mayHideHeader(leaf.id) && alone === null ? (hidden) => { hideHeader(leaf.id, hidden); } : undefined}
           onLook={(tabId, patch) => { apply((tr) => setTabLook(tr, tabId, patch)); }}
           routeAgent={routeAgent}
         />
       );
-      if (hides && header) {
+      if (alone !== null && header) {
+        hiddenHeaders.push(
+          <ColumnBar
+            key={leaf.id}
+            widget={alone}
+            islandId={leaf.id}
+            rect={plate}
+            // Over the popup's content, as its frame is.
+            style={{ ...(layer !== undefined ? { zIndex: layer + 2 } : {}), ...shiftStyle(leaf.id) }}
+            onFocusIsland={() => focusIsland(leaf.id)}
+          >
+            {header}
+          </ColumnBar>,
+        );
+      } else if (hides && header) {
         hiddenHeaders.push(
           <HiddenIslandHeader
             key={leaf.id}
             islandId={leaf.id}
             tab={leaf.tabs.find((tab) => tab.id === leaf.active) ?? leaf.tabs[0]}
-            rect={rect}
+            rect={plate}
             reveal={reveal}
             // A gesture under way aims at title bars.
             wanted={drag !== null || moved !== null || moving !== null}
@@ -1412,20 +1446,19 @@ export function IslandWorkspaceView({
           popup={popup ? (popup.pinned ? 'pinned' : 'view') : undefined}
           // A board's popup stands out by its shadow alone until asked for a border.
           bordered={!board}
-          style={{ ...rectStyle(rect), ...CONFINED_VARS, ...(popup ? { zIndex: floatZ.get(leaf.id) } : {}), ...shiftStyle(leaf.id) }}
+          style={{ ...rectStyle(plate), ...CONFINED_VARS, ...(popup ? { zIndex: layer } : {}), ...shiftStyle(leaf.id) }}
           onFocusIsland={() => focusIsland(leaf.id)}
         >
-          {!hides && header}
+          {!hides && alone === null && header}
         </IslandPlate>,
       );
       if (popup && canDrop) {
-        const above = floatZ.get(leaf.id);
         chassis.push(
           <FloatResizeFrame
             key={`${leaf.id}:resize`}
             rect={popup.rect}
-            at={rect}
-            zIndex={above !== undefined ? above + 2 : undefined}
+            at={plate}
+            zIndex={layer !== undefined ? layer + 2 : undefined}
             shift={shiftStyle(leaf.id)}
             box={box}
             onResize={(next, persist) => { apply((tr) => floatLeaf(tr, leaf.id, next), persist); }}
@@ -1461,6 +1494,10 @@ export function IslandWorkspaceView({
         {picker}
       </div>
     ));
+    // One frame, tabs and content: the dashes are over the whole of it.
+    if (columnKeyOf(stackedTab ?? undefined) !== null) {
+      chassis.unshift(<ColumnStripPlace key="stack:strip" leaf={focusLeafOf} popup={false} />);
+    }
   }
 
   // ------------------------------------------------------------- contents
@@ -1490,7 +1527,8 @@ export function IslandWorkspaceView({
         // Under the picker, in the flow (see the picker's chassis).
         wrapperClass = cn('timon-island relative flex min-h-0 flex-1 flex-col overflow-hidden', !tabsInSheet && 'rounded-t-none');
       } else {
-        const rect = layout?.islands[leaf.id];
+        const whole = layout?.islands[leaf.id];
+        const rect = whole && plateOf(leaf, whole);
         wrapperClass = 'absolute flex flex-col overflow-hidden';
         style = rect ? {
           left: rect.x,
@@ -1514,7 +1552,7 @@ export function IslandWorkspaceView({
           borderBottomLeftRadius: 'var(--timon-island-radius)',
           borderBottomRightRadius: 'var(--timon-island-radius)',
           // Without a header above it, the content holds the island's top corners too.
-          ...(bareLeaves.has(leaf.id) ? { borderTopLeftRadius: 'var(--timon-island-radius)', borderTopRightRadius: 'var(--timon-island-radius)' } : {}),
+          ...(bareLeaves.has(leaf.id) || columnAlone(leaf) !== null ? { borderTopLeftRadius: 'var(--timon-island-radius)', borderTopRightRadius: 'var(--timon-island-radius)' } : {}),
         };
       }
       contents.push(
@@ -1742,8 +1780,8 @@ export function IslandWorkspaceView({
 /** The island an element of the workspace belongs to: its chassis (header), or the body of one of its tabs. */
 function islandOfElement(tree: IslandTree, el: Element | null, root: HTMLElement | null): string | null {
   if (!el || !root?.contains(el)) return null;
-  const chassis = el.closest('[data-island], [data-island-header]');
-  if (chassis) return chassis.getAttribute('data-island') ?? chassis.getAttribute('data-island-header');
+  const chassis = el.closest('[data-island], [data-island-header], [data-island-strip]');
+  if (chassis) return chassis.getAttribute('data-island') ?? chassis.getAttribute('data-island-header') ?? chassis.getAttribute('data-island-strip');
   const tabId = el.closest('[data-island-tab]')?.getAttribute('data-island-tab');
   if (!tabId) return null;
   if (tabId === HOST_ROUTE) {
@@ -1903,9 +1941,76 @@ function IslandPlate({ leaf, popup, bordered, style, onFocusIsland, children }: 
   );
 }
 
+/** What a tab says of itself goes by its widget, or by the zone of the side column it shows. */
+const aboutKeyOf = (tab: IslandTab): string | null => widgetOfTab(tab) ?? columnOf(tab);
+
+/** The "Column" a tab shows: the widget, or a side column of a chat, moved out of it. */
+const columnKeyOf = (tab: IslandTab | undefined): string | null => {
+  const key = tab ? aboutKeyOf(tab) : null;
+  return key !== null && (isColumnWidget(key) || isChatZone(key)) ? key : null;
+};
+
+/** The "Column" that is all a tile shows: it has a bar of commands, and no header. */
+const columnAlone = (leaf: IslandLeaf): string | null => (leaf.tabs.length === 1 ? columnKeyOf(leaf.tabs[0]) : null);
+
+/** The place of the bar of a "Column", at the top of its tile, over the room its content makes for it. */
+function ColumnBar({ widget, islandId, rect, style, onFocusIsland, children }: {
+  widget: string;
+  islandId: string;
+  rect: Rect;
+  style: CSSProperties;
+  onFocusIsland: () => void;
+  children: ReactNode;
+}): ReactElement {
+  const shown = useColumnBarShown(widget);
+  return (
+    <div
+      data-island-header={islandId}
+      data-column-bar={widget}
+      {...(style.zIndex !== undefined ? BESIDE_SETTINGS : {})}
+      {...columnHover(widget)}
+      {...columnFocus(widget)}
+      className={cn('absolute z-[5]', columnBarClasses(shown))}
+      style={{ ...rectStyle(rect), ...CONFINED_VARS, height: HEADER_PX, ...style }}
+      onPointerDownCapture={onFocusIsland}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** The frame of a tile: lower than its place when it holds a "Column", whose dashes are above it, whatever tab is in front. */
+const plateOf = (leaf: IslandLeaf, rect: Rect): Rect => (leaf.tabs.some((tab) => columnKeyOf(tab) !== null)
+  ? { ...rect, y: rect.y + COLUMN_STRIP_PX, height: Math.max(0, rect.height - COLUMN_STRIP_PX) }
+  : rect);
+
+/** Where a tile's "Column" draws its dashes (`column-strip.ts`). Placed by `style`; without it, in the flow. */
+function ColumnStripPlace({ leaf, popup, style, onFocusIsland }: {
+  leaf: IslandLeaf;
+  popup: boolean;
+  style?: CSSProperties;
+  onFocusIsland?: () => void;
+}): ReactElement {
+  const place = useRef<HTMLDivElement>(null);
+  const shown = columnKeyOf(leaf.tabs.find((tab) => tab.id === leaf.active));
+  useLayoutEffect(() => (place.current && shown !== null ? holdColumnStrip(shown, place.current) : undefined), [shown]);
+  return (
+    <div
+      ref={place}
+      data-island-strip={leaf.id}
+      data-column-popup={popup || undefined}
+      {...(popup ? BESIDE_SETTINGS : {})}
+      data-glass-scope={leaf.glassScope}
+      className={cn('group/strip', style ? 'pointer-events-none absolute' : 'shrink-0')}
+      style={{ height: COLUMN_STRIP_PX, ...style }}
+      onClickCapture={onFocusIsland}
+    />
+  );
+}
+
 /** The mark of a widget that has a problem to tell (`useWidgetAbout`), on its tab or its title. */
 function TabProblem({ tab, onOpen, className }: { tab: IslandTab; onOpen?: () => void; className?: string }): ReactElement {
-  return <TileProblemMark about={useIslandAbout(widgetOfTab(tab))} onOpen={onOpen} className={className} />;
+  return <TileProblemMark about={useIslandAbout(aboutKeyOf(tab))} onOpen={onOpen} className={className} />;
 }
 
 /**
@@ -1984,7 +2089,10 @@ function IslandHeader({
   onHideHeader,
   onLook,
   routeAgent,
+  column,
 }: {
+  /** The "Column" this is the bar of: its "+" in place of a title. */
+  column: string | null;
   leaf: IslandLeaf;
   types: ReadonlyMap<string, IslandContentType>;
   /** The controls at its right end hide at rest; `null`, or on a popup: they always show. */
@@ -2042,7 +2150,8 @@ function IslandHeader({
     return () => { reveal.keep(null); };
   }, [reveal, headerHidden, menuOpen, leaf.id]);
   const revealed = useIslandRevealed(reveal, leaf.id);
-  const menuTab = leaf.tabs.find((tab) => tab.id === menuTabId) ?? active;
+  useColumnBarHost(column, menuOpen);
+  const menuTab =leaf.tabs.find((tab) => tab.id === menuTabId) ?? active;
   const openMenuFor = onMove ? (tabId: TabId) => { setMenuTabId(tabId); menu.openFromButton(); } : undefined;
   const canMoveTab = !single || canMoveIsland;
   const onMoveKey = onMove ? (tabId: TabId, what: 'tab' | 'island') => {
@@ -2070,7 +2179,7 @@ function IslandHeader({
   const menuLook = shownLook(looks.own(menuTab), floating === true);
   // A widget lent by a zone goes back to it when closed: taking it out for good is another entry.
   const menuCard = lentCardOf(menuTab);
-  const menuAbout = useIslandAbout(widgetOfTab(menuTab));
+  const menuAbout = useIslandAbout(aboutKeyOf(menuTab));
   const menuItems = onMove ? (
     <TileMenuItems
       title={titleOf(menuTab)}
@@ -2086,7 +2195,7 @@ function IslandHeader({
       appearance={onLook ? {
         borderless: menuLook.borderless,
         transparent: menuLook.transparent,
-        ...(single ? { untitled: menuLook.untitled } : {}),
+        ...(single && column === null ? { untitled: menuLook.untitled } : {}),
         onChange: (patch) => { if (!looks.writeCard(menuTab, patch)) onLook(menuTab.id, patch); },
       } : undefined}
       onClose={menuIsRoute ? undefined : () => onClose(menuTab.id)}
@@ -2151,8 +2260,8 @@ function IslandHeader({
             if (move && onMoveKey) { e.preventDefault(); onMoveKey(active.id, move); }
           } : undefined}
         >
-          <TabGlyph tab={active} types={types} routeAgent={routeAgent} />
-          <TileTitle hidden={shownLook(looks.own(active), floating === true).untitled}>{titleOf(active)}</TileTitle>
+          {column !== null ? <ColumnAddButton actions={menuAbout?.actions} /> : <TabGlyph tab={active} types={types} routeAgent={routeAgent} />}
+          <TileTitle hidden={column !== null || shownLook(looks.own(active), floating === true).untitled}>{titleOf(active)}</TileTitle>
           <TabProblem tab={active} onOpen={menuItems && menu.openFromButton} />
           {active.content.type !== HOST_ROUTE && !onCloseIsland && (
             <CloseTabButton title={titleOf(active)} onClick={() => onClose(active.id)} />
@@ -2441,7 +2550,7 @@ function StackPicker({
   const [dragged, setDragged] = useState<TabId | null>(null);
   const [over, setOver] = useState<TabId | null>(null);
   const menuTab = tabs.find((tab) => tab.id === menuTabId) ?? null;
-  const menuAbout = useIslandAbout(menuTab && widgetOfTab(menuTab));
+  const menuAbout = useIslandAbout(menuTab && aboutKeyOf(menuTab));
   const step = (tab: IslandTab, delta: -1 | 1): (() => void) | undefined => {
     const neighbour = tabs[tabs.findIndex((x) => x.id === tab.id) + delta];
     return neighbour && islandOf(neighbour.id) === islandOf(tab.id) ? () => onReorder(tab.id, neighbour.id, delta > 0) : undefined;

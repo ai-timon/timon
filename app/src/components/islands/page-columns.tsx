@@ -26,6 +26,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from 'react';
+import { columnHover } from '@/components/widget-host/column-bar';
 import { useOptionalWidgetHost, useWidgetHost } from '@/components/widget-host/widget-host';
 import { t } from '@/lib/i18n';
 import { allLeaves, newIslandId, type IslandId, type IslandParams, type IslandTree, type TabId } from '@/lib/island-tree';
@@ -193,7 +194,8 @@ export function PageColumnIsland(): ReactElement {
     return () => clearTimeout(timer);
   }, []);
   return (
-    <div className="relative flex h-full min-h-0 flex-col">
+    // Without its page, a "Column" still brings the bar that closes it (`column-bar.tsx`).
+    <div className="relative flex h-full min-h-0 flex-col" {...(columns?.held ? {} : columnHover(zone))}>
       {waited && !columns?.held && (
         <p className="m-auto max-w-72 p-6 text-center text-sm text-muted-foreground">{t('islands.pageColumn.absent')}</p>
       )}

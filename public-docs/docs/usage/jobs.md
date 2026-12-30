@@ -21,7 +21,7 @@ from top to bottom:
 | Section | What it lists |
 | --- | --- |
 | **Your turn** | Deliveries to confirm, questions, decisions and approvals waiting for you. With none, the card says **No decision to make**. Four show first; the button below them shows the others. |
-| **In progress** | Each active workstream: a ring with its progress and its validated milestones (1/6), what blocks it, what it waits for or the next step, and its active missions. |
+| **In progress** | One row for each active workstream: a ring with its progress, its title, its project and its validated milestones (1/6 milestones). Three dots move while one of its missions runs, as in the **Tasks** card. |
 | **Up next** | Workstreams not started yet. |
 | **Blocked outside workstreams** | Recent work that is blocked and that no workstream has. |
 | **In progress outside workstreams** | Recent work under way or queued that no workstream has. |
@@ -30,20 +30,26 @@ from top to bottom:
 The last four are folded in one row, each with its count: select one to open
 its list.
 
-Select a workstream to unfold it: the next step in full, what finished means,
-its milestones with their proof, the linked work and the conversation of its agent. Select an item
-of **Your turn** to open the conversation where the answer is expected. The
-menu at the top keeps one project.
+Select a workstream anywhere on its row to unfold it. From top to bottom, you
+find:
 
-The block with the number of active missions unfolds into their titles. Select
-one to open it. Three dots move beside a mission that really runs, as in the
-**Tasks** card. A still grey dot means that it rests between two turns or waits
-for an answer. Nothing moves if your system asks for reduced motion.
+1. what blocks it, what it waits for or the next step;
+2. its active missions: select one to open its chat. A still grey dot instead
+   of the moving ones means that the mission rests between two turns or waits
+   for an answer;
+3. what finished means;
+4. its milestones: point at the mark of a validated one to read its proof;
+5. the linked work;
+6. the delivery to confirm, if there is one, and the conversation of its agent.
+
+Select an item of **Your turn** to open the conversation where the answer is
+expected. The menu at the top keeps one project. Nothing moves if your system
+asks for reduced motion.
 
 Progress counts the milestones that were validated, by weight. A milestone
-whose linked work is over says so, but it only counts once it is validated with
-a proof. Work linked to a workstream without a milestone does not change its
-progress.
+whose linked work is over has a dot in its mark, but it only counts once it is
+validated with a proof. Work linked to a workstream without a milestone does
+not change its progress.
 
 An agent proposes a delivery and you confirm it, or answer **Not yet**. You can
 also just ask your agent to close a workstream: see

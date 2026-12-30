@@ -37,7 +37,6 @@
     "none": "Nessun traguardo"
   },
   "missions": {
-    "active": "{count, plural, one {# missione attiva} other {# missioni attive}}",
     "waiting": "In attesa"
   },
   "milestone": {

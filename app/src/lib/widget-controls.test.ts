@@ -145,7 +145,7 @@ test('a card left alone in its column fills it, whatever share it kept from its 
   try {
     const card = document.querySelector<HTMLElement>('[data-widget-id="plugin:fixture:card"]')!;
     assert.equal(card.dataset.heightMode, 'fill');
-    assert.match(card.getAttribute('style') ?? '', /flex: 1 0 0px/, 'the whole column, not half of it');
+    assert.match(card.getAttribute('style') ?? '', /flex: 100 0 0px/, 'the whole column, not half of it');
   } finally {
     await cleanup();
   }
@@ -162,8 +162,8 @@ test('two cards whose shares no longer make 100 % still fill their column, with 
     const grow = (id: string) => Number(zone.querySelector<HTMLElement>(`[data-widget-id="${id}"]`)!.style.flexGrow);
     const card = grow('plugin:fixture:card');
     const bell = grow('plugin:fixture:bell');
-    assert.ok(Math.abs(card + bell - 1) < 1e-9, `the shares sum to the whole column (${card} + ${bell})`);
-    assert.ok(Math.abs(card - 2 / 3) < 1e-9, 'and keep their ratio');
+    assert.ok(Math.abs(card + bell - 100) < 1e-6, `the shares sum to the whole column (${card} + ${bell})`);
+    assert.ok(Math.abs(card - 200 / 3) < 1e-6, 'and keep their ratio');
     assert.equal(zone.querySelectorAll('[data-widget-edge]').length, 1, 'the edge between them is mounted');
   } finally {
     await cleanup();

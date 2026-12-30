@@ -57,7 +57,10 @@ export function aimAtColumnWidget(
   const body = document.querySelector(`[data-island-tab="${ofPage ? HOST_ROUTE : tab.id}"]`) ?? (ofPage ? document : null);
   const spot = (zone: string, place: ColumnSpot['place'], card: string | null, rect: Rect): IslandDropTarget => (
     { kind: 'column', zone, place, card, title: card ? titleOf(card) : '', rect });
-  for (const el of Array.from(body?.querySelectorAll<HTMLElement>('[data-widget-columns] :is([data-column-dash], [data-widget-zone])') ?? [])) {
+  // The dashes of a tile are above its frame, out of its body.
+  const strip = document.querySelector(`[data-island-strip="${under.id}"]`);
+  const places = [strip, body].flatMap((el) => Array.from(el?.querySelectorAll<HTMLElement>('[data-widget-columns] :is([data-column-dash], [data-widget-zone])') ?? []));
+  for (const el of places) {
     const rect = stageRect(el, stage);
     if (rect.width <= 0 || rect.height <= 0 || !holds(rect, x, y)) continue;
     const zone = el.dataset.columnDash ?? el.dataset.widgetZone!;
@@ -98,16 +101,17 @@ export function aimAtColumns(
   // A column folded away waits past the edge of its page, under the tile next to it: only what its own tile shows counts.
   const under = collectLeaves(tree.root).find((leaf) => layout.islands[leaf.id] && holds(layout.islands[leaf.id]!, x, y));
   const onPage = under !== undefined && under.id === pageLeaf(tree, page.tabId)?.id;
-  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-widget-zone]'))) {
-    const zone = el.dataset.widgetZone!;
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-column-dash], [data-widget-zone]'))) {
+    const zone = el.dataset.columnDash ?? el.dataset.widgetZone!;
     const column = zone.split('#')[0]!;
     const side: PageSide | undefined = page.sides[column];
     const rect = stageRect(el, stage);
     if (!side || !(onPage || under?.tabs.some((tab) => columnOf(tab) === column))) continue;
     if (rect.width <= 0 || rect.height <= 0 || !holds(rect, x, y)) continue;
-    if (x < rect.x + COLUMN_SIDE_PX || x > rect.x + rect.width - COLUMN_SIDE_PX) break;
     const spot = (place: ColumnSpot['place'], card: string | null, at: Rect): IslandDropTarget => (
       { kind: 'column', zone, side, place, card, title: card ? titleOf(card) : '', rect: at });
+    if (el.dataset.columnDash) return spot('end', null, rect);
+    if (x < rect.x + COLUMN_SIDE_PX || x > rect.x + rect.width - COLUMN_SIDE_PX) break;
     const card = cardUnder(el, stage, x, y);
     if (!card) return spot('end', null, rect);
     const at = stageRect(card, stage);
