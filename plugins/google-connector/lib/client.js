@@ -11,8 +11,8 @@ var styles_default = ":where([data-timon-in-google-connector]) .sr-only, :where(
 
 // src/client.tsx
 var PLUGIN = "google-connector";
-var Row = lazy(() => import("/api/ui/plugin-bundles/google-connector/client-connector-row-OI7VWCVF.js").then((m) => ({ default: m.GoogleConnectorRow })));
-var Page = lazy(() => import("/api/ui/plugin-bundles/google-connector/client-google-page-RXFL7E27.js").then((m) => ({ default: m.GoogleConnectorPage })));
+var Row = lazy(() => import("/api/ui/plugin-bundles/google-connector/client-connector-row-JDYL6M53.js").then((m) => ({ default: m.GoogleConnectorRow })));
+var Page = lazy(() => import("/api/ui/plugin-bundles/google-connector/client-google-page-ELBWIM2Y.js").then((m) => ({ default: m.GoogleConnectorPage })));
 var RowWhenRead = () => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Row, null));
 var PageWhenRead = () => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Page, null));
 function apply(ctx) {
@@ -23,3 +23,23 @@ function apply(ctx) {
 export {
   apply
 };
+/*! Licences of the bundled libraries
+
+lucide-react
+
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+*/

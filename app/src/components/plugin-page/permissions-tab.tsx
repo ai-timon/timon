@@ -7,7 +7,7 @@
  * withdraws it.
  */
 import type { ReactElement } from 'react';
-import { ShieldAlert, ShieldCheck } from 'lucide-react';
+import { permissionPicto } from '@/components/plugin-permissions/permission-picto';
 import { PluginRightsSection } from '@/components/plugin-permissions/rights-section';
 import { formatList } from '@/lib/intl';
 import { t } from '@/lib/i18n';
@@ -29,7 +29,7 @@ export function PermissionRows({ permissions, sensitive, hosts }: {
   return (
     <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid="page-permission-rows">
       {plainPermissionLines(permissions, sensitive).map((line) => {
-        const Icon = line.sensitive ? ShieldAlert : ShieldCheck;
+        const Icon = permissionPicto(line);
         return (
           <li
             key={line.permissions.join(' ')}

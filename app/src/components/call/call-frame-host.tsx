@@ -16,6 +16,7 @@ import {
 } from '@/lib/voice/frame-position';
 import { callConsentAsk, callFrame, hangUpCall, hearCall, mountCallStage, subscribeCall, type CallFrame } from '@/lib/voice/lease';
 import { isConversationShown, subscribeShownConversations } from '@/lib/voice/shown';
+import { forgetHeldLoad, keepCallInPage } from '@/lib/voice/stay';
 import { cn } from '@/lib/utils';
 import { CallGuard } from './call-guard';
 import { CallGuardSphere } from './call-guard-sphere';
@@ -269,6 +270,21 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
 
 const nothing = () => null;
 
+/** A page only a reload can show: the person chooses between it and the call. */
+let askingReload = false;
+async function askReload(href: string): Promise<void> {
+  if (askingReload) return;
+  askingReload = true;
+  const yes = await confirmAction({
+    title: t('call.reload.title'), description: t('call.reload.body'), confirmLabel: t('call.reload.confirm'), cancelLabel: t('call.reload.cancel'), destructive: true,
+  });
+  askingReload = false;
+  if (!yes) { forgetHeldLoad(); return; }
+  // First: nothing holds the load back once the call is over.
+  hangUpCall();
+  window.location.assign(href);
+}
+
 /**
  * The call's place in the app: mounted once by the root layout, outside every
  * page, so that going from one to another moves nothing. Paints nothing
@@ -282,6 +298,8 @@ export function CallFrameHost(): ReactElement | null {
       title: t('call.replace.title'), description: t('call.replace.body'), confirmLabel: t('call.replace.confirm'), destructive: true,
     }),
   }), []);
+  const live = frame?.live === true;
+  useEffect(() => (live ? keepCallInPage((href) => { void askReload(href); }) : undefined), [live]);
   return (
     <>
       {ask && <VoiceConsentCard ask={ask} />}

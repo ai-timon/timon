@@ -109,8 +109,10 @@ export type PluginPreview = {
   engineError?: string | null;
   /** `linked`: this package runs from a folder of its developer, outside the plugins folder. Absent from older daemons. */
   installed: { version: string; linked?: boolean } | null;
-  /** npm name of the package gone from this id, whose grants go when this one lands. Absent from older daemons. */
+  /** npm name of the package this one takes the id from, whose grants go when it lands. Absent from older daemons. */
   replaces?: string | null;
+  /** `replaces` is still installed: confirming uninstalls it. */
+  replacesInstalled?: boolean;
   /** This signed package updates an unsigned copy of itself: data, settings and grants kept. Absent from older daemons. */
   updatesUnsigned?: boolean;
   /**
@@ -360,7 +362,7 @@ export function installErrorMessage(status: number, body: unknown): string {
   if (CATALOG_ERRORS.includes(code)) return t(`pluginsPage.catalog.errors.${code}`);
   const known = ['too-large', 'too-many-entries', 'not-gzip', 'not-archive', 'not-zip', 'zip64', 'encrypted', 'multi-volume', 'compression', 'unsafe-path', 'link', 'layout', 'corrupt', 'not-a-plugin',
     'invalid-path', 'forbidden-path', 'unreadable', 'not-found', 'expired', 'tampered', 'manifest', 'npm-missing', 'install-failed', 'name-taken', 'already-installed',
-    'mismatch', 'refused', 'not-provider', 'not-grantable', 'conflict', 'unreviewed-acknowledgement-required'];
+    'mismatch', 'refused', 'not-provider', 'not-grantable', 'conflict', 'unreviewed-acknowledgement-required', 'id-taken', 'replacement-unsigned'];
   if (known.includes(code)) return t(`pluginsPage.install.errors.${code}`);
   return message || t('pluginsPage.install.errors.generic', { status });
 }
@@ -434,19 +436,21 @@ export function stagedCatalogChildren(preview: PluginPreview): Array<{ id: strin
 }
 
 /**
- * What no person reviewed in this install: whether the plugin or a child its
- * bundle brings from the catalog is `community`, and the sensitive permissions
- * those ask for, each once. The daemon refuses the latter without
- * `acknowledgeUnreviewed`; `official` and `verified` never count.
+ * What no person reviewed in this install or update: whether the plugin or a
+ * child its bundle brings from the catalog is `community`, and the sensitive
+ * permissions those ask for, each once. The daemon refuses the latter without
+ * `acknowledgeUnreviewed`; `official` and `verified` never count. An update
+ * carries no `catalog`: its trust level is in `standing`.
  */
 export function unreviewedCatalogRisk(preview: PluginPreview): { unreviewed: boolean; rootUnreviewed: boolean; sensitive: string[] } {
+  const root = preview.catalog ?? preview.standing;
   const facts = [
-    ...(preview.catalog ? [preview.catalog] : []),
+    ...(root ? [root] : []),
     ...stagedCatalogChildren(preview).map((child) => child.catalog),
   ].filter((catalog) => catalog.trust === 'community');
   return {
     unreviewed: facts.length > 0,
-    rootUnreviewed: preview.catalog?.trust === 'community',
+    rootUnreviewed: root?.trust === 'community',
     sensitive: [...new Set(facts.flatMap((catalog) => catalog.sensitive))],
   };
 }
@@ -460,6 +464,7 @@ export function unreviewedCatalogRisk(preview: PluginPreview): { unreviewed: boo
  * `approveSpawn`: the "Start missions" box was ticked; sent only then.
  * `acknowledgeUnreviewed`: the person ticked the box accepting the sensitive
  * permissions of a plugin no person reviewed (`unreviewedCatalogRisk`).
+ * `replacePackage`: the installed package the sheet said this one replaces (`installedPackageReplaced`).
  */
 export function confirmInstall(
   token: string,
@@ -469,10 +474,12 @@ export function confirmInstall(
   vaultChildren?: ChildVaultConsent[],
   approveSpawn?: boolean,
   acknowledgeUnreviewed = false,
+  replacePackage?: string,
 ): Promise<InstallOutcome> {
   return request('POST', '/confirm', {
     token,
     confirm: true,
+    ...(replacePackage ? { replacePackage } : {}),
     ...(acknowledgeUnreviewed ? { acknowledgeUnreviewed: true } : {}),
     ...(authorizeExec ? { authorizeExec } : {}),
     ...(vault ? { vault } : {}),
@@ -569,14 +576,19 @@ export function signatureSummary(signature: InstallSignature, unsignedLoads?: bo
   return { tone: 'warn', text: t((unsignedLoads ?? signature.loads) ? 'pluginsPage.install.unsignedLoads' : 'pluginsPage.install.unsignedBlocked') };
 }
 
+/** The installed package this install uninstalls to take its id; `undefined` without one. */
+export function installedPackageReplaced(preview: PluginPreview): string | undefined {
+  return preview.replacesInstalled ? preview.replaces ?? undefined : undefined;
+}
+
 /**
  * What becomes of the copy this install takes the place of; `null` without one.
  * A picked folder is linked in its turn, so only an archive leaves a linked folder.
  */
 export function replacedCopyText(preview: PluginPreview): string | null {
   const { installed, updatesUnsigned } = preview;
-  // The refusal says it: nothing is replaced.
-  if (preview.blocked === 'already-installed') return null;
+  // The refusal says it: nothing is replaced. Another package under the id has its own, fuller line.
+  if (preview.blocked === 'already-installed' || preview.replacesInstalled) return null;
   if (!installed) return updatesUnsigned ? t('pluginsPage.install.replaced.signedAfterUnsigned') : null;
   const { version } = installed;
   if (installed.linked && preview.format === 'archive') {
@@ -618,6 +630,7 @@ function isNewer(next: string, current: string): boolean {
 
 /** The word of the one main action, from what is installed here: going back to an older version is neither an update nor the same again. */
 export function installActionLabel(preview: PluginPreview): string {
+  if (preview.replacesInstalled) return t('pluginsPage.install.replaceInstalled');
   if (!preview.installed) return t('pluginsPage.install.confirm');
   if (preview.installed.version === preview.version) return t('pluginsPage.install.sameAgain');
   return t(isNewer(preview.version, preview.installed.version) ? 'pluginsPage.install.update' : 'pluginsPage.install.reinstall');

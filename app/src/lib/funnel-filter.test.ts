@@ -24,6 +24,19 @@ test('a Funnel request reaches the connector paths and nothing else', () => {
   }
 });
 
+test('the favicon is the one static file open, to read only', async () => {
+  for (const method of ['GET', 'HEAD', undefined]) {
+    assert.equal(funnelRefuses(method, '/favicon.ico', FUNNEL), false, String(method));
+  }
+  for (const method of ['POST', 'PUT', 'DELETE']) assert.equal(funnelRefuses(method, '/favicon.ico', FUNNEL), true, method);
+  for (const url of ['/favicon.ico/x', '/x/favicon.ico', '/FAVICON.ICO', '/favicon.png', '/icon-192.png']) {
+    assert.equal(funnelRefuses('GET', url, FUNNEL), true, url);
+  }
+  // Allowed means served: the file is there.
+  const { stat } = await import('node:fs/promises');
+  assert.ok((await stat(new URL('../../public/favicon.ico', import.meta.url))).size > 0);
+});
+
 test('a browser asking for the MCP page through Funnel is refused, a client is not', () => {
   const html = { ...FUNNEL, accept: 'text/html,application/xhtml+xml' };
   assert.equal(funnelMayReach('GET', '/mcp', html), false);

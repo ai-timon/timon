@@ -26,6 +26,7 @@ const { hashPassword } = await import('../users/password.js');
 const { issueMissionApiToken } = await import('../users/api-tokens.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
 const { registerRemoteMcpRoutes } = await import('./routes.js');
+const { SERVER_ICONS } = await import('./icon.js');
 const { issueRemoteMcpToken, revokeRemoteMcpToken } = await import('./tokens.js');
 
 const DAEMON_TOKEN = 'd'.repeat(64);
@@ -129,6 +130,13 @@ test('the token is never read from the query string', async () => {
   const { token } = issueRemoteMcpToken({ missionId: runningMission(), scopes: ['kanban_*'], issuedBy: 'acme' });
   const r = await rpc(LIST, {}, `/api/remote-mcp?token=${token}`);
   assert.equal(r.status, 401);
+});
+
+test('initialize names Timon with its own icon', async () => {
+  const { token } = issueRemoteMcpToken({ missionId: runningMission(), scopes: ['kanban_list'], issuedBy: 'acme' });
+  const r = await rpc({ jsonrpc: '2.0', id: 0, method: 'initialize', params: {} }, { authorization: `Bearer ${token}` });
+  const { result } = await r.json() as { result: { serverInfo: unknown } };
+  assert.deepEqual(result.serverInfo, { name: 'timon', version: '1.0.0', icons: SERVER_ICONS });
 });
 
 test('initialize, notifications and the unsupported verbs follow the transport', async () => {

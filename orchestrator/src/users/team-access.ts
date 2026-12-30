@@ -9,8 +9,8 @@
  * any name a mission typed: a teamed agent read a sibling team's SOUL.md.
  *
  * One rule, in one place (`team-scope.ts`): `missionTeamScope` is what `teamVisibleAgents` filters
- * the live list with, `createTeamGate` answers the routes keyed by an agent in
- * their path, and `teamPlaceVisibility` filters the lists whose rows name an
+ * the live list with, `createTeamGate` answers the routes keyed by an agent or a
+ * mission in their path, and `teamPlaceVisibility` filters the lists whose rows name an
  * agent (rules, learnings, skill attachments).
  *
  * Only a mission token is bounded: a person, the CLI and the operator reach
@@ -19,12 +19,14 @@
 import type { NextFunction, Request, Response } from 'express';
 import { apiError } from '../api-error.js';
 import { canonicalAgentName, loadConfig } from '../agent-config.js';
+import type { MissionRow } from '../db.js';
 import { missionTeamScope, type TeamScope } from '../team-scope.js';
 import type { SharedPlace } from './agent-access.js';
 import { auditRequest } from './audit-actor.js';
 import { viewerFromRequest } from './identity.js';
+import { readMission } from './mission-shares.js';
 import { scopedDb } from './scoped-db.js';
-import { missionSendTargetOf, sharingTargetOf } from './sharing-gate.js';
+import { missionPathTargetOf, missionSendTargetOf, sharingTargetOf } from './sharing-gate.js';
 
 /** The team boundary of the caller of `req`: set for a mission token in a team only. */
 export function requestTeamScope(req: Request): TeamScope | null {
@@ -54,14 +56,14 @@ export function teamReaches(scope: TeamScope, name: string, undecided = true): b
 }
 
 /**
- * Lets a teamed mission write to mission `id` when it could address that
+ * Lets a teamed mission through to `mission` when it could address that
  * mission's agent. A mission of another team, one the account may not read and
- * one that does not exist get the same answer from here, before the route looks
- * at the body: a 400 on one and a 404 on the other would tell them apart. An
- * agent whose team cannot be read is refused: the route would deliver.
+ * one that does not exist (`undefined`) get the same answer from here, before
+ * the route looks at the body: a 400 on one and a 404 on the other would tell
+ * them apart. An agent whose team cannot be read is refused: the route would
+ * deliver. The caller's own mission always passes, its agent is in `keep`.
  */
-function gateMissionSend(req: Request, res: Response, next: NextFunction, scope: TeamScope, id: string): void {
-  const mission = scopedDb(viewerFromRequest(req)).getMission(id);
+function gateMission(req: Request, res: Response, next: NextFunction, scope: TeamScope, mission: MissionRow | undefined): void {
   if (mission && teamReaches(scope, mission.agent_name, false)) { next(); return; }
   if (mission) auditRequest(req, 'authz.denied', `mission:${mission.id}`);
   res.status(404).json(apiError('mission_not_found', 'mission not found'));
@@ -102,18 +104,25 @@ export function allOf(
 /**
  * The route answers a missing agent with a 404; so does the gate for an agent
  * of another team, with the same body: a mission learns nothing of a team it
- * is not in, not even that its agents exist. `POST /api/agents/:id/send` names
- * a mission, not an agent: the agent of that mission decides.
+ * is not in, not even that its agents exist. `POST /api/agents/:id/send` and
+ * every `/api/missions/:id…` route name a mission, not an agent: the agent of
+ * that mission decides. Those routes only check the account, which all the
+ * agents of one person share.
  */
 export function createTeamGate() {
   return function teamGate(req: Request, res: Response, next: NextFunction): void {
     // Cheap exit first: this runs on every request, and only a mission is bounded.
     if (req.auth?.kind !== 'api-token') { next(); return; }
-    const missionId = missionSendTargetOf(req.method, req.path);
+    const sentTo = missionSendTargetOf(req.method, req.path);
+    const missionId = sentTo ?? missionPathTargetOf(req.method, req.path);
     if (missionId !== null) {
       const scope = requestTeamScope(req);
-      if (scope === null) next();
-      else gateMissionSend(req, res, next, scope, missionId);
+      if (scope === null) { next(); return; }
+      const viewer = viewerFromRequest(req);
+      // Some mission routes also serve a conversation shared with the account:
+      // it is looked up as they do, and each route still decides what a share opens.
+      const mission = sentTo !== null ? scopedDb(viewer).getMission(missionId) : readMission(missionId, viewer);
+      gateMission(req, res, next, scope, mission);
       return;
     }
     const target = sharingTargetOf(req.method, req.path);

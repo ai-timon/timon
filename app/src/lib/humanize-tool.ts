@@ -142,6 +142,7 @@ export function humanizeTool(
 
   switch (name) {
     case 'Bash':
+    case 'bash': // Codex's name for its shell.
       return d ? describeBash(d) : null;
     case 'Read':
       return d ? t('humanizeTool.readNamed', { name: base(d) }) : t('humanizeTool.readFile');

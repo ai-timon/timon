@@ -17,6 +17,11 @@
       "copy": "Opdracht kopiëren",
       "copied": "Opdracht naar het klembord gekopieerd.",
       "hint": "Geplakt zonder Enter: lees haar en druk dan zelf op Enter.",
+      "superseded": {
+        "elsewhere": "Al uitgevoerd vanuit een ander gesprek",
+        "here": "Al uitgevoerd vanaf een andere kaart",
+        "open": "Dat gesprek openen"
+      },
       "state": {
         "allow": "Toegestaan: de agent voert haar uit",
         "paste": "In een terminal geplakt",

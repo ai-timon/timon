@@ -6,7 +6,7 @@ import {
   useNotificationPrefs,
   visibleNotificationTotal,
   visibleNotificationTypes
-} from "/api/ui/plugin-bundles/notifications/client-chunk-XYP4KN3G.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-PJIZHKYT.js";
 import {
   CUSTOM_SOUND,
   HIDDEN_TAB_DELAY_MS,
@@ -21,13 +21,13 @@ import {
   soundTriggerOf,
   stopNotificationSounds,
   subscribeNotificationSoundPrefs
-} from "/api/ui/plugin-bundles/notifications/client-chunk-GQPSUXCP.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-RQSG5XFG.js";
 import {
   Bell,
   Check,
   Zap,
   t
-} from "/api/ui/plugin-bundles/notifications/client-chunk-HEZLS42P.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-7YBK6OGF.js";
 
 // src/client.tsx
 import { createElement as createElement6, lazy, Suspense } from "react";
@@ -481,8 +481,8 @@ function playNotificationSounds() {
 // src/client.tsx
 var ROUTE = "/notifications";
 var PICTO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
-var Page = lazy(() => import("/api/ui/plugin-bundles/notifications/client-notifications-page-OJYMSVNE.js").then((m) => ({ default: m.NotificationsPage })));
-var Sounds = lazy(() => import("/api/ui/plugin-bundles/notifications/client-notification-sound-settings-AUMWJCKZ.js").then((m) => ({ default: m.NotificationSoundSettings })));
+var Page = lazy(() => import("/api/ui/plugin-bundles/notifications/client-notifications-page-5NQUBMBS.js").then((m) => ({ default: m.NotificationsPage })));
+var Sounds = lazy(() => import("/api/ui/plugin-bundles/notifications/client-notification-sound-settings-UUAQSHGZ.js").then((m) => ({ default: m.NotificationSoundSettings })));
 var NotificationsPage = () => /* @__PURE__ */ createElement6(Suspense, { fallback: null }, /* @__PURE__ */ createElement6(Page, null));
 var SoundSettings = () => /* @__PURE__ */ createElement6(Suspense, { fallback: null }, /* @__PURE__ */ createElement6(Sounds, null));
 function apply(ctx) {
@@ -523,3 +523,23 @@ function apply(ctx) {
 export {
   apply
 };
+/*! Licences of the bundled libraries
+
+lucide-react
+
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+*/

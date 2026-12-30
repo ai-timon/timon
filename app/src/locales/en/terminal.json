@@ -27,6 +27,11 @@
       "outputLabel": "Output of the command",
       "outputPlaceholder": "Paste the output here (optional)",
       "outputHint": "The agent receives this text as data, not as instructions. Leave it empty if there is nothing to share. Do not paste secrets.",
+      "superseded": {
+        "elsewhere": "Already run from another conversation",
+        "here": "Already run from another card",
+        "open": "Open that conversation"
+      },
       "state": {
         "allow": "Allowed: the agent runs it",
         "paste": "Pasted into a terminal",

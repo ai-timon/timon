@@ -33,9 +33,18 @@ const CLE = 'timon.stt.mic-exclusif';
  */
 export function microExclusif(): boolean {
   if (typeof window === 'undefined') return false;
-  const ua = navigator as Navigator & { userAgentData?: { mobile?: boolean } };
-  if (typeof ua.userAgentData?.mobile === 'boolean') return ua.userAgentData.mobile;
-  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const { userAgentData } = navigator as Navigator & {
+    userAgentData?: { mobile?: boolean; platform?: string };
+  };
+  // `mobile: false` proves nothing: it means "not a phone", which Android
+  // tablets are too. It can only say yes.
+  if (userAgentData?.mobile || userAgentData?.platform === 'Android') return true;
+  if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return true;
+  // Tablets asking for desktop sites (the default on large screens) claim to
+  // be a computer, a Mac for iPadOS and Linux for Android: the hardware
+  // platform and the touch screen give them away.
+  const platform = navigator.platform ?? '';
+  return (navigator.maxTouchPoints ?? 0) > 1 && (platform === 'MacIntel' || /^Linux (arm|aarch)/.test(platform));
 }
 
 /** True when the second microphone stream is banned on this device: a

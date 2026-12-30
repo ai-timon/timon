@@ -137,7 +137,10 @@
       "message": "You have unsaved changes.",
       "detail": "A document you opened has unsaved changes. They will be lost if you continue.",
       "leave": "Leave without saving",
-      "stay": "Stay"
+      "stay": "Stay",
+      "callMessage": "A call is in progress.",
+      "callDetail": "If you continue, the call will end.",
+      "hangUp": "Hang up and leave"
     },
     "pageHealth": {
       "hangMessage": "This window isn't responding.",

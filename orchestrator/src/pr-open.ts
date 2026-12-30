@@ -368,17 +368,56 @@ function checkText(title: string, body: string, chainIds: readonly string[]): Pr
 const PRIVATE_PATHS_CHUNK = 200;
 
 /**
- * Paths of the diff that the repository's own ignore rules cover: force-added
- * files that were meant to stay out of it. For Timon this is `docs/`, the
- * maintainers' internal repository, which the public one ignores.
+ * The files each commit adds or modifies, with the short hashes of those
+ * commits; null when git cannot tell. `-c` lists for a merge only what differs
+ * from every parent, so what the merge itself wrote: a file it takes from one
+ * side is that side's commit, listed on its own, or the target's, public
+ * already. Read as `--raw`, whose `:` line always precedes its path, so no file
+ * name can pass for a commit.
+ */
+async function pathsByCommit(repo: string, revisions: readonly string[]): Promise<Map<string, string[]> | null> {
+  const r = await gitRead(repo, [
+    'log', '--no-color', '--no-show-signature', '--format=%h', '--raw', '-z', '-c', '--root', '--no-renames', '--diff-filter=d', ...revisions,
+  ]);
+  if (r.code !== 0) return null;
+  const byPath = new Map<string, string[]>();
+  let hash = '';
+  const tokens = r.stdout.split('\0');
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i]!.trim();
+    if (!token) continue;
+    if (!token.startsWith(':')) {
+      hash = token;
+      continue;
+    }
+    i += 1;
+    const path = tokens[i];
+    if (!path) return null;
+    byPath.set(path, [...(byPath.get(path) ?? []), hash]);
+  }
+  return byPath;
+}
+
+/**
+ * Paths the branch would publish that the repository's own ignore rules cover:
+ * force-added files that were meant to stay out of it. For Timon this is
+ * `docs/`, the maintainers' internal repository, which the public one ignores.
+ *
+ * Both the net diff and every commit are read: a push sends the whole history,
+ * so a file a later commit removed is published all the same. `published` is
+ * what the open pull request already holds: refusing its commits again would
+ * protect nothing and end every later push, the one removing the file included.
  *
  * Deleted paths are left out: a deletion publishes nothing, and it is how a
  * repository stops tracking such a file.
  */
-async function checkPrivatePaths(repo: string, range3: string): Promise<PrCheck> {
-  const diff = await gitRead(repo, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', range3]);
-  if (diff.code !== 0) return { name: 'private_paths', ok: false, detail: 'cannot list the files the branch changes' };
-  const paths = diff.stdout.split('\0').filter(Boolean);
+async function checkPrivatePaths(repo: string, target: string, head: string, published: string | null): Promise<PrCheck> {
+  const [diff, byCommit] = await Promise.all([
+    gitRead(repo, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', `${target}...${head}`]),
+    pathsByCommit(repo, [`${target}..${head}`, ...(published ? [`^${published}`] : [])]),
+  ]);
+  if (diff.code !== 0 || !byCommit) return { name: 'private_paths', ok: false, detail: 'cannot list the files the branch changes' };
+  const paths = [...new Set([...diff.stdout.split('\0').filter(Boolean), ...byCommit.keys()])];
   if (paths.length === 0) return { name: 'private_paths', ok: true, detail: 'the branch adds or modifies no file' };
   // Real file paths, never a folder spec ending in a slash: git matches such a
   // spec against a blank CRLF line or a line of spaces of the .gitignore, a
@@ -387,17 +426,26 @@ async function checkPrivatePaths(repo: string, range3: string): Promise<PrCheck>
   // diff stays within the command line limits with a bounded number of calls.
   const ignored: string[] = [];
   for (let i = 0; i < paths.length; i += PRIVATE_PATHS_CHUNK) {
-    const r = await gitRead(repo, ['check-ignore', '--no-index', '--', ...paths.slice(i, i + PRIVATE_PATHS_CHUNK)]);
+    // Accents unquoted, so that a path answered here is found among the commits'.
+    const r = await gitRead(repo, ['-c', 'core.quotePath=false', 'check-ignore', '--no-index', '--', ...paths.slice(i, i + PRIVATE_PATHS_CHUNK)]);
     // 0: some are ignored, 1: none is; anything else is an error, which refuses.
     if (r.code === 1) continue;
-    if (r.code !== 0) return { name: 'private_paths', ok: false, detail: 'cannot check the files of the diff against the ignore rules' };
+    if (r.code !== 0) return { name: 'private_paths', ok: false, detail: 'cannot check the files of the branch against the ignore rules' };
     ignored.push(...r.stdout.split('\n').map((l) => l.trim()).filter(Boolean));
   }
-  if (ignored.length === 0) return { name: 'private_paths', ok: true, detail: 'no file of the diff is one the repository ignores' };
+  if (ignored.length === 0) return { name: 'private_paths', ok: true, detail: 'no file the branch adds or modifies is one the repository ignores' };
+  const shown = ignored.slice(0, 5).map((path) => {
+    const commits = byCommit.get(path);
+    if (!commits) return path;
+    return `${path} in ${commits.slice(0, 5).join(', ')}${commits.length > 5 ? ', …' : ''}`;
+  });
   return {
     name: 'private_paths',
     ok: false,
-    detail: `the diff carries files the repository ignores, which must stay private (${ignored.slice(0, 5).join(', ')})`,
+    // Without a commit left to push, a commit that removes the files is enough.
+    detail: `the branch carries files the repository ignores, which must stay private (${shown.join('; ')})${ignored.some((path) => byCommit.has(path))
+      ? '; a later commit that removes them leaves them in the history that is pushed: a person has to rewrite the branch without them (Timon never rewrites it)'
+      : ''}`,
   };
 }
 
@@ -556,10 +604,9 @@ export async function runPrChecks(input: PrChecksInput): Promise<{ checks: PrChe
     checks.push(text());
   } else {
     const range = `${target}..${head}`;
-    const [expectedIdentity, commits, privatePathsCheck, publicTreeCheck, remoteBranch] = await Promise.all([
+    const [expectedIdentity, commits, publicTreeCheck, remoteBranch] = await Promise.all([
       repositoryIdentity(repo),
       readBranchCommits(repo, range),
-      checkPrivatePaths(repo, `${target}...${head}`),
       dryRun
         ? Promise.resolve<PrCheck>({ name: 'public_tree', ok: true, skipped: true, detail: 'runs a script of the repository: checked only when the pull request is opened' })
         : checkPublicTree(repo, branch, input.publicTree),
@@ -577,7 +624,7 @@ export async function runPrChecks(input: PrChecksInput): Promise<{ checks: PrChe
     checks.push(checkIdentity(expectedIdentity, identityCommits, published !== null));
     checks.push(checkMessages(commits, chainIds));
     checks.push(text());
-    checks.push(privatePathsCheck);
+    checks.push(await checkPrivatePaths(repo, target, head, published));
     checks.push(publicTreeCheck);
     checks.push(remoteBranch.check);
   }

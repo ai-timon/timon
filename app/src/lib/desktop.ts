@@ -19,6 +19,11 @@ declare global {
       openLogsFolder?: () => Promise<string>;
       /** Opens "About Timon" with the speech-model licences (TODO #582); absent from an older desktop. */
       openAbout?: () => Promise<void>;
+      /**
+       * Said inside `beforeunload` while a call is on (`lib/voice/unload-guard`): `true` when the call
+       * is all that holds the page, so the desktop asks about the call. Absent from an older desktop.
+       */
+      unloadHeldByCall?: (alone: boolean) => void;
       uninstall?: {
         info: () => Promise<{ home: string; platform: string; appImage: string | null }>;
         run: (request: { mode: 'keep' | 'delete'; confirmation: string; locale: string }) => Promise<{ cancelled: boolean }>;

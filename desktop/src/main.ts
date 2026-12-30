@@ -46,7 +46,7 @@ import {
   SETUP_HANDOVER_CHANNEL, SETUP_RESTART_CHANNEL, SETUP_RESTART_STATUS_CHANNEL,
 } from './restart.js';
 import { queueAppImageRelaunch } from './appimage-restart.js';
-import { LEAVE as UNLOAD_LEAVE, unloadPrompt } from './unload-prompt.js';
+import { LEAVE as UNLOAD_LEAVE, unloadPrompt, watchUnloadCall } from './unload-prompt.js';
 import { daemonEnvOverrides, loadDesktopConfig, originOf, packagedFirstRun, resolveTimonHome, type DesktopConfig } from './config.js';
 import { liftConnectionLimit } from './connection-limit.js';
 import { confirmForeign, isTimon, probeHealth, unidentified, waitForHealth, type HealthResult } from './health.js';
@@ -755,11 +755,13 @@ function createPage(record: AppWindow, machineId: string | null, url: string): P
     const items = contextMenuTemplate(params, contents, uiLocale(), pageLinkActions(contents));
     if (items.length > 0) Menu.buildFromTemplate(items).popup({ window: w });
   });
-  // A document with unsaved changes holds the page (TIM-0128). Electron would
-  // refuse the close, the reload or the quit without a word: ask instead.
-  // Uninstalling does not ask — the user already chose to leave.
+  // A document with unsaved changes (TIM-0128) or a voice call holds the page.
+  // Electron would refuse the close, the reload or the quit without a word: ask
+  // instead. Uninstalling does not ask — the user already chose to leave.
+  const heldByCall = watchUnloadCall(contents);
   contents.on('will-prevent-unload', (event) => {
-    if (uninstalling || dialog.showMessageBoxSync(w, unloadPrompt(uiLocale(), DISPLAY_NAME)) === UNLOAD_LEAVE) { event.preventDefault(); return; }
+    const call = heldByCall();
+    if (uninstalling || dialog.showMessageBoxSync(w, unloadPrompt(uiLocale(), DISPLAY_NAME, call)) === UNLOAD_LEAVE) { event.preventDefault(); return; }
     // The user stays: a page the shell was closing is kept.
     record.pages.keep(id);
     settlePage(page, 'kept');

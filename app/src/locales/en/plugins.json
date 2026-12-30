@@ -404,6 +404,67 @@
       "chrome-extension": {
         "label": "Chrome extension",
         "description": "Talk to your agents from Chrome and lend them your tabs."
+      },
+      "provider-acp": {
+        "description": "Runs your agents on opencode, Hermes or Google Antigravity, with each one's own sign-in and providers."
+      },
+      "provider-claude": {
+        "description": "Runs your agents on your Claude subscription, through the Claude command line."
+      },
+      "provider-codex": {
+        "description": "Runs your agents on your ChatGPT subscription or an API key, through the Codex command line."
+      },
+      "provider-copilot": {
+        "description": "Runs your agents on your GitHub Copilot subscription, personal or company."
+      },
+      "provider-grok": {
+        "description": "Runs your agents on Grok Build, with your SuperGrok or X Premium+ subscription."
+      },
+      "provider-kimi-code": {
+        "description": "Runs your agents on Kimi Code, with your Kimi account."
+      },
+      "provider-kimi": {
+        "description": "Runs your agents on Moonshot's Kimi models, through the Claude command line."
+      },
+      "provider-llmtr": {
+        "description": "Runs your agents on LLMTR with your own API key."
+      },
+      "provider-ollama-cloud": {
+        "description": "Runs your agents on Ollama Cloud with your own Ollama API key."
+      },
+      "provider-ollama-local": {
+        "description": "Runs your agents on local models with Ollama. No cloud account needed."
+      },
+      "provider-pi": {
+        "description": "Runs your agents on Pi (pi.dev), with its own sign-in and the Allow or Deny card."
+      },
+      "provider-qwen": {
+        "description": "Runs your agents on Qwen Code, with its own sign-in and plan."
+      },
+      "provider-zai": {
+        "description": "Runs your agents on the GLM models from Z.ai, through the Claude command line."
+      },
+      "github-issues": {
+        "label": "GitHub issues",
+        "description": "Shows the GitHub issues of a project that carry a label, and turns the one you pick into a TO DO idea. Nothing is written on GitHub."
+      },
+      "hermes-gateway": {
+        "description": "Lets the Hermes agents on your own Hermes gateway answer in Timon like any other agent."
+      },
+      "jobs": {
+        "label": "Jobs",
+        "description": "Follow a request across projects, see what finished and find the decisions waiting for you."
+      },
+      "local-dictation": {
+        "label": "Local dictation",
+        "description": "Speech to text on this computer: what you say is never sent anywhere."
+      },
+      "theme-timon": {
+        "description": "The Timon colours, dark and light."
+      },
+      "quota-monitor": {
+        "label": "AI quota monitor",
+        "description": "Follows how much of your AI accounts you have used, with a history and alert thresholds."
       }
     },
     "modules": {
@@ -519,6 +580,8 @@
       },
       "alreadyInstalled": "Version {version} is already installed. Installing replaces it.",
       "replacesPackage": "This id belonged to {pkg}, a different package that is no longer installed. Installing this one withdraws what {pkg} was granted: vault secrets, opened hosts, approvals. Its settings and stored data are deleted (secret settings must be typed again) and its data folder is moved to the trash. User connections go back to approval and their keys are deleted.",
+      "replacesInstalledPackage": "{pkg} is installed and uses the same id. Installing this one replaces it: {pkg} is uninstalled, and what it was granted is withdrawn, including vault secrets, opened hosts, approvals, Google account access and linked accounts. Grant again here or afterwards what this one needs. Its settings and stored data are deleted (secret settings must be typed again), its data folder is moved to the trash, its routines and triggers are switched off, and user connections go back to approval without their keys.",
+      "replaceInstalled": "Replace",
       "replaced": {
         "signedOverCopy": "This file is signed. It replaces the unsigned development copy installed here (version {version}); its data, settings and grants are kept.",
         "signedOverFolder": "This file is signed. It replaces the unsigned development copy that runs here from a folder on this machine (version {version}): Timon stops using that folder, and its files stay as they are. The plugin's data, settings and grants are kept.",
@@ -640,7 +703,9 @@
         "not-provider": "This plugin is not a provider.",
         "not-grantable": "A ticked secret cannot be granted from this sheet.",
         "conflict": "The vault refused the grant: a secret of this name is already granted there. Resolve it on the Secrets page.",
-        "unreviewed-acknowledgement-required": "This plugin was not reviewed by a person and asks for sensitive permissions: accept them on the install sheet first."
+        "unreviewed-acknowledgement-required": "This plugin was not reviewed by a person and asks for sensitive permissions: accept them on the install sheet first.",
+        "id-taken": "Another installed plugin uses the same id. Review the sheet before replacing it, or remove the installed one first.",
+        "replacement-unsigned": "This plugin is unsigned and would not load, so the installed one stays. Turn on developer mode first."
       },
       "pickFolderRemote": "Choose a plugin folder on the connected machine…",
       "pickArchiveRemote": "Choose a plugin archive on the connected machine…",

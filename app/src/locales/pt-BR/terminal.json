@@ -17,6 +17,11 @@
       "copy": "Copiar o comando",
       "copied": "Comando copiado para a área de transferência.",
       "hint": "Colado sem Enter: leia-o e depois pressione Enter você mesmo.",
+      "superseded": {
+        "elsewhere": "Já executado em outra conversa",
+        "here": "Já executado por outro cartão",
+        "open": "Abrir essa conversa"
+      },
       "state": {
         "allow": "Permitido: o agente o executa",
         "paste": "Colado em um terminal",

@@ -270,6 +270,21 @@ test('an older page carries the later resolutions of its cards', async () => {
   );
 });
 
+test('the prelude replays the background commands still listed before the cut', async () => {
+  const jobs = newMission();
+  const list = (...ids: string[]) => ({ type: 'system', subtype: 'background_tasks_changed', tasks: ids.map((task_id) => ({ task_id })) });
+  jobs.ins('system', list('old'));
+  const listed = jobs.ins('system', list('suite'));
+  for (let i = 0; i < 4; i++) jobs.ins('assistant', says(`step ${i}`));
+  const running = (await get(`/api/missions/${jobs.id}?tail=3`)).json.prelude!;
+  assert.deepEqual(running.events.map((e) => e.id), [listed], 'the newest list only');
+
+  jobs.ins('system', list());
+  for (let i = 0; i < 4; i++) jobs.ins('assistant', says(`later ${i}`));
+  const done = (await get(`/api/missions/${jobs.id}?tail=3`)).json.prelude!;
+  assert.deepEqual(done.events, [], 'an empty list leaves nothing to show');
+});
+
 // A mission that keeps growing between two openings of its chat.
 const grow = newMission();
 grow.ins('user', user('hello'));

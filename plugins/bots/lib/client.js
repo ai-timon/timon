@@ -5,7 +5,7 @@ import {
   FORMER_BOTS_RAIL_WIDGET,
   PLUGIN,
   t
-} from "/api/ui/plugin-bundles/bots/client-chunk-P4GXKCG2.js";
+} from "/api/ui/plugin-bundles/bots/client-chunk-GQMTZ2QX.js";
 
 // src/client.tsx
 import { createElement, lazy, Suspense } from "react";
@@ -16,8 +16,8 @@ var styles_default = ':where([data-timon-in-bots]) .sr-only, :where([data-timon-
 
 // src/client.tsx
 var PICTO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M9 4v16"/><circle cx="6.25" cy="8" r=".9"/><circle cx="6.25" cy="12" r=".9"/><circle cx="6.25" cy="16" r=".9"/><path d="M12 9h5.5M12 12.5h4"/></svg>';
-var Page = lazy(() => import("/api/ui/plugin-bundles/bots/client-bots-page-ULMQKR2X.js").then((m) => ({ default: m.BotsPage })));
-var Rail = lazy(() => import("/api/ui/plugin-bundles/bots/client-bots-rail-widget-VRFZUHG6.js").then((m) => ({ default: m.BotsRailWidget })));
+var Page = lazy(() => import("/api/ui/plugin-bundles/bots/client-bots-page-TS5I4I7A.js").then((m) => ({ default: m.BotsPage })));
+var Rail = lazy(() => import("/api/ui/plugin-bundles/bots/client-bots-rail-widget-2W4KGNDT.js").then((m) => ({ default: m.BotsRailWidget })));
 var BotsPage = () => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Page, null));
 var BotsRail = (props) => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Rail, { ...props }));
 function apply(ctx) {
@@ -52,3 +52,23 @@ function apply(ctx) {
 export {
   apply
 };
+/*! Licences of the bundled libraries
+
+lucide-react
+
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+*/

@@ -6,8 +6,9 @@
  * Funnel is opened on port 443, which also serves the interface to the
  * tailnet, so Timon refuses everything an outside AI connector does not need:
  * `/mcp` (its endpoint, not the page a browser opens there), the OAuth steps
- * `/oauth/register|token|revoke` and the `.well-known` OAuth metadata. The
- * consent page `/oauth/authorize` stays on the tailnet.
+ * `/oauth/register|token|revoke`, the `.well-known` OAuth metadata and the
+ * static `/favicon.ico`. The consent page `/oauth/authorize` stays on the
+ * tailnet.
  *
  * Tailscale marks a Funnel request with `Tailscale-Funnel-Request: ?1`,
  * overwrites a value the sender wrote and strips imitated identity headers; a
@@ -58,12 +59,12 @@ function wantsHtml(headers: Headers): boolean {
  */
 export function funnelMayReach(method: string | undefined, rawUrl: string | undefined, headers: Headers): boolean {
   const pathname = pathnameOf(rawUrl);
+  const verb = (method ?? 'GET').toUpperCase();
+  const reading = verb === 'GET' || verb === 'HEAD';
+  // The one static file left open (`public/favicon.ico`): a client looks the connector's icon up there.
+  if (pathname === '/favicon.ico') return reading;
   if (!FUNNEL_ALLOWED_PATHS.test(pathname)) return false;
-  if (/^\/mcp\/?$/.test(pathname)) {
-    const verb = (method ?? 'GET').toUpperCase();
-    if ((verb === 'GET' || verb === 'HEAD') && wantsHtml(headers)) return false;
-  }
-  return true;
+  return !(/^\/mcp\/?$/.test(pathname) && reading && wantsHtml(headers));
 }
 
 /** Whether this request must be refused: it came through Funnel for something a connector does not need. */

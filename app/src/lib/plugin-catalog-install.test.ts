@@ -9,7 +9,9 @@ import {
   stagedCatalogChildren,
   type PluginPreview,
 } from './plugin-install';
-import { permissionLineKey, plainPermissionLines } from './plugin-permissions';
+import { PERMISSION_LINE_NAMES, permissionLineKey, plainPermissionLines } from './plugin-permissions';
+import { KeyRound, ShieldCheck } from 'lucide-react';
+import { PERMISSION_PICTOS, permissionPicto } from '@/components/plugin-permissions/permission-picto';
 
 type Call = { url: string; init: RequestInit | undefined };
 
@@ -73,6 +75,13 @@ test('permissions in plain words: one line per family, the sensitive ones first,
     [null, ['brand-new:thing'], false],
   ]);
   assert.equal(permissionLineKey('http:public'), 'pluginsPage.catalog.permission.httpPublic');
+});
+
+test('every permission sentence has its own picto, and an unknown one a shield', () => {
+  assert.deepEqual(PERMISSION_LINE_NAMES.filter((name) => !PERMISSION_PICTOS[name]), []);
+  const [known, unknown] = plainPermissionLines(['secrets:read', 'brand-new:thing']);
+  assert.equal(permissionPicto(known!), KeyRound);
+  assert.equal(permissionPicto(unknown!), ShieldCheck);
 });
 
 test('every permission of the daemon has a plain sentence in English', () => {
