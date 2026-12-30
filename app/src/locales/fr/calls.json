@@ -40,6 +40,12 @@
       "title": "Terminer l'appel en cours ?",
       "body": "Un seul appel est possible à la fois. En démarrer un autre raccroche celui-ci.",
       "confirm": "Raccrocher et démarrer"
+    },
+    "reload": {
+      "title": "Recharger Timon et terminer l'appel ?",
+      "body": "Cette page ne peut s'ouvrir qu'en rechargeant tout, par exemple après une mise à jour de Timon. Recharger raccroche.",
+      "confirm": "Recharger",
+      "cancel": "Rester dans l'appel"
     }
   }
 }
