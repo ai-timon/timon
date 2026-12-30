@@ -14,6 +14,7 @@ import { moveEdge, sharesFromHeights, normalizedShares, widgetStacks, type Widge
 import { WidgetInsertion } from './widget-drop';
 import { Fragment } from 'react';
 import { useMobile } from '@/hooks/use-mobile';
+import { ResizeGrip } from '@/components/resize-grip';
 
 /** Space between two cards of a column, in px (`.widget-frame ~ .widget-frame`). */
 const CARD_GAP = 12;
@@ -57,7 +58,7 @@ function HeightEdge({ index, label, moveEdgeBy }: {
       tabIndex={0}
       className={cn(
         // In the 12px gap below the card (the next card's top margin).
-        'absolute inset-x-2 top-0.5 h-2 cursor-row-resize touch-none outline-none',
+        'group absolute inset-x-2 top-0.5 h-2 cursor-row-resize touch-none outline-none',
         'after:timon-fade-ends-x after:absolute after:inset-x-0 after:top-1/2 after:h-0.5 after:-translate-y-1/2 after:rounded-full after:transition-colors',
         'hover:after:bg-primary/50 focus-visible:after:bg-primary',
         active && 'after:bg-primary',
@@ -97,7 +98,9 @@ function HeightEdge({ index, label, moveEdgeBy }: {
         const step = (e.shiftKey ? 96 : 24) * (e.key === 'ArrowDown' ? 1 : -1);
         moveEdgeBy(index, null, step, true, true);
       }}
-    />
+    >
+      <ResizeGrip dir="column" active={active} />
+    </div>
   </div>;
 }
 

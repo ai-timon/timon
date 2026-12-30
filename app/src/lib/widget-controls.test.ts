@@ -165,6 +165,10 @@ test('two cards whose shares no longer make 100 % still fill their column, with 
     assert.ok(Math.abs(card + bell - 100) < 1e-6, `the shares sum to the whole column (${card} + ${bell})`);
     assert.ok(Math.abs(card - 200 / 3) < 1e-6, 'and keep their ratio');
     assert.equal(zone.querySelectorAll('[data-widget-edge]').length, 1, 'the edge between them is mounted');
+    const separator = zone.querySelector('[data-widget-edge] [role="separator"]')!;
+    const grip = separator.querySelector('span[aria-hidden]');
+    assert.ok(separator.classList.contains('group') && grip?.classList.contains('group-hover:opacity-100'), 'with a grip in its middle, under the pointer');
+    assert.ok(grip!.classList.contains('w-10') && grip!.classList.contains('h-1.5'), 'lying along the edge');
   } finally {
     await cleanup();
   }
