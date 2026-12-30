@@ -393,10 +393,15 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     [catalog],
   );
 
-  /** Admission of one widget into one zone: its slots, its flat form, and no "Column" in another. */
+  /**
+   * Admission of one widget into one zone: its slots, its flat form, and no
+   * "Column" in another. The side columns of a chat are some too; a card
+   * already placed in one stays there, it is only not taken any more.
+   */
   const admissible = useCallback(
     (widgetId: string, zone: WidgetZoneDef): boolean =>
-      !nestsColumns(widgetId, zone.id) && zoneAcceptsWidget(declaredSlotsOf(widgetId), zone, catalog.byId.get(widgetId)?.bar === true),
+      !nestsColumns(widgetId, zone.id) && !(isColumnWidget(widgetId) && isChatZone(zone.id))
+      && zoneAcceptsWidget(declaredSlotsOf(widgetId), zone, catalog.byId.get(widgetId)?.bar === true),
     [declaredSlotsOf, catalog],
   );
 
@@ -619,7 +624,10 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       const column = next === l ? null : columnOfZone(next.find((w) => w.id === id)?.rail ?? '');
       return column ? showColumn(next, column.widget, column.column) : next;
     }, true);
-  }, [mutate, canDrop, dragging, catalog]);
+    // The columns of a page keep the one in front in a row of their own (`chat-rails.tsx`).
+    const landed = drop(layout).find((w) => w.id === id && !w.removed)?.rail;
+    if (landed && columnOfZone(landed) === null) zones.find((z) => z.id === landed)?.bring?.();
+  }, [mutate, canDrop, dragging, catalog, layout, zones]);
 
   const onShares = useCallback((shares: ReadonlyArray<{ id: string; percent: number }>, persist: boolean) =>
     mutate((l) => distributeHeights(l, shares), persist), [mutate]);
@@ -655,8 +663,9 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       const placed = placeInColumn(l, ids, at);
       return column ? showColumn(placed, column.widget, column.column) : placed;
     }, true);
+    if (!column) zones.find((z) => z.id === at.zone)?.bring?.();
     return true;
-  }, [columnTakes, mutate]);
+  }, [columnTakes, mutate, zones]);
   const [emptyColumns, onEmptyColumns] = useState<readonly EmptyColumn[]>(NO_EMPTY_COLUMN);
   const onRebuildColumn = useCallback((zone: ZoneId) => {
     mutate((l) => rebuildColumn(l, workspace.view, zone, chatZonesMounted || isChatZone(zone), isVisible), true);

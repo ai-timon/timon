@@ -347,6 +347,46 @@ export function removeTab(c: ChatColumns, column: string, zone: string): ChatCol
   return withPatch(c, { onglets: { ...c.onglets, [column]: rest }, actifs: active });
 }
 
+/**
+ * What a side is as a "Column" (`widget-host/column-view.tsx`): each of its
+ * tabs is one of its columns, in the same order, the first being the side's own
+ * zone. Read from the row as it is and never written back: an older version
+ * finds what it left, and an arrangement or a proposal written in tabs applies
+ * as before.
+ */
+export function sideColumns(tabs: readonly string[], names: Readonly<Record<string, string>> | undefined): { id: string; name?: string }[] {
+  return tabs.map((zone) => ({ id: zone, ...(names?.[zone] ? { name: names[zone] } : {}) }));
+}
+
+/**
+ * Which column of a side takes the widgets of one that is closed: the one
+ * before it, the next for the first. The second column stands beside them: it
+ * is only asked when there is no other. `null`: it is the last one.
+ */
+export function heirOf(c: ChatColumns, column: string, zone: string): string | null {
+  const tabs = tabsOf(c, column);
+  const own = tabs.filter((z) => z === zone || z !== secondOf(c, column));
+  const list = own.length > 1 ? own : tabs;
+  const at = list.indexOf(zone);
+  return at < 0 ? null : list[at === 0 ? 1 : at - 1] ?? null;
+}
+
+/**
+ * Closes a column of a side, whose widgets went to `heir`. The first one is
+ * the side's own zone, which cannot go: it takes the place of its heir, name
+ * and widgets included, and the heir's zone is the one closed. Nothing changes
+ * when either is gone already, closed by another window.
+ */
+export function closeColumn(c: ChatColumns, column: string, zone: string, heir: string): ChatColumns {
+  const tabs = tabsOf(c, column);
+  if (zone === heir || !tabs.includes(zone) || !tabs.includes(heir)) return withPatch(c, {});
+  const front = activeTab(c, column);
+  const closed = zone === column ? heir : zone;
+  const kept = zone === column ? column : heir;
+  const next = nameTab(removeTab(c, column, closed), kept, c.noms?.[heir] ?? null);
+  return selectTab(next, column, front === zone || front === heir ? kept : front);
+}
+
 /** Narrowest a column gets: below this, the cards stop reading. */
 export const WIDTH_MIN = 240;
 /** Widest a column gets, whatever the screen. */

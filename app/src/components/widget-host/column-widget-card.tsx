@@ -13,12 +13,8 @@
  */
 
 import type { ReactElement } from 'react';
-import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
-import { TILE_HEADER_PX } from '@/components/tile-header/tile-header';
-import { columnHover, useColumnBarShown } from './column-bar';
-import { useColumnStripPlace } from './column-strip';
-import { ColumnPanels, ColumnStrip, useColumnView } from './column-view';
+import { ColumnBody, useColumnView } from './column-view';
 import { COLUMN_WIDGET_SLOT, columnZoneOf, MAX_COLUMNS } from './column-widget';
 import { addColumn, removeColumn, renameColumn, showColumn } from './widget-columns';
 import { useWidgetHost } from './widget-host';
@@ -47,8 +43,6 @@ function ColumnSketch({ className }: { className?: string }): ReactElement {
 function Columns({ id, className }: { id: string; className?: string }): ReactElement {
   const { columnsOf, onColumns } = useWidgetHost();
   const { columns, front } = columnsOf(id);
-  const place = useColumnStripPlace(id);
-  const barShown = useColumnBarShown(id);
   const view = useColumnView({
     id,
     columns,
@@ -61,17 +55,5 @@ function Columns({ id, className }: { id: string; className?: string }): ReactEl
     remove: columns.length > 1 ? (column) => onColumns((l) => removeColumn(l, id, column)) : undefined,
   });
   useWidgetAbout({ facts: [], problems: [], actions: view.actions });
-  const strip = <ColumnStrip view={view} place={place} hanging={!place} />;
-  return (
-    <div data-widget-columns={id} {...columnHover(id)} className={cn(className, 'flex min-h-0 flex-col')}>
-      {place ? createPortal(strip, place) : strip}
-      <div aria-hidden data-column-bar-room="" className="shrink-0 transition-[height] duration-150" style={{ height: barShown ? TILE_HEADER_PX : 0 }} />
-      <ColumnPanels
-        view={view}
-        panelClassName="relative flex min-h-40 flex-1 flex-col overflow-hidden rounded-b-[11px] md:min-h-0"
-        zoneClassName="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden p-1.5"
-        inviteClassName="absolute inset-1.5 overflow-hidden"
-      />
-    </div>
-  );
+  return <ColumnBody view={view} className={className} />;
 }

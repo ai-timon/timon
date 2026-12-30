@@ -104,7 +104,7 @@ test('column tabs: hidden tabs stay placed, switching hands the zone over, drop 
     assert.deepEqual(zone(TAB2), [{ id: TAB2, hidden: true }]);
     assert.deepEqual(seen.palette, [], 'a hidden tab keeps its cards out of the palette');
     assert.equal(tab(1).getAttribute('aria-selected'), 'true');
-    assert.match(tab(2).getAttribute('aria-label') ?? '', /Bravo, Charlie/);
+    assert.equal(tab(2).title, 'Column 2 — Bravo, Charlie', 'what a column out of sight holds');
 
     await React.act(async () => { tab(2).dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })); });
     await until(() => cards().length === 2, 'the second tab to show its cards');

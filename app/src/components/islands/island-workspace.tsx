@@ -125,6 +125,7 @@ import { SWIPE_AREA, useTabSwipe } from './use-tab-swipe';
 import { gridHandles, type GridStage, type IslandBoundary } from '@/lib/island-grid';
 import { snapShortened } from '@/lib/island-snap';
 import { isAddWidgetPlaceholder } from '@/components/widget-host/add-widget';
+import { isChatZone } from '@/components/widget-host/widget-defaults';
 import { useWidgetCatalog } from '@/components/widget-host/use-widget-catalog';
 import { boardWidgets, closedCards, holdsGrid, WIDGET_CARD_TYPE, widgetOfTab } from '@/components/cockpit/cockpit-bento';
 import { useCockpitBoardValue, type IslandBoard } from '@/components/cockpit/use-cockpit-board';
@@ -1494,7 +1495,7 @@ export function IslandWorkspaceView({
       </div>
     ));
     // One frame, tabs and content: the dashes are over the whole of it.
-    if (stackedTab && isColumnWidget(widgetOfTab(stackedTab) ?? '')) {
+    if (columnKeyOf(stackedTab ?? undefined) !== null) {
       chassis.unshift(<ColumnStripPlace key="stack:strip" leaf={focusLeafOf} popup={false} />);
     }
   }
@@ -1940,11 +1941,17 @@ function IslandPlate({ leaf, popup, bordered, style, onFocusIsland, children }: 
   );
 }
 
-/** The "Column" that is all a tile shows: it has a bar of commands, and no header. */
-const columnAlone = (leaf: IslandLeaf): string | null => {
-  const widget = leaf.tabs.length === 1 ? widgetOfTab(leaf.tabs[0]!) : null;
-  return widget !== null && isColumnWidget(widget) ? widget : null;
+/** What a tab says of itself goes by its widget, or by the zone of the side column it shows. */
+const aboutKeyOf = (tab: IslandTab): string | null => widgetOfTab(tab) ?? columnOf(tab);
+
+/** The "Column" a tab shows: the widget, or a side column of a chat, moved out of it. */
+const columnKeyOf = (tab: IslandTab | undefined): string | null => {
+  const key = tab ? aboutKeyOf(tab) : null;
+  return key !== null && (isColumnWidget(key) || isChatZone(key)) ? key : null;
 };
+
+/** The "Column" that is all a tile shows: it has a bar of commands, and no header. */
+const columnAlone = (leaf: IslandLeaf): string | null => (leaf.tabs.length === 1 ? columnKeyOf(leaf.tabs[0]) : null);
 
 /** The place of the bar of a "Column", at the top of its tile, over the room its content makes for it. */
 function ColumnBar({ widget, islandId, rect, style, onFocusIsland, children }: {
@@ -1973,7 +1980,7 @@ function ColumnBar({ widget, islandId, rect, style, onFocusIsland, children }: {
 }
 
 /** The frame of a tile: lower than its place when it holds a "Column", whose dashes are above it, whatever tab is in front. */
-const plateOf = (leaf: IslandLeaf, rect: Rect): Rect => (leaf.tabs.some((tab) => isColumnWidget(widgetOfTab(tab) ?? ''))
+const plateOf = (leaf: IslandLeaf, rect: Rect): Rect => (leaf.tabs.some((tab) => columnKeyOf(tab) !== null)
   ? { ...rect, y: rect.y + COLUMN_STRIP_PX, height: Math.max(0, rect.height - COLUMN_STRIP_PX) }
   : rect);
 
@@ -1985,9 +1992,8 @@ function ColumnStripPlace({ leaf, popup, style, onFocusIsland }: {
   onFocusIsland?: () => void;
 }): ReactElement {
   const place = useRef<HTMLDivElement>(null);
-  const active = leaf.tabs.find((tab) => tab.id === leaf.active);
-  const shown = (active && widgetOfTab(active)) ?? '';
-  useLayoutEffect(() => (place.current && isColumnWidget(shown) ? holdColumnStrip(shown, place.current) : undefined), [shown]);
+  const shown = columnKeyOf(leaf.tabs.find((tab) => tab.id === leaf.active));
+  useLayoutEffect(() => (place.current && shown !== null ? holdColumnStrip(shown, place.current) : undefined), [shown]);
   return (
     <div
       ref={place}
@@ -2004,7 +2010,7 @@ function ColumnStripPlace({ leaf, popup, style, onFocusIsland }: {
 
 /** The mark of a widget that has a problem to tell (`useWidgetAbout`), on its tab or its title. */
 function TabProblem({ tab, onOpen, className }: { tab: IslandTab; onOpen?: () => void; className?: string }): ReactElement {
-  return <TileProblemMark about={useIslandAbout(widgetOfTab(tab))} onOpen={onOpen} className={className} />;
+  return <TileProblemMark about={useIslandAbout(aboutKeyOf(tab))} onOpen={onOpen} className={className} />;
 }
 
 /**
@@ -2173,7 +2179,7 @@ function IslandHeader({
   const menuLook = shownLook(looks.own(menuTab), floating === true);
   // A widget lent by a zone goes back to it when closed: taking it out for good is another entry.
   const menuCard = lentCardOf(menuTab);
-  const menuAbout = useIslandAbout(widgetOfTab(menuTab));
+  const menuAbout = useIslandAbout(aboutKeyOf(menuTab));
   const menuItems = onMove ? (
     <TileMenuItems
       title={titleOf(menuTab)}
@@ -2544,7 +2550,7 @@ function StackPicker({
   const [dragged, setDragged] = useState<TabId | null>(null);
   const [over, setOver] = useState<TabId | null>(null);
   const menuTab = tabs.find((tab) => tab.id === menuTabId) ?? null;
-  const menuAbout = useIslandAbout(menuTab && widgetOfTab(menuTab));
+  const menuAbout = useIslandAbout(menuTab && aboutKeyOf(menuTab));
   const step = (tab: IslandTab, delta: -1 | 1): (() => void) | undefined => {
     const neighbour = tabs[tabs.findIndex((x) => x.id === tab.id) + delta];
     return neighbour && islandOf(neighbour.id) === islandOf(tab.id) ? () => onReorder(tab.id, neighbour.id, delta > 0) : undefined;

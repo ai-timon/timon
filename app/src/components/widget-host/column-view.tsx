@@ -9,12 +9,15 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { useDndMonitor, useDroppable } from '@dnd-kit/core';
 import { Pencil, Plus, X } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { TILE_HEADER_PX } from '@/components/tile-header/tile-header';
 import { AddWidgetCard } from './add-widget-card';
-import { columnFocus, toggleColumnBar } from './column-bar';
+import { columnFocus, columnHover, toggleColumnBar, useColumnBarShown } from './column-bar';
+import { useColumnStripPlace } from './column-strip';
 import { COLUMN_DROP_PREFIX } from './column-widget';
 import { columnName, columnTitle } from './widget-columns';
 import { useWidgetHost } from './widget-host';
@@ -139,7 +142,7 @@ export function ColumnDashes({ view, place }: { view: ColumnView; place?: unknow
 }
 
 /** The strip above a frame. `hanging`: from the top edge of the card; else where it is put (`column-strip.ts`). */
-export function ColumnStrip({ view, place, hanging }: { view: ColumnView; place?: unknown; hanging: boolean }): ReactElement {
+function ColumnStrip({ view, place, hanging }: { view: ColumnView; place?: unknown; hanging: boolean }): ReactElement {
   const { id } = view.model;
   return (
     // Only what can be pressed takes the pointer: beside it, what lies under a popup's strip does.
@@ -149,6 +152,26 @@ export function ColumnStrip({ view, place, hanging }: { view: ColumnView; place?
         'group-data-[column-popup]/strip:rounded-full group-data-[column-popup]/strip:bg-popover group-data-[column-popup]/strip:px-1 group-data-[column-popup]/strip:shadow-elev-2')}>
         <ColumnDashes view={view} place={place} />
       </div>
+    </div>
+  );
+}
+
+/** The whole of a "Column" that something frames: a card of a zone, a tile, a popup. */
+export function ColumnBody({ view, className }: { view: ColumnView; className?: string }): ReactElement {
+  const { id } = view.model;
+  const place = useColumnStripPlace(id);
+  const barShown = useColumnBarShown(id);
+  const strip = <ColumnStrip view={view} place={place} hanging={!place} />;
+  return (
+    <div data-widget-columns={id} {...columnHover(id)} className={cn(className, 'flex min-h-0 flex-col')}>
+      {place ? createPortal(strip, place) : strip}
+      <div aria-hidden data-column-bar-room="" className="shrink-0 transition-[height] duration-150" style={{ height: barShown ? TILE_HEADER_PX : 0 }} />
+      <ColumnPanels
+        view={view}
+        panelClassName="relative flex min-h-40 flex-1 flex-col overflow-hidden rounded-b-[11px] md:min-h-0"
+        zoneClassName="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden p-1.5"
+        inviteClassName="absolute inset-1.5 overflow-hidden"
+      />
     </div>
   );
 }

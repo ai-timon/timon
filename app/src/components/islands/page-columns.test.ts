@@ -133,6 +133,10 @@ test('a column dragged to the other border is an island its page paints, and clo
   assert.ok(!w.inIsland(RIGHT), 'the other one stays in the page');
   assert.equal(document.querySelectorAll(`[data-column="${LEFT}"]`).length, 1, 'never twice');
   assert.deepEqual([...columnsAway(w.calls.at(-1)!).keys()], [LEFT]);
+  // The tile of a "Column": the place of its dashes above the frame, its bar of commands, no title.
+  assert.equal(document.querySelectorAll('[data-island-strip]').length, 1);
+  assert.ok(document.querySelector(`[data-column-bar="${LEFT}"]`));
+  assert.equal(document.querySelector('[data-column-bar] [data-tile-title]')!.className, 'sr-only');
 
   await w.act(() => { document.querySelector<HTMLElement>('[data-tile-close]')!.click(); });
   assert.equal(w.workspace(), 'single');
