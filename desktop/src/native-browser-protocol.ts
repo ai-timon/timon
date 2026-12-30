@@ -14,7 +14,12 @@ export const BROWSER_ANNOTATE_STATE_CHANNEL = 'timon:annotate-state';
 export const BROWSER_ANNOTATE_TOGGLE_CHANNEL = 'timon:annotate-toggle';
 export const BROWSER_ANNOTATE_EVENT_CHANNEL = 'timon:annotate-event';
 export const BROWSER_ANNOTATE_PICK_AT_CHANNEL = 'timon:annotate-pick-at';
-export const DEFAULT_VIEWPORT = { width: 1366, height: 768, mobile: false };
+/** `width` and `height` are CSS pixels; `deviceScaleFactor` is how many device pixels paint each of them. */
+export const DEFAULT_VIEWPORT = { width: 1366, height: 768, mobile: false, deviceScaleFactor: 1 };
+/** Phones reach 3; past it only the memory of each frame grows. */
+export const MAX_DEVICE_SCALE_FACTOR = 3;
+/** The largest viewport at scale 1: a live stream never carries more device pixels than it. */
+const MAX_STREAM_PIXELS = 3840 * 2160;
 export const MAIN_BROWSER_LANE = 'main';
 /** The code beside the English `warning` of a command that opened a site another lane has open: interfaces translate it. */
 export const SHARED_ORIGIN_WARNING = 'shared_origin';
@@ -75,13 +80,40 @@ export function objectOf(value: unknown): Record<string, unknown> {
 }
 
 export function viewportOf(value: Record<string, unknown>): typeof DEFAULT_VIEWPORT {
-  const { width, height, mobile } = value;
+  // Absent from a client older than the field, and from a viewport saved before it.
+  const { width, height, mobile, deviceScaleFactor = 1 } = value;
   if (!Number.isInteger(width) || (width as number) < 240 || (width as number) > 3840
     || !Number.isInteger(height) || (height as number) < 240 || (height as number) > 2160
     || typeof mobile !== 'boolean') {
     throw new BrowserCommandError('Viewport must be 240–3840 × 240–2160 with a mobile flag.');
   }
-  return { width: width as number, height: height as number, mobile };
+  if (typeof deviceScaleFactor !== 'number' || !(deviceScaleFactor >= 1 && deviceScaleFactor <= MAX_DEVICE_SCALE_FACTOR)) {
+    throw new BrowserCommandError(`deviceScaleFactor must be between 1 and ${MAX_DEVICE_SCALE_FACTOR}.`);
+  }
+  return { width: width as number, height: height as number, mobile, deviceScaleFactor };
+}
+
+interface PixelSize { width: number; height: number }
+
+function devicePixels({ width, height }: PixelSize, scale: number): PixelSize {
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
+/**
+ * The size to give a captured frame of a `css` area painted at `deviceScaleFactor`. A frame between
+ * the CSS size and the device size keeps its own pixels: resampling it could only blur the text.
+ */
+export function frameSize(captured: PixelSize, css: PixelSize, deviceScaleFactor: number): PixelSize {
+  const device = devicePixels(css, deviceScaleFactor);
+  if (captured.width > device.width || captured.height > device.height) return device;
+  if (captured.width < css.width || captured.height < css.height) return { width: css.width, height: css.height };
+  return { width: captured.width, height: captured.height };
+}
+
+/** The size a live stream captures at: device pixels, within what the largest viewport already streams. */
+export function streamSize(css: PixelSize, deviceScaleFactor: number): PixelSize {
+  const affordable = Math.max(1, Math.sqrt(MAX_STREAM_PIXELS / (css.width * css.height)));
+  return devicePixels(css, Math.min(deviceScaleFactor, affordable));
 }
 
 /** Navigation never opens OS handlers or exposes files on the browser host. */

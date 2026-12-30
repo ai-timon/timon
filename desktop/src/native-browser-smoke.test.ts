@@ -161,7 +161,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(await evaluate('a', 'document.getElementById("field").value'), 'Bonjour mobil');
     let screenshot = await command('a', 'screenshot');
     console.log('SMOKE_CAPTURE');
-    assert.equal(screenshot.mimeType, 'image/jpeg');
+    assert.equal(screenshot.mimeType, 'image/png');
     assert.deepEqual(nativeImage.createFromBuffer(Buffer.from(screenshot.data, 'base64')).getSize(), { width: 1366, height: 768 });
     assert.ok(screenshot.data.length > 1000);
     await command('a', 'resize', { width: 390, height: 844, mobile: true });

@@ -6,7 +6,7 @@ import type { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { BrowserWindow, session, WebContentsView, ipcMain, type IpcMainEvent, type Rectangle, type Session, type WebContents, type WebPreferences, type DownloadItem, type NativeImage } from 'electron';
 import {
-  BrowserCommandError, BrowserPresentationTickets, browserUrlOf, DEFAULT_VIEWPORT,
+  BrowserCommandError, BrowserPresentationTickets, browserUrlOf, DEFAULT_VIEWPORT, frameSize,
   laneIdOf, MAIN_BROWSER_LANE, objectOf, profileIdOf, SHARED_ORIGIN_WARNING, viewportOf,
   browserFileName, browserFileChunk, BROWSER_FILE_CHUNK_BYTES, BROWSER_MAX_FILE_BYTES,
   BROWSER_PROMPT_CHANNEL, BROWSER_RECORD_EVENT_CHANNEL, BROWSER_RECORD_STATE_CHANNEL, BROWSER_RECORD_TOGGLE_CHANNEL,
@@ -250,6 +250,17 @@ async function captureFrame(contents: Pick<WebContents, 'capturePage' | 'isDestr
       await new Promise((resolve) => setTimeout(resolve, FRAME_RETRY_MS));
     }
   }
+}
+
+/** Past this a lossless frame (a page full of photos) outgrows what a model or a slow link takes. */
+const LOSSLESS_FRAME_MAX_BYTES = 3 * 1024 * 1024;
+
+/** A still frame as PNG, where text keeps its edges, or as JPEG when the picture is too heavy for it. */
+function encodeFrame(image: NativeImage): { data: string; mimeType: 'image/png' | 'image/jpeg' } {
+  const png = image.toPNG();
+  return png.length <= LOSSLESS_FRAME_MAX_BYTES
+    ? { data: png.toString('base64'), mimeType: 'image/png' }
+    : { data: image.toJPEG(90).toString('base64'), mimeType: 'image/jpeg' };
 }
 
 /** Where each tab's pointer last was, so the next movement starts from there. */
@@ -920,7 +931,7 @@ export class NativeBrowserEngine {
       const size = image.getSize();
       const target = thumbnailSize(size.width, size.height);
       const scaled = target.width === size.width && target.height === size.height ? image : image.resize({ ...target, quality: 'good' });
-      for (const quality of [72, 55, 40]) {
+      for (const quality of [85, 72, 55, 40]) {
         const jpeg = scaled.toJPEG(quality);
         if (jpeg.length <= ANNOTATION_THUMBNAIL_MAX_BYTES) {
           return { mimeType: 'image/jpeg', data: jpeg.toString('base64'), ...scaled.getSize() };
@@ -935,11 +946,12 @@ export class NativeBrowserEngine {
 
   get hasSessions(): boolean { return this.profiles.size > 0; }
 
-  mediaSource(profileId: string, laneId = MAIN_BROWSER_LANE): { webContents: WebContents; width: number; height: number } {
+  mediaSource(profileId: string, laneId = MAIN_BROWSER_LANE): { webContents: WebContents; width: number; height: number; deviceScaleFactor: number } {
     const lane = this.laneOf(this.requireProfile(profileIdOf(profileId)), laneIdOf(laneId));
     if (!lane) throw new BrowserCommandError('The requested browser lane is not open.', 404);
     this.assertDialogAllows(lane, 'mediaSource');
-    return { webContents: this.active(lane).view.webContents, width: lane.viewport.width, height: lane.viewport.height };
+    const { width, height, deviceScaleFactor } = lane.viewport;
+    return { webContents: this.active(lane).view.webContents, width, height, deviceScaleFactor };
   }
 
   private assertDialogAllows(lane: Lane | undefined, action: unknown): void {
@@ -1271,7 +1283,7 @@ export class NativeBrowserEngine {
         // answers (TODO #473). capturePage reads the last composited frame, painted or not.
         if (contents.isDestroyed()) throw new BrowserCommandError('The browser tab was closed.', 409);
         if (tab.crash) throw tab.crash;
-        const { width, height } = lane.viewport;
+        const { width, height, deviceScaleFactor } = lane.viewport;
         let timeout: ReturnType<typeof setTimeout> | undefined;
         let image = await Promise.race([
           this.untilCrash(tab, captureFrame(contents)),
@@ -1281,10 +1293,12 @@ export class NativeBrowserEngine {
           }),
         ]).finally(() => clearTimeout(timeout));
         if (image.isEmpty()) throw new BrowserCommandError('The page has no frame to capture yet.', 503);
-        // The frame is in device pixels: keep the CSS-px size agents and the panel always received.
+        // The frame is in device pixels. An agent aims at what it reads on the picture, so its own stays in
+        // CSS pixels; the panel maps its pointer through the declared CSS size and gets every pixel.
         const size = image.getSize();
-        if (size.width !== width || size.height !== height) image = image.resize({ width, height, quality: 'good' });
-        return { data: image.toJPEG(72).toString('base64'), mimeType: 'image/jpeg', width, height };
+        const target = frameSize(size, { width, height }, body.commandActor === 'human' ? deviceScaleFactor : 1);
+        if (size.width !== target.width || size.height !== target.height) image = image.resize({ ...target, quality: 'good' });
+        return { ...encodeFrame(image), width, height };
       }
       case 'newTab': {
         const url = browserUrlOf(body.url ?? 'about:blank');
@@ -2150,10 +2164,10 @@ ${CHROME_SHIM_SOURCE}`, runImmediately: true,
     await this.cdp(tab, 'Page.enable');
     await this.cdp(tab, 'Page.setInterceptFileChooserDialog', { enabled: true });
     await this.prepareDocuments(tab);
-    const { width, height, mobile } = lane.viewport;
+    const { width, height, mobile, deviceScaleFactor } = lane.viewport;
     tab.view.setBounds(this.viewBounds(profile, lane, tab));
     await this.cdp(tab, 'Emulation.setDeviceMetricsOverride', {
-      width, height, mobile, deviceScaleFactor: 1, screenWidth: width, screenHeight: height,
+      width, height, mobile, deviceScaleFactor, screenWidth: width, screenHeight: height,
     });
     await this.cdp(tab, 'Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 1 });
     await this.cdp(tab, 'Emulation.setFocusEmulationEnabled', { enabled: true });
@@ -2247,7 +2261,7 @@ ${CHROME_SHIM_SOURCE}`, runImmediately: true,
     if (!presentation) return null;
     const lane = this.laneOf(this.profiles.get(presentation.profileId), presentation.laneId);
     const contents = lane?.tabs.get(lane.activeTabId)?.view.webContents;
-    if (!contents || contents.isDestroyed()) return null;
+    if (!lane || !contents || contents.isDestroyed()) return null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const image = await Promise.race([
       contents.capturePage().catch(() => null),
@@ -2256,8 +2270,9 @@ ${CHROME_SHIM_SOURCE}`, runImmediately: true,
     if (!image || image.isEmpty()) return null;
     const { width, height } = presentation.bounds;
     const size = image.getSize();
-    const sized = size.width === width && size.height === height ? image : image.resize({ width, height, quality: 'good' });
-    return { data: sized.toJPEG(85).toString('base64'), mimeType: 'image/jpeg', width, height };
+    const target = frameSize(size, { width, height }, lane.viewport.deviceScaleFactor);
+    const sized = size.width === target.width && size.height === target.height ? image : image.resize({ ...target, quality: 'good' });
+    return { ...encodeFrame(sized), width, height };
   }
 
   /** The presentation showing this lane, if any: a window presents one lane of a profile at a time. */

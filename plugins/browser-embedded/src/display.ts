@@ -12,6 +12,21 @@ export function fitDesktopViewport(width: number, height: number) {
   };
 }
 
+/** The densest page the browser host paints (`MAX_DEVICE_SCALE_FACTOR` of the desktop's protocol). */
+const MAX_PAGE_SCALE = 3;
+
+/**
+ * How many pixels the page paints per CSS pixel, so that one of its pixels lands on one of the
+ * screen's. `pixelRatio` is the screen's for the unit `area` is measured in. The whole desktop is
+ * shown reduced, so it needs less: rounded up to a quarter, or every step of a panel being resized
+ * would repaint the page and restart its stream.
+ */
+export function pageScale(pixelRatio: number, desktop: boolean, area: { width: number; height: number }): number {
+  const wanted = desktop ? Math.ceil(pixelRatio * fitDesktopViewport(area.width, area.height).scale * 4) / 4 : pixelRatio;
+  // Four decimals drop the noise of a ratio divided by the interface size, and stay under a pixel on any panel.
+  return Number.isFinite(wanted) ? Math.min(MAX_PAGE_SCALE, Math.max(1, Math.round(wanted * 10_000) / 10_000)) : 1;
+}
+
 /** Size the frame itself: object-fit does not resize an iframe's document. */
 export function applyBrowserFrameDisplay(frame: HTMLIFrameElement, mode: DisplayMode, force = false): void {
   const bounds = frame.parentElement?.getBoundingClientRect();

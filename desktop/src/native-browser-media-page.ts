@@ -17,6 +17,9 @@ export const mediaPage = `<!doctype html><meta charset="utf-8">
   let stream, recorder, peer, failure = null, ended = false, sequence = 0;
   let queue = [], queued = 0, pendingBlobBytes = 0, blobs = Promise.resolve();
   const limit = 8 * 1024 * 1024;
+  // Bits follow the pixels captured, from the rate a 1366 x 768 page always had: a HiDPI frame at that
+  // rate smears small text. The cap keeps a slow link able to follow.
+  const bitrate = (base, cap, width, height) => Math.round(Math.min(cap, Math.max(base, base * width * height / (1366 * 768))));
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const iceComplete = pc => new Promise((resolve, reject) => {
     if (pc.iceGatheringState === 'complete') return resolve();
@@ -37,13 +40,15 @@ export const mediaPage = `<!doctype html><meta charset="utf-8">
         video: { frameRate: { max: 30 }, width: { max: width }, height: { max: height } }, audio
       });
       for (const track of stream.getTracks()) track.onended = () => { failure = 'Browser capture ended'; stop(); };
+      // A page is mostly text: under load the encoder gives up frames before it gives up resolution.
+      for (const track of stream.getVideoTracks()) if ('contentHint' in track) track.contentHint = 'detail';
       if (offer) {
-        peer = new RTCPeerConnection({ iceServers: [] });
+        peer =new RTCPeerConnection({ iceServers: [] });
         for (const track of stream.getTracks()) {
           const sender = peer.addTrack(track, stream);
           if (track.kind === 'video') {
             const parameters = sender.getParameters();
-            parameters.encodings = [{ maxBitrate: 3000000, maxFramerate: 30 }];
+            parameters.encodings = [{ maxBitrate: bitrate(3000000, 12000000, width, height), maxFramerate: 30 }];
             await sender.setParameters(parameters).catch(() => {});
           }
         }
@@ -62,7 +67,7 @@ export const mediaPage = `<!doctype html><meta charset="utf-8">
         if (mimeType && stream.getAudioTracks().length) recorded = new MediaStream(stream.getVideoTracks());
       }
       if (!mimeType) { stop(); throw new Error('An encoded browser stream is not supported by this runtime'); }
-      recorder = new MediaRecorder(recorded, { mimeType, videoBitsPerSecond: 2500000, audioBitsPerSecond: 96000 });
+      recorder = new MediaRecorder(recorded, { mimeType, videoBitsPerSecond: bitrate(2500000, 5000000, width, height), audioBitsPerSecond: 96000 });
       recorder.onerror = event => { failure = event.error?.message || 'Browser encoder failed'; stop(); };
       recorder.ondataavailable = event => {
         if (!event.data.size || ended) return;

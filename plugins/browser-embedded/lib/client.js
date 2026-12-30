@@ -54,7 +54,7 @@ function apply(ctx) {
       singletonBy: "agent",
       minWidth: 320
     }
-  }, onDemand(async () => ({ default: (await import("/api/ui/plugin-bundles/browser-embedded/client-island-EVQOUEPP.js")).BrowserIsland })));
+  }, onDemand(async () => ({ default: (await import("/api/ui/plugin-bundles/browser-embedded/client-island-UKP2MZIA.js")).BrowserIsland })));
   ctx.slots.register({ slot: "settings.browser", key: "navigation-pilot" }, onDemand(async () => ({ default: (await import("/api/ui/plugin-bundles/browser-embedded/client-pilot-settings-3JU5I5IE.js")).BrowserPilotSettings })));
 }
 export {

@@ -588,6 +588,19 @@ function BrowserCredentials({ profileId, url, controlled, command, close }) {
 
 // src/display.ts
 var DESKTOP_RES = { width: 1366, height: 768 };
+function fitDesktopViewport(width, height) {
+  const scale = Math.max(0, Math.min(width / DESKTOP_RES.width, height / DESKTOP_RES.height));
+  return {
+    scale,
+    left: Math.max(0, (width - DESKTOP_RES.width * scale) / 2),
+    top: Math.max(0, (height - DESKTOP_RES.height * scale) / 2)
+  };
+}
+var MAX_PAGE_SCALE = 3;
+function pageScale(pixelRatio, desktop, area) {
+  const wanted = desktop ? Math.ceil(pixelRatio * fitDesktopViewport(area.width, area.height).scale * 4) / 4 : pixelRatio;
+  return Number.isFinite(wanted) ? Math.min(MAX_PAGE_SCALE, Math.max(1, Math.round(wanted * 1e4) / 1e4)) : 1;
+}
 
 // src/google-signin.ts
 var GOOGLE_ACCOUNTS_HOST = "accounts.google.com";
@@ -1376,10 +1389,13 @@ function NativeBrowserView({ agent, visible, available, capabilityError, retryCa
   const [area, setArea] = useState5({ x: 0, y: 0, width: 0, height: 0 });
   const surface = useRef5(null);
   const nativeViewRef = useRef5(false);
+  const [pixelRatio, setPixelRatio] = useState5(1);
   const measureSurface = useCallback(() => {
     const rect = surface.current?.getBoundingClientRect();
     if (!rect) return null;
-    const next = browserPanelBounds(rect, { width: window.innerWidth, height: window.innerHeight }, nativeViewRef.current ? cachedUiZoom() : 1);
+    const zoom = nativeViewRef.current ? cachedUiZoom() : 1;
+    const next = browserPanelBounds(rect, { width: window.innerWidth, height: window.innerHeight }, zoom);
+    setPixelRatio(window.devicePixelRatio / zoom);
     setArea((old) => JSON.stringify(old) === JSON.stringify(next) ? old : next);
     return next;
   }, []);
@@ -1466,6 +1482,7 @@ function NativeBrowserView({ agent, visible, available, capabilityError, retryCa
   }, [electron, measureSurface]);
   const mobileViewport = display === "mobile" || display === "auto" && narrow && !electron;
   const viewport = display === "desktop" ? DESKTOP_RES : { width: Math.min(display === "mobile" ? 430 : 3840, Math.max(240, area.width)), height: Math.min(2160, Math.max(240, area.height)) };
+  const deviceScaleFactor = pageScale(pixelRatio, display === "desktop", area);
   const islandDragging = useIslandGesture();
   const appCovered = useNativeViewsCovered();
   const underPopup = useIslandUnderPopup();
@@ -1495,7 +1512,7 @@ function NativeBrowserView({ agent, visible, available, capabilityError, retryCa
     }
     return browserCommand(profile.id, action, data);
   }, [profile, browserCommand]);
-  const viewportRevision = `${mediaRevision}:${status?.width}:${status?.height}:${status?.mobile}`;
+  const viewportRevision = `${mediaRevision}:${status?.width}:${status?.height}:${status?.mobile}:${status?.deviceScaleFactor}`;
   const media = useBrowserMedia(video, mediaEnabled, profile?.id ?? null, status?.activeTabId ?? null, audioEnabled, mediaCommand, viewportRevision);
   const streamTriedOn = useRef5(null);
   useEffect6(() => {
@@ -1608,7 +1625,7 @@ function NativeBrowserView({ agent, visible, available, capabilityError, retryCa
       if (!stillMeasured()) return;
       const size = presentedSize.current;
       if (bridge && size && (size.width !== viewport.width || size.height !== viewport.height)) await leaveNativeView(bridge);
-      await browserCommand(profile.id, "resize", { ...viewport, mobile: mobileViewport });
+      await browserCommand(profile.id, "resize", { ...viewport, mobile: mobileViewport, deviceScaleFactor });
       await attach();
     }).then(() => {
       if (!cancelled && overlay) refresh = setInterval(() => {
@@ -1630,7 +1647,7 @@ function NativeBrowserView({ agent, visible, available, capabilityError, retryCa
       }).catch(() => {
       });
     };
-  }, [visible, profile?.id, status?.running, controlled, modal, watchingLane, area.x, area.y, area.width, area.height, overlay, mobileViewport, viewport.width, viewport.height, browserCommand, queueNativeView, leaveNativeView, measureSurface, bindingKey]);
+  }, [visible, profile?.id, status?.running, controlled, modal, watchingLane, area.x, area.y, area.width, area.height, overlay, mobileViewport, viewport.width, viewport.height, deviceScaleFactor, browserCommand, queueNativeView, leaveNativeView, measureSurface, bindingKey]);
   const conversationKey = `${conversation.agent}|${conversation.mission ?? ""}|${"fresh" in conversation ? "fresh" : ""}`;
   useEffect6(() => {
     void reattach.current?.().catch(() => {

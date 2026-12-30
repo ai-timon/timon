@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  authorizedBearer, browserUrlOf, BrowserPresentationTickets, laneIdOf, profileIdOf, trustedBrowserSender, viewportOf,
+  authorizedBearer, browserUrlOf, BrowserPresentationTickets, frameSize, laneIdOf, profileIdOf, streamSize, trustedBrowserSender, viewportOf,
   browserFileName, browserFileChunk, BROWSER_FILE_CHUNK_BYTES,
 } from './native-browser-protocol.js';
 
@@ -91,8 +91,32 @@ test('presentation IPC accepts only the trusted window main frame and origin', (
 });
 
 test('viewports validate dimensions and explicit mobile emulation', () => {
-  assert.deepEqual(viewportOf({ width: 390, height: 844, mobile: true }), { width: 390, height: 844, mobile: true });
+  assert.deepEqual(viewportOf({ width: 390, height: 844, mobile: true }), { width: 390, height: 844, mobile: true, deviceScaleFactor: 1 });
   for (const invalid of [{ width: 0 }, { width: 4096 }, { height: Infinity }, { width: 390.5 }, { mobile: 'true' }]) {
     assert.throws(() => viewportOf({ width: 1366, height: 768, mobile: false, ...invalid }));
   }
+});
+
+test('a viewport takes the scale of the screen that shows it, within what a page may be painted at', () => {
+  const size = { width: 390, height: 844, mobile: true };
+  for (const deviceScaleFactor of [1, 1.25, 2, 3]) assert.equal(viewportOf({ ...size, deviceScaleFactor }).deviceScaleFactor, deviceScaleFactor);
+  for (const deviceScaleFactor of [0, -1, 0.5, 3.01, Infinity, NaN, '2', null]) {
+    assert.throws(() => viewportOf({ ...size, deviceScaleFactor }), /deviceScaleFactor/);
+  }
+});
+
+test('a frame is reduced to device pixels, never to CSS pixels on a HiDPI viewport', () => {
+  const css = { width: 800, height: 600 };
+  assert.deepEqual(frameSize({ width: 1600, height: 1200 }, css, 1), css);
+  assert.deepEqual(frameSize({ width: 1600, height: 1200 }, css, 2), { width: 1600, height: 1200 });
+  assert.deepEqual(frameSize({ width: 1600, height: 1200 }, css, 1.25), { width: 1000, height: 750 });
+  assert.deepEqual(frameSize({ width: 1000, height: 750 }, css, 2), { width: 1000, height: 750 }, 'a less dense host keeps its own pixels');
+  assert.deepEqual(frameSize({ width: 400, height: 300 }, css, 2), css);
+});
+
+test('a stream captures device pixels, within what the largest viewport already streams', () => {
+  assert.deepEqual(streamSize({ width: 1366, height: 768 }, 1), { width: 1366, height: 768 });
+  assert.deepEqual(streamSize({ width: 390, height: 700 }, 3), { width: 1170, height: 2100 });
+  assert.deepEqual(streamSize({ width: 3840, height: 2160 }, 3), { width: 3840, height: 2160 });
+  assert.deepEqual(streamSize({ width: 1920, height: 1080 }, 3), { width: 3840, height: 2160 });
 });

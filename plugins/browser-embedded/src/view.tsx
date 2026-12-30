@@ -11,7 +11,7 @@ import { apiErrorMessage, cn, getLocale } from '@timon/ui';
 import { addressBarTarget, browserPanelBounds, detachedFrame, LANE_FOLLOW_QUIET_MS, laneCommandInput, laneLabel, laneToFollow, MAIN_BROWSER_LANE, nativeBrowserCommand, profileName, profileOptionLabel, profileOwnerLabel, SHARED_ORIGIN_WARNING, sharedLaneSites, shouldAutoClaim } from './browser.js';
 import { BrowserChromeSignin, chromeSigninReport, type ChromeSigninReason, type ChromeSigninStatus } from './chrome-signin.js';
 import { BrowserCredentials } from './credentials.js';
-import { DESKTOP_RES } from './display.js';
+import { DESKTOP_RES, pageScale } from './display.js';
 import { EMPTY_TAB_TRAIL, googleSigninPlan, isGoogleAccountsPage, isGoogleSigninRejected, noteUserTab, trackBrowserTabs, type GoogleSigninPlan } from './google-signin.js';
 import { browserInputQueue, type RemoteInput } from './input.js';
 import { BrowserPrompts } from './prompts.js';
@@ -128,10 +128,15 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
   const surface = useRef<HTMLDivElement>(null);
   // The native view is placed in window DIPs: under the desktop's interface size a CSS pixel is `zoom` of them.
   const nativeViewRef = useRef(false);
+  /** Screen pixels per unit of `area`. Read with it: a window dragged to another screen changes this alone. */
+  const [pixelRatio, setPixelRatio] = useState(1);
   const measureSurface = useCallback(() => {
     const rect = surface.current?.getBoundingClientRect();
     if (!rect) return null;
-    const next = browserPanelBounds(rect, { width: window.innerWidth, height: window.innerHeight }, nativeViewRef.current ? cachedUiZoom() : 1);
+    const zoom = nativeViewRef.current ? cachedUiZoom() : 1;
+    const next = browserPanelBounds(rect, { width: window.innerWidth, height: window.innerHeight }, zoom);
+    // `devicePixelRatio` counts the interface size in, and so do DIPs: taken out, the screen's own scale is left.
+    setPixelRatio(window.devicePixelRatio / zoom);
     setArea((old) => JSON.stringify(old) === JSON.stringify(next) ? old : next);
     return next;
   }, []);
@@ -206,6 +211,7 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
   }, [electron, measureSurface]);
   const mobileViewport = display === 'mobile' || (display === 'auto' && narrow && !electron);
   const viewport = display === 'desktop' ? DESKTOP_RES : { width: Math.min(display === 'mobile' ? 430 : 3840, Math.max(240, area.width)), height: Math.min(2160, Math.max(240, area.height)) };
+  const deviceScaleFactor = pageScale(pixelRatio, display === 'desktop', area);
   // The native view is painted above the DOM: no drop layer can cover it. While
   // an island drag or a window move runs it takes the modal path — view
   // detached, last capture shown — and comes back at the end of the gesture
@@ -246,7 +252,7 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
     }
     return browserCommand<T>(profile.id, action, data);
   }, [profile, browserCommand]);
-  const viewportRevision = `${mediaRevision}:${status?.width}:${status?.height}:${status?.mobile}`;
+  const viewportRevision = `${mediaRevision}:${status?.width}:${status?.height}:${status?.mobile}:${status?.deviceScaleFactor}`;
   const media = useBrowserMedia(video, mediaEnabled, profile?.id ?? null, status?.activeTabId ?? null, audioEnabled, mediaCommand, viewportRevision);
   // Only a stream tried on this lane fails it: the error the user's own tabs left behind is not its.
   const streamTriedOn = useRef<string | null>(null);
@@ -345,7 +351,7 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
       // first, so that its last frame fills the surface meanwhile.
       const size = presentedSize.current;
       if (bridge && size && (size.width !== viewport.width || size.height !== viewport.height)) await leaveNativeView(bridge);
-      await browserCommand(profile.id, 'resize', { ...viewport, mobile: mobileViewport });
+      await browserCommand(profile.id, 'resize', { ...viewport, mobile: mobileViewport, deviceScaleFactor });
       await attach();
     }).then(() => { if (!cancelled && overlay) refresh = setInterval(() => { void queueNativeView(attach).catch((err) => { if (stillMeasured()) setError((err as Error).message); }); }, 25_000); })
       .catch((err) => { if (stillMeasured()) setError((err as Error).message); });
@@ -360,7 +366,7 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
         await leaveNativeView(bridge);
       }).catch(() => {});
     };
-  }, [visible, profile?.id, status?.running, controlled, modal, watchingLane, area.x, area.y, area.width, area.height, overlay, mobileViewport, viewport.width, viewport.height, browserCommand, queueNativeView, leaveNativeView, measureSurface, bindingKey]);
+  }, [visible, profile?.id, status?.running, controlled, modal, watchingLane, area.x, area.y, area.width, area.height, overlay, mobileViewport, viewport.width, viewport.height, deviceScaleFactor, browserCommand, queueNativeView, leaveNativeView, measureSurface, bindingKey]);
   // The chat moved to another conversation: the desktop's bubble hears it without the view being detached.
   const conversationKey = `${conversation.agent}|${conversation.mission ?? ''}|${'fresh' in conversation ? 'fresh' : ''}`;
   useEffect(() => { void reattach.current?.().catch(() => {}); }, [conversationKey]);

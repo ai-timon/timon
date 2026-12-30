@@ -76,7 +76,7 @@ const PANEL = { x: 100, y: 50, ...VIEW };
     assert.deepEqual(moves.splice(0), [], 'a resize to the same size keeps the view in the window');
     assert.ok(corners.every(x => x === 120), 'the presented view never went to the host corner: ' + corners.join(','));
     const frame = await engine.presentedFrame(ui);
-    assert.equal(frame.mimeType, 'image/jpeg');
+    assert.equal(frame.mimeType, 'image/png');
     assert.deepEqual([frame.width, frame.height], [VIEW.width, VIEW.height]);
     const image = nativeImage.createFromBuffer(Buffer.from(frame.data, 'base64'));
     const offset = (Math.floor(VIEW.height / 2) * VIEW.width + Math.floor(VIEW.width / 2)) * 4;

@@ -181,7 +181,8 @@ test('the agent never holds the lease: the user and the agent drive the browser 
   const viewer = await call(`${profile.id}/command`, { action: 'start', clientId: pane });
   assert.deepEqual(viewer.json.result.control, { holder: null, kind: null });
   // The user acts while the agent is mid-session: no 409, no "take control" step.
-  assert.equal((await call(`${profile.id}/command`, { action: 'resize', width: 390, height: 844, clientId: pane })).status, 200);
+  assert.equal((await call(`${profile.id}/command`, { action: 'resize', width: 390, height: 844, deviceScaleFactor: 2, clientId: pane })).status, 200);
+  assert.equal(calls.at(-1)?.command.deviceScaleFactor, 2, 'the scale of the viewer\'s screen reaches the browser host');
   assert.equal((await call('mission/command', { action: 'input', event: { type: 'key', key: 'Enter' } }, 'mission')).status, 200, 'the agent keeps working while the user holds the lease');
   assert.equal((await call('mission/command', { action: 'navigate', url: 'https://example.com/next' }, 'mission')).status, 200);
   const sameStatus = await call(`${profile.id}/command`, { action: 'status', clientId: pane });
