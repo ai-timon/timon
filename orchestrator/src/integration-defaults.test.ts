@@ -5,18 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setSetting } from './settings.js';
 import { systemApi } from '../tests/helpers/system-api.js';
-import { readVideoFactoryProgress, vfDbPath } from '../../plugins/video-factory/src/progress.js';
-import { useTimon } from '../../plugins/video-factory/src/timon.js';
-import { useTimon as useVaultTimon } from '../../plugins/vault/src/timon.js';
+import { useTimon } from '../../plugins/vault/src/timon.js';
 import { getVaultDisc } from '../../plugins/vault/src/vault-disc.js';
 import { getVaultGraph, getVaultNote } from '../../plugins/vault/src/vault-graph.js';
 
-useTimon(await systemApi('video-factory'));
-useVaultTimon(await systemApi('vault'));
+useTimon(await systemApi('vault'));
 
 test('empty integrations do not discover personal data', async () => {
   setSetting('TIMON_BRAIN_VAULT', '');
-  setSetting('VF_DB_PATH', '');
   const original = globalThis.fetch;
   let calls = 0;
   globalThis.fetch = async () => { calls++; throw new Error('unexpected request'); };
@@ -25,8 +21,6 @@ test('empty integrations do not discover personal data', async () => {
     assert.equal(getVaultGraph().nodes.length, 0);
     assert.equal(getVaultDisc().nodes.length, 0);
     assert.equal(getVaultNote('private'), null);
-    assert.equal(vfDbPath(), '');
-    assert.equal(readVideoFactoryProgress().available, false);
   } finally { globalThis.fetch = original; }
 });
 

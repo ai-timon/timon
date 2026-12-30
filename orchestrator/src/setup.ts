@@ -190,8 +190,6 @@ export function applySetup(
   if (existed && !force) {
     throw new SetupError(`${file} already exists — setup refuses to overwrite it`);
   }
-  // Personal integrations are opt-in on a fresh installation.
-  cfg.modules = { ...(cfg.modules as Record<string, unknown> ?? {}), '@timon/video-factory': false };
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(cfg, null, 2)}\n`);
   // Writing does NOT arm step 5 any more (12/09/2026): only the end of a first

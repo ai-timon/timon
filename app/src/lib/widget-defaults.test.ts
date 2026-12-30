@@ -16,7 +16,7 @@ const ids = [
   'plugin:kanban:pull-requests', 'plugin:kanban:landings', 'plugin:github-issues:issues',
   ...ADD_WIDGET_IDS,
   'plugin:docker-supervision:docker', 'plugin:skills-widget:skills', 'plugin:mcp-widget:mcp',
-  'plugin:projects:overview', 'plugin:@timon/agents:team', 'plugin:@timon/video-factory:video',
+  'plugin:projects:overview', 'plugin:@timon/agents:team',
 ];
 const constraints: WidgetConstraints[] = ids.map(id => ({ id, defaultHeight: 260, minHeight: 76, defaultZone: 'gauche', defaultRank: 0 }));
 
@@ -61,7 +61,7 @@ test('a fresh install opens on the short arrangement the product ships (05/11/20
   assert.ok(canvas.every(w => w.heightMode !== 'fill'), 'alone in its column, a placeholder keeps its own height');
 
   // Nothing shipped places these, on any view.
-  for (const gone of ['video-factory', 'clock', 'trace', 'skills', 'mcp', 'project-todo']) {
+  for (const gone of ['clock','trace', 'skills', 'mcp', 'project-todo']) {
     assert.ok([...cockpit, ...chat, ...canvas].every(w => !w.id.includes(gone)), gone);
   }
   assert.ok(chat.every(w => w.id !== MAIN_AGENT_WIDGET_ID));
@@ -73,6 +73,22 @@ test('saved placements survive and new plugins stay in the palette', () => {
   assert.deepEqual(result.find(w => w.id === saved[0]!.id), saved[0]);
   assert.ok(result.filter(w => w.id !== saved[0]!.id).every(w => w.removed));
   assert.ok(mergeWorkspaceWidgets([], constraints, '/').every(w => w.removed));
+});
+
+test('a layout saved with the removed video card loads without it, its neighbours in place', () => {
+  const docker = 'plugin:docker-supervision:docker';
+  const skills = 'plugin:skills-widget:skills';
+  for (const video of ['plugin:video-factory:video', 'plugin:@timon/video-factory:video']) {
+    const saved = [
+      { id: docker, rail: 'chat.right.widget', rang: 0, hauteur: 200, group: 'stack:mine:1' },
+      { id: video, rail: 'chat.right.widget', rang: 1, hauteur: 240, group: 'stack:mine:1', activeTab: true },
+      { id: skills, rail: 'chat.right.widget', rang: 2, hauteur: 300 },
+    ];
+    const merged = mergeWorkspaceWidgets(saved, constraints, '/chat');
+    assert.ok(merged.every(w => w.id !== video), video);
+    const right = merged.filter(w => !w.removed && w.rail === 'chat.right.widget').sort((a, b) => a.rang - b.rang);
+    assert.deepEqual(right.map(w => [w.id, w.hauteur]), [[docker, 200], [skills, 300]]);
+  }
 });
 
 test('a starter never places a widget this install does not have', () => {

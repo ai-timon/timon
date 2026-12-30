@@ -26,7 +26,7 @@ const ROWS: SettingsRowLike[] = [
   { key: 'TIMON_LOG_SYSTEM_PROMPT', group: 'Misc', advanced: true },
   { key: 'TIMON_DIGEST_HOT_DAYS', group: 'Global digest', advanced: false },
   { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', group: 'Infra', advanced: false, owner: 'browser-recording' },
-  { key: 'VF_DB_PATH', group: 'Infra', advanced: false, owner: '@timon/video-factory' },
+  { key: 'ACME_DB_PATH', group: 'Infra', advanced: false, owner: '@acme/studio' },
   { key: 'TIMON_TTS_URL', group: 'Infra', advanced: false, owner: '@timon/tts' },
 ];
 
@@ -35,7 +35,7 @@ function input(over: Partial<SettingsLayoutInput> = {}): SettingsLayoutInput {
     rows: ROWS,
     includeAdvanced: true,
     pluginStates: new Map(),
-    pluginLabels: new Map([['@timon/video-factory', 'Video factory']]),
+    pluginLabels: new Map([['@acme/studio', 'Acme studio']]),
     plugins: [],
     graftedGroups: new Set(),
     desktop: false,
@@ -66,7 +66,7 @@ test('the local-LLM settings have their own tab under AI models', () => {
 
 test('an owner with a functional home files there, any other owner under Plugins', () => {
   assert.deepEqual(placeSetting(ROWS[7]!), { category: 'network', tab: 'browser' });
-  assert.deepEqual(placeSetting(ROWS[8]!), { category: 'plugins', tab: '@timon/video-factory' });
+  assert.deepEqual(placeSetting(ROWS[8]!), { category: 'plugins', tab: '@acme/studio' });
 });
 
 test('the built-in terminal switch sits in Interface › Terminal, where "terminal unavailable" points', () => {
@@ -111,16 +111,16 @@ test('advanced rows are always listed, except under a preset that hides the zone
 
 test('the settings of a disabled owner plugin are hidden', () => {
   const layout = buildSettingsLayout(input({
-    pluginStates: new Map([['@timon/video-factory', 'disabled'], ['@timon/tts', 'active']]),
+    pluginStates: new Map([['@acme/studio', 'disabled'], ['@timon/tts', 'active']]),
   }));
   assert.deepEqual(tabIds(layout, 'plugins'), ['@timon/tts']);
 });
 
 test('owner tabs under Plugins carry the plugin label', () => {
   const plugins = buildSettingsLayout(input()).find((c) => c.id === 'plugins')!;
-  const vf = plugins.tabs.find((t) => t.id === '@timon/video-factory');
-  assert.ok(vf && vf.kind === 'rows');
-  assert.equal(vf.ownerLabel, 'Video factory');
+  const studio = plugins.tabs.find((t) => t.id === '@acme/studio');
+  assert.ok(studio && studio.kind === 'rows');
+  assert.equal(studio.ownerLabel, 'Acme studio');
 });
 
 test('a mapped plugin pane lands in its category, a third-party one under Plugins', () => {

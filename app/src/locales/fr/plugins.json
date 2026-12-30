@@ -245,10 +245,6 @@
         "label": "Discord",
         "description": "Parlez à un agent en message privé, dans un salon ou un fil Discord, avec votre propre bot ou l’application Timon."
       },
-      "video-factory": {
-        "label": "Usine vidéo",
-        "description": "Rend une vidéo à partir d'une image et d'un prompt."
-      },
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Redémarrer et reconstruire Timon depuis l'interface."

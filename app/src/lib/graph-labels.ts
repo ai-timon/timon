@@ -44,7 +44,7 @@ export function nodeName(d: LabelNode): string {
   return d.pole?.name ?? d.projectGroup?.name ?? d.displayName ?? d.id;
 }
 
-/** Two letters for a node without a picture: `video-factory` → `VF`,
+/** Two letters for a node without a picture: `web-shop` → `WS`,
  *  `_main.perso` → `MP`, `timon` → `TI`. */
 export function initials(name: string): string {
   // Letters and digits only, read by code point: a display name may hold

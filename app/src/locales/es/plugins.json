@@ -477,10 +477,6 @@
         "label": "Discord",
         "description": "Habla con un agente en mensajes directos, canales e hilos de Discord, con tu propio bot o la app de Timon."
       },
-      "video-factory": {
-        "label": "Fábrica de vídeo",
-        "description": "Genera vídeos a partir de una imagen fija y un prompt."
-      },
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Reinicia y reconstruye el orquestador desde la interfaz. Requiere systemd."
