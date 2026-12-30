@@ -155,8 +155,8 @@ function buildLayout(
   // An island keeps its id when one of its tabs stays in it: an `open` still
   // waiting on its card, which targets that island, is not made stale.
   const islandOfTab = new Map(collectLeaves(current.root).flatMap((leaf) => leaf.tabs.map((tab) => [tab.id, leaf.id] as const)));
-  // An island that keeps its id keeps the glass its menu set (`glassScope`).
-  const glassOfIsland = new Map(collectLeaves(current.root).flatMap((leaf) => (leaf.glassScope ? [[leaf.id, leaf.glassScope] as const] : [])));
+  // An island that keeps its id keeps what its menu set: its glass, its hidden header.
+  const leafOfIsland = new Map(collectLeaves(current.root).map((leaf) => [leaf.id, leaf] as const));
   const usedIslands = new Set<string>();
   const used = new Set<string>();
   const tabFor = (content: IslandContent): IslandTab => {
@@ -184,13 +184,14 @@ function buildLayout(
       if (!tabs.length) return null;
       const kept = tabs.map((tab) => islandOfTab.get(tab.id)).find((id): id is string => id !== undefined && !usedIslands.has(id));
       if (kept) usedIslands.add(kept);
-      const glassScope = kept ? glassOfIsland.get(kept) : undefined;
+      const { glassScope, headerHidden } = (kept ? leafOfIsland.get(kept) : undefined) ?? {};
       const leaf: IslandLeaf = {
         id: kept ?? newIslandId(),
         kind: 'leaf',
         tabs,
         active: (tabs[node.active ?? 0] ?? tabs[0]!).id,
         ...(glassScope ? { glassScope } : {}),
+        ...(headerHidden ? { headerHidden } : {}),
       };
       leafIds.push({ path: path.join('.'), id: leaf.id });
       return leaf;

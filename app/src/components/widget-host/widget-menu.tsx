@@ -21,13 +21,22 @@ const ITEM = 'flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 outlin
 const NATIVE = 'input, textarea, select, a[href], [contenteditable=""], [contenteditable="true"]';
 export const wantsNativeMenu = (target: EventTarget | null): boolean => target instanceof Element && target.closest(NATIVE) !== null;
 
+/** The header of the card a menu is about: whether it paints one to hide (read when the menu opens), and whether it is hidden. */
+export type WidgetHeaderState = { present: () => boolean; hidden: boolean };
+
+/** A component of its own: the menu's content is rendered with the card, before it is painted; this only once the menu is open. */
+function HideHeaderItem({ header, onChange }: { header: WidgetHeaderState; onChange: (hidden: boolean) => void }) {
+  if (!header.hidden && !header.present()) return null;
+  return <Dropdown.CheckboxItem checked={header.hidden} data-widget-menu="hide-header" onCheckedChange={(v) => onChange(v === true)} className={ITEM}><span className="w-3">{header.hidden ? '✓' : ''}</span>{t('widgets.hideHeader')}</Dropdown.CheckboxItem>;
+}
+
 /**
  * The widget's settings, shared by the gear and the right-click menu. A bare
  * widget (the top bar's line, a column of icons) has no frame to style, so it
  * only offers to be deleted. Delete comes last and red; it is set apart by
  * spacing and colour, never by a rule.
  */
-export function WidgetMenuContent({ entry, grouped, bare, extra, onClose }: { entry: WidgetLayout; grouped: boolean; bare: boolean; extra?: readonly WidgetMenuItem[]; onClose?: () => void }) {
+export function WidgetMenuContent({ entry, grouped, bare, header, extra, onClose }: { entry: WidgetLayout; grouped: boolean; bare: boolean; header: WidgetHeaderState; extra?: readonly WidgetMenuItem[]; onClose?: () => void }) {
   const host = useWidgetHost();
   const site = useWidgetStyleDefaults();
   const widget = host.widget(entry.id);
@@ -45,6 +54,7 @@ export function WidgetMenuContent({ entry, grouped, bare, extra, onClose }: { en
       <Dropdown.CheckboxItem checked={borderless} onCheckedChange={(v) => host.onStyle(entry.id, { borderless: v === true })} className={ITEM}><span className="w-3">{borderless ? '✓' : ''}</span>{t('widgets.borderless')}</Dropdown.CheckboxItem>
       <Dropdown.CheckboxItem checked={transparent} onCheckedChange={(v) => host.onStyle(entry.id, { transparent: v === true })} className={ITEM}><span className="w-3">{transparent ? '✓' : ''}</span>{t('widgets.transparent')}</Dropdown.CheckboxItem>
       {!grouped && <Dropdown.CheckboxItem checked={!!entry.untitled} onCheckedChange={(v) => host.onStyle(entry.id, { untitled: v === true })} className={ITEM}><span className="w-3">{entry.untitled ? '✓' : ''}</span>{t('widgets.untitled')}</Dropdown.CheckboxItem>}
+      <HideHeaderItem header={header} onChange={(hidden) => host.onHideHeader(entry.id, hidden)} />
       {/* A widget that made its own choice says so, and can go back to following the site's. */}
       {ownStyle && <Dropdown.Item onSelect={() => host.onStyle(entry.id, { borderless: undefined, transparent: undefined })} className={ITEM}><span className="w-3" />{t('widgets.followSiteStyle')}</Dropdown.Item>}
       {grouped && <Dropdown.Item onSelect={() => host.onDetach(entry.id)} className={ITEM}><Ungroup className="size-3" />{t('widgets.detach')}</Dropdown.Item>}
@@ -57,12 +67,12 @@ export function WidgetMenuContent({ entry, grouped, bare, extra, onClose }: { en
 }
 
 /** The gear: the widget's settings, at the right of its header or tab strip. */
-export function WidgetGear({ entry, grouped, bare, extra }: { entry: WidgetLayout; grouped: boolean; bare: boolean; extra?: readonly WidgetMenuItem[] }) {
+export function WidgetGear({ entry, grouped, bare, header, extra }: { entry: WidgetLayout; grouped: boolean; bare: boolean; header: WidgetHeaderState; extra?: readonly WidgetMenuItem[] }) {
   const host = useWidgetHost();
   const title = host.widget(entry.id)?.title ?? '';
   return <Dropdown.Root>
     <Dropdown.Trigger asChild><button type="button" aria-label={t('widgets.settingsFor', { title })} title={t('widgets.settings')} className={CONTROL}><Settings className="size-3.5" /></button></Dropdown.Trigger>
-    <WidgetMenuContent entry={entry} grouped={grouped} bare={bare} extra={extra} />
+    <WidgetMenuContent entry={entry} grouped={grouped} bare={bare} header={header} extra={extra} />
   </Dropdown.Root>;
 }
 
@@ -71,12 +81,12 @@ export function WidgetGear({ entry, grouped, bare, extra }: { entry: WidgetLayou
  * the product's dependencies, so a controlled dropdown is anchored on a
  * zero-size element placed under the pointer.
  */
-export function WidgetContextMenu({ entry, grouped, bare, extra, at, onClose }: { entry: WidgetLayout; grouped: boolean; bare: boolean; extra?: readonly WidgetMenuItem[]; at: { x: number; y: number } | null; onClose: () => void }) {
+export function WidgetContextMenu({ entry, grouped, bare, header, extra, at, onClose }: { entry: WidgetLayout; grouped: boolean; bare: boolean; header: WidgetHeaderState; extra?: readonly WidgetMenuItem[]; at: { x: number; y: number } | null; onClose: () => void }) {
   const [anchor, setAnchor] = useState(at);
   useEffect(() => { if (at) setAnchor(at); }, [at]);
   if (!anchor) return null;
   return <Dropdown.Root open={at !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
     <Dropdown.Trigger asChild><span aria-hidden style={{ position: 'fixed', left: anchor.x, top: anchor.y, width: 0, height: 0 }} /></Dropdown.Trigger>
-    <WidgetMenuContent entry={entry} grouped={grouped} bare={bare} extra={extra} onClose={onClose} />
+    <WidgetMenuContent entry={entry} grouped={grouped} bare={bare} header={header} extra={extra} onClose={onClose} />
   </Dropdown.Root>;
 }

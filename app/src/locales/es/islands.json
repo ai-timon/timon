@@ -29,7 +29,7 @@
     "closeTab": "Cerrar {title}",
     "detach": "Abrir en una ventana",
     "resize": "Redimensionar",
-    "resizeLine": "Arrastra para mover toda la línea",
+    "resizeLine": "Arrastra en cualquier dirección para mover ambas líneas",
     "unavailable": "Contenido no disponible — {plugin}",
     "refused": {
       "maxIslands": "8 islas como máximo",
@@ -152,6 +152,10 @@
       "minimize": "Minimizar",
       "restore": "Mostrar {title} de nuevo",
       "minimized": "Ventanas emergentes minimizadas"
+    },
+    "header": {
+      "hide": "Ocultar encabezado",
+      "show": "Mostrar siempre el encabezado"
     },
     "glass": {
       "menu": "Cristal",

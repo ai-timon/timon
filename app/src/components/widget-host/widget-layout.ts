@@ -54,6 +54,8 @@ export type WidgetLayout = {
   transparentAt?: number;
   /** A lone widget shows its content only: no tab, no title in its header. */
   untitled?: boolean;
+  /** The whole header (a stack's tab strip) stays out of sight until pointed at or reached by the keyboard. */
+  headerHidden?: boolean;
 };
 
 /** A widget's constraints, extracted from the registry to keep this module pure. */
@@ -130,7 +132,24 @@ function readEntry(raw: unknown): WidgetLayout | null {
   if (typeof o.borderlessAt === 'number' && Number.isFinite(o.borderlessAt)) e.borderlessAt = o.borderlessAt;
   if (typeof o.transparentAt === 'number' && Number.isFinite(o.transparentAt)) e.transparentAt = o.transparentAt;
   if (o.untitled === true) e.untitled = true;
+  if (o.headerHidden === true) e.headerHidden = true;
   return e;
+}
+
+/**
+ * Hides or shows the header of the card `id` is on. A stack has one header for
+ * all its tabs, so they all take the choice: turning to another tab must not
+ * bring the strip back.
+ */
+export function hideWidgetHeader(layout: WidgetLayout[], id: string, hidden: boolean): WidgetLayout[] {
+  const target = layout.find((w) => w.id === id);
+  if (!target) return layout;
+  return layout.map((w) => {
+    const sameCard = w.id === id || (target.group !== undefined && !w.removed && w.rail === target.rail && w.group === target.group);
+    if (!sameCard) return w;
+    const { headerHidden: _previous, ...rest } = w;
+    return hidden ? { ...rest, headerHidden: true } : rest;
+  });
 }
 
 /**
