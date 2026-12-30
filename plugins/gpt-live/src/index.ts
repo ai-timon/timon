@@ -17,7 +17,7 @@
  *
  * Experimental and off by default (`TIMON_GPT_LIVE_ENABLED`).
  */
-import type { PluginContext } from '../../../orchestrator/src/plugins/context.js';
+import type { PluginContext } from '../../../packages/sdk/system/index.js';
 import { codexAccounts } from './codex/accounts.js';
 import { createCodexVoice, hostCodexLauncher } from './codex/calls.js';
 import { registerRoutes } from './routes.js';

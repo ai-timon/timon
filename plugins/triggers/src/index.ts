@@ -12,8 +12,7 @@
  * runs, and one minted before the triggers existed must not switch the
  * routines off with them.
  */
-import type { BusEvent } from '../../../orchestrator/src/bus.js';
-import type { UnapprovedTrigger } from '../../../orchestrator/src/system-api/triggers.js';
+import type { BusEvent, UnapprovedTrigger } from '../../../packages/sdk/system/index.js';
 import { registerRoutes } from './routes.js';
 import { timon, useTimon, type Timon } from './timon.js';
 

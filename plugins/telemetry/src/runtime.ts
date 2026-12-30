@@ -12,11 +12,7 @@
  * after; an environment that says no gets no goodbye either.
  */
 import { cpus, totalmem } from 'node:os';
-import type { BusEvent } from '../../../orchestrator/src/bus.js';
-import type { FinishedRequest } from '../../../orchestrator/src/kernel/request-observer.js';
-import type {
-  ONBOARDING_LLM_CHOICES, ONBOARDING_LLM_CONNECTIONS, ONBOARDING_LLM_FAILURES, OnboardingScreen, OnboardingScreenAction,
-} from '../../../orchestrator/src/onboarding-events.js';
+import type { BusEvent, FinishedRequest, OnboardingScreen, OnboardingScreenAction } from '../../../packages/sdk/system/index.js';
 import { TelemetryCollector, missionFactsFrom, type CollectorDeps } from './collector.js';
 import {
   ANONYMOUS_EVENTS, EVENT_SCHEMA_VERSION, archValue, backendValue, licenseTierValue, platformValue, validateEvent, validateGlobals, versionValue,
@@ -25,7 +21,7 @@ import {
 import { resolvePreference, type PreferenceSources, type TelemetryPreference } from './preference.js';
 import { loadTelemetryState, saveTelemetryState, type TelemetryState } from './state.js';
 import { TelemetryTransport, telemetryDestination } from './transport.js';
-import { timon } from './timon.js';
+import { timon, type Timon } from './timon.js';
 import {
   FEATURE_MILESTONES, apiAreaOf, causeOf, cpuClassOf, featureOf, installAgeOf, pageSectionOf,
   ramClassOf, type Actor, type Milestone,
@@ -35,6 +31,8 @@ export const FLUSH_INTERVAL_MS = 10_000;
 const STATEFUL_KINDS: ReadonlySet<string> = new Set(['plugins_changed', 'license_changed']);
 /** The preference is a database read: a burst of events shares one. */
 const PREFERENCE_TTL_MS = 2_000;
+
+type Onboarding = Timon['telemetry']['onboarding'];
 
 export type Surface = GlobalProperties['surface'];
 
@@ -49,8 +47,8 @@ export type UiEvent =
   | { name: 'upgrade_action'; surface: 'web' | 'desktop'; action: 'plans_viewed' | 'buy_opened'; entryPoint: 'license_page' | 'users' | 'settings' | 'banner' | 'other' }
   | {
     name: 'onboarding_screen'; surface: 'web' | 'desktop'; screen: OnboardingScreen; action: OnboardingScreenAction;
-    llmChoice?: (typeof ONBOARDING_LLM_CHOICES)[number]; backend?: string;
-    connection?: (typeof ONBOARDING_LLM_CONNECTIONS)[number]; failureCode?: (typeof ONBOARDING_LLM_FAILURES)[number];
+    llmChoice?: Onboarding['ONBOARDING_LLM_CHOICES'][number]; backend?: string;
+    connection?: Onboarding['ONBOARDING_LLM_CONNECTIONS'][number]; failureCode?: Onboarding['ONBOARDING_LLM_FAILURES'][number];
   };
 
 const ACTOR_OF: Record<FinishedRequest['actor'], Actor> = { person: 'person', mission: 'agent', daemon: 'cli', other: 'other' };

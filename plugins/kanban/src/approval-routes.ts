@@ -16,11 +16,8 @@
  * A decision is taken once: a second one answers 409, whoever sends it.
  */
 import type { Request, Response, Router } from 'express';
-import type { ChainApprovalRow, TaskRow } from '../../../orchestrator/src/db.js';
-import type { ApprovalDecision } from '../../../orchestrator/src/chain-approval-flow.js';
-import type { RequestAuth } from '../../../orchestrator/src/users/identity.js';
-import type { scopedDb } from '../../../orchestrator/src/users/scoped-db.js';
-import { timon } from './timon.js';
+import type { ApprovalDecision, ChainApprovalRow, RequestAuth, TaskRow } from '../../../packages/sdk/system/index.js';
+import { timon, type Timon } from './timon.js';
 
 const { z } = timon.kit;
 
@@ -108,7 +105,7 @@ export function approvalDetail(req: Request, taskId: string): { awaiting_approva
   return { awaiting_approval: approvalView(req, row), ...(output ? { step_output: output } : {}) };
 }
 
-function listed(scope: ReturnType<typeof scopedDb>, row: ChainApprovalRow): Record<string, unknown> {
+function listed(scope: ReturnType<Timon['kanban']['scopedDb']>, row: ChainApprovalRow): Record<string, unknown> {
   const task = scope.getTask(row.task_id);
   const root = scope.getTask(row.root_task_id);
   return {

@@ -23,8 +23,7 @@
  */
 import type { Request, Response, Router } from 'express';
 import type { z as Zod } from 'zod';
-import type { ExternalPrDeps, ExternalPrRefusal } from '../../../orchestrator/src/external-pr-review.js';
-import type { PageDeps } from '../../../orchestrator/src/pull-request-page.js';
+import type { ExternalPrDeps, ExternalPrRefusal, PageDeps } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const { z } = timon.kit;

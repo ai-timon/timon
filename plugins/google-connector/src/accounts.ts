@@ -24,7 +24,7 @@
  *    "unavailable", never a token written in clear.
  */
 import { createHash } from 'node:crypto';
-import type { OAuthTokens } from '../../../orchestrator/src/oauth.js';
+import type { OAuthTokens } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 import {
   GOOGLE_LEVELS, GOOGLE_SERVICES, fitLevels, grantedLevels, minLevel, parseGrantedScopes,

@@ -12,7 +12,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Router } from 'express';
-import type { MissionRow } from '../../../orchestrator/src/db.js';
+import type { MissionRow } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const { z } = timon.kit;

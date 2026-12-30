@@ -16,7 +16,7 @@
  * the call waiting on them dies with it.
  */
 import { randomUUID } from 'node:crypto';
-import type { PluginGoogleElicitation, PluginGoogleElicitationAnswer, PluginGoogleService } from '../../../orchestrator/src/plugins/sdk-contract/google.js';
+import type { PluginGoogleElicitation, PluginGoogleElicitationAnswer, PluginGoogleService } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 import type { McpElicitAnswer, McpElicitRequest } from './mcp-call.js';
 

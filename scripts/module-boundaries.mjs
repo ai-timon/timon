@@ -21,6 +21,10 @@
  *    nor dynamic ones.
  * Tests are left out: they go away with the code they cover.
  *
+ * A package under plugins/ names no file of the daemon, not even for a type: it
+ * reaches the daemon through `ctx.timon`, typed in packages/sdk/system/. That
+ * rule has no record: `daemonImports` answers an empty list, or the build stops.
+ *
  * Contract limit: only literal specifiers are read. The catalog itself names
  * its modules by strings the loader resolves, which is the allowed way in.
  */
@@ -228,6 +232,32 @@ export function measure(name, root = ROOT) {
 }
 
 /**
+ * The imports of `plugins/` that reach the daemon's sources: `['from -> to']`.
+ * `lib/` is left out, a build that carries what `src/` imports; a tsconfig is
+ * read too, since an alias would hide the way in.
+ */
+export function daemonImports(root = ROOT) {
+  const base = join(root, 'plugins');
+  const files = readdirSync(base, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile() && (/\.[cm]?[jt]sx?$/.test(e.name) || /^tsconfig.*\.json$/.test(e.name)))
+    .map((e) => relative(root, join(e.parentPath, e.name)).split(sep).join('/'))
+    .filter((f) => !/\/(?:node_modules|lib|dist)\//.test(f))
+    .sort();
+  const found = new Set();
+  for (const file of files) {
+    const text = readFileSync(join(root, file), 'utf8');
+    const named = file.endsWith('.json')
+      ? [...text.matchAll(/"(\.[^"]*)"/g)].map((m) => m[1])
+      : references(text, file).map((r) => r.specifier).filter((s) => s.startsWith('.'));
+    for (const specifier of named) {
+      const to = relative(root, resolve(root, dirname(file), specifier)).split(sep).join('/');
+      if (to === 'orchestrator/src' || to.startsWith('orchestrator/src/')) found.add(`${file} -> ${to}`);
+    }
+  }
+  return [...found].sort();
+}
+
+/**
  * What separates the code from the record. `worse` must be fixed in the code;
  * `gained` is progress, to take out of the record so that it cannot come back.
  */
@@ -277,5 +307,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     for (const line of [...worse, ...gained]) console.log(`  ${line}`);
     failed ||= worse.length + gained.length + state.unowned.length > 0;
   }
-  process.exitCode = failed ? 1 : 0;
+  const reaching = daemonImports();
+  console.log(`plugins: ${reaching.length} imports into the daemon's sources`);
+  for (const i of reaching) console.log(`  ${i}`);
+  process.exitCode = failed || reaching.length > 0 ? 1 : 0;
 }

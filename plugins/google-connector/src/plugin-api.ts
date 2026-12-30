@@ -14,15 +14,12 @@
  *    mission. Otherwise `elicitation_unavailable`, before anything reaches
  *    Google.
  */
-import type { GooglePluginConsentRequest } from '../../../orchestrator/src/google-plugin-consents.js';
-import type { GooglePluginGrant } from '../../../orchestrator/src/google-plugin-grants.js';
-import type { OAuthReturnPath } from '../../../orchestrator/src/oauth.js';
-import type { GoogleCallerScope, GooglePluginApi } from '../../../orchestrator/src/plugins/google-facade.js';
-import { timon } from './timon.js';
 import type {
-  PluginGoogle, PluginGoogleAccount, PluginGoogleConsent, PluginGoogleElicitationAnswer, PluginGoogleScope,
-  PluginGoogleScopeRequest, PluginGoogleService, PluginGoogleToolCall, PluginGoogleToolResult,
-} from '../../../orchestrator/src/plugins/sdk-contract/google.js';
+  GoogleCallerScope, GooglePluginApi, GooglePluginConsentRequest, GooglePluginGrant, OAuthReturnPath, PluginGoogle,
+  PluginGoogleAccount, PluginGoogleConsent, PluginGoogleElicitationAnswer, PluginGoogleScope, PluginGoogleScopeRequest,
+  PluginGoogleService, PluginGoogleToolCall, PluginGoogleToolResult,
+} from '../../../packages/sdk/system/index.js';
+import { timon } from './timon.js';
 import {
   googleAccessToken, googleAccountConnectedBy, GoogleAccountError, listGoogleAccounts, markGoogleReconnectRequired,
   type GoogleAccountView,

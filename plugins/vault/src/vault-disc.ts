@@ -7,7 +7,7 @@
 import { type FSWatcher, lstatSync, existsSync, readFileSync, readdirSync, statSync, watch } from 'node:fs';
 import { basename, join, sep } from 'node:path';
 import { timon } from './timon.js';
-import type { ResolvedVault } from '../../../orchestrator/src/vault-root.js';
+import type { ResolvedVault } from '../../../packages/sdk/system/index.js';
 import { dateTally, localDay, resolveCreated, type DateTally } from './vault-disc-dates.js';
 
 export interface VaultDiscNode {
