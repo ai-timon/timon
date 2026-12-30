@@ -49,6 +49,26 @@ test('the model counts blocks, tells the sides apart and keeps a little context'
   assert.equal(conflictHunks(long)[0]?.kind, 'gap');
 });
 
+test('markers without a branch name are read in a file with Windows line endings', () => {
+  const crlf = '<<<<<<<\r\na\r\n|||||||\r\no\r\n=======\r\nb\r\n>>>>>>>\r\n';
+  assert.ok(hasConflictMarkers('<<<<<<<\r\na\r\n=======\r\nb\r\n>>>>>>>\r\n'));
+  for (const mark of ['<', '|', '=', '>']) assert.ok(hasConflictMarkers(`${mark.repeat(7)}\r\n`), mark);
+  assert.equal(conflictBlocks(crlf), 1);
+  assert.deepEqual(conflictHunks(crlf).map((l) => l.kind), ['marker', 'ours', 'marker', 'base', 'marker', 'theirs', 'marker', 'same']);
+});
+
+test('a line of eight or more marker characters is text, not a conflict', () => {
+  for (const end of ['\n', '\r\n', ' main\n']) {
+    for (const mark of ['<', '|', '=', '>']) assert.ok(!hasConflictMarkers(`${mark.repeat(8)}${end}`), `${mark}${JSON.stringify(end)}`);
+    const text = `<<<<<<<<${end}a\n`;
+    assert.equal(conflictBlocks(text), 0);
+    assert.deepEqual(conflictHunks(text).filter((l) => l.kind !== 'gap'), []);
+    // Inside a real block, such a line belongs to the side it is on.
+    const inside = ['<<<<<<< ours', `||||||||${end}>>>>>>>>${end}=======`, 'b', '>>>>>>> theirs'].join('\n');
+    assert.deepEqual(conflictHunks(inside).map((l) => l.kind), ['marker', 'ours', 'ours', 'marker', 'theirs', 'marker']);
+  }
+});
+
 test('a resolution reads as a diff against the contributor\'s version, cut to what changed', () => {
   assert.deepEqual(shownDiff(CONTRIBUTOR, CONTRIBUTOR), []);
   const diff = shownDiff(CONTRIBUTOR, TARGET);

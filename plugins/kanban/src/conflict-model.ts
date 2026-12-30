@@ -6,17 +6,27 @@
  * context so that a 1 MB file stays readable.
  */
 
+/**
+ * The lines git writes around a conflict: exactly seven characters, then a
+ * space and a name or the end of the line. Read on one line at a time, which
+ * keeps its `\r` in a file with Windows line endings.
+ */
+const OURS_MARKER = /^<{7}(?: |\r?$)/;
+const BASE_MARKER = /^\|{7}(?: |\r?$)/;
+const SPLIT_MARKER = /^={7}\r?$/;
+const THEIRS_MARKER = /^>{7}(?: |\r?$)/;
+
 /** How many conflict blocks a merged text holds (lines opening one). */
 export function conflictBlocks(merged: string | null): number {
   if (!merged) return 0;
   let n = 0;
-  for (const line of merged.split('\n')) if (line.startsWith('<<<<<<<')) n++;
+  for (const line of merged.split('\n')) if (OURS_MARKER.test(line)) n++;
   return n;
 }
 
 /** Mirror of the daemon's check (`hasConflictMarkers`): a resolved text keeps none. */
 export function hasConflictMarkers(text: string): boolean {
-  return /^(?:<{7}(?: |$)|>{7}(?: |$)|\|{7}(?: |$)|={7}\r?$)/m.test(text);
+  return /^(?:<{7}(?: |\r?$)|>{7}(?: |\r?$)|\|{7}(?: |\r?$)|={7}\r?$)/m.test(text);
 }
 
 export type ShownLine =
@@ -53,10 +63,10 @@ export function conflictHunks(merged: string): ShownLine[] {
   const rows: Row[] = [];
   let side: 'same' | 'ours' | 'base' | 'theirs' = 'same';
   for (const text of merged.split('\n')) {
-    if (text.startsWith('<<<<<<<')) { rows.push({ text, kind: 'marker' }); side = 'ours'; continue; }
-    if (side === 'ours' && text.startsWith('|||||||')) { rows.push({ text, kind: 'marker' }); side = 'base'; continue; }
-    if (side !== 'same' && /^={7}\r?$/.test(text)) { rows.push({ text, kind: 'marker' }); side = 'theirs'; continue; }
-    if (side !== 'same' && text.startsWith('>>>>>>>')) { rows.push({ text, kind: 'marker' }); side = 'same'; continue; }
+    if (OURS_MARKER.test(text)) { rows.push({ text, kind: 'marker' }); side = 'ours'; continue; }
+    if (side === 'ours' && BASE_MARKER.test(text)) { rows.push({ text, kind: 'marker' }); side = 'base'; continue; }
+    if (side !== 'same' && SPLIT_MARKER.test(text)) { rows.push({ text, kind: 'marker' }); side = 'theirs'; continue; }
+    if (side !== 'same' && THEIRS_MARKER.test(text)) { rows.push({ text, kind: 'marker' }); side = 'same'; continue; }
     rows.push({ text, kind: side });
   }
   return condense(rows, (r) => r.kind !== 'same', (r, i) => ({ kind: r.kind, text: r.text, line: i + 1 }));

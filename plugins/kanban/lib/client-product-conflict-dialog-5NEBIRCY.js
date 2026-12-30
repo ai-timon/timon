@@ -1,6 +1,6 @@
 import {
   ProductConflictDialog
-} from "/api/ui/plugin-bundles/kanban/client-chunk-QWHRBXMJ.js";
+} from "/api/ui/plugin-bundles/kanban/client-chunk-YDVD6JPA.js";
 import "/api/ui/plugin-bundles/kanban/client-chunk-RIYFUOYL.js";
 import "/api/ui/plugin-bundles/kanban/client-chunk-AJ6I3JEB.js";
 import "/api/ui/plugin-bundles/kanban/client-chunk-TN5ISWK5.js";
