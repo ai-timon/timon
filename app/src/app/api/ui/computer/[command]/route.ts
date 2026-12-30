@@ -10,7 +10,6 @@ export const dynamic = 'force-dynamic';
  * and goes through its mission token, never through a browser request, so this
  * proxy only relays what the daemon opens to a signed-in person: those three,
  * and the setup of the machine (system permission prompts, restart).
- * The probe of an open window (`a11y_probe_app`) is the one command that takes a body, validated here.
  */
 function refused(): Response {
   return Response.json({ error: 'not_found' }, { status: 404, headers: { 'cache-control': 'no-store' } });
@@ -26,8 +25,8 @@ export async function POST(req: Request, props: { params: Promise<{ command: str
   const { command } = await props.params;
   const upstream = uiComputerUpstream('POST', command);
   if (!upstream) return refused();
-  // Only the probe, the reset and the cursor settings carry a body: a window id, a fixed kind, validated settings.
-  const body = uiComputerBody(command, command === 'a11y_probe_app' || command === 'reset_permission' || command === 'cursor_settings' ? await req.json().catch(() => null) : null);
+  // Only the reset and the cursor settings carry a body: a fixed kind, validated settings.
+  const body = uiComputerBody(command, command === 'reset_permission' || command === 'cursor_settings' ? await req.json().catch(() => null) : null);
   if (!body) return Response.json({ error: 'invalid_arguments' }, { status: 400, headers: { 'cache-control': 'no-store' } });
   return proxyJson(upstream.method, upstream.path, body);
 }

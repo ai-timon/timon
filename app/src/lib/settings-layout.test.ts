@@ -281,9 +281,9 @@ test('the installation tab only for the superadmin, first under System', () => {
 });
 
 test('Security holds the mission fence for the superadmin and the linked plugins for every signed-in account', () => {
-  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true, signedIn: true })), 'security'), ['isolation', 'account-links']);
+  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true, signedIn: true })), 'security'), ['isolation', 'computer-use', 'account-links']);
   assert.deepEqual(tabIds(buildSettingsLayout(input({ signedIn: true })), 'security'), ['account-links']);
-  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true })), 'security'), ['isolation']);
+  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true })), 'security'), ['isolation', 'computer-use']);
   // Nothing to show: no Security category at all.
   assert.equal(buildSettingsLayout(input()).some((c) => c.id === 'security'), false);
   assert.equal(tabIds(buildSettingsLayout(input({ superadmin: true, signedIn: true })), 'system').includes('security'), false);

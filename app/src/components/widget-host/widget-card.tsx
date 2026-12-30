@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { GripHorizontal, GripVertical } from 'lucide-react';
+import { accessOfWidget, computerAccess } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { useMobile } from '@/hooks/use-mobile';
 import { t } from '@/lib/i18n';
@@ -331,6 +332,8 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
       const front = member.id === entry.id;
       const painted = front ? widget : member.id !== entry.id && host.widget(member.id)?.liveCount ? host.widget(member.id) : undefined;
       return <div key={member.id} id={`panel-${member.id}`} role={tabbed ? 'tabpanel' : undefined} aria-labelledby={tabbed ? `tab-${member.id}` : undefined}
+        // What an agent driving the screen may do here is said per card, whatever the page around it allows.
+        {...computerAccess(accessOfWidget(member.id))}
         // `hidden` the class, not only the attribute: the attribute loses to `flex`.
         hidden={!front || undefined}
         className={front ? cn('widget-content flex', horizontal ? 'h-full items-center gap-0.5' : bare ? 'min-w-0 flex-col items-start' : 'min-h-0 min-w-0 flex-1 flex-col', tabbed && 'overflow-hidden', host.dragging && !bare && '[&_*]:!pointer-events-none pointer-events-none') : 'hidden'}>

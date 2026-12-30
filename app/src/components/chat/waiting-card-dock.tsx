@@ -19,6 +19,7 @@ import { askQuestionAnswered, type AskUserQuestion } from '@/lib/ask-user-answer
 import { t } from '@/lib/i18n';
 import { useQuestionForm } from '@/lib/question-forms';
 import { foldWaitingCard, useWaitingCardFold } from '@/lib/waiting-cards';
+import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 
 export type WaitingCard = {
@@ -63,6 +64,7 @@ export function WaitingCardDock({ card, oldest, agent, highlighted = false, chil
   return (
     <section
       ref={floor}
+      {...PERSON_ONLY}
       data-waiting-card={card.id}
       data-waiting-dock={folded ? 'folded' : 'open'}
       data-waiting-kind={card.form ? 'form' : 'decision'}

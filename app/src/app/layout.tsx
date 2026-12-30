@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { COMPUTER_GUARD_PROPS } from '@/lib/computer-access';
 import { instanceIdentity } from '@/lib/instance';
 import { InstanceProvider } from '@/components/instance-provider';
 import { Suspense } from 'react';
@@ -261,6 +262,8 @@ export default async function RootLayout({
       lang={locale}
       dir={localeDirection(locale)}
       suppressHydrationWarning
+      // The lock screens above carry no such mark: an agent never works in them.
+      {...COMPUTER_GUARD_PROPS}
       // Read on the server so a frosted chrome paints frosted on the first
       // frame; the Appearance screen flips them live (`applyGlassAttributes`).
       data-glass={initialAppearance.glass ? '' : undefined}

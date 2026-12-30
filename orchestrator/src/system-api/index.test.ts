@@ -84,11 +84,12 @@ const SURFACE: Record<string, string[]> = {
   ],
   computer: [
     'API_ERROR_CODE', 'HOST_POLL_MAX_S', 'NativeComputerError', 'SCHEMAS', 'accessOf', 'actionRules', 'announceHost', 'appOfResult',
-    'callNativeComputer', 'commandTimeout', 'completeCommand', 'computerErrorBody', 'dispatchToHost', 'forgetConversationGrants', 'getHost',
-    'isAutonomousMission', 'isComputerCommand', 'isDesktopMissing', 'isGuardedComputerCommand', 'journalArgs', 'journalOfAgent',
-    'journalOfMission', 'listHosts', 'machineDisplayName', 'mission', 'nextCommand', 'offerAfterRefusal', 'parseGuardedComputerCommand',
-    'preparedAction', 'proposeComputerUse', 'readThumbnail', 'recordJournal', 'reducedArgs', 'refusalOfferMessage', 'registerProposalKind',
-    'requestPermission', 'saveThumbnail', 'timonPageMessage', 'withoutThumbData',
+    'callNativeComputer', 'commandTimeout', 'completeCommand', 'computerErrorBody', 'dispatchToHost', 'getHost',
+    'isAutonomousMission', 'isComputerCommand', 'isDesktopMissing', 'isGuardedComputerCommand', 'isReadingCommand', 'journalArgs', 'journalOfAgent',
+    'journalOfMission', 'listHosts', 'machineDisplayName', 'mission', 'nextCommand', 'parseGuardedComputerCommand',
+    'preparedAction', 'proposeComputerUse', 'readThumbnail', 'recordJournal', 'reducedArgs', 'registerProposalKind',
+    'requestPermission', 'saveThumbnail', 'setTimonAccess', 'timonAccess', 'timonAccessBody', 'timonPageMessage',
+    'withoutThumbData',
   ],
   database: ['openReadOnly'],
   documents: [

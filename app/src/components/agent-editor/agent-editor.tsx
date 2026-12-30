@@ -33,10 +33,8 @@ import { t } from '@/lib/i18n';
 import { accountConnectorsBlocked, type AccountConnectorsState } from '@/lib/account-connectors';
 import { ComputerJournal } from './computer-use-setup';
 import { ComputerUseTarget } from './computer-use-target';
-import { ComputerUseApps } from './computer-use-apps';
-import { ComputerUseAllApps } from './computer-use-all-apps';
-import { ComputerUseMode } from './computer-use-mode';
-import { computerAppMode, excludedAppsToSave, normalizeAllowedApps, normalizeExcludedApps, type AllowedApp, type ComputerAppMode } from '@/lib/computer-use';
+import { ComputerUseLevelRow } from './computer-use-level';
+import { computerUseLevel, type ComputerUseLevel } from '@/lib/computer-use';
 import { isValidAgentName, normalizeAgentName } from '@/lib/agent-name-rule';
 import { formatDate } from '@/lib/intl';
 import { packOrigin, provenanceByAgent, usePackInstallations } from '@/lib/team-packs';
@@ -126,17 +124,10 @@ type AgentSummary = {
   global_context?: boolean;
   /** 'bare' = local-LLM mode: lean prompt and toolset (absent = 'full'). */
   prompt_mode?: 'full' | 'bare';
-  /** Lets the agent drive the desktop's mouse and keyboard (absent = off). */
-  computer_use?: boolean;
-  /** The applications the agent may click and type in (absent or empty = none). */
-  computer_use_apps?: (string | { app: string; mode: ComputerAppMode })[];
-  computer_use_mode?: ComputerAppMode;
+  /** What the agent may do with the whole computer (absent = off); only a person changes it. */
+  computer_use?: ComputerUseLevel;
   /** Device id of the computer it controls; absent: the one the daemon runs on. */
   computer_use_machine?: string | null;
-  /** Every application but the excluded ones (absent = off); only a person turns it on. */
-  computer_use_all_apps?: boolean;
-  /** Never driven while all applications are allowed; the daemon serves the defaults until a person edits them. */
-  computer_use_excluded_apps?: string[];
   /** Explicit manager (the canvas sets it) and team of bots (an id). */
   reports_to?: string | null;
   team?: string | null;
@@ -241,13 +232,9 @@ type Draft = {
   globalContext: boolean;
   /** Local-LLM mode: the agent launches with the lean `bare` prompt. */
   localLlm: boolean;
-  computerUse: boolean;
-  computerUseApps: AllowedApp[];
-  computerUseMode: ComputerAppMode;
+  computerUse: ComputerUseLevel;
   /** '' = this computer. */
   computerUseMachine: string;
-  computerUseAllApps: boolean;
-  computerUseExcludedApps: string[];
 };
 
 /** Auto-derive project slug from a cwd. Mirrors orchestrator helper. */
@@ -367,12 +354,8 @@ function toDraft(a: AgentSummary): Draft {
     role: a.role || '',
     globalContext: a.global_context ?? false,
     localLlm: a.prompt_mode === 'bare',
-    computerUse: a.computer_use ?? false,
-    computerUseApps: normalizeAllowedApps(a.computer_use_apps, computerAppMode(a.computer_use_mode)),
-    computerUseMode: computerAppMode(a.computer_use_mode),
+    computerUse: computerUseLevel(a.computer_use),
     computerUseMachine: a.computer_use_machine ?? '',
-    computerUseAllApps: a.computer_use_all_apps === true,
-    computerUseExcludedApps: normalizeExcludedApps(a.computer_use_excluded_apps),
   };
 }
 
@@ -1005,16 +988,10 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           global_context: draft.globalContext || undefined,
           // Always sent so that switching the mode off reaches the daemon.
           prompt_mode: draft.localLlm ? 'bare' : 'full',
-          // Always sent: an absent key keeps the stored value, so switching it off must say `false`.
+          // Always sent: an absent key keeps the stored level, so switching it off must say `off`.
           computer_use: draft.computerUse,
-          // Always sent too: an empty list must say so, or the stored one is kept.
-          computer_use_apps: draft.computerUseApps,
-          computer_use_mode: draft.computerUseMode,
           // Always sent: back to this computer must say null, or the stored target is kept.
           computer_use_machine: draft.computerUseMachine || null,
-          computer_use_all_apps: draft.computerUseAllApps,
-          // null while the list is the default one: the agent keeps following the product's defaults.
-          computer_use_excluded_apps: excludedAppsToSave(draft.computerUseExcludedApps),
           // Left out otherwise: the daemon keeps the line drawn on the canvas.
           ...(dropsManager ? { reports_to: null } : {}),
         },
@@ -1645,46 +1622,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                 />
               </FormRow>
               <FormRow label={t('editPage.computerUse')} hint={t('editPage.computerUseNeedsDesktop')}>
-                <label className="flex items-start gap-3 rounded-lg bg-muted/30 px-3.5 py-3">
-                  <Switch
-                    checked={draft.computerUse}
-                    onCheckedChange={(v) => updateDraft('computerUse', v)}
-                    aria-label={t('editPage.computerUseToggle')}
-                    data-computer-use-switch
-                  />
-                  <div className="leading-tight">
-                    <div className="text-[13px] font-medium">{t('editPage.computerUseToggle')}</div>
-                    <div className="mt-0.5 text-[11.5px] text-muted-foreground">{t('editPage.computerUseHint')}</div>
-                    <ul className="mt-1.5 list-disc pl-4 text-[11.5px] text-muted-foreground">
-                      <li>{t('editPage.computerUseMac')}</li>
-                      <li>{t('editPage.computerUseLinux')}</li>
-                    </ul>
-                  </div>
-                </label>
-                {draft.computerUse && <ComputerUseTarget machine={draft.computerUseMachine} onChange={(next) => updateDraft('computerUseMachine', next)} />}
-                {draft.computerUse && draft.name && <ComputerJournal agent={draft.name} />}
-                {draft.computerUse && <ComputerUseMode value={draft.computerUseMode} onChange={(next) => updateDraft('computerUseMode', next)} />}
-                {draft.computerUse && (
-                  <ComputerUseAllApps
-                    enabled={draft.computerUseAllApps}
-                    onEnabledChange={(next) => updateDraft('computerUseAllApps', next)}
-                    mode={draft.computerUseMode}
-                    onModeChange={(next) => updateDraft('computerUseMode', next)}
-                    excluded={draft.computerUseExcludedApps}
-                    onExcludedChange={(next) => updateDraft('computerUseExcludedApps', next)}
-                  />
-                )}
-                {draft.computerUse && <ComputerUseApps values={draft.computerUseApps} defaultMode={draft.computerUseMode} allApps={draft.computerUseAllApps} onChange={(next) => updateDraft('computerUseApps', next)} />}
-                {draft.computerUse && (
-                  <p
-                    role="note"
-                    data-computer-use-warning
-                    className="mt-2 flex items-start gap-1.5 rounded-md bg-warning/10 px-2.5 py-2 text-[12px] text-warning"
-                  >
-                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                    <span>{t('editPage.computerUseWarning')}</span>
-                  </p>
-                )}
+                <ComputerUseLevelRow value={draft.computerUse} onChange={(next) => updateDraft('computerUse', next)} shared={!!draft.computerUseMachine} />
+                {draft.computerUse !== 'off' && <ComputerUseTarget machine={draft.computerUseMachine} onChange={(next) => updateDraft('computerUseMachine', next)} />}
+                {draft.computerUse !== 'off' && draft.name && <ComputerJournal agent={draft.name} />}
               </FormRow>
               {selected?.name && (
                 <FormRow label={t('agentApprovals.title')} hint={t('agentApprovals.hint')}>

@@ -86,8 +86,10 @@ test('a package is painted inside its scope, in a wrapper without a box, its pro
 test('what a package paints in the body carries its scope, and an app component outside a package none', async () => {
   const { usePackageScope } = await import('./package-scope');
   const Panel = () => React.createElement('i', usePackageScope());
-  assert.equal(renderToStaticMarkup(React.createElement(Panel)), '<i></i>');
-  assert.match(renderToStaticMarkup(React.createElement(system.scopedToPackage('acme', Panel))), /<i data-timon-plugin="acme" data-timon-in-acme=""><\/i>/);
+  // A panel in the body also says what an agent driving the screen may see of it: nothing, unless the package is listed.
+  assert.equal(renderToStaticMarkup(React.createElement(Panel)), '<i data-computer-access="none"></i>');
+  assert.match(renderToStaticMarkup(React.createElement(system.scopedToPackage('acme', Panel))), /<i data-timon-plugin="acme" data-timon-in-acme="" data-computer-access="none"><\/i>/);
+  assert.match(renderToStaticMarkup(React.createElement(system.scopedToPackage('kanban', Panel))), /<i data-timon-plugin="kanban" data-timon-in-kanban="" data-computer-access="see"><\/i>/);
   const { packageStyles } = await import(pathToFileURL(join(process.cwd(), '..', 'scripts', 'build-package.mjs')).href) as { packageStyles: (dir: string, id: string) => Promise<string> };
   const css = await packageStyles(join(process.cwd(), '..', 'plugins', 'dreams'), 'dreams');
   assert.match(css, /^:where\(\[data-timon-in-dreams\]\) \.flex,\s*:where\(\[data-timon-in-dreams\]\)\.flex \{/m);

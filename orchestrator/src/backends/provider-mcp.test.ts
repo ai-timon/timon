@@ -104,10 +104,11 @@ test('the agent\'s own Chrome window is injected into every mission once a profi
 });
 
 test('computer use: the server is injected only for an agent that turned it on, never in a read-only mission', async () => {
-  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: true } as BuildSpawnOpts['cfg'], readOnlyTools: false };
+  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: 'write' } as BuildSpawnOpts['cfg'], readOnlyTools: false };
   const names = async (opts: BuildSpawnOpts) => (await providerMcpPlan({ spawn: opts, seal: undefined, node: packaged })).servers.filter((s) => s.role === 'computer');
   assert.equal((await names({ ...spawn })).length, 0, 'absent = off');
-  assert.equal((await names({ ...on, cfg: { ...on.cfg, computer_use: false } as BuildSpawnOpts['cfg'] })).length, 0);
+  assert.equal((await names({ ...on, cfg: { ...on.cfg, computer_use: 'off' } as BuildSpawnOpts['cfg'] })).length, 0);
+  assert.equal((await names({ ...on, cfg: { ...on.cfg, computer_use: 'read' } as BuildSpawnOpts['cfg'] })).length, 1, 'an agent that only looks needs it too');
   assert.equal((await names({ ...on, readOnlyTools: true })).length, 0, 'read-only mission');
   const [server] = await names(on);
   assert.equal(server?.name, 'timon-computer');
@@ -117,7 +118,7 @@ test('computer use: the server is injected only for an agent that turned it on, 
 });
 
 test('computer use: claude and codex are both handed the server', async () => {
-  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: true } as BuildSpawnOpts['cfg'], readOnlyTools: false };
+  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: 'write' } as BuildSpawnOpts['cfg'], readOnlyTools: false };
   const plan = await providerMcpPlan({ spawn: on, seal: undefined, node: packaged });
   const servers = plan.servers.filter((s) => s.role === 'computer');
   const json = JSON.parse(serializeMcpJson(servers) ?? '{}') as { mcpServers: Record<string, unknown> };
@@ -126,7 +127,7 @@ test('computer use: claude and codex are both handed the server', async () => {
 });
 
 test('compactCatalog: Timon\'s own servers are told to list the compact catalogue, and only when asked', async () => {
-  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: true } as BuildSpawnOpts['cfg'], readOnlyTools: false };
+  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: 'write' } as BuildSpawnOpts['cfg'], readOnlyTools: false };
   const flags = async (compactCatalog?: boolean) => {
     const plan = await providerMcpPlan({ spawn: on, seal: undefined, node: packaged, ...(compactCatalog === undefined ? {} : { options: { compactCatalog } }) });
     return Object.fromEntries(plan.servers.map((s) => [s.name, s.type === 'stdio' ? s.env.TIMON_MCP_COMPACT : undefined]));
@@ -145,7 +146,7 @@ test('toolset core: the `timon` server is told the profile of the mission, task 
   // At launch the task is named by the mission's source only; the task row names its mission later.
   dbApi.createMission('mission-toolset-task', 'witness', 'brief', { channel: 'dispatcher', meta: { task_id: taskId } });
   dbApi.createMission('mission-toolset-chat', 'witness', 'hello', { channel: 'web' });
-  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: true } as BuildSpawnOpts['cfg'], readOnlyTools: false };
+  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: 'write' } as BuildSpawnOpts['cfg'], readOnlyTools: false };
   const flags = async (missionId: string, toolset?: 'full' | 'core') => {
     const options = toolset === undefined ? {} : { options: { toolset } };
     const plan = await providerMcpPlan({ spawn: { ...on, missionId }, seal: undefined, node: packaged, ...options });

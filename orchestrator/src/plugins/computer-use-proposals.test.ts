@@ -17,7 +17,7 @@ import { registerLayoutProposalRoutes } from '../plugins-bundled/settings/layout
 import { registerComputerRoutes } from '../../../plugins/computer-use/src/routes.js';
 import { useTimon } from '../../../plugins/computer-use/src/timon.js';
 import { systemApi } from '../../tests/helpers/system-api.js';
-import { COMPUTER_USE_PROPOSAL_KIND, nextAllowedApps } from '../computer-use/proposals.js';
+import { COMPUTER_USE_PROPOSAL_KIND } from '../computer-use/proposals.js';
 import { announceHost, resetHostsForTests } from '../computer-use/hosts.js';
 import { issuePairingCode, redeemPairingCode } from '../users/devices.js';
 
@@ -34,14 +34,14 @@ function writeAgent(name: string, config: object): void {
 }
 const missionToken = (agent: string, owner = alice.id): string => {
   const mission = randomUUID();
-  dbApi.createMission(mission, agent, 'ask for Discord', undefined, owner);
+  dbApi.createMission(mission, agent, 'ask for the screen', undefined, owner);
   return issueMissionApiToken(mission);
 };
-const UNTOUCHED = { backend: 'claude', computer_use: false, computer_use_apps: ['Notepad'] };
-const configOf = (name: string): { backend?: string; computer_use?: boolean; computer_use_apps?: unknown[] } => JSON.parse(readFileSync(agentConfig(name), 'utf8'));
+const UNTOUCHED = { backend: 'claude', computer_use: 'off' };
+const configOf = (name: string): Record<string, unknown> => JSON.parse(readFileSync(agentConfig(name), 'utf8')) as Record<string, unknown>;
 
 writeAgent('cu-boss', { backend: 'claude' });
-writeAgent('cu-target', { backend: 'claude', computer_use: false, computer_use_apps: ['Notepad'] });
+writeAgent('cu-target', UNTOUCHED);
 const bossToken = missionToken('cu-boss');
 // A mission of the TARGET agent: its own token must not be able to apply a proposal either.
 const targetToken = missionToken('cu-target');
@@ -73,46 +73,38 @@ async function send(path: string, who: Who, body: object): Promise<{ status: num
 }
 const propose = (body: object, who: Who = 'boss') => send('/api/computer/proposals', who, body);
 const decide = (id: string, who: Who, decision: 'applied' | 'dismissed' = 'applied') => send(`/api/layout/proposals/${id}/resolve`, who, { decision });
+const NO_MACHINE = { id: null, name: null };
 
-test('nextAllowedApps adds without duplicate (case apart) and removes by name', () => {
-  assert.deepEqual(nextAllowedApps(['Notepad', 'Slack'], ['notepad', 'Discord'], ['SLACK']), [{ app: 'Notepad', mode: 'foreground' }, { app: 'Discord', mode: 'foreground' }]);
-  assert.deepEqual(nextAllowedApps([], [], ['x']), []);
-});
-
-test('nextAllowedApps gives a bare name the default mode, keeps an object\'s own, and changes the mode of a listed application', () => {
-  assert.deepEqual(nextAllowedApps(['Notes'], ['Mail', { app: 'Discord', mode: 'foreground' }], [], 'background'), [
-    { app: 'Notes', mode: 'background' }, { app: 'Mail', mode: 'background' }, { app: 'Discord', mode: 'foreground' },
-  ]);
-  assert.deepEqual(nextAllowedApps([{ app: 'Notes', mode: 'background' }], [{ app: 'notes', mode: 'foreground' }], []), [{ app: 'Notes', mode: 'foreground' }]);
-});
-
-test('a mission token proposes: a pending card, and nothing changes on the agent', async () => {
-  const res = await propose({ agent: 'cu-target', addApps: ['Discord'], enable: true, note: 'to answer the community' });
+test('a mission token proposes: a pending card with the level now and after, and nothing changes on the agent', async () => {
+  const res = await propose({ agent: 'cu-target', level: 'write', note: 'to answer the community' });
   assert.equal(res.status, 202, JSON.stringify(res.json));
   assert.equal(res.json.status, 'pending');
   const row = dbApi.getLayoutProposal(res.json.id)!;
   assert.equal(row.kind, COMPUTER_USE_PROPOSAL_KIND);
   assert.equal(row.status, 'pending');
-  const payload = JSON.parse(row.payload);
-  assert.deepEqual(payload.before, { enabled: false, apps: [{ app: 'Notepad', mode: 'foreground' }], defaultMode: 'foreground', machine: { id: null, name: null } });
-  assert.deepEqual(payload.addApps, [{ app: 'Discord', mode: 'foreground' }], 'a bare name is settled on the card');
-  assert.ok(payload.expiresAt > Date.now());
+  const { expiresAt, ...payload } = JSON.parse(row.payload);
+  assert.deepEqual(payload, { agent: 'cu-target', level: 'write', before: { level: 'off', machine: NO_MACHINE } });
+  assert.ok(expiresAt > Date.now());
   assert.deepEqual(configOf('cu-target'), UNTOUCHED);
 });
 
 test('a proposal is refused for a person, the daemon token, an anonymous caller; and validated', async () => {
-  assert.equal((await propose({ agent: 'cu-target', addApps: ['x'] }, 'person')).status, 403);
-  assert.equal((await propose({ agent: 'cu-target', addApps: ['x'] }, 'daemon')).status, 403);
-  assert.equal((await propose({ agent: 'cu-target', addApps: ['x'] }, 'anonymous')).status, 401);
+  const read = { agent: 'cu-target', level: 'read' };
+  assert.equal((await propose(read, 'person')).status, 403);
+  assert.equal((await propose(read, 'daemon')).status, 403);
+  assert.equal((await propose(read, 'anonymous')).status, 401);
   assert.equal((await propose({ agent: 'cu-target' })).json.code, 'computer_proposal_empty');
-  assert.equal((await propose({ agent: 'cu-target', addApps: ['x'], extra: 1 })).json.code, 'computer_proposal_invalid');
-  assert.equal((await propose({ agent: 'cu-target', addApps: Array.from({ length: 21 }, (_, i) => `a${i}`) })).status, 400);
-  assert.equal((await propose({ agent: 'cu-target', addApps: ['x'.repeat(201)] })).status, 400);
-  assert.equal((await propose({ agent: 'cu-nobody', addApps: ['x'] })).status, 404);
+  assert.equal((await propose({ agent: 'cu-target', level: 'off' })).json.code, 'computer_proposal_empty', 'it already has that level');
+  for (const wrong of [{ level: 'full' }, { level: true }, { level: 'read', extra: 1 }, { addApps: ['Notes'] }, { enable: true }, { level: 'read', allApps: true }]) {
+    const res = await propose({ agent: 'cu-target', ...wrong });
+    assert.equal(res.status, 400, JSON.stringify(wrong));
+    assert.equal(res.json.code, 'computer_proposal_invalid', JSON.stringify(wrong));
+  }
+  assert.equal((await propose({ agent: 'cu-nobody', level: 'read' })).status, 404);
 });
 
 test('applying is refused to an agent token (the proposer and the target), the daemon token and an anonymous caller', async () => {
-  const id = (await propose({ agent: 'cu-target', addApps: ['Discord'], enable: true })).json.id as string;
+  const id = (await propose({ agent: 'cu-target', level: 'write' })).json.id as string;
   assert.equal((await decide(id, 'boss')).status, 403);
   assert.equal((await decide(id, 'target')).status, 403);
   assert.equal((await decide(id, 'daemon')).status, 403);
@@ -123,87 +115,67 @@ test('applying is refused to an agent token (the proposer and the target), the d
 
 test('a person applies it once: config written, the mission told, a second click refused', async () => {
   const before = delivered.length;
-  const id = (await propose({ agent: 'cu-target', addApps: ['Discord'], enable: true })).json.id as string;
+  const id = (await propose({ agent: 'cu-target', level: 'read' })).json.id as string;
   const res = await decide(id, 'person');
   assert.equal(res.status, 200, JSON.stringify(res.json));
-  assert.deepEqual(configOf('cu-target'), { backend: 'claude', computer_use: true, computer_use_apps: [{ app: 'Notepad', mode: 'foreground' }, { app: 'Discord', mode: 'foreground' }] });
+  assert.deepEqual(configOf('cu-target'), { backend: 'claude', computer_use: 'read' });
   assert.equal(delivered.length, before + 1);
-  assert.match(delivered.at(-1)!.text, /^\[computer-use proposal\] The user allowed it: cu-target: computer use on, allowed applications: Notepad \(foreground\), Discord \(foreground\)/);
+  assert.match(delivered.at(-1)!.text, /^\[computer-use proposal\] The user allowed it: cu-target: computer use read only/);
   // A proposal applies once.
   assert.equal((await decide(id, 'person')).status, 409);
   assert.equal(delivered.length, before + 1);
 });
 
-test('removing an application, without touching the switch', async () => {
-  const id = (await propose({ agent: 'cu-target', removeApps: ['notepad'] })).json.id as string;
-  assert.equal((await decide(id, 'person')).status, 200);
-  assert.deepEqual(configOf('cu-target'), { backend: 'claude', computer_use: true, computer_use_apps: [{ app: 'Discord', mode: 'foreground' }] });
-});
-
 test('refusing changes nothing and tells the mission', async () => {
   const before = delivered.length;
-  const id = (await propose({ agent: 'cu-target', addApps: ['Slack'] })).json.id as string;
+  const id = (await propose({ agent: 'cu-target', level: 'write' })).json.id as string;
   assert.equal((await decide(id, 'person', 'dismissed')).status, 200);
-  assert.deepEqual(configOf('cu-target').computer_use_apps, [{ app: 'Discord', mode: 'foreground' }]);
+  assert.equal(configOf('cu-target').computer_use, 'read');
   assert.match(delivered.at(-1)!.text, /refused your computer-use proposal/);
   assert.equal(delivered.length, before + 1);
 });
 
-test('an expired proposal is not applied, and stays untouched', async () => {
-  const id = (await propose({ agent: 'cu-target', addApps: ['Slack'] })).json.id as string;
-  const row = dbApi.getLayoutProposal(id)!;
-  const payload = { ...JSON.parse(row.payload), expiresAt: Date.now() - 1 };
+/** Rewrites what a pending card holds, as an older version or a long wait would have left it. */
+function rewritePayload(id: string, change: (payload: Record<string, unknown>) => Record<string, unknown>): void {
+  const payload = change(JSON.parse(dbApi.getLayoutProposal(id)!.payload) as Record<string, unknown>);
   db.prepare('UPDATE layout_proposals SET payload = ? WHERE id = ?').run(JSON.stringify(payload), id);
+}
+
+test('an expired proposal is not applied, and stays untouched', async () => {
+  const id = (await propose({ agent: 'cu-target', level: 'write' })).json.id as string;
+  rewritePayload(id, (payload) => ({ ...payload, expiresAt: Date.now() - 1 }));
   const res = await decide(id, 'person');
   assert.equal(res.status, 409);
   assert.equal(res.json.problems[0].code, 'expired');
-  assert.deepEqual(configOf('cu-target').computer_use_apps, [{ app: 'Discord', mode: 'foreground' }]);
+  assert.equal(configOf('cu-target').computer_use, 'read');
+});
+
+test('a card drawn before the levels, for some applications, can no longer be applied', async () => {
+  const id = (await propose({ agent: 'cu-target', level: 'write' })).json.id as string;
+  rewritePayload(id, ({ agent, expiresAt }) => ({
+    agent, expiresAt, addApps: [{ app: 'Discord', mode: 'foreground' }], removeApps: [], enable: true, before: { enabled: false, apps: [], defaultMode: 'foreground' },
+  }));
+  const res = await decide(id, 'person');
+  assert.equal(res.status, 409);
+  assert.equal(res.json.problems[0].code, 'invalid_payload');
+  assert.equal(configOf('cu-target').computer_use, 'read');
 });
 
 test('a person without agents:manage cannot apply, and another account never sees the card', async () => {
-  const mine = (await propose({ agent: 'cu-target', addApps: ['Slack'] }, 'bobBoss')).json.id as string;
+  const mine = (await propose({ agent: 'cu-target', level: 'write' }, 'bobBoss')).json.id as string;
   const refused = await decide(mine, 'bob');
   assert.equal(refused.status, 409);
   assert.equal(refused.json.problems[0].code, 'forbidden');
-  const alices = (await propose({ agent: 'cu-target', addApps: ['Slack'] })).json.id as string;
+  const alices = (await propose({ agent: 'cu-target', level: 'write' })).json.id as string;
   assert.equal((await decide(alices, 'bob')).status, 404);
-  assert.deepEqual(configOf('cu-target').computer_use_apps, [{ app: 'Discord', mode: 'foreground' }]);
-});
-
-test('a proposal carries the mode of each application, shown on the card and applied as asked', async () => {
-  writeAgent('cu-modes', { backend: 'claude', computer_use: true, computer_use_apps: [{ app: 'Notes', mode: 'background' }] });
-  const res = await propose({ agent: 'cu-modes', addApps: ['Mail', { app: 'Discord', mode: 'foreground' }, { app: 'notes', mode: 'foreground' }] });
-  assert.equal(res.status, 202, JSON.stringify(res.json));
-  const payload = JSON.parse(dbApi.getLayoutProposal(res.json.id)!.payload);
-  assert.deepEqual(payload.before.apps, [{ app: 'Notes', mode: 'background' }], 'the card shows the modes of before');
-  assert.deepEqual(payload.addApps, [{ app: 'Mail', mode: 'foreground' }, { app: 'Discord', mode: 'foreground' }, { app: 'notes', mode: 'foreground' }], 'and of after');
-  assert.equal((await propose({ agent: 'cu-modes', addApps: [{ app: 'x', mode: 'sideways' }] })).status, 400);
-  assert.equal((await decide(res.json.id, 'person')).status, 200);
-  assert.deepEqual(configOf('cu-modes').computer_use_apps, [
-    { app: 'Notes', mode: 'foreground' }, { app: 'Mail', mode: 'foreground' }, { app: 'Discord', mode: 'foreground' },
-  ]);
-});
-
-test('"All applications" and its exclusions cannot be proposed: the card is never drawn', async () => {
-  const before = configOf('cu-target');
-  for (const body of [
-    { agent: 'cu-target', allApps: true },
-    { agent: 'cu-target', computer_use_all_apps: true, addApps: ['x'] },
-    { agent: 'cu-target', excludedApps: [] },
-    { agent: 'cu-target', computer_use_excluded_apps: ['Timon'] },
-  ]) {
-    const res = await propose(body);
-    assert.equal(res.status, 403, JSON.stringify(res.json));
-    assert.equal(res.json.code, 'computer_proposal_all_apps_refused');
-  }
-  assert.deepEqual(configOf('cu-target'), before);
+  assert.equal(configOf('cu-target').computer_use, 'read');
 });
 
 /** A mission of `agent` running at `mode`, as the composer's selector would have set it. */
 function missionAt(agent: string, mode: string, owner = alice.id): { id: string; token: string } {
   const id = randomUUID();
-  dbApi.createMission(id, agent, 'drive Discord', undefined, owner);
-  db.prepare('UPDATE missions SET permission_mode_override = ? WHERE id = ?').run(mode, id);
+  dbApi.createMission(id, agent, 'drive the screen', undefined, owner);
+  dbApi.setMissionPermissionModeOverride(id, mode);
   return { id, token: issueMissionApiToken(id) };
 }
 async function proposeAs(token: string, body: object): Promise<{ status: number; json: any }> {
@@ -212,67 +184,18 @@ async function proposeAs(token: string, body: object): Promise<{ status: number;
   });
   return { status: res.status, json: await res.json() as any };
 }
-const grantedEvents = (missionId: string) => dbApi.listEvents(missionId).filter((e) => e.type === 'computer_use_granted');
 
-test('a mission without guardrails is granted at once: config written, no card, a line in its conversation', async () => {
-  writeAgent('cu-free', { backend: 'claude', computer_use: false, computer_use_apps: [] });
-  const mission = missionAt('cu-boss', 'bypassPermissions');
-  const before = delivered.length;
-  const res = await proposeAs(mission.token, { agent: 'cu-free', addApps: ['Discord'], enable: true, note: 'to answer the community' });
-  assert.equal(res.status, 200, JSON.stringify(res.json));
-  assert.equal(res.json.status, 'applied');
-  assert.match(res.json.message, /^Allowed without asking, because this mission runs without guardrails \(bypassPermissions\): cu-free: computer use on, allowed applications: Discord \(foreground\)\. cu-free's next turn runs with it\./);
-  assert.deepEqual(configOf('cu-free'), { backend: 'claude', computer_use: true, computer_use_apps: [{ app: 'Discord', mode: 'foreground' }] });
-  assert.equal(dbApi.listLayoutProposals({ ownerUserId: alice.id, missionId: mission.id }).length, 0, 'no card is drawn');
-  const events = grantedEvents(mission.id);
-  assert.equal(events.length, 1);
-  const payload = JSON.parse(events[0]!.payload);
-  assert.deepEqual(payload, {
-    agent: 'cu-free', enabled: true, apps: [{ app: 'Discord', mode: 'foreground' }],
-    before: { enabled: false, apps: [] }, note: 'to answer the community', mode: 'bypassPermissions',
-  });
-  assert.equal(delivered.length, before, 'nobody decided anything: no late answer');
-});
-
-test('granting its own agent tells the mission to end its turn: the computer tools come with its relaunch', async () => {
-  writeAgent('cu-self', { backend: 'claude' });
-  const mission = missionAt('cu-self', 'bypassPermissions');
-  const res = await proposeAs(mission.token, { agent: 'cu-self', addApps: [{ app: 'Notes', mode: 'background' }], enable: true });
-  assert.equal(res.status, 200, JSON.stringify(res.json));
-  assert.match(res.json.message, /gets the computer tools when your current turn ends: end your turn now/);
-  assert.deepEqual(configOf('cu-self'), { backend: 'claude', computer_use: true, computer_use_apps: [{ app: 'Notes', mode: 'background' }] });
-});
-
-test('every other mode keeps the card', async () => {
-  writeAgent('cu-guarded', { backend: 'claude', computer_use: false, computer_use_apps: [] });
-  for (const mode of ['auto', 'default', 'acceptEdits']) {
-    const mission = missionAt('cu-boss', mode);
-    const res = await proposeAs(mission.token, { agent: 'cu-guarded', addApps: ['Discord'], enable: true });
-    assert.equal(res.status, 202, `${mode}: ${JSON.stringify(res.json)}`);
-    assert.equal(res.json.status, 'pending');
-    assert.equal(dbApi.getLayoutProposal(res.json.id)?.status, 'pending');
-    assert.equal(grantedEvents(mission.id).length, 0);
+test('every permission mode goes through the card, a superadmin\'s mission without guardrails included', async () => {
+  writeAgent('cu-guarded', UNTOUCHED);
+  for (const mode of ['bypassPermissions', 'auto', 'default', 'acceptEdits']) {
+    for (const level of ['read', 'write']) {
+      const res = await proposeAs(missionAt('cu-boss', mode).token, { agent: 'cu-guarded', level });
+      assert.equal(res.status, 202, `${mode}: ${JSON.stringify(res.json)}`);
+      assert.equal(res.json.status, 'pending');
+      assert.equal(dbApi.getLayoutProposal(res.json.id)?.status, 'pending');
+    }
   }
-  assert.deepEqual(configOf('cu-guarded'), { backend: 'claude', computer_use: false, computer_use_apps: [] });
-});
-
-test('without guardrails, an account without agents:manage is refused, and an anonymous caller too', async () => {
-  writeAgent('cu-denied', { backend: 'claude', computer_use: false, computer_use_apps: [] });
-  const mission = missionAt('cu-boss', 'bypassPermissions', bob.id);
-  const res = await proposeAs(mission.token, { agent: 'cu-denied', addApps: ['Discord'], enable: true });
-  assert.equal(res.status, 403, JSON.stringify(res.json));
-  assert.equal(res.json.code, 'computer_proposal_forbidden');
-  assert.equal((await propose({ agent: 'cu-denied', addApps: ['Discord'], enable: true }, 'anonymous')).status, 401);
-  assert.deepEqual(configOf('cu-denied'), { backend: 'claude', computer_use: false, computer_use_apps: [] });
-  assert.equal(grantedEvents(mission.id).length, 0);
-  assert.equal(dbApi.listLayoutProposals({ ownerUserId: bob.id, missionId: mission.id }).length, 0);
-});
-
-test('"All applications" stays refused without guardrails', async () => {
-  const mission = missionAt('cu-boss', 'bypassPermissions');
-  const res = await proposeAs(mission.token, { agent: 'cu-free', allApps: true });
-  assert.equal(res.status, 403);
-  assert.equal(res.json.code, 'computer_proposal_all_apps_refused');
+  assert.deepEqual(configOf('cu-guarded'), UNTOUCHED);
 });
 
 function pairDevice(userId: string, name: string): string {
@@ -283,34 +206,34 @@ function pairDevice(userId: string, name: string): string {
 
 test('a proposal names the computer to drive: the card shows it before and after, and nothing changes yet', async () => {
   const mac = pairDevice(alice.id, 'Flash MacBook');
-  writeAgent('cu-remote', { backend: 'claude', computer_use: true, computer_use_apps: [] });
+  writeAgent('cu-remote', { backend: 'claude', computer_use: 'write' });
   resetHostsForTests();
   announceHost({ id: mac, ownerUserId: alice.id, name: 'MacBook de Flash', platform: 'darwin', status: {} });
   const mission = missionAt('cu-boss', 'default');
   // The current name (as the host announced it) names the device; the card carries the settled id and name.
-  const res = await proposeAs(mission.token, { agent: 'cu-remote', machine: 'macbook de flash', addApps: ['Notes'] });
+  const res = await proposeAs(mission.token, { agent: 'cu-remote', machine: 'macbook de flash' });
   assert.equal(res.status, 202, JSON.stringify(res.json));
   const payload = JSON.parse(dbApi.getLayoutProposal(res.json.id)!.payload);
   assert.deepEqual(payload.machine, { id: mac, name: 'MacBook de Flash' });
-  assert.deepEqual(payload.before.machine, { id: null, name: null });
+  assert.deepEqual(payload.before.machine, NO_MACHINE);
   assert.equal('computer_use_machine' in configOf('cu-remote'), false);
-  // The person applies it: the target is written with the agent's other changes.
+  // The person applies it: the target is written, the level stays.
   assert.equal((await decide(res.json.id, 'person')).status, 200);
-  assert.equal((configOf('cu-remote') as { computer_use_machine?: string }).computer_use_machine, mac);
-  // The device id works as well, and "" sends the agent back to its own machine.
+  assert.deepEqual(configOf('cu-remote'), { backend: 'claude', computer_use: 'write', computer_use_machine: mac });
+  // The same target again asks for nothing, by its id as well.
+  assert.equal((await proposeAs(mission.token, { agent: 'cu-remote', machine: mac })).json.code, 'computer_proposal_empty');
+  // "" sends the agent back to its own machine.
   const back = await proposeAs(mission.token, { agent: 'cu-remote', machine: '' });
   assert.equal(back.status, 202, JSON.stringify(back.json));
   assert.equal(JSON.parse(dbApi.getLayoutProposal(back.json.id)!.payload).before.machine.id, mac);
   assert.equal((await decide(back.json.id, 'person')).status, 200);
   assert.equal('computer_use_machine' in configOf('cu-remote'), false);
-  const byId = await proposeAs(mission.token, { agent: 'cu-remote', machine: mac });
-  assert.equal(byId.status, 202);
   resetHostsForTests();
 });
 
 test('a machine that is not the proposer\'s own is refused, whether it exists or not', async () => {
   const bobMac = pairDevice(bob.id, 'Bob Mac');
-  writeAgent('cu-remote2', { backend: 'claude', computer_use: true });
+  writeAgent('cu-remote2', { backend: 'claude', computer_use: 'write' });
   const mission = missionAt('cu-boss', 'default');
   for (const machine of [bobMac, 'Bob Mac', 'no-such-machine']) {
     const res = await proposeAs(mission.token, { agent: 'cu-remote2', machine });
@@ -318,15 +241,4 @@ test('a machine that is not the proposer\'s own is refused, whether it exists or
     assert.equal(res.json.code, 'computer_machine_not_yours');
   }
   assert.equal(dbApi.listLayoutProposals({ ownerUserId: alice.id, missionId: mission.id }).length, 0);
-});
-
-test('a proposal with a machine stays a card without guardrails: an agent never changes its target by itself', async () => {
-  const mac = pairDevice(alice.id, 'Alice Laptop');
-  writeAgent('cu-remote3', { backend: 'claude', computer_use: false });
-  const mission = missionAt('cu-boss', 'bypassPermissions');
-  const res = await proposeAs(mission.token, { agent: 'cu-remote3', machine: 'Alice Laptop', enable: true });
-  assert.equal(res.status, 202, JSON.stringify(res.json));
-  assert.equal(res.json.status, 'pending');
-  assert.deepEqual(configOf('cu-remote3'), { backend: 'claude', computer_use: false });
-  assert.equal(JSON.parse(dbApi.getLayoutProposal(res.json.id)!.payload).machine.id, mac);
 });

@@ -1213,6 +1213,7 @@
       },
       "security": {
         "isolation": "Isolation des missions",
+        "computer-use": "Contrôle de l'ordinateur dans Timon",
         "account-links": "Plugins liés"
       }
     }
@@ -1285,6 +1286,7 @@
       },
       "security": {
         "isolation": "sécurité isolation clôture bac à sable confinement landlock seatbelt mission sockets unix docker ssh agent exception imposer",
+        "computer-use": "contrôle de l'ordinateur computer use agent écran voir fenêtre timon capture cliquer guider accès protégé complet approuver ses demandes",
         "account-links": "plugins qui agissent pour vous agir en mon nom compte lien lié autorisation autoriser demande accepter révoquer délier"
       }
     },
@@ -1694,8 +1696,6 @@
     "sessionlessTurn": "{backend} ne garde pas de session : chaque message repart sans les tours précédents.",
     "triggerCreatedUnattended": "Déclencheur « {name} » créé sans carte, car cette conversation tourne en Sans garde-fou. Il lance {scripts}. Relisez-le ou coupez-le sur la page Déclencheurs.",
     "triggerCreatedUnattendedNoScript": "Déclencheur « {name} » créé et allumé sans carte, car cette conversation tourne en Sans garde-fou. Relisez-le ou coupez-le sur la page Déclencheurs.",
-    "computerUseGranted": "Computer use autorisé pour {agent} sans demander, car cette conversation tourne en mode Sans garde-fou : {apps}.",
-    "computerUseGrantedOff": "Computer use coupé pour {agent} sans demander, car cette conversation tourne en mode Sans garde-fou.",
     "askUserUnrenderable": "Le formulaire de question de l'agent n'a pas pu être affiché — {defect}",
     "invalidPayload": "payload invalide",
     "usageLimitReached": "Limite d'usage atteinte — {errText}",
@@ -3952,37 +3952,24 @@
   },
   "computerProposal": {
     "badge": "computer use",
-    "titleApps": "Autoriser {target} à contrôler {apps} en computer use",
-    "titleEnable": "Autoriser {target} à contrôler l'ordinateur",
-    "titleMachine": "Laisser {target} piloter {machine} avec le contrôle de l'ordinateur",
+    "titleRead": "Autoriser {target} à lire l'ordinateur",
+    "titleWrite": "Autoriser {target} à lire et contrôler l'ordinateur",
+    "titleOff": "Désactiver le computer use de {target}",
+    "titleMachine": "Laisser {target} utiliser {machine} en computer use",
     "machine": "Ordinateur piloté : {machine}",
     "machineOwn": "l'ordinateur sur lequel il tourne",
-    "titleChange": "Modifier ce que {target} peut contrôler en computer use",
+    "titleChange": "Modifier ce que {target} peut faire sur l'ordinateur",
     "now": "Actuellement",
     "after": "Après",
-    "on": "Computer use activé",
-    "off": "Computer use désactivé",
-    "apps": "Applications autorisées : {apps}",
-    "noApps": "aucune",
-    "modeForeground": "premier plan",
-    "modeVirtual": "pointeur libre",
-    "modeBackground": "arrière-plan",
-    "removed": "retirée : {apps}",
-    "openAs": "« {typed} » est ouverte sous le nom « {name} » sur cet ordinateur.",
-    "reminder": "L'agent pourra piloter chaque application dans le mode indiqué : au premier plan, il peut cliquer et taper quand l'application est devant ; en arrière-plan, il lit et active seulement les éléments par l'accessibilité.",
+    "reminderRead": "L'agent verra toutes les applications ouvertes, sans rien modifier.",
+    "reminderWrite": "L'agent cliquera et tapera dans toutes les applications, sans rien vous demander en cours de route.",
+    "outdated": "Cette demande vient d'une version précédente, qui autorisait les applications une par une. L'agent peut la refaire.",
     "allow": "Autoriser",
     "refuse": "Refuser",
     "applied": "Computer use mis à jour",
     "stateApplied": "Autorisé — accès mis à jour",
     "stale": "Cette demande ne peut pas être appliquée : {reasons}",
-    "expired": "Cette demande a expiré : demandez à l'agent de la proposer de nouveau.",
-    "refused": "Une action sur {app} a été refusée, car l'agent ne peut pas la piloter dans ce mode. Autorisez-la, et l'agent reprend là où il s'est arrêté.",
-    "identifier": "Identifiant : {id}",
-    "allowConversation": "Pour cette conversation",
-    "allowAlways": "Toujours",
-    "scopes": "Pour cette conversation : jusqu'à la fin de cette conversation, sans changer les réglages de l'agent. Toujours : ajoutée aux applications autorisées de l'agent.",
-    "stateConversation": "Autorisée pour cette conversation",
-    "stateAlways": "Autorisée pour toujours — accès mis à jour"
+    "expired": "Cette demande a expiré : demandez à l'agent de la proposer de nouveau."
   },
   "triggerProposal": {
     "badge": "script",
@@ -4364,6 +4351,29 @@
       "unsupported": "Ce serveur ne peut pas être mis à jour d'ici. Lancez timon upgrade dessus.",
       "unsupportedWindows": "Ce serveur Windows se met à jour depuis son app Timon, ou avec timon upgrade sur la machine.",
       "unsupportedAppImage": "Ce serveur fait tourner une AppImage : remplacez son fichier sur la machine pour le mettre à jour."
+    }
+  },
+  "computerTimonAccess": {
+    "section": "Contrôle de l'ordinateur dans Timon",
+    "title": "Les agents dans les fenêtres de Timon",
+    "saved": "Accès à Timon mis à jour",
+    "forbidden": "Seul le superadmin, connecté à l'application, peut voir et modifier ce réglage.",
+    "loadError": "Ce réglage n'a pas pu être chargé. Vérifiez que Timon tourne, puis rechargez la page.",
+    "saveError": "Le réglage n'a pas pu être enregistré. Réessayez.",
+    "level": {
+      "off": "Désactivé",
+      "protected": "Accès protégé",
+      "full": "Accès complet"
+    },
+    "hint": {
+      "off": "Les agents qui utilisent l'ordinateur ne voient pas Timon et n'y touchent pas.",
+      "protected": "Les agents qui ont Timon dans leurs applications autorisées peuvent le voir et vous guider. Cartes et modes de permission, secrets, comptes et réglages leur restent cachés.",
+      "full": "Les agents qui ont Timon dans leurs applications autorisées peuvent tout faire ici comme vous, y compris approuver leurs propres demandes."
+    },
+    "confirmFull": {
+      "title": "Donner aux agents un accès complet à Timon ?",
+      "description": "Toutes les protections sont levées. Un agent qui utilise l'ordinateur peut alors cliquer sur Autoriser pour ses propres demandes, changer ses permissions, ouvrir vos secrets et modifier ce réglage. Choisissez l'accès protégé si vous voulez seulement être guidé.",
+      "confirm": "Donner l'accès complet"
     }
   },
   "missionIsolation": {

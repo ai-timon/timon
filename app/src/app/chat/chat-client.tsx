@@ -77,6 +77,7 @@ import {
 } from '@/lib/question-forms';
 import { resolveCard, type CardResolution, type DecisionOrigin } from '@/lib/resolve-card';
 import { toast } from 'sonner';
+import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { accentVars } from '@/lib/accent-color';
 import { useWidgetHost } from '@/components/widget-host/widget-host';
@@ -199,7 +200,6 @@ import { backendSwitchFailureNotice, type BackendSwitchFailedPayload } from '@/l
 import { modelNotAppliedNotice, type ModelNotAppliedPayload } from '@/lib/model-not-applied-notice';
 import { sessionlessTurnNotice, type SessionlessTurnPayload } from '@/lib/sessionless-turn-notice';
 import { triggerUnattendedNotice, type TriggerUnattendedPayload } from '@/lib/trigger-unattended-notice';
-import { COMPUTER_USE_GRANTED_EVENT, computerUseGrantedNotice, type ComputerUseGrantedPayload } from '@/lib/computer-use-granted-notice';
 import { createStreamPresentation, createStreamTextStore, type StreamTextStore } from '@/lib/stream-presentation';
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
@@ -4314,22 +4314,6 @@ export function ChatClient({
     // on the machine is said here, or nowhere in the conversation.
     if (meta.type === 'trigger_created_unattended') {
       const notice = triggerUnattendedNotice(payload as TriggerUnattendedPayload);
-      setMessages((m) => [
-        ...m,
-        {
-          id: crypto.randomUUID(),
-          role: 'notice',
-          t: fmtTimeAt(meta.timestamp),
-          content: '',
-          notice,
-        },
-      ]);
-      return;
-    }
-    // Computer use granted without a card: the mission runs in bypassPermissions,
-    // and this line is all that tells the person what changed.
-    if (meta.type === COMPUTER_USE_GRANTED_EVENT) {
-      const notice = computerUseGrantedNotice(payload as ComputerUseGrantedPayload);
       setMessages((m) => [
         ...m,
         {
@@ -8586,6 +8570,7 @@ function PermissionCard({
       // 46px further right than the transcript it belongs to.
       className={docked ? 'min-w-0' : 'grid grid-cols-1 items-start gap-3 scroll-mt-24 sm:grid-cols-[34px_minmax(0,1fr)_34px]'}
       data-perm-id={perm.request_id}
+      {...PERSON_ONLY}
       id={`perm-${perm.request_id}`}
     >
       {!docked && <BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />}

@@ -221,8 +221,8 @@ export type {
 // Loaded on demand: every page of the app loads this kit.
 /** A conversation, as the chat page shows it, inside a screen of the package. */
 export const ConversationView = dynamic(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
-/** The applications an agent may never drive on this computer, edited as a list. */
-export const ExcludedAppsDialog = dynamic(() => import('@/components/agent-editor/computer-use-all-apps').then((m) => m.ExcludedAppsDialog), { ssr: false });
+/** The applications another machine's agent may never drive on this computer, edited as a list. */
+export const ExcludedAppsDialog = dynamic(() => import('@/components/agent-editor/excluded-apps-dialog').then((m) => m.ExcludedAppsDialog), { ssr: false });
 /** The choice of several values by name: skills, servers. */
 export const ChipToggles = dynamic(() => import('@/components/task-form/task-form-parts').then((m) => m.ChipToggles), { ssr: false });
 /** The model of one step, and the browser profile it may use. */

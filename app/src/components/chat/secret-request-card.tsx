@@ -34,6 +34,7 @@ import {
   type SecretAnswerOutcome,
   type SecretRequestView,
 } from '@/lib/secret-requests';
+import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { CARD_FIELD, cardFrameClass, useDockedCard } from './docked-card';
 
@@ -156,6 +157,7 @@ export function SecretRequestCard(): ReactElement | null {
 
   return (
     <div
+      {...PERSON_ONLY}
       className={cn(
         'flex flex-col gap-2',
         cardFrameClass(docked, open ? 'border-[hsl(var(--warning)/0.5)]' : request.status === 'provided' ? 'border-[hsl(var(--success)/0.5)]' : 'border-border'),

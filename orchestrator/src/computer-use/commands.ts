@@ -56,8 +56,6 @@ export const SCHEMAS = {
   }).strict()
     .refine((args) => (args.id === undefined) !== (args.mark === undefined), { message: 'give id or mark' })
     .refine((args) => (args.action === 'set_value') === (args.value !== undefined), { message: 'value is required by set_value and refused by every other action' }),
-  // A person's question when adding an application: is its tree rich enough for the background mode?
-  a11y_probe_app: z.object({ windowId: z.string().regex(/^[A-Za-z0-9:_.-]{1,64}$/) }).strict(),
   wait: z.object({ ms: z.number().int().min(0).max(10_000) }).strict(),
   // Waits for a change instead of a fixed delay; the desktop answers once, `met: false` when the delay ran out.
   // Each condition takes its own arguments only: a stray one is an invalid call, not something silently ignored.
