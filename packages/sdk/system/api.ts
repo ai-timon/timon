@@ -8,6 +8,7 @@ import type { SystemBrowserRecordings } from './browser-recordings.js';
 import type { SystemChrome } from './chrome.js';
 import type { SystemCode } from './code.js';
 import type { SystemComputer } from './computer.js';
+import type { SystemDataSources } from './data-sources.js';
 import type { SystemDatabase } from './database.js';
 import type { SystemDocuments } from './documents.js';
 import type { SystemDreams } from './dreams.js';
@@ -56,6 +57,7 @@ export type SystemApi = {
   chrome: SystemChrome;
   code: SystemCode;
   computer: SystemComputer;
+  'data-sources': SystemDataSources;
   database: SystemDatabase;
   documents: SystemDocuments;
   dreams: SystemDreams;
