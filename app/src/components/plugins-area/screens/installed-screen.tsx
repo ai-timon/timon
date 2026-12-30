@@ -92,7 +92,9 @@ function rowView(view: PluginView, group: InstalledGroup, note: string | undefin
   if (group === 'attention' || view.state === 'blocked') {
     // The reason says it: no second line under it saying the same.
     const signed = view.state === 'blocked' ? null : view.card.signed;
-    return { ...view, description: null, refusal: attentionReason(view), card: { ...view.card, signed, awaitingApproval: false } };
+    // A revoked plugin is being judged: what it was for stays beside why it stopped.
+    const description = view.revoked ? view.description : null;
+    return { ...view, description, refusal: attentionReason(view), card: { ...view.card, signed, awaitingApproval: false } };
   }
   if (group === 'updates') {
     return { ...view, description: note ?? view.description, refusal: outcome?.kind === 'failed' ? outcome.message : null };
