@@ -37,9 +37,14 @@ export class Zip {
   private readDirectory(): void {
     const len = this.bytes.length;
     // The end-of-directory record sits within the last 64 KiB + 22 bytes.
+    // Its comment may hold the signature too: only the real record declares a
+    // comment that runs exactly to the end of the file.
     let eocd = -1;
     for (let i = len - 22; i >= Math.max(0, len - 22 - 0xffff); i--) {
-      if (this.view.getUint32(i, true) === EOCD_SIG) { eocd = i; break; }
+      if (this.view.getUint32(i, true) === EOCD_SIG && this.view.getUint16(i + 20, true) === len - i - 22) {
+        eocd = i;
+        break;
+      }
     }
     if (eocd < 0) throw new PreviewError('corrupt', 'not a zip archive');
     const count = this.view.getUint16(eocd + 10, true);
