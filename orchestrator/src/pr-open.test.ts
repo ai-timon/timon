@@ -21,7 +21,9 @@ import type { Forge, GitTransport } from './host/forge.js';
 import type { GhLoginOutcome } from './host/gh.js';
 import { leakProblems, openPullRequest, pushIntegrationUpdate, type PrOpenDeps, type PublicTreeOutcome } from './pr-open.js';
 import { withoutClosingKeywords } from './issue-closing.js';
+import { createKanbanPipeline } from './kanban-pipelines.js';
 import { updateProjectIntegration } from './project-integration.js';
+import { taskRepoAgentOf } from './user-pipeline-step.js';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'timon-pr-open-')));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -214,19 +216,93 @@ test('a task whose agent and project both have no folder is refused before conta
   const folderless = `${f.slug}-folderless`;
   dbApi.upsertProject(folderless, {});
   assert.equal(dbApi.getProjectRow(folderless)?.cwd ?? null, null);
-  for (const project of [folderless, null]) {
-    const id = randomUUID();
-    dbApi.createTask(id, 'Open the pull request', sharedAgent(), {
-      type: 'merge', project, baseBranch: f.branch, integrationMode: 'pr', baseRef: 'origin/main',
-    });
-    const out = await openPullRequest({ target: 'task', id, ...REQUEST }, { ...deps(f.repo), agentCwd: undefined });
-    assert.ok(!out.ok);
-    assert.equal(out.status, 409);
-    assert.equal(out.code, 'pr_refused');
-    assert.match(out.reason, /the folder of agent shared\.merger is unknown/);
-  }
+  // The branch exists, but in another project: its name alone does not count.
+  const id = randomUUID();
+  dbApi.createTask(id, 'Open the pull request', sharedAgent(), {
+    type: 'merge', project: folderless, baseBranch: f.branch, integrationMode: 'pr', baseRef: 'origin/main',
+  });
+  const out = await openPullRequest({ target: 'task', id, ...REQUEST }, { ...deps(f.repo), agentCwd: undefined });
+  assert.ok(!out.ok);
+  assert.equal(out.status, 409);
+  assert.equal(out.code, 'pr_refused');
+  assert.match(out.reason, /the folder of agent shared\.merger is unknown/);
   assert.equal(calls.login, 0);
   assert.deepEqual(calls.push, []);
+});
+
+/** An agent whose config names `cwd`, whatever its project's folder is. */
+function agentIn(name: string, cwd: string): string {
+  mkdirSync(agentDir(name), { recursive: true });
+  writeFileSync(join(agentDir(name), 'config.json'), JSON.stringify({ cwd, project: null }));
+  return name;
+}
+
+/** A row for the same branch name in another repository, tied to no project. */
+function decoyRow(repo: string, branch: string): string {
+  return dbApi.recordIntegration({ repo, branch, remote: 'origin', target: 'main', mode: 'pr', project: null }).id;
+}
+
+for (const [label, cwd] of [['works in another folder', join(root, 'elsewhere')], ['has an empty folder', '']] as const) {
+  test(`a task whose agent ${label} opens the pull request from its project's repository`, async () => {
+    const f = fixture({ branch: `feat/${label.replaceAll(' ', '-')}` });
+    // Makes the branch name ambiguous: only the project's folder can decide.
+    decoyRow(join(root, `decoy-${f.slug}`), f.branch);
+    const id = randomUUID();
+    dbApi.createTask(id, 'Open the pull request', agentIn(`${f.slug}.away`, cwd), {
+      type: 'merge', project: f.slug, baseBranch: f.branch, integrationMode: 'pr', baseRef: 'origin/main', seriesId: f.seriesId,
+    });
+    const out = await openPullRequest({ target: 'task', id, ...REQUEST }, { ...deps(f.repo), agentCwd: undefined });
+    assert.ok(out.ok, JSON.stringify(out));
+    assert.equal(dbApi.getIntegrationById(f.integrationId)!.state, 'open');
+  });
+}
+
+test('a pipeline step run by another agent opens the pull request from that agent\'s repository', async () => {
+  const f = fixture({ branch: 'feat/rerouted' });
+  const launcherRepo = join(root, 'launcher-repo');
+  const launcher = agentIn(`${f.slug}.launcher`, launcherRepo);
+  const runner = agentIn(`${f.slug}.runner`, f.repo);
+  const decoy = decoyRow(launcherRepo, f.branch);
+  const flow = createKanbanPipeline({
+    id: 'pr-open-rerouted', name: 'Rerouted', steps: [{ id: 'code', kind: 'code', role: 'code', agent: runner, terminal: true }],
+  }, null, { checkModels: () => [] }).definition;
+  const id = randomUUID();
+  dbApi.createTask(id, 'Add y', launcher, {
+    type: 'code', pipeline: flow.id, project: f.slug, baseBranch: f.branch, integrationMode: 'pr', baseRef: 'origin/main', seriesId: f.seriesId,
+  });
+  assert.equal(taskRepoAgentOf(dbApi.getTask(id)!), runner);
+  const out = await openPullRequest({ target: 'task', id, ...REQUEST }, { ...deps(f.repo), agentCwd: undefined });
+  assert.ok(out.ok, JSON.stringify(out));
+  assert.equal(dbApi.getIntegrationById(f.integrationId)!.state, 'open');
+  assert.equal(dbApi.getIntegrationById(decoy)!.state, 'branch', 'the row of the launcher\'s folder is left alone');
+});
+
+test('a task without a folder or a project opens the pull request of the only branch of that name', async () => {
+  const f = fixture({ branch: 'feat/single-name' });
+  const id = randomUUID();
+  dbApi.createTask(id, 'Open the pull request', sharedAgent(), {
+    type: 'merge', project: null, baseBranch: f.branch, integrationMode: 'pr', baseRef: 'origin/main',
+  });
+  const out = await openPullRequest({ target: 'task', id, ...REQUEST }, { ...deps(f.repo), agentCwd: undefined });
+  assert.ok(out.ok, JSON.stringify(out));
+  assert.equal(dbApi.getIntegrationById(f.integrationId)!.state, 'open');
+});
+
+test('a branch name two repositories share is refused, never guessed, before contacting the forge', async () => {
+  const f = fixture({ branch: 'feat/shared-name' });
+  const other = fixture({ branch: f.branch });
+  const id = randomUUID();
+  dbApi.createTask(id, 'Open the pull request', sharedAgent(), {
+    type: 'merge', project: null, baseBranch: f.branch, integrationMode: 'pr', baseRef: 'origin/main',
+  });
+  const out = await openPullRequest({ target: 'task', id, ...REQUEST }, { ...deps(f.repo), agentCwd: undefined });
+  assert.ok(!out.ok);
+  assert.equal(out.status, 409);
+  assert.equal(out.code, 'pr_refused');
+  assert.match(out.reason, /several repositories have a branch feat\/shared-name/);
+  assert.equal(calls.login, 0);
+  assert.deepEqual(calls.push, []);
+  for (const row of [f, other]) assert.equal(dbApi.getIntegrationById(row.integrationId)!.state, 'branch');
 });
 
 test('a missing agent cannot supply a project for an old job', async () => {
