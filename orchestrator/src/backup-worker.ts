@@ -11,7 +11,7 @@ import {
   backupsDir, BackupSpaceError, listBackupArchives, pruneArchives, type BackupRetention,
 } from './backup-archives.js';
 import { loadConfig, setConfig } from './config/load.js';
-import { exportTimon, type ExportResult } from './export.js';
+import { exportTimon, retryBusy, type ExportResult } from './export.js';
 import { instanceId } from './host/packaged-service.js';
 import { TIMON_HOME } from './paths.js';
 
@@ -128,12 +128,24 @@ function readReceipt(dir: string, instance: string): Receipt | undefined {
   }
 }
 
+/**
+ * Windows refuses to rename a file another process has open, and an antivirus or
+ * the indexer opens the one just written. Such a lock lasts a moment: waited out,
+ * within the limit of `retryBusy`, rather than costing a verified archive.
+ */
+export function renameWhenUnlocked(
+  from: string, to: string,
+  { rename = renameSync, attempts }: { rename?: (from: string, to: string) => void; attempts?: number } = {},
+): void {
+  retryBusy(() => rename(from, to), attempts);
+}
+
 function writeReceipt(dir: string, receipt: Receipt): void {
   const tmp = join(dir, `${RECEIPT}.${randomUUID()}.tmp`);
   try {
     try { writeFileSync(tmp, `${JSON.stringify(receipt)}\n`, { mode: 0o600, flag: 'wx', flush: true }); }
     catch (err) { throw withPath(err, tmp); }
-    renameSync(tmp, join(dir, RECEIPT));
+    renameWhenUnlocked(tmp, join(dir, RECEIPT));
     syncDir(dir);
   } finally {
     rmSync(tmp, { force: true });
@@ -142,7 +154,7 @@ function writeReceipt(dir: string, receipt: Receipt): void {
 
 function publish(dir: string, partial: string, out: string): void {
   if (exists(out)) throw new Error(`Backup archive already exists: ${out}`);
-  renameSync(partial, out);
+  renameWhenUnlocked(partial, out);
   syncDir(dir);
 }
 
