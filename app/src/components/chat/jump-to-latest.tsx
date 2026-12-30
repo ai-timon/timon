@@ -8,9 +8,9 @@ import { t as i18n } from '@/lib/i18n';
 
 /**
  * Whether the thread offers its way back to the end: once the reader is
- * further from the bottom than the distance the thread still follows from
- * (`followSlack`), new turns no longer bring them down, so the only way back
- * was to scroll the whole way.
+ * further from the bottom than `followSlack`. New turns stopped bringing them
+ * down as soon as they went up (`chat-follow.ts`), so the only way back was to
+ * scroll the whole way.
  */
 export function offersJumpToLatest(
   box: { scrollHeight: number; scrollTop: number; clientHeight: number },
