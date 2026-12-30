@@ -232,9 +232,10 @@ test('every guard test exists and reads inert content, not the workflows', () =>
 });
 
 const ci = readWorkflow('ci.yml');
+const otherOs = readWorkflow('ci-other-os.yml');
 
 test('ci.yml: the changes job runs the base\'s classifier on the merge commit, without credentials', () => {
-  assert.deepEqual([...ci.jobs().keys()], ['changes', 'daemon', 'daemon-other-os', 'app', 'app-other-os', 'required', 'docs', 'npm-packages']);
+  assert.deepEqual([...ci.jobs().keys()], ['changes', 'daemon', 'app', 'required', 'docs', 'npm-packages']);
   assert.equal(ci.keyOf('changes', 'needs'), undefined);
   assert.equal(ci.keyOf('changes', 'if'), undefined, 'it runs on every event, the script decides');
   assert.deepEqual(ci.blockOf('changes', 'permissions'), ['      contents: read', '      actions: read'], 'reads runs and artifacts, writes nothing');
@@ -348,14 +349,39 @@ test('ci.yml: the required checks keep their names, never skip, and pass only wh
   assert.doesNotMatch(verdict, /^\s+if: /m);
 });
 
-test('ci.yml: the required checks read Linux alone: a macOS part no runner took leaves them green', () => {
-  // `needs.<job>.result` covers the whole matrix of a job, and a part GitHub never
-  // started is `abandoned` whatever its continue-on-error.
+test('ci.yml: Linux alone: a macOS part no runner took cannot turn the run red', () => {
+  // A part GitHub never started is `abandoned` whatever its continue-on-error,
+  // and fails the run it belongs to: no job here may wait for such a runner.
+  assert.doesNotMatch(ci.code, /macos|windows/i);
   for (const { job } of SUITE_JOBS) {
     assert.match(ci.job(job).join('\n'), /^ {8}os: \[ubuntu-latest\]$/m, job);
     assert.equal(ci.keyOf(job, 'continue-on-error'), undefined, `${job}: a red Linux part fails its suite`);
-    assert.doesNotMatch(ci.keyOf('required', 'needs'), new RegExp(`${job}-other-os`));
   }
+});
+
+test('ci-other-os.yml: macOS and Windows on every push to main and by hand, never on a pull request, without blocking', () => {
+  assert.deepEqual(otherOs.triggers().names, ['push', 'workflow_dispatch']);
+  assert.match(otherOs.triggers().block, /^ {4}branches: \[main\]$/m);
+  assert.deepEqual([...otherOs.jobs().keys()], SUITE_JOBS.map(({ job }) => job));
+  // In one concurrency group, the two workflows would cancel each other.
+  const groupOf = (workflow) => /^ {2}group: (.*)$/m.exec(workflow.code)?.[1];
+  assert.equal(groupOf(otherOs), 'ci-other-os-${{ github.ref }}');
+  assert.notEqual(groupOf(otherOs), groupOf(ci));
+  for (const { job } of SUITE_JOBS) {
+    assert.match(otherOs.job(job).join('\n'), /^ {8}os: \[macos-latest, windows-latest\]$/m, job);
+    assert.equal(otherOs.keyOf(job, 'if'), undefined, `${job}: on every push, tested tree or not`);
+    assert.equal(otherOs.keyOf(job, 'continue-on-error'), 'true', job);
+    assert.equal(otherOs.keyOf(job, 'name'), ci.keyOf(job, 'name'), job);
+  }
+});
+
+test('ci-other-os.yml: each suite runs the steps of ci.yml, less those of a documentation-only pull request', () => {
+  const plain = (steps) => steps
+    .filter((step) => !step.some((line) => /^\s+if: env\.SUITES == 'guards'$/.test(line)))
+    .map((step) => step
+      .filter((line) => line.trim() && !/^\s+if: env\.SUITES != 'guards'$/.test(line))
+      .map((line) => line.replace("env.SUITES != 'guards' && ", '').replace(/(--test-shard=.*\/)\d+$/, '$1n')));
+  for (const { job } of SUITE_JOBS) assert.deepEqual(plain(otherOs.steps(job)), plain(ci.steps(job)), job);
 });
 
 test('ci.yml: the verdict refuses every result but a success, for its own suite', { skip: process.platform === 'win32' }, () => {
@@ -380,26 +406,23 @@ test('ci.yml: the verdict refuses every result but a success, for its own suite'
 test('ci.yml: every part of a suite runs, a new push stops them, and guards needs a successful changes job', () => {
   for (const { job, linux, other, test: name } of SUITE_JOBS) {
     const body = ci.job(job).join('\n');
-    const others = ci.job(`${job}-other-os`).join('\n');
+    const others = otherOs.job(job).join('\n');
     // `always()` would keep the parts of a cancelled run going, and the next run waiting.
     assert.match(ci.keyOf(job, 'if'), /^\$\{\{ !cancelled\(\) && /, job);
-    assert.match(ci.keyOf(`${job}-other-os`, 'if'), /^\$\{\{ !cancelled\(\) && /, job);
-    assert.equal(ci.keyOf(`${job}-other-os`, 'continue-on-error'), 'true', job);
-    for (const [name, text] of [[job, body], [`${job}-other-os`, others]]) {
-      assert.equal(ci.keyOf(name, 'needs'), 'changes', name);
-      assert.match(text, /^ {6}SUITES: \$\{\{ needs\.changes\.result == 'success' && needs\.changes\.outputs\.suites == 'guards' && 'guards' \|\| 'full' \}\}$/m, name);
-    }
+    assert.equal(ci.keyOf(job, 'needs'), 'changes', job);
+    assert.match(body, /^ {6}SUITES: \$\{\{ needs\.changes\.result == 'success' && needs\.changes\.outputs\.suites == 'guards' && 'guards' \|\| 'full' \}\}$/m, job);
     // The parts asked for are 1..n, and the command divides by the same n.
     const parts = /^ {8}shard: \$\{\{ fromJSON\(needs\.changes\.result == 'success' && needs\.changes\.outputs\.suites == 'guards' && '\[1\]' \|\| '(\[[\d, ]+\])'\) \}\}$/m.exec(body);
     assert.ok(parts, `${job}: the parts were read`);
     assert.deepEqual(JSON.parse(parts[1]), Array.from({ length: linux }, (_, i) => i + 1), job);
-    const step = ci.stepNamed(job, name);
-    assert.ok(step.includes(`--test-shard=\${{ matrix.shard }}/\${{ matrix.os == 'ubuntu-latest' && ${linux} || ${other} }}`), step);
     const otherParts = /^ {8}shard: (\[[\d, ]+\])$/m.exec(others);
-    assert.ok(otherParts, `${job}-other-os: the parts were read`);
-    assert.deepEqual(JSON.parse(otherParts[1]), Array.from({ length: other }, (_, i) => i + 1), `${job}-other-os`);
+    assert.ok(otherParts, `${job}, macOS and Windows: the parts were read`);
+    assert.deepEqual(JSON.parse(otherParts[1]), Array.from({ length: other }, (_, i) => i + 1), `${job}, macOS and Windows`);
+    for (const [workflow, count] of [[ci, linux], [otherOs, other]]) {
+      const step = workflow.stepNamed(job, name);
+      assert.ok(step.split('\n').includes(`        run: npm test -- --test-shard=\${{ matrix.shard }}/${count}`), step);
+    }
     for (const text of [body, others]) assert.doesNotMatch(text, /exclude:/, `${job}: no part is left out`);
-    assert.deepEqual(ci.steps(`${job}-other-os`), ci.steps(job), `${job}: the three systems run the same steps`);
   }
 });
 
@@ -550,11 +573,9 @@ test('ci.yml: a pull request run leaves the tree it tested, under the name the p
   assert.match(upload, /if-no-files-found: error/);
 });
 
-test('ci.yml: a tested push drops Linux and the docs build, never macOS or Windows, and a pull request keeps both', () => {
+test('ci.yml: a tested push drops the suites and the docs build, and a pull request keeps both', () => {
   for (const { job } of SUITE_JOBS) {
     assert.equal(ci.keyOf(job, 'if'), `\${{ !cancelled() && !(${TESTED}) }}`, `${job}: Linux, but on a tested push`);
-    assert.equal(ci.keyOf(`${job}-other-os`, 'if'), "${{ !cancelled() && github.event_name != 'pull_request' }}", `${job}: the others, but on a pull request`);
-    assert.match(ci.job(`${job}-other-os`).join('\n'), /^ {8}os: \[macos-latest, windows-latest\]$/m, job);
   }
   assert.equal(ci.keyOf('docs', 'name'), 'public docs policy', 'a required check keeps its name');
   assert.equal(ci.keyOf('docs', 'needs'), 'changes');

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accessSync, chmodSync, constants, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix, sep, win32 } from 'node:path';
 import {
@@ -324,7 +324,8 @@ test('#1102: daemonNode is the runtime only when it is a node, never Electron', 
 });
 
 test('#1102 review: the daemon\'s Node is checked on disk before it stands in', { skip: process.platform === 'win32' && 'POSIX modes and links' }, (t) => {
-  const base = mkdtempSync(join(tmpdir(), 'timon-daemon-node-'));
+  // Its real path, the form the check answers with: macOS's temporary folder is behind a link.
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'timon-daemon-node-')));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const real = join(base, 'resources', 'node', 'node');
   mkdirSync(join(real, '..'), { recursive: true });

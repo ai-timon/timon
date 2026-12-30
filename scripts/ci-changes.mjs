@@ -40,7 +40,7 @@
  * Writes `suites=…` and `guards=…` to $GITHUB_OUTPUT (stdout without it).
  */
 import { execFileSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -262,7 +262,9 @@ export async function decideEvent(argv, env = process.env, cwd = ROOT) {
   return decidePush(args, lookup, cwd);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+// Node resolves the links of the module it runs, not those of argv: run from a
+// folder reached through one (macOS's /var), the two differ and nothing decided.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const { suites, reason } = await decideEvent(process.argv.slice(2), process.env, process.cwd());
   console.error(`suites=${suites}: ${reason}`);
   const output = `suites=${suites}\nguards=${GUARD_TESTS.join(' ')}\n`;
