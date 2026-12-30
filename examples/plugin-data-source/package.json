@@ -1,0 +1,31 @@
+{
+  "name": "@timon-ai/plugin-data-source",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "files": ["lib", "README.md", "SIGNATURE"],
+  "devDependencies": {
+    "@timon-ai/sdk": "^0.44.0"
+  },
+  "timon": {
+    "id": "example-data-source",
+    "apiVersion": 44,
+    "kind": "behavior",
+    "label": "YouTube channel statistics (template)",
+    "description": "Template: a live data source for the blank widgets, read from an HTTP API with a key only the plugin sees.",
+    "author": "Timon",
+    "permissions": ["data-sources:provide", "settings", "http:outbound"],
+    "http": {
+      "hosts": [
+        { "host": "www.googleapis.com", "why": "Reads the public statistics of the channel you name." }
+      ]
+    },
+    "settings": [
+      { "key": "channel", "type": "string", "label": "Channel ID (starts with UC)", "default": "" },
+      { "key": "apiKey", "type": "secret", "label": "YouTube Data API key" }
+    ],
+    "license": { "required": false }
+  }
+}
