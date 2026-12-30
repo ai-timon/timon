@@ -454,16 +454,16 @@ test('stacked for lack of room, a tab keeps its menu and its drag, within its ow
 
   // Right click: the island header's menu, minus what needs a painted island.
   await menuOn('a');
-  assert.ok(!document.querySelector('[data-stack-menu-item="earlier"]'), 'its left neighbour is another island: never joined from here');
-  assert.ok(document.querySelector('[data-stack-menu-item="close"]'));
-  assert.ok(!document.querySelector('[data-stack-menu-item="detach"]'), 'no Detach for a type without one');
-  await w.act(() => { document.querySelector<HTMLElement>('[data-stack-menu-item="later"]')!.click(); });
+  assert.ok(!document.querySelector('[data-tile-menu="earlier"]'), 'its left neighbour is another island: never joined from here');
+  assert.ok(document.querySelector('[data-tile-menu="close"]'));
+  assert.ok(!document.querySelector('[data-tile-menu="detach"]'), 'no Detach for a type without one');
+  await w.act(() => { document.querySelector<HTMLElement>('[data-tile-menu="later"]')!.click(); });
   assert.deepEqual(order(), [['route'], ['b', 'a'], ['c'], ['d']], 'the keyboard twin of the drag');
 
   // The page's tab: no Close, no move.
   await menuOn('route');
-  assert.ok(!document.querySelector('[data-stack-menu-item="close"]'));
-  assert.ok(!document.querySelector('[data-stack-menu-item="later"]'));
+  assert.ok(!document.querySelector('[data-tile-menu="close"]'));
+  assert.ok(!document.querySelector('[data-tile-menu="later"]'));
   await w.act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
 
   // Dragged on a tab of its island, it lands before it.
@@ -500,7 +500,7 @@ test('stacked, the menu of a tab sets the glass of its island (TODO #806)', asyn
   const boardLeaf = w.tree.allLeaves(split).find((leaf) => leaf.tabs.some((tab) => tab.content.params.id === 'a'))!;
   const handle = document.querySelector<HTMLElement>(`[data-island-tab-handle="${boardLeaf.tabs[0]!.id}"]`)!;
   await w.act(() => { handle.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
-  const trigger = document.querySelector<HTMLElement>('[data-island-menu="glass"]');
+  const trigger = document.querySelector<HTMLElement>('[data-tile-menu="glass"]');
   assert.ok(trigger, 'the Glass entry, as in an island header');
   await openSubmenu(w.act, trigger!);
   assert.equal(document.querySelector('[data-island-glass="follow"]')?.getAttribute('aria-checked'), 'true', 'no choice yet: it follows Appearance');
@@ -518,8 +518,8 @@ test('stacked with the glass off, the menu of a tab offers no Glass entry', asyn
   await w.render(split);
   const handle = document.querySelector<HTMLElement>('[data-island-tab-handle]')!;
   await w.act(() => { handle.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
-  assert.ok(document.querySelector('[data-stack-menu-item]') || document.querySelector('[role="menu"]'), 'the menu is open');
-  assert.ok(!document.querySelector('[data-island-menu="glass"]'));
+  assert.ok(document.querySelector('[data-tile-menu]') || document.querySelector('[role="menu"]'), 'the menu is open');
+  assert.ok(!document.querySelector('[data-tile-menu="glass"]'));
 });
 
 test('the page alone hands its glass to the top bar, and takes it back once split (TODO #806)', async (t) => {
@@ -702,7 +702,7 @@ async function mountStored(t: TestContext, owner: string, stored: (scopes: { isl
     // An island's single tab closes from the window's own cross, docked or popup;
     // the island holding the page has none.
     const close = host.querySelector<HTMLButtonElement>('button[aria-label="Close Board"]')
-      ?? host.querySelector<HTMLButtonElement>('[data-island] [data-island-close]');
+      ?? host.querySelector<HTMLButtonElement>('[data-island] [data-tile-close]');
     assert.ok(close, 'the board has a close button');
     const before = writes.length;
     await w.act(() => { close.click(); });
@@ -975,7 +975,7 @@ test('beside a page as on a board: the middle swaps, the title stacks, an edge s
   assert.equal(w.slots(), 1, 'the page leaves its place empty too');
   assert.equal(document.getElementById('route'), node);
 
-  await w.act(() => { document.querySelector<HTMLElement>(`[data-island="${w.a}"] [data-island-close]`)!.click(); });
+  await w.act(() => { document.querySelector<HTMLElement>(`[data-island="${w.a}"] [data-tile-close]`)!.click(); });
   assert.equal(w.workspace().dataset.islandWorkspace, 'single', 'nothing left beside the page: it is whole again');
 });
 
@@ -998,7 +998,7 @@ test('a drag makes a popup of an island with Alt held only, never of the page', 
   await w.drop(300, 400);
   assert.equal(w.now().floats?.length, 1);
   assert.equal(w.slots(), 1);
-  await w.act(() => { document.querySelector<HTMLElement>('[data-island-float] [data-island-close]')!.click(); });
+  await w.act(() => { document.querySelector<HTMLElement>('[data-island-float] [data-tile-close]')!.click(); });
   assert.equal(w.workspace().dataset.islandWorkspace, 'single', 'closed, its place goes with it');
 });
 
@@ -1015,7 +1015,7 @@ async function twoTiles(ctx: TestContext) {
   await w.render(w.tree.normalizeIslandTree({ v: 1, root, focus: a!.id, pageless: true }), true);
   const now = () => w.calls.at(-1)!.tree;
   const chassis = (id: string) => document.querySelector<HTMLElement>(`[data-island="${id}"]`)!;
-  const controls = (id: string) => chassis(id).querySelector<HTMLElement>('[data-island-controls]')!;
+  const controls = (id: string) => chassis(id).querySelector<HTMLElement>('[data-tile-controls]')!;
   const press = (el: EventTarget, type: string, x: number, y: number) => w.act(() => { el.dispatchEvent(pointer(type, x, y)); });
   const empty = () => document.querySelector<HTMLElement>('[data-island-slot]');
   return { ...w, a: a!.id, b: b!.id, now, chassis, controls, press, empty };
@@ -1076,7 +1076,7 @@ test('on a board, the place a tile would take shows: half of a tile near its edg
 test('on a board, a closed tile leaves an empty place, which its own control closes', async (t) => {
   const w = await twoTiles(t);
   const width = w.chassis(w.b).style.width;
-  await w.act(() => { w.chassis(w.a).querySelector<HTMLElement>('[data-island-close]')!.click(); });
+  await w.act(() => { w.chassis(w.a).querySelector<HTMLElement>('[data-tile-close]')!.click(); });
   assert.ok(w.empty());
   assert.equal(w.chassis(w.b).style.width, width, 'the neighbour did not grow');
   assert.equal(w.empty()!.querySelectorAll('button').length, 1, 'nothing asks to fill it');
@@ -1107,7 +1107,7 @@ test('on a board, the controls of a tile show with the pointer on its header or 
   assert.ok(hidden(w.a) && hidden(w.b));
   assert.match(w.controls(w.a).className, /pointer-events-none/, 'what is not seen is not pressed');
   assert.match(w.controls(w.a).className, /has-\[:focus-visible\]:opacity-100/, 'the keyboard brings them');
-  assert.ok(w.controls(w.a).querySelector('[data-island-close]'), 'hidden, not taken out: nothing moves when they show');
+  assert.ok(w.controls(w.a).querySelector('[data-tile-close]'), 'hidden, not taken out: nothing moves when they show');
 
   const header = (id: string) => w.chassis(id).querySelector<HTMLElement>('[data-island-reveal]')!;
   await on(body('a'), 'pointerover', 'mouse');
@@ -1139,7 +1139,7 @@ test('on a board, the controls of a tile show with the pointer on its header or 
 
 test('on a board, a folded tile keeps its place and comes back to it', async (t) => {
   const w = await twoTiles(t);
-  await w.act(() => { w.chassis(w.a).querySelector<HTMLElement>('[data-island-minimize]')!.click(); });
+  await w.act(() => { w.chassis(w.a).querySelector<HTMLElement>('[data-tile-minimize]')!.click(); });
   assert.ok(w.empty());
   await w.act(() => { document.querySelector<HTMLElement>(`[data-island-minimized="${w.a}"]`)!.click(); });
   assert.ok(!w.empty());
@@ -1148,7 +1148,7 @@ test('on a board, a folded tile keeps its place and comes back to it', async (t)
 
 test('beside a page too, the controls of an island show with the pointer on its header only', async (t) => {
   const w = await pageAndBoard(t);
-  const controls = document.querySelector<HTMLElement>(`[data-island="${w.a}"] [data-island-controls]`)!;
+  const controls = document.querySelector<HTMLElement>(`[data-island="${w.a}"] [data-tile-controls]`)!;
   assert.match(controls.className, /opacity-0/);
   await w.act(() => { document.querySelector('[data-board="a"]')!.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
   assert.match(controls.className, /(^| )opacity-0/, 'not from the content');
@@ -1164,11 +1164,11 @@ test('a popup shows its controls at rest, header pointed at or not, and offers n
   // The choice made while docked waits: a popup keeps the header it is moved by.
   await w.render(w.tree.setLeafHeaderHidden(opened, leafId, true).tree, true);
   const chassis = document.querySelector<HTMLElement>(`[data-island="${leafId}"]`)!;
-  assert.doesNotMatch(chassis.querySelector('[data-island-controls]')!.className, /opacity-0|pointer-events-none/);
+  assert.doesNotMatch(chassis.querySelector('[data-tile-controls]')!.className, /opacity-0|pointer-events-none/);
   assert.ok(!document.querySelector('[data-island-header]'));
   await w.act(() => { chassis.querySelector('[data-island-tab-handle]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
-  assert.ok(document.querySelector('[data-island-menu="dock"]'));
-  assert.ok(!document.querySelector('[data-island-menu="hide-header"]'));
+  assert.ok(document.querySelector('[data-tile-menu="dock"]'));
+  assert.ok(!document.querySelector('[data-tile-menu="hide-header"]'));
 });
 
 test('a right click anywhere on a header, docked or popup, opens its menu under the pointer', async (t) => {
@@ -1195,7 +1195,7 @@ test('the move handle shows with the pointer on the header only, on a popup too'
   const opened = w.tree.openFloat(w.tree.defaultIslandTree(), { type: FAKE, params: { id: 'p' } }, { x: 0.25, y: 0.25, width: 0.5, height: 0.5 }).tree;
   await w.render(opened, true);
   const chassis = document.querySelector<HTMLElement>(`[data-island="${opened.floats![0]!.leaf.id}"]`)!;
-  const hidden = () => chassis.querySelector('[data-island-move-handle]')!.classList.contains('opacity-0');
+  const hidden = () => chassis.querySelector('[data-tile-handle]')!.classList.contains('opacity-0');
   const over = (el: Element) => w.act(() => { el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
   assert.ok(hidden());
   await over(chassis.querySelector('[data-island-tab-handle]')!);
@@ -1215,8 +1215,8 @@ test('the move handle sits between the title and the buttons, docked or popup, a
     const header = document.querySelector<HTMLElement>(`[data-island="${id}"] [data-island-reveal]`)!;
     const [first, second, third] = Array.from(header.children);
     assert.ok(first!.hasAttribute('data-island-tab-handle'), 'nothing before the picto and the title');
-    assert.ok(second!.hasAttribute('data-island-move-handle'));
-    assert.ok(third!.hasAttribute('data-island-controls'));
+    assert.ok(second!.hasAttribute('data-tile-handle'));
+    assert.ok(third!.hasAttribute('data-tile-controls'));
     assert.ok(second!.classList.contains('opacity-0'), 'unseen, still in the row: no button moves when it shows');
     assert.ok(!second!.classList.contains('pointer-events-none'), 'a finger has no hover: it presses it unseen');
   }
@@ -1225,7 +1225,7 @@ test('the move handle sits between the title and the buttons, docked or popup, a
 test('a docked island hides its whole header from its menu; its top edge brings it back, and the same menu undoes it', async (t) => {
   const w = await twoTiles(t);
   const menu = (scope: string) => w.act(() => { document.querySelector(`${scope} [data-island-tab-handle]`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
-  const pick = () => w.act(() => { document.querySelector<HTMLElement>('[data-island-menu="hide-header"]')!.click(); });
+  const pick = () => w.act(() => { document.querySelector<HTMLElement>('[data-tile-menu="hide-header"]')!.click(); });
   const bar = () => document.querySelector<HTMLElement>(`[data-island-header="${w.a}"] [data-island-header-bar]`)!;
   const seen = () => !bar().className.split(' ').includes('opacity-0');
   const over = (el: Element) => w.act(() => { el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
@@ -1233,7 +1233,7 @@ test('a docked island hides its whole header from its menu; its top edge brings 
 
   const before = top();
   await menu(`[data-island="${w.a}"]`);
-  assert.equal(document.querySelector('[data-island-menu="hide-header"]')!.textContent, 'Hide header');
+  assert.equal(document.querySelector('[data-tile-menu="hide-header"]')!.textContent, 'Hide header');
   await pick();
   assert.equal(findLeaf(w.now(), w.a)?.headerHidden, true, 'stored with the arrangement');
   assert.equal(findLeaf(w.now(), w.b)?.headerHidden, undefined, 'for this island only');
@@ -1254,7 +1254,7 @@ test('a docked island hides its whole header from its menu; its top edge brings 
   assert.ok(!seen());
 
   await menu(`[data-island-header="${w.a}"]`);
-  assert.equal(document.querySelector('[data-island-menu="hide-header"]')!.textContent, 'Always show header');
+  assert.equal(document.querySelector('[data-tile-menu="hide-header"]')!.textContent, 'Always show header');
   await pick();
   assert.equal('headerHidden' in findLeaf(w.now(), w.a)!, false);
 });
@@ -1287,11 +1287,11 @@ function takesPointer(el: Element): boolean {
 test('from the top edge the pointer reaches a button of the revealed header, which stays out, menu open included', async (t) => {
   const w = await twoTiles(t);
   await w.act(() => { w.chassis(w.a).querySelector('[data-island-tab-handle]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
-  await w.act(() => { document.querySelector<HTMLElement>('[data-island-menu="hide-header"]')!.click(); });
+  await w.act(() => { document.querySelector<HTMLElement>('[data-tile-menu="hide-header"]')!.click(); });
   await w.set(w.now());
   const header = document.querySelector<HTMLElement>(`[data-island-header="${w.a}"]`)!;
   const bar = header.querySelector<HTMLElement>('[data-island-header-bar]')!;
-  const button = header.querySelector<HTMLElement>('[data-island-minimize]')!;
+  const button = header.querySelector<HTMLElement>('[data-tile-minimize]')!;
   const seen = () => !bar.classList.contains('opacity-0');
   const over = (el: Element) => w.act(() => { el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
   assert.ok(!takesPointer(button), 'unseen, it takes no press');
@@ -1313,7 +1313,7 @@ test('a hidden header out over its island tells the content under it, and it alo
   // The native browser view is painted above the DOM: it leaves on this signal.
   const w = await twoTiles(t);
   await w.act(() => { w.chassis(w.a).querySelector('[data-island-tab-handle]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
-  await w.act(() => { document.querySelector<HTMLElement>('[data-island-menu="hide-header"]')!.click(); });
+  await w.act(() => { document.querySelector<HTMLElement>('[data-tile-menu="hide-header"]')!.click(); });
   await w.set(w.now());
   await w.act(() => { (document.activeElement as HTMLElement | null)?.blur(); });
   const covered = (id: string) => document.querySelector<HTMLElement>(`[data-board="${id}"]`)!.dataset.covered;
@@ -1349,9 +1349,9 @@ test('a popup dragged without Shift only moves, whatever it is let go over; Shif
   const preview = () => document.querySelector<HTMLElement>('[data-island-drop-preview]')?.dataset.islandDropPreview;
   const label = () => document.querySelector('[data-island-drop-label]');
   assert.match(title().title, /Hold Shift/, 'its title says how to dock it');
-  assert.match(document.querySelector<HTMLElement>(`[data-island="${popupId}"] [data-island-move-handle]`)!.title, /Hold Shift/);
+  assert.match(document.querySelector<HTMLElement>(`[data-island="${popupId}"] [data-tile-handle]`)!.title, /Hold Shift/);
   const leaves = split.root.kind === 'split' ? split.root.children.map((leaf) => leaf.id) : [];
-  assert.doesNotMatch(document.querySelector<HTMLElement>(`[data-island="${leaves[1]}"] [data-island-move-handle]`)!.title, /Shift/, 'a docked island docks as it did');
+  assert.doesNotMatch(document.querySelector<HTMLElement>(`[data-island="${leaves[1]}"] [data-tile-handle]`)!.title, /Shift/, 'a docked island docks as it did');
 
   // The title of a tile, its middle, its edge, the gap between two, the border of the page.
   for (const [x, y] of [[900, 16], [900, 400], [900, 740], [600, 400], [1199, 400]] as const) {
@@ -1393,9 +1393,9 @@ test('a dragged popup says in its header that Shift docks it, then where to go, 
   const press = (leafId: string, touch = false) => w.act(() => {
     const e = pointer('pointerdown', 460, 250);
     if (touch) Object.defineProperty(e, 'pointerType', { value: 'touch' });
-    document.querySelector(`[data-island="${leafId}"] [data-island-move-handle]`)!.dispatchEvent(e);
+    document.querySelector(`[data-island="${leafId}"] [data-tile-handle]`)!.dispatchEvent(e);
   });
-  const hints = () => Array.from(document.querySelectorAll<HTMLElement>('[data-island-dock-hint]'));
+  const hints = () => Array.from(document.querySelectorAll<HTMLElement>('[data-tile-dock-hint]'));
 
   for (const [tree, what] of [[one, 'one tab'], [two, 'two tabs']] as const) {
     await w.render(tree, true);
@@ -1857,13 +1857,13 @@ test('a popup closes from its own cross; its menu no longer offers "Move…"', a
   await w.render(popup, true);
   const leafId = popup.floats![0]!.leaf.id;
   const chassis = document.querySelector<HTMLElement>(`[data-island="${leafId}"]`)!;
-  const cross = chassis.querySelector<HTMLElement>('[data-island-close]');
+  const cross = chassis.querySelector<HTMLElement>('[data-tile-close]');
   assert.ok(cross, 'a window cross');
   assert.equal(cross!.parentElement!.lastElementChild, cross, 'at the right end');
   const handle = chassis.querySelector<HTMLElement>('[data-island-tab-handle]')!;
   await w.act(() => { handle.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
-  assert.ok(document.querySelector('[data-island-menu="dock"]'));
-  assert.ok(!document.querySelector('[data-island-menu="move-tab"]') && !document.querySelector('[data-island-menu="move-island"]'));
+  assert.ok(document.querySelector('[data-tile-menu="dock"]'));
+  assert.ok(!document.querySelector('[data-tile-menu="move-tab"]') && !document.querySelector('[data-tile-menu="move-island"]'));
   await w.act(() => { key(document.activeElement ?? document.body, 'Escape'); });
   await w.act(() => { cross!.click(); });
   assert.equal(w.calls.at(-1)!.tree.floats?.length ?? 0, 0, 'the popup is gone');
@@ -1893,10 +1893,10 @@ test('a popup folds into a tab in the corner from its header or its menu, and co
   const otherId = both.focus!;
   await w.render(both, true);
   const chassis = document.querySelector<HTMLElement>(`[data-island="${leafId}"]`)!;
-  const fold = chassis.querySelector<HTMLButtonElement>('[data-island-minimize]');
+  const fold = chassis.querySelector<HTMLButtonElement>('[data-tile-minimize]');
   assert.ok(fold, 'a minimize button in the header');
   assert.equal(fold!.getAttribute('aria-label'), 'Minimize');
-  assert.equal(fold!.nextElementSibling, chassis.querySelector('[data-island-close]'), 'beside the cross, the cross last');
+  assert.equal(fold!.nextElementSibling, chassis.querySelector('[data-tile-close]'), 'beside the cross, the cross last');
   await w.act(() => { fold!.click(); });
   const folded = w.calls.at(-1)!.tree;
   assert.equal(w.tree.floatOf(folded, leafId)?.minimized, true);
@@ -1923,7 +1923,7 @@ test('a popup folds into a tab in the corner from its header or its menu, and co
   // The menu offers the same gesture.
   const handle = document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-island-tab-handle]`)!;
   await w.act(() => { handle.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
-  const item = document.querySelector<HTMLElement>('[data-island-menu="minimize"]');
+  const item = document.querySelector<HTMLElement>('[data-tile-menu="minimize"]');
   assert.ok(item, 'a "Minimize" entry in its menu');
   await w.act(() => { item!.click(); });
   assert.equal(w.tree.floatOf(w.calls.at(-1)!.tree, leafId)?.minimized, true);
@@ -1994,7 +1994,7 @@ test('a kept-mounted content of a folded popup stays alive, hidden from the page
   const leafId = popup.focus!;
   await w.render(popup, true);
   const mounted = w.mounts.length;
-  await w.act(() => { document.querySelector<HTMLButtonElement>('[data-island-minimize]')!.click(); });
+  await w.act(() => { document.querySelector<HTMLButtonElement>('[data-tile-minimize]')!.click(); });
   assert.equal(w.workspace().dataset.islandWorkspace, 'single', 'the page alone on screen');
   const board = document.querySelector<HTMLElement>('[data-board="live"]');
   assert.ok(board, 'still mounted');
@@ -2019,7 +2019,7 @@ test('a folded popup is stored folded, and a pinned one stays folded on the next
   try {
     assert.ok(!s.host.querySelector('[data-board="kept"]'), 'the pinned popup arrives folded');
     assert.ok(document.querySelector('[data-island-minimized]'), 'as a tab in the corner');
-    const fold = s.host.querySelector<HTMLButtonElement>('[data-island-float] [data-island-minimize]')!;
+    const fold = s.host.querySelector<HTMLButtonElement>('[data-island-float] [data-tile-minimize]')!;
     const viewPuts = () => s.writes.filter((r) => r.scope === s.scopes.islands && r.method === 'PUT');
     await s.w.act(() => { fold.click(); });
     await s.until(() => viewPuts().length > 0 && document.querySelectorAll('[data-island-minimized]').length === 2, 'the folded popup to be stored');
@@ -2049,15 +2049,15 @@ test('every island but the page\'s has a close and a minimize; the page\'s islan
   try {
     const chassis = Array.from(s.host.querySelectorAll<HTMLElement>('[data-island]'));
     assert.equal(chassis.length, 2);
-    const withButtons = chassis.filter((c) => c.querySelector('[data-island-close]') && c.querySelector('[data-island-minimize]'));
-    const without = chassis.filter((c) => !c.querySelector('[data-island-close]') && !c.querySelector('[data-island-minimize]'));
+    const withButtons = chassis.filter((c) => c.querySelector('[data-tile-close]') && c.querySelector('[data-tile-minimize]'));
+    const without = chassis.filter((c) => !c.querySelector('[data-tile-close]') && !c.querySelector('[data-tile-minimize]'));
     assert.equal(withButtons.length, 1, 'the docked board can fold and close');
     assert.equal(without.length, 1, 'the page\'s island can do neither');
     // A board opens on its picto; the page's island wears none (no agent in this URL).
     assert.ok(withButtons[0]!.querySelector('[data-island-tab-handle] svg, [data-island-tab-handle] span[aria-hidden]'), 'a picto at the left of the title');
     assert.ok(!without[0]!.querySelector('[data-island-tab-handle] svg'), 'the page has no picto');
 
-    await s.w.act(() => { withButtons[0]!.querySelector<HTMLButtonElement>('[data-island-minimize]')!.click(); });
+    await s.w.act(() => { withButtons[0]!.querySelector<HTMLButtonElement>('[data-tile-minimize]')!.click(); });
     await s.until(() => !!s.host.ownerDocument.querySelector('[data-island-minimized]'), 'the docked island to fold');
     assert.ok(s.host.ownerDocument.querySelector('[data-island-minimized]'), 'the docked island folded into the corner');
   } finally { await s.close(); }
@@ -2141,7 +2141,7 @@ test('beforeClose: closing an island keeps every tab when one of them is kept', 
   const leafId = popup.floats![0]!.leaf.id;
   popup = w.tree.addTab(popup, leafId, { type: FAKE, params: { id: 'b' } }).tree;
   await w.render(popup, true);
-  const cross = () => document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-island-close]`)!;
+  const cross = () => document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-tile-close]`)!;
   await w.act(() => { cross().click(); });
   assert.deepEqual(asked, ['a', 'b'], 'each tab is asked, in order');
   assert.equal(w.calls.length, 0, 'nothing written: neither tab closed');

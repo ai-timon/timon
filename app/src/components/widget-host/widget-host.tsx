@@ -134,6 +134,8 @@ type WidgetHostValue = {
   widget: (id: string) => RenderableEntry | undefined;
   /** The stored row has an entry for this widget, placed or taken out. Without one, its absence is no one's choice. */
   named: (id: string) => boolean;
+  /** Where a widget is placed on this view, and how it looks there; `undefined` once taken out. */
+  placement: (id: string) => WidgetLayout | undefined;
   /** The stored placement of the view has answered; `ready`: it can be written too. */
   known: boolean;
   ready: boolean;
@@ -363,6 +365,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     [stored],
   );
   const named = useCallback((id: string) => namedIds.has(id), [namedIds]);
+  const placement = useCallback((id: string) => layout.find((w) => w.id === id && !w.removed), [layout]);
 
   const registerZone = useCallback((zone: WidgetZoneDef) => {
     const token = nextToken.current++;
@@ -643,6 +646,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       palette: paletteWidgets,
       widget,
       named,
+      placement,
       known,
       ready,
       onRemove,
@@ -666,6 +670,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       paletteWidgets,
       widget,
       named,
+      placement,
       onRemove,
       onReplace,
       restoreTargetOf,

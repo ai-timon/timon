@@ -131,7 +131,6 @@
       "gone": "la disposizione \"{name}\" è stata eliminata, nulla è stato modificato",
       "stale": "Questa disposizione è stata eliminata dopo la proposta: nulla è stato modificato."
     },
-    "menu": "Azioni dell’isola",
     "move": {
       "keys": "M: sposta questa scheda · Shift+M: sposta l’isola",
       "start": "Spostamento di {title}. Le frecce scelgono l’isola, Tab la posizione, Invio la rilascia, Esc annulla.",

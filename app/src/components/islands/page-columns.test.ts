@@ -134,7 +134,7 @@ test('a column dragged to the other border is an island its page paints, and clo
   assert.equal(document.querySelectorAll(`[data-column="${LEFT}"]`).length, 1, 'never twice');
   assert.deepEqual([...columnsAway(w.calls.at(-1)!).keys()], [LEFT]);
 
-  await w.act(() => { document.querySelector<HTMLElement>('[data-island-close]')!.click(); });
+  await w.act(() => { document.querySelector<HTMLElement>('[data-tile-close]')!.click(); });
   assert.equal(w.workspace(), 'single');
   assert.ok(w.columnAt(LEFT)?.closest('#page'));
 });
