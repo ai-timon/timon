@@ -25,6 +25,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -104,6 +105,8 @@ import { navLabelOf } from '@/lib/nav-labels';
 import { routeChatOfUrl } from '@/lib/chat-island-params';
 import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle } from '@/lib/island-bus';
 import { mayCloseTabs } from '@/lib/island-close';
+import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-poll';
+import { BESIDE_SETTINGS, cutoutOf, publishCutouts } from '@/lib/settings-cutout';
 import { IslandDropLayer, IslandDropPreview } from './island-drop-layer';
 import { beginIslandDrag, setIslandWindowMoving, useIslandDrag, type IslandDrag } from '@/lib/island-drag';
 import { exclusiveOwner, type ExclusiveCandidate } from '@/lib/island-exclusive';
@@ -653,6 +656,18 @@ export function IslandWorkspaceView({
     // Three layers each: chassis, content above it, resize handles above both.
     return new Map(ordered.map((f, i) => [f.leaf.id, 20 + i * 3]));
   }, [tree.floats, tree.focus]);
+  // Settings, open over the page, leaves the popups their place. Read after
+  // each render while it is open: a popup moves, resizes, opens or folds.
+  const settingsOpen = useSyncExternalStore(subscribeSettingsOverlay, settingsOverlayOpen, () => false);
+  const cutoutOwner = useRef(Symbol('island-workspace'));
+  useLayoutEffect(() => {
+    const popups = settingsOpen && layout ? container.current?.querySelectorAll('[data-island-float]') : undefined;
+    publishCutouts(cutoutOwner.current, Array.from(popups ?? [], cutoutOf));
+  });
+  useLayoutEffect(() => {
+    const by = cutoutOwner.current;
+    return () => publishCutouts(by, []);
+  }, []);
   const underPopups = useMemo(() => layout ? islandsUnderPopups(layout.islands, floatZ) : NONE_UNDER_POPUPS, [layout, floatZ]);
   const focusLeafOf = shownLeaves.find((leaf) => leaf.id === tree.focus) ?? shownLeaves[0]!;
   const shownInStack = focusLeafOf.active;
@@ -1010,6 +1025,7 @@ export function IslandWorkspaceView({
           key={leaf.id}
           data-island={leaf.id}
           data-island-float={popup ? (popup.pinned ? 'pinned' : 'view') : undefined}
+          {...(popup ? BESIDE_SETTINGS : {})}
           // The island's own glass (its menu); absent, it follows <html>'s.
           data-glass-scope={leaf.glassScope}
           className={cn(
@@ -1170,6 +1186,7 @@ export function IslandWorkspaceView({
           // `inert` hides a kept-mounted tab from the keyboard and assistive
           // tech. A boolean: React 19 drops the attribute for an empty string.
           {...(!visible ? HIDDEN_TAB_ATTRS : {})}
+          {...(visible && layout && floatZ.has(leaf.id) ? BESIDE_SETTINGS : {})}
           // On the click, not on the press: focusing an island can reshape
           // its content (a passive chat gets its columns back, a card moves
           // to another column). React repaints only once the click has reached
@@ -1306,7 +1323,7 @@ export function IslandWorkspaceView({
         />
       )}
       {announce && !stacked && folded.size > 0 && typeof document !== 'undefined' && createPortal(
-        <MinimizedPopups tree={tree} titleOf={titleOf} onRestore={restore} />,
+        <MinimizedPopups tree={tree} settingsOpen={settingsOpen} titleOf={titleOf} onRestore={restore} />,
         document.body,
       )}
       <div aria-live="polite" className="sr-only">{announcement}</div>
@@ -1682,10 +1699,12 @@ function IslandHeader({
  */
 function MinimizedPopups({
   tree,
+  settingsOpen,
   titleOf,
   onRestore,
 }: {
   tree: IslandTree;
+  settingsOpen: boolean;
   titleOf: (tab: IslandTab) => string;
   onRestore: (leafId: string) => void;
 }): ReactElement {
@@ -1695,7 +1714,9 @@ function MinimizedPopups({
       role="group"
       aria-label={t('islands.popup.minimized')}
       data-island-minimized-group=""
-      className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2"
+      {...BESIDE_SETTINGS}
+      // Over Settings while it is open: a popup folded there must come back.
+      className={cn('fixed bottom-4 right-4', settingsOpen ? 'z-[51]' : 'z-40', 'flex flex-col items-end gap-2')}
     >
       {folded.map(({ leaf }) => {
         const active = leaf.tabs.find((tab) => tab.id === leaf.active) ?? leaf.tabs[0]!;
@@ -1770,7 +1791,7 @@ function FloatResizeFrame({
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
   return (
-    <div data-island-float-resize="" className="pointer-events-none absolute" style={{ ...rectStyle(at), zIndex, ...shift }}>
+    <div data-island-float-resize="" {...BESIDE_SETTINGS} className="pointer-events-none absolute" style={{ ...rectStyle(at), zIndex, ...shift }}>
       {FLOAT_RESIZE_HANDLES.map(({ key, edges, className }) => (
         <div
           key={key}

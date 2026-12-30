@@ -97,7 +97,9 @@ async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive =
     return act(() => { root.render(React.createElement(Harness, { initial })); });
   };
   ctx.after(async () => {
-    await act(() => root.unmount());
+    // A Radix menu gives the focus back in a timer after it unmounts: let it
+    // run before this window's globals are taken away.
+    await act(async () => { root.unmount(); await tick(); });
     dispose();
     dom.window.close();
     for (const [key, d] of saved) { if (d) Object.defineProperty(globalThis, key, d); else Reflect.deleteProperty(globalThis, key); }
@@ -1307,6 +1309,44 @@ test('a popup folds into a tab in the corner from its header or its menu, and co
   await w.act(() => { item!.click(); });
   assert.equal(w.tree.floatOf(w.calls.at(-1)!.tree, leafId)?.minimized, true);
   assert.equal(document.activeElement, document.querySelector(`[data-island-minimized="${leafId}"]`), 'the closing menu does not pull the focus back');
+});
+
+test('while Settings is open the popups say where they stand and stay reachable, without a remount', async (t) => {
+  const w = await mount(t);
+  const { registerSettingsOverlay } = await import('@/lib/secondary-poll');
+  const { inertAround, useCutouts } = await import('@/lib/settings-cutout');
+  const React = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  let seen: ReturnType<typeof useCutouts> = [];
+  function Reader() { seen = useCutouts(); return null; }
+  const layer = document.body.appendChild(document.createElement('div'));
+  const reader = createRoot(layer);
+  await w.act(() => { reader.render(React.createElement(Reader)); });
+
+  const open = w.tree.openFloat(w.tree.defaultIslandTree(), { type: FAKE, params: { id: 'p' } }, { x: 0.25, y: 0.25, width: 0.5, height: 0.5 }).tree;
+  await w.render(open, true);
+  const leafId = open.focus!;
+  document.querySelector<HTMLElement>(`[data-island="${leafId}"]`)!.getBoundingClientRect = () => new window.DOMRect(300, 200, 600, 400);
+  assert.equal(seen.length, 0, 'nothing is measured while Settings is closed');
+  let close = () => {};
+  await w.act(() => { close = registerSettingsOverlay(); });
+  assert.deepEqual(seen.map(({ x, y, width, height }) => [x, y, width, height]), [[299, 199, 602, 402]], 'the box and its ring');
+
+  const undo = inertAround(layer);
+  assert.ok(!document.querySelector('[data-board="p"]')!.closest('[inert]'), 'its content answers');
+  assert.ok(!document.querySelector(`[data-island="${leafId}"]`)!.closest('[inert]'), 'its header too');
+  assert.ok(!document.querySelector('[data-island-float-resize]')!.closest('[inert]'), 'and its edges');
+  assert.ok(document.getElementById('route')!.closest('[inert]'), 'the page does not');
+  undo();
+
+  await w.set(setFloatMinimized(open, leafId, true).tree);
+  assert.equal(seen.length, 0, 'a folded popup leaves no hole');
+  assert.match(document.querySelector('[data-island-minimized-group]')!.className, /z-\[51\]/, 'its tab is above Settings');
+  await w.set(open);
+  await w.act(() => { close(); });
+  assert.equal(seen.length, 0);
+  assert.deepEqual(w.mounts, ['p', 'p'], 'mounted when opened and when unfolded, never for Settings');
+  await w.act(() => { reader.unmount(); });
 });
 
 test('the page alone with only folded popups is painted as it always was, their tabs in the corner', async (t) => {
