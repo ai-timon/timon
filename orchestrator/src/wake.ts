@@ -75,7 +75,8 @@ import { existsSync } from 'node:fs';
 import { bus, type BusEvent } from './bus.js';
 import { CRASH_LOOP_HARD_CEILING, MAX_SYSTEM_REQUEUES, db, dbApi, type TaskRow, type AgentMessageRow, type MissionRow, type IntegrationRow, type IntegrationNotice } from './db.js';
 import { diedOfSystemCause } from './crash-loop.js';
-import { isRequeueableInterruption, requeueBackoffMs, toInterruptionReason } from './interruption.js';
+import { IDLE_TIMEOUT, idleTimeoutEventOf, silenceText, type IdleTimeoutEvent } from './idle-timeout.js';
+import { isRequeueableInterruption,requeueBackoffMs, toInterruptionReason } from './interruption.js';
 import { presentInboxDigest, isUrgentReturn, needsDecision, returnPayloadOf, truncateComment, type ReturnPayload } from './wake-digest.js';
 import type { PipelineDefinition } from './pipeline-definition.js';
 import { planTodoClosure } from './todo-closure.js';
@@ -299,6 +300,8 @@ function enqueueRecap(
   remoteOrigin: RemoteOrigin | null = taskId ? dbApi.taskRemoteOrigin(taskId) : null,
   /** Every task the recap speaks of; its anchor alone otherwise. */
   tasks?: readonly TaskRow[],
+  /** What the recap says as data, next to its prose. */
+  facts: Readonly<Record<string, unknown>> = {},
 ): void {
   const src = fromMission && dbApi.getMission(fromMission) ? fromMission : ensureWakeSystemMission();
   dbApi.enqueueMessage({
@@ -311,7 +314,7 @@ function enqueueRecap(
     toAgent,
     toMission,
     kind: 'notification',
-    payload: JSON.stringify({ kind: 'wake_recap', title, body, task_id: taskId }),
+    payload: JSON.stringify({ ...facts, kind: 'wake_recap', title, body, task_id: taskId }),
     askedBy: tasks && sharedAsker(tasks.map((task) => task.asked_by)),
   });
 }
@@ -1510,6 +1513,54 @@ export function handleTaskBlocked(taskId: string, reason: string | null, opts: {
 }
 
 /**
+ * Warns the pilot that Timon stopped a turn whose agent went silent (#793).
+ *
+ * Only where nothing else reaches it: a task that stays open says nothing until
+ * it closes, and a replayed turn reports nothing until its replay ends. The
+ * other delegated missions report the failed turn at once, with its cause
+ * (`mission-return.ts`): a warning on top would be the same news twice. Once per
+ * series of silences, or an agent that hangs on every replay would wake its
+ * pilot each time.
+ *
+ * Exported with an injectable `wake` so a test needs no live process.
+ */
+export function warnPilotOfIdleStop(
+  missionId: string, stop: IdleTimeoutEvent, wake: (agent: string) => void = scheduleWake,
+): void {
+  if (stop.repeated) return;
+  const m = dbApi.getMission(missionId);
+  // A chat has its person in front of it; a workflow node answers to its engine.
+  if (!m || !isAutonomousMission(m) || m.workflow_node_id) return;
+  const said = `Agent \`${m.agent_name}\` said nothing ${silenceText(stop)}: Timon stopped its turn (mission \`${missionId}\`).`;
+  const replay = 'Timon replays the turn on its own: nothing to do unless it goes silent again.';
+  const facts = { idle_timeout: true, idle_ms: stop.idle_ms, retrying: stop.retrying, mission_id: missionId };
+
+  const task = m.task_id ? dbApi.getTask(m.task_id) : undefined;
+  if (m.task_id) {
+    // Closed, or handed to another mission since: this one's silence is no news.
+    if (!task || isMirrorTask(task) || task.status !== 'IN_PROGRESS' || task.mission_id !== missionId) return;
+    const { agent, toMission, standIn } = recipientForTask(task);
+    if (sameAgent(agent, m.agent_name)) return;
+    const body = [
+      `Task still open: \`${task.id}\` (type \`${task.type}\`)`,
+      `Title: ${task.title}`,
+      said,
+      stop.retrying ? replay
+        : `Nobody else takes the task over. Read what the agent did (\`timon status ${missionId}\`), then send it an instruction, or stop it and re-queue the task.`,
+      standIn ? `\n${standIn}` : '',
+    ].filter(Boolean).join('\n');
+    enqueueRecap(agent, missionId, `Agent silent: ${task.title}`, body, task.id, task.owner_user_id, toMission, undefined, undefined, facts);
+    wake(agent);
+    return;
+  }
+
+  if (!stop.retrying || !m.parent_agent || sameAgent(m.parent_agent, m.agent_name) || isPluginOwner(m.owner_user_id)) return;
+  enqueueRecap(m.parent_agent, missionId, `Agent silent: ${m.title ?? `mission ${missionId.slice(0, 8)}`}`, `${said}\n${replay}`,
+    null, m.owner_user_id, m.parent_mission_id, dbApi.missionRemoteOrigin(missionId), undefined, facts);
+  wake(m.parent_agent);
+}
+
+/**
  * Boot pass over the BLOCKED tasks: hands the pilot only those it has not
  * been told about. Every BLOCKED task used to be re-sent at each start, so a
  * task cancelled by its maintainer came back to the pilot after every restart
@@ -2253,6 +2304,13 @@ export function startWake(): () => void {
         handleAgentMessage(ev);
       } catch (err) {
         console.error(`[wake] agent_message handler error ${ev.messageId}: ${(err as Error).message}`);
+      }
+    } else if (ev.kind === 'event' && ev.type === IDLE_TIMEOUT) {
+      try {
+        const stop = idleTimeoutEventOf(ev.payload);
+        if (stop) warnPilotOfIdleStop(ev.missionId, stop);
+      } catch (err) {
+        console.error(`[wake] idle_timeout handler error ${ev.missionId}: ${(err as Error).message}`);
       }
     } else if (ev.kind === 'event' && ev.type === 'user') {
       try {

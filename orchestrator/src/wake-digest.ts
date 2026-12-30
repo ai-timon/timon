@@ -2,7 +2,7 @@
  * Formatting and prioritising of the returns delivered to the orchestrator.
  *
  * Module WITHOUT runtime imports beyond pure ones (`review-verdict.ts`,
- * `pipeline-modes.ts`, `pipeline-evaluator.ts`): it is consumed by the wake-loop but must stay testable
+ * `pipeline-modes.ts`, `pipeline-evaluator.ts`, `idle-timeout.ts`): it is consumed by the wake-loop but must stay testable
  * without opening the SQLite database or the bus.
  *
  * Why it exists (incident of 2026-08-21, series `e6893b9e`) — the old
@@ -20,6 +20,7 @@
  * duplicates" were. Hence a formatter PER `kind`.
  */
 import { parseReviewVerdict } from './review-verdict.js';
+import { idleStopOf, silenceText } from './idle-timeout.js';
 import { builtinDefinitionFor } from './pipeline-modes.js';
 import { nextStep } from './pipeline-evaluator.js';
 import type { PipelineDefinition } from './pipeline-definition.js';
@@ -85,6 +86,10 @@ export type ReturnPayload = {
    *  replaces the final report. `no_conclusion` when it declared nothing and
    *  stopped without an answer: the last text it wrote, if any, still follows. */
   outcome?: ReportedOutcome | null;
+  /** The last turn of such a mission was stopped because its agent went silent,
+   *  after `idle_ms` when the driver said how long. */
+  idle_timeout?: boolean;
+  idle_ms?: number | null;
 };
 
 const RETURN_KINDS = new Set(['mission_complete', 'task_closed']);
@@ -292,6 +297,8 @@ function returnBody(p: ReturnPayload, share = Infinity, missionId: string | null
     // A declared outcome speaks for the job: the state of the process only
     // matters when it broke down.
     if (!p.outcome || p.status !== 'completed') text(`Mission ended (${p.status}).`);
+    const idleStop = idleStopOf(p);
+    if (idleStop) text(`Its agent said nothing ${silenceText(idleStop)}: Timon stopped the turn.`);
     if (p.outcome === 'no_conclusion') {
       text('Stopped without a conclusion: nothing is running any more, and its agent did not say how the job stands.');
     }
