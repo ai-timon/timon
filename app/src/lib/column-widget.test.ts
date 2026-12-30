@@ -242,6 +242,9 @@ test('a widget that rests on a dash opens the column, and nothing is written if 
   });
   await w.until(() => w.shown() === 1, 'the column to come back');
   assert.ok(inside(1, NOTES));
+
+  await w.drag(NOTES, 770, 44, () => w.until(() => w.shown() === 2, 'the column to open again'));
+  await w.until(() => w.shown() === 2 && inside(2, NOTES) !== null, 'let go on the same dash, it stays there');
 });
 
 test('the widgets of a column are reordered and removed like any card', async (t) => {

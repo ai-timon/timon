@@ -162,7 +162,8 @@ function Dash({ zone, title, name, shown, panel, onShow, onRest }: {
 }): ReactElement {
   const { dragging, accepts } = useWidgetHost();
   const zoneDef = useMemo(() => ({ id: zone, slot: COLUMN_WIDGET_SLOT }), [zone]);
-  const { setNodeRef, isOver } = useDroppable({ id: `${COLUMN_DROP_PREFIX}${zone}`, disabled: shown || !accepts(zoneDef) });
+  // The one in front takes it too: a column that has just opened under the hand must not refuse what opened it.
+  const { setNodeRef, isOver } = useDroppable({ id: `${COLUMN_DROP_PREFIX}${zone}`, disabled: !accepts(zoneDef) });
   const over = isOver && dragging !== null;
   const rest = useRef(onRest);
   rest.current = onRest;
