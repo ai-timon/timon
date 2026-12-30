@@ -105,7 +105,7 @@ export class LineSessionDriver implements SessionDriver {
   private attach(): void {
     const { io, codec, host } = this.opts;
     io.stdout.setEncoding('utf8');
-    io.stdout.on('data', createLineSplitter((line) => {
+    const push = createLineSplitter((line) => {
       // Before parsing: a line the codec drops is still the agent at work.
       this.opts.onActivity?.();
       let events: NormalizedEvent[];
@@ -119,7 +119,11 @@ export class LineSessionDriver implements SessionDriver {
         this.learnSession(ev, line);
         host.emit(ev);
       }
-    }, this.opts.onOverflow ? { onOverflow: this.opts.onOverflow } : {}));
+    }, this.opts.onOverflow ? { onOverflow: this.opts.onOverflow } : {});
+    io.stdout.on('data', push);
+    // A CLI may exit without terminating its last line, often the `result`.
+    // With nothing pending this is a blank line, which the splitter skips.
+    io.stdout.on('end', () => push('\n'));
   }
 
   private warned = false;

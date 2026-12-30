@@ -107,6 +107,32 @@ test('a line the codec drops is still activity; a line split across chunks is on
   assert.deepEqual(events.map((e) => e.type), ['result']);
 });
 
+test('a last line without a newline is delivered when stdout ends', async () => {
+  const p = pipes();
+  let activity = 0;
+  const { events } = driverOn(p, { onActivity: () => { activity += 1; } });
+  p.stdout.end('{"type":"result"}');
+  await settle();
+  assert.deepEqual(events.map((e) => e.type), ['result']);
+  assert.equal(activity, 1);
+});
+
+test('the end of stdout adds nothing when no line is pending', async () => {
+  for (const [output, expected] of [['', []], ['{"type":"result"}\n', ['result']]] as const) {
+    const p = pipes();
+    let activity = 0;
+    let ended = false;
+    const { events } = driverOn(p, { onActivity: () => { activity += 1; } });
+    p.stdout.on('end', () => { ended = true; });
+    if (output) p.stdout.end(output);
+    else p.stdout.end();
+    await settle();
+    assert.equal(ended, true);
+    assert.deepEqual(events.map((e) => e.type), expected);
+    assert.equal(activity, expected.length);
+  }
+});
+
 test('a stream that ends, or a closed driver, never reads as a session failure', async () => {
   const p = pipes();
   const failures: string[] = [];
