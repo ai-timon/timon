@@ -57,6 +57,9 @@ export const WORKSPACE_LAYOUT_ROWS: ReadonlyArray<{ suffix: string; legacy?: str
   // The island workspace of the view: without it, a split view would
   // paint the page alone, then jump to its islands once the read lands.
   { suffix: 'islands' },
+  // The widths of the cockpit's columns (`components/cockpit/cockpit-columns.ts`):
+  // without them the cockpit would paint its default widths, then jump.
+  { suffix: 'cockpit-columns' },
 ];
 
 /**

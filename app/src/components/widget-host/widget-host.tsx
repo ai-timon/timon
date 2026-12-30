@@ -116,8 +116,11 @@ type WidgetHostValue = {
   paletteOpen: boolean;
   setPaletteOpen: (value: boolean) => void;
   zones: readonly WidgetZoneDef[];
-  /** Placed widgets of a zone, ordered, minus those whose module is off. */
+  /** Placed widgets of a zone, ordered, minus those whose module is off and those a tile shows (`lent`). */
   widgetsOf: (zone: ZoneId) => WidgetLayout[];
+  /** Widgets a tile of the page shows instead of their zone, where they keep their place. */
+  lent: ReadonlySet<string>;
+  lend: (ids: readonly string[]) => void;
   /** Declares a zone for as long as it is mounted. Returns its disposer. */
   registerZone: (zone: WidgetZoneDef) => () => void;
   /** Widget being dragged right now, `null` outside of a gesture. */
@@ -128,8 +131,13 @@ type WidgetHostValue = {
   palette: WidgetLayout[];
   /** Catalog entry behind a placement: its title, its constraints, its body. */
   widget: (id: string) => RenderableEntry | undefined;
-  /** Takes a widget out of the interface. */
-  onRemove: (id: string) => void;
+  /** The stored row has an entry for this widget, placed or taken out. Without one, its absence is no one's choice. */
+  named: (id: string) => boolean;
+  /** The stored placement of the view has answered; `ready`: it can be written too. */
+  known: boolean;
+  ready: boolean;
+  /** Takes a widget out of the interface. `onUndo` runs once the toast's Undo has put it back. */
+  onRemove: (id: string, onUndo?: () => void) => void;
   onReplace: (id: string, replacement: string) => void;
   /** Zone a click would put a removed widget back into, `null` if none is mounted. */
   restoreTargetOf: (id: string) => ZoneId | null;
@@ -151,6 +159,9 @@ export function useWidgetHost(): WidgetHostValue {
   if (!value) throw new Error('WidgetZone used outside of a WidgetHost');
   return value;
 }
+
+/** The same where a page may be painted without a host: `null` there. */
+export const useOptionalWidgetHost = (): WidgetHostValue | null => useContext(WidgetHostContext);
 
 /** Is a layout gesture under way (widget window open, widget in the hand)? False outside a host. */
 export function useWidgetEditing(): boolean {
@@ -251,6 +262,8 @@ function previewFromWindow(e: DragStartEvent, height: number): DragPreview {
   return { live: widgetIdOfDrag(String(e.active.id)), w: PREVIEW_WIDTH, h: height, dx: px - 28 * scale, dy: py - 14 * scale, gx: 0, gy: 0, scale };
 }
 
+const NONE_LENT: ReadonlySet<string> = new Set();
+
 export function WidgetHost({ children }: { children: React.ReactNode }) {
   const catalog = useWidgetCatalog();
 
@@ -342,6 +355,11 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     (id: string) => catalog.byId.get(id),
     [catalog],
   );
+  const namedIds = useMemo(
+    () => new Set(Array.isArray(stored) ? stored.map((item: unknown) => (item as { id?: unknown } | null)?.id) : []),
+    [stored],
+  );
+  const named = useCallback((id: string) => namedIds.has(id), [namedIds]);
 
   const registerZone = useCallback((zone: WidgetZoneDef) => {
     const token = nextToken.current++;
@@ -381,9 +399,18 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     owner: workspace.owner, entries: catalog.entries, visible: isVisible, view: workspace.view, zones: publishedZones,
   });
 
+  const [lent, setLent] = useState<ReadonlySet<string>>(NONE_LENT);
+  const lend = useCallback((ids: readonly string[]) => {
+    setLent((old) => (old.size === ids.length && ids.every((id) => old.has(id)) ? old : new Set(ids)));
+  }, []);
+  const layoutInZones = useMemo(
+    () => (lent.size === 0 ? layoutVisible : layoutVisible.filter((w) => !lent.has(w.id))),
+    [layoutVisible, lent],
+  );
+
   const widgetsOf = useCallback(
-    (zone: ZoneId) => widgetsOfZone(layoutVisible, zone),
-    [layoutVisible],
+    (zone: ZoneId) => widgetsOfZone(layoutInZones, zone),
+    [layoutInZones],
   );
 
   const accepts = useCallback(
@@ -402,13 +429,13 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
   const storedRef = useRef(stored);
   storedRef.current = stored;
   const onRemove = useCallback(
-    (id: string) => {
+    (id: string, onUndo?: () => void) => {
       const before = mergeWorkspaceWidgets(storedRef.current, catalog.entries, workspace.view, chatZonesMounted);
       mutate((l) => removeWidget(l, id), true);
       toast(t('widgets.removed', { title: catalog.byId.get(id)?.title ?? id }), {
         action: {
           label: t('widgets.undo'),
-          onClick: () => { if (!removedRef.current.has(id)) return; mutate((l) => restoreWidget(l, before, id), true); },
+          onClick: () => { if (!removedRef.current.has(id)) return; mutate((l) => restoreWidget(l, before, id), true); onUndo?.(); },
         },
       });
     },
@@ -438,7 +465,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
   // is the usual cross-container move, which follows its node from one parent
   // to another; freezing the inventory during the drag would render it twice,
   // hence two nodes registered under a single id.
-  const paletteWidgets = useMemo(() => availableWidgets(layoutVisible, zones.map(z => z.id)), [layoutVisible, zones]);
+  const paletteWidgets = useMemo(() => availableWidgets(layoutInZones, zones.map(z => z.id)), [layoutInZones, zones]);
 
   /** Mounted zone that would take the widget back, its default zone by preference. */
   const restoreTargetOf = useCallback(
@@ -604,11 +631,16 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     () => ({
       editing, paletteOpen, setPaletteOpen, zones,
       widgetsOf,
+      lent,
+      lend,
       registerZone,
       dragging,
       accepts,
       palette: paletteWidgets,
       widget,
+      named,
+      known,
+      ready,
       onRemove,
       onReplace,
       restoreTargetOf,
@@ -618,13 +650,18 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       onSelectTab, onDetach, onStyle,
     }),
     [
+      known,
+      ready,
       editing, paletteOpen, zones,
       widgetsOf,
+      lent,
+      lend,
       registerZone,
       dragging,
       accepts,
       paletteWidgets,
       widget,
+      named,
       onRemove,
       onReplace,
       restoreTargetOf,

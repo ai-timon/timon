@@ -12,6 +12,9 @@ existed before keeps the theme it had. Pick it in Settings → Appearance.
   copper apricot primary, obsidian text. `--field`, `--panel` and `--sheet` are
   what turn the tinted boxes, fields and large windows of the app; a theme that
   leaves them unset keeps the app's own tints.
+- The bands stacked above the message field have named fills, `--tray-tab`,
+  `--tray-1` and `--tray-2`; a theme that leaves them unset gets fills derived
+  from its own page colour. A theme that sets them does so in both schemes.
 - Two very light glows on the page background.
 
 Being a package, it reloads hot: change `lib/client.js` and the open windows

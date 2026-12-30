@@ -1,0 +1,30 @@
+{
+  "kitOverlays": {
+    "close": "닫기",
+    "cancel": "취소",
+    "back": "뒤로",
+    "notifications": "알림",
+    "agents": "TIM",
+    "conversations": "대화",
+    "actions": "작업",
+    "pages": "페이지",
+    "expert": "전문가 모드로 전환",
+    "seeAll": "{count}개 모두 보기",
+    "results": "검색 결과 {count}개",
+    "search": "검색",
+    "loading": "대화 불러오는 중…",
+    "home": "Timon, 홈",
+    "cockpit": "Timon, 콕핏",
+    "skip": "콘텐츠로 건너뛰기",
+    "main": "기본 탐색",
+    "recent": "최근 항목",
+    "escape": "Esc",
+    "enter": "Enter",
+    "choose": "선택",
+    "open": "열기",
+    "resultActions": "결과 작업",
+    "searchHint": "검색하거나 작업 실행…",
+    "emptyTitle": "‘{query}’에 대한 결과 없음",
+    "emptyHint": "TIM, 페이지 또는 대화 이름으로 검색해 보세요."
+  }
+}

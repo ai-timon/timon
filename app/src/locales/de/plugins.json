@@ -522,10 +522,6 @@
         "label": "Discord",
         "description": "Sprich mit einem Agenten in Discord-Direktnachrichten, Kanälen und Threads, mit deinem eigenen Bot oder der Timon-App."
       },
-      "video-factory": {
-        "label": "Videofabrik",
-        "description": "Rendert Videos aus einem Standbild und einem Prompt."
-      },
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Den Orchestrator aus der Oberfläche neu starten und neu bauen. Braucht systemd."

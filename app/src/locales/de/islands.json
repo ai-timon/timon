@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Spalte",
+      "home": "Zurück neben die Seite",
+      "absent": "Diese Spalte gehört zu einer Seite, die hier nicht geöffnet ist. Schließen Sie sie oder öffnen Sie die Seite daneben."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "Das Widget {widget} ist hier nicht verfügbar."
@@ -24,6 +29,7 @@
     "closeTab": "{title} schließen",
     "detach": "In einem Fenster öffnen",
     "resize": "Größe ändern",
+    "resizeLine": "Ziehen, um die ganze Linie zu verschieben",
     "unavailable": "Inhalt nicht verfügbar — {plugin}",
     "refused": {
       "maxIslands": "Höchstens 8 Inseln",
@@ -45,7 +51,11 @@
       "root": "{title} am Rand des Arbeitsbereichs geöffnet",
       "closed": "{title} geschlossen",
       "float": "{title} als Pop-up geöffnet",
-      "minimized": "{title} minimiert"
+      "minimized": "{title} minimiert",
+      "between": "{title} zwischen zwei Inseln eingefügt",
+      "shown": "{title}, {position} von {count}",
+      "swap": "{title} mit {target} getauscht",
+      "slot": "{title} auf dem freien Platz abgelegt"
     },
     "openIn": {
       "menu": "In einer Teilung öffnen",
@@ -71,13 +81,20 @@
       "top": "Über {target} stapeln",
       "bottom": "Unter {target} stapeln",
       "center": "Tab zu {target} hinzufügen",
+      "stack": "Mit {target} stapeln",
+      "swap": "Mit {target} tauschen",
+      "slot": "Hier ablegen",
       "root": {
-        "left": "Neue Spalte links",
-        "right": "Neue Spalte rechts",
-        "top": "Neue Zeile oben",
-        "bottom": "Neue Zeile unten"
+        "left": "Neue Spalte links, volle Höhe",
+        "right": "Neue Spalte rechts, volle Höhe",
+        "top": "Neue Zeile oben, volle Breite",
+        "bottom": "Neue Zeile unten, volle Breite"
       },
-      "float": "Als Pop-up öffnen (Alt)"
+      "float": "Als Pop-up öffnen (Alt)",
+      "between": {
+        "column": "Dazwischen einfügen, in dieser Spalte",
+        "row": "Dazwischen einfügen, nebeneinander"
+      }
     },
     "drag": {
       "island": "Ziehen, um diese Insel zu verschieben"
@@ -120,6 +137,11 @@
     },
     "file": {
       "title": "Datei"
+    },
+    "slot": {
+      "label": "Freier Platz",
+      "close": "Diesen freien Platz schließen",
+      "closed": "Freier Platz geschlossen"
     },
     "popup": {
       "open": "{title} als Pop-up öffnen",

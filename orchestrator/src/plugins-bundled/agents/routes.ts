@@ -21,8 +21,7 @@ import { recordWriteOrigin } from '../../write-origin.js';
 import { GLOBAL_INSTRUCTIONS_FILE } from '../../paths.js';
 import { requestedSourceMeta } from '../../read-only-mission.js';
 import { GLOBAL_INSTRUCTIONS_MAX_CHARS, readGlobalInstructions, writeGlobalInstructions } from '../../global-instructions.js';
-import { agentConfigRefusal, agentWideningDenied, canonicalizePermissionMode, isPrivilegedCaller, overrideAuthority, personOnlyComputerDenied, PRIVILEGED_CONFIG_PERMISSION, promptRewriteRefusal, rejectOverride, screenWideningBypassed, skillWideningDenied } from '../../users/privileged-overrides.js';
-import { recordComputerUseGranted } from '../../computer-use-granted.js';
+import { agentConfigRefusal, agentWideningDenied, canonicalizePermissionMode, computerLevelDenied, isPrivilegedCaller, overrideAuthority, PRIVILEGED_CONFIG_PERMISSION, promptRewriteRefusal, rejectOverride, skillWideningDenied } from '../../users/privileged-overrides.js';
 import { listSkillAttachments } from '../../skill-attachments.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import { MediaError } from '../../chat-media.js';
@@ -39,7 +38,8 @@ import { buildAuthorizeUrl, discoverOAuth, dynamicRegister, exchangeCode, OAUTH_
 import { apiPort } from '../../api-url.js';
 import { accountConnectorsLocked, accountConnectorsPolicy, isHiddenAccountConnector } from '../../account-connectors.js';
 import { agentDir, skillFile } from '../../paths.js';
-import { computerUseAllAppsRefusal, computerUseAppsRefusal, computerUseExcludedAppsRefusal, computerUseMachineRefusal, computerUseModeRefusal, findAgentFolder, isValidAgentName, storedComputerUseAllApps, storedComputerUseApps, storedComputerUseMachine, type AgentConfig as StoredAgentConfig } from '../../agent-config.js';
+import { computerUseMachineRefusal, findAgentFolder, isValidAgentName, storedComputerUseMachine } from '../../agent-config.js';
+import { computerUseLevelRefusal, storedComputerUse, type ComputerUseLevel } from '../../computer-use/level.js';
 import { computerMachineOwnerRefusal } from '../../computer-use/hosts.js';
 import { normalizeAgentName } from '../../agent-name.js';
 import { agentDisplayNameRefusal, checkAgentDisplayName, type AgentDisplayNameRefusal } from '../../agent-display-name.js';
@@ -522,20 +522,8 @@ function addedAgentSkills(name: string, skills: unknown): unknown {
 
 /** Why the computer-use fields of a config are malformed, or null: the save and the patch share it. */
 function computerFieldsRefusal(config: Record<string, unknown>): string | null {
-  if ('computer_use_apps' in config && config.computer_use_apps !== undefined) {
-    const refusal = computerUseAppsRefusal(config.computer_use_apps);
-    if (refusal) return refusal;
-  }
-  if ('computer_use_mode' in config && config.computer_use_mode !== undefined) {
-    const refusal = computerUseModeRefusal(config.computer_use_mode);
-    if (refusal) return refusal;
-  }
-  if ('computer_use_all_apps' in config && config.computer_use_all_apps !== undefined) {
-    const refusal = computerUseAllAppsRefusal(config.computer_use_all_apps);
-    if (refusal) return refusal;
-  }
-  if ('computer_use_excluded_apps' in config && config.computer_use_excluded_apps !== undefined) {
-    const refusal = computerUseExcludedAppsRefusal(config.computer_use_excluded_apps);
+  if (config.computer_use !== undefined) {
+    const refusal = computerUseLevelRefusal(config.computer_use);
     if (refusal) return refusal;
   }
   if ('computer_use_machine' in config && config.computer_use_machine !== undefined) {
@@ -545,33 +533,15 @@ function computerFieldsRefusal(config: Record<string, unknown>): string | null {
   return null;
 }
 
-type ScreenFields = Pick<StoredAgentConfig, 'computer_use' | 'computer_use_apps' | 'computer_use_mode'>;
-
 /**
- * A mission in bypassPermissions widened an agent's screen control fields
- * (`screenWideningBypassed`): no card was shown, so the line
- * `computer_use_propose` leaves goes in its conversation too.
+ * A new computer-use level is audited with the person who chose it, and the agent's computer-use journal keeps
+ * the moment, next to the actions it allowed: who reads the journal sees under which level they ran.
  */
-function recordBypassScreenGrant(req: express.Request, agent: string, before: ScreenFields | null, after: ScreenFields): void {
-  const missionId = req.auth?.kind === 'api-token' ? req.auth.missionId : undefined;
-  if (!missionId) return;
-  recordComputerUseGranted(missionId, {
-    agent,
-    enabled: after.computer_use === true,
-    apps: storedComputerUseApps(after),
-    before: { enabled: before?.computer_use === true, apps: before ? storedComputerUseApps(before) : [] },
-    note: null,
-  });
-}
-
-/**
- * The computer-use journal keeps the moment "All applications" was turned on or off, next to the
- * actions it allowed: who reads the journal sees under which scope they ran.
- */
-function journalAllAppsChange(agent: string, before: { computer_use_all_apps?: boolean } | null, after: boolean): void {
-  if (storedComputerUseAllApps(before ?? {}) === after) return;
+function recordComputerLevel(req: express.Request, agent: string, before: object | null, after: ComputerUseLevel): void {
+  if (storedComputerUse(before ?? {}) === after) return;
+  auditRequest(req, 'computer_use.level', `agent:${agent} ${after}`);
   try {
-    dbApi.recordComputerJournal({ agent, command: after ? 'all_apps_on' : 'all_apps_off', args: {}, result: 'ok', duration_ms: 0 });
+    dbApi.recordComputerJournal({ agent, command: 'level', args: { level: after }, result: 'ok', duration_ms: 0 });
   } catch { /* best effort, like every journal line */ }
 }
 
@@ -594,8 +564,9 @@ function trashRestoreRefusal(req: express.Request, id: string, cfg: Record<strin
   }
   const widening = agentWideningDenied(req, cfg, null);
   if (widening) return `restoring this agent brings its tools and MCP servers back: ${widening}`;
-  const everything = personOnlyComputerDenied(req, cfg, null);
-  if (everything) return `restoring this agent brings its computer-use access back: ${everything}`;
+  // Its migrated level, whatever shape the trashed config holds it in.
+  const level = computerLevelDenied(req, { computer_use: storedComputerUse(cfg) }, null);
+  if (level) return `restoring this agent brings its computer-use level back: ${level}`;
   // Its extra folders come back with it: only who may set them may restore them.
   const folders = Array.isArray(cfg.extra_dirs) && cfg.extra_dirs.length > 0;
   if (folders && !privileged && !requestHasPermission(req, PRIVILEGED_CONFIG_PERMISSION)) {
@@ -895,6 +866,9 @@ export function registerRoutes(app: express.IRouter): void {
       pending_deliverable: number;
       pending_informational: number;
       open_deliveries: number;
+      /** A person takes part in one of its RUNNING missions, not always the one
+       *  shown: an agent may run a task while its conversation stays open. */
+      attended: boolean;
     };
     const fineOf = (m: { id: string; agent_name: string; status: string }, turn: ReturnType<typeof getTurnState>) => {
       const reason = scoped.getMission(m.id)?.interrupted_reason ?? null;
@@ -910,8 +884,9 @@ export function registerRoutes(app: express.IRouter): void {
       };
     };
     // Rank first. Only the displayed mission needs the extra reads.
-    type Candidate = Omit<Entry, keyof ReturnType<typeof fineOf>> & { details: () => ReturnType<typeof fineOf> };
+    type Candidate = Omit<Entry, 'attended' | keyof ReturnType<typeof fineOf>> & { details: () => ReturnType<typeof fineOf> };
     const byAgent = new Map<string, Candidate>();
+    const attended = new Set<string>();
     const bump = (name: string, candidate: Candidate) => {
       const cur = byAgent.get(name);
       if (!cur || STATE_RANK[candidate.state] > STATE_RANK[cur.state]) {
@@ -926,6 +901,7 @@ export function registerRoutes(app: express.IRouter): void {
 
     for (const m of missions) {
       if (m.status === 'running') {
+        if (!attended.has(m.agent_name) && dbApi.missionAttended(m.id)) attended.add(m.agent_name);
         const pendingForMission = pending.filter((p) => p.mission_id === m.id);
         const hasPending = pendingByMission.has(m.id);
         // 'running' in the DB only means the process is alive — for
@@ -975,7 +951,7 @@ export function registerRoutes(app: express.IRouter): void {
     // is not shown.
     const visible = agentVisibility(viewerFromRequest(req));
     const out = [...byAgent.values()]
-      .map(({ details, ...entry }): Entry => ({ ...entry, ...details() }))
+      .map(({ details, ...entry }): Entry => ({ ...entry, ...details(), attended: attended.has(entry.name) }))
       .flatMap((e) => {
         const a = getActivityBadge(e.name);
         if (visible && a && !visible(a)) return [];
@@ -1250,9 +1226,8 @@ export function registerRoutes(app: express.IRouter): void {
       // developer-owner mission passes.
       const computerShape = computerFieldsRefusal((body.config ?? {}) as Record<string, unknown>);
       if (computerShape) { res.status(400).json(apiError('agent_save_refused', computerShape, { detail: computerShape })); return; }
-      const screenGranted = screenWideningBypassed(req, (body.config ?? {}) as Record<string, unknown>, existing);
       const widening = agentWideningDenied(req, (body.config ?? {}) as Record<string, unknown>, existing)
-        ?? personOnlyComputerDenied(req, (body.config ?? {}) as Record<string, unknown>, existing)
+        ?? computerLevelDenied(req, (body.config ?? {}) as Record<string, unknown>, existing)
         ?? skillWideningDenied(req, addedAgentSkills(body.name, body.config?.skills), body.name, existing);
       if (widening) {
         rejectOverride(req, res, 'agent.config_denied', `agent:${body.name}`, widening);
@@ -1308,8 +1283,7 @@ export function registerRoutes(app: express.IRouter): void {
         system_prompt: body.system_prompt,
         config: cfg,
       });
-      journalAllAppsChange(body.name, existing, agent.computer_use_all_apps);
-      if (screenGranted) recordBypassScreenGrant(req, body.name, existing, agent);
+      recordComputerLevel(req, body.name, existing, agent.computer_use);
       // After an explicit Save through the agent editor, the running processes
       // of the agent must respawn with the updated args (model, permission_mode,
       // skills, MCP set, …) or changing the model mid-chat would not take
@@ -1346,8 +1320,8 @@ export function registerRoutes(app: express.IRouter): void {
       res.status(400).json(apiError('ephemeral_fields_required', 'mission and system_prompt required'));
       return;
     }
-    const everything = personOnlyComputerDenied(req, (body.config ?? {}) as Record<string, unknown>, null);
-    if (everything) { rejectOverride(req, res, 'agent.config_denied', 'agent:ephemeral', everything); return; }
+    const level = computerLevelDenied(req, (body.config ?? {}) as Record<string, unknown>, null);
+    if (level) { rejectOverride(req, res, 'agent.config_denied', 'agent:ephemeral', level); return; }
     try {
       if (body.config?.cwd) validateCwd(body.config.cwd);
       const agent = createEphemeralAgent({
@@ -1502,8 +1476,7 @@ export function registerRoutes(app: express.IRouter): void {
         'allowed_tools', 'disallowed_tools',
         'skills', 'mcp_servers', 'excluded_mcp_servers', 'no_account_connectors', 'project',
         'emoji', 'color', 'icon_url', 'look', 'avatar', 'display_name',
-        'role', 'directives', 'global_context', 'prompt_mode', 'browser_profile_id', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_machine',
-        'computer_use_all_apps', 'computer_use_excluded_apps',
+        'role', 'directives', 'global_context', 'prompt_mode', 'browser_profile_id', 'computer_use', 'computer_use_machine',
         'team', 'reports_to', 'memory_scope', 'reasoningEffort',
       ];
       const patch: Record<string, unknown> = {};
@@ -1574,9 +1547,8 @@ export function registerRoutes(app: express.IRouter): void {
       })();
       // Same rule as the creation path: no tool, no skill that pre-authorises
       // one and no stdio MCP server added by an agent's token, privileged or not.
-      const screenGranted = screenWideningBypassed(req, patch, configured);
       const widening = agentWideningDenied(req, patch, configured)
-        ?? personOnlyComputerDenied(req, patch, configured)
+        ?? computerLevelDenied(req, patch, configured)
         ?? ('skills' in patch ? skillWideningDenied(req, addedAgentSkills(req.params.name, patch.skills), req.params.name, configured) : null);
       if (widening) {
         rejectOverride(req, res, 'agent.config_denied', `agent:${req.params.name}`, widening);
@@ -1608,8 +1580,7 @@ export function registerRoutes(app: express.IRouter): void {
       }
       const next = patchAgentConfig(req.params.name, patch);
       if (patch.backend && isPersonAuth(req.auth)) noteMainAgentAiChoice(next.name);
-      journalAllAppsChange(req.params.name, configured, next.computer_use_all_apps);
-      if (screenGranted) recordBypassScreenGrant(req, req.params.name, configured, next);
+      recordComputerLevel(req, req.params.name, configured, next.computer_use);
       // Skills, MCP servers and allowed_tools all affect how claude is spawned
       // (--append-system-prompt content, --mcp-config, --allowedTools). The
       // running process was started with the old values, so kill it to force
@@ -1618,8 +1589,7 @@ export function registerRoutes(app: express.IRouter): void {
       const respawnTriggers = [
         'skills', 'mcp_servers', 'excluded_mcp_servers', 'no_account_connectors',
         'allowed_tools', 'disallowed_tools', 'model', 'permission_mode',
-        'role', 'directives', 'prompt_mode', 'browser_profile_id', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_machine',
-        'computer_use_all_apps', 'computer_use_excluded_apps', 'memory_scope', 'reasoningEffort',
+        'role', 'directives', 'prompt_mode', 'browser_profile_id', 'computer_use', 'computer_use_machine', 'memory_scope', 'reasoningEffort',
       ] as const;
       const needsRespawn = respawnTriggers.some((k) => k in patch);
       // Running missions keep running (a 20-minute task is not worth a model

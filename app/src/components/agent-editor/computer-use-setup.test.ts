@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { AllowedApp, ComputerSetup } from '@/lib/computer-use';
+import type { ComputerSetup, ComputerUseLevel } from '@/lib/computer-use';
 
 async function withDom<T>(run: (ctx: { React: typeof import('react'); root: import('react-dom/client').Root; doc: Document }) => Promise<T>): Promise<T> {
   const { JSDOM } = await import('jsdom');
@@ -177,99 +177,6 @@ test('the journal lists time, action and result, shows refusals, and refreshes o
   });
 });
 
-test('allowed applications: an empty list warns, an open application is probed and added in the mode its tree allows, an entry is removed', async () => {
-  await withDom(async ({ React, root, doc }) => {
-    const { ComputerUseApps, appsToOffer } = await import('./computer-use-apps');
-    assert.deepEqual(appsToOffer([{ app: 'Notepad', id: '9' }, { app: 'notepad' }, { app: 'Calc' }, { app: ' ' }], [{ app: 'calc', mode: 'background' }]), [{ app: 'Notepad', windowId: '9' }]);
-    let values: AllowedApp[] = [];
-    let loads = 0;
-    const probed: string[] = [];
-    const load = async () => { loads += 1; return [{ id: '1', title: 'a', app: 'TextEdit', focused: true }, { id: '2', title: 'b', app: 'Game', focused: false }, { id: '3', title: 'c', app: 'Mail', focused: false }]; };
-    const probe = async (id: string) => { probed.push(id); return id === '1' ? 'rich' as const : id === '2' ? 'empty' as const : null; };
-    const render = () => React.act(async () => { root.render(React.createElement(ComputerUseApps, { values, onChange: (next: typeof values) => { values = next; }, load, probe })); });
-    await render();
-    assert.ok(doc.querySelector('[data-computer-use-apps-empty]'), 'an empty list says the agent can do nothing');
-    assert.match(doc.body.textContent ?? '', /cannot do anything with the computer/);
-    await React.act(async () => { (doc.querySelector('[data-computer-use-apps-load]') as HTMLElement).click(); });
-    assert.equal(loads, 1);
-    assert.deepEqual(Array.from(doc.querySelectorAll('[data-computer-app-offer]')).map((b) => b.textContent), ['TextEdit', 'Game', 'Mail']);
-    const offers = () => Array.from(doc.querySelectorAll('[data-computer-app-offer]')) as HTMLElement[];
-    await React.act(async () => { offers()[0]!.click(); });
-    assert.deepEqual(values, [{ app: 'TextEdit', mode: 'background' }], 'a rich tree is added in the background');
-    await render();
-    assert.equal(doc.querySelector('[data-computer-app-verdict]')?.textContent, 'Rich accessibility: background possible');
-    await React.act(async () => { offers()[0]!.click(); });
-    assert.deepEqual(values.at(-1), { app: 'Game', mode: 'foreground' }, 'an empty tree is added in the foreground');
-    await render();
-    assert.deepEqual(Array.from(doc.querySelectorAll('[data-computer-app-verdict]')).map((v) => v.textContent), ['Rich accessibility: background possible', 'Empty tree: foreground only']);
-    await React.act(async () => { offers()[0]!.click(); });
-    assert.deepEqual(values.at(-1), { app: 'Mail', mode: 'foreground' }, 'a probe that cannot answer falls back to the default mode');
-    await render();
-    assert.equal(doc.querySelectorAll('[data-computer-app-verdict="unchecked"]').length, 1);
-    assert.deepEqual(probed, ['1', '2', '3']);
-    assert.ok(!doc.querySelector('[data-computer-use-apps-empty]'));
-    assert.equal(doc.querySelectorAll('[data-computer-app]').length, 3);
-    // Each application has its own choice.
-    await React.act(async () => { (doc.querySelector('[data-computer-app] [data-computer-app-mode-option="foreground"]') as HTMLElement).click(); });
-    assert.deepEqual(values[0], { app: 'TextEdit', mode: 'foreground' });
-    assert.deepEqual(values[1], { app: 'Game', mode: 'foreground' });
-    await React.act(async () => { (doc.querySelector('[data-computer-app] button[aria-label^="Remove"]') as HTMLElement).click(); });
-    assert.deepEqual(values.map((v) => v.app), ['Game', 'Mail']);
-  });
-});
-
-test('allowed applications: an application known to take the free pointer is pre-filled in it, and each application offers the three modes', async () => {
-  await withDom(async ({ React, root, doc }) => {
-    const { ComputerUseApps } = await import('./computer-use-apps');
-    let values: AllowedApp[] = [];
-    const load = async () => [{ id: '1', title: 'a', app: 'TextEdit', focused: true }, { id: '2', title: 'b', app: 'Game', focused: false }];
-    const probe = async (id: string) => (id === '1' ? { verdict: 'poor' as const, virtualInput: 'works' as const } : { verdict: 'empty' as const });
-    const render = () => React.act(async () => { root.render(React.createElement(ComputerUseApps, { values, onChange: (next: AllowedApp[]) => { values = next; }, load, probe })); });
-    await render();
-    await React.act(async () => { (doc.querySelector('[data-computer-use-apps-load]') as HTMLElement).click(); });
-    await React.act(async () => { (doc.querySelector('[data-computer-app-offer]') as HTMLElement).click(); });
-    assert.deepEqual(values, [{ app: 'TextEdit', mode: 'virtual' }], 'the study says TextEdit takes it: the person keeps their mouse');
-    await render();
-    assert.match(doc.querySelector('[data-computer-app-virtual-known]')?.textContent ?? '', /Known to work with a free pointer/);
-    assert.match(doc.querySelector('[data-computer-app-virtual-note]')?.textContent ?? '', /asks you to switch it to Foreground/);
-    await React.act(async () => { (doc.querySelector('[data-computer-app-offer]') as HTMLElement).click(); });
-    assert.deepEqual(values.at(-1), { app: 'Game', mode: 'foreground' }, 'nothing known: the foreground, as before');
-    await render();
-    const options = Array.from(doc.querySelectorAll('[data-computer-app]')[1]!.querySelectorAll('[data-computer-app-mode-option]')).map((b) => [b.getAttribute('data-computer-app-mode-option'), b.textContent]);
-    assert.deepEqual(options, [['foreground', 'Foreground'], ['virtual', 'Free pointer'], ['background', 'Background']]);
-    await React.act(async () => { (doc.querySelectorAll('[data-computer-app]')[1]!.querySelector('[data-computer-app-mode-option="virtual"]') as HTMLElement).click(); });
-    assert.deepEqual(values[1], { app: 'Game', mode: 'virtual' }, 'a person sets the free pointer on any application');
-  });
-});
-
-test('allowed applications: a name typed by hand takes the default mode and is marked unchecked', async () => {
-  await withDom(async ({ React, root, doc }) => {
-    const { ComputerUseApps } = await import('./computer-use-apps');
-    let values: AllowedApp[] = [];
-    const render = () => React.act(async () => { root.render(React.createElement(ComputerUseApps, { values, defaultMode: 'background', onChange: (next: typeof values) => { values = next; } })); });
-    await render();
-    const input = doc.querySelector('input') as HTMLInputElement;
-    await React.act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(input.ownerDocument.defaultView!.HTMLInputElement.prototype, 'value')!.set!;
-      setter.call(input, 'Notes');
-      input.dispatchEvent(new input.ownerDocument.defaultView!.Event('input', { bubbles: true }));
-    });
-    await React.act(async () => { input.dispatchEvent(new input.ownerDocument.defaultView!.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
-    assert.deepEqual(values, [{ app: 'Notes', mode: 'background' }]);
-    await render();
-    assert.match(doc.querySelector('[data-computer-app-verdict="unchecked"]')?.textContent ?? '', /Not checked/);
-  });
-});
-
-test('allowed applications: no window to offer says so', async () => {
-  await withDom(async ({ React, root, doc }) => {
-    const { ComputerUseApps } = await import('./computer-use-apps');
-    await React.act(async () => { root.render(React.createElement(ComputerUseApps, { values: [{ app: 'Mail', mode: 'foreground' }], onChange: () => {}, load: async () => null })); });
-    await React.act(async () => { (doc.querySelector('[data-computer-use-apps-load]') as HTMLElement).click(); });
-    assert.match(doc.querySelector('[data-computer-use-apps-none]')?.textContent ?? '', /Timon desktop app/);
-  });
-});
-
 test('the accessibility line explains what is missing, per system, and stays optional', async () => {
   await withDom(async ({ React, root, doc }) => {
     const { ComputerUseSetupView } = await import('./computer-use-setup');
@@ -294,18 +201,35 @@ test('the accessibility line explains what is missing, per system, and stays opt
   });
 });
 
-test('working mode: two choices, the stored one is checked, picking the other reports it', async () => {
+test('the level: three choices, the stored one pressed, a warning for read and for write, and nothing about applications', async () => {
   await withDom(async ({ React, root, doc }) => {
-    const { ComputerUseMode } = await import('./computer-use-mode');
-    let picked = '';
-    await React.act(async () => { root.render(React.createElement(ComputerUseMode, { value: 'foreground', onChange: (next: string) => { picked = next; } })); });
-    const foreground = doc.querySelector('[data-computer-use-mode-option="foreground"]') as HTMLInputElement;
-    const background = doc.querySelector('[data-computer-use-mode-option="background"]') as HTMLInputElement;
-    assert.ok(foreground.checked);
-    assert.ok(!background.checked);
-    assert.match(doc.body.textContent ?? '', /never touches your screen/);
-    await React.act(async () => { background.click(); });
-    assert.equal(picked, 'background');
+    const { ComputerUseLevelRow } = await import('./computer-use-level');
+    const picked: string[] = [];
+    const render = (value: ComputerUseLevel, shared = false) => React.act(async () => {
+      root.render(React.createElement(ComputerUseLevelRow, { value, shared, onChange: (next: ComputerUseLevel) => { picked.push(next); } }));
+    });
+    const options = () => Array.from(doc.querySelectorAll('[data-choice="computer-use-level"] [data-option]'));
+    await render('off');
+    assert.deepEqual(options().map((b) => [b.getAttribute('data-option'), b.textContent, b.getAttribute('aria-pressed')]),
+      [['off', 'Off', 'true'], ['read', 'Read', 'false'], ['write', 'Read and write', 'false']]);
+    assert.ok(!doc.querySelector('[data-computer-use-warning]'));
+    await React.act(async () => { (options()[2] as HTMLElement).click(); });
+    assert.deepEqual(picked, ['write']);
+    await render('read');
+    assert.match(doc.querySelector('[data-computer-use-warning="read"]')?.textContent ?? '', /can read whatever is open/);
+    assert.ok(!doc.querySelector('[data-computer-use-shared-note]'));
+    await render('write', true);
+    assert.match(doc.querySelector('[data-computer-use-warning="write"]')?.textContent ?? '', /nothing asks you to confirm/);
+    assert.ok(doc.querySelector('[data-computer-use-shared-note]'), 'a shared computer keeps its own list');
+  });
+});
+
+test('the journal names a change of level in words, and any other command as it is', async () => {
+  await withDom(async () => {
+    const { journalCommand } = await import('./computer-use-setup');
+    assert.equal(journalCommand('level', { level: 'write' }), 'Access set to: Read and write');
+    assert.equal(journalCommand('level', { level: 'other' }), 'level');
+    assert.equal(journalCommand('click'), 'click');
   });
 });
 

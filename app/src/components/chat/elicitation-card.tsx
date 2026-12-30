@@ -41,6 +41,7 @@ import {
 import { t } from '@/lib/i18n';
 import { SlotSingle } from '@/lib/plugin-host/render';
 import { CHAT_ELICITATION_SLOT } from '@/lib/plugin-host/slots';
+import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { CARD_FIELD, cardFrameClass, useDockedCard } from './docked-card';
 
@@ -338,6 +339,7 @@ export function ElicitationCard(): ReactElement | null {
 
   return (
     <div
+      {...PERSON_ONLY}
       className={cn(
         'flex flex-col gap-2.5',
         cardFrameClass(docked, open ? 'border-[hsl(var(--warning)/0.5)]' : request.status === 'accepted' ? 'border-[hsl(var(--success)/0.5)]' : 'border-border'),

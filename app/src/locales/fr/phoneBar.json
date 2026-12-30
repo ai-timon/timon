@@ -1,0 +1,23 @@
+{
+  "phoneBar": {
+    "back": "Retour",
+    "open": "{name} : onglets et outils",
+    "sheet": "Onglets et outils",
+    "conversation": "Conversation",
+    "agentsWorking": "{count} au travail",
+    "agentsWaiting": "{count, plural, one {# vous attend} other {# vous attendent}}",
+    "atHand": "Agents du moment",
+    "closeWheel": "Fermer",
+    "tabs": "Onglets ouverts",
+    "stack": {
+      "questions": "{count, plural, one {# question} other {# questions}}",
+      "decisions": "{count, plural, one {# décision} other {# décisions}}",
+      "queued": "{count} en attente",
+      "tools": "{count, plural, one {# outil en cours} other {# outils en cours}}",
+      "subagents": "{count, plural, one {# sous-agent} other {# sous-agents}}",
+      "missions": "{count, plural, one {# mission} other {# missions}}",
+      "unfold": "Afficher le détail",
+      "fold": "Masquer le détail"
+    }
+  }
+}

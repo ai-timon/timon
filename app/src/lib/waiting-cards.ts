@@ -68,9 +68,35 @@ export function useWaitingCardFold(id: string, oldest: boolean): boolean {
   return choice ?? !oldest;
 }
 
+/** Whether a card is folded, outside React: the rule of `useWaitingCardFold`. */
+export function waitingCardFolded(id: string, oldest: boolean): boolean {
+  return chosen.get(id) ?? !oldest;
+}
+
+const showListeners = new Set<(id: string) => void>();
+/** Told which card is asked for: a stack summed up in one line opens for it. */
+export function onShowWaitingCard(listener: (id: string) => void): () => void {
+  showListeners.add(listener);
+  return () => { showListeners.delete(listener); };
+}
+
+/** Cards that already opened a summed-up stack by themselves: once each, even after leaving the chat. */
+const presented = new Set<string>();
+
+/** The cards never presented yet, which are from now on. */
+export function presentWaitingCards(ids: readonly string[]): string[] {
+  const fresh = ids.filter((id) => !presented.has(id));
+  for (const id of fresh) {
+    presented.add(id);
+    if (presented.size > MAX_CHOICES) presented.delete(presented.values().next().value!);
+  }
+  return fresh;
+}
+
 /** Opens a card of the stack and brings it into view, in the chat `root` belongs to. */
 export function showWaitingCard(id: string, root: ParentNode = document): void {
   foldWaitingCard(id, false);
+  for (const listener of [...showListeners]) listener(id);
   requestAnimationFrame(() => {
     root.querySelector(`[data-waiting-card="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
   });

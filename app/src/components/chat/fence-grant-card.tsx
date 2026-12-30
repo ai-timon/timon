@@ -29,6 +29,7 @@ import { answerFenceGrant, type FenceGrantScope, type FenceGrantView } from '@/l
 import { t } from '@/lib/i18n';
 import { SlotSingle } from '@/lib/plugin-host/render';
 import { CHAT_FENCE_GRANT_SLOT } from '@/lib/plugin-host/slots';
+import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { cardFrameClass, useDockedCard } from './docked-card';
 
@@ -106,6 +107,7 @@ export function FenceGrantCard(): ReactElement | null {
   const toProject = grant.scope === 'project' && grant.project ? grant.project : null;
   return (
     <div
+      {...PERSON_ONLY}
       className={cn(
         'flex flex-col gap-2',
         cardFrameClass(docked, open ? 'border-[hsl(var(--warning)/0.5)]' : grant.status === 'allowed' ? 'border-[hsl(var(--success)/0.5)]' : 'border-border'),

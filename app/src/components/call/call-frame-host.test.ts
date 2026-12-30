@@ -423,6 +423,46 @@ test('a drag follows the pointer and stays in the window; a press that goes nowh
   assert.ok(Math.abs(page.host().left - (start.left - 700)) < 0.01);
 });
 
+test('dropped on an empty place of the cockpit the sphere fills it, follows it, and has its own spot back once out or on another page', async (t) => {
+  const page = await floating(t);
+  const { aimedSlotPlace, reportSlotPlace } = await import('@/lib/island-slot-places');
+  t.after(() => reportSlotPlace('free', null));
+  const free = { left: 100, top: 100, width: 400, height: 300 };
+  await page.act(() => reportSlotPlace('free', free));
+  const start = page.host();
+  const drag = async (to: [number, number]) => {
+    const [x, y] = centre(page.host()) as [number, number];
+    for (const [type, at] of [['pointerdown', [x, y]], ['pointermove', to]] as const) {
+      await page.act(() => { page.fire(page.grab(), type, { clientX: at[0], clientY: at[1] }); });
+    }
+    const aimed = aimedSlotPlace();
+    await page.act(() => { page.fire(page.grab(), 'pointerup', { clientX: to[0], clientY: to[1] }); });
+    return aimed;
+  };
+
+  assert.equal(await drag([200, 200]), 'free', 'the place lights up under it');
+  assert.equal(aimedSlotPlace(), null);
+  assert.deepEqual(centre(page.host()), [300, 250]);
+  assert.equal(page.host().width, 300 - 24);
+  assert.equal(localStorage.getItem('timon.calls.frame'), null, 'its own spot is not the place\'s');
+
+  await page.act(() => reportSlotPlace('free', { ...free, left: 500 }));
+  assert.deepEqual(centre(page.host()), [700, 250], 'the grid was rearranged');
+  await page.act(() => reportSlotPlace('free', null));
+  assert.deepEqual(page.host(), start, 'on a page without it');
+  await page.act(() => reportSlotPlace('free', free));
+  assert.deepEqual(centre(page.host()), [300, 250], 'back on the cockpit');
+
+  assert.equal(await drag([800, 500]), null);
+  assert.deepEqual(centre(page.host()), [800, 500]);
+  assert.equal(Math.round(page.host().width), Math.round(start.width), 'at the size it has on its own');
+  assert.equal(localStorage.getItem('timon.calls.slot'), null);
+
+  await drag([300, 250]);
+  await page.key('ArrowRight');
+  assert.notDeepEqual(centre(page.host()), [300, 250], 'the arrows take it out');
+});
+
 test('the wheel over the sphere resizes it around its centre, between its bounds, and leaves the page still', async (t) => {
   const page = await floating(t);
   await page.key('ArrowLeft', { shiftKey: true });

@@ -84,11 +84,12 @@ const SURFACE: Record<string, string[]> = {
   ],
   computer: [
     'API_ERROR_CODE', 'HOST_POLL_MAX_S', 'NativeComputerError', 'SCHEMAS', 'accessOf', 'actionRules', 'announceHost', 'appOfResult',
-    'callNativeComputer', 'commandTimeout', 'completeCommand', 'computerErrorBody', 'dispatchToHost', 'forgetConversationGrants', 'getHost',
-    'isAutonomousMission', 'isComputerCommand', 'isDesktopMissing', 'isGuardedComputerCommand', 'journalArgs', 'journalOfAgent',
-    'journalOfMission', 'listHosts', 'machineDisplayName', 'mission', 'nextCommand', 'offerAfterRefusal', 'parseGuardedComputerCommand',
-    'preparedAction', 'proposeComputerUse', 'readThumbnail', 'recordJournal', 'reducedArgs', 'refusalOfferMessage', 'registerProposalKind',
-    'requestPermission', 'saveThumbnail', 'timonPageMessage', 'withoutThumbData',
+    'callNativeComputer', 'commandTimeout', 'completeCommand', 'computerErrorBody', 'dispatchToHost', 'getHost',
+    'isAutonomousMission', 'isComputerCommand', 'isDesktopMissing', 'isGuardedComputerCommand', 'isReadingCommand', 'journalArgs', 'journalOfAgent',
+    'journalOfMission', 'listHosts', 'machineDisplayName', 'mission', 'nextCommand', 'parseGuardedComputerCommand',
+    'preparedAction', 'proposeComputerUse', 'readThumbnail', 'recordJournal', 'reducedArgs', 'registerProposalKind',
+    'requestPermission', 'saveThumbnail', 'setTimonAccess', 'timonAccess', 'timonAccessBody', 'timonPageMessage',
+    'withoutThumbData',
   ],
   database: ['openReadOnly'],
   documents: [
@@ -186,7 +187,7 @@ const SURFACE: Record<string, string[]> = {
   ],
   mcp: ['deleteMcp', 'getMcp', 'globalRefusal', 'listMcp', 'upsertMcp'],
   memory: [
-    'AGENT_DOC_MAX_BYTES', 'MemoryRuleError', 'addMemoryRule', 'decideProposal', 'deleteDoc', 'deleteMemory', 'deleteProjectMemory',
+    'AGENT_DOC_MAX_BYTES', 'MemoryRuleError', 'RULE_KINDS', 'RULE_SCOPES', 'addMemoryRule', 'decideProposal', 'deleteDoc', 'deleteMemory', 'deleteProjectMemory',
     'editMemoryRule', 'getProposal', 'getRule', 'groupedLearnings', 'listAudit', 'listDocs', 'listMemory', 'listProjectMemory', 'listRules',
     'memoryOverview', 'previewMemoryRuleRemoval', 'readDoc', 'readMemory', 'readProjectMemory', 'removeMemoryRule', 'runBackfill',
     'runSynthesisNow', 'searchMemoryHits', 'start','writeDoc', 'writeMemory', 'writeProjectMemory',
@@ -247,7 +248,7 @@ const SURFACE: Record<string, string[]> = {
   vault: [
     'DEFAULT_VAULT_EXCLUDES', 'addVault', 'configuredVaults', 'declaredVaults', 'isExcluded', 'isInsideRoot', 'removeVault', 'setVaultExcludes',
   ],
-  voice: ['answer', 'begin', 'end', 'onPage'],
+  voice: ['answer', 'begin', 'end', 'follow', 'onPage'],
   workers: [
     'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelChats', 'channelCursor',
     'channelImported', 'channelsDir', 'config',

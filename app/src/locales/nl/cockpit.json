@@ -13,7 +13,6 @@
     },
     "board": {
       "move": "{title} verplaatsen",
-      "resize": "Grootte van {title} wijzigen",
       "centerZone": "Midden van de cockpit",
       "leftRail": "Linkerbalk van de cockpit",
       "rightRail": "Rechterbalk van de cockpit"

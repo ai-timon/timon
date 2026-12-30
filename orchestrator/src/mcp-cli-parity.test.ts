@@ -96,6 +96,7 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['project_integration_get', { slug: 'p', check: true }, 'POST /api/projects/p/integration/check'],
   ['project_integration_set', { slug: 'p', mode: 'pr', account: 'bot', gh_config_dir: null }, 'PUT /api/projects/p/integration', { mode: 'pr', account: 'bot', gh_config_dir: null }],
   ['project_integration_set', { slug: 'p', reset: true }, 'DELETE /api/projects/p/integration'],
+  ['memory_rule_update', { id: 4, text: 'new', tier: 'core' }, 'PATCH /api/memory/rules/4', { text: 'new', tier: 'core' }],
   ['memory_rule_rm', { id: 4 }, 'DELETE /api/memory/rules/4'],
   ['memory_search', { query: 'a b' }, 'GET /api/memory/search?q=a%20b'],
   ['memory_overview', {}, 'GET /api/memory/overview'],
@@ -579,17 +580,20 @@ test('widgets: the MCP tools and `timon widgets` take the same routes; a proposa
 
 test('computer: computer_use_propose and `timon computer propose` take the same route with the same body; a proposal needs a mission', async () => {
   await withDaemon(async (base, seen) => {
-    const wanted = { agent: 'a.b', addApps: ['Discord'], removeApps: ['Slack'], enable: true, note: 'why' };
+    const wanted = { agent: 'a.b', level: 'read', machine: 'Laptop', note: 'why' };
     const [outside] = await session(base, [{ method: 'tools/call', params: { name: 'computer_use_propose', arguments: wanted } }]);
     assert.equal(outside!.result?.isError, true, 'outside a mission there is no conversation to show the card in');
     seen.length = 0;
     await session(base, [{ method: 'tools/call', params: { name: 'computer_use_propose', arguments: wanted } }], true);
     assert.deepEqual(seen.find((s) => s.url === '/api/computer/proposals')?.body, wanted);
     seen.length = 0;
-    const run = await cli(base, ['computer', 'propose', 'a.b', '--add', 'Discord', '--remove', 'Slack', '--enable', '--note', 'why']);
+    const run = await cli(base, ['computer', 'propose', 'a.b', '--level', 'read', '--machine', 'Laptop', '--note', 'why']);
     assert.equal(run.code, 0, run.out);
     assert.deepEqual(seen.find((s) => s.url === '/api/computer/proposals')?.body, wanted);
     assert.equal((await cli(base, ['computer', 'propose'])).code, 64);
+    seen.length = 0;
+    assert.equal((await cli(base, ['computer', 'propose', 'a.b', '--enable'])).code, 64, 'a flag that no longer exists is refused');
+    assert.equal(seen.length, 0);
   });
 });
 

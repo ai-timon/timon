@@ -312,6 +312,8 @@ export function voiceContextParts(context: unknown): PromptPart[] {
       text,
       `</voice_conversation>`,
       `The user is talking to you by voice. A voice assistant speaks in your name: it said the lines marked "Voice assistant" itself, and reads your answer aloud in short form. Lead with the essential answer in a few plain sentences; code, lists and details stay in the chat. Their hands may be busy: when they ask for a page of Timon, open it with the ui_navigate tool, never with a link.`,
+      `Keep the call free: while your turn runs, what they say next waits. Answer, or do what takes a few seconds, and end your turn. Hand anything longer (code to write, tests, builds, research, several steps) to a delegated mission or a Kanban task: never run it yourself in the foreground, and never wait for it (no mission_wait, no sleep). Say in one sentence what you started and end your turn. If you cannot delegate, say how long it will take and ask before you start.`,
+      `During the call, returns from your missions, tasks and other agents open no turn: they wait in your inbox and are delivered once the call is over. When the user asks about one, read it with agent_recv_messages, then mark the ones you dealt with using agent_pick_message.`,
     ].join('\n'),
   }];
 }

@@ -8,13 +8,15 @@
  * it was picked on, it is what the panel shows when the view comes back, and
  * what its tab is titled after (`routeChatOfUrl`, read by the workspace too).
  * The view keeps its agent, so its tab in the top bar and its workspace stay
- * the same. Alone, the page still turns into the other agent's chat
- * (TODO #460): there is no view around it to keep anything in.
+ * the same. That holds while another panel shows the view's agent: without
+ * one (the page alone, or beside a browser popup only), the page still turns
+ * into the other agent's chat (TODO #460), or the view would name an agent
+ * that is nowhere on it, and opening that agent would lead to the other one.
  */
 
 import { useMemo, useRef } from 'react';
 import { useIslandRouteTab } from '@/components/islands/island-workspace';
-import { routeChatOfUrl, routeChatParams } from '@/lib/chat-island-params';
+import { agentChatShown, routeChatOfUrl, routeChatParams } from '@/lib/chat-island-params';
 import { routeParams } from '@/lib/island-tree';
 
 export type PageChat = {
@@ -41,11 +43,13 @@ export function usePageChat(params: URLSearchParams): PageChat {
   const keepInView = useMemo(() => {
     if (!setRoute) return undefined;
     return (missionId: string, owner: string): boolean => {
+      const tree = treeRef.current;
       const next = routeChatParams(view, { agent: owner, missionId });
-      const kept = next.view !== undefined;
-      // The tree is the project's, shared by its agents' views: back on its
-      // own agent, the page forgets what it kept for THIS view only.
-      if (kept || (treeRef.current && routeParams(treeRef.current).view === view)) setRoute(next);
+      const kept = next.view !== undefined && !!tree && agentChatShown(tree, view);
+      // The tree is the project's, shared by its agents' views: no longer
+      // keeping anything, the page forgets what it kept for THIS view only.
+      if (kept) setRoute(next);
+      else if (tree && routeParams(tree).view === view) setRoute({});
       return kept;
     };
   }, [setRoute, view]);

@@ -209,7 +209,6 @@ const PACKAGES: Package[] = [
     seed: nothingStored,
   },
   { module: '@timon/grepai', route: '/api/grepai/cycle', seed: watcherIntent },
-  { module: '@timon/video-factory', route: '/api/video-factory/progress', seed: nothingStored },
   { module: '@timon/terminal-native', route: '/api/terminal', seed: nothingStored },
   {
     module: '@timon/vault',

@@ -1,0 +1,13 @@
+{
+  "kitActions": {
+    "required": "Obrigatório",
+    "search": "Pesquisar",
+    "shortcut": "Ctrl K",
+    "searchShortcut": "Pesquisar (Ctrl K)",
+    "searching": "Pesquisando…",
+    "counter": "{count} / {limit}",
+    "near": "Você está perto do limite de caracteres.",
+    "over": "Você excedeu o limite de caracteres.",
+    "empty": "Nenhum resultado"
+  }
+}

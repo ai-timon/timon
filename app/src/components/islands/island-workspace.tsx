@@ -25,6 +25,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -37,6 +38,7 @@ import { ChatTabIcon } from '@/plugins-client/missions/chat-tab-icon';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { t } from '@/lib/i18n';
+import { accessOfIsland, accessOfRoute, computerAccess } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
 import { useSlotEntry } from '@/lib/plugin-host/render';
@@ -45,46 +47,42 @@ import {
   activateTab,
   addTab,
   allLeaves,
-  closeTab,
   collectLeaves,
+  columnOf,
   floatLeaf,
   resizeFloatRect,
   type FloatEdges,
   floatOf,
   floatRectAt,
   openFloat,
-  floatTab,
   moveLeafToRoot,
   moveTab,
-  setFloatMinimized,
   setFloatPinned,
   setLeafGlassScope,
   shownIslandTree,
-  equalizeAt,
   expandIslandFromGrid,
   findLeaf,
-  findNode,
   fitsMinimums,
   focusLeaf,
   insertAt,
   isDefaultIslandTree,
+  isSlotLeaf,
   layoutRects,
   leafOfTab,
-  minFractions,
+  lentCardOf,
+  onPixelGrid,
   readIslandTree,
-  resizeAt,
-  setSplitRatios,
+  removeLeaf,
   withIslandIds,
   type DropRegion,
   type IslandContent,
+  type IslandLayout,
   type IslandLeaf,
   type IslandParams,
   type IslandResult,
-  type IslandSplit,
   type IslandTab,
   type IslandTree,
   type MinSize,
-  type GutterRect,
   type Rect,
   type TabId,
   sameContentAs,
@@ -96,22 +94,53 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
 import { useStoredLayout } from '@/hooks/use-stored-layout';
 import { workspaceRowHandover } from '@/lib/workspace-route';
+import { useMobile } from '@/hooks/use-mobile';
 import { usePreviousScope } from '@/hooks/use-previous-scope';
 import { rowHandover } from '@/lib/layout-handover';
 import { mergeAmbient, readAmbient, splitAmbient, type AmbientIslands } from '@/lib/island-ambient';
 import { sharedPinnedIslandsScope } from '@/lib/workspace-scope';
 import { navLabelOf } from '@/lib/nav-labels';
 import { routeChatOfUrl } from '@/lib/chat-island-params';
+import { setPhonePanel, usePhoneBarHost, usePhoneTabs } from '@/lib/phone-bar';
 import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle } from '@/lib/island-bus';
 import { mayCloseTabs } from '@/lib/island-close';
-import { IslandDropLayer, IslandDropPreview } from './island-drop-layer';
+import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-poll';
+import { BESIDE_SETTINGS, cutoutOf, publishCutouts } from '@/lib/settings-cutout';
+import { IslandDropLayer, IslandDropPreview, pageFrameRect, StageLayer } from './island-drop-layer';
+import { PageColumnsContext, useHeldColumns, type PageColumnsApi } from './page-columns';
+import { IslandWidgetDrop, LentWidgets, type WidgetOrigin } from './island-widget-drop';
+import { IslandBottomEdge } from './island-bottom-edge';
+import { IslandCrossing, IslandGutter } from './island-gutter';
+import { revealClasses, revealZone, useIslandReveal, useIslandRevealed, type IslandReveal } from './island-reveal';
+import { IslandSlotPlace } from './island-slot-place';
+import { SWIPE_AREA, useTabSwipe } from './use-tab-swipe';
+import { gridHandles, type GridStage, type IslandBoundary } from '@/lib/island-grid';
+import { snapShortened } from '@/lib/island-snap';
+import { isAddWidgetPlaceholder } from '@/components/widget-host/add-widget';
+import { boardWidgets, closedCards, holdsGrid, WIDGET_CARD_TYPE, widgetOfTab } from '@/components/cockpit/cockpit-bento';
+import { useCockpitBoardValue, type IslandBoard } from '@/components/cockpit/use-cockpit-board';
 import { beginIslandDrag, setIslandWindowMoving, useIslandDrag, type IslandDrag } from '@/lib/island-drag';
 import { exclusiveOwner, type ExclusiveCandidate } from '@/lib/island-exclusive';
 import { IslandUnderPopupContext, islandsUnderPopups } from '@/lib/island-cover';
-import { dropLabelKey, planIslandDrop, type IslandDragSource, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
+import { dropLabelKey, type IslandDragSource, type IslandDropRefusal, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
+import { closeColumn, columnsAway, columnsBeside, gestureTree, holdsOfPage, lentCards, planDropWithColumns, withoutColumns, type PageColumns } from '@/lib/page-columns';
+import {
+  tileDropOf,
+  wholeSlot,
+  closeInPlace,
+  detachTab,
+  dockInSlot,
+  foldIsland,
+  placeHeldFor,
+  shortenIsland,
+  slotsLeft,
+  unfoldIsland,
+  type TileDrop,
+} from '@/lib/island-slot';
 import {
   arrowDirection,
   cycleIsland,
+  dropOfMove,
   initialMoveTarget,
   islandInDirection,
   isIslandFocusKey,
@@ -140,7 +169,7 @@ import {
   type IslandContentValue,
 } from './island-content';
 import { usePublishIslandSnapshot } from './use-island-snapshot';
-import { useIslandWindowMove } from './use-island-window-move';
+import { useIslandWindowMove, type IslandStage } from './use-island-window-move';
 import { ISLANDS_SUFFIX } from '@/lib/island-presets';
 import { arrangementIdOf } from '@/lib/island-arrangements';
 import { useArrangementName } from '@/lib/island-arrangements-store';
@@ -153,9 +182,15 @@ const PICKER_PX = 40;
 const DEFAULT_GAP = 8;
 /** Below it, nothing splits (§10). */
 const NARROW_VIEWPORT = 768;
+/** Below it, a page folds its columns into panels: those moved out of it go back there. */
+const COLUMNS_MIN_VIEWPORT = 1024;
 /** Where a pinned popup opens (fractions of the workspace): the bottom-right corner. */
 const PINNED_FLOAT_RECT = { x: 0.56, y: 0.16, width: 0.42, height: 0.82 };
 const NONE_UNDER_POPUPS: ReadonlySet<string> = new Set();
+/** An empty place holds nothing to read: only its close and what lands on it need room. */
+const SLOT_MIN: MinSize = { width: 80, height: 64 };
+/** What the stacked strip is called for its controls (`useIslandReveal`): it speaks for every island. */
+const STACK_REVEAL = 'stack';
 
 /** Variables the page bodies offset themselves with, zeroed inside a painted workspace (§1). */
 const CONFINED_VARS = {
@@ -308,16 +343,26 @@ function openedTab(tree: IslandTree, content: IslandContent, existing: ((other: 
   return allLeaves(tree).flatMap((leaf) => leaf.tabs).find((tab) => tab.content.type === content.type && same(tab.content))?.id ?? null;
 }
 
-/** A drop as an op on the tree it is handed: planned again when replayed on a rewritten one. */
-function droppedOn(
-  tree: IslandTree,
-  source: IslandDragSource,
-  target: IslandDropTarget,
-  resolve: (content: IslandContent) => ResolvedContent | null,
-): IslandResult {
-  const plan = planIslandDrop(tree, source, target, resolve);
-  // Quietly: a drop that no longer applies was already announced as done.
-  return plan.refused ? { tree, refused: 'unknownTarget' } : { tree: plan.tree, refused: null };
+/** The rectangles of a tree in `box`, its popups included: a fraction of the box each, above whatever the tree lays out. */
+function layoutOf(tree: IslandTree, floats: IslandTree['floats'], box: Rect & { gap: number }): IslandLayout {
+  const exact = layoutRects(tree, { x: box.x, y: box.y, width: box.width, height: box.height }, box.gap);
+  const islands = Object.fromEntries(Object.entries(exact.islands).map(([id, rect]) => [id, onPixelGrid(rect)]));
+  for (const f of floats ?? []) {
+    islands[f.leaf.id] = {
+      x: box.x + f.rect.x * box.width,
+      y: box.y + f.rect.y * box.height,
+      width: f.rect.width * box.width,
+      height: f.rect.height * box.height,
+    };
+  }
+  return { islands, gutters: exact.gutters.map((gutter) => ({ ...gutter, rect: onPixelGrid(gutter.rect) })) };
+}
+
+/** What a drop that was done is said to be. */
+function announceKeyOf(target: IslandDropTarget, onto: TileDrop | null): string {
+  if (onto) return `islands.announce.${onto}`;
+  if (target.kind !== 'island') return `islands.announce.${target.kind}`;
+  return target.region === 'center' ? 'islands.announce.tab' : `islands.announce.${target.region}`;
 }
 
 export type IslandWorkspaceViewProps = {
@@ -348,10 +393,18 @@ export type IslandWorkspaceViewProps = {
   routeExclusive?: string;
   /** The view this tree is stored under: a recall aimed at it releases the tabs it replaces. */
   viewKey?: string | null;
+  /**
+   * The view is a board of cards (the cockpit): it has no page of its own, its
+   * islands are flat, a card closed keeps its place empty and a phone swipes
+   * from one to the next. Every gesture on the tiles is the same without it
+   * (`island-slot.ts`). `settled` false: its cards are still on their way,
+   * nothing is said to be missing yet.
+   */
+  board?: { settled: boolean } | null;
 };
 
 export function IslandWorkspaceView({
-  tree,
+  tree: full,
   onTree,
   route,
   routeTitle,
@@ -361,18 +414,40 @@ export function IslandWorkspaceView({
   announce = false,
   routeExclusive,
   viewKey = null,
+  board = null,
 }: IslandWorkspaceViewProps): ReactElement {
+  const waiting = board !== null && !board.settled;
+  const isBoard = board !== null;
+  const cockpit = useCockpitBoardValue();
   const types = useIslandContentTypes();
   const pathname = usePathname();
   // What the view on screen asks of its workspace (`PageOptions`), from the page plugin registered on its route.
   const pageOptions = useSlotEntry('page', pathname ?? '')?.page;
   const narrow = useNarrow();
+  const roomForColumns = !useMobile(`(max-width: ${COLUMNS_MIN_VIEWPORT - 1}px)`);
   const container = useRef<HTMLDivElement>(null);
-  const box = useBoxSize(container, !isDefaultIslandTree(shownIslandTree(tree)));
+  const treeRef = useRef(full);
+  treeRef.current = full;
+  // The page's columns that were moved out of it. Where they cannot stand (a
+  // phone, a small window, focus mode) the view is shown without them and its
+  // page paints them as it always did; the arrangement keeps them.
+  const held = useHeldColumns(treeRef);
+  // The widgets taken out of a column are in the same case.
+  const movedColumns = useMemo(() => columnsAway(full), [full]);
+  const ofPage = useMemo(() => !isBoard && allLeaves(full).some(holdsOfPage), [isBoard, full]);
+  const [cramped, setCramped] = useState<{ tree: IslandTree; width: number; height: number } | null>(null);
+  const columnsHome = ofPage && (narrow || !roomForColumns || held.aside || cramped?.tree === full);
+  const tree = useMemo(() => (columnsHome ? withoutColumns(full) : full), [columnsHome, full]);
+  // The scene leaves the folded popups out: the page alone with only folded
+  // ones is painted as it always was, their tabs waiting in the corner. So is,
+  // on a phone, a page with nothing but empty places beside it.
+  const shown = useMemo(() => shownIslandTree(tree), [tree]);
+  const shownLeaves = useMemo(() => allLeaves(shown), [shown]);
+  const onlyPage = shownLeaves.every((leaf) => isSlotLeaf(leaf) || (leaf.tabs.length === 1 && leaf.tabs[0]!.content.type === HOST_ROUTE));
+  const painted = !isDefaultIslandTree(shown) && !((narrow || columnsHome) && onlyPage);
+  const box = useBoxSize(container, painted);
   const [titles, setTitles] = useState<Record<TabId, string>>({});
   const [announcement, setAnnouncement] = useState('');
-  const treeRef = useRef(tree);
-  treeRef.current = tree;
 
   // Every op is a function of the tree it is handed, never of the tree on
   // screen: it runs again, with the same ids, when its write is refused
@@ -441,21 +516,31 @@ export function IslandWorkspaceView({
     return found;
   };
 
+  /** The columns the page holds, as tiles; `null` where they are not to be moved. */
+  const pageColumns = useCallback((): PageColumns | null => (
+    isBoard || columnsHome || narrow || !roomForColumns ? null : held.read(box.gap)
+  ), [isBoard, columnsHome, narrow, roomForColumns, held.read, box.gap]);
+  const heldHost = held.host;
+
   const titleOf = useCallback((tab: IslandTab): string => {
     if (tab.content.type === HOST_ROUTE) return routeTitle || t('islands.page');
-    return titles[tab.id] ?? types.get(tab.content.type)?.options.title ?? pluginOfType(tab.content.type);
-  }, [routeTitle, titles, types]);
+    const card = cockpit?.titleOf(widgetOfTab(tab) ?? '');
+    const column = columnOf(tab);
+    const label = column === null ? undefined : heldHost.current?.columns.find((c) => c.zone === column)?.label;
+    return titles[tab.id] ?? card ?? label ?? (waiting ? '' : types.get(tab.content.type)?.options.title ?? pluginOfType(tab.content.type));
+  }, [routeTitle, titles, types, waiting, cockpit, heldHost]);
 
   /** Closes a tab and says so (§11): otherwise it vanishes from under a screen reader. */
   const close = useCallback((tabId: TabId): IslandResult => {
     const tab = allLeaves(treeRef.current).flatMap((leaf) => leaf.tabs).find((x) => x.id === tabId);
-    const result = apply((tr) => closeTab(tr, tabId));
+    const page = pageColumns();
+    const result = apply((tr) => (isBoard ? closeInPlace(tr, tabId) : closeColumn(tr, tabId, page)));
     if (tab && !result.refused) {
       setAnnouncement(t('islands.announce.closed', { title: titleOf(tab) }));
       typesRef.current.get(tab.content.type)?.options.onClose?.(tab.content.params, tab.id);
     }
     return result;
-  }, [apply, titleOf]);
+  }, [apply, titleOf, isBoard, pageColumns]);
   const closeRef = useRef(close);
   closeRef.current = close;
 
@@ -512,6 +597,7 @@ export function IslandWorkspaceView({
   }, []);
 
   const minOf = useCallback((leaf: IslandLeaf): MinSize => {
+    if (isSlotLeaf(leaf)) return SLOT_MIN;
     const tab = leaf.tabs.find((x) => x.id === leaf.active);
     const options = tab ? types.get(tab.content.type)?.options : undefined;
     return { width: options?.minWidth ?? ISLAND_MIN_WIDTH, height: options?.minHeight ?? ISLAND_MIN_HEIGHT };
@@ -615,37 +701,37 @@ export function IslandWorkspaceView({
   }, [announce, handle]);
 
   const leaves = useMemo(() => allLeaves(tree), [tree]);
-  const allTabs = useMemo(() => leaves.flatMap((leaf) => leaf.tabs), [leaves]);
+  // An empty place is no tab to pick, to swipe to or to tell the app about.
+  const allTabs = useMemo(() => leaves.filter((leaf) => !isSlotLeaf(leaf)).flatMap((leaf) => leaf.tabs), [leaves]);
   useEffect(() => {
     if (announce) publishIslandTabs(handle, allTabs, narrow);
   }, [announce, handle, allTabs, narrow]);
 
   // ------------------------------------------------------------- geometry
-  // The scene leaves the folded popups out: the page alone with only folded
-  // ones is painted as it always was, their tabs waiting in the corner.
-  const shown = useMemo(() => shownIslandTree(tree), [tree]);
-  const shownLeaves = useMemo(() => allLeaves(shown), [shown]);
   const folded = useMemo(() => new Set((tree.floats ?? []).filter((f) => f.minimized === true).map((f) => f.leaf.id)), [tree.floats]);
-  const painted = !isDefaultIslandTree(shown);
   // Not measured yet (first paint of a stored split): not "too small" either,
   // or every load would flash the stacked picker before the islands.
   const stacked = painted && (narrow || (box.measured && !fitsMinimums(tree, box, box.gap, minOf)));
-  const layout = useMemo(() => {
-    if (!painted || stacked) return null;
-    const placed = layoutRects(tree, { x: box.x, y: box.y, width: box.width, height: box.height }, box.gap);
-    if (!shown.floats?.length) return placed;
-    // A popup's place is a fraction of the box, above whatever the tree lays out.
-    const islands = { ...placed.islands };
-    for (const f of shown.floats) {
-      islands[f.leaf.id] = {
-        x: box.x + f.rect.x * box.width,
-        y: box.y + f.rect.y * box.height,
-        width: f.rect.width * box.width,
-        height: f.rect.height * box.height,
-      };
-    }
-    return { ...placed, islands };
-  }, [painted, stacked, tree, shown, box]);
+  // Too small with the moved columns: they go back to their page before
+  // anything is folded into tabs. Tried again once the window grows, or the
+  // arrangement changes.
+  useIsomorphicLayoutEffect(() => {
+    if (ofPage && stacked && !columnsHome) setCramped({ tree: full, width: window.innerWidth, height: window.innerHeight });
+  }, [ofPage, stacked, columnsHome, full]);
+  useEffect(() => {
+    if (!cramped) return undefined;
+    const read = () => { if (window.innerWidth > cramped.width || window.innerHeight > cramped.height) setCramped(null); };
+    window.addEventListener('resize', read);
+    return () => window.removeEventListener('resize', read);
+  }, [cramped]);
+  // On a phone the tabs leave their strip for the sheet of the top bar, which
+  // says the shown one; a screen that is only too small keeps the strip.
+  const sheetHost = usePhoneBarHost('tabs');
+  const tabsInSheet = stacked && narrow ? sheetHost : null;
+  const layout = useMemo(() => (!painted || stacked ? null : layoutOf(tree, shown.floats, box)), [painted, stacked, tree, shown, box]);
+  // The boundary under the pointer during a drag: its handle outlives the tree being turned around it.
+  const [heldBoundary, setHeldBoundary] = useState<IslandBoundary | null>(null);
+  const grid = useMemo(() => (layout ? gridHandles(tree, layout.gutters, box.gap, heldBoundary) : null), [tree, layout, box.gap, heldBoundary]);
   // Stacking of the popups: in their order, the focused one on top.
   const floatZ = useMemo(() => {
     const floats = tree.floats ?? [];
@@ -653,9 +739,47 @@ export function IslandWorkspaceView({
     // Three layers each: chassis, content above it, resize handles above both.
     return new Map(ordered.map((f, i) => [f.leaf.id, 20 + i * 3]));
   }, [tree.floats, tree.focus]);
+  // Settings, open over the page, leaves the popups their place. Read after
+  // each render while it is open: a popup moves, resizes, opens or folds.
+  const settingsOpen = useSyncExternalStore(subscribeSettingsOverlay, settingsOverlayOpen, () => false);
+  const cutoutOwner = useRef(Symbol('island-workspace'));
+  useLayoutEffect(() => {
+    const popups = settingsOpen && layout ? container.current?.querySelectorAll('[data-island-float]') : undefined;
+    publishCutouts(cutoutOwner.current, Array.from(popups ?? [], cutoutOf));
+  });
+  useLayoutEffect(() => {
+    const by = cutoutOwner.current;
+    return () => publishCutouts(by, []);
+  }, []);
   const underPopups = useMemo(() => layout ? islandsUnderPopups(layout.islands, floatZ) : NONE_UNDER_POPUPS, [layout, floatZ]);
-  const focusLeafOf = shownLeaves.find((leaf) => leaf.id === tree.focus) ?? shownLeaves[0]!;
+  const focusLeafOf = shownLeaves.find((leaf) => leaf.id === tree.focus)
+    ?? shownLeaves.find((leaf) => !isSlotLeaf(leaf))
+    ?? leaves.find((leaf) => !isSlotLeaf(leaf))
+    ?? shownLeaves[0]!;
+  // The cards of a board hide theirs on a phone too; a page keeps there the buttons it always had.
+  const reveal = useIslandReveal(container, painted && !tabsInSheet && (isBoard || !narrow), (el) => (stacked ? STACK_REVEAL : islandOfElement(treeRef.current, el, container.current)));
   const shownInStack = focusLeafOf.active;
+  const stackedTab = allTabs.find((tab) => tab.id === shownInStack);
+  // The cards of a board on a phone: a swipe turns to the neighbour, in the
+  // order of the tabs. Past the last one comes the first, so that a swipe
+  // either way always shows another card.
+  const phone = useMobile();
+  const shownAt = allTabs.findIndex((tab) => tab.id === shownInStack);
+  const swipes = board !== null && phone && stacked && shownAt >= 0 && allTabs.length > 1;
+  useTabSwipe(container, {
+    enabled: swipes,
+    shown: shownInStack,
+    onTurn: (step) => {
+      const position = (shownAt + step + allTabs.length) % allTabs.length;
+      const next = allTabs[position];
+      if (!next) return;
+      apply((tr) => activateTab(tr, next.id));
+      setAnnouncement(t('islands.announce.shown', { title: titleOf(next), position: position + 1, count: allTabs.length }));
+    },
+  });
+  usePhoneTabs(stacked && narrow && announce && stackedTab
+    ? { count: allTabs.length, shown: titleOf(stackedTab), position: swipes ? shownAt : null }
+    : null);
   const routeLeafId = leaves.find((leaf) => leaf.tabs.some((tab) => tab.content.type === HOST_ROUTE))?.id;
   const routeRect = routeLeafId ? layout?.islands[routeLeafId] : undefined;
   // Painted only for popups: the page keeps the frame it had alone. A "Page"
@@ -694,7 +818,7 @@ export function IslandWorkspaceView({
   const headerOf = (leafId: string): number => ((routeBare && leafId === routeLeafId) || bareLeaves.has(leafId) ? 0 : HEADER_PX);
   // Not measured yet: no size rather than a zero one, which would read as "narrow".
   const routeWidth = !painted || !box.measured ? null : stacked ? box.width : routeRect?.width ?? null;
-  const routeHeight = !painted || !box.measured ? null : stacked ? Math.max(0, box.height - PICKER_PX) : routeRect ? Math.max(0, routeRect.height - (routeLeafId ? headerOf(routeLeafId) : HEADER_PX)) : null;
+  const routeHeight = !painted || !box.measured ? null : stacked ? Math.max(0, box.height - (tabsInSheet ? 0 : PICKER_PX)) : routeRect ? Math.max(0, routeRect.height - (routeLeafId ? headerOf(routeLeafId) : HEADER_PX)) : null;
   const routeSize = useMemo(
     () => (routeWidth === null || routeHeight === null ? null : { width: routeWidth, height: routeHeight }),
     [routeWidth, routeHeight],
@@ -724,6 +848,10 @@ export function IslandWorkspaceView({
     for (const [group, candidates] of groups) {
       out.set(group, exclusiveOwner(candidates, tree.focus, previousOwners.current.get(group) ?? null));
     }
+    // A column of the page stacked in front of it: the page, still mounted, is what fills it.
+    const page = leaves.flatMap((leaf) => leaf.tabs).find((tab) => tab.content.type === HOST_ROUTE);
+    if (routeExclusive && page && !out.has(routeExclusive)
+      && leaves.some((leaf) => leaf.tabs.some((tab) => columnOf(tab) !== null && isVisible(leaf, tab)))) out.set(routeExclusive, page.id);
     return out;
     // `isVisible` reads only `painted`, `stacked`, `shownInStack` and `folded`, listed.
   }, [leaves, painted, stacked, shownInStack, folded, routeExclusive, types, tree.focus]);
@@ -740,7 +868,7 @@ export function IslandWorkspaceView({
   // below 768 px nor while stacked: no split there (§10).
   const canDrop = announce && !narrow && !stacked;
   const canDrag = canDrop && painted;
-  const labelOf = useCallback((d: IslandDrag): string => {
+  const labelOf = useCallback((d: Pick<IslandDrag, 'source' | 'label'>): string => {
     if (d.label) return d.label;
     const source = d.source;
     if (source.kind === 'content') return types.get(source.content.type)?.options.title ?? pluginOfType(source.content.type);
@@ -750,29 +878,113 @@ export function IslandWorkspaceView({
       : tabs.find((x) => x.leaf.id === source.islandId && x.tab.id === x.leaf.active);
     return found ? titleOf(found.tab) : '';
   }, [types, titleOf]);
+  /**
+   * What a gesture looks at: the tiles on screen, and the page's own columns
+   * among them. `null` when there is nothing to move. A page alone has a stage
+   * too as soon as it has columns, laid over the place it paints in; or as
+   * soon as something comes to join it (`joining`).
+   */
+  const stageOf = useCallback((source: IslandDragSource | null, joining = false): IslandStage | null => {
+    const page = pageColumns();
+    if (layout) {
+      const seen = gestureTree(tree, source, page);
+      // Without its columns, the view's gaps are not those of the arrangement the drop is planned on.
+      const at = seen !== tree ? layoutOf(seen, shown.floats, box) : columnsHome ? { ...layout, gutters: [] } : layout;
+      const origin = container.current?.getBoundingClientRect();
+      return { tree: seen, layout: at, box, origin: { left: origin?.left ?? 0, top: origin?.top ?? 0 }, alone: false };
+    }
+    if (painted || (!page && !joining)) return null;
+    const seen = gestureTree(tree, source, page);
+    const frame = seen === tree && !joining ? null : pageFrameRect(container.current);
+    if (!frame) return null;
+    const own = { x: 0, y: 0, width: frame.width, height: frame.height, gap: box.gap };
+    return { tree: seen, layout: layoutOf(seen, undefined, own), box: own, origin: { left: frame.x, top: frame.y }, alone: true };
+  }, [pageColumns, layout, tree, shown.floats, box, columnsHome, painted]);
+  const stageRef = useRef(stageOf);
+  stageRef.current = stageOf;
+
   const leafTitle = useCallback((leafId: string): string => {
-    const leaf = allLeaves(treeRef.current).find((x) => x.id === leafId);
+    const leaf = allLeaves(treeRef.current).find((x) => x.id === leafId)
+      ?? allLeaves(stageRef.current(null)?.tree ?? treeRef.current).find((x) => x.id === leafId);
     const tab = leaf ? leaf.tabs.find((x) => x.id === leaf.active) ?? leaf.tabs[0] : undefined;
     return tab ? titleOf(tab) : '';
   }, [titleOf]);
-  const onDrop = useCallback((d: IslandDrag, target: IslandDropTarget) => {
-    const plan = planIslandDrop(treeRef.current, d.source, target, resolve);
-    if (plan.refused) return;
-    apply((tr) => droppedOn(tr, d.source, target, resolve));
-    d.onDropped?.();
-    const vars = { title: labelOf(d), target: target.kind === 'island' ? leafTitle(target.islandId) : '' };
-    setAnnouncement(target.kind === 'root'
-      ? t('islands.announce.root', vars)
-      : target.kind === 'float'
-        ? t('islands.announce.float', vars)
-        : t(target.region === 'center' ? 'islands.announce.tab' : `islands.announce.${target.region}`, vars));
-  }, [resolve, apply, labelOf, leafTitle]);
+  /** Whether a drop trades two tiles or fills an empty place. */
+  const ontoOf = useCallback((current: IslandTree, source: IslandDragSource, target: IslandDropTarget): TileDrop | null => (
+    tileDropOf(current, source, target, resolve)
+  ), [resolve]);
+  // A tab or a file dragged over a page alone aims at the page as one tile, columns included (`IslandDropLayer`).
+  // A widget (`joining`) aims at the stage, where they are tiles.
+  const pageFor = useCallback((source: IslandDragSource, joining = false): PageColumns | null => (
+    layout || joining || source.kind !== 'content' ? pageColumns() : null
+  ), [layout, pageColumns]);
+  const refusalOf = useCallback((source: IslandDragSource, target: IslandDropTarget, joining = false): IslandDropRefusal | null => (
+    planDropWithColumns(treeRef.current, source, target, pageFor(source, joining), resolve).refused
+  ), [pageFor, resolve]);
+  /** Every drop, whatever carried it: done, then said. `null` when it was refused, else what the tree became. */
+  const dropAt = useCallback((source: IslandDragSource, target: IslandDropTarget, label: string, joining = false): IslandTree | null => {
+    const page = pageFor(source, joining);
+    const stage = stageRef.current(source, joining);
+    const before = stage?.tree ?? treeRef.current;
+    const plan = planDropWithColumns(treeRef.current, source, target, page, resolve);
+    if (plan.refused) return null;
+    // Read before the drop: it may be the last time the target is there to name.
+    const vars = { title: label, target: target.kind === 'island' ? leafTitle(target.islandId) : '' };
+    const onto = ontoOf(before, source, target);
+    apply((tr) => {
+      const again = planDropWithColumns(tr, source, target, page, resolve);
+      // Quietly: a drop that no longer applies was already announced as done.
+      return again.refused ? { tree: tr, refused: 'unknownTarget' } : { tree: again.tree, refused: null };
+    });
+    if (plan.moves && stage) {
+      const host = heldHost.current;
+      if (plan.moves.swapped) host?.swap?.();
+      const placed = plan.moves.back.length > 0 ? layoutRects(plan.moves.placed, stage.box, stage.box.gap) : null;
+      for (const { zone, islandId } of plan.moves.back) {
+        const width = placed?.islands[islandId]?.width;
+        if (width) host?.setRoom?.(zone, width + stage.box.gap);
+      }
+    }
+    setAnnouncement(t(announceKeyOf(target, onto), vars));
+    return plan.tree;
+  }, [pageFor, resolve, leafTitle, ontoOf, apply, heldHost]);
+  const onDrop = useCallback((d: Pick<IslandDrag, 'source' | 'label' | 'onDropped'>, target: IslandDropTarget) => {
+    if (dropAt(d.source, target, labelOf(d))) d.onDropped?.();
+  }, [dropAt, labelOf]);
 
-  // A drop that landed on nothing — the top bar, the nav rail, another part of
-  // the page — is a popup, where the pointer let go (§12). Only a drag nobody
-  // took (`dropEffect` none), released outside the workspace's own layer: a
-  // refused drop over it stays refused, and Escape (which reports no position)
-  // cancels.
+  const onWidgetDrop = (content: IslandContent, target: IslandDropTarget, origin: WidgetOrigin) => {
+    const widget = typeof content.params.widget === 'string' ? content.params.widget : '';
+    if (!isBoard) {
+      // Placed in a zone of the page, it keeps its place there and the tile shows it: closed, it is back.
+      const params: IslandParams = { widget, ...(origin.zone ? { lent: true } : {}) };
+      const after = dropAt({ kind: 'content', content: { ...content, params } }, target, origin.title, true);
+      if (!after) return;
+      // A tile that already showed it has only moved: it now stands for the zone too.
+      const tab = allLeaves(after).flatMap((leaf) => leaf.tabs).find((x) => widgetOfTab(x) === widget);
+      if (tab && origin.zone && lentCardOf(tab) === null) apply((tr) => setTabParams(tr, tab.id, params));
+      // The last widget of a column that is a tile, or became one with this drop: nothing is left to show there.
+      const column = origin.zone && origin.last ? columnsAway(treeRef.current).get(origin.zone.split('#')[0]!) : undefined;
+      if (column) apply((tr) => closeColumn(tr, column.id, pageColumns()));
+      return;
+    }
+    const leaf = target.kind === 'island' && target.region === 'center' ? findLeaf(tree, target.islandId) : null;
+    const free = leaf?.tabs.length === 1 ? leaf.tabs[0] : undefined;
+    const placeholder = free ? widgetOfTab(free) : null;
+    if (cockpit && free && placeholder && isAddWidgetPlaceholder(placeholder) && !boardWidgets(tree).has(widget)) {
+      // On a free place, the widget takes it rather than a tab beside it.
+      cockpit.replace(placeholder, widget);
+      apply((tr) => setTabParams(tr, free.id, content.params));
+      return;
+    }
+    onDrop({ source: { kind: 'content', content }, label: '' }, target);
+  };
+
+  // A content from outside that landed on nothing — the top bar, the nav rail,
+  // another part of the page — is a popup, where the pointer let go (§12). Only
+  // a drag nobody took (`dropEffect` none), released outside the workspace's own
+  // layer: a refused drop over it stays refused, and Escape (which reports no
+  // position) cancels. Never a tab of the page, which only Alt or its menu makes
+  // a popup, nor on a board, whose cards have their own window to go back to.
   const dragRef = useRef(drag);
   dragRef.current = drag;
   const onDropRef = useRef(onDrop);
@@ -781,10 +993,10 @@ export function IslandWorkspaceView({
   canDropRef.current = canDrop;
   const dragging = drag !== null;
   useEffect(() => {
-    if (!dragging || !canDropRef.current) return;
+    if (!dragging || !canDropRef.current || isBoard) return;
     const onEnd = (e: DragEvent) => {
       const d = dragRef.current;
-      if (!d || e.dataTransfer?.dropEffect !== 'none') return;
+      if (!d || d.source.kind !== 'content' || e.dataTransfer?.dropEffect !== 'none') return;
       if (e.screenX === 0 && e.screenY === 0) return;
       const layer = document.querySelector('[data-island-drop-layer]');
       const r = layer?.getBoundingClientRect();
@@ -794,7 +1006,7 @@ export function IslandWorkspaceView({
     };
     window.addEventListener('dragend', onEnd);
     return () => window.removeEventListener('dragend', onEnd);
-  }, [dragging]);
+  }, [dragging, isBoard]);
   const startTabDrag = useCallback((e: React.DragEvent, tab: IslandTab) => {
     beginIslandDrag(e, { kind: 'tab', tabId: tab.id }, titleOf(tab));
   }, [titleOf]);
@@ -862,15 +1074,13 @@ export function IslandWorkspaceView({
   const [moving, setMoving] = useState<{ source: IslandDragSource; title: string; target: MoveTarget } | null>(null);
   const movingRef = useRef(moving);
   movingRef.current = moving;
-  const layoutRef = useRef(layout);
-  layoutRef.current = layout;
   const startMove = useCallback((source: IslandDragSource) => {
-    const current = layoutRef.current;
-    if (!current) return;
-    const target = initialMoveTarget(treeRef.current, current, source);
+    const stage = stageRef.current(source);
+    if (!stage) return;
+    const target = initialMoveTarget(stage.tree, stage.layout, source);
     if (!target) return;
     const title = source.kind === 'island' ? leafTitle(source.islandId)
-      : source.kind === 'tab' ? titleOf(allLeaves(treeRef.current).flatMap((leaf) => leaf.tabs).find((x) => x.id === source.tabId)!)
+      : source.kind === 'tab' ? titleOf(allLeaves(stage.tree).flatMap((leaf) => leaf.tabs).find((x) => x.id === source.tabId)!)
         : '';
     setMoving({ source, title, target });
     setAnnouncement(t('islands.move.start', { title }));
@@ -884,36 +1094,38 @@ export function IslandWorkspaceView({
     };
     const onKey = (e: KeyboardEvent) => {
       const m = movingRef.current;
-      const current = layoutRef.current;
-      if (!m || !current) return;
+      const stage = m && stageRef.current(m.source);
+      if (!m || !stage) return;
       const direction = arrowDirection(e.key);
       let target: MoveTarget | null = null;
-      if (direction) target = { islandId: islandInDirection(current, m.target.islandId, direction) ?? m.target.islandId, region: m.target.region };
+      if (direction) target = { islandId: islandInDirection(stage.layout, m.target.islandId, direction) ?? m.target.islandId, region: m.target.region };
       else if (e.key === 'Tab') target = { islandId: m.target.islandId, region: nextRegion(m.target.region, e.shiftKey) };
       else if (e.key !== 'Enter' && e.key !== 'Escape') return;
       // The mode owns these keys: nothing under it (a terminal, the page) sees them.
       e.preventDefault();
       e.stopPropagation();
       if (e.key === 'Escape') { end(t('islands.move.cancelled')); return; }
-      const drop: IslandDropTarget = { kind: 'island', ...m.target };
+      const drop = dropOfMove(stage.tree, m.target);
       if (e.key === 'Enter') {
-        const plan = planIslandDrop(treeRef.current, m.source, drop, resolve);
-        if (plan.refused) { setAnnouncement(t(`islands.refused.${plan.refused}`)); return; }
-        const where = leafTitle(m.target.islandId);
-        apply((tr) => droppedOn(tr, m.source, drop, resolve));
-        end(t(m.target.region === 'center' ? 'islands.announce.tab' : `islands.announce.${m.target.region}`, { title: m.title, target: where }));
+        const refused = refusalOf(m.source, drop);
+        if (refused) { setAnnouncement(t(`islands.refused.${refused}`)); return; }
+        end(null);
+        const after = dropAt(m.source, drop, m.title);
+        if (!after) return;
         // An island merged into another is gone: the focus goes to where it went.
         const moved = m.source.kind === 'tab' ? m.source.tabId
-          : (findLeaf(plan.tree, m.source.kind === 'island' ? m.source.islandId : '') ?? findLeaf(plan.tree, m.target.islandId))?.active ?? null;
+          : (findLeaf(after, m.source.kind === 'island' ? m.source.islandId : '') ?? findLeaf(after, m.target.islandId))?.active ?? null;
         if (moved) setFocusRequest({ tabId: moved });
         return;
       }
       if (target) {
         setMoving({ ...m, target });
-        const plan = planIslandDrop(treeRef.current, m.source, { kind: 'island', ...target }, resolve);
-        setAnnouncement(plan.refused
-          ? t(`islands.refused.${plan.refused}`)
-          : t(dropLabelKey({ kind: 'island', ...target }), { target: leafTitle(target.islandId) }));
+        const next = dropOfMove(stage.tree, target);
+        const refused = refusalOf(m.source, next);
+        const onto = ontoOf(stage.tree, m.source, next);
+        setAnnouncement(refused
+          ? t(`islands.refused.${refused}`)
+          : t(onto ? `islands.drop.${onto}` : dropLabelKey(next), { target: leafTitle(target.islandId) }));
       }
     };
     // A click elsewhere is a change of mind.
@@ -924,23 +1136,55 @@ export function IslandWorkspaceView({
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('pointerdown', onPointer, true);
     };
-  }, [isMoving, apply, resolve, leafTitle]);
+  }, [isMoving, dropAt, refusalOf, leafTitle, ontoOf]);
   // No layout any more (narrow, stacked): nothing to move among.
-  useEffect(() => { if (!hasLayout && movingRef.current) setMoving(null); }, [hasLayout]);
+  useEffect(() => {
+    const m = movingRef.current;
+    if (!hasLayout && m && !stageRef.current(m.source)) setMoving(null);
+  }, [hasLayout]);
 
-  // An island moved by its handle, like a window (§12): no drop layer, only the screen's edges dock it.
+  // An island moved by its handle, like a window (§12): no drop layer, the edges and the gaps between islands dock it.
   const windowMove = useIslandWindowMove({
     container,
     treeRef,
-    layoutRef,
-    box,
+    stageOf,
     apply,
-    resolve,
-    onDocked: (leafId, target) => {
-      const vars = { title: leafTitle(leafId), target: target.kind === 'island' ? leafTitle(target.islandId) : '' };
-      setAnnouncement(target.kind === 'island' ? t(`islands.announce.${target.region}`, vars) : t('islands.announce.root', vars));
-    },
+    refusalOf,
+    drop: (leafId, target) => dropAt({ kind: 'island', islandId: leafId }, target, leafTitle(leafId)) !== null,
+    headerOf,
   });
+
+  // --------------------------------------------------- the page's columns
+  const columnsMovable = canDrop && !columnsHome && !waiting && roomForColumns && held.held;
+  // Behind a ref: the page reads this context, and a chat must not render again for a title or a gap.
+  const columnGestures = useRef({ start: windowMove.start, move: startMove, page: pageColumns });
+  columnGestures.current = { start: windowMove.start, move: startMove, page: pageColumns };
+  const awayKey = columnsHome ? '' : [...movedColumns.keys()].join('\n');
+  const away = useMemo(() => new Set(awayKey ? awayKey.split('\n') : []), [awayKey]);
+  // By value, for the same reason: a written arrangement is a new tree, not another order.
+  const besideKey = columnsHome && narrow ? JSON.stringify(columnsBeside(full)) : '[]';
+  const beside = useMemo(() => JSON.parse(besideKey) as PageColumnsApi['beside'], [besideKey]);
+  const alone = tree.root.kind !== 'split' || tree.root.dir !== 'row';
+  const columnsApi = useMemo<PageColumnsApi>(() => {
+    const islandOf = (zone: string) => columnGestures.current.page()?.homes.find((home) => home.zone === zone)?.leafId;
+    return {
+      away,
+      beside,
+      places: held.places,
+      held: held.held,
+      alone,
+      ...(columnsMovable ? {
+        start: (e, zone) => { const id = islandOf(zone); if (id) columnGestures.current.start(e, id, true); },
+        move: (zone) => { const id = islandOf(zone); if (id) columnGestures.current.move({ kind: 'island', islandId: id }); },
+      } : {}),
+      bringHome: (zone) => {
+        const tab = columnsAway(treeRef.current).get(zone);
+        if (tab) closeRef.current(tab.id);
+      },
+      hold: held.hold,
+      setPlace: held.setPlace,
+    };
+  }, [away, beside, held.places, held.held, held.hold, held.setPlace, alone, columnsMovable]);
 
   // A popup carried past the workspace's edge is painted where the pointer is (see `IslandWindowMove.shift`).
   const moved = windowMove.state;
@@ -968,8 +1212,13 @@ export function IslandWorkspaceView({
     hold(document.documentElement);
     return () => { for (const [el, previous] of held) el.style.overflow = previous; };
   }, [carrying]);
-  const shiftStyle = (leafId: string): CSSProperties => (moved?.shift && moved.leafId === leafId
-    ? { transform: `translate(${moved.shift.x}px, ${moved.shift.y}px)` }
+  // Over a place it would take, the popup lets it show through: near the top it
+  // hangs from the pointer and would hide a single column entirely.
+  const shiftStyle = (leafId: string): CSSProperties => (moved && moved.leafId === leafId
+    ? {
+      ...(moved.shift ? { transform: `translate(${moved.shift.x}px, ${moved.shift.y}px)` } : {}),
+      ...(moved.target && !moved.outline ? { opacity: 0.55 } : {}),
+    }
     : {});
 
   // ------------------------------------------------------------- folding
@@ -982,20 +1231,24 @@ export function IslandWorkspaceView({
     document.querySelector<HTMLElement>(`[data-island-minimized="${foldedFocus}"]`)?.focus();
   }, [foldedFocus]);
   const minimize = useCallback((leafId: string) => {
-    // A docked island folds too: it first becomes a popup where it stands, then
-    // folds into the corner (the page's island is refused by `floatLeaf`).
-    const result = apply((tr) => {
-      if (floatOf(tr, leafId)) return setFloatMinimized(tr, leafId, true);
-      const floated = floatLeaf(tr, leafId, floatRectAt(0.5, 0.5));
-      return floated.refused ? floated : setFloatMinimized(floated.tree, leafId, true);
-    });
+    // A docked island folds too, and its place waits for it (the page's island is refused).
+    const result = apply((tr) => foldIsland(tr, leafId, floatRectAt(0.5, 0.5)));
     if (result.refused) return;
     setAnnouncement(t('islands.announce.minimized', { title: leafTitle(leafId) }));
     setFoldedFocus(leafId);
   }, [apply, leafTitle]);
   const restore = useCallback((leafId: string) => {
-    const result = apply((tr) => setFloatMinimized(tr, leafId, false));
+    // Folded from the grid, it goes back to the place kept for it.
+    const result = apply((tr) => unfoldIsland(tr, leafId));
     if (!result.refused) focusActiveOf(result.tree, leafId);
+  }, [apply, focusActiveOf]);
+
+  /** An empty place closed: the neighbours take its room. */
+  const closeSlot = useCallback((leafId: string) => {
+    const result = apply((tr) => removeLeaf(tr, leafId));
+    if (result.refused) return;
+    setAnnouncement(t('islands.slot.closed'));
+    if (result.tree.focus) focusActiveOf(result.tree, result.tree.focus);
   }, [apply, focusActiveOf]);
 
   // ------------------------------------------------------------- chassis
@@ -1004,17 +1257,31 @@ export function IslandWorkspaceView({
     for (const leaf of leaves) {
       const rect = layout.islands[leaf.id];
       if (!rect) continue;
+      if (isSlotLeaf(leaf)) {
+        chassis.push(
+          <IslandSlotPlace
+            key={leaf.id}
+            id={leaf.id}
+            rect={rect}
+            reveal={reveal}
+            inviting={drag !== null || moved !== null}
+            onClose={canDrop ? () => closeSlot(leaf.id) : undefined}
+          />,
+        );
+        continue;
+      }
       const popup = floatOf(tree, leaf.id);
       chassis.push(
         <div
           key={leaf.id}
           data-island={leaf.id}
           data-island-float={popup ? (popup.pinned ? 'pinned' : 'view') : undefined}
+          {...(popup ? BESIDE_SETTINGS : {})}
           // The island's own glass (its menu); absent, it follows <html>'s.
           data-glass-scope={leaf.glassScope}
           className={cn(
             'timon-island absolute flex flex-col',
-            popup && 'shadow-elev-2 ring-1 ring-border',
+            popup && (board ? 'shadow-elev-2' : 'shadow-elev-2 ring-1 ring-border'),
           )}
           style={{ ...rectStyle(rect), ...CONFINED_VARS, ...(popup ? { zIndex: floatZ.get(leaf.id) } : {}), ...shiftStyle(leaf.id) }}
           onPointerDownCapture={() => focusIsland(leaf.id)}
@@ -1024,6 +1291,7 @@ export function IslandWorkspaceView({
           {!(routeBare && leaf.id === routeLeafId) && !bareLeaves.has(leaf.id) && <IslandHeader
             leaf={leaf}
             types={types}
+            reveal={reveal}
             titleOf={titleOf}
             onDragTab={canDrag ? startTabDrag : undefined}
             onMoveWindow={canDrag ? windowMove.start : undefined}
@@ -1036,9 +1304,15 @@ export function IslandWorkspaceView({
             floating={!!popup}
             pinned={popup?.pinned === true}
             onNewTab={(tab) => { void newTabIn(leaf.id, tab); }}
-            onPopup={canDrop ? (tabId) => { apply((tr) => floatTab(tr, tabId, floatRectAt(0.5, 0.5))); } : undefined}
-            onDock={canDrop && popup ? () => { apply((tr) => moveLeafToRoot(tr, leaf.id, 'right')); } : undefined}
-            onPin={canDrop && popup ? () => { apply((tr) => setFloatPinned(tr, leaf.id, popup.pinned !== true)); } : undefined}
+            onPopup={canDrop ? (tabId) => { apply((tr) => detachTab(tr, tabId, floatRectAt(0.5, 0.5))); } : undefined}
+            onDock={canDrop && popup ? () => {
+              apply((tr) => {
+                const place = placeHeldFor(tr, leaf.id);
+                return place ? dockInSlot(tr, leaf.id, place.id) : moveLeafToRoot(tr, leaf.id, 'right');
+              });
+            } : undefined}
+            // A column belongs to the page of its view: kept everywhere, it would be empty elsewhere.
+            onPin={canDrop && popup && !holdsOfPage(leaf) ? () => { apply((tr) => setFloatPinned(tr, leaf.id, popup.pinned !== true)); } : undefined}
             // The island holding the page can neither fold nor close: the view must always paint it.
             onMinimize={canDrop && leaf.id !== routeLeafId ? () => { minimize(leaf.id); } : undefined}
             // Tab by tab, so each type hears its own close and the screen reader each title.
@@ -1048,26 +1322,12 @@ export function IslandWorkspaceView({
           />}
         </div>,
       );
-      if (leaf.id === tree.focus && shownLeaves.length > 1 && pageOptions?.focusRing !== false) {
-        // Inside the island, above its content: an outer ring would be cut by
-        // the nav rail, the top bar or a neighbour, and the content covers the
-        // chassis' own inside.
-        const above = floatZ.get(leaf.id);
-        chassis.push(
-          <div
-            key={`${leaf.id}:focus`}
-            data-island-focus-ring=""
-            aria-hidden
-            className="pointer-events-none absolute rounded-[var(--timon-island-radius)] ring-2 ring-inset ring-primary/60"
-            style={{ ...rectStyle(rect), zIndex: above !== undefined ? above + 2 : 15, ...shiftStyle(leaf.id) }}
-          />,
-        );
-      }
       if (popup && canDrop) {
         const above = floatZ.get(leaf.id);
         chassis.push(
           <FloatResizeFrame
             key={`${leaf.id}:resize`}
+            islandId={leaf.id}
             rect={popup.rect}
             at={rect}
             zIndex={above !== undefined ? above + 2 : undefined}
@@ -1079,33 +1339,39 @@ export function IslandWorkspaceView({
       }
     }
   } else if (stacked) {
-    chassis.push(
+    const picker = (
+      <StackPicker
+        sheet={tabsInSheet !== null}
+        reveal={reveal}
+        tabs={allTabs}
+        shown={shownInStack}
+        titleOf={titleOf}
+        detachOf={(tab) => (tab.content.type === HOST_ROUTE ? undefined : types.get(tab.content.type)?.options.detach)}
+        onActivate={(tabId) => { apply((tr) => activateTab(tr, tabId)); setPhonePanel(null); }}
+        onClose={userClose}
+        onKeyActivate={activateFromKeyboard}
+        onKeyClose={closeFromKeyboard}
+        onReorder={reorderStacked}
+        islandOf={(tabId) => leaves.find((leaf) => leaf.tabs.some((x) => x.id === tabId))?.id}
+        canDrag={!narrow}
+        glassOf={(leafId) => leaves.find((leaf) => leaf.id === leafId)?.glassScope ?? null}
+        onGlassScope={(leafId, scope) => { apply((tr) => setLeafGlassScope(tr, leafId, scope)); }}
+      />
+    );
+    chassis.push(tabsInSheet ? createPortal(picker, tabsInSheet, 'stack') : (
       // In the flow, not placed from the measured box: a phone's top bar folds
       // and unfolds while the thread scrolls, and a box measured one frame
       // late made the content jump under it at every frame of the animation.
       <div key="stack" className="timon-island flex shrink-0 flex-col rounded-b-none" style={CONFINED_VARS}>
-        <StackPicker
-          tabs={allTabs}
-          shown={shownInStack}
-          titleOf={titleOf}
-          detachOf={(tab) => (tab.content.type === HOST_ROUTE ? undefined : types.get(tab.content.type)?.options.detach)}
-          onActivate={(tabId) => apply((tr) => activateTab(tr, tabId))}
-          onClose={userClose}
-          onKeyActivate={activateFromKeyboard}
-          onKeyClose={closeFromKeyboard}
-          onReorder={reorderStacked}
-          islandOf={(tabId) => leaves.find((leaf) => leaf.tabs.some((x) => x.id === tabId))?.id}
-          canDrag={!narrow}
-          glassOf={(leafId) => leaves.find((leaf) => leaf.id === leafId)?.glassScope ?? null}
-          onGlassScope={(leafId, scope) => { apply((tr) => setLeafGlassScope(tr, leafId, scope)); }}
-        />
-      </div>,
-    );
+        {picker}
+      </div>
+    ));
   }
 
   // ------------------------------------------------------------- contents
   const contents: ReactElement[] = [];
   for (const leaf of leaves) {
+    if (isSlotLeaf(leaf)) continue;
     for (const tab of leaf.tabs) {
       const isRoute = tab.content.type === HOST_ROUTE;
       const type = isRoute ? undefined : types.get(tab.content.type);
@@ -1127,7 +1393,7 @@ export function IslandWorkspaceView({
         wrapperClass = 'absolute inset-0 isolate flex flex-col overflow-hidden';
       } else if (stacked) {
         // Under the picker, in the flow (see the picker's chassis).
-        wrapperClass = 'timon-island relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-none';
+        wrapperClass = cn('timon-island relative flex min-h-0 flex-1 flex-col overflow-hidden', !tabsInSheet && 'rounded-t-none');
       } else {
         const rect = layout?.islands[leaf.id];
         wrapperClass = 'absolute flex flex-col overflow-hidden';
@@ -1162,6 +1428,7 @@ export function IslandWorkspaceView({
           // The route's tab id is minted per render of a default tree: on the
           // server and in the browser alike, a constant keeps hydration quiet.
           data-island-tab={isRoute ? HOST_ROUTE : tab.id}
+          {...computerAccess(isRoute ? accessOfRoute(pathname) : accessOfIsland(tab.content.type))}
           // The chassis is a sibling, not a parent: the contents carry the
           // island's glass themselves, for the widgets they hold.
           data-glass-scope={painted ? leaf.glassScope : undefined}
@@ -1170,6 +1437,7 @@ export function IslandWorkspaceView({
           // `inert` hides a kept-mounted tab from the keyboard and assistive
           // tech. A boolean: React 19 drops the attribute for an empty string.
           {...(!visible ? HIDDEN_TAB_ATTRS : {})}
+          {...(visible && layout && floatZ.has(leaf.id) ? BESIDE_SETTINGS : {})}
           // On the click, not on the press: focusing an island can reshape
           // its content (a passive chat gets its columns back, a card moves
           // to another column). React repaints only once the click has reached
@@ -1196,6 +1464,7 @@ export function IslandWorkspaceView({
                 islandId={leaf.id}
                 tab={tab}
                 type={type}
+                waiting={waiting}
                 focused={leaf.id === tree.focus}
                 active={visible}
                 primary={isPrimary(tab, type?.options.exclusive)}
@@ -1210,82 +1479,119 @@ export function IslandWorkspaceView({
   }
 
   // ------------------------------------------------------------- gutters
-  const gutters: ReactElement[] = layout ? layout.gutters.map((gutter) => {
-    const split = findNode(tree.root, gutter.splitId);
-    if (!split || split.kind !== 'split') return null;
-    return (
-      <IslandGutter
-        key={`${gutter.splitId}:${gutter.index}`}
-        gutter={gutter}
-        split={split}
-        gap={box.gap}
-        minOf={minOf}
-        apply={apply}
-      />
-    );
-  }).filter((g): g is ReactElement => g !== null) : [];
+  const stage: GridStage = { box, gap: box.gap, minOf };
+  const gutters: ReactElement[] = !layout || !grid ? [] : [
+    ...grid.handles.map((handle) => (
+      <IslandGutter key={handle.key} handle={handle} tree={tree} stage={stage} apply={apply} others={grid.handles} onHold={setHeldBoundary} />
+    )),
+    // After the gaps, so the crossing of two of them is on top.
+    ...grid.crossings.map((crossing) => (
+      <IslandCrossing key={crossing.key} crossing={crossing} tree={tree} stage={stage} apply={apply} others={grid.handles} />
+    )),
+  ];
+  if (layout && grid && !waiting && canDrag && !routeBare && slotsLeft(tree) > 0) {
+    for (const leaf of collectLeaves(tree.root)) {
+      const rect = layout.islands[leaf.id];
+      if (!rect || Math.abs(rect.y + rect.height - box.y - box.height) > 1) continue;
+      // A free place gives no room to another free place.
+      if (isSlotLeaf(leaf) || leaf.tabs.every((tab) => isAddWidgetPlaceholder(widgetOfTab(tab) ?? ''))) continue;
+      gutters.push(
+        <IslandBottomEdge
+          key={`${leaf.id}:bottom`}
+          rect={rect}
+          gap={box.gap}
+          min={ISLAND_MIN_HEIGHT}
+          others={grid.handles}
+          snap={(share, least) => snapShortened(tree, leaf.id, share, least)}
+          onShorten={(share) => { apply((tr) => shortenIsland(tr, leaf.id, share)); }}
+        />,
+      );
+    }
+  }
 
+  const dragStage = drag && layout ? stageOf(drag.source) : null;
+  const moveStage = moving ? stageOf(moving.source) : null;
+  const carried = windowMove.state;
+  const carryStage = carried ? stageOf({ kind: 'island', islandId: carried.leafId }) : null;
+  const carryZ = carried ? floatZ.get(carried.leafId) ?? 41 : 41;
   return (
+    <PageColumnsContext.Provider value={columnsApi}>
     <div
       ref={container}
       data-island-workspace={painted ? (stacked ? 'stacked' : 'split') : 'single'}
+      {...(swipes ? SWIPE_AREA : {})}
       // Alone, the page keeps the glass its island chose before the others closed.
       data-glass-scope={painted ? undefined : singleGlass ?? undefined}
-      // `isolate`: the islands' own layers (popups, focus ring, resize handles)
+      // `isolate`: the islands' own layers (popups, resize handles)
       // stack among themselves, never above the nav rail or the top bar.
-      className={painted ? cn('timon-island-backdrop isolate', splitClassName, stacked && 'flex flex-col') : className}
+      className={painted ? cn('timon-island-backdrop isolate', splitClassName, stacked && 'flex flex-col', swipes && 'overflow-x-clip') : className}
     >
       {!painted && frameIsIsland && <IslandGlassScopeProvider value={singleGlass}><GlassClear /></IslandGlassScopeProvider>}
       {chassis}
       {contents}
       {gutters}
-      {moving && layout && (() => {
-        const target: IslandDropTarget = { kind: 'island', ...moving.target };
+      {moving && moveStage && (() => {
+        const target = wholeSlot(moveStage.tree, dropOfMove(moveStage.tree, moving.target));
         return (
-          <div data-island-move-layer="" className="pointer-events-none absolute inset-0 z-40">
+          <StageLayer stage={moveStage} name="island-move-layer" zIndex={40}>
             <IslandDropPreview
-              tree={tree}
+              tree={moveStage.tree}
               target={target}
-              refused={planIslandDrop(tree, moving.source, target, resolve).refused}
-              layout={layout}
-              box={box}
-              headerPx={HEADER_PX}
+              refused={refusalOf(moving.source, target)}
+              onto={ontoOf(moveStage.tree, moving.source, target)}
+              layout={moveStage.layout}
+              box={moveStage.box}
+              headerOf={headerOf}
               leafTitle={leafTitle}
             />
-            <div className="absolute inset-x-0 bottom-3 grid place-items-center" style={{ paddingLeft: box.x }}>
+            <div className="absolute inset-x-0 bottom-3 grid place-items-center" style={{ paddingLeft: moveStage.box.x }}>
               <span aria-hidden className="rounded-full bg-popover/95 px-3 py-1 text-xs text-muted-foreground shadow-elev-2 backdrop-blur-sm">
                 {t('islands.move.hint')}
               </span>
             </div>
-          </div>
+          </StageLayer>
         );
       })()}
-      {windowMove.state && layout && (windowMove.state.target || windowMove.state.outline) && (
-        // Under the moved popup, above everything else: the window stays sharp over the place it would take.
-        <div
-          data-island-window-snap=""
-          className="pointer-events-none absolute inset-0"
-          style={{ zIndex: (floatZ.get(windowMove.state.leafId) ?? 41) - 1 }}
-        >
-          {windowMove.state.outline && (
+      {carried && carryStage && (carried.target || carried.outline) && (
+        // Under the moved popup, above everything else: the window passes over the place it would take.
+        <StageLayer stage={carryStage} name="island-window-snap" zIndex={carryZ - 1}>
+          {carried.outline && (
             <div
               data-island-window-outline=""
-              className="absolute rounded-[var(--timon-island-radius)] bg-primary/10 ring-2 ring-inset ring-primary/60 backdrop-blur-md"
-              style={rectStyle(windowMove.state.outline)}
+              className="absolute rounded-[var(--timon-island-radius)] bg-primary/20 backdrop-blur-md"
+              style={rectStyle(carried.outline)}
             />
           )}
-          {windowMove.state.target && (
+          {carried.target && (
             <IslandDropPreview
-              tree={tree}
-              target={windowMove.state.target}
-              refused={null}
-              layout={layout}
-              box={box}
-              headerPx={HEADER_PX}
+              tree={carryStage.tree}
+              target={carried.target}
+              refused={carried.refused}
+              onto={ontoOf(carryStage.tree, { kind: 'island', islandId: carried.leafId }, carried.target)}
+              layout={carryStage.layout}
+              box={carryStage.box}
+              headerOf={headerOf}
               leafTitle={leafTitle}
+              part="place"
             />
           )}
-        </div>
+        </StageLayer>
+      )}
+      {carried?.target && carryStage && (
+        // The whole width or one column: said above the popup, which would cover it.
+        <StageLayer stage={carryStage} name="island-window-snap-label" zIndex={carryZ + 2}>
+          <IslandDropPreview
+            tree={carryStage.tree}
+            target={carried.target}
+            refused={carried.refused}
+            onto={ontoOf(carryStage.tree, { kind: 'island', islandId: carried.leafId }, carried.target)}
+            layout={carryStage.layout}
+            box={carryStage.box}
+            headerOf={headerOf}
+            leafTitle={leafTitle}
+            part="label"
+          />
+        </StageLayer>
       )}
       {windowMove.state && typeof document !== 'undefined' && createPortal(
         // Above any iframe or canvas that would swallow the pointer on its way.
@@ -1295,22 +1601,40 @@ export function IslandWorkspaceView({
       {drag && canDrop && (
         <IslandDropLayer
           drag={drag}
-          tree={tree}
-          layout={layout}
+          tree={dragStage?.tree ?? tree}
+          layout={dragStage?.layout ?? null}
           box={box}
           frame={container}
           headerPx={HEADER_PX}
+          headerOf={headerOf}
           resolve={resolve}
+          refusalOf={refusalOf}
           leafTitle={leafTitle}
           onDrop={onDrop}
         />
       )}
+      {!isBoard && <LentWidgets ids={lentCards(tree)} />}
+      {/* Where the columns cannot be tiles, a widget would go straight back to its column. */}
+      {(board ? board.settled && announce : canDrop && roomForColumns && !columnsHome) && (
+        <IslandWidgetDrop
+          tree={tree}
+          stageOf={(source) => stageOf(source, !isBoard)}
+          soloId={isBoard ? focusLeafOf.id : null}
+          frame={container}
+          headerOf={headerOf}
+          resolve={resolve}
+          refusalOf={(source, target) => refusalOf(source, target, true)}
+          leafTitle={leafTitle}
+          onDrop={onWidgetDrop}
+        />
+      )}
       {announce && !stacked && folded.size > 0 && typeof document !== 'undefined' && createPortal(
-        <MinimizedPopups tree={tree} titleOf={titleOf} onRestore={restore} />,
+        <MinimizedPopups tree={tree} settingsOpen={settingsOpen} titleOf={titleOf} onRestore={restore} />,
         document.body,
       )}
       <div aria-live="polite" className="sr-only">{announcement}</div>
     </div>
+    </PageColumnsContext.Provider>
   );
 }
 
@@ -1334,6 +1658,7 @@ function IslandTabBody({
   islandId,
   tab,
   type,
+  waiting,
   focused,
   active,
   primary,
@@ -1342,6 +1667,8 @@ function IslandTabBody({
   islandId: string;
   tab: IslandTab;
   type: IslandContentType | undefined;
+  /** Its plugin may still register: blank rather than "unavailable". */
+  waiting: boolean;
   focused: boolean;
   active: boolean;
   primary: boolean;
@@ -1359,6 +1686,7 @@ function IslandTabBody({
     primary,
   }), [islandId, tab, focused, active, primary, actions]);
   const onClose = actions.close;
+  if (!type && waiting) return <div className="h-full" />;
   if (!type || !valid) {
     // Kept in the tree: it comes back as soon as its plugin registers again (§2).
     return (
@@ -1420,6 +1748,7 @@ function tabBarKeyDown(
 function IslandHeader({
   leaf,
   types,
+  reveal,
   titleOf,
   onActivate,
   onClose,
@@ -1442,6 +1771,8 @@ function IslandHeader({
 }: {
   leaf: IslandLeaf;
   types: ReadonlyMap<string, IslandContentType>;
+  /** The controls at its right end hide at rest; `null`: they always show. */
+  reveal: IslandReveal | null;
   titleOf: (tab: IslandTab) => string;
   onActivate: (tabId: TabId) => void;
   /** A close the user asked for; `before` runs once no content vetoed it. */
@@ -1478,6 +1809,7 @@ function IslandHeader({
   // The menu is the header's, and also each tab's context menu: it then
   // speaks of that tab rather than the active one.
   const [menuOpen, setMenuOpen] = useState(false);
+  const revealed = useIslandRevealed(reveal, leaf.id);
   const [menuTabId, setMenuTabId] = useState<TabId | null>(null);
   const menuTab = leaf.tabs.find((tab) => tab.id === menuTabId) ?? active;
   const openMenuFor = onMove ? (tabId: TabId) => { setMenuTabId(tabId); setMenuOpen(true); } : undefined;
@@ -1504,7 +1836,7 @@ function IslandHeader({
     </button>
   ) : null;
   return (
-    <div className="flex shrink-0 items-center gap-1 px-1.5" style={{ height: HEADER_PX }}>
+    <div {...revealZone(leaf.id)} className="group/head flex shrink-0 items-center gap-1 px-1.5" style={{ height: HEADER_PX }}>
       {onMoveWindow && (
         // The island's handle: the whole island, all its tabs, moved like a window (§12).
         <span
@@ -1592,6 +1924,7 @@ function IslandHeader({
         {newTabButton}
         </div>
       )}
+      <div data-island-controls="" className={cn('flex shrink-0 items-center gap-1 empty:hidden', revealClasses(reveal !== null, revealed || menuOpen))}>
       {detach && (
         <button
           type="button"
@@ -1663,14 +1996,16 @@ function IslandHeader({
         <button
           type="button"
           data-island-close=""
-          aria-label={t('islands.popup.close')}
-          title={t('islands.popup.close')}
+          // Closed, a column is not gone: its page has it back.
+          aria-label={t(leaf.tabs.every((tab) => columnOf(tab) !== null) ? 'islands.pageColumn.home' : 'islands.popup.close')}
+          title={t(leaf.tabs.every((tab) => columnOf(tab) !== null) ? 'islands.pageColumn.home' : 'islands.popup.close')}
           onClick={onCloseIsland}
           className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
         >
           <X className="size-3.5" />
         </button>
       )}
+      </div>
     </div>
   );
 }
@@ -1682,10 +2017,12 @@ function IslandHeader({
  */
 function MinimizedPopups({
   tree,
+  settingsOpen,
   titleOf,
   onRestore,
 }: {
   tree: IslandTree;
+  settingsOpen: boolean;
   titleOf: (tab: IslandTab) => string;
   onRestore: (leafId: string) => void;
 }): ReactElement {
@@ -1695,7 +2032,9 @@ function MinimizedPopups({
       role="group"
       aria-label={t('islands.popup.minimized')}
       data-island-minimized-group=""
-      className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2"
+      {...BESIDE_SETTINGS}
+      // Over Settings while it is open: a popup folded there must come back.
+      className={cn('fixed bottom-4 right-4', settingsOpen ? 'z-[51]' : 'z-40', 'flex flex-col items-end gap-2')}
     >
       {folded.map(({ leaf }) => {
         const active = leaf.tabs.find((tab) => tab.id === leaf.active) ?? leaf.tabs[0]!;
@@ -1739,6 +2078,7 @@ const FLOAT_RESIZE_HANDLES: { key: string; edges: FloatEdges; className: string 
  * pointer's pixels into the fractions the model stores.
  */
 function FloatResizeFrame({
+  islandId,
   rect,
   at,
   zIndex,
@@ -1746,6 +2086,7 @@ function FloatResizeFrame({
   box,
   onResize,
 }: {
+  islandId: string;
   /** The popup's place in the model (fractions). */
   rect: Rect;
   /** The same, on screen (pixels of the workspace). */
@@ -1770,11 +2111,13 @@ function FloatResizeFrame({
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
   return (
-    <div data-island-float-resize="" className="pointer-events-none absolute" style={{ ...rectStyle(at), zIndex, ...shift }}>
+    <div data-island-float-resize="" {...BESIDE_SETTINGS} className="pointer-events-none absolute" style={{ ...rectStyle(at), zIndex, ...shift }}>
       {FLOAT_RESIZE_HANDLES.map(({ key, edges, className }) => (
         <div
           key={key}
           data-island-float-resize-handle={key}
+          // The top ones lie over the header: on them, the pointer has not left it.
+          {...revealZone(edges.n ? islandId : undefined)}
           aria-hidden
           title={t('islands.resize')}
           className={cn('pointer-events-auto absolute touch-none', className)}
@@ -1806,6 +2149,9 @@ function TabGlyph({ tab, types, routeAgent }: { tab: IslandTab; types: ReadonlyM
   // The page's island is told by what it cannot do (no close, no fold), not by a picto;
   // only an agent's chat page wears that agent's avatar.
   if (tab.content.type === HOST_ROUTE) return routeAgent ? <ChatTabIcon params={{ agent: routeAgent }} className={cls} /> : null;
+  // A widget is told by its title: one drawing shared by every card says nothing,
+  // and reads as a second handle beside the grip.
+  if (tab.content.type === WIDGET_CARD_TYPE) return null;
   const options = types.get(tab.content.type)?.options;
   if (options?.tabIcon) {
     const Icon = options.tabIcon;
@@ -1842,6 +2188,8 @@ function CloseTabButton({ title, onClick, tabIndex }: { title: string; onClick: 
  * painted to split or to float over. Below 768 px nothing is draggable (§10).
  */
 function StackPicker({
+  sheet,
+  reveal,
   tabs,
   shown,
   titleOf,
@@ -1856,6 +2204,10 @@ function StackPicker({
   glassOf,
   onGlassScope,
 }: {
+  /** In the sheet of a phone's top bar: one tab per line. */
+  sheet: boolean;
+  /** The buttons of the tabs hide at rest; `null`: they always show. */
+  reveal: IslandReveal | null;
   tabs: readonly IslandTab[];
   shown: TabId;
   titleOf: (tab: IslandTab) => string;
@@ -1889,12 +2241,16 @@ function StackPicker({
   const later = menuTab ? step(menuTab, 1) : undefined;
   const glassOn = useGlassScope() !== null;
   const menuIsland = menuTab ? islandOf(menuTab.id) : undefined;
+  const revealed = useIslandRevealed(reveal, STACK_REVEAL);
+  const controls = revealClasses(reveal !== null, revealed || menuTab !== null);
   return (
     <div
+      {...revealZone(STACK_REVEAL)}
       role="tablist"
       aria-label={t('islands.tabs')}
-      className="flex shrink-0 items-center gap-1 overflow-x-auto px-2"
-      style={{ height: PICKER_PX }}
+      aria-orientation={sheet ? 'vertical' : undefined}
+      className={sheet ? 'flex flex-col gap-1' : 'flex shrink-0 items-center gap-1 overflow-x-auto px-2'}
+      style={sheet ? undefined : { height: PICKER_PX }}
       onKeyDown={(e) => tabBarKeyDown(e, tabs, onKeyActivate, onKeyClose, setMenuTabId)}
     >
       {tabs.map((tab) => {
@@ -1928,7 +2284,9 @@ function StackPicker({
             }}
             onContextMenu={(e) => { e.preventDefault(); setMenuTabId(tab.id); }}
             className={cn(
-              'flex shrink-0 items-center gap-1 rounded-full pl-3 pr-1 text-xs',
+              'group/head flex shrink-0 items-center gap-1 pl-3 pr-1',
+              // A finger picks and closes these: the height of a line of a menu.
+              sheet ? 'min-h-11 rounded-lg text-sm [&_svg]:size-4' : 'rounded-full text-xs',
               selected ? 'bg-card text-foreground shadow-sm' : 'bg-muted/60 text-muted-foreground',
               // Where the dragged tab lands: before this one.
               over === tab.id && accepts(tab.id) && 'ring-2 ring-primary',
@@ -1940,10 +2298,11 @@ function StackPicker({
               aria-selected={selected}
               tabIndex={selected ? 0 : -1}
               onClick={() => onActivate(tab.id)}
-              className="max-w-40 truncate rounded-full py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn('truncate py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring', sheet ? 'min-h-11 min-w-0 flex-1 rounded-lg text-left' : 'max-w-40 rounded-full')}
             >
               {titleOf(tab)}
             </button>
+            <span className={cn('flex shrink-0 items-center gap-1 empty:hidden', controls)}>
             {detach && (
               <button
                 type="button"
@@ -1970,6 +2329,7 @@ function StackPicker({
               </button>
             )}
             {tab.content.type !== HOST_ROUTE && <CloseTabButton title={titleOf(tab)} onClick={() => onClose(tab.id)} tabIndex={-1} />}
+            </span>
           </div>
         );
       })}
@@ -2010,116 +2370,12 @@ function StackPicker({
   );
 }
 
-/** Keyboard steps of a gutter, as fractions of the split (§11). */
-const KEY_STEP = 0.02;
-const KEY_STEP_LARGE = 0.1;
-
-/**
- * The gap between two siblings, and the handle that moves their boundary.
- * Nothing at rest, a primary line
- * and a centred grip under the pointer or while dragging — never a permanent
- * line (rule 16).
- */
-function IslandGutter({
-  gutter,
-  split,
-  gap,
-  minOf,
-  apply,
-}: {
-  gutter: GutterRect;
-  split: IslandSplit;
-  gap: number;
-  minOf: (leaf: IslandLeaf) => MinSize;
-  apply: (op: (tree: IslandTree) => IslandResult, persist?: boolean, force?: boolean) => IslandResult;
-}): ReactElement {
-  const row = gutter.dir === 'row';
-  // The split's shares at pointer-down: every move resizes from them, so deltas
-  // do not accumulate rounding, and the release replays from them too.
-  const drag = useRef<{ start: number; ratios: readonly number[]; free: number; mins: number[]; delta: number | null } | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const mins = () => minFractions(split, gutter.size, gap, minOf);
-  const free = Math.max(1, gutter.size - gap * (split.children.length - 1));
-
-  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    drag.current = { start: row ? e.clientX : e.clientY, ratios: split.ratios, free, mins: mins(), delta: null };
-    setDragging(true);
-  };
-  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    if (!d) return;
-    const delta = ((row ? e.clientX : e.clientY) - d.start) / d.free;
-    const { ratios, mins: m } = d;
-    if (!apply((tree) => resizeAt(setSplitRatios(tree, split.id, ratios), split.id, gutter.index, delta, m), false).refused) d.delta = delta;
-  };
-  const end = () => {
-    const d = drag.current;
-    drag.current = null;
-    setDragging(false);
-    // One write per gesture, at release.
-    if (d && d.delta !== null) {
-      const { ratios, mins: m, delta } = d;
-      apply((tree) => resizeAt(setSplitRatios(tree, split.id, ratios), split.id, gutter.index, delta, m), true, true);
-    }
-  };
-  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const step = e.shiftKey ? KEY_STEP_LARGE : KEY_STEP;
-    const back = row ? 'ArrowLeft' : 'ArrowUp';
-    const forth = row ? 'ArrowRight' : 'ArrowDown';
-    let delta: number | null = null;
-    if (e.key === back) delta = -step;
-    else if (e.key === forth) delta = step;
-    else if (e.key === 'Home') delta = -1;
-    else if (e.key === 'End') delta = 1;
-    if (delta === null) return;
-    e.preventDefault();
-    const m = mins();
-    apply((tree) => resizeAt(tree, split.id, gutter.index, delta, m));
-  };
-  const percent = Math.round((split.ratios[gutter.index] ?? 0) * 100);
-  return (
-    <div
-      role="separator"
-      aria-orientation={row ? 'vertical' : 'horizontal'}
-      aria-label={t('islands.resize')}
-      aria-valuenow={percent}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      tabIndex={0}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={end}
-      onPointerCancel={end}
-      onDoubleClick={() => apply((tree) => equalizeAt(tree, split.id, gutter.index))}
-      onKeyDown={onKeyDown}
-      className={cn('group absolute z-10 touch-none outline-none', row ? 'cursor-col-resize' : 'cursor-row-resize')}
-      style={rectStyle(gutter.rect)}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          'absolute rounded-full bg-primary/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
-          row ? 'inset-y-0 left-1/2 w-0.5 -translate-x-1/2' : 'inset-x-0 top-1/2 h-0.5 -translate-y-1/2',
-          dragging && 'opacity-100',
-        )}
-      />
-      <span
-        aria-hidden
-        className={cn(
-          'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
-          row ? 'h-10 w-1.5' : 'h-1.5 w-10',
-          dragging && 'opacity-100',
-        )}
-      />
-    </div>
-  );
-}
-
 /** Lives with the preset rule (`lib/island-presets.ts`), which a lib must reach without this component. */
 export { ISLANDS_SUFFIX };
+
+/** The docked islands and their sizes, as text. Rounded: each read normalises the shares, which moves their last digits. */
+const shapeOf = (tree: IslandTree): string =>
+  JSON.stringify(tree.root, (_key, value: unknown) => (typeof value === 'number' ? Math.round(value * 1e6) : value));
 
 /**
  * The workspace of the view on screen, stored per account, view and project
@@ -2127,7 +2383,10 @@ export { ISLANDS_SUFFIX };
  * to it hands `null` to `useStoredLayout`, which erases the row (a `DELETE`) —
  * the daemon refuses to store `null` itself.
  */
-export function IslandWorkspace(props: Omit<IslandWorkspaceViewProps, 'tree' | 'onTree' | 'announce' | 'routeTitle' | 'viewKey'>): ReactElement {
+export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspaceViewProps, 'tree' | 'onTree' | 'announce' | 'routeTitle' | 'viewKey' | 'board'> & {
+  /** The view's page is a board: its cards are islands of this workspace. */
+  board?: IslandBoard | null;
+}): ReactElement {
   const { key, owner, previousKey, previousOwner } = useWorkspaceLayout();
   const pathname = usePathname();
   // What an agent's `islands_get` lists, and its `islands_propose` is checked against.
@@ -2153,8 +2412,17 @@ export function IslandWorkspace(props: Omit<IslandWorkspaceViewProps, 'tree' | '
   const ambient = useMemo(() => readAmbient(pinnedRaw), [pinnedRaw]);
   // Memoised on the stored value: a fresh default tree on every render would
   // be a fresh one for every gesture to start from.
-  const view = useMemo(() => readIslandTree(raw), [raw]);
-  const tree = useMemo(() => mergeAmbient(view, ambient), [view, ambient]);
+  const isBoard = board !== null;
+  const view = useMemo(() => readIslandTree(raw, { board: isBoard }), [raw, isBoard]);
+  const tree = useMemo(() => {
+    const merged = mergeAmbient(view, ambient);
+    return board ? board.read(merged) : merged;
+  }, [view, ambient, board]);
+  const boardRef = useRef(board);
+  boardRef.current = board;
+  // The last tree the user's gestures left, told apart from the next one for the cards it lost.
+  const lastTree = useRef(tree);
+  lastTree.current = tree;
   const ambientRef = useRef(ambient);
   ambientRef.current = ambient;
   const viewRef = useRef(view);
@@ -2170,7 +2438,9 @@ export function IslandWorkspace(props: Omit<IslandWorkspaceViewProps, 'tree' | '
    * with the other one as this window holds it now. A gesture that no longer
    * applies there leaves the row as it is.
    */
-  const onTree = useCallback((next: IslandTree, persist: boolean, replay: (tree: IslandTree) => IslandTree | null) => {
+  const write = useCallback((next: IslandTree, persist: boolean, replay: (tree: IslandTree) => IslandTree | null) => {
+    const onBoard = boardRef.current !== null;
+    const read = (merged: IslandTree) => boardRef.current?.read(merged) ?? merged;
     const split = splitAmbient(next);
     // A lone page whose island chose its glass keeps its row: nothing is
     // painted around it, but the choice outlives the other islands.
@@ -2179,18 +2449,54 @@ export function IslandWorkspace(props: Omit<IslandWorkspaceViewProps, 'tree' | '
     let firstView = true;
     void update((stored) => {
       if (firstView) { firstView = false; return viewRow(split.view); }
-      const tree = replay(mergeAmbient(stored === null && defaultView.current ? defaultView.current : readIslandTree(stored), ambientRef.current));
+      const tree = replay(read(mergeAmbient(stored === null && defaultView.current ? defaultView.current : readIslandTree(stored, { board: onBoard }), ambientRef.current)));
       return tree ? viewRow(splitAmbient(tree).view) : stored;
     }, persist);
     if (JSON.stringify(split.ambient) !== JSON.stringify(ambientRef.current)) {
       let firstPinned = true;
       void pinnedUpdate((stored) => {
         if (firstPinned) { firstPinned = false; return ambientRow(split.ambient); }
-        const tree = replay(mergeAmbient(viewRef.current, readAmbient(stored)));
+        const tree = replay(read(mergeAmbient(viewRef.current, readAmbient(stored))));
         return tree ? ambientRow(splitAmbient(tree).ambient) : stored;
       }, persist);
     }
   }, [update, pinnedUpdate]);
+  /**
+   * A gesture on a board also says which cards it shows: the ones it closed
+   * leave the placements, the ones it brought in join them. A popup kept
+   * everywhere belongs to the account, not to this board.
+   */
+  const onTree = useCallback((next: IslandTree, persist: boolean, replay: (tree: IslandTree) => IslandTree | null) => {
+    write(next, persist, replay);
+    const onBoard = boardRef.current;
+    if (!onBoard?.ready || !persist) return;
+    const before = lastTree.current;
+    lastTree.current = next;
+    const closed = closedCards(before, next);
+    if (closed.length > 0) {
+      // Undone: back where they were, unless the grid was rearranged since.
+      const left = shapeOf(next);
+      onBoard.removed(closed, () => {
+        if (shapeOf(lastTree.current) !== left) return;
+        write(before, true, (tree) => (shapeOf(tree) === left ? before : tree));
+      });
+    }
+    onBoard.shown(boardWidgets(splitAmbient(next).view));
+  }, [write]);
+
+  // An arrangement of the grid recalled here comes without the board's flag:
+  // its cards are placed once and the row says so, or a card taken out later
+  // by other means would stay in it. A row saved while the cockpit was a page
+  // of columns is not one: it is shown as a grid and left as it is until a
+  // gesture, so that going back to the older version finds it untouched.
+  const adopted = useRef('');
+  const adopting = raw !== null && ready && board?.ready === true && view.pageless !== true && holdsGrid(view)
+    ? `${key}:${JSON.stringify(raw)}` : '';
+  useEffect(() => {
+    if (!adopting || adopted.current === adopting) return;
+    adopted.current = adopting;
+    onTree(lastTree.current, true, (tree) => tree);
+  }, [adopting, onTree]);
   const search = useSearchParams();
   const navLabel = pathname ? navLabelOf(pathname) : null;
   // `/chat?agent=…` is that agent's chat: its tab says who, not "Page". In a
@@ -2207,7 +2513,8 @@ export function IslandWorkspace(props: Omit<IslandWorkspaceViewProps, 'tree' | '
       {...props}
       tree={tree}
       onTree={onTree}
-      announce={ready}
+      announce={ready && (board === null || board.ready)}
+      board={board}
       routeTitle={routeTitle}
       routeAgent={routeAgent}
       viewKey={key}

@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext } from 'react';
+import { accessOfPanel, computerAccess, type ComputerAccessProps } from '@/lib/computer-access';
 
 /** The attribute that says which package a node is painted by. */
 export const PACKAGE_SCOPE = 'data-timon-plugin';
@@ -25,9 +26,11 @@ export const PackageScopeContext = createContext<string | null>(null);
 /**
  * For what a component of `@timon/ui` paints in the body: a dialog, a menu, a
  * popover. It leaves the package's own node in the page, not in React: spread
- * on the panel, this keeps the package's styles on it.
+ * on the panel, this keeps the package's styles on it. It also says what an
+ * agent driving the screen may see of it (`computer-access.ts`): such a panel
+ * has left the region it was opened from, whose own declaration no longer covers it.
  */
-export function usePackageScope(): Record<`data-timon-${string}`, string> {
+export function usePackageScope(): Record<`data-timon-${string}`, string> & ComputerAccessProps {
   const id = useContext(PackageScopeContext);
-  return id ? packageScopeProps(id) : {};
+  return { ...(id ? packageScopeProps(id) : {}), ...computerAccess(accessOfPanel(id)) };
 }

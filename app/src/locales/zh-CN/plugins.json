@@ -146,10 +146,6 @@
         "label": "Discord",
         "description": "使用你自己的机器人或 Timon 应用，在 Discord 私信、频道和子区中与智能体对话。"
       },
-      "video-factory": {
-        "label": "视频工厂",
-        "description": "根据静态图片和提示词生成视频。"
-      },
       "orchestrator-self": {
         "label": "守护进程",
         "description": "在界面中重启和重新构建协调器。需要 systemd。"

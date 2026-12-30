@@ -137,88 +137,50 @@ test('the journal path is built for a named agent only, with a bounded limit and
   assert.equal(uiComputerPath('POST', 'journal'), null);
 });
 
-test('list_windows goes through the UI proxy, focus_window never does, and the answer is read defensively', async () => {
-  const { uiComputerPath, parseComputerWindows, fetchComputerWindows } = await import('./computer-use');
-  assert.equal(uiComputerPath('POST', 'list_windows'), '/api/computer/list_windows');
-  assert.equal(uiComputerPath('GET', 'list_windows'), null);
-  assert.equal(uiComputerPath('POST', 'focus_window'), null);
-  assert.equal(uiComputerPath('POST', 'open_app'), null, 'opening an application is the agent\'s, never a browser request\'s');
-  assert.deepEqual(parseComputerWindows({ ok: true, result: [{ id: '1', title: 't', app: 'Notepad', focused: true }, { id: 2 }, null, { id: '3', app: ' ' }] }),
-    [{ id: '1', title: 't', app: 'Notepad', focused: true }]);
-  assert.deepEqual(parseComputerWindows('nope'), []);
-  const real = globalThis.fetch;
-  try {
-    globalThis.fetch = (async () => new Response(JSON.stringify({ ok: true, result: [{ id: '1', title: '', app: 'Mail' }] }))) as typeof fetch;
-    assert.deepEqual(await fetchComputerWindows(), [{ id: '1', title: '', app: 'Mail', focused: false }]);
-    globalThis.fetch = (async () => new Response('{}', { status: 503 })) as typeof fetch;
-    assert.equal(await fetchComputerWindows(), null);
-  } finally { globalThis.fetch = real; }
+test('the window commands never go through the UI proxy: they are the agent\'s', async () => {
+  const { uiComputerPath } = await import('./computer-use');
+  for (const command of ['list_windows', 'focus_window', 'open_app', 'a11y_tree']) assert.equal(uiComputerPath('POST', command), null, command);
 });
 
-test('the allowed applications are normalised: bare names take the default mode, objects keep theirs, blanks and repeats go', async () => {
-  const { normalizeAllowedApps, modeForVerdict, parseProbeVerdict } = await import('./computer-use');
+test('the level is read defensively: anything but the three known ones is off', async () => {
+  const { computerUseLevel } = await import('./computer-use');
+  assert.deepEqual(['off', 'read', 'write'].map(computerUseLevel), ['off', 'read', 'write']);
+  for (const value of [true, false, undefined, null, 'Write', 'full', 1]) assert.equal(computerUseLevel(value), 'off', String(value));
+});
+
+test('the allowed applications of a shared computer are normalised: bare names take the default mode, objects keep theirs, blanks and repeats go', async () => {
+  const { normalizeAllowedApps, computerAppMode } = await import('./computer-use');
   assert.deepEqual(normalizeAllowedApps(['Notes', { app: 'Discord', mode: 'foreground' }, 'notes', ' ', 3, { app: 'Mail' }], 'background'), [
     { app: 'Notes', mode: 'background' }, { app: 'Discord', mode: 'foreground' }, { app: 'Mail', mode: 'background' },
   ]);
   assert.deepEqual(normalizeAllowedApps(undefined), []);
-  assert.equal(modeForVerdict('rich'), 'background');
-  assert.equal(modeForVerdict('poor'), 'foreground');
-  assert.equal(modeForVerdict('empty'), 'foreground');
-  assert.equal(parseProbeVerdict({ result: { nodes: 4, actionable: 3, verdict: 'rich' } }), 'rich');
-  assert.equal(parseProbeVerdict({ result: { verdict: 'amazing' } }), null);
-  assert.equal(parseProbeVerdict(null), null);
-});
-
-test('the free pointer: a third mode kept as stored, and pre-filled only for an application known to take it', async () => {
-  const { normalizeAllowedApps, modeForVerdict, parseAppProbe, computerAppMode } = await import('./computer-use');
   assert.deepEqual(normalizeAllowedApps([{ app: 'TextEdit', mode: 'virtual' }, 'Notes'], 'virtual'), [{ app: 'TextEdit', mode: 'virtual' }, { app: 'Notes', mode: 'virtual' }]);
   assert.equal(computerAppMode('virtual'), 'virtual');
   assert.equal(computerAppMode('sideways'), 'foreground');
-  // A rich tree still goes to the background; otherwise the free pointer only when the desktop knows it works.
-  assert.equal(modeForVerdict({ verdict: 'rich', virtualInput: 'works' }), 'background');
-  assert.equal(modeForVerdict({ verdict: 'poor', virtualInput: 'works' }), 'virtual');
-  assert.equal(modeForVerdict({ verdict: 'empty', virtualInput: 'refuses' }), 'foreground');
-  assert.equal(modeForVerdict({ verdict: 'poor' }), 'foreground');
-  assert.deepEqual(parseAppProbe({ result: { verdict: 'poor', virtualInput: 'works' } }), { verdict: 'poor', virtualInput: 'works' });
-  assert.deepEqual(parseAppProbe({ result: { verdict: 'poor', virtualInput: 'maybe' } }), { verdict: 'poor' });
-  assert.equal(parseAppProbe({ result: { virtualInput: 'works' } }), null);
 });
 
-test('the probe of an open window goes through the UI proxy with its window id only; the agent commands stay out', async () => {
-  const { uiComputerUpstream, uiComputerBody } = await import('./computer-use');
-  assert.deepEqual(uiComputerUpstream('POST', 'a11y_probe_app'), { method: 'POST', path: '/api/computer/a11y_probe_app' });
-  assert.equal(uiComputerUpstream('GET', 'a11y_probe_app'), null);
-  assert.equal(uiComputerUpstream('POST', 'a11y_tree'), null);
-  assert.deepEqual(uiComputerBody('a11y_probe_app', { windowId: '12:3', actor: 'agent' }), { windowId: '12:3' });
-  assert.equal(uiComputerBody('a11y_probe_app', { windowId: '../x' }), null);
-  assert.equal(uiComputerBody('a11y_probe_app', null), null);
-  assert.deepEqual(uiComputerBody('list_windows', { windowId: '1' }), {}, 'no other command forwards a body');
-});
-
-test('the default exclusions are the daemon\'s, name for name', async () => {
+test('the default exclusions of a shared computer are the daemon\'s, name for name', async () => {
   const { readFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   const { fileURLToPath } = await import('node:url');
   const { DEFAULT_EXCLUDED_APPS } = await import('./computer-use');
-  const source = readFileSync(join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', 'orchestrator', 'src', 'agent-config.ts'), 'utf8');
-  const start = source.indexOf('DEFAULT_COMPUTER_USE_EXCLUDED_APPS: readonly string[] = Object.freeze([');
-  assert.ok(start > 0, 'the daemon list is where this test reads it');
-  const block = source.slice(start, source.indexOf(']);', start));
-  const daemon = [...block.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const listed = (name: string, ...path: string[]): (string | undefined)[] => {
+    const source = readFileSync(join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', 'orchestrator', 'src', ...path), 'utf8');
+    const start = source.indexOf(`${name}: readonly string[] = Object.freeze([`);
+    assert.ok(start > 0, `${name} is where this test reads it`);
+    return [...source.slice(start, source.indexOf(']);', start)).matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  };
+  // The shared list spreads the secret applications first.
+  const daemon = [...listed('COMPUTER_SECRET_APPS', 'computer-use', 'level.ts'), ...listed('DEFAULT_SHARED_EXCLUDED_APPS', 'machines', 'computer-host.ts')];
   assert.deepEqual([...DEFAULT_EXCLUDED_APPS], daemon);
   assert.ok(daemon.includes('KeePassXC') && daemon.includes('Timon') && daemon.includes('gnome-terminal'));
 });
 
-test('excluded applications: the defaults when absent, null on save while unchanged, the names once edited', async () => {
-  const { DEFAULT_EXCLUDED_APPS, excludedAppsToSave, isDefaultExcludedApps, normalizeExcludedApps } = await import('./computer-use');
+test('excluded applications: the defaults when absent, the names once edited', async () => {
+  const { DEFAULT_EXCLUDED_APPS, normalizeExcludedApps } = await import('./computer-use');
   assert.deepEqual(normalizeExcludedApps(undefined), [...DEFAULT_EXCLUDED_APPS]);
   assert.deepEqual(normalizeExcludedApps([' Slack ', 'slack', '', 3, 'Terminal']), ['Slack', 'Terminal']);
   assert.deepEqual(normalizeExcludedApps([]), [], 'an empty list a person chose stays empty');
-  assert.equal(isDefaultExcludedApps([...DEFAULT_EXCLUDED_APPS].reverse().map((app) => app.toUpperCase())), true, 'order and case apart');
-  assert.equal(excludedAppsToSave([...DEFAULT_EXCLUDED_APPS]), null);
-  assert.deepEqual(excludedAppsToSave(['Slack']), ['Slack']);
-  assert.deepEqual(excludedAppsToSave([]), []);
-  assert.notEqual(excludedAppsToSave(DEFAULT_EXCLUDED_APPS.slice(1)), null, 'one entry removed is an edit');
 });
 
 test('the UI proxy forwards only a fixed kind for reset_permission', async () => {

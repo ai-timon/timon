@@ -522,10 +522,6 @@
         "label": "Discord",
         "description": "自分のボットまたは Timon アプリを使って、Discord のダイレクトメッセージ、チャンネル、スレッドでエージェントと話せます。"
       },
-      "video-factory": {
-        "label": "動画ファクトリー",
-        "description": "静止画とプロンプトから動画をレンダリングします。"
-      },
       "orchestrator-self": {
         "label": "デーモン",
         "description": "UI からオーケストレーターを再起動・再ビルドします。systemd が必要です。"

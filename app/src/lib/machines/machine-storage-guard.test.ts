@@ -22,6 +22,7 @@ const DEVICE_STATE: Record<string, string> = {
   'lib/machines/machine-storage.ts': 'the scoping itself',
   'lib/push-to-talk.ts': 'a key binding of this keyboard',
   'lib/stt-mic-exclusif.ts': 'the microphone of this device',
+  'lib/phone-hand.ts': 'the hand that holds this phone',
   'components/voice-dictation-settings.tsx': 'dictation of this device',
   'components/theme-provider.tsx': 'drops the pre-paint theme cache of this browser',
   'lib/agent-editor-diagnostic.ts': 'a local debug switch',

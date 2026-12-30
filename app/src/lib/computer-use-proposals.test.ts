@@ -1,59 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appsAfter, enabledAfter, machineAfter, openAppName, parseComputerUseProposal } from './computer-use-proposals';
+import { levelAfter, parseComputerUseProposal } from './computer-use-proposals';
 
-const payload = {
-  agent: 'support.tim', addApps: [{ app: 'discord', mode: 'foreground' }, { app: 'notepad', mode: 'background' }], removeApps: ['SLACK'], enable: true,
-  before: { enabled: false, apps: [{ app: 'Notepad', mode: 'foreground' }, { app: 'Slack', mode: 'foreground' }], defaultMode: 'foreground' }, expiresAt: 5,
-};
+const payload = { agent: 'support.tim', level: 'write', before: { level: 'read', machine: { id: null, name: null } }, expiresAt: 5 };
 
 test('a stored proposal is read, and anything else is not', () => {
-  assert.equal(parseComputerUseProposal(payload)?.agent, 'support.tim');
+  assert.deepEqual(parseComputerUseProposal(payload), payload);
   assert.equal(parseComputerUseProposal({ ...payload, before: null }), null);
-  assert.equal(parseComputerUseProposal({ ...payload, addApps: [1] }), null);
+  assert.equal(parseComputerUseProposal({ ...payload, before: { level: true } }), null);
+  assert.equal(parseComputerUseProposal({ ...payload, level: 'admin' }), null, 'an unknown level is never drawn as another one');
   assert.equal(parseComputerUseProposal('x'), null);
 });
 
-test('a card drawn before the modes existed reads as the foreground; modes are read from newer ones', () => {
-  const old = parseComputerUseProposal({ agent: 'a', addApps: ['Discord'], removeApps: [], before: { enabled: true, apps: ['Notepad'] }, expiresAt: 1 })!;
-  assert.deepEqual(old.addApps, [{ app: 'Discord', mode: 'foreground' }]);
-  assert.deepEqual(old.before.apps, [{ app: 'Notepad', mode: 'foreground' }]);
-  const modes = parseComputerUseProposal(payload)!;
-  assert.deepEqual(modes.addApps.map((a) => a.mode), ['foreground', 'background']);
-  assert.equal(parseComputerUseProposal({ ...payload, addApps: [{ app: 3 }] }), null);
+test('a card that asked for applications one by one no longer reads as a proposal', () => {
+  assert.equal(parseComputerUseProposal({
+    agent: 'support.tim', addApps: [{ app: 'Discord', mode: 'foreground' }], removeApps: [], enable: true,
+    before: { enabled: true, apps: [], defaultMode: 'foreground' }, expiresAt: 5,
+  }), null);
 });
 
-test('the list after adds without a duplicate (case apart), removes by name, and the switch follows enable', () => {
-  const p = parseComputerUseProposal(payload)!;
-  assert.deepEqual(appsAfter(p), [{ app: 'Notepad', mode: 'background' }, { app: 'discord', mode: 'foreground' }], 'a listed application changes mode, the first spelling stays');
-  assert.equal(enabledAfter(p), true);
-  assert.equal(enabledAfter({ ...p, enable: undefined }), false);
-});
-
-test('an open window names an application as the system does, only when it is unambiguous and different', () => {
-  const windows = [{ app: 'Discord' }, { app: 'Discord' }, { app: 'Slack' }, { app: 'Notes' }, { app: 'Notepad' }];
-  assert.equal(openAppName('discord', windows), 'Discord');
-  assert.equal(openAppName('Discord', windows), null, 'already spelled that way');
-  assert.equal(openAppName('Note', windows), null, 'two applications match');
-  assert.equal(openAppName('Zoom', windows), null, 'not open: kept as written');
-  assert.equal(openAppName('slack.exe', windows), 'Slack');
-});
-
-test('a proposal that names a computer carries it before and after, and one that does not changes nothing', () => {
-  const withMachine = parseComputerUseProposal({ ...payload, machine: { id: 'dev-1', name: 'MacBook' }, before: { ...payload.before, machine: { id: null, name: null } } })!;
-  assert.deepEqual(withMachine.machine, { id: 'dev-1', name: 'MacBook' });
-  assert.deepEqual(withMachine.before.machine, { id: null, name: null });
-  assert.deepEqual(machineAfter(withMachine), { id: 'dev-1', name: 'MacBook' });
-  const without = parseComputerUseProposal(payload)!;
-  assert.equal(without.machine, undefined);
-  assert.equal(machineAfter(without), undefined);
-});
-
-test('a card Timon raised after a refusal carries the application found, and later the scope it was allowed with', () => {
-  const raised = parseComputerUseProposal({ ...payload, auto: { app: 'Discord', bundle: 'com.hnc.Discord', exe: null } })!;
-  assert.deepEqual(raised.auto, { app: 'Discord', bundle: 'com.hnc.Discord', exe: null });
-  assert.equal(raised.scope, undefined);
-  assert.equal(parseComputerUseProposal({ ...payload, auto: { app: 'Discord' }, scope: 'conversation' })!.scope, 'conversation');
-  assert.equal(parseComputerUseProposal({ ...payload, scope: 'forever' })!.scope, undefined);
-  assert.equal(parseComputerUseProposal({ ...payload, auto: { bundle: 'x' } })!.auto, undefined, 'no name, no offer');
+test('the level after is the one asked for, or the unchanged one when only the computer changes', () => {
+  assert.equal(levelAfter(parseComputerUseProposal(payload)!), 'write');
+  const machineOnly = parseComputerUseProposal({ agent: 'support.tim', machine: { id: 'dev-1', name: 'Mac' }, before: payload.before, expiresAt: 5 })!;
+  assert.equal(levelAfter(machineOnly), 'read');
+  assert.deepEqual(machineOnly.machine, { id: 'dev-1', name: 'Mac' });
+  assert.deepEqual(machineOnly.before.machine, { id: null, name: null });
 });

@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Column",
+      "home": "Put back beside the page",
+      "absent": "This column belongs to a page that is not open here. Close it, or open the page beside it."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "The widget {widget} is not available here."
@@ -24,6 +29,7 @@
     "closeTab": "Close {title}",
     "detach": "Open in a window",
     "resize": "Resize",
+    "resizeLine": "Drag to move the whole line",
     "unavailable": "Content unavailable — {plugin}",
     "refused": {
       "maxIslands": "8 islands at most",
@@ -45,7 +51,11 @@
       "root": "{title} opened along the edge of the workspace",
       "closed": "{title} closed",
       "float": "{title} opened as a popup",
-      "minimized": "{title} minimized"
+      "minimized": "{title} minimized",
+      "between": "{title} inserted between two islands",
+      "shown": "{title}, {position} of {count}",
+      "swap": "{title} swapped with {target}",
+      "slot": "{title} placed in the empty space"
     },
     "openIn": {
       "menu": "Open in a split",
@@ -71,13 +81,20 @@
       "top": "Stack above {target}",
       "bottom": "Stack below {target}",
       "center": "Add a tab to {target}",
+      "stack": "Stack with {target}",
+      "swap": "Swap with {target}",
+      "slot": "Place here",
       "root": {
-        "left": "New column on the left",
-        "right": "New column on the right",
-        "top": "New row at the top",
-        "bottom": "New row at the bottom"
+        "left": "Full-height column on the left",
+        "right": "Full-height column on the right",
+        "top": "Full-width row at the top",
+        "bottom": "Full-width row at the bottom"
       },
-      "float": "Open as a popup (Alt)"
+      "float": "Open as a popup (Alt)",
+      "between": {
+        "column": "Insert between the two, in this column",
+        "row": "Insert between the two, side by side"
+      }
     },
     "drag": {
       "island": "Drag to move this island"
@@ -120,6 +137,11 @@
     },
     "file": {
       "title": "File"
+    },
+    "slot": {
+      "label": "Empty space",
+      "close": "Close this empty space",
+      "closed": "Empty space closed"
     },
     "popup": {
       "open": "Open {title} as a popup",

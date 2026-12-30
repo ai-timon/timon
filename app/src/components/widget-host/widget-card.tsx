@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { GripHorizontal, GripVertical } from 'lucide-react';
+import { accessOfWidget, computerAccess } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { useMobile } from '@/hooks/use-mobile';
 import { t } from '@/lib/i18n';
@@ -22,6 +23,12 @@ function cursorSide(members: WidgetLayout[], dragging: string | null, targetId: 
   return insertionSide(members, dragging, targetId);
 }
 
+/**
+ * A finger that moves on a title on a phone slides the strip of tabs or turns
+ * the page: it lifts the card in Edit Layout only, where nothing else moves.
+ */
+const fingerSlides = (e: React.PointerEvent, mobile: boolean, editing: boolean): boolean => mobile && !editing && e.pointerType === 'touch';
+
 /** A tab is a drag source AND a drop target, at any time: a stack is reordered
  *  between its tabs, not in the card's body, which belongs to docking. */
 function WidgetTab({ entry, selected, onSelect, panelId, side, count, attention }: { entry: WidgetLayout; selected: boolean; onSelect: () => void; panelId: string; side: 'avant' | 'apres' | null; count: number | null; attention: string | null }) {
@@ -31,12 +38,13 @@ function WidgetTab({ entry, selected, onSelect, panelId, side, count, attention 
   const short = widget?.tabTitle && widget.tabTitle !== widget.title ? widget.tabTitle : null;
   const { listeners, setNodeRef, isDragging } = useDraggable({ id: entry.id });
   const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `tab:${entry.id}`, disabled: !host.editing || host.dragging === entry.id });
+  const mobile = useMobile();
   const cursor = isOver && side !== null && host.dragging !== entry.id ? side : null;
   // Only the pointer lifts a tab: dnd-kit's attributes and keyboard listener
   // would turn Enter and Space on a tab into a drag. A tab keeps its tab
   // semantics; the stack's grip carries the keyboard drag.
   return <button ref={(node) => { setNodeRef(node); setDropRef(node); }} type="button"
-    onPointerDown={listeners?.onPointerDown as React.PointerEventHandler<HTMLButtonElement> | undefined}
+    onPointerDown={(e) => { if (!fingerSlides(e, mobile, host.editing)) (listeners?.onPointerDown as React.PointerEventHandler<HTMLButtonElement> | undefined)?.(e); }}
     role="tab" id={`tab-${entry.id}`} aria-controls={panelId} aria-selected={selected}
     tabIndex={selected ? 0 : -1} onClick={onSelect}
     // The full name and what waits in it, for the tooltip and a screen reader;
@@ -95,9 +103,9 @@ const HEADERLESS_STRIP = 28;
 /** How long the pointer rests on a title before the drag hint shows. */
 export const DRAG_HINT_DELAY = 2000;
 
-/** The widget's own title bar: the header of the section it paints, if any. */
+/** The widget's own title bar: the header of the section it paints, if any. A package paints it in a scope of its own (`scopedToPackage`). */
 function headerOf(frame: HTMLElement): HTMLElement | null {
-  return frame.querySelector<HTMLElement>(':scope > .widget-content > section > header');
+  return frame.querySelector<HTMLElement>(':scope > .widget-content > section > header, :scope > .widget-content > [data-timon-plugin] > section > header');
 }
 
 /**
@@ -263,7 +271,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   const openMenu = (e: React.MouseEvent) => { e.preventDefault(); setMenuAt({ x: e.clientX, y: e.clientY }); };
   return <div ref={(node) => { setNodeRef(node); frame.current = node; }}
     onPointerDown={(e) => {
-      if (e.button !== 0 || !onTitle(e)) return;
+      if (e.button !== 0 || fingerSlides(e, mobile, host.editing) || !onTitle(e)) return;
       (listeners?.onPointerDown as React.PointerEventHandler<HTMLDivElement> | undefined)?.(e);
     }}
     onPointerMove={(e) => {
@@ -324,6 +332,8 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
       const front = member.id === entry.id;
       const painted = front ? widget : member.id !== entry.id && host.widget(member.id)?.liveCount ? host.widget(member.id) : undefined;
       return <div key={member.id} id={`panel-${member.id}`} role={tabbed ? 'tabpanel' : undefined} aria-labelledby={tabbed ? `tab-${member.id}` : undefined}
+        // What an agent driving the screen may do here is said per card, whatever the page around it allows.
+        {...computerAccess(accessOfWidget(member.id))}
         // `hidden` the class, not only the attribute: the attribute loses to `flex`.
         hidden={!front || undefined}
         className={front ? cn('widget-content flex', horizontal ? 'h-full items-center gap-0.5' : bare ? 'min-w-0 flex-col items-start' : 'min-h-0 min-w-0 flex-1 flex-col', tabbed && 'overflow-hidden', host.dragging && !bare && '[&_*]:!pointer-events-none pointer-events-none') : 'hidden'}>

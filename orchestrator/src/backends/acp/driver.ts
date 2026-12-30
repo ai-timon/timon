@@ -28,8 +28,9 @@ import {
   type AcpContentBlock, type AcpSessionMcpServer, type AcpPermissionOption, type AcpPermissionRequest,
   type AcpPermissionResponse, type AcpRecord,
 } from './transport.js';
+import { redactText } from '../../secrets/redact.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
-import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName } from './events.js';
+import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName, type AcpTurnOutcome } from './events.js';
 import { acpExtensionCards, type AcpExtensionHandler } from './extensions.js';
 
 /** JSON-RPC code ACP uses for "authenticate first". */
@@ -136,8 +137,21 @@ function clip(text: string): string {
   return one.length > MAX_ERROR_CHARS ? `${one.slice(0, MAX_ERROR_CHARS)}…` : one;
 }
 
+/**
+ * What the agent adds to its error (`data`, or its `details`). The ACP SDK answers any exception as
+ * "Internal error" and leaves the cause there: without it the chat only shows those two words.
+ */
+function errorDetails(err: AcpRpcError): string | null {
+  const details = str(err.data) ?? str(asRecord(err.data)?.details);
+  return details && !err.message.includes(details) ? redactText(details) : null;
+}
+
 function describe(err: unknown): string {
-  if (err instanceof AcpRpcError || err instanceof AcpTransportError) return clip(err.message);
+  if (err instanceof AcpRpcError) {
+    const details = errorDetails(err);
+    return clip(details ? `${err.message}: ${details}` : err.message);
+  }
+  if (err instanceof AcpTransportError) return clip(err.message);
   return 'the agent session failed unexpectedly';
 }
 
@@ -720,14 +734,14 @@ export class AcpSessionDriver implements SessionDriver {
         this.stuck = true;
         this.emit(this.mapper.finishTurn({
           stopReason: 'cancelled',
-          ...(turn.timedOut ? { error: this.timeoutMessage() } : {}),
+          ...this.idleOutcome(turn),
         }));
         return { stopReason: 'cancelled' };
       }
       this.emit(this.mapper.finishTurn({
         stopReason: won.stopReason,
         usage: won.usage,
-        ...(turn.timedOut ? { error: this.timeoutMessage() } : {}),
+        ...this.idleOutcome(turn),
       }));
       return { stopReason: won.stopReason };
     } catch (err) {
@@ -740,7 +754,9 @@ export class AcpSessionDriver implements SessionDriver {
         this.emit(this.mapper.finishTurn({ stopReason: 'cancelled' }));
         throw new Error(message);
       }
-      this.emit(this.mapper.finishTurn({ error: message }));
+      // An agent may answer the cancel of a silent turn with an error, or die of
+      // it: its own words stay, the silence is still what ended the turn.
+      this.emit(this.mapper.finishTurn({ ...this.idleOutcome(turn), error: message }));
       // The agent answered with an error but is still there: the turn failed,
       // the session did not. A dead one is the runner's to handle.
       if (this.transport.alive) return { stopReason: 'error' };
@@ -752,6 +768,15 @@ export class AcpSessionDriver implements SessionDriver {
 
   private timeoutMessage(): string {
     return 'the agent produced nothing for too long: the turn was stopped';
+  }
+
+  private idleLimit(): number {
+    return this.opts.turnIdleTimeoutMs ?? DEFAULT_TURN_IDLE_MS;
+  }
+
+  /** What a turn stopped for its silence adds to its outcome; nothing for any other. */
+  private idleOutcome(turn: Turn): Pick<AcpTurnOutcome, 'error' | 'idleTimeoutMs'> {
+    return turn.timedOut ? { error: this.timeoutMessage(), idleTimeoutMs: this.idleLimit() } : {};
   }
 
   private buildPrompt(text: string, images?: ImageAttachment[]): AcpContentBlock[] {
@@ -786,6 +811,9 @@ export class AcpSessionDriver implements SessionDriver {
   /** Asks the agent to stop, and gives up waiting if it does not. */
   private stop(turn: Turn): void {
     turn.cancelled = true;
+    // Left armed, it could fire during the grace period and pass a stop someone
+    // asked for off as a silent agent.
+    if (turn.idleTimer) { clearTimeout(turn.idleTimer); turn.idleTimer = null; }
     if (this.sessionId === null) return;
     this.transport.cancel(this.sessionId);
     if (!turn.graceTimer) {
@@ -806,7 +834,7 @@ export class AcpSessionDriver implements SessionDriver {
     const turn = this.turn;
     if (!turn) return;
     if (turn.idleTimer) { clearTimeout(turn.idleTimer); turn.idleTimer = null; }
-    const limit = this.opts.turnIdleTimeoutMs ?? DEFAULT_TURN_IDLE_MS;
+    const limit = this.idleLimit();
     if (limit <= 0 || this.pendingPermissions > 0 || turn.cancelled) return;
     turn.idleTimer = setTimeout(() => {
       turn.timedOut = true;

@@ -116,7 +116,8 @@ test('a recorded exchange: one request, its answer said by the daemon and never 
     ['voice', 'D\'accord, je regarde…', true],
     ['voice', 'Il y a deux fichiers.', true],
   ]);
-  assert.equal(info.mock.callCount(), 0);
+  // The report of how the first replies were played is the only line logged.
+  assert.deepEqual(info.mock.calls.map((call) => String(call.arguments[0])).filter((line) => !line.startsWith('[voice] playback: ')), []);
   assert.deepEqual(voice.sent.filter((one) => one.method === 'DELETE').map((one) => one.url).sort(), ['/api/ui/call/call-1', `${ROUTES}calls/call-1`]);
   // The daemon holds the session: nothing of this goes on the data channel.
   assert.deepEqual(FakeLink.last!.sent, []);

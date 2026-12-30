@@ -18,9 +18,13 @@
 import type { ReactElement, ReactNode } from 'react';
 import { IslandWorkspace } from './island-workspace';
 
-/** `flex-1` in a page column (`/events`), `h-full` in a plain block (`/agents`). */
+/**
+ * `flex-1` in a page column (`/events`), `h-full` in a plain block (`/agents`).
+ * A phone has no rail on the left, so no gutter on the right either: a chat's
+ * composer would stand off centre.
+ */
 export const PAGE_ISLAND_SPLIT_CLASS =
-  'relative h-full min-h-0 min-w-0 flex-1 pb-[var(--timon-island-gap)] pl-[var(--timon-nav-w)] pr-[var(--timon-island-gap)] pt-[var(--timon-topbar-h)]';
+  'relative h-full min-h-0 min-w-0 flex-1 pb-[var(--timon-island-gap)] pl-[var(--timon-nav-w)] md:pr-[var(--timon-island-gap)] pt-[var(--timon-topbar-h)]';
 
 export function PageIslandHost({ children }: { children: ReactNode }): ReactElement {
   return <IslandWorkspace className="contents" splitClassName={PAGE_ISLAND_SPLIT_CLASS} route={children} />;

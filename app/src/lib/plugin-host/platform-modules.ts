@@ -9,6 +9,10 @@
  * Each source is an ES module that re-exports from the single React and the
  * single component tree the app owns — a plugin never bundles its own.
  */
+import { KIT_SHEETS } from '../../components/kit/sheets';
+
+const kitNames = [...Object.values(KIT_SHEETS).flat(), 'AgentTabList', 'IslandWorkspace'];
+
 /** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
 const SYSTEM_NAMES = [
   'AGENTS_CHANGED_EVENT', 'AGENTS_STRUCTURE_CHANGED_EVENT', 'ALL_FILTER', 'ATTENTION_TEXT', 'AccountLinkDialog', 'ActiveAgentAvatar',
@@ -23,7 +27,7 @@ const SYSTEM_NAMES = [
   'KANBAN_CARD_SLOT', 'KanbanCardProvider', 'LANDING_CHOICES', 'LANDING_FILTER_KEYS', 'LOCAL_MACHINE_ID', 'Link', 'LogoField',
   'MACHINE_NAME_MAX', 'MACHINE_URL_MAX', 'MENU_DIMMED', 'MENU_FOLLOWS', 'MainAgentWelcome', 'MarkMergedSection', 'MissionSpansTimeline',
   'ModelPickerPopover', 'NotificationIconBadge', 'NotificationKindBadge', 'PIPELINE_EDITOR_SLOT', 'PLUGIN_DRAWER_PREFIX',
-  'PRIVACY_DOCS_URL', 'PRODUCT_NAME', 'PROGRESS_CLASS', 'PROJECT_SETTINGS_SLOT', 'PUBLISH_DIALOG_SLOT', 'PULL_REQUEST_DIALOG_SLOT',
+  'PRIVACY_DOCS_URL', 'PRODUCT_NAME', 'PROGRESS_CLASS', 'PROJECT_SETTINGS_SLOT', 'PUBLISH_DIALOG_SLOT', 'PULL_REQUEST_DIALOG_SLOT', 'PhoneBarAgents',
   'PipelineEditorProvider', 'PluginBoundary', 'PluginPermissionDialog', 'PluginPermissionNotificationAction', 'PoleDialog',
   'ProductTaskForm', 'ProjectDisc', 'ProjectEditDialog', 'ProjectSignalReporters', 'ProjectSignalSlot', 'PublishDialogContext',
   'PullRequestDialogContext', 'REPOSITORY_KIND', 'RenameAgentDialog', 'RoleBadge', 'RunStatusBadge', 'STATE_VISUALS',
@@ -65,7 +69,7 @@ const SYSTEM_NAMES = [
   'useAccess', 'useActiveAgents', 'useAgentIdentities', 'useAgentLabels', 'useAgents', 'useAgentsContentClass', 'useAttachmentItems',
   'useBoardOn', 'useBuiltInBrowser', 'useCan', 'useCapabilities', 'useChatConversation', 'useChatMcp', 'useChatProject', 'useChatRail',
   'useChatSkills', 'useColorScheme', 'useEndedWelcome', 'useGit', 'useHoldNavExpanded', 'useInIsland', 'useIslandBus', 'useIslandGesture',
-  'useIslandUnderPopup', 'useMe', 'useNativeViewsCovered', 'useNavChrome', 'usePageAddress', 'usePathname', 'usePendingCommandRequests',
+  'useIslandUnderPopup', 'useMe', 'useMobile', 'useNativeViewsCovered', 'useNavChrome', 'usePageAddress', 'usePathname', 'usePendingCommandRequests',
   'useProjectMeta', 'useProjects', 'useProjectsActivity', 'useProviderAccess', 'useReportedProblems', 'useReportedProblemsOf',
   'useRouter', 'useSearchParams', 'useSeededIslands', 'useSettingsNavigation', 'useSlotEntries', 'useSlotEntry', 'useStackProject',
   'useStoredLayout', 'useViewSearchShortcut', 'useWorkspaceLayout', 'useZoneVisible', 'visibleUrgencyKeys', 'waitingOnCount',
@@ -91,7 +95,7 @@ export const PLATFORM_MODULE_SOURCES: Record<string, string> = {
     + 'DropdownMenuItem=u.DropdownMenuItem,DropdownMenuCheckboxItem=u.DropdownMenuCheckboxItem,'
     + 'DropdownMenuLabel=u.DropdownMenuLabel,DropdownMenuSeparator=u.DropdownMenuSeparator,'
     + 'Tooltip=u.Tooltip,TooltipTrigger=u.TooltipTrigger,TooltipContent=u.TooltipContent,TooltipProvider=u.TooltipProvider,'
-    + 'AnchoredPopover=u.AnchoredPopover,'
+    + 'AnchoredPopover=u.AnchoredPopover,PhoneBarItem=u.PhoneBarItem,'
     + 'Dialog=u.Dialog,DialogPortal=u.DialogPortal,DialogOverlay=u.DialogOverlay,DialogTrigger=u.DialogTrigger,DialogClose=u.DialogClose,DialogContent=u.DialogContent,DialogHeader=u.DialogHeader,DialogFooter=u.DialogFooter,DialogTitle=u.DialogTitle,DialogDescription=u.DialogDescription,Select=u.Select,SelectGroup=u.SelectGroup,SelectValue=u.SelectValue,SelectTrigger=u.SelectTrigger,SelectContent=u.SelectContent,SelectLabel=u.SelectLabel,SelectItem=u.SelectItem,SelectSeparator=u.SelectSeparator,SelectScrollUpButton=u.SelectScrollUpButton,SelectScrollDownButton=u.SelectScrollDownButton,HUD_SURFACE=u.HUD_SURFACE,'
     + 'cn=u.cn,t=u.t,getLocale=u.getLocale,createTranslator=u.createTranslator,useTodoItem=u.useTodoItem,useTodoDetail=u.useTodoDetail,useMissionItem=u.useMissionItem,useAgentMenuItem=u.useAgentMenuItem,useConnectionForm=u.useConnectionForm,'
     + 'useIslandContent=u.useIslandContent,startIslandDrag=u.startIslandDrag,openInIsland=u.openInIsland,'
@@ -116,7 +120,8 @@ export const PLATFORM_MODULE_SOURCES: Record<string, string> = {
     + 'useItemTile=u.useItemTile,useItemRow=u.useItemRow,useItemPage=u.useItemPage,'
     + 'useSkillRecipients=u.useSkillRecipients,useSkillHolders=u.useSkillHolders,'
     + 'useConnectorAccess=u.useConnectorAccess,'
-    + 'useMessagingConnections=u.useMessagingConnections;',
+    + 'useMessagingConnections=u.useMessagingConnections,'
+    + kitNames.map((name) => `Kit${name}=u.Kit${name}`).join(',') + ';',
   'api.js': 'export const api=globalThis.__TIMON_PLATFORM__.api;',
   'theme.js': 'export const theme=globalThis.__TIMON_PLATFORM__.theme;',
   'navigate.js': 'export const navigate=globalThis.__TIMON_PLATFORM__.navigate;',

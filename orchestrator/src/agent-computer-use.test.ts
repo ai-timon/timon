@@ -1,99 +1,107 @@
 /**
- * The Computer use switch survives a round trip through the agent editor.
+ * The computer-use level survives a round trip through the agent editor, and an agent saved
+ * before the levels existed reads as "read" at most.
  *
- * Found in a live test: the switch was saved but read back as off, because the
- * agent's details and the agent list left the field out; and switching it off
- * sent no key, which a save reads as "keep what is stored", so it stayed on.
+ * Found in a live test: the setting was saved but read back as off, because the
+ * agent's details and the agent list left the field out.
  */
 import './test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
 
-const { getAgent, upsertAgent, listAgents } = await import('./agent.js');
+const { getAgent, upsertAgent, listAgents, patchAgentConfig } = await import('./agent.js');
+const { agentConfig } = await import('./paths.js');
+const { isReadingCommand, storedComputerUse } = await import('./computer-use/level.js');
+type AgentConfig = import('./agent.js').AgentConfig;
 
-test('computer_use is read back after a save, and an explicit false turns it off', () => {
-  const name = 'cu-roundtrip';
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true } });
-  assert.equal(getAgent(name)?.computer_use, true, 'the details carry the stored switch');
-  assert.equal(listAgents().find((agent) => agent.name === name)?.computer_use, true, 'so does the list');
+const stored = (name: string): Record<string, unknown> => JSON.parse(readFileSync(agentConfig(name), 'utf8')) as Record<string, unknown>;
+const listed = (name: string) => listAgents().find((agent) => agent.name === name);
 
-  // A save that does not mention it keeps it, as for the other preserved keys.
+/** An agent as a version older than the levels left it on disk. */
+function formerAgent(name: string, fields: Record<string, unknown>): void {
   upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude' } });
-  assert.equal(getAgent(name)?.computer_use, true);
+  writeFileSync(agentConfig(name), JSON.stringify({ ...stored(name), ...fields }));
+}
 
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: false } });
-  assert.equal(getAgent(name)?.computer_use, false, 'switching it off is stored');
-  assert.equal(listAgents().find((agent) => agent.name === name)?.computer_use, false);
+test('the level is read back by the details and the list, kept by a save that omits it, and lowered when sent', () => {
+  const name = 'cu-roundtrip';
+  for (const level of ['write', 'read', 'off'] as const) {
+    upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: level } });
+    assert.equal(getAgent(name)?.computer_use, level);
+    assert.equal(listed(name)?.computer_use, level);
+    // A save that does not mention it keeps it, as for the other preserved keys.
+    upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude' } });
+    assert.equal(getAgent(name)?.computer_use, level);
+  }
 });
 
-test('an agent that never had it reads as off', () => {
+test('an agent that never had it is off', () => {
   upsertAgent({ name: 'cu-never', system_prompt: 'x', config: { backend: 'claude' } });
-  assert.equal(getAgent('cu-never')?.computer_use, false);
+  assert.equal(getAgent('cu-never')?.computer_use, 'off');
+  assert.equal(listed('cu-never')?.computer_use, 'off');
 });
 
-test('computer_use_apps is read back by the details and the list, kept by a save that omits it, and replaced when sent', () => {
-  const name = 'cu-apps-roundtrip';
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true, computer_use_apps: ['com.apple.TextEdit', 'Notepad'] } });
-  const both = [{ app: 'com.apple.TextEdit', mode: 'foreground' }, { app: 'Notepad', mode: 'foreground' }];
-  assert.deepEqual(getAgent(name)?.computer_use_apps, both, 'bare names are read back in the normalised form');
-  assert.deepEqual(listAgents().find((agent) => agent.name === name)?.computer_use_apps, both);
-
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true } });
-  assert.deepEqual(getAgent(name)?.computer_use_apps, both, 'a save without the key keeps it');
-
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true, computer_use_apps: [] } });
-  assert.deepEqual(getAgent(name)?.computer_use_apps, []);
-  assert.deepEqual(listAgents().find((agent) => agent.name === name)?.computer_use_apps, []);
+test('the migration: applications allowed one by one become "read", never "write"', () => {
+  assert.equal(storedComputerUse({ computer_use: true, computer_use_apps: ['Notes'] }), 'read');
+  assert.equal(storedComputerUse({ computer_use: true, computer_use_apps: [{ app: 'Notes', mode: 'foreground' }] }), 'read');
+  assert.equal(storedComputerUse({ computer_use: true, computer_use_apps: [{ app: 'Notes', mode: 'background' }] }), 'read');
+  assert.equal(storedComputerUse({ computer_use: true, computer_use_apps: [], computer_use_all_apps: true }), 'read');
+  assert.equal(storedComputerUse({ computer_use: true, computer_use_apps: [] }), 'off', 'on, with nothing allowed: it could do nothing');
+  assert.equal(storedComputerUse({ computer_use: false, computer_use_apps: ['Notes'] }), 'off');
+  assert.equal(storedComputerUse({ computer_use_apps: ['Notes'], computer_use_all_apps: true }), 'off');
+  for (const nonsense of ['yes', 1, null, {}, 'WRITE']) assert.equal(storedComputerUse({ computer_use: nonsense }), 'off', String(nonsense));
 });
 
-test('an agent that never had a list reads an empty one', () => {
-  upsertAgent({ name: 'cu-apps-never', system_prompt: 'x', config: { backend: 'claude' } });
-  assert.deepEqual(getAgent('cu-apps-never')?.computer_use_apps, []);
+test('a former agent reads as migrated at once, and its next save writes the level and drops the retired fields', () => {
+  const former = {
+    computer_use: true, computer_use_apps: [{ app: 'Notes', mode: 'foreground' }], computer_use_mode: 'background',
+    computer_use_all_apps: false, computer_use_excluded_apps: ['Slack'],
+  };
+  formerAgent('cu-former', former);
+  assert.equal(getAgent('cu-former')?.computer_use, 'read');
+  assert.equal(listed('cu-former')?.computer_use, 'read');
+
+  upsertAgent({ name: 'cu-former', system_prompt: 'x', config: { backend: 'claude' } });
+  assert.equal(stored('cu-former').computer_use, 'read', 'a save that does not name the level keeps the migrated one');
+
+  formerAgent('cu-former-patched', former);
+  patchAgentConfig('cu-former-patched', { directives: 'be brief' });
+  assert.equal(stored('cu-former-patched').computer_use, 'read');
+
+  for (const name of ['cu-former', 'cu-former-patched']) {
+    for (const key of ['computer_use_apps', 'computer_use_mode', 'computer_use_all_apps', 'computer_use_excluded_apps']) {
+      assert.equal(key in stored(name), false, `${name}: ${key}`);
+    }
+  }
 });
 
-test('computer_use_mode is read back by the details and the list, kept by a save that omits it, and defaults to foreground', () => {
-  const name = 'cu-mode-roundtrip';
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true } });
-  assert.equal(getAgent(name)?.computer_use_mode, 'foreground');
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true, computer_use_mode: 'background' } });
-  assert.equal(getAgent(name)?.computer_use_mode, 'background');
-  assert.equal(listAgents().find((agent) => agent.name === name)?.computer_use_mode, 'background');
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true } });
-  assert.equal(getAgent(name)?.computer_use_mode, 'background', 'a save without the key keeps it');
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true, computer_use_mode: 'foreground' } });
-  assert.equal(getAgent(name)?.computer_use_mode, 'foreground');
-});
-
-test('computer_use_apps takes bare names (the agent\'s default mode) and { app, mode } objects, normalised on read', () => {
-  const name = 'cu-apps-modes';
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true, computer_use_mode: 'background', computer_use_apps: ['Notes', { app: 'Discord', mode: 'foreground' }, 'notes', '  '] } });
-  const expected = [{ app: 'Notes', mode: 'background' }, { app: 'Discord', mode: 'foreground' }];
-  assert.deepEqual(getAgent(name)?.computer_use_apps, expected, 'a bare name takes the default, a repeat is dropped');
-  assert.deepEqual(listAgents().find((agent) => agent.name === name)?.computer_use_apps, expected);
-  // The default stays the default: a bare name follows it when it changes.
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true, computer_use_mode: 'foreground' } });
-  assert.deepEqual(getAgent(name)?.computer_use_apps, [{ app: 'Notes', mode: 'foreground' }, { app: 'Discord', mode: 'foreground' }]);
+test('the commands that only look are a closed list', () => {
+  for (const command of ['status', 'screenshot', 'cursor_position', 'list_windows', 'wait', 'wait_for', 'a11y_tree']) assert.equal(isReadingCommand(command), true, command);
+  for (const command of ['move', 'click', 'type', 'key', 'scroll', 'focus_window', 'open_app', 'a11y_action', 'minimize_timon', 'added_later']) {
+    assert.equal(isReadingCommand(command), false, command);
+  }
 });
 
 test('computer_use_machine is read back by the details and the list, kept by a save that omits it, and cleared by null', () => {
   const name = 'cu-machine-roundtrip';
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true } });
+  const save = (config: Partial<AgentConfig>) => upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: 'write', ...config } });
+  save({});
   assert.equal(getAgent(name)?.computer_use_machine, null, 'absent = this machine');
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true, computer_use_machine: 'dev-mac' } });
+  save({ computer_use_machine: 'dev-mac' });
   assert.equal(getAgent(name)?.computer_use_machine, 'dev-mac');
-  assert.equal(listAgents().find((agent) => agent.name === name)?.computer_use_machine, 'dev-mac');
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true } });
+  assert.equal(listed(name)?.computer_use_machine, 'dev-mac');
+  save({});
   assert.equal(getAgent(name)?.computer_use_machine, 'dev-mac', 'a save without the key keeps it');
-  upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude', computer_use: true, computer_use_machine: null } });
+  save({ computer_use_machine: null });
   assert.equal(getAgent(name)?.computer_use_machine, null, 'null points the agent back at its own machine');
-  assert.equal(listAgents().find((agent) => agent.name === name)?.computer_use_machine, null);
+  assert.equal(listed(name)?.computer_use_machine, null);
 });
 
-test('patchAgentConfig sets and clears computer_use_machine', async () => {
-  const { patchAgentConfig } = await import('./agent.js');
+test('patchAgentConfig sets and clears computer_use_machine', () => {
   const name = 'cu-machine-patch';
   upsertAgent({ name, system_prompt: 'x', config: { backend: 'claude' } });
   assert.equal(patchAgentConfig(name, { computer_use_machine: 'dev-mac' }).computer_use_machine, 'dev-mac');
-  assert.equal(patchAgentConfig(name, { computer_use: true }).computer_use_machine, 'dev-mac', 'an unrelated patch keeps it');
+  assert.equal(patchAgentConfig(name, { computer_use: 'write' }).computer_use_machine, 'dev-mac', 'an unrelated patch keeps it');
   assert.equal(patchAgentConfig(name, { computer_use_machine: '' }).computer_use_machine, null);
 });

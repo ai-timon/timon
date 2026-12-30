@@ -18,6 +18,7 @@
  */
 import React from 'react';
 import { TriangleAlert } from 'lucide-react';
+import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { offeredPermissionModes, unavailableModeReason, unsupportedModeRunsAs } from '@/lib/backends';
@@ -58,7 +59,7 @@ export function PermissionModeField({
   const checked = runsAs ?? value;
   const fenced = runsAs === 'acceptEdits' && unavailableModeReason(unavailable, value) === 'fenced';
   return (
-    <div className="flex flex-col gap-2">
+    <div {...PERSON_ONLY} className="flex flex-col gap-2">
       <div
         role="radiogroup"
         aria-label={t('editPage.permissionModeLabel')}

@@ -61,7 +61,7 @@ To know which conversation its column shows, a widget reads `useChatMission()` f
 
 The right side of the top bar is a widget zone laid out as one line, `topbar.widget`, 36px tall. It only admits widgets registered with `bar: true`; any other card is refused there before the drop. Register in `cockpit.widget` as usual, set `zone: 'topbar.widget'` to make the top bar its first place, and `placedByDefault: true` only if the surface was already on screen before it became a widget.
 
-The middle of the top bar, between the logo and the controls, is a second line zone, `topbar.center.widget`, with the same rule. It is where the Working agents widget starts; on a phone it is a row of its own under the menu bar. A widget there may be narrower than its content: give its root `min-width: 0` and let it scroll sideways rather than push the controls away.
+The middle of the top bar, between the logo and the controls, is a second line zone, `topbar.center.widget`, with the same rule. It is where the Working agents widget starts; on a phone, what it holds waits in the menu, except the agents, which the bar shows itself, and **Edit Layout** gives it a row of its own under the bar. A widget there may be narrower than its content: give its root `min-width: 0` and let it scroll sideways rather than push the controls away.
 
 ## Compact zones
 

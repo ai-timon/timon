@@ -39,6 +39,7 @@ import {
 import { copyToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import type { TerminalOpenRequest } from '@/lib/terminal-web';
+import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { CARD_FIELD, cardFrameClass, useDockedCard } from './docked-card';
 
@@ -208,6 +209,7 @@ export function CommandRequestCard({
           </div>
         )}
         <div
+          {...PERSON_ONLY}
           className={cn(
             'flex flex-col gap-2',
             cardFrameClass(docked, pending

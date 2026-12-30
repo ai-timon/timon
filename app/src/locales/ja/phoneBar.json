@@ -1,0 +1,23 @@
+{
+  "phoneBar": {
+    "back": "戻る",
+    "open": "{name}：タブとツール",
+    "sheet": "タブとツール",
+    "conversation": "会話",
+    "agentsWorking": "{count} 件が作業中",
+    "agentsWaiting": "{count, plural, other {# 件が確認待ち}}",
+    "atHand": "手元のエージェント",
+    "closeWheel": "閉じる",
+    "tabs": "開いているタブ",
+    "stack": {
+      "questions": "質問 {count} 件",
+      "decisions": "承認待ち {count} 件",
+      "queued": "送信待ち {count} 件",
+      "tools": "実行中のツール {count} 件",
+      "subagents": "サブエージェント {count} 件",
+      "missions": "ミッション {count} 件",
+      "unfold": "詳細を表示",
+      "fold": "詳細を隠す"
+    }
+  }
+}

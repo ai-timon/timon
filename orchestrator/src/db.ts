@@ -77,6 +77,7 @@ import {
 } from './interruption.js';
 import { bestRateLimit, isOverloadedEvent, rateLimitFromEvent, type RateLimitHit } from './rate-limit.js';
 import { isFailedResult } from './turn-retry.js';
+import { idleStopOf, type IdleStop } from './idle-timeout.js';
 import { extractSearchFragments, toMissionFtsQuery } from './mission-search.js';
 import { mayHaveBeenAttendedSql, missionOriginSql, type MissionOrigin, type MissionOriginFilter } from './mission-origin.js';
 import type { MissionTitleOrigin, MissionTitleSource } from './mission-title-source.js';
@@ -7376,6 +7377,14 @@ export const dbApi = {
       `SELECT * FROM tasks WHERE ${where} ORDER BY priority DESC, created_at ASC`,
     ).all(...params) as TaskRow[];
   },
+  /** The first `limit` rows of `listTasks`. Its caller keeps no more, and a finished
+   *  history is thousands of rows with their briefs and reports. */
+  listFirstTasks(status: TaskStatus | undefined, viewer: DbViewer | null | undefined, opts: { mirror?: boolean; limit: number }): TaskRow[] {
+    const scope = taskScopeSql(viewer);
+    const where = [scope.sql, ...(status ? ['status = ?'] : []), ...(opts.mirror === undefined ? [] : [opts.mirror ? 'mirror = 1' : 'mirror <> 1'])];
+    return db.prepare(`SELECT * FROM tasks WHERE ${where.join(' AND ')} ORDER BY priority DESC, created_at ASC LIMIT ?`)
+      .all(...scope.params, ...(status ? [status] : []), opts.limit) as TaskRow[];
+  },
   /** DONE tasks of `type` last updated at or after `since`, in `listTasks` order. */
   listDoneTasksSince(type: TaskType, since: number): TaskRow[] {
     return listDoneTasksSinceStmt.all(type, since) as TaskRow[];
@@ -8586,7 +8595,9 @@ export const dbApi = {
   },
   /** Status of the latest recap the wake loop wrote about each of these tasks
    *  (`pending`, `delivered`, `expired`…); a task without one is absent. One
-   *  scan for the whole list: the boot sweep asks about every BLOCKED task. */
+   *  scan for the whole list: the boot sweep asks about every BLOCKED task. A
+   *  warning about a silent agent says nothing of the block: left out, or one
+   *  that expired unread would hand a task a person blocked back to its pilot. */
   latestTaskRecapStatus(sender: string, taskIds: readonly string[]): Map<string, string> {
     const out = new Map<string, string>();
     if (taskIds.length === 0) return out;
@@ -8594,6 +8605,7 @@ export const dbApi = {
       `SELECT json_extract(payload, '$.task_id') AS task_id, status FROM agent_messages
         WHERE from_agent = ? AND json_valid(payload)
           AND json_extract(payload, '$.kind') = 'wake_recap'
+          AND json_extract(payload, '$.idle_timeout') IS NULL
           AND json_extract(payload, '$.task_id') IN (SELECT value FROM json_each(?))
         ORDER BY created_at ASC, rowid ASC`,
     ).all(sender, JSON.stringify(taskIds)) as { task_id: string; status: string }[];
@@ -9810,6 +9822,13 @@ export const dbApi = {
   getLastResultModel(missionId: string): string | null {
     const row = latestResultPayloadStmt.get(missionId) as { payload: string } | undefined;
     return row ? resultModelOf(row.payload) : null;
+  },
+  /** The silence that ended the mission's last turn (`idle_timeout`), or null
+   *  when its last `result` says anything else. */
+  lastIdleStop(missionId: string): IdleStop | null {
+    const row = latestResultPayloadStmt.get(missionId) as { payload: string } | undefined;
+    if (!row) return null;
+    try { return idleStopOf(JSON.parse(row.payload)); } catch { return null; }
   },
   /** A persistent session can stay running after a failed turn. A new input
    *  supersedes the failure even before the next result arrives. */

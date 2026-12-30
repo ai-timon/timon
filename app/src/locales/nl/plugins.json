@@ -522,10 +522,6 @@
         "label": "Discord",
         "description": "Praat met een agent in directe berichten, kanalen en threads van Discord, met je eigen bot of de Timon-app."
       },
-      "video-factory": {
-        "label": "Videofabriek",
-        "description": "Rendert video's uit een stilstaand beeld en een prompt."
-      },
       "orchestrator-self": {
         "label": "Daemon",
         "description": "De orchestrator herstarten en opnieuw bouwen vanuit de interface. Vereist systemd."

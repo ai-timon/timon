@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widget"
     },
+    "pageColumn": {
+      "title": "Colonna",
+      "home": "Rimetti accanto alla pagina",
+      "absent": "Questa colonna appartiene a una pagina che qui non è aperta. Chiudila oppure apri la pagina accanto."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "Il widget {widget} non è disponibile qui."
@@ -24,6 +29,7 @@
     "closeTab": "Chiudi {title}",
     "detach": "Apri in una finestra",
     "resize": "Ridimensiona",
+    "resizeLine": "Trascina per spostare l'intera linea",
     "unavailable": "Contenuto non disponibile — {plugin}",
     "refused": {
       "maxIslands": "Al massimo 8 isole",
@@ -45,7 +51,11 @@
       "root": "{title} aperto lungo il bordo dell’area di lavoro",
       "closed": "{title} chiuso",
       "float": "{title} aperto come popup",
-      "minimized": "{title} ridotto a icona"
+      "minimized": "{title} ridotto a icona",
+      "between": "{title} inserito tra due isole",
+      "shown": "{title}, {position} di {count}",
+      "swap": "{title} scambiato con {target}",
+      "slot": "{title} inserito nello spazio vuoto"
     },
     "openIn": {
       "menu": "Apri in una divisione",
@@ -71,13 +81,20 @@
       "top": "Impila sopra {target}",
       "bottom": "Impila sotto {target}",
       "center": "Aggiungi una scheda a {target}",
+      "stack": "Impila con {target}",
+      "swap": "Scambia con {target}",
+      "slot": "Metti qui",
       "root": {
-        "left": "Nuova colonna a sinistra",
-        "right": "Nuova colonna a destra",
-        "top": "Nuova riga in alto",
-        "bottom": "Nuova riga in basso"
+        "left": "Colonna a tutta altezza, a sinistra",
+        "right": "Colonna a tutta altezza, a destra",
+        "top": "Riga a tutta larghezza, in alto",
+        "bottom": "Riga a tutta larghezza, in basso"
       },
-      "float": "Apri come popup (Alt)"
+      "float": "Apri come popup (Alt)",
+      "between": {
+        "column": "Inserisci tra i due, in questa colonna",
+        "row": "Inserisci tra i due, affiancati"
+      }
     },
     "drag": {
       "island": "Trascina per spostare questa isola"
@@ -120,6 +137,11 @@
     },
     "file": {
       "title": "File"
+    },
+    "slot": {
+      "label": "Spazio vuoto",
+      "close": "Chiudi questo spazio vuoto",
+      "closed": "Spazio vuoto chiuso"
     },
     "popup": {
       "open": "Apri {title} come popup",

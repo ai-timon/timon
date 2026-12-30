@@ -1,9 +1,9 @@
 /**
  * TODO #645 — hiding a chat card is not enough: the routes behind the Docker,
- * Grepai, Daemon and Video cards answered any signed-in account, so an
- * Employee could restart the daemon with one POST. The Git reads joined them
- * with TODO #689. Isolated TIMON_HOME, witness on 127.0.0.1:0, an unknown
- * project and spies in place of the real restart.
+ * Grepai and Daemon cards answered any signed-in account, so an Employee could
+ * restart the daemon with one POST. The Git reads joined them with TODO #689.
+ * Isolated TIMON_HOME, witness on 127.0.0.1:0, an unknown project and spies in
+ * place of the real restart.
  */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,7 +25,6 @@ const grepai = await import('../../plugins/grepai/src/index.js');
 const docker = await import('../../plugins/docker-supervision/src/index.js');
 const git = await import('../../plugins/git/src/index.js');
 const self = await import('../../plugins/orchestrator-self/src/index.js');
-const video = await import('../../plugins/video-factory/src/index.js');
 const { Context } = await import('@deepseek-ai/cordis');
 const { createHttpPlugin } = await import('./kernel/http-service.js');
 const { systemApi } = await import('../tests/helpers/system-api.js');
@@ -48,7 +47,6 @@ docker.apply({ timon });
 git.apply({ timon });
 grepai.apply({ timon, effect: (setup) => { ctx.effect(setup); } });
 self.apply({ timon: { ...timon, service: { ...timon.service, restart: () => { controlled.restart += 1; }, rebuild: () => { controlled.rebuild += 1; } } } });
-video.apply({ timon });
 
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -89,7 +87,7 @@ async function signIn(name: string, permissions: readonly string[]): Promise<str
 const employePermissions = SETUP_ROLE_PRESETS.find((preset) => preset.key === 'employee')!.permissions;
 const employe = await signIn('employe', employePermissions);
 const cardsOnly = await signIn('cards', [
-  'widget:docker-supervision', 'widget:grepai', 'widget:orchestrator-self', 'widget:video-factory',
+  'widget:docker-supervision', 'widget:grepai', 'widget:orchestrator-self',
 ]);
 const projectsPage = await signIn('projects-page', ['page:/agents']);
 const projectManager = await signIn('manager', ['projects:manage']);
@@ -98,7 +96,7 @@ const settingsWriter = await signIn('settings', ['settings:write']);
 const gitCard = await signIn('git-card', ['page:/chat', 'widget:git']);
 
 const SLUG = 'no-such-project';
-const READS = ['/api/docker', `/api/docker/${SLUG}`, '/api/grepai', `/api/grepai/${SLUG}`, '/api/orchestrator/self', '/api/video-factory/progress'];
+const READS = ['/api/docker', `/api/docker/${SLUG}`, '/api/grepai', `/api/grepai/${SLUG}`, '/api/orchestrator/self'];
 const PROJECT_WRITES = [
   `/api/docker/${SLUG}/start`, `/api/docker/${SLUG}/stop`, `/api/docker/${SLUG}/restart`, `/api/docker/${SLUG}/rebuild`,
   `/api/grepai/${SLUG}/start`, `/api/grepai/${SLUG}/init`, `/api/grepai/${SLUG}/rebuild`, `/api/grepai/${SLUG}/stop`,
@@ -148,9 +146,7 @@ test('the project cards of /agents keep reading the status they show', async () 
   for (const path of ['/api/docker', `/api/docker/${SLUG}`, '/api/grepai', `/api/grepai/${SLUG}`]) {
     assert.notEqual((await call('GET', path, { cookie: projectsPage })).status, 403, path);
   }
-  for (const path of ['/api/orchestrator/self', '/api/video-factory/progress']) {
-    assert.equal((await call('GET', path, { cookie: projectsPage })).status, 403, path);
-  }
+  assert.equal((await call('GET', '/api/orchestrator/self', { cookie: projectsPage })).status, 403);
   for (const path of PROJECT_WRITES) assert.equal((await call('POST', path, { cookie: projectsPage })).status, 403, path);
 });
 

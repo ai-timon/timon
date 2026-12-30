@@ -75,7 +75,8 @@ import { existsSync } from 'node:fs';
 import { bus, type BusEvent } from './bus.js';
 import { CRASH_LOOP_HARD_CEILING, MAX_SYSTEM_REQUEUES, db, dbApi, type TaskRow, type AgentMessageRow, type MissionRow, type IntegrationRow, type IntegrationNotice } from './db.js';
 import { diedOfSystemCause } from './crash-loop.js';
-import { isRequeueableInterruption, requeueBackoffMs, toInterruptionReason } from './interruption.js';
+import { IDLE_TIMEOUT, idleTimeoutEventOf, silenceText, type IdleTimeoutEvent } from './idle-timeout.js';
+import { isRequeueableInterruption,requeueBackoffMs, toInterruptionReason } from './interruption.js';
 import { presentInboxDigest, isUrgentReturn, needsDecision, returnPayloadOf, truncateComment, type ReturnPayload } from './wake-digest.js';
 import type { PipelineDefinition } from './pipeline-definition.js';
 import { planTodoClosure } from './todo-closure.js';
@@ -124,6 +125,7 @@ import { chainStepOutcome, holdsForPerson } from './human-step.js';
 import { taskDepsGate } from './task-deps-gate.js';
 import { integrationTargetLabel, usesIntegrationBranch } from './git-integration.js';
 import { pluginActivity, type PluginActivity } from './plugins/plugin-activity.js';
+import { missionInCall } from './plugins/voice-facade.js';
 import { isPluginOwner, PLUGIN_OWNER_PREFIX } from './users/api-tokens.js';
 
 /** Aggregation window before a wake — absorbs bursts of task completions.
@@ -299,6 +301,8 @@ function enqueueRecap(
   remoteOrigin: RemoteOrigin | null = taskId ? dbApi.taskRemoteOrigin(taskId) : null,
   /** Every task the recap speaks of; its anchor alone otherwise. */
   tasks?: readonly TaskRow[],
+  /** What the recap says as data, next to its prose. */
+  facts: Readonly<Record<string, unknown>> = {},
 ): void {
   const src = fromMission && dbApi.getMission(fromMission) ? fromMission : ensureWakeSystemMission();
   dbApi.enqueueMessage({
@@ -311,7 +315,7 @@ function enqueueRecap(
     toAgent,
     toMission,
     kind: 'notification',
-    payload: JSON.stringify({ kind: 'wake_recap', title, body, task_id: taskId }),
+    payload: JSON.stringify({ ...facts, kind: 'wake_recap', title, body, task_id: taskId }),
     askedBy: tasks && sharedAsker(tasks.map((task) => task.asked_by)),
   });
 }
@@ -822,6 +826,14 @@ async function routeToOwnerMissions(
     const msgs = requestDeliveryBatch(batch);
     const exactReply = msgs.some(isPinnedExchange);
     if (exactReply && Date.now() < (routeCwdRefusals.get(missionId)?.retryAfter ?? 0)) continue;
+    // Its person is talking to it: a turn opened here would go before what they
+    // say next. Not a deferral: counted as one, a long call would end in a
+    // second mission. The batch stays `pending` and the first sweep after the
+    // call delivers it; the agent can read it before, from its inbox.
+    if (missionInCall(missionId)) {
+      console.log(`[wake] ${agent}: mission ${missionId.slice(0, 8)} is in a voice call — ${batch.length} msg held until it ends`);
+      continue;
+    }
     // Turn in progress: injecting now would clobber the turn accounting
     // (turnActive/turnSince), the very one the hung and turn budget reaps read.
     if (getTurnState(missionId)?.turnActive) {
@@ -1247,10 +1259,13 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
     // injected into the prompt, a fresh session loses nothing essential.
     // Never for a plugin (c): its missions all share one owner, and the latest
     // session may belong to an unrelated one it asked to keep apart (`newConversation`).
-    const session =
+    const latest =
       !remoteOrigin && !isPluginOwner(ownerUserId) && !deliverable.some((m) => m.kind === 'request') && !isAgentLive(agent) && canResumeForeignSession(agent)
         ? dbApi.getLatestSessionForAgent(agent, ownerUserId)
         : null;
+    // A conversation in a voice call counts as live, even with its process reaped.
+    const latestMission = latest ? dbApi.getMissionBySessionId(latest) : null;
+    const session = latestMission && missionInCall(latestMission.id) ? null : latest;
     // Agent backend exhausted: the wake would be born dead. Spawn it on the
     // fallback — this is exactly the case that produced the cascade of dead
     // missions on 2026-08-20 (each return woke a `.main` with no quota).
@@ -1507,6 +1522,106 @@ export function handleTaskBlocked(taskId: string, reason: string | null, opts: {
     enqueueRecap(agent, task.mission_id, `Task blocked: ${task.title}`, body, taskId, task.owner_user_id, toMission);
   }).immediate();
   scheduleWake(agent);
+}
+
+/** A task that has waited on its dependencies past the alert threshold. */
+export type LongWait = { task: TaskRow; waitedMs: number; waitingFor: string };
+
+/**
+ * Tells the pilots of high-priority tasks that they have been waiting for long
+ * (#793). The tasks stay PENDING and nothing is asked to be undone: this takes
+ * the way of the `task_blocked` recap because `notifyUser` writes to the
+ * person, never to the agent. One recap per pilot and series: a sequence of
+ * urgent tasks crosses the threshold in one go, and must cost one turn.
+ *
+ * The recap carries no `task_id`: `representBlockedTasks` reads the latest
+ * recap of a blocked task, and must not take this one for its block.
+ *
+ * Returns the tasks whose pilot was told: a recap that could not be written
+ * must neither be lost nor make the others go out again.
+ */
+export function notifyLongWaits(waits: readonly LongWait[]): string[] {
+  const told: string[] = [];
+  const groups = new Map<string, { recipient: TaskRecipient; waits: LongWait[] }>();
+  for (const wait of waits) {
+    const recipient = recipientForTask(wait.task);
+    const key = JSON.stringify([recipient.agent, recipient.toMission, wait.task.series_id, wait.task.owner_user_id]);
+    const group = groups.get(key);
+    if (group) group.waits.push(wait);
+    else groups.set(key, { recipient, waits: [wait] });
+  }
+  for (const { recipient: { agent, toMission, standIn }, waits: held } of groups.values()) {
+    const tasks = held.map((w) => w.task);
+    const title = held.length === 1
+      ? `High-priority task still waiting: ${tasks[0]!.title}`
+      : `${held.length} high-priority tasks still waiting`;
+    const body = [
+      ...held.map(({ task, waitedMs, waitingFor }) =>
+        `- \`${task.id}\` "${task.title}" (priority ${task.priority}) has waited ${Math.round(waitedMs / 60_000)} min for: ${waitingFor}`),
+      ``,
+      `Still PENDING: each starts by itself once what it waits for is done, and those tasks already take its priority in the queue.`,
+      `Check that they are moving; act only if one is stuck (blocked, silent, or no longer needed as a dependency).`,
+      `This is said once per wait.`,
+      ...(standIn ? [``, standIn] : []),
+    ].join('\n');
+    try {
+      enqueueRecap(agent, null, title, body, null, tasks[0]!.owner_user_id, toMission, recapRemoteOrigin(tasks), tasks);
+    } catch (err) {
+      console.error(`[wake] long wait of ${tasks.length} task(s) not reported to ${agent}: ${(err as Error).message}`);
+      continue;
+    }
+    told.push(...tasks.map((t) => t.id));
+    scheduleWake(agent);
+  }
+  return told;
+}
+
+/**
+ * Warns the pilot that Timon stopped a turn whose agent went silent (#793).
+ *
+ * Only where nothing else reaches it: a task that stays open says nothing until
+ * it closes, and a replayed turn reports nothing until its replay ends. The
+ * other delegated missions report the failed turn at once, with its cause
+ * (`mission-return.ts`): a warning on top would be the same news twice. Once per
+ * series of silences, or an agent that hangs on every replay would wake its
+ * pilot each time.
+ *
+ * Exported with an injectable `wake` so a test needs no live process.
+ */
+export function warnPilotOfIdleStop(
+  missionId: string, stop: IdleTimeoutEvent, wake: (agent: string) => void = scheduleWake,
+): void {
+  if (stop.repeated) return;
+  const m = dbApi.getMission(missionId);
+  // A chat has its person in front of it; a workflow node answers to its engine.
+  if (!m || !isAutonomousMission(m) || m.workflow_node_id) return;
+  const said = `Agent \`${m.agent_name}\` said nothing ${silenceText(stop)}: Timon stopped its turn (mission \`${missionId}\`).`;
+  const replay = 'Timon replays the turn on its own: nothing to do unless it goes silent again.';
+  const facts = { idle_timeout: true, idle_ms: stop.idle_ms, retrying: stop.retrying, mission_id: missionId };
+
+  const task = m.task_id ? dbApi.getTask(m.task_id) : undefined;
+  if (m.task_id) {
+    // Closed, or handed to another mission since: this one's silence is no news.
+    if (!task || isMirrorTask(task) || task.status !== 'IN_PROGRESS' || task.mission_id !== missionId) return;
+    const { agent, toMission, standIn } = recipientForTask(task);
+    if (sameAgent(agent, m.agent_name)) return;
+    const body = [
+      `Task still open: \`${task.id}\` (type \`${task.type}\`)`,
+      `Title: ${task.title}`,
+      said,
+      stop.retrying ? replay
+        : `Nobody else takes the task over. Read what the agent did (\`timon status ${missionId}\`), then send it an instruction, or stop it and re-queue the task.`,
+      standIn ? `\n${standIn}` : '',
+    ].filter(Boolean).join('\n');
+    enqueueRecap(agent, missionId, `Agent silent: ${task.title}`, body, task.id, task.owner_user_id, toMission, undefined, undefined, facts);
+    wake(agent);
+    return;
+  }
+
+  if (!stop.retrying || !m.parent_agent || sameAgent(m.parent_agent, m.agent_name) || isPluginOwner(m.owner_user_id)) return;
+  enqueueRecap(m.parent_agent, missionId, `Agent silent: ${m.title ?? `mission ${missionId.slice(0, 8)}`}`, `${said}\n${replay}`,
+    null, m.owner_user_id, m.parent_mission_id, dbApi.missionRemoteOrigin(missionId), undefined, facts);
+  wake(m.parent_agent);
 }
 
 /**
@@ -2253,6 +2368,13 @@ export function startWake(): () => void {
         handleAgentMessage(ev);
       } catch (err) {
         console.error(`[wake] agent_message handler error ${ev.messageId}: ${(err as Error).message}`);
+      }
+    } else if (ev.kind === 'event' && ev.type === IDLE_TIMEOUT) {
+      try {
+        const stop = idleTimeoutEventOf(ev.payload);
+        if (stop) warnPilotOfIdleStop(ev.missionId, stop);
+      } catch (err) {
+        console.error(`[wake] idle_timeout handler error ${ev.missionId}: ${(err as Error).message}`);
       }
     } else if (ev.kind === 'event' && ev.type === 'user') {
       try {

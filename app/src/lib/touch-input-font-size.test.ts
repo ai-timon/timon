@@ -127,6 +127,13 @@ function extractComposerTextareaClasses(): string[] {
               found = prop.initializer.text.split(/\s+/).filter(Boolean);
               return;
             }
+            // `className={cn('base…', condition && '…')}`: the base classes are its first argument.
+            const call = ts.isJsxExpression(prop.initializer) ? prop.initializer.expression : undefined;
+            const base = call && ts.isCallExpression(call) ? call.arguments[0] : undefined;
+            if (base && ts.isStringLiteral(base)) {
+              found = base.text.split(/\s+/).filter(Boolean);
+              return;
+            }
           }
         }
       }

@@ -127,7 +127,7 @@ await publish('/api/islands/snapshot', {
 });
 
 // The calling agent (its backend decides its permission level), and the one whose computer use is proposed.
-for (const [name, config] of [['card.agent', { backend: 'claude' }], ['card-target', { backend: 'claude', computer_use: false, computer_use_apps: [] }]] as const) {
+for (const [name, config] of [['card.agent', { backend: 'claude' }], ['card-target', { backend: 'claude', computer_use: 'off' }]] as const) {
   mkdirSync(agentDir(name), { recursive: true });
   writeFileSync(agentConfig(name), JSON.stringify(config));
 }
@@ -160,7 +160,7 @@ const CASES: Record<CardTool, { args: Record<string, unknown>; isCard: (ev: BusE
   terminal_propose: { args: { command: 'sudo systemctl restart nginx', note: 'needs root' }, isCard: eventOf('command_request') },
   ui_render: { args: { title: 'The plan', html: '<p>plan</p>' }, isCard: eventOf('ui_document') },
   secret_request: { args: { name: 'DEPLOY_TOKEN', reason: 'to deploy', lifetime: 'mission' }, isCard: eventOf('secret_request') },
-  computer_use_propose: { args: { agent: 'card-target', addApps: ['Discord'] }, isCard: eventOf('layout_proposal') },
+  computer_use_propose: { args: { agent: 'card-target', level: 'read' }, isCard: eventOf('layout_proposal') },
   widgets_propose: { args: { zones: { 'chat.right.widget': ['plugin:@timon/git:Git'] } }, isCard: eventOf('layout_proposal') },
   islands_propose: {
     args: { layout: { root: { dir: 'row', children: [{ tabs: [{ type: 'host:route' }] }, { tabs: [{ type: '@timon/terminal-web:session', params: { sessionId: 's1', scope: null } }] }], ratios: [2, 1] } } },

@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { CHAT_ISLAND_TYPE, chatHref, chatIslandContent, chatIslandShown, chatMissionHref, parseChatIslandParams, routeChatOf, routeChatOfUrl, routeChatParams } from './chat-island-params';
-import { collectLeaves, defaultIslandTree, insertAt, setRouteParams, type IslandTree } from './island-tree';
+import { CHAT_ISLAND_TYPE, agentChatShown, chatHref, chatIslandContent, chatIslandShown, chatMissionHref, parseChatIslandParams, routeChatOf, routeChatOfUrl, routeChatParams } from './chat-island-params';
+import { collectLeaves, defaultIslandTree, insertAt, openFloat, readIslandTree, routeParams, setFloatMinimized, setRouteParams, type IslandTree } from './island-tree';
 
 test('the params always come out in one shape', () => {
   assert.deepEqual(parseChatIslandParams({ agent: 'initech.coder' }), { agent: 'initech.coder', missionId: null, fresh: false });
@@ -122,6 +122,32 @@ test('routeChatOf: the kept conversation comes back on its own view, never on an
   // Nothing kept, or something forged.
   assert.equal(routeChatOf(splitView({}), 'kids.main', null), null);
   assert.equal(routeChatOf(splitView({ view: 'kids.main', agent: 'kids.main', missionId: 'm-1' }), 'kids.main', null), null);
+});
+
+// The parent mission of another project, picked in the media agent's rail while
+// its view held only a folded browser popup: opening that agent led to the
+// other one every time. The row is the one stored then.
+test('routeChatOf: a row that keeps another agent with the view\'s own nowhere on screen keeps nothing', () => {
+  const base = readIslandTree({
+    v: 1,
+    root: { id: 'page', kind: 'leaf', tabs: [{ id: 'route', content: { type: 'host:route', params: { view: 'media.main', agent: 'kids.main', missionId: 'm-parent' } } }], active: 'route' },
+    focus: 'page',
+    floats: [{
+      leaf: { id: 'popup', kind: 'leaf', tabs: [{ id: 'browser', content: { type: '@timon/browser-embedded:view', params: { agent: 'media.main', display: 'auto' } } }], active: 'browser' },
+      rect: { x: 0.25, y: 0.2, width: 0.5, height: 0.55 },
+      minimized: true,
+    }],
+  });
+  assert.equal(routeParams(base).view, 'media.main', 'the stored row still reads');
+  assert.equal(routeChatOf(base, 'media.main', null), null);
+  assert.equal(routeChatOf(base, 'media.main', 'm-media'), null);
+  assert.equal(routeChatOf(base, 'media.main', 'm-parent')?.agent, 'kids.main', 'an address that names it is titled after it');
+  // Its own chat on screen keeps it; folded into the corner, it does not.
+  const beside = openFloat(base, chatIslandContent('media.main'), { x: 0, y: 0, width: 0.4, height: 0.4 }).tree;
+  assert.equal(agentChatShown(beside, 'media.main'), true);
+  assert.equal(routeChatOf(beside, 'media.main', null)?.agent, 'kids.main');
+  const popup = beside.floats!.find((float) => float.leaf.id !== 'popup')!;
+  assert.equal(routeChatOf(setFloatMinimized(beside, popup.leaf.id, true).tree, 'media.main', null), null);
 });
 
 test('routeChatOfUrl: a highlight or a network alert is a link', () => {

@@ -58,6 +58,7 @@ import { redactDeep, redactText } from './secrets/redact.js';
 import { readSkillsContent, readSkillsAllowedTools } from './skills.js';
 import { anyProfilePaired } from './chrome-extension/autonomous.js';
 import { computerUseSection } from './computer-use-method.js';
+import { timonAccess } from './computer-use/timon-access.js';
 import { describeSkill } from './skill-registry.js';
 import { listSkillFiles, remoteSkillFiles, REMOTE_SKILL_FILES_BUDGET, REMOTE_SKILL_FILES_PROMPT_BUDGET, skillFilesOnDisk } from './skill-files.js';
 import {
@@ -95,6 +96,7 @@ import { assertUsableCwd, CwdUnusableError } from './cwd-check.js';
 import { catalogKeeping, mascotPartCatalog, parseAgentAvatar, parseAgentLook, readAgentAvatar, readAgentLook, type AgentAvatarMode, type AgentLook } from './agent-look.js';
 import { parseAgentDisplayName, readAgentDisplayName } from './agent-display-name.js';
 import { bestRateLimit, isOverloadedEvent } from './rate-limit.js';
+import { IDLE_TIMEOUT, idleStopOf, silenceText, type IdleStop, type IdleTimeoutEvent } from './idle-timeout.js';
 import {
   classifyTurnFailure, isFailedResult, resultFailureText, tallyProviderRetry, turnRetryDelayMs, turnRetryPrompt,
   type ProviderRetryTally, type TransientFailureFields,
@@ -345,14 +347,9 @@ import {
   loadSystemPrompt,
   isValidAgentName,
   validName,
-  storedComputerUseAllApps,
-  storedComputerUseApps,
-  storedComputerUseExcludedApps,
-  storedComputerUseMode,
   storedComputerUseMachine,
-  type ComputerUseApp,
-  type ComputerUseMode,
 } from './agent-config.js';
+import { settleComputerUse, storedComputerUse, type ComputerUseLevel } from './computer-use/level.js';
 
 // The ACP runtime is shared with the published SDK, so it learns from the daemon which missions are fenced.
 setAcpFenceSource(missionFenced);
@@ -861,8 +858,8 @@ type PreambleContext = {
    *  a Chrome profile is paired and the backend gets Timon's servers. Only then is it described. */
   chrome?: boolean;
   /** The `timon-computer` server is handed to this mission (same condition as `providerMcpPlan`):
-   *  only then is the computer-use method sent, so an agent without it never reads about it. */
-  computer?: boolean;
+   *  only then is the computer-use method sent, worded for the level, so an agent without it never reads about it. */
+  computer?: ComputerUseLevel;
   /** The mission runs in the no-guard mode (`bypassPermissions`, Codex's
    *  `danger-full-access`): nothing arbitrates its tool uses, so the preamble
    *  must not send it to ask for a permission it already holds. */
@@ -1191,7 +1188,7 @@ ${!builtInBrowserOn() ? '' : ctx.timonMcp ? timonBrowserBullet() : timonBrowserB
   never at a hard-coded path of the system's shared temporary folder: it is this mission's own
   folder, which Timon removes when the mission ends. Nothing to clean up yourself: no \`rm -rf\`
   on a temporary path.
-${NATIVE_EDITS_BULLET}${ctx.computer && ctx.timonMcp ? `\n${computerUseSection()}` : ''}${ctx.pilot && ctx.timonMcp ? pilotSection() : ''}
+${NATIVE_EDITS_BULLET}${ctx.computer && ctx.computer !== 'off' && ctx.timonMcp ? `\n${computerUseSection(ctx.computer, timonAccess())}` : ''}${ctx.pilot && ctx.timonMcp ? pilotSection() : ''}
 ${ctx.timonMcp ? timonOfficialTools() : ''}`;
 }
 
@@ -1288,8 +1285,8 @@ Use Timon's memory, not the memory files of the CLI that runs you (they belong t
 session). To note a pitfall, decision or preference: \`timon memory rule add "<one actionable
 sentence>"\` (or the \`memory_rule_add\` tool) — live at once, no rebuild. It targets you by default
 (\`--scope agent --kind pitfall\`); widen with \`--scope project [--project SLUG]\`, \`--scope role --role
-coder\` or \`--scope global\`; \`--tier core\` injects it every time. Read or remove:
-\`timon memory rule list\` / \`rm <id>\`. Raw facts go to
+coder\` or \`--scope global\`; \`--tier core\` injects it every time. Read, reword or
+remove: \`timon memory rule list\` / \`update <id>\` / \`rm <id>\`. Raw facts go to
 \`${timonPath('agents', '<your-name>', 'memory', 'learnings.jsonl')}\` (one JSON line
 \`{"kind":"decision|pitfall|preference","text":"…"}\`). **Memory \`.md\` files inject NOTHING** (\`pieges.md\`
 is dead; a project's \`memory/instructions.md\` / \`decisions.md\` are references to \`Read\`): a rule that
@@ -2004,7 +2001,7 @@ export function buildPromptSegments(
         || (Array.isArray(cfg.orchestrates) ? cfg.orchestrates.length > 0 : cfg.orchestrates === '*'),
       timonMcp: backendCapabilities(backend.name).timonMcp,
       chrome: backendCapabilities(backend.name).timonMcp && anyProfilePaired(),
-      computer: backendCapabilities(backend.name).timonMcp && cfg.computer_use === true,
+      computer: backendCapabilities(backend.name).timonMcp ? storedComputerUse(cfg) : 'off',
       unguarded,
       latitude: modeLatitude(mode, backend.permissionModel),
       ...(shownAs ? { named: { name: agentName, displayName: shownAs } } : {}),
@@ -3156,14 +3153,14 @@ async function spawnTurn(args: {
   // a file or send what it read — and, below, on a launch with no shell, no file read and no write.
   const readOnlyTools = isConversionSource(missionRow?.source_meta);
   // No screen either: `providerMcpPlan` leaves the computer server out, so the preamble must not describe it.
-  if (readOnlyTools) { cfg.mcp_servers = []; cfg.computer_use = false; }
+  if (readOnlyTools) { cfg.mcp_servers = []; cfg.computer_use = 'off'; }
   // A read-only mission reaches no MCP server either: Timon's own tools write
   // through the API, an agent's server or a connector could write anywhere.
   // The tool that leaves Claude Code's plan mode is refused too: an approved plan would switch the
   // session to a writing mode without a relaunch. A dialect that knows no such tool ignores the name.
   if (readOnlyMission) {
     cfg.mcp_servers = [];
-    cfg.computer_use = false;
+    cfg.computer_use = 'off';
     // The web is a way out: a fetched URL or a search query carries what the mission read.
     cfg.disallowed_tools = [...new Set([...(cfg.disallowed_tools ?? []), 'ExitPlanMode', ...READ_ONLY_WEB_TOOLS])];
   }
@@ -6673,21 +6670,10 @@ export type AgentSummary = {
   created_by: string | null;
   /** Folders outside `cwd` its missions may read or write (`agent-extra-dirs.ts`), as stored. */
   extra_dirs: AgentExtraDir[];
-  /** Whether a person let this agent control the host's screen, mouse and keyboard. */
-  computer_use: boolean;
-  /** Applications the agent may control while computer use is on, each with the mode it is driven in. */
-  computer_use_apps: ComputerUseApp[];
-  /**
-   * The default mode of a bare name: 'background' = accessibility only, the user's screen, mouse and keyboard
-   * are never touched; 'virtual' = the application's own window, the user keeps the real pointer and keyboard.
-   */
-  computer_use_mode: ComputerUseMode;
+  /** What a person let this agent do with the computer it drives: nothing, look, or look and act. */
+  computer_use: ComputerUseLevel;
   /** Device id of the machine whose screen this agent controls; null = the machine it runs on. */
   computer_use_machine: string | null;
-  /** Every application is allowed but the excluded ones; only a person turns it on. */
-  computer_use_all_apps: boolean;
-  /** Never driven while `computer_use_all_apps` is on; the defaults until a person edits them. */
-  computer_use_excluded_apps: string[];
 };
 
 export type AgentDetails = AgentSummary & { system_prompt: string };
@@ -6766,12 +6752,8 @@ export function getAgent(name: string): AgentDetails | null {
     reasoning_effort: cfg.reasoningEffort ?? null,
     created_by: cfg.created_by ?? null,
     extra_dirs: storedExtraDirs(cfg),
-    computer_use: cfg.computer_use === true,
-    computer_use_apps: storedComputerUseApps(cfg),
-    computer_use_mode: storedComputerUseMode(cfg),
+    computer_use: storedComputerUse(cfg),
     computer_use_machine: storedComputerUseMachine(cfg),
-    computer_use_all_apps: storedComputerUseAllApps(cfg),
-    computer_use_excluded_apps: storedComputerUseExcludedApps(cfg),
   };
 }
 
@@ -6864,13 +6846,15 @@ export function upsertAgent(input: {
     // tool denials, which must survive unless explicitly replaced or cleared.
     for (const key of [
       'reports_to', 'team', 'orchestrator', 'orchestrates', 'directives', 'created_by', 'uid',
-      'look', 'avatar', 'extra_dirs', 'computer_use', 'computer_use_apps', 'computer_use_mode',
-      'computer_use_all_apps', 'computer_use_excluded_apps', 'computer_use_machine', 'display_name',
+      'look', 'avatar', 'extra_dirs', 'computer_use_machine', 'display_name',
       'memory_scope', 'disallowed_tools', 'no_account_connectors',
     ] as const) {
       if (!(key in config) && current[key] !== undefined) (config as Record<string, unknown>)[key] = current[key];
     }
+    // Read through its migration: the applications that decide it are not carried over.
+    if (config.computer_use === undefined && current.computer_use !== undefined) config.computer_use = storedComputerUse(current);
   }
+  settleComputerUse(config);
   // Null or an empty id points the agent back at its own machine: the key is dropped, not stored.
   if ('computer_use_machine' in config && storedComputerUseMachine(config) === null) delete config.computer_use_machine;
   settleLook(config, before?.config.look);
@@ -7027,6 +7011,7 @@ export function patchAgentConfig(
   if ('avatar' in patch && fields.avatar === undefined) delete next.avatar;
   if ('display_name' in patch && fields.display_name === undefined) delete next.display_name;
   delete next.skills;
+  settleComputerUse(next);
   if ('computer_use_machine' in patch && storedComputerUseMachine(next) === null) delete next.computer_use_machine;
   writeSkillsOf(name, sentSkills, current.skills);
   writeFileSync(agentConfig(name), JSON.stringify(next, null, 2));
@@ -7796,6 +7781,21 @@ function listedAgentFolders(): string[] {
   );
 }
 
+const listedProjectOf = (cfg: AgentConfig): string | null => cfg.project ?? projectFromCwd(cfg.cwd);
+
+/** The `project` that `listAgents` gives an agent, reading its config file alone. Null for an unknown agent. */
+export function listedAgentProject(name: string): string | null {
+  // The exact folder name, as in the list: a case-insensitive disk would answer for another spelling.
+  if (!isValidAgentName(name) || findAgentFolder(name) !== name) return null;
+  return listedProjectOf(loadListedAgentConfig(name));
+}
+
+/** The same for every agent. `listAgents` also builds each one's profile, skills and
+ *  servers: ~100 ms for 150 agents, on the event loop. */
+export function listedAgentProjects(): Map<string, string | null> {
+  return new Map(listedAgentFolders().map((name) => [name, listedProjectOf(loadListedAgentConfig(name))]));
+}
+
 /** Agents per backend id, as `listAgents` would count them (same folders, same
  *  implicit default), without building every agent's profile or reading skills. */
 export function agentBackendCounts(): Map<string, number> {
@@ -7840,7 +7840,7 @@ export function listAgents(): AgentSummary[] {
       has_system_prompt: existsSync(agentSystemPrompt(name)),
       reports_to: cfg.reports_to,
       team: cfg.team ?? null,
-      project: cfg.project ?? projectFromCwd(cfg.cwd),
+      project: listedProjectOf(cfg),
       memory_scope: cfg.memory_scope ?? 'NONE',
       ephemeral: cfg.ephemeral === true,
       orchestrator: cfg.orchestrator === true || cfg.role === 'orchestrator',
@@ -7858,12 +7858,8 @@ export function listAgents(): AgentSummary[] {
       reasoning_effort: cfg.reasoningEffort ?? null,
       created_by: cfg.created_by ?? null,
       extra_dirs: storedExtraDirs(cfg),
-      computer_use: cfg.computer_use === true,
-      computer_use_apps: storedComputerUseApps(cfg),
-      computer_use_mode: storedComputerUseMode(cfg),
+      computer_use: storedComputerUse(cfg),
       computer_use_machine: storedComputerUseMachine(cfg),
-      computer_use_all_apps: storedComputerUseAllApps(cfg),
-      computer_use_excluded_apps: storedComputerUseExcludedApps(cfg),
     });
   }
   return out;
@@ -8572,6 +8568,11 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   // on: the 30-day retention and a disconnect erase them by that mark.
   if (type === 'assistant') noteGoogleToolUses(agent.missionId, payload);
   else if (type === 'user') stored = markGoogleToolResults(agent.missionId, stored);
+  // Before the row of the `result`: the last event of an ended turn stays its
+  // `result` (the death autopsy reads it), and "repeated" looks at the previous one.
+  // A turn we were cutting anyway is our gesture, not a silent agent.
+  const idleStop = type === 'result' && !steered && !echo && !agent.terminationIntent ? idleStopOf(payload) : null;
+  if (idleStop) journalIdleStop(agent, idleStop, replaying);
   // What the previous `result` saved, read before this one replaces it (token budget baseline).
   const tokenBudget = settingNum('TIMON_MISSION_TOKEN_BUDGET');
   const prior = type === 'result' && tokenBudget > 0 ? dbApi.getMission(agent.missionId) : undefined;
@@ -8693,6 +8694,21 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     missionId: agent.missionId, type, ts: row.timestamp, payload: stored,
   });
   if (type === 'result') fallbackRejectedChat(agent);
+}
+
+/** One event per turn stopped for its silence, in the journal and on the bus:
+ *  `wake.ts` decides whether the mission's pilot has to hear of it. */
+function journalIdleStop(agent: RunningAgent, stop: IdleStop, retrying: boolean): void {
+  const { missionId } = agent;
+  const payload: IdleTimeoutEvent = {
+    type: IDLE_TIMEOUT, idle_ms: stop.idle_ms, retrying, repeated: dbApi.lastIdleStop(missionId) !== null,
+  };
+  console.warn(
+    `[idle-timeout] ${missionId.slice(0, 8)} (${agent.agentName}, ${agent.backend.name}) turn stopped, silent ${silenceText(stop)}`
+    + (retrying ? ', Timon replays it' : ''),
+  );
+  const row = dbApi.insertEvent(missionId, IDLE_TIMEOUT, payload);
+  bus.publish({ kind: 'event', missionId, type: IDLE_TIMEOUT, timestamp: row.timestamp, payload, id: row.id });
 }
 
 /* ── Replaying a turn the provider dropped (TODO #459) ──────────────────── */

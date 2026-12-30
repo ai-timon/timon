@@ -93,6 +93,8 @@ test('exposure and modules written in the file are startup values, except what i
     assert.deepEqual(paths({ app: { listen: { host: '0.0.0.0', port: config().app.listen.port } } }), ['app.listen.host']);
     assert.deepEqual(paths({ modules: { '@timon/witness': false } }), ['modules.@timon/witness']);
     // The plugin loader watches the file for the modules that became packages.
+    assert.deepEqual(paths({ modules: { '@timon/tts': false } }), []);
+    // A module the product no longer ships: nothing to restart for.
     assert.deepEqual(paths({ modules: { '@timon/video-factory': false } }), []);
     // What the file asks of the machine: this process never reads it.
     assert.deepEqual(paths({ daemon: { supervisor: 'none' } }), []);

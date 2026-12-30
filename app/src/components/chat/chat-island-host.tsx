@@ -34,8 +34,10 @@ export function ChatIslandHost({ embedded, children }: { embedded: boolean; chil
       routeExclusive={CHAT_COLUMNS_EXCLUSIVE}
       className="contents"
       // The chat paints edge to edge: the workspace keeps its islands off the
-      // nav rail and the chrome's edges, as `IslandUnderlay` did.
-      splitClassName="relative min-h-0 flex-1 pb-[var(--timon-island-gap)] pl-[var(--timon-nav-w)] pr-[var(--timon-island-gap)]"
+      // nav rail and the chrome's edges, as `IslandUnderlay` did. A phone has
+      // no rail on the left, so no gutter on the right either: the composer
+      // would stand off centre.
+      splitClassName="relative min-h-0 flex-1 pb-[var(--timon-island-gap)] pl-[var(--timon-nav-w)] md:pr-[var(--timon-island-gap)]"
       route={children}
     />
   );

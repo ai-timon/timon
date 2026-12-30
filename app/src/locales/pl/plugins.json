@@ -522,10 +522,6 @@
         "label": "Discord",
         "description": "Rozmawiaj z agentem w wiadomościach prywatnych, kanałach i wątkach Discorda, przez własnego bota lub aplikację Timon."
       },
-      "video-factory": {
-        "label": "Fabryka wideo",
-        "description": "Renderuje filmy z obrazu i promptu."
-      },
       "orchestrator-self": {
         "label": "Demon",
         "description": "Restart i przebudowa orkiestratora z UI. Wymaga systemd."

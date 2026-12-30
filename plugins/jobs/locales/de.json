@@ -1,0 +1,69 @@
+{
+  "widget": {
+    "title": "Vorhaben",
+    "description": "Ihre laufenden Ziele in allen Projekten: Fortschritt, nächster Schritt und was auf Sie wartet."
+  },
+  "section": {
+    "turn": "Sie sind dran",
+    "active": "In Arbeit",
+    "queued": "Als Nächstes",
+    "unlinked": "Außerhalb der Vorhaben",
+    "finished": "Diese Woche abgeschlossen"
+  },
+  "empty": {
+    "turn": "Keine Entscheidung zu treffen.",
+    "active": "Kein aktives Vorhaben. Ein Agent kann auf Anfrage eines eröffnen."
+  },
+  "filter": {
+    "label": "Nach Projekt filtern",
+    "all": "Alle Projekte"
+  },
+  "turn": {
+    "delivery": "Lieferung zu bestätigen",
+    "decision": "Entscheidung",
+    "person": "Ihre Aktion",
+    "step": "Schritt zu genehmigen",
+    "publish": "Veröffentlichung zu genehmigen",
+    "question": "Frage",
+    "series_plan": "Plan zu genehmigen"
+  },
+  "next": {
+    "blocked": "Blockiert: {reason}",
+    "waitingOn": "Wartet auf: {what}"
+  },
+  "progress": {
+    "milestones": "{validated}/{total, plural, one {# Meilenstein} other {# Meilensteine}}",
+    "none": "Keine Meilensteine"
+  },
+  "milestone": {
+    "validated": "bestätigt",
+    "ready": "Arbeit erledigt, zu bestätigen"
+  },
+  "state": {
+    "waiting": "Sie sind dran",
+    "blocked": "Blockiert",
+    "working": "In Arbeit",
+    "done": "Erledigt"
+  },
+  "link": {
+    "task": "Aufgabe",
+    "mission": "Unterhaltung",
+    "series": "Serie",
+    "todo": "TO DO",
+    "pull_request": "Pull Request"
+  },
+  "delivery": {
+    "question": "Ist dieses Vorhaben geliefert?",
+    "confirm": "Lieferung bestätigen",
+    "decline": "Noch nicht"
+  },
+  "detail": {
+    "doneWhen": "Abgeschlossen, wenn",
+    "milestones": "Meilensteine",
+    "work": "Verknüpfte Arbeit",
+    "conversation": "Unterhaltung öffnen"
+  },
+  "loading": "Wird geladen…",
+  "retry": "Erneut versuchen",
+  "unreachable": "Timon antwortet nicht."
+}
