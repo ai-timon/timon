@@ -571,10 +571,6 @@
       "label": "允许通过 HTTP 远程访问",
       "description": "仅用于本地开发：不使用 HTTPS 时，远程访问令牌会以明文传输。应用重启后生效。通过 Docker Compose 部署的应用会忽略此设置，改为从其 .env 文件读取 TIMON_ALLOW_HTTP。"
     },
-    "VF_DB_PATH": {
-      "label": "video-factory 数据库",
-      "description": "留空则禁用与 Video Factory 的连接。"
-    },
     "DISPATCHER_INTERVAL_MS": {
       "label": "看板调度间隔",
       "unit": "ms"

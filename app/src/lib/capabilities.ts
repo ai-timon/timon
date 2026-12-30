@@ -93,7 +93,6 @@ const ZONE_MODULE: Record<string, string> = {
   'chat.panel.skills': '@timon/skills-widget',
   'chat.panel.mcp': '@timon/mcp-widget',
   'chat.panel.orchestrator-self': '@timon/orchestrator-self',
-  'chat.panel.video-factory': '@timon/video-factory',
   'chat.panel.browser': '@timon/browser-embedded',
   'chat.terminal': '@timon/terminal-native',
   'nav.terminal': '@timon/terminal-web',
