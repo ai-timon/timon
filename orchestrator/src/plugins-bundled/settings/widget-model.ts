@@ -381,15 +381,28 @@ export function validateWidgetsProposal(p: WidgetsProposal, ctx: ProposalContext
   const existingTabs = new Map<string, string>();
   for (const column of CHAT_COLUMNS) for (const tab of ctx.columns?.tabs[column] ?? []) existingTabs.set(tab, column);
   const newTabs = new Map<string, string>();
+  const listedTabs = new Set<string>();
   for (const [column, list] of Object.entries(p.columns?.tabs ?? {})) {
     for (const ref of list) {
       if (NEW_TAB.test(ref)) {
         if (newTabs.has(ref)) fail('duplicate_tab', `${ref} is opened twice`);
         newTabs.set(ref, column);
-      } else if (existingTabs.get(ref) !== column) {
-        fail('unknown_tab', `${ref} is not a tab of ${column}`);
+        continue;
       }
+      if (existingTabs.get(ref) !== column) fail('unknown_tab', `${ref} is not a tab of ${column}`);
+      if (listedTabs.has(ref)) fail('duplicate_tab', `${ref} is listed twice`);
+      listedTabs.add(ref);
     }
+  }
+  // A column's list is whole: a tab left out of it is closed when the proposal is
+  // applied, so nothing else in the proposal may name it.
+  const closedTabs = [...existingTabs]
+    .filter(([tab, column]) => p.columns?.tabs?.[column as z.infer<typeof Column>] && !listedTabs.has(tab))
+    .map(([tab]) => tab);
+  for (const tab of closedTabs) existingTabs.delete(tab);
+  const order = p.columns?.order ?? [];
+  for (const column of new Set(order.filter((c, i) => order.indexOf(c) !== i))) {
+    fail('duplicate_column', `${column} is listed twice in the column order`);
   }
   const columnOf = (ref: string): string | null =>
     (CHAT_COLUMNS as readonly string[]).includes(ref) ? ref : newTabs.get(ref) ?? existingTabs.get(ref) ?? null;
@@ -405,6 +418,8 @@ export function validateWidgetsProposal(p: WidgetsProposal, ctx: ProposalContext
   }
 
   const zones = new Map(zonesOfView(p.view, ctx.snapshot, ctx.columns).map((z) => [z.id, z]));
+  // The browser may also have reported a closed tab as mounted: it goes from there too.
+  for (const tab of closedTabs) zones.delete(tab);
   for (const [ref, column] of newTabs) zones.set(ref, { id: ref, slot: column, orientation: 'vertical' });
   const catalog = new Map(visibleCatalog(ctx.snapshot, ctx.allowed).map((w) => [w.id, w]));
   const known = new Set(ctx.snapshot.catalog.map((w) => w.id));

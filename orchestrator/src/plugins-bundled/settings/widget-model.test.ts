@@ -167,6 +167,69 @@ test('columns are a /chat matter, and tabs must exist where they are named', () 
   assert.deepEqual(check({ view: '/chat', zones: { 'new:2': [] } }), ['unknown_zone'], 'a new tab must be opened by the proposal');
 });
 
+const twoTabs = readColumns({
+  onglets: { 'chat.right.widget': ['chat.right.widget#k1', 'chat.right.widget#k2'] },
+});
+
+test('a tab the proposal closes can no longer be named by it', () => {
+  const closing = { tabs: { 'chat.right.widget': ['chat.right.widget#k2'] } };
+  const closed = 'chat.right.widget#k1';
+  assert.deepEqual(check({ view: '/chat', columns: closing, zones: { [closed]: ['plugin:@timon/git:Git'] } }, twoTabs), ['unknown_zone']);
+  assert.deepEqual(check({ view: '/chat', columns: { ...closing, active: { 'chat.right.widget': closed } } }, twoTabs), ['unknown_tab']);
+  assert.deepEqual(check({ view: '/chat', columns: { ...closing, second: { 'chat.right.widget': closed } } }, twoTabs), ['unknown_tab']);
+  assert.deepEqual(check({ view: '/chat', columns: { ...closing, widths: { [closed]: 320 } } }, twoTabs), ['unknown_zone']);
+  assert.deepEqual(check({ view: '/chat', columns: { ...closing, names: { [closed]: 'Ops' } } }, twoTabs), ['unknown_zone']);
+});
+
+test('a closed tab is refused even when the browser reported its zone as mounted', () => {
+  const mounted = mergeSnapshot(snapshot, {
+    catalog, view: { path: '/chat', zones: [{ id: 'chat.right.widget#k1', slot: 'chat.right.widget' }] },
+  }, 2000);
+  const parsed = WidgetsProposal.parse({
+    view: '/chat',
+    columns: { tabs: { 'chat.right.widget': [] } },
+    zones: { 'chat.right.widget#k1': ['plugin:@timon/git:Git'] },
+  });
+  assert.deepEqual(
+    validateWidgetsProposal(parsed, { snapshot: mounted, columns: twoTabs, allowed: granted }).map((p) => p.code),
+    ['unknown_zone'],
+  );
+});
+
+test('an existing tab listed twice is refused, in one column or across both', () => {
+  const k1 = 'chat.right.widget#k1';
+  assert.deepEqual(check({ view: '/chat', columns: { tabs: { 'chat.right.widget': [k1, k1] } } }, twoTabs), ['duplicate_tab']);
+  assert.deepEqual(
+    check({ view: '/chat', columns: { tabs: { 'chat.left.widget': [k1], 'chat.right.widget': [k1] } } }, twoTabs),
+    ['unknown_tab', 'duplicate_tab'],
+    'a tab also stays under its own column',
+  );
+});
+
+test('a column listed twice in the order is refused', () => {
+  assert.deepEqual(check({ view: '/chat', columns: { order: ['chat.left.widget', 'chat.left.widget'] } }), ['duplicate_column']);
+  assert.deepEqual(check({ view: '/chat', columns: { order: ['chat.right.widget', 'chat.left.widget'] } }), []);
+});
+
+test('reordering tabs, closing one nothing names, and using the surviving ones still pass', () => {
+  const [k1, k2] = ['chat.right.widget#k1', 'chat.right.widget#k2'];
+  assert.deepEqual(check({ view: '/chat', columns: { tabs: { 'chat.right.widget': [k2, k1] } } }, twoTabs), []);
+  assert.deepEqual(check({ view: '/chat', columns: { tabs: { 'chat.right.widget': [] } } }, twoTabs), []);
+  assert.deepEqual(check({
+    view: '/chat',
+    zones: { [k2]: ['plugin:@timon/git:Git'], 'chat.right.widget': [] },
+    columns: {
+      tabs: { 'chat.right.widget': [k2] }, active: { 'chat.right.widget': k2 }, second: { 'chat.right.widget': k2 },
+      widths: { [k2]: 320 }, names: { [k2]: 'Ops' },
+    },
+  }, twoTabs), []);
+  assert.deepEqual(check({
+    view: '/chat',
+    zones: { [k1]: ['plugin:@timon/git:Git'] },
+    columns: { tabs: { 'chat.left.widget': ['new:1'] }, active: { 'chat.right.widget': k1 } },
+  }, twoTabs), [], 'a column whose tabs are not listed keeps them');
+});
+
 test('the schema bounds widths and names, and refuses extra fields', () => {
   assert.equal(WidgetsProposal.safeParse({ view: '/chat', columns: { widths: { 'chat.left.widget': 100 } } }).success, false);
   assert.equal(WidgetsProposal.safeParse({ view: '/chat', columns: { names: { 'chat.left.widget': 'x'.repeat(41) } } }).success, false);
