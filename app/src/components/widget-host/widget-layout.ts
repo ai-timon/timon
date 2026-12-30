@@ -680,6 +680,27 @@ export function placeAtStackEnd(layout: WidgetLayout[], id: string, targetId: st
   return last && last.id !== id ? moveStackTab(docked, id, last.id, 'apres') : docked;
 }
 
+/** Where widgets that come back from a tile go in a column: `card` is the card aimed at. */
+export type ColumnPlace = { zone: ZoneId; place: 'stack' | 'replace' | 'before' | 'after' | 'end' | 'rebuild'; card: string | null };
+
+/** Puts the widgets of a tile in a column; several of them stay the stack they were, the first one leading. */
+export function placeInColumn(layout: WidgetLayout[], ids: readonly string[], { zone, place, card }: ColumnPlace): WidgetLayout[] {
+  const [first, ...rest] = ids;
+  const target = card === null ? undefined : layout.find((w) => w.id === card && !w.removed && w.rail === zone);
+  if (first === undefined || !layout.some((w) => w.id === first) || ids.includes(target?.id ?? '')) return layout;
+  let next: WidgetLayout[];
+  if (!target) next = moveWidget(layout, first, zone, null);
+  else if (place === 'stack') next = placeAtStackEnd(layout, first, target.id);
+  else if (place === 'replace') next = removeWidget(moveWidget(layout, first, zone, target.id), target.id);
+  else if (place === 'after') {
+    const stacks = widgetStacks(widgetsOfZone(layout, zone).filter((w) => !ids.includes(w.id)));
+    const at = stacks.findIndex((stack) => stack.some((w) => w.id === target.id));
+    next = moveWidget(layout, first, zone, stacks[at + 1]?.[0]?.id ?? null);
+  } else next = moveWidget(layout, first, zone, target.id);
+  for (const id of rest) next = placeAtStackEnd(next, id, first);
+  return rest.length > 0 ? selectWidgetTab(next, first) : next;
+}
+
 export function selectWidgetTab(layout: WidgetLayout[], id: string): WidgetLayout[] {
   const target = layout.find((w) => w.id === id);
   if (!target?.group) return layout;

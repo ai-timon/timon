@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { isChatZone, mergeWorkspaceWidgets, workspaceWidgets } from './widget-defaults';
+import { isChatZone, mergeWorkspaceWidgets, rebuildColumn, workspaceWidgets } from './widget-defaults';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   DndContext,
@@ -44,9 +44,11 @@ import {
   removedWidgets,
   replaceWidget,
   pourZone,
+  placeInColumn,
   widgetsAllowedByConfig,
   widgetsOfZone,
   availableWidgets,
+  type ColumnPlace,
   type ZoneId,
   type WidgetLayout,
 } from './widget-layout';
@@ -155,7 +157,22 @@ type WidgetHostValue = {
   onStyle: (id: string, patch: { borderless?: boolean | undefined; transparent?: boolean | undefined; untitled?: boolean }) => void;
   /** Hides the header of the card this widget is on until it is pointed at; a stack takes the choice whole. */
   onHideHeader: (id: string, hidden: boolean) => void;
+  /** Whether a side column may hold all of these widgets. */
+  columnTakes: (ids: readonly string[], zone: ZoneId) => boolean;
+  /** Puts the widgets of a tile in a side column of the page; `false` when it does not take them. */
+  onPlaceInColumn: (ids: readonly string[], at: ColumnPlace) => boolean;
+  /** The side columns the page has emptied, each with the way to bring it back. */
+  emptyColumns: readonly EmptyColumn[];
+  /** The page says which of its columns hold nothing (`page-columns.tsx`). */
+  onEmptyColumns: (columns: readonly EmptyColumn[]) => void;
+  /** Brings an emptied column back with the widgets it starts with (`rebuildColumn`). */
+  onRebuildColumn: (zone: ZoneId) => void;
 };
+
+/** `open` unfolds a column that was collapsed before it was emptied. */
+export type EmptyColumn = { zone: ZoneId; side: 'left' | 'right'; open?: () => void };
+
+const NO_EMPTY_COLUMN: readonly EmptyColumn[] = [];
 
 const WidgetHostContext = createContext<WidgetHostValue | null>(null);
 
@@ -585,6 +602,20 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     }), true), [mutate]);
   const onHideHeader = useCallback((id: string, hidden: boolean) => mutate((l) => hideWidgetHeader(l, id, hidden), true), [mutate]);
 
+  // The column may be off screen, being empty: its slot, which is its own zone, answers for it.
+  const columnTakes = useCallback((ids: readonly string[], zone: ZoneId) => (
+    ready && ids.length > 0 && ids.every((id) => catalog.byId.has(id) && admissible(id, { id: zone, slot: zone.split('#')[0]! }))
+  ), [ready, catalog, admissible]);
+  const onPlaceInColumn = useCallback((ids: readonly string[], at: ColumnPlace) => {
+    if (!columnTakes(ids, at.zone)) return false;
+    mutate((l) => placeInColumn(l, ids, at), true);
+    return true;
+  }, [columnTakes, mutate]);
+  const [emptyColumns, onEmptyColumns] = useState<readonly EmptyColumn[]>(NO_EMPTY_COLUMN);
+  const onRebuildColumn = useCallback((zone: ZoneId) => {
+    mutate((l) => rebuildColumn(l, workspace.view, zone, chatZonesMounted || isChatZone(zone), isVisible), true);
+  }, [mutate, workspace.view, chatZonesMounted, isVisible]);
+
   // Hover has not changed state, so Escape only dismisses the preview.
   const onDragCancel = useCallback(() => setDragging(null), []);
 
@@ -656,6 +687,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       onMergeZone,
       onShares,
       onSelectTab, onDetach, onStyle, onHideHeader,
+      columnTakes, onPlaceInColumn, emptyColumns, onEmptyColumns, onRebuildColumn,
     }),
     [
       known,
@@ -678,6 +710,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       onMergeZone,
       onShares,
       onSelectTab, onDetach, onStyle, onHideHeader,
+      columnTakes, onPlaceInColumn, emptyColumns, onEmptyColumns, onRebuildColumn,
     ],
   );
 

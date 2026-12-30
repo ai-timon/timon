@@ -456,14 +456,20 @@ On a wide screen, each side can show a second column beside the first. Right-cli
 
 A side column moves like the tiles of [the cockpit](settings.md#the-cockpits-grid), with its tabs and its widgets. Drag the line at its top; a highlighted area shows where it will go before you release:
 
-- on the middle of the other column, or of another tile, the two swap;
-- on the title bar of a tile, it stacks there as a tab;
+- on the middle of the other column, or the lower half of another tile, the two swap;
+- on the title bar or the upper half of a tile, it stacks there as a tab;
 - near an edge of a tile, it takes that side of it: a column can go above or below the conversation, for example;
 - against a border of the page, it takes the full width or the full height.
 
 With the keyboard, right-click the line at its top (or press the Menu key), choose **Move the column…**, then use the arrow keys, **Tab** and **Enter**. Once moved, the column has a title bar with the same buttons as any tile. Close it to put it back beside the conversation, or choose **Put back beside the page** in the menu of its line. Its widgets, tabs and names stay the same everywhere. In a window under 1024 pixels wide, and while you focus on the conversation, moved columns go back to the chat; they return to their place afterwards.
 
 A single widget can leave its column too. Drag it by its title out of the columns: near an edge of a tile, onto a title bar, into an empty space or against a border of the page, it becomes a tile of its own; let go in the middle of the conversation, it stays where it was. Over a column, it goes into that column as usual. Close its tile to put it back in its column, at the place it had.
+
+You can also drag its tile back over a column that shows beside the page. On a widget of that column, the top puts it above, the upper half stacks the two as tabs, the lower half swaps the tile with the whole column, and the bottom puts it below. On **Your widget here**, it takes that place. For a popup, hold **Shift** while you drag it.
+
+### Bring a side column back
+
+A side column goes away when you remove or move its last widget. To bring it back, open the **Customize interface** menu (the palette in the top bar) and choose **Add the left column** or **Add the right column**: it returns with the widgets it had at first, or with **Your widget here** if you placed them elsewhere. You can also drop the tile of a widget on that side of the page: the highlighted area says **Side column on the left** or **Side column on the right**. The project views and the **Agents** page work the same way.
 
 The conversation always keeps enough room. When the window gets too narrow, the second columns fold back into a tab of their first column (one tab per column), then the columns narrow; they come back as the window widens again.
 

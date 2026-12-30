@@ -5,14 +5,18 @@
  *
  * A pointer gesture, not an HTML5 drag. A docked island stays in the grid
  * while an outline of it follows the pointer, small enough to see what it goes
- * over: the middle of a tile trades places with it, its title bar stacks the
- * two, an edge splits that tile, a border of the page spans it
- * (`tileMoveTargetAt`). With Alt held it opens as a popup where it is let go,
- * the only way a drag makes one.
+ * over: its title bar and the upper half of its middle stack the two, the lower
+ * half trades places with it, an edge splits that tile, a border of the page
+ * spans it (`tileMoveTargetAt`). With Alt held it opens as a popup where it is
+ * let go, the only way a drag makes one.
  *
  * A popup follows the pointer itself and stays where it is let go, whatever
  * lies under it. Only with Shift held does it look for a place to dock, the
- * same ones; over the middle of a tile it stays the popup it is.
+ * same ones; the whole middle of a tile stacks it, and over the middle of the
+ * page it stays the popup it is.
+ *
+ * An island made of widgets goes back into a column of the page as well
+ * (`column-drop.ts`).
  *
  * A column of the page moves the same way from its own handle, before it is
  * an island at all: the stage has it as a tile (`lib/page-columns.ts`).
@@ -78,6 +82,11 @@ export type IslandStage = {
   alone: boolean;
 };
 
+/** Where a gesture lands at a point of the screen, given what the tiles alone answer (`aimAtColumns`). */
+export type IslandAim = (
+  source: IslandDragSource, stage: IslandStage, clientX: number, clientY: number, tiles: () => IslandDropTarget | null,
+) => IslandDropTarget | null;
+
 /** What a move reads of the pointer, kept to look again when only a key changed. */
 type PointerAt = Pick<PointerEvent, 'clientX' | 'clientY' | 'altKey' | 'shiftKey'>;
 
@@ -89,6 +98,7 @@ export function useIslandWindowMove({
   refusalOf,
   drop,
   headerOf,
+  aim,
 }: {
   container: RefObject<HTMLDivElement | null>;
   treeRef: { readonly current: IslandTree };
@@ -99,6 +109,8 @@ export function useIslandWindowMove({
   drop: (leafId: string, target: IslandDropTarget) => boolean;
   /** The title bar of an island, which stacks what is dropped on it. */
   headerOf: (leafId: string) => number;
+  /** The columns of the page first, then what the tiles answer. */
+  aim: IslandAim;
 }): { state: IslandWindowMove | null; start: (e: ReactPointerEvent<HTMLElement>, leafId: string, fromButton?: boolean) => void } {
   const [state, setState] = useState<IslandWindowMove | null>(null);
   const stageRef = useRef(stageOf);
@@ -109,6 +121,8 @@ export function useIslandWindowMove({
   refusalRef.current = refusalOf;
   const headerRef = useRef(headerOf);
   headerRef.current = headerOf;
+  const aimRef = useRef(aim);
+  aimRef.current = aim;
   const dropRef = useRef(drop);
   dropRef.current = drop;
   const cleanup = useRef<(() => void) | null>(null);
@@ -159,7 +173,7 @@ export function useIslandWindowMove({
       if (tile && ev.altKey) return { kind: 'float', rect: floatRectAt((x - box.x) / box.width, (y - box.y) / box.height) };
       const popups = new Set((stage.tree.floats ?? []).map((f) => f.leaf.id));
       const bars = { headerOf: headerRef.current, tabIndexAt: tabIndexIn(frame, origin.left) };
-      const aimed = tileMoveTargetAt(layout, box, x, y, stage.tree, popups, !tile, bars);
+      const aimed = aimRef.current(source, stage, ev.clientX, ev.clientY, () => tileMoveTargetAt(layout, box, x, y, stage.tree, popups, !tile, bars));
       return aimed && refusalOf(aimed) !== 'self' ? aimed : null;
     };
     const move = (ev: PointerAt) => {
