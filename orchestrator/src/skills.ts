@@ -673,7 +673,8 @@ Pages, by use: \`overview\`, \`quickstart\` (first plugin, start here),
 \`forge\` (a project's GitHub repository), \`kanban-pipelines\` (pipelines, step kinds, approvals), \`agents\` (shipping skills), \`missions-control\`, \`screen-and-chat\`,
 \`browser\`, \`events\`, \`contracts\` (calls between plugins), \`kanban-sync\`, \`webhooks\`, \`integrations\`,
 \`connections\`, \`automations\`, \`administration\`, \`project-sharing\` (who may
-see and act on a project), \`ui-kit\` (translations),
+see and act on a project), \`components\` (which existing component answers
+which need: read it before you write any interface), \`ui-kit\` (translations),
 \`testing\`, \`distribution\` (ship to someone else: the rules and the pre-ship
 check below), \`publishing\`, and \`examples\` (the cookbook).
 

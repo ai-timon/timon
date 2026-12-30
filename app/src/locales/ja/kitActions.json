@@ -1,0 +1,13 @@
+{
+  "kitActions": {
+    "required": "必須",
+    "search": "検索",
+    "shortcut": "Ctrl K",
+    "searchShortcut": "検索（Ctrl K）",
+    "searching": "検索中…",
+    "counter": "{count} / {limit}",
+    "near": "もうすぐ文字数の上限に達します。",
+    "over": "文字数の上限を超えています。",
+    "empty": "該当する項目がありません"
+  }
+}

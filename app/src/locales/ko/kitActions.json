@@ -1,0 +1,13 @@
+{
+  "kitActions": {
+    "required": "필수",
+    "search": "검색",
+    "shortcut": "Ctrl K",
+    "searchShortcut": "검색(Ctrl K)",
+    "searching": "검색 중…",
+    "counter": "{count} / {limit}",
+    "near": "글자 수 제한에 거의 도달했습니다.",
+    "over": "글자 수 제한을 초과했습니다.",
+    "empty": "검색 결과 없음"
+  }
+}

@@ -84,6 +84,25 @@ export const tools = [
     },
   },
   {
+    name: 'memory_rule_update',
+    title: 'Edit a memory rule',
+    description:
+      'Changes the text, kind or tier of a memory rule in place (CLI `timon memory rule update`): same id, same scope, and what you do not pass stays; ids come from memory_rule_list. ' +
+      'A new text makes the agents the rule may have reached start a fresh conversation at their next mission (`fresh_conversation`; `dry_run` of memory_rule_rm names them beforehand); a new kind or tier does not. ' +
+      '`keep_conversations: true` leaves their conversations alone, though they still hold the old wording: for a typo or a date, never to correct a wrong instruction.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: ['string', 'number'] },
+        text: { type: 'string', description: 'The whole new text, not a fragment.' },
+        kind: { type: 'string', enum: ['pitfall', 'decision', 'preference'] },
+        tier: { type: 'string', enum: ['normal', 'core'] },
+        keep_conversations: { type: 'boolean', description: 'The new text means the same: reset nobody.' },
+      },
+      required: ['id'],
+    },
+  },
+  {
     name: 'memory_rule_rm',
     title: 'Delete a memory rule',
     description: 'Deletes a memory rule by id (CLI `timon memory rule rm`); ids come from memory_rule_list. The agents the rule may have reached start a fresh conversation at their next mission (`fresh_conversation`); `dry_run` names them without deleting.',
@@ -185,6 +204,19 @@ export const handlers = {
       if (args[key] !== undefined) body[key] = args[key];
     }
     return await call('PUT', path, body);
+  },
+  async memory_rule_update(args, { call }) {
+    const body = {};
+    // Values cross as they are: the daemon refuses the ones it does not know, and an edit of nothing.
+    for (const key of ['text', 'kind', 'tier', 'keep_conversations']) if (args[key] !== undefined) body[key] = args[key];
+    const { fresh_conversation: named, ...rule } = await call('PATCH', `/api/memory/rules/${enc(String(args.id))}`, body);
+    // Read from the answer, not from the request: a daemon that predates `keep_conversations` resets the agents.
+    const fresh = Array.isArray(named) ? named : [];
+    return {
+      rule,
+      fresh_conversation: fresh,
+      ...(fresh.length ? { note: 'These agents will start a fresh conversation at their next mission: their earlier session still held the old wording.' } : {}),
+    };
   },
   async memory_rule_rm(args, { call }) {
     // Any other value than a boolean goes to the daemon, which refuses what it does not know: "yes" must not delete.

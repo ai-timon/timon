@@ -19,6 +19,9 @@ precedence over this file.
 - The user documentation, at <https://docs.timon-ai.com>, comes from
   `public-docs/`. Plugin authors start from
   <https://docs.timon-ai.com/plugins/quickstart>.
+- Before writing any interface,
+  [`public-docs/docs/plugins/components.md`](public-docs/docs/plugins/components.md):
+  which existing component answers which need. Reuse one before creating one.
 
 ## Architecture
 

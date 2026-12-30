@@ -9,6 +9,10 @@
  * Each source is an ES module that re-exports from the single React and the
  * single component tree the app owns — a plugin never bundles its own.
  */
+import { KIT_SHEETS } from '../../components/kit/sheets';
+
+const kitNames = [...Object.values(KIT_SHEETS).flat(), 'AgentTabList', 'IslandWorkspace'];
+
 /** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
 const SYSTEM_NAMES = [
   'AGENTS_CHANGED_EVENT', 'AGENTS_STRUCTURE_CHANGED_EVENT', 'ALL_FILTER', 'ATTENTION_TEXT', 'AccountLinkDialog', 'ActiveAgentAvatar',
@@ -116,7 +120,8 @@ export const PLATFORM_MODULE_SOURCES: Record<string, string> = {
     + 'useItemTile=u.useItemTile,useItemRow=u.useItemRow,useItemPage=u.useItemPage,'
     + 'useSkillRecipients=u.useSkillRecipients,useSkillHolders=u.useSkillHolders,'
     + 'useConnectorAccess=u.useConnectorAccess,'
-    + 'useMessagingConnections=u.useMessagingConnections;',
+    + 'useMessagingConnections=u.useMessagingConnections,'
+    + kitNames.map((name) => `Kit${name}=u.Kit${name}`).join(',') + ';',
   'api.js': 'export const api=globalThis.__TIMON_PLATFORM__.api;',
   'theme.js': 'export const theme=globalThis.__TIMON_PLATFORM__.theme;',
   'navigate.js': 'export const navigate=globalThis.__TIMON_PLATFORM__.navigate;',

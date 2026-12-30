@@ -1,0 +1,13 @@
+{
+  "kitActions": {
+    "required": "Verplicht",
+    "search": "Zoeken",
+    "shortcut": "Ctrl K",
+    "searchShortcut": "Zoeken (Ctrl K)",
+    "searching": "Zoeken…",
+    "counter": "{count} / {limit}",
+    "near": "Je hebt de tekenlimiet bijna bereikt.",
+    "over": "Je hebt de tekenlimiet overschreden.",
+    "empty": "Geen resultaten"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "kitOverlays": {
+    "close": "Sluiten",
+    "cancel": "Annuleren",
+    "back": "Terug",
+    "notifications": "Meldingen",
+    "agents": "TIMs",
+    "conversations": "Gesprekken",
+    "actions": "Acties",
+    "pages": "Pagina’s",
+    "expert": "Overschakelen naar de expertmodus",
+    "seeAll": "Alle {count} bekijken",
+    "results": "{count, plural, one {# resultaat} other {# resultaten}}",
+    "search": "Zoeken",
+    "loading": "Gesprekken laden…",
+    "home": "Timon, Start",
+    "cockpit": "Timon, Cockpit",
+    "skip": "Naar de inhoud",
+    "main": "Hoofdnavigatie",
+    "recent": "Recent",
+    "escape": "Esc",
+    "enter": "Enter",
+    "choose": "kiezen",
+    "open": "openen",
+    "resultActions": "acties voor dit resultaat",
+    "searchHint": "Zoek of voer een actie uit…",
+    "emptyTitle": "Niets voor ‘{query}’",
+    "emptyHint": "Probeer de naam van een TIM, een pagina of een gesprek."
+  }
+}

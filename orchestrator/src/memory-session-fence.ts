@@ -85,35 +85,50 @@ export function fenceSessionsForRule(rule: RuleTarget, at: number = Date.now()):
   return agents;
 }
 
-/**
- * Whether an edit takes away from the agents something the rule used to tell
- * them: its text, its audience, or its being active at all. Raising its tier or
- * re-labelling its kind changes nothing an earlier session holds.
- */
-export function ruleEditRevokes(before: MemoryRuleRow, after: MemoryRuleRow): boolean {
-  if (before.text !== after.text) return true;
+/** Whether an edit withdraws the rule from agents it used to reach: its audience, or its being active at all. */
+function ruleEditWithdraws(before: MemoryRuleRow, after: MemoryRuleRow): boolean {
   if (before.scope !== after.scope || before.project !== after.project
     || before.agent !== after.agent || before.role !== after.role) return true;
   if (!before.attended_only && after.attended_only) return true;
   return before.status === 'active' && after.status !== 'active';
 }
 
+/**
+ * Whether an edit takes away from the agents something the rule used to tell
+ * them: its text, its audience, or its being active at all. Raising its tier or
+ * re-labelling its kind changes nothing an earlier session holds.
+ */
+export function ruleEditRevokes(before: MemoryRuleRow, after: MemoryRuleRow): boolean {
+  return before.text !== after.text || ruleEditWithdraws(before, after);
+}
+
 type RulePatch = Parameters<typeof dbApi.updateRule>[1];
+export type ReviseOptions = {
+  /**
+   * The new text says the same thing (a typo, a date): the sessions that hold
+   * the old wording stay resumable. Only the caller can know that, so it is
+   * never assumed, and it covers the text alone: an edit that also withdraws
+   * the rule from an agent still fences.
+   */
+  keepConversations?: boolean;
+};
 type RuleChange = { rule: MemoryRuleRow; freshConversation: string[] };
 
 /**
  * Changes a stored rule. An edit that takes something away from the agents
- * (`ruleEditRevokes`) fences the agents the OLD rule reached; a re-tier or a
- * support bump fences nobody. `undefined` when the rule does not exist.
+ * (`ruleEditRevokes`) fences the agents the OLD rule reached; a re-tier, a
+ * support bump or a rewording the caller vouches for (`keepConversations`)
+ * fences nobody. `undefined` when the rule does not exist.
  */
-export function reviseMemoryRule(id: number, patch: RulePatch, at: number = Date.now()): RuleChange | undefined {
+export function reviseMemoryRule(id: number, patch: RulePatch, opts: ReviseOptions = {}): RuleChange | undefined {
   const before = dbApi.getRule(id);
   if (!before) return undefined;
   const rule = dbApi.updateRule(id, patch);
   if (!rule) return undefined;
   // The old wording is gone from the rule: it goes from the audit trail too.
   if (before.text !== rule.text) dbApi.redactMemoryAuditText(id, before.text);
-  return { rule, freshConversation: ruleEditRevokes(before, rule) ? fenceSessionsForRule(before, at) : [] };
+  const fences = opts.keepConversations ? ruleEditWithdraws(before, rule) : ruleEditRevokes(before, rule);
+  return { rule, freshConversation: fences ? fenceSessionsForRule(before) : [] };
 }
 
 /**

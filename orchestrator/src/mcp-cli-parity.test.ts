@@ -96,6 +96,7 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['project_integration_get', { slug: 'p', check: true }, 'POST /api/projects/p/integration/check'],
   ['project_integration_set', { slug: 'p', mode: 'pr', account: 'bot', gh_config_dir: null }, 'PUT /api/projects/p/integration', { mode: 'pr', account: 'bot', gh_config_dir: null }],
   ['project_integration_set', { slug: 'p', reset: true }, 'DELETE /api/projects/p/integration'],
+  ['memory_rule_update', { id: 4, text: 'new', tier: 'core' }, 'PATCH /api/memory/rules/4', { text: 'new', tier: 'core' }],
   ['memory_rule_rm', { id: 4 }, 'DELETE /api/memory/rules/4'],
   ['memory_search', { query: 'a b' }, 'GET /api/memory/search?q=a%20b'],
   ['memory_overview', {}, 'GET /api/memory/overview'],

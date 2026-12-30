@@ -12,6 +12,7 @@ import { MousePointer2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
+import { BESIDE_SETTINGS } from '@/lib/settings-cutout';
 import { fetchComputerStatus, sendComputerControl, type ComputerStatus } from '@/lib/computer-use';
 
 const POLL_ACTIVE_MS = 2_000;
@@ -34,6 +35,7 @@ export function ComputerUseBanner({
   return (
     <div
       role="status"
+      {...BESIDE_SETTINGS}
       data-computer-use-banner={stopped ? 'stopped' : waiting ? 'screen-locked' : 'active'}
       className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-lg bg-warning/10 px-3.5 py-2.5 text-[12.5px] text-warning shadow-lg backdrop-blur"
     >
