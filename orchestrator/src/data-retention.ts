@@ -54,19 +54,20 @@ function pruneLearningsFile(path: string, cutoff: number): number {
   const removed = lines.length - keep.length;
   if (removed === 0) return 0;
   const tmp = `${path}.retention-tmp`;
-  writeFileSync(tmp, keep.length ? keep.join('\n') + '\n' : '');
-  // An agent appending meanwhile would lose its line to the rename: leave the
-  // file for the next pass instead.
-  const now = statSync(path);
-  if (now.size !== before.size || now.mtimeMs !== before.mtimeMs) {
-    rmSync(tmp, { force: true });
-    return 0;
-  }
   try {
+    writeFileSync(tmp, keep.length ? keep.join('\n') + '\n' : '');
+    // An agent appending meanwhile would lose its line to the rename: leave the
+    // file for the next pass instead.
+    const now = statSync(path);
+    if (now.size !== before.size || now.mtimeMs !== before.mtimeMs) {
+      rmSync(tmp, { force: true });
+      return 0;
+    }
     renameSync(tmp, path);
   } catch (e) {
-    // Windows refuses to replace a file another process holds open: the
-    // agent's own append. The next pass tries again; no copy is left behind.
+    // The disk is full, the file is gone, or Windows refuses to replace a file
+    // another process holds open (the agent's own append). The next pass tries
+    // again; no copy is left behind.
     rmSync(tmp, { force: true });
     throw e;
   }
@@ -98,6 +99,8 @@ export function pruneOldLearnings(now = Date.now()): { rows: number; lines: numb
 
 /** Missions listed per query: each costs a few index probes. */
 const MISSION_PAGE = 200;
+/** Events deleted between two pauses, unless the caller gives a usable size. */
+const DEFAULT_SLICE_ROWS = 5_000;
 
 export type EventsPruneOptions = { now?: number; sliceRows?: number; pauseMs?: number; stopped?: () => boolean };
 
@@ -109,7 +112,9 @@ export type EventsPruneOptions = { now?: number; sliceRows?: number; pauseMs?: n
  * writes.
  */
 export async function pruneOldEvents(opts: EventsPruneOptions = {}): Promise<number> {
-  const { now = Date.now(), sliceRows = 5_000, pauseMs = 200, stopped = () => false } = opts;
+  const { now = Date.now(), sliceRows = DEFAULT_SLICE_ROWS, pauseMs = 200, stopped = () => false } = opts;
+  // Below one row the loop never ends, and SQLite refuses a LIMIT that is not an integer.
+  const batchSize = Number.isFinite(sliceRows) && sliceRows >= 1 ? Math.floor(sliceRows) : DEFAULT_SLICE_ROWS;
   const days = settingInt('TIMON_EVENTS_RETENTION_DAYS');
   if (days <= 0) return 0;
   const cutoff = now - days * DAY;
@@ -129,8 +134,8 @@ export async function pruneOldEvents(opts: EventsPruneOptions = {}): Promise<num
       for (const table of tables) {
         for (;;) {
           if (stopped()) break;
-          if (sinceYield >= sliceRows) { await pause(); sinceYield = 0; }
-          const room = sliceRows - sinceYield;
+          if (sinceYield >= batchSize) { await pause(); sinceYield = 0; }
+          const room = batchSize - sinceYield;
           const slice = dbApi.pruneMissionEventsBatch(table, mission.id, cutoff, archive, room, days);
           dropped += slice;
           sinceYield += slice;
