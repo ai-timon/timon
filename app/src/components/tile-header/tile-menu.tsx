@@ -28,6 +28,7 @@ import {
 import type { GlassScope } from '@/lib/glass-scope';
 import { t } from '@/lib/i18n';
 import type { TabLook } from '@/lib/island-tree';
+import { TileAboutLines, type TileAbout } from './tile-about';
 
 export type TileAppearance = {
   borderless: boolean;
@@ -44,6 +45,8 @@ export type TileMenuEntry = { key: string; label: string; icon?: ReactNode; onSe
 export type TileMenuItemsProps = {
   /** What the entries name. */
   title: string;
+  /** What it says of itself, above everything that can be done to it. */
+  about?: TileAbout | null;
   /** What only this kind of content, or this widget, can do. */
   extra?: readonly TileMenuEntry[];
   onPopup?: () => void;
@@ -61,10 +64,11 @@ export type TileMenuItemsProps = {
 };
 
 export function TileMenuItems({
-  title, extra, onPopup, onDock, onPin, pinned, onMinimize, glass, header, onDetachTab, appearance, onClose, onDelete,
+  title, about, extra, onPopup, onDock, onPin, pinned, onMinimize, glass, header, onDetachTab, appearance, onClose, onDelete,
 }: TileMenuItemsProps): ReactElement {
   return (
     <>
+      <TileAboutLines about={about} />
       {extra?.map((item) => (
         <DropdownMenuItem key={item.key} data-tile-menu={item.key} onSelect={item.onSelect}>
           {item.icon ?? <span className="size-4 shrink-0" />}

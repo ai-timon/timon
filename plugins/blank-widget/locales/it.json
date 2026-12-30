@@ -23,7 +23,7 @@
   "live": {
     "on": "In tempo reale",
     "waiting": "Recupero dei primi valori…",
-    "dates": "Valori del {read}. Pagina scritta il {written}.",
+    "filled": "Compilato da {agent}",
     "failing": "«{source}» non risponde.",
     "off": "«{source}» non è disponibile: il suo plugin è disattivato o è stato rimosso.",
     "denied": "Non hai più accesso a «{source}».",
@@ -32,7 +32,7 @@
     "none": "Ancora nessun valore."
   },
   "edit": {
-    "open": "Modifica questo widget",
+    "open": "Rinomina o modifica",
     "title": "Impostazioni del widget",
     "save": "Salva",
     "cancel": "Annulla",

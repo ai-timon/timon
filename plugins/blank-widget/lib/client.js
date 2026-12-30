@@ -4,10 +4,10 @@ import { installPackageStyles, scopedToPackage } from "@timon/system";
 import { onAccountChange } from "@timon/ui";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-blank-widget]) .sr-only, :where([data-timon-in-blank-widget]).sr-only {\nposition: absolute;\nwidth: 1px;\nheight: 1px;\npadding: 0;\nmargin: -1px;\noverflow: hidden;\nclip: rect(0, 0, 0, 0);\nwhite-space: nowrap;\nborder-width: 0\n}\n:where([data-timon-in-blank-widget]) .mx-3, :where([data-timon-in-blank-widget]).mx-3 {\nmargin-left: 0.75rem;\nmargin-right: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .ml-auto, :where([data-timon-in-blank-widget]).ml-auto {\nmargin-left: auto\n}\n:where([data-timon-in-blank-widget]) .mt-2, :where([data-timon-in-blank-widget]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-blank-widget]) .flex, :where([data-timon-in-blank-widget]).flex {\ndisplay: flex\n}\n:where([data-timon-in-blank-widget]) .hidden, :where([data-timon-in-blank-widget]).hidden {\ndisplay: none\n}\n:where([data-timon-in-blank-widget]) .size-3, :where([data-timon-in-blank-widget]).size-3 {\nwidth: 0.75rem;\nheight: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .size-3\\.5, :where([data-timon-in-blank-widget]).size-3\\.5 {\nwidth: 0.875rem;\nheight: 0.875rem\n}\n:where([data-timon-in-blank-widget]) .h-7, :where([data-timon-in-blank-widget]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-blank-widget]) .h-8, :where([data-timon-in-blank-widget]).h-8 {\nheight: 2rem\n}\n:where([data-timon-in-blank-widget]) .h-full, :where([data-timon-in-blank-widget]).h-full {\nheight: 100%\n}\n:where([data-timon-in-blank-widget]) .min-h-0, :where([data-timon-in-blank-widget]).min-h-0 {\nmin-height: 0px\n}\n:where([data-timon-in-blank-widget]) .min-w-0, :where([data-timon-in-blank-widget]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-blank-widget]) .flex-1, :where([data-timon-in-blank-widget]).flex-1 {\nflex: 1 1 0%\n}\n:where([data-timon-in-blank-widget]) .shrink-0, :where([data-timon-in-blank-widget]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-blank-widget]) .grow, :where([data-timon-in-blank-widget]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-blank-widget]) .flex-col, :where([data-timon-in-blank-widget]).flex-col {\nflex-direction: column\n}\n:where([data-timon-in-blank-widget]) .flex-wrap, :where([data-timon-in-blank-widget]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-blank-widget]) .items-start, :where([data-timon-in-blank-widget]).items-start {\nalign-items: flex-start\n}\n:where([data-timon-in-blank-widget]) .items-center, :where([data-timon-in-blank-widget]).items-center {\nalign-items: center\n}\n:where([data-timon-in-blank-widget]) .gap-0\\.5, :where([data-timon-in-blank-widget]).gap-0\\.5 {\ngap: 0.125rem\n}\n:where([data-timon-in-blank-widget]) .gap-1, :where([data-timon-in-blank-widget]).gap-1 {\ngap: 0.25rem\n}\n:where([data-timon-in-blank-widget]) .gap-1\\.5, :where([data-timon-in-blank-widget]).gap-1\\.5 {\ngap: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .gap-2\\.5, :where([data-timon-in-blank-widget]).gap-2\\.5 {\ngap: 0.625rem\n}\n:where([data-timon-in-blank-widget]) .gap-3, :where([data-timon-in-blank-widget]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .self-start, :where([data-timon-in-blank-widget]).self-start {\nalign-self: flex-start\n}\n:where([data-timon-in-blank-widget]) .truncate, :where([data-timon-in-blank-widget]).truncate {\noverflow: hidden;\ntext-overflow: ellipsis;\nwhite-space: nowrap\n}\n:where([data-timon-in-blank-widget]) .rounded-lg, :where([data-timon-in-blank-widget]).rounded-lg {\nborder-radius: var(--radius)\n}\n:where([data-timon-in-blank-widget]) .bg-muted\\/50, :where([data-timon-in-blank-widget]).bg-muted\\/50 {\nbackground-color: hsl(var(--muted) / 0.5)\n}\n:where([data-timon-in-blank-widget]) .bg-muted\\/60, :where([data-timon-in-blank-widget]).bg-muted\\/60 {\nbackground-color: hsl(var(--muted) / 0.6)\n}\n:where([data-timon-in-blank-widget]) .p-0, :where([data-timon-in-blank-widget]).p-0 {\npadding: 0px\n}\n:where([data-timon-in-blank-widget]) .p-3, :where([data-timon-in-blank-widget]).p-3 {\npadding: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .px-2\\.5, :where([data-timon-in-blank-widget]).px-2\\.5 {\npadding-left: 0.625rem;\npadding-right: 0.625rem\n}\n:where([data-timon-in-blank-widget]) .px-3, :where([data-timon-in-blank-widget]).px-3 {\npadding-left: 0.75rem;\npadding-right: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .px-4, :where([data-timon-in-blank-widget]).px-4 {\npadding-left: 1rem;\npadding-right: 1rem\n}\n:where([data-timon-in-blank-widget]) .py-1, :where([data-timon-in-blank-widget]).py-1 {\npadding-top: 0.25rem;\npadding-bottom: 0.25rem\n}\n:where([data-timon-in-blank-widget]) .py-1\\.5, :where([data-timon-in-blank-widget]).py-1\\.5 {\npadding-top: 0.375rem;\npadding-bottom: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .pb-2, :where([data-timon-in-blank-widget]).pb-2 {\npadding-bottom: 0.5rem\n}\n:where([data-timon-in-blank-widget]) .pl-3, :where([data-timon-in-blank-widget]).pl-3 {\npadding-left: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .pr-1\\.5, :where([data-timon-in-blank-widget]).pr-1\\.5 {\npadding-right: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .pt-1\\.5, :where([data-timon-in-blank-widget]).pt-1\\.5 {\npadding-top: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .pt-2, :where([data-timon-in-blank-widget]).pt-2 {\npadding-top: 0.5rem\n}\n:where([data-timon-in-blank-widget]) .text-\\[11\\.5px\\], :where([data-timon-in-blank-widget]).text-\\[11\\.5px\\] {\nfont-size: 11.5px\n}\n:where([data-timon-in-blank-widget]) .text-\\[11px\\], :where([data-timon-in-blank-widget]).text-\\[11px\\] {\nfont-size: 11px\n}\n:where([data-timon-in-blank-widget]) .text-xs, :where([data-timon-in-blank-widget]).text-xs {\nfont-size: 0.75rem;\nline-height: 1rem\n}\n:where([data-timon-in-blank-widget]) .font-medium, :where([data-timon-in-blank-widget]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-blank-widget]) .tabular-nums, :where([data-timon-in-blank-widget]).tabular-nums {\n--tw-numeric-spacing: tabular-nums;\nfont-variant-numeric: var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)\n}\n:where([data-timon-in-blank-widget]) .leading-relaxed, :where([data-timon-in-blank-widget]).leading-relaxed {\nline-height: 1.625\n}\n:where([data-timon-in-blank-widget]) .leading-snug, :where([data-timon-in-blank-widget]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-blank-widget]) .text-destructive, :where([data-timon-in-blank-widget]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-blank-widget]) .text-foreground, :where([data-timon-in-blank-widget]).text-foreground {\ncolor: hsl(var(--foreground))\n}\n:where([data-timon-in-blank-widget]) .text-muted-foreground, :where([data-timon-in-blank-widget]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-blank-widget]) .text-warning, :where([data-timon-in-blank-widget]).text-warning {\ncolor: hsl(var(--warning))\n}\n:where([data-timon-in-blank-widget]) .filter, :where([data-timon-in-blank-widget]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-blank-widget]) .running, :where([data-timon-in-blank-widget]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-blank-widget]) .\\[overflow-wrap\\:anywhere\\], :where([data-timon-in-blank-widget]).\\[overflow-wrap\\:anywhere\\] {\noverflow-wrap: anywhere\n}\n:where([data-timon-in-blank-widget]) .hover\\:bg-destructive\\/10:hover, :where([data-timon-in-blank-widget]).hover\\:bg-destructive\\/10:hover {\nbackground-color: hsl(var(--destructive) / 0.1)\n}\n:where([data-timon-in-blank-widget]) .hover\\:text-destructive:hover, :where([data-timon-in-blank-widget]).hover\\:text-destructive:hover {\ncolor: hsl(var(--destructive))\n}\n@media (min-width: 768px) {\n:is([data-timon-in-blank-widget]) .md\\:text-xs, :is([data-timon-in-blank-widget]).md\\:text-xs {\nfont-size: 0.75rem;\nline-height: 1rem\n}\n}";
+var styles_default = ":where([data-timon-in-blank-widget]) .sr-only, :where([data-timon-in-blank-widget]).sr-only {\nposition: absolute;\nwidth: 1px;\nheight: 1px;\npadding: 0;\nmargin: -1px;\noverflow: hidden;\nclip: rect(0, 0, 0, 0);\nwhite-space: nowrap;\nborder-width: 0\n}\n:where([data-timon-in-blank-widget]) .mx-3, :where([data-timon-in-blank-widget]).mx-3 {\nmargin-left: 0.75rem;\nmargin-right: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .my-2, :where([data-timon-in-blank-widget]).my-2 {\nmargin-top: 0.5rem;\nmargin-bottom: 0.5rem\n}\n:where([data-timon-in-blank-widget]) .flex, :where([data-timon-in-blank-widget]).flex {\ndisplay: flex\n}\n:where([data-timon-in-blank-widget]) .hidden, :where([data-timon-in-blank-widget]).hidden {\ndisplay: none\n}\n:where([data-timon-in-blank-widget]) .size-3\\.5, :where([data-timon-in-blank-widget]).size-3\\.5 {\nwidth: 0.875rem;\nheight: 0.875rem\n}\n:where([data-timon-in-blank-widget]) .size-4, :where([data-timon-in-blank-widget]).size-4 {\nwidth: 1rem;\nheight: 1rem\n}\n:where([data-timon-in-blank-widget]) .h-7, :where([data-timon-in-blank-widget]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-blank-widget]) .h-8, :where([data-timon-in-blank-widget]).h-8 {\nheight: 2rem\n}\n:where([data-timon-in-blank-widget]) .h-full, :where([data-timon-in-blank-widget]).h-full {\nheight: 100%\n}\n:where([data-timon-in-blank-widget]) .min-h-0, :where([data-timon-in-blank-widget]).min-h-0 {\nmin-height: 0px\n}\n:where([data-timon-in-blank-widget]) .min-w-0, :where([data-timon-in-blank-widget]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-blank-widget]) .flex-1, :where([data-timon-in-blank-widget]).flex-1 {\nflex: 1 1 0%\n}\n:where([data-timon-in-blank-widget]) .shrink-0, :where([data-timon-in-blank-widget]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-blank-widget]) .grow, :where([data-timon-in-blank-widget]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-blank-widget]) .flex-col, :where([data-timon-in-blank-widget]).flex-col {\nflex-direction: column\n}\n:where([data-timon-in-blank-widget]) .flex-wrap, :where([data-timon-in-blank-widget]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-blank-widget]) .items-start, :where([data-timon-in-blank-widget]).items-start {\nalign-items: flex-start\n}\n:where([data-timon-in-blank-widget]) .items-center, :where([data-timon-in-blank-widget]).items-center {\nalign-items: center\n}\n:where([data-timon-in-blank-widget]) .gap-1, :where([data-timon-in-blank-widget]).gap-1 {\ngap: 0.25rem\n}\n:where([data-timon-in-blank-widget]) .gap-1\\.5, :where([data-timon-in-blank-widget]).gap-1\\.5 {\ngap: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .gap-2\\.5, :where([data-timon-in-blank-widget]).gap-2\\.5 {\ngap: 0.625rem\n}\n:where([data-timon-in-blank-widget]) .gap-3, :where([data-timon-in-blank-widget]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .self-start, :where([data-timon-in-blank-widget]).self-start {\nalign-self: flex-start\n}\n:where([data-timon-in-blank-widget]) .rounded-lg, :where([data-timon-in-blank-widget]).rounded-lg {\nborder-radius: var(--radius)\n}\n:where([data-timon-in-blank-widget]) .bg-muted\\/50, :where([data-timon-in-blank-widget]).bg-muted\\/50 {\nbackground-color: hsl(var(--muted) / 0.5)\n}\n:where([data-timon-in-blank-widget]) .bg-muted\\/60, :where([data-timon-in-blank-widget]).bg-muted\\/60 {\nbackground-color: hsl(var(--muted) / 0.6)\n}\n:where([data-timon-in-blank-widget]) .p-0, :where([data-timon-in-blank-widget]).p-0 {\npadding: 0px\n}\n:where([data-timon-in-blank-widget]) .p-3, :where([data-timon-in-blank-widget]).p-3 {\npadding: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .px-2\\.5, :where([data-timon-in-blank-widget]).px-2\\.5 {\npadding-left: 0.625rem;\npadding-right: 0.625rem\n}\n:where([data-timon-in-blank-widget]) .px-4, :where([data-timon-in-blank-widget]).px-4 {\npadding-left: 1rem;\npadding-right: 1rem\n}\n:where([data-timon-in-blank-widget]) .py-1, :where([data-timon-in-blank-widget]).py-1 {\npadding-top: 0.25rem;\npadding-bottom: 0.25rem\n}\n:where([data-timon-in-blank-widget]) .py-1\\.5, :where([data-timon-in-blank-widget]).py-1\\.5 {\npadding-top: 0.375rem;\npadding-bottom: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .pb-4, :where([data-timon-in-blank-widget]).pb-4 {\npadding-bottom: 1rem\n}\n:where([data-timon-in-blank-widget]) .pl-3, :where([data-timon-in-blank-widget]).pl-3 {\npadding-left: 0.75rem\n}\n:where([data-timon-in-blank-widget]) .pr-1\\.5, :where([data-timon-in-blank-widget]).pr-1\\.5 {\npadding-right: 0.375rem\n}\n:where([data-timon-in-blank-widget]) .pt-2, :where([data-timon-in-blank-widget]).pt-2 {\npadding-top: 0.5rem\n}\n:where([data-timon-in-blank-widget]) .text-\\[11\\.5px\\], :where([data-timon-in-blank-widget]).text-\\[11\\.5px\\] {\nfont-size: 11.5px\n}\n:where([data-timon-in-blank-widget]) .text-xs, :where([data-timon-in-blank-widget]).text-xs {\nfont-size: 0.75rem;\nline-height: 1rem\n}\n:where([data-timon-in-blank-widget]) .font-medium, :where([data-timon-in-blank-widget]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-blank-widget]) .leading-relaxed, :where([data-timon-in-blank-widget]).leading-relaxed {\nline-height: 1.625\n}\n:where([data-timon-in-blank-widget]) .leading-snug, :where([data-timon-in-blank-widget]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-blank-widget]) .text-destructive, :where([data-timon-in-blank-widget]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-blank-widget]) .text-foreground, :where([data-timon-in-blank-widget]).text-foreground {\ncolor: hsl(var(--foreground))\n}\n:where([data-timon-in-blank-widget]) .text-muted-foreground, :where([data-timon-in-blank-widget]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-blank-widget]) .filter, :where([data-timon-in-blank-widget]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-blank-widget]) .running, :where([data-timon-in-blank-widget]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-blank-widget]) .\\[overflow-wrap\\:anywhere\\], :where([data-timon-in-blank-widget]).\\[overflow-wrap\\:anywhere\\] {\noverflow-wrap: anywhere\n}\n:where([data-timon-in-blank-widget]) .hover\\:bg-destructive\\/10:hover, :where([data-timon-in-blank-widget]).hover\\:bg-destructive\\/10:hover {\nbackground-color: hsl(var(--destructive) / 0.1)\n}\n:where([data-timon-in-blank-widget]) .hover\\:text-destructive:hover, :where([data-timon-in-blank-widget]).hover\\:text-destructive:hover {\ncolor: hsl(var(--destructive))\n}\n@media (min-width: 768px) {\n:is([data-timon-in-blank-widget]) .md\\:text-xs, :is([data-timon-in-blank-widget]).md\\:text-xs {\nfont-size: 0.75rem;\nline-height: 1rem\n}\n}";
 
 // src/card.tsx
-import { createElement as createElement3, Fragment, useEffect as useEffect2, useId, useRef, useState as useState2 } from "react";
+import { createElement as createElement3, useEffect as useEffect2, useId, useRef, useState as useState2 } from "react";
 
 // ../../app/node_modules/lucide-react/dist/esm/createLucideIcon.js
 import { forwardRef as forwardRef2, createElement as createElement2 } from "react";
@@ -102,8 +102,8 @@ var Pencil = createLucideIcon("Pencil", [
 ]);
 
 // src/card.tsx
-import { copyToClipboard, SandboxedDocument, useAgentLabels, WidgetButton } from "@timon/system";
-import { apiErrorMessage, Button, confirmAction, formatDateTime, formatRelativeTime, Input, Tile, useWidgetMenu } from "@timon/ui";
+import { copyToClipboard, SandboxedDocument, useAgentLabels, useWidgetAbout, WidgetButton } from "@timon/system";
+import { apiErrorMessage, Button, confirmAction, formatDateTime, formatRelativeTime, Input, Tile } from "@timon/ui";
 
 // src/figures.ts
 import { useEffect, useState } from "react";
@@ -336,7 +336,7 @@ var de_default = {
   live: {
     on: "Live",
     waiting: "Erste Werte werden geladen…",
-    dates: "Werte vom {read}. Seite geschrieben am {written}.",
+    filled: "Ausgefüllt von {agent}",
     failing: "„{source}“ antwortet nicht.",
     off: "„{source}“ ist nicht verfügbar: Das Plugin ist ausgeschaltet oder wurde entfernt.",
     denied: "Sie haben keinen Zugriff mehr auf „{source}“.",
@@ -345,7 +345,7 @@ var de_default = {
     none: "Noch kein Wert."
   },
   edit: {
-    open: "Widget bearbeiten",
+    open: "Umbenennen oder bearbeiten",
     title: "Widget-Einstellungen",
     save: "Speichern",
     cancel: "Abbrechen",
@@ -392,7 +392,7 @@ var en_default = {
   live: {
     on: "Live",
     waiting: "Getting the first values…",
-    dates: "Values from {read}. Page written {written}.",
+    filled: "Filled by {agent}",
     failing: "“{source}” isn't answering.",
     off: "“{source}” isn't available: its plugin is off or was removed.",
     denied: "You no longer have access to “{source}”.",
@@ -401,7 +401,7 @@ var en_default = {
     none: "No value yet."
   },
   edit: {
-    open: "Edit this widget",
+    open: "Rename or edit",
     title: "Widget settings",
     save: "Save",
     cancel: "Cancel",
@@ -448,7 +448,7 @@ var es_default = {
   live: {
     on: "En directo",
     waiting: "Obteniendo los primeros valores…",
-    dates: "Valores del {read}. Página escrita el {written}.",
+    filled: "Rellenado por {agent}",
     failing: "«{source}» no responde.",
     off: "«{source}» no está disponible: su plugin está desactivado o se ha eliminado.",
     denied: "Ya no tienes acceso a «{source}».",
@@ -457,7 +457,7 @@ var es_default = {
     none: "Todavía no hay ningún valor."
   },
   edit: {
-    open: "Editar este widget",
+    open: "Cambiar el nombre o editar",
     title: "Ajustes del widget",
     save: "Guardar",
     cancel: "Cancelar",
@@ -504,7 +504,7 @@ var fr_default = {
   live: {
     on: "En direct",
     waiting: "Premières valeurs en cours…",
-    dates: "Valeurs du {read}. Page écrite le {written}.",
+    filled: "Rempli par {agent}",
     failing: "« {source} » ne répond pas.",
     off: "« {source} » n'est pas disponible : son plugin est désactivé ou a été retiré.",
     denied: "Vous n'avez plus accès à « {source} ».",
@@ -513,7 +513,7 @@ var fr_default = {
     none: "Aucune valeur pour l'instant."
   },
   edit: {
-    open: "Modifier ce widget",
+    open: "Renommer ou modifier",
     title: "Réglages du widget",
     save: "Enregistrer",
     cancel: "Annuler",
@@ -560,7 +560,7 @@ var it_default = {
   live: {
     on: "In tempo reale",
     waiting: "Recupero dei primi valori…",
-    dates: "Valori del {read}. Pagina scritta il {written}.",
+    filled: "Compilato da {agent}",
     failing: "«{source}» non risponde.",
     off: "«{source}» non è disponibile: il suo plugin è disattivato o è stato rimosso.",
     denied: "Non hai più accesso a «{source}».",
@@ -569,7 +569,7 @@ var it_default = {
     none: "Ancora nessun valore."
   },
   edit: {
-    open: "Modifica questo widget",
+    open: "Rinomina o modifica",
     title: "Impostazioni del widget",
     save: "Salva",
     cancel: "Annulla",
@@ -616,7 +616,7 @@ var ja_default = {
   live: {
     on: "ライブ",
     waiting: "最初の値を取得中…",
-    dates: "値の取得: {read}。ページの作成: {written}。",
+    filled: "作成: {agent}",
     failing: "「{source}」が応答しません。",
     off: "「{source}」は利用できません。プラグインがオフか、削除されています。",
     denied: "「{source}」へのアクセス権がなくなりました。",
@@ -625,7 +625,7 @@ var ja_default = {
     none: "まだ値がありません。"
   },
   edit: {
-    open: "このウィジェットを編集",
+    open: "名前の変更と編集",
     title: "ウィジェットの設定",
     save: "保存",
     cancel: "キャンセル",
@@ -672,7 +672,7 @@ var ko_default = {
   live: {
     on: "실시간",
     waiting: "첫 값을 가져오는 중…",
-    dates: "값: {read}. 페이지 작성: {written}.",
+    filled: "작성: {agent}",
     failing: "“{source}”이(가) 응답하지 않습니다.",
     off: "“{source}”을(를) 사용할 수 없습니다. 플러그인이 꺼져 있거나 제거되었습니다.",
     denied: "“{source}”에 더 이상 접근할 수 없습니다.",
@@ -681,7 +681,7 @@ var ko_default = {
     none: "아직 값이 없습니다."
   },
   edit: {
-    open: "이 위젯 편집",
+    open: "이름 변경 또는 편집",
     title: "위젯 설정",
     save: "저장",
     cancel: "취소",
@@ -728,7 +728,7 @@ var nl_default = {
   live: {
     on: "Live",
     waiting: "Eerste waarden ophalen…",
-    dates: "Waarden van {read}. Pagina geschreven op {written}.",
+    filled: "Ingevuld door {agent}",
     failing: "‘{source}’ reageert niet.",
     off: "‘{source}’ is niet beschikbaar: de plugin staat uit of is verwijderd.",
     denied: "Je hebt geen toegang meer tot ‘{source}’.",
@@ -737,7 +737,7 @@ var nl_default = {
     none: "Nog geen waarde."
   },
   edit: {
-    open: "Dit widget bewerken",
+    open: "Naam wijzigen of bewerken",
     title: "Widgetinstellingen",
     save: "Opslaan",
     cancel: "Annuleren",
@@ -784,7 +784,7 @@ var pl_default = {
   live: {
     on: "Na żywo",
     waiting: "Pobieranie pierwszych wartości…",
-    dates: "Wartości z {read}. Strona napisana {written}.",
+    filled: "Wypełnione przez: {agent}",
     failing: "„{source}” nie odpowiada.",
     off: "„{source}” jest niedostępne: wtyczka jest wyłączona lub została usunięta.",
     denied: "Nie masz już dostępu do „{source}”.",
@@ -793,7 +793,7 @@ var pl_default = {
     none: "Nie ma jeszcze wartości."
   },
   edit: {
-    open: "Edytuj ten widżet",
+    open: "Zmień nazwę lub edytuj",
     title: "Ustawienia widżetu",
     save: "Zapisz",
     cancel: "Anuluj",
@@ -840,7 +840,7 @@ var pt_BR_default = {
   live: {
     on: "Ao vivo",
     waiting: "Buscando os primeiros valores…",
-    dates: "Valores de {read}. Página escrita em {written}.",
+    filled: "Preenchido por {agent}",
     failing: "“{source}” não está respondendo.",
     off: "“{source}” não está disponível: o plugin está desativado ou foi removido.",
     denied: "Você não tem mais acesso a “{source}”.",
@@ -849,7 +849,7 @@ var pt_BR_default = {
     none: "Nenhum valor ainda."
   },
   edit: {
-    open: "Editar este widget",
+    open: "Renomear ou editar",
     title: "Configurações do widget",
     save: "Salvar",
     cancel: "Cancelar",
@@ -896,7 +896,7 @@ var zh_CN_default = {
   live: {
     on: "实时",
     waiting: "正在获取首批数据…",
-    dates: "数据时间：{read}。页面写于：{written}。",
+    filled: "由 {agent} 填写",
     failing: "“{source}”没有响应。",
     off: "“{source}”不可用：其插件已关闭或已移除。",
     denied: "你已无权访问“{source}”。",
@@ -905,7 +905,7 @@ var zh_CN_default = {
     none: "暂无数据。"
   },
   edit: {
-    open: "编辑这个小组件",
+    open: "重命名或编辑",
     title: "小组件设置",
     save: "保存",
     cancel: "取消",
@@ -932,7 +932,6 @@ var t = createTranslator({ de: de_default, en: en_default, es: es_default, fr: f
 // src/card.tsx
 var MAX_TITLE = 120;
 var AGE_MS = 6e4;
-var FOOT = "flex min-w-0 shrink-0 items-center gap-1.5 py-1 pl-3 pr-1.5";
 function failureText(outcome) {
   if (outcome.body?.error === "too_many_widgets") return t("error.tooMany");
   return outcome.status === 0 ? t("error.unreachable") : apiErrorMessage(outcome.body, { status: outcome.status });
@@ -1046,7 +1045,7 @@ function EditPanel({ widget, onClose, onGone }) {
         if (event.key === "Escape") onClose();
       },
       "aria-label": t("edit.title"),
-      className: "mx-3 mt-2 flex shrink-0 flex-col gap-2.5 rounded-lg bg-muted/50 p-3"
+      className: "mx-3 my-2 flex shrink-0 flex-col gap-2.5 rounded-lg bg-muted/50 p-3"
     },
     /* @__PURE__ */ createElement3(TitleField, { value: title, onChange: setTitle, disabled: busy }),
     error && /* @__PURE__ */ createElement3(Failure, null, error),
@@ -1072,58 +1071,63 @@ function useAges() {
     return () => clearInterval(timer);
   }, []);
 }
-function Signature({ widget: { updatedAt, sources }, author, state: { figures, unreachable } }) {
-  const labelOf = useAgentLabels();
-  const readings = Object.values(figures?.sources ?? {});
-  const readAt = readings.reduce((last, { at: at2 }) => at2 === null ? last : Math.max(last ?? 0, at2), null);
-  const live = !unreachable && readings.some(({ status }) => status === "live");
-  const waiting = sources.length > 0 && !unreachable && readings.every(({ status, at: at2 }) => status === "waiting" && at2 === null);
-  const at = sources.length > 0 ? readAt ?? updatedAt : figures?.valuesAt ?? updatedAt;
-  const exact = at === null ? "" : at === updatedAt || updatedAt === null ? formatDateTime(at) : t("live.dates", { read: formatDateTime(at), written: formatDateTime(updatedAt) });
-  return /* @__PURE__ */ createElement3("p", { className: "flex min-w-0 flex-1 items-center gap-1.5 text-[11px] text-muted-foreground" }, /* @__PURE__ */ createElement3("span", { className: "min-w-0 truncate", title: author }, labelOf(author)), waiting ? /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3("span", { "aria-hidden": true }, "·"), /* @__PURE__ */ createElement3("span", { className: "shrink-0" }, t("live.waiting"))) : at !== null && /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3("span", { "aria-hidden": true }, "·"), /* @__PURE__ */ createElement3("time", { className: "shrink-0 tabular-nums", dateTime: new Date(at).toISOString(), title: exact }, live ? t("live.on") : formatRelativeTime(at))));
-}
-function Trouble({ widget, state: { figures, unreachable } }) {
-  const age = (at) => at === null ? t("live.none") : t("live.last", { age: formatRelativeTime(at) });
-  const lines = unreachable ? widget.sources.length > 0 || figures?.values != null ? [{ key: "", text: t("live.unreachable") }] : [] : Object.entries(figures?.sources ?? {}).flatMap(([id, { status, title, at }]) => {
+var lastValue = (at) => at === null ? t("live.none") : t("live.last", { age: formatRelativeTime(at) });
+function problemsOf({ sources }, { figures, unreachable }) {
+  if (unreachable) return sources.length > 0 || figures?.values != null ? [t("live.unreachable")] : [];
+  return Object.entries(figures?.sources ?? {}).flatMap(([id, { status, title, at }]) => {
     const source = title ?? id;
-    if (status === "denied") return [{ key: id, text: t("live.denied", { source }) }];
-    if (status === "off") return [{ key: id, text: `${t("live.off", { source })} ${age(at)}` }];
-    return status === "failing" ? [{ key: id, text: `${t("live.failing", { source })} ${age(at)}` }] : [];
+    if (status === "denied") return [t("live.denied", { source })];
+    if (status === "off") return [`${t("live.off", { source })} ${lastValue(at)}`];
+    return status === "failing" ? [`${t("live.failing", { source })} ${lastValue(at)}`] : [];
   });
-  if (!lines.length) return null;
-  return /* @__PURE__ */ createElement3("div", { role: "status", className: "flex min-w-0 shrink-0 flex-col gap-0.5 px-3 pt-1.5" }, lines.map(({ key, text }) => /* @__PURE__ */ createElement3("p", { key, className: "text-[11.5px] leading-snug text-warning [overflow-wrap:anywhere]" }, text)));
 }
-function FilledPage({ widget, author, fill, children, action }) {
+function freshness({ sources }, { figures, unreachable }) {
+  const readings = Object.values(figures?.sources ?? {});
+  if (sources.length > 0 && !unreachable && readings.every(({ status, at: at2 }) => status === "waiting" && at2 === null)) return { text: t("live.waiting") };
+  const readAt = readings.reduce((last, { at: at2 }) => at2 === null ? last : Math.max(last ?? 0, at2), null);
+  const at = sources.length > 0 ? readAt : figures?.valuesAt ?? null;
+  if (at === null) return null;
+  if (!unreachable && readings.some(({ status }) => status === "live")) return { text: t("live.on"), title: formatDateTime(at) };
+  if (!unreachable && readings.some(({ status }) => status !== "waiting")) return null;
+  return { text: lastValue(at), title: formatDateTime(at) };
+}
+function FilledPage({ widget, author, fill, actions }) {
   const box = useRef(null);
   const state = useFigures(widget, useOnScreen(box));
+  const labelOf = useAgentLabels();
   useAges();
-  return /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3("div", { ref: box, className: fill ? "flex min-w-0 flex-1 flex-col" : "min-w-0" }, /* @__PURE__ */ createElement3(
-    SandboxedDocument,
-    {
-      id: widget.id,
-      title: widget.title,
-      src: `/api/ui/blank-widgets/${encodeURIComponent(widget.id)}/document?v=${widget.revision}`,
-      fill,
-      data: state.figures
-    }
-  )), children, /* @__PURE__ */ createElement3(Trouble, { widget, state }), /* @__PURE__ */ createElement3("div", { className: FOOT }, /* @__PURE__ */ createElement3(Signature, { widget, author, state }), action));
+  const { updatedAt } = widget;
+  const fresh = freshness(widget, state);
+  const filled = t("live.filled", { agent: labelOf(author) });
+  useWidgetAbout({
+    problems: problemsOf(widget, state),
+    facts: [
+      updatedAt === null ? { text: filled } : { text: `${filled} · ${formatRelativeTime(updatedAt)}`, title: formatDateTime(updatedAt) },
+      ...fresh ? [fresh] : []
+    ],
+    actions
+  });
+  return (
+    // No `min-h-0`: the frame has a least height, and a low card scrolls.
+    /* @__PURE__ */ createElement3("div", { ref: box, className: fill ? "flex min-w-0 flex-1 flex-col" : "min-w-0" }, /* @__PURE__ */ createElement3(
+      SandboxedDocument,
+      {
+        id: widget.id,
+        title: widget.title,
+        src: `/api/ui/blank-widgets/${encodeURIComponent(widget.id)}/document?v=${widget.revision}`,
+        fill,
+        data: state.figures
+      }
+    ))
+  );
+}
+function EmptyPage({ title, actions }) {
+  useWidgetAbout({ problems: [], facts: [], actions });
+  return /* @__PURE__ */ createElement3("div", { className: "shrink-0 grow px-4 pb-4 pt-2" }, /* @__PURE__ */ createElement3(EmptyState, { title }));
 }
 function BlankWidgetCard({ widget, handle, className, onReplace, templateId }) {
   const [editing, setEditing] = useState2(false);
-  const inMenu = useWidgetMenu([{ key: "edit", label: t("edit.open"), icon: /* @__PURE__ */ createElement3(Pencil, { "aria-hidden": true, className: "size-3" }), onSelect: () => setEditing(true) }]);
-  const label = t("edit.open");
-  const panel = editing && /* @__PURE__ */ createElement3(EditPanel, { key: widget.id, widget, onClose: () => setEditing(false), onGone: () => onReplace?.(templateId) });
-  const action = !inMenu && /* @__PURE__ */ createElement3(
-    WidgetButton,
-    {
-      title: label,
-      "aria-label": label,
-      "aria-expanded": editing,
-      onClick: () => setEditing((open) => !open),
-      className: "ml-auto",
-      icon: /* @__PURE__ */ createElement3(Pencil, { "aria-hidden": true, className: "size-3.5" })
-    }
-  );
+  const actions = [{ key: "edit", label: t("edit.open"), icon: /* @__PURE__ */ createElement3(Pencil, { "aria-hidden": true, className: "size-4" }), onSelect: () => setEditing(true) }];
   return /* @__PURE__ */ createElement3(
     Tile,
     {
@@ -1134,8 +1138,9 @@ function BlankWidgetCard({ widget, handle, className, onReplace, templateId }) {
     },
     widget.author !== null ? (
       // A phone stacks its cards at their natural height: no `h-full`, so the page says how tall it is.
-      /* @__PURE__ */ createElement3(FilledPage, { key: `${widget.id}:${widget.revision}`, widget, author: widget.author, fill: className !== void 0, action }, panel)
-    ) : /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3("div", { className: "shrink-0 grow px-4 pb-2 pt-2" }, /* @__PURE__ */ createElement3(EmptyState, { title: widget.title })), panel, action && /* @__PURE__ */ createElement3("div", { className: FOOT }, action))
+      /* @__PURE__ */ createElement3(FilledPage, { key: `${widget.id}:${widget.revision}`, widget, author: widget.author, fill: className !== void 0, actions })
+    ) : /* @__PURE__ */ createElement3(EmptyPage, { title: widget.title, actions }),
+    editing && /* @__PURE__ */ createElement3(EditPanel, { key: widget.id, widget, onClose: () => setEditing(false), onGone: () => onReplace?.(templateId) })
   );
 }
 

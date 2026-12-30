@@ -8,7 +8,7 @@ import { isAddWidgetPlaceholder } from './add-widget';
 import { effectiveWidgetStyle, useWidgetStyleDefaults } from './use-widget-style';
 import { useWidgetHost } from './widget-host';
 import type { WidgetLayout } from './widget-layout';
-import type { WidgetMenuItem } from './widget-self';
+import type { WidgetAbout, WidgetMenuItem } from './widget-self';
 
 /** What a right click must leave to the browser: text to copy, a link to open,
  *  a field to paste into. */
@@ -20,11 +20,12 @@ export const wantsNativeMenu = (target: EventTarget | null): boolean => target i
  * bare widget (the top bar's line, a column of icons) has no frame to style
  * and no header to hide, so it only offers to be deleted.
  */
-export function WidgetMenuItems({ entry, grouped, bare, headerHidden, extra }: {
+export function WidgetMenuItems({ entry, grouped, bare, headerHidden, about, extra }: {
   entry: WidgetLayout;
   grouped: boolean;
   bare: boolean;
   headerHidden: boolean;
+  about?: WidgetAbout | null;
   extra?: readonly WidgetMenuItem[];
 }): ReactElement {
   const host = useWidgetHost();
@@ -36,7 +37,8 @@ export function WidgetMenuItems({ entry, grouped, bare, headerHidden, extra }: {
   return (
     <TileMenuItems
       title={host.widget(entry.id)?.title ?? ''}
-      extra={extra}
+      about={about}
+      extra={[...about?.actions ?? [], ...extra ?? []]}
       // `lent`: its place in the zone waits for it, as when it is dragged out (`lentCardOf`).
       onPopup={!bare && !placeholder && islands.present && !islands.narrow
         ? () => { openInIsland({ type: WIDGET_CARD_TYPE, params: { widget: entry.id, lent: true } }, { edge: 'float' }); }

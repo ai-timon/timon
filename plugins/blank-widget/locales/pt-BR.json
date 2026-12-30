@@ -23,7 +23,7 @@
   "live": {
     "on": "Ao vivo",
     "waiting": "Buscando os primeiros valores…",
-    "dates": "Valores de {read}. Página escrita em {written}.",
+    "filled": "Preenchido por {agent}",
     "failing": "“{source}” não está respondendo.",
     "off": "“{source}” não está disponível: o plugin está desativado ou foi removido.",
     "denied": "Você não tem mais acesso a “{source}”.",
@@ -32,7 +32,7 @@
     "none": "Nenhum valor ainda."
   },
   "edit": {
-    "open": "Editar este widget",
+    "open": "Renomear ou editar",
     "title": "Configurações do widget",
     "save": "Salvar",
     "cancel": "Cancelar",

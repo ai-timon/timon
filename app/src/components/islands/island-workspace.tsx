@@ -163,8 +163,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { GlassClear, IslandGlassScopeProvider, useGlassScope } from '@/components/glass-scope';
 import { type GlassScope } from '@/lib/glass-scope';
+import { TileProblemMark } from '@/components/tile-header/tile-about';
 import { TILE_HEADER_PX, TileHandle, TileHeader, TileTitle } from '@/components/tile-header/tile-header';
 import { TILE_BUTTON, TileMenuItems, useTileMenu } from '@/components/tile-header/tile-menu';
+import { useIslandAbout } from '@/components/widget-host/widget-about';
 import { useOptionalWidgetHost } from '@/components/widget-host/widget-host';
 import { shownLook, useTabLooks } from './tab-look';
 import { publishPageGlass } from './page-glass';
@@ -1344,6 +1346,7 @@ export function IslandWorkspaceView({
           <HiddenIslandHeader
             key={leaf.id}
             islandId={leaf.id}
+            tab={leaf.tabs.find((tab) => tab.id === leaf.active) ?? leaf.tabs[0]}
             rect={rect}
             reveal={reveal}
             // A gesture under way aims at title bars.
@@ -1849,13 +1852,20 @@ function IslandPlate({ leaf, popup, bordered, style, onFocusIsland, children }: 
   );
 }
 
+/** The mark of a widget that has a problem to tell (`useWidgetAbout`), on its tab or its title. */
+function TabProblem({ tab, onOpen, className }: { tab: IslandTab; onOpen?: () => void; className?: string }): ReactElement {
+  return <TileProblemMark about={useIslandAbout(widgetOfTab(tab))} onOpen={onOpen} className={className} />;
+}
+
 /**
  * The header of an island that hides it: over the content, whose place does not
  * move, and seen with the pointer on the island's top edge, the keyboard in it,
  * a long press on the island, or its menu open. Under the popups and gutters.
  */
-function HiddenIslandHeader({ islandId, rect, reveal, wanted, onFocusIsland, children }: {
+function HiddenIslandHeader({ islandId, tab, rect, reveal, wanted, onFocusIsland, children }: {
   islandId: string;
+  /** The tab it shows. */
+  tab: IslandTab | undefined;
   rect: Rect;
   reveal: IslandReveal | null;
   wanted: boolean;
@@ -1877,6 +1887,8 @@ function HiddenIslandHeader({ islandId, rect, reveal, wanted, onFocusIsland, chi
       onBlur={(e) => { if (!e.currentTarget.querySelector('[data-tile-menu-open]')) reveal?.keep(null); }}
     >
       <div aria-hidden data-island-header-edge="" className="pointer-events-auto absolute inset-x-0 top-0" style={{ height: HEADER_EDGE_PX }} />
+      {/* The header is away, what is wrong is not: pointed at, it brings the header back. */}
+      {!shown && tab && <TabProblem tab={tab} className="pointer-events-auto absolute right-2 top-2 rounded bg-card p-0.5" />}
       <div
         data-island-header-bar=""
         className={cn(
@@ -2007,9 +2019,12 @@ function IslandHeader({
   const menuLook = shownLook(looks.own(menuTab), floating === true);
   // A widget lent by a zone goes back to it when closed: taking it out for good is another entry.
   const menuCard = lentCardOf(menuTab);
+  const menuAbout = useIslandAbout(widgetOfTab(menuTab));
   const menuItems = onMove ? (
     <TileMenuItems
       title={titleOf(menuTab)}
+      about={menuAbout}
+      extra={menuAbout?.actions}
       onPopup={onPopup && !floating && !menuIsRoute ? () => onPopup(menuTab.id) : undefined}
       onDock={floating ? onDock : undefined}
       onPin={floating ? onPin : undefined}
@@ -2087,6 +2102,7 @@ function IslandHeader({
         >
           <TabGlyph tab={active} types={types} routeAgent={routeAgent} />
           <TileTitle hidden={shownLook(looks.own(active), floating === true).untitled}>{titleOf(active)}</TileTitle>
+          <TabProblem tab={active} onOpen={menuItems && menu.openFromButton} />
           {active.content.type !== HOST_ROUTE && !onCloseIsland && (
             <CloseTabButton title={titleOf(active)} onClick={() => onClose(active.id)} />
           )}
@@ -2133,6 +2149,7 @@ function IslandHeader({
                 >
                   <TabGlyph tab={tab} types={types} routeAgent={routeAgent} />
                   <span className="truncate">{titleOf(tab)}</span>
+                  <TabProblem tab={tab} />
                 </button>
                 {/* Delete closes from the keyboard: the button stays out of the Tab order. */}
                 {closable && <CloseTabButton title={titleOf(tab)} onClick={() => onClose(tab.id)} tabIndex={-1} />}
@@ -2373,6 +2390,7 @@ function StackPicker({
   const [dragged, setDragged] = useState<TabId | null>(null);
   const [over, setOver] = useState<TabId | null>(null);
   const menuTab = tabs.find((tab) => tab.id === menuTabId) ?? null;
+  const menuAbout = useIslandAbout(menuTab && widgetOfTab(menuTab));
   const step = (tab: IslandTab, delta: -1 | 1): (() => void) | undefined => {
     const neighbour = tabs[tabs.findIndex((x) => x.id === tab.id) + delta];
     return neighbour && islandOf(neighbour.id) === islandOf(tab.id) ? () => onReorder(tab.id, neighbour.id, delta > 0) : undefined;
@@ -2444,6 +2462,7 @@ function StackPicker({
             >
               {titleOf(tab)}
             </button>
+            <TabProblem tab={tab} onOpen={() => openMenu(tab.id)} />
             <span className={cn('flex shrink-0 items-center gap-1 empty:hidden', controls)}>
             {detach && (
               <button
@@ -2484,7 +2503,9 @@ function StackPicker({
           <DropdownMenuContent {...(menuAt ? POINTER_MENU_PLACE : { align: 'end' as const })}>
             <TileMenuItems
               title={titleOf(menuTab)}
+              about={menuAbout}
               extra={[
+                ...menuAbout?.actions ?? [],
                 ...(earlier ? [{ key: 'earlier', label: t('islands.stack.earlier', { title: titleOf(menuTab) }), icon: <ChevronLeft className="size-4" aria-hidden />, onSelect: earlier }] : []),
                 ...(later ? [{ key: 'later', label: t('islands.stack.later', { title: titleOf(menuTab) }), icon: <ChevronRight className="size-4" aria-hidden />, onSelect: later }] : []),
                 ...(menuDetach ? [{
