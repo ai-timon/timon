@@ -254,8 +254,11 @@ export function antigravityReadings(services, gaugeOn = () => true) {
   });
   /** @type {import('@timon-ai/sdk/provider').UsageStrategy} */
   const usage = {
-    // `options.force`: a person's ↻, already spaced by the daemon's floor.
-    probe: (profile, options) => (gaugeOn() ? getUsage(profile, { force: options?.force === true }) : Promise.resolve(null)),
+    // `options.force`: a person's ↻, already spaced by the daemon's floor. `options.notBefore`: the re-check
+    // of a sidelined account, which a reading older than its last failure must not answer.
+    probe: (profile, options) => (gaugeOn()
+      ? getUsage(profile, { force: options?.force === true, notBefore: options?.notBefore })
+      : Promise.resolve(null)),
   };
   return { usage, authStatus: antigravityAuthStatus({ signedIn, readAllowed: gaugeOn }) };
 }
