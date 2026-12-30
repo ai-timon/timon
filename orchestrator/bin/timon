@@ -6226,9 +6226,9 @@ async function cmdPlugin(argv) {
       }
       const yes = rest.includes('--yes');
       if (!yes && !process.stdin.isTTY) {
-        process.stderr.write('no interactive terminal: rerun with --yes\n');
-        process.stdout.write('cancelled\n');
-        return;
+        // Not a success: a script reading the exit code would take it for installed.
+        process.stderr.write('not installed: confirmation needed, pass --yes\n');
+        process.exit(1);
       }
       const updateLine = (result) => result.updatesUnsigned ? 'update from an unsigned copy: data and settings kept\n' : '';
       // Even a plugin with no facade permissions runs in the daemon's process.

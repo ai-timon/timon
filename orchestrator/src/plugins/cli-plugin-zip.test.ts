@@ -100,6 +100,20 @@ test('a "no" at the [y/N] leaves a fresh install untouched', async () => {
   }
 });
 
+test('a fresh non-interactive add without --yes installs nothing and fails', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'timon-cli-zip-'));
+  const work = mkdtempSync(join(tmpdir(), 'timon-cli-zip-src-'));
+  try {
+    const r = await runTimon(['plugin', 'add', pluginZip(work, 7)], home);
+    assert.equal(r.code, 1, r.stderr);
+    assert.match(r.stderr, /^not installed: confirmation needed, pass --yes$/m);
+    assert.ok(!existsSync(join(home, 'plugins')));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
 test('a non-interactive add keeps the linked checkout, vault grant and HTTP hosts', async () => {
   const { TIMON_HOME: home } = await import('../paths.js');
   const { resolveMasterKey } = await import('../secrets/key.js');
@@ -118,8 +132,8 @@ test('a non-interactive add keeps the linked checkout, vault grant and HTTP host
   writeFileSync(config, policy);
   const secret = createSecret({ name: 'ACME_KEY', value: 'test', grants: [`agent:plugin:${id}`] });
   const r = await runTimon(add, home);
-  assert.equal(r.code, 0, r.stderr);
-  assert.match(r.stderr, /no interactive terminal: rerun with --yes/);
+  assert.equal(r.code, 1, r.stderr);
+  assert.match(r.stderr, /^not installed: confirmation needed, pass --yes$/m);
   assert.deepEqual(getSecret(secret.id)?.grants, secret.grants);
   assert.equal(readFileSync(config, 'utf8'), policy);
   assert.equal(realpathSync(join(home, 'plugins', 'node_modules', id)), realpathSync(dir));
