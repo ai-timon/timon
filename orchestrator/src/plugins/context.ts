@@ -77,7 +77,8 @@ import {
 import { isRemoteDialect, type Dialect, type RemoteDialect, type UsageProbeOptions } from '../backends/types.js';
 import type { ProviderPluginContext } from '../backends/provider-plugin-context.js';
 import { providerServicesFor } from './provider-facade.js';
-import { releasePackageOpens, thirdPartyPluginVisible } from '../users/surfaces.js';
+import { ownerViewer } from '../kanban-step-templates.js';
+import { releasePackageOpens, releasePackageOpensToMissions, thirdPartyPluginVisible } from '../users/surfaces.js';
 import { DICTATION_DAEMON_BODY_LIMIT, registerRouteBodyLimit } from './route-body-limit.js';
 import { registerPluginRouteHandler } from './plugin-route-dispatch.js';
 import { routeErrorHandler } from '../kernel/async-routes.js';
@@ -1463,7 +1464,9 @@ export function createPluginContext(
           // does not confirm its API exists. 404, not 403.
           if (!(spec.builtin && prefix !== `${PLUGIN_ROUTE_PREFIX}/${id}`)
             && !thirdPartyPluginVisible(identity.viewer, id)
-            && !releasePackageOpens(identity.viewer, { id, shipped: spec.builtin === true })) {
+            && !releasePackageOpens(identity.viewer, { id, shipped: spec.builtin === true })
+            && !(identity.caller?.kind === 'mission'
+              && releasePackageOpensToMissions(ownerViewer(identity.ownerUserId), { id, shipped: spec.builtin === true }))) {
             res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
             return;
           }

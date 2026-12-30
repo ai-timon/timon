@@ -30,6 +30,7 @@ const { db, dbApi } = await import('../db.js');
 const { agentDir, PLUGINS_DIR } = await import('../paths.js');
 const { setRedactionSource } = await import('../secrets/redact.js');
 const { DOCUMENT_CSP, MAX_HTML_BYTES } = await import('../ui-documents/model.js');
+const { intersectMissionTokenPermissions } = await import('../users/permissions.js');
 
 /** Like any package, it is opened to an ordinary account by a grant. */
 const account = (name: string, isSuperadmin = false, grants = ['plugin:blank-widget']) => {
@@ -69,7 +70,10 @@ async function start() {
     if (raw) {
       const fake = JSON.parse(raw) as Fake;
       const user = fake.userId ? dbApi.getUserById(fake.userId) ?? null : null;
-      req.auth = { kind: fake.kind, user, isSuperadmin: fake.kind === 'daemon-token' || !!user?.is_superadmin, missionId: fake.missionId ?? null };
+      // As the daemon does: a mission holds the cap of its kind, never its account's `plugin:<id>` nor its superadmin.
+      const cap = fake.missionId && user ? { permissions: intersectMissionTokenPermissions(user, dbApi.listPermissionsForUser(user.id)) } : {};
+      const isSuperadmin = fake.kind === 'daemon-token' || (!fake.missionId && !!user?.is_superadmin);
+      req.auth = { kind: fake.kind, user, isSuperadmin, missionId: fake.missionId ?? null, ...cap };
     }
     next();
   });
@@ -140,6 +144,14 @@ test('the daemon token, and a token of no mission, reach nothing', async () => {
 test('an account the package is not open to does not learn that it exists', async () => {
   await refused(send('GET', '', session(ungranted)), 404, 'unknown plugin');
   await refused(send('POST', '', session(ungranted), { title: 'x' }), 404, 'unknown plugin');
+  await refused(send('GET', '', agentOf(mission('writer', ungranted), ungranted)), 404, 'unknown plugin');
+});
+
+test('an agent works in the widgets of a superadmin too, with the rights of its mission alone', async () => {
+  const { id } = await add('Report', admin);
+  const agent = agentOf(mission('writer', admin), admin);
+  assert.equal((await widget(send('PUT', `/${id}/content`, agent, { html: PAGE }))).author, 'writer');
+  await refused(send('GET', `/${id}`, agentOf(mission('writer', ada))), 404);
 });
 
 test('a person adds, names and removes; an agent does none of it, and a person does not write the page', async () => {
