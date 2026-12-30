@@ -7,11 +7,12 @@
     "turn": "轮到你了",
     "active": "进行中",
     "queued": "接下来",
-    "unlinked": "工作流线之外",
+    "blocked": "工作流线之外受阻",
+    "working": "工作流线之外进行中",
     "finished": "本周完成"
   },
   "empty": {
-    "turn": "没有需要做的决定。",
+    "turn": "没有需要做的决定",
     "active": "没有进行中的工作流线。需要时可让智能体新建一个。"
   },
   "filter": {
@@ -35,6 +36,10 @@
     "milestones": "{validated}/{total, plural, other {# 个里程碑}}",
     "none": "没有里程碑"
   },
+  "missions": {
+    "active": "{count, plural, other {# 个进行中的任务会话}}",
+    "waiting": "等待中"
+  },
   "milestone": {
     "validated": "已确认",
     "ready": "工作已完成，待确认"
@@ -47,7 +52,7 @@
   },
   "link": {
     "task": "任务",
-    "mission": "对话",
+    "mission": "任务会话",
     "series": "系列",
     "todo": "TO DO",
     "pull_request": "拉取请求"
@@ -62,6 +67,10 @@
     "milestones": "里程碑",
     "work": "关联的工作",
     "conversation": "打开对话"
+  },
+  "finished": {
+    "more": "显示其余 {count} 项",
+    "less": "收起"
   },
   "loading": "加载中…",
   "retry": "重试",

@@ -14,6 +14,7 @@ import { db, dbApi } from '../db.js';
 import { createHttpPlugin } from '../kernel/http-service.js';
 import { createBodyParser } from '../kernel/body-parser.js';
 import { PLUGINS_DIR } from '../paths.js';
+import { expirePendingForMission, requestPermission } from '../permissions.js';
 import { resolveMasterKey } from '../secrets/key.js';
 import type { RequestAuth } from '../users/identity.js';
 import { daemonHost } from './context.js';
@@ -88,6 +89,7 @@ type Detail = {
   progress: { percent: number; validated: number; total: number; readyMilestoneIds: string[] };
   activity: {
     state: string; running: { tasks: number; missions: number }; lastMovementAt: number | null;
+    runningWork: { source: string; title: string; agent: string; missionId: string | null; detail: string | null; live: boolean }[];
     waitingFor: { kind: string; at: number }[]; blockers: { reason: string | null }[];
   };
   milestones: { id: string; title: string; validatedAt: number | null; proof: string | null }[];
@@ -188,6 +190,47 @@ test('a link to one task follows that task, not the rest of the conversation', a
   assert.equal(waiting.activity.state, 'waiting');
   assert.equal(waiting.activity.waitingFor[0]?.kind, 'step');
   assert.ok(waiting.activity.waitingFor[0]!.at > 0);
+});
+
+test('the missions at work say what they do, and whether they really run', async () => {
+  const made = await create({ state: 'active' });
+  const start = async (description: string) => {
+    const [id, runner] = [randomUUID(), mission('Runner')];
+    dbApi.createTask(id, 'Build', 'coder', { ownerUserId: ada, project: 'web', description });
+    db.prepare("UPDATE tasks SET status = 'IN_PROGRESS', mission_id = ? WHERE id = ?").run(runner, id);
+    db.prepare('UPDATE missions SET task_id = ? WHERE id = ?').run(id, runner);
+    dbApi.openMissionTurn(runner);
+    await ok(request('/links', { workstreamId: made.id, kind: 'task', ref: id }));
+    return { id, runner };
+  };
+  const work = async () => (await ok<Overview>(request(''))).workstreams.find(item => item.id === made.id)!.activity.runningWork;
+  const first = await start('# Context\n\n- Check the **new** `cart` with [the plan](https://example.test).\n\nThen the rest.');
+  assert.deepEqual(await work(), [{
+    source: 'task:' + first.id, title: 'Build', agent: 'coder', missionId: first.runner, detail: 'Check the new cart with the plan.', live: true,
+  }]);
+
+  // Between two turns the task is still in progress, and nothing runs.
+  dbApi.insertEvent(first.runner, 'result', { type: 'result', subtype: 'success' });
+  const second = await start('word '.repeat(100));
+  const [running, resting] = await work();
+  assert.deepEqual([running?.missionId, running?.live], [second.runner, true]);
+  assert.deepEqual([resting?.missionId, resting?.live], [first.runner, false]);
+  assert.ok(running!.detail!.length <= 201 && running!.detail!.endsWith('word…'));
+
+  // A question holds the turn open: it waits, it does not run.
+  const talk = mission('Talk');
+  dbApi.openMissionTurn(talk);
+  await ok(request('/links', { workstreamId: made.id, kind: 'mission', ref: talk }));
+  const talking = async () => (await work()).find(item => item.source === 'mission:' + talk);
+  assert.deepEqual(await talking(), { source: 'mission:' + talk, title: 'Talk', agent: 'pilot', missionId: talk, detail: null, live: true });
+  const decision = requestPermission({ mission_id: talk, agent: 'pilot', tool_name: 'ask_user',
+    input: { questions: [{ question: 'Which option?' }] }, tool_use_id: randomUUID() });
+  try {
+    assert.equal((await talking())?.live, false);
+  } finally {
+    expirePendingForMission(talk);
+    await decision;
+  }
 });
 
 test('only work the account can see is linked, and work that is gone can be unlinked', async () => {

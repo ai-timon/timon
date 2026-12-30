@@ -20,16 +20,22 @@ from top to bottom:
 
 | Section | What it lists |
 | --- | --- |
-| **Your turn** | Deliveries to confirm, questions, decisions and approvals waiting for you. |
-| **In progress** | One line per active workstream: progress, milestones, then what blocks it, what it waits for, or the next step. |
+| **Your turn** | Deliveries to confirm, questions, decisions and approvals waiting for you. With none, the card says **No decision to make**. |
+| **In progress** | Each active workstream: a ring with its progress, its milestones, what blocks it, what it waits for or the next step, and its active missions. |
 | **Up next** | Workstreams not started yet. |
-| **Outside workstreams** | Recent work, running or blocked, that no workstream has. |
-| **Finished this week** | Workstreams delivered in the last 7 days. |
+| **Blocked outside workstreams** | Recent work that is blocked and that no workstream has. |
+| **In progress outside workstreams** | Recent work under way or queued that no workstream has. |
+| **Finished this week** | Workstreams delivered in the last 7 days. The latest four show first; the button below them shows the others. |
 
 Select a workstream to unfold it: what finished means, its milestones with
 their proof, the linked work and the conversation of its agent. Select an item
-of **Your turn** to open the conversation where the answer is expected. With
-several projects, a menu at the top keeps one of them.
+of **Your turn** to open the conversation where the answer is expected. The
+menu at the top keeps one project.
+
+The button with the number of active missions lists them, with what each was
+asked to do. Select one to open it. Its mark pulses while the mission really
+runs, and stays still with **Waiting** when it rests between two turns or waits
+for an answer. Nothing pulses if your system asks for reduced motion.
 
 Progress counts the milestones that were validated, by weight. A milestone
 whose linked work is over says so, but it only counts once it is validated with
@@ -40,9 +46,9 @@ An agent proposes a delivery and you confirm it, or answer **Not yet**. No
 agent can mark a workstream as delivered. Once delivered, only you can change
 it.
 
-**Outside workstreams** counts whole conversations. If one conversation started
-several pieces of work and one of them is linked, the others do not show there:
-have your agent link each piece as it starts it.
+The two **outside workstreams** lists count whole conversations. If one
+conversation started several pieces of work and one of them is linked, the
+others do not show there: have your agent link each piece as it starts it.
 
 ## Let an agent keep them up to date
 

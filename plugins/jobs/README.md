@@ -49,13 +49,16 @@ the screen, are listed in `src/workstreams/routes.ts`.
 | Contract | `src/workstreams/types.ts`, `src/workstreams/schemas.ts`, `lib/migrations/`, `package.json`, `src/index.ts` |
 | Data and routes | `src/workstreams/service.ts`, `src/workstreams/linked.ts`, `src/workstreams/progress.ts`, `src/workstreams/routes.ts` |
 | Tools | `src/workstreams/tools.ts` |
-| Card | `src/client.tsx`, `src/workstreams/widget.tsx`, `src/workstreams/widget-detail.tsx`, `src/workstreams/widget-model.ts`, `src/strings.ts`, `locales/` |
+| Card | `src/client.tsx`, `src/workstreams/widget.tsx`, `src/workstreams/widget-parts.tsx`, `src/workstreams/widget-detail.tsx`, `src/workstreams/widget-model.ts`, `src/strings.ts`, `locales/` |
 
 - Only a person's decision is stored. Blocked, running, last movement and
   progress are computed from the linked work.
 - `job_status` climbs to whoever asked and shows a whole conversation. A link
   only goes down: a task with its chain, a mission with what it started, a
   series with its tasks. States follow the same rules in both.
+- `activity.runningWork` names what `activity.running` counts. `live` is true
+  only while a turn is open and no question holds it: a task stays in progress
+  while its mission rests. The card animates `live` work and nothing else.
 - Unlinked work is counted by job: a conversation with one linked part is not
   listed, even if it also started work that no workstream has.
 - An agent proposes a delivery, a person confirms it.
