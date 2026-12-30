@@ -12,7 +12,7 @@ const { db, dbApi } = await import('./db.js');
 const { config } = await import('./config/load.js');
 const { listDeliveries } = await import('./triggers/store.js');
 const { BACKUP_FAILURES_KEY, BACKUP_ROUTINE_ID: id, backupsDir, backupArchiveName, createRoutine, enableBackupRoutine, tickRoutines,
-  BACKUP_ALERT_ANCHOR, BACKUP_MAX_ATTEMPTS, backupBackoffMs, backupRetryState } = await import('./routines.js');
+  BACKUP_ALERT_ANCHOR, BACKUP_MAX_ATTEMPTS, BACKUP_WORKER_TIMEOUT_MS, backupBackoffMs, backupRetryState } = await import('./routines.js');
 const { importTimon } = await import('./export.js');
 const when = Date.now() - 1000;
 const dir = backupsDir();
@@ -219,6 +219,50 @@ test('an unconfirmed backup backs off, gives up after the cap and raises one ale
     await tickRoutines();
   }
   assert.equal(alerts().length, 1, 'no alert spam');
+});
+
+/** Whether the process is gone, given a moment to be: a kill is not instantaneous. */
+async function ended(pid: number): Promise<boolean> {
+  for (let n = 0; n < 100; n++) {
+    try { process.kill(pid, 0); } catch { return true; }
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  return false;
+}
+
+test('a worker that hangs is killed, counts as an attempt and does not hold the next backup', async () => {
+  assert.equal(BACKUP_WORKER_TIMEOUT_MS, 30 * 60_000);
+  const workers = mkdtempSync(join(tmpdir(), 'timon-backup-worker-'));
+  const pidFile = join(workers, 'pid');
+  const file = join(workers, 'hang.mjs');
+  writeFileSync(file, `import { writeFileSync } from 'node:fs';
+writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
+process.on('message', () => {});
+setInterval(() => {}, 1000);
+`);
+  try {
+    await tickRoutines({ timeoutMs: 4000, worker: pathToFileURL(file) });
+    assert.ok(await ended(Number(readFileSync(pidFile, 'utf8'))), 'the worker is stopped');
+    assert.equal(backupRetryState()?.attempts, 1);
+    assert.equal(due(), when, 'still due: a retry follows');
+    assert.equal(journal().length, 0);
+
+    // The last attempt hangs too: the alert tells why.
+    Object.assign(backupRetryState()!, { attempts: BACKUP_MAX_ATTEMPTS - 1, retryAt: 0 });
+    await tickRoutines({ timeoutMs: 4000, worker: pathToFileURL(file) });
+    assert.equal(backupRetryState(), null);
+    assert.match(journal()[0]?.reason ?? '', /Backup worker gave no answer within 4 s and was stopped/);
+    assert.equal(dbApi.listActiveNotificationsByAnchorPrefix(BACKUP_ALERT_ANCHOR, 'alert').length, 1);
+
+    // Nothing stays reserved: the next occurrence is backed up.
+    dbApi.updateRoutine(id, { next_run_at: when });
+    await tickRoutines();
+    assert.ok(existsSync(out));
+    assert.ok((due() ?? 0) > Date.now());
+    assert.ok(dbApi.getRoutine(id)?.last_run_at);
+  } finally {
+    rmSync(workers, { recursive: true, force: true });
+  }
 });
 
 test('an fsync refusal names the file', async () => {

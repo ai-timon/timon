@@ -431,27 +431,62 @@ export function applyBackupDefault(): 'created' | 'kept' | 'already' {
 }
 
 /**
+ * How long the daemon waits for a backup worker before killing it, as for an
+ * export. Without a limit, a worker stuck on `tar` or held by an antivirus kept
+ * the backup reserved, and every later night was skipped without a word until
+ * the daemon restarted.
+ */
+export const BACKUP_WORKER_TIMEOUT_MS = 30 * 60_000;
+
+/** Test seams only: the daemon passes neither. */
+export type BackupChildOptions = { timeoutMs?: number; worker?: URL };
+
+/**
  * Archive under `$TIMON_HOME/backups/` (never a test's real `~/.timon`:
  * `TIMON_HOME` is the process's). Secrets excluded, like `timon export`.
+ * What a killed worker leaves unfinished is removed by the next attempt.
  */
-function backupInChild(when: number, occurrence: number | null): Promise<BackupReply> {
+function backupInChild(when: number, occurrence: number | null, seams: BackupChildOptions = {}): Promise<BackupReply> {
+  const timeoutMs = seams.timeoutMs ?? BACKUP_WORKER_TIMEOUT_MS;
+  const limitText = timeoutMs >= 60_000 ? `${Math.round(timeoutMs / 60_000)} min` : `${Math.round(timeoutMs / 1000)} s`;
   const request: BackupRequest = { when, occurrence, retention: backupRetention(), tarPin: config().host.binaries.tar ?? null };
   const sourceMode = import.meta.url.endsWith('.ts');
   return new Promise((accept, reject) => {
-    const child = fork(new URL(sourceMode ? './backup-worker.ts' : './backup-worker.js', import.meta.url), [], {
+    let settled = false;
+    let timer: NodeJS.Timeout | undefined;
+    const fail = (err: Error): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      // A send that failed leaves a worker that may still write: stop it too.
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+      reject(err);
+    };
+    const child = fork(seams.worker ?? new URL(sourceMode ? './backup-worker.ts' : './backup-worker.js', import.meta.url), [], {
       execPath: process.execPath,
       execArgv: sourceMode ? ['--import', 'tsx'] : [],
       env: { ...process.env, TIMON_HOME: resolve(TIMON_HOME) },
       stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
     });
+    // Fails here rather than on 'close': a worker the system cannot end at once
+    // must not keep the backup reserved either.
+    timer = setTimeout(() => {
+      fail(new Error(`Backup worker gave no answer within ${limitText} and was stopped`));
+    }, timeoutMs);
+    timer.unref();
     let reply: BackupReply | undefined;
     child.once('message', (message: BackupReply) => { reply = message; });
-    child.once('error', reject);
+    // `on`, not `once`: a refused kill emits a second 'error', which would throw unheard.
+    child.on('error', fail);
     child.once('close', (code, signal) => {
-      if (code === 0 && reply) accept(reply);
-      else reject(new Error(`Backup worker exited without proof (${signal ?? code})`));
+      if (code === 0 && reply) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        accept(reply);
+      } else fail(new Error(`Backup worker exited without proof (${signal ?? code})`));
     });
-    child.send(request, (err) => { if (err) reject(err); });
+    child.send(request, (err) => { if (err) fail(err); });
   });
 }
 
@@ -494,12 +529,12 @@ function giveUpBackupOccurrence(occurrence: number, err: unknown, attempts: numb
   noteBackupGivenUp(err, attempts);
 }
 
-async function tickBackup(occurrence: number): Promise<void> {
+async function tickBackup(occurrence: number, seams: BackupChildOptions): Promise<void> {
   if (backupReserved) return;
   if (backupRetry?.occurrence === occurrence && Date.now() < backupRetry.retryAt) return;
   backupReserved = true;
   try {
-    const reply = await backupInChild(Date.now(), occurrence);
+    const reply = await backupInChild(Date.now(), occurrence, seams);
     if (reply.state === 'busy') return;
     if (reply.state === 'blocked') throw backupError(reply);
     const committed = db.transaction(() => {
@@ -579,11 +614,11 @@ export function assertRoutineOwnerMayRun(ownerUserId: string | null, agentName?:
  *
  * The backup routine opens NO task: the export runs here.
  */
-export async function tickRoutines(): Promise<void> {
+export async function tickRoutines(backupSeams: BackupChildOptions = {}): Promise<void> {
   const due = dbApi.listDueRoutines();
   await Promise.all(due.map(async (r) => {
     if (r.id === BACKUP_ROUTINE_ID) {
-      if (r.next_run_at !== null && Number.isSafeInteger(r.next_run_at)) await tickBackup(r.next_run_at);
+      if (r.next_run_at !== null && Number.isSafeInteger(r.next_run_at)) await tickBackup(r.next_run_at, backupSeams);
       return;
     }
     const now = Date.now();
@@ -622,10 +657,11 @@ export async function tickRoutines(): Promise<void> {
       console.error(`[routines] tick failed for ${r.id}:`, (err as Error).message);
       recordDelivery({ triggerId: r.id, status: 'error', reason: (err as Error).message });
       // Move next_run_at forward anyway so as not to loop on the same
-      // broken routine on every tick (30s).
+      // broken routine on every tick (30s). Not a run: last_run_at keeps the
+      // last one that opened a task.
       try {
         const nextAt = nextRunFromCron(r.cron_expr);
-        dbApi.markRoutineRun(r.id, now, nextAt);
+        dbApi.updateRoutine(r.id, { next_run_at: nextAt });
       } catch { /* */ }
     }
   }));
@@ -660,7 +696,8 @@ export function startRoutines(): () => void {
     if (r.enabled === 1 && r.next_run_at === null) {
       try {
         const nextAt = nextRunFromCron(r.cron_expr);
-        dbApi.markRoutineRun(r.id, r.last_run_at ?? Date.now(), nextAt);
+        // Planned, not run: last_run_at stays as it is, empty included.
+        dbApi.updateRoutine(r.id, { next_run_at: nextAt });
       } catch (err) {
         console.warn(`[routines] invalid cron for ${r.id}: ${(err as Error).message}`);
       }
