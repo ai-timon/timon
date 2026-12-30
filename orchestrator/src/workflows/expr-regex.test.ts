@@ -123,6 +123,41 @@ test('only a literal pattern is checked at save; a context pattern waits for the
   assert.match(refusedMatchesPattern(`v == "${'a'.repeat(MAX_EXPR_LENGTH)}"`) ?? '', /expression longer than/);
 });
 
+test('a single-quoted literal decodes its escapes like a double-quoted one', () => {
+  for (const [source, value] of [
+    [String.raw`'it\'s'`, "it's"],
+    [String.raw`'say "hi"'`, 'say "hi"'],
+    [String.raw`'say \"hi\"'`, 'say "hi"'],
+    [String.raw`'a\\"'`, 'a\\"'],
+    [String.raw`'a\\\'b'`, "a\\'b"],
+    [String.raw`'line1\nline2'`, 'line1\nline2'],
+    [String.raw`'\r\t\b\f\/'`, '\r\t\b\f/'],
+    [String.raw`'\u00e9'`, '\u00e9'],
+    [String.raw`'\\'`, '\\'],
+    [String.raw`'\\n'`, '\\n'],
+    [`''`, ''],
+  ] as const) {
+    assert.equal(evaluateExpr(`v == ${source}`, { v: value }), true, source);
+    assert.equal(evaluateExpr(`v contains ${source}`, { v: `<${value}>` }), true, source);
+  }
+  assert.equal(evaluateExpr(String.raw`v matches '^don\'t'`, { v: "don't stop" }), true);
+  assert.equal(evaluateExpr(String.raw`v matches '\"error\"'`, { v: '{"error":1}' }), true);
+  assert.equal(evaluateExpr(String.raw`v matches '^\\d+$'`, { v: '42' }), true);
+  // An escape JSON does not know is refused whichever quote is used.
+  assert.throws(() => evaluateExpr(String.raw`v matches '\d'`, { v: '4' }), SyntaxError);
+  assert.throws(() => evaluateExpr(String.raw`v matches "\d"`, { v: '4' }), SyntaxError);
+});
+
+test('the save-time check reads a single-quoted pattern as the run does', () => {
+  for (const pattern of [String.raw`'\"error\"'`, String.raw`'don\'t'`, `'"error"'`, String.raw`'^\\d+$'`]) {
+    assert.equal(refusedMatchesPattern(`v matches ${pattern}`), null, pattern);
+  }
+  assert.match(refusedMatchesPattern(String.raw`v matches '(\')\\1'`) ?? '', /matches pattern refused: backreferences/);
+  for (const pattern of [String.raw`'\d'`, String.raw`"\d"`]) {
+    assert.equal(refusedMatchesPattern(`v matches ${pattern}`), 'matches pattern is not a valid string literal', pattern);
+  }
+});
+
 test('a draft or a definition holding a refused pattern is refused, the node or edge blamed', () => {
   assert.throws(() => parseWorkflowDraft(definition(BACKREFERENCE)), /check: matches pattern refused/);
   assert.throws(() => parseWorkflowDefinition(definition('true', BACKREFERENCE)), /edge e2: matches pattern refused/);
