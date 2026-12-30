@@ -11090,7 +11090,9 @@ export const dbApi = {
   // A view over `triggers` since TODO #216: the rows live there, as schedule
   // triggers `created_by = 'routine'`, and keep their RoutineRow shape here so
   // every reader (graph, backup, workflows import, /api/routines) is unchanged.
-  // Update semantics are the historical COALESCE ones: a null keeps the value.
+  // Update semantics are the historical COALESCE ones: a null keeps the value,
+  // except for `next_run_at`, where null clears it (a routine turned off has no
+  // next run) and only undefined keeps it.
   createRoutine(
     r: Omit<RoutineRow, 'created_at' | 'updated_at' | 'last_run_at' | 'owner_user_id' | 'strict_agent' | keyof RoutineExtras>
       & { last_run_at?: number | null; owner_user_id?: string | null; strict_agent?: boolean } & RoutineExtras,
@@ -11158,7 +11160,7 @@ export const dbApi = {
          config = ?,
          actions = ?,
          enabled = COALESCE(?, enabled),
-         next_run_at = COALESCE(?, next_run_at),
+         next_run_at = CASE WHEN ? = 1 THEN ? ELSE next_run_at END,
          extra_skills = ?,
          extra_mcp_servers = ?,
          extra_allowed_tools = ?,
@@ -11170,7 +11172,7 @@ export const dbApi = {
       JSON.stringify({ cron: fields.cron_expr ?? current.cron_expr }),
       JSON.stringify([routineAction(merged)]),
       fields.enabled === undefined ? null : (fields.enabled ? 1 : 0),
-      fields.next_run_at === undefined ? null : fields.next_run_at,
+      fields.next_run_at !== undefined ? 1 : 0, fields.next_run_at ?? null,
       extra('extra_skills'),
       extra('extra_mcp_servers'),
       extra('extra_allowed_tools'),
