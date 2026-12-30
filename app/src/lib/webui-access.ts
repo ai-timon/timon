@@ -120,7 +120,9 @@ export function pairingAddress(report: unknown): string | null {
       continue;
     }
     if (target.protocol !== 'http:' && target.protocol !== 'https:') continue;
-    if (!LOOPBACK_HOSTS.has(target.hostname) || target.port !== String(port)) continue;
+    // `URL` empties `port` when it is the scheme's default.
+    const targetPort = target.port || (target.protocol === 'https:' ? '443' : '80');
+    if (!LOOPBACK_HOSTS.has(target.hostname) || targetPort !== String(port)) continue;
     // `origin` drops a `:443` the serve status spells out.
     return vhost.origin;
   }
