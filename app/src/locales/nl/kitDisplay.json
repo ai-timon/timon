@@ -1,0 +1,18 @@
+{
+  "kitDisplay": {
+    "working": "Bezig",
+    "done": "Klaar",
+    "waiting": "Wacht op je antwoord",
+    "blocked": "Geblokkeerd",
+    "idle": "Inactief",
+    "remove": "{label} verwijderen",
+    "unread": "Ongelezen",
+    "soonFull": "Binnenkort vol",
+    "almostFull": "Bijna vol",
+    "retry": "Opnieuw proberen",
+    "notifications": "Meldingen",
+    "emptyFeed": "Hier verschijnen updates van je TIMs.",
+    "select": "{title} selecteren",
+    "selectAll": "Alles selecteren"
+  }
+}

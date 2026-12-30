@@ -139,6 +139,7 @@ const sidebars: SidebarsConfig = {
         "plugins/project-sharing",
         "plugins/permissions",
         "plugins/ui-kit",
+        "plugins/components",
         "plugins/testing",
         "plugins/distribution",
         "plugins/publishing",

@@ -1,0 +1,18 @@
+{
+  "kitDisplay": {
+    "working": "Pracuje",
+    "done": "Gotowe",
+    "waiting": "Czeka na Twoją odpowiedź",
+    "blocked": "Zablokowany",
+    "idle": "Bezczynny",
+    "remove": "Usuń {label}",
+    "unread": "Nieprzeczytane",
+    "soonFull": "Wkrótce zabraknie miejsca",
+    "almostFull": "Prawie pełne",
+    "retry": "Spróbuj ponownie",
+    "notifications": "Powiadomienia",
+    "emptyFeed": "Tutaj pojawią się wiadomości od Twoich TIM-ów.",
+    "select": "Zaznacz {title}",
+    "selectAll": "Zaznacz wszystko"
+  }
+}

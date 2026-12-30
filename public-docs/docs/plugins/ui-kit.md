@@ -7,6 +7,42 @@ Import shared components from `@timon/ui` so your plugin uses the same React ins
 
 Timon serves these modules to the browser; nothing installs them. To type-check a browser half against them, add `"types": ["@timon-ai/sdk/ui"]` to your `tsconfig.json` (or `/// <reference types="@timon-ai/sdk/ui" />` at the top of a file): `@timon-ai/sdk/ui` declares `@timon/ui`, `@timon/api`, `@timon/theme` and `@timon/navigate`. The components are typed loosely (the SDK does not depend on React); narrow them in your own code if you need to.
 
+## Flat components
+
+With `apiVersion: 43`, import the 64 components below by adding `Kit` to each name.
+For example, `import { KitButton, KitStatusPill } from '@timon/ui'`. Timon supplies
+the styles and the React instance. Keep both `react` and `@timon/ui` external.
+Existing imports such as `Button`, `Input`, `Switch`, `Select`, `Tooltip` and
+`Dialog` keep their original props and behavior.
+
+| Family | Component names before the `Kit` prefix |
+| --- | --- |
+| Actions | Button, IconButton, Input, Textarea, Select, PillTabs, Switch, Checkbox, Radio, Slider, SearchTrigger |
+| Display | StatusDot, StatusPill, Tag, Count, Kbd, Avatar, Progress, Skeleton, StatePanel, Table, ListRow, SettingsRow, NotificationFeed |
+| Overlays | Dialog, Sheet, Drawer, Popover, Menu, ContextMenu, Tooltip, Toast, CommandPalette, Island, TopBar, VerticalNav, NavItem, Tabs, Logo |
+| Conversation | MessageBubble, ReplyQuote, ToolCard, CodeBlock, QueuedTurnsPanel, Composer, ComposerContext, ContextRing, AskBox, DecisionCard, PermissionCard, PlanCard, ElicitationCard |
+| Product | AgentHead, AgentTab, AgentWheel, HomeAgents, WorkspaceDetails, KanbanColumn, KanbanCard, QuotaRings, QuotaPanel, HorizonScene, ScenePlaque, BrainPage |
+
+`KitDecisionCard`, `KitPermissionCard`, `KitPlanCard` and `KitElicitationCard`
+ask the user for something. While one waits, it belongs above the composer, stuck
+there, never in the scrolling conversation where it would go out of sight: give
+it to `KitComposer` as `waiting`.
+
+Two more exports help compose groups. Use `KitAgentTabList` to manage keyboard
+navigation and overflow, and `KitIslandWorkspace` to arrange islands.
+
+Before you build a control, read [Which component for which need](components.md):
+reuse comes first. To see them all with their states, install the gallery example,
+`timon plugin add ./examples/plugin-ui-gallery`, and open `/ui-gallery`.
+
+![The component gallery in the dark theme, on the Composer screen: a permission card waiting for an answer and two queued messages sit on the composer](/img/ui-kit/gallery.webp)
+
+![The component gallery in the light theme, on the Button screen: five variants in six states, then three heights](/img/ui-kit/gallery-light.webp)
+
+![The gallery's QuotaPanel screen: providers with a reading in two columns, one without a reading on a full row](/img/ui-kit/quota-panel.webp)
+
+## Shared primitives and hooks
+
 | Export | Use |
 | --- | --- |
 | `Slot`, `SlotKeyed` | Render extension points your component declares |
