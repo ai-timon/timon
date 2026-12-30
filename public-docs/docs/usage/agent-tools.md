@@ -206,7 +206,9 @@ chat's columns, open, close, name and show their tabs, open a second column and
 set widths. It only uses widgets your account is allowed to see: a widget of a
 plugin you have no access to is refused, at the proposal and again when you
 click Apply. An agent arranges the screen of the account that launched its
-mission, and no other. A tab name shows in the tab itself.
+mission, and no other. What the tools call a tab is one of the columns behind
+the dashes of a side ([The chat's side columns](missions.md#the-chats-side-columns));
+its name shows in place of its dash while it is in front.
 
 The widget list comes from your browser: until you have opened Timon once
 after updating, an agent gets an empty catalog and its proposals are refused.
