@@ -8,7 +8,7 @@
  * daemon checks the signature again.
  */
 import fs from 'node:fs';
-import { extname, relative, isAbsolute, resolve } from 'node:path';
+import { extname, relative, isAbsolute, resolve, sep } from 'node:path';
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -34,9 +34,10 @@ export function readAvatarFile(file, root = process.cwd()) {
     throw new Error(`file not found: ${file}`);
   }
   // Compared after symlink resolution: a link inside the folder that points
-  // out of it is outside.
+  // out of it is outside. Only a whole `..` segment climbs out: `..me.png` is
+  // an ordinary name.
   const rel = relative(realRoot, real);
-  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
+  if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
     throw new Error('the picture must lie inside the working directory');
   }
   const stat = fs.statSync(real);
