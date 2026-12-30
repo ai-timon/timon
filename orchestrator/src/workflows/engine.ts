@@ -698,6 +698,9 @@ function finishAgentNode(runId: string, nodeId: string, status: 'ok' | 'error' |
     publish(runId, nodeId, actualStatus);
     reportToWorkflowCoordinator(runId, `node:${nodeId}:${row.attempt}`, { node_id: nodeId, status, output, error, route: port }, row.mission_id ?? undefined);
   }
+  // Before `advance`, which claims the next nodes synchronously: a budget this
+  // node already spent must fail the run, not start them or complete it.
+  aggregateRunUsage(runId);
   void advance(runId);
 }
 

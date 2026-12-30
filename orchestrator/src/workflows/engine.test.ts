@@ -223,6 +223,49 @@ test('a successful turn of an explicit node that passes maxCostUsd fails the run
   assert.equal(nodeA(run.runId).status, 'skipped');
 });
 
+test('closing an explicit node counts its usage on the run at once, before its turn ends', async () => {
+  const run = explicitRun({}, { maxCostUsd: 1 });
+  dbApi.updateMissionUsage(run.missionId, 0.5, 200, 40);
+  assert.equal(completeWorkflowNode(run.runId, 'a', {}), true);
+  const saved = dbApi.getWorkflowRun(run.runId)!;
+  assert.deepEqual([saved.cost_usd, saved.tokens_in, saved.tokens_out], [0.5, 200, 40]);
+  assert.equal(saved.status, 'running');
+  await advance(run.runId);
+  assert.equal(dbApi.getWorkflowRun(run.runId)!.status, 'completed');
+});
+
+// A person's answer is asked for behind the agent: a started successor shows as `waiting`.
+const askGraph = (completion: 'explicit' | 'turn') => ({ schemaVersion: 1 as const, nodes: [
+  { id: 'start', type: 'trigger.manual', config: {} }, { id: 'a', type: 'agent', config: { ref: 'witness', completion } },
+  { id: 'ask', type: 'human', config: { question: 'Go on?' } },
+], edges: [{ id: 'edge', from: 'a', fromPort: 'done', to: 'ask', toPort: 'in' }], variables: [], settings: { maxParallel: 1, onError: 'fail' as const, maxCostUsd: 0.1 } });
+const closeNode = { explicit: (run: { runId: string }) => { assert.equal(completeWorkflowNode(run.runId, 'a', { text: 'kept' }), true); }, turn: (run: { missionId: string }) => completeWorkflowTurn(run.missionId, { result: 'kept' }) };
+
+for (const completion of ['explicit', 'turn'] as const) test(`a node closed past maxCostUsd (${completion}) fails the run without starting the next node`, async () => {
+  const run = agentRun(askGraph(completion), 'a');
+  dbApi.updateMissionUsage(run.missionId, 0.2, 10, 10);
+  closeNode[completion](run);
+  await advance(run.runId);
+  const saved = dbApi.getWorkflowRun(run.runId)!;
+  assert.deepEqual([saved.status, saved.error], ['failed', 'max cost exceeded']);
+  // The work was done and stays readable; only what follows is stopped.
+  assert.equal(nodeA(run.runId).status, 'ok');
+  assert.deepEqual(JSON.parse(nodeA(run.runId).output!), { text: 'kept' });
+  const ask = dbApi.listWorkflowRunNodes(run.runId).find((node) => node.node_id === 'ask')!;
+  assert.deepEqual([ask.status, ask.started_at], ['skipped', null]);
+});
+
+test('the last node closed past maxCostUsd fails the run instead of completing it', async () => {
+  const run = agentRun({ ...askGraph('explicit'), nodes: askGraph('explicit').nodes.slice(0, 2), edges: [] }, 'a');
+  dbApi.updateMissionUsage(run.missionId, 0.2, 10, 10);
+  assert.equal(completeWorkflowNode(run.runId, 'a', {}), true);
+  await advance(run.runId);
+  completeWorkflowTurn(run.missionId, { result: 'closed' });
+  const saved = dbApi.getWorkflowRun(run.runId)!;
+  assert.deepEqual([saved.status, saved.error, saved.cost_usd], ['failed', 'max cost exceeded', 0.2]);
+  assert.equal(nodeA(run.runId).status, 'ok');
+});
+
 test('a turn that never delivers a result is still counted when it fails its node', () => {
   const run = explicitRun();
   dbApi.updateMissionUsage(run.missionId, 0.3, 30, 3);
