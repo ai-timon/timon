@@ -79,6 +79,12 @@ test('provider sheet: consent lines, resolved path, authorization only when tick
     assert.match(dialog().querySelector('[data-testid="replaces-package"]')?.textContent ?? '', /@acme\/previous.*withdraws what @acme\/previous was granted/);
     assert.ok(!dialog().querySelector('[data-testid="updates-unsigned"]'), 'a takeover is no update');
 
+    // Still installed under the same id: named, what goes with it, and the button says what the click does.
+    await render({ ...preview(null), replaces: 'timon-previous', replacesInstalled: true, installed: { version: '1.0.0', linked: false } });
+    assert.match(dialog().querySelector('[data-testid="replaces-package"]')?.textContent ?? '', /timon-previous is installed and uses the same id.*timon-previous is uninstalled/);
+    assert.doesNotMatch(dialog().textContent ?? '', /Installing replaces it\./, 'one line about the replaced package, not two');
+    assert.equal(dialog().querySelector('[data-testid="install-action"]')?.textContent, 'Replace');
+
     await render({ ...preview(null), updatesUnsigned: true });
     assert.match(dialog().querySelector('[data-testid="updates-unsigned"]')?.textContent ?? '', /This file is signed\. An unsigned development copy.*data, settings and grants are kept/);
     assert.ok(!dialog().querySelector('[data-testid="replaces-package"]'), 'an update withdraws nothing');

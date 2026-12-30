@@ -254,6 +254,40 @@ for (const outcome of ['new message', 'read failed', 'empty', 'old message', 'mi
   });
 }
 
+const UNCONFIRMED = /not confirmed.*Check the conversation before repeating/;
+const FAILURES: ReadonlyArray<readonly [string, number, Record<string, unknown> | null, RegExp]> = [
+  ['a refusal with a known code', 503, { error: 'no fence here', code: 'mission_fence_refused' }, /^Timon refused to start this mission/],
+  ['an error with a message', 500, { error: 'the agent has no model' }, /^the agent has no model$/],
+  ['an empty answer', 500, null, UNCONFIRMED],
+  ['a bare name', 500, { error: 'internal_error' }, UNCONFIRMED],
+  ['a relay that lost the answer', 502, { error: 'machine_unreachable', message: 'this machine cannot be reached' }, UNCONFIRMED],
+  ['a web page from on the way', 504, { error: 'The daemon answered HTTP 504 with a web page instead of data.', code: 'daemon_html_response' }, UNCONFIRMED],
+];
+
+for (const [what, status, body, said] of FAILURES) {
+  for (const missionId of ['m1', null]) {
+    test(`a send answered ${status}, ${what}, says why and is not repeated, ${missionId ? 'in a conversation' : 'on a first request'}`, async (t) => {
+      const voice = puppet();
+      const posted = missionId ? '/send' : '/api/ui/missions';
+      const page = await callRig(t, voice.engine, {
+        answer: ({ url, method }) => method === 'POST' && url.endsWith(posted)
+          ? (body ? Response.json(body, { status }) : new Response(null, { status }))
+          : undefined,
+      });
+      await page.live({ ...WHO, missionId });
+      voice.heard('Run the tests');
+      voice.tell({ type: 'request', requestId: 'r1', text: null });
+      await page.until(() => page.toasts.length === 1, 'the warning');
+      assert.match(page.toasts[0]!, said);
+      assert.equal(voice.state.said.at(-1)?.text, page.toasts[0]);
+      assert.equal(page.posted(posted).length, 1);
+      assert.equal(page.view()?.pendingRequests, 0);
+      assert.deepEqual(page.posted('/requests'), []);
+      assert.deepEqual(page.screen(), ['user: Run the tests']);
+    });
+  }
+}
+
 test('a lost first send never creates another mission and keeps words supplied only by the engine', async (t) => {
   const voice = puppet();
   const page = await callRig(t, voice.engine, {

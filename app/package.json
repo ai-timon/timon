@@ -10,7 +10,7 @@
     "build": "next build --webpack && node scripts/build-server.mjs",
     "start": "tsx --require ./scripts/production-env.cjs src/server.ts",
     "pretypecheck": "node scripts/build-locales.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.check.json",
+    "typecheck": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc --noEmit -p tsconfig.check.json",
     "pretest": "node scripts/build-locales.mjs",
     "test": "node ../scripts/run-tests.mjs",
     "preconnectors:sheet": "node scripts/build-locales.mjs",

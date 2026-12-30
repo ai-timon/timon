@@ -132,55 +132,59 @@
     "modules": {
       "@timon/db": {
         "label": "Banco de dados",
-        "description": "Armazenamento SQLite e seu arquivo frio. Todo o resto o injeta para que o esquema esteja atualizado antes da primeira leitura."
+        "description": "Guarda seus dados nesta máquina."
       },
       "@timon/settings": {
         "label": "Configurações",
-        "description": "Página de configurações do produto e a tabela de onde os outros módulos leem."
+        "description": "A página de configurações do Timon."
       },
       "@timon/http": {
         "label": "HTTP e estatísticas",
-        "description": "App Express compartilhado, autenticação do proxy da UI e o painel de estatísticas."
+        "description": "Serve a interface e mostra os números de atividade."
       },
       "@timon/users": {
         "label": "Conta",
-        "description": "Sua conta, suas sessões e a tela de login."
+        "description": "Sua conta, as sessões dela e a tela de login."
       },
       "@timon/plugins": {
         "label": "Marketplace",
-        "description": "Lista os módulos incluídos e os pacotes de terceiros, e grava o estado ligado/desligado deles."
+        "description": "Permite ver seus plugins e módulos e ativá-los ou desativá-los."
       },
       "@timon/secrets-vault": {
         "label": "Segredos",
-        "description": "Cofre de segredos selado. Os valores nunca saem do daemon em texto claro."
+        "description": "Guarda suas senhas e chaves criptografadas."
       },
       "@timon/ui-layout": {
         "label": "Layout",
-        "description": "O chrome do aplicativo: navegação, barra superior, trilhos do cockpit, camada de sobreposição. Substituível — ocupa o slot root."
+        "description": "Organiza as telas: menu, barra superior e colunas."
       },
       "@timon/ui-theme": {
         "label": "Tema",
-        "description": "Tokens de cor do produto. Ocupa o slot theme; desativá-lo deixa o chrome sem pintura."
+        "description": "As cores do Timon."
       },
       "@timon/backends": {
         "label": "Provedores de LLM",
-        "description": "Catálogo de provedores de modelos de linguagem e suas credenciais."
+        "description": "Conecta os provedores de IA em que seus agentes rodam."
       },
       "@timon/agents": {
         "label": "Agentes",
-        "description": "Lista de agentes, skills e servidores MCP. Páginas: /agents, /skills, /mcp."
+        "description": "Seus agentes, as skills e as conexões deles."
       },
       "@timon/missions": {
         "label": "Missões",
-        "description": "Cria, acompanha e registra missões. Páginas: /missions, /multichat, /messages."
+        "description": "Inicia, acompanha e guarda as conversas dos seus agentes."
       },
       "@timon/web-app": {
         "label": "Aplicativo web",
-        "description": "Inicia a UI em Next.js como processo filho do daemon, em vez do Compose."
+        "description": "Roda a interface web do Timon."
       },
       "@timon/marketplace": {
         "label": "Catálogo de plugins",
-        "description": "Navega pelo catálogo online de plugins em timon-ai.com, assinado pela Timon, e o guarda para uso offline. Desligado, nada contata o site e o Marketplace lista apenas os plugins instalados."
+        "description": "O catálogo on-line de plugins. Desligado, o Timon nunca o contata."
+      },
+      "@timon/updates": {
+        "label": "Atualizações do Timon",
+        "description": "Avisa quando sai uma nova versão do Timon, sem enviar nada sobre você."
       }
     },
     "install": {
@@ -457,7 +461,48 @@
         "dictation": "Fornecer um mecanismo de ditado",
         "callSphere": "Desenhar a esfera das chamadas de voz",
         "forge": "Ler ou propor alterações em plataformas de código",
-        "google": "Usar sua conexão com o Google"
+        "google": "Usar sua conexão com o Google",
+        "approvals": "Ver as aprovações pendentes nas próprias tarefas",
+        "kanbanPipelines": "Ler ou alterar pipelines do Kanban, ou adicionar etapas a eles",
+        "voiceEngine": "Ouvir sua voz e falar durante as chamadas",
+        "speechEngine": "Ler respostas em voz alta",
+        "callBubble": "Mostrar o balão da chamada e ler as falas recentes"
+      },
+      "beta": "Beta",
+      "checksTitle": "Verificado neste computador",
+      "checks": {
+        "indexSigned": "O registro no catálogo é assinado pelo Timon e está em dia",
+        "archiveDigest": "O download é idêntico ao que o catálogo assinou",
+        "packageSignature": "Os arquivos têm a assinatura do catálogo ({keyId})",
+        "publisherSignature": "O publicador assinou o que enviou",
+        "notRevoked": "Não revogado",
+        "compatible": "Funciona com este Timon (Node {node})",
+        "reviewed": "Uma pessoa revisou o código",
+        "automated": "Não revisado por uma pessoa: apenas verificações automáticas"
+      },
+      "childAbsent": "Não está no catálogo: o pacote é instalado sem ele.",
+      "childGrantsLater": "Este clique não concede nada a ele: o que ele precisa é pedido na própria página.",
+      "childRefused": {
+        "revoked": "Revogado pelo catálogo: não instalado.",
+        "other": "Não oferecido neste computador: não instalado."
+      },
+      "childrenTitle": "Também instalados do catálogo",
+      "errors": {
+        "catalog-off": "O catálogo de plugins está desativado neste Timon.",
+        "catalog-empty": "O catálogo de plugins ainda não foi lido. Tente de novo em instantes.",
+        "not-in-catalog": "Este plugin não está no catálogo.",
+        "version-not-found": "O catálogo não oferece esta versão.",
+        "yanked": "O publicador retirou esta versão.",
+        "revoked": "O catálogo revogou este plugin: ele não é instalado.",
+        "incompatible": "Esta versão não funciona com este Timon.",
+        "download-failed": "Não foi possível baixar o plugin. Verifique a conexão e tente de novo.",
+        "size-mismatch": "O download não tem o tamanho anunciado pelo catálogo: foi descartado.",
+        "sha256-mismatch": "O download não é o que o catálogo assinou: foi descartado.",
+        "catalog-mismatch": "O pacote não é o que o catálogo assinou: foi descartado."
+      },
+      "requires": {
+        "api": "Requer um Timon mais novo que {version}.",
+        "node": "Requer Node {range}; este Timon roda plugins no Node {node}."
       }
     },
     "discover": {
@@ -624,6 +669,83 @@
       "projects": {
         "label": "Projetos",
         "description": "Seus projetos em um relance, a atividade e o consumo deles."
+      },
+      "provider-acp": {
+        "description": "Roda seus agentes no opencode, Hermes ou Google Antigravity, com o login e os provedores de cada um."
+      },
+      "provider-claude": {
+        "description": "Roda seus agentes com sua assinatura do Claude, pela linha de comando do Claude."
+      },
+      "provider-codex": {
+        "description": "Roda seus agentes com sua assinatura do ChatGPT ou uma chave de API, pela linha de comando do Codex."
+      },
+      "provider-copilot": {
+        "description": "Roda seus agentes com sua assinatura do GitHub Copilot, pessoal ou da empresa."
+      },
+      "provider-grok": {
+        "description": "Roda seus agentes no Grok Build, com sua assinatura SuperGrok ou X Premium+."
+      },
+      "provider-kimi-code": {
+        "description": "Roda seus agentes no Kimi Code, com sua conta Kimi."
+      },
+      "provider-kimi": {
+        "description": "Roda seus agentes nos modelos Kimi da Moonshot, pela linha de comando do Claude."
+      },
+      "provider-llmtr": {
+        "description": "Roda seus agentes no LLMTR com sua própria chave de API."
+      },
+      "provider-ollama-cloud": {
+        "description": "Roda seus agentes no Ollama Cloud com sua própria chave de API do Ollama."
+      },
+      "provider-ollama-local": {
+        "description": "Roda seus agentes em modelos locais com o Ollama. Não precisa de conta na nuvem."
+      },
+      "provider-pi": {
+        "description": "Roda seus agentes no Pi (pi.dev), com o login dele e o cartão Permitir ou Negar."
+      },
+      "provider-qwen": {
+        "description": "Roda seus agentes no Qwen Code, com o login e o plano dele."
+      },
+      "provider-zai": {
+        "description": "Roda seus agentes nos modelos GLM da Z.ai, pela linha de comando do Claude."
+      },
+      "github-issues": {
+        "label": "Issues do GitHub",
+        "description": "Mostra as issues do GitHub de um projeto que têm um rótulo e transforma a que você escolher em uma ideia de TO DO. Nada é escrito no GitHub."
+      },
+      "hermes-gateway": {
+        "description": "Seus agentes Hermes, no seu próprio gateway Hermes, respondem no Timon como qualquer outro agente."
+      },
+      "jobs": {
+        "label": "Trabalhos",
+        "description": "Acompanhe um pedido entre projetos, veja o que terminou e encontre as decisões que esperam por você."
+      },
+      "local-dictation": {
+        "label": "Ditado local",
+        "description": "Voz para texto neste computador: o que você diz não é enviado a lugar nenhum."
+      },
+      "theme-timon": {
+        "description": "As cores do Timon, escuras e claras."
+      },
+      "quota-monitor": {
+        "label": "Monitor de cotas de IA",
+        "description": "Acompanha quanto você usou das suas contas de IA, com histórico e limites de alerta."
+      },
+      "agent-import": {
+        "label": "Importação de agentes",
+        "description": "Traga seus agentes do Hermes, Grok Bot, de outra ferramenta ou de outro Timon: primeiro a prévia, depois a importação."
+      },
+      "computer-use": {
+        "label": "Controle do computador",
+        "description": "Permite que um agente autorizado controle o mouse e o teclado desta máquina pelo app de desktop. Desativado para todos até que uma pessoa o ative."
+      },
+      "google-connector": {
+        "label": "Google para agentes",
+        "description": "Conecte uma conta Google para que seus agentes usem Gmail, Agenda e Drive pelos servidores do próprio Google, com o acesso que você escolher em cada serviço."
+      },
+      "chrome-extension": {
+        "label": "Extensão do Chrome",
+        "description": "Converse com seus agentes pelo Chrome e empreste suas abas a eles."
       }
     }
   },

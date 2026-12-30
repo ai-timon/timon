@@ -31,6 +31,7 @@ import { TRIGGER_HOOK_PATH } from '../../triggers/hook-path.js';
 import { PLUGIN_HOOK_PATH } from '../../plugins/webhook-path.js';
 import { authenticateRemoteMcp, isRemoteMcpPath } from '../../remote-mcp/auth.js';
 import { OAUTH_PUBLIC_ENDPOINTS } from '../../remote-mcp/oauth-routes.js';
+import { FAVICON_PUBLIC_ENDPOINTS } from '../../remote-mcp/icon.js';
 import { refuseWhileRemoteMcpOff } from '../../remote-mcp/switch.js';
 import { setupListenerExposed } from '../../users/setup-token.js';
 import { isDeviceToken, lookupDevice } from '../../users/devices.js';
@@ -98,6 +99,8 @@ const PUBLIC_ENDPOINTS: readonly { method: string; path: RegExp }[] = [
   // and revocation. None grants anything by itself: the code comes from a
   // person's approval on a session, and is bound to the client's PKCE secret.
   ...OAUTH_PUBLIC_ENDPOINTS,
+  // The product's own icon (`remote-mcp/icon.ts`).
+  ...FAVICON_PUBLIC_ENDPOINTS,
 ];
 
 /**

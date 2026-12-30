@@ -90,7 +90,7 @@ const { id } = await ctx.chat.proposeCommand({ missionId, command: 'brew install
 const request = await ctx.chat.commandRequests.get(id);   // status: 'pending' | 'paste' | 'deny'
 ```
 
-The command is one line of printable text (up to 2000 characters). The card offers the owner **paste** (typed into their terminal without the final Enter, so they read it and run it) or **dismiss**; there is no "run it for me": no agent raised it. The call never waits. The command text is kept out of the audit trail, like an agent's.
+The command is one line of printable text (up to 2000 characters). The card offers the owner **paste** (typed into their terminal without the final Enter, so they read it and run it) or **dismiss**; there is no "run it for me": no agent raised it. The call never waits. The command text is kept out of the audit trail, like an agent's. `deny` also covers a card Timon closed because the owner ran the same command from another card.
 
 ## `ctx.ui.token()`
 

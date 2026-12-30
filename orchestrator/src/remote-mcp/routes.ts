@@ -13,6 +13,7 @@
  */
 import type { Request, Response, Router } from 'express';
 import { isUserGrant, MCP_PATH, REMOTE_MCP_PATH, refuseRemoteMcp, remoteMcpGrant, type McpGrant } from './auth.js';
+import { FAVICON_ICO, FAVICON_PATH } from './icon.js';
 import {
   handleRemoteMcpMessage, INVALID_REQUEST, isSupportedProtocolVersion, PARSE_ERROR, type JsonRpcResponse,
 } from './server.js';
@@ -82,7 +83,13 @@ async function handle(req: Request, res: Response): Promise<void> {
   }
 }
 
+/** A Funnel may point at the daemon itself, without the web app that serves this file. */
+function favicon(_req: Request, res: Response): void {
+  res.set('Cache-Control', 'public, max-age=86400').type('image/x-icon').send(FAVICON_ICO);
+}
+
 export function registerRemoteMcpRoutes(app: Router): void {
+  app.get(FAVICON_PATH, favicon);
   for (const path of [REMOTE_MCP_PATH, MCP_PATH]) {
     app.post(path, handle);
     app.get(path, methodNotAllowed);

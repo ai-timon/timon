@@ -34,7 +34,8 @@ Press **Open to the internet** in the card. Timon says what becomes public, asks
 What anyone on the internet can reach:
 
 - the MCP address, which answers only to an app you approved;
-- the steps an app takes to sign in: registering, exchanging and revoking its access, and the metadata that describes them.
+- the steps an app takes to sign in: registering, exchanging and revoking its access, and the metadata that describes them;
+- Timon's icon (`/favicon.ico`), so that an app can show it next to the connector. An app that looks the icon up by domain rather than by address may show Tailscale's logo instead.
 
 Everything else answers `404` from the internet: the web interface and its files, the API, the terminal, and the page where you approve an app. You approve an app from a device of your tailnet.
 

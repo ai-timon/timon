@@ -1,0 +1,87 @@
+{
+  "pluginsPlugin": {
+    "where": {
+      "title": "Gdzie się pojawia",
+      "everywhere": {
+        "name": "Wszędzie",
+        "text": "Wygląd całego interfejsu"
+      },
+      "page": {
+        "name": "Strona",
+        "text": "Z własną pozycją w nawigacji",
+        "at": "Z własną pozycją w nawigacji: {route}"
+      },
+      "nav": {
+        "name": "Nawigacja",
+        "text": "Pozycja na lewym pasku"
+      },
+      "widget": {
+        "name": "Widżet",
+        "text": "Do umieszczenia w kokpicie lub obok czatu"
+      },
+      "island": {
+        "name": "Wyspa",
+        "text": "Otwierana obok rozmowy"
+      },
+      "conversation": {
+        "name": "Rozmowy",
+        "text": "W wiadomościach czatu"
+      },
+      "composer": {
+        "name": "Pole wiadomości",
+        "text": "Tam, gdzie piszesz lub dyktujesz"
+      },
+      "model": {
+        "name": "Wybór modelu",
+        "text": "W polu wiadomości i przy każdym agencie"
+      },
+      "overlay": {
+        "name": "Nad ekranem",
+        "text": "Pływająca plakietka, którą można przesuwać"
+      },
+      "notices": {
+        "name": "Powiadomienia",
+        "text": "Banery i okna, które o czymś informują"
+      },
+      "kanban": {
+        "name": "Kanban",
+        "text": "Na zadaniach tablicy"
+      },
+      "agents": {
+        "name": "Agenci",
+        "text": "Na ekranach agentów"
+      },
+      "projects": {
+        "name": "Projekty",
+        "text": "Na ekranach projektów"
+      },
+      "plugins": {
+        "name": "Marketplace",
+        "text": "Na ekranach Marketplace"
+      },
+      "apps": {
+        "name": "Aplikacje",
+        "text": "Na liście aplikacji"
+      },
+      "dialogs": {
+        "name": "Okna dialogowe",
+        "text": "Okna potwierdzeń i folderów"
+      },
+      "settings": {
+        "name": "Ustawienia",
+        "text": "Sekcja w ustawieniach Timon"
+      },
+      "providers": {
+        "name": "Dostawcy",
+        "text": "W ustawieniach Twoich dostawców AI"
+      }
+    },
+    "permissions": {
+      "summary": "Co może robić",
+      "all": "Zobacz wszystkie uprawnienia",
+      "contacts": "Łączy się z {hosts}.",
+      "added": "Wersja {version} prosi też o możliwość",
+      "consent": "Aktualizacja, która prosi o więcej, zawsze czeka na Twoją zgodę."
+    }
+  }
+}

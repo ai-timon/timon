@@ -168,6 +168,9 @@ function hookMachine(home: string, machine: HookMachine) {
   for (const dir of [bin, stubs, join(opt, 'Timon', 'cli'), dirname(enabled)]) mkdirSync(dir, { recursive: true });
   if (machine.apparmor !== 'absent') mkdirSync(apparmorDir, { recursive: true });
   writeFileSync(enabled, machine.apparmor === 'running' ? 'Y\n' : 'N\n');
+  // A kernel with user namespaces, whatever the one running the test: macOS has no /proc.
+  const usernsLink = join(home, 'ns-user');
+  symlinkSync('user:[4026531837]', usernsLink);
   writeFileSync(join(opt, 'Timon', 'timon-desktop'), 'electron');
   writeFileSync(join(opt, 'Timon', 'cli', 'timon'), 'launcher');
   const stub = (name: string, body: string) => writeFileSync(join(stubs, name), `#!/bin/sh\necho "${name} $*" >> '${calls}'\n${body}\n`, { mode: 0o755 });
@@ -185,7 +188,8 @@ function hookMachine(home: string, machine: HookMachine) {
     const script = readFileSync(new URL(`./linux-cli-after-${hook}.tpl`, import.meta.url), 'utf8')
       .replaceAll('${sanitizedProductName}', 'Timon').replaceAll('${executable}', 'timon-desktop')
       .replaceAll('/usr/bin', bin).replaceAll('/opt', opt)
-      .replaceAll('/etc/apparmor.d', apparmorDir).replaceAll('/sys/module/apparmor/parameters/enabled', enabled);
+      .replaceAll('/etc/apparmor.d', apparmorDir).replaceAll('/sys/module/apparmor/parameters/enabled', enabled)
+      .replaceAll('/proc/self/ns/user', usernsLink);
     return spawnSync('/bin/bash', ['-c', script], { env: { ...process.env, TIMON_HOME: home, PATH: `${stubs}:/usr/bin:/bin` }, encoding: 'utf8' });
   };
   const log = () => { try { return readFileSync(calls, 'utf8').trim().split('\n'); } catch { return []; } };

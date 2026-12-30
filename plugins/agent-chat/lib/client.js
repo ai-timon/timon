@@ -23,8 +23,8 @@ var styles_default = ":where([data-timon-in-agent-chat]) .pointer-events-none, :
 // src/client.tsx
 var PICTO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-3 2.5V13h-.5a2 2 0 0 1-2-2z"/><path d="M15.5 8.5h3a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-.5v2.5L15 17h-3a2 2 0 0 1-2-2v-.5"/></svg>';
 var PICTO_NEW = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-4 3.5V17H6a2 2 0 0 1-2-2z"/><path d="M12 7.5v6M9 10.5h6"/></svg>';
-var AgentChatCard = lazy(() => import("/api/ui/plugin-bundles/agent-chat/client-agent-chat-card-KNTBCDBF.js").then((m) => ({ default: m.AgentChatCard })));
-var InstanceConfig = lazy(() => import("/api/ui/plugin-bundles/agent-chat/client-instance-config-GKQNN2FU.js").then((m) => ({ default: m.InstanceConfig })));
+var AgentChatCard = lazy(() => import("/api/ui/plugin-bundles/agent-chat/client-agent-chat-card-UZN3FVSZ.js").then((m) => ({ default: m.AgentChatCard })));
+var InstanceConfig = lazy(() => import("/api/ui/plugin-bundles/agent-chat/client-instance-config-CECEZGFB.js").then((m) => ({ default: m.InstanceConfig })));
 var CLE_NOUVELLE_CARTE = "new";
 var formerId = (key) => `plugin:@timon/agent-chat:${key}`;
 var HAUTEUR_DEFAUT = 520;
@@ -145,3 +145,23 @@ function apply(ctx) {
 export {
   apply
 };
+/*! Licences of the bundled libraries
+
+lucide-react
+
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+*/

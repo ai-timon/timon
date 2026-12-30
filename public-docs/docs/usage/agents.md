@@ -220,7 +220,9 @@ From a terminal, `timon agent doc list|get|put|rm <agent> [<file>]` does the sam
 
 The agent's role is picked in the same tab. There is no separate Role tab.
 
-For `timon agent update`, each daemon request and any read from piped stdin have a 60-second limit. Set a different limit with `--timeout SECONDS`. Without `--prompt-file`, any text piped on stdin **replaces the agent's system prompt**, even when the command only names other settings, and a warning on stderr says so. This happens easily where stdin is the script itself (`ssh host 'bash -s'`), in a CI job or inside a `while read` loop: in scripts that only change settings, add `< /dev/null` to the command (`< NUL` in the Windows Command Prompt). Pass `--prompt-file` when replacing the prompt from a file; stdin is then not read. If the daemon times out while saving, check the agent's settings before retrying. The change may already be saved.
+`timon agent create` and `timon agent update` take the system prompt from `--prompt-file PATH`, or from stdin with `--prompt-stdin`. When the command also names a setting (`--model`, `--role`…), stdin is read only with `--prompt-stdin`, so a script that only changes settings keeps the prompt. When the command names the agent and no setting, text piped on stdin is read without the flag: it is the new agent's prompt, or it **replaces** the existing one (`< /dev/null` prevents it, `< NUL` in the Windows Command Prompt). A line on stderr says when the prompt comes from stdin.
+
+For `timon agent update`, each daemon request and any read of stdin have a 60-second limit. Set a different limit with `--timeout SECONDS`. If the daemon times out while saving, check the agent's settings before retrying. The change may already be saved.
 
 ### Changing an agent while its missions run
 

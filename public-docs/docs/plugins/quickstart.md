@@ -45,4 +45,4 @@ timon plugin enable acme-weather
 
 Replace `acme-weather` with your manifest ID. If it is refused, read the reported reason before retrying. See the [widget guide](widget.md) for sizing and multiple instances, and the example catalogue for the full source.
 
-Continue with the [example cookbook](examples.md) for verified source excerpts from all eleven packages. Write it shippable from the first line: [Ship to someone else](distribution.md) lists the rules.
+Continue with the [example cookbook](examples.md) for verified source excerpts from the example packages. Write it shippable from the first line: [Ship to someone else](distribution.md) lists the rules.

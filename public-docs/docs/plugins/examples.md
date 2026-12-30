@@ -154,13 +154,13 @@ From `examples/plugin-i18n/locales/pl.json`, line 1:
 }
 ```
 
-## A route and two UI insertions {#hello}
+## A route, a menu entry, a page and a widget {#hello}
 
-Source: `examples/plugin-hello`. Manifest ID: `plugin-hello`. Minimum API: **1**.
+Source: `examples/plugin-hello`. Manifest ID: `plugin-hello`. Minimum API: **15**.
 
-The host serves a greeting from a setting. The browser calls its own plugin route with ctx.api and registers navigation plus a widget. The original French strings are preserved in these verbatim source excerpts.
+API 15. The host serves a greeting from a setting; the browser calls its own plugin route with ctx.api. The menu entry is `NavLink` from `@timon/ui`, the product's own row: it folds to its icon with the menu, lights on its page and leaves hiding to Timon. It is registered with `key` set to the page's route, which is what lets the user move or hide it. A `<button>` of your own has none of this.
 
-Permissions: `settings`. Read the [related guide](manifest.md).
+Permissions: `settings`. Read the [related guide](slots.md).
 
 `timon plugin add ./examples/plugin-hello` installs this package on the target instance.
 
@@ -176,40 +176,64 @@ export function apply(ctx) {
   router.get('/hello', (_request, response) => {
     response.json({
       plugin: ctx.id,
-      greeting: ctx.settings.get('greeting') ?? 'Bonjour depuis un plugin',
+      greeting: ctx.settings.get('greeting') ?? 'Hello from a plugin',
     })
   })
 }
 ```
 
-From `examples/plugin-hello/lib/client.js`, line 16 (excerpt):
+From `examples/plugin-hello/lib/client.js`, line 4 (excerpt):
 
 ```js
+const h = React.createElement
+const ROUTE = '/hello'
+
+/** Takes the size and the colour the menu gives it, like the product's own icons. */
+function HelloIcon({ className }) {
+  return h(
+    'svg',
+    {
+      className, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+      strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+    },
+    h('circle', { cx: 12, cy: 12, r: 10 }),
+    h('path', { d: 'M8 14s1.5 2 4 2 4-2 4-2' }),
+    h('path', { d: 'M9 9h.01' }),
+    h('path', { d: 'M15 9h.01' }),
+  )
+}
+
+// The product's own menu row: folded or unfolded rail, active page, menu editor.
+const HelloNav = () => h(NavLink, { href: ROUTE, label: 'Hello', icon: HelloIcon })
+
+/** @param {import('@timon-ai/sdk').ClientContext} ctx */
 export function apply(ctx) {
-  function HelloWidget() {
-    const [message, setMessage] = React.useState('Chargement…')
+  function Greeting() {
+    const [message, setMessage] = React.useState('Loading…')
     React.useEffect(() => {
       let active = true
       ctx.api('hello')
-        .then((response) => response.json())
+        .then((response) => {
+          if (!response.ok) throw new Error('unavailable')
+          return response.json()
+        })
         .then((body) => { if (active) setMessage(String(body.greeting)) })
-        .catch(() => { if (active) setMessage('Plugin indisponible') })
+        .catch(() => { if (active) setMessage('The plugin is unavailable') })
       return () => { active = false }
     }, [])
-    return React.createElement(
-      'section',
-      { style: { margin: 12, padding: 16, border: '1px solid currentColor', borderRadius: 12 } },
-      React.createElement('strong', null, 'Plugin Hello'),
-      React.createElement('p', null, message),
-    )
+    return h('p', { style: { margin: '8px 0 0' } }, message)
   }
 
-  const disposeNav = ctx.slots.register({ slot: 'nav.item' }, HelloNav)
-  const disposeWidget = ctx.slots.register({ slot: 'cockpit.widget' }, HelloWidget)
-  return () => {
-    disposeWidget()
-    disposeNav()
-  }
+  const HelloWidget = () => h('section', { style: { padding: 16 } }, h('strong', null, 'Hello'), h(Greeting))
+  const HelloPage = () => h('main', { style: { padding: 24 } }, h('h1', { style: { fontSize: 20, fontWeight: 600 } }, 'Hello'), h(Greeting))
+
+  const disposers = [
+    // `key` is the page's address: with it the entry can be moved and hidden like any other.
+    ctx.slots.register({ slot: 'nav.item', key: ROUTE }, HelloNav),
+    ctx.slots.register({ slot: 'page', key: ROUTE }, HelloPage),
+    ctx.slots.register({ slot: 'cockpit.widget' }, HelloWidget),
+  ]
+  return () => { for (const dispose of disposers.reverse()) dispose() }
 }
 ```
 

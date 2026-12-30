@@ -51,10 +51,10 @@ import { PLUGINS_DIR, TIMON_HOME } from '../paths.js';
 import { presentBuiltins } from './removed-builtins.js';
 import { resolveCoverFile } from './covers.js';
 import { checkProviderBinaries, ExecGrantError, grantProviderBinaries, providerBinaryRequests, removeAllowEntries, type ProviderBinaryRequest } from './exec-grants.js';
-import { addPlugin, isLocalSpec, PluginEngineError, registryPackageName, type AddResult, type InstallOptions } from './install.js';
+import { addPlugin, isLocalSpec, PluginEngineError, PluginIdTakenError, registryPackageName, type AddResult, type InstallOptions } from './install.js';
 import {
   dictationModelsProblem, discoverPlugins, hasHostHalf, installedPackages, isPureTeamPack, readTeamDocument, standaloneIconProblem,
-  teamDocumentProblem,
+  teamDocumentProblem, type Discovered,
 } from './loader.js';
 import type { TeamDocument } from './team-document.js';
 import { currentNodeRuntime, nodeEngineProblem, nodeEngineRange } from './node-engine.js';
@@ -208,6 +208,8 @@ export type PluginPreview = {
   declares: Record<string, string>;
   modifies: string[];
   contains: string[];
+  /** Installing it may put code in the daemon's process ({@link mayRunInDaemon}); `true` when the manifest is refused. */
+  runsInDaemon: boolean;
   settings: string[];
   webhooks: string[];
   /**
@@ -278,8 +280,10 @@ export type PluginPreview = {
    * ./folder`). Installing swaps the link; the folder's files are not touched.
    */
   installed: { version: string; linked: boolean } | null;
-  /** npm name of the package gone from this id: what it was granted goes when this one lands (`package-binding.ts`). */
+  /** npm name of the package this one takes the id from: what it was granted goes when this one lands (`package-binding.ts`). */
   replaces: string | null;
+  /** `replaces` is still installed: confirming uninstalls it, and the click must name it (`replacePackage`). */
+  replacesInstalled: boolean;
   /**
    * This signed package is the release of the unsigned copy of its own name on
    * record: an update, its data, settings and grants kept (`keepsPluginData`).
@@ -337,7 +341,15 @@ type StagedSibling = { dir: string; pkg: string; rel: string };
 /** Where a package's files are, to read its bundle's children from. */
 type ChildSource = Pick<Staged, 'dir' | 'format' | 'install' | 'siblings'>;
 
-type ConfirmAdd = (preview: Pick<AddResult, 'id' | 'version' | 'signature' | 'updatesUnsigned'> & { manifest: PluginManifest }) => Promise<boolean>;
+type ConfirmAdd = (preview: Pick<AddResult, 'id' | 'version' | 'signature' | 'updatesUnsigned'> & { manifest: PluginManifest; runsInDaemon: boolean }) => Promise<boolean>;
+
+/**
+ * A browser-only package or a data pack puts nothing in the daemon. A bundle
+ * counts whatever its own files are: what it brings is installed with it.
+ */
+function mayRunInDaemon(dir: string, json: unknown, manifest: PluginManifest): boolean {
+  return manifest.kind.includes('bundle') || hasHostHalf(dir, json, manifest);
+}
 
 /** A child as read, with the manifest the preview does not hand out. */
 type ChildRead = { preview: BundleChildPreview; manifest: PluginManifest | null; takenOver: boolean };
@@ -595,6 +607,10 @@ export class PluginInstallSources {
       approveSpawn?: boolean;
       /** The person read the sensitive permissions of an unreviewed catalog package and accepts them. */
       acknowledgeUnreviewed?: boolean;
+      /** The installed package of the same id the sheet said it replaces (`replacesInstalled`). */
+      replacePackage?: string;
+      /** One loader pass, so that a replaced package still running lets go of its data folder. */
+      reload?: () => Promise<void>;
     } = {},
   ): Promise<AddResult & {
     vaultGranted: VaultGranted | null; vaultChildren: ChildVaultOutcome[] | null; authorizeExecChildren: ChildExecOutcome[] | null;
@@ -625,7 +641,19 @@ export class PluginInstallSources {
     let vaultPlan: VaultGrantPlan | null = null;
     let childGrants: ChildGrant[] | null = null;
     let childExec: ChildExecGrant[] | null = null;
-    const takenOver = parsed.ok && this.takesOver(parsed.manifest.id, staged.pkg, staged.dir);
+    const holder = parsed.ok ? this.installedHolder(parsed.manifest.id, staged.pkg) : null;
+    if (parsed.ok && holder) {
+      if (opts.replacePackage !== holder.pkg) {
+        throw new PluginSourceError(409, 'id-taken', `\`${holder.pkg}\` is installed under the id \`${parsed.manifest.id}\` and installing this one replaces it: `
+          + `confirm it from the app, or remove it first (timon plugin remove ${holder.pkg})`);
+      }
+      const signature = this.signatureOf(staged.dir, parsed.manifest);
+      // A package that would not mount takes the id from nobody, and uninstalls nothing.
+      if (signature.state === 'unsigned' && !signature.loads) {
+        throw new PluginSourceError(422, 'replacement-unsigned', `this package is unsigned and would not load: \`${holder.pkg}\` stays installed. Turn developer mode on first.`);
+      }
+    }
+    const takenOver = parsed.ok && (holder !== null || this.takesOver(parsed.manifest.id, staged.pkg, staged.dir));
     if (parsed.ok) {
       try {
         if (opts.vault !== undefined) vaultPlan = planVaultGrants(parsed.manifest, opts.vault, { takenOver });
@@ -662,20 +690,26 @@ export class PluginInstallSources {
         throw new PluginSourceError(404, 'expired', 'this preview has expired — pick the plugin again');
       }
     }
-    // Written before npm runs, so the plugin's first job already finds them.
     let vaultUndo: VaultGrantUndo | null = null;
     let vaultGranted: VaultGranted | null = null;
     // `true` once this click wrote the approval: the file did not hold it before.
     let spawnWritten = false;
-    if ((vaultPlan || approveSpawn) && parsed.ok) {
+    const writeConsent = async (): Promise<void> => {
+      if (!(vaultPlan || approveSpawn) || !parsed.ok) return;
       try {
         // Now, not at the loader's next pass: that pass would take this consent
         // for what the previous package held, and withdraw it.
         if (takenOver) {
-          settlePluginPackage(parsed.manifest.id, {
+          const settle = () => settlePluginPackage(parsed.manifest.id, {
             ...this.packageOf(staged.pkg, staged.dir),
-            secretSettings: parsed.manifest.settings.filter((s) => s.type === 'secret').map((s) => s.key),
+            secretSettings: secretSettingKeys(parsed.manifest),
           }, configFile);
+          // A replaced package may still run, and hold its data folder open (Windows).
+          try { settle(); } catch (err) {
+            if (!holder || !opts.reload) throw err;
+            await opts.reload();
+            settle();
+          }
         }
         if (vaultPlan) ({ undo: vaultUndo, granted: vaultGranted } = applyVaultGrants(vaultPlan, configFile));
         if (approveSpawn) spawnWritten = !grantPluginPolicyScope(parsed.manifest, SPAWN_SCOPE, { file: configFile }).before;
@@ -686,6 +720,18 @@ export class PluginInstallSources {
         if (err instanceof PluginPolicyGrantError) throw new PluginSourceError(err.status, err.code, err.message);
         throw err;
       }
+    };
+    // Written before npm runs, so the plugin's first job already finds them.
+    // Not when an installed package is being replaced: what it holds must stay
+    // its own until the newcomer has landed.
+    if (!holder) await writeConsent();
+    // A holder no pass has seen yet goes on record: a pass running while npm
+    // does then leaves the id where it is, and the replacement withdraws.
+    else if (parsed.ok && !boundPluginPackage(parsed.manifest.id)) {
+      settlePluginPackage(parsed.manifest.id, {
+        ...this.packageOf(holder.pkg, holder.dir),
+        secretSettings: secretSettingKeys(holder.manifest),
+      }, configFile);
     }
     const rollback = (): void => {
       removeAllowEntries(added, configFile);
@@ -700,12 +746,13 @@ export class PluginInstallSources {
     this.staged.delete(token);
     try {
       const spec = this.persist(staged);
-      const result = await addPlugin(spec, this.pluginsRoot, this.opts.install ?? {});
+      const result = await addPlugin(spec, this.pluginsRoot, { ...this.opts.install, ...(holder ? { replaces: holder.pkg } : {}) });
       // The plugin did not land: the authorization was for it, not for the machine.
       if (result.refused !== null) {
         rollback();
         return { ...result, vaultGranted: null, vaultChildren: null, authorizeExecChildren: null, spawnApproved: false };
       }
+      if (holder) await writeConsent();
       return {
         ...result,
         vaultGranted,
@@ -726,10 +773,19 @@ export class PluginInstallSources {
   }
 
   /**
+   * Another installed package holding the id, which installing `pkg` replaces on
+   * the person's word (`installedHolder`); `null` without one, or for a built-in,
+   * which always stays.
+   */
+  private installedHolder(id: string, pkg: string): (Discovered & { manifest: PluginManifest }) | null {
+    const holder = discoverPlugins(this.pluginsRoot, presentBuiltins({ config: this.opts.install?.config, builtins: this.opts.install?.builtins }))
+      .find((d) => !('refusal' in d) && d.manifest.id === id);
+    return holder && !('refusal' in holder) && !holder.builtin && holder.pkg !== pkg ? holder : null;
+  }
+
+  /**
    * Installing this package takes the id from the one on record, which left the
-   * disk. Another package still holding the id says nothing yet: two cannot share
-   * it (`discoverPlugins`), and only the loader's pass knows which one stays. A
-   * built-in always stays.
+   * disk. A holder still installed is `installedHolder`'s answer, not this one.
    */
   private takesOver(id: string, pkg: string, dir: string): boolean {
     const holder = discoverPlugins(this.pluginsRoot, presentBuiltins({ config: this.opts.install?.config, builtins: this.opts.install?.builtins }))
@@ -1057,7 +1113,7 @@ export class PluginInstallSources {
       try {
         return await install(folder);
       } catch (err) {
-        if (err instanceof PluginEngineError) rmSync(folder, { recursive: true, force: true });
+        if (err instanceof PluginEngineError || err instanceof PluginIdTakenError) rmSync(folder, { recursive: true, force: true });
         throw err;
       }
     } finally {
@@ -1075,6 +1131,7 @@ export class PluginInstallSources {
     const { manifest } = res;
     return confirm({
       id: manifest.id, version: typeof json.version === 'string' ? json.version : '0.0.0', manifest,
+      runsInDaemon: mayRunInDaemon(dir, json, manifest),
       signature: signature.ok ? { ok: true, keyId: signature.signature.keyId } : signature,
       updatesUnsigned: signature.ok && signsUnsignedCopy(boundPluginPackage(manifest.id), { pkg: json.name, trust: 'signed' }),
     });
@@ -1162,7 +1219,8 @@ export class PluginInstallSources {
     const blocked = !manifest ? 'manifest' : signature.state === 'tampered' ? 'tampered' : engineError ? 'node-engine'
       // Said before the click: `addPackage` would refuse it (`PluginAlreadyInstalledError`).
       : origin !== 'catalog' && this.sameReleaseInstalled(source, pkg, version) ? 'already-installed' : null;
-    const takenOver = manifest !== null && this.takesOver(manifest.id, pkg, dir);
+    const holder = manifest ? this.installedHolder(manifest.id, pkg) : null;
+    const takenOver = manifest !== null && (holder !== null || this.takesOver(manifest.id, pkg, dir));
     // The catalog's page already shows these: its install sheet does not need them.
     const page = origin !== 'catalog';
     return {
@@ -1182,6 +1240,7 @@ export class PluginInstallSources {
       declares: manifest?.declares ?? {},
       modifies: manifest?.modifies ?? [],
       contains: manifest?.contains ?? [],
+      runsInDaemon: manifest ? mayRunInDaemon(dir, json, manifest) : true,
       settings: (manifest?.settings ?? []).map((s) => s.label),
       webhooks: (manifest?.webhooks ?? []).map((w) => w.name),
       provider: manifest ? providerPreview(manifest) : null,
@@ -1212,7 +1271,8 @@ export class PluginInstallSources {
       manifestError: res.ok ? packageProblem : res.message,
       engineError,
       installed,
-      replaces: takenOver ? boundPluginPackage(manifest.id)?.pkg ?? null : null,
+      replaces: holder?.pkg ?? (takenOver ? boundPluginPackage(manifest.id)?.pkg ?? null : null),
+      replacesInstalled: holder !== null,
       updatesUnsigned: manifest !== null && signature.state === 'signed'
         && signsUnsignedCopy(boundPluginPackage(manifest.id), { pkg, trust: 'signed' }),
       installable: blocked === null,
@@ -1435,6 +1495,8 @@ function dictationPreview(manifest: PluginManifest): PluginPreview['dictation'] 
 function providerKey(manifest: PluginManifest): string {
   return JSON.stringify({ kind: manifest.kind.includes('provider'), provider: manifest.provider ?? null });
 }
+
+const secretSettingKeys = (manifest: PluginManifest): string[] => manifest.settings.filter((s) => s.type === 'secret').map((s) => s.key);
 
 /** A verdict as a comparable string: the same key, or the same absence of one. */
 function signatureKey(verdict: SignatureVerdict): string {

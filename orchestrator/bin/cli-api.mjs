@@ -3,6 +3,8 @@ import { isIP } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 
+import { installedServiceEnvironment } from './cli-service-env.mjs';
+
 function readJson(home, name) {
   try {
     return JSON.parse(readFileSync(join(home, name), 'utf8'));
@@ -26,16 +28,20 @@ export const PACKAGED_DAEMON_PORT = 3010;
  * Resolve against the caller's home so separate installations stay isolated.
  * `packaged`: the CLI runs on the package's runtime. Before any config file,
  * `timon service install` gives a packaged service the first-launch port, and
- * a server installed from a terminal has no desktop bootstrap to name it.
+ * a server installed from a terminal has no desktop bootstrap to name it. The
+ * service keeps that port once a file exists, so a file naming none is read
+ * with the installed service's (`service`: where to look, for the tests).
  */
-export function resolveApiUrl(home, envUrl, explicitUrl, { packaged = false } = {}) {
+export function resolveApiUrl(home, envUrl, explicitUrl, { packaged = false, ...service } = {}) {
   // Keep an explicit profile URL paired with its selected token.
   if (explicitUrl) return explicitUrl;
   if (envUrl) return envUrl;
 
+  const given = packaged ? installedServiceEnvironment(home, service).PORT : undefined;
+  const servicePort = given === undefined ? undefined : Number(given);
   const listen = readJson(home, 'timon.config.json')?.daemon?.listen;
   if (listen && typeof listen === 'object' && !Array.isArray(listen)) {
-    const port = listen.port ?? 3000;
+    const port = listen.port ?? servicePort ?? 3000;
     let host = listen.host ?? '127.0.0.1';
     if (host === '0.0.0.0' || host === '::') host = '127.0.0.1';
     if (validPort(port) && typeof host === 'string' && host && !/[\s/@?#\\]/.test(host)) {
@@ -49,6 +55,7 @@ export function resolveApiUrl(home, envUrl, explicitUrl, { packaged = false } = 
     }
   }
 
+  if (servicePort !== undefined) return `http://127.0.0.1:${servicePort}`;
   const port = readJson(home, 'desktop-bootstrap.json')?.daemonPort;
   if (validPort(port, 1024)) return `http://127.0.0.1:${port}`;
   if (packaged && !existsSync(join(home, 'timon.config.json'))) return `http://127.0.0.1:${PACKAGED_DAEMON_PORT}`;
@@ -63,8 +70,8 @@ export function resolveApiUrl(home, envUrl, explicitUrl, { packaged = false } = 
  * listens on the first-launch port). `port`: the `PORT` of the service's own
  * environment, which wins when the CLI runs inside it.
  */
-export function updateApiUrl(home, { packaged = false, port } = {}) {
-  const target = new URL(resolveApiUrl(home, undefined, undefined, { packaged }));
+export function updateApiUrl(home, { port, ...options } = {}) {
+  const target = new URL(resolveApiUrl(home, undefined, undefined, options));
   const override = Number(port);
   if (validPort(override)) target.port = String(override);
   return target.origin;
@@ -105,12 +112,12 @@ function isOwnLanListener(target, local) {
  * listener: a remote URL, another loopback port or a path behind a proxy must
  * never receive the operator's superadmin credential.
  */
-export function isLocalDaemonUrl(home, url, { packaged = false } = {}) {
+export function isLocalDaemonUrl(home, url, options = {}) {
   let target;
   let local;
   try {
     target = new URL(url);
-    local = new URL(resolveApiUrl(home, undefined, undefined, { packaged }));
+    local = new URL(resolveApiUrl(home, undefined, undefined, options));
   } catch {
     return false;
   }

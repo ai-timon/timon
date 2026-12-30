@@ -18,6 +18,7 @@ import {
 } from '../users/api-tokens.js';
 import { isUserGrant, type McpGrant } from './auth.js';
 import { loadMcpCatalog, type McpCatalog, type McpToolDef, type McpToolEnv } from './catalog.js';
+import { SERVER_ICONS } from './icon.js';
 import { revalidateOAuthGrant } from './oauth-store.js';
 import { revalidateRemoteMcpGrant, scopeAllows, type RemoteMcpGrant } from './tokens.js';
 
@@ -164,7 +165,8 @@ export async function handleRemoteMcpMessage(msg: unknown, grant: McpGrant): Pro
         result: {
           protocolVersion: isSupportedProtocolVersion(asked) ? asked : REMOTE_MCP_PROTOCOL_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'timon', version: '1.0.0' },
+          // Without an icon of ours, a client shows the one of the address's domain (the tunnel's).
+          serverInfo: { name: 'timon', version: '1.0.0', icons: SERVER_ICONS },
         },
       };
     }

@@ -409,7 +409,9 @@ export function InstallConsents({ consents, notice, page = false }: {
         <Block surface={surface}>
           {replaced && <p className="m-0" data-testid={preview.updatesUnsigned ? 'updates-unsigned' : 'replaced-copy'}>{replaced}</p>}
           {preview.replaces && (
-            <p className="m-0 text-destructive" data-testid="replaces-package">{t('pluginsPage.install.replacesPackage', { pkg: preview.replaces })}</p>
+            <p className="m-0 text-destructive" data-testid="replaces-package" data-installed={preview.replacesInstalled ? 'true' : undefined}>
+              {t(preview.replacesInstalled ? 'pluginsPage.install.replacesInstalledPackage' : 'pluginsPage.install.replacesPackage', { pkg: preview.replaces })}
+            </p>
           )}
           {childrenReplacing.map((child) => (
             <p key={child.id} className="m-0 text-destructive" data-testid="child-replaces-package" data-replaced-child={child.id}>

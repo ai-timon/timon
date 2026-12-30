@@ -23,7 +23,7 @@ const USAGE = {
   info: 'usage: timon plugin info <id> [--json]\n',
   install: 'usage: timon plugin install <id>[@<version>] [--channel stable|beta] [--yes] [--accept-unreviewed] [--json]\n',
   outdated: 'usage: timon plugin outdated [--json]\n',
-  update: 'usage: timon plugin update <id> | --all [--yes] [--json]\n',
+  update: 'usage: timon plugin update <id> | --all [--yes] [--accept-unreviewed] [--json]\n',
   rollback: 'usage: timon plugin rollback <id> [--yes] [--json]\n',
 };
 
@@ -276,6 +276,9 @@ export function outdatedText(listing) {
 const RUNS_IN_DAEMON = 'This plugin runs IN the daemon process, with your account\'s rights:\n'
   + 'it can reach anything you can, permissions notwithstanding.\n';
 
+/** Silent only when the daemon says so of every package; an older one says nothing, and is warned about. */
+const daemonWarning = (previews) => (previews.some((preview) => preview?.runsInDaemon !== false) ? RUNS_IN_DAEMON : '');
+
 async function discard(io, tokens) {
   for (const token of tokens) {
     await request(io, 'DELETE', `/api/plugins/-/install/staged/${encodeURIComponent(token)}`).catch(() => undefined);
@@ -349,7 +352,8 @@ async function install(args, io) {
     throw new Stop(`not installed: no person reviewed ${spec} and it asks for ${risk.sensitive.join(', ')}. `
       + 'Read them, then add --accept-unreviewed to install it with --yes.\n', 1);
   }
-  let ok = yes || await io.confirm(`${RUNS_IN_DAEMON}Install and activate? [y/N] `);
+  const warning = daemonWarning([staged.preview, ...children.map((child) => child.preview)]);
+  let ok = yes || await io.confirm(`${warning}Install and activate? [y/N] `);
   if (ok && risk.sensitive.length && !acceptUnreviewed) {
     ok = await io.confirm(`No person reviewed this plugin, and it asks for ${risk.sensitive.join(', ')}.\nAccept these permissions anyway? [y/N] `);
   }
@@ -378,38 +382,51 @@ async function outdated(args, io) {
 /**
  * One update: staged by the daemon, shown, confirmed. `--yes` never covers a
  * version that asks for more than what was consented to (decision 13): that
- * one is asked in a terminal, or skipped.
+ * one is asked in a terminal, or skipped. Nor the sensitive permissions of a
+ * `community` version, accepted as at install.
  */
-async function updateOne(io, id, yes) {
+async function updateOne(io, id, yes, acceptUnreviewed) {
   const res = await request(io, 'POST', `/api/marketplace/updates/${encodeURIComponent(id)}/prepare`, {});
   if (!res.ok) throw failure(res, `cannot update ${id}`);
-  const { from, to, diff, preview } = res.body;
+  const { from, to, diff, preview, standing } = res.body;
+  const risk = unreviewedRisk({ catalog: standing });
   const added = surfaceText(diff?.added);
   const removed = surfaceText(diff?.removed);
   io.out(`${id}  ${from} → ${to}\n`);
   if (added) io.out(`  adds: ${added}\n`);
   if (removed) io.out(`  removes: ${removed}\n`);
+  if (risk.unreviewed) io.out(UNVERIFIED);
+  if (risk.sensitive.length) io.out(`UNREVIEWED SENSITIVE PERMISSIONS: ${risk.sensitive.join(', ')}\n`);
   if (!preview?.installable) {
     await discard(io, [preview.token]);
     throw new Stop(`cannot update ${id}: the new version is refused (${preview?.blocked ?? 'not installable'})\n`, 1);
   }
+  if (risk.sensitive.length && yes && !acceptUnreviewed) {
+    await discard(io, [preview.token]);
+    throw new Stop(`not updated: no person reviewed ${id} ${to} and it asks for ${risk.sensitive.join(', ')}. `
+      + 'Read them, then add --accept-unreviewed to update it with --yes.\n', 1);
+  }
   let ok;
   if (diff?.requiresConsent) {
-    ok = await io.confirm(`  This version asks for more than you consented to.\n${RUNS_IN_DAEMON}Update ${id} to ${to}? [y/N] `);
+    ok = await io.confirm(`  This version asks for more than you consented to.\n${daemonWarning([preview])}Update ${id} to ${to}? [y/N] `);
   } else {
     ok = yes || await io.confirm(`Update ${id} to ${to}? [y/N] `);
+  }
+  if (ok && risk.sensitive.length && !acceptUnreviewed) {
+    ok = await io.confirm(`No person reviewed this version, and it asks for ${risk.sensitive.join(', ')}.\nAccept these permissions anyway? [y/N] `);
   }
   if (!ok) {
     await discard(io, [preview.token]);
     return { id, from, to, updated: false };
   }
-  const done = await confirmStaged(io, preview.token, `cannot update ${id}`);
+  const done = await confirmStaged(io, preview.token, `cannot update ${id}`, risk.sensitive.length > 0);
   return { id, from, to, updated: done.ok === true, refused: done.refused ?? null };
 }
 
 async function update(args, io) {
   const json = takeSwitch(args, 'json');
   const yes = takeSwitch(args, 'yes');
+  const acceptUnreviewed = takeSwitch(args, 'accept-unreviewed');
   const all = takeSwitch(args, 'all');
   let ids;
   if (all) {
@@ -428,7 +445,7 @@ async function update(args, io) {
   let failed = false;
   for (const id of ids) {
     try {
-      const result = await updateOne(io, id, yes);
+      const result = await updateOne(io, id, yes, acceptUnreviewed);
       results.push(result);
       if (!json) {
         io.out(result.updated

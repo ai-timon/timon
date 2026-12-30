@@ -140,10 +140,16 @@ for (const way of ['scope', 'mark'] as const) {
     const daemonPid = join(dir, `setsid-daemon-${way}`);
     const where = join(dir, `setsid-cgroup-${way}`);
     for (const file of [heldPid, daemonPid, where]) rmSync(file, { force: true });
-    // `setsid` forks when it leads its group, so `sh -c` writes the pid that stays.
+    // macOS has the call but no such command: the system's Perl makes it.
+    const setsid = process.platform === 'darwin' ? `perl -e 'use POSIX (); POSIX::setsid() > 0 or die; exec @ARGV'` : 'setsid';
+    // Node, not `sleep`: macOS shows no one the environment of its own programs, so the mark is not seen on them.
+    // It writes its own pid: `setsid` forks when it leads its group, and the mark shows once Node runs.
+    const linger = join(dir, 'linger.mjs');
+    writeFileSync(linger, `import { writeFileSync } from 'node:fs';\nwriteFileSync(process.argv[2], String(process.pid));\nsetTimeout(() => {}, 8_000);\n`);
+    const node = `"${process.execPath}" "${linger}"`;
     const file = stub(`escapes-${way}`, [
-      `setsid sh -c 'echo $$ > "${heldPid}"; exec sleep 8' &`,
-      `setsid sh -c 'sleep 8 >/dev/null 2>&1 </dev/null & echo $! > "${daemonPid}"' </dev/null >/dev/null 2>&1`,
+      `${setsid} ${node} "${heldPid}" &`,
+      `${setsid} sh -c '${node} "${daemonPid}" >/dev/null 2>&1 </dev/null &' </dev/null >/dev/null 2>&1`,
       `cat /proc/self/cgroup > "${where}" 2>/dev/null`,
       `while [ ! -s "${heldPid}" ] || [ ! -s "${daemonPid}" ]; do sleep 0.01; done`,
       'echo done',
@@ -158,7 +164,8 @@ for (const way of ['scope', 'mark'] as const) {
       daemon = readPid(daemonPid);
       assert.equal(result.code, 0);
       assert.equal(result.stdout, 'done\n');
-      assert.ok(took < 2_500, `returned after ${took} ms`);
+      // Two Node starts, then the answer: well before the call's own limit, and the 8 s they stay.
+      assert.ok(took < 4_000, `returned after ${took} ms`);
       if (way === 'scope') assert.match(readFileSync(where, 'utf8'), /-exec-[0-9a-f]{8}\.scope$/m, 'the launch ran in a scope of its own');
       assert.ok(await stopsRunning(held), `setsid child ${held}, which held stdout, survived`);
       assert.ok(await stopsRunning(daemon), `double-forked daemon ${daemon} survived`);

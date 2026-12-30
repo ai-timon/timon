@@ -45,6 +45,17 @@ export type RequestsHost = {
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
 
+/**
+ * The cause a 5xx states, or `null`. An empty body, a bare name
+ * (`internal_error`, a relay's `machine_unreachable`) and a web page from
+ * something on the way say nothing of what became of the request.
+ */
+function causeOf(body: Record<string, unknown>): string | null {
+  const { error, code } = body;
+  if (typeof error !== 'string' || !error.trim() || /^[a-z0-9_]+$/.test(error) || code === 'daemon_html_response') return null;
+  return apiErrorMessage(body);
+}
+
 export function createRequests(thread: Thread, host: RequestsHost) {
   type Item = Asked & { shown: boolean };
   let queue: Item[] = [];
@@ -89,7 +100,9 @@ export function createRequests(thread: Thread, host: RequestsHost) {
           await pause(WRITTEN_MS);
           if (await holdsMessage(missionId, input, before)) return { missionId, at };
         }
-        return { why: t('sendUnconfirmed') };
+        // A cause the daemon states is told, but never a reason to send again.
+        const cause = res && res.status >= 500 ? causeOf(await bodyOf(res)) : null;
+        return { why: cause ?? t('sendUnconfirmed') };
       }
       show(item, true);
       const body = await bodyOf(res);

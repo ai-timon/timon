@@ -132,55 +132,59 @@
     "modules": {
       "@timon/db": {
         "label": "データベース",
-        "description": "SQLite のストアとそのコールドアーカイブ。他のすべてのモジュールがこれを注入するため、最初の読み取り前にスキーマが最新になります。"
+        "description": "データをこのマシンに保存します。"
       },
       "@timon/settings": {
         "label": "設定",
-        "description": "製品の設定ページと、他のモジュールが読み込むテーブル。"
+        "description": "Timon の設定ページです。"
       },
       "@timon/http": {
         "label": "HTTP と統計",
-        "description": "共有 Express アプリ、UI プロキシの認証、統計ダッシュボード。"
+        "description": "画面を配信し、利用状況の数値を表示します。"
       },
       "@timon/users": {
         "label": "アカウント",
-        "description": "あなたのアカウント、そのセッション、ログイン画面。"
+        "description": "あなたのアカウント、セッション、ログイン画面です。"
       },
       "@timon/plugins": {
         "label": "Marketplace",
-        "description": "同梱のモジュールとサードパーティのパッケージを一覧表示し、オン/オフの状態を書き込みます。"
+        "description": "プラグインとモジュールを確認し、有効・無効を切り替えられます。"
       },
       "@timon/secrets-vault": {
         "label": "シークレット",
-        "description": "封印されたシークレット保管庫。値が平文でデーモンの外に出ることはありません。"
+        "description": "パスワードと鍵を暗号化して保管します。"
       },
       "@timon/ui-layout": {
         "label": "レイアウト",
-        "description": "アプリの外枠: ナビゲーション、上部バー、コックピットのレール、オーバーレイ層。置き換え可能 — ルートスロットを占有します。"
+        "description": "画面の配置です。メニュー、上部バー、列を並べます。"
       },
       "@timon/ui-theme": {
         "label": "テーマ",
-        "description": "製品の色トークン。テーマスロットを占有します。オフにすると外枠に色が付かなくなります。"
+        "description": "Timon の配色です。"
       },
       "@timon/backends": {
         "label": "LLM プロバイダー",
-        "description": "言語モデルのプロバイダーとその認証情報のカタログ。"
+        "description": "エージェントが使う AI プロバイダーを接続します。"
       },
       "@timon/agents": {
         "label": "エージェント",
-        "description": "エージェント一覧、スキル、MCP サーバー。ページ: /agents、/skills、/mcp。"
+        "description": "あなたのエージェントと、そのスキルと接続です。"
       },
       "@timon/missions": {
         "label": "ミッション",
-        "description": "ミッションを起動、追跡、記録します。ページ: /missions、/multichat、/messages。"
+        "description": "エージェントとの会話を開始し、追跡し、保存します。"
       },
       "@timon/web-app": {
         "label": "Web アプリ",
-        "description": "Compose の代わりに、Next.js の UI をデーモンの子プロセスとして起動します。"
+        "description": "Timon のウェブ画面を動かします。"
       },
       "@timon/marketplace": {
         "label": "プラグインカタログ",
-        "description": "timon-ai.com にある Timon 署名済みのオンラインプラグインカタログを閲覧し、オフラインでも使えるよう保存します。オフにすると、サイトには一切接続せず、Marketplace にはインストール済みのプラグインだけが表示されます。"
+        "description": "オンラインのプラグインカタログです。オフにすると Timon は接続しません。"
+      },
+      "@timon/updates": {
+        "label": "Timon の更新",
+        "description": "Timon の新しいバージョンをお知らせします。あなたの情報は何も送信しません。"
       }
     },
     "install": {
@@ -457,7 +461,48 @@
         "dictation": "音声入力エンジンを提供する",
         "callSphere": "音声通話の球体を描画する",
         "forge": "コードホスティング上の変更を閲覧・提案する",
-        "google": "あなたの Google 接続を使う"
+        "google": "あなたの Google 接続を使う",
+        "approvals": "自分のタスクで待機中の承認を見る",
+        "kanbanPipelines": "カンバンのパイプラインを閲覧・変更し、ステップを追加する",
+        "voiceEngine": "通話中にあなたの声を聞き、話す",
+        "speechEngine": "返信を読み上げる",
+        "callBubble": "通話バブルを表示し、直近のやり取りを読む"
+      },
+      "beta": "ベータ",
+      "checksTitle": "このコンピューターで確認した項目",
+      "checks": {
+        "indexSigned": "カタログの掲載情報は Timon の署名付きで最新です",
+        "archiveDigest": "ダウンロードはカタログが署名したものと同一です",
+        "packageSignature": "ファイルにカタログの署名があります ({keyId})",
+        "publisherSignature": "発行元が送ったものに署名しています",
+        "notRevoked": "失効していません",
+        "compatible": "この Timon で動作します (Node {node})",
+        "reviewed": "コードは人が確認しました",
+        "automated": "人による確認はありません。自動チェックのみです"
+      },
+      "childAbsent": "カタログにないため、バンドルはこれなしでインストールされます。",
+      "childGrantsLater": "このクリックでは何も許可されません。必要なものは専用のページで確認します。",
+      "childRefused": {
+        "revoked": "カタログで失効したため、インストールしません。",
+        "other": "このコンピューターでは提供されないため、インストールしません。"
+      },
+      "childrenTitle": "カタログから一緒にインストールされるもの",
+      "errors": {
+        "catalog-off": "この Timon ではプラグインカタログがオフです。",
+        "catalog-empty": "プラグインカタログはまだ読み込まれていません。しばらくしてからもう一度お試しください。",
+        "not-in-catalog": "このプラグインはカタログにありません。",
+        "version-not-found": "カタログはこのバージョンを提供していません。",
+        "yanked": "発行元がこのバージョンを取り下げました。",
+        "revoked": "カタログがこのプラグインを失効させたため、インストールされません。",
+        "incompatible": "このバージョンはこの Timon では動作しません。",
+        "download-failed": "プラグインをダウンロードできませんでした。接続を確認して、もう一度お試しください。",
+        "size-mismatch": "ダウンロードのサイズがカタログの記載と異なるため、破棄しました。",
+        "sha256-mismatch": "ダウンロードがカタログの署名したものと異なるため、破棄しました。",
+        "catalog-mismatch": "パッケージがカタログの署名したものと異なるため、破棄しました。"
+      },
+      "requires": {
+        "api": "{version} より新しい Timon が必要です。",
+        "node": "Node {range} が必要です。この Timon は Node {node} でプラグインを実行しています。"
       }
     },
     "discover": {
@@ -624,6 +669,83 @@
       "projects": {
         "label": "プロジェクト",
         "description": "プロジェクトの一覧、その活動と消費量。"
+      },
+      "provider-acp": {
+        "description": "opencode、Hermes、Google Antigravity でエージェントを実行します。サインインとプロバイダーはそれぞれのものを使います。"
+      },
+      "provider-claude": {
+        "description": "Claude のコマンドラインを通じて、Claude のサブスクリプションでエージェントを実行します。"
+      },
+      "provider-codex": {
+        "description": "Codex のコマンドラインを通じて、ChatGPT のサブスクリプションか API キーでエージェントを実行します。"
+      },
+      "provider-copilot": {
+        "description": "個人または会社の GitHub Copilot サブスクリプションでエージェントを実行します。"
+      },
+      "provider-grok": {
+        "description": "SuperGrok または X Premium+ のサブスクリプションで、Grok Build 上でエージェントを実行します。"
+      },
+      "provider-kimi-code": {
+        "description": "Kimi アカウントで、Kimi Code 上でエージェントを実行します。"
+      },
+      "provider-kimi": {
+        "description": "Claude のコマンドラインを通じて、Moonshot の Kimi モデルでエージェントを実行します。"
+      },
+      "provider-llmtr": {
+        "description": "自分の API キーで、LLMTR 上でエージェントを実行します。"
+      },
+      "provider-ollama-cloud": {
+        "description": "自分の Ollama API キーで、Ollama Cloud 上でエージェントを実行します。"
+      },
+      "provider-ollama-local": {
+        "description": "Ollama を使ってローカルモデルでエージェントを実行します。クラウドのアカウントは不要です。"
+      },
+      "provider-pi": {
+        "description": "Pi (pi.dev) でエージェントを実行します。サインインは Pi のもので、許可・拒否のカードを使います。"
+      },
+      "provider-qwen": {
+        "description": "Qwen Code でエージェントを実行します。サインインとプランは Qwen Code のものです。"
+      },
+      "provider-zai": {
+        "description": "Claude のコマンドラインを通じて、Z.ai の GLM モデルでエージェントを実行します。"
+      },
+      "github-issues": {
+        "label": "GitHub Issues",
+        "description": "指定したラベルの付いたプロジェクトの GitHub Issue を表示し、選んだものを TO DO のアイデアにします。GitHub には何も書き込みません。"
+      },
+      "hermes-gateway": {
+        "description": "自分の Hermes ゲートウェイで動く Hermes エージェントが、ほかのエージェントと同じように Timon で応答します。"
+      },
+      "jobs": {
+        "label": "ジョブ",
+        "description": "プロジェクトをまたぐ依頼を追跡し、完了したものと、あなたの判断を待っているものを確認できます。"
+      },
+      "local-dictation": {
+        "label": "ローカル音声入力",
+        "description": "このコンピューターで音声を文字にします。話した内容はどこにも送信されません。"
+      },
+      "theme-timon": {
+        "description": "Timon の配色です。ダークとライトがあります。"
+      },
+      "quota-monitor": {
+        "label": "AI 利用枠モニター",
+        "description": "AI アカウントの使用量を、履歴と警告のしきい値とともに確認できます。"
+      },
+      "agent-import": {
+        "label": "エージェントのインポート",
+        "description": "Hermes、Grok Bot、ほかのツール、別の Timon からエージェントを取り込みます。作成される内容を確認してからインポートします。"
+      },
+      "computer-use": {
+        "label": "コンピューター操作",
+        "description": "権限を持つエージェントが、デスクトップアプリを通じてこのマシンのマウスとキーボードを操作できます。人が有効にするまで、すべてのエージェントで無効です。"
+      },
+      "google-connector": {
+        "label": "エージェント向け Google",
+        "description": "Google アカウントを接続すると、エージェントが Google のサーバーを通じて Gmail、カレンダー、ドライブを、サービスごとに選んだ権限で使えます。"
+      },
+      "chrome-extension": {
+        "label": "Chrome 拡張機能",
+        "description": "Chrome からエージェントと会話し、タブを貸し出せます。"
       }
     }
   },

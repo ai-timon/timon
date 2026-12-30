@@ -134,7 +134,10 @@
       "message": "Du hast ungespeicherte Änderungen.",
       "detail": "Ein geöffnetes Dokument hat ungespeicherte Änderungen. Sie gehen verloren, wenn du fortfährst.",
       "leave": "Ohne Speichern verlassen",
-      "stay": "Bleiben"
+      "stay": "Bleiben",
+      "callMessage": "Ein Anruf läuft.",
+      "callDetail": "Wenn du fortfährst, wird aufgelegt.",
+      "hangUp": "Auflegen und verlassen"
     },
     "pageHealth": {
       "hangMessage": "Dieses Fenster reagiert nicht.",

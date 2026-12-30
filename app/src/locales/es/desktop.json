@@ -134,7 +134,10 @@
       "message": "Tienes cambios sin guardar.",
       "detail": "Un documento que abriste tiene cambios sin guardar. Se perderán si continúas.",
       "leave": "Salir sin guardar",
-      "stay": "Quedarme"
+      "stay": "Quedarme",
+      "callMessage": "Hay una llamada en curso.",
+      "callDetail": "Si continúas, la llamada se colgará.",
+      "hangUp": "Colgar y salir"
     },
     "pageHealth": {
       "hangMessage": "Esta ventana no responde.",

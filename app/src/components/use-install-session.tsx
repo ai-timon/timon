@@ -16,6 +16,7 @@ import {
   childVaultNotices,
   confirmInstall,
   discardPreview,
+  installedPackageReplaced,
   isStalePreview,
   type InstallOutcome,
   type PluginPreview,
@@ -129,7 +130,7 @@ export function useInstallSession({ onLanded }: { onLanded?: (outcome: InstallOu
     let leaving = false;
     try {
       const [, authorizeExec, vault, execChildren, vaultChildren, approveSpawn, acknowledgeUnreviewed] = agreements;
-      const outcome = await confirmInstall(target.token, authorizeExec, vault, execChildren, vaultChildren, approveSpawn, acknowledgeUnreviewed);
+      const outcome = await confirmInstall(target.token, authorizeExec, vault, execChildren, vaultChildren, approveSpawn, acknowledgeUnreviewed, installedPackageReplaced(target));
       // Spent: nothing to forget any more.
       live.current.token = null;
       const name = target.label ?? target.pkg;

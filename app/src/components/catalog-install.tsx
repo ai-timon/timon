@@ -25,6 +25,7 @@ import {
   confirmInstall,
   discardPreview,
   discardPreviewGroup,
+  installedPackageReplaced,
   isStalePreview,
   stageFromCatalog,
   PluginInstallError,
@@ -161,7 +162,7 @@ export function useCatalogInstall({ onInstalled }: { onInstalled?: () => Promise
         pending.shift();
         if (!outcome.ok) toast.warning(t('pluginsPage.install.doneRefused', { name: child.preview.label ?? child.id, reason: outcome.refused ?? '' }));
       }
-      const outcome = await confirmInstall(target.token, authorizeExec, vault, execChildren, vaultChildren, approveSpawn, acknowledgeUnreviewed);
+      const outcome = await confirmInstall(target.token, authorizeExec, vault, execChildren, vaultChildren, approveSpawn, acknowledgeUnreviewed, installedPackageReplaced(target));
       // Landed, so its Install or Update button is leaving the screen.
       if (outcome.ok) returnFocus.forget();
       setOpen(false);

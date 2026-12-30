@@ -85,6 +85,7 @@ import { widgetStacks } from '@/components/widget-host/widget-layout';
 import { BROWSER_ANNOTATIONS_POSTED, BROWSER_PANEL_CONTEXT, BROWSER_PANEL_CONTEXT_QUERY, useBrowserPanelOpen, type BrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 import { resultErrorText, isRateLimitMessage } from '@/lib/result-error';
 import { streamIsClosed, watchdogAction } from '@/lib/stream-watchdog';
+import { holdWhileVisible, type HiddenStreamHold } from '@/lib/hidden-stream';
 import { SEND_RETRY_DELAY_MS, missionGone } from '@/lib/mission-gone';
 import { agentRoleKey, resolveRole } from '@/lib/roles';
 import {
@@ -338,6 +339,14 @@ import {
   subagentEventType,
   type SubagentRun,
 } from '@/lib/subagent-runs';
+import {
+  NO_BACKGROUND_COMMANDS,
+  applyBackgroundRow,
+  barCalls,
+  endBackgroundCommands,
+  isBackgroundRow,
+  type BackgroundCommands,
+} from '@/lib/running-commands';
 import { ComposerStack, composerTrayClass } from '@/components/chat/composer-stack';
 import { JumpToLatest } from '@/components/chat/jump-to-latest';
 import { useDelegations } from '@/hooks/use-delegations';
@@ -536,6 +545,8 @@ type ChatCacheState = {
   agentTodos: AgentTodo[];
   /** The disposable subagents above the composer (`lib/subagent-runs.ts`). */
   subagentRuns: readonly SubagentRun[];
+  /** The commands left running in the background (`lib/running-commands.ts`). */
+  backgroundCommands?: BackgroundCommands;
   missionBackend: string | null;
   missionModel: string | null;
   missionCwd: string | null;
@@ -931,6 +942,7 @@ function toolDetail(b: { name: string; input?: Record<string, unknown> }): strin
   let detail = '';
   switch (b.name) {
     case 'Bash':
+    case 'bash': // Codex's name for its shell.
       // An ACP agent names it its own way (agy's `CommandLine`).
       detail = shellCommandText(inp);
       break;
@@ -2008,6 +2020,9 @@ export function ChatClient({
   // `subagent_started` / `subagent_finished` rows of its thread: one line each
   // above the composer while they run, with their duration.
   const [subagentRuns, setSubagentRuns] = useState<readonly SubagentRun[]>([]);
+  // The commands the CLI holds in the background: their call answered at once,
+  // so only the stream says they still run.
+  const [backgroundCommands, setBackgroundCommands] = useState<BackgroundCommands>(NO_BACKGROUND_COMMANDS);
   // Cached session_id of the current mission. Sent on POST /api/ui/missions
   // so a fresh spawn (after the previous claude died) resumes the right
   // session — not necessarily the agent's "latest" globally.
@@ -2045,6 +2060,10 @@ export function ChatClient({
   const fileRef = useRef<HTMLInputElement>(null);
   const activeMissionId = useRef<string | null>(null);
   const activeStream = useRef<EventSource | null>(null);
+  /** The chat left the screen: a send answered afterwards opens nothing. */
+  const chatGone = useRef(false);
+  /** Gives the mission stream up while the tab is hidden (`hidden-stream.ts`). */
+  const hiddenStream = useRef<HiddenStreamHold | null>(null);
   /** Last sign of life from the stream (open, event, delta): the watchdog
    *  measures the silence from here. */
   const lastStreamAt = useRef(0);
@@ -2925,9 +2944,11 @@ export function ChatClient({
   const toggleNoAccountConnectors = useNoAccountConnectorsToggle(patchAgentConfig);
 
   useEffect(() => {
+    chatGone.current = false;
     return () => {
-      // A bind still in flight would otherwise open a stream for a chat gone,
-      // one nothing ever closes.
+      // A bind or a send still in flight would otherwise open a stream for a
+      // chat gone, one nothing ever closes.
+      chatGone.current = true;
       bindGeneration.current += 1;
       activeStream.current?.close();
     };
@@ -3079,7 +3100,8 @@ export function ChatClient({
    *  view, the page's panel keeps it instead (`keepInView`, TIM-0140). */
   function pinMissionInUrl(id: string, owner: string | null) {
     onConversationShownRef.current?.(id, owner || hostAgentId);
-    if (forcedAgent || forcedMission || compact) return;
+    // The address is the next page's once the chat is gone.
+    if (chatGone.current || forcedAgent || forcedMission || compact) return;
     const kept = !!owner && keepInViewRef.current?.(id, owner) === true;
     const pin = chatPin(new URL(window.location.href), id, owner, kept, window.history.state);
     if (pin) window.history.replaceState(pin.state, '', pin.href);
@@ -3091,7 +3113,7 @@ export function ChatClient({
       missionId: activeMissionId.current,
       seenSize: seenEvents.current.size,
       state: {
-        messages, stats, liveStats, agentTodos, subagentRuns, missionBackend, missionModel, missionCwd,
+        messages, stats, liveStats, agentTodos, subagentRuns, backgroundCommands, missionBackend, missionModel, missionCwd,
         missionReasoningEffort, missionOwner, missionAccess, missionAgent, currentSessionId,
       },
     };
@@ -3168,6 +3190,7 @@ export function ChatClient({
     setLiveStats((s) => ({ ...state.liveStats, accountUsage: s.accountUsage }));
     setAgentTodos(state.agentTodos);
     setSubagentRuns(state.subagentRuns ?? []);
+    setBackgroundCommands(state.backgroundCommands ?? NO_BACKGROUND_COMMANDS);
     setMissionBackend(state.missionBackend);
     setMissionModel(state.missionModel);
     setMissionCwd(state.missionCwd);
@@ -3219,12 +3242,14 @@ export function ChatClient({
         setHasOlderHistory(false);
         setAgentTodos([]);
         setSubagentRuns([]);
+        setBackgroundCommands(NO_BACKGROUND_COMMANDS);
         setStats({ tok: 0, cost: 0 });
         setLiveStats({ model: null, lastContextTokens: 0, contextWindows: {}, totalIn: 0, totalOut: 0, rateLimits: {}, extraUsage: null });
       };
       const clearView = () => {
         activeStream.current?.close();
         activeStream.current = null;
+        hiddenStream.current?.forget();
         activeMissionId.current = null;
         hideQueue();
         // The first conversation of the page is the one a call begun meanwhile is with.
@@ -3256,6 +3281,7 @@ export function ChatClient({
         // No turn running, even one being prepared: nothing the replay left
         // unanswered is in flight. Queued after the replay's own updates.
         if (!detail.turn_active) setMessages(interruptUnfinishedTools);
+        if (!detail.running && !preparing) setBackgroundCommands(endBackgroundCommands);
         activeMissionId.current = missionId;
         restoreQueue(missionId);
         pinMissionInUrl(missionId, owner);
@@ -3448,6 +3474,7 @@ export function ChatClient({
     bindFailed.current = null;
     activeStream.current?.close();
     activeStream.current = null;
+    hiddenStream.current?.forget();
     activeMissionId.current = null;
     // Pending turns belong to the conversation we're leaving: they are kept
     // in the browser under its id and come back with it, never sent into the
@@ -3883,7 +3910,7 @@ export function ChatClient({
    *  `ingest` writes is listed here (docs/MISSION-HISTORY-PAGES.md § 1). */
   const liveIngest = {
     setMessages, setThinking, setThinkingHint, setLiveStats, setStats,
-    setMissionModel, setMissionBackend, setAgentTodos, setSubagentRuns,
+    setMissionModel, setMissionBackend, setAgentTodos, setSubagentRuns, setBackgroundCommands,
     turnSeq, retryLineRef, lastHumanText, seenEvents,
   };
   type IngestTarget = typeof liveIngest;
@@ -3902,6 +3929,7 @@ export function ChatClient({
       // An older page never holds a run still going: the newer page and its
       // prelude already settled the line above the composer.
       setMissionModel: ignore, setMissionBackend: ignore, setAgentTodos: ignore, setSubagentRuns: ignore,
+      setBackgroundCommands: ignore,
       turnSeq: { current: 0 },
       retryLineRef: { current: null },
       lastHumanText: { current: null },
@@ -3929,7 +3957,7 @@ export function ChatClient({
     if (!payload || typeof payload !== 'object') return;
     const {
       setMessages, setThinking, setThinkingHint, setLiveStats, setStats,
-      setMissionModel, setMissionBackend, setAgentTodos, setSubagentRuns,
+      setMissionModel, setMissionBackend, setAgentTodos, setSubagentRuns, setBackgroundCommands,
       turnSeq, retryLineRef, lastHumanText, seenEvents,
     } = ingestTarget.current ?? liveIngest;
     // A disposable subagent's lifecycle (`lib/subagent-runs.ts`): before the
@@ -3941,6 +3969,14 @@ export function ChatClient({
       setSubagentRuns((runs) => applySubagentEvent(runs, subagentType, payload));
       return;
     }
+    // The CLI's own tasks: before the dedup too, two of these `system` rows
+    // share a millisecond. Applying one twice changes nothing.
+    if (isBackgroundRow(payload)) {
+      setBackgroundCommands((state) => applyBackgroundRow(state, payload));
+      return;
+    }
+    // A handover to another backend ends the process the commands ran under.
+    if (meta.type === 'backend_switch') setBackgroundCommands(endBackgroundCommands);
     /** Writes the line of the current retry series, or opens one. */
     function showRetryLine(line: RetryLine, timestamp: number) {
       const current = retryLineRef.current;
@@ -5221,10 +5257,14 @@ export function ChatClient({
   }
 
   function openStream(missionId: string) {
+    // Each stream holds one of the browser's six connections to Timon: opened
+    // after the page changed, it would keep it until a reload.
+    if (chatGone.current) return;
     activeStream.current?.close();
     resetStream();
     const es = new EventSource('/api/ui/missions/' + missionId + '/stream' + streamClientQuery('c'));
     activeStream.current = es;
+    hiddenStream.current?.opened();
     lastStreamAt.current = Date.now();
     es.addEventListener('event', (e: MessageEvent) => {
       lastStreamAt.current = Date.now();
@@ -5291,6 +5331,7 @@ export function ChatClient({
       setMessages(interruptUnfinishedTools);
       setThinking(false);
       setThinkingHint(null);
+      setBackgroundCommands(endBackgroundCommands);
       // Mission closed but still resumable in place (/send → respawn with
       // --resume): a queued turn must not die with the process.
       void flushQueuedTurn();
@@ -5299,6 +5340,65 @@ export function ChatClient({
       /* browser auto-reconnect */
     };
   }
+
+  /**
+   * Back on screen after the stream was given up: the rows missed come from the
+   * newest page, then the stream attaches again. A page that shares no row with
+   * the thread means more happened than it holds, and the conversation is read
+   * anew rather than left with a hole.
+   */
+  async function resumeStream() {
+    const missionId = activeMissionId.current;
+    if (!missionId) {
+      hiddenStream.current?.forget();
+      return;
+    }
+    const generation = bindGeneration.current;
+    const moved = () => bindGeneration.current !== generation || activeMissionId.current !== missionId;
+    try {
+      const r = await fetch(historyPageUrl(missionId, null), { cache: 'no-store' });
+      if (r.ok) {
+        const detail = await r.json() as Record<string, unknown>;
+        if (moved()) return;
+        const events = parseHistoryEvents(detail.events)
+          .filter((ev) => !belowHistoryFloor(ev.timestamp, historyCursor.current));
+        const overlaps = events.some((ev) => seenEvents.current.has(eventSeenKey(ev.type, ev.timestamp)));
+        if (!overlaps && detail.has_more === true && seenEvents.current.size > 0) {
+          await bindMission(missionId, true);
+          return;
+        }
+        applyMissionDetail(missionId, detail);
+        replayHistory(events);
+        lastEventId.current = newestEventId(events) ?? lastEventId.current;
+        setThinking(detail.turn_active === true || detail.turn_preparing === true);
+        if (detail.turn_active !== true) setMessages(interruptUnfinishedTools);
+      }
+    } catch {
+      // The stream's own replay catches up with what it can.
+    }
+    if (!moved()) openStream(missionId);
+  }
+
+  const resumeStreamLatest = useRef(resumeStream);
+  resumeStreamLatest.current = resumeStream;
+  useEffect(() => {
+    const hold = holdWhileVisible({
+      release: () => {
+        if (!activeStream.current) return 'none';
+        // A queued message leaves on this stream's `turn_complete`.
+        if (queuedTurns.current.length > 0) return 'busy';
+        activeStream.current.close();
+        activeStream.current = null;
+        return 'released';
+      },
+      resume: () => resumeStreamLatest.current(),
+    });
+    hiddenStream.current = hold;
+    return () => {
+      hold.dispose();
+      hiddenStream.current = null;
+    };
+  }, []);
 
   // A turn whose end never reached the stream leaves "thinking" up forever
   // while the reply is already stored (#145). While a turn runs, a quiet
@@ -5312,6 +5412,8 @@ export function ChatClient({
      *  the stream had lost has been replayed. */
     let reopened = false;
     const tick = async () => {
+      // Closed on purpose while the tab is hidden: not a lost stream.
+      if (hiddenStream.current?.released()) return;
       const state = {
         thinking: true,
         quietMs: Date.now() - lastStreamAt.current,
@@ -5343,10 +5445,11 @@ export function ChatClient({
         // already be old.
         if (lastStreamAt.current !== streamAt) return;
       }
-      if (cancelled || activeMissionId.current !== missionId) return;
+      if (cancelled || activeMissionId.current !== missionId || hiddenStream.current?.released()) return;
       if (action === 'abandon') {
         activeStream.current?.close();
         activeStream.current = null;
+        setBackgroundCommands(endBackgroundCommands);
       }
       if (action === 'settle' || action === 'abandon') {
         // Same end as `mission_complete`: the bubble closes, a message queued
@@ -6197,6 +6300,24 @@ export function ChatClient({
     ? runningTools.filter((t) => !isSubagentToolName(t.name))
     : runningTools;
 
+  /** The background commands as the calls the same strip draws. The command
+   *  is read on the call that started it, when the thread holds it. */
+  const backgroundTools = useMemo(() => backgroundCommands.tasks.map((task): ToolUse => {
+    const id = backgroundCommands.toolUses[task.taskId] ?? task.taskId;
+    let detail: string | undefined;
+    for (let i = messages.length - 1; i >= 0 && detail === undefined; i--) {
+      detail = messages[i]!.tools?.find((t) => t.id === id)?.detail;
+    }
+    return {
+      id,
+      name: 'Bash',
+      detail,
+      // A call with no description of its own is described by its command.
+      intent: task.description !== detail ? task.description : undefined,
+      startedAt: task.startedAt,
+    };
+  }), [backgroundCommands, messages]);
+
   /** The bubble the turn is currently filling, when it has a call in flight.
    *
    *  Strictly the LAST message: the inline indicator is drawn inside a bubble,
@@ -6217,10 +6338,10 @@ export function ChatClient({
   }, [messages, thinking]);
 
   /** Stacked shows the running call INSIDE the bubble, with its own timer.
-   *  The two surfaces that said the same thing from outside — the "thinking"
-   *  bubble and the amber bar above the composer — stand down for as long as
-   *  it does. They come back untouched for the other two modes, and for a
-   *  turn whose in-flight calls aren't in the last bubble. */
+   *  The "thinking" bubble stands down for as long as it does, and the amber
+   *  bar above the composer keeps to the commands (`lib/running-commands.ts`).
+   *  Both come back whole for the other two modes, and for a turn whose
+   *  in-flight calls aren't in the last bubble. */
   const inlineRunning = !setup && appearance.toolCalls === 'stacked' && liveBubbleId !== null;
 
   // The mission rail shows the SAME full project list whatever mission is open.
@@ -7146,7 +7267,7 @@ export function ChatClient({
               onSendNow={(id) => void sendQueuedNow(id)}
               onClear={() => setQueue(clearQueued())}
             />
-            <RunningToolBar tools={inlineRunning || setup ? [] : barTools} />
+            <RunningToolBar tools={setup ? [] : barCalls(barTools, inlineRunning, backgroundTools)} />
             <SubagentRunsBar runs={subagentRuns} />
             <DelegationsBar delegations={delegations} />
           </ComposerStack>
@@ -8847,6 +8968,7 @@ const RunningToolBar = memo(function RunningToolBar({
     // `bg-muted/40` let the page content show through and looked off in
     // practice. No urgency: a tool that runs asks nothing of the person.
       <div
+        data-running-commands=""
         className={cn(composerTrayClass(), 'flex min-w-0 flex-col justify-center gap-0.5 px-3 py-1.5')}
       >
         {tools.map((t) => {
