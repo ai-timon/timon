@@ -106,7 +106,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 function readListen(raw: unknown, fallback: Listen): Listen {
   if (!isPlainObject(raw)) return fallback;
   const host = typeof raw['host'] === 'string' && raw['host'] ? raw['host'] : fallback.host;
-  const port = typeof raw['port'] === 'number' && Number.isInteger(raw['port']) && raw['port'] > 0
+  const port = typeof raw['port'] === 'number' && Number.isInteger(raw['port']) && raw['port'] > 0 && raw['port'] < 65536
     ? raw['port']
     : fallback.port;
   return { host, port };
@@ -208,8 +208,12 @@ export function daemonEnvOverrides(cfg: DesktopConfig): Record<string, string> {
   };
 }
 
-/** `http://host:port` — a bare `0.0.0.0` is dialled back to the loopback. */
+/**
+ * `http://host:port` — a bare `0.0.0.0` is dialled back to the loopback, and an
+ * IPv6 address is bracketed, without which `new URL()` rejects the origin.
+ */
 export function originOf(listen: Listen): string {
   const host = listen.host === '0.0.0.0' || listen.host === '::' ? '127.0.0.1' : listen.host;
-  return `http://${host}:${listen.port}`;
+  const urlHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+  return `http://${urlHost}:${listen.port}`;
 }
