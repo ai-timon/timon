@@ -90,7 +90,7 @@ ctx.slots.register(
 
 ## Naming your widget
 
-`widget.title` is the card's title. Add `widget.description`: one sentence, shown under the name in the widget window, saying what the widget shows or lets the user do. Name it for what it does, precisely enough that two widgets of yours never read alike. When the title is the user's own (one card per agent), set `widget.catalogTitle` to what the window should call it ("Agent chat"). Give it a picto with `widget.icon`: SVG markup (`<svg …>`) or the URL of an SVG, drawn on its card in the widget window in the theme's text colour — only the shape counts, so a single-colour 24×24 line drawing reads best.
+`widget.title` is the card's title. Add `widget.description`: one sentence, shown under the name in the widget window, saying what the widget shows or lets the user do. Name it for what it does, precisely enough that two widgets of yours never read alike. When the title is the user's own (one card per agent), set `widget.catalogTitle` to what the window should call it ("Agent chat"). Give it a picto with `widget.icon`: SVG markup (`<svg …>`) or the URL of an SVG, drawn on its card in the widget window, and at all times beside its title (its island's header, its tab in a stack while there is room, the header of the `Tile` it paints), in the theme's text colour — only the shape counts, so a single-colour 24×24 line drawing reads best.
 
 ## Supplying your own frame
 

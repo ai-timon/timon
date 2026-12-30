@@ -1171,6 +1171,39 @@ test('a popup shows its controls at rest, header pointed at or not, and offers n
   assert.ok(!document.querySelector('[data-island-menu="hide-header"]'));
 });
 
+test('a right click anywhere on a header, docked or popup, opens its menu under the pointer', async (t) => {
+  const w = await mount(t);
+  const base = w.tree.defaultIslandTree();
+  const split = w.tree.insertAt(base, base.root.id, 'right', { type: FAKE, params: { id: 'a' } }).tree;
+  const opened = w.tree.openFloat(split, { type: FAKE, params: { id: 'p' } }, { x: 0.25, y: 0.25, width: 0.5, height: 0.5 }).tree;
+  await w.render(opened, true);
+  const docked = w.tree.allLeaves(split).find((leaf) => leaf.tabs.some((tab) => tab.content.params.id === 'a'))!.id;
+  for (const id of [docked, opened.floats![0]!.leaf.id]) {
+    const header = document.querySelector<HTMLElement>(`[data-island="${id}"] [data-island-reveal]`)!;
+    await w.act(() => { header.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 321, clientY: 45 })); });
+    const anchor = document.querySelector<HTMLElement>('[data-menu-pointer][data-state="open"]')!;
+    assert.deepEqual([anchor.style.left, anchor.style.top], ['321px', '45px']);
+    assert.equal(anchor.parentElement, document.body, 'an island is a containing block: outside it');
+    assert.equal(document.querySelectorAll('[role="menu"]').length, 1);
+    await w.act(() => { document.querySelector('[role="menu"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    assert.equal(document.querySelectorAll('[role="menu"]').length, 0);
+  }
+});
+
+test('the move handle shows with the pointer on the header only, on a popup too', async (t) => {
+  const w = await mount(t);
+  const opened = w.tree.openFloat(w.tree.defaultIslandTree(), { type: FAKE, params: { id: 'p' } }, { x: 0.25, y: 0.25, width: 0.5, height: 0.5 }).tree;
+  await w.render(opened, true);
+  const chassis = document.querySelector<HTMLElement>(`[data-island="${opened.floats![0]!.leaf.id}"]`)!;
+  const hidden = () => chassis.querySelector('[data-island-move-handle]')!.classList.contains('opacity-0');
+  const over = (el: Element) => w.act(() => { el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
+  assert.ok(hidden());
+  await over(chassis.querySelector('[data-island-tab-handle]')!);
+  assert.ok(!hidden());
+  await over(document.querySelector('[data-board="p"]')!);
+  assert.ok(hidden());
+});
+
 test('a docked island hides its whole header from its menu; its top edge brings it back, and the same menu undoes it', async (t) => {
   const w = await twoTiles(t);
   const menu = (scope: string) => w.act(() => { document.querySelector(`${scope} [data-island-tab-handle]`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
@@ -1222,6 +1255,40 @@ test('a hidden header still takes the focus key and a drop on its title; the pag
   assert.equal(document.activeElement?.closest('[data-island-header]')?.getAttribute('data-island-header'), a);
   await w.act(() => { key(document.activeElement!, 'F6'); });
   assert.equal(document.activeElement?.closest('[data-island]')?.getAttribute('data-island'), page, 'and leaves from it');
+});
+
+/** Whether the pointer can land on `el`: the nearest `pointer-events` said above it, which is inherited (jsdom reads no Tailwind). */
+function takesPointer(el: Element): boolean {
+  for (let at: Element | null = el; at; at = at.parentElement) {
+    if (at.classList.contains('pointer-events-none')) return false;
+    if (at.classList.contains('pointer-events-auto')) return true;
+  }
+  return true;
+}
+
+test('from the top edge the pointer reaches a button of the revealed header, which stays out, menu open included', async (t) => {
+  const w = await twoTiles(t);
+  await w.act(() => { w.chassis(w.a).querySelector('[data-island-tab-handle]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+  await w.act(() => { document.querySelector<HTMLElement>('[data-island-menu="hide-header"]')!.click(); });
+  await w.set(w.now());
+  const header = document.querySelector<HTMLElement>(`[data-island-header="${w.a}"]`)!;
+  const bar = header.querySelector<HTMLElement>('[data-island-header-bar]')!;
+  const button = header.querySelector<HTMLElement>('[data-island-minimize]')!;
+  const seen = () => !bar.classList.contains('opacity-0');
+  const over = (el: Element) => w.act(() => { el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
+  assert.ok(!takesPointer(button), 'unseen, it takes no press');
+  await over(header.querySelector('[data-island-header-edge]')!);
+  assert.ok(seen());
+  assert.ok(takesPointer(button), 'the pointer lands on the button, not on the content under it');
+  await over(button);
+  assert.ok(seen() && takesPointer(button));
+
+  await w.act(() => { button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 9, clientY: 9 })); });
+  assert.ok(document.querySelector('[role="menu"]'));
+  await over(document.querySelector('[data-board="b"]')!);
+  assert.ok(seen(), 'the pointer left for the menu');
+  await w.act(() => { document.querySelector('[role="menu"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  assert.ok(!seen(), 'the menu closed, nothing holds it');
 });
 
 test('a hidden header out over its island tells the content under it, and it alone', async (t) => {

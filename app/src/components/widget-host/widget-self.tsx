@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { Picto } from '@/components/picto';
 
 /**
  * What the host tells a widget about the card that paints it, and the three
@@ -36,6 +37,18 @@ export type WidgetSelf = {
 const WidgetSelfContext = createContext<WidgetSelf | null>(null);
 
 export const WidgetSelfProvider = WidgetSelfContext.Provider;
+
+/**
+ * The picto the widget declares (`WidgetOptions.icon`), for the title of the
+ * tile it paints. `null` where something else already wears it (a tab, an
+ * island's header), and inside the tile: only the outer one is the widget's.
+ */
+export const WidgetPictoContext = createContext<string | null>(null);
+
+export function WidgetTitlePicto(): ReactNode {
+  const icon = useContext(WidgetPictoContext);
+  return icon ? <Picto icon={icon} className="mr-1.5 size-4 align-[-3px] text-muted-foreground" /> : null;
+}
 
 /**
  * Publishes the number the widget's tab shows next to its title (nothing for
