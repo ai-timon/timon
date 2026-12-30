@@ -97,7 +97,8 @@
       }
     },
     "drag": {
-      "island": "Glisser pour déplacer cet îlot"
+      "island": "Glisser pour déplacer cet îlot",
+      "popup": "Glisser pour déplacer cette popup. Maintenir Maj en glissant pour l'ancrer."
     },
     "chat": {
       "title": "Chat",
