@@ -20,7 +20,7 @@ sidebar_position: 4
 | `bundle` | Installs `contains`; no browser half |
 | `team` | A [team of agents](team.md) as data (`team.manifest`, API 21). No slot; combines with any kind but `bundle` |
 
-A string is shorthand for a one-element list. A plugin can declare `['widget', 'overlay']` and register both surfaces in the same `apply`. They remain **one identity**. `plugin-hello` likewise registers navigation and a widget without becoming a bundle.
+A string is shorthand for a one-element list. A plugin can declare `['widget', 'overlay']` and register both surfaces in the same `apply`. They remain **one identity**. `plugin-hello` likewise registers a page, its menu entry (`NavLink` from `@timon/ui`, `key` set to the page's route) and a widget without becoming a bundle.
 
 A bundle is exclusive: it cannot combine `bundle` with another kind or include a browser half. Only bundles may declare nonempty `contains`. Each child keeps its own identity and independent toggle.
 
