@@ -3130,6 +3130,11 @@ var REPLACED_MS = 1500;
 var pause = (ms) => new Promise((resolve) => {
   setTimeout(resolve, ms);
 });
+function causeOf(body) {
+  const { error, code } = body;
+  if (typeof error !== "string" || !error.trim() || /^[a-z0-9_]+$/.test(error) || code === "daemon_html_response") return null;
+  return apiErrorMessage(body);
+}
 function createRequests(thread, host) {
   let queue = [];
   let busy = false;
@@ -3167,7 +3172,8 @@ ${item.text}` : item.text;
           await pause(WRITTEN_MS);
           if (await holdsMessage(missionId, input, before)) return { missionId, at };
         }
-        return { why: t("sendUnconfirmed") };
+        const cause = res && res.status >= 500 ? causeOf(await bodyOf(res)) : null;
+        return { why: cause ?? t("sendUnconfirmed") };
       }
       show(item, true);
       const body = await bodyOf(res);
