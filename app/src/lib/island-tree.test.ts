@@ -610,6 +610,15 @@ test('a popup takes tabs by its centre, never by its sides', () => {
   assert.equal(splitTab(joined, route.tabs[0]!.id, leafId, 'left').refused, 'floatEdge');
 });
 
+test('a popup cannot be expanded into a grid, and keeps its focus', () => {
+  const floated = ok(openFloat(defaultIslandTree(), term('b'), box));
+  const popup = floated.floats![0]!.leaf;
+  assert.equal(floated.focus, popup.id);
+  const result = expandIslandFromGrid(floated, popup.id, { cols: 2, rows: 1 }, [chat('a'), chat('b')]);
+  assert.equal(result.refused, 'floatEdge');
+  assert.equal(result.tree, floated);
+});
+
 test('the route tab cannot be moved into a popup', () => {
   const { tree, leafId } = withTerminal();
   const floated = ok(floatLeaf(tree, leafId, box));
