@@ -374,6 +374,21 @@ export function inputCommand(input: unknown): InputCommand | null {
   return found.length === 1 ? found[0] ?? null : null;
 }
 
+/** The tools that return the content of a file, by the names the CLIs give them. */
+const FILE_READ_TOOL = /^(?:read|read_?file|read_many_files|view|view_?file)$/i;
+
+/**
+ * Whether a `tool_use` block reads a file through a tool of its CLI, by its name
+ * or by the kind an ACP agent declares (its name is then only a title). When such
+ * a call succeeds, its text is what the file holds: a saved log that quotes a
+ * refusal of the fence is not one (#845). A call that names a command is a shell,
+ * whatever its kind: what it prints may be its own refusal, even when it succeeds.
+ */
+export function isFileReadCall(block: { name?: unknown; input?: unknown; acp_kind?: unknown }): boolean {
+  if (inputCommands(block.input).length > 0) return false;
+  return block.acp_kind === 'read' || (typeof block.name === 'string' && FILE_READ_TOOL.test(block.name.trim()));
+}
+
 /** Every command line a shell tool's call names, within bounds; none for any other tool. */
 function shellCommandsOf(toolName: string, input: unknown): string[] {
   if (!SHELL_TOOLS.has(toolName.trim().toLowerCase())) return [];

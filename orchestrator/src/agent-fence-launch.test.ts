@@ -523,6 +523,35 @@ test('codex\'s wrapped reads never raise a card that grants a write (#625)', POS
   end(child);
 });
 
+test('a file read that succeeds never raises the refusal its content quotes (#845)', POSIX_ONLY, async () => {
+  const folder = join(TIMON_HOME, 'run');
+  const [quoted, denied, printed] = ['quoted', 'denied', 'printed'].map((name) => join(folder, `${name}-refusal.txt`)) as [string, string, string];
+  mkdirSync(folder, { recursive: true });
+  for (const file of [quoted, denied, printed]) writeFileSync(file, 'not for missions');
+  upsertAgent({
+    name: 'fence.files',
+    system_prompt: 'files — does nothing.',
+    config: { backend: 'claude', model: 'opus', cwd: WT, skills: [], memory_scope: 'NONE' },
+  });
+  try {
+    const { missionId, child } = await launch('fence.files');
+    const call = (id: string, name: string, input: object, text: string, isError: boolean): void => {
+      child.stdout.write(codexLine({ type: 'assistant', message: { id: `msg-${id}`, role: 'assistant', content: [{ type: 'tool_use', id, name, input }] } }));
+      child.stdout.write(codexLine({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text, is_error: isError }] } }));
+    };
+    // A saved log of another mission: read whole, it quotes a refusal this one never met.
+    call('t1', 'Read', { file_path: join(WT, 'output.txt') }, `     1\tcat: ${quoted}: Permission denied\n`, false);
+    // The read itself refused, then a command that ends well and prints its refusal: both are real.
+    call('t2', 'Read', { file_path: denied }, `EACCES: permission denied, open '${denied}'`, true);
+    call('t3', 'Bash', { command: `cat ${printed}; true` }, `cat: ${printed}: Permission denied\n`, false);
+    const refusals = await eventsOf(missionId, 'fence_refused', 100);
+    assert.deepEqual(refusals.map((r) => r.path), [denied, printed]);
+    end(child);
+  } finally {
+    deleteAgent('fence.files');
+  }
+});
+
 test('a refusal naming no path, in a turn that fails, names the fence and its setting once', async () => {
   const { missionId, child } = await launch();
   child.stdout.write(codexLine({ type: 'thread.started', thread_id: 'thread-pathless' }));
