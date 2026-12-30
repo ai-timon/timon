@@ -11,7 +11,7 @@
  * route is a fetch on the daemon's behalf, kept as narrow as it can be.
  */
 import type { Request, Response, Router } from 'express';
-import type { AvatarDeps } from '../../../orchestrator/src/forge-avatar.js';
+import type { AvatarDeps } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const { z } = timon.kit;

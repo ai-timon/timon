@@ -13,7 +13,7 @@
  * short timeout, and a failure is dropped with at most one log line per
  * process — analytics must never cost a mission anything.
  */
-import type { BuildChannel } from '../../../orchestrator/src/build-info.js';
+import type { BuildChannel } from '../../../packages/sdk/system/index.js';
 import { archValue, platformValue } from './events.js';
 import { timon } from './timon.js';
 

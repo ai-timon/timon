@@ -1,5 +1,5 @@
 /** The `call` package: a spoken conversation with a mission, and what it leaves there, whichever voice carries it. */
-import type { PluginContext } from '../../../orchestrator/src/plugins/context.js';
+import type { PluginContext } from '../../../packages/sdk/system/index.js';
 import { followCards, followTurnEnds } from './answer.js';
 import { createCalls } from './calls.js';
 import type { JobSettled } from './news.js';

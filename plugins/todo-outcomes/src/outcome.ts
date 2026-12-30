@@ -7,8 +7,7 @@
  * The rules are those `dbApi.updateProjectTodo` applied when the fields were
  * columns of `project_todo`; `todo-outcome-contract.test.ts` holds them.
  */
-import type { TodoExtension } from '../../../orchestrator/src/project-todo-extensions.js';
-import type { TodoOutcome } from '../../../orchestrator/src/todo-outcomes.js';
+import type { TodoExtension, TodoOutcome } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 import {
   assertTodoResolutionFields, CLOSING_TODO_RESOLUTIONS, TODO_DUPLICATE_OF_RE, TODO_PUBLIC_NOTE_MAX,

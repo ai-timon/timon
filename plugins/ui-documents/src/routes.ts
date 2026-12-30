@@ -15,7 +15,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
-import type { MissionRow, PermissionModel, UiDocumentReader } from '../../../orchestrator/src/system-api/documents.js';
+import type { MissionRow, PermissionModel, UiDocumentReader } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 export type UiDocumentRouteOptions = {

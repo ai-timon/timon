@@ -17,7 +17,7 @@
  */
 import type {
   GoogleMcpBinding, GoogleMcpCaller, GoogleMcpCredentials, GoogleMcpGrant, GoogleMcpRefusal, GoogleMcpVariant,
-} from '../../../orchestrator/src/mcp-google.js';
+} from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 import {
   getGoogleAccount, googleAccessToken, GoogleAccountError, listGoogleAccounts, markGoogleReconnectRequired,

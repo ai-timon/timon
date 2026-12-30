@@ -23,8 +23,7 @@
  */
 import type { Request, Response, Router } from 'express';
 import type { z as Zod } from 'zod';
-import type { PrOpenDeps, PrOpenRefusalCode } from '../../../orchestrator/src/pr-open.js';
-import type { SeriesBranchDeps, SeriesBranchRefusalCode } from '../../../orchestrator/src/series-integration.js';
+import type { PrOpenDeps, PrOpenRefusalCode, SeriesBranchDeps, SeriesBranchRefusalCode } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const { z } = timon.kit;

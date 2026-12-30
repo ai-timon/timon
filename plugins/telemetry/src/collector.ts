@@ -9,9 +9,7 @@
  * mission: a second start while one is open is the same turn announced twice.
  * Tool calls are tallied per turn and sent once, at its end.
  */
-import type { BusEvent } from '../../../orchestrator/src/bus.js';
-import type { UsageKind } from '../../../orchestrator/src/onboarding-usage-kind.js';
-import type { PluginPublic } from '../../../orchestrator/src/plugins/public.js';
+import type { BusEvent, PluginPublic, UsageKind } from '../../../packages/sdk/system/index.js';
 import { durationBucketOf, installAgeDaysOf, messageChannelOf, waitBucketOf, type Milestone } from './features.js';
 import {
   backendValue, licenseReasonValue, missionEndReasonValue, modelValue, originValue, taskPipelineValue,

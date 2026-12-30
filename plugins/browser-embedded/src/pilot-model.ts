@@ -1,6 +1,5 @@
 import type { Request } from 'express';
-import type { CatalogBackend } from '../../../orchestrator/src/backends/catalog.js';
-import type { OverrideAuthority } from '../../../orchestrator/src/users/privileged-overrides.js';
+import type { CatalogBackend, OverrideAuthority } from '../../../packages/sdk/system/index.js';
 import { refused } from './refusal.js';
 import { timon, type Timon } from './timon.js';
 
