@@ -107,6 +107,39 @@ test('what is not a PNG, or too large a side, is refused', () => {
   assert.throws(() => decodePng(rawPng(4096, 1, 8, 6, Buffer.alloc(0))));
 });
 
+test('pixel data cut in the middle of a scanline is refused', () => {
+  const truncated = { name: 'Error', message: 'truncated PNG data' };
+  // 2×2 RGBA: a row is a filter byte and 8 bytes; the second one stops after 3, 0, then 7 of them.
+  for (const kept of [9 + 1 + 3, 9 + 1, 9 + 1 + 7]) {
+    assert.throws(() => decodePng(rawPng(2, 2, 8, 6, Buffer.alloc(18).subarray(0, kept))), truncated, `${kept} bytes`);
+  }
+  assert.throws(() => decodePng(rawPng(1, 1, 8, 6, Buffer.from([0, 255, 0]), [], 1)), truncated, 'interlaced');
+});
+
+test('a header of the wrong length, or with an unknown compression or filter method, is refused', () => {
+  const invalid = { name: 'Error', message: 'invalid PNG header' };
+  const withHeader = (ihdr: Buffer): Buffer => Buffer.concat([
+    SIGNATURE, chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.alloc(5))), chunk('IEND', Buffer.alloc(0)),
+  ]);
+  const valid = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]);
+  assert.deepEqual([...decodePng(withHeader(valid)).rgba], [0, 0, 0, 0], 'the untouched header decodes');
+  assert.throws(() => decodePng(withHeader(valid.subarray(0, 4))), invalid, '4 bytes');
+  assert.throws(() => decodePng(withHeader(Buffer.concat([valid, Buffer.alloc(1)]))), invalid, '14 bytes');
+  for (const at of [10, 11]) {
+    const ihdr = Buffer.from(valid);
+    ihdr[at] = 1;
+    assert.throws(() => decodePng(withHeader(ihdr)), invalid, `byte ${at}`);
+  }
+});
+
+test('a chunk whose CRC is cut off is refused', () => {
+  const png = rawPng(1, 1, 8, 6, Buffer.from([0, 1, 2, 3, 4]));
+  const idatEnd = png.length - 12; // IEND, the last chunk, is 12 bytes.
+  for (const missing of [1, 4]) {
+    assert.throws(() => decodePng(png.subarray(0, idatEnd - missing)), { name: 'Error', message: 'truncated PNG chunk' }, `${missing} missing`);
+  }
+});
+
 test('a square icon contains the logo, centred, at its size', () => {
   const logo = solid(40, 20, [0, 128, 255, 255]);
   const icon = squareIcon(logo, { size: 192 });
