@@ -115,10 +115,29 @@ export type WorkstreamProgress = {
   readyMilestoneIds: string[];
 };
 
+/** A task in progress, or a mission of no task with a turn open. */
+export type RunningWork = {
+  /** `task:<id>` or `mission:<id>`. */
+  source: string;
+  title: string;
+  agent: string;
+  /** The mission at work: the one that runs the task, or itself. */
+  missionId: string | null;
+  /** What a task was asked to do, from the opening of its brief. A mission of no task has none. */
+  detail: string | null;
+  /**
+   * Whether it moves right now: a turn is open and no question holds it. A task
+   * stays in progress while its mission rests between two turns.
+   */
+  live: boolean;
+};
+
 export type WorkstreamActivity = {
   /** First that applies: `waiting`, `blocked`, `working`, else `idle`. */
   state: 'waiting' | 'blocked' | 'working' | 'idle';
   running: { tasks: number; missions: number };
+  /** What `running` counts, live work first. */
+  runningWork: RunningWork[];
   waitingFor: WaitingItem[];
   blockers: Blocker[];
   lastMovementAt: number | null;

@@ -3439,7 +3439,16 @@ import { randomUUID } from "node:crypto";
 
 // src/workstreams/linked.ts
 var LIMIT = 100;
-var silent = (title, state = "unknown", lastMovementAt = null) => ({ title, state, running: { tasks: 0, missions: 0 }, runningSources: [], waitingFor: [], blockers: [], lastMovementAt });
+var silent = (title, state = "unknown", lastMovementAt = null) => ({ title, state, running: { tasks: 0, missions: 0 }, runningWork: [], waitingFor: [], blockers: [], lastMovementAt });
+var OPENING_LENGTH = 200;
+function openingOf(brief) {
+  const lines = (brief ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
+  const plain = (line) => line.replace(/^(?:#+|>|[-*+]|\d+[.)])\s+/, "").replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").trim();
+  const text2 = plain(lines.find((line) => !line.startsWith("#") && plain(line)) ?? lines[0] ?? "");
+  if (text2.length <= OPENING_LENGTH) return text2 || null;
+  const cut = text2.slice(0, OPENING_LENGTH);
+  return `${cut.slice(0, cut.lastIndexOf(" ") + 1 || void 0).trimEnd()}…`;
+}
 async function everyItem(first, read) {
   const items = [...first.items];
   for (let after = first.next; after; ) {
@@ -3528,12 +3537,24 @@ async function readLinkedWork(ctx) {
     const own2 = parts.filter((part) => part.kind === "task" || !handovers.has(part.id));
     const running = own2.filter((part) => part.kind === "task" ? part.status === "IN_PROGRESS" : part.working && !part.taskId);
     const tasks = running.filter((part) => part.kind === "task").length;
+    const held = new Set(actions.map((action) => action.source));
+    const runningWork = await Promise.all(running.map(async (part) => {
+      const mission = part.kind === "mission" ? part : part.missionId ? work.missions.get(part.missionId) : void 0;
+      return {
+        source: key(part),
+        title: part.title || part.agent,
+        agent: part.agent,
+        missionId: mission?.id ?? null,
+        detail: part.kind === "task" ? openingOf((await ctx.kanban.get(part.id))?.description) : null,
+        live: !!mission?.working && !held.has(key(part)) && !held.has(key(mission))
+      };
+    }));
     const movements = [...own2.map(movedAt), ...waitingFor.map((item) => item.at)];
     return {
       title,
       state: state === "no_conclusion" ? "unknown" : state,
       running: { tasks, missions: running.length - tasks },
-      runningSources: running.map(key),
+      runningWork,
       waitingFor,
       blockers: blockers.map(({ source, title: name2, reason, at }) => ({ source, title: name2, reason, at })),
       lastMovementAt: movements.length ? Math.max(...movements) : null
@@ -3609,14 +3630,15 @@ function computeProgress(milestones, work) {
   };
 }
 function computeActivity(work) {
-  const running = new Set(work.flatMap((item) => item.runningSources));
-  const tasks = [...running].filter((source) => source.startsWith("task:")).length;
+  const running = new Map(work.flatMap((item) => item.runningWork).map((item) => [item.source, item]));
+  const tasks = [...running.keys()].filter((source) => source.startsWith("task:")).length;
   const waitingFor = new Map(work.flatMap((item) => item.waitingFor).map((item) => [`${item.source} ${item.kind} ${item.id ?? ""}`, item]));
   const blockers = new Map(work.flatMap((item) => item.blockers).map((item) => [item.source, item]));
   const movements = work.flatMap((item) => item.lastMovementAt ?? []);
   return {
     state: waitingFor.size ? "waiting" : blockers.size ? "blocked" : work.some((item) => item.state === "working") ? "working" : "idle",
     running: { tasks, missions: running.size - tasks },
+    runningWork: [...running.values()].sort((a, b) => Number(b.live) - Number(a.live)),
     waitingFor: [...waitingFor.values()].sort((a, b) => a.at - b.at),
     blockers: [...blockers.values()].sort((a, b) => a.at - b.at),
     lastMovementAt: movements.length ? Math.max(...movements) : null
@@ -3692,7 +3714,7 @@ function createWorkstreamService(ctx) {
       progress: computeProgress(milestones, read),
       activity: computeActivity(read),
       milestones,
-      work: read.map(({ runningSources: _, ...work }) => work)
+      work: read.map(({ runningWork: _, ...work }) => work)
     };
   }
   const reread = async (account, id2) => detail(find(account, id2), await readLinkedWork(ctx));
