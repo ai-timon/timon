@@ -9,7 +9,7 @@
  */
 import { splitBackendInstance } from './backends/instance-id.js';
 import { db, eventsArchiveAttached, missionScopeSql } from './db.js';
-import { eachTurn, startBackendOf, stepsOf, type UsageEventRow } from './project-usage.js';
+import { eachTurn, startBackendOf, stepsOf, type UsageEventRow, type UsageStep } from './project-usage.js';
 import { copyUsageSql } from './usage-ledger-schema.js';
 import type { DbViewer } from './users/owned.js';
 
@@ -78,9 +78,12 @@ export function startUsageLedgerBackfill(): () => void {
 }
 
 export type DayTokens = { input: number; output: number; cacheRead: number; cacheWrite: number; turns: number };
-export type UsageDay = DayTokens & {
+export type UsageDay = {
   /** A day of this machine's clock, `YYYY-MM-DD`. */
   date: string;
+  /** No total of the prompt tokens: Codex counts the cached ones in `input`, Claude does not. */
+  output: number;
+  turns: number;
   backends: Array<DayTokens & { backend: string }>;
 };
 
@@ -92,6 +95,27 @@ function dateOf(at: Date): string {
 }
 
 type LedgerRow = UsageEventRow & { mission_id: string; agent_name: string; backend_override: string | null };
+type History = { start: string; steps: UsageStep[] };
+
+/**
+ * A provider whose counter runs over the whole session marks its results since
+ * 0.1.17; it counted the same way before. Its older results take the mark from
+ * the first one that carries it, or each would add the session all over again.
+ */
+function markOlderSessions(histories: readonly History[]): void {
+  const each = (visit: (backend: string, step: Extract<UsageStep, { kind: 'result' }>) => void): void => {
+    for (const { start, steps } of histories) {
+      let instance = start;
+      for (const step of steps) {
+        if (step.kind === 'switch') instance = step.backend;
+        else visit(splitBackendInstance(instance).backend, step);
+      }
+    }
+  };
+  const first = new Map<string, number>();
+  each((backend, step) => { if (step.cumulative) first.set(backend, Math.min(first.get(backend) ?? Infinity, step.at)); });
+  each((backend, step) => { if (step.at < (first.get(backend) ?? 0)) step.cumulative = true; });
+}
 
 /**
  * The last `days` days, today included, oldest first and with no gap; `null`
@@ -106,7 +130,7 @@ export function usageByDay(viewer: DbViewer | null, days: number, now = Date.now
     // Noon, then back by calendar days: a day of 23 or 25 hours neither repeats nor is skipped.
     day.setHours(12, 0, 0, 0);
     day.setDate(day.getDate() - (days - 1 - index));
-    return { date: dateOf(day), ...noTokens(), backends: [] };
+    return { date: dateOf(day), output: 0, turns: 0, backends: [] };
   });
   const byDate = new Map(list.map((day) => [day.date, day]));
   const first = new Date(now);
@@ -122,25 +146,34 @@ export function usageByDay(viewer: DbViewer | null, days: number, now = Date.now
       ORDER BY l.mission_id, l.event_id`,
   ).all(first.getTime(), ...scope.params) as LedgerRow[];
 
+  const histories: History[] = [];
   for (let start = 0; start < rows.length;) {
     let end = start + 1;
     while (end < rows.length && rows[end]!.mission_id === rows[start]!.mission_id) end += 1;
-    const history = rows.slice(start, end);
-    eachTurn(startBackendOf(history[0]!, history), stepsOf(history), (instance, at, turn) => {
+    const own = rows.slice(start, end);
+    // No provider is active and the agent names none: its turns still happened.
+    let backend = 'unknown';
+    try { backend = startBackendOf(own[0]!, own); } catch { /* kept under that name */ }
+    histories.push({ start: backend, steps: stepsOf(own) });
+    start = end;
+  }
+  markOlderSessions(histories);
+
+  for (const { start, steps } of histories) {
+    eachTurn(start, steps, (instance, at, turn) => {
       const day = byDate.get(dateOf(new Date(at)));
       if (!day) return;
       const { backend } = splitBackendInstance(instance);
       let share = day.backends.find((one) => one.backend === backend);
       if (!share) { share = { backend, ...noTokens() }; day.backends.push(share); }
+      share.input += turn.input;
+      share.cacheRead += turn.cacheRead;
+      share.cacheWrite += turn.cacheCreation;
       for (const into of [day, share]) {
-        into.input += turn.input;
         into.output += turn.output;
-        into.cacheRead += turn.cacheRead;
-        into.cacheWrite += turn.cacheCreation;
         into.turns += 1;
       }
     });
-    start = end;
   }
   for (const day of list) day.backends.sort((a, b) => a.backend.localeCompare(b.backend));
   return list;

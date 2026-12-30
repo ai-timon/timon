@@ -47,13 +47,24 @@ test('every turn counts once, on its day and its backend, not the last turn alon
     { backend: 'codex', input: 100, output: 10, cacheRead: 0, cacheWrite: 0, turns: 1 },
   ]);
   // The cumulative counter is read against a result from before the period.
-  assert.deepEqual([days.at(-2)!.input, days.at(-2)!.output, days.at(-2)!.turns], [600, 60, 2]);
-  assert.deepEqual([days[0]!.input, days[0]!.backends], [0, []]);
+  assert.deepEqual(days.at(-2)!.backends.map((one) => one.input), [100, 500]);
+  assert.deepEqual([days.at(-2)!.output, days.at(-2)!.turns], [60, 2]);
+  assert.deepEqual([days[0]!.output, days[0]!.backends], [0, []]);
+});
+
+test('a session counter written before its provider marked it is not added up turn after turn', () => {
+  const old = account('old');
+  mission('unmarked', 'codex@home', old);
+  turn('unmarked', NOON - 22 * DAY, 1_000, 10);
+  turn('unmarked', NOON - 21 * DAY, 1_500, 15);
+  turn('unmarked', NOON, 1_600, 16, cumulative);
+  const days = usageByDay(viewer(old), 30, NOON)!;
+  assert.deepEqual(days.filter((day) => day.turns).map((day) => day.backends[0]!.input), [1_000, 500, 100]);
 });
 
 test('an account sees its own missions, a superadmin every one, a stranger none', () => {
-  assert.equal(today(ben).input, 1_000);
-  assert.equal(usageByDay({ id: 'root', isSuperadmin: true }, 1, NOON)![0]!.input, 1_112);
+  assert.equal(today(ben).output, 1_000);
+  assert.equal(usageByDay({ id: 'root', isSuperadmin: true }, 1, NOON)![0]!.output, 1_014);
   assert.equal(usageByDay(viewer('nobody'), 1, NOON)![0]!.turns, 0);
 });
 
