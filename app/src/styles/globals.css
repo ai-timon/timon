@@ -876,6 +876,35 @@
   }
 }
 
+/* A mission in a turn, in a list of work (`components/running-dots.tsx`). */
+@keyframes timon-running {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.55; }
+  40%           { transform: translateY(-4px); opacity: 1; }
+}
+
+.timon-running {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 10px;
+}
+
+.timon-running > i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: hsl(var(--warning));
+  box-shadow: 0 0 6px hsl(var(--warning) / 0.6);
+  animation: timon-running 1.05s ease-in-out infinite;
+}
+
+.timon-running > i:nth-child(2) { animation-delay: 0.15s; }
+.timon-running > i:nth-child(3) { animation-delay: 0.3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .timon-running > i { animation: none; }
+}
+
 /* A featured card (the MCP page's "Timon in your other tools"): soft light
    pools of the theme's primary on a surface one step above the page, like the
    site's footer. Each pool keeps the primary's own lightness at a low alpha:
@@ -1423,7 +1452,7 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
 ) :is(.widget-header, .widget-content > section > header, .widget-content > [data-timon-plugin] > section > header) { opacity: 1; pointer-events: auto; }
 /* The same on a phone for the only card of a column, which the top bar names
  * right above it. The missions list may stand there without a frame. */
-.chat-widget-page[data-titled-above] .widget-frame > .widget-header:not(.widget-tabbar) { display: none; }
+.chat-widget-page[data-titled-above] .widget-frame > .widget-header:not(.widget-tabbar, [data-widget-columns] *) { display: none; }
 .chat-widget-page[data-titled-above] > section > header > span:first-child,
 .chat-widget-page[data-titled-above] .widget-frame > .widget-content > section > header > span:first-child,
 .chat-widget-page[data-titled-above] .widget-frame > .widget-content > [data-timon-plugin] > section > header > span:first-child { display: none; }

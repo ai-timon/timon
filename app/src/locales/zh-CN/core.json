@@ -738,6 +738,10 @@
     "menu": {
       "title": "自定义界面",
       "addWidget": "添加小组件",
+      "addColumn": {
+        "left": "添加左栏",
+        "right": "添加右栏"
+      },
       "focusMode": "专注模式",
       "done": "完成",
       "presets": {
@@ -2109,6 +2113,10 @@
     "topbarCenterWidgets": "顶部栏中央"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "分栏",
+      "description": "在同一位置容纳多栏小组件：每一栏可随意堆叠小组件，点击顶部的短线即可切换。"
+    },
     "clock": {
       "title": "时钟",
       "description": "显示当前时间和日期。"
@@ -2163,6 +2171,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "分栏",
+      "numbered": "第 {n} 栏",
+      "add": "添加一栏",
+      "rename": "重命名此栏",
+      "remove": "移除此栏",
+      "name": "栏名称",
+      "placed": "已将“{title}”放入此栏。"
+    },
     "placeholder": {
       "title": "小组件占位区",
       "add": "添加小组件",

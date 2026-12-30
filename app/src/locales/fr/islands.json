@@ -55,6 +55,7 @@
       "between": "{title} intercalé entre deux îlots",
       "shown": "{title}, {position} sur {count}",
       "swap": "{title} échangé avec {target}",
+      "column": "{title} placé dans la colonne latérale",
       "slot": "{title} placé dans l'emplacement vide"
     },
     "openIn": {
@@ -81,7 +82,11 @@
       "top": "Empiler au-dessus de {target}",
       "bottom": "Empiler sous {target}",
       "center": "Ajouter un onglet à {target}",
-      "stack": "Empiler avec {target}",
+      "stack": "Empiler en onglets avec {target}",
+      "column": {
+        "left": "Colonne latérale à gauche",
+        "right": "Colonne latérale à droite"
+      },
       "swap": "Échanger avec {target}",
       "slot": "Placer ici",
       "root": {
@@ -100,7 +105,7 @@
       "island": "Glisser pour déplacer cet îlot",
       "popup": "Glisser pour déplacer cette popup. Maintenir Maj en glissant pour l'ancrer.",
       "dockKey": "Maj pour accrocher",
-      "dockEdge": "Approcher d'un bord pour accrocher"
+      "dockEdge": "Aller sur un îlot ou vers un bord pour accrocher"
     },
     "chat": {
       "title": "Chat",

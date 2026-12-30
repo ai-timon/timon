@@ -709,6 +709,10 @@
     "menu": {
       "title": "인터페이스 맞춤 설정",
       "addWidget": "위젯 추가",
+      "addColumn": {
+        "left": "왼쪽 열 추가",
+        "right": "오른쪽 열 추가"
+      },
       "focusMode": "집중 모드",
       "done": "완료",
       "presets": {
@@ -2048,6 +2052,10 @@
     "topbarCenterWidgets": "상단 바 가운데"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "열",
+      "description": "한 자리에 여러 위젯 열을 담습니다. 각 열에 원하는 위젯을 쌓고 위쪽 막대로 전환하세요."
+    },
     "clock": {
       "title": "시계",
       "description": "시간과 날짜."
@@ -2102,6 +2110,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "열",
+      "numbered": "열 {n}",
+      "add": "열 추가",
+      "rename": "이 열 이름 바꾸기",
+      "remove": "이 열 제거",
+      "name": "열 이름",
+      "placed": "{title}을(를) 열에 배치했습니다."
+    },
     "placeholder": {
       "title": "여기에 위젯을",
       "add": "위젯 추가",

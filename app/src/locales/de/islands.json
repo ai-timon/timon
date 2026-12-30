@@ -55,6 +55,7 @@
       "between": "{title} zwischen zwei Inseln eingefügt",
       "shown": "{title}, {position} von {count}",
       "swap": "{title} mit {target} getauscht",
+      "column": "{title} in der Seitenspalte abgelegt",
       "slot": "{title} auf dem freien Platz abgelegt"
     },
     "openIn": {
@@ -81,7 +82,11 @@
       "top": "Über {target} stapeln",
       "bottom": "Unter {target} stapeln",
       "center": "Tab zu {target} hinzufügen",
-      "stack": "Mit {target} stapeln",
+      "stack": "Als Tabs mit {target} stapeln",
+      "column": {
+        "left": "Seitenspalte links",
+        "right": "Seitenspalte rechts"
+      },
       "swap": "Mit {target} tauschen",
       "slot": "Hier ablegen",
       "root": {
@@ -100,7 +105,7 @@
       "island": "Ziehen, um diese Insel zu verschieben",
       "popup": "Ziehen, um dieses Pop-up zu verschieben. Beim Ziehen die Umschalttaste halten, um es anzudocken.",
       "dockKey": "Umschalttaste zum Andocken",
-      "dockEdge": "Zum Andocken an einen Rand ziehen"
+      "dockEdge": "Zum Andocken auf eine Insel oder an einen Rand ziehen"
     },
     "chat": {
       "title": "Chat",

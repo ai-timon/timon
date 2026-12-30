@@ -709,6 +709,10 @@
     "menu": {
       "title": "Oberfläche anpassen",
       "addWidget": "Widget hinzufügen",
+      "addColumn": {
+        "left": "Linke Spalte hinzufügen",
+        "right": "Rechte Spalte hinzufügen"
+      },
       "focusMode": "Fokusmodus",
       "done": "Fertig",
       "presets": {
@@ -2048,6 +2052,10 @@
     "topbarCenterWidgets": "Mitte der oberen Leiste"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Spalte",
+      "description": "Mehrere Widget-Spalten an einem Platz: Staple in jeder, was du möchtest, und wechsle mit den Strichen oben."
+    },
     "clock": {
       "title": "Uhr",
       "description": "Uhrzeit und Datum."
@@ -2102,6 +2110,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Spalten",
+      "numbered": "Spalte {n}",
+      "add": "Spalte hinzufügen",
+      "rename": "Diese Spalte umbenennen",
+      "remove": "Diese Spalte entfernen",
+      "name": "Name der Spalte",
+      "placed": "{title} in die Spalte gelegt."
+    },
     "placeholder": {
       "title": "Dein Widget hier",
       "add": "Widget hinzufügen",

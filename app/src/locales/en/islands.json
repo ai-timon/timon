@@ -55,6 +55,7 @@
       "between": "{title} inserted between two islands",
       "shown": "{title}, {position} of {count}",
       "swap": "{title} swapped with {target}",
+      "column": "{title} placed in the side column",
       "slot": "{title} placed in the empty space"
     },
     "openIn": {
@@ -81,7 +82,11 @@
       "top": "Stack above {target}",
       "bottom": "Stack below {target}",
       "center": "Add a tab to {target}",
-      "stack": "Stack with {target}",
+      "stack": "Stack as tabs with {target}",
+      "column": {
+        "left": "Side column on the left",
+        "right": "Side column on the right"
+      },
       "swap": "Swap with {target}",
       "slot": "Place here",
       "root": {
@@ -100,7 +105,7 @@
       "island": "Drag to move this island",
       "popup": "Drag to move this popup. Hold Shift while dragging to dock it.",
       "dockKey": "Shift to dock",
-      "dockEdge": "Move to an edge to dock"
+      "dockEdge": "Move onto an island or to an edge to dock"
     },
     "chat": {
       "title": "Chat",

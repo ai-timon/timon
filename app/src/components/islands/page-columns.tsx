@@ -26,7 +26,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from 'react';
-import { useWidgetHost } from '@/components/widget-host/widget-host';
+import { useOptionalWidgetHost, useWidgetHost } from '@/components/widget-host/widget-host';
 import { t } from '@/lib/i18n';
 import { allLeaves, newIslandId, type IslandId, type IslandParams, type IslandTree, type TabId } from '@/lib/island-tree';
 import type { PageColumns, PageSide } from '@/lib/page-columns';
@@ -54,6 +54,10 @@ export type PageColumnsHost = {
     label: string;
     /** What the page reserves for it, in pixels, while it paints it at home; 0 when it does not. */
     room: number;
+    /** No widget is left in it, and no island shows it: it can be brought back (`WidgetHost.emptyColumns`). */
+    empty?: boolean;
+    /** Unfolds it, when it was collapsed. */
+    open?: () => void;
   }[];
   /** The width of the page these are taken from; a function is read when a gesture asks. */
   width: number | (() => number);
@@ -99,6 +103,19 @@ export function usePageColumnsHost(host: PageColumnsHost | null): void {
   // Every render: a gesture reads where things are when it begins.
   useIsomorphicLayoutEffect(() => { hold?.(host, me); });
   useIsomorphicLayoutEffect(() => () => { hold?.(null, me); }, [hold, me]);
+  // The menu that brings an emptied column back is outside the page (`theme-toggle.tsx`).
+  const offer = useOptionalWidgetHost()?.onEmptyColumns;
+  const now = useRef(host);
+  now.current = host;
+  const empty = host?.columns.filter((column) => column.empty).map(({ zone, side }) => `${side} ${zone}`).join('\n') ?? '';
+  useEffect(() => {
+    if (!offer || !empty) return undefined;
+    offer(empty.split('\n').map((line) => {
+      const [side, zone] = line.split(' ') as [PageSide, string];
+      return { side, zone, open: () => { now.current?.columns.find((column) => column.zone === zone)?.open?.(); } };
+    }));
+    return () => { offer([]); };
+  }, [offer, empty]);
 }
 
 /** The workspace's side: who holds the columns, and where the moved ones go. */
@@ -148,6 +165,7 @@ export function useHeldColumns(treeRef: { readonly current: IslandTree }) {
         .map(({ zone, side, room }) => ({ zone, side, share: room / (width + gap), ...idsOf(zone) })),
       sides: Object.fromEntries(page.columns.map(({ zone, side }) => [zone, side])),
       fixed: !page.swap,
+      vacant: page.aside ? [] : page.columns.filter((column) => column.empty).map(({ zone, side }) => ({ zone, side })),
     };
   }, [treeRef]);
 

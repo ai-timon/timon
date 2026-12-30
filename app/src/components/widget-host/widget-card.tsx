@@ -121,6 +121,9 @@ const OWN_HEADERS = ':scope > .widget-content > section > header, :scope > .widg
 const isInOwnHeader = (frame: HTMLElement, target: Element): boolean =>
   Array.from(frame.querySelectorAll(OWN_HEADERS)).some((header) => header.contains(target));
 
+/** A "Column" has cards in it: what happens on one of them is that card's, not the outer one's. */
+const isOwn = (frame: HTMLElement | null, target: Element): boolean => frame !== null && target.closest('.widget-frame') === frame;
+
 /**
  * Whether a press at `target` lifts the card: its header (between the tabs,
  * for a stack) and the row of its own under it, the whole of a bare form —
@@ -129,7 +132,7 @@ const isInOwnHeader = (frame: HTMLElement, target: Element): boolean =>
 export function isOnTitleHandle(
   frame: HTMLElement, target: Element, shape: { bare: boolean; tabbed: boolean }, includeTabs = false,
 ): boolean {
-  if (!frame.contains(target)) return false;
+  if (!isOwn(frame, target)) return false;
   // A stack's tabs ARE its titles: they take the right click. They are left
   // out of the press only, since each lifts itself.
   const tab = shape.tabbed && includeTabs ? target.closest('.widget-tabbar [role="tab"]') : null;
@@ -224,8 +227,8 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   [memberKey, tabbed, bare, entry.id, publishCount, publishMenu, publishAttention, publishAbout]);
   // The controls of the header, shown as an island's are: by the pointer on
   // it, or a finger's long press anywhere on the card.
-  const reveal = useIslandReveal(frame, !bare && widget !== undefined, () => CARD_REVEAL, (el) => (
-    el.closest('[data-island-reveal]') || (frame.current && isInOwnHeader(frame.current, el)) ? CARD_REVEAL : null
+  const reveal = useIslandReveal(frame, !bare && widget !== undefined, (el) => (isOwn(frame.current, el) ? CARD_REVEAL : null), (el) => (
+    isOwn(frame.current, el) && (el.closest('[data-island-reveal]') || isInOwnHeader(frame.current!, el)) ? CARD_REVEAL : null
   ));
   const revealed = useIslandRevealed(reveal, CARD_REVEAL);
   // A bare form has no header: its handle and its menu wait for the pointer to rest on it.

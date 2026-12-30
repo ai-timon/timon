@@ -709,6 +709,10 @@
     "menu": {
       "title": "インターフェースをカスタマイズ",
       "addWidget": "ウィジェットを追加",
+      "addColumn": {
+        "left": "左のカラムを追加",
+        "right": "右のカラムを追加"
+      },
       "focusMode": "集中モード",
       "done": "完了",
       "presets": {
@@ -2048,6 +2052,10 @@
     "topbarCenterWidgets": "上部バーの中央"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "列",
+      "description": "1 か所に複数のウィジェット列をまとめます。各列に好きなものを積み重ね、上のバーで切り替えます。"
+    },
     "clock": {
       "title": "時計",
       "description": "時刻と日付。"
@@ -2102,6 +2110,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "列",
+      "numbered": "列 {n}",
+      "add": "列を追加",
+      "rename": "この列の名前を変更",
+      "remove": "この列を削除",
+      "name": "列の名前",
+      "placed": "{title} を列に配置しました。"
+    },
     "placeholder": {
       "title": "ここにウィジェットを",
       "add": "ウィジェットを追加",

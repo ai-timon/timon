@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   HOST_ROUTE,
+  PAGE_COLUMN_TYPE,
   WIDGET_CARD_TYPE,
   addTab,
   allLeaves,
@@ -326,12 +327,52 @@ test('each zone does what it says: the target halves, or the whole side is taken
   assert.equal(rects(drop(before, 'b', { kind: 'root', edge: 'left' }).tree).b!.height, BOX.height);
 });
 
-test('a popup takes an edge or an empty place, and stays one over the middle of a tile', () => {
+test('the middle of a tile stacks from its upper half and trades from its lower one', () => {
+  const tree = board();
+  const at = (on: IslandTree, x: number, y: number, bars = BARS) => tileMoveTargetAt(layoutRects(on, BOX, 8), BOX, x, y, on, new Set(), false, bars);
+  const c = rects(tree).c!;
+  const x = c.x + c.width / 2;
+  const half = c.y + 32 + (c.height - 32) / 2;
+  assert.deepEqual(at(tree, x, half - 2), { ...onto('c'), index: 1 });
+  assert.deepEqual(at(tree, x, half + 2), onto('c'));
+  assert.deepEqual(at(addTab(tree, 'c', card('extra')).tree, x, half - 2), { ...onto('c'), index: 2 }, 'after the tabs already there');
+  assert.deepEqual(at(tree, x, half - 2, { ...BARS, headerOf: () => 0 }), onto('c'), 'no title bar, no tab');
+  const closed = closeInPlace(tree, 'tabc').tree;
+  assert.deepEqual(at(closed, x, half - 2), onto(slots(closed)[0]!.id), 'an empty place is taken whole');
+});
+
+test('a tile that leaves a stack goes back to it', () => {
+  const stacked = addTab(board(), 'c', card('extra')).tree;
+  const tab = findLeaf(stacked, 'c')!.tabs[1]!.id;
+  const apart = planTileDrop(stacked, { kind: 'tab', tabId: tab }, side('a', 'bottom'), resolve).tree;
+  const alone = collectLeaves(apart.root).find((leaf) => leaf.tabs[0]?.id === tab)!;
+  assert.equal(findLeaf(apart, 'c')!.tabs.length, 1);
+  const c = rects(apart).c!;
+  const target = tileMoveTargetAt(layoutRects(apart, BOX, 8), BOX, c.x + c.width / 2, c.y + c.height * 0.35, apart, new Set(), false, BARS)!;
+  const back = drop(apart, alone.id, target);
+  assert.equal(back.refused, null);
+  assert.equal(findLeaf(back.tree, 'c')!.tabs[1]!.id, tab);
+});
+
+test('the page and its columns keep their middle to trade places, and a popup stays one there', () => {
+  const page: IslandLeaf = { id: 'page', kind: 'leaf', active: 'pt', tabs: [{ id: 'pt', content: { type: HOST_ROUTE, params: {} } }] };
+  const column: IslandLeaf = { id: 'col', kind: 'leaf', active: 'ct', tabs: [{ id: 'ct', content: { type: PAGE_COLUMN_TYPE, params: { zone: 'chat.left.widget' } } }] };
+  const tree: IslandTree = { v: 1, root: { id: 'r', kind: 'split', dir: 'row', ratios: [0.5, 0.5], children: [page, column] }, focus: 'page' };
+  for (const id of ['page', 'col']) {
+    const r = rects(tree)[id]!;
+    const at = (popup: boolean) => tileMoveTargetAt(layoutRects(tree, BOX, 8), BOX, r.x + r.width / 2, r.y + r.height * 0.4, tree, new Set(), popup, BARS);
+    assert.deepEqual(at(false), onto(id));
+    assert.equal(at(true), null);
+  }
+});
+
+test('a popup takes an edge, an empty place, or a tab in the whole middle of a tile', () => {
   const tree = board();
   const at = (on: IslandTree, x: number, y: number) => tileMoveTargetAt(layoutRects(on, BOX, 8), BOX, x, y, on, new Set(), true, BARS);
   const c = rects(tree).c!;
   const middle = [c.x + c.width / 2, c.y + c.height / 2] as const;
-  assert.equal(at(tree, ...middle), null);
+  assert.deepEqual(at(tree, ...middle), { ...onto('c'), index: 1 });
+  assert.deepEqual(at(tree, middle[0], c.y + c.height * 0.7), { ...onto('c'), index: 1 }, 'it has no place to trade');
   assert.deepEqual(at(tree, c.x + 40, c.y + 16), { ...onto('c'), index: 1 }, 'its title stacks it');
   assert.deepEqual(at(tree, c.x + 20, middle[1]), side('c', 'left'));
   const closed = closeInPlace(tree, 'tabc').tree;

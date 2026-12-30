@@ -10,6 +10,7 @@ import {
   chatHref,
   machineScopedStorage,
   missionActivity,
+  RunningDots,
   sharedGet,
   sseOn,
   startSecondaryPoll,
@@ -176,7 +177,7 @@ function QueueRail({ handle, className }) {
         href: chatHref(run.agent, task.mission_id ?? void 0),
         className: "qr-card group relative block rounded-xl border border-border/60 bg-panel-card/70 px-3 py-2.5 shadow-lg backdrop-blur transition-all hover:border-primary/60 hover:bg-card/90"
       },
-      /* @__PURE__ */ createElement("div", { className: "flex min-w-0 items-center gap-2", title: run.title, "data-task-runner": run.agent }, activity === "thinking" ? /* @__PURE__ */ createElement("span", { className: "qr-thinking shrink-0", "aria-label": t("agentsLayout.activityThinking") }, /* @__PURE__ */ createElement("span", { className: "qr-dot" }), /* @__PURE__ */ createElement("span", { className: "qr-dot" }), /* @__PURE__ */ createElement("span", { className: "qr-dot" })) : activity === "needs_action" ? /* @__PURE__ */ createElement("span", { className: "qr-needs-action shrink-0", "aria-label": t("agentsLayout.activityNeedsAction") }, "⚠") : /* @__PURE__ */ createElement(
+      /* @__PURE__ */ createElement("div", { className: "flex min-w-0 items-center gap-2", title: run.title, "data-task-runner": run.agent }, activity === "thinking" ? /* @__PURE__ */ createElement(RunningDots, { label: t("agentsLayout.activityThinking") }) : activity === "needs_action" ? /* @__PURE__ */ createElement("span", { className: "qr-needs-action shrink-0", "aria-label": t("agentsLayout.activityNeedsAction") }, "⚠") : /* @__PURE__ */ createElement(
         "span",
         {
           className: "size-1.5 shrink-0 rounded-full bg-muted-foreground/40",
@@ -202,20 +203,6 @@ function QueueRail({ handle, className }) {
     );
   })), empty && /* @__PURE__ */ createElement("div", { className: "pointer-events-auto rounded-xl bg-panel-card/40 px-3 py-4 text-center backdrop-blur" }, /* @__PURE__ */ createElement("p", { className: "text-[12.5px] font-medium text-foreground/80" }, t("agentsLayout.emptyTitle")), /* @__PURE__ */ createElement("p", { className: "mt-1 text-[11.5px] leading-snug text-muted-foreground" }, t("agentsLayout.emptyBody")))), /* @__PURE__ */ createElement("style", null, `
         .qr-card { transform: translateZ(0); }
-        .qr-thinking { display: inline-flex; align-items: center; gap: 3px; height: 10px; }
-        .qr-thinking .qr-dot {
-          width: 4px; height: 4px; border-radius: 50%;
-          background: hsl(var(--warning));
-          box-shadow: 0 0 6px hsl(var(--warning) / 0.6);
-          animation: qr-bounce 1.05s ease-in-out infinite;
-        }
-        .qr-thinking .qr-dot:nth-child(2) { animation-delay: 0.15s; }
-        .qr-thinking .qr-dot:nth-child(3) { animation-delay: 0.3s; }
-        @keyframes qr-bounce {
-          0%, 80%, 100% { transform: translateY(0); opacity: 0.55; }
-          40% { transform: translateY(-4px); opacity: 1; }
-        }
-
         .qr-needs-action {
           font-size: 10px;
           color: hsl(var(--warning));

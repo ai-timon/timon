@@ -55,6 +55,7 @@
       "between": "{title} tussen twee eilanden ingevoegd",
       "shown": "{title}, {position} van {count}",
       "swap": "{title} verwisseld met {target}",
+      "column": "{title} in de zijkolom gezet",
       "slot": "{title} op de lege plek gezet"
     },
     "openIn": {
@@ -81,7 +82,11 @@
       "top": "Boven {target} stapelen",
       "bottom": "Onder {target} stapelen",
       "center": "Een tabblad aan {target} toevoegen",
-      "stack": "Stapelen met {target}",
+      "stack": "Als tabbladen stapelen met {target}",
+      "column": {
+        "left": "Zijkolom links",
+        "right": "Zijkolom rechts"
+      },
       "swap": "Verwisselen met {target}",
       "slot": "Hier plaatsen",
       "root": {
@@ -100,7 +105,7 @@
       "island": "Sleep om dit eiland te verplaatsen",
       "popup": "Sleep om deze pop-up te verplaatsen. Houd Shift ingedrukt tijdens het slepen om hem vast te maken.",
       "dockKey": "Shift om vast te maken",
-      "dockEdge": "Sleep naar een rand om vast te maken"
+      "dockEdge": "Sleep op een eiland of naar een rand om vast te maken"
     },
     "chat": {
       "title": "Chat",

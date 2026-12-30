@@ -90,6 +90,7 @@ export { navLabelOf } from '@/lib/nav-labels';
 export { openProposedPage, requestNavigation } from '@/lib/navigate-proposals';
 export { subscribeMissionsPermissionChanges } from '@/lib/pending-permission-events';
 export { missionActivity } from '@/lib/mission-activity';
+export { RunningDots } from '@/components/running-dots';
 export { startSecondaryPoll } from '@/lib/secondary-poll';
 export { refusalText } from '@/lib/permission-refusal';
 export { PluginBoundary } from './plugin-boundary';

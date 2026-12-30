@@ -27,7 +27,7 @@ import { tileDropOf, tileBarTargetAt, tileTargetAt } from '@/lib/island-slot';
 import { collectLeaves, findLeaf, HOST_ROUTE, isSlotLeaf, type IslandContent, type IslandTree, type Rect } from '@/lib/island-tree';
 import { IslandDropPreview, NO_BAR, StageLayer } from './island-drop-layer';
 import { tabIndexIn } from './island-tab-handles';
-import type { IslandStage } from './use-island-window-move';
+import type { IslandAim, IslandStage } from './use-island-window-move';
 
 type Hover = { target: IslandDropTarget; refused: IslandDropRefusal | null };
 
@@ -48,7 +48,8 @@ export type IslandWidgetDropProps = {
   soloId: string | null;
   frame: RefObject<HTMLDivElement | null>;
   headerOf: (leafId: string) => number;
-  resolve: (content: IslandContent) => ResolvedContent | null;
+  aim: IslandAim;
+  resolve:(content: IslandContent) => ResolvedContent | null;
   refusalOf: (source: IslandDragSource, target: IslandDropTarget) => IslandDropRefusal | null;
   leafTitle: (leafId: string) => string;
   onDrop: (content: IslandContent, target: IslandDropTarget, origin: WidgetOrigin) => void;
@@ -72,7 +73,7 @@ export function LentWidgets({ ids }: { ids: readonly string[] }): null {
 const contentOf = (widget: string): IslandContent => ({ type: WIDGET_CARD_TYPE, params: { widget } });
 const baseZone = (zone: string): string => zone.split('#')[0]!;
 
-function WidgetDrop({ tree, stageOf, soloId, frame, headerOf, resolve, refusalOf, leafTitle, onDrop }: IslandWidgetDropProps): ReactElement | null {
+function WidgetDrop({ tree, stageOf, soloId, frame, headerOf, aim, resolve, refusalOf, leafTitle, onDrop }: IslandWidgetDropProps): ReactElement | null {
   const { dragging, zones, widgetsOf, widget } = useWidgetHost();
   const [hover, setHover] = useState<Hover | null>(null);
   const hovered = useRef<Hover | null>(null);
@@ -113,7 +114,7 @@ function WidgetDrop({ tree, stageOf, soloId, frame, headerOf, resolve, refusalOf
       : rect;
     const inside = e.clientX >= area.left && e.clientY >= area.top && e.clientX <= area.left + area.width && e.clientY <= area.top + area.height;
     const target: IslandDropTarget | null = !inside ? null
-      : stage ? targetAt(stage, e.clientX, e.clientY)
+      : stage ? aim(source, stage, e.clientX, e.clientY, () => targetAt(stage, e.clientX, e.clientY))
         : soloId ? { kind: 'island', islandId: soloId, region: 'center' } : null;
     if (!target) { if (hovered.current) put(null); return; }
     if (hovered.current && sameDropTarget(hovered.current.target, target)) return;

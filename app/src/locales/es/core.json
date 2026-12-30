@@ -709,6 +709,10 @@
     "menu": {
       "title": "Personalizar interfaz",
       "addWidget": "Añadir widget",
+      "addColumn": {
+        "left": "Añadir la columna izquierda",
+        "right": "Añadir la columna derecha"
+      },
       "focusMode": "Modo concentración",
       "done": "Listo",
       "presets": {
@@ -2048,6 +2052,10 @@
     "topbarCenterWidgets": "Centro de la barra superior"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Columna",
+      "description": "Varias columnas de widgets en un mismo sitio: apila lo que quieras en cada una y cambia de una a otra con los guiones de arriba."
+    },
     "clock": {
       "title": "Reloj",
       "description": "La hora y la fecha."
@@ -2102,6 +2110,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Columnas",
+      "numbered": "Columna {n}",
+      "add": "Añadir una columna",
+      "rename": "Renombrar esta columna",
+      "remove": "Quitar esta columna",
+      "name": "Nombre de la columna",
+      "placed": "{title} colocado en la columna."
+    },
     "placeholder": {
       "title": "Tu widget aquí",
       "add": "Añadir un widget",

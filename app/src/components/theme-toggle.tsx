@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { Check, ChevronRight, Compass, Focus, LayoutGrid, MessageSquare, Moon, Palette, Settings2 } from 'lucide-react';
+import { Check, ChevronRight, Compass, Focus, LayoutGrid, MessageSquare, Moon, Palette, PanelLeft, PanelRight, Settings2 } from 'lucide-react';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -31,7 +31,7 @@ const ITEM = 'group flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 
 export function ThemeToggle() {
   const { scheme, setScheme } = useColorScheme();
   const { open: openSettings } = useSettingsNavigation();
-  const { paletteOpen, setPaletteOpen, palette } = useWidgetHost();
+  const { paletteOpen, setPaletteOpen, palette, emptyColumns, onRebuildColumn } = useWidgetHost();
   // Focus mode only slides the chat's columns away: offering it on a page
   // that has none would be a switch that does nothing.
   const pathname = usePathname();
@@ -86,6 +86,15 @@ export function ThemeToggle() {
           <LayoutGrid className="size-4" /><span className="flex-1">{t('appearance.menu.addWidget')}</span>
           <span className="text-[10.5px] tabular-nums text-muted-foreground">{palette.length}</span>
         </Dropdown.Item>
+        {/* A column goes away with its last widget, and has no trace on the page to bring it back from. */}
+        {emptyColumns.map(({ zone, side, open }) => {
+          const Icon = side === 'left' ? PanelLeft : PanelRight;
+          return (
+            <Dropdown.Item key={zone} data-rebuild-column={side} className={ITEM} onSelect={() => { onRebuildColumn(zone); open?.(); }}>
+              <Icon className="size-4" /><span className="flex-1">{t(`appearance.menu.addColumn.${side}`)}</span>
+            </Dropdown.Item>
+          );
+        })}
         {inChat && (
           <Dropdown.Sub>
             <Dropdown.SubTrigger className={ITEM}>

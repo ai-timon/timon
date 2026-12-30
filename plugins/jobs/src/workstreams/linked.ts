@@ -21,18 +21,6 @@ const LIMIT = 100;
 const silent = (title: string | null, state: 'done' | 'unknown' = 'unknown', lastMovementAt: number | null = null): Reading =>
   ({ title, state, running: { tasks: 0, missions: 0 }, runningWork: [], waitingFor: [], blockers: [], lastMovementAt });
 
-const OPENING_LENGTH = 200;
-/** The first sentence or so of a brief, on one line and without its Markdown marks. Headings say little: any text comes before them. */
-export function openingOf(brief: string | null | undefined): string | null {
-  const lines = (brief ?? '').split('\n').map(line => line.trim()).filter(Boolean);
-  const plain = (line: string) => line
-    .replace(/^(?:#+|>|[-*+]|\d+[.)])\s+/, '').replace(/\*\*|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim();
-  const text = plain(lines.find(line => !line.startsWith('#') && plain(line)) ?? lines[0] ?? '');
-  if (text.length <= OPENING_LENGTH) return text || null;
-  const cut = text.slice(0, OPENING_LENGTH);
-  return `${cut.slice(0, cut.lastIndexOf(' ') + 1 || undefined).trimEnd()}…`;
-}
-
 async function everyItem<T>(first: Page<T>, read: (after: string) => Promise<Page<T> | null | undefined>): Promise<T[]> {
   const items = [...first.items];
   for (let after = first.next; after;) {
@@ -149,14 +137,13 @@ export async function readLinkedWork(ctx: PluginContext) {
     const running = own.filter(part => part.kind === 'task' ? part.status === 'IN_PROGRESS' : part.working && !part.taskId);
     const tasks = running.filter(part => part.kind === 'task').length;
     const held = new Set(actions.map(action => action.source));
-    const runningWork = await Promise.all(running.map(async part => {
+    const runningWork = running.map(part => {
       const mission = part.kind === 'mission' ? part : part.missionId ? work.missions.get(part.missionId) : undefined;
       return {
         source: key(part), title: part.title || part.agent, agent: part.agent, missionId: mission?.id ?? null,
-        detail: part.kind === 'task' ? openingOf((await ctx.kanban.get(part.id))?.description) : null,
         live: !!mission?.working && !held.has(key(part)) && !held.has(key(mission)),
       };
-    }));
+    });
     const movements = [...own.map(movedAt), ...waitingFor.map(item => item.at)];
     return {
       title,

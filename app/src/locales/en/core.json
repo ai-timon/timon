@@ -756,6 +756,10 @@
     "menu": {
       "title": "Customize interface",
       "addWidget": "Add widget",
+      "addColumn": {
+        "left": "Add the left column",
+        "right": "Add the right column"
+      },
       "focusMode": "Focus mode",
       "done": "Done",
       "presets": {
@@ -2265,6 +2269,10 @@
     "close": "Close"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Column",
+      "description": "Several columns of widgets in one place: stack what you like in each, and switch with the dashes at the top."
+    },
     "jobs": {
       "title": "Jobs",
       "description": "The Kanban jobs that land through a pull request, by what they wait for: state, checks, and a preview of the diff before the push."
@@ -2332,6 +2340,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Columns",
+      "numbered": "Column {n}",
+      "add": "Add a column",
+      "rename": "Rename this column",
+      "remove": "Remove this column",
+      "name": "Column name",
+      "placed": "{title} placed in the column."
+    },
     "placeholder": {
       "title": "Your widget here",
       "add": "Add a widget",

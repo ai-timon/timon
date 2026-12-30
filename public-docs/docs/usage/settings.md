@@ -364,6 +364,18 @@ The arrow opens the menu, and a right click anywhere on the header opens it unde
 - **Appearance** opens a second menu: **No borders**, **Transparent background**, **Hide title** (the icon stays), and **Follow the site style** on a widget that made its own choice. The choice is saved for that widget or that tab, and follows it from the grid to a popup and back. A docked island has no border to start with: clear **No borders** to give it one.
 - **Close**, and **Delete** in red for a widget. The cross of a widget does the same as **Delete**; **Undo** is offered for a few seconds.
 
+### Several columns in one widget
+
+The **Column** widget holds columns of widgets, one shown at a time. Add it from the widget window like any other, on any page: it goes in a side column, in the cockpit's grid or in a popup, and moves with everything in it.
+
+- **Fill it**: drag widgets into it, from the window or from the page. They stack one under the other at the full width of the column; drag them to change their order, or drop one on the middle of another to make tabs of the two.
+- **Switch columns**: click a dash at the top. With the keyboard, focus the dashes, then use the left and right arrow keys.
+- **Add a column**: the **+** beside the dashes, up to eight.
+- **Move a widget to another column**: drop it on that column's dash, or rest on the dash until the column opens and choose the place.
+- **Rename this column** and **Remove this column** are in the menu of the widget. A column with a name shows it in place of its dash while it is in front. The widgets of a column you remove go to the one beside it.
+
+A view holds up to four **Column** widgets, and one cannot go inside another. If you delete one, its widgets are in the widget window; put the **Column** back and it returns with those you have not placed elsewhere.
+
 ### The cockpit's grid
 
 On the cockpit every widget is a tile of one grid, the same as the islands of the chat page. All tiles are flat, without a border.
@@ -372,12 +384,13 @@ On the cockpit every widget is a tile of one grid, the same as the islands of th
 - **Resize one tile of a grid**: when the gaps line up, as with four tiles two by two, the part of a line you drag moves alone. Drag the gap under a tile to change the height in its column only, or the gap beside it to change the width in its row only. To resize **all four at once**, drag the point where the gaps cross, in any direction: both lines follow the pointer, and show at their full length when it is on that point. With the keyboard, focus that point and use the arrow keys. If the gaps are a few pixels apart, drag one until it sticks to the other first. Beside other tiles, a grid with a full-width tile above or below it keeps its line in one piece.
 - **Show its buttons**: point at the header of a tile (the line of its title), reach it with the keyboard (**F6**, then **Tab**), or press and hold the tile on a touch screen. The arrow, minimize and close buttons appear at its top right; the rest of the time they stay hidden. A tile opened as a popup always shows them.
 - **Hide its header**: choose **Hide header** in the menu of the tile (the arrow, or a right click on the title). The title and the buttons go away and the content takes their room. Point at the top edge of the tile, press **F6** to reach it, or press and hold the tile on a touch screen, and the header comes back over the content. **Always show header**, in the same menu, undoes it. The choice is saved with the layout, tile by tile. A popup always keeps its header.
-- **Move**: drag a tile by its title. A highlighted area and a label show where it will go before you release, and there are three places to aim at:
-  - **The middle of a tile** swaps the two: they trade places and sizes.
+- **Move**: drag a tile by its title. A highlighted area and a label show where it will go before you release, and there are four places to aim at:
+  - **The title bar of a tile, or the upper half of its middle**, stacks the two: the one you drag becomes a tab of the other.
+  - **The lower half of its middle** swaps the two: they trade places and sizes.
   - **Near an edge of a tile** (top, bottom, left or right) splits that tile in two, and the one you drag takes that side.
   - **Right against a border of the grid, around the middle of that side**, takes the full width (top or bottom) or the full height (left or right). A little further in, or towards a corner, you are back on the edge of the tile there.
 
-  Release on the gap between two tiles to insert it between them: both give it some room. Dragging a tile never makes a popup of it: to open one above the grid, use the arrow in its title. A popup moves freely over the tiles and stays where you release it. **Dock to the workspace**, in the same menu, puts it back in its place; to choose another one, hold **Shift** while you drag the popup, and release it on the highlighted area. From the keyboard, press **Shift+M** on the title of a tile, choose another tile with the arrow keys and its middle or one of its edges with **Tab**, then press **Enter**.
+  Release on the gap between two tiles to insert it between them: both give it some room. Dragging a tile never makes a popup of it: to open one above the grid, use the arrow in its title. A popup moves freely over the tiles and stays where you release it. **Dock to the workspace**, in the same menu, puts it back in its place; to choose another one, hold **Shift** while you drag the popup, and release it on the highlighted area. Anywhere in the middle of a tile, it then becomes a tab of that tile. From the keyboard, press **Shift+M** on the title of a tile, choose another tile with the arrow keys and its middle or one of its edges with **Tab**, then press **Enter**.
 - **Empty spaces**: a tile you move, minimize, open as a popup or remove leaves its place empty, and its neighbours keep their size. Drop a tile or a widget on the space to fill it. To give the room to the neighbours, point at the space (or press and hold it) and click its cross. A minimized tile returns to its space when you show it again. A grid holds up to eight empty spaces; after that, a tile that leaves gives its room to its neighbours.
 - **Add**: open the widget window and drag a widget into an empty space, into the gap between two tiles, near an edge of a tile to split it, against a border of the grid to take the whole side, onto the middle of a tile to stack both as tabs, or onto **Your widget here** to take its place.
 - **Remove**: the cross of the tile. **Undo**, offered for a few seconds, puts it back where it was.

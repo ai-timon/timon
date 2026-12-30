@@ -55,6 +55,7 @@
       "between": "{title}을(를) 두 아일랜드 사이에 삽입했습니다",
       "shown": "{title}, {count}개 중 {position}번째",
       "swap": "{title}와(과) {target}의 자리를 바꿨습니다",
+      "column": "{title}을(를) 사이드 열에 놓았습니다",
       "slot": "{title}을(를) 빈 공간에 놓았습니다"
     },
     "openIn": {
@@ -81,7 +82,11 @@
       "top": "{target} 위에 쌓기",
       "bottom": "{target} 아래에 쌓기",
       "center": "{target}에 탭 추가",
-      "stack": "{target}와(과) 쌓기",
+      "stack": "{target}와(과) 탭으로 쌓기",
+      "column": {
+        "left": "왼쪽 사이드 열",
+        "right": "오른쪽 사이드 열"
+      },
       "swap": "{target}와(과) 자리 바꾸기",
       "slot": "여기에 놓기",
       "root": {
@@ -100,7 +105,7 @@
       "island": "드래그해서 이 아일랜드 이동",
       "popup": "드래그해서 이 팝업 이동. Shift 키를 누른 채 드래그하면 도킹할 수 있습니다.",
       "dockKey": "Shift 키로 도킹",
-      "dockEdge": "가장자리로 옮기면 도킹"
+      "dockEdge": "아일랜드 위나 가장자리로 옮기면 도킹"
     },
     "chat": {
       "title": "채팅",

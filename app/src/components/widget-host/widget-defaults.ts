@@ -1,6 +1,6 @@
 import { MAIN_AGENT_WIDGET_ID } from '@/lib/main-agent-card';
 import { ADD_WIDGET_IDS } from './add-widget';
-import { mergeLayout, inheritedPlacement, inheritedSource, type WidgetConstraints, type WidgetLayout } from './widget-layout';
+import { mergeLayout, moveWidget, inheritedPlacement, inheritedSource, type WidgetConstraints, type WidgetLayout } from './widget-layout';
 
 /**
  * What a view looks like before anyone has touched it.
@@ -114,6 +114,33 @@ export function isChatZone(zone: unknown): boolean {
  */
 function chatStartersFor(view: string, chatZonesMounted: boolean): Record<string, Starter> {
   return chatZonesMounted && view !== CHAT_VIEW ? STARTERS[CHAT_VIEW] ?? {} : {};
+}
+
+/**
+ * Brings back a side column that was emptied: the widgets it starts with that
+ * are nowhere on the view, as they were laid out there. One the person moved
+ * elsewhere stays where they put it. With none left to bring back, "Your widget
+ * here" holds the column, ready to be filled.
+ */
+export function rebuildColumn(
+  layout: WidgetLayout[],
+  view: string,
+  zone: string,
+  chatZonesMounted: boolean,
+  shown: (id: string) => boolean = () => true,
+): WidgetLayout[] {
+  const starters: Record<string, Starter> = { ...chatStartersFor(view, chatZonesMounted), ...STARTERS[view] };
+  const missing = layout
+    .filter((w) => w.removed && starters[w.id]?.rail === zone && shown(w.id))
+    .sort((a, b) => starters[a.id]!.rang - starters[b.id]!.rang);
+  if (missing.length > 0) {
+    const placed = missing.reduce((l, w) => moveWidget(l, w.id, zone, null), layout);
+    const back = new Set(missing.map((w) => w.id));
+    return placed.map((w) => (back.has(w.id) ? { ...w, ...starters[w.id], rang: w.rang, hauteur: Math.max(w.hauteur, starters[w.id]!.hauteur) } : w));
+  }
+  const holders = layout.filter((w) => ADD_WIDGET_IDS.includes(w.id));
+  const holder = holders.find((w) => w.removed) ?? holders[0];
+  return holder ? moveWidget(layout, holder.id, zone, null) : layout;
 }
 
 /**

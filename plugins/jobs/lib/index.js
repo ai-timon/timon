@@ -3445,15 +3445,6 @@ import { randomUUID } from "node:crypto";
 // src/workstreams/linked.ts
 var LIMIT = 100;
 var silent = (title, state = "unknown", lastMovementAt = null) => ({ title, state, running: { tasks: 0, missions: 0 }, runningWork: [], waitingFor: [], blockers: [], lastMovementAt });
-var OPENING_LENGTH = 200;
-function openingOf(brief) {
-  const lines = (brief ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
-  const plain = (line) => line.replace(/^(?:#+|>|[-*+]|\d+[.)])\s+/, "").replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").trim();
-  const text2 = plain(lines.find((line) => !line.startsWith("#") && plain(line)) ?? lines[0] ?? "");
-  if (text2.length <= OPENING_LENGTH) return text2 || null;
-  const cut = text2.slice(0, OPENING_LENGTH);
-  return `${cut.slice(0, cut.lastIndexOf(" ") + 1 || void 0).trimEnd()}…`;
-}
 async function everyItem(first, read) {
   const items = [...first.items];
   for (let after = first.next; after; ) {
@@ -3543,17 +3534,16 @@ async function readLinkedWork(ctx) {
     const running = own2.filter((part) => part.kind === "task" ? part.status === "IN_PROGRESS" : part.working && !part.taskId);
     const tasks = running.filter((part) => part.kind === "task").length;
     const held = new Set(actions.map((action) => action.source));
-    const runningWork = await Promise.all(running.map(async (part) => {
+    const runningWork = running.map((part) => {
       const mission = part.kind === "mission" ? part : part.missionId ? work.missions.get(part.missionId) : void 0;
       return {
         source: key(part),
         title: part.title || part.agent,
         agent: part.agent,
         missionId: mission?.id ?? null,
-        detail: part.kind === "task" ? openingOf((await ctx.kanban.get(part.id))?.description) : null,
         live: !!mission?.working && !held.has(key(part)) && !held.has(key(mission))
       };
-    }));
+    });
     const movements = [...own2.map(movedAt), ...waitingFor.map((item) => item.at)];
     return {
       title,

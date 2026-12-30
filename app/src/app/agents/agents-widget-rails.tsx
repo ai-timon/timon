@@ -83,6 +83,7 @@ export function AgentsWidgetRails() {
     tabId: null,
     columns: rails.map(({ id, side, label }) => ({
       zone: id, side, label, room: !narrow && !away.has(id) && (editing || widgetsOf(id).length > 0) ? railRoom() : 0,
+      empty: !away.has(id) && widgetsOf(id).length === 0,
     })),
     width: () => size?.width
       ?? window.innerWidth - (Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--timon-nav-w')) || 0),
