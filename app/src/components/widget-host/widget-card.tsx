@@ -119,7 +119,7 @@ function headerOf(frame: HTMLElement): HTMLElement | null {
  * first in the page, of no height.
  */
 function isOnShownHeader(frame: HTMLElement, target: Element, clientY: number, hinted: boolean): boolean {
-  const parts = [...frame.querySelectorAll(`${HEADERS}, :scope > .widget-tabbar${hinted ? ', :scope > [data-widget-hint]' : ''}`)];
+  const parts = Array.from(frame.querySelectorAll(`${HEADERS}, :scope > .widget-tabbar${hinted ? ', :scope > [data-widget-hint]' : ''}`));
   return parts.some((part) => part.contains(target) || clientY <= part.getBoundingClientRect().bottom);
 }
 

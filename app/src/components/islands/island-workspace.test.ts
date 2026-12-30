@@ -1268,7 +1268,9 @@ function takesPointer(el: Element): boolean {
 
 test('from the top edge the pointer reaches a button of the revealed header, which stays out, menu open included', async (t) => {
   const w = await twoTiles(t);
-  await w.set(w.tree.setLeafHeaderHidden(w.now(), w.a, true).tree);
+  await w.act(() => { w.chassis(w.a).querySelector('[data-island-tab-handle]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+  await w.act(() => { document.querySelector<HTMLElement>('[data-island-menu="hide-header"]')!.click(); });
+  await w.set(w.now());
   const header = document.querySelector<HTMLElement>(`[data-island-header="${w.a}"]`)!;
   const bar = header.querySelector<HTMLElement>('[data-island-header-bar]')!;
   const button = header.querySelector<HTMLElement>('[data-island-minimize]')!;
