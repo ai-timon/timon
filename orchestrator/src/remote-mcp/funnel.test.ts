@@ -145,6 +145,19 @@ test('port 443 is opened only when Timon is all it carries', async () => {
   assert.deepEqual(readPort(existing(), HOST, [APP, DAEMON]), { ok: true, target: ROOT });
 });
 
+test('Timon listening on port 80 is recognised behind 443', async () => {
+  for (const ports of [{ appPort: 80 }, { daemonPort: 80 }]) {
+    for (const target of ['http://127.0.0.1:80', 'http://127.0.0.1']) {
+      const fake = fakeTailscale(existing({ '/': { Proxy: target } }), ports);
+      assert.deepEqual(await openPublicMcp(fake.deps), { ok: true, url: `https://${HOST}/mcp` }, target);
+      assert.deepEqual(fake.calls, [['funnel', '--bg', '--https=443', target]]);
+    }
+  }
+  const refused = { ok: false, reason: 'port_not_ours' };
+  assert.deepEqual(readPort(existing({ '/': { Proxy: 'https://127.0.0.1:443' } }), HOST, [80, 443]), refused);
+  assert.deepEqual(readPort(existing({ '/': { Proxy: 'http://127.0.0.1:80' } }), HOST, [443, DAEMON]), refused);
+});
+
 test('nothing on 443: the command that publishes the interface on the tailnet is handed over, Funnel excluded', async () => {
   const result = await openPublicMcp(fakeTailscale({}).deps);
   assert.equal(result.ok ? null : result.command, `sudo tailscale serve --bg --https=443 http://127.0.0.1:${APP}`);
