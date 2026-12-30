@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { compare, cyclesOf, measure, moduleTiers, record, references, TREES } from './module-boundaries.mjs';
+import { compare, cyclesOf, daemonImports, measure, moduleTiers, record, references, TREES } from './module-boundaries.mjs';
 
 const lines = (list) => list.map((l) => `\n  ${l}`).join('');
 
@@ -23,6 +23,39 @@ for (const name of Object.keys(TREES)) {
     assert.deepEqual(gained, [], `well done: take these out of scripts/module-boundaries.json so that they cannot come back:${lines(gained)}`);
   });
 }
+
+test('no package under plugins/ imports from the daemon, not even a type', () => {
+  const found = daemonImports();
+  assert.deepEqual(found, [], `take the type from packages/sdk/system/, and add there what is missing:${lines(found)}`);
+});
+
+test('every way for a package to reach the daemon is seen, its own files and its build are not', () => {
+  const root = mkdtempSync(join(tmpdir(), 'timon-plugin-imports-'));
+  const put = (file, text) => {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+  };
+  try {
+    put('plugins/a/src/index.ts', [
+      "import type { TaskRow } from '../../../orchestrator/src/db.js';",
+      "import type { SystemApi } from '../../../packages/sdk/system/index.js';",
+      "import { local } from './local.js';",
+      "// import type { X } from '../../../orchestrator/src/x.js';",
+    ].join('\n'));
+    put('plugins/a/src/client/view.tsx', "type Row = import('../../../../orchestrator/src/agent.js').AgentConfig;");
+    put('plugins/a/src/again.ts', "export type { A } from '../../../orchestrator/src/again.js';\nimport * as z from '../../../orchestrator/node_modules/zod/mini/index.js';");
+    put('plugins/a/tsconfig.json', '{ "extends": "../../orchestrator/tsconfig.json", "compilerOptions": { "paths": { "daemon/*": ["../../orchestrator/src/*"] } } }');
+    put('plugins/a/lib/index.js', "import '../../../orchestrator/src/db.js';");
+    assert.deepEqual(daemonImports(root), [
+      'plugins/a/src/again.ts -> orchestrator/src/again.js',
+      'plugins/a/src/client/view.tsx -> orchestrator/src/agent.js',
+      'plugins/a/src/index.ts -> orchestrator/src/db.js',
+      'plugins/a/tsconfig.json -> orchestrator/src/*',
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('the record holds each entry once', () => {
   for (const [name, { imports, cycles }] of Object.entries(record())) {

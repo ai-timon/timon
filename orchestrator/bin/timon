@@ -41,7 +41,7 @@ import { cmdDevice } from './cli-device.mjs';
 import { cmdUpgrade } from './cli-upgrade.mjs';
 import { secretExecLaunch } from './cli-secret-exec.mjs';
 import { CATALOG_SUBCOMMANDS, cmdPluginCatalog } from './cli-marketplace.mjs';
-import { cmdAgentExport, cmdAgentExportSkill, cmdAgentImport, cmdTeam } from './cli-agent-transfer.mjs';
+import { askLine as askTransfer, cmdAgentExport, cmdAgentExportSkill, cmdAgentImport, cmdTeam } from './cli-agent-transfer.mjs';
 import { backendProfilesReport, cmdBackend, formatBackendProfiles } from './cli-backend.mjs';
 import { PROMPT_CANCELLED, readHiddenLine } from './cli-prompt.mjs';
 import { dropEndOfOptions, helpRequested, subcommandOf, usageFor } from './cli-help.mjs';
@@ -2335,11 +2335,8 @@ function agentTransferIo() {
     writeFile: (path, bytes, opts) => fs.writeFileSync(path, bytes, opts),
     isTTY: () => process.stdin.isTTY === true,
     inMission: () => Boolean(process.env.TIMON_MISSION_ID),
-    ask: async (question) => {
-      const readline = await import('node:readline/promises');
-      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-      try { return await rl.question(question); } finally { rl.close(); }
-    },
+    // On stderr: stdout may be a JSON document.
+    ask: (question) => askTransfer(question, { input: process.stdin, output: process.stderr }),
     out: (text) => process.stdout.write(text),
     err: (text) => process.stderr.write(text),
     exit: (code) => process.exit(code),

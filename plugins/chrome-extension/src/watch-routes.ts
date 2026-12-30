@@ -15,7 +15,7 @@
  */
 import type { Request, Response, Router } from 'express';
 import type { z as Zod } from 'zod';
-import type { WatchRow } from '../../../orchestrator/src/chrome-extension/watch-store.js';
+import type { WatchRow } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const { z } = timon.kit;

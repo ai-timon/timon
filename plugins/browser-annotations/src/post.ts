@@ -7,11 +7,9 @@
  * `annotation` attachment (`PromptPresentation.attachments`), drawn as a card: the block never
  * reaches the `user` event, so a reload cannot show it either.
  */
-import type { BusEvent } from '../../../orchestrator/src/bus.js';
-import type { ImageAttachment } from '../../../orchestrator/src/backends/types.js';
-import type { AnnotationAttachment, PromptPresentation } from '../../../orchestrator/src/prompt-presentation.js';
-import type { AgentAnnotationView } from '../../../orchestrator/src/browser-annotation-format.js';
-import type { BrowserAnnotationMetadata } from '../../../orchestrator/src/browser-annotations.js';
+import type {
+  AgentAnnotationView, AnnotationAttachment, BrowserAnnotationMetadata, BusEvent, ImageAttachment, PromptPresentation,
+} from '../../../packages/sdk/system/index.js';
 import type { Timon } from './timon.js';
 
 /** Thumbnails a posted turn carries as images: past it, the agent reads that a capture exists. */

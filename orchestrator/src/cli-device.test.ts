@@ -198,6 +198,20 @@ test('list, rename, then revoke: the device is refused on its next request', asy
   assert.equal(after.status, 401);
 });
 
+test('a daemon on the default port of its scheme is recognised, spelled out or not', () => {
+  const at = (target: string, daemonPort: number) => pairingAddress({
+    security: { daemon: { port: daemonPort } },
+    tailscale: { serve: [{ host: 'srv.ts.net:8443', target }] },
+  });
+  assert.equal(at('http://127.0.0.1:80', 80), 'https://srv.ts.net:8443');
+  assert.equal(at('http://127.0.0.1', 80), 'https://srv.ts.net:8443');
+  assert.equal(at('https://127.0.0.1:443', 443), 'https://srv.ts.net:8443');
+  assert.equal(at('https://127.0.0.1', 443), 'https://srv.ts.net:8443');
+  // The default port of the other scheme is another service.
+  assert.equal(at('http://127.0.0.1', 443), null);
+  assert.equal(at('https://127.0.0.1', 80), null);
+});
+
 test('the address is the handler that forwards to THIS daemon, never the web interface', () => {
   const report = {
     security: { daemon: { port: 3000 } },

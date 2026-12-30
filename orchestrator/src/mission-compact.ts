@@ -32,6 +32,7 @@ import {
   type NativeCompact, type NativeCompactContext, type NativeCompactResult,
 } from './backends/index.js';
 import type { RunNativeCompactOpts } from './backends/types.js';
+import { MAX_CONVERSATION_MS } from './backends/provider-binary.js';
 import { existingMissionScratchPath } from './backends/provider-scratch.js';
 import { backendOwnerPlugin } from './backends/registry.js';
 import { bus, type BusEvent } from './bus.js';
@@ -357,6 +358,13 @@ registerCompactionHook({
   abort: abortProgrammaticCompaction,
 });
 
+/**
+ * How long a hook has, once the deadline aborted it, to stop its program and say what became of the
+ * session: a compaction saved at the last moment is a success. Longer than the stop itself, whose
+ * forced kill comes after 3 s.
+ */
+const TIMEOUT_VERDICT_MS = 6_000;
+
 /** Programmatic native compaction (e.g. Codex App Server `thread/compact/start`):
  *  no turn runs on the mission stream, so the hook's promise settles the operation. */
 async function runNativeProgrammatic(
@@ -383,8 +391,13 @@ async function runNativeProgrammatic(
     const timed = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
         const err = new Error(`no compaction after ${Math.round(limit / 1000)} s`);
+        // The name `AbortSignal.timeout` uses: how a hook tells the deadline from a killed mission.
+        err.name = 'TimeoutError';
         controller.abort(err);
-        reject(err);
+        timer = setTimeout(
+          () => reject(new Error(`${err.message}, and it is not known whether one was saved`)),
+          Math.min(TIMEOUT_VERDICT_MS, limit),
+        );
       }, limit);
     });
     const result = await Promise.race([
@@ -501,6 +514,7 @@ export function defaultCompactDeps(): CompactDeps {
       const row = dbApi.insertEvent(missionId, 'compact', payload);
       bus.publish({ kind: 'event', missionId, type: 'compact', timestamp: row.timestamp, payload });
     },
-    timeoutMs: () => settingNum('TIMON_SUMMARY_TIMEOUT_MS'),
+    // Bounded like the conversation it is handed to, so that the limit reported is the one applied.
+    timeoutMs: () => Math.min(settingNum('TIMON_SUMMARY_TIMEOUT_MS'), MAX_CONVERSATION_MS),
   };
 }

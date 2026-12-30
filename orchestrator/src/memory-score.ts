@@ -29,6 +29,7 @@ import { GLOBAL_MEMORY_DIR } from './paths.js';
 import { settingBool, settingNum, settingStr } from './settings.js';
 import { oneShotTarget } from './backends/index.js';
 import { isObjectivesPlaceholder } from './global-digest.js';
+import { localDay } from './log-file.js';
 
 const TICK_MS = 30 * 60_000;
 
@@ -174,7 +175,7 @@ export function startProjectScorer(): () => void {
   let lastRunDay = '';
   const tick = () => {
     const now = new Date();
-    const day = now.toISOString().slice(0, 10);
+    const day = localDay(now); // same clock as the window below
     const h = now.getHours();
     if (day === lastRunDay) return;
     if (h < settingNum('TIMON_SCORE_HOUR') || h >= settingNum('TIMON_SCORE_HOUR') + settingNum('TIMON_SCORE_WINDOW_H')) return;

@@ -31,6 +31,7 @@ import {
   type SetStateAction,
 } from 'react';
 import {
+  ArrowDownToLine,
   ArrowUp,
   AudioLines,
   Loader2,
@@ -86,11 +87,13 @@ import { declareSlot, register, slotKind } from '@/lib/plugin-host/slots';
 import { contextLimitFor, nextStandardLimit } from './chat-format';
 import { AccountUsageStatus } from '@/components/account-usage-status';
 import { useProviderAccess } from '@/hooks/use-me';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { asFieldText, asInsertMarkup, spliceText } from '@/lib/text-splice';
 import { useAfterConversation } from '@/lib/load-priority';
 import { agentGitId, useGit } from '@/lib/git-store';
 import { projectSlugOf } from '@/lib/project-slug';
 import { GitBranchPicker } from './git-branch-picker';
-import { COMPOSER_MAX_HEIGHT, COMPOSER_MAX_HEIGHT_CSS, fitTextarea, observeTextareaWidth } from '@/lib/textarea-autosize';
+import { COMPOSER_MAX_HEIGHT, COMPOSER_MAX_HEIGHT_CSS, fitTextarea, observeTextareaWidth, revealCaret } from '@/lib/textarea-autosize';
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
 import { textWithQuotes, useDraftText, type ComposerDraftSetter, type ComposerDraftStore, type ComposerQuote } from '@/lib/composer-draft';
 import { setPhonePanel, usePhoneCorner } from '@/lib/phone-bar';
@@ -341,6 +344,16 @@ function QuoteSelectionAction() {
   return <QuoteSelection key={c.currentMissionId} threadRef={c.threadRef} composerRef={c.taRef} onQuote={onQuote} />;
 }
 
+/**
+ * The buttons of a pending file's chip: shown under a mouse, after a tap on
+ * the chip on a touch screen, and while the keyboard is on one of them, which
+ * then shows its ring. Hidden, they take no click, so a first tap on the chip
+ * only shows them. On touch, hover cannot be what shows them: Chrome applies
+ * the hover of a tap before it picks the element the tap clicks, so the
+ * buttons would take that first tap.
+ */
+const CHIP_ACTION = 'pointer-events-none absolute top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-muted-foreground opacity-0 outline-none transition-opacity hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:fine)]:group-hover:pointer-events-auto [@media_(pointer:fine)]:group-hover:opacity-100 group-data-[actions=shown]:pointer-events-auto group-data-[actions=shown]:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100';
+
 /** The chat input. Without a context (outside the chat) it paints nothing. */
 function ChatComposer() {
   const c = useContext(ChatComposerContext);
@@ -348,6 +361,8 @@ function ChatComposer() {
   /** Drop overlay. Declared before the early return: a hook cannot sit
    *  behind a conditional. */
   const [dragging, setDragging] = useState(false);
+  /** The pending file whose chip was tapped: its buttons show (`CHIP_ACTION`). */
+  const [chipShown, setChipShown] = useState<string | null>(null);
   const catalog = useBackendCatalog();
   const promptHistory = usePromptHistory(c?.agent.name || null);
   const taRef = c?.taRef;
@@ -407,6 +422,51 @@ function ChatComposer() {
   const removeQuote = (id: string) => {
     setQuotes((draft) => draft.filter((quote) => quote.id !== id));
     taRef?.current?.focus({ preventScroll: true });
+  };
+  /**
+   * A Pasted chip put back into the field, where the text can be read and
+   * edited: at the selection, as the paste would have gone, then the chip
+   * goes. The browser's own editing command keeps the insertion on the
+   * field's undo stack, so one Ctrl+Z / Cmd+Z takes it out again (the chip
+   * does not come back); its `input` event reaches `onChange`, which stores
+   * the draft as for typing.
+   *
+   * `insertHTML` of the escaped text rather than `insertText`: Chrome's
+   * `insertText` costs about the square of the line count (2,000 lines 2 s,
+   * 5,400 lines 15 s of frozen page), while `insertHTML` takes the paste's
+   * path, linear (500,000 characters in about 50 ms) and undone the same way.
+   */
+  const insertPasted = (file: PendingFile) => {
+    const el = taRef?.current;
+    if (!el || !file.text) return;
+    el.focus({ preventScroll: true });
+    const text = asFieldText(file.text);
+    const expected = spliceText(el.value, el.selectionStart, el.selectionEnd, text);
+    // The field must then hold exactly the expected text: an engine that
+    // reads the markup its own way is corrected below.
+    const inserted = typeof document.execCommand === 'function'
+      && document.execCommand('insertHTML', false, asInsertMarkup(text))
+      && el.value === expected.value;
+    if (inserted) {
+      // Chrome leaves the caret before a final line break when the text goes
+      // in at the end of the field: the next key would land on the line above.
+      el.setSelectionRange(expected.caret, expected.caret);
+    } else {
+      // No editing command (an engine without it, a test DOM), or a result
+      // other than the text: the value is set by hand, out of the browser's
+      // undo stack.
+      promptHistory.reset();
+      setInput(expected.value);
+    }
+    setCaret(expected.caret);
+    setPendingFiles((s) => s.filter((x) => x.id !== file.id));
+    // Once the field has its new text and height: the caret, then the view on it.
+    requestAnimationFrame(() => {
+      const field = taRef?.current;
+      if (!field) return;
+      field.setSelectionRange(expected.caret, expected.caret);
+      revealCaret(field);
+    });
   };
   const workingPlaceholder = thinking && !resting
     ? i18n(appearance.enterWhileWorking === 'steer' ? 'chatPage.workingHintSteer' : 'chatPage.workingHintQueue', {
@@ -562,7 +622,9 @@ function ChatComposer() {
           return (
             <div
               key={f.id}
-              className="group relative flex max-w-[220px] items-center gap-2 rounded-md border border-border bg-muted/30 py-1.5 pl-2 pr-7"
+              data-actions={chipShown === f.id ? 'shown' : undefined}
+              onClick={() => setChipShown(f.id)}
+              className={cn('group relative flex max-w-[220px] items-center gap-2 rounded-md border border-border bg-muted/30 py-1.5 pl-2', pasted ? 'pr-12' : 'pr-7')}
               title={pasted ? `${f.size} characters` : `${f.mediaType} · ${fmtAttachmentSize(f.size)}`}
             >
               {pasted
@@ -576,10 +638,29 @@ function ChatComposer() {
                     : fmtAttachmentSize(f.size)}
                 </div>
               </div>
+              {pasted && (
+                <TooltipProvider delayDuration={300}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() => insertPasted(f)}
+                        // An empty title hides the chip's own here: two tooltips at once otherwise.
+                        title=""
+                        className={cn(CHIP_ACTION, 'right-6')}
+                        aria-label={i18n('chatPage.insertPasted')}
+                      >
+                        <ArrowDownToLine className="size-3" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">{i18n('chatPage.insertPasted')}</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
               <button
                 type="button"
                 onClick={() => setPendingFiles((s) => s.filter((x) => x.id !== f.id))}
-                className="absolute right-1 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"
+                className={cn(CHIP_ACTION, 'right-1')}
                 aria-label={i18n('chatPage.removeAttachment')}
               >
                 <X className="size-3" />

@@ -37,3 +37,38 @@ for (const platform of ['darwin', 'linux', 'win32'] as const) {
     assert.deepEqual(state, { available: true, detail: 'port available' });
   });
 }
+
+for (const local of ['[::1]', '[::]']) {
+  test(`occupied port reports the PID of a Windows listener on ${local}`, async () => {
+    const server = createServer();
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const port = address.port;
+    const host: Pick<Host, 'platform' | 'execAsync'> = {
+      platform: 'win32',
+      execAsync: async (command, args) => {
+        if (command === 'tasklist') return { code: 0, stderr: '', stdout: '"node.exe","1234","Console","1","50 K"' };
+        assert.equal(command, 'netstat');
+        // Windows reads `-p tcp` as IPv4 only: the listener below would be missing.
+        assert.deepEqual(args, ['-ano']);
+        return {
+          code: 0,
+          stderr: '',
+          stdout: [
+            '  Proto  Local Address          Foreign Address        State           PID',
+            `  TCP    ${local}:${port}       [::]:0                 LISTENING       1234`,
+            `  TCP    ${local}:1${port}      [::]:0                 LISTENING       5555`,
+            `  TCP    ${local}:${port}       [::1]:50000            ESTABLISHED     6666`,
+            `  UDP    ${local}:${port}       *:*                                    7777`,
+          ].join('\r\n'),
+        };
+      },
+    };
+    try {
+      const state = await inspectListenPort(host, '127.0.0.1', port);
+      assert.equal(state.available, false);
+      assert.match(state.detail, /listener PID\(s\) 1234 \[node\.exe\] \(/);
+    } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+  });
+}

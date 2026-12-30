@@ -17,10 +17,10 @@
  * Any backend the user can name is allowed, whatever its billing (decision of
  * 14/10/2026: an explicit choice is theirs; the "no token-billed API" rule of
  * AGENTS.md aims at Timon's own optimisations). The only technical limit: a
- * one-shot reads a local process's stdout, so a backend served remotely or
- * through a session driver cannot run one. The list the UI reads says so per
- * backend (`eligible: false` + reason), and comes from the catalogue, never
- * from a hard-coded list.
+ * one-shot runs a local process, read as lines or through its session driver
+ * (`runSessionOneShot`), so a backend served remotely cannot run one. The list
+ * the UI reads says so per backend (`eligible: false` + reason), and comes from
+ * the catalogue, never from a hard-coded list.
  */
 import { z } from 'zod';
 import { backendCatalog, backendNames, catalogBackend, catalogClaimsModel, getBackend, tryDefaultBackendName } from './backends/index.js';
@@ -62,14 +62,13 @@ export function parseTitleModelChoice(raw: string | null | undefined): TitleMode
   return { kind: 'model', backend: text.slice(0, colon), model: text.slice(colon + 1) };
 }
 
-export type TitleBackendEligibility = { eligible: true } | { eligible: false; reason: 'remote' | 'session' | 'unavailable' };
+export type TitleBackendEligibility = { eligible: true } | { eligible: false; reason: 'remote' | 'unavailable' };
 
-/** Can this backend run a one-shot? Only a local, line-oriented process can. */
+/** Can this backend run a one-shot? Any local process can, lines or session: the same rule as `runsOneShot` (`summary.ts`). */
 export function titleBackendEligibility(backendId: string): TitleBackendEligibility {
   let backend: ReturnType<typeof getBackend>;
   try { backend = getBackend(backendId); } catch { return { eligible: false, reason: 'unavailable' }; }
   if (backend.openRemoteSession) return { eligible: false, reason: 'remote' };
-  if (backend.openSession) return { eligible: false, reason: 'session' };
   return { eligible: true };
 }
 
@@ -97,7 +96,7 @@ export type TitleBackendView = {
   label: string;
   eligible: boolean;
   /** Why the backend cannot title (only when `eligible` is false). */
-  reason?: 'remote' | 'session' | 'unavailable';
+  reason?: 'remote' | 'unavailable';
   /** What `auto` picks on this backend, and whether a tier or the default decided. */
   auto: { model: string; reason: 'tier' | 'default' } | null;
   models: Array<{ slug: string; label: string; tier?: ModelTier }>;
@@ -124,7 +123,6 @@ export function titleChoiceRefusal(choice: TitleModelChoiceInput): { code: 'inel
   const eligibility = titleBackendEligibility(choice.backend);
   if (!eligibility.eligible) {
     const why = eligibility.reason === 'remote' ? 'is served remotely and runs no local process'
-      : eligibility.reason === 'session' ? 'answers through a session driver, not a one-shot process'
       : 'is not an active backend';
     return { code: 'ineligible', reason: `backend ${choice.backend} ${why}` };
   }

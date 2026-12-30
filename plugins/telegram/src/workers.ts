@@ -1,7 +1,6 @@
 /** The app still drains webhooks, pending replies and forwarded notifications. */
 import { existsSync, readdirSync } from 'node:fs';
-import type { Host } from '../../../orchestrator/src/host/index.js';
-import type { NodeRuntime, TimonConfig } from '../../../orchestrator/src/system-api/workers.js';
+import type { Host, NodeRuntime, TimonConfig } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 export const WORKERS = ['mission-watcher'] as const;

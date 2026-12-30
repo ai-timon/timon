@@ -187,7 +187,12 @@ export class RelayClient {
         reject(new DriverError('unavailable', 'The relay did not answer in time'));
       }, timeoutMs);
       this.#waiting.set(id, { resolve, reject, timer });
-      send();
+      // A socket that refuses the frame will never answer it: nothing may keep waiting for it.
+      try { send(); } catch {
+        clearTimeout(timer);
+        this.#waiting.delete(id);
+        reject(new DriverError('unavailable', 'The connection to the relay was cut'));
+      }
     });
   }
 

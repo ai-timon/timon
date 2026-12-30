@@ -11,6 +11,10 @@ export type ScopedMcpServers = {
 export type OAuthClient = {
   client_id: string;
   client_secret?: string;
+  /** How the client authenticates at the token endpoint (RFC 7591 §2). Absent
+   *  on a client registered before it was kept, or by hand: its secret, if it
+   *  has one, goes in the request body. */
+  token_endpoint_auth_method?: string;
 };
 
 export type OAuthMetadata = {
@@ -19,6 +23,7 @@ export type OAuthMetadata = {
   registration_endpoint?: string;
   scopes_supported?: string[];
   code_challenge_methods_supported?: string[];
+  token_endpoint_auth_methods_supported?: string[];
 };
 
 export type OAuthTokens = {

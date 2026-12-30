@@ -7,9 +7,7 @@
  * (`/api/agents/active`): another account's running mission must not show
  * its agent's name.
  */
-import type { AgentSummary } from '../../../orchestrator/src/agent.js';
-import type { DbViewer } from '../../../orchestrator/src/db.js';
-import type { Workspace } from '../../../orchestrator/src/workspaces.js';
+import type { AgentSummary, DbViewer, Workspace } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 export const ACTIVITY_DAYS = 7;

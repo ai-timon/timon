@@ -33,8 +33,7 @@
  * the mode and whether the forge is ready, without the account, folder or remote.
  */
 import type { Request, Response, Router } from 'express';
-import type { GhLoginOutcome } from '../../../orchestrator/src/host/gh.js';
-import type { ProjectIntegration } from '../../../orchestrator/src/project-integration.js';
+import type { GhLoginOutcome, ProjectIntegration } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const { z } = timon.kit;

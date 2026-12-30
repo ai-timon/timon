@@ -16,7 +16,7 @@
  * every issue by path; no message repeats a value or a key the caller chose.
  */
 import type { Request, Response, Router } from 'express';
-import type { KanbanStepTemplate } from '../../../orchestrator/src/kanban-step-templates.js';
+import type { KanbanStepTemplate } from '../../../packages/sdk/system/index.js';
 import { readable, writable } from './kanban-pipeline-routes.js';
 import { timon } from './timon.js';
 

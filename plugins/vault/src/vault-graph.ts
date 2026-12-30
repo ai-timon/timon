@@ -1,7 +1,7 @@
 import { realpathSync, type FSWatcher, readFileSync, readdirSync, statSync, watch } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { timon } from './timon.js';
-import type { ResolvedVault } from '../../../orchestrator/src/vault-root.js';
+import type { ResolvedVault } from '../../../packages/sdk/system/index.js';
 
 // One cache, one watcher per vault root: switching vaults in the view never
 // drops the state of the others.

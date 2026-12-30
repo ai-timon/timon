@@ -13,8 +13,7 @@
  * paths, same codes, same payloads.
  */
 import type { Request, Router } from 'express';
-import type { ProjectTodoRow, ProjectTodoEditableStatus, ProjectTodoStatus } from '../../../orchestrator/src/db.js';
-import type { TodoProgress, TodoUrgency } from '../../../orchestrator/src/project-todo-tags.js';
+import type { ProjectTodoEditableStatus, ProjectTodoRow, ProjectTodoStatus, TodoProgress, TodoUrgency } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const { z } = timon.kit;

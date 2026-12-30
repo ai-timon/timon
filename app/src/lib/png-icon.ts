@@ -45,7 +45,7 @@ function paeth(a: number, b: number, c: number): number {
 function unfilter(data: Buffer, at: number, rows: number, stride: number, bpp: number): { pixels: Uint8Array; next: number } {
   const out = new Uint8Array(rows * stride);
   for (let y = 0; y < rows; y += 1) {
-    if (at >= data.length) throw new Error('truncated PNG data');
+    if (at + 1 + stride > data.length) throw new Error('truncated PNG data');
     const filter = data[at] ?? 0;
     at += 1;
     const row = y * stride;
@@ -100,10 +100,13 @@ export function decodePng(bytes: Uint8Array): RgbaImage {
   let at = 8;
   while (at + 12 <= png.length) {
     const length = png.readUInt32BE(at);
+    // Length, type, data, then a CRC of 4 bytes: a chunk is whole only with all of them.
+    if (at + 12 + length > png.length) throw new Error('truncated PNG chunk');
     const type = png.toString('latin1', at + 4, at + 8);
     const data = png.subarray(at + 8, at + 8 + length);
-    if (data.length !== length) throw new Error('truncated PNG chunk');
     if (type === 'IHDR') {
+      // 13 bytes, and 0 is the only compression and filter method PNG defines.
+      if (data.length !== 13 || data[10] !== 0 || data[11] !== 0) throw new Error('invalid PNG header');
       header = { width: data.readUInt32BE(0), height: data.readUInt32BE(4), depth: data[8] ?? 0, colour: data[9] ?? 0, interlace: data[12] ?? 0 };
     } else if (type === 'PLTE') {
       palette = new Uint8Array(data);

@@ -26,9 +26,7 @@
  * wrong field, an output key or an unknown property never travels back.
  */
 import type { Request, Response, Router } from 'express';
-import type { PipelineUnavailable } from '../../../orchestrator/src/pipeline-step-runner.js';
-import type { PipelineDefinition } from '../../../orchestrator/src/pipeline-definition.js';
-import type { KanbanPipeline } from '../../../orchestrator/src/kanban-pipelines.js';
+import type { KanbanPipeline, StoredPipelineDefinition as PipelineDefinition, PipelineUnavailable } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const { z } = timon.kit;

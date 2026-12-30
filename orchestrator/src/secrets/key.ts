@@ -433,22 +433,76 @@ export function clearPendingKey(): void {
 }
 
 /**
- * Promote the staged key to the real one, atomically.
+ * Promote the staged key to the real one, in the location that holds the key.
  *
+ * Renaming over the file while the live key sits in the OS keyring would leave
+ * two keys, and the next boot would either demote the vault to a plaintext file
+ * (sealed rows: only the file opens them) or undo the rotation (empty vault:
+ * the keyring wins). So a keyring-held key is replaced in the keyring.
+ *
+ * The rows are already sealed under the staged key, so its copy on disk goes
+ * only once the keyring has read it back. Otherwise the file takes over.
+ */
+export function promotePendingKey(opts: MasterKeyOptions = {}): Buffer {
+  const pending = readPendingKey();
+  if (!pending) throw new SecretKeyError('absent', `${PENDING_SECRET_KEY_FILE} does not exist`);
+  if (!markerSaysKeyring()) {
+    promoteToFile();
+    cached = pending;
+    return pending;
+  }
+  const keyring = keyringOf(opts);
+  if (keyring && replaceKeyringKey(keyring, pending)) {
+    cached = pending;
+    dropPromotedFiles();
+    return pending;
+  }
+  promoteToFile();
+  cached = pending;
+  console.error(
+    `[secrets] the OS keyring did not take the rotated master key — master key in ${SECRET_KEY_FILE}`,
+  );
+  // Only after the rename: what the keyring still holds is the retired key, or
+  // a half-written one that would fail the next boot before the file is tried.
+  dropKeyringKey(keyring);
+  return pending;
+}
+
+/** `true` only when the keyring reads back exactly the key it was given. */
+function replaceKeyringKey(keyring: Keyring, key: Buffer): boolean {
+  const encoded = key.toString('base64');
+  try {
+    keyring.set(KEYRING_ACCOUNT, encoded);
+    return keyring.get(KEYRING_ACCOUNT)?.trim() === encoded;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The keyring holds the live key, the files are leftovers. A failed delete must
+ * not report a finished rotation as failed: the next boot drops them.
+ */
+function dropPromotedFiles(): void {
+  try {
+    dropFileKey();
+    clearPendingKey();
+  } catch (e) {
+    console.error(`[secrets] could not remove a master key file after the rotation (${String(e)})`);
+  }
+}
+
+/**
  * `rename` rather than a write: `writeFileSync` truncates first, so dying
  * inside it would leave a half-written key file — a vault that no longer opens
  * AND no intact copy to fall back on. A rename either happened or did not.
  */
-export function promotePendingKey(): Buffer {
-  const pending = readPendingKey();
-  if (!pending) throw new SecretKeyError('absent', `${PENDING_SECRET_KEY_FILE} does not exist`);
+function promoteToFile(): void {
   try {
     renameSync(PENDING_SECRET_KEY_FILE, SECRET_KEY_FILE);
   } catch (e) {
     throw new SecretKeyError('write-failed', `cannot promote ${PENDING_SECRET_KEY_FILE}: ${String(e)}`, e);
   }
-  cached = pending;
-  return pending;
 }
 
 /**

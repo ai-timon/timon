@@ -401,9 +401,18 @@ export function setScriptPins(id: string, pins: readonly ScriptPin[]): void {
 
 /**
  * Journal retention: the last calls of each trigger, not a time window — a
- * busy route and a monthly cron both keep something to look at.
+ * busy route and a monthly cron both keep something to look at. Calls the
+ * filter ignored are not counted here: see `IGNORED_JOURNAL_KEEP`.
  */
 export const JOURNAL_KEEP = 200;
+/**
+ * Ignored calls have a budget of their own: a narrow filter on a busy source
+ * ignores hundreds of events between two runs, and in a shared budget they
+ * would evict every run, along with the `script:` rows the failing streak is
+ * counted on. Kept well under the default page of `listDeliveries`, so a page
+ * full of ignored calls still leaves room for the runs before them.
+ */
+export const IGNORED_JOURNAL_KEEP = 20;
 const EXCERPT_MAX = 2048;
 
 export type DeliveryStatus = 'received' | 'ignored' | 'duplicate' | 'coalesced' | 'error' | 'rejected' | 'test';
@@ -437,16 +446,20 @@ export function recordDelivery(entry: {
       entry.triggerId, Date.now(), entry.status, entry.reason ?? null, entry.deliveryKey ?? null,
       entry.excerpt ?? null, entry.result === undefined ? null : JSON.stringify(entry.result),
     );
+    // Only the budget this row belongs to can overflow: the other is untouched.
+    const ignored = entry.status === 'ignored';
+    const budget = ignored ? `status = 'ignored'` : `status <> 'ignored'`;
     db.prepare(
-      `DELETE FROM trigger_deliveries WHERE trigger_id = ? AND id NOT IN (
-         SELECT id FROM trigger_deliveries WHERE trigger_id = ? ORDER BY id DESC LIMIT ?)`,
-    ).run(entry.triggerId, entry.triggerId, JOURNAL_KEEP);
+      `DELETE FROM trigger_deliveries WHERE trigger_id = ? AND ${budget} AND id NOT IN (
+         SELECT id FROM trigger_deliveries WHERE trigger_id = ? AND ${budget} ORDER BY id DESC LIMIT ?)`,
+    ).run(entry.triggerId, entry.triggerId, ignored ? IGNORED_JOURNAL_KEEP : JOURNAL_KEEP);
   })();
 }
 
+/** Newest first, ignored calls included. The cap is both budgets, so every kept row can be read. */
 export function listDeliveries(triggerId: string, limit = 50): DeliveryRow[] {
   return db.prepare(`SELECT * FROM trigger_deliveries WHERE trigger_id = ? ORDER BY id DESC LIMIT ?`)
-    .all(triggerId, Math.max(1, Math.min(limit, JOURNAL_KEEP))) as DeliveryRow[];
+    .all(triggerId, Math.max(1, Math.min(limit, JOURNAL_KEEP + IGNORED_JOURNAL_KEEP))) as DeliveryRow[];
 }
 
 // ── replay guard ─────────────────────────────────────────────────────────────

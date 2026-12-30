@@ -61,8 +61,11 @@ const exec = execFileHost;
 
 /** Main repo a worktree is attached to, read from the worktree
  *  itself: it is the only reliable source for an orphaned folder of which
- *  no task says any more which project it comes from. */
+ *  no task says any more which project it comes from. Its own `.git` is
+ *  required: git would otherwise climb to a repository the folder merely sits
+ *  in, such as a dotfiles repository in the user's home. */
 async function sourceRepoOf(worktreePath: string): Promise<string | null> {
+  if (!existsSync(join(worktreePath, '.git'))) return null;
   try {
     const r = await exec(
       'git',
@@ -192,10 +195,8 @@ async function collectFromTasks(tasks: TaskRow[], graceMs: number, now: number, 
     let repo = repoOfTask(listed);
     if (!repo) {
       // Neither the agent nor the project says where the repository is: the
-      // worktree itself does, and that is a fact, not a guess. Its own `.git`
-      // is required, since git would otherwise climb to a repository the
-      // folder merely sits in.
-      if (seen.has(listed.worktree_path) || !existsSync(join(listed.worktree_path, '.git'))) continue;
+      // worktree itself does, and that is a fact, not a guess.
+      if (seen.has(listed.worktree_path)) continue;
       repo = await sourceRepoOf(listed.worktree_path);
       if (!repo) continue;
     }
@@ -455,7 +456,7 @@ export async function reconcileStaleWorktrees(): Promise<void> {
 
   const disposed = fromTasks.disposed + detached.disposed + orphans.disposed;
   const kept = fromTasks.kept + detached.kept + orphans.kept;
-  const awaiting = fromTasks.awaiting + detached.awaiting;
+  const awaiting = fromTasks.awaiting + detached.awaiting + orphans.awaiting;
   if (disposed === 0 && kept === 0 && awaiting === 0) return;
 
   // The kept branches are told once per pass, aggregated: it is a piece of
