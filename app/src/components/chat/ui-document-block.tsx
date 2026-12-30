@@ -207,7 +207,30 @@ function replyText(reply: unknown): string {
   try { return JSON.stringify(reply, null, 2) ?? ''; } catch { return ''; }
 }
 
-function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unknown; deliverable?: boolean }) {
+/**
+ * A document that lives outside a conversation (a blank widget's page): the
+ * same iframe, sandbox, bridge and focus rule, without the view a conversation
+ * keeps of it. It takes no answer, sends no message and never goes full
+ * screen. `src` is an app route that relays the daemon's isolation headers
+ * (`proxyUiDocument`); anything else is not painted. `fill` gives the document
+ * the height its card has and lets it scroll, instead of the height it asks for.
+ * A new content is a new `src`: the caller keys the element by it.
+ */
+export function SandboxedDocument({ id, title, src, fill = false }: { id: string; title: string; src: string; fill?: boolean }) {
+  if (!src.startsWith('/api/ui/')) return null;
+  const document: UiDocumentBlock = {
+    id, title, status: 'shown', origin: { kind: 'plugin', id: null }, bridge: 'timon', height: null, expectsReply: false, createdAt: null,
+  };
+  return (
+    <ChatDocumentHostContext.Provider value={null}>
+      <UiDocumentContext.Provider value={{ document, missionId: '', src, bridge: 'timon' }}>
+        <LoadedDocumentFrame fill={fill} />
+      </UiDocumentContext.Provider>
+    </ChatDocumentHostContext.Provider>
+  );
+}
+
+function LoadedDocumentFrame({ initialReply, deliverable, fill = false }: { initialReply?: unknown; deliverable?: boolean; fill?: boolean }) {
   const value = useUiDocument();
   const chat = useContext(ChatDocumentHostContext);
   const resize = useBlockResize();
@@ -531,8 +554,9 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
   const quietButton = 'rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
   return (
-    <div ref={rootRef} className="flex min-w-0 flex-col gap-1.5" data-ui-document-frame="" data-display-mode={mode}>
-      <div className="flex flex-wrap items-center gap-1">
+    <div ref={rootRef} className={fill ? 'relative flex min-h-40 min-w-0 flex-1 flex-col gap-1.5' : 'flex min-w-0 flex-col gap-1.5'} data-ui-document-frame="" data-display-mode={mode}>
+      {/* A card that gives its whole body to the document keeps the way in for the keyboard, over it once focused. */}
+      <div className={fill ? 'absolute left-1 top-1 z-10 rounded-md bg-popover shadow-elev-1 [&:not(:focus-within)]:sr-only' : 'flex flex-wrap items-center gap-1'}>
         <button ref={entryRef} type="button" onClick={enter} disabled={collapsed} className={quietButton}>
           {t('uiDocument.enter')}
         </button>
@@ -560,13 +584,13 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
         </div>
       ) : (
         // Holds the thread's place while the box is in the top layer.
-        <div style={fullscreen ? { height } : undefined}>
+        <div className={fill ? 'flex min-h-0 flex-1 flex-col' : undefined} style={fullscreen ? { height } : undefined}>
           <div
             ref={boxRef}
             data-ui-document-box=""
             className={fullscreen
               ? 'timon-below-window-band timon-window-layer fixed inset-0 z-[70] m-0 flex h-full max-h-none w-full max-w-none flex-col gap-2 bg-background p-3'
-              : 'relative flex w-full min-w-0 flex-col gap-1.5'}
+              : `relative flex w-full min-w-0 flex-col gap-1.5${fill ? ' min-h-0 flex-1' : ''}`}
           >
             {fullscreen && (
               <div className="flex min-w-0 items-center gap-2 rounded-lg bg-card px-3 py-1.5 shadow-elev-1 dark:bg-surface-2">
@@ -582,7 +606,9 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
                 </button>
               </div>
             )}
-            <div className={fullscreen ? 'relative min-h-0 flex-1 overflow-hidden rounded-lg bg-background' : 'relative w-full min-w-0 shrink-0 overflow-hidden rounded-lg bg-background'}>
+            <div className={fullscreen ? 'relative min-h-0 flex-1 overflow-hidden rounded-lg bg-background'
+              : fill ? 'relative min-h-0 w-full min-w-0 flex-1 overflow-hidden'
+                : 'relative w-full min-w-0 shrink-0 overflow-hidden rounded-lg bg-background'}>
               <iframe
                 ref={frameRef}
                 src={src}
@@ -590,8 +616,8 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
                 sandbox={UI_DOCUMENT_SANDBOX}
                 referrerPolicy="no-referrer"
                 onLoad={onLoad}
-                className="block w-full"
-                style={{ height: fullscreen ? '100%' : height, border: 0 }}
+                className={fill ? 'absolute inset-0 block w-full' : 'block w-full'}
+                style={{ height: fullscreen || fill ? '100%' : height, border: 0 }}
               />
               {focus.overlay && !focus.neutralized && (
                 <button

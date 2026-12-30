@@ -1,0 +1,43 @@
+{
+  "new": {
+    "title": "Leeg widget",
+    "description": "Een lege kaart die een agent vult wanneer je erom vraagt.",
+    "body": "Geef deze kaart een naam en vraag een agent om haar te vullen: een rapport, een tabel, een plan. Aan de naam herkent de agent de kaart.",
+    "create": "Widget toevoegen"
+  },
+  "card": {
+    "description": "Een van je lege widgets."
+  },
+  "name": {
+    "label": "Naam",
+    "placeholder": "bijv. Ochtendrapport",
+    "default": "Mijn widget"
+  },
+  "empty": {
+    "body": "Dit widget is leeg. Vraag een van je agents om het te vullen, bijvoorbeeld:",
+    "example": "Vul mijn widget ‘{title}’ met een overzicht van mijn taken voor deze week.",
+    "hint": "De agent schrijft de pagina één keer. Vraag het opnieuw wanneer je haar wilt bijwerken.",
+    "copy": "Dit verzoek kopiëren",
+    "copied": "Gekopieerd"
+  },
+  "edit": {
+    "open": "Dit widget bewerken",
+    "title": "Widgetinstellingen",
+    "save": "Opslaan",
+    "cancel": "Annuleren",
+    "empty": "Leegmaken",
+    "delete": "Definitief verwijderen"
+  },
+  "emptyConfirm": {
+    "title": "‘{title}’ leegmaken?",
+    "body": "De pagina van de agent wordt verwijderd. De kaart blijft staan en elke agent kan haar opnieuw vullen."
+  },
+  "deleteConfirm": {
+    "title": "‘{title}’ verwijderen?",
+    "body": "De kaart en haar pagina worden definitief verwijderd. Wil je haar alleen uit de cockpit halen, gebruik dan het menu van het widget."
+  },
+  "error": {
+    "tooMany": "Je hebt de limiet van 50 lege widgets bereikt. Verwijder er een om een nieuw toe te voegen.",
+    "unreachable": "Timon reageert niet. Probeer het opnieuw."
+  }
+}

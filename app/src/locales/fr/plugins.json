@@ -345,6 +345,10 @@
         "label": "Chat d'agent",
         "description": "Une carte avec la conversation d'un agent."
       },
+      "blank-widget": {
+        "label": "Widget libre",
+        "description": "Une carte vide pour votre cockpit, qu'un agent remplit et met à jour à votre demande."
+      },
       "company": {
         "label": "Company",
         "description": "Organisez vos agents dans un organigramme modifiable."

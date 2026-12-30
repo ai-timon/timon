@@ -622,6 +622,10 @@
         "label": "Agentchat",
         "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
       },
+      "blank-widget": {
+        "label": "Leeg widget",
+        "description": "Een lege kaart voor je cockpit, die een agent vult en bijwerkt wanneer je erom vraagt."
+      },
       "company": {
         "label": "Company",
         "description": "Orden je agents in een bewerkbaar organigram."

@@ -622,6 +622,10 @@
         "label": "Agenten-Chat",
         "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
       },
+      "blank-widget": {
+        "label": "Freies Widget",
+        "description": "Eine leere Karte für Ihr Cockpit, die ein Agent auf Ihren Wunsch füllt und aktualisiert."
+      },
       "company": {
         "label": "Company",
         "description": "Ordne deine Agenten in einem bearbeitbaren Organigramm."

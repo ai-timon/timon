@@ -22,6 +22,12 @@ export type IslandLeaf = {
   active: TabId;
   /** Where this island's glass sits (`lib/glass-scope.ts`); absent = the account's default. */
   glassScope?: GlassScope;
+  /**
+   * Its header stays out of sight until pointed at or reached by the keyboard.
+   * Docked only: a popup always shows its own, the way to move and close it,
+   * and finds this choice again once docked.
+   */
+  headerHidden?: true;
   /** An empty place only: the island that left it, and comes back to it (`island-slot.ts`). */
   heldFor?: SlotHolder;
   /**
@@ -295,7 +301,7 @@ function readNode(raw: unknown, depth: number): IslandNode | null {
     const active = typeof raw.active === 'string' ? raw.active : '';
     const glassScope = readGlassScope(raw.glassScope);
     const heldFor = readHolder(raw.heldFor);
-    return { id: readId(raw.id), kind: 'leaf', tabs, active, ...(glassScope ? { glassScope } : {}), ...(heldFor ? { heldFor } : {}) };
+    return { id: readId(raw.id), kind: 'leaf', tabs, active, ...(glassScope ? { glassScope } : {}), ...(raw.headerHidden === true ? { headerHidden: true } : {}), ...(heldFor ? { heldFor } : {}) };
   }
   if (raw.kind === 'split') {
     if (raw.dir !== 'row' && raw.dir !== 'column') return null;
@@ -996,6 +1002,21 @@ export function setLeafGlassScope(tree: IslandTree, leafId: IslandId, scope: Gla
       if (x.id !== leafId) return x;
       const { glassScope: _previous, ...rest } = x;
       return scope ? { ...rest, glassScope: scope } : rest;
+    }),
+    refused: null,
+  };
+}
+
+/** Hides an island's header until it is pointed at, or shows it again (the field goes away). */
+export function setLeafHeaderHidden(tree: IslandTree, leafId: IslandId, hidden: boolean): IslandResult {
+  const leaf = findLeaf(tree, leafId);
+  if (!leaf) return refuse(tree, 'unknownTarget');
+  if ((leaf.headerHidden === true) === hidden) return unchanged(tree);
+  return {
+    tree: mapAllLeaves(tree, (x) => {
+      if (x.id !== leafId) return x;
+      const { headerHidden: _previous, ...rest } = x;
+      return hidden ? { ...rest, headerHidden: true } : rest;
     }),
     refused: null,
   };

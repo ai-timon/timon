@@ -29,7 +29,7 @@
     "closeTab": "{title} 닫기",
     "detach": "창에서 열기",
     "resize": "크기 조정",
-    "resizeLine": "드래그하여 선 전체 이동",
+    "resizeLine": "원하는 방향으로 드래그하여 두 선을 함께 이동",
     "unavailable": "콘텐츠를 사용할 수 없음 — {plugin}",
     "refused": {
       "maxIslands": "아일랜드는 최대 8개",
@@ -152,6 +152,10 @@
       "minimize": "최소화",
       "restore": "{title} 다시 표시",
       "minimized": "최소화된 팝업"
+    },
+    "header": {
+      "hide": "헤더 숨기기",
+      "show": "헤더 항상 표시"
     },
     "glass": {
       "menu": "유리",

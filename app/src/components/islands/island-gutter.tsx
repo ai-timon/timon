@@ -3,7 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement } from 'react';
 import { t } from '@/lib/i18n';
 import {
-  atBoundary, grabBoundary, grabLine, lineRect, type BoundaryHandle, type GridStage, type IslandBoundary, type LineCrossing, type LineGrab,
+  atBoundary, grabBoundary, grabLine, lineRect, together, type BoundaryHandle, type GridStage, type IslandBoundary, type LineCrossing, type LineGrab,
 } from '@/lib/island-grid';
 import { ignoresMagnet } from '@/lib/island-snap';
 import { equalizeAt, type IslandResult, type IslandSplit, type IslandTree } from '@/lib/island-tree';
@@ -18,6 +18,8 @@ const KEY_STEP = 0.02;
 const KEY_STEP_LARGE = 0.1;
 /** Under it a press is not a drag yet: the magnet would move the edge on a mere click. */
 const DRAG_START_PX = 3;
+/** Both lines of a crossing. */
+const BOTH: readonly Dir[] = ['row', 'column'];
 /** Held, the other side of a page of three columns moves in mirror. */
 const mirrors = (e: { ctrlKey: boolean; metaKey: boolean }): boolean => e.ctrlKey || e.metaKey;
 /** How far around a crossing the pointer takes it: the gap alone is too small to aim at. */
@@ -30,58 +32,58 @@ const ARROWS: Record<string, { dir: Dir; sign: 1 | -1 } | undefined> = {
   ArrowDown: { dir: 'column', sign: 1 },
 };
 
+/** One line in hand during a gesture, and where the pointer last left it. */
+type HeldLine = { dir: Dir; line: LineGrab; op: ReturnType<LineGrab['op']> | null };
+
 /**
- * A line followed by the pointer. `dir` is the way its split runs: a `row`
- * boundary moves sideways. `null` leaves it to the first movement, and the
- * gesture keeps to that axis.
+ * The lines followed by the pointer: one for a gap, both for a crossing. `dirs`
+ * is the way their splits run: a `row` boundary moves sideways. Each line
+ * leaves its place on its own first pixels, so a drag straight down does not
+ * hand the other one to the magnet; from there they move together.
  */
-function useLineDrag(dir: Dir | null, grab: (dir: Dir) => LineGrab | null, apply: Apply, onHold?: (held: boolean) => void) {
-  const drag = useRef<{ x: number; y: number; taken: { dir: Dir; line: LineGrab } | null; op: ReturnType<LineGrab['op']> | null } | null>(null);
-  const [moving, setMoving] = useState<Dir | null>(null);
+function useLineDrag(dirs: readonly Dir[], grab: (dir: Dir) => LineGrab | null, apply: Apply, onHold?: (held: boolean) => void) {
+  const drag = useRef<{ x: number; y: number; held: HeldLine[] } | null>(null);
   const [pressed, setPressed] = useState(false);
 
   const end = () => {
     const d = drag.current;
     if (!d) return;
     drag.current = null;
-    setMoving(null);
     setPressed(false);
     onHold?.(false);
     // One write per gesture, at release.
-    if (d.op) apply(d.op, true, true);
+    const ops = d.held.flatMap(({ op }) => op ?? []);
+    if (ops.length > 0) apply(together(ops), true, true);
   };
   return {
-    moving,
     pressed,
     handlers: {
       onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
         if (e.button !== 0) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        drag.current = { x: e.clientX, y: e.clientY, taken: null, op: null };
+        drag.current = { x: e.clientX, y: e.clientY, held: [] };
         setPressed(true);
         onHold?.(true);
       },
       onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
         const d = drag.current;
         if (!d) return;
-        const dx = e.clientX - d.x;
-        const dy = e.clientY - d.y;
-        if (!d.taken) {
-          const axis = dir ?? (Math.abs(dx) > Math.abs(dy) ? 'row' : 'column');
-          if (Math.abs(axis === 'row' ? dx : dy) < DRAG_START_PX) return;
-          const line = grab(axis);
-          if (!line) return;
-          d.taken = { dir: axis, line };
-          setMoving(axis);
+        const moved: Record<Dir, number> = { row: e.clientX - d.x, column: e.clientY - d.y };
+        for (const dir of dirs) {
+          if (Math.abs(moved[dir]) < DRAG_START_PX || d.held.some((held) => held.dir === dir)) continue;
+          const line = grab(dir);
+          if (line) d.held.push({ dir, line, op: null });
         }
-        const px = d.taken.dir === 'row' ? dx : dy;
-        const { line } = d.taken;
+        if (d.held.length === 0) return;
         // A grid already turned by this gesture may have no mirror left: the boundary then moves alone.
-        for (const way of mirrors(e) && line.mirror ? [line.mirror, line] : [line]) {
-          const op = way.op(way.hold(px, ignoresMagnet(e)));
-          if (apply(op, false).refused) continue;
-          d.op = op;
+        for (const mirrored of mirrors(e) && d.held.some(({ line }) => line.mirror) ? [true, false] : [false]) {
+          const ops = d.held.map(({ dir, line }) => {
+            const way = (mirrored && line.mirror) || line;
+            return way.op(way.hold(moved[dir], ignoresMagnet(e)));
+          });
+          if (apply(together(ops), false).refused) continue;
+          d.held.forEach((held, i) => { held.op = ops[i]!; });
           break;
         }
       },
@@ -119,7 +121,7 @@ export function IslandGutter({ handle, tree, stage, apply, others, onHold }: {
   const { boundary, dir, rect } = handle;
   const row = dir === 'row';
   const grab = () => grabBoundary(tree, boundary, stage);
-  const { pressed, handlers } = useLineDrag(dir, grab, apply, (held) => onHold(held ? boundary : null));
+  const { pressed, handlers } = useLineDrag([dir], grab, apply, (held) => onHold(held ? boundary : null));
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const arrow = ARROWS[e.key];
@@ -171,9 +173,10 @@ export function IslandGutter({ handle, tree, stage, apply, others, onHold }: {
 
 /**
  * Where two lines of a grid cross. The gaps around it move one tile's side
- * each; from here a whole line moves, up and down or sideways as the drag
- * starts. Under the pointer both lines show at their full length: that is what
- * is about to move.
+ * each; from here both whole lines follow the pointer, in every direction, and
+ * the four tiles around it with them. An arrow key moves the line of its own
+ * direction. Under the pointer both show at their full length: that is what is
+ * about to move.
  */
 export function IslandCrossing({ crossing, tree, stage, apply, others }: {
   crossing: LineCrossing;
@@ -184,7 +187,7 @@ export function IslandCrossing({ crossing, tree, stage, apply, others }: {
 }): ReactElement {
   const { rect, lines } = crossing;
   const grab = (dir: Dir) => grabLine(tree, lines[dir], stage);
-  const { moving, handlers } = useLineDrag(null, grab, apply);
+  const { pressed, handlers } = useLineDrag(BOTH, grab, apply);
   const spans = { row: lineRect(lines.row), column: lineRect(lines.column) };
   const left = rect.x - CROSSING_REACH_PX;
   const top = rect.y - CROSSING_REACH_PX;
@@ -195,12 +198,10 @@ export function IslandCrossing({ crossing, tree, stage, apply, others }: {
     e.preventDefault();
     step(grab(arrow.dir), arrow.sign * (e.shiftKey ? KEY_STEP_LARGE : KEY_STEP), apply);
   };
-  const shown = (dir: Dir | null) => (moving
-    ? (dir === null || dir === moving ? 'opacity-100' : 'opacity-0')
-    : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100');
+  const shown = pressed ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100';
   return (
     <>
-      {moving && <IslandLevelGuide dir={moving} edge={spans[moving]} others={others} />}
+      {pressed && BOTH.map((dir) => <IslandLevelGuide key={dir} dir={dir} edge={spans[dir]} others={others} />)}
       <div
         role="group"
         data-island-crossing=""
@@ -209,27 +210,24 @@ export function IslandCrossing({ crossing, tree, stage, apply, others }: {
         tabIndex={0}
         {...handlers}
         onKeyDown={onKeyDown}
-        className={cn(
-          'group absolute z-10 touch-none outline-none',
-          moving === 'row' ? 'cursor-col-resize' : moving === 'column' ? 'cursor-row-resize' : 'cursor-move',
-        )}
+        className="group absolute z-10 cursor-move touch-none outline-none"
         style={{ left, top, width: rect.width + 2 * CROSSING_REACH_PX, height: rect.height + 2 * CROSSING_REACH_PX }}
       >
         <span
           aria-hidden
-          className={cn('timon-fade-ends-y pointer-events-none absolute w-0.5 -translate-x-1/2 rounded-full bg-primary/70 transition-opacity', shown('row'))}
+          className={cn('timon-fade-ends-y pointer-events-none absolute w-0.5 -translate-x-1/2 rounded-full bg-primary/70 transition-opacity', shown)}
           style={{ left: spans.row.x + spans.row.width / 2 - left, top: spans.row.y - top, height: spans.row.height }}
         />
         <span
           aria-hidden
-          className={cn('timon-fade-ends-x pointer-events-none absolute h-0.5 -translate-y-1/2 rounded-full bg-primary/70 transition-opacity', shown('column'))}
+          className={cn('timon-fade-ends-x pointer-events-none absolute h-0.5 -translate-y-1/2 rounded-full bg-primary/70 transition-opacity', shown)}
           style={{ left: spans.column.x - left, top: spans.column.y + spans.column.height / 2 - top, width: spans.column.width }}
         />
         <span
           aria-hidden
           className={cn(
             'pointer-events-none absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-sm transition-opacity',
-            shown(null),
+            shown,
           )}
         />
       </div>

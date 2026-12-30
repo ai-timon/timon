@@ -29,7 +29,7 @@
     "closeTab": "{title} sluiten",
     "detach": "In een venster openen",
     "resize": "Grootte wijzigen",
-    "resizeLine": "Sleep om de hele lijn te verplaatsen",
+    "resizeLine": "Sleep in een willekeurige richting om beide lijnen te verplaatsen",
     "unavailable": "Inhoud niet beschikbaar — {plugin}",
     "refused": {
       "maxIslands": "Hooguit 8 eilanden",
@@ -152,6 +152,10 @@
       "minimize": "Minimaliseren",
       "restore": "{title} weer tonen",
       "minimized": "Geminimaliseerde pop-ups"
+    },
+    "header": {
+      "hide": "Koptekst verbergen",
+      "show": "Koptekst altijd tonen"
     },
     "glass": {
       "menu": "Glas",

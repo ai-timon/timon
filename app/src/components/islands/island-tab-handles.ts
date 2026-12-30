@@ -10,9 +10,11 @@ export type TabHandle = { id: TabId; left: number; width: number };
 
 /** The tabs of `islandId`, counted from `originLeft` (a client coordinate). */
 export function tabHandlesOf(frame: HTMLElement | null, islandId: IslandId, originLeft: number): TabHandle[] {
-  const chassis = frame?.querySelector(`[data-island="${islandId}"]`);
-  if (!chassis) return [];
-  return Array.from(chassis.querySelectorAll<HTMLElement>('[data-island-tab-handle]')).map((el) => {
+  // A header that hides is painted over the content, out of its chassis.
+  const handles = frame?.querySelectorAll<HTMLElement>(
+    `:is([data-island="${islandId}"], [data-island-header="${islandId}"]) [data-island-tab-handle]`,
+  );
+  return Array.from(handles ?? []).map((el) => {
     const r = el.getBoundingClientRect();
     return { id: el.dataset.islandTabHandle ?? '', left: r.left - originLeft, width: r.width };
   });

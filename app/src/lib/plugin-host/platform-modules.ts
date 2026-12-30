@@ -31,7 +31,7 @@ const SYSTEM_NAMES = [
   'PipelineEditorProvider', 'PluginBoundary', 'PluginPermissionDialog', 'PluginPermissionNotificationAction', 'PoleDialog',
   'ProductTaskForm', 'ProjectDisc', 'ProjectEditDialog', 'ProjectSignalReporters', 'ProjectSignalSlot', 'PublishDialogContext',
   'PullRequestDialogContext', 'REPOSITORY_KIND', 'RenameAgentDialog', 'RoleBadge', 'RunStatusBadge', 'STATE_VISUALS',
-  'STEP_KIND_BEHAVIOURS', 'STEP_REPOSITORY', 'SegControl', 'SegmentedChoice', 'Sheet', 'SheetContent', 'SheetHeader', 'SheetTitle',
+  'STEP_KIND_BEHAVIOURS', 'STEP_REPOSITORY', 'SandboxedDocument', 'SegControl', 'SegmentedChoice', 'Sheet', 'SheetContent', 'SheetHeader', 'SheetTitle',
   'SlotRegion', 'SlotSingle', 'StackProjectPicker', 'StatusLabel', 'TASK_FORM_SLOT', 'TERMINAL_SHOWN_EVENT', 'TODO_BADGE_SLOT',
   'TODO_FORM_SLOT', 'TODO_LANDING_SLOT', 'TODO_PROGRESSES', 'TODO_SURFACE_LIMIT', 'TODO_URGENCIES', 'Tabs', 'TabsContent', 'TabsList',
   'TabsTrigger', 'TaskFormModal', 'Textarea', 'Tip', 'TodoBadgeSlot', 'TodoDetailSlot', 'TodoFormModal', 'TodoItemProvider', 'TonePill',

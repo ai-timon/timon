@@ -107,6 +107,19 @@ test('a swapped link is refused within one cache window, a write-list change at 
   assert.deepEqual(missionWritableCause(link), { kind: 'write-list', root: safe }, 'the write list is read live');
 });
 
+test('a write-list folder listed through a link is refused by its real path too', { skip: process.platform === 'win32' }, (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'timon-mw-listed-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const real = join(root, 'real');
+  mkdirSync(join(real, 'bin'), { recursive: true });
+  const listed = join(root, 'listed');
+  symlinkSync(real, listed);
+  for (const path of [join(listed, 'bin'), join(real, 'bin')]) {
+    assert.deepEqual(missionWritableCause(path, { extraRoots: [listed] }), { kind: 'write-list', root: listed }, path);
+  }
+  assert.equal(missionWritableCause(join(root, 'other'), { extraRoots: [listed] }), null);
+});
+
 // Pure win32 arithmetic, whatever the system running the test.
 test('win32: drive letters, case, another volume, and `~\\` are told apart', () => {
   const win = { platform: 'win32' as const, timonHome: 'C:\\Users\\user\\.timon', extraRoots: ['C:\\Users\\user\\shared-bin'] };

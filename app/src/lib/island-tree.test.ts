@@ -37,6 +37,7 @@ import {
   setRouteParams,
   setFloatPinned,
   setLeafGlassScope,
+  setLeafHeaderHidden,
   shownIslandTree,
   leafOfTab,
   mergeLeaf,
@@ -831,6 +832,19 @@ test('an island\'s glass scope is stored on its leaf and survives a round trip, 
   const floated = ok(floatLeaf(set, leafId, box));
   assert.equal(readIslandTree(JSON.parse(JSON.stringify(floated))).floats![0]!.leaf.glassScope, 'widgets');
   assert.equal(findLeaf(ok(moveLeafToRoot(floated, leafId, 'left')), leafId)?.glassScope, 'widgets');
+});
+
+test('a hidden header is stored on its island, follows it through a popup, and leaves no trace once shown', () => {
+  const { tree, leafId } = withTerminal();
+  const set = ok(setLeafHeaderHidden(tree, leafId, true));
+  assert.equal(setLeafHeaderHidden(set, leafId, true).tree, set, 'unchanged tree, nothing to persist');
+  const read = readIslandTree(JSON.parse(JSON.stringify(set)));
+  assert.deepEqual(allLeaves(read).filter((l) => l.headerHidden).map((l) => l.id), [leafId]);
+  assert.equal(findLeaf(ok(moveLeafToRoot(ok(floatLeaf(read, leafId, box)), leafId, 'left')), leafId)?.headerHidden, true);
+  assert.deepEqual(ok(setLeafHeaderHidden(set, leafId, false)), tree);
+  assert.equal(setLeafHeaderHidden(tree, 'nope', true).refused, 'unknownTarget');
+  const hostile = JSON.parse(JSON.stringify(set).replace('"headerHidden":true', '"headerHidden":"yes"'));
+  assert.equal(allLeaves(readIslandTree(hostile)).some((l) => 'headerHidden' in l), false);
 });
 
 test('back to the default, the field goes away; the same choice twice changes nothing', () => {

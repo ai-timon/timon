@@ -9,7 +9,7 @@ import { useMobile } from '@/hooks/use-mobile';
 import { t } from '@/lib/i18n';
 import { useWidgetHost } from './widget-host';
 import { insertionSide, type WidgetLayout } from './widget-layout';
-import { CONTROL, WidgetContextMenu, WidgetGear, wantsNativeMenu } from './widget-menu';
+import { CONTROL, WidgetContextMenu, WidgetGear, wantsNativeMenu, type WidgetHeaderState } from './widget-menu';
 import { effectiveWidgetStyle, useWidgetStyleDefaults } from './use-widget-style';
 import { WidgetSelfProvider, type WidgetMenuItem, type WidgetSelf } from './widget-self';
 import type { WidgetOrientation } from './widget-dnd';
@@ -108,6 +108,12 @@ function headerOf(frame: HTMLElement): HTMLElement | null {
   return frame.querySelector<HTMLElement>(':scope > .widget-content > section > header, :scope > .widget-content > [data-timon-plugin] > section > header');
 }
 
+/** Whether `clientY` is still on the shown header of a card that hides it: its title bar or tab strip, and the pill under it once hinted. */
+function isOnShownHeader(frame: HTMLElement, clientY: number, hinted: boolean): boolean {
+  const parts = [headerOf(frame), frame.querySelector(':scope > .widget-tabbar'), hinted ? frame.querySelector(':scope > [data-widget-hint]') : null];
+  return parts.some((part) => part !== null && clientY <= part.getBoundingClientRect().bottom);
+}
+
 /**
  * Whether a press at `target` lifts the card: its title bar, a stack's tab
  * strip (between the tabs), the whole of a bare form — never a control. A card
@@ -139,6 +145,10 @@ export function isOnTitleHandle(
  * (`data-drag-ready`). The gear's menu also opens by a right click on the
  * title. Heights are the zone's business (`WidgetZone`): a card only receives
  * its share of the column, `part`.
+ *
+ * A card may hide its header (`headerHidden`): its content then takes the whole
+ * card, and the header comes back over it from the card's top edge, from the
+ * keyboard, and while something is dragged (a tab strip is a place to drop on).
  *
  * On a horizontal zone (the top bar) a card has no frame of its own: no height,
  * no style menu, no docking — a stack of tabs has no room on a 36px line. Only
@@ -209,6 +219,21 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   }, []);
   useEffect(() => disarm, [disarm]);
   useEffect(() => { if (host.dragging) { disarm(); setHintShown(false); } }, [host.dragging, disarm]);
+  // One header for the whole stack: a tab that joined since brings the strip
+  // back, or it would land out of sight.
+  const headerHidden = !bare && members.every((member) => member.headerHidden === true);
+  const [headerPointed, setHeaderPointed] = useState(false);
+  useEffect(() => {
+    if (!headerHidden) { setHeaderPointed(false); return; }
+    if (!headerPointed) return;
+    // A finger never leaves: the next touch away from the header does it.
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || !frame.current || !(e.target instanceof Element)) return;
+      if (!frame.current.contains(e.target) || !isOnShownHeader(frame.current, e.clientY, true)) setHeaderPointed(false);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [headerHidden, headerPointed]);
   // The scrollbar is hidden, so a mouse without a horizontal wheel needs its
   // vertical wheel translated. Non-passive listener (React's onWheel is passive,
   // it cannot preventDefault), and only while the strip can still move that
@@ -262,7 +287,9 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   // Keyboard drag goes through the grip (a real button), shown in the pill.
   const grip = <button type="button" ref={setActivatorNodeRef} aria-label={t('cockpit.board.move', { title: widget.title })} className={cn(CONTROL, 'cursor-grab touch-none active:cursor-grabbing')} {...attributes} {...listeners}>{bare ? <GripVertical className="size-3.5" /> : <GripHorizontal className="size-3.5" />}</button>;
   const extra = menus[entry.id] ?? undefined;
-  const gear = <WidgetGear entry={entry} grouped={grouped} bare={bare} extra={extra} />;
+  const header: WidgetHeaderState = { hidden: headerHidden, present: () => grouped || (frame.current !== null && headerOf(frame.current) !== null) };
+  const headerShown = headerHidden && (headerPointed || menuAt !== null || host.dragging !== null || host.paletteOpen);
+  const gear = <WidgetGear entry={entry} grouped={grouped} bare={bare} header={header} extra={extra} />;
   // A bare form has no title bar to float a pill over: the grip leads, the
   // gear follows it, in a box as tall as the line — once hinted.
   const showTools = hintShown || host.paletteOpen;
@@ -275,11 +302,12 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
       (listeners?.onPointerDown as React.PointerEventHandler<HTMLDivElement> | undefined)?.(e);
     }}
     onPointerMove={(e) => {
+      if (headerPointed && e.pointerType !== 'touch' && e.target instanceof Node && frame.current?.contains(e.target) && !isOnShownHeader(frame.current, e.clientY, hintShown)) setHeaderPointed(false);
       if (e.pointerType !== 'mouse' || host.dragging || hintShown) return;
       if (!onTitle(e, true)) { disarm(); return; }
       if (hintTimer.current === null) hintTimer.current = setTimeout(() => { hintTimer.current = null; setHintShown(true); }, DRAG_HINT_DELAY);
     }}
-    onPointerLeave={() => { disarm(); setHintShown(false); }}
+    onPointerLeave={(e) => { disarm(); setHintShown(false); if (e.pointerType !== 'touch') setHeaderPointed(false); }}
     // The title bar's right click is the gear's menu; a stack's strip brings
     // the tab under the pointer forward first, the menu is about it.
     onContextMenu={(e) => {
@@ -292,6 +320,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
       openMenu(e);
     }}
     data-widget-id={entry.id} data-borderless={style.borderless || undefined} data-transparent={style.transparent || undefined} data-tabbed={tabbed || undefined} data-untitled={untitled || undefined}
+    data-header-hidden={headerHidden || undefined} data-header-shown={headerShown || undefined}
     // A phone stacks cards at their natural height; only the cockpit's centre
     // still stretches its `fill` cards there (cockpit-board.tsx).
     data-height-mode={(mobile ? entry.heightMode === 'fill' : part !== undefined) ? 'fill' : 'fixed'}
@@ -324,6 +353,8 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
         stays reachable from the keyboard: focusing it shows it. */}
     {!bare && <div data-widget-hint className={cn('widget-chrome absolute left-1/2 top-1.5 z-30 flex -translate-x-1/2 items-center gap-0.5 rounded-lg bg-popover/95 p-0.5 shadow-elev-2 ring-1 ring-border transition-opacity duration-150',
       showTools ? 'opacity-100' : 'pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100')}>{grip}{gear}</div>}
+    {/* Over the content, so a frame or a canvas inside it does not swallow the pointer. */}
+    {headerHidden && !headerShown && <div data-widget-header-edge="" aria-hidden onPointerEnter={() => setHeaderPointed(true)} className="absolute inset-x-0 top-0 z-[24] h-3" />}
     {leadingGrip}
     {/* One panel per member, keyed, so a widget that publishes a count
         (`liveCount`) stays mounted behind the front tab and keeps it true;
@@ -352,6 +383,6 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
         </div>
       )}
     </div>}
-    <WidgetContextMenu entry={entry} grouped={grouped} bare={bare} extra={extra} at={menuAt} onClose={() => setMenuAt(null)} />
+    <WidgetContextMenu entry={entry} grouped={grouped} bare={bare} header={header} extra={extra} at={menuAt} onClose={() => setMenuAt(null)} />
   </div>;
 }

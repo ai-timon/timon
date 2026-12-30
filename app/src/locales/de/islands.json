@@ -29,7 +29,7 @@
     "closeTab": "{title} schließen",
     "detach": "In einem Fenster öffnen",
     "resize": "Größe ändern",
-    "resizeLine": "Ziehen, um die ganze Linie zu verschieben",
+    "resizeLine": "In eine beliebige Richtung ziehen, um beide Linien zu verschieben",
     "unavailable": "Inhalt nicht verfügbar — {plugin}",
     "refused": {
       "maxIslands": "Höchstens 8 Inseln",
@@ -152,6 +152,10 @@
       "minimize": "Minimieren",
       "restore": "{title} wieder anzeigen",
       "minimized": "Minimierte Pop-ups"
+    },
+    "header": {
+      "hide": "Kopfzeile ausblenden",
+      "show": "Kopfzeile immer anzeigen"
     },
     "glass": {
       "menu": "Glas",

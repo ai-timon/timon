@@ -2155,6 +2155,7 @@
     "borderless": "枠線なし",
     "transparent": "透明な背景",
     "untitled": "タイトルを隠す",
+    "hideHeader": "ヘッダーを隠す",
     "detach": "タブを切り離す",
     "tabs": "ウィジェット",
     "insert": "ここに挿入",

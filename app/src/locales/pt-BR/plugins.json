@@ -622,6 +622,10 @@
         "label": "Chat do agente",
         "description": "Um cartão, a conversa de um agente. Cada instância escolhe seu agente e os subagentes listados sob o avatar."
       },
+      "blank-widget": {
+        "label": "Widget livre",
+        "description": "Um cartão vazio para o seu cockpit, que um agente preenche e atualiza quando você pede."
+      },
       "company": {
         "label": "Empresa",
         "description": "Organize seus agentes em um organograma editável."
