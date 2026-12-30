@@ -153,6 +153,8 @@ async function mount(t: TestContext, store: { row: unknown }, tiles?: 'tile' | '
     };
     register({ slot: 'cockpit.widget', pluginId: 'fixture', key, widget: { title: key } }, Body);
   }
+  // As a package's card with nothing to say: its scope, and no more (`scopedToPackage`).
+  register({ slot: 'cockpit.widget', pluginId: 'fixture', key: 'empty', widget: { title: 'empty' } }, () => React.createElement('div', { 'data-timon-plugin': 'fixture' }));
   const { SandboxedDocument } = await import('../components/chat/ui-document-block');
   register({ slot: 'cockpit.widget', pluginId: 'fixture', key: 'page', widget: { title: 'page' } }, () => (
     React.createElement(SandboxedDocument, { id: 'page', title: 'page', src: '/api/ui/blank-widgets/page/document?v=1' })));
@@ -487,4 +489,17 @@ test('a stack that holds a column card keeps its tabs, and the room of the dashe
   await w.act(() => w.seen.host.onSelectTab(BELL));
   await w.until(() => card().dataset.widgetId === BELL, 'the other tab');
   assert.ok(card().hasAttribute('data-column-card'), 'the card does not jump');
+});
+
+test('a widget with nothing to show keeps its title in a column, not a share of its height', async (t) => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../styles/globals.css', import.meta.url), 'utf8');
+  const rule = /(\[data-widget-columns\] \.widget-zone > \.widget-framed[^{]+)\{ flex: none !important;/.exec(css)?.[1];
+  assert.ok(rule, 'the rule is there');
+  const EMPTY = 'plugin:fixture:empty';
+  const w = await mount(t, { row: [at(COLUMN, 'droite'), at(NOTES, zone(1)), at(EMPTY, zone(1), 1), at(BELL, 'gauche')] });
+  await w.until(() => inside(1, EMPTY) !== null && inside(1, NOTES) !== null, 'the cards');
+  const folded = Array.from(document.querySelectorAll<HTMLElement>(rule!)).map((el) => el.dataset.widgetId);
+  assert.deepEqual(folded, [EMPTY]);
+  assert.ok(Number(inside(1, NOTES)!.getAttribute('style')!.match(/flex: ([\d.]+)/)![1]) >= 1, 'the others take the rest whole');
 });

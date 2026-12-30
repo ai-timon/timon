@@ -1522,6 +1522,17 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
  * and under the gap that is dragged to resize when another card is over it. */
 .widget-zone > .widget-frame[data-column-card] { margin-top: 28px; }
 .widget-zone:not([data-orientation="horizontal"]) > .widget-frame ~ .widget-frame[data-column-card] { margin-top: 40px; }
+/* A widget with nothing to say here (no container in this project) keeps its
+ * title in a "Column", not a share of its height left blank: the others take it.
+ * Nothing, in its frame (`tile.tsx`) or without one, scoped to its package or not. */
+@media (min-width: 768px) {
+  [data-widget-columns] .widget-zone > .widget-framed:not(.widget-stack):has(
+    > .widget-content:empty,
+    > .widget-content > [data-timon-plugin]:only-child:empty,
+    > .widget-content > section > div:last-child:empty,
+    > .widget-content > section > div:last-child > [data-timon-plugin]:only-child:empty
+  ) { flex: none !important; min-height: 0 !important; }
+}
 
 .widget-framed > .widget-content > section > header:not(:has(button, a, input, select)),
 .widget-framed > .widget-content > [data-timon-plugin] > section > header:not(:has(button, a, input, select)) { display: none; }

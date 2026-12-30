@@ -345,13 +345,15 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
     data-height-mode={(mobile ? entry.heightMode === 'fill' : part !== undefined) ? 'fill' : 'fixed'}
     data-drag-ready={(bare && hintShown) || undefined}
     // Flex basis at ZERO, and the share as the grow factor: the distributed space
-    // is then the whole free height, so three cards at 33 % are equal.
+    // is then the whole free height, so three cards at 33 % are equal. In percent,
+    // not as a fraction: factors that make less than 1 leave room unfilled, and a
+    // card with nothing to show gives its share up in a "Column" (globals.css).
     // `minHeight` stays the floor: a share too small cannot crush a widget below
     // its useful size.
     // `0px` is the same basis as `0`; jsdom drops the whole shorthand without the unit.
     data-orientation={orientation}
     data-compact={bare || undefined}
-    style={mobile || bare || part === undefined ? undefined : { flex: `${part / 100} 0 0px`, minHeight: minimum }}
+    style={mobile || bare || part === undefined ? undefined : { flex: `${part} 0 0px`, minHeight: minimum }}
     className={cn('widget-frame group/widget relative flex shrink-0', horizontal ? 'h-full items-center' : 'min-w-0 flex-col', !bare && 'widget-framed rounded-xl border border-border bg-card', !bare && !isColumnWidget(entry.id) && 'overflow-hidden', tabbed && 'widget-stack', isDragging && 'opacity-40')}>
     {/* The whole card carries the frame, and the header lives INSIDE it, at
         the top, with no line separating it from the content. */}
