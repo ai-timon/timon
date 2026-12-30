@@ -2128,8 +2128,9 @@ bounded by the caller like `list`: in a request, the missions of that
 account (and the right on that account); in a job, the missions owned by
 `plugin:<id>`. A mission outside that view answers `not_found`. `send`,
 `fork` and `summarize` consume the machine's AI subscription and so go
-through `pluginPolicy.spawn` (approval, quota) like `spawn`. Errors carry a
-`code` (`PluginMissionErrorCode`).
+through `pluginPolicy.spawn` like `spawn`: the approval always, the quota
+unless a signed-in person made the request and the plugin has not started to
+answer it. Errors carry a `code` (`PluginMissionErrorCode`).
 
 `spawn` also takes `model`, `backend`, `extraSkills`, `extraMcp`, `allow`
 (API 10): without `agents:privileged-config` on the calling account (a job

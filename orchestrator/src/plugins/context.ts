@@ -159,7 +159,7 @@ import {
   agentsFor, type AgentCallerScope, type PluginAgent, type PluginAgentAvatar, type PluginAgentDeleteOptions, type PluginAgentInput, type PluginAgentPatch, type PluginTeam, type PluginTeamInput, type ScopedAgents,
 } from './agents-facade.js';
 import {
-  assertMayLaunchOn, assertMaySpawn, assertReadOnlySpawn, assertRemoteSpawn, assertSpawnOverrides, missionControlFor, parseNewConversation, parseSpawnImages,
+  assertMayLaunchOn, assertMaySpawn, assertMissionCallAllowed, assertReadOnlySpawn, assertRemoteSpawn, assertSpawnOverrides, missionControlFor, parseNewConversation, parseSpawnImages,
   PluginMissionError, type MissionControlCallerScope, type PluginMissionForkInput,
   type PluginMissionSearchFilter, type PluginStopScope, type PluginTraceOptions, type ScopedMissionControl,
 } from './missions-facade.js';
@@ -1447,6 +1447,8 @@ export function createPluginContext(
           res.once('finish', endSession);
           res.once('close', endSession);
         }
+        // Read at each call, not on an event: the connection may already be closed here.
+        identity.answerStarted = () => res.headersSent || res.destroyed;
         runPluginRequest(identity, () => {
           // Same curtain as gallery / client.js (M.4): a hidden plugin
           // does not confirm its API exists. 404, not 403.
@@ -1675,7 +1677,7 @@ export function createPluginContext(
         assertMayLaunchOn(mission.agent, currentPluginViewer(id));
         assertSpawnOverrides(mission.agent, mission, currentPluginViewer(id));
         const remote = await assertRemoteSpawn(mission);
-        assertSpawnAllowed(id);
+        assertMissionCallAllowed(id);
         // `channel` is ENFORCED and never taken from the caller: this makes a
         // mission triggered by a plugin traceable back to it. Owner follows
         // the request caller, or `plugin:<id>` for a job (M.5 / M.7).

@@ -312,8 +312,8 @@ export const SecretsSchema = z.object({
  */
 export const PluginPolicySchema = z.object({
   spawn: z.object({
-    /** Missions a single plugin may spawn per window. `0` refuses outright. */
-    max: z.number().int().nonnegative().default(5).describe("Maximum missions one plugin may spawn in a window; zero denies spawning."),
+    /** Missions a single plugin may spawn on its own per window. `0` refuses outright, a person's request included. */
+    max: z.number().int().nonnegative().default(5).describe("Maximum missions one plugin may spawn on its own in a window; zero denies spawning."),
     windowMs: z.number().int().positive().default(3_600_000).describe("Time window in milliseconds."),
     /**
      * Plugin ids allowed to spawn at all. A plugin absent from this list, and not

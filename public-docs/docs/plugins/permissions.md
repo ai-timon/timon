@@ -9,7 +9,7 @@ What the window of a page installed as an app may do on the person's desktop (no
 
 | Permission | Surface |
 | --- | --- |
-| `missions:spawn` | Start missions as the caller; the operator's `pluginPolicy.spawn` approval and quota apply (see the operator policy below). In a request the caller's account must hold `missions:spawn` too, which a mission's token never does: otherwise `code: 'forbidden'` |
+| `missions:spawn` | Start missions as the caller; the operator's `pluginPolicy.spawn` approval applies, and its quota when no person is waiting for the answer (see the operator policy below). In a request the caller's account must hold `missions:spawn` too, which a mission's token never does: otherwise `code: 'forbidden'` |
 | `missions:read` | Read the caller's missions and `ctx.traces.get` as a skeleton: ids, agents, statuses, costs, senders, recipients, kinds and timestamps, but not what was said (see `missions:transcript`); events `mission_started`, `turn_complete`, and from API 40 `mission_outcome` and `mission_quiet`. With `kanban:read`, [follow a piece of work](missions-control.md#following-a-piece-of-work) across missions and tasks and hear when [a whole job is over](missions-control.md#when-a-whole-job-is-over) (API 40) |
 | `missions:control` | Redirect (`send`), stop (`kill`), `fork` and `stopScope` the missions the caller can see. `send` and `kill` check no account right beyond seeing the mission ([Controlling missions](missions-control.md)). Requires `apiVersion: 10` |
 | `missions:transcript` | Everything that was said: `search` and `summarize`, the full `ctx.traces.get` (mission prompts and channel metadata, mission summaries, message bodies, task descriptions, reports and block reasons), span payloads, the summary returned by `fork`, and the transcript events. Requires `apiVersion: 10` |
@@ -215,6 +215,8 @@ Nobody has to edit `spawn.approved` by hand. A superadmin signed in to the app a
 None of them can be used by an agent, a mission or the plugin itself, so a plugin cannot approve itself. An id in `spawn.denied` cannot be allowed this way: remove it from the file first. A plugin allowed by its signature has nothing to withdraw; `spawn.denied` or `"autoApproveSigned": false` stops it.
 
 The `spawn` quota counts missions started. A message that goes on in a followed conversation starts none: it needs the same approval, and a plugin has 60 of them an hour per account.
+
+A `ctx.missions.spawn`, `send`, `fork` or `summarize` call made in a request from a signed-in person takes nothing from the quota until the plugin starts to answer that request: once the response has started (headers or a first chunk sent, as for a stream) or the connection has closed, calls count again. This holds for any request of a signed-in person, including one your page makes by itself. Jobs, webhooks, event handlers and mission tokens always count. The approval is needed in every case, and `max: 0` refuses these calls to a person too.
 
 ### Whose subscription a plugin's missions use
 

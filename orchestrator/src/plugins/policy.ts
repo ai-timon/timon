@@ -601,12 +601,16 @@ function requireSpawnApproval(pluginId: string, via: string): void {
  *
  * Going through answers the plugin's card: a weekly routine would otherwise
  * leave "wants to spawn" on screen for days after the operator approved it.
+ * Except while the quota is full: nothing was launched, and the card saying
+ * unattended work is refused is still true.
  */
 export function assertSpawnApproved(pluginId: string, via: string = 'ctx.missions.spawn'): void {
   assertPluginActive(pluginId);
   requireSpawnApproval(pluginId, via);
   clearPluginPermissionRequests(pluginId, (scope) => scope.kind === 'missions:spawn');
-  answerPluginSpawnCard(pluginId);
+  const { max, windowMs } = config().pluginPolicy.spawn;
+  const used = SPAWNS.get(pluginId)?.filter((t) => Date.now() - t < windowMs).length ?? 0;
+  if (used < max) answerPluginSpawnCard(pluginId);
 }
 
 /**

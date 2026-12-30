@@ -59,7 +59,7 @@ Generated from the configuration schema and the loader's environment override ta
 | `developer.unsignedPlugins` | boolean | Not set | Developer mode: allows unsigned plugins when `true`, on Free as on a paid licence; a licence with a fixed plugin composition still refuses them. Unset or `false` refuses them. | — |
 | `pluginPolicy` | object | See child fields | Operator ceilings on third-party plugin capabilities. | — |
 | `pluginPolicy.spawn` | object | See child fields | Approval and rate limits for plugin mission spawning. | — |
-| `pluginPolicy.spawn.max` | integer | 5 | Maximum missions one plugin may spawn in a window; zero denies spawning. | — |
+| `pluginPolicy.spawn.max` | integer | 5 | Maximum missions one plugin may spawn on its own in a window; zero denies spawning. | — |
 | `pluginPolicy.spawn.windowMs` | integer | 3600000 | Time window in milliseconds. | — |
 | `pluginPolicy.spawn.approved` | string[] | [] | Plugin IDs explicitly approved to spawn missions. | — |
 | `pluginPolicy.spawn.autoApproveSigned` | boolean | true | Approve signed and built-in plugins that declare missions:spawn without listing them in approved. | — |
