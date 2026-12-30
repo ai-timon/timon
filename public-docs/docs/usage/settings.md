@@ -409,7 +409,7 @@ If the connection drops while you send a request, Timon checks the conversation 
 
 If Timon confirms delivery but warns that the reply may not be read aloud, look for the written answer in the conversation. You do not need to ask again.
 
-The conversation goes on when you open another page of Timon or another mission. It stays with the agent you called, and the sun stays where it is. It works the same in the conversation and everywhere else:
+The conversation goes on when you open another page of Timon or another mission, a plugin's page included. It stays with the agent you called, and the sun stays where it is. If a page can only open by reloading Timon, for instance after an update, Timon asks first: **Stay in the call**, or **Reload** and hang up. It works the same in the conversation and everywhere else:
 
 - **Move it**: grab it anywhere and drag it. It stays where you let go, and starts there next time.
 - **Resize it**: turn the wheel or pinch on a trackpad while pointing at it, or use two fingers on a touch screen. Its size is kept too.
