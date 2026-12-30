@@ -1631,6 +1631,7 @@
     "imageStack": "{count, plural, one {# image} other {# images}}",
     "pendingImageAlt": "Attached image",
     "removeAttachment": "Remove attachment",
+    "insertPasted": "Insert into the message",
     "attachFile": "Attach file",
     "attachImagesOnly": "This backend accepts images only: paste or drop an image instead.",
     "attachmentsUnsupported": "{backend} does not accept attached files (images only). Remove them, or switch to a local backend.",
