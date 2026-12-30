@@ -97,7 +97,8 @@
       }
     },
     "drag": {
-      "island": "Trascina per spostare questa isola"
+      "island": "Trascina per spostare questa isola",
+      "popup": "Trascina per spostare questo popup. Tieni premuto Maiusc mentre trascini per ancorarlo."
     },
     "chat": {
       "title": "Chat",

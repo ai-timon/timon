@@ -1,3 +1,6 @@
+'use client';
+
+import { WidgetPictoContext, WidgetTitlePicto } from '@/components/widget-host/widget-self';
 import { cn } from '@/lib/utils';
 
 type TileProps = Omit<React.HTMLAttributes<HTMLElement>, 'title'> & {
@@ -28,6 +31,7 @@ export function Tile({
         <header className="flex min-h-10 shrink-0 items-center gap-2 px-3 pb-1 pt-2">
           {title && (
             <span className="min-w-0 truncate text-xs font-medium text-foreground">
+              <WidgetTitlePicto />
               {title}
             </span>
           )}
@@ -40,7 +44,7 @@ export function Tile({
         </header>
       )}
       <div className={cn('scrollbar-thin flex min-h-0 flex-1 flex-col overflow-y-auto p-4', bodyClassName)}>
-        {children}
+        <WidgetPictoContext.Provider value={null}>{children}</WidgetPictoContext.Provider>
       </div>
     </section>
   );

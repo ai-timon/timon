@@ -97,7 +97,8 @@
       }
     },
     "drag": {
-      "island": "Przeciągnij, aby przenieść tę wyspę"
+      "island": "Przeciągnij, aby przenieść tę wyspę",
+      "popup": "Przeciągnij, aby przenieść to okno wyskakujące. Przytrzymaj Shift podczas przeciągania, aby je zadokować."
     },
     "chat": {
       "title": "Czat",
