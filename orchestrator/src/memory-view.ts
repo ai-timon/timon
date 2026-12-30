@@ -63,7 +63,8 @@ export function parseProposals(content: string | null): Proposal[] {
     if (!attrs.hash || !KINDS.has(kind)) continue;
     // body = from the end of the opening marker to the closing marker of this hash
     const bodyStart = m.index + m[0].length;
-    const closeRe = new RegExp(`<!--\\s*/proposal\\s+hash:${attrs.hash}\\b[^>]*?-->`);
+    // (a hand-edited hash may hold regex characters, or end on a non-word one: no `\b`)
+    const closeRe = new RegExp(`<!--\\s*/proposal\\s+hash:${escapeRe(attrs.hash)}(?=\\s|-->|$)[^>]*?-->`);
     const closeM = closeRe.exec(content.slice(bodyStart));
     const body = closeM ? content.slice(bodyStart, bodyStart + closeM.index) : content.slice(bodyStart);
     const textM = /^\s*-\s*(?:\[[^\]]*\]\s*)?(.+?)\s*$/m.exec(body);
@@ -75,10 +76,12 @@ export function parseProposals(content: string | null): Proposal[] {
     const targetM = /(?:suggested target|cible sugg[eé]r[eé]e)\s*:\s*`?([^`\n]+?)`?\s*$/m.exec(body);
     const status: ProposalStatus =
       attrs.status === 'accepted' || attrs.status === 'rejected' ? attrs.status : 'pending';
+    // a proposal was seen at least once; `Number('')` is 0, not NaN
+    const count = Number(attrs.count);
     out.push({
       hash: attrs.hash,
       kind,
-      count: Number.isFinite(Number(attrs.count)) ? Number(attrs.count) : 1,
+      count: Number.isFinite(count) && count > 0 ? count : 1,
       agent: attrs.agent ?? '',
       ts: attrs.ts ?? '',
       text,
@@ -203,12 +206,13 @@ export function scoreHit(hit: Hit, terms: string[], salience: Salience, now: num
     s += 1;
     if (new RegExp(`\\b${escapeRe(t)}\\b`).test(text)) s += 0.5;
   }
-  s += FILE_WEIGHT[hit.file] ?? 0.5;
+  // own keys only: `constructor` or `toString` would add a function to the score
+  s += Object.hasOwn(FILE_WEIGHT, hit.file) ? FILE_WEIGHT[hit.file]! : 0.5;
   if (hit.ts) {
     const days = (now - Date.parse(hit.ts)) / 86_400_000;
     if (Number.isFinite(days)) s += Math.max(0, 1 - days / 60); // decreases over ~60 days
   }
-  if (hit.hash && salience[hit.hash]) s += Math.min(2, Math.log1p(salience[hit.hash]!.uses));
+  if (hit.hash && Object.hasOwn(salience, hit.hash)) s += Math.min(2, Math.log1p(salience[hit.hash]!.uses));
   return s;
 }
 
