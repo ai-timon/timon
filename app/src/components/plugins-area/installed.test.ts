@@ -225,6 +225,16 @@ test('a refusal of the daemon after the install is a failure, said', async () =>
   assert.match(outcome.kind === 'failed' ? outcome.message : '', /skipped:import/);
 });
 
+test('an unreviewed update with a sensitive permission is left for the person to accept', async () => {
+  const standing = { publisher: 'acme', trust: 'community', sensitive: ['host:exec'] } as const;
+  const log: string[] = [];
+  const outcome = await applyWithoutNewAgreement('a', deps(log, {
+    prepare: async (id) => ({ ...prepared(id), standing: { ...standing, sensitive: [...standing.sensitive] } }),
+  }));
+  assert.deepEqual(outcome, { kind: 'consent' });
+  assert.deepEqual(log, ['discard token-a']);
+});
+
 test('Update all confirms only what asks for nothing new, and a failure stops nothing', async () => {
   resetUpdateAllForTests();
   setLocale('en');

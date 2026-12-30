@@ -108,6 +108,24 @@ test('unverified catalog plugin: warning, sensitive permissions and their own bo
       assert.equal(installs.length, 1, 'a plain click installs');
     }
 
+    // An update carries the publisher's standing instead of the catalog facts: same box, same click.
+    const update: Preview = { ...base, token: '1'.repeat(48), catalog: undefined, catalogChildren: undefined, standing: { publisher: 'acme', trust: 'community', sensitive: ['host:exec'] } };
+    assert.deepEqual(unreviewedCatalogRisk(update), { unreviewed: true, rootUnreviewed: true, sensitive: ['host:exec'] });
+    await render(update);
+    assert.equal(disclaimer().getAttribute('data-unverified'), 'true');
+    assert.doesNotMatch(dialog().textContent ?? '', /A plugin this bundle brings/);
+    assert.match(riskBlock()?.textContent ?? '', /Run programs on this computer/);
+    installs.length = 0;
+    await React.act(async () => installButton().click());
+    assert.equal(installs.length, 0, 'the update waits for the box');
+    await React.act(async () => (dialog().querySelector('[data-testid="accept-unreviewed"]') as HTMLInputElement).click());
+    await React.act(async () => installButton().click());
+    assert.equal(installs[0]?.[6], true, 'the daemon is told the permissions were acknowledged');
+    for (const trust of ['verified', 'official'] as const) {
+      await render({ ...update, token: '2'.repeat(48), standing: { publisher: 'acme', trust, sensitive: ['host:exec'] } });
+      assert.equal(riskBlock(), null);
+    }
+
     // A verified bundle bringing an unreviewed child: the child's sensitive permissions need the box too.
     const child = { id: 'shell-child', state: 'staged' as const, preview: { ...base, token: 'f'.repeat(48) }, catalog: facts({ id: 'shell-child', permissions: ['agents:write'], sensitive: ['agents:write'] }) };
     const bundle: Preview = { ...base, token: 'b'.repeat(48), kind: ['bundle'], catalog: facts({ trust: 'verified' }), catalogChildren: [child] };

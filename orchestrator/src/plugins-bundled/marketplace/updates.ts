@@ -16,6 +16,8 @@
  *   through the same staging and the same `installStaged` — unless the new
  *   version adds anything to what the person consented to: it then waits for
  *   them, and the notification says so.
+ * - A prepared update of a `community` plugin that asks for sensitive
+ *   permissions is confirmed only with `acknowledgeUnreviewed`, as an install.
  * - Before a version replaces another, the archive of the one installed is
  *   kept aside (`update-store.ts`). `rollback(id)` puts it back through
  *   `addPlugin`, the same npm name with the same signature trust: the plugin's
@@ -65,6 +67,7 @@ export class UpdateError extends Error {
  */
 export type UpdateInstallPath = {
   stageCatalog(archive: Buffer): PluginPreview;
+  requireUnreviewedAcknowledgement(token: string, sensitive: readonly string[]): void;
   installStaged(token: string): Promise<AddResult>;
   discard(token: string): void;
 };
@@ -333,6 +336,8 @@ export class MarketplaceUpdates {
         this.log(`${id}: no archive of ${plugin.version} to keep, this update will have no rollback`);
       }
       const standing = { publisher: listed.publisher, trust: listed.trust, sensitive: sensitivePermissions(preview.permissions) };
+      // Unreviewed code asking for them, as at install (`marketplace/install.ts`): accepted again, granted before or not.
+      if (listed.trust === 'community') this.deps.installPath().requireUnreviewedAcknowledgement(preview.token, standing.sensitive);
       return { id, from: plugin.version, to: update.to.version, diff, preview, standing };
     });
   }

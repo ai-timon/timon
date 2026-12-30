@@ -105,6 +105,8 @@ Timon compares the plugins you installed from the catalog with the catalog about
 
 Updates are **manual**: nothing is installed until you confirm it, on the consent sheet. The sheet names the publisher and their trust level (Official, Verified or Community), as at install, and lists what the plugin may do in plain words. An update that asks for more than you agreed to — a new permission, a new network host, a new program, a new secret, or taking over the whole screen — says so first. An update keeps the plugin's data, settings and grants, and applies without restarting Timon.
 
+When the new version of a Community plugin asks for a sensitive permission, the sheet asks you to accept it with the same box as at [install](#install-a-plugin), even if you already accepted it for the installed version: the new code has not been reviewed either. **Update all** leaves such a plugin for you to confirm. A plugin you switched to automatic updates still updates by itself as long as the new version asks for nothing more.
+
 ## Go back to the previous version
 
 Timon keeps the version an update replaced, one per plugin. To put it back, open the **Versions** tab of the plugin's page and click **Revert to**, or run `timon plugin rollback <id>`. The plugin comes back with its data and settings. A version you went back from is never installed again by itself: it waits until you update by hand.
@@ -132,7 +134,7 @@ timon plugin update kanban-stats      # or --all
 timon plugin rollback kanban-stats    # put back the version the last update replaced
 ```
 
-The terminal shows the same facts as the consent sheet and asks before installing anything. `--yes` skips the question, except for an update that asks for more than you agreed to: that one is always asked. A Community plugin is shown as **UNVERIFIED**; if it asks for a sensitive permission, the terminal asks a second time, and `--yes` alone installs nothing: add `--accept-unreviewed` once you have read those permissions. When the catalog cannot be reached, or the **Plugin catalog** plugin is off, the command says so in one sentence. A `timon plugin install` started by an agent in a mission is refused.
+The terminal shows the same facts as the consent sheet and asks before installing anything. `--yes` skips the question, except for an update that asks for more than you agreed to: that one is always asked. A Community plugin is shown as **UNVERIFIED**; if it asks for a sensitive permission, the terminal asks a second time, and `--yes` alone installs or updates nothing: add `--accept-unreviewed` once you have read those permissions. When the catalog cannot be reached, or the **Plugin catalog** plugin is off, the command says so in one sentence. A `timon plugin install` started by an agent in a mission is refused.
 
 ## What the catalog learns
 
