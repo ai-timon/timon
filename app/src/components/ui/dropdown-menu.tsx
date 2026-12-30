@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { Check, ChevronRight, Circle } from "lucide-react"
 
@@ -12,6 +13,23 @@ import { withWindowBand } from "@/lib/window-band"
 const DropdownMenu = DropdownMenuPrimitive.Root
 
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
+
+/**
+ * The trigger of a menu opened by a right click: an unseen point under the
+ * pointer (client coordinates). Painted in <body>, because a `fixed` element
+ * inside an island or a glass card resolves against that box, not the window.
+ */
+function DropdownMenuPointerTrigger({ at }: { at: { x: number; y: number } }) {
+  return createPortal(
+    <DropdownMenuPrimitive.Trigger asChild>
+      <span aria-hidden data-menu-pointer="" style={{ position: "fixed", left: at.x, top: at.y, width: 0, height: 0 }} />
+    </DropdownMenuPrimitive.Trigger>,
+    document.body,
+  )
+}
+
+/** Where the content of such a menu goes: its corner by the pointer, never under it, so releasing the button picks nothing. */
+const POINTER_MENU_PLACE = { side: "right", align: "start", sideOffset: 2 } as const
 
 const DropdownMenuGroup = DropdownMenuPrimitive.Group
 
@@ -222,6 +240,8 @@ DropdownMenuShortcut.displayName = "DropdownMenuShortcut"
 export {
   DropdownMenu,
   DropdownMenuTrigger,
+  DropdownMenuPointerTrigger,
+  POINTER_MENU_PLACE,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuCheckboxItem,

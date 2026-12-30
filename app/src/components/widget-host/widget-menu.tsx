@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Settings, Trash2, Ungroup } from 'lucide-react';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import { cn } from '@/lib/utils';
-import { DESTRUCTIVE_MENU_ITEM } from '@/components/ui/dropdown-menu';
+import { DESTRUCTIVE_MENU_ITEM, DropdownMenuPointerTrigger, POINTER_MENU_PLACE } from '@/components/ui/dropdown-menu';
 import { t } from '@/lib/i18n';
 import { useWidgetHost } from './widget-host';
 import { effectiveWidgetStyle, useWidgetStyleDefaults } from './use-widget-style';
@@ -41,7 +41,7 @@ export function WidgetMenuContent({ entry, grouped, bare, header, extra, onClose
   const site = useWidgetStyleDefaults();
   const widget = host.widget(entry.id);
   const { borderless, transparent, own: ownStyle } = effectiveWidgetStyle(entry, site);
-  return <Dropdown.Portal><Dropdown.Content sideOffset={6} align="end" onCloseAutoFocus={(e) => { if (onClose) e.preventDefault(); }}
+  return <Dropdown.Portal><Dropdown.Content {...(onClose ? POINTER_MENU_PLACE : { sideOffset: 6, align: 'end' as const })} onCloseAutoFocus={(e) => { if (onClose) e.preventDefault(); }}
     // The content is portalled but React events still bubble through the card:
     // without this a press in the menu would start a drag of the widget.
     onPointerDown={(e) => e.stopPropagation()}
@@ -86,7 +86,7 @@ export function WidgetContextMenu({ entry, grouped, bare, header, extra, at, onC
   useEffect(() => { if (at) setAnchor(at); }, [at]);
   if (!anchor) return null;
   return <Dropdown.Root open={at !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <Dropdown.Trigger asChild><span aria-hidden style={{ position: 'fixed', left: anchor.x, top: anchor.y, width: 0, height: 0 }} /></Dropdown.Trigger>
+    <DropdownMenuPointerTrigger at={anchor} />
     <WidgetMenuContent entry={entry} grouped={grouped} bare={bare} header={header} extra={extra} onClose={onClose} />
   </Dropdown.Root>;
 }
