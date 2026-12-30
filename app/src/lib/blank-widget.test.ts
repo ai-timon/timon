@@ -273,7 +273,7 @@ test('a source that stopped is said on the card, with the age of its last value'
     assert.match(card.host.textContent ?? '', expected);
     assert.doesNotMatch(card.host.textContent ?? '', never);
   };
-  await says({ tokens: { status: 'failing', title: 'Channel', at } }, /“Channel” isn't answering\. Last value: 2 (h|hr)/);
+  await says({ tokens: { status: 'failing', title: 'Channel', at } }, /“Channel” isn't answering\. Last value: 2 hr ago\.Atlas·2 hr ago/);
   await says({ tokens: { status: 'off', title: null, at: null } }, /“tokens” isn't available: its plugin is off or was removed\. No value yet\./);
   await says({ tokens: { status: 'denied', title: 'Channel', at: null } }, /You no longer have access to “Channel”\./, /No value yet|Live/);
   await says({ tokens: { status: 'waiting', at: null } }, /Getting the first values…/);

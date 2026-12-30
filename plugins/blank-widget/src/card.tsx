@@ -173,8 +173,8 @@ function useAges(): void {
 function Signature({ widget: { updatedAt, sources }, author, state: { figures, unreachable } }: { widget: BlankWidget; author: string; state: FiguresState }) {
   const labelOf = useAgentLabels();
   const readings = Object.values(figures?.sources ?? {});
-  const readAt = readings.reduce<number | null>((last, { status, at }) => (status === 'live' && at !== null ? Math.max(last ?? 0, at) : last), null);
-  const live = readAt !== null && !unreachable;
+  const readAt = readings.reduce<number | null>((last, { at }) => (at === null ? last : Math.max(last ?? 0, at)), null);
+  const live = !unreachable && readings.some(({ status }) => status === 'live');
   const waiting = sources.length > 0 && !unreachable && readings.every(({ status, at }) => status === 'waiting' && at === null);
   const at = sources.length > 0 ? readAt ?? updatedAt : figures?.valuesAt ?? updatedAt;
   const exact = at === null ? '' : at === updatedAt || updatedAt === null ? formatDateTime(at)
@@ -216,7 +216,8 @@ function FilledPage({ widget, author, fill, children, action }: { widget: BlankW
   useAges();
   return (
     <>
-      <div ref={box} className={fill ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'min-w-0'}>
+      {/* No `min-h-0`: the frame has a least height, and a low card scrolls instead of laying its foot over the page. */}
+      <div ref={box} className={fill ? 'flex min-w-0 flex-1 flex-col' : 'min-w-0'}>
         <SandboxedDocument
           id={widget.id}
           title={widget.title}

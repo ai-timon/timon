@@ -1075,8 +1075,8 @@ function useAges() {
 function Signature({ widget: { updatedAt, sources }, author, state: { figures, unreachable } }) {
   const labelOf = useAgentLabels();
   const readings = Object.values(figures?.sources ?? {});
-  const readAt = readings.reduce((last, { status, at: at2 }) => status === "live" && at2 !== null ? Math.max(last ?? 0, at2) : last, null);
-  const live = readAt !== null && !unreachable;
+  const readAt = readings.reduce((last, { at: at2 }) => at2 === null ? last : Math.max(last ?? 0, at2), null);
+  const live = !unreachable && readings.some(({ status }) => status === "live");
   const waiting = sources.length > 0 && !unreachable && readings.every(({ status, at: at2 }) => status === "waiting" && at2 === null);
   const at = sources.length > 0 ? readAt ?? updatedAt : figures?.valuesAt ?? updatedAt;
   const exact = at === null ? "" : at === updatedAt || updatedAt === null ? formatDateTime(at) : t("live.dates", { read: formatDateTime(at), written: formatDateTime(updatedAt) });
@@ -1097,7 +1097,7 @@ function FilledPage({ widget, author, fill, children, action }) {
   const box = useRef(null);
   const state = useFigures(widget, useOnScreen(box));
   useAges();
-  return /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3("div", { ref: box, className: fill ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0" }, /* @__PURE__ */ createElement3(
+  return /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3("div", { ref: box, className: fill ? "flex min-w-0 flex-1 flex-col" : "min-w-0" }, /* @__PURE__ */ createElement3(
     SandboxedDocument,
     {
       id: widget.id,
