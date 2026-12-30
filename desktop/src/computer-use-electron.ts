@@ -171,6 +171,12 @@ export interface ComputerUseOptions {
    * reads (environment, configuration) can lift the guard.
    */
   ownPids?: () => readonly number[];
+  /**
+   * The bundle identifier Timon's own windows carry. Default: this app's. Under an unpackaged Electron it
+   * is `com.github.Electron`, the very bundle of a harness's target window, so reading that window as text
+   * would be refused as Timon's. A call option, like `ownPids`, for the same reason.
+   */
+  ownBundle?: () => string | null;
   /** The interface pages on screen, read at each action. Absent: "protected access" finds no page and refuses. */
   timonPages?: () => readonly ShownPage[];
 }
@@ -237,7 +243,7 @@ export async function startComputerUse(home: string, t: ShellText, restart?: () 
       return status === 'granted' || status === 'not-determined' || status === 'unknown' ? status : 'denied';
     },
     requestPermission: requestMacPermission,
-    bundleId: readOwnBundleId,
+    bundleId: options.ownBundle ?? readOwnBundleId,
     restart,
     onState: ({ active, screenLocked }) => {
       if (active) { indicator?.show(screenLocked); return; }
