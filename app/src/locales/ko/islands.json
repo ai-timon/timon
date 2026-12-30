@@ -153,6 +153,10 @@
       "restore": "{title} 다시 표시",
       "minimized": "최소화된 팝업"
     },
+    "header": {
+      "hide": "헤더 숨기기",
+      "show": "헤더 항상 표시"
+    },
     "glass": {
       "menu": "유리",
       "follow": "모양 설정 따르기",

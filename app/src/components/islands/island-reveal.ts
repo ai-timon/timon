@@ -1,13 +1,14 @@
 'use client';
 
 /**
- * Which island shows its controls. They are hidden until the pointer is on its
- * header, the keyboard reaches them, or a finger rests anywhere on it.
+ * Which docked island shows its controls, or its whole header when that hides
+ * (`IslandLeaf.headerHidden`). Hidden until the pointer is on the header, the
+ * keyboard reaches them, or a finger rests anywhere on the island. A popup
+ * always shows its own: it is a window, moved and closed at any time.
  *
  * A store and not a state of the workspace: the pointer crosses islands all the
  * time, and each crossing would render every content again. Not a CSS `:hover`
- * either: a long press reveals from the content, a sibling of the header, and
- * a popup's resize edge lies over its header.
+ * either: a long press reveals from the content, a sibling of the header.
  */
 
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
@@ -59,8 +60,8 @@ export function revealClasses(hides: boolean, shown: boolean): string {
  * What a pointer must be on to show the controls of `id`: its whole header, or
  * all of an empty place, which has none.
  */
-export function revealZone(id: string | undefined): { 'data-island-reveal'?: string } {
-  return id === undefined ? {} : { 'data-island-reveal': id };
+export function revealZone(id: string): { 'data-island-reveal': string } {
+  return { 'data-island-reveal': id };
 }
 
 /**

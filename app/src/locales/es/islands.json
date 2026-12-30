@@ -153,6 +153,10 @@
       "restore": "Mostrar {title} de nuevo",
       "minimized": "Ventanas emergentes minimizadas"
     },
+    "header": {
+      "hide": "Ocultar encabezado",
+      "show": "Mostrar siempre el encabezado"
+    },
     "glass": {
       "menu": "Cristal",
       "follow": "Seguir el ajuste de Apariencia",

@@ -153,6 +153,10 @@
       "restore": "Mostra di nuovo {title}",
       "minimized": "Popup ridotti a icona"
     },
+    "header": {
+      "hide": "Nascondi l’intestazione",
+      "show": "Mostra sempre l’intestazione"
+    },
     "glass": {
       "menu": "Vetro",
       "follow": "Segui l’impostazione Aspetto",

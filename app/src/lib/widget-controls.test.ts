@@ -261,6 +261,66 @@ test('in a stack, resting on a tab shows the hint and a right click on a tab ope
   }
 });
 
+test('a card hides its header from its menu; its top edge brings it back, and the same menu undoes it', async () => {
+  const { React, dom, until, cleanup } = await mountZones([
+    { id: 'plugin:fixture:card', rail: 'droite', rang: 0, hauteur: 200 },
+  ]);
+  try {
+    const card = () => document.querySelector<HTMLElement>('[data-widget-id="plugin:fixture:card"]')!;
+    const item = () => document.querySelector<HTMLElement>('[data-widget-menu="hide-header"]')!;
+    const move = (target: Element, type: string, clientY: number) => React.act(async () => {
+      const event = new dom.window.MouseEvent(type, { bubbles: true, clientY, relatedTarget: document.body });
+      Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+      target.dispatchEvent(event);
+    });
+    assert.equal(card().dataset.headerHidden, undefined);
+    assert.ok(!card().querySelector('[data-widget-header-edge]'));
+    await open(React, until, gearButton()!);
+    assert.equal(item().getAttribute('aria-checked'), 'false');
+    assert.equal(item().textContent, 'Hide header');
+    await React.act(async () => { item().click(); });
+    await until(() => card().dataset.headerHidden === 'true', 'the header to hide');
+    assert.equal(card().dataset.headerShown, undefined);
+    assert.ok(card().querySelector('.widget-content > section > header'), 'kept in the page, or the keyboard could not reach it');
+
+    await move(card().querySelector('[data-widget-header-edge]')!, 'pointerover', 2);
+    assert.equal(card().dataset.headerShown, 'true', 'pointed at from the top edge');
+    await move(card().querySelector('[data-body]')!, 'pointermove', 120);
+    assert.equal(card().dataset.headerShown, undefined, 'the content asks for nothing');
+
+    await until(() => menuEntries().length === 0, 'the menu to close');
+    await open(React, until, gearButton()!);
+    assert.equal(item().getAttribute('aria-checked'), 'true');
+    await React.act(async () => { item().click(); });
+    await until(() => card().dataset.headerHidden === undefined, 'the header to come back');
+  } finally {
+    await cleanup();
+  }
+});
+
+test('a stack hides its tab strip only while every tab asks for it', async () => {
+  const { hideWidgetHeader, mergeLayout } = await import('../components/widget-host/widget-layout');
+  const at = (id: string, rang: number, group?: string) => ({ id, rail: 'droite', rang, hauteur: 200, ...(group ? { group } : {}) });
+  const layout = [at('a', 0, 'g'), at('b', 1, 'g'), at('c', 2)];
+  const hidden = hideWidgetHeader(layout, 'a', true);
+  assert.deepEqual(hidden.map((w) => w.headerHidden), [true, true, undefined], 'the whole stack, and it alone');
+  assert.deepEqual(hideWidgetHeader(hidden, 'b', false), layout, 'undone from any of its tabs');
+  const constraints = ['a', 'b', 'c'].map((id, defaultRank) => ({ id, defaultHeight: 200, minHeight: 100, defaultZone: 'droite', defaultRank }));
+  const read = mergeLayout(JSON.parse(JSON.stringify(hidden)), constraints);
+  assert.deepEqual(read.map((w) => w.headerHidden), [true, true, undefined], 'read back after a reload');
+
+  const { cleanup } = await mountZones([
+    { id: 'plugin:fixture:card', rail: 'droite', rang: 0, hauteur: 200, group: 'stack:t:1', activeTab: true, headerHidden: true },
+    { id: 'plugin:fixture:bell', rail: 'droite', rang: 1, hauteur: 200, group: 'stack:t:1' },
+  ]);
+  try {
+    const stack = document.querySelector<HTMLElement>('[data-widget-id="plugin:fixture:card"][data-tabbed]')!;
+    assert.equal(stack.dataset.headerHidden, undefined, 'a tab that has just joined is not lost out of sight');
+  } finally {
+    await cleanup();
+  }
+});
+
 test('Done lives in the widget window, and closing the window ends the layout gesture', async () => {
   const { React, seen, until, cleanup } = await mountZones([
     { id: 'plugin:fixture:card', rail: 'droite', rang: 0, hauteur: 200 },

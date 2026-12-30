@@ -153,6 +153,10 @@
       "restore": "{title} weer tonen",
       "minimized": "Geminimaliseerde pop-ups"
     },
+    "header": {
+      "hide": "Koptekst verbergen",
+      "show": "Koptekst altijd tonen"
+    },
     "glass": {
       "menu": "Glas",
       "follow": "Instelling Weergave volgen",

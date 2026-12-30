@@ -2216,6 +2216,7 @@
     "borderless": "无边框",
     "transparent": "透明背景",
     "untitled": "隐藏标题",
+    "hideHeader": "隐藏标题栏",
     "detach": "拆分标签页",
     "tabs": "小组件",
     "insert": "插入到此处",

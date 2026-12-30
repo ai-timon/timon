@@ -153,6 +153,10 @@
       "restore": "重新显示 {title}",
       "minimized": "已最小化的浮窗"
     },
+    "header": {
+      "hide": "隐藏标题栏",
+      "show": "始终显示标题栏"
+    },
     "glass": {
       "menu": "玻璃效果",
       "follow": "跟随外观设置",

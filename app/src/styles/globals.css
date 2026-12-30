@@ -1385,6 +1385,35 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
 .widget-frame[data-untitled] > .widget-content > [data-timon-plugin] > section > header > span:first-child { display: none; }
 .widget-frame[data-untitled] > .widget-content > section > header:not(:has(button, a, input, select)),
 .widget-frame[data-untitled] > .widget-content > [data-timon-plugin] > section > header:not(:has(button, a, input, select)) { display: none; }
+/* Hidden header (the widget's menu): out of the flow, so the content takes its
+ * room, and laid over it when it shows: pointed at from the card's top edge
+ * (`data-header-shown`), reached by the keyboard, or with a menu of its own
+ * open. Kept in the page and never `display: none`, or the Tab key could not
+ * reach it. The attribute is doubled to win over the glass and transparent
+ * rules, which would let the content read through it. */
+.widget-frame[data-header-hidden][data-header-hidden] > .widget-tabbar,
+.widget-frame[data-header-hidden][data-header-hidden] > .widget-content > section > header,
+.widget-frame[data-header-hidden][data-header-hidden] > .widget-content > [data-timon-plugin] > section > header {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 25;
+  margin: 0;
+  border-radius: calc(var(--radius) + 4px) calc(var(--radius) + 4px) 0 0;
+  background: hsl(var(--popover));
+  box-shadow: 0 6px 12px -8px rgb(0 0 0 / 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms;
+}
+/* A stacked widget's own buttons come out under the tab strip. */
+.widget-stack[data-header-hidden][data-header-hidden] > .widget-content > section > header,
+.widget-stack[data-header-hidden][data-header-hidden] > .widget-content > [data-timon-plugin] > section > header { top: 2.5rem; border-radius: 0; }
+.widget-frame[data-header-hidden][data-header-hidden]:is(
+  [data-header-shown],
+  :has(> :is(.widget-tabbar, [data-widget-hint]) :is(:focus-visible, [aria-haspopup][aria-expanded="true"])),
+  :has(> .widget-content > section > header :is(:focus-visible, [aria-haspopup][aria-expanded="true"])),
+  :has(> .widget-content > [data-timon-plugin] > section > header :is(:focus-visible, [aria-haspopup][aria-expanded="true"]))
+) :is(.widget-tabbar, .widget-content > section > header, .widget-content > [data-timon-plugin] > section > header) { opacity: 1; pointer-events: auto; }
 /* The same on a phone for the only card of a column, which the top bar names
  * right above it. The missions list may stand there without a frame. */
 .chat-widget-page[data-titled-above] > section > header > span:first-child,
@@ -1521,7 +1550,7 @@ html[data-timon-drag] .timon-topbar-bar .widget-frame *:not(
   [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], [role='tooltip'], [aria-modal='true'],
   [data-radix-popper-content-wrapper], .timon-window-layer
 ),
-html[data-timon-drag] :is([data-island-tab], .timon-nav-rail, .timon-island, [data-standalone-bar] ~ *) :is(
+html[data-timon-drag] :is([data-island-tab], [data-island-header], .timon-nav-rail, .timon-island, [data-standalone-bar] ~ *) :is(
   a, button, input, select, textarea, label, summary, iframe,
   [role='button'], [role='link'], [role='menuitem'], [role='tab'], [role='combobox'], [role='switch'], [role='checkbox'], [role='slider'], [role='option'],
   [tabindex]:not([tabindex='-1']), [contenteditable]:not([contenteditable='false']), .widget-frame

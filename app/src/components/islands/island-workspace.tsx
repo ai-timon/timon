@@ -32,7 +32,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { AppWindow, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, GripVertical, Minus, PanelRight, Pin, PinOff, Plus, X } from 'lucide-react';
+import { AppWindow, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, GripVertical, Minus, PanelRight, PanelTopClose, PanelTopOpen, Pin, PinOff, Plus, X } from 'lucide-react';
 import { Picto } from '@/components/picto';
 import { ChatTabIcon } from '@/plugins-client/missions/chat-tab-icon';
 import { createPortal } from 'react-dom';
@@ -59,6 +59,7 @@ import {
   moveTab,
   setFloatPinned,
   setLeafGlassScope,
+  setLeafHeaderHidden,
   shownIslandTree,
   expandIslandFromGrid,
   findLeaf,
@@ -176,6 +177,12 @@ import { useArrangementName } from '@/lib/island-arrangements-store';
 
 /** Height of an island's header (tabs or title). */
 const HEADER_PX = 32;
+/**
+ * What an island that hides its header keeps of it: the strip that is pointed
+ * at to bring it back. Kept clear of the content, so that a frame, a terminal
+ * or the desktop's native browser view never swallows the pointer there.
+ */
+const HEADER_EDGE_PX = 8;
 /** Height of the tab picker of the stacked (narrow) rendering. */
 const PICKER_PX = 40;
 /** Fallback of `--timon-island-gap` when it cannot be read. */
@@ -816,6 +823,11 @@ export function IslandWorkspaceView({
       : [],
   );
   const headerOf = (leafId: string): number => ((routeBare && leafId === routeLeafId) || bareLeaves.has(leafId) ? 0 : HEADER_PX);
+  // The page's island and the popups always show theirs.
+  const mayHideHeader = (leafId: string): boolean => leafId !== routeLeafId && !floatOf(tree, leafId) && !bareLeaves.has(leafId);
+  const hidesHeader = (leaf: IslandLeaf): boolean => leaf.headerHidden === true && mayHideHeader(leaf.id);
+  /** What the header takes from the content: a hidden one is laid over it. */
+  const headerRoomOf = (leaf: IslandLeaf): number => (hidesHeader(leaf) ? HEADER_EDGE_PX : headerOf(leaf.id));
   // Not measured yet: no size rather than a zero one, which would read as "narrow".
   const routeWidth = !painted || !box.measured ? null : stacked ? box.width : routeRect?.width ?? null;
   const routeHeight = !painted || !box.measured ? null : stacked ? Math.max(0, box.height - (tabsInSheet ? 0 : PICKER_PX)) : routeRect ? Math.max(0, routeRect.height - (routeLeafId ? headerOf(routeLeafId) : HEADER_PX)) : null;
@@ -1251,8 +1263,16 @@ export function IslandWorkspaceView({
     if (result.tree.focus) focusActiveOf(result.tree, result.tree.focus);
   }, [apply, focusActiveOf]);
 
+  const hideHeader = useCallback((leafId: string, hidden: boolean) => {
+    const result = apply((tr) => setLeafHeaderHidden(tr, leafId, hidden));
+    // The header is painted elsewhere from now on: the focus follows it.
+    if (!result.refused) focusActiveOf(result.tree, leafId);
+  }, [apply, focusActiveOf]);
+
   // ------------------------------------------------------------- chassis
   const chassis: ReactElement[] = [];
+  /** The headers that hide, painted after the contents they are laid over. */
+  const hiddenHeaders: ReactElement[] = [];
   if (layout) {
     for (const leaf of leaves) {
       const rect = layout.islands[leaf.id];
@@ -1271,6 +1291,59 @@ export function IslandWorkspaceView({
         continue;
       }
       const popup = floatOf(tree, leaf.id);
+      const hides = hidesHeader(leaf);
+      // The page alone keeps no header, only the island's own fill.
+      const header = !(routeBare && leaf.id === routeLeafId) && !bareLeaves.has(leaf.id) && (
+        <IslandHeader
+          leaf={leaf}
+          types={types}
+          reveal={reveal}
+          titleOf={titleOf}
+          onDragTab={canDrag ? startTabDrag : undefined}
+          onMoveWindow={canDrag ? windowMove.start : undefined}
+          onActivate={(tabId) => apply((tr) => activateTab(tr, tabId))}
+          onClose={userClose}
+          onKeyActivate={activateFromKeyboard}
+          onKeyClose={closeFromKeyboard}
+          onMove={canDrop ? startMove : undefined}
+          canMoveIsland={shownLeaves.length > 1}
+          floating={!!popup}
+          pinned={popup?.pinned === true}
+          onNewTab={(tab) => { void newTabIn(leaf.id, tab); }}
+          onPopup={canDrop ? (tabId) => { apply((tr) => detachTab(tr, tabId, floatRectAt(0.5, 0.5))); } : undefined}
+          onDock={canDrop && popup ? () => {
+            apply((tr) => {
+              const place = placeHeldFor(tr, leaf.id);
+              return place ? dockInSlot(tr, leaf.id, place.id) : moveLeafToRoot(tr, leaf.id, 'right');
+            });
+          } : undefined}
+          // A column belongs to the page of its view: kept everywhere, it would be empty elsewhere.
+          onPin={canDrop && popup && !holdsOfPage(leaf) ? () => { apply((tr) => setFloatPinned(tr, leaf.id, popup.pinned !== true)); } : undefined}
+          // The island holding the page can neither fold nor close: the view must always paint it.
+          onMinimize={canDrop && leaf.id !== routeLeafId ? () => { minimize(leaf.id); } : undefined}
+          // Tab by tab, so each type hears its own close and the screen reader each title.
+          onCloseIsland={leaf.id !== routeLeafId ? () => { void requestClose(leaf.tabs.map((tab) => tab.id)); } : undefined}
+          onGlassScope={(scope) => { apply((tr) => setLeafGlassScope(tr, leaf.id, scope)); }}
+          headerHidden={hides}
+          onHideHeader={mayHideHeader(leaf.id) ? (hidden) => { hideHeader(leaf.id, hidden); } : undefined}
+          routeAgent={routeAgent}
+        />
+      );
+      if (hides && header) {
+        hiddenHeaders.push(
+          <HiddenIslandHeader
+            key={leaf.id}
+            islandId={leaf.id}
+            rect={rect}
+            reveal={reveal}
+            // A gesture under way aims at title bars.
+            wanted={drag !== null || moved !== null || moving !== null}
+            onFocusIsland={() => focusIsland(leaf.id)}
+          >
+            {header}
+          </HiddenIslandHeader>,
+        );
+      }
       chassis.push(
         <div
           key={leaf.id}
@@ -1287,39 +1360,7 @@ export function IslandWorkspaceView({
           onPointerDownCapture={() => focusIsland(leaf.id)}
         >
           <IslandGlassScopeProvider value={leaf.glassScope ?? null}><GlassClear /></IslandGlassScopeProvider>
-          {/* The page alone keeps no header, only the island's own fill. */}
-          {!(routeBare && leaf.id === routeLeafId) && !bareLeaves.has(leaf.id) && <IslandHeader
-            leaf={leaf}
-            types={types}
-            reveal={reveal}
-            titleOf={titleOf}
-            onDragTab={canDrag ? startTabDrag : undefined}
-            onMoveWindow={canDrag ? windowMove.start : undefined}
-            onActivate={(tabId) => apply((tr) => activateTab(tr, tabId))}
-            onClose={userClose}
-            onKeyActivate={activateFromKeyboard}
-            onKeyClose={closeFromKeyboard}
-            onMove={canDrop ? startMove : undefined}
-            canMoveIsland={shownLeaves.length > 1}
-            floating={!!popup}
-            pinned={popup?.pinned === true}
-            onNewTab={(tab) => { void newTabIn(leaf.id, tab); }}
-            onPopup={canDrop ? (tabId) => { apply((tr) => detachTab(tr, tabId, floatRectAt(0.5, 0.5))); } : undefined}
-            onDock={canDrop && popup ? () => {
-              apply((tr) => {
-                const place = placeHeldFor(tr, leaf.id);
-                return place ? dockInSlot(tr, leaf.id, place.id) : moveLeafToRoot(tr, leaf.id, 'right');
-              });
-            } : undefined}
-            // A column belongs to the page of its view: kept everywhere, it would be empty elsewhere.
-            onPin={canDrop && popup && !holdsOfPage(leaf) ? () => { apply((tr) => setFloatPinned(tr, leaf.id, popup.pinned !== true)); } : undefined}
-            // The island holding the page can neither fold nor close: the view must always paint it.
-            onMinimize={canDrop && leaf.id !== routeLeafId ? () => { minimize(leaf.id); } : undefined}
-            // Tab by tab, so each type hears its own close and the screen reader each title.
-            onCloseIsland={leaf.id !== routeLeafId ? () => { void requestClose(leaf.tabs.map((tab) => tab.id)); } : undefined}
-            onGlassScope={(scope) => { apply((tr) => setLeafGlassScope(tr, leaf.id, scope)); }}
-            routeAgent={routeAgent}
-          />}
+          {!hides && header}
         </div>,
       );
       if (popup && canDrop) {
@@ -1327,7 +1368,6 @@ export function IslandWorkspaceView({
         chassis.push(
           <FloatResizeFrame
             key={`${leaf.id}:resize`}
-            islandId={leaf.id}
             rect={popup.rect}
             at={rect}
             zIndex={above !== undefined ? above + 2 : undefined}
@@ -1399,9 +1439,9 @@ export function IslandWorkspaceView({
         wrapperClass = 'absolute flex flex-col overflow-hidden';
         style = rect ? {
           left: rect.x,
-          top: rect.y + headerOf(leaf.id),
+          top: rect.y + headerRoomOf(leaf),
           width: rect.width,
-          height: Math.max(0, rect.height - headerOf(leaf.id)),
+          height: Math.max(0, rect.height - headerRoomOf(leaf)),
         } : undefined;
       }
       if (painted && visible && !(routeBare && isRoute)) {
@@ -1529,6 +1569,7 @@ export function IslandWorkspaceView({
       {!painted && frameIsIsland && <IslandGlassScopeProvider value={singleGlass}><GlassClear /></IslandGlassScopeProvider>}
       {chassis}
       {contents}
+      {hiddenHeaders}
       {gutters}
       {moving && moveStage && (() => {
         const target = wholeSlot(moveStage.tree, dropOfMove(moveStage.tree, moving.target));
@@ -1641,8 +1682,8 @@ export function IslandWorkspaceView({
 /** The island an element of the workspace belongs to: its chassis (header), or the body of one of its tabs. */
 function islandOfElement(tree: IslandTree, el: Element | null, root: HTMLElement | null): string | null {
   if (!el || !root?.contains(el)) return null;
-  const chassis = el.closest('[data-island]');
-  if (chassis) return chassis.getAttribute('data-island');
+  const chassis = el.closest('[data-island], [data-island-header]');
+  if (chassis) return chassis.getAttribute('data-island') ?? chassis.getAttribute('data-island-header');
   const tabId = el.closest('[data-island-tab]')?.getAttribute('data-island-tab');
   if (!tabId) return null;
   if (tabId === HOST_ROUTE) {
@@ -1745,6 +1786,43 @@ function tabBarKeyDown(
   onKeyActivate(next);
 }
 
+/**
+ * The header of an island that hides it: over the content, whose place does not
+ * move, and seen with the pointer on the island's top edge, the keyboard in it,
+ * a long press on the island, or its menu open. Under the popups and gutters.
+ */
+function HiddenIslandHeader({ islandId, rect, reveal, wanted, onFocusIsland, children }: {
+  islandId: string;
+  rect: Rect;
+  reveal: IslandReveal | null;
+  wanted: boolean;
+  onFocusIsland: () => void;
+  children: ReactNode;
+}): ReactElement {
+  const shown = useIslandRevealed(reveal, islandId) || wanted;
+  return (
+    <div
+      data-island-header={islandId}
+      {...revealZone(islandId)}
+      className="pointer-events-none absolute z-[5]"
+      style={{ ...rectStyle(rect), ...CONFINED_VARS, height: HEADER_PX }}
+      onPointerDownCapture={onFocusIsland}
+    >
+      <div aria-hidden data-island-header-edge="" className="pointer-events-auto absolute inset-x-0 top-0" style={{ height: HEADER_EDGE_PX }} />
+      <div
+        data-island-header-bar=""
+        className={cn(
+          'relative rounded-t-[var(--timon-island-radius)] bg-popover shadow-elev-2',
+          revealClasses(true, shown),
+          'has-[[aria-haspopup][aria-expanded=true]]:pointer-events-auto has-[[aria-haspopup][aria-expanded=true]]:opacity-100',
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function IslandHeader({
   leaf,
   types,
@@ -1767,11 +1845,13 @@ function IslandHeader({
   onMinimize,
   onCloseIsland,
   onGlassScope,
+  headerHidden,
+  onHideHeader,
   routeAgent,
 }: {
   leaf: IslandLeaf;
   types: ReadonlyMap<string, IslandContentType>;
-  /** The controls at its right end hide at rest; `null`: they always show. */
+  /** The controls at its right end hide at rest; `null`, or on a popup: they always show. */
   reveal: IslandReveal | null;
   titleOf: (tab: IslandTab) => string;
   onActivate: (tabId: TabId) => void;
@@ -1800,6 +1880,10 @@ function IslandHeader({
   onCloseIsland?: () => void;
   /** Where this island's glass sits; `null` follows the Appearance setting. */
   onGlassScope?: (scope: GlassScope | null) => void;
+  /** This whole header hides at rest (`HiddenIslandHeader`). */
+  headerHidden?: boolean;
+  /** Absent where a header may not hide: a popup, the page's island. */
+  onHideHeader?: (hidden: boolean) => void;
   /** The agent the page is the chat of: the route's tab wears its avatar. */
   routeAgent?: string;
 }): ReactElement {
@@ -1924,7 +2008,7 @@ function IslandHeader({
         {newTabButton}
         </div>
       )}
-      <div data-island-controls="" className={cn('flex shrink-0 items-center gap-1 empty:hidden', revealClasses(reveal !== null, revealed || menuOpen))}>
+      <div data-island-controls="" className={cn('flex shrink-0 items-center gap-1 empty:hidden', revealClasses(reveal !== null && !floating, revealed || menuOpen))}>
       {detach && (
         <button
           type="button"
@@ -1971,6 +2055,12 @@ function IslandHeader({
               </DropdownMenuItem>
             )}
             {glassOn && <IslandGlassSubmenu value={leaf.glassScope ?? null} onChange={(scope) => { onGlassScope?.(scope); }} />}
+            {onHideHeader && (
+              <DropdownMenuItem data-island-menu="hide-header" onSelect={() => onHideHeader(!headerHidden)}>
+                {headerHidden ? <PanelTopOpen className="size-4" aria-hidden /> : <PanelTopClose className="size-4" aria-hidden />}
+                {headerHidden ? t('islands.header.show') : t('islands.header.hide')}
+              </DropdownMenuItem>
+            )}
             {menuTab.content.type !== HOST_ROUTE && (
               <DropdownMenuItem data-island-menu="close" onSelect={() => onClose(menuTab.id)}>
                 <X className="size-4" aria-hidden />
@@ -2078,7 +2168,6 @@ const FLOAT_RESIZE_HANDLES: { key: string; edges: FloatEdges; className: string 
  * pointer's pixels into the fractions the model stores.
  */
 function FloatResizeFrame({
-  islandId,
   rect,
   at,
   zIndex,
@@ -2086,7 +2175,6 @@ function FloatResizeFrame({
   box,
   onResize,
 }: {
-  islandId: string;
   /** The popup's place in the model (fractions). */
   rect: Rect;
   /** The same, on screen (pixels of the workspace). */
@@ -2116,8 +2204,6 @@ function FloatResizeFrame({
         <div
           key={key}
           data-island-float-resize-handle={key}
-          // The top ones lie over the header: on them, the pointer has not left it.
-          {...revealZone(edges.n ? islandId : undefined)}
           aria-hidden
           title={t('islands.resize')}
           className={cn('pointer-events-auto absolute touch-none', className)}

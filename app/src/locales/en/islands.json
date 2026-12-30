@@ -153,6 +153,10 @@
       "restore": "Show {title} again",
       "minimized": "Minimized popups"
     },
+    "header": {
+      "hide": "Hide header",
+      "show": "Always show header"
+    },
     "glass": {
       "menu": "Glass",
       "follow": "Follow the Appearance setting",
