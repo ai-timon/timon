@@ -50,7 +50,7 @@ async function mountZones(stored: Array<{ id: string; removed?: boolean } & Reco
   }, 'bell', handle as never);
   register({ slot: 'cockpit.widget', pluginId: 'fixture', key: 'bell', widget: { title: 'Bell', frame: 'none', bar: true, zone: 'topbar.widget' } }, Bell as never);
   // An ordinary card: no flat form, so the bar must refuse it.
-  register({ slot: 'cockpit.widget', pluginId: 'fixture', key: 'card', widget: { title: 'Card' } }, ({ handle }: Props) => React.createElement('div', { 'data-body': true }, React.createElement('p', null, 'card'), React.createElement('input', { 'data-field': true }), handle as never));
+  register({ slot: 'cockpit.widget', pluginId: 'fixture', key: 'card', widget: { title: 'Card', icon: '<svg data-card=""/>' } }, ({ handle }: Props) => React.createElement('div', { 'data-body': true }, React.createElement('p', null, 'card'), React.createElement('input', { 'data-field': true }), handle as never));
 
   const seen: { setPaletteOpen: (v: boolean) => void; editing: boolean; droppables: string[]; palette: string[]; dragging: string | null } = {
     setPaletteOpen: () => {}, editing: false, droppables: [], palette: [], dragging: null,
@@ -159,7 +159,7 @@ test('two cards whose shares no longer make 100 % still fill their column, with 
   }
 });
 
-test('resting the pointer on the title shows the drag hint, leaving the card hides it', async () => {
+test('resting the pointer on the title shows the drag hint, leaving the header or the card hides it', async () => {
   const { React, dom, until, cleanup } = await mountZones([
     { id: 'plugin:fixture:card', rail: 'droite', rang: 0, hauteur: 200 },
   ]);
@@ -175,6 +175,15 @@ test('resting the pointer on the title shows the drag hint, leaving the card hid
     assert.equal(card.getAttribute('data-drag-ready'), null, 'not at once');
     await until(() => card.getAttribute('data-drag-ready') === 'true', 'the hint after the delay');
     assert.ok(card.querySelector('.widget-chrome')!.className.includes('opacity-100'), 'the pill shows');
+    // jsdom lays nothing out: the header ends at y = 40.
+    header.getBoundingClientRect = () => new DOMRect(0, 0, 200, 40);
+    await React.act(async () => { pointer('pointermove', header); });
+    assert.equal(card.getAttribute('data-drag-ready'), 'true', 'still on the header');
+    header.getBoundingClientRect = () => new DOMRect(0, 0, 200, 0);
+    await React.act(async () => { pointer('pointermove', card.querySelector('[data-body] p')!); });
+    assert.equal(card.getAttribute('data-drag-ready'), null, 'gone once in the body');
+    await React.act(async () => { pointer('pointermove', header); });
+    await until(() => card.getAttribute('data-drag-ready') === 'true', 'the hint again');
     await React.act(async () => { card.dispatchEvent(new dom.window.MouseEvent('pointerout', { bubbles: true, relatedTarget: document.body })); });
     await until(() => card.getAttribute('data-drag-ready') === null, 'leaving the card to hide the hint');
   } finally {
@@ -230,8 +239,32 @@ test('a right click on the title opens the menu; the body and a field keep the b
     await React.act(async () => { assert.equal(press(card.querySelector('.widget-content > section > header')!), true); });
     await until(() => document.querySelectorAll('[role="menu"]').length > 0, 'the right click to open the menu');
     assert.equal(document.querySelectorAll('[role="menu"]').length, 1, 'the same menu as the gear');
+    const anchor = document.querySelector<HTMLElement>('[data-menu-pointer]')!;
+    assert.deepEqual([anchor.style.left, anchor.style.top, anchor.parentElement === document.body], ['40px', '50px', true], 'under the pointer, whatever box the card sits in');
   } finally {
     await cleanup();
+  }
+});
+
+test('a card wears the picto its widget declares, in its title or on its tab, at rest', async () => {
+  const alone = await mountZones([{ id: 'plugin:fixture:card', rail: 'droite', rang: 0, hauteur: 200 }]);
+  try {
+    const title = document.querySelector('[data-widget-id="plugin:fixture:card"] section > header > span:first-child')!;
+    assert.equal(title.querySelectorAll('span[aria-hidden]').length, 1);
+    assert.equal(title.textContent, 'Card');
+  } finally {
+    await alone.cleanup();
+  }
+  const stack = await mountZones([
+    { id: 'plugin:fixture:card', rail: 'droite', rang: 0, hauteur: 200, group: 'g', active: true },
+    { id: 'plugin:fixture:bell', rail: 'droite', rang: 1, hauteur: 200, group: 'g' },
+  ]);
+  try {
+    assert.equal(document.querySelectorAll('[id="tab-plugin:fixture:card"] [data-tab-picto]').length, 1);
+    assert.equal(document.querySelectorAll('[id="tab-plugin:fixture:bell"] [data-tab-picto]').length, 0, 'none declared, none shown');
+    assert.equal(document.querySelectorAll('.widget-content header span[aria-hidden]').length, 0, 'the tab wears it, not the title under it');
+  } finally {
+    await stack.cleanup();
   }
 });
 

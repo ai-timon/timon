@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { GripHorizontal, GripVertical } from 'lucide-react';
 import { accessOfWidget, computerAccess } from '@/lib/computer-access';
+import { Picto } from '@/components/picto';
 import { cn } from '@/lib/utils';
 import { useMobile } from '@/hooks/use-mobile';
 import { t } from '@/lib/i18n';
@@ -11,7 +12,7 @@ import { useWidgetHost } from './widget-host';
 import { insertionSide, type WidgetLayout } from './widget-layout';
 import { CONTROL, WidgetContextMenu, WidgetGear, wantsNativeMenu, type WidgetHeaderState } from './widget-menu';
 import { effectiveWidgetStyle, useWidgetStyleDefaults } from './use-widget-style';
-import { WidgetSelfProvider, type WidgetMenuItem, type WidgetSelf } from './widget-self';
+import { WidgetPictoContext, WidgetSelfProvider, type WidgetMenuItem, type WidgetSelf } from './widget-self';
 import type { WidgetOrientation } from './widget-dnd';
 
 /** Side where the insertion cursor is drawn on `targetId`. A widget coming
@@ -60,6 +61,8 @@ function WidgetTab({ entry, selected, onSelect, panelId, side, count, attention 
         side the tab will fall. The side is the one `insertionSide` will decide
         on drop; same function, so the line cannot lie. */}
     {cursor && <span aria-hidden data-cursor={cursor} className={cn('pointer-events-none absolute inset-y-0.5 z-10 w-[3px] rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary)/0.7)]', cursor === 'avant' ? '-left-[2px]' : '-right-[2px]')} />}
+    {/* Gone first when the strip runs out of room (`data-tight`). */}
+    {widget?.icon && <span data-tab-picto="" className="flex shrink-0"><Picto icon={widget.icon} className="size-3.5" /></span>}
     <span data-tab-title="" className="min-w-0 max-w-40 truncate">{short ?? widget?.title}</span>
     {!!count && <span data-tab-count="" className="shrink-0 tabular-nums text-muted-foreground">{count}</span>}
     {attention && <span aria-hidden data-tab-attention="" className="size-1.5 shrink-0 rounded-full bg-warning" />}
@@ -142,7 +145,7 @@ export function isOnTitleHandle(
  * There is no layout mode: a card is lifted by its title at any time. Resting
  * the pointer on the title for `DRAG_HINT_DELAY` shows the hint — the grab
  * cursor, and a small pill with the grip and the gear at the top of the card
- * (`data-drag-ready`). The gear's menu also opens by a right click on the
+ * (`data-drag-ready`), until the pointer leaves the header. The gear's menu also opens by a right click on the
  * title. Heights are the zone's business (`WidgetZone`): a card only receives
  * its share of the column, `part`.
  *
@@ -210,8 +213,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [memberKey, tabbed, entry.id, publishCount, publishMenu, publishAttention]);
   // The drag hint: armed while the pointer rests on the title, shown after
-  // the delay, kept until the pointer leaves the card — the pill it shows
-  // sits below the title, and must stay while the pointer goes to it.
+  // the delay, kept while the pointer is on the header or on the pill itself.
   const [hintShown, setHintShown] = useState(false);
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const disarm = useCallback(() => {
@@ -303,6 +305,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
     }}
     onPointerMove={(e) => {
       if (headerPointed && e.pointerType !== 'touch' && e.target instanceof Node && frame.current?.contains(e.target) && !isOnShownHeader(frame.current, e.clientY, hintShown)) setHeaderPointed(false);
+      if (hintShown && !bare && e.pointerType === 'mouse' && e.target instanceof Node && frame.current?.contains(e.target) && !isOnShownHeader(frame.current, e.clientY, true)) setHintShown(false);
       if (e.pointerType !== 'mouse' || host.dragging || hintShown) return;
       if (!onTitle(e, true)) { disarm(); return; }
       if (hintTimer.current === null) hintTimer.current = setTimeout(() => { hintTimer.current = null; setHintShown(true); }, DRAG_HINT_DELAY);
@@ -368,9 +371,9 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
         // `hidden` the class, not only the attribute: the attribute loses to `flex`.
         hidden={!front || undefined}
         className={front ? cn('widget-content flex', horizontal ? 'h-full items-center gap-0.5' : bare ? 'min-w-0 flex-col items-start' : 'min-h-0 min-w-0 flex-1 flex-col', tabbed && 'overflow-hidden', host.dragging && !bare && '[&_*]:!pointer-events-none pointer-events-none') : 'hidden'}>
-        {painted && <WidgetSelfProvider value={selves.get(member.id) ?? null}>
+        {painted && <WidgetSelfProvider value={selves.get(member.id) ?? null}><WidgetPictoContext.Provider value={tabbed ? null : painted.icon ?? null}>
           {painted.render({ editing: front && (host.editing || hintShown), className: mobile || bare ? undefined : 'h-full', handle: front ? inline ?? undefined : undefined, onReplace: (id) => host.onReplace(member.id, id), orientation, compact: bare })}
-        </WidgetSelfProvider>}
+        </WidgetPictoContext.Provider></WidgetSelfProvider>}
       </div>;
     })}
     {/* The docking target covers the whole card (the surface the hand

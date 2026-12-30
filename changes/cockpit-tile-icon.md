@@ -1,4 +1,4 @@
 ---
 type: changed
 ---
-A widget's tile no longer shows a four-square icon between its drag handle and its title.
+A widget shows its own icon beside its title at all times, as the terminal and the browser do, instead of the four-square icon every cockpit tile shared.

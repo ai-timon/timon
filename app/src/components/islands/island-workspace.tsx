@@ -28,6 +28,7 @@ import {
   useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type ReactNode,
@@ -118,6 +119,7 @@ import { SWIPE_AREA, useTabSwipe } from './use-tab-swipe';
 import { gridHandles, type GridStage, type IslandBoundary } from '@/lib/island-grid';
 import { snapShortened } from '@/lib/island-snap';
 import { isAddWidgetPlaceholder } from '@/components/widget-host/add-widget';
+import { useWidgetCatalog } from '@/components/widget-host/use-widget-catalog';
 import { boardWidgets, closedCards, holdsGrid, WIDGET_CARD_TYPE, widgetOfTab } from '@/components/cockpit/cockpit-bento';
 import { useCockpitBoardValue, type IslandBoard } from '@/components/cockpit/use-cockpit-board';
 import { beginIslandDrag, setIslandWindowMoving, useIslandDrag, type IslandDrag } from '@/lib/island-drag';
@@ -154,7 +156,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuPointerTrigger,
   DropdownMenuTrigger,
+  POINTER_MENU_PLACE,
 } from '@/components/ui/dropdown-menu';
 import { GlassClear, IslandGlassScopeProvider, useGlassScope } from '@/components/glass-scope';
 import { type GlassScope } from '@/lib/glass-scope';
@@ -1837,6 +1841,8 @@ function HiddenIslandHeader({ islandId, rect, reveal, wanted, onFocusIsland, chi
           'relative rounded-t-[var(--timon-island-radius)] bg-popover shadow-elev-2',
           revealClasses(true, shown),
           'has-[[aria-haspopup][aria-expanded=true]]:pointer-events-auto has-[[aria-haspopup][aria-expanded=true]]:opacity-100',
+          // Opened by a right click, the menu hangs from the pointer, outside this bar.
+          'has-[[data-island-menu-open]]:pointer-events-auto has-[[data-island-menu-open]]:opacity-100',
         )}
       >
         {children}
@@ -1914,11 +1920,14 @@ function IslandHeader({
   const single = leaf.tabs.length === 1;
   // The menu is the header's, and also each tab's context menu: it then
   // speaks of that tab rather than the active one.
-  const [menuOpen, setMenuOpen] = useState(false);
+  // A right click opens it under the pointer, the chevron and the keyboard from the chevron.
+  const [menuFrom, setMenuFrom] = useState<'chevron' | 'pointer' | null>(null);
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const menuOpen = menuFrom !== null;
   const revealed = useIslandRevealed(reveal, leaf.id);
   const [menuTabId, setMenuTabId] = useState<TabId | null>(null);
   const menuTab = leaf.tabs.find((tab) => tab.id === menuTabId) ?? active;
-  const openMenuFor = onMove ? (tabId: TabId) => { setMenuTabId(tabId); setMenuOpen(true); } : undefined;
+  const openMenuFor = onMove ? (tabId: TabId) => { setMenuTabId(tabId); setMenuFrom('chevron'); } : undefined;
   const canMoveTab = !single || canMoveIsland;
   const onMoveKey = onMove ? (tabId: TabId, what: 'tab' | 'island') => {
     if (what === 'island' ? canMoveIsland : canMoveTab) onMove(what === 'island' ? { kind: 'island', islandId: leaf.id } : { kind: 'tab', tabId });
@@ -1926,7 +1935,62 @@ function IslandHeader({
   const moveHint = onMove ? t('islands.move.keys') : undefined;
   // With the glass on, every island's menu says where its glass sits.
   const glassOn = useGlassScope() !== null && !!onGlassScope;
-  const menuHasItems = glassOn || menuTab.content.type !== HOST_ROUTE || (floating === true && !!(onDock || onPin || onMinimize));
+  const hasItems = (tab: IslandTab) => glassOn || tab.content.type !== HOST_ROUTE || (floating === true && !!(onDock || onPin || onMinimize));
+  const menuHasItems = hasItems(menuTab);
+  // Anywhere on the header: about the tab under the pointer, else the shown one.
+  const onHeaderContextMenu = onMove ? (e: ReactMouseEvent<HTMLElement>) => {
+    // The menu itself bubbles through here, from its portal.
+    if (!(e.target instanceof Element) || !e.currentTarget.contains(e.target)) return;
+    const id = e.target.closest<HTMLElement>('[data-island-tab-handle]')?.dataset.islandTabHandle;
+    const tab = leaf.tabs.find((x) => x.id === id) ?? active;
+    if (!hasItems(tab)) return;
+    e.preventDefault();
+    setMenuTabId(tab.id);
+    setMenuAt({ x: e.clientX, y: e.clientY });
+    setMenuFrom('pointer');
+  } : undefined;
+  const closeMenu = () => { setMenuFrom(null); setMenuTabId(null); };
+  const menuItems = (
+    <>
+      {onPopup && !floating && menuTab.content.type !== HOST_ROUTE && (
+        <DropdownMenuItem data-island-menu="popup" onSelect={() => onPopup(menuTab.id)}>
+          <AppWindow className="size-4" aria-hidden />
+          {t('islands.popup.open', { title: titleOf(menuTab) })}
+        </DropdownMenuItem>
+      )}
+      {onDock && floating && (
+        <DropdownMenuItem data-island-menu="dock" onSelect={onDock}>
+          <PanelRight className="size-4" aria-hidden />
+          {t('islands.popup.dock')}
+        </DropdownMenuItem>
+      )}
+      {onPin && floating && (
+        <DropdownMenuItem data-island-menu="pin" onSelect={onPin}>
+          {pinned ? <PinOff className="size-4" aria-hidden /> : <Pin className="size-4" aria-hidden />}
+          {pinned ? t('islands.popup.unpin') : t('islands.popup.pin')}
+        </DropdownMenuItem>
+      )}
+      {onMinimize && floating && (
+        <DropdownMenuItem data-island-menu="minimize" onSelect={onMinimize}>
+          <Minus className="size-4" aria-hidden />
+          {t('islands.popup.minimize')}
+        </DropdownMenuItem>
+      )}
+      {glassOn && <IslandGlassSubmenu value={leaf.glassScope ?? null} onChange={(scope) => { onGlassScope?.(scope); }} />}
+      {onHideHeader && (
+        <DropdownMenuItem data-island-menu="hide-header" onSelect={() => onHideHeader(!headerHidden)}>
+          {headerHidden ? <PanelTopOpen className="size-4" aria-hidden /> : <PanelTopClose className="size-4" aria-hidden />}
+          {headerHidden ? t('islands.header.show') : t('islands.header.hide')}
+        </DropdownMenuItem>
+      )}
+      {menuTab.content.type !== HOST_ROUTE && (
+        <DropdownMenuItem data-island-menu="close" onSelect={() => onClose(menuTab.id)}>
+          <X className="size-4" aria-hidden />
+          {t('islands.closeTab', { title: titleOf(menuTab) })}
+        </DropdownMenuItem>
+      )}
+    </>
+  );
   // Right after the last tab, not at the far end of the bar: it adds to that row.
   const newTabButton = onNewTab && active.content.type !== HOST_ROUTE && types.get(active.content.type)?.options.newTab ? (
     <button
@@ -1942,7 +2006,13 @@ function IslandHeader({
     </button>
   ) : null;
   return (
-    <div {...revealZone(leaf.id)} className="group/head flex shrink-0 items-center gap-1 px-1.5" style={{ height: HEADER_PX }}>
+    <div
+      {...revealZone(leaf.id)}
+      data-island-menu-open={menuFrom === 'pointer' ? '' : undefined}
+      onContextMenu={onHeaderContextMenu}
+      className="group/head flex shrink-0 items-center gap-1 px-1.5"
+      style={{ height: HEADER_PX }}
+    >
       {onMoveWindow && (
         // The island's handle: the whole island, all its tabs, moved like a window (§12).
         <span
@@ -1950,7 +2020,11 @@ function IslandHeader({
           onPointerDown={(e) => onMoveWindow(e, leaf.id)}
           title={t('islands.drag.island')}
           aria-hidden
-          className="shrink-0 cursor-grab touch-none select-none rounded p-0.5 text-muted-foreground/70 hover:bg-muted hover:text-foreground active:cursor-grabbing"
+          // Seen with the pointer on the header only. Its room stays, and so does its press: a finger has no hover.
+          className={cn(
+            'shrink-0 cursor-grab touch-none select-none rounded p-0.5 text-muted-foreground/70 transition-opacity duration-150 hover:bg-muted hover:text-foreground active:cursor-grabbing',
+            !revealed && 'opacity-0',
+          )}
         >
           <GripVertical className="size-3.5" />
         </span>
@@ -1962,7 +2036,6 @@ function IslandHeader({
           // Reached by the focus key (F6), not by Tab: it is a title.
           tabIndex={-1}
           onPointerDown={onMoveWindow ? (e) => onMoveWindow(e, leaf.id) : undefined}
-          onContextMenu={openMenuFor ? (e) => { e.preventDefault(); openMenuFor(active.id); } : undefined}
           aria-keyshortcuts={onMove ? 'M Shift+M' : undefined}
           title={moveHint}
           onKeyDown={openMenuFor ? (e) => {
@@ -1999,7 +2072,6 @@ function IslandHeader({
                 data-island-tab-handle={tab.id}
                 draggable={!!onDragTab}
                 onDragStart={onDragTab ? (e) => onDragTab(e, tab) : undefined}
-                onContextMenu={openMenuFor ? (e) => { e.preventDefault(); openMenuFor(tab.id); } : undefined}
                 className={cn(
                   'group flex shrink-0 items-center gap-1 rounded-md pl-2 pr-1 text-xs transition-colors',
                   // Surface contrast, never an underline (rule 16).
@@ -2043,7 +2115,7 @@ function IslandHeader({
         </button>
       )}
       {onMove && menuHasItems && (
-        <DropdownMenu open={menuOpen} onOpenChange={(open) => { setMenuOpen(open); if (!open) setMenuTabId(null); }}>
+        <DropdownMenu open={menuFrom === 'chevron'} onOpenChange={(open) => { if (open) setMenuFrom('chevron'); else closeMenu(); }}>
           <DropdownMenuTrigger
             aria-label={t('islands.menu')}
             title={t('islands.menu')}
@@ -2051,45 +2123,13 @@ function IslandHeader({
           >
             <ChevronDown className="size-3.5" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {onPopup && !floating && menuTab.content.type !== HOST_ROUTE && (
-              <DropdownMenuItem data-island-menu="popup" onSelect={() => onPopup(menuTab.id)}>
-                <AppWindow className="size-4" aria-hidden />
-                {t('islands.popup.open', { title: titleOf(menuTab) })}
-              </DropdownMenuItem>
-            )}
-            {onDock && floating && (
-              <DropdownMenuItem data-island-menu="dock" onSelect={onDock}>
-                <PanelRight className="size-4" aria-hidden />
-                {t('islands.popup.dock')}
-              </DropdownMenuItem>
-            )}
-            {onPin && floating && (
-              <DropdownMenuItem data-island-menu="pin" onSelect={onPin}>
-                {pinned ? <PinOff className="size-4" aria-hidden /> : <Pin className="size-4" aria-hidden />}
-                {pinned ? t('islands.popup.unpin') : t('islands.popup.pin')}
-              </DropdownMenuItem>
-            )}
-            {onMinimize && floating && (
-              <DropdownMenuItem data-island-menu="minimize" onSelect={onMinimize}>
-                <Minus className="size-4" aria-hidden />
-                {t('islands.popup.minimize')}
-              </DropdownMenuItem>
-            )}
-            {glassOn && <IslandGlassSubmenu value={leaf.glassScope ?? null} onChange={(scope) => { onGlassScope?.(scope); }} />}
-            {onHideHeader && (
-              <DropdownMenuItem data-island-menu="hide-header" onSelect={() => onHideHeader(!headerHidden)}>
-                {headerHidden ? <PanelTopOpen className="size-4" aria-hidden /> : <PanelTopClose className="size-4" aria-hidden />}
-                {headerHidden ? t('islands.header.show') : t('islands.header.hide')}
-              </DropdownMenuItem>
-            )}
-            {menuTab.content.type !== HOST_ROUTE && (
-              <DropdownMenuItem data-island-menu="close" onSelect={() => onClose(menuTab.id)}>
-                <X className="size-4" aria-hidden />
-                {t('islands.closeTab', { title: titleOf(menuTab) })}
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
+          <DropdownMenuContent align="end">{menuItems}</DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {onMove && menuHasItems && menuAt && (
+        <DropdownMenu open={menuFrom === 'pointer'} onOpenChange={(open) => { if (!open) closeMenu(); }}>
+          <DropdownMenuPointerTrigger at={menuAt} />
+          <DropdownMenuContent {...POINTER_MENU_PLACE} onCloseAutoFocus={(e) => e.preventDefault()}>{menuItems}</DropdownMenuContent>
         </DropdownMenu>
       )}
       {onMinimize && (
@@ -2257,9 +2297,9 @@ function TabGlyph({ tab, types, routeAgent }: { tab: IslandTab; types: ReadonlyM
   // The page's island is told by what it cannot do (no close, no fold), not by a picto;
   // only an agent's chat page wears that agent's avatar.
   if (tab.content.type === HOST_ROUTE) return routeAgent ? <ChatTabIcon params={{ agent: routeAgent }} className={cls} /> : null;
-  // A widget is told by its title: one drawing shared by every card says nothing,
-  // and reads as a second handle beside the grip.
-  if (tab.content.type === WIDGET_CARD_TYPE) return null;
+  // The widget's own drawing, never the content type's: one shared by every card
+  // says nothing, and reads as a second handle beside the grip.
+  if (tab.content.type === WIDGET_CARD_TYPE) return <WidgetGlyph widget={tab.content.params.widget} className={cls} />;
   const options = types.get(tab.content.type)?.options;
   if (options?.tabIcon) {
     const Icon = options.tabIcon;
@@ -2267,6 +2307,12 @@ function TabGlyph({ tab, types, routeAgent }: { tab: IslandTab; types: ReadonlyM
   }
   if (options?.icon) return <Picto icon={options.icon} className={cls} />;
   return <AppWindow aria-hidden className={cls} />;
+}
+
+function WidgetGlyph({ widget, className }: { widget: unknown; className: string }): ReactElement | null {
+  const { lookup } = useWidgetCatalog();
+  const icon = typeof widget === 'string' ? lookup(widget)?.icon : undefined;
+  return icon ? <Picto icon={icon} className={className} /> : null;
 }
 
 function CloseTabButton({ title, onClick, tabIndex }: { title: string; onClick: () => void; tabIndex?: number }): ReactElement {
@@ -2336,6 +2382,9 @@ function StackPicker({
   onGlassScope: (leafId: string, scope: GlassScope | null) => void;
 }): ReactElement {
   const [menuTabId, setMenuTabId] = useState<TabId | null>(null);
+  /** Where a right click asked for it; `null`: from the arrow or the keyboard. */
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const openMenu = (tabId: TabId, at: { x: number; y: number } | null = null) => { setMenuAt(at); setMenuTabId(tabId); };
   const [dragged, setDragged] = useState<TabId | null>(null);
   const [over, setOver] = useState<TabId | null>(null);
   const menuTab = tabs.find((tab) => tab.id === menuTabId) ?? null;
@@ -2359,7 +2408,7 @@ function StackPicker({
       aria-orientation={sheet ? 'vertical' : undefined}
       className={sheet ? 'flex flex-col gap-1' : 'flex shrink-0 items-center gap-1 overflow-x-auto px-2'}
       style={sheet ? undefined : { height: PICKER_PX }}
-      onKeyDown={(e) => tabBarKeyDown(e, tabs, onKeyActivate, onKeyClose, setMenuTabId)}
+      onKeyDown={(e) => tabBarKeyDown(e, tabs, onKeyActivate, onKeyClose, openMenu)}
     >
       {tabs.map((tab) => {
         const selected = tab.id === shown;
@@ -2390,7 +2439,7 @@ function StackPicker({
               setDragged(null);
               setOver(null);
             }}
-            onContextMenu={(e) => { e.preventDefault(); setMenuTabId(tab.id); }}
+            onContextMenu={(e) => { e.preventDefault(); openMenu(tab.id, { x: e.clientX, y: e.clientY }); }}
             className={cn(
               'group/head flex shrink-0 items-center gap-1 pl-3 pr-1',
               // A finger picks and closes these: the height of a line of a menu.
@@ -2430,7 +2479,7 @@ function StackPicker({
                 aria-label={t('islands.menu')}
                 title={t('islands.menu')}
                 tabIndex={-1}
-                onClick={() => setMenuTabId(tab.id)}
+                onClick={() => openMenu(tab.id)}
                 className="shrink-0 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <ChevronDown className="size-3.5" />
@@ -2443,9 +2492,11 @@ function StackPicker({
       })}
       {/* One menu for the row, anchored to nothing visible: opened by the arrow, a right click or the Menu key. */}
       <DropdownMenu modal={false} open={menuTab !== null} onOpenChange={(open) => { if (!open) setMenuTabId(null); }}>
-        <DropdownMenuTrigger aria-hidden tabIndex={-1} className="pointer-events-none size-0 shrink-0 opacity-0" />
+        {menuAt
+          ? <DropdownMenuPointerTrigger at={menuAt} />
+          : <DropdownMenuTrigger aria-hidden tabIndex={-1} className="pointer-events-none size-0 shrink-0 opacity-0" />}
         {menuTab && (
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent {...(menuAt ? POINTER_MENU_PLACE : { align: 'end' as const })}>
             {earlier && (
               <DropdownMenuItem data-stack-menu-item="earlier" onSelect={earlier}>
                 <ChevronLeft className="size-4" aria-hidden />
