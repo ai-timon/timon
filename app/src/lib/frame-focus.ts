@@ -86,6 +86,8 @@ export type FrameFocusTracker = {
   /** The focus is in the document and came in by a legitimate way (D4.1), on a card not
    *  neutralized: what a `submit` requires (D6). A mouse merely over it is not enough. */
   legitimatelyInside(): boolean;
+  /** The page the focus was in is gone, its iframe moved and loaded again: nobody is inside any more. */
+  leave(): void;
   readonly state: FrameFocusState;
   dispose(): void;
 };
@@ -247,6 +249,7 @@ export function createFrameFocusTracker(options: {
       armed = true;
       if (state.overlay) set({ overlay: false });
     },
+    leave: exit,
     reactivate() {
       iframe.removeAttribute('inert');
       reactivated = true;

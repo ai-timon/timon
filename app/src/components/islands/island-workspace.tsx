@@ -174,7 +174,7 @@ import {
   type IslandContentValue,
 } from './island-content';
 import { usePublishIslandSnapshot } from './use-island-snapshot';
-import { useIslandWindowMove, type IslandStage } from './use-island-window-move';
+import { useIslandWindowMove, type IslandStage, type IslandWindowMove } from './use-island-window-move';
 import { ISLANDS_SUFFIX } from '@/lib/island-presets';
 import { arrangementIdOf } from '@/lib/island-arrangements';
 import { useArrangementName } from '@/lib/island-arrangements-store';
@@ -1305,6 +1305,7 @@ export function IslandWorkspaceView({
           titleOf={titleOf}
           onDragTab={canDrag ? startTabDrag : undefined}
           onMoveWindow={canDrag ? windowMove.start : undefined}
+          dockHint={moved?.leafId === leaf.id ? moved.hint : null}
           onActivate={(tabId) => apply((tr) => activateTab(tr, tabId))}
           onClose={userClose}
           onKeyActivate={activateFromKeyboard}
@@ -1864,6 +1865,7 @@ function IslandHeader({
   onKeyClose,
   onDragTab,
   onMoveWindow,
+  dockHint,
   onMove,
   canMoveIsland,
   onNewTab,
@@ -1893,6 +1895,8 @@ function IslandHeader({
   onDragTab?: (e: React.DragEvent, tab: IslandTab) => void;
   /** The island's handle pressed: it moves like a window (§12). */
   onMoveWindow?: (e: React.PointerEvent<HTMLElement>, leafId: string) => void;
+  /** Said beside the title while this popup is dragged. */
+  dockHint: IslandWindowMove['hint'];
   /** The keyboard's "Move…" (§11), keys M / Shift+M on a tab; absent while nothing may move. */
   onMove?: (source: IslandDragSource) => void;
   canMoveIsland: boolean;
@@ -1942,7 +1946,7 @@ function IslandHeader({
   } : undefined;
   const dragHint = t(floating ? 'islands.drag.popup' : 'islands.drag.island');
   const moveKeys = onMove ? t('islands.move.keys') : undefined;
-  // A popup docks with Shift only, and nothing on screen says so before.
+  // A popup docks with Shift only: its tooltip says so before the drag, `dockHint` during it.
   const moveHint = floating && onMoveWindow ? [dragHint, moveKeys].filter(Boolean).join('\n') : moveKeys;
   // With the glass on, every island's menu says where its glass sits.
   const glassOn = useGlassScope() !== null && !!onGlassScope;
@@ -2016,6 +2020,16 @@ function IslandHeader({
       <Plus className="size-3.5" />
     </button>
   ) : null;
+  // The title gives way to it: on a narrow popup it is the hint that must be read.
+  const dockHintPill = dockHint && (
+    <span
+      aria-hidden
+      data-island-dock-hint={dockHint}
+      className="shrink-0 whitespace-nowrap rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-foreground"
+    >
+      {t(dockHint === 'key' ? 'islands.drag.dockKey' : 'islands.drag.dockEdge')}
+    </span>
+  );
   return (
     <div
       {...revealZone(leaf.id)}
@@ -2024,22 +2038,6 @@ function IslandHeader({
       className="group/head flex shrink-0 items-center gap-1 px-1.5"
       style={{ height: HEADER_PX }}
     >
-      {onMoveWindow && (
-        // The island's handle: the whole island, all its tabs, moved like a window (§12).
-        <span
-          data-island-move-handle=""
-          onPointerDown={(e) => onMoveWindow(e, leaf.id)}
-          title={dragHint}
-          aria-hidden
-          // Seen with the pointer on the header only. Its room stays, and so does its press: a finger has no hover.
-          className={cn(
-            'shrink-0 cursor-grab touch-none select-none rounded p-0.5 text-muted-foreground/70 transition-opacity duration-150 hover:bg-muted hover:text-foreground active:cursor-grabbing',
-            !revealed && 'opacity-0',
-          )}
-        >
-          <GripVertical className="size-3.5" />
-        </span>
-      )}
       {single ? (
         <div
           className={cn('flex min-w-0 flex-1 items-center gap-1.5 pl-0 outline-none', onMoveWindow && 'cursor-grab touch-none select-none active:cursor-grabbing')}
@@ -2057,6 +2055,7 @@ function IslandHeader({
         >
           <TabGlyph tab={active} types={types} routeAgent={routeAgent} />
           <span className="truncate text-xs font-medium text-foreground">{titleOf(active)}</span>
+          {dockHintPill}
           {active.content.type !== HOST_ROUTE && !onCloseIsland && (
             <CloseTabButton title={titleOf(active)} onClick={() => onClose(active.id)} />
           )}
@@ -2112,6 +2111,25 @@ function IslandHeader({
         </div>
         {newTabButton}
         </div>
+      )}
+      {/* Beside the tabs, not among them: their row scrolls. */}
+      {!single && dockHintPill}
+      {onMoveWindow && (
+        // The island's handle: the whole island, all its tabs, moved like a window (§12).
+        // After the title, or the room it keeps while unseen would push the picto off the edge.
+        <span
+          data-island-move-handle=""
+          onPointerDown={(e) => onMoveWindow(e, leaf.id)}
+          title={dragHint}
+          aria-hidden
+          // Seen with the pointer on the header only. Its room stays, and so does its press: a finger has no hover.
+          className={cn(
+            'shrink-0 cursor-grab touch-none select-none rounded p-0.5 text-muted-foreground/70 transition-opacity duration-150 hover:bg-muted hover:text-foreground active:cursor-grabbing',
+            !revealed && 'opacity-0',
+          )}
+        >
+          <GripVertical className="size-3.5" />
+        </span>
       )}
       <div data-island-controls="" className={cn('flex shrink-0 items-center gap-1 empty:hidden', revealClasses(reveal !== null && !floating, revealed || menuOpen))}>
       {detach && (
