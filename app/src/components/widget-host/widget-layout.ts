@@ -12,6 +12,7 @@
  * historical name `rail`: it is the key written in the placements already
  * persisted, and renaming it would invalidate them all.
  */
+import { nestsColumns } from './column-widget';
 
 export type ZoneId = string;
 export type WidgetHeightMode = 'fixed' | 'fill';
@@ -56,7 +57,12 @@ export type WidgetLayout = {
   untitled?: boolean;
   /** The whole header (a stack's tab strip) stays out of sight until pointed at or reached by the keyboard. */
   headerHidden?: boolean;
+  /** A "Column" card only (`widget-columns.ts`): the columns it holds, and the one it shows. */
+  columns?: WidgetColumn[];
+  column?: string;
 };
+
+export type WidgetColumn = { id: string; name?: string };
 
 /** A widget's constraints, extracted from the registry to keep this module pure. */
 export type WidgetConstraints = {
@@ -133,7 +139,22 @@ function readEntry(raw: unknown): WidgetLayout | null {
   if (typeof o.transparentAt === 'number' && Number.isFinite(o.transparentAt)) e.transparentAt = o.transparentAt;
   if (o.untitled === true) e.untitled = true;
   if (o.headerHidden === true) e.headerHidden = true;
+  const columns = readColumns(o.columns);
+  if (columns.length > 0) e.columns = columns;
+  if (typeof o.column === 'string' && COLUMN_ID.test(o.column)) e.column = o.column;
   return e;
+}
+
+const COLUMN_ID = /^[a-z0-9]{1,8}$/;
+
+function readColumns(raw: unknown): WidgetColumn[] {
+  const out: WidgetColumn[] = [];
+  for (const item of Array.isArray(raw) ? raw : []) {
+    const { id, name } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    if (typeof id !== 'string' || !COLUMN_ID.test(id) || out.some((c) => c.id === id)) continue;
+    out.push({ id, ...(typeof name === 'string' && name.trim() ? { name } : {}) });
+  }
+  return out;
 }
 
 /**
@@ -229,6 +250,8 @@ export function mergeLayout(
       if (!c) continue; // widget gone from the registry → ignored
       if (seen.has(e.id)) continue; // duplicate left by a corrupted storage
       seen.add(e.id);
+      // A row written by hand, or by a version without the rule: put away rather than painted inside itself.
+      if (nestsColumns(e.id, e.rail)) e.removed = true;
       fromStorage.push({ ...e, ...(c.heightMode && !e.heightMode ? { heightMode: c.heightMode } : {}), hauteur: Math.max(c.minHeight, e.hauteur) });
     }
   }
@@ -395,7 +418,7 @@ export function moveWidget(
   beforeId: string | null,
 ): WidgetLayout[] {
   const source = layout.find((w) => w.id === id);
-  if (!source) return layout;
+  if (!source || nestsColumns(id, targetZone)) return layout;
 
   const { placed, removed } = partition(layout);
   const groups = groupByZone(placed.filter((w) => w.id !== id));
@@ -608,7 +631,7 @@ export function setWidgetHeightMode(
 /** Merge one dragged tab into a target stack; siblings remain in place. */
 export function dockWidget(layout: WidgetLayout[], id: string, targetId: string): WidgetLayout[] {
   const target = layout.find((w) => w.id === targetId && !w.removed);
-  if (!target || id === targetId || !layout.some((w) => w.id === id)) return layout;
+  if (!target || id === targetId || nestsColumns(id, target.rail) || !layout.some((w) => w.id === id)) return layout;
   const group = target.group ?? newStackGroup(layout, target.id);
   const moved = moveWidget(layout, id, target.rail, target.id);
   return moved.map((w) => w.id === id || w.id === target.id || (w.group === group && w.rail === target.rail)

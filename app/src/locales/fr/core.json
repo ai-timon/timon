@@ -2269,6 +2269,10 @@
     "close": "Fermer"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Colonne",
+      "description": "Plusieurs colonnes de widgets au même endroit : empilez ce que vous voulez dans chacune, et passez de l’une à l’autre avec les tirets du haut."
+    },
     "jobs": {
       "title": "Chantiers",
       "description": "Les chantiers Kanban qui atterrissent par une pull request, rangés par ce qu'ils attendent : état, contrôles, et aperçu du diff avant le push."
@@ -2336,6 +2340,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Colonnes",
+      "numbered": "Colonne {n}",
+      "add": "Ajouter une colonne",
+      "rename": "Renommer cette colonne",
+      "remove": "Retirer cette colonne",
+      "name": "Nom de la colonne",
+      "placed": "{title} placé dans la colonne."
+    },
     "placeholder": {
       "title": "Votre widget ici",
       "add": "Ajouter un widget",

@@ -128,6 +128,11 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       // "Your widget here", placed by the fresh-install arrangements only.
       ['plugin:@timon/ui-layout:add-widget', 'Your widget here', 'gauche', 160, 120],
       ['plugin:@timon/ui-layout:add-widget-2', 'Your widget here', 'gauche', 160, 120],
+      // Columns of widgets in one card: as many as a view may hold.
+      ['plugin:@timon/ui-layout:column', 'Column', 'gauche', 420, 200],
+      ['plugin:@timon/ui-layout:column-2', 'Column', 'gauche', 420, 200],
+      ['plugin:@timon/ui-layout:column-3', 'Column', 'gauche', 420, 200],
+      ['plugin:@timon/ui-layout:column-4', 'Column', 'gauche', 420, 200],
       // The top bar's agent tabs and the former "Agents list" card, one
       // widget: first placed in the middle of the top bar (TODO #479).
       ['plugin:@timon/agents:working', 'Working agents', 'topbar.center.widget', 300, 120],

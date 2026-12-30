@@ -2052,6 +2052,10 @@
     "topbarCenterWidgets": "Środek górnego paska"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Kolumna",
+      "description": "Kilka kolumn widżetów w jednym miejscu: w każdej ułóż, co chcesz, i przełączaj je kreskami u góry."
+    },
     "clock": {
       "title": "Zegar",
       "description": "Godzina i data."
@@ -2106,6 +2110,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Kolumny",
+      "numbered": "Kolumna {n}",
+      "add": "Dodaj kolumnę",
+      "rename": "Zmień nazwę tej kolumny",
+      "remove": "Usuń tę kolumnę",
+      "name": "Nazwa kolumny",
+      "placed": "Umieszczono w kolumnie: {title}."
+    },
     "placeholder": {
       "title": "Twój widżet tutaj",
       "add": "Dodaj widżet",

@@ -110,7 +110,8 @@ import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle 
 import { mayCloseTabs } from '@/lib/island-close';
 import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-poll';
 import { BESIDE_SETTINGS, cutoutOf, publishCutouts } from '@/lib/settings-cutout';
-import { aimAtColumns } from './column-drop';
+import { columnOfZone } from '@/components/widget-host/column-widget';
+import { aimAtColumns, aimAtColumnWidget } from './column-drop';
 import { IslandDropLayer, IslandDropPreview, pageFrameRect, StageLayer } from './island-drop-layer';
 import { PageColumnsContext, useHeldColumns, type PageColumnsApi } from './page-columns';
 import { IslandWidgetDrop, LentWidgets, type WidgetOrigin } from './island-widget-drop';
@@ -959,9 +960,13 @@ export function IslandWorkspaceView({
       vacant: page.vacant?.filter(({ zone }) => takes(zone)),
     };
   };
-  const aim: IslandAim = (source, stage, clientX, clientY, tiles) => (
-    aimAtColumns(source, stage, clientX, clientY, columnsTaking(source), (id) => widgetHost?.widget(id)?.title ?? '', tiles)
-  );
+  const aim: IslandAim = (source, stage, clientX, clientY, tiles) => {
+    const title = (id: string) => widgetHost?.widget(id)?.title ?? '';
+    const widgets = widgetsCarried(treeRef.current, source);
+    const takes = (zone: string) => !!widgets && !!widgetHost?.columnTakes(widgets, zone);
+    return aimAtColumnWidget(source, stage, clientX, clientY, takes, title)
+      ?? aimAtColumns(source, stage, clientX, clientY, columnsTaking(source), title, tiles);
+  };
   /** For a card dragged out of a column: the cards of the others are the widget host's own places. */
   const aimAtVacant: IslandAim = (source, stage, _x, _y, tiles) => {
     const target = tiles();
@@ -973,15 +978,17 @@ export function IslandWorkspaceView({
   const dropInColumn = useCallback((source: IslandDragSource, spot: ColumnSpot, label: string): IslandTree | null => {
     const widgets = widgetsCarried(treeRef.current, source);
     if (!widgets || !placeInColumn?.(widgets, spot)) return null;
+    // A board follows the placements: its own tiles leave with the zone that held them, and closing one would take the widget out.
+    const leaves = (tab: IslandTab) => widgets.includes(widgetOfTab(tab) ?? '') && (!isBoard || lentCardOf(tab) !== null);
     const { tree: after } = apply((tr) => ({
-      tree: allLeaves(tr).flatMap((leaf) => leaf.tabs).filter((tab) => widgets.includes(widgetOfTab(tab) ?? ''))
-        .reduce((rest, tab) => closeBesidePage(rest, tab.id).tree, tr),
+      tree: allLeaves(tr).flatMap((leaf) => leaf.tabs).filter(leaves)
+        .reduce((rest, tab) => (isBoard ? closeInPlace : closeBesidePage)(rest, tab.id).tree, tr),
       refused: null,
     }));
     heldHost.current?.columns.find((column) => column.zone === spot.zone.split('#')[0])?.open?.();
-    setAnnouncement(t('islands.announce.column', { title: label }));
+    setAnnouncement(t(columnOfZone(spot.zone) ? 'widgets.column.placed' : 'islands.announce.column', { title: label }));
     return after;
-  }, [placeInColumn, apply, heldHost]);
+  }, [placeInColumn, apply, heldHost, isBoard]);
   /** Every drop, whatever carried it: done, then said. `null` when it was refused, else what the tree became. */
   const dropAt = useCallback((source: IslandDragSource, target: IslandDropTarget, label: string, joining = false): IslandTree | null => {
     if (target.kind === 'column') return dropInColumn(source, target, label);
@@ -1705,7 +1712,8 @@ export function IslandWorkspaceView({
           onDrop={onDrop}
         />
       )}
-      {!isBoard && <LentWidgets ids={lentCards(tree)} />}
+      {/* A board's cards are tiles already: only those of a "Column" on it are lent. */}
+      <LentWidgets ids={isBoard ? lentCards(tree).filter((id) => columnOfZone(widgetHost?.placement(id)?.rail ?? '') !== null) : lentCards(tree)} />
       {/* Where the columns cannot be tiles, a widget would go straight back to its column. */}
       {(board ? board.settled && announce : canDrop && roomForColumns && !columnsHome) && (
         <IslandWidgetDrop
@@ -2678,7 +2686,8 @@ export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspace
         write(before, true, (tree) => (shapeOf(tree) === left ? before : tree));
       });
     }
-    onBoard.shown(boardWidgets(splitAmbient(next).view));
+    const { view } = splitAmbient(next);
+    onBoard.shown(boardWidgets(view), lentCards(view));
   }, [write]);
 
   // An arrangement of the grid recalled here comes without the board's flag:

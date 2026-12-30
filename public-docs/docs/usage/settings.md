@@ -364,6 +364,18 @@ The arrow opens the menu, and a right click anywhere on the header opens it unde
 - **Appearance** opens a second menu: **No borders**, **Transparent background**, **Hide title** (the icon stays), and **Follow the site style** on a widget that made its own choice. The choice is saved for that widget or that tab, and follows it from the grid to a popup and back. A docked island has no border to start with: clear **No borders** to give it one.
 - **Close**, and **Delete** in red for a widget. The cross of a widget does the same as **Delete**; **Undo** is offered for a few seconds.
 
+### Several columns in one widget
+
+The **Column** widget holds columns of widgets, one shown at a time. Add it from the widget window like any other, on any page: it goes in a side column, in the cockpit's grid or in a popup, and moves with everything in it.
+
+- **Fill it**: drag widgets into it, from the window or from the page. They stack one under the other at the full width of the column; drag them to change their order, or drop one on the middle of another to make tabs of the two.
+- **Switch columns**: click a dash at the top. With the keyboard, focus the dashes, then use the left and right arrow keys.
+- **Add a column**: the **+** beside the dashes, up to eight.
+- **Move a widget to another column**: drop it on that column's dash, or rest on the dash until the column opens and choose the place.
+- **Rename this column** and **Remove this column** are in the menu of the widget. A column with a name shows it in place of its dash while it is in front. The widgets of a column you remove go to the one beside it.
+
+A view holds up to four **Column** widgets, and one cannot go inside another. If you delete one, its widgets are in the widget window; put the **Column** back and it returns with those you have not placed elsewhere.
+
 ### The cockpit's grid
 
 On the cockpit every widget is a tile of one grid, the same as the islands of the chat page. All tiles are flat, without a border.

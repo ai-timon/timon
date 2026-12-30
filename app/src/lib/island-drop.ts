@@ -50,8 +50,8 @@ export type IslandDragSource =
   | { kind: 'island'; islandId: IslandId };
 
 /**
- * A place in a side column of the page (`page-columns.ts`), for a tile of
- * widgets that goes back to being widgets of the column.
+ * A place in a side column of the page (`page-columns.ts`) or in a "Column"
+ * widget, for a tile of widgets that becomes widgets of the column.
  */
 export type ColumnSpot = {
   zone: string;
@@ -61,8 +61,8 @@ export type ColumnSpot = {
   card: string | null;
   /** What the place is called: the card's title. */
   title: string;
-  /** The side of the page a rebuilt column stands on. */
-  side: 'left' | 'right';
+  /** The side of the page the column stands on; none for one of a "Column" widget. */
+  side?: 'left' | 'right';
   /** The card, or the column: in the coordinates of the gesture. */
   rect: Rect;
 };

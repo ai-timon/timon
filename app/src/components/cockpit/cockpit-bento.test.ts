@@ -123,6 +123,18 @@ test('a card taken out by other means leaves its place empty, the same at every 
   assert.ok(collectLeaves(added.root).some(isSlotLeaf), 'never filled on its own');
 });
 
+test('a tile moved into a "Column" leaves the grid; a popup taken out of one stays for as long as it is open', () => {
+  const tree = boardTree(defaultIslandTree(), cards(four()));
+  const lent = (id: string) => id === 'jobs';
+  const without = four().filter(([zone]) => zone !== COCKPIT_CENTER);
+  assert.ok(!boardWidgets(boardTree(stored(tree), cards(without, { lent }))).has('jobs'), 'the column shows it now');
+
+  const leaf = { id: 'pop', kind: 'leaf' as const, active: 'poptab', tabs: [{ id: 'poptab', content: { type: WIDGET_CARD_TYPE, params: { widget: 'jobs', lent: true } } }] };
+  const popped: IslandTree = { ...boardTree(stored(tree), cards(without)), floats: [{ leaf, rect: { x: 0.5, y: 0.5, width: 0.3, height: 0.3 } }] };
+  assert.equal(boardTree(stored(popped), cards(without, { lent })).floats?.length, 1);
+  assert.equal(boardTree(stored(popped), cards(without)).floats?.length ?? 0, 0, 'taken out of the column meanwhile, it goes');
+});
+
 test('an empty board shows its page again', () => {
   const tree = boardTree(stored(boardTree(defaultIslandTree(), cards(four()))), cards([]));
   assert.deepEqual(collectLeaves(tree.root).flatMap((leaf) => leaf.tabs.map((tab) => tab.content.type)), [HOST_ROUTE]);

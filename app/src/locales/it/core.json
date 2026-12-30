@@ -2052,6 +2052,10 @@
     "topbarCenterWidgets": "Centro della barra superiore"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Colonna",
+      "description": "Più colonne di widget in un solo posto: impila quello che vuoi in ognuna e passa dall’una all’altra con i trattini in alto."
+    },
     "clock": {
       "title": "Orologio",
       "description": "L’ora e la data."
@@ -2106,6 +2110,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Colonne",
+      "numbered": "Colonna {n}",
+      "add": "Aggiungi una colonna",
+      "rename": "Rinomina questa colonna",
+      "remove": "Rimuovi questa colonna",
+      "name": "Nome della colonna",
+      "placed": "{title} inserito nella colonna."
+    },
     "placeholder": {
       "title": "Il tuo widget qui",
       "add": "Aggiungi un widget",
