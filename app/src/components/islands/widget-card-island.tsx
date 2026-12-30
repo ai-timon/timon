@@ -17,6 +17,7 @@ import { usePathname } from 'next/navigation';
 import { useCockpitBoardValue } from '@/components/cockpit/use-cockpit-board';
 import { useIslandContent } from '@/components/islands/island-content';
 import { usePageColumns } from '@/components/islands/page-columns';
+import { isColumnWidget } from '@/components/widget-host/column-widget';
 import { useWidgetCatalog, type RenderableEntry } from '@/components/widget-host/use-widget-catalog';
 import { publishIslandAbout } from '@/components/widget-host/widget-about';
 import { WidgetSelfProvider, type WidgetSelf } from '@/components/widget-host/widget-self';
@@ -76,7 +77,8 @@ export function WidgetCardIsland(): ReactElement {
   const columns = usePageColumns();
   const setPlace = columns?.setPlace;
   const place = useCallback((el: HTMLElement | null) => { setPlace?.(`${CARD_PLACE}${id}`, el); }, [setPlace, id]);
-  if (columns?.held && entry && (params.lent === true || entry.slots.every((slot) => slot.startsWith('chat.')))) {
+  // A "Column" may hold widgets about the chat: they need it around them as much as in a side column.
+  if (columns?.held && entry && (params.lent === true || isColumnWidget(entry.id) || entry.slots.every((slot) => slot.startsWith('chat.')))) {
     return <div ref={place} data-page-card={id} className="flex h-full min-h-0 flex-col" />;
   }
 

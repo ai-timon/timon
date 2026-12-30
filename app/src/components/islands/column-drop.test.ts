@@ -5,7 +5,8 @@ import type { IslandDragSource, IslandDropTarget } from '@/lib/island-drop';
 import { layoutRects, PAGE_COLUMN_TYPE, WIDGET_CARD_TYPE, type IslandContent, type IslandLeaf, type IslandTree, type Rect } from '@/lib/island-tree';
 import type { PageColumns } from '@/lib/page-columns';
 import { ADD_WIDGET_IDS } from '@/components/widget-host/add-widget';
-import { aimAtColumns } from './column-drop';
+import { COLUMN_WIDGET_IDS, columnZoneOf } from '@/components/widget-host/column-widget';
+import { aimAtColumns, aimAtColumnWidget } from './column-drop';
 
 const LEFT = 'chat.left.widget';
 const BOX: Rect = { x: 0, y: 0, width: 1200, height: 800 };
@@ -80,6 +81,47 @@ test('a column folded past the edge of its page is not found under the tile next
     el.getBoundingClientRect = () => ({ left: 960, top, width, height, x: 960, y: top, right: 960 + width, bottom: top + height, toJSON() {} });
   }
   assert.equal(at(1100, 180, { kind: 'content', content: { type: WIDGET_CARD_TYPE, params: { widget: 'other' } } }), TILES);
+});
+
+test('a "Column" tile takes a tile of widgets among its cards, or on the dash of another of its columns', async (t) => {
+  await column(t);
+  const [COLUMN] = COLUMN_WIDGET_IDS as [string];
+  const [FIRST, OTHER] = [columnZoneOf(COLUMN, '1'), columnZoneOf(COLUMN, '2')];
+  const tree: IslandTree = {
+    v: 1, focus: 'box',
+    root: { id: 'r', kind: 'split', dir: 'row', ratios: [0.5, 0.5], children: [
+      tile('box', { type: WIDGET_CARD_TYPE, params: { widget: COLUMN } }), tile('w', { type: WIDGET_CARD_TYPE, params: { widget: 'notes' } }),
+    ] },
+    floats: [{ leaf: tile('pop', { type: WIDGET_CARD_TYPE, params: { widget: 'clock' } }), rect: { x: 0.1, y: 0.75, width: 0.2, height: 0.2 } }],
+  };
+  const el = (parent: Element, data: Record<string, string>, left: number, top: number, width: number, height: number) => {
+    const node = document.createElement('div');
+    Object.assign(node.dataset, data);
+    node.getBoundingClientRect = () => ({ left, top, width, height, x: left, y: top, right: left + width, bottom: top + height, toJSON() {} });
+    parent.append(node);
+    return node;
+  };
+  const card = el(el(document.body, { islandTab: 'boxt' }, 60, 80, 600, 770), { widgetColumns: COLUMN }, 60, 80, 600, 770);
+  el(card, { columnDash: OTHER }, 380, 82, 24, 24);
+  el(el(card, { widgetZone: FIRST }, 60, 110, 600, 740), { widgetId: 'one' }, 60, 110, 600, 300);
+
+  const layout = layoutRects(tree, BOX, 0);
+  const stage = { tree, layout: { ...layout, islands: { ...layout.islands, pop: { x: 120, y: 600, width: 240, height: 160 } } }, box: { ...BOX, gap: 0 }, origin: ORIGIN, alone: false };
+  const at = (x: number, y: number, source: IslandDragSource = { kind: 'island', islandId: 'w' }, takes = (_zone: string) => true) => {
+    const spot = aimAtColumnWidget(source, stage, x, y, takes, (id) => id);
+    return spot?.kind === 'column' ? [spot.zone, spot.place, spot.card] : spot;
+  };
+  assert.deepEqual(at(300, 250), [FIRST, 'stack', 'one']);
+  assert.deepEqual(at(300, 115), [FIRST, 'before', 'one']);
+  assert.deepEqual(at(300, 400), [FIRST, 'after', 'one']);
+  assert.deepEqual(at(300, 500), [FIRST, 'end', null]);
+  assert.deepEqual(at(390, 95), [OTHER, 'end', null]);
+  assert.equal(at(65, 250), null, 'on its side, a tile stands beside it');
+  assert.equal(at(300, 845), null, 'at its foot, under it');
+  assert.equal(at(300, 700), null, 'a popup covers what is under it');
+  assert.equal(at(900, 250), null, 'another tile');
+  assert.equal(at(300, 250, { kind: 'island', islandId: 'box' }), null, 'never in itself');
+  assert.equal(at(300, 250, undefined, () => false), null, 'nor what a column does not take');
 });
 
 test('what is not a widget, and a place outside the columns, are left to the tiles', async (t) => {

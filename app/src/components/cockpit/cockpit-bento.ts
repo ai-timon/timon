@@ -30,6 +30,7 @@ import {
   isSlotLeaf,
   isSlotTab,
   layoutRects,
+  lentCardOf,
   mapLeaves,
   normalizeIslandTree,
   placeAgainst,
@@ -66,6 +67,8 @@ export type BoardCards = {
   known: (widget: string) => boolean;
   /** The id a widget goes by now: one saved under a former id is the same card, not a second one. */
   current: (widget: string) => string;
+  /** It has its place in a "Column" card of the board: a tile that took it out of there shows it, and gives it back. */
+  lent?: (widget: string) => boolean;
 };
 
 /** Widths, in percent, of what had none stored: what 320, 340 and 288 px took of an ordinary window. */
@@ -140,7 +143,7 @@ export function closedCards(before: IslandTree, after: IslandTree): string[] {
 
 type Pending = { zone: ZoneId; leaf: IslandLeaf; weight: number };
 
-export function boardTree(tree: IslandTree, { stacks, shares, known, current }: BoardCards): IslandTree {
+export function boardTree(tree: IslandTree, { stacks, shares, known, current, lent = () => false }: BoardCards): IslandTree {
   const placed = new Set([...stacks.values()].flat(2).map((card) => card.id));
   const isBento = holdsGrid(tree);
   // Only a tree this view wrote says what was taken out since: writing it
@@ -148,7 +151,7 @@ export function boardTree(tree: IslandTree, { stacks, shares, known, current }: 
   // and a popup kept everywhere is the account's, not this board's.
   const gone = (tab: IslandTab): boolean => {
     const widget = widgetOfTab(tab);
-    return tree.pageless === true && widget !== null && known(widget) && !placed.has(widget);
+    return tree.pageless === true && widget !== null && known(widget) && !placed.has(widget) && !(lentCardOf(tab) !== null && lent(widget));
   };
   const renamed = (tab: IslandTab): IslandTab => {
     const widget = widgetOfTab(tab);
