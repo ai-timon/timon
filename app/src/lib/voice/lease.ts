@@ -169,14 +169,15 @@ function boundTo(lease: AbortSignal, engine: VoiceEngine, microphone: CallMicrop
     ...engine,
     async start(options) {
       const controller = new AbortController();
-      const abort = () => { controller.abort(); };
+      // The lease outlives its sessions: each one takes its listeners back, or they pile up at every reconnection.
       const release = () => { lease.removeEventListener('abort', abort); options.signal.removeEventListener('abort', abort); };
+      const abort = () => { release(); controller.abort(); };
       if (lease.aborted || options.signal.aborted) throw new Error('Call ended');
       microphone.renew();
       lease.addEventListener('abort', abort, { once: true });
       options.signal.addEventListener('abort', abort, { once: true });
       try {
-        return await engine.start({
+        const session = await engine.start({
           ...options,
           signal: controller.signal,
           onEvent(event) {
@@ -184,6 +185,7 @@ function boundTo(lease: AbortSignal, engine: VoiceEngine, microphone: CallMicrop
             options.onEvent(event);
           },
         });
+        return { ...session, stop() { release(); session.stop(); } };
       } catch (error) {
         release();
         throw error;
