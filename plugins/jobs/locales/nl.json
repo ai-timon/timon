@@ -37,7 +37,6 @@
     "none": "Geen mijlpalen"
   },
   "missions": {
-    "active": "{count, plural, one {# actieve missie} other {# actieve missies}}",
     "waiting": "Wacht"
   },
   "milestone": {

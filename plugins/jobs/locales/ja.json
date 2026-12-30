@@ -37,7 +37,6 @@
     "none": "マイルストーンなし"
   },
   "missions": {
-    "active": "{count, plural, other {進行中のミッション # 件}}",
     "waiting": "待機中"
   },
   "milestone": {

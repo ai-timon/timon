@@ -37,7 +37,6 @@
     "none": "Brak kamieni milowych"
   },
   "missions": {
-    "active": "{count, plural, one {# aktywna misja} few {# aktywne misje} many {# aktywnych misji} other {# aktywnej misji}}",
     "waiting": "Oczekuje"
   },
   "milestone": {

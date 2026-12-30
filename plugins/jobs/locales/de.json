@@ -37,7 +37,6 @@
     "none": "Keine Meilensteine"
   },
   "missions": {
-    "active": "{count, plural, one {# aktive Mission} other {# aktive Missionen}}",
     "waiting": "Wartet"
   },
   "milestone": {
