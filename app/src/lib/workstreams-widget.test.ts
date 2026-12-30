@@ -1,8 +1,8 @@
 /**
  * The Workstreams card (`plugins/jobs`), mounted for real from its sources: a
- * ring and its milestones for each active workstream, the missions at work and
- * the mark that moves only for those that run, the work of no workstream by
- * state, the finished ones folded, the project filter.
+ * ring with its milestones for each active workstream, the missions at work by
+ * their title only and the app's running dots for those that run, the rest
+ * folded in one row, the project filter.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -14,7 +14,7 @@ import { packagePart } from '@/lib/package-client-test-dom';
 type Part = typeof Model & { workstreamsWidget(ctx: unknown): ComponentType<Record<string, unknown>> };
 
 const running = (id: string, extra: Partial<RunningWork> = {}): RunningWork => ({
-  source: `task:${id}`, title: `Task ${id}`, agent: 'web.coder', missionId: `m-${id}`, detail: `Brief of ${id}`, live: true, ...extra,
+  source: `task:${id}`, title: `Task ${id}`, agent: 'web.coder', missionId: `m-${id}`, live: true, ...extra,
 });
 function workstream(id: string, extra: Partial<WorkstreamSummary> = {}, runningWork: RunningWork[] = []): WorkstreamSummary {
   return {
@@ -41,8 +41,11 @@ type Card = {
   part: Part;
 };
 
-/** The marks of activity; a count of the kit also fades in once, which is not one. */
-const moving = (host: HTMLElement) => Array.from(host.querySelectorAll('*')).filter((el) => /animate-(\[ping|pulse)/.test(el.getAttribute('class') ?? ''));
+/** The marks of activity: the dots of the Tasks card, and no animation of the card's own. A count of the kit fades in once, which is not one. */
+const moving = (host: HTMLElement) => {
+  assert.equal(Array.from(host.querySelectorAll('*')).filter((el) => /animate-(\[|pulse|ping|spin|bounce)/.test(el.getAttribute('class') ?? '')).length, 0);
+  return Array.from(host.querySelectorAll('.timon-running'));
+};
 const listOf = (toggle: HTMLElement): HTMLElement => {
   const list = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
   assert.ok(list);
@@ -107,62 +110,86 @@ async function mount(data: WorkstreamOverview, run: (card: Card) => Promise<void
   }
 }
 
-test('an active workstream shows its progress, and its missions once unfolded', async () => {
-  const work = [running('1'), running('2', { live: false }), running('3', { source: 'mission:m-3', detail: null })];
-  await mount(overview([workstream('a', { nextAction: 'Test the build' }, work)]), async ({ text, button, click }) => {
+test('an active workstream shows its progress, and its missions by their title only once unfolded', async () => {
+  // An older daemon still sends the opening of the brief: it never reaches the screen.
+  const briefed = { detail: 'Owner bug report, project views:' } as Partial<RunningWork>;
+  const work = [running('1', briefed), running('2', { live: false }), running('3', { source: 'mission:m-3' })];
+  await mount(overview([workstream('a', { nextAction: 'Test the build' }, work)]), async ({ host, text, button, click }) => {
     assert.match(text(), /No decision to make/);
     assert.match(text(), /14%/);
-    assert.match(text(), /1\/5 milestones/);
+    assert.match(host.querySelector('[title="1/5 milestones"]')?.textContent ?? '', /1\/5/);
     assert.match(text(), /Test the build/);
-    assert.doesNotMatch(text(), /Brief of 1/);
     const toggle = button(/^3 active missions · Goal a$/);
     assert.equal(toggle.getAttribute('aria-expanded'), 'false');
-    assert.ok(toggle.querySelector('[data-live]'));
+    assert.match(toggle.textContent!, /3 active missions/);
+    assert.equal(moving(toggle).length, 1);
     await click(toggle);
+    // The same button folds it back, still named, but the count left the screen for the titles.
+    assert.equal(button(/^3 active missions · Goal a$/), toggle);
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.doesNotMatch(text(), /active missions/);
     const rows = Array.from(listOf(toggle).querySelectorAll('li'));
-    assert.deepEqual(rows.map((row) => !!row.querySelector('[data-live]')), [true, false, true]);
-    assert.match(rows[0]!.textContent!, /Task 1Brief of 1/);
-    assert.match(rows[1]!.textContent!, /Waiting/);
-    // A mission of no task has no brief to quote: its agent is what is known.
-    assert.match(rows[2]!.textContent!, /web\.coder/);
+    assert.deepEqual(rows.map((row) => row.textContent), ['Task 1', 'Task 2', 'Task 3']);
+    assert.deepEqual(rows.map((row) => moving(row).length), [1, 0, 1]);
+    assert.ok(rows[1]!.querySelector('[aria-label="Waiting"]'));
     assert.deepEqual(rows.map((row) => row.querySelector('a')?.getAttribute('href')), ['/chat?task=1', '/chat?task=2', '/chat?mission=m-3']);
+    await click(toggle);
+    assert.match(text(), /3 active missions/);
   });
 });
 
-test('nothing moves when no mission runs, and what moves stops under reduced motion', async () => {
+test('nothing moves when no mission runs', async () => {
   await mount(overview([workstream('a', {}, [running('1', { live: false })]), workstream('b')]), async ({ host, button }) => {
     button(/^1 active mission · Goal a$/);
-    assert.deepEqual([moving(host).length, host.querySelectorAll('[data-live]').length], [0, 0]);
+    assert.equal(moving(host).length, 0);
     assert.equal(Array.from(host.querySelectorAll('button')).filter((el) => /active mission/.test(el.textContent ?? '')).length, 1);
-  });
-  await mount(overview([workstream('a', {}, [running('1')])]), async ({ host }) => {
-    assert.equal(moving(host).length, 2);
-    for (const el of moving(host)) assert.doesNotMatch(el.className, /(?<!motion-safe:)animate-/);
   });
 });
 
-test('the line of a workstream still unfolds its detail', async () => {
-  await mount(overview([workstream('a')]), async ({ text, button, click }) => {
+test('the line of a workstream unfolds its detail, and the whole of what comes next', async () => {
+  await mount(overview([workstream('a', { nextAction: 'Test the build' })]), async ({ host, text, button, click }) => {
+    const next = () => Array.from(host.querySelectorAll('span')).find((el) => el.textContent === 'Test the build' && !el.children.length)!;
+    assert.match(next().className, /line-clamp-2/);
     await click(button(/Goal a/));
+    assert.match(text(), /Finished when/);
+    assert.doesNotMatch(next().className, /line-clamp/);
+  });
+});
+
+test('past four, what waits for the person is a button away', async () => {
+  const waitingFor = Array.from({ length: 6 }, (_, i) => ({ source: `mission:w${i}`, title: `Ask ${i}`, kind: 'question' as const, id: `q${i}`, at: i }));
+  const item = workstream('a');
+  await mount(overview([{ ...item, activity: { ...item.activity, waitingFor } }]), async ({ text, button, click }) => {
+    assert.match(text(), /Your turn6/);
+    assert.match(text(), /Ask 3/);
+    assert.doesNotMatch(text(), /Ask 4/);
+    await click(button(/^Show 2 more$/));
+    assert.match(text(), /Ask 5/);
+  });
+});
+
+test('a delivery to confirm opens its workstream, even in a fold', async () => {
+  await mount(overview([workstream('q', { state: 'queued', deliveryProposedAt: 1 })]), async ({ text, button, click }) => {
+    await click(button(/^Goal qDelivery to confirm$/));
+    assert.equal(button(/^Up next/).getAttribute('aria-expanded'), 'true');
     assert.match(text(), /Finished when/);
   });
 });
 
-test('work of no workstream is split by state, and the finished ones past four are folded', async () => {
+test('the rest is folded by state, and the finished ones past four are a button away', async () => {
   const finished = Array.from({ length: 6 }, (_, i) => workstream(`f${i}`, { state: 'delivered', closedAt: Date.UTC(2026, 11, 30) }));
   const unlinked = [
     { id: 'task:b', title: 'Stuck work', projects: ['web'], state: 'blocked' }, { id: 'task:w', title: 'Loose work', projects: ['web'], state: 'working' },
     { id: 'task:d', title: 'Old work', projects: ['web'], state: 'done' },
   ];
-  await mount(overview([workstream('q', { state: 'queued' }), ...finished], unlinked), async ({ host, text, button, click }) => {
-    const section = (title: string) => Array.from(host.querySelectorAll('section section')).find((el) => el.querySelector('h3')?.textContent === title)?.textContent ?? '';
-    assert.match(section('Up next'), /Goal q/);
-    assert.match(section('Blocked outside workstreams'), /Stuck work/);
-    assert.match(section('In progress outside workstreams'), /Loose work/);
-    assert.doesNotMatch(text(), /Old work/);
-    assert.match(section('Finished this week'), /Goal f3/);
-    assert.doesNotMatch(text(), /Goal f4/);
+  await mount(overview([workstream('q', { state: 'queued' }), ...finished], unlinked), async ({ text, button, click }) => {
+    assert.doesNotMatch(text(), /Goal q|Stuck work|Loose work|Old work|Goal f/);
+    const unfold = async (name: RegExp) => { const toggle = button(name); await click(toggle); return listOf(toggle).textContent ?? ''; };
+    assert.match(await unfold(/^Up next1$/), /Goal q/);
+    assert.match(await unfold(/^Blocked outside workstreams1$/), /Stuck work/);
+    assert.match(await unfold(/^In progress outside workstreams1$/), /Loose work/);
+    assert.match(await unfold(/^Finished this week6$/), /Goal f3/);
+    assert.doesNotMatch(text(), /Old work|Stuck work|Goal f4/);
     await click(button(/^Show 2 more$/));
     assert.match(text(), /Goal f5/);
     await click(button(/^Show less$/));
