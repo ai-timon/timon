@@ -203,6 +203,10 @@
       "source": "../plugins/agent-chat"
     },
     {
+      "pkg": "@timon-ai/plugin-blank-widget",
+      "source": "../plugins/blank-widget"
+    },
+    {
       "pkg": "@timon-ai/plugin-company",
       "source": "../plugins/company",
       "enabledByDefault": false

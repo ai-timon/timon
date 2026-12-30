@@ -622,6 +622,10 @@
         "label": "Czat z agentem",
         "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
       },
+      "blank-widget": {
+        "label": "Pusty widżet",
+        "description": "Pusta karta w kokpicie, którą agent wypełnia i aktualizuje na Twoją prośbę."
+      },
       "company": {
         "label": "Firma",
         "description": "Uporządkuj agentów w edytowalnym schemacie organizacyjnym."

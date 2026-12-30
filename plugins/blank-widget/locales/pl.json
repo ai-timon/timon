@@ -1,0 +1,43 @@
+{
+  "new": {
+    "title": "Pusty widżet",
+    "description": "Pusta karta, którą agent wypełnia na Twoją prośbę.",
+    "body": "Nazwij tę kartę, a potem poproś agenta, aby ją wypełnił: raport, tabela, plan. Agent rozpoznaje kartę po nazwie.",
+    "create": "Dodaj widżet"
+  },
+  "card": {
+    "description": "Jeden z Twoich pustych widżetów."
+  },
+  "name": {
+    "label": "Nazwa",
+    "placeholder": "np. Poranny raport",
+    "default": "Mój widżet"
+  },
+  "empty": {
+    "body": "Ten widżet jest pusty. Poproś dowolnego agenta, aby go wypełnił, na przykład:",
+    "example": "Wypełnij mój widżet „{title}” podsumowaniem moich zadań na ten tydzień.",
+    "hint": "Agent pisze stronę jeden raz. Poproś ponownie, gdy zechcesz ją zaktualizować.",
+    "copy": "Kopiuj tę prośbę",
+    "copied": "Skopiowano"
+  },
+  "edit": {
+    "open": "Edytuj ten widżet",
+    "title": "Ustawienia widżetu",
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "empty": "Opróżnij",
+    "delete": "Usuń na zawsze"
+  },
+  "emptyConfirm": {
+    "title": "Opróżnić „{title}”?",
+    "body": "Strona napisana przez agenta zostanie usunięta. Karta zostaje i dowolny agent może ją znów wypełnić."
+  },
+  "deleteConfirm": {
+    "title": "Usunąć „{title}”?",
+    "body": "Karta i jej strona zostaną usunięte na zawsze. Aby tylko zdjąć ją z kokpitu, użyj menu widżetu."
+  },
+  "error": {
+    "tooMany": "Osiągnięto limit 50 pustych widżetów. Usuń jeden, aby dodać kolejny.",
+    "unreachable": "Timon nie odpowiada. Spróbuj ponownie."
+  }
+}

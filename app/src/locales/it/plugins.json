@@ -622,6 +622,10 @@
         "label": "Chat dell’agente",
         "description": "Una scheda, il thread di un agente. Ogni istanza sceglie il suo agente e i sotto-agenti elencati sotto l’avatar."
       },
+      "blank-widget": {
+        "label": "Widget libero",
+        "description": "Una scheda vuota per il tuo cockpit, che un agente riempie e aggiorna quando glielo chiedi."
+      },
       "company": {
         "label": "Azienda",
         "description": "Organizza i tuoi agenti in un organigramma modificabile."

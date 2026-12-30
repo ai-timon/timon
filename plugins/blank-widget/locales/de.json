@@ -1,0 +1,43 @@
+{
+  "new": {
+    "title": "Freies Widget",
+    "description": "Eine leere Karte, die ein Agent auf Ihren Wunsch füllt.",
+    "body": "Geben Sie der Karte einen Namen und bitten Sie dann einen Agenten, sie zu füllen: ein Bericht, eine Tabelle, ein Plan. Am Namen erkennt der Agent die Karte.",
+    "create": "Widget hinzufügen"
+  },
+  "card": {
+    "description": "Eines Ihrer freien Widgets."
+  },
+  "name": {
+    "label": "Name",
+    "placeholder": "z. B. Morgenbericht",
+    "default": "Mein Widget"
+  },
+  "empty": {
+    "body": "Dieses Widget ist leer. Bitten Sie einen Ihrer Agenten, es zu füllen, zum Beispiel:",
+    "example": "Fülle mein Widget „{title}“ mit einer Übersicht meiner Aufgaben für diese Woche.",
+    "hint": "Der Agent schreibt die Seite einmal. Bitten Sie ihn erneut, wenn sie aktualisiert werden soll.",
+    "copy": "Anfrage kopieren",
+    "copied": "Kopiert"
+  },
+  "edit": {
+    "open": "Widget bearbeiten",
+    "title": "Widget-Einstellungen",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "empty": "Leeren",
+    "delete": "Endgültig löschen"
+  },
+  "emptyConfirm": {
+    "title": "„{title}“ leeren?",
+    "body": "Die Seite des Agenten wird gelöscht. Die Karte bleibt, und jeder Agent kann sie wieder füllen."
+  },
+  "deleteConfirm": {
+    "title": "„{title}“ löschen?",
+    "body": "Die Karte und ihre Seite werden endgültig gelöscht. Um sie nur aus dem Cockpit zu nehmen, verwenden Sie das Menü des Widgets."
+  },
+  "error": {
+    "tooMany": "Sie haben die Grenze von 50 freien Widgets erreicht. Löschen Sie eines, um ein neues hinzuzufügen.",
+    "unreachable": "Timon antwortet nicht. Versuchen Sie es erneut."
+  }
+}

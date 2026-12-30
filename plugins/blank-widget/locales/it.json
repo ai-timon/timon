@@ -1,0 +1,43 @@
+{
+  "new": {
+    "title": "Widget libero",
+    "description": "Una scheda vuota che un agente riempie quando glielo chiedi.",
+    "body": "Dai un nome a questa scheda, poi chiedi a un agente di riempirla: un rapporto, una tabella, un piano. L'agente la ritrova dal nome.",
+    "create": "Aggiungi widget"
+  },
+  "card": {
+    "description": "Uno dei tuoi widget liberi."
+  },
+  "name": {
+    "label": "Nome",
+    "placeholder": "es. Rapporto del mattino",
+    "default": "Il mio widget"
+  },
+  "empty": {
+    "body": "Questo widget è vuoto. Chiedi a uno dei tuoi agenti di riempirlo, per esempio:",
+    "example": "Riempi il mio widget «{title}» con un riepilogo delle mie attività di questa settimana.",
+    "hint": "L'agente scrive la pagina una volta. Chiediglielo di nuovo quando vuoi aggiornarla.",
+    "copy": "Copia questa richiesta",
+    "copied": "Copiato"
+  },
+  "edit": {
+    "open": "Modifica questo widget",
+    "title": "Impostazioni del widget",
+    "save": "Salva",
+    "cancel": "Annulla",
+    "empty": "Svuota",
+    "delete": "Elimina definitivamente"
+  },
+  "emptyConfirm": {
+    "title": "Svuotare «{title}»?",
+    "body": "La pagina scritta dall'agente viene eliminata. La scheda resta e qualsiasi agente può riempirla di nuovo."
+  },
+  "deleteConfirm": {
+    "title": "Eliminare «{title}»?",
+    "body": "La scheda e la sua pagina vengono eliminate definitivamente. Per toglierla solo dal cockpit, usa il menu del widget."
+  },
+  "error": {
+    "tooMany": "Hai raggiunto il limite di 50 widget liberi. Eliminane uno per aggiungerne un altro.",
+    "unreachable": "Timon non risponde. Riprova."
+  }
+}
