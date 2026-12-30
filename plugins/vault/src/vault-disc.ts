@@ -5,7 +5,7 @@
  * indexed nodes + edges {s,t,w}. Distinct from `vault-graph.ts` (cockpit 3D graph).
  */
 import { type FSWatcher, lstatSync, existsSync, readFileSync, readdirSync, statSync, watch } from 'node:fs';
-import { basename, join, sep } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { timon } from './timon.js';
 import type { ResolvedVault } from '../../../orchestrator/src/vault-root.js';
 import { dateTally, localDay, resolveCreated, type DateTally } from './vault-disc-dates.js';
@@ -63,7 +63,7 @@ const SKIP_DIRS = new Set(['node_modules']);
 const SKIP_FILES = new Set(['claude.md', 'readme.md', 'license.md']);
 
 const WIKILINK = /!?\[\[([^\[\]|#^]+)(?:[#^][^\[\]|]*)?(?:\|[^\[\]]*)?\]\]/g;
-const MDLINK = /\[[^\]]*\]\(([^)\s]+\.md)(?:\s[^)]*)?\)/g;
+const MDLINK = /\[[^\]]*\]\(([^)\s]+\.md)(?:\s[^)]*)?\)/gi;
 
 function emptyDisc(): VaultDiscData {
   return {
@@ -327,10 +327,7 @@ function flattenFmList(v: FmValue | undefined): string[] {
 }
 
 function relativePosix(root: string, abs: string): string {
-  const rel = abs.startsWith(root + sep)
-    ? abs.slice(root.length + 1)
-    : abs;
-  return rel.split('\\').join('/');
+  return relative(root, abs).split('\\').join('/');
 }
 
 interface RawNote {
@@ -375,7 +372,7 @@ function buildDisc(vault: ResolvedVault): VaultDiscData {
       continue;
     }
     const { fm, body } = parseFrontmatter(raw);
-    const name = basename(abs, '.md');
+    const name = basename(abs).replace(/\.md$/i, '');
     const dated = resolveCreated(fm, name, st.ctimeMs, st.mtimeMs);
     dates[dated.source]++;
 
@@ -397,7 +394,7 @@ function buildDisc(vault: ResolvedVault): VaultDiscData {
       links: mineLinks(body, fm),
     };
     const idx = notes.push(note) - 1;
-    const keys = [name, note.id, note.id.replace(/\.md$/, ''), ...flattenFmList(fm.aliases), ...flattenFmList(fm.alias)];
+    const keys = [name, note.id, note.id.replace(/\.md$/i, ''), ...flattenFmList(fm.aliases), ...flattenFmList(fm.alias)];
     for (const k of keys) {
       const kk = String(k).toLowerCase().trim();
       if (kk && !byKey.has(kk)) byKey.set(kk, idx);
@@ -509,10 +506,20 @@ function invalidateCache(st: DiscState): void {
 function initWatcher(root: string, st: DiscState): void {
   if (st.watchInitialized) return;
   try {
-    st.watcher = watch(root, { recursive: true }, () => {
+    const watcher = watch(root, { recursive: true }, () => {
       invalidateCache(st);
     });
-    st.watcher.unref();
+    // Folder removed or unmounted, no watch left (ENOSPC), EPERM: without a
+    // listener the event is an uncaught exception. The next call watches again.
+    watcher.on('error', () => {
+      if (st.watcher !== watcher) return;
+      st.watcher = null;
+      st.watchInitialized = false;
+      st.cached = null;
+      try { watcher.close(); } catch { /* already closed */ }
+    });
+    st.watcher = watcher;
+    watcher.unref();
     st.watchInitialized = true;
   } catch {
     // Vault inaccessible — disc stays empty, no crash
