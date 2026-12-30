@@ -1327,6 +1327,10 @@ Memory (rules injected into agents — DIRECT write to the database):
       This is THE way to memorize: writing to pieges.md no longer injects anything.
       An exact duplicate on the same scope is refused (exit 3).
   timon memory rule list [--scope …] [--agent NAME] [--project SLUG] [--json]
+  timon memory rule update <id> [<text…>] [--kind pitfall|decision|preference] [--tier normal|core]
+                               [--text-file PATH] [--keep-conversations] [--json]
+      edits the rule in place, under the same id. A new text makes the agents it reached start a
+      fresh conversation; --keep-conversations spares them when the meaning stays (a typo, a date).
   timon memory rule rm <id> [--dry-run]        --dry-run deletes nothing and names the agents
                                                that would start a fresh conversation
   timon memory search <query…>                 cross-cutting search (rules + facts)
@@ -4836,6 +4840,43 @@ async function cmdMemoryRule(argv) {
     return;
   }
 
+  if (sub === 'update') {
+    const kind = takeFlag(rest, 'kind');
+    const tier = takeFlag(rest, 'tier');
+    const textFile = takeFlag(rest, 'text-file');
+    const keep = takeSwitch(rest, 'keep-conversations');
+    const json = takeSwitch(rest, 'json');
+    const id = rest[0];
+    let text = joinRest(rest, 1).trim();
+    if (!text && textFile) text = fs.readFileSync(textFile, 'utf8').trim();
+    // stdin is not read: an edit of the tier alone would wait for it. A misspelt
+    // option must neither end up in the text nor silently reset the agents.
+    if (!/^\d+$/.test(id ?? '') || rest.some((a) => /^--?[a-z]\S*$/i.test(a)) || (!text && !textFile && !kind && !tier)) {
+      process.stderr.write('usage: timon memory rule update <id> [<text…>] [--kind pitfall|decision|preference] [--tier normal|core] [--text-file PATH] [--keep-conversations] [--json]\n');
+      process.exit(64);
+    }
+    const body = {};
+    // An empty file is sent too: the daemon refuses it, instead of the edit passing without its text.
+    if (text || textFile) body.text = text;
+    if (kind) body.kind = kind;
+    if (tier) body.tier = tier;
+    if (keep) body.keep_conversations = true;
+    const r = await httpRaw('PATCH', `/api/memory/rules/${id}`, body);
+    if (!r.ok) {
+      const msg = (r.body && r.body.error) || JSON.stringify(r.body);
+      process.stderr.write(`timon memory rule update: ${msg}\n`);
+      process.exit(r.status === 409 ? 3 : 2);
+    }
+    if (json) { process.stdout.write(JSON.stringify(r.body) + '\n'); return; }
+    process.stdout.write(`rule #${r.body.id} updated (${r.body.scope})\n  ${r.body.text}\n`);
+    // Read from the answer, not from the flag: a daemon that predates it resets the agents.
+    const fresh = Array.isArray(r.body.fresh_conversation) ? r.body.fresh_conversation : [];
+    if (fresh.length) {
+      process.stdout.write(`these agents will start a fresh conversation at their next mission: ${fresh.join(', ')}\n`);
+    }
+    return;
+  }
+
   if (sub === 'rm' || sub === 'delete') {
     const args = rest.filter((a) => a !== '--dry-run');
     const dryRun = args.length < rest.length;
@@ -4860,7 +4901,7 @@ async function cmdMemoryRule(argv) {
     return;
   }
 
-  process.stderr.write('usage: timon memory rule <add <text…> | list | rm <id> [--dry-run]>\n');
+  process.stderr.write('usage: timon memory rule <add <text…> | list | update <id> [<text…>] | rm <id> [--dry-run]>\n');
   process.exit(64);
 }
 
@@ -4903,7 +4944,7 @@ async function cmdMemory(argv) {
       for (const f of j.files || []) process.stdout.write(`${f.name}\t${f.size} B\n`);
     }
   } else {
-    process.stderr.write('usage: timon memory <rule <add|list|rm> | search <query…> | overview | show <project|agent> <id> [file]>\n');
+    process.stderr.write('usage: timon memory <rule <add|list|update|rm> | search <query…> | overview | show <project|agent> <id> [file]>\n');
     process.exit(64);
   }
 }

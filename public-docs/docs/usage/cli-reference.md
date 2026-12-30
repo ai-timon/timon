@@ -515,6 +515,10 @@ Memory (rules injected into agents — DIRECT write to the database):
       (Kanban task, routine, trigger, delegated mission).
       An exact duplicate on the same scope is refused (exit 3).
   timon memory rule list [--scope …] [--agent NAME] [--project SLUG] [--json]
+  timon memory rule update <id> [<text…>] [--kind pitfall|decision|preference] [--tier normal|core]
+                               [--text-file PATH] [--keep-conversations] [--json]
+      edits the rule in place, under the same id. A new text makes the agents it reached start a
+      fresh conversation; --keep-conversations spares them when the meaning stays (a typo, a date).
   timon memory rule rm <id> [--dry-run]        --dry-run deletes nothing and names the agents
                                                that would start a fresh conversation
   timon memory search <query…>                 cross-cutting search (rules + facts)
@@ -1379,16 +1383,22 @@ usage: timon project-todo <list|add|update|done|promote|rm> …
 usage: timon memory rule add <text…> [--scope agent|project|role|global] [--agent NAME] [--project SLUG] [--role ROLE] [--kind pitfall|decision|preference] [--tier normal|core] [--attended-only]
 ```
 
+### timon memory rule update id [text…] [--kind pitfall|decision|preference] …
+
+```text
+usage: timon memory rule update <id> [<text…>] [--kind pitfall|decision|preference] [--tier normal|core] [--text-file PATH] [--keep-conversations] [--json]
+```
+
 ### timon memory rule rm id [--dry-run]
 
 ```text
 usage: timon memory rule rm <id> [--dry-run]
 ```
 
-### timon memory rule add text… | list | rm id [--dry-run]
+### timon memory rule add text… | list | update id [text…] | rm id [--dry-run]
 
 ```text
-usage: timon memory rule <add <text…> | list | rm <id> [--dry-run]>
+usage: timon memory rule <add <text…> | list | update <id> [<text…>] | rm <id> [--dry-run]>
 ```
 
 ### timon memory search query…
@@ -1403,10 +1413,10 @@ usage: timon memory search <query…>
 usage: timon memory show <project|agent> <id> [file]
 ```
 
-### timon memory rule add|list|rm | search query… | overview | show project|agent id …
+### timon memory rule add|list|update|rm | search query… | overview | show project|agent …
 
 ```text
-usage: timon memory <rule <add|list|rm> | search <query…> | overview | show <project|agent> <id> [file]>
+usage: timon memory <rule <add|list|update|rm> | search <query…> | overview | show <project|agent> <id> [file]>
 ```
 
 ### timon notify dismiss id… | --all [--type report|alert|action_required]

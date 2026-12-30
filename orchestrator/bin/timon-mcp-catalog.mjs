@@ -1051,7 +1051,8 @@ const TOOLS = [
       + '"note that down" / "remember this pitfall". Writing to `pieges.md`, `instructions.md` '
       + 'or `decisions.md` no longer injects anything: those files are only imported at '
       + 'the very first bootstrap of the database. By default the rule targets the calling agent '
-      + '(scope=agent, kind=pitfall). An exact duplicate on the same scope is refused.',
+      + '(scope=agent, kind=pitfall). An exact duplicate on the same scope is refused. '
+      + 'To reword a rule, use memory_rule_update.',
     inputSchema: {
       type: 'object',
       properties: {

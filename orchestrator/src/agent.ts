@@ -1288,8 +1288,8 @@ Use Timon's memory, not the memory files of the CLI that runs you (they belong t
 session). To note a pitfall, decision or preference: \`timon memory rule add "<one actionable
 sentence>"\` (or the \`memory_rule_add\` tool) — live at once, no rebuild. It targets you by default
 (\`--scope agent --kind pitfall\`); widen with \`--scope project [--project SLUG]\`, \`--scope role --role
-coder\` or \`--scope global\`; \`--tier core\` injects it every time. Read or remove:
-\`timon memory rule list\` / \`rm <id>\`. Raw facts go to
+coder\` or \`--scope global\`; \`--tier core\` injects it every time. Read, reword or
+remove: \`timon memory rule list\` / \`update <id>\` / \`rm <id>\`. Raw facts go to
 \`${timonPath('agents', '<your-name>', 'memory', 'learnings.jsonl')}\` (one JSON line
 \`{"kind":"decision|pitfall|preference","text":"…"}\`). **Memory \`.md\` files inject NOTHING** (\`pieges.md\`
 is dead; a project's \`memory/instructions.md\` / \`decisions.md\` are references to \`Read\`): a rule that
