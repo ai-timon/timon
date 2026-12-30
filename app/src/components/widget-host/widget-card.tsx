@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils';
 import { useMobile } from '@/hooks/use-mobile';
 import { t } from '@/lib/i18n';
 import { isAddWidgetPlaceholder } from './add-widget';
+import { ColumnAddButton, columnBarClasses, columnFocus, columnHover, useColumnBarHost, useColumnBarShown } from './column-bar';
+import { isColumnWidget } from './column-widget';
 import { useWidgetHost } from './widget-host';
 import { insertionSide, type WidgetLayout } from './widget-layout';
 import { WidgetMenuItems, wantsNativeMenu } from './widget-menu';
@@ -160,6 +162,11 @@ export function isOnTitleHandle(
  * keyboard, and while something is dragged (a tab strip is a place to drop on).
  * "Your widget here" always does: the dashed card says itself.
  *
+ * A "Column" has no header but a command bar (`column-bar.tsx`), and its dashes
+ * are above the frame (`column-strip.ts`). A stack that holds one keeps its
+ * tabs, and leaves the dashes the same room whatever its tab in front, or the
+ * card would jump from one to another.
+ *
  * On a horizontal zone (the top bar) a card has no frame of its own: no height,
  * no header, no docking — a stack of tabs has no room on a 36px line. The
  * handle and the menu come next to the widget's flat form, once the pointer
@@ -241,7 +248,11 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   useEffect(() => { if (host.dragging) { disarm(); setHintShown(false); } }, [host.dragging, disarm]);
   // One header for the whole stack: a tab that joined since brings the strip
   // back, or it would land out of sight.
-  const headerHidden = !bare && ((!grouped && isAddWidgetPlaceholder(entry.id)) || members.every((member) => member.headerHidden === true));
+  const column = !bare && members.some((member) => isColumnWidget(member.id));
+  const columnAlone = column && !grouped;
+  useColumnBarHost(columnAlone ? entry.id : null, menu.open);
+  const barShown = useColumnBarShown(columnAlone ? entry.id : null);
+  const headerHidden = !bare && !columnAlone && ((!grouped && isAddWidgetPlaceholder(entry.id)) || members.every((member) => member.headerHidden === true));
   // The scrollbar is hidden, so a mouse without a horizontal wheel needs its
   // vertical wheel translated. Non-passive listener (React's onWheel is passive,
   // it cannot preventDefault), and only while the strip can still move that
@@ -296,7 +307,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   const menuLabel = t('widgets.settingsFor', { title: widget.title });
   const about = abouts[entry.id] ?? null;
   const menuItems = <WidgetMenuItems entry={entry} grouped={grouped} bare={bare} headerHidden={headerHidden} about={about} extra={menus[entry.id] ?? undefined} />;
-  const showTools = bare ? hintShown || menu.open || host.paletteOpen : revealed || host.paletteOpen;
+  const showTools = bare ? hintShown || menu.open || host.paletteOpen : columnAlone ? barShown : revealed || host.paletteOpen;
   // The keyboard lifts the card by its handle, a real button.
   const handle = <TileHandle revealed={showTools} title={t('cockpit.board.move', { title: widget.title })} keyboard={{ ref: setActivatorNodeRef, props: { ...attributes, ...listeners } }} />;
   // On a bare form the handle leads and the menu follows, in a box as tall as the line.
@@ -327,6 +338,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
       menu.openAt({ x: e.clientX, y: e.clientY });
     }}
     data-widget-id={entry.id} data-borderless={style.borderless || undefined} data-transparent={style.transparent || undefined} data-tabbed={tabbed || undefined} data-untitled={untitled || undefined}
+    data-column-card={column || undefined}
     data-header-hidden={headerHidden || undefined} data-header-shown={headerShown || undefined}
     // A phone stacks cards at their natural height; only the cockpit's centre
     // still stretches its `fill` cards there (cockpit-board.tsx).
@@ -340,7 +352,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
     data-orientation={orientation}
     data-compact={bare || undefined}
     style={mobile || bare || part === undefined ? undefined : { flex: `${part / 100} 0 0px`, minHeight: minimum }}
-    className={cn('widget-frame group/widget relative flex shrink-0', horizontal ? 'h-full items-center' : 'min-w-0 flex-col', !bare && 'widget-framed overflow-hidden rounded-xl border border-border bg-card', tabbed && 'widget-stack', isDragging && 'opacity-40')}>
+    className={cn('widget-frame group/widget relative flex shrink-0', horizontal ? 'h-full items-center' : 'min-w-0 flex-col', !bare && 'widget-framed rounded-xl border border-border bg-card', !bare && !isColumnWidget(entry.id) && 'overflow-hidden', tabbed && 'widget-stack', isDragging && 'opacity-40')}>
     {/* The whole card carries the frame, and the header lives INSIDE it, at
         the top, with no line separating it from the content. */}
     {!bare && <TileHeader
@@ -354,12 +366,14 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
       onClose={() => host.onRemove(entry.id)}
       closeLabel={t('widgets.remove', { title: widget.title })}
       // A stack has no room to spare: at 300 px, five tabs keep their whole title only with the controls close together.
-      className={cn('widget-header relative z-[1] cursor-grab active:cursor-grabbing', tabbed && 'widget-tabbar mb-1.5 gap-0 px-1 pt-1.5 [&>[data-tile-controls]]:gap-0')}
+      listens={columnAlone ? { 'data-column-bar': entry.id, ...columnHover(entry.id), ...columnFocus(entry.id) } : undefined}
+      className={cn('widget-header z-[1] cursor-grab active:cursor-grabbing', columnAlone ? cn('absolute inset-x-0 top-0', columnBarClasses(barShown)) : 'relative', tabbed &&'widget-tabbar mb-1.5 gap-0 px-1 pt-1.5 [&>[data-tile-controls]]:gap-0')}
       style={{ height: tabbed ? STACK_HEADER_PX : TILE_HEADER_PX }}
     >
       {!tabbed && <div className="flex min-w-0 flex-1 items-center gap-1.5">
-        {widget.icon && <span data-tile-picto="" className="flex shrink-0 text-muted-foreground"><Picto icon={widget.icon} className="size-4" /></span>}
-        <TileTitle hidden={untitled}>{widget.title}</TileTitle>
+        {columnAlone ? <ColumnAddButton widget={entry.id} />
+          : widget.icon && <span data-tile-picto="" className="flex shrink-0 text-muted-foreground"><Picto icon={widget.icon} className="size-4" /></span>}
+        <TileTitle hidden={untitled || columnAlone}>{widget.title}</TileTitle>
         {!!count && <span data-tile-count="" className="shrink-0 text-xs tabular-nums text-muted-foreground">{count}</span>}
         <TileProblemMark about={about} onOpen={menu.openFromButton} />
       </div>}
@@ -395,7 +409,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
         {...computerAccess(accessOfWidget(member.id))}
         // `hidden` the class, not only the attribute: the attribute loses to `flex`.
         hidden={!front || undefined}
-        className={front ? cn('widget-content flex', horizontal ? 'h-full items-center gap-0.5' : bare ? 'min-w-0 flex-col items-start' : 'min-h-0 min-w-0 flex-1 flex-col', tabbed && 'overflow-hidden', host.dragging && !bare && '[&_*]:!pointer-events-none pointer-events-none') : 'hidden'}>
+        className={front ? cn('widget-content flex', horizontal ? 'h-full items-center gap-0.5' : bare ? 'min-w-0 flex-col items-start' : 'min-h-0 min-w-0 flex-1 flex-col', tabbed && !isColumnWidget(member.id) && 'overflow-hidden', host.dragging && !bare && '[&_*]:!pointer-events-none pointer-events-none') : 'hidden'}>
         {painted && <WidgetSelfProvider value={selves.get(member.id) ?? null}><WidgetPictoContext.Provider value={bare ? painted.icon ?? null : null}>
           {painted.render({ editing: front && (host.editing || hintShown), className: mobile || bare ? undefined : 'h-full', handle: front ? inline ?? undefined : undefined, onReplace: (id) => host.onReplace(member.id, id), orientation, compact: bare })}
         </WidgetPictoContext.Provider></WidgetSelfProvider>}

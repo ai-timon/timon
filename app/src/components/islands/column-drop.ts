@@ -57,7 +57,10 @@ export function aimAtColumnWidget(
   const body = document.querySelector(`[data-island-tab="${ofPage ? HOST_ROUTE : tab.id}"]`) ?? (ofPage ? document : null);
   const spot = (zone: string, place: ColumnSpot['place'], card: string | null, rect: Rect): IslandDropTarget => (
     { kind: 'column', zone, place, card, title: card ? titleOf(card) : '', rect });
-  for (const el of Array.from(body?.querySelectorAll<HTMLElement>('[data-widget-columns] :is([data-column-dash], [data-widget-zone])') ?? [])) {
+  // The dashes of a tile are above its frame, out of its body.
+  const strip = document.querySelector(`[data-island-strip="${under.id}"]`);
+  const places = [strip, body].flatMap((el) => Array.from(el?.querySelectorAll<HTMLElement>('[data-widget-columns] :is([data-column-dash], [data-widget-zone])') ?? []));
+  for (const el of places) {
     const rect = stageRect(el, stage);
     if (rect.width <= 0 || rect.height <= 0 || !holds(rect, x, y)) continue;
     const zone = el.dataset.columnDash ?? el.dataset.widgetZone!;

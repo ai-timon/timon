@@ -5,6 +5,7 @@ import { TileMenuItems } from '@/components/tile-header/tile-menu';
 import { openInIsland, useIslandBus } from '@/lib/island-bus';
 import { WIDGET_CARD_TYPE } from '@/lib/island-tree';
 import { isAddWidgetPlaceholder } from './add-widget';
+import { isColumnWidget } from './column-widget';
 import { effectiveWidgetStyle, useWidgetStyleDefaults } from './use-widget-style';
 import { useWidgetHost } from './widget-host';
 import type { WidgetLayout } from './widget-layout';
@@ -44,11 +45,12 @@ export function WidgetMenuItems({ entry, grouped, bare, headerHidden, about, ext
         ? () => { openInIsland({ type: WIDGET_CARD_TYPE, params: { widget: entry.id, lent: true } }, { edge: 'float' }); }
         : undefined}
       onDetachTab={grouped ? () => host.onDetach(entry.id) : undefined}
-      header={bare || placeholder ? undefined : { hidden: headerHidden, onChange: (hidden) => host.onHideHeader(entry.id, hidden) }}
+      // A "Column" alone has a bar in place of a header, and no title: nothing to choose.
+      header={bare || placeholder || (!grouped && isColumnWidget(entry.id)) ? undefined : { hidden: headerHidden, onChange: (hidden) => host.onHideHeader(entry.id, hidden) }}
       appearance={bare ? undefined : {
         borderless,
         transparent,
-        ...(grouped || placeholder ? {} : { untitled: entry.untitled === true }),
+        ...(grouped || placeholder || isColumnWidget(entry.id) ? {} : { untitled: entry.untitled === true }),
         onChange: (patch) => host.onStyle(entry.id, patch),
         onFollowSite: own ? () => host.onStyle(entry.id, { borderless: undefined, transparent: undefined }) : undefined,
       }}

@@ -102,7 +102,8 @@ test('a "Column" tile takes a tile of widgets among its cards, or on the dash of
     return node;
   };
   const card = el(el(document.body, { islandTab: 'boxt' }, 60, 80, 600, 770), { widgetColumns: COLUMN }, 60, 80, 600, 770);
-  el(card, { columnDash: OTHER }, 380, 82, 24, 24);
+  // The dashes of a tile are above its frame, out of its body.
+  el(el(el(document.body, { islandStrip: 'box' }, 60, 80, 600, 28), { widgetColumns: COLUMN }, 60, 80, 600, 28), { columnDash: OTHER }, 380, 82, 24, 24);
   el(el(card, { widgetZone: FIRST }, 60, 110, 600, 740), { widgetId: 'one' }, 60, 110, 600, 300);
 
   const layout = layoutRects(tree, BOX, 0);

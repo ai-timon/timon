@@ -41,16 +41,19 @@ export type TileHeaderProps = {
   closeLabel?: string;
   className?: string;
   style?: CSSProperties;
+  /** What a header that comes and goes listens to (`column-bar.tsx`). */
+  listens?: Pick<HTMLAttributes<HTMLDivElement>, 'onPointerOver' | 'onPointerLeave' | 'onFocus' | 'onBlur'> & { 'data-column-bar'?: string };
   /** The title (`TileTitle`), or the tabs. */
   children: ReactNode;
 };
 
 export function TileHeader({
   zone, revealed, hides, menu, menuLabel, menuItems, onContextMenu, dockHint, handle, buttons,
-  onMinimize, onClose, closeLabel, className, style, children,
+  onMinimize, onClose, closeLabel, className, style, listens, children,
 }: TileHeaderProps): ReactElement {
   return (
     <div
+      {...listens}
       {...revealZone(zone)}
       data-tile-header=""
       data-tile-menu-open={menu.open ? '' : undefined}
