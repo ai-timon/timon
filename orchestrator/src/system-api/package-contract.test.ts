@@ -2,8 +2,8 @@
  * `packages/sdk/system/` is what a signed package compiles against, and it is
  * written by hand: nothing but this file says that it describes what the daemon
  * really hands out. The daemon's own type-check never reads it (its `rootDir`
- * refuses the SDK's sources), so the comparison is a project of its own,
- * compiled here by the repository's `tsc`.
+ * refuses the SDK's sources), so the comparison is a program of its own,
+ * compiled here with the repository's TypeScript.
  *
  * Each area of the daemon must fit the area a package sees. What an area gives
  * back is compared in full. What it takes is compared either way round
@@ -13,10 +13,10 @@
 import '../test-home.js';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
+import ts from 'typescript';
 
 const { SYSTEM_AREAS } = await import('./index.js');
 
@@ -31,36 +31,36 @@ after(() => rmSync(work, { recursive: true, force: true }));
 const posix = (path: string): string => path.replace(/\\/g, '/');
 const contractFiles = readdirSync(CONTRACT).filter((name) => name.endsWith('.ts')).sort();
 
-/** The lines of `body` the compiler refuses, as `line: message`, with the two sides in scope. */
+/**
+ * The lines of `body` the compiler refuses, as `line: message`, with the two
+ * sides in scope. Only the comparison is checked: the errors the daemon or the
+ * contract have of their own belong to their type-checks.
+ */
 function refused(body: readonly string[]): string[] {
-  const file = join(work, 'check.ts');
+  const file = posix(join(work, 'check.ts'));
   writeFileSync(file, [
     `import type { SystemApi as Daemon } from ${JSON.stringify(posix(join(REPO, 'orchestrator', 'src', 'system-api', 'index.js')))};`,
     `import type { SystemApi as Contract } from ${JSON.stringify(posix(join(CONTRACT, 'api.js')))};`,
     'declare const daemon: Daemon;',
     ...body,
   ].join('\n'));
-  writeFileSync(join(work, 'tsconfig.json'), JSON.stringify({
-    extends: posix(join(REPO, 'orchestrator', 'tsconfig.json')),
-    compilerOptions: {
-      noEmit: true, strictFunctionTypes: false, rootDir: null, types: ['node'], typeRoots: [posix(join(MODULES, '@types'))],
-      paths: {
-        express: [posix(join(MODULES, '@types', 'express', 'index.d.ts'))],
-        ws: [posix(join(MODULES, '@types', 'ws', 'index.d.ts'))],
-        zod: [posix(join(MODULES, 'zod', 'index.d.ts'))],
-      },
+  const daemonConfig = join(REPO, 'orchestrator', 'tsconfig.json');
+  const { rootDir: _, ...own } = (ts.readConfigFile(daemonConfig, ts.sys.readFile).config as { compilerOptions: Record<string, unknown> }).compilerOptions;
+  const { options, errors } = ts.convertCompilerOptionsFromJson({
+    ...own,
+    noEmit: true, strictFunctionTypes: false, types: ['node'], typeRoots: [posix(join(MODULES, '@types'))],
+    paths: {
+      express: [posix(join(MODULES, '@types', 'express', 'index.d.ts'))],
+      ws: [posix(join(MODULES, '@types', 'ws', 'index.d.ts'))],
+      zod: [posix(join(MODULES, 'zod', 'index.d.ts'))],
     },
-    include: [posix(file)],
-    exclude: [],
-  }));
-  const result = spawnSync(process.execPath, [join(MODULES, 'typescript', 'bin', 'tsc'), '-p', work, '--pretty', 'false'], {
-    cwd: work, encoding: 'utf8', timeout: 110_000, maxBuffer: 16 * 1024 * 1024,
-  });
-  assert.equal(result.error, undefined, String(result.error));
-  assert.ok(result.status !== null, 'tsc was stopped before it answered');
-  const output = result.stdout + result.stderr;
-  if (result.status !== 0) assert.match(output, /error TS/, `tsc failed without saying why:\n${output}`);
-  return output.split('\n').filter((line) => line.includes('error TS'));
+  }, posix(dirname(daemonConfig)));
+  const program = ts.createProgram([file], options);
+  const source = program.getSourceFile(file);
+  assert.ok(source, 'the compiler did not read the comparison');
+  const text = (d: ts.Diagnostic): string => ts.flattenDiagnosticMessageText(d.messageText, '\n');
+  assert.deepEqual([...errors, ...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics(), ...program.getSyntacticDiagnostics(source)].map(text), []);
+  return program.getSemanticDiagnostics(source).map((d) => `${source.getLineAndCharacterOfPosition(d.start ?? 0).line + 1}: ${text(d)}`);
 }
 
 /** Claims the daemon does not honour: the compiler must refuse the first three, or it compares nothing. */
@@ -80,7 +80,7 @@ test('the contract has the areas of the daemon, each one held to what the daemon
     'export const areas: Same<keyof Daemon, keyof Contract> = true;',
     ...SYSTEM_AREAS.map((area, i) => `export const area${i}: Contract['${area}'] = daemon['${area}'];`),
   ]);
-  const lies = found.filter((line) => /check\.ts\([567],/.test(line));
+  const lies = found.filter((line) => /^[567]: /.test(line));
   assert.equal(lies.length, 3, `a result the daemon does not give, or a name it does not have, went through:\n${found.join('\n')}`);
   assert.deepEqual(found.filter((line) => !lies.includes(line)), [],
     'the daemon changed what an area hands out: change packages/sdk/system/ with it, and rebuild the packages that use it');
