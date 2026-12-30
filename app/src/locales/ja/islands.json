@@ -153,6 +153,10 @@
       "restore": "{title} を再表示",
       "minimized": "最小化したポップアップ"
     },
+    "header": {
+      "hide": "ヘッダーを隠す",
+      "show": "ヘッダーを常に表示"
+    },
     "glass": {
       "menu": "ガラス",
       "follow": "外観の設定に従う",

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import type { IslandBoard } from '@/components/cockpit/use-cockpit-board';
 import { waitUntil } from '@/lib/test-wait';
-import { HOST_ROUTE, collectLeaves, defaultIslandTree, insertAt, openFloat, setFloatMinimized, setFloatPinned, type IslandParams, type IslandTree } from '@/lib/island-tree';
+import { HOST_ROUTE, collectLeaves, defaultIslandTree, findLeaf, insertAt, openFloat, setFloatMinimized, setFloatPinned, type IslandParams, type IslandTree } from '@/lib/island-tree';
 
 const FAKE = 'fixture:board';
 
@@ -1094,6 +1094,74 @@ test('beside a page too, the controls of an island show with the pointer on its 
   assert.match(controls.className, /(^| )opacity-0/, 'not from the content');
   await w.act(() => { controls.parentElement!.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
   assert.doesNotMatch(controls.className, /(^| )opacity-0/);
+});
+
+test('a popup shows its controls at rest, header pointed at or not, and offers no hidden header', async (t) => {
+  const w = await mount(t);
+  const base = w.tree.defaultIslandTree();
+  const opened = w.tree.openFloat(base, { type: FAKE, params: { id: 'p' } }, { x: 0.25, y: 0.25, width: 0.5, height: 0.5 }).tree;
+  const leafId = opened.floats![0]!.leaf.id;
+  // The choice made while docked waits: a popup keeps the header it is moved by.
+  await w.render(w.tree.setLeafHeaderHidden(opened, leafId, true).tree, true);
+  const chassis = document.querySelector<HTMLElement>(`[data-island="${leafId}"]`)!;
+  assert.doesNotMatch(chassis.querySelector('[data-island-controls]')!.className, /opacity-0|pointer-events-none/);
+  assert.ok(!document.querySelector('[data-island-header]'));
+  await w.act(() => { chassis.querySelector('[data-island-tab-handle]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+  assert.ok(document.querySelector('[data-island-menu="dock"]'));
+  assert.ok(!document.querySelector('[data-island-menu="hide-header"]'));
+});
+
+test('a docked island hides its whole header from its menu; its top edge brings it back, and the same menu undoes it', async (t) => {
+  const w = await twoTiles(t);
+  const menu = (scope: string) => w.act(() => { document.querySelector(`${scope} [data-island-tab-handle]`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+  const pick = () => w.act(() => { document.querySelector<HTMLElement>('[data-island-menu="hide-header"]')!.click(); });
+  const bar = () => document.querySelector<HTMLElement>(`[data-island-header="${w.a}"] [data-island-header-bar]`)!;
+  const seen = () => !bar().className.split(' ').includes('opacity-0');
+  const over = (el: Element) => w.act(() => { el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
+  const top = () => parseFloat(document.querySelector<HTMLElement>('[data-board="a"]')!.closest<HTMLElement>('[data-island-tab]')!.style.top);
+
+  const before = top();
+  await menu(`[data-island="${w.a}"]`);
+  assert.equal(document.querySelector('[data-island-menu="hide-header"]')!.textContent, 'Hide header');
+  await pick();
+  assert.equal(findLeaf(w.now(), w.a)?.headerHidden, true, 'stored with the arrangement');
+  assert.equal(findLeaf(w.now(), w.b)?.headerHidden, undefined, 'for this island only');
+  await w.set(w.now());
+
+  assert.ok(!w.chassis(w.a).querySelector('[data-island-tab-handle]'), 'out of the chassis');
+  assert.equal(before - top(), 24, 'the content takes the room, but for the edge');
+  assert.ok(!seen(), 'title and buttons alike');
+  assert.match(bar().className, /has-\[:focus-visible\]:opacity-100/, 'the keyboard brings it');
+  assert.ok(!document.querySelector(`[data-island-header="${w.b}"]`));
+
+  await over(document.querySelector('[data-board="a"]')!);
+  assert.ok(!seen(), 'the content asks for nothing');
+  await over(document.querySelector(`[data-island-header="${w.a}"] [data-island-header-edge]`)!);
+  assert.ok(seen());
+  assert.equal(before - top(), 24, 'laid over the content, which does not move');
+  await over(document.querySelector('[data-board="b"]')!);
+  assert.ok(!seen());
+
+  await menu(`[data-island-header="${w.a}"]`);
+  assert.equal(document.querySelector('[data-island-menu="hide-header"]')!.textContent, 'Always show header');
+  await pick();
+  assert.equal('headerHidden' in findLeaf(w.now(), w.a)!, false);
+});
+
+test('a hidden header still takes the focus key and a drop on its title; the page\'s island always shows its own', async (t) => {
+  const w = await mount(t);
+  const base = w.tree.defaultIslandTree();
+  const split = w.tree.insertAt(base, base.root.id, 'right', { type: FAKE, params: { id: 'a' } }).tree;
+  const [page, a] = collectLeaves(split.root).map((leaf) => leaf.id) as [string, string];
+  const hidden = w.tree.setLeafHeaderHidden(w.tree.setLeafHeaderHidden(split, page, true).tree, a, true).tree;
+  await w.render(w.tree.focusLeaf(hidden, page).tree, true);
+  assert.ok(document.querySelector(`[data-island="${page}"] [data-island-tab-handle]`), 'the page keeps its own');
+  const { tabHandlesOf } = await import('./island-tab-handles');
+  assert.equal(tabHandlesOf(w.workspace(), a, 0).length, 1, 'a drop finds its tabs');
+  await w.act(() => { key(document.body, 'F6'); });
+  assert.equal(document.activeElement?.closest('[data-island-header]')?.getAttribute('data-island-header'), a);
+  await w.act(() => { key(document.activeElement!, 'F6'); });
+  assert.equal(document.activeElement?.closest('[data-island]')?.getAttribute('data-island'), page, 'and leaves from it');
 });
 
 test('a popup against the border shows where it docks, docks there on release, and Escape puts it back', async (t) => {

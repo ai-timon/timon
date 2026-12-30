@@ -153,6 +153,10 @@
       "restore": "Mostrar {title} novamente",
       "minimized": "Pop-ups minimizados"
     },
+    "header": {
+      "hide": "Ocultar cabeçalho",
+      "show": "Sempre mostrar o cabeçalho"
+    },
     "glass": {
       "menu": "Vidro",
       "follow": "Seguir a configuração de Aparência",

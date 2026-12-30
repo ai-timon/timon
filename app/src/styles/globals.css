@@ -1521,7 +1521,7 @@ html[data-timon-drag] .timon-topbar-bar .widget-frame *:not(
   [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], [role='tooltip'], [aria-modal='true'],
   [data-radix-popper-content-wrapper], .timon-window-layer
 ),
-html[data-timon-drag] :is([data-island-tab], .timon-nav-rail, .timon-island, [data-standalone-bar] ~ *) :is(
+html[data-timon-drag] :is([data-island-tab], [data-island-header], .timon-nav-rail, .timon-island, [data-standalone-bar] ~ *) :is(
   a, button, input, select, textarea, label, summary, iframe,
   [role='button'], [role='link'], [role='menuitem'], [role='tab'], [role='combobox'], [role='switch'], [role='checkbox'], [role='slider'], [role='option'],
   [tabindex]:not([tabindex='-1']), [contenteditable]:not([contenteditable='false']), .widget-frame

@@ -153,6 +153,10 @@
       "restore": "Pokaż ponownie {title}",
       "minimized": "Zminimalizowane okna wyskakujące"
     },
+    "header": {
+      "hide": "Ukryj nagłówek",
+      "show": "Zawsze pokazuj nagłówek"
+    },
     "glass": {
       "menu": "Szkło",
       "follow": "Zgodnie z ustawieniem Wygląd",

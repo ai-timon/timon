@@ -153,6 +153,10 @@
       "restore": "Rouvrir {title}",
       "minimized": "Popups réduites"
     },
+    "header": {
+      "hide": "Masquer l'en-tête",
+      "show": "Toujours afficher l'en-tête"
+    },
     "glass": {
       "menu": "Verre",
       "follow": "Suivre le réglage d'Apparence",

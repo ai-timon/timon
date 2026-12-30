@@ -153,6 +153,10 @@
       "restore": "{title} wieder anzeigen",
       "minimized": "Minimierte Pop-ups"
     },
+    "header": {
+      "hide": "Kopfzeile ausblenden",
+      "show": "Kopfzeile immer anzeigen"
+    },
     "glass": {
       "menu": "Glas",
       "follow": "Der Einstellung Darstellung folgen",
