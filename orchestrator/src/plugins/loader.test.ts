@@ -135,7 +135,14 @@ async function status(url: string): Promise<number> {
   return (await fetch(url)).status;
 }
 
-test('the nominal plugin is mounted and its route answers', async () => {
+test('the nominal plugin, an `apiVersion 1` manifest, is mounted and its route answers', async () => {
+  // The additive policy (sdk.1): the daemon implements a later contract, a
+  // package that asks for the first one still runs. A fixture proves it, so
+  // that the templates of `examples/` are free to ask for more.
+  const manifest = JSON.parse(readFileSync(join(FIXTURES, 'ok', 'package.json'), 'utf8')) as { timon: { apiVersion: number } };
+  assert.equal(manifest.timon.apiVersion, 1);
+  assert.ok(PLUGIN_API_VERSION > 1);
+
   const d = await daemon();
   const dir = pluginsRoot(['ok']);
   const loader = new PluginLoader(d.ctx, { dir, host: daemonHost(d.ctx), allowUnsigned: () => true });
