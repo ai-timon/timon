@@ -7,6 +7,7 @@
  */
 
 import { sphereMeter, type SphereReport } from '../voice-sphere-meter';
+import type { MeasuredReply, ReplySound } from './reply-sound';
 
 export type PlaybackVerdict = 'nothing_received' | 'received_not_played' | 'played';
 
@@ -14,7 +15,7 @@ export type PlaybackVerdict = 'nothing_received' | 'received_not_played' | 'play
 export type AudioRoute = 'default' | 'speakerphone' | 'earpiece' | 'wired' | 'bluetooth' | 'usb' | 'other';
 
 export type PlaybackReport = {
-  when: 'anomaly' | 'end';
+  when: 'anomaly' | 'reply' | 'end';
   verdict: PlaybackVerdict;
   /** Why the player refused to start, if it did. */
   refusal: 'NotAllowedError' | 'NotSupportedError' | 'other' | null;
@@ -44,6 +45,8 @@ export type PlaybackReport = {
   sphere: SphereReport | null;
   /** Absent when the page never left the screen. */
   hidden?: HiddenReport;
+  /** What became of one of the first replies: with `when: 'reply'` only. */
+  reply?: ReplySound;
 };
 
 /** What went on while the page was off screen, over all such periods. */
@@ -280,6 +283,10 @@ export function openCallDevice(opts: {
     opts.onBlocked(value);
   };
 
+  /** Milliseconds from the opening: when the voice's track came, and when the player first ran with it. */
+  let attachedAt: number | null = null;
+  let playingAt: number | null = null;
+
   /** One line, at the first thing that goes wrong. */
   const tell = () => {
     if (reported) return;
@@ -293,6 +300,7 @@ export function openCallDevice(opts: {
     element.play().then(() => {
       if (closed) return;
       refusal = null;
+      if (attached) playingAt ??= Math.round(now() - openedAt);
       stuck = 0;
       setBlocked(false);
     }, (error: unknown) => {
@@ -324,12 +332,20 @@ export function openCallDevice(opts: {
     },
     attach(stream: unknown): void {
       attached = true;
+      attachedAt ??= Math.round(now() - openedAt);
       element.srcObject = stream;
       play();
       declare();
     },
     voiceSpoke(): void {
       spoke = true;
+    },
+    /** One of the first replies was measured, whether anything is wrong or not. */
+    replied(sound: MeasuredReply): void {
+      if (closed) return;
+      const line: PlaybackReport = { ...report('reply'), reply: { ...sound, attachedAt, playingAt } };
+      console.info(`[voice] playback: ${JSON.stringify(line)}`);
+      opts.send(line);
     },
     /** Looks at what arrived and what the player does with it. */
     look(stats: StatsReport | null, trackMuted: boolean): void {

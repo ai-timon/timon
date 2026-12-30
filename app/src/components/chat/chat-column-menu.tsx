@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type TouchEvent } from 'react';
-import { ArrowLeftRight, Columns2, PanelLeftClose, PanelRightClose, Plus, X } from 'lucide-react';
+import { ArrowLeftRight, Columns2, Move, PanelLeftClose, PanelRightClose, Plus, Undo2, X } from 'lucide-react';
 
 import { t as i18n } from '@/lib/i18n';
 import type { FileMenuItem } from './file-context-menu';
@@ -18,6 +18,10 @@ export type ColumnCommands = {
   onRemoveColumn?: () => void;
   onSwap?: () => void;
   onCollapse?: () => void;
+  /** The column is an island: back beside its conversation. */
+  onBringHome?: () => void;
+  /** Moves the column with the arrow keys; the pointer drags its tab. */
+  onMove?: () => void;
 };
 
 /**
@@ -39,6 +43,12 @@ export function columnMenuItems(c: ColumnCommands, target: string): FileMenuItem
   }
   if (c.onRemoveColumn) {
     items.push({ key: 'remove-column', label: i18n('chatPage.removeColumn'), title: i18n('chatPage.removeColumnHint'), icon: <X className={iconClass} aria-hidden />, onSelect: c.onRemoveColumn });
+  }
+  if (c.onMove) {
+    items.push({ key: 'move', label: i18n('chatPage.moveColumn'), title: i18n('chatPage.moveColumnHint'), icon: <Move className={iconClass} aria-hidden />, onSelect: c.onMove });
+  }
+  if (c.onBringHome) {
+    items.push({ key: 'bring-home', label: i18n('islands.pageColumn.home'), icon: <Undo2 className={iconClass} aria-hidden />, onSelect: c.onBringHome });
   }
   if (c.onSwap) {
     items.push({ key: 'swap', label: i18n('chatPage.swapColumns'), title: i18n('chatPage.swapColumnsHint'), icon: <ArrowLeftRight className={iconClass} aria-hidden />, onSelect: c.onSwap });

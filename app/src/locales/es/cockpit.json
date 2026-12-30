@@ -13,7 +13,6 @@
     },
     "board": {
       "move": "Mover {title}",
-      "resize": "Cambiar el tamaño de {title}",
       "centerZone": "Centro del Cockpit",
       "leftRail": "Carril izquierdo del Cockpit",
       "rightRail": "Carril derecho del Cockpit"

@@ -24,6 +24,8 @@
     "inherit": "继承配置",
     "noAccess": "禁止访问浏览器",
     "profileHint": "每份配置均独立隔离，不会合并其他配置的 Cookie 或访问权限。",
+    "generalProfile": "无项目的智能体",
+    "generalProfileHint": "由你所有不属于任何项目的智能体共用。登录状态会保留，这里绝不会使用项目的配置。",
     "agentProfile": "{agent} 的浏览器配置",
     "createProfile": "创建独立配置",
     "profileName": "配置名称",

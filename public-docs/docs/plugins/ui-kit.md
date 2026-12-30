@@ -52,6 +52,7 @@ reuse comes first. To see them all with their states, install the gallery exampl
 | `DropdownMenu*`, `Tooltip*` | Menus and tooltips |
 | `AnchoredPopover` | Panel anchored to a button and kept inside the window — what a compact widget opens on click (see below). Requires `"apiVersion": 6` |
 | `NativeViewCover` | Brings a portal you mount yourself above the desktop's built-in browser (API 14; see [below](#nativeviewcover)) |
+| `PhoneBarItem` | Keeps one icon of your top-bar widget on the single top bar of a phone (API 42; see [below](#phonebaritem)) |
 | `useOpenInNewWindow` | Opens a page of the app in a new desktop window on the same machine; `null` outside the desktop app (API 14; see [below](#useopeninnewwindow)) |
 | `useStandaloneApp` | The window of a standalone app the page is shown in: `id`, `name`, `permissions`, `setTitle`, `setBadge`, `notify`, `mailHandler`; `null` everywhere else (API 30; see [Page](page.md#in-its-window)) |
 | `NavLink` | A `nav.item` entry drawn like the product's own: `href`, `label`, `icon` (a component taking `className`). It folds to its icon with the rail, lights on its route and stays inert while the menu is being customized (API 15) |
@@ -249,6 +250,30 @@ function Panel({ open, children }) {
 ```
 
 Mount it only while the surface is open: left mounted, it keeps the browser frozen on its capture, including for a surface you keep mounted and merely hide. Leave it out of tooltips, toasts and a persistent [overlay](overlay.md): they would freeze the browser for as long as they show. It is released on unmount, so unloading your plugin gives the browser back.
+
+## Swipes on a phone's cockpit
+
+On a phone, a sideways swipe on the cockpit turns to the neighbouring widget. An element that scrolls sideways (`overflow-x: auto` or `scroll`), a form field and a `role="slider"` keep their own gesture with nothing to do. For anything else that follows a finger sideways (a canvas, a chart you scrub, a drag handle), set the CSS `touch-action` it needs, `none` or `pan-y`: the swipe leaves every element that sets one of them alone.
+
+## PhoneBarItem
+
+Requires `"apiVersion": 42` in the manifest. To run on an older Timon too, import the module as a namespace and test `ui.PhoneBarItem`.
+
+On a phone, the top bar is a single line on every page and the widgets placed on it move to the menu. Wrap in `PhoneBarItem` the one icon that must stay on that line, such as a bell or an alert. Everywhere else (a tablet, a computer, **Edit Layout**), its children are painted in place.
+
+With `only: true`, the children show on that line and nowhere else: use it for a shorter form of what the widget already shows in place.
+
+```js
+import * as ui from '@timon/ui'
+
+function StatusWidget({ handle }) {
+  const alert = useAlert()
+  return h(React.Fragment, null,
+    h(StatusLine),
+    alert && ui.PhoneBarItem && h(ui.PhoneBarItem, { only: true }, h(AlertIcon)),
+    handle)
+}
+```
 
 ## useOpenInNewWindow
 

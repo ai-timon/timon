@@ -13,7 +13,7 @@ sidebar_position: 2
 | **Projects** | One card per project, with its agents, grouped in one section per workspace (see [Projects](projects.md)). |
 | **Company** | An org chart of your agents, with a job title each. It comes with the **Company** plugin, switched off until you enable it on the Plugins page. |
 
-The address follows the view (`/agents?view=projects`), so a view can be bookmarked, opened in a new tab or reached with the browser's back button. The top bar, the side menu and the two widget columns of the page stay in place whatever the view.
+The address follows the view (`/agents?view=projects`), so a view can be bookmarked, opened in a new tab or reached with the browser's back button. The top bar, the side menu and the two widget columns of the page stay in place whatever the view. On a wide window, point just above a column and drag the handle that shows to move the whole column like a tile; its widgets can leave it too, as in [the chat](missions.md#move-a-column).
 
 **Projects** no longer has its own entry in the side menu: open **Agents** and select **Projects**. The former address `/projects` still works and opens that view.
 
@@ -360,7 +360,7 @@ These keep every right:
 
 ## Working agents
 
-The **Working agents** widget shows the agents doing something right now: thinking, waiting for you, or done in the last minutes. It starts in the middle of the top bar (on a phone, in a row under it). A click on a tab opens that agent's chat.
+The **Working agents** widget shows the agents doing something right now: thinking, waiting for you, or done in the last minutes. It starts in the middle of the top bar (on a phone, the bar has [its own stack of agents](missions.md#a-conversation-on-a-phone)). A click on a tab opens that agent's chat.
 
 - **Pin** an agent with the pin at the bottom right of its tab, shown when you hover the tab: its tab stays, even when the agent rests, and pinned tabs come first. Your pins are kept for your account, on every device.
 - **Reorder the pinned tabs** by dragging a tab along the widget: a coloured line shows where it will land. A tab that was not pinned becomes pinned where you drop it. From the keyboard, right-click a pinned tab (the menu key) and choose **Move left** or **Move right** (**Move up** / **Move down** in a column).

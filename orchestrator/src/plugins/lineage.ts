@@ -16,7 +16,8 @@ import {
   db, dbApi, followedByDepSql, missionProjectsOfRows, missionScopeSql, taskScopeSql,
   type DbViewer, type MissionRow, type TaskRow,
 } from '../db.js';
-import { listAgents } from '../agent.js';
+import { listedAgentProject, listedAgentProjects } from '../agent.js';
+import type { Statement } from 'better-sqlite3';
 import { missionInTurn, missionsWaitingFor, type MissionWaitReason } from '../mission-wait.js';
 import { seriesVisibleTo } from '../series-service.js';
 
@@ -91,37 +92,66 @@ function depsOf(task: TaskPart): string[] {
   }
 }
 
-/** One call's reads. The agents are listed once, on the first row that needs its agent's project. */
+const statements = new Map<string, Statement>();
+/** The texts vary only with the shape of the caller's scope, never with an id: compiled once each. */
+function prepared(sql: string): Statement {
+  let statement = statements.get(sql);
+  if (!statement) statements.set(sql, statement = db.prepare(sql));
+  return statement;
+}
+
+// Walking a large job reads the same pilot and parents on every page, and what a
+// pilot waits for costs a look at each of its children. The viewer object lives as
+// long as one request. Any write drops the views, and so does a second: a wait can
+// also end with time, or by the hand of the CLI.
+const VIEW_MS = 1_000;
+const totalChanges = db.prepare('SELECT total_changes()').pluck();
+type Views = { changes: number; at: number; byKey: Map<string, PluginLineageMission> };
+const viewsOf = new WeakMap<DbViewer, Views>();
+function recentViews(viewer: DbViewer): Views['byKey'] {
+  const changes = totalChanges.get() as number;
+  const now = Date.now();
+  const known = viewsOf.get(viewer);
+  if (known && known.changes === changes && now - known.at < VIEW_MS) return known.byKey;
+  const byKey: Views['byKey'] = new Map();
+  viewsOf.set(viewer, { changes, at: now, byKey });
+  return byKey;
+}
+
+/** One call's reads. Each agent's config is read once at most, on the first row that needs its project. */
 function readerOf(reader: LineageReader, limit: number) {
   const { viewer } = reader;
-  let agentProjects: Map<string, string | null> | undefined;
+  const agentProjects = new Map<string, string | null>();
   const agentProject = (agent: string): string | null => {
-    agentProjects ??= new Map(listAgents().map((a) => [a.name, a.project ?? null]));
-    return agentProjects.get(agent) ?? null;
+    let project = agentProjects.get(agent);
+    if (project === undefined) agentProjects.set(agent, project = listedAgentProject(agent));
+    return project;
   };
+  let grantedAgents: string | undefined;
+  const agentsOfGrantedProjects = (): string => grantedAgents ??= JSON.stringify([...listedAgentProjects()]
+    .flatMap(([name, project]) => (project && reader.projects.includes(project) ? [name] : [])));
 
   const missionScope = (): Sql => missionScopeSql(viewer, 'm.');
   /** `ctx.kanban`'s own view: the account's board, plus a job's granted projects. */
   const taskScope = (alias = ''): Sql => {
     const own = taskScopeSql(viewer, alias);
     if (reader.projects.length === 0) return own;
-    const agents = listAgents().filter((a) => a.project && reader.projects.includes(a.project)).map((a) => a.name);
     return {
       sql: `(${own.sql} OR ${alias}project IN (SELECT value FROM json_each(?))
         OR (COALESCE(${alias}project, '') = '' AND ${alias}agent_name IN (SELECT value FROM json_each(?))))`,
-      params: [...own.params, JSON.stringify(reader.projects), JSON.stringify(agents)],
+      params: [...own.params, JSON.stringify(reader.projects), agentsOfGrantedProjects()],
     };
   };
 
   const missionsById = (ids: readonly unknown[]): Map<string, MissionPart> => {
     const scope = missionScope();
-    const rows = db.prepare(`SELECT ${MISSION_PART} FROM missions m WHERE m.id IN (SELECT value FROM json_each(?)) AND ${scope.sql}`)
+    const rows = prepared(`SELECT ${MISSION_PART} FROM missions m WHERE m.id IN (SELECT value FROM json_each(?)) AND ${scope.sql}`)
       .all(JSON.stringify(strings(ids)), ...scope.params) as MissionPart[];
     return new Map(rows.map((row) => [row.id, row]));
   };
   const tasksById = (ids: readonly unknown[]): Map<string, TaskPart> => {
     const scope = taskScope();
-    const rows = db.prepare(`SELECT ${TASK_PART} FROM tasks WHERE id IN (SELECT value FROM json_each(?)) AND ${scope.sql}`)
+    const rows = prepared(`SELECT ${TASK_PART} FROM tasks WHERE id IN (SELECT value FROM json_each(?)) AND ${scope.sql}`)
       .all(JSON.stringify(strings(ids)), ...scope.params) as TaskPart[];
     return new Map(rows.map((row) => [row.id, row]));
   };
@@ -147,7 +177,7 @@ function readerOf(reader: LineageReader, limit: number) {
     const unnamed = tasks.filter((task) => !task.creator_mission_id).map((task) => task.id);
     if (unnamed.length === 0) return creators;
     const scope = taskScope('t.');
-    const rows = db.prepare(`WITH RECURSIVE up(task, id, creator) AS (
+    const rows = prepared(`WITH RECURSIVE up(task, id, creator) AS (
         SELECT value, value, NULL FROM json_each(?)
         UNION SELECT up.task, t.id, t.creator_mission_id FROM up JOIN tasks c ON c.id = up.id JOIN tasks t ON t.id = ${followsSql('c.')}
           WHERE up.creator IS NULL AND ${scope.sql})
@@ -162,7 +192,7 @@ function readerOf(reader: LineageReader, limit: number) {
   ): PluginLineagePage<T> => {
     const rest = after ? { sql: ` AND (${at}, ${id}) > (?, ?)`, params: [after.at, after.id] } : { sql: '', params: [] };
     const [head, tail] = from.sql.split('@columns') as [string, string];
-    const rows = db.prepare(`${head}${columns}${tail}${rest.sql} ORDER BY ${at}, ${id} LIMIT ?`)
+    const rows = prepared(`${head}${columns}${tail}${rest.sql} ORDER BY ${at}, ${id} LIMIT ?`)
       .all(...from.params, ...rest.params, limit + 1) as R[];
     const items = rows.slice(0, limit);
     const last = items.at(-1);
@@ -213,7 +243,7 @@ function readerOf(reader: LineageReader, limit: number) {
     const work = followUps({ sql: 'SELECT value, value FROM json_each(?)', params: [JSON.stringify([...deps.keys()])] });
     const chains = new Map<string, { id: string; open: number }[]>();
     // A dependency that is done still holds its dependents while its chain goes on (review, merge). A doc holds nothing.
-    for (const { root, id, open } of db.prepare(`${work.sql} SELECT w.root, w.id, t.status <> 'DONE' AND t.type <> 'doc' AS open
+    for (const { root, id, open } of prepared(`${work.sql} SELECT w.root, w.id, t.status <> 'DONE' AND t.type <> 'doc' AS open
       FROM work w JOIN tasks t ON t.id = w.id`).all(...work.params) as { root: string; id: string; open: number }[]) {
       chains.set(root, [...(chains.get(root) ?? []), { id, open }]);
     }
@@ -266,7 +296,14 @@ function readerOf(reader: LineageReader, limit: number) {
   return {
     mission: (id: string | null): MissionPart | undefined => (id ? missionsById([id]).get(id) : undefined),
     task: (id: string | null): TaskPart | undefined => (id ? tasksById([id]).get(id) : undefined),
-    missionView: (row: MissionPart | undefined): PluginLineageMission | null => (row ? missionViews([row])[0]! : null),
+    missionView(row: MissionPart | undefined): PluginLineageMission | null {
+      if (!row) return null;
+      const views = recentViews(viewer);
+      const key = JSON.stringify([row.id, reader.transcript, reader.projects]);
+      let view = views.get(key);
+      if (!view) views.set(key, view = missionViews([row])[0]!);
+      return { ...view, waitsFor: [...view.waitsFor] };
+    },
     taskView: (row: TaskPart): PluginLineageTask => taskViews([row])[0]!,
 
     children(missionId: string, after: Cursor | null): PluginLineagePage<PluginLineageMission> {

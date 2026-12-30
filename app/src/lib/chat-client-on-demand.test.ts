@@ -22,10 +22,13 @@ const STATIC_ALLOWED: ReadonlySet<string> = new Set([join('app', 'chat', 'chat-r
 /** The screens that used to import it statically (TODO #517). */
 const ON_DEMAND: readonly string[] = [
   // The conversation of the packages: the TIMs page, the agent chats of the cockpit.
-  join('lib', 'plugin-host', 'system-kit.ts'),
+  join('components', 'chat', 'embedded-conversation.tsx'),
   join('app', 'multichat', 'chat-slot.tsx'),
   join('app', 'setup', 'agent', 'page.tsx'),
 ];
+
+/** Hands that conversation to the packages: loading it must not load the chat either. */
+const SYSTEM_KIT = join('lib', 'plugin-host', 'system-kit.ts');
 
 const STATIC_IMPORT = /^\s*import\s+(?!type\b)[^;]*?from\s+['"][^'"]*\/chat-client['"]/m;
 
@@ -62,7 +65,7 @@ test('the screens that show a chat on the side load it with next/dynamic', () =>
 // through another file (a barrel, a wrapper) would not slip through. A fresh
 // process, because the test runner's own graph is not the page's.
 test('loading those screens does not load chat-client', () => {
-  const files = ON_DEMAND.map((file) => join('src', file));
+  const files = [...ON_DEMAND, SYSTEM_KIT].map((file) => join('src', file));
   const code = [
     `for (const f of ${JSON.stringify(files)}) require(require('node:path').resolve(f));`,
     `const hit = Object.keys(require.cache).filter((k) => /chat[\\\\/]chat-client\\.tsx$/.test(k));`,

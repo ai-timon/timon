@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "위젯"
     },
+    "pageColumn": {
+      "title": "열",
+      "home": "페이지 옆으로 되돌리기",
+      "absent": "이 열은 여기에 열려 있지 않은 페이지에 속합니다. 열을 닫거나 옆에 해당 페이지를 여세요."
+    },
     "widgetCard": {
       "title": "위젯",
       "missing": "위젯 {widget}은(는) 여기서 사용할 수 없습니다."
@@ -24,6 +29,7 @@
     "closeTab": "{title} 닫기",
     "detach": "창에서 열기",
     "resize": "크기 조정",
+    "resizeLine": "드래그하여 선 전체 이동",
     "unavailable": "콘텐츠를 사용할 수 없음 — {plugin}",
     "refused": {
       "maxIslands": "아일랜드는 최대 8개",
@@ -45,7 +51,11 @@
       "root": "{title}을(를) 워크스페이스 가장자리를 따라 열었습니다",
       "closed": "{title} 닫힘",
       "float": "{title}을(를) 팝업으로 열었습니다",
-      "minimized": "{title} 최소화됨"
+      "minimized": "{title} 최소화됨",
+      "between": "{title}을(를) 두 아일랜드 사이에 삽입했습니다",
+      "shown": "{title}, {count}개 중 {position}번째",
+      "swap": "{title}와(과) {target}의 자리를 바꿨습니다",
+      "slot": "{title}을(를) 빈 공간에 놓았습니다"
     },
     "openIn": {
       "menu": "분할해서 열기",
@@ -71,13 +81,20 @@
       "top": "{target} 위에 쌓기",
       "bottom": "{target} 아래에 쌓기",
       "center": "{target}에 탭 추가",
+      "stack": "{target}와(과) 쌓기",
+      "swap": "{target}와(과) 자리 바꾸기",
+      "slot": "여기에 놓기",
       "root": {
-        "left": "왼쪽에 새 열",
-        "right": "오른쪽에 새 열",
-        "top": "위쪽에 새 행",
-        "bottom": "아래쪽에 새 행"
+        "left": "왼쪽에 전체 높이 열",
+        "right": "오른쪽에 전체 높이 열",
+        "top": "위쪽에 전체 너비 행",
+        "bottom": "아래쪽에 전체 너비 행"
       },
-      "float": "팝업으로 열기 (Alt)"
+      "float": "팝업으로 열기 (Alt)",
+      "between": {
+        "column": "이 열에서 둘 사이에 삽입",
+        "row": "둘 사이에 나란히 삽입"
+      }
     },
     "drag": {
       "island": "드래그해서 이 아일랜드 이동"
@@ -120,6 +137,11 @@
     },
     "file": {
       "title": "파일"
+    },
+    "slot": {
+      "label": "빈 공간",
+      "close": "이 빈 공간 닫기",
+      "closed": "빈 공간을 닫았습니다"
     },
     "popup": {
       "open": "{title}을(를) 팝업으로 열기",

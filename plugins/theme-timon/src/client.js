@@ -73,6 +73,12 @@ const TOKENS = `
     --timon-scrollbar-thumb: hsl(var(--primary) / 0.26);
     --timon-scrollbar-thumb-hover: hsl(var(--primary) / 0.45);
 
+    /* The stack on the composer: its header tab, then the first two floors
+     * going up. Without them the app derives the three from the page. */
+    --tray-tab: #3a3246;
+    --tray-1: #2f2939;
+    --tray-2: #25202d;
+
     --hl-bg: #110e15;
 }
 
@@ -127,6 +133,10 @@ const TOKENS = `
 
     --timon-scrollbar-thumb: hsl(var(--primary) / 0.28);
     --timon-scrollbar-thumb-hover: hsl(var(--primary) / 0.48);
+
+    --tray-tab: #ddd0c5;
+    --tray-1: #e6dcd3;
+    --tray-2: #eee7e0;
 
     --hl-bg: #efe7de;
     /* The default code colours are tuned for white: on this warmer block the

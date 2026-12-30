@@ -184,6 +184,19 @@ declare module '@timon/ui' {
   export const AnchoredPopover: PlatformComponent;
 
   /**
+   * On a phone, the top bar is one line on every page and the widgets
+   * placed on it wait in the menu. What a widget wraps in this stays on the bar:
+   * the bell, an alert. Keep it to one icon. Props: `children`,
+   * and `only` for something shown on that bar and nowhere else (a shorter form
+   * of what the widget already paints in place). Without `only`, the children
+   * are painted in place everywhere else.
+   * Client API 42: a plugin naming it in braces declares `"apiVersion": 42`; one
+   * that also runs on an older Timon reads the module as a namespace and tests
+   * `ui.PhoneBarItem`.
+   */
+  export const PhoneBarItem: PlatformComponent;
+
+  /**
    * For a floating surface you mount yourself (your own portal, Radix or
    * hand-written). In the desktop app the built-in browser is a native view
    * painted above the whole page: no z-index reaches over it. While at least

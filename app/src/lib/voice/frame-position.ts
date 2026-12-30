@@ -30,6 +30,10 @@ export const CONTROLS_GAP = 8;
 const CONTROLS_ROOM = 56;
 
 const STORAGE_KEY = 'timon.calls.frame';
+/** The empty place of the cockpit the sphere was put in: beside its own spot, which stays where it was. */
+const SLOT_KEY = 'timon.calls.slot';
+/** The air left around a sphere put in an empty place. */
+const SLOT_AIR = 12;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
 
@@ -89,6 +93,11 @@ export function sphereAround(centre: Point, asked: number, bounds: Bounds): Box 
   return { ...keepInside({ left: centre.left - width / 2, top: centre.top - width / 2 }, bounds, size), ...size };
 }
 
+/** The sphere as an empty place shows it: in its middle, as big as it holds. */
+export function sphereIn(place: Box, bounds: Bounds): Box {
+  return sphereAround(centreOf(place), Math.min(place.width, place.height) - 2 * SLOT_AIR, bounds);
+}
+
 /** Where the controls go: under the sphere, above it when the window ends there, always whole on screen. */
 export function controlsPoint(sphere: Box, controls: Size, bounds: Bounds): Point {
   const below = sphere.top + sphere.height + CONTROLS_GAP;
@@ -134,6 +143,21 @@ export function openingSpot(bounds: Bounds, sizes: readonly Size[], clear: reado
     }
   }
   return { place: best.place, size: best.size };
+}
+
+export function readSlot(): string | null {
+  try {
+    return machineLocalStorage()?.getItem(SLOT_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function storeSlot(id: string | null): void {
+  try {
+    if (id === null) machineLocalStorage()?.removeItem(SLOT_KEY);
+    else machineLocalStorage()?.setItem(SLOT_KEY, id);
+  } catch { /* Kept until the page goes. */ }
 }
 
 export function readSpot(): Spot | null {

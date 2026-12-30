@@ -1262,7 +1262,9 @@ function makeWidget(store) {
     // lays them out on a line or in a column, the grip following); in a wide
     // zone it is the tile. Same store, so both forms show the same reading.
     if (compact || orientation === 'horizontal') {
-      return h(React.Fragment, null, h(QuotaCompact, { vertical: orientation !== 'horizontal' }), handle)
+      return h(React.Fragment, null,
+        h(QuotaCompact, { vertical: orientation !== 'horizontal' }),
+        handle)
     }
     const entries = (data && data.entries) || []
     const measured = entries.filter((entry) => entry.state === 'available').length

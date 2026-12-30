@@ -1,0 +1,69 @@
+{
+  "widget": {
+    "title": "Suivi des chantiers",
+    "description": "Vos objectifs en cours sur tous les projets : avancement, prochaine étape et ce qui vous attend."
+  },
+  "section": {
+    "turn": "À toi",
+    "active": "En cours",
+    "queued": "À suivre",
+    "unlinked": "Hors chantier",
+    "finished": "Fini cette semaine"
+  },
+  "empty": {
+    "turn": "Aucune décision à prendre.",
+    "active": "Aucun chantier actif. Un agent peut en ouvrir un sur demande."
+  },
+  "filter": {
+    "label": "Filtrer par projet",
+    "all": "Tous les projets"
+  },
+  "turn": {
+    "delivery": "Livraison à confirmer",
+    "decision": "Décision",
+    "person": "Action à faire",
+    "step": "Étape à approuver",
+    "publish": "Publication à approuver",
+    "question": "Question",
+    "series_plan": "Plan à valider"
+  },
+  "next": {
+    "blocked": "Bloqué : {reason}",
+    "waitingOn": "En attente : {what}"
+  },
+  "progress": {
+    "milestones": "{validated}/{total, plural, one {# jalon} other {# jalons}}",
+    "none": "Aucun jalon"
+  },
+  "milestone": {
+    "validated": "validé",
+    "ready": "travail fini, à valider"
+  },
+  "state": {
+    "waiting": "À toi",
+    "blocked": "Bloqué",
+    "working": "En cours",
+    "done": "Fini"
+  },
+  "link": {
+    "task": "Tâche",
+    "mission": "Conversation",
+    "series": "Série",
+    "todo": "TO DO",
+    "pull_request": "Pull request"
+  },
+  "delivery": {
+    "question": "Ce chantier est-il livré ?",
+    "confirm": "Confirmer la livraison",
+    "decline": "Pas encore"
+  },
+  "detail": {
+    "doneWhen": "Fini quand",
+    "milestones": "Jalons",
+    "work": "Travaux liés",
+    "conversation": "Ouvrir la conversation"
+  },
+  "loading": "Chargement…",
+  "retry": "Réessayer",
+  "unreachable": "Timon ne répond pas."
+}

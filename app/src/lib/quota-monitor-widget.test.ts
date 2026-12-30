@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { UI_KIT } from './plugin-host/ui-kit';
 import { setLocale } from './i18n';
 import { announceAccount } from './account-change';
+import { phoneBarHostRef } from './phone-bar';
 
 /**
  * The shipped quota monitor (`examples/plugin-quota-monitor`), loaded as the
@@ -422,6 +423,13 @@ test('the rings open their detail on click, under them on the line and beside th
       await React.act(async () => { button.click(); });
       assert.ok(!document.querySelector('[role="dialog"]'), 'a second click closes it');
     }
+
+    // A phone's single bar: the quotas wait in the menu, all of them.
+    const bar = document.body.appendChild(document.createElement('div'));
+    await React.act(async () => { phoneBarHostRef.items(bar); });
+    assert.equal(bar.childElementCount, 0, 'the bar keeps its room for the agents');
+    assert.equal(rings('horizontal')!.querySelectorAll('[role="img"]').length, entries.length, 'the menu keeps them all');
+    await React.act(async () => { phoneBarHostRef.items(null); });
   } finally {
     await React.act(async () => { root.unmount(); });
     dispose();

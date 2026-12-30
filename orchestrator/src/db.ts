@@ -7363,6 +7363,14 @@ export const dbApi = {
       `SELECT * FROM tasks WHERE ${where} ORDER BY priority DESC, created_at ASC`,
     ).all(...params) as TaskRow[];
   },
+  /** The first `limit` rows of `listTasks`. Its caller keeps no more, and a finished
+   *  history is thousands of rows with their briefs and reports. */
+  listFirstTasks(status: TaskStatus | undefined, viewer: DbViewer | null | undefined, opts: { mirror?: boolean; limit: number }): TaskRow[] {
+    const scope = taskScopeSql(viewer);
+    const where = [scope.sql, ...(status ? ['status = ?'] : []), ...(opts.mirror === undefined ? [] : [opts.mirror ? 'mirror = 1' : 'mirror <> 1'])];
+    return db.prepare(`SELECT * FROM tasks WHERE ${where.join(' AND ')} ORDER BY priority DESC, created_at ASC LIMIT ?`)
+      .all(...scope.params, ...(status ? [status] : []), opts.limit) as TaskRow[];
+  },
   /** DONE tasks of `type` last updated at or after `since`, in `listTasks` order. */
   listDoneTasksSince(type: TaskType, since: number): TaskRow[] {
     return listDoneTasksSinceStmt.all(type, since) as TaskRow[];

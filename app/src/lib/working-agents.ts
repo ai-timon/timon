@@ -135,7 +135,7 @@ export function workingAgentTabs(input: WorkingAgentsInput): ActiveAgent[] {
 }
 
 /** Most pressing first: what a project's tab shows of its agents. */
-const URGENCY: Record<ActiveState, number> = { needs_action: 3, thinking: 2, done: 1, idle: 0 };
+export const URGENCY: Record<ActiveState, number> = { needs_action: 3, thinking: 2, done: 1, idle: 0 };
 
 export type ProjectGroup = {
   project: string;

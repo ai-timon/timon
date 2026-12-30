@@ -43,6 +43,7 @@ import {
   SquareTerminal,
   X,
 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
@@ -89,9 +90,12 @@ import { useAfterConversation } from '@/lib/load-priority';
 import { agentGitId, useGit } from '@/lib/git-store';
 import { projectSlugOf } from '@/lib/project-slug';
 import { GitBranchPicker } from './git-branch-picker';
-import { COMPOSER_MAX_HEIGHT, fitTextarea, observeTextareaWidth } from '@/lib/textarea-autosize';
+import { COMPOSER_MAX_HEIGHT, COMPOSER_MAX_HEIGHT_CSS, fitTextarea, observeTextareaWidth } from '@/lib/textarea-autosize';
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
 import { textWithQuotes, useDraftText, type ComposerDraftSetter, type ComposerDraftStore, type ComposerQuote } from '@/lib/composer-draft';
+import { setPhonePanel, usePhoneCorner } from '@/lib/phone-bar';
+import { usePhoneHand } from '@/lib/phone-hand';
+import { useComposerEngaged } from './use-composer-engaged';
 import { useSlashMenu } from './use-slash-menu';
 import type {
   Agent,
@@ -135,6 +139,17 @@ export type ChatComposerValue = {
   /** Density and width, decided by the page (multichat, sidepanel). */
   dense: boolean;
   narrow: boolean;
+  /** On a phone: one line until the person writes. */
+  phone?: boolean;
+  /**
+   * The corner kept for the button of a phone's agents (`phone-wheel.tsx`):
+   * `here` when this composer is on screen and holds it, `away` when it floats
+   * over the page beside this one. The room stays either way, or a swipe would
+   * lay the composer out under the finger. Absent: no such button.
+   */
+  phoneCorner?: 'here' | 'away' | null;
+  /** Where the strip above the field is painted instead: the top bar's sheet of a phone (`lib/phone-bar.ts`). */
+  headerHost?: HTMLElement | null;
   input: string;
   /** `store: false`: shown, not kept as the draft (a recalled prompt). */
   setInput: ComposerDraftSetter;
@@ -352,6 +367,11 @@ function ChatComposer() {
     if (!el) return;
     return observeTextareaWidth(el, COMPOSER_MAX_HEIGHT);
   }, [taRef]);
+  const dock = useRef<HTMLDivElement>(null);
+  const { engaged, handlers } = useComposerEngaged(c?.phone === true, dock, taRef);
+  const hand = usePhoneHand();
+  const [corner, setCorner] = useState<HTMLElement | null>(null);
+  usePhoneCorner(c?.phoneCorner === 'here' ? corner : null);
   if (!c) return null;
   const {
     agent, liveStats, currentMissionId, pendingModelOverride, pendingBackendOverride,
@@ -362,12 +382,18 @@ function ChatComposer() {
     slashOpen, slashSuggestions, slashSel, setSlashSel, setSlashDismissed, acceptSlash,
     recording, toggleDictation, dictationUnavailable, audioLevels, visualizerActive, missionCwd,
     call, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
-    columnToggles,
+    columnToggles, phone = false, headerHost = null,
   } = c;
+  /** The side where the button of the agents has its room. */
+  const cornerSide = phone && c.phoneCorner ? hand : null;
   // Declared by the backend: a remote agent cannot open a file announced by
   // its path on this disk. Images still go inline (paste, drop).
   const acceptsFiles = capabilitiesFor(catalog, effBackend).attachments;
   const hasDraft = !!input.trim() || quotes.length > 0 || pendingImages.length > 0 || pendingFiles.length > 0 || boxed.length > 0;
+  // On a phone the field, the call and the microphone share one line until the
+  // person writes; the same elements throughout, so the field keeps its focus
+  // and its keyboard when the other controls come.
+  const resting = phone && !engaged && !hasDraft && !reply && !recording && !dragging;
   // `send` empties the field: the prompt is taken before it goes.
   // `alternate` = Ctrl/Cmd+Enter: while the agent works, the other of steer
   // and queue than Enter does.
@@ -382,7 +408,7 @@ function ChatComposer() {
     setQuotes((draft) => draft.filter((quote) => quote.id !== id));
     taRef?.current?.focus({ preventScroll: true });
   };
-  const workingPlaceholder = thinking
+  const workingPlaceholder = thinking && !resting
     ? i18n(appearance.enterWhileWorking === 'steer' ? 'chatPage.workingHintSteer' : 'chatPage.workingHintQueue', {
       mod: detectTerminalPlatform() === 'mac' ? '⌘' : 'Ctrl',
     })
@@ -397,8 +423,42 @@ function ChatComposer() {
       ? i18n('voiceCall.connecting')
       : `${i18n('voiceCall.live')} · ${i18n('voiceCall.stop')}`;
 
+  const sendButton = (
+    <SendButton
+      onClick={() => submit()}
+      disabled={!canSend || !hasDraft}
+      label={canSend ? i18n('chatPage.send') : i18n('chatPage.sendWhenLoaded')}
+    />
+  );
+  const stopButton = (
+    <ActionButton
+      onClick={() => void stopTurn()}
+      disabled={stopping}
+      label={i18n('chatPage.interruptTurn')}
+      title={turnResumable
+        ? i18n('chatPage.interruptTurnResumable')
+        : i18n('chatPage.interruptTurnFinal')}
+      tone="stop"
+    >
+      <Square className="size-3 fill-current" />
+    </ActionButton>
+  );
+
+  const header = (
+    <ComposerHeader
+      agent={agent}
+      cwd={missionCwd ?? agent.cwd ?? null}
+      compact={dense}
+      narrow={narrow}
+      sheet={headerHost !== null}
+      onNewConversation={headerHost ? () => { setPhonePanel(null); onNewConversation(); } : onNewConversation}
+      newMission={newMission}
+      columnToggles={columnToggles}
+    />
+  );
+
   return (
-    <div data-composer-dock="" data-send-ready={canSend ? 'true' : 'false'} className={cn(
+    <div ref={dock} {...(phone ? handlers : {})} data-composer-dock="" data-composer-rest={resting ? '' : undefined} data-send-ready={canSend ? 'true' : 'false'} className={cn(
       // shrink-0: without this, a height-constrained flex-col (short
       // viewport) clipped the composer — and with it the small
       // decorative strip, pushed out of view below the fold. Only
@@ -418,15 +478,7 @@ function ChatComposer() {
       // touched the cell's coloured outline.
       dense ? "px-1.5 pb-1.5" : "px-[var(--chat-pad,0.375rem)] pb-1.5 md:pb-3 lg:pb-4",
     )}>
-      <ComposerHeader
-        agent={agent}
-        cwd={missionCwd ?? agent.cwd ?? null}
-        compact={dense}
-        narrow={narrow}
-        onNewConversation={onNewConversation}
-        newMission={newMission}
-        columnToggles={columnToggles}
-      />
+      {headerHost ? createPortal(header, headerHost) : header}
       <div
         onDragOver={(e) => {
           // Only a file drag arms the overlay: dragging selected text inside
@@ -450,6 +502,7 @@ function ChatComposer() {
         }}
         className={cn(
         "relative z-10 transition-colors",
+        resting && "flex items-center",
         dense
           ? "bg-transparent"
           : cn(
@@ -464,11 +517,21 @@ function ChatComposer() {
               // Borderless keeps a TRANSPARENT border rather than none:
               // dropping the 1px would move the whole input by one pixel
               // the moment the option is ticked.
-              appearance.showInputBorder
+              // A phone's is told by its fill alone, whatever the option: the
+              // surface that stands out from the page in each theme.
+              phone
+                ? "border border-transparent bg-muted [:root.light_&]:bg-card"
+                : appearance.showInputBorder
                 ? "border border-border focus-within:border-primary/50"
                 : "border border-transparent",
+              resting && cornerSide && (cornerSide === 'left' ? 'pl-[54px]' : 'pr-[54px]'),
             ),
       )}>
+    {/* Out of the flow, at the same place at rest and while writing: what is
+        beside it leaves its room. */}
+    {cornerSide && (
+      <div ref={setCorner} data-composer-corner={cornerSide} className={cn('absolute bottom-1.5 z-10 size-11', cornerSide === 'left' ? 'left-1.5' : 'right-1.5')} />
+    )}
     {dragging && (
       <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center rounded-2xl border-2 border-dashed border-primary/60 bg-primary/5">
         <span className="text-xs font-medium text-primary">{i18n('chatPage.dropToAttach')}</span>
@@ -526,7 +589,7 @@ function ChatComposer() {
         })}
       </div>
     )}
-    <div className="relative flex items-end gap-2">
+    <div className={cn("relative flex items-end", phone ? 'gap-1' : 'gap-2', resting && "min-w-0 flex-1")}>
       {slashOpen && (
         <SlashPopup
           items={slashSuggestions}
@@ -646,9 +709,22 @@ function ChatComposer() {
         onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         placeholder={workingPlaceholder}
         rows={1}
-        className="w-full resize-none overscroll-contain border-0 bg-transparent px-1 py-2 text-[13.5px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/70 [@media_(pointer:coarse)]:text-[16px]"
-        style={{ minHeight: 24, maxHeight: COMPOSER_MAX_HEIGHT }}
+        className={cn(
+          "w-full resize-none overscroll-contain border-0 bg-transparent px-1 py-2 text-[13.5px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/70 [@media_(pointer:coarse)]:text-[16px]",
+          // A long agent name must not wrap the hint onto a second line.
+          resting && "overflow-hidden whitespace-nowrap",
+        )}
+        style={{ minHeight: 24, maxHeight: COMPOSER_MAX_HEIGHT_CSS }}
       />
+      {/* On a phone, sending is at the top right of the field, on its first
+        * line, clear of the button of the agents; there while the field is
+        * empty too, or the first letter would narrow it. At rest, only the
+        * stop of a running turn. */}
+      {phone && !recording && (hasDraft || thinking || !resting) && (
+        <div data-composer-send="" className={cn('shrink-0', resting ? 'self-center' : 'mr-1.5 mt-[5px] self-start')}>
+          {thinking && !hasDraft ? stopButton : sendButton}
+        </div>
+      )}
     </div>
     {/* Toolbar BELOW the textarea, full width: avoids any overlap on
       * mobile since the input field no longer has to share its line
@@ -657,8 +733,15 @@ function ChatComposer() {
       * around the send button. */}
     {/* Measured as a container: the pills fold on the bar's own width,
       * so a phone and a narrow island on a desktop both get it. */}
-    <div className="flex items-center justify-between gap-2 pt-1 [container-type:inline-size]">
+    <div className={cn(
+      "flex items-center",
+      resting ? "shrink-0" : "justify-between gap-2 [container-type:inline-size]",
+      // As high as the button of the agents, and clear of it.
+      cornerSide ? "min-h-11" : !resting && "pt-1",
+      !resting && cornerSide && (cornerSide === 'left' ? 'pl-[46px]' : 'pr-12'),
+    )}>
       <ComposerSettingsPills
+        hidden={resting}
         agent={agent}
         liveStats={liveStats}
         currentMissionId={currentMissionId}
@@ -727,7 +810,7 @@ function ChatComposer() {
         )}
         {/* The explanation sits on a wrapper: a disabled button gets no hover
           * in every browser, so its own title may never show. */}
-        <span title={acceptsFiles ? undefined : i18n('chatPage.attachImagesOnly')}>
+        <span hidden={resting || (phone && recording)} title={acceptsFiles ? undefined : i18n('chatPage.attachImagesOnly')}>
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
@@ -762,7 +845,8 @@ function ChatComposer() {
         <Slot name="chat.composer.action" />
         {/* One button, four faces, picked by what the next tap should do:
           * stop the dictation under way, send what is written, stop the
-          * running turn, or start a dictation. */}
+          * running turn, or start a dictation. On a phone, the first and the
+          * last only: the two others are beside the field. */}
         {recording ? (
           <ActionButton
             onClick={toggleDictation}
@@ -771,21 +855,7 @@ function ChatComposer() {
           >
             <MicOff className="size-4" />
           </ActionButton>
-        ) : hasDraft ? (
-          <SendButton onClick={() => submit()} disabled={!canSend} label={canSend ? i18n('chatPage.send') : i18n('chatPage.sendWhenLoaded')} />
-        ) : thinking ? (
-          <ActionButton
-            onClick={() => void stopTurn()}
-            disabled={stopping}
-            label={i18n('chatPage.interruptTurn')}
-            title={turnResumable
-              ? i18n('chatPage.interruptTurnResumable')
-              : i18n('chatPage.interruptTurnFinal')}
-            tone="stop"
-          >
-            <Square className="size-3 fill-current" />
-          </ActionButton>
-        ) : (
+        ) : !phone && hasDraft ? sendButton : !phone && thinking ? stopButton : (
           // Shown even when dictation cannot run here: the tap says why.
           <ActionButton
             onClick={toggleDictation}
@@ -1144,6 +1214,7 @@ function ComposerHeader({
   cwd,
   compact,
   narrow,
+  sheet,
   onNewConversation,
   newMission,
   columnToggles,
@@ -1152,6 +1223,8 @@ function ComposerHeader({
   cwd: string | null;
   compact: boolean;
   narrow: boolean;
+  /** In the sheet of a phone's top bar: a plain line, its buttons a finger's size. */
+  sheet: boolean;
   onNewConversation: () => void;
   newMission?: NewMissionOptions | null;
   columnToggles?: ComposerColumnToggles | null;
@@ -1170,17 +1243,21 @@ function ComposerHeader({
 
   const sides = !compact && columnToggles && (columnToggles.left || columnToggles.right);
   return (
-    <div className={compact ? undefined : composerColumnClass(narrow)}>
+    <div className={compact || sheet ? undefined : composerColumnClass(narrow)}>
       <div data-composer-header="" className={cn(
         'group/composer-bar relative z-0 flex items-center justify-between gap-2 tabular-nums text-muted-foreground',
-        compact
+        sheet
+          ? 'text-[13px] text-foreground/80 [&_button]:min-h-10 [&_button]:min-w-10 [&_svg]:size-[1.125rem]'
+          : compact
           ? 'px-1 pb-1 pt-0.5 text-[9.5px]'
           : cn(
               // As wide as the card, and 1rem under it: past the card's rounded
-              // corners, which would open on the thread otherwise. The tint is
-              // an image, so the stack can put an opaque colour behind it. Never
-              // outlined: `showInputBorder` is the field's own border.
-              '-mb-4 rounded-t-xl bg-[linear-gradient(hsl(var(--foreground)/0.05),hsl(var(--foreground)/0.05))] px-3 pb-[1.375rem] pt-1.5 text-[11.5px]',
+              // corners, which would open on the thread otherwise. Opaque:
+              // the stack's last floor slips under it. Never outlined:
+              // `showInputBorder` is the field's own border. The strongest fill
+              // of the stack, which fades from here up: the caption grey would
+              // be too pale on it in light.
+              '-mb-4 rounded-t-xl bg-[var(--timon-tray-tab)] px-3 pb-[1.375rem] pt-1.5 text-[11.5px] text-foreground/70',
             ),
       )}>
         <div className="flex min-w-0 items-center gap-1.5">
@@ -1227,6 +1304,7 @@ function ComposerHeader({
  *   during the mission it switches the thread.
  */
 function ComposerSettingsPills({
+  hidden = false,
   agent,
   liveStats,
   currentMissionId,
@@ -1242,6 +1320,8 @@ function ComposerSettingsPills({
   onReasoningEffort,
   onOpenLlm,
 }: {
+  /** A phone's composer at rest: kept mounted, out of sight. */
+  hidden?: boolean;
   agent: Agent;
   liveStats: LiveStats;
   currentMissionId: string | null;
@@ -1311,7 +1391,7 @@ function ComposerSettingsPills({
   }
 
   return (
-    <div className="flex min-w-0 items-center gap-1.5">
+    <div className={cn("min-w-0 items-center gap-1.5", hidden ? "hidden" : "flex")}>
       {appearance.showModel && (
         <LlmMenu
           backend={effBackend}

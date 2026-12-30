@@ -552,6 +552,10 @@
   "appearance": {
     "title": "外観",
     "dockIconRow": "Timon 実行中のアイコン",
+    "phoneTitle": "このスマートフォン",
+    "hand": "持つ手",
+    "handRight": "右",
+    "handLeft": "左",
     "themeLayoutTitle": "テーマとレイアウト",
     "tintNative": "標準のグレー",
     "tintLightTitle": "ライトモードの色合い",
@@ -781,6 +785,8 @@
   },
   "browserToggle": {
     "close": "ブラウザーを折りたたむ",
+    "closeFor": "{agent} のブラウザーを折りたたむ",
+    "openFor": "{agent} のブラウザーを開く",
     "open": "ブラウザーを開く"
   },
   "agentTrash": {
@@ -1677,10 +1683,14 @@
     "openRightColumn": "右列を開く",
     "openMissions": "ミッション一覧を開く",
     "missionsPanel": "ミッション",
+    "phonePages": "会話とその列",
     "swapColumns": "列を入れ替え",
     "columnMenu": "{column}: 列のメニュー",
     "swapColumnsHint": "チャットの 2 つの列を入れ替えます",
+    "moveColumn": "列を移動…",
+    "moveColumnHint": "矢印キーで移動します。マウスでは列の上端の線をドラッグします",
     "columnMenuHint": "右クリック: 列のオプション",
+    "columnDragHint": "ドラッグ: 列を移動",
     "columnTabs": "列のタブ",
     "columnTab": "タブ {n}",
     "columnTabEmpty": "タブ {n} — 空",
@@ -1688,7 +1698,7 @@
     "addColumnTab": "この列にタブを追加",
     "closeColumnTab": "このタブを閉じる",
     "closeColumnTabHint": "このタブを閉じる — カードは最初のタブに移動します",
-    "resizeColumn": "{column}: サイズ変更 — ドラッグするか矢印キーを使います。もう一方の列も追従します。この列だけを変えるには Ctrl を押したまま操作します。ダブルクリックで既定の幅に戻ります",
+    "resizeColumn": "{column}: サイズ変更 — ドラッグするか矢印キーを使います。Ctrl（Mac では ⌘）を押したまま操作すると、もう一方の列も左右対称に動きます。ダブルクリックで既定の幅に戻ります",
     "resizeThread": "会話: サイズ変更 — ドラッグするか矢印キーを使います。ダブルクリックで自動の幅に戻ります",
     "addColumn": "列を追加",
     "addColumnHint": "この列の横に 2 つ目の列を追加します — 画面が狭すぎるときはタブにまとめられます",

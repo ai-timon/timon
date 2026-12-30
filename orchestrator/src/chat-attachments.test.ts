@@ -118,6 +118,8 @@ test('a voice context travels inside the delegated turn, folded under its own la
   assert.equal(parts[0]!.text, 'Lance les tests');
   assert.equal(parts[1]!.label, 'voiceContext');
   assert.match(turn.text, /<voice_conversation>\nUser: on parle du build[\s\S]*<\/voice_conversation>\nThe user is talking to you by voice/);
+  assert.match(turn.text, /Keep the call free[\s\S]*delegated mission or a Kanban task[\s\S]*agent_recv_messages/);
+  assert.doesNotMatch(composeChatTurn({ expanded: 'Lance les tests' }, []).text, /Keep the call free/, 'a typed message carries no such rule');
   assert.deepEqual(voiceContextParts('   '), []);
   assert.deepEqual(voiceContextParts(42), []);
   assert.ok(voiceContextParts('z'.repeat(MAX_VOICE_CONTEXT_CHARS + 500))[0]!.text.includes('z'.repeat(MAX_VOICE_CONTEXT_CHARS) + '\n</voice'));

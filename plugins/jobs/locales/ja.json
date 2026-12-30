@@ -1,0 +1,69 @@
+{
+  "widget": {
+    "title": "ワークストリーム",
+    "description": "全プロジェクトで進行中の目標：進捗、次のステップ、あなたの対応待ちの項目。"
+  },
+  "section": {
+    "turn": "あなたの番",
+    "active": "進行中",
+    "queued": "次に",
+    "unlinked": "ワークストリーム外",
+    "finished": "今週完了"
+  },
+  "empty": {
+    "turn": "決めることはありません。",
+    "active": "進行中のワークストリームはありません。頼めばエージェントが開きます。"
+  },
+  "filter": {
+    "label": "プロジェクトで絞り込む",
+    "all": "すべてのプロジェクト"
+  },
+  "turn": {
+    "delivery": "確認待ちの納品",
+    "decision": "決定",
+    "person": "あなたの操作",
+    "step": "承認待ちのステップ",
+    "publish": "承認待ちの公開",
+    "question": "質問",
+    "series_plan": "承認待ちの計画"
+  },
+  "next": {
+    "blocked": "ブロック中: {reason}",
+    "waitingOn": "待機中: {what}"
+  },
+  "progress": {
+    "milestones": "{validated}/{total, plural, other {# 件のマイルストーン}}",
+    "none": "マイルストーンなし"
+  },
+  "milestone": {
+    "validated": "承認済み",
+    "ready": "作業完了、承認待ち"
+  },
+  "state": {
+    "waiting": "あなたの番",
+    "blocked": "ブロック中",
+    "working": "進行中",
+    "done": "完了"
+  },
+  "link": {
+    "task": "タスク",
+    "mission": "会話",
+    "series": "シリーズ",
+    "todo": "TO DO",
+    "pull_request": "プルリクエスト"
+  },
+  "delivery": {
+    "question": "このワークストリームは納品されましたか？",
+    "confirm": "納品を確認",
+    "decline": "まだ"
+  },
+  "detail": {
+    "doneWhen": "完了の条件",
+    "milestones": "マイルストーン",
+    "work": "関連する作業",
+    "conversation": "会話を開く"
+  },
+  "loading": "読み込み中…",
+  "retry": "再試行",
+  "unreachable": "Timon が応答しません。"
+}

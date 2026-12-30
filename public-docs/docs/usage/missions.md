@@ -25,7 +25,7 @@ timon wait MISSION_ID --timeout=120
 
 `timon send` continues the conversation without stopping a turn; to change course during one, see [Writing while the agent works](#writing-while-the-agent-works).
 
-Each agent at work has a tab in the top bar. It shows the agent’s avatar, state (thinking, needs you, done or failed) and elapsed time. A ring pulses around the avatar while the agent works. The cross at the top right hides the tab until the agent’s next mission. The pin at the bottom right keeps the tab visible even when the agent is idle. On a phone, the tabs have their own bar under the menu bar. It stays at the top of the screen when the menu bar hides as you scroll.
+Each agent at work has a tab in the top bar. It shows the agent’s avatar, state (thinking, needs you, done or failed) and elapsed time. A ring pulses around the avatar while the agent works. The cross at the top right hides the tab until the agent’s next mission. The pin at the bottom right keeps the tab visible even when the agent is idle. On a phone, the agents are behind a button in the bottom corner: see [A conversation on a phone](#a-conversation-on-a-phone).
 
 If you group tabs by project, the project tab shows **failed** when a mission has failed and no other agent in the project is still working or waiting for you.
 
@@ -35,7 +35,30 @@ Press ↑ in the message box to bring back the prompts you already sent to this 
 
 When you scroll up to read earlier messages, a downward arrow button appears above the message box to jump straight back to the latest message; if the agent keeps replying while you read, the button expands to **New messages**.
 
-In the cockpit, the chat card shows its agents as one row of avatars, the one you are talking to larger. Click an avatar to switch the chat, or the **+** at the end of the row to add an agent from a searchable list. On the Agents page, the in-progress task list animates the «thinking» indicator on every mission being worked on.
+In the cockpit, the chat card shows its agents as one row of avatars, the one you are talking to larger. Click an avatar to switch the chat, or the **+** at the end of the row to add an agent from a searchable list. On a phone, these agents and the **+** are on the [wheel of the agents](#a-conversation-on-a-phone). On the Agents page, the in-progress task list animates the «thinking» indicator on every mission being worked on.
+
+### A conversation on a phone
+
+On a phone, the conversation gets the screen and the rest is one tap away:
+
+- **One bar at the top**, the same on every page: the Timon logo (it opens the cockpit), the agent on screen with its name, the notification bell and the menu. Tap the agent for the conversation's tools, such as the terminal or a new conversation, and for the tabs of the page. A page opened from another one also has a back arrow.
+- **The line under it** always names what is on screen: the title of the conversation, or the name of the column or widget you swiped to. A tap on it opens the same tools.
+- **The button of the agents** is in the bottom corner, under your thumb: inside the message box, or floating at the same place on a page without one. It wears the face of the agent on screen, and a number when other agents wait for you. Tap it to open the wheel of your agents: four are in sight, each with its name centred under its face, and you slide your thumb around the button to turn it to the next ones. It runs on when you flick it, and after the last agent comes the first again; with four agents or fewer it does not turn. They are the agents you pinned and those in a conversation with you, not the ones busy with tasks or routines (unless one has a question for you); the ones that wait for you come first, then those at work, each with a dot, then your pinned agents. Tap one to go to it, press and hold it to pin or hide it. A hidden agent comes back with its next mission. The main agent of a project is named after its project there: `atlas` for `atlas.main`. Every other agent is on the **Agents** page.
+- **Left-handed?** **Settings → Interface → Appearance → On this phone → Hand** puts that button in the left corner. The choice is kept on this phone only.
+- **On the cockpit**, while a chat card is on screen, the agents of that card that are not in the group come after them on the wheel, and a **+** next to its centre puts another one on the card; a tap on one of them changes the agent of the card.
+- **The menu** scrolls, with **LLM quotas** at its top.
+- **Above the message box**, one line counts what is there, such as "1 question · 1 mission". Tap it to unfold it. A new question or authorisation request unfolds it by itself, once.
+- **The message box** is one line: the field, the microphone and the button of the agents, plus stop while the agent works. Send comes at its top right when you tap the field, and the model, the permissions, the context gauge and the attachment button under it.
+
+Your layout is kept as it is: a tablet, a computer and **Edit Layout** show it in full. A phone held sideways is wide enough to get the tablet's display.
+
+#### The columns on a phone
+
+A chat always opens on the conversation. **Swipe right** to reach the columns on its left, **swipe left** for those on its right: one page per column, in the order they have on a computer, a second column included. The tabs of a column follow each other as pages of their own. A column or a tab with no widget has no page. If no column holds the **Missions** list, it has a page of its own, the furthest to the left.
+
+The thin dots under the top bar show where you are. Tap one to go straight to its page: that is also the way in a narrow window without a touch screen. Press and hold the dot of a column (or right-click it) for the column's menu: add or close a tab, swap the columns. Opening or starting a conversation from the list brings you back to the conversation.
+
+A swipe that starts on something that moves sideways itself (code, a table, a row of chips, a text field) or against the edge of the screen keeps its usual effect. That edge belongs to the Back gesture of Android and iOS, which a web page cannot turn off: start your swipe a little further in.
 
 ## Your conversations and automated missions
 
@@ -164,7 +187,7 @@ The lists name a mission by its title, in this order of precedence:
 
 Without any, the first line of the message is shown. In the chat's mission list, a title takes up to two lines and ends with an ellipsis beyond; hover it to read it whole. Which model writes the generated titles, and whether they are generated at all, is chosen in [Settings → Missions](settings.md#conversation-titles).
 
-The title of the conversation you are in is shown, centred and on one line, at the top of the chat (in the chat page, in a chat island and in each cell of the multichat); hover it to read it whole. Nothing is shown until the conversation has a title, and a rename appears at once. In an island, the tab reads `agent · title`. To hide it, untick **Conversation title** in **Customize interface**, then **Chat appearance**.
+The title of the conversation you are in is shown, centred and on one line, at the top of the chat (in the chat page, in a chat island and in each cell of the multichat); hover it to read it whole. On a phone, it has its own line in the [top bar](#a-conversation-on-a-phone). Nothing is shown until the conversation has a title, and a rename appears at once. In an island, the tab reads `agent · title`. To hide it, untick **Conversation title** in **Customize interface**, then **Chat appearance**; on a phone, its line then reads **Conversation**.
 
 The same right-click menu has **Copy ID**, Timon's own id of the mission, and **Copy CLI session ID**, the id of the session of the command-line tool that runs it (a Claude Code session, a Codex thread…), shown shortened beside the entry and copied in full. Give both when you report a problem. The entry is missing until the tool has started its session; a mission resumed later may carry a new one.
 
@@ -417,15 +440,28 @@ To put a widget in another tab, drag it onto that tab (tabs grow while you drag)
 
 ## Column width and a second column
 
-Drag the inner edge of a side column — the one facing the conversation — to make it wider or narrower; a thin line shows under the pointer. The column on the other side follows by the same amount, so the screen stays symmetrical; hold `Ctrl` (`⌘` on macOS) while dragging to resize only the column you hold. You can also click the edge and use the left and right arrow keys (hold Shift for bigger steps), `Home` and `End` for the narrowest and widest. Double-click the edge to go back to the default width. Widths are saved with your layout.
+Drag the inner edge of a side column — the one facing the conversation — to make it wider or narrower; a thin line shows under the pointer. Each side keeps its own width. With one column on each side of the conversation, hold `Ctrl` (`⌘` on macOS) while dragging to move both in mirror: they widen or narrow together and the conversation takes up the difference. You can also click the edge and use the left and right arrow keys (hold Shift for bigger steps), `Home` and `End` for the narrowest and widest. Double-click the edge to go back to the default width. Widths are saved with your layout.
 
 The conversation itself can be made wider or narrower too: drag either edge of the text column (a thin line shows under the pointer just outside the messages). It stays centred, so both edges move. Double-click an edge to let the width follow the room the chat has again.
 
 On a wide screen, each side can show a second column beside the first. Right-click the tab line of the column and choose **Add a column**: an empty column opens next to it, on the conversation's side, and you drag widgets into it like anywhere else. To remove it, right-click the thin bar at its top and choose **Remove this column**: an empty one goes away, one that still holds widgets becomes a tab of the first column, widgets included.
 
+### Move a column
+
+A side column moves like the tiles of [the cockpit](settings.md#the-cockpits-grid), with its tabs and its widgets. Drag the line at its top; a highlighted area shows where it will go before you release:
+
+- on the middle of the other column, or of another tile, the two swap;
+- on the title bar of a tile, it stacks there as a tab;
+- near an edge of a tile, it takes that side of it: a column can go above or below the conversation, for example;
+- against a border of the page, it takes the full width or the full height.
+
+With the keyboard, right-click the line at its top (or press the Menu key), choose **Move the column…**, then use the arrow keys, **Tab** and **Enter**. Once moved, the column has a title bar with the same buttons as any tile. Close it to put it back beside the conversation, or choose **Put back beside the page** in the menu of its line. Its widgets, tabs and names stay the same everywhere. In a window under 1024 pixels wide, and while you focus on the conversation, moved columns go back to the chat; they return to their place afterwards.
+
+A single widget can leave its column too. Drag it by its title out of the columns: near an edge of a tile, onto a title bar, into an empty space or against a border of the page, it becomes a tile of its own; let go in the middle of the conversation, it stays where it was. Over a column, it goes into that column as usual. Close its tile to put it back in its column, at the place it had.
+
 The conversation always keeps enough room. When the window gets too narrow, the second columns fold back into a tab of their first column (one tab per column), then the columns narrow; they come back as the window widens again.
 
-On a phone, or in a window too narrow for the columns to sit beside the conversation (a docked browser included), each column that holds widgets gets a button at the top of the conversation, on its own side. It opens the column as a panel inside the chat, with its tabs and widgets (press and hold a tab for the column's menu); tap outside it, swipe it towards its edge or press `Escape` to close it. If no column holds the **Missions** list, a separate button opens it.
+On a phone, each column is a page beside the conversation: see [The columns on a phone](#the-columns-on-a-phone). In a wider window that is still too narrow for the columns to sit beside the conversation (a docked browser included), each column that holds widgets gets a button at the top of the conversation, on its own side. It opens the column as a panel inside the chat, with its tabs and widgets (press and hold a tab for the column's menu); tap outside it, swipe it towards its edge or press `Escape` to close it. If no column holds the **Missions** list, a separate button opens it.
 
 ## Several conversations side by side
 
@@ -476,6 +512,8 @@ The browser is a plugin that ships with Timon (**Embedded browser**): you can [u
 The browser opens in the same window as the terminal. It floats and moves by its title bar, or docks to the **left** or **right** of the app; docked, one more button chooses whether it sits **beside the content** (the chat makes room) or **over it**. Its place is remembered on each device. On a phone it fills the screen.
 
 The address bar accepts an address without `https://` (`google.fr`), and searches the web when you type words instead of an address.
+
+The browser button of the top bar (the globe, in the side menu on a phone) is on the chat page and on the cockpit. On the cockpit it opens the browser of the agent you are talking to: with several conversations on screen, the one you used last. The button's label names that agent, and the browser follows the conversation of its card.
 
 ### Next to the conversation
 
@@ -530,7 +568,9 @@ After each step, Timon reads the page again. The sequence stops at the first sur
 
 Agents drive the built-in browser with the `timon-browser` tools (`navigate_page`, `take_snapshot`, `click`, `fill`, `take_screenshot`…), the same tools as chrome-devtools-mcp, not with the `timon` tools. Each project keeps its own persistent profile, so logins survive between missions and when you quit and reopen Timon, including on sites that only keep you signed in until the browser closes. By default, each project has its own profile, and the browser panel and the agents of that project use the same one; a project is recognised from the agent's project field, the task it runs, or the folder it works in (including a folder registered outside a `projects` directory). Timon never takes over the name `chrome-devtools`: if you declare your own Chrome server, it keeps working next to the built-in browser, and stays available if the built-in one ever breaks. The browser needs no start: when it does not answer, `timon doctor --browser` says who should run it on that machine and how to repair it.
 
-An agent's browser panel follows the conversation the chat shows for that agent: the profile of that conversation's mission, or the agent's own profile on **New conversation** and when the chat is not on screen. Its options menu names the profile and its owner. A conversation started by someone else, another account or a plugin, never opens their profile, which holds their sign-ins: the panel shows your own profile for that agent and says so. Sign in there to share a session with your own missions.
+Agents that belong to no project, such as your main agent, share one profile of their own: **Agents without a project**. It is persistent like the others, so a site you sign in to there stays signed in for all of them. Each account has its own, and these agents never get the profile of a project just because you are looking at that project; when one of them runs a Kanban task of a project, that task uses the project's profile, like any work of that project. You find it in the browser's options menu and in the **Browser profile** choice of an agent, where you can also give an agent another profile or no browser at all.
+
+An agent's browser panel follows the conversation the chat, or a card of the cockpit, shows for that agent: the profile of that conversation's mission, or the agent's own profile on **New conversation** and when no conversation of that agent is on screen. Its options menu names the profile and its owner. A conversation started by someone else, another account or a plugin, never opens their profile, which holds their sign-ins: the panel shows your own profile for that agent and says so. Sign in there to share a session with your own missions.
 
 Agents can also debug the page you share with them: `list_console_messages` and `get_console_message` read the console and uncaught errors, `list_network_requests` and `get_network_request` inspect requests and responses, `emulate` throttles the network or the CPU, and `performance_start_trace` / `performance_stop_trace` return a summary of load timing and Core Web Vitals. Recording starts the first time an agent asks for it on a tab. Cookie and authorization headers are always hidden from the agent. A throttled page is throttled for you too, until the agent sets `emulate` back to `No emulation`.
 

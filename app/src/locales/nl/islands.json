@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Kolom",
+      "home": "Terugzetten naast de pagina",
+      "absent": "Deze kolom hoort bij een pagina die hier niet geopend is. Sluit de kolom of open de pagina ernaast."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "De widget {widget} is hier niet beschikbaar."
@@ -24,6 +29,7 @@
     "closeTab": "{title} sluiten",
     "detach": "In een venster openen",
     "resize": "Grootte wijzigen",
+    "resizeLine": "Sleep om de hele lijn te verplaatsen",
     "unavailable": "Inhoud niet beschikbaar — {plugin}",
     "refused": {
       "maxIslands": "Hooguit 8 eilanden",
@@ -45,7 +51,11 @@
       "root": "{title} langs de rand van de werkruimte geopend",
       "closed": "{title} gesloten",
       "float": "{title} als pop-up geopend",
-      "minimized": "{title} geminimaliseerd"
+      "minimized": "{title} geminimaliseerd",
+      "between": "{title} tussen twee eilanden ingevoegd",
+      "shown": "{title}, {position} van {count}",
+      "swap": "{title} verwisseld met {target}",
+      "slot": "{title} op de lege plek gezet"
     },
     "openIn": {
       "menu": "In een splitsing openen",
@@ -71,13 +81,20 @@
       "top": "Boven {target} stapelen",
       "bottom": "Onder {target} stapelen",
       "center": "Een tabblad aan {target} toevoegen",
+      "stack": "Stapelen met {target}",
+      "swap": "Verwisselen met {target}",
+      "slot": "Hier plaatsen",
       "root": {
-        "left": "Nieuwe kolom links",
-        "right": "Nieuwe kolom rechts",
-        "top": "Nieuwe rij bovenaan",
-        "bottom": "Nieuwe rij onderaan"
+        "left": "Kolom over de volle hoogte, links",
+        "right": "Kolom over de volle hoogte, rechts",
+        "top": "Rij over de volle breedte, bovenaan",
+        "bottom": "Rij over de volle breedte, onderaan"
       },
-      "float": "Als pop-up openen (Alt)"
+      "float": "Als pop-up openen (Alt)",
+      "between": {
+        "column": "Ertussen invoegen, in deze kolom",
+        "row": "Ertussen invoegen, naast elkaar"
+      }
     },
     "drag": {
       "island": "Sleep om dit eiland te verplaatsen"
@@ -120,6 +137,11 @@
     },
     "file": {
       "title": "Bestand"
+    },
+    "slot": {
+      "label": "Lege plek",
+      "close": "Deze lege plek sluiten",
+      "closed": "Lege plek gesloten"
     },
     "popup": {
       "open": "{title} als pop-up openen",

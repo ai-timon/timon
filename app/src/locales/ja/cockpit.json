@@ -13,7 +13,6 @@
     },
     "board": {
       "move": "{title} を移動",
-      "resize": "{title} のサイズを変更",
       "centerZone": "コックピット中央",
       "leftRail": "コックピット左レール",
       "rightRail": "コックピット右レール"

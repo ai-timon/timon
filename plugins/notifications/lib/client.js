@@ -38,6 +38,7 @@ var styles_default = ":where([data-timon-in-notifications]) .pointer-events-none
 
 // src/bell-widget.tsx
 import { createElement as createElement5, Fragment as Fragment5 } from "react";
+import { PhoneBarItem } from "@timon/ui";
 
 // src/notification-bell.tsx
 import { createElement as createElement3, Fragment as Fragment3, useEffect as useEffect2, useId, useRef as useRef2, useState as useState2 } from "react";
@@ -390,7 +391,7 @@ function NotificationsWidget({ handle, className }) {
 // src/bell-widget.tsx
 function BellWidget({ orientation, compact, handle, ...props }) {
   if (compact) {
-    return /* @__PURE__ */ createElement5(Fragment5, null, /* @__PURE__ */ createElement5("span", { className: "flex shrink-0 items-center self-center" }, /* @__PURE__ */ createElement5(NotificationBell, { placement: orientation === "horizontal" ? "below" : "beside" })), handle);
+    return /* @__PURE__ */ createElement5(Fragment5, null, /* @__PURE__ */ createElement5(PhoneBarItem, null, /* @__PURE__ */ createElement5(Scope, null, /* @__PURE__ */ createElement5("span", { className: "flex shrink-0 items-center self-center" }, /* @__PURE__ */ createElement5(NotificationBell, { placement: orientation === "horizontal" ? "below" : "beside" })))), handle);
   }
   return /* @__PURE__ */ createElement5(NotificationsWidget, { handle, ...props });
 }

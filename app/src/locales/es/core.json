@@ -552,6 +552,10 @@
   "appearance": {
     "title": "Apariencia",
     "dockIconRow": "Icono mientras Timon se ejecuta",
+    "phoneTitle": "En este teléfono",
+    "hand": "Mano",
+    "handRight": "Derecha",
+    "handLeft": "Izquierda",
     "themeLayoutTitle": "Tema y diseño",
     "tintNative": "Grises nativos",
     "tintLightTitle": "Tinte del modo claro",
@@ -781,6 +785,8 @@
   },
   "browserToggle": {
     "close": "Contraer navegador",
+    "closeFor": "Contraer el navegador de {agent}",
+    "openFor": "Abrir el navegador de {agent}",
     "open": "Abrir navegador"
   },
   "agentTrash": {
@@ -1677,10 +1683,14 @@
     "openRightColumn": "Abrir la columna derecha",
     "openMissions": "Abrir la lista de misiones",
     "missionsPanel": "Misiones",
+    "phonePages": "La conversación y sus columnas",
     "swapColumns": "Intercambiar las columnas",
     "columnMenu": "{column}: menú de la columna",
     "swapColumnsHint": "Intercambiar las dos columnas del chat",
+    "moveColumn": "Mover la columna…",
+    "moveColumnHint": "Muévela con las flechas del teclado; con el ratón, arrastra la línea de arriba",
     "columnMenuHint": "Clic derecho: opciones de la columna",
+    "columnDragHint": "Arrastrar: mover la columna",
     "columnTabs": "Pestañas de la columna",
     "columnTab": "Pestaña {n}",
     "columnTabEmpty": "Pestaña {n} — vacía",
@@ -1688,7 +1698,7 @@
     "addColumnTab": "Añadir una pestaña a esta columna",
     "closeColumnTab": "Cerrar esta pestaña",
     "closeColumnTabHint": "Cerrar esta pestaña — sus tarjetas pasan a la primera pestaña",
-    "resizeColumn": "{column}: cambiar tamaño — arrastra o usa las flechas del teclado; la otra columna sigue, mantén Ctrl para cambiar solo esta; doble clic restablece el ancho predeterminado",
+    "resizeColumn": "{column}: cambiar tamaño — arrastra o usa las flechas del teclado; mantén Ctrl (⌘ en Mac) para mover la otra columna en espejo; doble clic restablece el ancho predeterminado",
     "resizeThread": "Conversación: cambiar tamaño — arrastra o usa las flechas del teclado; doble clic restablece el ancho automático",
     "addColumn": "Añadir una columna",
     "addColumnHint": "Añadir una segunda columna junto a esta — se pliega en una pestaña cuando la pantalla es demasiado estrecha",

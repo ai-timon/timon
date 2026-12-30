@@ -126,7 +126,7 @@ test('a terminal declares the params of both its forms: an open session, or a fr
 
 test('a widget card declares the params its parser requires', async () => {
   const { widgetCardIslandClient } = await import('./widget-card-island');
-  await assertDeclared(widgetCardIslandClient, { widget: 'plugin:@timon/missions:Missions' });
+  await assertDeclared(widgetCardIslandClient, { widget: 'plugin:@timon/missions:Missions', empty: true, lent: true });
 });
 
 test('a widget zone id fits the daemon\'s zone grammar', async () => {

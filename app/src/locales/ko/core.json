@@ -552,6 +552,10 @@
   "appearance": {
     "title": "모양",
     "dockIconRow": "Timon 실행 중 아이콘",
+    "phoneTitle": "이 휴대폰",
+    "hand": "사용하는 손",
+    "handRight": "오른손",
+    "handLeft": "왼손",
     "themeLayoutTitle": "테마와 레이아웃",
     "tintNative": "기본 회색",
     "tintLightTitle": "라이트 모드 색조",
@@ -781,6 +785,8 @@
   },
   "browserToggle": {
     "close": "브라우저 접기",
+    "closeFor": "{agent}의 브라우저 접기",
+    "openFor": "{agent}의 브라우저 열기",
     "open": "브라우저 열기"
   },
   "agentTrash": {
@@ -1677,10 +1683,14 @@
     "openRightColumn": "오른쪽 열 열기",
     "openMissions": "미션 목록 열기",
     "missionsPanel": "미션",
+    "phonePages": "대화와 대화의 열",
     "swapColumns": "열 바꾸기",
     "columnMenu": "{column}: 열 메뉴",
     "swapColumnsHint": "두 채팅 열 바꾸기",
+    "moveColumn": "열 이동…",
+    "moveColumnHint": "화살표 키로 이동합니다. 마우스로는 열 위쪽의 선을 드래그하세요",
     "columnMenuHint": "마우스 오른쪽 클릭: 열 옵션",
+    "columnDragHint": "드래그: 열 이동",
     "columnTabs": "열 탭",
     "columnTab": "탭 {n}",
     "columnTabEmpty": "탭 {n} — 비어 있음",
@@ -1688,7 +1698,7 @@
     "addColumnTab": "이 열에 탭 추가",
     "closeColumnTab": "이 탭 닫기",
     "closeColumnTabHint": "이 탭 닫기 — 카드는 첫 번째 탭으로 이동합니다",
-    "resizeColumn": "{column}: 크기 조정 — 드래그하거나 화살표 키를 사용하세요. 다른 열도 따라 움직이며, 이 열만 조정하려면 Ctrl을 누른 채로 하세요. 두 번 클릭하면 기본 너비로 돌아갑니다",
+    "resizeColumn": "{column}: 크기 조정 — 드래그하거나 화살표 키를 사용하세요. Ctrl(Mac에서는 ⌘)을 누른 채로 하면 다른 열도 대칭으로 움직입니다. 두 번 클릭하면 기본 너비로 돌아갑니다",
     "resizeThread": "대화: 크기 조정 — 드래그하거나 화살표 키를 사용하세요. 두 번 클릭하면 자동 너비로 돌아갑니다",
     "addColumn": "열 추가",
     "addColumnHint": "이 열 옆에 두 번째 열을 추가합니다 — 화면이 너무 좁으면 탭으로 접힙니다",

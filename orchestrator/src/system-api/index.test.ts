@@ -247,7 +247,7 @@ const SURFACE: Record<string, string[]> = {
   vault: [
     'DEFAULT_VAULT_EXCLUDES', 'addVault', 'configuredVaults', 'declaredVaults', 'isExcluded', 'isInsideRoot', 'removeVault', 'setVaultExcludes',
   ],
-  voice: ['answer', 'begin', 'end', 'onPage'],
+  voice: ['answer', 'begin', 'end', 'follow', 'onPage'],
   workers: [
     'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelChats', 'channelCursor',
     'channelImported', 'channelsDir', 'config',

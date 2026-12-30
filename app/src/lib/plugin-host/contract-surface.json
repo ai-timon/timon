@@ -917,6 +917,10 @@
         "type": "export",
         "since": 41
       },
+      "PhoneBarItem": {
+        "type": "export",
+        "since": 43
+      },
       "KitAgentHead": {
         "type": "export",
         "since": 43

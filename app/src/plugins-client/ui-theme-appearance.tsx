@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils';
 import { GLASS_SCOPES, GLASS_TUNING_ENABLED } from '@/lib/glass-scope';
 import { GlassTuningSettings } from './ui-theme-glass-tuning';
 import { DockIconSetting } from './ui-theme-dock-icon';
+import { PhoneHandSetting } from './ui-theme-phone-hand';
 import { InterfaceSizeSetting } from './ui-theme-zoom';
 import { GlassProfilesSection } from '@/components/glass-profiles';
 import { mascotAnimationPref, useMascotAnimation } from '@/components/mascot/mascot-animation-pref';
@@ -405,6 +406,7 @@ export function AppearanceSettings(): ReactElement {
           <GlassProfilesSection native={native} onApply={(settings) => resetField(settings)} />
         </>}
       </div>
+      <PhoneHandSetting />
       <MascotAnimationSetting />
       <DockIconSetting />
       <BackgroundSettings />

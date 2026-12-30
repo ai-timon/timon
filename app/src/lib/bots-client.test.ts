@@ -39,7 +39,7 @@ test('the page, its menu entry and the rail come and go with the package and the
   };
   assert.deepEqual(await shown(), ['bots', 'bots', 'bots']);
   const { page } = slots.slotEntry('page', '/bots')!;
-  assert.deepEqual(page, { focusRing: false, bareRoute: true }, 'painted as a page, not as a set of panes');
+  assert.deepEqual(page, { bareRoute: true }, 'painted as a page, not as a set of panes');
   const { widget } = inList('cockpit.widget', 'rail')!;
   assert.deepEqual([widget?.title, widget?.height, widget?.minHeight, widget?.bareIslandOn, widget?.formerIds], ['TIMs', 420, 200, ['/bots'], ['plugin:@timon/bots:rail']]);
   assert.deepEqual(await shown({ pages: ['/chat'] }), [null, null, null]);

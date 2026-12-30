@@ -32,6 +32,7 @@ export function scopedDb(viewer: DbViewer | null) {
     listMessagesByTrace: (traceId: string) => dbApi.listMessagesByTrace(traceId, viewer),
 
     listTasks: (status?: TaskStatus) => dbApi.listTasks(status, viewer),
+    listFirstTasks: (status: TaskStatus | undefined, opts: { mirror?: boolean; limit: number }) => dbApi.listFirstTasks(status, viewer, opts),
     getTask: (id: string) => dbApi.getTask(id, viewer),
     findTasksByIdPrefix: (prefix: string) => dbApi.findTasksByIdPrefix(prefix, viewer),
     listTasksByRoutine: (routineId: string) => dbApi.listTasksByRoutine(routineId, viewer),

@@ -43,7 +43,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { loadConfig } from '../agent-config.js';
-import { listAgents } from '../agent.js';
+import { listedAgentProject, listedAgentProjects } from '../agent.js';
 import { agentRequeueDelayMs, agentRequeueRefusal, isCorrection } from '../crash-loop.js';
 import {
   db, dbApi, isTaskType, normalizeTaskStatusInput, taskProjectOf, withoutAsker, type DbViewer, type TaskExternalRefRow, type TaskRow,
@@ -166,7 +166,7 @@ export function toPluginTask(t: TaskRow): PluginTask {
 /** The project of a task: explicit, else the one of its agent (as the board derives it). */
 export function projectOfTask(t: Pick<TaskRow, 'project' | 'agent_name'>): string | null {
   if (t.project) return t.project;
-  return listAgents().find((a) => a.name === t.agent_name)?.project ?? null;
+  return listedAgentProject(t.agent_name);
 }
 
 export function tasksFor(scope: TaskCallerScope): ScopedTasks {
@@ -180,7 +180,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
   let agentProjects: Map<string, string | null> | undefined;
   const projectOf = (t: TaskRow): string | null => {
     if (t.project) return t.project;
-    agentProjects ??= new Map(listAgents().map((a) => [a.name, a.project ?? null]));
+    agentProjects ??= listedAgentProjects();
     return agentProjects.get(t.agent_name) ?? null;
   };
 
@@ -448,9 +448,12 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
         if (!(ALL_STATUSES as readonly string[]).includes(status)) throw new PluginTaskError('invalid', `invalid status \`${String(raw)}\``);
         return status as TaskRow['status'];
       });
+      const limit = filter.limit === undefined ? MAX_LIST : Math.min(Math.max(Math.trunc(filter.limit) || 0, 0), MAX_LIST);
       const seen = new Map<string, TaskRow>();
       for (const status of statuses) {
-        for (const t of scoped.listTasks(status)) seen.set(t.id, t);
+        // A project is derived from the agent, in JS: every row is needed to filter on it.
+        const own = filter.project === undefined ? scoped.listFirstTasks(status, { mirror: filter.mirror, limit }) : scoped.listTasks(status);
+        for (const t of own) seen.set(t.id, t);
         if (granted.size > 0) {
           for (const t of dbApi.listTasks(status)) {
             const project = projectOf(t);
@@ -462,7 +465,6 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       if (filter.project !== undefined) rows = rows.filter((t) => projectOf(t) === filter.project);
       if (filter.mirror !== undefined) rows = rows.filter((t) => isMirrorTask(t) === filter.mirror);
       rows.sort((a, b) => b.priority - a.priority || a.created_at - b.created_at);
-      const limit = filter.limit === undefined ? MAX_LIST : Math.min(Math.max(Math.trunc(filter.limit) || 0, 0), MAX_LIST);
       const page = rows.slice(0, limit);
       const links = new Map<string, PluginTaskLink[]>();
       for (const l of dbApi.listTaskExternalRefs(page.map((t) => t.id))) {

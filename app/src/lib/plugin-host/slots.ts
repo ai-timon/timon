@@ -259,12 +259,6 @@ export type AgentsViewOptions = {
  */
 export type PageOptions = {
   /**
-   * `false`: a click in an island of this view does not ring the island it
-   * lands in. The view reads as one page, not a set of panes to pick from;
-   * the keyboard focus stays drawn on the element that holds it.
-   */
-  focusRing?: boolean;
-  /**
    * The route's island paints no tab bar while it holds this page alone: the
    * view reads as a page of the app, not as a tab of the workspace. A second
    * tab dropped in it brings the bar back, to pick and close tabs with.

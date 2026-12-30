@@ -1,6 +1,6 @@
 import {
   t
-} from "/api/ui/plugin-bundles/browser-embedded/client-chunk-DJUSDZ67.js";
+} from "/api/ui/plugin-bundles/browser-embedded/client-chunk-TKTQLCSJ.js";
 
 // src/client.tsx
 import { Suspense, createElement, lazy } from "react";
@@ -54,8 +54,8 @@ function apply(ctx) {
       singletonBy: "agent",
       minWidth: 320
     }
-  }, onDemand(async () => ({ default: (await import("/api/ui/plugin-bundles/browser-embedded/client-island-W43XUA52.js")).BrowserIsland })));
-  ctx.slots.register({ slot: "settings.browser", key: "navigation-pilot" }, onDemand(async () => ({ default: (await import("/api/ui/plugin-bundles/browser-embedded/client-pilot-settings-6NNYUFSC.js")).BrowserPilotSettings })));
+  }, onDemand(async () => ({ default: (await import("/api/ui/plugin-bundles/browser-embedded/client-island-PKTZJ4DI.js")).BrowserIsland })));
+  ctx.slots.register({ slot: "settings.browser", key: "navigation-pilot" }, onDemand(async () => ({ default: (await import("/api/ui/plugin-bundles/browser-embedded/client-pilot-settings-3JU5I5IE.js")).BrowserPilotSettings })));
 }
 export {
   apply

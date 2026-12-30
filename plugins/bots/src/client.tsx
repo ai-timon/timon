@@ -23,9 +23,8 @@ export function apply(ctx: ClientContext): void {
   registerProductPage(ctx, {
     route: BOTS_ROUTE,
     Component: scopedToPackage(PLUGIN, BotsPage),
-    // A page, not a set of panes: clicking the list or the chat rings neither,
-    // and the chat's island has no tab bar.
-    options: { focusRing: false, bareRoute: true },
+    // A page, not a set of panes: the chat's island has no tab bar.
+    options: { bareRoute: true },
     // Between Agents (30) and Multichat (40): same family, read before them by
     // the audience this view is for.
     nav: { label: () => t('nav.bots'), icon: Bot, order: 35, zone: 'nav.bots' },

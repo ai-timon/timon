@@ -15,7 +15,7 @@ process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-call-registry-'));
 const { createCalls } = await import('../../../plugins/call/src/calls.js');
 const { CallError } = await import('../../../plugins/call/src/errors.js');
 const { useTimon } = await import('../../../plugins/call/src/timon.js');
-const { callControl, voiceFor } = await import('./voice-facade.js');
+const { callControl, missionInCall, voiceFor } = await import('./voice-facade.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');
 useTimon(await systemApi('call'));
 
@@ -92,6 +92,21 @@ test('a thread that becomes a mission during the call has its first answer told,
   calls.turnEnded('m2');
   assert.deepEqual(said, ['note: Done already.', 'note: Done later.']);
   assert.throws(() => calls.join('bob', id, slow.conversation), refused('call_not_found'));
+});
+
+test('the mission in the call is the one the call is with, until it ends', (t) => {
+  const { calls, start } = rig(t);
+  const id = start('ada', { conversation: mission('m1').conversation });
+  assert.equal(missionInCall('m1'), true);
+  const next = mission('m2');
+  calls.expect('ada', id, 'r1', request(next, 'and this one?'));
+  assert.deepEqual([missionInCall('m1'), missionInCall('m2')], [false, true]);
+  start('bob', { conversation: mission('m1').conversation });
+  assert.equal(missionInCall('m1'), true, 'another person calls the first one');
+  calls.stop('ada', id);
+  assert.deepEqual([missionInCall('m1'), missionInCall('m2')], [true, false]);
+  calls.dispose();
+  assert.equal(missionInCall('m1'), false);
 });
 
 test('the answer goes to the engine at the end of the turn, and the page is told it was said', async (t) => {
