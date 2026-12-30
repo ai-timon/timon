@@ -131,7 +131,6 @@
       "gone": "de schikking ‘{name}’ is verwijderd, er is niets gewijzigd",
       "stale": "Deze schikking is sinds het voorstel verwijderd: er is niets gewijzigd."
     },
-    "menu": "Eilandacties",
     "move": {
       "keys": "M: dit tabblad verplaatsen · Shift+M: het eiland verplaatsen",
       "start": "{title} verplaatsen. Pijltjestoetsen kiezen het eiland, Tab de plek, Enter zet neer, Escape annuleert.",

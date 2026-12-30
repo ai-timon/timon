@@ -2145,9 +2145,8 @@
       "dropped": "{title} neergezet.",
       "cancelled": "Verplaatsen van {title} geannuleerd."
     },
-    "style": "Weergave van de widget",
+    "style": "Weergave",
     "followSiteStyle": "De stijl van de site volgen",
-    "settings": "Widgetinstellingen",
     "settingsFor": "Instellingen van {title}",
     "delete": "Verwijderen",
     "removed": "{title} verwijderd",
@@ -2155,7 +2154,6 @@
     "borderless": "Geen randen",
     "transparent": "Transparante achtergrond",
     "untitled": "Titel verbergen",
-    "hideHeader": "Koptekst verbergen",
     "detach": "Tabblad losmaken",
     "tabs": "Widgets",
     "insert": "Hier invoegen",

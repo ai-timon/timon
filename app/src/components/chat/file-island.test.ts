@@ -308,14 +308,14 @@ test('Save succeeds: the file is written and the tab closes', async (t) => {
 test('closing the island of a modified document asks, and Cancel keeps every tab', async (t) => {
   const { tabOf, dialog, choose, dirty, leafId, w } = await twoFiles(t);
   dirty('docs/b.txt', 'beta edited');
-  const cross = document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-island-close]`);
+  const cross = document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-tile-close]`);
   assert.ok(cross, 'the island has its own close');
   await w.act(() => { cross!.click(); });
   await w.flush();
   assert.ok(dialog(), 'asked');
   await choose('cancel');
   assert.ok(tabOf('docs/a.md') && tabOf('docs/b.txt'), 'both tabs stay');
-  await w.act(() => { document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-island-close]`)!.click(); });
+  await w.act(() => { document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-tile-close]`)!.click(); });
   await w.flush();
   await choose('discard');
   assert.equal(tabOf('docs/a.md'), undefined);
@@ -326,7 +326,7 @@ test('closing the island of two modified documents: Don\'t save on the first, Ca
   const { tabOf, dialog, choose, dirty, leafId, w } = await twoFiles(t);
   const a = dirty('docs/a.md', 'alpha edited');
   const b = dirty('docs/b.txt', 'beta edited');
-  await w.act(() => { document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-island-close]`)!.click(); });
+  await w.act(() => { document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-tile-close]`)!.click(); });
   await w.flush();
   assert.match(dialog()!.textContent ?? '', /a\.md/, 'the first tab is asked first');
   await choose('discard');

@@ -2206,9 +2206,8 @@
       "dropped": "已放下 {title}。",
       "cancelled": "已取消移动 {title}。"
     },
-    "style": "小组件外观",
+    "style": "外观",
     "followSiteStyle": "跟随站点样式",
-    "settings": "小组件设置",
     "settingsFor": "{title} 的设置",
     "delete": "删除",
     "removed": "已移除 {title}",
@@ -2216,7 +2215,6 @@
     "borderless": "无边框",
     "transparent": "透明背景",
     "untitled": "隐藏标题",
-    "hideHeader": "隐藏标题栏",
     "detach": "拆分标签页",
     "tabs": "小组件",
     "insert": "插入到此处",

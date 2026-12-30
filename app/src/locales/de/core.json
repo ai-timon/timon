@@ -2145,9 +2145,8 @@
       "dropped": "{title} abgelegt.",
       "cancelled": "Verschieben von {title} abgebrochen."
     },
-    "style": "Widget-Darstellung",
+    "style": "Darstellung",
     "followSiteStyle": "Dem Seitenstil folgen",
-    "settings": "Widget-Einstellungen",
     "settingsFor": "Einstellungen von {title}",
     "delete": "Löschen",
     "removed": "{title} entfernt",
@@ -2155,7 +2154,6 @@
     "borderless": "Ohne Rahmen",
     "transparent": "Transparenter Hintergrund",
     "untitled": "Titel ausblenden",
-    "hideHeader": "Kopfzeile ausblenden",
     "detach": "Tab lösen",
     "tabs": "Widgets",
     "insert": "Hier einfügen",

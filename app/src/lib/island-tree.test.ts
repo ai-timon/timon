@@ -32,6 +32,7 @@ import {
   minimizedFloats,
   openFloat,
   setFloatMinimized,
+  setTabLook,
   setTabParams,
   routeParams,
   setRouteParams,
@@ -845,6 +846,24 @@ test('a hidden header is stored on its island, follows it through a popup, and l
   assert.equal(setLeafHeaderHidden(tree, 'nope', true).refused, 'unknownTarget');
   const hostile = JSON.parse(JSON.stringify(set).replace('"headerHidden":true', '"headerHidden":"yes"'));
   assert.equal(allLeaves(readIslandTree(hostile)).some((l) => 'headerHidden' in l), false);
+});
+
+test('the look of a tab is stored with it and follows it to a popup, into a stack and back', () => {
+  const { tree, leafId } = withTerminal();
+  const tabId = findLeaf(tree, leafId)!.active;
+  const lookOf = (from: typeof tree) => allLeaves(from).flatMap((l) => l.tabs).find((x) => x.id === tabId)?.look;
+  const set = ok(setTabLook(ok(setTabLook(tree, tabId, { transparent: true })), tabId, { borderless: false }));
+  assert.deepEqual(lookOf(set), { transparent: true, borderless: false }, 'one choice does not undo the other');
+  assert.equal(setTabLook(set, tabId, { transparent: true }).tree, set, 'unchanged tree, nothing to persist');
+  const read = readIslandTree(JSON.parse(JSON.stringify(set)));
+  assert.deepEqual(lookOf(read), { transparent: true, borderless: false });
+  const floated = ok(floatLeaf(read, leafId, box));
+  assert.deepEqual(lookOf(floated), { transparent: true, borderless: false });
+  assert.deepEqual(lookOf(ok(moveLeafToRoot(floated, leafId, 'left'))), { transparent: true, borderless: false });
+  assert.deepEqual(ok(setTabLook(set, tabId, { transparent: undefined, borderless: undefined })), tree, 'given up, it leaves no trace');
+  assert.equal(setTabLook(tree, 'nope', { transparent: true }).refused, 'unknownTarget');
+  const hostile = JSON.parse(JSON.stringify(set), (key, value: unknown) => (key === 'look' ? { transparent: 'yes', color: 'red' } : value));
+  assert.equal(allLeaves(readIslandTree(hostile)).some((l) => l.tabs.some((x) => 'look' in x)), false);
 });
 
 test('back to the default, the field goes away; the same choice twice changes nothing', () => {
