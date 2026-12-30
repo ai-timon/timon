@@ -806,6 +806,18 @@ lists them and calls the one it chose. A job acts for a named account with
 
 ***
 
+### dataSources
+
+> **dataSources**: [`PluginDataSources`](PluginDataSources.md)
+
+Live figures for the blank widgets (API 44), permission
+`data-sources:provide`. A source joins the catalogue agents pick from when
+they draw a widget; Timon reads it for the widget's owner while the widget
+is on screen. Fetching and secrets stay in the plugin (`ctx.fetch`,
+`ctx.secrets`), whose `read` runs outside any request.
+
+***
+
 ### docs
 
 > **docs**: `object`

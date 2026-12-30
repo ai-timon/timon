@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-62 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+63 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
 
@@ -3031,6 +3031,40 @@ function Ripple() {
 
 export function apply(ctx) {
   return ctx.slots.register({ slot: 'call.sphere.style', key: 'ripple', sphere: { label: t('ripple') } }, Ripple)
+}
+```
+
+## Live figures for the blank widgets {#data-source}
+
+Source: `examples/plugin-data-source`. Manifest ID: `example-data-source`. Minimum API: **44**.
+
+API 44. A behavior plugin that offers the statistics of a YouTube channel to the blank widgets with `ctx.dataSources.register`. It reads them over HTTP, with a key kept in its settings and sent in a header, checks every value with a hand-written `schema`, and throws when the service does not answer, so the card keeps the last value and says how old it is. An agent finds `example-data-source/channel` in the list of sources and draws the page. A test runs the plugin against a made-up answer, without network or key.
+
+Permissions: `data-sources:provide`, `settings`, `http:outbound`. Read the [related guide](data-sources.md).
+
+`timon plugin add ./examples/plugin-data-source` installs this package on the target instance.
+
+From `examples/plugin-data-source/lib/index.js`, line 38 (excerpt):
+
+```js
+  ctx.dataSources.register({
+    id: 'channel',
+    title: 'YouTube channel',
+    description: 'Public totals of one YouTube channel since it was created: `channel` (its name), `views`, `videos`, `subscribers` (null when the channel hides them).',
+    sample: { channel: 'Acme Workshop', views: 128400, videos: 57, subscribers: 3120 },
+    schema: channelSchema,
+    // The service allows a limited number of calls a day, and its totals move slowly.
+    refreshSeconds: 600,
+    // `ownerUserId` says whose widget it is. These totals are public, so every account gets the
+    // same ones: use it as soon as a figure belongs to a person.
+    async read({ signal }) {
+      const channel = String(ctx.settings.get('channel') ?? '').trim()
+      const apiKey = String(ctx.settings.get('apiKey') ?? '')
+      if (!channel || !apiKey) throw new Error('set the channel ID and the API key in the settings of this plugin')
+      // `ctx.fetch` exists only with `http:outbound`, and reaches only the hosts the operator opened.
+      return readChannel({ fetch: ctx.fetch, channel, apiKey, signal })
+    },
+  })
 }
 ```
 

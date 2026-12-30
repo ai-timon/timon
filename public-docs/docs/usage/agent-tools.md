@@ -103,7 +103,7 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Show you an image or a video in the chat | `chat_show_media` |
 | Write to a messaging service, in a place you opened to agents there, through a connection of yours; sending follows the agent's permission mode | `connection_places`, `connection_post` |
 | Show you a table, a chart, a preview or a form as an HTML card in the chat, and read your answer ([HTML cards in the chat](html-cards.md)) | `ui_render`, `ui_document_get` |
-| Fill a blank widget you added to your cockpit, and update it when you ask ([Blank widgets](blank-widget.md)) | `widgets_blank_get`, `widgets_blank_write` |
+| Fill a blank widget you added to your cockpit, with live figures from Timon and your plugins or with values of its own ([Blank widgets](blank-widget.md)) | `widgets_blank_get`, `widgets_blank_write` |
 | Work in the browser tabs you lent from the Chrome side panel, on a message typed there ([Lend a tab](chrome-extension.md#lend-a-tab-to-an-agent)) | `chrome_tabs`, `chrome_tab_act` |
 | Browse in a Chrome window of your own, in any conversation, once you switched on [Autonomous agents](chrome-extension.md#autonomous-agents) in the extension | `mcp__chrome__tabs_context`, `tabs_create`, `navigate`, `get_page_text`, `read_page`, `find`, `computer`, `form_input`, `upload_file`, `handle_dialog`, `wait_for`, `downloads`, `console_messages`, `network_requests`, `javascript_exec`, `list_profiles`, `switch_profile`, `tabs_close` |
 | Suggest a command for your terminal | `terminal_propose` |
