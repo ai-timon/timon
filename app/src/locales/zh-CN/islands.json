@@ -55,6 +55,7 @@
       "between": "已将 {title} 插入两个面板之间",
       "shown": "{title}，第 {position} 个，共 {count} 个",
       "swap": "已将 {title} 与 {target} 互换",
+      "column": "已将 {title} 放入侧栏",
       "slot": "已将 {title} 放入空位"
     },
     "openIn": {
@@ -81,7 +82,11 @@
       "top": "放在 {target} 上方",
       "bottom": "放在 {target} 下方",
       "center": "向 {target} 添加标签页",
-      "stack": "与 {target} 叠放",
+      "stack": "与 {target} 叠放为标签页",
+      "column": {
+        "left": "左侧栏",
+        "right": "右侧栏"
+      },
       "swap": "与 {target} 互换",
       "slot": "放在这里",
       "root": {
@@ -100,7 +105,7 @@
       "island": "拖动以移动此面板",
       "popup": "拖动以移动此浮窗。拖动时按住 Shift 可将其停靠。",
       "dockKey": "按住 Shift 停靠",
-      "dockEdge": "移到边缘即可停靠"
+      "dockEdge": "移到面板上或边缘即可停靠"
     },
     "chat": {
       "title": "聊天",

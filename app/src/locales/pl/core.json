@@ -709,6 +709,10 @@
     "menu": {
       "title": "Dostosuj interfejs",
       "addWidget": "Dodaj widżet",
+      "addColumn": {
+        "left": "Dodaj lewą kolumnę",
+        "right": "Dodaj prawą kolumnę"
+      },
       "focusMode": "Tryb skupienia",
       "done": "Gotowe",
       "presets": {

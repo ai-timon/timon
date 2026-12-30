@@ -55,6 +55,7 @@
       "between": "{title} を 2 つのアイランドの間に挿入しました",
       "shown": "{title}、{count} 件中 {position} 件目",
       "swap": "{title} と {target} を入れ替えました",
+      "column": "{title} をサイドカラムに配置しました",
       "slot": "{title} を空きスペースに配置しました"
     },
     "openIn": {
@@ -81,7 +82,11 @@
       "top": "{target} の上に重ねる",
       "bottom": "{target} の下に重ねる",
       "center": "{target} にタブを追加",
-      "stack": "{target} と重ねる",
+      "stack": "{target} とタブで重ねる",
+      "column": {
+        "left": "左のサイドカラム",
+        "right": "右のサイドカラム"
+      },
       "swap": "{target} と入れ替え",
       "slot": "ここに配置",
       "root": {
@@ -100,7 +105,7 @@
       "island": "ドラッグしてこのアイランドを移動",
       "popup": "ドラッグしてこのポップアップを移動。Shift を押しながらドラッグするとドッキングできます。",
       "dockKey": "Shift でドッキング",
-      "dockEdge": "端に近づけるとドッキング"
+      "dockEdge": "アイランドの上か端に移動するとドッキング"
     },
     "chat": {
       "title": "チャット",

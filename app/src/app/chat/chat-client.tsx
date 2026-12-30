@@ -6782,6 +6782,8 @@ export function ChatClient({
             label: colonneDe(cote.side),
             // Folded into a panel, or away already: nothing of it is beside the thread.
             room: cote.visible && !tiroir && !focus ? cote.gutter : 0,
+            empty: !cote.occupied && !columnsAway?.has(cote.column),
+            open: isCollapsed(colonnes, cote.column) ? () => basculerColonne(cote.column) : undefined,
           })),
           width: rails.available,
           aside: focus,

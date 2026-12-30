@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mergeWorkspaceWidgets, workspaceWidgets } from '../components/widget-host/widget-defaults';
-import type { WidgetConstraints } from '../components/widget-host/widget-layout';
+import { mergeWorkspaceWidgets, rebuildColumn, workspaceWidgets } from '../components/widget-host/widget-defaults';
+import { moveWidget, removeWidget, type WidgetConstraints } from '../components/widget-host/widget-layout';
 import { MAIN_AGENT_WIDGET_ID } from './main-agent-card';
 import { ADD_WIDGET_IDS, isAddWidgetPlaceholder } from '../components/widget-host/add-widget';
 
@@ -373,4 +373,25 @@ test('a card split into several widgets hands its place to all of them, as one s
   // The card had been taken out: so are its parts, nothing comes back.
   const away = mergeWorkspaceWidgets([{ ...stored[0]!, removed: true }, stored[1]!], split, '/chat');
   assert.ok(parts.every((id) => away.find((w) => w.id === id)?.removed === true));
+});
+
+test('an emptied column comes back with the widgets it starts with, except the ones placed elsewhere', () => {
+  const zone = 'chat.left.widget';
+  const start = mergeWorkspaceWidgets(null, constraints, '/chat');
+  const inColumn = (layout: typeof start) => layout.filter(w => !w.removed && w.rail === zone).sort((a, b) => a.rang - b.rang).map(w => w.id);
+  const [first, second] = inColumn(start);
+  const empty = removeWidget(removeWidget(start, first!), second!);
+  assert.deepEqual(inColumn(empty), []);
+  assert.deepEqual(inColumn(rebuildColumn(empty, '/chat', zone, true)), [first, second]);
+
+  const elsewhere = removeWidget(moveWidget(start, first!, 'chat.right.widget', null), second!);
+  const back = rebuildColumn(elsewhere, '/chat', zone, true);
+  assert.deepEqual(inColumn(back), [second]);
+  assert.equal(back.find(w => w.id === first)!.rail, 'chat.right.widget');
+
+  // Nothing of its own left to bring back: "Your widget here" holds it.
+  const moved = moveWidget(moveWidget(start, first!, 'chat.right.widget', null), second!, 'chat.right.widget', null);
+  const held = inColumn(rebuildColumn(moved, '/chat', zone, true));
+  assert.equal(held.length, 1);
+  assert.ok(isAddWidgetPlaceholder(held[0]!));
 });

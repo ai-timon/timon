@@ -110,6 +110,7 @@ import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle 
 import { mayCloseTabs } from '@/lib/island-close';
 import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-poll';
 import { BESIDE_SETTINGS, cutoutOf, publishCutouts } from '@/lib/settings-cutout';
+import { aimAtColumns } from './column-drop';
 import { IslandDropLayer, IslandDropPreview, pageFrameRect, StageLayer } from './island-drop-layer';
 import { PageColumnsContext, useHeldColumns, type PageColumnsApi } from './page-columns';
 import { IslandWidgetDrop, LentWidgets, type WidgetOrigin } from './island-widget-drop';
@@ -127,11 +128,12 @@ import { useCockpitBoardValue, type IslandBoard } from '@/components/cockpit/use
 import { beginIslandDrag, setIslandWindowMoving, useIslandDrag, type IslandDrag } from '@/lib/island-drag';
 import { exclusiveOwner, type ExclusiveCandidate } from '@/lib/island-exclusive';
 import { IslandUnderPopupContext, islandsUnderPopups, useIslandUnderPopup } from '@/lib/island-cover';
-import { dropLabelKey, type IslandDragSource, type IslandDropRefusal, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
-import { closeColumn, columnsAway, columnsBeside, gestureTree, holdsOfPage, lentCards, planDropWithColumns, withoutColumns, type PageColumns } from '@/lib/page-columns';
+import { dropLabelKey, type ColumnSpot, type IslandDragSource, type IslandDropRefusal, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
+import { closeColumn, columnsAway, columnsBeside, gestureTree, holdsOfPage, lentCards, planDropWithColumns, vacantColumnAt, widgetsCarried, withoutColumns, type PageColumns } from '@/lib/page-columns';
 import {
   tileDropOf,
   wholeSlot,
+  closeBesidePage,
   closeInPlace,
   detachTab,
   dockInSlot,
@@ -180,7 +182,7 @@ import {
   type IslandContentValue,
 } from './island-content';
 import { usePublishIslandSnapshot } from './use-island-snapshot';
-import { useIslandWindowMove, type IslandStage, type IslandWindowMove } from './use-island-window-move';
+import { useIslandWindowMove, type IslandAim, type IslandStage, type IslandWindowMove } from './use-island-window-move';
 import { ISLANDS_SUFFIX } from '@/lib/island-presets';
 import { arrangementIdOf } from '@/lib/island-arrangements';
 import { useArrangementName } from '@/lib/island-arrangements-store';
@@ -941,10 +943,48 @@ export function IslandWorkspaceView({
     layout || joining || source.kind !== 'content' ? pageColumns() : null
   ), [layout, pageColumns]);
   const refusalOf = useCallback((source: IslandDragSource, target: IslandDropTarget, joining = false): IslandDropRefusal | null => (
-    planDropWithColumns(treeRef.current, source, target, pageFor(source, joining), resolve).refused
+    // Aimed at only by what the column takes (`columnsTaking`).
+    target.kind === 'column' ? null : planDropWithColumns(treeRef.current, source, target, pageFor(source, joining), resolve).refused
   ), [pageFor, resolve]);
+  const widgetHost = useOptionalWidgetHost();
+  /** The page's columns that take what a gesture carries; `null` when it does not carry widgets. */
+  const columnsTaking = (source: IslandDragSource): PageColumns | null => {
+    const page = pageColumns();
+    const widgets = page && widgetsCarried(treeRef.current, source);
+    if (!page || !widgets || !widgetHost) return null;
+    const takes = (zone: string) => widgetHost.columnTakes(widgets, zone);
+    return {
+      ...page,
+      sides: Object.fromEntries(Object.entries(page.sides).filter(([zone]) => takes(zone))),
+      vacant: page.vacant?.filter(({ zone }) => takes(zone)),
+    };
+  };
+  const aim: IslandAim = (source, stage, clientX, clientY, tiles) => (
+    aimAtColumns(source, stage, clientX, clientY, columnsTaking(source), (id) => widgetHost?.widget(id)?.title ?? '', tiles)
+  );
+  /** For a card dragged out of a column: the cards of the others are the widget host's own places. */
+  const aimAtVacant: IslandAim = (source, stage, _x, _y, tiles) => {
+    const target = tiles();
+    const page = columnsTaking(source);
+    return (page && vacantColumnAt(stage, target, page)) ?? target;
+  };
+  const placeInColumn = widgetHost?.onPlaceInColumn;
+  /** Widgets go back to being cards of a column, and leave the tiles they were in. */
+  const dropInColumn = useCallback((source: IslandDragSource, spot: ColumnSpot, label: string): IslandTree | null => {
+    const widgets = widgetsCarried(treeRef.current, source);
+    if (!widgets || !placeInColumn?.(widgets, spot)) return null;
+    const { tree: after } = apply((tr) => ({
+      tree: allLeaves(tr).flatMap((leaf) => leaf.tabs).filter((tab) => widgets.includes(widgetOfTab(tab) ?? ''))
+        .reduce((rest, tab) => closeBesidePage(rest, tab.id).tree, tr),
+      refused: null,
+    }));
+    heldHost.current?.columns.find((column) => column.zone === spot.zone.split('#')[0])?.open?.();
+    setAnnouncement(t('islands.announce.column', { title: label }));
+    return after;
+  }, [placeInColumn, apply, heldHost]);
   /** Every drop, whatever carried it: done, then said. `null` when it was refused, else what the tree became. */
   const dropAt = useCallback((source: IslandDragSource, target: IslandDropTarget, label: string, joining = false): IslandTree | null => {
+    if (target.kind === 'column') return dropInColumn(source, target, label);
     const page = pageFor(source, joining);
     const stage = stageRef.current(source, joining);
     const before = stage?.tree ?? treeRef.current;
@@ -969,7 +1009,7 @@ export function IslandWorkspaceView({
     }
     setAnnouncement(t(announceKeyOf(target, onto), vars));
     return plan.tree;
-  }, [pageFor, resolve, leafTitle, ontoOf, apply, heldHost]);
+  }, [pageFor, resolve, leafTitle, ontoOf, apply, heldHost, dropInColumn]);
   const onDrop = useCallback((d: Pick<IslandDrag, 'source' | 'label' | 'onDropped'>, target: IslandDropTarget) => {
     if (dropAt(d.source, target, labelOf(d))) d.onDropped?.();
   }, [dropAt, labelOf]);
@@ -1174,6 +1214,7 @@ export function IslandWorkspaceView({
     refusalOf,
     drop: (leafId, target) => dropAt({ kind: 'island', islandId: leafId }, target, leafTitle(leafId)) !== null,
     headerOf,
+    aim,
   });
 
   // --------------------------------------------------- the page's columns
@@ -1657,6 +1698,7 @@ export function IslandWorkspaceView({
           frame={container}
           headerPx={HEADER_PX}
           headerOf={headerOf}
+          aim={aim}
           resolve={resolve}
           refusalOf={refusalOf}
           leafTitle={leafTitle}
@@ -1672,6 +1714,7 @@ export function IslandWorkspaceView({
           soloId={isBoard ? focusLeafOf.id : null}
           frame={container}
           headerOf={headerOf}
+          aim={aimAtVacant}
           resolve={resolve}
           refusalOf={(source, target) => refusalOf(source, target, true)}
           leafTitle={leafTitle}

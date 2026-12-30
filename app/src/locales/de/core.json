@@ -709,6 +709,10 @@
     "menu": {
       "title": "Oberfläche anpassen",
       "addWidget": "Widget hinzufügen",
+      "addColumn": {
+        "left": "Linke Spalte hinzufügen",
+        "right": "Rechte Spalte hinzufügen"
+      },
       "focusMode": "Fokusmodus",
       "done": "Fertig",
       "presets": {

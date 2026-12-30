@@ -709,6 +709,10 @@
     "menu": {
       "title": "Interface aanpassen",
       "addWidget": "Widget toevoegen",
+      "addColumn": {
+        "left": "Linkerkolom toevoegen",
+        "right": "Rechterkolom toevoegen"
+      },
       "focusMode": "Focusmodus",
       "done": "Klaar",
       "presets": {

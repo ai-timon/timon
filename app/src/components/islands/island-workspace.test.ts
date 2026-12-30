@@ -1023,16 +1023,33 @@ async function twoTiles(ctx: TestContext) {
   return { ...w, a: a!.id, b: b!.id, now, chassis, controls, press, empty };
 }
 
+test('the upper half of a tile stacks the one dropped there as a tab: taken out of a stack, it goes back the same way', async (t) => {
+  const w = await twoTiles(t);
+  const preview = () => document.querySelector<HTMLElement>('[data-island-drop-preview]')!;
+  await w.press(w.chassis(w.a).querySelector('[data-island-tab-handle]')!, 'pointerdown', 100, 16);
+  await w.press(window, 'pointermove', 900, 300);
+  assert.equal(preview().dataset.islandDropPreview, 'stack');
+  assert.equal(preview().style.height, '32px', 'the title bar it becomes a tab of');
+  assert.equal(document.querySelector('[data-island-drop-label]')!.textContent, 'Stack as tabs with Board');
+  await w.press(window, 'pointermove', 900, 600);
+  assert.equal(preview().dataset.islandDropPreview, 'swap', 'the lower half still trades');
+  await w.press(window, 'pointermove', 900, 40);
+  assert.equal(preview().dataset.islandDropPreview, 'top', 'and its edge still splits');
+  await w.press(window, 'pointermove', 900, 300);
+  await w.press(window, 'pointerup', 900, 300);
+  assert.equal(collectLeaves(w.now().root).find((leaf) => leaf.id === w.b)!.tabs.length, 2);
+});
+
 test('on a board, a tile dropped on another trades places with it', async (t) => {
   const w = await twoTiles(t);
   const title = w.chassis(w.a).querySelector<HTMLElement>('[data-island-tab-handle]')!;
   await w.press(title, 'pointerdown', 100, 16);
-  await w.press(window, 'pointermove', 900, 400);
+  await w.press(window, 'pointermove', 900, 600);
   assert.equal(w.calls.length, 0, 'the tile stays in the grid while it is carried');
   assert.ok(document.querySelector('[data-island-window-outline]'));
   assert.equal(document.querySelector<HTMLElement>('[data-island-drop-preview]')!.dataset.islandDropPreview, 'swap');
   assert.equal(document.querySelector('[data-island-drop-label]')!.textContent, 'Swap with Board');
-  await w.press(window, 'pointerup', 900, 400);
+  await w.press(window, 'pointerup', 900, 600);
   assert.deepEqual(collectLeaves(w.now().root).map((leaf) => leaf.id), [w.b, w.a]);
   assert.equal(w.now().floats, undefined);
   assert.match(document.body.textContent ?? '', /Board swapped with Board/);
@@ -1049,7 +1066,7 @@ test('on a board, a tile dropped on the title of another becomes its tab, and it
   await w.press(w.chassis(w.a).querySelector('[data-island-tab-handle]')!, 'pointerdown', 100, 16);
   await w.press(window, 'pointermove', 900, 16);
   assert.equal(document.querySelector<HTMLElement>('[data-island-drop-preview]')!.dataset.islandDropPreview, 'stack');
-  assert.equal(document.querySelector('[data-island-drop-label]')!.textContent, 'Stack with Board');
+  assert.equal(document.querySelector('[data-island-drop-label]')!.textContent, 'Stack as tabs with Board');
   await w.press(window, 'pointerup', 900, 16);
   assert.equal(collectLeaves(w.now().root).find((leaf) => leaf.id === w.b)!.tabs.length, 2);
   assert.ok(w.empty());
@@ -1406,8 +1423,14 @@ test('a dragged popup says in its header that Shift docks it, then where to go, 
     await send('pointermove', 900, 400);
     assert.deepEqual(hints().map((h) => h.textContent), ['Shift to dock'], what);
     assert.ok(hints()[0]!.closest(`[data-island="${popupId}"]`), 'in the header of the dragged popup');
+    await send('pointermove', 300, 400);
     await shift('keydown');
-    assert.deepEqual(hints().map((h) => h.textContent), ['Move to an edge to dock'], 'over the middle of a tile there is no place');
+    assert.deepEqual(hints().map((h) => h.textContent), ['Move onto an island or to an edge to dock'], 'over the middle of the page there is no place');
+    for (const y of [300, 600]) {
+      await send('pointermove', 900, y, SHIFT);
+      assert.equal(document.querySelector<HTMLElement>('[data-island-drop-preview]')?.dataset.islandDropPreview, 'stack', 'the whole middle of a tile stacks it');
+      assert.equal(hints().length, 0);
+    }
     await send('pointermove', 1199, 400, SHIFT);
     assert.ok(document.querySelector('[data-island-drop-preview]'));
     assert.equal(hints().length, 0, 'the drawn place takes over');
@@ -1589,7 +1612,7 @@ test('a tab dropped on the tab bar of another island joins it at the place under
   const preview = document.querySelector<HTMLElement>('[data-island-drop-preview]')!;
   assert.equal(preview.dataset.islandDropPreview, 'stack');
   assert.equal(preview.style.height, '32px');
-  assert.equal(document.querySelector('[data-island-drop-label]')!.textContent, 'Stack with Kanban');
+  assert.equal(document.querySelector('[data-island-drop-label]')!.textContent, 'Stack as tabs with Kanban');
   await w.act(() => { layer.dispatchEvent(dragEvent('drop', dt, 300, 16)); });
   const leaves = w.tree.collectLeaves(w.calls.at(-1)!.tree.root);
   assert.equal(leaves.length, 2);

@@ -756,6 +756,10 @@
     "menu": {
       "title": "Customize interface",
       "addWidget": "Add widget",
+      "addColumn": {
+        "left": "Add the left column",
+        "right": "Add the right column"
+      },
       "focusMode": "Focus mode",
       "done": "Done",
       "presets": {

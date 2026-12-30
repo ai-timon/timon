@@ -709,6 +709,10 @@
     "menu": {
       "title": "インターフェースをカスタマイズ",
       "addWidget": "ウィジェットを追加",
+      "addColumn": {
+        "left": "左のカラムを追加",
+        "right": "右のカラムを追加"
+      },
       "focusMode": "集中モード",
       "done": "完了",
       "presets": {

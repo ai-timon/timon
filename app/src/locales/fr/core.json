@@ -756,6 +756,10 @@
     "menu": {
       "title": "Personnaliser l’interface",
       "addWidget": "Ajouter un widget",
+      "addColumn": {
+        "left": "Ajouter la colonne de gauche",
+        "right": "Ajouter la colonne de droite"
+      },
       "focusMode": "Mode focus",
       "done": "Terminer",
       "presets": {

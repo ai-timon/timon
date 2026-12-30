@@ -15,7 +15,7 @@
  * (`<view>.widgets`), its tabs and its width in `<view>.columns`.
  */
 
-import { closeBesidePage, planTileDrop, tileDropOf, wholeAgain } from './island-slot';
+import { closeBesidePage, planTileDrop, tileDropOf, wholeAgain, TILE_EDGE_PX } from './island-slot';
 import type { IslandDragSource, IslandDropTarget, IslandDropRefusal, ResolvedContent } from './island-drop';
 import {
   allLeaves,
@@ -25,6 +25,7 @@ import {
   findLeaf,
   findNode,
   isSlotLeaf,
+  isSlotTab,
   layoutRects,
   lentCardOf,
   mapLeaves,
@@ -33,14 +34,17 @@ import {
   replaceNode,
   HOST_ROUTE,
   PAGE_COLUMN_TYPE,
+  WIDGET_CARD_TYPE,
   type IslandContent,
   type IslandId,
+  type IslandLayout,
   type IslandLeaf,
   type IslandNode,
   type IslandResult,
   type IslandSplit,
   type IslandTab,
   type IslandTree,
+  type Rect,
   type TabId,
 } from './island-tree';
 
@@ -57,6 +61,8 @@ export type PageColumns = {
   sides: Readonly<Record<string, PageSide>>;
   /** Its columns have a side each for good: traded, they are tiles like any other. */
   fixed?: boolean;
+  /** Those that hold no widget: the page paints nothing for them, and a widget dropped on their side brings them back. */
+  vacant?: readonly { zone: string; side: PageSide }[];
 };
 
 /** What a gesture did, past the tree itself. */
@@ -118,7 +124,7 @@ export function withoutColumns(tree: IslandTree): IslandTree {
 }
 
 /** The docked island whose content paints the columns. */
-function pageLeaf(tree: IslandTree, tabId: TabId | null): IslandLeaf | null {
+export function pageLeaf(tree: IslandTree, tabId: TabId | null): IslandLeaf | null {
   return collectLeaves(tree.root).find((leaf) => leaf.tabs.some((tab) => (
     tabId === null ? tab.content.type === HOST_ROUTE : tab.id === tabId))) ?? null;
 }
@@ -143,6 +149,67 @@ export function columnsBeside(tree: IslandTree): { zone: string; side: PageSide 
     })
     .sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y)
     .map(({ zone, side }) => ({ zone, side }));
+}
+
+/** What the preview of a column that comes back is wide. */
+const REBUILT_PX = 300;
+
+/**
+ * The widgets a gesture carries, when it carries nothing else: they can go in
+ * a column. `null` for anything a column does not hold: a file, a chat, a
+ * column, an empty place.
+ */
+export function widgetsCarried(tree: IslandTree, source: IslandDragSource): string[] | null {
+  const tabs = source.kind === 'content' ? [{ id: '', content: source.content }]
+    : allLeaves(tree).flatMap((leaf) => (source.kind === 'island' && leaf.id !== source.islandId ? []
+      : leaf.tabs.filter((tab) => source.kind === 'island' || tab.id === source.tabId)));
+  const widgets = tabs.map((tab) => (tab.content.type === WIDGET_CARD_TYPE && !isSlotTab(tab) && typeof tab.content.params.widget === 'string'
+    ? tab.content.params.widget : null));
+  return widgets.length > 0 && widgets.every((id): id is string => id !== null) ? widgets : null;
+}
+
+/**
+ * The emptied column a drop on the side of the page brings back, instead of
+ * the tile it would make there. `target` is what the tiles alone answer. The
+ * border of the workspace counts when nothing stands between it and the page.
+ */
+export function vacantColumnAt(stage: { tree: IslandTree; layout: IslandLayout; box: Rect }, target: IslandDropTarget | null, page: PageColumns): IslandDropTarget | null {
+  const { tree, layout, box } = stage;
+  const leaf = pageLeaf(tree, page.tabId);
+  if (!leaf || !target || (target.kind !== 'root' && target.kind !== 'island')) return null;
+  const away = columnsAway(tree);
+  for (const { zone, side } of page.vacant ?? []) {
+    // Painted empty for the length of a drag, it is a tile beside its page.
+    const own = collectLeaves(tree.root).find((l) => l.home && l.tabs.some((tab) => columnOf(tab) === zone));
+    const at = layout.islands[(own ?? leaf).id];
+    if (!at || (!own && away.has(zone))) continue;
+    const border = side === 'left' ? at.x <= box.x + 1 : at.x + at.width >= box.x + box.width - 1;
+    const hit = target.kind === 'root' ? target.edge === side && border
+      : own ? target.islandId === own.id : target.islandId === leaf.id && target.region === side;
+    if (!hit) continue;
+    const width = own ? at.width : Math.min(REBUILT_PX, at.width / 2);
+    return {
+      kind: 'column', zone, side, place: 'rebuild', card: null, title: '',
+      rect: { ...at, width, x: side === 'left' ? at.x : at.x + at.width - width },
+    };
+  }
+  return null;
+}
+
+/** The part of a card, from its top and from its foot, that puts what is dropped above or below it. */
+const CARD_EDGE_SHARE = 0.25;
+
+/**
+ * What a card of a column does under a pointer at `y`: the same as a tile
+ * (`tileMiddleAt`), above and below from its edges, a tab from the upper half
+ * of its middle. `null` in the lower half: there a tile trades places with the
+ * column. One that has no place to trade (`trades` false) stacks there too.
+ */
+export function cardPlaceAt(rect: Rect, y: number, trades: boolean): 'before' | 'after' | 'stack' | null {
+  const edge = Math.min(TILE_EDGE_PX, rect.height * CARD_EDGE_SHARE);
+  if (y < rect.y + edge) return 'before';
+  if (y > rect.y + rect.height - edge) return 'after';
+  return !trades || y < rect.y + rect.height / 2 ? 'stack' : null;
 }
 
 /** An id no node of the tree has: the same for the same tree, so that a gesture may look twice. */

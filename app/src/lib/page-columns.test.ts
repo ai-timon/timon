@@ -3,10 +3,13 @@ import { test } from 'node:test';
 import type { IslandDropTarget } from './island-drop';
 import { closeBesidePage } from './island-slot';
 import {
-  collectLeaves, columnOf, isSlotLeaf, readIslandTree, ISLAND_LIMITS, PAGE_COLUMN_TYPE,
+  collectLeaves, columnOf, isSlotLeaf, layoutRects, readIslandTree, ISLAND_LIMITS, PAGE_COLUMN_TYPE, WIDGET_CARD_TYPE,
   type IslandContent, type IslandLeaf, type IslandNode, type IslandTree,
 } from './island-tree';
-import { closeColumn, columnsAway, columnsBeside, gestureTree, lentCards, planDropWithColumns, withHomes, withoutColumns, type PageColumns } from './page-columns';
+import {
+  cardPlaceAt, closeColumn, columnsAway, columnsBeside, gestureTree, lentCards, planDropWithColumns, vacantColumnAt, widgetsCarried, withHomes, withoutColumns,
+  type PageColumns,
+} from './page-columns';
 
 const LEFT = 'chat.left.widget';
 const RIGHT = 'chat.right.widget';
@@ -156,6 +159,45 @@ test('columns at home count in no limit; one that leaves does', () => {
   const out = planDropWithColumns(full, { kind: 'island', islandId: 'coll' }, { kind: 'root', edge: 'right' }, columns, resolve);
   assert.equal(out.refused, 'maxIslands');
   assert.equal(out.tree, full);
+});
+
+const widget = (id: string): IslandContent => ({ type: WIDGET_CARD_TYPE, params: { widget: id } });
+
+test('only what is made of widgets goes in a column', () => {
+  const pair: IslandLeaf = { ...tabs('w', widget('a')), tabs: [{ id: 'wt', content: widget('a') }, { id: 'wt2', content: widget('b') }] };
+  const from = tree(row('r', [0.4, 0.3, 0.3], [page, pair, file('f')]));
+  assert.deepEqual(widgetsCarried(from, { kind: 'island', islandId: 'w' }), ['a', 'b']);
+  assert.deepEqual(widgetsCarried(from, { kind: 'tab', tabId: 'wt2' }), ['b']);
+  assert.deepEqual(widgetsCarried(from, { kind: 'content', content: widget('c') }), ['c']);
+  assert.equal(widgetsCarried(from, { kind: 'island', islandId: 'f' }), null);
+  assert.equal(widgetsCarried(from, { kind: 'island', islandId: 'page' }), null);
+  assert.equal(widgetsCarried(from, { kind: 'island', islandId: 'gone' }), null);
+});
+
+test('the side of a page brings back the column that was emptied there', () => {
+  const box = { x: 0, y: 0, width: 1200, height: 800 };
+  const vacant: PageColumns = { ...columns, homes: [], vacant: [{ zone: RIGHT, side: 'right' }] };
+  const alone = tree(row('r', [0.5, 0.5], [tabs('w', widget('a')), page]));
+  const at = (of: IslandTree, target: IslandDropTarget) => vacantColumnAt({ tree: of, layout: layoutRects(of, box, 8), box }, target, vacant);
+  const right = at(alone, on('page', 'right'));
+  assert.ok(right?.kind === 'column' && right.place === 'rebuild' && right.zone === RIGHT && right.side === 'right');
+  assert.equal(right.rect.x + right.rect.width, 1200);
+  assert.equal(at(alone, { kind: 'root', edge: 'right' })?.kind, 'column', 'the page reaches that border');
+  assert.equal(at(alone, on('page', 'left')), null, 'the other column still holds something');
+  assert.equal(at(alone, on('page', 'center')), null);
+  assert.equal(at(alone, on('w', 'right')), null);
+  const covered = tree(row('r', [0.5, 0.5], [page, tabs('w', widget('a'))]));
+  assert.equal(at(covered, { kind: 'root', edge: 'right' }), null, 'a tile stands between the page and that border');
+});
+
+test('a card of a column takes a tile above, as a tab, or below; its lower half is the column\'s', () => {
+  const card = { x: 0, y: 100, width: 300, height: 400 };
+  assert.equal(cardPlaceAt(card, 110, true), 'before');
+  assert.equal(cardPlaceAt(card, 250, true), 'stack');
+  assert.equal(cardPlaceAt(card, 350, true), null);
+  assert.equal(cardPlaceAt(card, 350, false), 'stack');
+  assert.equal(cardPlaceAt(card, 495, true), 'after');
+  assert.equal(cardPlaceAt({ ...card, height: 40 }, 118, true), 'stack', 'a short card keeps a middle');
 });
 
 test('a phone keeps the side a column was moved to, from left to right', () => {

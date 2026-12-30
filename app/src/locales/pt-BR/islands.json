@@ -55,6 +55,7 @@
       "between": "{title} inserido entre duas ilhas",
       "shown": "{title}, {position} de {count}",
       "swap": "{title} trocado com {target}",
+      "column": "{title} colocado na coluna lateral",
       "slot": "{title} colocado no espaço vazio"
     },
     "openIn": {
@@ -81,7 +82,11 @@
       "top": "Empilhar acima de {target}",
       "bottom": "Empilhar abaixo de {target}",
       "center": "Adicionar uma aba a {target}",
-      "stack": "Empilhar com {target}",
+      "stack": "Empilhar em abas com {target}",
+      "column": {
+        "left": "Coluna lateral à esquerda",
+        "right": "Coluna lateral à direita"
+      },
       "swap": "Trocar com {target}",
       "slot": "Colocar aqui",
       "root": {
@@ -100,7 +105,7 @@
       "island": "Arraste para mover esta ilha",
       "popup": "Arraste para mover este pop-up. Segure Shift ao arrastar para fixá-lo.",
       "dockKey": "Shift para fixar",
-      "dockEdge": "Leve até uma borda para fixar"
+      "dockEdge": "Leve até uma ilha ou uma borda para fixar"
     },
     "chat": {
       "title": "Chat",
