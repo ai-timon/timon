@@ -1,0 +1,87 @@
+{
+  "pluginsPlugin": {
+    "where": {
+      "title": "Dove compare",
+      "everywhere": {
+        "name": "Ovunque",
+        "text": "L'aspetto di tutta l'interfaccia"
+      },
+      "page": {
+        "name": "Una pagina",
+        "text": "Con una propria voce nella navigazione",
+        "at": "Con una propria voce nella navigazione: {route}"
+      },
+      "nav": {
+        "name": "La navigazione",
+        "text": "Una voce nella barra a sinistra"
+      },
+      "widget": {
+        "name": "Un widget",
+        "text": "Da mettere nel cockpit o accanto a una chat"
+      },
+      "island": {
+        "name": "Un'isola",
+        "text": "Aperta accanto a una conversazione"
+      },
+      "conversation": {
+        "name": "Conversazioni",
+        "text": "Nei messaggi di una chat"
+      },
+      "composer": {
+        "name": "La casella del messaggio",
+        "text": "Dove scrivi o detti"
+      },
+      "model": {
+        "name": "Il selettore del modello",
+        "text": "Nella casella del messaggio e su ogni agente"
+      },
+      "overlay": {
+        "name": "Sopra lo schermo",
+        "text": "Un badge mobile che puoi spostare"
+      },
+      "notices": {
+        "name": "Avvisi",
+        "text": "I banner e le finestre che ti dicono qualcosa"
+      },
+      "kanban": {
+        "name": "Kanban",
+        "text": "Sulle attività della bacheca"
+      },
+      "agents": {
+        "name": "Agenti",
+        "text": "Nelle schermate degli agenti"
+      },
+      "projects": {
+        "name": "Progetti",
+        "text": "Nelle schermate dei progetti"
+      },
+      "plugins": {
+        "name": "Marketplace",
+        "text": "Nelle schermate del Marketplace"
+      },
+      "apps": {
+        "name": "App",
+        "text": "Nell'elenco delle app"
+      },
+      "dialogs": {
+        "name": "Finestre di dialogo",
+        "text": "Le finestre di conferma e delle cartelle"
+      },
+      "settings": {
+        "name": "Impostazioni",
+        "text": "Una sezione nelle impostazioni di Timon"
+      },
+      "providers": {
+        "name": "Fornitori",
+        "text": "Nelle impostazioni dei tuoi fornitori di IA"
+      }
+    },
+    "permissions": {
+      "summary": "Cosa può fare",
+      "all": "Vedi tutti i permessi",
+      "contacts": "Contatta {hosts}.",
+      "added": "La versione {version} chiede anche di",
+      "consent": "Un aggiornamento che chiede di più aspetta sempre la tua approvazione."
+    }
+  }
+}

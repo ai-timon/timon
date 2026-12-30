@@ -3262,6 +3262,11 @@ for (const table of ['layout_proposals', 'command_requests']) {
   if (!cardCols.includes('origin_kind')) db.exec(`ALTER TABLE ${table} ADD COLUMN origin_kind TEXT NOT NULL DEFAULT 'agent'`);
   if (!cardCols.includes('origin_id')) db.exec(`ALTER TABLE ${table} ADD COLUMN origin_id TEXT`);
 }
+// The card whose run closed this one: an identical command answered from
+// another conversation. Null for every other card.
+if (!(db.prepare(`PRAGMA table_info(command_requests)`).all() as { name: string }[]).some((c) => c.name === 'superseded_by')) {
+  db.exec(`ALTER TABLE command_requests ADD COLUMN superseded_by TEXT`);
+}
 
 // One span per unit of work inside a mission (turn, tool call, permission,
 // spawn…). `events` stays the raw truth; a span points at its events through
@@ -4200,6 +4205,8 @@ export type CommandRequestRow = {
   status: CommandRequestStatus;
   created_at: number;
   resolved_at: number | null;
+  /** Id of the card whose run closed this one (status `deny`), else null. */
+  superseded_by: string | null;
 };
 
 export type ApprovalRuleScope = 'session' | 'always';
@@ -5933,6 +5940,13 @@ const settleCommandRequestStmt = db.prepare(
 // output they paste is handed to the agent and never stored.
 const completeCommandRequestStmt = db.prepare(
   `UPDATE command_requests SET status = 'done', resolved_at = COALESCE(resolved_at, ?) WHERE id = ? AND status IN ('pending', 'paste')`,
+);
+const supersedeCommandRequestStmt = db.prepare(
+  `UPDATE command_requests SET status = 'deny', resolved_at = ?, superseded_by = ? WHERE id = ? AND status = 'pending'`,
+);
+const listPendingTwinCommandRequestsStmt = db.prepare(
+  `SELECT * FROM command_requests
+   WHERE owner_user_id = ? AND status = 'pending' AND trim(command) = trim(?) AND id <> ? ORDER BY created_at`,
 );
 const listStaleCommandRequestsStmt = db.prepare(
   `SELECT * FROM command_requests WHERE status = 'pending' AND created_at < ? ORDER BY created_at`,
@@ -10778,7 +10792,7 @@ export const dbApi = {
     ).run(now, ...owner.params).changes;
   },
   /** §7: the command and its note are masked before storage, like any event. */
-  insertCommandRequest(r: Omit<CommandRequestRow, 'status' | 'created_at' | 'resolved_at'>): CommandRequestRow {
+  insertCommandRequest(r: Omit<CommandRequestRow, 'status' | 'created_at' | 'resolved_at' | 'superseded_by'>): CommandRequestRow {
     const now = Date.now();
     insertCommandRequestStmt.run(
       r.id, r.mission_id, r.owner_user_id, r.agent, redactText(r.command), redactNullable(r.note),
@@ -10961,6 +10975,14 @@ export const dbApi = {
   },
   completeCommandRequest(id: string): boolean {
     return completeCommandRequestStmt.run(Date.now(), id).changes > 0;
+  },
+  /** Closes a pending card because card `by` ran the same command; false when it was already decided. */
+  supersedeCommandRequest(id: string, by: string): boolean {
+    return supersedeCommandRequestStmt.run(Date.now(), by, id).changes > 0;
+  },
+  /** The same owner's other pending cards holding the same command, oldest first. */
+  listPendingTwinCommandRequests(card: CommandRequestRow): CommandRequestRow[] {
+    return listPendingTwinCommandRequestsStmt.all(card.owner_user_id, card.command, card.id) as CommandRequestRow[];
   },
   listCommandRequests(filter: { ownerUserId: string; missionId?: string; status?: CommandRequestStatus; limit?: number }): CommandRequestRow[] {
     const where = ['owner_user_id = ?'];

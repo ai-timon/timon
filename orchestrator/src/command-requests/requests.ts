@@ -156,9 +156,20 @@ export type CommandRequestView = {
   /** The product forbids this command to every agent, and why: the card says so instead of offering "Allow". */
   agentForbidden: 'timon' | 'machine' | null;
   status: CommandRequestStatus;
+  /** Set when the card was closed because the same command ran from another card. */
+  supersededBy: SupersededBy | null;
   createdAt: number;
   resolvedAt: number | null;
 };
+
+/** The conversation that ran the command; `missionId` is null once it has been purged. */
+export type SupersededBy = { missionId: string | null; missionTitle: string };
+
+function supersededByOf(row: CommandRequestRow): SupersededBy | null {
+  if (!row.superseded_by) return null;
+  const by = dbApi.getCommandRequest(row.superseded_by);
+  return { missionId: by?.mission_id ?? null, missionTitle: by?.mission_title ?? '' };
+}
 
 function forbiddenKindOf(command: string): 'timon' | 'machine' | null {
   const rule = agentForbiddenCommand(command);
@@ -190,6 +201,7 @@ export function commandRequestView(row: CommandRequestRow, choices?: CommandDeci
     choices: choices ?? parseChoices(row.choices),
     agentForbidden: forbiddenKindOf(row.command),
     status: row.status,
+    supersededBy: supersededByOf(row),
     createdAt: row.created_at,
     resolvedAt: row.resolved_at,
   };
@@ -258,6 +270,17 @@ export function commandReply(status: CommandRequestStatus, command: string): str
     default:
       return PENDING_REPLY;
   }
+}
+
+/** What the agent of a superseded card reads: someone else's run settled it. */
+export function supersededReply(command: string): string {
+  return `Your card for \`${command}\` was closed: the user already ran it, or let it run, from another card. `
+    + 'Do not run it and do not propose it again: ask the user if you need its result.';
+}
+
+/** The agent's answer for a settled card. */
+export function cardReply(row: CommandRequestRow): string {
+  return row.superseded_by ? supersededReply(row.command) : commandReply(row.status, row.command);
 }
 
 /** The agent waited and nobody answered yet: it must not wait on, nor retry. */
@@ -437,7 +460,54 @@ export type ResolveOptions = {
   deliver?: (missionId: string, text: string) => void;
   /** The backend serving the mission now; tests stand in for a live one. */
   permissionModel?: ModelOf;
+  /** Do not message the card's own agent: the caller sends a fuller message itself. */
+  silent?: boolean;
 };
+
+/** A command that moves to an absolute directory first runs there, whoever runs it. */
+const STARTS_WITH_ABSOLUTE_CD = /^\s*cd\s+(?:\/d\s+)?["']?(?:[/\\~]|[a-z]:[/\\])/i;
+
+/** The terminal "Paste" types a card in: its project's, else its agent's (the app's `commandScope`). */
+function terminalOf(row: CommandRequestRow): string {
+  return row.project ? `project:${row.project.toLowerCase()}` : `agent:${row.agent}`;
+}
+
+/** Whether the mission's agent runs its commands somewhere else than that terminal (a worktree, a chosen folder). */
+function hasOwnDirectory(row: CommandRequestRow): boolean {
+  const mission = dbApi.getMission(row.mission_id);
+  return Boolean(mission?.cwd_override || (row.task_id && dbApi.getTask(row.task_id)?.worktree_path));
+}
+
+/**
+ * The person ran (or pasted, or allowed) a card: the same command still pending
+ * on their other cards would run it a second time, or bring back a state that
+ * has moved on since. Those close as superseded. Same command AND same place: a
+ * relative command means something else in another project, and an "Allow" in a
+ * worktree only ran it there.
+ */
+function supersedeTwins(
+  ran: CommandRequestRow,
+  decision: 'allow' | 'paste' | 'done',
+  deliver: (missionId: string, text: string) => void,
+): void {
+  const anywhere = STARTS_WITH_ABSOLUTE_CD.test(ran.command);
+  if (!anywhere && decision === 'allow' && hasOwnDirectory(ran)) return;
+  for (const twin of dbApi.listPendingTwinCommandRequests(ran)) {
+    if (!anywhere && terminalOf(twin) !== terminalOf(ran)) continue;
+    if (!dbApi.supersedeCommandRequest(twin.id, ran.id)) continue;
+    const row = dbApi.getCommandRequest(twin.id)!;
+    publish(row.mission_id, COMMAND_REQUEST_RESOLVED_EVENT, {
+      id: row.id, status: row.status, origin: 'superseded', resolvedAt: row.resolved_at, supersededBy: supersededByOf(row),
+    });
+    const waiter = WAITERS.get(row.id);
+    const wasLate = LATE.delete(row.id);
+    if (waiter) waiter(row);
+    // The mission that ran it already knows; another one is told so it stops expecting an answer.
+    else if (wasLate && row.mission_id !== ran.mission_id && agentStillListening(row.mission_id)) {
+      deliver(row.mission_id, `[command request] ${cardReply(row)}`);
+    }
+  }
+}
 
 /** Settles a pending request and hands the answer to the agent. Who may call it: the route. */
 export function resolveCommandRequest(
@@ -461,11 +531,12 @@ export function resolveCommandRequest(
   const wasLate = LATE.delete(id);
   if (waiter) {
     waiter(row);
-  } else if (wasLate && decision !== 'deny' && agentStillListening(row.mission_id)) {
+  } else if (wasLate && decision !== 'deny' && !opts.silent && agentStillListening(row.mission_id)) {
     // A dismissal says nothing the agent needs: a message would wake it for a
     // turn to read "never mind" (the card is closed, the notification gone).
     deliver(row.mission_id, `[command request] ${commandReply(row.status, row.command)}`);
   }
+  if (decision !== 'deny') supersedeTwins(row, decision, deliver);
   return { ok: true, row };
 }
 
@@ -552,7 +623,7 @@ export function reportCommandRun(
     // Records the paste first (and wakes an agent still waiting in its call);
     // the message below replaces the one a late paste would send.
     if (!parseChoices(before.choices).includes('paste')) return { ok: false, error: 'not_offered' };
-    const pasted = resolveCommandRequest(id, 'paste', origin, { ...opts, deliver: () => {} });
+    const pasted = resolveCommandRequest(id, 'paste', origin, { ...opts, silent: true });
     if (!pasted.ok) return pasted;
   } else if (before.status !== 'paste') {
     return { ok: false, error: 'already_decided' };
@@ -566,5 +637,7 @@ export function reportCommandRun(
   if (row.origin_kind === 'agent' && agentStillListening(row.mission_id)) {
     deliver(row.mission_id, `[command request] ${ranReply(row.command, output)}`);
   }
+  // Cards raised between the paste and this report are stale too.
+  supersedeTwins(row, 'done', deliver);
   return { ok: true, row };
 }

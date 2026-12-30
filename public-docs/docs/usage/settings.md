@@ -428,11 +428,11 @@ If the agent cannot take your message yet, the voice says so, and the message go
 
 ### Lost connection, other pages and hanging up
 
-If the connection drops while you send a request, Timon checks the conversation without sending the request again. If you see **Delivery not confirmed**, check for a message to the agent or a reply before repeating yourself. A **voice** bubble alone only shows what Timon heard.
+If the connection drops while you send a request, Timon checks the conversation without sending the request again. If you see **Delivery not confirmed**, check for a message to the agent or a reply before repeating yourself. A **voice** bubble alone only shows what Timon heard. When Timon refuses a request and says why, you get that reason instead.
 
 If Timon confirms delivery but warns that the reply may not be read aloud, look for the written answer in the conversation. You do not need to ask again.
 
-The conversation goes on when you open another page of Timon or another mission. It stays with the agent you called, and the sun stays where it is. It works the same in the conversation and everywhere else:
+The conversation goes on when you open another page of Timon or another mission, a plugin's page included. It stays with the agent you called, and the sun stays where it is. If a page can only open by reloading Timon, for instance after an update, Timon asks first: **Stay in the call**, or **Reload** and hang up. In the desktop app, closing the window or quitting during a call asks too: **Stay**, or **Hang up and leave**. If the page also has unsaved changes, the warning about those shows instead. It works the same in the conversation and everywhere else:
 
 - **Move it**: grab it anywhere and drag it. It stays where you let go, and starts there next time.
 - **Put it in the cockpit**: drop it on an [empty space of the grid](#the-cockpits-grid). It fills that space whenever the cockpit is open, and goes back to its own place on the other pages. Drag it out to free the space.

@@ -41,6 +41,7 @@ const { setPoolUsageForTest } = await import('./backend-pool.js');
 const { backendResumeRoute, clearBackendCooldown, cooldownReason, redirectIfStillDry, redirectTaskSpawn } = await import('./backend-fallback.js');
 const { createBackendAccount, getBackendAccount } = await import('./backends/accounts.js');
 const { setBackendBinaryAvailabilityForTest } = await import('./backends/binary-check.js');
+const { baseBackendId } = await import('./backends/instance-id.js');
 const { hostSignInDir, recordHostSignIn, resetHostSignIns } = await import('./backends/host-sign-in.js');
 const {
   noteProviderSignedOut, providerSignedIn, providerSignedOut, refreshProviderSignIn, resetProviderSignInForTest, setProviderSignInForTest, setSignInEnv,
@@ -48,7 +49,9 @@ const {
 const { createSecret } = await import('./secrets/store.js');
 const { dispatch, requeueBackendBlockedTasks, resetBackendRequeues } = await import('./dispatcher.js');
 
-setBackendBinaryAvailabilityForTest(() => true);
+// Only the stand-ins count as installed. A provider of this machine (a `grok` in the person's
+// home, found without PATH) would otherwise rank ahead of `claude` in the automatic levels.
+setBackendBinaryAvailabilityForTest((backend) => ['claude', 'codex'].includes(baseBackendId(backend)));
 setPoolUsageForTest(async () => null);
 
 const host = getHost();

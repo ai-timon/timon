@@ -198,6 +198,59 @@ test('a plugin that sends the page elsewhere goes through the router during a ca
   assert.deepEqual(asked, ['/agents?a=1#b']);
 });
 
+test('while a call is on, a page opens in place, and a full load waits for the person', async (t) => {
+  const [navigation, NodeEvent] = [new EventTarget(), Event];
+  const page = await mount(t);
+  Object.assign(page.dom.window, { navigation });
+  const { NAVIGATE_EVENT } = await import('@/lib/navigate-proposals');
+  const { answerConfirmsForTests } = await import('@/components/confirm-dialog/confirm-dialog-context');
+  const routed: unknown[] = [];
+  const questions: string[] = [];
+  let yes = false;
+  window.addEventListener(NAVIGATE_EVENT, (event) => { routed.push((event as CustomEvent).detail); });
+  answerConfirmsForTests((request) => { questions.push(request.title); return yes; });
+  t.after(() => answerConfirmsForTests(null));
+
+  // What a plugin page draws: a bare `<a>`, no router behind it.
+  const link = document.body.appendChild(document.createElement('a'));
+  link.href = '/dashboard';
+  const click = () => {
+    const event = new page.dom.window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    link.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const load = async (path: string, more: Record<string, unknown> = {}) => {
+    // Node's `Event`: what the stand-in `EventTarget` accepts, unlike the window's.
+    const event = Object.assign(new NodeEvent('navigate', { cancelable: true }), {
+      navigationType: 'push', destination: { url: new URL(path, window.location.href).href, sameDocument: false },
+      hashChange: false, downloadRequest: null, formData: null, ...more,
+    });
+    await page.act(() => { navigation.dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+  assert.equal(await load('/ui-gallery'), false, 'without a call the browser is left alone');
+  await page.call();
+
+  await page.act(() => { assert.equal(click(), true); });
+  assert.deepEqual(routed, ['/dashboard']);
+
+  const restored: boolean[] = [];
+  window.addEventListener('pageshow', (event) => { restored.push((event as PageTransitionEvent).persisted); });
+  assert.equal(await load('/ui-gallery'), true);
+  assert.deepEqual(questions, ['Reload Timon and end the call?']);
+  assert.ok(page.lease.callHost.current(), 'no is no: the call goes on');
+  assert.deepEqual(restored, [true], 'Next forgets the load it was refused, and can ask for it again');
+  for (const [path, more] of [['/api/files/x', {}], ['https://example.com/', {}], ['/ui-gallery', { navigationType: 'reload' }], ['/ui-gallery', { downloadRequest: 'a.txt' }]] as const) {
+    assert.equal(await load(path, more), false, path);
+  }
+  assert.equal(questions.length, 1);
+
+  yes = true;
+  assert.equal(await load('/ui-gallery'), true);
+  assert.equal(page.lease.callHost.current(), null);
+  assert.equal(await load('/ui-gallery'), false, 'the load that was chosen goes through');
+});
+
 test('a bubble that crashes gives way to the product one, and one with nothing left keeps a sphere to hang up from; the call goes on', async (t) => {
   const page = await mount(t);
   t.mock.method(console, 'error', () => {});

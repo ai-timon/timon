@@ -132,55 +132,59 @@
     "modules": {
       "@timon/db": {
         "label": "Database",
-        "description": "SQLite-opslag en zijn koude archief. Al het andere injecteert hem, zodat het schema vóór de eerste leesactie actueel is."
+        "description": "Bewaart je gegevens op deze machine."
       },
       "@timon/settings": {
         "label": "Instellingen",
-        "description": "Instellingenpagina van het product en de tabel waaruit andere modules lezen."
+        "description": "De instellingenpagina van Timon."
       },
       "@timon/http": {
         "label": "HTTP & statistieken",
-        "description": "Gedeelde Express-app, authenticatie van de UI-proxy en het statistiekendashboard."
+        "description": "Levert de interface en toont de activiteitscijfers."
       },
       "@timon/users": {
         "label": "Account",
-        "description": "Je account, de sessies en het inlogscherm."
+        "description": "Je account, de sessies en het aanmeldscherm."
       },
       "@timon/plugins": {
         "label": "Marketplace",
-        "description": "Toont meegeleverde modules en pakketten van derden, en schrijft hun aan/uit-toestand."
+        "description": "Laat je plug-ins en modules zien en ze in- of uitschakelen."
       },
       "@timon/secrets-vault": {
         "label": "Geheimen",
-        "description": "Verzegelde geheimenkluis. Waarden verlaten de daemon nooit leesbaar."
+        "description": "Bewaart je wachtwoorden en sleutels versleuteld."
       },
       "@timon/ui-layout": {
         "label": "Indeling",
-        "description": "De omlijsting van de app: navigatie, bovenbalk, cockpitbalken, overlaylaag. Vervangbaar — ze bezet de slot root."
+        "description": "Richt de schermen in: menu, bovenbalk en kolommen."
       },
       "@timon/ui-theme": {
         "label": "Thema",
-        "description": "Kleurtokens van het product. Bezet de slot theme; uitgeschakeld blijft de omlijsting ongekleurd."
+        "description": "De kleuren van Timon."
       },
       "@timon/backends": {
         "label": "LLM-providers",
-        "description": "Catalogus van providers van taalmodellen en hun inloggegevens."
+        "description": "Koppelt de AI-providers waarop je agents draaien."
       },
       "@timon/agents": {
         "label": "Agents",
-        "description": "Lijst met agents, skills en MCP-servers. Pagina's: /agents, /skills, /mcp."
+        "description": "Je agents, hun skills en hun verbindingen."
       },
       "@timon/missions": {
         "label": "Missies",
-        "description": "Start, volgt en legt missies vast. Pagina's: /missions, /multichat, /messages."
+        "description": "Start, volgt en bewaart de gesprekken van je agents."
       },
       "@timon/web-app": {
         "label": "Webapp",
-        "description": "Start de Next.js-interface als kindproces van de daemon, in plaats van via Compose."
+        "description": "Draait de webinterface van Timon."
       },
       "@timon/marketplace": {
         "label": "Plugincatalogus",
-        "description": "Doorzoekt de online catalogus van plugins op timon-ai.com, ondertekend door Timon, en bewaart die voor offline gebruik. Uitgeschakeld maakt niets contact met de site en toont Marketplace alleen de geïnstalleerde plugins."
+        "description": "De online catalogus met plug-ins. Uitgeschakeld neemt Timon er nooit contact mee op."
+      },
+      "@timon/updates": {
+        "label": "Timon-updates",
+        "description": "Meldt wanneer er een nieuwe versie van Timon is, zonder iets over jou te versturen."
       }
     },
     "install": {
@@ -457,7 +461,48 @@
         "dictation": "Een dicteerengine leveren",
         "callSphere": "De bol van spraakgesprekken tekenen",
         "forge": "Wijzigingen op codeplatforms lezen of voorstellen",
-        "google": "Je Google-verbinding gebruiken"
+        "google": "Je Google-verbinding gebruiken",
+        "approvals": "De goedkeuringen zien die op zijn eigen taken wachten",
+        "kanbanPipelines": "Kanban-pipelines lezen of wijzigen, of er stappen aan toevoegen",
+        "voiceEngine": "Je stem horen en spreken tijdens gesprekken",
+        "speechEngine": "Antwoorden voorlezen",
+        "callBubble": "De gespreksbubbel tonen en recente beurten lezen"
+      },
+      "beta": "Bèta",
+      "checksTitle": "Op deze computer gecontroleerd",
+      "checks": {
+        "indexSigned": "De vermelding in de catalogus is door Timon ondertekend en actueel",
+        "archiveDigest": "De download is identiek aan die welke de catalogus heeft ondertekend",
+        "packageSignature": "De bestanden dragen de handtekening van de catalogus ({keyId})",
+        "publisherSignature": "De uitgever heeft ondertekend wat hij verstuurde",
+        "notRevoked": "Niet ingetrokken",
+        "compatible": "Werkt met deze Timon (Node {node})",
+        "reviewed": "Een persoon heeft de code nagekeken",
+        "automated": "Niet door een persoon nagekeken: alleen automatische controles"
+      },
+      "childAbsent": "Niet in de catalogus: de bundel wordt zonder geïnstalleerd.",
+      "childGrantsLater": "Met deze klik krijgt hij niets toegekend: wat hij nodig heeft, wordt op zijn eigen pagina gevraagd.",
+      "childRefused": {
+        "revoked": "Ingetrokken door de catalogus: niet geïnstalleerd.",
+        "other": "Niet aangeboden op deze computer: niet geïnstalleerd."
+      },
+      "childrenTitle": "Ook uit de catalogus geïnstalleerd",
+      "errors": {
+        "catalog-off": "De plug-incatalogus staat uit op deze Timon.",
+        "catalog-empty": "De plug-incatalogus is nog niet gelezen. Probeer het zo opnieuw.",
+        "not-in-catalog": "Deze plug-in staat niet in de catalogus.",
+        "version-not-found": "De catalogus biedt deze versie niet aan.",
+        "yanked": "De uitgever heeft deze versie teruggetrokken.",
+        "revoked": "De catalogus heeft deze plug-in ingetrokken: hij wordt niet geïnstalleerd.",
+        "incompatible": "Deze versie werkt niet met deze Timon.",
+        "download-failed": "De plug-in kon niet worden gedownload. Controleer de verbinding en probeer het opnieuw.",
+        "size-mismatch": "De download heeft niet de grootte die de catalogus aangaf: hij is weggegooid.",
+        "sha256-mismatch": "De download is niet die welke de catalogus heeft ondertekend: hij is weggegooid.",
+        "catalog-mismatch": "Het pakket is niet dat wat de catalogus heeft ondertekend: het is weggegooid."
+      },
+      "requires": {
+        "api": "Vereist een nieuwere Timon dan {version}.",
+        "node": "Vereist Node {range}; deze Timon draait plug-ins op Node {node}."
       }
     },
     "discover": {
@@ -624,6 +669,83 @@
       "projects": {
         "label": "Projecten",
         "description": "Je projecten in één oogopslag, hun activiteit en verbruik."
+      },
+      "provider-acp": {
+        "description": "Laat je agents draaien op opencode, Hermes of Google Antigravity, met hun eigen aanmelding en providers."
+      },
+      "provider-claude": {
+        "description": "Laat je agents draaien op je Claude-abonnement, via de Claude-opdrachtregel."
+      },
+      "provider-codex": {
+        "description": "Laat je agents draaien op je ChatGPT-abonnement of een API-sleutel, via de Codex-opdrachtregel."
+      },
+      "provider-copilot": {
+        "description": "Laat je agents draaien op je GitHub Copilot-abonnement, persoonlijk of zakelijk."
+      },
+      "provider-grok": {
+        "description": "Laat je agents draaien op Grok Build, met je SuperGrok- of X Premium+-abonnement."
+      },
+      "provider-kimi-code": {
+        "description": "Laat je agents draaien op Kimi Code, met je Kimi-account."
+      },
+      "provider-kimi": {
+        "description": "Laat je agents draaien op de Kimi-modellen van Moonshot, via de Claude-opdrachtregel."
+      },
+      "provider-llmtr": {
+        "description": "Laat je agents met je eigen API-sleutel draaien op LLMTR."
+      },
+      "provider-ollama-cloud": {
+        "description": "Laat je agents met je eigen Ollama-API-sleutel draaien op Ollama Cloud."
+      },
+      "provider-ollama-local": {
+        "description": "Laat je agents met Ollama op lokale modellen draaien. Geen cloudaccount nodig."
+      },
+      "provider-pi": {
+        "description": "Laat je agents draaien op Pi (pi.dev), met zijn eigen aanmelding en de kaart Toestaan of Weigeren."
+      },
+      "provider-qwen": {
+        "description": "Laat je agents draaien op Qwen Code, met zijn eigen aanmelding en abonnement."
+      },
+      "provider-zai": {
+        "description": "Laat je agents draaien op de GLM-modellen van Z.ai, via de Claude-opdrachtregel."
+      },
+      "github-issues": {
+        "label": "GitHub-issues",
+        "description": "Toont de GitHub-issues van een project met een bepaald label en maakt van de gekozen issue een TO DO-idee. Er wordt niets op GitHub geschreven."
+      },
+      "hermes-gateway": {
+        "description": "Je Hermes-agents op je eigen Hermes-gateway antwoorden in Timon zoals elke andere agent."
+      },
+      "jobs": {
+        "label": "Klussen",
+        "description": "Volg een verzoek over projecten heen, zie wat klaar is en vind de beslissingen die op je wachten."
+      },
+      "local-dictation": {
+        "label": "Lokaal dicteren",
+        "description": "Spraak naar tekst op deze computer: wat je zegt wordt nergens naartoe gestuurd."
+      },
+      "theme-timon": {
+        "description": "De kleuren van Timon, donker en licht."
+      },
+      "quota-monitor": {
+        "label": "AI-quotamonitor",
+        "description": "Volgt hoeveel je van je AI-accounts hebt gebruikt, met geschiedenis en waarschuwingsdrempels."
+      },
+      "agent-import": {
+        "label": "Agents importeren",
+        "description": "Haal je agents uit Hermes, Grok Bot, een andere tool of een andere Timon: eerst een voorbeeld, dan importeren."
+      },
+      "computer-use": {
+        "label": "Computerbediening",
+        "description": "Laat een bevoegde agent de muis en het toetsenbord van deze machine bedienen via de desktop-app. Uit voor elke agent tot iemand het aanzet."
+      },
+      "google-connector": {
+        "label": "Google voor agents",
+        "description": "Koppel een Google-account zodat je agents Gmail, Agenda en Drive via de servers van Google gebruiken, met de toegang die je per dienst kiest."
+      },
+      "chrome-extension": {
+        "label": "Chrome-extensie",
+        "description": "Praat vanuit Chrome met je agents en leen ze je tabbladen."
       }
     }
   },

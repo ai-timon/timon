@@ -13,7 +13,7 @@ import type { TerminalOpenRequest } from '@/lib/terminal-web';
 const request = (over: Partial<CommandRequestView> = {}): CommandRequestView => ({
   id: 'r1', missionId: 'm1', agent: 'timon.coder', command: 'sudo systemctl restart nginx', note: null,
   sessionId: null, project: 'timon', missionTitle: 'Fix nginx', taskId: null,
-  choices: ['allow', 'paste', 'deny'], agentForbidden: null, status: 'pending', createdAt: 1, resolvedAt: null, ...over,
+  choices: ['allow', 'paste', 'deny'], agentForbidden: null, status: 'pending', supersededBy: null, createdAt: 1, resolvedAt: null, ...over,
 });
 
 type Call = { method: string; url: string; body?: unknown };
@@ -26,8 +26,9 @@ async function mount(ctx: TestContext, listed: CommandRequestView[] = []) {
     if (!saved.has(key)) saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
   };
-  for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'Event', 'CustomEvent', 'MouseEvent']) {
-    install(key, key === 'window' ? dom.window : Reflect.get(dom.window, key));
+  for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'Event', 'CustomEvent', 'MouseEvent', 'self']) {
+    // `self`: what next/link reads once a card holds a link.
+    install(key, key === 'window' || key === 'self' ? dom.window : Reflect.get(dom.window, key));
   }
   const calls: Call[] = [];
   install('fetch', async (url: string, init?: RequestInit) => {
@@ -157,6 +158,23 @@ test('reloaded, a decided card shows its outcome and asks nothing of the daemon'
   assert.deepEqual(w.buttons(), []);
   assert.match(document.body.textContent ?? '', /Pasted into a terminal/);
   assert.equal(w.calls.length, 0, 'no reconciliation for a decided card');
+});
+
+test('a superseded card has no button left and leads to the conversation that ran the command', async (t) => {
+  const w = await mount(t);
+  await w.render(request({ status: 'deny', resolvedAt: 2, supersededBy: { missionId: 'm2', missionTitle: 'Release' } }));
+  assert.deepEqual(w.buttons(), []);
+  assert.equal(w.ran(), null);
+  const text = () => document.body.textContent ?? '';
+  assert.match(text(), /Already run from another conversation/);
+  assert.doesNotMatch(text(), /Dismissed/);
+  const link = document.querySelector('[data-superseded] a');
+  assert.equal(link?.getAttribute('href'), '/chat?mission=m2');
+  assert.equal(link?.getAttribute('title'), 'Release');
+
+  await w.render(request({ id: 'r-same', status: 'deny', resolvedAt: 2, supersededBy: { missionId: 'm1', missionTitle: 'Fix nginx' } }));
+  assert.match(text(), /Already run from another card/);
+  assert.ok(!document.querySelector('[data-superseded] a'), 'the reader is already there');
 });
 
 test('"I ran it" on a pending card reports the pasted output and settles the card as done', async (t) => {

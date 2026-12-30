@@ -40,6 +40,9 @@ const FAMILIES: Readonly<Record<string, string>> = {
   onboarding: 'onboarding', dictation: 'dictation', forge: 'forge', google: 'google',
 };
 
+/** Every sentence this client knows, by the last part of its key: each has its picto. */
+export const PERMISSION_LINE_NAMES: readonly string[] = [...new Set([...Object.values(OWN_LINE), ...Object.values(FAMILIES)])];
+
 export type PermissionLine = {
   /** i18n key of the sentence; `null` for a permission this client does not know (shown by its id). */
   key: string | null;

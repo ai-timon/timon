@@ -221,6 +221,9 @@ export function createLinuxHost(config: TimonConfig, pins?: BinaryPins): Host {
         // Weight, not quota: a lone mission can use the whole quota of the
         // slice; it is under contention that the weight arbitrates.
         '--property=CPUWeight=20',
+        // A CLI or a tool server that ignores SIGTERM is killed after this, not
+        // after systemd's 90 s: nothing waits for it, the daemon exiting included.
+        '--property=TimeoutStopSec=10s',
         // Filesystem masking, and NOTHING on a scope: systemd answers "Unknown
         // assignment" to every Exec* directive there, which would not degrade
         // the guard but kill it — `probeWrapper()` would mark the whole wrapper

@@ -515,6 +515,21 @@ function lastRateLimits(missionId: string, cut: number): EventRow[] {
   return kept.reverse();
 }
 
+/**
+ * The last list the CLI gave of the commands it holds in the background, when it
+ * names one: a job started before the page still runs after a reload, and the
+ * chat shows it above the composer (`app/src/lib/running-commands.ts`).
+ */
+function backgroundCommands(missionId: string, cut: number): EventRow[] {
+  const [row] = scan<EventRow>(
+    missionId,
+    `id < ? AND type = 'system' AND payload LIKE ${likeContains('"subtype":"background_tasks_changed"')}`,
+    [cut], 'DESC', { limit: 1 },
+  );
+  const tasks = row ? parse(row.payload)?.tasks : null;
+  return row && Array.isArray(tasks) && tasks.length ? [row] : [];
+}
+
 /** The state a full replay would hold just before event `cut`. */
 export function readHistoryPrelude(
   missionId: string,
@@ -551,7 +566,8 @@ export function readHistoryPrelude(
   }
   const fold = preludeFold(missionId, cut);
   const [human] = fold.humanRowId === null ? [] : scan<EventRow>(missionId, 'id = ?', [fold.humanRowId], 'ASC');
-  const events = [...lastRateLimits(missionId, cut), ...pendingCards(missionId, cut)].sort((a, b) => a.id - b.id);
+  const events = [...lastRateLimits(missionId, cut), ...pendingCards(missionId, cut), ...backgroundCommands(missionId, cut)]
+    .sort((a, b) => a.id - b.id);
   return {
     session_id: sessionId,
     backend,

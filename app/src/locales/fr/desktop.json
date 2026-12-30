@@ -137,7 +137,10 @@
       "message": "Des modifications ne sont pas enregistrées.",
       "detail": "Un document ouvert a des modifications non enregistrées. Si vous continuez, elles seront perdues.",
       "leave": "Quitter sans enregistrer",
-      "stay": "Rester"
+      "stay": "Rester",
+      "callMessage": "Un appel est en cours.",
+      "callDetail": "Si vous continuez, l'appel sera raccroché.",
+      "hangUp": "Raccrocher et quitter"
     },
     "pageHealth": {
       "hangMessage": "Cette fenêtre ne répond plus.",

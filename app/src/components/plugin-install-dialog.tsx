@@ -11,6 +11,7 @@ import { InstallAction, InstallConsents, InstallMeta, useInstallConsents, type I
 import { PluginInstallTeam } from '@/components/plugin-install-team';
 import { PluginKindBadge } from '@/components/plugin-kind-badge';
 import { previewModel } from '@/components/plugin-page/preview-model';
+import { FitsInto } from '@/components/plugin-page/where-it-appears';
 import { PluginSettingsFold } from '@/components/plugin-settings-fold';
 import { PluginTile } from '@/components/plugins-area/pieces';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { t } from '@/lib/i18n';
+import { catalogMediaProxyUrl } from '@/lib/marketplace';
 import type { PluginPreview } from '@/lib/plugin-install';
 
 type SheetProps = {
@@ -45,7 +47,10 @@ export function PluginInstallDialog({ preview, ...rest }: Omit<SheetProps, 'prev
 function InstallSheet({ preview, open, busy, notice, onOpenChange, onCloseAutoFocus, onInstall }: SheetProps): ReactElement {
   const consents = useInstallConsents({ preview, busy, active: open, onInstall, onLeave: () => onOpenChange(false) });
   const model = previewModel(preview);
-  const inserts = [...preview.slots, ...(preview.route ? [preview.route] : [])];
+  // The catalog's picture, which the page under the sheet draws its tile with. The tile
+  // keeps the package's own when the catalog has none.
+  const listed = preview.catalog?.id ?? (preview.standing ? preview.id : null);
+  const imageUrl = listed ? catalogMediaProxyUrl(`/api/marketplace/plugins/${encodeURIComponent(listed)}/icon`) : null;
   const declares = Object.entries(preview.declares).map(([name, mode]) => `${name} (${mode})`);
 
   return (
@@ -55,7 +60,7 @@ function InstallSheet({ preview, open, busy, notice, onOpenChange, onCloseAutoFo
           <div className="flex flex-col gap-4 p-6">
             <DialogHeader className="space-y-3 text-left">
               <div className="flex items-center gap-3.5 pr-6">
-                <PluginTile value={{ id: model.id, name: model.name, category: model.category, brand: model.brand, iconUrl: model.iconUrl, imageUrl: null, size: 'md' }} />
+                <PluginTile value={{ id: model.id, name: model.name, category: model.category, brand: model.brand, iconUrl: model.iconUrl, imageUrl, size: 'md' }} />
                 <div className="min-w-0">
                   <DialogTitle className="text-[18px] leading-tight">{model.name}</DialogTitle>
                   <p className="m-0 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground"><InstallMeta consents={consents} /></p>
@@ -75,7 +80,12 @@ function InstallSheet({ preview, open, busy, notice, onOpenChange, onCloseAutoFo
 
             <dl className="m-0 space-y-2 text-[12px]">
               <Row label={t('pluginsPage.install.facts.package')} values={[preview.pkg]} />
-              {inserts.length > 0 && <Row label={t('pluginsPage.inserts')} values={inserts} />}
+              {(preview.slots.length > 0 || preview.route) && (
+                <div className="flex flex-wrap items-baseline gap-1.5">
+                  <dt className="m-0 w-24 shrink-0 text-muted-foreground">{t('pluginsPage.inserts')}</dt>
+                  <dd className="m-0 min-w-0 flex-1 [&>span]:justify-start"><FitsInto kinds={preview.kind} slots={preview.slots} route={preview.route} /></dd>
+                </div>
+              )}
               {declares.length > 0 && <Row label={t('pluginsPage.declares')} values={declares} />}
               {preview.contains.length > 0 && <Row label={t('pluginsPage.contains')} values={preview.contains} />}
               {preview.modifies.length > 0 && <Row label={t('pluginsPage.modifies')} values={preview.modifies} />}

@@ -8,6 +8,7 @@ import { CallOpenError } from './errors';
 import { openCallMicrophone, type CallMicrophone } from './microphone';
 import { openCallOutput, type CallOutput } from './output';
 import { beginCallQuiet } from './quiet';
+import { holdPageForCall } from './unload-guard';
 
 /**
  * The one call this window may hold, outside React and outside any page. The
@@ -265,12 +266,10 @@ function hold(parts: {
     levels: () => ({ person: microphone.level(), voice: output.level() }),
   });
   const leave = () => end('released');
-  const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
   window.addEventListener('pagehide', leave);
-  window.addEventListener('beforeunload', warn);
   cleanups.push(
     () => window.removeEventListener('pagehide', leave),
-    () => window.removeEventListener('beforeunload', warn),
+    holdPageForCall(window),
     onAccountSwitch(() => end('signed-out')),
   );
   return { lease, end, hear: output.hear, ears: { person: microphone.ear, voice: output.ear } };

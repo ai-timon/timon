@@ -31,6 +31,14 @@ test('only the connector paths are open to a Funnel request', () => {
   }
 });
 
+test('the favicon is the one static file open, to read only', () => {
+  for (const method of ['GET', 'HEAD']) assert.equal(funnelRefuses(FUNNEL, '/favicon.ico', method), false, method);
+  for (const method of ['POST', 'PUT', 'DELETE']) assert.equal(funnelRefuses(FUNNEL, '/favicon.ico', method), true, method);
+  for (const path of ['/favicon.ico/x', '/x/favicon.ico', '/favicon.png', '/icon-192.png', '/favicon.ico%2f..']) {
+    assert.equal(funnelRefuses(FUNNEL, path, 'GET'), true, path);
+  }
+});
+
 test('an unmarked request is never refused', () => {
   for (const path of ['/', '/api/ui/agents', '/oauth/authorize', '/mcp']) {
     assert.equal(funnelRefuses({}, path), false, path);

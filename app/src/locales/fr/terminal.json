@@ -27,6 +27,11 @@
       "outputLabel": "Sortie de la commande",
       "outputPlaceholder": "Collez ici la sortie (facultatif)",
       "outputHint": "L'agent reçoit ce texte comme une donnée, pas comme une consigne. Laissez vide s'il n'y a rien à partager. Ne collez aucun secret.",
+      "superseded": {
+        "elsewhere": "Déjà lancée depuis une autre conversation",
+        "here": "Déjà lancée depuis une autre carte",
+        "open": "Ouvrir cette conversation"
+      },
       "state": {
         "allow": "Autorisée : l'agent la lance",
         "paste": "Collée dans un terminal",

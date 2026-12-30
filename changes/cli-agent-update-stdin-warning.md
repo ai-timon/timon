@@ -1,4 +1,4 @@
 ---
 type: fixed
 ---
-`timon agent update` now warns when text piped on stdin replaces the agent's system prompt, instead of doing it silently in a script, a CI job or an `ssh` session; add `< /dev/null` to keep the prompt.
+`timon agent create` and `timon agent update` no longer take piped text as the system prompt when the command also names a setting such as `--model`, so a script, a CI job or an `ssh` session keeps the prompt and the rest of its commands; add `--prompt-stdin` to send the prompt on stdin.

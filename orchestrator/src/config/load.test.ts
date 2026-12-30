@@ -109,6 +109,16 @@ test('non-loopback listening without auth → refused', () => {
   assert.equal(ok.daemon.listen.host, '0.0.0.0');
 });
 
+test('a listen block naming the host alone keeps its own default port', () => {
+  const app = loadConfig(writeConfig({ app: { listen: { host: '0.0.0.0' } } }));
+  assert.deepEqual(app.app.listen, { host: '0.0.0.0', port: 3100 });
+  assert.equal(app.daemon.listen.port, 3000);
+
+  const daemon = loadConfig(writeConfig({ daemon: { listen: { host: '0.0.0.0' }, auth: 'required' } }));
+  assert.equal(daemon.daemon.listen.port, 3000);
+  assert.equal(daemon.app.listen.port, 3100);
+});
+
 test('migrateConfig: v(n) → v(n+1), chained up to the current version', () => {
   const migrated = migrateConfig({ profile: 'macos' }, 0);
   assert.equal(migrated.version, 1);
