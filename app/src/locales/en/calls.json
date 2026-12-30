@@ -40,6 +40,12 @@
       "title": "End the current call?",
       "body": "Only one call can run at a time. Starting this one hangs up the other.",
       "confirm": "Hang up and start"
+    },
+    "reload": {
+      "title": "Reload Timon and end the call?",
+      "body": "This page can only open with a full reload, for instance after Timon has been updated. Reloading hangs up.",
+      "confirm": "Reload",
+      "cancel": "Stay in the call"
     }
   }
 }

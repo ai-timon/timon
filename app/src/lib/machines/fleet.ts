@@ -157,7 +157,8 @@ function windowMachineBridge(): WindowMachineBridge | null {
  */
 export function enterActiveMachine(route = '/'): void {
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) window.location.reload();
+    // A call that refused this load says so with a `pageshow` of its own: not a restore.
+    if (event.persisted && event.isTrusted !== false) window.location.reload();
   }, { once: true });
   window.location.assign(route);
 }

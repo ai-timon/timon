@@ -251,6 +251,7 @@ test('upload: a signed archive is previewed, then installed only on confirmation
   assert.deepEqual(preview.json.permissions, ['usage:read']);
   assert.deepEqual(preview.json.signature, { state: 'signed', keyId: 'test-install', signer: 'timon' });
   assert.equal(preview.json.installable, true);
+  assert.equal(typeof preview.json.runsInDaemon, 'boolean', 'the CLI warns about the daemon from it');
   assert.match(String(preview.json.icon), /^data:image\/svg\+xml,/);
   assert.equal(npmCalls.length, before, 'nothing is installed by a preview');
   for (const secret of [PC, PLUGINS, STAGING, TIMON_HOME]) {

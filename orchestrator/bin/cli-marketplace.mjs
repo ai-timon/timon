@@ -276,6 +276,9 @@ export function outdatedText(listing) {
 const RUNS_IN_DAEMON = 'This plugin runs IN the daemon process, with your account\'s rights:\n'
   + 'it can reach anything you can, permissions notwithstanding.\n';
 
+/** Silent only when the daemon says so of every package; an older one says nothing, and is warned about. */
+const daemonWarning = (previews) => (previews.some((preview) => preview?.runsInDaemon !== false) ? RUNS_IN_DAEMON : '');
+
 async function discard(io, tokens) {
   for (const token of tokens) {
     await request(io, 'DELETE', `/api/plugins/-/install/staged/${encodeURIComponent(token)}`).catch(() => undefined);
@@ -349,7 +352,8 @@ async function install(args, io) {
     throw new Stop(`not installed: no person reviewed ${spec} and it asks for ${risk.sensitive.join(', ')}. `
       + 'Read them, then add --accept-unreviewed to install it with --yes.\n', 1);
   }
-  let ok = yes || await io.confirm(`${RUNS_IN_DAEMON}Install and activate? [y/N] `);
+  const warning = daemonWarning([staged.preview, ...children.map((child) => child.preview)]);
+  let ok = yes || await io.confirm(`${warning}Install and activate? [y/N] `);
   if (ok && risk.sensitive.length && !acceptUnreviewed) {
     ok = await io.confirm(`No person reviewed this plugin, and it asks for ${risk.sensitive.join(', ')}.\nAccept these permissions anyway? [y/N] `);
   }
@@ -395,7 +399,7 @@ async function updateOne(io, id, yes) {
   }
   let ok;
   if (diff?.requiresConsent) {
-    ok = await io.confirm(`  This version asks for more than you consented to.\n${RUNS_IN_DAEMON}Update ${id} to ${to}? [y/N] `);
+    ok = await io.confirm(`  This version asks for more than you consented to.\n${daemonWarning([preview])}Update ${id} to ${to}? [y/N] `);
   } else {
     ok = yes || await io.confirm(`Update ${id} to ${to}? [y/N] `);
   }

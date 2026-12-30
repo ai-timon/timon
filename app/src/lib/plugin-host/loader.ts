@@ -214,7 +214,7 @@ async function readChromePrefs(response: Response | null): Promise<ChromePrefs> 
 }
 
 /** A full load, except during a call: it would hang up, so the app's router goes there. */
-function goTo(href: string): void {
+export function goTo(href: string): void {
   const to = callIsLive() ? new URL(href, window.location.href) : null;
   if (to && to.origin === window.location.origin) requestNavigation(`${to.pathname}${to.search}${to.hash}`);
   else window.location.assign(href);

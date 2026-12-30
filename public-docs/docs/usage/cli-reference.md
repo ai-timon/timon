@@ -670,6 +670,7 @@ Remote daemon:
   timon daemon list                       profiles (url only, never the token)
 
 Daemon address: --daemon > TIMON_API > timon.config.json daemon.listen
+                > installed service's port (package only)
                 > desktop-bootstrap.json daemonPort > http://localhost:3000
                 Files are read under TIMON_HOME (default ~/.timon).
 Authentication: named profile token, otherwise TIMON_API_TOKEN or daemon-token.
