@@ -163,6 +163,20 @@ test('submit: refused without a gesture, refused after a stolen focus, sent from
   await m.unmount();
 });
 
+test('submit: a document moved in the page and loaded again has lost the entry it had', async () => {
+  const m = await mount();
+  await m.enterLegitimately();
+  m.setGesture(true);
+  const place = document.getElementById('root')!;
+  place.parentElement!.append(place);
+  Object.defineProperty(m.iframe().contentWindow!, 'postMessage', { configurable: true, value: (message: Record<string, unknown>) => m.out.push(message) });
+  // The page takes the focus as it loads, under the gesture of the drag.
+  await m.act(() => m.iframe().focus());
+  assert.equal((await m.fromDocument(...submit({ plan: 'a' })))!.result!.isError, true);
+  assert.equal(m.posts.length, 0);
+  await m.unmount();
+});
+
 test('submit: a neutralized card sends nothing, even under a gesture', async () => {
   const m = await mount();
   m.setGesture(true);

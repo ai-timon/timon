@@ -82,7 +82,7 @@ export type McpAppHost = {
   sendData(data: Record<string, unknown>): void;
   /** `ui/resource-teardown`: resolves on the document's answer, or after 2 s, or at once without a handshake. */
   teardown(): Promise<void>;
-  /** The document left its page (second `load`) or the card unmounts: nothing more is sent. */
+  /** The document left its page (second `load` in the same window) or the card unmounts: nothing more is sent. */
   close(): void;
   readonly initialized: boolean;
 };
