@@ -33,7 +33,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { AppWindow, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Plus, X } from 'lucide-react';
+import { AppWindow, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Move, Plus, X } from 'lucide-react';
 import { Picto } from '@/components/picto';
 import { ChatTabIcon } from '@/plugins-client/missions/chat-tab-icon';
 import { createPortal } from 'react-dom';
@@ -162,18 +162,12 @@ import {
   tabForKey,
   type MoveTarget,
 } from '@/lib/island-keyboard';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuPointerTrigger,
-  DropdownMenuTrigger,
-  POINTER_MENU_PLACE,
-} from '@/components/ui/dropdown-menu';
 import { GlassClear, IslandGlassScopeProvider, useGlassScope } from '@/components/glass-scope';
 import { type GlassScope } from '@/lib/glass-scope';
 import { TileProblemMark } from '@/components/tile-header/tile-about';
 import { TILE_HEADER_PX, TileHandle, TileHeader, TileTitle } from '@/components/tile-header/tile-header';
-import { TILE_BUTTON, TileMenuItems, useTileMenu } from '@/components/tile-header/tile-menu';
+import { TILE_BUTTON, TileMenuItems, TilePointerMenu, useTileMenu } from '@/components/tile-header/tile-menu';
+import { TileTab, TileTabStrip } from '@/components/tile-header/tile-tabs';
 import { useIslandAbout } from '@/components/widget-host/widget-about';
 import { useOptionalWidgetHost } from '@/components/widget-host/widget-host';
 import { shownLook, useTabLooks } from './tab-look';
@@ -1903,7 +1897,7 @@ function tabBarKeyDown(
   tabs: readonly IslandTab[],
   onKeyActivate: (tabId: TabId) => void,
   onKeyClose: (tabId: TabId) => void,
-  onMenu?: (tabId: TabId) => void,
+  onMenu?: (tabId: TabId, anchor: HTMLElement) => void,
   onMoveKey?: (tabId: TabId, what: 'tab' | 'island') => void,
 ): void {
   const current = (e.target as HTMLElement).closest<HTMLElement>('[data-island-tab-handle]')?.dataset.islandTabHandle;
@@ -1917,7 +1911,7 @@ function tabBarKeyDown(
   }
   if (onMenu && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
     e.preventDefault();
-    onMenu(current);
+    onMenu(current, e.target as HTMLElement);
     return;
   }
   const move = onMoveKey ? moveKeyOf(e) : null;
@@ -2057,7 +2051,7 @@ function ColumnStripPlace({ leaf, popup, style, onFocusIsland }: {
 }
 
 /** The mark of a widget that has a problem to tell (`useWidgetAbout`), on its tab or its title. */
-function TabProblem({ tab, onOpen, className }: { tab: IslandTab; onOpen?: () => void; className?: string }): ReactElement {
+function TabProblem({ tab, onOpen, className }: { tab: IslandTab; onOpen?: React.MouseEventHandler<HTMLButtonElement>; className?: string }): ReactElement {
   return <TileProblemMark about={useIslandAbout(aboutKeyOf(tab))} onOpen={onOpen} className={className} />;
 }
 
@@ -2200,7 +2194,11 @@ function IslandHeader({
   const revealed = useIslandRevealed(reveal, leaf.id);
   useColumnBarHost(column, menuOpen);
   const menuTab =leaf.tabs.find((tab) => tab.id === menuTabId) ?? active;
-  const openMenuFor = onMove ? (tabId: TabId) => { setMenuTabId(tabId); menu.openFromButton(); } : undefined;
+  const openMenuFor = onMove ? (tabId: TabId, anchor: HTMLElement) => {
+    setMenuTabId(tabId);
+    if (single) menu.openFromButton();
+    else menu.openFromAnchor(anchor);
+  } : undefined;
   const canMoveTab = !single || canMoveIsland;
   const onMoveKey = onMove ? (tabId: TabId, what: 'tab' | 'island') => {
     if (what === 'island' ? canMoveIsland : canMoveTab) onMove(what === 'island' ? { kind: 'island', islandId: leaf.id } : { kind: 'tab', tabId });
@@ -2224,6 +2222,7 @@ function IslandHeader({
     menu.openAt({ x: e.clientX, y: e.clientY });
   } : undefined;
   const menuIsRoute = menuTab.content.type === HOST_ROUTE;
+  const menuDetach = !menuIsRoute ? types.get(menuTab.content.type)?.options.detach : undefined;
   const menuLook = shownLook(looks.own(menuTab), floating === true);
   // A widget lent by a zone goes back to it when closed: taking it out for good is another entry.
   const menuCard = lentCardOf(menuTab);
@@ -2232,12 +2231,22 @@ function IslandHeader({
     <TileMenuItems
       title={titleOf(menuTab)}
       about={menuAbout}
-      extra={menuAbout?.actions}
+      extra={[
+        ...menuAbout?.actions ?? [],
+        ...(!single && menuDetach ? [{
+          key: 'detach', label: t('islands.detach'), icon: <ExternalLink className="size-4" aria-hidden />,
+          onSelect: () => onClose(menuTab.id, () => menuDetach(menuTab.content.params)),
+        }] : []),
+        ...(!single && canMoveIsland ? [{
+          key: 'move-island', label: t('islands.move.island'), icon: <Move className="size-4" aria-hidden />,
+          onSelect: () => onMove({ kind: 'island', islandId: leaf.id }),
+        }] : []),
+      ]}
       onPopup={onPopup && !floating && !menuIsRoute ? () => onPopup(menuTab.id) : undefined}
       onDock={floating ? onDock : undefined}
       onPin={floating ? onPin : undefined}
       pinned={pinned}
-      onMinimize={floating ? onMinimize : undefined}
+      onMinimize={floating || !single ? onMinimize : undefined}
       glass={glassOn && onGlassScope ? { value: leaf.glassScope ?? null, onChange: onGlassScope } : undefined}
       header={onHideHeader ? { hidden: headerHidden === true, onChange: onHideHeader } : undefined}
       appearance={onLook ? {
@@ -2247,6 +2256,7 @@ function IslandHeader({
         onChange: (patch) => { if (!looks.writeCard(menuTab, patch)) onLook(menuTab.id, patch); },
       } : undefined}
       onClose={menuIsRoute ? undefined : () => onClose(menuTab.id)}
+      closeGroup={!single && onCloseIsland ? { label: t(floating ? 'islands.popup.close' : 'islands.closeIsland'), onSelect: onCloseIsland } : undefined}
       onDelete={menuCard !== null && host?.placement(menuCard) ? () => onClose(menuTab.id, () => host.onRemove(menuCard)) : undefined}
     />
   ) : undefined;
@@ -2274,11 +2284,12 @@ function IslandHeader({
       menu={menu}
       menuLabel={t('widgets.settingsFor', { title: titleOf(menuTab) })}
       menuItems={menuItems}
+      menuButton={single}
       onContextMenu={onHeaderContextMenu}
       dockHint={dockHint}
       // The island's handle: the whole island, all its tabs, moved like a window (§12).
-      handle={onMoveWindow && <TileHandle revealed={revealed} title={dragHint} onPointerDown={(e) => onMoveWindow(e, leaf.id)} />}
-      buttons={detach && (
+      handle={single && onMoveWindow && <TileHandle revealed={revealed} title={dragHint} onPointerDown={(e) => onMoveWindow(e, leaf.id)} />}
+      buttons={single && detach && (
         <button
           type="button"
           aria-label={t('islands.detach')}
@@ -2289,8 +2300,8 @@ function IslandHeader({
           <ExternalLink className="size-3.5" />
         </button>
       )}
-      onMinimize={onMinimize}
-      onClose={onCloseIsland}
+      onMinimize={single ? onMinimize : undefined}
+      onClose={single ? onCloseIsland : undefined}
       closeLabel={closeLabel}
     >
       {single ? (
@@ -2303,7 +2314,7 @@ function IslandHeader({
           aria-keyshortcuts={onMove ? 'M Shift+M' : undefined}
           title={moveHint}
           onKeyDown={openMenuFor ? (e) => {
-            if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); openMenuFor(active.id); return; }
+            if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); openMenuFor(active.id, e.currentTarget); return; }
             const move = moveKeyOf(e);
             if (move && onMoveKey) { e.preventDefault(); onMoveKey(active.id, move); }
           } : undefined}
@@ -2317,56 +2328,36 @@ function IslandHeader({
           {newTabButton}
         </div>
       ) : (
-        <div
-          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
-          // Too many tabs for the width: the bar scrolls, wheel included (§8).
-          onWheel={(e) => { if (e.deltaY !== 0) e.currentTarget.scrollLeft += e.deltaY; }}
-        >
-        <div
-          role="tablist"
+        <TileTabStrip
+          active={leaf.active}
           aria-label={t('islands.tabs')}
-          className="flex shrink-0 items-center gap-1"
           onKeyDown={(e) => tabBarKeyDown(e, leaf.tabs, onKeyActivate, onKeyClose, openMenuFor, onMoveKey)}
         >
           {leaf.tabs.map((tab) => {
-            const selected = tab.id === leaf.active;
-            const closable = tab.content.type !== HOST_ROUTE;
+            const title = titleOf(tab);
             return (
-              <div
+              <TileTab
                 key={tab.id}
                 data-island-tab-handle={tab.id}
+                selected={tab.id === leaf.active}
+                label={title}
+                close={tab.content.type !== HOST_ROUTE ? { onClick: () => onClose(tab.id) } : undefined}
                 draggable={!!onDragTab}
                 onDragStart={onDragTab ? (e) => onDragTab(e, tab) : undefined}
-                className={cn(
-                  'group flex shrink-0 items-center gap-1 rounded-md pl-2 pr-1 text-xs transition-colors',
-                  // Surface contrast, never an underline (rule 16).
-                  selected ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                )}
+                button={{
+                  'aria-keyshortcuts': onMove ? 'M Shift+M' : undefined,
+                  title: moveHint,
+                  onClick: () => onActivate(tab.id),
+                }}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  // Roving focus: Tab enters the bar on the shown tab, the arrows walk it.
-                  tabIndex={selected ? 0 : -1}
-                  aria-keyshortcuts={onMove ? 'M Shift+M' : undefined}
-                  title={moveHint}
-                  onClick={() => onActivate(tab.id)}
-                  onAuxClick={(e) => { if (e.button === 1 && closable) { e.preventDefault(); onClose(tab.id); } }}
-                  className="flex max-w-48 items-center gap-1.5 rounded-sm py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <TabGlyph tab={tab} types={types} routeAgent={routeAgent} />
-                  <span className="truncate">{titleOf(tab)}</span>
-                  <TabProblem tab={tab} />
-                </button>
-                {/* Delete closes from the keyboard: the button stays out of the Tab order. */}
-                {closable && <CloseTabButton title={titleOf(tab)} onClick={() => onClose(tab.id)} tabIndex={-1} />}
-              </div>
+                <TabGlyph tab={tab} types={types} routeAgent={routeAgent} />
+                <span data-tab-title="">{title}</span>
+                <TabProblem tab={tab} />
+              </TileTab>
             );
           })}
-        </div>
-        {newTabButton}
-        </div>
+          {newTabButton}
+        </TileTabStrip>
       )}
     </TileHeader>
   );
@@ -2545,7 +2536,7 @@ function CloseTabButton({ title, onClick, tabIndex }: { title: string; onClick: 
  * The narrow (or too small) rendering's header: every tab of every island in
  * one row. It keeps the gestures of an island's header that still mean
  * something when only one content shows (§12, "Un seul en-tête") — close,
- * Detach, the tab menu (right click, Menu key, the arrow of the shown tab) and
+ * Detach, the tab menu (right click, Menu key, the arrow in the phone list) and
  * dragging a tab to reorder it, with its keyboard twin in the menu. A tab only
  * moves within its own island: the shape of the tree is the desktop's and is
  * never rewritten from here (§10). There is no drop layer: no island is
@@ -2592,9 +2583,11 @@ function StackPicker({
   onGlassScope: (leafId: string, scope: GlassScope | null) => void;
 }): ReactElement {
   const [menuTabId, setMenuTabId] = useState<TabId | null>(null);
-  /** Where a right click asked for it; `null`: from the arrow or the keyboard. */
-  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
-  const openMenu = (tabId: TabId, at: { x: number; y: number } | null = null) => { setMenuAt(at); setMenuTabId(tabId); };
+  const menu = useTileMenu(() => setMenuTabId(null));
+  const showMenu = (tabId: TabId, anchor: HTMLElement) => {
+    setMenuTabId(tabId);
+    menu.openFromAnchor(anchor);
+  };
   const [dragged, setDragged] = useState<TabId | null>(null);
   const [over, setOver] = useState<TabId | null>(null);
   const menuTab = tabs.find((tab) => tab.id === menuTabId) ?? null;
@@ -2611,67 +2604,53 @@ function StackPicker({
   const menuIsland = menuTab ? islandOf(menuTab.id) : undefined;
   const revealed = useIslandRevealed(reveal, STACK_REVEAL);
   const controls = revealClasses(reveal !== null, revealed || menuTab !== null);
-  return (
-    <div
-      {...revealZone(STACK_REVEAL)}
-      role="tablist"
-      aria-label={t('islands.tabs')}
-      aria-orientation={sheet ? 'vertical' : undefined}
-      className={sheet ? 'flex flex-col gap-1' : 'flex shrink-0 items-center gap-1 overflow-x-auto px-2'}
-      style={sheet ? undefined : { height: PICKER_PX }}
-      onKeyDown={(e) => tabBarKeyDown(e, tabs, onKeyActivate, onKeyClose, openMenu)}
-    >
-      {tabs.map((tab) => {
-        const selected = tab.id === shown;
-        const detach = selected ? detachOf(tab) : undefined;
-        return (
-          <div
-            key={tab.id}
-            data-island-tab-handle={tab.id}
-            data-stack-drop={over === tab.id && accepts(tab.id) ? '' : undefined}
-            draggable={canDrag || undefined}
-            onDragStart={(e) => {
-              e.dataTransfer.effectAllowed = 'move';
-              e.dataTransfer.setData('text/plain', titleOf(tab));
-              setDragged(tab.id);
-            }}
-            onDragEnd={() => { setDragged(null); setOver(null); }}
-            onDragOver={(e) => {
-              if (!accepts(tab.id)) return;
-              e.preventDefault();
-              e.dataTransfer.dropEffect = 'move';
-              if (over !== tab.id) setOver(tab.id);
-            }}
-            onDragLeave={() => { if (over === tab.id) setOver(null); }}
-            onDrop={(e) => {
-              if (!dragged || !accepts(tab.id)) return;
-              e.preventDefault();
-              onReorder(dragged, tab.id);
-              setDragged(null);
-              setOver(null);
-            }}
-            onContextMenu={(e) => { e.preventDefault(); openMenu(tab.id, { x: e.clientX, y: e.clientY }); }}
-            className={cn(
-              'group/head flex shrink-0 items-center gap-1 pl-3 pr-1',
-              // A finger picks and closes these: the height of a line of a menu.
-              sheet ? 'min-h-11 rounded-lg text-sm [&_svg]:size-4' : 'rounded-full text-xs',
-              selected ? 'bg-card text-foreground shadow-sm' : 'bg-muted/60 text-muted-foreground',
-              // Where the dragged tab lands: before this one.
-              over === tab.id && accepts(tab.id) && 'ring-2 ring-primary',
-            )}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => onActivate(tab.id)}
-              className={cn('truncate py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring', sheet ? 'min-h-11 min-w-0 flex-1 rounded-lg text-left' : 'max-w-40 rounded-full')}
-            >
-              {titleOf(tab)}
-            </button>
-            <TabProblem tab={tab} onOpen={() => openMenu(tab.id)} />
-            <span className={cn('flex shrink-0 items-center gap-1 empty:hidden', controls)}>
+  const keys = (e: ReactKeyboardEvent<HTMLDivElement>) => tabBarKeyDown(e, tabs, onKeyActivate, onKeyClose, showMenu);
+  const showPickerButtons = sheet || tabs.length === 1;
+  const pills = tabs.map((tab) => {
+    const selected = tab.id === shown;
+    const detach = selected ? detachOf(tab) : undefined;
+    const title = titleOf(tab);
+    return (
+      <TileTab
+        key={tab.id}
+        data-island-tab-handle={tab.id}
+        label={title}
+        selected={selected}
+        vertical={sheet}
+        close={tab.content.type !== HOST_ROUTE ? { onClick: () => onClose(tab.id) } : undefined}
+        button={{ onClick: () => onActivate(tab.id) }}
+        data-stack-drop={over === tab.id && accepts(tab.id) ? '' : undefined}
+        draggable={canDrag || undefined}
+        onDragStart={canDrag ? (e) => {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', title);
+          setDragged(tab.id);
+        } : undefined}
+        onDragEnd={() => { setDragged(null); setOver(null); }}
+        onDragOver={(e) => {
+          if (!accepts(tab.id)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (over !== tab.id) setOver(tab.id);
+        }}
+        onDragLeave={() => { if (over === tab.id) setOver(null); }}
+        onDrop={(e) => {
+          if (!dragged || !accepts(tab.id)) return;
+          e.preventDefault();
+          const { left, width } = e.currentTarget.getBoundingClientRect();
+          onReorder(dragged, tab.id, e.clientX > left + width / 2);
+          setDragged(null);
+          setOver(null);
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setMenuTabId(tab.id);
+          menu.openAt({ x: e.clientX, y: e.clientY });
+        }}
+        className={cn(sheet && 'min-w-max rounded-lg', over === tab.id && accepts(tab.id) && 'ring-2 ring-primary')}
+        trailing={<>
+          <TabProblem tab={tab} onOpen={(event) => showMenu(tab.id, event.currentTarget)} />
+          {showPickerButtons && <span className={cn('flex shrink-0 items-center gap-1 empty:hidden', controls)}>
             {detach && (
               <button
                 type="button"
@@ -2679,7 +2658,7 @@ function StackPicker({
                 title={t('islands.detach')}
                 tabIndex={-1}
                 onClick={() => { onClose(tab.id, () => detach(tab.content.params)); }}
-                className="shrink-0 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className={TILE_BUTTON}
               >
                 <ExternalLink className="size-3.5" />
               </button>
@@ -2688,46 +2667,49 @@ function StackPicker({
               <button
                 type="button"
                 data-stack-menu=""
-                aria-label={t('widgets.settingsFor', { title: titleOf(tab) })}
-                title={t('widgets.settingsFor', { title: titleOf(tab) })}
+                aria-label={t('widgets.settingsFor', { title })}
+                title={t('widgets.settingsFor', { title })}
                 tabIndex={-1}
-                onClick={() => openMenu(tab.id)}
-                className="shrink-0 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={(event) => showMenu(tab.id, event.currentTarget)}
+                className={TILE_BUTTON}
               >
                 <ChevronDown className="size-3.5" />
               </button>
             )}
-            {tab.content.type !== HOST_ROUTE && <CloseTabButton title={titleOf(tab)} onClick={() => onClose(tab.id)} tabIndex={-1} />}
-            </span>
-          </div>
-        );
-      })}
-      {/* One menu for the row, anchored to nothing visible: opened by the arrow, a right click or the Menu key. */}
-      <DropdownMenu modal={false} open={menuTab !== null} onOpenChange={(open) => { if (!open) setMenuTabId(null); }}>
-        {menuAt
-          ? <DropdownMenuPointerTrigger at={menuAt} />
-          : <DropdownMenuTrigger aria-hidden tabIndex={-1} className="pointer-events-none size-0 shrink-0 opacity-0" />}
-        {menuTab && (
-          <DropdownMenuContent {...(menuAt ? POINTER_MENU_PLACE : { align: 'end' as const })}>
-            <TileMenuItems
-              title={titleOf(menuTab)}
-              about={menuAbout}
-              extra={[
-                ...menuAbout?.actions ?? [],
-                ...(earlier ? [{ key: 'earlier', label: t('islands.stack.earlier', { title: titleOf(menuTab) }), icon: <ChevronLeft className="size-4" aria-hidden />, onSelect: earlier }] : []),
-                ...(later ? [{ key: 'later', label: t('islands.stack.later', { title: titleOf(menuTab) }), icon: <ChevronRight className="size-4" aria-hidden />, onSelect: later }] : []),
-                ...(menuDetach ? [{
-                  key: 'detach', label: t('islands.detach'), icon: <ExternalLink className="size-4" aria-hidden />,
-                  onSelect: () => onClose(menuTab.id, () => menuDetach(menuTab.content.params)),
-                }] : []),
-              ]}
-              glass={glassOn && menuIsland ? { value: glassOf(menuIsland), onChange: (scope) => { onGlassScope(menuIsland, scope); } } : undefined}
-              // No Appearance: a single content fills the screen, with no edge nor plate of its own to change.
-              onClose={menuTab.content.type !== HOST_ROUTE ? () => onClose(menuTab.id) : undefined}
-            />
-          </DropdownMenuContent>
-        )}
-      </DropdownMenu>
+          </span>}
+        </>}
+      >
+        <span data-tab-title="">{title}</span>
+      </TileTab>
+    );
+  });
+  return (
+    <div {...revealZone(STACK_REVEAL)} className={sheet ? undefined : 'flex shrink-0 px-1.5'} style={sheet ? undefined : { height: PICKER_PX }}>
+      {sheet ? (
+        <div role="tablist" aria-label={t('islands.tabs')} aria-orientation="vertical" className="flex flex-col gap-1 overflow-x-auto" onKeyDown={keys}>{pills}</div>
+      ) : (
+        <TileTabStrip active={shown} aria-label={t('islands.tabs')} onKeyDown={keys}>{pills}</TileTabStrip>
+      )}
+      {menuTab && (
+        <TilePointerMenu menu={menu} modal={false}>
+          <TileMenuItems
+            title={titleOf(menuTab)}
+            about={menuAbout}
+            extra={[
+              ...menuAbout?.actions ?? [],
+              ...(earlier ? [{ key: 'earlier', label: t('islands.stack.earlier', { title: titleOf(menuTab) }), icon: <ChevronLeft className="size-4" aria-hidden />, onSelect: earlier }] : []),
+              ...(later ? [{ key: 'later', label: t('islands.stack.later', { title: titleOf(menuTab) }), icon: <ChevronRight className="size-4" aria-hidden />, onSelect: later }] : []),
+              ...(menuDetach ? [{
+                key: 'detach', label: t('islands.detach'), icon: <ExternalLink className="size-4" aria-hidden />,
+                onSelect: () => onClose(menuTab.id, () => menuDetach(menuTab.content.params)),
+              }] : []),
+            ]}
+            glass={glassOn && menuIsland ? { value: glassOf(menuIsland), onChange: (scope) => { onGlassScope(menuIsland, scope); } } : undefined}
+            // No Appearance: a single content fills the screen, with no edge nor plate of its own to change.
+            onClose={menuTab.content.type !== HOST_ROUTE ? () => onClose(menuTab.id) : undefined}
+          />
+        </TilePointerMenu>
+      )}
     </div>
   );
 }

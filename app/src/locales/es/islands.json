@@ -26,6 +26,7 @@
     },
     "tabs": "Pestañas de la isla",
     "close": "Cerrar",
+    "closeIsland": "Cerrar esta isla",
     "closeTab": "Cerrar {title}",
     "detach": "Abrir en una ventana",
     "resize": "Redimensionar",
@@ -137,6 +138,7 @@
       "stale": "Esta disposición se eliminó después de la propuesta: no se cambió nada."
     },
     "move": {
+      "island": "Mover esta isla",
       "keys": "M: mover esta pestaña · Shift+M: mover la isla",
       "start": "Moviendo {title}. Las flechas eligen la isla, Tab el lugar, Enter lo suelta, Escape cancela.",
       "hint": "Flechas: isla · Tab: lugar · Enter: soltar · Esc: cancelar",

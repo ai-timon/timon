@@ -313,15 +313,14 @@ test('a stack wears the same header around its tabs, and a right click on a tab 
     const shape = { bare: false, tabbed: true };
     assert.equal(isOnTitleHandle(card, tab, shape), false, 'a press on a tab is the tab\'s own drag');
     assert.equal(isOnTitleHandle(card, tab, shape, true), true, 'but the tab is a title for the right click');
-    const controls = card.querySelector<HTMLElement>('.widget-header [data-tile-controls]')!;
-    assert.ok(controls.classList.contains('opacity-0'));
     await React.act(async () => { mouse(dom, 'pointerover', tab); });
-    assert.ok(controls.classList.contains('opacity-100'), 'the pointer on a tab is on the header');
+    assert.ok(!card.querySelector('.widget-header :is([data-tile-handle], [data-tile-menu-button], [data-tile-close])'));
+    assert.equal(card.querySelectorAll('[data-tile-tab-close]').length, 2);
     const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 });
     await React.act(async () => { tab.dispatchEvent(menu); });
     assert.equal(menu.defaultPrevented, true);
     await until(() => document.querySelectorAll('[role="menu"]').length > 0, 'the right click on a tab to open the menu');
-    assert.deepEqual(menuEntries().map((item) => item.dataset.tileMenu), ['detach-tab', 'hide-header', 'appearance', 'delete']);
+    assert.deepEqual(menuEntries().map((item) => item.dataset.tileMenu), ['move-tab', 'detach-tab', 'hide-header', 'appearance', 'delete']);
   } finally {
     await cleanup();
   }
@@ -371,7 +370,7 @@ test('from the top edge the pointer reaches the revealed header and its buttons,
       frame.querySelector('.widget-content > section > header')!.append(button);
       await point(frame.querySelector('[data-widget-header-edge]')!);
       assert.equal(frame.dataset.headerShown, 'true');
-      await point(frame.querySelector('[data-tile-close]')!);
+      await point(frame.querySelector('[data-tile-close], [data-tile-tab-close]')!);
       assert.equal(frame.dataset.headerShown, 'true', 'on a button of the header');
       await point(button);
       assert.equal(frame.dataset.headerShown, 'true', 'and on one of the widget\'s own, under it');

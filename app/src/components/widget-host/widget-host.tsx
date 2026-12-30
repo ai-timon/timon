@@ -105,9 +105,16 @@ export function preferColumns<T extends { inner: boolean }>(hits: T[], dragged: 
   return inner.length === 0 ? hits : isColumnWidget(dragged) ? hits.filter((hit) => !hit.inner) : inner;
 }
 
-const within: CollisionDetection = (args) => preferColumns(pointerWithin(args).map((hit) => {
+const within: CollisionDetection = (args) => preferColumns(pointerWithin(args).flatMap((hit) => {
   const { node } = (hit.data as { droppableContainer?: { node: { current: HTMLElement | null } } } | undefined)?.droppableContainer ?? {};
-  return { hit, inner: !!node?.current?.closest('[data-widget-columns]') };
+  // dnd-kit still measures the part of a tab that extends out of its strip.
+  const strip = TAB_TARGET.test(String(hit.id)) ? node?.current?.closest('[data-tile-tab-strip]') : null;
+  const pointer = args.pointerCoordinates;
+  if (strip && pointer) {
+    const { left, right, top, bottom } = strip.getBoundingClientRect();
+    if (pointer.x < left || pointer.x > right || pointer.y < top || pointer.y > bottom) return [];
+  }
+  return [{ hit, inner: !!node?.current?.closest('[data-widget-columns]') }];
 }), widgetIdOfDrag(String(args.active.id))).map(({ hit }) => hit);
 
 const widgetCollision: CollisionDetection = (args) => {
@@ -148,6 +155,8 @@ type WidgetHostValue = {
   dragging: string | null;
   /** Whether the widget being dragged may land in this zone. */
   accepts: (zone: WidgetZoneDef) => boolean;
+  /** A tab in the hand needs all the strips to stay under the pointer. */
+  draggingTab: boolean;
   /** Widgets taken out of the interface, i.e. the inventory to drag back from. */
   palette: WidgetLayout[];
   /** Catalog entry behind a placement: its title, its constraints, its body. */
@@ -219,7 +228,7 @@ export function useWidgetEditing(): boolean {
  *  covers more than a third of the window, scaled around the grab point so the
  *  pointer stays on the spot it picked up. `dx`/`dy` place the frame relative to
  *  the dragged node (a tab, for a stack). */
-type DragPreview = { node?: HTMLElement; /** Id of a widget that is not on screen (picked from the window): painted live. */ live?: string; w: number; h: number; dx: number; dy: number; gx: number; gy: number; scale: number };
+type DragPreview = { node?: HTMLElement; tab?: boolean; /** Id of a widget that is not on screen (picked from the window): painted live. */ live?: string; w: number; h: number; dx: number; dy: number; gx: number; gy: number; scale: number };
 const PREVIEW_MAX = 0.33;
 
 /** A stack's body drags as `frame:<id>` (its active tab already owns `<id>`):
@@ -245,7 +254,12 @@ function capturePreview(dragId: string, e: DragStartEvent): DragPreview | null {
   const node = frame.cloneNode(true) as HTMLElement;
   // A stack's copy keeps only the tab of the widget in hand: its siblings stay
   // where they are, and showing them in the hand suggested they came along.
-  node.querySelectorAll<HTMLElement>('[role="tab"]').forEach((other) => { if (other.id !== `tab-${id}`) other.remove(); });
+  const strip = node.querySelector(':scope > .widget-header [data-tile-tab-strip]');
+  strip?.querySelectorAll('[data-tile-tab]').forEach((other) => {
+    if (other.querySelector('[role="tab"]')?.id !== `tab-${id}`) other.remove();
+  });
+  strip?.removeAttribute('data-hidden-left');
+  strip?.removeAttribute('data-hidden-right');
   // Duplicated ids would break `aria-controls` and the tab lookups; the copy
   // must not answer dnd-kit or the dock queries either.
   node.removeAttribute('data-widget-id');
@@ -253,7 +267,7 @@ function capturePreview(dragId: string, e: DragStartEvent): DragPreview | null {
   node.style.opacity = '1';
   node.style.margin = '0';
   const scale = Math.min(1, (PREVIEW_MAX * window.innerWidth) / box.width, (PREVIEW_MAX * window.innerHeight) / box.height);
-  return { node, w: box.width, h: box.height, dx: box.left - origin.left, dy: box.top - origin.top, gx, gy, scale };
+  return { node, tab: tab !== null, w: box.width, h: box.height, dx: box.left - origin.left, dy: box.top - origin.top, gx, gy, scale };
 }
 
 const PREVIEW_CLASSES = 'pointer-events-none absolute overflow-hidden rounded-xl opacity-90 shadow-elev-2 ring-1 ring-primary/40';
@@ -341,6 +355,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
   const [dragging, setDragging] = useState<string | null>(null);
   // The whole widget in the hand, not a label: a snapshot taken at pickup.
   const [preview, setPreview] = useState<DragPreview | null>(null);
+  const draggingTab = dragging !== null && preview?.tab === true;
   const removedRef = useRef<ReadonlySet<string>>(new Set());
   const [paletteOpen, setPaletteOpen] = useState(false);
   const editing = paletteOpen || dragging !== null;
@@ -461,7 +476,10 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     // a `<button>`, dnd-kit sets its listeners on it, and the arrows move the drag
     // cursor from one card to the next, hence from one zone to the next, since
     // the collision detection is the same.
-    useSensor(KeyboardSensor, { coordinateGetter: widgetKeyboardCoordinates }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: widgetKeyboardCoordinates,
+      keyboardCodes: { start: ['Space', 'Enter', 'KeyM'], cancel: ['Escape'], end: ['Space', 'Enter', 'Tab'] },
+    }),
   );
 
   // A widget whose module is not running is removed from the layout BEFORE
@@ -756,6 +774,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       lend,
       registerZone,
       dragging,
+      draggingTab,
       accepts,
       palette: paletteWidgets,
       widget,
@@ -781,6 +800,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       lend,
       registerZone,
       dragging,
+      draggingTab,
       accepts,
       paletteWidgets,
       widget,

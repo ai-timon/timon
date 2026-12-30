@@ -36,7 +36,7 @@ import {
 } from '@/lib/island-drop';
 import { tileDropOf, tileBarTargetAt, tileMiddleAt, tileTargetAt, type TileDrop } from '@/lib/island-slot';
 import { collectLeaves, dropRegionAt, floatRectAt, type IslandContent, type IslandLayout, type IslandTree, type Rect } from '@/lib/island-tree';
-import { tabHandlesOf, tabIndexIn } from './island-tab-handles';
+import { scrollIslandTabs, tabHandlesOf, tabIndexIn } from './island-tab-handles';
 import type { IslandAim, IslandStage } from './use-island-window-move';
 
 type Box = Rect & { gap: number };
@@ -189,13 +189,16 @@ export function IslandDropLayer({
   const onDragOver = (e: DragEvent) => {
     if (!carriesIslandDrag(e.dataTransfer)) return;
     e.preventDefault();
-    const { target, ghost } = locate(e);
+    let { target, ghost } = locate(e);
+    if (target?.kind === 'island' && target.index !== undefined && scrollIslandTabs(frame.current, target.islandId, e.clientX)) {
+      ({ target, ghost } = locate(e));
+    }
     const refused = target ? refusalOf(drag.source, target) : null;
     e.dataTransfer.dropEffect = !target || refused ? 'none' : dropEffectFor(e.dataTransfer.effectAllowed);
     // `dragover` fires every few dozen milliseconds: only a new target re-renders.
     setHover((old) => {
       if (!target) return null;
-      if (old && sameDropTarget(old.target, target) && old.refused === refused) return old;
+      if (old && sameDropTarget(old.target, target) && old.refused === refused && old.ghost?.x === ghost?.x) return old;
       return { target, refused, ghost };
     });
   };

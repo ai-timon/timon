@@ -257,11 +257,11 @@ export function WidgetZone({
         : <p className="p-3 text-center text-xs text-muted-foreground">{label} · {t('widgets.dropHere')}</p>)}
       <SortableContext items={sortableIds} strategy={horizontal ? horizontalListSortingStrategy : verticalListSortingStrategy}>
         {docked && <div aria-hidden data-add-widget-spacer className="min-h-0 flex-1" />}
-        {stacks.map((members) => {
+        {stacks.map((members, index) => {
           const sharedIndex = shared.indexOf(members);
           return (
             <Fragment key={members[0]!.group ?? members[0]!.id}>
-              <WidgetInsertion id={members[0]!.id} zone={zone} horizontal={horizontal} />
+              <WidgetInsertion id={members[0]!.id} zone={zone} horizontal={horizontal} first={index === 0} />
               <WidgetCard
                 entry={head(members)}
                 members={members}

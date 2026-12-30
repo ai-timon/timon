@@ -26,6 +26,7 @@
     },
     "tabs": "Karty wyspy",
     "close": "Zamknij",
+    "closeIsland": "Zamknij tę wyspę",
     "closeTab": "Zamknij {title}",
     "detach": "Otwórz w oknie",
     "resize": "Zmień rozmiar",
@@ -137,6 +138,7 @@
       "stale": "To rozmieszczenie zostało usunięte od czasu propozycji: nic nie zmieniono."
     },
     "move": {
+      "island": "Przenieś tę wyspę",
       "keys": "M: przenieś tę kartę · Shift+M: przenieś wyspę",
       "start": "Przenoszenie {title}. Strzałki wybierają wyspę, Tab miejsce, Enter upuszcza, Escape anuluje.",
       "hint": "Strzałki: wyspa · Tab: miejsce · Enter: upuść · Esc: anuluj",
