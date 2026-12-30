@@ -39,6 +39,7 @@ import {
   resizeWidget,
   restoreWidget,
   distributeHeights,
+  hideWidgetHeader,
   removeWidget,
   removedWidgets,
   replaceWidget,
@@ -150,6 +151,8 @@ type WidgetHostValue = {
   onDetach: (id: string) => void;
   /** `undefined` for a field removes the widget's own choice: it follows the site's again. */
   onStyle: (id: string, patch: { borderless?: boolean | undefined; transparent?: boolean | undefined; untitled?: boolean }) => void;
+  /** Hides the header of the card this widget is on until it is pointed at; a stack takes the choice whole. */
+  onHideHeader: (id: string, hidden: boolean) => void;
 };
 
 const WidgetHostContext = createContext<WidgetHostValue | null>(null);
@@ -577,6 +580,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       if ('transparent' in patch) { if (patch.transparent === undefined) delete next.transparentAt; else next.transparentAt = Date.now(); }
       return next;
     }), true), [mutate]);
+  const onHideHeader = useCallback((id: string, hidden: boolean) => mutate((l) => hideWidgetHeader(l, id, hidden), true), [mutate]);
 
   // Hover has not changed state, so Escape only dismisses the preview.
   const onDragCancel = useCallback(() => setDragging(null), []);
@@ -647,7 +651,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       onRestore,
       onMergeZone,
       onShares,
-      onSelectTab, onDetach, onStyle,
+      onSelectTab, onDetach, onStyle, onHideHeader,
     }),
     [
       known,
@@ -668,7 +672,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       onRestore,
       onMergeZone,
       onShares,
-      onSelectTab, onDetach, onStyle,
+      onSelectTab, onDetach, onStyle, onHideHeader,
     ],
   );
 

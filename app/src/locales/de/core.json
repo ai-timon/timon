@@ -2155,6 +2155,7 @@
     "borderless": "Ohne Rahmen",
     "transparent": "Transparenter Hintergrund",
     "untitled": "Titel ausblenden",
+    "hideHeader": "Kopfzeile ausblenden",
     "detach": "Tab lösen",
     "tabs": "Widgets",
     "insert": "Hier einfügen",
