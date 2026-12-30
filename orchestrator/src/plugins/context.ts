@@ -46,6 +46,7 @@ import type { PluginAccountLinkEventKind, PluginAccountLinkEventMap } from './sd
 import { createAccountProviderFacade } from './account-provider-facade.js';
 import { createPermissionSourceFacade } from './permission-source-facade.js';
 import { createProjectMembershipFacade } from './project-membership-facade.js';
+import { registerPluginSource } from '../data-sources/registry.js';
 import { publishPluginRealtime } from './realtime.js';
 import express, { type Router } from 'express';
 import { z } from 'zod';
@@ -76,7 +77,8 @@ import {
 import { isRemoteDialect, type Dialect, type RemoteDialect, type UsageProbeOptions } from '../backends/types.js';
 import type { ProviderPluginContext } from '../backends/provider-plugin-context.js';
 import { providerServicesFor } from './provider-facade.js';
-import { releasePackageOpens, thirdPartyPluginVisible } from '../users/surfaces.js';
+import { ownerViewer } from '../kanban-step-templates.js';
+import { releasePackageOpens, releasePackageOpensToMissions, thirdPartyPluginVisible } from '../users/surfaces.js';
 import { DICTATION_DAEMON_BODY_LIMIT, registerRouteBodyLimit } from './route-body-limit.js';
 import { registerPluginRouteHandler } from './plugin-route-dispatch.js';
 import { routeErrorHandler } from '../kernel/async-routes.js';
@@ -512,6 +514,7 @@ export type PluginAdminHost = {
 export type PluginHost = {
   voice?: typeof voiceFor;
   realtime?: { publish: typeof publishPluginRealtime };
+  dataSources?: { register: typeof registerPluginSource };
   /** Optional on legacy/test hosts; capabilities fail explicitly when unavailable. */
   integrations?: { open(pluginId: string, permissions: readonly PluginPermission[], options?: PluginIntegrationSessionOptions): PluginIntegrationSession };
   /**
@@ -1393,6 +1396,16 @@ export function createPluginContext(
       implement(contract, handler) { return contracts('contracts:implement').implementContract(contract, handler); },
       onImplementersChange(contract, listener) { return contracts('contracts:define').watchImplementers(contract, listener); },
     },
+    dataSources: {
+      register(definition) {
+        assert('data-sources:provide');
+        if (!host.dataSources) throw new Error('Data sources host unavailable');
+        const handle = host.dataSources.register(id, definition);
+        // Through `effect`: a source must stop answering when its plugin unloads.
+        ctx.effect(() => handle.dispose);
+        return handle;
+      },
+    },
     connections: {
       async create(input) { return integration('connections:write').createConnection(integrationOwner(), input); },
       async get(connectionId) { return integration('connections:read').getConnection(integrationOwner(), connectionId); },
@@ -1451,7 +1464,9 @@ export function createPluginContext(
           // does not confirm its API exists. 404, not 403.
           if (!(spec.builtin && prefix !== `${PLUGIN_ROUTE_PREFIX}/${id}`)
             && !thirdPartyPluginVisible(identity.viewer, id)
-            && !releasePackageOpens(identity.viewer, { id, shipped: spec.builtin === true })) {
+            && !releasePackageOpens(identity.viewer, { id, shipped: spec.builtin === true })
+            && !(identity.caller?.kind === 'mission'
+              && releasePackageOpensToMissions(ownerViewer(identity.ownerUserId), { id, shipped: spec.builtin === true }))) {
             res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
             return;
           }
@@ -2507,6 +2522,7 @@ export function daemonHost(ctx: Context): PluginHost {
     voice: voiceFor,
     integrations: { open: openIntegrationSession },
     realtime: { publish: publishPluginRealtime },
+    dataSources: { register: registerPluginSource },
     mountRouter(prefix, router, owner) {
       const http = ctx.get('http') as { mount(p: string, r: Router, owner?: string): () => void } | undefined;
       if (!http) throw new Error('service `http` unavailable: the kernel is not mounted');

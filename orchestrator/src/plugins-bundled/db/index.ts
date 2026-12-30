@@ -13,6 +13,7 @@ import { dbApi } from '../../db.js';
 import { attachEventsArchiveIfPresent, startEventsArchive } from '../../events-archive.js';
 import { backfillTraceIdsAtBoot } from '../../trace-backfill.js';
 import { startMissionStatsBackfill } from '../../mission-stats.js';
+import { startUsageLedgerBackfill } from '../../usage-ledger.js';
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -37,4 +38,7 @@ export function apply(ctx: Context): void {
   // Fold the events that predate `mission_stats` into it, in slices of a few
   // ms on a timer: the mission list reads the subqueries until a row is ready.
   ctx.effect(() => startMissionStatsBackfill());
+  // Same for the tokens of the turns that predate `usage_ledger`: no daily
+  // figure is given before the last one is copied.
+  ctx.effect(() => startUsageLedgerBackfill());
 }

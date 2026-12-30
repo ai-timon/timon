@@ -85,7 +85,7 @@ export function compactTools(tools, table, { shallow = false } = {}) {
 export const TOOL_HELP = {
   name: 'tool_help',
   title: 'Read a tool\'s full help',
-  description: 'Read schema/examples before filling an object or list',
+  description: 'Read before filling an object or list',
   inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
 };
 
@@ -106,7 +106,7 @@ export const TIMON_COMPACT = {
   kanban_update: 'Patch',
   kanban_mark_as_done: {
     d: 'Done (own task, no id)',
-    p: { comment: 'What was done, for the orchestrator.', summary: '1-2 sentences for user' },
+    p: { comment: 'For the orchestrator', summary: '1-2 sentences for user' },
   },
   kanban_mark_as_failed: { d: 'Block own task', p: { reason: 'Exact reason' } },
   kanban_list: 'Summaries',
@@ -277,8 +277,8 @@ export const TIMON_COMPACT = {
   setup_finish: 'End',
   ui_render: 'HTML card',
   ui_document_get: 'ui_render',
-  chrome_tabs: 'Lent this turn only. Else use chrome',
+  chrome_tabs: 'Lent this turn. Else chrome',
   chrome_tab_act: 'Lent tab',
   connection_places: 'Open to you',
-  connection_post: 'Place from connection_places',
+  connection_post: 'From connection_places',
 };

@@ -8,6 +8,10 @@ its own database: they come back with it.
 
 - `src/index.ts`, `src/routes.ts`, `src/store.ts`: the widgets, under
   `/api/plugins/blank-widget`, and who may read or write one.
+- `src/live.ts`: the figures a page redraws itself with. The daemon reads the
+  sources (`orchestrator/src/data-sources/`: Timon's own, and what plugins
+  register with `ctx.dataSources`); the card posts them into the frame, which has
+  no network. The page listens with `timon.onData`.
 - `lib/migrations/`: the database. Written by hand, unlike the rest of `lib/`.
 - `src/client.tsx`, `src/card.tsx`: the card. The page is shown by the app's own
   sandboxed frame (`SandboxedDocument`), the one of `ui_render`.

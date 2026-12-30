@@ -1,5 +1,5 @@
 {
-  "apiVersion": 43,
+  "apiVersion": 44,
   "members": {
     "accountLinks": {
       "type": "object",
@@ -502,6 +502,15 @@
       "type": "function",
       "arity": 2,
       "since": 39
+    },
+    "dataSources": {
+      "type": "object",
+      "since": 44
+    },
+    "dataSources.register": {
+      "type": "function",
+      "arity": 1,
+      "since": 44
     },
     "docs": {
       "type": "object",

@@ -15,10 +15,21 @@
   },
   "empty": {
     "body": "Dieses Widget ist leer. Bitten Sie einen Ihrer Agenten, es zu füllen, zum Beispiel:",
-    "example": "Fülle mein Widget „{title}“ mit einer Übersicht meiner Aufgaben für diese Woche.",
-    "hint": "Der Agent schreibt die Seite einmal. Bitten Sie ihn erneut, wenn sie aktualisiert werden soll.",
+    "example": "Fülle mein Widget „{title}“ mit Live-Zahlen zu meinen Aufgaben und meinem Token-Verbrauch.",
+    "hint": "Live-Zahlen aktualisieren sich von selbst. Fragen Sie nur erneut, wenn sich die Seite ändern soll.",
     "copy": "Anfrage kopieren",
     "copied": "Kopiert"
+  },
+  "live": {
+    "on": "Live",
+    "waiting": "Erste Werte werden geladen…",
+    "dates": "Werte vom {read}. Seite geschrieben am {written}.",
+    "failing": "„{source}“ antwortet nicht.",
+    "off": "„{source}“ ist nicht verfügbar: Das Plugin ist ausgeschaltet oder wurde entfernt.",
+    "denied": "Sie haben keinen Zugriff mehr auf „{source}“.",
+    "unreachable": "Timon antwortet nicht. Diese Werte sind möglicherweise veraltet.",
+    "last": "Letzter Wert: {age}.",
+    "none": "Noch kein Wert."
   },
   "edit": {
     "open": "Widget bearbeiten",

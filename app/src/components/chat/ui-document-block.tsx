@@ -214,9 +214,13 @@ function replyText(reply: unknown): string {
  * screen. `src` is an app route that relays the daemon's isolation headers
  * (`proxyUiDocument`); anything else is not painted. `fill` gives the document
  * the height its card has and lets it scroll, instead of the height it asks for.
- * A new content is a new `src`: the caller keys the element by it.
+ * A new content is a new `src`: the caller keys the element by it. `data` is
+ * posted to the page each time it is another object (`timon.onData` in it): the
+ * only way in for the figures of a page that has no network.
  */
-export function SandboxedDocument({ id, title, src, fill = false }: { id: string; title: string; src: string; fill?: boolean }) {
+export function SandboxedDocument({ id, title, src, fill = false, data }: {
+  id: string; title: string; src: string; fill?: boolean; data?: Record<string, unknown> | null;
+}) {
   if (!src.startsWith('/api/ui/')) return null;
   const document: UiDocumentBlock = {
     id, title, status: 'shown', origin: { kind: 'plugin', id: null }, bridge: 'timon', height: null, expectsReply: false, createdAt: null,
@@ -224,13 +228,15 @@ export function SandboxedDocument({ id, title, src, fill = false }: { id: string
   return (
     <ChatDocumentHostContext.Provider value={null}>
       <UiDocumentContext.Provider value={{ document, missionId: '', src, bridge: 'timon' }}>
-        <LoadedDocumentFrame fill={fill} />
+        <LoadedDocumentFrame fill={fill} data={data} />
       </UiDocumentContext.Provider>
     </ChatDocumentHostContext.Provider>
   );
 }
 
-function LoadedDocumentFrame({ initialReply, deliverable, fill = false }: { initialReply?: unknown; deliverable?: boolean; fill?: boolean }) {
+function LoadedDocumentFrame({ initialReply, deliverable, fill = false, data }: {
+  initialReply?: unknown; deliverable?: boolean; fill?: boolean; data?: Record<string, unknown> | null;
+}) {
   const value = useUiDocument();
   const chat = useContext(ChatDocumentHostContext);
   const resize = useBlockResize();
@@ -422,6 +428,11 @@ function LoadedDocumentFrame({ initialReply, deliverable, fill = false }: { init
       if (scheduled !== null) cancelAnimationFrame(scheduled);
     };
   }, [bridge, onSizeChanged, onSubmit, onMessage, onOpenLink, onDisplayMode, canFullscreen, collapsed]);
+
+  // After the bridge's own effect, and with its dependencies: a bridge opened again starts with no figures.
+  useEffect(() => {
+    if (data) hostRef.current?.sendData(data);
+  }, [data, bridge, canFullscreen, collapsed]);
 
   useEffect(() => () => {
     if (frameRequest.current !== null) cancelAnimationFrame(frameRequest.current);

@@ -377,11 +377,11 @@ const COMPACT = {
   question: {
     d: '1-4 questions. Header max 12 chars, 2-4 options, none for text. Set actor on actions. '
       + 'Gets {answers}. Plans: kanban_plan',
-    p: { message: 'Markdown above form' },
+    p: { message: 'Above form' },
   },
   kanban_plan: {
     d: 'FIRST, before tasks/series. Blocs of volets with reason, destination, say what unready miss. No backends/models. Waits for user, returns commands',
-    p: { message: 'Markdown above form' },
+    p: { message: 'Above form' },
   },
 };
 

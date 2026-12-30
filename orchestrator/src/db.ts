@@ -2,6 +2,7 @@ import { migrateTodoOutcomeColumns } from './todo-outcome-migration.js';
 import { backfillWakeParentsOnce } from './wake-parent-backfill.js';
 import { callsForTurn } from './wake-turn.js';
 import { migrateSeriesLanding } from './series-landing-schema.js';
+import { USAGE_LEDGER_SCHEMA } from './usage-ledger-schema.js';
 import { builtinDefinitionFor, definitionFor, isBuiltinPipelineId, isSelfMergePipeline, setUserPipelineResolver } from './pipeline-modes.js';
 import type { PipelineDefinition, PipelineStep } from './pipeline-definition.js';
 import {
@@ -2598,6 +2599,8 @@ if ((db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name =
     db.exec(MISSION_STATS_EVENT_TRIGGER);
   })();
 }
+// The tokens of every turn, kept apart from the events (usage-ledger.ts).
+db.exec(USAGE_LEDGER_SCHEMA);
 
 // Phase W.0 — traceability (docs/PRD-WORKFLOWS.md §3). `trace_id` is the causal
 // root shared by a mission, everything it spawns, the tasks it creates and the
