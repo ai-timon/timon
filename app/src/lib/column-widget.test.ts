@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import type { ReactElement } from 'react';
 import { waitUntil } from './test-wait';
 import { COLUMN_WIDGET_IDS, columnOfZone, columnZoneOf, MAX_COLUMNS } from '../components/widget-host/column-widget';
 import { addColumn, columnsOf, removeColumn, renameColumn, showColumn } from '../components/widget-host/widget-columns';
@@ -72,8 +73,12 @@ test('moving the card moves none of the widgets it holds', () => {
 
 type Box = [x: number, y: number, width: number, height: number];
 
-/** The host over a row kept like the daemon's: `mount` again with the same `store` is a reload. */
-async function mount(t: TestContext, store: { row: unknown }) {
+/**
+ * The host over a row kept like the daemon's: `mount` again with the same
+ * `store` is a reload. `tiles` puts the page in a workspace, with the first
+ * "Column" as the tile or the popup it says.
+ */
+async function mount(t: TestContext, store: { row: unknown }, tiles?: 'tile' | 'popup') {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
   const from = dom.window as unknown as Record<string, unknown>;
@@ -115,6 +120,27 @@ async function mount(t: TestContext, store: { row: unknown }) {
 
   resetSlotsForTests();
   declareSlot('cockpit.widget', 'list');
+  let around = (page: ReactElement): ReactElement => page;
+  if (tiles) {
+    install('innerWidth', 1200);
+    dom.window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as never;
+    for (const [key, value] of [['clientWidth', 1200], ['clientHeight', 800]] as const) Object.defineProperty(dom.window.HTMLElement.prototype, key, { get: () => value, configurable: true });
+    const tree = await import('./island-tree');
+    const { IslandWorkspaceView } = await import('../components/islands/island-workspace');
+    const { WidgetCardIsland, parseWidgetCardParams } = await import('../components/islands/widget-card-island');
+    declareSlot('island.content', 'list');
+    register({ slot: 'island.content', pluginId: '@timon/ui-layout', key: 'widget-card', island: { title: 'Widget', parseParams: parseWidgetCardParams, singletonBy: ['widget'] } }, WidgetCardIsland);
+    const base = tree.defaultIslandTree();
+    const content = { type: '@timon/ui-layout:widget-card', params: { widget: COLUMN } };
+    const first = tiles === 'popup'
+      ? tree.openFloat(base, content, { x: 0.25, y: 0.25, width: 0.5, height: 0.5 }).tree
+      : tree.insertAt(base, base.root.id, 'right', content).tree;
+    const Workspace = ({ page }: { page: ReactElement }) => {
+      const [value, set] = React.useState(first);
+      return React.createElement(IslandWorkspaceView, { tree: value, onTree: set, route: page, routeTitle: 'Page', announce: true });
+    };
+    around = (page) => React.createElement(Workspace, { page });
+  }
   for (const key of COLUMN_WIDGET_KEYS) {
     register({ slot: 'cockpit.widget', pluginId: COLUMN_WIDGET_MODULE, key, widget: { title: 'Column', frame: 'none' } }, ColumnWidget as never);
   }
@@ -127,6 +153,8 @@ async function mount(t: TestContext, store: { row: unknown }) {
     };
     register({ slot: 'cockpit.widget', pluginId: 'fixture', key, widget: { title: key } }, Body);
   }
+  // As a package's card with nothing to say: its scope, and no more (`scopedToPackage`).
+  register({ slot: 'cockpit.widget', pluginId: 'fixture', key: 'empty', widget: { title: 'empty' } }, () => React.createElement('div', { 'data-timon-plugin': 'fixture' }));
   const { SandboxedDocument } = await import('../components/chat/ui-document-block');
   register({ slot: 'cockpit.widget', pluginId: 'fixture', key: 'page', widget: { title: 'page' } }, () => (
     React.createElement(SandboxedDocument, { id: 'page', title: 'page', src: '/api/ui/blank-widgets/page/document?v=1' })));
@@ -140,10 +168,10 @@ async function mount(t: TestContext, store: { row: unknown }) {
     root.render(React.createElement(PathnameContext.Provider, { value: '/' },
       React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams() as never },
         React.createElement(WorkspaceLayoutProvider, null,
-          React.createElement(WidgetHost, null,
+          React.createElement(WidgetHost, null, around(React.createElement(React.Fragment, null,
             React.createElement(WidgetZone, { zone: 'gauche', slot: 'cockpit.widget', label: 'Left' }),
             React.createElement(WidgetZone, { zone: 'droite', slot: 'cockpit.widget', label: 'Right' }),
-            React.createElement(Probe))))));
+            React.createElement(Probe))))))));
   });
   await until(() => seen.host.ready, 'the row to be read');
   let open = true;
@@ -337,4 +365,141 @@ test('its menu adds, names and removes a column', async (t) => {
   await w.until(() => w.dashes()[1]?.textContent === 'Later', 'the name in the strip');
   await pick('remove-column');
   await w.until(() => w.dashes().length === 1 && inside(1, NOTES) !== null, 'the column gone');
+});
+
+const bar = () => document.querySelector<HTMLElement>(`[data-column-bar="${COLUMN}"]`)!;
+const strip = () => document.querySelector<HTMLElement>(`[data-column-strip="${COLUMN}"]`)!;
+const barSeen = () => !bar().classList.contains('opacity-0');
+const room = () => document.querySelector<HTMLElement>('[data-column-bar-room]')!.style.height;
+const TWO = [{ id: '1' }, { id: '2' }];
+
+for (const where of ['a side column', 'tile', 'popup'] as const) {
+  test(`in ${where}, no title, the dashes above the frame, and a bar of commands that comes with the pointer`, async (t) => {
+    const tiles = where === 'a side column' ? undefined : where;
+    const w = await mount(t, { row: [at(COLUMN, tiles ? 'elsewhere' : 'droite', 0, { columns: TWO, column: '1' }), at(NOTES, zone(1)), at(BELL, zone(2))] }, tiles);
+    await w.until(() => inside(1, NOTES) !== null && strip() !== null, 'the card');
+    const over = (el: Element, buttons = 0) => w.act(() => { el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true, buttons })); });
+    const out = (el: Element) => w.act(() => { el.dispatchEvent(new MouseEvent('pointerout', { bubbles: true, relatedTarget: document.body })); });
+
+    assert.ok(!barSeen() && bar().classList.contains('pointer-events-none'), 'away at rest');
+    assert.equal(room(), '0px');
+    assert.equal(bar().querySelector('[data-tile-title]')!.className, 'sr-only', 'its name is for a screen reader');
+    assert.ok(!bar().querySelector('[data-tile-picto]'));
+    assert.ok(!strip().querySelector('[data-column-add]'), 'the "+" is not beside the dashes');
+    if (tiles) {
+      const place = strip().closest<HTMLElement>('[data-island-strip]')!;
+      const plate = document.querySelector<HTMLElement>(`[data-island="${place.dataset.islandStrip}"]`)!;
+      assert.ok(!plate.contains(strip()) && !strip().closest('[data-island-tab]'));
+      assert.equal(parseFloat(plate.style.top) - parseFloat(place.style.top), 28, 'the frame starts under them');
+      assert.equal(place.hasAttribute('data-column-popup'), where === 'popup');
+      assert.ok(!plate.querySelector('[data-tile-header]'));
+      assert.equal(bar().style.top, plate.style.top);
+    } else {
+      assert.ok(strip().classList.contains('bottom-full'));
+      const card = document.querySelector<HTMLElement>(`[data-widget-id="${COLUMN}"]`)!;
+      assert.ok(card.hasAttribute('data-column-card') && !card.classList.contains('overflow-hidden'), 'what is above the frame is not cut');
+    }
+
+    await over(document.querySelector('[data-body="notes"]')!, 1);
+    await w.act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)); });
+    assert.ok(!barSeen(), 'nothing moves while a button is held');
+    await over(document.querySelector('[data-body="notes"]')!);
+    await w.until(barSeen, 'the bar');
+    assert.equal(room(), '32px', 'the content makes room for it');
+    const order = Array.from(bar().querySelectorAll('[data-column-add], [data-tile-handle], [data-tile-menu-button], [data-tile-minimize], [data-tile-close]'))
+      .map((el) => Object.keys((el as HTMLElement).dataset).find((key) => key.startsWith('tile') || key === 'columnAdd'));
+    assert.deepEqual(order, ['columnAdd', 'tileHandle', 'tileMenuButton', ...(tiles ? ['tileMinimize'] : []), 'tileClose']);
+
+    await out(document.querySelector('[data-body="notes"]')!);
+    await over(bar());
+    await w.act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+    assert.ok(barSeen(), 'the pointer that goes to it keeps it');
+    await w.act(() => bar().querySelector<HTMLElement>('[data-column-add]')!.click());
+    await w.until(() => w.dashes().length === 3 && w.shown() === 3, 'one more column');
+    await out(bar());
+    await w.until(() => !barSeen() && room() === '0px', 'the bar to leave');
+
+    await over(w.dashes()[0]!);
+    await w.until(barSeen, 'the bar, from the dashes');
+  });
+}
+
+test('the keyboard on the dashes brings the bar, and a finger by a tap on the one in front', async (t) => {
+  const w = await mount(t, { row: [at(COLUMN, 'droite', 0, { columns: TWO, column: '1' }), at(NOTES, zone(1))] });
+  await w.until(() => inside(1, NOTES) !== null, 'the card');
+  const dash = w.dashes()[0]!;
+  // jsdom never matches `:focus-visible` on its own terms: the keyboard is said here.
+  const matches = dash.matches.bind(dash);
+  dash.matches = (selector: string) => selector === ':focus-visible' || matches(selector);
+  await w.act(() => dash.focus());
+  assert.ok(barSeen());
+  await w.act(() => dash.blur());
+  assert.ok(!barSeen());
+
+  const tap = (el: Element) => w.act(() => {
+    el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    const click = new MouseEvent('click', { bubbles: true });
+    Object.defineProperty(click, 'pointerType', { value: 'touch' });
+    el.dispatchEvent(click);
+  });
+  await tap(w.dashes()[1]!);
+  await w.until(() => w.shown() === 2, 'the other column');
+  assert.ok(!barSeen(), 'a tap on another dash only turns to it');
+  await tap(w.dashes()[1]!);
+  assert.ok(barSeen());
+  await tap(document.body);
+  assert.ok(!barSeen(), 'a tap elsewhere puts it away');
+});
+
+test('its menu offers neither to hide its header nor its title, and keeps the bar while it is open', async (t) => {
+  const w = await mount(t, { row: [at(COLUMN, 'droite'), at(NOTES, zone(1))] });
+  await w.until(() => inside(1, NOTES) !== null, 'the card');
+  await w.act(() => { bar().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 9, clientY: 9 })); });
+  await w.until(() => document.querySelector('[role="menu"]') !== null, 'the menu');
+  assert.ok(document.querySelector('[data-tile-menu="add-column"]'));
+  assert.ok(!document.querySelector('[data-tile-menu="hide-header"]'));
+  assert.ok(barSeen());
+});
+
+test('eight columns stay on one line that slides, the dash in front in view', async (t) => {
+  const many = Array.from({ length: MAX_COLUMNS }, (_, n) => ({ id: String(n + 1) }));
+  const w = await mount(t, { row: [at(COLUMN, 'droite', 0, { columns: many, column: '1' }), at(NOTES, zone(1))] });
+  await w.until(() => w.dashes().length === MAX_COLUMNS, 'the dashes');
+  const list = strip().querySelector<HTMLElement>('[role="tablist"]')!;
+  assert.ok(list.classList.contains('overflow-x-auto'));
+  assert.ok(w.dashes().every((dash) => dash.classList.contains('shrink-0')));
+  assert.ok(!bar().querySelector('[data-column-add]'), 'none to add past the limit');
+  w.boxes.of = (el) => (el === list ? [600, 0, 96, 24] : w.dashes().includes(el as HTMLElement) ? [600 + w.dashes().indexOf(el as HTMLElement) * 24 - list.scrollLeft, 0, 24, 24] : null);
+  await w.act(() => { w.dashes()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true })); });
+  await w.until(() => w.shown() === MAX_COLUMNS, 'the last one');
+  assert.equal(list.scrollLeft, 96);
+  await w.act(() => { w.dashes()[7]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true })); });
+  await w.until(() => w.shown() === 1, 'the first one');
+  assert.equal(list.scrollLeft, 0);
+});
+
+test('a stack that holds a column card keeps its tabs, and the room of the dashes under any of them', async (t) => {
+  const group = 'stack:t:1';
+  const w = await mount(t, { row: [at(COLUMN, 'droite', 0, { group, activeTab: true }), at(BELL, 'droite', 1, { group }), at(NOTES, zone(1))] });
+  await w.until(() => inside(1, NOTES) !== null, 'the card');
+  const card = () => document.querySelector<HTMLElement>('.widget-stack')!;
+  assert.equal(card().querySelectorAll('.widget-tabbar [role="tab"]').length, 2);
+  assert.ok(!bar(), 'its commands are in the header of the stack');
+  assert.ok(card().hasAttribute('data-column-card') && !card().classList.contains('overflow-hidden'));
+  await w.act(() => w.seen.host.onSelectTab(BELL));
+  await w.until(() => card().dataset.widgetId === BELL, 'the other tab');
+  assert.ok(card().hasAttribute('data-column-card'), 'the card does not jump');
+});
+
+test('a widget with nothing to show keeps its title in a column, not a share of its height', async (t) => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../styles/globals.css', import.meta.url), 'utf8');
+  const rule = /(\[data-widget-columns\] \.widget-zone > \.widget-framed[^{]+)\{ flex: none !important;/.exec(css)?.[1];
+  assert.ok(rule, 'the rule is there');
+  const EMPTY = 'plugin:fixture:empty';
+  const w = await mount(t, { row: [at(COLUMN, 'droite'), at(NOTES, zone(1)), at(EMPTY, zone(1), 1), at(BELL, 'gauche')] });
+  await w.until(() => inside(1, EMPTY) !== null && inside(1, NOTES) !== null, 'the cards');
+  const folded = Array.from(document.querySelectorAll<HTMLElement>(rule!)).map((el) => el.dataset.widgetId);
+  assert.deepEqual(folded, [EMPTY]);
+  assert.ok(Number(inside(1, NOTES)!.getAttribute('style')!.match(/flex: ([\d.]+)/)![1]) >= 1, 'the others take the rest whole');
 });

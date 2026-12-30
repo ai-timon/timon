@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * The "Column" widget (`column-widget.ts`): a strip of dashes, one per column,
- * over the widgets of the column in front.
+ * The "Column" widget (`column-widget.ts`): the widgets of the column in front,
+ * and above the frame a strip of dashes, one per column (`column-strip.ts`).
+ * Its commands come over the content when they are wanted (`column-bar.tsx`).
  *
  * A column is an ordinary `WidgetZone`: its cards are lifted, stacked, resized
  * and removed like those of a side column, and a plugin's widget is painted by
@@ -11,11 +12,15 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { useDndMonitor, useDroppable } from '@dnd-kit/core';
 import { Pencil, Plus, X } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { AddWidgetCard } from './add-widget-card';
+import { TILE_HEADER_PX } from '@/components/tile-header/tile-header';
+import { columnFocus, columnHover, toggleColumnBar, useColumnBarShown } from './column-bar';
+import { useColumnStripPlace } from './column-strip';
 import { COLUMN_DROP_PREFIX, COLUMN_WIDGET_SLOT, columnZoneOf, MAX_COLUMNS } from './column-widget';
 import { addColumn, columnName, columnTitle, removeColumn, renameColumn, showColumn } from './widget-columns';
 import { useWidgetHost } from './widget-host';
@@ -33,10 +38,12 @@ export function ColumnWidget({ className }: WidgetProps): ReactElement {
 function ColumnSketch({ className }: { className?: string }): ReactElement {
   return (
     <div aria-hidden className={cn(className, 'flex flex-col gap-2 p-3')}>
-      <span className="flex justify-center gap-1.5 pb-1">
+      <span className="flex justify-center gap-1.5">
         {['w-5 bg-foreground/60', 'w-3 bg-foreground/20', 'w-3 bg-foreground/20'].map((look, n) => <span key={n} className={cn('h-1 rounded-full', look)} />)}
       </span>
-      {[0, 1].map((n) => <span key={n} className="min-h-12 flex-1 rounded-lg bg-foreground/[0.05]" />)}
+      <span className="flex flex-1 flex-col gap-2 rounded-xl bg-foreground/[0.04] p-2">
+        {[0, 1].map((n) => <span key={n} className="min-h-12 flex-1 rounded-lg bg-foreground/[0.05]" />)}
+      </span>
     </div>
   );
 }
@@ -56,6 +63,18 @@ function Columns({ id, className }: { id: string; className?: string }): ReactEl
   const shown = peeked !== null && columns.some((c) => c.id === peeked) ? peeked : front;
   const [naming, setNaming] = useState<string | null>(null);
   const strip = useRef<HTMLDivElement>(null);
+  const place = useColumnStripPlace(id);
+  const barShown = useColumnBarShown(id);
+  // The dash in front stays in view. By hand: `scrollIntoView` would move the page too.
+  useEffect(() => {
+    const el = strip.current;
+    const dash = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!el || !dash) return;
+    const box = el.getBoundingClientRect();
+    const rect = dash.getBoundingClientRect();
+    if (rect.left < box.left) el.scrollLeft -= box.left - rect.left;
+    else if (rect.right > box.right) el.scrollLeft += rect.right - box.right;
+  }, [shown, columns.length, naming, place]);
 
   const show = useCallback((column: string) => onColumns((l) => showColumn(l, id, column)), [onColumns, id]);
   const add = useCallback(() => onColumns((l) => addColumn(l, id)), [onColumns, id]);
@@ -85,37 +104,40 @@ function Columns({ id, className }: { id: string; className?: string }): ReactEl
 
   const panel = (column: string) => `${columnZoneOf(id, column)}-panel`;
   const painted = columns.filter((c) => c.id === shown || (dragging !== null && c.id === front));
-  return (
-    <div data-widget-columns={id} className={cn(className, 'flex min-h-0 flex-col')}>
-      <div className="flex h-7 shrink-0 items-center px-1.5">
+  // Only what can be pressed takes the pointer: beside it, what lies under a popup's strip does.
+  const above = (
+    <div data-widget-columns={id} data-column-strip={id} {...columnFocus(id)} className={cn('pointer-events-none flex h-7 items-start justify-center px-1.5', !place && 'absolute inset-x-0 bottom-full')}>
+      <div data-column-strip-bar="" className={cn('pointer-events-auto flex min-w-0 max-w-full items-center', naming !== null && 'w-full',
+        // A popup lies over anything: its dashes are read on a plate of their own.
+        'group-data-[column-popup]/strip:rounded-full group-data-[column-popup]/strip:bg-popover group-data-[column-popup]/strip:px-1 group-data-[column-popup]/strip:shadow-elev-2')}>
         {naming !== null ? (
           <NameField key={naming} column={columns.find((c) => c.id === naming)} onName={(value) => name(naming, value)} onCancel={() => setNaming(null)} />
         ) : (
-          <>
-            <span aria-hidden className="size-6 shrink-0" />
-            <div ref={strip} role="tablist" aria-label={t('widgets.column.columns')} onKeyDown={onKeyDown} className="flex min-w-0 flex-1 items-center justify-center">
-              {columns.map((column) => (
-                <Dash
-                  key={column.id}
-                  zone={columnZoneOf(id, column.id)}
-                  title={columnTitle(columns, column.id)}
-                  name={column.name}
-                  shown={column.id === shown}
-                  panel={panel(column.id)}
-                  onShow={() => show(column.id)}
-                  onRest={() => setPeeked(column.id)}
-                />
-              ))}
-            </div>
-            {columns.length < MAX_COLUMNS ? (
-              <button type="button" data-column-add="" aria-label={t('widgets.column.add')} title={t('widgets.column.add')} onClick={add}
-                className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground/60 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-                <Plus className="size-3.5" aria-hidden />
-              </button>
-            ) : <span aria-hidden className="size-6 shrink-0" />}
-          </>
+          <div ref={strip} role="tablist" aria-label={t('widgets.column.columns')} onKeyDown={onKeyDown}
+            // One line, however many: it slides, by the wheel of a mouse too.
+            onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY; }}
+            className="scrollbar-none flex min-w-0 items-center overflow-x-auto overscroll-x-contain">
+            {columns.map((column) => (
+              <Dash
+                key={column.id}
+                zone={columnZoneOf(id, column.id)}
+                title={columnTitle(columns, column.id)}
+                name={column.name}
+                shown={column.id === shown}
+                panel={panel(column.id)}
+                onShow={(finger) => { if (finger && column.id === shown) toggleColumnBar(id); show(column.id); }}
+                onRest={() => setPeeked(column.id)}
+              />
+            ))}
+          </div>
         )}
       </div>
+    </div>
+  );
+  return (
+    <div data-widget-columns={id} {...columnHover(id)} className={cn(className, 'flex min-h-0 flex-col')}>
+      {place ? createPortal(above, place) : above}
+      <div aria-hidden data-column-bar-room="" className="shrink-0 transition-[height] duration-150" style={{ height: barShown ? TILE_HEADER_PX : 0 }} />
       {columns.filter((c) => !painted.includes(c)).map((c) => <UnseenColumn key={c.id} zone={columnZoneOf(id, c.id)} label={columnTitle(columns, c.id)} />)}
       {painted.map((column) => {
         const zone = columnZoneOf(id, column.id);
@@ -123,15 +145,15 @@ function Columns({ id, className }: { id: string; className?: string }): ReactEl
         const inviting = inFront && !editing && widgetsOf(zone).length === 0;
         return (
           <div key={column.id} id={panel(column.id)} role="tabpanel" aria-label={columnTitle(columns, column.id)}
-            className={inFront ? 'relative flex min-h-40 flex-1 flex-col md:min-h-0' : 'hidden'}>
+            className={inFront ? 'relative flex min-h-40 flex-1 flex-col overflow-hidden rounded-b-[11px] md:min-h-0' : 'hidden'}>
             <WidgetZone
               zone={zone}
               slot={COLUMN_WIDGET_SLOT}
               label={columnTitle(columns, column.id)}
-              className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-1.5 pb-1.5"
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden p-1.5"
             />
             {/* Over the empty zone, not in it: the zone stays the place a widget is dropped on. */}
-            {inviting && <AddWidgetCard handle={null} className="absolute inset-x-1.5 bottom-1.5 top-0 overflow-hidden" />}
+            {inviting && <AddWidgetCard handle={null} className="absolute inset-1.5 overflow-hidden" />}
           </div>
         );
       })}
@@ -157,7 +179,8 @@ function Dash({ zone, title, name, shown, panel, onShow, onRest }: {
   name?: string;
   shown: boolean;
   panel: string;
-  onShow: () => void;
+  /** `finger`: a tap, which has no hover to bring the bar with. */
+  onShow: (finger: boolean) => void;
   onRest: () => void;
 }): ReactElement {
   const { dragging, accepts } = useWidgetHost();
@@ -178,8 +201,9 @@ function Dash({ zone, title, name, shown, panel, onShow, onRest }: {
   }, [over]);
   return (
     <button ref={setNodeRef} type="button" role="tab" aria-selected={shown} aria-controls={shown ? panel : undefined} aria-label={title} title={title}
-      tabIndex={shown ? 0 : -1} onClick={onShow} data-column-dash={zone}
-      className={cn('group/dash flex h-6 min-w-6 items-center justify-center rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring', shown && name ? 'shrink' : 'shrink-0', dragging !== null && !shown && 'min-w-9')}>
+      tabIndex={shown ? 0 : -1} onClick={(e) => onShow((e.nativeEvent as Partial<globalThis.PointerEvent>).pointerType === 'touch')} data-column-dash={zone}
+      // The ring inside: the strip that scrolls would cut it.
+      className={cn('group/dash flex h-6 min-w-6 max-w-40 shrink-0 items-center justify-center rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', dragging !== null && !shown && 'min-w-9')}>
       {shown && name
         ? <span className="min-w-0 truncate text-[11.5px] font-medium text-foreground">{name}</span>
         : <span aria-hidden className={cn('h-1 rounded-full transition-[width,background-color] duration-150',
