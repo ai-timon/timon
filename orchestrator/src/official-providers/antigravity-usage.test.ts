@@ -131,9 +131,9 @@ const usageModule = await import('../../official-providers/provider-acp/lib/anti
   probeLeftovers(dataDir: string, workspace: string, now?: number): Promise<string[]>;
   createAntigravityUsage(opts: {
     services: typeof ctx.provider; names: readonly string[]; env: Record<string, string>;
-    signIn: string; timeoutMs?: number; dataDir?: string;
+    signIn: string; timeoutMs?: number; dataDir?: string; fetchImpl?: typeof fetch;
   }): {
-    getUsage(profile?: { cmd?: string; env?: Record<string, string> }, options?: { force?: boolean; now?: number }): Promise<{ windows: Record<string, { utilization: number; resets_at: string | null; group?: string } | null>; extra: null; modelGroups?: Record<string, string> }>;
+    getUsage(profile?: { cmd?: string; env?: Record<string, string> }, options?: { force?: boolean; notBefore?: number; now?: number }): Promise<{ windows: Record<string, { utilization: number; resets_at: string | null; group?: string } | null>; extra: null; modelGroups?: Record<string, string> }>;
     signedIn(profile?: { cmd?: string; env?: Record<string, string> }, options?: { read?: boolean }): Promise<boolean | null>;
     forget(): void;
     leftoverSweep(): Promise<number> | null;
@@ -659,6 +659,95 @@ test('a failure is cached too, so polling does not start agy every 30 s', { skip
   assert.equal(run.pids().length, 1);
   await assert.rejects(usage.getUsage(undefined, { force: true }));
   assert.equal(run.pids().length, 2);
+});
+
+/* ── A re-check of a sidelined account (`notBefore`), on every system ───────── */
+
+/**
+ * The probe over an agy played in this process, for the systems the stand-in script does not run on:
+ * `starts` counts the readings, `leavesServer` keeps its server listening once agy is gone (`leftover`).
+ */
+async function inProcessProbe(remaining: () => number) {
+  const { createServer } = await import('node:net');
+  const listen = async () => {
+    const server = createServer((socket) => socket.destroy());
+    await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', () => resolve()); });
+    return { port: (server.address() as { port: number }).port, close: () => new Promise((resolve) => { server.close(resolve); }) };
+  };
+  const agy = { starts: 0, leavesServer: false, leftover: null as Awaited<ReturnType<typeof listen>> | null };
+  const { runtime } = ctx.provider;
+  const services = {
+    binary: {
+      converse: async (_name: string, args: string[]) => {
+        agy.starts += 1;
+        const server = await listen();
+        if (agy.leavesServer) agy.leftover = server;
+        else await server.close();
+        writeFileSync(args[1]!, `Language server listening on random port at ${server.port} for HTTP\n`);
+        return { pid: null, exited: new Promise(() => undefined) };
+      },
+      probe: async () => ({ code: 0, timedOut: false }),
+    },
+    runtime: {
+      ...runtime,
+      acp: {
+        ...runtime.acp,
+        transportOver: () => ({
+          cwd: process.env.TIMON_HOME!,
+          transport: {
+            alive: false,
+            initialize: async () => ({}),
+            newSession: async () => ({ sessionId: 'in-process', result: {} }),
+          },
+          stop: async () => undefined,
+        }),
+      },
+    },
+  } as unknown as typeof ctx.provider;
+  const usage = createAntigravityUsage({
+    services, names: ['agy'], env: SWITCHES, signIn: SIGN_IN, dataDir: emptyAgyDir(),
+    fetchImpl: async () => Response.json({
+      response: { groups: [{ displayName: 'Gemini Models', buckets: [{ bucketId: 'w', window: 'weekly', remainingFraction: remaining(), resetTime: '2099-01-01T00:00:00Z' }] }] },
+    }),
+  });
+  return { agy, usage };
+}
+
+test('a re-check reads again past a reading older than the failure, and only past that one', async () => {
+  let remaining = 0.4;
+  const { agy, usage } = await inProcessProbe(() => remaining);
+  const used = async (options?: { force?: boolean; notBefore?: number; now?: number }) =>
+    (await usage.getUsage(undefined, options)).windows['Gemini Models']?.utilization;
+  const before = Date.now();
+  assert.equal(await used(), 60);
+  remaining = 0;
+  assert.equal(await used(), 60, 'polling keeps the cache');
+  assert.equal(await used({ notBefore: before }), 60, 'a reading taken since the failure answers');
+  assert.equal(agy.starts, 1);
+  const failure = Date.now() + 1;
+  while (Date.now() < failure) await new Promise((resolve) => setTimeout(resolve, 1));
+  assert.equal(await used({ notBefore: failure }), 100, 'the older reading does not');
+  assert.equal(agy.starts, 2);
+  assert.equal(await used({ notBefore: failure }), 100);
+  assert.equal(agy.starts, 2, 'one new reading per failure, then the cache again');
+});
+
+test('a re-check never retries a reading held by a server agy left: only the ↻ does', async () => {
+  const { agy, usage } = await inProcessProbe(() => 0.4);
+  agy.leavesServer = true;
+  try {
+    await assert.rejects(usage.getUsage(), { name: 'LeftoverServerError' });
+    const later = Date.now() + 60 * 60_000;
+    await assert.rejects(usage.getUsage(undefined, { notBefore: later, now: later }), { name: 'LeftoverServerError' });
+    assert.equal(agy.starts, 1, 'no agy started by the re-check');
+  } finally {
+    await agy.leftover?.close();
+  }
+  agy.leavesServer = false;
+  await usage.getUsage(undefined, { force: true });
+  assert.equal(agy.starts, 2, 'the ↻ reads again');
+  await usage.getUsage();
+  assert.equal(agy.starts, 2, 'and the hold is gone');
 });
 
 /* ── The conversations earlier versions left ──────────────────────────────── */

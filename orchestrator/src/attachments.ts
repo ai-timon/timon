@@ -250,9 +250,13 @@ const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
 export function safeAttachmentName(raw: string, ext: string): string {
   const base = raw.split(/[\\/]/).pop() ?? '';
   const stem = base.slice(0, Math.max(0, base.length - ext.length - 1));
-  let clean = stem.replace(/[^\w.() -]+/g, '_').replace(/^[.\s]+/, '').replace(/[.\s]+$/, '');
-  if (!clean || WINDOWS_RESERVED.test(clean.split('.')[0] ?? '')) clean = `_${clean || 'file'}`;
-  return `${clean.slice(0, 120 - ext.length - 1)}.${ext}`;
+  // Cut first, trim second: the cut itself can end on a dot or a space.
+  const fit = (s: string): string => s.slice(0, 120 - ext.length - 1).replace(/[.\s]+$/, '');
+  const clean = fit(stem.replace(/[^\w.() -]+/g, '_').replace(/^[.\s]+/, ''));
+  // Tested on the cut name, which may have become a device name. Windows ignores
+  // the spaces before the first dot: `con .foo` is still the device.
+  const reserved = WINDOWS_RESERVED.test((clean.split('.')[0] ?? '').trim());
+  return `${!clean || reserved ? fit(`_${clean || 'file'}`) : clean}.${ext}`;
 }
 export const safeTaskAttachmentName = safeAttachmentName;
 

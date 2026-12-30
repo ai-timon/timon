@@ -26,10 +26,14 @@
  * copilot), so a reading taken in that window may predate the failure itself.
  * Without that bound, the night of 2026-08-22 (36 turns into a dry backend in a
  * row) would come back, one spawn per minute.
+ *
+ * A probe may cache for longer than the interval (15 min for antigravity, whose
+ * every reading starts its CLI), so a reading that would LIFT an exclusion must
+ * also be newer than the failure (`probeUsage`).
  */
 import { dbApi } from './db.js';
 import { asBackendName, getBackend, type BackendName } from './backends/index.js';
-import type { AccountUsage } from './backends/types.js';
+import type { AccountUsage, UsageProbeOptions } from './backends/types.js';
 import { quotaGroupOf } from './backends/quota-groups.js';
 import { getBackendUsage } from './usage.js';
 import { messageTime } from './message-dates.js';
@@ -132,18 +136,36 @@ export function usageVerdict(usage: AccountUsage, now = Date.now(), group?: stri
   return open ? { state: 'open' } : null;
 }
 
-type Probe = (backend: BackendName, group: string | null) => Promise<UsageVerdict | null>;
+/** `notedAt`: when the failure behind the exclusion was recorded, in ms epoch. */
+type Probe = (backend: BackendName, group: string | null, notedAt: number) => Promise<UsageVerdict | null>;
 
-async function probeUsage(backend: BackendName, group: string | null): Promise<UsageVerdict | null> {
+/**
+ * Asks the usage probe, its cache included, then asks again for a reading newer
+ * than the failure when the answer is "open". Only that answer can be wrong for
+ * being old: a window seen full stays full until its reset. Asking for a new
+ * reading every time would start the antigravity CLI at each sweep, for as long
+ * as a weekly quota stays out.
+ *
+ * Never `force`: that is a person's ↻, the only thing that may retry a failure
+ * the probe holds (a server agy left running).
+ */
+async function probeUsage(backend: BackendName, group: string | null, notedAt: number): Promise<UsageVerdict | null> {
+  const ask = async (options?: UsageProbeOptions): Promise<UsageVerdict | null> => {
+    const report = await getBackendUsage(backend, options);
+    if (!report.supported || !report.connected) return null;
+    return usageVerdict(report.usage, undefined, group);
+  };
+  const reading = async (): Promise<UsageVerdict | null> => {
+    const verdict = await ask();
+    return verdict?.state === 'open' ? ask({ notBefore: notedAt }) : verdict;
+  };
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), PROBE_TIMEOUT_MS);
     timer.unref();
   });
   try {
-    const report = await Promise.race([getBackendUsage(backend), timeout]);
-    if (!report || !report.supported || !report.connected) return null;
-    return usageVerdict(report.usage, undefined, group);
+    return await Promise.race([reading(), timeout]);
   } catch {
     return null;
   } finally {
@@ -155,12 +177,12 @@ let probe: Probe = probeUsage;
 
 /** One in-flight probe per (backend, group), so a spawn and the sweep asking for
  *  the same reserve share one request instead of hitting the provider twice. */
-function probeOnce(name: BackendName, group: string | null): Promise<UsageVerdict | null> {
+function probeOnce(name: BackendName, group: string | null, notedAt: number): Promise<UsageVerdict | null> {
   const key = testKey(name, group);
   const running = inflight.get(key);
   if (running) return running;
   lastProbe.set(key, Date.now());
-  const pending = probe(name, group).catch(() => null).finally(() => inflight.delete(key));
+  const pending = probe(name, group, notedAt).catch(() => null).finally(() => inflight.delete(key));
   inflight.set(key, pending);
   return pending;
 }
@@ -237,7 +259,7 @@ async function accountStanding(name: BackendName, welcomeRetry?: boolean): Promi
   if (now - Math.max(row.noted_at, lastTrial.get(testKey(name, null)) ?? 0) < RECHECK_INTERVAL_MS) return 'dry';
 
   if (row.kind === 'rate_limit') {
-    const verdict = await probeOnce(name, null);
+    const verdict = await probeOnce(name, null, row.noted_at);
     // The registry may have moved while the probe ran: a turn that succeeded
     // cleared it, or a fresh failure re-recorded it. Its newest state wins.
     const current = dbApi.getBackendCooldown(name);
@@ -274,7 +296,7 @@ async function groupStanding(name: BackendName, group: string, welcomeRetry?: bo
   if (welcomeRetry && !row.exact) return 'open';
   if (now - Math.max(row.noted_at, lastTrial.get(testKey(name, group)) ?? 0) < RECHECK_INTERVAL_MS) return 'dry';
 
-  const verdict = await probeOnce(name, group);
+  const verdict = await probeOnce(name, group, row.noted_at);
   // The registry may have moved while the probe ran: a turn that succeeded
   // cleared it, or a fresh failure re-recorded it. Its newest state wins.
   const current = dbApi.getBackendGroupCooldown(name, group);

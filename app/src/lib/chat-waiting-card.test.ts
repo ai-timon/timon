@@ -270,7 +270,11 @@ test('a form that opens takes neither the focus nor the reading position', async
     await chat.act(() => chat.composer().focus());
     await chat.type(chat.composer(), 'half a sen');
 
-    // Someone reading higher up stays there.
+    // Someone reading higher up stays there. They scroll up from the end,
+    // where the thread opened: following stops on a move up, and a move down
+    // far from the end keeps it (`chat-follow.ts`).
+    scroller.scrollTop = 3400;
+    await chat.act(() => { scroller.dispatchEvent(new window.Event('scroll')); });
     scroller.scrollTop = 1000;
     await chat.act(() => { scroller.dispatchEvent(new window.Event('scroll')); });
     await chat.live(asks('f1', [{ question: 'Which name?' }]));
@@ -288,6 +292,68 @@ test('a form that opens takes neither the focus nor the reading position', async
     await resized();
     assert.equal(scroller.scrollTop, 4000, 'pinned to the bottom (jsdom does not clamp)');
     assert.deepEqual(chat.scrolledTo, []);
+  });
+});
+
+/** The thread's measures, as a browser gives them, under the test's control. */
+function measured(chat: Chat) {
+  const scroller = document.querySelector<HTMLElement>('[data-chat-thread]')!;
+  const box = { top: 0, height: 4000, client: 600 };
+  Object.defineProperty(scroller, 'scrollHeight', { get: () => box.height, configurable: true });
+  Object.defineProperty(scroller, 'clientHeight', { get: () => box.client, configurable: true });
+  Object.defineProperty(scroller, 'scrollTop', { get: () => box.top, set: (top: number) => { box.top = top; }, configurable: true });
+  return {
+    scroller,
+    box,
+    scrolled: (top: number) => chat.act(() => { box.top = top; scroller.dispatchEvent(new window.Event('scroll')); }),
+    resized: () => chat.act(() => chat.observed.get(scroller)?.()),
+  };
+}
+
+test('a conversation behind another tab is where it was left when shown again', async () => {
+  await withChat(thread(says('go')), async (chat) => {
+    const { box, scrolled, resized } = measured(chat);
+    await scrolled(3400);
+    await scrolled(1000);
+    // Hidden (`display: none`, `island-workspace.tsx`): no box, every measure
+    // is 0, and the thread is told it resized.
+    Object.assign(box, { top: 0, height: 0, client: 0 });
+    await resized();
+    // Shown again: the browser puts the position back, without a scroll event.
+    Object.assign(box, { top: 1000, height: 4000, client: 600 });
+    await resized();
+    assert.equal(box.top, 1000, 'read up the thread, not thrown to its end');
+
+    // Followed when hidden, the thread follows what came in meanwhile.
+    await scrolled(3400);
+    Object.assign(box, { top: 0, height: 0, client: 0 });
+    await chat.live(ev('assistant', { message: { content: [{ type: 'text', text: 'Meanwhile.' }] } }));
+    await resized();
+    Object.assign(box, { top: 3400, height: 4500, client: 600 });
+    await resized();
+    assert.equal(box.top, 4500, 'pinned to the bottom (jsdom does not clamp)');
+  });
+});
+
+test('the browser does not anchor the thread while it follows its end', async () => {
+  // A bubble above crossing into `content-visibility` (`globals.css`) drops to
+  // its placeholder height when a message lands; anchoring then moved the
+  // thread up, which read as the reader leaving. Only a real browser lays
+  // that out: what is tested here is that anchoring is off while following.
+  await withChat(thread(says('go')), async (chat) => {
+    const { scroller, box, scrolled } = measured(chat);
+    await scrolled(3400);
+    assert.equal(scroller.style.overflowAnchor, 'none');
+    await scrolled(3399);
+    assert.equal(scroller.style.overflowAnchor, '', 'one pixel up: released, anchoring keeps the lines being read in place');
+    await scrolled(3400);
+    assert.equal(scroller.style.overflowAnchor, 'none', 'back at the end');
+    await scrolled(1000);
+    assert.equal(scroller.style.overflowAnchor, '');
+    await chat.send('And the logs?');
+    assert.equal(scroller.style.overflowAnchor, 'none', 'sending follows again, before the message lands');
+    await chat.live(says('And the logs?'));
+    assert.equal(box.top, 4000, 'pinned to the bottom (jsdom does not clamp)');
   });
 });
 

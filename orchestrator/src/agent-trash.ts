@@ -24,7 +24,7 @@
  * Pure filesystem: the bus events and the table stay with `agent.ts`, which
  * calls in here.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, isAbsolute } from 'node:path';
 import { AGENT_TRASH_DIR, agentDir } from './paths.js';
 import { settingBool, settingInt } from './settings.js';
@@ -92,19 +92,60 @@ function entryId(name: string, at: Date): string {
   return `${day}-${time}-${name}`;
 }
 
+/** Removes a folder without ever throwing: for what is left once the outcome is settled. */
+function discard(dir: string): void {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch (err) {
+    console.warn(`[agent-trash] could not remove ${dir}: ${(err as Error).message}`);
+  }
+}
+
+/** The source of a move is damaged and could not be repaired: the destination is the only whole copy. */
+class SourceLostError extends Error {}
+
 /**
  * `rename` when it can (same volume, instant), copy-then-remove when it
  * cannot: across volumes (EXDEV), or on Windows when a handle inside the
  * folder makes the rename fail (EPERM/EBUSY) while a copy still reads it.
+ *
+ * All or nothing: when it throws, `from` is whole and `to` is gone, so the
+ * caller can try again. `to` must not exist beforehand. Sole exception,
+ * `SourceLostError`: `to` is kept, because removing it would lose files.
  */
 function moveDir(from: string, to: string): void {
   try {
     renameSync(from, to);
+    return;
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code !== 'EXDEV' && code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') throw err;
+  }
+  try {
     copyTree(from, to);
+  } catch (err) {
+    discard(to);
+    throw err;
+  }
+  try {
     rmSync(from, { recursive: true, force: true });
+  } catch (err) {
+    // A recursive removal stops at the locked file, with others already gone:
+    // `from` gets back what it lost before the copy is dropped. What is still
+    // there is left alone, a locked file could not be overwritten anyway.
+    try {
+      copyTree(to, from, (source) => {
+        const kept = lstatSync(join(from, relative(to, source)), { throwIfNoEntry: false });
+        return !kept || kept.isDirectory();
+      });
+    } catch (repair) {
+      throw new SourceLostError(
+        `${(err as Error).message}; ${from} is incomplete (${(repair as Error).message}), its whole copy is in ${to}`,
+        { cause: err },
+      );
+    }
+    discard(to);
+    throw err;
   }
 }
 
@@ -199,31 +240,48 @@ export function trashAgentDir(
   const dir = join(AGENT_TRASH_DIR, id);
   mkdirSync(dir, { recursive: true });
   const stored: StoredEntry = { name, deleted_at: now.getTime(), deleted_by: opts.deletedBy ?? null, skills: opts.skills ?? [] };
-  // The marker first: a move interrupted halfway still leaves an entry that
-  // names what it holds, instead of an anonymous folder.
-  writeFileSync(join(dir, ENTRY_FILE), JSON.stringify(stored, null, 2) + '\n');
-  moveDir(agentDir(name), join(dir, PAYLOAD_DIR));
+  try {
+    // The marker first: a move interrupted halfway still leaves an entry that
+    // names what it holds, instead of an anonymous folder.
+    writeFileSync(join(dir, ENTRY_FILE), JSON.stringify(stored, null, 2) + '\n');
+    moveDir(agentDir(name), join(dir, PAYLOAD_DIR));
+  } catch (err) {
+    // The agent is still in place: no entry for a deletion that did not happen.
+    if (!(err instanceof SourceLostError)) discard(dir);
+    throw err;
+  }
   return toEntry(id, stored, agentTrashRetentionDays());
 }
 
-/** Newest first. Folders without a readable `entry.json` are skipped, not shown. */
-export function listAgentTrash(): AgentTrashEntry[] {
+/**
+ * `includeGhosts`: also the entries whose `agent/` folder is gone, which
+ * nothing can restore. Hidden from the user, but the purge has to clear them,
+ * and the boot sweeps must not take what is parked under one for abandoned.
+ */
+type TrashLookup = { includeGhosts?: boolean };
+
+function readEntry(dir: string, opts: TrashLookup): StoredEntry | null {
+  return opts.includeGhosts || existsSync(join(dir, PAYLOAD_DIR)) ? readStored(dir) : null;
+}
+
+/** Newest first. Folders without a readable `entry.json` or without the agent are skipped, not shown. */
+export function listAgentTrash(opts: TrashLookup = {}): AgentTrashEntry[] {
   if (!existsSync(AGENT_TRASH_DIR)) return [];
   const days = agentTrashRetentionDays();
   const out: AgentTrashEntry[] = [];
   for (const id of readdirSync(AGENT_TRASH_DIR)) {
     const dir = entryDir(id);
     if (!dir) continue;
-    const stored = readStored(dir);
+    const stored = readEntry(dir, opts);
     if (stored) out.push(toEntry(id, stored, days));
   }
   return out.sort((a, b) => b.deleted_at - a.deleted_at || (a.id < b.id ? 1 : -1));
 }
 
-export function getAgentTrashEntry(id: string): AgentTrashEntry | null {
+export function getAgentTrashEntry(id: string, opts: TrashLookup = {}): AgentTrashEntry | null {
   const dir = entryDir(id);
   if (!dir || !existsSync(dir)) return null;
-  const stored = readStored(dir);
+  const stored = readEntry(dir, opts);
   return stored ? toEntry(id, stored, agentTrashRetentionDays()) : null;
 }
 
@@ -257,7 +315,7 @@ export type AgentTrashRestore =
 export function restoreAgentDir(id: string): AgentTrashRestore {
   const entry = getAgentTrashEntry(id);
   const dir = entryDir(id);
-  if (!entry || !dir || !existsSync(join(dir, PAYLOAD_DIR))) {
+  if (!entry || !dir) {
     return { ok: false, code: 'not_found', error: `no trashed agent ${id}` };
   }
   if (existsSync(agentDir(entry.name))) {
@@ -265,7 +323,9 @@ export function restoreAgentDir(id: string): AgentTrashRestore {
   }
   const stored = readStored(dir);
   moveDir(join(dir, PAYLOAD_DIR), agentDir(entry.name));
-  rmSync(dir, { recursive: true, force: true });
+  // The agent is back: a locked `entry.json` must not stop the caller from
+  // giving it its skills, memory and references. What stays is purged later.
+  discard(dir);
   return { ok: true, entry, refs: stored?.refs ?? null, skills: stored?.skills ?? [] };
 }
 
@@ -281,7 +341,7 @@ export function purgeAgentTrashEntry(id: string): boolean {
 export function purgeExpiredAgentTrash(now: number = Date.now()): string[] {
   if (agentTrashRetentionDays() === 0) return [];
   const purged: string[] = [];
-  for (const entry of listAgentTrash()) {
+  for (const entry of listAgentTrash({ includeGhosts: true })) {
     if (entry.expires_at === null || entry.expires_at > now) continue;
     try {
       if (purgeAgentTrashEntry(entry.id)) purged.push(entry.id);

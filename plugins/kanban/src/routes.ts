@@ -7,24 +7,17 @@
  */
 import express, { type Router } from 'express';
 import type { z as Zod } from 'zod';
-import type { AgentConfig } from '../../../orchestrator/src/agent.js';
-import type { dbApi, MissionRunnerRow, TaskDeleteOutcome, TaskDeleteResult, TaskRow, TaskStatus, TaskType } from '../../../orchestrator/src/db.js';
-import type { scopedDb } from '../../../orchestrator/src/users/scoped-db.js';
-import type { SeriesLlmChoice, TaskLlmCache, TaskRouting } from '../../../orchestrator/src/dispatcher.js';
-import type { FallbackRuleInput } from '../../../orchestrator/src/series-service.js';
-import type { Pipeline, PipelineDefinition } from '../../../orchestrator/src/pipelines.js';
-import type { RoleSpec } from '../../../orchestrator/src/projects.js';
+import type {
+  AgentConfig, DispatchWait, FallbackRuleInput, LinkRow, MissionRunnerRow, Notify, PendingPermissionSummary, Pipeline,
+  PipelineDefinition, ProjectMatch, QueryRow, RoleSpec, SeriesLlmChoice, TaskDeleteOutcome, TaskDeleteResult,
+  TaskListScope, TaskLlmCache, TaskRouting, TaskRow, TaskStatus, TaskType,
+} from '../../../packages/sdk/system/index.js';
 import { approvalDetail, approvalView, pendingApprovalsByTask, type ApprovalView } from './approval-routes.js';
 import { awaitingPersonView, pendingHumanStepsByTask, personDetail, type AwaitingPersonView } from './human-step-routes.js';
-import type { Notify } from '../../../orchestrator/src/integration-poller.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { checkStepClose } from '../../../orchestrator/src/kanban/step-output-close.js';
 import { parsePipelineCreateBody, parsePipelineRunBody, parsePipelineUpdateBody } from './pipeline-body.js';
-import type { PendingPermissionSummary } from '../../../orchestrator/src/permissions.js';
-import type { DispatchWait } from '../../../orchestrator/src/dispatch-wait.js';
-import type { LinkRow, ProjectMatch, QueryRow, TaskListScope } from '../../../orchestrator/src/kanban/task-list-query.js';
-import { timon } from './timon.js';
+import { timon, type Timon } from './timon.js';
 
 const { z } = timon.kit;
 
@@ -70,7 +63,7 @@ export function boardStatusRow<T extends TaskRow>(task: T): T {
  */
 function readablePendingPermissions(
   tasks: readonly TaskRow[],
-  scope: ReturnType<typeof scopedDb>,
+  scope: ReturnType<Timon['kanban']['scopedDb']>,
 ): Map<string, PendingPermissionSummary> {
   const summaries = timon.kanban.pendingPermissionSummaries();
   if (summaries.size === 0) return summaries;
@@ -403,7 +396,7 @@ function rejectUnprovenClose(res: express.Response, task: TaskRow, sha: string |
   return false;
 }
 
-export type { TaskCreateBody } from '../../../orchestrator/src/kanban/task-create-body.js';
+export type { TaskCreateBody } from '../../../packages/sdk/system/index.js';
 
 /**
  * A pipeline's steps carry the extras a task does: an agent's token that adds a
@@ -1495,7 +1488,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     // A user pipeline step's contract, on the closing to DONE only: the sha it
     // hands over goes through the checks above as if the body had sent it.
     const closingDone = timon.kanban.normalizeTaskStatusInput(body.status) === 'DONE' && task.status !== 'DONE';
-    let accepted: Extract<ReturnType<typeof checkStepClose>, { ok: true }>['accepted'] = null;
+    let accepted: Extract<ReturnType<Timon['kanban']['checkStepClose']>, { ok: true }>['accepted'] = null;
     if (body.output !== undefined && !closingDone) {
       const detail = 'output is only read when the call closes the task as DONE';
       res.status(400).json(timon.kit.apiError('step_output_unexpected', detail, { detail }));
@@ -1588,7 +1581,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
             byPerson: timon.identity.isPersonAuth(req.auth),
           });
         } else {
-          timon.kanban.db.updateTaskStatus(req.params.id, nextStatus as Parameters<typeof dbApi.updateTaskStatus>[1], {
+          timon.kanban.db.updateTaskStatus(req.params.id, nextStatus as Parameters<Timon['kanban']['db']['updateTaskStatus']>[1], {
             blockedReason: body.blocked_reason,
             doneComment: body.done_comment,
           });

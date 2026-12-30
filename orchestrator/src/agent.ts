@@ -41,7 +41,7 @@ import {
 import { projectOfTask, registeredProjects, resolveBrowserProject, taskIdOfMission, taskIdOfSource } from './browser-project.js';
 import { missionRunsTask, missionTaskIds } from './mission-tasks.js';
 import { resolveMissionCwd } from './mission-cwd.js';
-import { noteToolCalls, noteToolResults, projectSeriesIds, writeTargetsOf, type WriteScope } from './cross-project-writes.js';
+import { isFileReadCall, noteToolCalls, noteToolResults, projectSeriesIds, writeTargetsOf, type WriteScope } from './cross-project-writes.js';
 import { markGoogleToolResults, noteGoogleToolUses } from './google-content.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
@@ -476,7 +476,7 @@ export type RunningAgent = {
   /** Fence refusals already recorded for this process, by path (`noteFenceRefusalIn`). */
   fenceRefusals?: Map<string, FenceRefusal>;
   /** Tool calls of this process by id, to know what produced an output (`noteFenceToolCalls`). */
-  fenceToolCalls?: Map<string, { mcp: boolean; readOnly: boolean }>;
+  fenceToolCalls?: Map<string, FenceToolCall>;
   /** A refusal naming no path was already said for this process (`noteFenceSuspicionIn`). */
   fenceSuspected?: boolean;
   /** Model requested DURING an active turn, to apply at `result`. A hot
@@ -5829,22 +5829,26 @@ function noteFenceRefusalIn(agent: RunningAgent, output: string, readOnly = fals
   return refusal;
 }
 
+/** What a tool call is, as far as reading a fence refusal in its result goes (`noteFenceToolCalls`). */
+type FenceToolCall = { mcp: boolean; readOnly: boolean; fileRead: boolean };
+
 /**
  * Remembers what each tool call of an `assistant` event is, so its result can be read
  * accordingly: the output of an MCP tool (`mission_status` carries another mission's text) is
- * never scanned, and a call that writes nothing cannot have been refused a write.
+ * never scanned, a call that writes nothing cannot have been refused a write, and what a
+ * file-read tool returns when it succeeds is the file's own content.
  */
 function noteFenceToolCalls(agent: RunningAgent, payload: unknown): void {
   const content = (payload as { message?: { content?: unknown } } | null)?.message?.content;
   if (!Array.isArray(content)) return;
-  const calls = agent.fenceToolCalls ?? new Map<string, { mcp: boolean; readOnly: boolean }>();
+  const calls = agent.fenceToolCalls ?? new Map<string, FenceToolCall>();
   agent.fenceToolCalls = calls;
-  for (const block of content as Array<{ type?: unknown; id?: unknown; name?: unknown; input?: unknown }>) {
+  for (const block of content as Array<{ type?: unknown; id?: unknown; name?: unknown; input?: unknown; acp_kind?: unknown }>) {
     if (block?.type !== 'tool_use' || typeof block.id !== 'string' || typeof block.name !== 'string') continue;
     if (calls.size >= 200) calls.delete(calls.keys().next().value as string);
     let readOnly = false;
     try { readOnly = writeTargetsOf(block.name, block.input, agent.writeScope?.cwd ?? process.cwd()).length === 0; } catch { /* unknown shape: not read-only */ }
-    calls.set(block.id, { mcp: block.name.startsWith('mcp__'), readOnly });
+    calls.set(block.id, { mcp: block.name.startsWith('mcp__'), readOnly, fileRead: isFileReadCall(block) });
   }
 }
 
@@ -8621,9 +8625,10 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   // right after the output that met it, instead of only when a turn bounces (TODO #1167). Outside a
   // turn a tool output is history, not something this process just met.
   if (type === 'user' && agent.turnActive && agent.fence?.state === 'fenced') {
-    for (const { id, text } of toolResultEntries(payload)) {
+    for (const { id, text, isError } of toolResultEntries(payload)) {
       const call = id ? agent.fenceToolCalls?.get(id) : undefined;
-      if (call?.mcp) continue;
+      // A file read that succeeded returns the file: a refusal it quotes was never met here (#845).
+      if (call?.mcp || (call?.fileRead && !isError)) continue;
       if (noteFenceRefusalIn(agent, text, call?.readOnly ?? false)) break;
     }
   }

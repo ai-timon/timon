@@ -3,9 +3,7 @@
  * nightly backup, which is one of them.
  */
 import type { Request, Response, Router } from 'express';
-import type { AgentConfig } from '../../../orchestrator/src/agent-config.js';
-import type { ApiErrorBody } from '../../../orchestrator/src/api-error.js';
-import type { RoutineExtras, RoutineRow, TaskType } from '../../../orchestrator/src/db.js';
+import type { AgentConfig, ApiErrorBody, RoutineExtras, RoutineRow, TaskType } from '../../../packages/sdk/system/index.js';
 import { awaitsActivation, canOfferActivation, offerActivation, registerActivationCard, ROUTINE_ON_CARD } from './activation-card.js';
 import { timon } from './timon.js';
 

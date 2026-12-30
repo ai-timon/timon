@@ -17,6 +17,7 @@
  */
 import { BUILTIN_DECLARATIONS, type CliLatestSource } from './backends/builtin-declarations.js';
 import { config } from './config/load.js';
+import { compareVersions as compareReleaseVersions } from './data-version.js';
 import { whichBin } from './doctor.js';
 import { otherBinaryCopies } from './host/binary-path.js';
 import { getHost } from './host/index.js';
@@ -33,20 +34,12 @@ export function parseCliVersion(output: string): string | null {
   return VERSION.exec(output)?.[1] ?? null;
 }
 
-/** Semver order, enough for release versions: numbers first, a prerelease below its release. */
+/**
+ * SemVer precedence, a prerelease below its release and `rc.10` after `rc.2`. Every version here
+ * comes out of `parseCliVersion`; one that is no version would compare equal: no update to offer.
+ */
 export function compareVersions(a: string, b: string): number {
-  const [coreA = '', preA] = a.split('-', 2);
-  const [coreB = '', preB] = b.split('-', 2);
-  const partsA = coreA.split('.').map(Number);
-  const partsB = coreB.split('.').map(Number);
-  for (let i = 0; i < 3; i += 1) {
-    const diff = (partsA[i] ?? 0) - (partsB[i] ?? 0);
-    if (diff !== 0) return Math.sign(diff);
-  }
-  if (preA === preB) return 0;
-  if (preA === undefined) return 1;
-  if (preB === undefined) return -1;
-  return preA < preB ? -1 : 1;
+  return compareReleaseVersions(a, b) ?? 0;
 }
 
 /** The registry's `latest` document of a package, scope included (`@scope%2Fname`). */
@@ -178,8 +171,11 @@ export function refreshCliVersions(names?: readonly string[], deps: VersionDeps 
     if (!online) published.clear();
     if (!names) lastCheckAt = Date.now();
   })();
-  if (!names) running = run.finally(() => { running = null; });
-  return run;
+  if (names) return run;
+  // The caller gets the very promise kept in `running`: a second one derived from `run` would
+  // reject with nobody listening.
+  running = run.finally(() => { running = null; });
+  return running;
 }
 
 /**

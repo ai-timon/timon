@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { Request, Router } from 'express';
-import type { WorkflowRow, WorkflowRunNodeRow } from '../../../orchestrator/src/system-api/workflows.js';
+import type { WorkflowRow, WorkflowRunNodeRow } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 type WorkflowNodes = Array<{ id: string; type: string; config: Record<string, unknown> }>;
@@ -49,6 +49,19 @@ function workflowError(res: { status: (code: number) => { json: (body: unknown) 
  if (e instanceof ScriptAuthorRefused) { res.status(403).json(scriptAuthorRefusal(e)); return; }
  res.status(400).json(timon.workflows.describeWorkflowError(e));
 }
+/**
+ * Whether a mission may close this node: the one its current attempt runs in,
+ * or the pilot of this very run, as far as the caller may see the run. A node
+ * without a mission (script, HTTP, human) is the engine's alone to settle.
+ */
+function mayCloseNode(req: Request, runId: string, missionId: string, node: WorkflowRunNodeRow | undefined): boolean {
+ if (!node?.mission_id) return false;
+ if (node.mission_id === missionId) return true;
+ const run = visibleTo(req).getWorkflowRun(runId);
+ if (!run) return false;
+ // Only the engine writes this link, when it launches the pilot of the run.
+ try { return (JSON.parse(run.context) as { coordinatorMissionId?: unknown } | null)?.coordinatorMissionId === missionId; } catch { return false; }
+}
 /** An assigned agent must exist: the pilot is woken for every run and chat. */
 function assignedAgent(value: unknown, required: boolean): string | undefined {
  if (value === undefined || value === null) { if (required) throw new Error('agent_name required'); return undefined; }
@@ -89,7 +102,7 @@ export function registerRoutes(app:Router):void{
  // The payloads of one span of the run, read when it is opened: the run view carries none.
  app.get('/api/workflows/runs/:runId/spans/:spanId',(req,res)=>{const run=visibleTo(req).getWorkflowRun(req.params.runId);const span=run?timon.workflows.store.getRunSpan(run.id,req.params.spanId):undefined;if(!span){res.status(404).json(timon.kit.apiError('not_found', 'not found'));return;}res.json({span});});
  app.post('/api/workflows/runs/:runId/cancel',(req,res)=>{if(!visibleTo(req).getWorkflowRun(req.params.runId)){res.status(404).json(timon.kit.apiError('not_found', 'not found'));return;}const cancelled=timon.workflows.cancelRun(req.params.runId);const after=timon.workflows.store.getWorkflowRun(req.params.runId);if(cancelled&&after)timon.automations.emitAutomationEvent({kind:'workflow_run_cancelled',run:after,origin:timon.automations.automationOriginOf(req)});res.json({ok:cancelled});});
- app.post('/api/workflows/runs/:runId/nodes/:nodeId/done',(req,res)=>{const missionId=req.auth?.missionId;if(!missionId){res.status(401).json(timon.kit.apiError('mission_token_required','mission token required'));return;}const row=timon.workflows.store.listWorkflowRunNodes(req.params.runId).filter((item)=>item.node_id===req.params.nodeId).reduce<WorkflowRunNodeRow|undefined>((latest,item)=>!latest||item.attempt>latest.attempt?item:latest,undefined);if(!row||row.mission_id!==missionId){res.status(403).json(timon.kit.apiError('workflow_node_not_owned','mission token does not own this workflow node'));return;}const body=req.body as {output?:unknown;route?:unknown};if(typeof body.route!=='undefined'&&typeof body.route!=='string'){res.status(400).json(timon.kit.apiError('workflow_route_invalid','route must be a string'));return;}if(!timon.workflows.completeWorkflowNode(req.params.runId,req.params.nodeId,body.output??{},body.route??'done')){res.status(409).json(timon.kit.apiError('workflow_node_inactive','workflow node is no longer active'));return;}res.json({ok:true});});
+ app.post('/api/workflows/runs/:runId/nodes/:nodeId/done',(req,res)=>{const missionId=req.auth?.missionId;if(!missionId){res.status(401).json(timon.kit.apiError('mission_token_required','mission token required'));return;}const row=timon.workflows.store.listWorkflowRunNodes(req.params.runId).filter((item)=>item.node_id===req.params.nodeId).reduce<WorkflowRunNodeRow|undefined>((latest,item)=>!latest||item.attempt>latest.attempt?item:latest,undefined);if(!mayCloseNode(req,req.params.runId,missionId,row)){res.status(403).json(timon.kit.apiError('workflow_node_not_owned','mission token neither owns this workflow node nor coordinates its run'));return;}const body=req.body as {output?:unknown;route?:unknown};if(typeof body.route!=='undefined'&&typeof body.route!=='string'){res.status(400).json(timon.kit.apiError('workflow_route_invalid','route must be a string'));return;}if(!timon.workflows.completeWorkflowNode(req.params.runId,req.params.nodeId,body.output??{},body.route??'done')){res.status(409).json(timon.kit.apiError('workflow_node_inactive','workflow node is no longer active'));return;}res.json({ok:true});});
  app.get('/api/workflows/:id/runs',(req,res)=>{const scope=visibleTo(req);const wf=scope.getWorkflow(req.params.id);if(!wf){res.status(404).json(timon.kit.apiError('not_found', 'not found'));return;}res.json({runs:scope.listWorkflowRuns(wf.id)});});
  app.post('/api/workflows/:id/publish',(req,res)=>{try{const wf=visibleTo(req).getWorkflow(req.params.id);if(!wf){res.status(404).json(timon.kit.apiError('not_found', 'not found'));return;}timon.workflows.ensureWorkflowCoordinator(wf);const definition=timon.workflows.parseWorkflowDefinition(JSON.parse(wf.draft));refuseAgentScripts(req,definition.nodes,publishedNodes(wf));timon.workflows.assertScriptNodesAllowed(definition.nodes,wf.owner_user_id);timon.workflows.assertHttpNodesAllowed(definition.nodes,wf.owner_user_id);timon.workflows.checkWorkflowTriggers(wf,definition);if(!callerIsAgent(req))timon.workflows.pinWorkflowScripts(wf,{strict:definition.nodes,keep:publishedNodes(wf)});timon.workflows.provisionInlineWorkflowAgents(wf.slug,definition);const version=timon.workflows.store.nextWorkflowVersion(wf.id);timon.workflows.store.insertWorkflowVersion({workflow_id:wf.id,version,definition:JSON.stringify(definition),published_at:Date.now(),published_by:null});timon.workflows.armWorkflowTriggers(wf.id);res.json({version});}catch(e){workflowError(res,e);}});
  app.post('/api/workflows/:id/run',(req,res)=>{try{const wf=visibleTo(req).getWorkflow(req.params.id);if(!wf){res.status(404).json(timon.kit.apiError('not_found', 'not found'));return;}const b=req.body as {input?:unknown;draft?:boolean};const published=publishedNodes(wf);const running=b.draft?storedNodes(wf.draft):published;refuseAgentScripts(req,running,published);timon.workflows.assertScriptNodesAllowed(running,wf.owner_user_id);timon.workflows.assertHttpNodesAllowed(running,wf.owner_user_id);const run=timon.workflows.startRun(wf.id,{trigger:{kind:'api'},input:b.input,draft:b.draft});timon.automations.emitAutomationEvent({kind:'workflow_run_started',run,origin:timon.automations.automationOriginOf(req)});res.status(201).json({run});}catch(e){workflowError(res,e);}});

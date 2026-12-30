@@ -17,6 +17,15 @@ test('matches like RegExp: test, first group, whole match, no match', () => {
   assert.equal(compileBoundedRegex('^LISTEN', 'i').test(LINE), true);
 });
 
+for (const flag of ['g', 'y']) {
+  test(`the ${flag} flag does not carry the match position over to the next call`, () => {
+    const tester = compileBoundedRegex('foo', flag);
+    assert.deepEqual([1, 2, 3].map(() => tester.test('foo')), [true, true, true]);
+    const grouper = compileBoundedRegex('(foo)', flag);
+    assert.deepEqual([1, 2, 3].map(() => grouper.firstGroup('foo')), ['foo', 'foo', 'foo']);
+  });
+}
+
 test('a pattern that is not a regular expression throws a SyntaxError of this realm', () => {
   assert.throws(() => compileBoundedRegex('('), SyntaxError);
 });

@@ -370,6 +370,28 @@ test('the npm lister runs npm on a copy stripped of scripts, `.git` and `node_mo
   assert.deepEqual(await createNpmPackLister(async () => ({ code: 1, stdout: '', stderr: 'npm error code EJSONPARSE\n' }))(dir), { error: 'code EJSONPARSE' });
 });
 
+test('the npm lister copies `node_modules` only when the package bundles dependencies', async () => {
+  const cases: Array<{ json: Record<string, unknown>; copied: boolean }> = [
+    { json: { bundleDependencies: [] }, copied: false },
+    { json: { bundledDependencies: [] }, copied: false },
+    { json: { bundleDependencies: false }, copied: false },
+    { json: { bundleDependencies: ['pkg-a'] }, copied: true },
+    { json: { bundledDependencies: ['pkg-a'] }, copied: true },
+    { json: { bundleDependencies: true }, copied: true },
+    { json: { bundledDependencies: true }, copied: true },
+  ];
+  for (const { json, copied } of cases) {
+    const dir = pkg({ json, files: { 'node_modules/pkg-a/index.js': '' } });
+    let seen: boolean | null = null;
+    const exec: PackExec = async (_command, _args, opts) => {
+      seen = existsSync(join(opts.cwd, 'node_modules', 'pkg-a', 'index.js'));
+      return { code: 0, stdout: JSON.stringify([{ files: [{ path: 'package.json' }] }]), stderr: '' };
+    };
+    assert.deepEqual(await createNpmPackLister(exec)(dir), { files: ['package.json'] });
+    assert.equal(seen, copied, JSON.stringify(json));
+  }
+});
+
 test('npm that could not start is told apart from npm refusing the package, in any language', () => {
   // `env` finds no `node`: its message follows the user's locale, the exit code does not.
   assert.equal(npmCouldNotStart({ code: 127, stdout: '', stderr: '/usr/bin/env: «node»: Aucun fichier ou dossier de ce nom\n' }), true); // french-ok: the error a French system prints

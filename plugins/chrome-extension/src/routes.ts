@@ -12,10 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
 import type { z as Zod } from 'zod';
-import type { ClipRow } from '../../../orchestrator/src/chrome-extension/clips.js';
-import type { ExtensionTokenRow } from '../../../orchestrator/src/chrome-extension/store.js';
-import type { Synthesizer } from '../../../orchestrator/src/chrome-extension/voice.js';
-import type { RoleSpec, TaskRole } from '../../../orchestrator/src/projects.js';
+import type { ClipRow, ExtensionTokenRow, RoleSpec, Synthesizer, TaskRole } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const { z } = timon.kit;

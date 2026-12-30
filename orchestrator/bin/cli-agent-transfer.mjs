@@ -12,6 +12,7 @@
  * kept in memory, sent in JSON bodies only, and never printed.
  */
 import { basename, resolve } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 
 const ROUTES = '/api/plugins/agent-import';
 
@@ -54,6 +55,23 @@ async function call(io, method, route, { json, bytes, type } = {}) {
   const res = await fetch(`${io.api()}${ROUTES}/${route}`, init);
   const out = Buffer.from(await res.arrayBuffer());
   return { ok: res.ok, status: res.status, headers: res.headers, bytes: out };
+}
+
+/**
+ * One question, one line. The end of the input (Ctrl+C, Ctrl+D, a closed
+ * terminal) rejects: `readline` alone leaves its promise pending there, and the
+ * caller would never discard what it staged.
+ */
+export async function askLine(question, { input, output }) {
+  const rl = createInterface({ input, output });
+  try {
+    return await new Promise((resolveAnswer, reject) => {
+      rl.once('close', () => reject(new Error('the question was interrupted')));
+      rl.question(question).then(resolveAnswer, reject);
+    });
+  } finally {
+    rl.close();
+  }
 }
 
 const parse = (bytes) => JSON.parse(bytes.toString('utf8'));
@@ -234,36 +252,51 @@ export async function cmdAgentImport(argv, io) {
     return io.exit(2);
   }
   const { preview } = parse(previewed.bytes);
-  if (json) io.out(`${JSON.stringify(preview, null, 2)}\n`);
-  else io.out(formatPreview(preview, kept));
+  // With --json, stdout carries one document: how the command ended.
+  const outJson = (value) => io.out(`${JSON.stringify(value, null, 2)}\n`);
+  if (!json) io.out(formatPreview(preview, kept));
 
   const writing = (preview.agents ?? []).filter((a) => a.action !== 'skip').length;
   if (writing === 0) {
     await discard();
-    io.out('nothing to import.\n');
+    if (json) outJson({ status: 'skipped', applied: false, preview });
+    else io.out('nothing to import.\n');
     return;
   }
   if (!yes) {
     if (!io.isTTY()) {
       await discard();
+      if (json) outJson(preview);
       io.err('timon: nothing imported — pass --yes to import without a question\n');
       return io.exit(64);
     }
-    const answer = await io.ask(`Import ${writing} agent${writing === 1 ? '' : 's'}? [y/N] `);
+    // The person still reads what they accept: beside the JSON, on stderr.
+    if (json) io.err(formatPreview(preview, kept));
+    let answer;
+    try {
+      answer = await io.ask(`Import ${writing} agent${writing === 1 ? '' : 's'}? [y/N] `);
+    } catch {
+      // Ctrl+C or the end of input: no answer is a no, and the staged token is not left behind.
+      await discard();
+      io.err('timon: nothing imported — the question was interrupted\n');
+      return io.exit(130);
+    }
     if (!/^y(es)?$/i.test(answer.trim())) {
       await discard();
-      io.out('nothing imported.\n');
+      if (json) outJson({ status: 'cancelled', applied: false, preview });
+      else io.out('nothing imported.\n');
       return;
     }
   }
 
   const applied = await call(io, 'POST', 'apply', { json: { token, options } });
   if (!applied.ok) {
+    await discard();
     io.err(`timon: the import failed — ${errorLine(applied.status, applied.bytes)}\n`);
     return io.exit(2);
   }
   const result = parse(applied.bytes);
-  if (json) io.out(`${JSON.stringify(result, null, 2)}\n`);
+  if (json) outJson(result);
   else {
     for (const agent of result.agents ?? []) {
       io.out(`  ${agent.status.padEnd(7)} ${agent.displayName}${agent.agent ? ` → ${agent.agent}` : ''}${agent.error ? `: ${agent.error}` : ''}\n`);

@@ -13,7 +13,7 @@
  */
 import type { Request, Response, Router } from 'express';
 import type { z as Zod } from 'zod';
-import type { TriggerRow } from '../../../orchestrator/src/triggers/store.js';
+import type { TriggerRow } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const { z } = timon.kit;

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import type { Request, Response, Router } from 'express';
-import type { AgentScope, ComputerActor, ComputerCommand, PreparedAction } from '../../../orchestrator/src/system-api/computer.js';
+import type { AgentScope, ComputerActor, ComputerCommand, PreparedAction } from '../../../packages/sdk/system/index.js';
 import { computerActionDecision } from './action-rules.js';
 import { registerComputerHostRoutes } from './hosts-routes.js';
 import { timon } from './timon.js';

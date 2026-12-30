@@ -23,10 +23,11 @@ const { registerRoutes } = await import('../../../plugins/triggers/src/routes.js
 (await import('../../../plugins/triggers/src/timon.js')).useTimon(await (await import('../../tests/helpers/system-api.js')).systemApi('triggers'));
 const { registerLayoutProposalRoutes } = await import('../plugins-bundled/settings/layout-proposals.js');
 const { createBodyParser } = await import('../kernel/body-parser.js');
-const { getTrigger, listDeliveries, setNextRun } = await import('./store.js');
+const { getTrigger, listDeliveries, recordDelivery, setNextRun } = await import('./store.js');
 const { tickSchedules } = await import('./engine.js');
 const { runActions } = await import('./actions.js');
-const { MAX_CONCURRENT_SCRIPTS, SCRIPT_DISABLE_AFTER, runningScripts } = await import('./script-run.js');
+const { MAX_CONCURRENT_SCRIPTS, SCRIPT_DISABLE_AFTER, runningScripts, scrubOutput } = await import('./script-run.js');
+const { getHost } = await import('../host/index.js');
 
 const admin = createTestAccount(dbApi, { email: 'script-admin@example.com', name: 'Admin', passwordHash: 'x', isSuperadmin: true });
 const bob = createTestAccount(dbApi, { email: 'script-bob@example.com', name: 'Bob', passwordHash: 'x', isSuperadmin: false });
@@ -261,6 +262,70 @@ test('secrets: injected by name, never in the journal nor the alert, refused whe
   assert.match(String(refused!.reason), /secret not granted to project growth: NOT_GRANTED/);
 });
 
+test('scrubbing: the longest value first, raw or JSON-escaped; other text is left alone', () => {
+  const nested = { A: 'tok', B: 'tok_secret_value' };
+  assert.equal(scrubOutput('tok_secret_value tok', nested), '[secret B] [secret A]');
+  const quoted = { INNER: 'x"y', OUTER: 'x"y"z' };
+  assert.equal(scrubOutput(`${JSON.stringify('x"y"z')} x"y"z x"y`, quoted), '"[secret OUTER]" [secret OUTER] [secret INNER]');
+
+  const value = 'q"\\\n\r\t\u00e9';
+  assert.equal(scrubOutput(JSON.stringify({ secret: value }), { S: value }), '{"secret":"[secret S]"}');
+  // A serializer that keeps to ASCII, as Python's does by default.
+  assert.equal(scrubOutput('{"secret":"q\\"\\\\\\n\\r\\t\\u00e9"}', { S: value }), '{"secret":"[secret S]"}');
+  // As long as the vault accepts.
+  const long = 'ab"\\'.repeat(4096);
+  assert.equal(scrubOutput(JSON.stringify(long), { S: long }), '"[secret S]"');
+
+  const text = 'C:\\temp "nothing" \\u00zz \\';
+  assert.equal(scrubOutput(text, { EMPTY: '', S: value }), text);
+  assert.equal(scrubOutput('', { S: value }), '');
+});
+
+/** Vault secrets granted to the project, and a trigger that runs `code` with them. */
+async function createWithSecrets(code: string, secrets: Record<string, string>): Promise<string> {
+  for (const [name, value] of Object.entries(secrets)) {
+    dbApi.addSecretGrant(dbApi.createSecret({ name, value_enc: value, mode: 'inject' }).id, 'project', 'growth');
+  }
+  const created = await create([node(code, { env: Object.keys(secrets) })]);
+  assert.equal(created.status, 201);
+  return String((created.body.trigger as Json).id);
+}
+
+test('secrets printed inside JSON, short or containing one another, stay out of the journal and the alert', async () => {
+  const id = await createWithSecrets(
+    `const { ESC_SHORT, ESC_LONG, ESC_CHARS } = process.env;
+     console.log(JSON.stringify({ ESC_LONG, ESC_SHORT }));
+     console.error(JSON.stringify({ secret: ESC_CHARS }));
+     process.exitCode = 1;`,
+    { ESC_SHORT: 'zq7', ESC_LONG: 'zq7_LEAK', ESC_CHARS: 'W"\\\n\r\t\u00e9K' },
+  );
+  const row = await runOnce(id);
+  const result = JSON.parse(row.result!) as Json;
+  assert.equal(result.stdout_tail, '{"ESC_LONG":"[secret ESC_LONG]","ESC_SHORT":"[secret ESC_SHORT]"}\n');
+  assert.equal(result.stderr_tail, '{"secret":"[secret ESC_CHARS]"}\n');
+  const [alert] = await waitFor(() => alerts(id).length ? alerts(id) : null);
+  assert.equal(alert!.body, `exit code 1\n\n${String(result.stderr_tail)}\n\n${String(result.stdout_tail)}`);
+});
+
+test('a spawn that throws at once does not carry a secret into the journal nor the alert', async (t) => {
+  const id = await createWithSecrets('1', { THROWN_KEY: 'k"9x' });
+  const spawn = t.mock.method(getHost(), 'spawn', () => { throw new Error('bad option k"9x in {"key":"k\\"9x"}'); });
+  const row = await runOnce(id);
+  spawn.mock.restore();
+  const expected = 'could not start: bad option [secret THROWN_KEY] in {"key":"[secret THROWN_KEY]"}';
+  assert.equal(row.reason, `script: ${expected}`);
+  const [alert] = await waitFor(() => alerts(id).length ? alerts(id) : null);
+  assert.equal(alert!.body, expected);
+});
+
+test('a secret with a null character is refused by name: the error of Node would quote its value', async () => {
+  const id = await createWithSecrets('1', { NULL_KEY: 'LEAK\0ED' });
+  const row = await runOnce(id);
+  assert.equal(row.reason, 'script: could not start: secret with a null character: NULL_KEY');
+  const [alert] = await waitFor(() => alerts(id).length ? alerts(id) : null);
+  assert.ok(!alert!.body!.includes('LEAK'));
+});
+
 test('a missing executable is a failed run, and repeated failures switch the trigger off', async () => {
   const created = await create([{ type: 'script', command: 'timon-no-such-binary-421', cwd: projectDir }]);
   const id = String((created.body.trigger as Json).id);
@@ -272,6 +337,21 @@ test('a missing executable is a failed run, and repeated failures switch the tri
   assert.match(String(finished(id)[0]!.reason), /could not start/);
   assert.equal(getTrigger(id)!.enabled, false);
   assert.ok(alerts(id).some((a) => /switched off/.test(a.title)));
+});
+
+test('events the filter ignores between two runs do not reset the count of failures', async () => {
+  const created = await create([{ type: 'script', command: 'timon-no-such-binary-780', cwd: projectDir }]);
+  const id = String((created.body.trigger as Json).id);
+  for (let i = 1; i < SCRIPT_DISABLE_AFTER; i += 1) {
+    runActions(getTrigger(id)!, { body: {}, headers: {} });
+    await waitFor(() => finished(id).length === i);
+  }
+  for (let i = 0; i < 250; i += 1) recordDelivery({ triggerId: id, status: 'ignored', reason: 'filter' });
+  assert.equal(finished(id).length, SCRIPT_DISABLE_AFTER - 1, 'the finished runs are still in the journal');
+  assert.equal(getTrigger(id)!.enabled, true);
+  runActions(getTrigger(id)!, { body: {}, headers: {} });
+  await waitFor(() => finished(id).length === SCRIPT_DISABLE_AFTER);
+  assert.equal(getTrigger(id)!.enabled, false, 'the last failure completes the streak');
 });
 
 test('a kept script survives its folder going away; an unsigned webhook never runs one', async () => {

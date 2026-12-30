@@ -1662,7 +1662,13 @@ var RelayClient = class {
         reject(new DriverError("unavailable", "The relay did not answer in time"));
       }, timeoutMs);
       this.#waiting.set(id, { resolve, reject, timer });
-      send();
+      try {
+        send();
+      } catch {
+        clearTimeout(timer);
+        this.#waiting.delete(id);
+        reject(new DriverError("unavailable", "The connection to the relay was cut"));
+      }
     });
   }
   async #turn() {
@@ -2760,14 +2766,21 @@ function openTelegram(session, kv, { conflictMs }) {
         });
       }
       const handled = await Promise.allSettled(received.map(handle));
+      const before = offset;
+      let failed = false;
       for (const [index, outcome] of handled.entries()) {
-        if (outcome.status === "rejected") throw new DriverError("unavailable", "Timon could not keep a message");
+        if (outcome.status === "rejected") {
+          failed = true;
+          break;
+        }
         offset = received[index].update_id + 1;
       }
-      if (received.length) {
+      if (offset !== before) {
         await kv.set(offsetKey, offset);
         if (legacy) timon.workers.channelCursor(legacy.channel, offset);
-      } else await sleep(100, signal2);
+      }
+      if (failed) throw new DriverError("unavailable", "Timon could not keep a message");
+      if (!received.length) await sleep(100, signal2);
     }
   }
   const done = listen2().catch((error) => {

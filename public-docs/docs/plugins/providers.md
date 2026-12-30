@@ -1267,6 +1267,12 @@ person pressed the refresh button of the gauge: if your probe caches its answer
 a cached failure included. Timon only sets it on an explicit refresh, at most
 once every few seconds per provider.
 
+`options.notBefore` (epoch milliseconds) is set when Timon re-checks, on its own,
+an account that hit its limit at that instant: a cached reading taken earlier must
+not answer, or the account would look open again while it is still out of quota. A
+cached failure still answers. You only need it if your probe caches a reading for
+more than two minutes.
+
 The four rules the helpers make easy, and the bench checks:
 
 - `utilization` is a **percentage between 0 and 100**, not a 0..1 ratio. `usageWindow`

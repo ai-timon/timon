@@ -35,7 +35,9 @@ for (const level of ['log', 'warn', 'error', 'info'] as const) {
 let issued = 0;
 let refuseRefresh = false;
 let lastBody = '';
+let lastAuthorization: string | undefined;
 const provider = createServer((req, res) => {
+  lastAuthorization = req.headers.authorization;
   const chunks: Buffer[] = [];
   req.on('data', (chunk: Buffer) => chunks.push(chunk));
   req.on('end', () => {
@@ -274,6 +276,40 @@ test('the client secret of a registered client is sealed in the vault, and still
   assert.equal(readMcpOAuthClientSecret('store-client', `${PROVIDER}/mcp`), undefined, 'a moved server forgets it');
   deleteMcp('store-client');
   assert.deepEqual(mcpOAuthRowsForTest('store-client'), []);
+});
+
+test('a client_secret_basic client keeps its method in the file, its secret in the vault, and refreshes with a Basic header', async () => {
+  const id = 'store-basic';
+  const secret = 'basic-secret-0123456789';
+  const header = `Basic ${Buffer.from(`store-test:${secret}`).toString('base64')}`;
+  declare(id, `${PROVIDER}/mcp`);
+  const client = { client_id: 'store-test', client_secret: secret, token_endpoint_auth_method: 'client_secret_basic' };
+  setMcpOAuth(id, { ...OAUTH, client, tokens: tokens('basic-access-token-0123456789', Date.now() - 1000) });
+  const stored = JSON.parse(fileText(id)) as { transport: { oauth: { client: unknown } } };
+  assert.deepEqual(stored.transport.oauth.client, { client_id: 'store-test', token_endpoint_auth_method: 'client_secret_basic' });
+  assert.ok(mcpOAuthRowsForTest(id).every((row) => isSealed(row.value) && !row.value.includes(secret)));
+  assert.deepEqual(mcpOAuthClient(getMcp(id)!), client, 'the OAuth code reads both back');
+
+  const before = logged.length;
+  const upstream = await mcpRelayUpstream(id);
+  assert.match(upstream?.headers.Authorization ?? '', /^Bearer refreshed-access-/);
+  assert.equal(lastAuthorization, header);
+  assert.equal(new URLSearchParams(lastBody).get('grant_type'), 'refresh_token');
+  assert.equal(/client_id|client_secret/.test(lastBody), false, 'one authentication method only');
+
+  // A refused refresh says so without the credential it sent.
+  setMcpOAuth(id, { ...OAUTH, client, tokens: tokens('basic-access-token-0123456789', Date.now() - 1000) });
+  refuseRefresh = true;
+  try {
+    await mcpRelayUpstream(id);
+  } finally {
+    refuseRefresh = false;
+  }
+  const seen = [...logged.slice(before), fileText(id), JSON.stringify(presentMcpServer(getMcp(id)!)), JSON.stringify(upstream)].join('\n');
+  assert.match(seen, /refresh failed for mcp store-basic \(HTTP 400\)/);
+  assert.equal(seen.includes(secret), false);
+  assert.equal(seen.includes(header), false);
+  deleteMcp(id);
 });
 
 test('a client secret a file holds moves into the vault at first read; with the vault off it waits in the file', async () => {

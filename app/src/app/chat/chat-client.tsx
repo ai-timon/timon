@@ -219,6 +219,7 @@ import {
   type UiDocumentBlock,
 } from '@/lib/ui-documents';
 import { scrollOnBlockResize } from '@/lib/chat-scroll-anchor';
+import { followsThreadEnd, threadSeen, type ThreadSeen } from '@/lib/chat-follow';
 import { TopBar } from '@/components/topbar';
 import { estConflitMicro, interdireVisualiseur, visualiseurInterdit } from '@/lib/stt-mic-exclusif';
 import {
@@ -869,12 +870,24 @@ function trunc(s: string, n: number) {
 }
 
 /**
- * How far from the end the thread still counts as "being followed".
+ * How far from the end the reader must be for the jump-to-latest button to
+ * show. Whether the thread follows its end is decided apart, from the reader's
+ * moves (`chat-follow.ts`): a move up of a pixel or more stops it.
  *
  * Wide on purpose: a turn that just landed added a few lines, and the reader
- * who is watching it arrive has not decided to leave.
+ * who is watching it arrive does not need a way back yet.
  */
 const FOLLOW_SLACK = 160;
+
+/**
+ * Whether the thread has a box. A tab kept mounted under `display: none`
+ * (`island-workspace.tsx`) measures 0 everywhere: read as a position, that is
+ * the end, which re-armed the follow, and once the tab is shown again with the
+ * position the browser restores, the thread jumped to its end.
+ */
+function laidOut(el: HTMLElement): boolean {
+  return el.clientHeight > 0;
+}
 
 /** Rows of the mission list's first read (`?first=`): more than a tall rail
  *  shows. The whole list (300) follows at once. */
@@ -2500,22 +2513,64 @@ export function ChatClient({
   const lastScrollTop = useRef(0);
   const upTravel = useRef(0);
   /**
-   * Whether the thread should follow new turns.
+   * Whether the thread should follow new turns and the answer being written.
    *
-   * Measured while the user scrolls, not when a message arrives: by the time
-   * the effect below runs, the DOM already holds the new turn, so the distance
-   * to the bottom is the height of what just came in — a long answer would
-   * look like "the user went away" and a short one like "the user is here".
-   * The answer has to be taken BEFORE the thread grows.
+   * Decided from the reader's moves (`followsThreadEnd`), not from the
+   * distance to the end: once a turn has landed, that distance is the height
+   * of what came in, and while an answer streams the thread is pinned again
+   * after every frame, so a reader who went up a little was always "close to
+   * the end" and pulled back down.
    *
    * Starts true: a freshly opened conversation opens at its end.
    */
   const stickToBottom = useRef(true);
+  /** Where the thread was when `stickToBottom` was last decided, or where it
+   *  last put itself: a move up is measured from there. */
+  const followSeen = useRef<ThreadSeen>({ top: 0, height: 0, client: 0 });
+  /**
+   * Sets `stickToBottom`, with the browser's scroll anchoring off while the
+   * thread follows. A bubble above changing height (`content-visibility` in
+   * `globals.css`) made anchoring move the thread up, and that move read as
+   * the reader leaving. At the end there is nothing to hold in place; once
+   * released, anchoring keeps the lines being read where they are.
+   */
+  const setFollow = useCallback((following: boolean) => {
+    stickToBottom.current = following;
+    const anchor = following ? 'none' : '';
+    const el = scrollRef.current;
+    if (el && el.style.overflowAnchor !== anchor) el.style.overflowAnchor = anchor;
+  }, []);
+  /**
+   * Decides `stickToBottom` from where the thread is now, and returns it.
+   * Read at every scroll event, and again right before every pin: the scroll
+   * event of the reader's move can land after the streamed frame that would
+   * undo it.
+   */
+  const readFollow = useCallback((el: HTMLElement): boolean => {
+    if (!laidOut(el)) return stickToBottom.current;
+    setFollow(followsThreadEnd(stickToBottom.current, followSeen.current, el, window.devicePixelRatio));
+    followSeen.current = threadSeen(el);
+    return stickToBottom.current;
+  }, [setFollow]);
+  /** Puts the thread at its end. */
+  const pinToEnd = useCallback((el: HTMLElement) => {
+    // Hidden, there is no end to put it at: it is read again once shown.
+    if (!laidOut(el)) return;
+    // Push the 'ignore scroll events' window 250 ms into the future.
+    // Streaming an agent reply pins on every chunk; a window is more robust
+    // than a one-shot flag because the browser may coalesce or delay scroll
+    // events relative to the scrollTop assignments that produced them.
+    programmaticUntil.current = performance.now() + 250;
+    el.scrollTop = el.scrollHeight;
+    // Measured from the end it was just put at, a reader's move up shows even
+    // when the thread grew past the previous scroll event in between.
+    followSeen.current = threadSeen(el);
+  }, []);
   /** Re-arms autoscroll and covers the smooth jump so it never toggles the mobile header. */
   const jumpToLatest = useCallback(() => {
-    stickToBottom.current = true;
+    setFollow(true);
     programmaticUntil.current = performance.now() + 600;
-  }, []);
+  }, [setFollow]);
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -2538,11 +2593,11 @@ export function ChatClient({
     const onScroll = () => {
       const top = el.scrollTop;
       const now = performance.now();
-      // A measurement, not a decision: it is taken even during the windows
-      // the header logic below ignores. A programmatic autoscroll lands at
-      // the bottom, which is exactly what this must then record.
+      // Taken even during the windows the header logic below ignores: while an
+      // answer streams the thread pins itself every few frames, so those
+      // windows never close, and the reader's move up must still count.
+      readFollow(el);
       const fromEnd = el.scrollHeight - top - el.clientHeight;
-      stickToBottom.current = fromEnd <= FOLLOW_SLACK;
       // Programmatic autoscroll window: no decision (the agent just scrolled,
       // it's not the user). CSS transition window: we let the DOM settle
       // before listening again, the fix that removes the flicker for good.
@@ -2575,7 +2630,7 @@ export function ChatClient({
     el.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     return () => el.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [readFollow]);
   // The thread is not the only thing that scrolls on this page: the other
   // islands of the workspace (a terminal, files, a second chat) and the rails
   // scroll too. Taking over the header (`collapsed`) switched off the TopBar's
@@ -3262,7 +3317,9 @@ export function ChatClient({
         resetStream();
         // Another conversation opens at its end, whatever was being read in the
         // one being left.
-        stickToBottom.current = true;
+        setFollow(true);
+        // Its first position is not a move from where the last one was read.
+        followSeen.current = { top: 0, height: 0, client: 0 };
         setThinking(false);
         setMissionBackend(null);
         setMissionModel(null);
@@ -3686,18 +3743,10 @@ export function ChatClient({
       // not overrule it. Unconditional until now: going up to re-read an
       // answer threw you back down the moment the agent said anything, which
       // during a long turn is every few seconds.
-      if (!stickToBottom.current) return;
-      if (scrollRef.current) {
-        // Push the 'ignore scroll events' window 250 ms into the future.
-        // Streaming an agent reply triggers this effect on every chunk;
-        // a window is more robust than a one-shot flag because the
-        // browser may coalesce or delay scroll events relative to the
-        // scrollTop assignments that produced them.
-        programmaticUntil.current = performance.now() + 250;
-        scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-      }
+      const el = scrollRef.current;
+      if (el && readFollow(el)) pinToEnd(el);
     });
-  }, [messages, thinking]);
+  }, [messages, thinking, readFollow, pinToEnd]);
 
   // The thread also grows after the autoscroll above without a new message:
   // the web font swapping in, code blocks highlighting, a late image. Pinned
@@ -3709,16 +3758,14 @@ export function ChatClient({
     const root = scrollRef.current;
     if (!root || typeof ResizeObserver === 'undefined') return;
     const follow = new ResizeObserver(() => {
-      if (!stickToBottom.current) return;
-      programmaticUntil.current = performance.now() + 250;
-      root.scrollTop = root.scrollHeight;
+      if (readFollow(root)) pinToEnd(root);
     });
     for (const child of Array.from(root.children)) follow.observe(child);
     // The box itself too: a card opening above the composer takes its height from
     // the thread, whose end would slip under it.
     follow.observe(root);
     return () => follow.disconnect();
-  }, [hasMessages]);
+  }, [hasMessages, readFollow, pinToEnd]);
 
   // A block that changes height on its own (a document resizing itself) does
   // not go through the autoscroll above: ADR-MCPUI D10, `chat-scroll-anchor.ts`.
@@ -3726,21 +3773,27 @@ export function ChatClient({
     snapshot: () => scrollRef.current?.scrollTop ?? null,
     resized: (block, delta, interacting, before) => {
       const root = scrollRef.current;
-      if (!root) return;
+      // Hidden, the blocks measure 0: nothing to adjust, the browser restores
+      // the position once shown.
+      if (!root || !laidOut(root)) return;
       const adjustment = scrollOnBlockResize({
         interacting,
-        stickToBottom: stickToBottom.current,
+        stickToBottom: readFollow(root),
         blockTop: block.getBoundingClientRect().top,
         viewportTop: root.getBoundingClientRect().top,
         delta,
         nativeShift: before === null ? 0 : root.scrollTop - before,
       });
       if (adjustment.kind === 'none') return;
+      if (adjustment.kind === 'bottom') {
+        pinToEnd(root);
+        return;
+      }
       programmaticUntil.current = performance.now() + 250;
-      if (adjustment.kind === 'bottom') root.scrollTop = root.scrollHeight;
-      else root.scrollTop += adjustment.by;
+      root.scrollTop += adjustment.by;
+      followSeen.current = threadSeen(root);
     },
-  }), []);
+  }), [readFollow, pinToEnd]);
 
   // What the conversation lends its documents (ADR-MCPUI D6, D11): whether a
   // card waits for the user — the full screen gives way to it — and the
@@ -3785,7 +3838,7 @@ export function ChatClient({
       if (res.status === 409) return queue(i18n('chatPage.messageQueuedInline'));
       if (res.status === 429) return queue(quotaNotice(await res.json().catch(() => ({}) as Record<string, unknown>)));
       if (!res.ok) return 'failed';
-      stickToBottom.current = true;
+      setFollow(true);
       if (streamIsClosed(activeStream.current)) openStreamLatest.current(mid);
       return 'sent';
     } catch {
@@ -3804,6 +3857,7 @@ export function ChatClient({
     olderRestore.current = null;
     programmaticUntil.current = performance.now() + 250;
     el.scrollTop = el.scrollHeight - fromBottom;
+    followSeen.current = threadSeen(el);
     // `messages` too: an older page may land above a window that already
     // starts at its first message, leaving `threadStart` at 0.
   }, [threadStart, messages]);
@@ -3871,22 +3925,17 @@ export function ChatClient({
     if (anchor) setThreadAnchor(anchor);
   }, [messages, threadStart, loadOlderHistory]);
 
-  // Autoscroll for the text currently being generated. CONDITIONAL,
-  // unlike the messages one: the bubble grows every frame for several
-  // minutes, so sticking the thread to the bottom unconditionally would
-  // make reading back impossible — we only follow if the user is already
-  // there. Called by the bubble once each new text is on screen: the page
-  // does not render for it.
+  // Autoscroll for the text currently being generated. CONDITIONAL: the
+  // bubble grows every frame for several minutes, so sticking the thread to
+  // the bottom unconditionally would make reading back impossible — we only
+  // follow while the thread follows its end. Not a distance to the end: a
+  // reader who went up less than it between two frames was pinned back down.
+  // Called by the bubble once each new text is on screen: the page does not
+  // render for it.
   const followStream = useCallback(() => {
     const el = scrollRef.current;
-    if (!el) return;
-    const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    // Wide margin: a streaming frame just added a few lines, we still
-    // consider the user "at the bottom".
-    if (distanceToBottom > FOLLOW_SLACK) return;
-    programmaticUntil.current = performance.now() + 250;
-    el.scrollTop = el.scrollHeight;
-  }, []);
+    if (el && readFollow(el)) pinToEnd(el);
+  }, [readFollow, pinToEnd]);
 
   function fmtTimeAt(ms?: number) {
     if (!ms) return nowTime();
@@ -5604,7 +5653,7 @@ export function ChatClient({
     }
 
     // Speaking is asking to come back to the end, wherever one was reading.
-    stickToBottom.current = true;
+    setFollow(true);
 
     if (!keepDraft) {
       setInput('');
@@ -6242,7 +6291,7 @@ export function ChatClient({
     },
     onSent: (missionId) => {
       contextSent.current = true;
-      stickToBottom.current = true;
+      setFollow(true);
       if (activeMissionId.current === null) showStartedMission(missionId);
       else if (activeMissionId.current === missionId && streamIsClosed(activeStream.current)) {
         openStream(missionId);

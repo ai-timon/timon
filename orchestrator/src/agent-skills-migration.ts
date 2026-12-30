@@ -64,7 +64,7 @@ export function migrateConfigSkills(): ConfigSkillsMigration {
 export function migrateTrashedAgentSkills(): number {
   const claimed = new Set<string>();
   let moved = 0;
-  for (const entry of listAgentTrash()) {
+  for (const entry of listAgentTrash({ includeGhosts: true })) {
     try {
       if (trashedAgentSkills(entry.id) !== null) { claimed.add(entry.name); continue; }
       if (claimed.has(entry.name) || existsSync(agentDir(entry.name))) {

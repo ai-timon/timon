@@ -165,7 +165,15 @@ async function readGitInfo(cwd: string | null, projectCwd: string | null | undef
     !sameFolder && projectCwd && checkCwd(projectCwd).ok ? gitFact(projectCwd, ['rev-parse', '--git-common-dir']) : Promise.resolve(null),
   ]);
   if (!inside) return empty;
-  const worktree = gitDir && commonDir && gitDir !== commonDir ? basename(gitDir) : null;
+  // Either path may be relative to `cwd`: from a subfolder of the main checkout
+  // git prints an absolute git dir and a relative common dir, so the two are
+  // compared resolved. The name shown keeps its case, which `canonical()` drops
+  // on Windows.
+  const resolvedCommonDir = commonDir ? canonical(resolve(cwd, commonDir)) : null;
+  const resolvedGitDir = gitDir ? resolve(cwd, gitDir) : null;
+  const worktree = resolvedGitDir && resolvedCommonDir && canonical(resolvedGitDir) !== resolvedCommonDir
+    ? basename(resolvedGitDir)
+    : null;
 
   const info: GitInfo = {
     repo: true,
@@ -179,8 +187,8 @@ async function readGitInfo(cwd: string | null, projectCwd: string | null | undef
     // `--git-common-dir` may be relative to the folder it was asked from.
     // A project with no folder or no repository has no branch of the agent's
     // either: the agent is elsewhere.
-    info.foreignRepo = !commonDir || !projectCommonDir || !projectCwd
-      || canonical(resolve(cwd, commonDir)) !== canonical(resolve(projectCwd, projectCommonDir));
+    info.foreignRepo = !resolvedCommonDir || !projectCommonDir || !projectCwd
+      || resolvedCommonDir !== canonical(resolve(projectCwd, projectCommonDir));
   }
   return info;
 }

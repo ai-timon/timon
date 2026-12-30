@@ -46,16 +46,37 @@ export function parsePsOutput(stdout: string): ProcessEntry[] {
   return out;
 }
 
+/** RFC 4180 records: a quoted field may hold commas, line breaks and doubled
+ *  quotes. A last record cut inside a quoted field is dropped. */
+function csvRecords(text: string): string[][] {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (quoted) {
+      if (c !== '"') field += c;
+      else if (text[i + 1] === '"') { field += c; i++; }
+      else quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { record.push(field); field = ''; }
+    else if (c === '\n') { records.push([...record, field]); record = []; field = ''; }
+    else if (c !== '\r') field += c;
+  }
+  if (!quoted && (record.length > 0 || field)) records.push([...record, field]);
+  return records;
+}
+
 /** Windows, from `ConvertTo-Csv` of `Win32_Process` (ProcessId, ParentProcessId,
- *  Name, optionally CommandLine; a quote inside a field is doubled). */
+ *  Name, optionally CommandLine). PowerShell 5.1 writes a null command line as
+ *  nothing at all after the comma, and one with line breaks over several lines. */
 export function parseCimCsv(stdout: string): ProcessEntry[] {
   const out: ProcessEntry[] = [];
-  for (const line of stdout.split(/\r?\n/)) {
-    const m = /^"(\d+)","(\d+)","([^"]*)"(?:,"((?:[^"]|"")*)")?\s*$/.exec(line.trim());
-    if (!m) continue;
-    const entry: ProcessEntry = { pid: Number(m[1]), ppid: Number(m[2]), name: m[3]! };
-    if (m[4]) entry.cmd = m[4].replace(/""/g, '"');
-    out.push(entry);
+  for (const [pid, ppid, name, cmd] of csvRecords(stdout.replace(/^\uFEFF/, ''))) {
+    // The header, a blank line, a cut record.
+    if (!/^\d+$/.test(pid ?? '') || !/^\d+$/.test(ppid ?? '') || !name) continue;
+    out.push({ pid: Number(pid), ppid: Number(ppid), name, ...(cmd ? { cmd } : {}) });
   }
   return out;
 }
@@ -142,8 +163,12 @@ export async function readProcessTable(host: TableHost): Promise<ProcessEntry[]>
   try {
     if (host.platform === 'linux') return await readProcTable();
     if (host.platform === 'win32') {
-      const r = await host.execAsync('powershell', ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_TABLE_SCRIPT], { timeout: 10_000 });
-      return r.code === 0 ? parseCimCsv(r.stdout.replace(/^\uFEFF/, '')) : [];
+      const r = await host.execAsync('powershell', ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_TABLE_SCRIPT], {
+        timeout: 10_000,
+        // Node's default is 1 MiB, and one Windows command line may be 32 KiB: past the limit the whole table is lost.
+        maxBuffer: 16 * 1024 * 1024,
+      });
+      return r.code === 0 ? parseCimCsv(r.stdout) : [];
     }
     const r = await host.execAsync('ps', ['-A', '-o', 'pid=,ppid=,comm='], { timeout: 5_000 });
     if (r.code !== 0) return [];
@@ -187,14 +212,18 @@ export function descendantsOf(table: readonly ProcessEntry[], rootPid: number): 
  * The process the backend CLI really is. A launcher pid is not always it: on
  * Windows a shim the adapter cannot start directly runs through `cmd.exe`
  * (`kill-tree.ts`), so the pid we hold is `cmd.exe` and the CLI is its only child.
+ * Before either, a mission's CLI is started by `timon-job-run.exe` (`job-run.ts`),
+ * which runs one program; Windows hangs the console's `conhost.exe` beside it.
+ * Any other shape is not a launcher we know: the walk stops there.
  */
 export function cliProcessPid(table: readonly ProcessEntry[], spawnedPid: number, platform: NodeJS.Platform): number {
   if (platform !== 'win32') return spawnedPid;
   let pid = spawnedPid;
   for (let hops = 0; hops < 4; hops++) {
-    const self = table.find((p) => p.pid === pid);
-    if (!self || self.name.toLowerCase() !== 'cmd.exe') break;
-    const kids = descendantsOf(table, pid).filter((p) => p.ppid === pid);
+    const launcher = table.find((p) => p.pid === pid)?.name.toLowerCase();
+    if (launcher !== 'cmd.exe' && launcher !== 'timon-job-run.exe') break;
+    const kids = descendantsOf(table, pid).filter((p) => p.ppid === pid
+      && !(launcher === 'timon-job-run.exe' && p.name.toLowerCase() === 'conhost.exe'));
     if (kids.length !== 1) break;
     pid = kids[0]!.pid;
   }

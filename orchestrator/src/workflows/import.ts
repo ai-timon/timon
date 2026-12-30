@@ -28,8 +28,12 @@ function insert(slug: string, name: string, definition: unknown, ownerUserId: st
   return row;
 }
 
+/** At most 64 characters. Only the readable body is cut: the random suffix is what keeps a second import unique. */
 function slugFor(kind: string, value: string): string {
-  return `${kind}-${value.toLowerCase().replace(/[^a-z0-9._-]+/g, '-')}-${randomUUID().slice(0, 8)}`.slice(0, 64);
+  const suffix = randomUUID().slice(0, 8);
+  const maxBody = Math.max(1, 64 - kind.length - suffix.length - 2);
+  const body = value.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, maxBody).replace(/-+$/, '') || 'item';
+  return `${kind}-${body}-${suffix}`;
 }
 
 /** Only among the pipelines `viewer` sees (TODO #797): someone else's answers like a missing one. */

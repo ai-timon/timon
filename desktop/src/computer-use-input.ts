@@ -62,7 +62,7 @@ const KEY_ALIASES: Record<string, string> = {
 };
 const NAMED_KEYS = new Set(['enter', 'tab', 'escape', 'backspace', 'delete', 'space', 'up', 'down', 'left', 'right',
   'home', 'end', 'pageup', 'pagedown', ...Array.from({ length: 12 }, (_, i) => `f${i + 1}`)]);
-const PUNCTUATION = '`-=[]\;\',./';
+const PUNCTUATION = '`-=[]\\;\',./';
 
 /** "Cmd+Shift+T" → modifiers and one key. Anything unknown is refused rather than guessed. */
 export function parseKeys(input: string): ParsedKeys {

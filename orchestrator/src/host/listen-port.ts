@@ -18,7 +18,8 @@ export async function inspectListenPort(host: Pick<Host, 'platform' | 'execAsync
   let pids: string[] = [];
   try {
     if (host.platform === 'win32') {
-      const result = await host.execAsync('netstat', ['-ano', '-p', 'tcp'], { timeout: 2000 });
+      // No `-p tcp`: on Windows it means TCP over IPv4 only and hides IPv6 listeners.
+      const result = await host.execAsync('netstat', ['-ano'], { timeout: 2000 });
       pids = result.stdout.split(/\r?\n/).flatMap(line => {
         const fields = line.trim().split(/\s+/);
         return fields[0] === 'TCP' && fields[1]?.endsWith(`:${port}`) && fields[3] === 'LISTENING' && /^\d+$/.test(fields[4] ?? '') ? [fields[4]!] : [];

@@ -39,7 +39,7 @@ export function sweepDeletedAgentGrants(): DeletedAgentGrantsSweep {
   }
   out.allowlists = rewriteAgentNameGrants((name) => !gone(name));
   const newest = new Map<string, string>();
-  for (const entry of listAgentTrash()) if (!newest.has(entry.name)) newest.set(entry.name, entry.id);
+  for (const entry of listAgentTrash({ includeGhosts: true })) if (!newest.has(entry.name)) newest.set(entry.name, entry.id);
   for (const ref of listAgentBrowserProfileOwners()) {
     if (!gone(ref)) continue;
     const trashId = newest.get(ref);
@@ -47,7 +47,7 @@ export function sweepDeletedAgentGrants(): DeletedAgentGrantsSweep {
     else out.dropped += dropAgentBrowserProfiles(ref);
   }
   for (const trashId of listParkedAgentBrowserProfileEntries()) {
-    if (!getAgentTrashEntry(trashId)) out.dropped += dropTrashedAgentBrowserProfiles(trashId);
+    if (!getAgentTrashEntry(trashId, { includeGhosts: true })) out.dropped += dropTrashedAgentBrowserProfiles(trashId);
   }
   if (out.secretGrants || out.allowlists || out.parked || out.dropped) {
     console.log(`[agent-grants] deleted agents: ${out.secretGrants} secret grant(s) and ${out.allowlists} browser allowlist(s) revoked, ${out.parked} browser profile(s) parked in the trash, ${out.dropped} deleted`);

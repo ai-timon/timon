@@ -1,14 +1,41 @@
 import '../test-home.js';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import fs, { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join, sep } from 'node:path';
 import { day10, isRealDay, nameDay, resolveCreated } from '../../../plugins/vault/src/vault-disc-dates.js';
 import {
+  closeVaultDiscWatchers,
+  getVaultDisc,
   inferType,
   mineLinks,
   paraDirs,
   paraFolder,
   parseFrontmatter,
 } from '../../../plugins/vault/src/vault-disc.js';
+import { useTimon } from '../../../plugins/vault/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+
+const api = await systemApi('vault');
+
+/** Writes a vault and makes it the only configured one; `suffix` ends its root. */
+function useVault(files: Record<string, string>, suffix = ''): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'timon-vault-disc-')));
+  for (const [rel, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, rel)), { recursive: true });
+    writeFileSync(join(dir, rel), content);
+  }
+  const root = dir + suffix;
+  const vault = { id: 'v', name: 'V', path: root, root, exclude: ['archive/old'] };
+  useTimon({ ...api, vault: { ...api.vault, configuredVaults: () => [vault] } });
+  return dir;
+}
+
+// On Linux a recursive watcher left open keeps the process alive.
+after(() => closeVaultDiscWatchers());
 
 test('isRealDay refuses Templater placeholders and impossible days', () => {
   assert.equal(isRealDay('2026-08-23'), true);
@@ -96,4 +123,69 @@ test('inferType reads the named folder, not the date bucket', () => {
     inferType({}, 'wiki/projects/timon/_index.md', [], '', () => false),
     'timon',
   );
+});
+
+test('a note with an uppercase extension is linked by its name', () => {
+  useVault({
+    'Guide.MD': '# Guide',
+    'docs/Setup.MD': '# Setup',
+    'index.md': '[[Guide]] [[docs/Setup]] [guide](Guide.MD)',
+  });
+  const disc = getVaultDisc();
+  const at = (id: string) => disc.nodes.findIndex((n) => n.id === id);
+  assert.equal(disc.stats.unresolved, 0);
+  assert.equal(disc.nodes[at('Guide.MD')]?.label, 'Guide');
+  assert.equal(disc.nodes[at('docs/Setup.MD')]?.label, 'Setup');
+  const weight = (a: number, b: number) =>
+    disc.edges.find((e) => (e.s === a && e.t === b) || (e.s === b && e.t === a))?.w;
+  // The wikilink and the Markdown link both reach the same note.
+  assert.equal(weight(at('index.md'), at('Guide.MD')), 2);
+  assert.equal(weight(at('index.md'), at('docs/Setup.MD')), 1);
+});
+
+test('a vault root with a trailing separator gives vault-relative ids', () => {
+  for (const suffix of new Set(['', '/', sep])) {
+    useVault({ 'a.md': '# a', 'notes/b.md': '# b', 'archive/old/c.md': '# c' }, suffix);
+    const disc = getVaultDisc();
+    assert.deepEqual(disc.nodes.map((n) => n.id).sort(), ['a.md', 'notes/b.md'], `root ending in "${suffix}"`);
+    assert.equal(disc.nodes.find((n) => n.id === 'notes/b.md')?.folder, 'notes');
+  }
+});
+
+test('a failing watcher is closed, drops the cache and is opened again', (t) => {
+  class FakeWatcher extends EventEmitter {
+    closed = 0;
+    close(): void { this.closed++; }
+    unref(): this { return this; }
+  }
+  const opened: FakeWatcher[] = [];
+  t.mock.method(fs, 'watch', () => {
+    const watcher = new FakeWatcher();
+    opened.push(watcher);
+    return watcher;
+  });
+  // The module under test imports `watch` by name: refresh that binding.
+  syncBuiltinESMExports();
+  t.after(() => {
+    closeVaultDiscWatchers();
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  });
+
+  const dir = useVault({ 'a.md': '# a' });
+  assert.equal(getVaultDisc().stats.nodes, 1);
+  writeFileSync(join(dir, 'b.md'), '# b');
+  assert.equal(getVaultDisc().stats.nodes, 1, 'served from the cache');
+  assert.equal(opened.length, 1);
+
+  assert.doesNotThrow(() => opened[0]!.emit('error', Object.assign(new Error('watch'), { code: 'ENOSPC' })));
+  assert.equal(opened[0]!.closed, 1);
+  assert.equal(getVaultDisc().stats.nodes, 2, 'read again from the disk');
+  assert.equal(opened.length, 2);
+
+  // A late error of the first watcher leaves its replacement alone.
+  opened[0]!.emit('error', new Error('late'));
+  assert.equal(opened[1]!.closed, 0);
+  getVaultDisc();
+  assert.equal(opened.length, 2);
 });

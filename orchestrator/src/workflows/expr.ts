@@ -35,9 +35,15 @@ function regexFor(pattern: string): SafeRegex {
   return re;
 }
 
-/** Shared by evaluation and save-time checks: one meaning for a literal. */
+/**
+ * Shared by evaluation and save-time checks: one meaning for a literal. A
+ * single-quoted one has the escapes of a double-quoted one, plus `\'`. Escapes
+ * are consumed whole, so the quote of `\"` is not escaped a second time.
+ */
 function literal(token: string): string {
-  return JSON.parse(token[0] === "'" ? '"' + token.slice(1, -1).replace(/"/g, '\\"') + '"' : token) as string;
+  if (token[0] !== "'") return JSON.parse(token) as string;
+  const body = token.slice(1, -1).replace(/\\.|"/g, (part) => (part === "\\'" ? "'" : part === '"' ? '\\"' : part));
+  return JSON.parse(`"${body}"`) as string;
 }
 // Identifiers admit `-` (the builder names nodes `agent-1`): the grammar has no arithmetic, so no valid expression relied on `-` ending one.
 // A keyword only matches when no identifier char follows, so a node named `not-1` or `true-x` stays an identifier.

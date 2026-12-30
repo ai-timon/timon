@@ -25,8 +25,7 @@
  * app's whole grant for the account, the fresh token included. The old
  * refresh token is only forgotten locally (`saveGoogleConsent`).
  */
-import type { GooglePurgeCounts, GooglePurgeDeps } from '../../../orchestrator/src/google-purge.js';
-import type { RevocationError } from '../../../orchestrator/src/google-revocations.js';
+import type { GooglePurgeCounts, GooglePurgeDeps, RevocationError } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 import { GoogleAccountError, removeGoogleAccount } from './accounts.js';
 import { GOOGLE_FLOW_ID } from './flow.js';

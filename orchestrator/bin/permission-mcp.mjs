@@ -32,6 +32,7 @@
  */
 import readline from 'node:readline';
 import http from 'node:http';
+import https from 'node:https';
 import { URL } from 'node:url';
 import { compactRequested, compactTools } from './mcp-compact.mjs';
 
@@ -111,8 +112,9 @@ const sleep = (ms, signal) => new Promise((resolve, reject) => {
 });
 
 /**
- * Single long-poll POST, via raw node:http (not undici's global fetch).
- * WHY node:http and not fetch: (A) Node 20's fetch has a 300s headersTimeout
+ * Single long-poll POST, via raw node:http, or node:https for an `https://`
+ * TIMON_ORCH_URL (not undici's global fetch).
+ * WHY node:http(s) and not fetch: (A) Node 20's fetch has a 300s headersTimeout
  * that kills any request held open >5min (user asleep) → `fetch failed`.
  * (B) undici reuses sockets from a keep-alive pool; a half-dead socket reused
  * fails INSTANTLY (ECONNRESET). Here: `agent: false` → fresh socket closed on
@@ -120,16 +122,26 @@ const sleep = (ms, signal) => new Promise((resolve, reject) => {
  * A). Resolves {status, body}.
  *
  * `signal` closes the socket: the daemon reads that close as "nobody waits for
- * this card any more" and retires it once its grace delay is over.
+ * this card any more" and retires it once its grace delay is over. One signal
+ * serves every retry of a call, so each attempt takes its listener back.
  */
 function postOnce(payload, signal) {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(abortError());
     const u = new URL('/api/permissions/request', ORCH);
+    const isHttps = u.protocol === 'https:';
+    const transport = isHttps ? https : http;
     const data = Buffer.from(JSON.stringify(payload));
-    const req = http.request(
+    const onAbort = () => req.destroy();
+    const finish = (settle, value) => {
+      signal?.removeEventListener('abort', onAbort);
+      settle(value);
+    };
+    const fail = (err) => finish(reject, signal?.aborted ? abortError() : err);
+    const req = transport.request(
       {
         hostname: u.hostname,
-        port: u.port || 80,
+        port: u.port || (isHttps ? 443 : 80),
         path: u.pathname,
         method: 'POST',
         agent: false, // fresh socket on every call, no keep-alive pool
@@ -142,17 +154,14 @@ function postOnce(payload, signal) {
       (res) => {
         let body = '';
         res.setEncoding('utf8');
-        res.on('error', (err) => reject(signal?.aborted ? abortError() : err));
+        res.on('error', fail);
         res.on('data', (c) => { body += c; });
-        res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+        res.on('end', () => finish(resolve, { status: res.statusCode ?? 0, body }));
       },
     );
     req.setTimeout(0); // never times out: we wait for the human's response
-    req.on('error', (err) => reject(signal?.aborted ? abortError() : err));
-    if (signal) {
-      if (signal.aborted) { req.destroy(); return reject(abortError()); }
-      signal.addEventListener('abort', () => req.destroy(), { once: true });
-    }
+    req.on('error', fail);
+    signal?.addEventListener('abort', onAbort, { once: true });
     req.end(data);
   });
 }
