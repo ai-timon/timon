@@ -142,7 +142,7 @@ export { widgetButtonClass } from '@/components/widget-toolbar';
 export { useChatMcp, useChatSkills } from '@/components/chat/chat-rails';
 export { toast } from 'sonner';
 export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
-export { UiDocumentNote } from '@/components/chat/ui-document-block';
+export { SandboxedDocument, UiDocumentNote } from '@/components/chat/ui-document-block';
 export { apiErrorMessage, apiErrorMessageOrNull, responseErrorMessage } from '@/lib/api-error';
 export { copyToClipboard } from '@/lib/clipboard';
 export { TonePill } from '@/components/provider-page/provider-status-pill';

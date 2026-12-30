@@ -1,0 +1,43 @@
+{
+  "new": {
+    "title": "Widget livre",
+    "description": "Um cartão vazio que um agente preenche quando você pede.",
+    "body": "Dê um nome a este cartão e peça a um agente para preenchê-lo: um relatório, uma tabela, um plano. É pelo nome que o agente o encontra.",
+    "create": "Adicionar widget"
+  },
+  "card": {
+    "description": "Um dos seus widgets livres."
+  },
+  "name": {
+    "label": "Nome",
+    "placeholder": "ex.: Relatório da manhã",
+    "default": "Meu widget"
+  },
+  "empty": {
+    "body": "Este widget está vazio. Peça a qualquer um dos seus agentes para preenchê-lo, por exemplo:",
+    "example": "Preencha meu widget “{title}” com um resumo das minhas tarefas desta semana.",
+    "hint": "O agente escreve a página uma vez. Peça de novo quando quiser atualizá-la.",
+    "copy": "Copiar este pedido",
+    "copied": "Copiado"
+  },
+  "edit": {
+    "open": "Editar este widget",
+    "title": "Configurações do widget",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "empty": "Esvaziar",
+    "delete": "Excluir definitivamente"
+  },
+  "emptyConfirm": {
+    "title": "Esvaziar “{title}”?",
+    "body": "A página escrita pelo agente é excluída. O cartão fica, e qualquer agente pode preenchê-lo de novo."
+  },
+  "deleteConfirm": {
+    "title": "Excluir “{title}”?",
+    "body": "O cartão e a página são excluídos definitivamente. Para só tirá-lo do cockpit, use o menu do widget."
+  },
+  "error": {
+    "tooMany": "Você atingiu o limite de 50 widgets livres. Exclua um para adicionar outro.",
+    "unreachable": "O Timon não está respondendo. Tente de novo."
+  }
+}

@@ -80,14 +80,16 @@ test('a nonce is 128 random bits, never the same twice, and reads back as Next r
   assert.equal(scriptNonceOf("default-src 'self'; script-src 'self'"), undefined);
 });
 
-test('only a conversation document keeps inline scripts, and without a nonce', () => {
+test('only a conversation document and a blank widget\'s page keep inline scripts, and without a nonce', () => {
   const id = '0b5f6c1e-2d4a-4f7e-9a3b-8c1d2e3f4a5b';
   assert.equal(inlineScriptsAllowed(`/api/ui/ui-documents/${id}/document`), true);
   assert.equal(inlineScriptsAllowed(`/api/ui/ui-documents/${id}/document?v=2`), true);
+  assert.equal(inlineScriptsAllowed(`/api/ui/blank-widgets/${id}/document?v=2`), true);
   for (const other of [
     '/', '/chat', `/api/ui/ui-documents/${id}`, `/api/ui/ui-documents/${id}/document/x`,
     `/api/ui/ui-documents/../document`, `/api/ui/ui-documents/a%2fb/document`,
-    `/x/api/ui/ui-documents/${id}/document`, `/api/ui/ui-documents/${id}/documents`, undefined,
+    `/x/api/ui/ui-documents/${id}/document`, `/api/ui/ui-documents/${id}/documents`, `/api/ui/blank-widgets/${id}`,
+    `/api/ui/plugins/blank-widget/widgets/${id}/document`, undefined,
   ]) assert.equal(inlineScriptsAllowed(other), false, String(other));
   const script = directive(contentSecurityPolicy({ egressHosts: [], dev: false, inlineScripts: true, nonce: createScriptNonce() }), 'script-src');
   assert.ok(script.includes("'unsafe-inline'"));

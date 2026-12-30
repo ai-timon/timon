@@ -6,18 +6,19 @@
   "type": "module",
   "main": "lib/index.js",
   "exports": {
-    ".": "./lib/index.js"
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
   },
   "files": ["lib", "icon.svg", "README.md"],
   "scripts": {
     "build": "node ../../scripts/build-package.mjs .",
-    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
   },
   "timon": {
     "id": "blank-widget",
     "apiVersion": 38,
     "categories": ["agents"],
-    "kind": ["behavior"],
+    "kind": ["behavior", "widget"],
     "label": "Blank widget",
     "description": "An empty card for your cockpit that an agent fills and updates when you ask.",
     "author": "Timon",
@@ -25,6 +26,11 @@
     "permissions": ["storage:sql", "realtime:publish"],
     "migrations": "lib/migrations",
     "system": ["agents", "documents", "events", "identity", "kit", "secrets"],
+    "client": {
+      "slots": ["cockpit.widget"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
     "license": {
       "required": false
     }

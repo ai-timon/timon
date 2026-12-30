@@ -25,9 +25,9 @@
  * onnxruntime-web) without opening `eval`; dev alone adds `'unsafe-eval'` for
  * Next's hot reload.
  *
- * One route keeps `'unsafe-inline'`: a conversation document
- * (`inlineScriptsAllowed`). Its HTML is an agent's, inline scripts included,
- * and it never runs in the app's realm: the daemon's `sandbox` directive,
+ * Two routes keep `'unsafe-inline'`: a conversation document and the page of a
+ * blank widget (`inlineScriptsAllowed`). Their HTML is an agent's, inline scripts
+ * included, and it never runs in the app's realm: the daemon's `sandbox` directive,
  * enforced by the proxy (`ui-document-headers.ts`), makes it an opaque origin
  * with no access to the session.
  */
@@ -107,9 +107,10 @@ export function scriptNonceOf(policy: string | null | undefined): string | undef
   return undefined;
 }
 
-/** A conversation document's HTML, relayed from the daemon (`api/ui/ui-documents/[id]/document`).
+/** The HTML of a conversation document or of a blank widget, relayed from the daemon by `proxyUiDocument`
+ *  (`api/ui/ui-documents/[id]/document`, `api/ui/blank-widgets/[id]/document`).
  *  The id is the daemon's UUID: nothing else on the path matches. */
-const INLINE_SCRIPT_ROUTE_RE = /^\/api\/ui\/ui-documents\/[A-Za-z0-9-]{1,64}\/document(?:\?|$)/;
+const INLINE_SCRIPT_ROUTE_RE = /^\/api\/ui\/(?:ui-documents|blank-widgets)\/[A-Za-z0-9-]{1,64}\/document(?:\?|$)/;
 
 export function inlineScriptsAllowed(url: string | undefined): boolean {
   return typeof url === 'string' && INLINE_SCRIPT_ROUTE_RE.test(url);

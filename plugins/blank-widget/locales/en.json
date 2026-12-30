@@ -1,0 +1,43 @@
+{
+  "new": {
+    "title": "Blank widget",
+    "description": "An empty card that an agent fills when you ask.",
+    "body": "Name this card, then ask an agent to fill it: a report, a table, a plan. The name is how the agent finds it.",
+    "create": "Add widget"
+  },
+  "card": {
+    "description": "One of your blank widgets."
+  },
+  "name": {
+    "label": "Name",
+    "placeholder": "e.g. Morning report",
+    "default": "My widget"
+  },
+  "empty": {
+    "body": "This widget is empty. Ask any of your agents to fill it, for example:",
+    "example": "Fill my “{title}” widget with a summary of my tasks for this week.",
+    "hint": "The agent writes the page once. Ask again whenever you want it updated.",
+    "copy": "Copy this request",
+    "copied": "Copied"
+  },
+  "edit": {
+    "open": "Edit this widget",
+    "title": "Widget settings",
+    "save": "Save",
+    "cancel": "Cancel",
+    "empty": "Empty",
+    "delete": "Delete for good"
+  },
+  "emptyConfirm": {
+    "title": "Empty “{title}”?",
+    "body": "The page the agent wrote is deleted. The card stays, and any agent can fill it again."
+  },
+  "deleteConfirm": {
+    "title": "Delete “{title}”?",
+    "body": "The card and its page are deleted for good. To only take it off the cockpit, use the widget's menu instead."
+  },
+  "error": {
+    "tooMany": "You have reached the limit of 50 blank widgets. Delete one to add another.",
+    "unreachable": "Timon isn't responding. Try again."
+  }
+}
