@@ -1379,6 +1379,57 @@ test('a popup dragged without Shift only moves, whatever it is let go over; Shif
   assert.equal(w.calls.at(-1)!.tree.floats?.length, 1, 'Shift let go before the release: it stays a popup');
 });
 
+test('a dragged popup says in its header that Shift docks it, then where to go, until a place is drawn', async (t) => {
+  const w = await mount(t);
+  const drag = await import('@/lib/island-drag');
+  t.after(() => drag.resetIslandDragForTests());
+  const base = w.tree.defaultIslandTree();
+  const split = w.tree.insertAt(base, base.root.id, 'right', { type: FAKE, params: { id: 'term' } }).tree;
+  const one = w.tree.openFloat(split, { type: FAKE, params: { id: 'web' } }, { x: 0.3, y: 0.3, width: 0.4, height: 0.4 }).tree;
+  const popupId = one.floats![0]!.leaf.id;
+  const two = w.tree.addTab(one, popupId, { type: FAKE, params: { id: 'more' } }).tree;
+  const shift = (type: 'keydown' | 'keyup') => w.act(() => { window.dispatchEvent(new KeyboardEvent(type, { key: 'Shift', bubbles: true })); });
+  const send = (type: string, x: number, y: number, init?: MouseEventInit) => w.act(() => { window.dispatchEvent(pointer(type, x, y, init)); });
+  const press = (leafId: string, touch = false) => w.act(() => {
+    const e = pointer('pointerdown', 460, 250);
+    if (touch) Object.defineProperty(e, 'pointerType', { value: 'touch' });
+    document.querySelector(`[data-island="${leafId}"] [data-island-move-handle]`)!.dispatchEvent(e);
+  });
+  const hints = () => Array.from(document.querySelectorAll<HTMLElement>('[data-island-dock-hint]'));
+
+  for (const [tree, what] of [[one, 'one tab'], [two, 'two tabs']] as const) {
+    await w.render(tree, true);
+    await press(popupId);
+    assert.equal(hints().length, 0, `${what}: a mere press says nothing`);
+    await send('pointermove', 900, 400);
+    assert.deepEqual(hints().map((h) => h.textContent), ['Shift to dock'], what);
+    assert.ok(hints()[0]!.closest(`[data-island="${popupId}"]`), 'in the header of the dragged popup');
+    await shift('keydown');
+    assert.deepEqual(hints().map((h) => h.textContent), ['Move to an edge to dock'], 'over the middle of a tile there is no place');
+    await send('pointermove', 1199, 400, SHIFT);
+    assert.ok(document.querySelector('[data-island-drop-preview]'));
+    assert.equal(hints().length, 0, 'the drawn place takes over');
+    await shift('keyup');
+    assert.deepEqual(hints().map((h) => h.textContent), ['Shift to dock']);
+    await send('pointerup', 1199, 400);
+    assert.equal(hints().length, 0, 'gone at the release');
+  }
+
+  await w.render(one, true);
+  await press(popupId, true);
+  await send('pointermove', 900, 400);
+  assert.equal(hints().length, 0, 'a finger has no Shift to hold');
+  await send('pointerup', 900, 400);
+
+  await w.render(one, true);
+  const docked = split.root.kind === 'split' ? split.root.children[1]!.id : '';
+  await press(docked);
+  await send('pointermove', 300, 400);
+  assert.ok(document.querySelector('[data-island-window-outline]'));
+  assert.equal(hints().length, 0, 'a docked island needs no key');
+  await send('pointerup', 300, 400);
+});
+
 test('with Shift held, a popup against the border shows where it docks, docks there on release, and Escape puts it back', async (t) => {
   const w = await mount(t);
   const drag = await import('@/lib/island-drag');

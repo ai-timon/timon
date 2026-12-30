@@ -98,7 +98,9 @@
     },
     "drag": {
       "island": "Trascina per spostare questa isola",
-      "popup": "Trascina per spostare questo popup. Tieni premuto Maiusc mentre trascini per ancorarlo."
+      "popup": "Trascina per spostare questo popup. Tieni premuto Maiusc mentre trascini per ancorarlo.",
+      "dockKey": "Maiusc per ancorare",
+      "dockEdge": "Avvicina a un bordo per ancorare"
     },
     "chat": {
       "title": "Chat",

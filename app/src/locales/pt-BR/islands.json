@@ -98,7 +98,9 @@
     },
     "drag": {
       "island": "Arraste para mover esta ilha",
-      "popup": "Arraste para mover este pop-up. Segure Shift ao arrastar para fixá-lo."
+      "popup": "Arraste para mover este pop-up. Segure Shift ao arrastar para fixá-lo.",
+      "dockKey": "Shift para fixar",
+      "dockEdge": "Leve até uma borda para fixar"
     },
     "chat": {
       "title": "Chat",

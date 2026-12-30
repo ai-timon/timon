@@ -98,7 +98,9 @@
     },
     "drag": {
       "island": "Ziehen, um diese Insel zu verschieben",
-      "popup": "Ziehen, um dieses Pop-up zu verschieben. Beim Ziehen die Umschalttaste halten, um es anzudocken."
+      "popup": "Ziehen, um dieses Pop-up zu verschieben. Beim Ziehen die Umschalttaste halten, um es anzudocken.",
+      "dockKey": "Umschalttaste zum Andocken",
+      "dockEdge": "Zum Andocken an einen Rand ziehen"
     },
     "chat": {
       "title": "Chat",
