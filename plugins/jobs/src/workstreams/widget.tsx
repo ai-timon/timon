@@ -3,9 +3,10 @@
  * it, and usable in a narrow column: it stacks on its own width, not the
  * window's.
  *
- * Kept bare on purpose: what waits for the person, each active workstream with
- * its progress and the missions at work, then the rest. Everything else is one
- * click away, in the detail unfolded under the line (`widget-detail.tsx`).
+ * Kept low on purpose, for a person with several workstreams on each of several
+ * projects: what waits for them, each active workstream in two or three lines,
+ * then the rest folded in one row. Everything else is one click away, in the
+ * detail unfolded under the line (`widget-detail.tsx`).
  */
 import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleMinus, Hourglass } from 'lucide-react';
@@ -14,8 +15,8 @@ import { apiErrorMessage, Button, cn, formatDate, KitSelect, Tile, useTodoOpener
 import { t } from '../strings.js';
 import { WORKSTREAM_CHANGED, type UnlinkedWork, type WorkstreamOverview, type WorkstreamSummary } from './types.js';
 import { Detail } from './widget-detail.js';
-import { finishedShown, projectsOf, sectionsOf, sourceHref, touchesRunning, type Turn } from './widget-model.js';
-import { Foldable, LINE, MilestoneCount, ProgressRing, RunningMissions, Section } from './widget-parts.js';
+import { firstOf, projectsOf, sectionsOf, sourceHref, touchesRunning, type Sections, type Turn } from './widget-model.js';
+import { ActiveItem, Foldable, Folds, LINE, Section, type Fold } from './widget-parts.js';
 
 /** A write is announced, the progress of the linked work is not. */
 const REFRESH_MS = 60_000;
@@ -83,57 +84,31 @@ function useOverview(ctx: ClientContext) {
 function TurnLine({ turn, onOpen }: { turn: Turn; onOpen: (id: string) => void }) {
   const { target } = turn;
   const content = <>
-    <span className="min-w-0 flex-1">
-      <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{turn.title}</span>
-      <span className="block truncate text-xs text-muted-foreground">
+    <span className="flex min-w-0 flex-1 flex-col [@container_(min-width:500px)]:!flex-row [@container_(min-width:500px)]:!items-baseline [@container_(min-width:500px)]:!gap-3">
+      <span className="min-w-0 flex-1 truncate font-medium" title={turn.title}>{turn.title}</span>
+      <span className="min-w-0 truncate text-xs text-muted-foreground [@container_(min-width:500px)]:!max-w-[45%]">
         {t(`turn.${turn.kind}`)}{turn.workstream && ` · ${turn.workstream}`}
       </span>
     </span>
     <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
   </>;
-  const className = cn(LINE, 'bg-primary/10 py-2 hover:bg-primary/15');
+  const className = cn(LINE, 'bg-primary/10 hover:bg-primary/15');
   if ('source' in target) return <ChatLink href={sourceHref(target.source)} className={className}>{content}</ChatLink>;
   return <button type="button" className={className} onClick={() => onOpen(target.workstreamId)}>{content}</button>;
 }
 
-/** Why it is stuck, else what it waits for outside, else what comes next. */
-function NextStep({ item }: { item: WorkstreamSummary }) {
+/** Why it is stuck, else what it waits for outside, else what comes next: cut short until the workstream is unfolded. */
+function nextStep(item: WorkstreamSummary, open: boolean): ReactNode {
   const blocker = item.activity.blockers[0];
-  if (blocker) {
-    return (
-      <span className="flex min-w-0 items-start gap-1.5 text-destructive">
-        <CircleAlert className="mt-[0.1875rem] size-3.5 shrink-0" aria-hidden />
-        <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{t('next.blocked', { reason: blocker.reason || blocker.title })}</span>
-      </span>
-    );
-  }
-  if (item.waitingOn) {
-    return (
-      <span className="flex min-w-0 items-start gap-1.5 text-muted-foreground">
-        <Hourglass className="mt-[0.1875rem] size-3.5 shrink-0" aria-hidden />
-        <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{t('next.waitingOn', { what: item.waitingOn })}</span>
-      </span>
-    );
-  }
-  return item.nextAction && <span className="line-clamp-3 text-muted-foreground [overflow-wrap:anywhere]">{item.nextAction}</span>;
-}
-
-/** Ring, text, milestones: side by side in a wide card, the milestones under the text in a narrow one. */
-const ACTIVE_GRID = 'grid grid-cols-[var(--ring)_minmax(0,1fr)] gap-x-4 gap-y-1.5 py-2.5 [@container_(min-width:640px)]:!grid-cols-[var(--ring)_minmax(0,1fr)_auto] [@container_(min-width:640px)]:!gap-x-5';
-
-function ActiveLine({ item, project }: { item: WorkstreamSummary; project: string | null }) {
-  return <>
-    <ProgressRing progress={item.progress} live={item.activity.runningWork.some(work => work.live)}
-      className="row-span-2 self-start [@container_(min-width:640px)]:!row-span-1 [@container_(min-width:640px)]:!self-center" />
-    <span className="min-w-0 space-y-1 leading-5">
-      <span className="line-clamp-3 text-sm font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]" title={item.title}>
-        {item.title}
-        {project && <span className="ml-2 text-xs font-normal tracking-normal text-muted-foreground">{project}</span>}
-      </span>
-      <NextStep item={item} />
+  const [Icon, text] = blocker ? [CircleAlert, t('next.blocked', { reason: blocker.reason || blocker.title })]
+    : item.waitingOn ? [Hourglass, t('next.waitingOn', { what: item.waitingOn })] : [null, item.nextAction];
+  if (!text) return null;
+  return (
+    <span className={cn('flex min-w-0 items-start gap-1.5', blocker ? 'text-destructive' : 'text-muted-foreground')}>
+      {Icon && <Icon className="mt-0.5 size-3.5 shrink-0" aria-hidden />}
+      <span className={cn('min-w-0 [overflow-wrap:anywhere]', open ? 'whitespace-pre-wrap' : 'line-clamp-2')}>{text}</span>
     </span>
-    <MilestoneCount progress={item.progress} className="col-start-2 [@container_(min-width:640px)]:!col-start-3" />
-  </>;
+  );
 }
 
 function UnlinkedLine({ work }: { work: UnlinkedWork }) {
@@ -152,12 +127,27 @@ function UnlinkedLine({ work }: { work: UnlinkedWork }) {
 /** A filled disc: the tick takes the colour of the card behind it. */
 const DONE = <CircleCheck className="size-4 shrink-0 fill-success text-card" aria-hidden />;
 
+/** The first lines of a long list, and a button for the rest. */
+function Shortened<T>({ items, children }: { items: readonly T[]; children: (item: T) => ReactNode }) {
+  const [all, setAll] = useState(false);
+  const { shown, more } = firstOf(items, all);
+  return <>
+    <ul className="space-y-0.5">{shown.map(children)}</ul>
+    {more > 0 && (
+      <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className={cn(LINE, 'w-auto text-xs text-muted-foreground hover:text-foreground')}>
+        <ChevronDown className={cn('size-3.5 shrink-0 motion-safe:transition-transform', all && 'rotate-180')} aria-hidden />
+        {all ? t('finished.less') : t('finished.more', { count: more })}
+      </button>
+    )}
+  </>;
+}
+
 export function workstreamsWidget(ctx: ClientContext) {
   return function WorkstreamsWidget({ handle, className }: WidgetProps) {
     const { overview, error, revision, reload } = useOverview(ctx);
     const [project, setProject] = useState<string | null>(null);
     const [openId, setOpenId] = useState<string | null>(null);
-    const [allFinished, setAllFinished] = useState(false);
+    const [openFold, setOpenFold] = useState<string | null>(null);
     const known = useProjects();
     const { openTodo, todoModal } = useTodoOpener();
     const projectName = (slug: string) => known.find(item => item.slug === slug)?.name || slug;
@@ -185,6 +175,23 @@ export function workstreamsWidget(ctx: ClientContext) {
         {aside && <span className="max-w-[40%] shrink-0 truncate text-xs tabular-nums text-muted-foreground">{aside}</span>}
       </Foldable>
     );
+    // One proposed for delivery before it started is in a fold.
+    const openTurn = (id: string) => {
+      setOpenId(id);
+      if (sections?.queued.some(item => item.id === id)) setOpenFold('queued');
+    };
+    const foldsOf = ({ queued, blocked, working, finished }: Sections): Fold[] => [
+      {
+        key: 'queued', title: t('section.queued'), count: queued.length,
+        content: <ul>{queued.map(item => short(item, <CircleDashed className="size-4 shrink-0 text-muted-foreground" aria-hidden />, projectOf(item)))}</ul>,
+      },
+      { key: 'blocked', title: t('section.blocked'), count: blocked.length, alert: true, content: <ul>{blocked.map(work => <UnlinkedLine key={work.id} work={work} />)}</ul> },
+      { key: 'working', title: t('section.working'), count: working.length, content: <ul>{working.map(work => <UnlinkedLine key={work.id} work={work} />)}</ul> },
+      {
+        key: 'finished', title: t('section.finished'), count: finished.length,
+        content: <Shortened items={finished}>{item => short(item, DONE, item.closedAt ? formatDate(item.closedAt, { day: 'numeric', month: 'short' }) : null)}</Shortened>,
+      },
+    ].filter(fold => fold.count > 0);
 
     const filter = projects.length > 0 && (
       <KitSelect
@@ -193,70 +200,39 @@ export function workstreamsWidget(ctx: ClientContext) {
         options={[{ value: '', label: t('filter.all') }, ...projects.map(slug => ({ value: slug, label: projectName(slug) }))]}
       />
     );
-    const finished = sections && finishedShown(sections.finished, allFinished);
 
     return (
-      <Tile title={t('widget.title')} actions={handle} className={cn(className, 'border-0')} bodyClassName="px-2 pb-4 pt-2">
-        <div className="flex flex-col gap-6 [container-type:inline-size]">
+      <Tile title={t('widget.title')} actions={handle} className={cn(className, 'border-0')} bodyClassName="px-2 pb-2 pt-1">
+        <div className="flex flex-col gap-2 [container-type:inline-size]">
           {error && (
-            <div role="alert" className="flex flex-wrap items-center gap-3 px-3 text-xs text-muted-foreground">
+            <div role="alert" className="flex flex-wrap items-center gap-3 px-2 text-xs text-muted-foreground">
               <span className="min-w-0 flex-1">{error}</span>
               <Button size="sm" variant="flat" onClick={changed}>{t('retry')}</Button>
             </div>
           )}
           {!overview && !error && <p role="status" className="px-3 text-xs text-muted-foreground">{t('loading')}</p>}
-          {sections && finished && <>
+          {sections && <>
             {sections.turns.length > 0 ? (
               <Section title={t('section.turn')} count={sections.turns.length} aside={filter}>
-                <ul className="space-y-1">{sections.turns.map(turn => <li key={turn.key}><TurnLine turn={turn} onOpen={setOpenId} /></li>)}</ul>
+                <Shortened items={sections.turns}>{turn => <li key={turn.key}><TurnLine turn={turn} onOpen={openTurn} /></li>}</Shortened>
               </Section>
             ) : (
-              <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-2 gap-y-2 px-3">
-                <p className="flex items-center gap-2.5 text-[13px] text-muted-foreground">{DONE}{t('empty.turn')}</p>
+              <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2">
+                <p className="flex items-center gap-2 text-[13px] text-muted-foreground">{DONE}{t('empty.turn')}</p>
                 {filter}
               </div>
             )}
             <Section title={t('section.active')} count={sections.active.length}>
               {sections.active.length > 0 ? (
-                <ul className="space-y-2 [--ring:3.25rem] [@container_(min-width:500px)]:[--ring:4.5rem]">
+                <ul>
                   {sections.active.map(item => (
-                    <Foldable key={item.id} {...foldable(item)} className={ACTIVE_GRID}
-                      below={<RunningMissions work={item.activity.runningWork} workstream={item.title} />}>
-                      <ActiveLine item={item} project={projectOf(item)} />
-                    </Foldable>
+                    <ActiveItem key={item.id} {...foldable(item)} title={item.title} project={projectOf(item)} progress={item.progress}
+                      work={item.activity.runningWork} next={nextStep(item, openId === item.id)} />
                   ))}
                 </ul>
-              ) : <p className="px-3 text-[13px] text-muted-foreground">{t('empty.active')}</p>}
+              ) : <p className="px-2 text-[13px] text-muted-foreground">{t('empty.active')}</p>}
             </Section>
-            {/* Two columns, and the whole width for one left alone on its row. */}
-            <div className="grid items-start gap-6 empty:hidden [@container_(min-width:640px)]:grid-cols-2 [@container_(min-width:640px)]:[&>:last-child:nth-child(odd)]:col-span-2">
-              {sections.queued.length > 0 && (
-                <Section title={t('section.queued')} count={sections.queued.length}>
-                  <ul>{sections.queued.map(item => short(item, <CircleDashed className="size-4 shrink-0 text-muted-foreground" aria-hidden />, projectOf(item)))}</ul>
-                </Section>
-              )}
-              {sections.blocked.length > 0 && (
-                <Section title={t('section.blocked')} count={sections.blocked.length}>
-                  <ul>{sections.blocked.map(work => <UnlinkedLine key={work.id} work={work} />)}</ul>
-                </Section>
-              )}
-              {sections.working.length > 0 && (
-                <Section title={t('section.working')} count={sections.working.length}>
-                  <ul>{sections.working.map(work => <UnlinkedLine key={work.id} work={work} />)}</ul>
-                </Section>
-              )}
-            </div>
-            {sections.finished.length > 0 && (
-              <Section title={t('section.finished')} count={sections.finished.length}>
-                <ul>{finished.shown.map(item => short(item, DONE, item.closedAt ? formatDate(item.closedAt, { day: 'numeric', month: 'short' }) : null))}</ul>
-                {finished.more > 0 && (
-                  <button type="button" aria-expanded={allFinished} onClick={() => setAllFinished(!allFinished)} className={cn(LINE, 'w-auto text-muted-foreground hover:text-foreground')}>
-                    <ChevronDown className={cn('size-4 shrink-0 motion-safe:transition-transform', allFinished && 'rotate-180')} aria-hidden />
-                    {allFinished ? t('finished.less') : t('finished.more', { count: finished.more })}
-                  </button>
-                )}
-              </Section>
-            )}
+            <Folds folds={foldsOf(sections)} open={openFold} onOpen={setOpenFold} />
           </>}
         </div>
         {todoModal}

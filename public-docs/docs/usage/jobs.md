@@ -20,22 +20,25 @@ from top to bottom:
 
 | Section | What it lists |
 | --- | --- |
-| **Your turn** | Deliveries to confirm, questions, decisions and approvals waiting for you. With none, the card says **No decision to make**. |
-| **In progress** | Each active workstream: a ring with its progress, its milestones, what blocks it, what it waits for or the next step, and its active missions. |
+| **Your turn** | Deliveries to confirm, questions, decisions and approvals waiting for you. With none, the card says **No decision to make**. Four show first; the button below them shows the others. |
+| **In progress** | Each active workstream: a ring with its progress and its validated milestones (1/6), what blocks it, what it waits for or the next step, and its active missions. |
 | **Up next** | Workstreams not started yet. |
 | **Blocked outside workstreams** | Recent work that is blocked and that no workstream has. |
 | **In progress outside workstreams** | Recent work under way or queued that no workstream has. |
 | **Finished this week** | Workstreams delivered in the last 7 days. The latest four show first; the button below them shows the others. |
 
-Select a workstream to unfold it: what finished means, its milestones with
-their proof, the linked work and the conversation of its agent. Select an item
+The last four are folded in one row, each with its count: select one to open
+its list.
+
+Select a workstream to unfold it: the next step in full, what finished means,
+its milestones with their proof, the linked work and the conversation of its agent. Select an item
 of **Your turn** to open the conversation where the answer is expected. The
 menu at the top keeps one project.
 
-The button with the number of active missions lists them, with what each was
-asked to do. Select one to open it. Its mark pulses while the mission really
-runs, and stays still with **Waiting** when it rests between two turns or waits
-for an answer. Nothing pulses if your system asks for reduced motion.
+The block with the number of active missions unfolds into their titles. Select
+one to open it. Three dots move beside a mission that really runs, as in the
+**Tasks** card. A still grey dot means that it rests between two turns or waits
+for an answer. Nothing moves if your system asks for reduced motion.
 
 Progress counts the milestones that were validated, by weight. A milestone
 whose linked work is over says so, but it only counts once it is validated with

@@ -66,10 +66,10 @@ export function sectionsOf(overview: WorkstreamOverview, project: string | null)
   };
 }
 
-const FINISHED_SHOWN = 4;
-/** The latest ones, and how many the rest is: what the button unfolds, or folds back. */
-export function finishedShown(finished: readonly WorkstreamSummary[], all: boolean): { shown: readonly WorkstreamSummary[]; more: number } {
-  return { shown: all ? finished : finished.slice(0, FINISHED_SHOWN), more: Math.max(0, finished.length - FINISHED_SHOWN) };
+const SHOWN = 4;
+/** The first ones of a list, and how many the rest is: what its button unfolds, or folds back. */
+export function firstOf<T>(items: readonly T[], all: boolean): { shown: readonly T[]; more: number } {
+  return { shown: all ? items : items.slice(0, SHOWN), more: Math.max(0, items.length - SHOWN) };
 }
 
 /** Whether the end of a turn or of a mission changes what the card shows at work. */

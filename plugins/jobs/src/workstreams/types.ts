@@ -115,7 +115,11 @@ export type WorkstreamProgress = {
   readyMilestoneIds: string[];
 };
 
-/** A task in progress, or a mission of no task with a turn open. */
+/**
+ * A task in progress, or a mission of no task with a turn open. Its title names
+ * it. Its brief stays out: it is written for an agent, not for the person who
+ * reads the card, and often in another language.
+ */
 export type RunningWork = {
   /** `task:<id>` or `mission:<id>`. */
   source: string;
@@ -123,8 +127,6 @@ export type RunningWork = {
   agent: string;
   /** The mission at work: the one that runs the task, or itself. */
   missionId: string | null;
-  /** What a task was asked to do, from the opening of its brief. A mission of no task has none. */
-  detail: string | null;
   /**
    * Whether it moves right now: a turn is open and no question holds it. A task
    * stays in progress while its mission rests between two turns.
