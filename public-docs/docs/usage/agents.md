@@ -13,7 +13,7 @@ sidebar_position: 2
 | **Projects** | One card per project, with its agents, grouped in one section per workspace (see [Projects](projects.md)). |
 | **Company** | An org chart of your agents, with a job title each. It comes with the **Company** plugin, switched off until you enable it on the Plugins page. |
 
-The address follows the view (`/agents?view=projects`), so a view can be bookmarked, opened in a new tab or reached with the browser's back button. The top bar, the side menu and the two widget columns of the page stay in place whatever the view. On a wide window, point just above a column and drag the handle that shows to move the whole column like a tile; its widgets can leave it too, as in [the chat](missions.md#move-a-column).
+The address follows the view (`/agents?view=projects`), so a view can be bookmarked, opened in a new tab or reached with the browser's back button. Projects and Canvas share their layout. The [Column widgets](missions.md#columns-beside-a-conversation) have their own islands and can be moved, closed or added from the widget catalog. When the window is too narrow to show the islands side by side, use the workspace tabs to reach the Columns.
 
 **Projects** no longer has its own entry in the side menu: open **Agents** and select **Projects**. The former address `/projects` still works and opens that view.
 

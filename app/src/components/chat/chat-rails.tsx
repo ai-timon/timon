@@ -599,6 +599,20 @@ export function ChatRailWidgets() {
   return null;
 }
 
+/** The reading width still belongs to the conversation and shares its old scope on downgrade. */
+export function useChatThreadWidth(enabled: boolean) {
+  const { key, previousKey } = useWorkspaceLayout();
+  const { raw, update } = useStoredLayout(
+    enabled && key ? `${key}.columns` : null,
+    workspaceRowHandover(previousKey, 'columns', 'chat.columns'),
+  );
+  const threadWidth = readColumns(raw, COLUMNS).fil;
+  const setWidth = useCallback((width: number | null, persist = true) => {
+    void update((stored) => setThreadWidth(readColumns(stored, COLUMNS), width), persist);
+  }, [update]);
+  return { threadWidth, setThreadWidth: setWidth };
+}
+
 /**
  * The column order and collapse, as the daemon kept them.
  *

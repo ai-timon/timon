@@ -11,7 +11,7 @@ import { HOST_ROUTE, collectLeaves, defaultIslandTree, findLeaf, insertAt, openF
 
 const FAKE = 'fixture:board';
 
-async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive = false, keepMounted = false, framed = false, beforeClose, onClose, viewKey, board = null }: { board?: IslandBoard | null; framed?: boolean; width?: number; height?: number; exclusive?: boolean; keepMounted?: boolean; beforeClose?: (params: IslandParams, tabId: string) => boolean | Promise<boolean>; onClose?: (params: IslandParams, tabId: string) => void; viewKey?: string } = {}) {
+async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive = false, keepMounted = false, framed = false, beforeClose, onClose, viewKey, board = null, swipeTabs = false }: { board?: IslandBoard | null; framed?: boolean; width?: number; height?: number; exclusive?: boolean; keepMounted?: boolean; beforeClose?: (params: IslandParams, tabId: string) => boolean | Promise<boolean>; onClose?: (params: IslandParams, tabId: string) => void; viewKey?: string; swipeTabs?: boolean } = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/kanban', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -92,6 +92,7 @@ async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive =
       routeTitle: 'Kanban',
       className: 'timon-island flex min-h-0 flex-1 flex-col',
       announce,
+      swipeTabs,
       ...(exclusive ? { routeExclusive: 'boards' } : {}),
       ...(viewKey ? { viewKey } : {}),
       board,
@@ -334,8 +335,8 @@ test('below 768 px the workspace stacks: one content, every tab in a picker', as
 const BOARD: IslandBoard = { settled: true, ready: true, read: (tree) => tree, removed: () => {}, shown: () => {} };
 
 /** Three cards stacked on a phone, and a finger. */
-async function phoneBoard(ctx: TestContext, board: IslandBoard | null = BOARD) {
-  const w = await mount(ctx, { width: 390, height: 780, board });
+async function phoneBoard(ctx: TestContext, board: IslandBoard | null = BOARD, swipeTabs = false) {
+  const w = await mount(ctx, { width: 390, height: 780, board, swipeTabs });
   window.matchMedia = ((query: string) => ({ matches: query.includes('767px'), addEventListener() {}, removeEventListener() {} })) as never;
   let tree = w.tree.defaultIslandTree();
   for (const id of ['q1', 'q2']) tree = w.tree.insertAt(tree, tree.root.kind === 'leaf' ? tree.root.id : collectLeaves(tree.root).at(-1)!.id, 'right', { type: FAKE, params: { id } }).tree;
@@ -362,7 +363,7 @@ async function phoneBoard(ctx: TestContext, board: IslandBoard | null = BOARD) {
   };
   const card = () => Array.from(document.querySelectorAll<HTMLElement>('[data-island-tab]')).find((el) => !el.hasAttribute('inert'))!;
   const shown = () => card().querySelector<HTMLElement>('[data-board]')?.dataset.board ?? 'page';
-  return { ...w, swipe, card, shown };
+  return { ...w, swipe, card, shown, arrangement: tree };
 }
 
 test('on a phone, a swipe turns the cards of a board in the order of the tabs, round and back', async (t) => {
@@ -432,6 +433,22 @@ test('a view that is not a board keeps its own sideways gestures', async (t) => 
   const w = await phoneBoard(t, null);
   assert.equal(await w.swipe(w.card(), -150), false);
   assert.equal(w.shown(), 'page');
+});
+
+test('a chat phone page shows a minimized island in its original order without changing the saved layout', async (t) => {
+  const w = await phoneBoard(t, null, true);
+  const { foldIsland } = await import('@/lib/island-slot');
+  const folded = foldIsland(w.arrangement, collectLeaves(w.arrangement.root)[1]!.id, { x: 0.1, y: 0, width: 0.3, height: 1 });
+  assert.equal(folded.refused, null);
+  await w.render(folded.tree, true);
+  assert.equal(w.shown(), 'page');
+  await w.swipe(w.card(), -150);
+  assert.equal(w.shown(), 'q1');
+  await w.swipe(w.card(), -150);
+  assert.equal(w.shown(), 'q2');
+  await w.swipe(w.card(), -150);
+  assert.equal(w.shown(), 'q2', 'the last chat page stays in view');
+  assert.deepEqual(w.calls, [], 'looking at the minimized page leaves it minimized in the desktop layout');
 });
 
 test('stacked for lack of room, a tab keeps its menu and its drag, within its own island', async (t) => {

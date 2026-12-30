@@ -26,6 +26,9 @@ import { IslandWorkspace } from './island-workspace';
 export const PAGE_ISLAND_SPLIT_CLASS =
   'relative h-full min-h-0 min-w-0 flex-1 pb-[var(--timon-island-gap)] pl-[var(--timon-nav-w)] md:pr-[var(--timon-island-gap)] pt-[var(--timon-topbar-h)]';
 
-export function PageIslandHost({ children }: { children: ReactNode }): ReactElement {
-  return <IslandWorkspace className="contents" splitClassName={PAGE_ISLAND_SPLIT_CLASS} route={children} />;
+export function PageIslandHost({ children, sideColumnsWidth, sideColumnsGap }: {
+  children: ReactNode; sideColumnsWidth?: number; sideColumnsGap?: number;
+}): ReactElement {
+  return <IslandWorkspace className="contents" splitClassName={PAGE_ISLAND_SPLIT_CLASS} route={children}
+    sideColumnsWidth={sideColumnsWidth} sideColumnsGap={sideColumnsGap} />;
 }

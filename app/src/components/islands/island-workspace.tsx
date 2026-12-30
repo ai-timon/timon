@@ -39,6 +39,7 @@ import { ChatTabIcon } from '@/plugins-client/missions/chat-tab-icon';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { t } from '@/lib/i18n';
+import { migrateSideColumnIslands } from '@/lib/chat-column-migration';
 import { accessOfIsland, accessOfRoute, computerAccess } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
@@ -110,7 +111,8 @@ import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle 
 import { mayCloseTabs } from '@/lib/island-close';
 import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-poll';
 import { BESIDE_SETTINGS, cutoutOf, publishCutouts } from '@/lib/settings-cutout';
-import { columnOfZone, isColumnWidget } from '@/components/widget-host/column-widget';
+import { columnOfZone, columnZoneOf, isColumnWidget } from '@/components/widget-host/column-widget';
+import { ColumnIslandZones } from '@/components/widget-host/column-widget-card';
 import { ColumnAddButton, columnBarClasses, columnFocus, columnHover, useColumnBarHost, useColumnBarShown } from '@/components/widget-host/column-bar';
 import { COLUMN_STRIP_PX, holdColumnStrip } from '@/components/widget-host/column-strip';
 import { aimAtColumns, aimAtColumnWidget } from './column-drop';
@@ -414,6 +416,10 @@ export type IslandWorkspaceViewProps = {
    * chat's widget zones like a chat island does (Q10).
    */
   routeExclusive?: string;
+  /** The chat's phone pages are the tabs of its workspace. */
+  swipeTabs?: boolean;
+  /** While focusing on the conversation, other islands stay reachable as tabs. */
+  focusChat?: boolean;
   /** The view this tree is stored under: a recall aimed at it releases the tabs it replaces. */
   viewKey?: string | null;
   /**
@@ -436,6 +442,8 @@ export function IslandWorkspaceView({
   splitClassName = 'relative min-h-0 min-w-0 flex-1',
   announce = false,
   routeExclusive,
+  swipeTabs = false,
+  focusChat = false,
   viewKey = null,
   board = null,
 }: IslandWorkspaceViewProps): ReactElement {
@@ -471,6 +479,8 @@ export function IslandWorkspaceView({
   const box = useBoxSize(container, painted);
   const [titles, setTitles] = useState<Record<TabId, string>>({});
   const [announcement, setAnnouncement] = useState('');
+  const [chatPick, setChatPick] = useState<{ viewKey: string | null; tabId: TabId } | null>(null);
+  const chatPicker = useRef(false);
 
   // Every op is a function of the tree it is handed, never of the tree on
   // screen: it runs again, with the same ids, when its write is refused
@@ -492,6 +502,11 @@ export function IslandWorkspaceView({
     }
     return result;
   }, [onTree]);
+  const selectTab = useCallback((tabId: TabId) => {
+    // Looking at a phone page should preserve the desktop's active tabs and folds.
+    if (chatPicker.current) setChatPick({ viewKey, tabId });
+    else apply((tree) => activateTab(tree, tabId));
+  }, [apply, viewKey]);
 
   // Stable per tab: a content that puts `setTitle` in an effect's dependencies
   // must not re-run it on every render of the workspace (a gutter drag is
@@ -544,14 +559,26 @@ export function IslandWorkspaceView({
     isBoard || columnsHome || narrow || !roomForColumns ? null : held.read(box.gap)
   ), [isBoard, columnsHome, narrow, roomForColumns, held.read, box.gap]);
   const heldHost = held.host;
+  const widgetHost = useOptionalWidgetHost();
+  const widgetOf = widgetHost?.widget;
+  const columnsOf = widgetHost?.columnsOf;
+  const widgetsOf = widgetHost?.widgetsOf;
 
   const titleOf = useCallback((tab: IslandTab): string => {
     if (tab.content.type === HOST_ROUTE) return routeTitle || t('islands.page');
-    const card = cockpit?.titleOf(widgetOfTab(tab) ?? '');
+    const widget = widgetOfTab(tab);
+    if (widget && isColumnWidget(widget)) {
+      const columns = columnsOf?.(widget);
+      const name = columns?.columns.find((column) => column.id === columns.front)?.name;
+      const children = columns && widgetsOf?.(columnZoneOf(widget, columns.front));
+      return name || children?.slice(0, 3).map(({ id }) => widgetOf?.(id)?.title).filter(Boolean).join(' · ')
+        || widgetOf?.(widget)?.title || t('widgetCatalog.column.title');
+    }
+    const card = widget && (cockpit?.titleOf(widget) ?? widgetOf?.(widget)?.title);
     const column = columnOf(tab);
     const label = column === null ? undefined : heldHost.current?.columns.find((c) => c.zone === column)?.label;
     return titles[tab.id] ?? card ?? label ?? (waiting ? '' : types.get(tab.content.type)?.options.title ?? pluginOfType(tab.content.type));
-  }, [routeTitle, titles, types, waiting, cockpit, heldHost]);
+  }, [routeTitle, titles, types, waiting, cockpit, heldHost, widgetOf, columnsOf, widgetsOf]);
 
   /** Closes a tab and says so (§11): otherwise it vanishes from under a screen reader. */
   const close = useCallback((tabId: TabId): IslandResult => {
@@ -680,8 +707,10 @@ export function IslandWorkspaceView({
       title: type.options.title,
       target: where,
     }));
-    return openedTab(result.tree, clean, options.existing);
-  }, [resolve, types, narrow, apply, titleOf]);
+    const opened = openedTab(result.tree, clean, options.existing);
+    if (opened && chatPicker.current) selectTab(opened);
+    return opened;
+  }, [resolve, types, narrow, apply, titleOf, selectTab]);
 
   const openRef = useRef(open);
   openRef.current = open;
@@ -691,7 +720,7 @@ export function IslandWorkspaceView({
     open: (content, edge, pinned) => openRef.current(content, edge, pinned) !== null,
     openTab: (content, edge, pinned) => openRef.current(content, edge, pinned),
     setParams: (tabId, params) => setParamsRef.current(tabId, params) === null,
-    activate: (tabId) => { apply((tr) => activateTab(tr, tabId)); },
+    activate: selectTab,
     close: (tabId) => { closeRef.current(tabId); },
     openGrid: (grid, cells) => {
       const clean = cells.map((cell) => cell ? resolve(cell)?.content ?? null : null);
@@ -716,7 +745,7 @@ export function IslandWorkspaceView({
       };
     },
     owns: (key) => !!viewKeyRef.current && key === viewKeyRef.current,
-  }), [apply, resolve, mayClose]);
+  }), [apply, resolve, mayClose, selectTab]);
 
   useEffect(() => {
     if (!announce) return;
@@ -725,7 +754,15 @@ export function IslandWorkspaceView({
 
   const leaves = useMemo(() => allLeaves(tree), [tree]);
   // An empty place is no tab to pick, to swipe to or to tell the app about.
-  const allTabs = useMemo(() => leaves.filter((leaf) => !isSlotLeaf(leaf)).flatMap((leaf) => leaf.tabs), [leaves]);
+  const allTabs = useMemo(() => {
+    if (!swipeTabs) return leaves.filter((leaf) => !isSlotLeaf(leaf)).flatMap((leaf) => leaf.tabs);
+    const parked = new Map(leaves.flatMap((leaf) => leaf.heldFor?.folded ? [[leaf.heldFor.island, leaf.id]] : []));
+    return leaves.flatMap((leaf) => {
+      if (leaf.heldFor?.folded) return leaves.find(({ id }) => id === leaf.heldFor!.island)?.tabs ?? [];
+      return isSlotLeaf(leaf) || parked.has(leaf.id) ? [] : leaf.tabs;
+    });
+  }, [leaves, swipeTabs]);
+  const columnWidgets = new Set(allTabs.map(widgetOfTab).filter((id): id is string => id !== null && isColumnWidget(id)));
   useEffect(() => {
     if (announce) publishIslandTabs(handle, allTabs, narrow);
   }, [announce, handle, allTabs, narrow]);
@@ -734,7 +771,11 @@ export function IslandWorkspaceView({
   const folded = useMemo(() => new Set((tree.floats ?? []).filter((f) => f.minimized === true).map((f) => f.leaf.id)), [tree.floats]);
   // Not measured yet (first paint of a stored split): not "too small" either,
   // or every load would flash the stacked picker before the islands.
-  const stacked = painted && (narrow || (box.measured && !fitsMinimums(tree, box, box.gap, minOf)));
+  const stacked = painted && (focusChat || narrow || (box.measured && !fitsMinimums(tree, box, box.gap, minOf)));
+  chatPicker.current = swipeTabs && stacked;
+  useEffect(() => {
+    if (!stacked) setChatPick(null);
+  }, [stacked]);
   // Too small with the moved columns: they go back to their page before
   // anything is folded into tabs. Tried again once the window grows, or the
   // arrangement changes.
@@ -775,28 +816,33 @@ export function IslandWorkspaceView({
     return () => publishCutouts(by, []);
   }, []);
   const underPopups = useMemo(() => layout ? islandsUnderPopups(layout.islands, floatZ) : NONE_UNDER_POPUPS, [layout, floatZ]);
-  const focusLeafOf = shownLeaves.find((leaf) => leaf.id === tree.focus)
+  const selectedChatTab = chatPicker.current && (
+    (chatPick?.viewKey === viewKey && allTabs.find(({ id }) => id === chatPick?.tabId))
+    || allTabs.find((tab) => tab.content.type === HOST_ROUTE)
+  );
+  const focusLeafOf = (selectedChatTab ? leafOfTab(tree, selectedChatTab.id) : null)
+    ?? shownLeaves.find((leaf) => leaf.id === tree.focus)
     ?? shownLeaves.find((leaf) => !isSlotLeaf(leaf))
     ?? leaves.find((leaf) => !isSlotLeaf(leaf))
     ?? shownLeaves[0]!;
   // The cards of a board hide theirs on a phone too; a page keeps there the buttons it always had.
   const reveal = useIslandReveal(container, painted && !tabsInSheet && (isBoard || !narrow), (el) => (stacked ? STACK_REVEAL : islandOfElement(treeRef.current, el, container.current)));
-  const shownInStack = focusLeafOf.active;
+  const shownInStack = selectedChatTab ? selectedChatTab.id : focusLeafOf.active;
   const stackedTab = allTabs.find((tab) => tab.id === shownInStack);
   // The cards of a board on a phone: a swipe turns to the neighbour, in the
   // order of the tabs. Past the last one comes the first, so that a swipe
   // either way always shows another card.
   const phone = useMobile();
   const shownAt = allTabs.findIndex((tab) => tab.id === shownInStack);
-  const swipes = board !== null && phone && stacked && shownAt >= 0 && allTabs.length > 1;
+  const swipes = (board !== null || swipeTabs) && phone && stacked && shownAt >= 0 && allTabs.length > 1;
   useTabSwipe(container, {
     enabled: swipes,
     shown: shownInStack,
     onTurn: (step) => {
-      const position = (shownAt + step + allTabs.length) % allTabs.length;
+      const position = swipeTabs ? shownAt + step : (shownAt + step + allTabs.length) % allTabs.length;
       const next = allTabs[position];
       if (!next) return;
-      apply((tr) => activateTab(tr, next.id));
+      selectTab(next.id);
       setAnnouncement(t('islands.announce.shown', { title: titleOf(next), position: position + 1, count: allTabs.length }));
     },
   });
@@ -951,7 +997,6 @@ export function IslandWorkspaceView({
     // Aimed at only by what the column takes (`columnsTaking`).
     target.kind === 'column' ? null : planDropWithColumns(treeRef.current, source, target, pageFor(source, joining), resolve).refused
   ), [pageFor, resolve]);
-  const widgetHost = useOptionalWidgetHost();
   /** The page's columns that take what a gesture carries; `null` when it does not carry widgets. */
   const columnsTaking = (source: IslandDragSource): PageColumns | null => {
     const page = pageColumns();
@@ -1119,9 +1164,9 @@ export function IslandWorkspaceView({
     void requestClose([tabId], { after: () => { if (leafId) focusActiveOf(treeRef.current, leafId); } });
   }, [requestClose, focusActiveOf]);
   const activateFromKeyboard = useCallback((tabId: TabId) => {
-    apply((tr) => activateTab(tr, tabId));
+    selectTab(tabId);
     setFocusRequest({ tabId });
-  }, [apply]);
+  }, [selectTab]);
 
   // F6 / Shift+F6: the focus goes to the next island's tab bar. Only while
   // islands are laid out; a key already handled (a terminal's) is left alone.
@@ -1475,7 +1520,7 @@ export function IslandWorkspaceView({
         shown={shownInStack}
         titleOf={titleOf}
         detachOf={(tab) => (tab.content.type === HOST_ROUTE ? undefined : types.get(tab.content.type)?.options.detach)}
-        onActivate={(tabId) => { apply((tr) => activateTab(tr, tabId)); setPhonePanel(null); }}
+        onActivate={(tabId) => { selectTab(tabId); setPhonePanel(null); }}
         onClose={userClose}
         onKeyActivate={activateFromKeyboard}
         onKeyClose={closeFromKeyboard}
@@ -1496,7 +1541,7 @@ export function IslandWorkspaceView({
     ));
     // One frame, tabs and content: the dashes are over the whole of it.
     if (columnKeyOf(stackedTab ?? undefined) !== null) {
-      chassis.unshift(<ColumnStripPlace key="stack:strip" leaf={focusLeafOf} popup={false} />);
+      chassis.unshift(<ColumnStripPlace key="stack:strip" leaf={{ ...focusLeafOf, active: shownInStack }} popup={false} />);
     }
   }
 
@@ -1583,7 +1628,7 @@ export function IslandWorkspaceView({
             <IslandPaintedContext.Provider value={painted}>
               <IslandRouteSizeContext.Provider value={routeSize}>
               <IslandRoutePrimaryContext.Provider value={!painted || isPrimary(tab, routeExclusive)}>
-                <IslandRouteFocusedContext.Provider value={!painted || leaf.id === tree.focus}>
+                <IslandRouteFocusedContext.Provider value={!painted || leaf.id === (stacked ? focusLeafOf.id : tree.focus)}>
                 <IslandRouteVisibleContext.Provider value={visible}>
                   <IslandRouteTabContext.Provider value={routeTab}>{route}</IslandRouteTabContext.Provider>
                 </IslandRouteVisibleContext.Provider>
@@ -1599,7 +1644,7 @@ export function IslandWorkspaceView({
                 tab={tab}
                 type={type}
                 waiting={waiting}
-                focused={leaf.id === tree.focus}
+                focused={leaf.id === (stacked ? focusLeafOf.id : tree.focus)}
                 active={visible}
                 primary={isPrimary(tab, type?.options.exclusive)}
                 actions={actionsOf(tab.id)}
@@ -1751,7 +1796,10 @@ export function IslandWorkspaceView({
         />
       )}
       {/* A board's cards are tiles already: only those of a "Column" on it are lent. */}
-      <LentWidgets ids={isBoard ? lentCards(tree).filter((id) => columnOfZone(widgetHost?.placement(id)?.rail ?? '') !== null) : lentCards(tree)} />
+      <LentWidgets ids={isBoard ? lentCards(tree).filter((id) => columnOfZone(widgetHost?.placement(id)?.rail ?? '') !== null) : [
+        ...lentCards(tree), ...columnWidgets,
+      ]} />
+      {widgetHost && [...columnWidgets].map((id) => <ColumnIslandZones key={id} id={id} />)}
       {/* Where the columns cannot be tiles, a widget would go straight back to its column. */}
       {(board ? board.settled && announce : canDrop && roomForColumns && !columnsHome) && (
         <IslandWidgetDrop
@@ -2202,7 +2250,8 @@ function IslandHeader({
       onDelete={menuCard !== null && host?.placement(menuCard) ? () => onClose(menuTab.id, () => host.onRemove(menuCard)) : undefined}
     />
   ) : undefined;
-  const closeLabel = t(leaf.tabs.every((tab) => columnOf(tab) !== null) ? 'islands.pageColumn.home' : 'islands.popup.close');
+  const closeLabel = leaf.tabs.every((tab) => columnOf(tab) !== null) ? t('islands.pageColumn.home')
+    : column !== null && !floating ? t('islands.closeTab', { title: titleOf(menuTab) }) : t('islands.popup.close');
   // Right after the last tab, not at the far end of the bar: it adds to that row.
   const newTabButton = onNewTab && active.content.type !== HOST_ROUTE && types.get(active.content.type)?.options.newTab ? (
     <button
@@ -2242,7 +2291,6 @@ function IslandHeader({
       )}
       onMinimize={onMinimize}
       onClose={onCloseIsland}
-      // Closed, a column is not gone: its page has it back.
       closeLabel={closeLabel}
     >
       {single ? (
@@ -2697,9 +2745,12 @@ const shapeOf = (tree: IslandTree): string =>
  * to it hands `null` to `useStoredLayout`, which erases the row (a `DELETE`) —
  * the daemon refuses to store `null` itself.
  */
-export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspaceViewProps, 'tree' | 'onTree' | 'announce' | 'routeTitle' | 'viewKey' | 'board'> & {
+export function IslandWorkspace({ board = null, sideColumnsWidth, sideColumnsGap = DEFAULT_GAP, ...props }: Omit<IslandWorkspaceViewProps, 'tree' | 'onTree' | 'announce' | 'routeTitle' | 'viewKey' | 'board'> & {
   /** The view's page is a board: its cards are islands of this workspace. */
   board?: IslandBoard | null;
+  /** The room the chat's old columns had, without the window chrome. */
+  sideColumnsWidth?: number;
+  sideColumnsGap?: number;
 }): ReactElement {
   const { key, owner, previousKey, previousOwner } = useWorkspaceLayout();
   const pathname = usePathname();
@@ -2727,7 +2778,14 @@ export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspace
   // Memoised on the stored value: a fresh default tree on every render would
   // be a fresh one for every gesture to start from.
   const isBoard = board !== null;
-  const view = useMemo(() => readIslandTree(raw, { board: isBoard }), [raw, isBoard]);
+  const legacy = useOptionalWidgetHost()?.sideColumnMigration;
+  const migrate = useCallback((tree: IslandTree) => (
+    sideColumnsWidth && legacy ? migrateSideColumnIslands(tree, legacy.columns, legacy.occupied, sideColumnsWidth, sideColumnsGap) : tree
+  ), [sideColumnsWidth, sideColumnsGap, legacy]);
+  const storedView = useMemo(() => readIslandTree(raw, { board: isBoard }), [raw, isBoard]);
+  const view = useMemo(() => migrate(storedView), [storedView, migrate]);
+  const migrateRef = useRef(migrate);
+  migrateRef.current = migrate;
   const tree = useMemo(() => {
     const merged = mergeAmbient(view, ambient);
     return board ? board.read(merged) : merged;
@@ -2744,7 +2802,7 @@ export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspace
   // No row is the default tree, whose ids are drawn at each read: a replay on
   // an empty row starts from the one on screen, which the gestures name.
   const defaultView = useRef<IslandTree | null>(null);
-  if (raw === null) defaultView.current = view;
+  if (raw === null) defaultView.current = storedView;
   /**
    * Each row gets the gesture's result the first time — the tree on screen it
    * was computed from — and the gesture itself afterwards: replayed on a row
@@ -2758,12 +2816,13 @@ export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspace
     const split = splitAmbient(next);
     // A lone page whose island chose its glass keeps its row: nothing is
     // painted around it, but the choice outlives the other islands.
-    const viewRow = (view: IslandTree) => (isDefaultIslandTree(view) && !(view.root.kind === 'leaf' && view.root.glassScope) ? null : view);
+    const viewRow = (view: IslandTree) => (isDefaultIslandTree(view) && !view.sideColumnsMigrated && !(view.root.kind === 'leaf' && view.root.glassScope) ? null : view);
     const ambientRow = (pinned: AmbientIslands) => (pinned.floats.length > 0 ? pinned : null);
     let firstView = true;
     void update((stored) => {
       if (firstView) { firstView = false; return viewRow(split.view); }
-      const tree = replay(read(mergeAmbient(stored === null && defaultView.current ? defaultView.current : readIslandTree(stored, { board: onBoard }), ambientRef.current)));
+      const current = stored === null && defaultView.current ? defaultView.current : readIslandTree(stored, { board: onBoard });
+      const tree = replay(read(mergeAmbient(migrateRef.current(current), ambientRef.current)));
       return tree ? viewRow(splitAmbient(tree).view) : stored;
     }, persist);
     if (JSON.stringify(split.ambient) !== JSON.stringify(ambientRef.current)) {
@@ -2828,7 +2887,7 @@ export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspace
       {...props}
       tree={tree}
       onTree={onTree}
-      announce={ready && (board === null || board.ready)}
+      announce={ready && (board === null || board.ready) && (sideColumnsWidth === undefined || (sideColumnsWidth > 0 && legacy?.ready === true))}
       board={board}
       routeTitle={routeTitle}
       routeAgent={routeAgent}

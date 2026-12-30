@@ -402,7 +402,7 @@ The widgets you had in the right sidebar are part of this grid on the cockpit; o
 
 On a phone, one widget shows at a time. **Swipe left** for the next one and **right** for the previous one, in the order of the tabs; after the last comes the first, so either direction leads to another widget. The dots in the top bar show where you are, and a tap on the name of the widget, on the line under that bar, opens the list of tabs. A swipe that starts on something that moves sideways itself (code, a table, a row of chips, a slider, a text field) or against the edge of the screen keeps its usual effect. Your layout does not change.
 
-The chat's side columns are resized by dragging their inner edge, and each side can get a second column from its menu; see [Column width and a second column](missions.md#column-width-and-a-second-column). They also move like the tiles of the cockpit, whole or one widget at a time: see [Move a column](missions.md#move-a-column).
+The [Columns beside a conversation](missions.md#columns-beside-a-conversation) are widget islands. Move, resize or close each one from the workspace and reopen it from the widget catalog.
 
 The desktop app remembers its windows: each reopens at the size and position you left it, maximized or full screen if it was, and on the machine it showed; leaving either state gives back the size you had chosen before. If the screen a window was on is no longer connected, it opens inside a remaining screen, shrunk to fit if needed. See [Several windows in the desktop app](machines.md#several-windows-in-the-desktop-app). On Linux under Wayland, the compositor places the window itself: only its size is kept.
 
