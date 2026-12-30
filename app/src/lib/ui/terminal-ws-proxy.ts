@@ -113,7 +113,11 @@ export async function handleTerminalUpgrade(
   socket.once('end', abandon);
   socket.once('close', abandon);
   upstream.setTimeout(handshakeTimeoutMs, abandon);
+  // The handshake has its outcome: an upgrade, a refusal or a failure. A
+  // timeout or a departure gets there through the 'error' its `abandon` causes.
+  let settled = false;
   const answered = (): void => {
+    settled = true;
     socket.off('end', abandon);
     socket.off('close', abandon);
     upstream.setTimeout(0);
@@ -148,7 +152,15 @@ export async function handleTerminalUpgrade(
     refuse(socket, upRes.statusCode ?? 502, upRes.statusMessage ?? 'Bad Gateway');
     upRes.resume();
   });
-  upstream.on('error', () => refuse(socket, 502, 'Bad Gateway'));
+  upstream.on('error', () => {
+    const late = settled;
+    answered();
+    if (socket.destroyed) return;
+    if (!late) refuse(socket, 502, 'Bad Gateway');
+    // After the upgrade the socket carries WebSocket frames: an HTTP answer
+    // would corrupt them. A refusal already sent is left to finish.
+    else if (!socket.writableEnded) socket.destroy();
+  });
 
   if (head?.length) upstream.write(head);
   upstream.end();
