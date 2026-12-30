@@ -192,15 +192,20 @@ export function openTelegram(session: DriverSession, kv: Storage, { conflictMs }
         await call('setMyCommands', { commands: COMMANDS }).catch(() => { if (!signal.aborted) session.log.warn('Telegram did not take the list of commands'); });
       }
       const handled = await Promise.allSettled(received.map(handle));
+      const before = offset;
+      let failed = false;
       for (const [index, outcome] of handled.entries()) {
         // Asked again from the first one that was not kept: those after it are recognised.
-        if (outcome.status === 'rejected') throw new DriverError('unavailable', 'Timon could not keep a message');
+        if (outcome.status === 'rejected') { failed = true; break; }
         offset = received[index]!.update_id + 1;
       }
-      if (received.length) {
+      // Saved before the failure is told: the next connection starts from what is saved, not from `offset`.
+      if (offset !== before) {
         await kv.set(offsetKey, offset);
         if (legacy) timon.workers.channelCursor(legacy.channel, offset);
-      } else await sleep(100, signal);
+      }
+      if (failed) throw new DriverError('unavailable', 'Timon could not keep a message');
+      if (!received.length) await sleep(100, signal);
     }
   }
   const done = listen().catch((error: unknown) => {
