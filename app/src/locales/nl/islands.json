@@ -97,7 +97,8 @@
       }
     },
     "drag": {
-      "island": "Sleep om dit eiland te verplaatsen"
+      "island": "Sleep om dit eiland te verplaatsen",
+      "popup": "Sleep om deze pop-up te verplaatsen. Houd Shift ingedrukt tijdens het slepen om hem vast te maken."
     },
     "chat": {
       "title": "Chat",
