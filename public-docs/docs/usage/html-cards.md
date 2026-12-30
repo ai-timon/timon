@@ -3,7 +3,7 @@ title: HTML cards in the chat
 sidebar_position: 3.5
 ---
 
-An agent can show you more than text: a table, a chart, a preview or a form appears as an **HTML card** in the mission's conversation. When the agent asks for it, the card waits for your answer and sends it back to the agent. The agent creates the card with its `ui_render` tool; you do not install or enable anything.
+An agent can show you more than text: a table, a chart, a preview or a form appears as an **HTML card** in the mission's conversation. When the agent asks for it, the card waits for your answer and sends it back to the agent. The agent creates the card with its `ui_render` tool; you do not install or enable anything. To keep a page in your cockpit after the conversation, use a [blank widget](blank-widget.md).
 
 ## What you see
 

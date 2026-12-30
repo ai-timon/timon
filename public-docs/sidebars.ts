@@ -52,6 +52,7 @@ const sidebars: SidebarsConfig = {
         "usage/edit-message",
         "usage/computer-use-remote",
         "usage/html-cards",
+        "usage/blank-widget",
         "usage/kanban",
         "usage/pull-requests",
         "usage/brain",
