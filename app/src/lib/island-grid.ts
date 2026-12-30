@@ -6,7 +6,7 @@
  * the tree only lets the inner boundaries of that choice move one by one. On
  * screen nothing tells the two apart. So a gap crossed by another line is cut
  * into portions: dragging one turns the grid the other way first, in place,
- * and moves that portion alone. The crossing moves the whole lines.
+ * and moves that portion alone. The crossing moves both whole lines.
  */
 
 import {
@@ -400,6 +400,23 @@ function grabMirror(
   };
 }
 
+/**
+ * Several moves as one op, refused as a whole when one of them is. The two
+ * lines of a crossing never share a split, nor does moving one change the
+ * lengths the other is counted over: their order does not matter.
+ */
+export function together(ops: readonly ((tree: IslandTree) => IslandResult)[]): (tree: IslandTree) => IslandResult {
+  return (current) => {
+    let tree = current;
+    for (const op of ops) {
+      const result = op(tree);
+      if (result.refused) return { tree: current, refused: result.refused };
+      tree = result.tree;
+    }
+    return { tree, refused: null };
+  };
+}
+
 /** Takes a whole line in hand: every boundary along it moves by the same distance. */
 export function grabLine(tree: IslandTree, line: readonly GutterRect[], { gap, minOf }: GridStage): LineGrab | null {
   const parts = line.flatMap((gutter) => {
@@ -427,9 +444,7 @@ export function grabLine(tree: IslandTree, line: readonly GutterRect[], { gap, m
     whole: lead.whole,
     hold: (px, free) => (back > forth ? 0 : Math.min(forth, Math.max(back,
       snapBoundary(lead.ratios, lead.index, px / lead.whole, lead.mins, levels, !free) * lead.whole))),
-    op: (px) => (current) => parts.reduce<IslandResult>((done, part) => (done.refused
-      ? done
-      : resizeAt(setSplitRatios(done.tree, part.id, part.ratios), part.id, part.index, px / part.whole, part.mins)),
-    { tree: current, refused: null }),
+    op: (px) => together(parts.map((part) => (current) =>
+      resizeAt(setSplitRatios(current, part.id, part.ratios), part.id, part.index, px / part.whole, part.mins))),
   };
 }

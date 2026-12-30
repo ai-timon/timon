@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import type { IslandBoard } from '@/components/cockpit/use-cockpit-board';
 import { waitUntil } from '@/lib/test-wait';
-import { HOST_ROUTE, collectLeaves, defaultIslandTree, insertAt, openFloat, setFloatMinimized, setFloatPinned, type IslandParams, type IslandTree } from '@/lib/island-tree';
+import { HOST_ROUTE, collectLeaves, defaultIslandTree, insertAt, openFloat, setFloatMinimized, setFloatPinned, type IslandNode, type IslandParams, type IslandTree } from '@/lib/island-tree';
 
 const FAKE = 'fixture:board';
 
@@ -201,6 +201,62 @@ test('a gutter resizes from the keyboard and writes once per step', async (t) =>
   assert.deepEqual(last.tree.root.kind === 'split' ? last.tree.root.ratios.map((r) => Math.round(r * 100)) : [], [52, 48]);
   assert.equal(separator.getAttribute('aria-valuenow'), '52');
 });
+
+/** Four tiles two by two, stored as two rows (`column`) or as two columns (`row`): the screen shows the same. */
+function fourTiles(outer: 'row' | 'column'): IslandTree {
+  const tile = (id: string): IslandNode => ({ id, kind: 'leaf', active: `${id}t`, tabs: [{ id: `${id}t`, content: { type: FAKE, params: { id } } }] });
+  const inner = outer === 'row' ? 'column' : 'row';
+  const [first, second] = outer === 'row' ? [['a', 'c'], ['b', 'd']] : [['a', 'b'], ['c', 'd']];
+  const pair = (id: string, tiles: string[]): IslandNode => ({ id, kind: 'split', dir: inner, ratios: [0.5, 0.5], children: tiles.map(tile) });
+  return { v: 1, focus: 'a', root: { id: 'root', kind: 'split', dir: outer, ratios: [0.5, 0.5], children: [pair('one', first!), pair('two', second!)] } };
+}
+
+for (const outer of ['row', 'column'] as const) {
+  test(`the crossing of four tiles follows the pointer both ways at once (${outer} of two)`, async (t) => {
+    const w = await mount(t);
+    const { ISLAND_MIN_WIDTH, ISLAND_MIN_HEIGHT } = await import('./island-content');
+    const initial = fourTiles(outer);
+    await w.render(initial);
+    const area = { x: 0, y: 0, width: 1200, height: 800 };
+    const sizes = (tree: IslandTree) => w.tree.layoutRects(tree, area, 8).islands;
+    const was = sizes(initial);
+    const crossing = () => document.querySelector<HTMLElement>('[data-island-crossing]')!;
+    assert.match(crossing().className, /cursor-move/);
+    // Alt: away from the magnet. The first movement is mostly downwards, the next goes sideways too.
+    const move = (type: string, x: number, y: number) => w.act(() => {
+      crossing().dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, altKey: true }));
+    });
+    const node = crossing();
+    await move('pointerdown', 600, 400);
+    await move('pointermove', 601, 410);
+    await move('pointermove', 690, 340);
+    assert.equal(w.calls.at(-1)!.persist, false);
+    assert.equal(crossing(), node, 'the handle stays under the pointer');
+    assert.match(crossing().className, /cursor-move/, 'the cursor promises both ways during the drag');
+    await move('pointerup', 690, 340);
+
+    assert.deepEqual(w.calls.filter((call) => call.persist).length, 1, 'one write, at release');
+    const saved = w.calls.at(-1)!;
+    assert.equal(saved.persist, true);
+    const now = sizes(saved.tree);
+    // The workspace leaves a margin around its tiles: a pixel of drag is a little more of this area.
+    const near = (actual: number, expected: number, what: string) => assert.ok(Math.abs(actual - expected) < 4, `${what}: ${actual}, not ${expected}`);
+    for (const [id, sideways, down] of [['a', 90, -60], ['b', -90, -60], ['c', 90, 60], ['d', -90, 60]] as const) {
+      near(now[id]!.width - was[id]!.width, sideways, `${id} width`);
+      near(now[id]!.height - was[id]!.height, down, `${id} height`);
+    }
+    assert.ok(crossing(), 'the four tiles still meet');
+
+    // Far beyond the corner, each way stops at its own minimum and nothing folds into tabs.
+    await move('pointerdown', 690, 340);
+    await move('pointermove', 5000, -5000);
+    await move('pointerup', 5000, -5000);
+    assert.equal(w.workspace().dataset.islandWorkspace, 'split');
+    const least = sizes(w.calls.at(-1)!.tree);
+    near(least.b!.width, ISLAND_MIN_WIDTH, 'b width at its minimum');
+    near(least.b!.height, ISLAND_MIN_HEIGHT, 'b height at its minimum');
+  });
+}
 
 test('a tab whose type is not registered waits, and can be closed', async (t) => {
   const w = await mount(t);

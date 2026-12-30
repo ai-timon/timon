@@ -29,7 +29,7 @@
     "closeTab": "Close {title}",
     "detach": "Open in a window",
     "resize": "Resize",
-    "resizeLine": "Drag to move the whole line",
+    "resizeLine": "Drag in any direction to move both lines",
     "unavailable": "Content unavailable — {plugin}",
     "refused": {
       "maxIslands": "8 islands at most",
