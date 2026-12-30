@@ -3,7 +3,7 @@
  * require the matching permission. Ephemeral no longer trusts
  * `X-TIMON-Agent`. Isolated TIMON_HOME, witness on 127.0.0.1:0.
  */
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync, unlinkSync, utimesSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync, unlinkSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -409,7 +409,8 @@ test('the Files viewer serves raw bytes by magic bytes, inside the agent cwd onl
 });
 
 test('desktop-open answers the confined path of a previewable document, to a signed-in session only', async () => {
-  const cwd = mkdtempSync(join(tmpdir(), 'timon-files-open-'));
+  // Its real path, the form the route answers with: macOS's temporary folder is behind a link.
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'timon-files-open-')));
   writeFileSync(join(cwd, 'report.xlsx'), zipOf(['[Content_Types].xml', 'xl/workbook.xml']));
   writeFileSync(join(cwd, 'doc.pdf'), '%PDF-1.4\n%fake\n');
   // A picture renamed `.exe`: its bytes pass the viewer, its extension would make the OS run it.

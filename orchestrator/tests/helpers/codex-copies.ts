@@ -39,7 +39,10 @@ export function codexCopies(t: { after(fn: () => void): void }, { npmFirst = tru
   writeFileSync(join(pkg, 'bin', 'codex.js'), '#!/usr/bin/env node\n');
   const shim = join(npmPrefix, 'codex.cmd');
   writeFileSync(shim, NPM_CMD_SHIM);
-  const npmNative = join(pkg, 'node_modules', '@openai', 'codex-win32-x64', 'vendor', 'x86_64-pc-windows-msvc', 'bin', 'codex.exe');
+  // The build of the CPU running the test: the install plan takes it from the process, not from `options`.
+  const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
+  const triple = arch === 'arm64' ? 'aarch64-pc-windows-msvc' : 'x86_64-pc-windows-msvc';
+  const npmNative = join(pkg, 'node_modules', '@openai', `codex-win32-${arch}`, 'vendor', triple, 'bin', 'codex.exe');
   mkdirSync(join(npmNative, '..'), { recursive: true });
   writeFileSync(npmNative, 'MZ native build');
   const standaloneDir = join(root, 'Local', 'Programs', 'OpenAI', 'Codex', 'bin');
@@ -50,7 +53,7 @@ export function codexCopies(t: { after(fn: () => void): void }, { npmFirst = tru
   return {
     root, npmPrefix, shim, npmNative, standalone,
     options: {
-      platform: 'win32', arch: 'x64', path: dirs.join(';'), homeDir: root,
+      platform: 'win32', arch, path: dirs.join(';'), homeDir: root,
       env: { APPDATA: join(root, 'Roaming'), LOCALAPPDATA: join(root, 'Local') }, timonHome: join(root, 'timon'),
     },
   };

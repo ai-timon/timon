@@ -512,7 +512,8 @@ test('an https source is fetched by the daemon and only its host is kept', async
 });
 
 test('a folder a provider opened to the agent (ctx.provider.media.allowShow) is a root of its own, for that mission only', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'timon-provider-shown-'));
+  // By its real path, the form the opened folder is kept under: macOS's temporary folder is behind a link.
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'timon-provider-shown-')));
   writeFileSync(join(dir, 'gen.png'), PNG);
   assert.notEqual((await show({ src: join(dir, 'gen.png') })).status, 201, 'not shown before the provider opened the folder');
   allowShowFrom(missionId, dir, [dir]);
