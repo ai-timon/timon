@@ -84,6 +84,31 @@ test('importAgent keeps a ref to the existing agent and copies readable facets',
   assert.equal(definition.nodes[0]?.type, 'trigger.manual');
 });
 
+/** Imports twice: both rows land, and each slug fits while keeping its own random suffix. */
+function assertDistinctSlugs(kind: string, importOnce: () => { slug: string }) {
+  const slugs = [importOnce().slug, importOnce().slug];
+  for (const slug of slugs) {
+    assert.ok(slug.length <= 64, `${slug} is ${slug.length} characters long`);
+    assert.match(slug, new RegExp(`^${kind}-[a-z0-9._-]*[a-z0-9._]-[0-9a-f]{8}$`));
+  }
+  assert.notEqual(slugs[0], slugs[1]);
+}
+
+test('a pipeline with a long name can be imported twice', () => {
+  const definition = { steps: [{ id: 'plan', agent: 'w8.pilot', prompt: 'Plan' }] };
+  // The second name puts a separator right where the body is cut.
+  for (const name of [`long-${'p'.repeat(70)}`, `${'p'.repeat(45)} ${'q'.repeat(30)}`]) {
+    const pipeline = createPipeline({ name, definition });
+    assertDistinctSlugs('pipeline', () => importPipeline(pipeline.id, null, 'w8.pilot'));
+  }
+});
+
+test('an agent with a long name can be imported twice', () => {
+  const name = `w8.${'a'.repeat(70)}`;
+  upsertAgent({ name, system_prompt: 'You have a long name.', config: { cwd, project: 'timon' } });
+  assertDistinctSlugs('agent', () => importAgent(name));
+});
+
 test('convertRoutine disables the routine without deleting it', () => {
   const routine = createRoutine({
     name: 'nightly digest',
