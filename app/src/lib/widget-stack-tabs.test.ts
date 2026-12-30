@@ -151,7 +151,7 @@ test('a stacked widget shows its short name and its count on its tab, and stays 
   }
 });
 
-test('a stacked widget hands its header button to the menu; alone, it keeps it and its count', async () => {
+test('a stacked widget hands its header button to the menu; alone, it keeps it and the card says its count', async () => {
   reset();
   const stacked = await mountStack([
     { id: 'plugin:@timon/fixture:list', rail: 'droite', rang: 0, hauteur: 200, group: 'stack:t:1', activeTab: true },
@@ -177,7 +177,8 @@ test('a stacked widget hands its header button to the menu; alone, it keeps it a
   try {
     assert.ok(!document.querySelector('[role="tab"]'));
     assert.ok(document.querySelector('[data-own-reload]'), 'alone, the header keeps its button');
-    assert.ok(document.querySelector('[data-own-count]'), 'and the widget paints its count by its title');
+    await alone.until(() => document.querySelector('.widget-header [data-tile-count]')?.textContent === '7', 'the count by the title of the card');
+    assert.ok(!document.querySelector('[data-own-count]'), 'which the widget does not say again');
   } finally {
     await alone.cleanup();
   }

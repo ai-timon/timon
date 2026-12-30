@@ -131,7 +131,6 @@
       "gone": "die Anordnung „{name}“ wurde gelöscht, nichts wurde geändert",
       "stale": "Diese Anordnung wurde seit dem Vorschlag gelöscht: Nichts wurde geändert."
     },
-    "menu": "Insel-Aktionen",
     "move": {
       "keys": "M: diesen Tab verschieben · Umschalt+M: die Insel verschieben",
       "start": "{title} wird verschoben. Pfeiltasten wählen die Insel, Tab den Platz, Enter legt ab, Escape bricht ab.",

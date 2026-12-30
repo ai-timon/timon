@@ -568,7 +568,7 @@ export type WidgetChromeProps = {
   /** True while the user rests on the widget's title or a layout gesture is under way; hide optional configuration controls otherwise. */
   editing?: boolean;
   /**
-   * The host's layout controls (grip and settings gear): render them in the
+   * The host's layout controls (the handle and the menu's button): render them in the
    * custom widget header, on the actions side. Given from apiVersion 17;
    * declare 17 in the manifest to read it, since an older host only passes
    * `poignee`. Optional in the type so that an object built before this

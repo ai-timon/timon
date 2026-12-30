@@ -75,18 +75,24 @@ export function revealZone(id: string): { 'data-island-reveal': string } {
   return { 'data-island-reveal': id };
 }
 
+const zoneAt = (el: Element): string | null => el.closest('[data-island-reveal]')?.getAttribute('data-island-reveal') ?? null;
+
 /**
- * Follows the pointer over the `revealZone`s of `container`, and a finger's
- * long press over whole islands (`islandOf`); `null` while `enabled` is false.
+ * Follows the pointer over the `revealZone`s of `container` (`zoneOf`, for a
+ * header that is not all in one), and a finger's long press over whole islands
+ * (`islandOf`); `null` while `enabled` is false.
  */
 export function useIslandReveal(
   container: RefObject<HTMLElement | null>,
   enabled: boolean,
   islandOf: (el: Element) => string | null,
+  zoneOf: (el: Element) => string | null = zoneAt,
 ): IslandReveal | null {
   const [reveal] = useState(createIslandReveal);
   const find = useRef(islandOf);
   find.current = islandOf;
+  const zone = useRef(zoneOf);
+  zone.current = zoneOf;
   useEffect(() => {
     const el = container.current;
     if (!enabled || !el) return undefined;
@@ -96,8 +102,7 @@ export function useIslandReveal(
     const idOf = (e: Event) => (e.target instanceof Element && el.contains(e.target) ? find.current(e.target) : null);
     const over = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
-      const zone = e.target instanceof Element ? e.target.closest('[data-island-reveal]') : null;
-      reveal.show(zone?.getAttribute('data-island-reveal') ?? null);
+      reveal.show(e.target instanceof Element ? zone.current(e.target) : null);
     };
     const leave = (e: PointerEvent) => { if (e.pointerType !== 'touch') reveal.show(null); };
     // On the document: the next touch elsewhere is a finger's way to leave.

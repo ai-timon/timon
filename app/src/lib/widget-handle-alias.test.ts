@@ -6,8 +6,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 /**
  * A widget with its own frame receives the host's layout controls under
  * `handle`, the SDK's name since API 17, and still under `poignee`, the name
- * a plugin written for an earlier API reads: such a plugin keeps its grip and
- * gear without being rebuilt.
+ * a plugin written for an earlier API reads: such a plugin keeps its handle
+ * and its menu without being rebuilt.
  */
 test('a frame-less widget gets the layout controls under handle and under poignee', async () => {
   // The host's .tsx compiles to the classic runtime under the test runner.

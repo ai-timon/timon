@@ -131,7 +131,6 @@
       "gone": "o arranjo “{name}” foi excluído, nada foi alterado",
       "stale": "Este arranjo foi excluído desde a proposta: nada foi alterado."
     },
-    "menu": "Ações da ilha",
     "move": {
       "keys": "M: mover esta aba · Shift+M: mover a ilha",
       "start": "Movendo {title}. As setas escolhem a ilha, Tab o lugar, Enter solta, Escape cancela.",

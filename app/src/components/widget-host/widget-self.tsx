@@ -12,8 +12,8 @@ import { Picto } from '@/components/picto';
  * In a stack, a widget's own title is hidden (its tab names it), so a count
  * painted next to that title stood alone at the top of the body and meant
  * nothing; and a header left with a single button kept a whole line for it.
- * The count goes to the tab ("PR 3"), the button to the widget's menu (the
- * gear, or a right click on the tabs): at 300 px the tab strip has no room
+ * The count goes to the tab ("PR 3"), the button to the widget's menu (its
+ * arrow, or a right click on the tabs): at 300 px the tab strip has no room
  * left for it.
  */
 export type WidgetMenuItem = {
@@ -27,6 +27,8 @@ export type WidgetSelf = {
   id: string;
   /** The widget is one tab of a stack. */
   tabbed: boolean;
+  /** Its card's header says its title, and its count beside it. */
+  named?: boolean;
   /** Its tab is the one in front (a `liveCount` widget stays mounted behind). */
   selected: boolean;
   publishCount: (id: string, count: number | null) => void;
@@ -51,11 +53,11 @@ export function WidgetTitlePicto(): ReactNode {
 }
 
 /**
- * Publishes the number the widget's tab shows next to its title (nothing for
- * `null` or 0). Returns whether the host shows it: when it does not (a card
- * alone, or outside the widget host), the widget paints it next to its own
- * title. The count leaves with the widget, so a tab never shows a number its
- * widget no longer stands behind.
+ * Publishes the number shown next to the widget's title, on its tab or in the
+ * header of its card (nothing for `null` or 0). Returns whether the host shows
+ * it: when it does not (a tile of the grid, a page), the widget paints it next
+ * to its own title. The count leaves with the widget, so a header never shows
+ * a number its widget no longer stands behind.
  */
 export function useWidgetCount(count: number | null | undefined): boolean {
   const self = useContext(WidgetSelfContext);
@@ -67,7 +69,7 @@ export function useWidgetCount(count: number | null | undefined): boolean {
     publish(id, value);
     return () => { publish(id, null); };
   }, [publish, id, value]);
-  return !!self?.tabbed;
+  return !!self?.tabbed || !!self?.named;
 }
 
 /**
