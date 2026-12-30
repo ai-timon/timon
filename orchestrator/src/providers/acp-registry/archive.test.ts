@@ -78,16 +78,72 @@ test('tar.gz: relative links that stay inside the bundle are kept (macOS framewo
   assert.equal(readFileSync(join(up, 'bin', 'lib.so'), 'utf8'), 'so');
 });
 
+/** One PAX record, its length counted in UTF-8 bytes (itself included) as POSIX asks. */
+function paxEntry(body: string): string {
+  let n = Buffer.byteLength(body) + 3;
+  while (Buffer.byteLength(`${n} ${body}\n`) !== n) n += 1;
+  return `${n} ${body}\n`;
+}
+
 test('tar.gz: a long link target in a PAX record is read', { skip: !posix }, async () => {
   const target = `${'d'.repeat(60)}/${'e'.repeat(60)}/file`;
-  const record = (body: string) => { let n = body.length + 3; while (`${n} ${body}\n`.length !== n) n += 1; return `${n} ${body}\n`; };
   const dest = join(scratch(), 'out');
   await extractTarGz(archiveFile(buildTarGzWithModes([
     { path: target, data: 'deep' },
-    { path: 'PaxHeader', type: 'x', data: record(`linkpath=${target}`) },
+    { path: 'PaxHeader', type: 'x', data: paxEntry(`linkpath=${target}`) },
     { path: 'short', type: '2', link: 'ignored-by-pax' },
   ]), 'p.tar.gz'), dest);
   assert.equal(readlinkSync(join(dest, 'short')), target);
+});
+
+test('tar.gz: a non-ASCII PAX path is read without its trailing newline', async () => {
+  const dest = join(scratch(), 'out');
+  await extractTarGz(archiveFile(buildTarGzWithModes([
+    { path: 'PaxHeader', type: 'x', data: paxEntry('path=docs/caf\u00e9.txt') },
+    { path: 'ignored-by-pax', data: 'menu' },
+  ]), 'p.tar.gz'), dest);
+  assert.deepEqual(readdirSync(dest), ['docs']);
+  assert.deepEqual(readdirSync(join(dest, 'docs')), ['caf\u00e9.txt']);
+  assert.equal(readFileSync(join(dest, 'docs', 'caf\u00e9.txt'), 'utf8'), 'menu');
+});
+
+test('tar.gz: a PAX record that follows a non-ASCII one is found', async () => {
+  const commented = join(scratch(), 'out');
+  await extractTarGz(archiveFile(buildTarGzWithModes([
+    { path: 'PaxHeader', type: 'x', data: paxEntry('comment=привіт') + paxEntry('path=docs/real.txt') },
+    { path: 'ignored-by-pax', data: 'x' },
+  ]), 'c.tar.gz'), commented);
+  assert.deepEqual(readdirSync(commented), ['docs']);
+  assert.deepEqual(readdirSync(join(commented, 'docs')), ['real.txt']);
+
+  // In copy mode the link holds what its target holds, so this runs on Windows too.
+  const linked = join(scratch(), 'out');
+  await extractTarGz(archiveFile(buildTarGzWithModes([
+    { path: 'docs/target.txt', data: 'target' },
+    { path: 'PaxHeader', type: 'x', data: paxEntry('path=docs/caf\u00e9.txt') + paxEntry('linkpath=target.txt') },
+    { path: 'ignored-by-pax', type: '2', link: 'ignored-by-pax' },
+  ]), 'l.tar.gz'), linked, undefined, 'copy');
+  assert.deepEqual(readdirSync(join(linked, 'docs')).sort(), ['caf\u00e9.txt', 'target.txt']);
+  assert.equal(readFileSync(join(linked, 'docs', 'caf\u00e9.txt'), 'utf8'), 'target');
+});
+
+test('tar.gz: a malformed PAX record ends the block, and the header name is kept', async () => {
+  const cases: Array<[string, string]> = [
+    ['no space', 'path=evil'],
+    ['zero length', '0 path=evil\n'],
+    ['not only digits', '13x path=evil\n'],
+    ['shorter than its own prefix', '2 path=evil\n'],
+    ['past the end', '99 path=evil\n'],
+    ['no newline at the end', '13 path=evil!'],
+  ];
+  for (const [label, data] of cases) {
+    const dest = join(scratch(), 'out');
+    await extractTarGz(archiveFile(buildTarGzWithModes([
+      { path: 'PaxHeader', type: 'x', data },
+      { path: 'kept', data: 'x' },
+    ]), 'm.tar.gz'), dest);
+    assert.deepEqual(readdirSync(dest), ['kept'], label);
+  }
 });
 
 test('tar.gz: links that could leave the folder, or be written through, are refused', async () => {
