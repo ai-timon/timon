@@ -627,10 +627,6 @@
       "label": "Allow remote access over HTTP",
       "description": "Local development only: without HTTPS, the remote token travels in the clear. Applied when the app restarts. An app served by Docker Compose ignores this setting: it reads TIMON_ALLOW_HTTP from its .env."
     },
-    "VF_DB_PATH": {
-      "label": "video-factory database",
-      "description": "Empty disables the Video Factory connection."
-    },
     "DISPATCHER_INTERVAL_MS": {
       "label": "Kanban dispatcher cadence",
       "unit": "ms"

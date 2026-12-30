@@ -3,9 +3,9 @@ import test from 'node:test';
 import { initials, nodeCaption, nodeInitials, nodeName, truncate } from './graph-labels';
 
 test("a project's orchestrator is captioned by its project, once", () => {
-  const lead = { id: 'video-factory.main', kind: 'orchestrator', project: 'video-factory' };
-  assert.equal(nodeCaption(lead), 'video-factory');
-  assert.equal(nodeInitials(lead), 'VF');
+  const lead = { id: 'web-shop.main', kind: 'orchestrator', project: 'web-shop' };
+  assert.equal(nodeCaption(lead), 'web-shop');
+  assert.equal(nodeInitials(lead), 'WS');
 });
 
 test('a role keeps its full name, the main agent and a pole theirs', () => {
@@ -16,10 +16,10 @@ test('a role keeps its full name, the main agent and a pole theirs', () => {
 });
 
 test("a lead-less project's node is captioned by the project's name", () => {
-  const group = { id: 'project:video-factory', kind: 'workspace', projectGroup: { name: 'Video Factory' } };
-  assert.equal(nodeCaption(group), 'Video Factory');
-  assert.equal(nodeInitials(group), 'VF');
-  assert.equal(nodeName(group), 'Video Factory');
+  const group = { id: 'project:web-shop', kind: 'workspace', projectGroup: { name: 'Web Shop' } };
+  assert.equal(nodeCaption(group), 'Web Shop');
+  assert.equal(nodeInitials(group), 'WS');
+  assert.equal(nodeName(group), 'Web Shop');
 });
 
 test('long captions are cut, initials never exceed two letters', () => {
@@ -31,7 +31,7 @@ test('long captions are cut, initials never exceed two letters', () => {
 });
 
 test('an agent the user named is captioned by that name, its project orchestrator included', () => {
-  const named = { id: 'video-factory.main', kind: 'orchestrator', project: 'video-factory', displayName: 'Ada (v2) 🚀' };
+  const named = { id: 'web-shop.main', kind: 'orchestrator', project: 'web-shop', displayName: 'Ada (v2) 🚀' };
   assert.equal(nodeCaption(named), 'Ada (v2) 🚀');
   assert.equal(nodeInitials(named), 'AV');
   assert.equal(nodeName(named), 'Ada (v2) 🚀');

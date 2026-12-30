@@ -199,7 +199,6 @@ var API_AREAS = [
   "usage",
   "users",
   "vault",
-  "video-factory",
   "webui-access",
   "widgets",
   "workflows",

@@ -128,7 +128,7 @@ test('a route set by a module disappears when the module is unloaded', async () 
 
 test('the registry disables what the machine cannot do, and never the kernel', () => {
   const cfg = baseConfig();
-  cfg.modules['@timon/video-factory'] = false;
+  cfg.modules['@timon/witness'] = false;
   cfg.modules['@timon/updates'] = { enabled: true, port: 4444 };
 
   const decisions = planEntries(
@@ -136,7 +136,7 @@ test('the registry disables what the machine cannot do, and never the kernel', (
       { id: '@timon/db', name: './plugins-bundled/db/index.js', tier: 'core' },
       { id: '@timon/grepai', name: './plugins-bundled/grepai/index.js', tier: 'dev', requires: ['grepai', 'systemd'] },
       { id: '@timon/docker-supervision', name: './plugins-bundled/docker-supervision/index.js', tier: 'dev', requires: ['containers'] },
-      { id: '@timon/video-factory', name: './plugins-bundled/video-factory/index.js', tier: 'opt' },
+      { id: '@timon/witness', name: './plugins-bundled/witness/index.js', tier: 'opt' },
       { id: '@timon/updates', name: './plugins-bundled/updates/index.js', tier: 'opt', requires: ['containers', 'gui'] },
     ],
     { config: cfg, capabilities: ['systemd', 'grepai'] },
@@ -146,7 +146,7 @@ test('the registry disables what the machine cannot do, and never the kernel', (
   assert.equal(byId['@timon/db'].disabled, false);
   assert.equal(byId['@timon/grepai'].disabled, false, 'all its capabilities are there');
   assert.match(byId['@timon/docker-supervision'].reason ?? '', /containers/);
-  assert.equal(byId['@timon/video-factory'].reason, 'disabled in timon.config.json');
+  assert.equal(byId['@timon/witness'].reason, 'disabled in timon.config.json');
   // Forced to `true`: it runs despite the missing capabilities, but the gap
   // stays visible: it is a user choice, not an oversight of the system.
   assert.equal(byId['@timon/updates'].disabled, false);
@@ -292,6 +292,41 @@ test('a config that still turns the removed agenda modules on loads, and the pla
   const plan = (config: typeof cfg) => planEntries(CATALOG, { config, capabilities: [] })
     .map((d) => `${d.id}:${d.disabled ? 'off' : 'on'}`);
   assert.deepEqual(plan(cfg), plan(baseConfig()), 'the retired keys switch nothing on or off');
+});
+
+// The video production card left the product on 30/12/2026. The first setup had
+// written its key in every config, and a person could also have set its database,
+// its plugin options and its hidden zone.
+test('a config that still names the removed video card loads, and nothing answers to it', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const { isRetiredModuleId, packagedSettings } = await import('./legacy-ids.js');
+  const { configuredPlugins } = await import('../plugins/loader.js');
+  const { dbApi } = await import('../db.js');
+  const { invalidateSettingsCache, resolve, resolveAll } = await import('../settings.js');
+  const file = join(mkdtempSync(join(tmpdir(), 'timon-retired-video-')), 'timon.config.json');
+  const modules = { 'video-factory': true, '@timon/video-factory': false };
+  writeFileSync(file, JSON.stringify({
+    modules,
+    plugins: { 'video-factory': { enabled: true, removed: true } },
+    settings: { VF_DB_PATH: '/data/videos.db' },
+    ui: { hidden: ['chat.panel.video-factory'] },
+  }));
+  const cfg = loadConfig(file, { readonly: true });
+  assert.deepEqual(cfg.ui.hidden, ['chat.panel.video-factory']);
+  for (const id of Object.keys(modules)) assert.equal(isRetiredModuleId(id), true, id);
+  assert.deepEqual(packagedSettings(modules), {}, 'the keys are not read as a setting of a plugin');
+  assert.doesNotThrow(() => configuredPlugins(file));
+  const plan = (config: typeof cfg) => planEntries(CATALOG, { config, capabilities: [] })
+    .map((d) => `${d.id}:${d.disabled ? 'off' : 'on'}`);
+  assert.deepEqual(plan(cfg), plan(baseConfig()), 'the retired keys switch nothing on or off');
+
+  dbApi.setSetting('VF_DB_PATH', '/data/videos.db');
+  invalidateSettingsCache();
+  assert.ok(resolveAll().length > 0, 'the stored path does not stop the settings from loading');
+  assert.equal(resolve('VF_DB_PATH'), undefined);
+  assert.equal(dbApi.getAllSettings().VF_DB_PATH, '/data/videos.db', 'what the person stored is left alone');
 });
 
 test('the audit names the missing service of a module left PENDING', async () => {

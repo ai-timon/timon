@@ -477,10 +477,6 @@
         "label": "Discord",
         "description": "내 봇이나 Timon 앱으로 Discord 다이렉트 메시지, 채널, 스레드에서 에이전트와 대화합니다."
       },
-      "video-factory": {
-        "label": "비디오 팩토리",
-        "description": "정지 이미지와 프롬프트로 동영상을 렌더링합니다."
-      },
       "orchestrator-self": {
         "label": "데몬",
         "description": "UI에서 오케스트레이터를 다시 시작하고 다시 빌드합니다. systemd가 필요합니다."

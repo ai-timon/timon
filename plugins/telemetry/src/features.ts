@@ -71,7 +71,7 @@ export const API_AREAS = [
   'onboarding', 'orchestrator', 'partners', 'permissions', 'pipelines', 'plugin-connections', 'plugins', 'prefs', 'project-todo',
   'projects', 'push', 'remote-access', 'roles', 'routines', 'secrets', 'series', 'settings', 'setup', 'skill-attachments',
   'skill-weights', 'skills', 'standalone-apps', 'stats', 'stop', 'stream', 'subagents', 'tasks', 'teams', 'telemetry', 'terminal', 'todo-outcomes',
-  'trace', 'triggers', 'ui-documents', 'update', 'updates', 'uploads', 'usage', 'users', 'vault', 'video-factory',
+  'trace', 'triggers', 'ui-documents', 'update', 'updates', 'uploads', 'usage', 'users', 'vault',
   'webui-access', 'widgets', 'workflows', 'workspaces', 'other',
 ] as const;
 export type ApiArea = (typeof API_AREAS)[number];

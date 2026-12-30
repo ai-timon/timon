@@ -82,10 +82,6 @@
       "source": "../plugins/docker-supervision"
     },
     {
-      "pkg": "@timon-ai/plugin-video-factory",
-      "source": "../plugins/video-factory"
-    },
-    {
       "pkg": "@timon-ai/plugin-orchestrator-self",
       "source": "../plugins/orchestrator-self"
     },

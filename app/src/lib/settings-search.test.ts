@@ -18,7 +18,7 @@ const ROWS: (SearchableRow & { owner?: string | null })[] = [
   { key: 'TIMON_FALLBACK_COOLDOWN_MS', group: 'LLM fallback', advanced: true, label: 'Fallback cooldown', description: 'Wait before retrying the main backend.' },
   { key: 'TIMON_BREAKER_THRESHOLD', group: 'LLM fallback', advanced: false, label: 'Breaker threshold', description: null },
   { key: 'TIMON_LOG_SYSTEM_PROMPT', group: 'Misc', advanced: true, label: 'Log the system prompt', description: 'Verbose, for debugging.' },
-  { key: 'VF_DB_PATH', group: 'Infra', advanced: false, label: 'Video database', description: null, owner: '@timon/video-factory' },
+  { key: 'ACME_DB_PATH', group: 'Infra', advanced: false, label: 'Studio database', description: null, owner: '@acme/studio' },
 ];
 
 const LABELS = new Map<string, string>([
@@ -32,7 +32,7 @@ function layoutInput(over: Partial<SettingsLayoutInput> = {}): SettingsLayoutInp
     rows: ROWS,
     includeAdvanced: true,
     pluginStates: new Map(),
-    pluginLabels: new Map([['@timon/video-factory', 'Video factory']]),
+    pluginLabels: new Map([['@acme/studio', 'Acme studio']]),
     plugins: [{ id: '@timon/ui-theme', origin: 'occupant', label: 'Theme plugin' }],
     graftedGroups: new Set(),
     desktop: false,
@@ -86,8 +86,8 @@ test('a preset that hides the advanced zone keeps those rows out of the search t
 });
 
 test('the rows of a disabled plugin are not searchable', () => {
-  assert.deepEqual(rowKeys('video'), ['VF_DB_PATH']);
-  assert.deepEqual(rowKeys('video', { pluginStates: new Map([['@timon/video-factory', 'disabled']]) }), []);
+  assert.deepEqual(rowKeys('studio'), ['ACME_DB_PATH']);
+  assert.deepEqual(rowKeys('studio', { pluginStates: new Map([['@acme/studio', 'disabled']]) }), []);
 });
 
 test('hidden keywords make a row and a tab answer to words they do not show', () => {
@@ -119,9 +119,9 @@ test('translated rows match localized copy without losing the daemon label or se
 });
 
 test('plugin settings still match the stable plugin ID after the tab label is translated', () => {
-  const over = { pluginLabels: new Map([['@timon/video-factory', '视频工厂']]) };
-  for (const query of ['视频工厂', '@timon/video-factory']) {
-    assert.deepEqual(tabIds(query, over), ['plugins/@timon/video-factory']);
+  const over = { pluginLabels: new Map([['@acme/studio', '工作室']]) };
+  for (const query of ['工作室', '@acme/studio']) {
+    assert.deepEqual(tabIds(query, over), ['plugins/@acme/studio']);
   }
 });
 

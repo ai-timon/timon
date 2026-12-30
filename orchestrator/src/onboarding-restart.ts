@@ -26,7 +26,7 @@ import { CONFIG_FILE, config, loadConfig } from './config/load.js';
 import { dbApi } from './db.js';
 import { diagnose } from './doctor.js';
 import { getHost } from './host/index.js';
-import { PACKAGED_MODULES } from './kernel/legacy-ids.js';
+import { PACKAGED_MODULES, RETIRED_IDS } from './kernel/legacy-ids.js';
 import { LAUNCHD_SYSTEM_KIND, LINUX_UNIT, MACOS_LABEL, WINDOWS_TASK } from './host/service-install.js';
 import { ownLinuxUnit } from './host/packaged-service.js';
 import { TIMON_HOME } from './paths.js';
@@ -52,14 +52,15 @@ export function markRestartPending(): void {
  *   - `daemon.supervisor` says who keeps the daemon alive. The desktop shell and
  *     the CLI read it from the file; the daemon asks the machine instead;
  *   - the modules that became packages: the plugin loader watches the file and
- *     applies them within a second (`configuredPlugins`).
+ *     applies them within a second (`configuredPlugins`);
+ *   - the modules the product no longer ships: their key names nothing.
  *
  * Anything not listed counts as read at startup: a useless banner costs less
  * than a setting silently ignored.
  */
 const NOT_A_STARTUP_VALUE: ReadonlySet<string> = new Set([
   'daemon.supervisor',
-  ...Object.keys(PACKAGED_MODULES).map((id) => `modules.${id}`),
+  ...[...Object.keys(PACKAGED_MODULES), ...RETIRED_IDS].map((id) => `modules.${id}`),
 ]);
 
 const isTable = (value: unknown): value is Record<string, unknown> =>
