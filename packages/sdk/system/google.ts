@@ -123,17 +123,17 @@ export type GoogleRetentionDueEvent = {
 
 export type GoogleMcpCredentials = {
   /** Whether a launch hands the server to the CLI: the account exists and Google granted the service. */
-  launchable(binding: GoogleMcpBinding): boolean;
+  launchable: (binding: GoogleMcpBinding) => boolean;
   /** The bearer for one request. */
-  upstream(binding: GoogleMcpBinding, caller: GoogleMcpCaller, rejected?: string): Promise<GoogleMcpGrant | GoogleMcpRefusal>;
+  upstream: (binding: GoogleMcpBinding, caller: GoogleMcpCaller, rejected?: string) => Promise<GoogleMcpGrant | GoogleMcpRefusal>;
   /**
    * The tools of this server no granted scope can serve (above the account's level for the service, or never
    * served): a launch puts them in the mission's disallowed tools so the model does not see them only to meet a
    * permission error.
    */
-  hiddenTools?(binding: GoogleMcpBinding, seen?: readonly string[]): readonly string[];
+  hiddenTools?: (binding: GoogleMcpBinding, seen?: readonly string[]) => readonly string[];
   /** The variant a mission is served: its tool list is not the other variant's. */
-  variantOf?(missionId: string): GoogleMcpVariant;
+  variantOf?: (missionId: string) => GoogleMcpVariant;
 };
 
 export type GoogleMcpCaller = {
@@ -164,7 +164,7 @@ export declare class PluginGoogleError extends Error {
 }
 
 export type GooglePluginApi = {
-  open(scope: GoogleCallerScope): PluginGoogle;
+  open: (scope: GoogleCallerScope) => PluginGoogle;
 };
 
 /** Who calls, computed by the host per call: never from the plugin's arguments. */
@@ -251,9 +251,9 @@ export interface SystemGoogle {
   registerGoogleAccountResolver: (next: AccountResolver) => () => void;
   setGoogleTouchPurgePending: (account: string, holder: string, pending: boolean) => void;
   /** Erases the Google content the filter names in each mission, then what was derived from it. */
-  purgeGoogleContent(missionIds: readonly string[], filter: GoogleEraseFilter, deps: GooglePurgeDeps, opts?: {
+  purgeGoogleContent: (missionIds: readonly string[], filter: GoogleEraseFilter, deps: GooglePurgeDeps, opts?: {
     allFiles?: boolean;
-  }): {
+  }) => {
     counts: GooglePurgeCounts;
     pending: Set<string>;
     erased: Set<string>;

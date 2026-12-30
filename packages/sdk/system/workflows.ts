@@ -113,7 +113,7 @@ export type WorkflowProposal = {
 /** What `timon.workflows` holds. */
 export interface SystemWorkflows {
   /** The workflows and the runs this caller may see. */
-  visibleTo(viewer: WorkflowsViewer): {
+  visibleTo: (viewer: WorkflowsViewer) => {
     listWorkflows: () => WorkflowRow[];
     getWorkflow: (id: string) => WorkflowRow | undefined;
     listWorkflowRuns: (id: string) => WorkflowRunRow[];
@@ -121,26 +121,26 @@ export interface SystemWorkflows {
   };
   /** The rows themselves, for a caller already checked and for the jobs. */
   store: {
-    listSpanSummariesByRun(runId: string, limit: number): {
+    listSpanSummariesByRun: (runId: string, limit: number) => {
       spans: SpanSummary[];
       total: number;
       truncated: boolean;
     };
-    getRunSpan(runId: string, spanId: string): SpanRow | undefined;
-    insertWorkflow(row: WorkflowRow): void;
-    getWorkflow(id: string, viewer?: DbViewer | null): WorkflowRow | undefined;
-    updateWorkflow(id: string, fields: Partial<Pick<WorkflowRow, 'name' | 'description' | 'project' | 'draft' | 'enabled'
-      | 'agent_name'>>, viewer?: DbViewer | null): WorkflowRow | undefined;
-    deleteWorkflow(id: string, viewer?: DbViewer | null): boolean;
-    insertWorkflowVersion(row: WorkflowVersionRow): void;
-    nextWorkflowVersion(workflowId: string): number;
-    getWorkflowVersion(workflowId: string, version: number): WorkflowVersionRow | undefined;
-    getWorkflowRun(id: string, viewer?: DbViewer | null): WorkflowRunRow | undefined;
-    listWorkflowRuns(workflowId: string, viewer?: DbViewer | null): WorkflowRunRow[];
-    listWorkflowRunNodes(runId: string): WorkflowRunNodeRow[];
+    getRunSpan: (runId: string, spanId: string) => SpanRow | undefined;
+    insertWorkflow: (row: WorkflowRow) => void;
+    getWorkflow: (id: string, viewer?: DbViewer | null) => WorkflowRow | undefined;
+    updateWorkflow: (id: string, fields: Partial<Pick<WorkflowRow, 'name' | 'description' | 'project' | 'draft' | 'enabled'
+      | 'agent_name'>>, viewer?: DbViewer | null) => WorkflowRow | undefined;
+    deleteWorkflow: (id: string, viewer?: DbViewer | null) => boolean;
+    insertWorkflowVersion: (row: WorkflowVersionRow) => void;
+    nextWorkflowVersion: (workflowId: string) => number;
+    getWorkflowVersion: (workflowId: string, version: number) => WorkflowVersionRow | undefined;
+    getWorkflowRun: (id: string, viewer?: DbViewer | null) => WorkflowRunRow | undefined;
+    listWorkflowRuns: (workflowId: string, viewer?: DbViewer | null) => WorkflowRunRow[];
+    listWorkflowRunNodes: (runId: string) => WorkflowRunNodeRow[];
   };
   /** Serves the triggers' `workflow` action until the package unloads; without it, a trigger says the action is unavailable. */
-  serveTriggerAction(): void;
+  serveTriggerAction: () => void;
   /** Product entry point: all manual and automatic runs have their own pilot. */
   startRun: (workflowId: string, opts: {
     trigger: unknown;

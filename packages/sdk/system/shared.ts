@@ -1136,35 +1136,35 @@ export type GoogleMcpVariant = 'v1' | 'v1self';
 
 export interface Host {
   platform: 'linux' | 'darwin' | 'win32';
-  capabilities(): Capability[];
-  bin(name: string): string;
-  exec(name: string, args: string[], opts?: ExecOpts): ExecResult;
-  execAsync(name: string, args: string[], opts?: ExecOpts): Promise<ExecResult>;
-  spawn(name: string, args: string[], opts?: SpawnOpts): ChildProcess;
+  capabilities: () => Capability[];
+  bin: (name: string) => string;
+  exec: (name: string, args: string[], opts?: ExecOpts) => ExecResult;
+  execAsync: (name: string, args: string[], opts?: ExecOpts) => Promise<ExecResult>;
+  spawn: (name: string, args: string[], opts?: SpawnOpts) => ChildProcess;
   services: {
-    start(unit: string, cmd: string, args: string[], cwd: string): void;
-    stop(unit: string): void;
-    status(unit: string): 'running' | 'stopped';
+    start: (unit: string, cmd: string, args: string[], cwd: string) => void;
+    stop: (unit: string) => void;
+    status: (unit: string) => 'running' | 'stopped';
     /** The live pid of a unit this host started, null when none. */
-    pid?(unit: string): number | null;
-    self(): {
+    pid?: (unit: string) => number | null;
+    self: () => {
       status: string;
       since?: number;
     };
-    selfRestart(): void;
+    selfRestart: () => void;
   };
   containers?: {
-    cli(args: string[], timeoutMs?: number): ExecResult;
+    cli: (args: string[], timeoutMs?: number) => ExecResult;
   };
   /**
    * `openTerminal` is absent where the OS can show a file manager but this adapter cannot open a terminal
    * (Windows, macOS): `terminalStatus()` then answers `no_gui` instead of offering an action that can only fail.
    */
   gui?: {
-    openTerminal?(cwd: string): void;
-    reveal(path: string): Promise<RevealVia>;
+    openTerminal?: (cwd: string) => void;
+    reveal: (path: string) => Promise<RevealVia>;
     /** Absent where `gui` exists only because a display was probed (Linux): the session is then known to be graphical. */
-    desktopSession?(): Promise<DesktopSession>;
+    desktopSession?: () => Promise<DesktopSession>;
   };
 }
 

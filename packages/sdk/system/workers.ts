@@ -15,7 +15,7 @@ export type ChannelImport = {
   /** The one host its worker already called. */
   host: string;
   /** Recognises a connection already made for the same bot, whoever made it. */
-  same(config: PluginJsonObject): boolean;
+  same: (config: PluginJsonObject) => boolean;
 };
 
 export type TimonConfig = {

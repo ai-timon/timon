@@ -134,9 +134,9 @@ export interface SystemMissions {
   events: (viewer: MissionsViewer, id: string) => EventRow[] | null;
   exists: (id: string) => boolean;
   /** Whether a person is in front of the mission; `null` for an unknown one. */
-  attended(id: string): boolean | null;
+  attended: (id: string) => boolean | null;
   /** Whether the mission's provider can carry a tool's question to that person. */
-  answersElicitations(id: string): boolean;
+  answersElicitations: (id: string) => boolean;
   /**
    * A turn with no origin, or from the browser extension, is a person's: it sets aside the form the agent waits
    * on, like a message typed in the chat.
@@ -168,7 +168,7 @@ export interface SystemMissions {
     ownerId: string;
     missionId: string;
     stillAllowed: () => boolean;
-    seriesFallback(backend: string, fromModel: string): {
+    seriesFallback: (backend: string, fromModel: string) => {
       backend: string;
       model: string;
     } | null;
@@ -177,8 +177,8 @@ export interface SystemMissions {
     key: string;
     ownerId: string | null;
     missionId?: string;
-    stillAllowed(): boolean;
-    seriesFallback?(backend: string, fromModel: string): {
+    stillAllowed: () => boolean;
+    seriesFallback?: (backend: string, fromModel: string) => {
       backend: string;
       model: string;
     } | null;
@@ -193,7 +193,7 @@ export interface SystemMissions {
   /** Tells the live missions of a scope why one of their processes was killed. */
   notifyResourceKill: (missionPrefix: string, text: string) => Promise<number>;
   /** Keeps an event in the mission's thread and shows it live. */
-  record(missionId: string, type: string, payload: Record<string, unknown>): {
+  record: (missionId: string, type: string, payload: Record<string, unknown>) => {
     id: number;
     timestamp: number;
   };

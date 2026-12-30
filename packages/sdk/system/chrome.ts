@@ -275,14 +275,14 @@ export type ChromeEnv = {
 /** Test and tooling seam: the disk and the registry. */
 export type ExternalExtensionsIo = {
   /** The browser is installed and has been run: its `Local State` exists. */
-  detected(browser: ChromeBrowser): boolean;
-  readFile(path: string): string | null;
-  writeFile(path: string, content: string): void;
-  removeFile(path: string): void;
+  detected: (browser: ChromeBrowser) => boolean;
+  readFile: (path: string) => string | null;
+  writeFile: (path: string, content: string) => void;
+  removeFile: (path: string) => void;
   /** The `update_url` of a registry key, or `null` when the key or value is absent. */
-  regGet(key: string): Promise<string | null>;
-  regSet(key: string, value: string): Promise<void>;
-  regDelete(key: string): Promise<void>;
+  regGet: (key: string) => Promise<string | null>;
+  regSet: (key: string, value: string) => Promise<void>;
+  regDelete: (key: string) => Promise<void>;
 };
 
 export type ChromeBrowser = {
@@ -1033,7 +1033,7 @@ export interface SystemChrome {
   /** Reading an answer aloud, by the speech service of this install. */
   SPEECH_MAX_CHARS: number;
   SynthesisError: typeof SynthesisError;
-  synthesizer(): Synthesizer | null;
+  synthesizer: () => Synthesizer | null;
   readsAloud: () => boolean;
   /** The page watches. */
   ackAlert: (id: string, seq: number) => void;
@@ -1104,11 +1104,11 @@ export interface SystemChrome {
   /** The conversations a person started with these agents, the last first: none a routine or another agent did. */
   conversationsOf: (viewer: DbViewer | null, limit: number, agents: string[]) => MissionListRow[];
   db: {
-    listChatEvents(missionId: string): EventRow[];
-    markMissionUserEngaged(id: string): void;
-    listWorkspaceRows(): WorkspaceRow[];
-    userPrefsGet(userId: string | null | undefined): UserPrefs;
-    insertAuditLog(input: {
+    listChatEvents: (missionId: string) => EventRow[];
+    markMissionUserEngaged: (id: string) => void;
+    listWorkspaceRows: () => WorkspaceRow[];
+    userPrefsGet: (userId: string | null | undefined) => UserPrefs;
+    insertAuditLog: (input: {
       userId?: string | null;
       actor?: string | null;
       action: string;
@@ -1117,7 +1117,7 @@ export interface SystemChrome {
       at?: number;
       operationId?: string | null;
       detail?: string | null;
-    }): AuditLogRow;
+    }) => AuditLogRow;
   };
   /** The pairing is a door without a session: it is slowed down like a login, and refused to a relayed request. */
   auditIp: (req: AuditSource) => string | null;

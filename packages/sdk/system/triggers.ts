@@ -94,11 +94,11 @@ export type WorkflowAction = Extract<TriggerAction, {
 
 export type ActionProvider = {
   /** null when `owner` may launch this, else why not. */
-  check(action: WorkflowAction, owner: ActionOwner): string | null;
+  check: (action: WorkflowAction, owner: ActionOwner) => string | null;
   /** Starts the run; null = skipped by the workflow's own overlap policy (not a failure). */
-  run(trigger: Trigger, action: WorkflowAction, input: TriggerInput): string | null;
+  run: (trigger: Trigger, action: WorkflowAction, input: TriggerInput) => string | null;
   /** The trigger whose action started the run this mission belongs to. */
-  originOfMission(missionId: string): string | null;
+  originOfMission: (missionId: string) => string | null;
 };
 
 /** Who a check is made for: the trigger's owner at run time, the caller at save time. */

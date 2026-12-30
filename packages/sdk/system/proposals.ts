@@ -114,7 +114,7 @@ export interface SystemProposals {
     status?: LayoutProposalStatus;
     limit?: number;
   } | undefined) => LayoutProposalRow[];
-  registerKind(kind: string, handler: ProposalKind): void;
+  registerKind: (kind: string, handler: ProposalKind) => void;
   /** The `message` an agent posts above its card, apart from the rest of the body. */
   splitCardMessage: (raw: unknown) => {
     ok: true;

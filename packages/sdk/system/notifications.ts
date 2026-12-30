@@ -58,7 +58,7 @@ export interface SystemNotifications {
   /** Which agent raised each card. */
   agentsOf: (rows: readonly Pick<NotificationRow, 'id' | 'mission_id' | 'task_id'>[]) => Map<string, string>;
   /** What a warning about a backend's program lets the webview say in its own language, per card. */
-  presentationsOf(rows: readonly NotificationRow[]): (BackendBinaryPresentation | undefined)[];
+  presentationsOf: (rows: readonly NotificationRow[]) => (BackendBinaryPresentation | undefined)[];
   /** Dismisses one card, on the devices too; `false` when it already was. */
   dismiss: (row: NotificationRow) => boolean;
   /** Closes on the devices the system notification of a card dismissed by another way. */
@@ -66,7 +66,7 @@ export interface SystemNotifications {
   /** What may close a card by itself. */
   DISMISS_ON: readonly NotificationDismissOn[];
   /** Closes the cards whose reason is gone, until the package unloads; first those no answer can reach since the last start. */
-  startResolver(): void;
+  startResolver: () => void;
   /** Where the imported sounds are kept, a folder per account. */
   soundsDir: string;
 }

@@ -14,7 +14,7 @@ export type TodoExtension = {
   /** PATCH keys this extension owns. */
   fields: readonly string[];
   /** Validates the extension's part of `body`; nothing is written yet. */
-  prepare(existing: ProjectTodoRow, body: Readonly<Record<string, unknown>>, core: TodoCoreIntent): TodoExtensionPlan | null;
+  prepare: (existing: ProjectTodoRow, body: Readonly<Record<string, unknown>>, core: TodoCoreIntent) => TodoExtensionPlan | null;
 };
 
 /** What the core part of the same write asks for, as the route parsed it. */
@@ -26,7 +26,7 @@ export type TodoCoreIntent = Readonly<{
 export type TodoExtensionPlan = {
   /** Close the idea (progress `done`). */
   close?: boolean;
-  commit(updated: ProjectTodoRow, existing: ProjectTodoRow): void;
+  commit: (updated: ProjectTodoRow, existing: ProjectTodoRow) => void;
 };
 
 export type TodoOutcome = {
@@ -41,7 +41,7 @@ export type TodoOutcome = {
 export interface SystemTodos {
   get: (viewer: TodosViewer, id: number) => ProjectTodoRow | null;
   /** Fields of an idea the package owns, until it unloads. */
-  registerExtension(extension: TodoExtension): void;
+  registerExtension: (extension: TodoExtension) => void;
   /** A refusal the route turns into `status` with `message` as the error. */
   TodoExtensionError: typeof TodoExtensionError;
   getOutcome: (todoId: number) => TodoOutcome;

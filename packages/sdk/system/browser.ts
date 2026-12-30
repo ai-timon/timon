@@ -12,13 +12,13 @@ import type { BrowserProfile, BrowserProfileGrants, BrowserProfileScope, DaemonD
 
 /** A trusted Cordis plugin can replace the choice of a navigation link. */
 export interface BrowserNavigationExecutor {
-  decide(input: {
+  decide: (input: {
     target: string;
     candidates: {
       role: 'link' | 'tab';
       label: string;
     }[];
-  }, ask: () => Promise<PickResult>, signal: AbortSignal): Promise<PickResult>;
+  }, ask: () => Promise<PickResult>, signal: AbortSignal) => Promise<PickResult>;
 }
 
 export type PickResult = {
@@ -113,12 +113,12 @@ export type ChromeCapability = {
 /** A probe every caller shares: one read in flight, its answer kept for a while. */
 export type SharedProbe<T> = {
   /** The answer still fresh, else the read in flight, else a new read. */
-  get(): Promise<T>;
+  get: () => Promise<T>;
   /** The last answer, however old, without waiting; a stale one starts a read in the background. */
-  latest(): T | undefined;
+  latest: () => T | undefined;
   /** The last answer, however old, and nothing else: no read starts. */
-  peek(): T | undefined;
-  reset(): void;
+  peek: () => T | undefined;
+  reset: () => void;
 };
 
 export type BuiltInBrowserRead = {
@@ -180,7 +180,7 @@ export interface SystemBrowser {
    */
   resolveBrowserProject: (input: BrowserProjectInput, registered?: () => RegisteredProject[]) => string | null;
   /** The profile a mission is still allowed now, `null` when its access was taken away. */
-  missionProfile(mission: MissionRow): BrowserProfile | null;
+  missionProfile: (mission: MissionRow) => BrowserProfile | null;
   callNativeBrowser: (profileId: string, command: Record<string, unknown>, options?: {
     home?: string;
     timeoutMs?: number;
@@ -217,13 +217,13 @@ export interface SystemBrowser {
    * Fill a value the user typed for THIS mission (`secret_request` with `origin`) into the current page: its
    * password field, or its one-time-code field — never a username, never a submit.
    */
-  fillRequestedCredential(profile: BrowserProfile, missionId: string | null | undefined, credentialId: unknown, call?: (profileId: string,
+  fillRequestedCredential: (profile: BrowserProfile, missionId: string | null | undefined, credentialId: unknown, call?: (profileId: string,
     command: Record<string, unknown>, options?: {
     home?: string;
     timeoutMs?: number;
     deadlineMs?: number;
     signal?: AbortSignal;
-  }) => Promise<unknown>, deps?: DaemonDeps): Promise<{
+  }) => Promise<unknown>, deps?: DaemonDeps) => Promise<{
     filled: true;
   }>;
   isRequestedCredentialId: (id: unknown) => boolean;
