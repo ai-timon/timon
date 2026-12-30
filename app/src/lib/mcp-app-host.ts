@@ -342,6 +342,9 @@ const RAW_TOKENS: ReadonlyArray<readonly [string, string]> = [
   // code-font: the theme's code face, handed to the document for its own code blocks.
   ['--font-mono', '--font-mono'],
   ['--border-radius-md', '--radius'],
+  // Not the spec's: read by the scrollbar the daemon gives a Timon document.
+  ['--timon-scrollbar-thumb', '--timon-scrollbar-thumb'],
+  ['--timon-scrollbar-thumb-hover', '--timon-scrollbar-thumb-hover'],
 ];
 
 const HSL_TRIPLET = /^-?\d+(?:\.\d+)?(?:deg)?\s+-?\d+(?:\.\d+)?%\s+-?\d+(?:\.\d+)?%(?:\s*\/\s*[\d.]+%?)?$/;

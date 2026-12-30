@@ -62,7 +62,7 @@ Only you see your blank widgets. An agent can read and fill them only while it w
 | `widgets_blank_get` | Without `id`, lists the user's blank widgets: `id`, `title`, `status` (`blank` or `filled`), `author`, `updatedAt`, `writable`, the `sources` it shows and `valuesAt`. With `id`, reads one, with its `html` when this agent wrote it. With `sources: true`, lists the live sources: `id`, what each field means, and a made-up sample. |
 | `widgets_blank_write` | Fills the widget `id` with a whole HTML page: `html` (up to 512 KiB) or `path`, the absolute path of an `.html` file inside the mission's working folder. `sources` names the live sources the page shows, up to 8. `values`, an object of up to 64 KiB, sends figures of the agent's own; alone, it replaces them and leaves the page as it is. |
 
-The page is self-contained: inline `<style>` and `<script>`, pictures as `data:` URLs. Cards are often 300 pixels wide, so use fluid widths and leave the page background unset to match the theme.
+The page is self-contained: inline `<style>` and `<script>`, pictures as `data:` URLs. Cards are often 300 pixels wide, so use fluid widths and leave the page background unset to match the theme. A page that scrolls gets Timon's thin scrollbar unless it styles its own.
 
 Draw the figures from `timon.onData`, never write them into the page:
 

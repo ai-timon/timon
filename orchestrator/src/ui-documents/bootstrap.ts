@@ -18,10 +18,38 @@
  */
 export const MCP_APPS_PROTOCOL_VERSION = '2026-01-26';
 
+/**
+ * Timon's thin scrollbar, for a frame the app's stylesheet does not reach. The
+ * colours are the theme's, sent with the rest of the context; the fallbacks
+ * cover the time before the handshake. It is a default the page overrides: a
+ * cascade layer loses to any unlayered rule, and \`scrollbar-width\` /
+ * \`scrollbar-color\` are set only where \`::-webkit-scrollbar\` does not exist,
+ * since Chromium ignores a page's pseudo-elements once either is set.
+ */
+export const UI_DOCUMENT_SCROLLBAR_CSS = `@layer timon-scrollbar {
+  @supports selector(::-webkit-scrollbar) {
+    :where(*)::-webkit-scrollbar { width: 8px; height: 8px; }
+    :where(*)::-webkit-scrollbar-track, :where(*)::-webkit-scrollbar-corner { background: transparent; }
+    :where(*)::-webkit-scrollbar-thumb { background-color: var(--timon-scrollbar-thumb, rgba(128, 128, 128, 0.3)); border: 1px solid transparent; border-radius: 9999px; background-clip: padding-box; }
+    :where(*)::-webkit-scrollbar-thumb:hover { background-color: var(--timon-scrollbar-thumb-hover, rgba(128, 128, 128, 0.5)); }
+    :where(*)::-webkit-scrollbar-button { display: none; }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    :where(*) { scrollbar-width: thin; }
+    :where(html) { scrollbar-color: var(--timon-scrollbar-thumb, rgba(128, 128, 128, 0.3)) transparent; }
+  }
+}`;
+
 export const UI_DOCUMENT_BOOTSTRAP = `(function () {
   'use strict';
   var host = window.parent;
   if (!host || host === window) return;
+  // This script runs before the page's own styles are parsed: the sheet comes first.
+  try {
+    var scrollbar = document.createElement('style');
+    scrollbar.textContent = ${JSON.stringify(UI_DOCUMENT_SCROLLBAR_CSS)};
+    (document.head || document.documentElement).appendChild(scrollbar);
+  } catch (e) {}
   var nextId = 1;
   var waiting = {};
   function post(message) { host.postMessage(message, '*'); }
