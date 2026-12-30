@@ -234,6 +234,12 @@ export class RemoteUpdater {
           this.stage = { kind: 'failed', version, code: 'install_failed', message: outcome.reason };
           return this.state();
       }
+    } catch (error) {
+      // Left on `installing`, the stage would refuse every later update until the daemon restarts.
+      const reason = error instanceof Error ? error.message : String(error);
+      this.stage = { kind: 'failed', version, code: 'install_failed', message: `The update could not be installed (${reason}).` };
+      this.deps.log?.(`[updates] install of Timon ${version} on this host failed: ${reason}`);
+      return this.state();
     } finally {
       this.busy = false;
     }
