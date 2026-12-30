@@ -6241,12 +6241,13 @@ async function cmdPlugin(argv) {
       }
       const yes = rest.includes('--yes');
       if (!yes && !process.stdin.isTTY) {
-        process.stderr.write('no interactive terminal: rerun with --yes\n');
-        process.stdout.write('cancelled\n');
-        return;
+        // Not a success: a script reading the exit code would take it for installed.
+        process.stderr.write('not installed: confirmation needed, pass --yes\n');
+        process.exit(1);
       }
       const updateLine = (result) => result.updatesUnsigned ? 'update from an unsigned copy: data and settings kept\n' : '';
-      // Even a plugin with no facade permissions runs in the daemon's process.
+      // Code in the daemon's process is warned about even with no facade
+      // permissions. A `dist/` that does not say is warned about too.
       const confirmAdd = async (result) => {
         const { permissions: perms } = result.manifest;
         const { SENSITIVE_PLUGIN_PERMISSIONS, dictationEgressLines } = await loadDist('plugins/manifest');
@@ -6263,8 +6264,10 @@ async function cmdPlugin(argv) {
           + (voice.length ? `VOICE: ${voice.join('; ')}\n` : '')
           + `${admission}\n`
           + updateLine(result)
-          + 'This plugin runs IN the daemon process, with your account\'s rights:\n'
-          + 'it can reach anything you can, permissions notwithstanding.\n'
+          + (result.runsInDaemon !== false
+            ? 'This plugin runs IN the daemon process, with your account\'s rights:\n'
+              + 'it can reach anything you can, permissions notwithstanding.\n'
+            : '')
           + 'Install and activate? [y/N] ',
         );
       };
