@@ -71,6 +71,13 @@ test('a tile of widgets goes back among the cards of a column', async (t) => {
   assert.equal(place(200, 460), 'replace', 'the free place is taken');
   assert.equal(place(200, 700), 'end');
   assert.equal(place(62, 180), TILES, 'on its side, it stands beside the column');
+
+  const dash = document.createElement('button');
+  dash.dataset.columnDash = `${LEFT}#3`;
+  dash.getBoundingClientRect = () => ({ left: 80, top: 50, width: 24, height: 24, x: 80, y: 50, right: 104, bottom: 74, toJSON() {} });
+  document.body.prepend(dash);
+  const spot = at(90, 60);
+  assert.deepEqual(spot?.kind === 'column' && [spot.zone, spot.place, spot.card], [`${LEFT}#3`, 'end', null], 'on the dash of another column, it goes to that one');
 });
 
 test('a column folded past the edge of its page is not found under the tile next to it', async (t) => {

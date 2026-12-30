@@ -14,7 +14,6 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { useDroppable } from '@dnd-kit/core';
 
 import { cn } from '@/lib/utils';
 import { isWidgetSurfaceAllowed, isZoneVisible, useCapabilities, type Capabilities } from '@/lib/capabilities';
@@ -22,20 +21,30 @@ import { t as i18n } from '@/lib/i18n';
 import { useStoredLayout } from '@/hooks/use-stored-layout';
 import { workspaceRowHandover } from '@/lib/workspace-route';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
-import { WidgetZone } from '@/components/widget-host/widget-zone';
+import { TileHandle } from '@/components/tile-header/tile-header';
+import { TileMenuButton, TileMenuItems, TilePointerMenu, useTileMenu, type TileMenuEntry } from '@/components/tile-header/tile-menu';
+import { ColumnAddButton, columnFocus, columnHover, useColumnBarHost, useColumnBarShown } from '@/components/widget-host/column-bar';
+import { ColumnBody, ColumnDashes, ColumnPanels, UnseenColumn, useColumnView, type ColumnView } from '@/components/widget-host/column-view';
+import { MAX_COLUMNS } from '@/components/widget-host/column-widget';
+import { publishIslandAbout } from '@/components/widget-host/widget-about';
+import { columnTitle } from '@/components/widget-host/widget-columns';
+import { useWidgetAbout, WidgetSelfProvider, type WidgetSelf } from '@/components/widget-host/widget-self';
 import { GlassClear } from '@/components/glass-scope';
 import { SWIPE_PAGE } from '@/components/islands/use-tab-swipe';
 import { useAfterConversation } from '@/lib/load-priority';
 import { useWidgetHost } from '@/components/widget-host/widget-host';
 import { declareSlot, register, slotKind, type WidgetOptions } from '@/lib/plugin-host/slots';
-import { zoneDropId } from '@/components/widget-host/widget-dnd';
 import { pluginPlacementId } from '@/components/widget-host/widget-catalog';
 import {
   addTab,
   addSecond,
   setCollapsed,
+  closeColumn,
   detachSecond,
+  heirOf,
+  nameTab,
   selectTab,
+  sideColumns,
   isCollapsed,
   swapColumns,
   widthOf,
@@ -71,8 +80,7 @@ import type { Delegation } from '@/hooks/use-delegations';
 import type { BackendName } from '@/lib/backends';
 import type { NewMissionOptions } from './new-mission-menu';
 import { widgetPicto } from '@/plugins-client/widget-pictos';
-import { FileContextMenu } from './file-context-menu';
-import { columnMenuItems, useMenuPress, type ColumnCommands } from './chat-column-menu';
+import { sideMenuItems, useMenuPress } from './chat-column-menu';
 
 // The rail cards come after the conversation (`useAfterConversation`): their
 // code too, fetched when a card first paints (docs/BUNDLE-SIZE.md).
@@ -612,7 +620,10 @@ export function useChatColumns(known: readonly string[] = COLUMNS): {
   /** Returns the zone of the new tab. */
   addTab: (column: string) => string;
   selectTab: (column: string, zone: string) => void;
-  closeTab: (column: string, zone: string) => void;
+  /** An empty name takes it back. */
+  renameTab: (zone: string, name: string) => void;
+  /** Returns the zone its widgets are in from then on. */
+  closeTab: (column: string, zone: string) => string;
   /** `persist: false` while a drag is under way: shown, not written yet. */
   setWidth: (zone: string, width: number | null, persist?: boolean) => void;
   /** Several widths in one write: a column and its mirror on the other side. */
@@ -665,14 +676,18 @@ export function useChatColumns(known: readonly string[] = COLUMNS): {
     (column: string, zone: string) => mutate((c) => selectTab(c, column, zone)),
     [mutate],
   );
+  const rename = useCallback((zone: string, name: string) => mutate((c) => nameTab(c, zone, name)), [mutate]);
   // Cards leave before the tab does: the other way round, they would sit for a
-  // moment in a zone nothing declares, hence in the palette. The first tab is
-  // then shown, since that is where they went.
+  // moment in a zone nothing declares, hence in the palette.
   const close = useCallback((column: string, zone: string) => {
-    if (zone === column) return;
-    onMergeZone(zone, column);
-    mutate((c) => selectTab(removeTab(c, column, zone), column, column));
-  }, [mutate, onMergeZone]);
+    const heir = heirOf(columns, column, zone);
+    if (heir === null) return zone;
+    onMergeZone(zone, heir);
+    // The first column's zone stays, and has them all back (`closeColumn`).
+    if (zone === column) onMergeZone(heir, column);
+    mutate((c) => closeColumn(c, column, zone, heir));
+    return zone === column ? column : heir;
+  }, [columns, mutate, onMergeZone]);
 
   // Same never-reused suffix as a tab: a second column IS a tab.
   const second = useCallback((column: string) => {
@@ -694,6 +709,7 @@ export function useChatColumns(known: readonly string[] = COLUMNS): {
     toggle,
     addTab: add,
     selectTab: select,
+    renameTab: rename,
     closeTab: close,
     setWidth: width,
     setWidths: widths,
@@ -1134,7 +1150,8 @@ export function ThreadHandles({ onChange, onReset }: {
 }
 
 /**
- * A chat column: the zone, and the fixed chrome that carries it.
+ * A chat column: a "Column" (`widget-host/column-view.tsx`) and the fixed
+ * chrome that carries it. Its tabs are the columns of it (`sideColumns`).
  *
  * The column disappears when empty (the cockpit's `hideWhenEmpty`, carried by
  * the container so that its tab and menu leave with it), except during a
@@ -1156,6 +1173,7 @@ export function ChatWidgetRail({
   onSelectTab,
   onAddTab,
   onCloseTab,
+  onRenameTab,
   onAddColumn,
   onRemoveColumn,
   pushedAside = false,
@@ -1163,7 +1181,6 @@ export function ChatWidgetRail({
   docked = false,
   onMoveStart,
   onMove,
-  onBringHome,
   names,
 }: {
   /** The column's zone, which is also its first tab. */
@@ -1190,6 +1207,7 @@ export function ChatWidgetRail({
   onSelectTab?: (zone: string) => void;
   onAddTab?: () => void;
   onCloseTab?: (zone: string) => void;
+  onRenameTab?: (zone: string, name: string) => void;
   /** Opens a second column beside this one. */
   onAddColumn?: () => void;
   /** Removes this second column. */
@@ -1204,16 +1222,14 @@ export function ChatWidgetRail({
   drawer?: { id: string; open: boolean; onClose: () => void; width: number; page?: boolean; titled?: boolean };
   /** An island of the view holds it (`page-columns.tsx`): the column fills it, and stays when it is empty. */
   docked?: boolean;
-  /** A press on its line of tabs: the column moves like any tile of the page. */
+  /** A press on its line of dashes: the column moves like any tile of the page. */
   onMoveStart?: (e: ReactPointerEvent<HTMLElement>) => void;
   /** The same from the keyboard. */
   onMove?: () => void;
-  /** Back beside its conversation. */
-  onBringHome?: () => void;
   /** Names of the tabs, by zone. */
   names?: Readonly<Record<string, string>>;
 }) {
-  const { dragging, editing, widgetsOf, widget } = useWidgetHost();
+  const { dragging, editing, widgetsOf } = useWidgetHost();
   // Keyed by content, not array identity: tabs register zones in the host,
   // whose update re-renders the page — a fresh array on every render would
   // re-register forever.
@@ -1229,82 +1245,45 @@ export function ChatWidgetRail({
   if (drawer?.open) turnedTo.current = true;
   const waiting = drawer?.page === true && zone !== slot && !turnedTo.current;
   const occupied = useMemo(() => tabs.some((z) => widgetsOf(z).length > 0), [tabs, widgetsOf]);
-  useHiddenTabs(tabs, waiting ? '' : shown, slot, label);
-  // The tab whose menu is open, and where: the menu sits at the pointer.
-  const [menu, setMenu] = useState<{ zone: string; x: number; y: number } | null>(null);
-  if (waiting) return null;
-  // A page is there because the chat gave it one, empty or not.
-  if (!occupied && dragging === null && !editing && !docked && !drawer?.page) return null;
+  const columns = sideColumns(tabs, names);
+  const view = useColumnView({
+    id: zone,
+    columns,
+    front: shown,
+    slot,
+    zoneOf: (z) => z,
+    labelOf: (z) => labelIn(columns, z, label),
+    show: (z) => onSelectTab?.(z),
+    rename: onRenameTab,
+    add: tabs.length < MAX_COLUMNS ? onAddTab : undefined,
+    remove: tabs.length > 1 ? onCloseTab : undefined,
+  });
+  if (waiting) return <HiddenColumn zone={slot} tabs={tabs} label={label} />;
+  // A page is there because the chat gave it one, empty or not. The others
+  // stay declared, for what is dropped from elsewhere.
+  if (!occupied && dragging === null && !editing && !docked && !drawer?.page) {
+    return <HiddenColumn zone={slot} tabs={tabs.filter((z) => z !== shown)} label={label} />;
+  }
 
-  const multiple = tabs.length > 1;
-  const commands: ColumnCommands = { side, zone, onAddTab, onCloseTab, onAddColumn, onRemoveColumn, onSwap, onCollapse, onMove, onBringHome };
-  const hasCommands = !!(onAddTab || onCollapse || onSwap || onAddColumn || onRemoveColumn || onBringHome);
-  const openAt = (z: string) => (columnMenuItems(commands, z).length > 0
-    ? (x: number, y: number) => setMenu({ zone: z, x, y })
-    : undefined);
-  // Unnamed tabs are thin pills: they say there are tabs, not what they hold
-  // (that is in their tooltip). A named one needs the line height for its
-  // text, and a drag needs targets a card can be dropped on.
-  const thin = !tabs.some((z) => names?.[z]) && dragging === null;
-  // A finger's press is the menu's (`useMenuPress`).
-  const grab = onMoveStart ? (e: ReactPointerEvent<HTMLElement>) => { if (e.pointerType !== 'touch') onMoveStart(e); } : undefined;
+  if (docked) return <DockedColumn view={view} />;
 
+  const items = sideMenuItems({ side, onAddColumn, onRemoveColumn, onSwap, onCollapse, onMove });
   const content = (
     <>
       {/* A page of a phone has no line of its own: its menu is on its dot (`ChatPhonePages`). */}
-      {drawer?.page ? null : multiple ? (
-        // The column's own line: its tabs. Everything else about the column
-        // is in the menu of a right click on them; the widgets' own controls
-        // live on the widgets, never here.
-        <div
-          role="tablist"
-          aria-label={i18n('chatPage.columnTabs')}
-          onPointerDown={grab}
-          className={cn(
-            'flex min-w-0 shrink-0 items-center',
-            grab && 'active:cursor-grabbing',
-            thin ? 'gap-1' : 'gap-0.5 rounded-lg bg-muted p-[3px]',
-          )}
-        >
-          {tabs.map((z, i) => (
-            <ColumnTab
-              key={z}
-              zone={z}
-              column={zone}
-              rank={i + 1}
-              label={label}
-              name={names?.[z]}
-              active={z === shown}
-              thin={thin}
-              titles={widgetsOf(z).map((w) => widget(w.id)?.title ?? w.id)}
-              onSelect={() => onSelectTab?.(z)}
-              onMenu={openAt(z)}
-              movable={!!grab}
-            />
-          ))}
-        </div>
-      ) : hasCommands && (
-        <SingleTab label={label} accent={editing} onMenu={openAt(zone)} onGrab={grab} />
+      {!drawer?.page && (tabs.length > 1 || view.actions.length + items.length > 0) && (
+        <SideColumnLine view={view} label={label} items={items} onGrab={onMoveStart}
+          // Up in the margin over the column: its widgets start where they do without it.
+          className={drawer ? '-mt-2' : '-mt-3'} />
       )}
-      {menu && (
-        <FileContextMenu
-          x={menu.x}
-          y={menu.y}
-          label={i18n('chatPage.columnMenu', { column: label })}
-          items={columnMenuItems(commands, menu.zone)}
-          onClose={() => setMenu(null)}
-        />
-      )}
-      <WidgetZone
-        zone={shown}
-        slot={slot}
-        label={tabs.length > 1 ? `${label} · ${names?.[shown] ?? i18n('chatPage.columnTab', { n: String(tabs.indexOf(shown) + 1) })}` : label}
-        className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-1"
+      <ColumnPanels
+        view={view}
+        panelClassName="relative flex min-h-0 flex-1 flex-col"
+        zoneClassName="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-1"
+        inviteClassName="absolute inset-0"
       />
     </>
   );
-
-  if (docked) return <div className="flex min-h-0 flex-1 flex-col gap-2 p-2">{content}</div>;
 
   if (drawer) {
     return (
@@ -1361,193 +1340,90 @@ export function ChatWidgetRail({
 }
 
 /** A column whose island is behind another tab: nothing of it is mounted, its cards still have a zone. */
-export function HiddenColumn({ zone, tabs, label }: { zone: string; tabs: readonly string[]; label: string }): null {
-  const key = tabs.join('\n');
-  useHiddenTabs(useMemo(() => key.split('\n'), [key]), '', zone, label);
+export function HiddenColumn({ zone, tabs, label }: { zone: string; tabs: readonly string[]; label: string }) {
+  const columns = sideColumns(tabs, undefined);
+  return <>{tabs.map((z) => <UnseenColumn key={z} zone={z} slot={zone} label={labelIn(columns, z, label)} />)}</>;
+}
+
+/** What a screen reader calls a column of a side: the side, then which one when it has several. */
+const labelIn = (columns: readonly { id: string; name?: string }[], zone: string, side: string): string => (
+  columns.length > 1 ? `${side} · ${columnTitle(columns, zone)}` : side);
+
+const nowhere = (): void => {};
+
+/** The column as a tile frames it: the "Column" itself, whose commands the header of the tile paints (`island-workspace.tsx`). */
+function DockedColumn({ view }: { view: ColumnView }) {
+  const { id } = view.model;
+  const self = useMemo<WidgetSelf>(() => ({
+    id, tabbed: false, selected: true, publishCount: nowhere, publishMenu: nowhere, publishAttention: nowhere, publishAbout: publishIslandAbout,
+  }), [id]);
+  return (
+    <WidgetSelfProvider value={self}>
+      <ColumnAbout view={view} />
+      <ColumnBody view={view} className="flex-1" />
+    </WidgetSelfProvider>
+  );
+}
+
+function ColumnAbout({ view }: { view: ColumnView }): null {
+  useWidgetAbout({ facts: [], problems: [], actions: view.actions });
   return null;
 }
 
 /**
- * Declares to the host the column's tabs that are not shown.
- *
- * They are not mounted — their cards would read the daemon for nothing — but
- * they exist: without this, the host would take their cards for cards without
- * a zone and list them in the palette, and a drop on the tab would be refused
- * for lack of an admitting zone.
+ * The line of a "Column" that nothing frames, beside a conversation: its
+ * dashes, its "+" on their left, its handle and its menu on their right. They
+ * show with the pointer or the keyboard on the line, and take no room of
+ * their own: the widgets under it never move.
  */
-function useHiddenTabs(
-  tabs: readonly string[],
-  shown: string,
-  column: string,
-  label: string,
-): void {
-  const { registerZone } = useWidgetHost();
-  const hiddenTabs = useMemo(
-    () => tabs.flatMap((zone, i) => (zone === shown ? [] : [{
-      id: zone,
-      slot: column,
-      label: tabs.length > 1 ? `${label} · ${i18n('chatPage.columnTab', { n: String(i + 1) })}` : label,
-      hidden: true,
-    }])),
-    [tabs, shown, column, label],
-  );
-  useEffect(() => {
-    const disposers = hiddenTabs.map((def) => registerZone(def));
-    return () => { for (const d of disposers) d(); };
-  }, [hiddenTabs, registerZone]);
-}
-
-type OpenMenu = (x: number, y: number) => void;
-
-type TabProps = {
-  zone: string;
-  column: string;
-  rank: number;
+function SideColumnLine({ view, label, items, className, onGrab }: {
+  view: ColumnView;
   label: string;
-  /** The tab's own name, written in the pill. */
-  name?: string;
-  /** A thin pill without text: no tab of the column has a name. */
-  thin: boolean;
-  titles: string[];
-  onSelect: () => void;
-  /** Opens the column menu on this tab. Absent = the menu would be empty. */
-  onMenu?: OpenMenu;
-  /** Dragged, it moves the column. */
-  movable?: boolean;
-};
-
-/**
- * A column tab. The shown tab is only a button; the others are drop targets
- * too (`TargetTab`), in a separate component because dnd-kit keys its targets
- * by id and the last one registered wins: a shown tab registering its own
- * would shadow the end of its own zone.
- */
-function ColumnTab({ active, ...props }: TabProps & { active: boolean }) {
-  return active ? <TabButton {...props} active /> : <TargetTab {...props} />;
-}
-
-/**
- * During a drag, a hidden tab is a target: dropping a card on it puts the card
- * at the end of that tab, without leaving the one being looked at. The id is
- * the end-of-zone one (`rail:`), which the host already resolves and names to
- * screen readers.
- */
-function TargetTab(props: TabProps) {
-  const { dragging, accepts } = useWidgetHost();
-  const accepted = accepts({ id: props.zone, slot: props.column, label: props.label });
-  const { setNodeRef, isOver } = useDroppable({
-    id: zoneDropId(props.zone),
-    data: { zone: props.zone },
-    disabled: dragging === null || !accepted,
-  });
-  return (
-    <TabButton
-      {...props}
-      active={false}
-      target={dragging !== null && accepted}
-      hovered={isOver && dragging !== null && accepted}
-      targetRef={setNodeRef}
-    />
-  );
-}
-
-/** The visible pill of a thin tab, inside a taller hit area. */
-const THIN_PILL = 'h-1.5 w-full rounded-full transition-colors group-focus-visible/tab:ring-2 group-focus-visible/tab:ring-ring';
-
-function TabButton({
-  rank,
-  name,
-  thin,
-  titles,
-  onSelect,
-  onMenu,
-  movable = false,
-  active,
-  target = false,
-  hovered = false,
-  targetRef,
-}: TabProps & {
-  active: boolean;
-  target?: boolean;
-  hovered?: boolean;
-  targetRef?: (node: HTMLElement | null) => void;
-}) {
-  const menuPress = useMenuPress(onMenu);
-  const n = name ?? String(rank);
-  const description = titles.length > 0
-    ? i18n('chatPage.columnTabCards', { n, titles: titles.join(', ') })
-    : i18n('chatPage.columnTabEmpty', { n });
-  return (
-    <button
-      ref={targetRef}
-      type="button"
-      role="tab"
-      aria-selected={active}
-      aria-label={description}
-      title={[description, movable && i18n('chatPage.columnDragHint'), onMenu && i18n('chatPage.columnMenuHint')].filter(Boolean).join('\n')}
-      onClick={onSelect}
-      {...menuPress}
-      className={cn(
-        'min-w-0 flex-1',
-        thin
-          ? 'group/tab flex h-3 items-center rounded-full outline-none'
-          : cn(
-            'h-5 rounded-md px-2 text-[11px] font-medium transition-colors',
-            active
-              ? 'bg-field-page text-foreground shadow-sm'
-              : 'bg-background/30 hover:bg-background/60',
-            target && 'bg-background/50',
-            hovered && 'bg-primary/15 text-foreground',
-            name && 'truncate',
-          ),
-      )}
-    >
-      {thin ? (
-        <span
-          aria-hidden
-          className={cn(THIN_PILL, active ? 'bg-muted-foreground/45' : 'bg-muted group-hover/tab:bg-muted-foreground/25')}
-        />
-      ) : name}
-    </button>
-  );
-}
-
-/**
- * The tab of a column that has only one: a thin pill without text, there to
- * carry the column menu (right click, Menu key, long press — or a plain click,
- * since it has nothing else to do). Firmer while the layout is being edited.
- */
-function SingleTab({ label, accent, onMenu, onGrab }: {
-  label: string;
-  accent: boolean;
-  onMenu?: OpenMenu;
-  /** Dragged, it moves the column; a plain click still opens the menu. */
+  /** What a side of the chat adds to the menu. */
+  items: readonly TileMenuEntry[];
+  className: string;
   onGrab?: (e: ReactPointerEvent<HTMLElement>) => void;
 }) {
-  const menuPress = useMenuPress(onMenu);
-  if (!onMenu) return null;
+  const { model, actions, naming } = view;
+  const { id, front, show } = model;
+  const menu = useTileMenu();
+  useColumnBarHost(id, menu.open);
+  const shown = useColumnBarShown(id);
+  const entries = [...actions, ...items];
+  // The menu is about the column in front: asked for on another dash, it brings that one there first.
+  const aimed = useRef<string | null>(null);
+  const aim = (e: { target: EventTarget }) => {
+    aimed.current = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-column-dash]')?.dataset.columnDash ?? null : null;
+  };
+  const press = useMenuPress(entries.length > 0 && naming === null ? (x, y) => {
+    if (aimed.current !== null && aimed.current !== front) show(aimed.current);
+    menu.openAt({ x, y });
+  } : undefined);
+  // A finger's press is the menu's.
+  const grab = onGrab && naming === null ? (e: ReactPointerEvent<HTMLElement>) => { if (e.pointerType !== 'touch' && e.button === 0) onGrab(e); } : undefined;
+  const controls = cn('flex min-w-0 items-center transition-opacity duration-150', !shown && 'pointer-events-none opacity-0');
+  const menuItems = <TileMenuItems title={label} extra={entries} />;
   return (
-    <button
-      type="button"
-      data-column-tab
-      aria-label={i18n('chatPage.columnMenu', { column: label })}
-      title={[onGrab && i18n('chatPage.columnDragHint'), i18n('chatPage.columnMenuHint')].filter(Boolean).join('\n')}
-      onPointerDownCapture={onGrab}
-      onClick={(e) => {
-        // A keyboard click has no pointer: the menu opens under the pill.
-        const r = e.currentTarget.getBoundingClientRect();
-        if (e.detail === 0) onMenu(r.left, r.bottom);
-        else onMenu(e.clientX, e.clientY);
-      }}
-      {...menuPress}
-      className={cn('group/tab flex h-3 w-full shrink-0 items-center rounded-full outline-none', onGrab && 'cursor-grab active:cursor-grabbing')}
+    <div
+      {...columnHover(id)}
+      {...columnFocus(id)}
+      onPointerDownCapture={aim}
+      onContextMenuCapture={aim}
+      onKeyDownCapture={aim}
+      data-column-strip={id}
+      data-side-column={id}
+      className={cn('group/head relative grid shrink-0 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center', className)}
     >
-      <span
-        aria-hidden
-        // A short grip in the middle, not a bar across the column: full width,
-        // it read as a separator line. The whole row stays the hit area.
-        className={cn(THIN_PILL, 'mx-auto max-w-12', accent ? 'bg-muted-foreground/30' : 'bg-foreground/[0.08]', 'group-hover/tab:max-w-none group-hover/tab:bg-muted-foreground/25')}
-      />
-    </button>
+      <div className={controls}><ColumnAddButton actions={actions} /></div>
+      <div {...press} aria-haspopup={undefined} onPointerDown={(e) => { ('onPointerDown' in press) && press.onPointerDown?.(e); grab?.(e); }}
+        className={cn('flex h-6 min-w-0 items-center justify-center', grab && 'active:cursor-grabbing')}>
+        <ColumnDashes view={view} />
+      </div>
+      <div className={cn(controls, 'justify-end')}>
+        {grab && <TileHandle revealed title={i18n('chatPage.columnDragHint')} onPointerDown={grab} />}
+        {entries.length > 0 && <TileMenuButton menu={menu} label={i18n('chatPage.columnMenu', { column: label })}>{menuItems}</TileMenuButton>}
+      </div>
+      {entries.length > 0 && <TilePointerMenu menu={menu}>{menuItems}</TilePointerMenu>}
+    </div>
   );
 }

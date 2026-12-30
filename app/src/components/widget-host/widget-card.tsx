@@ -373,7 +373,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
       style={{ height: tabbed ? STACK_HEADER_PX : TILE_HEADER_PX }}
     >
       {!tabbed && <div className="flex min-w-0 flex-1 items-center gap-1.5">
-        {columnAlone ? <ColumnAddButton widget={entry.id} />
+        {columnAlone ? <ColumnAddButton actions={about?.actions} />
           : widget.icon && <span data-tile-picto="" className="flex shrink-0 text-muted-foreground"><Picto icon={widget.icon} className="size-4" /></span>}
         <TileTitle hidden={untitled || columnAlone}>{widget.title}</TileTitle>
         {!!count && <span data-tile-count="" className="shrink-0 text-xs tabular-nums text-muted-foreground">{count}</span>}

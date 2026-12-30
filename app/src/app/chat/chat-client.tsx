@@ -80,6 +80,8 @@ import { toast } from 'sonner';
 import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { accentVars } from '@/lib/accent-color';
+import { MAX_COLUMNS } from '@/components/widget-host/column-widget';
+import { columnTitle } from '@/components/widget-host/widget-columns';
 import { useWidgetHost } from '@/components/widget-host/widget-host';
 import { widgetStacks } from '@/components/widget-host/widget-layout';
 import { BROWSER_ANNOTATIONS_POSTED, BROWSER_PANEL_CONTEXT, BROWSER_PANEL_CONTEXT_QUERY, useBrowserPanelOpen, type BrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
@@ -309,8 +311,8 @@ import {
   ThreadHandles,
   type ChatRailValue,
 } from '@/components/chat/chat-rails';
-import { activeTab, CHAT_PAGE, EDGE, GAP, isCollapsed, MISSIONS_PAGE, phonePages, sideOf, tabsOf, type ColumnSide } from '@/components/chat/chat-columns';
-import { columnMenuItems } from '@/components/chat/chat-column-menu';
+import { activeTab, CHAT_PAGE, EDGE, GAP, heirOf, isCollapsed, MISSIONS_PAGE, phonePages, sideColumns, sideOf, tabsOf, type ColumnSide } from '@/components/chat/chat-columns';
+import { phoneColumnMenuItems } from '@/components/chat/chat-column-menu';
 import { ChatPhonePages } from '@/components/chat/chat-phone-pages';
 import { SWIPE_AREA, SWIPE_PAGE } from '@/components/islands/use-tab-swipe';
 import { usePageColumns, usePageColumnsHost, type PageColumnsHost } from '@/components/islands/page-columns';
@@ -2478,6 +2480,7 @@ export function ChatClient({
     addTab: ajouterOngletColonne,
     selectTab: choisirOngletColonne,
     closeTab: fermerOngletColonne,
+    renameTab: nommerOngletColonne,
     setWidth: poserLargeurColonne,
     setWidths: poserLargeursColonnes,
     setThreadWidth,
@@ -6710,25 +6713,22 @@ export function ChatClient({
       const titreDePage = (id: string): string => (colonnes.noms?.[id]
         || enVue(id).slice(0, 3).map((w) => widget(w.id)?.title).filter(Boolean).join(' · ')
         || nomDePage(id));
-      // What the line of tabs of a column carries on a wider screen; on a phone, its dot.
-      const commandesDe = (cote: typeof rails.left, second: boolean) => (second ? {
-        onRemoveColumn: () => retirerSecondeColonne(cote.column),
-      } : {
-        onSwap: swapColumns,
-        onAddTab: () => {
-          const zone = ajouterOngletColonne(cote.column);
-          if (pages) montrerPage(zone);
-        },
-        onCloseTab: (z: string) => {
-          fermerOngletColonne(cote.column, z);
-          // Its cards went to the first tab: so does the person who was looking at them.
-          if (pages && page === z) montrerPage(cote.column);
-        },
-      });
+      // What the line of dashes of a column does on a wider screen; on a phone, its dot.
       const menuDePage = (id: string) => {
         const cote = [rails.left, rails.right].find((c) => c.rails.some((r) => r.zone === id));
         const rail = cote?.rails.find((r) => r.zone === id);
-        return cote && rail ? columnMenuItems({ side: cote.side, zone: cote.column, ...commandesDe(cote, rail.second) }, id) : [];
+        if (!cote || !rail) return [];
+        if (rail.second) return phoneColumnMenuItems({ side: cote.side, onRemoveColumn: () => retirerSecondeColonne(cote.column) });
+        return phoneColumnMenuItems({
+          side: cote.side,
+          onSwap: swapColumns,
+          onAdd: tabsOf(colonnes, cote.column).length < MAX_COLUMNS ? () => montrerPage(ajouterOngletColonne(cote.column)) : undefined,
+          // The person who was looking at its widgets goes where they went.
+          onRemove: heirOf(colonnes, cote.column, id) !== null ? () => {
+            const suite = fermerOngletColonne(cote.column, id);
+            if (page === id) montrerPage(suite);
+          } : undefined,
+        });
       };
       // The thread's width: the reading column (centred, capped) unless the
       // columns are out of the way or the room beside them is slim, then the
@@ -6810,7 +6810,7 @@ export function ChatClient({
             onSelectTab={(z: string) => choisirOngletColonne(column, z)}
             onAddTab={() => ajouterOngletColonne(column)}
             onCloseTab={(z: string) => fermerOngletColonne(column, z)}
-            onBringHome={() => pageColumns?.bringHome(column)}
+            onRenameTab={nommerOngletColonne}
           />,
           place,
           column,
@@ -6842,7 +6842,7 @@ export function ChatClient({
           const onglets = tabsOf(colonnes, cote.column);
           const label = rail.second ? i18n('chatPage.secondColumn', { column: colonne })
             : pages && onglets.length > 1
-              ? `${colonne} · ${rail.names[rail.zone] ?? i18n('chatPage.columnTab', { n: String(onglets.indexOf(rail.zone) + 1) })}`
+              ? `${colonne} · ${columnTitle(sideColumns(onglets, rail.names), rail.zone)}`
               : colonne;
           if (tiroir) {
             // A panel, or a page of a phone: the column's real tabs and cards,
@@ -6857,7 +6857,14 @@ export function ChatClient({
                 names={rail.names}
                 side={cote.side}
                 label={label}
-                {...commandesDe(cote, rail.second)}
+                {...(rail.second ? {
+                  onRemoveColumn: () => retirerSecondeColonne(cote.column),
+                } : {
+                  onSwap: swapColumns,
+                  onAddTab: () => ajouterOngletColonne(cote.column),
+                  onCloseTab: (z: string) => fermerOngletColonne(cote.column, z),
+                })}
+                onRenameTab={nommerOngletColonne}
                 onSelectTab={(z: string) => choisirOngletColonne(cote.column, z)}
                 drawer={{
                   id: pages ? `chat-page-${rail.zone}` : `chat-panel-${cote.side}`,
@@ -6894,6 +6901,7 @@ export function ChatClient({
                 onMoveStart: pageColumns?.start && ((e) => pageColumns.start?.(e, cote.column)),
                 onMove: pageColumns?.move && (() => pageColumns.move?.(cote.column)),
               })}
+              onRenameTab={nommerOngletColonne}
               pushedAside={focus}
               offset={rail.offset}
               resize={(() => {

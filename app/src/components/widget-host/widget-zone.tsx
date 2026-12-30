@@ -136,6 +136,7 @@ export function WidgetZone({
   revealWhenEditing = true,
   orientation = 'vertical',
   compact = false,
+  bring,
 }: {
   /** Id the placements are written under. */
   zone: ZoneId;
@@ -151,14 +152,16 @@ export function WidgetZone({
   orientation?: WidgetOrientation;
   /** Narrow column: widgets with a compact form paint it rather than their card. */
   compact?: boolean;
+  /** See `WidgetZoneDef.bring`. Stable, or the zone is declared again at each render. */
+  bring?: () => void;
 }) {
   const { widgetsOf, registerZone, dragging, editing, accepts, onShares, widget } =
     useWidgetHost();
   const mobile = useMobile();
   const horizontal = orientation === 'horizontal';
   const definition = useMemo<WidgetZoneDef>(
-    () => ({ id: zone, slot, label, ...(horizontal ? { orientation } : {}) }),
-    [zone, slot, label, horizontal, orientation],
+    () => ({ id: zone, slot, label, ...(horizontal ? { orientation } : {}), ...(bring ? { bring } : {}) }),
+    [zone, slot, label, horizontal, orientation, bring],
   );
   useEffect(() => registerZone(definition), [registerZone, definition]);
 
