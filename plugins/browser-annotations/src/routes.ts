@@ -10,10 +10,9 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
-import type { BrowserProfile } from '../../../orchestrator/src/browser-profiles.js';
-import type { MissionRow } from '../../../orchestrator/src/db.js';
-import type { BrowserAnnotationMetadata, BrowserAnnotationOrigin } from '../../../orchestrator/src/browser-annotations.js';
-import type { AgentAnnotationView } from '../../../orchestrator/src/browser-annotation-format.js';
+import type {
+  AgentAnnotationView, BrowserAnnotationMetadata, BrowserAnnotationOrigin, BrowserProfile, MissionRow,
+} from '../../../packages/sdk/system/index.js';
 import { annotationImages, composeAnnotationTurn, POST_MESSAGE_MAX, type AnnotationTurn } from './post.js';
 import type { Timon } from './timon.js';
 

@@ -16,9 +16,7 @@ import { existsSync, statSync } from 'node:fs';
 import type { Duplex } from 'node:stream';
 import type { Request, Router } from 'express';
 import type { WebSocket } from 'ws';
-import type { UpgradeRoute } from '../../../orchestrator/src/system-api/http.js';
-import type { AttachHandle, ServerMessage, SessionStore, TerminalScope } from '../../../orchestrator/src/system-api/terminal.js';
-import type { RequestAuth } from '../../../orchestrator/src/users/identity.js';
+import type { AttachHandle, RequestAuth, ServerMessage, SessionStore, TerminalScope, UpgradeRoute } from '../../../packages/sdk/system/index.js';
 import { timon, type Timon } from './timon.js';
 
 /** Same shapes as a project slug and an agent name elsewhere in the daemon. */

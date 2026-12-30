@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { Request, Router } from 'express';
-import type { WorkflowRow, WorkflowRunNodeRow } from '../../../orchestrator/src/system-api/workflows.js';
+import type { WorkflowRow, WorkflowRunNodeRow } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 type WorkflowNodes = Array<{ id: string; type: string; config: Record<string, unknown> }>;

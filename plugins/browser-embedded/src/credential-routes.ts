@@ -1,5 +1,5 @@
 import type { Request, Response, Router } from 'express';
-import type { BrowserProfile } from '../../../orchestrator/src/browser-profiles.js';
+import type { BrowserProfile } from '../../../packages/sdk/system/index.js';
 import { refused } from './refusal.js';
 import { timon } from './timon.js';
 

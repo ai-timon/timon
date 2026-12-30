@@ -15,7 +15,7 @@
  *  - The shared callback route (`@timon/agents`) checks the state and replays,
  *    then hands the code here (`completeGoogleConsent`).
  */
-import type { OAuthReturnPath, PendingAuth } from '../../../orchestrator/src/oauth.js';
+import type { OAuthReturnPath, PendingAuth } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 import { accountId, getGoogleAccount, GoogleAccountError, saveGoogleConsent } from './accounts.js';
 import { identityFromIdToken } from './id-token.js';

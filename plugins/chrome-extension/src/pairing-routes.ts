@@ -12,8 +12,7 @@
  * Never the daemon token, a mission token or an anonymous request for anything that creates or reads a credential.
  */
 import type { Request, Response, Router } from 'express';
-import type { ExternalExtensionsIo } from '../../../orchestrator/src/host/chrome-external-extensions.js';
-import type { ChromeEnv } from '../../../orchestrator/src/host/chrome-profiles.js';
+import type { ChromeEnv, ExternalExtensionsIo } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const { z } = timon.kit;

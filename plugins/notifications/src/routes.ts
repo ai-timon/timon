@@ -1,7 +1,6 @@
 /** The routes of the notification centre: what it holds, a card raised by an agent or the CLI, and dismissing. */
 import type { Router } from 'express';
-import type { ApiErrorBody } from '../../../orchestrator/src/api-error.js';
-import type { NotificationDismissOn, NotificationType } from '../../../orchestrator/src/system-api/notifications.js';
+import type { ApiErrorBody, NotificationDismissOn, NotificationType } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 /**

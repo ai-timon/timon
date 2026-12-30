@@ -22,8 +22,7 @@
  */
 import { hostname } from 'node:os';
 import type { Request, Response, Router } from 'express';
-import type { ApiErrorBody } from '../../../orchestrator/src/api-error.js';
-import type { MachineResponse, MachineRow, MachineStatus, MachineUrlProblem } from '../../../orchestrator/src/system-api/machines.js';
+import type { ApiErrorBody, MachineResponse, MachineRow, MachineStatus, MachineUrlProblem } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 type TransportError = InstanceType<typeof timon.machines.MachineRequestError>;

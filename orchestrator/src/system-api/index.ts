@@ -19,6 +19,9 @@
  *  - nothing here is part of the SDK. A signed package follows Timon's version
  *    with `requires`.
  *
+ * The packages compile against `packages/sdk/system/`, written by hand and not
+ * published: a name opened here is added there too (`package-contract.test.ts`).
+ *
  * Areas are imported when a package asks for them: this file stays free of the
  * daemon's modules, so the loader can import it without a cycle.
  */

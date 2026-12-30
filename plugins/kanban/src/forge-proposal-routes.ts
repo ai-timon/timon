@@ -24,7 +24,7 @@
  */
 import type { Request, Response, Router } from 'express';
 import type { z as Zod } from 'zod';
-import type { ForgeProposalDeps, ForgeProposalRefusal } from '../../../orchestrator/src/forge-proposals.js';
+import type { ForgeProposalDeps, ForgeProposalRefusal } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const { z } = timon.kit;

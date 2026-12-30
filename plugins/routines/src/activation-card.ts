@@ -18,9 +18,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Request } from 'express';
-import type { ApiErrorBody } from '../../../orchestrator/src/api-error.js';
-import type { RoutineRow } from '../../../orchestrator/src/db.js';
-import type { LayoutProposalStatus } from '../../../orchestrator/src/system-api/proposals.js';
+import type { ApiErrorBody, LayoutProposalStatus, RoutineRow } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const ROUTINE_ACTIVATION_KIND = 'routine-activation';

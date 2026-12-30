@@ -17,7 +17,7 @@
  * does one after the deadline closed it or after its task left PENDING.
  */
 import type { Request, Response, Router } from 'express';
-import type { ChainHumanStepRow, TaskRow } from '../../../orchestrator/src/db.js';
+import type { ChainHumanStepRow, TaskRow } from '../../../packages/sdk/system/index.js';
 import { person, type Person } from './approval-routes.js';
 import { timon } from './timon.js';
 
