@@ -7,11 +7,12 @@
     "turn": "Sie sind dran",
     "active": "In Arbeit",
     "queued": "Als Nächstes",
-    "unlinked": "Außerhalb der Vorhaben",
+    "blocked": "Blockiert außerhalb der Vorhaben",
+    "working": "In Arbeit außerhalb der Vorhaben",
     "finished": "Diese Woche abgeschlossen"
   },
   "empty": {
-    "turn": "Keine Entscheidung zu treffen.",
+    "turn": "Keine Entscheidung zu treffen",
     "active": "Kein aktives Vorhaben. Ein Agent kann auf Anfrage eines eröffnen."
   },
   "filter": {
@@ -35,6 +36,10 @@
     "milestones": "{validated}/{total, plural, one {# Meilenstein} other {# Meilensteine}}",
     "none": "Keine Meilensteine"
   },
+  "missions": {
+    "active": "{count, plural, one {# aktive Mission} other {# aktive Missionen}}",
+    "waiting": "Wartet"
+  },
   "milestone": {
     "validated": "bestätigt",
     "ready": "Arbeit erledigt, zu bestätigen"
@@ -47,7 +52,7 @@
   },
   "link": {
     "task": "Aufgabe",
-    "mission": "Unterhaltung",
+    "mission": "Mission",
     "series": "Serie",
     "todo": "TO DO",
     "pull_request": "Pull Request"
@@ -62,6 +67,10 @@
     "milestones": "Meilensteine",
     "work": "Verknüpfte Arbeit",
     "conversation": "Unterhaltung öffnen"
+  },
+  "finished": {
+    "more": "{count} weitere anzeigen",
+    "less": "Weniger anzeigen"
   },
   "loading": "Wird geladen…",
   "retry": "Erneut versuchen",

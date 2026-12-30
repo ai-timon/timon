@@ -7,11 +7,12 @@
     "turn": "Tocca a te",
     "active": "In corso",
     "queued": "Prossimi",
-    "unlinked": "Fuori dai filoni di lavoro",
+    "blocked": "Bloccati fuori dai filoni di lavoro",
+    "working": "In corso fuori dai filoni di lavoro",
     "finished": "Conclusi questa settimana"
   },
   "empty": {
-    "turn": "Nessuna decisione da prendere.",
+    "turn": "Nessuna decisione da prendere",
     "active": "Nessun filone di lavoro attivo. Un agente può aprirne uno se glielo chiedi."
   },
   "filter": {
@@ -35,6 +36,10 @@
     "milestones": "{validated}/{total, plural, one {# traguardo} other {# traguardi}}",
     "none": "Nessun traguardo"
   },
+  "missions": {
+    "active": "{count, plural, one {# missione attiva} other {# missioni attive}}",
+    "waiting": "In attesa"
+  },
   "milestone": {
     "validated": "convalidato",
     "ready": "lavoro fatto, da convalidare"
@@ -47,7 +52,7 @@
   },
   "link": {
     "task": "Attività",
-    "mission": "Conversazione",
+    "mission": "Missione",
     "series": "Serie",
     "todo": "TO DO",
     "pull_request": "Richiesta di modifica"
@@ -62,6 +67,10 @@
     "milestones": "Traguardi",
     "work": "Lavoro collegato",
     "conversation": "Apri la conversazione"
+  },
+  "finished": {
+    "more": "{count, plural, one {Mostra un altro} other {Mostra altri #}}",
+    "less": "Mostra meno"
   },
   "loading": "Caricamento…",
   "retry": "Riprova",
