@@ -155,6 +155,26 @@ const other = repoWithCommit(shared, 'other');
 agentOn('silent-agent', other);
 agentOn('project-agent', project);
 
+test('worktree: null anywhere in the main checkout, the worktree name anywhere in a linked one', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'timon-git-info-worktree-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const main = repoWithCommit(root, 'main-checkout');
+  // Mixed case: the name is shown, so it must not come from a lowercased path.
+  const linked = join(root, 'Linked-Tree');
+  git(main, 'worktree', 'add', '-q', '-b', 'side', linked);
+  const worktreeAt = async (cwd: string) => {
+    mkdirSync(cwd, { recursive: true });
+    agentOn('worktree-agent', cwd);
+    return (await gitInfo('worktree-agent')).worktree;
+  };
+
+  assert.equal(await worktreeAt(main), null);
+  // From a subfolder git prints an absolute git dir but a relative common dir.
+  assert.equal(await worktreeAt(join(main, 'sub', 'deep')), null);
+  assert.equal(await worktreeAt(linked), 'Linked-Tree');
+  assert.equal(await worktreeAt(join(linked, 'sub', 'deep')), 'Linked-Tree');
+});
+
 test('a git that does not answer says nothing about the repository', async (t) => {
   const reads: [string, (args: string[]) => boolean][] = [
     ['in a work tree', (a) => a.includes('--is-inside-work-tree')],
