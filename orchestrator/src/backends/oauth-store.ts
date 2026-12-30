@@ -13,6 +13,7 @@
  * lock. Refreshes are serialized per provider because rotating refresh tokens
  * must never be exchanged concurrently.
  */
+import { randomBytes } from 'node:crypto';
 import { chmodSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -63,7 +64,9 @@ function lockHeld(lockPath: string, now: number): boolean {
 export function writeStoreAtomically(path: string, data: unknown, lockPath?: string): boolean {
   const now = Date.now();
   if (lockPath && lockHeld(lockPath, now)) return false;
-  const tmp = join(dirname(path), `.${now}-${process.pid}.tmp`);
+  // Time and pid alone repeat within a millisecond, and across containers that
+  // share the folder: the random part keeps each write on its own file.
+  const tmp = join(dirname(path), `.${now}-${process.pid}-${randomBytes(6).toString('hex')}.tmp`);
   try {
     // Apply 0600 at creation so the store is never briefly world-readable.
     writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
@@ -136,12 +139,17 @@ export async function exchangeRefreshToken(opts: {
   });
   const text = await response.text();
   if (!response.ok) throw new Error(`token endpoint ${response.status}: ${text.slice(0, 200)}`);
-  let payload: Record<string, unknown>;
+  let parsed: unknown;
   try {
-    payload = JSON.parse(text) as Record<string, unknown>;
+    parsed = JSON.parse(text);
   } catch {
     throw new Error('token endpoint returned a non-JSON body');
   }
+  // `null`, an array or a bare value is valid JSON but never a token response.
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('token endpoint returned a non-JSON body');
+  }
+  const payload = parsed as Record<string, unknown>;
   const accessToken = payload.access_token;
   if (typeof accessToken !== 'string' || !accessToken) {
     throw new Error('token endpoint returned no access_token');
