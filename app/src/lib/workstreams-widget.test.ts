@@ -19,7 +19,7 @@ const running = (id: string, extra: Partial<RunningWork> = {}): RunningWork => (
 function workstream(id: string, extra: Partial<WorkstreamSummary> = {}, runningWork: RunningWork[] = []): WorkstreamSummary {
   return {
     id, ownerUserId: 'ada', project: 'web', title: `Goal ${id}`, doneWhen: 'Online', state: 'active', rank: 0, nextAction: null, waitingOn: null,
-    pilotAgent: null, lastMissionId: null, deliveryProposedAt: null, deliveryNote: null, createdAt: 0, updatedAt: 0, closedAt: null,
+    pilotAgent: null, lastMissionId: null, deliveryProposedAt: null, deliveryNote: null, createdAt: 0, updatedAt: 0, closedAt: null, closedBy: null,
     progress: { percent: 14, validated: 1, total: 5, readyMilestoneIds: [] },
     activity: {
       state: runningWork.length ? 'working' : 'idle', running: { tasks: runningWork.length, missions: 0 }, runningWork,
@@ -29,7 +29,7 @@ function workstream(id: string, extra: Partial<WorkstreamSummary> = {}, runningW
   };
 }
 const overview = (workstreams: WorkstreamSummary[], unlinked: WorkstreamOverview['unlinked'] = []): WorkstreamOverview =>
-  ({ workstreams, active: { count: 1, limit: 5 }, unlinked });
+  ({ workstreams, active: { count: 1 }, unlinked });
 
 type Card = {
   host: HTMLElement;
