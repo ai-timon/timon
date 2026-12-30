@@ -1255,6 +1255,38 @@ test('a hidden header still takes the focus key and a drop on its title; the pag
   assert.equal(document.activeElement?.closest('[data-island]')?.getAttribute('data-island'), page, 'and leaves from it');
 });
 
+/** Whether the pointer can land on `el`: the nearest `pointer-events` said above it, which is inherited (jsdom reads no Tailwind). */
+function takesPointer(el: Element): boolean {
+  for (let at: Element | null = el; at; at = at.parentElement) {
+    if (at.classList.contains('pointer-events-none')) return false;
+    if (at.classList.contains('pointer-events-auto')) return true;
+  }
+  return true;
+}
+
+test('from the top edge the pointer reaches a button of the revealed header, which stays out, menu open included', async (t) => {
+  const w = await twoTiles(t);
+  await w.set(w.tree.setLeafHeaderHidden(w.now(), w.a, true).tree);
+  const header = document.querySelector<HTMLElement>(`[data-island-header="${w.a}"]`)!;
+  const bar = header.querySelector<HTMLElement>('[data-island-header-bar]')!;
+  const button = header.querySelector<HTMLElement>('[data-island-minimize]')!;
+  const seen = () => !bar.classList.contains('opacity-0');
+  const over = (el: Element) => w.act(() => { el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
+  assert.ok(!takesPointer(button), 'unseen, it takes no press');
+  await over(header.querySelector('[data-island-header-edge]')!);
+  assert.ok(seen());
+  assert.ok(takesPointer(button), 'the pointer lands on the button, not on the content under it');
+  await over(button);
+  assert.ok(seen() && takesPointer(button));
+
+  await w.act(() => { button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 9, clientY: 9 })); });
+  assert.ok(document.querySelector('[role="menu"]'));
+  await over(document.querySelector('[data-board="b"]')!);
+  assert.ok(seen(), 'the pointer left for the menu');
+  await w.act(() => { document.querySelector('[role="menu"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  assert.ok(!seen(), 'the menu closed, nothing holds it');
+});
+
 test('a hidden header out over its island tells the content under it, and it alone', async (t) => {
   // The native browser view is painted above the DOM: it leaves on this signal.
   const w = await twoTiles(t);

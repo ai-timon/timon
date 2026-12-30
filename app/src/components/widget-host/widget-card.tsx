@@ -107,14 +107,20 @@ const HEADERLESS_STRIP = 28;
 export const DRAG_HINT_DELAY = 2000;
 
 /** The widget's own title bar: the header of the section it paints, if any. A package paints it in a scope of its own (`scopedToPackage`). */
+const HEADERS = ':scope > .widget-content > section > header, :scope > .widget-content > [data-timon-plugin] > section > header';
 function headerOf(frame: HTMLElement): HTMLElement | null {
-  return frame.querySelector<HTMLElement>(':scope > .widget-content > section > header, :scope > .widget-content > [data-timon-plugin] > section > header');
+  return frame.querySelector<HTMLElement>(HEADERS);
 }
 
-/** Whether `clientY` is still on the shown header of a card that hides it: its title bar or tab strip, and the pill under it once hinted. */
-function isOnShownHeader(frame: HTMLElement, clientY: number, hinted: boolean): boolean {
-  const parts = [headerOf(frame), frame.querySelector(':scope > .widget-tabbar'), hinted ? frame.querySelector(':scope > [data-widget-hint]') : null];
-  return parts.some((part) => part !== null && clientY <= part.getBoundingClientRect().bottom);
+/**
+ * Whether the pointer is still on the shown header of a card: on anything in
+ * its title bar or tab strip (and the pill over it once hinted), or as high.
+ * Every title bar counts: in a stack, a tab kept mounted behind has its own
+ * first in the page, of no height.
+ */
+function isOnShownHeader(frame: HTMLElement, target: Element, clientY: number, hinted: boolean): boolean {
+  const parts = [...frame.querySelectorAll(`${HEADERS}, :scope > .widget-tabbar${hinted ? ', :scope > [data-widget-hint]' : ''}`)];
+  return parts.some((part) => part.contains(target) || clientY <= part.getBoundingClientRect().bottom);
 }
 
 /**
@@ -231,7 +237,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
     // A finger never leaves: the next touch away from the header does it.
     const onDown = (e: PointerEvent) => {
       if (e.pointerType !== 'touch' || !frame.current || !(e.target instanceof Element)) return;
-      if (!frame.current.contains(e.target) || !isOnShownHeader(frame.current, e.clientY, true)) setHeaderPointed(false);
+      if (!frame.current.contains(e.target) || !isOnShownHeader(frame.current, e.target, e.clientY, true)) setHeaderPointed(false);
     };
     document.addEventListener('pointerdown', onDown, true);
     return () => document.removeEventListener('pointerdown', onDown, true);
@@ -304,8 +310,8 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
       (listeners?.onPointerDown as React.PointerEventHandler<HTMLDivElement> | undefined)?.(e);
     }}
     onPointerMove={(e) => {
-      if (headerPointed && e.pointerType !== 'touch' && e.target instanceof Node && frame.current?.contains(e.target) && !isOnShownHeader(frame.current, e.clientY, hintShown)) setHeaderPointed(false);
-      if (hintShown && !bare && e.pointerType === 'mouse' && e.target instanceof Node && frame.current?.contains(e.target) && !isOnShownHeader(frame.current, e.clientY, true)) setHintShown(false);
+      if (headerPointed && e.pointerType !== 'touch' && e.target instanceof Element && frame.current?.contains(e.target) && !isOnShownHeader(frame.current, e.target, e.clientY, hintShown)) setHeaderPointed(false);
+      if (hintShown && !bare && e.pointerType === 'mouse' && e.target instanceof Element && frame.current?.contains(e.target) && !isOnShownHeader(frame.current, e.target, e.clientY, true)) setHintShown(false);
       if (e.pointerType !== 'mouse' || host.dragging || hintShown) return;
       if (!onTitle(e, true)) { disarm(); return; }
       if (hintTimer.current === null) hintTimer.current = setTimeout(() => { hintTimer.current = null; setHintShown(true); }, DRAG_HINT_DELAY);

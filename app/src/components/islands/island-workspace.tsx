@@ -1832,7 +1832,8 @@ function HiddenIslandHeader({ islandId, rect, reveal, wanted, onFocusIsland, chi
       style={{ ...rectStyle(rect), ...CONFINED_VARS, height: HEADER_PX }}
       onPointerDownCapture={onFocusIsland}
       onFocus={(e) => { if (e.target.matches(':focus-visible')) reveal?.keep(islandId); }}
-      onBlur={() => { reveal?.keep(null); }}
+      // Gone into the header's own menu, the focus has not left it.
+      onBlur={(e) => { if (!e.currentTarget.querySelector('[data-island-menu-open]')) reveal?.keep(null); }}
     >
       <div aria-hidden data-island-header-edge="" className="pointer-events-auto absolute inset-x-0 top-0" style={{ height: HEADER_EDGE_PX }} />
       <div
@@ -1840,9 +1841,10 @@ function HiddenIslandHeader({ islandId, rect, reveal, wanted, onFocusIsland, chi
         className={cn(
           'relative rounded-t-[var(--timon-island-radius)] bg-popover shadow-elev-2',
           revealClasses(true, shown),
+          // The frame around it lets the pointer through, and that is inherited:
+          // without this the pointer falls on the content, which hides the bar.
+          shown && 'pointer-events-auto',
           'has-[[aria-haspopup][aria-expanded=true]]:pointer-events-auto has-[[aria-haspopup][aria-expanded=true]]:opacity-100',
-          // Opened by a right click, the menu hangs from the pointer, outside this bar.
-          'has-[[data-island-menu-open]]:pointer-events-auto has-[[data-island-menu-open]]:opacity-100',
         )}
       >
         {children}
@@ -1924,6 +1926,12 @@ function IslandHeader({
   const [menuFrom, setMenuFrom] = useState<'chevron' | 'pointer' | null>(null);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const menuOpen = menuFrom !== null;
+  // The pointer is then on the menu, off the header: a hidden one stays out all the same.
+  useEffect(() => {
+    if (!reveal || !headerHidden || !menuOpen) return undefined;
+    reveal.keep(leaf.id);
+    return () => { reveal.keep(null); };
+  }, [reveal, headerHidden, menuOpen, leaf.id]);
   const revealed = useIslandRevealed(reveal, leaf.id);
   const [menuTabId, setMenuTabId] = useState<TabId | null>(null);
   const menuTab = leaf.tabs.find((tab) => tab.id === menuTabId) ?? active;
@@ -2008,7 +2016,7 @@ function IslandHeader({
   return (
     <div
       {...revealZone(leaf.id)}
-      data-island-menu-open={menuFrom === 'pointer' ? '' : undefined}
+      data-island-menu-open={menuOpen ? '' : undefined}
       onContextMenu={onHeaderContextMenu}
       className="group/head flex shrink-0 items-center gap-1 px-1.5"
       style={{ height: HEADER_PX }}

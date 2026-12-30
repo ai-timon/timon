@@ -331,6 +331,33 @@ test('a card hides its header from its menu; its top edge brings it back, and th
   }
 });
 
+test('from the top edge the pointer reaches the revealed header and its buttons, in a card and in a stack', async () => {
+  const card = { id: 'plugin:fixture:card', rail: 'droite', rang: 0, hauteur: 200, headerHidden: true };
+  const stacked = { group: 'stack:t:1' };
+  for (const stored of [[card], [{ ...card, ...stacked, activeTab: true }, { id: 'plugin:fixture:bell', rail: 'droite', rang: 1, hauteur: 200, headerHidden: true, ...stacked }]]) {
+    const { React, dom, cleanup } = await mountZones(stored);
+    try {
+      const frame = document.querySelector<HTMLElement>('[data-widget-id="plugin:fixture:card"]')!;
+      const move = (target: Element, type: string, clientY: number) => React.act(async () => {
+        const event = new dom.window.MouseEvent(type, { bubbles: true, clientY, relatedTarget: document.body });
+        Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+        target.dispatchEvent(event);
+      });
+      const button = document.createElement('button');
+      frame.querySelector('.widget-content > section > header')!.append(button);
+      await move(frame.querySelector('[data-widget-header-edge]')!, 'pointerover', 2);
+      assert.equal(frame.dataset.headerShown, 'true');
+      await move(button, 'pointermove', 30);
+      assert.equal(frame.dataset.headerShown, 'true', 'on a button of the header, well under the edge');
+      await move(frame.querySelector('[data-body]')!, 'pointermove', 120);
+      assert.equal(frame.dataset.headerShown, undefined);
+      button.remove();
+    } finally {
+      await cleanup();
+    }
+  }
+});
+
 test('a stack hides its tab strip only while every tab asks for it', async () => {
   const { hideWidgetHeader, mergeLayout } = await import('../components/widget-host/widget-layout');
   const at = (id: string, rang: number, group?: string) => ({ id, rail: 'droite', rang, hauteur: 200, ...(group ? { group } : {}) });
