@@ -39,7 +39,7 @@ import {
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { createGunzip, createInflateRaw } from 'node:zlib';
 import { windowsSegmentProblem } from '../../host/portable-names.js';
-import type { Readable } from 'node:stream';
+import type { Readable, Transform } from 'node:stream';
 
 export class ArchiveError extends Error {
   constructor(
@@ -103,6 +103,16 @@ class Budget {
     this.expanded += n;
     if (this.expanded > this.limits.maxExpandedBytes) throw new ArchiveError('too-large', 'archive expands beyond the allowed size');
   }
+}
+
+/**
+ * `pipe` alone forwards no error: a failed read (file gone, disk error) would be
+ * an `error` event nobody listens to, which ends the daemon. Handing it to the
+ * decompressor makes it reach the loop that reads the output.
+ */
+function decompress(raw: Readable, through: Transform): Readable {
+  raw.on('error', (err) => through.destroy(err));
+  return raw.pipe(through);
 }
 
 /* ── tar.gz ─────────────────────────────────────────────────────────────── */
@@ -399,7 +409,8 @@ export async function extractTarGz(
   mkdirSync(root, { recursive: true });
   const budget = new Budget(limits);
   const spellings = new Spellings(root);
-  const source: Readable = createReadStream(file).pipe(createGunzip());
+  const packed = createReadStream(file);
+  const source = decompress(packed, createGunzip());
   const chunks = source[Symbol.asyncIterator]() as AsyncIterator<Buffer>;
   let pending: Buffer = Buffer.alloc(0);
 
@@ -490,6 +501,7 @@ export async function extractTarGz(
       await consume(padding, null);
     }
   } finally {
+    packed.destroy();
     source.destroy();
   }
   // Last, so that no file or folder of the archive is ever written through a link.
@@ -499,6 +511,10 @@ export async function extractTarGz(
 }
 
 /* ── zip ────────────────────────────────────────────────────────────────── */
+
+const HOST_UNIX = 3;
+const HOST_MACOS = 19;
+const EOCD_MIN = 22;
 
 type ZipEntry = { name: string; method: number; compressed: number; size: number; offset: number; unixMode: number; dir: boolean };
 
@@ -513,13 +529,15 @@ function readAt(fd: number, position: number, length: number): Buffer {
   return out;
 }
 
-function zipEntries(fd: number, limits: ExtractLimits): ZipEntry[] {
+function zipEntries(fd: number, limits: ExtractLimits): { entries: ZipEntry[]; cdOffset: number } {
   const total = fstatSync(fd).size;
   const tailLength = Math.min(total, 65_557);
   const tail = readAt(fd, total - tailLength, tailLength);
   let eocd = -1;
-  for (let i = tail.length - 22; i >= 0; i -= 1) {
-    if (tail.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  for (let i = tail.length - EOCD_MIN; i >= 0; i -= 1) {
+    if (tail.readUInt32LE(i) !== 0x06054b50) continue;
+    // A signature inside the comment is not the record: its comment length must end the file.
+    if (i + EOCD_MIN + tail.readUInt16LE(i + 20) === tail.length) { eocd = i; break; }
   }
   if (eocd < 0) throw new ArchiveError('corrupt', 'not a zip archive');
   const count = tail.readUInt16LE(eocd + 10);
@@ -529,6 +547,8 @@ function zipEntries(fd: number, limits: ExtractLimits): ZipEntry[] {
     throw new ArchiveError('unsupported', 'zip64 archives are not supported');
   }
   if (count > limits.maxEntries) throw new ArchiveError('too-many-entries', 'archive has too many entries');
+  // The directory sits before its end record, so this also keeps it inside the file.
+  if (cdOffset + cdSize > total - tailLength + eocd) throw new ArchiveError('corrupt', 'zip directory is out of bounds');
   const directory = readAt(fd, cdOffset, cdSize);
   const entries: ZipEntry[] = [];
   let at = 0;
@@ -546,15 +566,20 @@ function zipEntries(fd: number, limits: ExtractLimits): ZipEntry[] {
     const offset = directory.readUInt32LE(at + 42);
     const name = directory.subarray(at + 46, at + 46 + nameLength).toString('utf8');
     at += 46 + nameLength + extraLength + commentLength;
-    if (flags & 1) throw new ArchiveError('unsupported', 'encrypted zip entries are not supported');
+    // Bit 0: traditional encryption; bit 6: strong encryption.
+    if ((flags & 0x41) !== 0) throw new ArchiveError('unsupported', 'encrypted zip entries are not supported');
     if (compressed === 0xffffffff || size === 0xffffffff || offset === 0xffffffff) {
       throw new ArchiveError('unsupported', 'zip64 archives are not supported');
     }
-    const unixMode = madeByHost === 3 ? external >>> 16 : 0;
-    if ((unixMode & 0o170000) === 0o120000) throw new ArchiveError('link', 'archive contains a symbolic link — not allowed');
+    const unixMode = madeByHost === HOST_UNIX || madeByHost === HOST_MACOS ? external >>> 16 : 0;
+    const fileType = unixMode & 0o170000;
+    if (fileType === 0o120000) throw new ArchiveError('link', 'archive contains a symbolic link — not allowed');
+    if (fileType !== 0 && fileType !== 0o100000 && fileType !== 0o040000) {
+      throw new ArchiveError('link', 'archive contains a special entry (device, fifo…) — not allowed');
+    }
     entries.push({ name, method, compressed, size, offset, unixMode, dir: name.endsWith('/') || name.endsWith('\\') });
   }
-  return entries;
+  return { entries, cdOffset };
 }
 
 export async function extractZip(file: string, dest: string, limits: ExtractLimits = DEFAULT_EXTRACT_LIMITS): Promise<void> {
@@ -566,7 +591,8 @@ export async function extractZip(file: string, dest: string, limits: ExtractLimi
     // The central directory names every entry up front, so the whole archive is checked before anything is written:
     // a refused zip leaves its folder untouched, and no folder is made under a spelling a later entry contradicts.
     const spellings = new Spellings(root);
-    const planned = zipEntries(fd, limits).map((entry) => {
+    const { entries, cdOffset } = zipEntries(fd, limits);
+    const planned = entries.map((entry) => {
       budget.entry();
       const target = targetOf(root, entry.name);
       if (target) spellings.claim(target);
@@ -582,6 +608,7 @@ export async function extractZip(file: string, dest: string, limits: ExtractLimi
       const local = readAt(fd, entry.offset, 30);
       if (local.readUInt32LE(0) !== 0x04034b50) throw new ArchiveError('corrupt', 'bad zip entry header');
       const start = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
+      if (start + entry.compressed > cdOffset) throw new ArchiveError('corrupt', 'zip entry is out of bounds');
       mkdirSync(dirname(target), { recursive: true });
       const out = openSync(target, 'wx', 0o600);
       try {
@@ -595,7 +622,7 @@ export async function extractZip(file: string, dest: string, limits: ExtractLimi
         };
         if (entry.compressed > 0) {
           const raw = createReadStream(file, { start, end: start + entry.compressed - 1 });
-          const stream: Readable = entry.method === 8 ? raw.pipe(createInflateRaw()) : raw;
+          const stream: Readable = entry.method === 8 ? decompress(raw, createInflateRaw()) : raw;
           try {
             for await (const chunk of stream) sink(chunk as Buffer);
           } catch (err) {
