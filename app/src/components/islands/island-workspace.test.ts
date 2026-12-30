@@ -1204,6 +1204,24 @@ test('the move handle shows with the pointer on the header only, on a popup too'
   assert.ok(hidden());
 });
 
+test('the move handle sits between the title and the buttons, docked or popup, and keeps its room and its press unseen', async (t) => {
+  const w = await mount(t);
+  const base = w.tree.defaultIslandTree();
+  const split = w.tree.insertAt(base, base.root.id, 'right', { type: FAKE, params: { id: 'a' } }).tree;
+  const opened = w.tree.openFloat(split, { type: FAKE, params: { id: 'p' } }, { x: 0.25, y: 0.25, width: 0.5, height: 0.5 }).tree;
+  await w.render(opened, true);
+  const docked = w.tree.allLeaves(split).find((leaf) => leaf.tabs.some((tab) => tab.content.params.id === 'a'))!.id;
+  for (const id of [docked, opened.floats![0]!.leaf.id]) {
+    const header = document.querySelector<HTMLElement>(`[data-island="${id}"] [data-island-reveal]`)!;
+    const [first, second, third] = Array.from(header.children);
+    assert.ok(first!.hasAttribute('data-island-tab-handle'), 'nothing before the picto and the title');
+    assert.ok(second!.hasAttribute('data-island-move-handle'));
+    assert.ok(third!.hasAttribute('data-island-controls'));
+    assert.ok(second!.classList.contains('opacity-0'), 'unseen, still in the row: no button moves when it shows');
+    assert.ok(!second!.classList.contains('pointer-events-none'), 'a finger has no hover: it presses it unseen');
+  }
+});
+
 test('a docked island hides its whole header from its menu; its top edge brings it back, and the same menu undoes it', async (t) => {
   const w = await twoTiles(t);
   const menu = (scope: string) => w.act(() => { document.querySelector(`${scope} [data-island-tab-handle]`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });

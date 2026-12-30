@@ -2024,22 +2024,6 @@ function IslandHeader({
       className="group/head flex shrink-0 items-center gap-1 px-1.5"
       style={{ height: HEADER_PX }}
     >
-      {onMoveWindow && (
-        // The island's handle: the whole island, all its tabs, moved like a window (§12).
-        <span
-          data-island-move-handle=""
-          onPointerDown={(e) => onMoveWindow(e, leaf.id)}
-          title={dragHint}
-          aria-hidden
-          // Seen with the pointer on the header only. Its room stays, and so does its press: a finger has no hover.
-          className={cn(
-            'shrink-0 cursor-grab touch-none select-none rounded p-0.5 text-muted-foreground/70 transition-opacity duration-150 hover:bg-muted hover:text-foreground active:cursor-grabbing',
-            !revealed && 'opacity-0',
-          )}
-        >
-          <GripVertical className="size-3.5" />
-        </span>
-      )}
       {single ? (
         <div
           className={cn('flex min-w-0 flex-1 items-center gap-1.5 pl-0 outline-none', onMoveWindow && 'cursor-grab touch-none select-none active:cursor-grabbing')}
@@ -2112,6 +2096,23 @@ function IslandHeader({
         </div>
         {newTabButton}
         </div>
+      )}
+      {onMoveWindow && (
+        // The island's handle: the whole island, all its tabs, moved like a window (§12).
+        // After the title, or the room it keeps while unseen would push the picto off the edge.
+        <span
+          data-island-move-handle=""
+          onPointerDown={(e) => onMoveWindow(e, leaf.id)}
+          title={dragHint}
+          aria-hidden
+          // Seen with the pointer on the header only. Its room stays, and so does its press: a finger has no hover.
+          className={cn(
+            'shrink-0 cursor-grab touch-none select-none rounded p-0.5 text-muted-foreground/70 transition-opacity duration-150 hover:bg-muted hover:text-foreground active:cursor-grabbing',
+            !revealed && 'opacity-0',
+          )}
+        >
+          <GripVertical className="size-3.5" />
+        </span>
       )}
       <div data-island-controls="" className={cn('flex shrink-0 items-center gap-1 empty:hidden', revealClasses(reveal !== null && !floating, revealed || menuOpen))}>
       {detach && (
