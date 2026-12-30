@@ -194,6 +194,10 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   'mcp__timon__widgets_get',
   'mcp__timon__widgets_propose',
   'mcp__timon__widgets_preset_save',
+  // A blank widget is one the person added for an agent to fill. The daemon refuses another account's and one
+  // another agent holds, and serves the page sandboxed, without network, like `ui_render`.
+  'mcp__timon__widgets_blank_get',
+  'mcp__timon__widgets_blank_write',
   // Same for computer use: the proposal is a card, and only a person's click widens an agent's access.
   'mcp__timon__computer_use_propose',
   // Same for a Kanban pipeline or step: the proposal is a card, only a person's click stores it.
