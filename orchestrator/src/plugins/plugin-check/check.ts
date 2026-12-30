@@ -514,7 +514,8 @@ export function createNpmPackLister(exec: PackExec): PackLister {
   return async (dir) => {
     const json = readJsonObject(join(dir, 'package.json'));
     if (!json) return { error: 'no readable package.json' };
-    const bundles = Boolean(json.bundleDependencies ?? json.bundledDependencies);
+    const rawBundles = json.bundleDependencies ?? json.bundledDependencies;
+    const bundles = rawBundles === true || (Array.isArray(rawBundles) && rawBundles.length > 0);
     const stage = mkdtempSync(join(tmpdir(), 'timon-plugin-check-'));
     try {
       cpSync(dir, stage, {
