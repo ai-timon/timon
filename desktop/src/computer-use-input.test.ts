@@ -24,6 +24,31 @@ test('key names: modifiers, aliases and refusals', () => {
   for (const bad of ['ctrl', 'a+b', 'ctrl+nope', 'ctrl+', '']) assert.throws(() => parseKeys(bad), ComputerCommandError, bad);
 });
 
+test('the backslash key is accepted, alone and in a chord, on the three systems', () => {
+  assert.deepEqual(parseKeys('\\'), { modifiers: [], key: '\\' });
+  assert.deepEqual(parseKeys('cmd+\\'), { modifiers: ['meta'], key: '\\' });
+  assert.deepEqual(parseKeys('ctrl+\\'), { modifiers: ['ctrl'], key: '\\' });
+
+  const mac = (keys: string) => JSON.parse(buildInputCommand('darwin', { kind: 'key', keys }, retina).args[4]!);
+  assert.deepEqual(mac('\\'), [{ t: 'key', code: 42, flags: 0, down: true }, { t: 'key', code: 42, flags: 0, down: false }]);
+  assert.deepEqual(mac('cmd+\\'), [{ t: 'chord', s: '\\', using: ['command down'] }]);
+  assert.deepEqual(mac('ctrl+\\'), [{ t: 'chord', s: '\\', using: ['control down'] }]);
+
+  const windows = (keys: string) => {
+    const command = buildInputCommand('win32', { kind: 'key', keys }, retina);
+    assert.equal(command.worker!.input, command.env!.TIMON_CU_STEPS);
+    return JSON.parse(command.worker!.input).map((s: { vk: number; up: boolean }) => [s.vk, s.up]);
+  };
+  assert.deepEqual(windows('\\'), [[0xdc, false], [0xdc, true]]);
+  assert.deepEqual(windows('cmd+\\'), [[0x5b, false], [0xdc, false], [0xdc, true], [0x5b, true]]);
+  assert.deepEqual(windows('ctrl+\\'), [[0x11, false], [0xdc, false], [0xdc, true], [0x11, true]]);
+
+  const linux = (keys: string) => buildInputCommand('linux', { kind: 'key', keys }, retina).args;
+  assert.deepEqual(linux('\\'), ['key', '--clearmodifiers', '--', 'backslash']);
+  assert.deepEqual(linux('cmd+\\'), ['key', '--clearmodifiers', '--', 'super+backslash']);
+  assert.deepEqual(linux('ctrl+\\'), ['key', '--clearmodifiers', '--', 'ctrl+backslash']);
+});
+
 test('macOS: fixed script, steps as one JSON argument, text never in the script', () => {
   const command = buildInputCommand('darwin', { kind: 'type', text: NASTY }, retina);
   assert.equal(command.file, 'osascript');
