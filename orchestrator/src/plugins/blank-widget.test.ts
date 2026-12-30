@@ -17,12 +17,15 @@ import { test } from 'node:test';
 import { Context } from '@deepseek-ai/cordis';
 import express from 'express';
 import { createTestAccount, grantTestPermissions } from '../../tests/helpers/accounts.js';
+import type { BusEvent } from '../bus.js';
 
 const { createHttpPlugin } = await import('../kernel/http-service.js');
 const { daemonHost } = await import('./context.js');
 const { PluginLoader } = await import('./loader.js');
 const { resolveBuiltins } = await import('./builtin.js');
 const { bus } = await import('../bus.js');
+const { startBuiltinSources } = await import('../data-sources/builtin.js');
+const { registerPluginSource } = await import('../data-sources/registry.js');
 const { db, dbApi } = await import('../db.js');
 const { agentDir, PLUGINS_DIR } = await import('../paths.js');
 const { setRedactionSource } = await import('../secrets/redact.js');
@@ -100,7 +103,7 @@ function send(method: string, path: string, auth: Fake | null, body?: unknown): 
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }
-type View = { id: string; title: string; status: string; author: string | null; revision: number; updatedAt: number | null; writable?: boolean; html?: string };
+type View = { id: string; title: string; status: string; author: string | null; revision: number; updatedAt: number | null; sources: string[]; writable?: boolean; html?: string };
 async function widget(res: Response | Promise<Response>, status = 200): Promise<View> {
   const answer = await res;
   assert.equal(answer.status, status, await answer.clone().text());
@@ -262,7 +265,7 @@ test('the content survives a restart, and its owner alone is told of a change', 
   assert.match(await (await send('GET', `/${id}/document`, session(ada))).text(), /<p>Sales<\/p>/);
 });
 
-test('the two tools: list, fill, read back, and a plain word when the package is off', async () => {
+test('the two tools: list, fill, bind, send figures, read back, and a plain word when the package is off', async (t) => {
   const { handlers } = await import('../../bin/mcp-tools-blank-widgets.mjs') as unknown as {
     handlers: Record<string, (args: Record<string, unknown>, context: { call: Call; env: { missionId?: string }; hostFiles: boolean }) => Promise<unknown>>;
   };
@@ -271,7 +274,7 @@ test('the two tools: list, fill, read back, and a plain word when the package is
   const missionId = mission('writer', ada);
   // The error text of `httpCaller` (bin/timon-mcp-catalog.mjs), which the tools read.
   const call: Call = async (method, path, body) => {
-    const res = await send(method, path.replace('/api/plugins/blank-widget/widgets', ''), agentOf(missionId), body);
+    const res = await send(method, path.replace('/api/plugins/blank-widget', '/..'), agentOf(missionId), body);
     const data = await res.json() as { error?: string };
     if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${data.error}`);
     return data;
@@ -281,12 +284,151 @@ test('the two tools: list, fill, read back, and a plain word when the package is
   assert.deepEqual(widgets.filter((w) => w.id === id).map(({ status, writable }) => [status, writable]), [['blank', true]]);
   assert.equal((await handlers.widgets_blank_write!({ id, html: PAGE }, context) as View).author, 'writer');
   assert.equal((await handlers.widgets_blank_get!({ id }, context) as View).html, PAGE);
+
+  t.after(startBuiltinSources());
+  const { sources } = await handlers.widgets_blank_get!({ sources: true }, context) as { sources: { id: string }[] };
+  assert.ok(sources.some((source) => source.id === 'tokens'));
+  const bound = await handlers.widgets_blank_write!({ id, html: PAGE, sources: ['tokens'], values: { goal: 1 } }, context) as View;
+  assert.deepEqual([bound.revision, bound.sources], [2, ['tokens']]);
+  assert.equal((await handlers.widgets_blank_write!({ id, values: { goal: 2 } }, context) as View).revision, 2, 'values alone leave the page');
+  assert.deepEqual((await dataOf(id)).data.values, { goal: 2 });
+  await assert.rejects(handlers.widgets_blank_write!({ id }, context), /invalid_request/);
+
   await assert.rejects(handlers.widgets_blank_get!({ id: randomUUID() }, context), /not_found/);
   await assert.rejects(handlers.widgets_blank_write!({ id, path: '/x.html' }, { ...context, hostFiles: false }), /remote MCP endpoint/);
   await assert.rejects(handlers.widgets_blank_get!({}, { ...context, env: {} }), /inside a mission/);
   const off: Call = () => Promise.reject(new Error('GET /api/plugins/blank-widget/widgets → 404 unknown plugin [plugin_unknown]'));
   await assert.rejects(handlers.widgets_blank_get!({}, { ...context, call: off }), /off or removed/);
 });
+
+const root = (): string => daemonUnderTest.base.replace(/\/widgets$/, '');
+const at = (method: string, path: string, auth: Fake | null, body?: unknown) => send(method, `/../${path}`, auth, body);
+type Answer = {
+  data: { sources: Record<string, { status: string; title: string | null; at: number | null; value: unknown }>; values: unknown; valuesAt: number | null };
+  refreshSeconds: number | null;
+};
+const dataOf = async (id: string, owner = ada): Promise<Answer> => {
+  const res = await send('GET', `/${id}/data`, session(owner));
+  assert.equal(res.status, 200, await res.clone().text());
+  return await res.json() as Answer;
+};
+/** What a plugin of its own would register, for the accounts that hold `plugin:tube`. */
+const tube = (read: () => unknown) => registerPluginSource('tube', {
+  id: 'channel', title: 'Channel', description: 'views: a count.', sample: { views: 1 }, schema: { parse: (value) => value as never }, read: read as never,
+});
+const heardData = (t: { after(fn: () => void): void }) => {
+  const told: { owner: string; payload: unknown }[] = [];
+  const hear = (event: BusEvent) => { if (event.kind === 'plugin_realtime' && event.topic === 'data') told.push({ owner: event.ownerUserId, payload: event.payload }); };
+  bus.on('event', hear);
+  t.after(() => { bus.off('event', hear); });
+  return told;
+};
+
+test('the live routes refuse the anonymous, the daemon token, and the wrong side', async () => {
+  const { id } = await add();
+  const agent = agentOf(mission('writer', ada));
+  for (const [auth, status] of [[null, 401], [daemon, 403]] as const) {
+    await refused(fetch(`${root()}/sources`, { headers: auth ? { 'x-test-auth': JSON.stringify(auth) } : {} }), status);
+    await refused(send('GET', `/${id}/data`, auth), status);
+    await refused(send('PUT', `/${id}/data`, auth, { values: {} }), status);
+  }
+  await refused(send('GET', `/${id}/data`, agent), 403);
+  await refused(send('PUT', `/${id}/data`, session(ada), { values: {} }), 403);
+  await refused(send('GET', `/${id}/data`, session(ben)), 404);
+  await refused(send('PUT', `/${id}/data`, agentOf(mission('writer', ben), ben), { values: {} }), 404);
+});
+
+test('a page is bound to live sources, and its owner alone receives their values', async (t) => {
+  t.after(startBuiltinSources());
+  const { id } = await add('Live');
+  const agent = agentOf(mission('writer', ada));
+  const catalogue = await (await at('GET', 'sources', agent)).json() as { sources: { id: string; sample: unknown }[] };
+  assert.deepEqual(catalogue.sources.map((source) => source.id), ['missions', 'quotas', 'tasks', 'tokens']);
+  assert.ok(catalogue.sources.every((source) => source.sample));
+  await refused(send('PUT', `/${id}/content`, agent, { html: PAGE, sources: ['tasks', 'https://example.com'] }), 400, 'unknown_source');
+  await refused(send('PUT', `/${id}/content`, agent, { html: PAGE, sources: Array(9).fill('tasks') }), 400, 'invalid_request');
+  const filled = await widget(send('PUT', `/${id}/content`, agent, { html: PAGE, sources: ['tasks', 'tasks'] }));
+  assert.deepEqual(filled.sources, ['tasks']);
+
+  const now = Date.now();
+  db.prepare(`INSERT INTO tasks (id, title, agent_name, status, created_at, updated_at, owner_user_id) VALUES (?, 'Ada\'\'s', 'writer', 'PENDING', ?, ?, ?)`)
+    .run('live-1', now, now, ada);
+  const { data, refreshSeconds } = await dataOf(id);
+  assert.equal(refreshSeconds, 10);
+  assert.equal(data.sources.tasks!.status, 'live');
+  assert.equal((data.sources.tasks!.value as { pending: number }).pending, 1);
+
+  assert.deepEqual((await widget(send('PUT', `/${id}/content`, agent, { html: '<p>2</p>' }))).sources, ['tasks'], 'kept when not named');
+  assert.deepEqual((await widget(send('PUT', `/${id}/content`, agent, { html: '<p>3</p>', sources: [] }))).sources, []);
+  assert.equal((await dataOf(id)).refreshSeconds, null, 'nothing to ask for');
+});
+
+test('an agent sends figures alone: the page is told and not reloaded, and they are checked', async (t) => {
+  const told = heardData(t);
+  const { id } = await add('Figures');
+  const agent = agentOf(mission('writer', ada));
+  await refused(send('PUT', `/${id}/data`, agent, { values: { a: 1 } }), 409, 'not_filled');
+  const { revision } = await widget(send('PUT', `/${id}/content`, agent, { html: PAGE }));
+  const after = await widget(send('PUT', `/${id}/data`, agent, { values: { visitors: 12 } }));
+  assert.equal(after.revision, revision);
+  assert.deepEqual(told, [{ owner: ada, payload: { widget: id } }]);
+  const { data } = await dataOf(id);
+  assert.deepEqual(data.values, { visitors: 12 });
+  assert.ok(data.valuesAt! <= Date.now());
+  assert.deepEqual((await (await send('GET', `/${id}`, agent)).json() as { widget: { values: unknown } }).widget.values, { visitors: 12 });
+
+  await refused(send('PUT', `/${id}/data`, agentOf(mission('other', ada)), { values: {} }), 409, 'held_by_another_agent');
+  const deep = JSON.parse('{"a":'.repeat(20) + '1' + '}'.repeat(20)) as unknown;
+  for (const body of [{}, { values: [1] }, { values: 'x' }, { values: {}, html: PAGE }, { values: { a: 'x'.repeat(70_000) } }, { values: deep }]) {
+    await refused(send('PUT', `/${id}/data`, agent, body), 400, 'invalid_request');
+  }
+  await widget(send('PUT', `/${id}/content`, agent, { html: '<p>Later</p>' }));
+  assert.deepEqual((await dataOf(id)).data.values, { visitors: 12 }, 'a new page of the same agent keeps them');
+  await widget(send('POST', `/${id}/empty`, session(ada), {}));
+  assert.equal((await dataOf(id)).data.values, null);
+});
+
+test('a plugin\'s source: told when it moves, and its last value with its age once the plugin is off', async (t) => {
+  const told = heardData(t);
+  let views: () => unknown = () => ({ views: 5 });
+  const grants = ['plugin:blank-widget', 'plugin:tube'];
+  grantTestPermissions(dbApi, ada, grants);
+  t.after(() => grantTestPermissions(dbApi, ada, grants.slice(0, 1)));
+  let source = tube(() => views());
+  const { id } = await add('Channel');
+  await widget(send('PUT', `/${id}/content`, agentOf(mission('writer', ada)), { html: PAGE, sources: ['tube/channel'] }));
+  const { at: readAt, ...first } = (await dataOf(id)).data.sources['tube/channel']!;
+  assert.deepEqual(first, { status: 'live', title: 'Channel', value: { views: 5 } });
+
+  views = () => { throw new Error('token sk-abc refused'); };
+  source.changed(ada);
+  await until(() => told.length > 0);
+  assert.deepEqual(told[0], { owner: ada, payload: { source: 'tube/channel' } });
+  const failing = await dataOf(id);
+  assert.deepEqual(failing.data.sources['tube/channel'], { ...first, status: 'failing', at: readAt });
+  assert.ok(!JSON.stringify(failing).includes('sk-abc'));
+
+  source.dispose();
+  await daemonUnderTest.stop();
+  daemonUnderTest = await start();
+  assert.deepEqual((await dataOf(id)).data.sources['tube/channel'], { ...first, status: 'off', at: readAt }, 'across a restart');
+  await widget(send('PUT', `/${id}/content`, agentOf(mission('writer', ada)), { html: '<p>Same</p>', sources: ['tube/channel'] }));
+
+  source = tube(() => ({ views: 9 }));
+  t.after(() => source.dispose());
+  assert.deepEqual((await dataOf(id)).data.sources['tube/channel']!.value, { views: 9 }, 'back by itself');
+  grantTestPermissions(dbApi, ada, ['plugin:blank-widget']);
+  assert.deepEqual((await dataOf(id)).data.sources['tube/channel'], { status: 'denied', title: 'Channel', at: null, value: null });
+  source.dispose();
+  assert.equal((await dataOf(id)).data.sources['tube/channel']!.value, null, 'what the account may no longer see is not kept');
+});
+
+async function until(done: () => boolean): Promise<void> {
+  for (let tries = 0; !done(); tries += 1) {
+    assert.ok(tries < 200, 'nothing happened');
+    await new Promise((resolve) => { setTimeout(resolve, 10); });
+  }
+}
 
 test('an account has a bounded number of them', async () => {
   const { MAX_WIDGETS_PER_ACCOUNT } = await import('../../../plugins/blank-widget/src/store.js');

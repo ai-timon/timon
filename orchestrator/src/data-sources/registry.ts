@@ -92,6 +92,20 @@ const announced = new Map<string, { owners: Set<string | null>; timer: ReturnTyp
 
 const bytesOf = (value: PluginJsonValue): number => Buffer.byteLength(JSON.stringify(value), 'utf8');
 
+/** Under the depth `redactDeep` stops at: what lies below it would keep its secrets. */
+const MAX_NESTING = 10;
+const nesting = (value: PluginJsonValue): number =>
+  (value === null || typeof value !== 'object' ? 0 : 1 + Math.max(0, ...Object.values(value).map(nesting)));
+
+/** `value` as a widget may show it: plain JSON within the bounds, the vault's secrets masked. Throws otherwise. */
+export function cleanFigures(value: unknown): PluginJsonValue {
+  const json = integrationJson(value);
+  if (nesting(json) > MAX_NESTING) throw new Error(`the value is nested more than ${MAX_NESTING} levels deep`);
+  const clean = redactDeep(json);
+  if (bytesOf(clean) > MAX_VALUE_BYTES) throw new Error(`the value exceeds ${MAX_VALUE_BYTES} bytes`);
+  return clean;
+}
+
 function mayUse(source: Source, viewer: DbViewer): boolean {
   if (source.plugin === null) return true;
   const user = dbApi.getUserById(viewer.id);
@@ -112,10 +126,9 @@ async function refresh(source: Source, viewer: DbViewer, kept: Kept): Promise<vo
   kept.stale = false;
   try {
     // The page that asked belongs to a person's request: the source is read as nobody's.
-    const value = redactDeep(await outsidePluginRequest(() => callIntegration(
+    const value = cleanFigures(await outsidePluginRequest(() => callIntegration(
       (signal) => source.read(viewer, signal), { timeoutMs: READ_TIMEOUT_MS, signals: [source.signal] },
     )));
-    if (bytesOf(value) > MAX_VALUE_BYTES) throw new Error(`the value exceeds ${MAX_VALUE_BYTES} bytes`);
     Object.assign(kept, { status: 'live', at: Date.now(), value });
   } catch (error) {
     kept.status = error instanceof DataSourceNotReady ? 'waiting' : 'failing';
@@ -213,7 +226,7 @@ function add(source: Source): () => void {
 export function registerBuiltinSource({ read, changeGapMs = CHANGE_GAP_MS, ...info }: BuiltinSource): () => void {
   return add({
     ...info, plugin: null, changeGapMs, signal: new AbortController().signal,
-    read: async (viewer) => integrationJson(await read(viewer)),
+    read: async (viewer) => read(viewer),
   });
 }
 
@@ -241,7 +254,7 @@ export function registerPluginSource(pluginId: string, definition: PluginDataSou
   const title = text(definition.title, 'title', 80, true);
   const description = text(definition.description, 'description', 1000, false);
   let sample: PluginJsonValue;
-  try { sample = parseIntegrationValue(schema, definition.sample); } catch { throw new Error('data source: `sample` does not pass its own `schema`'); }
+  try { sample = cleanFigures(parseIntegrationValue(schema, definition.sample)); } catch { throw new Error('data source: `sample` does not pass its own `schema`'); }
   if (bytesOf(sample) > MAX_SAMPLE_BYTES) throw new Error(`data source: \`sample\` exceeds ${MAX_SAMPLE_BYTES} bytes`);
   if ([...sources.values()].filter((source) => source.plugin === pluginId).length >= MAX_SOURCES_PER_PLUGIN) {
     throw new Error(`data source: at most ${MAX_SOURCES_PER_PLUGIN} per plugin`);

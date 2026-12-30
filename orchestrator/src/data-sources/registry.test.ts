@@ -12,8 +12,9 @@ const { bus } = await import('../bus.js');
 const { db, dbApi } = await import('../db.js');
 const { currentPluginUser, runPluginRequest } = await import('../plugins/als.js');
 const { BUILTIN_SOURCES, startBuiltinSources } = await import('./builtin.js');
+const { setRedactionSource } = await import('../secrets/redact.js');
 const {
-  listDataSources, MAX_SOURCES_PER_PLUGIN, onDataSourceChange, readDataSource, registerPluginSource,
+  cleanFigures, listDataSources, MAX_SOURCES_PER_PLUGIN, onDataSourceChange, readDataSource, registerPluginSource,
 } = await import('./registry.js');
 
 const account = (name: string, isSuperadmin = false) =>
@@ -91,6 +92,15 @@ test('a value over 64 KiB is refused, a secret in it is not the registry\'s to l
   assert.deepEqual(await read(), { status: 'failing', title: 'Channel', at: null, value: null });
   assert.equal(warn.mock.calls.length, 1);
   assert.ok(String(warn.mock.calls[0]!.arguments[0]).length < 400);
+});
+
+test('a secret of the vault is masked at any depth a value may have, and a deeper one is refused', async (t) => {
+  const secret = 'sk-very-secret-value-123456';
+  setRedactionSource(() => [secret]);
+  t.after(() => setRedactionSource(() => []));
+  const nest = (depth: number): unknown => (depth ? { in: nest(depth - 1) } : secret);
+  assert.doesNotMatch(JSON.stringify(cleanFigures(nest(10))), /very-secret/);
+  assert.throws(() => cleanFigures(nest(11)), /nested/);
 });
 
 test('announced changes are grouped, and reach only the account they name', async () => {
