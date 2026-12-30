@@ -69,6 +69,20 @@ test('initialized before ui/initialize was answered is ignored, and counted once
   assert.equal(h.initialized(), 1);
 });
 
+test('figures wait for the handshake, the last ones only, then follow as they come', () => {
+  const h = harness();
+  h.host.sendData({ n: 1 });
+  h.host.sendData({ n: 2 });
+  assert.deepEqual(h.out, []);
+  handshake(h);
+  h.host.sendData({ n: 3 });
+  const figures = (n: number) => ({ jsonrpc: '2.0', method: 'timon/notifications/data', params: { n } });
+  assert.deepEqual(h.out.slice(1), [figures(2), figures(3)]);
+  h.host.close();
+  h.host.sendData({ n: 4 });
+  assert.equal(h.out.length, 3);
+});
+
 test('ping is answered', () => {
   const h = harness();
   h.host.receive({ jsonrpc: '2.0', id: 'p', method: 'ping' });

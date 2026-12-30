@@ -8,6 +8,9 @@
  * `message(text)` (`ui/message`), `openLink(url)` (`ui/open-link`),
  * `fullscreen(on)` (`ui/request-display-mode`) — and a click on a link goes
  * to `ui/open-link` rather than navigate the frame away from its page.
+ * `onData(fn)` is Timon's own, for the page of a blank widget: the live figures
+ * its card posts (`timon/notifications/data`), the last ones at once, then at
+ * each change. It is how a page without network redraws itself.
  *
  * It lives INSIDE the document, which can overwrite it: it is a convenience,
  * never a boundary. The host revalidates every message it receives and asks
@@ -45,6 +48,17 @@ export const UI_DOCUMENT_BOOTSTRAP = `(function () {
     }
     if (context.displayMode === 'inline' || context.displayMode === 'fullscreen') setDisplayMode(context.displayMode);
   }
+  var data;
+  var readers = [];
+  // One reader that throws must not keep the others from the new figures.
+  function give(reader) {
+    try { reader(data); } catch (e) { setTimeout(function () { throw e; }); }
+  }
+  function onData(reader) {
+    readers.push(reader);
+    if (data !== undefined) give(reader);
+    return function () { readers = readers.filter(function (one) { return one !== reader; }); };
+  }
   window.addEventListener('message', function (event) {
     if (event.source !== host) return;
     var m = event.data;
@@ -55,6 +69,9 @@ export const UI_DOCUMENT_BOOTSTRAP = `(function () {
       if (m.error) w.reject(m.error); else w.resolve(m.result);
     } else if (m.method === 'ui/notifications/host-context-changed') {
       applyContext(m.params);
+    } else if (m.method === 'timon/notifications/data') {
+      data = m.params;
+      readers.slice().forEach(give);
     } else if ((m.method === 'ping' || m.method === 'ui/resource-teardown') && m.id != null) {
       if (m.method === 'ui/resource-teardown') {
         try { window.dispatchEvent(new Event('timon:teardown')); } catch (e) {}
@@ -256,7 +273,7 @@ export const UI_DOCUMENT_BOOTSTRAP = `(function () {
   try {
     Object.defineProperty(window, 'timon', {
       configurable: true,
-      value: Object.freeze({ ready: ready, submit: submit, message: message, openLink: openLink, fullscreen: fullscreen })
+      value: Object.freeze({ ready: ready, submit: submit, message: message, openLink: openLink, fullscreen: fullscreen, onData: onData })
     });
   } catch (e) {}
 })();`;

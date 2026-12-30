@@ -121,6 +121,7 @@ const sidebars: SidebarsConfig = {
         "plugins/mascot-pack",
         "plugins/remote-mcp",
         "plugins/ui-documents",
+        "plugins/data-sources",
         "plugins/questions-notifications",
         "plugins/memory",
         "plugins/projects-series-worktrees",

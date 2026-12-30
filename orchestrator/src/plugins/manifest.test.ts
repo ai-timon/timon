@@ -672,6 +672,13 @@ test('call slots refuse missing rights, older APIs and inconsistent destinations
   assert.ok(readManifest(pkg(bubble)).ok);
 });
 
+test('a data source needs the contract that knows it', () => {
+  const provider = { permissions: ['data-sources:provide'] };
+  assert.match(refusal(pkg({ ...provider, apiVersion: 43 })), /44/);
+  assert.ok(readManifest(pkg(provider)).ok);
+  assert.ok(ORDINARY_PLUGIN_PERMISSIONS.includes('data-sources:provide'), 'it reads nothing of Timon\'s');
+});
+
 test('a call sphere style names its slot and its permission together, whatever the kind', () => {
   const style = { kind: 'behavior', client: { slots: ['call.sphere.style'] }, permissions: ['call:sphere'] };
   assert.match(refusal(pkg({ ...style, permissions: [] })), /call:sphere/);

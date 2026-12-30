@@ -25,7 +25,7 @@
     "icon": "icon.svg",
     "permissions": ["storage:sql", "realtime:publish"],
     "migrations": "lib/migrations",
-    "system": ["agents", "documents", "events", "identity", "kit", "secrets"],
+    "system": ["agents", "data-sources", "documents", "events", "identity", "kit", "secrets"],
     "client": {
       "slots": ["cockpit.widget"],
       "external": ["react", "@timon/ui", "@timon/system"],

@@ -15,10 +15,21 @@
   },
   "empty": {
     "body": "Ce widget est vide. Demandez à l'un de vos agents de le remplir, par exemple :",
-    "example": "Remplis mon widget « {title} » avec un résumé de mes tâches de la semaine.",
-    "hint": "L'agent écrit la page une fois. Redemandez-lui quand vous voulez la mettre à jour.",
+    "example": "Remplis mon widget « {title} » avec les chiffres en direct de mes tâches et de mes tokens.",
+    "hint": "Les chiffres en direct se mettent à jour tout seuls. Ne redemandez que pour changer la page.",
     "copy": "Copier cette demande",
     "copied": "Copié"
+  },
+  "live": {
+    "on": "En direct",
+    "waiting": "Premières valeurs en cours…",
+    "dates": "Valeurs du {read}. Page écrite le {written}.",
+    "failing": "« {source} » ne répond pas.",
+    "off": "« {source} » n'est pas disponible : son plugin est désactivé ou a été retiré.",
+    "denied": "Vous n'avez plus accès à « {source} ».",
+    "unreachable": "Timon ne répond pas. Ces valeurs ne sont peut-être plus à jour.",
+    "last": "Dernière valeur : {age}.",
+    "none": "Aucune valeur pour l'instant."
   },
   "edit": {
     "open": "Modifier ce widget",

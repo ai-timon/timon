@@ -15,10 +15,21 @@
   },
   "empty": {
     "body": "Dit widget is leeg. Vraag een van je agents om het te vullen, bijvoorbeeld:",
-    "example": "Vul mijn widget ‘{title}’ met een overzicht van mijn taken voor deze week.",
-    "hint": "De agent schrijft de pagina één keer. Vraag het opnieuw wanneer je haar wilt bijwerken.",
+    "example": "Vul mijn widget ‘{title}’ met live cijfers over mijn taken en tokenverbruik.",
+    "hint": "Live cijfers werken zichzelf bij. Vraag het alleen opnieuw als je de pagina wilt veranderen.",
     "copy": "Dit verzoek kopiëren",
     "copied": "Gekopieerd"
+  },
+  "live": {
+    "on": "Live",
+    "waiting": "Eerste waarden ophalen…",
+    "dates": "Waarden van {read}. Pagina geschreven op {written}.",
+    "failing": "‘{source}’ reageert niet.",
+    "off": "‘{source}’ is niet beschikbaar: de plugin staat uit of is verwijderd.",
+    "denied": "Je hebt geen toegang meer tot ‘{source}’.",
+    "unreachable": "Timon reageert niet. Deze waarden zijn mogelijk verouderd.",
+    "last": "Laatste waarde: {age}.",
+    "none": "Nog geen waarde."
   },
   "edit": {
     "open": "Dit widget bewerken",

@@ -15,10 +15,21 @@
   },
   "empty": {
     "body": "This widget is empty. Ask any of your agents to fill it, for example:",
-    "example": "Fill my “{title}” widget with a summary of my tasks for this week.",
-    "hint": "The agent writes the page once. Ask again whenever you want it updated.",
+    "example": "Fill my “{title}” widget with live figures on my tasks and token usage.",
+    "hint": "Live figures update by themselves. Ask again only to change the page.",
     "copy": "Copy this request",
     "copied": "Copied"
+  },
+  "live": {
+    "on": "Live",
+    "waiting": "Getting the first values…",
+    "dates": "Values from {read}. Page written {written}.",
+    "failing": "“{source}” isn't answering.",
+    "off": "“{source}” isn't available: its plugin is off or was removed.",
+    "denied": "You no longer have access to “{source}”.",
+    "unreachable": "Timon isn't responding. These values may be out of date.",
+    "last": "Last value: {age}.",
+    "none": "No value yet."
   },
   "edit": {
     "open": "Edit this widget",

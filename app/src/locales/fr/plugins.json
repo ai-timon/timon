@@ -834,6 +834,7 @@
         "speechEngine": "Lire les réponses à voix haute",
         "callBubble": "Afficher la bulle d’appel et lire les échanges récents",
         "callSphere": "Dessiner la sphère des appels vocaux",
+        "dataSources": "Fournir des données en direct à vos widgets libres",
         "forge": "Lire ou proposer des changements sur des forges de code",
         "google": "Utiliser votre connexion Google"
       },

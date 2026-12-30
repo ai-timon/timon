@@ -10,6 +10,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis';
 import type { ModuleManifest } from '../../kernel/registry.js';
+import { startBuiltinSources } from '../../data-sources/builtin.js';
 import { registerRoutes } from './routes.js';
 import { startIntegrationRuntime } from '../../plugins/integration-runtime.js';
 import { registerIntegrationWebhook } from '../../plugins/integration-http.js';
@@ -31,6 +32,8 @@ export const name = manifest.name;
 export const inject = manifest.inject;
 
 export function apply(ctx: Context): void {
+  // Before any plugin loads: the catalogue its own sources join (`ctx.dataSources`).
+  ctx.effect(() => startBuiltinSources());
   const router = ctx.http.router();
   registerRoutes(router);
   const runtime = startIntegrationRuntime();

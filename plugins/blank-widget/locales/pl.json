@@ -15,10 +15,21 @@
   },
   "empty": {
     "body": "Ten widżet jest pusty. Poproś dowolnego agenta, aby go wypełnił, na przykład:",
-    "example": "Wypełnij mój widżet „{title}” podsumowaniem moich zadań na ten tydzień.",
-    "hint": "Agent pisze stronę jeden raz. Poproś ponownie, gdy zechcesz ją zaktualizować.",
+    "example": "Wypełnij mój widżet „{title}” danymi na żywo o moich zadaniach i zużyciu tokenów.",
+    "hint": "Dane na żywo aktualizują się same. Poproś ponownie tylko wtedy, gdy chcesz zmienić stronę.",
     "copy": "Kopiuj tę prośbę",
     "copied": "Skopiowano"
+  },
+  "live": {
+    "on": "Na żywo",
+    "waiting": "Pobieranie pierwszych wartości…",
+    "dates": "Wartości z {read}. Strona napisana {written}.",
+    "failing": "„{source}” nie odpowiada.",
+    "off": "„{source}” jest niedostępne: wtyczka jest wyłączona lub została usunięta.",
+    "denied": "Nie masz już dostępu do „{source}”.",
+    "unreachable": "Timon nie odpowiada. Te wartości mogą być nieaktualne.",
+    "last": "Ostatnia wartość: {age}.",
+    "none": "Nie ma jeszcze wartości."
   },
   "edit": {
     "open": "Edytuj ten widżet",

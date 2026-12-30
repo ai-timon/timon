@@ -104,7 +104,7 @@ test('the compact schema keeps types, enums and nesting, and drops what the daem
   const question = catalogues.timon_ask.compact.find((tool) => tool.name === 'question')?.inputSchema;
   assert.deepEqual(question?.properties?.questions?.items?.properties?.options?.items?.required, ['label'], 'nested forms keep their structure');
   const done = catalogues.timon.compact.find((tool) => tool.name === 'kanban_mark_as_done')?.inputSchema;
-  assert.equal(typeof done?.properties?.comment && (done.properties.comment as { description?: string }).description, 'What was done, for the orchestrator.');
+  assert.equal(typeof done?.properties?.comment && (done.properties.comment as { description?: string }).description, 'For the orchestrator');
 });
 
 test('the timon server stops at a tool\'s own parameters: what an object holds is tool_help\'s to give back', async () => {

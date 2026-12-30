@@ -13,6 +13,9 @@
  * | `DELETE /widgets/:id`       | the account's session                                     |
  * | `GET /widgets/:id/document` | the account's session: the HTML, under the host's policy  |
  * | `PUT /widgets/:id/content`  | a mission's token, under the rule below                   |
+ * | `PUT /widgets/:id/data`     | the same: figures alone, into the page this agent wrote   |
+ * | `GET /widgets/:id/data`     | the account's session: what the page redraws itself with  |
+ * | `GET /sources`              | the account's session, or a mission that works for it     |
  *
  * Who writes: an agent whose mission works for the account the widget belongs
  * to, into a widget that is blank or that this same agent filled. Another
@@ -20,17 +23,27 @@
  * no agent can put its page under the name of another. An agent never creates,
  * renames, empties or deletes a widget.
  *
+ * An agent names the live sources its page shows and sees a made-up sample of
+ * each. The values go to the owner's session, read with the owner's rights.
+ *
  * The HTML is stored with secrets masked and leaves through `documentHeaders`,
  * the policy of `ui_render`: a sandbox with an opaque origin and no network.
  */
 import type { Request, Response } from 'express';
 import { MAX_WIDGETS_PER_ACCOUNT, type Store, type WidgetRow, type WidgetSummary } from './store.js';
+import type { Live } from './live.js';
 import type { Context } from './timon.js';
 
 type Caller = { owner: string; kind: 'person' } | { owner: string; kind: 'agent'; agent: string; missionId: string };
 
-export function registerRoutes(ctx: Context, store: Store, changed: (owner: string) => void): void {
-  const { agents, documents, identity, kit, secrets } = ctx.timon;
+/** What the account's screens are told. */
+export type Tell = { changed(owner: string): void; figures(owner: string, id: string): void };
+
+export const MAX_SOURCES_PER_WIDGET = 8;
+
+export function registerRoutes(ctx: Context, store: Store, live: Live, tell: Tell): void {
+  const { agents, 'data-sources': catalogue, documents, identity, kit, secrets } = ctx.timon;
+  const { changed } = tell;
   const { z } = kit;
   const router = ctx.router();
 
@@ -42,7 +55,9 @@ export function registerRoutes(ctx: Context, store: Store, changed: (owner: stri
   const ContentBody = z.object({
     html: z.string().min(1).optional(),
     path: z.string().min(1).max(4096).optional(),
+    sources: z.array(z.string().min(1).max(100)).max(MAX_SOURCES_PER_WIDGET).optional(),
   }).strict().refine((body) => (body.html === undefined) !== (body.path === undefined), 'exactly one of html and path');
+  const DataBody = z.object({ values: z.record(z.string(), z.unknown()) }).strict();
 
   const invalid = (res: Response, message: string): void => { res.status(400).json({ error: 'invalid_request', message }); };
   const missing = (res: Response): void => { res.status(404).json(kit.apiError('not_found', 'not_found')); };
@@ -90,6 +105,8 @@ export function registerRoutes(ctx: Context, store: Store, changed: (owner: stri
       revision: row.revision,
       createdAt: row.created_at,
       updatedAt: row.filled_at,
+      sources: row.sources,
+      valuesAt: row.figures_at,
       ...(caller.kind === 'agent' ? { writable: mayWrite(row, caller.agent) } : {}),
     };
   }
@@ -109,7 +126,14 @@ export function registerRoutes(ctx: Context, store: Store, changed: (owner: stri
     const row = caller && widgetOf(req, res, caller.owner);
     if (!row) return;
     const own = caller.kind === 'agent' && row.author === caller.agent;
-    res.json({ widget: { ...view(row, caller), ...(own ? { html: row.html } : {}) } });
+    res.json({
+      widget: { ...view(row, caller), ...(own ? { html: row.html, values: row.figures === null ? null : JSON.parse(row.figures) as unknown } : {}) },
+    });
+  });
+
+  router.get('/sources', (req, res) => {
+    const caller = callerOf(req, res);
+    if (caller) res.json({ sources: catalogue.list(caller.owner) });
   });
 
   router.post('/widgets', (req, res) => {
@@ -153,22 +177,37 @@ export function registerRoutes(ctx: Context, store: Store, changed: (owner: stri
 
   router.delete('/widgets/:id', change('delete', (_req, _res, owner, id) => store.remove(owner, id)));
 
-  router.put('/widgets/:id/content', (req, res) => {
+  /** The agent that asks to write, and the widget it may write, or the refusal already sent. */
+  function writerOf(req: Request, res: Response): { caller: Extract<Caller, { kind: 'agent' }>; row: WidgetRow } | null {
     const caller = callerOf(req, res);
-    if (!caller) return;
+    if (!caller) return null;
     if (caller.kind !== 'agent') {
       identity.forbidden(req, res, { kind: 'scope', reason: 'a blank widget is filled by an agent, from its own mission' });
-      return;
+      return null;
     }
     const row = widgetOf(req, res, caller.owner);
-    if (!row) return;
+    if (!row) return null;
+    if (mayWrite(row, caller.agent)) return { caller, row };
+    res.status(409).json({
+      error: 'held_by_another_agent',
+      message: `${row.author} filled this widget: the user empties it from the card before another agent can fill it`,
+    });
+    return null;
+  }
+
+  router.put('/widgets/:id/content', (req, res) => {
+    const writer = writerOf(req, res);
+    if (!writer) return;
+    const { caller, row } = writer;
     const body = ContentBody.safeParse(req.body);
-    if (!body.success) return invalid(res, 'expected { html | path }');
-    if (!mayWrite(row, caller.agent)) {
-      res.status(409).json({
-        error: 'held_by_another_agent',
-        message: `${row.author} filled this widget: the user empties it from the card before another agent can fill it`,
-      });
+    if (!body.success) return invalid(res, `expected { html | path, sources? }, at most ${MAX_SOURCES_PER_WIDGET} sources`);
+    const own = row.author === caller.agent;
+    const sources = [...new Set(body.data.sources ?? (own ? row.sources : []))];
+    // One it already shows is kept while its plugin is off: the page is not worth losing it.
+    const offered = new Set([...catalogue.list(caller.owner).map((source) => source.id), ...(own ? row.sources : [])]);
+    const unknown = sources.filter((id) => !offered.has(id));
+    if (unknown.length) {
+      res.status(400).json({ error: 'unknown_source', message: `no live source ${unknown.join(', ')}: widgets_blank_get with \`sources\` lists them` });
       return;
     }
     let html = body.data.html;
@@ -191,11 +230,42 @@ export function registerRoutes(ctx: Context, store: Store, changed: (owner: stri
       html: secrets.redactText(html),
       author: caller.agent,
       missionId: caller.missionId,
+      sources,
+      keepFigures: own,
     });
     // The content stays out of the audit trail: it may quote what it should not.
     identity.auditRequest(req, 'blank_widget.fill', row.id);
     changed(caller.owner);
     res.json({ widget: view(store.get(caller.owner, row.id)!, caller) });
+  });
+
+  router.put('/widgets/:id/data', (req, res) => {
+    const writer = writerOf(req, res);
+    if (!writer) return;
+    const { caller, row } = writer;
+    // Figures are for a page that reads them: this agent's own, never one it takes over by sending some.
+    if (row.author !== caller.agent) {
+      res.status(409).json({ error: 'not_filled', message: 'fill this widget with widgets_blank_write first: its page reads the values' });
+      return;
+    }
+    const body = DataBody.safeParse(req.body);
+    if (!body.success) return invalid(res, 'expected { values }, an object');
+    let figures: string;
+    try {
+      figures = JSON.stringify(catalogue.clean(body.data.values));
+    } catch (err) {
+      return invalid(res, `values: ${(err as Error).message}`);
+    }
+    store.setFigures(caller.owner, row.id, figures);
+    identity.auditRequest(req, 'blank_widget.data', row.id);
+    tell.figures(caller.owner, row.id);
+    res.json({ widget: view(store.get(caller.owner, row.id)!, caller) });
+  });
+
+  router.get('/widgets/:id/data', async (req, res) => {
+    const owner = personOf(req, res);
+    const row = owner && widgetOf(req, res, owner);
+    if (row) res.json(await live.snapshot(owner, row));
   });
 
   router.get('/widgets/:id/document', (req, res) => {

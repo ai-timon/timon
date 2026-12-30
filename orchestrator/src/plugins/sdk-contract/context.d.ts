@@ -13,6 +13,7 @@ import type { PluginBrowserRecordingEventKind, PluginBrowserRecordingEventMap, P
 import type { PluginBrowserSession } from './browser.js';
 import type { PluginCaller, PluginUser, PluginExecResult, PluginLog, PluginSettingValue, PluginSqlDatabase, PluginStorage } from './core.js';
 import type { PluginAccountProvider, PluginPermissionSource } from './accounts.js';
+import type { PluginDataSources } from './data-sources.js';
 import type { PluginDocHit } from './docs.js';
 import type { PluginEdition } from './edition.js';
 import type { PluginAsyncEffectHandle, PluginEffect, PluginEffectHandle, PluginSyncEffect } from './effects.js';
@@ -83,6 +84,14 @@ export type PluginContext = {
      * (`PluginContractErrorCode`).
      */
     contracts: PluginContracts;
+    /**
+     * Live figures for the blank widgets (API 44), permission
+     * `data-sources:provide`. A source joins the catalogue agents pick from when
+     * they draw a widget; Timon reads it for the widget's owner while the widget
+     * is on screen. Fetching and secrets stay in the plugin (`ctx.fetch`,
+     * `ctx.secrets`), whose `read` runs outside any request.
+     */
+    dataSources: PluginDataSources;
     connections: PluginConnections;
     readonly id: string;
     readonly version: string;
