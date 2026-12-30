@@ -97,7 +97,8 @@
       }
     },
     "drag": {
-      "island": "Arrastra para mover esta isla"
+      "island": "Arrastra para mover esta isla",
+      "popup": "Arrastra para mover esta ventana emergente. Mantén pulsada la tecla Mayús al arrastrar para acoplarla."
     },
     "chat": {
       "title": "Chat",

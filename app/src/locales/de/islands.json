@@ -97,7 +97,8 @@
       }
     },
     "drag": {
-      "island": "Ziehen, um diese Insel zu verschieben"
+      "island": "Ziehen, um diese Insel zu verschieben",
+      "popup": "Ziehen, um dieses Pop-up zu verschieben. Beim Ziehen die Umschalttaste halten, um es anzudocken."
     },
     "chat": {
       "title": "Chat",

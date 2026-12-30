@@ -1923,7 +1923,10 @@ function IslandHeader({
   const onMoveKey = onMove ? (tabId: TabId, what: 'tab' | 'island') => {
     if (what === 'island' ? canMoveIsland : canMoveTab) onMove(what === 'island' ? { kind: 'island', islandId: leaf.id } : { kind: 'tab', tabId });
   } : undefined;
-  const moveHint = onMove ? t('islands.move.keys') : undefined;
+  const dragHint = t(floating ? 'islands.drag.popup' : 'islands.drag.island');
+  const moveKeys = onMove ? t('islands.move.keys') : undefined;
+  // A popup docks with Shift only, and nothing on screen says so before.
+  const moveHint = floating && onMoveWindow ? [dragHint, moveKeys].filter(Boolean).join('\n') : moveKeys;
   // With the glass on, every island's menu says where its glass sits.
   const glassOn = useGlassScope() !== null && !!onGlassScope;
   const menuHasItems = glassOn || menuTab.content.type !== HOST_ROUTE || (floating === true && !!(onDock || onPin || onMinimize));
@@ -1948,7 +1951,7 @@ function IslandHeader({
         <span
           data-island-move-handle=""
           onPointerDown={(e) => onMoveWindow(e, leaf.id)}
-          title={t('islands.drag.island')}
+          title={dragHint}
           aria-hidden
           className="shrink-0 cursor-grab touch-none select-none rounded p-0.5 text-muted-foreground/70 hover:bg-muted hover:text-foreground active:cursor-grabbing"
         >
