@@ -248,6 +248,8 @@ function LoadedDocumentFrame({ initialReply, deliverable, fill = false, data }: 
   const hostRef = useRef<McpAppHost | null>(null);
   const trackerRef = useRef<FrameFocusTracker | null>(null);
   const loads = useRef(0);
+  /** The window the bridge speaks to, the same one for as long as the iframe stays in its place. */
+  const windowRef = useRef<Window | null>(null);
   const headerTouchedAt = useRef(0);
   const pendingResize = useRef<{ delta: number; before: number | null } | null>(null);
   const frameRequest = useRef<number | null>(null);
@@ -276,6 +278,8 @@ function LoadedDocumentFrame({ initialReply, deliverable, fill = false, data }: 
   // Read by the bridge's callbacks, which live as long as the iframe: never a stale value.
   const live = useRef({ doc, chat, missionId });
   live.current = { doc, chat, missionId };
+  const dataRef = useRef(data);
+  dataRef.current = data;
   answerRef.current = answer;
 
   const interacting = useCallback((): boolean =>
@@ -386,12 +390,11 @@ function LoadedDocumentFrame({ initialReply, deliverable, fill = false, data }: 
     return modeRef.current;
   }, [id, setDisplayMode]);
 
-  // The bridge: messages from THIS iframe's window, from an opaque origin, only.
-  useEffect(() => {
-    const frame = frameRef.current;
-    if (!frame || !bridge) return;
+  /** A bridge at its first word, in place of the one before: a page that loads knows nothing yet, its figures included. */
+  const openBridge = useCallback(() => {
+    hostRef.current?.close();
     const host = createMcpAppHost({
-      post: (message) => frame.contentWindow?.postMessage(message, '*'),
+      post: (message) => frameRef.current?.contentWindow?.postMessage(message, '*'),
       context: () => currentContext(rootRef.current?.clientWidth ?? 0, modeRef.current, canFullscreen),
       onSizeChanged,
       onSubmit,
@@ -401,9 +404,40 @@ function LoadedDocumentFrame({ initialReply, deliverable, fill = false, data }: 
       onRequestTeardown: () => setCollapsed(true),
     });
     hostRef.current = host;
+    if (dataRef.current) host.sendData(dataRef.current);
+  }, [onSizeChanged, onSubmit, onMessage, onOpenLink, onDisplayMode, canFullscreen]);
+
+  /**
+   * The iframe was moved in the page (its tab, or one beside it, dragged to
+   * another place): the browser loads its `src` again, in a NEW window. A
+   * document that navigates keeps its window, so this never excuses one that
+   * left. Checked at the first sign of life, message or `load`: the page's
+   * scripts speak before it is loaded.
+   */
+  const followMove = useCallback(() => {
+    const current = frameRef.current?.contentWindow ?? null;
+    if (!current || current === windowRef.current) return;
+    const moved = windowRef.current !== null;
+    windowRef.current = current;
+    loads.current = 0;
+    if (!moved) return;
+    askRef.current?.settle(false);
+    // The focus that entered the page before went with it: an answer needs a new one.
+    trackerRef.current?.leave();
+    setDisplayMode('inline', { returnFocus: false });
+    openBridge();
+  }, [openBridge, setDisplayMode]);
+
+  // The bridge: messages from THIS iframe's window, from an opaque origin, only.
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame || !bridge) return;
+    openBridge();
+    windowRef.current ??= frame.contentWindow;
     const onWindowMessage = (event: MessageEvent) => {
       if (event.source !== frame.contentWindow || event.origin !== 'null') return;
-      host.receive(event.data);
+      followMove();
+      hostRef.current?.receive(event.data);
     };
     window.addEventListener('message', onWindowMessage);
     // Theme and width reach the document as host-context-changed, never as a reload.
@@ -412,7 +446,7 @@ function LoadedDocumentFrame({ initialReply, deliverable, fill = false, data }: 
       if (scheduled !== null) return;
       scheduled = requestAnimationFrame(() => {
         scheduled = null;
-        host.updateContext(currentContext(rootRef.current?.clientWidth ?? 0, modeRef.current, canFullscreen));
+        pushContext();
       });
     };
     const themeWatch = new MutationObserver(refresh);
@@ -420,19 +454,18 @@ function LoadedDocumentFrame({ initialReply, deliverable, fill = false, data }: 
     const widthWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(refresh) : null;
     if (rootRef.current) widthWatch?.observe(rootRef.current);
     return () => {
-      host.close();
+      hostRef.current?.close();
       hostRef.current = null;
       window.removeEventListener('message', onWindowMessage);
       themeWatch.disconnect();
       widthWatch?.disconnect();
       if (scheduled !== null) cancelAnimationFrame(scheduled);
     };
-  }, [bridge, onSizeChanged, onSubmit, onMessage, onOpenLink, onDisplayMode, canFullscreen, collapsed]);
+  }, [bridge, openBridge, followMove, pushContext, collapsed]);
 
-  // After the bridge's own effect, and with its dependencies: a bridge opened again starts with no figures.
   useEffect(() => {
     if (data) hostRef.current?.sendData(data);
-  }, [data, bridge, canFullscreen, collapsed]);
+  }, [data]);
 
   useEffect(() => () => {
     if (frameRequest.current !== null) cancelAnimationFrame(frameRequest.current);
@@ -512,15 +545,17 @@ function LoadedDocumentFrame({ initialReply, deliverable, fill = false, data }: 
     return () => ctrl.abort();
   }, [status, id]);
 
-  // A second `load` is the document leaving the page Timon served: whatever
-  // loaded now is not Timon's to show, nor to speak for the document.
+  // A second `load` in the same window is the document leaving the page Timon
+  // served: whatever loaded now is not Timon's to show, nor to speak for the
+  // document.
   const onLoad = useCallback(() => {
+    followMove();
     loads.current += 1;
     if (loads.current < 2) return;
     hostRef.current?.close();
     setDisplayMode('inline', { returnFocus: false });
     setLeft(true);
-  }, [setDisplayMode]);
+  }, [followMove, setDisplayMode]);
 
   const enter = useCallback(() => {
     trackerRef.current?.arm();

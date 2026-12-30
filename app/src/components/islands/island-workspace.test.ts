@@ -11,7 +11,7 @@ import { HOST_ROUTE, collectLeaves, defaultIslandTree, findLeaf, insertAt, openF
 
 const FAKE = 'fixture:board';
 
-async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive = false, keepMounted = false, beforeClose, onClose, viewKey, board = null }: { board?: IslandBoard | null; width?: number; height?: number; exclusive?: boolean; keepMounted?: boolean; beforeClose?: (params: IslandParams, tabId: string) => boolean | Promise<boolean>; onClose?: (params: IslandParams, tabId: string) => void; viewKey?: string } = {}) {
+async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive = false, keepMounted = false, framed = false, beforeClose, onClose, viewKey, board = null }: { board?: IslandBoard | null; framed?: boolean; width?: number; height?: number; exclusive?: boolean; keepMounted?: boolean; beforeClose?: (params: IslandParams, tabId: string) => boolean | Promise<boolean>; onClose?: (params: IslandParams, tabId: string) => void; viewKey?: string } = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/kanban', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -39,6 +39,7 @@ async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive =
   const { startSecondaryPoll } = await import('@/lib/secondary-poll');
   const { WidgetHost } = await import('@/components/widget-host/widget-host');
   const { useIslandContent } = await import('./island-content');
+  const { SandboxedDocument } = await import('@/components/chat/ui-document-block');
   const { useIslandUnderPopup } = await import('@/lib/island-cover');
 
   slots.resetSlotsForTests();
@@ -50,7 +51,8 @@ async function mount(ctx: TestContext, { width = 1200, height = 800, exclusive =
     const covered = useIslandUnderPopup();
     setters.set(String(params.id), setParams);
     React.useEffect(() => { mounts.push(String(params.id)); }, [params.id]);
-    return React.createElement('p', { 'data-board': String(params.id), 'data-active': String(active), 'data-primary': String(primary), 'data-covered': String(covered) }, `board ${String(params.id)}`);
+    return React.createElement('p', { 'data-board': String(params.id), 'data-active': String(active), 'data-primary': String(primary), 'data-covered': String(covered) }, `board ${String(params.id)}`,
+      framed && React.createElement(SandboxedDocument, { id: String(params.id), title: String(params.id), src: `/api/ui/blank-widgets/${String(params.id)}/document?v=1` }));
   }
   // The route page polls its list the way Missions, the inbox and Stats do.
   const pageReads = { count: 0 };
@@ -1798,6 +1800,61 @@ test('opening a grid through the bus validates every cell and keeps the route an
   assert.equal(accepted, false, 'the combined island limit refuses the entire grid');
   assert.equal(w.calls.at(-1)!.tree, last);
 });
+
+for (const keepMounted of [false, true]) {
+  test(`a tab moved out of its island leaves the other one in its place, and every page stays shown (${keepMounted ? 'kept mounted' : 'mounted when shown'})`, async (t) => {
+    const w = await mount(t, { framed: true, keepMounted });
+    const tile = (id: string, ...ids: string[]): IslandNode => ({ id, kind: 'leaf', active: `${ids[0]!}t`, tabs: ids.map((x) => ({ id: `${x}t`, content: { type: FAKE, params: { id: x } } })) });
+    const stackOf = (active: string): IslandTree => {
+      const stack = tile('stack', 'a', 'b');
+      return { v: 1, focus: 'stack', root: { id: 'root', kind: 'split', dir: 'row', ratios: [0.3, 0.4, 0.3], children: [tile('left', 'x'), { ...stack, active } as IslandNode, tile('right', 'y')] } };
+    };
+    // A browser reloads a frame whose node was moved, in a window of its own; jsdom makes the window and leaves the `load` to us.
+    const windows = new WeakMap<HTMLIFrameElement, unknown>();
+    const loads = () => w.act(() => {
+      for (const frame of Array.from(document.querySelectorAll('iframe'))) {
+        if (windows.get(frame) === frame.contentWindow) continue;
+        windows.set(frame, frame.contentWindow);
+        frame.dispatchEvent(new Event('load'));
+      }
+    });
+    const boards = () => Array.from(document.querySelectorAll<HTMLElement>('[data-board][data-active="true"]')).map((el) => el.dataset.board).sort();
+    const popup = { x: 0.2, y: 0.2, width: 0.4, height: 0.4 };
+    const moves: Array<[string, (tree: IslandTree, tab: string) => { tree: IslandTree }]> = [
+      ...(['left', 'right'] as const).flatMap((target) => (['left', 'right', 'top', 'bottom'] as const).map((edge): [string, (tree: IslandTree, tab: string) => { tree: IslandTree }] =>
+        [`${edge} of ${target}`, (tree, tab) => w.tree.splitTab(tree, tab, target, edge)])),
+      ...(['left', 'right', 'top', 'bottom'] as const).map((edge): [string, (tree: IslandTree, tab: string) => { tree: IslandTree }] =>
+        [`${edge} of its own island`, (tree, tab) => w.tree.splitTab(tree, tab, 'stack', edge)]),
+      ['a popup', (tree, tab) => w.tree.floatTab(tree, tab, popup)],
+      ['a tab of the island before', (tree, tab) => w.tree.moveTab(tree, tab, 'left')],
+      ['a tab of the island after', (tree, tab) => w.tree.moveTab(tree, tab, 'right')],
+    ];
+    await w.render(stackOf('at'));
+    for (const active of ['at', 'bt']) {
+      for (const moved of ['at', 'bt']) {
+        for (const [where, move] of moves) {
+          const what = `${moved} to ${where}, ${active} in front`;
+          await w.set(stackOf(active));
+          await loads();
+          const next = move(stackOf(active), moved).tree;
+          const stays = moved === 'at' ? 'b' : 'a';
+          assert.equal(findLeaf(next, 'stack')?.active, `${stays}t`, what);
+          await w.set(next);
+          await loads();
+          const shown = w.tree.allLeaves(next).map((leaf) => leaf.active.slice(0, -1)).sort();
+          assert.deepEqual(boards(), shown, what);
+          assert.ok(shown.includes(stays), what);
+          assert.doesNotMatch(document.body.textContent ?? '', /left its page/, what);
+          for (const id of shown) assert.ok(document.querySelector(`[data-board="${id}"] iframe`), `${what}: the page of ${id}`);
+          // Moved once more, back where it was.
+          await w.set(stackOf(active));
+          await loads();
+          assert.doesNotMatch(document.body.textContent ?? '', /left its page/, `${what}, and back`);
+        }
+      }
+    }
+  });
+}
 
 test('a popup closes from its own cross; its menu no longer offers "Move…"', async (t) => {
   const w = await mount(t);

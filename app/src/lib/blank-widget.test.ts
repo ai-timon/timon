@@ -244,6 +244,30 @@ test('a page bound to sources gets their values, and new ones when a source move
   page.stop();
 });
 
+test('a card moved in the page gives its figures to the page loaded again', async () => {
+  rows = [{ ...filled(REPORT, 'Usage'), sources: ['tokens'] }];
+  live = figures({ tokens: { value: { total: 1 } } });
+  const page = await mountPackage();
+  const card = await paint(page.cards.get(REPORT)!);
+  const frame = card.host.querySelector('iframe') ?? assert.fail('no page');
+  const figuresOnceReady = async () => {
+    const inside = frame.contentWindow ?? assert.fail('no window');
+    const posted: Array<{ method?: string; params?: Figures }> = [];
+    inside.postMessage = ((message: { method?: string; params?: Figures }) => { posted.push(message); }) as typeof inside.postMessage;
+    for (const data of [{ jsonrpc: '2.0', id: 1, method: 'ui/initialize', params: {} }, { jsonrpc: '2.0', method: 'ui/notifications/initialized' }]) {
+      await React.act(async () => { window.dispatchEvent(new MessageEvent('message', { data, origin: 'null', source: inside })); });
+    }
+    await React.act(async () => { frame.dispatchEvent(new Event('load')); });
+    return posted.filter(({ method }) => method === 'timon/notifications/data').map(({ params }) => params?.sources.tokens?.value);
+  };
+  assert.deepEqual(await figuresOnceReady(), [{ total: 1 }]);
+  document.body.append(card.host);
+  assert.deepEqual(await figuresOnceReady(), [{ total: 1 }]);
+  assert.equal(card.host.querySelector('iframe'), frame, 'the page is still shown');
+  await card.close();
+  page.stop();
+});
+
 test('a card in a hidden tab reads nothing, and reads at once when it is back', async (t) => {
   let hidden = true;
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
