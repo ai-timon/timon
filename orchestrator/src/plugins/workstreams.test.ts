@@ -13,7 +13,10 @@ import { bus, type BusEvent } from '../bus.js';
 import { db, dbApi } from '../db.js';
 import { createHttpPlugin } from '../kernel/http-service.js';
 import { createBodyParser } from '../kernel/body-parser.js';
+import { mcpRelayLaunchTarget } from '../mcp-relay.js';
+import { createMcpRelayMiddleware } from '../mcp-relay-server.js';
 import { PLUGINS_DIR } from '../paths.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
 import { resolveMasterKey } from '../secrets/key.js';
 import type { RequestAuth } from '../users/identity.js';
 import { daemonHost } from './context.js';
@@ -45,6 +48,7 @@ function task(title: string, creatorMissionId?: string, owner = ada) {
 
 const root = new Context();
 const app = express();
+app.use(createMcpRelayMiddleware({ attached: () => true }));
 app.use((req, _res, next) => {
   const user = dbApi.getUserById(String(req.headers['x-test-user'] ?? ''));
   const missionId = req.headers['x-test-mission'];
@@ -67,7 +71,8 @@ const [record] = await loader.update();
 assert.equal(record?.state, 'active', record?.reason ?? undefined);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/plugins/jobs/workstreams`;
+const port = (server.address() as AddressInfo).port;
+const base = `http://127.0.0.1:${port}/api/plugins/jobs/workstreams`;
 test.after(async () => {
   await new Promise(resolve => server.close(resolve));
   await loader.dispose();
@@ -109,6 +114,96 @@ async function refused(answer: Promise<Response>, status: number, code: string) 
 }
 const create = async (input: object = {}, caller?: Caller) =>
   (await ok<Saved>(request('', { title: 'Ship', doneWhen: 'It is online', ...input }, caller))).workstream;
+
+const endpoint = base.replace(/workstreams$/, 'mcp/workstreams');
+function callTool(name: string, args: object, caller: Caller = {}) {
+  const { user = ada, mission: missionId } = caller;
+  return fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...(user ? { 'x-test-user': user } : {}), ...(missionId ? { 'x-test-mission': missionId } : {}),
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+  });
+}
+async function tool(name: string, args: object, caller?: Caller) {
+  const { result } = await ok<{ result: { isError: boolean; content: { text: string }[] } }>(callTool(name, args, caller));
+  return { isError: result.isError, text: result.content[0]!.text };
+}
+type Closed = Detail & { closedBy: { agent: string; missionId: string; request: string | null } | null };
+
+test('an agent closes a workstream the person asked to close, and it can be reopened', async () => {
+  const agent = { mission: mission('Pilot') };
+  const { id } = await create({ state: 'active', milestones: [{ title: 'Open one' }], delivery: 'Online' }, agent);
+  const answer = await tool('workstream_close', { id, request: '  close it, we are done  ' }, agent);
+  assert.equal(answer.isError, false, answer.text);
+  const closed = JSON.parse(answer.text) as Closed;
+  assert.equal(closed.state, 'delivered');
+  assert.equal(closed.deliveryNote, 'Online');
+  assert.ok(closed.closedAt);
+  assert.deepEqual(closed.closedBy, { agent: 'pilot', missionId: agent.mission, request: 'close it, we are done' });
+  assert.deepEqual((await ok<Closed>(request('/' + id))).closedBy, closed.closedBy);
+  assert.match((await tool('workstream_close', { id, request: 'again' }, agent)).text, /already delivered/);
+  // Changing it takes reopening it.
+  await refused(request('', { id, title: 'Renamed' }, agent), 409, 'conflict');
+  const reopened = (await ok<Saved>(request('', { id, state: 'active' }, agent))).workstream as Closed;
+  assert.deepEqual([reopened.state, reopened.closedAt, reopened.closedBy, reopened.deliveryNote], ['active', null, null, null]);
+});
+
+test('without a request, only proven milestones let an agent close', async () => {
+  const agent = { mission: mission('Pilot') };
+  const bare = await create({}, agent);
+  assert.equal((await tool('workstream_close', { id: bare.id }, agent)).isError, true);
+  const { id, milestones } = await create({ milestones: [{ title: 'Data', proof: 'Merged' }, { title: 'Docs' }] }, agent);
+  assert.match((await tool('workstream_close', { id }, agent)).text, /Not every milestone/);
+  assert.equal((await ok<Detail>(request('/' + id))).state, 'queued');
+  await ok(request('', { id, milestones: [{ id: milestones[1]!.id, proof: 'Published' }] }, agent));
+  const closed = JSON.parse((await tool('workstream_close', { id, delivery: 'Both live' }, agent)).text) as Closed;
+  assert.deepEqual([closed.state, closed.deliveryNote, closed.closedBy?.request], ['delivered', 'Both live', null]);
+});
+
+test('a delivery a person confirmed records no agent and stays theirs', async () => {
+  const agent = { mission: mission('Pilot') };
+  const { id } = await create({ delivery: 'Online' }, agent);
+  const delivered = await ok<Closed>(request(`/${id}/delivery`, { confirm: true }));
+  assert.equal(delivered.closedBy, null);
+  await refused(request('', { id, state: 'active' }, agent), 403, 'forbidden');
+  assert.equal((await tool('workstream_close', { id, request: 'close it' }, agent)).isError, true);
+});
+
+test('closing takes a mission of the owner with access to missions and tasks', async () => {
+  const { id } = await create();
+  const args = { id, request: 'close it' };
+  assert.equal((await callTool('workstream_close', args, { user: null })).status, 401);
+  assert.equal((await callTool('workstream_close', args, { user: limited, mission: mission('Limited', limited) })).status, 403);
+  assert.match((await tool('workstream_close', args, { user: bob, mission: mission('Other', bob) })).text, /not found/);
+  // A person confirms on screen, and no one closes under a conversation of someone else.
+  assert.match((await tool('workstream_close', args)).text, /agent's mission/);
+  assert.match((await tool('workstream_close', args, { mission: mission('Hidden', bob) })).text, /agent's mission/);
+  // Who closed comes from the token, never from the agent.
+  assert.match((await tool('workstream_close', { ...args, missionId: 'x' }, { mission: mission('Pilot') })).text, /Unknown field/);
+  assert.equal((await ok<Detail>(request('/' + id))).state, 'queued');
+});
+
+test('through the MCP relay, the mission recorded is the one of the token', async () => {
+  const { id } = await create();
+  const caller = mission('Pilot');
+  dbApi.openMissionTurn(caller);
+  issueMissionApiToken(caller);
+  const relay = mcpRelayLaunchTarget({ id: 'timon-workstreams', url: 'plugin:' + JSON.stringify(['jobs', '/mcp/workstreams']) },
+    { agent: 'pilot', missionId: caller }, { port });
+  assert.ok(relay);
+  const res = await fetch(relay.url, {
+    method: 'POST',
+    headers: { ...relay.headers, 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'workstream_close', arguments: { id, request: 'close it' } } }),
+  });
+  assert.equal(res.status, 200);
+  const { result } = await res.json() as { result: { isError: boolean; content: { text: string }[] } };
+  assert.equal(result.isError, false, result.content[0]?.text);
+  assert.deepEqual((await ok<Closed>(request('/' + id))).closedBy, { agent: 'pilot', missionId: caller, request: 'close it' });
+});
 
 test('every route refuses anonymous and underprivileged requests', async () => {
   const { id } = await create();

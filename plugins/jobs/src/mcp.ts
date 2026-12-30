@@ -10,9 +10,16 @@ export type Tool = {
     inputSchema: object;
     annotations?: { readOnlyHint?: boolean };
   };
-  /** `undefined` when the arguments do not fit the tool. */
-  call(args: unknown): Promise<ToolAnswer> | undefined;
+  /**
+   * `undefined` when the arguments do not fit the tool. `missionId` is the
+   * calling mission's, `undefined` when no mission token made the request.
+   */
+  call(args: unknown, missionId?: string): Promise<ToolAnswer> | undefined;
 };
+
+// `ctx.caller()` names no id. The daemon sets `auth` from the mission's token,
+// so unlike an argument of the tool, an agent cannot choose it.
+const fromMission = z.object({ auth: z.object({ kind: z.literal('api-token'), missionId: z.string() }) });
 
 const rpc = z.object({
   jsonrpc: z.literal('2.0'),
@@ -46,7 +53,7 @@ export function serveMcp(router: ReturnType<PluginContext['router']>, path: stri
       case 'tools/call': {
         const input = call.safeParse(params);
         const result = input.success
-          ? tools.find(tool => tool.definition.name === input.data.name)?.call(input.data.arguments)
+          ? tools.find(tool => tool.definition.name === input.data.name)?.call(input.data.arguments, fromMission.safeParse(req).data?.auth.missionId)
           : undefined;
         if (!result) { error(-32602, 'Invalid tool or arguments'); return; }
         answer(await result);

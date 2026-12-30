@@ -41,8 +41,9 @@ export const saveInput = z.strictObject({
   title: z.optional(text(200)).check(z.describe('Required to create.')),
   doneWhen: z.optional(text(2000)).check(z.describe('What has to be true for it to be finished. Required to create.')),
   project: clearable(200, 'Main project slug.'),
-  // No `delivered`: only a person confirms a delivery (`deliveryInput`).
-  state: z.optional(z.enum(['queued', 'active', 'dropped'])).check(z.describe('queued by default. Propose a delivery with delivery.')),
+  // No `delivered`: a delivery is confirmed (`deliveryInput`) or closed (`closeInput`), each with its own checks.
+  state: z.optional(z.enum(['queued', 'active', 'dropped']))
+    .check(z.describe('queued by default. Propose a delivery with delivery. active reopens a workstream an agent closed.')),
   rank: z.optional(order).check(z.describe('Lower comes first.')),
   nextAction: clearable(500, 'The next step, in one sentence.'),
   waitingOn: clearable(500, 'What it waits for outside Timon, such as a customer answer.'),
@@ -50,7 +51,7 @@ export const saveInput = z.strictObject({
   lastMissionId: z.optional(z.nullable(id)).check(z.describe('Latest conversation of the pilot.')),
   milestones: z.optional(z.array(milestoneInput).check(z.maxLength(50)))
     .check(z.describe('Milestones to add or change. The ones left out stay as they are.')),
-  delivery: clearable(2000, 'Proposes the delivery: what was delivered. A person confirms it. null withdraws the proposal.'),
+  delivery: clearable(2000, 'Proposes the delivery: what was delivered, for a person to confirm. null withdraws the proposal.'),
 }).check(z.refine(value => value.id !== undefined || (value.title !== undefined && value.doneWhen !== undefined),
   'A new workstream needs title and doneWhen.'));
 
@@ -66,6 +67,15 @@ export const linkInput = z.strictObject({
 /** A person's answer to a proposed delivery. A route only, never a tool. */
 export const deliveryInput = z.strictObject({ confirm: z.boolean() });
 
+/** An agent marking a workstream as delivered. A tool only: the screen has `deliveryInput`. */
+export const closeInput = z.strictObject({
+  id,
+  request: z.optional(text(500))
+    .check(z.describe('The words of the person asking to close it, quoted from this conversation. Never write them yourself. Leave out when nobody asked.')),
+  delivery: z.optional(text(2000)).check(z.describe('What was delivered. Default: the proposed delivery, if any.')),
+});
+
+export type CloseInput = z.output<typeof closeInput>;
 export type ListInput = z.output<typeof listInput>;
 export type SaveInput = z.output<typeof saveInput>;
 export type LinkInput = z.output<typeof linkInput>;
