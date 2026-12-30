@@ -1662,7 +1662,13 @@ var RelayClient = class {
         reject(new DriverError("unavailable", "The relay did not answer in time"));
       }, timeoutMs);
       this.#waiting.set(id2, { resolve, reject, timer });
-      send();
+      try {
+        send();
+      } catch {
+        clearTimeout(timer);
+        this.#waiting.delete(id2);
+        reject(new DriverError("unavailable", "The connection to the relay was cut"));
+      }
     });
   }
   async #turn() {
