@@ -191,7 +191,7 @@ The integration families require API 3; `realtime:publish` requires API 4; `todo
 ```json
 {
   "pluginPolicy": {
-    "spawn": {"approved": ["acme-weather"], "denied": [], "autoApproveSigned": true, "max": 5, "windowMs": 3600000},
+    "spawn": {"approved": ["acme-weather"], "denied": [], "autoApproveSigned": true, "max": 5, "byPlugin": {"acme-weather": 20}, "windowMs": 3600000},
     "exec": {"allow": ["rsync"]},
     "http": {
       "allow": ["api.example.com", "*.example.com"],
@@ -209,7 +209,7 @@ Nobody has to edit `spawn.approved` by hand. A superadmin signed in to the app a
 
 - the install sheet, whose **Start missions** box is unticked by default and only shown when neither the signature nor the configuration has decided. If the install fails, the approval is taken back;
 - the notification raised by a refused mission: **Allow** reviews the request, with the plugin's reason when it gave one, and the notification itself opens the plugin's page;
-- the plugin's page in **Marketplace**, whose **Permissions** tab has a **Rights** section with a **Start missions** row with the quota every plugin shares, and **Allow** or **Withdraw** ([View or withdraw a plugin's rights](#view-or-withdraw-a-plugins-rights));
+- the plugin's page in **Marketplace**, whose **Permissions** tab has a **Rights** section with a **Start missions** row with the limit that applies to it, and **Allow** or **Withdraw** ([View or withdraw a plugin's rights](#view-or-withdraw-a-plugins-rights));
 - `timon plugin add <spec> --approve-spawn` (with `--approver <email>` when the instance has several superadmins), or the question asked after **Install and activate?**. `--yes` alone never allows it. A daemon already running applies what the command wrote after its restart; the plugin's page applies it at once.
 
 None of them can be used by an agent, a mission or the plugin itself, so a plugin cannot approve itself. An id in `spawn.denied` cannot be allowed this way: remove it from the file first. A plugin allowed by its signature has nothing to withdraw; `spawn.denied` or `"autoApproveSigned": false` stops it.
@@ -217,6 +217,12 @@ None of them can be used by an agent, a mission or the plugin itself, so a plugi
 The `spawn` quota counts missions started. A message that goes on in a followed conversation starts none: it needs the same approval, and a plugin has 60 of them an hour per account.
 
 A `ctx.missions.spawn`, `send`, `fork` or `summarize` call made in a request from a signed-in person takes nothing from the quota until the plugin starts to answer that request: once the response has started (headers or a first chunk sent, as for a stream) or the connection has closed, calls count again. This holds for any request of a signed-in person, including one your page makes by itself. Jobs, webhooks, event handlers and mission tokens always count. The approval is needed in every case, and `max: 0` refuses these calls to a person too.
+
+### Giving one plugin its own mission limit
+
+`spawn.max` is the limit every plugin follows, each with its own count. `spawn.byPlugin` replaces it for one plugin: a whole number of missions per `windowMs` that it may start on its own, `0` to refuse them, or `null` for no limit. A signed-in person's calls take nothing from either limit, as above, but a limit of `0` refuses them too. A superadmin sets it from the plugin's page in **Marketplace**: on the **Permissions** tab, the **Start missions** row has **Change the limit**, with the shared limit, no limit, or a number from 0 to 1000. It applies at once, without a restart. Removing the limit asks for a confirmation, because a plugin that loops by mistake can then use up a whole AI subscription.
+
+A plugin cannot read or change its limit, and neither can an agent or a mission. The limit allows nothing by itself: the plugin still needs its approval, and `spawn.denied` still wins. `"max": 0` refuses the missions of every plugin, those with a limit of their own included. Withdrawing the right, removing the plugin, or another package taking its id removes the limit too. An edit of the file that lowers a limit applies when Timon next reads the policy; one that raises it waits for a restart.
 
 ### Whose subscription a plugin's missions use
 
@@ -238,7 +244,8 @@ Sign in as a superadmin, open **Marketplace**, select an installed plugin and op
 its **Permissions** tab. The **Rights** section shows declared mission spawning, outbound HTTP hosts,
 the projects a plugin may read the Kanban of, and MCP servers with their
 current status, including pending and refused requests. For MCP, the row identifies the target agent when there is one. The
-mission row also says how many missions a plugin may start per time window.
+mission row also says how many missions a plugin may start per time window, and
+[changes that limit](#giving-one-plugin-its-own-mission-limit) for this plugin alone.
 
 Choose **Allow** to review a pending request or to grant a declared spawn or
 HTTP right where the policy permits it. Choose **Withdraw** to remove a
