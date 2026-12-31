@@ -39,6 +39,29 @@ test('an agent the user named is captioned by that name, its project orchestrato
   assert.equal(nodeInitials({ id: 'x', kind: 'coder', displayName: '马斯克' }), '马斯');
 });
 
+test('initials keep the accent of a decomposed (NFD) name', () => {
+  assert.equal(initials('E\u0301lodie'), '\u00c9L');
+  assert.equal(initials('E\u0301lodie Martin'), '\u00c9M');
+  assert.equal(initials('\u00c9lodie Martin'), '\u00c9M');
+  // No precomposed letter exists for this pair: the mark stays with its base.
+  assert.equal(initials('x\u0301yz'), 'X\u0301Y');
+});
+
+test('a caption with no room is empty, never cut from the end', () => {
+  assert.equal(truncate('abc', 0), '');
+  assert.equal(truncate('abc', -2), '');
+  assert.equal(truncate('abc', 1), '\u2026');
+  assert.equal(truncate('abc', 2), 'a\u2026');
+  assert.equal(truncate('abc', 3), 'abc');
+});
+
+test('a caption is cut between graphemes: accents and joined emoji stay whole', () => {
+  assert.equal(truncate('e\u0301e\u0301e\u0301', 3), 'e\u0301e\u0301e\u0301');
+  assert.equal(truncate('e\u0301e\u0301e\u0301', 2), 'e\u0301\u2026');
+  const technician = '\u{1F469}\u200D\u{1F4BB}';
+  assert.equal(truncate(technician.repeat(3), 2), `${technician}\u2026`);
+});
+
 test('a caption is cut between characters, never inside an emoji', () => {
   const cut = truncate(`${'🚀'.repeat(20)}`);
   assert.equal([...cut].length, 18);
