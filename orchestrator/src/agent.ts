@@ -7087,6 +7087,8 @@ export function deleteAgent(name: string, opts: { purge?: boolean; deletedBy?: s
   // An agent recreated under the same name must not inherit what its owner
   // once let the old one do without asking.
   dbApi.deleteApprovalRulesForAgent(name);
+  // Nor its place in the TIMs lists, or its absence from them.
+  dbApi.dropAgentFromTimsLists(name);
   // Same for what it was given access to (TODO #668): a secret or a browser
   // profile is granted by name, so a grant left behind would open it to the
   // next agent of that name. Not kept for a restore either: giving them back
