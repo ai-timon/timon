@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 const claudeHome = mkdtempSync(join(process.env.TIMON_HOME as string, 'claude-home-'));
 process.env.CLAUDE_CONFIG_DIR = claudeHome;
-const { describeSkill, listAllSkills } = await import('./skill-registry.js');
+const { describeSkill, listAllSkills, parseFrontmatter } = await import('./skill-registry.js');
 
 function writeSkill(dir: string, description: string): void {
   mkdirSync(dir, { recursive: true });
@@ -123,4 +123,30 @@ test('a block scalar description is described by the body, never by its YAML mar
     );
     assert.equal(describeSkill(file(marker)), 'First paragraph of the body.', marker);
   });
+});
+
+test('a block scalar marker with an indentation indicator is not a description either', () => {
+  const file = (value: string): string =>
+    `---\nname: Block\ndescription: ${value}\n  Folded text.\n---\n\n# Block\n\nFirst paragraph\nof the body.\n\nSecond.\n`;
+  for (const marker of ['>2', '|2', '|2-', '>2+', '>-2', '|+2']) {
+    assert.equal(describeSkill(file(marker)), 'First paragraph of the body.', marker);
+  }
+  // Not a valid block scalar header: kept as the text it is.
+  for (const text of ['>foo', '>0', '|22', '>+-']) {
+    assert.equal(describeSkill(file(text)), text);
+  }
+});
+
+test('only a matching pair of quotes around a frontmatter value is removed', () => {
+  const description = (value: string): string | undefined =>
+    parseFrontmatter(`---\ndescription: ${value}\n---\n\nBody.\n`).fm.description;
+
+  assert.equal(description('Runs "npm test"'), 'Runs "npm test"');
+  assert.equal(description('"Quick" checks'), '"Quick" checks');
+  assert.equal(description('"'), '"');
+  assert.equal(description('"hello"'), 'hello');
+  assert.equal(description("'hello'"), 'hello');
+  assert.equal(description('" hello "'), 'hello');
+  assert.equal(description('""'), '');
+  assert.equal(parseFrontmatter('---\nname: "hello\'\n---\n').fm.name, '"hello\'');
 });
