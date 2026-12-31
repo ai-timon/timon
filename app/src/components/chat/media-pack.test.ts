@@ -129,6 +129,122 @@ test('an image that arrives while the first is enlarged does not close it', asyn
   assert.equal(said(), 'Blue vase, 2 of 4', 'a longer pack stays where the person is');
 });
 
+test('a video goes on where it was when the next media makes a pack, and is left alone when the pack grows', async (t) => {
+  const { page, grow } = await show(t, [video]);
+  // jsdom plays nothing: what a player holds, and whether it was told to play.
+  const state = { currentTime: 12.5, volume: 0.3, muted: true, playbackRate: 1.5 };
+  const played: Element[] = [];
+  page.document.defaultView!.HTMLMediaElement.prototype.play = async function play() { played.push(this); };
+  const alone = page.get<HTMLVideoElement>('figure video');
+  for (const [key, value] of Object.entries({ ...state, paused: false })) Object.defineProperty(alone, key, { value });
+
+  await grow([video, FOUR[1]!]);
+  const player = page.get<HTMLVideoElement>('[data-media-pack] video');
+  const { currentTime, volume, muted, playbackRate } = player;
+  assert.deepEqual({ currentTime, volume, muted, playbackRate }, state);
+  assert.ok(played.length === 1 && played[0] === player);
+
+  await grow([video, ...FOUR.slice(1)]);
+  // `ok`, not `equal`: printing the difference of two DOM nodes runs out of memory.
+  assert.ok(page.get('[data-media-pack] video') === player);
+  assert.equal(played.length, 1);
+});
+
+test('a stopped video keeps its place and stays stopped', async (t) => {
+  const { page, grow } = await show(t, [video]);
+  page.document.defaultView!.HTMLMediaElement.prototype.play = async () => { assert.fail('nobody asked for it'); };
+  Object.defineProperty(page.get('figure video'), 'currentTime', { value: 7 });
+  await grow([video, FOUR[1]!]);
+  assert.equal(page.get<HTMLVideoElement>('[data-media-pack] video').currentTime, 7);
+});
+
+for (const [where, property, enter, leave] of [
+  ['in its own window', 'pictureInPictureElement', 'enterpictureinpicture', 'leavepictureinpicture'],
+  ['in full screen', 'fullscreenElement', 'fullscreenchange', 'fullscreenchange'],
+  // An iPhone only says it through its own events.
+  ['in full screen on an iPhone', null, 'webkitbeginfullscreen', 'webkitendfullscreen'],
+] as const) {
+  test(`a video ${where} keeps its player, and the pack forms when it comes back`, async (t) => {
+    const { page, grow, fire, said } = await show(t, [video]);
+    const { document } = page;
+    const alone = page.get<HTMLVideoElement>('figure video');
+    const holder = (element: Element | null) => {
+      if (property) Object.defineProperty(document, property, { value: element, configurable: true });
+    };
+    const played: Element[] = [];
+    document.defaultView!.HTMLMediaElement.prototype.play = async function play() { played.push(this); };
+    Object.defineProperty(alone, 'paused', { value: false });
+
+    holder(alone);
+    await fire('figure video', enter);
+    await grow([video, ...FOUR.slice(1)]);
+    assert.ok(page.get('figure video') === alone);
+    assert.equal(document.querySelectorAll('[data-media-pack]').length, 0);
+    assert.ok(!played.length);
+
+    holder(null);
+    await fire('figure video', leave);
+    assert.equal(said(), 'Tour, 1 of 4');
+    assert.equal(document.querySelectorAll('video').length, 1);
+    assert.ok(played.length === 1 && played[0] === page.get('[data-media-pack] video'));
+  });
+}
+
+test('a video that fails while it is held lets the pack form', async (t) => {
+  const { page, grow, fire, said } = await show(t, [video]);
+  Object.defineProperty(page.document, 'pictureInPictureElement', { value: page.get('figure video'), configurable: true });
+  await fire('figure video', 'enterpictureinpicture');
+  await grow([video, FOUR[1]!]);
+  await fire('figure video', 'error');
+  assert.equal(said(), 'Tour, 1 of 2');
+});
+
+test('a video that had the focus keeps it in the pack', async (t) => {
+  const { page, grow } = await show(t, [video]);
+  const { HTMLElement, HTMLVideoElement } = page.document.defaultView!;
+  // jsdom does not count a player among what takes the focus; browsers do.
+  HTMLVideoElement.prototype.focus = function focus(options) {
+    this.tabIndex = 0;
+    HTMLElement.prototype.focus.call(this, options);
+  };
+  page.get('figure video').focus();
+  await grow([video, FOUR[1]!]);
+  assert.ok(page.document.activeElement === page.get('[data-media-pack] video'));
+});
+
+test('the focus follows the card into the pack, and closing the viewer gives it back there', async (t) => {
+  for (const selector of ['figure .chat-media-frame', 'figure button.chat-media-action', 'figure a[download]']) {
+    const { page, grow, button } = await show(t, [FOUR[0]!]);
+    page.get(selector).focus();
+    await grow(FOUR.slice(0, 2));
+    assert.ok(page.document.activeElement === button('Enlarge'), selector);
+  }
+  const { page, grow, button } = await show(t, [FOUR[0]!]);
+  await page.click(page.get('figure .chat-media-frame'));
+  await grow(FOUR.slice(0, 2));
+  assert.ok(page.document.activeElement?.closest('dialog'), 'the viewer keeps it while it is open');
+  await page.key('Escape');
+  assert.ok(page.document.activeElement === button('Enlarge'));
+});
+
+test('a pack that forms never takes the focus from somewhere else', async (t) => {
+  const { page, grow } = await show(t, [FOUR[0]!]);
+  const composer = page.document.createElement('textarea');
+  page.document.body.append(composer);
+  composer.focus();
+  await grow(FOUR.slice(0, 2));
+  assert.ok(page.document.activeElement === composer);
+  composer.blur();
+  await grow(FOUR);
+  assert.ok(page.document.activeElement === page.document.body);
+});
+
+test('a pack that forms with the focus nowhere leaves it there', async (t) => {
+  const { page, grow } = await show(t, [FOUR[0]!]);
+  await grow(FOUR.slice(0, 2));
+  assert.ok(page.document.activeElement === page.document.body);
+});
+
 test('a video plays in place, keeps its keys, and stops when the pack moves on or is enlarged', async (t) => {
   const { page, stage, button, said } = await show(t, [video, FOUR[1]!]);
   const player = page.get<HTMLVideoElement>('[data-media-pack] video');

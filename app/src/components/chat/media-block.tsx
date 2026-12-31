@@ -17,13 +17,13 @@
  * from the Timon origin; the caption and the host are text nodes. No HTML.
  */
 
-import React, { createContext, useContext, useState, type ReactElement } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { Download, Maximize2 } from 'lucide-react';
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { CHAT_MEDIA_SLOT } from '@/lib/plugin-host/slots';
 import { chatMediaDownloadUrl, chatMediaUrl, mediaName, mediaProvenance, type ChatMediaBlock } from '@/lib/chat-media';
 import { t } from '@/lib/i18n';
-import { ChatMediaPack } from './media-pack';
+import { ChatMediaPack, type CardLeft } from './media-pack';
 import { ChatMediaViewer } from './media-viewer';
 
 export { CHAT_MEDIA_SLOT };
@@ -45,8 +45,8 @@ export function ChatMediaSlot({ block, missionId }: ChatMediaValue) {
   );
 }
 
-/** Opens the viewer on the card's image. Not part of what a plugin's card reads. */
-const EnlargeContext = createContext<(() => void) | null>(null);
+/** The product's card and its list. Not part of what a plugin's card reads. */
+const CardContext = createContext<{ enlarge: () => void; left: RefObject<CardLeft | null>; setHeld: (held: boolean) => void } | null>(null);
 
 /**
  * Whether media shown in a row are drawn as one pack: only while the product's
@@ -63,19 +63,27 @@ export function ChatMediaList({ blocks, missionId }: { blocks: readonly ChatMedi
   // Held here, not in the card: the next image of the turn turns the card into
   // a pack, which must not close the viewer the person is looking at.
   const [open, setOpen] = useState(false);
+  // The card's video fills the screen or floats in its own window: that player cannot be replaced, the pack waits.
+  const [held, setHeld] = useState(false);
   const enlarge = () => setOpen(true);
+  const left = useRef<CardLeft | null>(null);
+  const enlargeButton = useRef<HTMLButtonElement>(null);
+  /** The card that opened the viewer may be gone since, and the focus with it. */
+  const onClosed = () => {
+    if (document.activeElement === document.body) enlargeButton.current?.focus({ preventScroll: true });
+  };
   const [only, ...others] = blocks;
   if (!packs || !only) {
     return <>{blocks.map((block) => <ChatMediaSlot key={block.file} block={block} missionId={missionId} />)}</>;
   }
   return (
     <>
-      {others.length ? (
-        <ChatMediaPack items={blocks} index={index} onIndex={setIndex} onEnlarge={enlarge} missionId={missionId} />
+      {others.length && !held ? (
+        <ChatMediaPack items={blocks} index={index} onIndex={setIndex} onEnlarge={enlarge} enlargeButton={enlargeButton} left={left} missionId={missionId} />
       ) : (
-        <EnlargeContext.Provider value={enlarge}><ChatMediaSlot block={only} missionId={missionId} /></EnlargeContext.Provider>
+        <CardContext.Provider value={{ enlarge, left, setHeld }}><ChatMediaSlot block={only} missionId={missionId} /></CardContext.Provider>
       )}
-      <ChatMediaViewer open={open} onClose={() => setOpen(false)} items={blocks} start={index} onMove={setIndex} missionId={missionId} />
+      <ChatMediaViewer open={open} onClose={() => setOpen(false)} onClosed={onClosed} items={blocks} start={index} onMove={setIndex} missionId={missionId} />
     </>
   );
 }
@@ -83,8 +91,36 @@ export function ChatMediaList({ blocks, missionId }: { blocks: readonly ChatMedi
 /** The product's card: preview, enlarge, download. */
 export function ChatMediaCard() {
   const value = useChatMedia();
-  const openViewer = useContext(EnlargeContext);
+  const list = useContext(CardContext);
+  const left = list?.left;
+  const figure = useRef<HTMLElement>(null);
   const [failed, setFailed] = useState(false);
+  // On its way out but still in the page: the focus and the video are lost right after.
+  useLayoutEffect(() => () => {
+    const card = figure.current;
+    if (!card || !left) return;
+    const video = card.querySelector('video');
+    left.current = {
+      focused: card.contains(document.activeElement),
+      video: video && { currentTime: video.currentTime, volume: video.volume, muted: video.muted, playbackRate: video.playbackRate, paused: video.paused, focused: video === document.activeElement },
+    };
+  }, [left]);
+  const setHeld = list?.setHeld;
+  useEffect(() => {
+    const video = figure.current?.querySelector('video');
+    if (!video || !setHeld) return;
+    const update = (event: Event) => setHeld(
+      event.type === 'webkitbeginfullscreen' || document.fullscreenElement === video || document.pictureInPictureElement === video,
+    );
+    // The `webkit` ones are the iPhone's, which has no `fullscreenElement`.
+    const events = ['fullscreenchange', 'enterpictureinpicture', 'leavepictureinpicture', 'webkitbeginfullscreen', 'webkitendfullscreen'];
+    events.forEach((type) => video.addEventListener(type, update));
+    return () => {
+      events.forEach((type) => video.removeEventListener(type, update));
+      setHeld(false);
+    };
+    // `failed`: a player that gives way to the error message holds nothing any more.
+  }, [setHeld, failed]);
   if (!value) return null;
   const { block, missionId } = value;
   const src = chatMediaUrl(missionId, block.file);
@@ -92,7 +128,7 @@ export function ChatMediaCard() {
   const enlarge = (event: React.MouseEvent<HTMLButtonElement>) => {
     // Safari does not focus a clicked button, and closing gives the focus back to what had it.
     event.currentTarget.focus({ preventScroll: true });
-    openViewer?.();
+    list?.enlarge();
   };
 
   if (failed) {
@@ -105,7 +141,7 @@ export function ChatMediaCard() {
   }
 
   return (
-    <figure className="chat-media" data-media-kind={block.kind}>
+    <figure ref={figure} className="chat-media" data-media-kind={block.kind}>
       {block.kind === 'video' ? (
         <video
           className="chat-media-el"

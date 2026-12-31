@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { ChatMediaBlock } from './chat-media';
-import { packShownMedia } from './media-pack';
+import { packShownMedia, packStart } from './media-pack';
 
 type Msg = {
   id: string; role: string; content: string; turn?: number;
@@ -51,6 +51,15 @@ test('reasoning between two images does not cut the pack, and is kept', () => {
   assert.equal(rest.length, 0);
   assert.equal(pack?.media?.length, 2);
   assert.match(pack?.thinking ?? '', /Now the cart\./);
+});
+
+test('drawing starts at the pack the window falls in, and nowhere else', () => {
+  const at = (messages: Msg[], from: number) => packStart(messages, from);
+  const thread = [call('q', 'Read'), call('a', SHOW), media(1), call('b', SHOW), media(2), call('c', SHOW), media(3), call('d', SHOW), call('e', 'Read'), media(4)];
+  assert.deepEqual(thread.map((_, i) => at(thread, i)), [0, 1, 2, 2, 2, 2, 2, 7, 8, 9]);
+  assert.equal(at([media(1), media(2, 2), media(3, 2)], 2), 1, 'a pack stops at its turn');
+  assert.equal(at([media(1), { ...call('b', SHOW), content: 'And:' }, media(2)], 2), 2);
+  assert.equal(at([], 0), 0);
 });
 
 test('what is before `from` is left as it is, and the messages are not changed', () => {
