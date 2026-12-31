@@ -107,7 +107,7 @@ export function ReportingLine({ agent, roster, poles, projects = [], onChanged }
       <span className="text-[11.5px] font-medium text-muted-foreground">{t('orchestration.reportsTo.label')}</span>
       <div className="flex flex-col gap-2 rounded-lg bg-muted/30 px-3 py-2.5">
         <div className="flex items-center gap-3">
-          {shown && <FramedFace visage={agentFace(shown, roster, projects)} className="size-7" glyphClassName="text-[11px]" />}
+          {shown && <FramedFace visage={agentFace(shown, roster, projects)} className="size-7" size={28} glyphClassName="text-[11px]" />}
           <span className="flex min-w-0 flex-1 flex-col">
             <span data-reporting-line-value className="truncate text-[12.5px] font-medium">
               {shown ? labelOf(shown) : fallbackText}

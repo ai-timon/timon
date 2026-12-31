@@ -168,7 +168,7 @@ function Row({ agent, roster, projects, tags }: {
   const shown = useAgentLabel(agent.name);
   return (
     <>
-      <FramedFace visage={agentFace(agent.name, roster, projects)} className="size-7" glyphClassName="text-[11px]" />
+      <FramedFace visage={agentFace(agent.name, roster, projects)} className="size-7" size={28} glyphClassName="text-[11px]" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[12.5px] font-medium">{shown}</span>
         {(agent.project || agent.role) && (
