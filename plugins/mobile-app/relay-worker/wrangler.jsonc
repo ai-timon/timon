@@ -1,0 +1,18 @@
+{
+  "name": "timon-relay",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  // No logs: the relay keeps no record of anything.
+  "observability": { "enabled": false },
+  // Without an explicit list, no machine is allowed.
+  "vars": { "ALLOWED_HOSTS": "" },
+  "durable_objects": { "bindings": [{ "name": "MACHINE", "class_name": "Machine" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Machine"] }],
+  "ratelimits": [
+    { "name": "PER_IP", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } },
+    { "name": "PER_PHONE", "namespace_id": "1002", "simple": { "limit": 300, "period": 60 } }
+  ]
+}
