@@ -174,6 +174,28 @@ test('a param key is any 1 to 64 characters, as in the engine', () => {
   assert.equal(parseIslandsProposal({ view: '/', open: { content: { type: 'a:b', params: { 'a\nb': 1 } }, edge: 'right' } })?.success, false);
 });
 
+test('a param named like an Object.prototype member and declared by no one is refused', () => {
+  for (const name of ['constructor', 'toString', 'hasOwnProperty']) {
+    assert.deepEqual(codes({ open: { content: board({ id: 'q3', [name]: 'x' }), edge: 'right' } }), ['invalid_params'], name);
+  }
+});
+
+test('a declared param named like an Object.prototype member is read from the proposal only', () => {
+  const check = (params: Record<string, unknown>, required = false) => {
+    const named: StoredIslandSnapshot = { at: 1, types: [{ type: '@acme/board:board', title: 'Board', params: {
+      toString: { type: 'string', required, maxLength: 4 },
+    } }] };
+    const parsed = parseIslandsProposal({ view: '/', open: { content: board(params), edge: 'right' } });
+    assert.ok(parsed?.success);
+    return validateIslandsProposal(parsed.data, { ...ctx, snapshot: named }).problems.map((p) => p.message);
+  };
+  assert.deepEqual(check({}), []);
+  assert.deepEqual(check({}, true), ['open.content: param toString is required']);
+  assert.deepEqual(check({ toString: 'ok' }), []);
+  assert.deepEqual(check({ toString: 1 }), ['open.content: param toString must be a string']);
+  assert.deepEqual(check({ toString: 'too long' }), ['open.content: param toString is longer than 4']);
+});
+
 test('a preset drops the volatile params of each tab, in the tree and in the popups, and nothing else', () => {
   const types = [
     { type: '@timon/terminal-web:session', title: 'Terminal', volatileParams: ['sessionId', 'fresh'] },
