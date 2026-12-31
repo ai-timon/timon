@@ -89,7 +89,7 @@ Method B changes nothing in Timon. Methods A, C and D add one line (`daemon.behi
 
 Open the interface through the tunnel of step 0, then **Settings → Access & network → Web interface**. The tab tells you, from the server's own point of view, what is done and what is missing:
 
-- **Remote access** shows *Tailscale not installed*, *Tailscale is stopped*, *Not published yet* or *Ready* (with the address to open).
+- **Remote access** shows *Tailscale not installed*, *Tailscale is stopped*, *Tailscale is connected* (Timon sees the connection but [not what it publishes](#troubleshooting)), *Not published yet* or *Ready* (with the address to open).
 - A numbered list gives the **exact commands for this server**, with the right port already filled in: install Tailscale, connect the server to your tailnet, publish Timon over HTTPS. Run them on the server; the tab ticks each step off by itself.
 - **Security** and **Install as an app** tell you whether the listener, the sign-in and the address are in the state you want.
 
@@ -390,6 +390,7 @@ Claude, ChatGPT, Cursor and other AI apps can use Timon's tools from the same ad
 | The built-in terminal or live updates freeze behind nginx | WebSocket headers or buffering | Add the `Upgrade`, `Connection` and `proxy_buffering off` lines of [method C](#nginx) |
 | `tailscale serve` refuses to publish | HTTPS certificates or MagicDNS are not enabled for your tailnet | Enable both in the Tailscale admin console, then run the command again |
 | *Tailscale is stopped* in the Web interface tab | The server is not connected to the tailnet | Run `sudo tailscale up` on the server |
+| *Tailscale is connected* in the Web interface tab, but Timon cannot read what it publishes | On a Mac, the Mac App Store version of Tailscale does not let a background service run its command | Nothing to fix if your tailnet address already opens. To see the address in the tab, replace the app with the [standalone version of Tailscale](https://tailscale.com/kb/1065/macos-variants): remove the App Store version and restart the Mac first, the two cannot run together |
 | The tailnet address does not load from your phone | The phone is not signed into the same Tailscale account, or nothing is published | Check `tailscale serve status` on the server, and the Tailscale app on the phone |
 | First account refused: *Setup token missing or wrong* | A listener is not on the loopback, so the form asks for the one-time token | Run `timon setup-token` on the server and paste the result, or put the listeners back on `127.0.0.1`, restart, and create the account through the tunnel of step 0 |
 | The daemon does not start, exit code 2, the log mentions authentication being disabled on a non-loopback interface | `daemon.auth` is `"off"` while the daemon listens beyond the loopback | Remove the `auth` line (the default is `"auto"`), or set the host back to `127.0.0.1` |
