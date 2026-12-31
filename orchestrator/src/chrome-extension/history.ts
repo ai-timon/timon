@@ -44,8 +44,10 @@ function assistantMessage(p: Record<string, unknown>): HistoryMessage | null {
   return text ? { role: 'assistant', text } : null;
 }
 
-/** The last `limit` messages of a conversation, oldest first. */
+/** The last `limit` messages of a conversation, oldest first; none when `limit` is below one or not a number. */
 export function historyOf(rows: Row[], limit = 100): HistoryMessage[] {
+  // slice(-0) and slice(NaN) keep everything, slice(1) all but the first: such a limit must not reach it.
+  if (!(limit >= 1)) return [];
   const out: HistoryMessage[] = [];
   for (const row of rows) {
     if (row.type !== 'user' && row.type !== 'assistant') continue;
@@ -54,5 +56,5 @@ export function historyOf(rows: Row[], limit = 100): HistoryMessage[] {
     const message = row.type === 'user' ? userMessage(payload) : assistantMessage(payload);
     if (message && message.text.trim()) out.push(message);
   }
-  return out.slice(-limit);
+  return out.slice(-Math.floor(limit));
 }
