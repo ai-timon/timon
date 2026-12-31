@@ -54,6 +54,37 @@ function readConfigText(file: string): string | undefined {
   return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 }
 
+type PluginPolicy = ReturnType<typeof config>['pluginPolicy'];
+
+/**
+ * Applies `change` to the `pluginPolicy` of the file. It edits the raw section and
+ * says whether there is something to write: when not, the file stays byte for byte
+ * what the operator wrote.
+ */
+function savePluginPolicy(file: string, change: (policy: Record<string, unknown>, disk: PluginPolicy) => boolean): void {
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  try {
+    const raw = readConfigText(file);
+    const disk = loadConfig(file, { readonly: true }).pluginPolicy;
+    const saved = object(raw === undefined ? {} : JSON.parse(raw));
+    const policy = object(saved.pluginPolicy);
+    if (!change(policy, disk)) return;
+    saved.pluginPolicy = policy;
+    const mode = raw === undefined ? 0o600 : statSync(file).mode & 0o777;
+    writeFileSync(temporary, `${JSON.stringify(saved, null, 2)}\n`, { flag: 'wx', mode });
+    loadConfig(temporary, { readonly: true });
+    if (readConfigText(file) !== raw) {
+      throw new PluginPolicyGrantError(409, 'config-changed', 'timon.config.json changed while saving the permission; retry the change');
+    }
+    renameSync(temporary, file);
+  } catch (error) {
+    if (error instanceof PluginPolicyGrantError) throw error;
+    throw new PluginPolicyGrantError(409, 'config-write-failed', 'the permission could not be saved to timon.config.json');
+  } finally {
+    try { rmSync(temporary, { force: true }); } catch { /* Preserve the original config error. */ }
+  }
+}
+
 /** Whether the file held the grant before: a caller that rolls back withdraws only what it added. */
 function writePluginPolicyScope(
   manifest: GrantManifest, scope: PluginPolicyScope, grant: boolean, file: string,
@@ -63,13 +94,8 @@ function writePluginPolicyScope(
   }
 
   const { id } = manifest;
-  const temporary = `${file}.${randomUUID()}.tmp`;
   let before = false;
-  try {
-    const raw = readConfigText(file);
-    const disk = loadConfig(file, { readonly: true }).pluginPolicy;
-    const saved = object(raw === undefined ? {} : JSON.parse(raw));
-    const policy = object(saved.pluginPolicy);
+  savePluginPolicy(file, (policy, disk) => {
     if (scope.kind === 'missions:spawn') {
       if (grant && (disk.spawn.denied.includes(id) || config().pluginPolicy.spawn.denied.includes(id))) {
         throw new PluginPolicyGrantError(409, 'spawn-denied', 'the plugin is explicitly denied mission spawning in timon.config.json');
@@ -98,23 +124,8 @@ function writePluginPolicyScope(
       else delete byPlugin[id];
       policy.http = { ...http, byPlugin };
     }
-    // Nothing to change: the file stays byte for byte what the operator wrote.
-    if (before !== grant) {
-      saved.pluginPolicy = policy;
-      const mode = raw === undefined ? 0o600 : statSync(file).mode & 0o777;
-      writeFileSync(temporary, `${JSON.stringify(saved, null, 2)}\n`, { flag: 'wx', mode });
-      loadConfig(temporary, { readonly: true });
-      if (readConfigText(file) !== raw) {
-        throw new PluginPolicyGrantError(409, 'config-changed', 'timon.config.json changed while saving the permission; retry the change');
-      }
-      renameSync(temporary, file);
-    }
-  } catch (error) {
-    if (error instanceof PluginPolicyGrantError) throw error;
-    throw new PluginPolicyGrantError(409, 'config-write-failed', 'the permission could not be saved to timon.config.json');
-  } finally {
-    try { rmSync(temporary, { force: true }); } catch { /* Preserve the original config error. */ }
-  }
+    return before !== grant;
+  });
 
   if (file === CONFIG_FILE) narrowLivePluginGrants();
   return { before };
