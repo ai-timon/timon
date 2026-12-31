@@ -13,8 +13,8 @@ import { IconButton } from '@/components/kit/actions';
 import { cn } from '@/components/kit/cn';
 import { chatMediaUrl, mediaIsServed, mediaName, mediaProvenance, type ChatMediaBlock } from '@/lib/chat-media';
 import { t } from '@/lib/i18n';
-import { swipeOffset, swipeStep, type Point } from '@/lib/media-viewer';
 import { UnplayableVideo } from './media-viewer';
+import { useMediaSwipe } from './use-media-swipe';
 
 type Failure = 'failed' | 'unplayable';
 
@@ -26,12 +26,11 @@ export function ChatMediaPack({ items, index, onIndex, onEnlarge, missionId }: {
   missionId: string;
 }): ReactElement | null {
   const [failures, setFailures] = useState<Readonly<Record<number, Failure | undefined>>>({});
-  /** How far a swiping finger pulls the image, null when none does. */
-  const [pull, setPull] = useState<number | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const enlargeButton = useRef<HTMLButtonElement>(null);
-  const swipe = useRef<(Point & { id: number; time: number }) | null>(null);
   const swiped = useRef(false);
+
+  const swipe = useMediaSwipe(index, items.length, (step) => goTo(index + step));
 
   const block = items[index];
   if (!block) return null;
@@ -63,38 +62,23 @@ export function ChatMediaPack({ items, index, onIndex, onEnlarge, missionId }: {
   };
   const onPointerDown = (event: PointerEvent) => {
     swiped.current = false;
-    // A second finger is a pinch of the page, not a swipe.
-    const alone = event.isPrimary && event.pointerType !== 'mouse' && !(event.target as Element).closest('video, a');
-    swipe.current = alone ? { id: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now() } : null;
-    setPull(null);
+    swipe.start(event, !(event.target as Element).closest('video, a'));
   };
-  const onPointerMove = (event: PointerEvent) => {
-    const from = swipe.current;
-    if (from?.id === event.pointerId) setPull(swipeOffset(event.clientX - from.x, index > 0, index < items.length - 1));
-  };
-  // The browser takes a vertical move for the scroll and cancels the pointer.
   const onPointerEnd = (event: PointerEvent) => {
-    const from = swipe.current;
-    if (from?.id !== event.pointerId) return;
-    swipe.current = null;
-    setPull(null);
-    if (event.type !== 'pointerup') return;
-    const step = swipeStep(event.clientX - from.x, event.clientY - from.y, performance.now() - from.time);
-    swiped.current = step !== 0;
-    if (step) goTo(index + step);
+    swiped.current = swipe.end(event);
   };
   const onClick = (event: MouseEvent) => {
     if (!swiped.current && !(event.target as Element).closest('video, a')) enlarge();
   };
 
   return (
-    <div role="group" aria-label={t('chatMedia.pack')} data-media-pack="" className="my-2 w-full max-w-[520px] text-kit-foreground" onKeyDown={onKeyDown}>
+    <div role="group" aria-label={t('chatMedia.pack')} data-media-pack="" className="my-2 w-full max-w-[520px] rounded-kit-card bg-kit-surface-sunken p-2 text-kit-foreground" onKeyDown={onKeyDown}>
       <div
         ref={stage}
         // `pan-y`: the page scrolls under a vertical move, and a sideways one never turns the page of a phone.
         className="relative isolate mr-6 aspect-[16/10] cursor-zoom-in touch-pan-y select-none"
         onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
+        onPointerMove={swipe.move}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
         onClick={onClick}
@@ -105,7 +89,7 @@ export function ChatMediaPack({ items, index, onIndex, onEnlarge, missionId }: {
             block={item}
             missionId={missionId}
             offset={i - index}
-            pull={i === index ? pull : null}
+            pull={i === index ? swipe.pull : null}
             failure={failures[i]}
             onFail={(failure) => setFailures((known) => ({ ...known, [i]: failure }))}
           />
@@ -116,15 +100,19 @@ export function ChatMediaPack({ items, index, onIndex, onEnlarge, missionId }: {
         )}
       </div>
       <div className="mr-6 flex flex-wrap items-center gap-x-2 pt-1">
-        {/* Two lines kept for every item, or a longer caption would move the thread. */}
-        <div className="flex h-10 min-w-0 flex-[1_1_11rem] flex-col justify-center" title={name}>
+        {/* Two lines kept for every item, or a longer caption would move the thread; above the buttons only where they leave it next to nothing. */}
+        <div className="flex h-10 min-w-0 flex-[1_1_6rem] flex-col justify-center" title={name}>
           <span className={cn('text-kit-ui font-semibold [overflow-wrap:anywhere]', block.source === 'url' && block.caption ? 'truncate' : 'line-clamp-2')}>{name}</span>
           {block.source === 'url' && block.caption && (
             <span className="truncate text-kit-small text-kit-muted-foreground">{mediaProvenance(block)}</span>
           )}
         </div>
         <div className="ml-auto flex shrink-0 items-center">
-          <span className="mr-1 whitespace-nowrap text-kit-small tabular-nums text-kit-muted-foreground">{position}</span>
+          {/* As wide as the longest one: "10 of 12" would otherwise wrap a bar that "9 of 12" does not. */}
+          <span className="mr-1 grid whitespace-nowrap text-right text-kit-small tabular-nums text-kit-muted-foreground">
+            <span className="col-start-1 row-start-1">{position}</span>
+            <span aria-hidden="true" className="invisible col-start-1 row-start-1">{t('chatMedia.position', { index: items.length, total: items.length })}</span>
+          </span>
           <IconButton ref={enlargeButton} aria-label={t('chatMedia.enlarge')} icon={<Maximize2 />} onClick={enlarge} />
           {/* `aria-disabled`: a button that disables itself would drop the focus, and the arrow keys with it. */}
           <IconButton aria-label={t('chatMedia.previous')} aria-disabled={index === 0 || undefined} icon={<ChevronLeft />} onClick={() => goTo(index - 1)} />
@@ -162,7 +150,7 @@ function Card({ block, missionId, offset, pull, failure, onFail }: {
     <div
       inert={!current}
       className={cn(
-        'absolute inset-0 flex origin-right items-center justify-center overflow-hidden rounded-kit-card bg-kit-surface-sunken',
+        'absolute inset-0 flex origin-right items-center justify-center overflow-hidden rounded-kit-card bg-kit-surface-0 dark:bg-kit-surface-2',
         pull === null && 'duration-kit-base ease-kit-out motion-safe:transition-[transform,opacity]',
         POSE[offset],
       )}
@@ -197,8 +185,8 @@ function Card({ block, missionId, offset, pull, failure, onFail }: {
             className="max-h-full max-w-full object-contain"
           />
         )}
-      {/* Two white images would read as one: the one behind is dimmed. In the light theme a hint of it also parts the front one from a white bubble. */}
-      <span aria-hidden="true" className={cn('pointer-events-none absolute inset-0 bg-kit-scrim duration-kit-base motion-safe:transition-opacity', offset === 1 ? 'opacity-60' : 'opacity-20 dark:opacity-0')} />
+      {/* Two white images would read as one: the one behind is dimmed. */}
+      <span aria-hidden="true" className={cn('pointer-events-none absolute inset-0 bg-kit-scrim duration-kit-base motion-safe:transition-opacity', offset === 1 ? 'opacity-60' : 'opacity-0')} />
     </div>
   );
 }
