@@ -18,7 +18,7 @@ import { CloseButton } from '@/components/kit/overlays/dialog-close';
 import { Layer } from '@/components/kit/overlays/dialog-layer';
 import { KIT_FILL, KIT_FOCUS_INSET } from '@/components/kit/states';
 import { watchOnScreen } from '@/components/mascot/use-on-screen';
-import { chatMediaDownloadUrl, chatMediaUrl, mediaProvenance, type ChatMediaBlock } from '@/lib/chat-media';
+import { chatMediaDownloadUrl, chatMediaUrl, mediaIsServed, mediaName, mediaProvenance, type ChatMediaBlock } from '@/lib/chat-media';
 import { t } from '@/lib/i18n';
 import { formatPercent } from '@/lib/intl';
 import {
@@ -31,6 +31,8 @@ type MediaList = {
   items: readonly ChatMediaBlock[];
   /** Position in `items` of the first one shown. */
   start?: number;
+  /** The person went to another one. */
+  onMove?: (index: number) => void;
   missionId: string;
 };
 
@@ -39,13 +41,12 @@ type Gesture =
   | { type: 'swipe'; start: Point; time: number }
   | { type: 'pinch'; start: [Point, Point]; from: View };
 
-type Load = 'ready' | 'failed';
+/** `unplayable`: the file is there, in a format this browser does not read. */
+type Load = 'ready' | 'failed' | 'unplayable';
 
 const PAN_KEYS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
 };
-
-const nameOf = (block: ChatMediaBlock) => block.caption || mediaProvenance(block);
 
 /**
  * The library's bare layer rather than its `Dialog` or `Sheet`: those hold a
@@ -71,7 +72,7 @@ export function ChatMediaViewer({ open, onClose, ...list }: MediaList & { open: 
   );
 }
 
-function Viewer({ items, start = 0, missionId, titleId, onClose }: MediaList & { titleId: string; onClose: () => void }) {
+function Viewer({ items, start = 0, onMove, missionId, titleId, onClose }: MediaList & { titleId: string; onClose: () => void }) {
   const [index, setIndex] = useState(start);
   const [view, setView] = useState<View>(FITTED);
   /** How far a swiping finger pulls the images, null when none does. */
@@ -111,6 +112,7 @@ function Viewer({ items, start = 0, missionId, titleId, onClose }: MediaList & {
     setPull(null);
     setJumped(Math.abs(next - index) > 1);
     setIndex(next);
+    onMove?.(next);
     show(FITTED);
   };
   const pointAt = (event: { clientX: number; clientY: number }): Point => {
@@ -170,7 +172,7 @@ function Viewer({ items, start = 0, missionId, titleId, onClose }: MediaList & {
   };
   const onPointerDown = (event: PointerEvent) => {
     // A video keeps its own controls, its timeline above all.
-    if (event.button !== 0 || (event.target as Element).closest('video, button')) return;
+    if (event.button !== 0 || (event.target as Element).closest('video, button, a')) return;
     stage.current?.setPointerCapture?.(event.pointerId);
     fingers.current.set(event.pointerId, pointAt(event));
     begin(event.pointerType !== 'mouse');
@@ -223,7 +225,7 @@ function Viewer({ items, start = 0, missionId, titleId, onClose }: MediaList & {
   };
 
   if (!block) return null;
-  const name = nameOf(block);
+  const name = mediaName(block);
   const position = t('chatMedia.position', { index: index + 1, total: items.length });
   const previous = { name: t('chatMedia.previous'), shortcut: '←', off: index === 0, onClick: () => goTo(index - 1), icon: <ChevronLeft /> };
   const next = { name: t('chatMedia.next'), shortcut: '→', off: index === items.length - 1, onClick: () => goTo(index + 1), icon: <ChevronRight /> };
@@ -237,7 +239,7 @@ function Viewer({ items, start = 0, missionId, titleId, onClose }: MediaList & {
     >
       <div className="flex shrink-0 items-center gap-1 py-1 pl-4 pr-1 sm:gap-2 sm:py-3 sm:pl-6 sm:pr-4">
         <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="truncate text-kit-title" title={name}>{name}</h2>
+          <h2 id={titleId} className="max-h-24 overflow-y-auto text-kit-title [overflow-wrap:anywhere]">{name}</h2>
           {block.caption && <p className="truncate text-kit-small text-kit-muted-foreground">{mediaProvenance(block)}</p>}
         </div>
         {!failed && (
@@ -285,7 +287,7 @@ function Viewer({ items, start = 0, missionId, titleId, onClose }: MediaList & {
               <Slide
                 key={i}
                 block={item}
-                src={chatMediaUrl(missionId, item.file)}
+                missionId={missionId}
                 offset={i}
                 current={i === index}
                 roomForArrows={many}
@@ -346,9 +348,9 @@ function Control({ name, shortcut, off, ...props }: Omit<IconButtonProps, 'aria-
   );
 }
 
-function Slide({ block, src, offset, current, roomForArrows, load, onLoad, view, imageRef }: {
+function Slide({ block, missionId, offset, current, roomForArrows, load, onLoad, view, imageRef }: {
   block: ChatMediaBlock;
-  src: string;
+  missionId: string;
   offset: number;
   current: boolean;
   roomForArrows: boolean;
@@ -357,6 +359,7 @@ function Slide({ block, src, offset, current, roomForArrows, load, onLoad, view,
   view: View;
   imageRef: React.Ref<HTMLImageElement> | undefined;
 }) {
+  const src = chatMediaUrl(missionId, block.file);
   const video = useRef<HTMLVideoElement>(null);
   // A neighbour stays mounted: left playing, it would go on out of sight.
   useEffect(() => {
@@ -374,9 +377,11 @@ function Slide({ block, src, offset, current, roomForArrows, load, onLoad, view,
         onRetry={() => onLoad(undefined)}
       />
     );
+  } else if (load === 'unplayable') {
+    content = <UnplayableVideo block={block} missionId={missionId} />;
   } else if (block.kind === 'video') {
     content = (
-      <video ref={video} src={src} controls preload="metadata" playsInline onError={() => onLoad('failed')} className="max-h-full max-w-full" />
+      <video ref={video} src={src} controls preload="metadata" playsInline onError={() => { void mediaIsServed(src).then((served) => onLoad(served ? 'unplayable' : 'failed')); }} className="max-h-full max-w-full" />
     );
   } else {
     content = (
@@ -390,7 +395,7 @@ function Slide({ block, src, offset, current, roomForArrows, load, onLoad, view,
         <img
           ref={imageRef}
           src={src}
-          alt={nameOf(block)}
+          alt={mediaName(block)}
           draggable={false}
           referrerPolicy="no-referrer"
           onLoad={() => onLoad('ready')}
@@ -408,6 +413,26 @@ function Slide({ block, src, offset, current, roomForArrows, load, onLoad, view,
       style={{ left: `${offset * 100}%` }}
     >
       {content}
+    </div>
+  );
+}
+
+/** A video in a format this browser does not read: it is not lost, it opens elsewhere. */
+export function UnplayableVideo({ block, missionId }: { block: ChatMediaBlock; missionId: string }): ReactElement {
+  return (
+    <div className="flex max-w-full flex-col items-center gap-1 p-4 text-center text-kit-foreground">
+      <span className="text-kit-ui font-semibold">{t('chatMedia.unplayable')}</span>
+      <span className="text-balance text-kit-small text-kit-muted-foreground">{t('chatMedia.unplayableHint')}</span>
+      <a
+        href={chatMediaDownloadUrl(missionId, block.file)}
+        download
+        referrerPolicy="no-referrer"
+        // In a bubble, every link takes the look of a link in a text.
+        className={buttonClass({ variant: 'secondary', className: 'mt-2 gap-2 !text-kit-foreground !no-underline' })}
+      >
+        <Download aria-hidden="true" strokeWidth={1.75} className="size-kit-icon-size" />
+        {t('chatMedia.download')}
+      </a>
     </div>
   );
 }
@@ -467,8 +492,8 @@ function Thumbnail({ block, src, position, current, onPick }: {
       type="button"
       tabIndex={-1}
       onClick={onPick}
-      aria-label={`${nameOf(block)}, ${position}`}
-      title={nameOf(block)}
+      aria-label={`${mediaName(block)}, ${position}`}
+      title={mediaName(block)}
       aria-current={current || undefined}
       className={cn('shrink-0 rounded-kit-item p-1', KIT_FILL, KIT_FOCUS_INSET, current ? '[--kit-fill:var(--kit-control)]' : '[--kit-fill:transparent]')}
     >

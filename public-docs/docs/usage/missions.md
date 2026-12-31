@@ -375,7 +375,9 @@ Paste an image into the message box, drop files on it, or use the paperclip. Ima
 
 An agent shows a picture or a video with its `chat_show_media` tool. It appears in the conversation as a card: click the preview to enlarge it, or use **Download**. Videos play in place.
 
-An enlarged image fills the window:
+Images and videos shown one after the other in the same turn form a pack: the first one in front, the next ones showing behind it. Browse it with the arrow buttons, the left and right arrow keys once one of its buttons has the focus, or a swipe on a phone. A text, another action of the agent or an HTML card in between starts a new pack. A video your browser cannot play stays in the pack, with **Download** to open it in another app.
+
+An enlarged image fills the window. Opened from a pack, it gives access to all its images, and closing it leaves the pack on the last one you looked at:
 
 - **Zoom** with the buttons at the bottom, the mouse wheel, two fingers, a double click, or the `+` and `-` keys. `0` or **Fit to window** shows the whole image again.
 - **Move around a zoomed image** by dragging it, or with the arrow keys.

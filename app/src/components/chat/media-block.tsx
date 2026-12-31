@@ -17,12 +17,13 @@
  * from the Timon origin; the caption and the host are text nodes. No HTML.
  */
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, type ReactElement } from 'react';
 import { Download, Maximize2 } from 'lucide-react';
-import { SlotSingle } from '@/lib/plugin-host/render';
+import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { CHAT_MEDIA_SLOT } from '@/lib/plugin-host/slots';
-import { chatMediaDownloadUrl, chatMediaUrl, mediaProvenance, type ChatMediaBlock } from '@/lib/chat-media';
+import { chatMediaDownloadUrl, chatMediaUrl, mediaName, mediaProvenance, type ChatMediaBlock } from '@/lib/chat-media';
 import { t } from '@/lib/i18n';
+import { ChatMediaPack } from './media-pack';
 import { ChatMediaViewer } from './media-viewer';
 
 export { CHAT_MEDIA_SLOT };
@@ -44,19 +45,54 @@ export function ChatMediaSlot({ block, missionId }: ChatMediaValue) {
   );
 }
 
+/** Opens the viewer on the card's image. Not part of what a plugin's card reads. */
+const EnlargeContext = createContext<(() => void) | null>(null);
+
+/**
+ * Whether media shown in a row are drawn as one pack: only while the product's
+ * own card holds the slot. A plugin's card gets every media, one by one.
+ */
+export function useMediaPacks(): boolean {
+  return useSlotEntries(CHAT_MEDIA_SLOT)[0]?.Component === ChatMediaCard;
+}
+
+/** The media of a bubble: a card for one, a pack for several. */
+export function ChatMediaList({ blocks, missionId }: { blocks: readonly ChatMediaBlock[]; missionId: string }): ReactElement {
+  const packs = useMediaPacks();
+  const [index, setIndex] = useState(0);
+  // Held here, not in the card: the next image of the turn turns the card into
+  // a pack, which must not close the viewer the person is looking at.
+  const [open, setOpen] = useState(false);
+  const enlarge = () => setOpen(true);
+  const [only, ...others] = blocks;
+  if (!packs || !only) {
+    return <>{blocks.map((block) => <ChatMediaSlot key={block.file} block={block} missionId={missionId} />)}</>;
+  }
+  return (
+    <>
+      {others.length ? (
+        <ChatMediaPack items={blocks} index={index} onIndex={setIndex} onEnlarge={enlarge} missionId={missionId} />
+      ) : (
+        <EnlargeContext.Provider value={enlarge}><ChatMediaSlot block={only} missionId={missionId} /></EnlargeContext.Provider>
+      )}
+      <ChatMediaViewer open={open} onClose={() => setOpen(false)} items={blocks} start={index} onMove={setIndex} missionId={missionId} />
+    </>
+  );
+}
+
 /** The product's card: preview, enlarge, download. */
 export function ChatMediaCard() {
   const value = useChatMedia();
-  const [open, setOpen] = useState(false);
+  const openViewer = useContext(EnlargeContext);
   const [failed, setFailed] = useState(false);
   if (!value) return null;
   const { block, missionId } = value;
   const src = chatMediaUrl(missionId, block.file);
-  const label = block.caption || mediaProvenance(block);
+  const label = mediaName(block);
   const enlarge = (event: React.MouseEvent<HTMLButtonElement>) => {
     // Safari does not focus a clicked button, and closing gives the focus back to what had it.
     event.currentTarget.focus({ preventScroll: true });
-    setOpen(true);
+    openViewer?.();
   };
 
   if (failed) {
@@ -120,9 +156,6 @@ export function ChatMediaCard() {
           </a>
         </span>
       </figcaption>
-      {block.kind === 'image' && (
-        <ChatMediaViewer open={open} onClose={() => setOpen(false)} items={[block]} missionId={missionId} />
-      )}
     </figure>
   );
 }

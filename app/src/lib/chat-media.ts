@@ -83,6 +83,23 @@ export function mediaProvenance(block: ChatMediaBlock): string {
   return t(block.kind === 'video' ? 'chatMedia.video' : 'chatMedia.image');
 }
 
+/** What a media is called: its caption, or where it comes from. */
+export function mediaName(block: ChatMediaBlock): string {
+  return block.caption || mediaProvenance(block);
+}
+
+/**
+ * Whether the file behind `url` is still there. A `<video>` reports a file
+ * that is gone and a format it cannot read with the same error.
+ */
+export async function mediaIsServed(url: string): Promise<boolean> {
+  try {
+    return (await fetch(url, { headers: { range: 'bytes=0-0' }, cache: 'no-store' })).ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Same-origin, through the Next proxy. `file` is validated, the mission id
  *  is encoded: nothing else enters the path. */
 export function chatMediaUrl(missionId: string, file: string): string {
