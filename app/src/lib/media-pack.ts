@@ -33,6 +33,22 @@ function onlyShowsMedia(m: Bubble): boolean {
     && !!m.tools?.length && m.tools.every((tool) => SHOW_MEDIA.test(tool.name ?? ''));
 }
 
+/**
+ * Where to draw the thread from so that no pack is cut: the first media of the
+ * pack that `from` falls in, `from` itself anywhere else.
+ */
+export function packStart(messages: readonly Bubble[], from: number): number {
+  const turn = messages[from]?.turn;
+  const inRow = (m: Bubble | undefined) => m?.role === 'agent' && m.turn === turn && (!!m.media?.length || onlyShowsMedia(m));
+  let next = from;
+  while (inRow(messages[next]) && !messages[next]?.media?.length) next += 1;
+  // Calls that no media follows are not part of the pack before them.
+  if (!inRow(messages[next])) return from;
+  let start = from;
+  for (let i = from - 1; inRow(messages[i]); i -= 1) if (messages[i]?.media?.length) start = i;
+  return start;
+}
+
 /** `messages` with the media shown in a row gathered in the bubble of the first; those before `from` are left alone. */
 export function packShownMedia<M extends Bubble>(messages: readonly M[], from = 0): M[] {
   const out = messages.slice(0, from);

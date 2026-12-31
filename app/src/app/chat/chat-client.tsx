@@ -204,7 +204,7 @@ import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
 import { chipInput } from '@/lib/chat-post';
 import { ChatMediaList, useMediaPacks } from '@/components/chat/media-block';
-import { packShownMedia } from '@/lib/media-pack';
+import { packShownMedia, packStart } from '@/lib/media-pack';
 import { BlockResizeContext, type BlockResizeHandler } from '@/components/chat/block-resize';
 import { ChatDocumentHostProvider, ChatUiDocumentSlot, type ChatDocumentHost } from '@/components/chat/ui-document-block';
 import {
@@ -1465,9 +1465,11 @@ export function ChatClient({
   /** First mounted message of the thread (`lib/thread-window.ts`): a long
    *  mission only mounts its tail. `null` = the tail, not yet pinned. */
   const [threadAnchor, setThreadAnchor] = useState<string | null>(null);
-  const threadStart = threadWindowStart(messages, threadAnchor);
-  /** The thread as drawn: only what is mounted is packed, so `threadStart` holds for both lists. */
+  const windowStart = threadWindowStart(messages, threadAnchor);
   const mediaPacks = useMediaPacks();
+  /** A pack that the window would cut is drawn from its first image. */
+  const threadStart = mediaPacks ? packStart(messages, windowStart) : windowStart;
+  /** The thread as drawn: only what is mounted is packed, so `threadStart` holds for both lists. */
   const thread = useMemo(() => (mediaPacks ? packShownMedia(messages, threadStart) : messages), [mediaPacks, messages, threadStart]);
   // The setup conversation starts on the bootstrap turn (the skill, sent by the daemon): the
   // person must meet their agent, not an instruction they never wrote.
@@ -1495,9 +1497,10 @@ export function ChatClient({
     if (signal) onSetupTrouble(signal);
   }, [messages, setup, onSetupTrouble]);
   useEffect(() => {
-    const pin = anchorToPin(messages, threadAnchor, threadStart);
+    // Not `threadStart`: 0 there, for a pack that opens the thread, would leave the window sliding.
+    const pin = anchorToPin(messages, threadAnchor, windowStart);
     if (pin) setThreadAnchor(pin);
-  }, [messages, threadAnchor, threadStart]);
+  }, [messages, threadAnchor, windowStart]);
   /** Distance from the bottom captured before older messages are mounted,
    *  restored right after so the line being read stays put. */
   const olderRestore = useRef<number | null>(null);

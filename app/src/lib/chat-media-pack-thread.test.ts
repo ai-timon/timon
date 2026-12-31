@@ -18,7 +18,7 @@ const says = (text: string) => step('assistant', { message: { content: [{ type: 
 const thinks = (thinking: string) => step('assistant', { message: { content: [{ type: 'thinking', thinking }] } });
 const calls = (id: string, name: string) => step('assistant', { message: { content: [{ type: 'tool_use', id, name, input: { caption: `Call ${id}` } }] } });
 const answers = (id: string) => step('user', { message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] } });
-const file = (n: number) => `aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee${n}.png`;
+const file = (n: number) => `aaaaaaaa-bbbb-4ccc-8ddd-${String(n).padStart(12, '0')}.png`;
 const media = (n: number) => step('media', { file: file(n), kind: 'image', mime: 'image/png', source: 'file', caption: `Image ${n}` });
 /** One `chat_show_media` call as it is stored: the call, its image while it runs, its answer. */
 const shows = (n: number): Step[] => [calls(`show-${n}`, 'mcp__timon__chat_show_media'), media(n), answers(`show-${n}`)];
@@ -198,6 +198,36 @@ test('the images codex generated during a turn arrive as one pack', async () => 
   await bothWays([ASK, says('Three ideas.'), step('result', { subtype: 'success', result: 'ok', generated_media: generated })], (chat, how) => {
     assert.deepEqual(chat.shown(), [3], how);
   });
+});
+
+test('a pack longer than what the thread mounts is whole, and older messages come without moving it', async () => {
+  const { act } = await import('react');
+  const click = (el: Element) => act(async () => { (el as HTMLButtonElement).click(); });
+  const older = () => Array.from(document.querySelectorAll('button')).find((b) => /older messages/i.test(b.textContent ?? ''));
+  const before = Array.from({ length: 6 }, (_, i) => [user(`Question ${i}`), says(`Answer ${i}`)]).flat();
+  const many = Array.from({ length: 35 }, (_, i) => shows(i + 1)).flat();
+  const all = rows([...before, ASK, ...many, says('Which one?')]);
+  const chat = await openChat(all);
+  try {
+    assert.deepEqual(chat.shown(), [35]);
+    assert.equal(chat.bubbles(), 2, 'the pack and the words after it, nothing above');
+    const pack = document.querySelector('[data-media-pack]')!;
+    const said = () => pack.querySelector('[aria-live]')!.textContent;
+    await click(pack.querySelector('button[aria-label="Next"]')!);
+    assert.equal(said(), 'Image 2, 2 of 35');
+    // What arrives does not cut it either.
+    await chat.live(rows([user('Wait'), says('Yes?')], all.length + 1));
+    await click(older()!);
+    assert.ok(document.querySelector('[data-media-pack]') === pack);
+    assert.equal(said(), 'Image 2, 2 of 35');
+    assert.match(chat.text(), /Question 0/);
+    assert.equal(older(), undefined);
+  } finally { await chat.close(); }
+});
+
+test('a conversation without images still opens on its last 60 messages', async () => {
+  const chat = await openChat(rows(Array.from({ length: 40 }, (_, i) => [user(`Question ${i}`), says(`Answer ${i}`)]).flat()));
+  try { assert.equal(chat.bubbles(), 60); } finally { await chat.close(); }
 });
 
 test('a plugin that holds the slot keeps the thread as it was, one block after the other', async () => {
