@@ -17,7 +17,7 @@
  * from the Timon origin; the caption and the host are text nodes. No HTML.
  */
 
-import React, { createContext, useContext, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { Download, Maximize2 } from 'lucide-react';
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { CHAT_MEDIA_SLOT } from '@/lib/plugin-host/slots';
@@ -46,7 +46,7 @@ export function ChatMediaSlot({ block, missionId }: ChatMediaValue) {
 }
 
 /** The product's card and its list. Not part of what a plugin's card reads. */
-const CardContext = createContext<{ enlarge: () => void; left: RefObject<CardLeft | null> } | null>(null);
+const CardContext = createContext<{ enlarge: () => void; left: RefObject<CardLeft | null>; setHeld: (held: boolean) => void } | null>(null);
 
 /**
  * Whether media shown in a row are drawn as one pack: only while the product's
@@ -63,6 +63,8 @@ export function ChatMediaList({ blocks, missionId }: { blocks: readonly ChatMedi
   // Held here, not in the card: the next image of the turn turns the card into
   // a pack, which must not close the viewer the person is looking at.
   const [open, setOpen] = useState(false);
+  // The card's video fills the screen or floats in its own window: that player cannot be replaced, the pack waits.
+  const [held, setHeld] = useState(false);
   const enlarge = () => setOpen(true);
   const left = useRef<CardLeft | null>(null);
   const enlargeButton = useRef<HTMLButtonElement>(null);
@@ -76,10 +78,10 @@ export function ChatMediaList({ blocks, missionId }: { blocks: readonly ChatMedi
   }
   return (
     <>
-      {others.length ? (
+      {others.length && !held ? (
         <ChatMediaPack items={blocks} index={index} onIndex={setIndex} onEnlarge={enlarge} enlargeButton={enlargeButton} left={left} missionId={missionId} />
       ) : (
-        <CardContext.Provider value={{ enlarge, left }}><ChatMediaSlot block={only} missionId={missionId} /></CardContext.Provider>
+        <CardContext.Provider value={{ enlarge, left, setHeld }}><ChatMediaSlot block={only} missionId={missionId} /></CardContext.Provider>
       )}
       <ChatMediaViewer open={open} onClose={() => setOpen(false)} onClosed={onClosed} items={blocks} start={index} onMove={setIndex} missionId={missionId} />
     </>
@@ -100,9 +102,25 @@ export function ChatMediaCard() {
     const video = card.querySelector('video');
     left.current = {
       focused: card.contains(document.activeElement),
-      video: video && { currentTime: video.currentTime, volume: video.volume, muted: video.muted, playbackRate: video.playbackRate, paused: video.paused },
+      video: video && { currentTime: video.currentTime, volume: video.volume, muted: video.muted, playbackRate: video.playbackRate, paused: video.paused, focused: video === document.activeElement },
     };
   }, [left]);
+  const setHeld = list?.setHeld;
+  useEffect(() => {
+    const video = figure.current?.querySelector('video');
+    if (!video || !setHeld) return;
+    const update = (event: Event) => setHeld(
+      event.type === 'webkitbeginfullscreen' || document.fullscreenElement === video || document.pictureInPictureElement === video,
+    );
+    // The `webkit` ones are the iPhone's, which has no `fullscreenElement`.
+    const events = ['fullscreenchange', 'enterpictureinpicture', 'leavepictureinpicture', 'webkitbeginfullscreen', 'webkitendfullscreen'];
+    events.forEach((type) => video.addEventListener(type, update));
+    return () => {
+      events.forEach((type) => video.removeEventListener(type, update));
+      setHeld(false);
+    };
+    // `failed`: a player that gives way to the error message holds nothing any more.
+  }, [setHeld, failed]);
   if (!value) return null;
   const { block, missionId } = value;
   const src = chatMediaUrl(missionId, block.file);

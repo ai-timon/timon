@@ -21,7 +21,7 @@ type Failure = 'failed' | 'unplayable';
 /** What the person was doing on the lone card a pack replaces. */
 export type CardLeft = {
   focused: boolean;
-  video: Pick<HTMLVideoElement, 'currentTime' | 'volume' | 'muted' | 'playbackRate' | 'paused'> | null;
+  video: Pick<HTMLVideoElement, 'currentTime' | 'volume' | 'muted' | 'playbackRate' | 'paused'> & { focused: boolean } | null;
 };
 
 export function ChatMediaPack({ items, index, onIndex, onEnlarge, enlargeButton, left, missionId }: {
@@ -44,8 +44,10 @@ export function ChatMediaPack({ items, index, onIndex, onEnlarge, enlargeButton,
     if (card?.focused) enlargeButton.current?.focus({ preventScroll: true });
     const video = card?.video && stage.current?.querySelector('video');
     if (!video) return;
-    const { paused, ...state } = card.video!;
+    const { paused, focused, ...state } = card.video!;
     Object.assign(video, state);
+    // Its keys keep working: Space would press the button instead of pausing.
+    if (focused) video.focus({ preventScroll: true });
     // Refused by a browser that wants a click for every player: it waits at the right place.
     if (!paused) video.play().catch(() => {});
   }, [left, enlargeButton]);

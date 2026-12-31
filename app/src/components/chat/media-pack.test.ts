@@ -158,6 +158,60 @@ test('a stopped video keeps its place and stays stopped', async (t) => {
   assert.equal(page.get<HTMLVideoElement>('[data-media-pack] video').currentTime, 7);
 });
 
+for (const [where, property, enter, leave] of [
+  ['in its own window', 'pictureInPictureElement', 'enterpictureinpicture', 'leavepictureinpicture'],
+  ['in full screen', 'fullscreenElement', 'fullscreenchange', 'fullscreenchange'],
+  // An iPhone only says it through its own events.
+  ['in full screen on an iPhone', null, 'webkitbeginfullscreen', 'webkitendfullscreen'],
+] as const) {
+  test(`a video ${where} keeps its player, and the pack forms when it comes back`, async (t) => {
+    const { page, grow, fire, said } = await show(t, [video]);
+    const { document } = page;
+    const alone = page.get<HTMLVideoElement>('figure video');
+    const holder = (element: Element | null) => {
+      if (property) Object.defineProperty(document, property, { value: element, configurable: true });
+    };
+    const played: Element[] = [];
+    document.defaultView!.HTMLMediaElement.prototype.play = async function play() { played.push(this); };
+    Object.defineProperty(alone, 'paused', { value: false });
+
+    holder(alone);
+    await fire('figure video', enter);
+    await grow([video, ...FOUR.slice(1)]);
+    assert.ok(page.get('figure video') === alone);
+    assert.equal(document.querySelectorAll('[data-media-pack]').length, 0);
+    assert.ok(!played.length);
+
+    holder(null);
+    await fire('figure video', leave);
+    assert.equal(said(), 'Tour, 1 of 4');
+    assert.equal(document.querySelectorAll('video').length, 1);
+    assert.ok(played.length === 1 && played[0] === page.get('[data-media-pack] video'));
+  });
+}
+
+test('a video that fails while it is held lets the pack form', async (t) => {
+  const { page, grow, fire, said } = await show(t, [video]);
+  Object.defineProperty(page.document, 'pictureInPictureElement', { value: page.get('figure video'), configurable: true });
+  await fire('figure video', 'enterpictureinpicture');
+  await grow([video, FOUR[1]!]);
+  await fire('figure video', 'error');
+  assert.equal(said(), 'Tour, 1 of 2');
+});
+
+test('a video that had the focus keeps it in the pack', async (t) => {
+  const { page, grow } = await show(t, [video]);
+  const { HTMLElement, HTMLVideoElement } = page.document.defaultView!;
+  // jsdom does not count a player among what takes the focus; browsers do.
+  HTMLVideoElement.prototype.focus = function focus(options) {
+    this.tabIndex = 0;
+    HTMLElement.prototype.focus.call(this, options);
+  };
+  page.get('figure video').focus();
+  await grow([video, FOUR[1]!]);
+  assert.ok(page.document.activeElement === page.get('[data-media-pack] video'));
+});
+
 test('the focus follows the card into the pack, and closing the viewer gives it back there', async (t) => {
   for (const selector of ['figure .chat-media-frame', 'figure button.chat-media-action', 'figure a[download]']) {
     const { page, grow, button } = await show(t, [FOUR[0]!]);
