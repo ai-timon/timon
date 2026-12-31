@@ -64,3 +64,73 @@ test('a call queued while the host was opened fails, unsent, once the entry is g
     detach();
   }
 });
+
+/** An outbox whose receiver answers the given statuses in turn, then 200. */
+function outboxAnswering(...statuses: number[]) {
+  const sent: { body: unknown; headers: Record<string, string> }[] = [];
+  const outbox = createPluginOutbox({
+    fetch: (async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      sent.push({ body: JSON.parse(String(init?.body)), headers: init?.headers as Record<string, string> });
+      return new Response('answer', { status: statuses.shift() ?? 200 });
+    }) as typeof fetch,
+    secret: (_pluginId, name) => (name === 'api-key' ? 'value-from-vault' : undefined),
+    allow: () => undefined,
+    now: () => 1_000_000,
+    schedule: false,
+  });
+  return { outbox, sent };
+}
+
+test('a call refused for good frees the next one of its key in the same run', async () => {
+  const { outbox, sent } = outboxAnswering(400);
+  const first = outbox.enqueue('outbox-final', URL_A, { n: 1 }, { key: 'thread' });
+  const second = outbox.enqueue('outbox-final', URL_A, { n: 2 }, { key: 'thread' });
+  const detach = outbox.attach('outbox-final');
+  try {
+    // Only the delivered call is counted, not the one given up on.
+    assert.equal(await outbox.deliverDue(), 1);
+    assert.deepEqual(sent.map((s) => s.body), [{ n: 1 }, { n: 2 }]);
+    const refused = outbox.get('outbox-final', first);
+    assert.deepEqual([refused?.state, refused?.attempts, refused?.last_error], ['failed', 1, 'HTTP 400']);
+    assert.equal(outbox.get('outbox-final', second)?.state, 'delivered');
+  } finally {
+    detach();
+  }
+});
+
+test('a call to be retried still holds back the next one of its key', async () => {
+  for (const status of [429, 503]) {
+    const plugin = `outbox-retry-${status}`;
+    const { outbox, sent } = outboxAnswering(status);
+    const first = outbox.enqueue(plugin, URL_A, { n: 1 }, { key: 'thread' });
+    const second = outbox.enqueue(plugin, URL_A, { n: 2 }, { key: 'thread' });
+    const detach = outbox.attach(plugin);
+    try {
+      assert.equal(await outbox.deliverDue(), 0);
+      assert.deepEqual(sent.map((s) => s.body), [{ n: 1 }]);
+      assert.deepEqual([outbox.get(plugin, first)?.state, outbox.get(plugin, first)?.attempts], ['pending', 1]);
+      assert.deepEqual([outbox.get(plugin, second)?.state, outbox.get(plugin, second)?.attempts], ['pending', 0]);
+    } finally {
+      detach();
+    }
+  }
+});
+
+test('the auth header replaces a plain header of the same name, whatever its case', async () => {
+  const { outbox, sent } = outboxAnswering();
+  outbox.enqueue('outbox-auth', URL_A, { n: 1 }, {
+    headers: { 'X-Api-Key': 'from-plugin', 'X-Other': 'kept' },
+    auth: { secret: 'api-key', header: 'X-Api-Key' },
+  });
+  const detach = outbox.attach('outbox-auth');
+  try {
+    assert.equal(await outbox.deliverDue(), 1);
+    const headers = sent[0]!.headers;
+    assert.deepEqual(Object.keys(headers).filter((n) => n.toLowerCase() === 'x-api-key'), ['x-api-key']);
+    // What the receiver reads: `Headers` joins two spellings of one name.
+    assert.equal(new Headers(headers).get('x-api-key'), 'value-from-vault');
+    assert.equal(headers['X-Other'], 'kept');
+  } finally {
+    detach();
+  }
+});
