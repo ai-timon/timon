@@ -446,9 +446,12 @@ function routinesOf(
 
 /* ── Profiles ───────────────────────────────────────────────────────────── */
 
-/** `default` stays `default`; `my_profile` → `my-profile`, the key grammar of the manifest. */
+/**
+ * `default` stays `default`; `my_profile` → `my-profile`, the key grammar of the manifest.
+ * The trailing hyphen goes after the cut, which can leave one; 60 characters leave room for `-100`.
+ */
 function keyOf(name: string, taken: Set<string>): string {
-  const base = name.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'profile';
+  const base = name.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-/, '').slice(0, 60).replace(/-+$/, '') || 'profile';
   let key = base;
   for (let n = 2; taken.has(key); n += 1) key = `${base}-${n}`;
   taken.add(key);

@@ -9619,7 +9619,7 @@ function routinesOf(tree, timezone, warn) {
   return { routines, deliveries: [...deliveries].slice(0, LIMITS.deliveries) };
 }
 function keyOf(name2, taken) {
-  const base = name2.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "profile";
+  const base = name2.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-/, "").slice(0, 60).replace(/-+$/, "") || "profile";
   let key = base;
   for (let n = 2; taken.has(key); n += 1) key = `${base}-${n}`;
   taken.add(key);
