@@ -105,6 +105,8 @@ export class LinuxAppProcesses {
       if (gone) return this.running(id);
       await sleep(QUIT_POLL_MS);
     }
+    // The process may have exited during the last wait, after the loop's check.
+    if (gone) return this.running(id);
     return true;
   }
 
