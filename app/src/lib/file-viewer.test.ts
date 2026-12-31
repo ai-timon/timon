@@ -130,6 +130,42 @@ test('folder after folder of pictures, the galleries keep a bounded number, the 
   }
 });
 
+for (const [path, root, expected] of [
+  // Windows separators, alone or mixed with `/`.
+  ['C:\\a\\f.ts', 'C:\\a', true],
+  ['C:/a/f.ts', 'C:\\a', true],
+  ['C:\\a\\f.ts', 'C:/a', true],
+  ['C:\\a', 'C:\\a', true],
+  // Roots, which already end with their separator.
+  ['C:\\a', 'C:\\', true],
+  ['C:\\a', 'C:/', true],
+  ['C:\\', 'C:\\', true],
+  ['/a/b', '/', true],
+  ['/', '/', true],
+  // A trailing separator on the folder.
+  ['/a/b', '/a/', true],
+  ['/a', '/a/', true],
+  ['C:\\a\\f.ts', 'C:\\a\\', true],
+  // Relative paths, as the Files tree gives them.
+  ['docs/a.md', 'docs', true],
+  ['docs/a.md', 'docs/a.md', true],
+  // Neighbours, parents, other roots, no folder at all.
+  ['C:\\ab\\f.ts', 'C:\\a', false],
+  ['/a/bc', '/a/b', false],
+  ['/a', '/a/b', false],
+  ['D:\\a', 'C:\\', false],
+  ['C:\\a', '/', false],
+  ['docs/a.md', '/', false],
+  ['/a/b', '', false],
+  ['', '', false],
+  ['', '/', false],
+] as const) {
+  test(`isUnderPath: ${JSON.stringify(path)} is ${expected ? '' : 'not '}under ${JSON.stringify(root)}`, async () => {
+    const { isUnderPath } = await import('./file-viewer');
+    assert.equal(isUnderPath(path, root), expected);
+  });
+}
+
 /** A tab of the workspace on screen showing `path` of `agentId`'s folder. */
 function pictureTab(id: string, agentId: string, path: string) {
   return { id, content: { type: '@timon/files-widget:file', params: { agentId, path, mode: 'preview', external: false } } };
