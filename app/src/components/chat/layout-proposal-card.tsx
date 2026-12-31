@@ -23,6 +23,8 @@ import { Button } from '@/components/ui/button';
 import { endGuidedTour, NAVIGATE_PROPOSAL_KIND, requestNavigation, startGuidedTour } from '@/lib/navigate-proposals';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
 import { useWidgetCatalog } from '@/components/widget-host/use-widget-catalog';
+import { useCapabilities } from '@/lib/capabilities';
+import { withChatRailCards } from './chat-rail-cards';
 import {
   fetchLayoutProposals,
   resolveLayoutProposal,
@@ -79,7 +81,10 @@ export function LayoutProposalCard({
   const workspace = useWorkspaceLayout();
   const owner = ownerOverride ?? workspace.owner;
   const catalog = useWidgetCatalog();
-  const titleOf = useCallback((id: string) => catalog.byId.get(id)?.title ?? id, [catalog]);
+  const caps = useCapabilities();
+  // The card applies from any page: the chat's cards are named there too.
+  const entries = useMemo(() => withChatRailCards(catalog.entries, caps), [catalog, caps]);
+  const titleOf = useCallback((id: string) => catalog.byId.get(id)?.title ?? entries.find((e) => e.id === id)?.title ?? id, [catalog, entries]);
 
   const reload = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -118,7 +123,7 @@ export function LayoutProposalCard({
     if (busy || !pending || (decision === 'applied' && (!kind || !owner))) return;
     setBusy(true);
     try {
-      const context = { owner, constraints: catalog.entries, titleOf };
+      const context = { owner, constraints: entries, titleOf };
       const reason = decision === 'applied' && kind?.check ? await kind.check(shown.payload, context) : null;
       if (reason) { toast.error(t('layoutProposal.cannotApply', { reason })); return; }
       const releases = decision === 'applied' && kind?.prepare ? await kind.prepare(shown.payload, context) : undefined;
@@ -132,7 +137,7 @@ export function LayoutProposalCard({
     } finally {
       setBusy(false);
     }
-  }, [busy, pending, kind, settled, shown, owner, catalog, titleOf]);
+  }, [busy, pending, kind, settled, shown, owner, entries, titleOf]);
 
   // "Follow and let it guide me": the tour is started by THIS click, in this session,
   // for the mission whose card it is — never by the agent. The toast is the visible

@@ -25,8 +25,10 @@ import { forbidden, isPersonAuth } from '../../users/identity.js';
 import {
   createLayoutProposal,
   layoutProposalView,
-  PROPOSAL_PENDING_REPLY,
+  pendingReply,
+  refusalMessage,
   registerProposalKind,
+  shapeMessage,
   type AuditFn,
   type ProposalOrigin,
   type Reply,
@@ -43,11 +45,13 @@ import {
   IslandsProposal,
   describeTree,
   leavesOf,
+  proposedPlaces,
   proposedTabs,
   parseIslandsProposal,
   readIslandSnapshot,
   readStoredTree,
   snapshotTypes,
+  storedTabs,
   validateIslandsProposal,
   visibleTypes,
   defaultStoredTree,
@@ -67,7 +71,7 @@ import {
   type StoredArrangement,
 } from './island-arrangements.js';
 import { allowedFor, callerOf, islandLayoutOf, storedJson, targetOf, widgetPartProblems, type Caller } from './widget-routes.js';
-import { MAX_PRESET_NAME, SNAPSHOT_SCOPE, ViewPath, pluginOfWidget, readSnapshot, visibleCatalog, workspaceKey, type ProposalProblem } from './widget-model.js';
+import { MAX_PRESET_NAME, SNAPSHOT_SCOPE, ViewPath, paintsOn, pluginOfWidget, readSnapshot, visibleCatalog, workspaceKey, type ProposalProblem } from './widget-model.js';
 import { apiError } from '../../api-error.js';
 
 export const ISLANDS_KIND = 'islands';
@@ -87,26 +91,32 @@ function widgetCardProblems(owner: UserRow, proposal: IslandsProposal, plugins: 
   const allowed = allowedFor(owner, plugins);
   const snapshot = readSnapshot(dbApi.uiLayoutGetOwn(owner.id, SNAPSHOT_SCOPE)?.value);
   const catalog = new Set(visibleCatalog(snapshot, allowed).map((widget) => widget.id));
+  // A card already tiled on the view is on the screen: moving it must not
+  // depend on whether the last page to publish the catalog registers it.
+  const onScreen = new Set(storedTabs(treeOf(owner.id, proposal.view, proposal.project ?? null))
+    .flatMap((tab) => (tab.type === WIDGET_CARD_TYPE && typeof tab.params.widget === 'string' ? [tab.params.widget] : [])));
   const seen = new Set<string>();
   const problems: ProposalProblem[] = [];
-  for (const tab of proposedTabs(proposal)) {
+  for (const { tab, where } of proposedPlaces(proposal)) {
     if (tab.type === WIDGET_ZONE_TYPE && tab.params?.key !== undefined) {
       const key = tab.params.key;
       if (typeof key !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(key)) {
-        problems.push({ code: 'invalid_params', message: 'widget zone key must begin with a lowercase letter or digit and use at most 40 lowercase letters, digits or hyphens' });
+        problems.push({ code: 'invalid_params', message: `${where}: widget zone key must begin with a lowercase letter or digit and use at most 40 lowercase letters, digits or hyphens` });
       } else {
         const zone = `island.named-${key}`;
-        if (seen.has(zone)) problems.push({ code: 'duplicate_zone', message: `${zone} is opened twice` });
+        if (seen.has(zone)) problems.push({ code: 'duplicate_zone', message: `${where}: ${zone} is opened twice` });
         seen.add(zone);
       }
     }
     if (tab.type !== WIDGET_CARD_TYPE || typeof tab.params?.widget !== 'string' || tab.params.empty === true) continue;
     const id = tab.params.widget;
     const plugin = pluginOfWidget(id);
-    if (!plugin || !allowed(plugin) || (snapshot && !catalog.has(id))) {
-      problems.push({ code: 'unknown_widget', message: `${id} is not available in the widget catalog` });
+    if (!plugin || !allowed(plugin) || (snapshot && !catalog.has(id) && !onScreen.has(id))) {
+      problems.push({ code: 'unknown_widget', message: `${where}: ${id} is not available in the widget catalog (ids come from widgets_get)` });
+    } else if (snapshot && !paintsOn(id, proposal.view) && !onScreen.has(id)) {
+      problems.push({ code: 'unavailable_on_view', message: `${where}: ${id} shows on the /chat page only` });
     }
-    if (seen.has(id)) problems.push({ code: 'duplicate_widget', message: `${id} is tiled twice` });
+    if (seen.has(id)) problems.push({ code: 'duplicate_widget', message: `${where}: ${id} is tiled twice` });
     seen.add(id);
   }
   return problems;
@@ -122,7 +132,7 @@ const Target = z.object({
 export function readIslands(caller: Caller, rawQuery: unknown, plugins: readonly PluginPublic[]): Reply {
   const q = Target.safeParse(rawQuery);
   if (!q.success) return { status: 400, body: { error: 'invalid_request', message: 'expected ?view=/path&project=slug' } };
-  const { view, project } = targetOf(caller, q.data.view, q.data.project);
+  const { view, project, viewFrom } = targetOf(caller, q.data.view, q.data.project);
   const snapshot = snapshotOf(caller.owner);
   const allowed = allowedFor(caller.owner, plugins);
   const types = visibleTypes(snapshot, allowed);
@@ -133,13 +143,17 @@ export function readIslands(caller: Caller, rawQuery: unknown, plugins: readonly
     const title = types.find((t) => t.type === type)?.title ?? null;
     if (type !== WIDGET_CARD_TYPE || typeof params.widget !== 'string') return title;
     if (params.empty === true) return title && 'Empty place';
-    return title && (widgets.get(params.widget) ?? null);
+    // A card this account may see keeps its id even when the catalog lacks it
+    // (a card only one page registers): without it, the layout cannot be read back.
+    const plugin = pluginOfWidget(params.widget);
+    return title && (widgets.get(params.widget) ?? (plugin && allowed(plugin) ? title : null));
   };
   return {
     status: 200,
     body: {
       view,
       project,
+      viewFrom,
       customised: tree.customised,
       focus: tree.focus,
       ...(tree.customised ? {} : { note: 'Nothing is arranged on this view, or the user has not opened it yet: one island holds its page. Open a content against its edges, or propose a whole layout.' }),
@@ -180,15 +194,16 @@ export function proposeIslands(
   const { note: rawNote, ...rest } = card.rest;
   const note = z.string().max(300).optional().safeParse(rawNote);
   const target = targetOf(caller, typeof rest.view === 'string' ? rest.view : undefined,
-    rest.project === null ? '' : typeof rest.project === 'string' ? rest.project : undefined);
+    rest.project === null ? '' : typeof rest.project === 'string' ? rest.project : undefined, !origin);
   const parsed = parseIslandsProposal({ ...rest, view: target.view, project: target.project });
   if (!parsed?.success || !note.success) {
+    const issues = parsed && !parsed.success ? parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`) : [];
     return {
       status: 400,
       body: {
         error: 'invalid_request',
-        message: 'expected { view?, project?, layout: { root, focus? } | open: { content: { type, params? }, edge, island? }, widgets?: { zones?, columns?, remove? }, note? }',
-        issues: parsed && !parsed.success ? parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`) : [],
+        message: shapeMessage('expected { view?, project?, layout: { root, focus? } | open: { content: { type, params? }, edge, island? }, widgets?: { zones?, columns?, remove? }, note? }', issues),
+        issues,
       },
     };
   }
@@ -208,7 +223,7 @@ export function proposeIslands(
   }
   if (problems.length) {
     const status = problems.some((p) => p.code === 'no_snapshot') ? 409 : 400;
-    return { status, body: { error: 'invalid_proposal', problems } };
+    return { status, body: { error: 'invalid_proposal', message: refusalMessage(problems), problems } };
   }
   const row = createLayoutProposal({
     id: randomUUID(),
@@ -226,7 +241,8 @@ export function proposeIslands(
     body: {
       id: row.id,
       status: 'pending',
-      message: PROPOSAL_PENDING_REPLY,
+      ...target,
+      message: pendingReply(caller.mission.id),
       ...(warnings.length ? { warnings } : {}),
       proposal: layoutProposalView(row).payload,
     },
@@ -344,18 +360,19 @@ export function saveIslandArrangement(caller: Caller, rawBody: unknown, plugins:
     const checked = validateIslandsProposal(parsed.data, { snapshot, current: defaultStoredTree(), allowed: allowedFor(caller.owner, plugins) });
     if (checked.problems.length) {
       const status = checked.problems.some((p) => p.code === 'no_snapshot') ? 409 : 400;
-      return { status, body: { error: 'invalid_layout', problems: checked.problems } };
+      return { status, body: { error: 'invalid_layout', message: refusalMessage(checked.problems), problems: checked.problems } };
     }
     warnings.push(...checked.warnings);
     tree = storedTreeFromLayout(parsed.data.layout!);
     from = { layout: true };
   } else {
-    const { view, project } = targetOf(caller, body.data.view, body.data.project === null ? '' : body.data.project);
+    const target = targetOf(caller, body.data.view, body.data.project === null ? '' : body.data.project);
+    const { view, project } = target;
     tree = islandLayoutOf(owner, workspaceKey(owner, view, project)).raw;
     const read = readStoredTree(tree);
     if (read.root.kind === 'leaf' && read.root.tabs.length === 1 && read.root.tabs[0]?.type === HOST_ROUTE && !read.popups?.length) tree = null;
     if (!snapshot) warnings.push('The owner has not opened Timon in a browser since this version: the day\'s state of each tab is removed when the arrangement is recalled.');
-    from = { view, project };
+    from = target;
   }
   // A day's state never enters an arrangement: recalling it brings the agents back, never the conversations.
   const stored = presetStoredTree(tree, snapshot?.types ?? []);
@@ -450,9 +467,12 @@ export function proposeArrangementRecall(
     };
   }
   const found = ownArrangement(caller.owner.id, body.data.arrangement);
-  if (!found) return { status: 404, body: { error: 'unknown_arrangement', problems: [arrangementGone(body.data.arrangement)] } };
-  const { view, project } = targetOf(caller, body.data.view, body.data.project === null ? '' : body.data.project);
-  const payload: ArrangementProposal = { arrangement: found.id, name: found.name, view, project };
+  if (!found) {
+    const problems = [arrangementGone(body.data.arrangement)];
+    return { status: 404, body: { error: 'unknown_arrangement', message: refusalMessage(problems), problems } };
+  }
+  const target = targetOf(caller, body.data.view, body.data.project === null ? '' : body.data.project);
+  const payload: ArrangementProposal = { arrangement: found.id, name: found.name, view: target.view, project: target.project };
   const row = createLayoutProposal({
     id: randomUUID(),
     kind: ISLAND_ARRANGEMENT_KIND,
@@ -468,7 +488,8 @@ export function proposeArrangementRecall(
     body: {
       id: row.id,
       status: 'pending',
-      message: PROPOSAL_PENDING_REPLY,
+      ...target,
+      message: pendingReply(caller.mission.id),
       proposal: layoutProposalView(row).payload,
       arrangement: arrangementView(found, titleFor(caller.owner, plugins), false),
     },

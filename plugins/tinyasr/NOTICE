@@ -1,0 +1,21 @@
+TinyASR dictation for Timon
+
+This package contains only Timon's own code (AGPL-3.0-only). The files below
+are not part of it: it downloads them, unmodified, when someone asks for a
+language in the settings.
+
+TinyASR, recognizer and models
+  https://github.com/dkaraush/tinyasr
+  https://huggingface.co/TelegramMessenger/TinyASR
+  Licensed under the Apache License, Version 2.0
+  https://www.apache.org/licenses/LICENSE-2.0
+
+  The models were trained primarily on YODAS v3 by ESPnet, licensed under
+  Creative Commons Attribution 3.0 (CC BY 3.0).
+  https://creativecommons.org/licenses/by/3.0/
+
+Silero VAD, voice detector
+  https://github.com/snakers4/silero-vad
+  Copyright (c) 2020-present Silero Team
+  Licensed under the MIT License
+  https://github.com/snakers4/silero-vad/blob/master/LICENSE

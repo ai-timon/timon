@@ -21,6 +21,10 @@
       "reconnecting": "Reconnexion…",
       "sphere": "Appel vocal avec {name}. Les flèches déplacent la sphère, plus et moins changent sa taille."
     },
+    "cards": {
+      "label": "Cartes qui vous attendent pendant l'appel",
+      "otherPage": "Pour la page {view}"
+    },
     "consent": {
       "title": "Autoriser {engine} dans vos appels ?",
       "from": "Du plugin {plugin}",

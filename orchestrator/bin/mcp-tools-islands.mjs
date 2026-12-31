@@ -10,15 +10,15 @@
  * parameter.
  */
 
-import { columnWidgetsProp, stacksProp } from './mcp-tools-widgets.mjs';
+import { columnWidgetsProp, stacksProp, VIEW_DEFAULT } from './mcp-tools-widgets.mjs';
 
 const viewProp = {
   type: 'string',
-  description: 'View pathname: "/chat" (default: the chat of THIS mission), "/" (cockpit), "/kanban", "/terminal"… Every page with the top bar has its own workspace.',
+  description: `View pathname: "/chat", "/" (cockpit), "/kanban", "/terminal"… Every page with the top bar has its own workspace. ${VIEW_DEFAULT}`,
 };
 const projectProp = {
   type: 'string',
-  description: 'Project of the view. Default: your agent\'s project for /chat, none elsewhere. "" = no project.',
+  description: 'Project of the view. Default: the one of the current page when view is omitted too, else your agent\'s project for /chat and none elsewhere. "" = no project.',
 };
 const contentSchema = {
   type: 'object',
@@ -158,7 +158,7 @@ export const tools = [
     description:
       'Keeps an island layout under a name in the user\'s Island arrangements menu (CLI `timon islands arrangement-save`). Direct, '
       + 'no card: it changes nothing on screen and is never added to the main menu (the user does that, from the same menu). Either the CURRENT '
-      + 'islands of a view (`view`/`project`, default the chat of this mission) or a `layout` you write, in the format and '
+      + 'islands of a view (`view`/`project`, default the page the user is on) or a `layout` you write, in the format and '
       + 'with the checks of islands_propose. The day\'s state of each tab (a chat\'s conversation, a terminal\'s shell) is '
       + 'never kept. 12 arrangements per account, names up to 40 characters; an existing name is refused unless `replace` '
       + 'is true (same id, same page, new tree); a view showing nothing but its page is refused (`empty-tree`). The user\'s '
@@ -206,7 +206,10 @@ export const handlers = {
       if (args[key] !== undefined) body[key] = args[key];
     }
     const r = await call('POST', '/api/islands/proposals', body);
-    return { id: r.id, status: r.status, message: r.message, ...(r.warnings ? { warnings: r.warnings } : {}) };
+    return {
+      id: r.id, status: r.status, view: r.view, project: r.project, viewFrom: r.viewFrom, message: r.message,
+      ...(r.warnings ? { warnings: r.warnings } : {}),
+    };
   },
   async islands_preset_save(args, { call }) {
     const body = { name: args.name };

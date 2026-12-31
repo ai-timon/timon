@@ -352,6 +352,9 @@
         "label": "本地听写",
         "description": "在这台电脑上把语音转成文字：你说的话不会发送到任何地方。"
       },
+      "tinyasr": {
+        "description": "使用需下载的小型模型进行英语和法语听写（实验性）。你的语音不会离开 Timon 的窗口。"
+      },
       "theme-timon": {
         "description": "Timon 的配色，深色和浅色。"
       },

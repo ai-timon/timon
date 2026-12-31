@@ -9,13 +9,18 @@
  * parameter.
  */
 
+/** Said by the widget and island tools alike: what an omitted view means. */
+export const VIEW_DEFAULT = 'Omit both view and project for the page the user is looking at right now (they drive this mission or are on '
+  + 'a call with it): the answer names it, with viewFrom "current-page". When that is unknown, "/chat" of THIS mission '
+  + '(viewFrom "default"). Proposing from something you read: pass back its view and project, they may have moved since.';
+
 const viewProp = {
   type: 'string',
-  description: 'View pathname: "/" (cockpit), "/chat" (default: the chat of THIS mission), "/agents", or another listed in widgets_get.views.',
+  description: `View pathname: "/" (cockpit), "/chat", "/agents", or another listed in widgets_get.views. ${VIEW_DEFAULT}`,
 };
 const projectProp = {
   type: 'string',
-  description: 'Project of the view. Default: your agent\'s project for /chat, none elsewhere. "" = no project.',
+  description: 'Project of the view. Default: the one of the current page when view is omitted too, else your agent\'s project for /chat and none elsewhere. "" = no project.',
 };
 
 export const stacksProp = {
@@ -141,7 +146,7 @@ export const handlers = {
       if (args[key] !== undefined) body[key] = args[key];
     }
     const r = await call('POST', '/api/widgets/proposals', body);
-    return { id: r.id, status: r.status, message: r.message };
+    return { id: r.id, status: r.status, view: r.view, project: r.project, viewFrom: r.viewFrom, message: r.message };
   },
   async widgets_preset_save(args, { call }) {
     const body = { name: args.name };

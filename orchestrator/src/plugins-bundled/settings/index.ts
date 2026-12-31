@@ -6,6 +6,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis';
 import type { ModuleManifest } from '../../kernel/registry.js';
+import { registerCurrentViewRoutes } from './current-view.js';
 import { registerDirectoryRoutes } from './directory-routes.js';
 import { registerIslandRoutes } from './island-routes.js';
 import { registerIsolationRoutes } from './isolation-routes.js';
@@ -47,6 +48,8 @@ export function apply(ctx: Context): void {
   registerIslandRoutes(ctx.http.router());
   registerNavigateRoutes(ctx.http.router());
   registerNavRoutes(ctx.http.router());
+  // The page each person is on, which the screen tools read when no view is named.
+  registerCurrentViewRoutes(ctx.http.router());
   registerOnboardingProfileRoutes(ctx.http.router());
   // The agency offer asked for in the onboarding, and its withdrawal (`partner-lead.ts`).
   registerPartnerLeadRoutes(ctx.http.router());

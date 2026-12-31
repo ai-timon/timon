@@ -1,0 +1,25 @@
+{
+  "engine": "TinyASR (experimentell)",
+  "language": "Gesprochene Sprache",
+  "model": "Modell: {language}",
+  "notDownloaded": "{size} herunterzuladen",
+  "downloading": "Wird heruntergeladen… {received} von {total}",
+  "downloaded": "Heruntergeladen, {size}",
+  "download": "Herunterladen",
+  "cancel": "Abbrechen",
+  "delete": "Löschen",
+  "retry": "Wiederholen",
+  "notAllowed": "Dein Konto kann die Einstellungen nicht ändern.",
+  "unreachable": "Timon konnte den Zustand der TinyASR-Modelle nicht lesen.",
+  "unsupported": "Dieser Browser kann TinyASR nicht ausführen.",
+  "missingModel": "Das TinyASR-Modell ist nicht heruntergeladen ({language}). Lade es in den Einstellungen unter „Sprache“ herunter.",
+  "stillDownloading": "Das TinyASR-Modell wird noch heruntergeladen ({language}).",
+  "errors": {
+    "network": "Der Download ist fehlgeschlagen: keine Verbindung. Prüfe dein Netzwerk und versuche es erneut.",
+    "http": "Der Downloadserver hat die Anfrage abgelehnt. Versuche es später erneut.",
+    "stalled": "Der Download stockt. Versuche es gleich noch einmal.",
+    "integrity": "Die heruntergeladene Datei ist nicht die erwartete und wurde gelöscht. Versuche es erneut, um sie neu herunterzuladen.",
+    "diskFull": "Nicht genug Speicherplatz: Das Modell braucht {size}. Gib Platz frei und versuche es erneut.",
+    "io": "Das Modell konnte nicht auf die Festplatte geschrieben werden. Versuche es erneut."
+  }
+}

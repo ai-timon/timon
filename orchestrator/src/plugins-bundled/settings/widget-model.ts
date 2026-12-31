@@ -166,6 +166,19 @@ export function pluginOfWidget(id: string): string | null {
 /** A widget the account may see: decided by the caller, from the owner's grants. */
 export type PluginAllowed = (pluginId: string) => boolean;
 
+/**
+ * The cards the chat page alone registers (`chat-rail-cards.ts` of the app): the
+ * catalog carries them from every page, but elsewhere they paint nothing.
+ */
+const CHAT_PAGE_CARDS: ReadonlySet<string> = new Set(
+  ['Missions', 'agent-todos', 'mission'].map((key) => `plugin:@timon/missions:${key}`),
+);
+
+/** Whether a card shows anything when it is put on this view. */
+export function paintsOn(widget: string, view: string): boolean {
+  return view === '/chat' || !CHAT_PAGE_CARDS.has(widget);
+}
+
 /** The snapshot's catalog, minus what the owner may not see or what lies about its plugin. */
 export function visibleCatalog(snapshot: StoredSnapshot | null, allowed: PluginAllowed): StoredSnapshot['catalog'] {
   if (!snapshot) return [];
@@ -475,10 +488,11 @@ export function validateWidgetsProposal(p: WidgetsProposal, ctx: ProposalContext
   const known = new Set(ctx.snapshot.catalog.map((w) => w.id));
   const placedOnce = new Set<string>();
   const checkWidget = (id: string): boolean => {
-    if (catalog.has(id)) return true;
+    if (catalog.has(id) && paintsOn(id, p.view)) return true;
     // A widget of a plugin the owner was not granted is refused like an unknown one:
     // the proposal must not learn more than `widgets_get` would show.
-    fail('unknown_widget', known.has(id) ? `${id} is not available to this account` : `${id} is not in the widget catalog`);
+    if (catalog.has(id)) fail('unavailable_on_view', `${id} shows on the /chat page only`);
+    else fail('unknown_widget', known.has(id) ? `${id} is not available to this account` : `${id} is not in the widget catalog`);
     return false;
   };
   for (const [id, config] of Object.entries(p.column_widgets ?? {})) {

@@ -463,6 +463,9 @@
         "label": "Local dictation",
         "description": "Speech to text on this computer: what you say is never sent anywhere."
       },
+      "tinyasr": {
+        "description": "Experimental dictation in English and French with a small model you download. Your voice stays in Timon's window."
+      },
       "theme-timon": {
         "description": "The Timon colours, dark and light."
       },
