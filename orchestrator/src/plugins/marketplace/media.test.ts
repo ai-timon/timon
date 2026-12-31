@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const { CatalogError, MarketplaceClient, catalogMediaUrl } = await import('./client.js');
-const { CatalogMediaCache, MEDIA_DIRNAME, MEDIA_TTL_MS } = await import('./media.js');
+const { CatalogMediaCache, ICON_MAX_BYTES, MEDIA_DIRNAME, MEDIA_TTL_MS, SCREENSHOT_MAX_BYTES } = await import('./media.js');
 
 const BASE = 'https://catalog.example.com';
 const ICON = `${BASE}/media/icon.png`;
@@ -86,7 +86,71 @@ test('past the cap, declared or streamed, the image is refused and nothing is ke
   assert.throws(() => readdirSync(join(h.dir, MEDIA_DIRNAME)));
 });
 
-test('a copy answers while fresh, offline and when the catalog fails; an altered one does not', async () => {
+test('a refusal for size holds for that cap and the smaller ones, not for a larger one', async () => {
+  const h = harness();
+  h.respond(() => png(300 * 1024));
+  await assert.rejects(h.cache.get(ICON, ICON_MAX_BYTES), code('too_large'));
+  assert.equal((await h.cache.get(ICON, SCREENSHOT_MAX_BYTES)).bytes.length, PNG.length + 300 * 1024);
+  assert.equal(h.calls.length, 2);
+
+  // Neither the success nor the copy it left lifts the refusal of the small cap.
+  await assert.rejects(h.cache.get(ICON, ICON_MAX_BYTES), code('too_large'));
+  await assert.rejects(h.cache.get(ICON, 1024), code('too_large'));
+  assert.equal(h.calls.length, 2);
+  h.state.online = false;
+  await assert.rejects(h.cache.get(ICON, ICON_MAX_BYTES), code('offline'));
+});
+
+test('a refusal that is not about size holds for every cap', async () => {
+  const h = harness();
+  h.respond(() => new Response('', { status: 404 }));
+  await assert.rejects(h.cache.get(ICON, ICON_MAX_BYTES), code('not_found'));
+  await assert.rejects(h.cache.get(ICON, SCREENSHOT_MAX_BYTES), code('not_found'));
+  assert.equal(h.calls.length, 1);
+});
+
+test('requests at the same time share a download only under the same cap', async () => {
+  for (const caps of [[ICON_MAX_BYTES, SCREENSHOT_MAX_BYTES], [SCREENSHOT_MAX_BYTES, ICON_MAX_BYTES]]) {
+    const h = harness();
+    h.respond(() => png(300 * 1024));
+    const outcomes = await Promise.all([...caps, ...caps].map((max) => h.cache.get(ICON, max).then(
+      (media) => ({ max, got: media.bytes.length }),
+      (error: unknown) => ({ max, got: error instanceof CatalogError ? error.code : 'other' }),
+    )));
+    for (const { max, got } of outcomes) {
+      assert.equal(got, max === ICON_MAX_BYTES ? 'too_large' : PNG.length + 300 * 1024);
+    }
+    assert.equal(h.calls.length, 2);
+  }
+});
+
+test('the refusal of a small cap leaves the copy a larger one has just renewed', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'timon-marketplace-media-'));
+  const state = { now: Date.now() };
+  const grown = Buffer.concat([PNG, Buffer.alloc(2000)]);
+  let body = PNG;
+  let refuse = (): void => {};
+  const cache = new CatalogMediaCache({
+    dir,
+    online: () => true,
+    now: () => state.now,
+    download: (_url, max) => (body.length <= max
+      ? Promise.resolve({ body, contentType: 'image/png' })
+      : new Promise((_resolve, reject) => { refuse = () => reject(new CatalogError('too_large', 'too large')); })),
+  });
+  await cache.get(ICON, 1024);
+  state.now += 2 * MEDIA_TTL_MS;
+  body = grown;
+  const small = assert.rejects(cache.get(ICON, 1024), code('too_large'));
+  const large = cache.get(ICON, 4096);
+  await new Promise((resolve) => { setImmediate(resolve); });
+  refuse();
+  assert.equal((await large).bytes.length, grown.length);
+  await small;
+  assert.equal(readdirSync(join(dir, MEDIA_DIRNAME)).length, 1);
+});
+
+test('a copy answers while fresh,offline and when the catalog fails; an altered one does not', async () => {
   const h = harness();
   assert.equal((await h.cache.get(ICON, 1024)).type, 'image/png');
   await h.cache.get(ICON, 1024);
