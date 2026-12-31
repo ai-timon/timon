@@ -46,6 +46,31 @@ function overlap(before: string[], after: string[]): number {
 }
 
 /**
+ * Raw text of `seg` without its first `count` normalized words. One raw token
+ * can hold several of them ("don't" → "don t") or none ("-"), so tokens are
+ * consumed by the words they hold, not one for one.
+ */
+function dropWords(seg: string, count: number): string {
+  const tokens = seg.split(/\s+/);
+  let left = count;
+  let i = 0;
+  for (; i < tokens.length && left > 0; i += 1) {
+    const token = tokens[i] ?? '';
+    const words = normalize(token).split(' ').filter(Boolean);
+    if (words.length > left) {
+      // The cut falls inside a compound ("well-known" after "well"): keep its
+      // shortest ending that still holds all the words not yet transcribed.
+      const rest = words.slice(left).join(' ');
+      let start = token.length - 1;
+      while (start > 0 && normalize(token.slice(start)) !== rest) start -= 1;
+      return [token.slice(start), ...tokens.slice(i + 1)].join(' ');
+    }
+    left -= words.length;
+  }
+  return tokens.slice(i).join(' ');
+}
+
+/**
  * Joins transcription segments into a text where each word appears only once.
  * Empty entries are ignored; the order is kept.
  */
@@ -65,22 +90,21 @@ export function mergeSegments(segments: Array<string | null | undefined>): strin
       continue;
     }
     // Rewrite: the engine delivers again everything it already said, longer.
-    if (n.startsWith(normalized)) {
+    // Compared on whole words: "caterpillar" does not rewrite "cat".
+    if (n === normalized || n.startsWith(`${normalized} `)) {
       out = seg;
       normalized = n;
       continue;
     }
     // Segment already fully transcribed (identical redelivery).
-    if (normalized.endsWith(n)) continue;
+    if (normalized.endsWith(` ${n}`)) continue;
 
     // Partial overlap: append only the new tail.
     const wordsA = normalized.split(' ');
     const wordsB = n.split(' ');
     const k = overlap(wordsA, wordsB);
     if (k > 0) {
-      const fresh = seg.trim().split(/\s+/).slice(k).join(' ');
-      if (!fresh) continue;
-      out = `${out} ${fresh}`;
+      out = `${out} ${dropWords(seg, k)}`;
       normalized = `${normalized} ${wordsB.slice(k).join(' ')}`;
       continue;
     }
