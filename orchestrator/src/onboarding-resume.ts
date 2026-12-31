@@ -15,7 +15,7 @@
  * config (`applySetup` refuses that on its own).
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { backupsDir } from './data-version.js';
 import { expandTilde } from './config/load.js';
 import { db, dbApi } from './db.js';
@@ -91,7 +91,8 @@ export function commonParent(paths: string[]): string | null {
   let parent = dirname(paths[0]!);
   const inside = (path: string) => {
     const rel = relative(parent, path);
-    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+    // Only a whole `..` segment leaves the parent: `..archive` is an ordinary name.
+    return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
   };
   while (!paths.every(inside)) {
     const up = dirname(parent);
