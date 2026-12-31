@@ -321,6 +321,40 @@ test('the call is the sphere alone, with a mark only while the microphone is mut
   assert.equal(mark(), null);
 });
 
+test('one call is one sphere: opening, going on with another account, a drag and the hang-up leave no copy', async (t) => {
+  const page = await floating(t);
+  const node = page.stage();
+  const count = () => ['[data-timon-call-frame]', '[data-timon-call-guard]', '#product'].map((part) => document.querySelectorAll(part).length);
+  const alone = (when: string) => {
+    assert.deepEqual(count(), [1, 1, 1], when);
+    assert.ok(page.stage() === node, `${when}: the same sphere`);
+    assert.deepEqual([page.seen.mounts, page.seen.unmounts], [1, 0], when);
+  };
+  alone('opened');
+  const changes: Array<Partial<CallView>> = [
+    { phase: 'connecting', engine: { ...view.engine, account: 'First' } },
+    { phase: 'connecting', engine: { ...view.engine, account: 'Second' } },
+    { phase: 'live', engine: { ...view.engine, account: 'Second' } },
+    { activity: 'speaking' },
+  ];
+  for (const change of changes) {
+    await page.act(() => { page.lease.publish({ ...view, ...change }, commands); });
+    alone(JSON.stringify(change));
+  }
+  for (const left of [300, 600]) {
+    const [x, y] = centre(page.host());
+    await page.act(() => { page.fire(page.grab(), 'pointerdown', { clientX: x, clientY: y }); });
+    await page.act(() => { page.fire(window, 'pointermove', { clientX: left, clientY: 300 }); });
+    await page.act(() => { page.fire(window, 'pointerup', { clientX: left, clientY: 300 }); });
+    // The call goes on after the drop: this is when a copy used to stay behind.
+    await page.act(() => { page.lease.publish({ ...view, activity: left === 300 ? 'hearing' : 'speaking' }, commands); });
+    alone(`dropped at ${left}`);
+  }
+  assert.equal(page.media.streams.length, 1, 'one microphone');
+  await page.act(() => { page.hangUp(); });
+  assert.deepEqual(count(), [0, 0, 0]);
+});
+
 test('the pointer, the focus or a finger brings the controls, which leave after a while', async (t) => {
   const page = await floating(t);
   const shown = () => page.controls().dataset.shown === '';
