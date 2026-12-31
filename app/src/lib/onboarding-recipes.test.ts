@@ -76,7 +76,13 @@ test('every island arrangement of the tours passes its types\' parseParams and a
 test('the daemon\'s menu mirror (`NAV_PAGES`) lists every entry the product registers', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
   const daemon = readFileSync(join(process.cwd(), '..', 'orchestrator', 'src', 'plugins-bundled', 'settings', 'nav-model.ts'), 'utf8');
-  const mirrored = new Set([...daemon.matchAll(/\{ path: '(\/[a-z0-9/_-]*)'/g)].map((m) => m[1]));
+  // A page that moved is named by the constant its former address redirects to.
+  const moved = readFileSync(join(process.cwd(), '..', 'orchestrator', 'src', 'moved-pages.ts'), 'utf8');
+  const mirrored = new Set([...daemon.matchAll(/\{ path: (?:'(\/[a-z0-9/_-]*)'|(\w+)), title:/g)].map((m) => {
+    const path = m[1] ?? new RegExp(`export const ${m[2]} = '([^']+)'`).exec(moved)?.[1];
+    assert.ok(path, `nav-model.ts: the path of ${m[2]} was read`);
+    return path;
+  }));
   const dir = join(process.cwd(), 'src', 'plugins-client');
   const registered = readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !f.includes('.test.')).flatMap((f) => {
     const source = readFileSync(join(dir, f), 'utf8');
