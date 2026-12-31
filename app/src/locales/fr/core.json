@@ -2268,7 +2268,7 @@
       "description": "Plusieurs colonnes de widgets au même endroit : empilez ce que vous voulez dans chacune, et passez de l’une à l’autre avec les tirets du haut."
     },
     "jobs": {
-      "title": "Livraisons",
+      "title": "Mes PR",
       "description": "Les chantiers Kanban qui atterrissent par une pull request, rangés par ce qu'ils attendent : état, contrôles, et aperçu du diff avant le push."
     },
     "clock": {
@@ -4531,7 +4531,7 @@
     "tokenOnlyHint": "Timon tourne en service hors de votre session, où cette connexion est illisible : les missions tournent sur un jeton longue durée."
   },
   "landings": {
-    "title": "Livraisons",
+    "title": "Mes PR",
     "groups": {
       "attention": "À traiter",
       "review": "En revue",

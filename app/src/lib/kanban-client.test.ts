@@ -63,7 +63,7 @@ test('its cards keep their title, their size and the place they had as a module'
       ['todo', 'All-projects TO DO', 'droite', 320, 160, ['plugin:@timon/kanban:todo']],
       ['project-todo', 'Project TO DO', 'droite', 300, 160, ['plugin:@timon/kanban:project-todo']],
       ['pull-requests', 'Pull requests', 'droite', 320, 160, ['plugin:@timon/kanban:pull-requests']],
-      ['landings', 'Deliveries','droite', 320, 160, ['plugin:@timon/kanban:landings']],
+      ['landings', 'My PRs','droite', 320, 160, ['plugin:@timon/kanban:landings']],
       ['tasks', 'Task queue', 'agents.right.widget', 400, 180, ['plugin:@timon/agents:tasks']],
     ],
   );

@@ -2268,7 +2268,7 @@
       "description": "Several columns of widgets in one place: stack what you like in each, and switch with the dashes at the top."
     },
     "jobs": {
-      "title": "Deliveries",
+      "title": "My PRs",
       "description": "The Kanban jobs that land through a pull request, by what they wait for: state, checks, and a preview of the diff before the push."
     },
     "clock": {
@@ -4531,7 +4531,7 @@
     "tokenOnlyHint": "Timon runs as a service outside your session, where this sign-in cannot be read: missions run on a long-lived token."
   },
   "landings": {
-    "title": "Deliveries",
+    "title": "My PRs",
     "groups": {
       "attention": "Needs action",
       "review": "In review",
