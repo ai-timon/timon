@@ -545,6 +545,10 @@
         "label": "Sprachausgabe",
         "description": "Text-to-Speech für die Ausgabe von Missionen."
       },
+      "timon-remote-phone": {
+        "label": "Mobile App",
+        "description": "Verfolge deine Agenten und antworte ihnen aus der mobilen Timon-App."
+      },
       "web-push": {
         "label": "Web-Push",
         "description": "Systembenachrichtigungen auf deinem Telefon, über Web Push. Braucht das Benachrichtigungscenter und VAPID-Schlüssel."

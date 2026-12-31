@@ -1146,6 +1146,7 @@
       "network": {
         "webui": "Webinterface",
         "devices": "Apparaten",
+        "mobile-app": "Mobiele app",
         "urls": "URL's & push",
         "browser": "Browser"
       },
@@ -1210,6 +1211,7 @@
       "network": {
         "webui": "externe toegang tailscale openbaar poort lan luisteren wachtwoord delen",
         "devices": "apparaat apparaten gekoppeld koppelen code autoriseren intrekken verbonden machine extern telefoon tablet sessie",
+        "mobile-app": "mobiele app telefoon smartphone iphone ios android qr-code relay tailscale cloudflare koppelen verbinden scannen meldingen",
         "urls": "url domein traefik https http host origin push vapid",
         "browser": "chrome devtools playwright proxy docker image web"
       },

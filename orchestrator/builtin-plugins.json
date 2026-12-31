@@ -252,6 +252,10 @@
       "enabledByDefault": false
     },
     {
+      "pkg": "@timon-ai/plugin-mobile-app",
+      "source": "../plugins/mobile-app"
+    },
+    {
       "pkg": "@timon-ai/plugin-projects",
       "source": "../plugins/projects"
     },
