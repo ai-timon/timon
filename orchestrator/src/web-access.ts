@@ -46,8 +46,11 @@ function isTailscaleAddress(address: string): boolean {
   return a === 100 && b >= 64 && b <= 127;
 }
 
+/** Reads the host the way `listen-hosts.ts` binds it, so the tab never reports
+ *  as exposed a `[::1]` or `LOCALHOST` listener that is loopback-only. */
 export function isLoopbackHost(host: string): boolean {
-  return LOOPBACK.has(host);
+  const trimmed = host.trim().toLowerCase();
+  return LOOPBACK.has(trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1) : trimmed);
 }
 
 export type NetworkAddress = {
