@@ -15,7 +15,7 @@ import { forbidden } from '../../users/identity.js';
 import {
   createLayoutProposal,
   layoutProposalView,
-  PROPOSAL_PENDING_REPLY,
+  pendingReply,
   refusalMessage,
   shapeMessage,
   registerProposalKind,
@@ -97,7 +97,7 @@ export function proposeNav(
     body: {
       id: row.id,
       status: 'pending',
-      message: PROPOSAL_PENDING_REPLY,
+      message: pendingReply(caller.mission.id),
       ...(warnings.length ? { warnings } : {}),
       proposal: layoutProposalView(row).payload,
     },

@@ -25,7 +25,7 @@ import { forbidden, isPersonAuth } from '../../users/identity.js';
 import {
   createLayoutProposal,
   layoutProposalView,
-  PROPOSAL_PENDING_REPLY,
+  pendingReply,
   refusalMessage,
   registerProposalKind,
   shapeMessage,
@@ -130,7 +130,7 @@ const Target = z.object({
 export function readIslands(caller: Caller, rawQuery: unknown, plugins: readonly PluginPublic[]): Reply {
   const q = Target.safeParse(rawQuery);
   if (!q.success) return { status: 400, body: { error: 'invalid_request', message: 'expected ?view=/path&project=slug' } };
-  const { view, project } = targetOf(caller, q.data.view, q.data.project);
+  const { view, project, viewFrom } = targetOf(caller, q.data.view, q.data.project);
   const snapshot = snapshotOf(caller.owner);
   const allowed = allowedFor(caller.owner, plugins);
   const types = visibleTypes(snapshot, allowed);
@@ -151,6 +151,7 @@ export function readIslands(caller: Caller, rawQuery: unknown, plugins: readonly
     body: {
       view,
       project,
+      viewFrom,
       customised: tree.customised,
       focus: tree.focus,
       ...(tree.customised ? {} : { note: 'Nothing is arranged on this view, or the user has not opened it yet: one island holds its page. Open a content against its edges, or propose a whole layout.' }),
@@ -191,7 +192,7 @@ export function proposeIslands(
   const { note: rawNote, ...rest } = card.rest;
   const note = z.string().max(300).optional().safeParse(rawNote);
   const target = targetOf(caller, typeof rest.view === 'string' ? rest.view : undefined,
-    rest.project === null ? '' : typeof rest.project === 'string' ? rest.project : undefined);
+    rest.project === null ? '' : typeof rest.project === 'string' ? rest.project : undefined, !origin);
   const parsed = parseIslandsProposal({ ...rest, view: target.view, project: target.project });
   if (!parsed?.success || !note.success) {
     const issues = parsed && !parsed.success ? parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`) : [];
@@ -238,7 +239,8 @@ export function proposeIslands(
     body: {
       id: row.id,
       status: 'pending',
-      message: PROPOSAL_PENDING_REPLY,
+      ...target,
+      message: pendingReply(caller.mission.id),
       ...(warnings.length ? { warnings } : {}),
       proposal: layoutProposalView(row).payload,
     },
@@ -362,12 +364,13 @@ export function saveIslandArrangement(caller: Caller, rawBody: unknown, plugins:
     tree = storedTreeFromLayout(parsed.data.layout!);
     from = { layout: true };
   } else {
-    const { view, project } = targetOf(caller, body.data.view, body.data.project === null ? '' : body.data.project);
+    const target = targetOf(caller, body.data.view, body.data.project === null ? '' : body.data.project);
+    const { view, project } = target;
     tree = islandLayoutOf(owner, workspaceKey(owner, view, project)).raw;
     const read = readStoredTree(tree);
     if (read.root.kind === 'leaf' && read.root.tabs.length === 1 && read.root.tabs[0]?.type === HOST_ROUTE && !read.popups?.length) tree = null;
     if (!snapshot) warnings.push('The owner has not opened Timon in a browser since this version: the day\'s state of each tab is removed when the arrangement is recalled.');
-    from = { view, project };
+    from = target;
   }
   // A day's state never enters an arrangement: recalling it brings the agents back, never the conversations.
   const stored = presetStoredTree(tree, snapshot?.types ?? []);
@@ -466,8 +469,8 @@ export function proposeArrangementRecall(
     const problems = [arrangementGone(body.data.arrangement)];
     return { status: 404, body: { error: 'unknown_arrangement', message: refusalMessage(problems), problems } };
   }
-  const { view, project } = targetOf(caller, body.data.view, body.data.project === null ? '' : body.data.project);
-  const payload: ArrangementProposal = { arrangement: found.id, name: found.name, view, project };
+  const target = targetOf(caller, body.data.view, body.data.project === null ? '' : body.data.project);
+  const payload: ArrangementProposal = { arrangement: found.id, name: found.name, view: target.view, project: target.project };
   const row = createLayoutProposal({
     id: randomUUID(),
     kind: ISLAND_ARRANGEMENT_KIND,
@@ -483,7 +486,8 @@ export function proposeArrangementRecall(
     body: {
       id: row.id,
       status: 'pending',
-      message: PROPOSAL_PENDING_REPLY,
+      ...target,
+      message: pendingReply(caller.mission.id),
       proposal: layoutProposalView(row).payload,
       arrangement: arrangementView(found, titleFor(caller.owner, plugins), false),
     },

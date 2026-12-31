@@ -71,7 +71,12 @@ export type PluginLayoutErrorCode =
   | 'invalid' | 'invalid_proposal' | 'no_snapshot' | 'too_large' | 'conflict'
   | 'no_owner' | 'not_found' | 'refused';
 
-/** Where an arrangement applies: a view (`/` cockpit, `/chat`, `/agents`…) and a project slug (`null` = none). */
+/**
+ * Where an arrangement applies: a view (`/` cockpit, `/chat`, `/agents`…) and a project slug (`null` = none).
+ *
+ * A plugin names its view. Left out, `get` reads `/` and `propose` targets `/chat`: unlike an agent's
+ * `widgets_*` and `islands_*` tools, these never follow the page the person is looking at.
+ */
 export type PluginLayoutTarget = { view?: string; project?: string | null };
 
 /** What `get` returns: the owner's view of it, as the MCP tools read it (zones, catalog, tree…). */
