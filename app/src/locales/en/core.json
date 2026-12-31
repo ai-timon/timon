@@ -4060,7 +4060,11 @@
       "agentsLeft": "Agents, left rail",
       "agentsRight": "Agents, right rail",
       "chatLeft": "left column",
-      "chatRight": "right column"
+      "chatRight": "right column",
+      "column": "Column · {tab}",
+      "columnLeft": "Left column · {tab}",
+      "columnRight": "Right column · {tab}",
+      "widgetZone": "Widget zone · {name}"
     },
     "applied": "Arrangement applied",
     "missing": "Not loaded in this browser, left as they were: {titles}",

@@ -17,7 +17,7 @@ import { readArrangements, type IslandArrangement } from '@/lib/island-arrangeme
 import { askRecall, islandsScope, recallArrangement } from '@/lib/island-arrangements-io';
 import { useArrangements } from '@/lib/island-arrangements-store';
 import { presetIslandTree, type PresetContentType } from '@/lib/island-presets';
-import { HOST_ROUTE, defaultIslandTree, readIslandTree, tabsLeaving, type IslandTab, type IslandTree } from '@/lib/island-tree';
+import { HOST_ROUTE, WIDGET_CARD_TYPE, defaultIslandTree, readIslandTree, tabsLeaving, type IslandTab, type IslandTree } from '@/lib/island-tree';
 import { slotEntries } from '@/lib/plugin-host/slots';
 import { loadLayout } from '@/lib/ui-layout-store';
 import { sharedArrangementsScope, workspaceScope } from '@/lib/workspace-scope';
@@ -51,7 +51,7 @@ async function readArrangement(owner: string, id: string): Promise<IslandArrange
   return readArrangements(read.raw).find((a) => a.id === id) ?? null;
 }
 
-function ArrangementPreview({ payload }: { payload: unknown; titleOf: (id: string) => string }): ReactElement {
+function ArrangementPreview({ payload, titleOf: widgetTitle }: { payload: unknown; titleOf: (id: string) => string }): ReactElement {
   const proposal = useMemo(() => parseArrangementProposal(payload), [payload]);
   const { owner, previousOwner } = useWorkspaceLayout();
   const { ready, arrangements } = useArrangements(owner, previousOwner);
@@ -79,7 +79,9 @@ function ArrangementPreview({ payload }: { payload: unknown; titleOf: (id: strin
 
   const titleOf = (tab: IslandTab): string => (tab.content.type === HOST_ROUTE
     ? routeTitle(proposal.view)
-    : known.get(tab.content.type)?.title ?? t('islands.unavailable', { plugin: tab.content.type }));
+    : tab.content.type === WIDGET_CARD_TYPE && typeof tab.content.params.widget === 'string'
+      ? widgetTitle(tab.content.params.widget)
+      : known.get(tab.content.type)?.title ?? t('islands.unavailable', { plugin: tab.content.type }));
   const closing = current && next ? tabsLeaving(current, next, (type) => known.get(type)?.singletonBy) : [];
   return (
     <div className="flex flex-col gap-2" data-proposal-preview="island-arrangement">

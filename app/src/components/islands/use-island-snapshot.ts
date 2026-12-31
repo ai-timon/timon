@@ -2,6 +2,37 @@
 
 import { useEffect } from 'react';
 import { buildIslandSnapshot } from '@/lib/island-proposals';
+import type { IslandTree } from '@/lib/island-tree';
+import { saveLayout } from '@/lib/ui-layout-store';
+
+export async function islandDisplaySource(raw: unknown): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(raw)));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export const islandDisplayScope = (key: string): string => `island-view.${key}`;
+
+/** Publish the view's derived tree under its own key, outside preset capture. */
+export function usePublishIslandDisplay(key: string | null, raw: unknown, tree: IslandTree | null): void {
+  useEffect(() => {
+    if (!key || !tree) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      void islandDisplaySource(raw).then(async (source) => {
+        if (!active) return;
+        const scope = islandDisplayScope(key);
+        const display = { source, tree };
+        const text = JSON.stringify(display);
+        if (published.get(scope) === text) return;
+        if (await saveLayout(display, { scope, storage: null })) {
+          if (published.size >= 32) published.delete(published.keys().next().value!);
+          published.set(scope, text);
+        }
+      }).catch(() => {});
+    }, 350);
+    return () => { active = false; clearTimeout(timer); };
+  }, [key, raw, tree]);
+}
 import type { IslandContentType } from './island-content';
 
 export const ISLAND_SNAPSHOT_ENDPOINT = '/api/ui/islands/snapshot';
