@@ -25,7 +25,8 @@ class FakeUp implements UpProcess {
     for (const l of this.exit) l(null);
   }
   print(chunk: string): void { for (const l of this.out) l(chunk); }
-  end(code: number): void { for (const l of this.exit) l(code); }
+  /** Ends by itself: `null` is a signal from outside, not our own `kill()`. */
+  end(code: number | null): void { for (const l of this.exit) l(code); }
 }
 
 type Harness = {
@@ -243,6 +244,51 @@ test('connect: a node that only needed to come up exits 0, done', async () => {
   const h = harness({ onSpawn: (up) => setImmediate(() => up.end(0)) });
   const answer = await h.setup.connect();
   assert.equal(answer.job?.phase, 'done');
+});
+
+test('connect: tailscale up killed from outside fails the job, and a new sign-in can start', async () => {
+  const h = harness({ onSpawn: (up) => setImmediate(() => up.print(`To authenticate, visit:\n\n\t${AUTH}\n`)) });
+  assert.equal((await h.setup.connect()).job?.phase, 'waiting_login');
+  h.ups[0]!.end(null);
+  const job = (await h.setup.status()).job!;
+  assert.equal(job.phase, 'failed');
+  assert.equal(job.failure, 'failed');
+  assert.ok(job.command);
+  assert.equal(job.detail, 'tailscale up was terminated before the sign-in was completed');
+  const again = await h.setup.connect();
+  assert.equal(h.ups.length, 2, 'no longer busy');
+  assert.equal(again.job?.phase, 'waiting_login');
+  h.setup.dispose();
+});
+
+test('connect: killed from outside before printing anything, the caller is answered with the failure', async () => {
+  const h = harness({ onSpawn: (up) => setImmediate(() => up.end(null)) });
+  assert.equal((await h.setup.connect()).job?.phase, 'failed');
+});
+
+test('connect: our own kill of tailscale up never fails the job', async () => {
+  const h = harness({ onSpawn: (up) => setImmediate(() => up.print(AUTH)) });
+  await h.setup.connect();
+  h.setup.dispose();
+  assert.equal(h.ups[0]!.killed, true);
+  const job = (await h.setup.status()).job!;
+  assert.equal(job.failure, null);
+  assert.equal(job.detail, null);
+});
+
+test('connect: a sign-in nobody completes keeps its timeout message once tailscale up is killed', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const h = harness({ onSpawn: (up) => setImmediate(() => up.print(AUTH)) });
+    await h.setup.connect();
+    mock.timers.tick(10 * 60_000);
+    assert.equal(h.ups[0]!.killed, true);
+    const job = (await h.setup.status()).job!;
+    assert.equal(job.phase, 'failed');
+    assert.equal(job.detail, 'the sign-in was not completed in time');
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('connect on Linux without operator: permission, with the operator line', async () => {
