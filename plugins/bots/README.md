@@ -17,6 +17,8 @@ on `/setup/agent`.
 - `src/bots-islands.ts`, `src/bots-pick.ts`: how the page is laid out, and
   where a pick leads.
 - `src/use-bots.ts`: the lists, read once for every reader.
+- `src/use-tims-list.ts`: the order the account gave its TIMs and the ones it
+  took off the list, kept by Timon for each account.
 - `src/teams-api.ts`, `src/teams-menu.tsx`: teams, created and edited.
 - `locales/`: its strings.
 

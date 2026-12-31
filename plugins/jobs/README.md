@@ -1,6 +1,6 @@
 # Chantiers
 
-Official, removable package, off by default. It follows work across projects at
+Official, removable package, on by default. It follows work across projects at
 two levels: a **job** is one request and everything it started, a
 **workstream** (*chantier*) is a goal with milestones. Its id is `jobs`: its
 routes, its data and the place of its card depend on it, so it never changes.
