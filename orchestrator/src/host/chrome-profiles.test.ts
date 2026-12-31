@@ -108,6 +108,19 @@ test('Windows: start in the user session; from session 0 a one-shot interactive 
   assert.throws(() => chromeLaunchCommand(work(win), { ...win, session: 'none', windowsUser: 'a"b' }), /unknown/);
 });
 
+test('Windows: a launcher name with spaces is quoted for start; a plain one stays bare', () => {
+  const ctx: ChromeEnv = { ...win, env: { ...win.env, TIMON_CHROME_USER_DATA_DIRS: 'C:\\Test Data' } };
+  const profile: ChromeProfile = { browser: chromeBrowsersFor(ctx)[0]!, dir: 'Default', name: 'Test', email: '' };
+  assert.equal(profile.browser.launcher, 'Google Chrome for Testing');
+  const inSession = chromeLaunchCommand(profile, { ...ctx, session: 'graphical' });
+  assert.deepEqual(inSession.args, ['/d', '/c', 'start "" "Google Chrome for Testing" "--user-data-dir=C:\\Test Data" "--profile-directory=Default"']);
+  // Inside the scheduled task's own quotes, the launcher's are escaped like every other argument's.
+  const service = chromeLaunchCommand(profile, { ...ctx, session: 'none', windowsUser: 'PC\\sam' });
+  assert.ok(service.args[2]!.includes('/TR "cmd.exe /d /c start \\"\\" \\"Google Chrome for Testing\\" \\"--user-data-dir='), service.args[2]);
+  const plain = chromeLaunchCommand({ ...profile, browser: { ...profile.browser, launcher: 'chrome' } }, { ...ctx, session: 'graphical' });
+  assert.ok(plain.args[2]!.startsWith('start "" chrome "--user-data-dir='), plain.args[2]);
+});
+
 test('an absolute launcher is started directly, and a profile or launcher that is not plain text is refused', () => {
   const portable = { ...work(linux), browser: { ...work(linux).browser, launcher: '/opt/chrome/chrome', extraArgs: ['--user-data-dir=/tmp/p'] } };
   const direct = chromeLaunchCommand(portable, { ...mac, session: 'graphical' });
