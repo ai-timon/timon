@@ -31,6 +31,8 @@ If you group tabs by project, the project tab shows **failed** when a mission ha
 
 To start a blank conversation, click the pen at the top of the missions list, **New conv** on the mission card, or the pen at the right of the strip above the message box. In a project with several agents, it opens the list of the project's agents — its main agent first, each with its role, the agent open already selected: press Enter to start over with it, or pick another agent to open a new mission with that one. An agent alone in its project, or with no project, starts over in one click.
 
+When the **Missions** widget is unavailable in the layout, use the three-line **Open the missions list** button in the message box. It opens the agent's 15 most recently launched missions outside the archive. The list opens above the box. Pick a mission to switch to it, or press Escape or click outside to dismiss the list.
+
 Press ↑ in the message box to bring back the prompts you already sent to this agent, one by one, and ↓ to come back toward the latest — past it, you find what you were typing. In a message shown on several lines, ↑ works from the start of the text and ↓ from its end; elsewhere the arrows move the cursor as usual, and they browse the `/` menu while it is open. The last 50 prompts per agent are kept in this browser only.
 
 While the agent writes, the conversation follows its answer until you scroll up, even a little: it then stays where you leave it, and follows again once you are back at the end. When you scroll up to read earlier messages, a downward arrow button appears above the message box to jump straight back to the latest message; if the agent keeps replying while you read, the button expands to **New messages**.
@@ -56,7 +58,7 @@ Your layout is kept as it is: a tablet, a computer and **Edit Layout** show it i
 
 A chat opens on the conversation. Swipe to the next or previous Column in the layout. You can also tap the dots or open **Tabs and tools** in the top bar and choose a Column. Use the dashes at the top of a Column to switch between its groups of widgets.
 
-If the layout has no **Missions** widget, the conversation offers a separate Missions button when space is tight. Opening or starting a mission from a Column returns you to the conversation.
+On a phone, the **Open the missions list** button is in the message box, so you can switch conversations without leaving the chat to find the widget. Opening or starting a mission from a Column returns you to the conversation.
 
 A swipe that starts on something that moves sideways itself (code, a table, a row of chips, a text field) or against the edge of the screen keeps its usual effect. That edge belongs to the Back gesture of Android and iOS, which a web page cannot turn off: start your swipe a little further in.
 
@@ -441,7 +443,7 @@ When you rename, move or delete a file or a folder from the tree, the islands sh
 
 ## Columns beside a conversation
 
-The Columns beside a chat or a project's conversation are [Column widgets](settings.md#several-columns-in-one-widget). Each occupies its own island. Point at the dashes at the top of a Column to reveal its toolbar. On a touch screen, tap the active dash.
+The Columns beside a chat or a project's conversation are [Column widgets](settings.md#several-columns-in-one-widget). Each occupies its own island. Rest the pointer on a dash for one second or right-click it to reveal the toolbar. On a touch screen, tap the active dash.
 
 - **Move** a Column by its handle. Drop it next to another island, or stack it as a tab. Its widgets move with it.
 - **Resize** a docked Column by dragging the gap between islands. **Minimize** takes it off screen and keeps a tab you can use to restore it.

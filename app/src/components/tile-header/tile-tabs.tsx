@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import * as ScrollArea from '@radix-ui/react-scroll-area';
 import { X } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -11,8 +12,9 @@ export function TileTabStrip({ active, children, className, ...props }: Componen
   const [edges, setEdges] = useState({ left: false, right: false });
 
   useEffect(() => {
-    const node = strip.current!;
-    const content = rail.current!;
+    const node = strip.current;
+    const content = rail.current;
+    if (!node || !content) return;
     const measure = () => {
       const left = node.scrollLeft > 1;
       const right = node.scrollLeft < node.scrollWidth - node.clientWidth - 1;
@@ -42,7 +44,8 @@ export function TileTabStrip({ active, children, className, ...props }: Componen
   }, []);
 
   useEffect(() => {
-    const node = strip.current!;
+    const node = strip.current;
+    if (!node) return;
     const selected = node.querySelector('[data-tile-tab][data-selected]');
     if (!selected || node.clientWidth === 0) return;
     const view = node.getBoundingClientRect();
@@ -54,21 +57,31 @@ export function TileTabStrip({ active, children, className, ...props }: Componen
   }, [active]);
 
   return (
-    <div className={cn('relative flex h-full min-w-0 flex-1 items-center', className)}>
-      <div
+    <ScrollArea.Root scrollHideDelay={0} className={cn('tile-tab-scroll h-[26px] min-w-0 flex-1', className)}>
+      <ScrollArea.Viewport
         {...props}
         ref={strip}
         role="tablist"
         data-tile-tab-strip=""
         data-hidden-left={edges.left || undefined}
         data-hidden-right={edges.right || undefined}
-        className="tile-tab-strip h-full min-w-0 flex-1 overflow-x-scroll overflow-y-hidden"
+        className="tile-tab-strip scrollbar-none h-full w-full"
       >
-        <div ref={rail} className="flex h-full w-max min-w-full flex-nowrap items-center gap-0.5 p-0.5">
+        <div ref={rail} className="flex w-max min-w-full flex-nowrap items-center gap-0.5 p-0.5">
           {children}
         </div>
-      </div>
-    </div>
+      </ScrollArea.Viewport>
+      <ScrollArea.Scrollbar
+        orientation="horizontal"
+        data-tile-tab-scrollbar=""
+        aria-hidden
+        className="tile-tab-scrollbar flex h-[5px] touch-none select-none px-1 pt-0.5"
+        style={{ bottom: -3 }}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <ScrollArea.Thumb className="rounded-full bg-[var(--timon-scrollbar-thumb)] hover:bg-[var(--timon-scrollbar-thumb-hover)]" />
+      </ScrollArea.Scrollbar>
+    </ScrollArea.Root>
   );
 }
 

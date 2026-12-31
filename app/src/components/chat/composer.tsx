@@ -77,6 +77,7 @@ import { QuoteSelection } from './quote-selection';
 import { ReplyStrip } from './reply-quote';
 import { NewMissionMenu, type NewMissionOptions } from './new-mission-menu';
 import { ComposerProjectMenu } from './composer-project-menu';
+import { RecentMissionsButton } from './recent-missions-button';
 import { composerColumnClass } from './composer-stack';
 import { isModuleExplicitlyOn, isModuleOn, isWidgetSurfaceAllowed, isZoneVisible, useCapabilities, type Capabilities } from '@/lib/capabilities';
 import { fetchTerminalStatus, openConversationTerminal } from '@/lib/terminal-web';
@@ -208,12 +209,9 @@ export type ChatComposerValue = {
   onNewConversation: () => void;
   /** The project's agents the New button offers instead (TODO #344). */
   newMission?: NewMissionOptions | null;
-  /** The page's buttons that open its side columns as drawers, when the
-   *  chat is too narrow to show them: drawn at each end of the tab. */
-  columnToggles?: ComposerColumnToggles | null;
+  /** Switches to a recent mission when the page has no reachable Missions widget. */
+  onPickRecentMission?: (id: string, permId?: string | null) => void;
 };
-
-export type ComposerColumnToggles = { left?: ReactNode; right?: ReactNode };
 
 /**
  * What the page hands the slot. The draft's text, the caret and the slash
@@ -397,7 +395,7 @@ function ChatComposer() {
     slashOpen, slashSuggestions, slashSel, setSlashSel, setSlashDismissed, acceptSlash,
     recording, toggleDictation, dictationUnavailable, audioLevels, visualizerActive, missionCwd,
     call, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
-    columnToggles, phone = false, headerHost = null,
+    onPickRecentMission, phone = false, headerHost = null,
   } = c;
   /** The side where the button of the agents has its room. */
   const cornerSide = phone && c.phoneCorner ? hand : null;
@@ -513,7 +511,6 @@ function ChatComposer() {
       sheet={headerHost !== null}
       onNewConversation={headerHost ? () => { setPhonePanel(null); onNewConversation(); } : onNewConversation}
       newMission={newMission}
-      columnToggles={columnToggles}
     />
   );
 
@@ -923,6 +920,15 @@ function ChatComposer() {
               : <AudioLines className={cn('size-4', liveOn && 'motion-safe:animate-pulse')} />}
           </button>
         )}
+        {onPickRecentMission && <RecentMissionsButton
+          key={agent.name}
+          agent={agent.name}
+          missionId={currentMissionId}
+          thinking={thinking}
+          onPick={onPickRecentMission}
+          composerRef={dock}
+          className={ICON_BUTTON}
+        />}
         <Slot name="chat.composer.action" />
         {/* One button, four faces, picked by what the next tap should do:
           * stop the dictation under way, send what is written, stop the
@@ -1298,7 +1304,6 @@ function ComposerHeader({
   sheet,
   onNewConversation,
   newMission,
-  columnToggles,
 }: {
   agent: Agent;
   cwd: string | null;
@@ -1308,7 +1313,6 @@ function ComposerHeader({
   sheet: boolean;
   onNewConversation: () => void;
   newMission?: NewMissionOptions | null;
-  columnToggles?: ComposerColumnToggles | null;
 }) {
   const appearance = useChatAppearance();
   // The cwd's branch comes from the shared Git store: a checkout in the Git
@@ -1322,7 +1326,6 @@ function ComposerHeader({
   // is that project's repository before it offers to switch its branches.
   const g = useGit('agent', gitOn && later ? agentGitId(agent.name, gitSlug) : null).data;
 
-  const sides = !compact && columnToggles && (columnToggles.left || columnToggles.right);
   return (
     <div className={compact || sheet ? undefined : composerColumnClass(narrow)}>
       <div data-composer-header="" className={cn(
@@ -1342,10 +1345,6 @@ function ComposerHeader({
             ),
       )}>
         <div className="flex min-w-0 items-center gap-1.5">
-          {/* The column buttons sit in the tab: beside it, they would make it
-            * narrower than the card and the stack, and only show where the
-            * chat has no margin left to hold them. */}
-          {sides && columnToggles.left}
           {/* Only a project the agent declares: the name prefix guess is good
             * enough for a Git key, not for a title shown to the user. */}
           <ComposerProjectMenu project={agent.project ?? null} />
@@ -1370,7 +1369,6 @@ function ComposerHeader({
               <SquarePen className="size-3.5" />
             </button>
           </NewMissionMenu>
-          {sides && columnToggles.right}
         </div>
       </div>
     </div>

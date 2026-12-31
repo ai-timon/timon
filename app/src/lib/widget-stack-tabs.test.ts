@@ -176,6 +176,7 @@ test('a stacked widget hands its header button to the menu; alone, it keeps it a
   const alone = await mountStack([{ id: 'plugin:@timon/fixture:list', rail: 'droite', rang: 0, hauteur: 200 }]);
   try {
     assert.ok(!document.querySelector('[role="tab"]'));
+    assert.ok(!document.querySelector('[data-tile-tab-scrollbar]'), 'a single title needs no scrollbar');
     assert.ok(document.querySelector('[data-own-reload]'), 'alone, the header keeps its button');
     await alone.until(() => document.querySelector('.widget-header [data-tile-count]')?.textContent === '7', 'the count by the title of the card');
     assert.ok(!document.querySelector('[data-own-count]'), 'which the widget does not say again');
@@ -200,13 +201,14 @@ test('a page that renders again tells its widgets nothing new: a widget that dep
   }
 });
 
-test('the widget strip uses the wheel only while it can move and fades the hidden edges', async () => {
+test('the widget strip hides its native scrollbar, uses the wheel only while it can move, and fades the hidden edges', async () => {
   const { React, cleanup } = await mountStack([
     { id: 'plugin:@timon/fixture:list', rail: 'droite', rang: 0, hauteur: 200, group: 'stack:t:1', activeTab: true },
     { id: 'plugin:@timon/fixture:plain', rail: 'droite', rang: 1, hauteur: 200, group: 'stack:t:1' },
   ]);
   try {
     const strip = document.querySelector<HTMLElement>('[data-tile-tab-strip]')!;
+    assert.ok(strip.classList.contains('scrollbar-none'), 'the native scrollbar cannot take any of the pill row');
     const Window = strip.ownerDocument.defaultView!;
     Object.defineProperties(strip, { clientWidth: { value: 100 }, scrollWidth: { value: 200 } });
     const wheel = async (deltaY: number, deltaX = 0, ctrlKey = false) => {

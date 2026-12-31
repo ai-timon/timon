@@ -374,12 +374,13 @@ const room = () => document.querySelector<HTMLElement>('[data-column-bar-room]')
 const TWO = [{ id: '1' }, { id: '2' }];
 
 for (const where of ['a side column', 'tile', 'popup'] as const) {
-  test(`in ${where}, no title, the dashes above the frame, and a bar of commands that comes with the pointer on their line`, async (t) => {
+  test(`in ${where}, the command bar waits for a still pointer on a dash or a right click`, async (t) => {
     const tiles = where === 'a side column' ? undefined : where;
     const w = await mount(t, { row: [at(COLUMN, tiles ? 'elsewhere' : 'droite', 0, { columns: TWO, column: '1' }), at(NOTES, zone(1)), at(BELL, zone(2))] }, tiles);
     await w.until(() => inside(1, NOTES) !== null && strip() !== null, 'the card');
-    const over = (el: Element, buttons = 0) => w.act(() => { el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true, buttons })); });
-    const out = (el: Element) => w.act(() => { el.dispatchEvent(new MouseEvent('pointerout', { bubbles: true, relatedTarget: document.body })); });
+    const pointer = (el: Element, type: string, init?: MouseEventInit) => w.act(() => {
+      el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }));
+    });
 
     assert.ok(!barSeen() && bar().classList.contains('pointer-events-none'), 'away at rest');
     assert.equal(room(), '0px');
@@ -400,32 +401,65 @@ for (const where of ['a side column', 'tile', 'popup'] as const) {
       assert.ok(card.hasAttribute('data-column-card') && !card.classList.contains('overflow-hidden'), 'what is above the frame is not cut');
     }
 
-    const later = (ms: number) => w.act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
-    await over(document.querySelector('[data-body="notes"]')!);
-    await later(200);
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const tick = (ms: number) => w.act(() => t.mock.timers.tick(ms));
+    await pointer(document.querySelector('[data-body="notes"]')!, 'pointermove');
+    await tick(1000);
     assert.ok(!barSeen(), 'the pointer on what the column holds brings nothing');
-    await over(w.dashes()[0]!, 1);
-    await later(200);
+    await pointer(w.dashes()[0]!, 'pointermove', { buttons: 1 });
+    await tick(1000);
     assert.ok(!barSeen(), 'nothing moves while a button is held');
-    assert.ok(strip().classList.contains('pointer-events-auto'), 'the whole line takes the pointer, not the dashes alone');
-    await over(strip());
-    await w.until(barSeen, 'the bar, from the line');
+    await pointer(strip(), 'pointermove');
+    await tick(1000);
+    assert.ok(!barSeen(), 'the empty part of the strip does not reveal the bar');
+
+    await pointer(w.dashes()[0]!, 'pointermove', { clientX: 10 });
+    await tick(700);
+    await pointer(w.dashes()[0]!, 'pointermove', { clientX: 11 });
+    await tick(999);
+    assert.ok(!barSeen(), 'movement restarts the full second');
+    await pointer(w.dashes()[0]!, 'pointerout', { relatedTarget: strip() });
+    await tick(1000);
+    assert.ok(!barSeen(), 'passing over a dash does not reveal the bar');
+
+    const other = w.dashes()[1]!;
+    await pointer(other, 'pointermove', { clientX: 35 });
+    await tick(900);
+    await pointer(other, 'pointerdown', { buttons: 1 });
+    await tick(1000);
+    assert.ok(!barSeen(), 'pressing a dash cancels the dwell before release');
+    await pointer(other, 'pointerup');
+    await pointer(other, 'click');
+    await pointer(other, 'pointerover');
+    await tick(1000);
+    assert.equal(w.shown(), 2);
+    assert.ok(!barSeen(), 'switching tabs does not arm a new dwell');
+
+    await pointer(w.dashes()[1]!, 'pointermove', { clientX: 36 });
+    await tick(999);
+    assert.ok(!barSeen());
+    await tick(1);
+    assert.ok(barSeen(), 'a full second on the dash reveals the bar');
     assert.equal(room(), '32px', 'the content makes room for it');
     const order = Array.from(bar().querySelectorAll('[data-column-add], [data-tile-handle], [data-tile-menu-button], [data-tile-minimize], [data-tile-close]'))
       .map((el) => Object.keys((el as HTMLElement).dataset).find((key) => key.startsWith('tile') || key === 'columnAdd'));
     assert.deepEqual(order, ['columnAdd', 'tileHandle', 'tileMenuButton', ...(tiles ? ['tileMinimize'] : []), 'tileClose']);
 
-    await out(strip());
-    await over(bar());
-    await later(300);
+    await pointer(w.dashes()[1]!, 'pointerout', { relatedTarget: bar() });
+    await pointer(bar(), 'pointerover');
+    await tick(300);
     assert.ok(barSeen(), 'the pointer that goes to it keeps it');
     await w.act(() => bar().querySelector<HTMLElement>('[data-column-add]')!.click());
-    await w.until(() => w.dashes().length === 3 && w.shown() === 3, 'one more column');
-    await out(bar());
-    await w.until(() => !barSeen() && room() === '0px', 'the bar to leave');
+    assert.equal(w.dashes().length, 3, 'the bar is usable');
+    assert.equal(w.shown(), 3);
+    await pointer(bar(), 'pointerout', { relatedTarget: document.body });
+    await tick(300);
+    assert.ok(!barSeen() && room() === '0px', 'leaving puts the bar away');
 
-    await over(w.dashes()[0]!);
-    await w.until(barSeen, 'the bar, from the dashes');
+    await pointer(w.dashes()[0]!, 'contextmenu', { button: 2 });
+    assert.ok(barSeen(), 'a right click opens immediately');
+    assert.equal(w.shown(), 3, 'a right click leaves the selected tab in place');
+    assert.ok(!document.querySelector('[role="menu"]'));
   });
 }
 

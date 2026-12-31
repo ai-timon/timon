@@ -101,8 +101,9 @@ async function mount(tabs: string[], withCommands = true) {
   const items = () => entries().map((el) => el.textContent ?? '');
   const fire = async (el: Element, event: Event) => { await React.act(async () => { el.dispatchEvent(event); }); };
   const click = (el: Element) => fire(el, new win.MouseEvent('click', { bubbles: true, cancelable: true }));
-  const rightClick = async (el: Element) => {
-    await fire(el, new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 30, button: 2 }));
+  const rightClick = (el: Element) => fire(el, new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 30, button: 2 }));
+  const keyboardMenu = async (el: Element) => {
+    await fire(el, new win.KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }));
     await until(() => entries().length > 0, 'the menu to open');
   };
   const pick = async (label: string) => {
@@ -113,13 +114,13 @@ async function mount(tabs: string[], withCommands = true) {
     await fire(document.activeElement ?? document.body, new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await until(() => entries().length === 0, 'the menu to close');
   };
-  return { win, host, calls, until, unmount, line, dashes, entries, items, fire, click, rightClick, pick, closeMenu };
+  return { win, host, calls, until, unmount, line, dashes, entries, items, fire, click, rightClick, keyboardMenu, pick, closeMenu };
 }
 
 const SIDE = ['Add a column beside it', 'Move the column…', 'Swap the columns', 'Collapse to the edge'];
 const ALL = ['Add a column', 'Rename this column', 'Remove this column', ...SIDE];
 
-test('several columns: the controls wait on the line of dashes, and the menu is about the dash it was asked on', async () => {
+test('a right click on a dash reveals the controls and the keyboard menu still uses the focused dash', async () => {
   const ui = await mount([COL, TAB2, TAB3]);
   try {
     await ui.until(() => ui.dashes().length === 3 && !!ui.host.querySelector('[data-widget-id]'), 'the three columns');
@@ -127,24 +128,27 @@ test('several columns: the controls wait on the line of dashes, and the menu is 
     const shown = () => !add.parentElement!.classList.contains('opacity-0');
     assert.ok(!shown() && add.parentElement!.classList.contains('pointer-events-none'), 'nothing but the dashes at rest');
     assert.equal(ui.line()!.textContent, '', 'no name, no text');
-    await ui.fire(ui.line()!, new ui.win.MouseEvent('pointerover', { bubbles: true }));
-    await ui.until(shown, 'the controls, with the pointer on the line');
+    await ui.rightClick(ui.line()!);
+    assert.ok(!shown(), 'the space beside the dashes does not reveal controls');
+    await ui.rightClick(ui.dashes()[2]!);
+    assert.ok(shown());
+    assert.deepEqual(ui.calls.shown, [], 'revealing the bar does not switch columns');
+    assert.deepEqual(ui.items(), []);
     await ui.click(add);
     assert.equal(ui.calls.added, 1);
 
-    await ui.rightClick(ui.dashes()[2]!);
+    await ui.keyboardMenu(ui.dashes()[2]!);
     assert.deepEqual(ui.calls.shown, [TAB3], 'the column it is about comes in front');
     assert.deepEqual(ui.items(), ALL);
     await ui.pick('Remove this column');
     assert.deepEqual(ui.calls.closed, [TAB3]);
 
     // The first one is a column like the others: it goes too (`closeColumn`).
-    await ui.rightClick(ui.dashes()[0]!);
+    await ui.keyboardMenu(ui.dashes()[0]!);
     await ui.pick('Remove this column');
     assert.deepEqual(ui.calls.closed, [TAB3, COL]);
 
-    await ui.fire(ui.dashes()[1]!, new ui.win.KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }));
-    await ui.until(() => ui.entries().length > 0, 'Shift+F10 to open it');
+    await ui.keyboardMenu(ui.dashes()[1]!);
     await ui.pick('Rename this column');
     await ui.until(() => !!ui.line()!.querySelector('input'), 'the name to be asked on the line');
     const field = ui.line()!.querySelector('input')!;
@@ -161,11 +165,11 @@ test('one column: its dash carries what the side can do, a long press opens it, 
   const ui = await mount([COL]);
   try {
     await ui.until(() => ui.dashes().length === 1 && !!ui.host.querySelector('[data-widget-id]'), 'the single dash');
-    await ui.rightClick(ui.dashes()[0]!);
+    await ui.keyboardMenu(ui.dashes()[0]!);
     assert.deepEqual(ui.items(), ['Add a column', 'Rename this column', ...SIDE], 'the last column is not removed');
     await ui.pick('Collapse to the edge');
     for (const label of SIDE.slice(0, 3)) {
-      await ui.rightClick(ui.dashes()[0]!);
+      await ui.keyboardMenu(ui.dashes()[0]!);
       await ui.pick(label);
     }
     assert.deepEqual([ui.calls.collapsed, ui.calls.beside, ui.calls.moved, ui.calls.swapped], [1, 1, 1, 1]);

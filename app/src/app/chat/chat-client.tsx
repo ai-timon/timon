@@ -42,7 +42,6 @@ import {
   ListChecks,
   Check,
   Copy,
-  Menu,
   MessageSquare,
   Mic,
   Package,
@@ -78,7 +77,6 @@ import { toast } from 'sonner';
 import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { accentVars } from '@/lib/accent-color';
-import { columnOfZone } from '@/components/widget-host/column-widget';
 import { useWidgetHost } from '@/components/widget-host/widget-host';
 import { activateIslandTab, islandTabsOnScreen, useIslandBus } from '@/lib/island-bus';
 import { HOST_ROUTE } from '@/lib/island-tree';
@@ -297,11 +295,9 @@ import { clickedUserImage, userImageHtml, userImageSrc } from '@/lib/user-image'
 import { UserImageDialog } from '@/components/chat/user-image-dialog';
 import { openAgentFile } from '@/lib/open-agent-file';
 import {
-  ChatMissionsList,
+  hasChatMissionsWidget,
   useChatMissionsAllowed,
   ChatRailProvider,
-  MISSIONS_WIDGET_ID,
-  DrawerPanel,
   useChatThreadWidth,
   ThreadHandles,
   type ChatRailValue,
@@ -1784,8 +1780,6 @@ export function ChatClient({
   /** A POST /model is in flight: we freeze the selector to avoid stacking
    *  two contradictory requests on the same turn. */
   const [modelSwitching, setModelSwitching] = useState(false);
-  const [missionsOpen, setMissionsOpen] = useState(false);
-  const fermerPanneau = useCallback(() => { setMissionsOpen(false); }, []);
   /** Images pasted from the clipboard (or attached via the paperclip).
    *  Stored as base64 + media type so they can be POSTed inline with the
    *  next user turn. `previewUrl` is a transient blob:// for the
@@ -2432,8 +2426,8 @@ export function ChatClient({
     chrome.setCollapsed(headerCollapsed);
   }, [chrome, headerCollapsed]);
   const browserPanelOpen = useBrowserPanelOpen();
-  const { placement, lent: lentWidgets } = useWidgetHost();
-  const workspaceTabs = useIslandBus().tabs;
+  const widgets = useWidgetHost();
+  const { tabs: workspaceTabs, narrow: workspaceNarrow } = useIslandBus();
   const appearance = useChatAppearance();
   const phoneScreen = useMobile();
   const routeVisible = useIslandRouteVisible();
@@ -6410,18 +6404,15 @@ export function ChatClient({
   // list (`ChatRailValue`), with no second network call.
   const delegations = useDelegations(currentMissionId);
 
-  // From a panel, picking or starting a conversation also closes it: on a
-  // narrow chat it covers the thread the user is going to.
+  // Reveal the conversation when a widget has its own island tab.
   const choisirMission = useCallback((id: string, permId?: string | null) => {
     pickMission(id, permId);
-    fermerPanneau();
     if (chrome) showConversationIsland();
-  }, [pickMission, fermerPanneau, chrome]);
+  }, [pickMission, chrome]);
   const nouvelleConversation = useCallback(() => {
     newConversation();
-    fermerPanneau();
     if (chrome) showConversationIsland();
-  }, [newConversation, fermerPanneau, chrome]);
+  }, [newConversation, chrome]);
   // The New buttons' agent picker (TODO #344): the agents of the project, the
   // page's chat only — an embedded chat does not own the address bar.
   const newMission = useMemo<NewMissionOptions | null>(() => {
@@ -6431,12 +6422,9 @@ export function ChatClient({
     return {
       choices,
       identityOf,
-      onPick: (name: string) => {
-        fermerPanneau();
-        openChat(newMissionHref(name), router);
-      },
+      onPick: (name: string) => openChat(newMissionHref(name), router),
     };
-  }, [forcedAgent, forcedMission, compact, knownAgents, agent.project, agentId, identityOf, router, fermerPanneau]);
+  }, [forcedAgent, forcedMission, compact, knownAgents, agent.project, agentId, identityOf, router]);
   // What the three rail panels used to receive as props. A widget is mounted by
   // the host without props: state therefore goes through a context, and
   // memoisation avoids re-rendering the three cards on every keystroke.
@@ -6497,12 +6485,9 @@ export function ChatClient({
 
   const { width: availableWidth, measure: measureChat } = useWorkspaceWidth(!compact && !inIsland);
   const missionsAllowed = useChatMissionsAllowed();
-  const missionsColumn = columnOfZone(placement(MISSIONS_WIDGET_ID)?.rail ?? '')?.widget;
-  const missionsInWorkspace = lentWidgets.has(MISSIONS_WIDGET_ID)
-    || workspaceTabs.some((tab) => tab.content.params.widget === missionsColumn && missionsColumn !== undefined);
   const tight = showsDrawers(availableWidth);
-  const showMissionsButton = !compact && !setup && tight && missionsAllowed && !missionsInWorkspace;
-  useEffect(() => { if (!showMissionsButton) setMissionsOpen(false); }, [showMissionsButton]);
+  const showMissionsButton = !setup && missionsAllowed
+    && !hasChatMissionsWidget(widgets, workspaceTabs, phoneScreen || workspaceNarrow);
   const filChoisi = setup || dense ? undefined : threadWidth;
   const larg = !setup && (narrow || (!dense && filChoisi === undefined && availableWidth > 0 && availableWidth < LARGEUR_FIL_PLEINE));
   const etroit = !dense && availableWidth > 0 && availableWidth < FIL_ETROIT;
@@ -6621,26 +6606,6 @@ export function ChatClient({
       {!inIsland && <SignalerFocus onChange={setPageFocused} />}
       <div ref={measureChat} className="relative min-h-0 flex-1 overflow-hidden">
         {!compact && !inIsland && <ChatIslandUnderlay />}
-        {missionsOpen && (
-          <div
-            aria-hidden
-            onClick={fermerPanneau}
-            className="absolute inset-y-0 left-[var(--timon-nav-w)] right-0 z-[25] bg-black/25 md:bottom-[var(--timon-island-gap)] md:right-[var(--timon-island-gap)] md:rounded-[var(--timon-island-radius)]"
-          />
-        )}
-        {showMissionsButton && (
-          <DrawerPanel
-            id="chat-panel-missions"
-            side="left"
-            label={i18n('chatPage.missionsPanel')}
-            open={missionsOpen}
-            onClose={fermerPanneau}
-            titled
-            width={340}
-          >
-            <ChatMissionsList />
-          </DrawerPanel>
-        )}
         <div ref={shellRef} className={cn(
           "relative flex h-full min-h-0 flex-col",
           !compact && "chat-thread-layout pl-[var(--timon-nav-w)]",
@@ -6972,19 +6937,7 @@ export function ChatClient({
               stopTurn,
               onNewConversation: newConversation,
               newMission,
-              columnToggles: showMissionsButton ? {
-                left: (
-                  <DeclencheurPanneau
-                    cible="chat-panel-missions"
-                    label={i18n('chatPage.openMissions')}
-                    ouvert={missionsOpen}
-                    onClick={() => setMissionsOpen((open) => !open)}
-                  >
-                    <Menu className="size-4" />
-                  </DeclencheurPanneau>
-                ),
-                right: null,
-              } : null,
+              onPickRecentMission: showMissionsButton ? pickMission : undefined,
             }}
           />
           )}
@@ -8749,32 +8702,6 @@ const Thinking = memo(function Thinking({
 function showConversationIsland(): void {
   const conversation = islandTabsOnScreen().find((tab) => tab.content.type === HOST_ROUTE);
   if (conversation) activateIslandTab(conversation.id);
-}
-
-/** Opens a panel of the narrow chat. Opaque: it floats over the thread, whose
- *  text would otherwise show through the icon. */
-function DeclencheurPanneau({ cible, label, ouvert, onClick, children }: {
-  cible: string;
-  label: string;
-  ouvert: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  // At an end of the composer's tab, bare like the tab's own icons. Larger,
-  // for a thumb; the negative margin keeps the tab's height.
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-expanded={ouvert}
-      aria-controls={cible}
-      onClick={onClick}
-      className="-my-0.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground"
-    >
-      {children}
-    </button>
-  );
 }
 
 /** Below this many px of thread beside the columns, the thread takes its whole width. */

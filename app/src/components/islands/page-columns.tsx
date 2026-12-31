@@ -26,7 +26,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from 'react';
-import { columnHover } from '@/components/widget-host/column-bar';
+import { useMissingColumnPage } from '@/components/widget-host/column-bar';
 import { useOptionalWidgetHost, useWidgetHost } from '@/components/widget-host/widget-host';
 import { t } from '@/lib/i18n';
 import { allLeaves, newIslandId, type IslandId, type IslandParams, type IslandTree, type TabId } from '@/lib/island-tree';
@@ -193,10 +193,11 @@ export function PageColumnIsland(): ReactElement {
     const timer = setTimeout(() => setWaited(true), PAGE_WAIT_MS);
     return () => clearTimeout(timer);
   }, []);
+  const missing = waited && !columns?.held;
+  useMissingColumnPage(zone, missing);
   return (
-    // Without its page, a "Column" has no dashes to point at: its whole body brings the bar that closes it (`column-bar.tsx`).
-    <div className="relative flex h-full min-h-0 flex-col" {...(waited && !columns?.held ? columnHover(zone) : {})}>
-      {waited && !columns?.held && (
+    <div className="relative flex h-full min-h-0 flex-col">
+      {missing && (
         <p className="m-auto max-w-72 p-6 text-center text-sm text-muted-foreground">{t('islands.pageColumn.absent')}</p>
       )}
       <div ref={place} data-page-column={zone} className={columns?.held ? 'flex min-h-0 flex-1 flex-col' : 'hidden'} />

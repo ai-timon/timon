@@ -23,9 +23,11 @@ import { workspaceRowHandover } from '@/lib/workspace-route';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
 import { TileHandle } from '@/components/tile-header/tile-header';
 import { TileMenuButton, TileMenuItems, TilePointerMenu, useTileMenu, type TileMenuEntry } from '@/components/tile-header/tile-menu';
-import { ColumnAddButton, columnFocus, columnHover, useColumnBarHost, useColumnBarShown } from '@/components/widget-host/column-bar';
+import { ColumnAddButton, columnBarHover, columnFocus, useColumnBarHost, useColumnBarShown } from '@/components/widget-host/column-bar';
 import { ColumnBody, ColumnDashes, ColumnPanels, UnseenColumn, useColumnView, type ColumnView } from '@/components/widget-host/column-view';
-import { MAX_COLUMNS } from '@/components/widget-host/column-widget';
+import { columnOfZone, MAX_COLUMNS } from '@/components/widget-host/column-widget';
+import { WIDGET_ZONE_KEY, widgetZoneId } from '@/components/islands/widget-zone-island';
+import { columnOf, isSlotTab, WIDGET_CARD_TYPE, type IslandTab } from '@/lib/island-tree';
 import { publishIslandAbout } from '@/components/widget-host/widget-about';
 import { columnTitle } from '@/components/widget-host/widget-columns';
 import { useWidgetAbout, WidgetSelfProvider, type WidgetSelf } from '@/components/widget-host/widget-self';
@@ -406,7 +408,7 @@ export function visibleRegistrations(caps: Capabilities | null): Registration[] 
     && isWidgetSurfaceAllowed(caps, i.pluginId, i.key));
 }
 
-/** The missions card's placement id: the narrow chat checks it is in a column. */
+/** The placement id shared by the widget host and the chat's shortcut. */
 export const MISSIONS_WIDGET_ID = pluginPlacementId('@timon/missions', 'Missions');
 
 /** Exported for its test: the narrow chat's way back obeys the same grant as the card. */
@@ -418,13 +420,26 @@ export function useChatMissionsAllowed(): boolean {
   return chatMissionsAllowed(useCapabilities());
 }
 
-/**
- * The missions list on its own, outside any zone: the narrow chat's way back to
- * it when the user took the card out of both columns. Not a `WidgetZone` — the
- * card is placed elsewhere, or nowhere, and a zone mounted twice breaks dnd-kit.
- */
-export function ChatMissionsList() {
-  return <MissionsWidget />;
+/** Inactive island tabs still count. A saved placement in a closed island does not. */
+export function hasChatMissionsWidget(
+  { zones, placement, lent }: Pick<ReturnType<typeof useWidgetHost>, 'zones' | 'placement' | 'lent'>,
+  tabs: readonly IslandTab[],
+  narrow: boolean,
+): boolean {
+  if (narrow) return false;
+  const isTile = (id: string) => tabs.some((tab) => tab.content.type === WIDGET_CARD_TYPE
+    && !isSlotTab(tab) && tab.content.params.widget === id);
+  const hasZone = (id: string) => zones.some((zone) => zone.id === id) || tabs.some((tab) => (
+    columnOf(tab) === id || (tab.content.type === `@timon/ui-layout:${WIDGET_ZONE_KEY}` && widgetZoneId(tab.id) === id)
+  ));
+  if (isTile(MISSIONS_WIDGET_ID)) return true;
+  const missionZone = placement(MISSIONS_WIDGET_ID)?.rail;
+  if (!missionZone || lent.has(MISSIONS_WIDGET_ID)) return false;
+  const column = columnOfZone(missionZone);
+  if (!column) return hasZone(missionZone);
+  if (isTile(column.widget)) return true;
+  const parentZone = placement(column.widget)?.rail;
+  return !!parentZone && !lent.has(column.widget) && hasZone(parentZone);
 }
 
 /**
@@ -1387,8 +1402,7 @@ function ColumnAbout({ view }: { view: ColumnView }): null {
 /**
  * The line of a "Column" that nothing frames, beside a conversation: its
  * dashes, its "+" on their left, its handle and its menu on their right. They
- * show with the pointer or the keyboard on the line, and take no room of
- * their own: the widgets under it never move.
+ * share the dash gestures of a framed Column and take no room of their own.
  */
 function SideColumnLine({ view, label, items, className, onGrab }: {
   view: ColumnView;
@@ -1419,21 +1433,25 @@ function SideColumnLine({ view, label, items, className, onGrab }: {
   const menuItems = <TileMenuItems title={label} extra={entries} />;
   return (
     <div
-      {...columnHover(id)}
       {...columnFocus(id)}
       onPointerDownCapture={aim}
-      onContextMenuCapture={aim}
       onKeyDownCapture={aim}
       data-column-strip={id}
       data-side-column={id}
       className={cn('group/head relative grid shrink-0 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center', className)}
     >
-      <div className={controls}><ColumnAddButton actions={actions} /></div>
-      <div {...press} aria-haspopup={undefined} onPointerDown={(e) => { ('onPointerDown' in press) && press.onPointerDown?.(e); grab?.(e); }}
+      <div {...columnBarHover(id)} className={controls}><ColumnAddButton actions={actions} /></div>
+      <div {...press} aria-haspopup={undefined}
+        onContextMenu={(e) => {
+          if (e.button === 2 && (e.nativeEvent as Partial<globalThis.PointerEvent>).pointerType !== 'touch') return;
+          aim(e);
+          press.onContextMenu?.(e);
+        }}
+        onPointerDown={(e) => { press.onPointerDown?.(e); grab?.(e); }}
         className={cn('flex h-6 min-w-0 items-center justify-center', grab && 'active:cursor-grabbing')}>
         <ColumnDashes view={view} />
       </div>
-      <div className={cn(controls, 'justify-end')}>
+      <div {...columnBarHover(id)} className={cn(controls, 'justify-end')}>
         {grab && <TileHandle revealed title={i18n('chatPage.columnDragHint')} onPointerDown={grab} />}
         {entries.length > 0 && <TileMenuButton menu={menu} label={i18n('chatPage.columnMenu', { column: label })}>{menuItems}</TileMenuButton>}
       </div>
