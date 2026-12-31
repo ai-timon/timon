@@ -22,13 +22,37 @@ import { getHost } from './index.js';
 /** Variables through which a token overrides the config folder. */
 const TOKEN_VARIABLES = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN'] as const;
 
+/**
+ * The keys of `env` that name the variable `name`, the exact one first.
+ * Windows ignores the case of a variable's name, but a copy of `process.env`
+ * is a plain object that keeps the case each one was set with (`AppData`).
+ */
+function envKeys(env: NodeJS.ProcessEnv, name: string, platform: NodeJS.Platform): string[] {
+  const exact = env[name] === undefined ? [] : [name];
+  if (platform !== 'win32') return exact;
+  return [...exact, ...Object.keys(env).filter((key) => key !== name && key.toUpperCase() === name)];
+}
+
+/** The value of the variable `name` (in capitals), as `platform` looks it up. */
+function envValue(env: NodeJS.ProcessEnv, name: string, platform: NodeJS.Platform): string | undefined {
+  const key = envKeys(env, name, platform)[0];
+  return key === undefined ? undefined : env[key];
+}
+
 /** The environment `gh` runs in for a project: its config folder, no token
  *  that would override it, no prompt, no update check. */
-export function ghEnv(configDir: string | null, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...base, GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1' };
+export function ghEnv(
+  configDir: string | null, base: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform,
+): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...base };
+  const unset = (name: string): void => { for (const key of envKeys(env, name, platform)) delete env[key]; };
+  // Unset first: another case of the same name would stay beside the new value.
+  const set = (name: string, value: string): void => { unset(name); env[name] = value; };
+  set('GH_PROMPT_DISABLED', '1');
+  set('GH_NO_UPDATE_NOTIFIER', '1');
   if (configDir) {
-    env.GH_CONFIG_DIR = configDir;
-    for (const name of TOKEN_VARIABLES) delete env[name];
+    set('GH_CONFIG_DIR', configDir);
+    for (const name of TOKEN_VARIABLES) unset(name);
   }
   return env;
 }
@@ -89,7 +113,9 @@ function readGhHosts(text: string): GhHostEntry[] {
   const hosts: GhHostEntry[] = [];
   let current: GhHostEntry | null = null;
   let childIndent: number | null = null;
-  for (const line of text.split(/\r?\n/)) {
+  // Windows editors and PowerShell may save the file with a byte order mark,
+  // which would otherwise become part of the first host's name.
+  for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
     if (line.trim() === '' || line.trimStart().startsWith('#')) continue;
     const indent = line.length - line.trimStart().length;
     if (indent === 0) {
@@ -147,9 +173,12 @@ export function ghConfigFolder(
   configDir: string | null, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform,
 ): string {
   if (configDir) return configDir;
-  if (env.GH_CONFIG_DIR) return env.GH_CONFIG_DIR;
-  if (env.XDG_CONFIG_HOME) return join(env.XDG_CONFIG_HOME, 'gh');
-  if (platform === 'win32' && env.APPDATA) return join(env.APPDATA, 'GitHub CLI');
+  const ghConfigDir = envValue(env, 'GH_CONFIG_DIR', platform);
+  if (ghConfigDir) return ghConfigDir;
+  const xdgConfigHome = envValue(env, 'XDG_CONFIG_HOME', platform);
+  if (xdgConfigHome) return join(xdgConfigHome, 'gh');
+  const appData = platform === 'win32' ? envValue(env, 'APPDATA', platform) : undefined;
+  if (appData) return join(appData, 'GitHub CLI');
   return join(homedir(), '.config', 'gh');
 }
 
