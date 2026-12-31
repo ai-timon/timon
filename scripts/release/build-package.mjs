@@ -72,6 +72,7 @@ import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BUILD_INFO_FILE, PACKAGE_CHANNELS, createBuildInfo, writeBuildInfo } from '../../desktop/scripts/build-info.mjs';
 import { GOOGLE_AGENT_CLIENT_ENV, GOOGLE_AGENT_CLIENT_SOURCE, googleAgentClientFromEnv, syncGoogleAgentClient } from '../../desktop/scripts/google-agent-client.mjs';
+import { WIN_SIGN_ENV, checkWindowsSignatures, electronBuilderSignArgs, winSigningConfig } from '../../desktop/scripts/win-signature.mjs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const PACKAGES = ['orchestrator', 'app', 'desktop'];
@@ -93,12 +94,12 @@ export const KEY_PEM_ENV = { privateKey: 'TIMON_RELEASE_PRIVATE_KEY', publicKey:
 const STEP_TIMEOUT = 60 * 60_000;
 // A nightly build is numbered by its UTC date (YYYYMMDD), so it never starts with 0.
 const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(rc)\.([1-9]\d*)|-(nightly)\.([1-9]\d{7}))?$/;
-const USAGE = `Usage: node scripts/release/build-package.mjs --version <x.y.z[-rc.N|-nightly.YYYYMMDD]> --channel <${PACKAGE_CHANNELS.join('|')}> [--expires <ISO date>] [--no-expiry] [--output <dir>] [--checkout <dir>] [--key-dir <dir>] [--keep-work] [--allow-local] [--require-mac-signature] [--dry-run]`;
+const USAGE = `Usage: node scripts/release/build-package.mjs --version <x.y.z[-rc.N|-nightly.YYYYMMDD]> --channel <${PACKAGE_CHANNELS.join('|')}> [--expires <ISO date>] [--no-expiry] [--output <dir>] [--checkout <dir>] [--key-dir <dir>] [--keep-work] [--allow-local] [--require-mac-signature] [--require-windows-signature] [--dry-run]`;
 
 export function parseArgs(argv) {
-  const opts = { version: null, channel: null, expires: null, noExpiry: false, output: null, checkout: null, keyDir: null, keepWork: false, allowLocal: false, requireMacSignature: false, dryRun: false };
+  const opts = { version: null, channel: null, expires: null, noExpiry: false, output: null, checkout: null, keyDir: null, keepWork: false, allowLocal: false, requireMacSignature: false, requireWindowsSignature: false, dryRun: false };
   const valued = { '--version': 'version', '--channel': 'channel', '--expires': 'expires', '--output': 'output', '--checkout': 'checkout', '--key-dir': 'keyDir' };
-  const flags = { '--no-expiry': 'noExpiry', '--keep-work': 'keepWork', '--allow-local': 'allowLocal', '--require-mac-signature': 'requireMacSignature', '--dry-run': 'dryRun' };
+  const flags = { '--no-expiry': 'noExpiry', '--keep-work': 'keepWork', '--allow-local': 'allowLocal', '--require-mac-signature': 'requireMacSignature', '--require-windows-signature': 'requireWindowsSignature', '--dry-run': 'dryRun' };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (Object.hasOwn(flags, arg)) opts[flags[arg]] = true;
@@ -324,6 +325,14 @@ export function signingEnv(env, platform) {
     if (found.length) return { mode: 'identity', from: found, env: {}, pass, notarize, notaryKeyFrom, problems };
     return { mode: 'none', from: [], env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }, pass: {}, notarize: false, notaryKeyFrom: null, problems };
   }
+  if (platform === 'win32') {
+    let azure = null;
+    const problems = [];
+    try { azure = winSigningConfig(env); } catch (error) { problems.push(error.message); }
+    // No secret here: the Azure session of the machine is what signs, so the
+    // settings travel as plain arguments of electron-builder.
+    if (azure || problems.length) return { mode: azure ? 'azure' : 'none', from: azure ? Object.values(WIN_SIGN_ENV) : [], env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }, pass: {}, notarize: false, notaryKeyFrom: null, problems, azure };
+  }
   const names = { win32: ['WIN_CSC_LINK', 'CSC_LINK'] }[platform] ?? [];
   const found = names.filter(set);
   if (found.length) return { mode: 'identity', from: found, env: {}, pass: Object.fromEntries(WIN_OWN_ENV.filter(set).map((name) => [name, name])), notarize: false, notaryKeyFrom: null, problems: [] };
@@ -361,7 +370,7 @@ export function buildPlan({ checkout, platform, keys, work, signing }) {
     {
       label: `desktop: npm run dist -- ${distTarget(platform)} --publish never`,
       cwd: dir('desktop'),
-      args: ['run', 'dist', '--', distTarget(platform), '--publish', 'never', `--config.directories.output=${work}`],
+      args: ['run', 'dist', '--', distTarget(platform), '--publish', 'never', `--config.directories.output=${work}`, ...(signing.azure ? electronBuilderSignArgs(signing.azure) : [])],
       env: { ...dev, ...signing.env, [KEY_FILE_ENV.privateKey]: keys.privateKey, [KEY_FILE_ENV.publicKey]: keys.publicKey },
       // The OS signing secrets, by name: stepEnv copies them from the caller.
       pass: signing.pass ?? {},
@@ -540,6 +549,10 @@ export function inspect(opts, { env = process.env, platform = process.platform, 
       blockers.push(`a notarized macOS package is required, and no notary credentials are given: set ${MAC_SECRET_ENV.notaryKey}, ${MAC_SECRET_ENV.notaryKeyId} and ${MAC_SECRET_ENV.notaryIssuer} (see docs/RELEASE-MAC-SIGNING.md)`);
     }
   }
+  if (opts.requireWindowsSignature) {
+    if (platform !== 'win32') blockers.push('--require-windows-signature is for a Windows build');
+    else if (signing.mode !== 'azure') blockers.push(`a signed Windows package is required: set ${Object.values(WIN_SIGN_ENV).join(', ')} (Azure Artifact Signing)`);
+  }
   // No pair is not a blocker (a nightly, a fork); a malformed one is.
   let google = null;
   try { google = googleAgentClientFromEnv(env); } catch (error) { blockers.push(error.message); }
@@ -560,7 +573,7 @@ export function describe(state, opts) {
     `build     ${BUILD_INFO_FILE}: channel ${buildInfo.channel}, expires ${buildInfo.expiresAt ?? 'never'}${opts.expires || opts.noExpiry ? '' : ' (default: 90 days after the build)'}`,
     `keys      ${keys ? keys.source : 'none'}`,
     `google    ${google ? `agent client from ${GOOGLE_AGENT_CLIENT_ENV.clientId} and ${GOOGLE_AGENT_CLIENT_ENV.clientSecret}` : 'no agent client: the Google connector will say it is not available in this build'}`,
-    `signing   ${signing.mode === 'none' ? `no OS identity: CSC_IDENTITY_AUTO_DISCOVERY=false${platform === 'darwin' ? ', ad-hoc signature' : ''}` : `identity from ${signing.from.join(', ')}`}${platform === 'darwin' ? `; ${signing.notarize ? 'notarized by electron-builder' : 'not notarized'}${opts.requireMacSignature ? '; a Developer ID signature and a notarization ticket are required' : ''}` : ''}`,
+    `signing   ${signing.mode === 'azure' ? 'Azure Artifact Signing (app, executables, installer)' : signing.mode === 'none' ? `no OS identity: CSC_IDENTITY_AUTO_DISCOVERY=false${platform === 'darwin' ? ', ad-hoc signature' : ''}` : `identity from ${signing.from.join(', ')}`}${platform === 'darwin' ? `; ${signing.notarize ? 'notarized by electron-builder' : 'not notarized'}${opts.requireMacSignature ? '; a Developer ID signature and a notarization ticket are required' : ''}` : ''}`,
     `1. version ${opts.version} in ${PACKAGES.map((pkg) => `${pkg}/package.json`).join(', ')}`,
     `2. orchestrator/${BUILD_INFO_FILE}`,
     `3. ${google ? 'write' : 'remove any'} ${googleFile} (git-ignored)`,
@@ -568,6 +581,7 @@ export function describe(state, opts) {
   ];
   let n = plan.length + 4;
   if (platform === 'darwin') lines.push(`${n++}. codesign --verify the packaged .app, then record how it is signed`);
+  if (signing.mode === 'azure') lines.push(`${n++}. check the Authenticode signature and timestamp of the installer and of every .exe`);
   lines.push(`${n++}. move the ${INSTALLER_FORMATS[os].map(([, format]) => format).join(', ')} installers from ${show(checkout, paths.work)} to ${show(checkout, paths.dir)}`);
   lines.push(`${n++}. ${SUMS_FILE} and ${SUMMARY_FILE} in ${show(checkout, paths.dir)}`);
   if (!opts.keepWork) lines.push(`${n}. remove ${show(checkout, paths.work)}`);
@@ -654,6 +668,11 @@ export async function main(argv = process.argv.slice(2), context = {}) {
 
     const installers = selectInstallers(readdirSync(paths.work), os);
     if (!installers.length) throw new Error(`electron-builder left no installer in ${paths.work}`);
+    // Before anything leaves the work folder: electron-builder only logs some
+    // of what it skips, the files say what really happened.
+    if (signing.mode === 'azure') {
+      console.log(`Windows signature: ${checkWindowsSignatures(paths.work, installers.map((installer) => installer.name))} files valid and timestamped`);
+    }
     mkdirSync(paths.dir, { recursive: true });
     const files = [];
     for (const installer of installers) {

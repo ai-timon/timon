@@ -270,6 +270,13 @@ pkg:
   # previous version to go back would report success and change nothing.
   isVersionChecked: false
 win:
+  # Signing itself is switched on by the release build
+  # (scripts/release/build-package.mjs, `win.azureSignOptions`). Left as they
+  # are: node.exe, signed by its own publisher, and timon-job-run.exe, signed
+  # before the daemon manifest hashed it (prepare-daemon-release.mjs).
+  signExts:
+    - "!node.exe"
+    - "!timon-job-run.exe"
   # The job launcher (timon-job-run.exe), built and signed with the daemon
   # release by prepare-daemon-release.mjs; Windows only, hence here.
   extraResources:
