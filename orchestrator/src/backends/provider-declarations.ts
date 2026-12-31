@@ -448,6 +448,8 @@ export function expandDirectory(template: string, ctx: TemplateContext): string 
   }
   if (!root) return null;
   if (rest.some((segment) => /^\$\{/.test(segment))) return null;
+  // `C:` alone (`C:/Tools` once split, or `${SystemDrive}`) is relative to the drive's current folder: name its root.
+  if (ctx.platform === 'win32' && /^[A-Za-z]:$/.test(root)) root += '\\';
   // A Windows-style root joins with the Windows separator; a POSIX-looking one (a simulated machine) keeps `/`.
   const join = ctx.platform === 'win32' && win32.isAbsolute(root) && !posix.isAbsolute(root) ? win32.join : posix.join;
   return join(root, ...rest.filter((segment) => segment !== ''));
