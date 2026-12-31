@@ -54,11 +54,15 @@ export function mergeModelPreferences(
   // The saved list names every model the user saw: one discovery no longer lists goes, unless they added
   // it by hand. No answer yet (null) or an empty one says nothing about what exists, so all of it stays.
   const offered = discovered?.length ? new Set(discovered.map((model) => model.slug)) : null;
-  const local = (preferences ?? []).filter((model) => model.addedAt !== undefined || !offered || offered.has(model.slug));
+  const local = (preferences ?? []).filter((model) => !gone.has(model.slug)
+    && (model.addedAt !== undefined || !offered || offered.has(model.slug)));
   const result: CatalogModel[] = [];
   for (const { contextWindow: declaredWindow, ...model } of local) {
     const original = merged.get(model.slug) ?? known.get(model.slug);
+    // `null` takes a hand-typed figure back: what discovery found applies again, if it found any.
+    const reset = declaredWindow === null && original?.contextWindowDeclared;
     result.push({ ...original, ...model,
+      ...(reset ? { contextWindow: discovered?.find((entry) => entry.slug === model.slug)?.contextWindow, contextWindowDeclared: false } : {}),
       ...(declaredWindow ? { contextWindow: declaredWindow, contextWindowDeclared: true } : {}),
       icon: model.icon === null ? undefined : model.icon ?? original?.icon,
       brand: model.brand === null ? undefined : model.brand ?? original?.brand,
