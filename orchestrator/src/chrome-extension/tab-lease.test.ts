@@ -100,6 +100,45 @@ test('no open stream of the lending extension: refused at once, not queued', asy
   await assert.rejects(dispatch(M, refOf(1), 'snapshot', {}), (e: unknown) => e instanceof TabLeaseError && e.code === 'tab_unreachable');
 });
 
+test('a stream that throws does not keep the command from the next one', async () => {
+  announce(T, M, 'agent', [tab(1)]);
+  subscribe(T, M, () => { throw new Error('stream closed'); });
+  const got = connect();
+  const waiting = dispatch(M, refOf(1), 'snapshot', {});
+  waiting.catch(() => {});
+  assert.equal(got.length, 1);
+  assert.equal(complete(T, got[0]!.id, { ok: true, data: 'x' }), true);
+  assert.deepEqual(await waiting, { ok: true, data: 'x' });
+  // Answered once: nothing is left waiting.
+  assert.equal(complete(T, got[0]!.id, { ok: true }), false);
+});
+
+test('a command no stream accepted is refused at once and leaves nothing waiting', async () => {
+  announce(T, M, 'agent', [tab(1)]);
+  const ids: string[] = [];
+  for (let i = 0; i < 2; i++) subscribe(T, M, (c) => { ids.push(c.id); throw new Error('stream closed'); });
+  await assert.rejects(dispatch(M, refOf(1), 'snapshot', {}), (e: unknown) => e instanceof TabLeaseError && e.code === 'tab_unreachable');
+  assert.equal(ids.length, 2);
+  assert.equal(complete(T, ids[0]!, { ok: true }), false);
+});
+
+test('an empty presence only revokes the lease of the extension that sent it', () => {
+  announce(T, M, 'agent', [tab(1)]);
+  announce('token-b', M, 'agent', []);
+  assert.deepEqual(listLent(M).map((t) => t.id), [refOf(1)]);
+  announce(T, M, 'agent', []);
+  assert.deepEqual(listLent(M), []);
+});
+
+test('lending a tab from another extension takes the conversation over', () => {
+  announce(T, M, 'agent', [tab(1)]);
+  announce('token-b', M, 'agent', [tab(2)]);
+  assert.deepEqual(listLent(M).map((t) => t.id), [refOf(2, 'token-b')]);
+  // The extension that lost the conversation cannot revoke the new lease.
+  announce(T, M, 'agent', []);
+  assert.deepEqual(listLent(M).map((t) => t.id), [refOf(2, 'token-b')]);
+});
+
 test('the end of a conversation or of a token ends the leases', async () => {
   announce(T, M, 'agent', [tab(1)]);
   connect();
