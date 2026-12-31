@@ -40,7 +40,8 @@ type Load = 'ready' | 'failed' | 'unplayable';
  * The library's bare layer rather than its `Dialog` or `Sheet`: those hold a
  * form with its actions, or stop short of the top of the window.
  */
-export function ChatMediaViewer({ open, onClose, onClosed, ...list }: MediaList & {
+export function ChatMediaViewer({ open, onClose, onClosed, className, ...list }: MediaList & {
+  className?: string;
   open: boolean;
   onClose: () => void;
   /** It left the screen, and what opened it has the focus back if it is still there. */
@@ -57,7 +58,7 @@ export function ChatMediaViewer({ open, onClose, onClosed, ...list }: MediaList 
       placement="pt-[var(--timon-window-band-h,0px)]"
       size="h-full w-full"
       animation="data-[state=open]:animate-in data-[state=closed]:animate-out fade-in fade-out motion-safe:zoom-in-[.98] duration-kit-fast motion-safe:data-[state=open]:duration-kit-base ease-kit-out"
-      className="bg-kit-surface-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-none"
+      className={cn('bg-kit-surface-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-none', className)}
     >
       {/* Mounted at each opening: it starts at the fitted size, and a file that failed gets another chance. */}
       <Viewer {...list} titleId={titleId} onClose={onClose} onClosed={onClosed} />

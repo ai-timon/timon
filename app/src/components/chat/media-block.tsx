@@ -19,6 +19,7 @@
 
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { Download, Maximize2 } from 'lucide-react';
+import { cn } from '@/components/kit/cn';
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { CHAT_MEDIA_SLOT } from '@/lib/plugin-host/slots';
 import { chatMediaDownloadUrl, chatMediaUrl, mediaName, mediaProvenance, type ChatMediaBlock } from '@/lib/chat-media';
@@ -46,7 +47,28 @@ export function ChatMediaSlot({ block, missionId }: ChatMediaValue) {
 }
 
 /** The product's card and its list. Not part of what a plugin's card reads. */
-const CardContext = createContext<{ enlarge: () => void; left: RefObject<CardLeft | null>; setHeld: (held: boolean) => void } | null>(null);
+const CardContext = createContext<{ enlarge: () => void; left: RefObject<CardLeft | null>; setHeld: (held: boolean) => void; focusClass: string | undefined } | null>(null);
+
+/**
+ * The browser takes a focus moved by script for the keyboard's when nothing
+ * had it before, as when an image is clicked. What the person last used
+ * decides instead: no ring after a pointer, and it is back at the first key.
+ */
+function useFocusClass(): string | undefined {
+  const [pointer, setPointer] = useState(false);
+  useEffect(() => {
+    const onPointer = () => setPointer(true);
+    // Not the shortcuts, nor Ctrl held to zoom with the wheel.
+    const onKey = (event: globalThis.KeyboardEvent) => { if (!event.ctrlKey && !event.metaKey && !event.altKey) setPointer(false); };
+    window.addEventListener('pointerdown', onPointer, true);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointer, true);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, []);
+  return pointer ? '[&_:focus-visible]:!outline-0 [&_:focus-visible::after]:!outline-0' : undefined;
+}
 
 /**
  * Whether media shown in a row are drawn as one pack: only while the product's
@@ -68,6 +90,7 @@ export function ChatMediaList({ blocks, missionId }: { blocks: readonly ChatMedi
   const enlarge = () => setOpen(true);
   const left = useRef<CardLeft | null>(null);
   const enlargeButton = useRef<HTMLButtonElement>(null);
+  const focusClass = useFocusClass();
   /** The card that opened the viewer may be gone since, and the focus with it. */
   const onClosed = () => {
     if (document.activeElement === document.body) enlargeButton.current?.focus({ preventScroll: true });
@@ -79,11 +102,11 @@ export function ChatMediaList({ blocks, missionId }: { blocks: readonly ChatMedi
   return (
     <>
       {others.length && !held ? (
-        <ChatMediaPack items={blocks} index={index} onIndex={setIndex} onEnlarge={enlarge} enlargeButton={enlargeButton} left={left} missionId={missionId} />
+        <ChatMediaPack items={blocks} index={index} onIndex={setIndex} onEnlarge={enlarge} enlargeButton={enlargeButton} left={left} missionId={missionId} className={focusClass} />
       ) : (
-        <CardContext.Provider value={{ enlarge, left, setHeld }}><ChatMediaSlot block={only} missionId={missionId} /></CardContext.Provider>
+        <CardContext.Provider value={{ enlarge, left, setHeld, focusClass }}><ChatMediaSlot block={only} missionId={missionId} /></CardContext.Provider>
       )}
-      <ChatMediaViewer open={open} onClose={() => setOpen(false)} onClosed={onClosed} items={blocks} start={index} onMove={setIndex} missionId={missionId} />
+      <ChatMediaViewer open={open} onClose={() => setOpen(false)} onClosed={onClosed} items={blocks} start={index} onMove={setIndex} missionId={missionId} className={focusClass} />
     </>
   );
 }
@@ -141,7 +164,7 @@ export function ChatMediaCard() {
   }
 
   return (
-    <figure ref={figure} className="chat-media" data-media-kind={block.kind}>
+    <figure ref={figure} className={cn('chat-media', list?.focusClass)} data-media-kind={block.kind}>
       {block.kind === 'video' ? (
         <video
           className="chat-media-el"

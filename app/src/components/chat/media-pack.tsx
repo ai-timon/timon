@@ -24,7 +24,7 @@ export type CardLeft = {
   video: Pick<HTMLVideoElement, 'currentTime' | 'volume' | 'muted' | 'playbackRate' | 'paused'> & { focused: boolean } | null;
 };
 
-export function ChatMediaPack({ items, index, onIndex, onEnlarge, enlargeButton, left, missionId }: {
+export function ChatMediaPack({ items, index, onIndex, onEnlarge, enlargeButton, left, missionId, className }: {
   items: readonly ChatMediaBlock[];
   index: number;
   onIndex: (index: number) => void;
@@ -33,6 +33,7 @@ export function ChatMediaPack({ items, index, onIndex, onEnlarge, enlargeButton,
   /** Filled by the card this pack replaces, if there was one. */
   left: RefObject<CardLeft | null>;
   missionId: string;
+  className?: string;
 }): ReactElement | null {
   const [failures, setFailures] = useState<Readonly<Record<number, Failure | undefined>>>({});
   const stage = useRef<HTMLDivElement>(null);
@@ -94,7 +95,7 @@ export function ChatMediaPack({ items, index, onIndex, onEnlarge, enlargeButton,
   };
 
   return (
-    <div role="group" aria-label={t('chatMedia.pack')} data-media-pack="" className="my-2 w-full max-w-[520px] rounded-kit-card bg-kit-surface-sunken p-2 text-kit-foreground" onKeyDown={onKeyDown}>
+    <div role="group" aria-label={t('chatMedia.pack')} data-media-pack="" className={cn('my-2 w-full max-w-[520px] rounded-kit-card bg-kit-surface-sunken p-2 text-kit-foreground', className)} onKeyDown={onKeyDown}>
       <div
         ref={stage}
         // `pan-y`: the page scrolls under a vertical move, and a sideways one never turns the page of a phone.
