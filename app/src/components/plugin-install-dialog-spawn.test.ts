@@ -114,6 +114,25 @@ test('allowed by its signature, already allowed or refused: a line, no box, noth
   });
 });
 
+test('the install sheet states the limit that applies to this plugin', async () => {
+  await withDom(async ({ React, root }) => {
+    const { PluginInstallDialog } = await import('./plugin-install-dialog');
+    const cases: Array<[string, Partial<SpawnApproval>, RegExp]> = [
+      ['own', { max: 40, ownMax: 40 }, /At most 40 missions per 60 min, a limit set for this plugin/],
+      ['unlimited', { max: null, ownMax: null }, /No limit on the number of missions/],
+      // The shared limit of 0 wins over the plugin's own one, and is the one stated.
+      ['refused', { max: 0, ownMax: 40 }, /At most 0 missions per 60 min, the limit every plugin shares/],
+    ];
+    for (const [name, quota, line] of cases) {
+      await React.act(async () => root.render(React.createElement(PluginInstallDialog, {
+        preview: preview({ state: 'approved', ...QUOTA, ...quota }, name.padEnd(48, 'd')), open: true, busy: false,
+        onOpenChange: () => {}, onInstall: () => {},
+      })));
+      assert.match(block()!.textContent ?? '', line, name);
+    }
+  });
+});
+
 test('a plugin that does not declare it has no block', async () => {
   await withDom(async ({ React, root }) => {
     const { PluginInstallDialog } = await import('./plugin-install-dialog');
@@ -171,6 +190,99 @@ test('installed plugin: its Rights row says what it spends; Allow and Withdraw g
         method: 'POST', url: `${RIGHTS}/withdraw`, body: { kind: 'missions:spawn' },
       });
       assert.equal(calls.some((c) => c.url.includes('plugin-spawn')), false, 'no second route');
+    } finally {
+      globalThis.fetch = savedFetch;
+    }
+  });
+});
+
+test('mission limit: shared, a number of its own, or none once confirmed; the row follows without a restart', async () => {
+  await withDom(async ({ React, root }) => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    });
+    const RIGHTS = '/api/ui/plugins/-/rights/acme-bot';
+    const posts: Array<{ url: string; limit: unknown }> = [];
+    let right: Record<string, unknown> = {
+      scope: { kind: 'missions:spawn' }, state: 'approved', withdraw: true, ...QUOTA, sharedMax: 5,
+    };
+    const savedFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      if (url === '/api/ui/auth/me') return Response.json({ user: { id: 'viewer', is_superadmin: true } });
+      if (url === RIGHTS) return Response.json({ rights: [right] });
+      if (url === `${RIGHTS}/spawn-limit` && init?.method === 'POST') {
+        const { limit } = JSON.parse(String(init.body)) as { limit: number | 'shared' | 'unlimited' };
+        posts.push({ url, limit });
+        const { ownMax: _previous, ...rest } = right;
+        const own = limit === 'unlimited' ? null : limit;
+        right = limit === 'shared' ? { ...rest, max: 5 } : { ...rest, max: own, ownMax: own };
+        return Response.json({ rights: [right] });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    }) as typeof fetch;
+    try {
+      const { PluginRightsSection } = await import('./plugin-permissions/rights-section');
+      const plugin = { id: 'acme-bot', label: 'Acme bot', signed: false, builtin: false, source: 'third-party' as const };
+      const mount = (key: string) => React.act(async () => root.render(React.createElement(PluginRightsSection, { key, plugin })));
+      const quota = () => document.querySelector('[data-spawn-quota]')?.textContent ?? '';
+      const section = () => document.querySelector<HTMLElement>('section[aria-label="Rights"]')!;
+      const dialog = (title: string) => Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]'))
+        .find((d) => d.textContent?.includes(title));
+      const press = (scope: Element, label: string) => React.act(async () => button(scope, label).click());
+      const choose = (value: string) => React.act(async () =>
+        dialog('Mission limit')!.querySelector<HTMLInputElement>(`input[value="${value}"]`)!.click());
+      const type = (value: string) => React.act(async () => {
+        const field = dialog('Mission limit')!.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!;
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+        field.dispatchEvent(new window.Event('input', { bubbles: true }));
+      });
+
+      await mount('first');
+      await press(section(), 'Change the limit');
+      assert.deepEqual(
+        Array.from(dialog('Mission limit')!.querySelectorAll<HTMLInputElement>('input[type="radio"]'), (radio) => radio.value),
+        ['shared', 'unlimited', 'own'], 'own comes last: its field shows right below the list',
+      );
+      await choose('own');
+      for (const wrong of ['', '-1', '2.5', '1001', 'ten']) {
+        await type(wrong);
+        await press(dialog('Mission limit')!, 'Save');
+        assert.match(dialog('Mission limit')!.textContent ?? '', /whole number from 0 to 1000/, JSON.stringify(wrong));
+      }
+      assert.equal(posts.length, 0, 'an invalid number is never sent');
+      await type('40');
+      await press(dialog('Mission limit')!, 'Save');
+      assert.deepEqual(posts.at(-1), { url: `${RIGHTS}/spawn-limit`, limit: 40 });
+      assert.match(quota(), /At most 40 missions per 60 min, a limit set for this plugin/);
+
+      await press(section(), 'Change the limit');
+      await choose('unlimited');
+      await press(dialog('Mission limit')!, 'Save');
+      assert.equal(posts.length, 1, 'no limit is not saved before the confirmation');
+      assert.match(dialog('Remove the limit for Acme bot?')?.textContent ?? '', /use up your whole AI subscription/);
+      await press(dialog('Remove the limit for Acme bot?')!, 'Cancel');
+      assert.equal(posts.length, 1, 'cancelling saves nothing');
+      assert.ok(dialog('Mission limit'), 'back to the choice');
+      await press(dialog('Mission limit')!, 'Save');
+      await press(dialog('Remove the limit for Acme bot?')!, 'Remove the limit');
+      assert.equal(posts.at(-1)?.limit, 'unlimited');
+      assert.match(quota(), /No limit on the number of missions/);
+
+      await press(section(), 'Change the limit');
+      await choose('shared');
+      await press(dialog('Mission limit')!, 'Save');
+      assert.equal(posts.at(-1)?.limit, 'shared');
+      assert.match(quota(), /At most 5 missions per 60 min, the limit every plugin shares/);
+
+      // Nothing to set for a plugin nobody allowed, nor under a shared limit of 0, which refuses every plugin.
+      right = { ...right, state: 'not-granted', withdraw: false };
+      await mount('not-granted');
+      assert.equal(button(section(), 'Change the limit'), undefined);
+      right = { ...right, state: 'approved', withdraw: true, max: 0, sharedMax: 0 };
+      await mount('refused-for-all');
+      assert.match(quota(), /At most 0 missions/);
+      assert.equal(button(section(), 'Change the limit'), undefined);
     } finally {
       globalThis.fetch = savedFetch;
     }

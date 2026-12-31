@@ -555,6 +555,8 @@
       "title": "启动任务会话",
       "lead": "它启动的每个任务会话都会消耗本机的 AI 订阅。",
       "quota": "每 {minutes} 分钟最多 {max, plural, other {# 个}}任务会话（所有插件共用的上限）。",
+      "quotaOwn": "每 {minutes} 分钟最多 {max, plural, other {# 个}}任务会话（此插件单独的上限）。",
+      "quotaUnlimited": "任务会话数量不设上限。",
       "allow": "允许它启动任务会话",
       "allowHint": "不勾选时，它的第一个任务会话会被拒绝，并弹出卡片询问你。之后可在它的详情页中允许。",
       "state": {

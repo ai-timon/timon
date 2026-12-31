@@ -316,6 +316,8 @@
       "title": "Avviare missioni",
       "lead": "Ogni missione che avvia usa gli abbonamenti IA di questo computer.",
       "quota": "Al massimo {max, plural, one {# missione} other {# missioni}} ogni {minutes} min, il limite comune a tutti i plugin.",
+      "quotaOwn": "Al massimo {max, plural, one {# missione} other {# missioni}} ogni {minutes} min, un limite specifico di questo plugin.",
+      "quotaUnlimited": "Nessun limite al numero di missioni.",
       "allow": "Consentirgli di avviare missioni",
       "allowHint": "Se non selezionato, la sua prima missione viene rifiutata e una notifica te lo chiede. Puoi consentirlo più tardi dalla sua pagina di dettaglio.",
       "state": {
