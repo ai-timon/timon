@@ -36,6 +36,7 @@ export function panelOf(store: Store): () => ReactElement {
         {store.failed() ? <p role="alert" className="text-xs text-destructive">{t('unreachable')}</p> : null}
         {known?.models.map((model) => <ModelRow key={model.language} model={model} editable={known.editable} store={store} />)}
         <p className="text-xs text-muted-foreground">
+          {/* i18n-exempt: the engine's name and its licence identifier, the same in every language */}
           <a href={UPSTREAM} target="_blank" rel="noreferrer noopener" className="underline-offset-2 hover:underline">TinyASR · Apache-2.0</a>
         </p>
       </div>
