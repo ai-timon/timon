@@ -71,7 +71,7 @@ import {
   type StoredArrangement,
 } from './island-arrangements.js';
 import { allowedFor, callerOf, islandLayoutOf, storedJson, targetOf, widgetPartProblems, type Caller } from './widget-routes.js';
-import { MAX_PRESET_NAME, SNAPSHOT_SCOPE, ViewPath, pluginOfWidget, readSnapshot, visibleCatalog, workspaceKey, type ProposalProblem } from './widget-model.js';
+import { MAX_PRESET_NAME, SNAPSHOT_SCOPE, ViewPath, paintsOn, pluginOfWidget, readSnapshot, visibleCatalog, workspaceKey, type ProposalProblem } from './widget-model.js';
 import { apiError } from '../../api-error.js';
 
 export const ISLANDS_KIND = 'islands';
@@ -113,6 +113,8 @@ function widgetCardProblems(owner: UserRow, proposal: IslandsProposal, plugins: 
     const plugin = pluginOfWidget(id);
     if (!plugin || !allowed(plugin) || (snapshot && !catalog.has(id) && !onScreen.has(id))) {
       problems.push({ code: 'unknown_widget', message: `${where}: ${id} is not available in the widget catalog (ids come from widgets_get)` });
+    } else if (snapshot && !paintsOn(id, proposal.view) && !onScreen.has(id)) {
+      problems.push({ code: 'unavailable_on_view', message: `${where}: ${id} shows on the /chat page only` });
     }
     if (seen.has(id)) problems.push({ code: 'duplicate_widget', message: `${where}: ${id} is tiled twice` });
     seen.add(id);

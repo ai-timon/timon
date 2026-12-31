@@ -296,6 +296,8 @@ test('a card tiled on the view keeps its id when the last published catalog lack
   const agent: Fake = { kind: 'api-token', userId: account.id, missionId: 'i-cards' };
   const card = '@timon/ui-layout:widget-card';
   const missions = 'plugin:@timon/missions:Missions';
+  // Published from any page, but only the chat paints it: nowhere else to put it.
+  const published = { catalog: [{ id: missions, title: 'Missions', pluginId: '@timon/missions', slots: ['chat.left.widget'] }], defaults: {}, views: {}, at: 1 };
   plugins = [plugin('@timon/ui-layout'), plugin('@timon/missions')];
   try {
     dbApi.uiLayoutSet(account.id, ISLAND_SNAPSHOT_SCOPE, JSON.stringify({ at: 1, types: [{ type: card, title: 'Widget', params: { widget: { type: 'string', required: true } } }] }));
@@ -317,6 +319,10 @@ test('a card tiled on the view keeps its id when the last published catalog lack
     const refused = await call('POST', '/api/islands/proposals', agent, layout('plugin:@timon/missions:ghost'));
     assert.equal(refused.status, 400);
     assert.match(refused.json.message as string, /root\.children\[1\]\.tabs\[0\]: plugin:@timon\/missions:ghost .*\[unknown_widget\]/);
+    dbApi.uiLayoutSet(account.id, SNAPSHOT_SCOPE, JSON.stringify(published));
+    const elsewhere = await call('POST', '/api/islands/proposals', agent, { ...layout(missions), view: '/kanban' });
+    assert.equal(elsewhere.status, 400);
+    assert.match(elsewhere.json.message as string, /shows on the \/chat page only \[unavailable_on_view\]/);
   } finally {
     plugins = ALL();
   }

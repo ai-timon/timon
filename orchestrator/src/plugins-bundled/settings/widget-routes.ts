@@ -55,6 +55,7 @@ import {
   columnWidgetsOf,
   columnZone,
   mergeSnapshot,
+  paintsOn,
   placementsOf,
   readColumns,
   readPresets,
@@ -182,7 +183,7 @@ function widgetState(
 ) {
   const key = workspaceKey(owner, view, project);
   const columns = columnsOf(owner, key, view);
-  const catalog = visibleCatalog(snapshot, allowed);
+  const catalog = visibleCatalog(snapshot, allowed).filter((w) => paintsOn(w.id, view));
   const stored = widgetRowOf(owner, key, view, project);
   const placed = placementsOf(stored, snapshot?.defaults[view], catalog);
   const display = islandLayoutOf(owner, key);
