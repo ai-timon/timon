@@ -1,0 +1,25 @@
+{
+  "engine": "TinyASR (試験版)",
+  "language": "話す言語",
+  "model": "モデル: {language}",
+  "notDownloaded": "ダウンロードサイズ {size}",
+  "downloading": "ダウンロード中… {total} 中 {received}",
+  "downloaded": "ダウンロード済み、{size}",
+  "download": "ダウンロード",
+  "cancel": "キャンセル",
+  "delete": "削除",
+  "retry": "再試行",
+  "notAllowed": "このアカウントでは設定を変更できません。",
+  "unreachable": "TinyASR モデルの状態を読み取れませんでした。",
+  "unsupported": "このブラウザーでは TinyASR を実行できません。",
+  "missingModel": "TinyASR モデルがダウンロードされていません ({language})。音声の設定でダウンロードしてください。",
+  "stillDownloading": "TinyASR モデルはまだダウンロード中です ({language})。",
+  "errors": {
+    "network": "ダウンロードに失敗しました: 接続がありません。ネットワークを確認して再試行してください。",
+    "http": "ダウンロードサーバーがリクエストを拒否しました。後で再試行してください。",
+    "stalled": "ダウンロードが止まりました。しばらくしてから再試行してください。",
+    "integrity": "ダウンロードしたファイルが想定と異なるため削除しました。再試行すると再ダウンロードします。",
+    "diskFull": "ディスクの空き容量が不足しています: モデルには {size} 必要です。空き容量を確保して再試行してください。",
+    "io": "モデルをディスクに書き込めませんでした。再試行してください。"
+  }
+}

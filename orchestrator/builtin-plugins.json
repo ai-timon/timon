@@ -263,6 +263,10 @@
     {
       "pkg": "@timon-ai/plugin-local-dictation",
       "source": "../plugins/local-dictation"
+    },
+    {
+      "pkg": "@timon-ai/plugin-tinyasr",
+      "source": "../plugins/tinyasr"
     }
   ]
 }

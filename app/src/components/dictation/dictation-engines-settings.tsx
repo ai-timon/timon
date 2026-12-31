@@ -127,12 +127,13 @@ export function DictationEnginesSettings({ navigation, overview }: {
                   {web ? t('dictation.choice.webSpeech') : t('dictation.choice.unavailableOption', { engine: t('dictation.choice.webSpeech') })}
                 </SelectItem>
               ) : null}
-              {engines.map(({ pluginId, engine }) => {
+              {engines.map((entry) => {
+                const { pluginId, engine } = entry;
                 const key = engineKey(pluginId, engine.id);
                 const undeclared = engineConsent(pluginId, engine.id) === 'undeclared';
                 return (
                   <SelectItem key={key} value={key} disabled={undeclared} title={undeclared ? t('dictation.engines.undeclared') : undefined}>
-                    {isProductEngine(pluginId) ? engine.label : `${engine.label} · ${dictationPluginLabel(pluginId)}`}
+                    {optionLabel(entry)}
                   </SelectItem>
                 );
               })}
@@ -153,6 +154,12 @@ export function DictationEnginesSettings({ navigation, overview }: {
     </>
   );
   return overview(controls);
+}
+
+/** An engine that already carries its plugin's name is not given it twice. */
+function optionLabel({ pluginId, engine }: RegisteredEngine): string {
+  const plugin = dictationPluginLabel(pluginId);
+  return isProductEngine(pluginId) || engine.label.includes(plugin) ? engine.label : `${engine.label} · ${plugin}`;
 }
 
 function engineKey(pluginId: string, engineId: string): string {

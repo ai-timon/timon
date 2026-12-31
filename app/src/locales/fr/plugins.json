@@ -463,6 +463,9 @@
         "label": "Dictée locale",
         "description": "La voix transcrite sur cet ordinateur : ce que vous dites n'est envoyé nulle part."
       },
+      "tinyasr": {
+        "description": "Dictée expérimentale en anglais et en français, avec un petit modèle à télécharger. Votre voix reste dans la fenêtre de Timon."
+      },
       "theme-timon": {
         "description": "Les couleurs de Timon, en sombre et en clair."
       },

@@ -729,6 +729,9 @@
         "label": "Ditado local",
         "description": "Voz para texto neste computador: o que você diz não é enviado a lugar nenhum."
       },
+      "tinyasr": {
+        "description": "Ditado experimental em inglês e francês com um modelo pequeno que você baixa. Sua voz fica na janela do Timon."
+      },
       "theme-timon": {
         "description": "As cores do Timon, escuras e claras."
       },

@@ -1,0 +1,25 @@
+{
+  "engine": "TinyASR (eksperymentalny)",
+  "language": "Język mówiony",
+  "model": "Model: {language}",
+  "notDownloaded": "{size} do pobrania",
+  "downloading": "Pobieranie… {received} z {total}",
+  "downloaded": "Pobrano, {size}",
+  "download": "Pobierz",
+  "cancel": "Anuluj",
+  "delete": "Usuń",
+  "retry": "Ponów",
+  "notAllowed": "Twoje konto nie może zmieniać ustawień.",
+  "unreachable": "Timon nie mógł odczytać stanu modeli TinyASR.",
+  "unsupported": "Ta przeglądarka nie może uruchomić TinyASR.",
+  "missingModel": "Model TinyASR nie jest pobrany ({language}). Pobierz go w ustawieniach Głos.",
+  "stillDownloading": "Model TinyASR jest jeszcze pobierany ({language}).",
+  "errors": {
+    "network": "Pobieranie nie powiodło się: brak połączenia. Sprawdź sieć i spróbuj ponownie.",
+    "http": "Serwer pobierania odrzucił żądanie. Spróbuj później.",
+    "stalled": "Pobieranie utknęło. Spróbuj ponownie za chwilę.",
+    "integrity": "Pobrany plik nie jest tym oczekiwanym i został usunięty. Ponów, aby pobrać go jeszcze raz.",
+    "diskFull": "Za mało miejsca na dysku: model potrzebuje {size}. Zwolnij miejsce i spróbuj ponownie.",
+    "io": "Nie udało się zapisać modelu na dysku. Spróbuj ponownie."
+  }
+}

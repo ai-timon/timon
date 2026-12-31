@@ -38,6 +38,13 @@ const PRODUCT_SCOPE = '@timon/';
 /** The package that carries the desktop's own engine (`plugins/local-dictation`). */
 export const LOCAL_DICTATION_PLUGIN = 'local-dictation';
 
+/**
+ * Engines shipped with Timon that `auto` never picks: experimental ones, which
+ * run only for someone who chose them in Settings (`plugins/tinyasr`). Without
+ * this, a browser with no recognizer of its own would get one by default.
+ */
+export const CHOSEN_ONLY_PLUGINS: ReadonlySet<string> = new Set(['tinyasr']);
+
 type Declared = { label: string | null; decl: DictationDecl };
 
 let declared = new Map<string, Declared>();
