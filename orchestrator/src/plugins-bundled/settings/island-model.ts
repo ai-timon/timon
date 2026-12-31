@@ -262,9 +262,16 @@ export function storedTabs(tree: StoredTree): StoredTab[] {
   return [tree.root, ...tree.popups ?? []].flatMap((node) => leavesOf(node).flatMap((leaf) => leaf.tabs));
 }
 
+/** Every content the proposal names, with where it stands, as a refusal says it (`root.children[1].tabs[0]`). */
+export function proposedPlaces(p: IslandsProposal): { tab: IslandContentInput; where: string }[] {
+  const places = (node: LayoutNodeInput, path: string): { tab: IslandContentInput; where: string }[] => 'tabs' in node
+    ? node.tabs.map((tab, i) => ({ tab, where: `${path}.tabs[${i}]` }))
+    : node.children.flatMap((child, i) => places(child, `${path}.children[${i}]`));
+  return p.layout ? places(p.layout.root, 'root') : p.open ? [{ tab: p.open.content, where: 'open.content' }] : [];
+}
+
 export function proposedTabs(p: IslandsProposal): IslandContentInput[] {
-  const tabs = (node: LayoutNodeInput): IslandContentInput[] => 'tabs' in node ? node.tabs : node.children.flatMap(tabs);
-  return p.layout ? tabs(p.layout.root) : p.open ? [p.open.content] : [];
+  return proposedPlaces(p).map((place) => place.tab);
 }
 
 /** An empty place of the cockpit's grid (`isSlotLeaf` of `island-tree.ts`): it counts against no bound. */

@@ -27,7 +27,9 @@ import {
   createLayoutProposal,
   layoutProposalView,
   PROPOSAL_PENDING_REPLY,
+  refusalMessage,
   registerProposalKind,
+  shapeMessage,
   type AuditFn,
   type ProposalOrigin,
   type Reply,
@@ -352,12 +354,13 @@ export function proposeWidgets(
     rest.project === null ? '' : typeof rest.project === 'string' ? rest.project : undefined);
   const parsed = WidgetsProposal.safeParse({ ...rest, view: target.view, project: target.project });
   if (!parsed.success || !note.success) {
+    const issues = parsed.success ? [] : parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`);
     return {
       status: 400,
       body: {
         error: 'invalid_request',
-        message: 'expected { view?, project?, zones?: {zone: [widget ids]}, remove?: [ids], stacks?, column_widgets?, note? }',
-        issues: parsed.success ? [] : parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`),
+        message: shapeMessage('expected { view?, project?, zones?: {zone: [widget ids]}, remove?: [ids], stacks?, column_widgets?, note? }', issues),
+        issues,
       },
     };
   }
@@ -371,7 +374,7 @@ export function proposeWidgets(
   ];
   if (problems.length) {
     const status = problems.some((p) => p.code === 'no_snapshot') ? 409 : 400;
-    return { status, body: { error: 'invalid_proposal', problems } };
+    return { status, body: { error: 'invalid_proposal', message: refusalMessage(problems), problems } };
   }
   const row = createLayoutProposal({
     id: randomUUID(),
