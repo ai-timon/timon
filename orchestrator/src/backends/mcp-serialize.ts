@@ -48,6 +48,19 @@ function tomlKey(name: string): string {
   return name.replace(/[^A-Za-z0-9_-]+/g, '_');
 }
 
+/**
+ * The table name of one server among those already written, which it joins. Two names may sanitize
+ * to the same key (`acme.docs` and `acme_docs`), and a table declared twice makes the CLI refuse the
+ * whole file: the later server takes the first free `_2`, `_3`… suffix.
+ */
+function uniqueTomlKey(name: string, used: Set<string>): string {
+  const base = tomlKey(name);
+  let key = base;
+  for (let n = 2; used.has(key); n++) key = `${base}_${n}`;
+  used.add(key);
+  return key;
+}
+
 /** `{ mcpServers: { <name>: … } }` as claude's `--mcp-config` and copilot's
  *  `--additional-mcp-config` read it. `null` when there is nothing to declare. */
 export function serializeMcpJson(servers: readonly McpLaunchServer[]): string | null {
@@ -88,8 +101,9 @@ export type CodexMcpTomlOptions = {
 
 export function serializeCodexMcpToml(servers: readonly McpLaunchServer[], options: CodexMcpTomlOptions = {}): string | null {
   const blocks: string[] = [];
+  const usedKeys = new Set<string>();
   for (const s of servers) {
-    const key = tomlKey(s.name);
+    const key = uniqueTomlKey(s.name, usedKeys);
     const lines: string[] = [`[mcp_servers.${key}]`];
     if (s.type === 'stdio') {
       lines.push(`command = ${tomlString(s.command)}`);
@@ -126,8 +140,9 @@ export function serializeCodexMcpToml(servers: readonly McpLaunchServer[], optio
  */
 export function serializeGrokMcpToml(servers: readonly McpLaunchServer[]): string | null {
   const blocks: string[] = [];
+  const usedKeys = new Set<string>();
   for (const s of servers) {
-    const key = tomlKey(s.name);
+    const key = uniqueTomlKey(s.name, usedKeys);
     const lines: string[] = [`[mcp_servers.${key}]`];
     if (s.type === 'stdio') {
       lines.push(`command = ${tomlString(s.command)}`);
