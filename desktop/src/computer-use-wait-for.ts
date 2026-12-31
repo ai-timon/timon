@@ -18,11 +18,13 @@ export function textMatches(haystack: string, needle: string): boolean {
   return wanted !== '' && fold(haystack).includes(wanted);
 }
 
-/** Whether an application is the one named: its name, executable or bundle identifier, whole, case ignored; ".app" optional. */
+const appKey = (name: string): string => fold(name.trim().replace(/\.(app|exe)$/i, ''));
+
+/** Whether an application is the one named: its name, executable or bundle identifier, whole, case ignored; ".app" and ".exe" optional. */
 export function appMatches(app: AppIdentity | null | undefined, wanted: string): boolean {
   if (!app) return false;
-  const name = fold(wanted.trim().replace(/\.app$/i, ''));
-  return name !== '' && [app.name, app.exe, app.bundle].some((candidate) => !!candidate && fold(candidate.trim().replace(/\.app$/i, '')) === name);
+  const name = appKey(wanted);
+  return name !== '' && [app.name, app.exe, app.bundle].some((candidate) => !!candidate && appKey(candidate) === name);
 }
 
 /** The first node that carries the query itself in its name, value or role (a tree answer also holds the ancestors of a match). */
