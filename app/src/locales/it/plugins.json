@@ -545,6 +545,10 @@
         "label": "Voce",
         "description": "Sintesi vocale per l’output delle missioni."
       },
+      "timon-remote-phone": {
+        "label": "App mobile",
+        "description": "Segui i tuoi agenti e rispondi loro dall’app mobile di Timon."
+      },
       "web-push": {
         "label": "Web push",
         "description": "Notifiche di sistema sul tuo telefono, tramite Web Push. Richiede il centro notifiche e le chiavi VAPID."

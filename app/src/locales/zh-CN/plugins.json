@@ -166,6 +166,10 @@
         "label": "语音朗读",
         "description": "将任务会话的文本输出转为语音。"
       },
+      "timon-remote-phone": {
+        "label": "移动应用",
+        "description": "在 Timon 移动应用中查看并回复你的智能体。"
+      },
       "web-push": {
         "label": "Web 推送",
         "description": "通过 Web Push 向手机发送系统通知。需要通知中心和 VAPID 密钥。"

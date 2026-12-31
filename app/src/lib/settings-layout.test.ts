@@ -377,3 +377,9 @@ test('a link to the tab of a module that became a package still opens it', () =>
   assert.equal(opened('@timon/marketplace'), '@timon/marketplace');
   assert.equal(opened('@timon/absent'), 'acme');
 });
+
+test('the mobile app opens by its address, by the name an agent can propose and by its former pane', () => {
+  for (const raw of ['network/mobile-app', 'mobile-app', 'plugins/timon-remote-phone']) {
+    assert.deepEqual(parseSettingsParam(raw), { category: 'network', tab: 'mobile-app' }, raw);
+  }
+});

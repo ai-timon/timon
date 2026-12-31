@@ -170,6 +170,9 @@ export { useSeededIslands } from '@/hooks/use-seeded-islands';
 export { ISLAND_ICON_BROWSER, ISLAND_ICON_TERMINAL } from '@/lib/island-tab-icons';
 export { HOST_ROUTE, newIslandId, type DropRegion, type IslandContent, type IslandLeaf, type IslandParams, type IslandTab, type IslandTree, type TabId } from '@/lib/island-tree';
 export { settingsPath } from '@/lib/settings-path';
+// A phone paired over the tailnet is a device like another: the same codes, the same list, the same way to publish the daemon.
+export { issuePairingCode, listDevices, revokeDevice, type PairedDevice, type PairingCode } from '@/lib/devices';
+export { pairingAddress } from '@/lib/webui-access';
 export { detectTerminalPlatform, type TerminalKeyEvent, type TerminalPlatform } from '@/lib/terminal-keys';
 export {
   TERMINAL_SHOWN_EVENT, fetchTerminalStatus, onTerminalOpen, openTerminalWindow, scopeFromKey, scopeKey,
@@ -258,6 +261,7 @@ export { AgentMenuActions, AgentPointerMenu } from '@/components/agent-editor/ag
 export { AgentMenuSlot } from '@/components/agent-editor/agent-menu-slot';
 
 // The app's own dialogs and fields, fetched when one opens.
+export const MakeReachable = dynamic(() => import('@/components/settings/devices-settings').then((m) => m.MakeReachable), { ssr: false });
 export const DuplicateAgentDialog = dynamic(() => import('@/components/duplicate-agent-dialog').then((m) => m.DuplicateAgentDialog), { ssr: false });
 export const RenameAgentDialog = dynamic(() => import('@/components/agent-editor/rename-agent-dialog').then((m) => m.RenameAgentDialog), { ssr: false });
 export const ProjectEditDialog = dynamic(() => import('@/components/project-edit-dialog').then((m) => m.ProjectEditDialog), { ssr: false });

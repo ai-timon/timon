@@ -57,6 +57,9 @@ type Placement = { category: SettingsCategoryId; tab: string };
 /** The module whose tab is Settings › AI models › Providers. */
 const PROVIDERS_PLUGIN = '@timon/backends';
 
+/** The Mobile app package. Its id is the one installed phones call (`/api/plugins/<id>/…`), older than its name. */
+const MOBILE_APP_PLUGIN = 'timon-remote-phone';
+
 type StaticTab =
   | { id: string; kind: 'rows' }
   /** `hosts`: a plugin whose pane the native one paints below its own rows. */
@@ -114,6 +117,8 @@ export const STATIC_TABS: Readonly<Record<SettingsCategoryId, readonly StaticTab
     // Devices paired with the signed-in account (multi-machine P2b): core, so
     // it exists on every daemon, with or without the Machines plugin.
     { id: 'devices', kind: 'native', pane: 'devices' },
+    // The phone: its switch, its connection and its phones, next to the devices it adds to.
+    { id: 'mobile-app', kind: 'plugin', pluginId: MOBILE_APP_PLUGIN },
     { id: 'urls', kind: 'rows' },
     { id: 'browser', kind: 'rows' },
   ],
@@ -434,6 +439,10 @@ function isCategory(value: string): value is SettingsCategoryId {
 const MOVED_PARAMS: Readonly<Record<string, SettingsTarget>> = {
   'system/security': { category: 'security', tab: 'isolation' },
   'plugin-links': { category: 'security', tab: 'account-links' },
+  // Before the tab, a community plugin of the same id had its pane under Plugins.
+  [`plugins/${MOBILE_APP_PLUGIN}`]: { category: 'network', tab: 'mobile-app' },
+  // The one name an agent can propose: `ui_navigate` takes no `/` in a section.
+  'mobile-app': { category: 'network', tab: 'mobile-app' },
 };
 
 /**
@@ -495,6 +504,7 @@ const LEGACY_SLUGS: Readonly<Record<string, SettingsTarget>> = {
   webui: { category: 'network', tab: 'webui' },
   browser: { category: 'network', tab: 'browser' },
   devices: { category: 'network', tab: 'devices' },
+  'mobile-app': { category: 'network', tab: 'mobile-app' },
   desktop: { category: 'system', tab: 'desktop' },
   missions: { category: 'missions', tab: 'execution' },
   wake: { category: 'missions', tab: 'execution' },

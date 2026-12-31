@@ -1146,6 +1146,7 @@
       "network": {
         "webui": "웹 인터페이스",
         "devices": "기기",
+        "mobile-app": "모바일 앱",
         "urls": "URL 및 푸시",
         "browser": "브라우저"
       },
@@ -1210,6 +1211,7 @@
       "network": {
         "webui": "원격 접근 tailscale 공개 포트 LAN 수신 대기 비밀번호 공유 remote access public port",
         "devices": "기기 페어링 코드 승인 취소 연결됨 컴퓨터 원격 휴대폰 태블릿 세션 device pairing",
+        "mobile-app": "모바일 앱 휴대폰 스마트폰 iphone ios android qr 코드 릴레이 tailscale cloudflare 페어링 연결 스캔 알림",
         "urls": "URL 도메인 traefik https http 호스트 출처 푸시 vapid domain host",
         "browser": "chrome devtools playwright 프록시 docker 이미지 웹 proxy image"
       },

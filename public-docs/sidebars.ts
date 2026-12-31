@@ -64,6 +64,7 @@ const sidebars: SidebarsConfig = {
         "usage/machines",
         "usage/chrome-extension",
         "usage/connected-devices",
+        "usage/mobile-app",
         "usage/git",
         "usage/projects",
         "usage/plugins-gallery",
