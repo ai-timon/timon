@@ -176,6 +176,23 @@ test('a dialect mute on num_turns or duration_ms is never read as a bounce', () 
   assert.equal(sterileResultSignature('result', null), null);
 });
 
+test('a duration that is not a finite, non-negative number is never read as fast', () => {
+  for (const duration_ms of [NaN, -50, Infinity, -Infinity]) {
+    assert.equal(sterileResultSignature('result', bounce({ duration_ms })), null, `duration_ms: ${duration_ms}`);
+  }
+  assert.equal(sterileResultSignature('result', bounce({ duration_ms: 0 })), '0 turn / 0 token / 0 ms');
+});
+
+test('cached input tokens prove the provider worked, like any other token', () => {
+  for (const cached of [{ cache_read_input_tokens: 50_000 }, { cache_creation_input_tokens: 1_000 }]) {
+    const usage = { input_tokens: 0, output_tokens: 0, ...cached };
+    assert.equal(sterileResultSignature('result', bounce({ usage })), null, JSON.stringify(cached));
+  }
+  // Cache counters reported at zero leave the bounce sterile.
+  const usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+  assert.equal(sterileResultSignature('result', bounce({ usage })), '0 turn / 0 token / 295 ms');
+});
+
 test('a process dead before its first result counts as a bounce too', () => {
   assert.equal(sterileExitSignature(300), 'no result / 300 ms');
   assert.equal(sterileExitSignature(240_000), null);
