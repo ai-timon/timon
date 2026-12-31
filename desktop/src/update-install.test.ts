@@ -67,6 +67,76 @@ test('a replacement that fails at the last rename keeps the running AppImage', a
   assert.equal(existsSync(appImageBackupPath(s.appImage)), false);
 });
 
+test('a failure before the backup is replaced keeps the previous AppImage of an earlier update', async () => {
+  const fs = await realFs();
+  const enospc = () => Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
+  const cases: { name: string; sha256: string; error: RegExp; fs: (backup: string) => AppImageFs }[] = [
+    {
+      name: 'the disk fills up during the staged copy', sha256: NEW_SHA, error: /ENOSPC/,
+      fs: () => ({ ...fs, copyFile: async (_from, to) => { writeFileSync(to, 'half a copy'); throw enospc(); } }),
+    },
+    { name: 'the staged copy has another hash', sha256: 'f'.repeat(64), error: /changed while it was copied/, fs: () => fs },
+    {
+      name: 'the old backup cannot be removed', sha256: NEW_SHA, error: /EBUSY/,
+      fs: (backup) => {
+        let refused = false;
+        return {
+          ...fs,
+          // Refused once only: a cleanup that tried again would succeed, and lose the file.
+          rm: async (path) => {
+            if (path === backup && !refused) {
+              refused = true;
+              throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+            }
+            await fs.rm(path);
+          },
+        };
+      },
+    },
+  ];
+  for (const c of cases) {
+    const s = setup();
+    const backup = appImageBackupPath(s.appImage);
+    writeFileSync(backup, 'the AppImage before');
+    await assert.rejects(replaceAppImage({ appImage: s.appImage, verified: s.verified, sha256: c.sha256 }, c.fs(backup)), c.error, c.name);
+    assert.equal(existsSync(backup), true, `${c.name}: the previous AppImage is still there`);
+    assert.equal(readFileSync(backup, 'utf8'), 'the AppImage before', c.name);
+    assert.equal(readFileSync(s.appImage, 'utf8'), 'the running AppImage', c.name);
+    assert.equal(existsSync(join(s.dir, '.Timon 0.1.7.AppImage.timon-update')), false, c.name);
+  }
+});
+
+test('a failure once the backup is being replaced leaves no partial or needless backup', async () => {
+  const fs = await realFs();
+  const cases: { name: string; error: RegExp; fs: (backup: string) => AppImageFs }[] = [
+    {
+      name: 'the last rename fails', error: /EBUSY/,
+      fs: () => ({ ...fs, rename: async () => { throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); } }),
+    },
+    {
+      name: 'the backup is cut short', error: /ENOSPC/,
+      fs: (backup) => ({
+        ...fs,
+        link: async () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); },
+        copyFile: async (from, to) => {
+          if (to !== backup) return fs.copyFile(from, to);
+          writeFileSync(to, 'half a copy');
+          throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' });
+        },
+      }),
+    },
+  ];
+  for (const c of cases) {
+    const s = setup();
+    const backup = appImageBackupPath(s.appImage);
+    writeFileSync(backup, 'the AppImage before');
+    await assert.rejects(replaceAppImage({ appImage: s.appImage, verified: s.verified, sha256: NEW_SHA }, c.fs(backup)), c.error, c.name);
+    assert.equal(readFileSync(s.appImage, 'utf8'), 'the running AppImage', c.name);
+    assert.equal(existsSync(backup), false, c.name);
+    assert.equal(existsSync(join(s.dir, '.Timon 0.1.7.AppImage.timon-update')), false, c.name);
+  }
+});
+
 test('without hard links, the previous AppImage is copied', async () => {
   const s = setup();
   const fs = await realFs();
