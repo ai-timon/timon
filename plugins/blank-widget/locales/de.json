@@ -1,0 +1,54 @@
+{
+  "new": {
+    "title": "Freies Widget",
+    "description": "Eine leere Karte, die ein Agent auf Ihren Wunsch füllt.",
+    "body": "Geben Sie der Karte einen Namen und bitten Sie dann einen Agenten, sie zu füllen: ein Bericht, eine Tabelle, ein Plan. Am Namen erkennt der Agent die Karte.",
+    "create": "Widget hinzufügen"
+  },
+  "card": {
+    "description": "Eines Ihrer freien Widgets."
+  },
+  "name": {
+    "label": "Name",
+    "placeholder": "z. B. Morgenbericht",
+    "default": "Mein Widget"
+  },
+  "empty": {
+    "body": "Dieses Widget ist leer. Bitten Sie einen Ihrer Agenten, es zu füllen, zum Beispiel:",
+    "example": "Fülle mein Widget „{title}“ mit Live-Zahlen zu meinen Aufgaben und meinem Token-Verbrauch.",
+    "hint": "Live-Zahlen aktualisieren sich von selbst. Fragen Sie nur erneut, wenn sich die Seite ändern soll.",
+    "copy": "Anfrage kopieren",
+    "copied": "Kopiert"
+  },
+  "live": {
+    "on": "Live",
+    "waiting": "Erste Werte werden geladen…",
+    "filled": "Ausgefüllt von {agent}",
+    "failing": "„{source}“ antwortet nicht.",
+    "off": "„{source}“ ist nicht verfügbar: Das Plugin ist ausgeschaltet oder wurde entfernt.",
+    "denied": "Sie haben keinen Zugriff mehr auf „{source}“.",
+    "unreachable": "Timon antwortet nicht. Diese Werte sind möglicherweise veraltet.",
+    "last": "Letzter Wert: {age}.",
+    "none": "Noch kein Wert."
+  },
+  "edit": {
+    "open": "Umbenennen oder bearbeiten",
+    "title": "Widget-Einstellungen",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "empty": "Leeren",
+    "delete": "Endgültig löschen"
+  },
+  "emptyConfirm": {
+    "title": "„{title}“ leeren?",
+    "body": "Die Seite des Agenten wird gelöscht. Die Karte bleibt, und jeder Agent kann sie wieder füllen."
+  },
+  "deleteConfirm": {
+    "title": "„{title}“ löschen?",
+    "body": "Die Karte und ihre Seite werden endgültig gelöscht. Um sie nur aus dem Cockpit zu nehmen, verwenden Sie das Menü des Widgets."
+  },
+  "error": {
+    "tooMany": "Sie haben die Grenze von 50 freien Widgets erreicht. Löschen Sie eines, um ein neues hinzuzufügen.",
+    "unreachable": "Timon antwortet nicht. Versuchen Sie es erneut."
+  }
+}

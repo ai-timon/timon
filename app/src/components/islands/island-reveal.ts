@@ -1,13 +1,14 @@
 'use client';
 
 /**
- * Which island shows its controls. They are hidden until the pointer is on its
- * header, the keyboard reaches them, or a finger rests anywhere on it.
+ * Which docked island shows its controls, or its whole header when that hides
+ * (`IslandLeaf.headerHidden`). Hidden until the pointer is on the header, the
+ * keyboard reaches them, or a finger rests anywhere on the island. A popup
+ * always shows its own: it is a window, moved and closed at any time.
  *
  * A store and not a state of the workspace: the pointer crosses islands all the
  * time, and each crossing would render every content again. Not a CSS `:hover`
- * either: a long press reveals from the content, a sibling of the header, and
- * a popup's resize edge lies over its header.
+ * either: a long press reveals from the content, a sibling of the header.
  */
 
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
@@ -19,18 +20,29 @@ const HOLD_SLACK_PX = 10;
 export type IslandReveal = {
   shown: () => string | null;
   show: (id: string | null) => void;
+  /** The island whose hidden header the keyboard is in: the pointer leaving another does not hide it. */
+  kept: () => string | null;
+  keep: (id: string | null) => void;
   subscribe: (listener: () => void) => () => void;
 };
 
 function createIslandReveal(): IslandReveal {
   let current: string | null = null;
+  let kept: string | null = null;
   const listeners = new Set<() => void>();
+  const emit = () => { for (const listener of [...listeners]) listener(); };
   return {
     shown: () => current,
     show: (id) => {
       if (id === current) return;
       current = id;
-      for (const listener of [...listeners]) listener();
+      emit();
+    },
+    kept: () => kept,
+    keep: (id) => {
+      if (id === kept) return;
+      kept = id;
+      emit();
     },
     subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
@@ -40,7 +52,7 @@ const nobody = () => () => {};
 
 /** Whether the controls of `id` show. Always, without a store (a view that does not hide them). */
 export function useIslandRevealed(reveal: IslandReveal | null, id: string): boolean {
-  return useSyncExternalStore(reveal?.subscribe ?? nobody, () => !reveal || reveal.shown() === id, () => !reveal);
+  return useSyncExternalStore(reveal?.subscribe ?? nobody, () => !reveal || reveal.shown() === id || reveal.kept() === id, () => !reveal);
 }
 
 /**
@@ -59,22 +71,28 @@ export function revealClasses(hides: boolean, shown: boolean): string {
  * What a pointer must be on to show the controls of `id`: its whole header, or
  * all of an empty place, which has none.
  */
-export function revealZone(id: string | undefined): { 'data-island-reveal'?: string } {
-  return id === undefined ? {} : { 'data-island-reveal': id };
+export function revealZone(id: string): { 'data-island-reveal': string } {
+  return { 'data-island-reveal': id };
 }
 
+const zoneAt = (el: Element): string | null => el.closest('[data-island-reveal]')?.getAttribute('data-island-reveal') ?? null;
+
 /**
- * Follows the pointer over the `revealZone`s of `container`, and a finger's
- * long press over whole islands (`islandOf`); `null` while `enabled` is false.
+ * Follows the pointer over the `revealZone`s of `container` (`zoneOf`, for a
+ * header that is not all in one), and a finger's long press over whole islands
+ * (`islandOf`); `null` while `enabled` is false.
  */
 export function useIslandReveal(
   container: RefObject<HTMLElement | null>,
   enabled: boolean,
   islandOf: (el: Element) => string | null,
+  zoneOf: (el: Element) => string | null = zoneAt,
 ): IslandReveal | null {
   const [reveal] = useState(createIslandReveal);
   const find = useRef(islandOf);
   find.current = islandOf;
+  const zone = useRef(zoneOf);
+  zone.current = zoneOf;
   useEffect(() => {
     const el = container.current;
     if (!enabled || !el) return undefined;
@@ -84,8 +102,7 @@ export function useIslandReveal(
     const idOf = (e: Event) => (e.target instanceof Element && el.contains(e.target) ? find.current(e.target) : null);
     const over = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
-      const zone = e.target instanceof Element ? e.target.closest('[data-island-reveal]') : null;
-      reveal.show(zone?.getAttribute('data-island-reveal') ?? null);
+      reveal.show(e.target instanceof Element ? zone.current(e.target) : null);
     };
     const leave = (e: PointerEvent) => { if (e.pointerType !== 'touch') reveal.show(null); };
     // On the document: the next touch elsewhere is a finger's way to leave.

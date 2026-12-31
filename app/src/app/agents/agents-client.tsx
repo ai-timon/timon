@@ -84,7 +84,6 @@ import { ALL_WORKSPACES, WORKSPACE_PARAM, isInWorkspace } from './workspace-sele
 import { workspaceCardOrder, workspaceChoices, type AgentsWorkspaceSelector } from '@/lib/agents-workspace-selector';
 import { WorkspaceDock } from './workspace-dock';
 import { useSelectorMask } from './canvas-selector-mask';
-import { useAgentsTopRightInset } from './agents-widget-rails';
 import { AGENTS_SWITCH_HEIGHT_VAR } from './agents-view-selector';
 import { dragsAtOnce, touchPress, zoomTakes } from './canvas-touch-press';
 
@@ -2320,7 +2319,6 @@ export function AgentsClient() {
   const revealAgent = useCallback((name: string) => revealRef.current?.(name), []);
   useAgentsReveal(revealAgent);
   useSelectorMask(layerRef, shieldRef, rootRef, !!mobileBar);
-  const topRightInset = useAgentsTopRightInset();
 
   return (
     // `h-full`: the route's height, the viewport's alone, an island's in the workspace (§1).
@@ -2423,7 +2421,7 @@ export function AgentsClient() {
       )}
 
       {/* Marked for the corner fade, which measures it (cf. canvas-corner-fade). */}
-      <div data-agents-canvas-controls className={cn('fixed top-[calc(var(--timon-topbar-h)+12px)] z-[5] flex gap-2', topRightInset)}>
+      <div data-agents-canvas-controls className="fixed right-[22px] top-[calc(var(--timon-topbar-h)+12px)] z-[5] flex gap-2">
         {/* On a computer the style menu stands with the arrangements, at the bottom left. */}
         {mobileBar && selectedStyle && <CanvasStyleMenu
           styles={styles}
@@ -2570,12 +2568,12 @@ export function AgentsClient() {
            card (widgets scope) nor a faint surface on its island (island
            scope), and the reading column's card is no exception. */
         html:has(#graph) [class*='backdrop-blur'],
-        html:has(#graph) :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .timon-nav-rail, .widget-stack, .widget-frame > .widget-content > section)::before {
+        html:has(#graph) :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .timon-nav-rail, .widget-framed, .widget-frame > .widget-content > section)::before {
           -webkit-backdrop-filter: none !important;
           backdrop-filter: none !important;
         }
         html[data-glass]:has(#graph) :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .timon-nav-rail)::before { background: hsl(var(--chrome) / 0.92) !important; }
-        html[data-glass]:has(#graph) :is(.widget-stack, .widget-frame > .widget-content > section)::before,
+        html[data-glass]:has(#graph) :is(.widget-framed, .widget-frame > .widget-content > section)::before,
         html[data-glass]:has(#graph) .timon-glass-chat-card > div { background: hsl(var(--card) / 0.92) !important; }
         html:has(#graph) .timon-glass-chat-card > div { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
         /* No rim: links stop short of captions instead (cf. trimmed()). */

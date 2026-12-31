@@ -19,7 +19,7 @@ type Target = Pick<WorkLink, 'kind' | 'ref'>;
 const LIMIT = 100;
 /** Work with nothing under it to run, wait or block. */
 const silent = (title: string | null, state: 'done' | 'unknown' = 'unknown', lastMovementAt: number | null = null): Reading =>
-  ({ title, state, running: { tasks: 0, missions: 0 }, runningSources: [], waitingFor: [], blockers: [], lastMovementAt });
+  ({ title, state, running: { tasks: 0, missions: 0 }, runningWork: [], waitingFor: [], blockers: [], lastMovementAt });
 
 async function everyItem<T>(first: Page<T>, read: (after: string) => Promise<Page<T> | null | undefined>): Promise<T[]> {
   const items = [...first.items];
@@ -136,12 +136,20 @@ export async function readLinkedWork(ctx: PluginContext) {
     const own = parts.filter(part => part.kind === 'task' || !handovers.has(part.id));
     const running = own.filter(part => part.kind === 'task' ? part.status === 'IN_PROGRESS' : part.working && !part.taskId);
     const tasks = running.filter(part => part.kind === 'task').length;
+    const held = new Set(actions.map(action => action.source));
+    const runningWork = running.map(part => {
+      const mission = part.kind === 'mission' ? part : part.missionId ? work.missions.get(part.missionId) : undefined;
+      return {
+        source: key(part), title: part.title || part.agent, agent: part.agent, missionId: mission?.id ?? null,
+        live: !!mission?.working && !held.has(key(part)) && !held.has(key(mission)),
+      };
+    });
     const movements = [...own.map(movedAt), ...waitingFor.map(item => item.at)];
     return {
       title,
       state: state === 'no_conclusion' ? 'unknown' : state,
       running: { tasks, missions: running.length - tasks },
-      runningSources: running.map(key),
+      runningWork,
       waitingFor,
       blockers: blockers.map(({ source, title: name, reason, at }) => ({ source, title: name, reason, at })),
       lastMovementAt: movements.length ? Math.max(...movements) : null,

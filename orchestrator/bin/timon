@@ -5453,7 +5453,7 @@ async function cmdWidgets(argv) {
   }
   if (sub === 'propose') {
     const note = takeFlag(rest, 'note');
-    const raw = await readContent(rest, 'proposal JSON ({zones?, remove?, columns?})');
+    const raw = await readContent(rest, 'proposal JSON ({zones?, remove?, stacks?, column_widgets?})');
     let parsed;
     try {
       parsed = JSON.parse(raw);
@@ -5463,7 +5463,7 @@ async function cmdWidgets(argv) {
     }
     const body = { ...parsed, ...target, ...(note !== undefined ? { note } : {}) };
     const j = await http('POST', '/api/widgets/proposals', body);
-    process.stdout.write(JSON.stringify({ id: j.id, status: j.status, message: j.message }, null, 2) + '\n');
+    process.stdout.write(JSON.stringify({ id: j.id, status: j.status, view: j.view, project: j.project, viewFrom: j.viewFrom, message: j.message }, null, 2) + '\n');
     return;
   }
   if (sub === 'preset-save') {
@@ -5519,7 +5519,10 @@ async function cmdIslands(argv) {
     }
     const body = { ...parsed, ...target, ...(note !== undefined ? { note } : {}) };
     const j = await http('POST', '/api/islands/proposals', body);
-    process.stdout.write(JSON.stringify({ id: j.id, status: j.status, message: j.message, ...(j.warnings ? { warnings: j.warnings } : {}) }, null, 2) + '\n');
+    process.stdout.write(JSON.stringify({
+      id: j.id, status: j.status, view: j.view, project: j.project, viewFrom: j.viewFrom, message: j.message,
+      ...(j.warnings ? { warnings: j.warnings } : {}),
+    }, null, 2) + '\n');
     return;
   }
   if (sub === 'preset-save') {
@@ -6153,7 +6156,7 @@ async function approvePluginSpawn(result, rest, approverSpec) {
   // A dist/ built before the approver existed still approves, as it used to.
   const approvers = await loadDist('plugins/spawn-approver').catch(() => null);
   const view = mod.spawnApprovalView(result.id, result.signature.ok ? 'signed' : 'unsigned');
-  const quota = `at most ${view.max} per ${Math.round(view.windowMs / 60_000)} min`;
+  const quota = view.max === null ? 'no limit on their number' : `at most ${view.max} per ${Math.round(view.windowMs / 60_000)} min`;
   if (view.state === 'denied') return { state: 'denied', text: 'missions: refused (pluginPolicy.spawn.denied in timon.config.json)' };
   if (view.state === 'approved') {
     const text = `missions: already allowed (pluginPolicy.spawn.approved), ${quota}`;

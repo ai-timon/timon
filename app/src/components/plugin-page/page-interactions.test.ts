@@ -71,7 +71,7 @@ async function mount(t: test.TestContext, query: string, answers: Record<string,
   setLocale('en');
   await settle(() => root.render(
     createElement(AppRouterContext.Provider, { value: router },
-      createElement(PathnameContext.Provider, { value: '/plugins/catalog/acme-mail' },
+      createElement(PathnameContext.Provider, { value: '/marketplace/catalog/acme-mail' },
         createElement(SearchParamsContext.Provider, { value: new URLSearchParams(query) },
           createElement(PluginsAreaProvider, { value: area }, createElement(PluginScreen, { id: 'acme-mail' })))))));
   const doc = dom.window.document;

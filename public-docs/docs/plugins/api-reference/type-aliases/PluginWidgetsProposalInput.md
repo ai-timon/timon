@@ -3,7 +3,7 @@
 
 # Type Alias: PluginWidgetsProposalInput
 
-> **PluginWidgetsProposalInput** = [`PluginLayoutProposalInput`](PluginLayoutProposalInput.md) & `object`
+> **PluginWidgetsProposalInput** = [`PluginLayoutProposalInput`](PluginLayoutProposalInput.md) & [`PluginWidgetPlacement`](PluginWidgetPlacement.md)
 
 The screen and the conversation, API 10 — host half. `ctx.layout`
 (`layout:read`, `layout:propose`, `layout:presets`) reads the arrangement of
@@ -15,19 +15,3 @@ from `plugin:<id>`; the answer is read back with `layout.proposals`. `ctx.chat`
 (`chat:media`, `chat:command`) shows a media and proposes a command the owner
 may paste into their terminal. A job has no account: every call throws
 `no_owner`. Errors are `PluginLayoutError`, with a `PluginLayoutErrorCode`.
-
-## Type Declaration
-
-### columns?
-
-> `optional` **columns?**: `Record`\<`string`, `unknown`\>
-
-### remove?
-
-> `optional` **remove?**: `string`[]
-
-### zones?
-
-> `optional` **zones?**: `Record`\<`string`, `string`[]\>
-
-`{ zone: [widget ids] }` from `widgets.get().zones`.

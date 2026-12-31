@@ -80,7 +80,12 @@ export type PluginCommandRequest = Readonly<{
     resolvedAt: number | null;
 }>;
 export type PluginLayoutErrorCode = 'invalid' | 'invalid_proposal' | 'no_snapshot' | 'too_large' | 'conflict' | 'no_owner' | 'not_found' | 'refused';
-/** Where an arrangement applies: a view (`/` cockpit, `/chat`, `/agents`…) and a project slug (`null` = none). */
+/**
+ * Where an arrangement applies: a view (`/` cockpit, `/chat`, `/agents`…) and a project slug (`null` = none).
+ *
+ * A plugin names its view. Left out, `get` reads `/` and `propose` targets `/chat`: unlike an agent's
+ * `widgets_*` and `islands_*` tools, these never follow the page the person is looking at.
+ */
 export type PluginLayoutTarget = {
     view?: string;
     project?: string | null;
@@ -93,16 +98,32 @@ export type PluginLayoutProposalInput = PluginLayoutTarget & {
     /** One line, ≤ 300 characters, shown on the card. */
     note?: string;
 };
-export type PluginWidgetsProposalInput = PluginLayoutProposalInput & {
-    /** `{ zone: [widget ids] }` from `widgets.get().zones`. */
+export type PluginWidgetPlacement = {
+    /** Complete order per listed zone. A named island zone uses `island.named-<key>`. */
     zones?: Record<string, string[]>;
     remove?: string[];
+    /** Each stack's ordered widgets must be listed in one vertical zone. */
+    stacks?: {
+        widgets: string[];
+        active?: string;
+    }[];
+    /** Column widget id to ordered tabs. A tab's zone is `columns.<widget-key>.<tab-id>`. */
+    column_widgets?: Record<string, {
+        tabs: {
+            id: string;
+            name?: string;
+        }[];
+        active?: string;
+    }>;
+    /** Legacy chat rails, for existing clients. Refused once the page is tiled. */
     columns?: Record<string, unknown>;
 };
+export type PluginWidgetsProposalInput = PluginLayoutProposalInput & PluginWidgetPlacement;
 export type PluginIslandsProposalInput = PluginLayoutProposalInput & {
     layout?: Record<string, unknown>;
     open?: Record<string, unknown>;
-    widgets?: Record<string, unknown>;
+    widgets?: PluginWidgetPlacement;
+    also_projects?: string[];
 };
 /**
  * The side menu (`nav_propose`). At least one list: `hidden` is the complete

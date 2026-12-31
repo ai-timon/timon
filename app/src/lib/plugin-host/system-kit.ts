@@ -142,7 +142,7 @@ export { widgetButtonClass } from '@/components/widget-toolbar';
 export { useChatMcp, useChatSkills } from '@/components/chat/chat-rails';
 export { toast } from 'sonner';
 export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
-export { UiDocumentNote } from '@/components/chat/ui-document-block';
+export { SandboxedDocument, UiDocumentNote } from '@/components/chat/ui-document-block';
 export { apiErrorMessage, apiErrorMessageOrNull, responseErrorMessage } from '@/lib/api-error';
 export { copyToClipboard } from '@/lib/clipboard';
 export { TonePill } from '@/components/provider-page/provider-status-pill';
@@ -153,6 +153,7 @@ export {
   PRIVACY_DOCS_URL, fetchTelemetryPreference, putTelemetryPreference, telemetryStatusText, type TelemetryPreferenceView,
 } from '@/lib/telemetry-preference';
 export { reportUsage, usageSurface, type UsageEvent, type UsageSurface } from '@/lib/usage-events';
+export { useWidgetAbout } from '@/components/widget-host/widget-self';
 export { WIDGET_SELECT, WidgetButton } from '@/components/widget-toolbar';
 export { useAccess, useProviderAccess } from '@/hooks/use-me';
 export { responseErrorText } from '@/lib/permission-refusal';
@@ -198,6 +199,8 @@ export type { ProjectSignalLineTone } from '@/components/project-signal/signal-l
 export type { ClientContext } from './loader';
 export type { WidgetProps } from '@/components/widget-host/widget-props';
 export { sseOn } from '@/lib/sse-stream';
+/** A list put in order by dragging: which gap the pointer means, and the names once one is placed there. */
+export { gapAt, placePinned } from '@/lib/strip-reorder';
 // A voice call: the microphone, the sound and the consent stay with the app, the package holds the conversation.
 export { CallSphere } from '@/components/call/call-sphere';
 export { callHost, hangUpCall, type CallHost, type CallLease, type CallLeaseEnd } from '@/lib/voice/lease';

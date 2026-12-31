@@ -53,7 +53,7 @@ export function cardValue(entry: CatalogEntry, installed: PluginPublic | null = 
   const state = card.catalogState ?? 'available';
   return {
     entry, card, state, installedVersion: installed?.version ?? null,
-    href: `/plugins/catalog/${entry.id}`, publisherHref: `/plugins/publishers/${entry.publisher}`,
+    href: `/marketplace/catalog/${entry.id}`, publisherHref: `/marketplace/publishers/${entry.publisher}`,
     open: () => {}, install: state === 'available' ? () => {} : null, installing: false,
   };
 }

@@ -49,6 +49,7 @@ const AREAS = {
   chrome: () => import('./chrome.js'),
   code: () => import('./code.js'),
   computer: () => import('./computer.js'),
+  'data-sources': () => import('./data-sources.js'),
   database: () => import('./database.js'),
   documents: () => import('./documents.js'),
   dreams: () => import('./dreams.js'),

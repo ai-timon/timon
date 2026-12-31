@@ -15,6 +15,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { currentPath } from './moved-pages';
 
 export type ModuleState = {
   id: string;
@@ -235,7 +236,8 @@ export function isPageSurfaceAllowed(caps: Capabilities | null, pathname: string
   if (SELF_SERVICE_PAGES.includes(pathname)) return true;
   if (surfacesUnrestricted(caps)) return true;
   const pages = caps!.surfaces && 'pages' in caps!.surfaces ? caps!.surfaces.pages : [];
-  return pages.includes(pathname);
+  // A machine of an earlier version still names a moved page by its old address.
+  return pages.some((page) => currentPath(page) === pathname);
 }
 
 /**

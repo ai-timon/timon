@@ -98,7 +98,7 @@ await ctx.missions.stopScope({ agent: 'acme.coder' });
 ```
 
 - `send` takes up to 20 000 characters. If the agent is mid-turn it fails with `turn_in_progress`; if its process died, the mission is resumed in place (`resumed: true`) when its session is known, otherwise `not_running`. A backend out of quota fails with `backend_exhausted` — Timon does not switch backend behind your back.
-- `send`, `fork` and `summarize` use the machine's AI subscription, so they go through the operator's `pluginPolicy.spawn` approval and quota, shared with `spawn` ([Permissions](permissions.md)).
+- `send`, `fork` and `summarize` use the machine's AI subscription, so they go through the operator's `pluginPolicy.spawn` approval and quota, shared with `spawn`. A call made for a signed-in person's request, until your route starts to answer, needs the approval but takes no quota: await it before you send anything ([Permissions](permissions.md)).
 - `fork` returns `missionId` and `cached`; `summary` is there only with `missions:transcript`.
 - `search` accepts `agent`, `project`, `since`, `until` (an epoch, a date or `2h` / `7d`) and `limit` (30 by default, 200 at most). While the search index is still being built, `progress` says so: zero hits then does not mean "nothing".
 

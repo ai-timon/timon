@@ -21,6 +21,10 @@
       "reconnecting": "Reconnecting…",
       "sphere": "Voice call with {name}. Arrow keys move the sphere, plus and minus resize it."
     },
+    "cards": {
+      "label": "Cards waiting for you during the call",
+      "otherPage": "For the page {view}"
+    },
     "consent": {
       "title": "Allow {engine} in your calls?",
       "from": "From the plugin {plugin}",

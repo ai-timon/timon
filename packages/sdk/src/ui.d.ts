@@ -3040,9 +3040,9 @@ declare module '@timon/ui' {
    * Register it with `widget.liveCount` so it stays mounted, hidden, behind
    * the tab in front, and its tab stays true.
    *
-   * Publishes the number shown on the widget's tab (nothing for `null` or 0).
-   * Returns whether the host shows it: when it does not (a card alone), paint
-   * it next to your own title.
+   * Publishes the number shown on the widget's tab, or by its title in the
+   * header of its card (nothing for `null` or 0). Returns whether the host
+   * shows it: when it does not, paint it next to your own title.
    */
   export function useWidgetCount(count: number | null | undefined): boolean;
   /**
@@ -3051,7 +3051,7 @@ declare module '@timon/ui' {
    * approve"), `null` clears it. Returns whether the host shows it.
    */
   export function useWidgetAttention(label: string | null | undefined): boolean;
-  /** One action a stacked widget hands to its menu (the gear, a right click on the tabs). */
+  /** One action a stacked widget hands to its menu (its arrow, a right click on the tabs). */
   export type WidgetMenuItem = {
     key: string;
     label: string;

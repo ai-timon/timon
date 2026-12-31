@@ -5,7 +5,7 @@ import { t } from '@/lib/i18n';
 import { ignoresMagnet } from '@/lib/island-snap';
 import type { BoundaryHandle } from '@/lib/island-grid';
 import type { Rect } from '@/lib/island-tree';
-import { cn } from '@/lib/utils';
+import { ResizeGrip } from '@/components/resize-grip';
 import { IslandLevelGuide } from './island-level-guide';
 
 /** One arrow key, as a share of the island's height. */
@@ -91,13 +91,7 @@ export function IslandBottomEdge({ rect, gap, min, others, snap, onShorten }: {
           shorten(Math.min(most, Math.max(min, rect.height * (1 - KEY_STEP))));
         }}
       >
-        <span
-          aria-hidden
-          className={cn(
-            'absolute left-1/2 top-1/2 h-1.5 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
-            kept !== null && 'opacity-100',
-          )}
-        />
+        <ResizeGrip dir="column" active={kept !== null} />
       </div>
     </>
   );

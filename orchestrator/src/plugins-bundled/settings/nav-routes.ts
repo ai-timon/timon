@@ -15,7 +15,9 @@ import { forbidden } from '../../users/identity.js';
 import {
   createLayoutProposal,
   layoutProposalView,
-  PROPOSAL_PENDING_REPLY,
+  pendingReply,
+  refusalMessage,
+  shapeMessage,
   registerProposalKind,
   type AuditFn,
   type ProposalOrigin,
@@ -67,17 +69,18 @@ export function proposeNav(
   const note = z.string().max(300).optional().safeParse(rawNote);
   const parsed = NavProposal.safeParse(rest);
   if (!parsed.success || !note.success) {
+    const issues = !parsed.success ? parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`) : [];
     return {
       status: 400,
       body: {
         error: 'invalid_request',
-        message: 'expected { hidden?: ["/kanban", …], order?: ["/", "---", …], footer?: [...], note? } — at least one list, each complete',
-        issues: !parsed.success ? parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`) : [],
+        message: shapeMessage('expected { hidden?: ["/kanban", …], order?: ["/", "---", …], footer?: [...], note? } — at least one list, each complete', issues),
+        issues,
       },
     };
   }
   const { problems, warnings } = validateNavProposal(parsed.data);
-  if (problems.length) return { status: 400, body: { error: 'invalid_proposal', problems } };
+  if (problems.length) return { status: 400, body: { error: 'invalid_proposal', message: refusalMessage(problems), problems } };
   const row = createLayoutProposal({
     id: randomUUID(),
     kind: NAV_KIND,
@@ -94,7 +97,7 @@ export function proposeNav(
     body: {
       id: row.id,
       status: 'pending',
-      message: PROPOSAL_PENDING_REPLY,
+      message: pendingReply(caller.mission.id),
       ...(warnings.length ? { warnings } : {}),
       proposal: layoutProposalView(row).payload,
     },

@@ -7,11 +7,12 @@
     "turn": "あなたの番",
     "active": "進行中",
     "queued": "次に",
-    "unlinked": "ワークストリーム外",
+    "blocked": "ワークストリーム外でブロック中",
+    "working": "ワークストリーム外で進行中",
     "finished": "今週完了"
   },
   "empty": {
-    "turn": "決めることはありません。",
+    "turn": "決めることはありません",
     "active": "進行中のワークストリームはありません。頼めばエージェントが開きます。"
   },
   "filter": {
@@ -35,6 +36,9 @@
     "milestones": "{validated}/{total, plural, other {# 件のマイルストーン}}",
     "none": "マイルストーンなし"
   },
+  "missions": {
+    "waiting": "待機中"
+  },
   "milestone": {
     "validated": "承認済み",
     "ready": "作業完了、承認待ち"
@@ -47,7 +51,7 @@
   },
   "link": {
     "task": "タスク",
-    "mission": "会話",
+    "mission": "ミッション",
     "series": "シリーズ",
     "todo": "TO DO",
     "pull_request": "プルリクエスト"
@@ -62,6 +66,10 @@
     "milestones": "マイルストーン",
     "work": "関連する作業",
     "conversation": "会話を開く"
+  },
+  "finished": {
+    "more": "他 {count} 件を表示",
+    "less": "折りたたむ"
   },
   "loading": "読み込み中…",
   "retry": "再試行",

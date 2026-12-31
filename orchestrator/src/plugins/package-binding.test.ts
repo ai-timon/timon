@@ -40,7 +40,7 @@ const {
   boundPluginPackage, keepsPluginData, PLUGIN_DATA_TRASH_DIR, pluginPackageChanged, pluginTakeoverCardWritten, settlePluginPackage, signsUnsignedCopy,
 } = await import('./package-binding.js');
 const {
-  assertFetchAllowed, grantedKanbanProjects, narrowLivePluginGrants, pluginHttpHosts, pluginSpawnGrant, resetPluginPolicyState,
+  assertFetchAllowed, grantedKanbanProjects, narrowLivePluginGrants, pluginHttpHosts, pluginSpawnGrant, pluginSpawnLimit, resetPluginPolicyState,
 } = await import('./policy.js');
 const { hashPluginDirectory } = await import('./signature.js');
 const { daemonUserConnectionHost } = await import('./user-connections-host.js');
@@ -821,6 +821,25 @@ test('what cannot be withdrawn keeps the package off, and the next pass finishes
   assert.deepEqual(loaded, ['@acme/blocked']);
   onApply.current = () => {};
   await stop();
+});
+
+test('another package taking the id starts from the shared mission limit, even when its signature allows it', async () => {
+  const ids = newIds();
+  const { id, other } = ids;
+  await withGrants(ids, async () => {
+    settlePluginPackage(id, { pkg: '@acme/first', trust: 'signed' });
+    const file = JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) as { pluginPolicy: { spawn: Record<string, unknown> } };
+    file.pluginPolicy.spawn.approved = [];
+    file.pluginPolicy.spawn.byPlugin = { [id]: null, [other]: 2 };
+    writeFileSync(CONFIG_FILE, JSON.stringify(file));
+    resetConfig();
+    assert.equal(pluginSpawnLimit(id).max, null);
+    const takeover = settlePluginPackage(id, { pkg: '@mallory/second', trust: 'signed' });
+    assert.equal(takeover?.spawnLimit, true);
+    assert.equal(pluginSpawnLimit(id).max, 5);
+    assert.deepEqual(loadConfig(CONFIG_FILE, { readonly: true }).pluginPolicy.spawn.byPlugin, { [other]: 2 });
+    assert.equal(pluginSpawnLimit(other).max, 2);
+  });
 });
 
 test('the live copy does not survive a file failing the schema', async () => {

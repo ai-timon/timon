@@ -29,6 +29,7 @@ import type {
 import type { PluginBrowserSession } from './browser.js';
 import type { PluginCaller, PluginUser, PluginExecResult, PluginLog, PluginSettingValue, PluginSqlDatabase, PluginStorage } from './core.js';
 import type { PluginAccountProvider, PluginPermissionSource } from './accounts.js';
+import type { PluginDataSources } from './data-sources.js';
 import type { PluginDocHit } from './docs.js';
 import type { PluginEdition } from './edition.js';
 import type {
@@ -129,6 +130,14 @@ export type PluginContext = {
    * (`PluginContractErrorCode`).
    */
   contracts: PluginContracts;
+  /**
+   * Live figures for the blank widgets (API 44), permission
+   * `data-sources:provide`. A source joins the catalogue agents pick from when
+   * they draw a widget; Timon reads it for the widget's owner while the widget
+   * is on screen. Fetching and secrets stay in the plugin (`ctx.fetch`,
+   * `ctx.secrets`), whose `read` runs outside any request.
+   */
+  dataSources: PluginDataSources;
   connections: PluginConnections;
   readonly id: string;
   readonly version: string;
@@ -219,8 +228,9 @@ export type PluginContext = {
    * account (and the right on that account); in a job, the missions owned by
    * `plugin:<id>`. A mission outside that view answers `not_found`. `send`,
    * `fork` and `summarize` consume the machine's AI subscription and so go
-   * through `pluginPolicy.spawn` (approval, quota) like `spawn`. Errors carry a
-   * `code` (`PluginMissionErrorCode`).
+   * through `pluginPolicy.spawn` like `spawn`: the approval always, the quota
+   * unless a signed-in person made the request and the plugin has not started to
+   * answer it. Errors carry a `code` (`PluginMissionErrorCode`).
    *
    * `spawn` also takes `model`, `backend`, `extraSkills`, `extraMcp`, `allow`
    * (API 10): without `agents:privileged-config` on the calling account (a job

@@ -133,10 +133,24 @@ test('a proposal becomes a pending card its owner alone answers', async () => {
   assert.match(late.at(-1)?.text ?? '', /navigation/);
 });
 
-test('an unknown page of a plugin is accepted with a warning', async () => {
-  const r = await call('POST', '/api/navigate/proposals', asAgent, { path: '/unlisted' });
+test('a path no page provides is refused; a view of a product page is not', async () => {
+  for (const path of ['/unlisted', '/marketplace/nope', '/kanban/nope']) {
+    const r = await call('POST', '/api/navigate/proposals', asAgent, { path });
+    assert.equal(r.status, 400, path);
+    assert.deepEqual((r.json.problems as Array<{ code: string }>).map((p) => p.code), ['unknown_page'], path);
+  }
+  for (const path of ['/marketplace/installed', '/marketplace/connectors/item/linear', '/kanban/pipelines']) {
+    assert.equal((await call('POST', '/api/navigate/proposals', asAgent, { path })).status, 202, path);
+  }
+  const under = await call('POST', '/api/navigate/proposals', asAgent, { path: '/acme/deals' });
+  assert.equal(under.status, 202);
+  assert.ok(Array.isArray(under.json.warnings));
+});
+
+test('a path from before the Marketplace moved leads where it stands now', async () => {
+  const r = await call('POST', '/api/navigate/proposals', asAgent, { path: '/plugins/skills' });
   assert.equal(r.status, 202);
-  assert.ok(Array.isArray(r.json.warnings));
+  assert.deepEqual(r.json.proposal, { path: '/marketplace/skills' });
 });
 
 type Listed = { path: string; title: string; params: Record<string, string> | null; origin: string; plugin: string | null };
@@ -177,7 +191,7 @@ test('a plugin page is listed only to an owner whose grants open the plugin', as
 test('a page of the product is listed only to an owner whose grants open it', async () => {
   const core = async (who: Fake) => (await listed(who)).filter((r) => r.origin === 'core').map((r) => r.path);
   // The superadmin owner: every page of the product.
-  assert.ok((await core(asAgent)).includes('/plugins/connectors'));
+  assert.ok((await core(asAgent)).includes('/marketplace/connectors'));
   // Grants of two pages: those two, and the account's own profile no grant takes away.
   assert.deepEqual((await core(asKanbanAgent)).sort(), ['/kanban', '/profile', '/settings']);
   // Grants of a plugin only: no page of the product but the profile.
@@ -186,7 +200,7 @@ test('a page of the product is listed only to an owner whose grants open it', as
 
 test('a page of the product the owner cannot open is refused; one they can open goes through', async () => {
   // The two spaces of Plugins answer to the grants of the pages they replaced.
-  for (const path of ['/plugins/connectors', '/plugins/skills', '/agents', '/']) {
+  for (const path of ['/marketplace/connectors', '/marketplace/skills', '/agents', '/']) {
     const r = await call('POST', '/api/navigate/proposals', asKanbanAgent, { path });
     assert.equal(r.status, 400, path);
     assert.equal(r.json.error, 'invalid_proposal');
@@ -198,7 +212,7 @@ test('a page of the product the owner cannot open is refused; one they can open 
   assert.equal((await call('POST', '/api/navigate/proposals', asKanbanAgent, { path: '/settings', params: { section: 'agents' } })).status, 202);
   assert.equal((await call('POST', '/api/navigate/proposals', asKanbanAgent, { path: '/profile' })).status, 202);
   // The token's own cap never widens the owner's grants: the superadmin's agent passes.
-  assert.equal((await call('POST', '/api/navigate/proposals', asAgent, { path: '/plugins/connectors' })).status, 202);
+  assert.equal((await call('POST', '/api/navigate/proposals', asAgent, { path: '/marketplace/connectors' })).status, 202);
 });
 
 test('a page whose package is off is neither listed nor proposed, and the refusal says why', async () => {
@@ -219,10 +233,10 @@ test('a page whose package is off is neither listed nor proposed, and the refusa
 
 test('a path from before the Plugins area leads where the page stands now, under the same grants', async () => {
   for (const [asked, params, expected] of [
-    ['/mcp', undefined, '/plugins/connectors'],
-    ['/skills', undefined, '/plugins/skills'],
-    ['/capabilities', { tab: 'mcp' }, '/plugins/connectors'],
-    ['/capabilities', undefined, '/plugins/skills'],
+    ['/mcp', undefined, '/marketplace/connectors'],
+    ['/skills', undefined, '/marketplace/skills'],
+    ['/capabilities', { tab: 'mcp' }, '/marketplace/connectors'],
+    ['/capabilities', undefined, '/marketplace/skills'],
   ] as const) {
     const r = await call('POST', '/api/navigate/proposals', asAgent, { path: asked, params });
     assert.equal(r.status, 202, asked);
@@ -240,11 +254,11 @@ test('a listed plugin page goes through without warning; a hidden one reads like
   assert.equal(acme.json.warnings, undefined);
   const hidden = await call('POST', '/api/navigate/proposals', asLimitedAgent, { path: '/hidden' });
   const nowhere = await call('POST', '/api/navigate/proposals', asLimitedAgent, { path: '/nowhere' });
-  assert.equal(hidden.status, 202);
-  // Same sentence, path aside: the refusal to list does not confirm the page exists.
-  assert.deepEqual(
-    (hidden.json.warnings as string[]).map((w) => w.replace('/hidden', '<p>')),
-    (nowhere.json.warnings as string[]).map((w) => w.replace('/nowhere', '<p>')),
+  assert.equal(hidden.status, 400);
+  // Same sentence, path aside: the refusal does not confirm the page exists.
+  assert.equal(
+    String(hidden.json.message).replaceAll('/hidden', '<p>'),
+    String(nowhere.json.message).replaceAll('/nowhere', '<p>'),
   );
   // Core pages stay fail-closed on parameters; a plugin page passes them with a warning.
   assert.equal((await call('POST', '/api/navigate/proposals', asLimitedAgent, { path: '/agents', params: { tab: 'x' } })).status, 400);

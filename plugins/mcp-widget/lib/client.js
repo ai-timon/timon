@@ -317,7 +317,7 @@ var zh_CN_default = {
 var t = createTranslator({ de: de_default, en: en_default, es: es_default, fr: fr_default, it: it_default, ja: ja_default, ko: ko_default, nl: nl_default, pl: pl_default, "pt-BR": pt_BR_default, "zh-CN": zh_CN_default });
 
 // src/panel.tsx
-var CATALOG = "/plugins/connectors";
+var CATALOG = "/marketplace/connectors";
 function McpCard() {
   const mcp = useChatMcp();
   if (!mcp) return null;

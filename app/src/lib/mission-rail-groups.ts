@@ -76,6 +76,7 @@ export function buildMissionRail<M extends RailMission>(
   opts: {
     group: boolean;
     hideAutomated: boolean;
+    prioritizePins?: boolean;
     openMissionId: string | null;
     roleOf: (m: M) => string;
     role: string;
@@ -110,7 +111,7 @@ export function buildMissionRail<M extends RailMission>(
     rows = grouped.filter((e) => e.children.length > 0 || !opts.hideAutomated
       || onlyUserMissions([e.mission], opts.openMissionId).length > 0);
   }
-  rows = pinnedFirst(rows);
+  if (opts.prioritizePins !== false) rows = pinnedFirst(rows);
 
   const counts = new Map<string, number>();
   for (const e of rows) {

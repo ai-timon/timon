@@ -756,6 +756,10 @@
     "menu": {
       "title": "Customize interface",
       "addWidget": "Add widget",
+      "addColumn": {
+        "left": "Add the left column",
+        "right": "Add the right column"
+      },
       "focusMode": "Focus mode",
       "done": "Done",
       "presets": {
@@ -1833,8 +1837,8 @@
     "contextWindowUsedUnknown": "context window used by the last turn ({used} tokens — unknown model window)",
     "leftRail": "Chat left column",
     "rightRail": "Chat right column",
-    "collapseRail": "Collapse rail",
-    "collapseRailHint": "Collapse rail — the chat regains the width",
+    "collapseRail": "Collapse to the edge",
+    "collapseRailHint": "Collapse to the edge of the screen — the chat gets the width back",
     "showRail": "Show the collapsed column",
     "openLeftColumn": "Open the left column",
     "openRightColumn": "Open the right column",
@@ -1848,19 +1852,12 @@
     "moveColumnHint": "Move it with the arrow keys; with the mouse, drag the line at its top",
     "columnMenuHint": "Right click: column options",
     "columnDragHint": "Drag: move the column",
-    "columnTabs": "Column tabs",
-    "columnTab": "Tab {n}",
-    "columnTabEmpty": "Tab {n} — empty",
-    "columnTabCards": "Tab {n} — {titles}",
-    "addColumnTab": "Add a tab to this column",
-    "closeColumnTab": "Close this tab",
-    "closeColumnTabHint": "Close this tab — its cards move to the first tab",
     "resizeColumn": "{column}: resize — drag, or use the arrow keys; hold Ctrl (⌘ on a Mac) to move the other column in mirror; double-click restores the default width",
     "resizeThread": "Conversation: resize — drag, or use the arrow keys; double-click restores the automatic width",
-    "addColumn": "Add a column",
-    "addColumnHint": "Add a second column beside this one — it folds into a tab when the screen is too narrow",
+    "addColumn": "Add a column beside it",
+    "addColumnHint": "Show a second column beside this one — when the screen is too narrow, it folds into the dashes at the top",
     "removeColumn": "Remove this column",
-    "removeColumnHint": "Remove this column — its cards stay in a tab of the first column",
+    "removeColumnHint": "Remove this column — its widgets stay, behind a dash of the first column",
     "secondColumn": "{column} — second column",
     "noMissionForRole": "No missions for role \"{role}\".",
     "agentAwaitingAuth": "The agent is waiting for authorization — click to go there",
@@ -2266,8 +2263,12 @@
     "close": "Close"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Column",
+      "description": "Several columns of widgets in one place: stack what you like in each, and switch with the dashes at the top."
+    },
     "jobs": {
-      "title": "Jobs",
+      "title": "My PRs",
       "description": "The Kanban jobs that land through a pull request, by what they wait for: state, checks, and a preview of the diff before the push."
     },
     "clock": {
@@ -2333,6 +2334,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Columns",
+      "numbered": "Column {n}",
+      "add": "Add a column",
+      "rename": "Rename this column",
+      "remove": "Remove this column",
+      "name": "Column name",
+      "placed": "{title} placed in the column."
+    },
     "placeholder": {
       "title": "Your widget here",
       "add": "Add a widget",
@@ -2376,9 +2386,8 @@
       "dropped": "Dropped {title}.",
       "cancelled": "Moving {title} was cancelled."
     },
-    "style": "Widget appearance",
+    "style": "Appearance",
     "followSiteStyle": "Follow the site style",
-    "settings": "Widget settings",
     "settingsFor": "Settings of {title}",
     "delete": "Delete",
     "removed": "{title} removed",
@@ -4051,7 +4060,11 @@
       "agentsLeft": "Agents, left rail",
       "agentsRight": "Agents, right rail",
       "chatLeft": "left column",
-      "chatRight": "right column"
+      "chatRight": "right column",
+      "column": "Column · {tab}",
+      "columnLeft": "Left column · {tab}",
+      "columnRight": "Right column · {tab}",
+      "widgetZone": "Widget zone · {name}"
     },
     "applied": "Arrangement applied",
     "missing": "Not loaded in this browser, left as they were: {titles}",
@@ -4518,7 +4531,7 @@
     "tokenOnlyHint": "Timon runs as a service outside your session, where this sign-in cannot be read: missions run on a long-lived token."
   },
   "landings": {
-    "title": "Jobs",
+    "title": "My PRs",
     "groups": {
       "attention": "Needs action",
       "review": "In review",

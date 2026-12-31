@@ -11,13 +11,16 @@
  * (`PageCards`). Without that chat it paints what it paints; nothing is faked.
  */
 
-import { useCallback, useEffect, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { useCockpitBoardValue } from '@/components/cockpit/use-cockpit-board';
 import { useIslandContent } from '@/components/islands/island-content';
 import { usePageColumns } from '@/components/islands/page-columns';
+import { isColumnWidget } from '@/components/widget-host/column-widget';
 import { useWidgetCatalog, type RenderableEntry } from '@/components/widget-host/use-widget-catalog';
+import { publishIslandAbout } from '@/components/widget-host/widget-about';
+import { WidgetSelfProvider, type WidgetSelf } from '@/components/widget-host/widget-self';
 import { t } from '@/lib/i18n';
 import type { IslandParams } from '@/lib/island-tree';
 import { slotEntries, slotNames } from '@/lib/plugin-host/slots';
@@ -74,7 +77,8 @@ export function WidgetCardIsland(): ReactElement {
   const columns = usePageColumns();
   const setPlace = columns?.setPlace;
   const place = useCallback((el: HTMLElement | null) => { setPlace?.(`${CARD_PLACE}${id}`, el); }, [setPlace, id]);
-  if (columns?.held && entry && (params.lent === true || entry.slots.every((slot) => slot.startsWith('chat.')))) {
+  // A "Column" may hold widgets about the chat: they need it around them as much as in a side column.
+  if (columns?.held && entry && (params.lent === true || isColumnWidget(entry.id) || entry.slots.every((slot) => slot.startsWith('chat.')))) {
     return <div ref={place} data-page-card={id} className="flex h-full min-h-0 flex-col" />;
   }
 
@@ -111,12 +115,18 @@ export function PageCards(): ReactElement {
   );
 }
 
+/** An island's header has no count, no dot and no actions of a widget: it keeps painting its own. */
+const nowhere = (): void => {};
+
 function CardBody({ entry, bare, onReplace }: {
   entry: RenderableEntry;
   bare: boolean;
   onReplace?: (replacement: string) => void;
 }): ReactElement {
-  const card = entry.render({ handle: null, className: 'h-full min-h-0', onReplace });
+  const self = useMemo<WidgetSelf>(() => ({
+    id: entry.id, tabbed: false, selected: true, publishCount: nowhere, publishMenu: nowhere, publishAttention: nowhere, publishAbout: publishIslandAbout,
+  }), [entry.id]);
+  const card = <WidgetSelfProvider value={self}>{entry.render({ handle: null, className: 'h-full min-h-0', onReplace })}</WidgetSelfProvider>;
   if (bare) return <div className="flex h-full min-h-0 flex-col overflow-auto">{card}</div>;
   // The island is the card's frame and says its title: the card's own edge,
   // fill and title would draw a second one inside it. Same frame as in a zone

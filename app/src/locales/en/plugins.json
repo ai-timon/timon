@@ -98,6 +98,21 @@
     "spawnPayerNobody": "Nobody is named to pay for its missions: they are refused",
     "spawnTakeOver": "Use my subscription",
     "spawnTakingOver": "Saving…",
+    "spawnLimitChange": "Change the limit",
+    "spawnLimitTitle": "Mission limit",
+    "spawnLimitDescription": "How many missions {plugin} may start on its own. Applies at once.",
+    "spawnLimitChoice": "Limit",
+    "spawnLimitShared": "Same as every plugin",
+    "spawnLimitSharedHelp": "{max, plural, one {# mission} other {# missions}} per {minutes} min.",
+    "spawnLimitOwn": "A limit of its own",
+    "spawnLimitOwnField": "Missions per {minutes} min",
+    "spawnLimitOwnHelp": "0 refuses all its missions, even those you ask for.",
+    "spawnLimitInvalid": "Enter a whole number from 0 to {max}.",
+    "spawnLimitUnlimited": "No limit",
+    "spawnLimitSave": "Save",
+    "spawnLimitConfirmTitle": "Remove the limit for {plugin}?",
+    "spawnLimitConfirm": "It can then start as many missions as it wants, day and night. If it loops by mistake, it can use up your whole AI subscription.",
+    "spawnLimitConfirmAction": "Remove the limit",
     "rightsLoadError": "Plugin rights could not be loaded. Try again.",
     "mcpDetachFailed": "Timon could not detach the MCP server from the agent.",
     "grantTitle": "Allow plugin access",
@@ -345,6 +360,10 @@
         "label": "Agent chat",
         "description": "A card with one agent's conversation."
       },
+      "blank-widget": {
+        "label": "Blank widget",
+        "description": "An empty card for your cockpit that an agent fills and updates when you ask."
+      },
       "company": {
         "label": "Company",
         "description": "Organize your agents in an editable organization chart."
@@ -458,6 +477,9 @@
       "local-dictation": {
         "label": "Local dictation",
         "description": "Speech to text on this computer: what you say is never sent anywhere."
+      },
+      "tinyasr": {
+        "description": "Experimental dictation in English and French with a small model you download. Your voice stays in Timon's window."
       },
       "theme-timon": {
         "description": "The Timon colours, dark and light."
@@ -727,6 +749,8 @@
       "title": "Start missions",
       "lead": "Each mission it starts uses this machine’s AI subscriptions.",
       "quota": "At most {max, plural, one {# mission} other {# missions}} per {minutes} min, the limit every plugin shares.",
+      "quotaOwn": "At most {max, plural, one {# mission} other {# missions}} per {minutes} min, a limit set for this plugin.",
+      "quotaUnlimited": "No limit on the number of missions.",
       "allow": "Allow it to start missions",
       "allowHint": "Left unticked, its first mission is refused and a card asks you. You can allow it later from its sheet.",
       "state": {
@@ -830,6 +854,7 @@
         "speechEngine": "Read replies aloud",
         "callBubble": "Show the call bubble and read recent turns",
         "callSphere": "Draw the voice call sphere",
+        "dataSources": "Provide live data to your blank widgets",
         "forge": "Read or propose changes on code forges",
         "google": "Use your Google connection"
       },

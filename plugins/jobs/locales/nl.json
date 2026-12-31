@@ -7,11 +7,12 @@
     "turn": "Jouw beurt",
     "active": "Bezig",
     "queued": "Hierna",
-    "unlinked": "Buiten de werkstromen",
+    "blocked": "Geblokkeerd buiten de werkstromen",
+    "working": "Bezig buiten de werkstromen",
     "finished": "Deze week afgerond"
   },
   "empty": {
-    "turn": "Geen beslissing te nemen.",
+    "turn": "Geen beslissing te nemen",
     "active": "Geen actieve werkstroom. Een agent kan er een openen als je het vraagt."
   },
   "filter": {
@@ -35,6 +36,9 @@
     "milestones": "{validated}/{total, plural, one {# mijlpaal} other {# mijlpalen}}",
     "none": "Geen mijlpalen"
   },
+  "missions": {
+    "waiting": "Wacht"
+  },
   "milestone": {
     "validated": "bevestigd",
     "ready": "werk gedaan, te bevestigen"
@@ -47,7 +51,7 @@
   },
   "link": {
     "task": "Taak",
-    "mission": "Gesprek",
+    "mission": "Missie",
     "series": "Reeks",
     "todo": "TO DO",
     "pull_request": "Pull-request"
@@ -62,6 +66,10 @@
     "milestones": "Mijlpalen",
     "work": "Gekoppeld werk",
     "conversation": "Gesprek openen"
+  },
+  "finished": {
+    "more": "Nog {count} tonen",
+    "less": "Minder tonen"
   },
   "loading": "Laden…",
   "retry": "Opnieuw proberen",

@@ -1,0 +1,54 @@
+{
+  "new": {
+    "title": "Leeg widget",
+    "description": "Een lege kaart die een agent vult wanneer je erom vraagt.",
+    "body": "Geef deze kaart een naam en vraag een agent om haar te vullen: een rapport, een tabel, een plan. Aan de naam herkent de agent de kaart.",
+    "create": "Widget toevoegen"
+  },
+  "card": {
+    "description": "Een van je lege widgets."
+  },
+  "name": {
+    "label": "Naam",
+    "placeholder": "bijv. Ochtendrapport",
+    "default": "Mijn widget"
+  },
+  "empty": {
+    "body": "Dit widget is leeg. Vraag een van je agents om het te vullen, bijvoorbeeld:",
+    "example": "Vul mijn widget ‘{title}’ met live cijfers over mijn taken en tokenverbruik.",
+    "hint": "Live cijfers werken zichzelf bij. Vraag het alleen opnieuw als je de pagina wilt veranderen.",
+    "copy": "Dit verzoek kopiëren",
+    "copied": "Gekopieerd"
+  },
+  "live": {
+    "on": "Live",
+    "waiting": "Eerste waarden ophalen…",
+    "filled": "Ingevuld door {agent}",
+    "failing": "‘{source}’ reageert niet.",
+    "off": "‘{source}’ is niet beschikbaar: de plugin staat uit of is verwijderd.",
+    "denied": "Je hebt geen toegang meer tot ‘{source}’.",
+    "unreachable": "Timon reageert niet. Deze waarden zijn mogelijk verouderd.",
+    "last": "Laatste waarde: {age}.",
+    "none": "Nog geen waarde."
+  },
+  "edit": {
+    "open": "Naam wijzigen of bewerken",
+    "title": "Widgetinstellingen",
+    "save": "Opslaan",
+    "cancel": "Annuleren",
+    "empty": "Leegmaken",
+    "delete": "Definitief verwijderen"
+  },
+  "emptyConfirm": {
+    "title": "‘{title}’ leegmaken?",
+    "body": "De pagina van de agent wordt verwijderd. De kaart blijft staan en elke agent kan haar opnieuw vullen."
+  },
+  "deleteConfirm": {
+    "title": "‘{title}’ verwijderen?",
+    "body": "De kaart en haar pagina worden definitief verwijderd. Wil je haar alleen uit de cockpit halen, gebruik dan het menu van het widget."
+  },
+  "error": {
+    "tooMany": "Je hebt de limiet van 50 lege widgets bereikt. Verwijder er een om een nieuw toe te voegen.",
+    "unreachable": "Timon reageert niet. Probeer het opnieuw."
+  }
+}

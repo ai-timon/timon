@@ -8,6 +8,7 @@ import { createTestAccount } from '../../../tests/helpers/accounts.js';
 import '../../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -17,7 +18,7 @@ import type { PluginPublic } from '../../plugins/public.js';
 await import('../../../tests/helpers/paid-license.js');
 const { registerIslandRoutes } = await import('./island-routes.js');
 const { registerLayoutProposalRoutes, LAYOUT_PROPOSAL_EVENT } = await import('./layout-proposals.js');
-const { workspaceKey } = await import('./widget-model.js');
+const { workspaceKey, SNAPSHOT_SCOPE } = await import('./widget-model.js');
 const { ISLAND_SNAPSHOT_SCOPE } = await import('./island-model.js');
 const { dbApi } = await import('../../db.js');
 
@@ -249,6 +250,33 @@ test('an island closed before the click makes an `open` proposal stale', async (
   assert.equal((stale.json.problems as Array<{ code: string }>)[0]?.code, 'unknown_island');
 });
 
+test('the cockpit may be proposed without a page tab, a view recalled elsewhere may not', async () => {
+  const layout = { root: { tabs: [terminal] } };
+  const cockpit = await call('POST', '/api/islands/proposals', asAgent, { view: '/', layout });
+  assert.equal(cockpit.status, 202, JSON.stringify(cockpit.json));
+  const chat = await call('POST', '/api/islands/proposals', asAgent, { view: '/chat', layout });
+  assert.equal(chat.status, 400);
+  assert.equal((chat.json.problems as Array<{ code: string }>)[0]?.code, 'route_tab');
+});
+
+test('the tree the browser drew answers only for the stored row it came from', async () => {
+  const key = workspaceKey(owner.id, '/kanban', null);
+  const drawn = {
+    v: 1, focus: 'leafa',
+    root: { id: 'splt', kind: 'split', dir: 'row', ratios: [0.5, 0.5], children: [
+      { id: 'leafa', kind: 'leaf', active: 'taba', tabs: [{ id: 'taba', content: { type: 'host:route', params: {} } }] },
+      { id: 'leafb', kind: 'leaf', active: 'tabb', tabs: [{ id: 'tabb', content: terminal }] },
+    ] },
+  };
+  const source = createHash('sha256').update('null').digest('hex');
+  dbApi.uiLayoutSet(owner.id, `island-view.${key}`, JSON.stringify({ source, tree: drawn }));
+  const islands = async () => (await call('GET', '/api/islands?view=/kanban', asAgent)).json.islands;
+  assert.equal(await islands(), 2);
+  // The row changed since the page was drawn: the old picture no longer counts.
+  dbApi.uiLayoutSet(owner.id, `${key}.islands`, JSON.stringify({ ...drawn, root: drawn.root.children[0] }));
+  assert.equal(await islands(), 1);
+});
+
 test('the widget columns of the same card are checked like a widgets proposal', async () => {
   const before = dbApi.listEvents('i-mission').filter((e) => e.type === LAYOUT_PROPOSAL_EVENT).length;
   const empty = await call('POST', '/api/islands/proposals', asAgent, { ...columns, widgets: {} });
@@ -260,6 +288,44 @@ test('the widget columns of the same card are checked like a widgets proposal', 
   assert.notEqual(unknown.status, 202);
   assert.equal(unknown.json.error, 'invalid_proposal');
   assert.equal(dbApi.listEvents('i-mission').filter((e) => e.type === LAYOUT_PROPOSAL_EVENT).length, before, 'no card');
+});
+
+test('a card tiled on the view keeps its id when the last published catalog lacks it, and may be moved', async () => {
+  const account = createTestAccount(dbApi, { email: 'i-cards@example.com', name: 'cards', passwordHash: 'x', isSuperadmin: true });
+  dbApi.createMission('i-cards', 'acme.coder', 'reorder', undefined, account.id);
+  const agent: Fake = { kind: 'api-token', userId: account.id, missionId: 'i-cards' };
+  const card = '@timon/ui-layout:widget-card';
+  const missions = 'plugin:@timon/missions:Missions';
+  // Published from any page, but only the chat paints it: nowhere else to put it.
+  const published = { catalog: [{ id: missions, title: 'Missions', pluginId: '@timon/missions', slots: ['chat.left.widget'] }], defaults: {}, views: {}, at: 1 };
+  plugins = [plugin('@timon/ui-layout'), plugin('@timon/missions')];
+  try {
+    dbApi.uiLayoutSet(account.id, ISLAND_SNAPSHOT_SCOPE, JSON.stringify({ at: 1, types: [{ type: card, title: 'Widget', params: { widget: { type: 'string', required: true } } }] }));
+    // Published from a page that does not register the chat's cards.
+    dbApi.uiLayoutSet(account.id, SNAPSHOT_SCOPE, JSON.stringify({ at: 1, views: {}, defaults: {}, catalog: [] }));
+    dbApi.uiLayoutSet(account.id, `${workspaceKey(account.id, '/chat', null)}.islands`, JSON.stringify({
+      v: 1, focus: 'leafb', root: { id: 'splt', kind: 'split', dir: 'row', ratios: [0.3, 0.7], children: [
+        { id: 'leafa', kind: 'leaf', active: 'taba', tabs: [{ id: 'taba', content: { type: card, params: { widget: missions } } }] },
+        { id: 'leafb', kind: 'leaf', active: 'tabb', tabs: [{ id: 'tabb', content: { type: 'host:route', params: {} } }] },
+      ] },
+    }));
+    const read = await call('GET', '/api/islands?view=/chat', agent);
+    const first = (read.json.tree as { children: { tabs: { params: unknown; title: string }[] }[] }).children[0]!.tabs[0]!;
+    assert.deepEqual(first.params, { widget: missions });
+    const layout = (widget: string) => ({ view: '/chat', layout: { root: { dir: 'row', children: [{ tabs: [{ type: 'host:route' }] }, { tabs: [{ type: card, params: { widget } }] }] } } });
+    const moved = await call('POST', '/api/islands/proposals', agent, layout(missions));
+    assert.equal(moved.status, 202, JSON.stringify(moved.json));
+    // A card neither published nor on screen is still refused, and the refusal says which one and where.
+    const refused = await call('POST', '/api/islands/proposals', agent, layout('plugin:@timon/missions:ghost'));
+    assert.equal(refused.status, 400);
+    assert.match(refused.json.message as string, /root\.children\[1\]\.tabs\[0\]: plugin:@timon\/missions:ghost .*\[unknown_widget\]/);
+    dbApi.uiLayoutSet(account.id, SNAPSHOT_SCOPE, JSON.stringify(published));
+    const elsewhere = await call('POST', '/api/islands/proposals', agent, { ...layout(missions), view: '/kanban' });
+    assert.equal(elsewhere.status, 400);
+    assert.match(elsewhere.json.message as string, /shows on the \/chat page only \[unavailable_on_view\]/);
+  } finally {
+    plugins = ALL();
+  }
 });
 
 test('also_projects: one card sets up other projects of the view, with a whole layout only', async () => {

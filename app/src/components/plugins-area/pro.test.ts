@@ -131,8 +131,8 @@ test('a Pro plugin not loaded for want of the licence leads to the offer, catalo
     return view!;
   };
   assert.deepEqual(groupInstalled([refused('multi-user')]).map((g) => g.group), ['attention']);
-  assert.equal(attentionHref(refused('multi-user')), '/plugins/pro');
-  assert.equal(attentionHref(refused('acme-notes')), '/plugins/catalog/acme-notes', 'a free plugin keeps its own page');
+  assert.equal(attentionHref(refused('multi-user')), '/marketplace/pro');
+  assert.equal(attentionHref(refused('acme-notes')), '/marketplace/catalog/acme-notes', 'a free plugin keeps its own page');
 });
 
 test('any valid licence counts, whatever its plan is named', () => {

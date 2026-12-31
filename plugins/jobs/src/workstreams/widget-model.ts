@@ -16,7 +16,9 @@ export type Sections = {
   turns: Turn[];
   active: WorkstreamSummary[];
   queued: WorkstreamSummary[];
-  unlinked: UnlinkedWork[];
+  /** Work that no workstream has, by state. What is over, or a conversation left there, asks for nothing here. */
+  blocked: UnlinkedWork[];
+  working: UnlinkedWork[];
   finished: WorkstreamSummary[];
 };
 
@@ -58,13 +60,25 @@ export function sectionsOf(overview: WorkstreamOverview, project: string | null)
     turns: [...turns.values()].sort(byAge),
     active: workstreams.filter(item => item.state === 'active'),
     queued: workstreams.filter(item => item.state === 'queued'),
-    // What is over, or a conversation left there, asks for nothing here.
-    unlinked: unlinked.filter(work => work.state === 'working' || work.state === 'blocked'),
+    blocked: unlinked.filter(work => work.state === 'blocked'),
+    working: unlinked.filter(work => work.state === 'working'),
     finished: workstreams.filter(item => item.state === 'delivered'),
   };
 }
 
-/** The chat finds the agent by itself: the mission's owner, or the one the task is assigned to. */
+const SHOWN = 4;
+/** The first ones of a list, and how many the rest is: what its button unfolds, or folds back. */
+export function firstOf<T>(items: readonly T[], all: boolean): { shown: readonly T[]; more: number } {
+  return { shown: all ? items : items.slice(0, SHOWN), more: Math.max(0, items.length - SHOWN) };
+}
+
+/** Whether the end of a turn or of a mission changes what the card shows at work. */
+export function touchesRunning(overview: WorkstreamOverview | null, event: unknown): boolean {
+  const id = event && typeof event === 'object' && 'missionId' in event ? event.missionId : null;
+  return typeof id === 'string' && !!overview?.workstreams.some(item => item.activity.runningWork.some(work => work.missionId === id));
+}
+
+/** The chat finds the agent by itself:the mission's owner, or the one the task is assigned to. */
 export function sourceHref(source: string): string {
   const separator = source.indexOf(':');
   const param = source.slice(0, separator) === 'task' ? 'task' : 'mission';

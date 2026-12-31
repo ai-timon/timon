@@ -316,6 +316,8 @@
       "title": "Missies starten",
       "lead": "Elke missie die het start, gebruikt de AI-abonnementen van deze computer.",
       "quota": "Hoogstens {max, plural, one {# missie} other {# missies}} per {minutes} min, de limiet die alle plugins delen.",
+      "quotaOwn": "Hoogstens {max, plural, one {# missie} other {# missies}} per {minutes} min, een eigen limiet voor deze plugin.",
+      "quotaUnlimited": "Geen limiet op het aantal missies.",
       "allow": "Toestaan dat het missies start",
       "allowHint": "Niet aangevinkt: de eerste missie wordt geweigerd en een kaart vraagt het u. U kunt het later toestaan vanaf de detailpagina.",
       "state": {
@@ -460,6 +462,7 @@
         "onboarding": "Je antwoorden bij de eerste start lezen",
         "dictation": "Een dicteerengine leveren",
         "callSphere": "De bol van spraakgesprekken tekenen",
+        "dataSources": "Live gegevens leveren aan je lege widgets",
         "forge": "Wijzigingen op codeplatforms lezen of voorstellen",
         "google": "Je Google-verbinding gebruiken",
         "approvals": "De goedkeuringen zien die op zijn eigen taken wachten",
@@ -622,6 +625,10 @@
         "label": "Agentchat",
         "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
       },
+      "blank-widget": {
+        "label": "Leeg widget",
+        "description": "Een lege kaart voor je cockpit, die een agent vult en bijwerkt wanneer je erom vraagt."
+      },
       "company": {
         "label": "Company",
         "description": "Orden je agents in een bewerkbaar organigram."
@@ -723,6 +730,9 @@
       "local-dictation": {
         "label": "Lokaal dicteren",
         "description": "Spraak naar tekst op deze computer: wat je zegt wordt nergens naartoe gestuurd."
+      },
+      "tinyasr": {
+        "description": "Experimenteel dicteren in het Engels en Frans met een klein model dat je downloadt. Je stem blijft in het venster van Timon."
       },
       "theme-timon": {
         "description": "De kleuren van Timon, donker en licht."

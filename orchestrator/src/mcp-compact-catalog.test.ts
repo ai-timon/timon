@@ -104,7 +104,7 @@ test('the compact schema keeps types, enums and nesting, and drops what the daem
   const question = catalogues.timon_ask.compact.find((tool) => tool.name === 'question')?.inputSchema;
   assert.deepEqual(question?.properties?.questions?.items?.properties?.options?.items?.required, ['label'], 'nested forms keep their structure');
   const done = catalogues.timon.compact.find((tool) => tool.name === 'kanban_mark_as_done')?.inputSchema;
-  assert.equal(typeof done?.properties?.comment && (done.properties.comment as { description?: string }).description, 'What was done, for the orchestrator.');
+  assert.equal(typeof done?.properties?.comment && (done.properties.comment as { description?: string }).description, 'For the orchestrator');
 });
 
 test('the timon server stops at a tool\'s own parameters: what an object holds is tool_help\'s to give back', async () => {
@@ -112,7 +112,7 @@ test('the timon server stops at a tool\'s own parameters: what an object holds i
   const full = (name: string) => catalogues.timon.full.find((tool) => tool.name === name)?.inputSchema.properties ?? {};
   assert.deepEqual(compact('agent_set_look').look, { type: 'object' }, 'an object parameter keeps its name and type');
   assert.ok(Object.keys(full('agent_set_look').look?.properties ?? {}).length > 0, 'the normal catalogue still describes its fields');
-  assert.deepEqual(compact('widgets_propose').columns, { type: 'object' });
+  assert.deepEqual(compact('widgets_propose').column_widgets, { type: 'object' });
   assert.deepEqual(compact('kanban_add').deps, { type: 'array', items: { type: 'string' } }, 'a list still says what it is a list of');
   assert.deepEqual(compact('kanban_update').base, { type: 'string' });
   for (const tool of catalogues.timon.compact) {
@@ -126,7 +126,8 @@ test('the timon server stops at a tool\'s own parameters: what an object holds i
   assert.ok(question?.properties?.questions?.items?.properties, 'timon_ask has no tool_help, so its forms stay whole');
   const help = (await talk(SERVERS.timon, true, [{ id: 1, method: 'tools/call', params: { name: 'tool_help', arguments: { name: 'widgets_propose' } } }])).get(1)?.result;
   const manual = JSON.parse(help?.content?.[0]?.text ?? '{}') as { inputSchema?: Schema };
-  assert.deepEqual(manual.inputSchema?.properties?.columns, full('widgets_propose').columns, 'tool_help gives back every field the compact schema left out');
+  assert.ok(full('widgets_propose').column_widgets, 'the normal catalogue has the parameter');
+  assert.deepEqual(manual.inputSchema?.properties?.column_widgets, full('widgets_propose').column_widgets, 'tool_help gives back every field the compact schema left out');
   const listed = catalogues.timon.compact.find((tool) => tool.name === 'tool_help');
   assert.match(listed?.description ?? '', /before filling an object/, 'the compact catalogue says where the fields are');
 });

@@ -316,6 +316,8 @@
       "title": "Avviare missioni",
       "lead": "Ogni missione che avvia usa gli abbonamenti IA di questo computer.",
       "quota": "Al massimo {max, plural, one {# missione} other {# missioni}} ogni {minutes} min, il limite comune a tutti i plugin.",
+      "quotaOwn": "Al massimo {max, plural, one {# missione} other {# missioni}} ogni {minutes} min, un limite specifico di questo plugin.",
+      "quotaUnlimited": "Nessun limite al numero di missioni.",
       "allow": "Consentirgli di avviare missioni",
       "allowHint": "Se non selezionato, la sua prima missione viene rifiutata e una notifica te lo chiede. Puoi consentirlo più tardi dalla sua pagina di dettaglio.",
       "state": {
@@ -460,6 +462,7 @@
         "onboarding": "Leggere le tue risposte iniziali",
         "dictation": "Fornire un motore di dettatura",
         "callSphere": "Disegnare la sfera delle chiamate vocali",
+        "dataSources": "Fornire dati in tempo reale ai tuoi widget liberi",
         "forge": "Leggere o proporre modifiche sulle piattaforme di codice",
         "google": "Usare la tua connessione Google",
         "approvals": "Vedere le approvazioni in attesa sulle proprie attività",
@@ -622,6 +625,10 @@
         "label": "Chat dell’agente",
         "description": "Una scheda, il thread di un agente. Ogni istanza sceglie il suo agente e i sotto-agenti elencati sotto l’avatar."
       },
+      "blank-widget": {
+        "label": "Widget libero",
+        "description": "Una scheda vuota per il tuo cockpit, che un agente riempie e aggiorna quando glielo chiedi."
+      },
       "company": {
         "label": "Azienda",
         "description": "Organizza i tuoi agenti in un organigramma modificabile."
@@ -723,6 +730,9 @@
       "local-dictation": {
         "label": "Dettatura locale",
         "description": "Dalla voce al testo su questo computer: ciò che dici non viene inviato da nessuna parte."
+      },
+      "tinyasr": {
+        "description": "Dettatura sperimentale in inglese e francese con un piccolo modello da scaricare. La tua voce resta nella finestra di Timon."
       },
       "theme-timon": {
         "description": "I colori di Timon, scuri e chiari."

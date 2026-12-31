@@ -1,0 +1,25 @@
+{
+  "engine": "TinyASR (experimental)",
+  "language": "Spoken language",
+  "model": "Model: {language}",
+  "notDownloaded": "{size} to download",
+  "downloading": "Downloading… {received} of {total}",
+  "downloaded": "Downloaded, {size}",
+  "download": "Download",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "retry": "Retry",
+  "notAllowed": "Your account cannot change the settings.",
+  "unreachable": "Timon could not read the state of the TinyASR models.",
+  "unsupported": "This browser cannot run TinyASR.",
+  "missingModel": "The TinyASR model is not downloaded ({language}). Download it in the Voice settings.",
+  "stillDownloading": "The TinyASR model is still downloading ({language}).",
+  "errors": {
+    "network": "The download failed: no connection. Check your network and retry.",
+    "http": "The download server refused the request. Retry later.",
+    "stalled": "The download stalled. Retry in a moment.",
+    "integrity": "The downloaded file is not the expected one, so it was deleted. Retry to download it again.",
+    "diskFull": "Not enough disk space: the model needs {size}. Free some space and retry.",
+    "io": "The model could not be written to disk. Retry."
+  }
+}

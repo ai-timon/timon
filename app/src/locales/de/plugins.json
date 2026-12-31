@@ -316,6 +316,8 @@
       "title": "Missionen starten",
       "lead": "Jede Mission, die es startet, verbraucht die KI-Abonnements dieses Rechners.",
       "quota": "Höchstens {max, plural, one {# Mission} other {# Missionen}} pro {minutes} Min., das gemeinsame Limit aller Plugins.",
+      "quotaOwn": "Höchstens {max, plural, one {# Mission} other {# Missionen}} pro {minutes} Min., ein eigenes Limit für dieses Plugin.",
+      "quotaUnlimited": "Kein Limit für die Anzahl der Missionen.",
       "allow": "Erlauben, Missionen zu starten",
       "allowHint": "Ohne Häkchen wird seine erste Mission abgelehnt, und eine Karte fragt Sie. Sie können es später auf seiner Detailseite erlauben.",
       "state": {
@@ -460,6 +462,7 @@
         "onboarding": "Deine Antworten aus der Einrichtung lesen",
         "dictation": "Eine Diktier-Engine bereitstellen",
         "callSphere": "Die Kugel der Sprachanrufe zeichnen",
+        "dataSources": "Live-Daten für Ihre freien Widgets bereitstellen",
         "forge": "Änderungen auf Code-Plattformen lesen oder vorschlagen",
         "google": "Deine Google-Verbindung verwenden",
         "approvals": "Die Freigaben sehen, die auf seine eigenen Aufgaben warten",
@@ -622,6 +625,10 @@
         "label": "Agenten-Chat",
         "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
       },
+      "blank-widget": {
+        "label": "Freies Widget",
+        "description": "Eine leere Karte für Ihr Cockpit, die ein Agent auf Ihren Wunsch füllt und aktualisiert."
+      },
       "company": {
         "label": "Company",
         "description": "Ordne deine Agenten in einem bearbeitbaren Organigramm."
@@ -723,6 +730,9 @@
       "local-dictation": {
         "label": "Lokales Diktat",
         "description": "Sprache zu Text auf diesem Rechner: Was du sagst, wird nirgendwohin gesendet."
+      },
+      "tinyasr": {
+        "description": "Experimentelles Diktat auf Englisch und Französisch mit einem kleinen Modell, das du herunterlädst. Deine Stimme bleibt im Fenster von Timon."
       },
       "theme-timon": {
         "description": "Die Farben von Timon, dunkel und hell."

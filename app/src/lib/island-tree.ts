@@ -14,7 +14,13 @@ export type IslandId = string;
 export type TabId = string;
 export type IslandParams = Record<string, string | number | boolean | null>;
 export type IslandContent = { type: string; params: IslandParams };
-export type IslandTab = { id: TabId; content: IslandContent };
+/**
+ * What a tab was asked to look like (the Appearance entry of its menu). A
+ * field left out follows the look of where the tab is: a popup has an edge, a
+ * docked island none.
+ */
+export type TabLook = { borderless?: boolean; transparent?: boolean; untitled?: boolean };
+export type IslandTab = { id: TabId; content: IslandContent; look?: TabLook };
 export type IslandLeaf = {
   id: IslandId;
   kind: 'leaf';
@@ -22,6 +28,12 @@ export type IslandLeaf = {
   active: TabId;
   /** Where this island's glass sits (`lib/glass-scope.ts`); absent = the account's default. */
   glassScope?: GlassScope;
+  /**
+   * Its header stays out of sight until pointed at or reached by the keyboard.
+   * Docked only: a popup always shows its own, the way to move and close it,
+   * and finds this choice again once docked.
+   */
+  headerHidden?: true;
   /** An empty place only: the island that left it, and comes back to it (`island-slot.ts`). */
   heldFor?: SlotHolder;
   /**
@@ -65,6 +77,8 @@ export type IslandTree = {
   root: IslandNode;
   focus: IslandId | null;
   floats?: IslandFloat[];
+  /** This view has adopted its legacy chat columns, even if they were all closed. */
+  sideColumnsMigrated?: true;
   /**
    * The view is a board: its page has nothing of its own to paint, so the
    * route's tab only stands in while no other tab is docked. Asked by the view
@@ -218,13 +232,20 @@ function byteLength(text: string): number {
  * `board`: the reader is a board's own view, which keeps a stored `pageless`.
  * Any other reader gets the route's tab back.
  */
-export function readIslandTree(raw: unknown, { board = false }: { board?: boolean } = {}): IslandTree {
-  if (!isRecord(raw) || raw.v !== 1) return defaultIslandTree();
+export function readIslandTree(raw: unknown, { board = false, workspaceKey }: { board?: boolean; workspaceKey?: string | null } = {}): IslandTree {
+  const fallback = () => {
+    if (!workspaceKey) return defaultIslandTree();
+    // A card can target the untouched page across reloads, before it has a stored tree.
+    const suffix = workspaceKey.slice(3, 17);
+    return withIslandIds([ `t${suffix}`, `r${suffix}` ], defaultIslandTree);
+  };
+  if (!isRecord(raw) || raw.v !== 1) return fallback();
   const root = readNode(raw.root, 0);
-  if (!root) return defaultIslandTree();
+  if (!root) return fallback();
   const focus = typeof raw.focus === 'string' ? raw.focus : null;
   return normalizeIslandTree({
     v: 1, root, focus, floats: readFloats(raw.floats), ...(board && raw.pageless === true ? { pageless: true } : {}),
+    ...(raw.sideColumnsMigrated === true ? { sideColumnsMigrated: true } : {}),
   });
 }
 
@@ -279,6 +300,17 @@ function readHolder(raw: unknown): SlotHolder | null {
   return { island: raw.island, ...(raw.folded === true ? { folded: true } : {}) };
 }
 
+/** `undefined` when nothing was chosen: the field then stays out of the row. */
+function readLook(raw: unknown): TabLook | undefined {
+  if (!isRecord(raw)) return undefined;
+  const look: TabLook = {};
+  for (const key of ['borderless', 'transparent', 'untitled'] as const) {
+    const value = raw[key];
+    if (typeof value === 'boolean') look[key] = value;
+  }
+  return Object.keys(look).length > 0 ? look : undefined;
+}
+
 function readNode(raw: unknown, depth: number): IslandNode | null {
   if (!isRecord(raw) || depth > MAX_READ_DEPTH) return null;
   if (raw.kind === 'leaf') {
@@ -290,12 +322,13 @@ function readNode(raw: unknown, depth: number): IslandNode | null {
       if (typeof type !== 'string' || !TYPE_PATTERN.test(type)) continue;
       const params = sanitizeParams(rawTab.content.params);
       if (!params) continue;
-      tabs.push({ id: readId(rawTab.id), content: { type, params } });
+      const look = readLook(rawTab.look);
+      tabs.push({ id: readId(rawTab.id), content: { type, params }, ...(look ? { look } : {}) });
     }
     const active = typeof raw.active === 'string' ? raw.active : '';
     const glassScope = readGlassScope(raw.glassScope);
     const heldFor = readHolder(raw.heldFor);
-    return { id: readId(raw.id), kind: 'leaf', tabs, active, ...(glassScope ? { glassScope } : {}), ...(heldFor ? { heldFor } : {}) };
+    return { id: readId(raw.id), kind: 'leaf', tabs, active, ...(glassScope ? { glassScope } : {}), ...(raw.headerHidden === true ? { headerHidden: true } : {}), ...(heldFor ? { heldFor } : {}) };
   }
   if (raw.kind === 'split') {
     if (raw.dir !== 'row' && raw.dir !== 'column') return null;
@@ -407,7 +440,10 @@ export function normalizeIslandTree(tree: IslandTree): IslandTree {
   // An empty place never has the focus: what opens next would go into it unasked.
   const named = (id: string | null): boolean => !!id && (leaves.some((leaf) => leaf.id === id && !isSlotLeaf(leaf)) || floats.some((f) => f.leaf.id === id));
   const focus = named(tree.focus) ? tree.focus : mainLeaf(leaves).id;
-  return { v: 1, root, focus, ...(floats.length > 0 ? { floats } : {}), ...(tree.pageless ? { pageless: true } : {}) };
+  return {
+    v: 1, root, focus, ...(floats.length > 0 ? { floats } : {}), ...(tree.pageless ? { pageless: true } : {}),
+    ...(tree.sideColumnsMigrated ? { sideColumnsMigrated: true } : {}),
+  };
 }
 
 /** The docked island the focus falls back to: the page's, else the first that holds something. */
@@ -983,6 +1019,20 @@ export function setTabParams(tree: IslandTree, tabId: TabId, params: IslandParam
   };
 }
 
+/** Changes what `patch` names of a tab's look; it goes with the tab wherever the tab moves. */
+export function setTabLook(tree: IslandTree, tabId: TabId, patch: TabLook): IslandResult {
+  const tab = tabById(tree, tabId);
+  if (!tab) return refuse(tree, 'unknownTarget');
+  const look = readLook({ ...tab.look, ...patch });
+  if (JSON.stringify(look) === JSON.stringify(tab.look)) return unchanged(tree);
+  return {
+    tree: mapAllLeaves(tree, (leaf) => (leaf.tabs.some((x) => x.id === tabId)
+      ? { ...leaf, tabs: leaf.tabs.map((x) => (x.id === tabId ? { id: x.id, content: x.content, ...(look ? { look } : {}) } : x)) }
+      : leaf)),
+    refused: null,
+  };
+}
+
 /**
  * Sets where an island's glass sits, docked or a popup; `null` returns it to
  * the account's default (the field goes away, so the row reads as before).
@@ -996,6 +1046,21 @@ export function setLeafGlassScope(tree: IslandTree, leafId: IslandId, scope: Gla
       if (x.id !== leafId) return x;
       const { glassScope: _previous, ...rest } = x;
       return scope ? { ...rest, glassScope: scope } : rest;
+    }),
+    refused: null,
+  };
+}
+
+/** Hides an island's header until it is pointed at, or shows it again (the field goes away). */
+export function setLeafHeaderHidden(tree: IslandTree, leafId: IslandId, hidden: boolean): IslandResult {
+  const leaf = findLeaf(tree, leafId);
+  if (!leaf) return refuse(tree, 'unknownTarget');
+  if ((leaf.headerHidden === true) === hidden) return unchanged(tree);
+  return {
+    tree: mapAllLeaves(tree, (x) => {
+      if (x.id !== leafId) return x;
+      const { headerHidden: _previous, ...rest } = x;
+      return hidden ? { ...rest, headerHidden: true } : rest;
     }),
     refused: null,
   };

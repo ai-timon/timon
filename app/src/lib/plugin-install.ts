@@ -116,8 +116,8 @@ export type PluginPreview = {
   /** This signed package updates an unsigned copy of itself: data, settings and grants kept. Absent from older daemons. */
   updatesUnsigned?: boolean;
   /**
-   * The manifest declares `missions:spawn`: where the plugin stands and the quota
-   * every plugin shares (`lib/plugin-spawn.ts`). `null`: it does not declare it;
+   * The manifest declares `missions:spawn`: where the plugin stands and the limit
+   * that applies to it (`lib/plugin-spawn.ts`). `null`: it does not declare it;
    * absent from older daemons.
    */
   spawn?: SpawnApproval | null;

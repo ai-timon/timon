@@ -709,6 +709,10 @@
     "menu": {
       "title": "Personalizza l’interfaccia",
       "addWidget": "Aggiungi widget",
+      "addColumn": {
+        "left": "Aggiungi la colonna sinistra",
+        "right": "Aggiungi la colonna destra"
+      },
       "focusMode": "Modalità focus",
       "done": "Fatto",
       "presets": {
@@ -1689,19 +1693,12 @@
     "moveColumnHint": "Spostala con i tasti freccia; con il mouse, trascina la linea in alto",
     "columnMenuHint": "Clic destro: opzioni della colonna",
     "columnDragHint": "Trascina: sposta la colonna",
-    "columnTabs": "Schede della colonna",
-    "columnTab": "Scheda {n}",
-    "columnTabEmpty": "Scheda {n} — vuota",
-    "columnTabCards": "Scheda {n} — {titles}",
-    "addColumnTab": "Aggiungi una scheda a questa colonna",
-    "closeColumnTab": "Chiudi questa scheda",
-    "closeColumnTabHint": "Chiudi questa scheda — le sue schede passano alla prima",
     "resizeColumn": "{column}: ridimensiona — trascina, oppure usa i tasti freccia; tieni premuto Ctrl (⌘ su Mac) per muovere l’altra colonna a specchio; il doppio clic ripristina la larghezza predefinita",
     "resizeThread": "Conversazione: ridimensiona — trascina, oppure usa i tasti freccia; il doppio clic ripristina la larghezza automatica",
-    "addColumn": "Aggiungi una colonna",
-    "addColumnHint": "Aggiungi una seconda colonna accanto a questa — diventa una scheda quando lo schermo è troppo stretto",
+    "addColumn": "Aggiungi una colonna accanto",
+    "addColumnHint": "Mostra una seconda colonna accanto a questa — se lo schermo è troppo stretto, si ripiega nei trattini in alto",
     "removeColumn": "Rimuovi questa colonna",
-    "removeColumnHint": "Rimuovi questa colonna — le sue schede restano in una scheda della prima colonna",
+    "removeColumnHint": "Rimuovi questa colonna — i suoi widget restano, dietro un trattino della prima colonna",
     "secondColumn": "{column} — seconda colonna",
     "noMissionForRole": "Nessuna missione per il ruolo \"{role}\".",
     "agentAwaitingAuth": "L’agente attende un’autorizzazione — clicca per andarci",
@@ -2048,6 +2045,10 @@
     "topbarCenterWidgets": "Centro della barra superiore"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Colonna",
+      "description": "Più colonne di widget in un solo posto: impila quello che vuoi in ognuna e passa dall’una all’altra con i trattini in alto."
+    },
     "clock": {
       "title": "Orologio",
       "description": "L’ora e la data."
@@ -2102,6 +2103,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Colonne",
+      "numbered": "Colonna {n}",
+      "add": "Aggiungi una colonna",
+      "rename": "Rinomina questa colonna",
+      "remove": "Rimuovi questa colonna",
+      "name": "Nome della colonna",
+      "placed": "{title} inserito nella colonna."
+    },
     "placeholder": {
       "title": "Il tuo widget qui",
       "add": "Aggiungi un widget",
@@ -2145,9 +2155,8 @@
       "dropped": "Rilasciato {title}.",
       "cancelled": "Lo spostamento di {title} è stato annullato."
     },
-    "style": "Aspetto del widget",
+    "style": "Aspetto",
     "followSiteStyle": "Segui lo stile del sito",
-    "settings": "Impostazioni del widget",
     "settingsFor": "Impostazioni di {title}",
     "delete": "Elimina",
     "removed": "{title} rimosso",

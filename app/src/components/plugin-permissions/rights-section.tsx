@@ -8,10 +8,11 @@ import { t } from '@/lib/i18n';
 import {
   fetchPluginRights, pluginPermissionLabel, claimPluginSpawnPayer, withdrawPluginRight, type PluginRight, type PluginRightWithdrawal,
 } from '@/lib/plugin-permission-requests';
-import { spawnWindowMinutes } from '@/lib/plugin-spawn';
+import { spawnQuotaText } from '@/lib/plugin-spawn';
 import { useAccountLinks } from '@/lib/use-account-links';
 import { PluginAccountLinksRight } from './account-links-list';
 import { PluginPermissionDialog, type PluginPermissionReviewTarget } from './permission-dialog';
+import { PluginSpawnLimitDialog } from './spawn-limit-dialog';
 
 type PluginIdentity = Extract<PluginPermissionReviewTarget, { plugin: unknown }>['plugin'];
 
@@ -50,6 +51,8 @@ function Rights({ plugin, myEmail }: { plugin: PluginIdentity; myEmail: string }
   const [review, setReview] = useState<PluginPermissionReviewTarget | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const [changingLimit, setChangingLimit] = useState(false);
+  const spawn = rights.find(({ scope }) => scope.kind === 'missions:spawn');
   const pluginId = plugin.id;
   const accountLinks = useAccountLinks({ all: true, pluginId });
   const hasAccountLinks = (accountLinks.links?.length ?? 0) > 0 || accountLinks.error !== null;
@@ -117,7 +120,7 @@ function Rights({ plugin, myEmail }: { plugin: PluginIdentity; myEmail: string }
       {withdrawError && <p role="alert" className="text-sm text-destructive">{withdrawError}</p>}
       {(rights.length > 0 || hasAccountLinks) && (
         <ul className="m-0 flex list-none flex-col rounded-lg bg-card p-1.5" aria-busy={saving !== null}>
-          {rights.map(({ scope, state, name, requestId, attachmentId, withdraw: canWithdraw, max, windowMs, payer }) => {
+          {rights.map(({ scope, state, name, requestId, attachmentId, withdraw: canWithdraw, max, windowMs, sharedMax, ownMax, payer }) => {
             const detail = scope.kind === 'http:outbound' ? scope.host : scope.kind === 'mcp:attach' ? name ?? scope.server : null;
             const agent = scope.kind === 'mcp:attach' ? scope.agent : undefined;
             // One row per project already allowed, then the row that opens the picker for one more.
@@ -133,8 +136,10 @@ function Rights({ plugin, myEmail }: { plugin: PluginIdentity; myEmail: string }
               : t(STATUS_KEYS[state]);
             // What starting missions spends: said while the answer is still open or granted, not once refused by policy.
             const quota = scope.kind === 'missions:spawn' && max !== undefined && windowMs !== undefined && state !== 'denied'
-              ? `${t('pluginsPage.spawn.lead')} ${t('pluginsPage.spawn.quota', { max, minutes: spawnWindowMinutes({ windowMs }) })}`
+              ? `${t('pluginsPage.spawn.lead')} ${spawnQuotaText({ max, ownMax, windowMs })}`
               : null;
+            // A shared limit of 0 refuses every plugin: a limit of its own would change nothing.
+            const limitable = Boolean(quota && sharedMax) && (state === 'signed' || state === 'approved');
             const withdrawal = scope.kind === 'mcp:attach'
               ? (state === 'attached' && agent && attachmentId ? { ...scope, agent, attachmentId } : null)
               : scope.kind === 'kanban:read:project'
@@ -151,7 +156,26 @@ function Rights({ plugin, myEmail }: { plugin: PluginIdentity; myEmail: string }
                   <p className="m-0 mt-0.5 break-words text-xs text-muted-foreground">
                     {agent ? t('pluginPermissions.statusForAgent', { status, agent }) : status}
                   </p>
-                  {quota && <p className="m-0 mt-0.5 break-words text-xs text-muted-foreground" data-spawn-quota>{quota}</p>}
+                  {quota && (
+                    <p className="m-0 mt-0.5 break-words text-xs text-muted-foreground" data-spawn-quota>
+                      {quota}
+                      {limitable && (
+                        <>
+                          {' '}
+                          <Button
+                            type="button" variant="link" className="h-auto p-0 text-xs" aria-haspopup="dialog"
+                            disabled={saving !== null}
+                            onClick={(event) => {
+                              trigger.current = event.currentTarget;
+                              setChangingLimit(true);
+                            }}
+                          >
+                            {t('pluginPermissions.spawnLimitChange')}
+                          </Button>
+                        </>
+                      )}
+                    </p>
+                  )}
                   {scope.kind === 'missions:spawn' && payerStatus(payer, myEmail) && (
                     <p className={`m-0 mt-0.5 break-words text-xs ${payer === null ? 'text-destructive' : 'text-muted-foreground'}`} data-spawn-payer>
                       {payerStatus(payer, myEmail)}
@@ -197,6 +221,18 @@ function Rights({ plugin, myEmail }: { plugin: PluginIdentity; myEmail: string }
           })}
           <PluginAccountLinksRight plugin={plugin} state={accountLinks} />
         </ul>
+      )}
+      {changingLimit && spawn?.max !== undefined && spawn.windowMs !== undefined && spawn.sharedMax !== undefined && (
+        <PluginSpawnLimitDialog
+          pluginId={pluginId} name={plugin.label ?? pluginId} sharedMax={spawn.sharedMax}
+          quota={{ max: spawn.max, ownMax: spawn.ownMax, windowMs: spawn.windowMs }}
+          onClose={() => {
+            setChangingLimit(false);
+            // The confirmation was opened from the form, which is gone: back to the row.
+            setTimeout(() => trigger.current?.focus(), 0);
+          }}
+          onSaved={() => setRevision((value) => value + 1)}
+        />
       )}
       <PluginPermissionDialog
         target={review}

@@ -2,7 +2,7 @@
 import { installPackageStyles, scopedToPackage } from "@timon/system";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-jobs]) .sr-only, :where([data-timon-in-jobs]).sr-only {\nposition: absolute;\nwidth: 1px;\nheight: 1px;\npadding: 0;\nmargin: -1px;\noverflow: hidden;\nclip: rect(0, 0, 0, 0);\nwhite-space: nowrap;\nborder-width: 0\n}\n:where([data-timon-in-jobs]) .visible, :where([data-timon-in-jobs]).visible {\nvisibility: visible\n}\n:where([data-timon-in-jobs]) .mx-2, :where([data-timon-in-jobs]).mx-2 {\nmargin-left: 0.5rem;\nmargin-right: 0.5rem\n}\n:where([data-timon-in-jobs]) .ml-2, :where([data-timon-in-jobs]).ml-2 {\nmargin-left: 0.5rem\n}\n:where([data-timon-in-jobs]) .mt-0\\.5, :where([data-timon-in-jobs]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-jobs]) .line-clamp-2, :where([data-timon-in-jobs]).line-clamp-2 {\noverflow: hidden;\ndisplay: -webkit-box;\n-webkit-box-orient: vertical;\n-webkit-line-clamp: 2\n}\n:where([data-timon-in-jobs]) .block, :where([data-timon-in-jobs]).block {\ndisplay: block\n}\n:where([data-timon-in-jobs]) .flex, :where([data-timon-in-jobs]).flex {\ndisplay: flex\n}\n:where([data-timon-in-jobs]) .grid, :where([data-timon-in-jobs]).grid {\ndisplay: grid\n}\n:where([data-timon-in-jobs]) .hidden, :where([data-timon-in-jobs]).hidden {\ndisplay: none\n}\n:where([data-timon-in-jobs]) .size-3\\.5, :where([data-timon-in-jobs]).size-3\\.5 {\nwidth: 0.875rem;\nheight: 0.875rem\n}\n:where([data-timon-in-jobs]) .size-4, :where([data-timon-in-jobs]).size-4 {\nwidth: 1rem;\nheight: 1rem\n}\n:where([data-timon-in-jobs]) .h-1\\.5, :where([data-timon-in-jobs]).h-1\\.5 {\nheight: 0.375rem\n}\n:where([data-timon-in-jobs]) .h-full, :where([data-timon-in-jobs]).h-full {\nheight: 100%\n}\n:where([data-timon-in-jobs]) .w-full, :where([data-timon-in-jobs]).w-full {\nwidth: 100%\n}\n:where([data-timon-in-jobs]) .min-w-0, :where([data-timon-in-jobs]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-jobs]) .max-w-\\[10rem\\], :where([data-timon-in-jobs]).max-w-\\[10rem\\] {\nmax-width: 10rem\n}\n:where([data-timon-in-jobs]) .max-w-\\[40\\%\\], :where([data-timon-in-jobs]).max-w-\\[40\\%\\] {\nmax-width: 40%\n}\n:where([data-timon-in-jobs]) .flex-1, :where([data-timon-in-jobs]).flex-1 {\nflex: 1 1 0%\n}\n:where([data-timon-in-jobs]) .shrink-0, :where([data-timon-in-jobs]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-jobs]) .grow, :where([data-timon-in-jobs]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-jobs]) .grow-\\[3\\], :where([data-timon-in-jobs]).grow-\\[3\\] {\nflex-grow: 3\n}\n:where([data-timon-in-jobs]) .basis-52, :where([data-timon-in-jobs]).basis-52 {\nflex-basis: 13rem\n}\n:where([data-timon-in-jobs]) .basis-60, :where([data-timon-in-jobs]).basis-60 {\nflex-basis: 15rem\n}\n:where([data-timon-in-jobs]) .flex-wrap, :where([data-timon-in-jobs]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-jobs]) .items-start, :where([data-timon-in-jobs]).items-start {\nalign-items: flex-start\n}\n:where([data-timon-in-jobs]) .items-center, :where([data-timon-in-jobs]).items-center {\nalign-items: center\n}\n:where([data-timon-in-jobs]) .items-baseline, :where([data-timon-in-jobs]).items-baseline {\nalign-items: baseline\n}\n:where([data-timon-in-jobs]) .justify-between, :where([data-timon-in-jobs]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-jobs]) .gap-1\\.5, :where([data-timon-in-jobs]).gap-1\\.5 {\ngap: 0.375rem\n}\n:where([data-timon-in-jobs]) .gap-2, :where([data-timon-in-jobs]).gap-2 {\ngap: 0.5rem\n}\n:where([data-timon-in-jobs]) .gap-3, :where([data-timon-in-jobs]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-jobs]) .gap-6, :where([data-timon-in-jobs]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-jobs]) .gap-x-6, :where([data-timon-in-jobs]).gap-x-6 {\ncolumn-gap: 1.5rem\n}\n:where([data-timon-in-jobs]) .gap-y-2, :where([data-timon-in-jobs]).gap-y-2 {\nrow-gap: 0.5rem\n}\n:where([data-timon-in-jobs]) .gap-y-4, :where([data-timon-in-jobs]).gap-y-4 {\nrow-gap: 1rem\n}\n:where([data-timon-in-jobs]) :is(.space-y-0\\.5 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-jobs]):is(.space-y-0\\.5 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(0.125rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(0.125rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-jobs]) :is(.space-y-1 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-jobs]):is(.space-y-1 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(0.25rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-jobs]) :is(.space-y-1\\.5 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-jobs]):is(.space-y-1\\.5 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(0.375rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-jobs]) :is(.space-y-2 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-jobs]):is(.space-y-2 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(0.5rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-jobs]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-jobs]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-jobs]) .overflow-hidden, :where([data-timon-in-jobs]).overflow-hidden {\noverflow: hidden\n}\n:where([data-timon-in-jobs]) .truncate, :where([data-timon-in-jobs]).truncate {\noverflow: hidden;\ntext-overflow: ellipsis;\nwhite-space: nowrap\n}\n:where([data-timon-in-jobs]) .whitespace-pre-wrap, :where([data-timon-in-jobs]).whitespace-pre-wrap {\nwhite-space: pre-wrap\n}\n:where([data-timon-in-jobs]) .rounded, :where([data-timon-in-jobs]).rounded {\nborder-radius: calc(var(--radius) * 0.4)\n}\n:where([data-timon-in-jobs]) .rounded-full, :where([data-timon-in-jobs]).rounded-full {\nborder-radius: 9999px\n}\n:where([data-timon-in-jobs]) .rounded-md, :where([data-timon-in-jobs]).rounded-md {\nborder-radius: calc(var(--radius) * 0.8)\n}\n:where([data-timon-in-jobs]) .border-0, :where([data-timon-in-jobs]).border-0 {\nborder-width: 0px\n}\n:where([data-timon-in-jobs]) .bg-foreground\\/\\[0\\.04\\], :where([data-timon-in-jobs]).bg-foreground\\/\\[0\\.04\\] {\nbackground-color: hsl(var(--foreground) / 0.04)\n}\n:where([data-timon-in-jobs]) .bg-foreground\\/\\[0\\.08\\], :where([data-timon-in-jobs]).bg-foreground\\/\\[0\\.08\\] {\nbackground-color: hsl(var(--foreground) / 0.08)\n}\n:where([data-timon-in-jobs]) .bg-primary, :where([data-timon-in-jobs]).bg-primary {\nbackground-color: hsl(var(--primary))\n}\n:where([data-timon-in-jobs]) .bg-primary\\/10, :where([data-timon-in-jobs]).bg-primary\\/10 {\nbackground-color: hsl(var(--primary) / 0.1)\n}\n:where([data-timon-in-jobs]) .p-3, :where([data-timon-in-jobs]).p-3 {\npadding: 0.75rem\n}\n:where([data-timon-in-jobs]) .px-1, :where([data-timon-in-jobs]).px-1 {\npadding-left: 0.25rem;\npadding-right: 0.25rem\n}\n:where([data-timon-in-jobs]) .px-2, :where([data-timon-in-jobs]).px-2 {\npadding-left: 0.5rem;\npadding-right: 0.5rem\n}\n:where([data-timon-in-jobs]) .px-3, :where([data-timon-in-jobs]).px-3 {\npadding-left: 0.75rem;\npadding-right: 0.75rem\n}\n:where([data-timon-in-jobs]) .py-1, :where([data-timon-in-jobs]).py-1 {\npadding-top: 0.25rem;\npadding-bottom: 0.25rem\n}\n:where([data-timon-in-jobs]) .py-2, :where([data-timon-in-jobs]).py-2 {\npadding-top: 0.5rem;\npadding-bottom: 0.5rem\n}\n:where([data-timon-in-jobs]) .py-2\\.5, :where([data-timon-in-jobs]).py-2\\.5 {\npadding-top: 0.625rem;\npadding-bottom: 0.625rem\n}\n:where([data-timon-in-jobs]) .pb-3, :where([data-timon-in-jobs]).pb-3 {\npadding-bottom: 0.75rem\n}\n:where([data-timon-in-jobs]) .pb-4, :where([data-timon-in-jobs]).pb-4 {\npadding-bottom: 1rem\n}\n:where([data-timon-in-jobs]) .pt-1, :where([data-timon-in-jobs]).pt-1 {\npadding-top: 0.25rem\n}\n:where([data-timon-in-jobs]) .pt-2, :where([data-timon-in-jobs]).pt-2 {\npadding-top: 0.5rem\n}\n:where([data-timon-in-jobs]) .text-left, :where([data-timon-in-jobs]).text-left {\ntext-align: left\n}\n:where([data-timon-in-jobs]) .text-\\[11px\\], :where([data-timon-in-jobs]).text-\\[11px\\] {\nfont-size: 11px\n}\n:where([data-timon-in-jobs]) .text-\\[13px\\], :where([data-timon-in-jobs]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-jobs]) .text-xs, :where([data-timon-in-jobs]).text-xs {\nfont-size: 0.75rem;\nline-height: 1rem\n}\n:where([data-timon-in-jobs]) .font-medium, :where([data-timon-in-jobs]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-jobs]) .tabular-nums, :where([data-timon-in-jobs]).tabular-nums {\n--tw-numeric-spacing: tabular-nums;\nfont-variant-numeric: var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)\n}\n:where([data-timon-in-jobs]) .text-destructive, :where([data-timon-in-jobs]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-jobs]) .text-foreground, :where([data-timon-in-jobs]).text-foreground {\ncolor: hsl(var(--foreground))\n}\n:where([data-timon-in-jobs]) .text-muted-foreground, :where([data-timon-in-jobs]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-jobs]) .text-primary, :where([data-timon-in-jobs]).text-primary {\ncolor: hsl(var(--primary))\n}\n:where([data-timon-in-jobs]) .outline-none, :where([data-timon-in-jobs]).outline-none {\noutline: 2px solid transparent;\noutline-offset: 2px\n}\n:where([data-timon-in-jobs]) .filter, :where([data-timon-in-jobs]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-jobs]) .transition-\\[width\\], :where([data-timon-in-jobs]).transition-\\[width\\] {\ntransition-property: width;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n:where([data-timon-in-jobs]) .transition-colors, :where([data-timon-in-jobs]).transition-colors {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-jobs]) .running, :where([data-timon-in-jobs]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-jobs]) .\\[grid-template-columns\\:repeat\\(auto-fit\\2c minmax\\(min\\(100\\%\\2c 16rem\\)\\2c 1fr\\)\\)\\], :where([data-timon-in-jobs]).\\[grid-template-columns\\:repeat\\(auto-fit\\2c minmax\\(min\\(100\\%\\2c 16rem\\)\\2c 1fr\\)\\)\\] {\ngrid-template-columns: repeat(auto-fit,minmax(min(100%, 16rem),1fr))\n}\n:where([data-timon-in-jobs]) .\\[grid-template-columns\\:repeat\\(auto-fit\\2c minmax\\(min\\(100\\%\\2c 17rem\\)\\2c 1fr\\)\\)\\], :where([data-timon-in-jobs]).\\[grid-template-columns\\:repeat\\(auto-fit\\2c minmax\\(min\\(100\\%\\2c 17rem\\)\\2c 1fr\\)\\)\\] {\ngrid-template-columns: repeat(auto-fit,minmax(min(100%, 17rem),1fr))\n}\n:where([data-timon-in-jobs]) .\\[overflow-wrap\\:anywhere\\], :where([data-timon-in-jobs]).\\[overflow-wrap\\:anywhere\\] {\noverflow-wrap: anywhere\n}\n:where([data-timon-in-jobs]) .empty\\:hidden:empty, :where([data-timon-in-jobs]).empty\\:hidden:empty {\ndisplay: none\n}\n:where([data-timon-in-jobs]) .hover\\:bg-foreground\\/\\[0\\.06\\]:hover, :where([data-timon-in-jobs]).hover\\:bg-foreground\\/\\[0\\.06\\]:hover {\nbackground-color: hsl(var(--foreground) / 0.06)\n}\n:where([data-timon-in-jobs]) .hover\\:bg-primary\\/15:hover, :where([data-timon-in-jobs]).hover\\:bg-primary\\/15:hover {\nbackground-color: hsl(var(--primary) / 0.15)\n}\n:where([data-timon-in-jobs]) .focus-visible\\:ring-2:focus-visible, :where([data-timon-in-jobs]).focus-visible\\:ring-2:focus-visible {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-jobs]) .focus-visible\\:ring-ring:focus-visible, :where([data-timon-in-jobs]).focus-visible\\:ring-ring:focus-visible {\n--tw-ring-color: hsl(var(--ring))\n}\n@media (pointer:coarse) {\n:is([data-timon-in-jobs]) .\\[\\@media_\\(pointer\\:coarse\\)\\]\\:min-h-11, :is([data-timon-in-jobs]).\\[\\@media_\\(pointer\\:coarse\\)\\]\\:min-h-11 {\nmin-height: 2.75rem\n}\n:is([data-timon-in-jobs]) .\\[\\@media_\\(pointer\\:coarse\\)\\]\\:py-2\\.5, :is([data-timon-in-jobs]).\\[\\@media_\\(pointer\\:coarse\\)\\]\\:py-2\\.5 {\npadding-top: 0.625rem;\npadding-bottom: 0.625rem\n}\n}";
+var styles_default = ":where([data-timon-in-jobs]) .visible, :where([data-timon-in-jobs]).visible {\nvisibility: visible\n}\n:where([data-timon-in-jobs]) .absolute, :where([data-timon-in-jobs]).absolute {\nposition: absolute\n}\n:where([data-timon-in-jobs]) .relative, :where([data-timon-in-jobs]).relative {\nposition: relative\n}\n:where([data-timon-in-jobs]) .inset-0, :where([data-timon-in-jobs]).inset-0 {\ninset: 0px\n}\n:where([data-timon-in-jobs]) .ml-2, :where([data-timon-in-jobs]).ml-2 {\nmargin-left: 0.5rem\n}\n:where([data-timon-in-jobs]) .ml-auto, :where([data-timon-in-jobs]).ml-auto {\nmargin-left: auto\n}\n:where([data-timon-in-jobs]) .mt-0\\.5, :where([data-timon-in-jobs]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-jobs]) .mt-px, :where([data-timon-in-jobs]).mt-px {\nmargin-top: 1px\n}\n:where([data-timon-in-jobs]) .line-clamp-2, :where([data-timon-in-jobs]).line-clamp-2 {\noverflow: hidden;\ndisplay: -webkit-box;\n-webkit-box-orient: vertical;\n-webkit-line-clamp: 2\n}\n:where([data-timon-in-jobs]) .block, :where([data-timon-in-jobs]).block {\ndisplay: block\n}\n:where([data-timon-in-jobs]) .flex, :where([data-timon-in-jobs]).flex {\ndisplay: flex\n}\n:where([data-timon-in-jobs]) .grid, :where([data-timon-in-jobs]).grid {\ndisplay: grid\n}\n:where([data-timon-in-jobs]) .hidden, :where([data-timon-in-jobs]).hidden {\ndisplay: none\n}\n:where([data-timon-in-jobs]) .size-1\\.5, :where([data-timon-in-jobs]).size-1\\.5 {\nwidth: 0.375rem;\nheight: 0.375rem\n}\n:where([data-timon-in-jobs]) .size-10, :where([data-timon-in-jobs]).size-10 {\nwidth: 2.5rem;\nheight: 2.5rem\n}\n:where([data-timon-in-jobs]) .size-3\\.5, :where([data-timon-in-jobs]).size-3\\.5 {\nwidth: 0.875rem;\nheight: 0.875rem\n}\n:where([data-timon-in-jobs]) .size-4, :where([data-timon-in-jobs]).size-4 {\nwidth: 1rem;\nheight: 1rem\n}\n:where([data-timon-in-jobs]) .size-full, :where([data-timon-in-jobs]).size-full {\nwidth: 100%;\nheight: 100%\n}\n:where([data-timon-in-jobs]) .h-4, :where([data-timon-in-jobs]).h-4 {\nheight: 1rem\n}\n:where([data-timon-in-jobs]) .h-7, :where([data-timon-in-jobs]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-jobs]) .min-h-7, :where([data-timon-in-jobs]).min-h-7 {\nmin-height: 1.75rem\n}\n:where([data-timon-in-jobs]) .w-\\[18px\\], :where([data-timon-in-jobs]).w-\\[18px\\] {\nwidth: 18px\n}\n:where([data-timon-in-jobs]) .w-auto, :where([data-timon-in-jobs]).w-auto {\nwidth: auto\n}\n:where([data-timon-in-jobs]) .w-full, :where([data-timon-in-jobs]).w-full {\nwidth: 100%\n}\n:where([data-timon-in-jobs]) .min-w-0, :where([data-timon-in-jobs]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-jobs]) .max-w-\\[11rem\\], :where([data-timon-in-jobs]).max-w-\\[11rem\\] {\nmax-width: 11rem\n}\n:where([data-timon-in-jobs]) .max-w-\\[40\\%\\], :where([data-timon-in-jobs]).max-w-\\[40\\%\\] {\nmax-width: 40%\n}\n:where([data-timon-in-jobs]) .flex-1, :where([data-timon-in-jobs]).flex-1 {\nflex: 1 1 0%\n}\n:where([data-timon-in-jobs]) .shrink-0, :where([data-timon-in-jobs]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-jobs]) .basis-full, :where([data-timon-in-jobs]).basis-full {\nflex-basis: 100%\n}\n:where([data-timon-in-jobs]) .-rotate-90, :where([data-timon-in-jobs]).-rotate-90 {\n--tw-rotate: -90deg;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-jobs]) .rotate-180, :where([data-timon-in-jobs]).rotate-180 {\n--tw-rotate: 180deg;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-jobs]) .flex-col, :where([data-timon-in-jobs]).flex-col {\nflex-direction: column\n}\n:where([data-timon-in-jobs]) .flex-wrap, :where([data-timon-in-jobs]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-jobs]) .place-items-center, :where([data-timon-in-jobs]).place-items-center {\nplace-items: center\n}\n:where([data-timon-in-jobs]) .\\!items-start, :where([data-timon-in-jobs]).\\!items-start {\nalign-items: flex-start !important\n}\n:where([data-timon-in-jobs]) .items-start, :where([data-timon-in-jobs]).items-start {\nalign-items: flex-start\n}\n:where([data-timon-in-jobs]) .items-center, :where([data-timon-in-jobs]).items-center {\nalign-items: center\n}\n:where([data-timon-in-jobs]) .items-baseline, :where([data-timon-in-jobs]).items-baseline {\nalign-items: baseline\n}\n:where([data-timon-in-jobs]) .justify-center, :where([data-timon-in-jobs]).justify-center {\njustify-content: center\n}\n:where([data-timon-in-jobs]) .justify-between, :where([data-timon-in-jobs]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-jobs]) .\\!gap-2, :where([data-timon-in-jobs]).\\!gap-2 {\ngap: 0.5rem !important\n}\n:where([data-timon-in-jobs]) .gap-1, :where([data-timon-in-jobs]).gap-1 {\ngap: 0.25rem\n}\n:where([data-timon-in-jobs]) .gap-1\\.5, :where([data-timon-in-jobs]).gap-1\\.5 {\ngap: 0.375rem\n}\n:where([data-timon-in-jobs]) .gap-2, :where([data-timon-in-jobs]).gap-2 {\ngap: 0.5rem\n}\n:where([data-timon-in-jobs]) .gap-2\\.5, :where([data-timon-in-jobs]).gap-2\\.5 {\ngap: 0.625rem\n}\n:where([data-timon-in-jobs]) .gap-3, :where([data-timon-in-jobs]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-jobs]) .gap-x-2, :where([data-timon-in-jobs]).gap-x-2 {\ncolumn-gap: 0.5rem\n}\n:where([data-timon-in-jobs]) .gap-y-1, :where([data-timon-in-jobs]).gap-y-1 {\nrow-gap: 0.25rem\n}\n:where([data-timon-in-jobs]) :is(.space-y-0\\.5 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-jobs]):is(.space-y-0\\.5 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(0.125rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(0.125rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-jobs]) :is(.space-y-1 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-jobs]):is(.space-y-1 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(0.25rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-jobs]) :is(.space-y-2 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-jobs]):is(.space-y-2 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(0.5rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-jobs]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-jobs]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-jobs]) .truncate, :where([data-timon-in-jobs]).truncate {\noverflow: hidden;\ntext-overflow: ellipsis;\nwhite-space: nowrap\n}\n:where([data-timon-in-jobs]) .whitespace-nowrap, :where([data-timon-in-jobs]).whitespace-nowrap {\nwhite-space: nowrap\n}\n:where([data-timon-in-jobs]) .whitespace-pre-wrap, :where([data-timon-in-jobs]).whitespace-pre-wrap {\nwhite-space: pre-wrap\n}\n:where([data-timon-in-jobs]) .rounded, :where([data-timon-in-jobs]).rounded {\nborder-radius: calc(var(--radius) * 0.4)\n}\n:where([data-timon-in-jobs]) .rounded-full, :where([data-timon-in-jobs]).rounded-full {\nborder-radius: 9999px\n}\n:where([data-timon-in-jobs]) .rounded-md, :where([data-timon-in-jobs]).rounded-md {\nborder-radius: calc(var(--radius) * 0.8)\n}\n:where([data-timon-in-jobs]) .border-0, :where([data-timon-in-jobs]).border-0 {\nborder-width: 0px\n}\n:where([data-timon-in-jobs]) .bg-foreground\\/\\[0\\.08\\], :where([data-timon-in-jobs]).bg-foreground\\/\\[0\\.08\\] {\nbackground-color: hsl(var(--foreground) / 0.08)\n}\n:where([data-timon-in-jobs]) .bg-muted-foreground\\/40, :where([data-timon-in-jobs]).bg-muted-foreground\\/40 {\nbackground-color: hsl(var(--muted-foreground) / 0.4)\n}\n:where([data-timon-in-jobs]) .bg-primary\\/10, :where([data-timon-in-jobs]).bg-primary\\/10 {\nbackground-color: hsl(var(--primary) / 0.1)\n}\n:where([data-timon-in-jobs]) .fill-success, :where([data-timon-in-jobs]).fill-success {\nfill: hsl(var(--success))\n}\n:where([data-timon-in-jobs]) .stroke-foreground\\/\\[0\\.12\\], :where([data-timon-in-jobs]).stroke-foreground\\/\\[0\\.12\\] {\nstroke: hsl(var(--foreground) / 0.12)\n}\n:where([data-timon-in-jobs]) .stroke-primary, :where([data-timon-in-jobs]).stroke-primary {\nstroke: hsl(var(--primary))\n}\n:where([data-timon-in-jobs]) .px-2, :where([data-timon-in-jobs]).px-2 {\npadding-left: 0.5rem;\npadding-right: 0.5rem\n}\n:where([data-timon-in-jobs]) .px-3, :where([data-timon-in-jobs]).px-3 {\npadding-left: 0.75rem;\npadding-right: 0.75rem\n}\n:where([data-timon-in-jobs]) .py-1, :where([data-timon-in-jobs]).py-1 {\npadding-top: 0.25rem;\npadding-bottom: 0.25rem\n}\n:where([data-timon-in-jobs]) .pb-2, :where([data-timon-in-jobs]).pb-2 {\npadding-bottom: 0.5rem\n}\n:where([data-timon-in-jobs]) .pb-4, :where([data-timon-in-jobs]).pb-4 {\npadding-bottom: 1rem\n}\n:where([data-timon-in-jobs]) .pt-1, :where([data-timon-in-jobs]).pt-1 {\npadding-top: 0.25rem\n}\n:where([data-timon-in-jobs]) .text-left, :where([data-timon-in-jobs]).text-left {\ntext-align: left\n}\n:where([data-timon-in-jobs]) .text-\\[10px\\], :where([data-timon-in-jobs]).text-\\[10px\\] {\nfont-size: 10px\n}\n:where([data-timon-in-jobs]) .text-\\[11px\\], :where([data-timon-in-jobs]).text-\\[11px\\] {\nfont-size: 11px\n}\n:where([data-timon-in-jobs]) .text-\\[13px\\], :where([data-timon-in-jobs]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-jobs]) .text-xs, :where([data-timon-in-jobs]).text-xs {\nfont-size: 0.75rem;\nline-height: 1rem\n}\n:where([data-timon-in-jobs]) .font-medium, :where([data-timon-in-jobs]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-jobs]) .font-semibold, :where([data-timon-in-jobs]).font-semibold {\nfont-weight: 600\n}\n:where([data-timon-in-jobs]) .tabular-nums, :where([data-timon-in-jobs]).tabular-nums {\n--tw-numeric-spacing: tabular-nums;\nfont-variant-numeric: var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)\n}\n:where([data-timon-in-jobs]) .leading-5, :where([data-timon-in-jobs]).leading-5 {\nline-height: 1.25rem\n}\n:where([data-timon-in-jobs]) .tracking-\\[-0\\.03em\\], :where([data-timon-in-jobs]).tracking-\\[-0\\.03em\\] {\nletter-spacing: -0.03em\n}\n:where([data-timon-in-jobs]) .text-card, :where([data-timon-in-jobs]).text-card {\ncolor: hsl(var(--card))\n}\n:where([data-timon-in-jobs]) .text-destructive, :where([data-timon-in-jobs]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-jobs]) .text-foreground, :where([data-timon-in-jobs]).text-foreground {\ncolor: hsl(var(--foreground))\n}\n:where([data-timon-in-jobs]) .text-muted-foreground, :where([data-timon-in-jobs]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-jobs]) .text-primary, :where([data-timon-in-jobs]).text-primary {\ncolor: hsl(var(--primary))\n}\n:where([data-timon-in-jobs]) .outline-none, :where([data-timon-in-jobs]).outline-none {\noutline: 2px solid transparent;\noutline-offset: 2px\n}\n:where([data-timon-in-jobs]) .ring, :where([data-timon-in-jobs]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-jobs]) .filter, :where([data-timon-in-jobs]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-jobs]) .transition-colors, :where([data-timon-in-jobs]).transition-colors {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-jobs]) .running, :where([data-timon-in-jobs]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-jobs]) .\\[--kit-fill\\:hsl\\(var\\(--foreground\\)\\/0\\.08\\)\\], :where([data-timon-in-jobs]).\\[--kit-fill\\:hsl\\(var\\(--foreground\\)\\/0\\.08\\)\\] {\n--kit-fill: hsl(var(--foreground)/0.08)\n}\n:where([data-timon-in-jobs]) .\\[container-type\\:inline-size\\], :where([data-timon-in-jobs]).\\[container-type\\:inline-size\\] {\ncontainer-type: inline-size\n}\n:where([data-timon-in-jobs]) .\\[overflow-wrap\\:anywhere\\], :where([data-timon-in-jobs]).\\[overflow-wrap\\:anywhere\\] {\noverflow-wrap: anywhere\n}\n:where([data-timon-in-jobs]) .hover\\:bg-foreground\\/\\[0\\.06\\]:hover, :where([data-timon-in-jobs]).hover\\:bg-foreground\\/\\[0\\.06\\]:hover {\nbackground-color: hsl(var(--foreground) / 0.06)\n}\n:where([data-timon-in-jobs]) .hover\\:bg-foreground\\/\\[0\\.08\\]:hover, :where([data-timon-in-jobs]).hover\\:bg-foreground\\/\\[0\\.08\\]:hover {\nbackground-color: hsl(var(--foreground) / 0.08)\n}\n:where([data-timon-in-jobs]) .hover\\:bg-primary\\/15:hover, :where([data-timon-in-jobs]).hover\\:bg-primary\\/15:hover {\nbackground-color: hsl(var(--primary) / 0.15)\n}\n:where([data-timon-in-jobs]) .hover\\:text-foreground:hover, :where([data-timon-in-jobs]).hover\\:text-foreground:hover {\ncolor: hsl(var(--foreground))\n}\n:where([data-timon-in-jobs]) .focus-visible\\:ring-2:focus-visible, :where([data-timon-in-jobs]).focus-visible\\:ring-2:focus-visible {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-jobs]) .focus-visible\\:ring-ring:focus-visible, :where([data-timon-in-jobs]).focus-visible\\:ring-ring:focus-visible {\n--tw-ring-color: hsl(var(--ring))\n}\n@media (prefers-reduced-motion: no-preference) {\n:is([data-timon-in-jobs]) .motion-safe\\:transition-transform, :is([data-timon-in-jobs]).motion-safe\\:transition-transform {\ntransition-property: transform;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n}\n@container (min-width:500px) {\n:where([data-timon-in-jobs]) .\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!max-w-\\[40\\%\\], :where([data-timon-in-jobs]).\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!max-w-\\[40\\%\\] {\nmax-width: 40% !important\n}\n:where([data-timon-in-jobs]) .\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!max-w-\\[45\\%\\], :where([data-timon-in-jobs]).\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!max-w-\\[45\\%\\] {\nmax-width: 45% !important\n}\n:where([data-timon-in-jobs]) .\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!flex-none, :where([data-timon-in-jobs]).\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!flex-none {\nflex: none !important\n}\n:where([data-timon-in-jobs]) .\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!basis-auto, :where([data-timon-in-jobs]).\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!basis-auto {\nflex-basis: auto !important\n}\n:where([data-timon-in-jobs]) .\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!flex-row, :where([data-timon-in-jobs]).\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!flex-row {\nflex-direction: row !important\n}\n:where([data-timon-in-jobs]) .\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!flex-nowrap, :where([data-timon-in-jobs]).\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!flex-nowrap {\nflex-wrap: nowrap !important\n}\n:where([data-timon-in-jobs]) .\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!items-baseline, :where([data-timon-in-jobs]).\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!items-baseline {\nalign-items: baseline !important\n}\n:where([data-timon-in-jobs]) .\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!gap-3, :where([data-timon-in-jobs]).\\[\\@container_\\(min-width\\:500px\\)\\]\\:\\!gap-3 {\ngap: 0.75rem !important\n}\n}\n@media (pointer:coarse) {\n:is([data-timon-in-jobs]) .\\[\\@media_\\(pointer\\:coarse\\)\\]\\:h-11, :is([data-timon-in-jobs]).\\[\\@media_\\(pointer\\:coarse\\)\\]\\:h-11 {\nheight: 2.75rem\n}\n:is([data-timon-in-jobs]) .\\[\\@media_\\(pointer\\:coarse\\)\\]\\:min-h-11, :is([data-timon-in-jobs]).\\[\\@media_\\(pointer\\:coarse\\)\\]\\:min-h-11 {\nmin-height: 2.75rem\n}\n:is([data-timon-in-jobs]) .\\[\\@media_\\(pointer\\:coarse\\)\\]\\:py-2\\.5, :is([data-timon-in-jobs]).\\[\\@media_\\(pointer\\:coarse\\)\\]\\:py-2\\.5 {\npadding-top: 0.625rem;\npadding-bottom: 0.625rem\n}\n}";
 
 // src/strings.ts
 import { createTranslator } from "@timon/ui";
@@ -17,11 +17,12 @@ var de_default = {
     turn: "Sie sind dran",
     active: "In Arbeit",
     queued: "Als Nächstes",
-    unlinked: "Außerhalb der Vorhaben",
+    blocked: "Blockiert außerhalb der Vorhaben",
+    working: "In Arbeit außerhalb der Vorhaben",
     finished: "Diese Woche abgeschlossen"
   },
   empty: {
-    turn: "Keine Entscheidung zu treffen.",
+    turn: "Keine Entscheidung zu treffen",
     active: "Kein aktives Vorhaben. Ein Agent kann auf Anfrage eines eröffnen."
   },
   filter: {
@@ -45,6 +46,9 @@ var de_default = {
     milestones: "{validated}/{total, plural, one {# Meilenstein} other {# Meilensteine}}",
     none: "Keine Meilensteine"
   },
+  missions: {
+    waiting: "Wartet"
+  },
   milestone: {
     validated: "bestätigt",
     ready: "Arbeit erledigt, zu bestätigen"
@@ -57,7 +61,7 @@ var de_default = {
   },
   link: {
     task: "Aufgabe",
-    mission: "Unterhaltung",
+    mission: "Mission",
     series: "Serie",
     todo: "TO DO",
     pull_request: "Pull Request"
@@ -72,6 +76,10 @@ var de_default = {
     milestones: "Meilensteine",
     work: "Verknüpfte Arbeit",
     conversation: "Unterhaltung öffnen"
+  },
+  finished: {
+    more: "{count} weitere anzeigen",
+    less: "Weniger anzeigen"
   },
   loading: "Wird geladen…",
   retry: "Erneut versuchen",
@@ -88,11 +96,12 @@ var en_default = {
     turn: "Your turn",
     active: "In progress",
     queued: "Up next",
-    unlinked: "Outside workstreams",
+    blocked: "Blocked outside workstreams",
+    working: "In progress outside workstreams",
     finished: "Finished this week"
   },
   empty: {
-    turn: "No decision to make.",
+    turn: "No decision to make",
     active: "No active workstream. An agent can open one when asked."
   },
   filter: {
@@ -116,6 +125,9 @@ var en_default = {
     milestones: "{validated}/{total, plural, one {# milestone} other {# milestones}}",
     none: "No milestones"
   },
+  missions: {
+    waiting: "Waiting"
+  },
   milestone: {
     validated: "validated",
     ready: "work done, to validate"
@@ -128,7 +140,7 @@ var en_default = {
   },
   link: {
     task: "Task",
-    mission: "Conversation",
+    mission: "Mission",
     series: "Series",
     todo: "TO DO",
     pull_request: "Pull request"
@@ -143,6 +155,10 @@ var en_default = {
     milestones: "Milestones",
     work: "Linked work",
     conversation: "Open the conversation"
+  },
+  finished: {
+    more: "Show {count} more",
+    less: "Show less"
   },
   loading: "Loading…",
   retry: "Try again",
@@ -159,11 +175,12 @@ var es_default = {
     turn: "Te toca",
     active: "En curso",
     queued: "A continuación",
-    unlinked: "Fuera de las líneas de trabajo",
+    blocked: "Bloqueados fuera de las líneas de trabajo",
+    working: "En curso fuera de las líneas de trabajo",
     finished: "Terminados esta semana"
   },
   empty: {
-    turn: "Ninguna decisión que tomar.",
+    turn: "Ninguna decisión que tomar",
     active: "Ninguna línea de trabajo activa. Un agente puede abrir una si se lo pides."
   },
   filter: {
@@ -187,6 +204,9 @@ var es_default = {
     milestones: "{validated}/{total, plural, one {# hito} other {# hitos}}",
     none: "Sin hitos"
   },
+  missions: {
+    waiting: "En espera"
+  },
   milestone: {
     validated: "validado",
     ready: "trabajo hecho, por validar"
@@ -199,7 +219,7 @@ var es_default = {
   },
   link: {
     task: "Tarea",
-    mission: "Conversación",
+    mission: "Misión",
     series: "Serie",
     todo: "TO DO",
     pull_request: "Solicitud de cambios"
@@ -214,6 +234,10 @@ var es_default = {
     milestones: "Hitos",
     work: "Trabajo vinculado",
     conversation: "Abrir la conversación"
+  },
+  finished: {
+    more: "Mostrar {count} más",
+    less: "Mostrar menos"
   },
   loading: "Cargando…",
   retry: "Reintentar",
@@ -230,11 +254,12 @@ var fr_default = {
     turn: "À toi",
     active: "En cours",
     queued: "À suivre",
-    unlinked: "Hors chantier",
-    finished: "Fini cette semaine"
+    blocked: "Bloqués hors chantier",
+    working: "En cours hors chantier",
+    finished: "Terminés cette semaine"
   },
   empty: {
-    turn: "Aucune décision à prendre.",
+    turn: "Aucune décision à prendre",
     active: "Aucun chantier actif. Un agent peut en ouvrir un sur demande."
   },
   filter: {
@@ -258,6 +283,9 @@ var fr_default = {
     milestones: "{validated}/{total, plural, one {# jalon} other {# jalons}}",
     none: "Aucun jalon"
   },
+  missions: {
+    waiting: "En attente"
+  },
   milestone: {
     validated: "validé",
     ready: "travail fini, à valider"
@@ -270,7 +298,7 @@ var fr_default = {
   },
   link: {
     task: "Tâche",
-    mission: "Conversation",
+    mission: "Mission",
     series: "Série",
     todo: "TO DO",
     pull_request: "Pull request"
@@ -285,6 +313,10 @@ var fr_default = {
     milestones: "Jalons",
     work: "Travaux liés",
     conversation: "Ouvrir la conversation"
+  },
+  finished: {
+    more: "{count, plural, one {Afficher # autre} other {Afficher les # autres}}",
+    less: "Réduire la liste"
   },
   loading: "Chargement…",
   retry: "Réessayer",
@@ -301,11 +333,12 @@ var it_default = {
     turn: "Tocca a te",
     active: "In corso",
     queued: "Prossimi",
-    unlinked: "Fuori dai filoni di lavoro",
+    blocked: "Bloccati fuori dai filoni di lavoro",
+    working: "In corso fuori dai filoni di lavoro",
     finished: "Conclusi questa settimana"
   },
   empty: {
-    turn: "Nessuna decisione da prendere.",
+    turn: "Nessuna decisione da prendere",
     active: "Nessun filone di lavoro attivo. Un agente può aprirne uno se glielo chiedi."
   },
   filter: {
@@ -329,6 +362,9 @@ var it_default = {
     milestones: "{validated}/{total, plural, one {# traguardo} other {# traguardi}}",
     none: "Nessun traguardo"
   },
+  missions: {
+    waiting: "In attesa"
+  },
   milestone: {
     validated: "convalidato",
     ready: "lavoro fatto, da convalidare"
@@ -341,7 +377,7 @@ var it_default = {
   },
   link: {
     task: "Attività",
-    mission: "Conversazione",
+    mission: "Missione",
     series: "Serie",
     todo: "TO DO",
     pull_request: "Richiesta di modifica"
@@ -356,6 +392,10 @@ var it_default = {
     milestones: "Traguardi",
     work: "Lavoro collegato",
     conversation: "Apri la conversazione"
+  },
+  finished: {
+    more: "{count, plural, one {Mostra un altro} other {Mostra altri #}}",
+    less: "Mostra meno"
   },
   loading: "Caricamento…",
   retry: "Riprova",
@@ -372,11 +412,12 @@ var ja_default = {
     turn: "あなたの番",
     active: "進行中",
     queued: "次に",
-    unlinked: "ワークストリーム外",
+    blocked: "ワークストリーム外でブロック中",
+    working: "ワークストリーム外で進行中",
     finished: "今週完了"
   },
   empty: {
-    turn: "決めることはありません。",
+    turn: "決めることはありません",
     active: "進行中のワークストリームはありません。頼めばエージェントが開きます。"
   },
   filter: {
@@ -400,6 +441,9 @@ var ja_default = {
     milestones: "{validated}/{total, plural, other {# 件のマイルストーン}}",
     none: "マイルストーンなし"
   },
+  missions: {
+    waiting: "待機中"
+  },
   milestone: {
     validated: "承認済み",
     ready: "作業完了、承認待ち"
@@ -412,7 +456,7 @@ var ja_default = {
   },
   link: {
     task: "タスク",
-    mission: "会話",
+    mission: "ミッション",
     series: "シリーズ",
     todo: "TO DO",
     pull_request: "プルリクエスト"
@@ -427,6 +471,10 @@ var ja_default = {
     milestones: "マイルストーン",
     work: "関連する作業",
     conversation: "会話を開く"
+  },
+  finished: {
+    more: "他 {count} 件を表示",
+    less: "折りたたむ"
   },
   loading: "読み込み中…",
   retry: "再試行",
@@ -443,11 +491,12 @@ var ko_default = {
     turn: "내 차례",
     active: "진행 중",
     queued: "다음",
-    unlinked: "워크스트림 밖",
+    blocked: "워크스트림 밖에서 차단됨",
+    working: "워크스트림 밖에서 진행 중",
     finished: "이번 주 완료"
   },
   empty: {
-    turn: "내릴 결정이 없습니다.",
+    turn: "내릴 결정이 없습니다",
     active: "진행 중인 워크스트림이 없습니다. 요청하면 에이전트가 하나를 엽니다."
   },
   filter: {
@@ -471,6 +520,9 @@ var ko_default = {
     milestones: "{validated}/{total, plural, other {마일스톤 #개}}",
     none: "마일스톤 없음"
   },
+  missions: {
+    waiting: "대기 중"
+  },
   milestone: {
     validated: "승인됨",
     ready: "작업 완료, 승인 필요"
@@ -483,7 +535,7 @@ var ko_default = {
   },
   link: {
     task: "작업",
-    mission: "대화",
+    mission: "미션",
     series: "시리즈",
     todo: "TO DO",
     pull_request: "풀 리퀘스트"
@@ -498,6 +550,10 @@ var ko_default = {
     milestones: "마일스톤",
     work: "연결된 작업",
     conversation: "대화 열기"
+  },
+  finished: {
+    more: "{count}개 더 보기",
+    less: "접기"
   },
   loading: "불러오는 중…",
   retry: "다시 시도",
@@ -514,11 +570,12 @@ var nl_default = {
     turn: "Jouw beurt",
     active: "Bezig",
     queued: "Hierna",
-    unlinked: "Buiten de werkstromen",
+    blocked: "Geblokkeerd buiten de werkstromen",
+    working: "Bezig buiten de werkstromen",
     finished: "Deze week afgerond"
   },
   empty: {
-    turn: "Geen beslissing te nemen.",
+    turn: "Geen beslissing te nemen",
     active: "Geen actieve werkstroom. Een agent kan er een openen als je het vraagt."
   },
   filter: {
@@ -542,6 +599,9 @@ var nl_default = {
     milestones: "{validated}/{total, plural, one {# mijlpaal} other {# mijlpalen}}",
     none: "Geen mijlpalen"
   },
+  missions: {
+    waiting: "Wacht"
+  },
   milestone: {
     validated: "bevestigd",
     ready: "werk gedaan, te bevestigen"
@@ -554,7 +614,7 @@ var nl_default = {
   },
   link: {
     task: "Taak",
-    mission: "Gesprek",
+    mission: "Missie",
     series: "Reeks",
     todo: "TO DO",
     pull_request: "Pull-request"
@@ -569,6 +629,10 @@ var nl_default = {
     milestones: "Mijlpalen",
     work: "Gekoppeld werk",
     conversation: "Gesprek openen"
+  },
+  finished: {
+    more: "Nog {count} tonen",
+    less: "Minder tonen"
   },
   loading: "Laden…",
   retry: "Opnieuw proberen",
@@ -585,11 +649,12 @@ var pl_default = {
     turn: "Twoja kolej",
     active: "W toku",
     queued: "Następne",
-    unlinked: "Poza strumieniami pracy",
+    blocked: "Zablokowane poza strumieniami pracy",
+    working: "W toku poza strumieniami pracy",
     finished: "Zakończone w tym tygodniu"
   },
   empty: {
-    turn: "Brak decyzji do podjęcia.",
+    turn: "Brak decyzji do podjęcia",
     active: "Brak aktywnego strumienia pracy. Agent może go otworzyć na prośbę."
   },
   filter: {
@@ -613,6 +678,9 @@ var pl_default = {
     milestones: "{validated}/{total, plural, one {# kamień milowy} few {# kamienie milowe} many {# kamieni milowych} other {# kamienia milowego}}",
     none: "Brak kamieni milowych"
   },
+  missions: {
+    waiting: "Oczekuje"
+  },
   milestone: {
     validated: "zatwierdzony",
     ready: "praca wykonana, do zatwierdzenia"
@@ -625,7 +693,7 @@ var pl_default = {
   },
   link: {
     task: "Zadanie",
-    mission: "Rozmowa",
+    mission: "Misja",
     series: "Seria",
     todo: "TO DO",
     pull_request: "Prośba o scalenie"
@@ -640,6 +708,10 @@ var pl_default = {
     milestones: "Kamienie milowe",
     work: "Powiązana praca",
     conversation: "Otwórz rozmowę"
+  },
+  finished: {
+    more: "Pokaż jeszcze {count}",
+    less: "Pokaż mniej"
   },
   loading: "Wczytywanie…",
   retry: "Spróbuj ponownie",
@@ -656,11 +728,12 @@ var pt_BR_default = {
     turn: "Sua vez",
     active: "Em andamento",
     queued: "A seguir",
-    unlinked: "Fora das frentes de trabalho",
+    blocked: "Bloqueados fora das frentes de trabalho",
+    working: "Em andamento fora das frentes de trabalho",
     finished: "Concluídos nesta semana"
   },
   empty: {
-    turn: "Nenhuma decisão a tomar.",
+    turn: "Nenhuma decisão a tomar",
     active: "Nenhuma frente de trabalho ativa. Um agente pode abrir uma quando você pedir."
   },
   filter: {
@@ -684,6 +757,9 @@ var pt_BR_default = {
     milestones: "{validated}/{total, plural, one {# marco} other {# marcos}}",
     none: "Nenhum marco"
   },
+  missions: {
+    waiting: "Em espera"
+  },
   milestone: {
     validated: "validado",
     ready: "trabalho feito, a validar"
@@ -696,7 +772,7 @@ var pt_BR_default = {
   },
   link: {
     task: "Tarefa",
-    mission: "Conversa",
+    mission: "Missão",
     series: "Série",
     todo: "TO DO",
     pull_request: "Solicitação de alteração"
@@ -711,6 +787,10 @@ var pt_BR_default = {
     milestones: "Marcos",
     work: "Trabalho vinculado",
     conversation: "Abrir a conversa"
+  },
+  finished: {
+    more: "Mostrar mais {count}",
+    less: "Mostrar menos"
   },
   loading: "Carregando…",
   retry: "Tentar de novo",
@@ -727,11 +807,12 @@ var zh_CN_default = {
     turn: "轮到你了",
     active: "进行中",
     queued: "接下来",
-    unlinked: "工作流线之外",
+    blocked: "工作流线之外受阻",
+    working: "工作流线之外进行中",
     finished: "本周完成"
   },
   empty: {
-    turn: "没有需要做的决定。",
+    turn: "没有需要做的决定",
     active: "没有进行中的工作流线。需要时可让智能体新建一个。"
   },
   filter: {
@@ -755,6 +836,9 @@ var zh_CN_default = {
     milestones: "{validated}/{total, plural, other {# 个里程碑}}",
     none: "没有里程碑"
   },
+  missions: {
+    waiting: "等待中"
+  },
   milestone: {
     validated: "已确认",
     ready: "工作已完成，待确认"
@@ -767,7 +851,7 @@ var zh_CN_default = {
   },
   link: {
     task: "任务",
-    mission: "对话",
+    mission: "任务会话",
     series: "系列",
     todo: "TO DO",
     pull_request: "拉取请求"
@@ -783,6 +867,10 @@ var zh_CN_default = {
     work: "关联的工作",
     conversation: "打开对话"
   },
+  finished: {
+    more: "显示其余 {count} 项",
+    less: "收起"
+  },
   loading: "加载中…",
   retry: "重试",
   unreachable: "Timon 没有响应。"
@@ -792,7 +880,7 @@ var zh_CN_default = {
 var t = createTranslator({ de: de_default, en: en_default, es: es_default, fr: fr_default, it: it_default, ja: ja_default, ko: ko_default, nl: nl_default, pl: pl_default, "pt-BR": pt_BR_default, "zh-CN": zh_CN_default });
 
 // src/workstreams/widget.tsx
-import { createElement as createElement4, Fragment as Fragment2, useCallback as useCallback2, useEffect as useEffect2, useMemo, useRef, useState as useState2 } from "react";
+import { createElement as createElement5, Fragment as Fragment3, useCallback as useCallback2, useEffect as useEffect3, useMemo, useRef as useRef2, useState as useState2 } from "react";
 
 // ../../app/node_modules/lucide-react/dist/esm/createLucideIcon.js
 import { forwardRef as forwardRef2, createElement as createElement2 } from "react";
@@ -865,6 +953,11 @@ var createLucideIcon = (iconName, iconNode) => {
   return Component;
 };
 
+// ../../app/node_modules/lucide-react/dist/esm/icons/chevron-down.js
+var ChevronDown = createLucideIcon("ChevronDown", [
+  ["path", { d: "m6 9 6 6 6-6", key: "qrunsl" }]
+]);
+
 // ../../app/node_modules/lucide-react/dist/esm/icons/chevron-right.js
 var ChevronRight = createLucideIcon("ChevronRight", [
   ["path", { d: "m9 18 6-6-6-6", key: "mthhwq" }]
@@ -883,10 +976,28 @@ var CircleCheck = createLucideIcon("CircleCheck", [
   ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
 ]);
 
+// ../../app/node_modules/lucide-react/dist/esm/icons/circle-dashed.js
+var CircleDashed = createLucideIcon("CircleDashed", [
+  ["path", { d: "M10.1 2.182a10 10 0 0 1 3.8 0", key: "5ilxe3" }],
+  ["path", { d: "M13.9 21.818a10 10 0 0 1-3.8 0", key: "11zvb9" }],
+  ["path", { d: "M17.609 3.721a10 10 0 0 1 2.69 2.7", key: "1iw5b2" }],
+  ["path", { d: "M2.182 13.9a10 10 0 0 1 0-3.8", key: "c0bmvh" }],
+  ["path", { d: "M20.279 17.609a10 10 0 0 1-2.7 2.69", key: "1ruxm7" }],
+  ["path", { d: "M21.818 10.1a10 10 0 0 1 0 3.8", key: "qkgqxc" }],
+  ["path", { d: "M3.721 6.391a10 10 0 0 1 2.7-2.69", key: "1mcia2" }],
+  ["path", { d: "M6.391 20.279a10 10 0 0 1-2.69-2.7", key: "1fvljs" }]
+]);
+
 // ../../app/node_modules/lucide-react/dist/esm/icons/circle-dot.js
 var CircleDot = createLucideIcon("CircleDot", [
   ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
   ["circle", { cx: "12", cy: "12", r: "1", key: "41hilf" }]
+]);
+
+// ../../app/node_modules/lucide-react/dist/esm/icons/circle-minus.js
+var CircleMinus = createLucideIcon("CircleMinus", [
+  ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
+  ["path", { d: "M8 12h8", key: "1wcyev" }]
 ]);
 
 // ../../app/node_modules/lucide-react/dist/esm/icons/circle.js
@@ -917,98 +1028,16 @@ var MessageSquare = createLucideIcon("MessageSquare", [
 ]);
 
 // src/workstreams/widget.tsx
-import { ChatLink as ChatLink2, useProjects, WIDGET_SELECT } from "@timon/system";
-import { apiErrorMessage as apiErrorMessage2, Button as Button2, cn as cn2, formatDate, formatPercent, Tile, useTodoOpener, useWidgetAttention } from "@timon/ui";
+import { ChatLink as ChatLink2, useProjects } from "@timon/system";
+import { apiErrorMessage as apiErrorMessage2, Button as Button2, cn as cn3, formatDate, KitSelect, Tile, useTodoOpener, useWidgetAttention } from "@timon/ui";
 
 // src/workstreams/types.ts
 var WORKSTREAM_CHANGED = "workstream.changed";
 
 // src/workstreams/widget-detail.tsx
 import { createElement as createElement3, Fragment, useCallback, useEffect, useState } from "react";
-import { chatHref, ChatLink, chatMissionHref } from "@timon/system";
+import { chatHref, ChatLink, chatMissionHref, RunningDots } from "@timon/system";
 import { apiErrorMessage, Button, cn } from "@timon/ui";
-var STATE_TEXT = {
-  waiting: "text-primary",
-  blocked: "text-destructive",
-  working: "text-foreground",
-  done: "text-muted-foreground",
-  unknown: "text-muted-foreground"
-};
-var LINE = "flex w-full min-w-0 items-baseline gap-3 rounded-md px-2 py-1 text-left text-xs [@media_(pointer:coarse)]:py-2.5";
-var LINK = cn(LINE, "outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring");
-function conversationHref({ pilotAgent, lastMissionId }) {
-  if (pilotAgent) return chatHref(pilotAgent, lastMissionId);
-  return lastMissionId ? chatMissionHref(lastMissionId) : null;
-}
-function Part({ title, children }) {
-  return /* @__PURE__ */ createElement3("div", { className: "min-w-0 space-y-1" }, /* @__PURE__ */ createElement3("h4", { className: "px-2 text-[11px] font-medium text-muted-foreground" }, title), children);
-}
-function MilestoneLine({ milestone, ready }) {
-  const validated = milestone.validatedAt !== null;
-  const Icon2 = validated ? CircleCheck : ready ? CircleDot : Circle;
-  return /* @__PURE__ */ createElement3("li", { className: "flex min-w-0 gap-2 px-2 py-1 text-xs" }, /* @__PURE__ */ createElement3(Icon2, { className: cn("mt-0.5 size-3.5 shrink-0", validated || ready ? "text-primary" : "text-muted-foreground"), "aria-hidden": true }), /* @__PURE__ */ createElement3("span", { className: "min-w-0 flex-1 [overflow-wrap:anywhere]" }, /* @__PURE__ */ createElement3("span", { className: cn(validated && "text-muted-foreground") }, milestone.title), validated && /* @__PURE__ */ createElement3("span", { className: "sr-only" }, " · ", t("milestone.validated")), ready && !validated && /* @__PURE__ */ createElement3("span", { className: "text-muted-foreground" }, " · ", t("milestone.ready")), milestone.proof && /* @__PURE__ */ createElement3("span", { className: "line-clamp-2 text-[11px] text-muted-foreground", title: milestone.proof }, milestone.proof)));
-}
-function WorkLine({ work, onOpenTodo }) {
-  const { kind, ref } = work.link;
-  const content = /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3("span", { className: "min-w-0 flex-1 truncate", title: work.title }, work.title), /* @__PURE__ */ createElement3("span", { className: cn("shrink-0 text-[11px]", STATE_TEXT[work.state]) }, work.state === "unknown" ? t(`link.${kind}`) : t(`state.${work.state}`)));
-  if (kind === "todo") return /* @__PURE__ */ createElement3("button", { type: "button", className: LINK, onClick: () => onOpenTodo(Number(ref)) }, content);
-  if (kind === "pull_request") return /* @__PURE__ */ createElement3("a", { href: ref, target: "_blank", rel: "noopener noreferrer", className: LINK }, content);
-  return /* @__PURE__ */ createElement3(ChatLink, { href: kind === "task" ? `/chat?task=${encodeURIComponent(ref)}` : chatMissionHref(ref), className: LINK }, content);
-}
-function Detail({ ctx, id, revision, onChanged, onOpenTodo }) {
-  const [detail, setDetail] = useState(null);
-  const [error, setError] = useState(null);
-  const [deciding, setDeciding] = useState(false);
-  const path = `workstreams/${encodeURIComponent(id)}`;
-  useEffect(() => {
-    let current = true;
-    void (async () => {
-      try {
-        const response = await ctx.api(path);
-        const body = await response.json().catch(() => null);
-        if (!current) return;
-        if (response.ok) {
-          setDetail(body);
-          setError(null);
-        } else setError(apiErrorMessage(body, { status: response.status }));
-      } catch {
-        if (current) setError(t("unreachable"));
-      }
-    })();
-    return () => {
-      current = false;
-    };
-  }, [ctx, path, revision]);
-  const decide = useCallback(async (confirm) => {
-    setDeciding(true);
-    try {
-      const response = await ctx.api(`${path}/delivery`, {
-        // portability: a URL
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ confirm })
-      });
-      const body = await response.json().catch(() => null);
-      if (response.ok) {
-        setDetail(body);
-        setError(null);
-        onChanged();
-      } else setError(apiErrorMessage(body, { status: response.status }));
-    } catch {
-      setError(t("unreachable"));
-    } finally {
-      setDeciding(false);
-    }
-  }, [ctx, path, onChanged]);
-  if (!detail) return /* @__PURE__ */ createElement3("p", { role: error ? "alert" : "status", className: "px-3 pb-3 text-xs text-muted-foreground" }, error ?? t("loading"));
-  const conversation = conversationHref(detail);
-  const proposed = detail.deliveryProposedAt !== null && (detail.state === "active" || detail.state === "queued");
-  return /* @__PURE__ */ createElement3("div", { className: "space-y-4 px-1 pb-3 pt-1" }, error && /* @__PURE__ */ createElement3("p", { role: "alert", className: "px-2 text-xs text-destructive" }, error), proposed && /* @__PURE__ */ createElement3("div", { className: "mx-2 space-y-2 rounded-md bg-primary/10 p-3 text-xs" }, /* @__PURE__ */ createElement3("p", { className: "font-medium" }, t("delivery.question")), detail.deliveryNote && /* @__PURE__ */ createElement3("p", { className: "whitespace-pre-wrap [overflow-wrap:anywhere]" }, detail.deliveryNote), /* @__PURE__ */ createElement3("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ createElement3(Button, { size: "sm", disabled: deciding, onClick: () => {
-    void decide(true);
-  } }, t("delivery.confirm")), /* @__PURE__ */ createElement3(Button, { size: "sm", variant: "flat", disabled: deciding, onClick: () => {
-    void decide(false);
-  } }, t("delivery.decline")))), /* @__PURE__ */ createElement3(Part, { title: t("detail.doneWhen") }, /* @__PURE__ */ createElement3("p", { className: "whitespace-pre-wrap px-2 text-xs [overflow-wrap:anywhere]" }, detail.doneWhen)), /* @__PURE__ */ createElement3("div", { className: "grid gap-x-6 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]" }, detail.milestones.length > 0 && /* @__PURE__ */ createElement3(Part, { title: t("detail.milestones") }, /* @__PURE__ */ createElement3("ul", null, detail.milestones.map((milestone) => /* @__PURE__ */ createElement3(MilestoneLine, { key: milestone.id, milestone, ready: detail.progress.readyMilestoneIds.includes(milestone.id) })))), detail.work.length > 0 && /* @__PURE__ */ createElement3(Part, { title: t("detail.work") }, /* @__PURE__ */ createElement3("ul", null, detail.work.map((work) => /* @__PURE__ */ createElement3("li", { key: work.link.id }, /* @__PURE__ */ createElement3(WorkLine, { work, onOpenTodo })))))), conversation && /* @__PURE__ */ createElement3(Button, { asChild: true, size: "sm", variant: "flat", className: "ml-2" }, /* @__PURE__ */ createElement3(ChatLink, { href: conversation }, /* @__PURE__ */ createElement3(MessageSquare, { "aria-hidden": true }), t("detail.conversation"))));
-}
 
 // src/workstreams/widget-model.ts
 function projectsOf({ workstreams, unlinked }) {
@@ -1049,10 +1078,18 @@ function sectionsOf(overview, project) {
     turns: [...turns.values()].sort(byAge),
     active: workstreams.filter((item) => item.state === "active"),
     queued: workstreams.filter((item) => item.state === "queued"),
-    // What is over, or a conversation left there, asks for nothing here.
-    unlinked: unlinked.filter((work) => work.state === "working" || work.state === "blocked"),
+    blocked: unlinked.filter((work) => work.state === "blocked"),
+    working: unlinked.filter((work) => work.state === "working"),
     finished: workstreams.filter((item) => item.state === "delivered")
   };
+}
+var SHOWN = 4;
+function firstOf(items, all) {
+  return { shown: all ? items : items.slice(0, SHOWN), more: Math.max(0, items.length - SHOWN) };
+}
+function touchesRunning(overview, event) {
+  const id = event && typeof event === "object" && "missionId" in event ? event.missionId : null;
+  return typeof id === "string" && !!overview?.workstreams.some((item) => item.activity.runningWork.some((work) => work.missionId === id));
 }
 function sourceHref(source) {
   const separator = source.indexOf(":");
@@ -1060,16 +1097,167 @@ function sourceHref(source) {
   return `/chat?${param}=${encodeURIComponent(source.slice(separator + 1))}`;
 }
 
+// src/workstreams/widget-detail.tsx
+var STATE_TEXT = {
+  waiting: "text-primary",
+  blocked: "text-destructive",
+  working: "text-foreground",
+  done: "text-muted-foreground",
+  unknown: "text-muted-foreground"
+};
+var LINE = "flex w-full min-w-0 items-baseline gap-3 rounded-md px-2 py-1 text-left text-xs [@media_(pointer:coarse)]:py-2.5";
+var LINK = cn(LINE, "outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring");
+function conversationHref({ pilotAgent, lastMissionId }) {
+  if (pilotAgent) return chatHref(pilotAgent, lastMissionId);
+  return lastMissionId ? chatMissionHref(lastMissionId) : null;
+}
+function Part({ title, children }) {
+  return /* @__PURE__ */ createElement3("div", { className: "min-w-0 space-y-1" }, /* @__PURE__ */ createElement3("h4", { className: "px-2 text-[11px] font-medium text-muted-foreground" }, title), children);
+}
+function NextStep({ item }) {
+  const blocker = item.activity.blockers[0];
+  const [Icon2, text] = blocker ? [CircleAlert, t("next.blocked", { reason: blocker.reason || blocker.title })] : item.waitingOn ? [Hourglass, t("next.waitingOn", { what: item.waitingOn })] : [null, item.nextAction];
+  if (!text) return null;
+  return /* @__PURE__ */ createElement3("p", { className: cn("flex min-w-0 items-start gap-1.5 px-2 text-xs", blocker && "text-destructive") }, Icon2 && /* @__PURE__ */ createElement3(Icon2, { className: "mt-0.5 size-3.5 shrink-0", "aria-hidden": true }), /* @__PURE__ */ createElement3("span", { className: "min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]" }, text));
+}
+function MissionLine({ work }) {
+  return /* @__PURE__ */ createElement3("li", null, /* @__PURE__ */ createElement3(ChatLink, { href: sourceHref(work.source), title: work.agent, className: cn(LINK, "!items-start !gap-2") }, /* @__PURE__ */ createElement3("span", { className: "flex h-4 w-[18px] shrink-0 items-center justify-center", title: work.live ? void 0 : t("missions.waiting") }, work.live ? /* @__PURE__ */ createElement3(RunningDots, { label: t("state.working") }) : /* @__PURE__ */ createElement3("span", { role: "img", "aria-label": t("missions.waiting"), className: "size-1.5 rounded-full bg-muted-foreground/40" })), /* @__PURE__ */ createElement3("span", { className: "min-w-0 flex-1 [overflow-wrap:anywhere]" }, work.title)));
+}
+function MilestoneLine({ milestone, ready }) {
+  const validated = milestone.validatedAt !== null;
+  const Icon2 = validated ? CircleCheck : ready ? CircleDot : Circle;
+  const state = validated ? t("milestone.validated") : ready ? t("milestone.ready") : null;
+  const mark = /* @__PURE__ */ createElement3(Icon2, { className: "size-3.5", "aria-hidden": true });
+  return /* @__PURE__ */ createElement3("li", { className: "flex min-w-0 gap-2 px-2 py-1 text-xs" }, state ? /* @__PURE__ */ createElement3("span", { role: "img", "aria-label": state, title: validated && milestone.proof || state, className: "mt-px size-3.5 shrink-0 text-primary" }, mark) : /* @__PURE__ */ createElement3("span", { className: "mt-px size-3.5 shrink-0 text-muted-foreground" }, mark), /* @__PURE__ */ createElement3("span", { className: cn("min-w-0 flex-1 [overflow-wrap:anywhere]", validated && "text-muted-foreground") }, milestone.title));
+}
+function WorkLine({ work, onOpenTodo }) {
+  const { kind, ref } = work.link;
+  const content = /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3("span", { className: "min-w-0 flex-1 truncate", title: work.title }, work.title), /* @__PURE__ */ createElement3("span", { className: cn("shrink-0 text-[11px]", STATE_TEXT[work.state]) }, work.state === "unknown" ? t(`link.${kind}`) : t(`state.${work.state}`)));
+  if (kind === "todo") return /* @__PURE__ */ createElement3("button", { type: "button", className: LINK, onClick: () => onOpenTodo(Number(ref)) }, content);
+  if (kind === "pull_request") return /* @__PURE__ */ createElement3("a", { href: ref, target: "_blank", rel: "noopener noreferrer", className: LINK }, content);
+  return /* @__PURE__ */ createElement3(ChatLink, { href: kind === "task" ? `/chat?task=${encodeURIComponent(ref)}` : chatMissionHref(ref), className: LINK }, content);
+}
+function Detail({ ctx, item, revision, onChanged, onOpenTodo }) {
+  const [detail, setDetail] = useState(null);
+  const [error, setError] = useState(null);
+  const [deciding, setDeciding] = useState(false);
+  const path = `workstreams/${encodeURIComponent(item.id)}`;
+  useEffect(() => {
+    let current = true;
+    void (async () => {
+      try {
+        const response = await ctx.api(path);
+        const body = await response.json().catch(() => null);
+        if (!current) return;
+        if (response.ok) {
+          setDetail(body);
+          setError(null);
+        } else setError(apiErrorMessage(body, { status: response.status }));
+      } catch {
+        if (current) setError(t("unreachable"));
+      }
+    })();
+    return () => {
+      current = false;
+    };
+  }, [ctx, path, revision]);
+  const decide = useCallback(async (confirm) => {
+    setDeciding(true);
+    try {
+      const response = await ctx.api(`${path}/delivery`, {
+        // portability: a URL
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ confirm })
+      });
+      const body = await response.json().catch(() => null);
+      if (response.ok) {
+        setDetail(body);
+        setError(null);
+        onChanged();
+      } else setError(apiErrorMessage(body, { status: response.status }));
+    } catch {
+      setError(t("unreachable"));
+    } finally {
+      setDeciding(false);
+    }
+  }, [ctx, path, onChanged]);
+  const { runningWork } = item.activity;
+  const conversation = conversationHref(item);
+  const undelivered = item.state === "active" || item.state === "queued";
+  const proposed = detail && detail.deliveryProposedAt !== null && (detail.state === "active" || detail.state === "queued");
+  return /* @__PURE__ */ createElement3("div", { className: "space-y-4 pb-4 pt-1" }, undelivered && /* @__PURE__ */ createElement3(NextStep, { item }), runningWork.length > 0 && /* @__PURE__ */ createElement3("ul", null, runningWork.map((work) => /* @__PURE__ */ createElement3(MissionLine, { key: work.source, work }))), /* @__PURE__ */ createElement3(Part, { title: t("detail.doneWhen") }, /* @__PURE__ */ createElement3("p", { className: "whitespace-pre-wrap px-2 text-xs [overflow-wrap:anywhere]" }, item.doneWhen)), !detail && !error && /* @__PURE__ */ createElement3("p", { role: "status", className: "px-2 text-xs text-muted-foreground" }, t("loading")), !!detail?.milestones.length && /* @__PURE__ */ createElement3(Part, { title: t("detail.milestones") }, /* @__PURE__ */ createElement3("ul", null, detail.milestones.map((milestone) => /* @__PURE__ */ createElement3(MilestoneLine, { key: milestone.id, milestone, ready: detail.progress.readyMilestoneIds.includes(milestone.id) })))), !!detail?.work.length && /* @__PURE__ */ createElement3(Part, { title: t("detail.work") }, /* @__PURE__ */ createElement3("ul", null, detail.work.map((work) => /* @__PURE__ */ createElement3("li", { key: work.link.id }, /* @__PURE__ */ createElement3(WorkLine, { work, onOpenTodo }))))), error && /* @__PURE__ */ createElement3("p", { role: "alert", className: "px-2 text-xs text-destructive" }, error), proposed && /* @__PURE__ */ createElement3("div", { className: "space-y-2 px-2 text-xs" }, /* @__PURE__ */ createElement3("p", { className: "font-medium" }, t("delivery.question")), detail.deliveryNote && /* @__PURE__ */ createElement3("p", { className: "whitespace-pre-wrap [overflow-wrap:anywhere]" }, detail.deliveryNote), /* @__PURE__ */ createElement3("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ createElement3(Button, { size: "sm", disabled: deciding, onClick: () => {
+    void decide(true);
+  } }, t("delivery.confirm")), /* @__PURE__ */ createElement3(Button, { size: "sm", variant: "flat", disabled: deciding, onClick: () => {
+    void decide(false);
+  } }, t("delivery.decline")))), conversation && /* @__PURE__ */ createElement3(Button, { asChild: true, size: "sm", variant: "flat", className: "ml-2" }, /* @__PURE__ */ createElement3(ChatLink, { href: conversation }, /* @__PURE__ */ createElement3(MessageSquare, { "aria-hidden": true }), t("detail.conversation"))));
+}
+
+// src/workstreams/widget-parts.tsx
+import { createElement as createElement4, useEffect as useEffect2, useId, useRef } from "react";
+import { RunningDots as RunningDots2 } from "@timon/system";
+import { cn as cn2, formatNumber, formatPercent, KitCount } from "@timon/ui";
+var FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
+var LINE2 = cn2(FOCUS, "flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] leading-5 transition-colors hover:bg-foreground/[0.06] [@media_(pointer:coarse)]:min-h-11");
+function Section({ title, count, aside, children }) {
+  return /* @__PURE__ */ createElement4("section", { className: "min-w-0 space-y-1" }, /* @__PURE__ */ createElement4("div", { className: "flex min-h-7 min-w-0 items-center gap-2 px-2" }, /* @__PURE__ */ createElement4("h3", { className: "min-w-0 text-[13px] font-semibold" }, title), !!count && /* @__PURE__ */ createElement4(KitCount, { value: count }), aside && /* @__PURE__ */ createElement4("div", { className: "ml-auto min-w-0" }, aside)), children);
+}
+function ProgressRing({ progress: { percent, total } }) {
+  const circle = { cx: 20, cy: 20, r: 18, fill: "none", strokeWidth: 3, pathLength: 100 };
+  return /* @__PURE__ */ createElement4("span", { className: "relative grid size-10 shrink-0 place-items-center", title: total ? void 0 : t("progress.none") }, /* @__PURE__ */ createElement4("svg", { viewBox: "0 0 40 40", className: "absolute inset-0 size-full -rotate-90", "aria-hidden": true }, /* @__PURE__ */ createElement4("circle", { ...circle, className: "stroke-foreground/[0.12]" }), percent > 0 && /* @__PURE__ */ createElement4("circle", { ...circle, className: "stroke-primary", strokeDasharray: `${percent} 100` })), /* @__PURE__ */ createElement4("span", { className: "relative text-[10px] font-semibold tabular-nums tracking-[-0.03em]" }, formatPercent(percent / 100)));
+}
+function useShownOnceOpen(open) {
+  const line = useRef(null);
+  useEffect2(() => {
+    if (open) line.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
+  return line;
+}
+function Foldable({ open, onToggle, detail, children }) {
+  return /* @__PURE__ */ createElement4("li", { ref: useShownOnceOpen(open) }, /* @__PURE__ */ createElement4("button", { type: "button", "aria-expanded": open, onClick: onToggle, className: LINE2 }, children), open && detail);
+}
+function ActiveItem({ open, onToggle, detail, title, project, progress, live }) {
+  const { validated, total } = progress;
+  return /* @__PURE__ */ createElement4("li", { ref: useShownOnceOpen(open) }, /* @__PURE__ */ createElement4("button", { type: "button", "aria-expanded": open, onClick: onToggle, className: cn2(LINE2, "gap-2.5") }, /* @__PURE__ */ createElement4(ProgressRing, { progress }), /* @__PURE__ */ createElement4("span", { className: "flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground [@container_(min-width:500px)]:!flex-nowrap" }, /* @__PURE__ */ createElement4("span", { className: cn2("min-w-0 basis-full text-[13px] font-semibold leading-5 text-foreground [overflow-wrap:anywhere] [@container_(min-width:500px)]:!basis-auto", !open && "line-clamp-2"), title }, title), project && /* @__PURE__ */ createElement4("span", { className: "min-w-0 flex-1 truncate [@container_(min-width:500px)]:!max-w-[40%] [@container_(min-width:500px)]:!flex-none" }, project), total > 0 && /* @__PURE__ */ createElement4("span", { className: "ml-auto shrink-0 whitespace-nowrap tabular-nums" }, t("progress.milestones", { validated, total }))), /* @__PURE__ */ createElement4("span", { className: "flex w-[18px] shrink-0 justify-center" }, live && /* @__PURE__ */ createElement4(RunningDots2, { label: t("state.working") })), /* @__PURE__ */ createElement4(ChevronDown, { className: cn2("size-4 shrink-0 text-muted-foreground motion-safe:transition-transform", open && "rotate-180"), "aria-hidden": true })), open && detail);
+}
+function Folds({ folds, open, onOpen }) {
+  const panel = useId();
+  const shown = folds.find((fold) => fold.key === open);
+  if (folds.length === 0) return null;
+  return /* @__PURE__ */ createElement4("div", { className: "space-y-1" }, /* @__PURE__ */ createElement4("div", { className: "flex flex-wrap gap-1" }, folds.map(({ key, title, count, alert }) => {
+    const active = key === shown?.key;
+    return /* @__PURE__ */ createElement4(
+      "button",
+      {
+        key,
+        type: "button",
+        "aria-expanded": active,
+        "aria-controls": active ? panel : void 0,
+        onClick: () => onOpen(active ? null : key),
+        className: cn2(
+          FOCUS,
+          "flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs transition-colors hover:bg-foreground/[0.08] hover:text-foreground [@media_(pointer:coarse)]:h-11",
+          active ? "bg-foreground/[0.08] text-foreground" : "text-muted-foreground"
+        )
+      },
+      /* @__PURE__ */ createElement4("span", { className: "min-w-0 truncate" }, title),
+      /* @__PURE__ */ createElement4("span", { className: cn2("font-semibold tabular-nums", alert ? "text-destructive" : "text-foreground") }, formatNumber(count)),
+      /* @__PURE__ */ createElement4(ChevronDown, { className: cn2("size-3.5 shrink-0 motion-safe:transition-transform", active && "rotate-180"), "aria-hidden": true })
+    );
+  })), shown && /* @__PURE__ */ createElement4("section", { id: panel, "aria-label": shown.title }, shown.content));
+}
+
 // src/workstreams/widget.tsx
 var REFRESH_MS = 6e4;
 var BURST_MS = 3e3;
-var WORK_EVENTS = ["task_done", "task_blocked", "notifications_changed"];
-var LINE2 = "flex w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-left outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:coarse)]:min-h-11";
+var WORK_EVENTS = ["task_done", "task_blocked", "notifications_changed", "mission_started"];
+var END_EVENTS = ["turn_complete", "mission_complete"];
 function useOverview(ctx) {
   const [overview, setOverview] = useState2(null);
   const [error, setError] = useState2(null);
   const [revision, setRevision] = useState2(0);
-  const latest = useRef(0);
+  const latest = useRef2(0);
+  const shown = useRef2(null);
   const reload = useCallback2(async () => {
     const read = ++latest.current;
     let failure;
@@ -1078,7 +1266,8 @@ function useOverview(ctx) {
       const body = await response.json().catch(() => null);
       if (read !== latest.current) return;
       if (response.ok && body) {
-        setOverview(body);
+        shown.current = body;
+        setOverview(shown.current);
         setError(null);
         setRevision(read);
         return;
@@ -1089,7 +1278,7 @@ function useOverview(ctx) {
     }
     if (read === latest.current) setError(failure);
   }, [ctx]);
-  useEffect2(() => {
+  useEffect3(() => {
     let timer;
     const refresh = () => {
       if (!document.hidden) void reload();
@@ -1104,7 +1293,10 @@ function useOverview(ctx) {
     void reload();
     const stops = [
       ctx.realtime.subscribe(WORKSTREAM_CHANGED, refresh),
-      ...WORK_EVENTS.map((kind) => ctx.events.subscribe(kind, soon))
+      ...WORK_EVENTS.map((kind) => ctx.events.subscribe(kind, soon)),
+      ...END_EVENTS.map((kind) => ctx.events.subscribe(kind, (event) => {
+        if (touchesRunning(shown.current, event)) soon();
+      }))
     ];
     const interval = window.setInterval(refresh, REFRESH_MS);
     document.addEventListener("visibilitychange", refresh);
@@ -1118,50 +1310,34 @@ function useOverview(ctx) {
   }, [ctx, reload]);
   return { overview, error, revision, reload };
 }
-function Section({ title, children }) {
-  return /* @__PURE__ */ createElement4("section", { className: "min-w-0 space-y-1" }, /* @__PURE__ */ createElement4("h3", { className: "px-3 text-xs font-medium text-muted-foreground" }, title), children);
-}
 function TurnLine({ turn, onOpen }) {
   const { target } = turn;
-  const content = /* @__PURE__ */ createElement4(Fragment2, null, /* @__PURE__ */ createElement4("span", { className: "min-w-0 flex-1" }, /* @__PURE__ */ createElement4("span", { className: "line-clamp-2 text-[13px] font-medium [overflow-wrap:anywhere]" }, turn.title), /* @__PURE__ */ createElement4("span", { className: "block truncate text-xs text-muted-foreground" }, t(`turn.${turn.kind}`), turn.workstream && ` · ${turn.workstream}`)), /* @__PURE__ */ createElement4(ChevronRight, { className: "size-4 shrink-0 text-muted-foreground", "aria-hidden": true }));
-  const className = cn2(LINE2, "bg-primary/10 hover:bg-primary/15");
-  if ("source" in target) return /* @__PURE__ */ createElement4(ChatLink2, { href: sourceHref(target.source), className }, content);
-  return /* @__PURE__ */ createElement4("button", { type: "button", className, onClick: () => onOpen(target.workstreamId) }, content);
-}
-function NextStep({ item }) {
-  const blocker = item.activity.blockers[0];
-  if (blocker) {
-    return /* @__PURE__ */ createElement4("span", { className: "flex min-w-0 items-start gap-1.5 text-xs text-destructive" }, /* @__PURE__ */ createElement4(CircleAlert, { className: "mt-0.5 size-3.5 shrink-0", "aria-hidden": true }), /* @__PURE__ */ createElement4("span", { className: "line-clamp-2 min-w-0 [overflow-wrap:anywhere]" }, t("next.blocked", { reason: blocker.reason || blocker.title })));
-  }
-  if (item.waitingOn) {
-    return /* @__PURE__ */ createElement4("span", { className: "flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground" }, /* @__PURE__ */ createElement4(Hourglass, { className: "mt-0.5 size-3.5 shrink-0", "aria-hidden": true }), /* @__PURE__ */ createElement4("span", { className: "line-clamp-2 min-w-0 [overflow-wrap:anywhere]" }, t("next.waitingOn", { what: item.waitingOn })));
-  }
-  return item.nextAction && /* @__PURE__ */ createElement4("span", { className: "line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]" }, item.nextAction);
-}
-function Progress({ item }) {
-  const { percent, validated, total } = item.progress;
-  if (total === 0) return /* @__PURE__ */ createElement4("span", { className: "min-w-0 grow basis-52 text-xs text-muted-foreground" }, t("progress.none"));
-  return /* @__PURE__ */ createElement4("span", { className: "min-w-0 grow basis-52 space-y-1.5" }, /* @__PURE__ */ createElement4("span", { className: "flex items-baseline justify-between gap-3 text-xs tabular-nums" }, /* @__PURE__ */ createElement4("span", { className: "font-medium" }, formatPercent(percent / 100)), /* @__PURE__ */ createElement4("span", { className: "text-muted-foreground" }, t("progress.milestones", { validated, total }))), /* @__PURE__ */ createElement4("span", { className: "block h-1.5 overflow-hidden rounded-full bg-foreground/[0.08]", "aria-hidden": true }, /* @__PURE__ */ createElement4("span", { className: "block h-full rounded-full bg-primary transition-[width]", style: { width: `${percent}%` } })));
-}
-function Foldable({ open, onToggle, detail, className, children }) {
-  const line = useRef(null);
-  useEffect2(() => {
-    if (open) line.current?.scrollIntoView({ block: "nearest" });
-  }, [open]);
-  return /* @__PURE__ */ createElement4("li", { ref: line, className: cn2("rounded-md", open && "bg-foreground/[0.04]") }, /* @__PURE__ */ createElement4("button", { type: "button", "aria-expanded": open, onClick: onToggle, className: cn2(LINE2, className) }, children), open && detail);
+  const content = /* @__PURE__ */ createElement5(Fragment3, null, /* @__PURE__ */ createElement5("span", { className: "flex min-w-0 flex-1 flex-col [@container_(min-width:500px)]:!flex-row [@container_(min-width:500px)]:!items-baseline [@container_(min-width:500px)]:!gap-3" }, /* @__PURE__ */ createElement5("span", { className: "min-w-0 flex-1 truncate font-medium", title: turn.title }, turn.title), /* @__PURE__ */ createElement5("span", { className: "min-w-0 truncate text-xs text-muted-foreground [@container_(min-width:500px)]:!max-w-[45%]" }, t(`turn.${turn.kind}`), turn.workstream && ` · ${turn.workstream}`)), /* @__PURE__ */ createElement5(ChevronRight, { className: "size-4 shrink-0 text-muted-foreground", "aria-hidden": true }));
+  const className = cn3(LINE2, "bg-primary/10 hover:bg-primary/15");
+  if ("source" in target) return /* @__PURE__ */ createElement5(ChatLink2, { href: sourceHref(target.source), className }, content);
+  return /* @__PURE__ */ createElement5("button", { type: "button", className, onClick: () => onOpen(target.workstreamId) }, content);
 }
 function UnlinkedLine({ work }) {
-  const state = work.state === "blocked" ? "blocked" : "working";
-  return /* @__PURE__ */ createElement4("li", null, /* @__PURE__ */ createElement4(ChatLink2, { href: sourceHref(work.id), className: LINE2 }, /* @__PURE__ */ createElement4("span", { className: "min-w-0 flex-1 truncate text-xs", title: work.title }, work.title), /* @__PURE__ */ createElement4("span", { className: cn2("shrink-0 text-[11px]", state === "blocked" ? STATE_TEXT.blocked : "text-muted-foreground") }, t(`state.${state}`))));
+  const blocked = work.state === "blocked";
+  const Icon2 = blocked ? CircleMinus : CircleDot;
+  return /* @__PURE__ */ createElement5("li", null, /* @__PURE__ */ createElement5(ChatLink2, { href: sourceHref(work.id), className: LINE2 }, /* @__PURE__ */ createElement5(Icon2, { className: cn3("size-4 shrink-0", blocked ? "text-destructive" : "text-muted-foreground"), "aria-hidden": true }), /* @__PURE__ */ createElement5("span", { className: "line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]", title: work.title }, work.title)));
+}
+var DONE = /* @__PURE__ */ createElement5(CircleCheck, { className: "size-4 shrink-0 fill-success text-card", "aria-hidden": true });
+function Shortened({ items, children }) {
+  const [all, setAll] = useState2(false);
+  const { shown, more } = firstOf(items, all);
+  return /* @__PURE__ */ createElement5(Fragment3, null, /* @__PURE__ */ createElement5("ul", { className: "space-y-0.5" }, shown.map(children)), more > 0 && /* @__PURE__ */ createElement5("button", { type: "button", "aria-expanded": all, onClick: () => setAll(!all), className: cn3(LINE2, "w-auto text-xs text-muted-foreground hover:text-foreground") }, /* @__PURE__ */ createElement5(ChevronDown, { className: cn3("size-3.5 shrink-0 motion-safe:transition-transform", all && "rotate-180"), "aria-hidden": true }), all ? t("finished.less") : t("finished.more", { count: more })));
 }
 function workstreamsWidget(ctx) {
   return function WorkstreamsWidget({ handle, className }) {
     const { overview, error, revision, reload } = useOverview(ctx);
     const [project, setProject] = useState2(null);
     const [openId, setOpenId] = useState2(null);
+    const [openFold, setOpenFold] = useState2(null);
     const known = useProjects();
     const { openTodo, todoModal } = useTodoOpener();
     const projectName = (slug) => known.find((item) => item.slug === slug)?.name || slug;
+    const projectOf = (item) => item.project && !project ? projectName(item.project) : null;
     const projects = useMemo(() => {
       const slugs = overview ? projectsOf(overview) : [];
       return project && !slugs.includes(project) ? [...slugs, project] : slugs;
@@ -1174,22 +1350,52 @@ function workstreamsWidget(ctx) {
     const foldable = (item) => ({
       open: openId === item.id,
       onToggle: () => setOpenId(openId === item.id ? null : item.id),
-      detail: /* @__PURE__ */ createElement4(Detail, { ctx, id: item.id, revision, onChanged: changed, onOpenTodo: openTodo })
+      detail: /* @__PURE__ */ createElement5(Detail, { ctx, item, revision, onChanged: changed, onOpenTodo: openTodo })
     });
-    const short = (item, aside) => /* @__PURE__ */ createElement4(Foldable, { key: item.id, ...foldable(item) }, /* @__PURE__ */ createElement4("span", { className: "min-w-0 flex-1 truncate text-xs", title: item.title }, item.title), aside && /* @__PURE__ */ createElement4("span", { className: "max-w-[40%] shrink-0 truncate text-[11px] tabular-nums text-muted-foreground" }, aside));
-    const filter = projects.length > 1 || project ? /* @__PURE__ */ createElement4(
-      "select",
+    const short = (item, icon, aside) => /* @__PURE__ */ createElement5(Foldable, { key: item.id, ...foldable(item) }, icon, /* @__PURE__ */ createElement5("span", { className: "line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]", title: item.title }, item.title), aside && /* @__PURE__ */ createElement5("span", { className: "max-w-[40%] shrink-0 truncate text-xs tabular-nums text-muted-foreground" }, aside));
+    const openTurn = (id) => {
+      setOpenId(id);
+      if (sections?.queued.some((item) => item.id === id)) setOpenFold("queued");
+    };
+    const foldsOf = ({ queued, blocked, working, finished }) => [
       {
+        key: "queued",
+        title: t("section.queued"),
+        count: queued.length,
+        content: /* @__PURE__ */ createElement5("ul", null, queued.map((item) => short(item, /* @__PURE__ */ createElement5(CircleDashed, { className: "size-4 shrink-0 text-muted-foreground", "aria-hidden": true }), projectOf(item))))
+      },
+      { key: "blocked", title: t("section.blocked"), count: blocked.length, alert: true, content: /* @__PURE__ */ createElement5("ul", null, blocked.map((work) => /* @__PURE__ */ createElement5(UnlinkedLine, { key: work.id, work }))) },
+      { key: "working", title: t("section.working"), count: working.length, content: /* @__PURE__ */ createElement5("ul", null, working.map((work) => /* @__PURE__ */ createElement5(UnlinkedLine, { key: work.id, work }))) },
+      {
+        key: "finished",
+        title: t("section.finished"),
+        count: finished.length,
+        content: /* @__PURE__ */ createElement5(Shortened, { items: finished }, (item) => short(item, DONE, item.closedAt ? formatDate(item.closedAt, { day: "numeric", month: "short" }) : null))
+      }
+    ].filter((fold) => fold.count > 0);
+    const filter = projects.length > 0 && /* @__PURE__ */ createElement5(
+      KitSelect,
+      {
+        size: "sm",
         value: project ?? "",
         "aria-label": t("filter.label"),
         title: t("filter.label"),
-        onChange: (event) => setProject(event.target.value || null),
-        className: cn2(WIDGET_SELECT, "max-w-[10rem]")
-      },
-      /* @__PURE__ */ createElement4("option", { value: "" }, t("filter.all")),
-      projects.map((slug) => /* @__PURE__ */ createElement4("option", { key: slug, value: slug }, projectName(slug)))
-    ) : null;
-    return /* @__PURE__ */ createElement4(Tile, { title: t("widget.title"), actions: /* @__PURE__ */ createElement4(Fragment2, null, filter, handle), className: cn2(className, "border-0"), bodyClassName: "gap-6 px-2 pb-4 pt-2" }, error && /* @__PURE__ */ createElement4("div", { role: "alert", className: "flex flex-wrap items-center gap-3 px-3 text-xs text-muted-foreground" }, /* @__PURE__ */ createElement4("span", { className: "min-w-0 flex-1" }, error), /* @__PURE__ */ createElement4(Button2, { size: "sm", variant: "flat", onClick: changed }, t("retry"))), !overview && !error && /* @__PURE__ */ createElement4("p", { role: "status", className: "px-3 text-xs text-muted-foreground" }, t("loading")), sections && /* @__PURE__ */ createElement4(Fragment2, null, /* @__PURE__ */ createElement4(Section, { title: t("section.turn") }, sections.turns.length > 0 ? /* @__PURE__ */ createElement4("ul", { className: "space-y-1" }, sections.turns.map((turn) => /* @__PURE__ */ createElement4("li", { key: turn.key }, /* @__PURE__ */ createElement4(TurnLine, { turn, onOpen: setOpenId })))) : /* @__PURE__ */ createElement4("p", { className: "px-3 text-xs text-muted-foreground" }, t("empty.turn"))), /* @__PURE__ */ createElement4(Section, { title: t("section.active") }, sections.active.length > 0 ? /* @__PURE__ */ createElement4("ul", { className: "space-y-1" }, sections.active.map((item) => /* @__PURE__ */ createElement4(Foldable, { key: item.id, ...foldable(item), className: "flex-wrap gap-x-6 gap-y-2 py-2.5" }, /* @__PURE__ */ createElement4("span", { className: "min-w-0 grow-[3] basis-60 space-y-0.5" }, /* @__PURE__ */ createElement4("span", { className: "flex min-w-0 items-baseline gap-2" }, /* @__PURE__ */ createElement4("span", { className: "line-clamp-2 min-w-0 text-[13px] font-medium [overflow-wrap:anywhere]", title: item.title }, item.title), item.project && !project && /* @__PURE__ */ createElement4("span", { className: "max-w-[40%] shrink-0 truncate text-[11px] text-muted-foreground" }, projectName(item.project))), /* @__PURE__ */ createElement4(NextStep, { item })), /* @__PURE__ */ createElement4(Progress, { item })))) : /* @__PURE__ */ createElement4("p", { className: "px-3 text-xs text-muted-foreground" }, t("empty.active"))), /* @__PURE__ */ createElement4("div", { className: "grid items-start gap-6 empty:hidden [grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))]" }, sections.queued.length > 0 && /* @__PURE__ */ createElement4(Section, { title: t("section.queued") }, /* @__PURE__ */ createElement4("ul", null, sections.queued.map((item) => short(item, item.project && !project ? projectName(item.project) : null)))), sections.unlinked.length > 0 && /* @__PURE__ */ createElement4(Section, { title: t("section.unlinked") }, /* @__PURE__ */ createElement4("ul", null, sections.unlinked.map((work) => /* @__PURE__ */ createElement4(UnlinkedLine, { key: work.id, work })))), sections.finished.length > 0 && /* @__PURE__ */ createElement4(Section, { title: t("section.finished") }, /* @__PURE__ */ createElement4("ul", null, sections.finished.map((item) => short(item, item.closedAt ? formatDate(item.closedAt, { day: "numeric", month: "short" }) : null)))))), todoModal);
+        className: "max-w-[11rem] [--kit-fill:hsl(var(--foreground)/0.08)]",
+        onValueChange: (value) => setProject(value || null),
+        options: [{ value: "", label: t("filter.all") }, ...projects.map((slug) => ({ value: slug, label: projectName(slug) }))]
+      }
+    );
+    return /* @__PURE__ */ createElement5(Tile, { title: t("widget.title"), actions: handle, className: cn3(className, "border-0"), bodyClassName: "px-2 pb-2 pt-1" }, /* @__PURE__ */ createElement5("div", { className: "flex flex-col gap-2 [container-type:inline-size]" }, error && /* @__PURE__ */ createElement5("div", { role: "alert", className: "flex flex-wrap items-center gap-3 px-2 text-xs text-muted-foreground" }, /* @__PURE__ */ createElement5("span", { className: "min-w-0 flex-1" }, error), /* @__PURE__ */ createElement5(Button2, { size: "sm", variant: "flat", onClick: changed }, t("retry"))), !overview && !error && /* @__PURE__ */ createElement5("p", { role: "status", className: "px-3 text-xs text-muted-foreground" }, t("loading")), sections && /* @__PURE__ */ createElement5(Fragment3, null, sections.turns.length > 0 ? /* @__PURE__ */ createElement5(Section, { title: t("section.turn"), count: sections.turns.length, aside: filter }, /* @__PURE__ */ createElement5(Shortened, { items: sections.turns }, (turn) => /* @__PURE__ */ createElement5("li", { key: turn.key }, /* @__PURE__ */ createElement5(TurnLine, { turn, onOpen: openTurn })))) : /* @__PURE__ */ createElement5("div", { className: "flex min-h-7 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2" }, /* @__PURE__ */ createElement5("p", { className: "flex items-center gap-2 text-[13px] text-muted-foreground" }, DONE, t("empty.turn")), filter), /* @__PURE__ */ createElement5(Section, { title: t("section.active"), count: sections.active.length }, sections.active.length > 0 ? /* @__PURE__ */ createElement5("ul", null, sections.active.map((item) => /* @__PURE__ */ createElement5(
+      ActiveItem,
+      {
+        key: item.id,
+        ...foldable(item),
+        title: item.title,
+        project: projectOf(item),
+        progress: item.progress,
+        live: item.activity.runningWork.some((work) => work.live)
+      }
+    ))) : /* @__PURE__ */ createElement5("p", { className: "px-2 text-[13px] text-muted-foreground" }, t("empty.active"))), /* @__PURE__ */ createElement5(Folds, { folds: foldsOf(sections), open: openFold, onOpen: setOpenFold }))), todoModal);
   };
 }
 
@@ -1214,10 +1420,13 @@ lucide-react/dist/esm/shared/src/utils.js:
 lucide-react/dist/esm/defaultAttributes.js:
 lucide-react/dist/esm/Icon.js:
 lucide-react/dist/esm/createLucideIcon.js:
+lucide-react/dist/esm/icons/chevron-down.js:
 lucide-react/dist/esm/icons/chevron-right.js:
 lucide-react/dist/esm/icons/circle-alert.js:
 lucide-react/dist/esm/icons/circle-check.js:
+lucide-react/dist/esm/icons/circle-dashed.js:
 lucide-react/dist/esm/icons/circle-dot.js:
+lucide-react/dist/esm/icons/circle-minus.js:
 lucide-react/dist/esm/icons/circle.js:
 lucide-react/dist/esm/icons/hourglass.js:
 lucide-react/dist/esm/icons/message-square.js:

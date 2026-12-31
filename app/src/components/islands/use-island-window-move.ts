@@ -1,19 +1,24 @@
 'use client';
 
 /**
- * An island moved by its title or its grip (`docs/ISLAND-WORKSPACE.md` §12).
+ * An island moved by its title (`docs/ISLAND-WORKSPACE.md` §12).
  *
  * A pointer gesture, not an HTML5 drag. A docked island stays in the grid
  * while an outline of it follows the pointer, small enough to see what it goes
- * over: the middle of a tile trades places with it, its title bar stacks the
- * two, an edge splits that tile, a border of the page spans it
- * (`tileMoveTargetAt`). With Alt held it opens as a popup where it is let go,
- * the only way a drag makes one.
+ * over: its title bar and the upper half of its middle stack the two, the lower
+ * half trades places with it, an edge splits that tile, a border of the page
+ * spans it (`tileMoveTargetAt`). With Alt held it opens as a popup where it is
+ * let go, the only way a drag makes one.
  *
- * A popup follows the pointer itself, and docks by the same places; over the
- * middle of a tile it stays the popup it is.
+ * A popup follows the pointer itself and stays where it is let go, whatever
+ * lies under it. Only with Shift held does it look for a place to dock, the
+ * same ones; the whole middle of a tile stacks it, and over the middle of the
+ * page it stays the popup it is.
  *
- * A column of the page moves the same way from its own handle, before it is
+ * An island made of widgets goes back into a column of the page as well
+ * (`column-drop.ts`).
+ *
+ * A column of the page moves the same way from its line of dashes, before it is
  * an island at all: the stage has it as a tile (`lib/page-columns.ts`).
  */
 
@@ -58,6 +63,12 @@ export type IslandWindowMove = {
    * back inside on release.
    */
   shift: { x: number; y: number } | null;
+  /**
+   * What the header of a moved popup says about docking: the key to hold, then,
+   * once held, where to go. `null` = nothing: a place is drawn and speaks for
+   * itself, a docked island needs no key, a finger has none to hold.
+   */
+  hint: 'key' | 'edge' | null;
 };
 
 /** What a gesture looks at: tiles, where they are, and where that is on screen. */
@@ -71,6 +82,14 @@ export type IslandStage = {
   alone: boolean;
 };
 
+/** Where a gesture lands at a point of the screen, given what the tiles alone answer (`aimAtColumns`). */
+export type IslandAim = (
+  source: IslandDragSource, stage: IslandStage, clientX: number, clientY: number, tiles: () => IslandDropTarget | null,
+) => IslandDropTarget | null;
+
+/** What a move reads of the pointer, kept to look again when only a key changed. */
+type PointerAt = Pick<PointerEvent, 'clientX' | 'clientY' | 'altKey' | 'shiftKey'>;
+
 export function useIslandWindowMove({
   container,
   treeRef,
@@ -79,6 +98,7 @@ export function useIslandWindowMove({
   refusalOf,
   drop,
   headerOf,
+  aim,
 }: {
   container: RefObject<HTMLDivElement | null>;
   treeRef: { readonly current: IslandTree };
@@ -89,6 +109,8 @@ export function useIslandWindowMove({
   drop: (leafId: string, target: IslandDropTarget) => boolean;
   /** The title bar of an island, which stacks what is dropped on it. */
   headerOf: (leafId: string) => number;
+  /** The columns of the page first, then what the tiles answer. */
+  aim: IslandAim;
 }): { state: IslandWindowMove | null; start: (e: ReactPointerEvent<HTMLElement>, leafId: string, fromButton?: boolean) => void } {
   const [state, setState] = useState<IslandWindowMove | null>(null);
   const stageRef = useRef(stageOf);
@@ -99,6 +121,8 @@ export function useIslandWindowMove({
   refusalRef.current = refusalOf;
   const headerRef = useRef(headerOf);
   headerRef.current = headerOf;
+  const aimRef = useRef(aim);
+  aimRef.current = aim;
   const dropRef = useRef(drop);
   dropRef.current = drop;
   const cleanup = useRef<(() => void) | null>(null);
@@ -124,6 +148,7 @@ export function useIslandWindowMove({
     const startTree = treeRef.current;
     const { origin } = stage;
     const tile = !floatOf(startTree, leafId);
+    const hinted = !tile && e.pointerType !== 'touch';
     const width = Math.min(placed.width, tile ? TILE_OUTLINE.width : placed.width);
     const height = Math.min(placed.height, tile ? TILE_OUTLINE.height : placed.height);
     // The point of the header under the pointer stays under it, scaled with a narrower outline.
@@ -133,22 +158,26 @@ export function useIslandWindowMove({
     let started = false;
     let travelled = false;
     let target: IslandDropTarget | null = null;
+    let last: PointerAt | null = null;
 
     const refusalOf = (t: IslandDropTarget) => refusalRef.current(source, t);
-    const targetAt = (ev: PointerEvent): IslandDropTarget | null => {
+    const targetAt = (ev: PointerAt): IslandDropTarget | null => {
       const stage = stageRef.current(source);
       travelled ||= Math.hypot(ev.clientX - from.x, ev.clientY - from.y) >= WINDOW_DOCK_TRAVEL;
       if (!stage || !travelled) return null;
+      // A popup is moved for its own sake: it docks on purpose only.
+      if (!tile && !ev.shiftKey) return null;
       const { box, layout } = stage;
       const x = ev.clientX - origin.left;
       const y = ev.clientY - origin.top;
       if (tile && ev.altKey) return { kind: 'float', rect: floatRectAt((x - box.x) / box.width, (y - box.y) / box.height) };
       const popups = new Set((stage.tree.floats ?? []).map((f) => f.leaf.id));
       const bars = { headerOf: headerRef.current, tabIndexAt: tabIndexIn(frame, origin.left) };
-      const aimed = tileMoveTargetAt(layout, box, x, y, stage.tree, popups, !tile, bars);
+      const aimed = aimRef.current(source, stage, ev.clientX, ev.clientY, () => tileMoveTargetAt(layout, box, x, y, stage.tree, popups, !tile, bars));
       return aimed && refusalOf(aimed) !== 'self' ? aimed : null;
     };
-    const move = (ev: PointerEvent) => {
+    const move = (ev: PointerAt) => {
+      last = { clientX: ev.clientX, clientY: ev.clientY, altKey: ev.altKey, shiftKey: ev.shiftKey };
       if (!started) {
         if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < WINDOW_MOVE_THRESHOLD) return;
         started = true;
@@ -176,9 +205,10 @@ export function useIslandWindowMove({
       target = targetAt(ev);
       const next = target;
       const refused = next && refusalOf(next);
-      setState((old) => (old && sameDropTarget(old.target, next) && old.refused === refused && !outline && !old.outline && sameShift(old.shift, shift)
+      const hint = !hinted || next ? null : ev.shiftKey ? 'edge' : 'key';
+      setState((old) => (old && sameDropTarget(old.target, next) && old.refused === refused && !outline && !old.outline && sameShift(old.shift, shift) && old.hint === hint
         ? old
-        : { leafId, target: next, refused, outline, shift }));
+        : { leafId, target: next, refused, outline, shift, hint }));
     };
     const finish = (commit: boolean) => {
       cleanup.current?.();
@@ -193,9 +223,18 @@ export function useIslandWindowMove({
       // A popup left where it is: written once, now that the gesture is over.
       if (!tile) applyRef.current((tr) => ({ tree: tr, refused: null }), true, true);
     };
-    const up = () => finish(true);
+    const up = (ev: PointerEvent) => {
+      // The release has the last word: a Shift let go while another window had the keyboard was never heard.
+      if (!tile && !ev.shiftKey) target = null;
+      finish(true);
+    };
     const cancel = () => finish(false);
+    // Shift pressed or let go with the pointer still: the place shows or goes at once.
+    const shiftChanged = (ev: KeyboardEvent) => {
+      if (ev.key === 'Shift' && !ev.repeat && !tile && started && last) move({ ...last, shiftKey: ev.type === 'keydown' });
+    };
     const key = (ev: KeyboardEvent) => {
+      shiftChanged(ev);
       if (ev.key !== 'Escape') return;
       ev.preventDefault();
       ev.stopPropagation();
@@ -205,12 +244,14 @@ export function useIslandWindowMove({
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
     window.addEventListener('keydown', key, true);
+    window.addEventListener('keyup', shiftChanged, true);
     cleanup.current = () => {
       cleanup.current = null;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('keydown', key, true);
+      window.removeEventListener('keyup', shiftChanged, true);
       if (handle.isConnected && handle.hasPointerCapture?.(pointerId)) handle.releasePointerCapture(pointerId);
       setIslandWindowMoving(false);
       setState(null);

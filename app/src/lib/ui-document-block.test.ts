@@ -169,6 +169,36 @@ test('the bridge answers the iframe\'s own window only, from an opaque origin on
   await m.unmount();
 });
 
+test('a card moved in the page loads its document again and keeps it; a document that navigates is taken away', async () => {
+  const m = await mount();
+  const frame = m.iframe()!;
+  const load = () => m.act(() => { frame.dispatchEvent(new m.win.Event('load')); });
+  const initialize = async () => {
+    const posted: Array<{ id?: number; method?: string }> = [];
+    Object.defineProperty(frame.contentWindow!, 'postMessage', { configurable: true, value: (message: { id?: number }) => posted.push(message) });
+    await m.act(() => {
+      m.win.dispatchEvent(new m.win.MessageEvent('message', { data: { jsonrpc: '2.0', id: 1, method: 'ui/initialize', params: {} }, origin: 'null', source: frame.contentWindow }));
+    });
+    return posted.filter(({ id }) => id === 1).length;
+  };
+  await initialize();
+  await load();
+  const first = frame.contentWindow;
+  for (let move = 0; move < 2; move++) {
+    // What React does to a kept card whose neighbours changed order: the node is inserted again.
+    const place = document.getElementById('root')!;
+    place.parentElement!.append(place);
+    assert.notEqual(frame.contentWindow, first, 'the browser gives the moved iframe another window');
+    if (move === 0) assert.equal(await initialize(), 1, 'its scripts speak before it is loaded, and are answered');
+    await load();
+    assert.equal(m.iframe(), frame, 'the document is still shown');
+  }
+  await load();
+  assert.equal(m.iframe(), null, 'a second load in the same window: it left');
+  assert.match(document.body.textContent ?? '', /This document left its page/);
+  await m.unmount();
+});
+
 test('after a reload the card is rebuilt from the event, its view read before the iframe mounts', async () => {
   const answered = await mount({ status: 'answered' });
   assert.ok(answered.requests.includes(`/api/ui/ui-documents/${ID}`), 'the view is read before the iframe');

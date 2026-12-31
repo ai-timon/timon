@@ -197,7 +197,7 @@
     },
     "plugin_spawn_quota": {
       "title": "Le plugin `{pluginId}` a atteint son quota de lancements",
-      "body": "{count} missions en {minutes} min{extra, plural, =0 {} other {, et `{via}` en a demandé # de plus}}. Relevez `pluginPolicy.spawn.max` si c’est attendu."
+      "body": "{count} missions en {minutes} min{extra, plural, =0 {} other {, et `{via}` en a demandé # de plus}}, pour une limite de {max}. {refused, select, all {`pluginPolicy.spawn.max` vaut 0 dans timon.config.json, ce qui refuse tous les plugins.} other {Si c’est attendu, un superadmin peut changer la limite de ce plugin sur sa page dans Marketplace, onglet Autorisations.}}"
     },
     "plugin_package_takeover": {
       "title": "Le plugin `{id}` vient désormais d’un autre paquet",

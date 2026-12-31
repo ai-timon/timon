@@ -13,7 +13,7 @@ import { startMicrophoneCapture } from './audio-capture';
 import { AUTO_CHOICE, dictationChoice, resetDictationChoice, subscribeDictationChoice, type DictationChoice } from './choice';
 import { admitEngine, type ConsentRequest } from './consent';
 import type { DictationAvailability } from './contract';
-import { engineDestination, isProductEngine, LOCAL_DICTATION_PLUGIN } from './destination';
+import { CHOSEN_ONLY_PLUGINS, engineDestination, isProductEngine, LOCAL_DICTATION_PLUGIN } from './destination';
 import { EngineRecognition, type RecognitionLike } from './engine-recognition';
 import { dictationEngine, dictationEngines, knownAvailability, subscribeDictationEngines } from './engines';
 import { systemMicrophone } from './microphone';
@@ -63,7 +63,7 @@ export function dictationRoute(env: RouteEnv): DictationRoute {
   }
   // Unknown yet counts as usable: the first click must not be refused for a
   // state still in flight; the engine answers the start itself.
-  const usable = env.engines.find((engine) => engine.availability !== 'unavailable');
+  const usable = env.engines.find((engine) => engine.availability !== 'unavailable' && !CHOSEN_ONLY_PLUGINS.has(engine.pluginId ?? ''));
   const engineRoute: EngineRoute | null = usable ? `engine:${usable.id}` : null;
   if (webSpeechWithoutEngine(env)) return engineRoute ?? 'unavailable-desktop';
   if (env.webSpeech) return 'web-speech';

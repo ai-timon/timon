@@ -28,7 +28,7 @@ const { createBodyParser } = await import('../../kernel/body-parser.js');
 const { registerRoutes } = await import('./routes.js');
 const { attachPluginLoader } = await import('../../plugins/runtime.js');
 const { CONFIG_FILE, config, loadConfig, setConfig } = await import('../../config/load.js');
-const { assertSpawnApproved, resetPluginPolicyState, setPluginSpawnStanding, PluginPolicyError } = await import('../../plugins/policy.js');
+const { assertSpawnAllowed, assertSpawnApproved, resetPluginPolicyState, spawnCardsSettled, setPluginSpawnStanding, PluginPolicyError } = await import('../../plugins/policy.js');
 
 const { pluginSpawnApprover } = await import('../../plugins/spawn-approver.js');
 const recordedApprover = (id: string): string | null =>
@@ -154,7 +154,7 @@ test('a superadmin allows it: file and live policy at once, the next spawn goes 
   assert.doesNotThrow(() => assertSpawnApproved('acme-bot'), 'no restart needed');
   assert.equal(pluginSpawnApprover('acme-bot'), admin.id, 'its missions run on the subscription of the person who allowed it');
   assert.deepEqual(await spawnRight('acme-bot'), {
-    scope: SPAWN, state: 'approved', withdraw: true, max: 5, windowMs: 3_600_000, payer: { email: admin.email },
+    scope: SPAWN, state: 'approved', withdraw: true, max: 5, sharedMax: 5, windowMs: 3_600_000, payer: { email: admin.email },
   });
   assert.deepEqual(
     (JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) as { pluginPolicy: { spawn: { denied: string[] } } }).pluginPolicy.spawn.denied,
@@ -243,7 +243,7 @@ test('a signed plugin gets its approver without a line in `spawn.approved`', asy
   assert.equal(config().pluginPolicy.spawn.approved.includes('acme-signed'), false);
   assert.equal(pluginSpawnApprover('acme-signed'), admin.id);
   assert.deepEqual(await spawnRight('acme-signed'), {
-    scope: SPAWN, state: 'signed', withdraw: false, max: 5, windowMs: 3_600_000, payer: { email: admin.email },
+    scope: SPAWN, state: 'signed', withdraw: false, max: 5, sharedMax: 5, windowMs: 3_600_000, payer: { email: admin.email },
   });
 
   // Another active superadmin, by email or id; a plain user never.
@@ -268,6 +268,79 @@ test('the approver body is strict, the plugin must be installed, declare the rig
   assert.equal(refused.status, 409);
   assert.equal(refused.json.error, 'spawn-not-allowed');
   assert.equal(recordedApprover('acme-bot'), null);
+});
+
+// One plugin's own mission limit (`pluginPolicy.spawn.byPlugin`), set from its sheet.
+const setLimit = (id: string, limit: unknown, as: Caller = 'admin') => call(`/api/plugins/-/rights/${id}/spawn-limit`, { limit }, as);
+const limitsOnDisk = () => loadConfig(CONFIG_FILE, { readonly: true }).pluginPolicy.spawn.byPlugin;
+
+test('a mission limit: anonymous, a non-superadmin, the daemon token, a mission and the plugin itself are all refused', async () => {
+  setPluginSpawnStanding('acme-bot', { trust: 'unsigned', declaresSpawn: true });
+  assert.equal((await allow('acme-bot')).status, 200);
+  assert.equal((await setLimit('acme-bot', 'unlimited', null)).status, 401);
+  for (const as of ['bob', 'daemon', 'mission', 'plugin'] as const) {
+    assert.equal((await setLimit('acme-bot', 'unlimited', as)).status, 403, as);
+  }
+  assert.deepEqual(limitsOnDisk(), {});
+  assert.deepEqual(config().pluginPolicy.spawn.byPlugin, {});
+  assert.equal((await withdraw('acme-bot')).status, 200);
+});
+
+test('a mission limit is a number, `shared` or `unlimited`, for an installed plugin that may start missions', async () => {
+  setPluginSpawnStanding('acme-bot', { trust: 'unsigned', declaresSpawn: true });
+  const early = await setLimit('acme-bot', 20);
+  assert.equal(early.status, 409);
+  assert.equal(early.json.error, 'spawn-not-allowed', 'no limit waits beside a plugin nobody allowed');
+  assert.equal((await setLimit('acme-refused', 20)).json.error, 'spawn-denied', 'the refusal is only in the file');
+  assert.equal((await setLimit('acme-reader', 20)).json.error, 'not-declared');
+  assert.equal((await setLimit('nobody-here', 20)).status, 404);
+  assert.equal((await setLimit('INVALID', 20)).status, 400);
+  assert.equal((await allow('acme-bot')).status, 200);
+  for (const limit of [-1, 1.5, 1001, '20', null, undefined, {}, 'none']) {
+    assert.equal((await setLimit('acme-bot', limit)).status, 400, String(limit));
+  }
+  assert.equal((await call('/api/plugins/-/rights/acme-bot/spawn-limit', { limit: 5, max: 9 })).status, 400);
+  assert.deepEqual(limitsOnDisk(), {});
+  assert.equal((await withdraw('acme-bot')).status, 200);
+});
+
+test('a mission limit applies at once, answers the quota card, is logged, and leaves with the approval', async () => {
+  setPluginSpawnStanding('acme-bot', { trust: 'unsigned', declaresSpawn: true });
+  assert.equal((await allow('acme-bot')).status, 200);
+  const spawnUntilRefused = (most: number): number => {
+    for (let n = 0; n < most; n++) try { assertSpawnAllowed('acme-bot'); } catch { return n; }
+    return most;
+  };
+  const quotaCard = async () => {
+    await spawnCardsSettled();
+    return dbApi.listActiveNotifications('action_required').find(({ anchor }) => anchor === 'plugin-spawn:acme-bot');
+  };
+  assert.equal(spawnUntilRefused(10), 5, 'the shared limit');
+  assert.match((await quotaCard())?.body ?? '', /limit of 5.*on its page in Marketplace/);
+
+  const raised = await setLimit('acme-bot', 7);
+  assert.equal(raised.status, 200);
+  const row = (raised.json.rights as Array<Record<string, unknown>>)[0]!;
+  assert.deepEqual([row.max, row.sharedMax, row.ownMax], [7, 5, 7]);
+  assert.equal(await quotaCard(), undefined, 'the card is answered');
+  assert.deepEqual(limitsOnDisk(), { 'acme-bot': 7 });
+  assert.equal(spawnUntilRefused(10), 2, 'no restart, and what it already started still counts');
+
+  assert.equal((await setLimit('acme-bot', 'unlimited')).status, 200);
+  assert.deepEqual(limitsOnDisk(), { 'acme-bot': null });
+  assert.equal(spawnUntilRefused(50), 50);
+  const logged = db.prepare("SELECT target FROM audit_log WHERE action = 'plugins.spawn.limit' ORDER BY rowid").all() as Array<{ target: string }>;
+  assert.deepEqual(logged.map(({ target }) => target), ['acme-bot:7', 'acme-bot:unlimited']);
+
+  assert.equal((await setLimit('acme-bot', 'shared')).status, 200);
+  assert.deepEqual(limitsOnDisk(), {});
+  assert.equal(spawnUntilRefused(1), 0);
+
+  assert.equal((await setLimit('acme-bot', 'unlimited')).status, 200);
+  const off = await withdraw('acme-bot');
+  assert.equal((off.json.rights as Array<Record<string, unknown>>)[0]!.max, 5);
+  assert.deepEqual(limitsOnDisk(), {}, 'a later approval starts from the shared limit');
+  assert.deepEqual(config().pluginPolicy.spawn.byPlugin, {});
 });
 
 test('the record lasts while the signature stands for the consent, then lapses', async () => {

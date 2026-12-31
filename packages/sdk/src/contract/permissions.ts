@@ -133,7 +133,8 @@ export type PluginPermission =
   | 'kanban-pipelines:write'
   | 'kanban-pipelines:extend'
   | 'approvals:read'
-  | 'mcp:attach';
+  | 'mcp:attach'
+  | 'data-sources:provide';
 /**
  * A runtime request for a permission already declared in the manifest (API 26).
  * `mcp:attach` names a server of the manifest's `mcpServers` by its `id` and

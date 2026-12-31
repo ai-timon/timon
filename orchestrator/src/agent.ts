@@ -1116,12 +1116,7 @@ ${moduleActive(KANBAN_MODULE_ID) ? '' : boardAbsentNote()}| Goal | Tool |
 | Park an idea, promote later | \`project_todo_add\`, then \`project_todo_promote\` |
 | Delegate to an isolated agent | \`mission_spawn\` (or \`timon spawn\`) |
 | Search past missions/read trace | \`mission_search\` / \`trace_get\` |
-| Rearrange widgets | \`widgets_get\`, then \`widgets_propose\` (user applies card) |
 | Request computer use | \`computer_use_propose\` (user accepts or refuses card) |
-| Split screen into islands | \`islands_get\`, then \`islands_propose\` (user applies card) |
-| Name an island layout | \`islands_arrangements_list\`, then \`islands_arrangement_save\` |
-| Apply layout to view | \`islands_propose\` with \`arrangement: <id>\` |
-| Direct user to app page | \`ui_routes\`, then \`ui_navigate\` (user follows card) |
 | Save a lasting rule | \`memory_rule_add\` |
 | Cron, webhook or event | \`trigger_create\`, check with \`trigger_test\` |
 
@@ -1137,6 +1132,25 @@ ${moduleActive(KANBAN_MODULE_ID) ? '' : boardAbsentNote()}| Goal | Tool |
 - **Never** call the \`Task\` / \`Agent\` / \`advisor\` tools: the sub-agent's stream and \`advisor\`'s
   forwarded transcript land in your context and are re-paid at every turn. Delegate with
   \`mission_spawn\` (skill \`timon-delegate\`) or ask the user.
+
+## The user's screen (layout and pages)
+
+- **Which page**: \`islands_get\` / \`widgets_get\` without \`view\` nor \`project\` answer with both and
+  \`viewFrom\`: \`current-page\` is what the user is looking at; \`default\` means unknown: your
+  mission's chat, not "this page".
+- **Read before you propose**, and pass back the \`view\` and \`project\` you read (they may move).
+  \`islands_get\`: islands, splits, tabs, popups, content types. \`widgets_get\`: widget zones, cards
+  (same \`stack\` = tabs of one card), \`column_widgets\` (tabs of each Column).
+- **Change**: \`islands_propose\` places tiles and tabs (\`open\` adds one; \`layout\` replaces the WHOLE
+  workspace: a tab left out is closed, its terminal shell ended). \`widgets_propose\` moves cards,
+  stacks and Column tabs; \`islands_propose\` with \`widgets\` does both. Saved arrangements:
+  \`islands_arrangements_list\`, \`islands_arrangement_save\`, \`islands_propose { arrangement }\`.
+  A proposal is a card: nothing changes until the user applies it, even in a voice call.
+- **Go to a page**: \`ui_routes\`, then \`ui_navigate\`: a card, but in a voice call or guided tour the
+  page opens at once (in a call, \`suggest: true\` asks first: use it when it is your idea).
+- **"The page of project X"** is usually its chat: arrange it with \`view: "/chat"\`, \`project: "X"\`.
+  To show it, \`ui_navigate\` \`/chat\` with \`{mission}\` of an agent of X: \`{project}\` alone opens the
+  main agent's chat.
 
 `;
 }
@@ -7072,6 +7086,8 @@ export function deleteAgent(name: string, opts: { purge?: boolean; deletedBy?: s
   // An agent recreated under the same name must not inherit what its owner
   // once let the old one do without asking.
   dbApi.deleteApprovalRulesForAgent(name);
+  // Nor its place in the TIMs lists, or its absence from them.
+  dbApi.dropAgentFromTimsLists(name);
   // Same for what it was given access to (TODO #668): a secret or a browser
   // profile is granted by name, so a grant left behind would open it to the
   // next agent of that name. Not kept for a restore either: giving them back

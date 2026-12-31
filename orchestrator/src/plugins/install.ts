@@ -39,7 +39,7 @@ import { purgePluginWebhookSecrets } from './webhooks.js';
 import { boundPluginPackages, signsUnsignedCopy } from './package-binding.js';
 import { closePluginSecretCards, revokePluginSecretGrants } from '../secrets/plugins.js';
 import { closePluginLaunchCard } from '../backends/launch-card.js';
-import { closePluginSpawnCards, narrowLivePluginGrants } from './policy.js';
+import { closePluginSpawnCards, narrowLivePluginGrants, setLivePluginSpawnLimit } from './policy.js';
 import { withdrawPluginUserConnections } from './user-connections-host.js';
 import { revokePluginAccountLinks } from './account-links-store.js';
 import { dropGooglePluginConsentsOf } from '../google-plugin-consents.js';
@@ -173,29 +173,38 @@ export function forgetPluginHttpHosts(id: string, file: string): string[] {
 }
 
 /**
- * Drops the id from `pluginPolicy.spawn.approved` and `pluginPolicy.kanban.projects`
- * (TODO #663), and says what it held. Same reason as the hosts above: approving
+ * Drops the id from `pluginPolicy.spawn.approved`, `pluginPolicy.spawn.byPlugin` (its
+ * own mission limit) and `pluginPolicy.kanban.projects` (TODO #663), and says what it held. Same reason as the hosts above: approving
  * an id to spawn is letting it spend the machine's AI subscriptions, and these
  * entries name the id, not the package. The file is written only if an entry
  * goes. The daemon, another process, follows on its own (`narrowLivePluginGrants`,
  * on the change of this very file). `spawn.denied` is left alone: the operator
  * refused the id, and a reinstall under it should still be refused.
  */
-export function forgetPluginPolicyGrants(id: string, file: string): { spawn: boolean; projects: string[] } {
+export function forgetPluginPolicyGrants(id: string, file: string): { spawn: boolean; limit: boolean; projects: string[] } {
   let cfg: Json;
-  try { cfg = readJson(file); } catch { return { spawn: false, projects: [] }; }
+  try { cfg = readJson(file); } catch { return { spawn: false, limit: false, projects: [] }; }
   const asObject = (v: unknown): Json => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Json) : {});
   const policy = asObject(cfg.pluginPolicy);
   const spawnSection = asObject(policy.spawn);
   const kanban = asObject(policy.kanban);
   const table = asObject(kanban.projects);
   const approved: unknown[] = Array.isArray(spawnSection.approved) ? spawnSection.approved : [];
+  const limits = asObject(spawnSection.byPlugin);
   const spawn = approved.includes(id);
+  const limit = Object.hasOwn(limits, id);
   const granted = Object.prototype.hasOwnProperty.call(table, id);
   const held: unknown = granted ? table[id] : [];
-  if (spawn || granted) {
+  if (spawn || limit || granted) {
     const next: Json = { ...policy };
-    if (spawn) next.spawn = { ...spawnSection, approved: approved.filter((entry) => entry !== id) };
+    if (spawn || limit) {
+      delete limits[id];
+      next.spawn = {
+        ...spawnSection,
+        ...(spawn ? { approved: approved.filter((entry) => entry !== id) } : {}),
+        ...(limit ? { byPlugin: limits } : {}),
+      };
+    }
     if (granted) {
       delete table[id];
       next.kanban = { ...kanban, projects: table };
@@ -203,8 +212,11 @@ export function forgetPluginPolicyGrants(id: string, file: string): { spawn: boo
     cfg.pluginPolicy = next;
     writeJson(file, cfg);
   }
-  if (file === CONFIG_FILE) narrowLivePluginGrants(file);
-  return { spawn, projects: Array.isArray(held) ? held.filter((p): p is string => typeof p === 'string') : [] };
+  if (file === CONFIG_FILE) {
+    narrowLivePluginGrants(file);
+    setLivePluginSpawnLimit(id, 'shared');
+  }
+  return { spawn, limit, projects: Array.isArray(held) ? held.filter((p): p is string => typeof p === 'string') : [] };
 }
 
 /**

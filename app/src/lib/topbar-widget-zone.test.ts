@@ -12,7 +12,7 @@ import test from 'node:test';
  */
 async function mountZones(stored: unknown[]) {
   const { JSDOM } = await import('jsdom');
-  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const install = (key: string, value: unknown) => {
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
   };
@@ -20,6 +20,9 @@ async function mountZones(stored: unknown[]) {
     install(key, key === 'window' ? dom.window : (dom.window as unknown as Record<string, unknown>)[key]);
   }
   install('self', dom.window);
+  // What the menu of a card needs to open.
+  install('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  for (const key of ['DOMRect', 'MouseEvent', 'MutationObserver', 'HTMLInputElement', 'HTMLButtonElement', 'FocusEvent', 'CustomEvent', 'DocumentFragment']) install(key, (dom.window as unknown as Record<string, unknown>)[key]);
   // The widget window (opened to arm the drop targets) moves focus, which
   // dnd-kit hands back on the next frame.
   install('requestAnimationFrame', (cb: (t: number) => void) => setTimeout(() => cb(Date.now()), 16));
@@ -109,14 +112,14 @@ test('the top bar zone paints its widget flat, and lets it be dragged but not do
     assert.ok(seen.droppables.includes('insert:plugin:fixture:bell'));
     assert.ok(!seen.droppables.includes('dock:plugin:fixture:bell'), 'no stack of tabs on a 36px line');
     assert.ok(seen.droppables.includes('dock:plugin:fixture:card'), 'a rail card still docks');
-    // No resize handle and no style menu in the bar: grip and cross only.
+    // No resize handle in the bar: the menu only, which the Tab key reaches.
     assert.ok(!card.querySelector('[role="separator"]'));
-    const grip = card.querySelector<HTMLElement>('[aria-roledescription="draggable"]');
-    assert.ok(grip, 'the bell has its grip while the widget window is open');
-    assert.equal(grip.getAttribute('tabindex'), '0');
+    const menu = card.querySelector<HTMLElement>('[data-tile-menu-button]');
+    assert.ok(menu, 'the bell has its menu while the widget window is open');
+    assert.ok(menu.tabIndex >= 0, 'reachable from the keyboard');
 
     // Lifting the rail card (no flat form) greys the bar out before the drop.
-    const cardGrip = document.querySelector<HTMLElement>('[data-widget-id="plugin:fixture:card"] [aria-roledescription="draggable"]')!;
+    const cardGrip = document.querySelector<HTMLElement>('[data-widget-id="plugin:fixture:card"] [data-card-title]')!;
     await React.act(async () => {
       cardGrip.focus();
       cardGrip.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }));
@@ -125,15 +128,23 @@ test('the top bar zone paints its widget flat, and lets it be dragged but not do
     assert.equal(seen.dragging, 'plugin:fixture:card');
     assert.equal(bar.getAttribute('aria-disabled'), 'true', 'the bar refuses a card without a flat form');
     assert.ok(!seen.droppables.includes('zone:topbar.widget'));
+    // dnd-kit listens for the next key one tick after the lift.
+    await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     await React.act(async () => {
       document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     });
     await until(() => seen.dragging === null, 'Escape to put the card back');
 
-    // Lifting the bell leaves the rail open to it.
+    // Lifting the bell, by "Move" in its menu, leaves the rail open to it.
     await React.act(async () => {
-      grip.focus();
-      grip.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }));
+      menu.focus();
+      menu.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    const move = () => document.querySelector<HTMLElement>('[role="menuitem"][data-tile-menu="move"]');
+    await until(() => move() !== null, 'the menu of the bell to open');
+    await React.act(async () => {
+      move()!.focus();
+      move()!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     });
     await until(() => seen.dragging !== null, 'the keyboard to lift the bell');
     assert.equal(seen.dragging, 'plugin:fixture:bell');

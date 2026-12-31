@@ -876,6 +876,35 @@
   }
 }
 
+/* A mission in a turn, in a list of work (`components/running-dots.tsx`). */
+@keyframes timon-running {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.55; }
+  40%           { transform: translateY(-4px); opacity: 1; }
+}
+
+.timon-running {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 10px;
+}
+
+.timon-running > i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: hsl(var(--warning));
+  box-shadow: 0 0 6px hsl(var(--warning) / 0.6);
+  animation: timon-running 1.05s ease-in-out infinite;
+}
+
+.timon-running > i:nth-child(2) { animation-delay: 0.15s; }
+.timon-running > i:nth-child(3) { animation-delay: 0.3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .timon-running > i { animation: none; }
+}
+
 /* A featured card (the MCP page's "Timon in your other tools"): soft light
    pools of the theme's primary on a surface one step above the page, like the
    site's footer. Each pool keeps the primary's own lightness at a low alpha:
@@ -1036,12 +1065,15 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
 .widget-frame[data-transparent] > .widget-content > [data-timon-plugin] > section > header,
 .widget-frame[data-transparent] > .widget-content > [data-timon-plugin] > section > div,
 .widget-frame[data-transparent] .agent-chat-content { background: transparent; backdrop-filter: none; box-shadow: none; }
-.widget-stack > .widget-content > section,
-.widget-stack > .widget-content > [data-timon-plugin] > section { border: 0; border-radius: 0; box-shadow: none; }
-.widget-stack > .widget-content > section > header > span:first-child,
-.widget-stack > .widget-content > [data-timon-plugin] > section > header > span:first-child { display: none; }
-.widget-stack > .widget-content > section > header,
-.widget-stack > .widget-content > [data-timon-plugin] > section > header { min-height: 36px; padding-block: 0; }
+/* The card is the frame and its header says the title (`tile-header.tsx`): the
+   widget's own frame and title would draw a second one inside it. What is left
+   of its header, its buttons, is a row under the card's. */
+.widget-framed > .widget-content > section,
+.widget-framed > .widget-content > [data-timon-plugin] > section { border: 0; border-radius: 0; box-shadow: none; }
+.widget-framed > .widget-content > section > header > span:first-child,
+.widget-framed > .widget-content > [data-timon-plugin] > section > header > span:first-child { display: none; }
+.widget-framed > .widget-content > section > header,
+.widget-framed > .widget-content > [data-timon-plugin] > section > header { min-height: 36px; padding-block: 0; }
 /* A chat in a widget card takes its margins from the card (the maintainer, 05/11/2026).
    Bordered: the same small margin on the sides and under the composer, inside
    the card's edge. Borderless: none at all, so it lines up with the widgets
@@ -1092,14 +1124,15 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
   --timon-glass-widget-blur-filter: blur(var(--timon-glass-widget-blur, 16px)) saturate(1.4);
   --timon-glass-bubble-filter: blur(calc(var(--timon-glass-bubble-blur, 16px) * 0.75)) saturate(1.3);
 }
-html[data-glass] :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .timon-nav-rail, .widget-stack),
-html[data-glass] .widget-frame:not(.widget-stack):not([data-transparent]) > .widget-content > section {
+html[data-glass] :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .timon-nav-rail, .widget-framed),
+html[data-glass] .widget-frame:not(.widget-framed):not([data-transparent]) > .widget-content > section {
   background: transparent;
   isolation: isolate;
 }
 html[data-glass] :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .widget-frame > .widget-content > section) { position: relative; }
-html[data-glass] :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .timon-nav-rail, .widget-stack)::before,
-html[data-glass] .widget-frame:not(.widget-stack):not([data-transparent]) > .widget-content > section::before {
+html[data-glass] :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .timon-nav-rail)::before,
+html[data-glass] .widget-framed:not([data-transparent])::before,
+html[data-glass] .widget-frame:not(.widget-framed):not([data-transparent]) > .widget-content > section::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -1113,8 +1146,8 @@ html[data-glass] :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe
   backdrop-filter: var(--timon-glass-chrome-filter);
 }
 /* A widget's glass follows the glass scope of its island (below). */
-html[data-glass] .widget-stack::before,
-html[data-glass] .widget-frame:not(.widget-stack):not([data-transparent]) > .widget-content > section::before {
+html[data-glass] .widget-framed:not([data-transparent])::before,
+html[data-glass] .widget-frame:not(.widget-framed):not([data-transparent]) > .widget-content > section::before {
   background: var(--timon-glass-widget-fill);
   -webkit-backdrop-filter: var(--timon-glass-widget-filter);
   backdrop-filter: var(--timon-glass-widget-filter);
@@ -1123,7 +1156,8 @@ html[data-glass] .widget-frame:not(.widget-stack):not([data-transparent]) > .wid
 html[data-glass] { --timon-chrome-fill: var(--timon-glass-chrome-bg); }
 /* Inner layers that paint their own card colour would cover the glass. */
 html[data-glass] .widget-frame:not([data-transparent]) > .widget-content > section > :is(header, div),
-html[data-glass] .widget-stack > .widget-content > section { background: transparent; }
+html[data-glass] .widget-framed > .widget-content > [data-timon-plugin] > section > :is(header, div),
+html[data-glass] .widget-framed > .widget-content > :is(section, [data-timon-plugin] > section) { background: transparent; }
 
 /* Glass scope (Settings → Appearance, an island's menu; lib/glass-scope.ts).
  * `island`: each island is ONE frosted plate and its widgets, without a blur
@@ -1207,6 +1241,8 @@ html[data-glass] [data-island-float]::before {
   -webkit-backdrop-filter: var(--timon-glass-widget-blur-filter);
   backdrop-filter: var(--timon-glass-widget-blur-filter);
 }
+/* Asked to be transparent, a popup keeps only the light veil its content is read on (`IslandPlate`). */
+html[data-glass] [data-island-float][data-transparent]::before { display: none; }
 /* The island's own frost (`GlassClear`): a fixed copy of the wallpaper, so it
  * lines up with the real one, and a layer that blurs that copy and tints it.
  * The wrapper's mask makes it a backdrop root: the blur reads the copy only,
@@ -1347,46 +1383,88 @@ html.dark[data-glass-bubbles] .chat-bubble[data-glass-surface='agent'][data-glas
 html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visible]::before {
   background: color-mix(in srgb, var(--bubble-user) calc(var(--timon-glass-bubble-alpha, 0.55) * 100%), transparent);
 }
+/* End of frosted glass. */
 
-/* Tabs are a segmented control (shadcn "tabs"): a muted pill holding the
- * titles, the active one raised on the background colour, sitting inside the
- * card at its top. */
-/* Scrolling stays (wheel, touch, keyboard); only the bar goes — a native
- * scrollbar inside the pill would cut it in two. */
-.widget-tablist { scrollbar-width: none; }
-.widget-tablist::-webkit-scrollbar { display: none; }
-/* The page of a column on a phone (chat-rails.tsx): its tabs keep their whole
- * title and the strip slides, without handing the rest of the move over. */
-.chat-widget-page .widget-tablist { overscroll-behavior-x: contain; }
-.chat-widget-page .widget-tab { flex-shrink: 0; }
-/* Set by `fitTabs` when a title would be cut at the roomy size. */
-.widget-tablist[data-tight] > [role="tab"] { gap: 2px; padding-inline: 2px; font-size: 10.5px; min-width: 34px; }
-/* A title bar is a handle, not text to select: no I-beam over the title
- * before the hint shows, and a press there never starts a selection. Fields
+/* The thumb is laid over the header's lower padding. Even a system with classic
+   scrollbars gives the pills the same space before and after overflow. */
+.tile-tab-scrollbar {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .tile-tab-scroll:hover > .tile-tab-scrollbar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.tile-tab-strip {
+  --tab-fade-left: black;
+  --tab-fade-right: black;
+  background: var(--kit-surface-sunken);
+  border-radius: var(--kit-radius-control);
+  overscroll-behavior-x: contain;
+  mask-image: linear-gradient(to right, var(--tab-fade-left), black 16px, black calc(100% - 16px), var(--tab-fade-right));
+}
+.tile-tab-strip[data-hidden-left] { --tab-fade-left: transparent; }
+.tile-tab-strip[data-hidden-right] { --tab-fade-right: transparent; }
+.tile-tab:not([data-selected], :hover, :focus-within) > [data-tile-tab-close] { opacity: 0; }
+.tile-tab:not([data-selected], :hover, :focus-within) > [data-tile-tab-close]:not(:focus) { pointer-events: none; }
+/* A title bar is a handle, not text to select: no I-beam over the
+ * title, and a press there never starts a selection. Fields
  * placed in a header keep their own cursor. */
 .widget-frame > .widget-content > section > header,
 .widget-frame > .widget-content > [data-timon-plugin] > section > header,
-.widget-frame > .widget-tabbar { cursor: default; user-select: none; -webkit-user-select: none; }
+.widget-frame > .widget-header { user-select: none; -webkit-user-select: none; }
+.widget-frame > .widget-content > section > header,
+.widget-frame > .widget-content > [data-timon-plugin] > section > header { cursor: default; }
 .widget-frame > .widget-content > section > header :is(input, textarea, [contenteditable="true"]),
 .widget-frame > .widget-content > [data-timon-plugin] > section > header :is(input, textarea, [contenteditable="true"]) { cursor: text; user-select: text; -webkit-user-select: text; }
-/* The drag hint: once the pointer has rested on a card's title, the title bar
- * (a stack's tab strip, a whole bare form) takes the open hand. Its controls
- * keep their own cursor. */
-.widget-frame[data-drag-ready] > .widget-content > section > header,
-.widget-frame[data-drag-ready] > .widget-content > [data-timon-plugin] > section > header,
-.widget-frame[data-drag-ready] > .widget-tabbar,
-.widget-frame[data-drag-ready] > .widget-tabbar [role="tab"],
-.widget-frame[data-drag-ready][data-compact] { cursor: grab; }
-/* A widget in the hand: the closed hand over the whole window until it drops. */
-.widget-dragging, .widget-dragging * { cursor: grabbing !important; }
+/* A lone widget is also lifted by the row of its own under the card's header. */
+.widget-frame:not([data-tabbed], [data-compact]) > .widget-content > section > header,
+.widget-frame:not([data-tabbed], [data-compact]) > .widget-content > [data-timon-plugin] > section > header { cursor: move; }
+/* The drag hint of a bare form, which has no header: once the pointer has
+ * rested on it, all of it takes the move cursor. */
+.widget-frame[data-drag-ready][data-compact] { cursor: move; }
+/* A widget being moved: the same cursor over the whole window until it drops. */
+.widget-dragging, .widget-dragging * { cursor: move !important; }
 /* Untitled: the header keeps its buttons, loses its title, and goes away when
  * nothing is left in it. */
 .widget-frame[data-untitled] > .widget-content > section > header > span:first-child,
 .widget-frame[data-untitled] > .widget-content > [data-timon-plugin] > section > header > span:first-child { display: none; }
 .widget-frame[data-untitled] > .widget-content > section > header:not(:has(button, a, input, select)),
 .widget-frame[data-untitled] > .widget-content > [data-timon-plugin] > section > header:not(:has(button, a, input, select)) { display: none; }
+/* Hidden header (the widget's menu): out of the flow, so the content takes its
+ * room, and laid over it when it shows: pointed at from the card's top edge
+ * (`data-header-shown`), reached by the keyboard, or with a menu of its own
+ * open. Kept in the page and never `display: none`, or the Tab key could not
+ * reach it. The attribute is doubled to win over the glass and transparent
+ * rules, which would let the content read through it. */
+.widget-frame[data-header-hidden][data-header-hidden] > .widget-header,
+.widget-frame[data-header-hidden][data-header-hidden] > .widget-content > section > header,
+.widget-frame[data-header-hidden][data-header-hidden] > .widget-content > [data-timon-plugin] > section > header {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 25;
+  margin: 0;
+  border-radius: calc(var(--radius) + 4px) calc(var(--radius) + 4px) 0 0;
+  background: hsl(var(--popover));
+  box-shadow: 0 6px 12px -8px rgb(0 0 0 / 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms;
+}
+/* The widget's own buttons come out under the card's header, or the tab strip. */
+.widget-framed[data-header-hidden][data-header-hidden] > .widget-content > section > header,
+.widget-framed[data-header-hidden][data-header-hidden] > .widget-content > [data-timon-plugin] > section > header { top: 2rem; border-radius: 0; }
+.widget-frame[data-header-hidden][data-header-hidden]:is(
+  [data-header-shown],
+  :has(> .widget-header :is(:focus-visible, [aria-haspopup][aria-expanded="true"])),
+  :has(> .widget-content > section > header :is(:focus-visible, [aria-haspopup][aria-expanded="true"])),
+  :has(> .widget-content > [data-timon-plugin] > section > header :is(:focus-visible, [aria-haspopup][aria-expanded="true"]))
+) :is(.widget-header, .widget-content > section > header, .widget-content > [data-timon-plugin] > section > header) { opacity: 1; pointer-events: auto; }
 /* The same on a phone for the only card of a column, which the top bar names
  * right above it. The missions list may stand there without a frame. */
+.chat-widget-page[data-titled-above] .widget-frame:not([data-column-card]) > .widget-header:not(.widget-tabbar, [data-widget-columns] *) { display: none; }
 .chat-widget-page[data-titled-above] > section > header > span:first-child,
 .chat-widget-page[data-titled-above] .widget-frame > .widget-content > section > header > span:first-child,
 .chat-widget-page[data-titled-above] .widget-frame > .widget-content > [data-timon-plugin] > section > header > span:first-child { display: none; }
@@ -1452,9 +1530,24 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
 }
 
 .widget-zone:not([data-orientation="horizontal"]) > .widget-frame ~ .widget-frame { margin-top: 12px; }
+/* The room of the dashes of a "Column", above its frame (`COLUMN_STRIP_PX`),
+ * and under the gap that is dragged to resize when another card is over it. */
+.widget-zone > .widget-frame[data-column-card] { margin-top: 28px; }
+.widget-zone:not([data-orientation="horizontal"]) > .widget-frame ~ .widget-frame[data-column-card] { margin-top: 40px; }
+/* A widget with nothing to say here (no container in this project) keeps its
+ * title in a "Column", not a share of its height left blank: the others take it.
+ * Nothing, in its frame (`tile.tsx`) or without one, scoped to its package or not. */
+@media (min-width: 768px) {
+  [data-widget-columns] .widget-zone > .widget-framed:not(.widget-stack):has(
+    > .widget-content:empty,
+    > .widget-content > [data-timon-plugin]:only-child:empty,
+    > .widget-content > section > div:last-child:empty,
+    > .widget-content > section > div:last-child > [data-timon-plugin]:only-child:empty
+  ) { flex: none !important; min-height: 0 !important; }
+}
 
-.widget-stack > .widget-content > section > header:not(:has(button, a, input, select)),
-.widget-stack > .widget-content > [data-timon-plugin] > section > header:not(:has(button, a, input, select)) { display: none; }
+.widget-framed > .widget-content > section > header:not(:has(button, a, input, select)),
+.widget-framed > .widget-content > [data-timon-plugin] > section > header:not(:has(button, a, input, select)) { display: none; }
 
 
 /* The desktop window without the system's title bar (`components/window-frame.tsx`).
@@ -1521,7 +1614,7 @@ html[data-timon-drag] .timon-topbar-bar .widget-frame *:not(
   [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], [role='tooltip'], [aria-modal='true'],
   [data-radix-popper-content-wrapper], .timon-window-layer
 ),
-html[data-timon-drag] :is([data-island-tab], .timon-nav-rail, .timon-island, [data-standalone-bar] ~ *) :is(
+html[data-timon-drag] :is([data-island-tab], [data-island-header], .timon-nav-rail, .timon-island, [data-standalone-bar] ~ *) :is(
   a, button, input, select, textarea, label, summary, iframe,
   [role='button'], [role='link'], [role='menuitem'], [role='tab'], [role='combobox'], [role='switch'], [role='checkbox'], [role='slider'], [role='option'],
   [tabindex]:not([tabindex='-1']), [contenteditable]:not([contenteditable='false']), .widget-frame

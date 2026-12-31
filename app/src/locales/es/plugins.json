@@ -316,6 +316,8 @@
       "title": "Iniciar misiones",
       "lead": "Cada misión que inicia usa las suscripciones de IA de este equipo.",
       "quota": "Como máximo {max, plural, one {# misión} other {# misiones}} cada {minutes} min, el límite común a todos los plugins.",
+      "quotaOwn": "Como máximo {max, plural, one {# misión} other {# misiones}} cada {minutes} min, un límite propio de este plugin.",
+      "quotaUnlimited": "Sin límite en el número de misiones.",
       "allow": "Permitirle iniciar misiones",
       "allowHint": "Sin marcar, su primera misión se rechaza y una tarjeta se lo pregunta. Puede permitirlo más tarde desde su ficha.",
       "state": {
@@ -460,6 +462,7 @@
         "onboarding": "Leer tus respuestas de la bienvenida",
         "dictation": "Proporcionar un motor de dictado",
         "callSphere": "Dibujar la esfera de las llamadas de voz",
+        "dataSources": "Proporcionar datos en directo a tus widgets libres",
         "forge": "Leer o proponer cambios en plataformas de código",
         "google": "Usar tu conexión con Google",
         "approvals": "Ver las aprobaciones pendientes en sus propias tareas",
@@ -622,6 +625,10 @@
         "label": "Chat del agente",
         "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
       },
+      "blank-widget": {
+        "label": "Widget libre",
+        "description": "Una tarjeta vacía para tu cockpit que un agente rellena y actualiza cuando se lo pides."
+      },
       "company": {
         "label": "Empresa",
         "description": "Organiza tus agentes en un organigrama editable."
@@ -723,6 +730,9 @@
       "local-dictation": {
         "label": "Dictado local",
         "description": "Voz a texto en este ordenador: lo que dices no se envía a ningún sitio."
+      },
+      "tinyasr": {
+        "description": "Dictado experimental en inglés y francés con un modelo pequeño que descargas. Tu voz se queda en la ventana de Timon."
       },
       "theme-timon": {
         "description": "Los colores de Timon, en oscuro y en claro."

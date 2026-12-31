@@ -806,6 +806,18 @@ lists them and calls the one it chose. A job acts for a named account with
 
 ***
 
+### dataSources
+
+> **dataSources**: [`PluginDataSources`](PluginDataSources.md)
+
+Live figures for the blank widgets (API 44), permission
+`data-sources:provide`. A source joins the catalogue agents pick from when
+they draw a widget; Timon reads it for the widget's owner while the widget
+is on screen. Fetching and secrets stay in the plugin (`ctx.fetch`,
+`ctx.secrets`), whose `read` runs outside any request.
+
+***
+
 ### docs
 
 > **docs**: `object`
@@ -2128,8 +2140,9 @@ bounded by the caller like `list`: in a request, the missions of that
 account (and the right on that account); in a job, the missions owned by
 `plugin:<id>`. A mission outside that view answers `not_found`. `send`,
 `fork` and `summarize` consume the machine's AI subscription and so go
-through `pluginPolicy.spawn` (approval, quota) like `spawn`. Errors carry a
-`code` (`PluginMissionErrorCode`).
+through `pluginPolicy.spawn` like `spawn`: the approval always, the quota
+unless a signed-in person made the request and the plugin has not started to
+answer it. Errors carry a `code` (`PluginMissionErrorCode`).
 
 `spawn` also takes `model`, `backend`, `extraSkills`, `extraMcp`, `allow`
 (API 10): without `agents:privileged-config` on the calling account (a job

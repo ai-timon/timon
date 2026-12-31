@@ -55,7 +55,7 @@ await timon.openLink('https://example.com');// https only, opened outside the ap
 await timon.fullscreen(true);               // false to come back inline
 ```
 
-The answer, a link or full screen are accepted only after a real click or key press in the document, and only once per document for the answer. A click on an `<a href>` goes through `openLink`: the frame itself never navigates. The page receives a `timon:teardown` event on `window` just before the card removes it. Theme colours arrive as CSS variables (`--color-background-primary`, `--color-text-primary`, `--font-sans`…), the names of the MCP Apps specification.
+The answer, a link or full screen are accepted only after a real click or key press in the document, and only once per document for the answer. A click on an `<a href>` goes through `openLink`: the frame itself never navigates. The page receives a `timon:teardown` event on `window` just before the card removes it. Theme colours arrive as CSS variables (`--color-background-primary`, `--color-text-primary`, `--font-sans`…), the names of the MCP Apps specification. A `bridge: 'timon'` document also gets Timon's thin scrollbar as a default, which its own styles override.
 
 `window.timon` lives inside your page: it is a convenience, not a security boundary. Timon checks every message the frame sends.
 

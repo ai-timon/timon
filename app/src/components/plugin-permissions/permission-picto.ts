@@ -20,6 +20,7 @@ export const PERMISSION_PICTOS: Readonly<Record<string, LucideIcon>> = {
   messages: MessagesSquare, skills: GraduationCap, mcpServers: Plug, uiDocuments: PanelTop, questions: CircleHelp,
   notifications: Bell, memory: Brain, projects: FolderKanban, series: ListOrdered, worktrees: GitBranch,
   layout: LayoutDashboard, chat: MessageSquare, onboarding: Rocket, dictation: Mic, forge: GitPullRequest, google: Mail,
+  dataSources: ChartColumn,
 };
 
 /** A permission this client does not know keeps a neutral shield. */

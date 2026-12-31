@@ -104,9 +104,9 @@ test('a page the product does not list is accepted with a warning', async () => 
 });
 
 test('the layout of the menu is read from the row: main list, foot, separators; null when never laid out', async () => {
-  dbApi.uiLayoutSet(owner.id, sharedNavKey(owner.id), JSON.stringify({ hidden: [], order: ['/', '---', '/acme'], footer: ['/plugins'] }));
+  dbApi.uiLayoutSet(owner.id, sharedNavKey(owner.id), JSON.stringify({ hidden: [], order: ['/', '---', '/acme'], footer: ['/marketplace'] }));
   const r = await call('GET', '/api/nav', asAgent);
-  assert.deepEqual([r.json.order, r.json.footer, r.json.separator], [['/', '---', '/acme'], ['/plugins'], '---']);
+  assert.deepEqual([r.json.order, r.json.footer, r.json.separator], [['/', '---', '/acme'], ['/marketplace'], '---']);
   dbApi.uiLayoutSet(owner.id, sharedNavKey(owner.id), JSON.stringify({ pinned: true }));
   const never = await call('GET', '/api/nav', asAgent);
   assert.deepEqual([never.json.order, never.json.footer], [null, null]);
@@ -118,16 +118,18 @@ test('a menu written while Capabilities and Plugins were two entries is read as 
     const { json } = await call('GET', '/api/nav', asAgent);
     return [json.hidden, json.order, json.footer];
   };
-  assert.deepEqual(await read({ hidden: ['/plugins'], order: ['/capabilities', '/', '/plugins'], footer: [] }), [[], ['/plugins', '/'], []]);
-  assert.deepEqual(await read({ hidden: ['/capabilities', '/plugins', '/dreams'] }), [['/dreams', '/plugins'], null, null]);
+  assert.deepEqual(await read({ hidden: ['/marketplace'], order: ['/capabilities', '/', '/marketplace'], footer: [] }), [[], ['/marketplace', '/'], []]);
+  assert.deepEqual(await read({ hidden: ['/capabilities', '/marketplace', '/dreams'] }), [['/dreams', '/marketplace'], null, null]);
   // Written by the merged menu: taken as it is.
-  assert.deepEqual(await read({ areaMerged: 1, hidden: ['/plugins'] }), [['/plugins'], null, null]);
+  assert.deepEqual(await read({ areaMerged: 1, hidden: ['/marketplace'] }), [['/marketplace'], null, null]);
+  // Written under the former address: read under the new one.
+  assert.deepEqual(await read({ areaMerged: 1, hidden: ['/plugins'], footer: ['/plugins'] }), [['/marketplace'], null, ['/marketplace']]);
 });
 
 test('a proposal may lay out the menu: order, separators and foot, without touching the hidden pages', async () => {
-  const r = await call('POST', '/api/nav/proposals', asAgent, { order: ['/', '/agents', '---', '/kanban'], footer: ['/plugins', '---', '/acme'] });
+  const r = await call('POST', '/api/nav/proposals', asAgent, { order: ['/', '/agents', '---', '/kanban'], footer: ['/marketplace', '---', '/acme'] });
   assert.equal(r.status, 202, JSON.stringify(r.json));
-  assert.deepEqual(r.json.proposal, { order: ['/', '/agents', '---', '/kanban'], footer: ['/plugins', '---', '/acme'] });
+  assert.deepEqual(r.json.proposal, { order: ['/', '/agents', '---', '/kanban'], footer: ['/marketplace', '---', '/acme'] });
   assert.ok((r.json.warnings as string[]).some((w) => w.includes('/acme')), 'a plugin page is accepted with a warning');
 });
 

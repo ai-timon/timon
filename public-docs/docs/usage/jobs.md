@@ -11,55 +11,89 @@ The **Chantiers** plugin follows your work across projects, at two levels:
   check both pieces of work together. A request handled entirely by small
   delegated missions also counts as a job.
 
-The plugin is off by default. Turn it on in **Marketplace → Installed**.
+The plugin is on by default. You can turn it off in **Marketplace →
+Installed**; it then stays off when Timon is updated. No agent gets its tools
+until you attach them, as described below.
 
 ## The workstreams card
 
-Open the widget window of the cockpit and add **Workstreams**. The card reads
-from top to bottom:
+On a cockpit you have not arranged yet, the **Workstreams** card is in the
+middle, above the recent missions. Otherwise, open the widget window of the
+cockpit and add it. The card reads from top to bottom:
 
 | Section | What it lists |
 | --- | --- |
-| **Your turn** | Deliveries to confirm, questions, decisions and approvals waiting for you. |
-| **In progress** | One line per active workstream: progress, milestones, then what blocks it, what it waits for, or the next step. |
+| **Your turn** | Deliveries to confirm, questions, decisions and approvals waiting for you. With none, the card says **No decision to make**. Four show first; the button below them shows the others. |
+| **In progress** | One row for each active workstream: a ring with its progress, its title, its project and its validated milestones (1/6 milestones). Three dots move while one of its missions runs, as in the **Tasks** card. |
 | **Up next** | Workstreams not started yet. |
-| **Outside workstreams** | Recent work, running or blocked, that no workstream has. |
-| **Finished this week** | Workstreams delivered in the last 7 days. |
+| **Blocked outside workstreams** | Recent work that is blocked and that no workstream has. |
+| **In progress outside workstreams** | Recent work under way or queued that no workstream has. |
+| **Finished this week** | Workstreams delivered in the last 7 days. The latest four show first; the button below them shows the others. |
 
-Select a workstream to unfold it: what finished means, its milestones with
-their proof, the linked work and the conversation of its agent. Select an item
-of **Your turn** to open the conversation where the answer is expected. With
-several projects, a menu at the top keeps one of them.
+The last four are folded in one row, each with its count: select one to open
+its list.
+
+Select a workstream anywhere on its row to unfold it. From top to bottom, you
+find:
+
+1. what blocks it, what it waits for or the next step;
+2. its active missions: select one to open its chat. A still grey dot instead
+   of the moving ones means that the mission rests between two turns or waits
+   for an answer;
+3. what finished means;
+4. its milestones: point at the mark of a validated one to read its proof;
+5. the linked work;
+6. the delivery to confirm, if there is one, and the conversation of its agent.
+
+Select an item of **Your turn** to open the conversation where the answer is
+expected. The menu at the top keeps one project. Nothing moves if your system
+asks for reduced motion.
 
 Progress counts the milestones that were validated, by weight. A milestone
-whose linked work is over says so, but it only counts once it is validated with
-a proof. Work linked to a workstream without a milestone does not change its
-progress.
+whose linked work is over has a dot in its mark, but it only counts once it is
+validated with a proof. Work linked to a workstream without a milestone does
+not change its progress.
 
-An agent proposes a delivery and you confirm it, or answer **Not yet**. No
-agent can mark a workstream as delivered. Once delivered, only you can change
-it.
+An agent proposes a delivery and you confirm it, or answer **Not yet**. You can
+also just ask your agent to close a workstream: see
+[Close a workstream from a conversation](#close-a-workstream-from-a-conversation).
+A delivery you confirmed yourself can only be changed by you.
 
-**Outside workstreams** counts whole conversations. If one conversation started
-several pieces of work and one of them is linked, the others do not show there:
-have your agent link each piece as it starts it.
+The two **outside workstreams** lists count whole conversations. If one
+conversation started several pieces of work and one of them is linked, the
+others do not show there: have your agent link each piece as it starts it.
 
 ## Let an agent keep them up to date
 
 Attach the **timon_workstreams** MCP server to the agent that leads your
-projects. It gives four tools:
+projects. It gives five tools:
 
 - `workstream_list` reads every workstream in one call, and the recent work
   that has none;
 - `workstream_get` reads one of them in detail;
 - `workstream_save` creates or changes one, validates a milestone with its
   proof, or proposes a delivery;
+- `workstream_close` marks one as delivered;
 - `workstream_link` links a task, a mission, a series, a TO DO idea or a pull
   request, or unlinks it.
 
 Then ask for what you want: “Open a workstream for the new checkout, finished
-when a customer has paid with it”, “Where are we?”. Beyond five active
-workstreams the agent is warned. Change this number in the plugin's settings.
+when a customer has paid with it”, “Where are we?”. You can keep
+as many workstreams active as you want, in as many projects as you want.
+
+### Close a workstream from a conversation
+
+Tell the agent to close it: “Close the checkout workstream, we are done”. It
+closes it at once, with nothing for you to confirm. An agent may also close a
+workstream on its own once every milestone is validated with its proof.
+
+Timon keeps the name of the agent, the conversation it closed it from and, when
+you asked, your words as the agent quoted them. The agent's tools and
+`GET /api/plugins/jobs/workstreams/<id>` show them as `closedBy`; the card does
+not show them yet. Timon cannot check that the quote is yours: open the
+conversation if a closure surprises you.
+
+To undo it, ask the agent to reopen the workstream.
 
 To talk to one agent about everything without ever waiting for it, see
 [A pilot agent that stays free](pilot-agent.md).

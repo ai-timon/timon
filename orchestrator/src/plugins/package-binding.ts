@@ -135,6 +135,8 @@ export type PluginTakeover = {
   httpHosts: string[];
   secretGrants: string[];
   spawnApproval: boolean;
+  /** The previous package had a mission limit of its own. */
+  spawnLimit: boolean;
   kanbanProjects: string[];
   /** Ids of the user connections sent back to approval, their keys deleted. */
   connections: string[];
@@ -219,7 +221,7 @@ function withdrawGrants(id: string, previous: PluginPackage, next: PluginPackage
   };
   step(undefined, () => assertConfigReadable(file));
   const httpHosts = step<string[]>([], () => forgetPluginHttpHosts(id, file));
-  const policy = step({ spawn: false, projects: [] as string[] }, () => forgetPluginPolicyGrants(id, file));
+  const policy = step({ spawn: false, limit: false, projects: [] as string[] }, () => forgetPluginPolicyGrants(id, file));
   // `narrowLivePluginGrants` keeps its copy when the file fails the schema: this one does not ask.
   if (file === CONFIG_FILE) step(undefined, () => forgetLivePluginGrants(id));
   const secretGrants = step<string[]>([], () => revokePluginSecretGrants(id));
@@ -243,8 +245,8 @@ function withdrawGrants(id: string, previous: PluginPackage, next: PluginPackage
   const automations = step<PluginAutomations>({ routines: [], triggers: [], pipelines: [] }, () => disablePluginAutomations(id));
   if (failures.length) throw new Error(`cannot withdraw what was granted to the previous package \`${previous.pkg}\`: ${failures.join('; ')}`);
   return {
-    previous, httpHosts, secretGrants, spawnApproval: policy.spawn, kanbanProjects: policy.projects, connections, secretSettings,
-    settings: storage.settings, storage: storage.storage, dataDir, automations, mcpServers, accountLinks, googleGrants,
+    previous, httpHosts, secretGrants, spawnApproval: policy.spawn, spawnLimit: policy.limit, kanbanProjects: policy.projects,
+    connections, secretSettings, settings: storage.settings, storage: storage.storage, dataDir, automations, mcpServers, accountLinks, googleGrants,
   };
 }
 
@@ -254,6 +256,7 @@ function describeTakeover(t: PluginTakeover): string[] {
   if (t.secretGrants.length) lines.push(`vault grants withdrawn: ${t.secretGrants.join(', ')}`);
   if (t.httpHosts.length) lines.push(`hosts closed: ${t.httpHosts.join(', ')}`);
   if (t.spawnApproval) lines.push('mission approval withdrawn (pluginPolicy.spawn.approved)');
+  if (t.spawnLimit) lines.push('mission limit back to the shared one (pluginPolicy.spawn.byPlugin)');
   if (t.kanbanProjects.length) lines.push(`Kanban projects no longer readable: ${t.kanbanProjects.join(', ')}`);
   if (t.connections.length) lines.push(`user connections sent back to approval, their keys deleted: ${t.connections.join(', ')}`);
   if (t.mcpServers.length) lines.push(`MCP servers detached from agents and deleted: ${t.mcpServers.join(', ')}`);

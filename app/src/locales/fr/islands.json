@@ -26,10 +26,11 @@
     },
     "tabs": "Onglets de l'îlot",
     "close": "Fermer",
+    "closeIsland": "Fermer cet îlot",
     "closeTab": "Fermer {title}",
     "detach": "Ouvrir dans une fenêtre",
     "resize": "Redimensionner",
-    "resizeLine": "Tirer pour déplacer toute la ligne",
+    "resizeLine": "Tirer dans n'importe quelle direction pour déplacer les deux lignes",
     "unavailable": "Contenu indisponible — {plugin}",
     "refused": {
       "maxIslands": "8 îlots au plus",
@@ -55,6 +56,7 @@
       "between": "{title} intercalé entre deux îlots",
       "shown": "{title}, {position} sur {count}",
       "swap": "{title} échangé avec {target}",
+      "column": "{title} placé dans la colonne latérale",
       "slot": "{title} placé dans l'emplacement vide"
     },
     "openIn": {
@@ -81,7 +83,11 @@
       "top": "Empiler au-dessus de {target}",
       "bottom": "Empiler sous {target}",
       "center": "Ajouter un onglet à {target}",
-      "stack": "Empiler avec {target}",
+      "stack": "Empiler en onglets avec {target}",
+      "column": {
+        "left": "Colonne latérale à gauche",
+        "right": "Colonne latérale à droite"
+      },
       "swap": "Échanger avec {target}",
       "slot": "Placer ici",
       "root": {
@@ -97,7 +103,10 @@
       }
     },
     "drag": {
-      "island": "Glisser pour déplacer cet îlot"
+      "island": "Glisser pour déplacer cet îlot",
+      "popup": "Glisser pour déplacer cette popup. Maintenir Maj en glissant pour l'ancrer.",
+      "dockKey": "Maj pour accrocher",
+      "dockEdge": "Aller sur un îlot ou vers un bord pour accrocher"
     },
     "chat": {
       "title": "Chat",
@@ -128,8 +137,8 @@
       "gone": "l'agencement « {name} » a été supprimé, rien n'a été modifié",
       "stale": "Cet agencement a été supprimé depuis la proposition : rien n'a été modifié."
     },
-    "menu": "Actions de l'îlot",
     "move": {
+      "island": "Déplacer cet îlot",
       "keys": "M : déplacer cet onglet · Maj+M : déplacer l'îlot",
       "start": "Déplacement de {title}. Les flèches choisissent l'îlot, Tab la place, Entrée dépose, Échap annule.",
       "hint": "Flèches : îlot · Tab : place · Entrée : déposer · Échap : annuler",
@@ -152,6 +161,10 @@
       "minimize": "Réduire",
       "restore": "Rouvrir {title}",
       "minimized": "Popups réduites"
+    },
+    "header": {
+      "hide": "Masquer l'en-tête",
+      "show": "Toujours afficher l'en-tête"
     },
     "glass": {
       "menu": "Verre",

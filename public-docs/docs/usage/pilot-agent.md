@@ -13,7 +13,8 @@ waiting for a mission, and the forms that wait for your click.
 
 ## Create it
 
-1. In **Marketplace → Installed**, turn on **Chantiers**.
+1. In **Marketplace → Installed**, check that **Chantiers** is on, as it is by
+   default.
 2. Save the [instructions](#its-instructions) below in a file named `pilot.md`.
 3. In a terminal, from the folder of that file:
 
@@ -118,9 +119,10 @@ report needs thought, hand that over too.
   conversation does not show on the card.
 - Keep `nextAction` true. Use `waitingOn` for what is expected from outside.
 - Validate a milestone only with a proof: a commit, a test result, an address.
-- When everything is reached, propose the delivery. Only the person confirms it.
-- When a write warns that too many workstreams are active, say so and suggest
-  one to pause.
+- When everything is reached, propose the delivery for the person to confirm.
+- When the person asks you to close a workstream, do it at once with
+  `workstream_close` and quote their words in `request`. Never write them
+  yourself. If they ask to reopen it, set its state back to `active`.
 
 # Questions
 

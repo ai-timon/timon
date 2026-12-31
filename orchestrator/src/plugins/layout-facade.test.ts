@@ -279,8 +279,8 @@ test('the menu: read, propose, refuse a bad page', async () => {
   assert.deepEqual(read.hidden, []);
   const got = await asAda(() => plugin.layout.nav.propose({ missionId: 'm-ada', hidden: ['/kanban'] }));
   assert.equal(dbApi.getLayoutProposal(got.id)?.kind, 'nav');
-  const laidOut = await asAda(() => plugin.layout.nav.propose({ missionId: 'm-ada', order: ['/', '---', '/kanban'], footer: ['/plugins'] }));
-  assert.deepEqual(JSON.parse(dbApi.getLayoutProposal(laidOut.id)!.payload), { order: ['/', '---', '/kanban'], footer: ['/plugins'] });
+  const laidOut = await asAda(() => plugin.layout.nav.propose({ missionId: 'm-ada', order: ['/', '---', '/kanban'], footer: ['/marketplace'] }));
+  assert.deepEqual(JSON.parse(dbApi.getLayoutProposal(laidOut.id)!.payload), { order: ['/', '---', '/kanban'], footer: ['/marketplace'] });
   assert.equal(await codeOf(() => asAda(() => plugin.layout.nav.propose({ missionId: 'm-ada', hidden: 'nope' as never }))), 'invalid');
   await dispose();
 });

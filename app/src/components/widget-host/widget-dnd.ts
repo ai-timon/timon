@@ -42,6 +42,8 @@ export type WidgetZoneDef = {
    * admitted there. Absent = a column, the ordinary case.
    */
   orientation?: WidgetOrientation;
+  /** Shows the zone, one column among several: called once a widget was let go in it. */
+  bring?: () => void;
 };
 
 export type WidgetOrientation = 'vertical' | 'horizontal';

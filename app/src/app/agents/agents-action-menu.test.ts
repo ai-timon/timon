@@ -16,7 +16,6 @@ test('the page menu shares its actions across triggers and leaves local menus al
   const { AgentsActionMenuHost } = await import('./agents-action-menu');
   const { ProductAgentsActionMenu } = await import('@/plugins-client/agents-action-menu');
   const { onNodeKey } = await import('./canvas-node-keys');
-  const { AgentsRailFrame } = await import('./agents-widget-rails');
   const root = createRoot(document.getElementById('root')!);
   const h = React.createElement;
   const act = (fn: () => void) => React.act(async () => { fn(); });
@@ -48,7 +47,7 @@ test('the page menu shares its actions across triggers and leaves local menus al
   dom.window.HTMLElement.prototype.getClientRects = function getRects() {
     return (this.closest('[hidden]') ? [] : [this.getBoundingClientRect()]) as unknown as DOMRectList;
   };
-  await act(() => root.render(h(AgentsActionMenuHost, {
+  await act(() => root.render(h(React.Fragment, null, h(AgentsActionMenuHost, {
     canOpenOrganization: true, run: (action: string) => { seen.push(action); },
     children: h('div', { id: 'background' }, h('input'),
       h('div', { id: 'node', onContextMenu: (event: React.MouseEvent) => { event.preventDefault(); seen.push('node'); } }),
@@ -58,9 +57,8 @@ test('the page menu shares its actions across triggers and leaves local menus al
         el?.addEventListener('keydown', (event) => onNodeKey(event, el, {
           menu: (x, y) => { seen.push(`node-menu ${x},${y}`); }, open: () => { seen.push('chat'); },
         }));
-      } }),
-      h(AgentsRailFrame, { id: 'agents.right.widget', side: 'right', narrow: false, children: h('section', { className: 'nr-card' }, 'Card') })),
-  })));
+      } })),
+  }), h('section', { className: 'nr-card' }, 'Widget in a sibling Column'))));
   const find = <E extends HTMLElement>(selector: string) => document.querySelector<E>(selector)!;
   const plus = find<HTMLButtonElement>('[data-agents-actions-trigger]');
   const menu = () => find<HTMLDivElement>('[role="menu"]');
@@ -132,7 +130,7 @@ test('the page menu shares its actions across triggers and leaves local menus al
   await key(canvasNode, 'Enter');
   assert.deepEqual(seen.slice(-3), ['node-menu 60,100', 'node-menu 60,100', 'chat']);
 
-  // A right click on a rail's widget card keeps the browser's menu.
+  // A right click on a widget in a sibling Column keeps the browser's menu.
   assert.equal(await context('.nr-card'), false);
   assert.ok(sharedMenu.hidden);
 });

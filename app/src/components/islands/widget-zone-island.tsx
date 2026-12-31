@@ -22,9 +22,11 @@ import type { IslandParams } from '@/lib/island-tree';
 export const WIDGET_ZONE_KEY = 'widget-zone';
 export const WIDGET_ZONE_SLOT = 'island.widget';
 
-/** Takes no param: the zone is the tab itself. */
 export function parseWidgetZoneParams(raw: unknown): IslandParams | null {
-  return typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? {} : null;
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const { key } = raw as Record<string, unknown>;
+  if (key === undefined) return {};
+  return typeof key === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(key) ? { key } : null;
 }
 
 /**
@@ -33,17 +35,18 @@ export function parseWidgetZoneParams(raw: unknown): IslandParams | null {
  * view refused. The tab id is sanitised the same way every time, so the id
  * stays stable; an agent reads it back from `widgets_get`.
  */
-export function widgetZoneId(tabId: string): string {
+export function widgetZoneId(tabId: string, key?: string): string {
+  if (key) return `island.named-${key}`;
   return `island.${tabId.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 80)}`;
 }
 
 export function WidgetZoneIsland(): ReactElement {
-  const { tabId, setTitle } = useIslandContent();
+  const { tabId, params, setTitle } = useIslandContent();
   const label = t('islands.widgetZone.title');
   useEffect(() => { setTitle(label); }, [label, setTitle]);
   return (
     <WidgetZone
-      zone={widgetZoneId(tabId)}
+      zone={widgetZoneId(tabId, typeof params.key === 'string' ? params.key : undefined)}
       slot={WIDGET_ZONE_SLOT}
       label={label}
       className="flex h-full min-h-0 flex-col gap-2 overflow-auto p-2"

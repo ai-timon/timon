@@ -398,7 +398,7 @@ export type {
   PluginCommandInput, PluginCommandReceipt, PluginCommandRequest, PluginIslandsProposalInput,
   PluginLayoutErrorCode, PluginLayoutProposal, PluginLayoutProposalInput, PluginLayoutProposalKind,
   PluginLayoutReceipt, PluginLayoutSnapshot, PluginLayoutTarget, PluginMediaInput, PluginMediaShown,
-  PluginNavProposalInput, PluginNavigateInput, PluginPresetInput, PluginWidgetsProposalInput,
+  PluginNavProposalInput, PluginNavigateInput, PluginPresetInput, PluginWidgetPlacement, PluginWidgetsProposalInput,
 } from './contract/layout.js';
 
 /**
@@ -540,6 +540,11 @@ export type {
 /** HTML cards an agent shows, carried to a messaging service and back, available from apiVersion 42. */
 export type { PluginCardAction, PluginCardResult, PluginReplyCard, PluginTransportCards } from './contract/integration.js';
 
+/** Live figures a plugin offers to the blank widgets (`ctx.dataSources`), available from apiVersion 44. */
+export type {
+  PluginDataSourceDefinition, PluginDataSourceHandle, PluginDataSourceRequest, PluginDataSources,
+} from './contract/data-sources.js';
+
 /** Quota shapes carried by `ctx.usage` / `clientCtx.usage`. */
 export type { AccountUsage, UsageProbeOptions, UsageWindow } from './provider/types.js';
 
@@ -563,7 +568,7 @@ export type WidgetChromeProps = {
   /** True while the user rests on the widget's title or a layout gesture is under way; hide optional configuration controls otherwise. */
   editing?: boolean;
   /**
-   * The host's layout controls (grip and settings gear): render them in the
+   * The host's layout controls (the handle and the menu's button): render them in the
    * custom widget header, on the actions side. Given from apiVersion 17;
    * declare 17 in the manifest to read it, since an older host only passes
    * `poignee`. Optional in the type so that an object built before this

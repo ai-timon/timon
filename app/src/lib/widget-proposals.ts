@@ -20,15 +20,20 @@ import {
   reorderZone,
   removeWidget,
   pourZone,
+  placeAtStackEnd,
+  selectWidgetTab,
   widgetsOfZone,
   type WidgetConstraints,
   type WidgetLayout,
+  type WidgetColumn,
 } from '@/components/widget-host/widget-layout';
+import { setColumnTabs } from '@/components/widget-host/widget-columns';
+import { columnZoneOf } from '@/components/widget-host/column-widget';
+import { BOARD_ZONES } from '@/components/cockpit/cockpit-bento';
+import { CHAT_COLUMN_ZONES, chatColumnPlacements, legacyAgentsColumns, legacyChatColumns } from './chat-column-migration';
 import type { CatalogEntry } from '@/components/widget-host/widget-catalog';
 import { readColumns, type ChatColumns } from '@/components/chat/chat-columns';
 
-/** The chat's two columns (`COLUMNS` in `chat-rails.tsx`). */
-export const CHAT_COLUMN_ZONES = ['chat.left.widget', 'chat.right.widget'] as const;
 /** The product views whose starters the browser publishes. */
 export const PRODUCT_VIEWS = ['/', '/agents', '/chat'] as const;
 /** A tab the proposal opens, resolved to a fresh suffix when it is applied. */
@@ -50,6 +55,8 @@ export type WidgetsProposal = {
   zones?: Record<string, string[]>;
   remove?: string[];
   columns?: WidgetsProposalColumns;
+  stacks?: { widgets: string[]; active?: string }[];
+  column_widgets?: Record<string, { tabs: WidgetColumn[]; active?: string }>;
 };
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -81,6 +88,18 @@ export function parseWidgetsProposal(raw: unknown): WidgetsProposal | null {
   if (zones) out.zones = zones;
   const remove = strings(raw.remove);
   if (remove) out.remove = remove;
+  if (Array.isArray(raw.stacks)) {
+    out.stacks = raw.stacks.flatMap((stack) => isRecord(stack) && isStringList(stack.widgets)
+      ? [{ widgets: stack.widgets, ...(typeof stack.active === 'string' ? { active: stack.active } : {}) }] : []);
+  }
+  if (isRecord(raw.column_widgets)) {
+    out.column_widgets = Object.fromEntries(Object.entries(raw.column_widgets).flatMap(([id, column]) => {
+      if (!isRecord(column) || !Array.isArray(column.tabs)) return [];
+      const tabs = column.tabs.flatMap((tab) => isRecord(tab) && typeof tab.id === 'string'
+        ? [{ id: tab.id, ...(typeof tab.name === 'string' ? { name: tab.name } : {}) }] : []);
+      return [[id, { tabs, ...(typeof column.active === 'string' ? { active: column.active } : {}) }]];
+    }));
+  }
   if (isRecord(raw.columns)) {
     const c = raw.columns;
     out.columns = {
@@ -128,6 +147,8 @@ export function applyWidgetsProposal(input: {
   constraints: readonly WidgetConstraints[];
   /** Suffix of the n-th new tab: `Date.now().toString(36)` + n, never reused. */
   suffix: (n: number) => string;
+  /** Cards the same proposal puts into cockpit tiles, independent of geometry. */
+  board?: { shown: ReadonlySet<string>; removed: ReadonlySet<string> };
 }): AppliedWidgets {
   const { proposal, constraints } = input;
   const refs = newTabZones(proposal, input.suffix);
@@ -175,10 +196,23 @@ export function applyWidgetsProposal(input: {
   const known = new Set(layout.map((w) => w.id));
   for (const { tab, column } of closed) layout = pourZone(layout, tab, column);
 
-  const zones = Object.entries(proposal.zones ?? {}).map(([ref, ids]) => ({ zone: zoneOf(ref), ids }));
-  const listed = new Set(zones.flatMap((z) => z.ids));
-  const missing = [...new Set([...listed, ...(proposal.remove ?? [])])].filter((id) => !known.has(id));
+  const migrated = proposal.view === '/chat' ? legacyChatColumns(columns ?? input.columnsRaw)
+    : proposal.view === '/agents' ? legacyAgentsColumns() : [];
+  const placements = chatColumnPlacements(migrated);
+  const aliases = new Map(migrated.flatMap(({ id, tabs }) => tabs.map(({ zone, column }) => [zone, columnZoneOf(id, column.id)] as const)));
+  layout = placements.read(layout);
+  for (const [id, config] of Object.entries(proposal.column_widgets ?? {})) {
+    layout = setColumnTabs(layout, id, config.tabs, config.active);
+  }
 
+  const zones = Object.entries(proposal.zones ?? {}).map(([ref, ids]) => {
+    const zone = zoneOf(ref);
+    return { zone: aliases.get(zone) ?? zone, ids };
+  });
+  const listed = new Set(zones.flatMap((z) => z.ids));
+  const missing = [...new Set([...listed, ...(proposal.remove ?? []), ...Object.keys(proposal.column_widgets ?? {})])].filter((id) => !known.has(id));
+
+  for (const id of input.board?.removed ?? []) if (!listed.has(id)) layout = removeWidget(layout, id);
   for (const id of proposal.remove ?? []) layout = removeWidget(layout, id);
   for (const { zone } of zones) {
     for (const w of widgetsOfZone(layout, zone)) if (!listed.has(w.id)) layout = removeWidget(layout, w.id);
@@ -189,13 +223,28 @@ export function applyWidgetsProposal(input: {
       if (entry && (entry.removed || entry.rail !== zone)) layout = moveWidget(layout, id, zone, null);
     }
   }
+  for (const id of input.board?.shown ?? []) {
+    const entry = layout.find((w) => w.id === id);
+    if (entry && !listed.has(id) && (entry.removed || !BOARD_ZONES.some((zone) => zone === entry.rail))) {
+      layout = moveWidget(layout, id, 'centre', null);
+    }
+  }
+  for (const { widgets: [first, ...rest], active } of proposal.stacks ?? []) {
+    if (!first) continue;
+    for (const id of [first, ...rest]) {
+      const entry = layout.find((w) => w.id === id);
+      if (entry?.group && !entry.removed) layout = moveWidget(layout, id, entry.rail, null);
+    }
+    for (const id of rest) layout = placeAtStackEnd(layout, id, first);
+    layout = selectWidgetTab(layout, active ?? first);
+  }
   for (const { zone, ids } of zones) {
     const present = widgetsOfZone(layout, zone).map((w) => w.id);
     const order = [...ids.filter((id) => present.includes(id)), ...present.filter((id) => !ids.includes(id))];
     layout = reorderZone(layout, zone, order);
   }
 
-  return { widgets: [...layout, ...orphanPlacements(input.widgetsRaw, constraints)], columns, missing };
+  return { widgets: [...placements.write(layout), ...orphanPlacements(input.widgetsRaw, constraints)], columns, missing };
 }
 
 // ── catalog snapshot ────────────────────────────────────────────────────────

@@ -37,6 +37,12 @@ export type PluginRequestIdentity = {
    */
   person?: true;
   /**
+   * Whether the response has started or the connection has closed: from then on
+   * nobody waits for this call. The store outlives both in a stream, a timer or
+   * a promise. Set by `ctx.router`, read by `pluginCallForWaitingPerson`.
+   */
+  answerStarted?: () => boolean;
+  /**
    * The person's own browser session on this machine, not a paired device.
    * Only `identityFromRequest` sets it; `ctx.accountLinks.request` needs it.
    */
@@ -110,6 +116,16 @@ export function pluginCallUnattended(): boolean {
 /** A signed-in person made the request this call serves. False in a job. */
 export function pluginCallByPerson(): boolean {
   return pluginRequestAls.getStore()?.person === true;
+}
+
+/**
+ * A signed-in person made this request and its response has not started. Unlike
+ * `pluginCallByPerson`, false for a stream and for what the handler left running
+ * after its answer.
+ */
+export function pluginCallForWaitingPerson(): boolean {
+  const store = pluginRequestAls.getStore();
+  return store?.person === true && !store.answerStarted?.();
 }
 
 /** A person made this request from a browser session of this machine (no paired device). False in a job. */

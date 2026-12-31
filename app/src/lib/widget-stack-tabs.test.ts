@@ -112,7 +112,7 @@ const reset = () => { mounts.list = 0; mounts.plain = 0; mounts.third = 0; reloa
 const tab = (id: string) => document.querySelector<HTMLElement>(`[id="tab-plugin:${id}"]`);
 const menuEntries = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]'));
 
-test('a stacked widget shows its short name and its count on its tab, and stays mounted behind', async () => {
+test('a stacked widget keeps its explicit tab name and its count, and stays mounted behind', async () => {
   reset();
   const { React, until, cleanup } = await mountStack([
     { id: 'plugin:@timon/fixture:plain', rail: 'droite', rang: 0, hauteur: 200, group: 'stack:t:1', activeTab: true },
@@ -124,11 +124,11 @@ test('a stacked widget shows its short name and its count on its tab, and stays 
     const listTab = tab('@timon/fixture:list')!;
     assert.equal(listTab.querySelector('[data-tab-title]')?.textContent, 'PR');
     assert.equal(listTab.querySelector('[data-tab-count]')?.textContent, '7');
-    assert.equal(listTab.getAttribute('title'), 'Pull requests', 'the full name stays in the tooltip');
+    assert.equal(listTab.getAttribute('title'), 'Pull requests');
     assert.equal(listTab.getAttribute('aria-label'), 'Pull requests 7');
     await until(() => !!tab('third:x')?.querySelector('[data-tab-attention]'), 'the third party\'s dot');
     const thirdTab = tab('third:x')!;
-    assert.equal(thirdTab.querySelector('[data-tab-title]')?.textContent, 'T', 'a third party has its short name too');
+    assert.equal(thirdTab.querySelector('[data-tab-title]')?.textContent, 'T');
     assert.equal(thirdTab.querySelector('[data-tab-count]')?.textContent, '2');
     assert.equal(thirdTab.getAttribute('title'), 'Third party · 1 to approve', 'the tooltip names what waits');
     assert.equal(thirdTab.getAttribute('aria-label'), 'Third party 2 · 1 to approve');
@@ -151,7 +151,7 @@ test('a stacked widget shows its short name and its count on its tab, and stays 
   }
 });
 
-test('a stacked widget hands its header button to the menu; alone, it keeps it and its count', async () => {
+test('a stacked widget hands its header button to the menu; alone, it keeps it and the card says its count', async () => {
   reset();
   const stacked = await mountStack([
     { id: 'plugin:@timon/fixture:list', rail: 'droite', rang: 0, hauteur: 200, group: 'stack:t:1', activeTab: true },
@@ -176,8 +176,10 @@ test('a stacked widget hands its header button to the menu; alone, it keeps it a
   const alone = await mountStack([{ id: 'plugin:@timon/fixture:list', rail: 'droite', rang: 0, hauteur: 200 }]);
   try {
     assert.ok(!document.querySelector('[role="tab"]'));
+    assert.ok(!document.querySelector('[data-tile-tab-scrollbar]'), 'a single title needs no scrollbar');
     assert.ok(document.querySelector('[data-own-reload]'), 'alone, the header keeps its button');
-    assert.ok(document.querySelector('[data-own-count]'), 'and the widget paints its count by its title');
+    await alone.until(() => document.querySelector('.widget-header [data-tile-count]')?.textContent === '7', 'the count by the title of the card');
+    assert.ok(!document.querySelector('[data-own-count]'), 'which the widget does not say again');
   } finally {
     await alone.cleanup();
   }
@@ -199,23 +201,38 @@ test('a page that renders again tells its widgets nothing new: a widget that dep
   }
 });
 
-test('the tab strip goes tight only when a title would be cut', async () => {
-  const { JSDOM } = await import('jsdom');
-  const dom = new JSDOM('<div class="widget-tablist"><button role="tab"><span data-tab-title>Branches</span></button><button role="tab"><span data-tab-title>Chantiers</span></button></div>');
-  const list = dom.window.document.querySelector<HTMLElement>('.widget-tablist')!;
-  const titles = Array.from(list.querySelectorAll<HTMLElement>('[data-tab-title]'));
-  const size = (el: HTMLElement, scroll: number, client: number) => {
-    Object.defineProperty(el, 'scrollWidth', { value: scroll, configurable: true });
-    Object.defineProperty(el, 'clientWidth', { value: client, configurable: true });
-  };
-  const { fitTabs } = await import('../components/widget-host/widget-card');
-  size(titles[0]!, 52, 52); size(titles[1]!, 53, 53);
-  fitTabs(list);
-  assert.equal(list.dataset.tight, undefined, 'room enough: the roomy form');
-  size(titles[1]!, 60, 53);
-  fitTabs(list);
-  assert.equal(list.dataset.tight, '', 'a title cut: tight');
-  size(titles[1]!, 53, 53);
-  fitTabs(list);
-  assert.equal(list.dataset.tight, undefined, 'room again: back to roomy');
+test('the widget strip hides its native scrollbar, uses the wheel only while it can move, and fades the hidden edges', async () => {
+  const { React, cleanup } = await mountStack([
+    { id: 'plugin:@timon/fixture:list', rail: 'droite', rang: 0, hauteur: 200, group: 'stack:t:1', activeTab: true },
+    { id: 'plugin:@timon/fixture:plain', rail: 'droite', rang: 1, hauteur: 200, group: 'stack:t:1' },
+  ]);
+  try {
+    const strip = document.querySelector<HTMLElement>('[data-tile-tab-strip]')!;
+    assert.ok(strip.classList.contains('scrollbar-none'), 'the native scrollbar cannot take any of the pill row');
+    const Window = strip.ownerDocument.defaultView!;
+    Object.defineProperties(strip, { clientWidth: { value: 100 }, scrollWidth: { value: 200 } });
+    const wheel = async (deltaY: number, deltaX = 0, ctrlKey = false) => {
+      const event = new Window.WheelEvent('wheel', { deltaY, deltaX, ctrlKey, bubbles: true, cancelable: true });
+      await React.act(async () => {
+        strip.dispatchEvent(event);
+        strip.dispatchEvent(new Window.Event('scroll'));
+      });
+      return event.defaultPrevented;
+    };
+    assert.equal(await wheel(-40), false);
+    assert.equal(strip.dataset.hiddenLeft, undefined);
+    assert.equal(strip.dataset.hiddenRight, 'true');
+    assert.equal(await wheel(40, 80), false, 'native horizontal gestures keep their behavior');
+    assert.equal(await wheel(40, 0, true), false, 'browser zoom keeps its gesture');
+    assert.equal(await wheel(40), true);
+    assert.equal(strip.scrollLeft, 40);
+    assert.equal(strip.dataset.hiddenLeft, 'true');
+    assert.equal(strip.dataset.hiddenRight, 'true');
+    assert.equal(await wheel(100), true);
+    assert.equal(strip.scrollLeft, 100);
+    assert.equal(strip.dataset.hiddenRight, undefined);
+    assert.equal(await wheel(40), false, 'the page may scroll again at the end of the strip');
+  } finally {
+    await cleanup();
+  }
 });
