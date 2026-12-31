@@ -1,0 +1,198 @@
+/** The media of a bubble as a person uses them: a card for one, a pack for several. */
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { act, createElement as h } from 'react';
+
+import { mount } from '@/components/kit/test-support';
+import { chatMediaUrl, type ChatMediaBlock } from '@/lib/chat-media';
+import { register, resetSlotsForTests } from '@/lib/plugin-host/slots';
+import { ChatMediaCard, ChatMediaList, useChatMedia } from './media-block';
+
+const image = (n: number, caption: string, more: Partial<ChatMediaBlock> = {}): ChatMediaBlock =>
+  ({ file: `aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee${n}.png`, kind: 'image', mime: 'image/png', source: 'file', caption, ...more });
+const video: ChatMediaBlock = { file: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.mp4', kind: 'video', mime: 'video/mp4', source: 'file', caption: 'Tour' };
+const FOUR = [image(0, 'Home page'), image(1, 'Blue vase'), image(2, 'Cart'), image(3, 'Lamp')];
+
+async function show(t: TestContext, blocks: readonly ChatMediaBlock[], card = ChatMediaCard) {
+  resetSlotsForTests();
+  register({ slot: 'chat.media', pluginId: '@timon/missions', fallback: true }, ChatMediaCard);
+  if (card !== ChatMediaCard) register({ slot: 'chat.media', pluginId: 'acme-media' }, card);
+  const list = (items: readonly ChatMediaBlock[]) => h(ChatMediaList, { blocks: items, missionId: 'm-1' });
+  const page = await mount(list(blocks));
+  t.after(() => page.unmount());
+  const { document } = page;
+  const win = document.defaultView!;
+  const stage = () => page.get('[data-media-pack] > div');
+  const pointer = (type: string, x: number, y = 0, kind = 'touch') => act(async () => {
+    const event = new win.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y });
+    Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: kind }, isPrimary: { value: true } });
+    stage().dispatchEvent(event);
+  });
+  return {
+    page,
+    stage,
+    pointer,
+    grow: (items: readonly ChatMediaBlock[]) => page.render(list(items)),
+    button: (name: string) => page.get<HTMLButtonElement>(`[data-media-pack] button[aria-label="${name}"]`),
+    /** What the pack says it shows. */
+    said: () => page.get('[data-media-pack] [aria-live]').textContent,
+    loaded: () => Array.from(document.querySelectorAll('[data-media-pack] img, [data-media-pack] video'), (el) => el.getAttribute('src')),
+    fire: (selector: string, type: string) => act(async () => {
+      page.get(selector).dispatchEvent(new win.Event(type));
+      await new Promise((done) => setTimeout(done, 0));
+    }),
+    swipe: async (dx: number, dy = 0, kind = 'touch') => {
+      await pointer('pointerdown', 0, 0, kind);
+      await pointer('pointermove', dx, dy, kind);
+      await pointer('pointerup', dx, dy, kind);
+    },
+  };
+}
+
+test('one media keeps its card, and its viewer', async (t) => {
+  const { page } = await show(t, [FOUR[0]!]);
+  assert.equal(page.document.querySelectorAll('[data-media-pack]').length, 0);
+  await page.click(page.get('figure .chat-media-frame'));
+  assert.equal(page.get('dialog h2').textContent, 'Home page');
+});
+
+test('buttons, arrow keys and a swipe browse the pack, and stop at both ends', async (t) => {
+  const { page, button, said, swipe } = await show(t, FOUR);
+  assert.equal(said(), 'Home page, 1 of 4');
+  assert.equal(button('Previous').getAttribute('aria-disabled'), 'true');
+  await page.click(button('Next'));
+  assert.equal(said(), 'Blue vase, 2 of 4');
+  button('Next').focus();
+  await page.key('ArrowRight');
+  await page.key('ArrowRight');
+  await page.key('ArrowRight');
+  assert.equal(said(), 'Lamp, 4 of 4');
+  assert.equal(page.document.activeElement, button('Next'), 'the keys keep working at the end');
+  await page.key('ArrowLeft', { altKey: true });
+  assert.equal(said(), 'Lamp, 4 of 4', 'the browser keeps its history keys');
+  await swipe(120);
+  assert.equal(said(), 'Cart, 3 of 4');
+  await swipe(-120);
+  assert.equal(said(), 'Lamp, 4 of 4');
+  await swipe(120, 0, 'mouse');
+  assert.equal(said(), 'Lamp, 4 of 4', 'a mouse does not swipe');
+});
+
+test('a sideways move is the pack\'s, a vertical one the thread\'s', async (t) => {
+  const { stage, pointer, said, swipe } = await show(t, FOUR);
+  assert.ok(stage().classList.contains('touch-pan-y'));
+  await swipe(-80, 200);
+  assert.equal(said(), 'Home page, 1 of 4');
+  // The browser scrolls and takes the finger away.
+  await pointer('pointerdown', 0);
+  await pointer('pointermove', -90);
+  await pointer('pointercancel', -90);
+  assert.equal(said(), 'Home page, 1 of 4');
+});
+
+test('only the current media and its neighbours load', async (t) => {
+  const { page, button, loaded } = await show(t, FOUR);
+  const url = (n: number) => chatMediaUrl('m-1', FOUR[n]!.file);
+  assert.deepEqual(loaded(), [url(0), url(1)]);
+  await page.click(button('Next'));
+  await page.click(button('Next'));
+  assert.deepEqual(loaded(), [url(1), url(2), url(3)]);
+});
+
+test('a click opens the viewer on the current media with the whole list, and the pack follows it', async (t) => {
+  const { page, stage, button, said, swipe } = await show(t, FOUR);
+  await page.click(button('Next'));
+  await page.click(stage());
+  assert.equal(page.get('dialog h2').textContent, 'Blue vase');
+  assert.match(page.get('dialog').textContent ?? '', /2 of 4/);
+  await page.key('ArrowRight');
+  await page.key('ArrowRight');
+  await page.key('Escape');
+  assert.equal(page.document.querySelectorAll('dialog').length, 0);
+  assert.equal(said(), 'Lamp, 4 of 4');
+  assert.equal(page.document.activeElement, button('Enlarge'), 'the focus comes back to the pack');
+
+  await swipe(120);
+  await page.click(stage());
+  assert.equal(page.document.querySelectorAll('dialog').length, 0, 'the click that ends a swipe opens nothing');
+});
+
+test('an image that arrives while the first is enlarged does not close it', async (t) => {
+  const { page, grow, said } = await show(t, [FOUR[0]!]);
+  await page.click(page.get('figure .chat-media-frame'));
+  await grow(FOUR.slice(0, 2));
+  assert.equal(page.get('dialog h2').textContent, 'Home page');
+  await page.key('ArrowRight');
+  await page.key('Escape');
+  assert.equal(said(), 'Blue vase, 2 of 2');
+  await grow(FOUR);
+  assert.equal(said(), 'Blue vase, 2 of 4', 'a longer pack stays where the person is');
+});
+
+test('a video plays in place, keeps its keys, and stops when the pack moves on or is enlarged', async (t) => {
+  const { page, stage, button, said } = await show(t, [video, FOUR[1]!]);
+  const player = page.get<HTMLVideoElement>('[data-media-pack] video');
+  let paused = 0;
+  player.pause = () => { paused += 1; };
+  assert.ok(player.controls);
+  await page.click(player);
+  assert.equal(page.document.querySelectorAll('dialog').length, 0, 'a click on it is the player\'s');
+  player.tabIndex = 0;
+  player.focus();
+  await page.key('ArrowRight');
+  assert.equal(said(), 'Tour, 1 of 2');
+  await page.click(button('Next'));
+  assert.equal(paused, 1);
+  assert.ok(!player.controls);
+  assert.equal(page.document.activeElement, button('Enlarge'), 'the focus does not stay on what left');
+  await page.click(button('Previous'));
+  await page.click(button('Enlarge'));
+  assert.equal(paused, 2);
+  assert.ok(page.get('dialog video'));
+  assert.ok(stage());
+});
+
+test('a video the browser cannot read can be downloaded, in the pack and in the viewer; a deleted one says so', async (t) => {
+  const { page, stage, button, fire } = await show(t, [video, FOUR[1]!]);
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const download = `${chatMediaUrl('m-1', video.file)}?download=1`;
+
+  globalThis.fetch = async () => new Response('x', { status: 206 });
+  await fire('[data-media-pack] video', 'error');
+  assert.match(stage().textContent ?? '', /cannot be played here/);
+  assert.equal(page.get('[data-media-pack] a[download]').getAttribute('href'), download);
+  await page.click(button('Enlarge'));
+  await fire('dialog video', 'error');
+  assert.match(page.get('[data-media-stage]').textContent ?? '', /cannot be played here/);
+  assert.doesNotMatch(page.get('dialog').textContent ?? '', /deleted/);
+  assert.equal(page.document.querySelectorAll(`dialog a[href="${download}"]`).length, 2);
+
+  globalThis.fetch = async () => new Response(null, { status: 404 });
+  await fire('[data-media-pack] video', 'error');
+  assert.match(stage().textContent ?? '', /could not be loaded/);
+  assert.equal(page.document.querySelectorAll('[data-media-pack] a[download]').length, 0);
+});
+
+test('a missing image says so without stopping the pack, and is tried again when enlarged', async (t) => {
+  const { page, stage, button, said, fire } = await show(t, FOUR);
+  await fire('[data-media-pack] img', 'error');
+  assert.match(stage().textContent ?? '', /could not be loaded/);
+  await page.click(button('Enlarge'));
+  assert.equal(page.get<HTMLImageElement>('[data-media-pack] img').alt, 'Home page');
+  await page.key('Escape');
+  await page.click(button('Next'));
+  assert.equal(said(), 'Blue vase, 2 of 4');
+});
+
+test('an image from a site still says which one', async (t) => {
+  const { page } = await show(t, [image(0, 'Chart', { source: 'url', host: 'example.com' }), FOUR[1]!]);
+  assert.match(page.get('[data-media-pack]').textContent ?? '', /From example\.com/);
+});
+
+test('a plugin that holds the slot gets every media, one by one', async (t) => {
+  const seen = () => h('p', { 'data-acme': '' }, useChatMedia()?.block.file);
+  const { page } = await show(t, FOUR, seen);
+  assert.deepEqual(Array.from(page.document.querySelectorAll('[data-acme]'), (el) => el.textContent), FOUR.map((b) => b.file));
+  assert.equal(page.document.querySelectorAll('[data-media-pack]').length, 0);
+});

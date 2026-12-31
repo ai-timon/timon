@@ -37,17 +37,26 @@ function hands(page: Mounted) {
   const title = () => page.get('dialog h2').textContent;
   const buttons = (name: string) => Array.from(document.querySelectorAll<HTMLButtonElement>(`dialog button[aria-label="${name}"]`));
   const settle = (type: 'load' | 'error') => act(async () => { shown().dispatchEvent(new win.Event(type)); });
-  const zoomOf = () => /scale\(([\d.]+)\)/.exec(shown().style.transform)?.[1];
-  /** Loads the image on screen, 400 x 200 on a 400 x 400 stage: jsdom lays nothing out. */
+  const view = () => shown().parentElement!;
+  const zoomOf = () => String(Number.parseFloat(shown().style.width || '400') / 400);
+  /** Loads the image on screen, 400 x 200 in a 400 x 400 view that scrolls: jsdom lays nothing out. */
   const load = async () => {
     await settle('load');
-    for (const [node, name, value] of [[shown(), 'offsetWidth', 400], [shown(), 'offsetHeight', 200], [stage(), 'clientWidth', 400], [stage(), 'clientHeight', 400]] as const) {
-      Object.defineProperty(node, name, { value, configurable: true });
-    }
+    const [img, box] = [shown(), view()];
+    const side = (fitted: number, scroll: number) => {
+      const size = fitted * Number(zoomOf());
+      return { size, start: Math.max(0, (400 - size) / 2) - scroll };
+    };
+    Object.defineProperties(img, { offsetWidth: { value: 400, configurable: true }, offsetHeight: { value: 200, configurable: true } });
+    img.getBoundingClientRect = () => {
+      const [x, y] = [side(400, box.scrollLeft), side(200, box.scrollTop)];
+      return { left: x.start, top: y.start, width: x.size, height: y.size } as DOMRect;
+    };
+    box.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 400 }) as DOMRect;
   };
   const pointer = (type: string, x: number, y = 0, id = 1, kind = 'touch') => act(async () => {
     const event = new win.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y });
-    Object.defineProperties(event, { pointerId: { value: id }, pointerType: { value: kind } });
+    Object.defineProperties(event, { pointerId: { value: id }, pointerType: { value: kind }, isPrimary: { value: id === 1 } });
     stage().dispatchEvent(event);
   });
   const drag = async (dx: number, kind = 'touch') => {
@@ -55,7 +64,7 @@ function hands(page: Mounted) {
     await pointer('pointermove', dx, 0, 1, kind);
     await pointer('pointerup', dx, 0, 1, kind);
   };
-  return { stage, shown, title, buttons, settle, zoomOf, load, pointer, drag };
+  return { stage, view, shown, title, buttons, settle, zoomOf, load, pointer, drag };
 }
 
 test('one image has no arrows, no position and no thumbnails; Escape gives the focus back', async (t) => {
@@ -128,28 +137,55 @@ test('zooming waits for the image, then goes by button and by key, and back to f
   assert.equal(zoomOf(), '1');
 });
 
-test('the wheel zooms and never scrolls the page', async (t) => {
-  const { page, stage, zoomOf, load } = await openViewer(t, [image(0)]);
+test('the wheel zooms on the point under it, and never scrolls the page', async (t) => {
+  const { page, stage, shown, zoomOf, load } = await openViewer(t, [image(0)]);
   await load();
-  const event = new page.document.defaultView!.WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true });
-  await act(async () => { stage().dispatchEvent(event); });
-  assert.ok(Number(zoomOf()) > 1);
-  assert.ok(event.defaultPrevented);
+  const wheel = async (deltaY: number, deltaMode = 0) => {
+    const event = new page.document.defaultView!.WheelEvent('wheel', { deltaY, deltaMode, clientX: 300, clientY: 200, bubbles: true, cancelable: true });
+    await act(async () => { stage().dispatchEvent(event); });
+    assert.ok(event.defaultPrevented);
+  };
+  const under = () => (300 - shown().getBoundingClientRect().left) / shown().getBoundingClientRect().width;
+  await wheel(-100);
+  const notch = zoomOf();
+  assert.ok(Number(notch) > 1.3 && Number(notch) < 1.5);
+  assert.ok(Math.abs(under() - 0.75) < 1e-9);
+  await wheel(100);
+  assert.equal(zoomOf(), '1', 'back out by the same factor');
+  await wheel(-3, 1);
+  assert.equal(zoomOf(), notch, 'three lines are a notch too');
+  for (let i = 0; i < 12; i += 1) await wheel(-100);
+  assert.equal(zoomOf(), '8');
+  assert.ok(Math.abs(under() - 0.75) < 1e-9);
+});
+
+test('a double click zooms on its point, then back to fit', async (t) => {
+  const { page, stage, view, zoomOf, load } = await openViewer(t, [image(0)]);
+  await load();
+  const twice = () => act(async () => {
+    stage().dispatchEvent(new page.document.defaultView!.MouseEvent('dblclick', { bubbles: true, clientX: 100, clientY: 200 }));
+  });
+  await twice();
+  assert.equal(zoomOf(), '2.5');
+  assert.equal(view().scrollLeft, 150);
+  await twice();
+  assert.equal(zoomOf(), '1');
 });
 
 test('a zoomed image moves under the keys, the mouse and the finger instead of changing', async (t) => {
-  const { page, shown, title, buttons, load, zoomOf, drag } = await openViewer(t, FOUR, 1);
+  const { page, view, title, buttons, load, zoomOf, drag } = await openViewer(t, FOUR, 1);
   await load();
   await page.key('+');
   await page.key('+');
+  assert.equal(view().scrollLeft, 250, 'the middle stays in the middle');
   await page.key('ArrowRight');
   assert.equal(title(), 'Blue vase');
-  assert.match(shown().style.transform, /translate\(-80px, 0px\)/);
+  assert.equal(view().scrollLeft, 330);
   await drag(50, 'mouse');
-  assert.match(shown().style.transform, /translate\(-30px, 0px\)/);
-  await drag(-300);
+  assert.equal(view().scrollLeft, 280);
+  await drag(-100);
   assert.equal(title(), 'Blue vase');
-  assert.match(shown().style.transform, /translate\(-250px, 0px\)/, 'held at its edge');
+  assert.equal(view().scrollLeft, 380);
 
   await page.click(buttons('Next')[0]!);
   assert.equal(title(), 'Cart');
@@ -160,17 +196,26 @@ test('a zoomed image moves under the keys, the mouse and the finger instead of c
 });
 
 test('two fingers zoom, and the one that stays moves the image', async (t) => {
-  const { shown, title, load, pointer, zoomOf } = await openViewer(t, FOUR);
+  const { view, title, load, pointer, zoomOf } = await openViewer(t, FOUR);
   await load();
-  await pointer('pointerdown', -50, 0, 1);
-  await pointer('pointerdown', 50, 0, 2);
-  await pointer('pointermove', 150, 0, 2);
+  await pointer('pointerdown', 150, 200, 1);
+  await pointer('pointerdown', 250, 200, 2);
+  await pointer('pointermove', 350, 200, 2);
   assert.equal(zoomOf(), '2');
-  await pointer('pointerup', 150, 0, 2);
-  await pointer('pointermove', -150, 0, 1);
-  await pointer('pointerup', -150, 0, 1);
+  assert.equal(view().scrollLeft, 150, 'the middle of the image follows the middle of the fingers');
+  await pointer('pointerup', 350, 200, 2);
+  await pointer('pointermove', 50, 200, 1);
+  await pointer('pointerup', 50, 200, 1);
+  assert.equal(title(), 'Home page', 'a pinch never changes the image');
+  assert.equal(view().scrollLeft, 250, 'then the finger left moves it');
+
+  await pointer('pointerdown', 50, 200, 1);
+  await pointer('pointerdown', 350, 200, 2);
+  await pointer('pointermove', 203, 200, 2);
+  await pointer('pointerup', 203, 200, 2);
+  await pointer('pointerup', 50, 200, 1);
+  assert.equal(zoomOf(), '1', 'released next to the fitted size, it goes back to it');
   assert.equal(title(), 'Home page');
-  assert.match(shown().style.transform, /translate\(-50px, 0px\) scale\(2\)/, '50 with the pinch, then -100 with the finger left');
 });
 
 test('a file that does not load says so, can be tried again, and lets the person go on', async (t) => {

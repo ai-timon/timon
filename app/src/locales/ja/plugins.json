@@ -545,6 +545,10 @@
         "label": "読み上げ",
         "description": "ミッションの出力のテキスト読み上げ。"
       },
+      "timon-remote-phone": {
+        "label": "モバイルアプリ",
+        "description": "Timon のモバイルアプリからエージェントの様子を確認し、返信できます。"
+      },
       "web-push": {
         "label": "Web プッシュ",
         "description": "Web Push によるスマートフォンへのシステム通知。通知センターと VAPID キーが必要です。"

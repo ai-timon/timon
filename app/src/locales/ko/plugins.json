@@ -545,6 +545,10 @@
         "label": "음성",
         "description": "미션 출력을 음성으로 읽어 줍니다."
       },
+      "timon-remote-phone": {
+        "label": "모바일 앱",
+        "description": "Timon 모바일 앱에서 에이전트를 확인하고 답장하세요."
+      },
       "web-push": {
         "label": "웹 푸시",
         "description": "Web Push를 통한 휴대폰 시스템 알림. 알림 센터와 VAPID 키가 필요합니다."

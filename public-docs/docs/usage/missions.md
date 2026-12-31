@@ -370,12 +370,15 @@ Paste an image into the message box, drop files on it, or use the paperclip. Ima
 - **One message carries at most 18 MB** of images, files and long pastes kept as cards together. An attachment that would go past it is not added, and a message says how many were left out: send them in a second message.
 - **A long paste becomes a card**: from 1,200 characters, pasted text leaves the message box and shows as a **Pasted** card with its number of lines, so the box stays readable; it is sent with your message. To read or edit it before sending, hover the card (tap it on a phone) and choose **Insert into the message**: the text goes into the box where the cursor is, replacing any selected text, and the card goes. Where the browser allows it (Chrome does), **Ctrl+Z** (**Cmd+Z** on macOS) takes the inserted text out again in one step; elsewhere the text goes in without undo. The card does not come back.
 - **More than three images fold into a stack** that shows their number. Click it to see them all and remove one; click it again, click elsewhere or press Escape to fold it back.
+- **Check an image before sending it**: click its thumbnail (or select it with the keyboard and press Enter) to see it large, with its file name when the browser gives one; the **×** removes it without opening it. Zoom in, zoom out or fit it back with the buttons above the image, or with the <kbd>+</kbd>, <kbd>-</kbd> and <kbd>0</kbd> keys. When it is larger than the window, drag it with the mouse, swipe it on a touch screen, or scroll it. The images of the messages you sent open and zoom the same way.
 
 ## Images and videos in the chat
 
 An agent shows a picture or a video with its `chat_show_media` tool. It appears in the conversation as a card: click the preview to enlarge it, or use **Download**. Videos play in place.
 
-An enlarged image fills the window:
+Images and videos shown one after the other in the same turn form a pack: the first one in front, the next ones showing behind it. Browse it with the arrow buttons, the left and right arrow keys once one of its buttons has the focus, or a swipe on a phone. A text, another action of the agent or an HTML card in between starts a new pack. A video your browser cannot play stays in the pack, with **Download** to open it in another app.
+
+An enlarged image fills the window. Opened from a pack, it gives access to all its images, and closing it leaves the pack on the last one you looked at:
 
 - **Zoom** with the buttons at the bottom, the mouse wheel, two fingers, a double click, or the `+` and `-` keys. `0` or **Fit to window** shows the whole image again.
 - **Move around a zoomed image** by dragging it, or with the arrow keys.

@@ -48,6 +48,8 @@ export function open() {
       const mission = dbApi.getMission(id);
       return mission ? !isAutonomousMission(mission) : null;
     },
+    /** Who started the mission: `user`, `routine` (a schedule or a trigger), `task`, `agent` or `system`; `null` for an unknown one. */
+    originOf: (id: string) => dbApi.getMissionOrigin(id),
     /** Whether the mission's provider can carry a tool's question to that person. */
     answersElicitations(id: string): boolean {
       const mission = dbApi.getMission(id);

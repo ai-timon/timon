@@ -7,6 +7,8 @@ A **machine** is a computer that runs Timon's daemon: your laptop, a desktop at 
 
 Typical use: a server works around the clock on long missions, and you follow it from the Timon you already use on your computer or phone, without opening another address. To set such a server up, see [Run Timon on a headless server](../installation/headless-server.md).
 
+The [Timon mobile app](mobile-app.md) does not go through this plugin: connect the phone to each computer, from that computer's own **Mobile app** tab.
+
 ## Turn it on
 
 Machines ships with Timon and is **off by default**. Turn it on from its card in **Marketplace**, on the computer whose interface you use. The machines you drive do not need it: they only need to authorize your computer as a [connected device](connected-devices.md). You can also uninstall it: the machines you paired are kept, and reinstalling it finds them again.
