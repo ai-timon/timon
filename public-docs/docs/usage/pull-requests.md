@@ -24,7 +24,7 @@ Open the project's window: **Edit** on its card in the agents grid, or, from a c
 
 The row and its fields are for accounts that hold the `projects:manage` permission: the setting names a folder of your machine and the account Timon pushes as. Without it, the row says so and its action is greyed, as is **Project settings…** in the chat.
 
-While a project merges its jobs locally, the **Pull requests** and **Jobs** tabs of the chat's [Git stack](git.md) say so in one line, with a settings icon (**Set up pull requests**) that opens the same fields directly. Every account that sees the project gets the line; the icon is offered only to an account allowed to manage projects.
+While a project merges its jobs locally, the **Pull requests** and **Deliveries** tabs of the chat's [Git stack](git.md) say so in one line, with a settings icon (**Set up pull requests**) that opens the same fields directly. Every account that sees the project gets the line; the icon is offered only to an account allowed to manage projects.
 
 ### From the command line
 
@@ -109,7 +109,7 @@ In a project that merges locally, a job runs on a branch of its own when its pip
 
 ### Land a branch you kept
 
-When the job is done and you want its kept branch in the target after all, land it from its row in the **Jobs** tab of the chat's Git stack (**Merge into main**, or **Open the PR**: see [Jobs](git.md#jobs)), or from a terminal:
+When the job is done and you want its kept branch in the target after all, land it from its row in the **Deliveries** tab of the chat's Git stack (**Merge into main**, or **Open the PR**: see [Deliveries](git.md#deliveries)), or from a terminal:
 
 ```bash
 timon pr land <job>
@@ -135,7 +135,7 @@ When the pull request is open and the job's branch holds commits it does not hav
 
 `timon pr open <task-id|series-id> --title "…"` (the `pr_open` tool for agents) does the same on a job whose pull request is already open, with the same checks and the same permission: the answer carries `"updated": true`. The title and the description you give are not used then, since the pull request keeps its own. With nothing new to push, or when the local branch no longer contains the commit the pull request ends on, it is refused with the reason, and nothing is pushed.
 
-In the **Jobs** tab, the row of such a job shows how many commits are not on its pull request yet, and its icon (**Push N new commits to the pull request**) pushes them after a confirmation; see [Jobs](git.md#jobs). To add work, create a task on the job's branch the way you would for any iteration of the job, let it be reviewed and merged, then push.
+In the **Deliveries** tab, the row of such a job shows how many commits are not on its pull request yet, and its icon (**Push N new commits to the pull request**) pushes them after a confirmation; see [Deliveries](git.md#deliveries). To add work, create a task on the job's branch the way you would for any iteration of the job, let it be reviewed and merged, then push.
 
 ## Open the pull request
 
@@ -185,7 +185,7 @@ Timon checks every few minutes whether the pull request was merged, by looking f
 
 ## Follow the job and review contributors
 
-The [Git stack](git.md) of an agent's chat follows what happens next. **Jobs** groups the project's jobs by what they wait for (a failing check or a conflict first) and previews what each pull request carries; **Pull requests** lists the pull requests open on the repository, contributors' ones included, and prepares their review without running their code. On a TO DO idea, the badge of its job opens the same preview. All three follow the job as it moves: a branch recorded, a pull request opened, merged or closed, or new check results show up without a reload, in a preview left open too, and the idea tags on the Kanban's task cards change once the job lands. See [Pull requests](git.md#pull-requests), [Jobs](git.md#jobs) and [From the TO DO notebook](git.md#from-the-to-do-notebook).
+The [Git stack](git.md) of an agent's chat follows what happens next. **Deliveries** groups the project's jobs by what they wait for (a failing check or a conflict first) and previews what each pull request carries; **Pull requests** lists the pull requests open on the repository, contributors' ones included, and prepares their review without running their code. On a TO DO idea, the badge of its job opens the same preview. All three follow the job as it moves: a branch recorded, a pull request opened, merged or closed, or new check results show up without a reload, in a preview left open too, and the idea tags on the Kanban's task cards change once the job lands. See [Pull requests](git.md#pull-requests), [Deliveries](git.md#deliveries) and [From the TO DO notebook](git.md#from-the-to-do-notebook).
 
 ### Read a pull request in the app
 

@@ -162,7 +162,7 @@
           "merge": "The tasks gather on one branch; a last task merges it into {target}.",
           "mergePr": "The tasks gather on one branch; a last task opens its pull request into {target}.",
           "mergeStep": "The tasks gather on one branch; the pipeline's “Pull request” step opens its pull request.",
-          "keep": "The tasks gather on one branch; nothing is merged until you land it from the Jobs widget."
+          "keep": "The tasks gather on one branch; nothing is merged until you land it from the Deliveries widget."
         },
         "unavailable": {
           "target": "Not for this pipeline: it works on a branch. Change that in the pipeline itself.",
