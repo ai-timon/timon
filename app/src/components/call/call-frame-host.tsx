@@ -307,8 +307,10 @@ export function CallFrameHost(): ReactElement | null {
   return (
     <>
       {ask && <VoiceConsentCard ask={ask} />}
-      {frame && <Frame key={frame.id} frame={frame} />}
-      {live && frame.missionId && <CallLayoutCards key={frame.id} missionId={frame.missionId} draftKey={frame.draftKey} />}
+      {/* Two siblings never share a key: React would lose track of the first, and leave
+          its sphere on the page, drawing, at every change of the call. */}
+      {frame && <Frame key={`frame:${frame.id}`} frame={frame} />}
+      {live && frame.missionId && <CallLayoutCards key={`cards:${frame.id}`} missionId={frame.missionId} draftKey={frame.draftKey} />}
     </>
   );
 }
