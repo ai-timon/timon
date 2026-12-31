@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { removeDesktopService } from './desktop-uninstall-service.js';
+import { homeOfSystemdEnvironment, removeDesktopService } from './desktop-uninstall-service.js';
 import { browserHostUnit } from './packaged-service.js';
 import { launchDaemonPath, plistPath, unitPath, type ServiceOpts } from './service-install.js';
 
@@ -137,6 +137,47 @@ test('Windows recognises the task of its home in every revision, and no other ho
       } finally { f.clean(); }
     }
   }
+});
+
+// Pure string cases: they run on every system, unlike the removals skipped above.
+for (const [name, environment, home] of [
+  ['unquoted 2-byte UTF-8', String.raw`TIMON_HOME=/home/jos\xc3\xa9/.timon`, '/home/jos\u00e9/.timon'],
+  ['quoted 2-byte UTF-8', String.raw`"TIMON_HOME=/home/jos\xc3\xa9/.timon"`, '/home/jos\u00e9/.timon'],
+  ['uppercase hex digits', String.raw`TIMON_HOME=/home/jos\xC3\xA9/.timon`, '/home/jos\u00e9/.timon'],
+  ['Cyrillic', String.raw`TIMON_HOME=/home/\xd1\x96\xd0\xb2/.timon`, '/home/\u0456\u0432/.timon'],
+  ['3-byte UTF-8', String.raw`TIMON_HOME=/home/\xe6\x97\xa5/.timon`, '/home/\u65e5/.timon'],
+  ['4-byte UTF-8', String.raw`"TIMON_HOME=/home/\xf0\x9f\x98\x80/.timon"`, '/home/\u{1f600}/.timon'],
+  ['raw UTF-8 beside escaped bytes', 'TIMON_HOME=/home/\u00e9\\xc3\\xa9/.timon', '/home/\u00e9\u00e9/.timon'],
+  ['separate escaped runs', String.raw`TIMON_HOME=/\xc3\xa9/a\xc3\xa9`, '/\u00e9/a\u00e9'],
+  ['ASCII byte', String.raw`TIMON_HOME=/home/my\x20home`, '/home/my home'],
+  ['quoted spaces', String.raw`"TIMON_HOME=/home/my jos\xc3\xa9/.timon"`, '/home/my jos\u00e9/.timon'],
+  ['quoted backslash and quote', String.raw`"TIMON_HOME=/a\\b\"c"`, String.raw`/a\b"c`],
+  ['unquoted backslash', String.raw`TIMON_HOME=/a\\b`, String.raw`/a\b`],
+  ['escaped backslash before a literal xNN', String.raw`"TIMON_HOME=/a\\xc3\\xa9"`, String.raw`/a\xc3\xa9`],
+  ['other escapes stay as printed', String.raw`"TIMON_HOME=/a\nb"`, String.raw`/a\nb`],
+  ['among other variables', String.raw`"PATH=/my bin:/bin" TIMON_HOME=/jos\xc3\xa9 PORT=3010`, '/jos\u00e9'],
+  ['another variable ending in TIMON_HOME', 'OLD_TIMON_HOME=/a', ''],
+  ['no home', 'PORT=3010', ''],
+] as const) test(`systemd Environment: ${name}`, () => {
+  assert.equal(homeOfSystemdEnvironment(environment), home);
+});
+
+for (const foreign of [false, true]) test(`Linux: a home systemd prints with UTF-8 escapes is ${foreign ? 'refused when it is another one' : 'recognised'}`, () => {
+  let printed = '';
+  const f = fixture('linux', (_cmd, args) => {
+    if (args.includes('--property=LoadState,FragmentPath,Environment,NeedDaemonReload')) return ok(
+      `LoadState=loaded\nFragmentPath=${f.file}\nEnvironment="TIMON_HOME=${printed}"\nNeedDaemonReload=no\n`);
+    return args.includes('--property=ActiveState,MainPID') ? ok('ActiveState=inactive\nMainPID=0\n') : ok();
+  });
+  const opts = { ...f.opts, timonHome: join(f.opts.homeDir, 'jos\u00e9') };
+  // The backslashes of a Windows temporary folder are escaped too, so this runs there as well.
+  const quoted = opts.timonHome.replaceAll('\\', '\\\\');
+  printed = quoted.replace('\u00e9', foreign ? String.raw`\xc3\xa8` : String.raw`\xc3\xa9`);
+  writeFileSync(f.file, `Environment="TIMON_HOME=${quoted}"\n`);
+  try {
+    if (foreign) assert.throws(() => removeDesktopService(opts), /another data directory/); else removeDesktopService(opts);
+    assert.equal(existsSync(f.file), foreign);
+  } finally { f.clean(); }
 });
 
 /**
