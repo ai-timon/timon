@@ -64,6 +64,15 @@ test('a name is refused for what the three systems refuse, and for another app\'
   assert.equal(standaloneNameProblem('My Mail 2', ['My Mail']), null);
 });
 
+test('a Windows device name stays refused with spaces before its extension', () => {
+  for (const name of ['CON .txt', 'nul   .app', 'COM1 .lnk', 'conin$ .txt', 'CON . .txt']) {
+    assert.equal(standaloneNameProblem(name), 'reserved', name);
+  }
+  for (const name of ['CON app', 'CON app.txt', 'Console.txt', 'Auxillary', 'Nulify.app', 'COM10 .txt']) {
+    assert.equal(standaloneNameProblem(name), null, name);
+  }
+});
+
 test('the list is read for one plugin: its offer, its app, the names of the other apps', () => {
   const body = {
     eligible: [{ pluginId: 'acme-mail', label: 'Mail', defaultName: 'Acme Mail', icon: SVG_URL }, { pluginId: 'other', defaultName: 'Other', icon: 'https://x/y.png' }],
