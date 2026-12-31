@@ -3,7 +3,7 @@
 /**
  * The file being installed, held above every view of the area: whichever way it
  * came in (dropped anywhere, picked, found in the plugins folder), its page is
- * `/plugins/install`. The preview lives here with its token, never in the
+ * `/marketplace/install`. The preview lives here with its token, never in the
  * address; leaving the page tells the daemon to forget it.
  */
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactElement, type ReactNode } from 'react';

@@ -8,14 +8,14 @@ import test from 'node:test';
  * `widget-host.test.ts` proves how a drop is resolved, without React. None of
  * it would notice a zone that stops calling `useDroppable`, a second
  * `DndContext` slipped under a page (a card could then never leave it), or a
- * grip that loses the attributes and listeners dnd-kit puts on it: every
+ * title that loses the listeners dnd-kit puts on it: every
  * resolver test stays green while the drag is dead on screen. So this mounts
  * the real host, in the real providers, and reads back what dnd-kit itself
  * registered.
  */
 test('one DndContext, every zone a droppable, every card draggable from the keyboard', async () => {
   const { JSDOM } = await import('jsdom');
-  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const install = (key: string, value: unknown) => {
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
   };
@@ -23,6 +23,9 @@ test('one DndContext, every zone a droppable, every card draggable from the keyb
     install(key, key === 'window' ? dom.window : (dom.window as unknown as Record<string, unknown>)[key]);
   }
   install('self', dom.window);
+  // What the menu of a card needs to open.
+  install('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  for (const key of ['DOMRect', 'MouseEvent', 'MutationObserver', 'HTMLInputElement', 'HTMLButtonElement', 'FocusEvent', 'CustomEvent', 'DocumentFragment']) install(key, (dom.window as unknown as Record<string, unknown>)[key]);
   install('requestAnimationFrame', (cb: (t: number) => void) => setTimeout(() => cb(Date.now()), 16));
   install('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
   install('IS_REACT_ACT_ENVIRONMENT', true);
@@ -58,13 +61,14 @@ test('one DndContext, every zone a droppable, every card draggable from the keyb
   const { WidgetZone } = await import('../components/widget-host/widget-zone');
 
   // Reads what the host and dnd-kit hold, from inside the host's tree.
-  const seen: { droppables: string[]; zones: string[]; dragging: string | null; setPaletteOpen: (v: boolean) => void } = {
-    droppables: [], zones: [], dragging: null, setPaletteOpen: () => {},
+  const seen: { droppables: string[]; draggables: string[]; zones: string[]; dragging: string | null; setPaletteOpen: (v: boolean) => void } = {
+    droppables: [], draggables: [], zones: [], dragging: null, setPaletteOpen: () => {},
   };
   function Probe() {
-    const { droppableContainers } = useDndContext();
+    const { droppableContainers, draggableNodes } = useDndContext();
     const host = useWidgetHost();
     seen.droppables = [...droppableContainers.values()].filter((c) => !c.disabled).map((c) => String(c.id));
+    seen.draggables = [...draggableNodes.keys()].map(String);
     seen.zones = host.zones.map((z) => z.id);
     seen.dragging = host.dragging;
     seen.setPaletteOpen = host.setPaletteOpen;
@@ -93,7 +97,9 @@ test('one DndContext, every zone a droppable, every card draggable from the keyb
     assert.deepEqual([...seen.zones].sort(), ['droite', 'gauche']);
 
     // There is no layout mode: every card is a drag source from the start.
-    assert.equal(document.querySelectorAll('[aria-roledescription="draggable"]').length, 3);
+    // The probe reads the host's own context: a card in a second one is missing.
+    await until(() => seen.draggables.length >= 3, 'the cards to register as drag sources');
+    assert.deepEqual([...seen.draggables].sort(), cards, 'one DndContext for the cards of every zone');
 
     // The drop targets mount for a layout gesture (here, the widget window).
     await React.act(async () => { seen.setPaletteOpen(true); });
@@ -110,36 +116,46 @@ test('one DndContext, every zone a droppable, every card draggable from the keyb
       assert.ok(seen.droppables.includes(`dock:${id}`), `dock:${id} is registered`);
     }
 
-    // Every card carries a grip with dnd-kit's attributes, and all of them are
-    // described by the SAME instructions node: a single DndContext for every
-    // zone. A second context would mint a second describer id.
-    const grips = Array.from(document.querySelectorAll<HTMLElement>('[aria-roledescription="draggable"]'));
-    assert.equal(grips.length, 3, 'one grip per card');
-    const describers = new Set(grips.map((g) => g.getAttribute('aria-describedby')));
-    assert.equal(describers.size, 1, 'one DndContext for every zone');
-    const describer = [...describers][0]!;
-    assert.ok(document.getElementById(describer), 'the screen-reader instructions are mounted');
-    assert.equal(document.querySelectorAll('[id^="DndDescribedBy-"]').length, 1);
-    for (const grip of grips) assert.equal(grip.getAttribute('tabindex'), '0', 'reachable from the keyboard');
+    // A second context would mount screen-reader instructions of its own.
+    assert.equal(document.querySelectorAll('[id^="DndDescribedBy-"]').length, 1, 'the instructions are mounted once');
 
-    // The keyboard sensor is plugged: Space on a grip picks the card up, and
-    // Escape puts it back. The live region keeps only the latest message, so
-    // the pick-up is read from the host, the cancellation from the region.
+    // From the keyboard, a card is lifted by its title, which takes the focus
+    // from "Move" in its menu: every card has both, and Tab reaches the menu.
+    const titles = Array.from(document.querySelectorAll<HTMLElement>('[data-widget-id] [data-card-title]'));
+    assert.equal(titles.length, 3, 'one title per card');
+    for (const title of titles) assert.ok(title.hasAttribute('tabindex'), 'the title takes the focus');
+    const menus = Array.from(document.querySelectorAll<HTMLElement>('[data-widget-id] [data-tile-menu-button]'));
+    assert.equal(menus.length, 3, 'one menu per card');
+    for (const menu of menus) assert.ok(menu.tabIndex >= 0, 'reachable from the keyboard');
+
+    // The keyboard sensor is plugged: "Move" picks the card up, and Escape
+    // puts it back. The live region keeps only the latest message, so the
+    // pick-up is read from the host, the cancellation from the region.
     const liveRegion = () => document.querySelector('[id^="DndLiveRegion-"]')?.textContent ?? '';
-    const grip = grips[0]!;
-    await React.act(async () => {
-      grip.focus();
-      grip.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }));
+    const press = (target: HTMLElement, key: string, code = key) => React.act(async () => {
+      target.focus();
+      target.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, code, bubbles: true }));
     });
+    const move = () => document.querySelector<HTMLElement>('[role="menuitem"][data-tile-menu="move"]');
+    await press(menus[0]!, 'Enter');
+    await until(() => move() !== null, 'the menu of the card to open');
+    await press(move()!, 'Enter');
     await until(() => seen.dragging !== null && /Alpha/.test(liveRegion()), 'the keyboard to lift the card');
     assert.equal(seen.dragging, 'plugin:fixture:a', 'the keyboard lifted the card');
     assert.match(liveRegion(), /Alpha/);
+    // dnd-kit listens for the next key one tick after the lift.
+    await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     await React.act(async () => {
       document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     });
     await until(() => seen.dragging === null && /cancelled/.test(liveRegion()), 'Escape to put the card back');
     assert.equal(seen.dragging, null);
     assert.match(liveRegion(), /Moving Alpha was cancelled/);
+
+    // And Space on the title itself does the same.
+    await press(titles[0]!, ' ', 'Space');
+    await until(() => seen.dragging !== null, 'Space to lift the card by its title');
+    assert.equal(seen.dragging, 'plugin:fixture:a');
   } finally {
     await React.act(async () => { root.unmount(); });
     resetSlotsForTests();

@@ -738,6 +738,10 @@
     "menu": {
       "title": "自定义界面",
       "addWidget": "添加小组件",
+      "addColumn": {
+        "left": "添加左栏",
+        "right": "添加右栏"
+      },
       "focusMode": "专注模式",
       "done": "完成",
       "presets": {
@@ -1718,19 +1722,12 @@
     "moveColumnHint": "用方向键移动；使用鼠标时，拖动栏顶部的线条",
     "columnMenuHint": "右键点击查看侧栏选项",
     "columnDragHint": "拖动：移动此栏",
-    "columnTabs": "侧栏标签页",
-    "columnTab": "标签页 {n}",
-    "columnTabEmpty": "标签页 {n} — 空",
-    "columnTabCards": "标签页 {n} — {titles}",
-    "addColumnTab": "在此栏中添加标签页",
-    "closeColumnTab": "关闭此标签页",
-    "closeColumnTabHint": "关闭此标签页，其中的卡片将移到第一个标签页",
     "resizeColumn": "{column}：拖动或使用方向键调整宽度，按住 Ctrl（Mac 上为 ⌘）可让另一栏对称调整；双击恢复默认宽度",
     "resizeThread": "对话：拖动或使用方向键调整宽度，双击恢复自动宽度",
-    "addColumn": "添加一栏",
-    "addColumnHint": "在此栏旁添加第二栏，屏幕过窄时会折叠为标签页",
+    "addColumn": "在旁边添加一栏",
+    "addColumnHint": "在此栏旁显示第二栏，屏幕过窄时会收进顶部的短线",
     "removeColumn": "移除此栏",
-    "removeColumnHint": "移除此栏，其中的卡片将保留在第一栏的标签页中",
+    "removeColumnHint": "移除此栏，其中的小组件会保留在第一栏的一条短线中",
     "secondColumn": "{column} — 第二栏",
     "noMissionForRole": "角色“{role}”没有任务会话。",
     "agentAwaitingAuth": "智能体正在等待授权，点击前往处理",
@@ -2109,6 +2106,10 @@
     "topbarCenterWidgets": "顶部栏中央"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "分栏",
+      "description": "在同一位置容纳多栏小组件：每一栏可随意堆叠小组件，点击顶部的短线即可切换。"
+    },
     "clock": {
       "title": "时钟",
       "description": "显示当前时间和日期。"
@@ -2163,6 +2164,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "分栏",
+      "numbered": "第 {n} 栏",
+      "add": "添加一栏",
+      "rename": "重命名此栏",
+      "remove": "移除此栏",
+      "name": "栏名称",
+      "placed": "已将“{title}”放入此栏。"
+    },
     "placeholder": {
       "title": "小组件占位区",
       "add": "添加小组件",
@@ -2206,9 +2216,8 @@
       "dropped": "已放下 {title}。",
       "cancelled": "已取消移动 {title}。"
     },
-    "style": "小组件外观",
+    "style": "外观",
     "followSiteStyle": "跟随站点样式",
-    "settings": "小组件设置",
     "settingsFor": "{title} 的设置",
     "delete": "删除",
     "removed": "已移除 {title}",

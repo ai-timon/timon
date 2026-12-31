@@ -709,6 +709,10 @@
     "menu": {
       "title": "Dostosuj interfejs",
       "addWidget": "Dodaj widżet",
+      "addColumn": {
+        "left": "Dodaj lewą kolumnę",
+        "right": "Dodaj prawą kolumnę"
+      },
       "focusMode": "Tryb skupienia",
       "done": "Gotowe",
       "presets": {
@@ -1674,8 +1678,8 @@
     "contextWindowUsedUnknown": "okno kontekstu użyte przez ostatnią turę ({used} tokenów — nieznane okno modelu)",
     "leftRail": "Lewa kolumna czatu",
     "rightRail": "Prawa kolumna czatu",
-    "collapseRail": "Zwiń szynę",
-    "collapseRailHint": "Zwiń szynę — czat odzyskuje szerokość",
+    "collapseRail": "Zwiń do krawędzi",
+    "collapseRailHint": "Zwiń do krawędzi ekranu — czat odzyskuje szerokość",
     "showRail": "Pokaż zwiniętą kolumnę",
     "openLeftColumn": "Otwórz lewą kolumnę",
     "openRightColumn": "Otwórz prawą kolumnę",
@@ -1689,19 +1693,12 @@
     "moveColumnHint": "Przenieś strzałkami; myszą przeciągnij kreskę u góry kolumny",
     "columnMenuHint": "Prawy klik: opcje kolumny",
     "columnDragHint": "Przeciągnij: przenieś kolumnę",
-    "columnTabs": "Karty kolumny",
-    "columnTab": "Karta {n}",
-    "columnTabEmpty": "Karta {n} — pusta",
-    "columnTabCards": "Karta {n} — {titles}",
-    "addColumnTab": "Dodaj kartę do tej kolumny",
-    "closeColumnTab": "Zamknij tę kartę",
-    "closeColumnTabHint": "Zamknij tę kartę — jej zawartość przejdzie do pierwszej karty",
     "resizeColumn": "{column}: zmiana rozmiaru — przeciągnij lub użyj strzałek; przytrzymaj Ctrl (⌘ na Macu), by druga kolumna poruszała się lustrzanie; dwuklik przywraca domyślną szerokość",
     "resizeThread": "Rozmowa: zmiana rozmiaru — przeciągnij lub użyj strzałek; dwuklik przywraca automatyczną szerokość",
-    "addColumn": "Dodaj kolumnę",
-    "addColumnHint": "Dodaj drugą kolumnę obok tej — zwija się do karty, gdy ekran jest za wąski",
+    "addColumn": "Dodaj kolumnę obok",
+    "addColumnHint": "Pokaż drugą kolumnę obok tej — gdy ekran jest za wąski, zwija się do kresek u góry",
     "removeColumn": "Usuń tę kolumnę",
-    "removeColumnHint": "Usuń tę kolumnę — jej zawartość zostanie w karcie pierwszej kolumny",
+    "removeColumnHint": "Usuń tę kolumnę — jej widżety zostaną pod kreską pierwszej kolumny",
     "secondColumn": "{column} — druga kolumna",
     "noMissionForRole": "Brak misji dla roli „{role}”.",
     "agentAwaitingAuth": "Agent czeka na autoryzację — kliknij, aby tam przejść",
@@ -2048,6 +2045,10 @@
     "topbarCenterWidgets": "Środek górnego paska"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Kolumna",
+      "description": "Kilka kolumn widżetów w jednym miejscu: w każdej ułóż, co chcesz, i przełączaj je kreskami u góry."
+    },
     "clock": {
       "title": "Zegar",
       "description": "Godzina i data."
@@ -2102,6 +2103,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Kolumny",
+      "numbered": "Kolumna {n}",
+      "add": "Dodaj kolumnę",
+      "rename": "Zmień nazwę tej kolumny",
+      "remove": "Usuń tę kolumnę",
+      "name": "Nazwa kolumny",
+      "placed": "Umieszczono w kolumnie: {title}."
+    },
     "placeholder": {
       "title": "Twój widżet tutaj",
       "add": "Dodaj widżet",
@@ -2145,9 +2155,8 @@
       "dropped": "Upuszczono {title}.",
       "cancelled": "Anulowano przenoszenie {title}."
     },
-    "style": "Wygląd widżetu",
+    "style": "Wygląd",
     "followSiteStyle": "Zgodnie ze stylem witryny",
-    "settings": "Ustawienia widżetu",
     "settingsFor": "Ustawienia {title}",
     "delete": "Usuń",
     "removed": "Usunięto {title}",

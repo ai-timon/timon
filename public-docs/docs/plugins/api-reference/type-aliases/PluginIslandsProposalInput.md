@@ -18,6 +18,10 @@ may paste into their terminal. A job has no account: every call throws
 
 ## Type Declaration
 
+### also\_projects?
+
+> `optional` **also\_projects?**: `string`[]
+
 ### layout?
 
 > `optional` **layout?**: `Record`\<`string`, `unknown`\>
@@ -28,4 +32,4 @@ may paste into their terminal. A job has no account: every call throws
 
 ### widgets?
 
-> `optional` **widgets?**: `Record`\<`string`, `unknown`\>
+> `optional` **widgets?**: [`PluginWidgetPlacement`](PluginWidgetPlacement.md)

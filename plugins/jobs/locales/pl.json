@@ -7,11 +7,12 @@
     "turn": "Twoja kolej",
     "active": "W toku",
     "queued": "Następne",
-    "unlinked": "Poza strumieniami pracy",
+    "blocked": "Zablokowane poza strumieniami pracy",
+    "working": "W toku poza strumieniami pracy",
     "finished": "Zakończone w tym tygodniu"
   },
   "empty": {
-    "turn": "Brak decyzji do podjęcia.",
+    "turn": "Brak decyzji do podjęcia",
     "active": "Brak aktywnego strumienia pracy. Agent może go otworzyć na prośbę."
   },
   "filter": {
@@ -35,6 +36,9 @@
     "milestones": "{validated}/{total, plural, one {# kamień milowy} few {# kamienie milowe} many {# kamieni milowych} other {# kamienia milowego}}",
     "none": "Brak kamieni milowych"
   },
+  "missions": {
+    "waiting": "Oczekuje"
+  },
   "milestone": {
     "validated": "zatwierdzony",
     "ready": "praca wykonana, do zatwierdzenia"
@@ -47,7 +51,7 @@
   },
   "link": {
     "task": "Zadanie",
-    "mission": "Rozmowa",
+    "mission": "Misja",
     "series": "Seria",
     "todo": "TO DO",
     "pull_request": "Prośba o scalenie"
@@ -62,6 +66,10 @@
     "milestones": "Kamienie milowe",
     "work": "Powiązana praca",
     "conversation": "Otwórz rozmowę"
+  },
+  "finished": {
+    "more": "Pokaż jeszcze {count}",
+    "less": "Pokaż mniej"
   },
   "loading": "Wczytywanie…",
   "retry": "Spróbuj ponownie",

@@ -60,15 +60,16 @@ async function start() {
   });
   app.use(createBodyParser());
   await root.plugin(createHttpPlugin(app));
-  let enabled = false;
+  let plugins: Record<string, boolean> = { jobs: false };
   const loader = new PluginLoader(root, {
     dir: PLUGINS_DIR, host: daemonHost(root), publicKeys: [],
     builtins: () => resolveBuiltins({ release: null }).filter(b => b.pkg === '@timon-ai/plugin-jobs'),
-    plugins: () => enabled ? { jobs: true } : {},
+    plugins: () => plugins,
   });
-  assert.equal((await loader.update())[0]?.state, 'disabled');
+  assert.equal((await loader.update())[0]?.state, 'disabled', 'switched off by the person: it stays off');
   assert.equal(getMcp('timon-jobs'), null);
-  enabled = true;
+  // A config that says nothing: the plugin ships switched on.
+  plugins = {};
   const [record] = await loader.update();
   assert.equal(record?.state, 'active', record?.reason ?? undefined);
   const server = app.listen(0, '127.0.0.1');

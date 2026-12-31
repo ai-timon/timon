@@ -8,6 +8,9 @@
  * `message(text)` (`ui/message`), `openLink(url)` (`ui/open-link`),
  * `fullscreen(on)` (`ui/request-display-mode`) — and a click on a link goes
  * to `ui/open-link` rather than navigate the frame away from its page.
+ * `onData(fn)` is Timon's own, for the page of a blank widget: the live figures
+ * its card posts (`timon/notifications/data`), the last ones at once, then at
+ * each change. It is how a page without network redraws itself.
  *
  * It lives INSIDE the document, which can overwrite it: it is a convenience,
  * never a boundary. The host revalidates every message it receives and asks
@@ -15,10 +18,38 @@
  */
 export const MCP_APPS_PROTOCOL_VERSION = '2026-01-26';
 
+/**
+ * Timon's thin scrollbar, for a frame the app's stylesheet does not reach. The
+ * colours are the theme's, sent with the rest of the context; the fallbacks
+ * cover the time before the handshake. It is a default the page overrides: a
+ * cascade layer loses to any unlayered rule, and \`scrollbar-width\` /
+ * \`scrollbar-color\` are set only where \`::-webkit-scrollbar\` does not exist,
+ * since Chromium ignores a page's pseudo-elements once either is set.
+ */
+export const UI_DOCUMENT_SCROLLBAR_CSS = `@layer timon-scrollbar {
+  @supports selector(::-webkit-scrollbar) {
+    :where(*)::-webkit-scrollbar { width: 8px; height: 8px; }
+    :where(*)::-webkit-scrollbar-track, :where(*)::-webkit-scrollbar-corner { background: transparent; }
+    :where(*)::-webkit-scrollbar-thumb { background-color: var(--timon-scrollbar-thumb, rgba(128, 128, 128, 0.3)); border: 1px solid transparent; border-radius: 9999px; background-clip: padding-box; }
+    :where(*)::-webkit-scrollbar-thumb:hover { background-color: var(--timon-scrollbar-thumb-hover, rgba(128, 128, 128, 0.5)); }
+    :where(*)::-webkit-scrollbar-button { display: none; }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    :where(*) { scrollbar-width: thin; }
+    :where(html) { scrollbar-color: var(--timon-scrollbar-thumb, rgba(128, 128, 128, 0.3)) transparent; }
+  }
+}`;
+
 export const UI_DOCUMENT_BOOTSTRAP = `(function () {
   'use strict';
   var host = window.parent;
   if (!host || host === window) return;
+  // This script runs before the page's own styles are parsed: the sheet comes first.
+  try {
+    var scrollbar = document.createElement('style');
+    scrollbar.textContent = ${JSON.stringify(UI_DOCUMENT_SCROLLBAR_CSS)};
+    (document.head || document.documentElement).appendChild(scrollbar);
+  } catch (e) {}
   var nextId = 1;
   var waiting = {};
   function post(message) { host.postMessage(message, '*'); }
@@ -45,6 +76,17 @@ export const UI_DOCUMENT_BOOTSTRAP = `(function () {
     }
     if (context.displayMode === 'inline' || context.displayMode === 'fullscreen') setDisplayMode(context.displayMode);
   }
+  var data;
+  var readers = [];
+  // One reader that throws must not keep the others from the new figures.
+  function give(reader) {
+    try { reader(data); } catch (e) { setTimeout(function () { throw e; }); }
+  }
+  function onData(reader) {
+    readers.push(reader);
+    if (data !== undefined) give(reader);
+    return function () { readers = readers.filter(function (one) { return one !== reader; }); };
+  }
   window.addEventListener('message', function (event) {
     if (event.source !== host) return;
     var m = event.data;
@@ -55,6 +97,9 @@ export const UI_DOCUMENT_BOOTSTRAP = `(function () {
       if (m.error) w.reject(m.error); else w.resolve(m.result);
     } else if (m.method === 'ui/notifications/host-context-changed') {
       applyContext(m.params);
+    } else if (m.method === 'timon/notifications/data') {
+      data = m.params;
+      readers.slice().forEach(give);
     } else if ((m.method === 'ping' || m.method === 'ui/resource-teardown') && m.id != null) {
       if (m.method === 'ui/resource-teardown') {
         try { window.dispatchEvent(new Event('timon:teardown')); } catch (e) {}
@@ -256,7 +301,7 @@ export const UI_DOCUMENT_BOOTSTRAP = `(function () {
   try {
     Object.defineProperty(window, 'timon', {
       configurable: true,
-      value: Object.freeze({ ready: ready, submit: submit, message: message, openLink: openLink, fullscreen: fullscreen })
+      value: Object.freeze({ ready: ready, submit: submit, message: message, openLink: openLink, fullscreen: fullscreen, onData: onData })
     });
   } catch (e) {}
 })();`;

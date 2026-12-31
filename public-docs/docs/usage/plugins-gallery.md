@@ -21,14 +21,14 @@ Each view has its own address, so you can bookmark it or share it:
 
 | View | Address |
 | --- | --- |
-| Discover, Installed, Timon modules, Timon Pro | `/plugins`, `/plugins/installed`, `/plugins/modules`, `/plugins/pro` |
-| Search, a subject, a type, a plugin, a publisher | `/plugins/search?q=…`, `/plugins/category/<subject>`, `?type=<app\|mcp\|skill\|ai\|look>` on both, `/plugins/catalog/<id>`, `/plugins/publishers/<handle>` |
-| Connectors: home, Connected, a category, search, a connector or server | `/plugins/connectors`, then `/connected`, `/category/<category>`, `/search?q=…`, `/item/<id>` |
-| Add or edit an MCP server | `/plugins/connectors?new=1`, `/plugins/connectors?edit=<id>` |
-| Skills: home, an origin, Import, search, a skill | `/plugins/skills`, then `/origin/<timon\|global\|project\|plugin>`, `/import`, `/search?q=…`, `/item/<id>` |
-| Create a skill | `/plugins/skills?new=1` |
+| Discover, Installed, Timon modules, Timon Pro | `/marketplace`, `/marketplace/installed`, `/marketplace/modules`, `/marketplace/pro` |
+| Search, a subject, a type, a plugin, a publisher | `/marketplace/search?q=…`, `/marketplace/category/<subject>`, `?type=<app\|mcp\|skill\|ai\|look>` on both, `/marketplace/catalog/<id>`, `/marketplace/publishers/<handle>` |
+| Connectors: home, Connected, a category, search, a connector or server | `/marketplace/connectors`, then `/connected`, `/category/<category>`, `/search?q=…`, `/item/<id>` |
+| Add or edit an MCP server | `/marketplace/connectors?new=1`, `/marketplace/connectors?edit=<id>` |
+| Skills: home, an origin, Import, search, a skill | `/marketplace/skills`, then `/origin/<timon\|global\|project\|plugin>`, `/import`, `/search?q=…`, `/item/<id>` |
+| Create a skill | `/marketplace/skills?new=1` |
 
-Addresses from earlier versions still work: `/capabilities` (with `?tab=skills` or `?tab=mcp`), `/skills` and `/mcp` take you to the matching part, keeping their parameters, and the former `ai` and `appearance` categories lead to their type. `/mcp` also stays the address other AI tools connect to: only a browser opening it is sent to the MCP connectors.
+Addresses from earlier versions still work: the Marketplace used to be at `/plugins`, and every address under it leads to the same one under `/marketplace`, parameters kept, so bookmarks and saved layouts are unaffected. `/capabilities` (with `?tab=skills` or `?tab=mcp`), `/skills` and `/mcp` take you to the matching part, keeping their parameters, and the former `ai` and `appearance` categories lead to their type. `/mcp` also stays the address other AI tools connect to: only a browser opening it is sent to the MCP connectors.
 
 ## Around the area
 

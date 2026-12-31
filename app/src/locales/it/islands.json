@@ -26,10 +26,11 @@
     },
     "tabs": "Schede delle isole",
     "close": "Chiudi",
+    "closeIsland": "Chiudi quest’isola",
     "closeTab": "Chiudi {title}",
     "detach": "Apri in una finestra",
     "resize": "Ridimensiona",
-    "resizeLine": "Trascina per spostare l'intera linea",
+    "resizeLine": "Trascina in qualsiasi direzione per spostare entrambe le linee",
     "unavailable": "Contenuto non disponibile — {plugin}",
     "refused": {
       "maxIslands": "Al massimo 8 isole",
@@ -55,6 +56,7 @@
       "between": "{title} inserito tra due isole",
       "shown": "{title}, {position} di {count}",
       "swap": "{title} scambiato con {target}",
+      "column": "{title} inserito nella colonna laterale",
       "slot": "{title} inserito nello spazio vuoto"
     },
     "openIn": {
@@ -81,7 +83,11 @@
       "top": "Impila sopra {target}",
       "bottom": "Impila sotto {target}",
       "center": "Aggiungi una scheda a {target}",
-      "stack": "Impila con {target}",
+      "stack": "Impila in schede con {target}",
+      "column": {
+        "left": "Colonna laterale a sinistra",
+        "right": "Colonna laterale a destra"
+      },
       "swap": "Scambia con {target}",
       "slot": "Metti qui",
       "root": {
@@ -97,7 +103,10 @@
       }
     },
     "drag": {
-      "island": "Trascina per spostare questa isola"
+      "island": "Trascina per spostare questa isola",
+      "popup": "Trascina per spostare questo popup. Tieni premuto Maiusc mentre trascini per ancorarlo.",
+      "dockKey": "Maiusc per ancorare",
+      "dockEdge": "Porta su un’isola o verso un bordo per ancorare"
     },
     "chat": {
       "title": "Chat",
@@ -128,8 +137,8 @@
       "gone": "la disposizione \"{name}\" è stata eliminata, nulla è stato modificato",
       "stale": "Questa disposizione è stata eliminata dopo la proposta: nulla è stato modificato."
     },
-    "menu": "Azioni dell’isola",
     "move": {
+      "island": "Sposta quest’isola",
       "keys": "M: sposta questa scheda · Shift+M: sposta l’isola",
       "start": "Spostamento di {title}. Le frecce scelgono l’isola, Tab la posizione, Invio la rilascia, Esc annulla.",
       "hint": "Frecce: isola · Tab: posizione · Invio: rilascia · Esc: annulla",
@@ -152,6 +161,10 @@
       "minimize": "Riduci a icona",
       "restore": "Mostra di nuovo {title}",
       "minimized": "Popup ridotti a icona"
+    },
+    "header": {
+      "hide": "Nascondi l’intestazione",
+      "show": "Mostra sempre l’intestazione"
     },
     "glass": {
       "menu": "Vetro",

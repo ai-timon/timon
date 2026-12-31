@@ -53,7 +53,7 @@ export function notificationHref(n: NotificationLinkFields, viewer: Notification
 
 /** A plugin's page with its sheet open (`legacyTarget` reads `plugin`). */
 export function pluginSheetHref(pluginId: string): string {
-  return `/plugins?plugin=${encodeURIComponent(pluginId)}`;
+  return `/marketplace?plugin=${encodeURIComponent(pluginId)}`;
 }
 
 /**

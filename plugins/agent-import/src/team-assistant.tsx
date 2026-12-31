@@ -550,13 +550,13 @@ function TeamHost({ api, navigate }: { api: Api; navigate: Navigate }) {
  * enabled packs ({@link PICK_TEAM_EVENT}), which a plugin cannot list.
  */
 export function AddTeamEntry({ api, navigate, menuItem = false }: { api: Api; navigate: Navigate; menuItem?: boolean }) {
-  const pickInstalled = () => { if (!requestTeamPicker()) navigate('/plugins?t=team'); };
+  const pickInstalled = () => { if (!requestTeamPicker()) navigate('/marketplace?t=team'); };
   if (menuItem) {
     // The two entries straight in the Agents page menu (`agents.action`): a
     // menu inside a menu would be one gesture too many.
     return (
       <>
-        <MenuActionItem icon={<svg {...ICON}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></svg>} onClick={() => navigate('/plugins?t=team')}>
+        <MenuActionItem icon={<svg {...ICON}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></svg>} onClick={() => navigate('/marketplace?t=team')}>
           {t('addTeam.fromFile')}
         </MenuActionItem>
         <MenuActionItem icon={<TeamIcon />} onClick={pickInstalled}>{t('addTeam.installed')}</MenuActionItem>
@@ -575,7 +575,7 @@ export function AddTeamEntry({ api, navigate, menuItem = false }: { api: Api; na
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="center" side="top">
-          <DropdownMenuItem onSelect={() => navigate('/plugins?t=team')} className="items-start gap-2">
+          <DropdownMenuItem onSelect={() => navigate('/marketplace?t=team')} className="items-start gap-2">
             <svg {...ICON} className="mt-0.5 size-3.5 shrink-0"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></svg>
             <span className="flex flex-col">
               <span className="text-sm">{t('addTeam.fromFile')}</span>

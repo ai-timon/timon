@@ -30,7 +30,7 @@ function canGoBack(): boolean {
 const BACK = '-ml-1.5 grid h-11 w-9 shrink-0 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
 
 /**
- * On a page under another one only (`/plugins/skills/…`): everywhere else the
+ * On a page under another one only (`/marketplace/skills/…`): everywhere else the
  * logotype beside it leads home and the menu to the other pages. Back where
  * there is something behind, else to the page above.
  */

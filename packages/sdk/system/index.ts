@@ -31,6 +31,7 @@ export type * from './browser-recordings.js';
 export type * from './chrome.js';
 export type * from './code.js';
 export type * from './computer.js';
+export type * from './data-sources.js';
 export type * from './database.js';
 export type * from './documents.js';
 export type * from './dreams.js';

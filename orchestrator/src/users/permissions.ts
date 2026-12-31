@@ -9,6 +9,7 @@
  * circuits on `is_superadmin` and the daemon-token is already
  * `isSuperadmin` on the request.
  */
+import { currentPermission } from '../moved-pages.js';
 
 const PERMISSION_RE = /^-?(?:\*|[^\s:*]+)(?::(?:\*|[^\s:*]+))*$/;
 
@@ -84,9 +85,15 @@ function splitGrants(permissions: readonly string[]): SplitGrants {
 export function grantsAllow(permissions: readonly string[], request: string): boolean {
   if (!isPermissionRequest(request)) return false;
   const { grants, denies } = splitGrants(permissions);
-  if (denies.some((d) => permissionDenies(d, request))) return false;
-  return grants.some((g) => permissionCovers(g, request));
+  if (denies.some((d) => deniesNow(d, request))) return false;
+  return grants.some((g) => coversNow(g, request));
 }
+
+// A moved page matches under either of its names (`moved-pages.ts`).
+const coversNow = (pattern: string, request: string): boolean =>
+  permissionCovers(currentPermission(pattern), currentPermission(request));
+const deniesNow = (pattern: string, request: string): boolean =>
+  permissionDenies(currentPermission(pattern), currentPermission(request));
 
 export type GrantsExplanation = {
   request: string;
@@ -118,8 +125,8 @@ export function explainGrantsAll(permissions: readonly string[], requests: reado
 
 function explainSplit({ grants, denies, ignored }: SplitGrants, request: string): GrantsExplanation {
   if (!isPermissionRequest(request)) return { request, allowed: false, grantedBy: [], deniedBy: [], ignored: [...ignored] };
-  const deniedBy = [...new Set(denies.filter((d) => permissionDenies(d, request)))].map((d) => `-${d}`);
-  const grantedBy = [...new Set(grants.filter((g) => permissionCovers(g, request)))];
+  const deniedBy = [...new Set(denies.filter((d) => deniesNow(d, request)))].map((d) => `-${d}`);
+  const grantedBy = [...new Set(grants.filter((g) => coversNow(g, request)))];
   return { request, allowed: deniedBy.length === 0 && grantedBy.length > 0, grantedBy, deniedBy, ignored: [...ignored] };
 }
 

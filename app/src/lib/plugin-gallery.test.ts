@@ -120,7 +120,7 @@ function bundled(patch: Partial<PluginPublic>): PluginPublic {
 }
 
 /**
- * The bug that opened this part: `/plugins` said "no plugin" on an
+ * The bug that opened this part: `/marketplace` said "no plugin" on an
  * install that embeds some thirty modules.
  */
 test('the product modules form their own half of the gallery', () => {

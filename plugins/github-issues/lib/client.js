@@ -76,8 +76,6 @@ var messages_default = {
     "notice.disabled": "Issues are off for this project",
     off: "Issues are off for this project",
     switchOn: "Switch on",
-    hiddenCount: "{count, plural, one {# hidden issue} other {# hidden issues}}",
-    reviewHidden: "Review",
     "hidden.title": "Hidden issues of {project}",
     "hidden.description": "Issues you asked not to suggest again. Show one again to see it in the list.",
     "hidden.empty": "No hidden issue",
@@ -162,8 +160,6 @@ var messages_default = {
     "notice.disabled": "Les issues sont désactivées pour ce projet",
     off: "Les issues sont désactivées pour ce projet",
     switchOn: "Activer",
-    hiddenCount: "{count, plural, one {# issue masquée} other {# issues masquées}}",
-    reviewHidden: "Revoir",
     "hidden.title": "Issues masquées de {project}",
     "hidden.description": "Les issues que vous avez demandé de ne plus suggérer. Réaffichez-en une pour la revoir dans la liste.",
     "hidden.empty": "Aucune issue masquée",
@@ -248,8 +244,6 @@ var messages_default = {
     "notice.disabled": "Issues sind für dieses Projekt ausgeschaltet",
     off: "Issues sind für dieses Projekt ausgeschaltet",
     switchOn: "Einschalten",
-    hiddenCount: "{count, plural, one {# ausgeblendetes Issue} other {# ausgeblendete Issues}}",
-    reviewHidden: "Durchsehen",
     "hidden.title": "Ausgeblendete Issues von {project}",
     "hidden.description": "Issues, die nicht mehr vorgeschlagen werden sollen. Blende eines wieder ein, um es in der Liste zu sehen.",
     "hidden.empty": "Kein ausgeblendetes Issue",
@@ -334,8 +328,6 @@ var messages_default = {
     "notice.disabled": "Las incidencias están desactivadas en este proyecto",
     off: "Las incidencias están desactivadas en este proyecto",
     switchOn: "Activar",
-    hiddenCount: "{count, plural, one {# incidencia oculta} other {# incidencias ocultas}}",
-    reviewHidden: "Revisar",
     "hidden.title": "Incidencias ocultas de {project}",
     "hidden.description": "Incidencias que pediste no volver a sugerir. Vuelve a mostrar una para verla en la lista.",
     "hidden.empty": "Ninguna incidencia oculta",
@@ -420,8 +412,6 @@ var messages_default = {
     "notice.disabled": "Le issue sono disattivate per questo progetto",
     off: "Le issue sono disattivate per questo progetto",
     switchOn: "Attiva",
-    hiddenCount: "{count, plural, one {# issue nascosta} other {# issue nascoste}}",
-    reviewHidden: "Rivedi",
     "hidden.title": "Issue nascoste di {project}",
     "hidden.description": "Issue che hai chiesto di non suggerire più. Mostrane di nuovo una per vederla nell’elenco.",
     "hidden.empty": "Nessuna issue nascosta",
@@ -506,8 +496,6 @@ var messages_default = {
     "notice.disabled": "このプロジェクトではIssueがオフです",
     off: "このプロジェクトではIssueがオフです",
     switchOn: "オンにする",
-    hiddenCount: "{count, plural, other {非表示のIssue #件}}",
-    reviewHidden: "確認",
     "hidden.title": "{project}の非表示のIssue",
     "hidden.description": "今後提案しないように設定したIssueです。再表示すると一覧に戻ります。",
     "hidden.empty": "非表示のIssueはありません",
@@ -592,8 +580,6 @@ var messages_default = {
     "notice.disabled": "이 프로젝트에서는 이슈가 꺼져 있습니다",
     off: "이 프로젝트에서는 이슈가 꺼져 있습니다",
     switchOn: "켜기",
-    hiddenCount: "{count, plural, other {숨긴 이슈 #개}}",
-    reviewHidden: "검토",
     "hidden.title": "{project}의 숨긴 이슈",
     "hidden.description": "다시 제안하지 않도록 한 이슈입니다. 다시 표시하면 목록에 나타납니다.",
     "hidden.empty": "숨긴 이슈 없음",
@@ -678,8 +664,6 @@ var messages_default = {
     "notice.disabled": "Issues staan uit voor dit project",
     off: "Issues staan uit voor dit project",
     switchOn: "Inschakelen",
-    hiddenCount: "{count, plural, one {# verborgen issue} other {# verborgen issues}}",
-    reviewHidden: "Bekijken",
     "hidden.title": "Verborgen issues van {project}",
     "hidden.description": "Issues die je niet meer voorgesteld wilde krijgen. Toon er een opnieuw om die in de lijst te zien.",
     "hidden.empty": "Geen verborgen issue",
@@ -764,8 +748,6 @@ var messages_default = {
     "notice.disabled": "Zgłoszenia są wyłączone w tym projekcie",
     off: "Zgłoszenia są wyłączone w tym projekcie",
     switchOn: "Włącz",
-    hiddenCount: "{count, plural, one {# ukryte zgłoszenie} few {# ukryte zgłoszenia} many {# ukrytych zgłoszeń} other {# ukrytego zgłoszenia}}",
-    reviewHidden: "Przejrzyj",
     "hidden.title": "Ukryte zgłoszenia projektu {project}",
     "hidden.description": "Zgłoszenia, których nie chcesz już widzieć w propozycjach. Pokaż któreś ponownie, aby zobaczyć je na liście.",
     "hidden.empty": "Brak ukrytych zgłoszeń",
@@ -850,8 +832,6 @@ var messages_default = {
     "notice.disabled": "As issues estão desativadas para este projeto",
     off: "As issues estão desativadas para este projeto",
     switchOn: "Ativar",
-    hiddenCount: "{count, plural, one {# issue oculta} other {# issues ocultas}}",
-    reviewHidden: "Revisar",
     "hidden.title": "Issues ocultas de {project}",
     "hidden.description": "Issues que você pediu para não sugerir mais. Mostre uma novamente para vê-la na lista.",
     "hidden.empty": "Nenhuma issue oculta",
@@ -936,8 +916,6 @@ var messages_default = {
     "notice.disabled": "此项目已关闭 issue 功能",
     off: "此项目已关闭 issue 功能",
     switchOn: "开启",
-    hiddenCount: "{count, plural, other {# 个已隐藏的 issue}}",
-    reviewHidden: "查看",
     "hidden.title": "{project} 的已隐藏 issue",
     "hidden.description": "你要求不再建议的 issue。重新显示后，它会出现在列表中。",
     "hidden.empty": "没有已隐藏的 issue",
@@ -1244,15 +1222,14 @@ function IssuesWidget({ api, handle, className }) {
   const left = load.kind === "ready" && enabled ? toImport(load.list.issues) : null;
   const countOnTab = ui.useWidgetCount(left);
   const subtitle = left !== null && !countOnTab ? String(left) : void 0;
-  const refreshInMenu = ui.useWidgetMenu(useMemo(() => project ? [{
-    key: "refresh",
-    label: t("refresh"),
-    icon: /* @__PURE__ */ createElement(Icon, { d: ICONS.refresh }),
-    onSelect: () => {
+  const review = project && enabled && hidden > 0 ? t("settings.reviewHidden", { count: hidden }) : null;
+  const actionsInMenu = ui.useWidgetMenu(useMemo(() => [
+    ...project ? [{ key: "refresh", label: t("refresh"), icon: /* @__PURE__ */ createElement(Icon, { d: ICONS.refresh }), onSelect: () => {
       void reload();
-    }
-  }] : [], [project, reload]));
-  const actions = /* @__PURE__ */ createElement(Fragment, null, /* @__PURE__ */ createElement(GitStackProjectPicker2, { none: t("chooseProjectOption"), label: t("selectProject"), className: "max-w-[8rem]" }), project && enabled && /* @__PURE__ */ createElement(Fragment, null, /* @__PURE__ */ createElement("button", { type: "button", "data-issues-add": "", onClick: () => setOpened({ lookup: true }), title: t("importByNumber"), "aria-label": t("importByNumber"), className: ICON_BUTTON }, /* @__PURE__ */ createElement(Icon, { d: ICONS.plus })), !refreshInMenu && /* @__PURE__ */ createElement("button", { type: "button", "data-issues-refresh": "", onClick: () => void reload(), disabled: load.kind === "loading", title: t("refresh"), "aria-label": t("refresh"), className: ICON_BUTTON }, /* @__PURE__ */ createElement(Icon, { d: ICONS.refresh }))), handle);
+    } }] : [],
+    ...review ? [{ key: "review-hidden", label: review, icon: /* @__PURE__ */ createElement(Icon, { d: ICONS.show }), onSelect: () => setReviewing(true) }] : []
+  ], [project, reload, review]));
+  const actions = /* @__PURE__ */ createElement(Fragment, null, /* @__PURE__ */ createElement(GitStackProjectPicker2, { none: t("chooseProjectOption"), label: t("selectProject"), className: "max-w-[8rem]" }), project && enabled && /* @__PURE__ */ createElement(Fragment, null, /* @__PURE__ */ createElement("button", { type: "button", "data-issues-add": "", onClick: () => setOpened({ lookup: true }), title: t("importByNumber"), "aria-label": t("importByNumber"), className: ICON_BUTTON }, /* @__PURE__ */ createElement(Icon, { d: ICONS.plus })), !actionsInMenu && review && /* @__PURE__ */ createElement("button", { type: "button", "data-issues-review": "", onClick: () => setReviewing(true), title: review, "aria-label": review, className: ICON_BUTTON }, /* @__PURE__ */ createElement(Icon, { d: ICONS.show })), !actionsInMenu && /* @__PURE__ */ createElement("button", { type: "button", "data-issues-refresh": "", onClick: () => void reload(), disabled: load.kind === "loading", title: t("refresh"), "aria-label": t("refresh"), className: ICON_BUTTON }, /* @__PURE__ */ createElement(Icon, { d: ICONS.refresh }))), handle);
   return /* @__PURE__ */ createElement(
     Tile2,
     {
@@ -1287,7 +1264,6 @@ function IssuesWidget({ api, handle, className }) {
         }
       }
     ))),
-    project && enabled && hidden > 0 && /* @__PURE__ */ createElement("div", { "data-issues-hidden": "", className: "flex items-center justify-between gap-2 px-1 pt-2 text-[11px] text-muted-foreground" }, /* @__PURE__ */ createElement("span", { className: "tabular-nums" }, t("hiddenCount", { count: hidden })), /* @__PURE__ */ createElement("button", { type: "button", "data-issues-review": "", onClick: () => setReviewing(true), className: "rounded-md px-1.5 py-0.5 font-medium text-foreground/80 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" }, t("reviewHidden"))),
     reviewing && project && /* @__PURE__ */ createElement(HiddenDialog, { api, project, onClose: () => setReviewing(false), onChanged: () => {
       void reload(true);
     } }),

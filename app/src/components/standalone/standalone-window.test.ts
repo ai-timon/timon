@@ -109,7 +109,7 @@ test('a plugin turned off says so, with the way to Timon\'s plugins', async (t) 
   assert.match(text(doc), /My Mail is unavailable/);
   assert.match(text(doc), /turned off or was uninstalled/);
   await act(() => button(doc, 'Open Timon').click());
-  assert.deepEqual(opened.map((r) => (r as { route: string }).route), ['/plugins'], 'the desktop opens Timon in a window of its own');
+  assert.deepEqual(opened.map((r) => (r as { route: string }).route), ['/marketplace'], 'the desktop opens Timon in a window of its own');
 });
 
 test('an app no longer installed, and a session that ended, are said in words', async (t) => {

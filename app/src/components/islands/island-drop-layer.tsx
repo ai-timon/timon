@@ -16,12 +16,14 @@
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { TILE_HEADER_PX } from '@/components/tile-header/tile-header';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { carriesIslandDrag, dropEffectFor, readIslandDrop, type IslandDrag } from '@/lib/island-drag';
 import {
   barRect,
   betweenPreviewRect,
+  columnPreviewRect,
   dropLabelKey,
   dropPreviewRect,
   popupTargetAt,
@@ -32,10 +34,10 @@ import {
   type IslandDropTarget,
   type ResolvedContent,
 } from '@/lib/island-drop';
-import { tileDropOf, tileBarTargetAt, tileTargetAt, type TileDrop } from '@/lib/island-slot';
+import { tileDropOf, tileBarTargetAt, tileMiddleAt, tileTargetAt, type TileDrop } from '@/lib/island-slot';
 import { collectLeaves, dropRegionAt, floatRectAt, type IslandContent, type IslandLayout, type IslandTree, type Rect } from '@/lib/island-tree';
-import { tabHandlesOf, tabIndexIn } from './island-tab-handles';
-import type { IslandStage } from './use-island-window-move';
+import { scrollIslandTabs, tabHandlesOf, tabIndexIn } from './island-tab-handles';
+import type { IslandAim, IslandStage } from './use-island-window-move';
 
 type Box = Rect & { gap: number };
 
@@ -107,6 +109,7 @@ export function IslandDropLayer({
   frame,
   headerPx,
   headerOf,
+  aim,
   resolve,
   refusalOf,
   leafTitle,
@@ -121,6 +124,7 @@ export function IslandDropLayer({
   headerPx: number;
   /** The title bar of each island; 0 for one that paints none. */
   headerOf: (leafId: string) => number;
+  aim: IslandAim;
   resolve: (content: IslandContent) => ResolvedContent | null;
   /** Why the drop cannot be, told by whoever does it. */
   refusalOf: (source: IslandDragSource, target: IslandDropTarget) => IslandDropRefusal | null;
@@ -159,10 +163,16 @@ export function IslandDropLayer({
     }
     const tabIndexAt = tabIndexIn(frame.current, origin.left, dragged);
     const floatIds = new Set((tree.floats ?? []).map((f) => f.leaf.id));
+    const tileAt = () => {
+      const at = tileTargetAt(localLayout, localBox, x, y, tree, floatIds, headerOf);
+      // The only tab of a tile is that tile: its middle answers as for one moved by its title.
+      return at && tileDropOf(tree, drag.source, at, resolve) === 'swap' ? tileMiddleAt(localLayout, y, tree, at, false, headerOf) : at;
+    };
+    const tiles = () => popupTargetAt(localLayout, x, y, floatIds, { headerPx, tabIndexAt })
+      ?? tileBarTargetAt(localLayout, localBox, x, y, tree, { headerOf, tabIndexAt })
+      ?? tileAt();
     const target: IslandDropTarget | null = split
-      ? popupTargetAt(localLayout, x, y, floatIds, { headerPx, tabIndexAt })
-        ?? tileBarTargetAt(localLayout, localBox, x, y, tree, { headerOf, tabIndexAt })
-        ?? tileTargetAt(localLayout, localBox, x, y, tree, floatIds, headerOf)
+      ? aim(drag.source, { tree, layout: localLayout, box, origin: { left: origin.left, top: origin.top }, alone: false }, e.clientX, e.clientY, tiles)
       : inside ? { kind: 'island', islandId: singleId, region: dropRegionAt(localBox, x, y) } : null;
     let ghost: Rect | null = null;
     if (target?.kind === 'island' && target.index !== undefined) {
@@ -179,13 +189,16 @@ export function IslandDropLayer({
   const onDragOver = (e: DragEvent) => {
     if (!carriesIslandDrag(e.dataTransfer)) return;
     e.preventDefault();
-    const { target, ghost } = locate(e);
+    let { target, ghost } = locate(e);
+    if (target?.kind === 'island' && target.index !== undefined && scrollIslandTabs(frame.current, target.islandId, e.clientX)) {
+      ({ target, ghost } = locate(e));
+    }
     const refused = target ? refusalOf(drag.source, target) : null;
     e.dataTransfer.dropEffect = !target || refused ? 'none' : dropEffectFor(e.dataTransfer.effectAllowed);
     // `dragover` fires every few dozen milliseconds: only a new target re-renders.
     setHover((old) => {
       if (!target) return null;
-      if (old && sameDropTarget(old.target, target) && old.refused === refused) return old;
+      if (old && sameDropTarget(old.target, target) && old.refused === refused && old.ghost?.x === ghost?.x) return old;
       return { target, refused, ghost };
     });
   };
@@ -308,12 +321,17 @@ export function IslandDropPreview({
           width: target.rect.width * box.width,
           height: target.rect.height * box.height,
         }
-        : target.kind === 'between'
-          ? between
-          : !islandRect || onto ? islandRect ?? null
-            : stacks ? barRect(islandRect, headerPx) : dropPreviewRect(islandRect, target.region, headerPx);
-    pillAt = stacks && islandRect ? dropPreviewRect(islandRect, 'center', headerPx) : preview;
-    label = t(onto ? `islands.drop.${onto}` : dropLabelKey(target), { target: target.kind === 'island' ? leafTitle(target.islandId) : '' });
+        : target.kind === 'column'
+          ? columnPreviewRect(target, TILE_HEADER_PX)
+          : target.kind === 'between'
+            ? between
+            : !islandRect || onto ? islandRect ?? null
+              : stacks ? barRect(islandRect, headerPx) : dropPreviewRect(islandRect, target.region, headerPx);
+    pillAt = target.kind === 'column' && target.place === 'stack' ? target.rect
+      : stacks && islandRect ? dropPreviewRect(islandRect, 'center', headerPx) : preview;
+    label = t(onto ? `islands.drop.${onto}` : dropLabelKey(target), {
+      target: target.kind === 'island' ? leafTitle(target.islandId) : target.kind === 'column' ? target.title : '',
+    });
   }
   return (
     <>
@@ -321,7 +339,8 @@ export function IslandDropPreview({
         <div
           data-island-drop-preview={target.kind === 'root' ? `root:${target.edge}`
             : target.kind === 'between' ? `between:${target.dir}`
-              : target.kind === 'float' ? 'float' : onto ?? (stacks ? 'stack' : target.region)}
+              : target.kind === 'column' ? `column:${target.place}`
+                : target.kind === 'float' ? 'float' : onto ?? (stacks ? 'stack' : target.region)}
           // Frosted, not see-through: what lies under the place stays readable as a shape, not as text.
           className="pointer-events-none absolute rounded-[var(--timon-island-radius)] bg-primary/25 shadow-elev-2 backdrop-blur-md transition-all duration-100"
           style={rectStyle(preview)}

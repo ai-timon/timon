@@ -29,7 +29,7 @@ const BODIES: readonly string[] = [
 test('each page outside AppFrame wraps its body in the workspace, its TopBar outside', () => {
   for (const file of HOSTS) {
     const source = readFileSync(join(SRC, file), 'utf8');
-    const open = source.indexOf('<PageIslandHost>');
+    const open = source.search(/<PageIslandHost\b/);
     const close = source.lastIndexOf('</PageIslandHost>');
     assert.ok(open > 0 && close > open, `${file}: the body is the route's island`);
     const inside = source.slice(open, close);

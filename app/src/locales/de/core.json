@@ -709,6 +709,10 @@
     "menu": {
       "title": "Oberfläche anpassen",
       "addWidget": "Widget hinzufügen",
+      "addColumn": {
+        "left": "Linke Spalte hinzufügen",
+        "right": "Rechte Spalte hinzufügen"
+      },
       "focusMode": "Fokusmodus",
       "done": "Fertig",
       "presets": {
@@ -1674,8 +1678,8 @@
     "contextWindowUsedUnknown": "vom letzten Turn genutztes Kontextfenster ({used} Tokens — Fenster des Modells unbekannt)",
     "leftRail": "Linke Chatspalte",
     "rightRail": "Rechte Chatspalte",
-    "collapseRail": "Leiste einklappen",
-    "collapseRailHint": "Leiste einklappen — der Chat gewinnt die Breite zurück",
+    "collapseRail": "An den Rand einklappen",
+    "collapseRailHint": "An den Bildschirmrand einklappen — der Chat gewinnt die Breite zurück",
     "showRail": "Eingeklappte Spalte anzeigen",
     "openLeftColumn": "Linke Spalte öffnen",
     "openRightColumn": "Rechte Spalte öffnen",
@@ -1689,19 +1693,12 @@
     "moveColumnHint": "Mit den Pfeiltasten verschieben; mit der Maus die Linie oben an der Spalte ziehen",
     "columnMenuHint": "Rechtsklick: Spaltenoptionen",
     "columnDragHint": "Ziehen: Spalte verschieben",
-    "columnTabs": "Spalten-Tabs",
-    "columnTab": "Tab {n}",
-    "columnTabEmpty": "Tab {n} — leer",
-    "columnTabCards": "Tab {n} — {titles}",
-    "addColumnTab": "Dieser Spalte einen Tab hinzufügen",
-    "closeColumnTab": "Diesen Tab schließen",
-    "closeColumnTabHint": "Diesen Tab schließen — seine Karten wandern in den ersten Tab",
     "resizeColumn": "{column}: Größe ändern — ziehen oder Pfeiltasten verwenden; mit gehaltener Strg-Taste (⌘ auf dem Mac) bewegt sich die andere Spalte gespiegelt mit; Doppelklick stellt die Standardbreite wieder her",
     "resizeThread": "Unterhaltung: Größe ändern — ziehen oder Pfeiltasten verwenden; Doppelklick stellt die automatische Breite wieder her",
-    "addColumn": "Spalte hinzufügen",
-    "addColumnHint": "Eine zweite Spalte neben dieser hinzufügen — bei zu schmalem Bildschirm wird sie zu einem Tab",
+    "addColumn": "Spalte daneben hinzufügen",
+    "addColumnHint": "Eine zweite Spalte neben dieser anzeigen — bei zu schmalem Bildschirm klappt sie in die Striche oben ein",
     "removeColumn": "Diese Spalte entfernen",
-    "removeColumnHint": "Diese Spalte entfernen — ihre Karten bleiben in einem Tab der ersten Spalte",
+    "removeColumnHint": "Diese Spalte entfernen — ihre Widgets bleiben hinter einem Strich der ersten Spalte",
     "secondColumn": "{column} — zweite Spalte",
     "noMissionForRole": "Keine Missionen für die Rolle „{role}“.",
     "agentAwaitingAuth": "Der Agent wartet auf eine Freigabe — klicken, um hinzugehen",
@@ -2048,6 +2045,10 @@
     "topbarCenterWidgets": "Mitte der oberen Leiste"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Spalte",
+      "description": "Mehrere Widget-Spalten an einem Platz: Staple in jeder, was du möchtest, und wechsle mit den Strichen oben."
+    },
     "clock": {
       "title": "Uhr",
       "description": "Uhrzeit und Datum."
@@ -2102,6 +2103,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Spalten",
+      "numbered": "Spalte {n}",
+      "add": "Spalte hinzufügen",
+      "rename": "Diese Spalte umbenennen",
+      "remove": "Diese Spalte entfernen",
+      "name": "Name der Spalte",
+      "placed": "{title} in die Spalte gelegt."
+    },
     "placeholder": {
       "title": "Dein Widget hier",
       "add": "Widget hinzufügen",
@@ -2145,9 +2155,8 @@
       "dropped": "{title} abgelegt.",
       "cancelled": "Verschieben von {title} abgebrochen."
     },
-    "style": "Widget-Darstellung",
+    "style": "Darstellung",
     "followSiteStyle": "Dem Seitenstil folgen",
-    "settings": "Widget-Einstellungen",
     "settingsFor": "Einstellungen von {title}",
     "delete": "Löschen",
     "removed": "{title} entfernt",

@@ -43,11 +43,11 @@ test('the main nav entries come from the modules, ranked, not from a hard list',
   mountBundledClients(null);
   const entries = slotEntries('nav.item');
   // Named, not counted: an entry whose module became a package comes with that package.
-  for (const href of ['/', '/agents', '/multichat', '/activity', '/plugins']) {
+  for (const href of ['/', '/agents', '/multichat', '/activity', '/marketplace']) {
     assert.ok(entries.some((e) => e.key === href), `no entry for ${href}`);
   }
   // One entry for plugins, connectors and skills.
-  assert.deepEqual(entries.map((e) => e.key).filter((k) => ['/plugins', '/capabilities', '/mcp', '/skills'].includes(String(k))), ['/plugins']);
+  assert.deepEqual(entries.map((e) => e.key).filter((k) => ['/marketplace', '/capabilities', '/mcp', '/skills'].includes(String(k))), ['/marketplace']);
   // One entry for agents and projects: the grid is a view of `/agents`.
   assert.ok(entries.some((e) => e.key === '/agents'));
   assert.ok(!entries.some((e) => e.key === '/projects'));
@@ -128,6 +128,16 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       // "Your widget here", placed by the fresh-install arrangements only.
       ['plugin:@timon/ui-layout:add-widget', 'Your widget here', 'gauche', 160, 120],
       ['plugin:@timon/ui-layout:add-widget-2', 'Your widget here', 'gauche', 160, 120],
+      // Columns of widgets in one card: as many as a view may hold.
+      ['plugin:@timon/ui-layout:column', 'Column', 'gauche', 420, 200],
+      ['plugin:@timon/ui-layout:column-2', 'Column', 'gauche', 420, 200],
+      ['plugin:@timon/ui-layout:column-3', 'Column', 'gauche', 420, 200],
+      ['plugin:@timon/ui-layout:column-4', 'Column', 'gauche', 420, 200],
+      // Separate placements for the columns migrated from the chat rails.
+      ['plugin:@timon/ui-layout:column-chat-left', 'Column', 'gauche', 420, 200],
+      ['plugin:@timon/ui-layout:column-chat-right', 'Column', 'gauche', 420, 200],
+      ['plugin:@timon/ui-layout:column-chat-left-extra', 'Column', 'gauche', 420, 200],
+      ['plugin:@timon/ui-layout:column-chat-right-extra', 'Column', 'gauche', 420, 200],
       // The top bar's agent tabs and the former "Agents list" card, one
       // widget: first placed in the middle of the top bar (TODO #479).
       ['plugin:@timon/agents:working', 'Working agents', 'topbar.center.widget', 300, 120],

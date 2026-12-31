@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { PluginContext } from '@timon-ai/sdk';
 import { readLinkedWork, type LinkedWorkReader } from './linked.js';
 import { computeActivity, computeProgress } from './progress.js';
-import type { DeliveryInput, LinkInput, ListInput, SaveInput } from './schemas.js';
+import type { CloseInput, DeliveryInput, LinkInput, ListInput, SaveInput } from './schemas.js';
 import {
-  DEFAULT_ACTIVE_LIMIT, WORKSTREAM_CHANGED, WORKSTREAM_STATES, WorkstreamError,
+  WORKSTREAM_CHANGED, WORKSTREAM_STATES, WorkstreamError,
   type LinkKind, type Milestone, type MilestoneWeight, type WorkLink, type Workstream, type WorkstreamDetail,
   type WorkstreamOverview, type WorkstreamSaved, type WorkstreamState,
 } from './types.js';
@@ -22,8 +22,9 @@ export type WorkstreamService = {
   get(id: string): Promise<WorkstreamDetail>;
   /**
    * Creates or changes a workstream. `delivery` only records a proposal. A
-   * delivered workstream is a person's decision: a caller that is not a person
-   * changing it gets `forbidden`.
+   * delivery a person confirmed is their decision: a caller that is not a
+   * person changing it gets `forbidden`. What an agent closed, an agent may
+   * reopen by giving another state.
    */
   save(input: SaveInput): Promise<WorkstreamSaved>;
   /**
@@ -34,10 +35,19 @@ export type WorkstreamService = {
   link(input: LinkInput): Promise<WorkstreamDetail>;
   /**
    * Confirms the proposed delivery, or clears the proposal. `forbidden` unless
-   * `ctx.caller()?.kind` is `person`: an agent never delivers on its own, even
-   * by calling the route. `conflict` without a proposal.
+   * `ctx.caller()?.kind` is `person`: an agent goes through `close`, which
+   * records it, never through the screen's confirmation. `conflict` without a
+   * proposal.
    */
   decideDelivery(id: string, input: DeliveryInput): Promise<WorkstreamDetail>;
+  /**
+   * Marks as delivered on behalf of an agent, and records who did it.
+   * `missionId` is the one the daemon authenticated, never one the agent gave.
+   * Without the person's `request`, every milestone has to be validated, else
+   * `conflict`. That the person did ask cannot be checked: the quote and the
+   * conversation are kept so they can see it, and it can be reopened.
+   */
+  close(input: CloseInput, missionId: string | undefined): Promise<WorkstreamDetail>;
 };
 
 /** How long a closed workstream stays in the default list. */
@@ -49,6 +59,7 @@ type WorkstreamRow = {
   state: WorkstreamState; rank: number; next_action: string | null; waiting_on: string | null;
   pilot_agent: string | null; last_mission_id: string | null; delivery_proposed_at: number | null;
   delivery_note: string | null; created_at: number; updated_at: number; closed_at: number | null;
+  closed_by_agent: string | null; closed_by_mission: string | null; closed_request: string | null;
 };
 type MilestoneRow = {
   id: string; workstream_id: string; title: string; weight: MilestoneWeight; position: number;
@@ -64,6 +75,8 @@ const toWorkstream = (row: WorkstreamRow): Workstream => ({
   state: row.state, rank: row.rank, nextAction: row.next_action, waitingOn: row.waiting_on,
   pilotAgent: row.pilot_agent, lastMissionId: row.last_mission_id, deliveryProposedAt: row.delivery_proposed_at,
   deliveryNote: row.delivery_note, createdAt: row.created_at, updatedAt: row.updated_at, closedAt: row.closed_at,
+  closedBy: row.closed_by_agent === null || row.closed_by_mission === null ? null
+    : { agent: row.closed_by_agent, missionId: row.closed_by_mission, request: row.closed_request },
 });
 const toMilestone = (row: MilestoneRow): Milestone => ({
   id: row.id, workstreamId: row.workstream_id, title: row.title, weight: row.weight, position: row.position,
@@ -96,12 +109,6 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
   const linksOf = (id: string) =>
     (sql.prepare('SELECT * FROM link WHERE workstream_id = ? ORDER BY created_at, rowid').all(id) as LinkRow[]).map(toLink);
 
-  function active(account: string) {
-    const setting = Number(ctx.settings.get('activeLimit'));
-    const count = Number(sql.prepare("SELECT COUNT(*) AS n FROM workstream WHERE owner_user_id = ? AND state = 'active'").get(account)?.n);
-    return { count, limit: Number.isInteger(setting) && setting > 0 ? setting : DEFAULT_ACTIVE_LIMIT };
-  }
-
   async function detail(workstream: Workstream, reader: LinkedWorkReader): Promise<WorkstreamDetail> {
     const milestones = milestonesOf(workstream.id);
     const read = [];
@@ -111,7 +118,7 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
       progress: computeProgress(milestones, read),
       activity: computeActivity(read),
       milestones,
-      work: read.map(({ runningSources: _, ...work }) => work),
+      work: read.map(({ runningWork: _, ...work }) => work),
     };
   }
   const reread = async (account: string, id: string) => detail(find(account, id), await readLinkedWork(ctx));
@@ -159,7 +166,11 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
         const { milestones: _, work: __, ...summary } = await detail(item, reader);
         workstreams.push(summary);
       }
-      return { workstreams, active: active(account), unlinked: await reader.unlinked(links, project) };
+      return {
+        workstreams,
+        active: { count: all.filter(item => item.state === 'active').length },
+        unlinked: await reader.unlinked(links, project),
+      };
     },
 
     async get(id) {
@@ -172,7 +183,13 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
       const saved = sql.transaction(() => {
         const known = input.id === undefined ? undefined : find(account, input.id);
         if (known?.state === 'delivered' && !byPerson()) {
-          throw new WorkstreamError('forbidden', 'A person confirmed this delivery: only a person changes this workstream.');
+          if (!known.closedBy) {
+            throw new WorkstreamError('forbidden', 'A person confirmed this delivery: only a person changes this workstream.');
+          }
+          // `saveInput` has no `delivered`, so a state here always reopens.
+          if (input.state === undefined) {
+            throw new WorkstreamError('conflict', 'This workstream is closed: make it active before changing it.');
+          }
         }
         const title = input.title ?? known?.title;
         const doneWhen = input.doneWhen ?? known?.doneWhen;
@@ -203,7 +220,10 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
             state = excluded.state, rank = excluded.rank, next_action = excluded.next_action, waiting_on = excluded.waiting_on,
             pilot_agent = excluded.pilot_agent, last_mission_id = excluded.last_mission_id,
             delivery_proposed_at = excluded.delivery_proposed_at, delivery_note = excluded.delivery_note,
-            updated_at = excluded.updated_at, closed_at = excluded.closed_at`).run(
+            updated_at = excluded.updated_at, closed_at = excluded.closed_at,
+            closed_by_agent = CASE WHEN excluded.state = 'delivered' THEN closed_by_agent END,
+            closed_by_mission = CASE WHEN excluded.state = 'delivered' THEN closed_by_mission END,
+            closed_request = CASE WHEN excluded.state = 'delivered' THEN closed_request END`).run(
           id, account, pick(input.project, known?.project), title, doneWhen, state, rank,
           pick(input.nextAction, known?.nextAction), pick(input.waitingOn, known?.waitingOn),
           pick(input.pilotAgent, known?.pilotAgent), pick(input.lastMissionId, known?.lastMissionId),
@@ -214,11 +234,7 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
         return id;
       });
       publish(account, saved);
-      const { count, limit } = active(account);
-      return {
-        workstream: await reread(account, saved),
-        warning: count > limit ? { code: 'active_limit', count, limit } : null,
-      };
+      return { workstream: await reread(account, saved) };
     },
 
     async link({ workstreamId, kind, ref, milestoneId, label, remove }) {
@@ -264,6 +280,29 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
         }
         if (confirm) sql.prepare("UPDATE workstream SET state = 'delivered', closed_at = ?, updated_at = ? WHERE id = ?").run(now, now, id);
         else sql.prepare('UPDATE workstream SET delivery_proposed_at = NULL, delivery_note = NULL, updated_at = ? WHERE id = ?').run(now, id);
+      });
+      publish(account, id);
+      return reread(account, id);
+    },
+
+    async close({ id, request, delivery }, missionId) {
+      const account = owner();
+      const agent = ctx.caller()?.kind === 'mission' && missionId
+        ? (await ctx.missions.lineage(missionId, { limit: 1 }))?.mission.agent : undefined;
+      if (!agent) throw new WorkstreamError('forbidden', 'Only an agent\'s mission closes a workstream this way.');
+      const now = Date.now();
+      sql.transaction(() => {
+        const known = find(account, id);
+        if (isClosed(known.state)) throw new WorkstreamError('conflict', `This workstream is already ${known.state}.`);
+        const milestones = milestonesOf(id);
+        if (!request && (!milestones.length || milestones.some(milestone => milestone.validatedAt === null))) {
+          throw new WorkstreamError('conflict',
+            'Not every milestone is validated with a proof: close it only if the person asked, and quote them in request.');
+        }
+        const note = delivery ?? known.deliveryNote;
+        sql.prepare(`UPDATE workstream SET state = 'delivered', closed_at = ?, updated_at = ?, delivery_proposed_at = ?, delivery_note = ?,
+          closed_by_agent = ?, closed_by_mission = ?, closed_request = ? WHERE id = ?`).run(
+          now, now, note === null ? null : known.deliveryProposedAt ?? now, note, agent, missionId, request ?? null, id);
       });
       publish(account, id);
       return reread(account, id);

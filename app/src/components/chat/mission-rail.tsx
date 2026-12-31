@@ -87,6 +87,7 @@ export const MissionRail = memo(function MissionRail({
   archiveScope,
   onMissionsChanged,
   loading = false,
+  recent = false,
 }: {
   agentId: string;
   missions: MissionSummary[];
@@ -100,7 +101,9 @@ export const MissionRail = memo(function MissionRail({
   currentMissionId: string | null;
   thinking?: boolean;
   onPick: (id: string, permId?: string | null) => void;
-  onNew: () => void;
+  onNew?: () => void;
+  /** The composer's short list keeps every row in launch order. */
+  recent?: boolean;
   newMission?: NewMissionOptions | null;
   onKill?: (id: string) => Promise<void>;
   /** Where the Archives view reads (the chat's own list scope); absent = no archive gestures. */
@@ -270,15 +273,16 @@ export const MissionRail = memo(function MissionRail({
   // filter, not an owner one (TIM-0118).
   const rail = useMemo(
     () => buildMissionRail(listed, {
-      group: groupByOrchestrator,
-      hideAutomated: mineOnly,
+      group: !recent && groupByOrchestrator,
+      hideAutomated: !recent && mineOnly,
+      prioritizePins: !recent,
       openMissionId: currentMissionId,
       roleOf,
       role: roleFilter,
       // The current list's parents; the Archives view groups only what it lists.
       ancestors: shownAncestors,
     }),
-    [listed, shownAncestors, groupByOrchestrator, mineOnly, currentMissionId, roleOf, roleFilter],
+    [listed, shownAncestors, groupByOrchestrator, mineOnly, currentMissionId, roleOf, roleFilter, recent],
   );
   /** Every row drawn, whatever list it came from (page, pins, ancestors): what a row's menu acts on. */
   const shownById = useMemo(
@@ -354,7 +358,7 @@ export const MissionRail = memo(function MissionRail({
     setArchived((prev) => prev?.filter((m) => m.id !== id) ?? prev);
     toast.success(i18n('missionRail.deleted'));
     // The open chat would keep showing a conversation that no longer exists.
-    if (id === currentMissionId) onNew();
+    if (id === currentMissionId) onNew?.();
     onMissionsChanged?.();
   }
 
@@ -404,7 +408,7 @@ export const MissionRail = memo(function MissionRail({
   // A mission opens next to the page on screen (ISLAND-WORKSPACE.md §6, §11);
   // not while the layout is edited, where the card itself is what moves.
   const bus = useIslandBus();
-  const draggableRows = canDragToIsland(bus) && !editing;
+  const draggableRows = !recent && canDragToIsland(bus) && !editing;
   const menuMission = menu ? shownById.get(menu.id) : undefined;
   // Absent until the CLI has reported its session (or from an older daemon).
   const menuSessionId = menuMission?.session_id ?? null;
@@ -634,7 +638,7 @@ export const MissionRail = memo(function MissionRail({
           on && 'sticky bottom-0 top-0 z-10',
           on && (child ? OPEN_CHILD_FILL : 'rounded-md bg-card'),
         )}
-        onContextMenu={(e) => { e.preventDefault(); setMenu({ id: m.id, x: e.clientX, y: e.clientY }); }}
+        onContextMenu={recent ? undefined : (e) => { e.preventDefault(); setMenu({ id: m.id, x: e.clientX, y: e.clientY }); }}
         draggable={draggableRows && renaming?.id !== m.id}
         onDragStart={draggableRows ? (e) => startChatIslandDrag(e, missionAgent, m.id, { label: title }) : undefined}
       >
@@ -764,7 +768,7 @@ export const MissionRail = memo(function MissionRail({
               <ChevronDown className={cn('size-3 transition-transform', group.folded && '-rotate-90')} />
             </button>
           )}
-          <Slot name="mission.card.action" />
+          {!recent && <Slot name="mission.card.action" />}
         </div>
         {onKill && m.running && (
           <button
@@ -796,7 +800,7 @@ export const MissionRail = memo(function MissionRail({
       {/* The filter in effect, in words, then the two actions. */}
       {/* The open field takes the summary's place in the same row, at the
           buttons' height: opening or closing it moves nothing below. */}
-      <div className={WIDGET_TOOLBAR}>
+      {!recent && <div className={WIDGET_TOOLBAR}>
         {searchShown ? (
           <MissionSearchField
             inputRef={searchInput}
@@ -896,14 +900,14 @@ export const MissionRail = memo(function MissionRail({
             </Dropdown.Content>
           </Dropdown.Portal>
         </Dropdown.Root>
-        <NewMissionMenu current={agentId} options={newMission} onNew={onNew}>
+        {onNew && <NewMissionMenu current={agentId} options={newMission} onNew={onNew}>
           <WidgetButton
             title={i18n('missionRail.newMission')}
             aria-label={i18n('missionRail.newMission')}
             icon={<SquarePen className="size-3.5" />}
           />
-        </NewMissionMenu>
-      </div>
+        </NewMissionMenu>}
+      </div>}
       {menu && menuItems.length > 0 && (
         <FileContextMenu x={menu.x} y={menu.y} label={menuMission ? titleOf(menuMission) : ''} items={menuItems} onClose={() => setMenu(null)} />
       )}

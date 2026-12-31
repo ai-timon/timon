@@ -60,7 +60,7 @@ export function notificationHref(
   if (proposal) return `/?forge-proposal=${encodeURIComponent(proposal[2]!)}&forge-project=${encodeURIComponent(proposal[1]!)}`;
   if (launch) return `/?settings=${encodeURIComponent('models/backends')}&provider=${encodeURIComponent(launch[1]!)}`;
   const spawn = n.anchor ? PLUGIN_SPAWN_ANCHOR.exec(n.anchor) : null;
-  if (spawn) return `/plugins?plugin=${encodeURIComponent(spawn[1]!)}`;
+  if (spawn) return `/marketplace?plugin=${encodeURIComponent(spawn[1]!)}`;
   return null;
 }
 

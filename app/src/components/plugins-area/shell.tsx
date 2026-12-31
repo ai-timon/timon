@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The frame of `/plugins`: the sidebar's island and the content's. The content
+ * The frame of `/marketplace`: the sidebar's island and the content's. The content
  * island is the one scroll of the area: each address keeps its position, given
  * back when the reader comes back to it. Under 900 px the sidebar gives way to
  * a head stuck on top of that scroll (`data-tight` while going down).
@@ -70,7 +70,7 @@ export function PluginsShell({ children }: { children: ReactNode }): ReactElemen
     return () => { observer.disconnect(); clearTimeout(timer); };
   }, [address]);
 
-  // A space home the viewer may not see (the menu leads to `/plugins`): theirs.
+  // A space home the viewer may not see (the menu leads to `/marketplace`): theirs.
   const caps = useCapabilities();
   useEffect(() => {
     if (!caps) return;

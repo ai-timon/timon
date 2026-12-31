@@ -14,6 +14,8 @@ import { widgetPicto } from './widget-pictos';
 import { registerIslandArrangements } from './island-arrangements';
 import { AddWidgetCard } from '@/components/widget-host/add-widget-card';
 import { ADD_WIDGET_KEYS } from '@/components/widget-host/add-widget';
+import { COLUMN_WIDGET_KEYS } from '@/components/widget-host/column-widget';
+import { ColumnWidget } from '@/components/widget-host/column-widget-card';
 
 export const UI_LAYOUT_MODULE = '@timon/ui-layout';
 
@@ -25,6 +27,10 @@ export const uiLayoutClient: BundledClientPlugin = {
     // "Your widget here", placed by the fresh-install arrangements (`widget-defaults.ts`).
     for (const key of ADD_WIDGET_KEYS) {
       registerWidget(ctx, { key, widget: { title: t('widgets.placeholder.title'), description: t('widgets.placeholder.description'), height: 160, minHeight: 120, frame: 'none' }, Component: AddWidgetCard });
+    }
+    // Columns of widgets in one card (`column-widget.ts`).
+    for (const key of COLUMN_WIDGET_KEYS) {
+      registerWidget(ctx, { key, widget: { title: t('widgetCatalog.column.title'), icon: widgetPicto('column'), description: t('widgetCatalog.column.description'), height: 420, minHeight: 200, frame: 'none' }, Component: ColumnWidget });
     }
     registerNavItem(ctx, { href: '/', labelKey: 'nav.cockpit', icon: LayoutDashboard, order: 10 });
     // The gap between the main group and the secondary one is a nav entry

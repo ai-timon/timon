@@ -1,6 +1,6 @@
 # Chantiers
 
-Official, removable package, off by default. It follows work across projects at
+Official, removable package, on by default. It follows work across projects at
 two levels: a **job** is one request and everything it started, a
 **workstream** (*chantier*) is a goal with milestones. Its id is `jobs`: its
 routes, its data and the place of its card depend on it, so it never changes.
@@ -49,17 +49,28 @@ the screen, are listed in `src/workstreams/routes.ts`.
 | Contract | `src/workstreams/types.ts`, `src/workstreams/schemas.ts`, `lib/migrations/`, `package.json`, `src/index.ts` |
 | Data and routes | `src/workstreams/service.ts`, `src/workstreams/linked.ts`, `src/workstreams/progress.ts`, `src/workstreams/routes.ts` |
 | Tools | `src/workstreams/tools.ts` |
-| Card | `src/client.tsx`, `src/workstreams/widget.tsx`, `src/workstreams/widget-detail.tsx`, `src/workstreams/widget-model.ts`, `src/strings.ts`, `locales/` |
+| Card | `src/client.tsx`, `src/workstreams/widget.tsx`, `src/workstreams/widget-parts.tsx`, `src/workstreams/widget-detail.tsx`, `src/workstreams/widget-model.ts`, `src/strings.ts`, `locales/` |
 
 - Only a person's decision is stored. Blocked, running, last movement and
   progress are computed from the linked work.
 - `job_status` climbs to whoever asked and shows a whole conversation. A link
   only goes down: a task with its chain, a mission with what it started, a
   series with its tasks. States follow the same rules in both.
+- `activity.runningWork` names what `activity.running` counts. `live` is true
+  only while a turn is open and no question holds it: a task stays in progress
+  while its mission rests. The card animates `live` work and nothing else.
 - Unlinked work is counted by job: a conversation with one linked part is not
   listed, even if it also started work that no workstream has.
-- An agent proposes a delivery, a person confirms it.
-- Going over `activeLimit` active workstreams (5) warns, it never refuses.
+- An agent proposes a delivery, a person confirms it on screen.
+- An agent closes a workstream itself with `workstream_close`, when the person
+  asked for it (their words go in `request`) or every milestone is validated
+  with its proof. The row keeps the agent, the mission and the quote
+  (`closedBy`), and `state: active` in `workstream_save` reopens it. A delivery
+  a person confirmed stays theirs.
+- The plugin cannot check that the person did ask: the trace and the reopening
+  are the safeguard. The mission id comes from `req.auth`, set by the daemon,
+  because `ctx.caller()` names no id; without it the tool refuses.
+- Any number of workstreams can be active at once.
 - The tools have their own server, **timon_workstreams**, so that an agent
   given the read-only `timon_jobs` gains no tool that writes.
 - Migrations are written by hand in `lib/migrations/`, because a release

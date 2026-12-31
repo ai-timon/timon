@@ -154,7 +154,7 @@ test('every source has an origin the sidebar lists; nothing tells an imported co
   ]);
   for (const s of SKILLS) assert.ok(SKILL_ORIGINS.includes(skillOrigin(s)), s.id);
   assert.deepEqual(SKILL_ORIGINS, ['timon', 'global', 'project', 'plugin']);
-  assert.deepEqual(skillsLocation('/plugins/skills/origin/imported'), { view: 'home' });
+  assert.deepEqual(skillsLocation('/marketplace/skills/origin/imported'), { view: 'home' });
 });
 
 test('the list says who holds each Timon skill, a role included', async (t) => {
@@ -180,10 +180,10 @@ test('a read of the attachments that breaks is said, the skills are still there'
 
 test('Discover files the cards by origin, each with what can be done with it', async (t) => {
   const w = await mount(t);
-  await w.show('home', '/plugins/skills');
+  await w.show('home', '/marketplace/skills');
   assert.deepEqual(Array.from(document.querySelectorAll('[data-origin]')).map((s) => s.getAttribute('data-origin')), ['timon', 'global', 'project', 'plugin']);
   assert.ok(!document.querySelector('[data-source]'), 'the sources are told apart on the origin\'s page');
-  assert.ok(!document.querySelector('a[href="/plugins/skills/origin/timon"]'), 'nothing more to see there');
+  assert.ok(!document.querySelector('a[href="/marketplace/skills/origin/timon"]'), 'nothing more to see there');
   assert.ok(w.card('follow-up')?.querySelector('[data-skill-give]'));
   assert.match(w.card('follow-up')?.textContent ?? '', /2 agents/);
   assert.ok(w.card('seo')?.querySelector('[data-skill-import]'));
@@ -198,26 +198,26 @@ const MANY = Array.from({ length: 8 }, (_, i) => skill(`rule-${i + 1}`));
 
 test('Discover shows six cards of an origin, its page holds them all', async (t) => {
   const w = await mount(t, { skills: [...MANY, ...SKILLS] });
-  await w.show('home', '/plugins/skills');
+  await w.show('home', '/marketplace/skills');
   const own = () => document.querySelectorAll('[data-origin="timon"] [data-item-row]').length;
   assert.equal(own(), 6);
-  assert.equal(document.querySelector('[data-origin="timon"] a[href="/plugins/skills/origin/timon"]')?.textContent, 'See all');
+  assert.equal(document.querySelector('[data-origin="timon"] a[href="/marketplace/skills/origin/timon"]')?.textContent, 'See all');
   assert.ok(!document.querySelector('[data-page-toc]'));
-  await w.show('origin', '/plugins/skills/origin/timon');
+  await w.show('origin', '/marketplace/skills/origin/timon');
   assert.equal(own(), MANY.length + 3);
   assert.equal(document.querySelectorAll('[data-source]').length, 0, 'one source: nothing to tell apart');
 });
 
 test('Discover always leads to the import, with nothing to import too', async (t) => {
   const w = await mount(t, { skills: [skill('follow-up')] });
-  await w.show('home', '/plugins/skills');
+  await w.show('home', '/marketplace/skills');
   assert.ok(document.querySelector('[data-skill-write]'));
-  assert.equal(document.querySelector('a[href="/plugins/skills/import"]')?.textContent, 'Import');
+  assert.equal(document.querySelector('a[href="/marketplace/skills/import"]')?.textContent, 'Import');
 });
 
 test('closing the form of a new skill gives the keyboard back to its button', async (t) => {
   const h = await mount(t);
-  await h.show('home', '/plugins/skills');
+  await h.show('home', '/marketplace/skills');
   const write = document.querySelector<HTMLButtonElement>('[data-skill-write]');
   assert.ok(write, 'the control is on screen');
   write.focus();
@@ -230,14 +230,14 @@ test('closing the form of a new skill gives the keyboard back to its button', as
 
 test('the sidebar counts every origin, an empty one included', async (t) => {
   const w = await mount(t, { skills: [skill('follow-up')] });
-  await w.show('nav', '/plugins/skills');
-  const entry = document.querySelector('a[href="/plugins/skills/origin/plugin"]');
+  await w.show('nav', '/marketplace/skills');
+  const entry = document.querySelector('a[href="/marketplace/skills/origin/plugin"]');
   assert.equal(entry?.textContent, 'Plugins0');
 });
 
 test('a skill a Timon plugin created says so and leads nowhere once the plugin is gone', async (t) => {
   const w = await mount(t, { skills: [skill('triage', { provided_by: 'mail' })] });
-  await w.show('origin', '/plugins/skills/origin/plugin');
+  await w.show('origin', '/marketplace/skills/origin/plugin');
   assert.match(w.card('triage')?.textContent ?? '', /Provided by mail/);
   assert.equal(w.card('triage')?.querySelectorAll('[data-provided-by]').length, 0, 'no page to open');
   assert.match(document.querySelector('[data-origin="plugin"]')?.textContent ?? '', /Plugins created these/);
@@ -245,7 +245,7 @@ test('a skill a Timon plugin created says so and leads nowhere once the plugin i
 
 test('"Who can use it?": ticking gives, unticking what comes from a role excludes', async (t) => {
   const w = await mount(t);
-  await w.show('home', '/plugins/skills');
+  await w.show('home', '/marketplace/skills');
   await w.click(w.card('follow-up')?.querySelector('[data-skill-give]'));
   assert.match(document.body.textContent ?? '', /Who can use it\?/);
   const box = (name: string) => document.querySelector(`[data-holder="${name}"] input`) as HTMLInputElement;
@@ -264,7 +264,7 @@ test('"Who can use it?": ticking gives, unticking what comes from a role exclude
 
 test('unticking an agent\'s own attachment removes it', async (t) => {
   const w = await mount(t);
-  await w.show('home', '/plugins/skills');
+  await w.show('home', '/marketplace/skills');
   await w.click(w.card('follow-up')?.querySelector('[data-skill-give]'));
   await w.click(document.querySelector('[data-holder="nora"] input'));
   await w.click(w.button('Save'));
@@ -273,7 +273,7 @@ test('unticking an agent\'s own attachment removes it', async (t) => {
 
 test('a refused write keeps the dialog open and says why', async (t) => {
   const w = await mount(t, { post: { status: 403, body: { reason: 'skill adds Bash(git:*)' } } });
-  await w.show('home', '/plugins/skills');
+  await w.show('home', '/marketplace/skills');
   await w.click(w.card('follow-up')?.querySelector('[data-skill-give]'));
   await w.click(document.querySelector('[data-holder="leo"] input'));
   await w.click(w.button('Save'));
@@ -282,7 +282,7 @@ test('a refused write keeps the dialog open and says why', async (t) => {
 
 test('without agents:manage, the boxes are shut and the dialog says why', async (t) => {
   const w = await mount(t, { manage: false });
-  await w.show('home', '/plugins/skills');
+  await w.show('home', '/marketplace/skills');
   await w.click(w.card('follow-up')?.querySelector('[data-skill-give]'));
   const boxes = Array.from(document.querySelectorAll<HTMLInputElement>('[data-holder] input'));
   assert.equal(boxes.length, 3);
@@ -292,7 +292,7 @@ test('without agents:manage, the boxes are shut and the dialog says why', async 
 
 test('a refused import says why and imports nothing', async (t) => {
   const w = await mount(t, { importReply: { status: 409, body: { code: 'skill_exists' } } });
-  await w.show('import', '/plugins/skills/import');
+  await w.show('import', '/marketplace/skills/import');
   await w.click(w.card('seo')?.querySelector('[data-skill-import]'));
   await w.click(w.button('Import into Timon'));
   assert.match(document.querySelector('[role="alert"]')?.textContent ?? '', /already exists/);
@@ -301,7 +301,7 @@ test('a refused import says why and imports nothing', async (t) => {
 
 test('the page of a skill: what the agent reads, its tools, and its gestures', async (t) => {
   const w = await mount(t);
-  await w.show('item', '/plugins/skills/item/follow-up');
+  await w.show('item', '/marketplace/skills/item/follow-up');
   assert.equal(document.querySelector('[data-skill-content] strong')?.textContent, 'diff');
   assert.doesNotMatch(document.querySelector('[data-skill-content]')?.textContent ?? '', /name: x/);
   assert.match(document.querySelector('[data-skill-tools]')?.textContent ?? '', /WebFetch/);
@@ -316,7 +316,7 @@ test('the page of a skill: what the agent reads, its tools, and its gestures', a
 test('a plugin skill and, but for the operator, a shipped one are read only', async (t) => {
   const w = await mount(t);
   for (const id of ['mail:triage', 'timon-task']) {
-    await w.show('item', `/plugins/skills/item/${encodeURIComponent(id)}`);
+    await w.show('item', `/marketplace/skills/item/${encodeURIComponent(id)}`);
     assert.ok(document.querySelector('[data-item-page]'), id);
     assert.equal(w.named('Edit the skill'), null, id);
     assert.equal(w.named('Delete the skill'), null, id);
@@ -325,7 +325,7 @@ test('a plugin skill and, but for the operator, a shipped one are read only', as
 
 test('the operator changes a shipped skill', async (t) => {
   const w = await mount(t, { superadmin: true });
-  await w.show('item', '/plugins/skills/item/timon-task');
+  await w.show('item', '/marketplace/skills/item/timon-task');
   assert.ok(w.named('Edit the skill'));
   assert.ok(w.named('Delete the skill'));
 });
@@ -337,7 +337,7 @@ test('deleting names the agents that lose the skill, and only a yes deletes', as
   let answer = false;
   answerConfirmsForTests((request) => { asked.push(request); return answer; });
   t.after(() => answerConfirmsForTests(null));
-  await w.show('item', '/plugins/skills/item/follow-up');
+  await w.show('item', '/marketplace/skills/item/follow-up');
   await w.click(w.named('Delete the skill'));
   // The title names the skill; the file it lives in is said underneath.
   assert.equal(asked[0]?.title, 'Delete “Follow up”?');
@@ -347,5 +347,5 @@ test('deleting names the agents that lose the skill, and only a yes deletes', as
   await w.click(w.named('Delete the skill'));
   assert.deepEqual(w.writes().map((c) => c.method), ['DELETE']);
   assert.match(w.writes()[0]!.url, /^\/api\/ui\/skills\/follow-up\?path=/);
-  assert.deepEqual(w.moves, ['/plugins/skills']);
+  assert.deepEqual(w.moves, ['/marketplace/skills']);
 });

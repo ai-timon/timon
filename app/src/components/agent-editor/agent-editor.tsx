@@ -1644,9 +1644,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               {skills.length === 0 ? (
                 <p className="text-[11.5px] text-muted-foreground/70">
                   {t('editPage.skillsEmpty')}{' '}
-                  <Link href="/plugins/skills" className="text-primary">
+                  <Link href="/marketplace/skills" className="text-primary">
                     {/* i18n-exempt: route path */}
-                    /plugins/skills
+                    /marketplace/skills
                   </Link>
                   .
                 </p>
@@ -1773,18 +1773,18 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               </div>
               <p className="text-[12px] text-muted-foreground">
                 {t('editPage.mcpIntro')}{' '}
-                <Link href="/plugins/connectors" className="text-primary">
+                <Link href="/marketplace/connectors" className="text-primary">
                   {/* i18n-exempt: route path */}
-                  /plugins/connectors
+                  /marketplace/connectors
                 </Link>
                 .
               </p>
               {mcpServers.length === 0 ? (
                 <p className="text-[11.5px] text-muted-foreground/70">
                   {t('editPage.mcpEmpty')}{' '}
-                  <Link href="/plugins/connectors" className="text-primary">
+                  <Link href="/marketplace/connectors" className="text-primary">
                     {/* i18n-exempt: route path */}
-                    /plugins/connectors
+                    /marketplace/connectors
                   </Link>
                   .
                 </p>

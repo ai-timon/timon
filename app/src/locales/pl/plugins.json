@@ -460,6 +460,7 @@
         "onboarding": "Czytać Twoje odpowiedzi z wprowadzenia",
         "dictation": "Udostępniać silnik dyktowania",
         "callSphere": "Rysowanie kuli rozmów głosowych",
+        "dataSources": "Dostarczanie danych na żywo do Twoich pustych widżetów",
         "forge": "Czytać lub proponować zmiany na platformach z kodem",
         "google": "Używać Twojego połączenia z Google",
         "approvals": "Widzieć zatwierdzenia czekające na jej własnych zadaniach",
@@ -622,6 +623,10 @@
         "label": "Czat z agentem",
         "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
       },
+      "blank-widget": {
+        "label": "Pusty widżet",
+        "description": "Pusta karta w kokpicie, którą agent wypełnia i aktualizuje na Twoją prośbę."
+      },
       "company": {
         "label": "Firma",
         "description": "Uporządkuj agentów w edytowalnym schemacie organizacyjnym."
@@ -723,6 +728,9 @@
       "local-dictation": {
         "label": "Lokalne dyktowanie",
         "description": "Mowa na tekst na tym komputerze: to, co mówisz, nigdzie nie jest wysyłane."
+      },
+      "tinyasr": {
+        "description": "Eksperymentalne dyktowanie po angielsku i francusku z małym modelem do pobrania. Twój głos zostaje w oknie Timon."
       },
       "theme-timon": {
         "description": "Kolory Timon, ciemne i jasne."

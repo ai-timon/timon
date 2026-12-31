@@ -211,6 +211,22 @@ export function releasePackageOpens(
   return viewerAllows(viewer, action);
 }
 
+/** Packages whose routes the agents' own tools call (`widgets_blank_*`), and which tell a mission from a person on each. */
+const OPEN_TO_MISSIONS: ReadonlySet<string> = new Set(['blank-widget']);
+
+/**
+ * Whether the router of this package lets in a mission of `account`. A
+ * mission's token never carries `plugin:<id>` (`MISSION_TOKEN_PERMISSIONS`),
+ * so its own grants would hide the package from every agent: the account it
+ * works for is asked instead. Same proof of `shipped` as above.
+ */
+export function releasePackageOpensToMissions(
+  account: DbViewer | null | undefined,
+  { id, shipped }: { id: string; shipped: boolean },
+): boolean {
+  return shipped && OPEN_TO_MISSIONS.has(id) && !!account && thirdPartyPluginVisible(account, id);
+}
+
 /** A role that names the plugin, its former module or every plugin to refuse it. */
 function refusesPlugin(viewer: DbViewer, id: string): boolean {
   if (viewer.isSuperadmin) return false;

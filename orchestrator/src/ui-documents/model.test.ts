@@ -290,6 +290,33 @@ test('the bootstrap: a part of the page sized on the viewport settles where the 
   assert.equal(page.frame.height, 800, 'a 400 px hero, half of an 800 px frame, over 400 px of content');
 });
 
+/**
+ * A frame has none of the app's stylesheet: without this sheet it scrolls with
+ * the browser's own bar. It must stay a default the page's own styles beat.
+ */
+test('the bootstrap gives a frame the thin scrollbar, as a default the page overrides', () => {
+  const sheets: Array<{ tag: string; textContent: string }> = [];
+  const documentElement = { style: { height: '', setProperty() {} }, setAttribute() {} };
+  const fakeDocument = {
+    documentElement, readyState: 'loading', body: null, addEventListener() {}, activeElement: null,
+    createElement: (tag: string) => ({ tag, textContent: '' }),
+    head: { appendChild: (sheet: { tag: string; textContent: string }) => sheets.push(sheet) },
+  };
+  const fakeWindow = { parent: { postMessage() {}, focus() {} }, addEventListener() {} };
+  new Function('window', 'document', 'ResizeObserver', UI_DOCUMENT_BOOTSTRAP)(fakeWindow, fakeDocument, undefined);
+  assert.equal(sheets.length, 1);
+  assert.equal(sheets[0]!.tag, 'style');
+  const css = sheets[0]!.textContent;
+  assert.match(css, /^@layer timon-scrollbar \{/, 'layered: any rule of the page wins');
+  assert.match(css, /::-webkit-scrollbar \{ width: 8px; height: 8px; \}/);
+  assert.match(css, /var\(--timon-scrollbar-thumb, /);
+  assert.match(css, /var\(--timon-scrollbar-thumb-hover, /);
+  const [webkit, standard] = css.split('@supports not selector(::-webkit-scrollbar)');
+  assert.doesNotMatch(webkit!, /scrollbar-(width|color)/, 'set in Chromium, they would mute a page that styles the pseudo-elements');
+  assert.match(standard!, /scrollbar-width: thin/);
+  assert.match(standard!, /scrollbar-color: var\(--timon-scrollbar-thumb, /);
+});
+
 /** The bootstrap's `window.timon` speaks the spec's messages, and a link asks the host instead of navigating the frame. */
 test('the bootstrap: submit, message, openLink, fullscreen, links and teardown', async () => {
   const posted: Array<Record<string, unknown>> = [];
@@ -309,7 +336,7 @@ test('the bootstrap: submit, message, openLink, fullscreen, links and teardown',
   new Function('window', 'document', 'ResizeObserver', UI_DOCUMENT_BOOTSTRAP)(fakeWindow, fakeDocument, undefined);
   const answer = (id: unknown, result: Record<string, unknown>) => { for (const fn of messages) fn({ source: host, data: { jsonrpc: '2.0', id, result } }); };
   const last = (method: string) => [...posted].reverse().find((m) => m.method === method)!;
-  type Timon = { submit(v: unknown): Promise<unknown>; message(t: string): Promise<void>; openLink(u: string): Promise<void>; fullscreen(on?: boolean): Promise<unknown> };
+  type Timon = { submit(v: unknown): Promise<unknown>; message(t: string): Promise<void>; openLink(u: string): Promise<void>; fullscreen(on?: boolean): Promise<unknown>; onData(fn: (data: unknown) => void): () => void };
   const timon = fakeWindow.timon as Timon;
 
   const submitted = timon.submit({ pick: 'b' });
@@ -333,6 +360,16 @@ test('the bootstrap: submit, message, openLink, fullscreen, links and teardown',
     for (const fn of clicks) fn({ defaultPrevented: false, button: 0, target: { closest: () => link }, preventDefault: () => { prevented = true; } });
     return prevented;
   };
+  const seen: unknown[] = [];
+  const figures = (n: number, source: unknown = host) => { for (const fn of messages) fn({ source, data: { jsonrpc: '2.0', method: 'timon/notifications/data', params: { n } } }); };
+  const stop = timon.onData((data) => seen.push(data));
+  figures(1);
+  figures(9, {});
+  timon.onData((data) => seen.push(['late', data]));
+  stop();
+  figures(2);
+  assert.deepEqual(seen, [{ n: 1 }, ['late', { n: 1 }], ['late', { n: 2 }]], 'the last figures at once, then each change, from the host only');
+
   const before = posted.length;
   assert.equal(click('https://example.com/a'), true, 'the frame does not navigate');
   assert.deepEqual((last('ui/open-link') as { params: unknown }).params, { url: 'https://example.com/a' });

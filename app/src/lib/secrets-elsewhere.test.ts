@@ -9,13 +9,13 @@ const h = (id: string, owner: string, count: number | null, extra: Partial<Holde
 test('one row per owner, the vault itself left out, empty owners dropped', () => {
   const rows = ownerRows([
     h('vault', 'vault', 4, { manage: '/secrets' }),
-    h('plugin-settings', 'plugin', 2, { manage: '/plugins' }),
-    h('plugin-own', 'plugin', 1, { manage: '/plugins' }),
+    h('plugin-settings', 'plugin', 2, { manage: '/marketplace' }),
+    h('plugin-own', 'plugin', 1, { manage: '/marketplace' }),
     h('machines', 'machine', 0, { manage: '/machines' }),
     h('browser-native', 'browser', null, { rotates: false }),
   ]);
   assert.deepEqual(rows.map((r) => [r.owner, r.count, r.manage, r.outsideRotation]), [
-    ['plugin', 3, '/plugins', false],
+    ['plugin', 3, '/marketplace', false],
     ['browser', 0, null, true],
   ]);
   assert.equal(elsewhereTotal(rows), 3);

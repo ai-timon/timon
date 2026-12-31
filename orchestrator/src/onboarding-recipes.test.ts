@@ -128,7 +128,7 @@ test('the beginner menu keeps the essentials and hides only advanced pages', () 
   for (const page of ['/', '/agents', '/bots', '/kanban', '/brain']) assert.ok(kept.includes(page), page);
   // The project grid is a view of `/agents`: no menu entry of its own to keep or hide.
   assert.ok(!NAV_PAGES.some((p) => p.path === '/projects'));
-  for (const page of ['/terminal', '/workflows', '/triggers', '/plugins']) assert.ok(hidden.includes(page), page);
+  for (const page of ['/terminal', '/workflows', '/triggers', '/marketplace']) assert.ok(hidden.includes(page), page);
 });
 
 test('ids are unique, every profile has its list, every placeholder is documented', () => {

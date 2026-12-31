@@ -78,9 +78,11 @@ export type McpAppHost = {
   receive(data: unknown): void;
   /** Sends the fields that changed since the last context the document got. */
   updateContext(next: McpAppHostContext): void;
+  /** Figures for the page (`timon/notifications/data`, read by `timon.onData`): the last ones wait for the handshake. */
+  sendData(data: Record<string, unknown>): void;
   /** `ui/resource-teardown`: resolves on the document's answer, or after 2 s, or at once without a handshake. */
   teardown(): Promise<void>;
-  /** The document left its page (second `load`) or the card unmounts: nothing more is sent. */
+  /** The document left its page (second `load` in the same window) or the card unmounts: nothing more is sent. */
   close(): void;
   readonly initialized: boolean;
 };
@@ -140,6 +142,11 @@ export function createMcpAppHost(options: McpAppHostOptions): McpAppHost {
 
   const post = (message: JsonRpcOut): void => {
     if (!closed) options.post(message);
+  };
+
+  let data: Record<string, unknown> | null = null;
+  const postData = (): void => {
+    if (initialized && data) post({ jsonrpc: '2.0', method: 'timon/notifications/data', params: data });
   };
 
   const respond = (id: JsonRpcId, result: Record<string, unknown>): void => post({ jsonrpc: '2.0', id, result });
@@ -227,6 +234,7 @@ export function createMcpAppHost(options: McpAppHostOptions): McpAppHost {
     if (method === 'ui/notifications/initialized') {
       if (!answeredInitialize || initialized) return;
       initialized = true;
+      postData();
       options.onInitialized?.();
       return;
     }
@@ -270,6 +278,10 @@ export function createMcpAppHost(options: McpAppHostOptions): McpAppHost {
       const changed = diffContext(sent, next);
       sent = next;
       if (Object.keys(changed).length) post({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: changed });
+    },
+    sendData(next) {
+      data = next;
+      postData();
     },
     teardown() {
       if (closed || !answeredInitialize) return Promise.resolve();
@@ -330,6 +342,9 @@ const RAW_TOKENS: ReadonlyArray<readonly [string, string]> = [
   // code-font: the theme's code face, handed to the document for its own code blocks.
   ['--font-mono', '--font-mono'],
   ['--border-radius-md', '--radius'],
+  // Not the spec's: read by the scrollbar the daemon gives a Timon document.
+  ['--timon-scrollbar-thumb', '--timon-scrollbar-thumb'],
+  ['--timon-scrollbar-thumb-hover', '--timon-scrollbar-thumb-hover'],
 ];
 
 const HSL_TRIPLET = /^-?\d+(?:\.\d+)?(?:deg)?\s+-?\d+(?:\.\d+)?%\s+-?\d+(?:\.\d+)?%(?:\s*\/\s*[\d.]+%?)?$/;

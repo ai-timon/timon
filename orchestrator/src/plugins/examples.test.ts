@@ -733,3 +733,19 @@ test('plugin-kanban-step: registers its step kind and proof at API 37; the step 
   assert.equal(registeredStepKind('kanban-step-example:post_summary'), undefined);
   assert.equal(registeredProof('kanban-step-example:at_least'), undefined);
 });
+
+test('plugin-data-source: joins the catalogue at API 44, fails in the open without its settings, leaves with the plugin', async () => {
+  const { dbApi } = await import('../db.js');
+  const { createTestAccount } = await import('../../tests/helpers/accounts.js');
+  const { listDataSources, readDataSource } = await import('../data-sources/registry.js');
+  const owner = createTestAccount(dbApi, { email: 'data-source-example@example.test', name: 'Owner', passwordHash: 'x', isSuperadmin: true }).id;
+  const id = 'example-data-source/channel';
+  await withExample('plugin-data-source', '@timon-ai/plugin-data-source', async () => {
+    const listed = listDataSources(owner).find((source) => source.id === id);
+    assert.deepEqual([listed?.title, listed?.plugin, listed?.refreshSeconds], ['YouTube channel', 'example-data-source', 600]);
+    assert.deepEqual(listed?.sample, { channel: 'Acme Workshop', views: 128400, videos: 57, subscribers: 3120 });
+    const reading = await readDataSource(owner, id);
+    assert.deepEqual([reading.status, reading.title, reading.value], ['failing', 'YouTube channel', null], 'never a made-up figure');
+  });
+  assert.equal((await readDataSource(owner, id)).status, 'off');
+});

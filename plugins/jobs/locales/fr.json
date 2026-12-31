@@ -7,11 +7,12 @@
     "turn": "À toi",
     "active": "En cours",
     "queued": "À suivre",
-    "unlinked": "Hors chantier",
-    "finished": "Fini cette semaine"
+    "blocked": "Bloqués hors chantier",
+    "working": "En cours hors chantier",
+    "finished": "Terminés cette semaine"
   },
   "empty": {
-    "turn": "Aucune décision à prendre.",
+    "turn": "Aucune décision à prendre",
     "active": "Aucun chantier actif. Un agent peut en ouvrir un sur demande."
   },
   "filter": {
@@ -35,6 +36,9 @@
     "milestones": "{validated}/{total, plural, one {# jalon} other {# jalons}}",
     "none": "Aucun jalon"
   },
+  "missions": {
+    "waiting": "En attente"
+  },
   "milestone": {
     "validated": "validé",
     "ready": "travail fini, à valider"
@@ -47,7 +51,7 @@
   },
   "link": {
     "task": "Tâche",
-    "mission": "Conversation",
+    "mission": "Mission",
     "series": "Série",
     "todo": "TO DO",
     "pull_request": "Pull request"
@@ -62,6 +66,10 @@
     "milestones": "Jalons",
     "work": "Travaux liés",
     "conversation": "Ouvrir la conversation"
+  },
+  "finished": {
+    "more": "{count, plural, one {Afficher # autre} other {Afficher les # autres}}",
+    "less": "Réduire la liste"
   },
   "loading": "Chargement…",
   "retry": "Réessayer",

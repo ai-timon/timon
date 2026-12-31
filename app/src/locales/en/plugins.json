@@ -345,6 +345,10 @@
         "label": "Agent chat",
         "description": "A card with one agent's conversation."
       },
+      "blank-widget": {
+        "label": "Blank widget",
+        "description": "An empty card for your cockpit that an agent fills and updates when you ask."
+      },
       "company": {
         "label": "Company",
         "description": "Organize your agents in an editable organization chart."
@@ -458,6 +462,9 @@
       "local-dictation": {
         "label": "Local dictation",
         "description": "Speech to text on this computer: what you say is never sent anywhere."
+      },
+      "tinyasr": {
+        "description": "Experimental dictation in English and French with a small model you download. Your voice stays in Timon's window."
       },
       "theme-timon": {
         "description": "The Timon colours, dark and light."
@@ -830,6 +837,7 @@
         "speechEngine": "Read replies aloud",
         "callBubble": "Show the call bubble and read recent turns",
         "callSphere": "Draw the voice call sphere",
+        "dataSources": "Provide live data to your blank widgets",
         "forge": "Read or propose changes on code forges",
         "google": "Use your Google connection"
       },

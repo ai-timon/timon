@@ -73,7 +73,7 @@ const SOURCES: AreaSources = { offered: ['plugins'], connectors: EMPTY, skills: 
 
 const EVERY_SPACE: AreaSources = { ...SOURCES, offered: ['plugins', 'connectors', 'skills'] };
 
-function paint(Component: () => ReactElement, value: PluginsArea, pathname = '/plugins', query = '', sources = SOURCES): string {
+function paint(Component: () => ReactElement, value: PluginsArea, pathname = '/marketplace', query = '', sources = SOURCES): string {
   resetSlotsForTests();
   setLocale('en');
   const router = { push: () => {}, replace: () => {}, back: () => {}, forward: () => {}, refresh: () => {}, prefetch: () => {} } as never;
@@ -155,17 +155,17 @@ test('a plugin put forward leads to its page, never into the plugin', () => {
   assert.match(available, /data-status="available"/);
   assert.doesNotMatch(available, /data-plugin-install/, 'installing is said on the page');
   assert.match(available, />View plugin</);
-  assert.deepEqual(links(available), ['/plugins/catalog/timon-mail'], 'one link a card');
+  assert.deepEqual(links(available), ['/marketplace/catalog/timon-mail'], 'one link a card');
 
   const here: PluginPublic[] = [{ ...installedPlugin('growth-studio', '1.0.0'), route: '/growth', categories: ['publishing'] }];
   const installed = card(paint(DiscoverScreen, area(here, [])), 'growth-studio');
   assert.match(installed, /data-status="installed"[\s\S]*>View plugin</);
-  assert.deepEqual(links(installed), ['/plugins/catalog/growth-studio'], 'it runs and has a screen: still its page');
+  assert.deepEqual(links(installed), ['/marketplace/catalog/growth-studio'], 'it runs and has a screen: still its page');
   assert.doesNotMatch(installed, /data-plugin-install/);
 
   const off: PluginPublic[] = [{ ...here[0]!, state: 'disabled', wanted: false }];
   const disabled = card(paint(DiscoverScreen, area(off, [])), 'growth-studio');
-  assert.deepEqual(links(disabled), ['/plugins/catalog/growth-studio'], 'turned off: its page, where it is turned on');
+  assert.deepEqual(links(disabled), ['/marketplace/catalog/growth-studio'], 'turned off: its page, where it is turned on');
   assert.match(disabled, />Turned off</);
 
   // Still reading the catalog: nothing is claimed either way.
@@ -182,7 +182,7 @@ test('the bento is there whatever the catalog answers, and the ranked sections o
     ['unreachable', { status: null, error: new CatalogReadError('unavailable', 'No answer') }],
   ];
   for (const [name, catalog] of states) {
-    const html = paint(DiscoverScreen, area([], [], catalog), '/plugins', '', EVERY_SPACE);
+    const html = paint(DiscoverScreen, area([], [], catalog), '/marketplace', '', EVERY_SPACE);
     assert.deepEqual(cardIds(html), ['timon-mail', 'growth-studio', 'connectors', 'skills'], name);
     assert.doesNotMatch(html, />Most installed<|>From the community</, name);
   }
@@ -208,20 +208,20 @@ test('a card whose function is not offered, or holds nothing, is left out', () =
   const none = paint(DiscoverScreen, area([], []));
   assert.deepEqual(cardIds(none), ['timon-mail', 'growth-studio']);
   const rights = (offered: AreaSpace[]): string[] =>
-    cardIds(paint(DiscoverScreen, area([], []), '/plugins', '', { ...SOURCES, offered }));
+    cardIds(paint(DiscoverScreen, area([], []), '/marketplace', '', { ...SOURCES, offered }));
   assert.deepEqual(rights(['plugins', 'skills']), ['timon-mail', 'growth-studio', 'skills']);
   assert.deepEqual(rights(['plugins', 'connectors']), ['timon-mail', 'growth-studio', 'connectors']);
 
   const voice = entry('call', { categories: ['voice'], installs: 2 });
-  const html = paint(DiscoverScreen, area([], [...CATALOG, voice]), '/plugins', '', EVERY_SPACE);
+  const html = paint(DiscoverScreen, area([], [...CATALOG, voice]), '/marketplace', '', EVERY_SPACE);
   assert.deepEqual(cardIds(html), [
     'timon-mail', 'growth-studio', 'connectors', 'subscriptions', 'skills', 'voice',
     'category:communication', 'category:development', 'category:appearance', 'category:monitoring',
   ]);
-  assert.deepEqual(links(card(html, 'connectors')), ['/plugins/connectors']);
-  assert.deepEqual(links(card(html, 'subscriptions')), ['/plugins/search?type=ai']);
-  assert.deepEqual(links(card(html, 'skills')), ['/plugins/skills']);
-  assert.deepEqual(links(card(html, 'voice')), ['/plugins/category/voice']);
+  assert.deepEqual(links(card(html, 'connectors')), ['/marketplace/connectors']);
+  assert.deepEqual(links(card(html, 'subscriptions')), ['/marketplace/search?type=ai']);
+  assert.deepEqual(links(card(html, 'skills')), ['/marketplace/skills']);
+  assert.deepEqual(links(card(html, 'voice')), ['/marketplace/category/voice']);
   assert.match(card(html, 'category:development'), />2 plugins</);
 });
 
@@ -287,29 +287,29 @@ test('the pictures of the shipped selection are in the package, and the logo sta
 });
 
 test('results: the word marked, or said when the row does not show it', () => {
-  const html = paint(ListScreen, area([], CATALOG), '/plugins/search', 'q=gmail');
+  const html = paint(ListScreen, area([], CATALOG), '/marketplace/search', 'q=gmail');
   assert.match(html, />1 result for “gmail”</);
   assert.match(html, /Matches “<mark[^>]*>gmail<\/mark>”/);
-  const named = paint(ListScreen, area([], CATALOG), '/plugins/search', 'q=mail');
+  const named = paint(ListScreen, area([], CATALOG), '/marketplace/search', 'q=mail');
   assert.match(named, /<mark[^>]*>Mail<\/mark>/);
   assert.doesNotMatch(named, /Matches “/);
-  const within = paint(ListScreen, area([], CATALOG), '/plugins/category/development', 'q=quiet');
+  const within = paint(ListScreen, area([], CATALOG), '/marketplace/category/development', 'q=quiet');
   assert.match(within, />Search everywhere</);
 });
 
 test('results: a plugin that cannot be had says why in place of the button', () => {
-  const html = paint(ListScreen, area([], [REVOKED, TOO_NEW]), '/plugins/search');
+  const html = paint(ListScreen, area([], [REVOKED, TOO_NEW]), '/marketplace/search');
   assert.match(html, />Revoked</);
   assert.match(html, />Incompatible</);
   assert.doesNotMatch(html, /data-plugin-install/);
 });
 
 test('no result: the offer to ask an agent, and no claim about an unread catalog', () => {
-  const html = paint(ListScreen, area([], CATALOG), '/plugins/search', 'q=invoice');
+  const html = paint(ListScreen, area([], CATALOG), '/marketplace/search', 'q=invoice');
   assert.match(html, />Nobody has done it yet</);
   assert.match(html, />Ask an agent for it</);
   assert.doesNotMatch(html, /role="radiogroup"/);
-  const unread = paint(ListScreen, area([], [], { status: null, error: new CatalogReadError('offline', 'Offline') }), '/plugins/search', 'q=invoice');
+  const unread = paint(ListScreen, area([], [], { status: null, error: new CatalogReadError('offline', 'Offline') }), '/marketplace/search', 'q=invoice');
   assert.match(unread, />No plugin found</);
 });
 

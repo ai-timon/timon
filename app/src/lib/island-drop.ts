@@ -49,9 +49,28 @@ export type IslandDragSource =
   | { kind: 'tab'; tabId: TabId }
   | { kind: 'island'; islandId: IslandId };
 
+/**
+ * A place in a side column of the page (`page-columns.ts`) or in a "Column"
+ * widget, for a tile of widgets that becomes widgets of the column.
+ */
+export type ColumnSpot = {
+  zone: string;
+  /** On a card, as a tab of it or in its place; above or below it; at the end of the column; or the column itself, gone since it was emptied. */
+  place: 'stack' | 'replace' | 'before' | 'after' | 'end' | 'rebuild';
+  /** The card aimed at, for the first four. */
+  card: string | null;
+  /** What the place is called: the card's title. */
+  title: string;
+  /** The side of the page the column stands on; none for one of a "Column" widget. */
+  side?: 'left' | 'right';
+  /** The card, or the column: in the coordinates of the gesture. */
+  rect: Rect;
+};
+
 /** Where it would land: an edge band of the whole workspace, or a region of one island. */
 export type IslandDropTarget =
   | { kind: 'root'; edge: IslandEdge }
+  | ({ kind: 'column' } & ColumnSpot)
   /** A popup of its own, at `rect` (fractions of the workspace): the drop that names no island. */
   | { kind: 'float'; rect: Rect }
   /** Between two neighbours of a column (`dir` column) or of a row, taking room from both. */
@@ -81,6 +100,8 @@ export function planIslandDrop(
   resolve: (content: IslandContent) => ResolvedContent | null,
 ): IslandDropPlan {
   let result: { tree: IslandTree; refused: IslandRefusal | null };
+  // The widget host places it, not the tree: whoever holds the columns does it (`island-workspace.tsx`).
+  if (target.kind === 'column') return { tree, refused: 'unknownTarget' };
   if (target.kind === 'float') {
     if (source.kind === 'content') {
       const resolved = resolve(source.content);
@@ -237,9 +258,28 @@ export function betweenPreviewRect(tree: IslandTree, layout: IslandLayout, seam:
     : { ...gutter.rect, y: gutter.rect.y - first, height: first + gap + second };
 }
 
+/** The place a drop in a column would take: the top of the card it becomes a tab of, half of it above or below, or all of it. */
+export function columnPreviewRect({ place, rect }: ColumnSpot, headerPx: number): Rect {
+  switch (place) {
+    case 'stack': return barRect(rect, headerPx);
+    case 'before': return dropPreviewRect(rect, 'top', headerPx);
+    case 'after': return dropPreviewRect(rect, 'bottom', headerPx);
+    default: return rect;
+  }
+}
+
 /** The i18n key of the pill: what the drop would do, relative to its target. */
 export function dropLabelKey(target: IslandDropTarget): string {
   if (target.kind === 'float') return 'islands.drop.float';
+  if (target.kind === 'column') {
+    switch (target.place) {
+      case 'stack': return 'islands.drop.stack';
+      case 'before': return 'islands.drop.top';
+      case 'after': return 'islands.drop.bottom';
+      case 'rebuild': return `islands.drop.column.${target.side}`;
+      default: return 'islands.drop.slot';
+    }
+  }
   if (target.kind === 'between') return `islands.drop.between.${target.dir}`;
   if (target.kind === 'island' && target.index !== undefined) return 'islands.drop.stack';
   return target.kind === 'root' ? `islands.drop.root.${target.edge}` : `islands.drop.${target.region}`;
@@ -251,6 +291,9 @@ export function sameDropTarget(a: IslandDropTarget | null, b: IslandDropTarget |
   if (a.kind === 'float' || b.kind === 'float') {
     return a.kind === 'float' && b.kind === 'float'
       && Math.abs(a.rect.x - b.rect.x) < 0.002 && Math.abs(a.rect.y - b.rect.y) < 0.002;
+  }
+  if (a.kind === 'column' || b.kind === 'column') {
+    return a.kind === 'column' && b.kind === 'column' && a.zone === b.zone && a.card === b.card && a.place === b.place;
   }
   if (a.kind === 'between' || b.kind === 'between') {
     return a.kind === 'between' && b.kind === 'between' && a.splitId === b.splitId && a.index === b.index;

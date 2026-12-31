@@ -1,4 +1,5 @@
 import type { KeyboardCoordinateGetter } from '@dnd-kit/core';
+import { isColumnWidget } from './column-widget';
 
 /** Navigate real insertion/docking rectangles, rather than sortable item IDs.
  * Dock targets group widgets; insertion gaps put them in separate rows. */
@@ -13,7 +14,9 @@ export const widgetKeyboardCoordinates: KeyboardCoordinateGetter = (event, { act
   const self = String(active).replace(/^frame:/, '');
   const candidates = context.droppableContainers.getEnabled().flatMap((container) => {
     const id = String(container.id);
-    if (!/^(dock:|insert:|rail:)/.test(id) || id === `dock:${self}` || id === `insert:${self}`) return [];
+    if (!/^(dock:|insert:|rail:|column:)/.test(id) || id === `dock:${self}` || id === `insert:${self}`) return [];
+    // A "Column" does not go in another one, nor in itself: its places are no stop for it.
+    if (isColumnWidget(self) && container.node.current?.closest('[data-widget-columns]')) return [];
     const rect = context.droppableRects.get(container.id);
     if (!rect || rect.width === 0 || rect.height === 0) return [];
     const dx = rect.left + rect.width / 2 - x;

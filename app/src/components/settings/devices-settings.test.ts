@@ -305,7 +305,7 @@ test('a Machines module the licence leaves out is explained, with its card in Ma
       assert.match(help.textContent ?? '', /not included in your licence/);
       assert.match(help.textContent ?? '', /Settings → Plugins → Machines → Add a machine/);
       const link = Array.from(help.querySelectorAll('a')).find((a) => a.textContent === 'Open Machines in Marketplace');
-      assert.equal(link?.getAttribute('href'), '/plugins/catalog/machines');
+      assert.equal(link?.getAttribute('href'), '/marketplace/catalog/machines');
     });
   } finally {
     Object.defineProperty(globalThis, 'fetch', { value: realFetch, configurable: true, writable: true });

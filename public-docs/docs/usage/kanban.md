@@ -645,7 +645,7 @@ saying what happens to the work:
   way the project lands (a merge on your machine, or a pull request in a
   project set to pull requests).
 - **On a branch, left unmerged**: the parts gather on one branch, and the work
-  stays there until you land it from the **Jobs** widget.
+  stays there until you land it from the **My PRs** widget.
 
 The planner card names the project's target branch in place of "the target",
 and calls the last choice **On a branch, kept**.

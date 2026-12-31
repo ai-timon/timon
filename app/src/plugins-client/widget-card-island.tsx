@@ -56,7 +56,13 @@ export const widgetCardIslandClient: BundledClientPlugin = {
         title: t('islands.widgetZone.title'),
         icon: ISLAND_ICON_WIDGET_ZONE,
         parseParams: parseWidgetZoneParams,
-        params: {},
+        params: {
+          key: {
+            type: 'string',
+            maxLength: 40,
+            description: 'Optional stable key (lowercase letters, digits and hyphens, beginning with a letter or digit). Fill its island.named-<key> zone with widgets in the same proposal.',
+          },
+        },
         minWidth: 240,
       },
     }, WidgetZoneIsland);

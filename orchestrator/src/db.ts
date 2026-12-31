@@ -2,6 +2,7 @@ import { migrateTodoOutcomeColumns } from './todo-outcome-migration.js';
 import { backfillWakeParentsOnce } from './wake-parent-backfill.js';
 import { callsForTurn } from './wake-turn.js';
 import { migrateSeriesLanding } from './series-landing-schema.js';
+import { USAGE_LEDGER_SCHEMA } from './usage-ledger-schema.js';
 import { builtinDefinitionFor, definitionFor, isBuiltinPipelineId, isSelfMergePipeline, setUserPipelineResolver } from './pipeline-modes.js';
 import type { PipelineDefinition, PipelineStep } from './pipeline-definition.js';
 import {
@@ -34,6 +35,7 @@ import { dedupeModelFavorites, parseStoredModelFavorites, type ModelFavorite } f
 import { parseStoredSeriesPlanDefault, type SeriesPlanDefault } from './users/series-plan-default.js';
 import { parseStoredPlanPresets, stampPlanPresets, type PlanPreset, type PlanPresetInput } from './users/plan-presets.js';
 import { addDismissedNotice, parseStoredDismissedNotices } from './users/dismissed-notices.js';
+import { dropFromTimsList, normalizeTimsList, parseStoredTimsList, renameInTimsList, type TimsList } from './users/tims-list.js';
 import {
   OWNED_TABLES,
   SHARED_SYSTEM_ROW_TABLES,
@@ -1953,6 +1955,9 @@ CREATE TABLE IF NOT EXISTS user_prefs (
   // The notices the account closed for good (`users/dismissed-notices.ts`): a
   // JSON array of `<pluginId>:<noticeId>`, so a card closed on one client stays closed on the others.
   if (!prefCols.includes('dismissed_notices')) db.exec(`ALTER TABLE user_prefs ADD COLUMN dismissed_notices TEXT`);
+  // The account's order of the TIMs list and the TIMs it took off it (`users/tims-list.ts`):
+  // a JSON object `{order, hidden}` of agent names; NULL = the list as it comes.
+  if (!prefCols.includes('tims_list')) db.exec(`ALTER TABLE user_prefs ADD COLUMN tims_list TEXT`);
   // When the account first opened the app, in ms, written once by the server's
   // clock: the notices scheduled "after N days" count from it, the same on every client.
   if (!prefCols.includes('notices_first_opened_at')) db.exec(`ALTER TABLE user_prefs ADD COLUMN notices_first_opened_at INTEGER`);
@@ -2598,6 +2603,8 @@ if ((db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name =
     db.exec(MISSION_STATS_EVENT_TRIGGER);
   })();
 }
+// The tokens of every turn, kept apart from the events (usage-ledger.ts).
+db.exec(USAGE_LEDGER_SCHEMA);
 
 // Phase W.0 — traceability (docs/PRD-WORKFLOWS.md §3). `trace_id` is the causal
 // root shared by a mission, everything it spawns, the tasks it creates and the
@@ -7902,6 +7909,8 @@ export const dbApi = {
         const next = renameAgentInJson(row.value, (value) => renameAgentInLayout(row.scope, value, oldName, newName));
         if (next !== null) setLayout.run(next, Math.max(Date.now(), row.updated_at + 1), row.owner, row.scope);
       }
+      // Each account's TIMs list keeps the agent where it was, or off it.
+      this.rewriteTimsLists((list) => renameInTimsList(list, oldName, newName));
       // Left as history on purpose: memory_audit, secret_access and
       // command_requests journal what happened under the old name, and an
       // mcp_tokens row is bound to a mission, which cannot be running here.
@@ -11355,6 +11364,19 @@ export const dbApi = {
     if (expired) bus.emit('mission_wait_changed');
     return expired;
   },
+  /** The pilot should not act on an unread blockage recap once the task is back in the queue. */
+  expireBlockedTaskRecaps(sender: string, taskIds: readonly string[]): number {
+    if (taskIds.length === 0) return 0;
+    const expired = db.prepare(
+      `UPDATE agent_messages SET status = 'expired'
+        WHERE status = 'pending' AND from_agent = ? AND json_valid(payload)
+          AND json_extract(payload, '$.kind') = 'wake_recap'
+          AND json_extract(payload, '$.title') GLOB 'Task blocked:*'
+          AND json_extract(payload, '$.task_id') IN (SELECT value FROM json_each(?))`,
+    ).run(sender, JSON.stringify(taskIds)).changes;
+    if (expired) bus.emit('mission_wait_changed');
+    return expired;
+  },
   /** An agent was deleted: what is still waiting for it will never be read.
    *  Messages from `orchestrator` are human alerts (Inbox UI), not agent mail:
    *  they stay. Returns the number expired. */
@@ -12967,6 +12989,38 @@ export const dbApi = {
     if (!userId) throw new Error('user_prefs.user_id must not be empty');
     db.prepare(`UPDATE user_prefs SET dismissed_notices=NULL, updated_at=? WHERE user_id=?`).run(Date.now(), userId);
     return [];
+  },
+
+  /** The account's TIMs list: its order and the TIMs taken off it; both empty with no account, no row or a malformed value. */
+  userTimsListGet(userId: string | null | undefined): TimsList {
+    if (!userId) return { order: [], hidden: [] };
+    const row = db.prepare(`SELECT tims_list FROM user_prefs WHERE user_id=?`).get(userId) as { tims_list: string | null } | undefined;
+    return parseStoredTimsList(row?.tims_list);
+  },
+  /** Replaces the whole arrangement (already validated by the route); the chrome columns keep their defaults when the row is new. */
+  userTimsListSet(userId: string, list: TimsList): TimsList {
+    if (!userId) throw new Error('user_prefs.user_id must not be empty');
+    const next = normalizeTimsList(list);
+    db.prepare(
+      `INSERT INTO user_prefs (user_id, theme, layout, scheme, updated_at, tims_list)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         tims_list=excluded.tims_list,
+         updated_at=excluded.updated_at`,
+    ).run(userId, DEFAULT_USER_PREFS.theme, DEFAULT_USER_PREFS.layout, DEFAULT_USER_PREFS.scheme, Date.now(), JSON.stringify(next));
+    return next;
+  },
+  /** Applies `change` to every account's TIMs list; null leaves one as it is. */
+  rewriteTimsLists(change: (list: TimsList) => TimsList | null): void {
+    const write = db.prepare(`UPDATE user_prefs SET tims_list=?, updated_at=? WHERE user_id=?`);
+    for (const row of db.prepare(`SELECT user_id, tims_list FROM user_prefs WHERE tims_list IS NOT NULL`).all() as Array<{ user_id: string; tims_list: string }>) {
+      const next = change(parseStoredTimsList(row.tims_list));
+      if (next) write.run(JSON.stringify(next), Date.now(), row.user_id);
+    }
+  },
+  /** A deleted agent leaves every account's TIMs list: one created later under its name is not born hidden. */
+  dropAgentFromTimsLists(name: string): void {
+    this.rewriteTimsLists((list) => dropFromTimsList(list, name));
   },
 
   /** The account's series-planner presets, in their order; `[]` with no account, no row or a malformed value. */

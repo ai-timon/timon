@@ -100,7 +100,7 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
       // The face stands alone here: its initial is the name people read, not
       // the identifier, whose first letter a whole project may share.
       const face = visage.glyphe.toUpperCase() === glyphOf(entry.name) ? { ...visage, glyphe: glyphOf(nameOf(entry.name)) } : visage;
-      return <PhoneFace color={visage.couleur} bare={!!visage.look} size={size} state={entry.state} ring={ring}><FaceAgent visage={face} agent={entry.name} live={live} /></PhoneFace>;
+      return <PhoneFace color={visage.couleur} bare={!!visage.look} size={size} state={entry.state} ring={ring}><FaceAgent visage={face} agent={entry.name} live={live} size={PX[size]} /></PhoneFace>;
     }
     const identity = identityOf(entry.name);
     return <PhoneFace color={identity.accent} bare={showsMascot(identity)} size={size} state={entry.state} ring={ring}><AgentHead identity={identity} px={PX[size]} live={live} /></PhoneFace>;

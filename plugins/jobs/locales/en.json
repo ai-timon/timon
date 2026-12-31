@@ -7,11 +7,12 @@
     "turn": "Your turn",
     "active": "In progress",
     "queued": "Up next",
-    "unlinked": "Outside workstreams",
+    "blocked": "Blocked outside workstreams",
+    "working": "In progress outside workstreams",
     "finished": "Finished this week"
   },
   "empty": {
-    "turn": "No decision to make.",
+    "turn": "No decision to make",
     "active": "No active workstream. An agent can open one when asked."
   },
   "filter": {
@@ -35,6 +36,9 @@
     "milestones": "{validated}/{total, plural, one {# milestone} other {# milestones}}",
     "none": "No milestones"
   },
+  "missions": {
+    "waiting": "Waiting"
+  },
   "milestone": {
     "validated": "validated",
     "ready": "work done, to validate"
@@ -47,7 +51,7 @@
   },
   "link": {
     "task": "Task",
-    "mission": "Conversation",
+    "mission": "Mission",
     "series": "Series",
     "todo": "TO DO",
     "pull_request": "Pull request"
@@ -62,6 +66,10 @@
     "milestones": "Milestones",
     "work": "Linked work",
     "conversation": "Open the conversation"
+  },
+  "finished": {
+    "more": "Show {count} more",
+    "less": "Show less"
   },
   "loading": "Loading…",
   "retry": "Try again",

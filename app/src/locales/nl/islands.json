@@ -26,10 +26,11 @@
     },
     "tabs": "Tabbladen van het eiland",
     "close": "Sluiten",
+    "closeIsland": "Dit eiland sluiten",
     "closeTab": "{title} sluiten",
     "detach": "In een venster openen",
     "resize": "Grootte wijzigen",
-    "resizeLine": "Sleep om de hele lijn te verplaatsen",
+    "resizeLine": "Sleep in een willekeurige richting om beide lijnen te verplaatsen",
     "unavailable": "Inhoud niet beschikbaar — {plugin}",
     "refused": {
       "maxIslands": "Hooguit 8 eilanden",
@@ -55,6 +56,7 @@
       "between": "{title} tussen twee eilanden ingevoegd",
       "shown": "{title}, {position} van {count}",
       "swap": "{title} verwisseld met {target}",
+      "column": "{title} in de zijkolom gezet",
       "slot": "{title} op de lege plek gezet"
     },
     "openIn": {
@@ -81,7 +83,11 @@
       "top": "Boven {target} stapelen",
       "bottom": "Onder {target} stapelen",
       "center": "Een tabblad aan {target} toevoegen",
-      "stack": "Stapelen met {target}",
+      "stack": "Als tabbladen stapelen met {target}",
+      "column": {
+        "left": "Zijkolom links",
+        "right": "Zijkolom rechts"
+      },
       "swap": "Verwisselen met {target}",
       "slot": "Hier plaatsen",
       "root": {
@@ -97,7 +103,10 @@
       }
     },
     "drag": {
-      "island": "Sleep om dit eiland te verplaatsen"
+      "island": "Sleep om dit eiland te verplaatsen",
+      "popup": "Sleep om deze pop-up te verplaatsen. Houd Shift ingedrukt tijdens het slepen om hem vast te maken.",
+      "dockKey": "Shift om vast te maken",
+      "dockEdge": "Sleep op een eiland of naar een rand om vast te maken"
     },
     "chat": {
       "title": "Chat",
@@ -128,8 +137,8 @@
       "gone": "de schikking ‘{name}’ is verwijderd, er is niets gewijzigd",
       "stale": "Deze schikking is sinds het voorstel verwijderd: er is niets gewijzigd."
     },
-    "menu": "Eilandacties",
     "move": {
+      "island": "Dit eiland verplaatsen",
       "keys": "M: dit tabblad verplaatsen · Shift+M: het eiland verplaatsen",
       "start": "{title} verplaatsen. Pijltjestoetsen kiezen het eiland, Tab de plek, Enter zet neer, Escape annuleert.",
       "hint": "Pijlen: eiland · Tab: plek · Enter: neerzetten · Esc: annuleren",
@@ -152,6 +161,10 @@
       "minimize": "Minimaliseren",
       "restore": "{title} weer tonen",
       "minimized": "Geminimaliseerde pop-ups"
+    },
+    "header": {
+      "hide": "Koptekst verbergen",
+      "show": "Koptekst altijd tonen"
     },
     "glass": {
       "menu": "Glas",

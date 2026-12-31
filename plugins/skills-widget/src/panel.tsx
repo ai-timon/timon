@@ -7,7 +7,7 @@ import { t } from './strings.js';
 
 type SkillSource = NonNullable<ReturnType<typeof useChatSkills>>['skills'][number]['source'];
 
-const CATALOG = '/plugins/skills';
+const CATALOG = '/marketplace/skills';
 
 /** Skill display sections (panel + popup), in order. */
 // Project first, like the composer's slash popup: the rail and the popup

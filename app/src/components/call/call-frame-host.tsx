@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
+import dynamic from 'next/dynamic';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
 import { desktopBridge } from '@/lib/desktop';
@@ -23,6 +24,9 @@ import { CallGuardSphere } from './call-guard-sphere';
 import { CallGuardStrip, GUARD_STRIP_H } from './call-guard-strip';
 import { useAskedFor, useCallHold, useCovered } from './use-call-hold';
 import { VoiceConsentCard } from './voice-consent-card';
+
+// Fetched with the first call, not with every page (docs/BUNDLE-SIZE.md).
+const CallLayoutCards = dynamic(() => import('./call-layout-cards').then((m) => m.CallLayoutCards), { ssr: false });
 
 /** The pages change under the frame without an event for it. */
 const COVER_LOOK_MS = 500;
@@ -303,7 +307,10 @@ export function CallFrameHost(): ReactElement | null {
   return (
     <>
       {ask && <VoiceConsentCard ask={ask} />}
-      {frame && <Frame key={frame.id} frame={frame} />}
+      {/* Two siblings never share a key: React would lose track of the first, and leave
+          its sphere on the page, drawing, at every change of the call. */}
+      {frame && <Frame key={`frame:${frame.id}`} frame={frame} />}
+      {live && frame.missionId && <CallLayoutCards key={`cards:${frame.id}`} missionId={frame.missionId} draftKey={frame.draftKey} />}
     </>
   );
 }

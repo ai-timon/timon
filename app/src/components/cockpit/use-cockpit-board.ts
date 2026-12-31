@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
+import { columnOfZone } from '@/components/widget-host/column-widget';
 import { useWidgetCatalog } from '@/components/widget-host/use-widget-catalog';
 import { useWidgetHost } from '@/components/widget-host/widget-host';
 import { widgetStacks } from '@/components/widget-host/widget-layout';
@@ -28,8 +29,8 @@ export type IslandBoard = {
   read: (tree: IslandTree) => IslandTree;
   /** A gesture took these cards out of the grid; `undo` puts the grid back as it was. */
   removed: (widgets: readonly string[], undo: () => void) => void;
-  /** These cards are in the grid: the ones no zone of the view holds yet are placed. */
-  shown: (widgets: Iterable<string>) => void;
+  /** These cards are in the grid: the ones no zone of the view holds yet are placed. A `lent` one keeps the place it has in a "Column". */
+  shown: (widgets: Iterable<string>, lent?: readonly string[]) => void;
 };
 
 const COCKPIT_VIEW = '/';
@@ -57,7 +58,7 @@ export function useCockpitBoard(): { board: IslandBoard; value: CockpitBoardValu
   const current = here && workspace.view === COCKPIT_VIEW && !!workspace.key;
   const columns = useStoredLayout(current ? `${workspace.key}.${COCKPIT_COLUMNS_SUFFIX}` : null);
   const synced = useSyncExternalStore(subscribePluginSync, pluginsSynced, nothingSynced);
-  const { registerZone, widgetsOf, widget, named, onReplace } = host;
+  const { registerZone, widgetsOf, widget, named, placement, onReplace } = host;
   const { lookup } = useWidgetCatalog();
 
   // No `WidgetZone` paints these zones here, and an unknown zone takes no
@@ -85,22 +86,24 @@ export function useCockpitBoard(): { board: IslandBoard; value: CockpitBoardValu
     const stacks = new Map(BOARD_ZONES.map((zone) => [zone, widgetStacks(widgetsOf(zone))]));
     const placed = new Set([...stacks.values()].flat(2).map((card) => card.id));
     const shares = readCockpitColumns(columns.raw);
+    const inColumn = (id: string) => columnOfZone(placement(id)?.rail ?? '') !== null;
     return {
       settled,
       ready: settled && host.ready,
       read: (tree) => (settled ? boardTree(tree, {
-        stacks, shares, known: (id) => widget(id) !== undefined && named(id), current: (id) => lookup(id)?.id ?? id,
+        stacks, shares, known: (id) => widget(id) !== undefined && named(id), current: (id) => lookup(id)?.id ?? id, lent: inColumn,
       }) : tree),
       removed: (widgets, undo) => {
         for (const id of widgets) if (placed.has(id) && !swapped.current.delete(id)) latest.current.onRemove(id, undo);
       },
-      shown: (widgets) => {
+      shown: (widgets, lent = []) => {
         for (const id of widgets) {
+          if (lent.includes(id) && inColumn(id)) continue;
           if (!placed.has(id) && widget(id) && !swapped.current.delete(id)) latest.current.onRestore(id, COCKPIT_CENTER);
         }
       },
     };
-  }, [settled, host.ready, widgetsOf, widget, named, lookup, columns.raw]);
+  }, [settled, host.ready, widgetsOf, widget, named, placement, lookup, columns.raw]);
   const value = useMemo<CockpitBoardValue>(() => ({
     settled,
     replace: (from, to) => { swapped.current = new Set([from, to]); onReplace(from, to); },

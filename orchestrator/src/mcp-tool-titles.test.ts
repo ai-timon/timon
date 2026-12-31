@@ -47,6 +47,8 @@ const TITLED = [
   'health', 'backup_status', 'backup_enable',
   // mcp-tools-widgets.mjs
   'widgets_get', 'widgets_propose', 'widgets_preset_save',
+  // mcp-tools-blank-widgets.mjs
+  'widgets_blank_get', 'widgets_blank_write',
   // mcp-tools-computer-use.mjs
   'computer_use_propose',
   // mcp-tools-islands.mjs

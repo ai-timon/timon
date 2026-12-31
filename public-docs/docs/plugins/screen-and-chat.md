@@ -42,19 +42,33 @@ You only read what that user may see: a widget of a plugin they were not granted
 ## Ask them to change it
 
 ```js
-await ctx.layout.widgets.propose({
-  missionId,                                  // one of the caller's own missions
-  view: '/chat',                              // default: the cockpit
-  zones: { 'chat.right.widget': ['plugin:acme:Notes'] },
-  note: 'Notes next to the chat',             // up to 300 characters, shown on the card
+await ctx.layout.islands.propose({
+  missionId,
+  view: '/chat',
+  open: {
+    edge: 'right',
+    content: { type: '@timon/ui-layout:widget-card', params: { widget: 'plugin:@timon/ui-layout:column' } },
+  },
+  widgets: {
+    column_widgets: {
+      'plugin:@timon/ui-layout:column': { tabs: [{ id: '1', name: 'Notes' }], active: '1' },
+    },
+    zones: { 'columns.column.1': ['plugin:acme:Notes'] },
+  },
+  note: 'Notes next to the chat',
 });
 await ctx.layout.islands.propose({ missionId, open: { content: { type: 'acme:viewer' }, edge: 'right' } });
 await ctx.layout.nav.propose({ missionId, hidden: ['/kanban'] });   // the complete list of hidden pages
-await ctx.layout.nav.propose({ missionId, order: ['/', '/growth', '---', '/agents'], footer: ['/plugins'] }); // order, separators ('---'), bottom of the menu
+await ctx.layout.nav.propose({ missionId, order: ['/', '/growth', '---', '/agents'], footer: ['/marketplace'] }); // order, separators ('---'), bottom of the menu
 await ctx.ui.navigate({ missionId, path: '/settings', params: { tab: 'plugins' } });
 ```
 
 Each call returns `{ id, status: 'pending' }` and puts a card in that mission's conversation. The same checks as the agent tools apply: ids and zones from the matching `get`, a widget or content of a plugin the user cannot use is refused (`invalid_proposal`, with the problems in `error.details`), and the card is checked again at the click. `ctx.ui.navigate` always raises a card, even while the user runs a guided tour with an agent: that shortcut belongs to the agent's mission. Your browser half keeps its own direct `navigate`.
+
+The `widgets` field accepts the same placement fields as
+`ctx.layout.widgets.propose`. Use `stacks` for tabs within a widget zone and
+`column_widgets` for tabs of a Column tile. If your card opens a widget zone
+with `params.key`, you can fill `island.named-<key>` on that card.
 
 Read the answer back, for your own cards only:
 

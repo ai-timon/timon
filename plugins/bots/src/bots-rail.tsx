@@ -5,26 +5,35 @@
  * there (`bots.rail.action`, "Import").
  *
  * A click selects the bot whose chat is shown. The "…" of a row, or a right
- * click on it, opens the bot's menu: its team, then what plugins add
- * (`agent.menu.item`, "Export"). Teams are for project-less bots: a project
- * agent's menu holds only what plugins add.
+ * click on it, opens the bot's menu: its team, its place in the list, then
+ * what plugins add (`agent.menu.item`, "Export"). Teams are for project-less
+ * bots: a project agent is neither moved into one nor out.
+ *
+ * Bots are put in order inside their section, by dragging or from the menu,
+ * and can be taken off the list (`use-tims-list.ts`): a matter of display kept
+ * per account, which never touches the agent. The ones taken off wait at the
+ * end of the list, where one click puts them back.
  */
-import { createElement, Fragment, useEffect, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
+import { createElement, Fragment, useEffect, useRef, useState, type DragEvent, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Folder, MoreHorizontal, Pencil, Plus, Search, Trash2, UserMinus, UsersRound, X } from 'lucide-react';
+import {
+  ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Folder, MoreHorizontal, Pencil, Plus, Search, Trash2, UserMinus,
+  UsersRound, X,
+} from 'lucide-react';
 import {
   cn, compareText, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger,
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from '@timon/ui';
 import {
-  accentVars, ActiveAgentAvatar, AgentAvatar, agentIdentity, agentLabel, AgentMenuSlot, autoColor, isIconUrl, Link, machineLocalStorage,
-  MENU_DIMMED, openAgentEditor, SlotRegion, toast, useSlotEntries, type ActiveState,
+  accentVars, ActiveAgentAvatar, AgentAvatar, agentIdentity, agentLabel, AgentMenuSlot, autoColor, gapAt, isIconUrl, Link, machineLocalStorage,
+  MENU_DIMMED, openAgentEditor, placePinned, SlotRegion, toast, useSlotEntries, type ActiveState,
 } from '@timon/system';
 import { Scope } from './scope.js';
 import { t } from './strings.js';
 import { addMember, removeMember } from './teams-api.js';
 import { TeamDialog, removeTeam, type TeamEditing } from './teams-menu.js';
 import { NO_TEAM, mainBotOf, type Bot, type BotProject, type Team } from './types.js';
+import { hideTim, reorderTims, showTim, useTimsList } from './use-tims-list.js';
 
 /** Entries plugins add to the menu of an agent. */
 const AGENT_MENU_SLOT = 'agent.menu.item';
@@ -40,6 +49,9 @@ export function projectLabel(project: BotProject): string {
   return project.name?.trim() || project.slug;
 }
 
+/** Bots nobody put in order are listed by the names people read. */
+const byLabel = (a: Bot, b: Bot): number => compareText(agentLabel(a), agentLabel(b)) || compareText(a.name, b.name);
+
 /**
  * The project-less bots first — teams (alphabetical), then the team-less
  * ones — and the projects after them (alphabetical by name): this view is
@@ -47,11 +59,15 @@ export function projectLabel(project: BotProject): string {
  * not sink under the agents of projects. A project only shows when it has an
  * agent here: unlike a team, it is not a place to move bots into. The main
  * agent is pinned above every group by the rail itself, never inside one.
+ *
+ * `order` is the account's own (`use-tims-list.ts`): it sorts the bots inside
+ * each group, never the groups. A bot it does not name comes after those it
+ * does, by label, so a new one shows at the end of its section.
  */
-/** Bots are listed in the order of the names people read. */
-const byLabel = (a: Bot, b: Bot): number => compareText(agentLabel(a), agentLabel(b)) || compareText(a.name, b.name);
-
-export function groupBots(bots: Bot[], teams: Team[], projects: readonly BotProject[] = []): BotGroup[] {
+export function groupBots(bots: Bot[], teams: Team[], projects: readonly BotProject[] = [], order: readonly string[] = []): BotGroup[] {
+  const ranks = new Map(order.map((name, rank) => [name, rank]));
+  const rankOf = (bot: Bot): number => ranks.get(bot.name) ?? ranks.size;
+  const byOrder = (a: Bot, b: Bot): number => rankOf(a) - rankOf(b) || byLabel(a, b);
   const byTeam = new Map<string, Bot[]>();
   const byProject = new Map<string, Bot[]>();
   const main = mainBotOf(bots);
@@ -73,7 +89,7 @@ export function groupBots(bots: Bot[], teams: Team[], projects: readonly BotProj
     key: team.id,
     team,
     project: null,
-    bots: (byTeam.get(team.id) ?? []).sort(byLabel),
+    bots: (byTeam.get(team.id) ?? []).sort(byOrder),
   }));
   // A team a bot points to but the viewer cannot see (scoped list, or a team
   // deleted between two reads) must not swallow that bot: it falls back into
@@ -82,7 +98,7 @@ export function groupBots(bots: Bot[], teams: Team[], projects: readonly BotProj
   const loose = [...byTeam.entries()]
     .filter(([key]) => key === NO_TEAM || !known.has(key))
     .flatMap(([, list]) => list)
-    .sort(byLabel);
+    .sort(byOrder);
   if (loose.length > 0) groups.push({ key: NO_TEAM, team: null, project: null, bots: loose });
   // A project the list does not know (deleted, or not readable) still groups
   // its agents, under its slug.
@@ -94,7 +110,7 @@ export function groupBots(bots: Bot[], teams: Team[], projects: readonly BotProj
       key: `${PROJECT_GROUP}${slug}`,
       team: null,
       project,
-      bots: list.sort(byLabel),
+      bots: list.sort(byOrder),
     }));
   return [...groups, ...projectGroups];
 }
@@ -144,6 +160,23 @@ const ICON_BUTTON = 'grid size-8 shrink-0 place-items-center rounded-lg text-mut
 /** Drag type of a bot row: only the rail's own sections accept it. */
 export const BOT_DRAG_TYPE = 'application/x-timon-bot';
 
+/** Where a dragged row would land in a section, and where its line is drawn (null: no other row to draw it against). */
+type Gap = { index: number; at: number | null };
+
+/** The gap of a section the pointer means, among the rows other than the dragged one. */
+function gapIn(section: HTMLElement, dragged: string, pointer: number): Gap | null {
+  const list = section.querySelector<HTMLElement>('[data-bot-list]');
+  if (!list) return null;
+  const rows = Array.from(list.querySelectorAll<HTMLElement>('[data-bot-row]'))
+    .filter((row) => row.dataset.botRow !== dragged)
+    .map((row) => row.getBoundingClientRect());
+  const index = gapAt(rows.map((row) => row.top + row.height / 2), pointer);
+  const before = rows[index - 1];
+  const after = rows[index];
+  const at = before && after ? (before.bottom + after.top) / 2 : before ? before.bottom + 1 : after ? after.top - 1 : null;
+  return { index, at: at === null ? null : at - list.getBoundingClientRect().top };
+}
+
 type MenuPlace = { x: number; y: number; align: 'start' | 'end' };
 
 /** What a menu of the rail was opened on, and where. */
@@ -192,7 +225,7 @@ function MoreButton({ label, open, onOpen, className }: {
         onOpen(atButton(e.currentTarget));
       }}
       className={cn(
-        'grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-[open=true]:opacity-100',
+        'grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-[open=true]:opacity-100 [@media_(pointer:coarse)]:opacity-100',
         className,
       )}
     >
@@ -203,6 +236,15 @@ function MoreButton({ label, open, onOpen, className }: {
 
 const ITEM_ICON = `mr-2 size-3.5 ${MENU_DIMMED}`;
 
+/** What the menu of a bot does to its place in the list: the keyboard and touch form of the drag, and taking it off. */
+type ListActions = {
+  /** One place up or down in its section; null at that end, or where the order cannot be read (a search, a list not loaded). */
+  up: (() => void) | null;
+  down: (() => void) | null;
+  /** Null until the stored list has been read. */
+  remove: (() => void) | null;
+};
+
 /**
  * The one menu of the rail, wherever it was opened: a bot, a team heading, or
  * the empty space. Anchored on an invisible point carried to <body>, so a
@@ -211,9 +253,11 @@ const ITEM_ICON = `mr-2 size-3.5 ${MENU_DIMMED}`;
  * `modal={false}`: a plugin entry may open a dialog, and a modal menu handing
  * the pointer lock over to it left the page unclickable (TIM-0010).
  */
-function RailMenuView({ menu, teams, onClose, onMove, onEditTeam, onNewBot, onNewTeam, onChanged }: {
+function RailMenuView({ menu, teams, list, onClose, onMove, onEditTeam, onNewBot, onNewTeam, onChanged }: {
   menu: RailMenu;
   teams: Team[];
+  /** Null for the main agent, pinned above the list, and for what is not a bot. */
+  list: ListActions | null;
   onClose: () => void;
   onMove: (bot: Bot, teamId: string | null) => void;
   onEditTeam: (team: Team | null) => void;
@@ -268,11 +312,26 @@ function RailMenuView({ menu, teams, onClose, onMove, onEditTeam, onNewBot, onNe
             {t('bots.leaveTeam')}
           </DropdownMenuItem>
         )}
-        {(canMove || canLeave) && pluginEntries && <div aria-hidden className="h-1.5" />}
-        <AgentMenuSlot agent={{ name: bot.name, role: bot.role ?? null }} />
-        {teamable && !canMove && !canLeave && !pluginEntries && (
-          <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">{t('bots.noTeamYet')}</DropdownMenuLabel>
+        {list && (
+          <>
+            {(canMove || canLeave) && <div aria-hidden className="h-1.5" />}
+            {/* The menu stays open: a bot often moves by more than one place. */}
+            <DropdownMenuItem disabled={!list.up} onSelect={(e) => { e.preventDefault(); list.up?.(); }}>
+              <ArrowUp className={ITEM_ICON} />
+              {t('bots.moveUp')}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!list.down} onSelect={(e) => { e.preventDefault(); list.down?.(); }}>
+              <ArrowDown className={ITEM_ICON} />
+              {t('bots.moveDown')}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!list.remove} onSelect={() => list.remove?.()}>
+              <EyeOff className={ITEM_ICON} />
+              {t('bots.removeFromList')}
+            </DropdownMenuItem>
+          </>
         )}
+        {list && pluginEntries && <div aria-hidden className="h-1.5" />}
+        <AgentMenuSlot agent={{ name: bot.name, role: bot.role ?? null }} />
       </>
     );
   } else {
@@ -387,9 +446,8 @@ function BotRow({ bot, project, selected, state, menuOpen, draggable, onSelect, 
   project: BotProject | null;
   selected: boolean;
   state: ActiveState | undefined;
-  /** Null when its menu would be empty: no "…", and a right click opens the rail's own. */
-  menuOpen: boolean | null;
-  /** Teams exist: the row can be dropped on one. */
+  menuOpen: boolean;
+  /** The row has somewhere to go: another place in its section, or a team. */
   draggable: boolean;
   onSelect: (name: string) => void;
   onMenu: (place: MenuPlace) => void;
@@ -397,6 +455,7 @@ function BotRow({ bot, project, selected, state, menuOpen, draggable, onSelect, 
 }) {
   return (
     <div
+      data-bot-row={bot.name}
       draggable={draggable}
       onDragStart={draggable ? (e) => {
         e.dataTransfer.setData(BOT_DRAG_TYPE, bot.name);
@@ -408,21 +467,78 @@ function BotRow({ bot, project, selected, state, menuOpen, draggable, onSelect, 
         'group mx-2 flex items-center gap-1 rounded-xl pr-1.5 transition-colors hover:bg-muted/40',
         selected && 'bg-muted/70 hover:bg-muted/70',
       )}
-      onContextMenu={menuOpen === null ? undefined : (e) => { claim(e); onMenu(atPointer(e)); }}
+      onContextMenu={(e) => { claim(e); onMenu(atPointer(e)); }}
     >
-      <button
-        type="button"
+      {/* Not a <button>: Firefox starts no drag from one, and it covers the row. */}
+      <span
+        role="button"
+        tabIndex={0}
         onClick={() => onSelect(bot.name)}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-1.5 pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          onSelect(bot.name);
+        }}
+        className="flex min-w-0 flex-1 cursor-pointer select-none items-center gap-3 rounded-xl py-1.5 pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <BotFace bot={bot} state={state} size="lg" project={project} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium text-foreground">{agentLabel(bot)}</span>
           {bot.role && <span className="block truncate text-[11px] text-muted-foreground">{bot.role}</span>}
         </span>
-      </button>
-      {menuOpen !== null && <MoreButton label={t('bots.botMenu', { name: agentLabel(bot) })} open={menuOpen} onOpen={onMenu} />}
+      </span>
+      <MoreButton label={t('bots.botMenu', { name: agentLabel(bot) })} open={menuOpen} onOpen={onMenu} />
     </div>
+  );
+}
+
+/**
+ * The bots taken off the list, folded at its end: the way back, in sight as
+ * long as there is one. A search unfolds it on the ones that answer, or a
+ * removed bot could not be found any more.
+ */
+function RemovedBots({ bots, projects, open, onToggle }: {
+  bots: readonly Bot[];
+  projects: readonly BotProject[];
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <section aria-label={t('bots.removedTims')} className="pb-1">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-center gap-1.5 rounded-md pb-1 pl-4 pr-4 pt-4 text-left text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <EyeOff aria-hidden className="size-3.5 shrink-0" />
+        <span className="min-w-0 flex-1 truncate text-[11px] font-medium">{t('bots.removedTims')}</span>
+        <span className="shrink-0 text-[10.5px] tabular-nums">{bots.length}</span>
+        <ChevronDown aria-hidden className={cn('size-3.5 shrink-0 transition-transform', !open && '-rotate-90')} />
+      </button>
+      {open && (
+        <div className="flex flex-col gap-0.5">
+          {bots.map((bot) => {
+            const slug = bot.project?.toLowerCase();
+            const project = slug ? projects.find((p) => p.slug.toLowerCase() === slug) ?? null : null;
+            return (
+              <div key={bot.name} data-removed-bot={bot.name} className="mx-2 flex items-center gap-3 rounded-xl py-1.5 pl-2 pr-1.5">
+                <span className="opacity-60"><BotFace bot={bot} state={undefined} size="lg" project={project} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-medium text-muted-foreground">{agentLabel(bot)}</span>
+                  {bot.role && <span className="block truncate text-[11px] text-muted-foreground">{bot.role}</span>}
+                </span>
+                <RailTip label={t('bots.addBack')}>
+                  <button type="button" aria-label={t('bots.addBackNamed', { name: agentLabel(bot) })} onClick={() => showTim(bot.name)} className={ICON_BUTTON}>
+                    <Eye className="size-4" />
+                  </button>
+                </RailTip>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -537,28 +653,97 @@ export function BotsRail({
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<TeamEditing | null>(null);
   const [menu, setMenu] = useState<RailMenu | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const [dropOn, setDropOn] = useState<string | null>(null);
+  // The dragged bot: during `dragover` the browser only shows a drag's types, never its data.
+  const [held, setHeld] = useState<string | null>(null);
+  const [dropOn, setDropOn] = useState<{ key: string; gap: Gap | null } | null>(null);
   const [collapsed, toggleCollapsed] = useCollapsedProjects();
+  const [removedOpen, setRemovedOpen] = useState(false);
+  const { order, hidden, ready, settled } = useTimsList();
   const pluginEntries = useSlotEntries(AGENT_MENU_SLOT).length > 0;
   const searching = query.trim().length > 0;
-  const groups = visibleGroups(groupBots(bots, teams, projects), query);
   const mainName = mainBotOf(bots);
+  // The main agent stays pinned on top, even one taken off the list before it became it.
+  const off = new Set(hidden.filter((name) => name !== mainName));
+  const listed = bots.filter((bot) => !off.has(bot.name));
+  const removed = bots.filter((bot) => off.has(bot.name) && botMatches(bot, query)).sort(byLabel);
+  const groups = settled ? visibleGroups(groupBots(listed, teams, projects, order), query) : [];
   const main = bots.find((bot) => bot.name === mainName && botMatches(bot, query)) ?? null;
   // The team-less heading only means something next to teams.
   const namedTeams = teams.length > 0;
-  const nothing = !main && groups.length === 0;
+  const nothing = settled && !main && groups.length === 0 && removed.length === 0;
+  const homeOfHeld = held === null ? null : groups.find((group) => group.bots.some((bot) => bot.name === held)) ?? null;
+
+  /** Whether the rows on screen are the whole section: a search or a fold hides some, and a place among the rest means nothing. */
+  const orderable = (group: BotGroup): boolean =>
+    ready && !searching && !(group.project && collapsed.has(group.key));
+
+  /** Puts a bot at `index` among the others of `group`, whose order on screen becomes the stored one. */
+  function place(group: BotGroup, name: string, index: number): void {
+    const shown = group.bots.map((bot) => bot.name);
+    if (shown.indexOf(name) === index) return;
+    reorderTims((stored) => placePinned(stored, shown, name, index));
+  }
+
+  /** What the menu of a bot can do to its place now: read at each render, the menu stays open while the bot moves. */
+  function listActions(bot: Bot): ListActions {
+    const group = groups.find((g) => g.bots.some((other) => other.name === bot.name));
+    const at = group && orderable(group) ? group.bots.findIndex((other) => other.name === bot.name) : -1;
+    return {
+      up: group && at > 0 ? () => place(group, bot.name, at - 1) : null,
+      down: group && at >= 0 && at < group.bots.length - 1 ? () => place(group, bot.name, at + 1) : null,
+      remove: ready ? () => {
+        hideTim(bot.name);
+        // Same id as a refused save, which takes its place.
+        toast(t('bots.removedFromList', { name: agentLabel(bot) }), {
+          id: 'tims-list-save',
+          action: { label: t('bots.addBack'), onClick: () => showTim(bot.name) },
+        });
+      } : null,
+    };
+  }
 
   const isOpen = (kind: RailMenu['kind'], id: string): boolean =>
     menu !== null && menu.kind === kind && (menu.kind === 'bot' ? menu.bot.name : menu.kind === 'team' ? menu.team.id : '') === id;
 
-  async function move(bot: Bot, teamId: string | null): Promise<void> {
+  /** Moves a bot to a team, or out of one; `settle` gives it its place there once the move is accepted. */
+  async function move(bot: Bot, teamId: string | null, settle: () => void): Promise<void> {
     if ((bot.team ?? null) === teamId) return;
     const error = teamId === null
       ? (bot.team ? await removeMember(bot.team, bot.name) : null)
       : await addMember(teamId, bot.name);
     if (error) { toast.error(error); return; }
+    settle();
     await onChanged();
+  }
+
+  /** What a section does with the dragged bot: its own puts it elsewhere in the list, a team (or none) takes a project-less one. */
+  function accepts(group: BotGroup): boolean {
+    if (!homeOfHeld) return false;
+    if (homeOfHeld.key === group.key) return orderable(group);
+    return namedTeams && !group.project && !homeOfHeld.project;
+  }
+
+  function onSectionDragOver(e: DragEvent<HTMLElement>, group: BotGroup): void {
+    if (held === null || !e.dataTransfer.types.includes(BOT_DRAG_TYPE) || !accepts(group)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const gap = orderable(group) ? gapIn(e.currentTarget, held, e.clientY) : null;
+    if (dropOn?.key === group.key && dropOn.gap?.index === gap?.index && dropOn.gap?.at === gap?.at) return;
+    setDropOn({ key: group.key, gap });
+  }
+
+  function onSectionDrop(e: DragEvent<HTMLElement>, group: BotGroup): void {
+    const bot = bots.find((b) => b.name === held);
+    if (!bot || !e.dataTransfer.types.includes(BOT_DRAG_TYPE) || !accepts(group)) return;
+    e.preventDefault();
+    const gap = orderable(group) ? gapIn(e.currentTarget, bot.name, e.clientY) : null;
+    const settle = () => { if (gap) place(group, bot.name, gap.index); };
+    // Its own section never writes the team: a bot of a team this account
+    // cannot see is listed under "No team", and must not leave that team.
+    if (homeOfHeld?.key === group.key) settle();
+    else void move(bot, group.team?.id ?? null, settle);
+    setDropOn(null);
+    setHeld(null);
   }
 
   function newBot(): void {
@@ -588,36 +773,23 @@ export function BotsRail({
           />
         )}
         {groups.map((group) => {
-          const target = group.team?.id ?? null;
-          // Only the project-less sections take a dropped bot: a team, or none.
-          const droppable = namedTeams && !group.project;
           // Folded, a project still shows the selected agent; a search unfolds it.
           const folded = !!group.project && !searching && collapsed.has(group.key);
           const rows = folded ? group.bots.filter((bot) => bot.name === selected) : group.bots;
+          const drop = held !== null && dropOn?.key === group.key ? dropOn : null;
+          const draggable = (orderable(group) && group.bots.length > 1) || (namedTeams && !group.project);
           return (
             <section
               key={group.key}
               aria-label={group.project ? projectLabel(group.project) : group.team ? group.team.name : t('bots.noTeam')}
-              data-drop-target={dropOn === group.key || undefined}
-              className={cn('rounded-xl pb-1 transition-colors', dragging && dropOn === group.key && 'bg-muted/60')}
-              onDragOver={droppable ? (e) => {
-                if (!e.dataTransfer.types.includes(BOT_DRAG_TYPE)) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                if (dropOn !== group.key) setDropOn(group.key);
-              } : undefined}
-              onDragLeave={droppable ? (e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropOn((key) => (key === group.key ? null : key));
-              } : undefined}
-              onDrop={droppable ? (e) => {
-                const name = e.dataTransfer.getData(BOT_DRAG_TYPE);
-                if (!name) return;
-                e.preventDefault();
-                setDropOn(null);
-                setDragging(false);
-                const bot = bots.find((b) => b.name === name);
-                if (bot) void move(bot, target);
-              } : undefined}
+              data-drop-target={drop !== null || undefined}
+              // The section lights up when it would take the bot from another one; in its own, the line says enough.
+              className={cn('rounded-xl pb-1 transition-colors', drop && homeOfHeld?.key !== group.key && 'bg-muted/60')}
+              onDragOver={(e) => onSectionDragOver(e, group)}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropOn((on) => (on?.key === group.key ? null : on));
+              }}
+              onDrop={(e) => onSectionDrop(e, group)}
             >
               {group.project ? (
                 <ProjectHeading
@@ -640,7 +812,7 @@ export function BotsRail({
               {group.team && group.bots.length === 0 && (
                 <p className="px-4 pb-1 text-[11px] text-muted-foreground/70">{t('bots.teamEmpty')}</p>
               )}
-              <div className="flex flex-col gap-0.5">
+              <div data-bot-list="" className="relative flex flex-col gap-0.5">
                 {rows.map((bot) => (
                   <BotRow
                     key={bot.name}
@@ -648,17 +820,30 @@ export function BotsRail({
                     project={group.project}
                     selected={selected === bot.name}
                     state={states.get(bot.name)}
-                    menuOpen={group.project && !pluginEntries ? null : isOpen('bot', bot.name)}
-                    draggable={droppable}
+                    menuOpen={isOpen('bot', bot.name)}
+                    draggable={draggable}
                     onSelect={onSelect}
-                    onMenu={(place) => setMenu({ kind: 'bot', bot, pinned: false, ...place })}
-                    onDragState={(on) => { setDragging(on); if (!on) setDropOn(null); }}
+                    onMenu={(at) => setMenu({ kind: 'bot', bot, pinned: false, ...at })}
+                    onDragState={(on) => { setHeld(on ? bot.name : null); if (!on) setDropOn(null); }}
                   />
                 ))}
+                {/* Where the dragged bot will land, as in the strip of working agents. */}
+                {drop?.gap && drop.gap.at !== null && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-2 z-10 h-0.5 rounded-full bg-primary"
+                    style={{ top: drop.gap.at - 1 }}
+                  />
+                )}
               </div>
             </section>
           );
         })}
+        {settled && removed.length > 0 && (
+          <TooltipProvider delayDuration={300}>
+            <RemovedBots bots={removed} projects={projects} open={removedOpen || searching} onToggle={() => setRemovedOpen((open) => !open)} />
+          </TooltipProvider>
+        )}
         {nothing && searching && (
           <p className="px-4 pt-6 text-center text-[12px] text-muted-foreground">{t('bots.noMatch')}</p>
         )}
@@ -668,8 +853,10 @@ export function BotsRail({
           key={`${menu.kind}:${menu.x}:${menu.y}`}
           menu={menu}
           teams={[...teams].sort((a, b) => compareText(a.name, b.name))}
+          list={menu.kind === 'bot' && !menu.pinned ? listActions(menu.bot) : null}
           onClose={() => setMenu(null)}
-          onMove={(bot, teamId) => { void move(bot, teamId); }}
+          // Its old rank says nothing about its new section: it goes to the end of it.
+          onMove={(bot, teamId) => { void move(bot, teamId, () => reorderTims((stored) => stored.filter((name) => name !== bot.name))); }}
           onEditTeam={(team) => setEditing({ team })}
           onNewBot={newBot}
           onNewTeam={() => setEditing({ team: null })}

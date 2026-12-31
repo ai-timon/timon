@@ -7,11 +7,12 @@
     "turn": "내 차례",
     "active": "진행 중",
     "queued": "다음",
-    "unlinked": "워크스트림 밖",
+    "blocked": "워크스트림 밖에서 차단됨",
+    "working": "워크스트림 밖에서 진행 중",
     "finished": "이번 주 완료"
   },
   "empty": {
-    "turn": "내릴 결정이 없습니다.",
+    "turn": "내릴 결정이 없습니다",
     "active": "진행 중인 워크스트림이 없습니다. 요청하면 에이전트가 하나를 엽니다."
   },
   "filter": {
@@ -35,6 +36,9 @@
     "milestones": "{validated}/{total, plural, other {마일스톤 #개}}",
     "none": "마일스톤 없음"
   },
+  "missions": {
+    "waiting": "대기 중"
+  },
   "milestone": {
     "validated": "승인됨",
     "ready": "작업 완료, 승인 필요"
@@ -47,7 +51,7 @@
   },
   "link": {
     "task": "작업",
-    "mission": "대화",
+    "mission": "미션",
     "series": "시리즈",
     "todo": "TO DO",
     "pull_request": "풀 리퀘스트"
@@ -62,6 +66,10 @@
     "milestones": "마일스톤",
     "work": "연결된 작업",
     "conversation": "대화 열기"
+  },
+  "finished": {
+    "more": "{count}개 더 보기",
+    "less": "접기"
   },
   "loading": "불러오는 중…",
   "retry": "다시 시도",

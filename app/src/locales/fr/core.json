@@ -756,6 +756,10 @@
     "menu": {
       "title": "Personnaliser l’interface",
       "addWidget": "Ajouter un widget",
+      "addColumn": {
+        "left": "Ajouter la colonne de gauche",
+        "right": "Ajouter la colonne de droite"
+      },
       "focusMode": "Mode focus",
       "done": "Terminer",
       "presets": {
@@ -1833,8 +1837,8 @@
     "contextWindowUsedUnknown": "fenêtre de contexte utilisée par le dernier tour ({used} tokens — fenêtre du modèle inconnue)",
     "leftRail": "Colonne gauche du chat",
     "rightRail": "Colonne droite du chat",
-    "collapseRail": "Replier le rail",
-    "collapseRailHint": "Replier le rail — le chat récupère la largeur",
+    "collapseRail": "Replier sur le bord",
+    "collapseRailHint": "Replier sur le bord de l'écran — le chat récupère la largeur",
     "showRail": "Afficher la colonne repliée",
     "openLeftColumn": "Ouvrir la colonne de gauche",
     "openRightColumn": "Ouvrir la colonne de droite",
@@ -1848,19 +1852,12 @@
     "moveColumnHint": "La déplacer avec les flèches du clavier ; à la souris, glisser le trait en haut de la colonne",
     "columnMenuHint": "Clic droit : options de la colonne",
     "columnDragHint": "Glisser : déplacer la colonne",
-    "columnTabs": "Onglets de la colonne",
-    "columnTab": "Onglet {n}",
-    "columnTabEmpty": "Onglet {n} — vide",
-    "columnTabCards": "Onglet {n} — {titles}",
-    "addColumnTab": "Ajouter un onglet à cette colonne",
-    "closeColumnTab": "Fermer cet onglet",
-    "closeColumnTabHint": "Fermer cet onglet — ses cartes passent dans le premier onglet",
     "resizeColumn": "{column} : redimensionner — glisser, ou flèches du clavier ; maintenir Ctrl (⌘ sur Mac) pour que l'autre colonne bouge en miroir ; double-clic pour la largeur par défaut",
     "resizeThread": "Conversation : redimensionner — glisser, ou flèches du clavier ; double-clic pour la largeur automatique",
-    "addColumn": "Ajouter une colonne",
-    "addColumnHint": "Ajouter une deuxième colonne à côté de celle-ci — elle se replie en onglet si l'écran est trop étroit",
+    "addColumn": "Ajouter une colonne à côté",
+    "addColumnHint": "Afficher une deuxième colonne à côté de celle-ci — si l'écran est trop étroit, elle se replie dans les traits du haut",
     "removeColumn": "Retirer cette colonne",
-    "removeColumnHint": "Retirer cette colonne — ses cartes restent dans un onglet de la première colonne",
+    "removeColumnHint": "Retirer cette colonne — ses widgets restent, derrière un trait de la première colonne",
     "secondColumn": "{column} — deuxième colonne",
     "noMissionForRole": "Aucune mission pour le métier « {role} ».",
     "agentAwaitingAuth": "L'agent attend une autorisation — clique pour y aller",
@@ -2266,8 +2263,12 @@
     "close": "Fermer"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Colonne",
+      "description": "Plusieurs colonnes de widgets au même endroit : empilez ce que vous voulez dans chacune, et passez de l’une à l’autre avec les tirets du haut."
+    },
     "jobs": {
-      "title": "Chantiers",
+      "title": "Mes PR",
       "description": "Les chantiers Kanban qui atterrissent par une pull request, rangés par ce qu'ils attendent : état, contrôles, et aperçu du diff avant le push."
     },
     "clock": {
@@ -2333,6 +2334,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Colonnes",
+      "numbered": "Colonne {n}",
+      "add": "Ajouter une colonne",
+      "rename": "Renommer cette colonne",
+      "remove": "Retirer cette colonne",
+      "name": "Nom de la colonne",
+      "placed": "{title} placé dans la colonne."
+    },
     "placeholder": {
       "title": "Votre widget ici",
       "add": "Ajouter un widget",
@@ -2376,9 +2386,8 @@
       "dropped": "{title} posé.",
       "cancelled": "Déplacement de {title} annulé."
     },
-    "style": "Apparence du widget",
+    "style": "Apparence",
     "followSiteStyle": "Suivre le style du site",
-    "settings": "Réglages du widget",
     "settingsFor": "Réglages de {title}",
     "delete": "Supprimer",
     "removed": "{title} retiré",
@@ -4051,7 +4060,11 @@
       "agentsLeft": "Agents, rail gauche",
       "agentsRight": "Agents, rail droit",
       "chatLeft": "colonne gauche",
-      "chatRight": "colonne droite"
+      "chatRight": "colonne droite",
+      "column": "Colonne · {tab}",
+      "columnLeft": "Colonne de gauche · {tab}",
+      "columnRight": "Colonne de droite · {tab}",
+      "widgetZone": "Zone de widgets · {name}"
     },
     "applied": "Agencement appliqué",
     "missing": "Non chargés dans ce navigateur, laissés en l'état : {titles}",
@@ -4518,7 +4531,7 @@
     "tokenOnlyHint": "Timon tourne en service hors de votre session, où cette connexion est illisible : les missions tournent sur un jeton longue durée."
   },
   "landings": {
-    "title": "Chantiers",
+    "title": "Mes PR",
     "groups": {
       "attention": "À traiter",
       "review": "En revue",

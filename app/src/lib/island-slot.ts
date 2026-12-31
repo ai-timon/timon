@@ -339,7 +339,7 @@ function tileRegionAt(rect: Rect, x: number, y: number): DropRegion {
 /**
  * Where a drag lands on a page, the same for a tile moved by its title, a tab
  * and a widget from outside:
- *  1. the middle of a tile: the tile itself (`tileDropOf` says what happens);
+ *  1. the middle of a tile: the tile itself (`tileMiddleAt` and `tileDropOf` say what happens);
  *  2. near an edge of a tile: that tile alone is split, on that side;
  *  3. against a border of the page, around its middle: the whole width or height.
  * The gap between two tiles goes in between, and an empty place is taken whole.
@@ -401,9 +401,35 @@ export function tileBarTargetAt(
 }
 
 /**
- * Where a tile moved by its title lands. A popup moves too, but stays one in
- * the middle of a tile, where its owner may well want it.
+ * What the middle of a tile does for a tile in the hand. Its upper half stacks
+ * the two, like the title bar right above, which alone is too thin to be found;
+ * its lower half trades their places. A popup has no place to trade: the whole
+ * middle stacks it.
+ *
+ * The page and its columns keep their middle for the trade (a popup stays the
+ * popup it is there): they are what the others stand around, and only their
+ * title bar, aimed at on purpose, puts something in front of them. A tile that
+ * paints no title bar takes no tab either.
  */
+export function tileMiddleAt(
+  layout: IslandLayout,
+  y: number,
+  tree: IslandTree,
+  target: IslandDropTarget | null,
+  popup: boolean,
+  headerOf: (islandId: IslandId) => number,
+): IslandDropTarget | null {
+  if (target?.kind !== 'island' || target.region !== 'center' || target.index !== undefined) return target;
+  const leaf = findLeaf(tree, target.islandId);
+  const rect = layout.islands[target.islandId];
+  if (!leaf || !rect || isSlotLeaf(leaf)) return target;
+  const bar = headerOf(leaf.id);
+  const stacks = bar > 0 && !holdsPage(leaf) && !leaf.tabs.some((tab) => columnOf(tab) !== null);
+  if (stacks && (popup || y < rect.y + bar + (rect.height - bar) / 2)) return { ...target, index: leaf.tabs.length };
+  return popup ? null : target;
+}
+
+/** Where a tile moved by its title lands, a popup included (`tileMiddleAt`). */
 export function tileMoveTargetAt(
   layout: IslandLayout,
   box: Rect,
@@ -416,8 +442,5 @@ export function tileMoveTargetAt(
 ): IslandDropTarget | null {
   const bar = tileBarTargetAt(layout, box, x, y, tree, bars);
   if (bar) return bar;
-  const target = tileTargetAt(layout, box, x, y, tree, popups, bars.headerOf);
-  if (!popup || target?.kind !== 'island' || target.region !== 'center') return target;
-  const leaf = findLeaf(tree, target.islandId);
-  return leaf && isSlotLeaf(leaf) ? target : null;
+  return tileMiddleAt(layout, y, tree, tileTargetAt(layout, box, x, y, tree, popups, bars.headerOf), popup, bars.headerOf);
 }

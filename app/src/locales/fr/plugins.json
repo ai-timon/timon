@@ -345,6 +345,10 @@
         "label": "Chat d'agent",
         "description": "Une carte avec la conversation d'un agent."
       },
+      "blank-widget": {
+        "label": "Widget libre",
+        "description": "Une carte vide pour votre cockpit, qu'un agent remplit et met à jour à votre demande."
+      },
       "company": {
         "label": "Company",
         "description": "Organisez vos agents dans un organigramme modifiable."
@@ -458,6 +462,9 @@
       "local-dictation": {
         "label": "Dictée locale",
         "description": "La voix transcrite sur cet ordinateur : ce que vous dites n'est envoyé nulle part."
+      },
+      "tinyasr": {
+        "description": "Dictée expérimentale en anglais et en français, avec un petit modèle à télécharger. Votre voix reste dans la fenêtre de Timon."
       },
       "theme-timon": {
         "description": "Les couleurs de Timon, en sombre et en clair."
@@ -830,6 +837,7 @@
         "speechEngine": "Lire les réponses à voix haute",
         "callBubble": "Afficher la bulle d’appel et lire les échanges récents",
         "callSphere": "Dessiner la sphère des appels vocaux",
+        "dataSources": "Fournir des données en direct à vos widgets libres",
         "forge": "Lire ou proposer des changements sur des forges de code",
         "google": "Utiliser votre connexion Google"
       },

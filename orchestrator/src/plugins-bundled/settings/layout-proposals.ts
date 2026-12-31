@@ -36,6 +36,7 @@ import { proposalOrigin } from '../../command-requests/requests.js';
 import type { ProposalProblem } from './widget-model.js';
 import { isPersonAuth } from '../../users/identity.js';
 import { apiError } from '../../api-error.js';
+import { missionInCall } from '../../plugins/voice-facade.js';
 
 export const LAYOUT_PROPOSAL_EVENT = 'layout_proposal';
 export const LAYOUT_PROPOSAL_RESOLVED_EVENT = 'layout_proposal_resolved';
@@ -140,6 +141,32 @@ export type AuditFn = (action: string, target: string | null) => void;
 export const PROPOSAL_PENDING_REPLY =
   'The arrangement is shown as a card in this conversation; the user applies or ignores it. '
   + 'Do not propose it again: their decision comes back to you as a message. Carry on, or end your turn.';
+
+/** The same, read by an agent the person is talking to: the card follows them, and a spoken yes is not the tap. */
+export const PROPOSAL_IN_CALL_REPLY =
+  'The arrangement is shown as a card on the user\'s screen, whatever page they are on; they apply it with a tap, a spoken '
+  + 'yes does not. Say so in one short sentence. Do not propose it again: their decision comes back to you as a message.';
+
+export function pendingReply(missionId: string): string {
+  return missionInCall(missionId) ? PROPOSAL_IN_CALL_REPLY : PROPOSAL_PENDING_REPLY;
+}
+
+/** How many refused items a message spells out; the `problems` list holds them all. */
+const SPELLED_PROBLEMS = 8;
+
+/**
+ * The refusal in one line, rule by rule. MCP and CLI callers read `message`,
+ * not `problems`: without it a refusal reads as a bare `invalid_proposal`.
+ */
+export function refusalMessage(problems: readonly ProposalProblem[]): string {
+  const spelled = problems.slice(0, SPELLED_PROBLEMS).map((p) => `${p.message} [${p.code}]`).join('; ');
+  return problems.length > SPELLED_PROBLEMS ? `${spelled}; and ${problems.length - SPELLED_PROBLEMS} more` : spelled;
+}
+
+/** The same for a body that does not parse: what was expected, then where it differs. */
+export function shapeMessage(expected: string, issues: readonly string[]): string {
+  return issues.length ? `${expected} — ${issues.join('; ')}` : expected;
+}
 
 /** What the agent reads once the owner decided. */
 export function proposalReply(status: LayoutProposalStatus, label: string): string {

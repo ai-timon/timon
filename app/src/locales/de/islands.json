@@ -26,10 +26,11 @@
     },
     "tabs": "Insel-Tabs",
     "close": "Schließen",
+    "closeIsland": "Diese Insel schließen",
     "closeTab": "{title} schließen",
     "detach": "In einem Fenster öffnen",
     "resize": "Größe ändern",
-    "resizeLine": "Ziehen, um die ganze Linie zu verschieben",
+    "resizeLine": "In eine beliebige Richtung ziehen, um beide Linien zu verschieben",
     "unavailable": "Inhalt nicht verfügbar — {plugin}",
     "refused": {
       "maxIslands": "Höchstens 8 Inseln",
@@ -55,6 +56,7 @@
       "between": "{title} zwischen zwei Inseln eingefügt",
       "shown": "{title}, {position} von {count}",
       "swap": "{title} mit {target} getauscht",
+      "column": "{title} in der Seitenspalte abgelegt",
       "slot": "{title} auf dem freien Platz abgelegt"
     },
     "openIn": {
@@ -81,7 +83,11 @@
       "top": "Über {target} stapeln",
       "bottom": "Unter {target} stapeln",
       "center": "Tab zu {target} hinzufügen",
-      "stack": "Mit {target} stapeln",
+      "stack": "Als Tabs mit {target} stapeln",
+      "column": {
+        "left": "Seitenspalte links",
+        "right": "Seitenspalte rechts"
+      },
       "swap": "Mit {target} tauschen",
       "slot": "Hier ablegen",
       "root": {
@@ -97,7 +103,10 @@
       }
     },
     "drag": {
-      "island": "Ziehen, um diese Insel zu verschieben"
+      "island": "Ziehen, um diese Insel zu verschieben",
+      "popup": "Ziehen, um dieses Pop-up zu verschieben. Beim Ziehen die Umschalttaste halten, um es anzudocken.",
+      "dockKey": "Umschalttaste zum Andocken",
+      "dockEdge": "Zum Andocken auf eine Insel oder an einen Rand ziehen"
     },
     "chat": {
       "title": "Chat",
@@ -128,8 +137,8 @@
       "gone": "die Anordnung „{name}“ wurde gelöscht, nichts wurde geändert",
       "stale": "Diese Anordnung wurde seit dem Vorschlag gelöscht: Nichts wurde geändert."
     },
-    "menu": "Insel-Aktionen",
     "move": {
+      "island": "Diese Insel verschieben",
       "keys": "M: diesen Tab verschieben · Umschalt+M: die Insel verschieben",
       "start": "{title} wird verschoben. Pfeiltasten wählen die Insel, Tab den Platz, Enter legt ab, Escape bricht ab.",
       "hint": "Pfeile: Insel · Tab: Platz · Enter: ablegen · Esc: abbrechen",
@@ -152,6 +161,10 @@
       "minimize": "Minimieren",
       "restore": "{title} wieder anzeigen",
       "minimized": "Minimierte Pop-ups"
+    },
+    "header": {
+      "hide": "Kopfzeile ausblenden",
+      "show": "Kopfzeile immer anzeigen"
     },
     "glass": {
       "menu": "Glas",

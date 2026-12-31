@@ -709,6 +709,10 @@
     "menu": {
       "title": "Personalizar a interface",
       "addWidget": "Adicionar widget",
+      "addColumn": {
+        "left": "Adicionar a coluna esquerda",
+        "right": "Adicionar a coluna direita"
+      },
       "focusMode": "Modo foco",
       "done": "Concluído",
       "presets": {
@@ -1689,19 +1693,12 @@
     "moveColumnHint": "Mova com as setas do teclado; com o mouse, arraste a linha no topo",
     "columnMenuHint": "Clique direito: opções da coluna",
     "columnDragHint": "Arrastar: mover a coluna",
-    "columnTabs": "Abas da coluna",
-    "columnTab": "Aba {n}",
-    "columnTabEmpty": "Aba {n} — vazia",
-    "columnTabCards": "Aba {n} — {titles}",
-    "addColumnTab": "Adicionar uma aba a esta coluna",
-    "closeColumnTab": "Fechar esta aba",
-    "closeColumnTabHint": "Fechar esta aba — seus cartões vão para a primeira aba",
     "resizeColumn": "{column}: redimensionar — arraste ou use as setas; segure Ctrl (⌘ no Mac) para mover a outra coluna em espelho; clique duplo restaura a largura padrão",
     "resizeThread": "Conversa: redimensionar — arraste ou use as setas; clique duplo restaura a largura automática",
-    "addColumn": "Adicionar uma coluna",
-    "addColumnHint": "Adicionar uma segunda coluna ao lado desta — ela vira uma aba quando a tela é estreita demais",
+    "addColumn": "Adicionar uma coluna ao lado",
+    "addColumnHint": "Mostrar uma segunda coluna ao lado desta — quando a tela é estreita demais, ela se recolhe nos traços do topo",
     "removeColumn": "Remover esta coluna",
-    "removeColumnHint": "Remover esta coluna — seus cartões ficam em uma aba da primeira coluna",
+    "removeColumnHint": "Remover esta coluna — seus widgets ficam atrás de um traço da primeira coluna",
     "secondColumn": "{column} — segunda coluna",
     "noMissionForRole": "Nenhuma missão para o papel “{role}”.",
     "agentAwaitingAuth": "O agente aguarda autorização — clique para ir até lá",
@@ -2048,6 +2045,10 @@
     "topbarCenterWidgets": "Centro da barra superior"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Coluna",
+      "description": "Várias colunas de widgets em um só lugar: empilhe o que quiser em cada uma e alterne entre elas pelos traços no topo."
+    },
     "clock": {
       "title": "Relógio",
       "description": "A hora e a data."
@@ -2102,6 +2103,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Colunas",
+      "numbered": "Coluna {n}",
+      "add": "Adicionar uma coluna",
+      "rename": "Renomear esta coluna",
+      "remove": "Remover esta coluna",
+      "name": "Nome da coluna",
+      "placed": "{title} colocado na coluna."
+    },
     "placeholder": {
       "title": "Seu widget aqui",
       "add": "Adicionar um widget",
@@ -2145,9 +2155,8 @@
       "dropped": "{title} solto.",
       "cancelled": "A movimentação de {title} foi cancelada."
     },
-    "style": "Aparência do widget",
+    "style": "Aparência",
     "followSiteStyle": "Seguir o estilo do site",
-    "settings": "Configurações do widget",
     "settingsFor": "Configurações de {title}",
     "delete": "Excluir",
     "removed": "{title} removido",

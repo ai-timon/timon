@@ -1,7 +1,7 @@
-import type { LinkedWork, Milestone, WorkstreamActivity, WorkstreamProgress } from './types.js';
+import type { LinkedWork, Milestone, RunningWork, WorkstreamActivity, WorkstreamProgress } from './types.js';
 
-/** `runningSources` names what `running` counts: two links often cover the same task. */
-export type ReadWork = LinkedWork & { runningSources: readonly string[] };
+/** `runningWork` is what `running` counts: two links often cover the same task. */
+export type ReadWork = LinkedWork & { runningWork: readonly RunningWork[] };
 
 /**
  * Progress by weight of the validated milestones. Pure: no clock, no database.
@@ -31,8 +31,8 @@ export function computeProgress(milestones: readonly Milestone[], work: readonly
 
 /** What the linked work of one workstream tells, taken together, each piece once. Pure too. */
 export function computeActivity(work: readonly ReadWork[]): WorkstreamActivity {
-  const running = new Set(work.flatMap(item => item.runningSources));
-  const tasks = [...running].filter(source => source.startsWith('task:')).length;
+  const running = new Map(work.flatMap(item => item.runningWork).map(item => [item.source, item]));
+  const tasks = [...running.keys()].filter(source => source.startsWith('task:')).length;
   const waitingFor = new Map(work.flatMap(item => item.waitingFor)
     .map(item => [`${item.source} ${item.kind} ${item.id ?? ''}`, item]));
   const blockers = new Map(work.flatMap(item => item.blockers).map(item => [item.source, item]));
@@ -41,6 +41,7 @@ export function computeActivity(work: readonly ReadWork[]): WorkstreamActivity {
     state: waitingFor.size ? 'waiting' : blockers.size ? 'blocked'
       : work.some(item => item.state === 'working') ? 'working' : 'idle',
     running: { tasks, missions: running.size - tasks },
+    runningWork: [...running.values()].sort((a, b) => Number(b.live) - Number(a.live)),
     waitingFor: [...waitingFor.values()].sort((a, b) => a.at - b.at),
     blockers: [...blockers.values()].sort((a, b) => a.at - b.at),
     lastMovementAt: movements.length ? Math.max(...movements) : null,

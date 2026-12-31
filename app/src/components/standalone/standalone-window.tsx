@@ -208,7 +208,7 @@ function Waiting(): ReactElement {
 function Unavailable({ name }: { name: string }): ReactElement {
   return (
     <StateScreen icon={<CircleOff className="size-5" aria-hidden />} title={t('standaloneApp.unavailable.title', { name })} body={t('standaloneApp.unavailable.body')}>
-      <OpenTimonButton route="/plugins" />
+      <OpenTimonButton route="/marketplace" />
     </StateScreen>
   );
 }
