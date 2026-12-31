@@ -3,7 +3,9 @@ import { columnZoneOf, LEGACY_CHAT_COLUMN_IDS } from '@/components/widget-host/c
 import type { WidgetColumn, WidgetLayout } from '@/components/widget-host/widget-layout';
 import { foldIsland } from './island-slot';
 import { collectLeaves, columnOf, HOST_ROUTE, layoutRects, normalizeIslandTree, WIDGET_CARD_TYPE, withIslandIds, type IslandLeaf, type IslandNode, type IslandTree } from './island-tree';
-import { CHAT_COLUMN_ZONES } from './widget-proposals';
+
+/** The chat's two columns (`COLUMNS` in `chat-rails.tsx`). */
+export const CHAT_COLUMN_ZONES = ['chat.left.widget', 'chat.right.widget'] as const;
 
 type MigratedColumn = {
   id: string;
