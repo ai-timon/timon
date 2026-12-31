@@ -188,6 +188,22 @@ account allowed to open a terminal.
 An agent can read how your widgets are arranged and propose another
 arrangement, but it never changes your screen by itself.
 
+It knows which page you are on. Ask it to rearrange "this page", whatever that
+page is, the cockpit, the Kanban or the chat of another project: when it names
+no page itself, the widget and island tools read and propose for the one on your
+screen, and their answer says which view and project that was. This holds while
+you drive the mission, in a conversation of yours or during a
+[voice call](settings.md#voice-conversation-gpt-live) with its agent. Your browser tells Timon
+the page of the tab you focused last; it is kept in memory only and never given
+to a plugin. An unattended mission (a Kanban task, a routine, a mission started
+by another agent), or a browser that has not reported for a few minutes, gets
+the chat of the mission instead.
+
+The card stays in the mission's conversation and applies to the page it was made
+for, even if you have moved on. During a voice call, when that conversation is
+not on screen, the card also floats over the page you are on, and names its page
+when it is another one. Apply it with a tap: saying yes aloud does not.
+
 - `widgets_get` lists the widget zones, the cards in order, the palette and
   the catalog for one page and project. Widgets with the same `stack` are tabs
   of one card. `column_widgets` lists each Column's tabs and which is in front,
