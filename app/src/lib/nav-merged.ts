@@ -5,9 +5,21 @@
  * row the same way (`plugins-bundled/settings/nav-model.ts`).
  */
 
+import { currentPath, MARKETPLACE_PATH } from './moved-pages';
+
 export const NAV_MERGED_MARK = 'areaMerged';
 const OLD = '/capabilities';
-const MERGED = '/plugins';
+const MERGED = MARKETPLACE_PATH;
+
+/** The row with every entry under its address of today. */
+function movedRow(row: unknown): Record<string, unknown> {
+  const base = row && typeof row === 'object' ? { ...(row as Record<string, unknown>) } : {};
+  for (const key of ['order', 'footer', 'hidden'] as const) {
+    const list = base[key];
+    if (Array.isArray(list)) base[key] = list.map((token) => (typeof token === 'string' ? currentPath(token) : token));
+  }
+  return base;
+}
 
 /**
  * The row as the merged menu reads it, every other field kept.
@@ -18,7 +30,7 @@ const MERGED = '/plugins';
  *   way in.
  */
 export function mergedNavRow(row: unknown): Record<string, unknown> {
-  const base = row && typeof row === 'object' ? { ...(row as Record<string, unknown>) } : {};
+  const base = movedRow(row);
   if (base[NAV_MERGED_MARK] === 1) return base;
   base[NAV_MERGED_MARK] = 1;
 

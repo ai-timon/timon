@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * An island moved by its title or its grip (`docs/ISLAND-WORKSPACE.md` §12).
+ * An island moved by its title (`docs/ISLAND-WORKSPACE.md` §12).
  *
  * A pointer gesture, not an HTML5 drag. A docked island stays in the grid
  * while an outline of it follows the pointer, small enough to see what it goes
@@ -18,7 +18,7 @@
  * An island made of widgets goes back into a column of the page as well
  * (`column-drop.ts`).
  *
- * A column of the page moves the same way from its own handle, before it is
+ * A column of the page moves the same way from its line of dashes, before it is
  * an island at all: the stage has it as a tile (`lib/page-columns.ts`).
  */
 

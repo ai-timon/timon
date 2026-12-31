@@ -441,9 +441,9 @@ for (const where of ['a side column', 'tile', 'popup'] as const) {
     await tick(1);
     assert.ok(barSeen(), 'a full second on the dash reveals the bar');
     assert.equal(room(), '32px', 'the content makes room for it');
-    const order = Array.from(bar().querySelectorAll('[data-column-add], [data-tile-handle], [data-tile-menu-button], [data-tile-minimize], [data-tile-close]'))
+    const order = Array.from(bar().querySelectorAll('[data-column-add], [data-tile-menu-button], [data-tile-minimize], [data-tile-close]'))
       .map((el) => Object.keys((el as HTMLElement).dataset).find((key) => key.startsWith('tile') || key === 'columnAdd'));
-    assert.deepEqual(order, ['columnAdd', 'tileHandle', 'tileMenuButton', ...(tiles ? ['tileMinimize'] : []), 'tileClose']);
+    assert.deepEqual(order, ['columnAdd', 'tileMenuButton', ...(tiles === 'popup' ? ['tileMinimize'] : []), 'tileClose']);
 
     await pointer(w.dashes()[1]!, 'pointerout', { relatedTarget: bar() });
     await pointer(bar(), 'pointerover');

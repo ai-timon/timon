@@ -24,7 +24,7 @@ export function ChatTabIcon({ params, className }: { params: IslandParams; class
       className={cn(className, 'inline-flex items-center justify-center', faceFrame(visage, 'overflow-hidden rounded-full bg-muted'))}
     >
       {/* The island's header: its mascot shows what the agent is doing. */}
-      <FaceAgent visage={visage} agent={name || undefined} className="text-[9px]" />
+      <FaceAgent visage={visage} agent={name || undefined} className="text-[9px]" size={16} />
     </span>
   );
 }

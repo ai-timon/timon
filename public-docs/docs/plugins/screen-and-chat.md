@@ -59,7 +59,7 @@ await ctx.layout.islands.propose({
 });
 await ctx.layout.islands.propose({ missionId, open: { content: { type: 'acme:viewer' }, edge: 'right' } });
 await ctx.layout.nav.propose({ missionId, hidden: ['/kanban'] });   // the complete list of hidden pages
-await ctx.layout.nav.propose({ missionId, order: ['/', '/growth', '---', '/agents'], footer: ['/plugins'] }); // order, separators ('---'), bottom of the menu
+await ctx.layout.nav.propose({ missionId, order: ['/', '/growth', '---', '/agents'], footer: ['/marketplace'] }); // order, separators ('---'), bottom of the menu
 await ctx.ui.navigate({ missionId, path: '/settings', params: { tab: 'plugins' } });
 ```
 

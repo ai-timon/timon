@@ -57,7 +57,7 @@ const router = { push: () => {}, replace: () => {}, back: () => {}, forward: () 
 
 function framed(children: React.ReactNode, value: PluginsArea, query: string): React.ReactElement {
   return createElement(AppRouterContext.Provider, { value: router },
-    createElement(PathnameContext.Provider, { value: '/plugins/catalog/x' },
+    createElement(PathnameContext.Provider, { value: '/marketplace/catalog/x' },
       createElement(SearchParamsContext.Provider, { value: new URLSearchParams(query) },
         createElement(PluginsAreaProvider, { value }, children))));
 }
@@ -159,7 +159,7 @@ test('uninstalling is offered for every package, the product\'s own included, ne
 test('a bundle lists what it brings, a missing one said so', () => {
   const html = paint('acme-bundle');
   assert.match(html, /data-testid="page-contains"/);
-  assert.match(html, /href="\/plugins\/catalog\/acme-mail"/);
+  assert.match(html, /href="\/marketplace\/catalog\/acme-mail"/);
   assert.match(html, /gone-thing · /);
 });
 

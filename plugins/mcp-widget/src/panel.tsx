@@ -5,7 +5,7 @@ import { cn, Switch } from '@timon/ui';
 import { Link, useChatMcp, widgetButtonClass } from '@timon/system';
 import { t } from './strings.js';
 
-const CATALOG = '/plugins/connectors';
+const CATALOG = '/marketplace/connectors';
 
 export function McpCard() {
   const mcp = useChatMcp();

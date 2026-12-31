@@ -109,14 +109,14 @@ async function mount(path: string) {
 }
 
 test('the home paints a few cards of each category and leads to the rest', async () => {
-  const m = await mount('/plugins/connectors');
+  const m = await mount('/marketplace/connectors');
   try {
     const { ConnectorsHomeScreen } = await import('./screens/home-screen');
     await m.render(ConnectorsHomeScreen);
     const sections = m.sections();
     assert.equal(sections.length, CONNECTOR_CATEGORIES.length);
     for (const section of sections) assert.equal(m.cards(section), HOME_PER_CATEGORY);
-    const all = document.querySelector('a[href="/plugins/connectors/category/code"]');
+    const all = document.querySelector('a[href="/marketplace/connectors/category/code"]');
     assert.equal(all?.textContent, 'See all');
     assert.match(sections[0]!.querySelector('h2')!.textContent!, new RegExp(`${CODE}$`), 'the heading still counts them all');
   } finally {
@@ -125,13 +125,13 @@ test('the home paints a few cards of each category and leads to the rest', async
 });
 
 test('a category paints all of its connectors', async () => {
-  const m = await mount('/plugins/connectors/category/code');
+  const m = await mount('/marketplace/connectors/category/code');
   try {
     const { ConnectorsCategoryScreen } = await import('./screens/category-screen');
     await m.render(ConnectorsCategoryScreen);
     assert.equal(m.sections().length, 1);
     assert.equal(m.cards(m.sections()[0]!), CODE);
-    assert.ok(!document.querySelector('a[href="/plugins/connectors/category/code"]'));
+    assert.ok(!document.querySelector('a[href="/marketplace/connectors/category/code"]'));
   } finally {
     await m.unmount();
   }

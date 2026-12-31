@@ -35,7 +35,7 @@ const ROW: PluginRowValue = {
   tile: null,
   meta: ['acme'],
   dense: false,
-  href: '/plugins/catalog/acme-notes',
+  href: '/marketplace/catalog/acme-notes',
   open: () => {},
   action: null,
 };
@@ -44,7 +44,7 @@ const ITEM_TILE: ItemTileValue = { kind: 'skill', id: 'release-notes', name: 'Re
 
 const BENTO_CARD: PluginBentoCard = {
   id: 'connectors', kind: 'connectors', title: 'Connect your tools', text: null, tone: 'white', hue: 60,
-  href: '/plugins/connectors', linkLabel: null, status: null, note: null, action: null, art: null,
+  href: '/marketplace/connectors', linkLabel: null, status: null, note: null, action: null, art: null,
   columns: 12, mediumColumns: 12, rows: 1,
 };
 
@@ -75,16 +75,16 @@ test('the examples/plugin-gallery-pieces template paints the pieces with the SDK
     assert.match(button(), /data-get="install"/);
     assert.match(renderToStaticMarkup(createElement(PluginEmptyState, { title: 'Nothing' })), /data-quiet-empty/);
     const bento = () => renderToStaticMarkup(createElement(PluginBento, { value: { cards: [BENTO_CARD] } }));
-    assert.match(bento(), /data-plain-bento[\s\S]*href="\/plugins\/connectors"/);
+    assert.match(bento(), /data-plain-bento[\s\S]*href="\/marketplace\/connectors"/);
     const head = () => renderToStaticMarkup(createElement(PluginTypes, {
-      value: { types: [{ id: 'mcp', label: 'MCP connectors', count: 2, href: '/plugins/connectors', current: false }] },
+      value: { types: [{ id: 'mcp', label: 'MCP connectors', count: 2, href: '/marketplace/connectors', current: false }] },
     }));
     assert.match(head(), /data-plain-types[\s\S]*MCP connectors \(2\)/);
     const itemTile = () => renderToStaticMarkup(createElement(ItemTile, { value: ITEM_TILE }));
     const item = { kind: 'skill' as const, id: 'release-notes', name: 'Release notes', description: null, author: null, state: 'ready' as const, note: null, usedBy: [] };
     assert.match(itemTile(), /data-square-item="release-notes"/);
     assert.match(renderToStaticMarkup(createElement(ItemRow, {
-      value: { item, tile: null, meta: [], href: '/plugins/skills/item/release-notes', open: () => {}, action: null },
+      value: { item, tile: null, meta: [], href: '/marketplace/skills/item/release-notes', open: () => {}, action: null },
     })), /data-card-item="release-notes"/);
     assert.match(renderToStaticMarkup(createElement(ItemPage, {
       value: { item, cover: null, tile: null, back: { label: 'Skills', run: () => {} }, action: null, tabs: [], tab: '', selectTab: () => {}, body: null, aside: null },

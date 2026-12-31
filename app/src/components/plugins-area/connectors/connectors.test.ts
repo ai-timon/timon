@@ -302,7 +302,7 @@ const connected = (): World => world({
 });
 
 test('the sign-in comes back to the page with a clear success, and leaves the address clean', async () => {
-  const m = await mount('/plugins/connectors/item/app-linear?oauth=success', connected());
+  const m = await mount('/marketplace/connectors/item/app-linear?oauth=success', connected());
   try {
     const { ConnectorItemScreen } = await import('./screens/item-screen');
     await m.render(ConnectorItemScreen);
@@ -315,7 +315,7 @@ test('the sign-in comes back to the page with a clear success, and leaves the ad
 });
 
 test('the sign-in comes back with a clear failure, said as an alert', async () => {
-  const m = await mount('/plugins/connectors/item/app-linear?oauth=error&error=access_denied', connected());
+  const m = await mount('/marketplace/connectors/item/app-linear?oauth=error&error=access_denied', connected());
   try {
     const { ConnectorItemScreen } = await import('./screens/item-screen');
     await m.render(ConnectorItemScreen);
@@ -330,7 +330,7 @@ test('the sign-in comes back with a clear failure, said as an alert', async () =
 });
 
 test('closing the form of a new server gives the keyboard back to what opened it', async () => {
-  const m = await mount('/plugins/connectors?new=1', connected());
+  const m = await mount('/marketplace/connectors?new=1', connected());
   try {
     const opener = document.body.appendChild(document.createElement('button'));
     opener.focus();
@@ -346,7 +346,7 @@ test('closing the form of a new server gives the keyboard back to what opened it
 });
 
 test('cancelling "Who can use it?" gives the keyboard back to Connect', async () => {
-  const m = await mount('/plugins/connectors/item/app-linear', world());
+  const m = await mount('/marketplace/connectors/item/app-linear', world());
   try {
     const { ConnectorItemScreen } = await import('./screens/item-screen');
     await m.render(ConnectorItemScreen);
@@ -368,7 +368,7 @@ test('an account without mcp:manage sees the connectors and no gesture that chan
     servers: [{ id: 'mine', name: 'Mine', transport_type: 'stdio', last_status: 'failed' }],
     can: { 'mcp:manage': false, 'agents:manage': false },
   });
-  const m = await mount('/plugins/connectors/connected', state);
+  const m = await mount('/marketplace/connectors/connected', state);
   try {
     const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
     const { PluginsNav } = await import('../plugins-nav');
@@ -387,7 +387,7 @@ test('an account without mcp:manage sees the connectors and no gesture that chan
 });
 
 test('the count beside Installed leaves out what fails in Claude, as the tab does', async () => {
-  const m = await mount('/plugins/connectors/connected', world({
+  const m = await mount('/marketplace/connectors/connected', world({
     servers: [{ id: 'mine', name: 'Mine', transport_type: 'stdio', last_status: 'failed' }, local('broken', 'failed')],
   }));
   try {
@@ -421,7 +421,7 @@ test('a section a plugin adds to mcp.featured is still painted', async () => {
     return React.createElement('p', { 'data-third': '' }, `third party ${tab ? 'in the space' : 'outside'}`);
   };
   const dispose = register({ slot: MCP_FEATURED_SLOT, pluginId: 'acme' }, Third);
-  const m = await mount('/plugins/connectors', world());
+  const m = await mount('/marketplace/connectors', world());
   try {
     const { ConnectorsHomeScreen } = await import('./screens/home-screen');
     await m.render(ConnectorsHomeScreen);
@@ -442,7 +442,7 @@ test('the address for other tools stands above the catalogue, compact while off,
   declareSlot(MCP_LEAD_SLOT, 'list');
   const dispose = register({ slot: MCP_LEAD_SLOT, pluginId: '@timon/http' }, RemoteAccessSection);
   const card = () => document.querySelector('[aria-labelledby="mcp-remote-access"]');
-  const m = await mount('/plugins/connectors', world());
+  const m = await mount('/marketplace/connectors', world());
   try {
     const { ConnectorsHomeScreen } = await import('./screens/home-screen');
     await m.render(ConnectorsHomeScreen);
@@ -472,7 +472,7 @@ test('turned on, the card shows one action and keeps the rest in its menu', asyn
   const dispose = register({ slot: MCP_LEAD_SLOT, pluginId: '@timon/http' }, RemoteAccessSection);
   const card = () => document.querySelector('[aria-labelledby="mcp-remote-access"]');
   const state = world({ remoteAccess: { url: 'https://box.example.ts.net/mcp', source: 'tailnet', localUrl: 'http://127.0.0.1:3001/mcp', canPublish: true } });
-  const m = await mount('/plugins/connectors', state);
+  const m = await mount('/marketplace/connectors', state);
   try {
     await fetchCapabilities(true);
     const { ConnectorsHomeScreen } = await import('./screens/home-screen');
@@ -504,7 +504,7 @@ test('turned on, the card shows one action and keeps the rest in its menu', asyn
 
 test('connecting asks who can use it, then writes only the chosen agents', async () => {
   const state = world();
-  const m = await mount('/plugins/connectors/item/app-linear', state);
+  const m = await mount('/marketplace/connectors/item/app-linear', state);
   try {
     const { ConnectorItemScreen } = await import('./screens/item-screen');
     await m.render(ConnectorItemScreen);
@@ -550,7 +550,7 @@ const unfoldClaude = async (m: Awaited<ReturnType<typeof mount>>): Promise<void>
 };
 
 test('an account connector has no card: one line of the Claude block says them all, allows and removes them', async () => {
-  const m = await mount('/plugins/connectors/connected', accountWorld('blocked'));
+  const m = await mount('/marketplace/connectors/connected', accountWorld('blocked'));
   try {
     const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
     await m.render(ConnectorsConnectedScreen);
@@ -576,7 +576,7 @@ test('an account connector has no card: one line of the Claude block says them a
 });
 
 test('an account without mcp:manage reads the row and cannot move it', async () => {
-  const m = await mount('/plugins/connectors/connected', accountWorld('blocked', { can: { 'mcp:manage': false } }));
+  const m = await mount('/marketplace/connectors/connected', accountWorld('blocked', { can: { 'mcp:manage': false } }));
   try {
     const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
     await m.render(ConnectorsConnectedScreen);
@@ -591,7 +591,7 @@ test('an account without mcp:manage reads the row and cannot move it', async () 
 
 test('a search opens the Claude block on what it found, a local server or an account connector', async () => {
   for (const [q, found] of [['jet', /jetbrains/], ['gmail', /Gmail/]] as const) {
-    const m = await mount(`/plugins/connectors/connected?q=${q}`, accountWorld('blocked', { servers: [gmail, local('jetbrains', 'failed')] }));
+    const m = await mount(`/marketplace/connectors/connected?q=${q}`, accountWorld('blocked', { servers: [gmail, local('jetbrains', 'failed')] }));
     try {
       const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
       await m.render(ConnectorsConnectedScreen);
@@ -604,14 +604,14 @@ test('a search opens the Claude block on what it found, a local server or an acc
 });
 
 test('the two tabs lead to each other, with how many are declared and a mark when one is to fix', async () => {
-  const m = await mount('/plugins/connectors', world({
+  const m = await mount('/marketplace/connectors', world({
     servers: [{ id: 'mine', name: 'Mine', transport_type: 'stdio', last_status: 'failed' }, local('broken', 'failed')],
   }));
   try {
     const { ConnectorsHomeScreen } = await import('./screens/home-screen');
     await m.render(ConnectorsHomeScreen);
-    assert.equal(document.querySelector('[data-connectors-tabs] [aria-current="page"]')?.getAttribute('href'), '/plugins/connectors');
-    const other = document.querySelector('[data-connectors-tabs] a[href="/plugins/connectors/connected"]')!;
+    assert.equal(document.querySelector('[data-connectors-tabs] [aria-current="page"]')?.getAttribute('href'), '/marketplace/connectors');
+    const other = document.querySelector('[data-connectors-tabs] a[href="/marketplace/connectors/connected"]')!;
     assert.equal(other.querySelector('[data-connectors-count]')?.textContent, '2');
     assert.equal(other.querySelector('[data-connectors-to-fix]')?.getAttribute('data-connectors-to-fix'), '1', 'Claude’s failure is not counted');
     assert.doesNotMatch(m.text(), /Mine|broken/, 'nothing declared on Discover');
@@ -648,7 +648,7 @@ test('a picker offers no account connector while they are blocked, save one alre
 const ADMIN = { 'mcp:manage': true, 'agents:manage': true, 'agents:privileged-config': true };
 
 async function addWindow(state: World) {
-  const m = await mount('/plugins/connectors?new=1', state);
+  const m = await mount('/marketplace/connectors?new=1', state);
   const { ConnectorsHomeScreen } = await import('./screens/home-screen');
   await m.render(ConnectorsHomeScreen);
   await m.until(() => document.querySelector('[data-add-server="form"]') !== null, 'the form');
@@ -756,7 +756,7 @@ const mine = (extra: Partial<World> = {}): World => world({
 });
 
 test('a masked value is left alone, and replaced only when typed', async () => {
-  const m = await mount('/plugins/connectors?edit=mine', mine());
+  const m = await mount('/marketplace/connectors?edit=mine', mine());
   try {
     const { ConnectorsHomeScreen } = await import('./screens/home-screen');
     await m.render(ConnectorsHomeScreen);
@@ -768,7 +768,7 @@ test('a masked value is left alone, and replaced only when typed', async () => {
   } finally {
     await m.unmount();
   }
-  const again = await mount('/plugins/connectors?edit=mine', mine());
+  const again = await mount('/marketplace/connectors?edit=mine', mine());
   try {
     const { ConnectorsHomeScreen } = await import('./screens/home-screen');
     await again.render(ConnectorsHomeScreen);
@@ -792,7 +792,7 @@ test('a server given to all of Timon is said so, and an agent can be left out of
     servers: [{ id: 'mine', name: 'Mine', transport_type: 'stdio', scope: 'all' }],
     agents: [{ name: 'athena', mcp_servers: [], mcp_servers_global: ['mine'] }, { name: 'zeus', mcp_servers: [], mcp_servers_global: ['mine'], project: 'shop' }],
   });
-  const m = await mount('/plugins/connectors/item/mine', state);
+  const m = await mount('/marketplace/connectors/item/mine', state);
   try {
     const { ConnectorItemScreen } = await import('./screens/item-screen');
     await m.render(ConnectorItemScreen);
@@ -812,7 +812,7 @@ test('a server given to all of Timon is said so, and an agent can be left out of
 
 test('editing a server of all of Timon keeps its scope, even before the list of servers is in', async () => {
   // The list says nothing of the scope here: the window reads it with the declaration.
-  const m = await mount('/plugins/connectors?edit=mine', mine({ can: ADMIN, detail: { ...stored, scope: 'all' } }));
+  const m = await mount('/marketplace/connectors?edit=mine', mine({ can: ADMIN, detail: { ...stored, scope: 'all' } }));
   try {
     const { ConnectorsHomeScreen } = await import('./screens/home-screen');
     await m.render(ConnectorsHomeScreen);

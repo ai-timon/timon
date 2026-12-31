@@ -13,6 +13,7 @@
  * a view, with a warning, like a plugin's page in `ui_navigate`.
  */
 import { z } from 'zod';
+import { currentPath, MARKETPLACE_PATH } from '../../moved-pages.js';
 import { CORE_ROUTES } from './navigate-model.js';
 import { ViewPath, workspaceKey, type ProposalProblem } from './widget-model.js';
 
@@ -38,7 +39,7 @@ export const NAV_PAGES: ReadonlyArray<{ path: string; title: string }> = [
   { path: '/dreams', title: 'Dreams' },
   { path: '/activity', title: 'Activity' },
   { path: '/terminal', title: 'Terminal' },
-  { path: '/plugins', title: 'Marketplace (plugins, connectors and skills)' },
+  { path: MARKETPLACE_PATH, title: 'Marketplace (plugins, connectors and skills)' },
 ];
 
 const KNOWN = new Set([...NAV_PAGES.map((p) => p.path), ...CORE_ROUTES.map((r) => r.path)]);
@@ -49,7 +50,9 @@ export const NAV_LIST_MAX = 96;
 /** `NAV_SEPARATOR` of `app/src/lib/nav-order.ts`: a gap in the menu, never a page. */
 export const NAV_SEPARATOR = '---';
 
-const NavToken = z.union([ViewPath, z.literal(NAV_SEPARATOR)]);
+/** A menu entry, under its address of today. */
+const NavPage = ViewPath.transform(currentPath);
+const NavToken = z.union([NavPage, z.literal(NAV_SEPARATOR)]);
 
 /**
  * Declarative, each field optional, at least one: `hidden` is the complete
@@ -58,7 +61,7 @@ const NavToken = z.union([ViewPath, z.literal(NAV_SEPARATOR)]);
  * menu has, minus the pages the other one moves.
  */
 export const NavProposal = z.object({
-  hidden: z.array(ViewPath).max(NAV_HIDDEN_MAX).optional(),
+  hidden: z.array(NavPage).max(NAV_HIDDEN_MAX).optional(),
   order: z.array(NavToken).max(NAV_LIST_MAX).optional(),
   footer: z.array(NavToken).max(NAV_LIST_MAX).optional(),
 }).strict().refine((p) => p.hidden !== undefined || p.order !== undefined || p.footer !== undefined, {
@@ -91,15 +94,20 @@ export function validateNavProposal(p: NavProposalPayload): { problems: Proposal
 /** `NAV_MERGED_MARK` of `app/src/lib/nav-merged.ts`: the row was written by the merged menu. */
 const NAV_MERGED_MARK = 'areaMerged';
 const REPLACED = '/capabilities';
-const MERGED = '/plugins';
+const MERGED = MARKETPLACE_PATH;
 
 /**
  * The stored row as the browser reads it (`mergedNavRow` of
- * `app/src/lib/nav-merged.ts`): a row written while Capabilities and Plugins
- * were two entries keeps its order, and stays hidden only if both were.
+ * `app/src/lib/nav-merged.ts`): every entry under its address of today, and a
+ * row written while Capabilities and Plugins were two entries keeps its order,
+ * and stays hidden only if both were.
  */
 function mergedNavRow(raw: string): { order?: unknown; footer?: unknown; hidden?: unknown } {
   const row = { ...(JSON.parse(raw) as Record<string, unknown>) };
+  for (const key of ['order', 'footer', 'hidden'] as const) {
+    const list = row[key];
+    if (Array.isArray(list)) row[key] = list.map((token: unknown) => (typeof token === 'string' ? currentPath(token) : token));
+  }
   if (row[NAV_MERGED_MARK] === 1) return row;
   const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
   const hidden = listOf(row.hidden);

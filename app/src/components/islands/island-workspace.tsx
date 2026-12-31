@@ -165,7 +165,7 @@ import {
 import { GlassClear, IslandGlassScopeProvider, useGlassScope } from '@/components/glass-scope';
 import { type GlassScope } from '@/lib/glass-scope';
 import { TileProblemMark } from '@/components/tile-header/tile-about';
-import { TILE_HEADER_PX, TileHandle, TileHeader, TileTitle } from '@/components/tile-header/tile-header';
+import { TILE_HEADER_PX, TileHeader, TileTitle } from '@/components/tile-header/tile-header';
 import { TILE_BUTTON, TileMenuItems, TilePointerMenu, useTileMenu } from '@/components/tile-header/tile-menu';
 import { TileTab, TileTabStrip } from '@/components/tile-header/tile-tabs';
 import { useIslandAbout } from '@/components/widget-host/widget-about';
@@ -1344,7 +1344,6 @@ export function IslandWorkspaceView({
     document.querySelector<HTMLElement>(`[data-island-minimized="${foldedFocus}"]`)?.focus();
   }, [foldedFocus]);
   const minimize = useCallback((leafId: string) => {
-    // A docked island folds too, and its place waits for it (the page's island is refused).
     const result = apply((tr) => foldIsland(tr, leafId, floatRectAt(0.5, 0.5)));
     if (result.refused) return;
     setAnnouncement(t('islands.announce.minimized', { title: leafTitle(leafId) }));
@@ -1438,7 +1437,7 @@ export function IslandWorkspaceView({
           // A column belongs to the page of its view: kept everywhere, it would be empty elsewhere.
           onPin={canDrop && popup && !holdsOfPage(leaf) ? () => { apply((tr) => setFloatPinned(tr, leaf.id, popup.pinned !== true)); } : undefined}
           // The island holding the page can neither fold nor close: the view must always paint it.
-          onMinimize={canDrop && leaf.id !== routeLeafId ? () => { minimize(leaf.id); } : undefined}
+          onMinimize={canDrop && popup && leaf.id !== routeLeafId ? () => { minimize(leaf.id); } : undefined}
           // Tab by tab, so each type hears its own close and the screen reader each title.
           onCloseIsland={leaf.id !== routeLeafId ? () => { void requestClose(leaf.tabs.map((tab) => tab.id)); } : undefined}
           onGlassScope={(scope) => { apply((tr) => setLeafGlassScope(tr, leaf.id, scope)); }}
@@ -2162,7 +2161,7 @@ function IslandHeader({
   onPopup?: (tabId: TabId) => void;
   onDock?: () => void;
   onPin?: () => void;
-  /** Folds the popup into its tab in the corner, beside its close. */
+  /** Folds the popup into its tab in the corner, beside its close; absent for a docked island. */
   onMinimize?: () => void;
   /** A popup's own close, at its right end like a window's. */
   onCloseIsland?: () => void;
@@ -2207,6 +2206,8 @@ function IslandHeader({
   const moveKeys = onMove ? t('islands.move.keys') : undefined;
   // A popup docks with Shift only: its tooltip says so before the drag, `dockHint` during it.
   const moveHint = floating && onMoveWindow ? [dragHint, moveKeys].filter(Boolean).join('\n') : moveKeys;
+  // A single title is what the island is moved by: it says so, docked or not.
+  const titleHint = onMoveWindow ? [dragHint, moveKeys].filter(Boolean).join('\n') : moveKeys;
   // With the glass on, every island's menu says where its glass sits.
   const glassOn = useGlassScope() !== null;
   const looks = useTabLooks();
@@ -2233,11 +2234,13 @@ function IslandHeader({
       about={menuAbout}
       extra={[
         ...menuAbout?.actions ?? [],
-        ...(!single && menuDetach ? [{
+        // A docked header keeps the menu and the close button only: what else it could do is here.
+        ...((!single || !floating) && menuDetach ? [{
           key: 'detach', label: t('islands.detach'), icon: <ExternalLink className="size-4" aria-hidden />,
           onSelect: () => onClose(menuTab.id, () => menuDetach(menuTab.content.params)),
         }] : []),
-        ...(!single && canMoveIsland ? [{
+        // A popup alone is moved by hand, or by M on its title: its menu has no "Move…".
+        ...((!single || !floating) && canMoveIsland ? [{
           key: 'move-island', label: t('islands.move.island'), icon: <Move className="size-4" aria-hidden />,
           onSelect: () => onMove({ kind: 'island', islandId: leaf.id }),
         }] : []),
@@ -2246,7 +2249,7 @@ function IslandHeader({
       onDock={floating ? onDock : undefined}
       onPin={floating ? onPin : undefined}
       pinned={pinned}
-      onMinimize={floating || !single ? onMinimize : undefined}
+      onMinimize={onMinimize}
       glass={glassOn && onGlassScope ? { value: leaf.glassScope ?? null, onChange: onGlassScope } : undefined}
       header={onHideHeader ? { hidden: headerHidden === true, onChange: onHideHeader } : undefined}
       appearance={onLook ? {
@@ -2286,10 +2289,15 @@ function IslandHeader({
       menuItems={menuItems}
       menuButton={single}
       onContextMenu={onHeaderContextMenu}
+      // A stack has no title to take it by: the free room of its header moves the whole island, never a tab.
+      onPointerDown={!single && onMoveWindow ? (e) => {
+        // The menu bubbles through here too, from its portal.
+        if (!(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest('[data-tile-tab]')) return;
+        onMoveWindow(e, leaf.id);
+      } : undefined}
+      className={!single && onMoveWindow ? 'cursor-move touch-none select-none' : undefined}
       dockHint={dockHint}
-      // The island's handle: the whole island, all its tabs, moved like a window (§12).
-      handle={single && onMoveWindow && <TileHandle revealed={revealed} title={dragHint} onPointerDown={(e) => onMoveWindow(e, leaf.id)} />}
-      buttons={single && detach && (
+      buttons={single && detach && (floating || !menuItems) && (
         <button
           type="button"
           aria-label={t('islands.detach')}
@@ -2306,13 +2314,14 @@ function IslandHeader({
     >
       {single ? (
         <div
-          className={cn('flex min-w-0 flex-1 items-center gap-1.5 pl-0 outline-none', onMoveWindow && 'cursor-grab touch-none select-none active:cursor-grabbing')}
+          className={cn('flex min-w-0 flex-1 items-center gap-1.5 self-stretch pl-0 outline-none', onMoveWindow && 'cursor-move touch-none select-none')}
           data-island-tab-handle={active.id}
           // Reached by the focus key (F6), not by Tab: it is a title.
           tabIndex={-1}
+          // The island's handle: the whole island moved like a window (§12).
           onPointerDown={onMoveWindow ? (e) => onMoveWindow(e, leaf.id) : undefined}
           aria-keyshortcuts={onMove ? 'M Shift+M' : undefined}
-          title={moveHint}
+          title={titleHint}
           onKeyDown={openMenuFor ? (e) => {
             if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); openMenuFor(active.id, e.currentTarget); return; }
             const move = moveKeyOf(e);
@@ -2345,6 +2354,7 @@ function IslandHeader({
                 draggable={!!onDragTab}
                 onDragStart={onDragTab ? (e) => onDragTab(e, tab) : undefined}
                 button={{
+                  className: onDragTab ? 'cursor-move' : undefined,
                   'aria-keyshortcuts': onMove ? 'M Shift+M' : undefined,
                   title: moveHint,
                   onClick: () => onActivate(tab.id),

@@ -1,9 +1,10 @@
 import { LEFTOVER_NAV_SUFFIX, SHARED_PRESETS_SUFFIX } from './layout-presets';
 import { ARRANGEMENTS_SUFFIX } from './island-arrangements';
+import { storageView } from './moved-pages';
 
 /** The owner is also in the key to isolate in-flight client writes at login. */
 export async function workspaceScope(owner: string, view: string, project: string | null): Promise<string> {
-  const bytes = new TextEncoder().encode(JSON.stringify([owner, view, project]));
+  const bytes = new TextEncoder().encode(JSON.stringify([owner, storageView(view), project]));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return `v2.${Array.from(new Uint8Array(digest)).slice(0, 20).map((n) => n.toString(16).padStart(2, '0')).join('')}`;
 }

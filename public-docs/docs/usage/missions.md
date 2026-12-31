@@ -439,14 +439,14 @@ A file can also sit **next to the page** you are on, in an island of its own, in
 
 Each file gets one tab, wherever it is: opening a file that is already in an island shows that tab. A picture, a video, a PDF or an Office document opens in the viewer with its **Download** button; a text file opens in the editor, with its **View** and **Edit** buttons and **Ctrl+S** (**Cmd+S** on macOS) to save while the island has the focus. Switching to another tab keeps what you typed. Closing a tab, or its island, with unsaved changes asks first: **Save** writes the file and closes the tab (it stays open if the save fails), **Don't save** closes it and drops the changes, **Cancel** keeps it open. Reloading or closing the window while a document has unsaved changes shows a warning. Closing a skill opened in an island asks the same way.
 
-When you rename, move or delete a file or a folder from the tree, the islands showing it close. **Open in a window**, in the island's header, sends the file back to the viewer window. The viewer window works the other way too: drag the handle (six dots) of its title bar onto the page, or use its **Place in the workspace** menu; the editor offers it once the file's changes are saved. Islands, tabs and gaps work as described in [Next to a page: split the screen](terminal.md#next-to-a-page-split-the-screen).
+When you rename, move or delete a file or a folder from the tree, the islands showing it close. **Open in a window**, in the island's menu (a button in the header of a popup), sends the file back to the viewer window. The viewer window works the other way too: drag the handle (six dots) of its title bar onto the page, or use its **Place in the workspace** menu; the editor offers it once the file's changes are saved. Islands, tabs and gaps work as described in [Next to a page: split the screen](terminal.md#next-to-a-page-split-the-screen).
 
 ## Columns beside a conversation
 
 The Columns beside a chat or a project's conversation are [Column widgets](settings.md#several-columns-in-one-widget). Each occupies its own island. Rest the pointer on a dash for one second or right-click it to reveal the toolbar. On a touch screen, tap the active dash.
 
-- **Move** a Column by its handle. Drop it next to another island, or stack it as a tab. Its widgets move with it.
-- **Resize** a docked Column by dragging the gap between islands. **Minimize** takes it off screen and keeps a tab you can use to restore it.
+- **Move** a Column by its header, or by its line of dashes beside a conversation, or with **Move** in its menu. Drop it next to another island, or stack it as a tab. Its widgets move with it.
+- **Resize** a docked Column by dragging the gap between islands. In a popup, **Minimize** takes it off screen and keeps a tab you can use to restore it.
 - **Close** the Column from its options to remove its island. Its widgets stay available. To reopen it, choose **Customize interface → Add widget**, find **Column** and use its add button or drag it into the layout.
 - **Drop a widget** into a Column or onto one of its dashes. Use the Column's **+** and options to add, rename or remove a group of widgets. Removing a group moves its widgets to the next available group.
 

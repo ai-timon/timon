@@ -31,7 +31,7 @@ export const tools = [
       + 'the card shown in THIS conversation; their decision comes back to you as a message, and the status is "pending": never '
       + 'propose the same page twice. While the user runs a guided tour for this mission the page opens at once and the status '
       + 'is "navigated". You cannot start a tour yourself. The same goes for a page the user asks for while they talk to you in a '
-      + 'voice call; when going there is your own idea, set `suggest`: the voice asks them first. `path` from ui_routes (a product page the user cannot open is refused), '
+      + 'voice call; when going there is your own idea, set `suggest`: the voice asks them first. `path` from ui_routes (a product page the user cannot open is refused, and so is a path no page provides), '
       + '`params` only the ones that page declares (e.g. /settings '
       + '{section}, /chat {mission}).',
     inputSchema: {
@@ -70,7 +70,7 @@ export const tools = [
       properties: {
         hidden: { type: 'array', items: { type: 'string' }, maxItems: 64, description: 'Paths of the pages to hide, e.g. ["/kanban", "/terminal"].' },
         order: { type: 'array', items: { type: 'string' }, maxItems: 96, description: 'The main list, top to bottom, e.g. ["/", "/agents", "---", "/kanban"].' },
-        footer: { type: 'array', items: { type: 'string' }, maxItems: 96, description: 'The pages at the bottom of the menu, above Settings, e.g. ["/plugins"].' },
+        footer: { type: 'array', items: { type: 'string' }, maxItems: 96, description: 'The pages at the bottom of the menu, above Settings, e.g. ["/marketplace"].' },
         note: { type: 'string', description: 'Plain text shown on the card (max 300 characters).' },
       },
       additionalProperties: false,

@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { getAgent } from '../../agent.js';
 import { splitCardMessage } from '../../chat-post.js';
 import { dbApi, type MissionRow, type UserRow } from '../../db.js';
+import { currentPath } from '../../moved-pages.js';
 import { galleryPlugins, loaderFromApp } from '../../plugins/runtime.js';
 import type { PluginPublic } from '../../plugins/public.js';
 import { PACKAGED_MODULES } from '../../kernel/legacy-ids.js';
@@ -242,7 +243,7 @@ export type ViewTarget = { view: string; project: string | null; viewFrom: ViewF
  */
 export function targetOf(caller: Caller, view: string | undefined, project: string | null | undefined, follow = true): ViewTarget {
   const current = view === undefined && follow ? attendedView(caller) : null;
-  const v = view ?? current?.view ?? (caller.mission ? '/chat' : '/');
+  const v = currentPath(view ?? current?.view ?? (caller.mission ? '/chat' : '/'));
   const viewFrom: ViewFrom = view !== undefined ? 'requested' : current ? 'current-page' : 'default';
   if (project !== undefined) return { view: v, project: project || null, viewFrom };
   if (current) return { view: v, project: current.project, viewFrom };

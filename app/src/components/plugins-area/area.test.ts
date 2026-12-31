@@ -41,62 +41,62 @@ const INSTALLED: PluginPublic[] = [
 ];
 
 test('each view has its address, and a scoped id keeps a real slash', () => {
-  assert.equal(pluginHref('@scope/name'), '/plugins/catalog/@scope/name');
+  assert.equal(pluginHref('@scope/name'), '/marketplace/catalog/@scope/name');
   assert.equal(pluginIdFromSegments(['%40scope', 'name']), '@scope/name');
   assert.equal(pluginIdFromSegments(['%40scope%2Fname']), '@scope/name', 'the old encoded form');
-  assert.deepEqual(pluginsLocation('/plugins/catalog/@scope/name'), { view: 'plugin', id: '@scope/name' });
-  assert.deepEqual(pluginsLocation('/plugins/category/voice'), { view: 'category', category: 'voice' });
-  assert.deepEqual(pluginsLocation('/plugins/category/nope'), { view: 'home' });
-  assert.deepEqual(pluginsLocation('/plugins/publishers/acme'), { view: 'publisher', handle: 'acme' });
+  assert.deepEqual(pluginsLocation('/marketplace/catalog/@scope/name'), { view: 'plugin', id: '@scope/name' });
+  assert.deepEqual(pluginsLocation('/marketplace/category/voice'), { view: 'category', category: 'voice' });
+  assert.deepEqual(pluginsLocation('/marketplace/category/nope'), { view: 'home' });
+  assert.deepEqual(pluginsLocation('/marketplace/publishers/acme'), { view: 'publisher', handle: 'acme' });
   const href = listHref('voice', { q: 'open code', type: 'app', trust: 'verified', only: 'available', sort: 'name' });
-  assert.equal(href, '/plugins/category/voice?q=open+code&type=app&trust=verified&only=available&sort=name');
+  assert.equal(href, '/marketplace/category/voice?q=open+code&type=app&trust=verified&only=available&sort=name');
   assert.deepEqual(readFilters(new URL(href, 'http://x').searchParams), { q: 'open code', type: 'app', trust: 'verified', only: 'available', sort: 'name' });
-  assert.equal(listHref(null), '/plugins/search');
+  assert.equal(listHref(null), '/marketplace/search');
   assert.equal(readFilters(new URLSearchParams('type=widget')).type, null, 'an unknown type filters nothing');
 });
 
 test('a type and a domain combine in the address; MCP connectors keep theirs', () => {
-  assert.equal(browseHref({ type: null, domain: null }), '/plugins');
-  assert.equal(browseHref({ type: 'ai', domain: null }), '/plugins/search?type=ai');
-  assert.equal(browseHref({ type: 'app', domain: 'development' }), '/plugins/category/development?type=app');
-  assert.equal(browseHref({ type: 'mcp', domain: null }), '/plugins/connectors');
-  assert.equal(browseHref({ type: 'mcp', domain: 'development' }), '/plugins/connectors/category/code');
-  assert.equal(browseHref({ type: 'mcp', domain: null, q: 'git' }), '/plugins/connectors/search?q=git');
-  assert.equal(browseHref({ type: 'mcp', domain: 'voice' }), '/plugins/category/voice?type=mcp', 'no connector category for it');
+  assert.equal(browseHref({ type: null, domain: null }), '/marketplace');
+  assert.equal(browseHref({ type: 'ai', domain: null }), '/marketplace/search?type=ai');
+  assert.equal(browseHref({ type: 'app', domain: 'development' }), '/marketplace/category/development?type=app');
+  assert.equal(browseHref({ type: 'mcp', domain: null }), '/marketplace/connectors');
+  assert.equal(browseHref({ type: 'mcp', domain: 'development' }), '/marketplace/connectors/category/code');
+  assert.equal(browseHref({ type: 'mcp', domain: null, q: 'git' }), '/marketplace/connectors/search?q=git');
+  assert.equal(browseHref({ type: 'mcp', domain: 'voice' }), '/marketplace/category/voice?type=mcp', 'no connector category for it');
   const state = (href: string) => {
     const url = new URL(href, 'http://x');
     return browseState(url.pathname, url.searchParams);
   };
-  assert.deepEqual(state('/plugins/category/development?type=app&q=git'), { type: 'app', domain: 'development', q: 'git' });
-  assert.deepEqual(state('/plugins/connectors/category/business'), { type: 'mcp', domain: 'payments', q: '' });
-  assert.deepEqual(state('/plugins/connectors/search?q=git'), { type: 'mcp', domain: null, q: 'git' });
-  assert.deepEqual(state('/plugins?type=ai'), { type: null, domain: null, q: '' }, 'a home filters nothing');
+  assert.deepEqual(state('/marketplace/category/development?type=app&q=git'), { type: 'app', domain: 'development', q: 'git' });
+  assert.deepEqual(state('/marketplace/connectors/category/business'), { type: 'mcp', domain: 'payments', q: '' });
+  assert.deepEqual(state('/marketplace/connectors/search?q=git'), { type: 'mcp', domain: null, q: 'git' });
+  assert.deepEqual(state('/marketplace?type=ai'), { type: null, domain: null, q: '' }, 'a home filters nothing');
 });
 
 test('the old categories that are now types still lead to their list', () => {
   const to = (category: string, query = '') => legacyCategoryTarget(category, new URLSearchParams(query));
-  assert.equal(to('ai'), '/plugins/search?type=ai');
-  assert.equal(to('appearance', 'q=dark&sort=name'), '/plugins/search?q=dark&type=look&sort=name');
+  assert.equal(to('ai'), '/marketplace/search?type=ai');
+  assert.equal(to('appearance', 'q=dark&sort=name'), '/marketplace/search?q=dark&type=look&sort=name');
   assert.equal(to('voice'), null);
-  assert.equal(categoryHref('ai'), '/plugins/search?type=ai');
-  assert.equal(categoryHref('voice'), '/plugins/category/voice');
+  assert.equal(categoryHref('ai'), '/marketplace/search?type=ai');
+  assert.equal(categoryHref('voice'), '/marketplace/category/voice');
 });
 
 test('the addresses of the old one-page gallery still lead somewhere', () => {
   const to = (query: string) => legacyTarget(new URLSearchParams(query));
   assert.equal(to(''), null);
   assert.equal(to('v=discover'), null, 'Discover is the home');
-  assert.equal(to('plugin=acme-notes'), '/plugins/catalog/acme-notes?sheet=1');
-  assert.equal(to('plugin=%40scope%2Fx'), '/plugins/catalog/@scope/x?sheet=1');
-  assert.equal(to('t=team&q=acme'), '/plugins/installed?q=acme&t=team');
-  assert.equal(to('p=marketplace'), '/plugins/installed?p=marketplace');
-  assert.equal(to('q=%40timon%2Fmachines'), '/plugins/modules?q=%40timon%2Fmachines');
+  assert.equal(to('plugin=acme-notes'), '/marketplace/catalog/acme-notes?sheet=1');
+  assert.equal(to('plugin=%40scope%2Fx'), '/marketplace/catalog/@scope/x?sheet=1');
+  assert.equal(to('t=team&q=acme'), '/marketplace/installed?q=acme&t=team');
+  assert.equal(to('p=marketplace'), '/marketplace/installed?p=marketplace');
+  assert.equal(to('q=%40timon%2Fmachines'), '/marketplace/modules?q=%40timon%2Fmachines');
 });
 
 test('the trail names the view behind, and coming back takes a step off', () => {
-  const there = visit(visit(['/plugins'], '/plugins/category/ai'), '/plugins/catalog/x');
-  assert.deepEqual(there, ['/plugins', '/plugins/category/ai', '/plugins/catalog/x']);
-  assert.deepEqual(visit(there, '/plugins/category/ai'), ['/plugins', '/plugins/category/ai']);
+  const there = visit(visit(['/marketplace'], '/marketplace/category/ai'), '/marketplace/catalog/x');
+  assert.deepEqual(there, ['/marketplace', '/marketplace/category/ai', '/marketplace/catalog/x']);
+  assert.deepEqual(visit(there, '/marketplace/category/ai'), ['/marketplace', '/marketplace/category/ai']);
 });
 
 test('one model for the catalog and what is installed', () => {
@@ -148,7 +148,7 @@ function area(catalogOn: boolean, extra: Partial<PluginsArea> = {}): PluginsArea
 const EMPTY = { items: [], partial: false, status: 'ready' as const, slow: false, retry: () => {} };
 const SOURCES: AreaSources = { offered: ['plugins', 'connectors', 'skills'], connectors: EMPTY, skills: EMPTY };
 
-function paint(Component: () => ReactElement, value: PluginsArea, pathname = '/plugins', query = ''): string {
+function paint(Component: () => ReactElement, value: PluginsArea, pathname = '/marketplace', query = ''): string {
   resetSlotsForTests();
   setLocale('en');
   const router = { push: () => {}, replace: () => {}, back: () => {}, forward: () => {}, refresh: () => {}, prefetch: () => {} } as never;
@@ -163,24 +163,24 @@ function paint(Component: () => ReactElement, value: PluginsArea, pathname = '/p
 
 test('the sidebar: Discover and the catalog only with the marketplace on', () => {
   const on = paint(PluginsSidebar, area(true));
-  assert.match(on, /aria-current="page"[^>]*href="\/plugins"/);
+  assert.match(on, /aria-current="page"[^>]*href="\/marketplace"/);
   assert.match(on, />Discover</);
-  assert.match(on, /href="\/plugins\/category\/other"/);
+  assert.match(on, /href="\/marketplace\/category\/other"/);
   assert.match(on, />Install a file</);
-  for (const href of ['/plugins/modules', '/plugins/skills/import', '/plugins/skills?new=1', '/plugins/connectors?new=1']) {
+  for (const href of ['/marketplace/modules', '/marketplace/skills/import', '/marketplace/skills?new=1', '/marketplace/connectors?new=1']) {
     assert.ok(!on.includes(`href="${href}"`), `${href} is reached from its page`);
   }
   assert.doesNotMatch(on, /category\/monitoring/, 'an empty category is not listed');
   const off = paint(PluginsSidebar, area(false, { canInstall: false }));
   assert.doesNotMatch(off, />Discover</);
-  assert.match(off, /aria-current="page"[^>]*href="\/plugins\/installed"/, 'the home is the installed list');
-  assert.match(off, /href="\/plugins\/category\/voice"/);
+  assert.match(off, /aria-current="page"[^>]*href="\/marketplace\/installed"/, 'the home is the installed list');
+  assert.match(off, /href="\/marketplace\/category\/voice"/);
   assert.doesNotMatch(off, /category\/appearance/, 'appearance is a type, not a domain');
   assert.doesNotMatch(off, />Install a file</);
 });
 
 test('installed: grouped, one action per row, a filter from an old address removable', () => {
-  const html = paint(InstalledScreen, area(true), '/plugins/installed', 't=theme');
+  const html = paint(InstalledScreen, area(true), '/marketplace/installed', 't=theme');
   assert.match(html, /data-group="updates"/);
   assert.doesNotMatch(html, /data-group="disabled"/, 'the type filter keeps the theme only');
   assert.match(html, /data-plugin-install="update"/);
@@ -189,21 +189,21 @@ test('installed: grouped, one action per row, a filter from an old address remov
 });
 
 test('installed: the modules are one link away, with their number, even with nothing installed', () => {
-  assert.match(paint(InstalledScreen, area(true), '/plugins/installed'), /href="\/plugins\/modules"[^>]*>Timon modules<span[^>]*>1</);
-  const bare = paint(InstalledScreen, area(false, { installed: [], views: [] }), '/plugins/installed');
-  assert.match(bare, /href="\/plugins\/modules"[^>]*>Timon modules</);
+  assert.match(paint(InstalledScreen, area(true), '/marketplace/installed'), /href="\/marketplace\/modules"[^>]*>Timon modules<span[^>]*>1</);
+  const bare = paint(InstalledScreen, area(false, { installed: [], views: [] }), '/marketplace/installed');
+  assert.match(bare, /href="\/marketplace\/modules"[^>]*>Timon modules</);
 });
 
 test('a category with the marketplace off lists what is installed, without catalog filters', () => {
-  const html = paint(ListScreen, area(false), '/plugins/category/voice');
+  const html = paint(ListScreen, area(false), '/marketplace/category/voice');
   assert.match(html, /data-plugin-row="@scope\/voice-box"/);
-  assert.match(html, /href="\/plugins\/catalog\/@scope\/voice-box"/);
+  assert.match(html, /href="\/marketplace\/catalog\/@scope\/voice-box"/);
   assert.match(html, />Turned off</);
   assert.doesNotMatch(html, /role="radiogroup"/);
 });
 
 test('a search over the catalog offers Install, never for a refused plugin', () => {
-  const html = paint(ListScreen, area(true, { views: pluginViews([], [ENTRY, REVOKED]) }), '/plugins/search');
+  const html = paint(ListScreen, area(true, { views: pluginViews([], [ENTRY, REVOKED]) }), '/marketplace/search');
   assert.match(html, /aria-label="Install Acme Notes"/);
   assert.equal(html.match(/data-plugin-install="install"/g)?.length, 1);
   assert.match(html, /role="radiogroup"/);
@@ -213,7 +213,7 @@ test('a row still says what the old card said with a badge or a quiet line', () 
   const unsigned: PluginPublic = { ...installedPlugin('home-made', '1.0.0'), signed: false };
   const [view] = pluginViews([unsigned], []);
   const views = [{ ...view!, card: { ...view!.card, awaitingApproval: true, note: 'Runs without Git' } }];
-  const html = paint(InstalledScreen, area(false, { installed: [unsigned], views }), '/plugins/installed');
+  const html = paint(InstalledScreen, area(false, { installed: [unsigned], views }), '/marketplace/installed');
   assert.match(html, />Unsigned</);
   assert.match(html, />To approve on this computer</);
   assert.match(html, />Runs without Git</);
@@ -222,7 +222,7 @@ test('a row still says what the old card said with a badge or a quiet line', () 
 test('the modules: a switch each, none for a core module', () => {
   const core: PluginPublic = { ...module_('plugins'), tier: 'core' };
   const views = pluginViews([module_('memory'), core], []);
-  const html = paint(ModulesScreen, area(false, { installed: [core], views }), '/plugins/modules');
+  const html = paint(ModulesScreen, area(false, { installed: [core], views }), '/marketplace/modules');
   assert.equal(html.match(/role="switch"/g)?.length, 1);
   assert.match(html, />Always on</);
 });

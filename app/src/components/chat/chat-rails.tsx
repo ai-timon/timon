@@ -21,7 +21,6 @@ import { t as i18n } from '@/lib/i18n';
 import { useStoredLayout } from '@/hooks/use-stored-layout';
 import { workspaceRowHandover } from '@/lib/workspace-route';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
-import { TileHandle } from '@/components/tile-header/tile-header';
 import { TileMenuButton, TileMenuItems, TilePointerMenu, useTileMenu, type TileMenuEntry } from '@/components/tile-header/tile-menu';
 import { ColumnAddButton, columnBarHover, columnFocus, useColumnBarHost, useColumnBarShown } from '@/components/widget-host/column-bar';
 import { ColumnBody, ColumnDashes, ColumnPanels, UnseenColumn, useColumnView, type ColumnView } from '@/components/widget-host/column-view';
@@ -1342,8 +1341,9 @@ function ColumnAbout({ view }: { view: ColumnView }): null {
 
 /**
  * The line of a "Column" that nothing frames, beside a conversation: its
- * dashes, its "+" on their left, its handle and its menu on their right. They
- * share the dash gestures of a framed Column and take no room of their own.
+ * dashes, its "+" on their left, its menu on their right. They share the dash
+ * gestures of a framed Column and take no room of their own. The column is
+ * dragged by the middle of the line, and moved from the keyboard by its menu.
  */
 function SideColumnLine({ view, label, items, className, onGrab }: {
   view: ColumnView;
@@ -1389,11 +1389,12 @@ function SideColumnLine({ view, label, items, className, onGrab }: {
           press.onContextMenu?.(e);
         }}
         onPointerDown={(e) => { press.onPointerDown?.(e); grab?.(e); }}
-        className={cn('flex h-6 min-w-0 items-center justify-center', grab && 'active:cursor-grabbing')}>
+        data-side-column-drag={grab ? '' : undefined}
+        title={grab ? i18n('chatPage.columnDragHint') : undefined}
+        className={cn('flex h-6 min-w-0 items-center justify-center', grab && 'cursor-move select-none')}>
         <ColumnDashes view={view} />
       </div>
       <div {...columnBarHover(id)} className={cn(controls, 'justify-end')}>
-        {grab && <TileHandle revealed title={i18n('chatPage.columnDragHint')} onPointerDown={grab} />}
         {entries.length > 0 && <TileMenuButton menu={menu} label={i18n('chatPage.columnMenu', { column: label })}>{menuItems}</TileMenuButton>}
       </div>
       {entries.length > 0 && <TilePointerMenu menu={menu}>{menuItems}</TilePointerMenu>}
