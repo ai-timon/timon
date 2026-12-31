@@ -56,6 +56,9 @@ const RETURNED = [
   'content-type', 'retry-after', 'vary', 'access-control-allow-origin', 'access-control-allow-methods', 'access-control-allow-headers', 'access-control-max-age',
 ] as const;
 
+/** Status for a client that left before there was an answer. Nobody reads it. */
+const CLIENT_GONE = 499;
+
 const refusal = (status: number, error: string, extra: Record<string, string> = {}): Response =>
   Response.json({ error, code: error, message: error }, { status, headers: { 'cache-control': 'no-store', ...extra } });
 
@@ -74,6 +77,8 @@ export async function relayChromeExtension(request: Request): Promise<Response> 
   if (method !== 'OPTIONS' && !PUBLIC_RE.test(url.pathname) && !hasExtensionToken(request.headers)) {
     return refusal(401, 'extension_token_invalid');
   }
+  // An `abort` listener added now would never fire: the daemon would be asked for a client that already left.
+  if (request.signal.aborted) return new Response(null, { status: CLIENT_GONE });
 
   const headers = new Headers();
   for (const name of FORWARDED_REQUEST) {
@@ -82,7 +87,11 @@ export async function relayChromeExtension(request: Request): Promise<Response> 
   }
   headers.set(RELAY_MARK, 'chrome-extension');
   const upstreamAbort = new AbortController();
-  const release = (): void => upstreamAbort.abort();
+  /** Ends the daemon's side and stops following the client. Safe to call twice. */
+  const release = (): void => {
+    request.signal.removeEventListener('abort', release);
+    upstreamAbort.abort();
+  };
   request.signal.addEventListener('abort', release, { once: true });
 
   const hasBody = method !== 'GET' && method !== 'OPTIONS' && request.body !== null;
@@ -94,8 +103,8 @@ export async function relayChromeExtension(request: Request): Promise<Response> 
       ...(hasBody ? { body: request.body, duplex: 'half' } : {}),
     } as RequestInit);
   } catch {
-    request.signal.removeEventListener('abort', release);
-    if (request.signal.aborted) return new Response(null, { status: 499 });
+    release();
+    if (request.signal.aborted) return new Response(null, { status: CLIENT_GONE });
     return refusal(502, 'daemon_unreachable');
   }
 
