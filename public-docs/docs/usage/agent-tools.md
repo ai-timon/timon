@@ -488,7 +488,7 @@ The CLI counterparts are `timon workflow list|get|publish|run|runs|status|cancel
 
 - `hidden` — the **complete** list of pages to hide once applied (an empty list shows every page again);
 - `order` — the main list, e.g. `["/", "/agents", "---", "/kanban"]`;
-- `footer` — the pages at the bottom of the menu, e.g. `["/plugins"]`.
+- `footer` — the pages at the bottom of the menu, e.g. `["/marketplace"]`.
 
 A list left out keeps what your menu has; a page neither list names shows at the end of the main list. A note of up to 300 characters is optional. Like `widgets_propose`, it only shows a card in the conversation: nothing changes until you apply it, and the agent is told your answer. The menu always offers to show every page again. The CLI counterparts are `timon nav get` and `timon nav propose [--hide <path>]... [--order /,/agents,---,/kanban] [--footer /plugins]`.
 
@@ -678,7 +678,8 @@ settings, a given mission. Nothing moves until you click **Go there** on the
 card shown in the conversation; the agent is told your answer. (While you run a
 guided tour with an agent, its pages open at once; you can end the tour any time.
 So does a page you ask for [during a voice conversation](./settings.md#voice-conversation-gpt-live).) It can only name
-a page of Timon, never an outside address.
+a page of Timon, never an outside address. A path that neither Timon nor a
+plugin you can open provides is refused (`unknown_page`).
 
 ## Secrets an agent creates
 
