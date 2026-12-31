@@ -3,15 +3,18 @@
 /**
  * The one header of everything that sits on a page: a widget's card, a stack
  * of them, an island, a popup. From left to right: the picto and the title (or
- * the tabs), what a drag has to say, the handle that moves it, and the buttons
- * (`tile-menu.tsx` holds the menu).
+ * the tabs), what a drag has to say, and the buttons (`tile-menu.tsx` holds the
+ * menu). No handle: the header and its title are what a thing is moved by.
  *
- * The handle and the buttons hide until the pointer is on the header
- * (`island-reveal.ts`); their room is kept, so nothing moves when they show.
+ * Something docked has its menu and its close button, nothing else; minimise
+ * belongs to a popup.
+ *
+ * The buttons hide until the pointer is on the header (`island-reveal.ts`);
+ * their room is kept, so nothing moves when they show.
  */
 
-import type { CSSProperties, HTMLAttributes, MouseEvent, PointerEvent, ReactElement, ReactNode, Ref } from 'react';
-import { GripVertical, Minus, X } from 'lucide-react';
+import type { CSSProperties, HTMLAttributes, MouseEvent, PointerEvent, ReactElement, ReactNode } from 'react';
+import { Minus, X } from 'lucide-react';
 import { revealClasses, revealZone } from '@/components/islands/island-reveal';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -31,12 +34,13 @@ export type TileHeaderProps = {
   menuItems?: ReactNode;
   menuButton?: boolean;
   onContextMenu?: (e: MouseEvent<HTMLElement>) => void;
+  /** Where no title is there to take it by (a stack of tabs): a press on the header moves it. */
+  onPointerDown?: (e: PointerEvent<HTMLElement>) => void;
   /** Said while it is dragged: which key docks it, then where to go. */
   dockHint?: 'key' | 'edge' | null;
-  /** The handle (`TileHandle`). */
-  handle?: ReactNode;
   /** Buttons of its own kind, before the menu. */
   buttons?: ReactNode;
+  /** A popup's only: a docked tile does not fold. */
   onMinimize?: () => void;
   onClose?: () => void;
   closeLabel?: string;
@@ -49,7 +53,7 @@ export type TileHeaderProps = {
 };
 
 export function TileHeader({
-  zone, revealed, hides, menu, menuLabel, menuItems, menuButton = true, onContextMenu, dockHint, handle, buttons,
+  zone, revealed, hides, menu, menuLabel, menuItems, menuButton = true, onContextMenu, onPointerDown, dockHint, buttons,
   onMinimize, onClose, closeLabel, className, style, listens, children,
 }: TileHeaderProps): ReactElement {
   return (
@@ -59,6 +63,7 @@ export function TileHeader({
       data-tile-header=""
       data-tile-menu-open={menu.open ? '' : undefined}
       onContextMenu={onContextMenu}
+      onPointerDown={onPointerDown}
       className={cn('group/head flex shrink-0 items-center gap-1 px-1.5', className)}
       style={{ height: TILE_HEADER_PX, ...style }}
     >
@@ -73,8 +78,6 @@ export function TileHeader({
           {t(dockHint === 'key' ? 'islands.drag.dockKey' : 'islands.drag.dockEdge')}
         </span>
       )}
-      {/* After the title, or the room it keeps while unseen would push the picto off the edge. */}
-      {handle}
       <div data-tile-controls="" className={cn('flex shrink-0 items-center gap-1 empty:hidden', revealClasses(hides, revealed || menu.open))}>
         {buttons}
         {menuItems && menuButton && <TileMenuButton menu={menu} label={menuLabel}>{menuItems}</TileMenuButton>}
@@ -98,45 +101,6 @@ export function TileHeader({
       </div>
       {menuItems && <TilePointerMenu menu={menu}>{menuItems}</TilePointerMenu>}
     </div>
-  );
-}
-
-const HANDLE = 'shrink-0 cursor-grab touch-none select-none rounded p-0.5 text-muted-foreground/70 transition-opacity duration-150 hover:bg-muted hover:text-foreground active:cursor-grabbing';
-
-/**
- * What moves the whole thing. Seen with the pointer on the header only; its
- * room stays, and so does its press: a finger has no hover.
- *
- * `keyboard`: the handle is a button the keyboard lifts the card by. Without
- * it, the keyboard has another way (an island moves from its title), and the
- * handle is the pointer's alone.
- */
-export function TileHandle({ revealed, title, onPointerDown, keyboard }: {
-  revealed: boolean;
-  title: string;
-  onPointerDown?: (e: PointerEvent<HTMLElement>) => void;
-  keyboard?: { ref: Ref<HTMLButtonElement>; props: HTMLAttributes<HTMLButtonElement> };
-}): ReactElement {
-  const className = cn(HANDLE, !revealed && 'opacity-0');
-  if (keyboard) {
-    return (
-      <button
-        type="button"
-        ref={keyboard.ref}
-        data-tile-handle=""
-        aria-label={title}
-        title={title}
-        className={cn(className, 'outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring')}
-        {...keyboard.props}
-      >
-        <GripVertical className="size-3.5" />
-      </button>
-    );
-  }
-  return (
-    <span data-tile-handle="" onPointerDown={onPointerDown} title={title} aria-hidden className={className}>
-      <GripVertical className="size-3.5" />
-    </span>
   );
 }
 

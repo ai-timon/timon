@@ -3,7 +3,7 @@ title: Widget
 sidebar_position: 6
 ---
 
-Declare `kind: "widget"` and a slot ending in `.widget`, then register the body component. The host supplies the frame, drag handle, remove control and resizing.
+Declare `kind: "widget"` and a slot ending in `.widget`, then register the body component. The host supplies the frame, the header it is dragged by, the remove control and resizing.
 
 ## Registration metadata
 
