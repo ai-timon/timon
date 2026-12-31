@@ -60,8 +60,8 @@ export const RUN_SEQUENCE_TOOL = {
 };
 
 /** What a model sees in the compact catalogue: the step fields are written out, the nested schema is not. */
-export const RUN_SEQUENCE_COMPACT = 'Run known steps: {op:expect|wait,condition,uid|selector|text|url,origin}'
-  + ' {op:fill,uid,value} {op:click,uid|x,y} {op:upload,files}.';
+export const RUN_SEQUENCE_COMPACT = 'Known steps: {op:expect|wait,condition,uid|selector|text|url,origin}'
+  + ' {op:fill,uid,value} {op:click,uid|x,y} {op:upload,files}';
 
 const ALLOWED = {
   expect: ['origin', 'url', 'condition', 'uid', 'selector', 'text', 'timeout'],

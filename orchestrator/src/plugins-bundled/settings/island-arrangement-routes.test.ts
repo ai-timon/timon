@@ -122,7 +122,8 @@ let savedId = '';
 test('an agent keeps its own chat\'s islands, without the shell, out of the menu, screen untouched', async () => {
   const r = await call('POST', '/api/islands/arrangements', asAgent, { name: 'Code' });
   assert.equal(r.status, 200, JSON.stringify(r.json));
-  assert.deepEqual(r.json.from, { view: '/chat', project: null });
+  // No browser of the owner reported a page: the mission's own chat, and the answer says so.
+  assert.deepEqual(r.json.from, { view: '/chat', project: null, viewFrom: 'default' });
   const arrangement = r.json.arrangement as { id: string; href: string; menu: boolean; summary: { islands: number; contents: unknown } };
   savedId = arrangement.id;
   assert.equal(arrangement.href, `/islands/${savedId}`);

@@ -30,12 +30,10 @@ import {
 import { setColumnTabs } from '@/components/widget-host/widget-columns';
 import { columnZoneOf } from '@/components/widget-host/column-widget';
 import { BOARD_ZONES } from '@/components/cockpit/cockpit-bento';
-import { chatColumnPlacements, legacyAgentsColumns, legacyChatColumns } from './chat-column-migration';
+import { CHAT_COLUMN_ZONES, chatColumnPlacements, legacyAgentsColumns, legacyChatColumns } from './chat-column-migration';
 import type { CatalogEntry } from '@/components/widget-host/widget-catalog';
 import { readColumns, type ChatColumns } from '@/components/chat/chat-columns';
 
-/** The chat's two columns (`COLUMNS` in `chat-rails.tsx`). */
-export const CHAT_COLUMN_ZONES = ['chat.left.widget', 'chat.right.widget'] as const;
 /** The product views whose starters the browser publishes. */
 export const PRODUCT_VIEWS = ['/', '/agents', '/chat'] as const;
 /** A tab the proposal opens, resolved to a fresh suffix when it is applied. */

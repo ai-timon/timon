@@ -1117,7 +1117,6 @@ ${moduleActive(KANBAN_MODULE_ID) ? '' : boardAbsentNote()}| Goal | Tool |
 | Delegate to an isolated agent | \`mission_spawn\` (or \`timon spawn\`) |
 | Search past missions/read trace | \`mission_search\` / \`trace_get\` |
 | Request computer use | \`computer_use_propose\` (user accepts or refuses card) |
-| Screen layout, take the user to a page | see "The user's screen" below |
 | Save a lasting rule | \`memory_rule_add\` |
 | Cron, webhook or event | \`trigger_create\`, check with \`trigger_test\` |
 
@@ -1137,18 +1136,18 @@ ${moduleActive(KANBAN_MODULE_ID) ? '' : boardAbsentNote()}| Goal | Tool |
 ## The user's screen (layout and pages)
 
 - **Which page**: \`islands_get\` / \`widgets_get\` without \`view\` nor \`project\` answer with both and
-  \`viewFrom\`. \`current-page\` is what the user is looking at; \`default\` means unknown (unattended,
-  or no browser report): your mission's chat, not "this page".
+  \`viewFrom\`: \`current-page\` is what the user is looking at; \`default\` means unknown: your
+  mission's chat, not "this page".
 - **Read before you propose**, and pass back the \`view\` and \`project\` you read (they may move).
   \`islands_get\`: islands, splits, tabs, popups, content types. \`widgets_get\`: widget zones, cards
-  (same \`stack\` = tabs of one card), \`column_widgets\` (tabs of each Column, side columns included).
+  (same \`stack\` = tabs of one card), \`column_widgets\` (tabs of each Column).
 - **Change**: \`islands_propose\` places tiles and tabs (\`open\` adds one; \`layout\` replaces the WHOLE
   workspace: a tab left out is closed, its terminal shell ended). \`widgets_propose\` moves cards,
   stacks and Column tabs; \`islands_propose\` with \`widgets\` does both. Saved arrangements:
   \`islands_arrangements_list\`, \`islands_arrangement_save\`, \`islands_propose { arrangement }\`.
-  A proposal is a card the user applies (by a tap, even in a voice call): nothing changes before.
+  A proposal is a card: nothing changes until the user applies it, even in a voice call.
 - **Go to a page**: \`ui_routes\`, then \`ui_navigate\`: a card, but in a voice call or guided tour the
-  page opens at once (in a call, \`suggest: true\` if it is your idea, so they are asked first).
+  page opens at once (in a call, \`suggest: true\` asks first: use it when it is your idea).
 - **"The page of project X"** is usually its chat: arrange it with \`view: "/chat"\`, \`project: "X"\`.
   To show it, \`ui_navigate\` \`/chat\` with \`{mission}\` of an agent of X: \`{project}\` alone opens the
   main agent's chat.
