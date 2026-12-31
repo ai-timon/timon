@@ -181,7 +181,7 @@ import {
   type IslandContentType,
   type IslandContentValue,
 } from './island-content';
-import { usePublishIslandSnapshot } from './use-island-snapshot';
+import { usePublishIslandDisplay, usePublishIslandSnapshot } from './use-island-snapshot';
 import { useIslandWindowMove, type IslandAim, type IslandStage, type IslandWindowMove } from './use-island-window-move';
 import { ISLANDS_SUFFIX } from '@/lib/island-presets';
 import { arrangementIdOf } from '@/lib/island-arrangements';
@@ -2757,15 +2757,17 @@ export function IslandWorkspace({ board = null, sideColumnsWidth, sideColumnsGap
     rowHandover(previousPinned),
   );
   const ambient = useMemo(() => readAmbient(pinnedRaw), [pinnedRaw]);
-  // Memoised on the stored value: a fresh default tree on every render would
-  // be a fresh one for every gesture to start from.
   const isBoard = board !== null;
   const legacy = useOptionalWidgetHost()?.sideColumnMigration;
   const migrate = useCallback((tree: IslandTree) => (
     sideColumnsWidth && legacy ? migrateSideColumnIslands(tree, legacy.columns, legacy.occupied, sideColumnsWidth, sideColumnsGap) : tree
   ), [sideColumnsWidth, sideColumnsGap, legacy]);
-  const storedView = useMemo(() => readIslandTree(raw, { board: isBoard }), [raw, isBoard]);
+  const storedView = useMemo(() => readIslandTree(raw, { board: isBoard, workspaceKey: key }), [raw, isBoard, key]);
   const view = useMemo(() => migrate(storedView), [storedView, migrate]);
+  const canAnnounce = ready && (board === null || board.ready)
+    && (sideColumnsWidth === undefined || (sideColumnsWidth > 0 && legacy?.ready === true));
+  const display = useMemo(() => board ? board.read(view) : view, [board, view]);
+  usePublishIslandDisplay(key, raw, canAnnounce ? display : null);
   const migrateRef = useRef(migrate);
   migrateRef.current = migrate;
   const tree = useMemo(() => {
@@ -2781,8 +2783,7 @@ export function IslandWorkspace({ board = null, sideColumnsWidth, sideColumnsGap
   ambientRef.current = ambient;
   const viewRef = useRef(view);
   viewRef.current = view;
-  // No row is the default tree, whose ids are drawn at each read: a replay on
-  // an empty row starts from the one on screen, which the gestures name.
+  // A replay on an empty row starts from the same default tree as the gesture.
   const defaultView = useRef<IslandTree | null>(null);
   if (raw === null) defaultView.current = storedView;
   /**
@@ -2869,7 +2870,7 @@ export function IslandWorkspace({ board = null, sideColumnsWidth, sideColumnsGap
       {...props}
       tree={tree}
       onTree={onTree}
-      announce={ready && (board === null || board.ready) && (sideColumnsWidth === undefined || (sideColumnsWidth > 0 && legacy?.ready === true))}
+      announce={canAnnounce}
       board={board}
       routeTitle={routeTitle}
       routeAgent={routeAgent}

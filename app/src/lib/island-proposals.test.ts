@@ -141,13 +141,22 @@ test('a whole layout keeps the popups; a popup tab the layout names moves into i
   assert.ok(tree.floats!.find((f) => f.leaf.tabs[0]!.content.params.sessionId === 's9')!.pinned);
 });
 
-test('a content its type refuses is left out, by title', () => {
+test('a refused tab invalidates the whole proposal and names the content', () => {
   const proposal = parseIslandsProposal({
     view: '/', layout: { root: { dir: 'row', children: [{ tabs: [{ type: HOST_ROUTE }] }, { tabs: [{ type: TERMINAL, params: {} }] }] } },
   })!;
   const out = applyIslandsProposal(proposal, defaultIslandTree(), types);
   assert.deepEqual(out.dropped, ['Terminal']);
-  assert.equal(collectLeaves(out.tree!.root).length, 1);
+  assert.equal(out.tree, null);
+});
+
+test('an untouched workspace has a stable target before its tree is stored', () => {
+  const workspaceKey = 'v2.1234567890abcdef1234567890abcdef12345678';
+  const current = readIslandTree(null, { workspaceKey });
+  const open = parseIslandsProposal({ view: '/chat', open: { content: term('a'), edge: 'right', island: current.focus } })!;
+  const reloaded = readIslandTree(null, { workspaceKey });
+  assert.equal(reloaded.focus, current.focus);
+  assert.equal(collectLeaves(applyIslandsProposal(open, reloaded, types).tree!.root).length, 2);
 });
 
 test('`open` goes through the drag\'s operations: a split, a tab, an open session moved', () => {

@@ -8,6 +8,7 @@ import { createTestAccount } from '../../../tests/helpers/accounts.js';
 import '../../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -247,6 +248,33 @@ test('an island closed before the click makes an `open` proposal stale', async (
   const stale = await call('POST', `/api/layout/proposals/${r.json.id as string}/resolve`, asOwner, { decision: 'applied' });
   assert.equal(stale.status, 409);
   assert.equal((stale.json.problems as Array<{ code: string }>)[0]?.code, 'unknown_island');
+});
+
+test('the cockpit may be proposed without a page tab, a view recalled elsewhere may not', async () => {
+  const layout = { root: { tabs: [terminal] } };
+  const cockpit = await call('POST', '/api/islands/proposals', asAgent, { view: '/', layout });
+  assert.equal(cockpit.status, 202, JSON.stringify(cockpit.json));
+  const chat = await call('POST', '/api/islands/proposals', asAgent, { view: '/chat', layout });
+  assert.equal(chat.status, 400);
+  assert.equal((chat.json.problems as Array<{ code: string }>)[0]?.code, 'route_tab');
+});
+
+test('the tree the browser drew answers only for the stored row it came from', async () => {
+  const key = workspaceKey(owner.id, '/kanban', null);
+  const drawn = {
+    v: 1, focus: 'leafa',
+    root: { id: 'splt', kind: 'split', dir: 'row', ratios: [0.5, 0.5], children: [
+      { id: 'leafa', kind: 'leaf', active: 'taba', tabs: [{ id: 'taba', content: { type: 'host:route', params: {} } }] },
+      { id: 'leafb', kind: 'leaf', active: 'tabb', tabs: [{ id: 'tabb', content: terminal }] },
+    ] },
+  };
+  const source = createHash('sha256').update('null').digest('hex');
+  dbApi.uiLayoutSet(owner.id, `island-view.${key}`, JSON.stringify({ source, tree: drawn }));
+  const islands = async () => (await call('GET', '/api/islands?view=/kanban', asAgent)).json.islands;
+  assert.equal(await islands(), 2);
+  // The row changed since the page was drawn: the old picture no longer counts.
+  dbApi.uiLayoutSet(owner.id, `${key}.islands`, JSON.stringify({ ...drawn, root: drawn.root.children[0] }));
+  assert.equal(await islands(), 1);
 });
 
 test('the widget columns of the same card are checked like a widgets proposal', async () => {
