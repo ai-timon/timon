@@ -11,13 +11,15 @@ The **Chantiers** plugin follows your work across projects, at two levels:
   check both pieces of work together. A request handled entirely by small
   delegated missions also counts as a job.
 
-The plugin is off by default. Turn it on in **Marketplace → Installed**.
+The plugin is on by default. You can turn it off in **Marketplace →
+Installed**; it then stays off when Timon is updated. No agent gets its tools
+until you attach them, as described below.
 
 ## The workstreams card
 
-On a cockpit you have not arranged yet, the **Workstreams** card appears in the
-middle, above the recent missions, as soon as the plugin is on. Otherwise, open
-the widget window of the cockpit and add it. The card reads from top to bottom:
+On a cockpit you have not arranged yet, the **Workstreams** card is in the
+middle, above the recent missions. Otherwise, open the widget window of the
+cockpit and add it. The card reads from top to bottom:
 
 | Section | What it lists |
 | --- | --- |

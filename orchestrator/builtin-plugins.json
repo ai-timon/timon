@@ -103,8 +103,7 @@
     },
     {
       "pkg": "@timon-ai/plugin-jobs",
-      "source": "../plugins/jobs",
-      "enabledByDefault": false
+      "source": "../plugins/jobs"
     },
     {
       "pkg": "@timon-ai/plugin-web-push",
