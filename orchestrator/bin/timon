@@ -5453,7 +5453,7 @@ async function cmdWidgets(argv) {
   }
   if (sub === 'propose') {
     const note = takeFlag(rest, 'note');
-    const raw = await readContent(rest, 'proposal JSON ({zones?, remove?, columns?})');
+    const raw = await readContent(rest, 'proposal JSON ({zones?, remove?, stacks?, column_widgets?})');
     let parsed;
     try {
       parsed = JSON.parse(raw);

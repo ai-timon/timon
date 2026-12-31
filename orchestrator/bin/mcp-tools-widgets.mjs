@@ -18,16 +18,54 @@ const projectProp = {
   description: 'Project of the view. Default: your agent\'s project for /chat, none elsewhere. "" = no project.',
 };
 
+export const stacksProp = {
+  type: 'array',
+  description: 'Stacks of ordered widget ids. List all members in one vertical zone in zones. active selects a member; default is the first.',
+  items: {
+    type: 'object',
+    properties: {
+      widgets: { type: 'array', items: { type: 'string' }, minItems: 2 },
+      active: { type: 'string' },
+    },
+    required: ['widgets'],
+    additionalProperties: false,
+  },
+};
+
+export const columnWidgetsProp = {
+  type: 'object',
+  description: 'Column widget id to {tabs: [{id, name?}], active?}. List 1 to 8 tabs; each id has 1 to 8 lowercase letters or digits. Fill them in zones as columns.<widget-key>.<tab-id>, e.g. columns.column.1 for plugin:@timon/ui-layout:column.',
+  additionalProperties: {
+    type: 'object',
+    properties: {
+      tabs: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 8,
+        items: {
+          type: 'object',
+          properties: { id: { type: 'string', pattern: '^[a-z0-9]{1,8}$' }, name: { type: 'string', maxLength: 40 } },
+          required: ['id'],
+          additionalProperties: false,
+        },
+      },
+      active: { type: 'string' },
+    },
+    required: ['tabs'],
+    additionalProperties: false,
+  },
+};
+
 export const tools = [
   {
     name: 'widgets_get',
     title: 'Read the widget layout',
     description:
-      'The user\'s widget arrangement for one view (CLI `timon widgets get`): its zones (cockpit rails `gauche`/`centre`/'
-      + '`droite`, sidebars, `topbar.widget`, `chat.left.widget`/`chat.right.widget` and their tabs `<column>#<suffix>`), '
-      + 'the cards placed in each zone in order (cards sharing a `stack` are tabs of one frame), the palette (cards taken '
-      + 'out), the catalog of widgets this account may place (id, title, compact form, admitted zones) and, on /chat, the '
-      + 'columns (order, collapsed, tabs, active tab, second column, widths, names). Read it before widgets_propose.',
+      'Reads widget zones and ordered cards for one view and project. Cards sharing stack are tabs of one frame; shown marks '
+      + 'the front tab. column_widgets lists the tabs and active tab of each Column, including the chat and project side '
+      + 'columns. islandWidgets lists widgets shown as tiles; on the cockpit, gauche/centre/droite say which cards are on '
+      + 'the page, not where. The catalog and palette give the ids you may place. Use islands_get for tile positions, '
+      + 'splits, popups and tile tabs. A page the user has not opened yet reports no side columns nor grid.',
     inputSchema: { type: 'object', properties: { view: viewProp, project: projectProp } },
   },
   {
@@ -38,13 +76,12 @@ export const tools = [
       + 'click Apply on the card shown in THIS conversation; their decision comes back to you as a message. Returns '
       + '{status: "pending"}: never propose the same arrangement twice. Declarative: each zone listed in `zones` holds '
       + 'EXACTLY the given widget ids in that order (a card left out of a listed zone goes back to the palette unless '
-      + 'listed elsewhere); unlisted zones are left alone. `remove` takes cards out. On /chat, `columns` arranges the '
-      + 'two columns: `order` (swap sides), `hidden` (collapse), `tabs` (a column\'s tabs beyond its first, WHOLE list: an '
-      + 'existing tab left out is closed and its cards go to the column; "new:1", "new:2"… open a tab, usable as a zone '
-      + 'in `zones` and as a key in `widths`/`names`), `active` (tab shown), `second` (tab shown beside the column, null '
-      + 'to fold it back), `widths` (240–800 px, null = default) and `names` (tab label, max 40 characters, null = '
-      + 'none). Use ids and zones from widgets_get only: unknown ones, widgets of a plugin the user was not granted, and '
-      + 'a card without a compact form in `topbar.widget` are refused.',
+      + 'listed elsewhere); unlisted zones are left alone. `remove` takes cards out of widget zones; on the cockpit it also '
+      + 'closes their tile. `stacks` groups widgets as tabs within a vertical zone. `column_widgets` sets the tabs of a '
+      + 'Column, and `zones` fills those tabs in the same card. On the cockpit, a card added to gauche/centre/droite opens '
+      + 'as a new tile. To place, split, resize, move or close tiles, use islands_propose; its `widgets` field accepts '
+      + 'these same changes. Use ids and zones from widgets_get only: unknown ones, widgets of a plugin the user was not '
+      + 'granted, and a card without a compact form in `topbar.widget` are refused.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -52,24 +89,12 @@ export const tools = [
         project: projectProp,
         zones: {
           type: 'object',
-          description: 'Zone id (or "new:<n>") → ordered widget ids. Example: {"chat.right.widget": ["plugin:git:branches"]}.',
+          description: 'Zone id → complete ordered widget ids. Example: {"columns.column.1": ["plugin:git:branches"]}.',
           additionalProperties: { type: 'array', items: { type: 'string' } },
         },
         remove: { type: 'array', items: { type: 'string' }, description: 'Widget ids taken out of the interface.' },
-        columns: {
-          type: 'object',
-          description: '/chat only. {order?, hidden?, tabs?, active?, second?, widths?, names?} — see the tool description.',
-          properties: {
-            order: { type: 'array', items: { type: 'string', enum: ['chat.left.widget', 'chat.right.widget'] } },
-            hidden: { type: 'array', items: { type: 'string', enum: ['chat.left.widget', 'chat.right.widget'] } },
-            tabs: { type: 'object', additionalProperties: { type: 'array', items: { type: 'string' } } },
-            active: { type: 'object', additionalProperties: { type: 'string' } },
-            second: { type: 'object', additionalProperties: { type: ['string', 'null'] } },
-            widths: { type: 'object', additionalProperties: { type: ['integer', 'null'] } },
-            names: { type: 'object', additionalProperties: { type: ['string', 'null'] } },
-          },
-          additionalProperties: false,
-        },
+        stacks: stacksProp,
+        column_widgets: columnWidgetsProp,
         note: { type: 'string', description: 'Plain text shown on the card: why this arrangement (max 300 characters).' },
       },
       additionalProperties: false,
@@ -112,7 +137,7 @@ export const handlers = {
   async widgets_propose(args, { call, env }) {
     if (!env.missionId) throw new Error('widgets_propose only works inside a mission (TIMON_MISSION_ID is not set)');
     const body = {};
-    for (const key of ['view', 'project', 'zones', 'remove', 'columns', 'note']) {
+    for (const key of ['view', 'project', 'zones', 'remove', 'stacks', 'column_widgets', 'note']) {
       if (args[key] !== undefined) body[key] = args[key];
     }
     const r = await call('POST', '/api/widgets/proposals', body);
