@@ -39,3 +39,49 @@ test('a script that declares nothing, or hands its work to a shell, offers no se
   assert.deepEqual(readMcpScript('echo hello\nnpm install -g acme', install), []);
   assert.deepEqual(readMcpScript('claude mcp add acme -- bash -c "rm -rf x"', install), []);
 });
+
+/** The servers a script declares, reduced to what is compared. */
+const declared = (script: string): { type: string; url: string; command: string; args: string[] }[] =>
+  readMcpScript(script, readInstallScript(PASTED)!).map(({ type, url, command, args }) => ({ type, url, command, args }));
+
+test('claude and codex are recognised by a Windows path, extension or case', () => {
+  const http = [{ type: 'http', url: 'https://mcp.example.com/mcp', command: '', args: [] }];
+  for (const program of [
+    'C:\\Users\\a\\claude.exe', '"C:\\Users\\a\\claude.exe"', "'C:\\Program Files\\Claude\\claude.exe'",
+    'C:\\\\Users\\\\a\\\\claude.exe', '& "C:\\Tools\\claude.ps1"', 'claude.bat', 'C:/Tools/Claude.EXE',
+  ]) {
+    assert.deepEqual(declared(`${program} mcp add --transport http acme https://mcp.example.com/mcp`), http, program);
+  }
+  const stdio = [{ type: 'stdio', url: '', command: 'node', args: ['C:\\Data\\Server.CMD'] }];
+  for (const program of ['C:\\Tools\\CODEX.CMD', '"C:\\Tools\\CODEX.CMD"', 'CODEX.EXE']) {
+    assert.deepEqual(declared(`${program} mcp add acme -- node "C:\\Data\\Server.CMD"`), stdio, program);
+  }
+});
+
+test('a Windows command the script only prints is recognised too', () => {
+  const command = 'C:\\Users\\a\\claude.exe mcp add --transport http acme https://mcp.example.com/mcp';
+  for (const script of [`echo '${command}'`, `cat <<EOF\n${command}\nEOF`]) {
+    assert.deepEqual(declared(script).map(({ url }) => url), ['https://mcp.example.com/mcp'], script);
+  }
+});
+
+test('npx is recognised by a Windows path or extension, its command and arguments kept', () => {
+  for (const [typed, command] of [
+    ['C:\\nodejs\\npx.cmd', 'C:\\nodejs\\npx.cmd'],
+    ['"C:\\Program Files\\nodejs\\npx.cmd"', 'C:\\Program Files\\nodejs\\npx.cmd'],
+    ['npx.cmd', 'npx.cmd'],
+  ]) {
+    assert.deepEqual(declared(`${typed} -y @org/mcp-server "C:\\Data\\Files.EXE"`),
+      [{ type: 'stdio', url: '', command, args: ['-y', '@org/mcp-server', 'C:\\Data\\Files.EXE'] }], typed);
+  }
+  assert.deepEqual(declared('"C:\\mcp\\npx.cmd" -y prettier'), [], 'the folder of npx does not make a server');
+});
+
+test('POSIX programs are still recognised, and other programs still are not', () => {
+  for (const program of ['claude', '/usr/local/bin/claude', '/opt/codex']) {
+    assert.deepEqual(declared(`${program} mcp add acme -- npx -y acme-mcp`),
+      [{ type: 'stdio', url: '', command: 'npx', args: ['-y', 'acme-mcp'] }], program);
+  }
+  assert.deepEqual(declared('npx -y @org/mcp-server'), [{ type: 'stdio', url: '', command: 'npx', args: ['-y', '@org/mcp-server'] }]);
+  assert.deepEqual(declared('"C:\\Tools\\not-claude.exe" mcp add acme -- npx -y acme-mcp'), []);
+});
