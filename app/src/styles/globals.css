@@ -1419,11 +1419,14 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
 .widget-frame > .widget-content > [data-timon-plugin] > section > header { cursor: default; }
 .widget-frame > .widget-content > section > header :is(input, textarea, [contenteditable="true"]),
 .widget-frame > .widget-content > [data-timon-plugin] > section > header :is(input, textarea, [contenteditable="true"]) { cursor: text; user-select: text; -webkit-user-select: text; }
+/* A lone widget is also lifted by the row of its own under the card's header. */
+.widget-frame:not([data-tabbed], [data-compact]) > .widget-content > section > header,
+.widget-frame:not([data-tabbed], [data-compact]) > .widget-content > [data-timon-plugin] > section > header { cursor: move; }
 /* The drag hint of a bare form, which has no header: once the pointer has
- * rested on it, all of it takes the open hand. */
-.widget-frame[data-drag-ready][data-compact] { cursor: grab; }
-/* A widget in the hand: the closed hand over the whole window until it drops. */
-.widget-dragging, .widget-dragging * { cursor: grabbing !important; }
+ * rested on it, all of it takes the move cursor. */
+.widget-frame[data-drag-ready][data-compact] { cursor: move; }
+/* A widget being moved: the same cursor over the whole window until it drops. */
+.widget-dragging, .widget-dragging * { cursor: move !important; }
 /* Untitled: the header keeps its buttons, loses its title, and goes away when
  * nothing is left in it. */
 .widget-frame[data-untitled] > .widget-content > section > header > span:first-child,

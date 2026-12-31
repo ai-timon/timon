@@ -4,8 +4,8 @@ import test from 'node:test';
 
 /**
  * The controls of a widget, with no layout mode: a card wears the header of an
- * island (`tile-header.tsx`), is lifted by it at any time, and shows its handle,
- * its menu and its close button with the pointer on it. The menu's last item
+ * island (`tile-header.tsx`), is lifted by it at any time, and shows its menu
+ * and its close button with the pointer on it. The menu's last item
  * deletes (red, undoable), a right click on the header opens the same menu, and
  * the body stays live.
  */
@@ -117,10 +117,10 @@ test('a lone card wears the header of an island, keeps a live body, and is lifte
     const { isOnTitleHandle } = await import('../components/widget-host/widget-card');
     const card = document.querySelector<HTMLElement>('[data-widget-id="plugin:fixture:card"]')!;
     const header = card.querySelector<HTMLElement>('.widget-header')!;
-    const [title, handle, controls] = Array.from(header.children);
+    const [title, controls] = Array.from(header.children);
+    assert.equal(header.children.length, 2, 'the title and the buttons, no handle');
     assert.equal(title!.querySelector('[data-tile-title]')!.textContent, 'Card');
-    assert.ok(handle!.hasAttribute('data-tile-handle') && handle!.hasAttribute('aria-roledescription'), 'the keyboard lifts it by the handle');
-    assert.ok(handle!.classList.contains('opacity-0'), 'unseen until the header is pointed at');
+    assert.ok(title!.hasAttribute('data-card-title'), 'the keyboard lifts it by its title, or from the menu');
     assert.ok(controls!.hasAttribute('data-tile-controls') && controls!.classList.contains('opacity-0'));
     const [menu, close] = Array.from(controls!.querySelectorAll('button'));
     assert.match(menu!.getAttribute('aria-label') ?? '', /Settings of Card/);
@@ -181,29 +181,29 @@ const mouse = (dom: { window: { MouseEvent: typeof MouseEvent } }, type: string,
   target.dispatchEvent(event);
 };
 
-test('the handle and the buttons of a card show with the pointer on its header, and only there', async () => {
+test('the buttons of a card show with the pointer on its header, and only there', async () => {
   const { React, dom, cleanup } = await mountZones([
     { id: 'plugin:fixture:card', rail: 'droite', rang: 0, hauteur: 200 },
   ]);
   try {
     const card = document.querySelector<HTMLElement>('[data-widget-id="plugin:fixture:card"]')!;
-    const shown = () => ['[data-tile-handle]', '[data-tile-controls]'].map((part) => !card.querySelector(part)!.classList.contains('opacity-0'));
+    const shown = () => !card.querySelector('[data-tile-controls]')!.classList.contains('opacity-0');
     const point = (type: string, target: Element) => React.act(async () => { mouse(dom, type, target); });
-    assert.deepEqual(shown(), [false, false]);
+    assert.equal(shown(), false);
     await point('pointerover', card.querySelector('.widget-header [data-tile-title]')!);
-    assert.deepEqual(shown(), [true, true], 'at once, like an island');
+    assert.equal(shown(), true, 'at once, like an island');
     await point('pointerover', card.querySelector('[data-body] p')!);
-    assert.deepEqual(shown(), [false, false], 'the content asks for nothing');
+    assert.equal(shown(), false, 'the content asks for nothing');
     await point('pointerover', card.querySelector('.widget-content > section > header')!);
-    assert.deepEqual(shown(), [true, true], 'the row of the widget is still its header');
+    assert.equal(shown(), true, 'the row of the widget is still its header');
     await point('pointerleave', card);
-    assert.deepEqual(shown(), [false, false]);
+    assert.equal(shown(), false);
   } finally {
     await cleanup();
   }
 });
 
-test('a widget of the top bar has no header: its handle and its menu come once the pointer has rested on it', async () => {
+test('a widget of the top bar has no header: its menu comes once the pointer has rested on it', async () => {
   const { React, dom, until, cleanup } = await mountZones([
     { id: 'plugin:fixture:bell', rail: 'topbar.widget', rang: 0, hauteur: 36 },
   ]);
@@ -211,9 +211,9 @@ test('a widget of the top bar has no header: its handle and its menu come once t
     const card = document.querySelector<HTMLElement>('[data-widget-id="plugin:fixture:bell"]')!;
     await React.act(async () => { mouse(dom, 'pointermove', card.querySelector('[data-form]')!); });
     assert.equal(card.getAttribute('data-drag-ready'), null, 'not at once');
-    assert.ok(!card.querySelector('[data-tile-header], [data-tile-handle], [data-tile-menu-button]'));
+    assert.ok(!card.querySelector('[data-tile-header], [data-tile-menu-button]'));
     await until(() => card.getAttribute('data-drag-ready') === 'true', 'the hint after the delay');
-    assert.ok(card.querySelector('[data-tile-handle]') && card.querySelector('[data-tile-menu-button]'));
+    assert.ok(card.querySelector('[data-tile-menu-button]'));
     await React.act(async () => { card.dispatchEvent(new dom.window.MouseEvent('pointerout', { bubbles: true, relatedTarget: document.body })); });
     await until(() => card.getAttribute('data-drag-ready') === null, 'leaving the widget to hide them');
   } finally {
@@ -269,7 +269,7 @@ test('a right click on the title opens the menu; the body and a field keep the b
     await React.act(async () => { assert.equal(press(card.querySelector('.widget-header [data-tile-title]')!), true); });
     await until(() => document.querySelectorAll('[role="menu"]').length > 0, 'the right click to open the menu');
     assert.equal(document.querySelectorAll('[role="menu"]').length, 1);
-    assert.deepEqual(menuEntries().map((item) => item.dataset.tileMenu), ['hide-header', 'appearance', 'delete'],
+    assert.deepEqual(menuEntries().map((item) => item.dataset.tileMenu), ['move', 'hide-header', 'appearance', 'delete'],
       'the looks are behind one entry; no popup without an island workspace to open it in');
     const anchor = document.querySelector<HTMLElement>('[data-menu-pointer]')!;
     assert.deepEqual([anchor.style.left, anchor.style.top, anchor.parentElement === document.body], ['40px', '50px', true], 'under the pointer, whatever box the card sits in');
@@ -314,7 +314,7 @@ test('a stack wears the same header around its tabs, and a right click on a tab 
     assert.equal(isOnTitleHandle(card, tab, shape), false, 'a press on a tab is the tab\'s own drag');
     assert.equal(isOnTitleHandle(card, tab, shape, true), true, 'but the tab is a title for the right click');
     await React.act(async () => { mouse(dom, 'pointerover', tab); });
-    assert.ok(!card.querySelector('.widget-header :is([data-tile-handle], [data-tile-menu-button], [data-tile-close])'));
+    assert.ok(!card.querySelector('.widget-header :is([data-tile-menu-button], [data-tile-close])'));
     assert.equal(card.querySelectorAll('[data-tile-tab-close]').length, 2);
     const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 });
     await React.act(async () => { tab.dispatchEvent(menu); });

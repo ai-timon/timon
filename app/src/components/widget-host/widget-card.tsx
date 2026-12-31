@@ -7,7 +7,7 @@ import { accessOfWidget, computerAccess } from '@/lib/computer-access';
 import { revealZone, useIslandReveal, useIslandRevealed } from '@/components/islands/island-reveal';
 import { Picto } from '@/components/picto';
 import { TileProblemMark } from '@/components/tile-header/tile-about';
-import { TILE_HEADER_PX, TileHandle, TileHeader, TileTitle } from '@/components/tile-header/tile-header';
+import { TILE_HEADER_PX, TileHeader, TileTitle } from '@/components/tile-header/tile-header';
 import { TileMenuButton, TilePointerMenu, useTileMenu } from '@/components/tile-header/tile-menu';
 import { TileTab, TileTabStrip } from '@/components/tile-header/tile-tabs';
 import { moveKeyOf, tabForKey } from '@/lib/island-keyboard';
@@ -59,6 +59,7 @@ function WidgetTab({ entry, selected, panelId, side, count, attention: waiting, 
     close={{ onClick: () => host.onRemove(entry.id) }}
     className={isDragging ? 'opacity-40' : undefined}
     button={{
+      className: 'cursor-move',
       id: `tab-${entry.id}`,
       'aria-controls': panelId,
       'aria-keyshortcuts': 'M Shift+M Delete Shift+F10',
@@ -104,7 +105,12 @@ function WidgetTabEnd({ entry, members }: { entry: WidgetLayout; members: Widget
  *  bar keep their own click, and a tab lifts itself. */
 const INTERACTIVE = 'button, a[href], input, textarea, select, label, summary, [role="button"], [role="tab"], [role="menuitem"], [role="slider"], [contenteditable=""], [contenteditable="true"], [data-no-drag]';
 
-/** How long the pointer rests on a bare form before its handle and its menu show. */
+/** A bare form has no header: its buttons are often all there is to take it
+ *  by, and the pointer's threshold keeps their click. A field keeps its press,
+ *  a link the browser's own drag, a menu's button the press that opens it. */
+const BARE_INTERACTIVE = 'a[href], input, textarea, select, label, [role="slider"], [contenteditable=""], [contenteditable="true"], [data-no-drag], [aria-haspopup="menu"]';
+
+/** How long the pointer rests on a bare form before its menu shows. */
 export const DRAG_HINT_DELAY = 2000;
 
 /** What the card's header is called for its controls: each card has a store of its own (`useIslandReveal`). */
@@ -120,8 +126,8 @@ const isOwn = (frame: HTMLElement | null, target: Element): boolean => frame !==
 
 /**
  * Whether a press at `target` lifts the card: its header (between the tabs,
- * for a stack) and the row of its own under it, the whole of a bare form —
- * never a control.
+ * for a stack) and the row of its own under it, never a control; the whole of
+ * a bare form, its buttons included (`BARE_INTERACTIVE`).
  */
 export function isOnTitleHandle(
   frame: HTMLElement, target: Element, shape: { bare: boolean; tabbed: boolean }, includeTabs = false,
@@ -132,7 +138,7 @@ export function isOnTitleHandle(
   const tab = shape.tabbed ? target.closest('.widget-tabbar [data-tile-tab]') : null;
   if (tab && frame.contains(tab)) return includeTabs;
   if (!includeTabs && target.closest('[data-tile-tab-strip]') === target) return false;
-  const control = target.closest(INTERACTIVE);
+  const control = target.closest(shape.bare ? BARE_INTERACTIVE : INTERACTIVE);
   if (control && frame.contains(control)) return false;
   if (shape.bare || target.closest('.widget-header')) return true;
   return !shape.tabbed && isInOwnHeader(frame, target);
@@ -142,12 +148,13 @@ export function isOnTitleHandle(
  * drag sources so they can be detached, reordered or docked into another stack.
  *
  * A card wears the header every tile has (`tile-header.tsx`): its picto and
- * its title, or its tabs, then the handle, the menu and the close button,
- * which show with the pointer on it. The widget says neither its title nor its
- * count again; what is left of its own header, its buttons, is a row under it.
+ * its title, or its tabs, then the menu and the close button, which show with
+ * the pointer on it. The widget says neither its title nor its count again;
+ * what is left of its own header, its buttons, is a row under it.
  *
  * There is no layout mode: a card is lifted by its header at any time, and the
- * menu also opens by a right click there. Heights are the zone's business
+ * menu also opens by a right click there. From the keyboard, "Move" in the menu
+ * lifts it, as does M on its title or its tab. Heights are the zone's business
  * (`WidgetZone`): a card only receives its share of the column, `part`.
  *
  * A card may hide its header (`headerHidden`): its content then takes the whole
@@ -161,9 +168,9 @@ export function isOnTitleHandle(
  * card would jump from one to another.
  *
  * On a horizontal zone (the top bar) a card has no frame of its own: no height,
- * no header, no docking — a stack of tabs has no room on a 36px line. The
- * handle and the menu come next to the widget's flat form, once the pointer
- * has rested on it (`DRAG_HINT_DELAY`).
+ * no header, no docking — a stack of tabs has no room on a 36px line. It is
+ * lifted by any of it, and the menu comes next to the widget's flat form, once
+ * the pointer has rested on it (`DRAG_HINT_DELAY`).
  *
  * A compact column (a sidebar) does the same for a widget that has a compact
  * form (`bar: true`) and stands alone: it takes its natural height, its icons
@@ -191,7 +198,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   // its tabs.
   const untitled = !grouped && !!entry.untitled;
   const tabbed = grouped;
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({ id: tabbed ? `frame:${entry.id}` : entry.id });
+  const { listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({ id: tabbed ? `frame:${entry.id}` : entry.id });
   const [menuTabId, setMenuTabId] = useState<string | null>(null);
   const menu = useTileMenu(() => setMenuTabId(null));
   const { setNodeRef: setDockRef, isOver } = useDroppable({ id: `dock:${entry.id}`, disabled: bare || !host.editing || host.dragging === entry.id });
@@ -231,7 +238,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
     isOwn(frame.current, el) && (el.closest('[data-island-reveal]') || isInOwnHeader(frame.current!, el)) ? CARD_REVEAL : null
   ));
   const revealed = useIslandRevealed(reveal, CARD_REVEAL);
-  // A bare form has no header: its handle and its menu wait for the pointer to rest on it.
+  // A bare form has no header: its menu waits for the pointer to rest on it.
   const [hintShown, setHintShown] = useState(false);
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const disarm = useCallback(() => {
@@ -256,28 +263,34 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
   const about = abouts[entry.id] ?? null;
   const menuEntry = tabbed && menu.open ? members.find(({ id }) => id === menuTabId) ?? entry : entry;
   const moveFromMenu = () => {
-    const tab = document.getElementById(`tab-${menuEntry.id}`);
+    // What the keyboard lifts it by: the tab of a stack, the title of a card, a bare form itself.
+    const target = tabbed ? document.getElementById(`tab-${menuEntry.id}`)
+      : bare ? frame.current : frame.current?.querySelector<HTMLElement>('[data-card-title]');
     // Let the menu release focus before handing control to dnd-kit's keyboard sensor.
-    tab?.ownerDocument.defaultView?.requestAnimationFrame(() => {
-      tab?.focus({ preventScroll: true });
-      tab?.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true, cancelable: true }));
+    target?.ownerDocument.defaultView?.requestAnimationFrame(() => {
+      target.focus({ preventScroll: true });
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true, cancelable: true }));
     });
+  };
+  /** The keys of what a lone widget is lifted by; a key from a control inside stays the control's. */
+  const liftByKey = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
+    (listeners?.onKeyDown as React.KeyboardEventHandler<HTMLElement> | undefined)?.(e);
   };
   const menuItems = <WidgetMenuItems entry={menuEntry} grouped={grouped} bare={bare} headerHidden={headerHidden} about={abouts[menuEntry.id] ?? null} extra={[
     ...menus[menuEntry.id] ?? [],
-    ...(tabbed ? [{
-      key: 'move-tab', label: t('cockpit.board.move', { title: host.widget(menuEntry.id)?.title ?? widget.title }),
+    {
+      key: tabbed ? 'move-tab' : 'move', label: t('cockpit.board.move', { title: host.widget(menuEntry.id)?.title ?? widget.title }),
       icon: <Move className="size-4" aria-hidden />, onSelect: moveFromMenu,
-    }] : []),
+    },
   ]} />;
   const showTools = bare ? hintShown || menu.open || host.paletteOpen : columnAlone ? barShown : revealed || host.paletteOpen;
-  // The keyboard lifts the card by its handle, a real button.
-  const handle = <TileHandle revealed={showTools} title={t('cockpit.board.move', { title: widget.title })} keyboard={{ ref: setActivatorNodeRef, props: { ...attributes, ...listeners } }} />;
-  // On a bare form the handle leads and the menu follows, in a box as tall as the line.
+  // On a bare form the menu follows the widget, in a box as tall as the line.
   const inline = bare && showTools ? <span className="flex shrink-0 items-center self-center"><TileMenuButton menu={menu} label={menuLabel}>{menuItems}</TileMenuButton></span> : null;
-  const leadingGrip = bare && showTools ? <span className="flex shrink-0 items-center self-center">{handle}</span> : null;
   const count = counts[entry.id] ?? null;
-  return <div ref={(node) => { setNodeRef(node); frame.current = node; }}
+  return <div ref={(node) => { setNodeRef(node); frame.current = node; if (bare) setActivatorNodeRef(node); }}
+    tabIndex={bare ? -1 : undefined}
+    onKeyDown={bare ? liftByKey : undefined}
     onPointerDown={(e) => {
       if (e.button !== 0 || fingerSlides(e, mobile, host.editing) || !onTitle(e)) return;
       (listeners?.onPointerDown as React.PointerEventHandler<HTMLDivElement> | undefined)?.(e);
@@ -318,7 +331,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
     data-orientation={orientation}
     data-compact={bare || undefined}
     style={mobile || bare || part === undefined ? undefined : { flex: `${part} 0 0px`, minHeight: minimum }}
-    className={cn('widget-frame group/widget relative flex shrink-0', horizontal ? 'h-full items-center' : 'min-w-0 flex-col', !bare && 'widget-framed rounded-xl border border-border bg-card', !bare && !isColumnWidget(entry.id) && 'overflow-hidden', tabbed && 'widget-stack', isDragging && 'opacity-40')}>
+    className={cn('widget-frame group/widget relative flex shrink-0', horizontal ? 'h-full items-center' : 'min-w-0 flex-col', bare && 'outline-none focus-visible:ring-2 focus-visible:ring-ring', bare && host.editing && 'touch-none', !bare && 'widget-framed rounded-xl border border-border bg-card', !bare && !isColumnWidget(entry.id) && 'overflow-hidden', tabbed && 'widget-stack', isDragging && 'opacity-40')}>
     {/* The whole card carries the frame, and the header lives INSIDE it, at
         the top, with no line separating it from the content. */}
     {!bare && <TileHeader
@@ -329,14 +342,15 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
       menuLabel={menuLabel}
       menuItems={menuItems}
       menuButton={!tabbed}
-      handle={!tabbed && handle}
       onClose={tabbed ? undefined : () => host.onRemove(entry.id)}
       closeLabel={t('widgets.remove', { title: widget.title })}
       listens={columnAlone ? { 'data-column-bar': entry.id, ...columnBarHover(entry.id), ...columnFocus(entry.id) } : undefined}
-      className={cn('widget-header z-[1] cursor-grab active:cursor-grabbing', columnAlone ? cn('absolute inset-x-0 top-0', columnBarClasses(barShown)) : 'relative', tabbed && 'widget-tabbar')}
+      // A finger on a header lifts the card rather than scrolling, except where it slides a phone's page.
+      className={cn('widget-header z-[1] cursor-move', (!mobile || host.editing) && 'touch-none', columnAlone ? cn('absolute inset-x-0 top-0', columnBarClasses(barShown)) : 'relative', tabbed && 'widget-tabbar')}
       style={{ height: TILE_HEADER_PX }}
     >
-      {!tabbed && <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      {!tabbed && <div ref={setActivatorNodeRef} data-card-title="" tabIndex={-1} aria-keyshortcuts="M" onKeyDown={liftByKey}
+        className="flex min-w-0 flex-1 items-center gap-1.5 rounded outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         {columnAlone ? <ColumnAddButton actions={about?.actions} />
           : widget.icon && <span data-tile-picto="" className="flex shrink-0 text-muted-foreground"><Picto icon={widget.icon} className="size-4" /></span>}
         <TileTitle hidden={untitled || columnAlone}>{widget.title}</TileTitle>
@@ -364,7 +378,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
           host.onRemove(id);
           owner.defaultView?.requestAnimationFrame(() => {
             const control = owner.getElementById(`tab-${next}`)
-              ?? Array.from(owner.querySelectorAll<HTMLElement>('[data-widget-id]')).find((card) => card.dataset.widgetId === next)?.querySelector<HTMLElement>('[data-tile-handle]');
+              ?? Array.from(owner.querySelectorAll<HTMLElement>('[data-widget-id]')).find((card) => card.dataset.widgetId === next)?.querySelector<HTMLElement>('[data-card-title]');
             control?.focus({ preventScroll: true });
           });
           return;
@@ -385,8 +399,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
     {headerHidden && !headerShown && about && about.problems.length > 0 && <div {...revealZone(CARD_REVEAL)} className="absolute right-2 top-2 z-[25] rounded bg-card p-0.5">
       <TileProblemMark about={about} />
     </div>}
-    {leadingGrip}
-    {bare && <TilePointerMenu menu={menu}>{menuItems}</TilePointerMenu>}
+    {bare &&<TilePointerMenu menu={menu}>{menuItems}</TilePointerMenu>}
     {/* One panel per member, keyed, so a widget that publishes a count
         (`liveCount`) stays mounted behind the front tab and keeps it true;
         any other member is painted only in front. */}

@@ -138,25 +138,23 @@ test('a card, an island and a popup wear one header, with its controls at the ri
   const w = await mount(t);
   for (const [holder, buttons] of [
     [w.card()!, ['tileMenuButton', 'tileClose']],
-    [w.board('docked'), ['tileMenuButton', 'tileMinimize', 'tileClose']],
+    [w.board('docked'), ['tileMenuButton', 'tileClose']],
     [w.board('popup'), ['tileMenuButton', 'tileMinimize', 'tileClose']],
   ] as const) {
     const header = holder.querySelector<HTMLElement>('[data-tile-header]')!;
     assert.ok(header.querySelector('[data-tile-title]')?.textContent);
-    const [handle, controls] = Array.from(header.children).slice(-2) as HTMLElement[];
-    assert.ok(handle!.hasAttribute('data-tile-handle'), 'the handle, between the title and the buttons');
-    assert.ok(handle!.classList.contains('opacity-0'), 'unseen until the header is pointed at');
-    assert.deepEqual(Array.from(controls!.querySelectorAll('button')).map((button) => Object.keys(button.dataset).find((key) => key.startsWith('tile'))), buttons);
+    const controls = header.lastElementChild as HTMLElement;
+    assert.deepEqual(Array.from(controls.querySelectorAll('button')).map((button) => Object.keys(button.dataset).find((key) => key.startsWith('tile'))), buttons);
     await w.act(() => { header.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
-    assert.ok(!handle!.classList.contains('opacity-0'));
+    assert.ok(!controls.classList.contains('opacity-0'));
   }
 });
 
 test('their menu opens under the pointer, says the same things in the same order, and keeps the looks one level down', async (t) => {
   const w = await mount(t);
   for (const [holder, expected, looks] of [
-    [w.card()!, ['popup', 'hide-header', 'appearance', 'delete'], ['borderless', 'transparent', 'untitled']],
-    [w.board('docked'), ['popup', 'hide-header', 'appearance', 'close'], ['borderless', 'transparent', 'untitled']],
+    [w.card()!, ['move', 'popup', 'hide-header', 'appearance', 'delete'], ['borderless', 'transparent', 'untitled']],
+    [w.board('docked'), ['move-island', 'popup', 'hide-header', 'appearance', 'close'], ['borderless', 'transparent', 'untitled']],
     [w.board('popup'), ['dock', 'pin', 'minimize', 'appearance', 'close'], ['borderless', 'transparent', 'untitled']],
   ] as const) {
     await w.openMenu(holder);
@@ -197,7 +195,7 @@ test('the page\'s own island has the menu too: its header and its look, nothing 
   const w = await mount(t);
   const page = Array.from(document.querySelectorAll<HTMLElement>('[data-island]')).find((el) => el !== w.board('docked') && el !== w.board('popup'))!;
   await w.openMenu(page);
-  assert.deepEqual(w.entries(), ['appearance']);
+  assert.deepEqual(w.entries(), ['move-island', 'appearance']);
 });
 
 test('a card opened as a popup is the same widget: it brings its look, and what is chosen there is the card\'s', async (t) => {
