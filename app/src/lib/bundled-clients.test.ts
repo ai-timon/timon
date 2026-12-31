@@ -43,11 +43,11 @@ test('the main nav entries come from the modules, ranked, not from a hard list',
   mountBundledClients(null);
   const entries = slotEntries('nav.item');
   // Named, not counted: an entry whose module became a package comes with that package.
-  for (const href of ['/', '/agents', '/multichat', '/activity', '/plugins']) {
+  for (const href of ['/', '/agents', '/multichat', '/activity', '/marketplace']) {
     assert.ok(entries.some((e) => e.key === href), `no entry for ${href}`);
   }
   // One entry for plugins, connectors and skills.
-  assert.deepEqual(entries.map((e) => e.key).filter((k) => ['/plugins', '/capabilities', '/mcp', '/skills'].includes(String(k))), ['/plugins']);
+  assert.deepEqual(entries.map((e) => e.key).filter((k) => ['/marketplace', '/capabilities', '/mcp', '/skills'].includes(String(k))), ['/marketplace']);
   // One entry for agents and projects: the grid is a view of `/agents`.
   assert.ok(entries.some((e) => e.key === '/agents'));
   assert.ok(!entries.some((e) => e.key === '/projects'));

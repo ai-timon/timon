@@ -61,7 +61,7 @@ function paint(Component: () => ReactElement, value: PluginsArea, query = ''): s
   const router = { push: () => {}, replace: () => {}, back: () => {}, forward: () => {}, refresh: () => {}, prefetch: () => {} } as never;
   return renderToStaticMarkup(
     createElement(AppRouterContext.Provider, { value: router },
-      createElement(PathnameContext.Provider, { value: '/plugins/installed' },
+      createElement(PathnameContext.Provider, { value: '/marketplace/installed' },
         createElement(SearchParamsContext.Provider, { value: new URLSearchParams(query) },
           createElement(PluginsAreaProvider, { value }, createElement(Component))))),
   );

@@ -58,8 +58,8 @@ test('the MCP page moved, the MCP endpoint did not', async () => {
   // A browser goes on to the page, which forwards it with its parameters.
   const browser = new NextRequest('http://localhost:3100/mcp?oauth=success', { headers: { accept: 'text/html', cookie: `${SESSION_COOKIE}=s` } });
   assert.equal(proxy(browser).headers.get('x-middleware-rewrite'), null);
-  assert.equal(legacyAreaTarget('mcp', browser.nextUrl.searchParams), '/plugins/connectors?oauth=success');
-  for (const path of ['/plugins/connectors', '/plugins/connectors/connected', '/plugins/connectors/item/mcp']) {
+  assert.equal(legacyAreaTarget('mcp', browser.nextUrl.searchParams), '/marketplace/connectors?oauth=success');
+  for (const path of ['/marketplace/connectors', '/marketplace/connectors/connected', '/marketplace/connectors/item/mcp']) {
     assert.equal(mcpRelayRewrite(req('POST'), path), null, path);
   }
 });

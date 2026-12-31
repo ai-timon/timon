@@ -107,7 +107,7 @@ export function pageModel(
     palette: installed?.palette ?? plugin?.palette ?? null,
     // A package that names no author is at least named.
     publisher: plugin?.publisher.displayName ?? view?.publisher ?? (installed?.source === 'third-party' ? installed.pkg : null),
-    publisherHref: page?.publisherHref ?? (view?.publisherHandle ? `/plugins/publishers/${encodeURIComponent(view.publisherHandle)}` : null),
+    publisherHref: page?.publisherHref ?? (view?.publisherHandle ? `/marketplace/publishers/${encodeURIComponent(view.publisherHandle)}` : null),
     trust: plugin?.trust ?? view?.trust ?? null,
     installs: plugin?.installs ?? view?.installs ?? null,
     installed,

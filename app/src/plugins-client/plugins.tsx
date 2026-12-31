@@ -28,7 +28,7 @@ export const corePluginsClient: BundledClientPlugin = {
     // One entry for the area: whoever may see one of its spaces gets it.
     if (offeredSpaces(ctx.caps).length > 0) {
       registerNavItem(ctx, {
-        href: '/plugins', labelKey: 'nav.plugins', icon: Store, order: 270, allowed: true,
+        href: '/marketplace', labelKey: 'nav.plugins', icon: Store, order: 270, allowed: true,
         activeRoutes: ['/connectors/google'],
       });
     }

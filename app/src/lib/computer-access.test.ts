@@ -17,7 +17,7 @@ test('a page is open only by its exact path', () => {
   assert.equal(accessOfRoute('/kanban'), 'act');
   assert.equal(accessOfRoute('/kanban/'), 'act');
   assert.equal(accessOfRoute('/chat'), 'see');
-  for (const closed of ['/kanban/pipelines', '/pipelines', '/secrets', '/settings', '/plugins', '/mcp', '/profile', '/license', '/triggers', '/terminal',
+  for (const closed of ['/kanban/pipelines', '/pipelines', '/secrets', '/settings', '/marketplace', '/mcp', '/profile', '/license', '/triggers', '/terminal',
     '/chat/other', '/a-plugin-nobody-reviewed', '/constructor', '/__proto__', null]) {
     assert.equal(accessOfRoute(closed), 'none', String(closed));
   }

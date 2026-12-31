@@ -18,7 +18,7 @@ const SPACE_ZONE: Readonly<Record<AreaSpace, string | null>> = {
 
 /** The permission alone: what a deep link to the space asks for, hidden zone or not. */
 export function spaceGranted(caps: Capabilities | null, space: AreaSpace): boolean {
-  if (space === 'plugins') return isNavSurfaceAllowed(caps, '/plugins', '@timon/plugins');
+  if (space === 'plugins') return isNavSurfaceAllowed(caps, '/marketplace', '@timon/plugins');
   // The permission catalogue still names the two pages these spaces replace.
   return isNavSurfaceAllowed(caps, space === 'connectors' ? '/mcp' : '/skills');
 }
@@ -33,11 +33,11 @@ export function offeredSpaces(caps: Capabilities | null): AreaSpace[] {
   return AREA_SPACES.filter((space) => spaceOffered(caps, space));
 }
 
-/** The home of each space, and the space every path under `/plugins` belongs to. */
+/** The home of each space, and the space every path under `/marketplace` belongs to. */
 const HOMES: Readonly<Record<string, AreaSpace>> = {
-  '/plugins': 'plugins',
-  '/plugins/connectors': 'connectors',
-  '/plugins/skills': 'skills',
+  '/marketplace': 'plugins',
+  '/marketplace/connectors': 'connectors',
+  '/marketplace/skills': 'skills',
 };
 
 /**
@@ -46,7 +46,7 @@ const HOMES: Readonly<Record<string, AreaSpace>> = {
  * theirs.
  */
 export function isAreaRouteAllowed(caps: Capabilities | null, pathname: string): boolean | null {
-  if (pathname !== '/plugins' && !pathname.startsWith('/plugins/')) return null;
+  if (pathname !== '/marketplace' && !pathname.startsWith('/marketplace/')) return null;
   if (spaceGranted(caps, spaceOfPath(pathname))) return true;
   return Object.hasOwn(HOMES, pathname) && AREA_SPACES.some((space) => spaceGranted(caps, space));
 }
