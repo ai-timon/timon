@@ -11,6 +11,7 @@
  * The block is validated again here, field by field: an event payload is
  * data, and data from the stream is not trusted to be what the daemon wrote.
  */
+import { t } from './i18n';
 
 export type ChatMediaKind = 'image' | 'video';
 export type ChatMediaSource = 'file' | 'url' | 'data' | 'generated';
@@ -73,6 +74,13 @@ export function parseGeneratedMedia(items: unknown): ChatMediaBlock[] {
     out.push({ file: item.file, kind: 'image', mime: item.mime, source: 'generated' });
   }
   return out;
+}
+
+/** Where a block comes from, in words; also its name when it has no caption. */
+export function mediaProvenance(block: ChatMediaBlock): string {
+  if (block.source === 'generated') return t('chatMedia.generated');
+  if (block.source === 'url' && block.host) return t('chatMedia.fromHost', { host: block.host });
+  return t(block.kind === 'video' ? 'chatMedia.video' : 'chatMedia.image');
 }
 
 /** Same-origin, through the Next proxy. `file` is validated, the mission id

@@ -22,7 +22,7 @@ import { Download, Maximize2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { SlotSingle } from '@/lib/plugin-host/render';
 import { CHAT_MEDIA_SLOT } from '@/lib/plugin-host/slots';
-import { chatMediaDownloadUrl, chatMediaUrl, type ChatMediaBlock } from '@/lib/chat-media';
+import { chatMediaDownloadUrl, chatMediaUrl, mediaProvenance, type ChatMediaBlock } from '@/lib/chat-media';
 import { t } from '@/lib/i18n';
 
 export { CHAT_MEDIA_SLOT };
@@ -44,12 +44,6 @@ export function ChatMediaSlot({ block, missionId }: ChatMediaValue) {
   );
 }
 
-function provenance(block: ChatMediaBlock): string {
-  if (block.source === 'generated') return t('chatMedia.generated');
-  if (block.source === 'url' && block.host) return t('chatMedia.fromHost', { host: block.host });
-  return t(block.kind === 'video' ? 'chatMedia.video' : 'chatMedia.image');
-}
-
 /** The product's card: preview, enlarge, download. */
 export function ChatMediaCard() {
   const value = useChatMedia();
@@ -58,7 +52,7 @@ export function ChatMediaCard() {
   if (!value) return null;
   const { block, missionId } = value;
   const src = chatMediaUrl(missionId, block.file);
-  const label = block.caption || provenance(block);
+  const label = block.caption || mediaProvenance(block);
 
   if (failed) {
     return (
@@ -102,7 +96,7 @@ export function ChatMediaCard() {
       )}
       <figcaption className="chat-media-bar">
         <span className="chat-media-caption">{label}</span>
-        {block.caption && <span className="chat-media-note">{provenance(block)}</span>}
+        {block.caption && <span className="chat-media-note">{mediaProvenance(block)}</span>}
         <span className="chat-media-actions">
           {block.kind === 'image' && (
             <button type="button" className="chat-media-action" onClick={() => setOpen(true)}>
