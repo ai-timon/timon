@@ -9,7 +9,8 @@ import { afterEach, test } from 'node:test';
 const { mountOfficialProviders, stubCliBinaries } = await import('../../tests/helpers/official-providers.js');
 await stubCliBinaries('claude', 'codex', 'grok');
 await mountOfficialProviders();
-const { defaultEquivalentFallback } = await import('./equivalence.js');
+const { catalogBackend } = await import('./catalog.js');
+const { defaultEquivalentFallback, tierOf } = await import('./equivalence.js');
 const { rememberQuotaGroups, forgetQuotaGroups } = await import('./quota-groups.js');
 
 /** opus and fable are both flagships, sonnet is mid, haiku small. */
@@ -54,6 +55,25 @@ test('without quota groups the walk over the other backends is unchanged', () =>
   assert.deepEqual(defaultEquivalentFallback('claude', 'haiku', () => true), { backend: 'codex', model: 'gpt-5.6-luna' });
   assert.equal(defaultEquivalentFallback('claude', 'opus', (backend) => backend === 'grok')?.backend, 'grok');
   assert.equal(defaultEquivalentFallback('claude', 'opus', () => false), null);
+});
+
+test('with no model named, the tier kept is the one of the default model', () => {
+  const defaultModel = catalogBackend('grok')?.defaultModel;
+  assert.equal(tierOf('grok', defaultModel), 'flagship');
+  const named = defaultEquivalentFallback('grok', defaultModel, () => true);
+  assert.ok(named?.model);
+  assert.equal(tierOf(named.backend, named.model), 'flagship');
+  for (const unnamed of [null, undefined, '', '  ']) {
+    assert.deepEqual(defaultEquivalentFallback('grok', unnamed, () => true), named);
+  }
+});
+
+test('a model named on purpose keeps its own tier, whatever the default model is', () => {
+  assert.equal(tierOf('codex', catalogBackend('codex')?.defaultModel), 'flagship');
+  // Only claude is offered: it has a model of every tier, grok has a flagship alone.
+  const onlyClaude = (backend: string): boolean => backend === 'claude';
+  assert.deepEqual(defaultEquivalentFallback('codex', 'gpt-5.6-terra', onlyClaude), { backend: 'claude', model: 'sonnet' });
+  assert.deepEqual(defaultEquivalentFallback('codex', 'gpt-5.6-luna', onlyClaude), { backend: 'claude', model: 'haiku' });
 });
 
 test('on another backend, a dry model gives way to the next one of its tier, then to the next backend', () => {

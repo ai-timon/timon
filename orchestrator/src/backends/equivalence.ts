@@ -112,7 +112,9 @@ export function defaultEquivalentFallback(
   if (sameBackend) return sameBackend;
   // An account instance is its backend here: never a candidate for itself.
   const fromName = asBackendName(baseBackendId(from));
-  const tier = tierOf(fromName ?? '', fromModel);
+  // No model named means the run was on the backend's default model: keep that calibre.
+  const leaving = (fromModel ?? '').trim() || catalogBackend(fromName)?.defaultModel || null;
+  const tier = tierOf(fromName ?? '', leaving);
   for (const candidate of fallbackCandidates()) {
     if (candidate === fromName) continue;
     if (!isAvailable(candidate)) continue;
