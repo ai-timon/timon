@@ -133,6 +133,11 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       ['plugin:@timon/ui-layout:column-2', 'Column', 'gauche', 420, 200],
       ['plugin:@timon/ui-layout:column-3', 'Column', 'gauche', 420, 200],
       ['plugin:@timon/ui-layout:column-4', 'Column', 'gauche', 420, 200],
+      // Separate placements for the columns migrated from the chat rails.
+      ['plugin:@timon/ui-layout:column-chat-left', 'Column', 'gauche', 420, 200],
+      ['plugin:@timon/ui-layout:column-chat-right', 'Column', 'gauche', 420, 200],
+      ['plugin:@timon/ui-layout:column-chat-left-extra', 'Column', 'gauche', 420, 200],
+      ['plugin:@timon/ui-layout:column-chat-right-extra', 'Column', 'gauche', 420, 200],
       // The top bar's agent tabs and the former "Agents list" card, one
       // widget: first placed in the middle of the top bar (TODO #479).
       ['plugin:@timon/agents:working', 'Working agents', 'topbar.center.widget', 300, 120],

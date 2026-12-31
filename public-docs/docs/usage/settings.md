@@ -375,7 +375,7 @@ The **Column** widget holds columns of widgets, one shown at a time. Add it from
 - **Show its controls**: the widget has no title and no header. Point at the line of the dashes above it, or reach them with the keyboard, and a bar slides in under the dashes with the **+** on the left, and the handle, the menu and the cross on the right. On a touch screen, tap the dash of the column in front.
 - **Add a column**: the **+** in that bar, up to eight. When the widget is one tab among others, **Add a column** is in its menu.
 - **Move a widget to another column**: drop it on that column's dash, or rest on the dash until the column opens and choose the place.
-- **Rename this column** and **Remove this column** are in the menu of the widget. A column with a name shows it in place of its dash while it is in front. The widgets of a column you remove go to the one beside it.
+- **Rename this column** and **Remove this column** are in the menu of the widget. Press Enter to save a name or Escape to cancel. A column with a name shows it in place of its dash while it is in front. The widgets of a column you remove go to the one beside it.
 
 A widget with nothing to show, such as **Docker containers** in a project without any, keeps only its title there, and the others take the room.
 

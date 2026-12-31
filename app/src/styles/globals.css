@@ -1383,6 +1383,7 @@ html.dark[data-glass-bubbles] .chat-bubble[data-glass-surface='agent'][data-glas
 html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visible]::before {
   background: color-mix(in srgb, var(--bubble-user) calc(var(--timon-glass-bubble-alpha, 0.55) * 100%), transparent);
 }
+/* End of frosted glass. */
 
 /* The thumb alone changes on hover, so the pills keep their height and position. */
 .tile-tab-strip {
