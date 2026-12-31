@@ -679,7 +679,10 @@ card shown in the conversation; the agent is told your answer. (While you run a
 guided tour with an agent, its pages open at once; you can end the tour any time.
 So does a page you ask for [during a voice conversation](./settings.md#voice-conversation-gpt-live).) It can only name
 a page of Timon, never an outside address. A path that neither Timon nor a
-plugin you can open provides is refused (`unknown_page`).
+plugin you can open provides is refused (`unknown_page`). In **Settings**, it
+opens a category (`section`, for example `network`), not one of its tabs, except
+**Mobile app** (`mobile-app`): for the others, the agent tells you which tab to
+choose.
 
 ## Secrets an agent creates
 

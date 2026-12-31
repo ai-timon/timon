@@ -41,7 +41,7 @@ With the record on, each mission starts with the standard proxy variables (`HTTP
 
 What a line never holds: the address path or query of a request, what was sent or received, and the mission's credentials. An HTTPS connection stays encrypted end to end: Timon sees the host name and the volume, never the content.
 
-Connections to your own machine (`localhost`, `127.0.0.1`), Timon included, do not go through the proxy and are not recorded.
+Connections to your own machine (`localhost`, `127.0.0.1`), Timon included, do not go through the proxy and are not recorded. Neither are the connections Timon makes itself, such as the relay of the [mobile app](mobile-app.md#what-the-relay-sees): this record is about missions.
 
 Timon keeps up to 2,000 lines per mission and 30 days of history, older lines are removed automatically.
 

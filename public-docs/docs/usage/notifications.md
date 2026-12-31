@@ -40,6 +40,8 @@ The button at the top of the archive page turns on push (system) notifications f
 
 On an app added to the home screen (iPhone with iOS 16.4 or later, or a computer where the browser offers app badges), the icon also carries a badge: the number of push notifications still waiting on the device. It goes down as you open or dismiss them and disappears once the bell has nothing unread. Chrome on Android has no app badges, so it only shows the notification itself.
 
+The **Timon mobile app** (iPhone and Android) has notifications of its own, turned on in the app: an agent asks you a question, or finishes a reply. See [Notifications on your phone](mobile-app.md#notifications-on-your-phone).
+
 ## Sounds
 
 Timon can play a short sound when:

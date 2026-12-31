@@ -5,6 +5,8 @@ sidebar_position: 8
 
 You installed Timon on a server (a VPS, a home server, a machine without a screen) and now you cannot open the web interface from your own computer or phone. That is the intended behaviour: **Timon only listens on the machine itself until you decide otherwise.** This page shows how to decide, safely. For the whole setup of a server that runs around the clock (service, updates, and driving it from the Timon on your computer), start with [Run Timon on a headless server](headless-server.md).
 
+This page is about opening Timon in a browser. To use the **Timon mobile app** on an iPhone or Android phone, you need this page in two cases only: to reach the interface of a server without a screen, where the QR code that connects the phone is shown, or to sign in to the app with the server address instead of a QR code. See [Mobile app](../usage/mobile-app.md).
+
 :::tip The short version
 1. On the server, make sure the web app runs: `timon app status`.
 2. From your computer, open an SSH tunnel and finish the [first run](first-run.md) through it ([below](#step-0-finish-the-first-run-through-an-ssh-tunnel)).

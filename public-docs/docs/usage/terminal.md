@@ -117,7 +117,7 @@ A terminal is a shell as the user account the daemon runs under: whoever has one
 - Agents cannot open one: a terminal is for a person signed in from a browser or the app.
 - **Settings → Interface → Terminal → Built-in terminal** turns it off for everyone.
 
-To use it from your phone away from home, reach Timon through a private network such as [Tailscale](https://tailscale.com/), never by publishing its port on the internet. [Remote access to the web interface](../installation/remote-access.md) explains how.
+To use it from your phone away from home, reach Timon through a private network such as [Tailscale](https://tailscale.com/), never by publishing its port on the internet. [Remote access to the web interface](../installation/remote-access.md) explains how. In the Timon mobile app, a terminal stays closed until you allow it for that phone: see [Remote terminal](mobile-app.md#remote-terminal).
 
 ## Shell and platform
 
