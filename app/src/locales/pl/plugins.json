@@ -729,6 +729,9 @@
         "label": "Lokalne dyktowanie",
         "description": "Mowa na tekst na tym komputerze: to, co mówisz, nigdzie nie jest wysyłane."
       },
+      "tinyasr": {
+        "description": "Eksperymentalne dyktowanie po angielsku i francusku z małym modelem do pobrania. Twój głos zostaje w oknie Timon."
+      },
       "theme-timon": {
         "description": "Kolory Timon, ciemne i jasne."
       },

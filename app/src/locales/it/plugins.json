@@ -729,6 +729,9 @@
         "label": "Dettatura locale",
         "description": "Dalla voce al testo su questo computer: ciò che dici non viene inviato da nessuna parte."
       },
+      "tinyasr": {
+        "description": "Dettatura sperimentale in inglese e francese con un piccolo modello da scaricare. La tua voce resta nella finestra di Timon."
+      },
       "theme-timon": {
         "description": "I colori di Timon, scuri e chiari."
       },

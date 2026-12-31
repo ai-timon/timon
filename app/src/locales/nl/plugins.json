@@ -729,6 +729,9 @@
         "label": "Lokaal dicteren",
         "description": "Spraak naar tekst op deze computer: wat je zegt wordt nergens naartoe gestuurd."
       },
+      "tinyasr": {
+        "description": "Experimenteel dicteren in het Engels en Frans met een klein model dat je downloadt. Je stem blijft in het venster van Timon."
+      },
       "theme-timon": {
         "description": "De kleuren van Timon, donker en licht."
       },

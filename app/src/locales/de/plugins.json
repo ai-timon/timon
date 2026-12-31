@@ -729,6 +729,9 @@
         "label": "Lokales Diktat",
         "description": "Sprache zu Text auf diesem Rechner: Was du sagst, wird nirgendwohin gesendet."
       },
+      "tinyasr": {
+        "description": "Experimentelles Diktat auf Englisch und Französisch mit einem kleinen Modell, das du herunterlädst. Deine Stimme bleibt im Fenster von Timon."
+      },
       "theme-timon": {
         "description": "Die Farben von Timon, dunkel und hell."
       },
