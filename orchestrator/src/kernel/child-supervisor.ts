@@ -124,17 +124,37 @@ export function wakeSupervisor(label: string): WakeResult {
   return supervisors.get(label)?.wake() ?? 'unknown';
 }
 
-/** The last `max` non-empty lines written to `push`, oldest first. */
+const TAIL_LINE_MAX = 500;
+
+/**
+ * Cuts a line to `TAIL_LINE_MAX` characters plus one that marks the cut: a
+ * space while the line is blank, so that it still counts as empty. Cutting an
+ * already cut line, with or without more text after it, changes nothing else.
+ */
+function cutTailLine(line: string): string {
+  if (line.length <= TAIL_LINE_MAX) return line;
+  return line.slice(0, TAIL_LINE_MAX) + (line.trim() ? '…' : ' ');
+}
+
+/**
+ * The last `max` non-empty lines written to `push`, oldest first; none when
+ * `max` is below 1. The line still being written is cut as it grows: a child
+ * that never ends its line must not fill the memory.
+ */
 export function lineTail(max: number): { push: (chunk: string) => void; lines: () => string[] } {
+  // `slice(-0)` is the whole array, and NaN fails every comparison.
+  if (!(max >= 1)) return { push: () => {}, lines: () => [] };
   const kept: string[] = [];
   let partial = '';
   return {
     push(chunk) {
       const parts = (partial + chunk).split(/\r?\n/);
-      partial = parts.pop() ?? '';
+      const rest = parts.pop() ?? '';
+      // A "\r" right after a full line may be half of a CRLF: wait for the next chunk.
+      partial = rest.length === TAIL_LINE_MAX + 1 && rest.endsWith('\r') ? rest : cutTailLine(rest);
       for (const line of parts) {
         if (!line.trim()) continue;
-        kept.push(line.length > 500 ? `${line.slice(0, 500)}…` : line);
+        kept.push(cutTailLine(line));
         if (kept.length > max) kept.shift();
       }
     },
