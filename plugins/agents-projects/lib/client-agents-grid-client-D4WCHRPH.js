@@ -334,7 +334,7 @@ function withFoldChoice(choices, key, folded) {
 }
 function sectionFolded({ key, resting, searching, alone, choices }) {
   if (searching || alone) return false;
-  return choices[key] ?? resting;
+  return Object.hasOwn(choices, key) ? choices[key] ?? resting : resting;
 }
 function isAsleep(at, now) {
   return !(at > 0) || now - at > SLEEP_AFTER_MS;
