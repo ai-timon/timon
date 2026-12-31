@@ -49,7 +49,13 @@ function comparePre(a: string, b: string): number {
     if (x === y) continue;
     const xNum = /^\d+$/.test(x);
     const yNum = /^\d+$/.test(y);
-    if (xNum && yNum) return Number(x) < Number(y) ? -1 : 1;
+    if (xNum && yNum) {
+      const nx = Number(x);
+      const ny = Number(y);
+      // `01` and `1` are the same number: the next identifier decides.
+      if (nx === ny) continue;
+      return nx < ny ? -1 : 1;
+    }
     if (xNum !== yNum) return xNum ? -1 : 1;
     return x < y ? -1 : 1;
   }
@@ -117,6 +123,7 @@ export function requestRestore(home: string, offer: RestoreOffer, appVersion: st
 
 /** "Continue": this version now owns the data, so the question is not asked again. */
 export function keepCurrentData(home: string, appVersion: string): void {
+  mkdirSync(home, { recursive: true });
   writeAtomic(dataVersionFile(home), `${appVersion}\n`);
 }
 
