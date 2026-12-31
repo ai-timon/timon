@@ -64,6 +64,7 @@ import { chatColumnPlacements, legacyAgentsColumns, legacyChatColumns } from '@/
 import { columnsOf as columnsIn, columnTitle, showColumn, type CardColumns } from './widget-columns';
 import { useWidgetCatalog, type RenderableEntry } from './use-widget-catalog';
 import { usePublishWidgetSnapshot } from './use-widget-snapshot';
+import { withChatRailCards } from '@/components/chat/chat-rail-cards';
 
 // Fetched when the palette first opens (docs/BUNDLE-SIZE.md).
 const WidgetPalette = dynamic(() => import('./widget-palette').then((m) => m.WidgetPalette), { ssr: false });
@@ -499,8 +500,9 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     () => zones.map((z) => ({ id: z.id, slot: z.slot, ...(z.orientation ? { orientation: z.orientation } : {}) })),
     [zones],
   );
+  const publishedEntries = useMemo(() => withChatRailCards(catalog.entries, caps), [catalog, caps]);
   usePublishWidgetSnapshot({
-    owner: workspace.owner, entries: catalog.entries, visible: isVisible, view: workspace.view, zones: publishedZones,
+    owner: workspace.owner, entries: publishedEntries, visible: isVisible, view: workspace.view, zones: publishedZones,
   });
 
   const [lent, setLent] = useState<ReadonlySet<string>>(NONE_LENT);

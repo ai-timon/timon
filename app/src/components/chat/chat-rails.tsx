@@ -16,7 +16,7 @@ import {
 } from 'react';
 
 import { cn } from '@/lib/utils';
-import { isWidgetSurfaceAllowed, isZoneVisible, useCapabilities, type Capabilities } from '@/lib/capabilities';
+import { isWidgetSurfaceAllowed, useCapabilities, type Capabilities } from '@/lib/capabilities';
 import { t as i18n } from '@/lib/i18n';
 import { useStoredLayout } from '@/hooks/use-stored-layout';
 import { workspaceRowHandover } from '@/lib/workspace-route';
@@ -35,7 +35,7 @@ import { GlassClear } from '@/components/glass-scope';
 import { SWIPE_PAGE } from '@/components/islands/use-tab-swipe';
 import { useAfterConversation } from '@/lib/load-priority';
 import { useWidgetHost } from '@/components/widget-host/widget-host';
-import { declareSlot, register, slotKind, type WidgetOptions } from '@/lib/plugin-host/slots';
+import { declareSlot, register, slotKind } from '@/lib/plugin-host/slots';
 import { pluginPlacementId } from '@/components/widget-host/widget-catalog';
 import {
   addTab,
@@ -81,7 +81,7 @@ import { mcpGiven } from '@/lib/mcp-grant';
 import type { Delegation } from '@/hooks/use-delegations';
 import type { BackendName } from '@/lib/backends';
 import type { NewMissionOptions } from './new-mission-menu';
-import { widgetPicto } from '@/plugins-client/widget-pictos';
+import { CHAT_LEFT_ZONE, CHAT_RIGHT_ZONE, visibleChatRailCards, type ChatRailCard } from './chat-rail-cards';
 import { sideMenuItems, useMenuPress } from './chat-column-menu';
 
 // The rail cards come after the conversation (`useAfterConversation`): their
@@ -97,14 +97,10 @@ import { sideMenuItems, useMenuPress } from './chat-column-menu';
  * persisted placement. Nothing is copied here: no drag context, no card, no
  * palette.
  *
- * Both zones carry the name of their slot, like `sidebar.left.widget`: the
- * slot → zone table is the identity, and the cockpit stays the only exception
- * (its two rails share a slot). The `.widget` suffix is what opens them to any
- * widget, from the product or from a third party (`slot-compat.ts`).
+ * The zones and the cards themselves are declared in `chat-rail-cards.ts`.
  */
 
-export const CHAT_LEFT_ZONE = 'chat.left.widget';
-export const CHAT_RIGHT_ZONE = 'chat.right.widget';
+export { CHAT_LEFT_ZONE, CHAT_RIGHT_ZONE };
 
 /** The chat columns, in their original order. */
 export const COLUMNS: readonly string[] = [CHAT_LEFT_ZONE, CHAT_RIGHT_ZONE];
@@ -342,70 +338,15 @@ function AgentTodosWidget() {
  * (§10.12): a card's persisted place is `plugin:<module>:<key>`, and it will
  * not move once these widgets really come from the module.
  */
-type Registration = {
-  zone: string;
-  pluginId: string;
-  key: string;
-  /** What the card says about itself to the host: title, heights (U.3). */
-  widget?: WidgetOptions;
-  Component: () => ReactNode;
-  /**
-   * UI zone the panel depends on (`chat.panel.*`). Absent = the widget is
-   * always registered. Present and hidden (module off or `ui.hidden`): the
-   * widget is NOT registered. It is an install filter, not a removal by the
-   * user (which can be restored from the palette).
-   */
-  uiZone?: string;
+const CARD_COMPONENTS: Record<ChatRailCard['key'], () => ReactNode> = {
+  Missions: MissionsWidget,
+  'agent-todos': AgentTodosWidget,
+  mission: MissionCardWidget,
 };
 
-/** A catalogue entry's name and sentence, read when the widget is registered and
- *  not when this module loads: the locale is not known before that. */
-function card(key: string, options: WidgetOptions = {}): WidgetOptions {
-  return {
-    ...options,
-    icon: widgetPicto(key),
-    get title() { return i18n(`widgetCatalog.${key}.title`); },
-    get description() { return i18n(`widgetCatalog.${key}.description`); },
-  };
-}
-
-/**
- * Visual order, not writing order: `defaultRank` follows the order of this
- * array (see `buildWidgetCatalog`), so a card added here lands where the block
- * it replaces stood in the mission sheet.
- */
-const REGISTRATIONS: Registration[] = [
-  { zone: CHAT_LEFT_ZONE, pluginId: '@timon/missions', key: 'Missions', widget: card('missionsList'), Component: MissionsWidget },
-  // Its own plugin (TODO #356), reading the agent's folder from the core
-  // `@timon/agents` (`/api/agents/:name/files`), which it depends on: the
-  // zone follows `@timon/files-widget`, off whenever that route is.
-  // `formerIds` keeps the place a user gave the card under `kanban-code`
-  // (TODO #311) then `agents`.
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/missions',
-    key: 'agent-todos',
-    widget: card('agentTasks', { height: 200, minHeight: 110 }),
-    Component: AgentTodosWidget,
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/missions',
-    key: 'mission',
-    widget: card('missionDetails', { height: 260, minHeight: 150 }),
-    Component: MissionCardWidget,
-  },
-];
-
-/**
- * Exported for its test: which cards register, for these capabilities. Each is
- * behind the `widget:<module>` grant of its plugin (TODO #356, #357, #645). The
- * daemon checks its routes on its own: this only decides what is painted.
- */
-export function visibleRegistrations(caps: Capabilities | null): Registration[] {
-  return REGISTRATIONS.filter((i) =>
-    (!i.uiZone || isZoneVisible(caps, i.uiZone))
-    && isWidgetSurfaceAllowed(caps, i.pluginId, i.key));
+/** Exported for its test: the cards these capabilities register, with what paints them. */
+export function visibleRegistrations(caps: Capabilities | null): (ChatRailCard & { Component: () => ReactNode })[] {
+  return visibleChatRailCards(caps).map((c) => ({ ...c, Component: CARD_COMPONENTS[c.key] }));
 }
 
 /** The placement id shared by the widget host and the chat's shortcut. */

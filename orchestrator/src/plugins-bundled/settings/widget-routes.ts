@@ -23,11 +23,14 @@ import { forbidden, viewerFromRequest, isPersonAuth } from '../../users/identity
 import { scopedDb } from '../../users/scoped-db.js';
 import type { DbViewer } from '../../users/owned.js';
 import { pluginVisible } from '../../users/surfaces.js';
+import { attendedView } from './current-view.js';
 import {
   createLayoutProposal,
   layoutProposalView,
-  PROPOSAL_PENDING_REPLY,
+  pendingReply,
+  refusalMessage,
   registerProposalKind,
+  shapeMessage,
   type AuditFn,
   type ProposalOrigin,
   type Reply,
@@ -52,6 +55,7 @@ import {
   columnWidgetsOf,
   columnZone,
   mergeSnapshot,
+  paintsOn,
   placementsOf,
   readColumns,
   readPresets,
@@ -179,7 +183,7 @@ function widgetState(
 ) {
   const key = workspaceKey(owner, view, project);
   const columns = columnsOf(owner, key, view);
-  const catalog = visibleCatalog(snapshot, allowed);
+  const catalog = visibleCatalog(snapshot, allowed).filter((w) => paintsOn(w.id, view));
   const stored = widgetRowOf(owner, key, view, project);
   const placed = placementsOf(stored, snapshot?.defaults[view], catalog);
   const display = islandLayoutOf(owner, key);
@@ -224,18 +228,28 @@ const Target = z.object({
   project: z.string().regex(/^([A-Za-z0-9][A-Za-z0-9._-]{0,63})?$/).optional(),
 }).strict();
 
+/** How the view of an answer was chosen, so an agent knows which page it is talking about. */
+export type ViewFrom = 'requested' | 'current-page' | 'default';
+export type ViewTarget = { view: string; project: string | null; viewFrom: ViewFrom };
+
 /**
- * The view an agent means when it says nothing: the chat of its own mission,
- * under its agent's project — the one the card is shown in. A browser means
- * the cockpit.
+ * The view an agent means when it says nothing: the page the person driving its
+ * mission is looking at. When that is unknown, or nobody drives it, the chat of
+ * its own mission, under its agent's project — the one the card is shown in. A
+ * browser means the cockpit.
+ *
+ * `follow: false`: for a plugin's card, which never learns where the person is.
  */
-export function targetOf(caller: Caller, view: string | undefined, project: string | null | undefined): { view: string; project: string | null } {
-  const v = view ?? (caller.mission ? '/chat' : '/');
-  if (project !== undefined) return { view: v, project: project || null };
-  if (v !== '/chat' || !caller.mission) return { view: v, project: null };
+export function targetOf(caller: Caller, view: string | undefined, project: string | null | undefined, follow = true): ViewTarget {
+  const current = view === undefined && follow ? attendedView(caller) : null;
+  const v = view ?? current?.view ?? (caller.mission ? '/chat' : '/');
+  const viewFrom: ViewFrom = view !== undefined ? 'requested' : current ? 'current-page' : 'default';
+  if (project !== undefined) return { view: v, project: project || null, viewFrom };
+  if (current) return { view: v, project: current.project, viewFrom };
+  if (v !== '/chat' || !caller.mission) return { view: v, project: null, viewFrom };
   let agentProject: string | null = null;
   try { agentProject = getAgent(caller.mission.agent_name)?.project ?? null; } catch { agentProject = null; }
-  return { view: v, project: agentProject };
+  return { view: v, project: agentProject, viewFrom };
 }
 
 /**
@@ -289,7 +303,7 @@ function columnsOf(owner: string, key: string, view: string): ColumnsState | nul
 export function readWidgets(caller: Caller, rawQuery: unknown, plugins: readonly PluginPublic[]): Reply {
   const q = Target.safeParse(rawQuery);
   if (!q.success) return { status: 400, body: { error: 'invalid_request', message: 'expected ?view=/path&project=slug' } };
-  const { view, project } = targetOf(caller, q.data.view, q.data.project);
+  const { view, project, viewFrom } = targetOf(caller, q.data.view, q.data.project);
   const owner = caller.owner.id;
   const snapshot = snapshotOf(caller.owner);
   const { columns, catalog, stored, placed, columnWidgets, extraZones, islandWidgets, display, aliases } =
@@ -303,6 +317,7 @@ export function readWidgets(caller: Caller, rawQuery: unknown, plugins: readonly
     body: {
       view,
       project,
+      viewFrom,
       customised: stored !== null,
       known: placed.known,
       snapshotAt: snapshot?.at ?? null,
@@ -349,15 +364,16 @@ export function proposeWidgets(
   const { note: rawNote, ...rest } = card.rest;
   const note = z.string().max(300).optional().safeParse(rawNote);
   const target = targetOf(caller, typeof rest.view === 'string' ? rest.view : undefined,
-    rest.project === null ? '' : typeof rest.project === 'string' ? rest.project : undefined);
+    rest.project === null ? '' : typeof rest.project === 'string' ? rest.project : undefined, !origin);
   const parsed = WidgetsProposal.safeParse({ ...rest, view: target.view, project: target.project });
   if (!parsed.success || !note.success) {
+    const issues = parsed.success ? [] : parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`);
     return {
       status: 400,
       body: {
         error: 'invalid_request',
-        message: 'expected { view?, project?, zones?: {zone: [widget ids]}, remove?: [ids], stacks?, column_widgets?, note? }',
-        issues: parsed.success ? [] : parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`),
+        message: shapeMessage('expected { view?, project?, zones?: {zone: [widget ids]}, remove?: [ids], stacks?, column_widgets?, note? }', issues),
+        issues,
       },
     };
   }
@@ -371,7 +387,7 @@ export function proposeWidgets(
   ];
   if (problems.length) {
     const status = problems.some((p) => p.code === 'no_snapshot') ? 409 : 400;
-    return { status, body: { error: 'invalid_proposal', problems } };
+    return { status, body: { error: 'invalid_proposal', message: refusalMessage(problems), problems } };
   }
   const row = createLayoutProposal({
     id: randomUUID(),
@@ -384,7 +400,10 @@ export function proposeWidgets(
     origin,
   });
   audit('widgets.propose', row.id);
-  return { status: 202, body: { id: row.id, status: 'pending', message: PROPOSAL_PENDING_REPLY, proposal: layoutProposalView(row).payload } };
+  return {
+    status: 202,
+    body: { id: row.id, status: 'pending', ...target, message: pendingReply(caller.mission.id), proposal: layoutProposalView(row).payload },
+  };
 }
 
 const PresetBody = z.object({
@@ -402,7 +421,7 @@ const PresetBody = z.object({
 export function saveViewPreset(caller: Caller, rawBody: unknown, audit: AuditFn): Reply {
   const body = PresetBody.safeParse(rawBody ?? {});
   if (!body.success) return { status: 400, body: { error: 'invalid_request', message: 'expected { name, view?, project?, replace? }' } };
-  const { view, project } = targetOf(caller, body.data.view, body.data.project === null ? '' : body.data.project);
+  const { view, project, viewFrom } = targetOf(caller, body.data.view, body.data.project === null ? '' : body.data.project);
   const owner = caller.owner.id;
   const key = workspaceKey(owner, view, project);
   const prefix = `${key}.`;
@@ -441,6 +460,7 @@ export function saveViewPreset(caller: Caller, rawBody: unknown, audit: AuditFn)
     body: {
       ok: true,
       replaced: saved.replaced,
+      viewFrom,
       preset: { id: saved.preset.id, name: saved.preset.name, view, project, rows: Object.keys(scopes) },
     },
   };

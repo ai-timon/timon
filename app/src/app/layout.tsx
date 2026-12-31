@@ -12,6 +12,7 @@ import { EgressRefusedNotice } from '@/components/dictation/egress-refused-notic
 import { RadixPointerEventsReset } from '@/components/radix-pointer-events-reset';
 import { WorkspaceLayoutProvider } from '@/components/workspace-layout-provider';
 import { NavigateListener } from '@/components/navigate-listener';
+import { CurrentViewReporter } from '@/components/current-view-reporter';
 import { GuidedTourOffer } from '@/components/guided-tour-offer';
 import { WidgetHost } from '@/components/widget-host/widget-host';
 import { ChatAppearanceProvider } from '@/components/chat/chat-appearance-menu';
@@ -322,6 +323,11 @@ export default async function RootLayout({
         <LayoutSeedsProvider seeds={seeds} navScope={navScope}>
         <WorkspaceLayoutProvider initial={initialWorkspace}>
           <NavigateListener />
+          {/* Which page this tab shows: what an agent reads when the person
+              asks it to arrange "this page". A standalone app's window is not one. */}
+          <MainWindowOnly>
+            <CurrentViewReporter />
+          </MainWindowOnly>
           <LastRouteRecorder />
           <GuidedTourOffer />
         <WidgetHost>

@@ -25,7 +25,9 @@ import {
   layoutProposalView,
   PROPOSAL_PENDING_REPLY,
   recordAppliedProposal,
+  refusalMessage,
   registerProposalKind,
+  shapeMessage,
   type AuditFn,
   type ProposalOrigin,
   type Reply,
@@ -112,18 +114,19 @@ export function proposeNavigate(
   const suggest = z.boolean().optional().safeParse(rawSuggest);
   const parsed = NavigateProposal.safeParse(rest);
   if (!parsed.success || !note.success || !suggest.success) {
+    const issues = !parsed.success ? parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`) : [];
     return {
       status: 400,
       body: {
         error: 'invalid_request',
-        message: 'expected { path: "/kanban", params?: { key: value }, note?, suggest? }',
-        issues: !parsed.success ? parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`) : [],
+        message: shapeMessage('expected { path: "/kanban", params?: { key: value }, note?, suggest? }', issues),
+        issues,
       },
     };
   }
   const { payload, warning } = movedRoute(parsed.data);
   const { problems, warnings } = validateNavigateProposal(payload, ownerPluginPages(caller, plugins), ownerCorePages(caller, plugins), pagesOff(plugins));
-  if (problems.length) return { status: 400, body: { error: 'invalid_proposal', problems } };
+  if (problems.length) return { status: 400, body: { error: 'invalid_proposal', message: refusalMessage(problems), problems } };
   if (warning) warnings.unshift(warning);
   // Under a live tour of THIS mission the page opens at once; the grant is the owner's
   // browser action, never a field of the request.
