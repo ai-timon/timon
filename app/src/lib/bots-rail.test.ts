@@ -17,7 +17,7 @@ type BotGroup = { key: string; team: Team | null; project: BotProject | null; bo
 type Rail = {
   PROJECT_GROUP: string;
   botMatches(bot: Bot, query: string): boolean;
-  groupBots(bots: Bot[], teams: Team[], projects?: readonly BotProject[]): BotGroup[];
+  groupBots(bots: Bot[], teams: Team[], projects?: readonly BotProject[], order?: readonly string[]): BotGroup[];
   visibleGroups(groups: readonly BotGroup[], query: string): BotGroup[];
 };
 type Part = Rail & typeof Types & typeof List;
@@ -126,6 +126,20 @@ test('the search covers project agents, and a project whose name answers keeps a
   assert.deepEqual(visibleGroups(groups, 'review').map((g) => [g.key, g.bots.map((b) => b.name)]), [[`${PROJECT_GROUP}shop`, ['shop.reviewer']]]);
   assert.deepEqual(visibleGroups(groups, 'bout').flatMap((g) => g.bots.map((b) => b.name)), ['shop.coder', 'shop.reviewer']);
   assert.deepEqual(visibleGroups(groups, 'lou').map((g) => g.key), [NO_TEAM]);
+});
+
+test('the account order sorts the bots inside each section, never the sections; a bot it does not name comes last', () => {
+  const bots = [
+    bot({ name: 'ada', team: 'tm-a' }), bot({ name: 'bob', team: 'tm-a' }),
+    bot({ name: 'lou' }), bot({ name: 'max' }), bot({ name: 'new' }), bot({ name: 'zoe' }),
+    bot({ name: 'shop.coder', project: 'shop' }), bot({ name: 'shop.reviewer', project: 'shop' }),
+  ];
+  const groups = groupBots(bots, [team('tm-a', 'Accueil')], [], ['shop.reviewer', 'zoe', 'bob', 'shop.coder', 'max', 'lou', 'gone', 'ada']);
+  assert.deepEqual(groups.map((g) => [g.key, g.bots.map((b) => b.name)]), [
+    ['tm-a', ['bob', 'ada']],
+    [NO_TEAM, ['zoe', 'max', 'lou', 'new']],
+    [`${PROJECT_GROUP}shop`, ['shop.reviewer', 'shop.coder']],
+  ]);
 });
 
 test('a ?agent= link selects an agent of the list, and nothing else', () => {

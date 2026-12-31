@@ -6,7 +6,7 @@ import {
   useBotPick,
   useBotStates,
   useBots
-} from "/api/ui/plugin-bundles/bots/client-chunk-YJHHVGRS.js";
+} from "/api/ui/plugin-bundles/bots/client-chunk-2GWR5SI5.js";
 import {
   BOTS_ROUTE,
   Bot,
@@ -17,7 +17,7 @@ import {
   botsSeedTree,
   isBotsRailTab,
   t
-} from "/api/ui/plugin-bundles/bots/client-chunk-GQMTZ2QX.js";
+} from "/api/ui/plugin-bundles/bots/client-chunk-EDYVWB2Z.js";
 
 // src/bots-page.tsx
 import { createElement, useCallback, useEffect, useMemo, useState } from "react";

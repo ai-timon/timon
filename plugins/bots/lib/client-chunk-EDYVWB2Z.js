@@ -91,6 +91,18 @@ var Plus = createLucideIcon("Plus", [
   ["path", { d: "M12 5v14", key: "s699le" }]
 ]);
 
+// ../../app/node_modules/lucide-react/dist/esm/icons/arrow-down.js
+var ArrowDown = createLucideIcon("ArrowDown", [
+  ["path", { d: "M12 5v14", key: "s699le" }],
+  ["path", { d: "m19 12-7 7-7-7", key: "1idqje" }]
+]);
+
+// ../../app/node_modules/lucide-react/dist/esm/icons/arrow-up.js
+var ArrowUp = createLucideIcon("ArrowUp", [
+  ["path", { d: "m5 12 7-7 7 7", key: "hav0vg" }],
+  ["path", { d: "M12 19V5", key: "x0mq9r" }]
+]);
+
 // ../../app/node_modules/lucide-react/dist/esm/icons/check.js
 var Check = createLucideIcon("Check", [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]]);
 
@@ -114,6 +126,38 @@ var Ellipsis = createLucideIcon("Ellipsis", [
   ["circle", { cx: "12", cy: "12", r: "1", key: "41hilf" }],
   ["circle", { cx: "19", cy: "12", r: "1", key: "1wjl8i" }],
   ["circle", { cx: "5", cy: "12", r: "1", key: "1pcz8c" }]
+]);
+
+// ../../app/node_modules/lucide-react/dist/esm/icons/eye-off.js
+var EyeOff = createLucideIcon("EyeOff", [
+  [
+    "path",
+    {
+      d: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49",
+      key: "ct8e1f"
+    }
+  ],
+  ["path", { d: "M14.084 14.158a3 3 0 0 1-4.242-4.242", key: "151rxh" }],
+  [
+    "path",
+    {
+      d: "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143",
+      key: "13bj9a"
+    }
+  ],
+  ["path", { d: "m2 2 20 20", key: "1ooewy" }]
+]);
+
+// ../../app/node_modules/lucide-react/dist/esm/icons/eye.js
+var Eye = createLucideIcon("Eye", [
+  [
+    "path",
+    {
+      d: "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
+      key: "1nclc0"
+    }
+  ],
+  ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
 ]);
 
 // ../../app/node_modules/lucide-react/dist/esm/icons/folder.js
@@ -246,7 +290,14 @@ var de_default = {
     back: "Zurück",
     botMenu: "Menü von {name}",
     teamMenu: "Menü des Teams {team}",
-    noTeamYet: "Noch kein Team: Erstelle eines über die Leiste unten.",
+    moveUp: "Nach oben",
+    moveDown: "Nach unten",
+    removeFromList: "Aus dieser Liste entfernen",
+    removedFromList: "{name} steht nicht mehr in der Liste und funktioniert wie bisher.",
+    removedTims: "Aus der Liste entfernt",
+    addBack: "Wieder hinzufügen",
+    addBackNamed: "{name} wieder zur Liste hinzufügen",
+    listSaveFailed: "Deine Liste wurde nicht gespeichert. Versuche es erneut.",
     teamEmpty: "Noch kein TIM: Verschiebe einen über sein Menü hierher.",
     noMatch: "Kein passender TIM.",
     search: "Suchen",
@@ -294,7 +345,14 @@ var en_default = {
     back: "Back",
     botMenu: "Menu of {name}",
     teamMenu: "Menu of the team {team}",
-    noTeamYet: "No team yet: create one from the bar below.",
+    moveUp: "Move up",
+    moveDown: "Move down",
+    removeFromList: "Remove from this list",
+    removedFromList: "{name} is off the list, and still works as before.",
+    removedTims: "Removed from the list",
+    addBack: "Add back",
+    addBackNamed: "Add {name} back to the list",
+    listSaveFailed: "Your list was not saved. Try again.",
     teamEmpty: "No TIM yet: move one here from its menu.",
     noMatch: "No TIM matches.",
     search: "Search",
@@ -342,7 +400,14 @@ var es_default = {
     back: "Atrás",
     botMenu: "Menú de {name}",
     teamMenu: "Menú del equipo {team}",
-    noTeamYet: "Aún no hay equipos: crea uno desde la barra de abajo.",
+    moveUp: "Subir",
+    moveDown: "Bajar",
+    removeFromList: "Quitar de esta lista",
+    removedFromList: "{name} ya no está en la lista y sigue funcionando como antes.",
+    removedTims: "Quitados de la lista",
+    addBack: "Volver a añadir",
+    addBackNamed: "Volver a añadir {name} a la lista",
+    listSaveFailed: "No se guardó tu lista. Inténtalo de nuevo.",
     teamEmpty: "Aún no hay TIMs: mueve uno aquí desde su menú.",
     noMatch: "Ningún TIM coincide.",
     search: "Buscar",
@@ -390,7 +455,14 @@ var fr_default = {
     back: "Retour",
     botMenu: "Menu de {name}",
     teamMenu: "Menu de la team {team}",
-    noTeamYet: "Aucune team pour l'instant : crées-en une depuis la barre du bas.",
+    moveUp: "Monter",
+    moveDown: "Descendre",
+    removeFromList: "Retirer de cette liste",
+    removedFromList: "{name} n'est plus dans la liste, et fonctionne comme avant.",
+    removedTims: "Retirés de la liste",
+    addBack: "Remettre",
+    addBackNamed: "Remettre {name} dans la liste",
+    listSaveFailed: "Ta liste n'a pas été enregistrée. Réessaie.",
     teamEmpty: "Aucun TIM pour l'instant : déplaces-en un ici depuis son menu.",
     noMatch: "Aucun TIM ne correspond.",
     search: "Rechercher",
@@ -438,7 +510,14 @@ var it_default = {
     back: "Indietro",
     botMenu: "Menu di {name}",
     teamMenu: "Menu del team {team}",
-    noTeamYet: "Ancora nessun team: creane uno dalla barra qui sotto.",
+    moveUp: "Sposta su",
+    moveDown: "Sposta giù",
+    removeFromList: "Rimuovi da questo elenco",
+    removedFromList: "{name} non è più nell’elenco e funziona come prima.",
+    removedTims: "Rimossi dall’elenco",
+    addBack: "Rimetti",
+    addBackNamed: "Rimetti {name} nell’elenco",
+    listSaveFailed: "Il tuo elenco non è stato salvato. Riprova.",
     teamEmpty: "Ancora nessun TIM: sposta qui un TIM dal suo menu.",
     noMatch: "Nessun TIM corrisponde.",
     search: "Cerca",
@@ -486,7 +565,14 @@ var ja_default = {
     back: "戻る",
     botMenu: "{name} のメニュー",
     teamMenu: "チーム {team} のメニュー",
-    noTeamYet: "チームはまだありません。下のバーから作成してください。",
+    moveUp: "上へ移動",
+    moveDown: "下へ移動",
+    removeFromList: "このリストから外す",
+    removedFromList: "{name}をリストから外しました。これまでどおり動作します。",
+    removedTims: "リストから外したTIM",
+    addBack: "リストに戻す",
+    addBackNamed: "{name}をリストに戻す",
+    listSaveFailed: "リストを保存できませんでした。もう一度お試しください。",
     teamEmpty: "TIMはまだいません。TIMのメニューからここに移動してください。",
     noMatch: "一致するTIMはありません。",
     search: "検索",
@@ -534,7 +620,14 @@ var ko_default = {
     back: "뒤로",
     botMenu: "{name} 메뉴",
     teamMenu: "{team} 팀 메뉴",
-    noTeamYet: "아직 팀이 없습니다. 아래 바에서 만드세요.",
+    moveUp: "위로 이동",
+    moveDown: "아래로 이동",
+    removeFromList: "이 목록에서 제거",
+    removedFromList: "{name}을(를) 목록에서 제거했습니다. 이전과 똑같이 작동합니다.",
+    removedTims: "목록에서 제거됨",
+    addBack: "다시 추가",
+    addBackNamed: "{name}을(를) 목록에 다시 추가",
+    listSaveFailed: "목록이 저장되지 않았습니다. 다시 시도하세요.",
     teamEmpty: "아직 TIM이 없습니다. TIM 메뉴에서 여기로 옮기세요.",
     noMatch: "일치하는 TIM이 없습니다.",
     search: "검색",
@@ -582,7 +675,14 @@ var nl_default = {
     back: "Terug",
     botMenu: "Menu van {name}",
     teamMenu: "Menu van het team {team}",
-    noTeamYet: "Nog geen team: maak er een via de balk hieronder.",
+    moveUp: "Omhoog",
+    moveDown: "Omlaag",
+    removeFromList: "Uit deze lijst verwijderen",
+    removedFromList: "{name} staat niet meer in de lijst en werkt zoals voorheen.",
+    removedTims: "Uit de lijst verwijderd",
+    addBack: "Terugzetten",
+    addBackNamed: "{name} terugzetten in de lijst",
+    listSaveFailed: "Je lijst is niet opgeslagen. Probeer het opnieuw.",
     teamEmpty: "Nog geen TIM: verplaats er een hierheen via zijn menu.",
     noMatch: "Geen TIM gevonden.",
     search: "Zoeken",
@@ -630,7 +730,14 @@ var pl_default = {
     back: "Wstecz",
     botMenu: "Menu {name}",
     teamMenu: "Menu zespołu {team}",
-    noTeamYet: "Brak zespołów: utwórz zespół na pasku poniżej.",
+    moveUp: "Przenieś w górę",
+    moveDown: "Przenieś w dół",
+    removeFromList: "Usuń z tej listy",
+    removedFromList: "{name} nie jest już na liście i działa jak dotąd.",
+    removedTims: "Usunięte z listy",
+    addBack: "Przywróć",
+    addBackNamed: "Przywróć na listę: {name}",
+    listSaveFailed: "Lista nie została zapisana. Spróbuj ponownie.",
     teamEmpty: "Brak TIM-ów: przenieś tu TIM-a z jego menu.",
     noMatch: "Żaden TIM nie pasuje.",
     search: "Szukaj",
@@ -678,7 +785,14 @@ var pt_BR_default = {
     back: "Voltar",
     botMenu: "Menu de {name}",
     teamMenu: "Menu da equipe {team}",
-    noTeamYet: "Nenhuma equipe ainda: crie uma na barra abaixo.",
+    moveUp: "Mover para cima",
+    moveDown: "Mover para baixo",
+    removeFromList: "Remover desta lista",
+    removedFromList: "{name} saiu da lista e continua funcionando como antes.",
+    removedTims: "Removidos da lista",
+    addBack: "Adicionar de volta",
+    addBackNamed: "Adicionar {name} de volta à lista",
+    listSaveFailed: "Sua lista não foi salva. Tente novamente.",
     teamEmpty: "Nenhum TIM ainda: mova um para cá pelo menu dele.",
     noMatch: "Nenhum TIM corresponde.",
     search: "Buscar",
@@ -726,7 +840,14 @@ var zh_CN_default = {
     back: "返回",
     botMenu: "{name} 的菜单",
     teamMenu: "团队 {team} 的菜单",
-    noTeamYet: "暂无团队，可在下方栏中新建。",
+    moveUp: "上移",
+    moveDown: "下移",
+    removeFromList: "从此列表中移除",
+    removedFromList: "{name} 已从列表中移除，仍照常工作。",
+    removedTims: "已从列表中移除",
+    addBack: "重新添加",
+    addBackNamed: "将 {name} 重新添加到列表",
+    listSaveFailed: "列表未保存，请重试。",
     teamEmpty: "此团队暂无 TIM。可通过 TIM 的菜单将其移入此团队。",
     noMatch: "没有符合条件的 TIM。",
     search: "搜索",
@@ -772,12 +893,16 @@ var zh_CN_default = {
 var t = createTranslator({ de: de_default, en: en_default, es: es_default, fr: fr_default, it: it_default, ja: ja_default, ko: ko_default, nl: nl_default, pl: pl_default, "pt-BR": pt_BR_default, "zh-CN": zh_CN_default });
 
 export {
+  ArrowDown,
+  ArrowUp,
   Bot,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Ellipsis,
+  EyeOff,
+  Eye,
   Folder,
   PanelLeft,
   Pencil,
@@ -809,11 +934,15 @@ lucide-react/dist/esm/createLucideIcon.js:
 lucide-react/dist/esm/icons/bot.js:
 lucide-react/dist/esm/icons/panel-left.js:
 lucide-react/dist/esm/icons/plus.js:
+lucide-react/dist/esm/icons/arrow-down.js:
+lucide-react/dist/esm/icons/arrow-up.js:
 lucide-react/dist/esm/icons/check.js:
 lucide-react/dist/esm/icons/chevron-down.js:
 lucide-react/dist/esm/icons/chevron-left.js:
 lucide-react/dist/esm/icons/chevron-right.js:
 lucide-react/dist/esm/icons/ellipsis.js:
+lucide-react/dist/esm/icons/eye-off.js:
+lucide-react/dist/esm/icons/eye.js:
 lucide-react/dist/esm/icons/folder.js:
 lucide-react/dist/esm/icons/pencil.js:
 lucide-react/dist/esm/icons/search.js:
