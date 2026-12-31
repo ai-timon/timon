@@ -61,7 +61,11 @@ function splitInline(raw: string): string[] {
       continue;
     }
     if (ch === '"' || ch === "'") {
-      quote = ch;
+      // Only an item that STARTS with a quote is quoted: in `l'architecture`
+      // the apostrophe is text. A quoted item may reopen its own quote, which
+      // is how an escaped one (`'it''s a, b'`) reads here.
+      const head = cur.trimStart();
+      if (head === '' || head.startsWith(ch)) quote = ch;
       cur += ch;
       continue;
     }
@@ -87,7 +91,9 @@ export function parseVaultNote(raw: string): ParsedNote {
   let current: VaultProp | null = null;
 
   for (const line of (m[1] ?? '').split(/\r?\n/)) {
-    if (!line.trim()) continue;
+    const trimmed = line.trim();
+    // A YAML comment does not end the dash list it sits in.
+    if (!trimmed || trimmed.startsWith('#')) continue;
 
     const item = /^\s*-\s+(.*)$/.exec(line);
     if (item && current) {
