@@ -31,20 +31,6 @@ const { MODULES, checkImports, renderRelayWorker, workerSettings } = await impor
 };
 const source = (path: string): string => readFileSync(new URL(path, PACKAGE), 'utf8');
 
-test('the embedded Worker is the one of relay-worker/', () => {
-  const rebuild = 'run `node plugins/mobile-app/scripts/build-relay-worker.mjs`';
-  assert.deepEqual(Object.keys(RELAY_WORKER_MODULES), MODULES);
-  for (const name of MODULES) assert.ok(RELAY_WORKER_MODULES[name] === source(`relay-worker/${name}`), `${name} differs: ${rebuild}`);
-  assert.deepEqual(RELAY_WORKER_CONFIG, workerSettings(source('relay-worker/wrangler.jsonc')));
-  assert.ok(renderRelayWorker() === source('src/relay-worker.ts'), `src/relay-worker.ts is not what the generator writes: ${rebuild}`);
-});
-
-test('the generator refuses what would only fail once on Cloudflare', () => {
-  assert.throws(() => checkImports('worker.mjs', "import x from '../elsewhere.mjs'"), /unsupported imports/);
-  assert.throws(() => checkImports('worker.mjs', "import fs from 'node:fs'"), /unsupported imports/);
-  assert.throws(() => workerSettings('{ "migrations": [] }'), /exactly one SQLite migration/);
-});
-
 // ---- The Worker itself ----
 
 type Env = Record<'PER_IP' | 'PER_PHONE', { limit(options: { key: string }): Promise<{ success: boolean }> }> & {
@@ -66,13 +52,29 @@ type Protocol = {
 };
 
 const dir = mkdtempSync(join(tmpdir(), 'timon-relay-worker-'));
-after(() => rmSync(dir, { recursive: true, force: true }));
 writeFileSync(join(dir, 'cloudflare-workers.mjs'), 'export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env } }\n');
 for (const [name, content] of Object.entries(RELAY_WORKER_MODULES)) {
   writeFileSync(join(dir, name), content.replace("'cloudflare:workers'", "'./cloudflare-workers.mjs'"));
 }
 const { default: relay, Machine } = await import(pathToFileURL(join(dir, 'worker.mjs')).href) as WorkerModule;
 const protocol = await import(pathToFileURL(join(dir, 'index.mjs')).href) as Protocol;
+// Every `await` of this file comes before its first test and this hook: tests declared
+// earlier may end during an import, and the runner would then remove the folder under it.
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+test('the embedded Worker is the one of relay-worker/', () => {
+  const rebuild = 'run `node plugins/mobile-app/scripts/build-relay-worker.mjs`';
+  assert.deepEqual(Object.keys(RELAY_WORKER_MODULES), MODULES);
+  for (const name of MODULES) assert.ok(RELAY_WORKER_MODULES[name] === source(`relay-worker/${name}`), `${name} differs: ${rebuild}`);
+  assert.deepEqual(RELAY_WORKER_CONFIG, workerSettings(source('relay-worker/wrangler.jsonc')));
+  assert.ok(renderRelayWorker() === source('src/relay-worker.ts'), `src/relay-worker.ts is not what the generator writes: ${rebuild}`);
+});
+
+test('the generator refuses what would only fail once on Cloudflare', () => {
+  assert.throws(() => checkImports('worker.mjs', "import x from '../elsewhere.mjs'"), /unsupported imports/);
+  assert.throws(() => checkImports('worker.mjs', "import fs from 'node:fs'"), /unsupported imports/);
+  assert.throws(() => workerSettings('{ "migrations": [] }'), /exactly one SQLite migration/);
+});
 
 const ORIGIN = 'https://timon-relay-test.example.workers.dev';
 const host = protocol.newIdentity();
