@@ -127,6 +127,7 @@ On Windows, when the name of your user folder has accented or non-Latin characte
 - **Automatic** (the default): Timon's own engine wherever it can run (the desktop app, and the browser's speech recognition in Chrome, Edge or Safari), and a plugin's engine only where it cannot, such as in Firefox.
 - **Browser (Web Speech)**: your browser's speech recognition, offered where the browser has one that works (not in the desktop app). Chrome and Edge send your voice to their vendor's service.
 - **Timon's local engine**, in the desktop app: your voice stays on your computer.
+- **TinyASR (experimental)**, in the desktop app and in the browser: see [below](#tinyasr-experimental). **Automatic** never picks it.
 - **An engine from a plugin**, with the plugin's name and where it sends your voice.
 
 The **Engine** menu shows your choice. Below it, Timon shows where your voice goes and the settings for the chosen engine. With **Automatic**, these follow the engine Timon uses. Your choice holds for the machine you are working on.
@@ -134,6 +135,21 @@ The **Engine** menu shows your choice. Below it, Timon shows where your voice go
 Timon's local engine is a [built-in plugin](plugins-gallery.md#built-in-plugins): you can disable or uninstall it like any other, and the models you downloaded stay on this computer. It belongs to the computer you are on: it also works while you drive another machine, whether that machine has the plugin or not.
 
 If the engine you chose cannot run (switched off, not available on this computer), the microphone says so and points to these settings: Timon never dictates with another engine instead. If you uninstall the plugin of the engine you chose, dictation goes back to **Automatic** and Timon tells you before dictating.
+
+## TinyASR (experimental)
+
+**TinyASR** is a small dictation engine for **English** and **French**. It runs inside Timon's window, in the desktop app and in a browser, so your voice is not sent anywhere. It is optional and experimental: Timon's own models remain the recommended choice in the desktop app.
+
+1. In **Settings → Interface → Voice → Dictation → Engine**, choose **TinyASR (experimental)** and click **Allow** on the card that opens.
+2. Choose the **Spoken language**. TinyASR does not guess it. This choice is kept on this computer.
+3. Click **Download** next to the model you need: about **35 MB** for the first language, and 32 MB for the second one. The line shows the progress, and **Cancel** stops it.
+
+Click the mic to dictate: words appear while you speak. The first dictation takes a moment while the model loads.
+
+- The models are downloaded once, by the machine Timon runs on, from Hugging Face and GitHub, at a fixed version. Every file is checked against a known fingerprint before it is kept. After that, dictation needs no internet connection.
+- They are stored in Timon's data folder (`.timon` in your home folder, under `speech/tinyasr`) and shared by everyone who uses this Timon. **Delete** removes a model from the disk. If you plan to uninstall the TinyASR plugin, delete its models first.
+- Downloading and deleting a model needs an account that can change the settings.
+- On a slow computer, the text can fall behind your voice.
 
 ## Dictation engines from plugins
 
@@ -155,6 +171,8 @@ Timon does not ship or modify these models: each one is downloaded from Hugging 
 - **Parakeet TDT 0.6B v3**, by NVIDIA ([model](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)), sherpa-onnx int8 export `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`. Licence: [Creative Commons Attribution 4.0 International (CC-BY-4.0)](https://creativecommons.org/licenses/by/4.0/).
 - **Canary 180M Flash**, by NVIDIA ([model](https://huggingface.co/nvidia/canary-180m-flash)), sherpa-onnx int8 export `csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8`. Licence: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Cohere Transcribe 03-2026**, by Cohere Labs ([model](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026)), sherpa-onnx int8 export `csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01`, converted from the upstream model by a third party. Licence: [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+- **TinyASR** ([source](https://github.com/dkaraush/tinyasr), [models](https://huggingface.co/TelegramMessenger/TinyASR)), downloaded by the TinyASR plugin. Licence: [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0). Its models were trained primarily on YODAS v3 by ESPnet ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
+- **Silero VAD**, by Silero Team ([source](https://github.com/snakers4/silero-vad)), the voice detector TinyASR uses. Licence: [MIT](https://github.com/snakers4/silero-vad/blob/master/LICENSE).
 
 ```text
 Cohere Transcribe 03-2026
