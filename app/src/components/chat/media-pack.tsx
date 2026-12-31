@@ -6,7 +6,7 @@
  * one size whatever it holds, so the conversation never moves under the reader.
  */
 
-import React, { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type RefObject } from 'react';
 import { ChevronLeft, ChevronRight, ImageOff, Maximize2 } from 'lucide-react';
 
 import { IconButton } from '@/components/kit/actions';
@@ -18,17 +18,37 @@ import { useMediaSwipe } from './use-media-swipe';
 
 type Failure = 'failed' | 'unplayable';
 
-export function ChatMediaPack({ items, index, onIndex, onEnlarge, missionId }: {
+/** What the person was doing on the lone card a pack replaces. */
+export type CardLeft = {
+  focused: boolean;
+  video: Pick<HTMLVideoElement, 'currentTime' | 'volume' | 'muted' | 'playbackRate' | 'paused'> | null;
+};
+
+export function ChatMediaPack({ items, index, onIndex, onEnlarge, enlargeButton, left, missionId }: {
   items: readonly ChatMediaBlock[];
   index: number;
   onIndex: (index: number) => void;
   onEnlarge: () => void;
+  enlargeButton: RefObject<HTMLButtonElement | null>;
+  /** Filled by the card this pack replaces, if there was one. */
+  left: RefObject<CardLeft | null>;
   missionId: string;
 }): ReactElement | null {
   const [failures, setFailures] = useState<Readonly<Record<number, Failure | undefined>>>({});
   const stage = useRef<HTMLDivElement>(null);
-  const enlargeButton = useRef<HTMLButtonElement>(null);
   const swiped = useRef(false);
+
+  useLayoutEffect(() => {
+    const card = left.current;
+    left.current = null;
+    if (card?.focused) enlargeButton.current?.focus({ preventScroll: true });
+    const video = card?.video && stage.current?.querySelector('video');
+    if (!video) return;
+    const { paused, ...state } = card.video!;
+    Object.assign(video, state);
+    // Refused by a browser that wants a click for every player: it waits at the right place.
+    if (!paused) video.play().catch(() => {});
+  }, [left, enlargeButton]);
 
   const swipe = useMediaSwipe(index, items.length, (step) => goTo(index + step));
 

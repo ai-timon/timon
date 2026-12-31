@@ -7,7 +7,7 @@
  * as for the images of the person.
  */
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Download, ImageOff, Maximize, Play, ZoomIn, ZoomOut } from 'lucide-react';
 
 import { buttonClass, IconButton, type IconButtonProps } from '@/components/kit/actions';
@@ -40,7 +40,12 @@ type Load = 'ready' | 'failed' | 'unplayable';
  * The library's bare layer rather than its `Dialog` or `Sheet`: those hold a
  * form with its actions, or stop short of the top of the window.
  */
-export function ChatMediaViewer({ open, onClose, ...list }: MediaList & { open: boolean; onClose: () => void }): ReactElement {
+export function ChatMediaViewer({ open, onClose, onClosed, ...list }: MediaList & {
+  open: boolean;
+  onClose: () => void;
+  /** It left the screen, and what opened it has the focus back if it is still there. */
+  onClosed?: () => void;
+}): ReactElement {
   const titleId = useId();
   return (
     <Layer
@@ -55,12 +60,16 @@ export function ChatMediaViewer({ open, onClose, ...list }: MediaList & { open: 
       className="bg-kit-surface-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-none"
     >
       {/* Mounted at each opening: it starts at the fitted size, and a file that failed gets another chance. */}
-      <Viewer {...list} titleId={titleId} onClose={onClose} />
+      <Viewer {...list} titleId={titleId} onClose={onClose} onClosed={onClosed} />
     </Layer>
   );
 }
 
-function Viewer({ items, start = 0, onMove, missionId, titleId, onClose }: MediaList & { titleId: string; onClose: () => void }) {
+function Viewer({ items, start = 0, onMove, missionId, titleId, onClose, onClosed }: MediaList & { titleId: string; onClose: () => void; onClosed?: () => void }) {
+  const closed = useRef(onClosed);
+  closed.current = onClosed;
+  // The layer gives the focus back in a microtask of its own, queued before this one.
+  useLayoutEffect(() => () => queueMicrotask(() => closed.current?.()), []);
   const [index, setIndex] = useState(start);
   /** Going further than a neighbour does not slide past everything between. */
   const [jumped, setJumped] = useState(false);
