@@ -432,3 +432,28 @@ test('--require-mac-signature stops a macOS build that would not be signed and n
   assert.ok(lines.some((line) => /^signing .*notarized by electron-builder; a Developer ID signature and a notarization ticket are required$/.test(line)));
   for (const value of Object.values(MAC_SECRETS)) assert.ok(lines.every((line) => !line.includes(value)), 'a secret value in the plan');
 });
+
+const AZURE_ENV = { TIMON_WIN_SIGN_ENDPOINT: 'https://example.codesigning.azure.net/', TIMON_WIN_SIGN_ACCOUNT: 'account', TIMON_WIN_SIGN_PROFILE: 'profile' };
+
+test('a Windows build signs with Azure Artifact Signing when its settings are given', () => {
+  const signing = signingEnv(AZURE_ENV, 'win32');
+  assert.equal(signing.mode, 'azure');
+  assert.deepEqual(signing.problems, []);
+  assert.equal(signingEnv(AZURE_ENV, 'linux').mode, 'none');
+  assert.match(signingEnv({ TIMON_WIN_SIGN_ACCOUNT: 'account' }, 'win32').problems[0], /go together/);
+  const plan = buildPlan({ checkout: join(tmpdir(), 'co'), platform: 'win32', keys: { privateKey: 'k', publicKey: 'p' }, work: join(tmpdir(), 'w'), signing });
+  assert.ok(plan.at(-1).args.includes('--config.win.azureSignOptions.certificateProfileName=profile'));
+  for (const step of plan.slice(0, -1)) assert.ok(step.args.every((arg) => !arg.includes('azureSignOptions')));
+});
+
+test('--require-windows-signature stops a build without signing settings', () => {
+  const checkout = fakeCheckout('0.1.8');
+  const keys = scratch();
+  writeFileSync(join(keys, 'dev-release.key.pem'), 'k');
+  writeFileSync(join(keys, 'dev-release.pub.pem'), 'p');
+  const opts = parseArgs(['--version', '0.1.9-rc.1', '--channel', 'beta', '--checkout', checkout, '--key-dir', keys, '--require-windows-signature']);
+  const blocked = inspect(opts, { env: { CI: 'true' }, platform: 'win32', arch: 'x64' });
+  assert.equal(blocked.blockers.length, 1);
+  assert.match(blocked.blockers[0], /signed Windows package is required/);
+  assert.deepEqual(inspect(opts, { env: { CI: 'true', ...AZURE_ENV }, platform: 'win32', arch: 'x64' }).blockers, []);
+});
