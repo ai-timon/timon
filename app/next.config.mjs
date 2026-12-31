@@ -104,6 +104,12 @@ const nextConfig = {
     // request.
     preloadEntriesOnStart: false,
   },
+  // The Marketplace was at `/plugins`: every address under it moves to the same
+  // one under `/marketplace`, query kept (the browser keeps the fragment).
+  // Temporary (307): a browser caches a 308 for good (see above).
+  async redirects() {
+    return [{ source: '/plugins/:path*', destination: '/marketplace/:path*', permanent: false }];
+  },
   // No redirect on `/` any more: the root serves the cockpit ((main)/page.tsx).
   // The redirect lived here because an old `src/app/page.tsx` only did
   // `redirect('/agents')` and its static prerender ended up baked into the

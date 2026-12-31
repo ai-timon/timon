@@ -52,7 +52,7 @@ export const ESSENTIAL_NAV_PAGES: readonly string[] = ['/', '/agents', '/bots', 
  * plugin's page, like the Users page of multi-user installs, exists on some
  * installs only, and the card would show its bare path to everyone else.
  */
-const ADVANCED_NAV_PAGES = ['/multichat', '/triggers', '/workflows', '/dreams', '/activity', '/terminal', '/plugins'];
+const ADVANCED_NAV_PAGES = ['/multichat', '/triggers', '/workflows', '/dreams', '/activity', '/terminal', '/marketplace'];
 
 /** A chat with nothing around it: both side columns emptied and folded. */
 const BARE_CHAT = {

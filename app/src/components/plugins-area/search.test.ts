@@ -63,7 +63,7 @@ const AREA = {
 type Painted = { pathname?: string; query?: string; area?: PluginsArea };
 
 function paint(Component: () => ReactElement | null, value: AreaSources, options: Painted = {}): string {
-  const { pathname = '/plugins/search', query = 'q=notes', area = AREA } = options;
+  const { pathname = '/marketplace/search', query = 'q=notes', area = AREA } = options;
   resetSlotsForTests();
   setLocale('en');
   const router = { push: () => {}, replace: () => {}, back: () => {}, forward: () => {}, refresh: () => {}, prefetch: () => {} } as never;
@@ -84,13 +84,13 @@ test('the types: each counts what answers the words and leads to its own results
   assert.deepEqual(chips(html), ['all', 'app', 'mcp', 'skill', 'ai', 'look']);
   assert.match(chip(html, 'all'), /aria-current="page"/);
   assert.match(chip(html, 'app'), />1<\/span>/);
-  assert.match(chip(html, 'mcp'), /href="\/plugins\/connectors\/search\?q=notes"[^>]*>.*?MCP connectors.*>1<\/span>/);
+  assert.match(chip(html, 'mcp'), /href="\/marketplace\/connectors\/search\?q=notes"[^>]*>.*?MCP connectors.*>1<\/span>/);
   assert.match(chip(html, 'skill'), />1<\/span>/);
-  assert.match(chip(html, 'ai'), /href="\/plugins\/search\?q=notes&amp;type=ai"/);
+  assert.match(chip(html, 'ai'), /href="\/marketplace\/search\?q=notes&amp;type=ai"/);
 });
 
 test('no type on a plugin\'s page, the search alone', () => {
-  const html = paint(AreaHead, sources(), { pathname: '/plugins/catalog/acme-notes', query: '' });
+  const html = paint(AreaHead, sources(), { pathname: '/marketplace/catalog/acme-notes', query: '' });
   assert.deepEqual(chips(html), []);
   assert.match(html, /type="search"/);
   // What brings the page's first line up beside it (`BESIDE_SEARCH`).
@@ -99,7 +99,7 @@ test('no type on a plugin\'s page, the search alone', () => {
 });
 
 test('the search stands in the head of every view, once, and no more in the side column', () => {
-  for (const pathname of ['/plugins', '/plugins/installed', '/plugins/modules', '/plugins/connectors', '/plugins/skills/import', '/plugins/catalog/acme-notes']) {
+  for (const pathname of ['/marketplace', '/marketplace/installed', '/marketplace/modules', '/marketplace/connectors', '/marketplace/skills/import', '/marketplace/catalog/acme-notes']) {
     const at = { pathname, query: '' };
     const head = paint(AreaHead, sources(), at);
     assert.equal(head.match(/type="search"/g)?.length, 1, pathname);
@@ -144,21 +144,21 @@ test('a slow source says it is slow', () => {
 
 test('an account limited to skills sees no plugin nor connector', () => {
   const value = sources({ offered: ['skills'] });
-  const head = paint(AreaHead, value, { pathname: '/plugins/skills', query: '' });
+  const head = paint(AreaHead, value, { pathname: '/marketplace/skills', query: '' });
   assert.deepEqual(chips(head), [], 'one type only: nothing to choose');
 });
 
 test('an account without the plugins sees connectors and skills, no plugin, no modules', () => {
   const value = sources({ offered: ['connectors', 'skills'] });
-  const at = { pathname: '/plugins/connectors', query: '' };
+  const at = { pathname: '/marketplace/connectors', query: '' };
   const head = paint(AreaHead, value, at);
   assert.deepEqual(chips(head), ['mcp', 'skill'], 'no mixed list, so no "All"');
-  assert.match(chip(head, 'mcp'), /href="\/plugins\/connectors"/);
+  assert.match(chip(head, 'mcp'), /href="\/marketplace\/connectors"/);
   assert.match(chip(head, 'mcp'), />2<\/span>/);
   const sidebar = paint(PluginsSidebar, value, at);
-  assert.match(sidebar, /href="\/plugins\/connectors\/connected"/);
-  assert.doesNotMatch(sidebar, /href="\/plugins\/(installed|modules)"/);
-  const list = paint(ListScreen, value, { pathname: '/plugins/connectors/search', query: 'q=notes' });
+  assert.match(sidebar, /href="\/marketplace\/connectors\/connected"/);
+  assert.doesNotMatch(sidebar, /href="\/marketplace\/(installed|modules)"/);
+  const list = paint(ListScreen, value, { pathname: '/marketplace/connectors/search', query: 'q=notes' });
   assert.match(list, /data-item-row="notes-server"/);
   assert.doesNotMatch(list, /data-plugin-row/);
   assert.match(list, /data-also-in="skills"/, 'what the skills answer comes under it');

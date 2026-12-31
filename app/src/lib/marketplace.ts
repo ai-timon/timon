@@ -323,11 +323,11 @@ export function rollbackPlugin(id: string): Promise<{ id: string; from: string; 
 
 /** Plugin and publisher pages of the app. */
 export function catalogPluginHref(id: string): string {
-  return `/plugins/catalog/${encodeURIComponent(id)}`;
+  return `/marketplace/catalog/${encodeURIComponent(id)}`;
 }
 
 export function publisherHref(handle: string): string {
-  return `/plugins/publishers/${encodeURIComponent(handle)}`;
+  return `/marketplace/publishers/${encodeURIComponent(handle)}`;
 }
 
 /**

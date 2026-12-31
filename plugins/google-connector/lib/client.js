@@ -12,7 +12,7 @@ var styles_default = ":where([data-timon-in-google-connector]) .sr-only, :where(
 // src/client.tsx
 var PLUGIN = "google-connector";
 var Row = lazy(() => import("/api/ui/plugin-bundles/google-connector/client-connector-row-JDYL6M53.js").then((m) => ({ default: m.GoogleConnectorRow })));
-var Page = lazy(() => import("/api/ui/plugin-bundles/google-connector/client-google-page-ELBWIM2Y.js").then((m) => ({ default: m.GoogleConnectorPage })));
+var Page = lazy(() => import("/api/ui/plugin-bundles/google-connector/client-google-page-7FOZOIPR.js").then((m) => ({ default: m.GoogleConnectorPage })));
 var RowWhenRead = () => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Row, null));
 var PageWhenRead = () => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Page, null));
 function apply(ctx) {

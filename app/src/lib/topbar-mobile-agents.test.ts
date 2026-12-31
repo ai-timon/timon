@@ -142,7 +142,7 @@ test('a page under another one has the way back beside the logotype', async () =
     const bar = host.querySelector('.timon-topbar-bar')!;
     assert.ok(bar.querySelector('[data-phone-back]'));
     assert.ok(bar.querySelector('[data-brand-logo]'));
-  }, undefined, '/plugins/skills');
+  }, undefined, '/marketplace/skills');
 });
 
 test('the agent on screen says its name, the title has its own line, and both open the tools', async () => {

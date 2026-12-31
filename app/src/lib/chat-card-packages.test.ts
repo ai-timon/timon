@@ -109,7 +109,7 @@ test('mcp-widget: which servers the agent is given, and a click switches one', a
   assert.match(button('kettle').title, /2 tools/);
   await click('oven');
   assert.deepEqual(toggled, ['oven']);
-  assert.equal(host.querySelector('a')?.getAttribute('href'), '/plugins/connectors');
+  assert.equal(host.querySelector('a')?.getAttribute('href'), '/marketplace/connectors');
 });
 
 test('mcp-widget: account connectors blocked for everyone are off, and their switch is held', async (t) => {
@@ -145,7 +145,7 @@ test('skills-widget: the skills by source, a click attaches one, and what the ag
   assert.ok(button('/brew-7'));
   await click('/brew-1');
   assert.deepEqual(toggled, ['brew-1']);
-  assert.equal(host.querySelector('a')?.getAttribute('href'), '/plugins/skills');
+  assert.equal(host.querySelector('a')?.getAttribute('href'), '/marketplace/skills');
 });
 
 test('files-widget: the tree of the agent\'s folder, once the conversation is shown', async (t) => {

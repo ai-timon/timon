@@ -13,7 +13,7 @@ test('the "account created → home" journey goes through the onboarding', () =>
   // 2. Account created, the login page sends to the home page…
   assert.equal(firstRunTarget({ pathname: '/', firstRun: true }), FIRST_RUN_PATH);
   // 3. …and every other page of the product sends there too.
-  for (const page of ['/dashboard', '/missions', '/chat', '/plugins', '/settings/general']) {
+  for (const page of ['/dashboard', '/missions', '/chat', '/marketplace', '/settings/general']) {
     assert.equal(firstRunTarget({ pathname: page, firstRun: true }), FIRST_RUN_PATH);
   }
   // 4. Neither the journey nor the repair screen send back to themselves.

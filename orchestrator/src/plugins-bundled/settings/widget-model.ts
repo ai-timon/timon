@@ -18,10 +18,11 @@
  */
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { storageView } from '../../moved-pages.js';
 
 /** `workspaceScope` of the app: `v2.` + the first 20 bytes of SHA-256, in hex. */
 export function workspaceKey(owner: string, view: string, project: string | null): string {
-  const digest = createHash('sha256').update(JSON.stringify([owner, view, project]), 'utf8').digest();
+  const digest = createHash('sha256').update(JSON.stringify([owner, storageView(view), project]), 'utf8').digest();
   return `v2.${digest.subarray(0, 20).toString('hex')}`;
 }
 
