@@ -227,7 +227,32 @@ test('the focus follows the card into the pack, and closing the viewer gives it 
   assert.ok(page.document.activeElement === button('Enlarge'));
 });
 
-test('a pack that forms never takes the focus from somewhere else', async (t) => {
+test('the last thing used, pointer or key, says whether the focus ring shows, from the card to the pack and the viewer', async (t) => {
+  // jsdom paints no ring: this is the rule that hides it, not what a browser draws.
+  const { page, grow, stage } = await show(t, [FOUR[0]!]);
+  const { document } = page;
+  const win = document.defaultView!;
+  const hidden = (selector: string) => page.get(selector).classList.contains('[&_:focus-visible]:!outline-0');
+  // On the page, before any handler of the card: what was used elsewhere counts too.
+  const press = () => act(async () => { document.body.dispatchEvent(new win.MouseEvent('pointerdown', { bubbles: true })); });
+
+  assert.ok(!hidden('figure'));
+  await press();
+  assert.ok(hidden('figure'));
+  await grow(FOUR);
+  assert.ok(hidden('[data-media-pack]'), 'a pack that forms after a click');
+  await page.click(stage());
+  assert.equal(document.querySelectorAll('dialog [class*=":!outline-0"] [data-media-stage]').length, 1);
+  await page.key('c', { ctrlKey: true });
+  assert.ok(hidden('[data-media-pack]'), 'a shortcut is not a move of the keyboard');
+  await page.key('ArrowRight');
+  assert.ok(!hidden('[data-media-pack]'));
+  assert.equal(document.querySelectorAll('[class*=":!outline-0"]').length, 0, 'nor in the viewer');
+  await press();
+  assert.ok(hidden('[data-media-pack]'));
+});
+
+test('a pack that forms never takes the focus from somewhere else',async (t) => {
   const { page, grow } = await show(t, [FOUR[0]!]);
   const composer = page.document.createElement('textarea');
   page.document.body.append(composer);
