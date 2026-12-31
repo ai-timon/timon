@@ -3,7 +3,7 @@ title: Git
 sidebar_position: 4.8
 ---
 
-A project's Git repository, its pull requests and the Kanban jobs that land through them show in the **Git** stack of an agent's chat: one card in the right column, with a tab per widget.
+A project's Git repository, its pull requests and the Kanban jobs that land through them each have a widget. A new chat does not show them: open the widget window (**Customize interface → Add widget**) and drag the ones you want into a column of the chat. Drop one on another to stack them as tabs of one card, the **Git** stack this page describes. A chat you arranged with the Git stack keeps it.
 
 | Tab | What it shows | Plugin |
 |---|---|---|
