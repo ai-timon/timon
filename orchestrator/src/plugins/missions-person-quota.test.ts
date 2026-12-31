@@ -32,7 +32,7 @@ const { bus } = await import('../bus.js');
 const { upsertAgent } = await import('../agent.js');
 const { TimonConfigSchema } = await import('../config/schema.js');
 const { resetConfig, setConfig } = await import('../config/load.js');
-const { assertSpawnAllowed, resetPluginPolicyState, spawnCardsSettled } = await import('./policy.js');
+const { assertSpawnAllowed, resetPluginPolicyState, setLivePluginSpawnLimit, spawnCardsSettled } = await import('./policy.js');
 const { mountOfficialProviders } = await import('../../tests/helpers/official-providers.js');
 await mountOfficialProviders();
 
@@ -182,11 +182,12 @@ for (const [kind, announce] of Object.entries(PLUGIN_OWN_EVENTS)) {
   });
 }
 
+async function cardOpen(): Promise<boolean> {
+  await spawnCardsSettled();
+  return dbApi.listActiveNotifications('action_required').some((n) => n.anchor === `plugin-spawn:${ID}`);
+}
+
 test('a person\'s call leaves the quota card open while the quota of unattended work is full', async () => {
-  const cardOpen = async () => {
-    await spawnCardsSettled();
-    return dbApi.listActiveNotifications('action_required').some((n) => n.anchor === `plugin-spawn:${ID}`);
-  };
   policy();
   assert.deepEqual(await times(6, spawn), FIVE_THEN_REFUSED);
   assert.equal(await cardOpen(), true);
@@ -196,6 +197,33 @@ test('a person\'s call leaves the quota card open while the quota of unattended 
   policy();
   assert.equal(await outcome(() => asPerson(spawn)), 'ok');
   assert.equal(await cardOpen(), false);
+});
+
+test('a limit of the plugin\'s own holds for a person as the shared one does', async () => {
+  policy({ byPlugin: { [ID]: 0 } });
+  assert.equal(await outcome(() => asPerson(spawn)), 'quota', 'its own 0 refuses a person too');
+  policy({ max: 0, byPlugin: { [ID]: 2 } });
+  assert.equal(await outcome(() => asPerson(spawn)), 'quota', 'the shared 0 wins over its own limit');
+
+  policy({ byPlugin: { [ID]: 2 } });
+  assert.deepEqual(await times(3, spawn), ['ok', 'ok', 'quota']);
+  assert.equal(await outcome(() => asPerson(spawn)), 'ok');
+  assert.equal(await cardOpen(), true, 'its own limit is still full');
+});
+
+test('without a limit, a person\'s call is not counted and closes the card', async () => {
+  policy();
+  assert.deepEqual(await times(6, spawn), FIVE_THEN_REFUSED);
+  assert.equal(await cardOpen(), true);
+  // The window stays full: only the limit changes, as from the plugin's page.
+  setLivePluginSpawnLimit(ID, null);
+  assert.equal(await outcome(() => asPerson(spawn)), 'ok');
+  assert.equal(await cardOpen(), false);
+
+  policy({ byPlugin: { [ID]: null } });
+  assert.deepEqual(await times(6, () => asPerson(spawn)), Array(6).fill('ok'));
+  setLivePluginSpawnLimit(ID, 'shared');
+  assert.equal(slotsLeft(), 5, 'nothing was counted');
 });
 
 test('over HTTP, a call counts again once the response has started or the connection has closed', async () => {

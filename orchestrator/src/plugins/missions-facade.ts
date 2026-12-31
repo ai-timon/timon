@@ -21,7 +21,6 @@
  */
 import { dbApi, type DbViewer } from '../db.js';
 import { loadConfig } from '../agent-config.js';
-import { config } from '../config/load.js';
 import { PLUGIN_OWNER_PREFIX } from '../users/api-tokens.js';
 import {
   PRIVILEGED_CONFIG_PERMISSION, RESTRICTED, spawnOverrideRefusal, type OverrideAuthority,
@@ -33,7 +32,7 @@ import { buildTraceView } from '../trace-view.js';
 import { parseTimeBound } from '../mission-search.js';
 import { pluginCallerAllows, pluginCallForWaitingPerson } from './als.js';
 import { parseRemoteOrigin, REMOTE_MACHINE_MAX_CHARS, type RemoteOrigin } from '../remote-origin.js';
-import { assertSpawnAllowed, assertSpawnApproved } from './policy.js';
+import { assertSpawnAllowed, assertSpawnApproved, pluginSpawnLimit } from './policy.js';
 import { sniffImageType } from './public-image.js';
 
 import type {
@@ -248,11 +247,11 @@ export function assertMaySpawn(pluginId: string, viewer: DbViewer | null): void 
  * The operator's gate on `ctx.missions.spawn`, `send`, `fork` and `summarize`:
  * the approval always, the quota only when no person waits for the answer to
  * start. The quota bounds a plugin looping on its own; what a person's request
- * asks for is theirs. `max: 0` is the operator refusing every spawn, so it
- * holds for a person too.
+ * asks for is theirs. A limit of 0, shared or the plugin's own, is the operator
+ * refusing its spawns, so it holds for a person too; `null` is no limit.
  */
 export function assertMissionCallAllowed(pluginId: string): void {
-  if (pluginCallForWaitingPerson() && config().pluginPolicy.spawn.max > 0) assertSpawnApproved(pluginId);
+  if (pluginCallForWaitingPerson() && pluginSpawnLimit(pluginId).max !== 0) assertSpawnApproved(pluginId);
   else assertSpawnAllowed(pluginId);
 }
 

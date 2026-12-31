@@ -1,9 +1,10 @@
 /**
  * The one writer of a plugin's operator grants: `pluginPolicy.spawn.approved`,
- * `pluginPolicy.http.byPlugin` and `pluginPolicy.kanban.projects`. Every gesture goes through it: the run-time
+ * `pluginPolicy.spawn.byPlugin`, `pluginPolicy.http.byPlugin` and
+ * `pluginPolicy.kanban.projects`. Every gesture goes through it: the run-time
  * request answered from the bell or the sheet, a right allowed or withdrawn on
  * the sheet (`/api/plugins/-/policy/:id`, `/api/plugins/-/rights/:id/withdraw`),
- * the install sheet's "Start missions" box and `timon plugin add --approve-spawn`.
+ * the plugin's own mission limit (`/api/plugins/-/rights/:id/spawn-limit`), the install sheet's "Start missions" box and `timon plugin add --approve-spawn`.
  *
  *  - the write lands in the operator's own file, through a temporary file of the
  *    same folder that keeps the old one's mode and must pass `loadConfig` before
@@ -22,7 +23,9 @@ import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync }
 import { CONFIG_FILE, config, loadConfig, setConfig } from '../config/load.js';
 import type { PluginManifest } from './manifest.js';
 import { clearPluginPermissionRequests, type PluginPolicyScope } from './permission-requests.js';
-import { answerPluginSpawnCard, grantedKanbanProjects, hostCovers, narrowLivePluginGrants, pluginHttpHosts } from './policy.js';
+import {
+  answerPluginSpawnCard, grantedKanbanProjects, hostCovers, narrowLivePluginGrants, pluginHttpHosts, pluginSpawnGrant, setLivePluginSpawnLimit,
+} from './policy.js';
 
 type GrantManifest = Pick<PluginManifest, 'id' | 'permissions' | 'http'>;
 
@@ -95,15 +98,19 @@ function writePluginPolicyScope(
 
   const { id } = manifest;
   let before = false;
+  // The plugin's own mission limit can widen the right: it leaves with it, approved by hand or not.
+  let limitGone = false;
   savePluginPolicy(file, (policy, disk) => {
     if (scope.kind === 'missions:spawn') {
       if (grant && (disk.spawn.denied.includes(id) || config().pluginPolicy.spawn.denied.includes(id))) {
         throw new PluginPolicyGrantError(409, 'spawn-denied', 'the plugin is explicitly denied mission spawning in timon.config.json');
       }
       before = disk.spawn.approved.includes(id);
+      limitGone = !grant && Object.hasOwn(disk.spawn.byPlugin, id);
       policy.spawn = {
         ...object(policy.spawn),
         approved: grant ? withGrant(disk.spawn.approved, id) : disk.spawn.approved.filter((entry) => entry !== id),
+        ...(limitGone ? { byPlugin: withSpawnLimit(disk, id, 'shared') } : {}),
       };
     } else if (scope.kind === 'kanban:read:project') {
       const kanban = object(policy.kanban);
@@ -124,11 +131,53 @@ function writePluginPolicyScope(
       else delete byPlugin[id];
       policy.http = { ...http, byPlugin };
     }
-    return before !== grant;
+    return before !== grant || limitGone;
   });
 
-  if (file === CONFIG_FILE) narrowLivePluginGrants();
+  if (file === CONFIG_FILE) {
+    narrowLivePluginGrants();
+    if (scope.kind === 'missions:spawn' && !grant) setLivePluginSpawnLimit(id, 'shared');
+  }
   return { before };
+}
+
+/** Missions per window for one plugin, `null` for no limit, `'shared'` to follow `spawn.max` again. */
+export type PluginSpawnLimitChoice = number | null | 'shared';
+
+function withSpawnLimit(disk: PluginPolicy, id: string, limit: PluginSpawnLimitChoice): Record<string, number | null> {
+  const byPlugin = { ...disk.spawn.byPlugin };
+  if (limit === 'shared') delete byPlugin[id];
+  else byPlugin[id] = limit;
+  return byPlugin;
+}
+
+/**
+ * Gives one plugin its own mission limit, or puts it back on the shared one. Only
+ * for a plugin that may start missions: a limit left beside a refusal would widen
+ * a later approval nobody meant to widen.
+ */
+export function setPluginSpawnLimit(manifest: GrantManifest, limit: PluginSpawnLimitChoice): void {
+  if (!declaresPluginPolicyScope(manifest, { kind: 'missions:spawn' })) {
+    throw new PluginPolicyGrantError(400, 'not-declared', 'the plugin does not declare this permission and scope');
+  }
+  const { id } = manifest;
+  // A refusal written by hand counts from now on, not from the next restart.
+  narrowLivePluginGrants();
+  const standing = pluginSpawnGrant(id);
+  if (standing === 'denied') {
+    throw new PluginPolicyGrantError(409, 'spawn-denied', 'the plugin is explicitly denied mission spawning in timon.config.json');
+  }
+  if (standing === 'none') {
+    throw new PluginPolicyGrantError(409, 'spawn-not-allowed', 'the plugin may not start missions: allow it first');
+  }
+  savePluginPolicy(CONFIG_FILE, (policy, disk) => {
+    const held = Object.hasOwn(disk.spawn.byPlugin, id) ? disk.spawn.byPlugin[id]! : 'shared';
+    policy.spawn = { ...object(policy.spawn), byPlugin: withSpawnLimit(disk, id, limit) };
+    return held !== limit;
+  });
+  setLivePluginSpawnLimit(id, limit);
+  // The card says the limit it hit: the next refusal raises one with the new limit.
+  answerPluginSpawnCard(id);
 }
 
 /** Match the policy's host normalization without removing a broader wildcard. */

@@ -4,12 +4,13 @@
  *   GET  /api/plugins/-/rights/:id                  → what it declares and where each right stands
  *   POST /api/plugins/-/rights/:id/withdraw         { scope } → withdrawn, the rights again
  *   POST /api/plugins/-/rights/:id/spawn-approver   { approver? } → whose subscription its missions use, the rights again
+ *   POST /api/plugins/-/rights/:id/spawn-limit      { limit } → how many missions it may start per window, the rights again
  *   POST /api/plugins/-/policy/:id                  { scope } → allowed, without a pending request
  *   GET  /api/plugins/-/permission-requests         → the requests waiting for a decision
  *   POST /api/plugins/-/permission-requests/:id     { decision } → approved or refused
  *
- * `pluginPolicy.spawn.approved`, `pluginPolicy.http.byPlugin` and
- * `pluginPolicy.kanban.projects` are written by
+ * `pluginPolicy.spawn.approved`, `pluginPolicy.spawn.byPlugin`,
+ * `pluginPolicy.http.byPlugin` and `pluginPolicy.kanban.projects` are written by
  * `policy-grants.ts` alone, here and from the install sheet. A superadmin
  * SIGNED IN TO THE APP only: not the daemon token, not a mission token even
  * when its launcher is a superadmin, not a plugin's own token, so a plugin never
@@ -18,7 +19,9 @@
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { isValidAgentName } from '../../agent-name.js';
-import { PluginPolicyGrantError, declaresPluginPolicyScope, grantPluginPolicyScope, withdrawPluginPolicyScope } from '../../plugins/policy-grants.js';
+import {
+  PluginPolicyGrantError, declaresPluginPolicyScope, grantPluginPolicyScope, setPluginSpawnLimit, withdrawPluginPolicyScope,
+} from '../../plugins/policy-grants.js';
 import { listPluginPolicyRights } from '../../plugins/policy-rights.js';
 import {
   denyPluginPermissionRequest, pendingPluginPermissionRequests, type PluginPermissionRequest,
@@ -49,6 +52,10 @@ const scopeSchema = z.discriminatedUnion('kind', [
 ]);
 // Absent: the caller. Present: the id or email of another active superadmin.
 const spawnApproverSchema = z.strictObject({ approver: z.string().trim().min(1).max(320).optional() });
+// The ceiling catches a typing slip; more than that is said by name, with `unlimited`.
+const spawnLimitSchema = z.strictObject({
+  limit: z.union([z.number().int().min(0).max(1000), z.enum(['shared', 'unlimited'])]),
+});
 const decisionSchema = z.object({ decision: z.enum(['approve', 'deny']) }).strict();
 const pluginIdSchema = z.string().regex(/^[a-z0-9-]{3,40}$/);
 const requestIdSchema = z.uuid();
@@ -192,6 +199,24 @@ export function registerPluginPermissionRoutes(router: Router): void {
     if (!userId) return void res.status(400).json({ error: 'invalid-spawn-approver' });
     recordPluginSpawnApprover(manifest.id, userId, basis);
     auditRequest(req, 'plugins.spawn.approver', `${manifest.id}:${userId}`);
+    res.json({ rights: listPluginPolicyRights(manifest) });
+  });
+
+  router.post(`${RIGHTS}/spawn-limit`, (req, res) => {
+    if (!requireSuperadminSession(req, res)) return;
+    const id = pluginIdSchema.safeParse(req.params.id);
+    const body = spawnLimitSchema.safeParse(req.body);
+    if (!id.success || !body.success) return void res.status(400).json({ error: 'invalid-spawn-limit' });
+    const manifest = declaredPlugins(req).get(id.data);
+    if (!manifest) return void res.status(404).json({ error: 'plugin-not-found' });
+    const { limit } = body.data;
+    try {
+      setPluginSpawnLimit(manifest, limit === 'unlimited' ? null : limit);
+    } catch (error) {
+      if (!(error instanceof PluginPolicyGrantError)) throw error;
+      return void res.status(error.status).json({ error: error.code, message: error.message });
+    }
+    auditRequest(req, 'plugins.spawn.limit', `${manifest.id}:${limit}`);
     res.json({ rights: listPluginPolicyRights(manifest) });
   });
 

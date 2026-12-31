@@ -21,7 +21,7 @@ const {
 } = await import('./policy.js');
 
 type PolicyInput = {
-  spawn?: { max?: number; windowMs?: number; approved?: string[]; denied?: string[]; autoApproveSigned?: boolean };
+  spawn?: { max?: number; windowMs?: number; approved?: string[]; denied?: string[]; autoApproveSigned?: boolean; byPlugin?: Record<string, number | null> };
   exec?: { allow?: string[] };
   http?: { allow?: string[]; byPlugin?: Record<string, string[]> };
 };
@@ -237,6 +237,29 @@ test('missions:spawn: the quota holds for a signed plugin too', () => {
   assert.throws(() => assertSpawnAllowed('p'), /quota reached/);
 });
 
+test('missions:spawn: one plugin\'s own limit replaces the shared one, for it alone', () => {
+  withPolicy({ spawn: { max: 2, approved: ['more', 'none', 'free', 'other'], byPlugin: { more: 3, none: 0, free: null } } });
+  assertSpawnAllowed('more', 1000, 'ctx.pipelines.run', 3);
+  assert.throws(() => assertSpawnAllowed('more', 1000), /quota reached \(3 per 60 min\)/);
+  assert.throws(() => assertSpawnAllowed('none', 1000), /quota reached \(0 per 60 min\)/);
+  assertSpawnAllowed('free', 1000, 'ctx.pipelines.run', 500);
+  assertSpawnAllowed('free', 1000);
+  assertSpawnAllowed('other', 1000, 'ctx.pipelines.run', 2);
+  assert.throws(() => assertSpawnAllowed('other', 1000), /quota reached \(2 per 60 min\)/, 'the shared limit');
+});
+
+test('missions:spawn: an own limit allows nothing by itself', () => {
+  withPolicy({ spawn: { approved: ['zero'], denied: ['refused'], byPlugin: { p: null, refused: null, constructor: 1 } } });
+  assert.throws(() => assertSpawnAllowed('p'), /not in `pluginPolicy\.spawn\.approved`/);
+  assert.throws(() => assertSpawnAllowed('refused'), /pluginPolicy\.spawn\.denied/);
+  // `max: 0` is the operator refusing every plugin: an own limit does not reopen it.
+  withPolicy({ spawn: { max: 0, approved: ['p'], byPlugin: { p: null } } });
+  assert.throws(() => assertSpawnAllowed('p'), /quota reached \(0 per 60 min\)/);
+  withPolicy({ spawn: { max: 0, approved: ['p'], byPlugin: { p: 20 } } });
+  assert.throws(() => assertSpawnAllowed('p'), /quota reached \(0 per 60 min\)/);
+  for (const bad of [-1, 1.5]) assert.throws(() => TimonConfigSchema.parse({ pluginPolicy: { spawn: { byPlugin: { p: bad } } } }));
+});
+
 test('hostCovers: a declared wildcard is covered only by a wildcard at its level or above', () => {
   assert.equal(hostCovers('api.acme.com', 'api.acme.com'), true);
   assert.equal(hostCovers('API.acme.com ', 'api.acme.com'), true);
@@ -305,6 +328,28 @@ test('the live policy takes in a refusal written to the file, never a loosening'
     narrowLivePluginGrants(file);
     assert.equal(config().pluginPolicy.spawn.autoApproveSigned, false, 'turning it back on waits for a restart');
     assert.deepEqual(config().pluginPolicy.spawn.denied, ['kept', 'acme']);
+  } finally {
+    setConfig(previous);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a mission limit lowered in the file applies at once, a raised one waits for a restart', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'timon-narrow-'));
+  const file = join(dir, 'timon.config.json');
+  const previous = config();
+  const limitsAfter = (live: Record<string, number | null>, disk: Record<string, number | null>) => {
+    setConfig(TimonConfigSchema.parse({ pluginPolicy: { spawn: { byPlugin: live } } }));
+    writeFileSync(file, JSON.stringify({ pluginPolicy: { spawn: { byPlugin: disk } } }));
+    narrowLivePluginGrants(file);
+    return config().pluginPolicy.spawn.byPlugin;
+  };
+  try {
+    assert.deepEqual(limitsAfter({ a: 20, b: null, c: 3 }, { a: 10, b: 50, c: 0 }), { a: 10, b: 50, c: 0 }, 'lowered');
+    assert.deepEqual(limitsAfter({ a: 10, b: 3 }, { a: 20, b: null }), { a: 10, b: 3 }, 'raised');
+    // Without an entry a plugin follows the shared limit, 5 here.
+    assert.deepEqual(limitsAfter({ a: 20, b: null, c: 2 }, {}), { c: 2 }, 'entries removed: only what was above 5 comes down');
+    assert.deepEqual(limitsAfter({}, { a: 2, b: 20, c: null }), { a: 2 }, 'entries added');
   } finally {
     setConfig(previous);
     rmSync(dir, { recursive: true, force: true });

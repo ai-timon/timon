@@ -6153,7 +6153,7 @@ async function approvePluginSpawn(result, rest, approverSpec) {
   // A dist/ built before the approver existed still approves, as it used to.
   const approvers = await loadDist('plugins/spawn-approver').catch(() => null);
   const view = mod.spawnApprovalView(result.id, result.signature.ok ? 'signed' : 'unsigned');
-  const quota = `at most ${view.max} per ${Math.round(view.windowMs / 60_000)} min`;
+  const quota = view.max === null ? 'no limit on their number' : `at most ${view.max} per ${Math.round(view.windowMs / 60_000)} min`;
   if (view.state === 'denied') return { state: 'denied', text: 'missions: refused (pluginPolicy.spawn.denied in timon.config.json)' };
   if (view.state === 'approved') {
     const text = `missions: already allowed (pluginPolicy.spawn.approved), ${quota}`;

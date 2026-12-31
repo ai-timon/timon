@@ -296,11 +296,30 @@ function narrowGrantTable(live: Record<string, string[]>, disk: Record<string, s
   return changed ? next : live;
 }
 
+type SpawnLimits = Record<string, number | null>;
+
+/**
+ * `live`, with the limits the file tightened. Without an entry a plugin follows
+ * `shared`, the limit this process runs with. The same object when nothing goes down.
+ */
+function narrowSpawnLimits(live: SpawnLimits, disk: SpawnLimits, shared: number): SpawnLimits {
+  const next = { ...live };
+  let changed = false;
+  const missions = (table: SpawnLimits, id: string) => (Object.hasOwn(table, id) ? table[id] ?? Infinity : shared);
+  for (const id of new Set([...Object.keys(live), ...Object.keys(disk)])) {
+    if (missions(disk, id) >= missions(live, id)) continue;
+    changed = true;
+    if (Object.hasOwn(disk, id)) next[id] = disk[id]!;
+    else delete next[id];
+  }
+  return changed ? next : live;
+}
+
 /**
  * Withdraws from this process the grants by plugin id that the operator's file
  * no longer holds: `spawn.approved`, `kanban.projects`, `http.byPlugin`. Takes
  * in what restricts: an id added to `spawn.denied`, `spawn.autoApproveSigned`
- * turned off.
+ * turned off, a lower limit in `spawn.byPlugin`.
  *
  * `timon plugin remove` edits the file from ANOTHER process, while the daemon
  * answers from the copy it read at boot: the next package installed under that
@@ -323,16 +342,17 @@ export function narrowLivePluginGrants(file: string = CONFIG_FILE): void {
   // A refusal, or the signature no longer standing for a consent, narrows as well.
   const denied = [...policy.spawn.denied, ...disk.spawn.denied.filter((id) => !policy.spawn.denied.includes(id))];
   const autoApproveSigned = policy.spawn.autoApproveSigned && disk.spawn.autoApproveSigned;
+  const limits = narrowSpawnLimits(policy.spawn.byPlugin, disk.spawn.byPlugin, policy.spawn.max);
   const projects = narrowGrantTable(policy.kanban.projects, disk.kanban.projects);
   const byPlugin = narrowGrantTable(policy.http.byPlugin, disk.http.byPlugin);
   if (approved.length === policy.spawn.approved.length && denied.length === policy.spawn.denied.length
-    && autoApproveSigned === policy.spawn.autoApproveSigned
+    && autoApproveSigned === policy.spawn.autoApproveSigned && limits === policy.spawn.byPlugin
     && projects === policy.kanban.projects && byPlugin === policy.http.byPlugin) return;
   setConfig({
     ...live,
     pluginPolicy: {
       ...policy,
-      spawn: { ...policy.spawn, approved, denied, autoApproveSigned },
+      spawn: { ...policy.spawn, approved, denied, autoApproveSigned, byPlugin: limits },
       kanban: { ...policy.kanban, projects },
       http: { ...policy.http, byPlugin },
     },
@@ -347,6 +367,7 @@ export function narrowLivePluginGrants(file: string = CONFIG_FILE): void {
  * nobody anything.
  */
 export function forgetLivePluginGrants(pluginId: string): void {
+  setLivePluginSpawnLimit(pluginId, 'shared');
   const live = config();
   const policy = live.pluginPolicy;
   const has = (table: Record<string, string[]>) => Object.prototype.hasOwnProperty.call(table, pluginId);
@@ -364,6 +385,28 @@ export function forgetLivePluginGrants(pluginId: string): void {
 }
 
 /* ── missions:spawn — approval, then quota ────────────────────────────────── */
+
+/** A plugin's own limit in this process, `'shared'` to follow `spawn.max` again. The file is the caller's. */
+export function setLivePluginSpawnLimit(pluginId: string, limit: number | null | 'shared'): void {
+  const live = config();
+  const { spawn } = live.pluginPolicy;
+  if (limit === 'shared' && !Object.hasOwn(spawn.byPlugin, pluginId)) return;
+  const byPlugin = { ...spawn.byPlugin };
+  if (limit === 'shared') delete byPlugin[pluginId];
+  else byPlugin[pluginId] = limit;
+  setConfig({ ...live, pluginPolicy: { ...live.pluginPolicy, spawn: { ...spawn, byPlugin } } });
+}
+
+/**
+ * How many missions a plugin may start per window: its own limit, else the shared
+ * one. `null` is no limit. `spawn.max: 0` refuses every plugin, own limit or not.
+ */
+export function pluginSpawnLimit(pluginId: string): { max: number | null; sharedMax: number; ownMax?: number | null } {
+  const { max: sharedMax, byPlugin } = config().pluginPolicy.spawn;
+  if (!Object.hasOwn(byPlugin, pluginId)) return { max: sharedMax, sharedMax };
+  const ownMax = byPlugin[pluginId]!;
+  return { max: sharedMax === 0 ? 0 : ownMax, sharedMax, ownMax };
+}
 
 /** Spawn timestamps per plugin, kept only for the current window. */
 const SPAWNS = new Map<string, number[]>();
@@ -608,9 +651,10 @@ export function assertSpawnApproved(pluginId: string, via: string = 'ctx.mission
   assertPluginActive(pluginId);
   requireSpawnApproval(pluginId, via);
   clearPluginPermissionRequests(pluginId, (scope) => scope.kind === 'missions:spawn');
-  const { max, windowMs } = config().pluginPolicy.spawn;
+  const { max } = pluginSpawnLimit(pluginId);
+  const { windowMs } = config().pluginPolicy.spawn;
   const used = SPAWNS.get(pluginId)?.filter((t) => Date.now() - t < windowMs).length ?? 0;
-  if (used < max) answerPluginSpawnCard(pluginId);
+  if (max === null || used < max) answerPluginSpawnCard(pluginId);
 }
 
 /**
@@ -638,23 +682,28 @@ export function assertSpawnAllowed(pluginId: string, now: number = Date.now(), v
   assertPluginActive(pluginId);
   requireSpawnApproval(pluginId, via);
   if (clearPluginPermissionRequests(pluginId, (scope) => scope.kind === 'missions:spawn')) answerPluginSpawnCard(pluginId);
+  const { max, sharedMax } = pluginSpawnLimit(pluginId);
   const window = SPAWNS.get(pluginId)?.filter((t) => now - t < policy.windowMs) ?? [];
-  if (window.length + count > policy.max) {
+  if (max !== null && window.length + count > max) {
     SPAWNS.set(pluginId, window);
     raiseCard(
       pluginId,
       `Plugin \`${pluginId}\` hit its spawn quota`,
-      `${window.length} missions in ${Math.round(policy.windowMs / 60_000)} min`
+      `${window.length} missions in ${Math.round(policy.windowMs / 60_000)} min, for a limit of ${max}`
       + `${count > 1 ? `, and \`${via}\` asked for ${count} more` : ''}. `
-      + 'Raise `pluginPolicy.spawn.max` if this is expected.',
+      // The plugin's page cannot lift the refusal of every plugin.
+      + (sharedMax === 0
+        ? '`pluginPolicy.spawn.max` is 0 in timon.config.json, which refuses every plugin.'
+        : 'If this is expected, a superadmin can change this plugin\'s limit on its page in Marketplace, under Permissions.'),
       daemonMessage('plugin_spawn_quota', {
         pluginId, count: window.length, minutes: Math.round(policy.windowMs / 60_000), via, extra: count > 1 ? count : 0,
+        max, refused: sharedMax === 0 ? 'all' : 'no',
       }),
     );
     throw new PluginPolicyError(
       pluginId,
       'missions:spawn',
-      `quota reached (${policy.max} per ${Math.round(policy.windowMs / 60_000)} min${count > 1 ? `, ${count} asked at once` : ''})`,
+      `quota reached (${max} per ${Math.round(policy.windowMs / 60_000)} min${count > 1 ? `, ${count} asked at once` : ''})`,
     );
   }
   for (let i = 0; i < count; i++) window.push(now);

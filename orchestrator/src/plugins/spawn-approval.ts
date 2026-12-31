@@ -13,6 +13,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { CONFIG_FILE, config } from '../config/load.js';
 import type { PluginManifest } from './manifest.js';
+import { pluginSpawnLimit } from './policy.js';
 
 export const SPAWN_PERMISSION = 'missions:spawn';
 
@@ -26,9 +27,11 @@ export type SpawnApprovalState = 'approved' | 'signed' | 'denied' | 'none';
 
 export type SpawnApprovalView = {
   state: SpawnApprovalState;
-  /** Missions one plugin may start per window, the same for every plugin (`pluginPolicy.spawn.max`). */
-  max: number;
+  /** Missions it may start per window, `null` for no limit: its own limit, else the shared `pluginPolicy.spawn.max`. */
+  max: number | null;
   windowMs: number;
+  /** Its own limit, when it has one (`pluginPolicy.spawn.byPlugin`). */
+  ownMax?: number | null;
 };
 
 export type PluginTrust = 'builtin' | 'signed' | 'unsigned';
@@ -61,8 +64,8 @@ function deniedAnywhere(pluginId: string, file: string): boolean {
 
 /**
  * Where a plugin stands, as the policy decides a spawn now. `takenOver`: the
- * package takes the id from another one, whose approval goes before it runs
- * (`package-binding.ts`), so it reads as not approved.
+ * package takes the id from another one, whose approval and own limit go before it
+ * runs (`package-binding.ts`), so it reads as not approved, on the shared limit.
  */
 export function spawnApprovalView(
   pluginId: string,
@@ -74,5 +77,6 @@ export function spawnApprovalView(
     : policy.approved.includes(pluginId) && !opts.takenOver ? 'approved'
       : policy.autoApproveSigned && trust !== 'unsigned' ? 'signed'
         : 'none';
-  return { state, max: policy.max, windowMs: policy.windowMs };
+  const { max, ownMax } = opts.takenOver ? { max: policy.max } : pluginSpawnLimit(pluginId);
+  return { state, max, windowMs: policy.windowMs, ...(ownMax === undefined ? {} : { ownMax }) };
 }

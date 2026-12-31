@@ -316,6 +316,15 @@ export const PluginPolicySchema = z.object({
     max: z.number().int().nonnegative().default(5).describe("Maximum missions one plugin may spawn on its own in a window; zero denies spawning."),
     windowMs: z.number().int().positive().default(3_600_000).describe("Time window in milliseconds."),
     /**
+     * A limit of its own for ONE plugin, keyed by plugin id, in place of `max`:
+     * `0` refuses it, a person's request included, `null` lifts the limit. It
+     * allows nothing by itself (the approval stays required), and `max: 0`
+     * still refuses every plugin.
+     */
+    byPlugin: z.record(z.string().min(1), z.number().int().nonnegative().nullable())
+      .default({})
+      .describe("Plugin ID to the missions that plugin may spawn on its own in a window, instead of max; zero denies it, null sets no limit. A max of zero still denies every plugin."),
+    /**
      * Plugin ids allowed to spawn at all. A plugin absent from this list, and not
      * approved by its signature below, is refused and raises an `action_required`
      * card on its FIRST attempt: the operator sees the request instead of
