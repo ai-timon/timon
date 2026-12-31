@@ -1,10 +1,14 @@
 import {
+  ArrowDown,
+  ArrowUp,
   BOTS_ROUTE,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Ellipsis,
+  Eye,
+  EyeOff,
   Folder,
   Pencil,
   Plus,
@@ -18,7 +22,7 @@ import {
   botsHref,
   routeBotPick,
   t
-} from "/api/ui/plugin-bundles/bots/client-chunk-GQMTZ2QX.js";
+} from "/api/ui/plugin-bundles/bots/client-chunk-EDYVWB2Z.js";
 
 // src/bots-rail-widget.tsx
 import { createElement as createElement4, useCallback, useMemo } from "react";
@@ -83,13 +87,15 @@ import {
   agentLabel as agentLabel2,
   AgentMenuSlot,
   autoColor,
+  gapAt,
   isIconUrl,
   Link,
   machineLocalStorage,
   MENU_DIMMED,
   openAgentEditor,
+  placePinned,
   SlotRegion,
-  toast as toast2,
+  toast as toast3,
   useSlotEntries
 } from "@timon/system";
 
@@ -199,6 +205,109 @@ function mainBotOf(bots) {
 }
 var NO_TEAM = "__none__";
 
+// src/use-tims-list.ts
+import { useSyncExternalStore } from "react";
+import { onAccountChange } from "@timon/ui";
+import { AGENTS_CHANGED_EVENT, toast as toast2 } from "@timon/system";
+var ENDPOINT = "/api/ui/prefs/tims-list";
+var INITIAL = { order: [], hidden: [], ready: false, settled: false };
+var state = INITIAL;
+var version = 0;
+var epoch = 0;
+var readQueued = false;
+var queue = Promise.resolve();
+var listeners = /* @__PURE__ */ new Set();
+function set(next) {
+  state = next;
+  for (const listener of listeners) listener();
+}
+var names = (raw) => Array.isArray(raw) ? raw.filter((name) => typeof name === "string") : [];
+async function request(init) {
+  try {
+    const response = await fetch(ENDPOINT, { cache: "no-store", ...init });
+    if (!response.ok) return null;
+    const body = await response.json();
+    return { order: names(body?.order), hidden: names(body?.hidden) };
+  } catch {
+    return null;
+  }
+}
+function load() {
+  if (readQueued) return;
+  readQueued = true;
+  const at = epoch;
+  queue = queue.then(async () => {
+    if (at !== epoch) return;
+    readQueued = false;
+    const startedAt = version;
+    const stored = await request();
+    if (at !== epoch || startedAt !== version) return;
+    if (stored) set({ ...stored, ready: true, settled: true });
+    else if (!state.settled) set({ ...state, settled: true });
+  });
+}
+function write2(next) {
+  if (!state.ready) return;
+  const previous = state;
+  version += 1;
+  const mine = version;
+  const at = epoch;
+  set({ ...state, ...next });
+  queue = queue.then(async () => {
+    if (at !== epoch) return;
+    const stored = await request({
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ order: next.order, hidden: next.hidden })
+    });
+    if (at !== epoch) return;
+    if (stored) {
+      if (mine === version) set({ ...state, ...stored });
+      return;
+    }
+    toast2.error(t("bots.listSaveFailed"), { id: "tims-list-save" });
+    if (mine === version) set(previous);
+    else load();
+  });
+}
+function reorderTims(change) {
+  const order = change(state.order);
+  if (order.length === state.order.length && order.every((name, i) => name === state.order[i])) return;
+  write2({ order, hidden: state.hidden });
+}
+function hideTim(name) {
+  if (!state.hidden.includes(name)) write2({ order: state.order, hidden: [...state.hidden, name] });
+}
+function showTim(name) {
+  if (state.hidden.includes(name)) write2({ order: state.order, hidden: state.hidden.filter((other) => other !== name) });
+}
+onAccountChange(() => {
+  version += 1;
+  epoch += 1;
+  readQueued = false;
+  set(INITIAL);
+  if (listeners.size > 0) load();
+});
+function subscribe(listener) {
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    window.addEventListener(AGENTS_CHANGED_EVENT, load);
+    window.addEventListener("focus", load);
+    load();
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size > 0) return;
+    window.removeEventListener(AGENTS_CHANGED_EVENT, load);
+    window.removeEventListener("focus", load);
+  };
+}
+var snapshot = () => state;
+var serverSnapshot = () => INITIAL;
+function useTimsList() {
+  return useSyncExternalStore(subscribe, snapshot, serverSnapshot);
+}
+
 // src/bots-rail.tsx
 var AGENT_MENU_SLOT = "agent.menu.item";
 var PROJECT_GROUP = "project:";
@@ -206,7 +315,10 @@ function projectLabel(project) {
   return project.name?.trim() || project.slug;
 }
 var byLabel = (a, b) => compareText(agentLabel2(a), agentLabel2(b)) || compareText(a.name, b.name);
-function groupBots(bots, teams, projects = []) {
+function groupBots(bots, teams, projects = [], order = []) {
+  const ranks = new Map(order.map((name, rank) => [name, rank]));
+  const rankOf = (bot) => ranks.get(bot.name) ?? ranks.size;
+  const byOrder = (a, b) => rankOf(a) - rankOf(b) || byLabel(a, b);
   const byTeam = /* @__PURE__ */ new Map();
   const byProject = /* @__PURE__ */ new Map();
   const main = mainBotOf(bots);
@@ -229,17 +341,17 @@ function groupBots(bots, teams, projects = []) {
     key: team.id,
     team,
     project: null,
-    bots: (byTeam.get(team.id) ?? []).sort(byLabel)
+    bots: (byTeam.get(team.id) ?? []).sort(byOrder)
   }));
   const known = new Set(sorted.map((team) => team.id));
-  const loose = [...byTeam.entries()].filter(([key]) => key === NO_TEAM || !known.has(key)).flatMap(([, list]) => list).sort(byLabel);
+  const loose = [...byTeam.entries()].filter(([key]) => key === NO_TEAM || !known.has(key)).flatMap(([, list]) => list).sort(byOrder);
   if (loose.length > 0) groups.push({ key: NO_TEAM, team: null, project: null, bots: loose });
   const knownProjects = new Map(projects.map((project) => [project.slug.toLowerCase(), project]));
   const projectGroups = [...byProject.entries()].map(([slug, list]) => ({ slug, list, project: knownProjects.get(slug) ?? { slug: list[0]?.project ?? slug } })).sort((a, b) => compareText(projectLabel(a.project), projectLabel(b.project))).map(({ slug, list, project }) => ({
     key: `${PROJECT_GROUP}${slug}`,
     team: null,
     project,
-    bots: list.sort(byLabel)
+    bots: list.sort(byOrder)
   }));
   return [...groups, ...projectGroups];
 }
@@ -263,6 +375,16 @@ function RailTip({ label, children }) {
 }
 var ICON_BUTTON = "grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 var BOT_DRAG_TYPE = "application/x-timon-bot";
+function gapIn(section, dragged, pointer) {
+  const list = section.querySelector("[data-bot-list]");
+  if (!list) return null;
+  const rows = Array.from(list.querySelectorAll("[data-bot-row]")).filter((row) => row.dataset.botRow !== dragged).map((row) => row.getBoundingClientRect());
+  const index = gapAt(rows.map((row) => row.top + row.height / 2), pointer);
+  const before = rows[index - 1];
+  const after = rows[index];
+  const at = before && after ? (before.bottom + after.top) / 2 : before ? before.bottom + 1 : after ? after.top - 1 : null;
+  return { index, at: at === null ? null : at - list.getBoundingClientRect().top };
+}
 function atPointer(e) {
   return { x: e.clientX, y: e.clientY, align: "start" };
 }
@@ -296,7 +418,7 @@ function MoreButton({ label, open, onOpen, className }) {
         onOpen(atButton(e.currentTarget));
       },
       className: cn(
-        "grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-[open=true]:opacity-100",
+        "grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-[open=true]:opacity-100 [@media_(pointer:coarse)]:opacity-100",
         className
       )
     },
@@ -304,7 +426,7 @@ function MoreButton({ label, open, onOpen, className }) {
   );
 }
 var ITEM_ICON = `mr-2 size-3.5 ${MENU_DIMMED}`;
-function RailMenuView({ menu, teams, onClose, onMove, onEditTeam, onNewBot, onNewTeam, onChanged }) {
+function RailMenuView({ menu, teams, list, onClose, onMove, onEditTeam, onNewBot, onNewTeam, onChanged }) {
   const [page, setPage] = useState2("root");
   const pluginEntries = useSlotEntries(AGENT_MENU_SLOT).length > 0;
   const anchor = /* @__PURE__ */ createElement3(DropdownMenuTrigger, { asChild: true }, /* @__PURE__ */ createElement3("span", { "aria-hidden": true, className: "pointer-events-none fixed size-0", style: { left: menu.x, top: menu.y } }));
@@ -323,7 +445,13 @@ function RailMenuView({ menu, teams, onClose, onMove, onEditTeam, onNewBot, onNe
     body = /* @__PURE__ */ createElement3(Fragment, null, canMove && /* @__PURE__ */ createElement3(DropdownMenuItem, { onSelect: (e) => {
       e.preventDefault();
       setPage("teams");
-    } }, /* @__PURE__ */ createElement3(UsersRound, { className: ITEM_ICON }), /* @__PURE__ */ createElement3("span", { className: "flex-1" }, t("bots.moveToTeam")), /* @__PURE__ */ createElement3(ChevronRight, { className: cn("ml-2 size-3.5", MENU_DIMMED) })), canLeave && /* @__PURE__ */ createElement3(DropdownMenuItem, { onSelect: () => onMove(bot, null) }, /* @__PURE__ */ createElement3(UserMinus, { className: ITEM_ICON }), t("bots.leaveTeam")), (canMove || canLeave) && pluginEntries && /* @__PURE__ */ createElement3("div", { "aria-hidden": true, className: "h-1.5" }), /* @__PURE__ */ createElement3(AgentMenuSlot, { agent: { name: bot.name, role: bot.role ?? null } }), teamable && !canMove && !canLeave && !pluginEntries && /* @__PURE__ */ createElement3(DropdownMenuLabel, { className: "text-[11px] font-normal text-muted-foreground" }, t("bots.noTeamYet")));
+    } }, /* @__PURE__ */ createElement3(UsersRound, { className: ITEM_ICON }), /* @__PURE__ */ createElement3("span", { className: "flex-1" }, t("bots.moveToTeam")), /* @__PURE__ */ createElement3(ChevronRight, { className: cn("ml-2 size-3.5", MENU_DIMMED) })), canLeave && /* @__PURE__ */ createElement3(DropdownMenuItem, { onSelect: () => onMove(bot, null) }, /* @__PURE__ */ createElement3(UserMinus, { className: ITEM_ICON }), t("bots.leaveTeam")), list && /* @__PURE__ */ createElement3(Fragment, null, (canMove || canLeave) && /* @__PURE__ */ createElement3("div", { "aria-hidden": true, className: "h-1.5" }), /* @__PURE__ */ createElement3(DropdownMenuItem, { disabled: !list.up, onSelect: (e) => {
+      e.preventDefault();
+      list.up?.();
+    } }, /* @__PURE__ */ createElement3(ArrowUp, { className: ITEM_ICON }), t("bots.moveUp")), /* @__PURE__ */ createElement3(DropdownMenuItem, { disabled: !list.down, onSelect: (e) => {
+      e.preventDefault();
+      list.down?.();
+    } }, /* @__PURE__ */ createElement3(ArrowDown, { className: ITEM_ICON }), t("bots.moveDown")), /* @__PURE__ */ createElement3(DropdownMenuItem, { disabled: !list.remove, onSelect: () => list.remove?.() }, /* @__PURE__ */ createElement3(EyeOff, { className: ITEM_ICON }), t("bots.removeFromList"))), list && pluginEntries && /* @__PURE__ */ createElement3("div", { "aria-hidden": true, className: "h-1.5" }), /* @__PURE__ */ createElement3(AgentMenuSlot, { agent: { name: bot.name, role: bot.role ?? null } }));
   } else {
     body = null;
   }
@@ -348,11 +476,11 @@ function TeamItems({ team, onEditTeam, onChanged }) {
 function BlankItems({ onNewBot, onNewTeam }) {
   return /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3(DropdownMenuItem, { onSelect: onNewBot }, /* @__PURE__ */ createElement3(Plus, { className: ITEM_ICON }), t("bots.newBot")), /* @__PURE__ */ createElement3(DropdownMenuItem, { onSelect: onNewTeam }, /* @__PURE__ */ createElement3(UsersRound, { className: ITEM_ICON }), t("bots.newTeam")));
 }
-function BotFace({ bot, state, size, project }) {
+function BotFace({ bot, state: state2, size, project }) {
   const identity = agentIdentity(bot, project ? { color: project.color ?? null, icon: project.icon ?? null } : null);
-  return state ? /* @__PURE__ */ createElement3(ActiveAgentAvatar, { identity, state, size }) : /* @__PURE__ */ createElement3(AgentAvatar, { identity, size, roleBadge: false });
+  return state2 ? /* @__PURE__ */ createElement3(ActiveAgentAvatar, { identity, state: state2, size }) : /* @__PURE__ */ createElement3(AgentAvatar, { identity, size, roleBadge: false });
 }
-function MainBot({ bot, selected, state, menuOpen, onSelect, onMenu }) {
+function MainBot({ bot, selected, state: state2, menuOpen, onSelect, onMenu }) {
   return /* @__PURE__ */ createElement3(
     "div",
     {
@@ -372,16 +500,17 @@ function MainBot({ bot, selected, state, menuOpen, onSelect, onMenu }) {
         onClick: () => onSelect(bot.name),
         className: "flex w-full flex-col items-center gap-2.5 rounded-2xl px-3 pb-4 pt-5 text-center outline-none focus-visible:ring-2 focus-visible:ring-ring"
       },
-      /* @__PURE__ */ createElement3(BotFace, { bot, state, size: "xl" }),
+      /* @__PURE__ */ createElement3(BotFace, { bot, state: state2, size: "xl" }),
       /* @__PURE__ */ createElement3("span", { className: "min-w-0 max-w-full" }, /* @__PURE__ */ createElement3("span", { className: "block truncate text-[14px] font-semibold text-foreground" }, agentLabel2(bot)), bot.role && /* @__PURE__ */ createElement3("span", { className: "block truncate text-[11px] text-muted-foreground" }, bot.role))
     ),
     menuOpen !== null && /* @__PURE__ */ createElement3(MoreButton, { label: t("bots.botMenu", { name: agentLabel2(bot) }), open: menuOpen, onOpen: onMenu, className: "absolute right-2 top-2" })
   );
 }
-function BotRow({ bot, project, selected, state, menuOpen, draggable, onSelect, onMenu, onDragState }) {
+function BotRow({ bot, project, selected, state: state2, menuOpen, draggable, onSelect, onMenu, onDragState }) {
   return /* @__PURE__ */ createElement3(
     "div",
     {
+      "data-bot-row": bot.name,
       draggable,
       onDragStart: draggable ? (e) => {
         e.dataTransfer.setData(BOT_DRAG_TYPE, bot.name);
@@ -393,23 +522,48 @@ function BotRow({ bot, project, selected, state, menuOpen, draggable, onSelect, 
         "group mx-2 flex items-center gap-1 rounded-xl pr-1.5 transition-colors hover:bg-muted/40",
         selected && "bg-muted/70 hover:bg-muted/70"
       ),
-      onContextMenu: menuOpen === null ? void 0 : (e) => {
+      onContextMenu: (e) => {
         claim(e);
         onMenu(atPointer(e));
       }
     },
     /* @__PURE__ */ createElement3(
-      "button",
+      "span",
       {
-        type: "button",
+        role: "button",
+        tabIndex: 0,
         onClick: () => onSelect(bot.name),
-        className: "flex min-w-0 flex-1 items-center gap-3 rounded-xl py-1.5 pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onKeyDown: (e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          onSelect(bot.name);
+        },
+        className: "flex min-w-0 flex-1 cursor-pointer select-none items-center gap-3 rounded-xl py-1.5 pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       },
-      /* @__PURE__ */ createElement3(BotFace, { bot, state, size: "lg", project }),
+      /* @__PURE__ */ createElement3(BotFace, { bot, state: state2, size: "lg", project }),
       /* @__PURE__ */ createElement3("span", { className: "min-w-0 flex-1" }, /* @__PURE__ */ createElement3("span", { className: "block truncate text-[13px] font-medium text-foreground" }, agentLabel2(bot)), bot.role && /* @__PURE__ */ createElement3("span", { className: "block truncate text-[11px] text-muted-foreground" }, bot.role))
     ),
-    menuOpen !== null && /* @__PURE__ */ createElement3(MoreButton, { label: t("bots.botMenu", { name: agentLabel2(bot) }), open: menuOpen, onOpen: onMenu })
+    /* @__PURE__ */ createElement3(MoreButton, { label: t("bots.botMenu", { name: agentLabel2(bot) }), open: menuOpen, onOpen: onMenu })
   );
+}
+function RemovedBots({ bots, projects, open, onToggle }) {
+  return /* @__PURE__ */ createElement3("section", { "aria-label": t("bots.removedTims"), className: "pb-1" }, /* @__PURE__ */ createElement3(
+    "button",
+    {
+      type: "button",
+      onClick: onToggle,
+      "aria-expanded": open,
+      className: "flex w-full items-center gap-1.5 rounded-md pb-1 pl-4 pr-4 pt-4 text-left text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+    },
+    /* @__PURE__ */ createElement3(EyeOff, { "aria-hidden": true, className: "size-3.5 shrink-0" }),
+    /* @__PURE__ */ createElement3("span", { className: "min-w-0 flex-1 truncate text-[11px] font-medium" }, t("bots.removedTims")),
+    /* @__PURE__ */ createElement3("span", { className: "shrink-0 text-[10.5px] tabular-nums" }, bots.length),
+    /* @__PURE__ */ createElement3(ChevronDown, { "aria-hidden": true, className: cn("size-3.5 shrink-0 transition-transform", !open && "-rotate-90") })
+  ), open && /* @__PURE__ */ createElement3("div", { className: "flex flex-col gap-0.5" }, bots.map((bot) => {
+    const slug = bot.project?.toLowerCase();
+    const project = slug ? projects.find((p) => p.slug.toLowerCase() === slug) ?? null : null;
+    return /* @__PURE__ */ createElement3("div", { key: bot.name, "data-removed-bot": bot.name, className: "mx-2 flex items-center gap-3 rounded-xl py-1.5 pl-2 pr-1.5" }, /* @__PURE__ */ createElement3("span", { className: "opacity-60" }, /* @__PURE__ */ createElement3(BotFace, { bot, state: void 0, size: "lg", project })), /* @__PURE__ */ createElement3("span", { className: "min-w-0 flex-1" }, /* @__PURE__ */ createElement3("span", { className: "block truncate text-[13px] font-medium text-muted-foreground" }, agentLabel2(bot)), bot.role && /* @__PURE__ */ createElement3("span", { className: "block truncate text-[11px] text-muted-foreground" }, bot.role)), /* @__PURE__ */ createElement3(RailTip, { label: t("bots.addBack") }, /* @__PURE__ */ createElement3("button", { type: "button", "aria-label": t("bots.addBackNamed", { name: agentLabel2(bot) }), onClick: () => showTim(bot.name), className: ICON_BUTTON }, /* @__PURE__ */ createElement3(Eye, { className: "size-4" }))));
+  })));
 }
 function ProjectPicto({ project, color }) {
   const icon = project.icon?.trim() || null;
@@ -500,25 +654,79 @@ function BotsRail({
   const [query, setQuery] = useState2("");
   const [editing, setEditing] = useState2(null);
   const [menu, setMenu] = useState2(null);
-  const [dragging, setDragging] = useState2(false);
+  const [held, setHeld] = useState2(null);
   const [dropOn, setDropOn] = useState2(null);
   const [collapsed, toggleCollapsed] = useCollapsedProjects();
+  const [removedOpen, setRemovedOpen] = useState2(false);
+  const { order, hidden, ready, settled } = useTimsList();
   const pluginEntries = useSlotEntries(AGENT_MENU_SLOT).length > 0;
   const searching = query.trim().length > 0;
-  const groups = visibleGroups(groupBots(bots, teams, projects), query);
   const mainName = mainBotOf(bots);
+  const off = new Set(hidden.filter((name) => name !== mainName));
+  const listed = bots.filter((bot) => !off.has(bot.name));
+  const removed = bots.filter((bot) => off.has(bot.name) && botMatches(bot, query)).sort(byLabel);
+  const groups = settled ? visibleGroups(groupBots(listed, teams, projects, order), query) : [];
   const main = bots.find((bot) => bot.name === mainName && botMatches(bot, query)) ?? null;
   const namedTeams = teams.length > 0;
-  const nothing = !main && groups.length === 0;
+  const nothing = settled && !main && groups.length === 0 && removed.length === 0;
+  const homeOfHeld = held === null ? null : groups.find((group) => group.bots.some((bot) => bot.name === held)) ?? null;
+  const orderable = (group) => ready && !searching && !(group.project && collapsed.has(group.key));
+  function place(group, name, index) {
+    const shown = group.bots.map((bot) => bot.name);
+    if (shown.indexOf(name) === index) return;
+    reorderTims((stored) => placePinned(stored, shown, name, index));
+  }
+  function listActions(bot) {
+    const group = groups.find((g) => g.bots.some((other) => other.name === bot.name));
+    const at = group && orderable(group) ? group.bots.findIndex((other) => other.name === bot.name) : -1;
+    return {
+      up: group && at > 0 ? () => place(group, bot.name, at - 1) : null,
+      down: group && at >= 0 && at < group.bots.length - 1 ? () => place(group, bot.name, at + 1) : null,
+      remove: ready ? () => {
+        hideTim(bot.name);
+        toast3(t("bots.removedFromList", { name: agentLabel2(bot) }), {
+          id: "tims-list-save",
+          action: { label: t("bots.addBack"), onClick: () => showTim(bot.name) }
+        });
+      } : null
+    };
+  }
   const isOpen = (kind, id) => menu !== null && menu.kind === kind && (menu.kind === "bot" ? menu.bot.name : menu.kind === "team" ? menu.team.id : "") === id;
-  async function move(bot, teamId) {
+  async function move(bot, teamId, settle) {
     if ((bot.team ?? null) === teamId) return;
     const error = teamId === null ? bot.team ? await removeMember(bot.team, bot.name) : null : await addMember(teamId, bot.name);
     if (error) {
-      toast2.error(error);
+      toast3.error(error);
       return;
     }
+    settle();
     await onChanged();
+  }
+  function accepts(group) {
+    if (!homeOfHeld) return false;
+    if (homeOfHeld.key === group.key) return orderable(group);
+    return namedTeams && !group.project && !homeOfHeld.project;
+  }
+  function onSectionDragOver(e, group) {
+    if (held === null || !e.dataTransfer.types.includes(BOT_DRAG_TYPE) || !accepts(group)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const gap = orderable(group) ? gapIn(e.currentTarget, held, e.clientY) : null;
+    if (dropOn?.key === group.key && dropOn.gap?.index === gap?.index && dropOn.gap?.at === gap?.at) return;
+    setDropOn({ key: group.key, gap });
+  }
+  function onSectionDrop(e, group) {
+    const bot = bots.find((b) => b.name === held);
+    if (!bot || !e.dataTransfer.types.includes(BOT_DRAG_TYPE) || !accepts(group)) return;
+    e.preventDefault();
+    const gap = orderable(group) ? gapIn(e.currentTarget, bot.name, e.clientY) : null;
+    const settle = () => {
+      if (gap) place(group, bot.name, gap.index);
+    };
+    if (homeOfHeld?.key === group.key) settle();
+    else void move(bot, group.team?.id ?? null, settle);
+    setDropOn(null);
+    setHeld(null);
   }
   function newBot() {
     openAgentEditor({ isNew: true });
@@ -542,38 +750,25 @@ function BotsRail({
         state: states.get(main.name),
         menuOpen: pluginEntries ? isOpen("bot", main.name) : null,
         onSelect,
-        onMenu: (place) => setMenu({ kind: "bot", bot: main, pinned: true, ...place })
+        onMenu: (place2) => setMenu({ kind: "bot", bot: main, pinned: true, ...place2 })
       }
     ), groups.map((group) => {
-      const target = group.team?.id ?? null;
-      const droppable = namedTeams && !group.project;
       const folded = !!group.project && !searching && collapsed.has(group.key);
       const rows = folded ? group.bots.filter((bot) => bot.name === selected) : group.bots;
+      const drop = held !== null && dropOn?.key === group.key ? dropOn : null;
+      const draggable = orderable(group) && group.bots.length > 1 || namedTeams && !group.project;
       return /* @__PURE__ */ createElement3(
         "section",
         {
           key: group.key,
           "aria-label": group.project ? projectLabel(group.project) : group.team ? group.team.name : t("bots.noTeam"),
-          "data-drop-target": dropOn === group.key || void 0,
-          className: cn("rounded-xl pb-1 transition-colors", dragging && dropOn === group.key && "bg-muted/60"),
-          onDragOver: droppable ? (e) => {
-            if (!e.dataTransfer.types.includes(BOT_DRAG_TYPE)) return;
-            e.preventDefault();
-            e.dataTransfer.dropEffect = "move";
-            if (dropOn !== group.key) setDropOn(group.key);
-          } : void 0,
-          onDragLeave: droppable ? (e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) setDropOn((key) => key === group.key ? null : key);
-          } : void 0,
-          onDrop: droppable ? (e) => {
-            const name = e.dataTransfer.getData(BOT_DRAG_TYPE);
-            if (!name) return;
-            e.preventDefault();
-            setDropOn(null);
-            setDragging(false);
-            const bot = bots.find((b) => b.name === name);
-            if (bot) void move(bot, target);
-          } : void 0
+          "data-drop-target": drop !== null || void 0,
+          className: cn("rounded-xl pb-1 transition-colors", drop && homeOfHeld?.key !== group.key && "bg-muted/60"),
+          onDragOver: (e) => onSectionDragOver(e, group),
+          onDragLeave: (e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setDropOn((on) => on?.key === group.key ? null : on);
+          },
+          onDrop: (e) => onSectionDrop(e, group)
         },
         group.project ? /* @__PURE__ */ createElement3(
           ProjectHeading,
@@ -588,11 +783,11 @@ function BotsRail({
           {
             team: group.team,
             menuOpen: isOpen("team", group.team.id),
-            onMenu: (place) => setMenu({ kind: "team", team: group.team, ...place })
+            onMenu: (place2) => setMenu({ kind: "team", team: group.team, ...place2 })
           }
         ) : namedTeams ? /* @__PURE__ */ createElement3("div", { className: "pb-1 pl-4 pr-4 pt-4 text-[11px] font-medium text-muted-foreground" }, t("bots.noTeam")) : /* @__PURE__ */ createElement3("div", { "aria-hidden": true, className: "h-3" }),
         group.team && group.bots.length === 0 && /* @__PURE__ */ createElement3("p", { className: "px-4 pb-1 text-[11px] text-muted-foreground/70" }, t("bots.teamEmpty")),
-        /* @__PURE__ */ createElement3("div", { className: "flex flex-col gap-0.5" }, rows.map((bot) => /* @__PURE__ */ createElement3(
+        /* @__PURE__ */ createElement3("div", { "data-bot-list": "", className: "relative flex flex-col gap-0.5" }, rows.map((bot) => /* @__PURE__ */ createElement3(
           BotRow,
           {
             key: bot.name,
@@ -600,27 +795,35 @@ function BotsRail({
             project: group.project,
             selected: selected === bot.name,
             state: states.get(bot.name),
-            menuOpen: group.project && !pluginEntries ? null : isOpen("bot", bot.name),
-            draggable: droppable,
+            menuOpen: isOpen("bot", bot.name),
+            draggable,
             onSelect,
-            onMenu: (place) => setMenu({ kind: "bot", bot, pinned: false, ...place }),
+            onMenu: (at) => setMenu({ kind: "bot", bot, pinned: false, ...at }),
             onDragState: (on) => {
-              setDragging(on);
+              setHeld(on ? bot.name : null);
               if (!on) setDropOn(null);
             }
           }
-        )))
+        )), drop?.gap && drop.gap.at !== null && /* @__PURE__ */ createElement3(
+          "span",
+          {
+            "aria-hidden": true,
+            className: "pointer-events-none absolute inset-x-2 z-10 h-0.5 rounded-full bg-primary",
+            style: { top: drop.gap.at - 1 }
+          }
+        ))
       );
-    }), nothing && searching && /* @__PURE__ */ createElement3("p", { className: "px-4 pt-6 text-center text-[12px] text-muted-foreground" }, t("bots.noMatch"))),
+    }), settled && removed.length > 0 && /* @__PURE__ */ createElement3(TooltipProvider, { delayDuration: 300 }, /* @__PURE__ */ createElement3(RemovedBots, { bots: removed, projects, open: removedOpen || searching, onToggle: () => setRemovedOpen((open) => !open) })), nothing && searching && /* @__PURE__ */ createElement3("p", { className: "px-4 pt-6 text-center text-[12px] text-muted-foreground" }, t("bots.noMatch"))),
     menu && /* @__PURE__ */ createElement3(
       RailMenuView,
       {
         key: `${menu.kind}:${menu.x}:${menu.y}`,
         menu,
         teams: [...teams].sort((a, b) => compareText(a.name, b.name)),
+        list: menu.kind === "bot" && !menu.pinned ? listActions(menu.bot) : null,
         onClose: () => setMenu(null),
         onMove: (bot, teamId) => {
-          void move(bot, teamId);
+          void move(bot, teamId, () => reorderTims((stored) => stored.filter((name) => name !== bot.name)));
         },
         onEditTeam: (team) => setEditing({ team }),
         onNewBot: newBot,
@@ -669,8 +872,8 @@ function BotsRail({
 }
 
 // src/use-bots.ts
-import { useSyncExternalStore } from "react";
-import { AGENTS_CHANGED_EVENT, isGlobalAgent, sharedGet } from "@timon/system";
+import { useSyncExternalStore as useSyncExternalStore2 } from "react";
+import { AGENTS_CHANGED_EVENT as AGENTS_CHANGED_EVENT2, isGlobalAgent, sharedGet } from "@timon/system";
 function isBotsViewAgent(bot, mainName) {
   if (bot.ephemeral) return false;
   return bot.name === mainName || !isGlobalAgent(bot.name);
@@ -680,24 +883,24 @@ function linkedBot(bots, asked) {
   if (!wanted) return null;
   return bots.find((bot) => bot.name.toLowerCase() === wanted) ?? null;
 }
-var INITIAL = { bots: [], teams: [], projects: [], loading: true };
-var snapshot = INITIAL;
+var INITIAL2 = { bots: [], teams: [], projects: [], loading: true };
+var snapshot2 = INITIAL2;
 var subscribers = /* @__PURE__ */ new Set();
-var epoch = 0;
+var epoch2 = 0;
 var running = null;
 var queued = null;
 function publish(next) {
-  snapshot = next;
+  snapshot2 = next;
   for (const fn of subscribers) fn();
 }
 async function read() {
-  const at = epoch;
+  const at = epoch2;
   const [agentsRes, teamsRes, projectsRes] = await Promise.all([
     sharedGet("/api/ui/agents").catch(() => null),
     fetch("/api/ui/teams", { cache: "no-store" }).catch(() => null),
     fetch("/api/ui/projects", { cache: "no-store" }).catch(() => null)
   ]);
-  let { bots, teams, projects } = snapshot;
+  let { bots, teams, projects } = snapshot2;
   try {
     if (agentsRes?.ok) {
       const json = await agentsRes.json();
@@ -715,7 +918,7 @@ async function read() {
     }
   } catch {
   }
-  if (at !== epoch) return;
+  if (at !== epoch2) return;
   publish({ bots, teams, projects, loading: false });
 }
 function refresh() {
@@ -734,24 +937,24 @@ function refresh() {
 function onAgentsChanged() {
   void refresh();
 }
-function subscribe(fn) {
+function subscribe2(fn) {
   subscribers.add(fn);
   if (subscribers.size === 1) {
-    window.addEventListener(AGENTS_CHANGED_EVENT, onAgentsChanged);
+    window.addEventListener(AGENTS_CHANGED_EVENT2, onAgentsChanged);
     void refresh();
   }
   return () => {
     subscribers.delete(fn);
     if (subscribers.size > 0) return;
-    window.removeEventListener(AGENTS_CHANGED_EVENT, onAgentsChanged);
-    epoch += 1;
-    snapshot = INITIAL;
+    window.removeEventListener(AGENTS_CHANGED_EVENT2, onAgentsChanged);
+    epoch2 += 1;
+    snapshot2 = INITIAL2;
   };
 }
-var getSnapshot = () => snapshot;
-var getServerSnapshot = () => INITIAL;
+var getSnapshot = () => snapshot2;
+var getServerSnapshot = () => INITIAL2;
 function useBots() {
-  const { bots, teams, projects, loading } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const { bots, teams, projects, loading } = useSyncExternalStore2(subscribe2, getSnapshot, getServerSnapshot);
   return { bots, teams, projects, loading, refresh };
 }
 

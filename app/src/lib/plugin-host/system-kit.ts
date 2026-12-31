@@ -199,6 +199,8 @@ export type { ProjectSignalLineTone } from '@/components/project-signal/signal-l
 export type { ClientContext } from './loader';
 export type { WidgetProps } from '@/components/widget-host/widget-props';
 export { sseOn } from '@/lib/sse-stream';
+/** A list put in order by dragging: which gap the pointer means, and the names once one is placed there. */
+export { gapAt, placePinned } from '@/lib/strip-reorder';
 // A voice call: the microphone, the sound and the consent stay with the app, the package holds the conversation.
 export { CallSphere } from '@/components/call/call-sphere';
 export { callHost, hangUpCall, type CallHost, type CallLease, type CallLeaseEnd } from '@/lib/voice/lease';
