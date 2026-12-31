@@ -107,7 +107,7 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Work in the browser tabs you lent from the Chrome side panel, on a message typed there ([Lend a tab](chrome-extension.md#lend-a-tab-to-an-agent)) | `chrome_tabs`, `chrome_tab_act` |
 | Browse in a Chrome window of your own, in any conversation, once you switched on [Autonomous agents](chrome-extension.md#autonomous-agents) in the extension | `mcp__chrome__tabs_context`, `tabs_create`, `navigate`, `get_page_text`, `read_page`, `find`, `computer`, `form_input`, `upload_file`, `handle_dialog`, `wait_for`, `downloads`, `console_messages`, `network_requests`, `javascript_exec`, `list_profiles`, `switch_profile`, `tabs_close` |
 | Suggest a command for your terminal | `terminal_propose` |
-| Read and rearrange your widgets and chat columns | `widgets_get`, `widgets_propose`, `widgets_preset_save` |
+| Read and rearrange your widgets, widget stacks and Columns | `widgets_get`, `widgets_propose`, `widgets_preset_save` |
 | Ask you to let an agent control your computer ([Allow from the conversation](computer-use.md#allow-from-the-conversation)) | `computer_use_propose` |
 | Split your screen into islands, and keep an arrangement under a name | `islands_get`, `islands_propose`, `islands_preset_save`, `islands_arrangements_list`, `islands_arrangement_save` |
 | Take you to a page of the app, or of a plugin you can open | `ui_routes`, `ui_navigate` |
@@ -188,27 +188,28 @@ account allowed to open a terminal.
 An agent can read how your widgets are arranged and propose another
 arrangement, but it never changes your screen by itself.
 
-- `widgets_get` lists, for one view (the cockpit, a chat, the Agents page), its
-  zones, the cards in each zone in order, the cards you took out, the widgets
-  your account can place, and on a chat its two columns: order, collapsed
-  columns, tabs, the tab shown, a second column, widths and tab names.
+- `widgets_get` lists the widget zones, the cards in order, the palette and
+  the catalog for one page and project. Widgets with the same `stack` are tabs
+  of one card. `column_widgets` lists each Column's tabs and which is in front,
+  including the former chat and project side columns. `islandWidgets` lists
+  cards that have their own tile.
 - `widgets_propose` shows a card in the mission's conversation: **Apply this
   arrangement**, with a sketch of each zone and the cards it will hold, and the
   column changes in words. **Apply** rearranges the screen at once, without a
-  reload, also when the chat shows its columns as panels; **Ignore** changes
+  reload. **Ignore** changes
   nothing. Either way the agent is told your answer. A notification leads you
   to the card, and the card keeps its answer after a reload.
 - `widgets_preset_save` saves the current arrangement of a view as a named
   layout in the appearance menu, directly: it changes nothing on screen.
 
-A proposal can move, add, reorder or take out cards, swap or collapse the
-chat's columns, open, close, name and show their tabs, open a second column and
-set widths. It only uses widgets your account is allowed to see: a widget of a
-plugin you have no access to is refused, at the proposal and again when you
-click Apply. An agent arranges the screen of the account that launched its
-mission, and no other. What the tools call a tab is one of the columns behind
-the dashes of a side ([The chat's side columns](missions.md#the-chats-side-columns));
-its name shows in place of its dash while it is in front.
+A proposal uses `zones` to replace the contents of the named zones, `remove`
+to return cards to the palette, and `stacks` to group cards from one vertical
+zone into tabs. A stack is `{widgets: [firstId, secondId], active: secondId}`.
+Use `column_widgets` to set the tabs of a Column by its widget ID. For example,
+`{"plugin:@timon/ui-layout:column":{"tabs":[{"id":"1","name":"Work"}],"active":"1"}}`
+defines a tab whose zone is `columns.column.1`. The same proposal can fill
+that tab. Changes are checked against the account's widget access both when
+proposed and when applied.
 
 The widget list comes from your browser: until you have opened Timon once
 after updating, an agent gets an empty catalog and its proposals are refused.
@@ -221,7 +222,7 @@ An agent can also compose how a view is split into islands (see
 [the terminal next to a page](terminal.md#next-to-a-page-split-the-screen)),
 through the same card.
 
-- `islands_get` shows, for one view, its islands and their tabs, which one is
+- `islands_get` shows, for one view, its grid, islands and their tabs, which one is
   focused, the limits (8 islands, 3 levels of splits, 12 tabs per island, 32
   tabs in all) and the contents your account can open there, with the settings
   each one takes. A terminal session is one of them.
@@ -238,14 +239,17 @@ through the same card.
   keep its tab, which leaves everything as it was and the card waiting. On
   another page, a replaced terminal keeps running: find it on the Terminal page.
   A whole arrangement can also set the
-  widget columns of the same view: the card shows both, and one **Apply**
+  widget zones of the same view: the card shows both, and one **Apply**
   sets up the whole screen. The same card can set up that page for other
   projects too (`also_projects`, `""` for the chat outside any project): the
   card lists them.
-- Two contents let an agent build a page without code: a **widget** (any card of
-  the catalog, as an island) and a **widget zone** (an island you drop cards
-  into). Ask the agent for a "page with my missions and my notifications" and it
-  proposes the arrangement as usual.
+- A `@timon/ui-layout:widget-card` tile takes a `widget` parameter from the
+  widget catalog, including Column widgets. A `@timon/ui-layout:widget-zone`
+  tile with `params: {key: "tools"}` can be filled through
+  `widgets.zones["island.named-tools"]` in the same proposal. To move or close
+  a tile, change the island layout. To move a widget out of a page zone
+  temporarily, use a widget tile with `lent: true`; closing it returns the
+  widget to its zone.
 - `islands_preset_save` saves the view as a named layout in the appearance
   menu, islands included, directly. The conversations, shells and browser
   sessions open in those islands are not saved: recalling the layout brings
@@ -265,7 +269,10 @@ through the same card.
   arrangement was deleted in the meantime, the card says so and changes
   nothing.
 
-The page of the view always keeps its island. A proposal only uses contents
+Include the page itself (`host:route`) once except on the cockpit, whose grid
+can consist entirely of widgets. Open the target page once so the browser can
+report its grid and mounted zones. The Projects view uses `/agents`; use the
+plugin's route from `ui_routes` when arranging a plugin page. A proposal only uses contents
 your account is allowed to see, is checked again when you click Apply, and is
 refused if the island it targets has been closed meanwhile. Settings a
 content does not accept (a browser with no agent, a file with no path) are

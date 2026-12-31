@@ -258,7 +258,20 @@ export function knownView(view: string, snapshot: StoredSnapshot | null): boolea
   return view in PRODUCT_ZONES || !!snapshot?.views[view];
 }
 
-type Entry = { id: string; zone: string; rank: number; removed: boolean; group?: string; activeTab?: boolean };
+export const COLUMN_WIDGET = /^plugin:@timon\/ui-layout:column(?:-[234]|-chat-(?:left|right)(?:-extra)?)?$/;
+const COLUMN_ZONE = /^columns\.([a-z0-9-]+)\.([a-z0-9]{1,8})$/;
+const ColumnTab = z.object({ id: z.string().regex(/^[a-z0-9]{1,8}$/), name: Text(40).optional() }).strict();
+export const ColumnTabs = z.object({
+  tabs: z.array(ColumnTab).min(1).max(8),
+  active: ColumnTab.shape.id.optional(),
+}).strict();
+type ColumnTabs = z.infer<typeof ColumnTabs>;
+
+export function columnZone(widget: string, tab: string): string {
+  return `columns.${widget.slice(widget.lastIndexOf(':') + 1)}.${tab}`;
+}
+
+type Entry = { id: string; zone: string; rank: number; removed: boolean; group?: string; activeTab?: boolean; columns?: ColumnTabs };
 
 /** A stored `<key>.widgets` row, read leniently like `lireEntree`. */
 function readEntries(raw: unknown): Entry[] {
@@ -270,16 +283,61 @@ function readEntries(raw: unknown): Entry[] {
     if (typeof o.id !== 'string' || typeof o.rail !== 'string' || !o.rail || seen.has(o.id)) continue;
     if (typeof o.rang !== 'number' || !Number.isFinite(o.rang)) continue;
     seen.add(o.id);
+    const columns = ColumnTabs.safeParse({ tabs: o.columns, active: o.column });
     out.push({
       id: o.id, zone: o.rail, rank: o.rang, removed: o.removed === true,
       ...(typeof o.group === 'string' && o.group ? { group: o.group } : {}),
       ...(o.activeTab === true ? { activeTab: true } : {}),
+      ...(columns.success ? { columns: columns.data } : {}),
     });
   }
   return out;
 }
 
 export type PlacedWidget = { id: string; title: string; stack?: string; shown?: boolean };
+
+/** Storage aliases kept by the former chat and Agents columns, in display order. */
+export function sideColumnAliases(view: string, columns: ColumnsState | null): Map<string, string> {
+  const aliases = new Map<string, string>();
+  const ids = view === '/agents' ? ['agents.left.widget', 'agents.right.widget'] : columns?.order ?? [];
+  for (const id of ids) {
+    const side = id.includes('.left.') ? 'left' : 'right';
+    const widget = `plugin:@timon/ui-layout:column-chat-${side}`;
+    const second = columns?.second[id];
+    [id, ...columns?.tabs[id] ?? []].filter((zone) => zone !== second)
+      .forEach((zone, i) => aliases.set(zone, columnZone(widget, String(i + 1))));
+    if (second) aliases.set(second, columnZone(`${widget}-extra`, '1'));
+  }
+  return aliases;
+}
+
+/** The Column's explicit tabs plus tabs inferred from older widget rows. */
+export function columnWidgetsOf(
+  ids: ReadonlySet<string>,
+  stored: unknown,
+  placed: Map<string, PlacedWidget[]>,
+  aliases: Map<string, string>,
+  legacy: ColumnsState | null,
+): Record<string, ColumnTabs> {
+  const entries = readEntries(stored);
+  return Object.fromEntries([...ids].filter((id) => COLUMN_WIDGET.test(id)).map((id) => {
+    const explicit = entries.find((entry) => entry.id === id)?.columns;
+    const prefix = columnZone(id, '');
+    const fromLegacy = [...aliases].flatMap(([zone, target]) => {
+      if (!target.startsWith(prefix)) return [];
+      const name = legacy?.names[zone];
+      return [{ id: target.slice(prefix.length), ...(name ? { name } : {}) }];
+    });
+    const tabs = [...explicit?.tabs ?? fromLegacy];
+    const additional = [...placed].filter(([zone, cards]) => zone.startsWith(prefix) && COLUMN_ZONE.test(zone) && cards.length)
+      .map(([zone]) => zone.slice(prefix.length)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    for (const tab of additional) if (!tabs.some((item) => item.id === tab)) tabs.push({ id: tab });
+    if (!tabs.length) tabs.push({ id: '1' });
+    const legacyFront = Object.values(legacy?.active ?? {}).map((zone) => aliases.get(zone)).find((zone) => zone?.startsWith(prefix));
+    const active = explicit?.active ?? legacyFront?.slice(prefix.length);
+    return [id, { tabs, active: tabs.find((tab) => tab.id === active)?.id ?? tabs[0]!.id }];
+  }));
+}
 
 /**
  * What `mergeWorkspaceWidgets` adds to a stored row: a `placedByDefault`
@@ -337,6 +395,11 @@ export const WidgetsProposal = z.object({
   zones: z.record(ZoneRef, z.array(WidgetId).max(64)).optional(),
   /** Cards taken out of the interface (back in the widget window). */
   remove: z.array(WidgetId).max(128).optional(),
+  stacks: z.array(z.object({
+    widgets: z.array(WidgetId).min(2).max(64),
+    active: WidgetId.optional(),
+  }).strict()).max(64).optional(),
+  column_widgets: z.record(z.string().regex(COLUMN_WIDGET), ColumnTabs).optional(),
   columns: z.object({
     order: z.array(Column).length(2).optional(),
     hidden: z.array(Column).max(2).optional(),
@@ -358,6 +421,7 @@ export type ProposalContext = {
   /** The target view's stored columns (`/chat` only), `null` when none. */
   columns: ColumnsState | null;
   allowed: PluginAllowed;
+  extraZones?: readonly ZoneDef[];
 };
 
 export type ProposalProblem = { code: string; message: string };
@@ -405,6 +469,7 @@ export function validateWidgetsProposal(p: WidgetsProposal, ctx: ProposalContext
   }
 
   const zones = new Map(zonesOfView(p.view, ctx.snapshot, ctx.columns).map((z) => [z.id, z]));
+  for (const zone of ctx.extraZones ?? []) zones.set(zone.id, zone);
   for (const [ref, column] of newTabs) zones.set(ref, { id: ref, slot: column, orientation: 'vertical' });
   const catalog = new Map(visibleCatalog(ctx.snapshot, ctx.allowed).map((w) => [w.id, w]));
   const known = new Set(ctx.snapshot.catalog.map((w) => w.id));
@@ -416,6 +481,18 @@ export function validateWidgetsProposal(p: WidgetsProposal, ctx: ProposalContext
     fail('unknown_widget', known.has(id) ? `${id} is not available to this account` : `${id} is not in the widget catalog`);
     return false;
   };
+  for (const [id, config] of Object.entries(p.column_widgets ?? {})) {
+    checkWidget(id);
+    const tabs = new Set(config.tabs.map((tab) => tab.id));
+    if (tabs.size !== config.tabs.length || (config.active && !tabs.has(config.active))) {
+      fail('invalid_column_tabs', `list distinct tabs of ${id} and select one of those tabs`);
+    }
+    for (const zone of zones.keys()) if (zone.startsWith(columnZone(id, ''))) zones.delete(zone);
+    for (const tab of tabs) {
+      const zone = columnZone(id, tab);
+      zones.set(zone, vertical(zone, 'column.widget'));
+    }
+  }
   for (const [ref, ids] of Object.entries(p.zones ?? {})) {
     const zone = zones.get(ref);
     if (!zone) { fail('unknown_zone', `${ref} is not a zone of ${p.view}`); continue; }
@@ -426,18 +503,32 @@ export function validateWidgetsProposal(p: WidgetsProposal, ctx: ProposalContext
       if (zone.orientation === 'horizontal' && !catalog.get(id)?.bar) {
         fail('not_compact', `${id} has no compact form: it cannot sit in the horizontal zone ${ref}`);
       }
+      if (COLUMN_WIDGET.test(id) && (COLUMN_ZONE.test(ref) || columnOf(ref))) {
+        fail('nested_column', `${id} cannot be placed inside another Column`);
+      }
     }
   }
   for (const id of p.remove ?? []) {
     if (!checkWidget(id)) continue;
     if (placedOnce.has(id)) fail('duplicate_widget', `${id} is both placed and removed`);
   }
+  const stacked = new Set<string>();
+  for (const stack of p.stacks ?? []) {
+    const zone = Object.entries(p.zones ?? {}).find(([, ids]) => stack.widgets.every((id) => ids.includes(id)))?.[0];
+    if (!zone || zones.get(zone)?.orientation !== 'vertical' || (stack.active && !stack.widgets.includes(stack.active))) {
+      fail('invalid_stack', 'list every widget of a stack in the same vertical zone, with an active widget from that stack');
+    }
+    for (const id of stack.widgets) {
+      if (stacked.has(id)) fail('duplicate_stack_widget', `${id} appears in more than one stack position`);
+      stacked.add(id);
+    }
+  }
   return problems;
 }
 
 /** Every widget a proposal names, for a revalidation against grants that may have changed. */
 export function widgetsOfProposal(p: WidgetsProposal): string[] {
-  return [...new Set([...Object.values(p.zones ?? {}).flat(), ...(p.remove ?? [])])];
+  return [...new Set([...Object.values(p.zones ?? {}).flat(), ...(p.remove ?? []), ...Object.keys(p.column_widgets ?? {})])];
 }
 
 // ── presets ─────────────────────────────────────────────────────────────────

@@ -39,6 +39,21 @@ function write(layout: WidgetLayout[], widget: string, { columns, front }: CardC
   return layout.map((w) => (w.id === widget ? { ...w, columns: [...columns], column: front } : w));
 }
 
+/** Replaces a Column's tabs from a proposal, keeping the cards of any closed tab. */
+export function setColumnTabs(layout: WidgetLayout[], widget: string, tabs: readonly WidgetColumn[], active?: string): WidgetLayout[] {
+  const before = columnsOf(layout, widget);
+  const first = tabs[0];
+  if (!first) return layout;
+  const ids = new Set(tabs.map((tab) => tab.id));
+  const next = before.columns.reduce((row, tab) => ids.has(tab.id) ? row
+    : pourZone(row, columnZoneOf(widget, tab.id), columnZoneOf(widget, first.id)), layout);
+  const columns = tabs.map((tab) => {
+    const name = columnName(tab.name ?? '');
+    return { id: tab.id, ...(name ? { name } : {}) };
+  });
+  return write(next, widget, { columns, front: active ?? (ids.has(before.front) ? before.front : first.id) });
+}
+
 export function showColumn(layout: WidgetLayout[], widget: string, column: string): WidgetLayout[] {
   const { columns, front } = columnsOf(layout, widget);
   return column === front || !columns.some((c) => c.id === column) ? layout : write(layout, widget, { columns, front: column });

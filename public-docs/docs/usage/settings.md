@@ -190,6 +190,7 @@ Choose a provider in **Settings → AI models → Providers** to open its page. 
 - An **Urgent** task, or one that carries a **critical** idea, never moves to a weaker model: it waits.
 - An entry that has just failed on a task, before answering anything, is not offered to that task again for an hour.
 - Timon never uses anything outside the list. When nothing in it works, the task waits and starts on its own once an entry, or its planned model, is back.
+- After a running task hits a usage limit, Timon can put it back in the queue and choose an available account at its next launch. An unread blockage message to the orchestrator expires when the task goes back into the queue.
 - The menu at the top right gives one kind of work (code, review, orchestrators and chats…) its own list. Without one, it uses the list for all work.
 - A fallback set on a task or a series is tried first, and a refusal to fall back stays a refusal. A [strict task](kanban.md) only follows a fallback set on it or on its series.
 - An account is only used for work whose owner may use it.

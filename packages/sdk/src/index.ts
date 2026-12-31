@@ -398,7 +398,7 @@ export type {
   PluginCommandInput, PluginCommandReceipt, PluginCommandRequest, PluginIslandsProposalInput,
   PluginLayoutErrorCode, PluginLayoutProposal, PluginLayoutProposalInput, PluginLayoutProposalKind,
   PluginLayoutReceipt, PluginLayoutSnapshot, PluginLayoutTarget, PluginMediaInput, PluginMediaShown,
-  PluginNavProposalInput, PluginNavigateInput, PluginPresetInput, PluginWidgetsProposalInput,
+  PluginNavProposalInput, PluginNavigateInput, PluginPresetInput, PluginWidgetPlacement, PluginWidgetsProposalInput,
 } from './contract/layout.js';
 
 /**

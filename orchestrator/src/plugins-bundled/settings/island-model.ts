@@ -33,6 +33,9 @@ export const ISLAND_LIMITS = {
 export const HOST_ROUTE = 'host:route';
 /** Suffix of a view's row: `<workspaceKey>.islands` (`island-workspace.tsx`). */
 export const ISLANDS_SUFFIX = 'islands';
+export const ISLAND_DISPLAY_PREFIX = 'island-view.';
+export const WIDGET_CARD_TYPE = '@timon/ui-layout:widget-card';
+export const WIDGET_ZONE_TYPE = '@timon/ui-layout:widget-zone';
 /** Where the owner's browser stores the registered content types. One row per account. */
 export const ISLAND_SNAPSHOT_SCOPE = 'islands.snapshot';
 /** 32 tabs of 1 KiB of params, plus the tree around them. */
@@ -183,7 +186,7 @@ export type StoredTab = { id: string; type: string; params: IslandParams };
 export type StoredNode =
   | { id: string | null; kind: 'leaf'; tabs: StoredTab[]; active: string | null }
   | { id: string | null; kind: 'split'; dir: 'row' | 'column'; children: StoredNode[]; ratios: number[] };
-export type StoredTree = { root: StoredNode; focus: string | null; customised: boolean };
+export type StoredTree = { root: StoredNode; focus: string | null; customised: boolean; popups?: StoredNode[] };
 
 /** What a view shows before anyone touched it: one island, the page. Its ids are minted per render. */
 export function defaultStoredTree(): StoredTree {
@@ -244,11 +247,24 @@ export function readStoredTree(raw: unknown): StoredTree {
   if (!root) return defaultStoredTree();
   const leaves = leavesOf(root);
   const focus = typeof raw.focus === 'string' && leaves.some((l) => l.id === raw.focus) ? raw.focus : leaves[0]?.id ?? null;
-  return { root, focus, customised: true };
+  const popups = Array.isArray(raw.floats) ? raw.floats.flatMap((float) => {
+    const leaf = isRecord(float) ? readNode(float.leaf, 0) : null;
+    return leaf?.kind === 'leaf' ? [leaf] : [];
+  }) : [];
+  return { root, focus, customised: true, popups };
 }
 
 export function leavesOf(node: StoredNode): Extract<StoredNode, { kind: 'leaf' }>[] {
   return node.kind === 'leaf' ? [node] : node.children.flatMap(leavesOf);
+}
+
+export function storedTabs(tree: StoredTree): StoredTab[] {
+  return [tree.root, ...tree.popups ?? []].flatMap((node) => leavesOf(node).flatMap((leaf) => leaf.tabs));
+}
+
+export function proposedTabs(p: IslandsProposal): IslandContentInput[] {
+  const tabs = (node: LayoutNodeInput): IslandContentInput[] => 'tabs' in node ? node.tabs : node.children.flatMap(tabs);
+  return p.layout ? tabs(p.layout.root) : p.open ? [p.open.content] : [];
 }
 
 /** An empty place of the cockpit's grid (`isSlotLeaf` of `island-tree.ts`): it counts against no bound. */
@@ -466,7 +482,9 @@ export function validateIslandsProposal(p: IslandsProposal, ctx: IslandProposalC
     if (m.islands > ISLAND_LIMITS.islands) fail('max_islands', `${m.islands} islands: at most ${ISLAND_LIMITS.islands}`);
     if (m.depth > ISLAND_LIMITS.depth) fail('max_depth', `${m.depth} levels of split: at most ${ISLAND_LIMITS.depth}`);
     if (m.tabs > ISLAND_LIMITS.tabs) fail('max_tabs', `${m.tabs} tabs: at most ${ISLAND_LIMITS.tabs}`);
-    if (m.routes !== 1) fail('route_tab', `the layout holds the view's page (${HOST_ROUTE}) exactly once, not ${m.routes} times`);
+    if (m.routes !== 1 && !(p.view === '/' && m.routes === 0)) {
+      fail('route_tab', `the layout holds the view's page (${HOST_ROUTE}) exactly once, not ${m.routes} times`);
+    }
     const walk = (node: LayoutNodeInput, path: string): void => {
       if ('tabs' in node) {
         if (node.active !== undefined && node.active >= node.tabs.length) fail('invalid_active', `${path}: no tab at index ${node.active}`);
@@ -514,7 +532,7 @@ export function validateIslandsProposal(p: IslandsProposal, ctx: IslandProposalC
 }
 
 /** The tree as the agent reads it: titles from the snapshot, ids to target. */
-export function describeTree(tree: StoredTree, titleOf: (type: string) => string | null): unknown {
+export function describeTree(tree: StoredTree, titleOf: (type: string, params: IslandParams) => string | null): unknown {
   const describe = (node: StoredNode): unknown => {
     if (node.kind === 'leaf') {
       return {
@@ -522,8 +540,8 @@ export function describeTree(tree: StoredTree, titleOf: (type: string) => string
         tabs: node.tabs.map((t) => ({
           ...(t.id ? { id: t.id } : {}),
           type: t.type,
-          title: t.type === HOST_ROUTE ? 'The page of the view' : titleOf(t.type) ?? null,
-          params: t.params,
+          title: t.type === HOST_ROUTE ? 'The page of the view' : titleOf(t.type, t.params),
+          params: t.type === HOST_ROUTE || titleOf(t.type, t.params) !== null ? t.params : {},
           ...(t.id && t.id === node.active ? { active: true } : {}),
         })),
       };

@@ -322,7 +322,7 @@ export { PluginMemoryError } from './memory-facade.js';
 export type {
   PluginIslandsProposalInput, PluginLayoutErrorCode, PluginLayoutProposal, PluginLayoutProposalInput,
   PluginLayoutProposalKind, PluginLayoutReceipt, PluginLayoutSnapshot, PluginLayoutTarget, PluginNavProposalInput,
-  PluginNavigateInput, PluginPresetInput, PluginWidgetsProposalInput,
+  PluginNavigateInput, PluginPresetInput, PluginWidgetPlacement, PluginWidgetsProposalInput,
 } from './layout-facade.js';
 export { PluginLayoutError } from './layout-facade.js';
 export type {

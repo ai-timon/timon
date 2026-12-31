@@ -37,7 +37,7 @@ export type { ScopedLayout } from './sdk-contract/layout.js';
 export type {
   PluginLayoutErrorCode, PluginLayoutTarget, PluginLayoutSnapshot, PluginLayoutProposalInput,
   PluginWidgetsProposalInput, PluginIslandsProposalInput, PluginNavProposalInput, PluginNavigateInput,
-  PluginPresetInput, PluginLayoutReceipt, PluginLayoutProposalKind, PluginLayoutProposal,
+  PluginPresetInput, PluginLayoutReceipt, PluginLayoutProposalKind, PluginLayoutProposal, PluginWidgetPlacement,
 } from './sdk-contract/layout.js';
 
 export class PluginLayoutError extends Error {

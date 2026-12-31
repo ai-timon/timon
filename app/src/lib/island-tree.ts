@@ -232,10 +232,16 @@ function byteLength(text: string): number {
  * `board`: the reader is a board's own view, which keeps a stored `pageless`.
  * Any other reader gets the route's tab back.
  */
-export function readIslandTree(raw: unknown, { board = false }: { board?: boolean } = {}): IslandTree {
-  if (!isRecord(raw) || raw.v !== 1) return defaultIslandTree();
+export function readIslandTree(raw: unknown, { board = false, workspaceKey }: { board?: boolean; workspaceKey?: string | null } = {}): IslandTree {
+  const fallback = () => {
+    if (!workspaceKey) return defaultIslandTree();
+    // A card can target the untouched page across reloads, before it has a stored tree.
+    const suffix = workspaceKey.slice(3, 17);
+    return withIslandIds([ `t${suffix}`, `r${suffix}` ], defaultIslandTree);
+  };
+  if (!isRecord(raw) || raw.v !== 1) return fallback();
   const root = readNode(raw.root, 0);
-  if (!root) return defaultIslandTree();
+  if (!root) return fallback();
   const focus = typeof raw.focus === 'string' ? raw.focus : null;
   return normalizeIslandTree({
     v: 1, root, focus, floats: readFloats(raw.floats), ...(board && raw.pageless === true ? { pageless: true } : {}),

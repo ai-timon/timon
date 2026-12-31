@@ -9,6 +9,7 @@ import { createTestAccount } from '../../../tests/helpers/accounts.js';
 import '../../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -193,6 +194,56 @@ test('the owner applies once; the agent hears it; a second answer is refused', a
   assert.equal(dbApi.getLayoutProposal(proposalId)?.status, 'applied');
   assert.match(late.at(-1)?.text ?? '', /applied your widget arrangement/);
   assert.equal((await call('POST', `/api/layout/proposals/${proposalId}/resolve`, asOwner, { decision: 'dismissed' })).status, 409);
+});
+
+const columnCard = 'plugin:@timon/ui-layout:column-chat-left';
+const git = 'plugin:@timon/git:Git';
+
+/** Stores a tiled page and the tree the owner's browser drew for it. */
+function tiledPage(view: string, contents: Array<{ type: string; params: Record<string, unknown> }>): void {
+  const key = workspaceKey(owner.id, view, null);
+  const tree = {
+    v: 1, focus: 'l0',
+    root: { id: 'sp', kind: 'split', dir: 'row', ratios: contents.map(() => 1 / contents.length), children: contents.map((content, i) => (
+      { id: `l${i}`, kind: 'leaf', active: `t${i}`, tabs: [{ id: `t${i}`, content }] }
+    )) },
+  };
+  // The page was never arranged by hand: nothing is stored, the browser derived the tiles.
+  dbApi.uiLayoutSet(owner.id, `island-view.${key}`, JSON.stringify({ source: createHash('sha256').update('null').digest('hex'), tree }));
+}
+
+test('a tiled page reads its Column tabs and refuses what a widget card could not change there', async () => {
+  plugins = [...plugins, plugin('@timon/ui-layout')];
+  dbApi.uiLayoutSet(owner.id, SNAPSHOT_SCOPE, JSON.stringify({
+    catalog: [
+      { id: git, title: 'Git', pluginId: '@timon/git', slots: ['chat.right.widget'] },
+      { id: columnCard, title: 'Column', pluginId: '@timon/ui-layout', slots: ['chat.left.widget'] },
+    ],
+    defaults: {}, views: {}, at: 1,
+  }));
+  tiledPage('/chat', [
+    { type: 'host:route', params: {} },
+    { type: '@timon/ui-layout:widget-card', params: { widget: columnCard } },
+    { type: '@timon/ui-layout:widget-card', params: { widget: git } },
+  ]);
+
+  const read = await call('GET', '/api/widgets', asAgent);
+  assert.equal(read.json.columns, undefined, 'the former column state moves nothing on a tiled page');
+  assert.deepEqual(read.json.islandWidgets, [columnCard, git]);
+  assert.deepEqual(read.json.column_widgets, { [columnCard]: { tabs: [{ id: '1' }], active: '1' } });
+  assert.ok((read.json.zones as Array<{ id: string }>).some((z) => z.id === 'columns.column-chat-left.1'));
+
+  const codes = async (body: unknown) => {
+    const r = await call('POST', '/api/widgets/proposals', asAgent, body);
+    return [r.status, ((r.json.problems ?? []) as Array<{ code: string }>).map((p) => p.code)];
+  };
+  assert.deepEqual(await codes({ columns: { hidden: ['chat.left.widget'] } }), [400, ['columns_tiled']]);
+  assert.deepEqual(await codes({ remove: [git] }), [400, ['tiled_widget']]);
+  const tabs = { [columnCard]: { tabs: [{ id: '1' }, { id: '2', name: 'Infra' }], active: '2' } };
+  assert.deepEqual(await codes({ column_widgets: tabs, zones: { 'columns.column-chat-left.2': [git] }, stacks: [{ widgets: [git, columnCard] }] }),
+    [400, ['invalid_stack']]);
+  assert.deepEqual(await codes({ column_widgets: tabs, zones: { 'columns.column-chat-left.2': [columnCard] } }), [400, ['nested_column']]);
+  assert.deepEqual(await codes({ column_widgets: tabs, zones: { 'columns.column-chat-left.2': [git] } }), [202, []]);
 });
 
 test('a preset is saved in the owner\'s presets row, never another account\'s', async () => {

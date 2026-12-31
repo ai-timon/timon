@@ -1658,24 +1658,6 @@ function systemDeathAt(task: TaskRow): number {
   return m?.ended_at ?? task.updated_at;
 }
 
-/** Expires the "Task blocked" recaps still unread for tasks that are no
- *  longer blocked: the pilot would otherwise be woken on a stale state and
- *  might recreate or reassign a task that is already queued again. */
-function expireBlockedRecaps(taskIds: ReadonlySet<string>): number {
-  if (taskIds.size === 0) return 0;
-  const stale = dbApi.listAllInbox({ status: 'pending', limit: 500 }).filter((m) => {
-    if (m.from_agent !== WAKE_SENDER) return false;
-    try {
-      const p = JSON.parse(m.payload) as { kind?: unknown; task_id?: unknown; title?: unknown };
-      return p.kind === 'wake_recap' && typeof p.task_id === 'string' && taskIds.has(p.task_id)
-        && typeof p.title === 'string' && p.title.startsWith('Task blocked:');
-    } catch {
-      return false;
-    }
-  });
-  return dbApi.expirePendingMessages(stale.map((m) => m.id));
-}
-
 /**
  * Boot pass that sends back to PENDING the tasks a recent system death left
  * BLOCKED once their automatic retries ran out (TIM-0149). A restart often
@@ -1715,7 +1697,7 @@ export function requeueRecentSystemDeaths(now: number = Date.now()): number {
     console.log(`[wake] boot: task ${t.id} requeued after a system death (${reason}, ${deaths}/${CRASH_LOOP_HARD_CEILING} deaths)`);
     requeued.add(t.id);
   }
-  const expired = expireBlockedRecaps(requeued);
+  const expired = dbApi.expireBlockedTaskRecaps(WAKE_SENDER, [...requeued]);
   if (expired) console.log(`[wake] boot: ${expired} stale "Task blocked" recap(s) expired`);
   return requeued.size;
 }
@@ -2349,6 +2331,12 @@ export function startWake(): () => void {
         handleTaskBlocked(ev.taskId, ev.reason, { byPerson: ev.byPerson === true });
       } catch (err) {
         console.error(`[wake] task_blocked handler error ${ev.taskId}: ${(err as Error).message}`);
+      }
+    } else if (ev.kind === 'task_unblocked') {
+      try {
+        dbApi.expireBlockedTaskRecaps(WAKE_SENDER, [ev.taskId]);
+      } catch (err) {
+        console.error(`[wake] task_unblocked handler error ${ev.taskId}: ${(err as Error).message}`);
       }
     } else if (ev.kind === 'task_done') {
       try {

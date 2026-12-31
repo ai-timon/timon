@@ -4060,7 +4060,11 @@
       "agentsLeft": "Agents, rail gauche",
       "agentsRight": "Agents, rail droit",
       "chatLeft": "colonne gauche",
-      "chatRight": "colonne droite"
+      "chatRight": "colonne droite",
+      "column": "Colonne · {tab}",
+      "columnLeft": "Colonne de gauche · {tab}",
+      "columnRight": "Colonne de droite · {tab}",
+      "widgetZone": "Zone de widgets · {name}"
     },
     "applied": "Agencement appliqué",
     "missing": "Non chargés dans ce navigateur, laissés en l'état : {titles}",

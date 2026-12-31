@@ -11358,6 +11358,19 @@ export const dbApi = {
     if (expired) bus.emit('mission_wait_changed');
     return expired;
   },
+  /** The pilot should not act on an unread blockage recap once the task is back in the queue. */
+  expireBlockedTaskRecaps(sender: string, taskIds: readonly string[]): number {
+    if (taskIds.length === 0) return 0;
+    const expired = db.prepare(
+      `UPDATE agent_messages SET status = 'expired'
+        WHERE status = 'pending' AND from_agent = ? AND json_valid(payload)
+          AND json_extract(payload, '$.kind') = 'wake_recap'
+          AND json_extract(payload, '$.title') GLOB 'Task blocked:*'
+          AND json_extract(payload, '$.task_id') IN (SELECT value FROM json_each(?))`,
+    ).run(sender, JSON.stringify(taskIds)).changes;
+    if (expired) bus.emit('mission_wait_changed');
+    return expired;
+  },
   /** An agent was deleted: what is still waiting for it will never be read.
    *  Messages from `orchestrator` are human alerts (Inbox UI), not agent mail:
    *  they stay. Returns the number expired. */
