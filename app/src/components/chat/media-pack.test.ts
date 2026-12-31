@@ -252,7 +252,7 @@ test('the last thing used, pointer or key, says whether the focus ring shows, fr
   assert.ok(hidden('[data-media-pack]'));
 });
 
-test('a pack that forms never takes the focus from somewhere else',async (t) => {
+test('a pack that forms never takes the focus from somewhere else', async (t) => {
   const { page, grow } = await show(t, [FOUR[0]!]);
   const composer = page.document.createElement('textarea');
   page.document.body.append(composer);
