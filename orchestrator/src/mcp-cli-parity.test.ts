@@ -269,11 +269,11 @@ test('nav, onboarding profile, demo project: the MCP tools and the CLI take the 
     assert.equal((await cli(base, ['nav', 'propose', '--hide', '/kanban', '--note', 'why'])).code, 0);
     assert.deepEqual(seen.find((x) => x.url === '/api/nav/proposals')?.body, { hidden: ['/kanban'], note: 'why' });
     seen.length = 0;
-    const layout = { order: ['/', '---', '/kanban'], footer: ['/plugins'] };
+    const layout = { order: ['/', '---', '/kanban'], footer: ['/marketplace'] };
     await session(base, [{ method: 'tools/call', params: { name: 'nav_propose', arguments: layout } }], true);
     assert.deepEqual(seen.find((x) => x.url === '/api/nav/proposals')?.body, layout);
     seen.length = 0;
-    assert.equal((await cli(base, ['nav', 'propose', '--order', '/,---,/kanban', '--footer', '/plugins'])).code, 0);
+    assert.equal((await cli(base, ['nav', 'propose', '--order', '/,---,/kanban', '--footer', '/marketplace'])).code, 0);
     assert.deepEqual(seen.find((x) => x.url === '/api/nav/proposals')?.body, layout, 'no --hide: the hidden pages stay as they are');
     seen.length = 0;
     assert.equal((await cli(base, ['nav', 'propose'])).code, 0);
