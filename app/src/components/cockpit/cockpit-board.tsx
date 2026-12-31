@@ -16,6 +16,10 @@ const RAIL_SLOT = COCKPIT_SLOT;
 const RAIL_BASE =
   'scrollbar-thin flex w-full shrink-0 flex-col gap-3 rounded-2xl p-0.5 md:w-auto md:overflow-y-auto';
 
+// On mobile a rail has no height to share, and an agent's chat without one
+// never scrolls its thread: it takes most of the screen there.
+const RAIL_CHAT = "max-md:[&>.widget-frame[data-widget-id^='plugin:agent-chat:']]:h-[75dvh]";
+
 // On mobile `WidgetCard` sets neither `flex` nor an inline height (the rails
 // scroll at their natural height): a "fill" widget in the centre, the chat,
 // was therefore never bounded and its thread no longer scrolled. The centre
@@ -70,13 +74,13 @@ function CockpitColumns() {
           zone={COCKPIT_LEFT_RAIL}
           slot={RAIL_SLOT}
           label={t('cockpit.board.leftRail')}
-          className={cn(RAIL_BASE, 'md:order-1 md:w-[min(26vw,320px)]')}
+          className={cn(RAIL_BASE, RAIL_CHAT, 'md:order-1 md:w-[min(26vw,320px)]')}
         />
         <WidgetZone
           zone={COCKPIT_RIGHT_RAIL}
           slot={RAIL_SLOT}
           label={t('cockpit.board.rightRail')}
-          className={cn(RAIL_BASE, 'md:order-3 md:w-[min(27vw,340px)]')}
+          className={cn(RAIL_BASE, RAIL_CHAT, 'md:order-3 md:w-[min(27vw,340px)]')}
         />
       </div>
     </div>
