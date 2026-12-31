@@ -12,7 +12,7 @@
  * Every launch of the tailscale CLI (status, serve, up, set) takes its
  * environment from here.
  */
-import type { ExecOpts, SpawnOpts } from './types.js';
+import type { ExecOpts, Host, SpawnOpts } from './types.js';
 
 /**
  * The environment to launch `binary` with, or `undefined` when the inherited
@@ -32,4 +32,24 @@ export function tailscaleCliEnv(
 export function tailscaleCliOpts<T extends ExecOpts | SpawnOpts>(binary: string, opts: T, platform: NodeJS.Platform = process.platform): T {
   const env = tailscaleCliEnv(binary, platform, opts.env ?? process.env);
   return env ? { ...opts, env } : opts;
+}
+
+/** The line of the App Store build's own VPN; the quoted name after it is the user's to choose. */
+const CONNECTED_VPN = /^\* \(Connected\) +[0-9A-F-]{36} VPN \(io\.tailscale\.ipn\.macos\) /m;
+
+/**
+ * Whether macOS itself lists Tailscale's VPN as connected, for when the CLI
+ * cannot answer. The App Store build runs in the App Sandbox: started by the
+ * LaunchDaemon, its CLI is killed (SIGTRAP) while macOS sets that sandbox up,
+ * before it reads any environment, so nothing above helps.
+ * The VPN says nothing of the node's name, sign-in or serve config.
+ */
+export function tailscaleVpnConnected(host: Pick<Host, 'exec'>, platform: NodeJS.Platform = process.platform): boolean {
+  if (platform !== 'darwin') return false;
+  try {
+    const r = host.exec('/usr/sbin/scutil', ['--nc', 'list'], { timeout: 5_000 });
+    return r.code === 0 && CONNECTED_VPN.test(r.stdout);
+  } catch {
+    return false;
+  }
 }
