@@ -52,8 +52,7 @@ const STORED_CHAT_STACKS: Readonly<Record<string, Starter>> = Object.fromEntries
  *
  * A card whose plugin is off on this install never registers, and its column
  * shares its height among the rest: the workstreams come with the `jobs`
- * plugin, which ships switched off, and take their place above the recent
- * missions once it is on, for as long as nobody arranged the cockpit.
+ * plugin, and the recent missions take the whole centre without it.
  */
 const STARTERS: Record<string, Record<string, Starter>> = {
   '/': {

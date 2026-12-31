@@ -102,8 +102,8 @@ test('a layout saved with the removed video card loads without it, its neighbour
 });
 
 test('a starter never places a widget this install does not have', () => {
-  // The arrangements name plugins a person may have switched off, and one that
-  // ships so (`jobs`): what is absent from the catalogue is absent from the board.
+  // The arrangements name plugins a person may have switched off: what is
+  // absent from the catalogue is absent from the board.
   const without = (...gone: string[]) => constraints.filter(c => !gone.includes(c.id));
   const shown = (catalog: WidgetConstraints[], view: string, rail: string) =>
     mergeWorkspaceWidgets(null, catalog, view).filter(w => !w.removed && w.rail === rail).map(w => w.id);

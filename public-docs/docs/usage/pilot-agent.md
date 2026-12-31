@@ -13,7 +13,8 @@ waiting for a mission, and the forms that wait for your click.
 
 ## Create it
 
-1. In **Marketplace → Installed**, turn on **Chantiers**.
+1. In **Marketplace → Installed**, check that **Chantiers** is on, as it is by
+   default.
 2. Save the [instructions](#its-instructions) below in a file named `pilot.md`.
 3. In a terminal, from the folder of that file:
 
