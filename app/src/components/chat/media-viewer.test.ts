@@ -218,6 +218,13 @@ test('two fingers zoom, and the one that stays moves the image', async (t) => {
   assert.equal(title(), 'Home page');
 });
 
+test('a long caption is cut between two lines, and scrolls to its end', async (t) => {
+  const { page } = await openViewer(t, [image(0, 'word '.repeat(60))]);
+  // jsdom lays nothing out: only the unit tells that the box holds whole lines.
+  assert.match(page.get('dialog h2').className, /(^| )max-h-\[\d+lh\]( |$)/);
+  assert.ok(page.get('dialog h2').classList.contains('overflow-y-auto'));
+});
+
 test('a file that does not load says so, can be tried again, and lets the person go on', async (t) => {
   const { page, stage, title, buttons, settle, shown } = await openViewer(t, FOUR);
   await settle('error');

@@ -138,7 +138,7 @@ function Viewer({ items, start = 0, onMove, missionId, titleId, onClose }: Media
     >
       <div className="flex shrink-0 items-center gap-1 py-1 pl-4 pr-1 sm:gap-2 sm:py-3 sm:pl-6 sm:pr-4">
         <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="max-h-24 overflow-y-auto text-kit-title [overflow-wrap:anywhere]">{name}</h2>
+          <h2 id={titleId} className="max-h-[4lh] overflow-y-auto text-kit-title [overflow-wrap:anywhere]">{name}</h2>
           {block.caption && <p className="truncate text-kit-small text-kit-muted-foreground">{mediaProvenance(block)}</p>}
         </div>
         {!failed && (
