@@ -512,6 +512,8 @@ Timon writes in its log (`[call] playback:`) what the player did, how smoothly t
 
 For a server or a VPS, [Remote access to the web interface](../installation/remote-access.md) compares the methods (Tailscale, SSH tunnel, reverse proxy, Cloudflare Tunnel) and lists the ports and firewall rules.
 
+To follow your agents from the Timon app of an iPhone or Android phone, open **Settings → Access & network → Mobile app**: see [Mobile app](mobile-app.md).
+
 The remote-access panel and WebUI settings show a Tailscale Serve command when Timon manages a known local web listener. The command uses that listener's configured port, regardless of the browser address.
 
 For external hosting, including Docker behind a reverse proxy, the sharing command is withheld because the host-side target is unknown. Verify which local address serves Timon on the host before configuring Tailscale Serve. A port inside a container is not necessarily published on the host. If you switch to Timon's managed web server, reopen the panel to read its current configuration and update your existing Tailscale forwarding rule accordingly.

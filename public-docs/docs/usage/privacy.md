@@ -141,6 +141,12 @@ The team uses this information to answer your application only. If your computer
 
 To withdraw, open **Settings › License** or **Settings › Profile**: the **Partner program** row shows whether your application was sent, and **Withdraw the application**, in its **…** menu, tells the Timon team to stop. If you are offline, the withdrawal waits and is sent as soon as possible.
 
+## The mobile app
+
+The [mobile app](mobile-app.md) is off until an administrator turns it on, and until then Timon contacts no relay and sends no notification about your agents. With a relay, your messages are encrypted between the phone and the computer: the relay sees the IP addresses, the times and the volume, never the content. With Tailscale there is no Timon relay.
+
+If you turn on the alerts in the app, each notification goes through Expo, then Apple or Google. It says that an agent asks a question or has replied, with technical identifiers of the agent and the conversation and, if your phone knows several Timons, the name of this one. It never holds the text of a message. [What the relay sees](mobile-app.md#what-the-relay-sees) gives the detail.
+
 ## What Timon keeps on your computer
 
 Everything below stays in the Timon folder (`~/.timon`, or `%USERPROFILE%\.timon` on Windows; see [Where Timon keeps its files](../installation/configuration.md#where-timon-keeps-its-files)). None of it is sent to the Timon team. It is stored in plain text: anyone who can read your user folder can read it.

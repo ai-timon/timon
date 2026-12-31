@@ -1,0 +1,167 @@
+{
+  "en": {
+    "name": "English",
+    "push": {
+      "question": "An agent is waiting for your answer",
+      "reply": "A reply is ready",
+      "test": "Timon test",
+      "body": "Open Timon to read it"
+    },
+    "call": {
+      "nothing": "I did not catch the request. Could you say it again?",
+      "refused": "The request could not be sent to the agent.",
+      "silent": "The agent finished without writing an answer.",
+      "unread": "The agent got the request, but I may not be able to read you the answer. It will be in the conversation."
+    }
+  },
+  "fr": {
+    "name": "French",
+    "push": {
+      "question": "Un agent attend ta réponse",
+      "reply": "Une réponse est prête",
+      "test": "Essai Timon",
+      "body": "Ouvrir Timon pour consulter"
+    },
+    "call": {
+      "nothing": "Je n’ai pas compris la demande. Peux-tu répéter ?",
+      "refused": "La demande n’a pas pu être envoyée à l’agent.",
+      "silent": "L’agent a terminé sans écrire de réponse.",
+      "unread": "L’agent a reçu la demande, mais je ne pourrai peut-être pas te lire sa réponse. Elle sera dans la conversation."
+    }
+  },
+  "de": {
+    "name": "German",
+    "push": {
+      "question": "Ein Agent wartet auf deine Antwort",
+      "reply": "Eine Antwort ist da",
+      "test": "Timon-Test",
+      "body": "Zum Lesen Timon öffnen"
+    },
+    "call": {
+      "nothing": "Ich habe die Anfrage nicht verstanden. Kannst du sie wiederholen?",
+      "refused": "Die Anfrage konnte nicht an den Agenten gesendet werden.",
+      "silent": "Der Agent ist fertig, hat aber keine Antwort geschrieben.",
+      "unread": "Der Agent hat die Anfrage erhalten, aber vielleicht kann ich dir die Antwort nicht vorlesen. Du findest sie in der Unterhaltung."
+    }
+  },
+  "es": {
+    "name": "Spanish",
+    "push": {
+      "question": "Un agente espera tu respuesta",
+      "reply": "Hay una respuesta lista",
+      "test": "Prueba de Timon",
+      "body": "Abre Timon para leerla"
+    },
+    "call": {
+      "nothing": "No he entendido la petición. ¿Puedes repetirla?",
+      "refused": "No se ha podido enviar la petición al agente.",
+      "silent": "El agente ha terminado sin escribir una respuesta.",
+      "unread": "El agente ha recibido la petición, pero quizá no pueda leerte la respuesta. Estará en la conversación."
+    }
+  },
+  "it": {
+    "name": "Italian",
+    "push": {
+      "question": "Un agente aspetta la tua risposta",
+      "reply": "Una risposta è pronta",
+      "test": "Prova di Timon",
+      "body": "Apri Timon per leggerla"
+    },
+    "call": {
+      "nothing": "Non ho capito la richiesta. Puoi ripeterla?",
+      "refused": "Non è stato possibile inviare la richiesta all’agente.",
+      "silent": "L’agente ha finito senza scrivere una risposta.",
+      "unread": "L’agente ha ricevuto la richiesta, ma forse non potrò leggerti la risposta. La troverai nella conversazione."
+    }
+  },
+  "ja": {
+    "name": "Japanese",
+    "push": {
+      "question": "エージェントが返信を待っています",
+      "reply": "返信が届きました",
+      "test": "Timon のテスト",
+      "body": "Timon を開いて確認"
+    },
+    "call": {
+      "nothing": "ご依頼を聞き取れませんでした。もう一度お話しください。",
+      "refused": "依頼をエージェントに送信できませんでした。",
+      "silent": "エージェントは返信を書かずに終了しました。",
+      "unread": "エージェントは依頼を受け取りましたが、返信を読み上げられない可能性があります。返信は会話に表示されます。"
+    }
+  },
+  "ko": {
+    "name": "Korean",
+    "push": {
+      "question": "에이전트가 답변을 기다리고 있습니다",
+      "reply": "답변이 준비되었습니다",
+      "test": "Timon 테스트",
+      "body": "Timon을 열어 확인"
+    },
+    "call": {
+      "nothing": "요청을 알아듣지 못했습니다. 다시 말씀해 주세요.",
+      "refused": "요청을 에이전트에게 보내지 못했습니다.",
+      "silent": "에이전트가 답변을 작성하지 않고 작업을 마쳤습니다.",
+      "unread": "에이전트가 요청을 받았지만 답변을 읽어 드리지 못할 수 있습니다. 답변은 대화에서 확인할 수 있습니다."
+    }
+  },
+  "nl": {
+    "name": "Dutch",
+    "push": {
+      "question": "Een agent wacht op je antwoord",
+      "reply": "Er staat een antwoord klaar",
+      "test": "Timon-test",
+      "body": "Open Timon om het te lezen"
+    },
+    "call": {
+      "nothing": "Ik heb het verzoek niet verstaan. Kun je het herhalen?",
+      "refused": "Het verzoek kon niet naar de agent worden gestuurd.",
+      "silent": "De agent is klaar, maar heeft geen antwoord geschreven.",
+      "unread": "De agent heeft het verzoek ontvangen, maar misschien kan ik je het antwoord niet voorlezen. Je vindt het in het gesprek."
+    }
+  },
+  "pl": {
+    "name": "Polish",
+    "push": {
+      "question": "Agent czeka na twoją odpowiedź",
+      "reply": "Odpowiedź jest gotowa",
+      "test": "Test Timon",
+      "body": "Otwórz Timon, aby przeczytać"
+    },
+    "call": {
+      "nothing": "Nie udało mi się zrozumieć prośby. Czy możesz powtórzyć?",
+      "refused": "Nie udało się wysłać prośby do agenta.",
+      "silent": "Agent skończył, ale nie napisał odpowiedzi.",
+      "unread": "Agent otrzymał prośbę, ale być może nie uda się przeczytać ci odpowiedzi na głos. Znajdziesz ją w rozmowie."
+    }
+  },
+  "pt-BR": {
+    "name": "Brazilian Portuguese",
+    "push": {
+      "question": "Um agente espera sua resposta",
+      "reply": "Uma resposta está pronta",
+      "test": "Teste do Timon",
+      "body": "Abra o Timon para ler"
+    },
+    "call": {
+      "nothing": "Não entendi o pedido. Pode repetir?",
+      "refused": "Não foi possível enviar o pedido ao agente.",
+      "silent": "O agente terminou sem escrever uma resposta.",
+      "unread": "O agente recebeu o pedido, mas talvez eu não consiga ler a resposta para você. Ela estará na conversa."
+    }
+  },
+  "zh-CN": {
+    "name": "Simplified Chinese",
+    "push": {
+      "question": "有智能体在等你回复",
+      "reply": "回复已准备好",
+      "test": "Timon 测试",
+      "body": "打开 Timon 查看"
+    },
+    "call": {
+      "nothing": "我没听清你的请求，可以再说一遍吗？",
+      "refused": "无法将请求发送给智能体。",
+      "silent": "智能体已结束，但没有写下回复。",
+      "unread": "智能体已收到请求，但我可能无法为你朗读回复。你可以在对话中查看。"
+    }
+  }
+}

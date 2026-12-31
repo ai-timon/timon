@@ -312,6 +312,10 @@
         "label": "Issues des TODO",
         "description": "Note comment une idée a abouti et prévient la personne qui l'a demandée."
       },
+      "timon-remote-phone": {
+        "label": "App mobile",
+        "description": "Suivez vos agents et répondez-leur depuis l’app mobile Timon."
+      },
       "web-push": {
         "label": "Push web",
         "description": "Envoie vos notifications sur votre téléphone."

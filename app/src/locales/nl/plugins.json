@@ -545,6 +545,10 @@
         "label": "Spraak",
         "description": "Tekst-naar-spraak voor de uitvoer van missies."
       },
+      "timon-remote-phone": {
+        "label": "Mobiele app",
+        "description": "Volg je agents en antwoord ze vanuit de mobiele Timon-app."
+      },
       "web-push": {
         "label": "Webpush",
         "description": "Systeemmeldingen op je telefoon, via Web Push. Vereist het meldingencentrum en VAPID-sleutels."

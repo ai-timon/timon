@@ -312,6 +312,10 @@
         "label": "TODO outcomes",
         "description": "Records how an idea ended and tells the person who asked for it."
       },
+      "timon-remote-phone": {
+        "label": "Mobile app",
+        "description": "Follow your agents and answer them from the Timon mobile app."
+      },
       "web-push": {
         "label": "Web push",
         "description": "Sends your notifications to your phone."

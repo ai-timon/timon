@@ -545,6 +545,10 @@
         "label": "Mowa",
         "description": "Zamiana tekstu na mowę dla wyników misji."
       },
+      "timon-remote-phone": {
+        "label": "Aplikacja mobilna",
+        "description": "Śledź swoich agentów i odpowiadaj im z aplikacji mobilnej Timon."
+      },
       "web-push": {
         "label": "Web push",
         "description": "Powiadomienia systemowe na telefonie przez Web Push. Wymaga centrum powiadomień i kluczy VAPID."

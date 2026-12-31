@@ -1200,6 +1200,7 @@
       "network": {
         "webui": "Interface web",
         "devices": "Appareils",
+        "mobile-app": "App mobile",
         "urls": "URLs & push",
         "browser": "Navigateur"
       },
@@ -1273,6 +1274,7 @@
       "network": {
         "webui": "accès distant tailscale public port réseau local écoute mot de passe partage",
         "devices": "appareil appareils appairage appairer code autoriser révoquer connectés machine distant téléphone tablette session",
+        "mobile-app": "app application mobile téléphone smartphone iphone ios android qr code relais tailscale cloudflare appairer appairage associer connecter scanner notifications",
         "urls": "url domaine traefik https http hôte origine push vapid",
         "browser": "chrome devtools playwright proxy docker image web navigateur"
       },

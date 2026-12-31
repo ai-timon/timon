@@ -1146,6 +1146,7 @@
       "network": {
         "webui": "Interface web",
         "devices": "Dispositivos",
+        "mobile-app": "App móvel",
         "urls": "URLs e push",
         "browser": "Navegador"
       },
@@ -1210,6 +1211,7 @@
       "network": {
         "webui": "acesso remoto tailscale público porta lan escutar senha compartilhar remote access public port listen password share",
         "devices": "dispositivo dispositivos pareado pareamento código autorizar revogar conectado máquina remoto celular tablet sessão device paired pairing code authorize revoke connected machine remote phone session",
+        "mobile-app": "app aplicativo móvel celular smartphone iphone ios android código qr relay tailscale cloudflare parear conectar escanear notificações",
         "urls": "url domínio traefik https http host origem push vapid domain origin",
         "browser": "navegador chrome devtools playwright proxy docker imagem web image"
       },

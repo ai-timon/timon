@@ -5,6 +5,8 @@ sidebar_position: 4.85
 
 A **device** is another Timon interface that you allowed to open this machine: typically the Timon on your laptop, which uses [Machines](machines.md) to switch to this server. Devices are authorized with a one-time code and listed in **Settings → Access & network → Devices**, where you can rename or revoke them at any time. Nothing needs to be turned on: every Timon can authorize devices.
 
+To connect a **phone** with the Timon mobile app, use the next tab, **Mobile app**: it shows a QR code instead of a code to type ([Mobile app](mobile-app.md)). The phones it connects are listed here too. **Revoke** cuts one off but does not stop its notifications: use **Disconnect** in the Mobile app tab instead or, if it is already revoked, **Remove** under **Notifications** in that tab.
+
 ## Authorize a new device
 
 1. Sign in **directly on this machine**: its own interface, its Tailscale address or an SSH tunnel. A code cannot be issued through another device.

@@ -195,7 +195,7 @@ const SURFACE: Record<string, string[]> = {
   ],
   missions: [
     'BackendExhaustedError', 'answersElicitations', 'attended', 'authorizeSubagent', 'backendOf', 'events', 'exists', 'get',
-    'notifyResourceKill', 'record', 'runSubagent', 'sendTurn', 'spawn', 'stream',
+    'notifyResourceKill', 'originOf', 'record', 'runSubagent', 'sendTurn', 'spawn', 'stream',
   ],
   notifications: [
     'DISMISS_ON', 'agentsOf', 'centreOf', 'closePushFor', 'create', 'daemonMessage', 'dismiss', 'presentationsOf', 'resolveAnchor', 'soundsDir',

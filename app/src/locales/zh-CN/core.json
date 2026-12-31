@@ -1175,6 +1175,7 @@
       "network": {
         "webui": "网页界面",
         "devices": "设备",
+        "mobile-app": "移动应用",
         "urls": "网址与推送",
         "browser": "浏览器"
       },
@@ -1239,6 +1240,7 @@
       "network": {
         "webui": "远程访问 tailscale 公网 端口 局域网 监听 密码 共享",
         "devices": "设备 配对 配对码 授权 撤销 已连接 计算机 远程 手机 平板 会话",
+        "mobile-app": "移动 应用 手机 iphone ios android 二维码 中继 tailscale cloudflare 配对 连接 扫描 通知",
         "urls": "url 域名 traefik https http 主机 来源 推送 vapid",
         "browser": "chrome 开发者工具 playwright 代理 docker 镜像 网页"
       },
