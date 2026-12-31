@@ -375,6 +375,12 @@ Paste an image into the message box, drop files on it, or use the paperclip. Ima
 
 An agent shows a picture or a video with its `chat_show_media` tool. It appears in the conversation as a card: click the preview to enlarge it, or use **Download**. Videos play in place.
 
+An enlarged image fills the window:
+
+- **Zoom** with the buttons at the bottom, the mouse wheel, two fingers, a double click, or the `+` and `-` keys. `0` or **Fit to window** shows the whole image again.
+- **Move around a zoomed image** by dragging it, or with the arrow keys.
+- **Download** it from the top right corner, and close it with the cross or `Escape`.
+
 The agent can show:
 
 - **a file of the mission**, by its absolute path inside the mission's working folder, outside any hidden folder (a name starting with `.`, such as `.git`). Images: PNG, JPEG, GIF, WebP, AVIF. Videos: MP4, WebM, MOV, Ogg. A refused path tells the agent why (`path_outside_roots`, `path_hidden_segment` or `not_found`), so it can move the file. A symlink that leads outside the working folder or into a hidden folder answers `not_found`, like a missing file;

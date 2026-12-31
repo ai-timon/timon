@@ -19,11 +19,11 @@
 
 import React, { createContext, useContext, useState } from 'react';
 import { Download, Maximize2 } from 'lucide-react';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { SlotSingle } from '@/lib/plugin-host/render';
 import { CHAT_MEDIA_SLOT } from '@/lib/plugin-host/slots';
 import { chatMediaDownloadUrl, chatMediaUrl, mediaProvenance, type ChatMediaBlock } from '@/lib/chat-media';
 import { t } from '@/lib/i18n';
+import { ChatMediaViewer } from './media-viewer';
 
 export { CHAT_MEDIA_SLOT };
 
@@ -53,6 +53,11 @@ export function ChatMediaCard() {
   const { block, missionId } = value;
   const src = chatMediaUrl(missionId, block.file);
   const label = block.caption || mediaProvenance(block);
+  const enlarge = (event: React.MouseEvent<HTMLButtonElement>) => {
+    // Safari does not focus a clicked button, and closing gives the focus back to what had it.
+    event.currentTarget.focus({ preventScroll: true });
+    setOpen(true);
+  };
 
   if (failed) {
     return (
@@ -78,7 +83,7 @@ export function ChatMediaCard() {
         <button
           type="button"
           className="chat-media-frame"
-          onClick={() => setOpen(true)}
+          onClick={enlarge}
           aria-label={t('chatMedia.enlarge')}
           title={t('chatMedia.enlarge')}
         >
@@ -99,7 +104,7 @@ export function ChatMediaCard() {
         {block.caption && <span className="chat-media-note">{mediaProvenance(block)}</span>}
         <span className="chat-media-actions">
           {block.kind === 'image' && (
-            <button type="button" className="chat-media-action" onClick={() => setOpen(true)}>
+            <button type="button" className="chat-media-action" onClick={enlarge}>
               <Maximize2 aria-hidden="true" className="h-3.5 w-3.5" />
               {t('chatMedia.enlarge')}
             </button>
@@ -116,13 +121,7 @@ export function ChatMediaCard() {
         </span>
       </figcaption>
       {block.kind === 'image' && (
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogContent className="chat-media-lightbox max-w-[min(96vw,1400px)] p-3">
-            <DialogTitle className="sr-only">{label}</DialogTitle>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="chat-media-full" src={src} alt={label} referrerPolicy="no-referrer" />
-          </DialogContent>
-        </Dialog>
+        <ChatMediaViewer open={open} onClose={() => setOpen(false)} items={[block]} missionId={missionId} />
       )}
     </figure>
   );
