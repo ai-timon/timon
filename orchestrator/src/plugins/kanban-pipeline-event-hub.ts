@@ -20,7 +20,7 @@
 import { bus, type BusEvent } from '../bus.js';
 import { dbApi } from '../db.js';
 import { onKanbanPipelineEvent, type RawKanbanPipelineEvent } from '../kanban-pipeline-events.js';
-import { runPluginRequest, type PluginRequestIdentity } from './als.js';
+import { outsidePluginRequest, runPluginRequest, type PluginRequestIdentity } from './als.js';
 import { pluginOwnerOf } from './automation-scope.js';
 import { kanbanPipelineView } from './kanban-pipelines-facade.js';
 import { taskEventAudience } from './task-events.js';
@@ -147,7 +147,7 @@ class PluginKanbanEventHub {
         for (const handler of [...(this.handlers.get(ev.kind) ?? [])]) {
           const run = () => handler(ev);
           try {
-            await (identity ? runPluginRequest(identity, run) : run());
+            await (identity ? runPluginRequest(identity, run) : outsidePluginRequest(run));
           } catch (err) {
             console.error(`[plugin:${this.pluginId}] ${ev.kind} handler failed: ${(err as Error).name}`);
           }

@@ -316,6 +316,8 @@
       "title": "Missionen starten",
       "lead": "Jede Mission, die es startet, verbraucht die KI-Abonnements dieses Rechners.",
       "quota": "Höchstens {max, plural, one {# Mission} other {# Missionen}} pro {minutes} Min., das gemeinsame Limit aller Plugins.",
+      "quotaOwn": "Höchstens {max, plural, one {# Mission} other {# Missionen}} pro {minutes} Min., ein eigenes Limit für dieses Plugin.",
+      "quotaUnlimited": "Kein Limit für die Anzahl der Missionen.",
       "allow": "Erlauben, Missionen zu starten",
       "allowHint": "Ohne Häkchen wird seine erste Mission abgelehnt, und eine Karte fragt Sie. Sie können es später auf seiner Detailseite erlauben.",
       "state": {

@@ -3,7 +3,7 @@ import type { PluginManifest } from './manifest.js';
 import { currentPluginMcpAttach, listPluginMcpAttachments } from './mcp-attach.js';
 import { pluginPermissionDecisions } from './permission-requests.js';
 import { samePluginHttpHost } from './policy-grants.js';
-import { grantedKanbanProjects, hostCovers, pluginHttpHosts, pluginSpawnGrant } from './policy.js';
+import { grantedKanbanProjects, hostCovers, pluginHttpHosts, pluginSpawnGrant, pluginSpawnLimit } from './policy.js';
 import { pluginSpawnPayer } from './spawn-approver.js';
 
 function requestState(entry?: { denied: boolean; request: { id: string } }) {
@@ -21,14 +21,14 @@ export function listPluginPolicyRights(manifest: PluginManifest) {
     const state = grant === 'none'
       ? requestState(decisions.find(({ request }) => request.scope.kind === scope.kind))
       : { state: grant };
-    const { approved, max, windowMs } = config().pluginPolicy.spawn;
+    const { approved, windowMs } = config().pluginPolicy.spawn;
     const withdraw = (grant === 'signed' || grant === 'approved') && approved.includes(id);
     // Whose subscription its missions run on, so a sheet can say it and let a
     // superadmin take it over when nobody can be named (`spawn-approver.ts`).
     const named = grant === 'signed' || grant === 'approved' ? pluginSpawnPayer(id) : null;
     const payer = named ? { email: named.email } : null;
-    // What it may spend once allowed: the quota every plugin shares, shown with the right.
-    return { scope, ...state, withdraw, max, windowMs, ...(grant === 'signed' || grant === 'approved' ? { payer } : {}) };
+    // What it may spend once allowed: its own limit or the shared one, shown with the right.
+    return { scope, ...state, withdraw, ...pluginSpawnLimit(id), windowMs, ...(grant === 'signed' || grant === 'approved' ? { payer } : {}) };
   };
   const own = pluginHttpHosts(id);
   const shared = config().pluginPolicy.http.allow;

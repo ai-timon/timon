@@ -123,9 +123,12 @@ export type PluginRight = {
   name?: string;
   requestId?: string;
   attachmentId?: string;
-  /** `missions:spawn` only: the quota every plugin shares, missions per window. */
-  max?: number;
+  /** `missions:spawn` only: the missions it may start per window, `null` for no limit. */
+  max?: number | null;
   windowMs?: number;
+  /** The limit every plugin shares, and this one's own when it has one. Absent from an older daemon. */
+  sharedMax?: number;
+  ownMax?: number | null;
   /**
    * `missions:spawn` once granted: whose subscription its missions use, `null`
    * when nobody can be named (they are refused). Absent from an older daemon.
@@ -137,11 +140,11 @@ const count = (value: unknown): boolean => value === undefined || (typeof value 
 
 function isPluginRight(value: unknown): value is PluginRight {
   if (!value || typeof value !== 'object') return false;
-  const { scope, state, withdraw, name, requestId, attachmentId, max, windowMs, payer } = value as Partial<PluginRight>;
+  const { scope, state, withdraw, name, requestId, attachmentId, max, windowMs, sharedMax, ownMax, payer } = value as Partial<PluginRight>;
   if (!state || !RIGHT_STATES.includes(state)) return false;
   if (payer !== undefined && payer !== null && (typeof payer !== 'object' || typeof payer.email !== 'string')) return false;
   if (withdraw !== undefined && typeof withdraw !== 'boolean') return false;
-  if (!count(max) || !count(windowMs)) return false;
+  if ((max !== null && !count(max)) || !count(windowMs) || !count(sharedMax) || (ownMax !== null && !count(ownMax))) return false;
   if (state === 'pending' && (typeof requestId !== 'string' || !REQUEST_ID.test(requestId))) return false;
   if (state === 'attached' && (scope?.kind !== 'mcp:attach' || !scope.agent || typeof attachmentId !== 'string')) return false;
   return scope?.kind === 'missions:spawn'
@@ -181,6 +184,16 @@ export async function withdrawPluginRight(pluginId: string, scope: PluginRightWi
  */
 export async function claimPluginSpawnPayer(pluginId: string): Promise<void> {
   await savePluginPermission(`${rightsPath(pluginId)}/spawn-approver`, {});
+}
+
+/** The highest number the daemon takes for one plugin; above it, the choice is `unlimited`. */
+export const SPAWN_LIMIT_MAX = 1000;
+
+export type PluginSpawnLimit = number | 'shared' | 'unlimited';
+
+/** How many missions this plugin may start per window: its own limit, or the shared one again. */
+export async function savePluginSpawnLimit(pluginId: string, limit: PluginSpawnLimit): Promise<void> {
+  await savePluginPermission(`${rightsPath(pluginId)}/spawn-limit`, { limit });
 }
 
 function permissionError(status: number, error?: unknown): string {

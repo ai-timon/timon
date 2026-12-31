@@ -316,6 +316,8 @@
       "title": "Iniciar missões",
       "lead": "Cada missão que ele inicia usa as assinaturas de IA deste computador.",
       "quota": "No máximo {max, plural, one {# missão} other {# missões}} a cada {minutes} min, o limite comum a todos os plugins.",
+      "quotaOwn": "No máximo {max, plural, one {# missão} other {# missões}} a cada {minutes} min, um limite próprio deste plugin.",
+      "quotaUnlimited": "Sem limite no número de missões.",
       "allow": "Permitir que ele inicie missões",
       "allowHint": "Sem marcar, a primeira missão é recusada e um cartão pergunta a você. Você pode permitir depois na página de detalhes.",
       "state": {

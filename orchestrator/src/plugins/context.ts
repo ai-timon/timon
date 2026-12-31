@@ -91,6 +91,7 @@ import {
   currentPluginUser,
   currentPluginViewer,
   identityFromRequest,
+  outsidePluginRequest,
   pluginCallerAllows,
   runPluginRequest,
   type PluginCaller,
@@ -160,7 +161,7 @@ import {
   agentsFor, type AgentCallerScope, type PluginAgent, type PluginAgentAvatar, type PluginAgentDeleteOptions, type PluginAgentInput, type PluginAgentPatch, type PluginTeam, type PluginTeamInput, type ScopedAgents,
 } from './agents-facade.js';
 import {
-  assertMayLaunchOn, assertMaySpawn, assertReadOnlySpawn, assertRemoteSpawn, assertSpawnOverrides, missionControlFor, parseNewConversation, parseSpawnImages,
+  assertMayLaunchOn, assertMaySpawn, assertMissionCallAllowed, assertReadOnlySpawn, assertRemoteSpawn, assertSpawnOverrides, missionControlFor, parseNewConversation, parseSpawnImages,
   PluginMissionError, type MissionControlCallerScope, type PluginMissionForkInput,
   type PluginMissionSearchFilter, type PluginStopScope, type PluginTraceOptions, type ScopedMissionControl,
 } from './missions-facade.js';
@@ -1459,6 +1460,8 @@ export function createPluginContext(
           res.once('finish', endSession);
           res.once('close', endSession);
         }
+        // Read at each call, not on an event: the connection may already be closed here.
+        identity.answerStarted = () => res.headersSent || res.destroyed;
         runPluginRequest(identity, () => {
           // Same curtain as gallery / client.js (M.4): a hidden plugin
           // does not confirm its API exists. 404, not 403.
@@ -1689,7 +1692,7 @@ export function createPluginContext(
         assertMayLaunchOn(mission.agent, currentPluginViewer(id));
         assertSpawnOverrides(mission.agent, mission, currentPluginViewer(id));
         const remote = await assertRemoteSpawn(mission);
-        assertSpawnAllowed(id);
+        assertMissionCallAllowed(id);
         // `channel` is ENFORCED and never taken from the caller: this makes a
         // mission triggered by a plugin traceable back to it. Owner follows
         // the request caller, or `plugin:<id>` for a job (M.5 / M.7).
@@ -1866,7 +1869,7 @@ export function createPluginContext(
               ? (stepCtx: PluginStepRunContext, job: PluginStepJob, ownerUserId: string | null) => {
                 const identity = ownerUserId ? todoEventAudience(id, ownerUserId) : undefined;
                 const call = () => run(stepCtx, job);
-                return identity ? runPluginRequest(identity, call) : call();
+                return identity ? runPluginRequest(identity, call) : outsidePluginRequest(call);
               }
               : undefined;
             return registerPluginStepKind(id, spec.version, declaration, asOwner);
@@ -2659,8 +2662,9 @@ export function daemonHost(ctx: Context): PluginHost {
     },
     subscribe(kind, handler) {
       // The bus is connected READ-only: listen to its single channel and
-      // filter it. No facade exposes `bus.publish` (§6).
-      const onEvent = (ev: { kind: string }) => { if (ev.kind === kind) handler(ev); };
+      // filter it. No facade exposes `bus.publish` (§6). Delivered inside the
+      // emission, hence inside the request that publishes: leave it.
+      const onEvent = (ev: { kind: string }) => { if (ev.kind === kind) outsidePluginRequest(() => handler(ev)); };
       bus.on('event', onEvent);
       return () => void bus.off('event', onEvent);
     },

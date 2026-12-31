@@ -12,7 +12,8 @@
  * stop), `missions:transcript` reads what was said (search, summaries, span
  * payloads), `missions:read` stays the light view. Whatever burns the machine's
  * AI subscription (send, fork, summarize) also goes through the operator's
- * `pluginPolicy.spawn` approval and quota, exactly like a spawn.
+ * `pluginPolicy.spawn` approval and quota, exactly like a spawn
+ * (`assertMissionCallAllowed`).
  *
  * The heavy daemon modules (`agent.js`, `summary.js`, `scope-stop.js`) are
  * imported on demand, like `daemonHost()`: loading a plugin must not pull the
@@ -29,9 +30,9 @@ import { agentProjectAccess } from '../users/agent-access.js';
 import { projectAllows } from '../users/project-access.js';
 import { buildTraceView } from '../trace-view.js';
 import { parseTimeBound } from '../mission-search.js';
-import { pluginCallerAllows } from './als.js';
+import { pluginCallerAllows, pluginCallForWaitingPerson } from './als.js';
 import { parseRemoteOrigin, REMOTE_MACHINE_MAX_CHARS, type RemoteOrigin } from '../remote-origin.js';
-import { assertSpawnAllowed } from './policy.js';
+import { assertSpawnAllowed, assertSpawnApproved, pluginSpawnLimit } from './policy.js';
 import { sniffImageType } from './public-image.js';
 
 import type {
@@ -242,6 +243,18 @@ export function assertMaySpawn(pluginId: string, viewer: DbViewer | null): void 
   }
 }
 
+/**
+ * The operator's gate on `ctx.missions.spawn`, `send`, `fork` and `summarize`:
+ * the approval always, the quota only when no person waits for the answer to
+ * start. The quota bounds a plugin looping on its own; what a person's request
+ * asks for is theirs. A limit of 0, shared or the plugin's own, is the operator
+ * refusing its spawns, so it holds for a person too; `null` is no limit.
+ */
+export function assertMissionCallAllowed(pluginId: string): void {
+  if (pluginCallForWaitingPerson() && pluginSpawnLimit(pluginId).max !== 0) assertSpawnApproved(pluginId);
+  else assertSpawnAllowed(pluginId);
+}
+
 function asPositiveLimit(raw: number | undefined, fallback: number, max: number): number {
   if (raw === undefined) return fallback;
   if (!Number.isFinite(raw) || raw < 1) throw new PluginMissionError('invalid', '`limit` must be a positive number');
@@ -286,7 +299,7 @@ export function missionControlFor(scope: MissionControlCallerScope): ScopedMissi
       if (typeof text !== 'string' || !text.trim() || text.length > PLUGIN_SEND_MAX_CHARS) {
         throw new PluginMissionError('invalid', `text must be a non-empty string of at most ${PLUGIN_SEND_MAX_CHARS} characters`);
       }
-      assertSpawnAllowed(pluginId);
+      assertMissionCallAllowed(pluginId);
       const { sendToAgent, respawnWithResume, BackendExhaustedError } = await import('../agent.js');
       const { cooldownReason } = await import('../backend-fallback.js');
       // Not the human's bubble: the chat shows who spoke.
@@ -340,7 +353,7 @@ export function missionControlFor(scope: MissionControlCallerScope): ScopedMissi
     async summarize(missionId, opts = {}) {
       actor();
       const mission = visible(missionId);
-      assertSpawnAllowed(pluginId);
+      assertMissionCallAllowed(pluginId);
       const { summarizeMission } = await import('../summary.js');
       try {
         const out = await summarizeMission(mission.id, { force: opts.force === true });
@@ -357,7 +370,7 @@ export function missionControlFor(scope: MissionControlCallerScope): ScopedMissi
       if (typeof input?.to !== 'string' || !input.to.trim()) throw new PluginMissionError('invalid', '`to` (target agent) is required');
       if (input.message !== undefined && typeof input.message !== 'string') throw new PluginMissionError('invalid', '`message` must be a string');
       assertMayLaunchOn(input.to, viewer);
-      assertSpawnAllowed(pluginId);
+      assertMissionCallAllowed(pluginId);
       const { forkMission } = await import('../summary.js');
       try {
         const out = await forkMission({ sourceMissionId: mission.id, targetAgent: input.to, continuation: input.message });

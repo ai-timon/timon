@@ -316,6 +316,8 @@
       "title": "Missies starten",
       "lead": "Elke missie die het start, gebruikt de AI-abonnementen van deze computer.",
       "quota": "Hoogstens {max, plural, one {# missie} other {# missies}} per {minutes} min, de limiet die alle plugins delen.",
+      "quotaOwn": "Hoogstens {max, plural, one {# missie} other {# missies}} per {minutes} min, een eigen limiet voor deze plugin.",
+      "quotaUnlimited": "Geen limiet op het aantal missies.",
       "allow": "Toestaan dat het missies start",
       "allowHint": "Niet aangevinkt: de eerste missie wordt geweigerd en een kaart vraagt het u. U kunt het later toestaan vanaf de detailpagina.",
       "state": {
