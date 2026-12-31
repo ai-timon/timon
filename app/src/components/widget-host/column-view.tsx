@@ -16,7 +16,7 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { TILE_HEADER_PX } from '@/components/tile-header/tile-header';
 import { AddWidgetCard } from './add-widget-card';
-import { columnFocus, columnHover, toggleColumnBar, useColumnBarShown } from './column-bar';
+import { columnDashHover, columnFocus, toggleColumnBar, useColumnBarShown } from './column-bar';
 import { useColumnStripPlace } from './column-strip';
 import { COLUMN_DROP_PREFIX } from './column-widget';
 import { columnName, columnTitle } from './widget-columns';
@@ -127,6 +127,7 @@ export function ColumnDashes({ view, place }: { view: ColumnView; place?: unknow
       {columns.map((column) => (
         <Dash
           key={column.id}
+          widgetId={id}
           zone={model.zoneOf(column.id)}
           slot={model.slot}
           title={columnTitle(columns, column.id)}
@@ -145,8 +146,7 @@ export function ColumnDashes({ view, place }: { view: ColumnView; place?: unknow
 function ColumnStrip({ view, place, hanging }: { view: ColumnView; place?: unknown; hanging: boolean }): ReactElement {
   const { id } = view.model;
   return (
-    // The whole line brings the bar, not the column under it. In a popup only the dashes take the pointer.
-    <div data-widget-columns={id} data-column-strip={id} {...columnHover(id)} {...columnFocus(id)} className={cn('pointer-events-auto flex h-7 items-start justify-center px-1.5 group-data-[column-popup]/strip:pointer-events-none', hanging && 'absolute inset-x-0 bottom-full')}>
+    <div data-widget-columns={id} data-column-strip={id} {...columnFocus(id)} className={cn('pointer-events-auto flex h-7 items-start justify-center px-1.5 group-data-[column-popup]/strip:pointer-events-none', hanging && 'absolute inset-x-0 bottom-full')}>
       <div data-column-strip-bar="" className={cn('pointer-events-auto flex min-w-0 max-w-full items-center', view.naming !== null && 'w-full',
         // A popup lies over anything: its dashes are read on a plate of their own.
         'group-data-[column-popup]/strip:rounded-full group-data-[column-popup]/strip:bg-popover group-data-[column-popup]/strip:px-1 group-data-[column-popup]/strip:shadow-elev-2')}>
@@ -226,7 +226,8 @@ export function UnseenColumn({ zone, slot, label, bring }: { zone: string; slot:
  * name when it was given one. A widget let go on it lands in its column, and
  * one that rests there opens it, to choose where.
  */
-function Dash({ zone, slot, title, name, shown, panel, onShow, onRest }: {
+function Dash({ widgetId, zone, slot, title, name, shown, panel, onShow, onRest }: {
+  widgetId: string;
   zone: string;
   slot: string;
   title: string;
@@ -257,6 +258,7 @@ function Dash({ zone, slot, title, name, shown, panel, onShow, onRest }: {
   }, [over]);
   return (
     <button ref={setNodeRef} type="button" role="tab" aria-selected={shown} aria-controls={shown ? panel : undefined} aria-label={title} title={held ? `${title} — ${held}` : title}
+      {...columnDashHover(widgetId)}
       tabIndex={shown ? 0 : -1} onClick={(e) => onShow((e.nativeEvent as Partial<globalThis.PointerEvent>).pointerType === 'touch')} data-column-dash={zone}
       // The ring inside: the strip that scrolls would cut it.
       className={cn('group/dash flex h-6 min-w-6 max-w-40 shrink-0 items-center justify-center rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', dragging !== null && !shown && 'min-w-9')}>

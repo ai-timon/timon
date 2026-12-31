@@ -1385,21 +1385,28 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
 }
 /* End of frosted glass. */
 
-/* The thumb alone changes on hover, so the pills keep their height and position. */
+/* The thumb is laid over the header's lower padding. Even a system with classic
+   scrollbars gives the pills the same space before and after overflow. */
+.tile-tab-scrollbar {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .tile-tab-scroll:hover > .tile-tab-scrollbar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 .tile-tab-strip {
   --tab-fade-left: black;
   --tab-fade-right: black;
   background: var(--kit-surface-sunken);
   border-radius: var(--kit-radius-control);
   overscroll-behavior-x: contain;
-  scrollbar-color: transparent transparent;
   mask-image: linear-gradient(to right, var(--tab-fade-left), black 16px, black calc(100% - 16px), var(--tab-fade-right));
 }
 .tile-tab-strip[data-hidden-left] { --tab-fade-left: transparent; }
 .tile-tab-strip[data-hidden-right] { --tab-fade-right: transparent; }
-.tile-tab-strip:is([data-hidden-left], [data-hidden-right]):hover { scrollbar-color: var(--timon-scrollbar-thumb) transparent; }
-.tile-tab-strip::-webkit-scrollbar-thumb { background-color: transparent; }
-.tile-tab-strip:is([data-hidden-left], [data-hidden-right]):hover::-webkit-scrollbar-thumb { background-color: var(--timon-scrollbar-thumb); }
 .tile-tab:not([data-selected], :hover, :focus-within) > [data-tile-tab-close] { opacity: 0; }
 .tile-tab:not([data-selected], :hover, :focus-within) > [data-tile-tab-close]:not(:focus) { pointer-events: none; }
 /* A title bar is a handle, not text to select: no I-beam over the

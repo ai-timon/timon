@@ -113,7 +113,7 @@ import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-p
 import { BESIDE_SETTINGS, cutoutOf, publishCutouts } from '@/lib/settings-cutout';
 import { columnOfZone, columnZoneOf, isColumnWidget } from '@/components/widget-host/column-widget';
 import { ColumnIslandZones } from '@/components/widget-host/column-widget-card';
-import { ColumnAddButton, columnBarClasses, columnFocus, columnHover, useColumnBarHost, useColumnBarShown } from '@/components/widget-host/column-bar';
+import { ColumnAddButton, columnBarClasses, columnBarHover, columnFocus, useColumnBarHost, useColumnBarShown } from '@/components/widget-host/column-bar';
 import { COLUMN_STRIP_PX, holdColumnStrip } from '@/components/widget-host/column-strip';
 import { aimAtColumns, aimAtColumnWidget } from './column-drop';
 import { IslandDropLayer, IslandDropPreview, pageFrameRect, StageLayer } from './island-drop-layer';
@@ -2010,7 +2010,7 @@ function ColumnBar({ widget, islandId, rect, style, onFocusIsland, children }: {
       data-island-header={islandId}
       data-column-bar={widget}
       {...(style.zIndex !== undefined ? BESIDE_SETTINGS : {})}
-      {...columnHover(widget)}
+      {...columnBarHover(widget)}
       {...columnFocus(widget)}
       className={cn('absolute z-[5]', columnBarClasses(shown))}
       style={{ ...rectStyle(rect), ...CONFINED_VARS, height: HEADER_PX, ...style }}

@@ -441,7 +441,7 @@ When you rename, move or delete a file or a folder from the tree, the islands sh
 
 ## Columns beside a conversation
 
-The Columns beside a chat or a project's conversation are [Column widgets](settings.md#several-columns-in-one-widget). Each occupies its own island. Point at the dashes at the top of a Column to reveal its toolbar. On a touch screen, tap the active dash.
+The Columns beside a chat or a project's conversation are [Column widgets](settings.md#several-columns-in-one-widget). Each occupies its own island. Rest the pointer on a dash for one second or right-click it to reveal the toolbar. On a touch screen, tap the active dash.
 
 - **Move** a Column by its handle. Drop it next to another island, or stack it as a tab. Its widgets move with it.
 - **Resize** a docked Column by dragging the gap between islands. **Minimize** takes it off screen and keeps a tab you can use to restore it.
