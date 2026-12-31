@@ -66,9 +66,12 @@ const PUNCTUATION = '`-=[]\\;\',./';
 
 /** "Cmd+Shift+T" → modifiers and one key. Anything unknown is refused rather than guessed. */
 export function parseKeys(input: string): ParsedKeys {
-  let parts = input.split('+').map((part) => part.trim().toLowerCase());
+  const pieces = input.split('+');
+  let parts = pieces.map((part) => part.trim().toLowerCase());
   // A trailing "+" is the plus key itself ("ctrl++").
   if (parts.length >= 2 && parts[parts.length - 1] === '' && parts[parts.length - 2] === '') parts = [...parts.slice(0, -2), '+'];
+  // One literal space is the space key ("ctrl+ "), not padding. Read after the plus key, so "ctrl + +" stays ctrl and plus.
+  else parts = parts.map((part, i) => pieces[i] === ' ' ? ' ' : part);
   const modifiers: Modifier[] = [];
   let key: string | null = null;
   for (const raw of parts) {
@@ -216,16 +219,18 @@ function splitText(text: string): Array<{ text: string } | { control: 'enter' | 
   return out;
 }
 
-function macSteps(action: InputAction, glide: PointerPath): MacStep[] {
-  const approach = glide.points.flatMap((point): MacStep[] => [{ t: 'move', x: point.x, y: point.y }, { t: 'sleep', ms: glide.stepMs }]);
-  return [...approach, ...macActionSteps(action)];
+/** Points of the display → the global points CGEvent takes, where a secondary display starts at its origin. */
+function macSteps(action: InputAction, display: DisplayInfo, glide: PointerPath): MacStep[] {
+  const at = (t: 'move' | 'drag', x: number, y: number): MacStep => ({ t, x: (display.originX ?? 0) + x, y: (display.originY ?? 0) + y });
+  const approach = glide.points.flatMap((point): MacStep[] => [at('move', point.x, point.y), { t: 'sleep', ms: glide.stepMs }]);
+  return [...approach, ...macActionSteps(action, at)];
 }
 
-function macActionSteps(action: InputAction): MacStep[] {
+function macActionSteps(action: InputAction, at: (t: 'move' | 'drag', x: number, y: number) => MacStep): MacStep[] {
   switch (action.kind) {
-    case 'move': return [{ t: 'move', x: action.x, y: action.y }];
+    case 'move': return [at('move', action.x, action.y)];
     case 'click': {
-      const steps: MacStep[] = [{ t: 'move', x: action.x, y: action.y }, { t: 'sleep', ms: MAC_PRESS_MS }];
+      const steps: MacStep[] = [at('move', action.x, action.y), { t: 'sleep', ms: MAC_PRESS_MS }];
       for (let n = 1; n <= action.count; n++) {
         steps.push({ t: 'down', b: action.button, n }, { t: 'sleep', ms: MAC_PRESS_MS }, { t: 'up', b: action.button, n });
         if (n < action.count) steps.push({ t: 'sleep', ms: 40 });
@@ -233,9 +238,9 @@ function macActionSteps(action: InputAction): MacStep[] {
       return steps;
     }
     case 'drag': {
-      const steps: MacStep[] = [{ t: 'move', x: action.fromX, y: action.fromY }, { t: 'down', b: 'left', n: 1 }, { t: 'sleep', ms: 60 }];
+      const steps: MacStep[] = [at('move', action.fromX, action.fromY), { t: 'down', b: 'left', n: 1 }, { t: 'sleep', ms: 60 }];
       for (let i = 1; i <= 8; i++) {
-        steps.push({ t: 'drag', x: action.fromX + (action.toX - action.fromX) * i / 8, y: action.fromY + (action.toY - action.fromY) * i / 8 }, { t: 'sleep', ms: 15 });
+        steps.push(at('drag', action.fromX + (action.toX - action.fromX) * i / 8, action.fromY + (action.toY - action.fromY) * i / 8), { t: 'sleep', ms: 15 });
       }
       steps.push({ t: 'up', b: 'left', n: 1 });
       return steps;
@@ -269,7 +274,7 @@ function macActionSteps(action: InputAction): MacStep[] {
     }
     case 'scroll':
       // DOM convention (positive = down) in, wheel convention (positive = up) out.
-      return [{ t: 'move', x: action.x, y: action.y }, { t: 'wheel', dx: -Math.round(action.deltaX), dy: -Math.round(action.deltaY) }];
+      return [at('move', action.x, action.y), { t: 'wheel', dx: -Math.round(action.deltaX), dy: -Math.round(action.deltaY) }];
   }
 }
 
@@ -623,7 +628,7 @@ function linuxCommand(action: InputAction, display: DisplayInfo, glide: PointerP
 export function buildInputCommand(platform: InputPlatform, action: InputAction, display: DisplayInfo, motion?: PointerMotion): SystemCommand {
   const glide = glideOf(action, motion);
   switch (platform) {
-    case 'darwin': return macCommand(MAC_INPUT_SCRIPT, macSteps(action, glide));
+    case 'darwin': return macCommand(MAC_INPUT_SCRIPT, macSteps(action, display, glide));
     case 'win32': return windowsCommand(windowsSteps(action, display, glide));
     case 'linux': return linuxCommand(action, display, glide);
   }
