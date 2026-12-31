@@ -93,7 +93,7 @@ async function mount(t: TestContext, rows: { widgets: unknown; columns: unknown 
     register({ slot, pluginId: 'fixture', key, widget: { title: key.toUpperCase() } }, () => React.createElement('p', null, key));
   }
   // What a fresh install starts with, on each side (`widget-defaults.ts`).
-  for (const [pluginId, key] of [['@timon/missions', 'Missions'], ['git', 'branches']] as const) {
+  for (const [pluginId, key] of [['@timon/missions', 'Missions'], ['files-widget', 'Files']] as const) {
     register({ slot: 'cockpit.widget', pluginId, key, widget: { title: key } }, () => React.createElement('p', null, key));
   }
   const { ColumnWidget } = await import('../components/widget-host/column-widget-card');

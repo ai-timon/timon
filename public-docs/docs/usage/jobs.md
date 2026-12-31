@@ -15,8 +15,9 @@ The plugin is off by default. Turn it on in **Marketplace → Installed**.
 
 ## The workstreams card
 
-Open the widget window of the cockpit and add **Workstreams**. The card reads
-from top to bottom:
+On a cockpit you have not arranged yet, the **Workstreams** card appears in the
+middle, above the recent missions, as soon as the plugin is on. Otherwise, open
+the widget window of the cockpit and add it. The card reads from top to bottom:
 
 | Section | What it lists |
 | --- | --- |

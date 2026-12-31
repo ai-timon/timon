@@ -158,8 +158,8 @@ test('the main agent\'s chat keeps the place a stored cockpit gave it while it w
   await store.saveInstance(store.seedForAgent('Nova'));
   const former = 'plugin:@timon/agent-chat:main';
   const placed = (stored: unknown) => mergeWorkspaceWidgets(stored, tileCatalog(), '/').find((w) => w.id === MAIN_AGENT_WIDGET_ID);
-  assert.equal(placed(null)?.rail, 'centre', 'a cockpit nobody arranged');
-  const moved = placed([{ id: former, rail: 'gauche', rang: 2, hauteur: 444 }]);
-  assert.deepEqual([moved?.rail, moved?.hauteur, moved?.removed], ['gauche', 444, undefined]);
+  assert.equal(placed(null)?.rail, 'gauche', 'a cockpit nobody arranged');
+  const moved = placed([{ id: former, rail: 'droite', rang: 2, hauteur: 444 }]);
+  assert.deepEqual([moved?.rail, moved?.hauteur, moved?.removed], ['droite', 444, undefined]);
   assert.equal(placed([{ id: former, rail: 'centre', rang: 0, hauteur: 520, removed: true }])?.removed, true, 'taken off the cockpit: still off');
 });
