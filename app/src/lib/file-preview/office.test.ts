@@ -127,6 +127,39 @@ test('xlsx: shared and inline strings, booleans, dates, gaps, lazy sheets', asyn
   assert.deepEqual((await book.load(1)).rows, [['second']]);
 });
 
+test('xlsx: lowercase cell references land in their column', async () => {
+  const sheet = `<worksheet ${X}><sheetData>
+    <row r="1"><c r="a1"><v>1</v></c><c r="b1"><v>2</v></c><c r="aa1"><v>27</v></c></row>
+    <row r="2"><c r="Ab2"><v>28</v></c></row>
+  </sheetData></worksheet>`;
+  const { rows, columns } = await (await openXlsx(workbook([sheet]))).load(0);
+  assert.deepEqual(rows, [
+    ['1', '2', ...Array<string>(24).fill(''), '27'],
+    [...Array<string>(27).fill(''), '28'],
+  ]);
+  assert.equal(columns, 28);
+});
+
+test('xlsx: a reference without a column letter keeps the cell in sequence', async () => {
+  const sheet = `<worksheet ${X}><sheetData><row r="1"><c r="1"><v>1</v></c><c r="1"><v>2</v></c></row></sheetData></worksheet>`;
+  assert.deepEqual((await (await openXlsx(workbook([sheet]))).load(0)).rows, [['1', '2']]);
+});
+
+test('xlsx: padding and fill characters do not make a number format a date', async () => {
+  const shown = async (formatCode: string, value: number): Promise<string | undefined> => {
+    const styles = `<styleSheet ${X}><numFmts><numFmt numFmtId="164" formatCode="${formatCode}"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/></cellXfs></styleSheet>`;
+    const sheet = `<worksheet ${X}><sheetData><row r="1"><c r="A1" s="1"><v>${value}</v></c></row></sheetData></worksheet>`;
+    const book = await openXlsx(workbook([sheet], [{ name: 'xl/styles.xml', data: styles }]));
+    return (await book.load(0)).rows[0]?.[0];
+  };
+  for (const code of ['#,##0.00_m', '#,##0.00_d', '#,##0.00_s', '#,##0.00_)', '#,##0.00*y']) {
+    assert.equal(await shown(code, 42), '42', code);
+  }
+  for (const code of ['yyyy-mm-dd', 'yyyy-mm-dd_)', 'dd/mm/yyyy', '[$-409]mmm-yy;@', '_(* yyyy-mm-dd_)']) {
+    assert.equal(await shown(code, 45000), '2023-03-15', code);
+  }
+});
+
 test('xlsx: a huge sheet is cut, and a broken workbook is refused', async () => {
   const rows = Array.from({ length: MAX_SHEET_ROWS + 50 }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}"><v>${i}</v></c></row>`).join('');
   const big = await openXlsx(workbook([`<worksheet ${X}><sheetData>${rows}</sheetData></worksheet>`]));
