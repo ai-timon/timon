@@ -358,10 +358,11 @@ export function tailLines(file: string, count: number, maxBytes = 512 * 1024): s
     const fd = openSync(file, 'r');
     const buffer = Buffer.alloc(length);
     try { readSync(fd, buffer, 0, length, size - length); } finally { closeSync(fd); }
-    const lines = buffer.toString('utf8').split(/\r?\n/).filter((line) => line.trim() !== '');
-    // A read that started mid-file starts mid-line: drop that fragment.
+    const lines = buffer.toString('utf8').split(/\r?\n/);
+    // A read that started mid-file starts mid-line: drop that fragment. Before
+    // the blank lines go, as the fragment itself may be empty.
     if (length < size) lines.shift();
-    return lines.slice(-count);
+    return lines.filter((line) => line.trim() !== '').slice(-count);
   } catch {
     return [];
   }
