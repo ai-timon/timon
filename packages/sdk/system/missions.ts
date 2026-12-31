@@ -5,6 +5,7 @@
  */
 import type { Request, Response } from 'express';
 import type { BackendName, ImageAttachment } from '../src/provider/types.js';
+import type { MissionOrigin } from './chrome.js';
 import type { EventRow, MissionRow, Source } from './rows.js';
 import type { DbViewer, PreambleMode, PromptPresentation, RemoteOrigin, UserEventOrigin } from './shared.js';
 
@@ -135,6 +136,8 @@ export interface SystemMissions {
   exists: (id: string) => boolean;
   /** Whether a person is in front of the mission; `null` for an unknown one. */
   attended: (id: string) => boolean | null;
+  /** Who started the mission (`routine`: a schedule or a trigger); `null` for an unknown one. */
+  originOf: (id: string) => MissionOrigin | null;
   /** Whether the mission's provider can carry a tool's question to that person. */
   answersElicitations: (id: string) => boolean;
   /**
