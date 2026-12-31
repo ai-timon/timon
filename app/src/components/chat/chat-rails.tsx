@@ -23,7 +23,7 @@ import { workspaceRowHandover } from '@/lib/workspace-route';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
 import { TileHandle } from '@/components/tile-header/tile-header';
 import { TileMenuButton, TileMenuItems, TilePointerMenu, useTileMenu, type TileMenuEntry } from '@/components/tile-header/tile-menu';
-import { ColumnAddButton, columnFocus, columnHover, useColumnBarHost, useColumnBarShown } from '@/components/widget-host/column-bar';
+import { ColumnAddButton, columnBarHover, columnFocus, useColumnBarHost, useColumnBarShown } from '@/components/widget-host/column-bar';
 import { ColumnBody, ColumnDashes, ColumnPanels, UnseenColumn, useColumnView, type ColumnView } from '@/components/widget-host/column-view';
 import { MAX_COLUMNS } from '@/components/widget-host/column-widget';
 import { publishIslandAbout } from '@/components/widget-host/widget-about';
@@ -1387,8 +1387,7 @@ function ColumnAbout({ view }: { view: ColumnView }): null {
 /**
  * The line of a "Column" that nothing frames, beside a conversation: its
  * dashes, its "+" on their left, its handle and its menu on their right. They
- * show with the pointer or the keyboard on the line, and take no room of
- * their own: the widgets under it never move.
+ * share the dash gestures of a framed Column and take no room of their own.
  */
 function SideColumnLine({ view, label, items, className, onGrab }: {
   view: ColumnView;
@@ -1419,21 +1418,25 @@ function SideColumnLine({ view, label, items, className, onGrab }: {
   const menuItems = <TileMenuItems title={label} extra={entries} />;
   return (
     <div
-      {...columnHover(id)}
       {...columnFocus(id)}
       onPointerDownCapture={aim}
-      onContextMenuCapture={aim}
       onKeyDownCapture={aim}
       data-column-strip={id}
       data-side-column={id}
       className={cn('group/head relative grid shrink-0 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center', className)}
     >
-      <div className={controls}><ColumnAddButton actions={actions} /></div>
-      <div {...press} aria-haspopup={undefined} onPointerDown={(e) => { ('onPointerDown' in press) && press.onPointerDown?.(e); grab?.(e); }}
+      <div {...columnBarHover(id)} className={controls}><ColumnAddButton actions={actions} /></div>
+      <div {...press} aria-haspopup={undefined}
+        onContextMenu={(e) => {
+          if (e.button === 2 && (e.nativeEvent as Partial<globalThis.PointerEvent>).pointerType !== 'touch') return;
+          aim(e);
+          press.onContextMenu?.(e);
+        }}
+        onPointerDown={(e) => { press.onPointerDown?.(e); grab?.(e); }}
         className={cn('flex h-6 min-w-0 items-center justify-center', grab && 'active:cursor-grabbing')}>
         <ColumnDashes view={view} />
       </div>
-      <div className={cn(controls, 'justify-end')}>
+      <div {...columnBarHover(id)} className={cn(controls, 'justify-end')}>
         {grab && <TileHandle revealed title={i18n('chatPage.columnDragHint')} onPointerDown={grab} />}
         {entries.length > 0 && <TileMenuButton menu={menu} label={i18n('chatPage.columnMenu', { column: label })}>{menuItems}</TileMenuButton>}
       </div>

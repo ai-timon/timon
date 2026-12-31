@@ -355,7 +355,7 @@ Like every placement, this one is saved per page: moving the bell on the cockpit
 
 A widget, an island or a popup with a single title has its handle and buttons on the right. They appear when you point at the header, reach it with the keyboard or press and hold on a touch screen. A popup with a single title always shows its controls. A widget in the top bar or a sidebar icon reveals its handle and menu after two seconds with the pointer on it. To move a single widget by keyboard, focus its handle, press **Space**, then use the arrow keys.
 
-When several tabs share a header, they fill the row with pill-shaped tabs and full titles. The active tab and the tab under the pointer show a close cross when they can be closed. A faded edge indicates that more tabs are offscreen. Use the wheel or swipe sideways over the row to reach them, or drag the thin scrollbar that appears on hover. Drag a tab left or right to reorder it. With the keyboard, use **Left**, **Right**, **Home** or **End** to select a tab, **Delete** to close it, **M** to move the tab, or **Shift+M** to move its whole island.
+When several tabs share a header, they fill the row with pill-shaped tabs and full titles. The active tab and the tab under the pointer show a close cross when they can be closed. A faded edge indicates that more tabs are offscreen. Use the wheel or swipe sideways over the row to reach them, or drag the thin scrollbar that appears over the bottom of the row on hover. Drag a tab left or right to reorder it. With the keyboard, use **Left**, **Right**, **Home** or **End** to select a tab, **Delete** to close it, **M** to move the tab, or **Shift+M** to move its whole island.
 
 Right-click a tab or press **Shift+F10** while it has focus to open its menu. A single title also has a menu arrow. The menu lists the actions available there:
 
@@ -372,7 +372,7 @@ The **Column** widget holds columns of widgets, one shown at a time. Add it from
 
 - **Fill it**: drag widgets into it, from the window or from the page. They stack one under the other at the full width of the column; drag them to change their order, or drop one on the middle of another to make tabs of the two.
 - **Switch columns**: click a dash above the widget. With the keyboard, focus the dashes, then use the left and right arrow keys. When there are more dashes than fit, they stay on one line: scroll to see the others.
-- **Show its controls**: the widget has no title and no header. Point at the line of the dashes above it, or reach them with the keyboard, and a bar slides in under the dashes with the **+** on the left, and the handle, the menu and the cross on the right. On a touch screen, tap the dash of the column in front.
+- **Show its controls**: rest the pointer on a dash for one second, right-click a dash, or focus one with the keyboard. The bar under the dashes has the **+** on the left and the handle, menu and cross on the right. Move the pointer from the dash to the bar to use it. On a touch screen, tap the dash of the column in front.
 - **Add a column**: the **+** in that bar, up to eight. When the widget is one tab among others, **Add a column** is in its menu.
 - **Move a widget to another column**: drop it on that column's dash, or rest on the dash until the column opens and choose the place.
 - **Rename this column** and **Remove this column** are in the menu of the widget. Press Enter to save a name or Escape to cancel. A column with a name shows it in place of its dash while it is in front. The widgets of a column you remove go to the one beside it.

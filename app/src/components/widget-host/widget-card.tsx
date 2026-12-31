@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { useMobile } from '@/hooks/use-mobile';
 import { t } from '@/lib/i18n';
 import { isAddWidgetPlaceholder } from './add-widget';
-import { ColumnAddButton, columnBarClasses, columnFocus, columnHover, useColumnBarHost, useColumnBarShown } from './column-bar';
+import { ColumnAddButton, columnBarClasses, columnBarHover, columnFocus, useColumnBarHost, useColumnBarShown } from './column-bar';
 import { isColumnWidget } from './column-widget';
 import { useWidgetHost } from './widget-host';
 import { insertionSide, type WidgetLayout } from './widget-layout';
@@ -332,7 +332,7 @@ export function WidgetCard({ entry, members = [entry], part, orientation = 'vert
       handle={!tabbed && handle}
       onClose={tabbed ? undefined : () => host.onRemove(entry.id)}
       closeLabel={t('widgets.remove', { title: widget.title })}
-      listens={columnAlone ? { 'data-column-bar': entry.id, ...columnHover(entry.id), ...columnFocus(entry.id) } : undefined}
+      listens={columnAlone ? { 'data-column-bar': entry.id, ...columnBarHover(entry.id), ...columnFocus(entry.id) } : undefined}
       className={cn('widget-header z-[1] cursor-grab active:cursor-grabbing', columnAlone ? cn('absolute inset-x-0 top-0', columnBarClasses(barShown)) : 'relative', tabbed && 'widget-tabbar')}
       style={{ height: TILE_HEADER_PX }}
     >
