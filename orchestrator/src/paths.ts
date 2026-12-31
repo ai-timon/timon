@@ -262,18 +262,28 @@ export const AGENT_ARCHIVE_FILES = ['log.jsonl', 'log.1.jsonl'] as const;
 
 /** Absolute path → portable: `/home/user/x` becomes `~/x`. Idempotent.
  *  The rest of the path is written with `/`: an export made on Windows must
- *  expand on macOS or Linux too, and `expandPath` turns it back there. */
-export function portablePath(p: string): string {
-  const home = homedir();
-  if (p === home) return '~';
-  if (p.startsWith(home + sep)) return '~/' + p.slice(home.length + 1).split(sep).join('/');
-  return p;
+ *  expand on macOS or Linux too, and `expandPath` turns it back there.
+ *  Windows takes `/` and `\` alike and ignores case, so the home is matched
+ *  that way there. Elsewhere `\` is a legal character of a file name and stays.
+ *  `host` is for the tests: both families are checked on every system. */
+export function portablePath(p: string, host: { home?: string; windows?: boolean } = {}): string {
+  const { home = homedir(), windows = sep === '\\' } = host;
+  const slashed = (s: string): string => (windows ? s.replaceAll('\\', '/') : s);
+  const folded = (s: string): string => (windows ? slashed(s).toLowerCase() : s);
+  // Cut before folding: lowercasing may change the length of a string.
+  if (folded(p.slice(0, home.length)) !== folded(home)) return p;
+  const rest = slashed(p.slice(home.length));
+  if (rest === '' || rest === '/') return '~';
+  // Without a separator here, it is a sibling folder such as `<home>-other`.
+  return rest.startsWith('/') ? `~${rest}` : p;
 }
 
-/** L'inverse : `~/x` devient `<home>/x`. Idempotent. */
+/** The inverse: `~/x`, or `~\x` as typed on Windows, becomes `<home>/x`. Idempotent. */
 export function expandPath(p: string): string {
   const home = homedir();
   if (p === '~') return home;
   if (p.startsWith('~/')) return join(home, p.slice(2));
+  // Only Windows writes `~\`: every `\` that follows is a separator too.
+  if (p.startsWith('~\\')) return join(home, p.slice(2).replaceAll('\\', '/'));
   return p;
 }
