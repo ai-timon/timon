@@ -33,7 +33,7 @@ const SECRETS = {
   publish: ['TIMON_RELEASE_ED25519_KEY', 'TIMON_RELEASE_P256_KEY'],
 };
 /** The write permissions each job may hold. */
-const WRITES = { check: [], build: [], smoke: [], attest: ['attestations', 'id-token'], draft: ['contents'], publish: ['contents'], site: [], 'npm-pack': [], npm: ['id-token'] };
+const WRITES = { check: [], build: ['id-token'], smoke: [], attest: ['attestations', 'id-token'], draft: ['contents'], publish: ['contents'], site: [], 'npm-pack': [], npm: ['id-token'] };
 
 /** The jobs, by name, each with its own lines, comments removed (two-space indented keys under `jobs:`). */
 function jobs() {
@@ -240,7 +240,9 @@ test('the attestation token never shares a job with npm or the built code', () =
   assert.match(body, /sha256sum --strict -c SHA256SUMS/);
   assert.ok(body.indexOf('sha256sum') < body.indexOf('attest-build-provenance'), 'the sums are checked after the attestation');
   assert.match(body, /create-storage-record:\s*false/);
-  for (const build of [jobText('build'), packages.code]) assert.doesNotMatch(build, /id-token|attestations:|attest-build-provenance/);
+  // The build job holds an OIDC token for the Windows signature only: it can
+  // attest nothing.
+  for (const build of [jobText('build'), packages.code]) assert.doesNotMatch(build, /attestations:|attest-build-provenance/);
 });
 
 test('every leg the build uploads is attested, then laid out for publish.mjs', () => {
@@ -287,7 +289,7 @@ test('the build: five legs, stable without expiry, stopped as a whole when one f
   );
   assert.match(packages.blockOf('build', 'concurrency').join('\n'), /matrix\.arch == 'arm64' && inputs\.purpose == 'release' && vars\.TIMON_MAC_HOSTED_SIGNING != 'true' && 'timon-mac-runner'/);
   const step = packages.stepNamed('build', 'Build the package');
-  assert.match(step, /if \[ "\$PURPOSE" = release \]; then\n {12}args=\(--version "\$VERSION" --channel stable --no-expiry --output \.\.\/release-output\)\n {12}if \[ "\$REQUIRE_MAC_SIGNATURE" = yes \]; then args\+=\(--require-mac-signature\); fi\n {12}node scripts\/release\/build-package\.mjs "\$\{args\[@\]\}"\n/);
+  assert.match(step, /if \[ "\$PURPOSE" = release \]; then\n {12}args=\(--version "\$VERSION" --channel stable --no-expiry --output \.\.\/release-output\)\n {12}if \[ "\$REQUIRE_MAC_SIGNATURE" = yes \]; then args\+=\(--require-mac-signature\); fi\n {12}if \[ "\$REQUIRE_WIN_SIGNATURE" = yes \]; then args\+=\(--require-windows-signature\); fi\n {12}node scripts\/release\/build-package\.mjs "\$\{args\[@\]\}"\n/);
   assert.match(build, /actions\/upload-artifact@/);
   assert.match(build, /name: timon-\$\{\{ inputs\.version \}\}-\$\{\{ matrix\.os \}\}-\$\{\{ matrix\.arch \}\}/, 'the artifact name the attestation and the draft download');
   assert.match(build, /ref: \$\{\{ inputs\.sha \}\}/);

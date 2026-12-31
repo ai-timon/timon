@@ -41,6 +41,14 @@
 # the release key is used. A nightly never waits for, nor evicts, a release
 # either: only a release leg on the Mac holds its concurrency group.
 #
+# The Windows package of a release is signed with Azure Artifact Signing: no
+# certificate nor secret, the job logs in with its OIDC identity (the
+# `release-build` environment, restricted to main) and may only use one
+# certificate profile. The `AZURE_*` and `TIMON_WIN_SIGN_*` values are
+# variables of that environment. This file declares no `permissions`, so the
+# job gets exactly its caller's: release.yml grants `id-token: write`,
+# nightly.yml does not.
+#
 # Every value reaches a script through an environment variable, never pasted
 # into it: `${{ }}` inside `run:` would turn a value into shell code.
 name: Build packages
@@ -97,9 +105,6 @@ on:
       TIMON_MAC_NOTARY_API_ISSUER:
         required: false
 
-permissions:
-  contents: read
-
 defaults:
   run:
     shell: bash
@@ -113,8 +118,6 @@ jobs:
     runs-on: ${{ matrix.os == 'mac' && matrix.arch == 'arm64' && inputs.purpose == 'release' && vars.TIMON_MAC_HOSTED_SIGNING != 'true' && fromJSON('["self-hosted", "macOS", "ARM64", "timon-release"]') || matrix.runner }}
     environment: ${{ inputs.purpose == 'release' && 'release-build' || 'nightly-build' }}
     timeout-minutes: 150
-    permissions:
-      contents: read
     concurrency:
       # A group with one pending place: a nightly in it could evict a waiting
       # release. Every other leg gets a group of its own run, a hosted release
@@ -275,6 +278,21 @@ jobs:
           OS: ${{ matrix.os }}
         run: rm -rf "release-output/$VERSION/$OS" "release-output/$VERSION/.work-$OS"
 
+      # The signer of the Windows package. The token is fetched here: the one
+      # OIDC assertion of the login expires within minutes, long before the
+      # build reaches the files to sign.
+      - name: Sign in to Azure for code signing
+        if: matrix.os == 'windows' && inputs.purpose == 'release'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Fetch the code signing token
+        if: matrix.os == 'windows' && inputs.purpose == 'release'
+        run: az account get-access-token --resource https://codesigning.azure.net --output none
+
       # A release passes the release pair as PEM text; a nightly passes no
       # secret, its key files come from the throwaway step. The Google client
       # pair goes to a git-ignored file of the checkout, which the daemon
@@ -302,10 +320,15 @@ jobs:
           TIMON_MAC_NOTARY_API_KEY_ID: ${{ matrix.os == 'mac' && inputs.purpose == 'release' && runner.environment == 'github-hosted' && secrets.TIMON_MAC_NOTARY_API_KEY_ID || '' }}
           TIMON_MAC_NOTARY_API_ISSUER: ${{ matrix.os == 'mac' && inputs.purpose == 'release' && runner.environment == 'github-hosted' && secrets.TIMON_MAC_NOTARY_API_ISSUER || '' }}
           REQUIRE_MAC_SIGNATURE: ${{ matrix.os == 'mac' && inputs.purpose == 'release' && vars.TIMON_MAC_HOSTED_SIGNING == 'true' && 'yes' || '' }}
+          TIMON_WIN_SIGN_ENDPOINT: ${{ matrix.os == 'windows' && inputs.purpose == 'release' && vars.TIMON_WIN_SIGN_ENDPOINT || '' }}
+          TIMON_WIN_SIGN_ACCOUNT: ${{ matrix.os == 'windows' && inputs.purpose == 'release' && vars.TIMON_WIN_SIGN_ACCOUNT || '' }}
+          TIMON_WIN_SIGN_PROFILE: ${{ matrix.os == 'windows' && inputs.purpose == 'release' && vars.TIMON_WIN_SIGN_PROFILE || '' }}
+          REQUIRE_WIN_SIGNATURE: ${{ matrix.os == 'windows' && inputs.purpose == 'release' && 'yes' || '' }}
         run: |
           if [ "$PURPOSE" = release ]; then
             args=(--version "$VERSION" --channel stable --no-expiry --output ../release-output)
             if [ "$REQUIRE_MAC_SIGNATURE" = yes ]; then args+=(--require-mac-signature); fi
+            if [ "$REQUIRE_WIN_SIGNATURE" = yes ]; then args+=(--require-windows-signature); fi
             node scripts/release/build-package.mjs "${args[@]}"
           else
             node scripts/release/build-package.mjs --version "$VERSION" --channel beta --expires "$EXPIRES" --output ../release-output
