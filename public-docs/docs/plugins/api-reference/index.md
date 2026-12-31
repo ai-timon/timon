@@ -568,6 +568,7 @@ contexts are distinct; import these contracts as types in plugin code.
 - [PluginWebhookOwnerRun](type-aliases/PluginWebhookOwnerRun.md)
 - [PluginWebhookOwnerSkip](type-aliases/PluginWebhookOwnerSkip.md)
 - [PluginWebhookRequest](type-aliases/PluginWebhookRequest.md)
+- [PluginWidgetPlacement](type-aliases/PluginWidgetPlacement.md)
 - [PluginWidgetsProposalInput](type-aliases/PluginWidgetsProposalInput.md)
 - [PluginWorkflow](type-aliases/PluginWorkflow.md)
 - [PluginWorkflowDetail](type-aliases/PluginWorkflowDetail.md)
