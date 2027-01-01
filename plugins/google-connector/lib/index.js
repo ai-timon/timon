@@ -826,11 +826,14 @@ async function* chunks(res) {
   }
 }
 async function readMessages(res, onMessage) {
-  const type = res.headers.get("content-type") ?? "";
+  const type = (res.headers.get("content-type") ?? "").toLowerCase();
   if (type.includes("text/event-stream")) {
     let buffer = "";
+    let afterCr = false;
     for await (const text of chunks(res)) {
-      buffer += text.replace(/\r\n/g, "\n");
+      if (!text) continue;
+      buffer += (afterCr && text.startsWith("\n") ? text.slice(1) : text).replace(/\r\n?/g, "\n");
+      afterCr = text.endsWith("\r");
       for (let end = buffer.indexOf("\n\n"); end >= 0; end = buffer.indexOf("\n\n")) {
         const block = buffer.slice(0, end);
         buffer = buffer.slice(end + 2);
