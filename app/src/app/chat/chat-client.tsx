@@ -78,8 +78,7 @@ import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { accentVars } from '@/lib/accent-color';
 import { useWidgetHost } from '@/components/widget-host/widget-host';
-import { activateIslandTab, islandTabsOnScreen, useIslandBus } from '@/lib/island-bus';
-import { HOST_ROUTE } from '@/lib/island-tree';
+import { showConversationIsland, useIslandBus } from '@/lib/island-bus';
 import { BROWSER_ANNOTATIONS_POSTED, BROWSER_PANEL_CONTEXT, BROWSER_PANEL_CONTEXT_QUERY, useBrowserPanelOpen, type BrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 import { resultErrorText, isRateLimitMessage } from '@/lib/result-error';
 import { streamIsClosed, watchdogAction } from '@/lib/stream-watchdog';
@@ -8704,11 +8703,6 @@ const Thinking = memo(function Thinking({
 
 /* ────────────────────────────────────────────────────────────────────────── */
 
-
-function showConversationIsland(): void {
-  const conversation = islandTabsOnScreen().find((tab) => tab.content.type === HOST_ROUTE);
-  if (conversation) activateIslandTab(conversation.id);
-}
 
 /** Below this many px of thread beside the columns, the thread takes its whole width. */
 const LARGEUR_FIL_PLEINE = 900;

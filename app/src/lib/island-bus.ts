@@ -12,7 +12,7 @@
  */
 
 import { useSyncExternalStore } from 'react';
-import type { DropRegion, GridShape, IslandContent, IslandParams, IslandTab, IslandTree, TabId } from './island-tree';
+import { HOST_ROUTE, type DropRegion, type GridShape, type IslandContent, type IslandParams, type IslandTab, type IslandTree, type TabId } from './island-tree';
 
 export type IslandWorkspaceHandle = {
   /**
@@ -171,6 +171,12 @@ export function useIslandBus(): IslandBusSnapshot {
 /** The tabs on screen, outside React: a module store keeping what a tab still shows. */
 export function islandTabsOnScreen(): readonly IslandTab[] {
   return snapshot.tabs;
+}
+
+/** Brings the chat page's conversation to the front. */
+export function showConversationIsland(): void {
+  const conversation = islandTabsOnScreen().find((tab) => tab.content.type === HOST_ROUTE);
+  if (conversation) activateIslandTab(conversation.id);
 }
 
 /** Told whenever the tabs on screen change; the returned function stops it. */
