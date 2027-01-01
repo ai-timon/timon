@@ -118,6 +118,9 @@ export function settingsOf(choiceChanged: () => void): () => ReactElement | null
       <>
         <SettingsSection title={t('settingsTitle')} scope={t('forYou')}>
           {engines.length === 0 && !gone && <p role="status" className="px-4 py-3 text-kit-ui text-kit-muted-foreground">{t('noEngine')}</p>}
+          {engines.length === 1 && !gone && (
+            <KitSettingsRow variant="value" title={t('engine')} control={() => <span className="text-kit-ui text-kit-foreground-2">{engines[0]!.label}</span>} />
+          )}
           {(engines.length > 1 || gone) && (
             <KitSettingsRow variant="select" title={t('engine')} description={gone ? t('engineGone', { engine: gone.label }) : undefined}
               control={(p) => (

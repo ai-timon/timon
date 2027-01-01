@@ -92,6 +92,7 @@ test('a refused engine is said, and asking again is one click away', async (t) =
     assert.match(screen.text(), /Settings of one/, 'the engine paints its own settings');
     assert.doesNotMatch(screen.text(), /allowed in your calls/, 'nothing was asked yet');
     assert.equal(screen.document.querySelectorAll('[role="combobox"]').length, 0, 'one engine is no choice');
+    assert.match(screen.text(), /Voice engineAcme one/, 'it is named all the same');
 
     await screen.React.act(async () => { consentRequest('rom', 'voice', engineRef('one'))!.decide('refused'); });
     await screen.until(() => /Acme one is not allowed in your calls/.test(screen.text()), 'the refusal');
