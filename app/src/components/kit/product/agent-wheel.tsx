@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Search } from 'lucide-react';
 import { usePrefersReducedMotion } from '@/components/mascot/reduced-motion';
@@ -10,6 +10,10 @@ import { NativeViewCover } from '@/lib/native-view-cover';
 import { cn } from '../cn';
 import { agentName, headOf, type KitAgent } from './agent-head';
 import { useWheelShortcut, WheelButton } from './agent-wheel-button';
+import { WheelRings } from './agent-wheel-rings';
+import type { WheelAgent, WheelProject } from './agent-wheel-types';
+
+export type { WheelAgent, WheelProject } from './agent-wheel-types';
 
 export interface AgentWheelProps extends ComponentProps<'div'> {
   agents: readonly KitAgent[];
@@ -18,13 +22,45 @@ export interface AgentWheelProps extends ComponentProps<'div'> {
   /** Optional Alt + letter binding, assigned by the host. */
   shortcut?: string;
   onChoose: (agent: KitAgent) => void;
+  /** Opens the list of every agent: "All" on one ring, the search on two. */
   onShowAll: () => void;
+
+  /**
+   * Two rings: the projects around the TIMs of the one chosen. `agents` are then
+   * those the button stands for. Everything below only applies with it.
+   */
+  projects?: readonly WheelProject[];
+  /** The project it opens on, by its id; the first one by default. */
+  project?: string;
+  /** Shows the "+", with the id of the project on screen. */
+  onNew?: (project: string) => void;
+  /** A long press, a right click or the menu key on an agent, and where to open its menu. */
+  onMenu?: (agent: WheelAgent, at: { x: number; y: number }) => void;
+  /** Draws an agent's head, in place of its `face`. */
+  renderHead?: (agent: KitAgent, size: number) => ReactNode;
+  /**
+   * A button of the page to open around, in place of the floating one; `null`
+   * until it exists. It gets the gestures: it must not answer clicks itself.
+   */
+  anchor?: HTMLElement | null;
+  /** For a page that keeps the wheel open or closed itself. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 const LIMIT = 4;
 const SWEEP = 90;
 
-export function AgentWheel({ agents, variant = 'right-handed', chosen, onChoose, onShowAll, shortcut, className, ...props }: AgentWheelProps) {
+/** TIMs at hand in the corner of the thumb: one ring of them, or two with `projects`. */
+export function AgentWheel(props: AgentWheelProps) {
+  if (props.projects) return <WheelRings {...props} />;
+  return <OneRing {...props} />;
+}
+
+function OneRing({ agents, variant = 'right-handed', chosen, onChoose, onShowAll, shortcut, className,
+  // Without `projects` these mean nothing, and must not reach the page.
+  projects: _projects, project: _project, onNew: _onNew, onMenu: _onMenu, renderHead: _renderHead, anchor: _anchor, open: _open, onOpenChange: _onOpenChange,
+  ...props }: AgentWheelProps) {
   const id = useId();
   const fab = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
