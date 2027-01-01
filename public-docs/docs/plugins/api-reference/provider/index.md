@@ -52,6 +52,7 @@ before you ship).
 - [AcpUsage](type-aliases/AcpUsage.md)
 - [AnyDialect](type-aliases/AnyDialect.md)
 - [ApprovalScope](type-aliases/ApprovalScope.md)
+- [AsideRequest](type-aliases/AsideRequest.md)
 - [AssistantDeltaPayload](type-aliases/AssistantDeltaPayload.md)
 - [BackendCapabilities](type-aliases/BackendCapabilities.md)
 - [BackendCapability](type-aliases/BackendCapability.md)

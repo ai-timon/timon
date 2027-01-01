@@ -3,7 +3,7 @@
 
 # Type Alias: RemoteDialect
 
-> **RemoteDialect** = `Omit`\<[`Dialect`](../interfaces/Dialect.md), `"persistentProcess"` \| `"finishMissionOnExit"` \| `"defaultCmd"` \| `"buildSpawn"` \| `"writeUserInput"` \| `"parseLine"` \| `"openSession"` \| `"isSessionNotFoundError"` \| `"setModel"` \| `"maxPromptBytes"`\> & `object`
+> **RemoteDialect** = `Omit`\<[`Dialect`](../interfaces/Dialect.md), `"persistentProcess"` \| `"finishMissionOnExit"` \| `"defaultCmd"` \| `"buildSpawn"` \| `"writeUserInput"` \| `"parseLine"` \| `"openSession"` \| `"isSessionNotFoundError"` \| `"setModel"` \| `"aside"` \| `"maxPromptBytes"`\> & `object`
 
 A dialect that reaches its agent over the network (HTTP, WebSocket…) with no
 local process: no binary to resolve or to allow, nothing to spawn, no line

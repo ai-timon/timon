@@ -88,6 +88,35 @@ readonly `object`[]
 
 ## Methods
 
+### aside()?
+
+> `optional` **aside**(`io`, `ask`): `Promise`\<`string` \| `null`\>
+
+Answers a side question on the live process, from the session's own context:
+with no tool, without adding anything to the session, and while a turn runs
+too. Nothing of the exchange may come out of `parseLine`, where it would
+enter the conversation. Resolves the answer, or `null` when there is none
+(refused, not supported, pipe closed, `signal` aborted); must not throw.
+Absent, or `null` = Timon asks the same model apart, from the recorded
+transcript. Only a process that outlives a turn has a session to ask
+(`stdio-persistent`).
+
+#### Parameters
+
+##### io
+
+[`SessionStdio`](SessionStdio.md)
+
+##### ask
+
+[`AsideRequest`](AsideRequest.md)
+
+#### Returns
+
+`Promise`\<`string` \| `null`\>
+
+***
+
 ### notFound()?
 
 > `optional` **notFound**(`stderr`): `boolean`
