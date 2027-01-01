@@ -420,29 +420,8 @@ function optionFor(options: readonly AcpPermissionOption[], allow: boolean): Acp
   return picked ? { outcome: 'selected', optionId: picked.optionId } : { outcome: 'cancelled' };
 }
 
-/**
- * Options that answer a question rather than grant a tool use: more than one `allow_once`. A grant
- * offers one way to allow once (several ways to allow always, at most: Qwen Code's "always allow this
- * server" and "this tool"); a question offers one `allow_once` per answer, as Kimi Code does with its
- * AskUserQuestion when the client takes no form elicitation. Picking "the" allow option there would
- * pick an answer nobody gave.
- */
-function permissionOptionsAreChoices(options: readonly AcpPermissionOption[]): boolean {
-  return options.filter((o) => o.kind === 'allow_once').length > 1;
-}
-
-/** The text a permission request shows beside its title: its first text content. */
-function callText(call: AcpRecord): string | null {
-  if (!Array.isArray(call.content)) return null;
-  for (const item of call.content.slice(0, 16)) {
-    const inner = asRecord(asRecord(item)?.content);
-    if (inner?.type === 'text') {
-      const text = str(inner.text)?.trim();
-      if (text) return text;
-    }
-  }
-  return null;
-}
+/** The ACP tool kinds that read, change or run something: a request for one is a grant, and only the gate answers it. */
+const GATED_KINDS: ReadonlySet<string> = new Set(['read', 'edit', 'delete', 'move', 'search', 'execute', 'fetch']);
 
 /**
  * `session/new`; on `auth_required`, once, the method the provider declared if the agent announced it in `initialize`,
@@ -1076,11 +1055,9 @@ export class AcpSessionDriver implements SessionDriver {
 
   private async onPermission(req: AcpPermissionRequest, signal: AbortSignal): Promise<AcpPermissionResponse> {
     if (this.sessionId !== null && req.sessionId !== this.sessionId) return { outcome: 'cancelled' };
-    const own = this.opts.permissionRequest ? await this.providerPermission(this.opts.permissionRequest, req, signal) : null;
+    const hook = this.opts.permissionRequest;
+    const own = hook && !this.asksForTool(req) ? await this.providerPermission(hook, req, signal) : null;
     if (own) return own;
-    // A question, not a grant: the person picks the answer on a question card. Never the Allow/Deny
-    // card, whose Allow (or a mode that allows on its own) would pick one for them.
-    if (permissionOptionsAreChoices(req.options)) return this.withCards(signal, false, (cards) => this.askChoices(req, cards));
     this.pendingPermissions += 1;
     this.armIdle();
     try {
@@ -1090,6 +1067,15 @@ export class AcpSessionDriver implements SessionDriver {
       this.pendingPermissions -= 1;
       this.armIdle();
     }
+  }
+
+  /**
+   * The request is for a tool the gate must judge. The kind it names and the kind its call was announced
+   * with both count: a request that calls an announced edit `other` is still an edit.
+   */
+  private asksForTool(req: AcpPermissionRequest): boolean {
+    const kinds = [str(req.toolCall.kind), this.mapper.knownCall(str(req.toolCall.toolCallId))?.kind];
+    return kinds.some((kind) => typeof kind === 'string' && GATED_KINDS.has(kind));
   }
 
   /**
@@ -1119,26 +1105,6 @@ export class AcpSessionDriver implements SessionDriver {
     const later = typeof answer.tellAfterTurn === 'string' ? answer.tellAfterTurn.trim() : '';
     if (later && !signal.aborted) this.opts.host.tellAfterTurn?.(later);
     return { outcome: 'selected', optionId: answer.optionId };
-  }
-
-  /**
-   * A permission request whose options are answers, put to the person as one question. Anything but
-   * an answer picked on the card is the agent's own way out (its `reject_once`, "Skip" for Kimi Code),
-   * else `cancelled`.
-   */
-  private async askChoices(req: AcpPermissionRequest, cards: AcpExtensionCards): Promise<AcpPermissionResponse> {
-    const skip = req.options.find((o) => o.kind === 'reject_once');
-    const none: AcpPermissionResponse = skip ? { outcome: 'selected', optionId: skip.optionId } : { outcome: 'cancelled' };
-    const call = req.toolCall;
-    const question = callText(call) ?? str(call.title)?.trim() ?? null;
-    if (!question) return none;
-    const answers = req.options.filter((o) => !o.kind.startsWith('reject'));
-    const got = await cards.ask(
-      [{ id: 'choice', question, options: answers.map((o) => ({ id: o.optionId, label: o.name })) }],
-      { id: str(call.toolCallId) },
-    );
-    const picked = got.outcome === 'answered' ? got.value.choice?.selected[0] : undefined;
-    return picked !== undefined ? { outcome: 'selected', optionId: picked } : none;
   }
 
   /**

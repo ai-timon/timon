@@ -47,6 +47,7 @@
 import { kimiLoginDriver } from './login.js';
 import { manifestBackend } from './manifest.js';
 import { kimiPlanReview } from './plan-review.js';
+import { kimiQuestion } from './questions.js';
 
 const KIMI_CODE = manifestBackend('kimi-code');
 
@@ -135,9 +136,9 @@ export const KIMI_CODE_AGENT = Object.freeze({
   // In `default` and `plan` Kimi Code sends `session/request_permission` for each edit and command.
   permissionsByAgent: false,
   sessionModes: KIMI_SESSION_MODES,
-  // Its plan review (ExitPlanMode) comes as a permission request too: it goes on the plan card, not the
-  // Allow/Deny one; what is answered in each mode is in `plan-review.js`.
-  permissionRequest: kimiPlanReview,
+  // Two of those requests grant nothing and get a card of their own, not the Allow/Deny one: its plan review
+  // (ExitPlanMode, `plan-review.js`) and a question it could not ask through a form (`questions.js`).
+  permissionRequest: async (request, cards) => await kimiPlanReview(request, cards) ?? kimiQuestion(request, cards),
   // Which models an account offers is Kimi's to say. Kimi Code announces `sessionCapabilities.delete`,
   // so the probe deletes the session it opens once the models are read.
   modelProbe: 'session-new',

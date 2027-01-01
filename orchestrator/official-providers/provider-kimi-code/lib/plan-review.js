@@ -17,7 +17,7 @@
  * before the remark reaches it.
  *
  * Without this hook the daemon would read the request as a grant: Allow would approve a plan nobody read,
- * and with approaches it would be a question card whose skip is Revise.
+ * and with approaches it would pick the first one.
  *
  * What Timon answers, by the mission's permission mode:
  *

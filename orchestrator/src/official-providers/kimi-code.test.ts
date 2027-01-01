@@ -438,12 +438,11 @@ type SessionAskRequest = import('../backends/types.js').SessionAskRequest;
 type SessionAskOutcome = import('../backends/types.js').SessionAskOutcome;
 
 /**
- * A plan review on the Kimi Code stand-in: `plan one` (a lone Approve) or `plan three` (three approaches),
- * answered by `ask` (no `ask`: no card channel). Reports what Kimi got, the cards shown, the Allow/Deny
- * cards and what was told after the turn.
+ * One turn on the Kimi Code stand-in, its cards answered by `ask` (no `ask`: no card channel). Reports what
+ * Kimi got, the cards shown, the Allow/Deny cards and what was told after the turn.
  */
-async function reviewPlan(
-  which: 'one' | 'three',
+async function askKimi(
+  prompt: string,
   permission_mode: string,
   ask?: (req: SessionAskRequest) => Promise<SessionAskOutcome>,
 ) {
@@ -468,7 +467,7 @@ async function reviewPlan(
   try {
     await driver.start();
     events.length = 0;
-    await driver.prompt(`plan ${which}`);
+    await driver.prompt(prompt);
     return { got: said(events), cards, grants, told };
   } finally {
     driver.close();
@@ -476,6 +475,9 @@ async function reviewPlan(
     closeLaunchSeal(seal);
   }
 }
+
+/** A plan review: `one` (a lone Approve) or `three` (three approaches). */
+const reviewPlan = (which: 'one' | 'three', mode: string, ask?: Parameters<typeof askKimi>[2]) => askKimi(`plan ${which}`, mode, ask);
 
 /** The person ticks `picked` on the plan card, with `text` in its field. */
 const answering = (picked: string[], text: string | null = null) => async (req: SessionAskRequest): Promise<SessionAskOutcome> =>
@@ -536,6 +538,44 @@ test('an unattended mission, or no card at all, rejects the plan: never a Revise
   const noChannel = await reviewPlan('one', 'default');
   assert.equal(noChannel.got, 'plan:plan_reject_and_exit');
   assert.deepEqual(noChannel.grants, []);
+});
+
+/* ── AskUserQuestion, when Kimi Code asks it as a permission request ───── */
+
+const DATABASE = 'Which database should the service use?';
+
+test('a question Kimi Code asks as a permission request goes on the question card, and the pick goes back', async () => {
+  const run = await askKimi('fallback single', 'acceptEdits', answering(['SQLite']));
+  assert.equal(run.got, `answers:${JSON.stringify({ [DATABASE]: 'SQLite' })}`);
+  assert.deepEqual(run.grants, [], 'never the Allow/Deny card, whose Allow would pick an answer');
+  assert.deepEqual(run.cards[0], {
+    id: 'tool-ask-1',
+    questions: [{ question: DATABASE, options: [{ label: 'Postgres' }, { label: 'SQLite' }] }],
+  });
+});
+
+test('no answer is ever picked for the person, Bypass included: without one, the question is skipped', async () => {
+  for (const ask of [undefined, async (): Promise<SessionAskOutcome> => ({ answered: false, reason: 'the person closed the card' })]) {
+    const run = await askKimi('fallback multi', 'bypassPermissions', ask);
+    assert.equal(run.got, 'dismissed');
+    assert.deepEqual(run.grants, []);
+  }
+});
+
+test('only the exact shape of Kimi Code\'s question is one: anything else stays with the gate', async () => {
+  const hook = KIMI_CODE_AGENT.permissionRequest!;
+  const cards = {
+    ask: async () => { throw new Error('no card'); },
+    approvePlan: async () => { throw new Error('no card'); },
+  } as unknown as Parameters<typeof hook>[1];
+  const answer = (n: number) => ({ optionId: `q0_opt_${n}`, name: `Answer ${n}`, kind: 'allow_once' });
+  const skip = { optionId: 'q0_skip', name: 'Skip', kind: 'reject_once' };
+  const grant = { optionId: 'approve_once', name: 'Approve once', kind: 'allow_once' };
+  const claims = (title: string, options: Array<typeof skip>) => hook({ toolCall: { title }, options, permissionMode: 'default' }, cards);
+  assert.equal(await claims('Bash', [answer(0), answer(1), skip]), null, 'another tool');
+  assert.equal(await claims('AskUserQuestion', [answer(0), grant, skip]), null, 'an option that is no answer');
+  assert.equal(await claims('AskUserQuestion', [answer(0), answer(1)]), null, 'no way to skip');
+  assert.equal(await claims('AskUserQuestion', [skip]), null, 'no answer to pick');
 });
 
 test('the plan hook claims Kimi Code\'s plan review only: its other requests stay with the daemon', async () => {

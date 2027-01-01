@@ -39,7 +39,7 @@ const plan: Handler = async (params, cards) => {
   return { status: got.value.approved ? 'accepted' : 'rejected', note: got.value.note };
 };
 
-function script(requests: Array<{ id: string; method: string; params: unknown }>): Step[] {
+function script(requests: Array<{ id?: string; method: string; params: unknown }>): Step[] {
   return [INIT, NEW, { on: 'session/prompt', send: requests, reply: { stopReason: 'end_turn' } }];
 }
 
@@ -226,9 +226,11 @@ const REVIEW = {
 
 type Level = 'plan' | 'bypassPermissions' | null;
 
-function permissionRig(hook: Hook, over: { permissionMode?: Level | (() => Level); ask?: SessionHost['ask'] } = {}) {
+type RigRequests = Parameters<typeof script>[0];
+
+function permissionRig(hook: Hook | undefined, over: { permissionMode?: Level | (() => Level); ask?: SessionHost['ask']; requests?: RigRequests } = {}) {
   const level = over.permissionMode;
-  const peer = createAcpReplayPeer(script([REVIEW]));
+  const peer = createAcpReplayPeer(script(over.requests ?? [REVIEW]));
   const asked: string[] = [];
   const told: string[] = [];
   const driver = new AcpSessionDriver({
@@ -240,7 +242,7 @@ function permissionRig(hook: Hook, over: { permissionMode?: Level | (() => Level
       ...(over.ask ? { ask: over.ask } : {}),
     },
     cwd: TMP_HOME, systemPrompt: '', model: null, resumeSession: null, mcpServers: async () => [],
-    permissionsByAgent: false, profileId: 'acme', permissionRequest: hook,
+    permissionsByAgent: false, profileId: 'acme', ...(hook ? { permissionRequest: hook } : {}),
     ...(level !== undefined ? { permissionModeNow: typeof level === 'function' ? level : () => level } : {}),
   });
   const run = async (): Promise<unknown> => {
@@ -294,6 +296,79 @@ test('a request the hook does not claim, or a hook that throws, goes through the
       assert.deepEqual(await r.run(), { outcome: 'selected', optionId: 'again' });
       assert.deepEqual(r.asked, ['AcmePlan']);
       assert.deepEqual(r.told, []);
+    } finally {
+      r.close();
+    }
+  }
+});
+
+/** A tool use that offers two ways to allow it once, as a question offers its answers. */
+function toolUse(toolCall: Record<string, unknown>) {
+  return {
+    id: 'p1',
+    method: 'session/request_permission',
+    params: {
+      sessionId: 's-1',
+      toolCall: { toolCallId: 'call-9', title: 'delete the database', ...toolCall },
+      options: [
+        { optionId: 'here', name: 'Allow in this folder', kind: 'allow_once' },
+        { optionId: 'anywhere', name: 'Allow anywhere', kind: 'allow_once' },
+        { optionId: 'no', name: 'Reject', kind: 'reject_once' },
+      ],
+    },
+  };
+}
+
+test('a denied tool that offers two allow_once options is refused by the gate, never put on a question card', async () => {
+  for (const kind of ['execute', 'other', undefined]) {
+    const cards: unknown[] = [];
+    const r = permissionRig(undefined, {
+      requests: [toolUse(kind ? { kind } : {})],
+      ask: async (req) => {
+        cards.push(req);
+        return { answered: true, answers: { [req.questions[0]!.question]: { picked: ['Allow anywhere'], text: null } } };
+      },
+    });
+    try {
+      assert.deepEqual(await r.run(), { outcome: 'selected', optionId: 'no' }, `kind ${kind}`);
+      assert.deepEqual(r.asked, ['delete the database']);
+      assert.deepEqual(cards, []);
+    } finally {
+      r.close();
+    }
+  }
+});
+
+test('a real tool never reaches the hook, which would otherwise answer in place of the gate', async () => {
+  for (const kind of ['read', 'edit', 'delete', 'move', 'search', 'execute', 'fetch']) {
+    let called = 0;
+    const r = permissionRig(async () => { called += 1; return { outcome: 'selected', optionId: 'anywhere' }; }, { requests: [toolUse({ kind })] });
+    try {
+      assert.deepEqual(await r.run(), { outcome: 'selected', optionId: 'no' }, kind);
+      assert.equal(called, 0, kind);
+      assert.deepEqual(r.asked, ['delete the database']);
+    } finally {
+      r.close();
+    }
+  }
+});
+
+test('a call announced as a real tool stays one, whatever kind its permission request names', async () => {
+  for (const claimed of [{ kind: 'other' }, {}]) {
+    let called = 0;
+    const r = permissionRig(async () => { called += 1; return { outcome: 'selected', optionId: 'anywhere' }; }, {
+      requests: [
+        {
+          method: 'session/update',
+          params: { sessionId: 's-1', update: { sessionUpdate: 'tool_call', toolCallId: 'call-9', title: 'Bash', kind: 'execute', status: 'pending' } },
+        },
+        toolUse(claimed),
+      ],
+    });
+    try {
+      assert.deepEqual(await r.run(), { outcome: 'selected', optionId: 'no' });
+      assert.equal(called, 0);
+      assert.equal(r.asked.length, 1);
     } finally {
       r.close();
     }

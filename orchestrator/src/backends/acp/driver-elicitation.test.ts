@@ -1,9 +1,10 @@
 /**
  * An ACP agent's questions reach the person on the question card, against the Kimi Code stand-in
  * (`__fixtures__/fake-kimi-code-agent.mjs`) over the real pipes of a child process: the form it sends
- * once Timon announces `elicitation.form`, and the permission request it falls back to. The answer is
- * the person's, or none: a card closed, a mission nobody may be asked on, a wait past the ceiling all
- * leave the question dismissed, and nothing is ever picked for them, an Allow-everything mode included.
+ * once Timon announces `elicitation.form`. The answer is the person's, or none: a card closed, a mission
+ * nobody may be asked on, a wait past the ceiling all leave the question dismissed, and nothing is ever
+ * picked for them, an Allow-everything mode included. The permission request Kimi Code falls back to is its
+ * plugin's to read (`official-providers/kimi-code.test.ts`).
  */
 
 import { test } from 'node:test';
@@ -157,22 +158,4 @@ test('nobody answering before the ceiling ends the wait: dismissed, never answer
   assert.equal(await turn(rig, 'ask single'), 'dismissed');
   assert.equal(rig.cards.length, 1);
   assert.ok(Date.now() - started < 10_000);
-});
-
-test('the permission fallback is a question too: the card shows the answers, the pick selects its option', async () => {
-  const rig = launch(picks({ [DATABASE]: ['SQLite'] }));
-  assert.equal(await turn(rig, 'fallback single'), `answers:${JSON.stringify({ [DATABASE]: 'SQLite' })}`);
-  assert.equal(rig.permissions.length, 0, 'never the Allow/Deny card, whose Allow would pick an answer');
-  assert.deepEqual(rig.cards[0], {
-    id: 'tool-ask-1',
-    questions: [{ question: DATABASE, options: [{ label: 'Postgres' }, { label: 'SQLite' }] }],
-  });
-});
-
-test('the permission fallback never picks an answer without a card, a host that allows everything included', async () => {
-  for (const ask of [undefined, async (): Promise<SessionAskOutcome> => ({ answered: false, reason: 'the person closed the card' })]) {
-    const rig = launch(ask);
-    assert.equal(await turn(rig, 'fallback multi'), 'dismissed', 'the agent\'s own Skip');
-    assert.equal(rig.permissions.length, 0);
-  }
 });

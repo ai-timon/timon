@@ -110,8 +110,8 @@ export type AcpAgentSpec = {
      * daemon's Allow/Deny card: Kimi Code's plan review (`ExitPlanMode`), whose options are "approve",
      * "revise" and "reject and exit", not a grant. The hook gets the request, the mission's permission mode
      * and the cards, and returns the option to pick, or `null` for a request that is not its own (the
-     * daemon then answers it as usual). Nothing it returns lifts the daemon's gate on the agent's next tool
-     * uses.
+     * daemon then answers it as usual). A request to read, edit, run or fetch something never reaches it
+     * (`AcpPermissionHook`), and nothing it returns lifts the daemon's gate on the agent's next tool uses.
      */
     readonly permissionRequest?: AcpPermissionHook;
     /**
