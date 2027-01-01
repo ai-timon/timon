@@ -8,9 +8,9 @@
  */
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Download, ImageOff, Maximize, Play, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ImageOff, Play } from 'lucide-react';
 
-import { buttonClass, IconButton, type IconButtonProps } from '@/components/kit/actions';
+import { buttonClass } from '@/components/kit/actions';
 import { cn } from '@/components/kit/cn';
 import { Skeleton, StatePanel } from '@/components/kit/display';
 import { Tooltip } from '@/components/kit/overlays';
@@ -20,9 +20,9 @@ import { KIT_FILL, KIT_FOCUS_INSET } from '@/components/kit/states';
 import { watchOnScreen } from '@/components/mascot/use-on-screen';
 import { chatMediaDownloadUrl, chatMediaUrl, mediaIsServed, mediaName, mediaProvenance, type ChatMediaBlock } from '@/lib/chat-media';
 import { t } from '@/lib/i18n';
-import { formatPercent } from '@/lib/intl';
 import { useImageZoom } from './use-image-zoom';
 import { useMediaSwipe } from './use-media-swipe';
+import { Control, PHONE_CONTROL, ZoomControls } from './viewer-controls';
 
 type MediaList = {
   items: readonly ChatMediaBlock[];
@@ -228,33 +228,15 @@ function Viewer({ items, start = 0, onMove, missionId, titleId, onClose, onClose
               <ThumbnailStrip items={items} index={index} missionId={missionId} onPick={goTo} />
             </>
           )}
-          <div className={cn('col-start-2 flex items-center justify-self-end sm:col-start-3', block.kind !== 'image' && 'invisible')}>
-            <Control name={t('chatMedia.zoomOut')} shortcut="-" off={!zoomed} onClick={zoom.zoomOut} icon={<ZoomOut />} className={PHONE_CONTROL} />
-            <output className="min-w-12 text-center max-[379px]:hidden">{formatPercent(zoom.zoom)}</output>
-            <Control name={t('chatMedia.zoomIn')} shortcut="+" off={!canZoom || zoom.atMax} onClick={zoom.zoomIn} icon={<ZoomIn />} className={PHONE_CONTROL} />
-            <Control name={t('chatMedia.zoomFit')} shortcut="0" off={!zoomed} onClick={zoom.fit} icon={<Maximize />} className={PHONE_CONTROL} />
-          </div>
+          <ZoomControls zoom={zoom} ready={canZoom} className={cn('col-start-2 justify-self-end sm:col-start-3', block.kind !== 'image' && 'invisible')} />
         </div>
       )}
     </div>
   );
 }
 
-const PHONE_CONTROL = 'max-sm:size-kit-touch-target';
 /** Over the sides of the image, on an opaque fill, gone at either end; a phone has them under the image instead. */
 const SIDE_CONTROL = 'aria-disabled:invisible absolute inset-y-0 my-auto shadow-kit-2 [--kit-fill:var(--kit-surface-3)] max-sm:hidden';
-
-/** `off` rather than `disabled`: a button that disables itself would drop the focus, and the viewer's keys with it. */
-function Control({ name, shortcut, off, ...props }: Omit<IconButtonProps, 'aria-label' | 'name'> & { name: string; shortcut: string; off: boolean }) {
-  return (
-    <IconButton
-      {...props}
-      aria-label={name}
-      aria-disabled={off || undefined}
-      tooltip={(trigger, label) => <Tooltip label={label} shortcut={shortcut}>{trigger}</Tooltip>}
-    />
-  );
-}
 
 function Slide({ block, missionId, offset, current, roomForArrows, load, onLoad, zoom }: {
   block: ChatMediaBlock;
