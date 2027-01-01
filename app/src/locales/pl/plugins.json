@@ -631,6 +631,10 @@
         "label": "Czat z agentem",
         "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
       },
+      "goal": {
+        "label": "Cel",
+        "description": "Sprawia, że agent pracuje w rozmowie, dopóki wyznaczony przez Ciebie cel nie zostanie osiągnięty i udowodniony."
+      },
       "blank-widget": {
         "label": "Pusty widżet",
         "description": "Pusta karta w kokpicie, którą agent wypełnia i aktualizuje na Twoją prośbę."

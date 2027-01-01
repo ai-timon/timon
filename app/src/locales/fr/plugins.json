@@ -364,6 +364,10 @@
         "label": "Chat d'agent",
         "description": "Une carte avec la conversation d'un agent."
       },
+      "goal": {
+        "label": "But",
+        "description": "Fait travailler un agent dans une conversation jusqu'à ce que le but que vous avez fixé soit atteint et prouvé."
+      },
       "blank-widget": {
         "label": "Widget libre",
         "description": "Une carte vide pour votre cockpit, qu'un agent remplit et met à jour à votre demande."

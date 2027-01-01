@@ -631,6 +631,10 @@
         "label": "Chat del agente",
         "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
       },
+      "goal": {
+        "label": "Objetivo",
+        "description": "Hace que un agente siga trabajando en una conversación hasta que el objetivo que fijaste se cumpla y quede demostrado."
+      },
       "blank-widget": {
         "label": "Widget libre",
         "description": "Una tarjeta vacía para tu cockpit que un agente rellena y actualiza cuando se lo pides."
