@@ -23,7 +23,8 @@ import { otherBinaryCopies } from './host/binary-path.js';
 import { getHost } from './host/index.js';
 import { settingBool, settingInt } from './settings.js';
 
-const VERSION = /\bv?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\b/;
+/** The prerelease is dot-separated SemVer identifiers, which may hold hyphens (`alpha-1`). */
+const VERSION = /\bv?(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)\b/;
 const VERSION_TIMEOUT_MS = 10_000;
 const FETCH_TIMEOUT_MS = 10_000;
 /** First check once the daemon has settled: boot has better things to do with the network. */
@@ -60,9 +61,10 @@ export async function fetchLatestVersion(source: CliLatestSource, fetchImpl: Fet
       const version = (JSON.parse(body) as { version?: unknown }).version;
       return typeof version === 'string' && parseCliVersion(version) === version ? version : null;
     }
-    // The whole body is the version; anything else (a page, an error) is not one.
+    // The whole body is the version, `v` prefix allowed; anything else (a page, an error) is not one.
     const trimmed = body.trim();
-    return parseCliVersion(trimmed) === trimmed ? trimmed : null;
+    const parsed = parseCliVersion(trimmed);
+    return parsed !== null && (trimmed === parsed || trimmed === `v${parsed}`) ? parsed : null;
   } catch (error) {
     console.warn(`[provider-cli] latest version from ${url}: ${(error as Error).message}`);
     return null;
