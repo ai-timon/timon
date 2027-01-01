@@ -2879,11 +2879,11 @@ export function lastMissionError(missionId: string): string | null {
     // Recorded after the CLI's own words when both exist: the cause, rather than its symptom.
     if (ev.type === 'fence_refused') {
       const verb = p.access === 'write' ? 'write to' : 'read';
-      return `the mission fence (${fenceMechanismName(String(p.mechanism ?? '?'))}) did not let it ${verb} ${String(p.display ?? '?')}; see Settings › System › Security.`;
+      return `the mission fence (${fenceMechanismName(String(p.mechanism ?? '?'))}) did not let it ${verb} ${String(p.display ?? '?')}; see Settings › Security & data.`;
     }
     // No path to name: the CLI's words, and the fence as the likely cause.
     if (ev.type === 'fence_suspected') {
-      return `the backend stopped on "${clip(String(p.said ?? '?'))}" without naming a path; the mission fence (${fenceMechanismName(String(p.mechanism ?? '?'))}) may have refused it, see Settings › System › Security.`;
+      return `the backend stopped on "${clip(String(p.said ?? '?'))}" without naming a path; the mission fence (${fenceMechanismName(String(p.mechanism ?? '?'))}) may have refused it, see Settings › Security & data.`;
     }
     if (ev.type === 'assistant') {
       // Only the CLI's own error-coded message, never what the model wrote.

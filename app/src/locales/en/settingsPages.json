@@ -33,7 +33,8 @@
     "unit": {
       "seconds": "s",
       "minutes": "min",
-      "gb": "GB"
+      "gb": "GB",
+      "hours": "h"
     },
     "notifications": {
       "announcements": "Timon announcements",

@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, one {# prośba czeka} few {# prośby czekają} many {# próśb czeka} other {# prośby czeka}}"
   },
   "profile": {
-    "eyebrow": "Konto",
     "title": "Profil",
-    "description": "Twoje imię, zdjęcie, adres, którym się logujesz, i hasło.",
     "identityTitle": "Tożsamość",
     "identityDescription": "Jak jesteś widoczny w całej instancji.",
+    "pictureTitle": "Zdjęcie",
+    "avatarAdjust": "Dostosuj kadr",
+    "signInTitle": "Logowanie",
     "firstName": "Imię",
     "lastName": "Nazwisko",
-    "save": "Zapisz",
-    "saving": "Zapisywanie…",
     "saved": "Profil zaktualizowany.",
     "saveError": "Nie udało się zaktualizować profilu.",
     "nameRequired": "Nazwa jest wymagana.",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "Nie udało się skopiować linku."
   },
   "licensePage": {
-    "eyebrow": "Konto",
     "title": "Licencja",
-    "description": "Na czym działa ta instalacja i gdzie wpisać klucz.",
     "currentTitle": "Obecna licencja",
     "plan": "Plan",
     "planUnnamed": "Plan bez nazwy",
@@ -473,6 +470,8 @@
     "noneTitle": "Free — licencja niepotrzebna",
     "noneDescription": "Timon działa lokalnie ze wszystkimi funkcjami i wtyczkami dla jednego aktywnego superadministratora. Nie potrzeba klucza, rejestracji ani odnawiania. Aktywuj licencję tylko po to, by dodać konta.",
     "buy": "Zobacz licencje na {domain}",
+    "offersTitle": "Inne oferty",
+    "offersOpen": "Zobacz",
     "replaceTitle": "Zastąp licencję",
     "machineTitle": "Ta maszyna",
     "machineDescription": "Nadaj tej instalacji nazwę, aby odróżnić ją od innych korzystających z licencji. Nazwę ustawia się raz i nie można jej zmienić.",
@@ -523,13 +522,10 @@
     "retry": "Ponów"
   },
   "activate": {
-    "title": "Aktywuj Timon",
-    "description": "Wklej otrzymany klucz aktywacyjny (wymieniany z serwerem licencji) lub token licencji (weryfikowany lokalnie, bez sieci).",
     "rejected": "Licencja odrzucona",
     "deviceMismatch": "to urządzenie to {device}",
     "installed": "Licencja zainstalowana — edycja {edition}. Moduły są właśnie aktualizowane.",
     "checking": "Sprawdzanie…",
-    "submit": "Zainstaluj licencję",
     "downgradeConfirm": "Ta licencja daje mniej niż zainstalowana ({current} → {next}). Mimo to zastąpić?",
     "downgradeCancelled": "Zachowano obecną licencję."
   },
@@ -783,7 +779,6 @@
   },
   "agentTrash": {
     "title": "Usunięci agenci",
-    "help": "Usunięty agent czeka tutaj ze swoją konfiguracją, promptem systemowym, dokumentami tożsamości i pamięcią. Przywróć przywraca go pod jego nazwą.",
     "off": "Kosz jest wyłączony: usunięcie agenta jest ostateczne.",
     "keptForever": "Przechowywani, dopóki nie usuniesz ich na dobre.",
     "keptDays": "Usuwani na dobre po {days} dniach od usunięcia.",
@@ -796,7 +791,6 @@
     "restore": "Przywróć",
     "restoreLabel": "Przywróć {name}",
     "restored": "Przywrócono {name}",
-    "purge": "Usuń na dobre",
     "purgeLabel": "Usuń {name} na dobre",
     "purgeConfirm": "Usunąć {name} na dobre? Jego plików nie będzie można potem odzyskać.",
     "purged": "Usunięto {name} na dobre",
@@ -1080,9 +1074,11 @@
       "models": "Modele AI",
       "missions": "Misje",
       "memory": "Pamięć",
-      "network": "Dostęp i sieć",
+      "network": "Urządzenia i sieć",
+      "integrations": "Integracje",
+      "tools": "Narzędzia",
       "system": "System",
-      "secrets": "Sekrety",
+      "security": "Bezpieczeństwo i dane",
       "plugins": "Wtyczki",
       "notifications": "Powiadomienia",
       "voice": "Głos",
@@ -1091,7 +1087,6 @@
     "tab": {
       "interface": {
         "appearance": "Wygląd",
-        "terminal": "Terminal",
         "general": "Ogólne"
       },
       "models": {
@@ -1114,23 +1109,17 @@
         "night": "Praca nocna"
       },
       "network": {
-        "webui": "Interfejs webowy",
         "devices": "Urządzenia",
         "mobile-app": "Aplikacja mobilna",
-        "urls": "URL-e i push",
-        "browser": "Przeglądarka"
+        "machines": "Maszyny",
+        "webui": "Interfejs webowy",
+        "urls": "Adresy"
       },
       "system": {
-        "installation": "Instalacja",
         "updates": "Aktualizacje",
-        "backup": "Kopie zapasowe i kosz",
-        "diagnostics": "Logi i przechowywanie",
+        "installation": "Instalacja",
         "desktop": "Aplikacja desktopowa",
-        "privacy": "Prywatność"
-      },
-      "secrets": {
-        "vault": "Sejf",
-        "connections": "Połączenia"
+        "diagnostics": "Logi i przechowywanie"
       },
       "notifications": {
         "alerts": "Powiadomienia"
@@ -1141,6 +1130,18 @@
       },
       "agents": {
         "instructions": "Instrukcje"
+      },
+      "integrations": {
+        "connections": "Połączenia"
+      },
+      "tools": {
+        "browser": "Przeglądarka",
+        "terminal": "Terminal"
+      },
+      "security": {
+        "vault": "Sejf",
+        "privacy": "Prywatność",
+        "backup": "Kopie zapasowe i kosz"
       }
     }
   },
@@ -1155,7 +1156,6 @@
     "tabKeywords": {
       "interface": {
         "appearance": "motyw ciemny jasny tryb kolory paleta wygląd skórka theme dark light",
-        "terminal": "powłoka konsola pty czcionka shell",
         "general": "język lokalizacja polski angielski francuski tłumaczenie language locale english rozmiar powiększenie enter ręka"
       },
       "models": {
@@ -1178,23 +1178,16 @@
         "night": "synteza reguły nocna wynik ranking trafność sny noc pomysły okazje"
       },
       "network": {
-        "webui": "zdalny dostęp tailscale publiczny port lan nasłuch hasło udostępnianie",
         "devices": "urządzenie urządzenia sparowane parowanie kod autoryzuj odwołaj połączone maszyna zdalna telefon tablet sesja",
         "mobile-app": "aplikacja mobilna telefon smartfon iphone ios android kod qr przekaźnik tailscale cloudflare parowanie połącz skanuj powiadomienia",
-        "urls": "url domena traefik https http host źródło push vapid",
-        "browser": "chrome devtools playwright proxy docker obraz web przeglądarka"
+        "webui": "zdalny dostęp tailscale publiczny port lan nasłuch hasło udostępnianie",
+        "urls": "url domena traefik https http host źródło"
       },
       "system": {
-        "installation": "wersja informacje instalacja usługa demon zadanie launchagent systemd ścieżka dane folder log port eksport import kopia aktualizacja",
         "updates": "aktualizacja zaktualizuj nowa wersja sprawdź pobierz instalator informacje o wydaniu automatyczne",
-        "backup": "kopia zapasowa kopie archiwum nocna przywracanie przechowywanie retencja dni kosz usunięty agent odzyskaj cofnij wyczyść",
-        "diagnostics": "diagnostyka logi debugowanie różne infrastruktura rozwiązywanie problemów",
+        "installation": "wersja informacje instalacja usługa demon zadanie launchagent systemd ścieżka dane folder log port eksport import kopia aktualizacja",
         "desktop": "odinstaluj usuń skasuj electron aplikacja",
-        "privacy": "prywatność telemetria analityka statystyki użycia anonimowe śledzenie rezygnacja"
-      },
-      "secrets": {
-        "vault": "klucze api tokeny hasła dane logowania sejf zmienne środowiskowe",
-        "connections": "wtyczka połączenia usługi brama url klucz api zatwierdzenie sieć"
+        "diagnostics": "diagnostyka logi debugowanie różne infrastruktura rozwiązywanie problemów"
       },
       "notifications": {
         "alerts": "push alerty przeglądarka dźwięk plakietka powiadomienia vapid"
@@ -1205,6 +1198,18 @@
       },
       "agents": {
         "instructions": "prompt systemowy reguły język styl commitów każdy agent claude.md agents.md prompt systemowy reguły agenci preambuła"
+      },
+      "integrations": {
+        "connections": "wtyczka połączenia usługi brama url klucz api zatwierdzenie sieć"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright proxy docker obraz web przeglądarka",
+        "terminal": "powłoka konsola pty czcionka shell"
+      },
+      "security": {
+        "vault": "klucze api tokeny hasła dane logowania sejf zmienne środowiskowe",
+        "privacy": "prywatność telemetria analityka statystyki użycia anonimowe śledzenie rezygnacja",
+        "backup": "kopia zapasowa kopie archiwum nocna przywracanie przechowywanie retencja dni kosz usunięty agent odzyskaj cofnij wyczyść"
       }
     },
     "rowKeywords": {
@@ -1229,7 +1234,6 @@
     "change": "Zmień model zapasowy",
     "defaultModel": "Model domyślny",
     "noneShort": "Brak ostatecznego wyjścia",
-    "description": "Gdy backendowi kończy się limit, zależne od niego misje i zadania startują ponownie na backendzie zapasowym, zamiast padać kaskadowo.",
     "model": "Model zapasowy",
     "modelDescription": "Backend i model używane w ostateczności, gdy ani zadanie, ani seria, ani macierz równoważności modeli nie proponuje działającego celu.",
     "backendDefault": "{backend} · model domyślny",
@@ -2177,7 +2181,6 @@
     "gone": "Nie ma sekretu o nazwie {name}.",
     "saved": "Sekret zapisany.",
     "confirmDelete": "Usunąć {name}? Agenci, którzy na nim polegają, stracą dostęp.",
-    "confirmDeleteValue": "Usunąć tę wartość sekretu {name}?",
     "notConfigured": "nieskonfigurowany",
     "newTitle": "Nowy sekret",
     "newHint": "Nikt go nie dostaje, dopóki nie udostępnisz go projektowi, agentowi lub pluginowi.",
@@ -2298,10 +2301,8 @@
       "none": "brak dostępnych"
     },
     "access": {
-      "receivedBy": "Dostają",
       "remove": "Usuń",
-      "addRecipient": "Dodaj",
-      "deleteValue": "Usuń tę wartość"
+      "addRecipient": "Dodaj"
     },
     "apart": {
       "title": "Osobna wartość",
@@ -2332,6 +2333,10 @@
         "erase": "Usunięty",
         "fill": "Wpisany w przeglądarce"
       }
+    },
+    "vault": {
+      "count": "{count, plural, one {# sekret} few {# sekrety} many {# sekretów} other {# sekretu}}",
+      "countToCheck": "{count} do sprawdzenia"
     }
   },
   "pluginsPage": {
@@ -2501,7 +2506,6 @@
     "emptyBody": "Brak zadań w toku lub oczekujących."
   },
   "systemSettings": {
-    "description": "Jak Timon działa na tej maszynie. Tę kartę widzi tylko superadministrator.",
     "forbidden": "Tylko superadministrator może zobaczyć instalację.",
     "loadError": "Nie udało się odczytać instalacji. Sprawdź, czy demon działa.",
     "unknown": "nieznane",
@@ -2574,6 +2578,8 @@
     "dataTitle": "Eksport i import",
     "exportWhy": "Przenośne archiwum twoich danych, zapisane w folderze danych. Sekrety nigdy nie są dołączane.",
     "export": "Eksportuj moje dane",
+    "exportAction": "Eksportuj",
+    "import": "Importuj archiwum",
     "exporting": "Eksportowanie…",
     "exported": "Archiwum zapisane: {path}",
     "exportFailed": "Eksport nie powiódł się.",
@@ -2586,14 +2592,12 @@
     "reportPreparing": "Przygotowywanie…",
     "saveReport": "Zapisz raport",
     "showReport": "Pokaż raport",
-    "hideReport": "Ukryj raport",
     "openLogs": "Otwórz folder dzienników",
     "openAbout": "O Timon i licencjach stron trzecich",
     "reportCopied": "Diagnostyka skopiowana: wklej ją do zgłoszenia (Discord, e-mail).",
     "reportCopyFailed": "Schowek odrzucił kopiowanie: zaznacz raport poniżej i skopiuj go ręcznie albo zapisz go.",
     "reportSaved": "Raport pobrany jako {name}.",
     "reportFailed": "Nie udało się przygotować raportu.",
-    "findingsTitle": "Wykryto",
     "findingsNone": "Nie wykryto znanych problemów.",
     "logsFolder": "Folder dzienników",
     "logsFolderHint": "Jeden plik dziennie dla demona i aplikacji, domyślnie przechowywany 14 dni (ustawienie Retencja dzienników). Najnowsze wiersze są na końcu każdego pliku."
@@ -2949,7 +2953,6 @@
         "none": "brak"
       }
     },
-    "intro": "Zarządzaj wszystkimi dostawcami LLM i ich modelami. Zmiany działają bez ponownego uruchamiania Timon.",
     "saved": "Dostawca zaktualizowany.",
     "keyHintEdit": "Zostaw puste, aby zachować zapisany klucz. Wpisanie nowego zastępuje go w sejfie — nigdy nie zostanie pokazany ponownie.",
     "picto": {

@@ -32,7 +32,7 @@ export type FenceAccessKind = 'read' | 'write';
 /** A path a launch hands its CLI, and what the CLI does with it. */
 export type FenceNeed = { path: string; access: FenceAccessKind; why: string };
 
-/** Where a person changes the fence: Settings › System › Security (`MISSION_ISOLATION_TARGET` of the app). */
+/** Where a person changes the fence: Settings › Security & data (`MISSION_ISOLATION_TARGET` of the app). */
 export const FENCE_SETTING = Object.freeze({ category: 'system', tab: 'security' } as const);
 
 /**
@@ -362,10 +362,10 @@ export function fenceSuspicionMessage(suspicion: FenceSuspicion): string {
   if (suspicion.unguarded) {
     return `${head}This mission runs in full access: the mission fence (${fenceMechanismName(suspicion.mechanism)}) `
       + 'only keeps Timon\'s own files from it, which is the cause only if the command touched them. '
-      + 'Setting Mission isolation to Off in Settings › System › Security lifts that protection too.';
+      + 'Setting Mission isolation to Off in Settings › Security & data lifts that protection too.';
   }
   return `${head}This mission runs in the mission fence (${fenceMechanismName(suspicion.mechanism)}), which may be what refused it: `
-    + 'add the folder the agent needs to its extra folders, or see Mission isolation in Settings › System › Security.';
+    + 'add the folder the agent needs to its extra folders, or see Mission isolation in Settings › Security & data.';
 }
 
 /**
@@ -447,7 +447,7 @@ export function fenceRefusalMessage(refusal: FenceRefusal): string {
   if (refusal.unguarded && refusal.timonHome && refusal.stage === 'run' && refusal.kept) {
     return `The protection of Timon's files (${fenceMechanismName(refusal.mechanism)}) does not let this mission ${verb} `
       + `${refusal.display}. In full access a mission reaches everything else; Timon's own files (its configuration, `
-      + 'secrets and tokens) stay out of its reach. Setting Mission isolation to Off in Settings › System › Security '
+      + 'secrets and tokens) stay out of its reach. Setting Mission isolation to Off in Settings › Security & data '
       + 'lifts it, for every mission.';
   }
   if (refusal.timonHome && refusal.stage === 'run' && refusal.kept) {
@@ -456,16 +456,16 @@ export function fenceRefusalMessage(refusal: FenceRefusal): string {
   }
   if (refusal.timonHome) {
     return `${head}${dropped}. This is a defect of Timon, not of your setup: please report it. `
-      + 'Workaround: Settings › System › Security, set Mission isolation to Off, then start the mission again.';
+      + 'Workaround: Settings › Security & data, set Mission isolation to Off, then start the mission again.';
   }
   if (!refusal.grantable && refusal.unguarded) {
     return `${head}${dropped}. Even in full access the fence keeps this folder from missions (another Timon home, `
-      + 'or a path listed in host.isolation.deny); see Settings › System › Security.';
+      + 'or a path listed in host.isolation.deny); see Settings › Security & data.';
   }
   if (!refusal.grantable) {
     return `${head}${dropped}. The fence always keeps this folder from missions (credentials, or a path `
-      + 'listed in host.isolation.deny); see Settings › System › Security.';
+      + 'listed in host.isolation.deny); see Settings › Security & data.';
   }
   return `${head}${dropped}. To allow it, add the folder to this agent's writable exceptions in `
-    + 'Settings › System › Security; it applies from the next mission.';
+    + 'Settings › Security & data; it applies from the next mission.';
 }

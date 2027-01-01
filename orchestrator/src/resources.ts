@@ -914,7 +914,7 @@ export function fenceMissionCommand(
     else if (configured && !warnedMissingGrants.has(path)) {
       warnedMissingGrants.add(path);
       warn(`${label} fence exception on ${path} opens nothing: the folder does not exist. `
-        + 'Create it, or remove it from Settings › System › Security; it applies from the next mission.');
+        + 'Create it, or remove it from Settings › Security & data; it applies from the next mission.');
     }
   }
   const sharedKey = target.agent ?? '';

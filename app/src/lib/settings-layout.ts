@@ -27,8 +27,9 @@ export type SettingsCategoryId =
   | 'missions'
   | 'memory'
   | 'network'
+  | 'integrations'
+  | 'tools'
   | 'system'
-  | 'secrets'
   | 'security'
   | 'plugins';
 
@@ -42,14 +43,14 @@ export type SettingsNavGroupId = 'personal' | 'agents' | 'connections' | 'machin
 export const SETTINGS_NAV_GROUPS: readonly { id: SettingsNavGroupId; categories: readonly SettingsCategoryId[] }[] = [
   { id: 'personal', categories: ['interface', 'notifications', 'voice'] },
   { id: 'agents', categories: ['agents', 'models', 'memory', 'missions'] },
-  { id: 'connections', categories: ['network', 'secrets', 'plugins'] },
+  { id: 'connections', categories: ['network', 'integrations', 'tools', 'plugins'] },
   { id: 'machine', categories: ['security', 'system'] },
 ];
 
 export const SETTINGS_CATEGORY_IDS: readonly SettingsCategoryId[] = SETTINGS_NAV_GROUPS.flatMap((group) => group.categories);
 
 /** Device-local panes: no row in the settings table. */
-export type NativePaneId = 'general' | 'dictation' | 'webui' | 'desktop' | 'installation' | 'instructions' | 'fallback' | 'secrets' | 'connections' | 'devices' | 'developer' | 'isolation' | 'computerTimonAccess' | 'accountLinks' | 'privacy';
+export type NativePaneId = 'general' | 'dictation' | 'webui' | 'desktop' | 'installation' | 'instructions' | 'fallback' | 'secrets' | 'connections' | 'devices' | 'developer' | 'isolation' | 'computerTimonAccess' | 'privacy';
 
 /**
  * Pages that lay their rows out themselves (sections, pairs, sub-pages). They
@@ -65,6 +66,9 @@ const PROVIDERS_PLUGIN = '@timon/backends';
 /** The Mobile app package. Its id is the one installed phones call (`/api/plugins/<id>/…`), older than its name. */
 const MOBILE_APP_PLUGIN = 'timon-remote-phone';
 
+/** The package that lists this computer's other machines. */
+const MACHINES_PLUGIN = 'machines';
+
 type StaticTab =
   /** `always`: the page has more to show than the rows of the daemon. */
   | { id: string; kind: 'rows'; view?: RowsViewId; always?: boolean }
@@ -77,7 +81,6 @@ export const STATIC_TABS: Readonly<Record<SettingsCategoryId, readonly StaticTab
   interface: [
     { id: 'general', kind: 'native', pane: 'general' },
     { id: 'appearance', kind: 'plugin', pluginId: '@timon/ui-theme' },
-    { id: 'terminal', kind: 'rows' },
   ],
   notifications: [
     { id: 'alerts', kind: 'rows', view: 'notifications', always: true },
@@ -115,46 +118,50 @@ export const STATIC_TABS: Readonly<Record<SettingsCategoryId, readonly StaticTab
     { id: 'night', kind: 'rows', view: 'night' },
     { id: 'obsidian', kind: 'rows' },
   ],
+  // What reaches this computer, and what it reaches: devices, phones, other
+  // machines, then the addresses it answers at.
   network: [
-    { id: 'webui', kind: 'native', pane: 'webui' },
     // Devices paired with the signed-in account (multi-machine P2b): core, so
     // it exists on every daemon, with or without the Machines plugin.
     { id: 'devices', kind: 'native', pane: 'devices' },
     // The phone: its switch, its connection and its phones, next to the devices it adds to.
     { id: 'mobile-app', kind: 'plugin', pluginId: MOBILE_APP_PLUGIN },
+    { id: 'machines', kind: 'plugin', pluginId: MACHINES_PLUGIN },
+    { id: 'webui', kind: 'native', pane: 'webui' },
     { id: 'urls', kind: 'rows' },
-    { id: 'browser', kind: 'rows' },
   ],
-  system: [
-    // How Timon runs on the machine (TODO #333): superadmin only.
-    { id: 'installation', kind: 'native', pane: 'installation' },
-    // The version and its update: every signed-in account sees it, only
-    // `settings:write` checks or switches the check (the pane of `@timon/updates`).
-    { id: 'updates', kind: 'plugin', pluginId: '@timon/updates' },
-    // The safety net (TODO #476): nightly backup retention, and the agent
-    // trash whose list the agents plugin grafts below the rows.
-    { id: 'backup', kind: 'rows' },
-    { id: 'diagnostics', kind: 'rows' },
-    { id: 'desktop', kind: 'native', pane: 'desktop' },
-    // What Timon keeps on the computer and for how long, then the anonymous
-    // usage statistics of the telemetry module, painted below.
-    { id: 'privacy', kind: 'native', pane: 'privacy', hosts: 'telemetry' },
-  ],
-  secrets: [
-    { id: 'vault', kind: 'native', pane: 'secrets' },
+  integrations: [
     // Per-account plugin connections: every signed-in user has some to manage.
     { id: 'connections', kind: 'native', pane: 'connections' },
   ],
-  // Who may reach what: the mission fence, the machine's, then the plugins a
-  // person let act for their own account. A viewer who sees neither has no
-  // Security category at all.
+  // What the agents work with on this computer.
+  tools: [
+    { id: 'browser', kind: 'rows' },
+    { id: 'terminal', kind: 'rows' },
+  ],
+  system: [
+    // The version and its update: every signed-in account sees it, only
+    // `settings:write` checks or switches the check (the pane of `@timon/updates`).
+    { id: 'updates', kind: 'plugin', pluginId: '@timon/updates' },
+    // How Timon runs on the machine (TODO #333): superadmin only.
+    { id: 'installation', kind: 'native', pane: 'installation' },
+    { id: 'desktop', kind: 'native', pane: 'desktop' },
+    { id: 'diagnostics', kind: 'rows' },
+  ],
+  // Who may reach what, then what Timon keeps and for how long. A viewer who
+  // sees none of it has no such category at all.
   security: [
     // The mission fence (GHSA-f58g): superadmin only, like the machine it guards.
     { id: 'isolation', kind: 'native', pane: 'isolation' },
     // Agents in Timon's own windows: superadmin only, it can let one approve its own requests.
     { id: 'computer-use', kind: 'native', pane: 'computerTimonAccess' },
-    // Plugins acting for the signed-in account: personal, so every account has it.
-    { id: 'account-links', kind: 'native', pane: 'accountLinks' },
+    { id: 'vault', kind: 'native', pane: 'secrets' },
+    // What Timon keeps on the computer and for how long, then the anonymous
+    // usage statistics of the telemetry module, painted below.
+    { id: 'privacy', kind: 'native', pane: 'privacy', hosts: 'telemetry' },
+    // The safety net (TODO #476): nightly backup retention, and the agent
+    // trash whose list the agents plugin grafts below the rows.
+    { id: 'backup', kind: 'rows' },
   ],
   plugins: [
     // Developer mode, the door unsigned plugins go through: superadmin only,
@@ -179,11 +186,11 @@ const GROUP_PLACEMENT: Readonly<Record<string, Placement>> = {
   'Memory — promotion': { category: 'memory', tab: 'promotion' },
   Dreaming: { category: 'memory', tab: 'night' },
   Scoring: { category: 'memory', tab: 'night' },
-  Terminal: { category: 'interface', tab: 'terminal' },
+  Terminal: { category: 'tools', tab: 'terminal' },
   Misc: { category: 'system', tab: 'diagnostics' },
   Infra: { category: 'system', tab: 'diagnostics' },
-  Backup: { category: 'system', tab: 'backup' },
-  'Agent trash': { category: 'system', tab: 'backup' },
+  Backup: { category: 'security', tab: 'backup' },
+  'Agent trash': { category: 'security', tab: 'backup' },
 };
 
 const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
@@ -197,7 +204,7 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
   // What an agent's MCP servers receive, next to what they may call without asking.
   TIMON_MCP_STDIO_BRIDGE: { category: 'missions', tab: 'permissions' },
   // `Misc` and `Infra` strays that have a home: Diagnostics keeps logs and retention.
-  TIMON_CHROME_PATH: { category: 'network', tab: 'browser' },
+  TIMON_CHROME_PATH: { category: 'tools', tab: 'browser' },
   // How much runs at once, whatever group the daemon keeps it in.
   TIMON_MAX_LIVE_MISSIONS: { category: 'missions', tab: 'capacity' },
   TIMON_HARD_MAX_LIVE_MISSIONS: { category: 'missions', tab: 'capacity' },
@@ -220,13 +227,13 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
   TIMON_TTS_URL: { category: 'voice', tab: 'calls' },
   // Owned by routines / agents (hidden with them) but filed with the safety
   // net rather than under Plugins, where an owner would send them.
-  TIMON_BACKUP_KEEP: { category: 'system', tab: 'backup' },
-  TIMON_BACKUP_MAX_AGE_DAYS: { category: 'system', tab: 'backup' },
-  TIMON_AGENT_TRASH_ENABLED: { category: 'system', tab: 'backup' },
-  TIMON_AGENT_TRASH_RETENTION_DAYS: { category: 'system', tab: 'backup' },
+  TIMON_BACKUP_KEEP: { category: 'security', tab: 'backup' },
+  TIMON_BACKUP_MAX_AGE_DAYS: { category: 'security', tab: 'backup' },
+  TIMON_AGENT_TRASH_ENABLED: { category: 'security', tab: 'backup' },
+  TIMON_AGENT_TRASH_RETENTION_DAYS: { category: 'security', tab: 'backup' },
   // Painted as rows of the Privacy pane, with their own copy.
-  TIMON_EVENTS_RETENTION_DAYS: { category: 'system', tab: 'privacy' },
-  TIMON_LEARNINGS_RETENTION_DAYS: { category: 'system', tab: 'privacy' },
+  TIMON_EVENTS_RETENTION_DAYS: { category: 'security', tab: 'privacy' },
+  TIMON_LEARNINGS_RETENTION_DAYS: { category: 'security', tab: 'privacy' },
   // A reader looks for the announcements with the notifications; the menu of the Updates pane keeps its own switch.
   TIMON_NOTICES_CHECK: { category: 'notifications', tab: 'alerts' },
   // Switched from the "…" menu of the Updates pane, not as rows of their own under Plugins.
@@ -237,13 +244,13 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
 
 /** Plugins of Timon whose settings belong to a functional category, by short id: a module that becomes a package keeps its tab. */
 const OWNER_PLACEMENT: Readonly<Record<string, Placement>> = {
-  'browser-embedded': { category: 'network', tab: 'browser' },
-  'browser-recording': { category: 'network', tab: 'browser' },
-  'browser-annotations': { category: 'network', tab: 'browser' },
+  'browser-embedded': { category: 'tools', tab: 'browser' },
+  'browser-recording': { category: 'tools', tab: 'browser' },
+  'browser-annotations': { category: 'tools', tab: 'browser' },
   'web-push': { category: 'notifications', tab: 'alerts' },
-  'terminal-native': { category: 'interface', tab: 'terminal' },
-  // The built-in terminal's own switch: "terminal unavailable" sends people to Interface › Terminal.
-  'terminal-web': { category: 'interface', tab: 'terminal' },
+  'terminal-native': { category: 'tools', tab: 'terminal' },
+  // The built-in terminal's own switch: "terminal unavailable" sends people to Tools › Terminal.
+  'terminal-web': { category: 'tools', tab: 'terminal' },
   dreams: { category: 'memory', tab: 'night' },
 };
 
@@ -253,7 +260,7 @@ const GRAFT_PLACEMENT: Readonly<Record<string, Placement>> = {
   Push: { category: 'notifications', tab: 'alerts' },
   // `settings.voice` was declared without a tab to paint it: a graft there never showed.
   Voice: { category: 'voice', tab: 'calls' },
-  Browser: { category: 'network', tab: 'browser' },
+  Browser: { category: 'tools', tab: 'browser' },
 };
 
 /** `LLM fallback` holds two features: the quota switch and the breaker. The
@@ -322,8 +329,6 @@ export type SettingsLayoutInput = {
   secrets?: boolean;
   /** The viewer is the superadmin: the machine's installation is theirs alone. */
   superadmin?: boolean;
-  /** Someone is signed in: their own plugin links are theirs to see. */
-  signedIn?: boolean;
   /** The viewer's level of the Providers screen; `none` drops the tab (and so its search entry). Absent = shown. */
   providers?: ProviderAccess;
 };
@@ -384,7 +389,6 @@ export function buildSettingsLayout(input: SettingsLayoutInput): SettingsCategor
         if (tab.pane === 'desktop' && !input.desktop) continue;
         if (tab.pane === 'secrets' && !input.secrets) continue;
         if ((tab.pane === 'installation' || tab.pane === 'developer' || tab.pane === 'isolation' || tab.pane === 'computerTimonAccess') && !input.superadmin) continue;
-        if (tab.pane === 'accountLinks' && !input.signedIn) continue;
         if (tab.hosts) {
           const plugin = pluginById.get(tab.hosts);
           if (plugin) placedPlugins.add(plugin.id);
@@ -444,12 +448,20 @@ function isCategory(value: string): value is SettingsCategoryId {
 
 /**
  * Former addresses of a tab that moved, kept so a link saved or pasted before
- * the move still lands on it: the mission fence was System › Security, the
- * plugin links an account view at the foot of the column.
+ * the move still lands on it. `settingsPath()` reads it too: a plugin built
+ * before the move names the tab where it is now.
  */
 const MOVED_PARAMS: Readonly<Record<string, SettingsTarget>> = {
   'system/security': { category: 'security', tab: 'isolation' },
-  'plugin-links': { category: 'security', tab: 'account-links' },
+  'system/privacy': { category: 'security', tab: 'privacy' },
+  'system/backup': { category: 'security', tab: 'backup' },
+  secrets: { category: 'security', tab: 'vault' },
+  'secrets/vault': { category: 'security', tab: 'vault' },
+  'secrets/connections': { category: 'integrations', tab: 'connections' },
+  'network/browser': { category: 'tools', tab: 'browser' },
+  'interface/terminal': { category: 'tools', tab: 'terminal' },
+  [`plugins/${MACHINES_PLUGIN}`]: { category: 'network', tab: 'machines' },
+  [`plugins/@timon/${MACHINES_PLUGIN}`]: { category: 'network', tab: 'machines' },
   // The window of 01/2027: notifications and voice left Interface, the capacity
   // joined the missions, the three jobs of the night share a page.
   'interface/language': { category: 'interface', tab: 'general' },
@@ -498,6 +510,8 @@ export function parseSettingsParam(raw: string | null): SettingsTarget | null {
 export type SettingsAccountView = 'profile' | 'license';
 
 export function parseSettingsAccountView(raw: string | null): SettingsAccountView | null {
+  // The plugins acting for the account are on its page; they had a view, then a tab of Security.
+  if (raw === 'plugin-links' || raw === 'security/account-links') return 'profile';
   return raw === 'profile' || raw === 'license' ? raw : null;
 }
 
@@ -528,7 +542,7 @@ const LEGACY_SLUGS: Readonly<Record<string, SettingsTarget>> = {
   notifications: { category: 'notifications', tab: null },
   voice: { category: 'voice', tab: 'dictation' },
   webui: { category: 'network', tab: 'webui' },
-  browser: { category: 'network', tab: 'browser' },
+  browser: { category: 'tools', tab: 'browser' },
   devices: { category: 'network', tab: 'devices' },
   'mobile-app': { category: 'network', tab: 'mobile-app' },
   desktop: { category: 'system', tab: 'desktop' },
@@ -548,7 +562,7 @@ const LEGACY_SLUGS: Readonly<Record<string, SettingsTarget>> = {
   memorypromotion: { category: 'memory', tab: 'promotion' },
   dreaming: { category: 'memory', tab: 'night' },
   scoring: { category: 'memory', tab: 'night' },
-  terminal: { category: 'interface', tab: 'terminal' },
+  terminal: { category: 'tools', tab: 'terminal' },
   misc: { category: 'memory', tab: 'obsidian' },
   infra: { category: 'system', tab: 'diagnostics' },
 };

@@ -57,6 +57,7 @@ test('fallback pane writes the backend/model pair in order and honours locks', a
   };
   const button = (label: RegExp) => Array.from(document.querySelectorAll('button'))
     .find((b) => label.test(b.textContent ?? ''));
+  const named = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
   const trigger = () => document.querySelector<HTMLButtonElement>('button[aria-label="Change the fallback model"]');
   const render = async () => {
     await React.act(async () => root.render(React.createElement(FallbackSettings)));
@@ -69,7 +70,7 @@ test('fallback pane writes the backend/model pair in order and honours locks', a
       assert.match(trigger()!.textContent!, /GPT-6\.1 Sol/);
       assert.match(trigger()!.textContent!, /Codex · default model/);
       assert.equal(document.querySelectorAll('input').length, 0);
-      assert.ok(!button(/^Default$/), 'nothing to reset while both keys are defaults');
+      assert.ok(!named('Restore the default'), 'nothing to reset while both keys are defaults');
     });
 
     await suite.test('a pool replaces the single fallback, and an entry can be reordered and removed', async () => {
@@ -96,7 +97,7 @@ test('fallback pane writes the backend/model pair in order and honours locks', a
 
     await suite.test('"Remove" empties backend then model', async () => {
       puts.length = 0;
-      await React.act(async () => button(/^Remove$/)!.click());
+      await React.act(async () => named('Remove')!.click());
       assert.deepEqual(puts, [
         { key: 'TIMON_FALLBACK_BACKEND', value: '' },
         { key: 'TIMON_FALLBACK_MODEL', value: '' },
@@ -106,7 +107,7 @@ test('fallback pane writes the backend/model pair in order and honours locks', a
     await suite.test('a refused first write never writes the model alone', async () => {
       puts.length = 0;
       failKey = 'TIMON_FALLBACK_BACKEND';
-      await React.act(async () => button(/^Remove$/)!.click());
+      await React.act(async () => named('Remove')!.click());
       assert.deepEqual(puts.map((p) => p.key), ['TIMON_FALLBACK_BACKEND']);
       failKey = null;
     });
@@ -121,7 +122,7 @@ test('fallback pane writes the backend/model pair in order and honours locks', a
       await React.act(async () => again.render(React.createElement(FallbackSettings)));
       assert.match(trigger()!.textContent!, /GPT-5\.6 Terra\s*Codex/);
       puts.length = 0;
-      const reset = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Default');
+      const reset = named('Restore the default');
       assert.ok(reset, 'reset button present');
       await React.act(async () => reset!.click());
       assert.deepEqual(puts, [
@@ -145,7 +146,7 @@ test('fallback pane writes the backend/model pair in order and honours locks', a
       await React.act(async () => locked.render(React.createElement(FallbackSettings)));
       assert.match(document.body.textContent!, /forced by environment/);
       assert.equal(trigger()!.disabled, true);
-      assert.ok(!button(/^Remove$/));
+      assert.ok(!named('Remove'));
       await React.act(async () => locked.unmount());
     });
   } finally {

@@ -9,8 +9,7 @@
 import { useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
 import { ConsentLines } from '@/components/provider-consent';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog } from '@/components/kit/overlays/dialog';
 import { authorizeProvider, pathsToAuthorize, type ProviderPlugin } from '@/lib/providers';
 import { t } from '@/lib/i18n';
 
@@ -38,22 +37,16 @@ export function ProviderAuthorizeDialog({ provider, onClose, onAuthorized }: {
   };
 
   return (
-    <Dialog open={provider !== null} onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <DialogContent className="sm:max-w-lg">
-        {provider && (
-          <>
-            <DialogHeader>
-              <DialogTitle>{t('providersSettings.plugins.authorizeTitle', { name: provider.label })}</DialogTitle>
-              <DialogDescription>{t('providersSettings.plugins.authorizeBody')}</DialogDescription>
-            </DialogHeader>
-            <ConsentLines binaries={pathsToAuthorize(provider.binaries)} osCredentials={provider.osCredentials ?? []} credentialDirs={provider.credentialDirs ?? []} />
-            <DialogFooter>
-              <Button variant="ghost" disabled={busy} onClick={onClose}>{t('providersSettings.cancel')}</Button>
-              <Button disabled={busy} onClick={() => void authorize(provider)}>{t('providersSettings.plugins.authorizeConfirm')}</Button>
-            </DialogFooter>
-          </>
-        )}
-      </DialogContent>
+    <Dialog
+      open={provider !== null}
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      title={provider ? t('providersSettings.plugins.authorizeTitle', { name: provider.label }) : ''}
+      description={t('providersSettings.plugins.authorizeBody')}
+      action={t('providersSettings.plugins.authorizeConfirm')}
+      busy={busy}
+      onAction={() => { if (provider) void authorize(provider); }}
+    >
+      {provider && <ConsentLines binaries={pathsToAuthorize(provider.binaries)} osCredentials={provider.osCredentials ?? []} credentialDirs={provider.credentialDirs ?? []} />}
     </Dialog>
   );
 }

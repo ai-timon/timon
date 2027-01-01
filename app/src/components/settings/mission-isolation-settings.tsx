@@ -1,27 +1,32 @@
 'use client';
 
 /**
- * Settings › Security › Mission isolation: the mission fence (`host.isolation`).
+ * Settings › Security & data › Mission isolation: the mission fence (`host.isolation`).
  * Superadmin only, on the tab (`settings-layout.ts`) and on the daemon route.
  *
  * One card of rows. The first says what a mission launched now gets, from
  * the daemon's verdict, never from the mode: `auto` on a machine without the
- * mechanism reads as unprotected, in amber. The second says what the missions
- * of the other accounts get here: confined, refused, or trusted by the
- * configuration file, the only place that trusts them. The others set the
- * mode, the Unix sockets and the per-agent or per-project exceptions; the
- * paths of an exception only show in its dialog.
+ * mechanism reads as unprotected, in amber. The next ones set the mode, the
+ * Unix sockets and the per-agent or per-project exceptions, whose paths only
+ * show on their own page. The last ones say what the missions of the other
+ * accounts get here (confined, refused, or trusted by the configuration file,
+ * the only place that trusts them), and those of other computers.
  */
 import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
+import { Button } from '@/components/kit/actions/button';
+import { IconButton } from '@/components/kit/actions/icon-button';
+import { Input } from '@/components/kit/actions/input';
+import { PillTabs } from '@/components/kit/actions/pill-tabs';
+import { Switch } from '@/components/kit/actions/switch';
+import { Textarea } from '@/components/kit/actions/textarea';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import type { Status } from '@/components/kit/display/status-dot';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { PaneNote, PaneSkeleton, RowStatus, SettingsSubpageView } from '@/components/settings/settings-pane';
 import { useInlineConfirm } from '@/components/settings/use-inline-confirm';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
 import {
   accountsSummary, accountsTone, draftsProblem, exceptionsSummary, fetchMissionIsolation, fromDrafts, isolationSummary, isolationTone,
   MissionIsolationError, remoteExecutionSummary, remoteExecutionTone, saveMissionIsolation, toDrafts,
@@ -30,22 +35,21 @@ import {
 
 const MODES: readonly IsolationMode[] = ['auto', 'enforce', 'off'];
 
-const TONE: Record<IsolationTone, string> = {
-  active: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  inactive: 'bg-warning/10 text-warning',
-  off: 'bg-warning/10 text-warning',
-  altered: 'bg-destructive/15 text-destructive',
-  refusing: 'bg-destructive/15 text-destructive',
+const TONE: Record<IsolationTone, Status> = {
+  active: 'done',
+  inactive: 'waiting',
+  off: 'waiting',
+  altered: 'blocked',
+  refusing: 'blocked',
 };
 
-const field = 'w-full rounded-md border border-border bg-field-page px-2 text-[12px] [@media_(pointer:coarse)]:text-[16px]';
+const WARNING = 'text-kit-warning';
 
 export function MissionIsolationSettings(): ReactElement {
   const [state, setState] = useState<IsolationSettingsState | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'forbidden' | 'error'>('loading');
   const [saving, setSaving] = useState(false);
-  const [details, setDetails] = useState(false);
-  const [accountDetails, setAccountDetails] = useState(false);
+  const [details, setDetails] = useState<'status' | 'accounts' | null>(null);
   const [editing, setEditing] = useState(false);
   const confirm = useInlineConfirm();
 
@@ -94,9 +98,9 @@ export function MissionIsolationSettings(): ReactElement {
     await save({ unixSockets: allow ? 'allow' : 'deny' }, 'missionIsolation.saved');
   };
 
-  if (status === 'loading') return <section className="max-w-3xl" aria-busy="true" />;
-  if (status === 'forbidden') return <Note>{t('missionIsolation.forbidden')}</Note>;
-  if (status === 'error' || !state) return <Note>{t('missionIsolation.loadError')}</Note>;
+  if (status === 'loading') return <PaneSkeleton rows={4} />;
+  if (status === 'forbidden') return <PaneNote>{t('missionIsolation.forbidden')}</PaneNote>;
+  if (status === 'error' || !state) return <PaneNote role="alert">{t('missionIsolation.loadError')}</PaneNote>;
 
   const { status: verdict, settings } = state;
   const accounts = verdict.accounts;
@@ -105,162 +109,119 @@ export function MissionIsolationSettings(): ReactElement {
   const exposed = !verdict.enforced;
   const socketsAllowed = settings.unixSockets === 'allow';
 
+  if (editing) {
+    return (
+      <ExceptionsPage
+        exceptions={settings.exceptions}
+        onBack={() => setEditing(false)}
+        onSave={async (exceptions) => {
+          if (await save({ exceptions }, 'missionIsolation.exceptions.saved')) setEditing(false);
+        }}
+      />
+    );
+  }
+
+  const toggle = (which: 'status' | 'accounts') => (
+    <Button size="sm" variant="ghost" aria-expanded={details === which} onClick={() => setDetails((now) => (now === which ? null : which))}>
+      {t(details === which ? 'missionIsolation.hideDetails' : 'missionIsolation.showDetails')}
+    </Button>
+  );
+
   return (
-    <section className="max-w-3xl space-y-2" data-testid="mission-isolation-settings">
-      <h3 className="px-1 text-[12px] font-medium text-muted-foreground">{t('missionIsolation.section')}</h3>
-      <div className="rounded-xl bg-panel/40 px-4 py-1">
-        <Row
-          title={<>
-            <span>{t('missionIsolation.status.title')}</span>
-            <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px]', TONE[tone])} data-tone={tone}>
-              {t(`missionIsolation.tone.${tone}`)}
-            </span>
-          </>}
-          status={<>
-            <span className={exposed ? 'text-warning' : undefined}>{isolationSummary(verdict)}</span>
-            {exposed && <span className="text-warning"> {t('missionIsolation.exposed')}</span>}
-            {!exposed && verdict.gaps.length > 0 && <span> · {t('missionIsolation.gapCount', { count: verdict.gaps.length })}</span>}
-          </>}
-          action={
-            <Button type="button" size="sm" variant="ghost" className="h-8" aria-expanded={details} onClick={() => setDetails((open) => !open)}>
-              {t(details ? 'missionIsolation.hideDetails' : 'missionIsolation.showDetails')}
-            </Button>
-          }
-        >
-          {details && (
-            <div className="space-y-1.5 rounded-md bg-background/60 p-3 text-[12px] leading-snug" lang="en">
-              <p className="m-0">{verdict.message}</p>
-              {verdict.gaps.length > 0 && (
-                <ul className="m-0 list-disc space-y-1 pl-4">
-                  {verdict.gaps.map((gap) => <li key={gap}>{gap}</li>)}
-                </ul>
-              )}
-            </div>
-          )}
-        </Row>
-
-        {accounts && (
-          <Row
-            title={<>
-              <span>{t('missionIsolation.accounts.title')}</span>
-              <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px]', TONE[accountsTone(accounts)])} data-tone={accounts.launch}>
-                {t(`missionIsolation.accounts.tone.${accounts.launch}`)}
-              </span>
-            </>}
-            status={<span className={accounts.launch === 'confined' ? undefined : 'text-warning'}>{accountsSummary(accounts)}</span>}
-            action={accounts.limits.length > 0 ? (
-              <Button type="button" size="sm" variant="ghost" className="h-8" aria-expanded={accountDetails} onClick={() => setAccountDetails((open) => !open)}>
-                {t(accountDetails ? 'missionIsolation.hideDetails' : 'missionIsolation.showDetails')}
-              </Button>
-            ) : null}
-          >
-            {accountDetails && accounts.limits.length > 0 && (
-              <ul className="m-0 list-disc space-y-1 rounded-md bg-background/60 p-3 pl-7 text-[12px] leading-snug" lang="en">
-                {accounts.limits.map((limit) => <li key={limit}>{limit}</li>)}
-              </ul>
-            )}
-          </Row>
+    <SettingsSection aria-label={t('missionIsolation.section')} data-testid="mission-isolation-settings">
+      <SettingsRow
+        variant="action"
+        title={t('missionIsolation.status.title')}
+        description={<>
+          <RowStatus state={TONE[tone]} data-tone={tone}>{t(`missionIsolation.tone.${tone}`)}</RowStatus>
+          <span className={exposed ? `block ${WARNING}` : 'block'}>
+            {isolationSummary(verdict)}
+            {exposed && ` ${t('missionIsolation.exposed')}`}
+            {!exposed && verdict.gaps.length > 0 && ` · ${t('missionIsolation.gapCount', { count: verdict.gaps.length })}`}
+          </span>
+        </>}
+        control={() => toggle('status')}
+        below={details === 'status' && (
+          <DaemonNotes>
+            <p className="m-0">{verdict.message}</p>
+            {verdict.gaps.length > 0 && <NoteList notes={verdict.gaps} />}
+          </DaemonNotes>
         )}
+      />
 
-        {remote && (
-          <Row
-            title={<>
-              <span>{t('missionIsolation.remote.title')}</span>
-              <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px]', TONE[remoteExecutionTone(remote)])} data-tone={remote.state}>
-                {t(`missionIsolation.remote.tone.${remote.state}`)}
-              </span>
-            </>}
-            status={<span className={remote.state === 'qualified' ? undefined : 'text-warning'}>{remoteExecutionSummary(remote)}</span>}
-            action={null}
-          />
+      <SettingsRow
+        variant="segmented"
+        title={t('missionIsolation.mode.title')}
+        description={t(`missionIsolation.mode.${settings.filesystem}Hint`)}
+        control={({ disabled, ...p }) => (
+          <PillTabs {...p} aria-label={t('missionIsolation.mode.title')} aria-disabled={disabled || saving || undefined} size="xs"
+            options={MODES.map((mode) => ({ value: mode, label: t(`missionIsolation.mode.${mode}`) }))}
+            value={settings.filesystem} onValueChange={(value) => { void setMode(value as IsolationMode); }} />
         )}
+        below={confirm.question('mode')}
+      />
 
-        <Row
-          title={<label id="mission-isolation-mode-label">{t('missionIsolation.mode.title')}</label>}
-          status={t(`missionIsolation.mode.${settings.filesystem}Hint`)}
-          action={
-            <Select value={settings.filesystem} disabled={saving} onValueChange={(value) => { void setMode(value as IsolationMode); }}>
-              <SelectTrigger aria-labelledby="mission-isolation-mode-label" className="h-8 w-40">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MODES.map((mode) => <SelectItem key={mode} value={mode}>{t(`missionIsolation.mode.${mode}`)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          }
-        >
-          {confirm.question('mode')}
-        </Row>
+      <SettingsRow
+        variant="switch"
+        title={t('missionIsolation.sockets.title')}
+        description={<span className={socketsAllowed ? WARNING : undefined}>
+          {t(socketsAllowed ? 'missionIsolation.sockets.allowed' : 'missionIsolation.sockets.denied')}
+        </span>}
+        control={(p) => <Switch {...p} disabled={p.disabled || saving} checked={socketsAllowed} onCheckedChange={(checked) => { void setSockets(checked); }} />}
+        below={confirm.question('sockets')}
+      />
 
-        <Row
-          title={<label htmlFor="mission-isolation-sockets">{t('missionIsolation.sockets.title')}</label>}
-          status={<span className={socketsAllowed ? 'text-warning' : undefined}>
-            {t(socketsAllowed ? 'missionIsolation.sockets.allowed' : 'missionIsolation.sockets.denied')}
-          </span>}
-          action={
-            <Switch
-              id="mission-isolation-sockets"
-              checked={socketsAllowed}
-              disabled={saving}
-              onCheckedChange={(checked) => { void setSockets(checked); }}
-            />
-          }
-        >
-          {confirm.question('sockets')}
-        </Row>
+      <SettingsRow
+        variant="link"
+        title={t('missionIsolation.exceptions.title')}
+        description={exceptionsSummary(settings.exceptions)}
+        disabled={saving}
+        onOpen={() => setEditing(true)}
+      />
 
-        <Row
-          title={t('missionIsolation.exceptions.title')}
-          status={exceptionsSummary(settings.exceptions)}
-          action={
-            <Button type="button" size="sm" variant="outline" className="h-8" disabled={saving} onClick={() => setEditing(true)}>
-              {t('missionIsolation.exceptions.manage')}
-            </Button>
-          }
-        />
-      </div>
-
-      {editing && (
-        <ExceptionsDialog
-          exceptions={settings.exceptions}
-          onCancel={() => setEditing(false)}
-          onSave={async (exceptions) => {
-            if (await save({ exceptions }, 'missionIsolation.exceptions.saved')) setEditing(false);
-          }}
+      {accounts && (
+        <SettingsRow
+          variant="action"
+          title={t('missionIsolation.accounts.title')}
+          description={<>
+            <RowStatus state={TONE[accountsTone(accounts)]} data-tone={accounts.launch}>{t(`missionIsolation.accounts.tone.${accounts.launch}`)}</RowStatus>
+            <span className={accounts.launch === 'confined' ? 'block' : `block ${WARNING}`}>{accountsSummary(accounts)}</span>
+          </>}
+          control={accounts.limits.length > 0 ? () => toggle('accounts') : undefined}
+          below={details === 'accounts' && accounts.limits.length > 0 && <DaemonNotes><NoteList notes={accounts.limits} /></DaemonNotes>}
         />
       )}
-    </section>
+
+      {remote && (
+        <SettingsRow
+          variant="action"
+          title={t('missionIsolation.remote.title')}
+          description={<>
+            <RowStatus state={TONE[remoteExecutionTone(remote)]} data-tone={remote.state}>{t(`missionIsolation.remote.tone.${remote.state}`)}</RowStatus>
+            <span className={remote.state === 'qualified' ? 'block' : `block ${WARNING}`}>{remoteExecutionSummary(remote)}</span>
+          </>}
+        />
+      )}
+    </SettingsSection>
   );
 }
 
-/** A row of the card: title and status on the left, one action on the right, its fold below. */
-function Row({ title, status, action, children }: {
-  title: ReactNode;
-  status: ReactNode;
-  action: ReactNode;
-  children?: ReactNode;
-}): ReactElement {
-  return (
-    <div className="space-y-2 py-3">
-      <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2 text-[13px] font-medium leading-snug">{title}</div>
-          <div className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{status}</div>
-        </div>
-        <div className="shrink-0">{action}</div>
-      </div>
-      {children}
-    </div>
-  );
+/** What the daemon says of itself, in English like `timon doctor`. */
+function DaemonNotes({ children }: { children: ReactNode }): ReactElement {
+  return <div lang="en" className="flex flex-col gap-1.5 rounded-kit-item bg-kit-surface-2 px-3 py-2.5 text-kit-small text-kit-foreground-2">{children}</div>;
+}
+
+function NoteList({ notes }: { notes: readonly string[] }): ReactElement {
+  return <ul className="m-0 flex list-disc flex-col gap-1 ps-4">{notes.map((note) => <li key={note}>{note}</li>)}</ul>;
 }
 
 /**
  * The exceptions, edited as a whole and saved in one write: a name, whether
  * it may open Unix sockets, and the extra paths it may write, one per line.
  */
-function ExceptionsDialog({ exceptions, onCancel, onSave }: {
+function ExceptionsPage({ exceptions, onBack, onSave }: {
   exceptions: FenceExceptions;
-  onCancel: () => void;
+  onBack: () => void;
   onSave: (exceptions: FenceExceptions) => Promise<void>;
 }): ReactElement {
   const [drafts, setDrafts] = useState<ExceptionDraft[]>(() => toDrafts(exceptions));
@@ -275,93 +236,63 @@ function ExceptionsDialog({ exceptions, onCancel, onSave }: {
   };
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
-      <DialogContent className="max-h-[min(720px,calc(100dvh-3rem))] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>{t('missionIsolation.dialog.title')}</DialogTitle>
-          <DialogDescription>{t('missionIsolation.dialog.description')}</DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-3">
-          {drafts.length === 0 && <p className="m-0 text-[12px] text-muted-foreground">{t('missionIsolation.dialog.empty')}</p>}
-          {drafts.map((draft, index) => (
-            <div key={index} className="space-y-2 rounded-lg bg-panel/50 p-3" data-exception-row={index}>
-              <div className="flex items-center gap-2">
-                <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-[11px] text-muted-foreground">
-                  {t(`missionIsolation.dialog.kind.${draft.kind}`)}
-                </span>
-                <input
-                  className={cn(field, 'h-7')}
-                  value={draft.name}
-                  maxLength={128}
-                  spellCheck={false}
-                  aria-label={t(`missionIsolation.dialog.nameLabel.${draft.kind}`)}
-                  placeholder={t(`missionIsolation.dialog.namePlaceholder.${draft.kind}`)}
-                  onChange={(event) => update(index, { name: event.target.value })}
-                />
-                <Button
-                  type="button" size="sm" variant="ghost" className="h-7 shrink-0 px-2"
-                  aria-label={t('missionIsolation.dialog.remove', { name: draft.name || '…' })}
-                  onClick={() => setDrafts((current) => current.filter((_, i) => i !== index))}
-                >
-                  <Trash2 className="size-3.5" aria-hidden />
-                </Button>
-              </div>
-              <label className="flex items-center justify-between gap-3 text-[12px]">
-                <span>{t('missionIsolation.dialog.sockets')}</span>
-                <Switch checked={draft.unixSockets} onCheckedChange={(checked) => update(index, { unixSockets: checked })} />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-[12px]">{t('missionIsolation.dialog.writable')}</span>
-                <textarea
-                  // code-font: one filesystem path per line, typed as the OS spells it
-                  className={cn(field, 'min-h-14 py-1 font-mono')}
-                  rows={2}
-                  spellCheck={false}
-                  value={draft.writable}
-                  // i18n-exempt: sample filesystem path, spelled the same in every language
-                  placeholder="~/.npm"
-                  onChange={(event) => update(index, { writable: event.target.value })}
-                />
-              </label>
+    <SettingsSubpageView title={t('missionIsolation.dialog.title')} parent={t('missionIsolation.section')} onBack={() => { if (!busy) onBack(); }}>
+      <p className="m-0 px-1 text-kit-ui text-kit-muted-foreground">
+        {t(drafts.length === 0 ? 'missionIsolation.dialog.empty' : 'missionIsolation.dialog.description')}
+      </p>
+      {drafts.map((draft, index) => (
+        <SettingsSection
+          key={index}
+          data-exception-row={index}
+          title={t(`missionIsolation.dialog.kind.${draft.kind}`)}
+          actions={
+            <IconButton size="sm" icon={<Trash2 />} className="text-kit-muted-foreground"
+              aria-label={t('missionIsolation.dialog.remove', { name: draft.name || '…' })}
+              onClick={() => setDrafts((current) => current.filter((_, i) => i !== index))} />
+          }
+        >
+          <SettingsRow variant="select" title={t(`missionIsolation.dialog.nameLabel.${draft.kind}`)} control={(p) => (
+            <div className="w-56 max-w-full">
+              <Input {...p} size="sm" value={draft.name} maxLength={128} spellCheck={false} autoFocus={draft.name === ''}
+                placeholder={t(`missionIsolation.dialog.namePlaceholder.${draft.kind}`)}
+                onChange={(event) => update(index, { name: event.target.value })} />
             </div>
-          ))}
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={() => add('agent')}>
-              <Plus className="mr-1 size-3.5" aria-hidden />{t('missionIsolation.dialog.addAgent')}
-            </Button>
-            <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={() => add('project')}>
-              <Plus className="mr-1 size-3.5" aria-hidden />{t('missionIsolation.dialog.addProject')}
-            </Button>
-          </div>
-          {problem && drafts.length > 0 && (
-            <p role="alert" className="m-0 flex items-start gap-1.5 text-[12px] text-warning">
-              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />{problem}
-            </p>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCancel}>{t('missionIsolation.dialog.cancel')}</Button>
-          <Button
-            type="button" size="sm" disabled={busy || problem !== null}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await onSave(fromDrafts(drafts));
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {t('missionIsolation.dialog.save')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          )} />
+          <SettingsRow variant="switch" title={t('missionIsolation.dialog.sockets')}
+            control={(p) => <Switch {...p} checked={draft.unixSockets} onCheckedChange={(checked) => update(index, { unixSockets: checked })} />} />
+          <SettingsRow variant="stacked" title={t('missionIsolation.dialog.writable')} control={(p) => (
+            <div>
+              <Textarea {...p} rows={3} spellCheck={false} value={draft.writable}
+                // code-font: one filesystem path per line, typed as the OS spells it
+                className="font-mono"
+                // i18n-exempt: sample filesystem path, spelled the same in every language
+                placeholder="~/.npm"
+                onChange={(event) => update(index, { writable: event.target.value })} />
+            </div>
+          )} />
+        </SettingsSection>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" icon={<Plus />} onClick={() => add('agent')}>{t('missionIsolation.dialog.addAgent')}</Button>
+        <Button size="sm" icon={<Plus />} onClick={() => add('project')}>{t('missionIsolation.dialog.addProject')}</Button>
+      </div>
+      {problem && drafts.length > 0 && <p role="alert" className={`m-0 px-1 text-kit-small ${WARNING}`}>{problem}</p>}
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" disabled={busy} onClick={onBack}>{t('missionIsolation.dialog.cancel')}</Button>
+        <Button
+          variant="primary" loading={busy} disabled={problem !== null}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await onSave(fromDrafts(drafts));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {t('missionIsolation.dialog.save')}
+        </Button>
+      </div>
+    </SettingsSubpageView>
   );
-}
-
-function Note({ children }: { children: string }): ReactElement {
-  return <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">{children}</p>;
 }

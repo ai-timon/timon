@@ -1,351 +1,190 @@
 'use client';
 
 /**
- * The account's own page: name, picture, login email, password, and the
- * licence key of the instance (`LicenseSection`), and who the account uses
- * Timon for, with the partner program application of an agency (`AgencyOfferRow`).
+ * The account's own page: name, picture, login email, password, the
+ * plugins acting for the account (`AccountLinksSettings`), the licence key of
+ * the instance (`LicenseSection`), and who the account uses Timon for, with the
+ * partner program application of an agency (`AgencyOfferRow`).
  *
  * Reachable by EVERY signed-in account (see `SELF_SERVICE_PAGES`), for the
  * same reason password rotation is: an identity one has to ask a superadmin to
  * edit is an identity people end up sharing.
  *
- * The email is the one field that does not save on the spot — see
- * `EmailSection`.
+ * The email is the one field that does not save on the spot — see `EmailPage`.
  */
 
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { MoreHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
-import { Copy, Trash2, Upload } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { PasswordDialog } from '@/components/password-dialog';
-import { UserAvatar, joinName, splitName } from '@/components/user-avatar';
-import { refreshMe, useMe } from '@/hooks/use-me';
-import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/image-upload';
+import { Button } from '@/components/kit/actions/button';
+import { IconButton } from '@/components/kit/actions/icon-button';
+import { Input } from '@/components/kit/actions/input';
+import { Avatar } from '@/components/kit/display/avatar';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { Menu } from '@/components/kit/overlays/menu';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { LogoCropDialog, type LogoCropSource } from '@/components/logo-crop-dialog';
+import { AccountLinksSettings } from '@/components/plugin-permissions/account-links-settings';
+import { AgencyOfferRow } from '@/components/settings/agency-offer-row';
+import { PaneNote, PaneSkeleton } from '@/components/settings/settings-pane';
+import { joinName, splitName } from '@/components/user-avatar';
+import { refreshMe, useMe } from '@/hooks/use-me';
 import type { PublicUser } from '@/lib/auth';
 import { t } from '@/lib/i18n';
-import { confirmEmailLink } from '@/lib/confirm-email-link';
-import { LicenseSection } from './license-section';
+import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/image-upload';
 import { ConfirmEmailRow } from './confirm-email-row';
-import { AgencyOfferRow } from '@/components/settings/agency-offer-row';
+import { LicenseSection } from './license-section';
+import { EmailPage, PasswordPage, readError } from './sign-in-pages';
 
-/** Section chrome, so the three blocks below read as one page. */
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}): ReactElement {
+async function patchProfile(body: Record<string, unknown>, success: string): Promise<void> {
+  const response = await fetch('/api/ui/auth/profile', {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(await readError(response, t('profile.saveError')));
+  await refreshMe();
+  toast.success(success);
+}
+
+const report = (error: unknown): void => { toast.error(error instanceof Error ? error.message : t('profile.saveError')); };
+
+function PictureRow({ user }: { user: PublicUser }): ReactElement {
+  const [source, setSource] = useState<LogoCropSource | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const picture = user.avatar_url;
+
+  function pick(picked: File | null | undefined): void {
+    if (!picked) return;
+    if (!picked.type.startsWith('image/')) { toast.error(t('profile.imageInvalid')); return; }
+    if (picked.size > MAX_IMAGE_UPLOAD_BYTES) { toast.error(t('profile.imageTooLarge')); return; }
+    // A profile picture is shown in a circle too: same framing dialog, same
+    // zoom and background controls as a project logo or an agent avatar.
+    setSource(picked);
+  }
+
   return (
-    <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
-      <h2 className="m-0 text-sm font-semibold">{title}</h2>
-      <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-      <div className="mt-4">{children}</div>
-    </section>
+    <SettingsRow
+      variant="action"
+      title={t('profile.pictureTitle')}
+      description={t('profile.identityDescription')}
+      head={<Avatar name={user.name.trim() || user.email} src={picture ?? undefined} decorative />}
+      aside={picture ? (
+        <Menu title={t('profile.pictureTitle')} trigger={<IconButton size="sm" icon={<MoreHorizontal />} className="text-kit-muted-foreground" aria-label={t('providerPage.more')} />}
+          groups={[{ items: [
+            { label: t('profile.avatarAdjust'), onSelect: () => setSource(picture) },
+            { label: t('profile.avatarRemove'), danger: true, onSelect: () => { void patchProfile({ avatar_url: null }, t('profile.avatarRemoved')).catch(report); } },
+          ] }]} />
+      ) : undefined}
+      control={() => <>
+        <input ref={file} type="file" accept="image/*" className="hidden" aria-hidden="true" tabIndex={-1}
+          onChange={(event) => { pick(event.target.files?.[0]); event.target.value = ''; }} />
+        <Button size="sm" disabled={source !== null} onClick={() => file.current?.click()}>{t(picture ? 'profile.avatarReplace' : 'profile.avatarUpload')}</Button>
+        <LogoCropDialog
+          source={source}
+          endpoint="/api/uploads/avatars"
+          onCancel={() => setSource(null)}
+          onUploaded={(url) => {
+            setSource(null);
+            void patchProfile({ avatar_url: url }, t('profile.avatarSaved')).catch(report);
+          }}
+        />
+      </>}
+    />
   );
 }
 
-async function readError(response: Response, fallback: string): Promise<string> {
-  const body = await response.json().catch(() => ({}));
-  return (body as { error?: string }).error ?? fallback;
+/** One half of the name. Saved on leaving the field, or on Enter. */
+function NameRow({ title, autoComplete, value, busy, onSave }: {
+  title: string;
+  autoComplete: string;
+  value: string;
+  busy: boolean;
+  /** `false`: refused, the field goes back to the saved name. */
+  onSave: (value: string) => Promise<boolean>;
+}): ReactElement {
+  const [draft, setDraft] = useState(value);
+  // The saved name is the source of truth: another tab, or a superadmin
+  // renaming the account, must not be overwritten by a stale draft.
+  useEffect(() => { setDraft(value); }, [value]);
+  const commit = async (): Promise<void> => {
+    if (draft.trim() === value || busy) return;
+    if (!await onSave(draft)) setDraft(value);
+  };
+  return (
+    <SettingsRow variant="select" title={title} control={(p) => (
+      <div className="w-56 max-w-full">
+        <Input {...p} size="sm" autoComplete={autoComplete} value={draft} disabled={busy}
+          onChange={(event) => setDraft(event.target.value)} onBlur={() => void commit()}
+          onKeyDown={(event) => { if (event.key === 'Enter') void commit(); }} />
+      </div>
+    )} />
+  );
 }
 
 function IdentitySection({ user }: { user: PublicUser }): ReactElement {
-  const initial = splitName(user.name);
-  const [first, setFirst] = useState(initial.first);
-  const [last, setLast] = useState(initial.last);
+  const { first, last } = splitName(user.name);
   const [busy, setBusy] = useState(false);
-  const [avatarSource, setAvatarSource] = useState<LogoCropSource | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
 
-  // The saved name is the source of truth: another tab, or a superadmin
-  // renaming the account, must not be overwritten by a stale draft.
-  useEffect(() => {
-    const parts = splitName(user.name);
-    setFirst(parts.first);
-    setLast(parts.last);
-  }, [user.name]);
-
-  async function patch(body: Record<string, unknown>, success: string): Promise<void> {
-    const response = await fetch('/api/ui/auth/profile', {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(await readError(response, t('profile.saveError')));
-    await refreshMe();
-    toast.success(success);
-  }
-
-  async function saveName(): Promise<void> {
-    const name = joinName(first, last);
-    if (!name) {
-      toast.error(t('profile.nameRequired'));
-      return;
-    }
+  async function save(name: string): Promise<boolean> {
+    if (!name) { toast.error(t('profile.nameRequired')); return false; }
     setBusy(true);
     try {
-      await patch({ name }, t('profile.saved'));
+      await patchProfile({ name }, t('profile.saved'));
+      return true;
     } catch (error) {
-      toast.error((error as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function pickAvatar(file: File | null | undefined): void {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      toast.error(t('profile.imageInvalid'));
-      return;
-    }
-    if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
-      toast.error(t('profile.imageTooLarge'));
-      return;
-    }
-    // A profile picture is shown in a circle too: same framing dialog, same
-    // zoom and background controls as a project logo or an agent avatar.
-    setAvatarSource(file);
-  }
-
-  return (
-    <Section title={t('profile.identityTitle')} description={t('profile.identityDescription')}>
-      <div className="flex flex-wrap items-center gap-4">
-        <UserAvatar user={user} className="size-16 text-base" />
-        <div className="flex flex-wrap gap-2">
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(event) => { pickAvatar(event.target.files?.[0]); event.target.value = ''; }}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={avatarSource !== null}
-            onClick={() =>
-              user.avatar_url ? setAvatarSource(user.avatar_url) : fileRef.current?.click()
-            }
-          >
-            <Upload className="size-3.5" />
-            {t('profile.avatarUpload')}
-          </Button>
-          {user.avatar_url && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={avatarSource !== null}
-              onClick={() => fileRef.current?.click()}
-            >
-              {t('profile.avatarReplace')}
-            </Button>
-          )}
-          <LogoCropDialog
-            source={avatarSource}
-            endpoint="/api/uploads/avatars"
-            onCancel={() => setAvatarSource(null)}
-            onUploaded={(url) => {
-              setAvatarSource(null);
-              void patch({ avatar_url: url }, t('profile.avatarSaved')).catch((e: Error) =>
-                toast.error(e.message),
-              );
-            }}
-          />
-          {user.avatar_url && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={avatarSource !== null}
-              onClick={() => { void patch({ avatar_url: null }, t('profile.avatarRemoved')).catch((e: Error) => toast.error(e.message)); }}
-            >
-              <Trash2 className="size-3.5" />
-              {t('profile.avatarRemove')}
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <form
-        className="mt-5 grid gap-3 sm:grid-cols-2"
-        onSubmit={(event) => { event.preventDefault(); void saveName(); }}
-      >
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="profile-first">{t('profile.firstName')}</Label>
-          <Input
-            id="profile-first"
-            autoComplete="given-name"
-            value={first}
-            onChange={(event) => { setFirst(event.target.value); }}
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="profile-last">{t('profile.lastName')}</Label>
-          <Input
-            id="profile-last"
-            autoComplete="family-name"
-            value={last}
-            onChange={(event) => { setLast(event.target.value); }}
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <Button type="submit" size="sm" disabled={busy || joinName(first, last) === user.name}>
-            {busy ? t('profile.saving') : t('profile.save')}
-          </Button>
-        </div>
-      </form>
-    </Section>
-  );
-}
-
-/**
- * Moving the login identity.
- *
- * The daemon parks the address until the confirmation link is followed, and
- * there is no mailer in the product — invitations are handed over the same
- * way. So the link is shown here to be copied and sent; nothing pretends an
- * email went out. Every superadmin is notified daemon-side.
- */
-function EmailSection({ user, unverified }: { user: PublicUser; unverified: boolean }): ReactElement {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [link, setLink] = useState<string | null>(null);
-
-  async function submit(): Promise<void> {
-    setBusy(true);
-    try {
-      const response = await fetch('/api/ui/auth/email', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email, current_password: password }),
-      });
-      if (!response.ok) {
-        toast.error(await readError(response, t('profile.emailError')));
-        return;
-      }
-      const body = await response.json() as { token: string };
-      setLink(confirmEmailLink(window.location.origin, body.token));
-      setPassword('');
-      toast.success(t('profile.emailRequested'));
-    } catch (error) {
-      // Without this the request just fails silently: `finally` clears the
-      // spinner and nothing on screen changes.
-      toast.error((error as Error).message || t('profile.emailError'));
+      report(error);
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Section title={t('profile.emailTitle')} description={t('profile.emailDescription')}>
-      {unverified && <div className="mb-4"><ConfirmEmailRow email={user.email} /></div>}
-      <p className="text-xs text-muted-foreground">
-        {t('profile.currentEmail')} <span className="font-medium text-foreground">{user.email}</span>
-      </p>
-      <form
-        className="mt-4 grid gap-3 sm:grid-cols-2"
-        onSubmit={(event) => { event.preventDefault(); void submit(); }}
-      >
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="profile-email">{t('profile.newEmail')}</Label>
-          <Input
-            id="profile-email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => { setEmail(event.target.value); }}
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="profile-email-password">{t('session.currentPassword')}</Label>
-          <Input
-            id="profile-email-password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => { setPassword(event.target.value); }}
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <Button type="submit" size="sm" disabled={busy || !email.trim() || password.length === 0}>
-            {busy ? t('profile.emailSending') : t('profile.emailSubmit')}
-          </Button>
-        </div>
-      </form>
-
-      {link && (
-        <div className="mt-4 rounded-md border border-border bg-muted/40 p-3">
-          <p className="text-xs text-muted-foreground">{t('profile.emailLinkHint')}</p>
-          <p /* code-font: link to copy */ className="mt-2 break-all font-mono text-[11px]">{link}</p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="mt-2"
-            onClick={() => {
-              void navigator.clipboard.writeText(link)
-                .then(() => toast.success(t('profile.emailLinkCopied')))
-                .catch(() => toast.error(t('profile.emailLinkCopyFailed')));
-            }}
-          >
-            <Copy className="size-3.5" />
-            {t('profile.emailLinkCopy')}
-          </Button>
-        </div>
-      )}
-    </Section>
+    <SettingsSection title={t('profile.identityTitle')}>
+      <PictureRow user={user} />
+      <NameRow title={t('profile.firstName')} autoComplete="given-name" value={first} busy={busy} onSave={(value) => save(joinName(value, last))} />
+      <NameRow title={t('profile.lastName')} autoComplete="family-name" value={last} busy={busy} onSave={(value) => save(joinName(first, value))} />
+    </SettingsSection>
   );
 }
 
-function PasswordSection(): ReactElement {
-  const [open, setOpen] = useState(false);
-  return (
-    <Section title={t('session.changePassword')} description={t('session.passwordHint')}>
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-        {t('session.changePassword')}
-      </Button>
-      <PasswordDialog open={open} onOpenChange={setOpen} />
-    </Section>
-  );
-}
-
-/** `embedded`: inside Settings, which has its own title, margins and scroll. */
-export function ProfileClient({ embedded = false }: { embedded?: boolean }): ReactElement {
+/** `embedded`: inside Settings, which has its own title, margins and scroll. `children`: what Settings adds under the account. */
+export function ProfileClient({ embedded = false, children }: { embedded?: boolean; children?: ReactNode }): ReactElement {
   const me = useMe();
   const user = me?.user;
+  const [page, setPage] = useState<'email' | 'password' | 'license' | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const back = () => setPage(null);
+  const parent = t(embedded ? 'session.account' : 'profile.title');
 
-  if (!user) {
-    return (
-      <div className={embedded ? 'text-sm text-muted-foreground' : 'relative z-[1] p-7 text-sm text-muted-foreground'}>{t('route.loading')}</div>
-    );
+  let content: ReactNode;
+  if (!user) content = embedded ? <PaneSkeleton rows={4} /> : <PaneNote>{t('route.loading')}</PaneNote>;
+  else if (page === 'email') content = <EmailPage current={user.email} parent={parent} onBack={back} />;
+  else if (page === 'password') content = <PasswordPage parent={parent} onBack={back} />;
+  else {
+    const license = <LicenseSection canEdit={user.is_superadmin} embedded={embedded} entering={page === 'license'} onEntering={(entering) => setPage(entering ? 'license' : null)} />;
+    const links = <AccountLinksSettings reading={link} onRead={setLink} parent={parent} />;
+    content = page === 'license' ? license : link !== null ? links : <>
+      <IdentitySection user={user} />
+      <SettingsSection title={t('profile.signInTitle')}>
+        {me?.emailUnverified === true && <ConfirmEmailRow email={user.email} />}
+        <SettingsRow variant="link" title={t('profile.emailTitle')} description={user.email} onOpen={() => setPage('email')} />
+        <SettingsRow variant="link" title={t('session.changePassword')} onOpen={() => setPage('password')} />
+      </SettingsSection>
+      {links}
+      {license}
+      <AgencyOfferRow />
+      {children}
+    </>;
   }
 
+  if (embedded) return <div className="flex min-w-0 flex-col gap-5">{content}</div>;
   return (
-    <div className={embedded ? 'min-w-0' : 'relative z-[1] flex h-full flex-col gap-4 overflow-auto px-7 pt-5 pb-8'}>
-      {!embedded && (
-        <div>
-          <h1 className="m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            {t('profile.eyebrow')}
-          </h1>
-          <div className="mt-1 text-[22px] font-semibold -tracking-[0.01em]">{t('profile.title')}</div>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t('profile.description')}</p>
-        </div>
-      )}
-      <div className="grid max-w-3xl gap-4">
-        <IdentitySection user={user} />
-        <EmailSection user={user} unverified={me?.emailUnverified === true} />
-        <PasswordSection />
-        <LicenseSection canEdit={user.is_superadmin} />
-        <AgencyOfferRow />
+    <div className="relative z-[1] h-full overflow-auto px-4 pb-8 pt-5 sm:px-7">
+      <div className="mx-auto flex max-w-[720px] flex-col gap-5">
+        {page === null && link === null && <h1 className="m-0 text-kit-h1 text-kit-foreground">{t('profile.title')}</h1>}
+        {content}
       </div>
     </div>
   );

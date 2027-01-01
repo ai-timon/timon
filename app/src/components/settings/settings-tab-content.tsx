@@ -22,10 +22,9 @@ import { VoiceDictationSettings } from '@/components/voice-dictation-settings';
 import { DictationEnginesSettings } from '@/components/dictation/dictation-engines-settings';
 import { SecretsClient } from '@/plugins-client/secrets-vault/secrets-page';
 import { WebUiSettings } from '@/components/webui-settings';
-import { AccountLinksSettings } from '@/components/plugin-permissions/account-links-list';
 import { SettingsSection } from '@/components/kit/settings/settings-section';
-import { KeyRowsProvider } from '@/components/settings/settings-key-rows';
-import { SettingsRow, type Setting } from '@/components/settings/settings-row';
+import { KeyRow, KeyRowsProvider } from '@/components/settings/settings-key-rows';
+import type { Setting } from '@/components/settings/settings-row';
 import { t } from '@/lib/i18n';
 import { SlotKeyed } from '@/lib/plugin-host/render';
 import { NativeCategoryGraft } from '@/lib/plugin-host/settings-graft';
@@ -42,6 +41,7 @@ export function TabContent({
   highlighted,
   onDraft,
   onSave,
+  onRefused,
   superadmin,
   onPluginsChanged,
 }: {
@@ -56,11 +56,12 @@ export function TabContent({
   highlighted: string | null;
   onDraft: (key: string, value: string) => void;
   onSave: (key: string, value: string | null) => void;
+  onRefused: (key: string, refused: boolean) => void;
   superadmin: boolean;
   onPluginsChanged: () => Promise<void>;
 }): ReactElement | null {
   const { open, select } = useSettingsNavigation();
-  const page = { rows: new Map(rows.map((row) => [row.key, row])), drafts, saving, highlighted, onDraft, onSave };
+  const page = { rows: new Map(rows.map((row) => [row.key, row])), drafts, saving, highlighted, onDraft, onSave, onRefused };
   if (tab.kind === 'plugin') {
     // The webhooks belong to the host: a plugin's own section cannot hide them.
     return tab.origin === 'occupant'
@@ -85,10 +86,7 @@ export function TabContent({
         );
       case 'webui':
         return (
-          <div>
-            <p className="mb-4 max-w-[65ch] text-[13px] leading-snug text-muted-foreground">
-              {t('webuiSettings.description')}
-            </p>
+          <div className="flex flex-col gap-5">
             <WebUiSettings />
             {grafts}
           </div>
@@ -113,8 +111,6 @@ export function TabContent({
         return <MissionIsolationSettings />;
       case 'computerTimonAccess':
         return <ComputerTimonAccessSettings />;
-      case 'accountLinks':
-        return <AccountLinksSettings />;
       case 'privacy':
         return (
           <div className="flex flex-col gap-8">
@@ -137,17 +133,7 @@ export function TabContent({
     <div className="flex flex-col gap-5">
       {rows.length > 0 && (
         <SettingsSection>
-          {rows.map((s) => (
-            <SettingsRow
-              key={s.key}
-              setting={s}
-              draft={drafts[s.key]}
-              saving={saving === s.key}
-              highlighted={highlighted === s.key}
-              onDraft={onDraft}
-              onSave={onSave}
-            />
-          ))}
+          <KeyRowsProvider value={page}>{rows.map((row) => <KeyRow key={row.key} id={row.key} />)}</KeyRowsProvider>
         </SettingsSection>
       )}
       {grafts}

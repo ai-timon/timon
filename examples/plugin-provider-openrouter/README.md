@@ -32,5 +32,5 @@ To adapt the pack to another provider with a fixed OpenAI Responses endpoint,
 copy the folder, change `name`, `timon.id`, the backend `id`, `baseUrl`, the
 `BACKEND_<NAME>_API_KEY` variable in both places and `modelsEndpoint`. For an
 address that differs for each user, such as a self-hosted LiteLLM proxy, a pack
-brings nothing: add the backend from **Settings → AI models → LLM backends**
+brings nothing: add the backend from **Settings → AI models → Providers**
 instead.

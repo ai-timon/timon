@@ -144,3 +144,25 @@ test('a pane that shows a page of its own hands its name and its way back to the
   assert.deepEqual(published, [{ tab: 'backends', title: 'Acme' }]);
   assert.equal(back, 1);
 });
+
+test('a number refused over a valid draft holds the save bar, and cancelling takes the error away with it', async (t) => {
+  const w = await mountSettings(t, { param: 'missions/capacity', width: 1000, rows: [{ key: 'TIMON_MISSION_MEM_MAX_GB', type: 'int', value: 4, group: 'Resources' }] });
+  const field = () => w.doc.querySelector<HTMLInputElement>('[data-setting="TIMON_MISSION_MEM_MAX_GB"] input')!;
+  const leave = async (value: string) => {
+    await w.act(() => { field().focus(); });
+    await w.type(field(), value);
+    await w.act(() => { field().blur(); });
+    await w.flush();
+  };
+  await leave('6');
+  assert.equal(w.button('Save')?.disabled, false, 'a valid draft can be saved');
+  await leave('6.5');
+  assert.equal(field().getAttribute('aria-invalid'), 'true');
+  assert.equal(w.button('Save')?.disabled, true, 'the 6 kept behind what the field shows cannot');
+  await w.click(w.button('Cancel'));
+  assert.equal(field().value, '4');
+  assert.equal(field().getAttribute('aria-invalid'), null);
+  assert.doesNotMatch(w.doc.querySelector('[data-setting="TIMON_MISSION_MEM_MAX_GB"]')!.textContent!, /whole number/i);
+  await leave('7');
+  assert.equal(w.button('Save')?.disabled, false, 'and the bar is free again');
+});

@@ -6,15 +6,19 @@
  * a copied path went stale every time a tab was renamed or moved (TODO #447:
  * "Settings → Voice", "Settings › Backends"). `settings-path.test.ts` refuses
  * a hand-written path in the locale files.
+ *
+ * A former address is named where the tab is now: a plugin built before a move
+ * still sends people to the right place.
  */
 import { t } from './i18n';
-import type { SettingsCategoryId } from './settings-layout';
+import { formatSettingsParam, parseSettingsParam, type SettingsCategoryId } from './settings-layout';
 
 const SEPARATOR = ' → ';
 
 export function settingsPath(category: SettingsCategoryId, tab?: string): string {
-  const parts = [t('nav.settings'), t(`settingsDialog.category.${category}`)];
-  if (tab) parts.push(t(`settingsDialog.tab.${category}.${tab}`));
+  const place = parseSettingsParam(formatSettingsParam({ category, tab: tab ?? null })) ?? { category, tab };
+  const parts = [t('nav.settings'), t(`settingsDialog.category.${place.category}`)];
+  if (place.tab) parts.push(t(`settingsDialog.tab.${place.category}.${place.tab}`));
   return parts.join(SEPARATOR);
 }
 

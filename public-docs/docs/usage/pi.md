@@ -55,7 +55,7 @@ A small model on your own machine reads the whole prompt again on each mission, 
 - Timon's own tools are the few it needs (documentation, closing a task, a message, a notification), the others are opened on demand;
 - the built-in browser is left out, and Pi does not add the skills, prompt templates or `AGENTS.md` files it finds on the machine.
 
-The same mode is a switch, **Local LLM mode**, in the LLM tab of the agent editor (a new agent that picks Pi starts with it on). What it keeps on depends on your machine, in **Settings → Local LLM**:
+The same mode is a switch, **Local LLM mode**, in the LLM tab of the agent editor (a new agent that picks Pi starts with it on). What it keeps on depends on your machine, in **Settings → AI models → Local LLM**:
 
 | Memory profile | For | Timon tools opened from the start | Browser | Forms | Pi's own context files | Titles |
 |---|---|---|---|---|---|---|

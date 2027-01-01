@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, other {요청 #개 대기 중}}"
   },
   "profile": {
-    "eyebrow": "계정",
     "title": "프로필",
-    "description": "이름, 사진, 로그인에 쓰는 주소, 비밀번호.",
     "identityTitle": "정체성",
     "identityDescription": "인스턴스 전체에서 표시되는 방식.",
+    "pictureTitle": "사진",
+    "avatarAdjust": "자르기 조정",
+    "signInTitle": "로그인",
     "firstName": "이름",
     "lastName": "성",
-    "save": "저장",
-    "saving": "저장 중…",
     "saved": "프로필이 업데이트되었습니다.",
     "saveError": "프로필을 업데이트할 수 없습니다.",
     "nameRequired": "이름이 필요합니다.",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "링크를 복사할 수 없습니다."
   },
   "licensePage": {
-    "eyebrow": "계정",
     "title": "라이선스",
-    "description": "이 설치가 사용하는 라이선스와 키를 입력하는 곳.",
     "currentTitle": "현재 라이선스",
     "plan": "요금제",
     "planUnnamed": "이름 없는 요금제",
@@ -473,6 +470,8 @@
     "noneTitle": "Free — 라이선스 필요 없음",
     "noneDescription": "Timon은 활성 최고 관리자 한 명에 대해 모든 기능과 플러그인을 로컬에서 제공합니다. 키, 등록, 갱신이 필요 없습니다. 계정을 추가할 때만 라이선스를 활성화하세요.",
     "buy": "{domain}에서 라이선스 보기",
+    "offersTitle": "다른 요금제",
+    "offersOpen": "보기",
     "replaceTitle": "라이선스 교체",
     "machineTitle": "이 컴퓨터",
     "machineDescription": "라이선스를 함께 쓰는 다른 설치와 구분할 수 있도록 이 설치에 이름을 지정하세요. 이름은 한 번만 설정할 수 있으며 바꿀 수 없습니다.",
@@ -523,13 +522,10 @@
     "retry": "다시 시도"
   },
   "activate": {
-    "title": "Timon 활성화",
-    "description": "받은 활성화 키(라이선스 서버와 교환) 또는 라이선스 토큰(로컬에서 확인, 네트워크 불필요)을 붙여넣으세요.",
     "rejected": "라이선스가 거부됨",
     "deviceMismatch": "이 기기는 {device}입니다",
     "installed": "라이선스 설치됨 — 에디션 {edition}. 지금 모듈을 업데이트하는 중입니다.",
     "checking": "확인 중…",
-    "submit": "라이선스 설치",
     "downgradeConfirm": "이 라이선스는 설치된 라이선스보다 권한이 적습니다 ({current} → {next}). 그래도 교체하시겠습니까?",
     "downgradeCancelled": "현재 라이선스를 유지했습니다."
   },
@@ -783,7 +779,6 @@
   },
   "agentTrash": {
     "title": "삭제된 에이전트",
-    "help": "삭제된 에이전트는 설정, 시스템 프롬프트, 정체성 문서, 메모리와 함께 여기서 기다립니다. 복원하면 원래 이름으로 돌아옵니다.",
     "off": "휴지통이 꺼져 있습니다. 에이전트 삭제는 되돌릴 수 없습니다.",
     "keptForever": "영구 삭제할 때까지 보관됩니다.",
     "keptDays": "삭제 후 {days}일이 지나면 영구 삭제됩니다.",
@@ -796,7 +791,6 @@
     "restore": "복원",
     "restoreLabel": "{name} 복원",
     "restored": "{name} 복원됨",
-    "purge": "영구 삭제",
     "purgeLabel": "{name} 영구 삭제",
     "purgeConfirm": "{name}을(를) 영구 삭제하시겠습니까? 이후에는 파일을 복구할 수 없습니다.",
     "purged": "{name} 영구 삭제됨",
@@ -1080,9 +1074,11 @@
       "models": "AI 모델",
       "missions": "미션",
       "memory": "메모리",
-      "network": "접근 및 네트워크",
+      "network": "기기 및 네트워크",
+      "integrations": "연동",
+      "tools": "도구",
       "system": "시스템",
-      "secrets": "시크릿",
+      "security": "보안 및 데이터",
       "plugins": "플러그인",
       "notifications": "알림",
       "voice": "음성",
@@ -1091,7 +1087,6 @@
     "tab": {
       "interface": {
         "appearance": "모양",
-        "terminal": "터미널",
         "general": "일반"
       },
       "models": {
@@ -1114,23 +1109,17 @@
         "night": "야간 작업"
       },
       "network": {
-        "webui": "웹 인터페이스",
         "devices": "기기",
         "mobile-app": "모바일 앱",
-        "urls": "URL 및 푸시",
-        "browser": "브라우저"
+        "machines": "컴퓨터",
+        "webui": "웹 인터페이스",
+        "urls": "주소"
       },
       "system": {
-        "installation": "설치",
         "updates": "업데이트",
-        "backup": "백업 및 휴지통",
-        "diagnostics": "로그 및 보존",
+        "installation": "설치",
         "desktop": "데스크톱 앱",
-        "privacy": "개인정보"
-      },
-      "secrets": {
-        "vault": "볼트",
-        "connections": "연결"
+        "diagnostics": "로그 및 보존"
       },
       "notifications": {
         "alerts": "알림"
@@ -1141,6 +1130,18 @@
       },
       "agents": {
         "instructions": "지침"
+      },
+      "integrations": {
+        "connections": "연결"
+      },
+      "tools": {
+        "browser": "브라우저",
+        "terminal": "터미널"
+      },
+      "security": {
+        "vault": "볼트",
+        "privacy": "개인정보",
+        "backup": "백업 및 휴지통"
       }
     }
   },
@@ -1155,7 +1156,6 @@
     "tabKeywords": {
       "interface": {
         "appearance": "테마 어두운 밝은 모드 색상 색 팔레트 모양 스킨 theme dark light colors",
-        "terminal": "셸 콘솔 터미널 글꼴 shell console pty font",
         "general": "언어 로케일 한국어 영어 번역 language locale english translation 크기 확대 Enter 손"
       },
       "models": {
@@ -1178,23 +1178,16 @@
         "night": "종합 규칙 야간 synthesize rules 점수 순위 관련성 score relevance 드림 밤 아이디어 기회 dreams ideas"
       },
       "network": {
-        "webui": "원격 접근 tailscale 공개 포트 LAN 수신 대기 비밀번호 공유 remote access public port",
         "devices": "기기 페어링 코드 승인 취소 연결됨 컴퓨터 원격 휴대폰 태블릿 세션 device pairing",
         "mobile-app": "모바일 앱 휴대폰 스마트폰 iphone ios android qr 코드 릴레이 tailscale cloudflare 페어링 연결 스캔 알림",
-        "urls": "URL 도메인 traefik https http 호스트 출처 푸시 vapid domain host",
-        "browser": "chrome devtools playwright 프록시 docker 이미지 웹 proxy image"
+        "webui": "원격 접근 tailscale 공개 포트 LAN 수신 대기 비밀번호 공유 remote access public port",
+        "urls": "URL 도메인 traefik https http 호스트 출처 푸시 vapid domain host"
       },
       "system": {
-        "installation": "버전 정보 설치 서비스 데몬 작업 launchagent systemd 경로 데이터 폴더 로그 포트 내보내기 가져오기 백업 업데이트 version service daemon export import update",
         "updates": "업데이트 새 버전 확인 다운로드 설치 프로그램 릴리스 노트 자동 update",
-        "backup": "백업 아카이브 야간 복원 보관 보존 일수 휴지통 삭제된 에이전트 복구 실행 취소 영구 삭제 backup restore trash",
-        "diagnostics": "진단 로그 디버그 기타 인프라 문제 해결 logs debug",
+        "installation": "버전 정보 설치 서비스 데몬 작업 launchagent systemd 경로 데이터 폴더 로그 포트 내보내기 가져오기 백업 업데이트 version service daemon export import update",
         "desktop": "제거 삭제 electron 앱 uninstall remove",
-        "privacy": "개인정보 원격 측정 분석 사용 통계 익명 추적 거부 privacy telemetry analytics"
-      },
-      "secrets": {
-        "vault": "API 키 토큰 비밀번호 자격 증명 볼트 환경 변수 api keys tokens credentials vault",
-        "connections": "플러그인 연결 서비스 게이트웨이 URL API 키 승인 네트워크 plugin connections approval"
+        "diagnostics": "진단 로그 디버그 기타 인프라 문제 해결 logs debug"
       },
       "notifications": {
         "alerts": "푸시 알림 경고 브라우저 소리 배지 push alerts sound vapid"
@@ -1205,6 +1198,18 @@
       },
       "agents": {
         "instructions": "시스템 프롬프트 규칙 언어 커밋 스타일 모든 에이전트 claude.md agents.md system prompt 시스템 프롬프트 규칙 에이전트 프리앰블 system prompt preamble"
+      },
+      "integrations": {
+        "connections": "플러그인 연결 서비스 게이트웨이 URL API 키 승인 네트워크 plugin connections approval"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright 프록시 docker 이미지 웹 proxy image",
+        "terminal": "셸 콘솔 터미널 글꼴 shell console pty font"
+      },
+      "security": {
+        "vault": "API 키 토큰 비밀번호 자격 증명 볼트 환경 변수 api keys tokens credentials vault",
+        "privacy": "개인정보 원격 측정 분석 사용 통계 익명 추적 거부 privacy telemetry analytics",
+        "backup": "백업 아카이브 야간 복원 보관 보존 일수 휴지통 삭제된 에이전트 복구 실행 취소 영구 삭제 backup restore trash"
       }
     },
     "rowKeywords": {
@@ -1229,7 +1234,6 @@
     "change": "대체 모델 변경",
     "defaultModel": "기본 모델",
     "noneShort": "최후 수단 없음",
-    "description": "백엔드의 할당량이 소진되면 이에 의존하는 미션과 작업이 연쇄적으로 멈추지 않고 대체 백엔드에서 다시 시작합니다.",
     "model": "대체 모델",
     "modelDescription": "작업, 시리즈, 모델 대응표 중 어느 것도 사용할 수 있는 대상을 제시하지 못할 때 최후 수단으로 쓰는 백엔드와 모델입니다.",
     "backendDefault": "{backend} · 기본 모델",
@@ -2177,7 +2181,6 @@
     "gone": "{name} 이라는 시크릿이 없습니다.",
     "saved": "시크릿이 저장되었습니다.",
     "confirmDelete": "{name}을(를) 삭제하시겠습니까? 이를 사용하는 에이전트는 접근 권한을 잃습니다.",
-    "confirmDeleteValue": "{name}의 이 값을 삭제할까요?",
     "notConfigured": "설정 안 됨",
     "newTitle": "새 시크릿",
     "newHint": "프로젝트, 에이전트 또는 플러그인에 열기 전까지 아무도 받지 않습니다.",
@@ -2298,10 +2301,8 @@
       "none": "사용 가능한 항목 없음"
     },
     "access": {
-      "receivedBy": "받는 대상",
       "remove": "제거",
-      "addRecipient": "추가",
-      "deleteValue": "이 값 삭제"
+      "addRecipient": "추가"
     },
     "apart": {
       "title": "별도 값",
@@ -2332,6 +2333,10 @@
         "erase": "삭제",
         "fill": "브라우저에 입력"
       }
+    },
+    "vault": {
+      "count": "{count, plural, other {시크릿 #개}}",
+      "countToCheck": "확인 필요 {count}개"
     }
   },
   "pluginsPage": {
@@ -2501,7 +2506,6 @@
     "emptyBody": "진행 중이거나 대기 중인 작업이 없습니다."
   },
   "systemSettings": {
-    "description": "이 컴퓨터에서 Timon이 실행되는 방식. 이 탭은 최고 관리자만 볼 수 있습니다.",
     "forbidden": "최고 관리자만 설치 정보를 볼 수 있습니다.",
     "loadError": "설치 정보를 읽을 수 없습니다. 데몬이 실행 중인지 확인하세요.",
     "unknown": "알 수 없음",
@@ -2574,6 +2578,8 @@
     "dataTitle": "내보내기 및 가져오기",
     "exportWhy": "데이터 폴더에 쓰는 데이터의 이동식 아카이브입니다. 시크릿은 포함되지 않습니다.",
     "export": "내 데이터 내보내기",
+    "exportAction": "내보내기",
+    "import": "아카이브 가져오기",
     "exporting": "내보내는 중…",
     "exported": "아카이브 기록됨: {path}",
     "exportFailed": "내보내기에 실패했습니다.",
@@ -2586,14 +2592,12 @@
     "reportPreparing": "준비하는 중…",
     "saveReport": "보고서 저장",
     "showReport": "보고서 표시",
-    "hideReport": "보고서 숨기기",
     "openLogs": "로그 폴더 열기",
     "openAbout": "Timon 정보 및 서드파티 라이선스",
     "reportCopied": "진단이 복사되었습니다: 지원 요청(Discord, 이메일)에 붙여넣으세요.",
     "reportCopyFailed": "클립보드가 복사를 거부했습니다: 아래 보고서를 선택해 직접 복사하거나 저장하세요.",
     "reportSaved": "보고서를 {name}(으)로 다운로드했습니다.",
     "reportFailed": "보고서를 준비할 수 없습니다.",
-    "findingsTitle": "감지됨",
     "findingsNone": "알려진 문제가 감지되지 않았습니다.",
     "logsFolder": "로그 폴더",
     "logsFolderHint": "데몬과 앱에 대해 하루에 파일 하나씩, 기본 14일 동안 보관됩니다 (로그 보존 설정). 최신 줄은 각 파일의 끝에 있습니다."
@@ -2949,7 +2953,6 @@
         "none": "없음"
       }
     },
-    "intro": "모든 LLM 공급자와 모델을 관리합니다. 변경 사항은 Timon을 다시 시작하지 않고 적용됩니다.",
     "saved": "공급자가 업데이트되었습니다.",
     "keyHintEdit": "저장된 키를 유지하려면 비워 두세요. 입력하면 볼트의 키를 대체하며 다시 표시되지 않습니다.",
     "picto": {

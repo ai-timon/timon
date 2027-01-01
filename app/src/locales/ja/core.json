@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, other {# 件のリクエストが回答待ち}}"
   },
   "profile": {
-    "eyebrow": "アカウント",
     "title": "プロフィール",
-    "description": "名前、写真、サインインに使うメールアドレス、パスワード。",
     "identityTitle": "アイデンティティ",
     "identityDescription": "インスタンス全体でのあなたの表示方法。",
+    "pictureTitle": "写真",
+    "avatarAdjust": "切り抜きを調整",
+    "signInTitle": "サインイン",
     "firstName": "名",
     "lastName": "姓",
-    "save": "保存",
-    "saving": "保存中…",
     "saved": "プロフィールを更新しました。",
     "saveError": "プロフィールを更新できませんでした。",
     "nameRequired": "名前は必須です。",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "リンクをコピーできませんでした。"
   },
   "licensePage": {
-    "eyebrow": "アカウント",
     "title": "ライセンス",
-    "description": "このインストールのライセンスと、キーの入力場所。",
     "currentTitle": "現在のライセンス",
     "plan": "プラン",
     "planUnnamed": "名前のないプラン",
@@ -473,6 +470,8 @@
     "noneTitle": "Free — ライセンス不要",
     "noneDescription": "Timon は、アクティブなスーパー管理者 1 名であれば、すべての機能とプラグインをローカルで利用できます。キー、登録、更新は不要です。ライセンスを有効化するのは、アカウントを追加する場合だけです。",
     "buy": "{domain} でライセンスを見る",
+    "offersTitle": "ほかのプラン",
+    "offersOpen": "見る",
     "replaceTitle": "ライセンスを置き換え",
     "machineTitle": "このマシン",
     "machineDescription": "ライセンスを共有する他のインストールと区別できるよう、このインストールに名前を付けてください。名前は一度だけ設定でき、変更できません。",
@@ -523,13 +522,10 @@
     "retry": "再試行"
   },
   "activate": {
-    "title": "Timon を有効化",
-    "description": "受け取ったアクティベーションキー (ライセンスサーバーと交換) またはライセンストークン (ローカルで検証、ネットワーク不要) を貼り付けてください。",
     "rejected": "ライセンスが拒否されました",
     "deviceMismatch": "このデバイスは {device} です",
     "installed": "ライセンスをインストールしました — エディション {edition}。モジュールを更新しています。",
     "checking": "確認中…",
-    "submit": "ライセンスをインストール",
     "downgradeConfirm": "このライセンスはインストール済みのものより権利が少なくなります ({current} → {next})。それでも置き換えますか？",
     "downgradeCancelled": "現在のライセンスを維持しました。"
   },
@@ -783,7 +779,6 @@
   },
   "agentTrash": {
     "title": "削除したエージェント",
-    "help": "削除したエージェントは、設定、システムプロンプト、アイデンティティドキュメント、メモリとともにここで保管されます。復元すると同じ名前で元に戻ります。",
     "off": "ごみ箱はオフです。エージェントの削除は取り消せません。",
     "keptForever": "完全に削除するまで保管されます。",
     "keptDays": "削除から {days} 日後に完全に削除されます。",
@@ -796,7 +791,6 @@
     "restore": "復元",
     "restoreLabel": "{name} を復元",
     "restored": "{name} を復元しました",
-    "purge": "完全に削除",
     "purgeLabel": "{name} を完全に削除",
     "purgeConfirm": "{name} を完全に削除しますか？以後、ファイルは復元できません。",
     "purged": "{name} を完全に削除しました",
@@ -1080,9 +1074,11 @@
       "models": "AI モデル",
       "missions": "ミッション",
       "memory": "メモリ",
-      "network": "アクセスとネットワーク",
+      "network": "デバイスとネットワーク",
+      "integrations": "連携",
+      "tools": "ツール",
       "system": "システム",
-      "secrets": "シークレット",
+      "security": "セキュリティとデータ",
       "plugins": "プラグイン",
       "notifications": "通知",
       "voice": "音声",
@@ -1091,7 +1087,6 @@
     "tab": {
       "interface": {
         "appearance": "外観",
-        "terminal": "ターミナル",
         "general": "一般"
       },
       "models": {
@@ -1114,23 +1109,17 @@
         "night": "夜間の処理"
       },
       "network": {
-        "webui": "Web インターフェース",
         "devices": "デバイス",
         "mobile-app": "モバイルアプリ",
-        "urls": "URL とプッシュ",
-        "browser": "ブラウザー"
+        "machines": "マシン",
+        "webui": "Web インターフェース",
+        "urls": "アドレス"
       },
       "system": {
-        "installation": "インストール",
         "updates": "アップデート",
-        "backup": "バックアップとごみ箱",
-        "diagnostics": "ログと保持期間",
+        "installation": "インストール",
         "desktop": "デスクトップアプリ",
-        "privacy": "プライバシー"
-      },
-      "secrets": {
-        "vault": "保管庫",
-        "connections": "接続"
+        "diagnostics": "ログと保持期間"
       },
       "notifications": {
         "alerts": "通知"
@@ -1141,6 +1130,18 @@
       },
       "agents": {
         "instructions": "指示"
+      },
+      "integrations": {
+        "connections": "接続"
+      },
+      "tools": {
+        "browser": "ブラウザー",
+        "terminal": "ターミナル"
+      },
+      "security": {
+        "vault": "保管庫",
+        "privacy": "プライバシー",
+        "backup": "バックアップとごみ箱"
       }
     }
   },
@@ -1155,7 +1156,6 @@
     "tabKeywords": {
       "interface": {
         "appearance": "テーマ ダーク ライト モード 色 配色 パレット 外観 見た目 スキン theme dark light colors",
-        "terminal": "シェル コンソール ターミナル フォント shell console pty font",
         "general": "言語 ロケール 日本語 英語 翻訳 language locale english translation サイズ 拡大 Enter 手"
       },
       "models": {
@@ -1178,23 +1178,16 @@
         "night": "統合 ルール 夜間 synthesize rules スコア ランク 関連性 score relevance ドリーム 夜 アイデア 機会 dreams ideas"
       },
       "network": {
-        "webui": "リモートアクセス tailscale 公開 ポート LAN 待ち受け パスワード 共有 remote access public port",
         "devices": "デバイス ペアリング コード 承認 取り消し 接続済み マシン リモート スマートフォン タブレット セッション device pairing",
         "mobile-app": "モバイル アプリ スマートフォン 携帯 iphone ios android qr コード リレー tailscale cloudflare ペアリング 接続 スキャン 通知",
-        "urls": "URL ドメイン traefik https http ホスト オリジン プッシュ vapid domain host",
-        "browser": "chrome devtools playwright プロキシ docker イメージ Web proxy image"
+        "webui": "リモートアクセス tailscale 公開 ポート LAN 待ち受け パスワード 共有 remote access public port",
+        "urls": "URL ドメイン traefik https http ホスト オリジン プッシュ vapid domain host"
       },
       "system": {
-        "installation": "バージョン 情報 インストール サービス デーモン タスク launchagent systemd パス データ フォルダー ログ ポート エクスポート インポート バックアップ 更新 version service daemon export import update",
         "updates": "アップデート 更新 新しいバージョン 確認 ダウンロード インストーラー リリースノート 自動 update",
-        "backup": "バックアップ アーカイブ 夜間 復元 保持 期間 日数 ごみ箱 削除 エージェント 回復 元に戻す 完全削除 backup restore trash",
-        "diagnostics": "診断 ログ デバッグ その他 インフラ トラブルシューティング logs debug",
+        "installation": "バージョン 情報 インストール サービス デーモン タスク launchagent systemd パス データ フォルダー ログ ポート エクスポート インポート バックアップ 更新 version service daemon export import update",
         "desktop": "アンインストール 削除 electron アプリ uninstall remove",
-        "privacy": "プライバシー テレメトリー 分析 使用状況 統計 匿名 トラッキング オプトアウト privacy telemetry analytics"
-      },
-      "secrets": {
-        "vault": "API キー トークン パスワード 認証情報 保管庫 環境変数 api keys tokens credentials vault",
-        "connections": "プラグイン 接続 サービス ゲートウェイ URL API キー 承認 ネットワーク plugin connections approval"
+        "diagnostics": "診断 ログ デバッグ その他 インフラ トラブルシューティング logs debug"
       },
       "notifications": {
         "alerts": "プッシュ 通知 アラート ブラウザー サウンド 音 バッジ push alerts sound vapid"
@@ -1205,6 +1198,18 @@
       },
       "agents": {
         "instructions": "システムプロンプト ルール 言語 コミット スタイル すべてのエージェント claude.md agents.md system prompt システムプロンプト ルール エージェント プリアンブル system prompt preamble"
+      },
+      "integrations": {
+        "connections": "プラグイン 接続 サービス ゲートウェイ URL API キー 承認 ネットワーク plugin connections approval"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright プロキシ docker イメージ Web proxy image",
+        "terminal": "シェル コンソール ターミナル フォント shell console pty font"
+      },
+      "security": {
+        "vault": "API キー トークン パスワード 認証情報 保管庫 環境変数 api keys tokens credentials vault",
+        "privacy": "プライバシー テレメトリー 分析 使用状況 統計 匿名 トラッキング オプトアウト privacy telemetry analytics",
+        "backup": "バックアップ アーカイブ 夜間 復元 保持 期間 日数 ごみ箱 削除 エージェント 回復 元に戻す 完全削除 backup restore trash"
       }
     },
     "rowKeywords": {
@@ -1229,7 +1234,6 @@
     "change": "フォールバックモデルを変更",
     "defaultModel": "既定のモデル",
     "noneShort": "最終手段なし",
-    "description": "バックエンドのクォータが尽きると、それに依存するミッションとタスクは連鎖的に停止せず、フォールバックのバックエンドで再開します。",
     "model": "フォールバックモデル",
     "modelDescription": "タスク、シリーズ、モデル対応表のいずれも有効な対象を提示できないときに、最終手段として使うバックエンドとモデル。",
     "backendDefault": "{backend} · 既定のモデル",
@@ -2177,7 +2181,6 @@
     "gone": "{name} という名前のシークレットはありません。",
     "saved": "シークレットを保存しました。",
     "confirmDelete": "{name} を削除しますか？これを使っているエージェントはアクセスを失います。",
-    "confirmDeleteValue": "{name} のこの値を削除しますか？",
     "notConfigured": "未設定",
     "newTitle": "新しいシークレット",
     "newHint": "プロジェクト、エージェント、プラグインに公開するまで、誰も受け取りません。",
@@ -2298,10 +2301,8 @@
       "none": "選択肢がありません"
     },
     "access": {
-      "receivedBy": "受け取り先",
       "remove": "削除",
-      "addRecipient": "追加",
-      "deleteValue": "この値を削除"
+      "addRecipient": "追加"
     },
     "apart": {
       "title": "別の値",
@@ -2332,6 +2333,10 @@
         "erase": "消去",
         "fill": "ブラウザで入力"
       }
+    },
+    "vault": {
+      "count": "{count, plural, other {シークレット # 件}}",
+      "countToCheck": "要確認 {count} 件"
     }
   },
   "pluginsPage": {
@@ -2501,7 +2506,6 @@
     "emptyBody": "実行中または待機中のタスクはありません。"
   },
   "systemSettings": {
-    "description": "このマシンでの Timon の実行方法。このタブはスーパー管理者だけに表示されます。",
     "forbidden": "インストール情報を表示できるのはスーパー管理者だけです。",
     "loadError": "インストール情報を読み取れません。デーモンが実行中か確認してください。",
     "unknown": "不明",
@@ -2574,6 +2578,8 @@
     "dataTitle": "エクスポートとインポート",
     "exportWhy": "データフォルダーに書き出す、データのポータブルなアーカイブ。シークレットは含まれません。",
     "export": "データをエクスポート",
+    "exportAction": "エクスポート",
+    "import": "アーカイブをインポート",
     "exporting": "エクスポート中…",
     "exported": "アーカイブを書き出しました: {path}",
     "exportFailed": "エクスポートに失敗しました。",
@@ -2586,14 +2592,12 @@
     "reportPreparing": "準備中…",
     "saveReport": "レポートを保存",
     "showReport": "レポートを表示",
-    "hideReport": "レポートを隠す",
     "openLogs": "ログフォルダーを開く",
     "openAbout": "Timon とサードパーティライセンスについて",
     "reportCopied": "診断をコピーしました: サポートへの問い合わせ (Discord、メール) に貼り付けてください。",
     "reportCopyFailed": "クリップボードがコピーを拒否しました: 下のレポートを選択して手動でコピーするか、保存してください。",
     "reportSaved": "レポートを {name} としてダウンロードしました。",
     "reportFailed": "レポートを準備できませんでした。",
-    "findingsTitle": "検出された問題",
     "findingsNone": "既知の問題は検出されませんでした。",
     "logsFolder": "ログフォルダー",
     "logsFolderHint": "デーモンとアプリで 1 日 1 ファイル、既定で 14 日間保持されます (「ログの保持期間」設定)。新しい行は各ファイルの末尾にあります。"
@@ -2949,7 +2953,6 @@
         "none": "なし"
       }
     },
-    "intro": "すべての LLM プロバイダーとそのモデルを管理します。変更は Timon を再起動せずに適用されます。",
     "saved": "プロバイダーを更新しました。",
     "keyHintEdit": "保存済みのキーを維持するには空欄のままにしてください。入力すると保管庫のキーが置き換えられ、二度と表示されません。",
     "picto": {

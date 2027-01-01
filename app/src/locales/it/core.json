@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, one {# richiesta in attesa} other {# richieste in attesa}}"
   },
   "profile": {
-    "eyebrow": "Account",
     "title": "Profilo",
-    "description": "Il tuo nome, la tua immagine, l’indirizzo con cui accedi e la tua password.",
     "identityTitle": "Identità",
     "identityDescription": "Come appari in tutta l’istanza.",
+    "pictureTitle": "Foto",
+    "avatarAdjust": "Regola l'inquadratura",
+    "signInTitle": "Accesso",
     "firstName": "Nome",
     "lastName": "Cognome",
-    "save": "Salva",
-    "saving": "Salvataggio…",
     "saved": "Profilo aggiornato.",
     "saveError": "Impossibile aggiornare il profilo.",
     "nameRequired": "Il nome è obbligatorio.",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "Impossibile copiare il link."
   },
   "licensePage": {
-    "eyebrow": "Account",
     "title": "Licenza",
-    "description": "Su cosa gira questa installazione e dove inserire una chiave.",
     "currentTitle": "Licenza attuale",
     "plan": "Piano",
     "planUnnamed": "Piano senza nome",
@@ -473,6 +470,8 @@
     "noneTitle": "Free — nessuna licenza necessaria",
     "noneDescription": "Timon funziona in locale con tutte le funzioni e i plugin, per un solo superadmin attivo. Non servono chiavi, registrazioni o rinnovi. Attiva una licenza solo per aggiungere account.",
     "buy": "Vedi le licenze su {domain}",
+    "offersTitle": "Altre offerte",
+    "offersOpen": "Vedi",
     "replaceTitle": "Sostituisci la licenza",
     "machineTitle": "Questa macchina",
     "machineDescription": "Dai un nome a questa installazione per distinguerla dalle altre che condividono la licenza. Il nome si imposta una sola volta e non può essere cambiato.",
@@ -523,13 +522,10 @@
     "retry": "Riprova"
   },
   "activate": {
-    "title": "Attiva Timon",
-    "description": "Incolla la chiave di attivazione che hai ricevuto (scambiata con il server delle licenze) oppure un token di licenza (verificato in locale, senza rete).",
     "rejected": "Licenza rifiutata",
     "deviceMismatch": "questo dispositivo è {device}",
     "installed": "Licenza installata — edizione {edition}. I moduli si stanno aggiornando.",
     "checking": "Verifica…",
-    "submit": "Installa la licenza",
     "downgradeConfirm": "Questa licenza concede meno di quella installata ({current} → {next}). Sostituirla comunque?",
     "downgradeCancelled": "Licenza attuale mantenuta."
   },
@@ -783,7 +779,6 @@
   },
   "agentTrash": {
     "title": "Agenti eliminati",
-    "help": "Un agente eliminato attende qui con la sua configurazione, il prompt di sistema, i documenti di identità e la memoria. Ripristina lo rimette al suo posto con il suo nome.",
     "off": "Il cestino è disattivato: eliminare un agente è definitivo.",
     "keptForever": "Conservati finché non li elimini definitivamente.",
     "keptDays": "Eliminati definitivamente {days, plural, one {# giorno} other {# giorni}} dopo la loro eliminazione.",
@@ -796,7 +791,6 @@
     "restore": "Ripristina",
     "restoreLabel": "Ripristina {name}",
     "restored": "{name} ripristinato",
-    "purge": "Elimina definitivamente",
     "purgeLabel": "Elimina {name} definitivamente",
     "purgeConfirm": "Eliminare {name} definitivamente? I suoi file non potranno più essere recuperati.",
     "purged": "{name} eliminato definitivamente",
@@ -1080,9 +1074,11 @@
       "models": "Modelli IA",
       "missions": "Missioni",
       "memory": "Memoria",
-      "network": "Accesso e rete",
+      "network": "Dispositivi e rete",
+      "integrations": "Integrazioni",
+      "tools": "Strumenti",
       "system": "Sistema",
-      "secrets": "Segreti",
+      "security": "Sicurezza e dati",
       "plugins": "Plugin",
       "notifications": "Notifiche",
       "voice": "Voce",
@@ -1091,7 +1087,6 @@
     "tab": {
       "interface": {
         "appearance": "Aspetto",
-        "terminal": "Terminale",
         "general": "Generale"
       },
       "models": {
@@ -1114,23 +1109,17 @@
         "night": "Lavoro notturno"
       },
       "network": {
-        "webui": "Interfaccia web",
         "devices": "Dispositivi",
         "mobile-app": "App mobile",
-        "urls": "URL e push",
-        "browser": "Browser"
+        "machines": "Macchine",
+        "webui": "Interfaccia web",
+        "urls": "Indirizzi"
       },
       "system": {
-        "installation": "Installazione",
         "updates": "Aggiornamenti",
-        "backup": "Backup e cestino",
-        "diagnostics": "Log e conservazione",
+        "installation": "Installazione",
         "desktop": "App desktop",
-        "privacy": "Privacy"
-      },
-      "secrets": {
-        "vault": "Archivio",
-        "connections": "Connessioni"
+        "diagnostics": "Log e conservazione"
       },
       "notifications": {
         "alerts": "Notifiche"
@@ -1141,6 +1130,18 @@
       },
       "agents": {
         "instructions": "Istruzioni"
+      },
+      "integrations": {
+        "connections": "Connessioni"
+      },
+      "tools": {
+        "browser": "Browser",
+        "terminal": "Terminale"
+      },
+      "security": {
+        "vault": "Archivio",
+        "privacy": "Privacy",
+        "backup": "Backup e cestino"
       }
     }
   },
@@ -1155,7 +1156,6 @@
     "tabKeywords": {
       "interface": {
         "appearance": "tema scuro chiaro modalità colori palette aspetto skin dark light theme",
-        "terminal": "shell console pty font terminale",
         "general": "lingua locale francese inglese italiano traduzione language french english français translation dimensione zoom invio mano"
       },
       "models": {
@@ -1178,23 +1178,16 @@
         "night": "sintesi sintetizza regole notturno synthesize rules nightly punteggio classifica rilevanza score rank relevance sogni notte idee opportunità dreams night ideas opportunities"
       },
       "network": {
-        "webui": "accesso remoto tailscale pubblico porta lan ascolto password condividi remote access public port listen share",
         "devices": "dispositivo dispositivi abbinato abbinamento codice autorizza revoca connesso macchina remoto telefono tablet sessione device devices paired pairing code authorize revoke connected machine remote phone session",
         "mobile-app": "app applicazione mobile telefono smartphone iphone ios android codice qr relay tailscale cloudflare abbinare collegare scansionare notifiche",
-        "urls": "url dominio traefik https http host origine push vapid domain origin",
-        "browser": "chrome devtools playwright proxy docker immagine web image"
+        "webui": "accesso remoto tailscale pubblico porta lan ascolto password condividi remote access public port listen share",
+        "urls": "url dominio traefik https http host origine domain origin"
       },
       "system": {
-        "installation": "versione informazioni installazione servizio daemon attività launchagent systemd percorso cartella dati log porta esporta importa backup aggiornamento version about installation service task path data folder port export import update",
         "updates": "aggiornamento aggiorna nuova versione controlla scarica programma di installazione note automatico",
-        "backup": "backup archivio notturno ripristina conserva conservazione giorni cestino eliminato agente recupera annulla svuota archive nightly restore keep retention days trash deleted agent recover undo purge",
-        "diagnostics": "diagnostica log debug varie infrastruttura risoluzione problemi logs misc infra troubleshooting",
+        "installation": "versione informazioni installazione servizio daemon attività launchagent systemd percorso cartella dati log porta esporta importa backup aggiornamento version about installation service task path data folder port export import update",
         "desktop": "disinstalla rimuovi elimina electron app uninstall remove delete",
-        "privacy": "privacy telemetria analisi utilizzo statistiche anonimo tracciamento disattiva telemetry analytics usage statistics anonymous tracking opt out"
-      },
-      "secrets": {
-        "vault": "chiavi api token password credenziali archivio variabili d’ambiente keys tokens passwords credentials vault environment variables",
-        "connections": "connessioni plugin servizi gateway url chiave api approvazione rete plugin connections services key approval network"
+        "diagnostics": "diagnostica log debug varie infrastruttura risoluzione problemi logs misc infra troubleshooting"
       },
       "notifications": {
         "alerts": "push avvisi browser suono badge notifiche alerts sound vapid"
@@ -1205,6 +1198,18 @@
       },
       "agents": {
         "instructions": "prompt di sistema regole lingua stile commit ogni agente system prompt rules language commit style every agent claude.md agents.md prompt di sistema regole agenti preambolo system prompt rules agents preamble"
+      },
+      "integrations": {
+        "connections": "connessioni plugin servizi gateway url chiave api approvazione rete plugin connections services key approval network"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright proxy docker immagine web image",
+        "terminal": "shell console pty font terminale"
+      },
+      "security": {
+        "vault": "chiavi api token password credenziali archivio variabili d’ambiente keys tokens passwords credentials vault environment variables",
+        "privacy": "privacy telemetria analisi utilizzo statistiche anonimo tracciamento disattiva telemetry analytics usage statistics anonymous tracking opt out",
+        "backup": "backup archivio notturno ripristina conserva conservazione giorni cestino eliminato agente recupera annulla svuota archive nightly restore keep retention days trash deleted agent recover undo purge"
       }
     },
     "rowKeywords": {
@@ -1229,7 +1234,6 @@
     "change": "Cambia il modello di riserva",
     "defaultModel": "Modello predefinito",
     "noneShort": "Nessuna ultima risorsa",
-    "description": "Quando un backend esaurisce la quota, le missioni e le attività che ne dipendono ripartono su un backend di riserva invece di morire a cascata.",
     "model": "Modello di riserva",
     "modelDescription": "Il backend e il modello usati come ultima risorsa quando né l’attività, né la serie, né la matrice di equivalenza dei modelli propongono una destinazione praticabile.",
     "backendDefault": "{backend} · modello predefinito",
@@ -2177,7 +2181,6 @@
     "gone": "Non esiste alcun segreto chiamato {name}.",
     "saved": "Segreto salvato.",
     "confirmDelete": "Eliminare {name}? Gli agenti che ne dipendono perderanno l’accesso.",
-    "confirmDeleteValue": "Eliminare questo valore di {name}?",
     "notConfigured": "non configurato",
     "newTitle": "Nuovo segreto",
     "newHint": "Nessuno lo riceve finché non lo apri a un progetto, un agente o un plugin.",
@@ -2298,10 +2301,8 @@
       "none": "nessuno disponibile"
     },
     "access": {
-      "receivedBy": "Ricevuto da",
       "remove": "Rimuovi",
-      "addRecipient": "Aggiungi",
-      "deleteValue": "Elimina questo valore"
+      "addRecipient": "Aggiungi"
     },
     "apart": {
       "title": "Un valore a parte",
@@ -2332,6 +2333,10 @@
         "erase": "Cancellato",
         "fill": "Digitato nel browser"
       }
+    },
+    "vault": {
+      "count": "{count, plural, one {# segreto} other {# segreti}}",
+      "countToCheck": "{count} da controllare"
     }
   },
   "pluginsPage": {
@@ -2501,7 +2506,6 @@
     "emptyBody": "Nessuna attività in corso o in attesa."
   },
   "systemSettings": {
-    "description": "Come Timon funziona su questa macchina. Solo il superadmin vede questa scheda.",
     "forbidden": "Solo il superadmin può vedere l’installazione.",
     "loadError": "Impossibile leggere l’installazione. Verifica che il daemon sia in esecuzione.",
     "unknown": "sconosciuto",
@@ -2574,6 +2578,8 @@
     "dataTitle": "Esportazione e importazione",
     "exportWhy": "Un archivio portatile dei tuoi dati, scritto nella cartella dei dati. I segreti non sono mai inclusi.",
     "export": "Esporta i miei dati",
+    "exportAction": "Esporta",
+    "import": "Importa un archivio",
     "exporting": "Esportazione…",
     "exported": "Archivio scritto: {path}",
     "exportFailed": "Esportazione non riuscita.",
@@ -2586,14 +2592,12 @@
     "reportPreparing": "Preparazione…",
     "saveReport": "Salva il report",
     "showReport": "Mostra il report",
-    "hideReport": "Nascondi il report",
     "openLogs": "Apri la cartella dei log",
     "openAbout": "Informazioni su Timon e licenze di terze parti",
     "reportCopied": "Diagnostica copiata: incollala nella tua richiesta di supporto (Discord, e-mail).",
     "reportCopyFailed": "Gli appunti hanno rifiutato la copia: seleziona il report qui sotto e copialo a mano, oppure salvalo.",
     "reportSaved": "Report scaricato come {name}.",
     "reportFailed": "Impossibile preparare il report.",
-    "findingsTitle": "Rilevato",
     "findingsNone": "Nessun problema noto rilevato.",
     "logsFolder": "Cartella dei log",
     "logsFolderHint": "Un file al giorno per il daemon e per l’app, conservato 14 giorni per impostazione predefinita (l’impostazione Conservazione dei log). Le righe più recenti sono alla fine di ogni file."
@@ -2949,7 +2953,6 @@
         "none": "nessuna"
       }
     },
-    "intro": "Gestisci tutti i tuoi provider LLM e i loro modelli. Le modifiche si applicano senza riavviare Timon.",
     "saved": "Provider aggiornato.",
     "keyHintEdit": "Lascia vuoto per mantenere la chiave salvata. Digitarne una la sostituisce nell’archivio: non viene più mostrata.",
     "picto": {

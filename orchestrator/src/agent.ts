@@ -1666,11 +1666,11 @@ function fenceRefusalBullet(unguarded: boolean): string {
   return unguarded
     ? "- **`Operation not permitted`** on a write: usually the protection of Timon's files (its mission fence), which "
       + "in full access keeps only Timon's own data folder from you. It is no missing right the user can lend "
-      + "you: say it is that protection; only setting Mission isolation to Off (Settings → System → Security) lifts it."
+      + "you: say it is that protection; only setting Mission isolation to Off (Settings → Security & data) lifts it."
     : "- **`Operation not permitted`** on a write: usually Timon's mission fence, which keeps your writes in your "
       + "project and Timon's own files out of reach. It is no missing right the user can lend you: name the "
       + "path; the user can add its folder to the agent's extra folders, or see Mission isolation "
-      + "(Settings → System → Security).";
+      + "(Settings → Security & data).";
 }
 
 /** `missions.extra_skills` (JSON list); a malformed value reads as none. */

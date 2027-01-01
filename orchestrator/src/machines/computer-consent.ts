@@ -80,7 +80,7 @@ export function recordConsentRequest(
       type: 'action_required',
       urgent: false,
       title: `${agent} on ${machine.name} asks to control ${listing}`,
-      body: 'Allow or refuse it in Settings › Machines.',
+      body: 'Allow or refuse it in Settings › Devices & network › Machines.',
       ownerUserId: machine.owner_user_id,
       anchor: request.id,
     });

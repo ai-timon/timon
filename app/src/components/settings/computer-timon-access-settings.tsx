@@ -1,15 +1,18 @@
 'use client';
 
 /**
- * Settings › Security › Computer use in Timon: whether agents that use the computer may see and act in Timon's own
+ * Settings › Security & data › Computer use in Timon: whether agents that use the computer may see and act in Timon's own
  * windows. Superadmin only, on the tab (`settings-layout.ts`) and on the daemon route.
  *
  * Full access is confirmed first and stays in amber afterwards: an agent can then approve its own requests.
  */
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
+import { Select } from '@/components/kit/actions/select';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { PaneNote, PaneSkeleton } from '@/components/settings/settings-pane';
 import { useInlineConfirm } from '@/components/settings/use-inline-confirm';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { apiErrorMessage } from '@/lib/api-error';
 import { t } from '@/lib/i18n';
 
@@ -69,36 +72,23 @@ export function ComputerTimonAccessSettings(): ReactElement {
     }
   };
 
-  if (status === 'loading') return <section className="max-w-3xl" aria-busy="true" />;
-  if (status === 'forbidden') return <Note>{t('computerTimonAccess.forbidden')}</Note>;
-  if (status === 'error' || !level) return <Note>{t('computerTimonAccess.loadError')}</Note>;
+  if (status === 'loading') return <PaneSkeleton rows={1} />;
+  if (status === 'forbidden') return <PaneNote>{t('computerTimonAccess.forbidden')}</PaneNote>;
+  if (status === 'error' || !level) return <PaneNote role="alert">{t('computerTimonAccess.loadError')}</PaneNote>;
 
   return (
-    <section className="max-w-3xl space-y-2" data-testid="computer-timon-access-settings">
-      <h3 className="px-1 text-[12px] font-medium text-muted-foreground">{t('computerTimonAccess.section')}</h3>
-      <div className="rounded-xl bg-panel/40 px-4 py-1">
-        <div className="flex items-center justify-between gap-4 py-3">
-          <div className="min-w-0 flex-1">
-            <label id="computer-timon-access-label" className="text-[13px] font-medium leading-snug">{t('computerTimonAccess.title')}</label>
-            <div data-level={level} className={`mt-0.5 text-[12px] leading-snug ${level === 'full' ? 'text-warning' : 'text-muted-foreground'}`}>
-              {t(`computerTimonAccess.hint.${level}`)}
-            </div>
-          </div>
-          <Select value={level} disabled={saving} onValueChange={(value) => { void choose(value as Level); }}>
-            <SelectTrigger aria-labelledby="computer-timon-access-label" className="h-8 w-44 shrink-0">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {LEVELS.map((one) => <SelectItem key={one} value={one}>{t(`computerTimonAccess.level.${one}`)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        {confirm.question()}
-      </div>
-    </section>
+    <SettingsSection data-testid="computer-timon-access-settings">
+      <SettingsRow
+        variant="select"
+        title={t('computerTimonAccess.title')}
+        description={<span data-level={level} className={level === 'full' ? 'text-kit-warning' : undefined}>{t(`computerTimonAccess.hint.${level}`)}</span>}
+        control={(p) => (
+          <Select {...p} size="sm" disabled={p.disabled || saving} value={level}
+            options={LEVELS.map((one) => ({ value: one, label: t(`computerTimonAccess.level.${one}`) }))}
+            onValueChange={(value) => { void choose(value as Level); }} />
+        )}
+        below={confirm.question()}
+      />
+    </SettingsSection>
   );
-}
-
-function Note({ children }: { children: string }): ReactElement {
-  return <p className="max-w-3xl px-1 text-[12px] text-muted-foreground">{children}</p>;
 }

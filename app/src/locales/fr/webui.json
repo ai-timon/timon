@@ -1,6 +1,5 @@
 {
   "webuiSettings": {
-    "description": "Où Timon répond, comment l'ouvrir depuis ton téléphone, et si c'est sûr.",
     "loadError": "Impossible de lire la configuration réseau auprès du daemon.",
     "forbidden": "Lire la configuration réseau de cette machine demande un compte administrateur.",
     "statusScreen": "Cet écran",
@@ -12,7 +11,6 @@
     "remoteConnected": "Tailscale est connecté",
     "remoteStopped": "Tailscale est arrêté",
     "remoteAbsent": "Tailscale non installé",
-    "remoteSetupHint": "Suis les étapes ci-dessous.",
     "statusSecurity": "Sécurité",
     "securityOk": "Protégé",
     "securityWarn": "À vérifier",
@@ -30,6 +28,7 @@
     "appInsecure": "Cette adresse n'est pas un contexte sécurisé (HTTP simple) : pas d'installation. Utilise l'adresse HTTPS du tailnet.",
     "setupTitle": "Ouvrir Timon depuis ton téléphone",
     "setupIntro": "Tailscale relie tes appareils dans un réseau privé avec une adresse HTTPS, sans ouvrir de port.",
+    "setupProgress": "{done} étapes sur {total} faites sur cette machine",
     "done": "Fait",
     "step1Title": "Installer Tailscale sur la machine qui héberge Timon ({os})",
     "step1NotPhone": "Pas sur l'appareil depuis lequel tu te connectes : c'est cette machine qui doit rejoindre le tailnet.",

@@ -13,6 +13,8 @@ export type ResourceMemoryInfo = {
 export const NativeSettingsContext = createContext<{
   resourceMemory: ResourceMemoryInfo | null;
   refresh: () => Promise<boolean>;
+  /** The field of a setting shows a number it refuses: the save bar waits. */
+  onRefused?: (key: string, refused: boolean) => void;
   /** False when the preset hides the advanced settings zone. Native panes that
    *  host advanced settings honor it so they stay consistent with the rows. */
   includeAdvanced?: boolean;

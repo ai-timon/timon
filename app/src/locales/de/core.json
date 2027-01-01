@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, one {# Anfrage wartet} other {# Anfragen warten}}"
   },
   "profile": {
-    "eyebrow": "Konto",
     "title": "Profil",
-    "description": "Dein Name, dein Bild, die Adresse, mit der du dich anmeldest, und dein Passwort.",
     "identityTitle": "Identität",
     "identityDescription": "Wie du in der Instanz erscheinst.",
+    "pictureTitle": "Bild",
+    "avatarAdjust": "Ausschnitt anpassen",
+    "signInTitle": "Anmeldung",
     "firstName": "Vorname",
     "lastName": "Nachname",
-    "save": "Speichern",
-    "saving": "Wird gespeichert…",
     "saved": "Profil aktualisiert.",
     "saveError": "Das Profil konnte nicht aktualisiert werden.",
     "nameRequired": "Ein Name ist erforderlich.",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "Der Link konnte nicht kopiert werden."
   },
   "licensePage": {
-    "eyebrow": "Konto",
     "title": "Lizenz",
-    "description": "Worauf diese Installation läuft und wo du einen Schlüssel eingibst.",
     "currentTitle": "Aktuelle Lizenz",
     "plan": "Tarif",
     "planUnnamed": "Unbenannter Tarif",
@@ -473,6 +470,8 @@
     "noneTitle": "Free — keine Lizenz nötig",
     "noneDescription": "Timon läuft lokal mit allen Funktionen und Plugins für einen aktiven Superadmin. Kein Schlüssel, keine Registrierung, keine Verlängerung nötig. Eine Lizenz brauchst du nur für weitere Konten.",
     "buy": "Lizenzen auf {domain} ansehen",
+    "offersTitle": "Weitere Angebote",
+    "offersOpen": "Ansehen",
     "replaceTitle": "Lizenz ersetzen",
     "machineTitle": "Dieser Rechner",
     "machineDescription": "Gib dieser Installation einen Namen, damit sie sich von den anderen unterscheiden lässt, die die Lizenz teilen. Ein Name wird einmal gesetzt und kann nicht geändert werden.",
@@ -523,13 +522,10 @@
     "retry": "Wiederholen"
   },
   "activate": {
-    "title": "Timon aktivieren",
-    "description": "Füge den erhaltenen Aktivierungsschlüssel (wird mit dem Lizenzserver getauscht) oder ein Lizenz-Token (lokal geprüft, ohne Netzwerk) ein.",
     "rejected": "Lizenz abgelehnt",
     "deviceMismatch": "dieses Gerät ist {device}",
     "installed": "Lizenz installiert — Edition {edition}. Die Module werden jetzt aktualisiert.",
     "checking": "Wird geprüft…",
-    "submit": "Lizenz installieren",
     "downgradeConfirm": "Diese Lizenz gewährt weniger als die installierte ({current} → {next}). Trotzdem ersetzen?",
     "downgradeCancelled": "Aktuelle Lizenz behalten."
   },
@@ -783,7 +779,6 @@
   },
   "agentTrash": {
     "title": "Gelöschte Agenten",
-    "help": "Ein gelöschter Agent wartet hier mit Konfiguration, System-Prompt, Identitätsdokumenten und Gedächtnis. Wiederherstellen bringt ihn unter seinem Namen zurück.",
     "off": "Der Papierkorb ist aus: Einen Agenten zu löschen ist endgültig.",
     "keptForever": "Aufbewahrt, bis du sie endgültig löschst.",
     "keptDays": "Werden {days, plural, one {# Tag} other {# Tage}} nach dem Löschen endgültig entfernt.",
@@ -796,7 +791,6 @@
     "restore": "Wiederherstellen",
     "restoreLabel": "{name} wiederherstellen",
     "restored": "{name} wiederhergestellt",
-    "purge": "Endgültig löschen",
     "purgeLabel": "{name} endgültig löschen",
     "purgeConfirm": "{name} endgültig löschen? Die Dateien lassen sich danach nicht wiederherstellen.",
     "purged": "{name} endgültig gelöscht",
@@ -1080,9 +1074,11 @@
       "models": "KI-Modelle",
       "missions": "Missionen",
       "memory": "Gedächtnis",
-      "network": "Zugriff & Netzwerk",
+      "network": "Geräte & Netzwerk",
+      "integrations": "Integrationen",
+      "tools": "Werkzeuge",
       "system": "System",
-      "secrets": "Geheimnisse",
+      "security": "Sicherheit & Daten",
       "plugins": "Plugins",
       "notifications": "Benachrichtigungen",
       "voice": "Sprache und Anrufe",
@@ -1091,7 +1087,6 @@
     "tab": {
       "interface": {
         "appearance": "Darstellung",
-        "terminal": "Terminal",
         "general": "Allgemein"
       },
       "models": {
@@ -1114,23 +1109,17 @@
         "night": "Nachtarbeit"
       },
       "network": {
-        "webui": "Weboberfläche",
         "devices": "Geräte",
         "mobile-app": "Mobile App",
-        "urls": "URLs & Push",
-        "browser": "Browser"
+        "machines": "Maschinen",
+        "webui": "Weboberfläche",
+        "urls": "Adressen"
       },
       "system": {
-        "installation": "Installation",
         "updates": "Updates",
-        "backup": "Backups & Papierkorb",
-        "diagnostics": "Protokolle & Aufbewahrung",
+        "installation": "Installation",
         "desktop": "Desktop-App",
-        "privacy": "Datenschutz"
-      },
-      "secrets": {
-        "vault": "Tresor",
-        "connections": "Verbindungen"
+        "diagnostics": "Protokolle & Aufbewahrung"
       },
       "notifications": {
         "alerts": "Benachrichtigungen"
@@ -1141,6 +1130,18 @@
       },
       "agents": {
         "instructions": "Anweisungen"
+      },
+      "integrations": {
+        "connections": "Verbindungen"
+      },
+      "tools": {
+        "browser": "Browser",
+        "terminal": "Terminal"
+      },
+      "security": {
+        "vault": "Tresor",
+        "privacy": "Datenschutz",
+        "backup": "Backups & Papierkorb"
       }
     }
   },
@@ -1155,7 +1156,6 @@
     "tabKeywords": {
       "interface": {
         "appearance": "design dunkel hell modus farben palette aussehen theme dark light",
-        "terminal": "shell konsole pty schrift",
         "general": "sprache gebietsschema deutsch englisch übersetzung language locale größe zoom eingabetaste hand"
       },
       "models": {
@@ -1178,23 +1178,16 @@
         "night": "synthese regeln nachts bewertung rang relevanz träume nacht ideen chancen"
       },
       "network": {
-        "webui": "fernzugriff tailscale öffentlich port lan lauschen passwort teilen",
         "devices": "gerät geräte gekoppelt kopplung code autorisieren widerrufen verbunden rechner fern telefon tablet sitzung",
         "mobile-app": "mobile app telefon handy smartphone iphone ios android qr-code relay tailscale cloudflare koppeln verbinden scannen benachrichtigungen",
-        "urls": "url domain traefik https http host origin push vapid",
-        "browser": "chrome devtools playwright proxy docker image web"
+        "webui": "fernzugriff tailscale öffentlich port lan lauschen passwort teilen",
+        "urls": "url domain traefik https http host origin"
       },
       "system": {
-        "installation": "version über installation dienst daemon aufgabe launchagent systemd pfad daten ordner log port export import backup update",
         "updates": "update aktualisierung neue version prüfen herunterladen installationsprogramm versionshinweise automatisch",
-        "backup": "backup sicherung archiv nachts wiederherstellen aufbewahren tage papierkorb gelöschter agent zurückholen rückgängig endgültig",
-        "diagnostics": "Diagnose logs debug sonstiges infra fehlersuche",
+        "installation": "version über installation dienst daemon aufgabe launchagent systemd pfad daten ordner log port export import backup update",
         "desktop": "deinstallieren entfernen löschen electron app",
-        "privacy": "datenschutz telemetrie analyse nutzung statistik anonym tracking abmelden"
-      },
-      "secrets": {
-        "vault": "api schlüssel tokens passwörter zugangsdaten tresor umgebungsvariablen",
-        "connections": "plugin verbindungen dienste gateway url api schlüssel freigabe netzwerk"
+        "diagnostics": "Diagnose logs debug sonstiges infra fehlersuche"
       },
       "notifications": {
         "alerts": "push warnungen browser ton badge benachrichtigung vapid"
@@ -1205,6 +1198,18 @@
       },
       "agents": {
         "instructions": "system-prompt regeln sprache commit stil jeder agent claude.md agents.md system-prompt regeln agenten präambel"
+      },
+      "integrations": {
+        "connections": "plugin verbindungen dienste gateway url api schlüssel freigabe netzwerk"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright proxy docker image web",
+        "terminal": "shell konsole pty schrift"
+      },
+      "security": {
+        "vault": "api schlüssel tokens passwörter zugangsdaten tresor umgebungsvariablen",
+        "privacy": "datenschutz telemetrie analyse nutzung statistik anonym tracking abmelden",
+        "backup": "backup sicherung archiv nachts wiederherstellen aufbewahren tage papierkorb gelöschter agent zurückholen rückgängig endgültig"
       }
     },
     "rowKeywords": {
@@ -1229,7 +1234,6 @@
     "change": "Ausweichmodell ändern",
     "defaultModel": "Standardmodell",
     "noneShort": "Kein letzter Ausweg",
-    "description": "Wenn ein Backend sein Kontingent aufgebraucht hat, starten die abhängigen Missionen und Aufgaben auf einem Ausweich-Backend neu, statt kaskadenartig zu sterben.",
     "model": "Ausweichmodell",
     "modelDescription": "Backend und Modell als letzter Ausweg, wenn weder die Aufgabe noch die Serie noch die Modelläquivalenz-Matrix ein brauchbares Ziel vorschlägt.",
     "backendDefault": "{backend} · Standardmodell",
@@ -2177,7 +2181,6 @@
     "gone": "Es gibt kein Geheimnis namens {name}.",
     "saved": "Geheimnis gespeichert.",
     "confirmDelete": "{name} löschen? Agenten, die darauf angewiesen sind, verlieren den Zugriff.",
-    "confirmDeleteValue": "Diesen Wert von {name} löschen?",
     "notConfigured": "nicht konfiguriert",
     "newTitle": "Neues Geheimnis",
     "newHint": "Niemand erhält es, bis Sie es für ein Projekt, einen Agenten oder ein Plugin öffnen.",
@@ -2298,10 +2301,8 @@
       "none": "keiner verfügbar"
     },
     "access": {
-      "receivedBy": "Erhalten von",
       "remove": "Entfernen",
-      "addRecipient": "Hinzufügen",
-      "deleteValue": "Diesen Wert löschen"
+      "addRecipient": "Hinzufügen"
     },
     "apart": {
       "title": "Ein eigener Wert",
@@ -2332,6 +2333,10 @@
         "erase": "Gelöscht",
         "fill": "Im Browser eingegeben"
       }
+    },
+    "vault": {
+      "count": "{count, plural, one {# Secret} other {# Secrets}}",
+      "countToCheck": "{count} zu prüfen"
     }
   },
   "pluginsPage": {
@@ -2501,7 +2506,6 @@
     "emptyBody": "Keine Aufgabe läuft oder wartet."
   },
   "systemSettings": {
-    "description": "Wie Timon auf diesem Rechner läuft. Nur der Superadmin sieht diesen Tab.",
     "forbidden": "Nur der Superadmin kann die Installation sehen.",
     "loadError": "Die Installation konnte nicht gelesen werden. Prüfe, ob der Daemon läuft.",
     "unknown": "unbekannt",
@@ -2574,6 +2578,8 @@
     "dataTitle": "Export und Import",
     "exportWhy": "Ein portables Archiv deiner Daten, in den Datenordner geschrieben. Geheimnisse sind nie enthalten.",
     "export": "Meine Daten exportieren",
+    "exportAction": "Exportieren",
+    "import": "Archiv importieren",
     "exporting": "Wird exportiert…",
     "exported": "Archiv geschrieben: {path}",
     "exportFailed": "Der Export ist fehlgeschlagen.",
@@ -2586,14 +2592,12 @@
     "reportPreparing": "Wird vorbereitet…",
     "saveReport": "Bericht speichern",
     "showReport": "Bericht anzeigen",
-    "hideReport": "Bericht ausblenden",
     "openLogs": "Log-Ordner öffnen",
     "openAbout": "Über Timon und Lizenzen Dritter",
     "reportCopied": "Diagnose kopiert: Füge sie in deine Supportanfrage ein (Discord, E-Mail).",
     "reportCopyFailed": "Die Zwischenablage hat das Kopieren abgelehnt: Markiere den Bericht unten und kopiere ihn von Hand, oder speichere ihn.",
     "reportSaved": "Bericht als {name} heruntergeladen.",
     "reportFailed": "Der Bericht konnte nicht vorbereitet werden.",
-    "findingsTitle": "Erkannt",
     "findingsNone": "Kein bekanntes Problem erkannt.",
     "logsFolder": "Log-Ordner",
     "logsFolderHint": "Eine Datei pro Tag für Daemon und App, standardmäßig 14 Tage aufbewahrt (Einstellung Log-Aufbewahrung). Die neuesten Zeilen stehen am Ende jeder Datei."
@@ -2949,7 +2953,6 @@
         "none": "keine"
       }
     },
-    "intro": "Verwalte alle deine LLM-Anbieter und ihre Modelle. Änderungen gelten ohne Neustart von Timon.",
     "saved": "Anbieter aktualisiert.",
     "keyHintEdit": "Leer lassen, um den gespeicherten Schlüssel zu behalten. Ein eingegebener ersetzt ihn im Tresor — er wird nie wieder angezeigt.",
     "picto": {

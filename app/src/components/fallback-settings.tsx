@@ -16,20 +16,24 @@
 
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, RotateCcw, X } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { IconButton } from '@/components/kit/actions/icon-button';
+import { Select } from '@/components/kit/actions/select';
+import { SettingsRow as Row } from '@/components/kit/display/settings-row';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { KIT_DISABLED, KIT_FIELD_FILL, KIT_FOCUS } from '@/components/kit/states';
 import { BrandMark } from '@/components/brand-mark';
 import { LlmMenu } from '@/components/chat/llm-menu';
-import { SettingsRow, type Setting } from '@/components/settings/settings-row';
+import { KeyRow, KeyRowsProvider } from '@/components/settings/settings-key-rows';
+import type { Setting } from '@/components/settings/settings-row';
 import { KEY_POOL, ModelPoolSettings } from '@/components/model-pool-settings';
 import { AccountStateBadge } from '@/components/account-state-badge';
-import { backendLabel, useBackendCatalog, type BackendName } from '@/lib/backends';
+import { accountStateLabel, backendLabel, useBackendCatalog, type BackendName } from '@/lib/backends';
 import { NativeSettingsContext } from '@/lib/plugin-host/settings-graft';
 import { setSettingsDraft, settingsDrafts, useSettingsDrafts } from '@/lib/settings-drafts';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import { apiErrorMessage } from '@/lib/api-error';
 
 const KEY_PREFERRED = 'TIMON_PREFERRED_BACKEND';
@@ -40,7 +44,7 @@ const KEY_COOLDOWN = 'TIMON_FALLBACK_COOLDOWN_MS';
 const KEY_EXHAUSTED = 'TIMON_BACKEND_EXHAUSTED_COOLDOWN_MS';
 
 export function FallbackSettings(): ReactElement {
-  const { includeAdvanced, revision, refresh, highlighted } = useContext(NativeSettingsContext) ?? {};
+  const { includeAdvanced, revision, refresh, highlighted, onRefused } = useContext(NativeSettingsContext) ?? {};
   const [settings, setSettings] = useState<Setting[]>([]);
   // Shared with the window, whose save bar keeps what is typed here too.
   const { drafts } = useSettingsDrafts();
@@ -126,36 +130,18 @@ export function FallbackSettings(): ReactElement {
     }
   }, [load]);
 
+  const daemonRow = (row: Setting): ReactElement => (
+    <KeyRowsProvider key={row.key} value={{ rows: byKey, drafts, saving, highlighted: highlighted ?? null, onDraft, onSave: (key, value) => void save(key, value), onRefused }}>
+      <KeyRow id={row.key} />
+    </KeyRowsProvider>
+  );
+
   return (
-    <div className="space-y-5">
-      <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">
-        {t('fallbackSettings.description')}
-      </p>
-
-      <div className="space-y-1">
-        {preferred && (
-          <div className="pb-4">
-            <PreferredProviderRow setting={preferred} busy={saving === KEY_PREFERRED} onSave={save} />
-          </div>
-        )}
-        {enabled && (
-          <SettingsRow
-            setting={enabled}
-            draft={drafts[enabled.key]}
-            saving={saving === enabled.key}
-            highlighted={highlighted === enabled.key}
-            onDraft={onDraft}
-            onSave={save}
-          />
-        )}
-
-        {poolRow && (
-          <div className="py-4">
-            <ModelPoolSettings setting={poolRow} busy={saving === KEY_POOL} onSave={save} />
-          </div>
-        )}
-
-        {showPair && <div className="py-4">
+    <div className="flex min-w-0 flex-col gap-5">
+      <SettingsSection>
+        {preferred && <PreferredProviderRow setting={preferred} busy={saving === KEY_PREFERRED} onSave={save} />}
+        {enabled && daemonRow(enabled)}
+        {showPair && (
           <FallbackModelRow
             backend={backend}
             model={model}
@@ -167,21 +153,11 @@ export function FallbackSettings(): ReactElement {
             onClear={() => void savePair('', '')}
             onReset={() => void savePair(null, null)}
           />
-        </div>}
+        )}
+        {includeAdvanced && [cooldown, exhausted].map((row) => row && daemonRow(row))}
+      </SettingsSection>
 
-        {includeAdvanced && [cooldown, exhausted].map((row) => row && (
-          <SettingsRow
-            key={row.key}
-            setting={row}
-            draft={drafts[row.key]}
-            saving={saving === row.key}
-            highlighted={highlighted === row.key}
-            onDraft={onDraft}
-            onSave={save}
-          />
-        ))}
-      </div>
-
+      {poolRow && <ModelPoolSettings setting={poolRow} busy={saving === KEY_POOL} onSave={save} />}
     </div>
   );
 }
@@ -223,11 +199,7 @@ function FallbackModelRow({
       type="button"
       disabled={locked || busy}
       aria-label={t('fallbackSettings.change')}
-      className={cn(
-        'flex h-9 w-72 max-w-full items-center gap-2.5 rounded-lg border border-border bg-background px-2.5 text-left transition-colors',
-        'hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-        'disabled:cursor-not-allowed disabled:opacity-60',
-      )}
+      className={cn('flex h-kit-button-height w-64 max-w-full items-center gap-2 rounded-kit-control px-3 text-start text-kit-small [--kit-fill:var(--kit-surface-sunken)] kit-coarse:min-h-kit-touch-target', KIT_FIELD_FILL, KIT_FOCUS, KIT_DISABLED)}
     >
       {backend ? (
         <>
@@ -237,91 +209,54 @@ function FallbackModelRow({
             slug={resolvedModel || undefined}
             fallbackIcon={entry?.icon}
             fallbackBrand={entry?.brand}
-            className="size-4"
+            className="size-4 shrink-0"
           />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[12.5px] font-medium text-foreground">
-              {modelName || t('fallbackSettings.defaultModel')}
-            </span>
-            <span className="block truncate text-[10.5px] text-muted-foreground">
-              {model ? backendName : t('fallbackSettings.backendDefault', { backend: backendName })}
-            </span>
+          <span className="min-w-0 flex-1 truncate">
+            <span className="text-kit-foreground">{modelName || t('fallbackSettings.defaultModel')}</span>{' '}
+            <span className="text-kit-muted-foreground">{model ? backendName : t('fallbackSettings.backendDefault', { backend: backendName })}</span>
           </span>
           <AccountStateBadge backend={entry} />
         </>
       ) : (
-        <span className="min-w-0 flex-1 truncate text-[12.5px] text-muted-foreground">
-          {t('fallbackSettings.noneShort')}
-        </span>
+        <span className="min-w-0 flex-1 truncate text-kit-muted-foreground">{t('fallbackSettings.noneShort')}</span>
       )}
-      <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+      <ChevronDown aria-hidden strokeWidth={1.75} className="size-kit-icon-size-sm shrink-0 text-kit-muted-foreground" />
     </button>
   );
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[13px] font-medium leading-snug">
-            {t('fallbackSettings.model')}
-          </span>
-          {overridden && !locked && (
-            <span className="rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning">
-              {t('settingsPage.modified')}
-            </span>
-          )}
-          {locked && (
-            <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-600 dark:text-sky-400">
-              {lockedBy === 'config' ? t('settingsPage.definedInConfig') : t('settingsPage.forcedByEnv')}
-            </span>
-          )}
-        </div>
-        <p className="mt-0.5 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
-          {t('fallbackSettings.modelDescription')}
-        </p>
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1 self-start">
-        {locked ? trigger : (
-          <LlmMenu
-            backend={backend}
-            model={resolvedModel}
-            reasoningEffort={null}
-            onPick={(b, m) => onPick(b, m)}
-            busy={busy}
-            align="end"
-            confirm={false}
-          >
-            {trigger}
-          </LlmMenu>
+    <Row
+      variant="select"
+      title={t('fallbackSettings.model')}
+      description={<>
+        {t('fallbackSettings.modelDescription')}
+        {locked && <span className="block">{t(lockedBy === 'config' ? 'settingsPage.definedInConfig' : 'settingsPage.forcedByEnv')}</span>}
+      </>}
+      disabled={locked}
+      aside={locked ? undefined : <>
+        {overridden && (
+          <IconButton size="sm" icon={<RotateCcw />} className="text-kit-muted-foreground" disabled={busy} title={t('settingsPage.restoreDefault')}
+            aria-label={t('settingsPage.restoreDefault')} onClick={onReset} />
         )}
-        {!locked && (backend || overridden) && (
-          <div className="flex items-center gap-1">
-            {backend && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 px-2 text-[11px] text-muted-foreground"
-                disabled={busy}
-                onClick={onClear}
-              >
-                {t('fallbackSettings.clear')}
-              </Button>
-            )}
-            {overridden && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 px-2 text-[11px] text-muted-foreground"
-                disabled={busy}
-                onClick={onReset}
-              >
-                {t('settingsPage.defaultBtn')}
-              </Button>
-            )}
-          </div>
+        {backend && (
+          <IconButton size="sm" icon={<X />} className="text-kit-muted-foreground" disabled={busy} title={t('fallbackSettings.clear')}
+            aria-label={t('fallbackSettings.clear')} onClick={onClear} />
         )}
-      </div>
-    </div>
+      </>}
+      control={() => (locked ? trigger : (
+        <LlmMenu
+          backend={backend}
+          model={resolvedModel}
+          reasoningEffort={null}
+          onPick={(b, m) => onPick(b, m)}
+          busy={busy}
+          align="end"
+          confirm={false}
+        >
+          {trigger}
+        </LlmMenu>
+      ))}
+    />
   );
 }
 
@@ -341,41 +276,27 @@ function PreferredProviderRow({ setting, busy, onSave }: {
   const providers = catalog.backends.filter((b) => !b.account);
   const known = providers.some((b) => b.id === value);
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[13px] font-medium leading-snug">{t('fallbackSettings.preferred')}</span>
-          {locked && (
-            <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-600 dark:text-sky-400">
-              {setting.source === 'config' ? t('settingsPage.definedInConfig') : t('settingsPage.forcedByEnv')}
-            </span>
-          )}
-        </div>
-        <p className="mt-0.5 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
-          {t('fallbackSettings.preferredDescription')}
-        </p>
-      </div>
-      <Select
-        value={value && known ? value : AUTO}
-        disabled={locked || busy}
-        onValueChange={(next) => onSave(KEY_PREFERRED, next === AUTO ? null : next)}
-      >
-        <SelectTrigger className="h-9 w-72 max-w-full text-[12.5px]" aria-label={t('fallbackSettings.preferred')}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={AUTO}>{t('fallbackSettings.preferredAuto')}</SelectItem>
-          {providers.map((b) => (
-            <SelectItem key={b.id} value={b.id}>
-              <span className="flex items-center gap-2">
-                <BrandMark brand={b.brand} fallbackIcon={b.icon} className="size-4" />
-                {b.label}
-                <AccountStateBadge backend={b} />
-              </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+    <Row
+      variant="select"
+      title={t('fallbackSettings.preferred')}
+      description={<>
+        {t('fallbackSettings.preferredDescription')}
+        {locked && <span className="block">{t(setting.source === 'config' ? 'settingsPage.definedInConfig' : 'settingsPage.forcedByEnv')}</span>}
+      </>}
+      disabled={locked}
+      control={(props) => (
+        <Select
+          {...props}
+          size="sm"
+          disabled={props.disabled || busy}
+          value={value && known ? value : AUTO}
+          onValueChange={(next) => onSave(KEY_PREFERRED, next === AUTO ? null : next)}
+          options={[
+            { value: AUTO, label: t('fallbackSettings.preferredAuto') },
+            ...providers.map((b) => ({ value: b.id, label: [b.label, accountStateLabel(b)].filter(Boolean).join(' · '), icon: <BrandMark brand={b.brand} fallbackIcon={b.icon} className="size-4" /> })),
+          ]}
+        />
+      )}
+    />
   );
 }

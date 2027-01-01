@@ -52,7 +52,7 @@ async function mount(ctx: TestContext, zoom: Zoom | undefined) {
   const { setLocale } = await import('@/lib/i18n');
   setLocale('en');
   const { resetUiZoomForTests } = await import('@/lib/ui-zoom');
-  const { InterfaceSizeRow } = await import('./ui-theme-zoom');
+  const { InterfaceSizeRow } = await import('./interface-size-row');
   const root = createRoot(dom.window.document.getElementById('root')!);
   const act = (fn: () => void | Promise<void>) => React.act(async () => { await fn(); });
   let mounted = true;

@@ -7,9 +7,13 @@
  * reservation, the way it is used and another value for a project.
  */
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Eye, Pencil, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
+import { ChevronLeft, Eye, X } from 'lucide-react';
+import { Button } from '@/components/kit/actions/button';
+import { IconButton } from '@/components/kit/actions/icon-button';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { Disclosure } from '@/components/kit/settings/disclosure';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { useInlineConfirm } from '@/components/settings/use-inline-confirm';
 import { t } from '@/lib/i18n';
 import { formatDate, formatRelativeTime } from '@/lib/intl';
 import {
@@ -27,52 +31,19 @@ import { addRecipient, deleteRow, removeCondition } from './api';
 import type { ConditionRequest } from './condition-dialog';
 import type { VaultEnv } from './env';
 import { HistoryTab } from './history-tab';
-import { ExpandButton, Tile } from './secret-list';
+import { Tile } from './secret-list';
 import { UsageTab } from './usage-tab';
 import type { useRun } from './use-run';
+import { useVaultPages } from './vault-frame';
 
-function Card({ children, title }: { children: React.ReactNode; title?: string }): React.ReactElement {
+function Banner({ title, detail, action, below }: { title: string; detail: string; action: React.ReactNode; below?: React.ReactNode }): React.ReactElement {
   return (
-    <section className="mb-3 rounded-xl bg-muted/50 px-4 py-2">
-      {title ? <h3 className="m-0 pb-1 pt-1.5 text-[11.5px] font-medium text-muted-foreground">{title}</h3> : null}
-      {children}
-    </section>
-  );
-}
-
-function Field({ label, children, action }: { label: string; children: React.ReactNode; action?: React.ReactNode }): React.ReactElement {
-  return (
-    <div className="flex min-h-10 items-center gap-3 py-1">
-      <span className="w-28 shrink-0 text-[12px] text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 text-[13px]">{children}</span>
-      {action}
-    </div>
-  );
-}
-
-function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }): React.ReactElement {
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      onClick={onClick}
-      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-background/60 hover:text-foreground"
-    >
-      {children}
-    </button>
-  );
-}
-
-function Banner({ title, detail, action }: { title: string; detail: string; action: React.ReactNode }): React.ReactElement {
-  return (
-    <div className="mb-3 flex gap-3 rounded-xl bg-primary/10 px-4 py-3" role="status">
-      <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
-      <div className="min-w-0 text-[13px]">
-        <div className="font-medium">{title}</div>
-        <div className="text-muted-foreground">{detail}</div>
-        <div className="mt-2">{action}</div>
+    <div className="flex flex-col items-start gap-3 rounded-kit-card bg-kit-primary/10 px-5 py-4" role="status">
+      <div className="min-w-0 text-kit-ui text-kit-foreground">
+        <div className="font-semibold">{title}</div>
+        <div className="text-kit-small text-kit-foreground-2">{detail}</div>
       </div>
+      {below ?? action}
     </div>
   );
 }
@@ -82,7 +53,6 @@ export function SecretSheet({
   env,
   run,
   onClose,
-  backLabel,
   onExpand,
   onReplace,
   onReveal,
@@ -95,9 +65,7 @@ export function SecretSheet({
   env: VaultEnv;
   run: ReturnType<typeof useRun>;
   onClose: () => void;
-  /** Where the sheet took the list's place (Settings): names the list to go back to, instead of a cross. */
-  backLabel?: string;
-  /** Opens this sheet on the full page. */
+  /** Opens this sheet on the full page, from Settings. */
   onExpand?: () => void;
   onReplace: (row: SecretSummary) => void;
   onReveal: (row: SecretSummary) => void;
@@ -107,6 +75,8 @@ export function SecretSheet({
   onDeleted: () => void;
 }): React.ReactElement {
   const { row, group, alert } = item;
+  const pages = useVaultPages();
+  const confirm = useInlineConfirm();
   const [history, setHistory] = useState(false);
   // The tabs written for a name work on one value through a group of that value alone.
   const alone = useMemo(() => groupSecrets([row])[0]!, [row]);
@@ -114,14 +84,16 @@ export function SecretSheet({
   const changed = valueSetAt(row);
   const backends = backendConditions(row);
   const recipients = recipientsOf(row);
+  const note = userNote(row.note);
   const day = (ms: number): string => formatDate(ms, 'long');
 
-  async function remove(): Promise<void> {
-    const ok = await confirmAction({
+  /** `at`: the button that asks, which the question takes the place of. */
+  async function remove(at: 'alert' | 'end'): Promise<void> {
+    const ok = await confirm.ask({
       title: t('secretsPage.confirmDelete', { name: row.name }),
       confirmLabel: t('confirmDialog.delete'),
       destructive: true,
-    });
+    }, at);
     if (ok && (await run.run(() => deleteRow(row.id)))) onDeleted();
   }
 
@@ -155,45 +127,20 @@ export function SecretSheet({
   };
 
   return (
-    <div className="min-w-0">
-      {backLabel ? (
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="-ml-2 flex h-8 min-w-0 items-center gap-1 rounded-lg pl-1 pr-2.5 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground"
-            data-secret-back
-          >
-            <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
-            <span className="truncate">{backLabel}</span>
-          </button>
-          {onExpand ? <ExpandButton onClick={onExpand} /> : null}
+    <div className={`flex min-w-0 flex-col gap-5 ${pages ? '' : '[--kit-surface-1:color-mix(in_srgb,var(--kit-surface-2)_55%,transparent)]'}`} data-secret-panel={pages ? '' : undefined}>
+      {/* In Settings the window's header carries the name and the way back. */}
+      {pages ? null : (
+        <div className="flex items-center gap-3">
+          <IconButton size="sm" icon={<ChevronLeft />} aria-label={t('secretsPage.vault.close')} onClick={onClose} className="-ml-1 text-kit-muted-foreground lg:hidden" />
+          <Tile name={row.name} large />
+          <div className="min-w-0 flex-1">
+            {/* code-font: an environment variable name */}
+            <h2 className="m-0 break-all font-mono text-kit-ui font-semibold">{row.name}</h2>
+            <div className="truncate text-kit-small text-kit-muted-foreground">{whoLine(item, t, env.backendName)}</div>
+          </div>
+          <IconButton size="sm" icon={<X />} aria-label={t('secretsPage.vault.close')} onClick={onClose} className="text-kit-muted-foreground max-lg:hidden" />
         </div>
-      ) : null}
-      <div className="mb-4 flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('secretsPage.vault.close')}
-          className={`-ml-1 h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden ${backLabel ? 'hidden' : 'grid'}`}
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-        <Tile name={row.name} large />
-        <div className="min-w-0 flex-1">
-          {/* code-font: an environment variable name */}
-          <h2 className="m-0 break-all font-mono text-[15px] font-semibold">{row.name}</h2>
-          <div className="truncate text-[12.5px] text-muted-foreground">{whoLine(item, t, env.backendName)}</div>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('secretsPage.vault.close')}
-          className={`hidden h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground ${backLabel ? '' : 'lg:grid'}`}
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+      )}
 
       {alert?.kind === 'unopened' ? (
         <Banner
@@ -240,10 +187,11 @@ export function SecretSheet({
           }
           detail={t('secretsPage.vault.alert.unusedDetail')}
           action={
-            <Button size="sm" variant="outline" disabled={run.busy} onClick={() => void remove()}>
+            <Button size="sm" disabled={run.busy} onClick={() => void remove('alert')}>
               {t('secretsPage.vault.delete')}
             </Button>
           }
+          below={confirm.question('alert')}
         />
       ) : alert?.kind === 'stale' ? (
         <Banner
@@ -257,118 +205,83 @@ export function SecretSheet({
         />
       ) : null}
 
-      <Card>
-        <Field
-          label={t('secretsPage.vault.field.value')}
-          action={
-            <>
-              <IconButton label={t('secretsPage.reveal.button')} onClick={() => onReveal(row)}><Eye className="h-4 w-4" /></IconButton>
-              <IconButton label={t('secretsPage.replaceValue')} onClick={() => onReplace(row)}><Pencil className="h-3.5 w-3.5" /></IconButton>
-            </>
-          }
-        >
-          {row.configured ? (
-            <span className="block overflow-hidden whitespace-nowrap tracking-[0.2em] text-muted-foreground" aria-label={t('secretsPage.vault.hidden')}>••••••••••••</span>
-          ) : (
-            <span className="text-primary">{t('secretsPage.notConfigured')}</span>
-          )}
-        </Field>
-        {row.configured && changed !== null ? (
-          <Field label={t('secretsPage.vault.field.valueSet')}>
-            {day(changed)}
-            <span className="text-muted-foreground"> · {formatRelativeTime(changed, Date.now(), 'long')}</span>
-          </Field>
-        ) : null}
-        {userNote(row.note) ? <Field label={t('secretsPage.vault.field.note')}>{userNote(row.note)}</Field> : null}
-      </Card>
+      <SettingsSection>
+        <SettingsRow
+          variant="action"
+          title={t('secretsPage.vault.field.value')}
+          description={!row.configured
+            ? <span className="text-kit-warning">{t('secretsPage.notConfigured')}</span>
+            : changed !== null
+              ? `${t('secretsPage.vault.field.valueSet')} · ${day(changed)} · ${formatRelativeTime(changed, Date.now(), 'long')}`
+              : t('secretsPage.vault.hidden')}
+          aside={<IconButton size="sm" icon={<Eye />} className="text-kit-muted-foreground" aria-label={t('secretsPage.reveal.button')} title={t('secretsPage.reveal.button')} onClick={() => onReveal(row)} />}
+          control={() => <Button size="sm" onClick={() => onReplace(row)}>{t('secretsPage.replace')}</Button>}
+        />
+        {note ? <SettingsRow variant="action" title={t('secretsPage.vault.field.note')} description={note} /> : null}
+      </SettingsSection>
 
-      <Card title={t('secretsPage.vault.whoCanUse')}>
-        <div className="flex flex-col gap-1 py-1">{who()}</div>
-        <button
-          type="button"
-          className="pb-2.5 pt-1.5 text-[13px] font-medium text-primary hover:underline"
-          onClick={() => onEditAccess(row)}
-        >
-          {t('secretsPage.vault.editAccess')}
-        </button>
-      </Card>
-
-      <Card>
-        <Field
-          label={t('secretsPage.vault.field.lastUse')}
-          action={
-            <IconButton label={t('secretsPage.vault.history')} onClick={() => setHistory((v) => !v)}>
-              {history ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-            </IconButton>
-          }
-        >
-          {row.last_used_at ? formatRelativeTime(row.last_used_at) : t('secretsPage.vault.never')}
-        </Field>
-        {history ? <div className="pb-2"><HistoryTab group={alone} /></div> : null}
-        {row.created_at ? <Field label={t('secretsPage.vault.field.created')}>{day(row.created_at)}</Field> : null}
-      </Card>
-
-      <details className="group mb-3 rounded-xl bg-muted/50 px-4 py-1" data-secret-advanced>
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 py-2.5 text-[13px] text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-          <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
-          {t('secretsPage.vault.advanced')}
-        </summary>
-        <Field
-          label={t('secretsPage.vault.field.end')}
-          action={<Quiet onClick={() => onCondition({ group, kind: 'expires_at', row })}>{t(end ? 'secretsPage.vault.change' : 'secretsPage.vault.set')}</Quiet>}
-        >
-          {end ? day(end) : t('secretsPage.vault.none')}
-        </Field>
-        <Field
-          label={t('secretsPage.vault.field.backend')}
-          action={
-            backends.length > 0 ? (
-              <Quiet onClick={() => void run.run(async () => { for (const b of backends) await removeCondition(row.id, { kind: 'backend', ref: b }); })}>
-                {t('secretsPage.vault.remove')}
-              </Quiet>
-            ) : env.backends.length > 0 ? (
-              <Quiet onClick={() => onCondition({ group, kind: 'backend', row })}>{t('secretsPage.vault.set')}</Quiet>
-            ) : null
-          }
-        >
-          {backends.length > 0 ? backends.map(env.backendName).join(', ') : t('secretsPage.vault.none')}
-        </Field>
-        <div className="py-2">
-          <div className="pb-2 text-[12px] text-muted-foreground">{t('secretsPage.vault.field.usage')}</div>
-          <UsageTab group={alone} run={run} />
-        </div>
-        <div className="pb-3 pt-1">
-          <Quiet onClick={() => onAddApart(group)}>{t('secretsPage.vault.addApart')}</Quiet>
-        </div>
-      </details>
-
-      <button
-        type="button"
-        disabled={run.busy}
-        onClick={() => void remove()}
-        className="px-1 py-3 text-[13px] text-muted-foreground hover:text-destructive"
+      <SettingsSection
+        title={t('secretsPage.vault.whoCanUse')}
+        actions={<Button size="sm" onClick={() => onEditAccess(row)}>{t('secretsPage.vault.editAccess')}</Button>}
       >
-        {t('secretsPage.vault.delete')}
-      </button>
+        {who()}
+      </SettingsSection>
+
+      <SettingsSection>
+        <SettingsRow
+          variant="action"
+          title={t('secretsPage.vault.field.lastUse')}
+          description={row.last_used_at ? formatRelativeTime(row.last_used_at) : t('secretsPage.vault.never')}
+          control={() => <Button size="sm" aria-expanded={history} onClick={() => setHistory((v) => !v)}>{t('secretsPage.vault.history')}</Button>}
+          below={history ? <div className="px-2"><HistoryTab group={alone} /></div> : undefined}
+        />
+        {row.created_at ? <SettingsRow variant="action" title={t('secretsPage.vault.field.created')} description={day(row.created_at)} /> : null}
+      </SettingsSection>
+
+      <Disclosure title={t('secretsPage.vault.advanced')} data-secret-advanced>
+        <div className="flex flex-col gap-5">
+          <SettingsSection>
+            <SettingsRow
+              variant="action"
+              title={t('secretsPage.vault.field.end')}
+              description={end ? day(end) : t('secretsPage.vault.none')}
+              control={() => <Button size="sm" onClick={() => onCondition({ group, kind: 'expires_at', row })}>{t(end ? 'secretsPage.vault.change' : 'secretsPage.vault.set')}</Button>}
+            />
+            <SettingsRow
+              variant="action"
+              title={t('secretsPage.vault.field.backend')}
+              description={backends.length > 0 ? backends.map(env.backendName).join(', ') : t('secretsPage.vault.none')}
+              control={backends.length > 0 ? () => (
+                <Button size="sm" disabled={run.busy} onClick={() => void run.run(async () => { for (const b of backends) await removeCondition(row.id, { kind: 'backend', ref: b }); })}>
+                  {t('secretsPage.vault.remove')}
+                </Button>
+              ) : env.backends.length > 0 ? () => (
+                <Button size="sm" onClick={() => onCondition({ group, kind: 'backend', row })}>{t('secretsPage.vault.set')}</Button>
+              ) : undefined}
+            />
+          </SettingsSection>
+          <SettingsSection title={t('secretsPage.vault.field.usage')}>
+            <UsageTab group={alone} run={run} />
+          </SettingsSection>
+          <Button variant="ghost" size="sm" className="self-start" onClick={() => onAddApart(group)}>{t('secretsPage.vault.addApart')}</Button>
+        </div>
+      </Disclosure>
+
+      <SettingsSection>
+        {onExpand ? <SettingsRow variant="link" title={t('secretsPage.vault.expand')} onOpen={onExpand} data-secrets-expand /> : null}
+        <SettingsRow
+          variant="action"
+          title={t('secretsPage.vault.delete')}
+          control={() => <Button size="sm" variant="danger" disabled={run.busy} onClick={() => void remove('end')}>{t('confirmDialog.delete')}</Button>}
+          below={confirm.question('end') ?? undefined}
+        />
+      </SettingsSection>
     </div>
   );
 }
 
 function WhoLine({ main, hint }: { main: string; hint?: string }): React.ReactElement {
-  return (
-    <div className="py-1 text-[13px]">
-      <div>{main}</div>
-      {hint ? <div className="text-[12px] text-muted-foreground">{hint}</div> : null}
-    </div>
-  );
-}
-
-function Quiet({ children, onClick }: { children: React.ReactNode; onClick: () => void }): React.ReactElement {
-  return (
-    <button type="button" onClick={onClick} className="shrink-0 text-left text-[13px] text-muted-foreground hover:text-foreground">
-      {children}
-    </button>
-  );
+  return <SettingsRow variant="action" title={main} description={hint} />;
 }
 
 /** The title of a value's dialogs: "Project webshop", "All agents"… */

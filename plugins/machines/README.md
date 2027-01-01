@@ -12,7 +12,7 @@ drive this one does not need it.
   `/api/machines`. The registry, the vault that holds the access to each machine,
   the network guard and the two relays (notifications, shared screen) are the
   app's (`orchestrator/src/machines/`); they run while the package does.
-- `src/client.tsx`: the browser half, Settings → Machines and the switcher at
+- `src/client.tsx`: the browser half, Settings → Devices & network → Machines and the switcher at
   the foot of the menu. It always talks to the daemon of this computer: while
   another machine is driven, the app mounts this computer's copy.
 - `locales/`: its strings, one file per language of the app.

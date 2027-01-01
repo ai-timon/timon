@@ -167,19 +167,21 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
   // A page and its sub-page share the body: the list comes back where it was left.
   // Followed as it scrolls: once the sub-page is painted, a shorter body has already lost it.
   const scrolledTo = useRef(0);
-  const left = useRef<number | null>(null);
-  const inSub = sub !== null;
+  const left = useRef<number[]>([]);
+  const depth = sub?.depth ?? 0;
+  const inSub = depth > 0;
   useLayoutEffect(() => {
     const node = body.current;
     if (!node) return;
-    if (inSub) {
-      left.current = scrolledTo.current;
+    // One place per level: a page may open another, and each comes back where it was.
+    if (depth > left.current.length) {
+      while (left.current.length < depth) left.current.push(scrolledTo.current);
       node.scrollTop = 0;
-    } else if (left.current !== null) {
-      node.scrollTop = left.current;
-      left.current = null;
+    } else if (depth < left.current.length) {
+      node.scrollTop = left.current[depth]!;
+      left.current.length = depth;
     }
-  }, [inSub]);
+  }, [depth]);
 
   const tabId = resolved?.tab.id ?? null;
   const firstTab = category?.tabs[0]?.id ?? null;
@@ -216,7 +218,7 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
     if (answer) answer(false);
     else if (cancelInlineConfirm()) return true;
     else if (searching) stopSearch();
-    else if (back && !view) back();
+    else if (back) back();
     else return false;
     return true;
   };
@@ -257,9 +259,19 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
     const row = byKey.get(key);
     setSettingsDraft(key, row && value === String(row.value) ? null : value);
   }, [byKey]);
+  // Settings whose field shows a number it refuses, over a draft that was valid.
+  const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
+  const onRefused = useCallback((key: string, on: boolean) => {
+    setRefused((now) => {
+      if (now.has(key) === on) return now;
+      const next = new Set(now);
+      if (on) next.add(key); else next.delete(key);
+      return next;
+    });
+  }, []);
   const native = useMemo(
-    () => ({ resourceMemory: data.resourceMemory, refresh: data.load, includeAdvanced: data.includeAdvanced, revision: data.revision, highlighted: lit }),
-    [data.resourceMemory, data.load, data.includeAdvanced, data.revision, lit],
+    () => ({ resourceMemory: data.resourceMemory, refresh: data.load, onRefused, includeAdvanced: data.includeAdvanced, revision: data.revision, highlighted: lit }),
+    [data.resourceMemory, data.load, onRefused, data.includeAdvanced, data.revision, lit],
   );
 
   const pane = (tab: SettingsTab): ReactElement => (
@@ -274,6 +286,7 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
         highlighted={lit}
         onDraft={onDraft}
         onSave={data.save}
+        onRefused={onRefused}
         superadmin={superadmin}
         onPluginsChanged={data.loadPlugins}
       />
@@ -318,8 +331,14 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
         }} />
     );
   } else if (view) {
-    header = <PageHeader title={t(view === 'profile' ? 'session.account' : 'session.license')} onBack={toHome} />;
-    content = view === 'profile' ? <><ProfileClient embedded /><SettingsSession /></> : <LicenseClient embedded />;
+    header = sub
+      ? <PageHeader title={sub.title ?? sub.parent} parent={sub.title ? sub.parent : undefined} onBack={sub.onBack} />
+      : <PageHeader title={t(view === 'profile' ? 'session.account' : 'session.license')} onBack={toHome} />;
+    content = (
+      <SettingsSubpageScope key={view} tab={view} onChange={onSubpage}>
+        {view === 'profile' ? <ProfileClient embedded><SettingsSession /></ProfileClient> : <LicenseClient embedded />}
+      </SettingsSubpageScope>
+    );
   } else if (loading || !category) {
     header = <PageHeader title={categoryLabel(target.category)} onBack={toHome} />;
     content = <RowsSkeleton />;
@@ -372,7 +391,7 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
               </div>
             ) : (
               <SaveBar className="pointer-events-auto" count={waiting.length} saving={data.savingDrafts}
-                blocked={waiting.some(({ row, value }) => row && settingRangeError(row, value) !== null)}
+                blocked={waiting.some(({ row, value }) => row && (refused.has(row.key) || settingRangeError(row, value) !== null))}
                 onCancel={clearSettingsDrafts} onSave={() => { void data.saveDrafts(); }} />
             )}
           </div>

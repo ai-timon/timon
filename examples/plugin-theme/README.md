@@ -29,7 +29,7 @@ To try it, without rebuilding the app:
 
 ```bash
 timon plugin add ./examples/plugin-theme
-# Settings → Appearance → "Example theme"
+# Settings → Interface → Appearance → "Example theme"
 timon plugin remove example-theme      # back to @timon/ui-theme
 ```
 

@@ -1,21 +1,29 @@
 'use client';
 
 /**
- * Settings › Access & network › Devices: authorize a device with a one-time
+ * Settings › Devices & network › Devices: authorize a device with a one-time
  * pairing code, then see, rename and revoke the devices paired with the
  * signed-in account (multi-machine P2b). Core, not a Machines plugin pane: a
  * remote daemon must be able to authorize a device without that plugin.
  *
  * The other half of a pairing — entering a code another machine showed — is
- * the Machines plugin's (Settings → Plugins → Machines). This page points to
+ * the Machines plugin's (Settings → Devices & network → Machines). This page points to
  * it, or says why it is not there, through the core: the add-form request
  * (`lib/machines/add-request.ts`) and the local module state, never the plugin.
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import Link from 'next/link';
+import { Copy, MoreHorizontal, Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { CommandToRun } from '@/components/command-to-run';
+import { Button } from '@/components/kit/actions/button';
+import { IconButton } from '@/components/kit/actions/icon-button';
+import { Input } from '@/components/kit/actions/input';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import type { Status } from '@/components/kit/display/status-dot';
+import { Menu } from '@/components/kit/overlays/menu';
 import { InlineConfirm } from '@/components/kit/settings/inline-confirm';
-import { Button } from '@/components/ui/button';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { useMe } from '@/hooks/use-me';
 import { actingUser } from '@/lib/auth';
 import { BRAND } from '@/lib/brand';
@@ -35,9 +43,9 @@ import { activeMachineId } from '@/lib/machines/machine-storage';
 import { pluginHref } from '@/lib/plugins-routes';
 import { machinesModuleHere, type MachinesHere } from '@/lib/machines/module-here';
 import { useSettingsNavigation } from '@/lib/settings-navigation';
-import { cn } from '@/lib/utils';
 import { TAILSCALE_HTTPS_CONSOLE } from '@/lib/tailscale-setup';
 import { pairingAddress } from '@/lib/webui-access';
+import { PANE_LINK, PaneFailure, RowStatus, SettingsSubpageView } from './settings-pane';
 import { TailscaleOperatorStep, TailscaleSetupFlow } from './tailscale-setup';
 
 /** While a code is on screen, the list is re-read this often to catch the device that redeems it. */
@@ -51,12 +59,7 @@ function formatDate(ms: number): string {
   return formatDateTime(ms, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function StatusChip({ device }: { device: PairedDevice }): ReactElement {
-  const tone = device.status === 'active'
-    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-    : device.status === 'revoked' ? 'bg-destructive/15 text-destructive' : 'bg-muted text-muted-foreground';
-  return <span className={cn('rounded-full px-2 py-0.5 text-[11px]', tone)}>{t(`devicesSettings.status.${device.status}`)}</span>;
-}
+const DEVICE_STATE: Readonly<Record<PairedDevice['status'], Status>> = { active: 'done', expired: 'idle', revoked: 'blocked' };
 
 /** Where the address to type next to the code is explained, when this machine cannot tell it. */
 const PAIRING_DOCS_URL = `https://docs.${BRAND.domain}/usage/machines#add-a-machine`;
@@ -78,35 +81,24 @@ function usePairingAddress(): string | null | undefined {
 
 /** What went wrong, what to run by hand on this machine, and where. */
 function ReachableFailureNote({ failure }: { failure: ReachableFailure }): ReactElement {
-  const copyCommand = async () => {
-    if (failure.command && await copyToClipboard(failure.command)) toast.success(t('devicesSettings.reachable.commandCopied'));
-  };
   return (
-    <div role="alert" className="space-y-1.5 rounded-md bg-destructive/10 px-3 py-2">
-      <p className="max-w-[65ch] text-[12px] leading-snug">{t(`devicesSettings.reachable.errors.${failure.reason}`)}</p>
-      {failure.detail && <p className="break-all text-[11px] text-muted-foreground">{failure.detail}</p>}
+    <PaneFailure>
+      <p>{t(`devicesSettings.reachable.errors.${failure.reason}`)}</p>
+      {failure.detail && <p className="break-all text-kit-muted-foreground">{failure.detail}</p>}
       {failure.reason === 'serve_disabled' && (
         <>
-          <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('devicesSettings.reachable.enableHint')}</p>
+          <p className="text-kit-muted-foreground">{t('devicesSettings.reachable.enableHint')}</p>
           {/* tailscale's own link when it printed one, the console page that holds the switch otherwise */}
-          <a href={failure.enableUrl ?? TAILSCALE_HTTPS_CONSOLE} target="_blank" rel="noopener noreferrer" className="text-[12px] text-foreground underline underline-offset-4">
+          <a href={failure.enableUrl ?? TAILSCALE_HTTPS_CONSOLE} target="_blank" rel="noopener noreferrer" className={PANE_LINK}>
             {t('devicesSettings.reachable.enable')}
           </a>
         </>
       )}
       {failure.command && (
-        <>
-          <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
-            {t(failure.platform === 'win32' ? 'devicesSettings.reachable.runHintWindows' : 'devicesSettings.reachable.runHint')}
-          </p>
-          {/* code-font: a command line to copy */}
-          <code className="block select-all break-all rounded-md bg-background px-2 py-1.5 font-mono text-[12px]">{failure.command}</code>
-          <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => void copyCommand()}>
-            {t('devicesSettings.reachable.copyCommand')}
-          </Button>
-        </>
+        <CommandToRun command={failure.command}
+          label={t(failure.platform === 'win32' ? 'devicesSettings.reachable.runHintWindows' : 'devicesSettings.reachable.runHint')} />
       )}
-    </div>
+    </PaneFailure>
   );
 }
 
@@ -137,10 +129,10 @@ export function MakeReachable({ onAddress }: { onAddress: (address: string) => v
   }, [run]);
   const needsSetup = failure !== null && (failure.reason === 'not_installed' || failure.reason === 'not_connected');
   return (
-    <div className="space-y-2">
-      <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('devicesSettings.reachable.lead')}</p>
+    <div className="flex flex-col items-start gap-3">
+      <p className="m-0 text-kit-small text-kit-muted-foreground">{t('devicesSettings.reachable.lead')}</p>
       {!needsSetup && (
-        <Button type="button" size="sm" className="h-7 text-[12px]" disabled={busy} onClick={() => void run()}>
+        <Button size="sm" disabled={busy} onClick={() => void run()}>
           {busy ? t('devicesSettings.reachable.busy') : t(failure ? 'devicesSettings.reachable.retry' : 'devicesSettings.reachable.action')}
         </Button>
       )}
@@ -151,7 +143,8 @@ export function MakeReachable({ onAddress }: { onAddress: (address: string) => v
   );
 }
 
-function PairingCodeCard({ code, onRenew, onDismiss, busy, canPublish }: {
+/** The code, and what the person at the other computer needs beside it. */
+function PairingCodePage({ code, onRenew, onDismiss, busy, canPublish }: {
   code: PairingCode;
   onRenew: () => void;
   onDismiss: () => void;
@@ -180,51 +173,49 @@ function PairingCodeCard({ code, onRenew, onDismiss, busy, canPublish }: {
   };
 
   return (
-    <section aria-live="polite" className="space-y-2 rounded-md bg-panel/30 px-4 py-3">
-      <h3 className="text-[13px] font-medium">{t('devicesSettings.codeTitle')}</h3>
-      {left > 0 ? (
-        <>
-          {/* Read aloud or retyped by a person: the product font, tracked out, with stable digits. */}
-          <p className="select-all text-2xl font-semibold tracking-[0.2em] tabular-nums">{code.code}</p>
-          <p className="text-[12px] tabular-nums text-muted-foreground">
-            {t('devicesSettings.expiresIn', { time: formatCountdown(left) })}
-          </p>
-          <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
-            {t('devicesSettings.codeHint', { path: machinesSettingsPath() })}
-          </p>
-          {address && (
-            <div className="space-y-0.5">
-              <p className="text-[12px] text-muted-foreground">{t('devicesSettings.addressLabel')}</p>
-              <p className="select-all break-all text-[13px] font-medium">{address}</p>
-            </div>
-          )}
-          {address === null && (
-            <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
-              {t('devicesSettings.addressUnknown')}{' '}
-              <a href={PAIRING_DOCS_URL} target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-                {t('devicesSettings.addressDocs')}
-              </a>
+    <SettingsSubpageView title={t('devicesSettings.codeTitle')} parent={t('devicesSettings.listTitle')} onBack={onDismiss}>
+      <div aria-live="polite" className="flex flex-col items-center gap-2 rounded-kit-card bg-kit-surface-1 px-4 py-7 text-center">
+        {left > 0 ? (
+          <>
+            {/* Read aloud or retyped by a person: the product font, tracked out, with stable digits. */}
+            <p className="m-0 select-all text-2xl font-semibold tracking-[0.15em] tabular-nums text-kit-foreground [overflow-wrap:anywhere]">{code.code}</p>
+            <p className="m-0 text-kit-small tabular-nums text-kit-muted-foreground">
+              {t('devicesSettings.expiresIn', { time: formatCountdown(left) })}
             </p>
-          )}
-          {address === null && canPublish && <MakeReachable onAddress={setPublished} />}
-        </>
-      ) : (
-        <p className="text-[12px] text-muted-foreground">{t('devicesSettings.expired')}</p>
-      )}
-      <div className="flex flex-wrap gap-2 pt-1">
-        {left > 0
-          ? (
-            <>
-              <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => void copy()}>{t('devicesSettings.copy')}</Button>
-              {address && (
-                <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => void copyAddress()}>{t('devicesSettings.copyAddress')}</Button>
-              )}
-            </>
-          )
-          : <Button type="button" size="sm" className="h-7 text-[12px]" disabled={busy} onClick={onRenew}>{t('devicesSettings.newCode')}</Button>}
-        <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={onDismiss}>{t('devicesSettings.dismiss')}</Button>
+            <Button size="sm" className="mt-2" icon={<Copy />} onClick={() => void copy()}>{t('devicesSettings.copy')}</Button>
+          </>
+        ) : (
+          <>
+            <p className="m-0 text-kit-ui text-kit-muted-foreground">{t('devicesSettings.expired')}</p>
+            <Button size="sm" variant="primary" className="mt-2" disabled={busy} onClick={onRenew}>{t('devicesSettings.newCode')}</Button>
+          </>
+        )}
       </div>
-    </section>
+      {left > 0 && (
+        <>
+          <p className="m-0 px-1 text-kit-ui text-kit-foreground-2">{t('devicesSettings.codeHint', { path: machinesSettingsPath() })}</p>
+          {address !== undefined && (
+            <SettingsSection>
+              <SettingsRow
+                variant="action"
+                title={t('devicesSettings.addressLabel')}
+                description={address
+                  ? <span className="select-all break-all">{address}</span>
+                  : <>
+                    {t('devicesSettings.addressUnknown')}{' '}
+                    <a href={PAIRING_DOCS_URL} target="_blank" rel="noopener noreferrer" className={PANE_LINK}>{t('devicesSettings.addressDocs')}</a>
+                  </>}
+                control={address ? () => (
+                  <IconButton size="sm" icon={<Copy />} className="text-kit-muted-foreground" aria-label={t('devicesSettings.copyAddress')} onClick={() => void copyAddress()} />
+                ) : undefined}
+              />
+              {address === null && canPublish && <div className="px-4 py-3"><MakeReachable onAddress={setPublished} /></div>}
+            </SettingsSection>
+          )}
+          <p className="m-0 px-1 text-kit-small text-kit-muted-foreground">{t('devicesSettings.description')}</p>
+        </>
+      )}
+    </SettingsSubpageView>
   );
 }
 
@@ -240,19 +231,14 @@ function machinesOffCause(here: Extract<MachinesHere, { on: false }>): string {
 /** Why a code cannot be entered on this computer, and where to change that. */
 function EnterCodeHelp({ here, onClose }: { here: Extract<MachinesHere, { on: false }>; onClose: () => void }): ReactElement {
   return (
-    <section role="status" className="space-y-2 rounded-md bg-panel/30 px-4 py-3">
-      <h3 className="text-[13px] font-medium">{t('devicesSettings.enterCodeOff.title')}</h3>
-      <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
-        {t('devicesSettings.enterCodeOff.lead', { path: machinesSettingsPath() })}
-      </p>
-      <p className="max-w-[65ch] text-[12px] leading-snug">{machinesOffCause(here)}</p>
-      <div className="flex flex-wrap items-center gap-3 pt-1">
-        <Link href={MACHINES_CARD_HREF} className="text-[12px] text-foreground underline underline-offset-4">
-          {t('devicesSettings.enterCodeOff.open')}
-        </Link>
-        <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={onClose}>{t('devicesSettings.dismiss')}</Button>
+    <div role="status" className="flex flex-col gap-2 rounded-kit-item bg-kit-surface-2 px-3 py-2.5 text-kit-small text-kit-foreground-2">
+      <p className="m-0">{machinesOffCause(here)}</p>
+      <p className="m-0 text-kit-muted-foreground">{t('devicesSettings.enterCodeOff.lead', { path: machinesSettingsPath() })}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link href={MACHINES_CARD_HREF} className={PANE_LINK}>{t('devicesSettings.enterCodeOff.open')}</Link>
+        <Button size="sm" variant="ghost" onClick={onClose}>{t('devicesSettings.dismiss')}</Button>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -274,18 +260,20 @@ function RenameForm({ device, onDone }: { device: PairedDevice; onDone: (renamed
   };
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="flex flex-wrap items-center gap-2">
-      <input
-        aria-label={t('devicesSettings.renameLabel')}
-        className="h-7 min-w-0 flex-1 rounded-md border border-border bg-field-page px-2 text-[12px] [@media_(pointer:coarse)]:text-[16px]"
-        value={name}
-        maxLength={DEVICE_NAME_MAX}
-        autoFocus
-        onChange={(event) => setName(event.target.value)}
-        onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); onDone(null); } }}
-      />
-      <Button type="submit" size="sm" className="h-7 text-[12px]" disabled={busy || clean === null}>{t('devicesSettings.save')}</Button>
-      <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={() => onDone(null)}>{t('devicesSettings.cancel')}</Button>
+    <form onSubmit={(event) => void submit(event)} className="flex flex-wrap items-center justify-end gap-2 px-2 pb-1">
+      <div className="min-w-48 flex-1">
+        <Input
+          size="sm"
+          aria-label={t('devicesSettings.renameLabel')}
+          value={name}
+          maxLength={DEVICE_NAME_MAX}
+          autoFocus
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onDone(null); } }}
+        />
+      </div>
+      <Button size="sm" variant="ghost" onClick={() => onDone(null)}>{t('devicesSettings.cancel')}</Button>
+      <Button type="submit" size="sm" variant="primary" loading={busy} disabled={clean === null}>{t('devicesSettings.save')}</Button>
     </form>
   );
 }
@@ -309,38 +297,36 @@ function DeviceRow({ device, ownerId, onChanged }: {
   };
 
   const live = device.status !== 'revoked';
+  const state = [
+    t(`devicesSettings.status.${device.status}`),
+    device.current && t('devicesSettings.current'),
+    ownerId !== null && device.user_id !== ownerId && t('devicesSettings.otherAccount'),
+  ].filter(Boolean).join(' · ');
   return (
-    <li className="space-y-2 rounded-md bg-panel/30 px-3 py-2">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-0.5">
-          {mode === 'rename' ? (
-            <RenameForm device={device} onDone={(renamed) => { setMode('view'); if (renamed) onChanged({ ...renamed, current: device.current }); }} />
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate text-[13px] font-medium">{device.name}</span>
-              <StatusChip device={device} />
-              {device.current && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] text-primary">{t('devicesSettings.current')}</span>}
-              {ownerId !== null && device.user_id !== ownerId && (
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{t('devicesSettings.otherAccount')}</span>
-              )}
-            </div>
+    <SettingsRow
+      variant="action"
+      data-device={device.id}
+      title={device.name}
+      description={<>
+        <RowStatus state={DEVICE_STATE[device.status]}>{state}</RowStatus>
+        <span className="block tabular-nums">
+          {t('devicesSettings.lastSeen', { date: formatDate(device.last_seen_at) })}
+          {device.last_ip && (
+            <> · <span title={t('devicesSettings.lastIpHint')}>{t('devicesSettings.lastIp', { ip: device.last_ip })}</span></>
           )}
-          <p className="text-[11px] tabular-nums text-muted-foreground">
-            {t('devicesSettings.lastSeen', { date: formatDate(device.last_seen_at) })}
-            {device.last_ip && (
-              <> · <span title={t('devicesSettings.lastIpHint')}>{t('devicesSettings.lastIp', { ip: device.last_ip })}</span></>
-            )}
-          </p>
-          <p className="text-[11px] tabular-nums text-muted-foreground">{t('devicesSettings.pairedOn', { date: formatDate(device.created_at) })}</p>
-        </div>
-        {live && mode === 'view' && (
-          <div className="flex shrink-0 items-center gap-1">
-            <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={() => setMode('rename')}>{t('devicesSettings.rename')}</Button>
-            <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px] text-destructive" onClick={() => setMode('confirm')}>{t('devicesSettings.revoke')}</Button>
-          </div>
-        )}
-      </div>
-      {mode === 'confirm' && (
+        </span>
+        <span className="block tabular-nums">{t('devicesSettings.pairedOn', { date: formatDate(device.created_at) })}</span>
+      </>}
+      aside={live && mode === 'view' ? (
+        <Menu title={device.name} groups={[{ items: [{ label: t('devicesSettings.revokeAction'), danger: true, onSelect: () => setMode('confirm') }] }]}
+          trigger={<IconButton size="sm" icon={<MoreHorizontal />} className="text-kit-muted-foreground" aria-label={t('providerPage.more')} />} />
+      ) : undefined}
+      control={live && mode === 'view'
+        ? () => <Button size="sm" onClick={() => setMode('rename')}>{t('devicesSettings.rename')}</Button>
+        : undefined}
+      below={mode === 'rename' ? (
+        <RenameForm device={device} onDone={(renamed) => { setMode('view'); if (renamed) onChanged({ ...renamed, current: device.current }); }} />
+      ) : mode === 'confirm' ? (
         <InlineConfirm
           message={t(device.current ? 'devicesSettings.revokeConfirmCurrent' : 'devicesSettings.revokeConfirm', { name: device.name })}
           confirmLabel={t('devicesSettings.revokeAction')}
@@ -348,8 +334,8 @@ function DeviceRow({ device, ownerId, onChanged }: {
           onConfirm={() => void revoke()}
           onCancel={() => setMode('view')}
         />
-      )}
-    </li>
+      ) : undefined}
+    />
   );
 }
 
@@ -412,45 +398,46 @@ export function DevicesSettings(): ReactElement {
     if (machines === null) return;
     if (!machines.on) { setExplainEntry(true); return; }
     requestAddMachine();
-    settings.select({ category: 'plugins', tab: MACHINES_PLUGIN });
+    settings.select({ category: 'network', tab: 'machines' });
   };
 
   const ordered = devices ? sortDevices(devices) : [];
+  if (code) {
+    return (
+      <PairingCodePage
+        code={code}
+        busy={issuing}
+        canPublish={!remote && me?.user?.is_superadmin === true}
+        onRenew={() => void issue()}
+        onDismiss={() => setCode(null)}
+      />
+    );
+  }
   return (
-    <div className="space-y-6">
-      <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">{t('devicesSettings.description')}</p>
-      {code && (
-        <PairingCodeCard
-          code={code}
-          busy={issuing}
-          canPublish={!remote && me?.user?.is_superadmin === true}
-          onRenew={() => void issue()}
-          onDismiss={() => setCode(null)}
+    <>
+      <SettingsSection
+        title={t('devicesSettings.listTitle')}
+        actions={<Button size="sm" icon={<Plus />} disabled={issuing} onClick={() => void issue()}>{t('devicesSettings.authorize')}</Button>}
+      >
+        {ordered.map((device) => <DeviceRow key={device.id} device={device} ownerId={actingUser(me)?.id ?? null} onChanged={replace} />)}
+        {loadFailed && <p role="alert" className="m-0 px-4 py-3 text-kit-ui text-kit-destructive">{t('devicesSettings.loadError')}</p>}
+        {devices !== null && ordered.length === 0 && (
+          <p className="m-0 px-4 py-3 text-kit-ui text-kit-muted-foreground">
+            {t('devicesSettings.empty')}
+            <span className="block text-kit-small">{t('devicesSettings.description')}</span>
+          </p>
+        )}
+        {devices === null && !loadFailed && <p aria-busy="true" className="m-0 px-4 py-3 text-kit-ui text-kit-muted-foreground">{t('common.loading')}</p>}
+      </SettingsSection>
+      <SettingsSection>
+        <SettingsRow
+          variant="link"
+          title={t('devicesSettings.enterCode')}
+          disabled={machines === null}
+          onOpen={enterCode}
+          below={explainEntry && machines !== null && !machines.on && <EnterCodeHelp here={machines} onClose={() => setExplainEntry(false)} />}
         />
-      )}
-      <div className="flex flex-wrap gap-2">
-        {!code && (
-          <Button type="button" size="sm" className="h-8 text-[12px]" disabled={issuing} onClick={() => void issue()}>
-            {t('devicesSettings.authorize')}
-          </Button>
-        )}
-        <Button type="button" size="sm" variant="outline" className="h-8 text-[12px]" disabled={machines === null} onClick={enterCode}>
-          {t('devicesSettings.enterCode')}
-        </Button>
-      </div>
-      {explainEntry && machines !== null && !machines.on && <EnterCodeHelp here={machines} onClose={() => setExplainEntry(false)} />}
-      <section className="space-y-2">
-        <h3 className="text-[13px] font-medium">{t('devicesSettings.listTitle')}</h3>
-        {loadFailed && <p className="text-[12px] text-destructive">{t('devicesSettings.loadError')}</p>}
-        {devices !== null && ordered.length === 0 && <p className="text-[12px] text-muted-foreground">{t('devicesSettings.empty')}</p>}
-        {ordered.length > 0 && (
-          <ul className="space-y-2">
-            {ordered.map((device) => (
-              <DeviceRow key={device.id} device={device} ownerId={actingUser(me)?.id ?? null} onChanged={replace} />
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+      </SettingsSection>
+    </>
   );
 }

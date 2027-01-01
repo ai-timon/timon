@@ -30,6 +30,8 @@ export type KeyRowsValue = {
   highlighted: string | null;
   onDraft: (key: string, value: string) => void;
   onSave: (key: string, value: string | null) => void;
+  /** The field of this setting shows a number it refuses: an earlier draft of it must not be saved meanwhile. */
+  onRefused?: (key: string, refused: boolean) => void;
 };
 
 const KeyRowsContext = createContext<KeyRowsValue | null>(null);
@@ -50,6 +52,16 @@ export type NumberShape = {
   zero?: { label: string; start: number };
 };
 
+const DURATIONS = [[3_600_000, 'hours'], [60_000, 'minutes'], [1000, 'seconds']] as const;
+
+/** A delay the daemon keeps in milliseconds, in the largest unit that leaves its default whole. */
+function durationShape(setting: Setting): NumberShape | undefined {
+  const usual = Number(setting.default);
+  if (setting.unit !== 'ms' || !(usual > 0)) return undefined;
+  const found = DURATIONS.find(([scale]) => usual % scale === 0);
+  return found && { scale: found[0], unit: t(`settingsPages.unit.${found[1]}`) };
+}
+
 type Copy = { title?: string; description?: ReactNode };
 
 /** One setting, drawn from its type. */
@@ -58,7 +70,7 @@ export function KeyRow({ id, shape, ...copy }: { id: string; shape?: NumberShape
   const setting = page.rows.get(id);
   if (!setting) return null;
   if (setting.type === 'int' || setting.type === 'float') {
-    if (!setting.options?.length) return <NumberRow setting={setting} shape={shape} {...copy} />;
+    if (!setting.options?.length) return <NumberRow setting={setting} shape={shape ?? durationShape(setting)} {...copy} />;
   }
   return <SettingsRow setting={setting} {...copy} draft={page.drafts[id]} saving={page.saving === id} highlighted={page.highlighted === id}
     onDraft={page.onDraft} onSave={page.onSave} />;
@@ -119,8 +131,10 @@ export function KeyNumber({ setting, shape, onRefusal, className, disabled, ...p
   'aria-labelledby'?: string;
   'aria-describedby'?: string;
 }): ReactElement {
-  const { drafts, saving, onDraft, onSave } = useKeyRows();
+  const { drafts, saving, onDraft, onSave, onRefused } = useKeyRows();
   const { key } = setting;
+  // Gone with its page, the field no longer shows what it refused.
+  useEffect(() => () => onRefused?.(key, false), [key, onRefused]);
   const scale = shape?.scale ?? 1;
   const whole = setting.type === 'int';
   const store = (shown: number): string => String(whole ? Math.round(shown * scale) : shown * scale);
@@ -133,7 +147,7 @@ export function KeyNumber({ setting, shape, onRefusal, className, disabled, ...p
       value={Number(draft ?? setting.value) / scale} min={bound(setting.min)} max={bound(setting.max)}
       integer={whole && scale === 1} step={whole ? 1 : 0.1}
       disabled={disabled || isSettingLocked(setting) || saving === key}
-      onRefusal={(reason) => { if (reason) entered.current = false; onRefusal(reason); }}
+      onRefusal={(reason) => { if (reason) entered.current = false; onRefused?.(key, reason !== null); onRefusal(reason); }}
       onKeyDown={(event) => {
         if (event.key !== 'Enter') return;
         entered.current = true;

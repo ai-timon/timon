@@ -70,18 +70,18 @@ test('the local-LLM settings have their own tab under AI models', () => {
 });
 
 test('an owner with a functional home files there, any other owner under Plugins', () => {
-  assert.deepEqual(placeSetting(rowOf('TIMON_BROWSER_RECORDING_RETENTION_DAYS')), { category: 'network', tab: 'browser' });
+  assert.deepEqual(placeSetting(rowOf('TIMON_BROWSER_RECORDING_RETENTION_DAYS')), { category: 'tools', tab: 'browser' });
   assert.deepEqual(placeSetting(rowOf('ACME_DB_PATH')), { category: 'plugins', tab: '@acme/studio' });
 });
 
-test('the built-in terminal switch sits in Interface › Terminal, where "terminal unavailable" points', () => {
+test('the built-in terminal switch sits in Tools › Terminal, where "terminal unavailable" points', () => {
   const row: SettingsRowLike = { key: 'TIMON_TERMINAL_WEB_ENABLED', group: 'Terminal', advanced: false, owner: 'terminal-web' };
-  assert.deepEqual(placeSetting(row), { category: 'interface', tab: 'terminal' });
+  assert.deepEqual(placeSetting(row), { category: 'tools', tab: 'terminal' });
   assert.ok(!tabIds(buildSettingsLayout(input({ rows: [...ROWS, row] })), 'plugins').includes('terminal-web'));
 });
 
 test('the Misc and Infra strays with a home leave Diagnostics', () => {
-  assert.deepEqual(placeSetting({ key: 'TIMON_CHROME_PATH', group: 'Misc', advanced: true }), { category: 'network', tab: 'browser' });
+  assert.deepEqual(placeSetting({ key: 'TIMON_CHROME_PATH', group: 'Misc', advanced: true }), { category: 'tools', tab: 'browser' });
   assert.deepEqual(placeSetting({ key: 'DISPATCHER_INTERVAL_MS', group: 'Infra', advanced: true }), { category: 'missions', tab: 'capacity' });
   assert.deepEqual(placeSetting({ key: 'TIMON_MCP_STDIO_BRIDGE', group: 'Misc', advanced: true }), { category: 'missions', tab: 'permissions' });
   assert.deepEqual(placeSetting({ key: 'TIMON_LOG_MAX_MB', group: 'Infra', advanced: false }), { category: 'system', tab: 'diagnostics' });
@@ -194,28 +194,28 @@ test('the Calls page paints the grafts of settings.voice', () => {
   assert.deepEqual(calls.grafts, ['Voice']);
 });
 
-test('backup retention and the agent trash share System › Backups & trash, not Plugins', () => {
+test('backup retention and the agent trash share Security & data › Backups & trash, not Plugins', () => {
   const rows: SettingsRowLike[] = [
     { key: 'TIMON_BACKUP_KEEP', group: 'Backup', advanced: false, owner: 'routines' },
     { key: 'TIMON_BACKUP_MAX_AGE_DAYS', group: 'Backup', advanced: false, owner: 'routines' },
     { key: 'TIMON_AGENT_TRASH_ENABLED', group: 'Agent trash', advanced: false, owner: '@timon/agents' },
     { key: 'TIMON_AGENT_TRASH_RETENTION_DAYS', group: 'Agent trash', advanced: false, owner: '@timon/agents' },
   ];
-  for (const row of rows) assert.deepEqual(placeSetting(row), { category: 'system', tab: 'backup' }, row.key);
+  for (const row of rows) assert.deepEqual(placeSetting(row), { category: 'security', tab: 'backup' }, row.key);
   const layout = buildSettingsLayout(input({ rows, graftedGroups: new Set(['Agent trash']) }));
-  const tab = layout.find((c) => c.id === 'system')?.tabs.find((t) => t.id === 'backup');
+  const tab = layout.find((c) => c.id === 'security')?.tabs.find((t) => t.id === 'backup');
   assert.ok(tab && tab.kind === 'rows');
   assert.deepEqual(tab.keys, rows.map((r) => r.key));
   assert.deepEqual(tab.grafts, ['Backup', 'Agent trash']);
   assert.equal(layout.some((c) => c.id === 'plugins'), false);
   // Routines off: the backup rows go with it, the trash stays.
   const off = buildSettingsLayout(input({ rows, pluginStates: new Map([['routines', 'disabled']]) }));
-  const offTab = off.find((c) => c.id === 'system')?.tabs.find((t) => t.id === 'backup');
+  const offTab = off.find((c) => c.id === 'security')?.tabs.find((t) => t.id === 'backup');
   assert.ok(offTab && offTab.kind === 'rows');
   assert.deepEqual(offTab.keys, ['TIMON_AGENT_TRASH_ENABLED', 'TIMON_AGENT_TRASH_RETENTION_DAYS']);
 });
 
-test('the retention settings live in System › Privacy, above the telemetry pane, not in Diagnostics', () => {
+test('the retention settings live in Security & data › Privacy, above the telemetry pane, not in Diagnostics', () => {
   const rows: SettingsRowLike[] = [
     { key: 'TIMON_EVENTS_RETENTION_DAYS', group: 'Infra', advanced: false },
     { key: 'TIMON_LEARNINGS_RETENTION_DAYS', group: 'Infra', advanced: false },
@@ -223,28 +223,27 @@ test('the retention settings live in System › Privacy, above the telemetry pan
   ];
   const telemetry = { id: 'telemetry', origin: 'occupant' as const, label: 'Privacy' };
   const layout = buildSettingsLayout(input({ rows, plugins: [telemetry] }));
-  const system = layout.find((c) => c.id === 'system');
-  const privacy = system?.tabs.find((t) => t.id === 'privacy');
+  const privacy = layout.find((c) => c.id === 'security')?.tabs.find((t) => t.id === 'privacy');
   assert.ok(privacy && privacy.kind === 'native' && privacy.pane === 'privacy');
   assert.deepEqual(privacy.keys, ['TIMON_EVENTS_RETENTION_DAYS', 'TIMON_LEARNINGS_RETENTION_DAYS']);
   assert.deepEqual(privacy.hosted, { pluginId: 'telemetry', origin: 'occupant' });
-  const diagnostics = system?.tabs.find((t) => t.id === 'diagnostics');
+  const diagnostics = layout.find((c) => c.id === 'system')?.tabs.find((t) => t.id === 'diagnostics');
   assert.ok(diagnostics && diagnostics.kind === 'rows');
   assert.deepEqual(diagnostics.keys, ['TIMON_LOG_RETENTION_DAYS']);
   assert.equal(layout.some((c) => c.id === 'plugins'), false, 'the hosted pane does not show again under Plugins');
-  assert.deepEqual(legacyGroupTarget('telemetry'), { category: 'system', tab: 'privacy' });
+  assert.deepEqual(legacyGroupTarget('telemetry'), { category: 'security', tab: 'privacy' });
 
   // Telemetry off: the retention rows keep the tab alive; with neither, it goes.
   const alone = buildSettingsLayout(input({ rows }));
-  const kept = alone.find((c) => c.id === 'system')?.tabs.find((t) => t.id === 'privacy');
+  const kept = alone.find((c) => c.id === 'security')?.tabs.find((t) => t.id === 'privacy');
   assert.ok(kept && kept.kind === 'native' && kept.hosted === undefined);
-  assert.equal(tabIds(buildSettingsLayout(input({ rows: [] })), 'system').includes('privacy'), false);
+  assert.equal(tabIds(buildSettingsLayout(input({ rows: [] })), 'security').includes('privacy'), false);
 });
 
 test('telemetry turned off: Privacy keeps a stand-in for it, even without retention rows', () => {
   const rows: SettingsRowLike[] = [{ key: 'TIMON_EVENTS_RETENTION_DAYS', group: 'Infra', advanced: false }];
   const privacyOf = (over: Partial<SettingsLayoutInput>) => buildSettingsLayout(input(over))
-    .find((c) => c.id === 'system')?.tabs.find((t) => t.id === 'privacy');
+    .find((c) => c.id === 'security')?.tabs.find((t) => t.id === 'privacy');
 
   for (const state of ['disabled', 'skipped', 'failed']) {
     const off = privacyOf({ rows, pluginStates: new Map([['telemetry', state]]) });
@@ -281,25 +280,35 @@ test('developer mode tab only for the superadmin, first under Plugins', () => {
   assert.equal(buildSettingsLayout(input({ rows: [], plugins: [] })).some((c) => c.id === 'plugins'), false);
 });
 
-test('the installation tab only for the superadmin, first under System', () => {
+test('the installation tab only for the superadmin', () => {
   assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true })), 'system'), ['installation', 'diagnostics']);
   assert.equal(tabIds(buildSettingsLayout(input()), 'system').includes('installation'), false);
   assert.equal(tabIds(buildSettingsLayout(input({ superadmin: false })), 'system').includes('installation'), false);
 });
 
-test('Security holds the mission fence for the superadmin and the linked plugins for every signed-in account', () => {
-  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true, signedIn: true })), 'security'), ['isolation', 'computer-use', 'account-links']);
-  assert.deepEqual(tabIds(buildSettingsLayout(input({ signedIn: true })), 'security'), ['account-links']);
+test('Security holds the mission fence and computer use for the superadmin, the vault for who may open it', () => {
+  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true, secrets: true })), 'security'), ['isolation', 'computer-use', 'vault']);
+  assert.deepEqual(tabIds(buildSettingsLayout(input({ secrets: true })), 'security'), ['vault']);
   assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true })), 'security'), ['isolation', 'computer-use']);
   // Nothing to show: no Security category at all.
   assert.equal(buildSettingsLayout(input()).some((c) => c.id === 'security'), false);
-  assert.equal(tabIds(buildSettingsLayout(input({ superadmin: true, signedIn: true })), 'system').includes('security'), false);
+  assert.equal(tabIds(buildSettingsLayout(input({ superadmin: true })), 'system').includes('security'), false);
 });
 
-test('the former addresses of the fence and of the plugin links land on their Security tabs', () => {
-  assert.deepEqual(parseSettingsParam('system/security'), { category: 'security', tab: 'isolation' });
-  assert.deepEqual(parseSettingsParam('plugin-links'), { category: 'security', tab: 'account-links' });
-  assert.equal(parseSettingsAccountView('plugin-links'), null);
+test('the former addresses land where their tab is now', () => {
+  const moved: Record<string, [string, string]> = {
+    'system/security': ['security', 'isolation'], 'system/privacy': ['security', 'privacy'], 'system/backup': ['security', 'backup'],
+    secrets: ['security', 'vault'], 'secrets/vault': ['security', 'vault'], 'secrets/connections': ['integrations', 'connections'],
+    'network/browser': ['tools', 'browser'], 'interface/terminal': ['tools', 'terminal'],
+    'plugins/machines': ['network', 'machines'], 'plugins/@timon/machines': ['network', 'machines'],
+  };
+  for (const [raw, [category, tab]] of Object.entries(moved)) assert.deepEqual(parseSettingsParam(raw), { category, tab }, raw);
+});
+
+test('the plugins acting for an account are on its page, at their former addresses too', () => {
+  assert.equal(parseSettingsAccountView('plugin-links'), 'profile');
+  assert.equal(parseSettingsAccountView('security/account-links'), 'profile');
+  assert.equal(parseSettingsAccountView('security'), null);
   assert.equal(parseSettingsAccountView('profile'), 'profile');
 });
 
@@ -397,7 +406,7 @@ test('every address of the former window still opens the page that took it', () 
   for (const [from, to] of Object.entries(moved)) assert.equal(formatSettingsParam(parseSettingsParam(from)!), to, from);
 });
 
-test('the Updates pane sits under System, after Installation, for every account', () => {
+test('the Updates pane sits first under System, for every account', () => {
   const plugins = [{ id: '@timon/updates', origin: 'occupant' as const, label: 'Timon updates' }];
   const row: SettingsRowLike = { key: 'TIMON_UPDATES_CHECK', group: 'Misc', advanced: false, owner: '@timon/updates' };
   const notices: SettingsRowLike = { key: 'TIMON_NOTICES_CHECK', group: 'Misc', advanced: false, owner: '@timon/updates' };
@@ -406,7 +415,7 @@ test('the Updates pane sits under System, after Installation, for every account'
   const channel: SettingsRowLike = { key: 'TIMON_UPDATE_CHANNEL', group: 'Misc', advanced: false, owner: '@timon/updates' };
   assert.deepEqual(placeSetting(channel), { category: 'system', tab: 'updates' });
   const admin = buildSettingsLayout(input({ superadmin: true, rows: [row, notices], plugins }));
-  assert.deepEqual(tabIds(admin, 'system'), ['installation', 'updates']);
+  assert.deepEqual(tabIds(admin, 'system'), ['updates', 'installation']);
   const member = buildSettingsLayout(input({ rows: [row, notices], plugins }));
   assert.deepEqual(tabIds(member, 'system'), ['updates']);
   // The switch is in the pane's menu: no tab of their own under Plugins.
@@ -426,12 +435,12 @@ test('the categories read personal, agents, connections, this computer', () => {
   const order = [
     'interface', 'notifications', 'voice',
     'agents', 'models', 'memory', 'missions',
-    'network', 'secrets', 'plugins',
+    'network', 'integrations', 'tools', 'plugins',
     'security', 'system',
   ];
   assert.deepEqual([...SETTINGS_CATEGORY_IDS], order);
   const layout = buildSettingsLayout(input({
-    superadmin: true, signedIn: true, plugins: [{ id: 'acme', origin: 'occupant', label: 'Acme' }],
+    superadmin: true, secrets: true, plugins: [{ id: 'acme', origin: 'occupant', label: 'Acme' }],
   })).map((category) => category.id);
   assert.deepEqual(layout, order.filter((id) => (layout as string[]).includes(id)), 'and the layout keeps that order');
   assert.ok(layout.indexOf('plugins') < layout.indexOf('system'));
