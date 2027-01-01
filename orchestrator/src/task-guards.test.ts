@@ -75,6 +75,37 @@ test('scheduled_at in seconds: rejected (otherwise a silent immediate dispatch)'
   assert.match((r as { error: string }).error, /seconds/);
 });
 
+/** Largest offset from the epoch, in ms, that a JavaScript Date accepts. */
+const DATE_LIMIT = 8_640_000_000_000_000;
+
+for (const bad of [-9e15, 9e15, Number.MAX_SAFE_INTEGER, -DATE_LIMIT - 1, DATE_LIMIT + 1]) {
+  test(`scheduled_at beyond the Date range (${bad}): rejected without throwing`, () => {
+    const r = validateScheduledAt(bad);
+    assert.equal(r.ok, false);
+    const { error } = r as { error: string };
+    assert.match(error, /^invalid scheduled_at \(/);
+    assert.ok(error.includes(String(bad)));
+    assert.match(error, /outside the range/);
+  });
+}
+
+test('scheduled_at at the exact Date limits: handled as an ordinary timestamp', () => {
+  assert.deepEqual(validateScheduledAt(DATE_LIMIT), { ok: true, value: DATE_LIMIT });
+  const r = validateScheduledAt(-DATE_LIMIT);
+  assert.equal(r.ok, false);
+  assert.match((r as { error: string }).error, /seconds/);
+  assert.match(checkScheduledAtPlausibility(DATE_LIMIT, INCIDENT_NOW) ?? '', /\+275760-09-13T/);
+});
+
+for (const bad of [-9e15, 9e15, Infinity, NaN]) {
+  test(`plausibility: a value no Date can hold (${bad}) warns without throwing`, () => {
+    const warning = checkScheduledAtPlausibility(bad, INCIDENT_NOW);
+    assert.ok(warning, 'expected a warning');
+    assert.ok(warning.includes(String(bad)));
+    assert.match(warning, /outside the range/);
+  });
+}
+
 test('normalizeCwd: trailing slash and empty', () => {
   assert.equal(normalizeCwd('/home/user/p/', 'linux'), '/home/user/p');
   assert.equal(normalizeCwd('/home/user/p', 'linux'), '/home/user/p');

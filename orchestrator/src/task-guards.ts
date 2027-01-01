@@ -27,6 +27,15 @@ import { posix, win32 } from 'node:path';
  *  we want to make impossible. */
 const MIN_EPOCH_MS = 1_000_000_000_000;
 
+/** Largest offset from the epoch, in ms, that a Date accepts (ECMAScript limit).
+ *  Beyond it the Date is invalid and `toISOString()` throws a RangeError. */
+const MAX_DATE_MS = 8_640_000_000_000_000;
+
+/** False for NaN and the infinities too: no Date can hold them either. */
+function fitsInDate(ms: number): boolean {
+  return Math.abs(ms) <= MAX_DATE_MS;
+}
+
 export type ScheduledAtCheck =
   | { ok: true; value: number | null | undefined }
   | { ok: false; error: string };
@@ -39,9 +48,9 @@ export type ScheduledAtCheck =
  *   On UPDATE, `null` is a NO-OP (see `clear_scheduled_at` on the API side):
  *   it is the historical COALESCE semantics, kept so as not to erase by
  *   surprise the scheduling of the clients that send back their whole form.
- * - finite number ≥ MIN_EPOCH_MS → accepted
- * - everything else (ISO string, NaN, Infinity, bool, object, epoch seconds) →
- *   explicit rejection.
+ * - number between MIN_EPOCH_MS and MAX_DATE_MS → accepted
+ * - everything else (ISO string, NaN, Infinity, bool, object, epoch seconds,
+ *   number no Date can hold) → explicit rejection.
  */
 export function validateScheduledAt(raw: unknown): ScheduledAtCheck {
   if (raw === undefined) return { ok: true, value: undefined };
@@ -52,6 +61,14 @@ export function validateScheduledAt(raw: unknown): ScheduledAtCheck {
       error: `invalid scheduled_at (${JSON.stringify(raw)}): expected a Unix timestamp `
         + `in milliseconds (number), not an ISO string nor a text date. `
         + `E.g. new Date("2026-01-01T02:00:00").getTime()`,
+    };
+  }
+  if (!fitsInDate(raw)) {
+    return {
+      ok: false,
+      error: `invalid scheduled_at (${raw}): expected a timestamp in milliseconds, `
+        + `this value is outside the range a date can represent `
+        + `(at most ${MAX_DATE_MS} ms from the Unix epoch)`,
     };
   }
   if (raw < MIN_EPOCH_MS) {
@@ -87,6 +104,10 @@ export function checkScheduledAtPlausibility(
   now: number,
 ): string | null {
   if (typeof value !== 'number') return null;
+  if (!fitsInDate(value)) {
+    return `scheduled_at (${value}) is outside the range a date can represent `
+      + `(at most ${MAX_DATE_MS} ms from the Unix epoch): check the timestamp.`;
+  }
   const delta = value - now;
   if (delta <= PLAUSIBILITY_HORIZON_MS) return null;
   const hours = Math.round(delta / 3_600_000);
