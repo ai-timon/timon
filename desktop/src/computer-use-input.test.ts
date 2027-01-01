@@ -24,6 +24,15 @@ test('key names: modifiers, aliases and refusals', () => {
   for (const bad of ['ctrl', 'a+b', 'ctrl+nope', 'ctrl+', '']) assert.throws(() => parseKeys(bad), ComputerCommandError, bad);
 });
 
+test('a literal space is the space key, and spaces around "+" stay ignored', () => {
+  assert.deepEqual(parseKeys(' '), { modifiers: [], key: 'space' });
+  assert.deepEqual(parseKeys('ctrl+ '), { modifiers: ['ctrl'], key: 'space' });
+  assert.deepEqual(parseKeys('ctrl + a'), { modifiers: ['ctrl'], key: 'a' });
+  // The plus key wins over the space when only blanks surround the last "+".
+  for (const plus of ['ctrl++', 'ctrl + +', 'ctrl+ +', 'ctrl++ ']) assert.deepEqual(parseKeys(plus), { modifiers: ['ctrl'], key: '+' }, plus);
+  for (const bad of ['', '   ', 'ctrl+', 'ctrl+   ']) assert.throws(() => parseKeys(bad), ComputerCommandError, JSON.stringify(bad));
+});
+
 test('the backslash key is accepted, alone and in a chord, on the three systems', () => {
   assert.deepEqual(parseKeys('\\'), { modifiers: [], key: '\\' });
   assert.deepEqual(parseKeys('cmd+\\'), { modifiers: ['meta'], key: '\\' });
@@ -82,6 +91,31 @@ test('macOS: click, double click, drag, key, scroll steps', () => {
   assert.deepEqual(steps({ kind: 'key', keys: 'Backspace' }), [{ t: 'key', code: 51, flags: 0, down: true }, { t: 'key', code: 51, flags: 0, down: false }]);
   // DOM scroll down is a negative wheel value.
   assert.deepEqual(steps({ kind: 'scroll', x: 5, y: 5, deltaX: 0, deltaY: 3 }).at(-1), { t: 'wheel', dx: 0, dy: -3 });
+});
+
+test('macOS: every pointer step is offset by the origin of a secondary display', () => {
+  type Step = { t: string; x?: number; y?: number };
+  const flat = { width: 1000, height: 800, scaleFactor: 2 };
+  const steps = (action: Parameters<typeof buildInputCommand>[1], origin: { originX?: number; originY?: number }, motion?: Parameters<typeof buildInputCommand>[3]) =>
+    JSON.parse(buildInputCommand('darwin', action, { ...flat, ...origin }, motion).args[4]!) as Step[];
+  const points = (list: Step[]) => list.filter((s) => s.t === 'move' || s.t === 'drag').map((s) => [s.x, s.y]);
+  const secondary = { originX: 1920, originY: 100 };
+
+  assert.deepEqual(points(steps({ kind: 'move', x: 10, y: 20 }, secondary)), [[1930, 120]]);
+  assert.deepEqual(points(steps({ kind: 'click', x: 10, y: 20, button: 'left', count: 2 }, secondary)), [[1930, 120]]);
+  assert.deepEqual(points(steps({ kind: 'scroll', x: 5, y: 6, deltaX: 0, deltaY: 3 }, secondary)), [[1925, 106]]);
+  assert.deepEqual(points(steps({ kind: 'drag', fromX: 0, fromY: 0, toX: 80, toY: 40 }, secondary)),
+    [[1920, 100], ...Array.from({ length: 8 }, (_, i) => [1920 + 10 * (i + 1), 100 + 5 * (i + 1)])]);
+  // A display to the left of the main one has a negative origin.
+  assert.deepEqual(points(steps({ kind: 'move', x: 10, y: 20 }, { originX: -1440, originY: -50 })), [[-1430, -30]]);
+
+  // The glide is offset as a whole: same path, moved by the origin.
+  const motion = { fromX: 0, fromY: 0, durationMs: 200 };
+  for (const action of [{ kind: 'move', x: 400, y: 200 }, { kind: 'click', x: 400, y: 200, button: 'left', count: 1 }] as const) {
+    const local = points(steps(action, {}, motion));
+    assert.equal(local.length, 13);
+    assert.deepEqual(points(steps(action, secondary, motion)), local.map(([x, y]) => [1920 + x!, 100 + y!]), action.kind);
+  }
 });
 
 /** Runs the real macOS script on a fake JXA bridge: what it posts and how long it waits, in order. */
