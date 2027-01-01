@@ -1,7 +1,6 @@
 {
   "updates": {
     "settings": {
-      "section": "Versie",
       "title": "Timon {version}",
       "titleAvailable": "Timon {version} beschikbaar",
       "titleUnknown": "Timon",
@@ -25,8 +24,6 @@
       "notes": "Release-opmerkingen",
       "download": "Downloaden voor deze computer",
       "allInstallers": "Alle installatieprogramma’s",
-      "automaticOff": "Automatische controle uitzetten",
-      "automaticOn": "Automatische controle aanzetten",
       "notices": "Aankondigingen",
       "saveFailed": "De instelling kon niet worden opgeslagen.",
       "lockedEnv": "De omgevingsvariabele {key} bepaalt dit.",
@@ -42,7 +39,9 @@
           "stable": "Versies zodra ze in bèta getest zijn",
           "beta": "Nieuwe versies zodra ze verschijnen"
         }
-      }
+      },
+      "automatic": "Automatische controle",
+      "automaticHint": "Bij het opstarten, daarna elke 6 uur"
     }
   }
 }

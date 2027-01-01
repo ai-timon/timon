@@ -215,7 +215,7 @@ export function daemonIntegrationHost(): IntegrationHost {
         createNotification({
           type: 'alert',
           title: 'A messaging integration stopped retrying a message',
-          body: `A message on the ${connection.transport} connection could not be processed. Replay it from Settings › Secrets › Connections.`,
+          body: `A message on the ${connection.transport} connection could not be processed. Replay it from Settings › Integrations › Connections.`,
           message: daemonMessage('integration_gave_up', { transport: connection.transport }),
           ownerUserId: cardOwner(connection),
         });

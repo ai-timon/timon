@@ -1,5 +1,5 @@
 /**
- * Browser half of the machines: Settings → Machines and the switcher at the
+ * Browser half of the machines: Settings → Devices & network → Machines and the switcher at the
  * foot of the nav.
  *
  * What it shows and does goes through the daemon of THIS computer. While

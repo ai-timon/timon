@@ -297,7 +297,7 @@ function Detach() {
 
 Requires `"apiVersion": 15` in the manifest.
 
-With frosted glass on (Settings → Appearance), the glass sits either on the **whole island** — the island is one frosted plate and a widget's frame has no blur of its own, only a slightly lighter surface — on the **widgets** — the island is clear and shows the wallpaper, and each widget is a frosted card — or on **both** — the island is a frosted plate and each widget is frosted again on top. Each island can choose for itself from its menu. The widget's frame already follows; a widget that paints its own surface (a plot area, a canvas) can match it:
+With frosted glass on (Settings → Interface → Appearance), the glass sits either on the **whole island** — the island is one frosted plate and a widget's frame has no blur of its own, only a slightly lighter surface — on the **widgets** — the island is clear and shows the wallpaper, and each widget is a frosted card — or on **both** — the island is a frosted plate and each widget is frosted again on top. Each island can choose for itself from its menu. The widget's frame already follows; a widget that paints its own surface (a plot area, a canvas) can match it:
 
 ```js
 import { useGlassScope } from '@timon/ui'

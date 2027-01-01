@@ -1,6 +1,6 @@
 import {
   t
-} from "/api/ui/plugin-bundles/notifications/client-chunk-7YBK6OGF.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-PANSROL5.js";
 
 // src/notification-sounds.ts
 var SOUND_EVENTS = ["taskStarted", "taskDone", "taskBlocked", "approval", "missionDone"];

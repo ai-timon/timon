@@ -75,6 +75,13 @@ var Bell = createLucideIcon("Bell", [
   ["path", { d: "M10.3 21a1.94 1.94 0 0 0 3.4 0", key: "qgo35s" }]
 ]);
 
+// ../../app/node_modules/lucide-react/dist/esm/icons/ellipsis.js
+var Ellipsis = createLucideIcon("Ellipsis", [
+  ["circle", { cx: "12", cy: "12", r: "1", key: "41hilf" }],
+  ["circle", { cx: "19", cy: "12", r: "1", key: "1wjl8i" }],
+  ["circle", { cx: "5", cy: "12", r: "1", key: "1pcz8c" }]
+]);
+
 // ../../app/node_modules/lucide-react/dist/esm/icons/folder-open.js
 var FolderOpen = createLucideIcon("FolderOpen", [
   [
@@ -143,17 +150,16 @@ var de_default = {
     },
     sounds: {
       title: "Töne",
-      hint: "Ein Ton, wenn etwas passiert, für dieses Konto. Ein geöffneter Tab oder ein Fenster spielt ihn ab, sobald du hineingeklickt hast.",
+      hint: "Ein geöffneter Tab oder ein Fenster spielt sie ab, sobald du hineingeklickt hast",
       volume: "Lautstärke",
       muted: "Stumm",
       sound: "Ton",
       listen: "{sound} anhören",
-      enable: "Ton für „{event}“",
       event: {
         taskStarted: {
           label: "Aufgabe gestartet",
           description: "Eine deiner Kanban-Aufgaben beginnt zu laufen: einmal pro Aufgabe, nicht erneut bei einem neuen Versuch. Folgeschritte für Review, Merge und Doku bleiben stumm.",
-          toast: "Auch eine Benachrichtigung zeigen",
+          toast: "Benachrichtigung beim Start einer Aufgabe",
           toastDescription: "Ein Hinweis auf dem Bildschirm mit dem Titel der Aufgabe, auch bei ausgeschaltetem Ton."
         },
         taskDone: {
@@ -195,7 +201,9 @@ var de_default = {
         ping: "Ping",
         rise: "Aufstieg",
         fall: "Abstieg"
-      }
+      },
+      scope: "Für dich",
+      more: "Weitere Aktionen für „{event}“"
     },
     bell: {
       open: "Benachrichtigungen",
@@ -251,17 +259,16 @@ var en_default = {
     },
     sounds: {
       title: "Sounds",
-      hint: "A sound when something happens, for this account. One open tab or window plays it, once you have clicked in it.",
+      hint: "One open tab or window plays them, once you have clicked in it",
       volume: "Volume",
       muted: "Muted",
       sound: "Sound",
       listen: "Listen to {sound}",
-      enable: "Sound for “{event}”",
       event: {
         taskStarted: {
           label: "Task started",
           description: "A Kanban task of yours starts running: once per task, not again when it is retried. Review, merge and doc follow-ups stay silent.",
-          toast: "Also show a notification",
+          toast: "Notification when a task starts",
           toastDescription: "An on-screen notice with the task's title, even with the sound off."
         },
         taskDone: {
@@ -303,7 +310,9 @@ var en_default = {
         ping: "Ping",
         rise: "Rise",
         fall: "Fall"
-      }
+      },
+      scope: "For you",
+      more: "More actions for “{event}”"
     },
     bell: {
       open: "Notifications",
@@ -359,17 +368,16 @@ var es_default = {
     },
     sounds: {
       title: "Sonidos",
-      hint: "Un sonido cuando ocurre algo, para esta cuenta. Lo reproduce una pestaña o ventana abierta, una vez que has hecho clic en ella.",
+      hint: "Los reproduce una pestaña o ventana abierta, una vez que has hecho clic en ella",
       volume: "Volumen",
       muted: "Silenciado",
       sound: "Sonido",
       listen: "Escuchar {sound}",
-      enable: "Sonido para «{event}»",
       event: {
         taskStarted: {
           label: "Tarea iniciada",
           description: "Una tarea Kanban tuya empieza a ejecutarse: una vez por tarea, no de nuevo al reintentarla. Los seguimientos de revisión, merge y documentación permanecen en silencio.",
-          toast: "Mostrar también una notificación",
+          toast: "Notificación al iniciar una tarea",
           toastDescription: "Un aviso en pantalla con el título de la tarea, incluso con el sonido desactivado."
         },
         taskDone: {
@@ -411,7 +419,9 @@ var es_default = {
         ping: "Ping",
         rise: "Ascenso",
         fall: "Descenso"
-      }
+      },
+      scope: "Para ti",
+      more: "Más acciones para «{event}»"
     },
     bell: {
       open: "Notificaciones",
@@ -467,17 +477,16 @@ var fr_default = {
     },
     sounds: {
       title: "Sons",
-      hint: "Un son quand quelque chose se passe, pour ce compte. Un seul onglet ou une seule fenêtre ouverte le joue, une fois que tu y as cliqué.",
+      hint: "Un seul onglet ou une seule fenêtre les joue, une fois que vous y avez cliqué",
       volume: "Volume",
       muted: "Muet",
       sound: "Son",
       listen: "Écouter {sound}",
-      enable: "Son pour « {event} »",
       event: {
         taskStarted: {
           label: "Task démarrée",
           description: "Une de vos tasks Kanban commence à s'exécuter : une fois par task, pas à chaque relance. Les suites de relecture, de merge et de doc restent silencieuses.",
-          toast: "Afficher aussi une notification",
+          toast: "Notification au démarrage d'une task",
           toastDescription: "Un avis à l'écran avec le titre de la task, même son coupé."
         },
         taskDone: {
@@ -519,7 +528,9 @@ var fr_default = {
         ping: "Ping",
         rise: "Montée",
         fall: "Descente"
-      }
+      },
+      scope: "Pour vous",
+      more: "Plus d’actions pour « {event} »"
     },
     bell: {
       open: "Notifications",
@@ -575,17 +586,16 @@ var it_default = {
     },
     sounds: {
       title: "Suoni",
-      hint: "Un suono quando succede qualcosa, per questo account. Lo riproduce una scheda o finestra aperta, dopo che ci hai fatto clic.",
+      hint: "Li riproduce una scheda o finestra aperta, dopo che ci hai fatto clic",
       volume: "Volume",
       muted: "Disattivato",
       sound: "Suono",
       listen: "Ascolta {sound}",
-      enable: "Suono per “{event}”",
       event: {
         taskStarted: {
           label: "Attività avviata",
           description: "Una tua attività Kanban inizia l’esecuzione: una volta per attività, non di nuovo ai tentativi successivi. I seguiti di revisione, merge e documentazione restano silenziosi.",
-          toast: "Mostra anche una notifica",
+          toast: "Notifica all'avvio di un'attività",
           toastDescription: "Un avviso a schermo con il titolo dell’attività, anche con il suono disattivato."
         },
         taskDone: {
@@ -627,7 +637,9 @@ var it_default = {
         ping: "Ping",
         rise: "Salita",
         fall: "Discesa"
-      }
+      },
+      scope: "Per te",
+      more: "Altre azioni per «{event}»"
     },
     bell: {
       open: "Notifiche",
@@ -683,17 +695,16 @@ var ja_default = {
     },
     sounds: {
       title: "サウンド",
-      hint: "このアカウントで、何かが起きたときに鳴らすサウンド。開いているタブまたはウィンドウのうち 1 つで、一度クリックした後に再生されます。",
+      hint: "開いているタブまたはウィンドウのうち 1 つで、一度クリックした後に再生されます",
       volume: "音量",
       muted: "ミュート",
       sound: "サウンド",
       listen: "{sound} を試聴",
-      enable: "「{event}」のサウンド",
       event: {
         taskStarted: {
           label: "タスク開始",
           description: "あなたの Kanban タスクが実行を開始したとき。タスクごとに 1 回で、再試行時には鳴りません。レビュー、マージ、ドキュメントの後続タスクは鳴りません。",
-          toast: "通知も表示する",
+          toast: "タスク開始時の通知",
           toastDescription: "サウンドがオフでも、タスクのタイトルを画面に表示します。"
         },
         taskDone: {
@@ -735,7 +746,9 @@ var ja_default = {
         ping: "ピン",
         rise: "上昇",
         fall: "下降"
-      }
+      },
+      scope: "あなた用",
+      more: "「{event}」のその他の操作"
     },
     bell: {
       open: "通知",
@@ -791,17 +804,16 @@ var ko_default = {
     },
     sounds: {
       title: "소리",
-      hint: "이 계정에서 무언가 일어날 때 울리는 소리입니다. 열려 있는 탭이나 창 하나에서, 그 안을 한 번 클릭한 뒤에 재생됩니다.",
+      hint: "열려 있는 탭이나 창 하나에서, 그 안을 한 번 클릭한 뒤에 재생됩니다",
       volume: "볼륨",
       muted: "음소거",
       sound: "소리",
       listen: "{sound} 듣기",
-      enable: "“{event}” 소리",
       event: {
         taskStarted: {
           label: "작업 시작됨",
           description: "내 Kanban 작업이 실행을 시작할 때. 작업마다 한 번이며 재시도할 때는 울리지 않습니다. 리뷰, 병합, 문서 후속 작업은 조용합니다.",
-          toast: "알림도 표시",
+          toast: "작업 시작 알림",
           toastDescription: "소리가 꺼져 있어도 작업 제목이 있는 화면 알림을 표시합니다."
         },
         taskDone: {
@@ -843,7 +855,9 @@ var ko_default = {
         ping: "핑",
         rise: "상승",
         fall: "하강"
-      }
+      },
+      scope: "나에게만",
+      more: "“{event}” 추가 작업"
     },
     bell: {
       open: "알림",
@@ -899,17 +913,16 @@ var nl_default = {
     },
     sounds: {
       title: "Geluiden",
-      hint: "Een geluid als er iets gebeurt, voor dit account. Eén geopend tabblad of venster speelt het af, zodra je erin hebt geklikt.",
+      hint: "Eén geopend tabblad of venster speelt ze af, zodra je erin hebt geklikt",
       volume: "Volume",
       muted: "Gedempt",
       sound: "Geluid",
       listen: "{sound} beluisteren",
-      enable: "Geluid voor ‘{event}’",
       event: {
         taskStarted: {
           label: "Taak gestart",
           description: "Een van je Kanban-taken begint te draaien: één keer per taak, niet opnieuw bij een nieuwe poging. Vervolgstappen voor review, merge en documentatie blijven stil.",
-          toast: "Ook een melding tonen",
+          toast: "Melding wanneer een taak start",
           toastDescription: "Een melding op het scherm met de titel van de taak, ook als het geluid uit staat."
         },
         taskDone: {
@@ -951,7 +964,9 @@ var nl_default = {
         ping: "Ping",
         rise: "Stijgend",
         fall: "Dalend"
-      }
+      },
+      scope: "Voor jou",
+      more: "Meer acties voor “{event}”"
     },
     bell: {
       open: "Meldingen",
@@ -1007,17 +1022,16 @@ var pl_default = {
     },
     sounds: {
       title: "Dźwięki",
-      hint: "Dźwięk, gdy coś się dzieje, dla tego konta. Odtwarza go jedna otwarta karta lub okno, gdy już w nią klikniesz.",
+      hint: "Odtwarza je jedna otwarta karta lub okno, gdy już w nią klikniesz",
       volume: "Głośność",
       muted: "Wyciszone",
       sound: "Dźwięk",
       listen: "Posłuchaj: {sound}",
-      enable: "Dźwięk dla „{event}”",
       event: {
         taskStarted: {
           label: "Zadanie rozpoczęte",
           description: "Twoje zadanie Kanban zaczyna się wykonywać: raz na zadanie, nie przy ponowieniu. Przeglądy, scalenia i dokumentacja pozostają ciche.",
-          toast: "Pokaż też powiadomienie",
+          toast: "Powiadomienie o rozpoczęciu zadania",
           toastDescription: "Komunikat na ekranie z tytułem zadania, nawet przy wyłączonym dźwięku."
         },
         taskDone: {
@@ -1059,7 +1073,9 @@ var pl_default = {
         ping: "Ping",
         rise: "Wznoszący",
         fall: "Opadający"
-      }
+      },
+      scope: "Dla Ciebie",
+      more: "Więcej działań dla „{event}”"
     },
     bell: {
       open: "Powiadomienia",
@@ -1115,17 +1131,16 @@ var pt_BR_default = {
     },
     sounds: {
       title: "Sons",
-      hint: "Um som quando algo acontece, para esta conta. Uma aba ou janela aberta o reproduz, depois que você clicou nela.",
+      hint: "Uma aba ou janela aberta os reproduz, depois que você clicou nela",
       volume: "Volume",
       muted: "Sem som",
       sound: "Som",
       listen: "Ouvir {sound}",
-      enable: "Som para “{event}”",
       event: {
         taskStarted: {
           label: "Tarefa iniciada",
           description: "Uma tarefa Kanban sua começa a ser executada: uma vez por tarefa, não de novo quando ela é repetida. Revisões, merges e acompanhamentos de documentação ficam em silêncio.",
-          toast: "Mostrar também uma notificação",
+          toast: "Notificação ao iniciar uma tarefa",
           toastDescription: "Um aviso na tela com o título da tarefa, mesmo com o som desativado."
         },
         taskDone: {
@@ -1167,7 +1182,9 @@ var pt_BR_default = {
         ping: "Ping",
         rise: "Subida",
         fall: "Descida"
-      }
+      },
+      scope: "Para você",
+      more: "Mais ações para “{event}”"
     },
     bell: {
       open: "Notificações",
@@ -1223,17 +1240,16 @@ var zh_CN_default = {
     },
     sounds: {
       title: "提示音",
-      hint: "设置此账号各类事件的提示音。你在打开的标签页或窗口内点击后，提示音只会在其中一处播放。",
+      hint: "你在打开的标签页或窗口内点击后，只会在其中一处播放",
       volume: "音量",
       muted: "已静音",
       sound: "提示音",
       listen: "试听{sound}",
-      enable: "为“{event}”播放提示音",
       event: {
         taskStarted: {
           label: "任务开始",
           description: "你的看板任务开始运行时播放。每个任务只播放一次，重试时不再播放，后续的审查、合并和文档任务也不会播放。",
-          toast: "同时显示通知",
+          toast: "任务开始时通知",
           toastDescription: "即使关闭提示音，也会在屏幕上显示包含任务标题的通知。"
         },
         taskDone: {
@@ -1275,7 +1291,9 @@ var zh_CN_default = {
         ping: "叮声",
         rise: "上扬音",
         fall: "下落音"
-      }
+      },
+      scope: "仅对你",
+      more: "“{event}”的更多操作"
     },
     bell: {
       open: "通知",
@@ -1308,6 +1326,7 @@ var t = createTranslator({ de: de_default, en: en_default, es: es_default, fr: f
 export {
   Bell,
   Check,
+  Ellipsis,
   FolderOpen,
   Play,
   X,
@@ -1321,6 +1340,7 @@ lucide-react/dist/esm/defaultAttributes.js:
 lucide-react/dist/esm/Icon.js:
 lucide-react/dist/esm/createLucideIcon.js:
 lucide-react/dist/esm/icons/bell.js:
+lucide-react/dist/esm/icons/ellipsis.js:
 lucide-react/dist/esm/icons/folder-open.js:
 lucide-react/dist/esm/icons/play.js:
 lucide-react/dist/esm/icons/x.js:

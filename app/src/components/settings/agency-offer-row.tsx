@@ -9,11 +9,15 @@
  * which tells the site.
  */
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { MoreHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import { AgencyApplicationSheet } from '@/components/agency-application/agency-application-sheet';
-import { Button } from '@/components/ui/button';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
+import { Button } from '@/components/kit/actions/button';
+import { IconButton } from '@/components/kit/actions/icon-button';
+import { Select } from '@/components/kit/actions/select';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { Menu, type MenuEntry } from '@/components/kit/overlays/menu';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { useMe } from '@/hooks/use-me';
 import { t } from '@/lib/i18n';
 import { formatDate } from '@/lib/intl';
@@ -54,9 +58,9 @@ export function AgencyOfferRow(): ReactElement | null {
 
   if (failed) {
     return (
-      <ProviderSection title={t('agencyOffer.label')}>
-        <ProviderSettingRow title={t('agencyOffer.title')} status={t('agencyOffer.loadFailed')} />
-      </ProviderSection>
+      <SettingsSection title={t('agencyOffer.label')}>
+        <SettingsRow variant="value" title={t('agencyOffer.title')} description={t('agencyOffer.loadFailed')} />
+      </SettingsSection>
     );
   }
   if (!view) return null;
@@ -91,52 +95,44 @@ export function AgencyOfferRow(): ReactElement | null {
   // The daemon takes an application from an agency account only.
   const canApply = usage === 'agency' && (view.state === 'none' || view.state === 'rejected');
 
-  const action = canApply ? (
-    <Button type="button" size="sm" variant="outline" className="h-8" disabled={busy} onClick={() => setOpen(true)} data-agency-subscribe>
-      {t('agencyOffer.apply')}
-    </Button>
-  ) : null;
-
-  const menu = active ? (
-    <>
-      {usage === 'agency' && <DropdownMenuItem onSelect={() => setOpen(true)}>{t('agencyOffer.update')}</DropdownMenuItem>}
-      <DropdownMenuItem onSelect={() => { void withdraw(); }} data-agency-withdraw>{t('agencyOffer.withdraw')}</DropdownMenuItem>
-    </>
-  ) : view.state === 'rejected' ? (
-    <DropdownMenuItem onSelect={() => { void withdraw(); }} data-agency-withdraw>{t('agencyOffer.withdraw')}</DropdownMenuItem>
-  ) : undefined;
+  const items: MenuEntry[] = [
+    ...(active && usage === 'agency' ? [{ label: t('agencyOffer.update'), onSelect: () => setOpen(true) }] : []),
+    ...(active || view.state === 'rejected' ? [{ label: t('agencyOffer.withdraw'), onSelect: () => { void withdraw(); } }] : []),
+  ];
 
   return (
-    <ProviderSection title={t('agencyOffer.label')}>
-      <ProviderSettingRow
-        title={t('agencyOffer.usage.title')}
-        action={(
-          <select
-            aria-label={t('agencyOffer.usage.title')}
-            className="h-8 max-w-[min(50vw,18rem)] rounded-md border bg-background px-2 text-sm [@media_(pointer:coarse)]:text-[16px]"
-            value={usage ?? ''}
+    <>
+      <SettingsSection title={t('agencyOffer.label')}>
+        <SettingsRow variant="select" title={t('agencyOffer.usage.title')} control={(p) => (
+          <Select
+            {...p}
+            size="sm"
+            data-usage-kind=""
             disabled={busy}
-            onChange={(event) => { void chooseUsage(event.target.value); }}
-          >
-            <option value="" disabled>{usage === undefined ? t('agencyOffer.usage.loadFailed') : t('agencyOffer.usage.optional')}</option>
-            {USAGE_KINDS.map((kind) => <option key={kind} value={kind}>{t(`agencyOffer.usage.${kind}`)}</option>)}
-          </select>
-        )}
-      />
-      {(usage === 'agency' || view.state !== 'none') && <ProviderSettingRow
-        data-agency-offer={view.state}
-        title={t('agencyOffer.title')}
-        status={agencyOfferStatus(view)}
-        action={action}
-        menu={menu}
-        menuLabel={t('agencyOffer.more')}
-      />}
+            value={usage ?? ''}
+            placeholder={t(usage === undefined ? 'agencyOffer.usage.loadFailed' : 'agencyOffer.usage.optional')}
+            options={USAGE_KINDS.map((kind) => ({ value: kind, label: t(`agencyOffer.usage.${kind}`) }))}
+            onValueChange={(value) => { void chooseUsage(value); }}
+          />
+        )} />
+        {(usage === 'agency' || view.state !== 'none') && <SettingsRow
+          variant="action"
+          data-agency-offer={view.state}
+          title={t('agencyOffer.title')}
+          description={agencyOfferStatus(view)}
+          aside={items.length > 0 ? (
+            <Menu title={t('agencyOffer.title')} groups={[{ items }]}
+              trigger={<IconButton size="sm" icon={<MoreHorizontal />} className="text-kit-muted-foreground" aria-label={t('agencyOffer.more')} />} />
+          ) : undefined}
+          control={canApply ? () => <Button size="sm" disabled={busy} onClick={() => setOpen(true)} data-agency-subscribe>{t('agencyOffer.apply')}</Button> : undefined}
+        />}
+      </SettingsSection>
       <AgencyApplicationSheet
         open={open}
         onOpenChange={setOpen}
         accountEmail={view.email ?? me?.user?.email ?? ''}
         onSent={(next) => { setView(next); setOpen(false); toast.success(t('agencyOffer.recorded')); }}
       />
-    </ProviderSection>
+    </>
   );
 }

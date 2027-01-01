@@ -203,23 +203,22 @@ test('models reorder from the keyboard with their handle, and the eye toggles th
   }
 });
 
-test('the picture choices wrap inside the dialog: the brands go to the line, the emoji picker is outside their box', async () => {
+test('the picture choices wrap inside the form: the brands go to the line, the emoji picker is outside their box', async () => {
   const ui = await mount();
   try {
     assert.ok(!ui.section('settings')!.querySelector('[data-picto-brands]'), 'the picture waits behind Edit');
     await ui.click(byText<HTMLButtonElement>('button', 'Edit', ui.section('settings')!));
-    await ui.until(() => !!document.querySelector('[data-provider-settings-dialog] [data-picto-brands]'), 'the settings dialog');
-    const brands = document.querySelector<HTMLElement>('[data-provider-settings-dialog] [data-picto-brands]');
+    await ui.until(() => !!document.querySelector('[data-provider-settings-form] [data-picto-brands]'), 'the settings form');
+    const brands = document.querySelector<HTMLElement>('[data-provider-settings-form] [data-picto-brands]');
     if (!brands) assert.fail('no brand strip');
     const row = brands.parentElement!;
     // jsdom lays nothing out: the classes are what keeps twenty logos from
-    // widening the dialog into a sideways scroll.
+    // widening the row into a sideways scroll.
     const classes = (el: Element) => el.className.split(/\s+/);
     assert.ok(classes(brands).includes('flex-wrap') && classes(brands).includes('min-w-0'), 'the brands shrink and wrap');
     assert.ok(!classes(brands).some((name) => name.startsWith('overflow-x')), 'the brands never scroll sideways');
-    assert.ok(classes(row).includes('min-w-0'), 'the row shrinks with the dialog');
-    const form = document.querySelector<HTMLElement>('[data-provider-settings-dialog]')!.querySelector('[data-picto-brands]')!.closest('[class*="space-y-5"]');
-    assert.ok(form && classes(form).includes('min-w-0'), 'the form does not set the dialog column to its min-content width');
+    assert.ok(classes(row).includes('min-w-0'), 'the row shrinks with the form');
+    assert.ok(classes(document.querySelector('form[data-provider-settings-form]')!).includes('min-w-0'), 'the form does not widen the row to its min-content width');
     const emoji = row.querySelector<HTMLElement>('button[aria-label="An emoji"]');
     assert.ok(!!emoji && !brands.contains(emoji), 'the emoji button sits outside the brand strip');
   } finally {
@@ -227,7 +226,7 @@ test('the picture choices wrap inside the dialog: the brands go to the line, the
   }
 });
 
-test('the dialog of one model fits its width: the form shrinks, the brands wrap', async () => {
+test('the form of one model fits its width: the form shrinks, the brands wrap', async () => {
   const ui = await mount();
   try {
     const trigger = ui.section('models')!.querySelector<HTMLElement>('button[data-row-menu]')!;
@@ -236,13 +235,14 @@ test('the dialog of one model fits its width: the form shrinks, the brands wrap'
     const item = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === 'Add a model');
     if (!item) assert.fail('no "Add a model" item');
     await ui.act(async () => { item.click(); });
-    await ui.until(() => !!document.querySelector('[data-model-dialog] [data-picto-brands]'), 'the model dialog');
-    const dialog = document.querySelector<HTMLElement>('[data-model-dialog]')!;
+    await ui.until(() => !!document.querySelector('[data-model-form] [data-picto-brands]'), 'the model form');
+    const form = document.querySelector<HTMLElement>('form[data-model-form]')!;
+    assert.equal(document.querySelector('[role="dialog"]'), null, 'no window opens over Settings');
     const classes = (el: Element) => el.className.split(/\s+/);
     // jsdom lays nothing out: the classes are what keeps the slug, label and
-    // context fields, the logos and the buttons inside the dialog's width.
-    assert.ok(classes(dialog.querySelector('form')!).includes('min-w-0'), 'the form does not set the dialog column to its min-content width');
-    const brands = dialog.querySelector<HTMLElement>('[data-picto-brands]')!;
+    // context fields, the logos and the buttons inside the row's width.
+    assert.ok(classes(form).includes('min-w-0'), 'the form does not widen the row to its min-content width');
+    const brands = form.querySelector<HTMLElement>('[data-picto-brands]')!;
     assert.ok(classes(brands).includes('flex-wrap'), 'the logos wrap');
     assert.ok(!classes(brands).some((name) => name.startsWith('overflow-x')), 'the logos never scroll sideways');
   } finally {

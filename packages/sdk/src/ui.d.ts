@@ -3656,7 +3656,7 @@ declare module '@timon/ui' {
     updateAvailable: boolean;
     [field: string]: unknown;
   };
-  /** Whether Settings is on screen, so a floating card can step aside (client API 40). */
+  /** Whether Settings covers the page, so a floating card can step aside; false while it is a window of the workspace (client API 40). */
   export function useSettingsOpen(): boolean;
   /** Inside a dictation.engine panel with settingsPageTitle, null elsewhere (client API 40). */
   export function useDictationSettingsPage(): {

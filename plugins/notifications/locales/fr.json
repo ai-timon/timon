@@ -26,17 +26,16 @@
     },
     "sounds": {
       "title": "Sons",
-      "hint": "Un son quand quelque chose se passe, pour ce compte. Un seul onglet ou une seule fenêtre ouverte le joue, une fois que tu y as cliqué.",
+      "hint": "Un seul onglet ou une seule fenêtre les joue, une fois que vous y avez cliqué",
       "volume": "Volume",
       "muted": "Muet",
       "sound": "Son",
       "listen": "Écouter {sound}",
-      "enable": "Son pour « {event} »",
       "event": {
         "taskStarted": {
           "label": "Task démarrée",
           "description": "Une de vos tasks Kanban commence à s'exécuter : une fois par task, pas à chaque relance. Les suites de relecture, de merge et de doc restent silencieuses.",
-          "toast": "Afficher aussi une notification",
+          "toast": "Notification au démarrage d'une task",
           "toastDescription": "Un avis à l'écran avec le titre de la task, même son coupé."
         },
         "taskDone": {
@@ -78,7 +77,9 @@
         "ping": "Ping",
         "rise": "Montée",
         "fall": "Descente"
-      }
+      },
+      "scope": "Pour vous",
+      "more": "Plus d’actions pour « {event} »"
     },
     "bell": {
       "open": "Notifications",

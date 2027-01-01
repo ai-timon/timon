@@ -1,6 +1,6 @@
 import {
   t
-} from "/api/ui/plugin-bundles/notifications/client-chunk-7YBK6OGF.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-PANSROL5.js";
 
 // src/notification-prefs.ts
 var NOTIFICATION_TYPES = ["action_required", "alert", "report"];

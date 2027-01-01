@@ -2,10 +2,10 @@
 import { installPackageStyles, scopedToPackage, whileZoneVisible } from "@timon/system";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-web-push]) .absolute, :where([data-timon-in-web-push]).absolute {\nposition: absolute\n}\n:where([data-timon-in-web-push]) .ml-auto, :where([data-timon-in-web-push]).ml-auto {\nmargin-left: auto\n}\n:where([data-timon-in-web-push]) .flex, :where([data-timon-in-web-push]).flex {\ndisplay: flex\n}\n:where([data-timon-in-web-push]) .table, :where([data-timon-in-web-push]).table {\ndisplay: table\n}\n:where([data-timon-in-web-push]) .size-2, :where([data-timon-in-web-push]).size-2 {\nwidth: 0.5rem;\nheight: 0.5rem\n}\n:where([data-timon-in-web-push]) .size-3, :where([data-timon-in-web-push]).size-3 {\nwidth: 0.75rem;\nheight: 0.75rem\n}\n:where([data-timon-in-web-push]) .size-4, :where([data-timon-in-web-push]).size-4 {\nwidth: 1rem;\nheight: 1rem\n}\n:where([data-timon-in-web-push]) .w-full, :where([data-timon-in-web-push]).w-full {\nwidth: 100%\n}\n@keyframes spin {\nto {\ntransform: rotate(360deg)\n}\n}\n:where([data-timon-in-web-push]) .animate-spin, :where([data-timon-in-web-push]).animate-spin {\nanimation: spin 1s linear infinite\n}\n:where([data-timon-in-web-push]) .flex-wrap, :where([data-timon-in-web-push]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-web-push]) .items-center, :where([data-timon-in-web-push]).items-center {\nalign-items: center\n}\n:where([data-timon-in-web-push]) .gap-1\\.5, :where([data-timon-in-web-push]).gap-1\\.5 {\ngap: 0.375rem\n}\n:where([data-timon-in-web-push]) .gap-2, :where([data-timon-in-web-push]).gap-2 {\ngap: 0.5rem\n}\n:where([data-timon-in-web-push]) .rounded-full, :where([data-timon-in-web-push]).rounded-full {\nborder-radius: 9999px\n}\n:where([data-timon-in-web-push]) .rounded-md, :where([data-timon-in-web-push]).rounded-md {\nborder-radius: calc(var(--radius) * 0.8)\n}\n:where([data-timon-in-web-push]) .rounded-xl, :where([data-timon-in-web-push]).rounded-xl {\nborder-radius: min(16px, calc(var(--radius) * 1.2))\n}\n:where([data-timon-in-web-push]) .border, :where([data-timon-in-web-push]).border {\nborder-width: 1px\n}\n:where([data-timon-in-web-push]) .border-border\\/60, :where([data-timon-in-web-push]).border-border\\/60 {\nborder-color: hsl(var(--border) / 0.6)\n}\n:where([data-timon-in-web-push]) .border-primary\\/40, :where([data-timon-in-web-push]).border-primary\\/40 {\nborder-color: hsl(var(--primary) / 0.4)\n}\n:where([data-timon-in-web-push]) .bg-emerald-400, :where([data-timon-in-web-push]).bg-emerald-400 {\n--tw-bg-opacity: 1;\nbackground-color: rgb(52 211 153 / var(--tw-bg-opacity, 1))\n}\n:where([data-timon-in-web-push]) .bg-muted-foreground\\/40, :where([data-timon-in-web-push]).bg-muted-foreground\\/40 {\nbackground-color: hsl(var(--muted-foreground) / 0.4)\n}\n:where([data-timon-in-web-push]) .bg-panel-card\\/80, :where([data-timon-in-web-push]).bg-panel-card\\/80 {\nbackground-color: hsl(var(--panel, var(--card)) / var(--panel-alpha, 0.8))\n}\n:where([data-timon-in-web-push]) .bg-primary\\/15, :where([data-timon-in-web-push]).bg-primary\\/15 {\nbackground-color: hsl(var(--primary) / 0.15)\n}\n:where([data-timon-in-web-push]) .px-2\\.5, :where([data-timon-in-web-push]).px-2\\.5 {\npadding-left: 0.625rem;\npadding-right: 0.625rem\n}\n:where([data-timon-in-web-push]) .px-4, :where([data-timon-in-web-push]).px-4 {\npadding-left: 1rem;\npadding-right: 1rem\n}\n:where([data-timon-in-web-push]) .py-1, :where([data-timon-in-web-push]).py-1 {\npadding-top: 0.25rem;\npadding-bottom: 0.25rem\n}\n:where([data-timon-in-web-push]) .py-3, :where([data-timon-in-web-push]).py-3 {\npadding-top: 0.75rem;\npadding-bottom: 0.75rem\n}\n:where([data-timon-in-web-push]) .text-\\[11\\.5px\\], :where([data-timon-in-web-push]).text-\\[11\\.5px\\] {\nfont-size: 11.5px\n}\n:where([data-timon-in-web-push]) .text-\\[11px\\], :where([data-timon-in-web-push]).text-\\[11px\\] {\nfont-size: 11px\n}\n:where([data-timon-in-web-push]) .text-xs, :where([data-timon-in-web-push]).text-xs {\nfont-size: 0.75rem;\nline-height: 1rem\n}\n:where([data-timon-in-web-push]) .text-muted-foreground, :where([data-timon-in-web-push]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-web-push]) .text-primary, :where([data-timon-in-web-push]).text-primary {\ncolor: hsl(var(--primary))\n}\n:where([data-timon-in-web-push]) .filter, :where([data-timon-in-web-push]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-web-push]) .transition-colors, :where([data-timon-in-web-push]).transition-colors {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-web-push]) .hover\\:bg-primary\\/25:hover, :where([data-timon-in-web-push]).hover\\:bg-primary\\/25:hover {\nbackground-color: hsl(var(--primary) / 0.25)\n}\n:where([data-timon-in-web-push]) .hover\\:text-foreground:hover, :where([data-timon-in-web-push]).hover\\:text-foreground:hover {\ncolor: hsl(var(--foreground))\n}\n:where([data-timon-in-web-push]) .disabled\\:opacity-50:disabled, :where([data-timon-in-web-push]).disabled\\:opacity-50:disabled {\nopacity: 0.5\n}";
+var styles_default = ":where([data-timon-in-web-push]) .absolute, :where([data-timon-in-web-push]).absolute {\nposition: absolute\n}\n:where([data-timon-in-web-push]) .table, :where([data-timon-in-web-push]).table {\ndisplay: table\n}\n:where([data-timon-in-web-push]) .text-kit-muted-foreground, :where([data-timon-in-web-push]).text-kit-muted-foreground {\n--tw-text-opacity: 1;\ncolor: color-mix(in srgb, var(--kit-muted-foreground) calc(var(--tw-text-opacity, 1) * 100%), transparent)\n}\n:where([data-timon-in-web-push]) .filter, :where([data-timon-in-web-push]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}";
 
 // src/push-toggle.tsx
-import { createElement as createElement3, Fragment, useCallback, useEffect, useState } from "react";
+import { createElement as createElement3, useCallback, useEffect, useState } from "react";
 
 // ../../app/node_modules/lucide-react/dist/esm/createLucideIcon.js
 import { forwardRef as forwardRef2, createElement as createElement2 } from "react";
@@ -78,25 +78,11 @@ var createLucideIcon = (iconName, iconNode) => {
   return Component;
 };
 
-// ../../app/node_modules/lucide-react/dist/esm/icons/bell-off.js
-var BellOff = createLucideIcon("BellOff", [
-  ["path", { d: "M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5", key: "o7mx20" }],
-  ["path", { d: "M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7", key: "16f1lm" }],
-  ["path", { d: "M10.3 21a1.94 1.94 0 0 0 3.4 0", key: "qgo35s" }],
-  ["path", { d: "m2 2 20 20", key: "1ooewy" }]
-]);
-
-// ../../app/node_modules/lucide-react/dist/esm/icons/bell-ring.js
-var BellRing = createLucideIcon("BellRing", [
-  ["path", { d: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", key: "1qo2s2" }],
-  ["path", { d: "M10.3 21a1.94 1.94 0 0 0 3.4 0", key: "qgo35s" }],
-  ["path", { d: "M4 2C2.8 3.7 2 5.7 2 8", key: "tap9e0" }],
-  ["path", { d: "M22 8c0-2.3-.8-4.3-2-6", key: "5bb3ad" }]
-]);
-
-// ../../app/node_modules/lucide-react/dist/esm/icons/loader-circle.js
-var LoaderCircle = createLucideIcon("LoaderCircle", [
-  ["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]
+// ../../app/node_modules/lucide-react/dist/esm/icons/ellipsis.js
+var Ellipsis = createLucideIcon("Ellipsis", [
+  ["circle", { cx: "12", cy: "12", r: "1", key: "41hilf" }],
+  ["circle", { cx: "19", cy: "12", r: "1", key: "1wjl8i" }],
+  ["circle", { cx: "5", cy: "12", r: "1", key: "1pcz8c" }]
 ]);
 
 // ../../app/node_modules/lucide-react/dist/esm/icons/send.js
@@ -112,7 +98,8 @@ var Send = createLucideIcon("Send", [
 ]);
 
 // src/push-toggle.tsx
-import { apiErrorMessage, cn } from "@timon/ui";
+import { SettingsSection } from "@timon/system";
+import { apiErrorMessage, KitIconButton, KitMenu, KitSettingsRow, KitSwitch } from "@timon/ui";
 
 // src/strings.ts
 import { createTranslator } from "@timon/ui";
@@ -124,15 +111,15 @@ var de_default = {
   disabledHere: "Benachrichtigungen für dieses Gerät ausgeschaltet.",
   enabled: "Benachrichtigungen für dieses Gerät eingeschaltet.",
   failed: "fehlgeschlagen",
-  loading: "Push…",
-  off: "Benachrichtigungen sind für dieses Gerät aus",
-  on: "Benachrichtigungen sind für dieses Gerät an",
   sent: "An {count, plural, one {# Gerät} other {# Geräte}} gesendet.",
   serverRefused: "Der Server hat das Abonnement abgelehnt.",
-  test: "Testen",
-  turnOff: "Ausschalten",
-  turnOn: "Benachrichtigungen für dieses Gerät einschalten",
-  unsupported: "Push ist hier nicht verfügbar: Es braucht einen HTTPS-Ursprung (zum Beispiel eine Tailscale-Adresse) oder localhost."
+  test: "Test senden",
+  unsupported: "Push ist hier nicht verfügbar: Es braucht einen HTTPS-Ursprung (zum Beispiel eine Tailscale-Adresse) oder localhost.",
+  title: "Push-Benachrichtigungen",
+  scope: "Auf diesem Gerät",
+  receive: "Benachrichtigungen erhalten",
+  receiveHint: "Auch wenn Timon geschlossen ist",
+  more: "Weitere Aktionen"
 };
 
 // locales/en.json
@@ -142,15 +129,15 @@ var en_default = {
   disabledHere: "Notifications turned off for this device.",
   enabled: "Notifications turned on for this device.",
   failed: "failed",
-  loading: "Push…",
-  off: "Notifications are off for this device",
-  on: "Notifications are on for this device",
   sent: "Sent to {count, plural, one {# device} other {# devices}}.",
   serverRefused: "The server refused the subscription.",
-  test: "Test",
-  turnOff: "Turn off",
-  turnOn: "Turn on notifications for this device",
-  unsupported: "Push is unavailable here: it needs an HTTPS origin (for example a Tailscale address) or localhost."
+  test: "Send a test",
+  unsupported: "Push is unavailable here: it needs an HTTPS origin (for example a Tailscale address) or localhost.",
+  title: "Push notifications",
+  scope: "On this device",
+  receive: "Receive notifications",
+  receiveHint: "Even while Timon is closed",
+  more: "More actions"
 };
 
 // locales/es.json
@@ -160,15 +147,15 @@ var es_default = {
   disabledHere: "Notificaciones desactivadas en este dispositivo.",
   enabled: "Notificaciones activadas en este dispositivo.",
   failed: "error",
-  loading: "Push…",
-  off: "Las notificaciones están desactivadas en este dispositivo",
-  on: "Las notificaciones están activadas en este dispositivo",
   sent: "Enviado a {count, plural, one {# dispositivo} other {# dispositivos}}.",
   serverRefused: "El servidor rechazó la suscripción.",
-  test: "Probar",
-  turnOff: "Desactivar",
-  turnOn: "Activar las notificaciones en este dispositivo",
-  unsupported: "Push no está disponible aquí: requiere un origen HTTPS (por ejemplo, una dirección de Tailscale) o localhost."
+  test: "Enviar una prueba",
+  unsupported: "Push no está disponible aquí: requiere un origen HTTPS (por ejemplo, una dirección de Tailscale) o localhost.",
+  title: "Notificaciones push",
+  scope: "En este dispositivo",
+  receive: "Recibir notificaciones",
+  receiveHint: "Incluso con Timon cerrado",
+  more: "Más acciones"
 };
 
 // locales/fr.json
@@ -178,15 +165,15 @@ var fr_default = {
   disabledHere: "Notifications désactivées sur cet appareil.",
   enabled: "Notifications activées sur cet appareil.",
   failed: "échec",
-  loading: "Push…",
-  off: "Notifications inactives sur cet appareil",
-  on: "Notifications actives sur cet appareil",
   sent: "Envoyé à {count, plural, one {# appareil} other {# appareils}}.",
   serverRefused: "Le serveur a refusé l'abonnement.",
-  test: "Tester",
-  turnOff: "Désactiver",
-  turnOn: "Activer les notifications sur cet appareil",
-  unsupported: "Push indisponible ici : il faut une origine HTTPS (par exemple une adresse Tailscale) ou localhost."
+  test: "Envoyer un test",
+  unsupported: "Push indisponible ici : il faut une origine HTTPS (par exemple une adresse Tailscale) ou localhost.",
+  title: "Notifications push",
+  scope: "Sur cet appareil",
+  receive: "Recevoir les notifications",
+  receiveHint: "Même quand Timon est fermé",
+  more: "Plus d’actions"
 };
 
 // locales/it.json
@@ -196,15 +183,15 @@ var it_default = {
   disabledHere: "Notifiche disattivate per questo dispositivo.",
   enabled: "Notifiche attivate per questo dispositivo.",
   failed: "non riuscita",
-  loading: "Push…",
-  off: "Le notifiche sono disattivate per questo dispositivo",
-  on: "Le notifiche sono attive per questo dispositivo",
   sent: "Inviata a {count, plural, one {# dispositivo} other {# dispositivi}}.",
   serverRefused: "Il server ha rifiutato l’iscrizione.",
-  test: "Prova",
-  turnOff: "Disattiva",
-  turnOn: "Attiva le notifiche per questo dispositivo",
-  unsupported: "Le notifiche push non sono disponibili qui: servono un’origine HTTPS (per esempio un indirizzo Tailscale) o localhost."
+  test: "Invia una prova",
+  unsupported: "Le notifiche push non sono disponibili qui: servono un’origine HTTPS (per esempio un indirizzo Tailscale) o localhost.",
+  title: "Notifiche push",
+  scope: "Su questo dispositivo",
+  receive: "Ricevere le notifiche",
+  receiveHint: "Anche quando Timon è chiuso",
+  more: "Altre azioni"
 };
 
 // locales/ja.json
@@ -214,15 +201,15 @@ var ja_default = {
   disabledHere: "このデバイスの通知をオフにしました。",
   enabled: "このデバイスの通知をオンにしました。",
   failed: "失敗",
-  loading: "プッシュ…",
-  off: "このデバイスの通知はオフです",
-  on: "このデバイスの通知はオンです",
   sent: "{count} 台のデバイスに送信しました。",
   serverRefused: "サーバーがサブスクリプションを拒否しました。",
-  test: "テスト",
-  turnOff: "オフにする",
-  turnOn: "このデバイスの通知をオンにする",
-  unsupported: "ここではプッシュを利用できません: HTTPS のオリジン (例: Tailscale のアドレス) または localhost が必要です。"
+  test: "テストを送信",
+  unsupported: "ここではプッシュを利用できません: HTTPS のオリジン (例: Tailscale のアドレス) または localhost が必要です。",
+  title: "プッシュ通知",
+  scope: "このデバイス",
+  receive: "通知を受け取る",
+  receiveHint: "Timon を閉じていても届きます",
+  more: "その他の操作"
 };
 
 // locales/ko.json
@@ -232,15 +219,15 @@ var ko_default = {
   disabledHere: "이 기기의 알림을 껐습니다.",
   enabled: "이 기기의 알림을 켰습니다.",
   failed: "실패",
-  loading: "푸시…",
-  off: "이 기기의 알림이 꺼져 있습니다",
-  on: "이 기기의 알림이 켜져 있습니다",
   sent: "기기 {count}대로 보냈습니다.",
   serverRefused: "서버가 구독을 거부했습니다.",
-  test: "테스트",
-  turnOff: "끄기",
-  turnOn: "이 기기의 알림 켜기",
-  unsupported: "여기서는 푸시를 사용할 수 없습니다: HTTPS 출처(예: Tailscale 주소) 또는 localhost가 필요합니다."
+  test: "테스트 보내기",
+  unsupported: "여기서는 푸시를 사용할 수 없습니다: HTTPS 출처(예: Tailscale 주소) 또는 localhost가 필요합니다.",
+  title: "푸시 알림",
+  scope: "이 기기에서",
+  receive: "알림 받기",
+  receiveHint: "Timon이 닫혀 있어도 받습니다",
+  more: "추가 작업"
 };
 
 // locales/nl.json
@@ -250,15 +237,15 @@ var nl_default = {
   disabledHere: "Meldingen uitgeschakeld voor dit apparaat.",
   enabled: "Meldingen ingeschakeld voor dit apparaat.",
   failed: "mislukt",
-  loading: "Push…",
-  off: "Meldingen staan uit voor dit apparaat",
-  on: "Meldingen staan aan voor dit apparaat",
   sent: "Verzonden naar {count, plural, one {# apparaat} other {# apparaten}}.",
   serverRefused: "De server weigerde het abonnement.",
-  test: "Testen",
-  turnOff: "Uitschakelen",
-  turnOn: "Meldingen inschakelen voor dit apparaat",
-  unsupported: "Push is hier niet beschikbaar: het vereist een HTTPS-oorsprong (bijvoorbeeld een Tailscale-adres) of localhost."
+  test: "Test versturen",
+  unsupported: "Push is hier niet beschikbaar: het vereist een HTTPS-oorsprong (bijvoorbeeld een Tailscale-adres) of localhost.",
+  title: "Pushmeldingen",
+  scope: "Op dit apparaat",
+  receive: "Meldingen ontvangen",
+  receiveHint: "Ook als Timon gesloten is",
+  more: "Meer acties"
 };
 
 // locales/pl.json
@@ -268,15 +255,15 @@ var pl_default = {
   disabledHere: "Powiadomienia wyłączone dla tego urządzenia.",
   enabled: "Powiadomienia włączone dla tego urządzenia.",
   failed: "nie powiodło się",
-  loading: "Push…",
-  off: "Powiadomienia są wyłączone dla tego urządzenia",
-  on: "Powiadomienia są włączone dla tego urządzenia",
   sent: "Wysłano do urządzeń: {count}.",
   serverRefused: "Serwer odrzucił subskrypcję.",
-  test: "Testuj",
-  turnOff: "Wyłącz",
-  turnOn: "Włącz powiadomienia dla tego urządzenia",
-  unsupported: "Push jest tu niedostępny: wymaga źródła HTTPS (np. adresu Tailscale) lub localhost."
+  test: "Wyślij test",
+  unsupported: "Push jest tu niedostępny: wymaga źródła HTTPS (np. adresu Tailscale) lub localhost.",
+  title: "Powiadomienia push",
+  scope: "Na tym urządzeniu",
+  receive: "Odbieraj powiadomienia",
+  receiveHint: "Nawet gdy Timon jest zamknięty",
+  more: "Więcej działań"
 };
 
 // locales/pt-BR.json
@@ -286,15 +273,15 @@ var pt_BR_default = {
   disabledHere: "Notificações desativadas neste dispositivo.",
   enabled: "Notificações ativadas neste dispositivo.",
   failed: "falhou",
-  loading: "Push…",
-  off: "As notificações estão desativadas neste dispositivo",
-  on: "As notificações estão ativadas neste dispositivo",
   sent: "Enviado para {count, plural, one {# dispositivo} other {# dispositivos}}.",
   serverRefused: "O servidor recusou a inscrição.",
-  test: "Testar",
-  turnOff: "Desativar",
-  turnOn: "Ativar as notificações neste dispositivo",
-  unsupported: "O push não está disponível aqui: ele exige uma origem HTTPS (por exemplo, um endereço Tailscale) ou localhost."
+  test: "Enviar um teste",
+  unsupported: "O push não está disponível aqui: ele exige uma origem HTTPS (por exemplo, um endereço Tailscale) ou localhost.",
+  title: "Notificações push",
+  scope: "Neste dispositivo",
+  receive: "Receber notificações",
+  receiveHint: "Mesmo com o Timon fechado",
+  more: "Mais ações"
 };
 
 // locales/zh-CN.json
@@ -304,15 +291,15 @@ var zh_CN_default = {
   disabledHere: "已为此设备关闭通知。",
   enabled: "已为此设备开启通知。",
   failed: "失败",
-  loading: "正在加载推送设置…",
-  off: "此设备已关闭通知",
-  on: "此设备已开启通知",
   sent: "已发送到 {count} 台设备。",
   serverRefused: "服务器拒绝了订阅请求。",
-  test: "测试",
-  turnOff: "关闭",
-  turnOn: "为此设备开启通知",
-  unsupported: "此处无法使用推送通知：需要 HTTPS 来源（例如 Tailscale 地址）或 localhost。"
+  test: "发送测试",
+  unsupported: "此处无法使用推送通知：需要 HTTPS 来源（例如 Tailscale 地址）或 localhost。",
+  title: "推送通知",
+  scope: "在此设备上",
+  receive: "接收通知",
+  receiveHint: "即使 Timon 已关闭",
+  more: "更多操作"
 };
 
 // src/strings.ts
@@ -335,6 +322,7 @@ function deviceLabel() {
   const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Brave/i.test(ua) ? "Brave" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "browser";
   return `${os} · ${browser}`;
 }
+var OBSTACLE = { unsupported: "unsupported", disabled: "disabled", denied: "denied" };
 function PushToggle() {
   const [state, setState] = useState("loading");
   const [busy, setBusy] = useState(false);
@@ -445,60 +433,38 @@ function PushToggle() {
       setBusy(false);
     }
   }, []);
-  const box = "rounded-xl border border-border/60 bg-panel-card/80 px-4 py-3";
-  if (state === "loading") {
-    return /* @__PURE__ */ createElement3("div", { className: cn(box, "flex items-center gap-2 text-muted-foreground") }, /* @__PURE__ */ createElement3(LoaderCircle, { className: "size-4 animate-spin" }), /* @__PURE__ */ createElement3("span", { className: "text-xs" }, t("loading")));
-  }
-  if (state === "unsupported") {
-    return /* @__PURE__ */ createElement3("div", { className: cn(box, "text-muted-foreground") }, /* @__PURE__ */ createElement3("p", { className: "text-xs" }, t("unsupported")));
-  }
-  if (state === "disabled") {
-    return /* @__PURE__ */ createElement3("div", { className: cn(box, "text-muted-foreground") }, /* @__PURE__ */ createElement3("p", { className: "text-xs" }, t("disabled")));
-  }
-  if (state === "denied") {
-    return /* @__PURE__ */ createElement3("div", { className: cn(box, "text-muted-foreground") }, /* @__PURE__ */ createElement3("p", { className: "text-xs" }, t("denied")));
-  }
-  return /* @__PURE__ */ createElement3("div", { className: cn(box, "flex flex-wrap items-center gap-2") }, /* @__PURE__ */ createElement3("span", { className: "flex items-center gap-2 text-xs" }, /* @__PURE__ */ createElement3(
-    "span",
+  const obstacle = OBSTACLE[state];
+  const ready = state === "on" || state === "off";
+  return /* @__PURE__ */ createElement3(SettingsSection, { title: t("title"), scope: t("scope") }, /* @__PURE__ */ createElement3(
+    KitSettingsRow,
     {
-      className: cn(
-        "size-2 rounded-full",
-        state === "on" ? "bg-emerald-400" : "bg-muted-foreground/40"
+      variant: "switch",
+      title: t("receive"),
+      description: /* @__PURE__ */ createElement3("span", { role: "status" }, message ?? t(obstacle ?? "receiveHint")),
+      disabled: obstacle !== void 0,
+      aside: state === "on" && /* @__PURE__ */ createElement3(
+        KitMenu,
+        {
+          title: t("more"),
+          groups: [{ items: [{ label: t("test"), icon: /* @__PURE__ */ createElement3(Send, null), onSelect: () => {
+            void sendTest();
+          } }] }],
+          trigger: /* @__PURE__ */ createElement3(KitIconButton, { size: "sm", icon: /* @__PURE__ */ createElement3(Ellipsis, null), "aria-label": t("more"), disabled: busy, className: "text-kit-muted-foreground" })
+        }
+      ),
+      control: (p) => /* @__PURE__ */ createElement3(
+        KitSwitch,
+        {
+          ...p,
+          disabled: p.disabled || busy || !ready,
+          checked: state === "on",
+          onCheckedChange: (on) => {
+            void (on ? enable() : disable());
+          }
+        }
       )
     }
-  ), state === "on" ? t("on") : t("off")), /* @__PURE__ */ createElement3("div", { className: "ml-auto flex items-center gap-2" }, state === "on" ? /* @__PURE__ */ createElement3(Fragment, null, /* @__PURE__ */ createElement3(
-    "button",
-    {
-      type: "button",
-      disabled: busy,
-      onClick: sendTest,
-      className: "flex items-center gap-1.5 rounded-md border border-border/60 px-2.5 py-1 text-[11.5px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
-    },
-    /* @__PURE__ */ createElement3(Send, { className: "size-3" }),
-    " ",
-    t("test")
-  ), /* @__PURE__ */ createElement3(
-    "button",
-    {
-      type: "button",
-      disabled: busy,
-      onClick: disable,
-      className: "flex items-center gap-1.5 rounded-md border border-border/60 px-2.5 py-1 text-[11.5px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
-    },
-    /* @__PURE__ */ createElement3(BellOff, { className: "size-3" }),
-    " ",
-    t("turnOff")
-  )) : /* @__PURE__ */ createElement3(
-    "button",
-    {
-      type: "button",
-      disabled: busy,
-      onClick: enable,
-      className: "flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/15 px-2.5 py-1 text-[11.5px] text-primary transition-colors hover:bg-primary/25 disabled:opacity-50"
-    },
-    busy ? /* @__PURE__ */ createElement3(LoaderCircle, { className: "size-3 animate-spin" }) : /* @__PURE__ */ createElement3(BellRing, { className: "size-3" }),
-    t("turnOn")
-  )), message && /* @__PURE__ */ createElement3("p", { className: "w-full text-[11px] text-muted-foreground" }, message));
+  ));
 }
 
 // src/client.tsx
@@ -519,9 +485,7 @@ lucide-react/dist/esm/shared/src/utils.js:
 lucide-react/dist/esm/defaultAttributes.js:
 lucide-react/dist/esm/Icon.js:
 lucide-react/dist/esm/createLucideIcon.js:
-lucide-react/dist/esm/icons/bell-off.js:
-lucide-react/dist/esm/icons/bell-ring.js:
-lucide-react/dist/esm/icons/loader-circle.js:
+lucide-react/dist/esm/icons/ellipsis.js:
 lucide-react/dist/esm/icons/send.js:
 lucide-react/dist/esm/lucide-react.js:
   (**

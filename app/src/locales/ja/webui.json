@@ -1,6 +1,5 @@
 {
   "webuiSettings": {
-    "description": "Timon がどこで応答するか、スマートフォンからどう開くか、それが安全かどうか。",
     "loadError": "デーモンからネットワーク情報を読み取れませんでした。",
     "forbidden": "このマシンのネットワーク設定を読み取るには、管理者アカウントが必要です。",
     "statusScreen": "この画面",
@@ -12,7 +11,6 @@
     "remoteConnected": "Tailscale は接続済みです",
     "remoteStopped": "Tailscale は停止しています",
     "remoteAbsent": "Tailscale は未インストール",
-    "remoteSetupHint": "以下の手順に従ってください。",
     "statusSecurity": "セキュリティ",
     "securityOk": "保護されています",
     "securityWarn": "要確認",
@@ -30,6 +28,7 @@
     "appInsecure": "このアドレスは安全なコンテキストではありません (平文の HTTP): インストールできません。tailnet の HTTPS アドレスを使ってください。",
     "setupTitle": "スマートフォンから Timon を開く",
     "setupIntro": "Tailscale は、ポートを開けずに、デバイスを HTTPS アドレス付きのプライベートネットワークでつなぎます。",
+    "setupProgress": "このマシンでの手順：{total} 件中 {done} 件完了",
     "done": "完了",
     "step1Title": "Timon をホストしているマシン ({os}) に Tailscale をインストール",
     "step1NotPhone": "接続元のデバイスではありません: 参加する必要があるのはこのマシンです。",

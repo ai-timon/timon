@@ -1,4 +1,2 @@
-import { PLUGIN } from './scope.js';
-
-/** Settings → Machines: the plugin's own category, keyed by its id. */
-export const MACHINES_SETTINGS_TARGET = { category: 'plugins', tab: PLUGIN } as const;
+/** Settings → Devices & network → Machines, where the app files this plugin's pane. */
+export const MACHINES_SETTINGS_TARGET = { category: 'network', tab: 'machines' } as const;

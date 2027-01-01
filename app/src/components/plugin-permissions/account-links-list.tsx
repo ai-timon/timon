@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * The account links as lists of rows: a person's own, in Settings › Security
- * ("Linked plugins"), and one plugin's for every account, in
- * that plugin's rights. Each row opens the core's dialog for the link; ending
- * a link is the row's one action.
+ * One plugin's links to act for accounts, every account's, in that plugin's
+ * rights. Each row opens the core's dialog for the link; ending a link is the
+ * row's one action. A person's own are on their account's page
+ * (`account-links-settings.tsx`).
  */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { ShieldQuestion, Unlink } from 'lucide-react';
@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
-import { ProviderSection } from '@/components/provider-page/provider-section';
 import { TonePill } from '@/components/provider-page/provider-status-pill';
 import { useMe } from '@/hooks/use-me';
 import { t } from '@/lib/i18n';
@@ -20,29 +19,11 @@ import type { PluginPublic } from '@/lib/plugin-gallery';
 import {
   accountLinkActionLabel, accountLinkStatusText, accountLinkTone, answerAccountLink, isLiveAccountLink, type AccountLink,
 } from '@/lib/plugin-account-links';
-import { useAccountLinks, type AccountLinksState } from '@/lib/use-account-links';
+import type { AccountLinksState } from '@/lib/use-account-links';
 import { cn } from '@/lib/utils';
 import { AccountLinkDialog, type AccountLinkDialogTarget } from './account-link-dialog';
 
 type PluginIdentity = Pick<PluginPublic, 'id' | 'label'>;
-
-/** Plugin names for the rows; the id stands in while they load, or for a plugin since removed. */
-function usePluginLabels(enabled: boolean): ReadonlyMap<string, string> {
-  const [labels, setLabels] = useState<ReadonlyMap<string, string>>(new Map());
-  useEffect(() => {
-    if (!enabled) return;
-    const abort = new AbortController();
-    void fetch('/api/ui/plugins', { cache: 'no-store', signal: abort.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: { plugins?: PluginIdentity[] } | null) => {
-        if (abort.signal.aborted || !Array.isArray(body?.plugins)) return;
-        setLabels(new Map(body.plugins.flatMap(({ id, label }) => (label ? [[id, label] as const] : []))));
-      })
-      .catch(() => { /* the ids stay */ });
-    return () => abort.abort();
-  }, [enabled]);
-  return labels;
-}
 
 /** Account names, for a superadmin reading every account's links. */
 function useAccountNames(enabled: boolean): ReadonlyMap<string, string> {
@@ -182,32 +163,6 @@ function LinkRows({
         restoreFocus={() => (trigger.current?.isConnected ? trigger.current : list.current)?.focus()}
       />
     </>
-  );
-}
-
-/** Account settings: the plugins acting for the signed-in person. */
-export function AccountLinksSettings(): ReactElement {
-  const { links, error, reload } = useAccountLinks();
-  const labels = usePluginLabels(true);
-  const [answerError, setAnswerError] = useState<string | null>(null);
-  return (
-    // A tab of Settings › Security: the dialog's tab panel brings the padding and the scroll.
-    <div className="flex flex-col gap-4" data-account-links-settings>
-      <ProviderSection title={t('accountLinks.settings.title')} className="max-w-3xl">
-        {links === null && !error
-          ? <p role="status" className="m-0 px-3 py-2.5 text-[13px] text-muted-foreground">{t('accountLinks.dialog.loading')}</p>
-          : (
-            <LinkRows
-              links={links ?? []}
-              titleOf={(link) => labels.get(link.pluginId) ?? link.pluginId}
-              onError={setAnswerError}
-              onChanged={reload}
-              empty={t('accountLinks.settings.empty')}
-            />
-          )}
-      </ProviderSection>
-      {(error ?? answerError) && <p role="alert" className="m-0 max-w-3xl text-sm text-destructive">{error ?? answerError}</p>}
-    </div>
   );
 }
 

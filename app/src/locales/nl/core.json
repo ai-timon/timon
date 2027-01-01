@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, one {# verzoek wacht} other {# verzoeken wachten}}"
   },
   "profile": {
-    "eyebrow": "Account",
     "title": "Profiel",
-    "description": "Je naam, je foto, het adres waarmee je je aanmeldt en je wachtwoord.",
     "identityTitle": "Identiteit",
     "identityDescription": "Hoe je in de instantie verschijnt.",
+    "pictureTitle": "Foto",
+    "avatarAdjust": "Uitsnede aanpassen",
+    "signInTitle": "Inloggen",
     "firstName": "Voornaam",
     "lastName": "Achternaam",
-    "save": "Opslaan",
-    "saving": "Opslaan…",
     "saved": "Profiel bijgewerkt.",
     "saveError": "Het profiel kon niet worden bijgewerkt.",
     "nameRequired": "Een naam is verplicht.",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "De link kon niet worden gekopieerd."
   },
   "licensePage": {
-    "eyebrow": "Account",
     "title": "Licentie",
-    "description": "Waarop deze installatie draait en waar je een sleutel invoert.",
     "currentTitle": "Huidige licentie",
     "plan": "Abonnement",
     "planUnnamed": "Naamloos abonnement",
@@ -473,6 +470,8 @@
     "noneTitle": "Free — geen licentie nodig",
     "noneDescription": "Timon werkt lokaal met elke functie en plug-in, voor één actieve superadmin. Geen sleutel, registratie of verlenging nodig. Activeer alleen een licentie om accounts toe te voegen.",
     "buy": "Licenties bekijken op {domain}",
+    "offersTitle": "Andere aanbiedingen",
+    "offersOpen": "Bekijken",
     "replaceTitle": "Licentie vervangen",
     "machineTitle": "Deze machine",
     "machineDescription": "Geef deze installatie een naam zodat ze te onderscheiden is van de andere die de licentie delen. Een naam wordt één keer ingesteld en kan niet worden gewijzigd.",
@@ -523,13 +522,10 @@
     "retry": "Opnieuw proberen"
   },
   "activate": {
-    "title": "Timon activeren",
-    "description": "Plak de activeringssleutel die je hebt ontvangen (uitgewisseld met de licentieserver) of een licentietoken (lokaal gecontroleerd, geen netwerk nodig).",
     "rejected": "Licentie geweigerd",
     "deviceMismatch": "dit apparaat is {device}",
     "installed": "Licentie geïnstalleerd — editie {edition}. De modules worden nu bijgewerkt.",
     "checking": "Controleren…",
-    "submit": "Licentie installeren",
     "downgradeConfirm": "Deze licentie geeft minder dan de geïnstalleerde ({current} → {next}). Toch vervangen?",
     "downgradeCancelled": "Huidige licentie behouden."
   },
@@ -556,7 +552,6 @@
     "hand": "Hand",
     "handRight": "Rechts",
     "handLeft": "Links",
-    "themeLayoutTitle": "Thema en indeling",
     "tintNative": "Standaard grijstinten",
     "tintLightTitle": "Tint van de lichte modus",
     "tintDarkTitle": "Tint van de donkere modus",
@@ -564,11 +559,7 @@
     "primaryTitle": "Accentkleur",
     "styleRow": "Stijl",
     "zoomRow": "Tekst en bediening",
-    "done": "Klaar",
-    "change": "Wijzigen",
     "zoomTitle": "Interfacegrootte",
-    "zoomIn": "Groter",
-    "zoomOut": "Kleiner",
     "zoomReset": "Herstellen",
     "zoomError": "De interfacegrootte kon niet worden gewijzigd.",
     "theme": "Thema",
@@ -577,14 +568,12 @@
     "emptyLayouts": "Geen indeling beschikbaar voor dit account.",
     "saveError": "Weergave kon niet worden opgeslagen",
     "styleTitle": "Stijl en kleur",
-    "primaryColor": "Eigen accentkleur",
     "primaryShades": "Accent in donkere en lichte modus",
     "primaryReset": "Kleur van de stijl gebruiken",
     "tintLevels": "Achtergrondniveaus afgeleid van deze kleur",
     "tintReset": "Standaard grijstinten gebruiken",
     "glassTitle": "Matglas",
     "glassChrome": "Widgets, bovenbalk en navigatie",
-    "glassBubbles": "Chatballonnen",
     "glassBlur": "Vervaging",
     "glassTransparency": "Transparantie",
     "glassTint": "Glaskleur",
@@ -632,10 +621,6 @@
     "glassScopeIsland": "Heel eiland",
     "glassScopeWidgets": "Widgets",
     "glassScopeBoth": "Beide",
-    "widgetsTitle": "Widgetstijl",
-    "widgetsBorderless": "Geen randen",
-    "widgetsTransparent": "Transparante achtergrond",
-    "mascotsTitle": "Mascottes",
     "mascotsAnimate": "Mascottes animeren",
     "mascotsStyle": "Stijl van de mascottes",
     "mascotsStyle3d": "3D",
@@ -685,7 +670,6 @@
       "color": "Achtergrondkleur",
       "themeColor": "Themakleur",
       "preview": "Voorbeeld",
-      "previewHint": "Dekkende panelen blijven leesbaar.",
       "patterns": {
         "hexagons": "Zeshoeken",
         "grid": "Raster",
@@ -795,7 +779,6 @@
   },
   "agentTrash": {
     "title": "Verwijderde agents",
-    "help": "Een verwijderde agent wacht hier met zijn configuratie, systeemprompt, identiteitsdocumenten en geheugen. Herstellen zet hem terug onder zijn naam.",
     "off": "De prullenbak staat uit: een agent verwijderen is definitief.",
     "keptForever": "Bewaard tot je ze definitief verwijdert.",
     "keptDays": "Definitief verwijderd {days, plural, one {# dag} other {# dagen}} na hun verwijdering.",
@@ -808,7 +791,6 @@
     "restore": "Herstellen",
     "restoreLabel": "{name} herstellen",
     "restored": "{name} hersteld",
-    "purge": "Definitief verwijderen",
     "purgeLabel": "{name} definitief verwijderen",
     "purgeConfirm": "{name} definitief verwijderen? De bestanden zijn daarna niet meer terug te halen.",
     "purged": "{name} definitief verwijderd",
@@ -818,17 +800,7 @@
     "deletedToast": "{name} naar de prullenbak verplaatst"
   },
   "resourceMemory": {
-    "title": "Geheugenvoorinstellingen",
-    "detected": "Gedetecteerd RAM: {ram} GB · Automatische standaard: klasse {tier} GB (10% tolerantie voor gereserveerd RAM).",
-    "class": "RAM-klasse",
-    "mission": "Per missie",
-    "day": "Alle missies, overdag",
-    "night": "Alle missies, 's nachts",
-    "apply": "Geheugenvoorinstelling voor {ram} GB toepassen",
-    "saving": "Opslaan…",
-    "gb": "{value} GB",
     "help": "Kies een RAM-klasse om deze drie limieten op te slaan. Je kunt elk veld daarna aanpassen. Waarden uit de omgeving en de configuratie hebben voorrang. De limieten gelden vanaf de volgende tik van de bewaker; ze verlagen kan een proces stoppen dat er al boven zit.",
-    "saved": "Voorinstelling opgeslagen. De effectieve waarden staan in de velden hierboven.",
     "error": "De voorinstelling kon niet worden toegepast of herladen. Controleer de instellingen en probeer het opnieuw."
   },
   "settingsPage": {
@@ -836,7 +808,6 @@
     "saveError": "Opslaan mislukt",
     "resetToDefault": "Standaard herstellen",
     "saved": "Opgeslagen",
-    "notificationsDescription": "Dit apparaat. Het abonnement leeft in deze browser, niet als globale instelling.",
     "categories": "Categorieën",
     "selectCategory": "Categorie",
     "modified": "gewijzigd",
@@ -849,7 +820,8 @@
     "outOfRange": "Tussen {min} en {max}",
     "belowMin": "Minstens {min}",
     "aboveMax": "Hooguit {max}",
-    "secretConfigured": "Geheim ingesteld"
+    "secretConfigured": "Geheim ingesteld",
+    "restoreDefault": "Standaardwaarde herstellen"
   },
   "devicesSettings": {
     "description": "Apparaten die deze machine kunnen openen vanuit een andere Timon-interface, met de rechten van je account. Autoriseer er een met een eenmalige code en trek de toegang in wanneer je wilt.",
@@ -1090,34 +1062,32 @@
   "settingsDialog": {
     "backToSettings": "Terug naar instellingen",
     "navGroup": {
+      "personal": "Persoonlijk",
       "agents": "Agents",
+      "connections": "Verbindingen",
       "machine": "Deze computer"
     },
     "close": "Sluiten",
     "unsavedKept": "Je laatste wijziging is nog niet opgeslagen. Sla haar op, of sluit met × of Escape om haar te verwerpen.",
     "category": {
-      "instructions": "Instructies",
       "interface": "Interface",
       "models": "AI-modellen",
       "missions": "Missies",
-      "resources": "Middelen",
       "memory": "Geheugen",
-      "network": "Toegang & netwerk",
+      "network": "Apparaten & netwerk",
+      "integrations": "Integraties",
+      "tools": "Tools",
       "system": "Systeem",
-      "secrets": "Geheimen",
-      "plugins": "Plug-ins"
+      "security": "Beveiliging & gegevens",
+      "plugins": "Plug-ins",
+      "notifications": "Meldingen",
+      "voice": "Spraak",
+      "agents": "Agents"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Timon-preambule",
-        "global": "Globale instructies"
-      },
       "interface": {
         "appearance": "Weergave",
-        "language": "Taal",
-        "notifications": "Meldingen",
-        "voice": "Spraak",
-        "terminal": "Terminal"
+        "general": "Algemeen"
       },
       "models": {
         "backends": "Providers",
@@ -1128,39 +1098,50 @@
       "missions": {
         "execution": "Uitvoering",
         "permissions": "Toestemmingen",
-        "cleanup": "Opruimen"
-      },
-      "resources": {
-        "confinement": "Begrenzing",
-        "schedule": "Dag / nacht"
+        "cleanup": "Opruimen",
+        "capacity": "Capaciteit"
       },
       "memory": {
         "injection": "Injectie",
         "capture": "Vastleggen",
-        "synthesis": "Synthese",
         "promotion": "Promotie & verval",
-        "dreaming": "Dromen",
-        "scoring": "Scoring",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Nachtwerk"
       },
       "network": {
-        "webui": "Webinterface",
         "devices": "Apparaten",
         "mobile-app": "Mobiele app",
-        "urls": "URL's & push",
-        "browser": "Browser"
+        "machines": "Machines",
+        "webui": "Webinterface",
+        "urls": "Adressen"
       },
       "system": {
-        "installation": "Installatie",
         "updates": "Updates",
-        "backup": "Back-ups & prullenbak",
-        "diagnostics": "Logs & bewaartermijn",
+        "installation": "Installatie",
         "desktop": "Desktopapp",
-        "privacy": "Privacy"
+        "diagnostics": "Logs & bewaartermijn"
       },
-      "secrets": {
-        "vault": "Kluis",
+      "notifications": {
+        "alerts": "Meldingen"
+      },
+      "voice": {
+        "dictation": "Dicteren",
+        "calls": "Oproepen"
+      },
+      "agents": {
+        "instructions": "Instructies"
+      },
+      "integrations": {
         "connections": "Verbindingen"
+      },
+      "tools": {
+        "browser": "Browser",
+        "terminal": "Terminal"
+      },
+      "security": {
+        "vault": "Kluis",
+        "privacy": "Privacy",
+        "backup": "Back-ups & prullenbak"
       }
     }
   },
@@ -1175,10 +1156,7 @@
     "tabKeywords": {
       "interface": {
         "appearance": "thema donker licht modus kleuren palet uiterlijk weergave theme dark light",
-        "language": "taal landinstelling nederlands engels vertaling language locale",
-        "notifications": "push waarschuwingen browser geluid badge meldingen",
-        "voice": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen",
-        "terminal": "shell console pty lettertype"
+        "general": "taal landinstelling nederlands engels vertaling language locale grootte zoom enter hand"
       },
       "models": {
         "backends": "claude codex provider llm api model standaard volgorde abonnement account aanmelden login koppelen opnieuw meerdere chatgpt plan apparaatcode add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1186,46 +1164,52 @@
         "breaker": "stroomonderbreker circuit breaker steriele beurten opzij",
         "quotas": "gebruik limieten credits abonnement plan reset"
       },
-      "instructions": {
-        "preamble": "systeemprompt regels agents preambule",
-        "global": "systeemprompt regels taal commit stijl elke agent claude.md agents.md"
-      },
       "missions": {
         "execution": "gelijktijdigheid parallel lopende missies limiet wekken sweep",
         "permissions": "goedkeuren goedkeuring auto modus toestaan weigeren tools prompt time-out",
-        "cleanup": "reaper worktree git verwijderen inactief oud time-out hangt stil beurt budget"
-      },
-      "resources": {
-        "confinement": "ram geheugen cpu bewaker limiet cgroup systemd voorinstelling",
-        "schedule": "dag nacht uren nice cpu quotum"
+        "cleanup": "reaper worktree git verwijderen inactief oud time-out hangt stil beurt budget",
+        "capacity": "ram geheugen cpu bewaker limiet cgroup systemd voorinstelling dag nacht uren nice cpu quotum"
       },
       "memory": {
         "obsidian": "vault notities second brain map pad",
         "injection": "ophalen injecteren context digest prompt",
         "capture": "feiten inzichten extraheren",
-        "synthesis": "synthese regels nachtelijk",
         "promotion": "promoveren verval vergeten halfwaardetijd drempel",
-        "dreaming": "dromen nacht ideeën kansen",
-        "scoring": "score rangorde relevantie"
+        "night": "synthese regels nachtelijk score rangorde relevantie dromen nacht ideeën kansen"
       },
       "network": {
-        "webui": "externe toegang tailscale openbaar poort lan luisteren wachtwoord delen",
         "devices": "apparaat apparaten gekoppeld koppelen code autoriseren intrekken verbonden machine extern telefoon tablet sessie",
         "mobile-app": "mobiele app telefoon smartphone iphone ios android qr-code relay tailscale cloudflare koppelen verbinden scannen meldingen",
-        "urls": "url domein traefik https http host origin push vapid",
-        "browser": "chrome devtools playwright proxy docker image web"
+        "webui": "externe toegang tailscale openbaar poort lan luisteren wachtwoord delen",
+        "urls": "url domein traefik https http host origin"
       },
       "system": {
-        "installation": "versie over installatie dienst daemon taak launchagent systemd pad gegevens map log poort export import back-up update",
         "updates": "update bijwerken nieuwe versie controleren downloaden installatieprogramma release-opmerkingen automatisch",
-        "backup": "back-up back-ups archief nachtelijk herstellen bewaren bewaartermijn dagen prullenbak verwijderde agent terughalen ongedaan definitief",
-        "diagnostics": "diagnose logs debug overig infra probleemoplossing",
+        "installation": "versie over installatie dienst daemon taak launchagent systemd pad gegevens map log poort export import back-up update",
         "desktop": "verwijderen deïnstalleren electron app",
-        "privacy": "privacy telemetrie analyse gebruik statistieken anoniem tracking afmelden"
+        "diagnostics": "diagnose logs debug overig infra probleemoplossing"
       },
-      "secrets": {
-        "vault": "api sleutels tokens wachtwoorden inloggegevens kluis omgevingsvariabelen",
+      "notifications": {
+        "alerts": "push waarschuwingen browser geluid badge meldingen vapid"
+      },
+      "voice": {
+        "dictation": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen",
+        "calls": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen tts"
+      },
+      "agents": {
+        "instructions": "systeemprompt regels taal commit stijl elke agent claude.md agents.md systeemprompt regels agents preambule"
+      },
+      "integrations": {
         "connections": "plug-in verbindingen diensten gateway url api sleutel goedkeuring netwerk"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright proxy docker image web",
+        "terminal": "shell console pty lettertype"
+      },
+      "security": {
+        "vault": "api sleutels tokens wachtwoorden inloggegevens kluis omgevingsvariabelen",
+        "privacy": "privacy telemetrie analyse gebruik statistieken anoniem tracking afmelden",
+        "backup": "back-up back-ups archief nachtelijk herstellen bewaren bewaartermijn dagen prullenbak verwijderde agent terughalen ongedaan definitief"
       }
     },
     "rowKeywords": {
@@ -1239,7 +1223,9 @@
       "TIMON_GPT_LIVE_ENABLED": "spraak gesprek openai realtime",
       "TIMON_GPT_LIVE_PACE": "spraak gesprek spreektempo snelheid langzaam snel",
       "TIMON_PERMISSION_FORM_TIMEOUT_MS": "formulier vraag verlopen time-out aftellen autonoom"
-    }
+    },
+    "results": "Resultaten",
+    "tryAnother": "Probeer een ander woord."
   },
   "fallbackSettings": {
     "preferred": "Voorkeursprovider",
@@ -1248,7 +1234,6 @@
     "change": "Reservemodel wijzigen",
     "defaultModel": "Standaardmodel",
     "noneShort": "Geen laatste redmiddel",
-    "description": "Als een backend zijn quotum opmaakt, starten de missies en taken die ervan afhangen opnieuw op een reservebackend in plaats van als dominostenen om te vallen.",
     "model": "Reservemodel",
     "modelDescription": "De backend en het model die als laatste redmiddel dienen als noch de taak, noch de serie, noch de matrix van modelequivalenties een bruikbaar doel voorstelt.",
     "backendDefault": "{backend} · standaardmodel",
@@ -1828,10 +1813,6 @@
   },
   "globalInstructions": {
     "title": "Globale instructies",
-    "description": "Wat je van elke agent wilt, bij elke start meteen na de Timon-preambule verstuurd: je taal, hoe commits moeten worden geschreven, hoe je test. Projectregels horen in de AGENTS.md van het project, die van een agent in zijn identiteitsdocumenten.",
-    "path": "Bestand: {path}",
-    "limit": "{tokens} · hooguit {max} tekens",
-    "empty": "Nog niets. Elke agent begint zonder instructies van jou.",
     "loading": "Instructies lezen…",
     "error": "De instructies konden niet worden gelezen: {message}"
   },
@@ -2200,7 +2181,6 @@
     "gone": "Er is geen geheim met de naam {name}.",
     "saved": "Geheim opgeslagen.",
     "confirmDelete": "{name} verwijderen? Agents die erop rekenen, verliezen de toegang.",
-    "confirmDeleteValue": "Deze waarde van {name} verwijderen?",
     "notConfigured": "niet ingesteld",
     "newTitle": "Nieuw geheim",
     "newHint": "Niemand ontvangt het totdat u het opent voor een project, een agent of een plugin.",
@@ -2321,10 +2301,8 @@
       "none": "geen beschikbaar"
     },
     "access": {
-      "receivedBy": "Ontvangen door",
       "remove": "Verwijderen",
-      "addRecipient": "Toevoegen",
-      "deleteValue": "Deze waarde verwijderen"
+      "addRecipient": "Toevoegen"
     },
     "apart": {
       "title": "Een aparte waarde",
@@ -2355,6 +2333,10 @@
         "erase": "Gewist",
         "fill": "In de browser getypt"
       }
+    },
+    "vault": {
+      "count": "{count, plural, one {# geheim} other {# geheimen}}",
+      "countToCheck": "{count} te controleren"
     }
   },
   "pluginsPage": {
@@ -2524,7 +2506,6 @@
     "emptyBody": "Geen taak bezig of in de wachtrij."
   },
   "systemSettings": {
-    "description": "Hoe Timon op deze machine draait. Alleen de superadmin ziet dit tabblad.",
     "forbidden": "Alleen de superadmin kan de installatie zien.",
     "loadError": "De installatie kon niet worden gelezen. Controleer of de daemon draait.",
     "unknown": "onbekend",
@@ -2597,6 +2578,8 @@
     "dataTitle": "Exporteren en importeren",
     "exportWhy": "Een draagbaar archief van je gegevens, geschreven in de gegevensmap. Geheimen worden nooit meegenomen.",
     "export": "Mijn gegevens exporteren",
+    "exportAction": "Exporteren",
+    "import": "Archief importeren",
     "exporting": "Exporteren…",
     "exported": "Archief geschreven: {path}",
     "exportFailed": "De export is mislukt.",
@@ -2609,14 +2592,12 @@
     "reportPreparing": "Voorbereiden…",
     "saveReport": "Rapport opslaan",
     "showReport": "Rapport tonen",
-    "hideReport": "Rapport verbergen",
     "openLogs": "Logmap openen",
     "openAbout": "Over Timon en licenties van derden",
     "reportCopied": "Diagnose gekopieerd: plak haar in je supportverzoek (Discord, e-mail).",
     "reportCopyFailed": "Het klembord weigerde het kopiëren: selecteer het rapport hieronder en kopieer het handmatig, of sla het op.",
     "reportSaved": "Rapport gedownload als {name}.",
     "reportFailed": "Het rapport kon niet worden voorbereid.",
-    "findingsTitle": "Gevonden",
     "findingsNone": "Geen bekend probleem gevonden.",
     "logsFolder": "Logmap",
     "logsFolderHint": "Eén bestand per dag voor de daemon en de app, standaard 14 dagen bewaard (de instelling Logbewaring). De nieuwste regels staan aan het eind van elk bestand."
@@ -2817,7 +2798,6 @@
       "close": "Sluiten",
       "loading": "Toestand van de dicteerengine lezen…",
       "unavailable": "Lokaal dicteren is niet beschikbaar op deze computer.",
-      "progressLabel": "Download van het spraakmodel",
       "downloading": "Downloaden… {received} van {total}",
       "paused": "Gepauzeerd bij {received} van {total}",
       "verifying": "Gedownloade bestanden controleren…",
@@ -2833,11 +2813,9 @@
     },
     "settings": {
       "models": "Modellen",
-      "manage": "Beheren",
       "description": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Het gebruikt een spraakmodel van {size}, één keer gedownload.",
       "descriptionNoSize": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Het gebruikt een spraakmodel dat één keer wordt gedownload.",
-      "notDownloaded": "Het spraakmodel is niet gedownload.",
-      "delete": "Spraakmodel verwijderen"
+      "notDownloaded": "Het spraakmodel is niet gedownload."
     },
     "voice": {
       "language": "Taal",
@@ -2931,7 +2909,6 @@
     "hint": "Systeemtaal volgt de taal van je browser of computer. Wijzigen herlaadt de pagina."
   },
   "voiceSettings": {
-    "title": "Dictee",
     "pushToTalk": "Een toets ingedrukt houden om te praten",
     "pushToTalkDescription": "Het dictee opent zolang de toets is ingedrukt en sluit zodra je hem loslaat. Zonder deze optie schakelt de microfoonknop het aan en uit.",
     "keyDescription": "Druk op de toets die je wilt vasthouden. Escape annuleert. Toetsen die tekst typen worden geweigerd — ze zouden het typen van een bericht verstoren.",
@@ -2976,7 +2953,6 @@
         "none": "geen"
       }
     },
-    "intro": "Beheer al je LLM-providers en hun modellen. Wijzigingen gelden zonder Timon te herstarten.",
     "saved": "Provider bijgewerkt.",
     "keyHintEdit": "Leeg laten om de opgeslagen sleutel te behouden. Een nieuwe vervangt hem in de kluis — hij wordt nooit meer getoond.",
     "picto": {

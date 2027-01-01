@@ -60,8 +60,11 @@
       "limitsValue": "{spawns} inicios y {sends} mensajes por hora, {running} misiones a la vez"
     },
     "settings": {
-      "title": "Autorizaciones",
-      "empty": "Ningún plugin actúa en tu nombre."
+      "title": "Plugins autorizados",
+      "empty": "Ningún plugin actúa en tu nombre.",
+      "revokeConfirm": "{name} ya no podrá actuar en su nombre.",
+      "answer": "Su respuesta",
+      "answerHint": "Puede revocar este acceso en cualquier momento."
     },
     "rights": {
       "title": "Actúa por cuentas",

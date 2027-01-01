@@ -106,7 +106,7 @@ export function usable(connection: PluginUserConnection): boolean {
   return connection.enabled && connection.approval === 'approved';
 }
 
-export const NO_CONNECTION = 'No Hermes gateway is configured for your account: add one in Settings › Secrets › Connections.';
+export const NO_CONNECTION = 'No Hermes gateway is configured for your account: add one in Settings › Integrations › Connections.';
 /** One message for a deleted connection and another account's: which one is never told. */
 export const NOT_YOUR_CONNECTION = 'This Hermes agent is tied to one gateway connection, and your account has no such connection: '
   + 'it was deleted, or it belongs to another account. Use your own Hermes agents (Settings › Hermes Gateway › Add my Hermes agents to Timon).';
@@ -136,7 +136,7 @@ export function pickConnection(mine: readonly PluginUserConnection[], model: str
   const profile = wanted?.profile ?? null;
   const candidates = profile ? mine.filter((c) => connectionProfile(c) === profile) : mine;
   if (candidates.length === 0) {
-    throw new UserFacingError(`None of your Hermes gateway connections serves the profile "${profile}": add one with that profile in Settings › Secrets › Connections.`);
+    throw new UserFacingError(`None of your Hermes gateway connections serves the profile "${profile}": add one with that profile in Settings › Integrations › Connections.`);
   }
   const live = candidates.filter(usable);
   // Without a profile in the model, the default profile first, then any.
@@ -149,12 +149,12 @@ export function pickConnection(mine: readonly PluginUserConnection[], model: str
 
 function unusableReason(connection: PluginUserConnection): string {
   if (connection.approval === 'pending') {
-    return 'Your Hermes gateway connection is waiting for an administrator to approve its address (Settings › Secrets › Connections).';
+    return 'Your Hermes gateway connection is waiting for an administrator to approve its address (Settings › Integrations › Connections).';
   }
   if (connection.approval === 'rejected') {
-    return 'An administrator refused the address of your Hermes gateway connection (Settings › Secrets › Connections).';
+    return 'An administrator refused the address of your Hermes gateway connection (Settings › Integrations › Connections).';
   }
-  return 'Your Hermes gateway connection is turned off (Settings › Secrets › Connections).';
+  return 'Your Hermes gateway connection is turned off (Settings › Integrations › Connections).';
 }
 
 /**
@@ -186,7 +186,7 @@ export async function resolveTarget(
   }
   const pick = pickConnection(mine, model);
   const key = await connections.userSecret(owner, pick.id, SECRET_KEY);
-  if (!key) throw new UserFacingError('Your Hermes gateway connection has no API key: set it in Settings › Secrets › Connections.');
+  if (!key) throw new UserFacingError('Your Hermes gateway connection has no API key: set it in Settings › Integrations › Connections.');
   const profile = connectionProfile(pick);
   const { root, base } = targetUrls(pick.url, profile);
   return { root, base, profile, key, sessionKey: sessionKeyFor(owner) };

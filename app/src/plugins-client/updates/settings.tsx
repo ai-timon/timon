@@ -4,12 +4,11 @@
  * Settings › System › Updates, the pane of `@timon/updates`: one row, the
  * version and its state at the left, one action at the right ("Check",
  * "Retry" or "Update"), the rest in its "…" menu — the release notes, the
- * installer to download by hand, the automatic check switched on or off, and
- * the "Announcements" switch (`TIMON_NOTICES_CHECK`), off and locked while the
+ * installer to download by hand, and the "Announcements" switch (`TIMON_NOTICES_CHECK`), off and locked while the
  * check is off since that stops the feed too, and "Show closed cards again",
  * open to every account since it forgets that account's closings only.
  *
- * A second row picks the update channel (`TIMON_UPDATE_CHANNEL`), stable or
+ * A switch rules the automatic check, and a last row picks the update channel (`TIMON_UPDATE_CHANNEL`), stable or
  * beta; choosing the build's own channel clears the setting back to `auto`,
  * and a new choice asks for a check at once.
  *
@@ -19,16 +18,19 @@
  * state and offers "Update" alone.
  */
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { ArrowUpCircle, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
+import { ArrowUpCircle, ExternalLink, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
+import { Button, buttonClass } from '@/components/kit/actions/button';
+import { PillTabs } from '@/components/kit/actions/pill-tabs';
+import { Switch } from '@/components/kit/actions/switch';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
+import { ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { useMe } from '@/hooks/use-me';
 import { formatRelativeTime } from '@/lib/intl';
 import { t } from '@/lib/i18n';
 import { openUpdateDialog, useUpdateDialogProvided } from '@/lib/update-open';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   channelRowView, channelSettingValue, manualInstallerLink, NOTICES_SETTING, noticesSettingValue, noticesSwitchView,
   releaseNotesUrl, settingLockedBy, UPDATE_CHANNEL_SETTING, UPDATE_CHANNELS, updateRowView, type UpdateChannel,
@@ -163,31 +165,18 @@ export function UpdatesSettings(): ReactElement {
   let action: ReactElement | null = null;
   if (view.action === 'update') {
     action = provided ? (
-      <Button type="button" size="sm" className="h-8 gap-1.5" onClick={() => { openUpdateDialog(); }} data-update-settings-action="update">
-        <ArrowUpCircle className="size-3.5" aria-hidden />
+      <Button variant="primary" size="sm" icon={<ArrowUpCircle />} onClick={() => { openUpdateDialog(); }} data-update-settings-action="update">
         {t('updates.settings.update')}
       </Button>
     ) : (
-      <Button asChild size="sm" className="h-8 gap-1.5">
-        <a href={installer.href} target="_blank" rel="noopener noreferrer" data-update-settings-action="update">
-          <ArrowUpCircle className="size-3.5" aria-hidden />
-          {t('updates.settings.update')}
-        </a>
-      </Button>
+      <a href={installer.href} target="_blank" rel="noopener noreferrer" className={buttonClass({ variant: 'primary', size: 'sm' })} data-update-settings-action="update">
+        {t('updates.settings.update')}
+      </a>
     );
   } else if (view.action === 'check' || view.action === 'retry' || view.action === 'checking') {
     const busy = view.action === 'checking';
     action = (
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="h-8 gap-1.5"
-        disabled={busy}
-        onClick={() => { void check(); }}
-        data-update-settings-action={view.action}
-      >
-        {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <RefreshCw className="size-3.5" aria-hidden />}
+      <Button size="sm" icon={<RefreshCw />} loading={busy} disabled={busy} onClick={() => { void check(); }} data-update-settings-action={view.action}>
         {t(`updates.settings.${view.action}`)}
       </Button>
     );
@@ -219,55 +208,54 @@ export function UpdatesSettings(): ReactElement {
         {t('updates.settings.showClosedNotices')}
       </DropdownMenuItem>
       {canWrite && status && status.state !== 'dev' ? (
-        <>
-          <DropdownMenuItem disabled={saving} onSelect={() => { void save(UPDATES_SETTING, !enabled); }} data-update-settings-automatic={enabled ? 'on' : 'off'}>
-            {t(enabled ? 'updates.settings.automaticOff' : 'updates.settings.automaticOn')}
-          </DropdownMenuItem>
-          {/* Kept open on select: the switch is seen moving. */}
-          <DropdownMenuItem
-            role="menuitemcheckbox"
-            aria-checked={announcements.on}
-            disabled={saving || announcements.disabled}
-            onSelect={(event) => { event.preventDefault(); void save(NOTICES_SETTING, !announcements.on); }}
-            data-update-settings-notices={announcements.on ? 'on' : 'off'}
-          >
-            {t('updates.settings.notices')}
-            <SwitchGlyph on={announcements.on} />
-          </DropdownMenuItem>
-        </>
+        // Kept open on select: the switch is seen moving.
+        <DropdownMenuItem
+          role="menuitemcheckbox"
+          aria-checked={announcements.on}
+          disabled={saving || announcements.disabled}
+          onSelect={(event) => { event.preventDefault(); void save(NOTICES_SETTING, !announcements.on); }}
+          data-update-settings-notices={announcements.on ? 'on' : 'off'}
+        >
+          {t('updates.settings.notices')}
+          <SwitchGlyph on={announcements.on} />
+        </DropdownMenuItem>
       ) : null}
     </>
   );
 
   return (
-    <div className="max-w-2xl">
-      <ProviderSection title={t('updates.settings.section')}>
-        <ProviderSettingRow
-          data-update-settings={view.status.kind}
-          title={title}
-          status={<span role="status">{statusText(view.status, now)}</span>}
-          action={action}
-          menu={menu}
-          menuLabel={t('updates.settings.more')}
+    <SettingsSection aria-label={t('settingsDialog.tab.system.updates')}>
+      <ProviderSettingRow
+        data-update-settings={view.status.kind}
+        title={title}
+        status={<span role="status">{statusText(view.status, now)}</span>}
+        action={action}
+        menu={menu}
+        menuLabel={t('updates.settings.more')}
+      />
+      {canWrite && status && status.state !== 'dev' ? (
+        <SettingsRow
+          data-update-settings-automatic={enabled ? 'on' : 'off'}
+          variant="switch"
+          title={t('updates.settings.automatic')}
+          description={t('updates.settings.automaticHint')}
+          disabled={saving}
+          control={(p) => <Switch {...p} checked={enabled} onCheckedChange={(on) => { void save(UPDATES_SETTING, on); }} />}
         />
-        {channelRow ? (
-          <ProviderSettingRow
-            data-update-settings-channel={channelRow.channel}
-            title={channelTitle}
-            status={t(`updates.settings.channel.status.${channelRow.channel}`)}
-            action={(
-              <Select value={channelRow.channel} onValueChange={chooseChannel} disabled={!canWrite || saving}>
-                <SelectTrigger className="h-8 w-32 text-xs" aria-label={channelTitle}><SelectValue /></SelectTrigger>
-                <SelectContent align="end">
-                  {UPDATE_CHANNELS.map((channel: UpdateChannel) => (
-                    <SelectItem key={channel} value={channel}>{t(`updates.settings.channel.${channel}`)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          />
-        ) : null}
-      </ProviderSection>
-    </div>
+      ) : null}
+      {channelRow ? (
+        <SettingsRow
+          data-update-settings-channel={channelRow.channel}
+          variant="segmented"
+          title={channelTitle}
+          description={t(`updates.settings.channel.status.${channelRow.channel}`)}
+          disabled={!canWrite || saving}
+          control={() => (
+            <PillTabs aria-label={channelTitle} aria-disabled={!canWrite || saving || undefined} size="xs" value={channelRow.channel} onValueChange={chooseChannel}
+              options={UPDATE_CHANNELS.map((channel: UpdateChannel) => ({ value: channel, label: t(`updates.settings.channel.${channel}`), disabled: !canWrite || saving }))} />
+          )}
+        />
+      ) : null}
+    </SettingsSection>
   );
 }

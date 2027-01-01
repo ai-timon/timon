@@ -192,7 +192,7 @@ function passedOverProgram(backend: string, cmd: string): string | null {
     const listed = keys.length > 0 ? ` (${keys.map((key) => `\`${key}\``).join(', ')})` : '';
     return `${head}: your configuration lists \`${found.cause.root}\` as writable by missions${listed}, and a program `
       + 'a mission can replace would run outside the mission fence. Remove the write exception that covers this folder '
-      + '(Settings › System › Security), or move the program out of it.';
+      + '(Settings › Security & data), or move the program out of it.';
   }
   return null;
 }

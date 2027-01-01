@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { BrandMark } from '@/components/brand-mark';
+import { useSettingsSubpage } from '@/components/settings/settings-subpage';
 import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
 import { useSlotEntries } from '@/lib/plugin-host/render';
 import { fetchProvidersOverview, resolveProviderId, type ProvidersOverview } from '@/lib/provider-overview';
@@ -70,11 +71,11 @@ export function ProviderPage({ requested, onBack, onCanonical, HeaderAction, sec
     : null), [provider, loaded, load, onBack]);
 
   return (
-    <div className="max-w-3xl space-y-6" data-provider-page={provider?.id ?? requested}>
+    <div className="space-y-6" data-provider-page={provider?.id ?? requested}>
       <Breadcrumb name={provider?.name ?? null} onBack={onBack} />
-      {loaded.kind === 'loading' ? <p className="m-0 text-[13px] text-muted-foreground">{t('common.loading')}</p> : null}
-      {loaded.kind === 'failed' ? <p role="alert" className="m-0 text-[13px] text-destructive">{loaded.message}</p> : null}
-      {loaded.kind === 'ready' && !value ? <p className="m-0 text-[13px] text-muted-foreground">{t('providerPage.notFound')}</p> : null}
+      {loaded.kind === 'loading' ? <p className="m-0 text-kit-ui text-kit-muted-foreground">{t('common.loading')}</p> : null}
+      {loaded.kind === 'failed' ? <p role="alert" className="m-0 text-kit-ui text-kit-destructive">{loaded.message}</p> : null}
+      {loaded.kind === 'ready' && !value ? <p className="m-0 text-kit-ui text-kit-muted-foreground">{t('providerPage.notFound')}</p> : null}
       {value ? (
         <ProviderPageProvider value={value}>
           <ProviderHeader value={value} action={HeaderAction ? <HeaderAction /> : null} />
@@ -85,16 +86,20 @@ export function ProviderPage({ requested, onBack, onCanonical, HeaderAction, sec
   );
 }
 
-/** Settings detail pages share the same way back to their parent tab. */
-export function Breadcrumb({ root = t('providerPage.root'), name, onBack }: { root?: string; name: string | null; onBack: () => void }): ReactElement {
+/**
+ * Settings detail pages share the same way back to their parent tab. In the
+ * Settings window the header says it, and this paints nothing.
+ */
+export function Breadcrumb({ root = t('providerPage.root'), name, onBack }: { root?: string; name: string | null; onBack: () => void }): ReactElement | null {
+  if (useSettingsSubpage({ title: name, parent: root, onBack })) return null;
   return (
-    <nav aria-label={t('providerPage.breadcrumb')} className="flex min-w-0 items-center gap-1 text-[13px]">
+    <nav aria-label={t('providerPage.breadcrumb')} className="flex min-w-0 items-center gap-1 text-kit-ui">
       <button type="button" onClick={onBack}
-        className="rounded px-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+        className="rounded px-1 text-kit-muted-foreground hover:bg-kit-surface-2 hover:text-kit-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-kit-ring">
         {root}
       </button>
       {name ? <>
-        <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        <ChevronRight aria-hidden className="size-3.5 shrink-0 text-kit-muted-foreground" />
         <span aria-current="page" className="min-w-0 truncate font-medium">{name}</span>
       </> : null}
     </nav>
@@ -119,23 +124,23 @@ function ProviderHeader({ value, action }: { value: ProviderPageValue; action: R
   return (
     <>
     <header className="flex items-center gap-4">
-      <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted">
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-kit-card bg-kit-surface-2">
         <BrandMark icon={provider.icon ?? undefined} brand={provider.brand ?? undefined} className="size-7" />
       </span>
       <div className="min-w-0 flex-1 space-y-1">
         <h3 className="m-0 truncate text-lg font-semibold">{provider.name}</h3>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <ProviderStatusPill status={value.status} />
-          {provider.isDefault ? <span className="text-xs text-muted-foreground">{t('providerPage.default')}</span> : null}
+          {provider.isDefault ? <span className="text-kit-small text-kit-muted-foreground">{t('providerPage.default')}</span> : null}
           {provider.agentCount !== undefined
-            ? <span className="text-xs tabular-nums text-muted-foreground">{t('providerPage.agents', { count: provider.agentCount })}</span>
+            ? <span className="text-kit-small tabular-nums text-kit-muted-foreground">{t('providerPage.agents', { count: provider.agentCount })}</span>
             : null}
         </div>
       </div>
       {action}
     </header>
     {reasons.map((reason) => (
-      <p key={reason} className="m-0 flex items-start gap-1.5 text-xs text-destructive" data-provider-reason>
+      <p key={reason} className="m-0 flex items-start gap-1.5 text-kit-small text-kit-destructive" data-provider-reason>
         <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
         <span>{reason}</span>
       </p>

@@ -60,8 +60,11 @@
       "limitsValue": "{spawns} Starts und {sends} Nachrichten pro Stunde, {running} Missionen gleichzeitig"
     },
     "settings": {
-      "title": "Autorisierungen",
-      "empty": "Kein Plugin handelt für dich."
+      "title": "Autorisierte Plugins",
+      "empty": "Kein Plugin handelt für dich.",
+      "revokeConfirm": "{name} kann dann nicht mehr für Sie handeln.",
+      "answer": "Ihre Antwort",
+      "answerHint": "Sie können diesen Zugriff jederzeit widerrufen."
     },
     "rights": {
       "title": "Handelt für Konten",

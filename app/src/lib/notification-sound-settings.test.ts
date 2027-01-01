@@ -5,7 +5,7 @@ import { packagePart } from './package-client-test-dom';
 import { beginCallQuiet } from './voice/quiet';
 
 /**
- * The settings block: one row per event (switch, sound, listen), one volume.
+ * The settings block: one row per event (switch, sound, and a menu to listen or bring a file), one volume.
  * Every change is a write of the account's `notifications.sounds` row.
  */
 
@@ -84,6 +84,12 @@ async function withSettings(
   }
 }
 
+/** "Listen" is the first action of the menu of an event. */
+async function listenTo(host: HTMLElement, react: typeof import('react'), event: string): Promise<HTMLElement> {
+  await react.act(async () => { host.querySelector<HTMLButtonElement>(`button[aria-label="More actions for “${event}”"]`)!.click(); });
+  return document.querySelector<HTMLElement>('[role="menuitem"]')!;
+}
+
 function lastWrite(calls: Call[]): { volume: number; events: Record<string, { enabled: boolean; sound: string }> } {
   const put = calls.filter((c) => c.method === 'PUT').at(-1);
   assert.ok(put, 'a write was sent');
@@ -98,8 +104,8 @@ test('one row per event, read from the account\'s stored settings', async () => 
     assert.deepEqual(rows, ['taskStarted', 'taskDone', 'taskBlocked', 'approval', 'missionDone']);
     const blocked = host.querySelector('[data-sound-event="taskBlocked"]')!;
     assert.equal(blocked.querySelector('[role="switch"]')!.getAttribute('aria-checked'), 'false');
-    assert.equal(blocked.querySelector('select')!.value, 'pop');
-    assert.equal(blocked.querySelector('select')!.disabled, true, 'the sound of a disabled event is not chosen');
+    assert.equal(blocked.querySelector('[role="combobox"]'), null, 'the sound of a disabled event is not chosen');
+    assert.match(host.querySelector('[data-sound-event="taskDone"] [role="combobox"]')!.textContent ?? '', /Chime/);
     assert.equal(host.querySelector<HTMLInputElement>('input[type="range"]')!.value, '40');
   });
 });
@@ -110,11 +116,9 @@ test('switching an event off and choosing a sound are stored', async () => {
     await React.act(async () => { done.querySelector<HTMLButtonElement>('[role="switch"]')!.click(); });
     assert.equal(lastWrite(calls).events.taskDone!.enabled, false);
 
-    const select = host.querySelector<HTMLSelectElement>('[data-sound-event="approval"] select')!;
-    await React.act(async () => {
-      select.value = 'bell';
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await React.act(async () => { host.querySelector<HTMLButtonElement>('[data-sound-event="approval"] [role="combobox"]')!.click(); });
+    const bell = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find((option) => option.textContent === 'Bell')!;
+    await React.act(async () => { bell.click(); });
     assert.equal(lastWrite(calls).events.approval!.sound, 'bell');
     assert.equal(lastWrite(calls).events.taskDone!.enabled, false, 'the earlier change is kept');
   });
@@ -122,8 +126,8 @@ test('switching an event off and choosing a sound are stored', async () => {
 
 test('a task start is off, sound and toast, until switched on; each switch is its own', async () => {
   await withSettings(null, async (host, React, calls) => {
-    const row = host.querySelector('[data-sound-event="taskStarted"]')!;
-    const [sound, toast] = Array.from(row.querySelectorAll<HTMLButtonElement>('[role="switch"]'));
+    const sound = host.querySelector<HTMLButtonElement>('[data-sound-event="taskStarted"] [role="switch"]');
+    const toast = host.querySelector<HTMLButtonElement>('[data-sound-toast="taskStarted"] [role="switch"]');
     assert.ok(sound && toast, 'a sound switch and a toast switch');
     assert.equal(sound.getAttribute('aria-checked'), 'false');
     assert.equal(toast.getAttribute('aria-checked'), 'false');
@@ -154,8 +158,8 @@ test('the volume is stored when the slider is released, not at every step', asyn
 
 test('"listen" plays the chosen sound from the click, which unlocks the audio', async () => {
   await withSettings(null, async (host, React, _calls, started) => {
-    const listen = host.querySelector<HTMLButtonElement>('[data-sound-preview="taskDone"]')!;
-    assert.match(listen.getAttribute('aria-label') ?? '', /Chime/);
+    const listen = await listenTo(host, React, 'Task done');
+    assert.match(listen.textContent ?? '', /Chime/);
     await React.act(async () => { listen.click(); await Promise.resolve(); await Promise.resolve(); });
     assert.ok(started.includes(1), 'a buffer source was started');
   });
@@ -164,7 +168,7 @@ test('"listen" plays the chosen sound from the click, which unlocks the audio', 
 test('"listen" still plays during a voice call: the person asked for it', async (t) => {
   t.after(beginCallQuiet());
   await withSettings(null, async (host, React, _calls, started) => {
-    const listen = host.querySelector<HTMLButtonElement>('[data-sound-preview="taskDone"]')!;
+    const listen = await listenTo(host, React, 'Task done');
     await React.act(async () => { listen.click(); await Promise.resolve(); await Promise.resolve(); });
     assert.deepEqual(started, [1]);
   });

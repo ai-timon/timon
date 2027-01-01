@@ -143,7 +143,7 @@ export function choiceFailure(listed: boolean = pluginsListed()): ChoiceFailure 
     resetDictationChoice(label);
     return { kind: 'reset', label, message: t('dictation.choice.reset', { engine: label }) };
   }
-  return { kind: 'unavailable', label, message: t('dictation.choice.unavailable', { engine: label, settingsPath: settingsPath('interface', 'voice') }) };
+  return { kind: 'unavailable', label, message: t('dictation.choice.unavailable', { engine: label, settingsPath: settingsPath('voice', 'dictation') }) };
 }
 
 /**

@@ -16,7 +16,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { toast } from 'sonner';
 import { Check, Copy, ExternalLink, Plus } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/kit/actions/button';
+import { Checkbox } from '@/components/kit/actions/checkbox';
+import { Input } from '@/components/kit/actions/input';
+import { NativeSelect } from '@/components/settings/native-select';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { BrandMark } from '@/components/brand-mark';
@@ -32,12 +35,10 @@ import { copyToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import { formatTime } from '@/lib/intl';
 import { useSignInFlow } from '@/lib/use-sign-in-flow';
-import { cn } from '@/lib/utils';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
+import { cn } from '@/components/kit/cn';
+import { useInlineConfirm } from './use-inline-confirm';
 
 const POLL_MS = 1500;
-const field = 'h-7 w-full rounded-md border border-border bg-field-page px-2 text-[12px] [@media_(pointer:coarse)]:text-[16px]';
-
 /** An account as the core's directory names it: never an e-mail. */
 type UserOption = { id: string; name: string };
 
@@ -45,16 +46,16 @@ type UserOption = { id: string; name: string };
 type Panel = { id: string; kind: 'login' | 'rename' | 'grants' };
 
 const STATUS_TONE: Record<AccountStatus, string> = {
-  connected: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  notConnected: 'bg-muted text-muted-foreground',
-  reauth: 'bg-warning/10 text-warning',
-  cooldown: 'bg-warning/10 text-warning',
+  connected: 'bg-emerald-500/15 text-kit-success',
+  notConnected: 'bg-kit-surface-2 text-kit-muted-foreground',
+  reauth: 'bg-kit-warning/10 text-kit-warning',
+  cooldown: 'bg-kit-warning/10 text-kit-warning',
 };
 
 export function AccountStatusChip({ account }: { account: BackendAccount }): ReactElement {
   const status = accountStatus(account);
   return (
-    <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px]', STATUS_TONE[status])}>
+    <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-kit-small', STATUS_TONE[status])}>
       {status === 'cooldown' && account.cooldownUntil
         ? t('backendAccounts.status.cooldownUntil', { time: formatTime(account.cooldownUntil) })
         : t(`backendAccounts.status.${status}`)}
@@ -76,11 +77,10 @@ function LoginAddress({ url }: { url: string }): ReactElement {
   return (
     <div className="flex items-start gap-2">
       <a href={url} target="_blank" rel="noopener noreferrer"
-        className="min-w-0 flex-1 select-all break-all text-[11px] leading-snug text-muted-foreground underline-offset-2 hover:underline">
+        className="min-w-0 flex-1 select-all break-all text-kit-small leading-snug text-kit-muted-foreground underline-offset-2 hover:underline">
         {url}
       </a>
-      <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 gap-1 text-[12px]" onClick={() => void copy()}>
-        {copied ? <Check className="size-3" aria-hidden /> : <Copy className="size-3" aria-hidden />}
+      <Button size="sm" className="shrink-0" onClick={() => void copy()} icon={copied ? <Check /> : <Copy />}>
         {copied ? t('backendAccounts.login.copied') : t('backendAccounts.login.copy')}
       </Button>
     </div>
@@ -110,28 +110,28 @@ export function AccountLoginPrompt({ login, problem = null, code, busy, onCode, 
   if (failure !== null) {
     return (
       <div className="space-y-2">
-        <p role="alert" className="text-[12px] text-destructive">{failure}</p>
+        <p role="alert" className="text-kit-small text-kit-destructive">{failure}</p>
         <div className="flex gap-2">
-          <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" onClick={onRetry}>{t('backendAccounts.login.retry')}</Button>
-          <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={onClose}>{t('backendAccounts.login.close')}</Button>
+          <Button size="sm" onClick={onRetry}>{t('backendAccounts.login.retry')}</Button>
+          <Button size="sm" variant="ghost" onClick={onClose}>{t('backendAccounts.login.close')}</Button>
         </div>
       </div>
     );
   }
   if (!login || login.state === 'starting') {
-    return <p className="text-[12px] text-muted-foreground">{t('backendAccounts.login.starting')}</p>;
+    return <p className="text-kit-small text-kit-muted-foreground">{t('backendAccounts.login.starting')}</p>;
   }
   if (login.state === 'connected') {
-    return <p className="text-[12px] text-emerald-700 dark:text-emerald-300">{connected ?? t('backendAccounts.login.connected', { identity: login.identity ?? '' })}</p>;
+    return <p className="text-kit-small text-kit-success">{connected ?? t('backendAccounts.login.connected', { identity: login.identity ?? '' })}</p>;
   }
   if (login.state === 'verifying' || login.codeSent) {
-    return <p className="text-[12px] text-muted-foreground">{t('backendAccounts.login.verifying')}</p>;
+    return <p className="text-kit-small text-kit-muted-foreground">{t('backendAccounts.login.verifying')}</p>;
   }
   const prompt = login.prompt;
-  if (!prompt) return <p className="text-[12px] text-muted-foreground">{t('backendAccounts.login.starting')}</p>;
+  if (!prompt) return <p className="text-kit-small text-kit-muted-foreground">{t('backendAccounts.login.starting')}</p>;
   const link = (
     <a href={prompt.url} target="_blank" rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 text-[12px] font-medium text-primary underline-offset-2 hover:underline">
+      className="inline-flex items-center gap-1 text-kit-small font-medium text-kit-primary-text underline-offset-2 hover:underline">
       {t('backendAccounts.login.openPage')}
       <ExternalLink className="size-3" aria-hidden />
     </a>
@@ -142,25 +142,22 @@ export function AccountLoginPrompt({ login, problem = null, code, busy, onCode, 
   if (prompt.kind === 'device-code') {
     return (
       <div className="space-y-2">
-        <p className="text-[12px] leading-snug">{t('backendAccounts.login.deviceStep1')} {link}</p>
+        <p className="text-kit-small leading-snug">{t('backendAccounts.login.deviceStep1')} {link}</p>
         {address}
-        <p className="text-[12px] leading-snug">{t('backendAccounts.login.deviceStep2')}</p>
+        <p className="text-kit-small leading-snug">{t('backendAccounts.login.deviceStep2')}</p>
         {/* code-font: one-time code the person types on the provider's page */}
         <p className="select-all font-mono text-[18px] font-semibold tracking-widest">{prompt.code}</p>
-        <p className="text-[11px] text-muted-foreground">{t('backendAccounts.login.deviceWaiting')}</p>
+        <p className="text-kit-small text-kit-muted-foreground">{t('backendAccounts.login.deviceWaiting')}</p>
       </div>
     );
   }
   return (
     <form className="space-y-2" onSubmit={(event: FormEvent) => { event.preventDefault(); onSubmit(); }}>
-      <p className="text-[12px] leading-snug">{signInWith ?? t('backendAccounts.login.pasteStep1')} {link}</p>
+      <p className="text-kit-small leading-snug">{signInWith ?? t('backendAccounts.login.pasteStep1')} {link}</p>
       {address}
-      <label className="block space-y-1">
-        <span className="text-[12px]">{t('backendAccounts.login.pasteStep2')}</span>
-        <input className={field} value={code} autoComplete="off" spellCheck={false} required
-          placeholder={t('backendAccounts.login.pastePlaceholder')} onChange={(e) => onCode(e.target.value)} />
-      </label>
-      <Button type="submit" size="sm" className="h-7 text-[12px]" disabled={busy || cleanPastedCode(code) === ''}>
+      <Input label={t('backendAccounts.login.pasteStep2')} value={code} autoComplete="off" spellCheck={false}
+        placeholder={t('backendAccounts.login.pastePlaceholder')} onChange={(e) => onCode(e.target.value)} />
+      <Button variant="primary" type="submit" size="sm" disabled={busy || cleanPastedCode(code) === ''}>
         {t('backendAccounts.login.submit')}
       </Button>
     </form>
@@ -181,7 +178,7 @@ function LoginPanel({ account, onFinished }: { account: BackendAccount; onFinish
   }, POLL_MS);
 
   return (
-    <div className="space-y-3 rounded-md bg-background/60 p-3">
+    <div className="flex min-w-0 flex-col gap-4 py-1">
       <AccountLoginPrompt
         login={login}
         problem={problem}
@@ -193,7 +190,7 @@ function LoginPanel({ account, onFinished }: { account: BackendAccount; onFinish
         onClose={onFinished}
       />
       {!over && (
-        <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={onFinished}>
+        <Button size="sm" variant="ghost" onClick={onFinished}>
           {t('backendAccounts.login.cancel')}
         </Button>
       )}
@@ -264,7 +261,7 @@ export function AccountRow({ account, ownerName, canManage, panelOpen, icon, gra
       title={<><span className="truncate">{account.name}</span><AccountStatusChip account={account} /></>}
       status={<span className="block truncate">{details.join(' · ')}</span>}
       action={gestures.primary ? (
-        <Button type="button" size="sm" variant="outline" className="h-8" onClick={run[gestures.primary]}>{t(`backendAccounts.${gestures.primary}`)}</Button>
+        <Button size="sm" onClick={run[gestures.primary]}>{t(`backendAccounts.${gestures.primary}`)}</Button>
       ) : null}
       menuLabel={t('providerPage.connection.accountMore', { name: account.name })}
       menu={gestures.menu.length > 0 ? gestures.menu.map((gesture) => (
@@ -302,13 +299,15 @@ export function RenamePanel({ account, onDone, onCancel }: {
     }
   };
   return (
-    <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-2 rounded-md bg-background/60 p-3 sm:flex-row sm:items-center">
-      <input className={field} value={name} maxLength={60} required autoFocus
-        aria-label={t('backendAccounts.renameLabel', { name: account.name })}
-        onChange={(e) => setName(e.target.value)} />
+    <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-2 py-1 sm:flex-row sm:items-center">
+      <div className="min-w-0 flex-1">
+        <Input size="sm" value={name} maxLength={60} autoFocus
+          aria-label={t('backendAccounts.renameLabel', { name: account.name })}
+          onChange={(e) => setName(e.target.value)} />
+      </div>
       <div className="flex shrink-0 justify-end gap-2">
-        <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={onCancel}>{t('backendAccounts.renameCancel')}</Button>
-        <Button type="submit" size="sm" className="h-7 text-[12px]" disabled={busy || trimmed === '' || trimmed === account.name}>
+        <Button size="sm" variant="ghost" onClick={onCancel}>{t('backendAccounts.renameCancel')}</Button>
+        <Button variant="primary" type="submit" size="sm" disabled={busy || trimmed === '' || trimmed === account.name}>
           {t('backendAccounts.renameSave')}
         </Button>
       </div>
@@ -350,26 +349,23 @@ export function GrantsPanel({ account, users, onDone, onCancel }: {
     }
   };
   return (
-    <div className="space-y-3 rounded-md bg-background/60 p-3">
+    <div className="flex min-w-0 flex-col gap-4 py-1">
       <div className="space-y-1">
-        <p className="text-[12px] font-medium">{t('backendAccounts.grants.title')}</p>
-        <p className="max-w-[65ch] text-[11px] leading-snug text-muted-foreground">{t('backendAccounts.grants.hint')}</p>
+        <p className="text-kit-small font-medium">{t('backendAccounts.grants.title')}</p>
+        <p className="max-w-[65ch] text-kit-small leading-snug text-kit-muted-foreground">{t('backendAccounts.grants.hint')}</p>
       </div>
       {candidates.length === 0 ? (
-        <p className="text-[12px] text-muted-foreground">{t('backendAccounts.grants.empty')}</p>
+        <p className="text-kit-small text-kit-muted-foreground">{t('backendAccounts.grants.empty')}</p>
       ) : (
         <div className="space-y-1">
           {candidates.map((user) => (
-            <label key={user.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-[12px] hover:bg-muted/50">
-              <input type="checkbox" className="size-3.5 accent-primary" checked={chosen.has(user.id)} onChange={() => toggle(user.id)} />
-              <span className="truncate">{user.name || user.id}</span>
-            </label>
+            <Checkbox key={user.id} label={user.name || user.id} checked={chosen.has(user.id)} onChange={() => toggle(user.id)} />
           ))}
         </div>
       )}
       <div className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={onCancel}>{t('backendAccounts.grants.cancel')}</Button>
-        <Button type="button" size="sm" className="h-7 text-[12px]" disabled={busy || candidates.length === 0} onClick={() => void save()}>
+        <Button size="sm" variant="ghost" onClick={onCancel}>{t('backendAccounts.grants.cancel')}</Button>
+        <Button variant="primary" size="sm" disabled={busy || candidates.length === 0} onClick={() => void save()}>
           {t('backendAccounts.grants.save')}
         </Button>
       </div>
@@ -405,34 +401,25 @@ function AddAccountForm({ backends, users, superadmin, onCreated, onCancel }: {
     }
   };
   return (
-    <form onSubmit={(event) => void submit(event)} className="space-y-3 rounded-lg bg-background/60 p-3">
+    <form onSubmit={(event) => void submit(event)} className="flex min-w-0 flex-col gap-4 py-1">
       {/* On a provider page there is often one backend only: nothing to choose. */}
       {backends.length > 1 && (
-        <label className="block space-y-1">
-          <span className="text-[12px] font-medium">{t('backendAccounts.form.backend')}</span>
-          <select className={field} value={backend} onChange={(e) => setBackend(e.target.value)}>
-            {backends.map((id) => <option key={id} value={id}>{id}</option>)}
-          </select>
-        </label>
+        <NativeSelect label={t('backendAccounts.form.backend')} value={backend} onChange={(e) => setBackend(e.target.value)}>
+          {backends.map((id) => <option key={id} value={id}>{id}</option>)}
+        </NativeSelect>
       )}
-      <label className="block space-y-1">
-        <span className="text-[12px] font-medium">{t('backendAccounts.form.name')}</span>
-        <input className={field} value={name} maxLength={60} required placeholder={t('backendAccounts.form.namePlaceholder')}
-          onChange={(e) => setName(e.target.value)} />
-      </label>
+      <Input label={t('backendAccounts.form.name')} value={name} maxLength={60} placeholder={t('backendAccounts.form.namePlaceholder')}
+        onChange={(e) => setName(e.target.value)} />
       {superadmin && (
-        <label className="block space-y-1">
-          <span className="text-[12px] font-medium">{t('backendAccounts.form.owner')}</span>
-          <select className={field} value={owner} onChange={(e) => setOwner(e.target.value)}>
-            <option value="">{t('backendAccounts.form.ownerMe')}</option>
-            <option value="instance">{t('backendAccounts.form.ownerInstance')}</option>
-            {users.map((user) => <option key={user.id} value={user.id}>{user.name || user.id}</option>)}
-          </select>
-        </label>
+        <NativeSelect label={t('backendAccounts.form.owner')} value={owner} onChange={(e) => setOwner(e.target.value)}>
+          <option value="">{t('backendAccounts.form.ownerMe')}</option>
+          <option value="instance">{t('backendAccounts.form.ownerInstance')}</option>
+          {users.map((user) => <option key={user.id} value={user.id}>{user.name || user.id}</option>)}
+        </NativeSelect>
       )}
       <div className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={onCancel}>{t('backendAccounts.form.cancel')}</Button>
-        <Button type="submit" size="sm" className="h-7 text-[12px]" disabled={busy || !backend || name.trim() === ''}>{t('backendAccounts.form.create')}</Button>
+        <Button size="sm" variant="ghost" onClick={onCancel}>{t('backendAccounts.form.cancel')}</Button>
+        <Button variant="primary" type="submit" size="sm" disabled={busy || !backend || name.trim() === ''}>{t('backendAccounts.form.create')}</Button>
       </div>
     </form>
   );
@@ -455,6 +442,7 @@ export function BackendAccountsList({ backends, onChanged }: {
   const [users, setUsers] = useState<UserOption[]>([]);
   const [adding, setAdding] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
+  const confirm = useInlineConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -491,7 +479,7 @@ export function BackendAccountsList({ backends, onChanged }: {
   }, [load]);
 
   const remove = async (account: BackendAccount) => {
-    if (!(await confirmAction({ title: t('backendAccounts.deleteConfirm', { name: account.name }), confirmLabel: t('confirmDialog.delete'), destructive: true }))) return;
+    if (!(await confirm.ask({ title: t('backendAccounts.deleteConfirm', { name: account.name }), confirmLabel: t('confirmDialog.delete'), destructive: true }, account.id))) return;
     try {
       await deleteAccount(account.id);
       toast.success(t('backendAccounts.deleted'));
@@ -517,9 +505,9 @@ export function BackendAccountsList({ backends, onChanged }: {
 
   return (
     <>
-      {scoped === null && <p className="m-0 px-3 py-2.5 text-xs text-muted-foreground">{t('backendAccounts.loading')}</p>}
+      {scoped === null && <p className="m-0 px-3 py-2.5 text-kit-small text-kit-muted-foreground">{t('backendAccounts.loading')}</p>}
       {scoped !== null && scoped.accounts.length === 0 && !adding && (
-        <p className="m-0 px-3 py-2.5 text-xs text-muted-foreground">{t('backendAccounts.empty')}</p>
+        <p className="m-0 px-3 py-2.5 text-kit-small text-kit-muted-foreground">{t('backendAccounts.empty')}</p>
       )}
       {scoped?.accounts.map((account) => {
         const open = panel?.id === account.id ? panel.kind : null;
@@ -540,7 +528,7 @@ export function BackendAccountsList({ backends, onChanged }: {
             {open === 'login' ? <LoginPanel account={account} onFinished={finished} />
               : open === 'rename' ? <RenamePanel account={account} onDone={finished} onCancel={() => setPanel(null)} />
               : open === 'grants' ? <GrantsPanel account={account} users={users} onDone={finished} onCancel={() => setPanel(null)} />
-              : null}
+              : confirm.question(account.id)}
           </AccountRow>
         );
       })}
@@ -562,8 +550,7 @@ export function BackendAccountsList({ backends, onChanged }: {
         </div>
       ) : (
         <div className="px-1 py-0.5">
-          <Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 text-muted-foreground hover:text-foreground" onClick={() => setAdding(true)}>
-            <Plus aria-hidden className="size-3.5" />
+          <Button size="sm" variant="ghost" onClick={() => setAdding(true)} icon={<Plus />}>
             {t('backendAccounts.add')}
           </Button>
         </div>
