@@ -170,7 +170,8 @@ export type IslandContentOptions = {
   /**
    * At most one live tab per value of this param (a terminal session, a browser
    * profile), or per combination of these params (a file: its agent and path).
-   * Absent: one tab per identical set of params.
+   * Absent: one tab per identical set of params. `[]`: one tab for the type,
+   * its params only say what it shows (Settings).
    */
   singletonBy?: string | readonly string[];
   /** Stays mounted, hidden, while its tab is not the visible one. Default: unmounted. */
@@ -190,6 +191,11 @@ export type IslandContentOptions = {
    * Product-internal: not published in the SDK.
    */
   bare?: (params: IslandParams, view: { route: string }) => boolean;
+  /**
+   * px: the size its popup opens at, less where the workspace is smaller.
+   * Absent = about half the workspace. Product-internal: not published in the SDK.
+   */
+  popupSize?: { width: number; height: number };
   /** px, default 280. */
   minWidth?: number;
   /** px, default 160. */

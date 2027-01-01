@@ -362,6 +362,20 @@ function openedTab(tree: IslandTree, content: IslandContent, existing: ((other: 
   return allLeaves(tree).flatMap((leaf) => leaf.tabs).find((tab) => tab.content.type === content.type && same(tab.content))?.id ?? null;
 }
 
+/** What stays of the page around a popup opened at a size of its own. */
+const POPUP_MARGIN = { width: 80, height: 16 };
+
+/** The size a popup opens at, in fractions of the workspace; `wanted` is in px. */
+function popupSizeIn(container: HTMLElement | null, wanted: { width: number; height: number } | undefined): { width: number; height: number } {
+  if (!wanted) return { width: 0.5, height: 0.55 };
+  // A page alone is painted without a box: its frame has the size the popup will be laid in.
+  let frame = container;
+  while (frame && !(frame.clientWidth > 0 && frame.clientHeight > 0)) frame = frame.parentElement;
+  const room = { width: frame?.clientWidth || window.innerWidth, height: frame?.clientHeight || window.innerHeight };
+  const part = (side: 'width' | 'height') => Math.min(wanted[side], room[side] - POPUP_MARGIN[side]) / room[side];
+  return { width: part('width'), height: part('height') };
+}
+
 /** The rectangles of a tree in `box`, its popups included: a fraction of the box each, above whatever the tree lays out. */
 function layoutOf(tree: IslandTree, floats: IslandTree['floats'], box: Rect & { gap: number }): IslandLayout {
   const exact = layoutRects(tree, { x: box.x, y: box.y, width: box.width, height: box.height }, box.gap);
@@ -684,7 +698,7 @@ export function IslandWorkspaceView({
       result = apply((tr) => {
         // A pinned popup talks over pages the user is shown: it sits in the
         // bottom-right corner instead of covering the middle of the page.
-        const rect = pinned ? PINNED_FLOAT_RECT : floatRectAt(0.5, 0.5, { width: 0.5, height: 0.55 });
+        const rect = pinned ? PINNED_FLOAT_RECT : floatRectAt(0.5, 0.5, popupSizeIn(container.current, type.options.popupSize));
         const opened = openFloat(tr, clean, rect, options);
         const leafId = opened.tree.focus;
         return pinned && !opened.refused && leafId && floatOf(opened.tree, leafId)
