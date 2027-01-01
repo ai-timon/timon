@@ -7,12 +7,12 @@
  * as for the images of the person.
  */
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Download, ImageOff, Maximize, Play, ZoomIn, ZoomOut } from 'lucide-react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type Dispatch, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type SetStateAction } from 'react';
+import { ChevronLeft, ChevronRight, Download, ImageOff, PencilLine, Play } from 'lucide-react';
 
-import { buttonClass, IconButton, type IconButtonProps } from '@/components/kit/actions';
+import { Button, buttonClass } from '@/components/kit/actions';
 import { cn } from '@/components/kit/cn';
-import { Skeleton, StatePanel } from '@/components/kit/display';
+import { Count, Skeleton, StatePanel } from '@/components/kit/display';
 import { Tooltip } from '@/components/kit/overlays';
 import { CloseButton } from '@/components/kit/overlays/dialog-close';
 import { Layer } from '@/components/kit/overlays/dialog-layer';
@@ -20,9 +20,11 @@ import { KIT_FILL, KIT_FOCUS_INSET } from '@/components/kit/states';
 import { watchOnScreen } from '@/components/mascot/use-on-screen';
 import { chatMediaDownloadUrl, chatMediaUrl, mediaIsServed, mediaName, mediaProvenance, type ChatMediaBlock } from '@/lib/chat-media';
 import { t } from '@/lib/i18n';
-import { formatPercent } from '@/lib/intl';
+import type { ImageMark } from '@/lib/image-marks';
+import { AnnotationTargetContext, ImageAnnotator } from './image-annotator';
 import { useImageZoom } from './use-image-zoom';
 import { useMediaSwipe } from './use-media-swipe';
+import { Control, PHONE_CONTROL, ZoomControls } from './viewer-controls';
 
 type MediaList = {
   items: readonly ChatMediaBlock[];
@@ -48,6 +50,19 @@ export function ChatMediaViewer({ open, onClose, onClosed, className, ...list }:
   onClosed?: () => void;
 }): ReactElement {
   const titleId = useId();
+  const target = useContext(AnnotationTargetContext);
+  // Held here, by image: neither going back to the image nor closing the window loses them.
+  const [marks, setMarks] = useState<Marks>({});
+  /** The image that just went into the message. */
+  const added = useRef<string | null>(null);
+  const onLeft = () => {
+    const src = added.current;
+    added.current = null;
+    if (src === null || !target) return onClosed?.();
+    setMarks((known) => ({ ...known, [src]: [] }));
+    target.focusComposer();
+  };
+  const annotation = target && { box: target.box, marks, setMarks, onAdded: (src: string) => { added.current = src; onClose(); } };
   return (
     <Layer
       open={open}
@@ -61,16 +76,26 @@ export function ChatMediaViewer({ open, onClose, onClosed, className, ...list }:
       className={cn('bg-kit-surface-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-none', className)}
     >
       {/* Mounted at each opening: it starts at the fitted size, and a file that failed gets another chance. */}
-      <Viewer {...list} titleId={titleId} onClose={onClose} onClosed={onClosed} />
+      <Viewer {...list} titleId={titleId} annotation={annotation} onClose={onClose} onClosed={onLeft} />
     </Layer>
   );
 }
 
-function Viewer({ items, start = 0, onMove, missionId, titleId, onClose, onClosed }: MediaList & { titleId: string; onClose: () => void; onClosed?: () => void }) {
+/** The areas drawn on each image, by its address. */
+type Marks = Readonly<Record<string, readonly ImageMark[]>>;
+
+function Viewer({ items, start = 0, onMove, missionId, titleId, annotation, onClose, onClosed }: MediaList & {
+  titleId: string;
+  /** Null where the person cannot write. */
+  annotation: { box: string; marks: Marks; setMarks: Dispatch<SetStateAction<Marks>>; onAdded: (src: string) => void } | null;
+  onClose: () => void;
+  onClosed: () => void;
+}) {
   const closed = useRef(onClosed);
   closed.current = onClosed;
   // The layer gives the focus back in a microtask of its own, queued before this one.
-  useLayoutEffect(() => () => queueMicrotask(() => closed.current?.()), []);
+  useLayoutEffect(() => () => queueMicrotask(() => closed.current()), []);
+  const [annotating, setAnnotating] = useState(false);
   const [index, setIndex] = useState(start);
   /** Going further than a neighbour does not slide past everything between. */
   const [jumped, setJumped] = useState(false);
@@ -99,7 +124,7 @@ function Viewer({ items, start = 0, onMove, missionId, titleId, onClose, onClose
   useEffect(() => {
     const active = document.activeElement;
     if (active === document.body || active?.getAttribute('aria-disabled') === 'true') stage.current?.focus({ preventScroll: true });
-  }, [index, loads]);
+  }, [index, loads, annotating]);
 
   const onPointerDown = (event: PointerEvent) => {
     // A video keeps its own controls, its timeline above all.
@@ -135,6 +160,21 @@ function Viewer({ items, start = 0, onMove, missionId, titleId, onClose, onClose
 
   if (!block) return null;
   const name = mediaName(block);
+  const src = chatMediaUrl(missionId, block.file);
+  const marks = annotation?.marks[src] ?? [];
+  if (annotating && annotation) {
+    return (
+      <ImageAnnotator
+        image={{ src, name, file: block.file }}
+        marks={marks}
+        onMarks={(change) => annotation.setMarks((known) => ({ ...known, [src]: change(known[src] ?? []) }))}
+        box={annotation.box}
+        titleId={titleId}
+        onBack={() => setAnnotating(false)}
+        onAdded={() => annotation.onAdded(src)}
+      />
+    );
+  }
   const position = t('chatMedia.position', { index: index + 1, total: items.length });
   const previous = { name: t('chatMedia.previous'), shortcut: '←', off: index === 0, onClick: () => goTo(index - 1), icon: <ChevronLeft /> };
   const next = { name: t('chatMedia.next'), shortcut: '→', off: index === items.length - 1, onClick: () => goTo(index + 1), icon: <ChevronRight /> };
@@ -151,6 +191,23 @@ function Viewer({ items, start = 0, onMove, missionId, titleId, onClose, onClose
           <h2 id={titleId} className="max-h-[4lh] overflow-y-auto text-kit-title [overflow-wrap:anywhere]">{name}</h2>
           {block.caption && <p className="truncate text-kit-small text-kit-muted-foreground">{mediaProvenance(block)}</p>}
         </div>
+        {annotation && block.kind === 'image' && !failed && (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<PencilLine />}
+            title={t('chatMedia.annotate.button')}
+            aria-disabled={!canZoom || undefined}
+            onClick={() => { zoom.reset(); setAnnotating(true); }}
+            className="max-sm:h-kit-touch-target max-sm:min-w-kit-touch-target"
+          >
+            <span className="flex items-center gap-2 max-sm:-ml-2">
+              <span className="max-sm:sr-only">{t('chatMedia.annotate.button')}</span>
+              {/* What was drawn is kept: the image alone does not show it. */}
+              {marks.length > 0 && <Count value={marks.length} className="max-sm:ml-2" />}
+            </span>
+          </Button>
+        )}
         {!failed && (
           <Tooltip label={t('chatMedia.download')}>
             <a
@@ -228,33 +285,15 @@ function Viewer({ items, start = 0, onMove, missionId, titleId, onClose, onClose
               <ThumbnailStrip items={items} index={index} missionId={missionId} onPick={goTo} />
             </>
           )}
-          <div className={cn('col-start-2 flex items-center justify-self-end sm:col-start-3', block.kind !== 'image' && 'invisible')}>
-            <Control name={t('chatMedia.zoomOut')} shortcut="-" off={!zoomed} onClick={zoom.zoomOut} icon={<ZoomOut />} className={PHONE_CONTROL} />
-            <output className="min-w-12 text-center max-[379px]:hidden">{formatPercent(zoom.zoom)}</output>
-            <Control name={t('chatMedia.zoomIn')} shortcut="+" off={!canZoom || zoom.atMax} onClick={zoom.zoomIn} icon={<ZoomIn />} className={PHONE_CONTROL} />
-            <Control name={t('chatMedia.zoomFit')} shortcut="0" off={!zoomed} onClick={zoom.fit} icon={<Maximize />} className={PHONE_CONTROL} />
-          </div>
+          <ZoomControls zoom={zoom} ready={canZoom} className={cn('col-start-2 justify-self-end sm:col-start-3', block.kind !== 'image' && 'invisible')} />
         </div>
       )}
     </div>
   );
 }
 
-const PHONE_CONTROL = 'max-sm:size-kit-touch-target';
 /** Over the sides of the image, on an opaque fill, gone at either end; a phone has them under the image instead. */
 const SIDE_CONTROL = 'aria-disabled:invisible absolute inset-y-0 my-auto shadow-kit-2 [--kit-fill:var(--kit-surface-3)] max-sm:hidden';
-
-/** `off` rather than `disabled`: a button that disables itself would drop the focus, and the viewer's keys with it. */
-function Control({ name, shortcut, off, ...props }: Omit<IconButtonProps, 'aria-label' | 'name'> & { name: string; shortcut: string; off: boolean }) {
-  return (
-    <IconButton
-      {...props}
-      aria-label={name}
-      aria-disabled={off || undefined}
-      tooltip={(trigger, label) => <Tooltip label={label} shortcut={shortcut}>{trigger}</Tooltip>}
-    />
-  );
-}
 
 function Slide({ block, missionId, offset, current, roomForArrows, load, onLoad, zoom }: {
   block: ChatMediaBlock;

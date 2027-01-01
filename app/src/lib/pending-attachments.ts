@@ -50,12 +50,15 @@ type Common = {
   createdAt: number;
 };
 
+/** What the user wrote about an image: shown, sent and taken back with it, as one attachment. */
+export type ImageNotes = { count: number; text: string };
+
 export type PendingAttachment =
-  | (Common & { kind: 'image'; mediaType: string; base64: string; size: number })
+  | (Common & { kind: 'image'; mediaType: string; base64: string; size: number; notes?: ImageNotes })
   | (Common & { kind: 'text'; text: string; size: number });
 
 export type AttachmentDeposit =
-  | { kind: 'image'; label: string; source?: string; mediaType: string; base64: string }
+  | { kind: 'image'; label: string; source?: string; mediaType: string; base64: string; notes?: ImageNotes }
   | { kind: 'text'; label: string; source?: string; text: string };
 
 export type DepositRefusal = 'invalid' | 'too-large' | 'box-full';
@@ -90,9 +93,16 @@ function isAttachment(value: unknown): value is PendingAttachment {
   if (typeof v.size !== 'number') return false;
   if (v.kind === 'image') {
     return typeof v.mediaType === 'string' && IMAGE_TYPES.has(v.mediaType)
-      && typeof v.base64 === 'string' && BASE64.test(v.base64);
+      && typeof v.base64 === 'string' && BASE64.test(v.base64)
+      && (v.notes === undefined || isNotes(v.notes));
   }
   return v.kind === 'text' && typeof v.text === 'string';
+}
+
+function isNotes(value: unknown): value is ImageNotes {
+  if (!value || typeof value !== 'object') return false;
+  const { count, text } = value as Record<string, unknown>;
+  return typeof count === 'number' && typeof text === 'string';
 }
 
 /** Whatever another tab wrote is read as data: a malformed entry is dropped. */
@@ -163,8 +173,13 @@ function write(box: string, items: readonly PendingAttachment[]): void {
   notify(box);
 }
 
+/** The text an attachment adds to the message. */
+function textOf(item: PendingAttachment): string {
+  return item.kind === 'text' ? item.text : item.notes?.text ?? '';
+}
+
 function totalBytes(items: readonly PendingAttachment[]): number {
-  return items.reduce((sum, item) => sum + item.size, 0);
+  return items.reduce((sum, item) => sum + item.size + (item.kind === 'image' ? textBytes(textOf(item)) : 0), 0);
 }
 
 /** Drops an attachment in a conversation's box (`draftKey(agent, mission)`). */
@@ -179,8 +194,9 @@ export function depositAttachment(box: string, deposit: AttachmentDeposit): Depo
       return { ok: false, reason: 'invalid' };
     }
     const size = base64Bytes(deposit.base64);
-    if (size > MAX_IMAGE_UPLOAD_BYTES) return { ok: false, reason: 'too-large' };
-    item = { ...common, kind: 'image', mediaType: deposit.mediaType, base64: deposit.base64, size };
+    const { notes } = deposit;
+    if (size > MAX_IMAGE_UPLOAD_BYTES || (notes && notes.text.length > MAX_TEXT_ATTACHMENT_CHARS)) return { ok: false, reason: 'too-large' };
+    item = { ...common, kind: 'image', mediaType: deposit.mediaType, base64: deposit.base64, size, ...(notes ? { notes } : {}) };
   } else {
     if (!deposit.text.trim()) return { ok: false, reason: 'invalid' };
     if (deposit.text.length > MAX_TEXT_ATTACHMENT_CHARS) return { ok: false, reason: 'too-large' };
@@ -188,7 +204,7 @@ export function depositAttachment(box: string, deposit: AttachmentDeposit): Depo
   }
   const items = read(box);
   if (items.length >= MAX_BOX_ITEMS) return { ok: false, reason: 'box-full' };
-  if (totalBytes(items) + item.size > MAX_BOX_BYTES) return { ok: false, reason: 'too-large' };
+  if (totalBytes([...items, item]) > MAX_BOX_BYTES) return { ok: false, reason: 'too-large' };
   write(box, [...items, item]);
   return { ok: true, id: item.id };
 }
@@ -243,18 +259,17 @@ export function attachmentPreviewUrl(item: PendingAttachment & { kind: 'image' }
 
 /**
  * The turn a box adds to: its images, and its text appended to the user's
- * own words, one paragraph per attachment.
+ * own words, one paragraph per attachment. The notes on an image are text too.
  */
 export function attachmentsForTurn(
   typed: string,
   items: readonly PendingAttachment[],
 ): { text: string; textBytes: number; images: Array<PendingAttachment & { kind: 'image' }> } {
   const images = items.filter((item): item is PendingAttachment & { kind: 'image' } => item.kind === 'image');
-  const texts = items.filter((item): item is PendingAttachment & { kind: 'text' } => item.kind === 'text');
-  const text = [typed, ...texts.map((item) => item.text.trim())].filter((part) => part !== '').join('\n\n');
+  const text = [typed, ...items.map((item) => textOf(item).trim())].filter((part) => part !== '').join('\n\n');
   // Counted against the turn budget: the daemon's body cap does not care
   // whether the bytes came as a file or as text.
-  return { text, textBytes: totalBytes(texts), images };
+  return { text, textBytes: items.reduce((sum, item) => sum + textBytes(textOf(item)), 0), images };
 }
 
 /** Test seam: forget every box held in memory (storage is left alone). */

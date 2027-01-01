@@ -384,6 +384,16 @@ An enlarged image fills the window. Opened from a pack, it gives access to all i
 - **Move around a zoomed image** by dragging it, or with the arrow keys.
 - **Download** it from the top right corner, and close it with the cross or `Escape`.
 
+To show an agent what to change in an image, annotate it. Enlarge the image and choose **Annotate** (the pencil on a phone):
+
+1. Draw an area with the mouse or a finger, then write what should change there. Repeat for each detail: areas and notes carry the same number.
+2. Drag an area to move it, or its round handle to resize it. The bin next to a note removes both. Zoom with the mouse wheel, the buttons or two fingers: the areas stay on their detail.
+3. Choose **Add to message**. The image with its areas and your notes wait above the message box as one attachment: **×** takes it back, and nothing leaves before you send.
+
+With the keyboard, **Add an area** places one on the image. The arrow keys move it, `Shift` and the arrow keys resize it, `Enter` goes to its note and `Delete` removes it.
+
+**Back to image** or `Escape` keeps your areas, and so does closing the image: they are there when you come back to it, until you leave the conversation or reload the page. If your message has no room left, Timon says so and keeps your notes. Videos and HTML cards cannot be annotated, nor can images in a conversation you can only read.
+
 The agent can show:
 
 - **a file of the mission**, by its absolute path inside the mission's working folder, outside any hidden folder (a name starting with `.`, such as `.git`). Images: PNG, JPEG, GIF, WebP, AVIF. Videos: MP4, WebM, MOV, Ogg. A refused path tells the agent why (`path_outside_roots`, `path_hidden_segment` or `not_found`), so it can move the file. A symlink that leads outside the working folder or into a hidden folder answers `not_found`, like a missing file;

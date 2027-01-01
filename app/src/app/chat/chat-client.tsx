@@ -204,6 +204,7 @@ import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
 import { chipInput } from '@/lib/chat-post';
 import { ChatMediaList, useMediaPacks } from '@/components/chat/media-block';
+import { AnnotationTargetContext, type AnnotationTarget } from '@/components/chat/image-annotator';
 import { packShownMedia, packStart } from '@/lib/media-pack';
 import { BlockResizeContext, type BlockResizeHandler } from '@/components/chat/block-resize';
 import { ChatDocumentHostProvider, ChatUiDocumentSlot, type ChatDocumentHost } from '@/components/chat/ui-document-block';
@@ -6601,7 +6602,14 @@ export function ChatClient({
     undo: undoRewind,
   }), [currentMissionId, interactiveMission, shownOwner, viewer, thinking, agent.name, editingId, cancelEdit, submitEdit, undoableId, undoRewind]);
 
-  const body = (<ComposerReplyProvider value={replyApi}><ChatEditProvider value={editApi}>
+  // The composer of the setup conversation does not show what waits in its box.
+  const canAnnotate = !readOnly && !setup;
+  const annotationTarget = useMemo<AnnotationTarget | null>(
+    () => (canAnnotate ? { box: draftOwner, focusComposer: () => taRef.current?.focus() } : null),
+    [canAnnotate, draftOwner],
+  );
+
+  const body = (<ComposerReplyProvider value={replyApi}><ChatEditProvider value={editApi}><AnnotationTargetContext.Provider value={annotationTarget}>
       {/* The Working agents widget reads this chat's agent from the address
           and keeps its tab on screen. Hidden in compact mode (multichat grid
           cell), and painted by the page's chrome when there is one. */}
@@ -7450,7 +7458,7 @@ export function ChatClient({
         onConfirm={(path) => { setExternalLink(null); void openAgentFile(agentId, path, true); }}
       />
       <UserImageDialog src={enlargedImage} onClose={() => setEnlargedImage(null)} />
-  </ChatEditProvider></ComposerReplyProvider>);
+  </AnnotationTargetContext.Provider></ChatEditProvider></ComposerReplyProvider>);
   if (chrome) return <BubbleFaceContext.Provider value={bubbleFace}><WithoutChatChrome>{body}</WithoutChatChrome></BubbleFaceContext.Provider>;
   return (
     <BubbleFaceContext.Provider value={bubbleFace}>
