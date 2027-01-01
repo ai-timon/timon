@@ -155,7 +155,7 @@ import { issueMissionApiToken, ownerForSpawn, PLUGIN_OWNER_PREFIX, revokeEarlier
 import { missionEgressEnv } from './egress/service.js';
 import { baseBackendId, isAccountInstanceId, splitBackendInstance } from './backends/instance-id.js';
 import { backendOwnerPlugin, backendTrust, builtinSignInKeys, type BackendTrust } from './backends/registry.js';
-import { DEFAULT_BACKEND_CAPABILITIES } from './backends/types.js';
+import { DEFAULT_BACKEND_CAPABILITIES, type AsideRequest } from './backends/types.js';
 import { cancelMissionElicitations, completeHostRequest, routeHostRequest, withdrawHostRequest } from './elicitations.js';
 import { BUILTIN_DECLARATIONS } from './backends/builtin-declarations.js';
 import { checkDaemonNode, chooseLaunchNode, launchInterpreter, NoTrustedNodeError, withLaunchPath, type DaemonNodeCheck } from './host/launch-path.js';
@@ -494,6 +494,8 @@ export type RunningAgent = {
    *  granted to its own agent mid-turn): relaunch on the same session before
    *  the next message, as for a new permission mode (`sendToAgent`). */
   relaunchPending?: boolean;
+  /** Side questions this process is answering (`askLiveAside`). */
+  asides?: number;
   /** The process is killed to make room for ANOTHER backend on the same
    *  mission (`switchMissionBackend`). Its exit must neither finish the mission
    *  nor publish `mission_complete`: the thread continues on another CLI. */
@@ -5946,6 +5948,39 @@ export function isRunning(missionId: string): boolean {
   return running.has(missionId);
 }
 
+/**
+ * A side question put to the live process of a mission (`Backend.aside`), its
+ * turn left alone. `null` when it cannot answer: no process, one on its way out,
+ * a backend without the method, a refusal, `signal` aborted, or the process gone
+ * before its answer. Never throws: the caller has the transcript to fall back on.
+ */
+export async function askLiveAside(
+  missionId: string,
+  ask: Pick<AsideRequest, 'question' | 'history'>,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const live = running.get(missionId);
+  const proc = live?.proc;
+  if (!live?.backend.aside || !proc || live.switching || live.terminationIntent
+    || proc.exitCode !== null || proc.signalCode !== null || signal.aborted) return null;
+  // The provider is told to give up, and is not waited for: it may never settle.
+  const stop = new AbortController();
+  const giveUp = (): void => stop.abort();
+  const stopped = new Promise<null>((resolve) => { stop.signal.addEventListener('abort', () => resolve(null), { once: true }); });
+  proc.once('exit', giveUp);
+  signal.addEventListener('abort', giveUp, { once: true });
+  live.asides = (live.asides ?? 0) + 1;
+  try {
+    return await Promise.race([live.backend.aside(proc, { ...ask, signal: stop.signal }), stopped]);
+  } catch {
+    return null;
+  } finally {
+    live.asides -= 1;
+    proc.off('exit', giveUp);
+    signal.removeEventListener('abort', giveUp);
+  }
+}
+
 export function liveMissionUploadScope(missionId: string): MissionUploadScope | null {
   return running.get(missionId)?.uploadScope ?? null;
 }
@@ -8401,6 +8436,9 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     bus.publish({ kind: 'event_delta', missionId: agent.missionId, type, payload });
     return;
   }
+  // With no turn running, the quota reading comes from a side question's own
+  // request: it is no part of the conversation, and must not mark it limited.
+  if (type === 'rate_limit_event' && agent.asides && !agent.turnActive) return;
   // The CLI holds its turn on a request to its host (an MCP elicitation): it
   // becomes the daemon's own record (card, audit line), never a raw event.
   if (type === HOST_REQUEST) {

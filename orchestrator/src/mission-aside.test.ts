@@ -47,6 +47,7 @@ function deps(oneShot: (call: Call) => Promise<string>, timeoutMs = 60_000): Asi
   return {
     calls,
     timeoutMs: () => timeoutMs,
+    live: async () => null,
     oneShot: (agent, cfg, prompt, system, tools, ms) => {
       const call = { agent, backend: cfg.backend, model: cfg.model, prompt, system, tools, timeoutMs: ms };
       calls.push(call);
@@ -97,6 +98,23 @@ test('one side question at a time per mission; another mission is free', async (
   assert.equal((await askAside(b, { question: 'q' }, deps(async () => 'b'))).answer, 'b');
   release('a');
   assert.equal((await first).answer, 'a');
+});
+
+test('a live process that answers spares the one-shot, and only gets part of the time', async () => {
+  const d = deps(async () => 'never', 40);
+  const history = [{ question: 'before', answer: 'yes' }];
+  const seen: unknown[] = [];
+  const answered = await askAside(conversation('Hello'), { question: 'q', history }, { ...d, live: async (_id, ask) => { seen.push(ask); return ' live '; } });
+  assert.equal(answered.answer, 'live');
+  assert.deepEqual([seen, d.calls], [[{ question: 'q', history }], []]);
+
+  const mute: AsideDeps['live'] = (_id, _ask, signal) => new Promise((resolve) => { signal.addEventListener('abort', () => resolve(null)); });
+  const after = deps(async () => 'from the transcript', 5_000);
+  // `AbortSignal.timeout` does not hold the event loop open by itself.
+  const hold = setTimeout(() => {}, 10_000);
+  assert.equal((await askAside(conversation('Hello'), { question: 'q' }, { ...after, timeoutMs: () => 2_000, live: mute })).answer, 'from the transcript');
+  clearTimeout(hold);
+  assert.ok(after.calls[0]!.timeoutMs! > 0 && after.calls[0]!.timeoutMs! <= 1_010);
 });
 
 test('a remote backend is refused before anything leaves', async () => {

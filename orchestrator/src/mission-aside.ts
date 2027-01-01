@@ -6,13 +6,16 @@
  * nor the answer in a log. The exchanges live in the client, which sends them
  * back with a follow-up question.
  *
- * Every local backend answers through the same path: the recorded transcript,
- * bounded, handed to a one-shot prompt (`oneShotPrompt`) on the mission's own
- * backend and model. It works with no live process too. A remote backend is
- * refused: a one-shot would move to a local one, and the conversation with it, to
- * another provider than the one the user chose.
+ * The mission's live process is asked first when its provider knows how
+ * (`SessionStrategy.aside`): it holds the context already, prompt cache included.
+ * Every local backend has the other path, taken at the least refusal: the recorded
+ * transcript, bounded, handed to a one-shot prompt (`oneShotPrompt`) on the
+ * mission's own backend and model. It works with no live process too. A remote
+ * backend is refused: a one-shot would move to a local one, and the conversation
+ * with it, to another provider than the one the user chose.
  */
 import { z } from 'zod';
+import { askLiveAside } from './agent.js';
 import { assertAccountMayAct } from './users/account-access.js';
 import { catalogBackend, getBackend } from './backends/index.js';
 import { dbApi, type EventRow, type MissionRow } from './db.js';
@@ -28,6 +31,8 @@ export const ASIDE_ANSWER_MAX_CHARS = 20_000;
 export const ASIDE_TRANSCRIPT_MAX_CHARS = 120_000;
 /** The newest exchanges are kept within this, whatever their number. */
 export const ASIDE_HISTORY_MAX_CHARS = 40_000;
+/** Share of the time limit the live process gets, so that one that never answers leaves time for the other path. */
+const LIVE_SHARE = 0.5;
 /** Share of the transcript the conversation's first message may take. */
 const FIRST_MESSAGE_SHARE = 0.25;
 const GAP = '[The middle of the conversation was left out here: it is too long. Say so if the answer may be in it.]';
@@ -146,11 +151,13 @@ export function buildAsidePrompt(
 
 /** What answers a side question; a seam for the tests, which launch no CLI. */
 export type AsideDeps = {
+  live: typeof askLiveAside;
   oneShot: typeof oneShotPrompt;
   timeoutMs(): number;
 };
 
 const defaultDeps: AsideDeps = {
+  live: askLiveAside,
   oneShot: oneShotPrompt,
   timeoutMs: () => settingNum('TIMON_ASIDE_TIMEOUT_MS'),
 };
@@ -190,6 +197,13 @@ async function answer(
   const reply = (text: string): AsideAnswer => ({ answer: head(text, ASIDE_ANSWER_MAX_CHARS), backend: backend.name, model });
   const timeoutMs = deps.timeoutMs();
   const deadline = Date.now() + timeoutMs;
+
+  const live = await deps.live(
+    mission.id,
+    { question, history: boundedHistory(history) },
+    AbortSignal.timeout(Math.max(1, Math.floor(timeoutMs * LIVE_SHARE))),
+  );
+  if (live?.trim()) return reply(live.trim());
 
   // A CLI that takes its prompt as an argument takes the system prompt with it.
   const maxBytes = backend.maxPromptBytes
