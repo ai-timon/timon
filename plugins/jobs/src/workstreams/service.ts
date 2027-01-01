@@ -89,7 +89,8 @@ const toLink = (row: LinkRow): WorkLink => ({
 
 const isClosed = (state: WorkstreamState) => state === 'delivered' || state === 'dropped';
 
-export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
+/** `onChange` hears of every write, with the account it was made for. */
+export function createWorkstreamService(ctx: PluginContext, onChange: (ownerUserId: string) => void): WorkstreamService {
   const { sql } = ctx;
 
   function owner(): string {
@@ -122,7 +123,10 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
     };
   }
   const reread = async (account: string, id: string) => detail(find(account, id), await readLinkedWork(ctx));
-  const publish = (account: string, id: string) => ctx.realtime.publish(WORKSTREAM_CHANGED, { id }, { ownerUserId: account });
+  const publish = (account: string, id: string) => {
+    ctx.realtime.publish(WORKSTREAM_CHANGED, { id }, { ownerUserId: account });
+    onChange(account);
+  };
 
   function saveMilestones(workstreamId: string, inputs: NonNullable<SaveInput['milestones']>, now: number): void {
     for (const input of inputs) {

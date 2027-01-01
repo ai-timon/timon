@@ -1,5 +1,5 @@
 {
-  "apiVersion": 44,
+  "apiVersion": 45,
   "members": {
     "accountLinks": {
       "type": "object",
@@ -1059,6 +1059,15 @@
       "type": "function",
       "arity": 1,
       "since": 10
+    },
+    "missionGroups": {
+      "type": "object",
+      "since": 45
+    },
+    "missionGroups.register": {
+      "type": "function",
+      "arity": 1,
+      "since": 45
     },
     "missions": {
       "type": "object",

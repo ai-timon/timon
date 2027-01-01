@@ -100,11 +100,28 @@ These choices are remembered for your account, except the role, which applies to
 The field at the top of the list finds a mission among all those your account can see, in every project:
 
 - type the start of its id (four characters at least, such as `51e1a754`), or the whole id, to find it by id;
+- type words of its title, or of its task's title, as the list shows it now;
 - type words to find the missions where they were said: in the first message or in what you and the agent wrote. Tool output is not searched. Several words must all appear, `"rate limit"` in quotes looks for the exact phrase, and `deploy*` for every word starting with `deploy`.
 
 There is one row per mission: its title, an excerpt with the words found highlighted (or the id, for a search by id), its agent and when it was said. Click a row to open the mission; Enter opens the first one. The icon on the right of a row copies the mission's id. Empty the field, or press Escape, to see the list again. While Timon is still indexing an older history, a line says that some missions may be missing.
 
 From the API, `GET /api/missions/find?q=<words or id>` returns the same rows (`limit` from 1 to 50, 30 by default, and optionally `agent` or `project`). Agents search with the `mission_search` tool.
+
+`since` and `until` keep the missions at work in a period: those that started in it or in which something was said. Each takes Unix milliseconds, an ISO date or a duration such as `7d`, with or without `q`. Without `q`, the missions of the period are listed, the last one that moved first, and `next` is passed back as `before` to read the next page, until it is `null`. Each row carries `match` (`id`, `title`, `text` or `period`), `active_at` (when the mission last moved within the period), its `project` and `conversation_id`, the mission at the head of its conversation.
+
+`GET /api/missions/days?month=2026-12&tz=Europe/Paris` returns in `days` the days of that month with at least one mission at work, such as `["2026-12-03", "2026-12-04"]`. `tz` is the time zone the days are counted in, the computer's by default; `agent` and `project` narrow it too.
+
+### Missions by goal
+
+When a plugin keeps your goals, as [Chantiers](jobs.md) does with its workstreams, Timon knows which missions serve each of them. You link a task to a workstream, and its missions follow: the ones that ran it, its review and its merge, and what they started. Nothing has to be linked mission by mission.
+
+`GET /api/missions/groups` returns:
+
+- `groups`: the open ones, then those closed in the last 7 days (`all=1` for every one). Each has its `id`, `title`, `project`, `progress`, `note` (the next step), `closed_at`, the number of its `missions`, how many are `working`, the ids of those `waiting` for a person, and `last_activity_at`;
+- `memberships`: for each mission id, its `group` and how it was found (`via`): `mission`, `task`, `todo`, `series` or `parent`. A conversation that only launched the work is under `started`, possibly for several groups, and is not counted in `missions`. Pass `ids=<id>,<id>,…` (up to 200) to ask about these missions only; without it, the latest 2,000 missions of the groups returned are placed, and `truncated` is `true` when there are more;
+- `failing`: the plugins that did not answer, whose groups are missing.
+
+`GET /api/missions/find?group=<group id>` lists the missions of one group, the last one that moved first, and combines with `q`, `since`, `until`, `limit` and `before`. Without such a plugin, `groups` is empty. Plugin authors: [Group missions by goal](../plugins/mission-groups.md).
 
 ### Reading the whole list through the API
 

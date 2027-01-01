@@ -10,7 +10,7 @@
  */
 import express, { type Request, type Response } from 'express';
 import { z } from 'zod';
-import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientTurnState, getTurnState, interruptAgent, isAutonomousMission, isRunning, rewindMissionTo, undoMissionRewind, killAgent, listAgents, loadConfig, respawnWithResume, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, taskWorktreeReclaimed, turnPreparing, whileTurnPrepares } from '../../agent.js';
+import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientTurnState, getTurnState, interruptAgent, isAutonomousMission, isRunning, rewindMissionTo, undoMissionRewind, killAgent, listAgents, loadConfig, respawnWithResume, listedAgentProjects, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, taskWorktreeReclaimed, turnPreparing, whileTurnPrepares } from '../../agent.js';
 import { missionModel } from '../../agent-config.js';
 import { sendAgentMessage, CrossTeamError, UnknownAgentError, UnknownMissionError, InvalidReplyError } from '../../agent-messages.js';
 import { cooldownReason, fallbackFor, refusedUntil } from '../../backend-fallback.js';
@@ -31,7 +31,9 @@ import { missionContextUsage } from '../../mission-context-usage.js';
 import { isDeltaQuery, parseHistoryQuery, readHistoryDelta, readHistoryPage, readHistoryPrelude, readLaterResolutions } from '../../mission-history-page.js';
 import { MISSION_ORIGIN_FILTERS, isMissionOriginFilter } from '../../mission-origin.js';
 import { parseTimeBound } from '../../mission-search.js';
-import { EXCERPT_CLOSE, EXCERPT_OPEN, groupMissionResults, missionIdPrefix } from '../../mission-search-results.js';
+import { EXCERPT_CLOSE, EXCERPT_OPEN, groupMissionResults, missionIdPrefix, periodResults, type MissionSearchResult } from '../../mission-search-results.js';
+import { ALL_TIME, findMissionsByTitle, isTimeZone, listActiveMissions, missionActiveDays, placeMissions } from '../../mission-find.js';
+import { missionGroupsView, missionsOfGroup } from '../../mission-groups/view.js';
 import { APPROVAL_SCOPES } from '../../backends/types.js';
 import { DENY_REASONS, answerLatePermission, expirePendingForMission, isLateAnswerable, listPending as listPendingPermissions, parseDecisionOrigin, pendingForms, pendingPermissionSummary, requestPermission, resolvePermission, type PermissionAnswer, type PermissionDecision } from '../../permissions.js';
 import { sendPastForms, sendPersonMessage } from '../../form-delivery.js';
@@ -104,12 +106,46 @@ const REPORT_REFUSALS: Record<Extract<DeclaredOutcome, { ok: false }>['reason'],
   already_reported: 'this turn already sent its report: nothing more to send until your next turn',
 };
 
-/** The Missions widget's search (`GET /api/missions/find`). */
-const MissionFindQuerySchema = z.object({
-  q: z.string().trim().min(1).max(500),
-  limit: z.coerce.number().int().min(1).max(50).default(30),
+/** `<instant>,<mission id>`: where a page of missions ends. */
+const MISSION_LIST_CURSOR = /^(\d{1,15}),([A-Za-z0-9._:-]{1,128})$/;
+
+const MissionTimeBoundSchema = z.string().trim().min(1).max(40).transform((raw, ctx) => {
+  const at = parseTimeBound(raw);
+  // Refused rather than ignored: a period misread would show every mission.
+  if (at === null) ctx.addIssue({ code: 'custom', message: 'expected Unix milliseconds, an ISO date or a duration such as 7d' });
+  return at ?? 0;
+});
+const MissionAgentsQuery = {
   agent: z.string().min(1).max(200).optional(),
   project: z.string().min(1).max(200).optional(),
+};
+
+/** The Missions widget's search (`GET /api/missions/find`): words, a period, or both. */
+const MissionFindQuerySchema = z.object({
+  q: z.string().trim().min(1).max(500).optional(),
+  /** The missions at work in the period, both bounds included. */
+  since: MissionTimeBoundSchema.optional(),
+  until: MissionTimeBoundSchema.optional(),
+  /** The missions of one group (`GET /api/missions/groups`), by its id. */
+  group: z.string().regex(/^[a-z0-9-]{1,64}:[A-Za-z0-9._:-]{1,100}$/, 'expected <plugin>:<group id>').optional(),
+  /** `next` of the page before. Without words only: a search by words is one page, by relevance. */
+  before: z.string().regex(MISSION_LIST_CURSOR, 'expected <active_at>,<mission id>')
+    .transform((cursor) => {
+      const [, at, id] = MISSION_LIST_CURSOR.exec(cursor) as RegExpExecArray;
+      return { at: Number(at), id: id as string };
+    }).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(30),
+  ...MissionAgentsQuery,
+}).strict()
+  .refine((query) => query.q !== undefined || query.since !== undefined || query.until !== undefined || query.group !== undefined, 'give words (q), a period (since, until) or a group')
+  .refine((query) => query.since === undefined || query.until === undefined || query.since <= query.until, 'since must not be after until')
+  .refine((query) => query.q === undefined || query.before === undefined, 'before does not page through a search by words');
+
+/** The days of a month with a mission at work (`GET /api/missions/days`). */
+const MissionDaysQuerySchema = z.object({
+  month: z.string().regex(/^(19|20)\d\d-(0[1-9]|1[0-2])$/, 'expected YYYY-MM'),
+  tz: z.string().min(1).max(64).refine(isTimeZone, 'unknown time zone').default(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
+  ...MissionAgentsQuery,
 }).strict();
 
 /** Fragments read per mission shown: a mission holds several matching turns,
@@ -256,8 +292,17 @@ const SpansQuerySchema = z.object({
  * (TIM-0161). `before` is the `next_cursor` of the previous page.
  */
 export const MISSION_LIST_MAX = 1000;
-const MISSION_LIST_CURSOR = /^(\d{1,15}),([A-Za-z0-9._:-]{1,128})$/;
 const MISSION_IDS_MAX = 200;
+const MissionIdsQuery = z.string().max(MISSION_IDS_MAX * 129).transform((value) => value.split(',').filter(Boolean))
+  .pipe(z.array(z.string().min(1).max(128)).min(1).max(MISSION_IDS_MAX));
+
+/** What the missions are for (`GET /api/missions/groups`). */
+const MissionGroupsQuerySchema = z.object({
+  /** Comma-separated: place these missions, instead of every mission of the groups returned. */
+  ids: MissionIdsQuery.optional(),
+  /** `1`: also the groups closed for more than a week. */
+  all: z.enum(['0', '1']).optional().transform((v) => v === '1'),
+}).strict();
 const MissionListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(MISSION_LIST_MAX).default(100),
   task_id: z.string().min(1).max(128).optional(),
@@ -290,8 +335,7 @@ const MissionListQuerySchema = z.object({
    * screen that enriches a few known rows (the task queue) without reading
    * the latest hundreds. An older daemon ignores it and sends the page.
    */
-  ids: z.string().max(MISSION_IDS_MAX * 129).transform((value) => value.split(',').filter(Boolean))
-    .pipe(z.array(z.string().min(1).max(128)).min(1).max(MISSION_IDS_MAX)).optional(),
+  ids: MissionIdsQuery.optional(),
   /**
    * `agent`: per agent, the sums of the page (`agent_totals`), and in
    * `missions` only the rows the Agents canvas still draws (running ones and
@@ -433,6 +477,16 @@ export type ForkRunner = (opts: Parameters<typeof forkMission>[0]) => Promise<{ 
  */
 function archiveOwner(req: Request): string | null {
   return isPersonAuth(req.auth) && req.auth.user ? req.auth.user.id : null;
+}
+
+function refuseQuery(res: Response, error: z.ZodError): void {
+  res.status(400).json({ ...apiError('invalid_query', 'invalid query'), issues: error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`) });
+}
+
+/** The agents a query names, or those of its project; `undefined` for every agent. */
+function agentsAsked({ agent, project }: { agent?: string; project?: string }): string[] | undefined {
+  if (agent) return [agent];
+  return project ? [...listedAgentProjects()].filter(([, slug]) => slug === project).map(([name]) => name) : undefined;
 }
 
 /** The cursor of the page after the one ending on `row`. */
@@ -1240,46 +1294,95 @@ export function registerRoutes(
   });
 
   /**
-   * The Missions widget's search: by id (full or prefix) and full text over
-   * the brief and the user/assistant turns, one row per mission, in the
-   * viewer's scope. `/api/missions/search` stays the agent tool's: it
-   * answers per fragment, with guillemets an agent reads.
+   * The Missions widget's search: by id (full or prefix), by title, and full text
+   * over the brief and the user/assistant turns, one row per mission, in the
+   * viewer's scope. `since` / `until` keep the missions at work in that period;
+   * without words they list them, the last one that moved first, page by page
+   * (`next`); `group` keeps those of one group. `/api/missions/search` stays the agent tool's: it answers per
+   * fragment, with guillemets an agent reads, and its bounds date the fragment.
    *
    * Explicit authentication: an anonymous caller is refused even where the
    * API is still open (first-run setup).
    */
-  app.get('/api/missions/find', (req, res) => {
+  app.get('/api/missions/find', async (req, res) => {
     if (!requireAuth(req, res)) return;
     const query = MissionFindQuerySchema.safeParse(req.query);
     if (!query.success) {
-      res.status(400).json({ ...apiError('invalid_query', 'invalid query'), issues: query.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`) });
+      refuseQuery(res, query.error);
       return;
     }
-    const { q, limit, agent, project } = query.data;
-    const agents = agent
-      ? [agent]
-      : project
-        ? listAgents().filter((a) => a.project === project).map((a) => a.name)
-        : undefined;
-    const scope = scopedDb(viewerFromRequest(req));
-    const prefix = missionIdPrefix(q);
+    const { q, since, until, before, limit, group } = query.data;
+    const agents = agentsAsked(query.data);
+    const period = { since: since ?? ALL_TIME.since, until: until ?? ALL_TIME.until };
+    const viewer = viewerFromRequest(req);
     try {
-      const idMatches = prefix ? scope.findMissionsByIdPrefix({ prefix, agents, limit }) : [];
-      const hits = scope.searchMissions({
-        q,
-        agents,
-        limit: Math.min(200, limit * FIND_FRAGMENTS_PER_ROW),
-        marks: { open: EXCERPT_OPEN, close: EXCERPT_CLOSE },
-      });
-      const progress = dbApi.missionSearchProgress();
-      // `indexing`: until the backfill is done, no result does not mean none exists.
+      const ids = group === undefined ? undefined : await missionsOfGroup(viewer, req.auth?.user?.id ?? null, group);
+      if (ids === null) {
+        res.status(404).json(apiError('mission_group_not_found', 'no such group of missions'));
+        return;
+      }
+      let found: MissionSearchResult[];
+      let next: string | null = null;
+      if (q === undefined) {
+        const active = listActiveMissions(viewer, { period, agents, ids, before, limit: limit + 1 });
+        const last = active.length > limit ? active[limit - 1] : undefined;
+        if (last) next = `${last.active_at},${last.mission_id}`;
+        found = periodResults(active.slice(0, limit));
+      } else {
+        const scope = scopedDb(viewer);
+        const narrow = { agents, ids, ...(since === undefined && until === undefined ? {} : { activeIn: period }) };
+        const marks = { open: EXCERPT_OPEN, close: EXCERPT_CLOSE };
+        const prefix = missionIdPrefix(q);
+        found = groupMissionResults(
+          prefix ? scope.findMissionsByIdPrefix({ prefix, limit, ...narrow }) : [],
+          scope.searchMissions({ q, limit: Math.min(200, limit * FIND_FRAGMENTS_PER_ROW), marks, ...narrow }),
+          limit,
+          findMissionsByTitle(viewer, { q, limit, marks, ...narrow }),
+        );
+      }
+      const places = placeMissions(viewer, found.map((r) => r.mission_id), period);
       // An archived mission still answers a search: the widget badges it (TODO #1228).
       const archivedFor = archiveOwner(req);
-      const results = groupMissionResults(idMatches, hits, limit)
-        .map((r) => ({ ...r, archived: dbApi.missionArchivedAt(archivedFor, r.mission_id) !== null }));
-      res.json({ q, results, indexing: !progress.done });
+      const results = found.map((r) => ({ ...r, ...places.get(r.mission_id), archived: dbApi.missionArchivedAt(archivedFor, r.mission_id) !== null }));
+      // `indexing`: until the backfill is done, no result does not mean none exists.
+      res.json({ q: q ?? null, results, next, indexing: !dbApi.missionSearchProgress().done });
     } catch (err) {
       res.status(500).json(apiError('mission_search_failed', 'mission search failed', { detail: (err as Error).message }));
+    }
+  });
+
+  /** The days of a month a calendar marks: a mission of the viewer's scope was at work. */
+  app.get('/api/missions/days', (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const query = MissionDaysQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      refuseQuery(res, query.error);
+      return;
+    }
+    const { month, tz } = query.data;
+    res.json({
+      month, tz,
+      days: missionActiveDays(viewerFromRequest(req), { month, timeZone: tz, agents: agentsAsked(query.data) }),
+      indexing: !dbApi.missionSearchProgress().done,
+    });
+  });
+
+  /**
+   * What the missions are for: the groups plugins keep (`ctx.missionGroups`),
+   * and the missions behind the work each names, found through their tasks too.
+   * Empty without such a plugin: a screen shows its plain list then.
+   */
+  app.get('/api/missions/groups', async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const query = MissionGroupsQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      refuseQuery(res, query.error);
+      return;
+    }
+    try {
+      res.json(await missionGroupsView(viewerFromRequest(req), req.auth?.user?.id ?? null, query.data));
+    } catch (err) {
+      res.status(500).json(apiError('mission_groups_failed', 'the groups of missions could not be read', { detail: (err as Error).message }));
     }
   });
 

@@ -367,3 +367,73 @@ test('the list keeps unlinked work apart, sets no limit on active workstreams an
   assert.equal((await ok<Overview>(request('?states=queued&states=active', undefined, owner))).workstreams[0]?.title, 'Later');
   await refused(request('?states=lost', undefined, owner), 400, 'invalid');
 });
+
+test('the missions behind the linked work stand under their workstream in the Missions list', async () => {
+  const { missionGroupsView } = await import('../mission-groups/view.js');
+  const user = account('gus');
+  const owner = { user };
+  const pilot = mission('Pilot', user);
+  const linked = task('Checkout', pilot, user);
+  const run = mission('Checkout run', user);
+  dbApi.setMissionLineage(run, { parentMissionId: pilot, taskId: linked });
+  const heard: string[] = [];
+  const hear = (event: BusEvent) => { if (event.kind === 'mission_groups_changed' && event.ownerUserId === user) heard.push(user); };
+  bus.on('event', hear);
+  const queued = await create({ title: 'Later' }, owner);
+  const shipped = await create({
+    title: 'New\ncheckout', state: 'active', project: 'web', nextAction: 'Test\nthe payment',
+    milestones: [{ title: 'Design', weight: 1, proof: 'Seen' }, { title: 'Build', weight: 3 }],
+  }, owner);
+  await ok(request('/links', { workstreamId: shipped.id, kind: 'task', ref: linked }, owner));
+  await ok(request('/links', { workstreamId: shipped.id, kind: 'pull_request', ref: 'https://github.com/acme/web/pull/1' }, owner));
+  await new Promise(resolve => setTimeout(resolve, 350));
+  bus.off('event', hear);
+  assert.deepEqual(heard, [user], 'four writes, one signal');
+
+  const viewer = { id: user, isSuperadmin: false, permissions: dbApi.listPermissionsForUser(user) };
+  const { groups, memberships, failing } = await missionGroupsView(viewer, user, {});
+  assert.deepEqual(failing, []);
+  assert.deepEqual(groups.map(({ id, title, project, note, progress, missions }) => ({ id, title, project, note, progress, missions })), [
+    { id: `jobs:${shipped.id}`, title: 'New checkout', project: 'web', note: 'Test the payment', progress: { done: 1, total: 2, percent: 25 }, missions: 1 },
+    { id: `jobs:${queued.id}`, title: 'Later', project: null, note: null, progress: null, missions: 0 },
+  ]);
+  assert.deepEqual(memberships, {
+    [run]: [{ group: `jobs:${shipped.id}`, via: 'task' }],
+    [pilot]: [{ group: `jobs:${shipped.id}`, via: 'started' }],
+  });
+  await ok<Saved>(request('', { id: shipped.id, state: 'dropped' }, owner));
+  const closed = (await missionGroupsView(viewer, user, { ids: [run] })).groups;
+  assert.deepEqual(closed.map(group => [group.title, group.closed_at !== null]), [['Later', false], ['New checkout', true]]);
+});
+
+test('reading a long conversation goes through the events of its delegations once, whatever is written meanwhile', async () => {
+  const owner = { user: account('zoe') };
+  const pilot = mission('Pilot', owner.user);
+  const [children, results] = [40, 10];
+  for (let n = 0; n < children; n++) {
+    const child = mission('Delegated', owner.user);
+    // No debt on record: only its own events tell whom it worked for.
+    db.prepare("UPDATE missions SET agent_name = 'coder', parent_mission_id = ?, parent_agent = 'pilot', status = 'terminated' WHERE id = ?").run(pilot, child);
+    for (let e = 0; e < results; e++) {
+      dbApi.insertEvent(child, 'user', { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'marker', content: 'Long output' }] } });
+    }
+  }
+  const { id } = await create({ state: 'active' }, owner);
+  await ok(request('/links', { workstreamId: id, kind: 'mission', ref: pilot }, owner));
+
+  const parse = JSON.parse;
+  let read = 0;
+  JSON.parse = (text: string, reviver?: Parameters<typeof parse>[1]) => {
+    // Another mission at work: each write makes the daemon look at the pilot again.
+    if (typeof text === 'string' && text.includes('"marker"')) read++;
+    return parse(text, reviver) as unknown;
+  };
+  const writing = setInterval(() => dbApi.insertEvent(pilot, 'system', { type: 'system' }), 1);
+  try {
+    await ok(request('', undefined, owner));
+  } finally {
+    clearInterval(writing);
+    JSON.parse = parse;
+  }
+  assert.ok(read <= children * results, `${read} events read for ${children * results}`);
+});

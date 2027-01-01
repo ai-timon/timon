@@ -463,6 +463,7 @@
         "dictation": "받아쓰기 엔진 제공",
         "callSphere": "음성 통화 구체 그리기",
         "dataSources": "빈 위젯에 실시간 데이터 제공",
+        "missionGroups": "미션을 목표별로 묶기",
         "forge": "코드 호스팅의 변경 사항 읽기 또는 제안",
         "google": "내 Google 연결 사용",
         "approvals": "자기 작업에서 대기 중인 승인 보기",

@@ -353,8 +353,12 @@ import type { Capability } from '../host/types.js';
  * 44 — live figures for the blank widgets: `ctx.dataSources.register` and its
  * permission `data-sources:provide`. The plugin fetches, Timon reads it for one
  * account, only while a widget that uses it is on screen.
+ *
+ * 45 — what missions are for: `ctx.missionGroups.register` and its permission
+ * `mission-groups:provide`. The plugin names groups and their work, Timon finds
+ * the missions behind it.
  */
-export const PLUGIN_API_VERSION = 44;
+export const PLUGIN_API_VERSION = 45;
 
 /** First contract that knows `license.features` and `ctx.license.entitled`. */
 export const LICENSE_FEATURES_API_VERSION = 32;
@@ -388,6 +392,9 @@ export const CONTRACTS_API_VERSION = 39;
 
 /** First contract that knows `ctx.dataSources` and the `data-sources:provide` permission. */
 export const DATA_SOURCES_API_VERSION = 44;
+
+/** First contract that knows `ctx.missionGroups` and the `mission-groups:provide` permission. */
+export const MISSION_GROUPS_API_VERSION = 45;
 
 /** First contract that knows `ctx.google`, the `google:use` permission and the `google` block. */
 export const GOOGLE_API_VERSION = 22;
@@ -655,6 +662,8 @@ export const PLUGIN_PERMISSIONS = [
   'mcp:attach',
   // API 44 — live figures for the blank widgets (`ctx.dataSources`).
   'data-sources:provide',
+  // API 45 — what missions are for (`ctx.missionGroups`).
+  'mission-groups:provide',
 ] as const;
 export type PluginPermission = (typeof PLUGIN_PERMISSIONS)[number];
 
@@ -790,6 +799,7 @@ export const ORDINARY_PLUGIN_PERMISSIONS = Object.freeze([
   'usage:read', // aggregated usage figures
   'usage:collect', // reports usage for a backend
   'data-sources:provide', // offers figures of its own to a widget; it reads nothing of Timon's
+  'mission-groups:provide', // names groups of its own; it reads no mission and learns nothing of them
   'events:register', // declares events in the plugin's own namespace
   'events:publish', // publishes events in the plugin's own namespace
   'contracts:define', // names a contract in the plugin's own namespace; only signed plugins can answer it
@@ -1905,6 +1915,9 @@ export function readManifest(
   }
   if (manifest.permissions.includes('data-sources:provide') && manifest.apiVersion < DATA_SOURCES_API_VERSION) {
     return fail('manifest', `permission \`data-sources:provide\` needs \`apiVersion: ${DATA_SOURCES_API_VERSION}\` or later`);
+  }
+  if (manifest.permissions.includes('mission-groups:provide') && manifest.apiVersion < MISSION_GROUPS_API_VERSION) {
+    return fail('manifest', `permission \`mission-groups:provide\` needs \`apiVersion: ${MISSION_GROUPS_API_VERSION}\` or later`);
   }
   if (manifest.implements?.length && !manifest.permissions.includes('contracts:implement')) {
     return fail('manifest', '`implements` requires permission `contracts:implement`');

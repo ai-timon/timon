@@ -66,6 +66,7 @@ import type {
 import type {
   PluginMissionLineage, PluginMissionLineageOptions, PluginTaskLineage, PluginTaskLineageOptions,
 } from './lineage.js';
+import type { PluginMissionGroups } from './mission-groups.js';
 import type { PluginModuleInfo } from './modules.js';
 import type { PluginPermission, PluginPermissions } from './permissions.js';
 import type { PluginInfo } from './plugins.js';
@@ -138,6 +139,13 @@ export type PluginContext = {
    * `ctx.secrets`), whose `read` runs outside any request.
    */
   dataSources: PluginDataSources;
+  /**
+   * What the missions of an account are for (API 45), permission
+   * `mission-groups:provide`. The plugin names its groups and the work of each;
+   * Timon finds the missions behind that work, also through their tasks, and
+   * shows them together. The plugin learns nothing about them.
+   */
+  missionGroups: PluginMissionGroups;
   connections: PluginConnections;
   readonly id: string;
   readonly version: string;

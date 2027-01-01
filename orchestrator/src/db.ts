@@ -2550,7 +2550,60 @@ CREATE TABLE IF NOT EXISTS mission_search_state (
   k TEXT PRIMARY KEY,
   v INTEGER NOT NULL
 );
+
+-- Which missions something was said in, on which days (mission-find.ts).
+CREATE INDEX IF NOT EXISTS idx_mission_search_ts ON mission_search(ts, mission_id);
+
+-- The titles a person reads in a list: the mission's own, then its task's. They
+-- change after the fact, so they follow their columns by trigger. Kept apart from
+-- mission_search: an older Timon opening this database again still expects one row
+-- without an event per mission there.
+CREATE TABLE IF NOT EXISTS mission_titles (
+  id INTEGER PRIMARY KEY,
+  mission_id TEXT NOT NULL UNIQUE,
+  text TEXT NOT NULL
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS mission_titles_fts USING fts5(
+  text,
+  content='mission_titles',
+  content_rowid='id'
+);
+CREATE TRIGGER IF NOT EXISTS mission_titles_ai AFTER INSERT ON mission_titles BEGIN
+  INSERT INTO mission_titles_fts(rowid, text) VALUES (new.id, new.text);
+END;
+CREATE TRIGGER IF NOT EXISTS mission_titles_ad AFTER DELETE ON mission_titles BEGIN
+  INSERT INTO mission_titles_fts(mission_titles_fts, rowid, text) VALUES ('delete', old.id, old.text);
+END;
 `);
+
+/** Writes the `mission_titles` rows of the missions `where` picks (`m`). A mission without a title has none. */
+const missionTitlesSql = (where: string): string => `INSERT INTO mission_titles (mission_id, text)
+  SELECT id, text FROM (
+    SELECT m.id, TRIM(COALESCE(m.title, '') || char(10) || COALESCE(t.title, ''), char(10) || ' ') AS text
+      FROM missions m LEFT JOIN tasks t ON t.id = m.task_id WHERE ${where}
+  ) WHERE text <> ''`;
+db.exec(`
+CREATE TRIGGER IF NOT EXISTS mission_titles_on_mission AFTER INSERT ON missions BEGIN
+  ${missionTitlesSql('m.id = new.id')};
+END;
+CREATE TRIGGER IF NOT EXISTS mission_titles_on_change AFTER UPDATE OF title, task_id ON missions
+  WHEN new.title IS NOT old.title OR new.task_id IS NOT old.task_id BEGIN
+  DELETE FROM mission_titles WHERE mission_id = new.id;
+  ${missionTitlesSql('m.id = new.id')};
+END;
+CREATE TRIGGER IF NOT EXISTS mission_titles_on_task AFTER UPDATE OF title ON tasks
+  WHEN new.title IS NOT old.title BEGIN
+  DELETE FROM mission_titles WHERE mission_id IN (SELECT id FROM missions WHERE task_id = new.id);
+  ${missionTitlesSql('m.task_id = new.id')};
+END;
+`);
+// Once: the titles given before the table existed. Short texts, one pass.
+if (!db.prepare(`SELECT 1 FROM mission_search_state WHERE k = 'titles_done'`).get()) {
+  db.transaction(() => {
+    db.exec(`DELETE FROM mission_titles; ${missionTitlesSql('1')};`);
+    db.exec(`INSERT INTO mission_search_state (k, v) VALUES ('titles_done', 1)`);
+  })();
+}
 
 // Per-mission aggregates of `events`, kept by triggers in the same transaction
 // as the event insert. The mission list read them per row with subqueries over
@@ -3967,6 +4020,35 @@ export type MissionSearchHit = {
   task_title: string | null;
   snippet: string;
 };
+
+/** What narrows a search to some missions, whatever they say (`missionNarrowSql`). */
+export type MissionNarrow = {
+  agents?: readonly string[];
+  /** Only among these. */
+  ids?: readonly string[];
+  /** Only those where something happened then: started, or something was said. Both bounds included, Unix ms. */
+  activeIn?: { since: number; until: number };
+};
+
+/** `MissionNarrow` as conditions on `alias` (a missions row), to AND into a WHERE clause. */
+export function missionNarrowSql({ agents, ids, activeIn }: MissionNarrow, alias: string): { where: string[]; params: unknown[] } {
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (agents) {
+    where.push(`${alias}agent_name IN (SELECT value FROM json_each(?))`);
+    params.push(JSON.stringify(agents));
+  }
+  if (ids) {
+    where.push(`${alias}id IN (SELECT value FROM json_each(?))`);
+    params.push(JSON.stringify(ids));
+  }
+  if (activeIn) {
+    where.push(`(${alias}started_at BETWEEN ? AND ? OR EXISTS (
+      SELECT 1 FROM mission_search said WHERE said.mission_id = ${alias}id AND +said.ts BETWEEN ? AND ?))`);
+    params.push(activeIn.since, activeIn.until, activeIn.since, activeIn.until);
+  }
+  return { where, params };
+}
 
 /** A mission whose id starts with what was typed (`dbApi.findMissionsByIdPrefix`). */
 export type MissionIdMatch = {
@@ -5634,6 +5716,15 @@ const lastTurnEndIdStmt = db.prepare(
 );
 const lastTurnEndId = (missionId: string, before = Number.MAX_SAFE_INTEGER, includeRetries = true): number =>
   ((lastTurnEndIdStmt.get(missionId, before, Number(includeRetries)) as { id: number } | undefined)?.id) ?? -1;
+// The window of a turn (`turnInputBounds`), looked at for each child of a pilot.
+const lastUserEventBeforeStmt = db.prepare(
+  `SELECT MAX(id) FROM events WHERE mission_id = ? AND type = 'user' AND id < ?`,
+).pluck();
+const lastTurnCutStmt = db.prepare(
+  `SELECT MAX(id) FROM events WHERE mission_id = ? AND id > ? AND id < ?
+      AND (type IN ('spawn_failed', 'turn_retry_abandoned') OR (type = 'turn_interrupted'
+        AND CASE WHEN json_valid(payload) THEN json_extract(payload, '$.reason') IS NOT 'steered' ELSE 1 END))`,
+).pluck();
 const countEventsStmt = db.prepare(`SELECT COUNT(*) as n FROM events WHERE mission_id = ?`);
 // Inbox items still owed to a mission: addressed to it, or — while it is the
 // agent's live mission — to its agent with no mission named. Human escalations
@@ -9627,10 +9718,11 @@ export const dbApi = {
    * Full-text search in mission history.
    *
    * `agents` filters on a set of agent names (project resolution on the caller
-   * side, same convention as `listMissions`). `since`/`until` are Unix ms. Sort is
+   * side, same convention as `listMissions`). `since`/`until` (Unix ms) bound when the
+   * fragment was said, `activeIn` when its mission was at work. Sort is
    * FTS5's (bm25): we look for the most relevant conversation, not the most recent.
    */
-  searchMissions(opts: {
+  searchMissions(opts: Omit<MissionNarrow, 'agents'> & {
     q: string; agents?: string[]; since?: number; until?: number; limit?: number;
     viewer?: DbViewer | null;
     /** Markers around a match in `snippet`. The default guillemets read well
@@ -9643,11 +9735,9 @@ export const dbApi = {
     const limit = Math.max(1, Math.min(200, opts.limit ?? 30));
     const where: string[] = ['f.text MATCH ?'];
     const params: unknown[] = [fts];
-    if (opts.agents) {
-      if (!opts.agents.length) return [];
-      where.push(`m.agent_name IN (${opts.agents.map(() => '?').join(', ')})`);
-      params.push(...opts.agents);
-    }
+    const narrow = missionNarrowSql(opts, 'm.');
+    where.push(...narrow.where);
+    params.push(...narrow.params);
     if (typeof opts.since === 'number') { where.push('s.ts >= ?'); params.push(opts.since); }
     if (typeof opts.until === 'number') { where.push('s.ts <= ?'); params.push(opts.until); }
     {
@@ -9686,19 +9776,17 @@ export const dbApi = {
    * into an index lookup under a case-insensitive collation, which the id
    * column does not have.
    */
-  findMissionsByIdPrefix(opts: {
-    prefix: string; agents?: string[]; limit?: number; viewer?: DbViewer | null;
+  findMissionsByIdPrefix(opts: MissionNarrow & {
+    prefix: string; limit?: number; viewer?: DbViewer | null;
   }): MissionIdMatch[] {
     const prefix = opts.prefix.toLowerCase();
     if (!prefix) return [];
     const limit = Math.max(1, Math.min(200, opts.limit ?? 30));
     const where: string[] = ['m.id >= ?', 'm.id < ?'];
     const params: unknown[] = [prefix, `${prefix}\uffff`];
-    if (opts.agents) {
-      if (!opts.agents.length) return [];
-      where.push(`m.agent_name IN (${opts.agents.map(() => '?').join(', ')})`);
-      params.push(...opts.agents);
-    }
+    const narrow = missionNarrowSql(opts, 'm.');
+    where.push(...narrow.where);
+    params.push(...narrow.params);
     const owner = missionScopeSql(opts.viewer, 'm.');
     if (owner.sql !== '1=1') {
       where.push(owner.sql);
@@ -9914,15 +10002,11 @@ export const dbApi = {
    *  `end`: the event that closed an earlier turn, to look at that one. */
   turnInputBounds(missionId: string, end?: number): { after: number; before: number } {
     const last = lastTurnEndId(missionId);
-    const user = db.prepare(`SELECT MAX(id) FROM events WHERE mission_id = ? AND type = 'user' AND id < ?`)
-      .pluck().get(missionId, end ?? Number.MAX_SAFE_INTEGER) as number | null ?? -1;
+    const user = lastUserEventBeforeStmt.get(missionId, end ?? Number.MAX_SAFE_INTEGER) as number | null ?? -1;
     const before = end ?? (last > user ? last : Number.MAX_SAFE_INTEGER);
     const previous = lastTurnEndId(missionId, before, false);
     // Only a cut BEFORE the input starts another turn. A steer resumes it.
-    const cut = db.prepare(`SELECT MAX(id) FROM events WHERE mission_id = ? AND id > ? AND id < ?
-      AND (type IN ('spawn_failed', 'turn_retry_abandoned') OR (type = 'turn_interrupted'
-        AND CASE WHEN json_valid(payload) THEN json_extract(payload, '$.reason') IS NOT 'steered' ELSE 1 END))`)
-      .pluck().get(missionId, previous, user) as number | null;
+    const cut = lastTurnCutStmt.get(missionId, previous, user) as number | null;
     return { after: cut ?? previous, before };
   },
   /** True when the mission's last turn neither ended nor was already marked
