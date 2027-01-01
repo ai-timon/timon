@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-63 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+64 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
 
@@ -3064,6 +3064,80 @@ From `examples/plugin-data-source/lib/index.js`, line 38 (excerpt):
       // `ctx.fetch` exists only with `http:outbound`, and reaches only the hosts the operator opened.
       return readChannel({ fetch: ctx.fetch, channel, apiKey, signal })
     },
+  })
+}
+```
+
+## A command in the chat, judged by a model {#chat-command}
+
+Source: `examples/plugin-chat-command`. Manifest ID: `example-chat-command`. Minimum API: **45**.
+
+API 45. A behavior plugin that answers `/until <condition>` with `ctx.chatCommands.register`: the agent works, then goes back to work after each turn until another model, asked with `ctx.models.ask`, finds the condition met, five rounds at most. It follows the quotas: a turn that `turn_complete` says stopped for lack of quota is left to Timon when it continues on another backend, the question itself goes to the next backend, and `missions.send` with `fallback: 'exhausted'` moves the conversation on. It stops only when no backend is left, and says when the first one reopens. A test runs the plugin without a model.
+
+Permissions: `chat:commands:register`, `models:ask`, `events:subscribe`, `missions:read`, `missions:transcript`, `missions:control`. Read the [related guide](chat-commands.md).
+
+`timon plugin add ./examples/plugin-chat-command` installs this package on the target instance.
+
+From `examples/plugin-chat-command/lib/index.js`, line 29 (excerpt):
+
+```js
+export function apply(ctx) {
+  /** One entry per conversation. In memory: a real plugin keeps it in `ctx.storage`. */
+  const goals = new Map()
+
+  ctx.chatCommands.register({
+    name: 'until',
+    description: 'Keeps the agent working until a condition is met.',
+    argumentHint: '<condition> | stop',
+    run({ missionId, args }) {
+      const goal = goals.get(missionId)
+      if (!args) return { kind: 'done', message: goal ? `${goal.state} (${goal.condition})` : 'No condition here. Type one after /until.' }
+      if (args === 'stop') {
+        goals.delete(missionId)
+        return { kind: 'done', message: goal ? 'Stopped. The turn under way goes on.' : 'Nothing to stop.' }
+      }
+      // The command may run twice for one message: this only writes the same entry again.
+      goals.set(missionId, { condition: args, rounds: 0, answer: '', active: true, state: 'Working' })
+      return { kind: 'send', text: args, instructions: 'Work until the condition below is met, then show the proof: the command you ran and its output.' }
+    },
+  })
+
+  ctx.events.on('event', ({ missionId, type, payload }) => {
+    const goal = goals.get(missionId)
+    if (!goal?.active || type !== 'assistant') return
+    goal.answer = textOf(payload) || goal.answer
+  })
+
+  // Runs in the name of the person whose conversation it is.
+  ctx.events.on('turn_complete', async ({ missionId, outcome, quota }) => {
+    const goal = goals.get(missionId)
+    // `continues`: Timon moves the conversation to its next backend, and another `turn_complete` follows.
+    if (!goal?.active || outcome === 'cancelled' || quota?.continues) return
+    const stop = (state) => { goal.active = false; goal.state = state }
+    if (quota) return stop(`Stopped: ${quota.backend} has no quota left and no other backend can take over.${when(quota.resetsAt)}`)
+    if (outcome === 'failed') return stop('Stopped: the turn failed')
+    try {
+      const { data } = await ctx.models.ask({
+        missionId,
+        system: JUDGE,
+        prompt: JSON.stringify({ condition: goal.condition, answer: goal.answer.slice(-20_000) }),
+        schema: verdictSchema,
+      })
+      // Replaced or stopped while the judge was reading.
+      if (goals.get(missionId) !== goal) return
+      if (data.met) return stop(`Met: ${data.reason}`)
+      if (goal.rounds >= MAX_ROUNDS) return stop(`Stopped after ${MAX_ROUNDS} rounds: ${data.reason}`)
+      goal.rounds += 1
+      goal.state = `Round ${goal.rounds}: ${data.reason}`
+      // A backend with no quota left does not stop the work: the next one of the chain goes on.
+      await ctx.missions.send(missionId, `The condition is not met yet: ${data.reason}\nGo on.`, { fallback: 'exhausted' })
+    } catch (error) {
+      // The person wrote meanwhile: their turn runs, and its end comes back here.
+      if (error?.code === 'turn_in_progress') return
+      stop(error?.code === 'backend_exhausted'
+        ? `Stopped: no backend has any quota left.${when(error.resetsAt)}`
+        : 'Stopped: the condition could not be checked')
+    }
   })
 }
 ```
