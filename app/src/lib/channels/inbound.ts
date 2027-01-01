@@ -67,7 +67,9 @@ export function normalizeInbound(name: string, cfg: ChannelConfig, raw: string, 
   if (parsed.reply_url !== undefined && parsed.reply_url !== cfg.reply_url) throw new InboundError(400, 'reply_url must match channel configuration');
   const text = typeof parsed.text === 'string' ? parsed.text : typeof parsed.message === 'string' ? parsed.message : JSON.stringify(parsed);
   // Only signed content identifies an event; unsigned headers must not bypass replay deduplication.
-  const externalId = typeof parsed.event_id === 'string' ? parsed.event_id : createHash('sha256').update(raw).digest('hex');
-  if (externalId && !/^[\w.:/-]{1,200}$/.test(externalId)) throw new InboundError(400, 'invalid event id');
-  return { channel: name, text, externalId: externalId ?? undefined, replyContext: {}, raw: parsed };
+  // An empty id identifies nothing: kept as is, it would make every such message a duplicate of the first.
+  const externalId = typeof parsed.event_id === 'string' && parsed.event_id !== ''
+    ? parsed.event_id : createHash('sha256').update(raw).digest('hex');
+  if (!/^[\w.:/-]{1,200}$/.test(externalId)) throw new InboundError(400, 'invalid event id');
+  return { channel: name, text, externalId, replyContext: {}, raw: parsed };
 }
