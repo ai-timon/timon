@@ -43,9 +43,11 @@ process.stderr.write('Code expires in 900s.\nWaiting for authorization to comple
 const started = Date.now();
 const timer = setInterval(() => {
   const approve = join(process.cwd(), 'approve');
-  if (existsSync(approve)) {
+  // The file exists before its text does: an empty one is still being written.
+  const user = existsSync(approve) ? readFileSync(approve, 'utf8').trim() : '';
+  if (user) {
     clearInterval(timer);
-    signIn(readFileSync(approve, 'utf8').trim());
+    signIn(user);
     process.stderr.write('Logged in to managed:kimi-code.\n');
     process.exit(0);
   }
