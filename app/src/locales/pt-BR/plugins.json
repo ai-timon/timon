@@ -633,7 +633,13 @@
       },
       "goal": {
         "label": "Meta",
-        "description": "Mantém um agente trabalhando em uma conversa até que a meta que você definiu seja atingida e comprovada."
+        "description": "Mantém um agente trabalhando em uma conversa até que a meta que você definiu seja atingida e comprovada.",
+        "commands": {
+          "goal": {
+            "description": "Mantém o agente trabalhando até que uma meta seja atingida e comprovada.",
+            "hint": "<meta> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Widget livre",

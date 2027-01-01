@@ -633,7 +633,13 @@
       },
       "goal": {
         "label": "Cel",
-        "description": "Sprawia, że agent pracuje w rozmowie, dopóki wyznaczony przez Ciebie cel nie zostanie osiągnięty i udowodniony."
+        "description": "Sprawia, że agent pracuje w rozmowie, dopóki wyznaczony przez Ciebie cel nie zostanie osiągnięty i udowodniony.",
+        "commands": {
+          "goal": {
+            "description": "Sprawia, że agent pracuje, dopóki cel nie zostanie osiągnięty i udowodniony.",
+            "hint": "<cel> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Pusty widżet",

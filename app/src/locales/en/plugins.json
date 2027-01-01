@@ -366,7 +366,13 @@
       },
       "goal": {
         "label": "Goal",
-        "description": "Keeps an agent working in a conversation until the goal you set is met and proven."
+        "description": "Keeps an agent working in a conversation until the goal you set is met and proven.",
+        "commands": {
+          "goal": {
+            "description": "Keeps the agent working until a goal is met and proven.",
+            "hint": "<goal> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Blank widget",

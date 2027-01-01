@@ -633,7 +633,13 @@
       },
       "goal": {
         "label": "Objetivo",
-        "description": "Hace que un agente siga trabajando en una conversación hasta que el objetivo que fijaste se cumpla y quede demostrado."
+        "description": "Hace que un agente siga trabajando en una conversación hasta que el objetivo que fijaste se cumpla y quede demostrado.",
+        "commands": {
+          "goal": {
+            "description": "Hace que el agente trabaje hasta que un objetivo se cumpla y quede demostrado.",
+            "hint": "<objetivo> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Widget libre",

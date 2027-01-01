@@ -633,7 +633,13 @@
       },
       "goal": {
         "label": "Ziel",
-        "description": "Lässt einen Agenten in einer Unterhaltung weiterarbeiten, bis Ihr Ziel erreicht und belegt ist."
+        "description": "Lässt einen Agenten in einer Unterhaltung weiterarbeiten, bis Ihr Ziel erreicht und belegt ist.",
+        "commands": {
+          "goal": {
+            "description": "Lässt den Agenten arbeiten, bis ein Ziel erreicht und belegt ist.",
+            "hint": "<Ziel> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Freies Widget",

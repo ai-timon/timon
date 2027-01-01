@@ -633,7 +633,13 @@
       },
       "goal": {
         "label": "목표",
-        "description": "정한 목표가 달성되고 입증될 때까지 대화에서 에이전트가 계속 작업하게 합니다."
+        "description": "정한 목표가 달성되고 입증될 때까지 대화에서 에이전트가 계속 작업하게 합니다.",
+        "commands": {
+          "goal": {
+            "description": "목표가 달성되고 입증될 때까지 에이전트가 계속 작업하게 합니다.",
+            "hint": "<목표> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "빈 위젯",

@@ -633,7 +633,13 @@
       },
       "goal": {
         "label": "Obiettivo",
-        "description": "Fa lavorare un agente in una conversazione finché l'obiettivo che hai fissato non è raggiunto e dimostrato."
+        "description": "Fa lavorare un agente in una conversazione finché l'obiettivo che hai fissato non è raggiunto e dimostrato.",
+        "commands": {
+          "goal": {
+            "description": "Fa lavorare l'agente finché un obiettivo non è raggiunto e dimostrato.",
+            "hint": "<obiettivo> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Widget libero",

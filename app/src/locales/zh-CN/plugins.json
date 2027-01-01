@@ -252,7 +252,13 @@
       },
       "goal": {
         "label": "目标",
-        "description": "让智能体在对话中持续工作，直到你设定的目标达成并得到证明。"
+        "description": "让智能体在对话中持续工作，直到你设定的目标达成并得到证明。",
+        "commands": {
+          "goal": {
+            "description": "让智能体持续工作，直到目标达成并得到证明。",
+            "hint": "<目标> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "空白小组件",
