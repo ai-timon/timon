@@ -153,7 +153,7 @@ test('a provider page edits its models and its own settings, each saved apart', 
     assert.match(section('settings')!.textContent ?? '', /Reaches api\.deepseek\.com/);
     assert.ok(!section('settings')!.querySelector('input'), 'no field on the page');
     await click(buttonIn(section('settings'), 'Edit')!);
-    const dialog = () => document.querySelector('[data-provider-settings-dialog]');
+    const dialog = () => document.querySelector('[data-provider-settings-form]');
     await until(() => buttonIn(dialog(), 'Advanced') !== undefined, 'the settings dialog and its Advanced fold');
     assert.ok(!document.querySelector('input[type="url"]'), 'folded by default');
     await click(buttonIn(dialog(), 'Advanced')!);

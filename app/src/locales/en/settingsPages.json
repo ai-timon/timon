@@ -1,0 +1,109 @@
+{
+  "settingsPages": {
+    "more": "More actions",
+    "scope": {
+      "device": "On this device",
+      "you": "For you",
+      "everyone": "For everyone"
+    },
+    "general": {
+      "display": "Display",
+      "typing": "Typing",
+      "enterHint": "Ctrl+Enter does the other",
+      "enterMode": {
+        "steer": "Steer the turn",
+        "queue": "Queue the message"
+      },
+      "handHint": "Side of the floating buttons"
+    },
+    "appearance": {
+      "mode": "Mode",
+      "dark": "Dark",
+      "light": "Light",
+      "noPattern": "Plain color",
+      "backgroundType": "Type",
+      "surfaces": "Surfaces",
+      "borderless": "Widgets without borders",
+      "transparent": "Widgets with a transparent background",
+      "glassBubbles": "Frosted glass on chat bubbles",
+      "mascots": "Mascots and icon"
+    },
+    "technical": "Technical settings",
+    "changed": "{count, plural, one {# changed} other {# changed}}",
+    "unit": {
+      "seconds": "s",
+      "minutes": "min",
+      "gb": "GB",
+      "hours": "h"
+    },
+    "notifications": {
+      "announcements": "Timon announcements",
+      "show": "Show announcements",
+      "showHint": "News and important notices",
+      "needsUpdates": "Turn the update check back on first",
+      "mine": "My announcements",
+      "closedCards": "Closed cards",
+      "showAgain": "Show again"
+    },
+    "capacity": {
+      "preset": "Preset",
+      "memoryPreset": "Memory (GB)",
+      "detected": "{ram} GB detected",
+      "daytime": "Daytime",
+      "daytimeHint": "The rest of the time is the night",
+      "from": "from",
+      "to": "to",
+      "day": "Day",
+      "night": "Night",
+      "ceilings": "Ceilings",
+      "live": "Live missions",
+      "liveHint": "Started automatically",
+      "parallel": "Kanban tasks in parallel",
+      "parallelHint": "The day never goes above the night",
+      "cpu": "Processor",
+      "cpuHint": "100% = one core",
+      "memory": "Total memory",
+      "memoryHint": "For all missions together",
+      "nice": "Processor priority",
+      "niceHint": "0 normal, 19 the lowest",
+      "safeguards": "Safeguards",
+      "ionice": "Disk priority",
+      "ioniceHint": "1 real-time, 2 normal, 3 idle",
+      "automatic": "Automatic"
+    },
+    "night": {
+      "synthesis": "Memory synthesis",
+      "scoring": "Project scoring",
+      "dreaming": "Dreams",
+      "at": "At {hour}:00",
+      "none": "None",
+      "synthesisEnabled": "Nightly synthesis",
+      "synthesisHint": "Turns raw facts into lasting rules",
+      "scoringEnabled": "Nightly scoring",
+      "scoringHint": "Grades each project to direct attention",
+      "dreamingEnabled": "Nightly dreams",
+      "dreamingHint": "Suggests leads, never creates a task",
+      "whoWhen": "Who and when",
+      "model": "Model",
+      "modelHint": "Its identifier at the provider",
+      "agent": "Agent",
+      "agentHint": "Decides the folder and the permissions",
+      "mainAgent": "Main agent",
+      "hour": "Start hour",
+      "hourHint": "Local time",
+      "window": "Start window",
+      "windowHint": "Past it, waits for the next night",
+      "volume": "Volume",
+      "frequency": "Frequency",
+      "exploration": "Exploration"
+    },
+    "instructions": {
+      "everyAgent": "For every agent",
+      "byTimon": "Written by Timon",
+      "placeholder": "Your language, how commits are written, how you test…",
+      "readOnly": "Read-only · {tokens}",
+      "view": "View",
+      "pathCopied": "Path copied"
+    }
+  }
+}

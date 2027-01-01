@@ -361,6 +361,60 @@ function settleControl(requestId, ok) {
     p.settle(ok);
     return true;
 }
+/**
+ * Side questions the CLI has not answered yet, by control request id. A given up one stays, with no
+ * `settle`, until the CLI's late answer: unknown to `parseLine`, that answer would enter the conversation.
+ */
+const asides = new Map();
+const MAX_ASIDES = 200;
+/** The answer a `control_response` carries, or null: an error, or the CLI's own "no answer" text (`synthetic`). */
+function asideAnswer(response) {
+    const body = response?.subtype === 'success' ? response.response : null;
+    return typeof body?.response === 'string' && body.response.trim() && body.synthetic !== true ? body.response.trim() : null;
+}
+/**
+ * `side_question`, the control request behind Claude Code's `/btw`: answered from the session's context with
+ * no tool, during a turn too, and never added to it (checked on 2.1.358: busy, idle and resumed sessions).
+ * It is not in the published protocol, so anything but an answer is `null` and Timon uses the transcript.
+ * Claude's own sign-ins only: another vendor's endpoint behind this CLI was never checked.
+ */
+function askAside(io, { question, history, profileId, signal }) {
+    const stdin = io?.stdin;
+    if (needsOwnConfigDir({ id: profileId }) || signal.aborted || !stdin || stdin.destroyed || !stdin.writable)
+        return Promise.resolve(null);
+    const requestId = randomUUID();
+    const write = (frame, onError) => {
+        try {
+            stdin.write(JSON.stringify(frame) + '\n', (err) => { if (err) onError(); });
+        }
+        catch {
+            onError();
+        }
+    };
+    return new Promise((resolve) => {
+        const finish = (answer) => {
+            signal.removeEventListener('abort', giveUp);
+            resolve(answer);
+        };
+        const giveUp = () => {
+            asides.set(requestId, null);
+            finish(null);
+            if (!stdin.destroyed && stdin.writable)
+                write({ type: 'control_cancel_request', request_id: requestId }, () => { });
+        };
+        // A process that died answers nothing: its given up requests are dropped with age.
+        if (asides.size >= MAX_ASIDES) {
+            const stale = [...asides].find(([, settle]) => settle === null);
+            if (stale) asides.delete(stale[0]);
+        }
+        asides.set(requestId, finish);
+        signal.addEventListener('abort', giveUp, { once: true });
+        write({
+            type: 'control_request', request_id: requestId,
+            request: { subtype: 'side_question', question, history: history.map((e) => ({ question: e.question, response: e.answer })) },
+        }, () => { asides.delete(requestId); finish(null); });
+    });
+}
 /** Ids of the CLI's control requests of a subtype Timon does not handle: answered with an error. */
 const unsupportedRequests = new Set();
 /** Must not throw, and writes nothing once stdin is closed: the daemon also answers a dying process. */
@@ -615,9 +669,18 @@ const legacy = {
             const rid = typeof resp?.request_id === 'string'
                 ? resp.request_id
                 : typeof obj.request_id === 'string' ? obj.request_id : null;
+            if (rid && asides.has(rid)) {
+                const settle = asides.get(rid);
+                asides.delete(rid);
+                settle?.(asideAnswer(resp));
+                return [];
+            }
             if (rid && settleControl(rid, resp?.subtype === 'success'))
                 return [];
         }
+        // The CLI's word that it took a request of its host: about the channel, not the conversation.
+        if (type === 'system' && obj.subtype === 'control_request_progress')
+            return [];
         if (type === 'control_request') {
             const event = hostRequestEvent(obj, unsupportedRequests);
             if (event)
@@ -725,7 +788,7 @@ const legacy = {
   // `/compact` as a stream-json user message compacts the live session in place
   // (verified on Claude Code 2.1.310, 28/10/2026): `system/status` compacting,
   // `system/compact_boundary`, then a `result` with an empty text.
-  session: { store: 'global', resumable: true, notFound: legacy.isSessionNotFoundError, setModel: legacy.setModel, compact: { command: '/compact' }, rewind: claudeRewind },
+  session: { store: 'global', resumable: true, notFound: legacy.isSessionNotFoundError, setModel: legacy.setModel, aside: askAside, compact: { command: '/compact' }, rewind: claudeRewind },
   // Inside Timon's mission fence, Claude Code's own sandbox (bwrap, Seatbelt) cannot start: a
   // `sandbox.enabled` from the user's or the project's settings is overridden for a fenced launch,
   // and the fence confines the tools instead. Command-line settings rank above both.

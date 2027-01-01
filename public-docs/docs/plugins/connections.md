@@ -3,7 +3,7 @@ title: Per-user connections
 sidebar_position: 14.6
 ---
 
-A plugin that talks to a service **each user runs or owns** — their own gateway, instance or account — declares a **connection type**. Every user then adds their own connection in **Settings → Secrets → Connections**: an address, the fields your type asks for, and keys that go to the vault. Nothing is written in `timon.config.json`.
+A plugin that talks to a service **each user runs or owns** — their own gateway, instance or account — declares a **connection type**. Every user then adds their own connection in **Settings → Integrations → Connections**: an address, the fields your type asks for, and keys that go to the vault. Nothing is written in `timon.config.json`.
 
 Requires `apiVersion: 7`.
 

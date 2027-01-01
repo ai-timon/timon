@@ -1,8 +1,9 @@
 import './test-home.js';
 import '../tests/helpers/no-load-gate.js';
 /**
- * A wake nested under a mission is named after it, as a delegated mission is:
- * at once when the parent has a title, once the parent gets one otherwise.
+ * A wake nested under a titled mission is named after it, as a delegated
+ * mission is. Any other wake is named after the messages it delivers: never
+ * left to show the digest Timon wrote for the agent.
  *
  * `npm test -- src/wake-title.test.ts`
  */
@@ -21,6 +22,7 @@ const { upsertAgent } = await import('./agent.js');
 const { dbApi } = await import('./db.js');
 const { startMissionTitles } = await import('./mission-titles.js');
 const { startWake } = await import('./wake.js');
+const { wakeTitle } = await import('./wake-title.js');
 
 const ASKER = 'title.asker';
 
@@ -95,7 +97,7 @@ test('a wake under a titled mission is named after it, for placement only', { ti
   });
 });
 
-test('a wake under an untitled mission is named once that mission gets its title', { timeout: 20000 }, async () => {
+test('a wake under an untitled mission is named after its message, and keeps that name', { timeout: 20000 }, async () => {
   const to = agent('title.later', 'coder');
   const titles = startMissionTitles({ resolveLlm: () => 'off' });
   try {
@@ -103,24 +105,44 @@ test('a wake under an untitled mission is named once that mission gets its title
       const parent = askingMission(null);
       const wake = await wakeAnswering(parent, to);
       assert.equal(wake.parent_mission_id, parent);
-      assert.deepEqual(titleOf(wake.id), [null, null]);
+      assert.deepEqual(titleOf(wake.id), ['Which branch is the base?', 'preset']);
       dbApi.setMissionTitleIfUnclaimed(parent, 'Release plan', 'generated');
       await titles.idle();
-      assert.deepEqual(titleOf(wake.id), ['Release plan – coder – #1', 'preset']);
+      assert.deepEqual(titleOf(wake.id), ['Which branch is the base?', 'preset']);
     });
   } finally {
     titles.stop();
   }
 });
 
-test('a wake with no parent stays unnamed', { timeout: 20000 }, async () => {
+test('a wake with no parent is named after its message', { timeout: 20000 }, async () => {
   const to = agent('title.orphan', 'coder');
   await withWakeLoop(async () => {
     // The daemon's own mission is no conversation: nothing is nested under it.
     const wake = await wakeAnswering(askingMission('Daemon', 'system'), to);
     assert.equal(wake.parent_mission_id, null);
-    assert.deepEqual(titleOf(wake.id), [null, null]);
+    assert.deepEqual(titleOf(wake.id), ['Which branch is the base?', 'preset']);
   });
+});
+
+test('the title says what the messages are about, whatever their kind', () => {
+  const names = { mission: (id: string) => (id === 'm-child' ? 'Compare the carriers' : null), sender: () => 'Nora' };
+  const message = (payload: unknown) => ({
+    from_agent: 'orchestrator-wake', from_mission: 'm-system', payload: typeof payload === 'string' ? payload : JSON.stringify(payload),
+  });
+  const title = (...payloads: unknown[]) => wakeTitle(payloads.map(message), names);
+
+  assert.equal(title({ kind: 'task_closed', task_title: 'Shipping costs per country' }), 'Shipping costs per country');
+  assert.equal(title({ kind: 'wake_recap', title: 'Task blocked: Launch page', body: '…' }), 'Task blocked: Launch page');
+  assert.equal(title({ kind: 'mission_complete', task_title: null, mission_id: 'm-child' }), 'Compare the carriers');
+  assert.equal(title('\n## **Which base?**\nThe branch moved.'), 'Which base?');
+  assert.equal(title('Which base?', { kind: 'task_closed', task_title: 'Photos' }), 'Which base? (+1)');
+  // Nothing readable: who wrote, never the digest.
+  assert.equal(title({ kind: 'mission_complete', mission_id: 'gone' }), 'Message from Nora');
+  assert.equal(wakeTitle([], names), null);
+  const long = title('word '.repeat(60), 'more')!;
+  assert.equal(long.length <= 80, true);
+  assert.match(long, /… \(\+1\)$/);
 });
 
 test('a wake renamed while it starts keeps that name', { timeout: 20000 }, async () => {

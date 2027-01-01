@@ -120,13 +120,17 @@ const press = async (r: Rendered, selector: string): Promise<void> => {
 };
 
 async function choose(r: Rendered, value: string): Promise<void> {
+  await click(r, '[role="combobox"]');
   await r.react.act(async () => {
-    const select = q<HTMLSelectElement>(r.host, 'select');
-    select.value = value;
-    select.dispatchEvent(new r.dom.window.Event('change', { bubbles: true }));
+    const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find((one) => one.textContent === USAGE_LABEL[value]);
+    assert.ok(option, `the list offers ${value}`);
+    option.click();
   });
   await settle(r.react);
 }
+const USAGE_LABEL: Record<string, string> = { solo: 'For me', team: 'For my team or company', agency: 'For my agency or my clients' };
+/** The answer on screen. */
+const answer = (r: Rendered): string => q(r.host, '[role="combobox"]').textContent ?? '';
 
 async function openPanel(r: Rendered): Promise<void> {
   await choose(r, 'agency');
@@ -143,7 +147,7 @@ async function fillForm(r: Rendered): Promise<void> {
 
 test('usage is optional and editable without applying to the partner program', async () => {
   await renderStep(async (r) => {
-    assert.equal(q<HTMLSelectElement>(r.host, 'select').value, '');
+    assert.match(answer(r), /Optional/);
     assert.deepEqual(writes(r.calls, '/api/ui/onboarding/usage-kind'), []);
     for (const kind of ['solo', 'team', 'agency']) {
       await choose(r, kind);
@@ -171,7 +175,7 @@ test('a failed usage read is distinct from an unanswered question and leaves a s
 test('a refused change preserves the saved selection', async () => {
   await renderStep(async (r) => {
     await choose(r, 'agency');
-    assert.equal(q<HTMLSelectElement>(r.host, 'select').value, 'team');
+    assert.match(answer(r), /For my team or company/);
     assert.ok(!r.host.querySelector('[data-agency-subscribe]'));
   }, (c) => c.url.endsWith('/usage-kind')
     ? Response.json({ usageKind: 'team' }, { status: c.method === 'GET' ? 200 : 403 }) : undefined);

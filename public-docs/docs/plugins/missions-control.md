@@ -97,7 +97,7 @@ const { hits } = await ctx.missions.search('invoice 4412', { agent: 'acme.coder'
 await ctx.missions.stopScope({ agent: 'acme.coder' });
 ```
 
-- `send` takes up to 20 000 characters. If the agent is mid-turn it fails with `turn_in_progress`; if its process died, the mission is resumed in place (`resumed: true`) when its session is known, otherwise `not_running`. A backend out of quota fails with `backend_exhausted` — Timon does not switch backend behind your back.
+- `send` takes up to 20 000 characters. If the agent is mid-turn it fails with `turn_in_progress`; if its process died, the mission is resumed in place (`resumed: true`) when its session is known, otherwise `not_running`. A backend out of quota fails with `backend_exhausted` — Timon does not switch backend behind your back: pass `{ fallback: 'exhausted' }` to go on with the next one (API 45, [When a quota runs out](chat-commands.md#when-a-quota-runs-out)).
 - `send`, `fork` and `summarize` use the machine's AI subscription, so they go through the operator's `pluginPolicy.spawn` approval and quota, shared with `spawn`. A call made for a signed-in person's request, until your route starts to answer, needs the approval but takes no quota: await it before you send anything ([Permissions](permissions.md)).
 - `fork` returns `missionId` and `cached`; `summary` is there only with `missions:transcript`.
 - `search` accepts `agent`, `project`, `since`, `until` (an epoch, a date or `2h` / `7d`) and `limit` (30 by default, 200 at most). While the search index is still being built, `progress` says so: zero hits then does not mean "nothing".
@@ -286,7 +286,7 @@ Returns the missions, tasks, messages, spans and sums of the causal chain that t
 
 ```js
 ctx.events.on('mission_started', (ev) => { /* ev.missionId, ev.agent, ev.origin */ });
-ctx.events.on('turn_complete', (ev) => { /* ev.missionId, ev.outcome: 'completed' | 'failed' */ });
+ctx.events.on('turn_complete', (ev) => { /* ev.missionId, ev.outcome: 'completed' | 'failed', ev.quota (API 45) */ });
 ctx.events.on('mission_outcome', (ev) => { /* ev.missionId, ev.agent, ev.outcome, ev.at, ev.origin */ });
 ctx.events.on('mission_quiet', (ev) => { /* ev.missionId, ev.agent, ev.at, ev.origin */ });
 ctx.events.on('event', (ev) => { /* a complete transcript row: ev.type, ev.payload */ });

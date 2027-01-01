@@ -1,5 +1,5 @@
 /**
- * Settings › Interface › Voice, as the shipped call package paints it: the
+ * Settings › Voice › Calls, as the shipped call package paints it: the
  * engine of the calls, a refusal that can be taken back, and nothing at all
  * once the package is gone.
  */
@@ -22,8 +22,8 @@ async function pane(t: TestContext, engines: string[], accounts: Record<string, 
   };
   for (const key of ['document', 'navigator', 'HTMLElement', 'Element', 'Node', 'NodeFilter', 'Event', 'CustomEvent', 'MouseEvent', 'KeyboardEvent',
     'FocusEvent', 'MutationObserver', 'DocumentFragment', 'localStorage', 'sessionStorage', 'requestAnimationFrame', 'cancelAnimationFrame']) globals[key] = browser[key];
-  // Radix Select scrolls its items into view and reads pointer capture, which jsdom lacks.
-  Object.assign(window.Element.prototype, { scrollIntoView() {}, hasPointerCapture: () => false, releasePointerCapture() {} });
+  // The list scrolls its active item into view, which jsdom lacks.
+  Object.assign(window.Element.prototype, { scrollIntoView() {} });
   const undo = Object.entries(globals).map(([key, value]) => {
     const was = Object.getOwnPropertyDescriptor(globalThis, key);
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
@@ -67,6 +67,11 @@ async function pane(t: TestContext, engines: string[], accounts: Record<string, 
   const press = async (element: Element, key: string) => {
     await React.act(async () => { element.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true })); });
   };
+  const click = (element: Element) => React.act(async () => { element.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); });
+  /** The lists, by the name of the row that holds them. */
+  const lists = (name: string) => Array.from(window.document.querySelectorAll('[role="combobox"]')).filter((list) => (
+    window.document.getElementById(list.getAttribute('aria-labelledby') ?? '')?.textContent === name
+  ));
   const close = async () => {
     await React.act(async () => { root.unmount(); });
     // An open list's focus scope dispatches its unmount event on a zero timeout: let it land in this DOM.
@@ -77,7 +82,7 @@ async function pane(t: TestContext, engines: string[], accounts: Record<string, 
     recordCallDeclarations([]);
     slots.resetSlotsForTests();
   };
-  return { React, document: window.document, text, until, press, remove, close };
+  return { React, document: window.document, text, until, click, lists, press, remove, close };
 }
 
 test('a refused engine is said, and asking again is one click away', async (t) => {
@@ -87,6 +92,7 @@ test('a refused engine is said, and asking again is one click away', async (t) =
     assert.match(screen.text(), /Settings of one/, 'the engine paints its own settings');
     assert.doesNotMatch(screen.text(), /allowed in your calls/, 'nothing was asked yet');
     assert.equal(screen.document.querySelectorAll('[role="combobox"]').length, 0, 'one engine is no choice');
+    assert.match(screen.text(), /Voice engineAcme one/, 'it is named all the same');
 
     await screen.React.act(async () => { consentRequest('rom', 'voice', engineRef('one'))!.decide('refused'); });
     await screen.until(() => /Acme one is not allowed in your calls/.test(screen.text()), 'the refusal');
@@ -110,7 +116,7 @@ test('with several engines the person chooses, and choosing is not allowing', as
     await screen.until(() => screen.document.querySelectorAll('[role="option"]').length === 3, 'the engines');
     const second = Array.from(screen.document.querySelectorAll('[role="option"]')).find((option) => /Acme two/.test(option.textContent ?? ''));
     assert.ok(second);
-    await screen.press(second, 'Enter');
+    await screen.click(second);
     assert.equal(chosenEngine('rom', 'voice')?.engineId, 'two');
     assert.equal(consentRequest('rom', 'voice', engineRef('two'))!.decision, 'ask');
   } finally { await screen.close(); }
@@ -123,9 +129,9 @@ test('the account row shows only with a choice to make, and the choice is this p
   const { chooseAccount, chosenAccount } = await import('./choice');
   const screen = await pane(t, ['one', 'two', 'three'], { one: [home, work], two: [home] });
   try {
-    const rows = () => Array.from(screen.document.querySelectorAll('[role="combobox"][aria-label="Account"]'));
+    const rows = () => screen.lists('Account · Acme one');
     await screen.until(() => rows().length > 0, 'the row');
-    assert.equal(rows().length, 1, 'one account, or an engine without accounts, is no choice');
+    assert.equal(screen.document.querySelectorAll('[role="combobox"]').length, 2, 'the engine, and one account row: one account, or an engine without accounts, is no choice');
     assert.match(rows()[0]!.textContent ?? '', /Automatic/);
     assert.match(screen.text(), /Uses Home · Switches accounts at the limit/);
     assert.match(screen.text(), /Your usual account\. If it has reached its limit, the next one takes over\./);
@@ -134,7 +140,7 @@ test('the account row shows only with a choice to make, and the choice is this p
     const options = () => Array.from(screen.document.querySelectorAll('[role="option"]'));
     await screen.until(() => options().length === 3, 'the accounts');
     assert.deepEqual(options().map((option) => option.textContent), ['Automatic', 'Home', 'Work']);
-    await screen.press(options()[2]!, 'Enter');
+    await screen.click(options()[2]!);
     assert.deepEqual(chosenAccount('rom', engineRef('one')), { id: 'work', label: 'Work' });
     assert.equal(chosenAccount('rom', engineRef('two')), null);
     assert.equal(chosenAccount('ana', engineRef('one')), null);
@@ -152,13 +158,13 @@ test('the picker names the provider, skips a limited account and keeps the sign-
   }, 'Acme');
   try {
     await screen.until(() => screen.text().includes('Uses Work'), 'the first usable account');
-    const picker = screen.document.querySelector('[role="combobox"][aria-label="Acme account for calls"]');
+    const picker = screen.lists('Acme account for calls')[0];
     assert.ok(picker);
     await screen.press(picker, 'ArrowDown');
     const options = () => Array.from(screen.document.querySelectorAll('[role="option"]'));
     await screen.until(() => options().length === 3, 'the accounts');
     assert.equal(options()[2]!.textContent, 'Work · work@example.org');
-    await screen.press(options()[2]!, 'Enter');
+    await screen.click(options()[2]!);
     assert.deepEqual(chosenAccount('rom', engineRef('one')), { id: 'work', label: 'Work' });
     assert.doesNotMatch(JSON.stringify(localStorage), /work@example/);
   } finally {

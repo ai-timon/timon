@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { useContext, useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { cn } from '../cn';
 import { GroupedRows } from '../display/settings-row-group';
 
@@ -27,9 +27,14 @@ const RULE = [
   '[@media(hover:hover)]:[&>[data-row-live]:hover]:before:opacity-0 [@media(hover:hover)]:[&>[data-row-live]:hover+*]:before:opacity-0',
 ].join(' ');
 
-/** A titled group of SettingsRow on one surface. */
+/**
+ * A titled group of SettingsRow on one surface. Inside another section, such as
+ * the rows a plugin adds to it, it draws the line between its rows and no
+ * surface of its own.
+ */
 export function SettingsSection({ title, scope, actions, children, className, ...props }: SettingsSectionProps): ReactElement {
   const id = useId();
+  const nested = useContext(GroupedRows);
   return (
     <section {...props} aria-labelledby={title ? id : props['aria-labelledby']} className={cn('flex min-w-0 flex-col gap-2', className)}>
       {(title || actions) && <div className="flex min-h-kit-button-height-sm flex-wrap items-center gap-x-2 gap-y-1">
@@ -38,7 +43,7 @@ export function SettingsSection({ title, scope, actions, children, className, ..
         {actions && <div className="ms-auto flex shrink-0 items-center gap-1">{actions}</div>}
       </div>}
       <GroupedRows.Provider value>
-        <div className={cn('rounded-kit-card bg-kit-surface-1 p-1', RULE)}>{children}</div>
+        <div className={cn(!nested && 'rounded-kit-card bg-kit-surface-1 p-1', RULE)}>{children}</div>
       </GroupedRows.Provider>
     </section>
   );

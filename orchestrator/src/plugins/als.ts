@@ -59,6 +59,11 @@ export type PluginRequestIdentity = {
    * Only `identityFromRequest` sets it, from the authenticated token.
    */
   callerMissionId?: string;
+  /**
+   * The language of the person's screen, which the app names in
+   * `Accept-Language`. Only `identityFromRequest` sets it.
+   */
+  locale?: string;
 };
 
 const pluginRequestAls = new AsyncLocalStorage<PluginRequestIdentity>();
@@ -81,7 +86,14 @@ export function identityFromRequest(req: Request): PluginRequestIdentity {
     ...(isSessionAuth(auth) && auth.user ? { session: true as const } : {}),
     ...(auth ? { caller: callerOf(auth) } : {}),
     ...(auth?.kind === 'api-token' && auth.missionId ? { callerMissionId: auth.missionId } : {}),
+    ...localeOf(req),
   };
+}
+
+/** The first language asked for. The app sends one; `*`, what Node sends by default, names none. */
+function localeOf(req: Request): { locale?: string } {
+  const tag = /^\s*([a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3})\s*(?:[,;]|$)/i.exec(req.headers?.['accept-language'] ?? '')?.[1];
+  return tag ? { locale: tag } : {};
 }
 
 function callerOf(auth: NonNullable<Request['auth']>): PluginCaller {

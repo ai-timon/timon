@@ -451,15 +451,14 @@
     "pluginLinksWaiting": "{count, plural, one {# request waiting} other {# requests waiting}}"
   },
   "profile": {
-    "eyebrow": "Account",
     "title": "Profile",
-    "description": "Your name, your picture, the address you sign in with, and your password.",
     "identityTitle": "Identity",
     "identityDescription": "How you appear across the instance.",
+    "pictureTitle": "Picture",
+    "avatarAdjust": "Adjust the framing",
+    "signInTitle": "Sign-in",
     "firstName": "First name",
     "lastName": "Last name",
-    "save": "Save",
-    "saving": "Saving…",
     "saved": "Profile updated.",
     "saveError": "Could not update the profile.",
     "nameRequired": "A name is required.",
@@ -498,16 +497,13 @@
     "licenseKeyHint": "Paste the activation key you received, or a license token.",
     "licenseActivate": "Activate",
     "licenseReplace": "Replace",
-    "licenseInstalled": "License key saved.",
     "licenseError": "Could not save the license key.",
     "licenseUnavailable": "Could not read the license state.",
     "licenseAdminOnly": "Only an administrator can enter or replace the key.",
     "licenseDetails": "License details"
   },
   "licensePage": {
-    "eyebrow": "Account",
     "title": "License",
-    "description": "What this installation runs on, and where to enter a key.",
     "currentTitle": "Current license",
     "plan": "Plan",
     "planUnnamed": "Unnamed plan",
@@ -520,6 +516,8 @@
     "noneTitle": "Free — no license needed",
     "noneDescription": "Timon works locally with every feature and plugin, for one active superadmin. No key, registration or renewal is needed. Activate a license only to add accounts.",
     "buy": "View licences on {domain}",
+    "offersTitle": "Other offers",
+    "offersOpen": "View",
     "replaceTitle": "Replace the license",
     "machineTitle": "This machine",
     "machineDescription": "Give this installation a name so it can be told apart from the others sharing the licence. A name is set once and cannot be changed.",
@@ -570,13 +568,10 @@
     "retry": "Retry"
   },
   "activate": {
-    "title": "Activate Timon",
-    "description": "Paste the activation key you received (exchanged with the license server) or a license token (verified locally, no network needed).",
     "rejected": "License rejected",
     "deviceMismatch": "this device is {device}",
     "installed": "License installed — edition {edition}. Modules are updating now.",
     "checking": "Checking…",
-    "submit": "Install license",
     "downgradeConfirm": "This licence grants less than the one installed ({current} → {next}). Replace it anyway?",
     "downgradeCancelled": "Kept the current licence."
   },
@@ -603,7 +598,6 @@
     "hand": "Hand",
     "handRight": "Right",
     "handLeft": "Left",
-    "themeLayoutTitle": "Theme and layout",
     "tintNative": "Native greys",
     "tintLightTitle": "Light mode tint",
     "tintDarkTitle": "Dark mode tint",
@@ -611,11 +605,7 @@
     "primaryTitle": "Accent colour",
     "styleRow": "Style",
     "zoomRow": "Text and controls",
-    "done": "Done",
-    "change": "Change",
     "zoomTitle": "Interface size",
-    "zoomIn": "Larger",
-    "zoomOut": "Smaller",
     "zoomReset": "Reset",
     "zoomError": "The interface size could not be changed.",
     "theme": "Theme",
@@ -624,14 +614,12 @@
     "emptyLayouts": "No layout available on this account.",
     "saveError": "Could not save appearance",
     "styleTitle": "Style and colour",
-    "primaryColor": "Custom accent colour",
     "primaryShades": "Accent used in dark and light mode",
     "primaryReset": "Use the style colour",
     "tintLevels": "Background levels derived from this colour",
     "tintReset": "Use the native greys",
     "glassTitle": "Frosted glass",
     "glassChrome": "Widgets, top bar and navigation",
-    "glassBubbles": "Chat bubbles",
     "glassBlur": "Blur",
     "glassTransparency": "Transparency",
     "glassTint": "Glass colour",
@@ -679,10 +667,6 @@
     "glassScopeIsland": "Whole island",
     "glassScopeWidgets": "Widgets",
     "glassScopeBoth": "Both",
-    "widgetsTitle": "Widget style",
-    "widgetsBorderless": "No borders",
-    "widgetsTransparent": "Transparent background",
-    "mascotsTitle": "Mascots",
     "mascotsAnimate": "Animate mascots",
     "mascotsStyle": "Mascot style",
     "mascotsStyle3d": "3D",
@@ -732,7 +716,6 @@
       "color": "Background color",
       "themeColor": "Theme color",
       "preview": "Preview",
-      "previewHint": "Opaque panels stay readable.",
       "patterns": {
         "hexagons": "Hexagons",
         "grid": "Grid",
@@ -842,7 +825,6 @@
   },
   "agentTrash": {
     "title": "Deleted agents",
-    "help": "A deleted agent waits here with its configuration, system prompt, identity docs and memory. Restore puts it back under its name.",
     "off": "The trash is off: deleting an agent is final.",
     "keptForever": "Kept until you delete them for good.",
     "keptDays": "Deleted for good {days, plural, one {# day} other {# days}} after their deletion.",
@@ -855,7 +837,6 @@
     "restore": "Restore",
     "restoreLabel": "Restore {name}",
     "restored": "{name} restored",
-    "purge": "Delete for good",
     "purgeLabel": "Delete {name} for good",
     "purgeConfirm": "Delete {name} for good? Its files cannot be recovered afterwards.",
     "purged": "{name} deleted for good",
@@ -865,17 +846,7 @@
     "deletedToast": "{name} moved to the trash"
   },
   "resourceMemory": {
-    "title": "Memory presets",
-    "detected": "Detected RAM: {ram} GB · Automatic default: {tier} GB class (10% tolerance for reserved RAM).",
-    "class": "RAM class",
-    "mission": "Per mission",
-    "day": "All missions, day",
-    "night": "All missions, night",
-    "apply": "Apply the {ram} GB memory preset",
-    "saving": "Saving…",
-    "gb": "{value} GB",
     "help": "Choose a RAM class to save these three limits. You can edit each field afterwards. Environment and configuration values keep priority. Limits update on the next guard tick; lowering them can stop a process already above the limit.",
-    "saved": "Preset saved. The effective values are shown in the fields above.",
     "error": "Could not apply or reload the preset. Check the settings and try again."
   },
   "settingsPage": {
@@ -883,7 +854,6 @@
     "saveError": "Could not save",
     "resetToDefault": "Reset to default",
     "saved": "Saved",
-    "notificationsDescription": "This device. The subscription lives in this browser, not as a global setting.",
     "categories": "Categories",
     "selectCategory": "Category",
     "modified": "modified",
@@ -896,7 +866,8 @@
     "outOfRange": "Between {min} and {max}",
     "belowMin": "At least {min}",
     "aboveMax": "At most {max}",
-    "secretConfigured": "Secret configured"
+    "secretConfigured": "Secret configured",
+    "restoreDefault": "Restore the default"
   },
   "devicesSettings": {
     "description": "Devices that can open this machine from another Timon interface, with your account's rights. Authorize one with a one-time code, revoke it whenever you want.",
@@ -1139,38 +1110,35 @@
     "terminalAside": "Settings closed so you can use the terminal.",
     "terminalBehind": "The terminal opened behind Settings. Save or discard your change, then close Settings to reach it.",
     "navGroup": {
+      "personal": "Personal",
       "agents": "Agents",
+      "connections": "Connections",
       "machine": "This computer"
     },
     "close": "Close",
     "unsavedKept": "Your last change is not saved yet. Save it, or close with × or Escape to discard it.",
     "category": {
-      "instructions": "Instructions",
       "interface": "Interface",
       "models": "AI models",
       "missions": "Missions",
-      "resources": "Resources",
       "memory": "Memory",
-      "network": "Access & network",
+      "network": "Devices & network",
+      "integrations": "Integrations",
+      "tools": "Tools",
       "system": "System",
-      "secrets": "Secrets",
-      "security": "Security",
-      "plugins": "Plugins"
+      "security": "Security & data",
+      "plugins": "Plugins",
+      "notifications": "Notifications",
+      "voice": "Voice",
+      "agents": "Agents"
     },
     "tab": {
       "plugins": {
         "developer": "Developer mode"
       },
-      "instructions": {
-        "preamble": "Timon preamble",
-        "global": "Global instructions"
-      },
       "interface": {
         "appearance": "Appearance",
-        "language": "Language",
-        "notifications": "Notifications",
-        "voice": "Voice",
-        "terminal": "Terminal"
+        "general": "General"
       },
       "models": {
         "backends": "Providers",
@@ -1182,44 +1150,52 @@
       "missions": {
         "execution": "Execution",
         "permissions": "Permissions",
-        "cleanup": "Cleanup"
-      },
-      "resources": {
-        "confinement": "Confinement",
-        "schedule": "Day / night"
+        "cleanup": "Cleanup",
+        "capacity": "Capacity"
       },
       "memory": {
         "injection": "Injection",
         "capture": "Capture",
-        "synthesis": "Synthesis",
         "promotion": "Promotion & decay",
-        "dreaming": "Dreams",
-        "scoring": "Scoring",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Night work"
       },
       "network": {
-        "webui": "Web interface",
         "devices": "Devices",
         "mobile-app": "Mobile app",
-        "urls": "URLs & push",
-        "browser": "Browser"
+        "machines": "Machines",
+        "webui": "Web interface",
+        "urls": "Addresses"
       },
       "system": {
-        "installation": "Installation",
         "updates": "Updates",
-        "backup": "Backups & trash",
-        "diagnostics": "Logs & retention",
+        "installation": "Installation",
         "desktop": "Desktop app",
-        "privacy": "Privacy"
-      },
-      "secrets": {
-        "vault": "Vault",
-        "connections": "Connections"
+        "diagnostics": "Logs & retention"
       },
       "security": {
         "isolation": "Mission isolation",
         "computer-use": "Computer use in Timon",
-        "account-links": "Linked plugins"
+        "vault": "Vault",
+        "privacy": "Privacy",
+        "backup": "Backups & trash"
+      },
+      "notifications": {
+        "alerts": "Notifications"
+      },
+      "voice": {
+        "dictation": "Dictation",
+        "calls": "Calls"
+      },
+      "agents": {
+        "instructions": "Instructions"
+      },
+      "integrations": {
+        "connections": "Connections"
+      },
+      "tools": {
+        "browser": "Browser",
+        "terminal": "Terminal"
       }
     }
   },
@@ -1237,10 +1213,7 @@
       },
       "interface": {
         "appearance": "theme dark light mode colors palette look skin",
-        "language": "language locale french english français translation",
-        "notifications": "push alerts browser sound badge",
-        "voice": "microphone mic speech dictation whisper gpt-live conversation talk call calls",
-        "terminal": "shell console pty font"
+        "general": "language locale french english français translation size zoom enter key queue steer hand"
       },
       "models": {
         "backends": "claude codex provider llm api model default order subscription account sign in login connect reconnect several chatgpt plan device code add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1249,51 +1222,55 @@
         "local-llm": "local llm small model qwen ollama pi prompt tools memory preset context lean",
         "quotas": "usage limits credits subscription plan reset"
       },
-      "instructions": {
-        "preamble": "system prompt rules agents preamble",
-        "global": "system prompt rules language commit style every agent claude.md agents.md"
-      },
       "missions": {
         "execution": "concurrency parallel live missions limit wake sweep",
         "permissions": "approve approval auto mode allow deny tools prompt timeout",
-        "cleanup": "reaper worktree git delete idle old timeout hung stuck silent turn budget"
-      },
-      "resources": {
-        "confinement": "ram memory cpu guard limit cgroup systemd preset",
-        "schedule": "day night hours nice cpu quota"
+        "cleanup": "reaper worktree git delete idle old timeout hung stuck silent turn budget",
+        "capacity": "ram memory cpu guard limit cgroup systemd preset day night hours nice cpu quota concurrency parallel limit"
       },
       "memory": {
         "obsidian": "vault notes second brain folder path",
         "injection": "recall inject context digest prompt",
         "capture": "facts learnings extract",
-        "synthesis": "synthesize rules nightly",
         "promotion": "promote decay forget half-life threshold",
-        "dreaming": "dreams night ideas opportunities",
-        "scoring": "score rank relevance"
+        "night": "synthesize rules nightly score rank relevance dreams night ideas opportunities"
       },
       "network": {
-        "webui": "remote access tailscale public port lan listen password share",
         "devices": "device devices paired pairing code authorize revoke connected machine remote phone tablet session",
         "mobile-app": "mobile app phone smartphone iphone ios android qr code relay tailscale cloudflare pair connect scan notifications",
-        "urls": "url domain traefik https http host origin push vapid",
-        "browser": "chrome devtools playwright proxy docker image web"
+        "machines": "machines other computer server pair pairing code add switch fleet remote",
+        "webui": "remote access tailscale public port lan listen password share",
+        "urls": "url domain traefik https http host origin"
       },
       "system": {
-        "installation": "version about installation service daemon task launchagent systemd path data folder log port export import backup update",
         "updates": "update upgrade new version release check download installer changelog notes automatic",
-        "backup": "backup backups archive nightly restore keep retention days trash deleted agent recover undo purge",
-        "diagnostics": "diagnostics logs debug misc infra troubleshooting retention",
+        "installation": "version about installation service daemon task launchagent systemd path data folder log port export import backup update",
         "desktop": "uninstall remove delete electron app",
-        "privacy": "privacy telemetry analytics usage statistics anonymous tracking opt out retention history delete keep data memory facts days"
-      },
-      "secrets": {
-        "vault": "api keys tokens passwords credentials vault environment variables",
-        "connections": "plugin connections services gateway url api key approval network"
+        "diagnostics": "diagnostics logs debug misc infra troubleshooting retention"
       },
       "security": {
         "isolation": "security isolation fence sandbox confinement landlock seatbelt mission unix sockets docker ssh agent exception enforce",
         "computer-use": "computer use agent screen see timon window screenshot click guide me protected full access approve own requests",
-        "account-links": "plugins acting for you act on my behalf account link linked authorization authorize request accept revoke unlink"
+        "vault": "api keys tokens passwords credentials vault environment variables",
+        "privacy": "privacy telemetry analytics usage statistics anonymous tracking opt out retention history delete keep data memory facts days",
+        "backup": "backup backups archive nightly restore keep retention days trash deleted agent recover undo purge"
+      },
+      "notifications": {
+        "alerts": "push alerts browser sound badge announcements volume vapid"
+      },
+      "voice": {
+        "dictation": "microphone mic speech dictation whisper gpt-live conversation talk call calls",
+        "calls": "microphone mic speech dictation whisper gpt-live conversation talk call calls sphere pace tts"
+      },
+      "agents": {
+        "instructions": "system prompt rules language commit style every agent claude.md agents.md system prompt rules agents preamble"
+      },
+      "integrations": {
+        "connections": "plugin connections services gateway url api key approval network"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright proxy docker image web",
+        "terminal": "shell console pty font"
       }
     },
     "rowKeywords": {
@@ -1308,7 +1285,9 @@
       "TIMON_GPT_LIVE_PACE": "voice conversation speaking pace speed slow fast",
       "TIMON_PERMISSION_FORM_TIMEOUT_MS": "form question expire expiry timeout countdown autonomous",
       "TIMON_ELICITATION_TIMEOUT_MS": "mcp confirmation confirm elicitation server gmail calendar drive cancel expire timeout"
-    }
+    },
+    "results": "Results",
+    "tryAnother": "Try another word."
   },
   "modelPool": {
     "title": "Model pool",
@@ -1345,7 +1324,6 @@
     "change": "Change the fallback model",
     "defaultModel": "Default model",
     "noneShort": "No last resort",
-    "description": "When a backend runs out of quota, the missions and tasks that depend on it restart on a fallback backend instead of dying in a cascade.",
     "model": "Fallback model",
     "modelDescription": "The backend and model used as the last resort when neither the task, the series nor the model-equivalence matrix proposes a workable target.",
     "backendDefault": "{backend} · default model",
@@ -1733,6 +1711,7 @@
     "workingHintQueue": "Enter queues for the next turn · {mod}+Enter steers",
     "steerUnavailableQueued": "this agent cannot be redirected right now — message queued for the end of the turn",
     "messageQueuedInline": "message queued — it will go out at the end of the current turn",
+    "commandDone": "/{name}: done",
     "voiceDictationUnavailable": "Voice dictation is not available in this browser.",
     "voiceDictationDesktopUnavailable": "Voice dictation is not available in this desktop app: update Timon, or this computer is not supported. It works when Timon is opened in Chrome or Edge.",
     "dictationUnavailable": "Dictation unavailable: {error}",
@@ -1987,10 +1966,6 @@
   },
   "globalInstructions": {
     "title": "Global instructions",
-    "description": "What you want from every agent, sent at each spawn right after the Timon preamble: your language, how you want commits written, how you test. Project rules belong in the project's AGENTS.md, an agent's in its identity docs.",
-    "path": "File: {path}",
-    "limit": "{tokens} · at most {max} characters",
-    "empty": "Nothing yet. Every agent starts without instructions of yours.",
     "loading": "Reading the instructions…",
     "error": "Could not read the instructions: {message}"
   },
@@ -2499,7 +2474,9 @@
       "close": "Close",
       "expand": "Open the full page",
       "search": "Search",
-      "pick": "Pick a secret to see who can use it."
+      "pick": "Pick a secret to see who can use it.",
+      "count": "{count, plural, one {# secret} other {# secrets}}",
+      "countToCheck": "{count} to check"
     },
     "import": {
       "button": "Import a .env file",
@@ -2530,7 +2507,6 @@
     "gone": "There is no secret named {name}.",
     "saved": "Secret saved.",
     "confirmDelete": "Delete {name}? Agents that rely on it will lose access.",
-    "confirmDeleteValue": "Delete this value of {name}?",
     "notConfigured": "not configured",
     "newTitle": "New secret",
     "newHint": "Nobody receives it until you open it to a project, an agent or a plugin.",
@@ -2651,10 +2627,8 @@
       "none": "none available"
     },
     "access": {
-      "receivedBy": "Received by",
       "remove": "Remove",
-      "addRecipient": "Add",
-      "deleteValue": "Delete this value"
+      "addRecipient": "Add"
     },
     "apart": {
       "title": "A separate value",
@@ -2855,7 +2829,6 @@
     "emptyBody": "No task running or waiting."
   },
   "systemSettings": {
-    "description": "How Timon runs on this machine. Only the superadmin sees this tab.",
     "forbidden": "Only the superadmin can see the installation.",
     "loadError": "Unable to read the installation. Check that the daemon is running.",
     "unknown": "unknown",
@@ -2940,6 +2913,8 @@
     "dataTitle": "Export and import",
     "exportWhy": "A portable archive of your data, written to the data folder. Secrets are never included.",
     "export": "Export my data",
+    "exportAction": "Export",
+    "import": "Import an archive",
     "exporting": "Exporting…",
     "exported": "Archive written: {path}",
     "exportFailed": "The export failed.",
@@ -2952,14 +2927,12 @@
     "reportPreparing": "Preparing…",
     "saveReport": "Save report",
     "showReport": "Show report",
-    "hideReport": "Hide report",
     "openLogs": "Open logs folder",
     "openAbout": "About Timon and third-party licences",
     "reportCopied": "Diagnostic copied: paste it in your support request (Discord, e-mail).",
     "reportCopyFailed": "The clipboard refused the copy: select the report below and copy it by hand, or save it.",
     "reportSaved": "Report downloaded as {name}.",
     "reportFailed": "The report could not be prepared.",
-    "findingsTitle": "Detected",
     "findingsNone": "No known problem detected.",
     "logsFolder": "Logs folder",
     "logsFolderHint": "One file per day for the daemon and the app, kept 14 days by default (the Log retention setting). Newest lines are at the end of each file."
@@ -3332,7 +3305,8 @@
       "resetNotice": "{engine} is no longer installed: dictation went back to Automatic.",
       "chosenUnavailable": "Not available right now: dictation stays off until it is back, or until you choose another engine.",
       "dismiss": "OK",
-      "openSettings": "Voice settings"
+      "openSettings": "Voice settings",
+      "section": "Recognition"
     },
     "engines": {
       "inUse": "Used for dictation",
@@ -3340,7 +3314,8 @@
       "refused": "Not allowed: dictation with this engine stays off.",
       "notAsked": "Not allowed yet: Timon asks at the first dictation.",
       "withdraw": "Withdraw",
-      "undeclared": "Not used: its plugin does not say where your voice goes."
+      "undeclared": "Not used: its plugin does not say where your voice goes.",
+      "withdrawConfirm": "Withdraw the permission of {engine}?"
     },
     "errors": {
       "modelMissing": "Local dictation needs its speech model: download it in {settingsPath}.",
@@ -3365,7 +3340,6 @@
       "close": "Close",
       "loading": "Reading the dictation engine's state…",
       "unavailable": "Local dictation is not available on this computer.",
-      "progressLabel": "Speech model download",
       "downloading": "Downloading… {received} of {total}",
       "paused": "Paused at {received} of {total}",
       "verifying": "Checking the downloaded files…",
@@ -3381,11 +3355,12 @@
     },
     "settings": {
       "models": "Models",
-      "manage": "Manage",
       "description": "In the desktop app, dictation runs on this computer: your voice never leaves it. It uses a speech model of {size}, downloaded once.",
       "descriptionNoSize": "In the desktop app, dictation runs on this computer: your voice never leaves it. It uses a speech model, downloaded once.",
       "notDownloaded": "The speech model is not downloaded.",
-      "delete": "Delete the speech model"
+      "model": "Speech model",
+      "deleteConfirm": "Delete the speech model from this computer?",
+      "installed": "{count} installed · {size}"
     },
     "voice": {
       "language": "Language",
@@ -3399,14 +3374,16 @@
         "delayed": "Delayed",
         "finalOnly": "Final only"
       },
-      "interimHint": "Auto follows the model. A slower model never shows live text, whatever you choose.",
+      "interimHint": "Auto follows the model. A slower model never shows live text.",
       "lastSession": "Last dictation: {model}, {language}, provisional text {interim}.",
       "preciseTitle": "A more precise model for {language} ({size})",
       "preciseBody": "{model} recognises {language} without mistaking it for English. Once downloaded, it is used for {language} automatically.",
       "perLanguage": "Model per language",
       "perLanguageHint": "Automatic picks the installed model that knows the language best.",
       "automatic": "Automatic",
-      "automaticModel": "Automatic ({model})"
+      "automaticModel": "Automatic ({model})",
+      "section": "Language and text",
+      "model": "Dictation model"
     },
     "catalog": {
       "title": "Speech models",
@@ -3441,7 +3418,8 @@
       "download": "Download {size}",
       "confirmLarge": "{model} weighs {size}. It downloads once, and needs up to {memory} of memory while you dictate. Your voice stays on this computer.",
       "confirmLargeSize": "{model} weighs {size}. It downloads once. Your voice stays on this computer.",
-      "delete": "Delete"
+      "delete": "Delete",
+      "deleteConfirm": "Delete {model} from this computer?"
     },
     "import": {
       "button": "Add a local model…",
@@ -3470,22 +3448,24 @@
         "diskFull": "Not enough disk space to copy the model.",
         "loadFailed": "This folder is not a valid model for this kind of model.",
         "io": "The model could not be imported."
-      }
+      },
+      "title": "Model from a folder"
     }
   },
   "languageSettings": {
     "label": "Interface language",
     "auto": "System language — {language}",
-    "hint": "System language follows the language of your browser or computer. Changing it reloads the page."
+    "hint": "Changing it reloads the page"
   },
   "voiceSettings": {
-    "title": "Dictation",
     "pushToTalk": "Hold a key to talk",
-    "pushToTalkDescription": "Dictation opens while the key is held down and closes as soon as it is released. Without it, the mic button toggles it.",
-    "keyDescription": "Press the key you want to hold. Escape cancels. Keys that type text are refused — they would break typing a message.",
-    "changeKey": "Change key",
+    "pushToTalkDescription": "Dictation lasts as long as the key is held down. Without it, the mic button starts and stops it.",
+    "keyDescription": "Press the key to hold. Escape cancels. Keys that type text are refused.",
+    "changeKey": "Change",
     "capturing": "Press a key…",
-    "keyRefused": "{key} cannot be used: this key types or drives the page."
+    "keyRefused": "{key} cannot be used: this key types or drives the page.",
+    "shortcut": "Shortcut",
+    "key": "Key"
   },
   "backendsSettings": {
     "thinking": {
@@ -3524,7 +3504,6 @@
         "none": "none"
       }
     },
-    "intro": "Manage all your LLM providers and their models. Changes apply without restarting Timon.",
     "saved": "Provider updated.",
     "keyHintEdit": "Leave empty to keep the stored key. Typing one replaces it in the vault — it is never shown again.",
     "picto": {
@@ -3773,22 +3752,13 @@
     "ownedBy": "Owner: {name}"
   },
   "missionRail": {
-    "summary": "{filter} · {count}",
-    "all": "All",
-    "otherRole": "other",
     "filter": "Filter missions",
-    "role": "Role",
     "display": "Display",
     "automated": "Automated missions",
-    "groupByOrchestrator": "Group by orchestrator",
-    "expandSubagents": "Unfold sub-agents",
     "avatar": "Avatar",
     "open": "Open",
     "newMission": "New mission",
     "working": "Working",
-    "expandGroup": "Show {count, plural, one {its mission} other {its # missions}}",
-    "collapseGroup": "Hide {count, plural, one {its mission} other {its # missions}}",
-    "contextHead": "Shown for context: not a {role} mission",
     "kill": "Stop this mission",
     "killConfirm": "Stop this mission? Its agent is stopped mid-turn.",
     "noMissions": "No missions. The first message will create one.",
@@ -3796,7 +3766,6 @@
     "view": "Show",
     "viewCurrent": "Current missions",
     "viewArchives": "Archives",
-    "archives": "Archives",
     "archive": "Archive",
     "restore": "Restore",
     "archived": "Mission archived",

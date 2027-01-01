@@ -2033,6 +2033,36 @@ declare module '@timon/ui' {
     refresh(): void | Promise<void>;
   })) | null;
 
+  /**
+   * The conversation a `mission.row` occupant draws (client API 45), in every
+   * list of missions. `null` outside that slot. The list keeps the data, the
+   * menu, the drag and the works folded under the line; the occupant paints
+   * the line and calls `open`.
+   */
+  export function useMissionRow(): {
+    id: string;
+    title: string;
+    agent: { name: string; label: string };
+    /** Named only when it is not the one the list is about. */
+    project: string | null;
+    /** The group of missions it belongs to, where the list does not already say it. */
+    group: string | null;
+    state: 'waiting' | 'working' | 'failed' | 'idle';
+    /** The state in words, translated ("Permission requested"); `null` at rest. */
+    stateLabel: string | null;
+    /** Its last activity, ready to show: the hour today, the date before. */
+    time: string;
+    /** The same moment, epoch ms. */
+    at: number;
+    selected: boolean;
+    pinned: boolean;
+    archived: boolean;
+    /** What it started, at any depth. */
+    works: { total: number; waiting: number; working: number; failed: number };
+    /** Opens it, on the question or the permission it waits for when the list says so. */
+    open(): void;
+  } | null;
+
   /** What a `todo.form` occupant's `submit` sends: the whole idea, as the form holds it. Client API 15. */
   export type TodoFormBody = {
     text: string;
@@ -3656,7 +3686,7 @@ declare module '@timon/ui' {
     updateAvailable: boolean;
     [field: string]: unknown;
   };
-  /** Whether Settings is on screen, so a floating card can step aside (client API 40). */
+  /** Whether Settings covers the page, so a floating card can step aside; false while it is a window of the workspace (client API 40). */
   export function useSettingsOpen(): boolean;
   /** Inside a dictation.engine panel with settingsPageTitle, null elsewhere (client API 40). */
   export function useDictationSettingsPage(): {

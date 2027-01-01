@@ -3,7 +3,11 @@
     "TIMON_BROWSER_POINTER_MODE": {
       "label": "Vitesse du pointeur des agents",
       "description": "S’applique au prochain clic, survol ou glisser-déposer dans le navigateur intégré. Votre souris reste inchangée.",
-      "options": { "instant": "Instantané", "fast": "Rapide", "natural": "Naturel" }
+      "options": {
+        "instant": "Instantané",
+        "fast": "Rapide",
+        "natural": "Naturel"
+      }
     },
     "TIMON_MEMBERS_USE_HOST_SIGNIN": {
       "label": "Les membres peuvent utiliser la connexion IA de cet ordinateur",
@@ -26,6 +30,741 @@
     "TIMON_FALLBACK_GLOBAL_FIRST": {
       "label": "Essayer mon secours avant l’appariement automatique",
       "description": "Désactivé (par défaut) : le backend de secours ci-dessus passe en dernier, après la matrice d’équivalence de modèles, qui garde le niveau du modèle d’origine. Activé : quand un backend de secours est défini, il est essayé juste après les autres connexions du pilote et avant la matrice ; s’il est indisponible, la matrice prend le relais comme d’habitude. Les règles de tâche et de série restent prioritaires."
+    },
+    "TIMON_RESOURCE_GUARD_ENABLED": {
+      "label": "Confiner chaque mission",
+      "description": "Applique les plafonds de mémoire et de processeur"
+    },
+    "TIMON_MISSION_MEM_MAX_GB": {
+      "label": "Mémoire par mission",
+      "description": "Au-delà, cette mission seule est arrêtée",
+      "unit": "Go"
+    },
+    "TIMON_DISK_MIN_FREE_MB": {
+      "label": "Espace disque minimum",
+      "description": "En dessous, les tâches attendent",
+      "unit": "Mo"
+    },
+    "TIMON_HARD_MAX_LIVE_MISSIONS": {
+      "label": "Plafond absolu de missions",
+      "description": "Tous les lancements, chats compris. Automatique : le double du plafond de nuit"
+    },
+    "TIMON_LOAD_THRESHOLD": {
+      "label": "Charge par cœur avant ralentissement",
+      "description": "Moyenne sur une minute"
+    },
+    "DISPATCHER_INTERVAL_MS": {
+      "label": "Cadence de distribution des tâches"
+    },
+    "TIMON_PRIORITY_WAIT_ALERT_MS": {
+      "label": "Alerte d’attente d’une tâche prioritaire"
+    },
+    "TIMON_RESOURCE_WATCH_MS": {
+      "label": "Fréquence de surveillance",
+      "description": "Relit les plafonds et repère les missions arrêtées faute de mémoire"
+    },
+    "TIMON_MAX_LIVE_MISSIONS": {
+      "label": "Missions actives (nuit)",
+      "description": "Plafond des lancements automatiques. Une conversation ouverte par une personne n’y est pas soumise."
+    },
+    "TIMON_MAX_PARALLEL": {
+      "label": "Tâches Kanban en parallèle (nuit)",
+      "description": "Nombre de tâches Kanban distribuées en même temps."
+    },
+    "TIMON_DAY_START_HOUR": {
+      "label": "Début de journée",
+      "description": "Début des heures où les missions sont bridées. De 0 à 23.",
+      "unit": "h"
+    },
+    "TIMON_DAY_END_HOUR": {
+      "label": "Fin de journée",
+      "description": "Au-delà, les plafonds de nuit s’appliquent. De 0 à 24.",
+      "unit": "h"
+    },
+    "TIMON_DAY_CPU_QUOTA_PCT": {
+      "label": "Processeur des missions (jour)",
+      "description": "En % d’un cœur, pour toutes les missions ensemble.",
+      "unit": "%"
+    },
+    "TIMON_NIGHT_CPU_QUOTA_PCT": {
+      "label": "Processeur des missions (nuit)",
+      "description": "En % d’un cœur, pour toutes les missions ensemble.",
+      "unit": "%"
+    },
+    "TIMON_DAY_MEM_MAX_GB": {
+      "label": "Mémoire totale (jour)",
+      "description": "Plafond commun à toutes les missions.",
+      "unit": "Go"
+    },
+    "TIMON_NIGHT_MEM_MAX_GB": {
+      "label": "Mémoire totale (nuit)",
+      "description": "Plafond commun à toutes les missions.",
+      "unit": "Go"
+    },
+    "TIMON_DAY_NICE": {
+      "label": "Priorité processeur (jour)",
+      "description": "0 normale, 19 la plus basse."
+    },
+    "TIMON_NIGHT_NICE": {
+      "label": "Priorité processeur (nuit)",
+      "description": "0 normale, 19 la plus basse."
+    },
+    "TIMON_DAY_IONICE_CLASS": {
+      "label": "Priorité disque (jour)",
+      "description": "1 temps réel, 2 normale, 3 en veille."
+    },
+    "TIMON_NIGHT_IONICE_CLASS": {
+      "label": "Priorité disque (nuit)",
+      "description": "1 temps réel, 2 normale, 3 en veille."
+    },
+    "TIMON_DAY_MAX_LIVE_MISSIONS": {
+      "label": "Missions actives (jour)",
+      "description": "Abaisse le plafond général pendant la journée."
+    },
+    "TIMON_DAY_MAX_PARALLEL": {
+      "label": "Tâches Kanban en parallèle (jour)",
+      "description": "Abaisse la distribution des tâches pendant la journée."
+    },
+    "TIMON_MEMORY_SYNTH_MODEL": {
+      "label": "Synthèse : modèle"
+    },
+    "TIMON_MEMORY_SYNTH_AGENT": {
+      "label": "Synthèse : agent"
+    },
+    "TIMON_MEMORY_SYNTH_HOUR": {
+      "label": "Synthèse : heure de début",
+      "unit": "h"
+    },
+    "TIMON_MEMORY_SYNTH_WINDOW_H": {
+      "label": "Synthèse : fenêtre de lancement",
+      "unit": "h"
+    },
+    "TIMON_SCORE_MODEL": {
+      "label": "Évaluation : modèle"
+    },
+    "TIMON_SCORE_AGENT": {
+      "label": "Évaluation : agent"
+    },
+    "TIMON_SCORE_HOUR": {
+      "label": "Évaluation : heure de début",
+      "unit": "h"
+    },
+    "TIMON_SCORE_WINDOW_H": {
+      "label": "Évaluation : fenêtre de lancement",
+      "unit": "h"
+    },
+    "TIMON_DREAM_MODEL": {
+      "label": "Rêves : modèle"
+    },
+    "TIMON_DREAM_AGENT": {
+      "label": "Rêves : agent"
+    },
+    "TIMON_DREAM_HOUR": {
+      "label": "Rêves : heure de début",
+      "unit": "h"
+    },
+    "TIMON_DREAM_WINDOW_H": {
+      "label": "Rêves : fenêtre de lancement",
+      "unit": "h"
+    },
+    "TIMON_MEMORY_SYNTH_ENABLED": {
+      "label": "Synthèse nocturne de la mémoire",
+      "description": "Transforme les faits bruts en règles durables, projet par projet"
+    },
+    "TIMON_SCORE_ENABLED": {
+      "label": "Évaluation nocturne des projets",
+      "description": "Note chaque projet pour orienter l’attention. Les rêves s’en servent"
+    },
+    "TIMON_DREAM_ENABLED": {
+      "label": "Rêves nocturnes",
+      "description": "Propose des pistes à valider, sans jamais créer de tâche"
+    },
+    "TIMON_MEMORY_SYNTH_MIN_FACTS": {
+      "label": "Faits minimum",
+      "description": "En dessous, le projet est ignoré"
+    },
+    "TIMON_MEMORY_SYNTH_MAX_FACTS": {
+      "label": "Faits maximum par passage",
+      "description": "Limite le coût d’une nuit"
+    },
+    "TIMON_SCORE_STALE_DAYS": {
+      "label": "Réévaluer après",
+      "description": "Même sans activité récente",
+      "unit": "jours"
+    },
+    "TIMON_MEMORY_SYNTH_SPACING_MS": {
+      "label": "Pause entre deux projets",
+      "description": "Étale la consommation de crédits"
+    },
+    "TIMON_SCORE_SPACING_MS": {
+      "label": "Pause entre deux projets",
+      "description": "Étale la consommation de crédits"
+    },
+    "TIMON_DREAM_SPACING_MS": {
+      "label": "Pause entre deux rêves",
+      "description": "Étale la consommation de crédits"
+    },
+    "TIMON_DREAM_IMPROVE_TOP_N": {
+      "label": "Projets explorés par nuit",
+      "description": "Parmi les mieux notés"
+    },
+    "TIMON_DREAM_IMPROVE_PER_PROJECT": {
+      "label": "Pistes par projet",
+      "description": "Pour chaque projet exploré"
+    },
+    "TIMON_DREAM_OPP_MAX": {
+      "label": "Opportunités extérieures par nuit",
+      "description": "Trouvées par une recherche sur le web"
+    },
+    "TIMON_DREAM_MIN_PRIORITY": {
+      "label": "Priorité minimale d’un projet",
+      "description": "En dessous, le projet est ignoré"
+    },
+    "TIMON_DREAM_DEDUP_DAYS": {
+      "label": "Ne pas reproposer une piste avant",
+      "description": "Les mêmes idées reviendraient chaque nuit",
+      "unit": "jours"
+    },
+    "TIMON_DREAM_IMPROVE_TIMEOUT_MS": {
+      "label": "Durée maximale d’une piste d’amélioration",
+      "description": "Arrête un rêve bloqué"
+    },
+    "TIMON_DREAM_OPP_TIMEOUT_MS": {
+      "label": "Durée maximale d’une opportunité",
+      "description": "Plus longue : elle cherche sur le web"
+    },
+    "TIMON_NOTICES_CHECK": {
+      "label": "Afficher les annonces de Timon",
+      "description": "Nouveautés et avis importants, lus sur timon-ai.com avec la vérification des mises à jour. La requête ne porte ni licence, ni compte, ni identifiant de la machine."
+    },
+    "TIMON_VAPID_SUBJECT": {
+      "label": "Contact du serveur push",
+      "description": "Sujet VAPID"
+    },
+    "TIMON_VAPID_PUBLIC_KEY": {
+      "label": "Clé publique du serveur push",
+      "description": "Clé VAPID. La clé privée reste dans le coffre ou l’environnement"
+    },
+    "TIMON_TTS_URL": {
+      "label": "Service de synthèse vocale externe",
+      "description": "Vide : le service local"
+    },
+    "TIMON_TODO_OUTCOME_ENABLED": {
+      "label": "Suites données aux idées",
+      "description": "Affiche le bloc « Suite donnée » sur les idées du carnet et accepte une résolution, une note publique et une référence de doublon. Prévu pour une remontée d’avis par une communauté (un bot qui transmet les suites aux auteurs) ; désactivé par défaut."
+    },
+    "TIMON_CLI_UPDATE_CHECK": {
+      "label": "Chercher les mises à jour des CLI",
+      "description": "Demande à l’éditeur de chaque CLI d’IA (le registre npm, x.ai) sa dernière version, au démarrage puis à l’intervalle ci-dessous, pour afficher « Mise à jour disponible » sur les fournisseurs. Désactivé : rien n’est demandé ; la version installée reste lue dans le CLI lui-même."
+    },
+    "TIMON_CLI_UPDATE_INTERVAL_HOURS": {
+      "label": "Intervalle de recherche des CLI",
+      "description": "Heures entre deux recherches de nouvelles versions des CLI d’IA. Une heure au minimum."
+    },
+    "TIMON_UPDATES_CHECK": {
+      "label": "Chercher les mises à jour de Timon",
+      "description": "Lit la liste signée des versions de Timon sur timon-ai.com au démarrage puis toutes les 6 heures, pour signaler une version plus récente publiée sur le canal de cette version. La demande ne porte aucun identifiant de licence, de compte ou de machine. Désactivé : rien n’est demandé, annonces comprises. Une version lancée depuis les sources ne cherche jamais."
+    },
+    "TIMON_UPDATE_CHANNEL": {
+      "label": "Canal de mise à jour",
+      "description": "Les versions publiées que la recherche propose. stable : une version après son passage en bêta ; beta : chaque version dès sa publication ; auto : le canal pour lequel cette version a été construite. Revenir à stable ne propose jamais une version plus ancienne. Une version lancée depuis les sources ne cherche jamais.",
+      "options": {
+        "auto": "Auto",
+        "stable": "Stable",
+        "beta": "Bêta"
+      }
+    },
+    "TIMON_MARKETPLACE_CHANNEL": {
+      "label": "Canal de mise à jour des plugins",
+      "description": "Les versions du catalogue que la recherche propose pour les plugins. stable : versions publiées seulement ; beta : préversions aussi, dès que leur éditeur les publie. Une version que ce Timon ne peut pas exécuter n’est jamais proposée.",
+      "options": {
+        "stable": "Stable",
+        "beta": "Bêta"
+      }
+    },
+    "TIMON_MCP_BRIDGE_MAX": {
+      "label": "Serveurs MCP relayés (limite)",
+      "description": "Nombre maximal de serveurs MCP stdio avec variables que le service exécute à la fois, un processus par mission et par serveur. 0 = automatique : tâches en parallèle × serveurs relayés déclarés, jamais moins de 48. Au-delà, une mission démarre sans le serveur qui n’a pas trouvé de place."
+    },
+    "TIMON_MAX_STEPS_PER_TURN": {
+      "label": "Appels d’outils par tour (limite)",
+      "description": "0 désactive la limite (par défaut). Nombre maximal d’appels d’outils dans un tour. À 80 %, l’agent est prévenu pendant son tour ; à la limite, la mission s’arrête avec la cause « limite d’appels d’outils atteinte » et sa tâche Kanban n’est pas relancée automatiquement. Le compte repart à chaque tour.",
+      "unit": "appels"
+    },
+    "TIMON_MISSION_TOKEN_BUDGET": {
+      "label": "Budget de jetons par mission",
+      "description": "0 désactive la limite (par défaut). Nombre maximal de jetons, entrée et sortie, qu’une mission peut utiliser sur tous ses tours. À 80 %, l’agent est prévenu pendant son tour ; à 100 %, la mission s’arrête avec la cause « budget de jetons atteint » et sa tâche Kanban n’est pas relancée automatiquement. L’entrée en cache n’est pas comptée à part. Le total est gardé en mémoire : un redémarrage du service le remet à zéro.",
+      "unit": "jetons"
+    },
+    "TIMON_SWITCH_TRANSCRIPT_MAX_TOKENS": {
+      "label": "Transcription complète au changement de fournisseur",
+      "description": "Changer de fournisseur en cours de mission repart d’une session vide : sous ce seuil, toute la transcription est renvoyée (rien ne se perd) ; au-dessus, un résumé la remplace, avec des pertes. 0 = toujours résumer.",
+      "unit": "jetons"
+    },
+    "TIMON_SWITCH_KICKOFF_MARGIN_BYTES": {
+      "label": "Marge du message de passation",
+      "description": "Le message de passation entoure le contexte d’un titre, d’une explication et d’une suite. Cette place est réservée sur ce que le CLI visé accepte, pour que l’habillage ne fasse jamais dépasser la limite. Ne compte que pour un CLI qui lit sa consigne dans ses arguments.",
+      "unit": "octets"
+    },
+    "TIMON_MISSION_TITLE_MODEL": {
+      "label": "Modèle des titres",
+      "description": "Modèle qui nomme les conversations que vous ouvrez, pour chaque compte qui n’a pas choisi le sien dans les réglages. `auto` : le modèle le plus léger du fournisseur de la conversation. `off` : aucun titre généré. `<fournisseur>:<modèle>` : celui-là (par exemple `claude:haiku`), sur un fournisseur qui exécute un processus local. Chaque titre coûte un court appel sur le quota de ce fournisseur, et le premier message de la conversation lui est envoyé."
+    },
+    "TIMON_MISSION_TITLE_TIMEOUT_MS": {
+      "label": "Délai de génération d’un titre",
+      "description": "Une conversation que vous ouvrez reçoit un titre court d’un appel unique à un modèle, au début de son premier tour. Passé ce délai, l’appel est arrêté, puis retenté une fois au plus ; ensuite la mission garde le premier message comme nom."
+    },
+    "TIMON_LOCAL_LLM_PRESET": {
+      "label": "Profil de mémoire",
+      "description": "Fixe les valeurs par défaut ci-dessous : compact pour 32 Go, balanced pour 64 Go, wide pour 128 Go. « auto » le suit.",
+      "options": {
+        "compact": "Compact",
+        "balanced": "Équilibré",
+        "wide": "Large"
+      }
+    },
+    "TIMON_LOCAL_LLM_FAMILIES": {
+      "label": "Outils de Timon au démarrage",
+      "description": "Combien d’outils de Timon l’agent voit d’emblée ; il peut ouvrir les autres avec tool_get.",
+      "options": {
+        "auto": "Auto",
+        "none": "Aucun",
+        "few": "Peu",
+        "many": "Beaucoup",
+        "all": "Tous"
+      }
+    },
+    "TIMON_LOCAL_LLM_NOTE": {
+      "label": "Courte présentation de Timon",
+      "description": "Trois lignes qui disent à l’agent qu’il tourne dans Timon et où trouver les outils et la documentation.",
+      "options": {
+        "auto": "Auto",
+        "on": "Activé",
+        "off": "Désactivé"
+      }
+    },
+    "TIMON_LOCAL_LLM_BROWSER": {
+      "label": "Navigateur",
+      "description": "Les 31 outils du navigateur intégré.",
+      "options": {
+        "auto": "Auto",
+        "on": "Activé",
+        "off": "Désactivé"
+      }
+    },
+    "TIMON_LOCAL_LLM_FORMS": {
+      "label": "Formulaires de question",
+      "description": "Les outils de question et de plan, environ 2 000 jetons.",
+      "options": {
+        "auto": "Auto",
+        "on": "Activé",
+        "off": "Désactivé"
+      }
+    },
+    "TIMON_LOCAL_LLM_PI_CONTEXT": {
+      "label": "Skills et AGENTS.md de Pi",
+      "description": "Les skills et fichiers d’instructions que Pi trouve sur cette machine.",
+      "options": {
+        "auto": "Auto",
+        "on": "Activé",
+        "off": "Désactivé"
+      }
+    },
+    "TIMON_LOCAL_LLM_TITLES": {
+      "label": "Titres des conversations",
+      "description": "Un titre généré coûte une requête de plus au modèle local.",
+      "options": {
+        "auto": "Auto",
+        "on": "Activé",
+        "off": "Désactivé"
+      }
+    },
+    "TIMON_SUMMARY_TIMEOUT_MS": {
+      "label": "Délai du résumé",
+      "description": "Résumer une transcription lance un CLI pour un seul appel, que rien ne surveille : sans limite, un CLI muet bloquerait tout ce qui attend le résumé, un changement de fournisseur avant tout. Passé ce délai, il est arrêté et l’appelant se rabat sur autre chose."
+    },
+    "TIMON_SESSION_ONE_SHOT_OPEN_MS": {
+      "label": "Délai d’ouverture d’une session unique",
+      "description": "Un résumé, une passe de mémoire ou une consigne de Rêves, sur un agent qui parle un protocole de session (opencode, Hermes), ouvre d’abord une session jetable. Passé ce délai sans session, l’agent est arrêté et l’appel échoue, au lieu d’attendre le délai du résumé."
+    },
+    "TIMON_FALLBACK_ENABLED": {
+      "label": "Bascule automatique à quota épuisé",
+      "description": "Quand un fournisseur annonce sa limite d’usage, les missions et les tâches qui en dépendent repartent sur le fournisseur de repli au lieu de tomber en cascade."
+    },
+    "TIMON_PREFERRED_BACKEND": {
+      "label": "Fournisseur préféré",
+      "description": "Fournisseur d’un nouvel agent, d’une mission ou d’une conversation quand rien d’autre n’en nomme un, tant qu’il est actif et connecté. Vide (par défaut) = le premier fournisseur actif qui est connecté."
+    },
+    "TIMON_FALLBACK_BACKEND": {
+      "label": "Fournisseur de repli (dernier recours)",
+      "description": "Repli utilisé en DERNIER, quand ni la tâche, ni la série, ni la table d’équivalence des modèles n’a proposé de cible utilisable. Doit être l’identifiant d’un fournisseur installé et actif (claude, codex, un plugin…). Vide (par défaut) = s’arrêter à l’équivalence : rien ne suppose qu’un fournisseur donné existe."
+    },
+    "TIMON_FALLBACK_MODEL": {
+      "label": "Modèle de repli",
+      "description": "Modèle utilisé quand c’est le fournisseur de repli ci-dessus qui répond. Vide = le modèle par défaut de ce fournisseur. Sans effet sur les replis venus de la série ou de la table d’équivalence, qui portent leur propre modèle."
+    },
+    "TIMON_FALLBACK_COOLDOWN_MS": {
+      "label": "Mise à l’écart d’un fournisseur",
+      "description": "Ne s’applique que si le fournisseur ne dit PAS quand son quota rouvre. S’il le dit, c’est cette heure qui compte. Par défaut : 5 h, la fenêtre glissante d’Anthropic."
+    },
+    "TIMON_BACKEND_EXHAUSTED_COOLDOWN_MS": {
+      "label": "Mise à l’écart d’un fournisseur SANS CRÉDIT",
+      "description": "S’applique quand le fournisseur répond par une erreur de paiement (HTTP 402, « solde épuisé ») et non par une limite d’usage : aucune fenêtre ne rouvre ici, seul un rechargement le ramène. Plus long exprès que la mise à l’écart pour quota, et levé plus tôt par le premier tour qui réussit sur ce fournisseur. Par défaut : 24 h."
+    },
+    "TIMON_BREAKER_ENABLED": {
+      "label": "Disjoncteur sur tours stériles répétés",
+      "description": "Met à l’écart un fournisseur qui renvoie aussitôt chaque mission (connexion cassée, adresse morte, compte sans crédit) sans attendre de reconnaître son message d’erreur."
+    },
+    "TIMON_TURN_RETRIES": {
+      "label": "Relances d’un tour lâché par le fournisseur",
+      "description": "Missions sans personne devant seulement (tâche Kanban, réveil, routine, sous-mission) : quand le fournisseur a épuisé ses propres relances sur une panne passagère, Timon rejoue le même tour dans la même session ce nombre de fois. 0 désactive. Une conversation affiche un bouton « Réessayer » à la place."
+    },
+    "TIMON_TURN_RETRY_BASE_MS": {
+      "label": "Attente avant la première relance",
+      "description": "Doublée à chaque relance (30 s, 60 s, 120 s par défaut), et jamais plus courte que l’attente annoncée par le fournisseur."
+    },
+    "TIMON_BREAKER_THRESHOLD": {
+      "label": "Tours stériles avant disjonction",
+      "description": "Renvois consécutifs sur le MÊME fournisseur, dans la fenêtre ci-dessous. Minimum 2 : un seul renvoi est un accident."
+    },
+    "TIMON_BREAKER_WINDOW_MS": {
+      "label": "Fenêtre de comptage du disjoncteur",
+      "description": "Les échecs plus anciens sont oubliés. Ce qui compte est une rafale, pas un total : trois renvois en dix minutes, pas trois en une semaine. Par défaut : 10 min."
+    },
+    "TIMON_BREAKER_STERILE_MS": {
+      "label": "En dessous, un tour raté est un renvoi",
+      "description": "Un tour qui échoue en moins de temps que cela, sans tour ni jeton produit, n’a pas travaillé : il a rebondi sur le fournisseur. Par défaut : 2 s."
+    },
+    "TIMON_BREAKER_COOLDOWN_MS": {
+      "label": "Mise à l’écart par le disjoncteur",
+      "description": "Plus courte exprès que celles pour quota et pour crédit : la cause est INCONNUE ici, donc peut-être passagère (une panne du service, un jeton expiré qui se renouvelle). Levée plus tôt par le premier tour qui réussit. Par défaut : 30 min."
+    },
+    "TIMON_AGENT_LOG_MAX_MB": {
+      "label": "Taille maximale de l’archive d’un agent",
+      "description": "Chaque agent ajoute les événements de ses missions à memory/log.jsonl. Passé cette taille, le fichier devient log.1.jsonl (à la place du précédent) et un nouveau commence : un agent garde au plus le double sur le disque. 0 = sans limite.",
+      "unit": "Mo"
+    },
+    "TIMON_REAP_IDLE_MS": {
+      "label": "Inactivité avant arrêt",
+      "description": "Une mission autonome dont le tour est fini s’arrête quand rien n’est venu d’elle pendant ce temps, sauf si elle a encore un processus à elle en arrière-plan (voir le réglage suivant)."
+    },
+    "TIMON_REAP_BG_MS": {
+      "label": "Inactivité avant arrêt, processus en cours",
+      "description": "1 h par défaut. Une mission autonome dont le tour est fini mais dont le CLI a encore un processus lancé par lui (une suite de tests en arrière-plan, dont il attend la fin) est épargnée au-delà du délai ci-dessus, jusqu’à ce plafond, compté depuis la fin de son tour. Les missions sans un tel processus ne sont pas concernées."
+    },
+    "TIMON_CHAT_ATTACHMENT_TTL_MS": {
+      "label": "Conservation des pièces jointes du chat",
+      "description": "30 jours par défaut. Les fichiers joints au chat sont supprimés quand leur mission est finie depuis ce temps, jamais pendant qu’elle tourne ; une mission reprise compte de nouveau comme en cours. 0 désactive ce ménage."
+    },
+    "TIMON_PROVIDER_SESSION_TTL_MS": {
+      "label": "Conservation des sessions du fournisseur",
+      "description": "30 jours par défaut. Un CLI qui garde sa conversation dans le dossier de la mission (Codex) peut la reprendre tant que ce dossier existe : il survit à un arrêt, et il est supprimé quand sa mission est finie depuis ce temps, jamais pendant qu’elle tourne ; une mission reprise compte de nouveau comme en cours. 0 désactive ce ménage."
+    },
+    "TIMON_REAP_HUNG_MS": {
+      "label": "Tour silencieux avant arrêt",
+      "description": "45 min par défaut. Un tour en cours est arrêté comme bloqué quand son agent n’a rien produit pendant ce temps : ni sortie, ni avancée d’outil, ni événement. Un long tour qui continue de travailler est laissé tranquille (voir le budget d’un tour ci-dessous). C’est aussi le plafond implicite d’un délai de permission automatique : un délai plus long ne sert à rien."
+    },
+    "TIMON_REAP_TURN_MAX_MS": {
+      "label": "Budget d’un tour",
+      "description": "4 h par défaut, 0 désactive. Plafond de durée d’un tour, même s’il travaille encore : au-delà, le tour s’arrête avec la cause « budget du tour atteint », jamais comme bloqué. Pour une mission autonome, les tours que son CLI ouvre de lui-même (après la fin d’un processus en arrière-plan) comptent pour un seul, depuis la fin du dernier tour lancé par Timon. Un tour qui attend la réponse d’une personne à une permission est épargné."
+    },
+    "TIMON_REAP_CHAT_IDLE_MS": {
+      "label": "Inactivité avant de libérer une conversation",
+      "description": "1 h par défaut. Une conversation dont le tour est fini garde son processus en vie : sans ce délai, elle occuperait pour toujours une place du plafond général. Seul le PROCESSUS s’arrête : la session se reprend, et le message suivant continue la conversation. Bien plus long que le délai des missions autonomes : quelqu’un peut revenir à sa conversation."
+    },
+    "TIMON_REAP_INTERVAL_MS": {
+      "label": "Fréquence de la surveillance",
+      "description": "À quel rythme les missions en vie sont inspectées."
+    },
+    "TIMON_REAP_ORPHAN_GRACE_MS": {
+      "label": "Délai avant d’arrêter une orpheline",
+      "description": "Temps laissé à une mission sans processus vivant avant de la tenir pour orpheline. Évite d’arrêter une mission qui démarre encore."
+    },
+    "TIMON_WORKTREE_GC_ENABLED": {
+      "label": "Ménage automatique des worktrees",
+      "description": "Supprime le worktree et la branche d’une tâche terminée dont le travail est déjà intégré à la base. Une branche non intégrée n’est JAMAIS supprimée, quel que soit l’âge de la tâche."
+    },
+    "TIMON_WORKTREE_GC_GRACE_MIN": {
+      "label": "Délai avant le ménage",
+      "description": "Temps après la clôture d’une tâche avant que son worktree puisse être supprimé. Laisse à la fusion et à la tâche de documentation qui suit le temps d’y travailler."
+    },
+    "TIMON_WORKTREE_GC_REMOTE_TARGET": {
+      "label": "Libérer les worktrees déjà dans la cible distante",
+      "description": "Un travail livré par pull request garde ses worktrees jusqu’à ce que Timon voie la pull request fusionnée. Si elle est fusionnée sur la forge hors de Timon, cela n’arrive jamais : avec ce réglage, le dossier d’une tâche finie part dès que son travail est dans la branche cible du dépôt distant telle que le dernier fetch l’a laissée (origin/main), propre et avec une fusion enregistrée. Sa branche est gardée."
+    },
+    "TIMON_WORKTREE_GC_BUILD_CACHE": {
+      "label": "Supprimer les caches de build des worktrees finis",
+      "description": "Un worktree gardé après la fin de sa tâche (travail pas encore livré, ou non fusionné) contient encore ce que les builds y ont écrit, comme un dossier .next de plusieurs centaines de Mo. Avec ce réglage, un tel dossier part quand toutes les tâches du worktree sont finies, et seulement si git l’ignore."
+    },
+    "TIMON_WORKTREE_ADD_STALL_MS": {
+      "label": "Création d’un worktree sans progression",
+      "description": "2 min par défaut. Créer le worktree d’une tâche peut durer tant que git annonce sa progression, comme sur un gros dépôt ou un disque ralenti par un antivirus. Passé ce délai sans progression, git et les processus qu’il a lancés sont arrêtés, le worktree à moitié fait est supprimé (sa branche est gardée) et la tâche est bloquée avec la raison."
+    },
+    "TIMON_PERMISSION_AUTONOMOUS_TIMEOUT_MS": {
+      "label": "Délai avant refus automatique (missions autonomes)",
+      "description": "Délai COURT, pour une carte Autoriser / Refuser (les formulaires ont le leur), appliqué quand personne n’a pu être prévenu sur son téléphone (Web Push non configuré, aucun abonnement, envoi raté) : personne ne cliquera, et laisser un agent de nuit en attente ne sert à rien. Passé ce délai, la demande est refusée avec un message qui invite l’agent à choisir une autre voie. Si la notification est arrivée, c’est « Délai avant refus automatique (personne prévenue) » qui s’applique. Les conversations ne sont JAMAIS tranchées automatiquement."
+    },
+    "TIMON_PERMISSION_PUSHED_TIMEOUT_MS": {
+      "label": "Délai avant refus automatique (personne prévenue)",
+      "description": "Délai LONG, appliqué dès qu’une notification Web Push est arrivée sur au moins un appareil : quelqu’un est prévenu et peut répondre depuis l’écran verrouillé, on lui laisse le temps. Plafonné à 80 % de « Tour silencieux avant arrêt » (45 min) : au-delà, la mission serait arrêtée avant le refus, ce qui est pire que le refus lui-même."
+    },
+    "TIMON_PERMISSION_FORM_TIMEOUT_MS": {
+      "label": "Délai avant l’expiration d’un formulaire (missions autonomes)",
+      "description": "S’applique à un formulaire ouvert par un agent (`question`, `kanban_plan`) à la place du délai avant refus : un formulaire demande de lire et de choisir, pas un simple clic. Ensuite il expire et l’agent est invité à continuer sans la réponse. Plafonné comme les autres délais à 80 % de « Tour silencieux avant arrêt ». Les conversations n’expirent jamais."
+    },
+    "TIMON_ELICITATION_TIMEOUT_MS": {
+      "label": "Délai avant d’annuler une confirmation MCP",
+      "description": "Un serveur MCP peut demander de confirmer une action ou de remplir quelques champs, et l’agent attend la réponse. Passé ce délai sans réponse, Timon répond « annuler » à votre place et l’agent continue. Les missions autonomes ne demandent jamais : ces demandes sont refusées aussitôt."
+    },
+    "TIMON_PERMISSION_LATE_ANSWER": {
+      "label": "Répondre plus tard à une carte expirée",
+      "description": "Une carte expirée (refus automatique d’une mission autonome, appel abandonné par l’agent, mission finie, redémarrage) garde ses boutons. Votre réponse tardive arrive à la même mission dans un nouveau message qui rappelle la demande, dit qu’elle a expiré et donne votre réponse ; un accord veut dire « vous pouvez le faire maintenant », pas un accord rétroactif. Une tâche Kanban qui n’est plus en cours n’est jamais rouverte : vous recevez une notification à la place. Désactivez pour qu’une carte expirée reste close. Seuls les délais de Timon sont concernés : le délai propre à un agent (celui de Hermes, par exemple) coupe toujours son appel de son côté."
+    },
+    "TIMON_PERMISSION_DETACH_GRACE_MS": {
+      "label": "Délai avant de retirer une carte abandonnée",
+      "description": "Quand l’agent n’attend plus une carte (appel annulé, relais MCP disparu), elle est retirée après ce délai, sauf si le relais s’y reconnecte avant. Plus long que l’attente de reconnexion du relais, pour qu’une connexion perdue ne passe pas pour une annulation."
+    },
+    "TIMON_WAKE_SWEEP_MS": {
+      "label": "Fréquence de lecture des messages",
+      "description": "À quel rythme la boîte des messages entre agents est lue. Fixe le délai maximal avant qu’un message réveille son destinataire."
+    },
+    "TIMON_WAKE_PAIR_MAX_MESSAGES": {
+      "label": "Messages entre deux agents avant retenue",
+      "description": "Nombre maximal de messages que deux agents peuvent échanger, dans les deux sens, dans la fenêtre ci-dessous sans qu’une personne intervienne. Au-delà, leurs messages sont retenus, aucun des deux n’est réveillé par l’autre, et une alerte vous nomme les deux agents. Écrire à l’un d’eux dans le chat les relance. Les retours de tâche et de mission ne comptent jamais."
+    },
+    "TIMON_WAKE_PAIR_WINDOW_MS": {
+      "label": "Fenêtre des messages entre agents",
+      "description": "Fenêtre glissante sur laquelle les messages entre agents ci-dessus sont comptés."
+    },
+    "TIMON_MEMORY_INJECTION_ENABLED": {
+      "label": "Injecter la mémoire dans les consignes",
+      "description": "Ajoute les règles et les pièges appris à la consigne de chaque agent, à son lancement. Désactivé, les agents oublient tout d’une mission à l’autre."
+    },
+    "TIMON_MEMORY_CORE_CAP": {
+      "label": "Règles essentielles injectées (plafond)",
+      "description": "Nombre maximal de règles « essentielles » injectées au lancement. Plus haut = des agents mieux informés, mais une consigne plus lourde à chaque mission."
+    },
+    "TIMON_MEMORY_RECALL_MAX_CHARS": {
+      "label": "Budget de rappel de la mémoire",
+      "description": "Nombre de caractères réservés au rappel de la mémoire dans la consigne. Plafonne le coût en jetons de l’injection.",
+      "unit": "caractères"
+    },
+    "TIMON_MEMORY_SEARCH_CAP": {
+      "label": "Résultats d’une recherche en mémoire",
+      "description": "Nombre de résultats rendus par une recherche en mémoire."
+    },
+    "TIMON_FACT_CAPTURE_ENABLED": {
+      "label": "Retenir les faits à la fin d’une mission",
+      "description": "À la fin de chaque mission, un petit modèle relève les faits marquants (décisions, pièges, préférences). C’est la source de la synthèse de la nuit."
+    },
+    "TIMON_FACT_CAPTURE_MODEL": {
+      "label": "Modèle de capture",
+      "description": "Modèle qui relève les faits à la fin d’une mission. Petit et rapide exprès : le travail est simple et se répète à chaque mission."
+    },
+    "TIMON_MEMORY_PROMOTION_ENABLED": {
+      "label": "Promotion des faits récurrents",
+      "description": "Repère les faits qui reviennent souvent et les propose comme règles durables."
+    },
+    "TIMON_MEMORY_PROMOTE_THRESHOLD": {
+      "label": "Apparitions avant promotion",
+      "description": "Combien de fois un fait doit revenir avant d’être proposé comme règle durable. Plus bas = une mémoire plus réactive, mais plus bruyante."
+    },
+    "TIMON_MEMORY_PROMOTE_INTERVAL_MS": {
+      "label": "Intervalle entre deux passes",
+      "description": "À quel rythme la recherche des faits récurrents tourne."
+    },
+    "TIMON_MEMORY_DECAY_ENABLED": {
+      "label": "Oubli progressif",
+      "description": "Archive les vieux faits sans importance. Réversible : ils vont dans learnings.archive.jsonl. Les règles de projet choisies à la main ne sont jamais touchées."
+    },
+    "TIMON_MEMORY_DECAY_HALFLIFE_DAYS": {
+      "label": "Demi-vie de l’oubli",
+      "description": "Vitesse de l’oubli : après une demi-vie, un fait inutilisé a perdu la moitié de sa note.",
+      "unit": "jours"
+    },
+    "TIMON_MEMORY_DECAY_THRESHOLD": {
+      "label": "Seuil d’archivage",
+      "description": "Note en dessous de laquelle un fait est archivé. Plus haut = un oubli plus fort."
+    },
+    "TIMON_DIGEST_HOT_DAYS": {
+      "label": "Fenêtre des projets actifs",
+      "description": "Durée sans activité après laquelle un projet n’est plus tenu pour « actif » dans le résumé global.",
+      "unit": "jours"
+    },
+    "TIMON_DIGEST_HOT_MAX": {
+      "label": "Projets actifs gardés",
+      "description": "Nombre de projets « actifs » gardés dans le résumé injecté aux agents sans projet."
+    },
+    "TIMON_DIGEST_CHAR_CAP": {
+      "label": "Taille maximale du résumé",
+      "description": "Taille maximale du résumé global. Il est injecté dans la consigne, donc payé en jetons à chaque mission concernée.",
+      "unit": "caractères"
+    },
+    "TIMON_TERMINAL_ENABLED": {
+      "label": "Bouton « Ouvrir un terminal »",
+      "description": "Affiche dans le chat un bouton qui ouvre le terminal de la machine où tourne Timon, dans le dossier de la mission. Désactivé, le bouton disparaît ET le service refuse l’appel."
+    },
+    "TIMON_TERMINAL_COMMAND": {
+      "label": "Commande du terminal",
+      "description": "Programme lancé avec le dossier pour seul argument (hyper, gnome-terminal, x-terminal-emulator…). Aucun shell entre les deux."
+    },
+    "TIMON_TERMINAL_WEB_ENABLED": {
+      "label": "Terminal intégré",
+      "description": "Un terminal dans Timon (bureau, navigateur, téléphone) qui exécute un shell sur cette machine avec l’utilisateur du service. Seuls les comptes qui ont la permission « terminal:open » peuvent en ouvrir un (le superadministrateur toujours). Désactivé, toute nouvelle session et tout rattachement sont refusés."
+    },
+    "TIMON_TERMINAL_WEB_IDLE_MIN": {
+      "label": "Fermer un terminal détaché après",
+      "description": "Un terminal intégré continue de tourner quand sa fenêtre se ferme ou que le téléphone se verrouille, pour qu’une longue commande se termine. Sans fenêtre attachée pendant ce temps, son shell est arrêté."
+    },
+    "TIMON_TERMINAL_WEB_SHELL": {
+      "label": "Shell du terminal intégré",
+      "description": "Programme lancé dans chaque terminal intégré. Vide : votre shell de connexion (PowerShell sous Windows)."
+    },
+    "TIMON_BACKUP_KEEP": {
+      "label": "Sauvegardes gardées",
+      "description": "Nombre d’archives de nuit gardées dans le dossier des sauvegardes de Timon. Juste après chaque sauvegarde, les plus anciennes au-delà de ce nombre sont supprimées."
+    },
+    "TIMON_BACKUP_MAX_AGE_DAYS": {
+      "label": "Supprimer les sauvegardes de plus de",
+      "description": "Les archives plus anciennes sont supprimées juste après chaque sauvegarde, quel que soit leur nombre. La plus récente est toujours gardée. 0 = aucune limite d’âge, seul le nombre ci-dessus compte.",
+      "unit": "jours"
+    },
+    "TIMON_AGENT_TRASH_ENABLED": {
+      "label": "Garder les agents supprimés dans la corbeille",
+      "description": "Supprimer un agent déplace son dossier (configuration, consigne système, documents d’identité, mémoire) dans la corbeille de Timon, d’où il peut être restauré. Désactivé : une suppression est définitive."
+    },
+    "TIMON_AGENT_TRASH_RETENTION_DAYS": {
+      "label": "Vider la corbeille après",
+      "description": "Un agent supprimé est effacé pour de bon ce nombre de jours après sa suppression. 0 = gardé jusqu’à un effacement à la main.",
+      "unit": "jours"
+    },
+    "TIMON_BRAIN_VAULT": {
+      "label": "Dossier du coffre Obsidian",
+      "description": "Chemin de votre premier coffre de notes. Vide = aucun : rien n’est détecté tout seul. Ajoutez d’autres coffres depuis la page Cerveau."
+    },
+    "TIMON_BRAIN_VAULTS": {
+      "label": "Coffres de notes",
+      "description": "Liste JSON des coffres nommés (identifiant, nom, chemin, dossiers exclus), tenue par la page Cerveau quand vous y ajoutez ou retirez un coffre. Le dossier ci-dessus est toujours le premier."
+    },
+    "TIMON_VAULT_AGENT_WRITE": {
+      "label": "Laisser les agents écrire dans le coffre de notes",
+      "description": "Activé : chaque agent peut écrire dans le dossier du coffre sans demander, comme dans son propre projet. Désactivé : une écriture y demande d’abord, ou est refusée sur une mission que personne ne regarde."
+    },
+    "TIMON_VAULT_MCP_SERVER": {
+      "label": "Connecteur de notes gardé pour les agents de tâche",
+      "description": "Identifiant d’un serveur MCP externe, tel que le liste Marketplace → Connecteurs MCP (par exemple le connecteur de compte qui sert vos notes). Les agents de tâche et le bibliothécaire le gardent ; tous les autres connecteurs de compte leur restent fermés. Vide = aucun."
+    },
+    "TIMON_ACCOUNT_CONNECTORS": {
+      "label": "Connecteurs du compte claude.ai",
+      "description": "Les connecteurs que votre compte Claude apporte de lui-même (Gmail, Drive…). blocked : aucun agent ne peut les utiliser. allowed : les agents Claude les utilisent, selon les réglages de chacun. removed : bloqués, et ils n’apparaissent plus nulle part dans Timon. Rien ne change sur votre compte Claude.",
+      "options": {
+        "blocked": "Bloqués",
+        "allowed": "Autorisés",
+        "removed": "Retirés"
+      }
+    },
+    "TIMON_PREAPPROVED_MCP_TOOLS": {
+      "label": "Outils MCP autorisés sans demander",
+      "description": "Noms d’outils séparés par des virgules (mcp__serveur__outil) que tout agent peut appeler sans carte Autoriser / Refuser. N’y mettez que des outils en lecture seule : une écriture reste soumise à une décision."
+    },
+    "TIMON_MCP_STDIO_BRIDGE": {
+      "label": "Exécuter hors de l’agent les serveurs MCP avec variables",
+      "description": "Activé : un serveur MCP local (stdio) qui a des variables d’environnement est lancé par Timon et l’agent le joint à travers Timon, donc ses variables ne sont jamais écrites dans la configuration de l’agent ; s’il ne démarre pas, l’agent tourne sans lui. Les agents qui ne savent pas encore joindre un serveur MCP à travers Timon, comme opencode et Hermes, le lancent eux-mêmes avec ses variables, comme quand ce réglage est désactivé. Désactivé : l’outil de l’agent le lance comme avant, ses variables écrites dans sa configuration."
+    },
+    "TIMON_CHROME_PATH": {
+      "label": "Chrome utilisé pour se connecter depuis le navigateur intégré",
+      "description": "Vide = Google Chrome, puis Microsoft Edge, puis Chromium, trouvés automatiquement. Chemin complet du Chrome, Edge ou Chromium à ouvrir pour « Se connecter avec Chrome » (le fichier doit porter le nom de l’un d’eux) ; utile seulement si le vôtre est installé à un endroit inhabituel, ou en snap ou flatpak."
+    },
+    "TIMON_BROWSER_MAX_LANES": {
+      "label": "Navigateur intégré : groupes d’onglets simultanés",
+      "description": "Combien de groupes d’onglets un profil du navigateur peut tenir à la fois, votre panneau compris. Chaque mission qui navigue en prend un ; une mission qui n’en trouve pas de libre est refusée jusqu’à ce qu’une autre finisse. Prend effet à la mission suivante."
+    },
+    "TIMON_LOG_SYSTEM_PROMPT": {
+      "label": "Journaliser la consigne système complète",
+      "description": "Débogage : très bavard. Écrite dans prompts-<jour>.log, dans le dossier tmp de Timon, pas dans le journal du service."
+    },
+    "TIMON_REMOTE_MCP": {
+      "label": "Accès MCP pour les applications d’IA extérieures",
+      "description": "Désactivé par défaut. Activé : Claude, ChatGPT, Cursor et d’autres applications d’IA peuvent se connecter à ce Timon à l’adresse affichée dans Marketplace → Connecteurs MCP, une fois chacune approuvée par une personne connectée. Il répond aux adresses que Timon a déjà et n’en ouvre aucune autre. Seul l’administrateur l’active."
+    },
+    "TIMON_ORCH_URL": {
+      "label": "Adresse du service pour les agents",
+      "description": "Donnée aux serveurs MCP de Timon lancés dans les missions."
+    },
+    "TIMON_PUBLIC_API_URL": {
+      "label": "Adresse publique de l’API",
+      "description": "Base du redirect_uri OAuth ; doit être joignable depuis le navigateur."
+    },
+    "TIMON_PUBLIC_APP_URL": {
+      "label": "Adresse publique de l’application",
+      "description": "Où la personne revient après une connexion OAuth."
+    },
+    "TIMON_BROWSER_RECORDING_RETENTION_DAYS": {
+      "label": "Garder les enregistrements du navigateur non appris",
+      "description": "Les enregistrements qui ne sont pas devenus un skill sont supprimés après ce nombre de jours. ≤ 0 les garde jusqu’à une suppression à la main.",
+      "unit": "jours"
+    },
+    "TIMON_BROWSER_ANNOTATION_RETENTION_DAYS": {
+      "label": "Garder les annotations ouvertes",
+      "description": "Les annotations ni résolues ni écartées sont supprimées après ce nombre de jours. ≤ 0 les garde jusqu’à une suppression à la main.",
+      "unit": "jours"
+    },
+    "TIMON_BROWSER_ANNOTATION_RESOLVED_RETENTION_DAYS": {
+      "label": "Garder les annotations résolues",
+      "description": "Les annotations résolues ou écartées sont supprimées ce nombre de jours après leur résolution. ≤ 0 les garde jusqu’à une suppression à la main.",
+      "unit": "jours"
+    },
+    "TIMON_ALLOW_HTTP": {
+      "label": "Autoriser l’accès distant en HTTP",
+      "description": "Développement local seulement : sans HTTPS, le jeton distant circule en clair. S’applique au redémarrage de l’application. Une application servie par Docker Compose ignore ce réglage : elle lit TIMON_ALLOW_HTTP dans son .env."
+    },
+    "TIMON_EVENTS_HOT_DAYS": {
+      "label": "Événements gardés dans la base active",
+      "description": "0 = archivage désactivé. Au-delà, les événements plus anciens passent dans ~/.timon/archive/events.db. Ils restent lisibles, mais un export ou une sauvegarde par défaut ne les contient plus.",
+      "unit": "jours"
+    },
+    "TIMON_TRACE_SPANS_RETENTION_DAYS": {
+      "label": "Conservation de la chronologie des missions",
+      "description": "La chronologie d’une mission finie depuis ce temps est supprimée, mais ses totaux d’outils, d’erreurs et de durée restent ; un bouton sur la mission la reconstruit depuis ses événements. Les étapes d’un workflow sont gardées. 0 garde toutes les chronologies.",
+      "unit": "jours"
+    },
+    "TIMON_INTEGRATION_RECEIPT_RETENTION_DAYS": {
+      "label": "Conservation des messages d’intégration livrés",
+      "description": "Les messages livrés par une messagerie sont gardés ce temps pour reconnaître un fournisseur qui les renvoie, puis supprimés. Un message qui a épuisé ses relances est gardé ce temps après son échec, pour que vous puissiez le rejouer. Les messages en cours de traitement ne sont jamais supprimés. 0 les garde sans limite.",
+      "unit": "jours"
+    },
+    "TIMON_LOG_RETENTION_DAYS": {
+      "label": "Conservation des journaux",
+      "description": "Les journaux quotidiens (service, application de bureau, consignes) du dossier tmp de Timon plus anciens que cela sont supprimés. 0 les garde sans limite.",
+      "unit": "jours"
+    },
+    "TIMON_LOG_MAX_MB": {
+      "label": "Taille maximale des journaux",
+      "description": "Au-delà de ce total, les journaux quotidiens les plus anciens sont supprimés d’abord. 0 = sans limite.",
+      "unit": "Mo"
+    },
+    "TIMON_TRACE_SPAN_MAX_BYTES": {
+      "label": "Contenu maximal d’une étape de trace",
+      "description": "Taille maximale de l’entrée et de la sortie d’une étape (arguments et résultat d’un outil) gardées dans trace_spans. Une valeur plus grande est coupée ; la table des événements garde le contenu complet.",
+      "unit": "octets"
+    },
+    "TIMON_HOOK_OUTPUT_MAX_BYTES": {
+      "label": "Sortie maximale d’un hook",
+      "description": "Taille maximale de chaque texte rapporté par un hook du CLI (stdout, stderr, output) dans un événement de mission. Un texte plus grand est coupé et marqué comme tel.",
+      "unit": "octets"
+    },
+    "TIMON_GPT_LIVE_ENABLED": {
+      "label": "Mode conversation GPT-Live",
+      "description": "Ajoute au chat un bouton de conversation vocale en direct. Expérimental : il passe par la connexion ChatGPT du CLI Codex, sur votre abonnement."
+    },
+    "TIMON_GPT_LIVE_PACE": {
+      "label": "Débit de la voix",
+      "description": "À quelle vitesse la voix parle dans une conversation en direct. Demandé au modèle vocal à l’ouverture d’un appel, donc effectif au prochain appel.",
+      "options": {
+        "calm": "Calme",
+        "normal": "Normal",
+        "fast": "Rapide"
+      }
     }
   }
 }

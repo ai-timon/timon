@@ -1,20 +1,35 @@
 'use client';
 
-import { useContext, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { NativeSettingsContext } from '@/lib/plugin-host/settings-graft';
+/** Three memory ceilings set at once, from the memory of the machine. */
+import { useContext, useState, type ReactElement } from 'react';
+import { PillTabs } from '@/components/kit/actions/pill-tabs';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { useKeyRows } from '@/components/settings/settings-key-rows';
+import { NativeSettingsContext, type ResourceMemoryInfo } from '@/lib/plugin-host/settings-graft';
 import { t } from '@/lib/i18n';
+import { formatNumber } from '@/lib/intl';
 
-export function ResourceMemoryPresets() {
+/** `null` from a daemon that measures nothing: there is then no preset to offer. */
+export function useResourceMemory(): ResourceMemoryInfo | null {
+  return useContext(NativeSettingsContext)?.resourceMemory ?? null;
+}
+
+export function ResourceMemoryPresetRow(): ReactElement | null {
   const settings = useContext(NativeSettingsContext);
+  const { rows } = useKeyRows();
   const [saving, setSaving] = useState<number | null>(null);
-  const [message, setMessage] = useState<'saved' | 'error' | null>(null);
+  const [failed, setFailed] = useState(false);
   if (!settings?.resourceMemory) return null;
-  const { resourceMemory, refresh } = settings;
+  const { resourceMemory: { detectedRamGb, presets }, refresh } = settings;
+
+  // The daemon keeps the three ceilings, not the choice they came from.
+  const now = (key: string): number => Number(rows.get(key)?.value);
+  const chosen = presets.find((preset) => preset.missionGb === now('TIMON_MISSION_MEM_MAX_GB')
+    && preset.dayGb === now('TIMON_DAY_MEM_MAX_GB') && preset.nightGb === now('TIMON_NIGHT_MEM_MAX_GB'));
 
   async function apply(ramGb: number) {
     setSaving(ramGb);
-    setMessage(null);
+    setFailed(false);
     try {
       const response = await fetch('/api/ui/settings/resource-memory-preset', {
         method: 'POST',
@@ -23,50 +38,27 @@ export function ResourceMemoryPresets() {
       });
       if (!response.ok) throw new Error('Preset request failed');
       if (!await refresh()) throw new Error('Settings refresh failed');
-      setMessage('saved');
     } catch {
-      setMessage('error');
+      setFailed(true);
     } finally {
       setSaving(null);
     }
   }
 
   return (
-    <section className="space-y-3 py-4" aria-label={t('resourceMemory.title')} aria-busy={saving !== null}>
-      <h3 className="text-[13px] font-medium">{t('resourceMemory.title')}</h3>
-      <p className="text-xs text-muted-foreground">
-        {t('resourceMemory.detected', { ram: resourceMemory.detectedRamGb.toFixed(1), tier: resourceMemory.autoClassGb })}
-      </p>
-      <div className="overflow-x-auto">
-        <table className="w-full max-w-xl text-left text-xs tabular-nums">
-          <thead>
-            <tr className="text-muted-foreground">
-              <th scope="col" className="py-2 pr-3 font-medium">{t('resourceMemory.class')}</th>
-              <th scope="col" className="py-2 pr-3 font-medium">{t('resourceMemory.mission')}</th>
-              <th scope="col" className="py-2 pr-3 font-medium">{t('resourceMemory.day')}</th>
-              <th scope="col" className="py-2 font-medium">{t('resourceMemory.night')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {resourceMemory.presets.map((preset) => (
-              <tr key={preset.ramGb}>
-                <th scope="row" className="py-1 pr-3 font-normal">
-                  <Button variant="outline" size="sm" disabled={saving !== null}
-                    aria-label={t('resourceMemory.apply', { ram: preset.ramGb })}
-                    onClick={() => void apply(preset.ramGb)}>
-                    {saving === preset.ramGb ? t('resourceMemory.saving') : t('resourceMemory.gb', { value: preset.ramGb })}
-                  </Button>
-                </th>
-                <td className="pr-3">{t('resourceMemory.gb', { value: preset.missionGb })}</td>
-                <td className="pr-3">{t('resourceMemory.gb', { value: preset.dayGb })}</td>
-                <td>{t('resourceMemory.gb', { value: preset.nightGb })}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="max-w-[65ch] text-xs text-muted-foreground">{t('resourceMemory.help')}</p>
-      {message && <p role={message === 'error' ? 'alert' : 'status'} className="text-xs">{t(`resourceMemory.${message}`)}</p>}
-    </section>
+    <SettingsRow
+      variant="segmented"
+      title={t('settingsPages.capacity.memoryPreset')}
+      description={t('settingsPages.capacity.detected', { ram: formatNumber(detectedRamGb, { maximumFractionDigits: 1 }) })}
+      hint={t('resourceMemory.help')}
+      error={failed ? t('resourceMemory.error') : undefined}
+      aria-busy={saving !== null}
+      control={({ disabled: _never, ...p }) => (
+        <PillTabs {...p} size="xs" aria-label={t('settingsPages.capacity.memoryPreset')} aria-disabled={saving !== null || undefined}
+          value={String(saving ?? chosen?.ramGb ?? '')}
+          options={presets.map(({ ramGb }) => ({ value: String(ramGb), label: formatNumber(ramGb) }))}
+          onValueChange={(ramGb) => void apply(Number(ramGb))} />
+      )}
+    />
   );
 }

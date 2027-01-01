@@ -26,17 +26,16 @@
     },
     "sounds": {
       "title": "Geluiden",
-      "hint": "Een geluid als er iets gebeurt, voor dit account. Eén geopend tabblad of venster speelt het af, zodra je erin hebt geklikt.",
+      "hint": "Eén geopend tabblad of venster speelt ze af, zodra je erin hebt geklikt",
       "volume": "Volume",
       "muted": "Gedempt",
       "sound": "Geluid",
       "listen": "{sound} beluisteren",
-      "enable": "Geluid voor ‘{event}’",
       "event": {
         "taskStarted": {
           "label": "Taak gestart",
           "description": "Een van je Kanban-taken begint te draaien: één keer per taak, niet opnieuw bij een nieuwe poging. Vervolgstappen voor review, merge en documentatie blijven stil.",
-          "toast": "Ook een melding tonen",
+          "toast": "Melding wanneer een taak start",
           "toastDescription": "Een melding op het scherm met de titel van de taak, ook als het geluid uit staat."
         },
         "taskDone": {
@@ -78,7 +77,9 @@
         "ping": "Ping",
         "rise": "Stijgend",
         "fall": "Dalend"
-      }
+      },
+      "scope": "Voor jou",
+      "more": "Meer acties voor “{event}”"
     },
     "bell": {
       "open": "Meldingen",

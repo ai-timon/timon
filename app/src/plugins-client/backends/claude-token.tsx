@@ -5,7 +5,7 @@
  * provider's page only: the client half of that provider registers it
  * (`plugins-client/provider-claude.tsx`), since the token is its own setting.
  * One row — whether a token is stored. Its action mints one in the app
- * (`claude setup-token` run by the daemon, page and code in a dialog) when the
+ * (`claude setup-token` run by the daemon, page and code under the row) when the
  * daemon offers it; pasting a token printed in a terminal and removing it stay
  * in the "…" menu. Write-only like the vault: the daemon never sends the
  * value back.
@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/kit/actions/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { TonePill } from '@/components/provider-page/provider-status-pill';
@@ -21,8 +21,8 @@ import type { StatusTone } from '@/lib/provider-overview';
 import { t } from '@/lib/i18n';
 import { settingsPath } from '@/lib/settings-path';
 import { apiErrorMessage } from '@/lib/api-error';
-import { SecretValueDialog } from './secret-value-dialog';
-import { HostSignInDialog } from '@/components/provider-cli/host-sign-in-dialog';
+import { SecretValueForm } from './secret-value-form';
+import { HostSignInPanel } from '@/components/provider-cli/host-sign-in-dialog';
 import { useProviderPage } from '@/components/provider-page/provider-page-context';
 
 const API = '/api/ui/backends/claude-token';
@@ -95,18 +95,18 @@ export function ClaudeTokenPanel(): ReactElement | null {
         title={t('providerPage.claudeToken.title')}
         status={<TonePill tone={claudeTokenTone(state)} className="flex">{t(claudeTokenStatusKey(state))}</TonePill>}
         action={inApp ? (
-          <Button type="button" size="sm" variant="outline" className="h-8" disabled={busy} onClick={() => setMinting(true)} data-host-sign-in-offer="token">
+          <Button size="sm" disabled={busy} onClick={() => { setEditing(false); setMinting(true); }} data-host-sign-in-offer="token">
             {t(state.configured ? 'hostSignIn.token.renew' : 'hostSignIn.token.create')}
           </Button>
         ) : (
-          <Button type="button" size="sm" variant="outline" className="h-8" disabled={busy} onClick={() => setEditing(true)}>
+          <Button size="sm" disabled={busy} onClick={() => { setMinting(false); setEditing(true); }}>
             {t(state.configured ? 'providerPage.claudeToken.replace' : 'providerPage.claudeToken.set')}
           </Button>
         )}
         menu={inApp || state.configured ? (
           <>
             {inApp ? (
-              <DropdownMenuItem disabled={busy} onSelect={() => setEditing(true)}>{t('hostSignIn.token.paste')}</DropdownMenuItem>
+              <DropdownMenuItem disabled={busy} onSelect={() => { setMinting(false); setEditing(true); }}>{t('hostSignIn.token.paste')}</DropdownMenuItem>
             ) : null}
             {state.configured ? (
               <DropdownMenuItem variant="destructive" disabled={busy}
@@ -116,22 +116,24 @@ export function ClaudeTokenPanel(): ReactElement | null {
             ) : null}
           </>
         ) : null}
-      />
-      {host && page ? (
-        <HostSignInDialog backend={host.backend} name={page.provider.name} kind="token" open={minting}
-          onOpenChange={setMinting} onDone={() => { void load(); void page.refresh(); }} />
-      ) : null}
-      <SecretValueDialog
-        open={editing}
-        onOpenChange={setEditing}
-        title={t('backendsSettings.claudeToken.title')}
-        description={t('backendsSettings.claudeToken.hint', { settingsPath: settingsPath('system', 'installation') })}
-        label={t('providerPage.claudeToken.field')}
-        // i18n-exempt: token format
-        placeholder="sk-ant-oat01-…"
-        submitLabel={t('backendsSettings.save')}
-        onSubmit={(token) => send('PUT', token)}
-      />
+      >
+        {host && page && minting ? (
+          <HostSignInPanel backend={host.backend} name={page.provider.name} kind="token"
+            onClose={() => setMinting(false)} onDone={() => { void load(); void page.refresh(); }} />
+        ) : null}
+        {editing ? (
+          <SecretValueForm
+            onClose={() => setEditing(false)}
+            title={t('backendsSettings.claudeToken.title')}
+            description={t('backendsSettings.claudeToken.hint', { settingsPath: settingsPath('system', 'installation') })}
+            label={t('providerPage.claudeToken.field')}
+            // i18n-exempt: token format
+            placeholder="sk-ant-oat01-…"
+            submitLabel={t('backendsSettings.save')}
+            onSubmit={(token) => send('PUT', token)}
+          />
+        ) : null}
+      </ProviderSettingRow>
     </ProviderSection>
   );
 }

@@ -2,7 +2,7 @@
 import { installPackageStyles, scopedToPackage } from "@timon/system";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-tinyasr]) .mt-0\\.5, :where([data-timon-in-tinyasr]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-tinyasr]) .flex, :where([data-timon-in-tinyasr]).flex {\ndisplay: flex\n}\n:where([data-timon-in-tinyasr]) .h-1\\.5, :where([data-timon-in-tinyasr]).h-1\\.5 {\nheight: 0.375rem\n}\n:where([data-timon-in-tinyasr]) .h-7, :where([data-timon-in-tinyasr]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-tinyasr]) .h-full, :where([data-timon-in-tinyasr]).h-full {\nheight: 100%\n}\n:where([data-timon-in-tinyasr]) .w-40, :where([data-timon-in-tinyasr]).w-40 {\nwidth: 10rem\n}\n:where([data-timon-in-tinyasr]) .min-w-0, :where([data-timon-in-tinyasr]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-tinyasr]) .max-w-\\[60\\%\\], :where([data-timon-in-tinyasr]).max-w-\\[60\\%\\] {\nmax-width: 60%\n}\n:where([data-timon-in-tinyasr]) .shrink-0, :where([data-timon-in-tinyasr]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-tinyasr]) .items-center, :where([data-timon-in-tinyasr]).items-center {\nalign-items: center\n}\n:where([data-timon-in-tinyasr]) .justify-between, :where([data-timon-in-tinyasr]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-tinyasr]) .gap-3, :where([data-timon-in-tinyasr]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-tinyasr]) :is(.space-y-2 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-tinyasr]):is(.space-y-2 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(0.5rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-tinyasr]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-tinyasr]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-tinyasr]) .overflow-hidden, :where([data-timon-in-tinyasr]).overflow-hidden {\noverflow: hidden\n}\n:where([data-timon-in-tinyasr]) .break-words, :where([data-timon-in-tinyasr]).break-words {\noverflow-wrap: break-word\n}\n:where([data-timon-in-tinyasr]) .rounded-full, :where([data-timon-in-tinyasr]).rounded-full {\nborder-radius: 9999px\n}\n:where([data-timon-in-tinyasr]) .bg-muted, :where([data-timon-in-tinyasr]).bg-muted {\nbackground-color: hsl(var(--muted))\n}\n:where([data-timon-in-tinyasr]) .bg-primary, :where([data-timon-in-tinyasr]).bg-primary {\nbackground-color: hsl(var(--primary))\n}\n:where([data-timon-in-tinyasr]) .text-\\[12px\\], :where([data-timon-in-tinyasr]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-tinyasr]) .text-\\[13px\\], :where([data-timon-in-tinyasr]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-tinyasr]) .text-xs, :where([data-timon-in-tinyasr]).text-xs {\nfont-size: 0.75rem;\nline-height: 1rem\n}\n:where([data-timon-in-tinyasr]) .font-medium, :where([data-timon-in-tinyasr]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-tinyasr]) .tabular-nums, :where([data-timon-in-tinyasr]).tabular-nums {\n--tw-numeric-spacing: tabular-nums;\nfont-variant-numeric: var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)\n}\n:where([data-timon-in-tinyasr]) .leading-snug, :where([data-timon-in-tinyasr]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-tinyasr]) .text-destructive, :where([data-timon-in-tinyasr]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-tinyasr]) .text-muted-foreground, :where([data-timon-in-tinyasr]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-tinyasr]) .underline-offset-2, :where([data-timon-in-tinyasr]).underline-offset-2 {\ntext-underline-offset: 2px\n}\n:where([data-timon-in-tinyasr]) .outline, :where([data-timon-in-tinyasr]).outline {\noutline-style: solid\n}\n:where([data-timon-in-tinyasr]) .filter, :where([data-timon-in-tinyasr]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-tinyasr]) .transition-\\[width\\], :where([data-timon-in-tinyasr]).transition-\\[width\\] {\ntransition-property: width;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-tinyasr]) .running, :where([data-timon-in-tinyasr]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-tinyasr]) .hover\\:underline:hover, :where([data-timon-in-tinyasr]).hover\\:underline:hover {\ntext-decoration-line: underline\n}";
+var styles_default = ":where([data-timon-in-tinyasr]) .flex, :where([data-timon-in-tinyasr]).flex {\ndisplay: flex\n}\n:where([data-timon-in-tinyasr]) .flex-col, :where([data-timon-in-tinyasr]).flex-col {\nflex-direction: column\n}\n:where([data-timon-in-tinyasr]) .gap-2, :where([data-timon-in-tinyasr]).gap-2 {\ngap: 0.5rem\n}\n:where([data-timon-in-tinyasr]) .px-2, :where([data-timon-in-tinyasr]).px-2 {\npadding-left: 0.5rem;\npadding-right: 0.5rem\n}\n:where([data-timon-in-tinyasr]) .px-4, :where([data-timon-in-tinyasr]).px-4 {\npadding-left: 1rem;\npadding-right: 1rem\n}\n:where([data-timon-in-tinyasr]) .py-3, :where([data-timon-in-tinyasr]).py-3 {\npadding-top: 0.75rem;\npadding-bottom: 0.75rem\n}\n:where([data-timon-in-tinyasr]) .text-kit-small, :where([data-timon-in-tinyasr]).text-kit-small {\nfont-size: 12px;\nline-height: 17px;\nletter-spacing: 0em;\nfont-weight: 450\n}\n:where([data-timon-in-tinyasr]) .text-kit-ui, :where([data-timon-in-tinyasr]).text-kit-ui {\nfont-size: 13px;\nline-height: 18px;\nletter-spacing: 0em;\nfont-weight: 500\n}\n:where([data-timon-in-tinyasr]) .tabular-nums, :where([data-timon-in-tinyasr]).tabular-nums {\n--tw-numeric-spacing: tabular-nums;\nfont-variant-numeric: var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)\n}\n:where([data-timon-in-tinyasr]) .text-kit-destructive, :where([data-timon-in-tinyasr]).text-kit-destructive {\n--tw-text-opacity: 1;\ncolor: color-mix(in srgb, var(--kit-destructive) calc(var(--tw-text-opacity, 1) * 100%), transparent)\n}\n:where([data-timon-in-tinyasr]) .text-kit-muted-foreground, :where([data-timon-in-tinyasr]).text-kit-muted-foreground {\n--tw-text-opacity: 1;\ncolor: color-mix(in srgb, var(--kit-muted-foreground) calc(var(--tw-text-opacity, 1) * 100%), transparent)\n}\n:where([data-timon-in-tinyasr]) .underline-offset-2, :where([data-timon-in-tinyasr]).underline-offset-2 {\ntext-underline-offset: 2px\n}\n:where([data-timon-in-tinyasr]) .filter, :where([data-timon-in-tinyasr]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-tinyasr]) .running, :where([data-timon-in-tinyasr]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-tinyasr]) .hover\\:underline:hover, :where([data-timon-in-tinyasr]).hover\\:underline:hover {\ntext-decoration-line: underline\n}";
 
 // src/client/engine.ts
 import { toast } from "@timon/system";
@@ -451,6 +451,7 @@ var de_default = {
   download: "Herunterladen",
   cancel: "Abbrechen",
   delete: "Löschen",
+  deleteConfirm: "Dieses Modell löschen ({language})?",
   retry: "Wiederholen",
   notAllowed: "Dein Konto kann die Einstellungen nicht ändern.",
   unreachable: "Timon konnte den Zustand der TinyASR-Modelle nicht lesen.",
@@ -478,6 +479,7 @@ var en_default = {
   download: "Download",
   cancel: "Cancel",
   delete: "Delete",
+  deleteConfirm: "Delete this model ({language})?",
   retry: "Retry",
   notAllowed: "Your account cannot change the settings.",
   unreachable: "Timon could not read the state of the TinyASR models.",
@@ -505,6 +507,7 @@ var es_default = {
   download: "Descargar",
   cancel: "Cancelar",
   delete: "Eliminar",
+  deleteConfirm: "¿Eliminar este modelo ({language})?",
   retry: "Reintentar",
   notAllowed: "Tu cuenta no puede cambiar los ajustes.",
   unreachable: "Timon no pudo leer el estado de los modelos de TinyASR.",
@@ -532,6 +535,7 @@ var fr_default = {
   download: "Télécharger",
   cancel: "Annuler",
   delete: "Supprimer",
+  deleteConfirm: "Supprimer ce modèle ({language}) ?",
   retry: "Réessayer",
   notAllowed: "Votre compte ne peut pas modifier les réglages.",
   unreachable: "Timon n'a pas pu lire l'état des modèles TinyASR.",
@@ -559,6 +563,7 @@ var it_default = {
   download: "Scarica",
   cancel: "Annulla",
   delete: "Elimina",
+  deleteConfirm: "Eliminare questo modello ({language})?",
   retry: "Riprova",
   notAllowed: "Il tuo account non può modificare le impostazioni.",
   unreachable: "Timon non è riuscito a leggere lo stato dei modelli TinyASR.",
@@ -586,6 +591,7 @@ var ja_default = {
   download: "ダウンロード",
   cancel: "キャンセル",
   delete: "削除",
+  deleteConfirm: "このモデル（{language}）を削除しますか？",
   retry: "再試行",
   notAllowed: "このアカウントでは設定を変更できません。",
   unreachable: "TinyASR モデルの状態を読み取れませんでした。",
@@ -613,6 +619,7 @@ var ko_default = {
   download: "다운로드",
   cancel: "취소",
   delete: "삭제",
+  deleteConfirm: "이 모델({language})을 삭제할까요?",
   retry: "다시 시도",
   notAllowed: "이 계정으로는 설정을 변경할 수 없습니다.",
   unreachable: "TinyASR 모델의 상태를 읽을 수 없습니다.",
@@ -640,6 +647,7 @@ var nl_default = {
   download: "Downloaden",
   cancel: "Annuleren",
   delete: "Verwijderen",
+  deleteConfirm: "Dit model verwijderen ({language})?",
   retry: "Opnieuw proberen",
   notAllowed: "Je account kan de instellingen niet wijzigen.",
   unreachable: "Timon kon de status van de TinyASR-modellen niet lezen.",
@@ -667,6 +675,7 @@ var pl_default = {
   download: "Pobierz",
   cancel: "Anuluj",
   delete: "Usuń",
+  deleteConfirm: "Usunąć ten model ({language})?",
   retry: "Ponów",
   notAllowed: "Twoje konto nie może zmieniać ustawień.",
   unreachable: "Timon nie mógł odczytać stanu modeli TinyASR.",
@@ -694,6 +703,7 @@ var pt_BR_default = {
   download: "Baixar",
   cancel: "Cancelar",
   delete: "Excluir",
+  deleteConfirm: "Excluir este modelo ({language})?",
   retry: "Tentar novamente",
   notAllowed: "Sua conta não pode alterar as configurações.",
   unreachable: "O Timon não conseguiu ler o estado dos modelos do TinyASR.",
@@ -721,6 +731,7 @@ var zh_CN_default = {
   download: "下载",
   cancel: "取消",
   delete: "删除",
+  deleteConfirm: "删除此模型（{language}）？",
   retry: "重试",
   notAllowed: "你的账户无法更改设置。",
   unreachable: "Timon 无法读取 TinyASR 模型的状态。",
@@ -832,8 +843,9 @@ function createEngine(store, recognizer) {
 }
 
 // src/client/panel.tsx
-import { createElement, useEffect, useId, useReducer, useState } from "react";
-import { Button, getLocale as getLocale3, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@timon/ui";
+import { createElement, useEffect, useReducer, useState } from "react";
+import { SettingsSection, useInlineConfirm } from "@timon/system";
+import { getLocale as getLocale3, KitButton, KitProgress, KitSelect, KitSettingsRow } from "@timon/ui";
 var UPSTREAM = "https://huggingface.co/TelegramMessenger/TinyASR";
 var ERRORS = {
   network: "errors.network",
@@ -846,52 +858,78 @@ var ERRORS = {
 function panelOf(store) {
   return function TinyAsrSettings() {
     const [, repaint] = useReducer((n) => n + 1, 0);
-    const languageId = useId();
     useEffect(() => store.subscribe(repaint), []);
     const known = store.snapshot();
-    const language = effectiveLanguage(store, getLocale3());
-    return /* @__PURE__ */ createElement("div", { className: "space-y-4" }, /* @__PURE__ */ createElement("div", { className: "flex items-center justify-between gap-3" }, /* @__PURE__ */ createElement("label", { htmlFor: languageId, className: "text-[13px] font-medium" }, t("language")), /* @__PURE__ */ createElement(Select, { value: language, onValueChange: (next) => {
-      if (isLanguage(next)) store.setLanguage(next);
-    } }, /* @__PURE__ */ createElement(SelectTrigger, { id: languageId, className: "h-7 w-40 max-w-[60%] shrink-0 text-[12px]" }, /* @__PURE__ */ createElement(SelectValue, null)), /* @__PURE__ */ createElement(SelectContent, null, ["en", "fr"].map((code) => /* @__PURE__ */ createElement(SelectItem, { key: code, value: code }, languageName(code)))))), store.failed() ? /* @__PURE__ */ createElement("p", { role: "alert", className: "text-xs text-destructive" }, t("unreachable")) : null, known?.models.map((model) => /* @__PURE__ */ createElement(ModelRow, { key: model.language, model, editable: known.editable, store })), /* @__PURE__ */ createElement("p", { className: "text-xs text-muted-foreground" }, /* @__PURE__ */ createElement("a", { href: UPSTREAM, target: "_blank", rel: "noreferrer noopener", className: "underline-offset-2 hover:underline" }, "TinyASR · Apache-2.0")));
+    return /* @__PURE__ */ createElement("div", { className: "flex flex-col gap-2" }, /* @__PURE__ */ createElement(SettingsSection, { title: "TinyASR" }, /* @__PURE__ */ createElement(
+      KitSettingsRow,
+      {
+        variant: "select",
+        title: t("language"),
+        control: (p) => /* @__PURE__ */ createElement(
+          KitSelect,
+          {
+            ...p,
+            size: "sm",
+            value: effectiveLanguage(store, getLocale3()),
+            onValueChange: (next) => {
+              if (isLanguage(next)) store.setLanguage(next);
+            },
+            options: ["en", "fr"].map((code) => ({ value: code, label: languageName(code) }))
+          }
+        )
+      }
+    ), store.failed() ? /* @__PURE__ */ createElement("p", { role: "alert", className: "px-4 py-3 text-kit-ui text-kit-destructive" }, t("unreachable")) : null, known?.models.map((model) => /* @__PURE__ */ createElement(ModelRow, { key: model.language, model, editable: known.editable, store }))), /* @__PURE__ */ createElement("p", { className: "px-4 text-kit-small text-kit-muted-foreground" }, /* @__PURE__ */ createElement("a", { href: UPSTREAM, target: "_blank", rel: "noreferrer noopener", className: "underline-offset-2 hover:underline" }, "TinyASR · Apache-2.0")));
   };
 }
 function ModelRow({ model, editable, store }) {
   const [removing, setRemoving] = useState(false);
+  const { ask, question } = useInlineConfirm();
   const name = t("model", { language: languageName(model.language, true) });
   const total = megabytes(model.totalBytes);
   const remove = () => {
     setRemoving(true);
     void store.remove(model.language).finally(() => setRemoving(false));
   };
+  const removeIfSure = async () => {
+    if (await ask({ title: t("deleteConfirm", { language: languageName(model.language, true) }), confirmLabel: t("delete"), destructive: true })) remove();
+  };
   const downloading = model.status === "downloading";
   const label = downloading ? t("cancel") : model.status === "ready" ? t("delete") : model.status === "error" ? t("retry") : t("download");
-  return /* @__PURE__ */ createElement("div", { className: "space-y-2" }, /* @__PURE__ */ createElement("div", { className: "flex items-center justify-between gap-3" }, /* @__PURE__ */ createElement("div", { className: "min-w-0" }, /* @__PURE__ */ createElement("p", { className: "text-[13px] font-medium leading-snug" }, name), /* @__PURE__ */ createElement("p", { role: model.error ? "alert" : "status", className: `mt-0.5 break-words text-xs tabular-nums ${model.error ? "text-destructive" : "text-muted-foreground"}` }, downloading ? t("downloading", { received: megabytes(model.receivedBytes), total }) : model.status === "ready" ? t("downloaded", { size: total }) : model.error ? t(ERRORS[model.error], { size: total }) : t("notDownloaded", { size: total }))), /* @__PURE__ */ createElement(
-    Button,
+  const asked = question();
+  return /* @__PURE__ */ createElement(
+    KitSettingsRow,
     {
-      type: "button",
-      variant: "outline",
-      size: "sm",
-      className: "h-7 shrink-0 text-xs",
-      "aria-label": `${label} (${name})`,
-      disabled: !editable || removing,
-      title: editable ? void 0 : t("notAllowed"),
-      onClick: downloading || model.status === "ready" ? remove : () => {
-        void store.add(model.language);
-      }
-    },
-    label
-  )), downloading ? /* @__PURE__ */ createElement(
-    "div",
-    {
-      role: "progressbar",
-      "aria-label": name,
-      "aria-valuemin": 0,
-      "aria-valuemax": model.totalBytes,
-      "aria-valuenow": model.receivedBytes,
-      className: "h-1.5 overflow-hidden rounded-full bg-muted"
-    },
-    /* @__PURE__ */ createElement("div", { className: "h-full rounded-full bg-primary transition-[width]", style: { width: `${model.totalBytes ? model.receivedBytes / model.totalBytes * 100 : 0}%` } })
-  ) : null);
+      variant: "action",
+      title: name,
+      error: model.error ? t(ERRORS[model.error], { size: total }) : void 0,
+      description: model.error || downloading ? void 0 : /* @__PURE__ */ createElement("span", { role: "status", className: "tabular-nums" }, t(model.status === "ready" ? "downloaded" : "notDownloaded", { size: total })),
+      below: asked ?? (downloading ? /* @__PURE__ */ createElement("div", { className: "px-2" }, /* @__PURE__ */ createElement(
+        KitProgress,
+        {
+          className: "text-kit-small tabular-nums",
+          value: model.receivedBytes,
+          max: model.totalBytes,
+          label: t("downloading", { received: megabytes(model.receivedBytes), total })
+        }
+      )) : void 0),
+      control: () => /* @__PURE__ */ createElement(
+        KitButton,
+        {
+          size: "sm",
+          "aria-label": `${label} (${name})`,
+          loading: removing,
+          disabled: !editable,
+          title: editable ? void 0 : t("notAllowed"),
+          onClick: downloading ? remove : model.status === "ready" ? () => {
+            void removeIfSure();
+          } : () => {
+            void store.add(model.language);
+          }
+        },
+        label
+      )
+    }
+  );
 }
 
 // src/client.tsx

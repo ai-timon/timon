@@ -182,6 +182,7 @@ test('a path under /api/missions names its mission, except the exact collections
   assert.equal(missionPathTargetOf('GET', '/api/missions/%73earch'), 'search');
   for (const [method, path] of [
     ['GET', '/api/missions'], ['POST', '/api/missions'], ['GET', '/api/missions/latest'], ['HEAD', '/api/missions/Search/'],
+    ['GET', '/api/missions/conversations'],
     ['POST', '/api/missions/search/reindex'], ['POST', '/api/missions/delegate'], ['GET', '/api/agents/m-1'],
     ['GET', '/api/missions/%E0%A4%A'],
   ] as const) {

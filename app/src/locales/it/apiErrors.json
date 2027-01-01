@@ -68,6 +68,7 @@
     "task_not_mergeable": "Solo un’attività di codice o di merge può essere contrassegnata come integrata.",
     "task_delete_failed": "Non è stato possibile eliminare l’attività. Riprova.",
     "steer_self": "Una missione non può reindirizzare il proprio turno: esegui invece l’istruzione.",
+    "chat_command_failed": "/{command} non ha risposto: il tuo messaggio non è stato inviato.",
     "invalid_reply_to": "La risposta non indica correttamente un messaggio.",
     "reply_target_not_found": "Il messaggio a cui rispondi non fa parte di questa conversazione.",
     "invalid_event_id": "L'identificativo del messaggio non è valido.",

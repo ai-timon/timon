@@ -3,6 +3,7 @@ import * as z from 'zod/mini';
 import { readJobs } from './jobs.js';
 import { serveMcp, type Tool } from './mcp.js';
 import type { Ref } from './work.js';
+import { provideMissionGroups } from './workstreams/groups.js';
 import { registerWorkstreamRoutes } from './workstreams/routes.js';
 import { createWorkstreamService } from './workstreams/service.js';
 import { workstreamTools } from './workstreams/tools.js';
@@ -69,7 +70,8 @@ export async function apply(ctx: PluginContext) {
 
   serveMcp(router, '/mcp', server, [jobStatus(ctx)]);
 
-  const workstreams = createWorkstreamService(ctx);
+  const groups = provideMissionGroups(ctx, request => workstreams.placeMission(request));
+  const workstreams = createWorkstreamService(ctx, account => groups.changed(account));
   registerWorkstreamRoutes(router, workstreams);
   // A server of its own: an agent given the read-only `timon_jobs` must not
   // gain tools that write because the plugin was updated.

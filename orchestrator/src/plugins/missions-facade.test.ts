@@ -410,6 +410,23 @@ test('mission events reach the plugin for the missions it may see, with their or
   await dispose();
 });
 
+test('turn_complete says which quota ended the turn, and a failed move to the next backend says it again', async () => {
+  const { plugin, dispose } = await pluginWith(A, CONTROL);
+  const seen: PluginMissionEvent[] = [];
+  plugin.events.on('turn_complete', (ev) => { seen.push(ev as PluginMissionEvent); });
+  const quota = { backend: 'claude', model: 'opus', kind: 'rate_limit' as const, resetsAt: 5_000, continues: true };
+  bus.publish({ kind: 'turn_complete', missionId: 'm-ada', quota });
+  bus.publish({ kind: 'turn_stranded', missionId: 'm-ada', quota: { ...quota, continues: false } });
+  bus.publish({ kind: 'turn_complete', missionId: 'm-ada' });
+  await settle();
+  assert.deepEqual(seen, [
+    { kind: 'turn_complete', missionId: 'm-ada', agent: 'timon.coder', outcome: 'completed', quota },
+    { kind: 'turn_complete', missionId: 'm-ada', agent: 'timon.coder', outcome: 'failed', quota: { ...quota, continues: false } },
+    { kind: 'turn_complete', missionId: 'm-ada', agent: 'timon.coder', outcome: 'completed' },
+  ]);
+  await dispose();
+});
+
 test('another plugin account\'s transcript never reaches a plugin that may not serve it', async () => {
   const dan = createTestAccount(dbApi, { id: randomUUID(), email: `dan-${randomUUID()}@example.test`, name: 'dan', passwordHash: 'unused' });
   dbApi.createMission('m-dan', 'timon.coder', 'work', undefined, dan.id);

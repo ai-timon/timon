@@ -25,7 +25,8 @@ const ROOT_AUTH: RequestAuth = { kind: 'api-token', user: null, isSuperadmin: tr
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-mission-list-page-test-'));
 
 const { db, dbApi } = await import('./db.js');
-const { registerRoutes, MISSION_LIST_PREVIEW_CHARS } = await import('./plugins-bundled/missions/routes.js');
+const { registerRoutes } = await import('./plugins-bundled/missions/routes.js');
+const { MISSION_LIST_PREVIEW_CHARS } = await import('./plugins-bundled/missions/list-row.js');
 const { missionOriginSql } = await import('./mission-origin.js');
 const { resultModelSql } = await import('./result-model.js');
 
