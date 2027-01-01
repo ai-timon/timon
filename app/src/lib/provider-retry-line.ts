@@ -92,7 +92,11 @@ export function lineOnResult(prev: RetryLine | null, payload: unknown, provider:
   // The turn ended any other way: a success recovers the open series.
   if (!retryLineOpen(prev)) return null;
   const failed = p.is_error === true || (typeof p.subtype === 'string' && p.subtype.startsWith('error'));
-  return failed ? { ...prev, state: 'exhausted' } : { ...prev, state: 'recovered' };
+  if (!failed) return { ...prev, state: 'recovered' };
+  // A scheduled replay already carries the count spent before it; once it has
+  // started, its own attempt is spent too.
+  const timonRetries = prev.timonRetries ?? prev.timon?.attempt;
+  return { ...prev, state: 'exhausted', ...(timonRetries !== undefined ? { timonRetries } : {}) };
 }
 
 /** The agent spoke again: whatever the series was waiting for came back. */
