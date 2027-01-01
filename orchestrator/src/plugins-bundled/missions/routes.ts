@@ -53,7 +53,8 @@ import { CompactBodySchema, compactOperation, defaultCompactDeps, startCompactio
 import { join } from 'node:path';
 import { forgetMissionMedia, openGeneratedMedia } from '../../chat-media.js';
 import { missionSessionIds, purgeMissionFiles, purgeMissionRows, purgeMissionSessions } from '../../mission-purge.js';
-import { sendMedia } from '../../media-send.js';
+import { sendImageBytes, sendMedia } from '../../media-send.js';
+import { readToolImage } from '../../tool-images.js';
 import { MediaRequestSchema, addMissionMedia, mediaErrorResponse } from '../../chat-media-block.js';
 import { ChatPostRequestSchema, MAX_CHAT_POST_CHARS, postAgentMessage } from '../../chat-post.js';
 import { declareOutcome, MissionReportSchema, OUTCOME_SUMMARY_MAX, type DeclaredOutcome } from '../../mission-return.js';
@@ -1576,6 +1577,17 @@ export function registerRoutes(
       return;
     }
     sendMedia(req, res, () => openGeneratedMedia(mission.id, req.params.file), true);
+  });
+
+  // One image of a stored tool result (a file the agent read, a screenshot),
+  // by its event and its two positions there. Same access as the media above.
+  app.get('/api/missions/:id/tool-images/:eventId/:block/:index', (req, res) => {
+    const mission = readMission(req.params.id, viewerFromRequest(req));
+    if (!mission) {
+      res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    sendImageBytes(req, res, () => readToolImage(mission.id, req.params));
   });
 
   // An agent shows a media in its chat: a typed request, checked, fetched or
