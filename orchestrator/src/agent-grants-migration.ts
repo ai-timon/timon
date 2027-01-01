@@ -30,6 +30,15 @@ function isAgentName(name: string): boolean {
   try { validName(name); return true; } catch { return false; }
 }
 
+/**
+ * A `wf.<slug>.<node>` name no agent can have: a node id is any string (spaces,
+ * line breaks, any length), and its grant resolves under that literal name. No
+ * folder can vouch for it, so only an existing workflow node does.
+ */
+function isUnfolderedNodeName(name: string): boolean {
+  return /^wf\.[^]+\.[^]+$/.test(name) && !isAgentName(name);
+}
+
 export function sweepDeletedAgentGrants(): DeletedAgentGrantsSweep {
   const out: DeletedAgentGrantsSweep = { secretGrants: 0, allowlists: 0, parked: 0, dropped: 0 };
   // No agents folder means a home not set up yet, or not mounted: every grant
@@ -38,7 +47,8 @@ export function sweepDeletedAgentGrants(): DeletedAgentGrantsSweep {
   const gone = (name: string) => isAgentName(name) && !existsSync(agentDir(name));
   const workflowNames = dbApi.listWorkflowSecretNames();
   for (const ref of dbApi.listSecretGrantAgents()) {
-    if (gone(ref) && !workflowNames.has(ref)) out.secretGrants += dbApi.deleteSecretGrantsForAgent(ref);
+    if (workflowNames.has(ref)) continue;
+    if (gone(ref) || isUnfolderedNodeName(ref)) out.secretGrants += dbApi.deleteSecretGrantsForAgent(ref);
   }
   out.allowlists = rewriteAgentNameGrants((name) => !gone(name));
   const newest = new Map<string, string>();

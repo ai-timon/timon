@@ -227,6 +227,32 @@ test('the boot sweep revokes the node grants a workflow deleted earlier left', (
   assert.deepEqual(injected('wf.left.y'), ['EVERYONE']);
 });
 
+test('the boot sweep revokes the left node grants whose node id is no agent name, so a recreation gets nothing', () => {
+  const nodes = [{ id: 'odd name', type: 'script' }, { id: 'call/2', type: 'http' }, { id: 'two\nlines', type: 'script' }];
+  const names = nodes.map((node) => `wf.oddleft.${node.id}`);
+  const id = workflow('oddleft', nodes);
+  workflow('oddstay', nodes);
+  secret('ODD_TOKEN', [
+    ...names.map((name): [string, string] => ['agent', name]),
+    ['agent', 'wf.oddstay.odd name'], ['agent', 'wf.oddstay.call/2'],
+    // Neither a node's name nor an agent's: nothing says what it is, the sweep leaves it.
+    ['agent', 'some principal'], ['agent', 'wf. principal'],
+  ]);
+  for (const name of names) assert.deepEqual(injected(name), ['EVERYONE', 'ODD_TOKEN'], 'witness: granted before the deletion');
+  // As a deletion did before: the row left, the grants stayed.
+  db.prepare('DELETE FROM workflows WHERE id = ?').run(id);
+
+  assert.equal(sweepDeletedAgentGrants().secretGrants, names.length);
+  workflow('oddleft', nodes);
+
+  for (const name of names) assert.deepEqual(injected(name), ['EVERYONE'], name);
+  assert.deepEqual(injected('wf.oddstay.odd name'), ['EVERYONE', 'ODD_TOKEN'], 'a node of a workflow that stays');
+  assert.deepEqual(injected('wf.oddstay.call/2'), ['EVERYONE', 'ODD_TOKEN']);
+  assert.deepEqual(injected('some principal'), ['EVERYONE', 'ODD_TOKEN']);
+  assert.deepEqual(injected('wf. principal'), ['EVERYONE', 'ODD_TOKEN']);
+  assert.equal(sweepDeletedAgentGrants().secretGrants, 0, 'idempotent');
+});
+
 test('a workflow recreated under the same slug gets none of the old node grants', () => {
   const id = workflow('twin', [{ id: 'y', type: 'script' }]);
   // `wf.twin.a.b` is node `a.b` of `twin` and node `b` of `twin.a`: names may hold dots.
