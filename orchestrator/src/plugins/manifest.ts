@@ -452,6 +452,7 @@ export const SLOT_API_VERSIONS: Readonly<Record<string, number>> = Object.freeze
   'voice.engine': 40, 'speech.engine': 40, 'call.bubble': 40,
   'mcp.lead': 42,
   'call.sphere.style': 43,
+  'mission.row': 45,
   notices: 17,
   'notices.card': 17,
   'updates.dialog': 17,
