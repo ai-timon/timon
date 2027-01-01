@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { ISLAND_ICON_CHAT, ISLAND_ICON_NETWORK } from '@/lib/island-tab-icons';
+import { ISLAND_ICON_CHAT, ISLAND_ICON_NETWORK, ISLAND_ICON_PIN } from '@/lib/island-tab-icons';
 import { RecentMissions } from './starter-widgets';
 import { MissionLivenessBadge } from './missions/liveness-badge';
 import { registerWidget } from './widget';
@@ -24,6 +24,7 @@ import { FenceGrantCard } from '@/components/chat/fence-grant-card';
 import { ElicitationCard } from '@/components/chat/elicitation-card';
 import { CHAT_ELICITATION_SLOT, CHAT_FENCE_GRANT_SLOT, CHAT_MEDIA_SLOT } from '@/lib/plugin-host/slots';
 import { EGRESS_ISLAND_KEY, parseEgressIslandParams } from '@/lib/egress';
+import { PINNED_MESSAGES_ISLAND_KEY, parsePinnedMessagesParams } from '@/lib/pinned-messages-island';
 import { pictoSvg } from '@/lib/picto';
 
 // Loaded on demand (docs/BUNDLE-SIZE.md): statically imported, every page of the app paid for it.
@@ -31,6 +32,7 @@ const DelegationsWidget = dynamic(() => import('./missions/delegations-widget').
 // Framed by the host (`frame` left to `tile`): the props it is typed with never reach it.
 const EgressWidget = dynamic<WidgetProps>(() => import('./missions/egress-view').then((m) => m.EgressWidget), { ssr: false });
 const EgressIsland = dynamic(() => import('./missions/egress-view').then((m) => m.EgressIsland), { ssr: false });
+const PinnedMessagesIsland = dynamic(() => import('./missions/pinned-messages-island').then((m) => m.PinnedMessagesIsland), { ssr: false });
 // The vault's card plus the "opened after the launch" lines (its own dates come from the vault).
 const MissionSecretsWidget = dynamic<WidgetProps>(() => import('./missions/mission-secrets-opened').then((m) => m.MissionSecretsCard), { ssr: false });
 const SeriesPlanDefaultSettings = dynamic(() => import('./missions/series-plan-default-settings').then((m) => m.SeriesPlanDefaultSettings), { ssr: false });
@@ -86,6 +88,20 @@ export const coreMissionsClient: BundledClientPlugin = {
         minWidth: 300,
       },
     }, EgressIsland);
+    // The messages the person pinned in a conversation, beside it.
+    ctx.register({
+      slot: 'island.content',
+      key: PINNED_MESSAGES_ISLAND_KEY,
+      island: {
+        title: t('pinnedMessages.title'),
+        icon: ISLAND_ICON_PIN,
+        parseParams: parsePinnedMessagesParams,
+        params: {
+          missionId: { type: 'string', nullable: true, maxLength: 128, description: 'Conversation whose pinned messages it lists; null follows the one the chat page shows.' },
+        },
+        volatileParams: ['missionId'],
+      },
+    }, PinnedMessagesIsland);
     // Which of working / turn done / open / interrupted a mission is: `running`
     // alone cannot tell a live process from a finished turn.
     ctx.register({ slot: 'mission.card.badge', order: 10 }, MissionLivenessBadge);

@@ -2,7 +2,7 @@
 
 /**
  * The actions under a chat bubble: copy, copy as Markdown, reply, read aloud,
- * and edit one of the user's own messages.
+ * edit one of the user's own messages, and pin.
  *
  * They are the product's occupants of a LIST slot, `chat.message.action`: a
  * plugin adds its own button beside them with `ctx.slots.register`, and reads
@@ -16,13 +16,14 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Check, Copy, FileCode2, Pencil, Reply, Square, Volume2 } from 'lucide-react';
+import { Check, Copy, FileCode2, Pencil, Pin, Reply, Square, Volume2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
 import { t as i18n } from '@/lib/i18n';
 import { copyToClipboard } from '@/lib/clipboard';
 import { regionalTag } from '@/lib/intl';
+import { setMessagePinned, useMessagePins } from '@/lib/message-pins';
 import { Slot } from '@/lib/plugin-host/render';
 import { declareSlot, register, slotKind } from '@/lib/plugin-host/slots';
 import { Button } from '@/components/ui/button';
@@ -146,7 +147,7 @@ export function mountMessageActionSlot(): () => void {
       undo.push(declareSlot(CHAT_MESSAGE_ACTION_SLOT, 'list', 'chat-message'));
     }
     // Low orders: a plugin's button, which says nothing, lands after them.
-    for (const [order, Component] of [[10, CopyAction], [20, CopyMarkdownAction], [30, ReplyAction], [40, ReadAloudAction], [50, EditAction]] as const) {
+    for (const [order, Component] of [[10, CopyAction], [20, CopyMarkdownAction], [30, ReplyAction], [40, ReadAloudAction], [50, EditAction], [60, PinAction]] as const) {
       undo.push(register({ slot: CHAT_MESSAGE_ACTION_SLOT, pluginId: '@timon/missions', order }, Component));
     }
   }
@@ -364,6 +365,26 @@ function EditAction() {
         )}
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+/** Pins this message for the person, or takes the pin off: the "Pinned" panel
+ *  lists them. Absent where they may have no pins (`lib/message-pins.ts`). */
+function PinAction() {
+  const message = useChatMessage();
+  const pins = useMessagePins(message?.missionId ?? null);
+  if (!message || message.eventId === null || message.missionId === null || pins === null || typeof pins === 'string') return null;
+  const { missionId, eventId } = message;
+  const pinned = pins.pins.some((pin) => pin.eventId === eventId);
+  return (
+    <MessageActionButton
+      label={i18n(pinned ? 'missionRail.unpin' : 'missionRail.pin')}
+      onClick={() => void setMessagePinned(missionId, eventId, !pinned)}
+      pressed={pinned}
+      active={pinned}
+    >
+      <Pin className={cn('size-4', pinned && 'fill-current')} />
+    </MessageActionButton>
   );
 }
 

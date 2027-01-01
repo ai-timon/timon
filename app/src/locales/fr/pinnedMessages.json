@@ -1,0 +1,11 @@
+{
+  "pinnedMessages": {
+    "title": "Épinglés",
+    "empty": "Épinglez un message pour le retrouver ici d’un clic.",
+    "unavailable": "Vous ne pouvez pas épingler de message dans cette conversation.",
+    "loadFailed": "Impossible de charger les messages épinglés.",
+    "pinFailed": "Impossible d’épingler le message",
+    "unpinFailed": "Impossible de désépingler le message",
+    "messageGone": "Ce message n’est plus dans la conversation."
+  }
+}

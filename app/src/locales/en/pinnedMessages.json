@@ -1,0 +1,11 @@
+{
+  "pinnedMessages": {
+    "title": "Pinned",
+    "empty": "Pin a message to find it here in one click.",
+    "unavailable": "You cannot pin messages in this conversation.",
+    "loadFailed": "Could not load the pinned messages.",
+    "pinFailed": "Could not pin the message",
+    "unpinFailed": "Could not unpin the message",
+    "messageGone": "This message is no longer in the conversation."
+  }
+}

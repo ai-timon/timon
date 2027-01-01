@@ -24,6 +24,7 @@ import { useGlassBubble } from '@/components/chat/glass-bubbles';
 import { renderToolJson, tryRenderToolJson } from '@/lib/tool-json';
 import Link from 'next/link';
 import { Fragment, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { EGRESS_DEEP_LINK_PARAM } from '@/lib/egress';
 import { useEgressDeepLink } from '@/lib/egress-deep-link';
@@ -316,7 +317,10 @@ import { ChatComposerSlot } from '@/components/chat/composer';
 import { ChatReadOnlySlot } from '@/components/chat/read-only-chat';
 import { isOwnerOnlyCard, missionAccessOf, type MissionAccess } from '@/lib/mission-sharing';
 import { ChatEditProvider, ComposerReplyProvider, MessageActionBar, MessageEditor, RewindMarker, mountMessageActionSlot, useEditingMessage, type ChatEditApi, type ComposerReply } from '@/components/chat/message-actions';
-import { ReplyQuote } from '@/components/chat/reply-quote';
+import { ReplyQuote, scrollToMessage } from '@/components/chat/reply-quote';
+import { PinnedMessagesButton } from '@/components/chat/pinned-messages-button';
+import { loadMessagePins, useMessagePins } from '@/lib/message-pins';
+import { settleMessageReveal, useMessageReveal } from '@/lib/message-reveal';
 import type { SetupAvatarRequest } from '@/components/chat/setup-avatar-card';
 import { DelegationsBar } from '@/components/chat/delegations-bar';
 import { SubagentRunsBar } from '@/components/chat/subagent-runs-bar';
@@ -1567,6 +1571,8 @@ export function ChatClient({
   /** The conversation bind under way (`bindMission`), `null` once the newest
    *  one has ended: until then nothing is sent, as before the opening. */
   const bindInFlight = useRef<object | null>(null);
+  /** Binds ended so far: what waits for one to be over runs again. */
+  const [binds, setBinds] = useState(0);
   /** The conversation on screen whose load failed or timed out: nothing is
    *  bound, and a send must not start a conversation of its own behind it.
    *  Cleared by the next bind (picking it again retries) and by "New
@@ -1779,6 +1785,10 @@ export function ChatClient({
   // and does nothing else in it (the daemon refuses every other gesture).
   const [missionAccess, setMissionAccess] = useState<{ missionId: string; access: MissionAccess } | null>(null);
   const readOnly = Boolean(currentMissionId && missionAccess?.missionId === currentMissionId && missionAccess.access === 'read');
+  /** The conversation whose messages the person may pin: their own, in a chat that has room for the list. */
+  const pinnable = !compact && !setup && !readOnly && missionAccess?.missionId === currentMissionId ? currentMissionId : null;
+  const showPinned = useMessagePins(pinnable) !== 'refused' && pinnable !== null;
+  useEffect(() => { if (pinnable) void loadMessagePins(pinnable); }, [pinnable]);
   /** The bound mission is a chat a person started (not a task, a routine or a
    *  sub-mission): the only kind a rewind is offered on. */
   const [interactiveMission, setInteractiveMission] = useState<string | null>(null);
@@ -3461,6 +3471,7 @@ export function ChatClient({
       clearTimeout(timeout);
       if (bindInFlight.current === mine) {
         bindInFlight.current = null;
+        setBinds((n) => n + 1);
         redrawCall.current();
       }
     }
@@ -3861,6 +3872,43 @@ export function ChatClient({
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A pinned message picked in the list: read back to it like the deep link to a
+  // card above, then scrolled to and flashed like a quoted message.
+  const asked = useMessageReveal();
+  const reveal = asked && asked.missionId === pinnable && routeVisible && islandActive ? asked : null;
+  useEffect(() => {
+    // Not bound yet, or a page on its way: this runs again once it is in.
+    if (!reveal || activeMissionId.current !== reveal.missionId || loadingOlder.current) return;
+    const giveUp = (key: string) => {
+      settleMessageReveal(reveal);
+      toast.info(i18n(key));
+    };
+    const index = messages.findIndex((m) => m.eventId === reveal.eventId);
+    if (index < 0) {
+      const { oldestId } = historyCursor.current;
+      if (!hasOlderHistory || (oldestId !== null && oldestId <= reveal.eventId)) {
+        // Cut elsewhere since the list was read.
+        giveUp('pinnedMessages.messageGone');
+        void loadMessagePins(reveal.missionId);
+        return;
+      }
+      void loadOlderHistory().then((added) => { if (!added) giveUp('chatPage.replyTargetNotLoaded'); });
+      return;
+    }
+    const anchor = anchorRevealing(messages, threadStart, index);
+    if (anchor) { setThreadAnchor(anchor); return; }
+    // Two frames, as for a card: mounted, then laid out.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        settleMessageReveal(reveal);
+        // At once: a smooth scroll starts at the end of the thread, which
+        // takes it back there as the older bubbles get their height.
+        scrollToMessage(reveal.eventId, scrollRef.current ?? undefined, 'instant');
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [reveal, messages, threadStart, hasOlderHistory, binds, loadOlderHistory]);
 
   const showOlderMessages = useCallback(() => {
     // The mounted window is the whole loaded thread: the next page is on the daemon.
@@ -6556,6 +6604,8 @@ export function ChatClient({
     }
     const { restored } = await r.json() as { restored: { text: string; images: Array<{ media_type: string; data: string }> } };
     setEditingId(null);
+    // What was cut took its pins off the list.
+    if (pinnable) void loadMessagePins(pinnable);
     // The cached copy still holds the rewound rows, and a delta only adds.
     // Not reloaded (failed, or another conversation picked meanwhile): the new
     // text must not start a conversation of its own. It waits as the draft of
@@ -6571,7 +6621,7 @@ export function ChatClient({
     editedTurn.current = { text, images: restored.images };
     void sendRef.current();
     return true;
-  }, [agent.name, bindMission, setInput]);
+  }, [agent.name, bindMission, setInput, pinnable]);
   /** Takes the rewinds back when the edited message did not go out: the
    *  thread reloads whole. */
   const undoRewind = useCallback(async () => {
@@ -6582,8 +6632,9 @@ export function ChatClient({
       toast.error(i18n('chatPage.rewindUndoFailed'));
       return;
     }
+    if (pinnable) void loadMessagePins(pinnable);
     await bindMission(missionId, true);
-  }, [bindMission]);
+  }, [bindMission, pinnable]);
   const lastMsg = messages[messages.length - 1];
   // Not while a turn starts: the edited message is on its way, the cut is not a dead end.
   const undoableId = !thinking && lastMsg?.role === 'notice' && lastMsg.rewindMark ? lastMsg.id : null;
@@ -6636,22 +6687,30 @@ export function ChatClient({
               <ThreadHandles onChange={(largeur, persist) => setThreadWidth(largeur, persist)} onReset={() => setThreadWidth(null)} />
             </div>
           )}
-          {/* On a phone the title is in the top bar. */}
-          {!phone && appearance.showTitle && conversationTitle && (
+          {/* On a phone the title is in the top bar, and the button in its sheet. */}
+          {!phone && ((appearance.showTitle && conversationTitle) || showPinned) && (
             <div className={cn(
-              'relative z-10 flex min-w-0 shrink-0 justify-center pt-1',
+              'relative z-10 grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center pt-1',
               !dense && 'mx-auto w-[calc(100%-var(--chat-pad)*2)]',
               !dense && !larg && 'max-w-[calc(var(--chat-col,780px)+48px)]',
             )}>
-              <h2
-                title={conversationTitle}
-                data-testid="chat-conversation-title"
-                className="min-w-0 max-w-full truncate px-3 text-center text-[12.5px] font-medium text-muted-foreground"
-              >
-                {conversationTitle}
-              </h2>
+              {appearance.showTitle && conversationTitle && (
+                <h2
+                  title={conversationTitle}
+                  data-testid="chat-conversation-title"
+                  className="col-start-2 min-w-0 max-w-full truncate px-3 text-center text-[12.5px] font-medium text-muted-foreground"
+                >
+                  {conversationTitle}
+                </h2>
+              )}
+              {showPinned && (
+                <div className="col-start-3 flex justify-end pe-2">
+                  <PinnedMessagesButton missionId={inIsland ? currentMissionId : null} />
+                </div>
+              )}
             </div>
           )}
+          {showPinned && phoneTools && createPortal(<PinnedMessagesButton sheet missionId={inIsland ? currentMissionId : null} />, phoneTools)}
           <div ref={scrollRef} data-chat-thread="" className={cn(
             // The bar appears under the pointer and nowhere else. Hidden
             // outright, it read cleanly but left no way to jump to a precise

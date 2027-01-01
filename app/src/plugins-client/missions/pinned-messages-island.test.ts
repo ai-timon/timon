@@ -1,0 +1,178 @@
+/**
+ * The pinned messages panel: what its list shows, what a click and the cross do, and what
+ * it says with nothing to list. And which conversation it opens on.
+ */
+import { afterEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle } from '@/lib/island-bus';
+import { movePinnedMessages, openPinnedMessages, parsePinnedMessagesParams, PINNED_MESSAGES_ISLAND_TYPE } from '@/lib/pinned-messages-island';
+import { HOST_ROUTE, type IslandContent, type IslandParams, type IslandTab } from '@/lib/island-tree';
+
+const env = makeEnv();
+
+async function makeEnv() {
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
+  const install = (key: string, value: unknown) => {
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  };
+  for (const key of [
+    'window', 'self', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'NodeFilter', 'DocumentFragment',
+    'MutationObserver', 'CustomEvent', 'Event', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame',
+  ] as const) install(key, dom.window[key]);
+  install('EventSource', class { close() {} addEventListener() {} removeEventListener() {} });
+  install('IS_REACT_ACT_ENVIRONMENT', true);
+  const React = await import('react');
+  install('React', React);
+  return { React, install };
+}
+
+type Served = { status?: number; pins?: unknown[] };
+const AGENT_PIN = { event_id: 12, role: 'agent', timestamp: 1_000, text: 'From **60 euros**.\n\nBelow, it costs 6 euros.', pinned_at: 3 };
+const HUMAN_PIN = { event_id: 7, role: 'user', timestamp: 500, text: 'Keep a white background, no *animation*.', pinned_at: 2 };
+
+let withdraw = () => {};
+afterEach(() => { withdraw(); withdraw = () => {}; });
+
+function workspace(tabs: IslandTab[], narrow = false) {
+  const opened: { content: IslandContent; edge: string }[] = [];
+  const activated: string[] = [];
+  const moved: { tab: string; params: IslandParams }[] = [];
+  const handle: IslandWorkspaceHandle = {
+    open: (content, edge) => { opened.push({ content, edge }); return true; },
+    setParams: (tab, params) => { moved.push({ tab, params }); return true; },
+    activate: (tab) => { activated.push(tab); },
+    close() {},
+  };
+  withdraw = announceIslandWorkspace(handle);
+  publishIslandTabs(handle, tabs, narrow);
+  return { opened, activated, moved };
+}
+
+async function paint(served: Served, params: IslandParams = { missionId: 'm1' }) {
+  const { React, install } = await env;
+  const calls: string[] = [];
+  install('fetch', async (url: string) => {
+    if (url.endsWith('/message-pins')) {
+      calls.push('read');
+      if (served.status) return new Response('{}', { status: served.status });
+      return Response.json({ agent_name: 'sable.main', owner: { id: 'u1', name: 'Alex', avatar_url: null }, pins: served.pins ?? [] });
+    }
+    const change = /\/messages\/(\d+)\/(pin|unpin)$/.exec(url);
+    if (change) { calls.push(`${change[2]} ${change[1]}`); served.pins = []; return Response.json({ ok: true }); }
+    return Response.json({ agents: [{ name: 'sable.main', display_name: 'Sable' }] });
+  });
+  const { forgetAllChatMissions } = await import('@/lib/chat-mission-cache');
+  forgetAllChatMissions();
+  const { setLocale } = await import('@/lib/i18n');
+  setLocale('en');
+  const { IslandContentContext } = await import('@/components/islands/island-content');
+  const { PinnedMessagesIsland } = await import('./pinned-messages-island');
+  const { createRoot } = await import('react-dom/client');
+  const root = createRoot(document.getElementById('root')!);
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
+  };
+  const island = {
+    islandId: 'i', tabId: 't', type: PINNED_MESSAGES_ISLAND_TYPE, params, setParams() {}, setTitle() {}, close() {}, focused: true, active: true, primary: true,
+  };
+  await React.act(async () => {
+    root.render(React.createElement(IslandContentContext.Provider, { value: island }, React.createElement(PinnedMessagesIsland)));
+  });
+  await settle();
+  return {
+    calls,
+    text: () => document.body.textContent ?? '',
+    rows: () => Array.from(document.querySelectorAll('li')).map((li) => li.textContent ?? ''),
+    click: async (button: Element | null | undefined) => {
+      assert.ok(button, 'the button is there');
+      await React.act(async () => { (button as HTMLButtonElement).click(); });
+      await settle();
+    },
+    done: async () => { await React.act(async () => { root.unmount(); }); },
+  };
+}
+
+test('the list keeps the daemon\'s order and shows who said it and the words as read', async () => {
+  const panel = await paint({ pins: [AGENT_PIN, HUMAN_PIN] });
+  try {
+    const [first, second] = panel.rows();
+    assert.match(first!, /^Sable.*From 60 euros\.\s+Below, it costs 6 euros\.$/s);
+    assert.match(second!, /^Alex.*Keep a white background, no \*animation\*\.$/, 'a person writes plain text');
+  } finally { await panel.done(); }
+});
+
+test('the cross unpins, and the empty list says what it is for', async () => {
+  const panel = await paint({ pins: [AGENT_PIN] });
+  try {
+    await panel.click(document.querySelector('li button[aria-label="Unpin"]'));
+    assert.deepEqual(panel.calls, ['read', 'unpin 12', 'read']);
+    assert.deepEqual(panel.rows(), []);
+    assert.match(panel.text(), /Pin a message to find it here in one click\./);
+  } finally { await panel.done(); }
+});
+
+test('a conversation whose pins are refused says so; a failed read can be tried again', async () => {
+  const refused = await paint({ status: 404 });
+  try { assert.match(refused.text(), /You cannot pin messages in this conversation\./); } finally { await refused.done(); }
+  const served: Served = { status: 500 };
+  const failed = await paint(served);
+  try {
+    assert.match(failed.text(), /Could not load the pinned messages\./);
+    delete served.status;
+    served.pins = [AGENT_PIN];
+    await failed.click(document.querySelector('button'));
+    assert.equal(failed.rows().length, 1);
+  } finally { await failed.done(); }
+});
+
+test('a click asks for the message and brings its chat forward, opening it again if it was closed', async () => {
+  const chatTab: IslandTab = { id: 'chat', content: { type: '@timon/missions:chat', params: { agent: 'sable.main', missionId: 'm1', fresh: false } } };
+  const shown = workspace([chatTab]);
+  const first = await paint({ pins: [AGENT_PIN] });
+  try {
+    await first.click(document.querySelector('li button'));
+    assert.deepEqual(shown.activated, ['chat']);
+    assert.deepEqual(shown.opened, []);
+  } finally { await first.done(); }
+
+  withdraw();
+  const closed = workspace([]);
+  const second = await paint({ pins: [AGENT_PIN] });
+  try {
+    await second.click(document.querySelector('li button'));
+    assert.deepEqual(closed.opened, [{ content: chatTab.content, edge: 'left' }]);
+  } finally { await second.done(); }
+});
+
+test('the panel opens once: beside the chat, as a tab on a phone, then it is only brought forward', () => {
+  const page: IslandTab = { id: 'page', content: { type: HOST_ROUTE, params: {} } };
+  const content = { type: PINNED_MESSAGES_ISLAND_TYPE, params: { missionId: null } };
+  const wide = workspace([page]);
+  openPinnedMessages({ present: true, narrow: false, tabs: [page] }, null);
+  openPinnedMessages({ present: true, narrow: true, tabs: [page] }, null);
+  assert.deepEqual(wide.opened, [{ content, edge: 'right' }, { content, edge: 'center' }]);
+  openPinnedMessages({ present: true, narrow: false, tabs: [page, { id: 'pinned', content }] }, null);
+  assert.deepEqual(wide.activated, ['pinned']);
+  assert.equal(wide.opened.length, 2);
+});
+
+test('the panel of an island\'s chat follows it to another conversation; the page\'s is left alone', () => {
+  const tabs: IslandTab[] = [
+    { id: 'page-pinned', content: { type: PINNED_MESSAGES_ISLAND_TYPE, params: { missionId: null } } },
+    { id: 'pinned', content: { type: PINNED_MESSAGES_ISLAND_TYPE, params: { missionId: 'm1' } } },
+  ];
+  const { moved } = workspace(tabs);
+  movePinnedMessages(null, 'm2');
+  movePinnedMessages('m9', 'm2');
+  movePinnedMessages('m1', 'm2');
+  assert.deepEqual(moved, [{ tab: 'pinned', params: { missionId: 'm2' } }]);
+});
+
+test('params: a conversation id, or null for the page\'s', () => {
+  assert.deepEqual(parsePinnedMessagesParams({}), { missionId: null });
+  assert.deepEqual(parsePinnedMessagesParams({ missionId: 'm-1' }), { missionId: 'm-1' });
+  for (const bad of [null, 'm1', { missionId: '../x' }, { missionId: 3 }, { missionId: 'a'.repeat(129) }]) {
+    assert.equal(parsePinnedMessagesParams(bad), null);
+  }
+});

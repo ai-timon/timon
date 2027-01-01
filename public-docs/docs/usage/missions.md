@@ -325,8 +325,9 @@ Hover a message to show its buttons; each one says what it does when you point a
 - **Copy as Markdown** copies the agent's answer with its formatting (headings, lists, code blocks, links), ready to paste into a document or a ticket.
 - **Reply** answers that message.
 - **Read aloud** reads it with your system's voice.
+- **Pin** keeps the message in the conversation's list of pinned messages: see [Pinned messages](#pinned-messages).
 
-Under your own messages, **Copy** and **Reply** are there too. **Edit** changes the message and sends it again, dropping what followed it: see [Editing a message](./edit-message.md).
+Under your own messages, **Copy**, **Reply** and **Pin** are there too. **Edit** changes the message and sends it again, dropping what followed it: see [Editing a message](./edit-message.md).
 
 To ask about a specific passage, select text in an agent's message and click **Quote in chat**. The selection appears in a strip above your draft. Click it to find the source message or use its cross to remove it. Timon sends the full selection with your question and keeps supported formatting such as emphasis, lists and code. You can also select text using your browser's caret navigation and press **Alt+Shift+C**. Timon announces that the quote was added and focuses the message box. Add your question and send it when ready.
 
@@ -335,6 +336,16 @@ To ask about a specific passage, select text in an agent's message and click **Q
 **Reply** puts a strip above the message box with the start of the message you answer; type and send as usual. Click the strip to go back to that message, and its cross (or Escape) to cancel. Your message then shows the quote at its top; click it to scroll back to the message it answers. A reply works the same way while the agent works: it steers the turn or waits in the queue with the rest of your message.
 
 The agent does not receive a copy of the whole message. It receives the start of it and its reference in the conversation, enough to find it in what it already read. After a compaction or a change of model, when that message may no longer be in its memory, it reads it again by that reference.
+
+### Pinned messages
+
+To find a message again without scrolling, choose **Pin** under it, whether the agent wrote it or you did. **Pinned**, at the top of the conversation, opens the list beside it: who wrote each message, when, and how it starts, the latest pin on top. On a phone, tap the agent in the top bar to find **Pinned** among the conversation's tools.
+
+Click a message of the list to go back to it, however old it is: it lights up for a moment. The cross in the list, or **Unpin** under the message, takes the pin off.
+
+Pinned messages are yours alone, and you find them on all your devices. They are separate from [pinned missions](#pinning-a-mission), which stay at the top of the Missions list. A conversation someone shares with you for reading has no pins, and neither do the cells of the Multichat. When you [edit a message](./edit-message.md), the pinned messages that followed it leave the list; undoing the edit brings them back. Deleting a mission deletes its pinned messages with it.
+
+Through the API, `GET /api/missions/<id>/message-pins` lists them for the signed-in account. `POST /api/missions/<id>/messages/<event id>/pin` and `POST /api/missions/<id>/messages/<event id>/unpin`, with an empty JSON body, pin and unpin a message. As with pinned missions, an anonymous request is refused (401), and so is an agent's or the command line's (403).
 
 ## Stopping an agent or a whole project
 
