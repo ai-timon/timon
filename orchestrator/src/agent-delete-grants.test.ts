@@ -240,3 +240,34 @@ test('a workflow recreated under the same slug gets none of the old node grants'
   assert.deepEqual(injected('wf.twin.y'), ['EVERYONE']);
   assert.deepEqual(injected('wf.twin.a.b'), ['EVERYONE', 'TWIN_TOKEN'], 'another workflow keeps its own');
 });
+
+test('deleting a workflow revokes the grant of a node an unpublished draft had dropped, with no sweep', () => {
+  const node = { id: 'y', type: 'script' };
+  const id = workflow('drafty', [node, { id: 'odd name', type: 'script' }]);
+  // Same letters, no dot: not a node of `drafty`.
+  workflow('drafty2', [node]);
+  secret('DRAFTY_TOKEN', [['agent', 'wf.drafty.y'], ['agent', 'wf.drafty.odd name'], ['agent', 'wf.drafty2.y'], ['project', 'wf.drafty.y']]);
+  dbApi.updateWorkflow(id, { draft: JSON.stringify({ nodes: [], edges: [] }) });
+
+  assert.equal(dbApi.deleteWorkflow(id), true);
+  workflow('drafty', [node]);
+
+  assert.deepEqual(injected('wf.drafty.y'), ['EVERYONE']);
+  assert.deepEqual(injected('wf.drafty.odd name'), ['EVERYONE'], 'a node id no agent could be named after');
+  assert.deepEqual(injected('wf.drafty2.y'), ['DRAFTY_TOKEN', 'EVERYONE']);
+  assert.equal((db.prepare(`SELECT COUNT(*) AS n FROM secret_grants WHERE scope_kind = 'project' AND scope_ref = 'wf.drafty.y'`).get() as { n: number }).n, 1, 'only agent grants go');
+});
+
+test('deleting a workflow settles the dotted names it shares a prefix with', () => {
+  const id = workflow('dot', [{ id: 'y', type: 'script' }]);
+  workflow('dot.a', [{ id: 'b', type: 'script' }, { id: 'inline', type: 'agent' }]);
+  // The inline agent of `dot.a`: a real agent, with its folder.
+  seed('wf.dot.a.inline');
+  secret('DOT_TOKEN', [['agent', 'wf.dot.a.b'], ['agent', 'wf.dot.a.inline'], ['agent', 'wf.dot.a.gone']]);
+
+  assert.equal(dbApi.deleteWorkflow(id), true);
+
+  assert.deepEqual(injected('wf.dot.a.b'), ['DOT_TOKEN', 'EVERYONE'], 'a node of a workflow that stays');
+  assert.deepEqual(injected('wf.dot.a.inline'), ['DOT_TOKEN', 'EVERYONE'], 'an agent that exists');
+  assert.deepEqual(injected('wf.dot.a.gone'), ['EVERYONE'], 'nobody has it any more: revoked rather than left for the next one');
+});

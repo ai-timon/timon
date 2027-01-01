@@ -56,7 +56,8 @@ export { OWNED_TABLES, ownerSql, rowVisible, viewerSeesAll } from './users/owned
 export type { DbViewer, OwnedTable } from './users/owned.js';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { DB_PATH, LEGACY_ACCOUNT_TABLES_FILE, TIMON_HOME } from './paths.js';
+import { isValidAgentName } from './agent-name.js';
+import { DB_PATH, LEGACY_ACCOUNT_TABLES_FILE, TIMON_HOME, agentDir } from './paths.js';
 import {
   LEGACY_ACCOUNT_TABLES,
   moveLegacyAccountTables,
@@ -11603,17 +11604,27 @@ export const dbApi = {
   updateWorkflow(id: string, fields: Partial<Pick<WorkflowRow,'name'|'description'|'project'|'draft'|'enabled'|'agent_name'>>, viewer?: DbViewer | null): WorkflowRow | undefined { const row=this.getWorkflow(id,viewer); if(!row)return undefined; db.prepare(`UPDATE workflows SET name=COALESCE(?,name),description=COALESCE(?,description),project=COALESCE(?,project),draft=COALESCE(?,draft),enabled=COALESCE(?,enabled),agent_name=COALESCE(?,agent_name),updated_at=? WHERE id=?`).run(fields.name??null,fields.description??null,fields.project??null,fields.draft??null,fields.enabled??null,fields.agent_name??null,Date.now(),row.id); return this.getWorkflow(row.id,viewer); },
   /**
    * Revokes the secret grants of its nodes too: matched by name, they would
-   * otherwise pass to a workflow created later under the same slug.
+   * otherwise pass to a workflow created later under the same slug. Every grant
+   * under `wf.<slug>.` is looked at, not the nodes it has today: a node dropped
+   * from a draft never published is recorded nowhere, and its grant remains.
+   *
+   * Slugs and node ids may hold dots, so the prefix also covers the names of a
+   * workflow `<slug>.a`. A name a remaining workflow spells stays, and so does
+   * an existing agent's (the workflow's own inline agents are deleted before
+   * it). A name nobody has is revoked, as the boot sweep would.
    */
   deleteWorkflow(id: string, viewer?: DbViewer | null): boolean {
     const row = this.getWorkflow(id, viewer);
     if (!row) return false;
     return db.transaction(() => {
-      const before = this.listWorkflowSecretNames();
       const deleted = db.prepare(`DELETE FROM workflows WHERE id=?`).run(row.id).changes > 0;
-      // Slugs and node ids may hold dots: a name another workflow also spells stays.
       const kept = this.listWorkflowSecretNames();
-      for (const name of before) if (!kept.has(name)) this.deleteSecretGrantsForAgent(name);
+      for (const name of this.listSecretGrantAgents()) {
+        if (!name.startsWith(`wf.${row.slug}.`) || kept.has(name)) continue;
+        // A node id is any string: only a valid agent name can have a folder.
+        if (isValidAgentName(name) && existsSync(agentDir(name))) continue;
+        this.deleteSecretGrantsForAgent(name);
+      }
       return deleted;
     })();
   },

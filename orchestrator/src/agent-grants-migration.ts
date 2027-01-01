@@ -11,8 +11,8 @@
  * (`plugin:<id>`) are not agent names and are left alone. The script and HTTP
  * nodes of a workflow read their secrets as `wf.<slug>.<node>`, a name with no
  * folder by design: their grants stay as long as the workflow has the node, in
- * its draft or a stored version. An own profile goes to its agent's newest trash entry when there is one, is deleted otherwise;
- * one parked under an entry that is gone (purged by hand on disk) is deleted.
+ * its draft or a stored version. An own profile goes to its agent's newest trash
+ * entry when there is one, is deleted otherwise; one parked under an entry that is gone (purged by hand on disk) is deleted.
  */
 import { existsSync } from 'node:fs';
 import { getAgentTrashEntry, listAgentTrash } from './agent-trash.js';
