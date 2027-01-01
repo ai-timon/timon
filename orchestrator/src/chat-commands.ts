@@ -173,11 +173,22 @@ export async function runChatCommand(
   if (!found || !mayUse(found.command, caller.user.id)) return null;
   const { command, args } = found;
   const { missionId, agent, newConversation } = conversation;
+  // What `run` leaves behind inherits this identity: once the call is settled, nobody waits for it any more.
+  let settled = false;
+  const identity: PluginRequestIdentity = {
+    ...caller,
+    answerStarted: () => settled || caller.answerStarted?.() === true,
+  };
+  const settle = (): void => { settled = true; delete identity.session; };
   try {
-    const result = await runPluginRequest(caller, () => callIntegration(
-      (signal) => command.run(Object.freeze({ missionId, agent, args, newConversation, signal })),
+    const result = await runPluginRequest(identity, () => callIntegration(
+      (signal) => {
+        // Before the plugin's own listeners, which may run in this identity.
+        signal.addEventListener('abort', settle, { once: true });
+        return command.run(Object.freeze({ missionId, agent, args, newConversation, signal }));
+      },
       { timeoutMs: RUN_TIMEOUT_MS, signals: [command.signal] },
-    ));
+    )).finally(settle);
     return checked(result, command);
   } catch (error) {
     // The person is told that it failed, never this text: a plugin's error may quote a key or an address.

@@ -6,6 +6,7 @@
 import './test-home.js';
 import '../tests/helpers/paid-license.js';
 import { createTestAccount, grantTestPermissions } from '../tests/helpers/accounts.js';
+import { AsyncResource } from 'node:async_hooks';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
@@ -13,7 +14,7 @@ import assert from 'node:assert/strict';
 
 const { dbApi } = await import('./db.js');
 const { SKILLS_DIR } = await import('./paths.js');
-const { currentPluginOwnerUserId } = await import('./plugins/als.js');
+const { currentPluginOwnerUserId, pluginCallBySession, pluginCallForWaitingPerson } = await import('./plugins/als.js');
 const { ChatCommandError, listChatCommands, MAX_COMMANDS_PER_PLUGIN, registerChatCommand, runChatCommand } = await import('./chat-commands.js');
 
 type Definition = Parameters<typeof registerChatCommand>[1];
@@ -108,6 +109,58 @@ test('an unloaded plugin answers nothing more, a command under way included', as
   await assert.rejects(pending, ChatCommandError);
   assert.equal(await runChatCommand('/goals:goal', person(ada), HERE), null);
   assert.deepEqual(listChatCommands(ada.id), []);
+});
+
+test('what a command leaves running no longer acts for a waiting person, however the call ended', async () => {
+  const standing = () => [pluginCallForWaitingPerson(), pluginCallBySession()];
+  const ends: Record<string, (handle: { dispose(): void }) => ReturnType<Definition['run']>> = {
+    done: () => ({ kind: 'done' }),
+    send: () => ({ kind: 'send', text: 'ship it' }),
+    throw: () => { throw new Error('broken'); },
+    unload: (handle) => { handle.dispose(); return new Promise(() => undefined); },
+  };
+  for (const [label, end] of Object.entries(ends)) {
+    let release!: () => void;
+    const settled = new Promise<void>((resolve) => { release = resolve; });
+    let during: boolean[] = [];
+    let detached!: Promise<boolean[]>;
+    const handle = command('goals', {
+      async run() {
+        detached = settled.then(standing);
+        await Promise.resolve();
+        during = standing();
+        return end(handle);
+      },
+    });
+    const caller = { ...person(ada), session: true as const };
+    const before = { ...caller };
+    await runChatCommand('/goals:goal', caller, HERE).catch((err: unknown) => assert.ok(err instanceof ChatCommandError, label));
+    release();
+    assert.deepEqual(during, [true, true], label);
+    assert.deepEqual(await detached, [false, false], label);
+    assert.deepEqual(caller, before, 'the request keeps its own identity');
+    handle.dispose();
+  }
+});
+
+test('a command cut for its delay acts for nobody, its own abort listener included', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let heard: boolean[] | undefined;
+  let started!: () => void;
+  const running = new Promise<void>((resolve) => { started = resolve; });
+  command('goals', {
+    run: ({ signal }) => {
+      // Bound to the command's identity, as the real timer binds it: the mocked one runs in the test's.
+      signal.addEventListener('abort', AsyncResource.bind(() => { heard = [pluginCallForWaitingPerson(), pluginCallBySession()]; }));
+      started();
+      return new Promise(() => undefined);
+    },
+  });
+  const pending = runChatCommand('/goals:goal', { ...person(ada), session: true as const }, HERE);
+  await running;
+  t.mock.timers.tick(30_000);
+  await assert.rejects(pending, ChatCommandError);
+  assert.deepEqual(heard, [false, false]);
 });
 
 test('a registration is checked, and a name belongs to the first plugin that takes it', () => {

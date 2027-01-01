@@ -47,7 +47,7 @@ ctx.chatCommands.register({
 
 The command is answered before any AI provider is asked, so it works the same with all of them.
 
-**Who can run it.** Only a person signed in, whose account may use your plugin. `run` is called in their name: `ctx.user()` is that person, and every other call has their rights. The same text written by an agent, a page, a voice call, a channel or a script reaches the agent as ordinary text.
+**Who can run it.** Only a person signed in, whose account may use your plugin. `run` is called in their name: `ctx.user()` is that person, and every other call has their rights. Work that `run` leaves going after its answer keeps those rights, but nobody waits for it any more: it counts in your plugin's own limits. The same text written by an agent, a page, a voice call, a channel or a script reaches the agent as ordinary text.
 
 **Names.** A skill of the person with the same name comes first. `/<plugin id>:<name>` always reaches your command, and the menu offers that form when the short one is taken. Two plugins cannot answer the same name: the second `register` throws. A plugin answers 16 commands at most, and they go when it unloads.
 

@@ -30,6 +30,8 @@ const { readManifest, PLUGIN_API_VERSION } = await import('./manifest.js');
 const { createPluginContext, daemonHost, PluginPermissionError } = await import('./context.js');
 const { runPluginRequest } = await import('./als.js');
 const { jsonOf, MAX_QUESTIONS_AT_ONCE, modelsFor, PluginModelError } = await import('./models-facade.js');
+const { registerChatCommand, runChatCommand } = await import('../chat-commands.js');
+const { setRedactionSource } = await import('../secrets/redact.js');
 const { OneShotQuotaError } = await import('../session-one-shot.js');
 const { clearBackendCooldown, isBackendCoolingDown, noteBackendRateLimit } = await import('../backend-fallback.js');
 const { registerDialect, registerProfile } = await import('../backends/registry.js');
@@ -118,6 +120,21 @@ test('a schema types the answer, and what it refuses is a bad answer', async () 
   await assert.rejects(judge(() => 'I cannot say.').models.ask({ ...QUESTION, missionId: mission(), schema }), failure('bad_answer'));
 });
 
+test('a secret of the vault never reaches the schema, nor what it returns', async () => {
+  const secret = 'vault-secret-0123456789';
+  const previous = setRedactionSource(() => [secret]);
+  try {
+    const seen: unknown[] = [];
+    const schema = { parse: (value: unknown) => { seen.push(value); return value; } };
+    const masked = { reason: 'the key is ***', list: [{ '***': true }] };
+    const answer = await judge(() => JSON.stringify({ reason: `the key is ${secret}`, list: [{ [secret]: true }] }))
+      .models.ask({ ...QUESTION, missionId: mission(), schema });
+    assert.deepEqual(seen, [masked]);
+    assert.deepEqual(answer.data, masked);
+    assert.equal(answer.text.includes(secret), false);
+  } finally { setRedactionSource(previous); }
+});
+
 test('a quota met while asking is recorded, and the next backend answers', async () => {
   const { models, runs } = judge(({ cfg }) => {
     if (cfg.backend === FIRST) throw quota(FIRST, cfg.model ?? null);
@@ -184,6 +201,32 @@ test('questions are bounded: so many at once, so many an hour', async () => {
   withPolicy({ spawn: { approved: [PLUGIN] }, models: { max: 1 } });
   await models.ask({ ...QUESTION, missionId: id });
   await assert.rejects(models.ask({ ...QUESTION, missionId: id }), PluginPolicyError);
+});
+
+test('a chat command asks for the person while it runs, and on the plugin\'s own limit once it answered', async () => {
+  withPolicy({ spawn: { approved: [PLUGIN] }, models: { max: 1 } });
+  const { models } = judge(() => 'yes');
+  const id = mission();
+  const ask = () => models.ask({ ...QUESTION, missionId: id });
+  let answered!: () => void;
+  const after = new Promise<void>((resolve) => { answered = resolve; });
+  let detached!: Promise<unknown>;
+  const command = registerChatCommand(PLUGIN, {
+    name: 'judge', description: 'Judges.',
+    async run() {
+      detached = after.then(ask);
+      await ask();
+      await ask();
+      return { kind: 'done' };
+    },
+  });
+  try {
+    const caller = { viewer, user: { id: ada.id, email: ada.email, name: ada.name, is_superadmin: false }, ownerUserId: ada.id, person: true as const };
+    await runChatCommand('/judge', caller, { missionId: id, agent: AGENT, newConversation: false });
+    answered();
+    await detached;
+    await assert.rejects(ask(), PluginPolicyError, 'the detached question took the only one allowed');
+  } finally { command.dispose(); }
 });
 
 test('ctx.models.ask needs its permission, the operator\'s approval and an account behind the request', async () => {
