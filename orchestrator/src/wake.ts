@@ -115,6 +115,7 @@ import { reviewReachesCap } from './verification-loop.js';
 import { createNotification } from './notifications.js';
 import { sandboxCascadeNotice } from './sandbox-cascade.js';
 import { mainAgentName, mainAgentNameOrSeed } from './main-agent.js';
+import { returnMissionOf } from './orchestrator-mission.js';
 import { settingNum } from './settings.js';
 import { admitAgentMessage, clearAgentPairs, isHumanInput, resetAgentPairs } from './agent-pair-breaker.js';
 import { isMirrorTask } from './task-mirror.js';
@@ -1788,7 +1789,7 @@ function queueTaskReturn(taskId: string): void {
     remoteOrigin: dbApi.taskRemoteOrigin(task.id),
     fromAgent: mission?.agent_name ?? task.agent_name,
     toAgent: recipient,
-    toMission: mission?.parent_mission_id ?? task.creator_mission_id ?? null,
+    toMission: returnMissionOf(task, mission, recipient),
     // With no mission the system mission is the sender and carries no owner: the
     // task's own owner keeps the return attributable (TIM-0112).
     ownerUserId: task.owner_user_id ?? undefined,

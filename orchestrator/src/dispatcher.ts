@@ -45,7 +45,7 @@ import { pluginInactiveRefusal, pluginOfTask } from './plugins/plugin-standby-st
 import { projectWorkRefusal } from './users/project-work.js';
 import { permissionSourceHolder } from './users/permission-source.js';
 import { mainAgentName, orchestratorForProject } from './main-agent.js';
-import { fallbackOrchestratorMission } from './orchestrator-mission.js';
+import { parentWithoutCreator } from './orchestrator-mission.js';
 import { explainRefusal, mayDelegate } from './agent-orchestration.js';
 import { messageTime } from './message-dates.js';
 import { CONVENTION_ROLES, inheritedLlm, judgeNamedAgent, namedAgentBelongs, previewRoleAgent, resolveRoleAgentPreview, roleForTaskType, roleSeedCwd, type RoleAgentPreview } from './agent-seed.js';
@@ -391,7 +391,7 @@ export function taskOrchestrator(
   // pair the fallback agent with a mission of nobody we know, and the two
   // halves of the lineage would disagree again.
   const agent = findOrchestratorName(task);
-  return { agent, missionId: fallbackOrchestratorMission(agent, linkedMissionId) };
+  return { agent, missionId: parentWithoutCreator(task, agent, linkedMissionId) };
 }
 
 /** Last wait reason logged per task: the dispatcher ticks every few seconds,
@@ -2537,8 +2537,8 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
       // for the lineage graph. Both come from the mission that created the
       // task (creator_mission_id, set at kanban_add) — the one the
       // orchestrator's wake-up will resume with the project's context. The
-      // project's orchestrator is only a fallback for tasks with no creator
-      // (see taskOrchestrator).
+      // project's orchestrator is only a fallback for tasks with no creator,
+      // and never the parent of what a routine opened (see taskOrchestrator).
       const lineage = taskOrchestrator(task, missionId);
       dbApi.setMissionLineage(missionId, {
         parentMissionId: lineage.missionId,
