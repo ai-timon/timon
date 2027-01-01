@@ -12,6 +12,8 @@ async function withPane(answer: (method: string) => Response, run: (env: {
   calls: Call[];
   text: () => string;
   hint: () => HTMLElement;
+  /** Presses a button of the question asked on the row. */
+  answer: (name: string) => Promise<void>;
 }) => Promise<void>): Promise<void> {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
@@ -45,6 +47,12 @@ async function withPane(answer: (method: string) => Response, run: (env: {
       calls,
       text: () => document.getElementById('root')!.textContent ?? '',
       hint: () => document.querySelector<HTMLElement>('[data-level]')!,
+      answer: async (name) => {
+        const button = Array.from(document.querySelectorAll<HTMLElement>('[role="alertdialog"] button')).find((one) => one.textContent === name);
+        assert.ok(button, `the question offers ${name}`);
+        await React.act(async () => { button.click(); });
+        await settle();
+      },
       // The closed list takes the first letter of a choice, as a native one does.
       choose: async (letter) => {
         const trigger = document.querySelector<HTMLElement>('[role="combobox"]');
@@ -67,10 +75,10 @@ async function withPane(answer: (method: string) => Response, run: (env: {
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 test('protected access is saved at once; full access only after the warning is accepted', async () => {
-  const { answerConfirmsForTests } =await import('@/components/confirm-dialog/confirm-dialog-context');
+  const { t } = await import('@/lib/i18n');
   let level = 'off';
   let next = 'protected';
-  await withPane((method) => { if (method === 'PUT') level = next; return json(200, { ok: true, level }); }, async ({ choose, calls, hint }) => {
+  await withPane((method) => { if (method === 'PUT') level = next; return json(200, { ok: true, level }); }, async ({ choose, answer, calls, hint }) => {
     assert.equal(hint().dataset.level, 'off');
     await choose('P');
     assert.equal(calls.at(-1)?.body, '{"level":"protected"}');
@@ -78,28 +86,25 @@ test('protected access is saved at once; full access only after the warning is a
     assert.ok(!hint().className.includes('text-warning'));
 
     next = 'full';
-    const asked: { destructive?: boolean; description?: string }[] = [];
-    let yes = false;
-    answerConfirmsForTests((request) => { asked.push(request); return yes; });
     // The list forgets the last letter after a second: typed sooner, "F" would continue "P".
     const forget = () => new Promise((resolve) => setTimeout(resolve, 1100));
-    try {
-      const before = calls.length;
-      await forget();
-      await choose('F');
-      assert.equal(calls.length, before, 'nothing is sent when the warning is declined');
-      assert.equal(asked[0]?.destructive, true);
-      assert.match(asked[0]?.description ?? '', /click Allow on its own requests/);
-      assert.equal(hint().dataset.level, 'protected');
-      yes = true;
-      await forget();
-      await choose('F');
-      assert.equal(calls.at(-1)?.body, '{"level":"full"}');
-      assert.ok(hint().className.includes('text-warning'));
-      assert.match(hint().textContent ?? '', /approving their own requests/);
-    } finally {
-      answerConfirmsForTests(null);
-    }
+    const question = () => document.querySelector<HTMLElement>('#root [role="alertdialog"]');
+    const before = calls.length;
+    await forget();
+    await choose('F');
+    assert.match(question()?.textContent ?? '', /click Allow on its own requests/, 'asked on the row');
+    assert.equal(calls.length, before);
+    await answer('Cancel');
+    assert.ok(!question());
+    assert.equal(calls.length, before, 'nothing is sent when the warning is declined');
+    assert.equal(hint().dataset.level, 'protected');
+    await forget();
+    await choose('F');
+    await answer(t('computerTimonAccess.confirmFull.confirm'));
+    assert.ok(!question());
+    assert.equal(calls.at(-1)?.body, '{"level":"full"}');
+    assert.ok(hint().className.includes('text-warning'));
+    assert.match(hint().textContent ?? '', /approving their own requests/);
   });
 });
 

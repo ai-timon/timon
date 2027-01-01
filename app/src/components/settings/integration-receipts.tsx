@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
+import { useInlineConfirm } from '@/components/settings/use-inline-confirm';
 import { t } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/intl';
 import { cn } from '@/lib/utils';
@@ -34,31 +34,40 @@ function ReceiptRow({ receipt, busy, act }: {
   act: (work: () => Promise<Response>, success: string) => Promise<void>;
 }): ReactElement {
   const failed = receipt.status === 'failed';
+  const confirm = useInlineConfirm();
+  const discard = async (): Promise<void> => {
+    if (await confirm.ask({ title: t('integrationReceipts.discardConfirm'), confirmLabel: t('confirmDialog.discard'), destructive: true })) {
+      await act(() => discardReceipt(receipt.id), 'integrationReceipts.discarded');
+    }
+  };
   return (
-    <div className="flex flex-col gap-2 rounded-md bg-panel/30 px-3 py-2 sm:flex-row sm:items-start sm:justify-between">
-      <div className="min-w-0 space-y-0.5">
-        <p className="truncate text-[12px]">{receipt.preview || receipt.externalId}</p>
-        <p className="text-[11px] text-muted-foreground tabular-nums">
-          {t(`integrationReceipts.stage.${receipt.stage}`)}
-          {' · '}
-          {t(failed ? 'integrationReceipts.gaveUp' : 'integrationReceipts.attempts', {
-            count: receipt.attempts, date: formatDateTime(receipt.failedAt ?? receipt.createdAt),
-          })}
-        </p>
-        {receipt.lastError && <p className="break-words text-[11px] text-destructive">{receipt.lastError}</p>}
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" disabled={busy}
-          onClick={() => void act(() => replayReceipt(receipt.id), 'integrationReceipts.replayed')}>
-          {t('integrationReceipts.replay')}
-        </Button>
-        {failed && (
-          <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px] text-destructive" disabled={busy}
-            onClick={() => { void confirmAction({ title: t('integrationReceipts.discardConfirm'), confirmLabel: t('confirmDialog.discard'), destructive: true }).then((yes) => { if (yes) void act(() => discardReceipt(receipt.id), 'integrationReceipts.discarded'); }); }}>
-            {t('integrationReceipts.discard')}
+    <div className="space-y-2 rounded-md bg-panel/30 px-3 py-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-0.5">
+          <p className="truncate text-[12px]">{receipt.preview || receipt.externalId}</p>
+          <p className="text-[11px] text-muted-foreground tabular-nums">
+            {t(`integrationReceipts.stage.${receipt.stage}`)}
+            {' · '}
+            {t(failed ? 'integrationReceipts.gaveUp' : 'integrationReceipts.attempts', {
+              count: receipt.attempts, date: formatDateTime(receipt.failedAt ?? receipt.createdAt),
+            })}
+          </p>
+          {receipt.lastError && <p className="break-words text-[11px] text-destructive">{receipt.lastError}</p>}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" disabled={busy}
+            onClick={() => void act(() => replayReceipt(receipt.id), 'integrationReceipts.replayed')}>
+            {t('integrationReceipts.replay')}
           </Button>
-        )}
+          {failed && (
+            <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px] text-destructive" disabled={busy}
+              onClick={() => void discard()}>
+              {t('integrationReceipts.discard')}
+            </Button>
+          )}
+        </div>
       </div>
+      {confirm.question()}
     </div>
   );
 }
