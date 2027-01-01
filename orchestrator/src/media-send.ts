@@ -54,3 +54,23 @@ export function sendMedia(req: Request, res: Response, open: () => OpenedFile, i
   res.on('close', () => stream.destroy());
   stream.pipe(res);
 }
+
+/** Sends one image held in memory, whole: it comes from the database, there is
+ *  no file to seek in. `cacheable` false keeps it out of the browser's cache. */
+export function sendImageBytes(req: Request, res: Response, read: () => { bytes: Buffer; media: SniffedMedia; cacheable: boolean }): void {
+  let image: ReturnType<typeof read>;
+  try {
+    image = read();
+  } catch (err) {
+    if (err instanceof MediaError) {
+      res.status(err.status).json({ error: err.message });
+      return;
+    }
+    throw err;
+  }
+  res.status(200).set({
+    ...mediaHeaders(image.media, 'image', req.query.download === '1'),
+    'accept-ranges': 'none',
+    'cache-control': image.cacheable ? 'private, max-age=31536000, immutable' : 'private, no-store',
+  }).send(image.bytes);
+}

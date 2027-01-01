@@ -404,6 +404,8 @@ Agents that expose their reasoning (opencode, Hermes, Codex, Copilot) show it as
 
 Images written inside a message, a note or an inbox item (Markdown `![…](…)`) are not loaded: their caption is shown instead, marked "Image not shown".
 
+From the API, `GET /api/missions/<id>/tool-images/<event>/<block>/<index>` returns one image an agent opened while it worked (a file it read, a screenshot). `<event>` is the id of the `user` event that holds the tool result, `<block>` the position of that `tool_result` in `message.content`, and `<index>` the position of the image in the result's `content`, both counted from 0. Anyone who can read the conversation can read it; an image read from Google is no longer served after its deadline. A `tool_result` that carries `timon_produced: true` shows a file created or changed during the same turn.
+
 ## Previewing files in the Files widget
 
 Click a file in the **Files** widget of a chat to open it, read-only, without leaving Timon:
