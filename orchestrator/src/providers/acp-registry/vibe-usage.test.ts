@@ -12,6 +12,7 @@ import type { AcpConversation } from '../../backends/acp/conversation-transport.
 const { parseVibeUsage, createVibeUsage } = await import('./vibe-usage.js');
 const { isUsageNotSignedInError } = await import('../../backends/usage-error.js');
 const { accountUsageProblems } = await import('../../backends/account-usage.js');
+const { usageVerdict } = await import('../../backend-recheck.js');
 
 const NOW = Date.parse('2026-06-10T12:00:00Z');
 const local = (year: number, month: number, day: number, hour: number, minute: number): string =>
@@ -30,8 +31,8 @@ test('the month: a percentage and a reset at midnight UTC of the day given', () 
 
 test('the month without a reset, and with either sentence after it', () => {
   assert.deepEqual(monthly('Vibe plan: 12% used.'), { utilization: 12, resets_at: null });
-  assert.deepEqual(monthly('Vibe plan: 100% used, resets on 1 Jul 2026. Pay-as-you-go is on: usage past 100% is billed.'),
-    { utilization: 100, resets_at: '2026-07-01T00:00:00.000Z' });
+  assert.deepEqual(monthly('Vibe plan: 42% used, resets on 1 Jul 2026. Pay-as-you-go is on: usage past 100% is billed.'),
+    { utilization: 42, resets_at: '2026-07-01T00:00:00.000Z' });
   assert.deepEqual(monthly('Vibe plan: 100% used. Vibe Code is paused until it resets.'), { utilization: 100, resets_at: null });
 });
 
@@ -69,6 +70,16 @@ test('past 100% reads as full when Vibe says the window is spent or billed', () 
   assert.equal(weekly('- Week: 103% used. Vibe Code is paused until it resets.')!.utilization, 100);
   const billed = 'Vibe plan: 60% used. Pay-as-you-go is on: usage past 100% is billed.\n- Week: 120% used.';
   assert.equal(parseVibeUsage(billed, NOW)!.windows.seven_day!.utilization, 100);
+});
+
+test('a spent plan keeps the backend aside until its reset, unless the rest is billed', () => {
+  const verdict = (text: string) => usageVerdict(parseVibeUsage(text, NOW)!, NOW);
+  const resetsAt = Date.parse('2026-07-01T00:00:00Z');
+  assert.deepEqual(verdict('Vibe plan: 100% used, resets on 1 Jul 2026. Vibe Code is paused until it resets.'),
+    { state: 'dry', resetsAt, window: 'monthly' });
+  const billed = ' Pay-as-you-go is on: usage past 100% is billed.';
+  assert.equal(verdict(`Vibe plan: 100% used, resets on 1 Jul 2026.${billed}`), null);
+  assert.equal(verdict(`Vibe plan: 60% used, resets on 1 Jul 2026.${billed}\n- Week: 100% used, resets Mon 15 Jun 09:00.`), null);
 });
 
 test('no plan usage to show is null, never a zero', () => {

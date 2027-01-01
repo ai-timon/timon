@@ -110,6 +110,11 @@ export function parseVibeUsage(text: string, now: number): AccountUsage | null {
       resets_at: weekDay ? weekReset(Number(weekDay), weekMonth!, Number(hour), Number(minute), now) : null,
     };
   }
+  // Vibe still serves a billed account past a full window: dated, that window would keep the backend
+  // aside until its reset (`usageVerdict`).
+  if (after === PAY_AS_YOU_GO) {
+    for (const window of Object.values(windows)) if (window.utilization >= 100) window.resets_at = null;
+  }
   return accountUsage(windows);
 }
 
