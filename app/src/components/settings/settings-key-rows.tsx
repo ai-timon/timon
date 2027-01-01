@@ -30,6 +30,8 @@ export type KeyRowsValue = {
   highlighted: string | null;
   onDraft: (key: string, value: string) => void;
   onSave: (key: string, value: string | null) => void;
+  /** The field of this setting shows a number it refuses: an earlier draft of it must not be saved meanwhile. */
+  onRefused?: (key: string, refused: boolean) => void;
 };
 
 const KeyRowsContext = createContext<KeyRowsValue | null>(null);
@@ -119,8 +121,10 @@ export function KeyNumber({ setting, shape, onRefusal, className, disabled, ...p
   'aria-labelledby'?: string;
   'aria-describedby'?: string;
 }): ReactElement {
-  const { drafts, saving, onDraft, onSave } = useKeyRows();
+  const { drafts, saving, onDraft, onSave, onRefused } = useKeyRows();
   const { key } = setting;
+  // Gone with its page, the field no longer shows what it refused.
+  useEffect(() => () => onRefused?.(key, false), [key, onRefused]);
   const scale = shape?.scale ?? 1;
   const whole = setting.type === 'int';
   const store = (shown: number): string => String(whole ? Math.round(shown * scale) : shown * scale);
@@ -133,7 +137,7 @@ export function KeyNumber({ setting, shape, onRefusal, className, disabled, ...p
       value={Number(draft ?? setting.value) / scale} min={bound(setting.min)} max={bound(setting.max)}
       integer={whole && scale === 1} step={whole ? 1 : 0.1}
       disabled={disabled || isSettingLocked(setting) || saving === key}
-      onRefusal={(reason) => { if (reason) entered.current = false; onRefusal(reason); }}
+      onRefusal={(reason) => { if (reason) entered.current = false; onRefused?.(key, reason !== null); onRefusal(reason); }}
       onKeyDown={(event) => {
         if (event.key !== 'Enter') return;
         entered.current = true;

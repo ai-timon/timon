@@ -259,6 +259,16 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
     const row = byKey.get(key);
     setSettingsDraft(key, row && value === String(row.value) ? null : value);
   }, [byKey]);
+  // Settings whose field shows a number it refuses, over a draft that was valid.
+  const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
+  const onRefused = useCallback((key: string, on: boolean) => {
+    setRefused((now) => {
+      if (now.has(key) === on) return now;
+      const next = new Set(now);
+      if (on) next.add(key); else next.delete(key);
+      return next;
+    });
+  }, []);
   const native = useMemo(
     () => ({ resourceMemory: data.resourceMemory, refresh: data.load, includeAdvanced: data.includeAdvanced, revision: data.revision, highlighted: lit }),
     [data.resourceMemory, data.load, data.includeAdvanced, data.revision, lit],
@@ -276,6 +286,7 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
         highlighted={lit}
         onDraft={onDraft}
         onSave={data.save}
+        onRefused={onRefused}
         superadmin={superadmin}
         onPluginsChanged={data.loadPlugins}
       />
@@ -380,7 +391,7 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
               </div>
             ) : (
               <SaveBar className="pointer-events-auto" count={waiting.length} saving={data.savingDrafts}
-                blocked={waiting.some(({ row, value }) => row && settingRangeError(row, value) !== null)}
+                blocked={waiting.some(({ row, value }) => row && (refused.has(row.key) || settingRangeError(row, value) !== null))}
                 onCancel={clearSettingsDrafts} onSave={() => { void data.saveDrafts(); }} />
             )}
           </div>

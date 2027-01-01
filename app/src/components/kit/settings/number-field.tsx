@@ -51,7 +51,16 @@ export function NumberField({ value, onValueChange, unit, min, max, step = 1, in
   const entering = useRef(false);
   const zeroed = !!zero && value === 0;
 
-  useEffect(() => { setText((now) => parse(now) === value ? now : show(value)); setRefused(false); }, [value]);
+  // A value given from outside (a cancelled draft, a default restored) takes
+  // the place of what was typed, and the row must stop saying why that was refused.
+  const wasRefused = useRef(false);
+  const tellRefusal = useRef(onRefusal);
+  useEffect(() => { wasRefused.current = refused; tellRefusal.current = onRefusal; });
+  useEffect(() => {
+    setText((now) => parse(now) === value ? now : show(value));
+    setRefused(false);
+    if (wasRefused.current) tellRefusal.current?.(null);
+  }, [value]);
   useEffect(() => {
     if (!zeroed && entering.current) { entering.current = false; input.current?.focus(); input.current?.select(); }
   }, [zeroed]);

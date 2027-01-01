@@ -41,6 +41,7 @@ export function TabContent({
   highlighted,
   onDraft,
   onSave,
+  onRefused,
   superadmin,
   onPluginsChanged,
 }: {
@@ -55,11 +56,12 @@ export function TabContent({
   highlighted: string | null;
   onDraft: (key: string, value: string) => void;
   onSave: (key: string, value: string | null) => void;
+  onRefused: (key: string, refused: boolean) => void;
   superadmin: boolean;
   onPluginsChanged: () => Promise<void>;
 }): ReactElement | null {
   const { open, select } = useSettingsNavigation();
-  const page = { rows: new Map(rows.map((row) => [row.key, row])), drafts, saving, highlighted, onDraft, onSave };
+  const page = { rows: new Map(rows.map((row) => [row.key, row])), drafts, saving, highlighted, onDraft, onSave, onRefused };
   if (tab.kind === 'plugin') {
     // The webhooks belong to the host: a plugin's own section cannot hide them.
     return tab.origin === 'occupant'
