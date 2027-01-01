@@ -529,8 +529,9 @@ function staticCatalogEntries(): CatalogBackend[] {
     // `custom` = profile redirected to a third-party endpoint: the dialect's probe
     // may exist, but it measures the first-party account (see
     // `claudeDialect.accountUsage`, which returns null in that case). So it is announced
-    // as absent instead of promising a gauge that will stay empty.
-    accountUsage: !!dialect.accountUsage && !profile.custom,
+    // as absent instead of promising a gauge that will stay empty. A profile that brought
+    // its own dialect (an agent of the ACP registry) is no redirection: the probe is its own.
+    accountUsage: !!dialect.accountUsage && (!profile.custom || profile.id === profile.dialect),
     ...(dialect.permissionsByAgent?.(profile.id) ? { selfManagedPermissions: true } : {}),
     ...(dialect.appliesPermissionMode ? { permissionModeApplied: true } : {}),
     ...withSupportedModes(profileSupportedModes(profile, dialect)),
