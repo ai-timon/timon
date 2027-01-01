@@ -9,6 +9,26 @@ What missions are for, as a plugin keeps it (`ctx.missionGroups`), available fro
 
 ## Methods
 
+### assign()?
+
+> `optional` **assign**(`request`): `void` \| `Promise`\<`void`\>
+
+A person puts a mission in one of the groups from the list of missions, or
+takes it out. Without it, the list offers neither. Called outside any
+request, like `read`; a throw tells the person it failed.
+
+#### Parameters
+
+##### request
+
+[`PluginMissionGroupAssignment`](PluginMissionGroupAssignment.md)
+
+#### Returns
+
+`void` \| `Promise`\<`void`\>
+
+***
+
 ### read()
 
 > **read**(`request`): readonly [`PluginMissionGroup`](PluginMissionGroup.md)[] \| `Promise`\<readonly [`PluginMissionGroup`](PluginMissionGroup.md)[]\>

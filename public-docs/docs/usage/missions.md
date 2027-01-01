@@ -117,11 +117,11 @@ When a plugin keeps your goals, as [Chantiers](jobs.md) does with its workstream
 
 `GET /api/missions/groups` returns:
 
-- `groups`: the open ones, then those closed in the last 7 days (`all=1` for every one). Each has its `id`, `title`, `project`, `progress`, `note` (the next step), `closed_at`, the number of its `missions`, how many are `working`, the ids of those `waiting` for a person, and `last_activity_at`;
+- `groups`: the open ones, then those closed in the last 7 days (`all=1` for every one). Each has its `id`, `title`, `project`, `progress`, `note` (the next step), `closed_at`, whether you can place a mission in it (`assignable`), the number of its `missions`, how many are `working`, the ids of those `waiting` for a person, and `last_activity_at`;
 - `memberships`: for each mission id, its `group` and how it was found (`via`): `mission`, `task`, `todo`, `series` or `parent`. A conversation that only launched the work is under `started`, possibly for several groups, and is not counted in `missions`. Pass `ids=<id>,<id>,…` (up to 200) to ask about these missions only; without it, the latest 2,000 missions of the groups returned are placed, and `truncated` is `true` when there are more;
 - `failing`: the plugins that did not answer, whose groups are missing.
 
-`GET /api/missions/find?group=<group id>` lists the missions of one group, the last one that moved first, and combines with `q`, `since`, `until`, `limit` and `before`. Without such a plugin, `groups` is empty. Plugin authors: [Group missions by goal](../plugins/mission-groups.md).
+`GET /api/missions/find?group=<group id>` lists the missions of one group, the last one that moved first, and combines with `q`, `since`, `until`, `limit` and `before`. `GET /api/missions/groups/works?group=<group id>` gives the same missions sorted out: its `conversations`, then the `works` started from a conversation outside the group, each with the `conversation_id` it belongs to. `POST /api/missions/<id>/group` with `{ "group": "<group id>" }` places a mission in an `assignable` group, and `"remove": true` takes it out; only a signed-in person can. Without such a plugin, `groups` is empty. Plugin authors: [Group missions by goal](../plugins/mission-groups.md).
 
 ### Reading the whole list through the API
 

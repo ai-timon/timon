@@ -34,9 +34,10 @@ const without = account('without', ['missions:read', 'kanban:read']);
 const app = express();
 app.use((req, _res, next) => {
   const user = dbApi.getUserById(String(req.headers['x-test-user'] ?? ''));
-  if (user) req.auth = { kind: 'session', user, isSuperadmin: false } as RequestAuth;
+  if (user) req.auth = { kind: req.headers['x-test-auth'] ?? 'session', user, isSuperadmin: false } as RequestAuth;
   next();
 });
+app.use(express.json());
 registerRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -179,7 +180,7 @@ test('a group says what it is, when it moved and who waits for a person', async 
   assert.deepEqual(now.groups.map((g) => g.id), ['goals:first', 'goals:late', 'goals:recent'], 'open first, by rank; an old one left the list');
   const { working: _, ...first } = now.groups[0]!;
   assert.deepEqual(first, {
-    id: 'goals:first', plugin: 'goals', title: 'Goal first', project: 'web', note: 'Write the tests', closed_at: null,
+    id: 'goals:first', plugin: 'goals', title: 'Goal first', project: 'web', note: 'Write the tests', closed_at: null, assignable: false,
     progress: { done: 2, total: 5, percent: 30 }, missions: 2, waiting: ['asking'], last_activity_at: last,
   });
   expirePendingForMission('asking', 'done');
@@ -222,4 +223,45 @@ test('a source is announced, one per plugin, and its changes are grouped per acc
     await sleep(350);
     assert.deepEqual(heard, [null, ada, bob, null]);
   } finally { bus.off('event', listen); }
+});
+
+test('a person places a mission in a group; nobody else does, nor where the plugin does not offer it', async () => {
+  const post = async (id: string, body: unknown, user: string | null = ada, auth?: string) => {
+    const { port } = server.address() as AddressInfo;
+    const r = await fetch(`http://127.0.0.1:${port}/api/missions/${id}/group`, {
+      method: 'POST', body: JSON.stringify(body),
+      headers: { 'content-type': 'application/json', ...(user ? { 'x-test-user': user } : {}), ...(auth ? { 'x-test-auth': auth } : {}) },
+    });
+    return { status: r.status, body: await r.json() as { error_code?: string; code?: string } };
+  };
+  mission('to-place');
+  mission('of-bob', { owner: bob });
+  const asked: unknown[] = [];
+  let fails = false;
+  const handle = registerMissionGroupSource('goals', {
+    read: () => [group('a')],
+    assign: ({ signal: _, ...request }) => { if (fails) throw new Error('disk full'); asked.push(request); },
+  });
+  cleanups.push(handle.dispose);
+  source(() => [group('b')], 'other');
+
+  assert.equal((await post('to-place', { group: 'goals:a' }, null)).status, 401, 'anonymous');
+  assert.equal((await post('to-place', { group: 'goals:a' }, ada, 'api-token')).status, 403, 'an agent');
+  assert.equal((await post('of-bob', { group: 'goals:a' })).status, 404, 'a mission they may not see');
+  assert.equal((await post('to-place', { group: 'goals:none' })).status, 404, 'a group that is gone');
+  assert.equal((await post('to-place', { group: 'other:b' })).status, 409, 'a plugin that only shows its groups');
+  for (const body of [{}, { group: 'a' }, { group: 'goals:a', owner: bob }]) assert.equal((await post('to-place', body)).status, 400);
+  assert.deepEqual(asked, [], 'no refusal reached the plugin');
+
+  assert.equal((await post('to-place', { group: 'goals:a' })).status, 200);
+  assert.equal((await post('to-place', { group: 'goals:a', remove: true })).status, 200);
+  assert.deepEqual(asked, [
+    { ownerUserId: ada, groupId: 'a', missionId: 'to-place', remove: false },
+    { ownerUserId: ada, groupId: 'a', missionId: 'to-place', remove: true },
+  ]);
+  fails = true;
+  const refused = await post('to-place', { group: 'goals:a' });
+  assert.equal(refused.status, 502);
+  assert.doesNotMatch(JSON.stringify(refused.body), /disk full/, 'what the plugin said stays in the log');
+  assert.deepEqual((await view()).groups.map(({ id, assignable }) => [id, assignable]), [['goals:a', true], ['other:b', false]]);
 });

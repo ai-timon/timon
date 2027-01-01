@@ -1,4 +1,4 @@
-import type { PluginContext, PluginMissionGroup, PluginMissionGroupWork } from '@timon-ai/sdk';
+import type { PluginContext, PluginMissionGroup, PluginMissionGroupSource, PluginMissionGroupWork } from '@timon-ai/sdk';
 
 type Row = {
   id: string; title: string; project: string | null; next_action: string | null; waiting_on: string | null; closed_at: number | null;
@@ -17,7 +17,7 @@ const oneLine = (text: string, max: number): string => {
  * given too, or the missions of a finished goal would fall out of it. Read
  * outside any request, for the account Timon names.
  */
-export function provideMissionGroups(ctx: PluginContext) {
+export function provideMissionGroups(ctx: PluginContext, assign: NonNullable<PluginMissionGroupSource['assign']>) {
   const workstreams = ctx.sql.prepare(`SELECT w.id, w.title, w.project, w.next_action, w.waiting_on, w.closed_at,
       COUNT(m.id) AS total, COUNT(m.validated_at) AS done,
       COALESCE(SUM(m.weight), 0) AS total_weight, COALESCE(SUM(CASE WHEN m.validated_at IS NOT NULL THEN m.weight END), 0) AS done_weight
@@ -29,6 +29,7 @@ export function provideMissionGroups(ctx: PluginContext) {
     WHERE w.owner_user_id = ? AND l.kind <> 'pull_request' ORDER BY l.created_at DESC LIMIT 10000`);
 
   return ctx.missionGroups.register({
+    assign,
     read({ ownerUserId }) {
       const links = new Map<string, PluginMissionGroupWork[]>();
       for (const { workstream_id: id, kind, ref } of work.all(ownerUserId) as WorkRow[]) links.set(id, [...(links.get(id) ?? []), { kind, ref }]);

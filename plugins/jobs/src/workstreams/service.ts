@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { PluginContext } from '@timon-ai/sdk';
+import type { PluginContext, PluginMissionGroupAssignment } from '@timon-ai/sdk';
 import { readLinkedWork, type LinkedWorkReader } from './linked.js';
 import { computeActivity, computeProgress } from './progress.js';
 import type { CloseInput, DeliveryInput, LinkInput, ListInput, SaveInput } from './schemas.js';
@@ -33,6 +33,11 @@ export type WorkstreamService = {
    * is `not_found`.
    */
   link(input: LinkInput): Promise<WorkstreamDetail>;
+  /**
+   * Links or unlinks a mission from the list of missions, for the account Timon
+   * names: no request stands behind it, and Timon checked the mission.
+   */
+  placeMission(request: Omit<PluginMissionGroupAssignment, 'signal'>): void;
   /**
    * Confirms the proposed delivery, or clears the proposal. `forbidden` unless
    * `ctx.caller()?.kind` is `person`: an agent goes through `close`, which
@@ -271,6 +276,20 @@ export function createWorkstreamService(ctx: PluginContext, onChange: (ownerUser
       });
       publish(account, workstreamId);
       return reread(account, workstreamId);
+    },
+
+    placeMission({ ownerUserId, groupId, missionId, remove }) {
+      const now = Date.now();
+      sql.transaction(() => {
+        find(ownerUserId, groupId);
+        if (remove) sql.prepare("DELETE FROM link WHERE workstream_id = ? AND kind = 'mission' AND ref = ?").run(groupId, missionId);
+        else if (!linksOf(groupId).some(link => link.kind === 'mission' && link.ref === missionId)) {
+          sql.prepare("INSERT INTO link (id, workstream_id, milestone_id, kind, ref, label, created_at) VALUES (?, ?, NULL, 'mission', ?, NULL, ?)")
+            .run(randomUUID(), groupId, missionId, now);
+        }
+        sql.prepare('UPDATE workstream SET updated_at = ? WHERE id = ?').run(now, groupId);
+      });
+      publish(ownerUserId, groupId);
     },
 
     async decideDelivery(id, { confirm }) {

@@ -16,6 +16,8 @@ import { redactDeep } from '../secrets/redact.js';
 import type { DbViewer } from '../users/owned.js';
 import { thirdPartyPluginVisible } from '../users/surfaces.js';
 
+/** A group as Timon names it: `<plugin id>:<id in the plugin>`. */
+export const MISSION_GROUP_ID = /^[a-z0-9-]{1,64}:[A-Za-z0-9._:-]{1,100}$/;
 export const MAX_GROUPS = 1_000;
 export const MAX_GROUP_WORK = 10_000;
 const READ_TIMEOUT_MS = 3_000;
@@ -44,8 +46,17 @@ const AnswerSchema = z.array(GroupSchema).max(MAX_GROUPS)
   .refine((groups) => new Set(groups.map((group) => group.id)).size === groups.length, 'two groups have the same id')
   .refine((groups) => groups.reduce((sum, group) => sum + group.work.length, 0) <= MAX_GROUP_WORK, `more than ${MAX_GROUP_WORK} pieces of work`);
 
-export type MissionGroup = Omit<z.infer<typeof GroupSchema>, 'rank'> & { plugin: string };
-type Source = { read(ownerUserId: string): Promise<z.infer<typeof AnswerSchema>> };
+export type MissionGroup = Omit<z.infer<typeof GroupSchema>, 'rank'> & {
+  plugin: string;
+  /** A person may put a mission in it from the list. */
+  assignable: boolean;
+};
+type Assignment = { ownerUserId: string; groupId: string; missionId: string; remove: boolean };
+type Source = {
+  read(ownerUserId: string): Promise<z.infer<typeof AnswerSchema>>;
+  /** Absent: the plugin lets nobody place a mission from the list. */
+  assign?(assignment: Assignment): Promise<void>;
+};
 
 const sources = new Map<string, Source>();
 
@@ -57,8 +68,17 @@ export function registerMissionGroupSource(pluginId: string, source: PluginMissi
   const read = source?.read;
   if (typeof read !== 'function') throw new Error('mission groups: `read` must be a function');
   if (sources.has(pluginId)) throw new Error('mission groups: this plugin already has a source');
+  const assign = source.assign;
+  if (assign !== undefined && typeof assign !== 'function') throw new Error('mission groups: `assign` must be a function');
   const life = new AbortController();
   const entry: Source = {
+    ...(assign ? {
+      async assign(assignment) {
+        await outsidePluginRequest(() => callIntegration(
+          async (signal) => { await assign.call(source, Object.freeze({ ...assignment, signal })); }, { timeoutMs: READ_TIMEOUT_MS, signals: [life.signal] },
+        ));
+      },
+    } : {}),
     async read(ownerUserId) {
       const answer = await outsidePluginRequest(() => callIntegration(
         async (signal) => read.call(source, Object.freeze({ ownerUserId, signal })), { timeoutMs: READ_TIMEOUT_MS, signals: [life.signal] },
@@ -113,7 +133,7 @@ export async function readMissionGroups(
         .map((group, at) => ({ group, rank: group.rank ?? at }))
         .sort((a, b) => a.rank - b.rank)
         .map(({ group: { rank: _, ...group } }): MissionGroup => ({
-          ...group, id: `${plugin}:${group.id}`, plugin, title: redactDeep(group.title), note: group.note && redactDeep(group.note),
+          ...group, id: `${plugin}:${group.id}`, plugin, assignable: source.assign !== undefined, title: redactDeep(group.title), note: group.note && redactDeep(group.note),
         }));
     } catch (error) {
       // Withdrawn meanwhile: it has no groups, rather than groups out of reach.
@@ -125,4 +145,25 @@ export async function readMissionGroups(
   }));
   const groups = answers.flat();
   return { groups: [...groups.filter((group) => group.closedAt === null), ...groups.filter((group) => group.closedAt !== null)], failing };
+}
+
+/**
+ * Puts a mission in a group of `ownerUserId`, or takes it out. The caller has
+ * checked the mission; the group is looked up here, among those this person sees.
+ */
+export async function assignMissionToGroup(
+  viewer: DbViewer | null, ownerUserId: string, { group: id, missionId, remove }: { group: string; missionId: string; remove: boolean },
+): Promise<'done' | 'not_found' | 'read_only' | 'failed'> {
+  const { groups } = await readMissionGroups(viewer, ownerUserId);
+  const group = groups.find((each) => each.id === id);
+  const source = group && sources.get(group.plugin);
+  if (!source) return 'not_found';
+  if (!source.assign) return 'read_only';
+  try {
+    await source.assign({ ownerUserId, groupId: id.slice(group.plugin.length + 1), missionId, remove });
+    return 'done';
+  } catch (error) {
+    console.warn(`[mission-groups] ${group.plugin}: ${redactDeep(error instanceof Error ? error.message : 'assign failed').slice(0, 300)}`);
+    return 'failed';
+  }
 }

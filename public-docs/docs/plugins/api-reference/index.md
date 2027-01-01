@@ -332,6 +332,7 @@ contexts are distinct; import these contracts as types in plugin code.
 - [PluginMissionFork](type-aliases/PluginMissionFork.md)
 - [PluginMissionForkInput](type-aliases/PluginMissionForkInput.md)
 - [PluginMissionGroup](type-aliases/PluginMissionGroup.md)
+- [PluginMissionGroupAssignment](type-aliases/PluginMissionGroupAssignment.md)
 - [PluginMissionGroupHandle](type-aliases/PluginMissionGroupHandle.md)
 - [PluginMissionGroupRequest](type-aliases/PluginMissionGroupRequest.md)
 - [PluginMissionGroups](type-aliases/PluginMissionGroups.md)

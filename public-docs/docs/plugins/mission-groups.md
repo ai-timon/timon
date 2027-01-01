@@ -72,6 +72,28 @@ A conversation that launched the work of a group without being named by it is sh
 - **Give closed groups too.** A mission keeps its group once the work is over.
 - **Call `handle.changed(ownerUserId)` when something moved**, so that open screens read the groups again. Without an account, every account's screens do. Calls are grouped.
 
+## Let a person place a mission
+
+Add `assign` next to `read`, and the list of missions offers **Add to a workstream** on each conversation, and takes it out again:
+
+```js
+ctx.missionGroups.register({
+  read,
+  assign({ ownerUserId, groupId, missionId, remove }) {
+    const client = clients.of(ownerUserId).find((one) => one.id === groupId)
+    if (!client) throw new Error('unknown client')
+    if (remove) client.missions.delete(missionId)
+    else client.missions.add(missionId)
+  },
+})
+```
+
+Timon calls it only for a signed-in person, for a group your `read` names for this account, and for a mission this person may see. Like `read`, it runs outside any request: act for `ownerUserId` only. Name the mission in the `work` of the group from then on. Timon reads your groups again by itself. A throw tells the person it failed.
+
+Without `assign`, your groups are read-only from the list.
+
+## When something breaks
+
 A `read` that throws, or whose answer breaks a rule above, leaves out **all** the groups of your plugin: Timon reports your plugin as not answering, and the daemon's log says why. Other plugins are not affected. When your plugin is turned off, its groups leave and the missions stay.
 
 An account sees your groups only if it may use your plugin. The same groups are read through the API: [Missions by goal](../usage/missions.md#missions-by-goal).
