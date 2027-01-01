@@ -3444,6 +3444,7 @@ import { randomUUID } from "node:crypto";
 
 // src/workstreams/linked.ts
 var LIMIT = 100;
+var CHAIN_LIMIT = 10;
 var silent = (title, state = "unknown", lastMovementAt = null) => ({ title, state, running: { tasks: 0, missions: 0 }, runningWork: [], waitingFor: [], blockers: [], lastMovementAt });
 async function everyItem(first, read) {
   const items = [...first.items];
@@ -3470,9 +3471,9 @@ function gather(ctx) {
   }
   async function addChain(id2) {
     await breathe();
-    const page = await ctx.kanban.lineage(id2, { limit: LIMIT });
+    const page = await ctx.kanban.lineage(id2, { limit: CHAIN_LIMIT });
     if (!page) return;
-    await addTasks(await everyItem(page.chain, async (chain) => (await ctx.kanban.lineage(id2, { limit: LIMIT, after: { chain } }))?.chain));
+    await addTasks(await everyItem(page.chain, async (chain) => (await ctx.kanban.lineage(id2, { limit: CHAIN_LIMIT, after: { chain } }))?.chain));
     return page.task;
   }
   const seriesTasks = (id2, first) => everyItem(first, async (series) => (await ctx.missions.lineage(id2, { limit: LIMIT, after: { series } }))?.series?.tasks);

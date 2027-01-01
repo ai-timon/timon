@@ -367,3 +367,35 @@ test('the list keeps unlinked work apart, sets no limit on active workstreams an
   assert.equal((await ok<Overview>(request('?states=queued&states=active', undefined, owner))).workstreams[0]?.title, 'Later');
   await refused(request('?states=lost', undefined, owner), 400, 'invalid');
 });
+
+test('reading a long conversation goes through the events of its delegations once, whatever is written meanwhile', async () => {
+  const owner = { user: account('zoe') };
+  const pilot = mission('Pilot', owner.user);
+  const [children, results] = [40, 10];
+  for (let n = 0; n < children; n++) {
+    const child = mission('Delegated', owner.user);
+    // No debt on record: only its own events tell whom it worked for.
+    db.prepare("UPDATE missions SET agent_name = 'coder', parent_mission_id = ?, parent_agent = 'pilot', status = 'terminated' WHERE id = ?").run(pilot, child);
+    for (let e = 0; e < results; e++) {
+      dbApi.insertEvent(child, 'user', { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'marker', content: 'Long output' }] } });
+    }
+  }
+  const { id } = await create({ state: 'active' }, owner);
+  await ok(request('/links', { workstreamId: id, kind: 'mission', ref: pilot }, owner));
+
+  const parse = JSON.parse;
+  let read = 0;
+  JSON.parse = (text: string, reviver?: Parameters<typeof parse>[1]) => {
+    // Another mission at work: each write makes the daemon look at the pilot again.
+    if (typeof text === 'string' && text.includes('"marker"')) read++;
+    return parse(text, reviver) as unknown;
+  };
+  const writing = setInterval(() => dbApi.insertEvent(pilot, 'system', { type: 'system' }), 1);
+  try {
+    await ok(request('', undefined, owner));
+  } finally {
+    clearInterval(writing);
+    JSON.parse = parse;
+  }
+  assert.ok(read <= children * results, `${read} events read for ${children * results}`);
+});

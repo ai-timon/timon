@@ -5634,6 +5634,15 @@ const lastTurnEndIdStmt = db.prepare(
 );
 const lastTurnEndId = (missionId: string, before = Number.MAX_SAFE_INTEGER, includeRetries = true): number =>
   ((lastTurnEndIdStmt.get(missionId, before, Number(includeRetries)) as { id: number } | undefined)?.id) ?? -1;
+// The window of a turn (`turnInputBounds`), looked at for each child of a pilot.
+const lastUserEventBeforeStmt = db.prepare(
+  `SELECT MAX(id) FROM events WHERE mission_id = ? AND type = 'user' AND id < ?`,
+).pluck();
+const lastTurnCutStmt = db.prepare(
+  `SELECT MAX(id) FROM events WHERE mission_id = ? AND id > ? AND id < ?
+      AND (type IN ('spawn_failed', 'turn_retry_abandoned') OR (type = 'turn_interrupted'
+        AND CASE WHEN json_valid(payload) THEN json_extract(payload, '$.reason') IS NOT 'steered' ELSE 1 END))`,
+).pluck();
 const countEventsStmt = db.prepare(`SELECT COUNT(*) as n FROM events WHERE mission_id = ?`);
 // Inbox items still owed to a mission: addressed to it, or — while it is the
 // agent's live mission — to its agent with no mission named. Human escalations
@@ -9914,15 +9923,11 @@ export const dbApi = {
    *  `end`: the event that closed an earlier turn, to look at that one. */
   turnInputBounds(missionId: string, end?: number): { after: number; before: number } {
     const last = lastTurnEndId(missionId);
-    const user = db.prepare(`SELECT MAX(id) FROM events WHERE mission_id = ? AND type = 'user' AND id < ?`)
-      .pluck().get(missionId, end ?? Number.MAX_SAFE_INTEGER) as number | null ?? -1;
+    const user = lastUserEventBeforeStmt.get(missionId, end ?? Number.MAX_SAFE_INTEGER) as number | null ?? -1;
     const before = end ?? (last > user ? last : Number.MAX_SAFE_INTEGER);
     const previous = lastTurnEndId(missionId, before, false);
     // Only a cut BEFORE the input starts another turn. A steer resumes it.
-    const cut = db.prepare(`SELECT MAX(id) FROM events WHERE mission_id = ? AND id > ? AND id < ?
-      AND (type IN ('spawn_failed', 'turn_retry_abandoned') OR (type = 'turn_interrupted'
-        AND CASE WHEN json_valid(payload) THEN json_extract(payload, '$.reason') IS NOT 'steered' ELSE 1 END))`)
-      .pluck().get(missionId, previous, user) as number | null;
+    const cut = lastTurnCutStmt.get(missionId, previous, user) as number | null;
     return { after: cut ?? previous, before };
   },
   /** True when the mission's last turn neither ended nor was already marked
