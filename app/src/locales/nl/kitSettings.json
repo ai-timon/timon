@@ -1,0 +1,19 @@
+{
+  "kitSettings": {
+    "notANumber": "Voer een getal in",
+    "wholeNumber": "Voer een geheel getal in",
+    "between": "Voer een getal van {min} tot {max} in",
+    "atLeast": "Voer {min} of meer in",
+    "atMost": "Voer {max} of minder in",
+    "custom": "Aangepast",
+    "moreChoices": "Meer keuzes",
+    "decrease": "Verlagen",
+    "increase": "Verhogen",
+    "otherColor": "Andere kleur",
+    "seeMore": "Meer tonen",
+    "seeLess": "Minder tonen",
+    "unsaved": "Niet-opgeslagen wijzigingen",
+    "changes": "{count, plural, one {# wijziging} other {# wijzigingen}}",
+    "save": "Opslaan"
+  }
+}

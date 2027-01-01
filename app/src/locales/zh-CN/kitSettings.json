@@ -1,0 +1,19 @@
+{
+  "kitSettings": {
+    "notANumber": "请输入数字",
+    "wholeNumber": "请输入整数",
+    "between": "请输入 {min} 到 {max} 之间的数字",
+    "atLeast": "请输入 {min} 或更大的值",
+    "atMost": "请输入 {max} 或更小的值",
+    "custom": "自定义",
+    "moreChoices": "更多选项",
+    "decrease": "减少",
+    "increase": "增加",
+    "otherColor": "其他颜色",
+    "seeMore": "查看更多",
+    "seeLess": "收起",
+    "unsaved": "未保存的更改",
+    "changes": "{count, plural, other {# 项更改}}",
+    "save": "保存"
+  }
+}

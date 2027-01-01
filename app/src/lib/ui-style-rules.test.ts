@@ -31,6 +31,11 @@ import { MENU_DIMMED, MENU_FOLLOWS } from './menu-colours';
  * Monospace that IS code carries `code-font: <reason>` on its line or on one
  * of the two lines above. There is no marker for separators.
  *
+ * Amended on 01/01/2027 by the maintainer: a faint line may separate the rows
+ * inside one group of settings, where it leads the eye from a label to its
+ * control. `ROW_RULES` names the one file that draws it; between blocks the
+ * ban stands.
+ *
  * Added on 20/11/2026, same ban, no marker either:
  *
  * - **A picto in a menu item never keeps a colour of its own.** The item
@@ -438,8 +443,17 @@ test('the destructive menu entry rule catches what it is meant to catch', () => 
   assert.equal(unreadableDestructiveItems('<button className="hover:text-destructive">'), 0);
 });
 
+/** The lines between the rows of a settings group: how many that file draws. */
+const ROW_RULES: Record<string, number> = {
+  'app/src/components/kit/settings/settings-section.tsx': 1,
+};
+
 test('no monospace type outside code, no hard separator line', () => {
   const now = scan();
+  for (const [file, allowed] of Object.entries(ROW_RULES)) {
+    assert.equal(now.separator[file] ?? 0, allowed, `${file}: ROW_RULES allows ${allowed}`);
+    delete now.separator[file];
+  }
   const offenders = KINDS.flatMap((kind) => Object.entries(now[kind]).map(([file, n]) => `${file}: ${kind} ${n}`));
   assert.deepEqual(
     offenders,

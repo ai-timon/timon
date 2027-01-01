@@ -1,0 +1,19 @@
+{
+  "kitSettings": {
+    "notANumber": "Wpisz liczbę",
+    "wholeNumber": "Wpisz liczbę całkowitą",
+    "between": "Wpisz liczbę od {min} do {max}",
+    "atLeast": "Wpisz {min} lub więcej",
+    "atMost": "Wpisz {max} lub mniej",
+    "custom": "Własna",
+    "moreChoices": "Więcej opcji",
+    "decrease": "Zmniejsz",
+    "increase": "Zwiększ",
+    "otherColor": "Inny kolor",
+    "seeMore": "Pokaż więcej",
+    "seeLess": "Pokaż mniej",
+    "unsaved": "Niezapisane zmiany",
+    "changes": "{count, plural, one {# zmiana} few {# zmiany} many {# zmian} other {# zmiany}}",
+    "save": "Zapisz"
+  }
+}
