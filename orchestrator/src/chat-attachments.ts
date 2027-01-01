@@ -84,7 +84,8 @@ function boundName(name: string): string {
  *  `_` prefix on every system, so a name does not depend on the host. */
 export function safeAttachmentName(raw: unknown): string {
   const base = typeof raw === 'string' ? raw.split(/[\\/]/).pop() ?? '' : '';
-  const name = boundName(base.replace(/[^\w.() -]+/g, '_').replace(/^\.+/, '').trim()) || 'file';
+  // Dots and spaces go together: a space before a dot must not shield it.
+  const name = boundName(base.replace(/[^\w.() -]+/g, '_').replace(/^[. ]+/, '').trim()) || 'file';
   // Trimmed: Windows also reads `NUL .txt` as the device.
   return WINDOWS_RESERVED.test(name.split('.')[0]!.trim()) ? boundName(`_${name}`) : name;
 }
