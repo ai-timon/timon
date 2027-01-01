@@ -158,6 +158,29 @@ A forked mission shows a small fork mark in the list; hover it to read which con
 
 Through the API, `POST /api/missions/<id>/fork` forks a mission you can see. Its JSON body may name another `agent`, a first `message`, a `backend`, `model` or `reasoning_effort`, and a `title`; without them, the fork keeps the source's agent and is named after it. An anonymous request is refused (401), and a mission you cannot see answers 404. Agents use `mission_fork` and the command line `timon mission fork`.
 
+### Comparing models through the API
+
+`POST /api/missions/<id>/compare` sends one request from a conversation to two or three models at once. Each answers in a read-only mission of its own: it can read the agent's folder, but cannot change a file, use a connector or an MCP server, or search the web. The conversation itself receives nothing.
+
+```json
+{
+  "message": "Which risk matters most?",
+  "models": [
+    { "backend": "claude", "model": "opus" },
+    { "backend": "codex", "model": "gpt-6.1-sol" }
+  ]
+}
+```
+
+Every model receives the same text. `context` in the answer says what it holds of the conversation: `transcript` (all of it), `summary`, `tail` (only its end, when no summary could be made) or `none` (nothing was said yet). Pictures sent earlier are left out.
+
+- `GET /api/missions/<id>/compare` lists the `backends` that can answer, and the `groups` already compared from this conversation.
+- `GET /api/missions/<id>/compare/<group>` gives the `candidates`, in the order you asked: `mission_id`, `backend`, `model`, `answered_model` (the model the provider says replied), `duration_ms` and `state`, one of `waiting`, `writing`, `done`, `failed`, `stopped` or `quota`. It reads the same after a restart.
+
+Follow an answer on its mission's stream, and stop it like any mission, with `DELETE /api/missions/<mission_id>`. A model out of quota stays at `quota`: Timon never replaces it with another, and the others go on. These missions appear in no list, search or automation; what they cost counts in the usage. Deleting the conversation for good deletes them too.
+
+Nothing starts if one choice is refused (400): fewer than two models or more than three, the same one twice, or a backend that cannot guarantee a read-only run. A conversation with a turn in progress answers 409, an anonymous request 401, and a mission that is not yours, or is only shared with you, 404.
+
 ### Sharing a conversation
 
 On an installation with several accounts, a conversation is private to the person who started it: other members do not read it, even when they share its project, its Kanban card or its trace. Reading a card shows the card, its attachments and its state, never the conversation of the mission working on it, nor the approval card that mission waits on. An administrator whose permissions read every mission still does.

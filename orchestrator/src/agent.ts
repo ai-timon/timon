@@ -1,5 +1,6 @@
 import { localLlmLevers, withLocalLlmLevers } from './local-llm.js';
 import { daemonMessage } from './daemon-message.js';
+import { COMPARE_CHANNEL, isCompareMission } from './compare-missions.js';
 import type { DispatchHold } from './dispatch-wait.js';
 import { assertAccountMayAct } from './users/account-access.js';
 import { assertMissionProjectOpen } from './users/project-work.js';
@@ -3177,6 +3178,8 @@ async function spawnTurn(args: {
     cfg.computer_use = 'off';
     // The web is a way out: a fetched URL or a search query carries what the mission read.
     cfg.disallowed_tools = [...new Set([...(cfg.disallowed_tools ?? []), 'ExitPlanMode', ...READ_ONLY_WEB_TOOLS])];
+    // The browser's server too: it could do nothing here (no token), but a compared model answers with no MCP at all.
+    if (missionRow && isCompareMission(missionRow)) delete cfg.browser_profile_id;
   }
   // Least-privilege for EXTERNAL claude.ai connectors (Gmail, Drive, a
   // notes connector…) on TASK missions. These connectors are enabled-by-default on
@@ -4647,6 +4650,8 @@ export async function planSwitchContext(
   backend: BackendName,
   choice: SwitchContextChoice,
   throughEventId?: number,
+  /** Bytes of a follow-up longer than the margin foresees. */
+  followUpBytes = 0,
 ): Promise<SwitchContextPlan> {
   // Lazy, like every other use of `summary.ts` here: that module imports
   // `agent.ts` back, and a static import would install the cycle at load.
@@ -4660,7 +4665,7 @@ export async function planSwitchContext(
   // ceiling covers the WHOLE message, not just the context.
   const margin = settingNum('TIMON_SWITCH_KICKOFF_MARGIN_BYTES');
   const hardBytes = targetMax
-    ? Math.max(1_000, targetMax - margin)
+    ? Math.max(1_000, targetMax - margin - followUpBytes)
     : Number.POSITIVE_INFINITY;
   const fitsWhole = transcriptBytes <= hardBytes;
   const base = { transcript, transcriptTokens, transcriptBytes, hardBytes, thresholdTokens, fitsWhole };
@@ -6168,6 +6173,9 @@ const AUTONOMOUS_CHANNELS = new Set([
   // reap only frees the slot. A mission still waiting for delegated work
   // can resume in place when its next return arrives.
   'agent',
+  // One model's answer to a comparison: nobody writes in it, and two or three
+  // idle processes per request would hold the slots of real work.
+  COMPARE_CHANNEL,
 ]);
 
 export function isAutonomousMission(m: { source_channel: string | null; task_id: string | null }): boolean {

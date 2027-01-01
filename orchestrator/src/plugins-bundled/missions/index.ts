@@ -38,6 +38,7 @@ import { pruneEgressJournal } from '../../egress/journal.js';
 import { registerEgressRoutes } from '../../egress/routes.js';
 import { registerFenceGrantRoutes } from './fence-grant-routes.js';
 import { registerMissionShareRoutes } from './share-routes.js';
+import { registerCompareRoutes } from './compare-routes.js';
 import { stopMissionsOfAccount, stopMissionsOfBlockedAccounts, stopMissionsOutOfProject } from '../../account-revocation.js';
 import { killAgent } from '../../agent.js';
 import { onProjectMembershipChange } from '../../users/project-access.js';
@@ -136,6 +137,7 @@ export function apply(ctx: Context): void {
   // moving them would break the front proxy, the CLI and the agents.
   // Shares first: `/api/missions/shared` must not be read as a mission id.
   registerMissionShareRoutes(ctx.http.router());
+  registerCompareRoutes(ctx.http.router());
   registerRoutes(ctx.http.router());
   registerSubagentRoutes(ctx.http.router());
   registerProposalRoute(ctx.http.router());
