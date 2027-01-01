@@ -107,10 +107,7 @@ export function TabContent({
         );
       case 'webui':
         return (
-          <div>
-            <p className="mb-4 max-w-[65ch] text-[13px] leading-snug text-muted-foreground">
-              {t('webuiSettings.description')}
-            </p>
+          <div className="flex flex-col gap-5">
             <WebUiSettings />
             {grafts}
           </div>
