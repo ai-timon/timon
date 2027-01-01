@@ -631,6 +631,10 @@
         "label": "Chat dell’agente",
         "description": "Una scheda, il thread di un agente. Ogni istanza sceglie il suo agente e i sotto-agenti elencati sotto l’avatar."
       },
+      "goal": {
+        "label": "Obiettivo",
+        "description": "Fa lavorare un agente in una conversazione finché l'obiettivo che hai fissato non è raggiunto e dimostrato."
+      },
       "blank-widget": {
         "label": "Widget libero",
         "description": "Una scheda vuota per il tuo cockpit, che un agente riempie e aggiorna quando glielo chiedi."

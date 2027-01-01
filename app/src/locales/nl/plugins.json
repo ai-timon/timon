@@ -631,6 +631,10 @@
         "label": "Agentchat",
         "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
       },
+      "goal": {
+        "label": "Doel",
+        "description": "Laat een agent in een gesprek doorwerken tot het doel dat je stelt is bereikt en bewezen."
+      },
       "blank-widget": {
         "label": "Leeg widget",
         "description": "Een lege kaart voor je cockpit, die een agent vult en bijwerkt wanneer je erom vraagt."

@@ -631,6 +631,10 @@
         "label": "Agenten-Chat",
         "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
       },
+      "goal": {
+        "label": "Ziel",
+        "description": "Lässt einen Agenten in einer Unterhaltung weiterarbeiten, bis Ihr Ziel erreicht und belegt ist."
+      },
       "blank-widget": {
         "label": "Freies Widget",
         "description": "Eine leere Karte für Ihr Cockpit, die ein Agent auf Ihren Wunsch füllt und aktualisiert."

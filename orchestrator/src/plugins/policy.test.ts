@@ -268,6 +268,24 @@ test('missions:spawn: one plugin\'s own limit replaces the shared one, for it al
   assert.throws(() => assertSpawnAllowed('other', 1000), /quota reached \(2 per 60 min\)/, 'the shared limit');
 });
 
+test('missions:spawn: the limit a release gives a package it ships gives way to the operator', () => {
+  const shipped = (spawnLimit?: number | null) => setPluginSpawnStanding('p', { trust: 'builtin', declaresSpawn: true, spawnLimit });
+  withPolicy({ spawn: { max: 2 } });
+  shipped(null);
+  assertSpawnAllowed('p', 1000, 'ctx.missions.send', 500);
+  shipped(3);
+  assert.throws(() => assertSpawnAllowed('p', 1000), /quota reached \(3 per 60 min\)/);
+  shipped();
+  assert.throws(() => assertSpawnAllowed('p', 1000), /quota reached \(2 per 60 min\)/);
+  withPolicy({ spawn: { max: 2, byPlugin: { p: 1 } } });
+  shipped(null);
+  assertSpawnAllowed('p', 1000);
+  assert.throws(() => assertSpawnAllowed('p', 1000), /quota reached \(1 per 60 min\)/);
+  withPolicy({ spawn: { max: 0 } });
+  shipped(null);
+  assert.throws(() => assertSpawnAllowed('p', 1000), /quota reached/);
+});
+
 test('missions:spawn: an own limit allows nothing by itself', () => {
   withPolicy({ spawn: { approved: ['zero'], denied: ['refused'], byPlugin: { p: null, refused: null, constructor: 1 } } });
   assert.throws(() => assertSpawnAllowed('p'), /not in `pluginPolicy\.spawn\.approved`/);
