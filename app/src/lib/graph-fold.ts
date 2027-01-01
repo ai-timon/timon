@@ -56,10 +56,15 @@ export function foldView(
     return out;
   };
   const underOf = new Map<string, string[]>();
-  for (const id of childrenOf.keys()) {
-    if (!isFolded(id)) continue;
+  for (const id of ids) {
+    if (!childrenOf.has(id) || !isFolded(id)) continue;
     const under = below(id);
-    under.forEach((c) => hidden.add(c));
+    for (const c of under) {
+      // Folded nodes of one reports_to cycle sit below each other. The first of
+      // them in `ids` stays visible, or the whole cycle would vanish with no
+      // node left to unfold it.
+      if (!underOf.get(c)?.includes(id)) hidden.add(c);
+    }
     underOf.set(id, under);
   }
   const hiddenOwner = new Map<string, string>();
