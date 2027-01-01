@@ -130,15 +130,22 @@ function octal(buf: Buffer, start: number, length: number): number {
   return Number.parseInt(raw, 8);
 }
 
+/**
+ * Value of `key` in a PAX extended header (`<length> <key>=<value>\n` records).
+ * The length counts UTF-8 bytes, so records are cut in the buffer and only then
+ * decoded: in a decoded string, one accented letter shifts every later record.
+ */
 function paxRecord(data: Buffer, key: string): string | null {
-  const text = data.toString('utf8');
   let offset = 0;
-  while (offset < text.length) {
-    const space = text.indexOf(' ', offset);
+  while (offset < data.length) {
+    const space = data.indexOf(0x20, offset);
     if (space === -1) break;
-    const length = Number.parseInt(text.slice(offset, space), 10);
-    if (!Number.isFinite(length) || length <= 0) break;
-    const record = text.slice(space + 1, offset + length - 1);
+    const digits = data.toString('latin1', offset, space);
+    if (!/^[0-9]+$/.test(digits)) break;
+    const length = Number.parseInt(digits, 10);
+    // A record holds its own prefix, ends inside the block, and ends with a newline.
+    if (length <= space - offset + 1 || offset + length > data.length || data[offset + length - 1] !== 0x0a) break;
+    const record = data.subarray(space + 1, offset + length - 1).toString('utf8');
     if (record.startsWith(`${key}=`)) return record.slice(key.length + 1);
     offset += length;
   }
