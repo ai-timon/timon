@@ -5013,8 +5013,9 @@ export function ChatClient({
       // The turn is over: it closes the bubble it was filling, and the calls
       // it left unanswered.
       turnSeq.current += 1;
-      // A turn Timon replays is not over: the agent will speak again.
-      setMessages(replaying ? interruptUnfinishedTools : endTurn);
+      // A turn Timon replays, or that a redirection cut, is not over: the agent
+      // will speak again.
+      setMessages(replaying || payload.timon_steered === true ? interruptUnfinishedTools : endTurn);
       setThinking(replaying);
       setThinkingHint(null);
       const errText = payload.transient_failure ? null : resultErrorText(payload);

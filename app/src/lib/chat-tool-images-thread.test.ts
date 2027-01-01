@@ -179,6 +179,17 @@ test('only a real end closes the turn: a stop does, a redirection does not', asy
   await bothWays([...WORK, cut('steered'), ...then], (chat, how) => assert.deepEqual(lineTexts(chat), [['4 viewed', '1 created']], how));
 });
 
+test('the run a redirection cancels ends without closing the turn, before or after the instruction', async () => {
+  const cut = step('turn_interrupted', { resumable: true, turn_active: true, reason: 'steered' });
+  const cancelled = step('result', { subtype: 'cancelled', is_error: false, timon_steered: true });
+  const instruction = user('The lamp instead');
+  const next = opens('next', '/shop/next.webp');
+  for (const redirected of [[cut, cancelled, instruction], [cut, instruction, cancelled]]) {
+    await bothWays([...WORK, ...redirected, ...next], (chat, how) => assert.deepEqual(lineTexts(chat), [['4 viewed', '1 created']], how));
+  }
+  await bothWays([...WORK, cut, cancelled, instruction, ...next, ends], (chat, how) => assert.deepEqual(lineTexts(chat), [['1 created']], how), { idle: true });
+});
+
 test('a turn that ends on a pack of shown images is over for the next one', async () => {
   await bothWays([...WORK, ...shows(1), ...shows(2), media(3), ends, user('Go on'), ...opens('next', '/shop/next.webp')], (chat, how) => {
     assert.deepEqual(chat.shown(), [3], how);

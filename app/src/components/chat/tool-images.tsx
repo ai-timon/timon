@@ -62,13 +62,13 @@ export function ToolImageViewer({ children }: { children: ReactNode }): ReactEle
   );
 }
 
-/** One height whatever it holds: another image never moves what is around it. */
+/** One height per pile, whatever it holds: another image never moves what is around it. Too narrow for two, they go one under the other. */
 export function ToolImageLine({ images, agent, missionId }: { images: TurnImages; agent: string; missionId: string }): ReactElement | null {
   const viewed = useLiveGoogleItems(images.viewed);
   const created = useLiveGoogleItems(images.created);
   if (!viewed.length && !created.length) return null;
   return (
-    <div role="group" aria-label={t('chatMedia.workImages')} className="mt-2 flex gap-2 sm:gap-4">
+    <div role="group" aria-label={t('chatMedia.workImages')} className="mt-2 flex flex-wrap gap-x-2 sm:gap-x-4">
       <ToolImagePile images={viewed} agent={agent} missionId={missionId} />
       <ToolImagePile images={created} agent={agent} missionId={missionId} />
     </div>
