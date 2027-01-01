@@ -32,6 +32,8 @@ async function render(canEdit: boolean, answers: (url: string, init?: RequestIni
   const originalFetch = globalThis.fetch;
   // `self`: next/link prefetches through requestIdleCallback.
   globals.window = dom.window; globals.document = dom.window.document; globals.self = dom.window;
+  // The page of the key hands the focus back to the row that opened it.
+  globals.HTMLElement = dom.window.HTMLElement;
   globals.IS_REACT_ACT_ENVIRONMENT = true;
   const React = await import('react'); globals.React = React;
   const { createRoot } = await import('react-dom/client');
@@ -54,7 +56,7 @@ async function render(canEdit: boolean, answers: (url: string, init?: RequestIni
     async cleanup() {
       await React.act(async () => { root.unmount(); });
       globalThis.fetch = originalFetch;
-      delete globals.window; delete globals.document; delete globals.self; delete globals.React;
+      delete globals.window; delete globals.document; delete globals.self; delete globals.HTMLElement; delete globals.React;
       dom.window.close();
     },
   };
