@@ -44,6 +44,7 @@ const sidebars: SidebarsConfig = {
         "usage/connect-ai-tools",
         "usage/secrets",
         "usage/missions",
+        "usage/goal",
         "usage/jobs",
         "usage/pilot-agent",
         "usage/browser-recording",
