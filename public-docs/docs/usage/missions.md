@@ -124,6 +124,24 @@ From the API, `GET /api/missions/find?q=<words or id>` returns the same rows (`l
 
 `task_id` keeps the missions of one Kanban task, for example `GET /api/missions?task_id=<task id>`, and combines with `agent`, `project`, `status`, `origin` and `before`. Like every filter, it only returns the missions your account can see.
 
+### Reading the missions by conversation through the API
+
+`GET /api/missions` counts every run. `GET /api/missions/conversations` counts conversations instead: a mission nothing launched, with everything that descends from it. The conversation that moved last comes first, whichever of its missions moved. `limit` takes 1 to 100 (40 by default), and `has_more`, `next_cursor` and `before` page through the conversations as they do for the missions. `agent`, `project`, `origin` and `archived` filter them: `agent` and `project` keep a conversation as soon as one of its missions matches, `origin` and `archived` look at its first mission.
+
+Each of the `conversations` carries the fields of a mission, its `project`, and a `conversation` object:
+
+- `last_activity_at`: when anything in it last moved;
+- `state`: `waiting`, `working`, `failed` or `idle`, for the conversation itself without the works it started;
+- `works`: how many works it started (`total`), and how many are `waiting`, `working` or `failed`. A Kanban task counts as one work with its review, its merge, its documentation and its iterations;
+- `work_projects`: the projects these works run in;
+- `waiting`: everything in it that waits for a person, oldest first, however deep: its `kind` (`permission`, `question` or `approval`), its mission, its task and since when.
+
+The first page also carries `waiting_conversations`, every conversation where something waits for a person, even old or archived, and `pinned_conversations`, those you pinned. A conversation is never in two of these arrays at once. Neither comes with `archived=only`.
+
+`GET /api/missions/<id>/works` returns the works of one conversation: those that wait for a person first, then those in progress, those that failed, and the rest. Each has its `title`, `project`, `state`, `waiting`, the `step` its task is at, all its `missions`, and the `mission` to open. `limit` takes 1 to 200 (50 by default).
+
+Both only return what your account can see, and an anonymous request is refused (401).
+
 ### Pinning a mission
 
 To keep a mission at the top of the chat's Missions list, right-click it and choose **Pin**. Pinned missions come first, the most recently pinned on top, then the others by latest activity; a small pin marks them. A pinned mission stays at the top however long ago it ran. **Unpin**, in the same menu, sends it back among the others.
