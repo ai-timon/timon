@@ -15,3 +15,9 @@ test('the dot is decorative and even the compact tab keeps the state name', asyn
   }
   await page.unmount();
 });
+
+test('a label says the state in the words of its place', async () => {
+  const page = await mount(h(StatusDot, { state: 'done', label: 'Connected' }));
+  assert.equal(page.get('span').textContent, 'Connected');
+  await page.unmount();
+});

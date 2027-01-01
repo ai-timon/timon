@@ -33,3 +33,10 @@ test('a soft limit allows editing past it and announces only threshold changes',
   assert.equal(page.get('#note-note').textContent, 'Markdown');
   await page.unmount();
 });
+
+test('without a label, the field takes the name of its row', async () => {
+  const page = await mount(h(Textarea, { 'aria-labelledby': 'row' }));
+  assert.ok(!page.document.querySelector('label'));
+  assert.equal(page.get('textarea').getAttribute('aria-labelledby'), 'row');
+  await page.unmount();
+});
