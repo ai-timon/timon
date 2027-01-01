@@ -3,6 +3,7 @@ import { bus, busEventListenerCount, type BusEvent } from './bus.js';
 import { ASSISTANT_DELTA } from './backends/types.js';
 import { trackDeviceConnection } from './users/device-connections.js';
 import { dbApi, missionsUnbounded, type MissionRow } from './db.js';
+import { isCompareMission } from './compare-missions.js';
 import { viewerFromRequest } from './users/identity.js';
 import { viewerSeesAll } from './users/owned.js';
 import { scopedDb } from './users/scoped-db.js';
@@ -370,14 +371,16 @@ export function sseHandler(req: Request, res: Response): void {
   // An answer is kept `SHARE_RECHECK_MS` at most: a viewer removed from a
   // project stops receiving its missions' events within that delay, the open
   // stream itself staying up for the rest.
+  // A compared mission is no conversation: nobody's global stream announces it,
+  // its own stream (`filter`) follows it.
   const owned = new Map<string, { ok: boolean; at: number }>();
   const missionVisible = (id: string, invalidate = false): boolean => {
-    if (seesAllMissions) return true;
     if (invalidate) owned.delete(id);
     const now = Date.now();
     const cached = owned.get(id);
     if (cached !== undefined && now - cached.at < SHARE_RECHECK_MS) return cached.ok;
-    const ok = Boolean(scope.getMission(id));
+    const mission = scope.getMission(id);
+    const ok = mission ? !isCompareMission(mission) : seesAllMissions;
     owned.set(id, { ok, at: now });
     return ok;
   };

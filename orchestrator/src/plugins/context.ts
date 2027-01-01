@@ -56,6 +56,7 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Context } from '@deepseek-ai/cordis';
 import { bus } from '../bus.js';
 import { dbApi, withoutAsker, type DbViewer, type MissionRow } from '../db.js';
+import { isCompareMission } from '../compare-missions.js';
 import { daemonAudioEngine } from './manifest.js';
 import { voiceFor } from './voice-facade.js';
 import { getHost } from '../host/index.js';
@@ -2664,7 +2665,13 @@ export function daemonHost(ctx: Context): PluginHost {
       // The bus is connected READ-only: listen to its single channel and
       // filter it. No facade exposes `bus.publish` (§6). Delivered inside the
       // emission, hence inside the request that publishes: leave it.
-      const onEvent = (ev: { kind: string }) => { if (ev.kind === kind) outsidePluginRequest(() => handler(ev)); };
+      const onEvent = (ev: { kind: string; missionId?: string }) => {
+        if (ev.kind !== kind) return;
+        // A compared mission is no conversation: its start, its end and its title are announced to nobody.
+        const mission = ev.missionId ? dbApi.getMission(ev.missionId) : undefined;
+        if (mission && isCompareMission(mission)) return;
+        outsidePluginRequest(() => handler(ev));
+      };
       bus.on('event', onEvent);
       return () => void bus.off('event', onEvent);
     },
