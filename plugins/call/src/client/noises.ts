@@ -33,10 +33,15 @@ function headless(text: string): string {
   });
 }
 
-/** The first half, at the end of a turn still being said: `[sni`. */
+/**
+ * The first half, at the end of a turn still being said: `[sni`, `[clears thro`.
+ * A final space counts: `[back ` is a whole word, not the start of a sound.
+ */
 function footless(text: string): string {
-  return text.replace(/\[\s*([a-z_]+)$/i, (match, start: string) =>
-    (SOUNDS.some((sound) => sound.startsWith(start.toLowerCase())) ? '' : match));
+  return text.replace(/\[\s*([a-z_][a-z_\s]*)$/i, (match, start: string) => {
+    const head = start.toLowerCase().replace(/\s+/g, ' ');
+    return SOUNDS.some((sound) => sound.startsWith(head)) ? '' : match;
+  });
 }
 
 export function withoutNoises(text: string): string {
