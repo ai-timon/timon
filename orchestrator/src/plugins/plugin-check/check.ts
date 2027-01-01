@@ -615,6 +615,8 @@ function sheetOf(manifest: ManifestFacts, json: Record<string, unknown> | null):
 function entryTargets(json: Record<string, unknown>): Array<[string, string]> {
   const out: Array<[string, string]> = [];
   if (typeof json.main === 'string') out.push(['main', json.main]);
+  // The object form of `browser` replaces modules for bundlers: it names no entry point.
+  if (typeof json.browser === 'string') out.push(['browser', json.browser]);
   const walkExports = (value: unknown) => {
     if (typeof value === 'string') { if (value.startsWith('./') && !value.includes('*')) out.push(['exports', value]); }
     else if (value && typeof value === 'object') for (const v of Object.values(value)) walkExports(v);
@@ -635,7 +637,8 @@ function filesFromFolder(dir: string, files: readonly string[] | null, json: Rec
   const main = typeof json?.main === 'string' ? normalizeRel(json.main) : null;
   return all.filter((path) => {
     if (!path.includes('/') && ALWAYS_SHIPPED.test(path)) return true;
-    if (path === main) return true;
+    // npm adds `browser` as written: a leading `./` matches nothing there, and the file needs `files`.
+    if (path === main || path === json?.browser) return true;
     const covered = (res: RegExp[]) => res.some((re) => prefixes(path).some((p) => re.test(p)));
     return covered(include) && !covered(exclude);
   });
@@ -684,14 +687,19 @@ function prefixes(path: string): string[] {
   return parts.map((_, i) => parts.slice(0, i + 1).join('/'));
 }
 
+/** `**` crosses folders only as a whole path segment; inside a name it is a plain `*`, as in npm. */
 function globToRegex(glob: string): RegExp {
   const clean = normalizeRel(glob).replace(/\/+$/, '');
   let re = '';
   for (let i = 0; i < clean.length; i++) {
     const c = clean[i]!;
-    if (c === '*' && clean[i + 1] === '*') { re += '.*'; i++; if (clean[i + 1] === '/') i++; }
-    else if (c === '*') re += '[^/]*';
-    else if (c === '?') re += '[^/]';
+    if (c === '*') {
+      let end = i + 1;
+      while (clean[end] === '*') end++;
+      const globstar = end - i === 2 && (i === 0 || clean[i - 1] === '/');
+      if (globstar && clean[end] === '/') { re += '(?:.*/)?'; i = end; }
+      else { re += globstar && end === clean.length ? '.*' : '[^/]*'; i = end - 1; }
+    } else if (c === '?') re += '[^/]';
     else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
   }
   return new RegExp(`^${re}$`);
