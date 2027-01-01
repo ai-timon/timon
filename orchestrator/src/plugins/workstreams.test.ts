@@ -406,6 +406,26 @@ test('the missions behind the linked work stand under their workstream in the Mi
   assert.deepEqual(closed.map(group => [group.title, group.closed_at !== null]), [['Later', false], ['New checkout', true]]);
 });
 
+test('a person puts a conversation in a workstream from the list of missions, and takes it out', async () => {
+  const { missionGroupsView } = await import('../mission-groups/view.js');
+  const { assignMissionToGroup } = await import('../mission-groups/registry.js');
+  const user = account('ivy');
+  const viewer = { id: user, isSuperadmin: false, permissions: dbApi.listPermissionsForUser(user) };
+  const talk = mission('Choose a carrier', user);
+  const { id } = await create({ state: 'active' }, { user });
+  const group = `jobs:${id}`;
+  const place = (owner: string, remove = false) => assignMissionToGroup({ ...viewer, id: owner }, owner, { group, missionId: talk, remove });
+  assert.equal(await place(user), 'done');
+  assert.equal(await place(user), 'done', 'twice is once');
+  const placed = await missionGroupsView(viewer, user, {});
+  assert.deepEqual(placed.memberships, { [talk]: [{ group, via: 'mission' }] });
+  assert.equal(placed.groups[0]?.assignable, true);
+  assert.equal((await ok<Detail>(request(`/${id}`, undefined, { user }))).work.length, 1);
+  assert.equal(await place(bob), 'not_found', 'another account does not reach it');
+  assert.equal(await place(user, true), 'done');
+  assert.deepEqual((await missionGroupsView(viewer, user, {})).memberships, {});
+});
+
 test('reading a long conversation goes through the events of its delegations once, whatever is written meanwhile', async () => {
   const owner = { user: account('zoe') };
   const pilot = mission('Pilot', owner.user);

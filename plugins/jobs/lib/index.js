@@ -3336,7 +3336,7 @@ var oneLine = (text2, max) => {
   const line = text2.replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, " ").trim();
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 };
-function provideMissionGroups(ctx) {
+function provideMissionGroups(ctx, assign) {
   const workstreams = ctx.sql.prepare(`SELECT w.id, w.title, w.project, w.next_action, w.waiting_on, w.closed_at,
       COUNT(m.id) AS total, COUNT(m.validated_at) AS done,
       COALESCE(SUM(m.weight), 0) AS total_weight, COALESCE(SUM(CASE WHEN m.validated_at IS NOT NULL THEN m.weight END), 0) AS done_weight
@@ -3346,6 +3346,7 @@ function provideMissionGroups(ctx) {
   const work = ctx.sql.prepare(`SELECT l.workstream_id, l.kind, l.ref FROM link l JOIN workstream w ON w.id = l.workstream_id
     WHERE w.owner_user_id = ? AND l.kind <> 'pull_request' ORDER BY l.created_at DESC LIMIT 10000`);
   return ctx.missionGroups.register({
+    assign,
     read({ ownerUserId }) {
       const links = /* @__PURE__ */ new Map();
       for (const { workstream_id: id2, kind, ref } of work.all(ownerUserId)) links.set(id2, [...links.get(id2) ?? [], { kind, ref }]);
@@ -3898,6 +3899,18 @@ function createWorkstreamService(ctx, onChange) {
       publish(account, workstreamId);
       return reread(account, workstreamId);
     },
+    placeMission({ ownerUserId, groupId, missionId, remove }) {
+      const now = Date.now();
+      sql.transaction(() => {
+        find(ownerUserId, groupId);
+        if (remove) sql.prepare("DELETE FROM link WHERE workstream_id = ? AND kind = 'mission' AND ref = ?").run(groupId, missionId);
+        else if (!linksOf(groupId).some((link) => link.kind === "mission" && link.ref === missionId)) {
+          sql.prepare("INSERT INTO link (id, workstream_id, milestone_id, kind, ref, label, created_at) VALUES (?, ?, NULL, 'mission', ?, NULL, ?)").run(randomUUID(), groupId, missionId, now);
+        }
+        sql.prepare("UPDATE workstream SET updated_at = ? WHERE id = ?").run(now, groupId);
+      });
+      publish(ownerUserId, groupId);
+    },
     async decideDelivery(id2, { confirm }) {
       const account = owner();
       const now = Date.now();
@@ -4064,7 +4077,7 @@ async function apply(ctx) {
     else res.json(result);
   });
   serveMcp(router, "/mcp", server, [jobStatus(ctx)]);
-  const groups = provideMissionGroups(ctx);
+  const groups = provideMissionGroups(ctx, (request) => workstreams.placeMission(request));
   const workstreams = createWorkstreamService(ctx, (account) => groups.changed(account));
   registerWorkstreamRoutes(router, workstreams);
   serveMcp(router, "/mcp/workstreams", workstreamServer, workstreamTools(workstreams));

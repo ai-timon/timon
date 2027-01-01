@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-63 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+64 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
 
@@ -2033,6 +2033,42 @@ function PlainKanbanCard() {
 /** @param {import('@timon-ai/sdk').ClientContext} ctx */
 export function apply(ctx) {
   return ctx.slots.register({ slot: 'kanban.card' }, PlainKanbanCard)
+}
+```
+
+## Replace the line of a mission {#mission-row}
+
+Source: `examples/plugin-mission-row`. Manifest ID: `example-mission-row`. Minimum API: **45**.
+
+API 45. One registration in the single mission.row slot replaces the line of a conversation in every list of missions — the Missions widget and page, the composer's popup, the cockpit, the phone — with two plain lines of text. The component reads its conversation from useMissionRow(): its title, its agent, its workstream, its state in words, its last activity and how many tasks it started. Timon keeps the menu, the drag and the tasks folded under the line; the component calls open. Remove the plugin and Timon's own lines come back.
+
+Permissions: none. Read the [related guide](slots.md).
+
+`timon plugin add ./examples/plugin-mission-row` installs this package on the target instance.
+
+From `examples/plugin-mission-row/lib/client.js`, line 20 (excerpt):
+
+```js
+function PlainMissionRow() {
+  const row = useMissionRow()
+  if (!row) return null
+  const words = [row.stateLabel, row.group, row.agent.label, row.project].filter(Boolean).join(' · ')
+  return React.createElement('button', {
+    type: 'button',
+    onClick: row.open,
+    'aria-current': row.selected ? 'true' : undefined,
+    'data-plain-mission-row': row.state,
+    className: `flex w-full flex-col gap-0.5 rounded-md px-2 py-2 text-left hover:bg-muted ${row.selected ? 'bg-muted' : ''}`,
+  },
+  React.createElement('span', { className: 'flex w-full items-baseline gap-2 text-[13px] font-semibold text-foreground' },
+    React.createElement('span', { className: 'min-w-0 flex-1 truncate' }, row.title),
+    React.createElement('span', { className: 'shrink-0 text-[11px] font-normal tabular-nums text-muted-foreground' }, row.time)),
+  React.createElement('span', { className: `w-full truncate text-[11.5px] ${row.state === 'waiting' ? 'text-warning' : 'text-muted-foreground'}` }, words))
+}
+
+/** @param {import('@timon-ai/sdk').ClientContext} ctx */
+export function apply(ctx) {
+  return ctx.slots.register({ slot: 'mission.row' }, PlainMissionRow)
 }
 ```
 

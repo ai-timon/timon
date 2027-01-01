@@ -547,7 +547,7 @@ export type {
 
 /** What missions are for, as a plugin keeps it (`ctx.missionGroups`), available from apiVersion 45. */
 export type {
-  PluginMissionGroup, PluginMissionGroupHandle, PluginMissionGroupRequest, PluginMissionGroups, PluginMissionGroupSource, PluginMissionGroupWork,
+  PluginMissionGroup, PluginMissionGroupAssignment, PluginMissionGroupHandle, PluginMissionGroupRequest, PluginMissionGroups, PluginMissionGroupSource, PluginMissionGroupWork,
 } from './contract/mission-groups.js';
 
 /** Quota shapes carried by `ctx.usage` / `clientCtx.usage`. */

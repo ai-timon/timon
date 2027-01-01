@@ -38,6 +38,18 @@ export type PluginMissionGroupRequest = {
   readonly signal: AbortSignal;
 };
 
+export type PluginMissionGroupAssignment = {
+  /** The account that asks, and whose group it is. */
+  readonly ownerUserId: string;
+  /** The id of the group, as `read` gave it. */
+  readonly groupId: string;
+  /** A mission this account may see: Timon checked it. */
+  readonly missionId: string;
+  /** Takes the mission out of the group, when the group names it itself. */
+  readonly remove: boolean;
+  readonly signal: AbortSignal;
+};
+
 export type PluginMissionGroupSource = {
   /**
    * Every group of the account, ended ones included: a mission keeps its group
@@ -49,6 +61,12 @@ export type PluginMissionGroupSource = {
    * as not answering; the message goes to the daemon's log only.
    */
   read(request: PluginMissionGroupRequest): readonly PluginMissionGroup[] | Promise<readonly PluginMissionGroup[]>;
+  /**
+   * A person puts a mission in one of the groups from the list of missions, or
+   * takes it out. Without it, the list offers neither. Called outside any
+   * request, like `read`; a throw tells the person it failed.
+   */
+  assign?(request: PluginMissionGroupAssignment): void | Promise<void>;
 };
 
 export type PluginMissionGroupHandle = {

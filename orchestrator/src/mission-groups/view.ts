@@ -22,6 +22,8 @@ export type MissionGroupView = {
   progress: MissionGroup['progress'];
   note: string | null;
   closed_at: number | null;
+  /** `POST /api/missions/:id/group` may put a mission in it. */
+  assignable: boolean;
   /** Its own missions: those that only started its work are not counted. */
   missions: number;
   /** Of these, the ones in a turn. */
@@ -60,8 +62,8 @@ export async function missionGroupsView(
   const named = new Set(asked?.flatMap((id) => places.get(id)!.groups));
   const shown = groups.filter((group) => opts.all || group.closedAt === null || group.closedAt >= since || named.has(group.id));
 
-  const views = new Map<string, MissionGroupView>(shown.map(({ id, plugin, title, project, progress, note, closedAt }) => [id, {
-    id, plugin, title, project, progress, note, closed_at: closedAt, missions: 0, working: 0, waiting: [], last_activity_at: null,
+  const views = new Map<string, MissionGroupView>(shown.map(({ id, plugin, title, project, progress, note, closedAt, assignable }) => [id, {
+    id, plugin, title, project, progress, note, closed_at: closedAt, assignable, missions: 0, working: 0, waiting: [], last_activity_at: null,
   }]));
   const inView = (place: MissionGroupPlace): boolean => place.groups.some((id) => views.has(id));
   const rows = rowsOf.all(JSON.stringify([...places].flatMap(([id, place]) => (inView(place) ? [id] : [])))) as Row[];

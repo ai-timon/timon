@@ -31,6 +31,7 @@ import { MISSION_ORIGIN_FILTERS, isMissionOriginFilter } from '../../mission-ori
 import { parseTimeBound } from '../../mission-search.js';
 import { EXCERPT_CLOSE, EXCERPT_OPEN, groupMissionResults, missionIdPrefix, periodResults, type MissionSearchResult } from '../../mission-search-results.js';
 import { ALL_TIME, findMissionsByTitle, isTimeZone, listActiveMissions, missionActiveDays, placeMissions } from '../../mission-find.js';
+import { assignMissionToGroup, MISSION_GROUP_ID } from '../../mission-groups/registry.js';
 import { missionGroupsView, missionsOfGroup } from '../../mission-groups/view.js';
 import { APPROVAL_SCOPES } from '../../backends/types.js';
 import { DENY_REASONS, answerLatePermission, expirePendingForMission, isLateAnswerable, listPending as listPendingPermissions, parseDecisionOrigin, pendingForms, pendingPermissionSummary, requestPermission, resolvePermission, type PermissionAnswer, type PermissionDecision } from '../../permissions.js';
@@ -124,7 +125,7 @@ const MissionFindQuerySchema = z.object({
   since: MissionTimeBoundSchema.optional(),
   until: MissionTimeBoundSchema.optional(),
   /** The missions of one group (`GET /api/missions/groups`), by its id. */
-  group: z.string().regex(/^[a-z0-9-]{1,64}:[A-Za-z0-9._:-]{1,100}$/, 'expected <plugin>:<group id>').optional(),
+  group: z.string().regex(MISSION_GROUP_ID, 'expected <plugin>:<group id>').optional(),
   /** `next` of the page before. Without words only: a search by words is one page, by relevance. */
   before: z.string().regex(MISSION_LIST_CURSOR, 'expected <active_at>,<mission id>')
     .transform((cursor) => {
@@ -275,6 +276,12 @@ export const MISSION_LIST_MAX = 1000;
 const MISSION_IDS_MAX = 200;
 const MissionIdsQuery = z.string().max(MISSION_IDS_MAX * 129).transform((value) => value.split(',').filter(Boolean))
   .pipe(z.array(z.string().min(1).max(128)).min(1).max(MISSION_IDS_MAX));
+
+/** Where a person puts a mission (`POST /api/missions/:id/group`). */
+const MissionGroupBodySchema = z.object({
+  group: z.string().regex(MISSION_GROUP_ID),
+  remove: z.boolean().default(false),
+}).strict();
 
 /** What the missions are for (`GET /api/missions/groups`). */
 const MissionGroupsQuerySchema = z.object({
@@ -1814,6 +1821,39 @@ export function registerRoutes(
     const owned = ownedMissionOr404(req, res);
     if (!owned) return;
     pinReply(req, res, userId, owned.id, false);
+  });
+
+  /**
+   * Puts a mission in a group a plugin keeps (`GET /api/missions/groups`), or
+   * takes it out of it. The plugin writes it, and may not offer it (409). For a
+   * person at a screen: an agent links its work with the plugin's own tools.
+   */
+  app.post('/api/missions/:id/group', async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = archiveOwner(req);
+    if (!userId) {
+      res.status(403).json(apiError('mission_group_person_only', 'only a signed-in person places a mission in a group'));
+      return;
+    }
+    const body = MissionGroupBodySchema.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json(apiError('mission_group_body_invalid', 'expected { group, remove? }'));
+      return;
+    }
+    const owned = ownedMissionOr404(req, res);
+    if (!owned) return;
+    try {
+      const outcome = await assignMissionToGroup(viewerFromRequest(req), userId, { ...body.data, missionId: owned.id });
+      if (outcome === 'not_found') res.status(404).json(apiError('mission_group_not_found', 'no such group of missions'));
+      else if (outcome === 'read_only') res.status(409).json(apiError('mission_group_read_only', 'this plugin does not let a mission be placed from here'));
+      else if (outcome === 'failed') res.status(502).json(apiError('mission_group_failed', 'the plugin could not place the mission'));
+      else {
+        auditRequest(req, body.data.remove ? 'mission.group.remove' : 'mission.group.add', owned.id);
+        res.json({ ok: true, id: owned.id, group: body.data.remove ? null : body.data.group });
+      }
+    } catch (err) {
+      res.status(500).json(apiError('mission_groups_failed', 'the groups of missions could not be read', { detail: (err as Error).message }));
+    }
   });
 
   /**

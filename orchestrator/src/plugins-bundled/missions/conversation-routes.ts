@@ -3,8 +3,9 @@
  *
  *   GET /api/missions/conversations   one row per conversation, paged on the conversations
  *   GET /api/missions/:id/works       what one conversation started, one row per work
+ *   GET /api/missions/groups/works    what one group of missions holds, in the same two shapes
  *
- * Authentication: both need an identity (401 without), and read only the
+ * Authentication: all need an identity (401 without), and read only the
  * missions the caller may see; a mission they may not see answers the 404 of a
  * missing one. An agent or the CLI reads them too: it has no archive and no pin.
  *
@@ -20,7 +21,10 @@ import { readConversations, WORK_STATES, type ConversationFilter, type Conversat
 import { MISSION_ORIGIN_FILTERS } from '../../mission-origin.js';
 import { listPending, pendingPermissionSummaries } from '../../permissions.js';
 import { isPersonAuth, requireAuth, viewerFromRequest } from '../../users/identity.js';
-import { scopedDb } from '../../users/scoped-db.js';
+import { scopedDb, type ScopedDb } from '../../users/scoped-db.js';
+import { MISSION_GROUP_ID } from '../../mission-groups/registry.js';
+import { missionsOfGroup } from '../../mission-groups/view.js';
+import { missionNameOf } from '../../mission-title-fork.js';
 import { missionRowShaper, type ShapedMissionRow } from './list-row.js';
 
 export const CONVERSATIONS_MAX = 100;
@@ -54,6 +58,10 @@ const WorksQuerySchema = z.object({
   }).optional(),
 });
 
+/** What a screen unfolds at once; past it, the search by group pages through everything. */
+const GROUP_MAX = 200;
+const GroupWorksQuerySchema = z.object({ group: z.string().regex(MISSION_GROUP_ID, 'expected <plugin>:<group id>') }).strict();
+
 const issuesOf = (error: z.ZodError) => error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
 
 /** The person whose archive and pins apply, as in `GET /api/missions`. */
@@ -83,6 +91,20 @@ function isAfter(work: ConversationWork, cursor: { rank: number; at: number; id:
   const rank = WORK_STATES.indexOf(work.state);
   if (rank !== cursor.rank) return rank > cursor.rank;
   return work.last_activity_at < cursor.at || (work.last_activity_at === cursor.at && work.id < cursor.id);
+}
+
+/** The rows of `ids`, all read at once, for any of them in the order asked. */
+function conversationRows(scope: ScopedDb, person: string | undefined, reader: ReturnType<typeof readConversations>, ids: readonly string[]) {
+  const shape = missionRowShaper(scope, person, ids);
+  const rows = new Map(scope.listMissionRowsByIds(ids).map((row) => [row.id, row]));
+  const summaries = reader.summaries(ids);
+  return (roots: readonly string[]) => roots.flatMap((root) => {
+    const row = rows.get(root);
+    const summary = summaries.get(root);
+    if (!row || !summary) return [];
+    const { project, ...conversation } = summary;
+    return [{ ...shape(row), project, conversation }];
+  });
 }
 
 export function registerConversationRoutes(app: IRouter): void {
@@ -117,23 +139,54 @@ export function registerConversationRoutes(app: IRouter): void {
     const waiting = first ? addition(reader.waiting(filter), WAITING_MAX) : [];
     const pinned = first ? addition(reader.pinned(filter, PINNED_MAX), PINNED_MAX) : [];
 
-    const scope = scopedDb(viewer);
-    const ids = [...shown];
-    const shape = missionRowShaper(scope, person, ids);
-    const rows = new Map(scope.listMissionRowsByIds(ids).map((row) => [row.id, row]));
-    const summaries = reader.summaries(ids);
-    const conversations = (roots: readonly string[]) => roots.flatMap((root) => {
-      const row = rows.get(root);
-      const summary = summaries.get(root);
-      if (!row || !summary) return [];
-      const { project: ownProject, ...conversation } = summary;
-      return [{ ...shape(row), project: ownProject, conversation }];
-    });
+    const conversations = conversationRows(scopedDb(viewer), person, reader, [...shown]);
     res.json({
       conversations: conversations(page.roots),
       has_more: page.next !== null,
       next_cursor: page.next ? `${page.next.at},${page.next.id}` : null,
       ...(first ? { waiting_conversations: conversations(waiting), pinned_conversations: conversations(pinned) } : {}),
+    });
+  });
+
+  // Two segments under `missions`, as `/:id/works` has: registered before it.
+  app.get('/api/missions/groups/works', async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const query = GroupWorksQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      res.status(400).json({ ...apiError('invalid_query', 'invalid query'), issues: issuesOf(query.error) });
+      return;
+    }
+    const viewer = viewerFromRequest(req);
+    let ids: string[] | null;
+    try {
+      ids = await missionsOfGroup(viewer, req.auth?.user?.id ?? null, query.data.group);
+    } catch (err) {
+      res.status(500).json(apiError('mission_groups_failed', 'the groups of missions could not be read', { detail: (err as Error).message }));
+      return;
+    }
+    if (!ids) {
+      res.status(404).json(apiError('mission_group_not_found', 'no such group of missions'));
+      return;
+    }
+    const scope = scopedDb(viewer);
+    const person = personOf(req);
+    const reader = readConversations(viewer, liveMissions());
+    const { roots, works } = reader.gathered(ids, person);
+    const shownRoots = roots.slice(0, GROUP_MAX);
+    const shownWorks = works.slice(0, GROUP_MAX);
+    const workIds = shownWorks.map((work) => work.mission_id);
+    const shape = missionRowShaper(scope, person, workIds);
+    const rows = new Map<string, ShapedMissionRow>(scope.listMissionRowsByIds(workIds).map((row) => [row.id, shape(row)]));
+    const titles = new Map([...new Set(shownWorks.map((work) => work.conversation_id))].map((id) => {
+      const head = scope.getMission(id);
+      return [id, head ? missionNameOf(head) || null : null];
+    }));
+    res.json({
+      conversations: conversationRows(scope, person, reader, shownRoots)(shownRoots),
+      works: shownWorks.map(({ mission_id, ...work }) => ({
+        ...work, mission: rows.get(mission_id) ?? null, conversation_title: titles.get(work.conversation_id) ?? null,
+      })),
+      truncated: roots.length > shownRoots.length || works.length > shownWorks.length,
     });
   });
 

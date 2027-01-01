@@ -70,7 +70,7 @@ export async function apply(ctx: PluginContext) {
 
   serveMcp(router, '/mcp', server, [jobStatus(ctx)]);
 
-  const groups = provideMissionGroups(ctx);
+  const groups = provideMissionGroups(ctx, request => workstreams.placeMission(request));
   const workstreams = createWorkstreamService(ctx, account => groups.changed(account));
   registerWorkstreamRoutes(router, workstreams);
   // A server of its own: an agent given the read-only `timon_jobs` must not

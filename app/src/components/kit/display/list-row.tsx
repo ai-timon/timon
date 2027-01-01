@@ -22,7 +22,7 @@ type RowContent = {
   read?: boolean;
   /** `2`: what belongs to the row above it. Quieter and lower; the status and the line under the title wrap together. */
   level?: 1 | 2;
-  /** How many lines each text may take before it is cut. */
+  /** How many lines each text may take before it is cut. On a two-line title, what does not fit beside the status goes under it. */
   titleLines?: 1 | 2;
   subtitleLines?: 1 | 2;
   onSwipe?: () => void;
@@ -71,7 +71,7 @@ export function ListRow({
       <span className="min-w-0 flex-1">
         <span data-title="" className={cn(LINES[titleLines], 'text-kit-ui', (read || nested) && !unread ? 'font-medium text-kit-foreground-2' : 'font-semibold text-kit-foreground')}>{title}</span>
         {(subtitle != null || status) && (
-          <span className={cn('flex items-center gap-2', nested && 'flex-wrap gap-y-0', status && 'mt-0.5')}>
+          <span className={cn('flex items-center gap-2', (nested || titleLines === 2) && 'flex-wrap gap-y-0', status && 'mt-0.5')}>
             {status && <span className="flex shrink-0">{status}</span>}
             {subtitle != null && <span data-secondary="" className={cn(LINES[subtitleLines], 'min-w-0 text-kit-small text-kit-muted-foreground')}>{subtitle}</span>}
           </span>
