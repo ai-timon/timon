@@ -338,7 +338,7 @@ async function within2(work, ms) {
   }
 }
 function createEngine(ctx, store) {
-  const { missions, git, settings } = ctx.timon;
+  const { missions, git } = ctx.timon;
   const judge = createJudge(ctx);
   const lives = /* @__PURE__ */ new Map();
   const cut = /* @__PURE__ */ new Map();
@@ -429,7 +429,6 @@ function createEngine(ctx, store) {
       asleep: false,
       expected,
       idleSince: Date.now(),
-      waitingSince: 0,
       timer: null
     };
     lives.set(goal.missionId, live);
@@ -455,13 +454,22 @@ function createEngine(ctx, store) {
     if (!fresh() || missions.turnActive(missionId)) return;
     live.sending = true;
     Object.assign(live, { counted: false, settled: false, asleep: false, moving: false });
+    const settleDeparture = () => {
+      if (!leave || lives.get(missionId) !== live) return;
+      const now = Date.now();
+      const kept = Object.entries(goal.leftUntil).filter(([, until]) => until > now);
+      store.setLeftUntil(missionId, { ...Object.fromEntries(kept), [leave.backend]: leave.until });
+    };
     let failure;
     try {
-      const { switched } = await ctx.missions.send(missionId, text, { fallback: leave ? "now" : "exhausted" });
-      const now = Date.now();
-      if (leave && switched && lives.get(missionId) === live) {
-        const kept = Object.entries(goal.leftUntil).filter(([, until]) => until > now);
-        store.setLeftUntil(missionId, { ...Object.fromEntries(kept), [leave.backend]: leave.until });
+      try {
+        const { switched } = await ctx.missions.send(missionId, text, { fallback: leave ? "now" : "exhausted" });
+        if (switched) settleDeparture();
+      } catch (error) {
+        const refused = ["failed", "backend_exhausted"].includes(codeOf(error) ?? "");
+        if (!leave || !refused || !fresh() || missions.turnActive(missionId)) throw error;
+        settleDeparture();
+        await ctx.missions.send(missionId, text, { fallback: "exhausted" });
       }
     } catch (error) {
       failure = error;
@@ -493,7 +501,6 @@ function createEngine(ctx, store) {
       if (capped) stop(missionId, { state: "limit", reason: "turns" });
       else if (waiting && !goal.waiting) {
         store.setWaiting(missionId, true);
-        live.waitingSince = Date.now();
         tell(goal);
       }
       return;
@@ -656,15 +663,13 @@ function createEngine(ctx, store) {
     interrupted(missionId) {
       if (lives.has(missionId)) stop(missionId, { state: "paused", reason: "stopped" });
     },
-    /** The conversation's process is gone: no end of turn will be told. */
-    processEnded(missionId, status, reason) {
+    /** The conversation's process is gone: no end of turn will be told. `idle`: Timon released it, nobody stopped it. */
+    processEnded(missionId, status, reason, idle) {
       const live = lives.get(missionId);
       const goal = active(missionId);
       if (!live || !goal || live.sending || live.moving) return;
       if (goal.waiting) {
-        const quiet = Date.now() - live.waitingSince;
-        const closedForIdleness = reason === "killed" && quiet >= Math.min(settings.settingInt("TIMON_REAP_IDLE_MS"), settings.settingInt("TIMON_REAP_CHAT_IDLE_MS"));
-        if (closedForIdleness || status === "completed") {
+        if (idle || status === "completed") {
           live.asleep = true;
           return;
         }
@@ -856,7 +861,7 @@ function apply(ctx) {
   ctx.events.on("event", ({ missionId, type, payload }) => engine.heard(missionId, type, payload));
   ctx.events.on("turn_complete", ({ missionId, outcome, quota }) => engine.turnEnded(missionId, outcome, quota));
   ctx.timon.events.on((event) => {
-    if (event.kind === "mission_complete") engine.processEnded(event.missionId, event.status, event.reason ?? null);
+    if (event.kind === "mission_complete") engine.processEnded(event.missionId, event.status, event.reason ?? null, event.idle === true);
     else if (event.kind === "turn_started") engine.turnStarted(event.missionId);
     else if (event.kind === "event" && event.type === "turn_interrupted" && !event.payload?.reason) engine.interrupted(event.missionId);
   });

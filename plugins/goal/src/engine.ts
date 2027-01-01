@@ -53,7 +53,6 @@ type Live = {
   /** The command's message, until the conversation shows it. `foreign`: the turn under way is not the goal's. */
   expected: { text: string; foreign: boolean } | null;
   idleSince: number;
-  waitingSince: number;
   timer: NodeJS.Timeout | null;
 };
 
@@ -82,7 +81,7 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T | null> {
 }
 
 export function createEngine(ctx: Context, store: Store) {
-  const { missions, git, settings } = ctx.timon;
+  const { missions, git } = ctx.timon;
   const judge = createJudge(ctx);
   const lives = new Map<string, Live>();
   /** Out of time during a move: the turn it opens is cut as soon as it begins. */
@@ -160,7 +159,7 @@ export function createEngine(ctx: Context, store: Store) {
     cut.delete(goal.missionId);
     const live: Live = {
       turn: newTurn(), reading: null, counted: false, settled: false, run: 0, checking: false, sending: false,
-      moving: false, asleep: false, expected, idleSince: Date.now(), waitingSince: 0, timer: null,
+      moving: false, asleep: false, expected, idleSince: Date.now(), timer: null,
     };
     lives.set(goal.missionId, live);
     watch(goal.missionId, live);
@@ -194,13 +193,25 @@ export function createEngine(ctx: Context, store: Store) {
     if (!fresh() || missions.turnActive(missionId)) return;
     live.sending = true;
     Object.assign(live, { counted: false, settled: false, asleep: false, moving: false });
+    /** This provider is not left again before its quota reopens. */
+    const settleDeparture = (): void => {
+      if (!leave || lives.get(missionId) !== live) return;
+      const now = Date.now();
+      const kept = Object.entries(goal.leftUntil).filter(([, until]) => until > now);
+      store.setLeftUntil(missionId, { ...Object.fromEntries(kept), [leave.backend]: leave.until });
+    };
     let failure: unknown;
     try {
-      const { switched } = await ctx.missions.send(missionId, text, { fallback: leave ? 'now' : 'exhausted' });
-      const now = Date.now();
-      if (leave && switched && lives.get(missionId) === live) {
-        const kept = Object.entries(goal.leftUntil).filter(([, until]) => until > now);
-        store.setLeftUntil(missionId, { ...Object.fromEntries(kept), [leave.backend]: leave.until });
+      try {
+        const { switched } = await ctx.missions.send(missionId, text, { fallback: leave ? 'now' : 'exhausted' });
+        if (switched) settleDeparture();
+      } catch (error) {
+        // Nothing forced this move: the provider at work still has some quota, so the
+        // message goes out there, once, whether the next one broke or has none left.
+        const refused = ['failed', 'backend_exhausted'].includes(codeOf(error) ?? '');
+        if (!leave || !refused || !fresh() || missions.turnActive(missionId)) throw error;
+        settleDeparture();
+        await ctx.missions.send(missionId, text, { fallback: 'exhausted' });
       }
     } catch (error) {
       failure = error;
@@ -240,7 +251,6 @@ export function createEngine(ctx: Context, store: Store) {
       if (capped) stop(missionId, { state: 'limit', reason: 'turns' });
       else if (waiting && !goal.waiting) {
         store.setWaiting(missionId, true);
-        live.waitingSince = Date.now();
         tell(goal);
       }
       return;
@@ -421,17 +431,14 @@ export function createEngine(ctx: Context, store: Store) {
       if (lives.has(missionId)) stop(missionId, { state: 'paused', reason: 'stopped' });
     },
 
-    /** The conversation's process is gone: no end of turn will be told. */
-    processEnded(missionId: string, status: string, reason: string | null): void {
+    /** The conversation's process is gone: no end of turn will be told. `idle`: Timon released it, nobody stopped it. */
+    processEnded(missionId: string, status: string, reason: string | null, idle: boolean): void {
       const live = lives.get(missionId);
       const goal = active(missionId);
       // A move that fails closes the conversation, and says so to whoever asked for it.
       if (!live || !goal || live.sending || live.moving) return;
       if (goal.waiting) {
-        const quiet = Date.now() - live.waitingSince;
-        const closedForIdleness = reason === 'killed'
-          && quiet >= Math.min(settings.settingInt('TIMON_REAP_IDLE_MS'), settings.settingInt('TIMON_REAP_CHAT_IDLE_MS'));
-        if (closedForIdleness || status === 'completed') { live.asleep = true; return; }
+        if (idle || status === 'completed') { live.asleep = true; return; }
       } else if (status === 'completed' && live.settled) {
         // It had answered: the next message starts it again.
         return;

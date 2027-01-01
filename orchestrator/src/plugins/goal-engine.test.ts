@@ -41,6 +41,8 @@ function daemon(t: TestContext, settings: Record<string, unknown> = {}) {
     waits: [] as string[], work: 'state-0' as string | null, usage: {} as Record<string, number>,
     /** What the next `send` does instead of opening a turn. */
     refusal: null as Error | null,
+    /** What a move before the quota runs out does instead. */
+    moveRefusal: null as Error | null,
     switchTo: null as string | null,
     hold: null as Promise<void> | null,
     judge: ((): Said => ({ verdict: 'not_met', missing: 'more to do', progress: true })) as (ask: Ask) => Said | Promise<Said>,
@@ -81,6 +83,11 @@ function daemon(t: TestContext, settings: Record<string, unknown> = {}) {
           sent.push({ text, fallback });
           if (world.hold) await world.hold;
           if (world.turn) throw coded('turn_in_progress');
+          if (fallback === 'now' && world.moveRefusal) {
+            // The daemon stopped the process for the move, and says so.
+            bus({ kind: 'mission_complete', status: 'terminated', reason: 'killed' });
+            throw world.moveRefusal;
+          }
           if (world.refusal) throw world.refusal;
           const from = world.backend;
           const moved = world.switchTo !== null && (fallback === 'now' || world.switchTo === 'dry');
@@ -92,7 +99,6 @@ function daemon(t: TestContext, settings: Record<string, unknown> = {}) {
       },
       timon: {
         kit: { z },
-        settings: { settingInt: (key: string) => (key === 'TIMON_REAP_IDLE_MS' ? 10 * MINUTE : HOUR) },
         git: { gitWorkState: async () => world.work },
         events: { on: (handler: (event: never) => void) => { raw.push(handler); } },
         missions: {
@@ -400,6 +406,61 @@ test('a provider nearly out of quota is left once, not back and forth', async (t
   assert.equal(d.sent.at(-1)?.fallback, 'exhausted');
 });
 
+test('an early move that fails sends the message once where the goal was, and is not tried again', async (t) => {
+  for (const code of ['failed', 'backend_exhausted']) {
+    await t.test(code, async (sub) => {
+      const d = daemon(sub);
+      const app = d.boot();
+      await app.open('ship it');
+      d.world.usage = { claude: 92 };
+      d.world.switchTo = 'codex';
+      d.world.moveRefusal = coded(code);
+      await app.turn();
+      d.is('active');
+      assert.deepEqual(d.sent.map(({ fallback }) => fallback), ['now', 'exhausted']);
+      assert.equal(d.sent[0]!.text, d.sent[1]!.text);
+      assert.equal(d.world.backend, 'claude');
+      await app.turn();
+      await app.turn();
+      assert.deepEqual(d.sent.slice(2).map(({ fallback }) => fallback), ['exhausted', 'exhausted']);
+      // The quota reopened, and is nearly used up again.
+      await d.pass(HOUR);
+      app.type('pause');
+      await d.pass(5 * HOUR);
+      await app.open('resume');
+      d.world.moveRefusal = null;
+      await app.turn();
+      assert.equal(d.sent.at(-1)?.fallback, 'now');
+    });
+  }
+});
+
+test('an early move that fails pauses the goal when the second try fails, or when the goal changed meanwhile', async (t) => {
+  const d = daemon(t);
+  const app = d.boot();
+  await app.open('ship it');
+  d.world.usage = { claude: 92 };
+  d.world.moveRefusal = coded('failed');
+  d.world.refusal = coded('failed');
+  await app.turn();
+  d.is('paused', 'send_failed');
+  assert.equal(d.sent.length, 2, 'one more try, not two');
+
+  // The quota has not reopened: only a new goal may try to leave again.
+  d.world.refusal = null;
+  app.type('clear');
+  await app.open('ship it');
+  let release = (): void => {};
+  d.world.hold = new Promise((resolve) => { release = resolve; });
+  await app.turn();
+  assert.equal(d.sent.at(-1)?.fallback, 'now');
+  app.type('pause');
+  release();
+  await settled();
+  d.is('paused', 'person');
+  assert.equal(d.sent.length, 3, 'nothing follows a pause');
+});
+
 test('the person stops it: Stop, pause while the judge reads, clear while a message leaves', async (t) => {
   const d = daemon(t);
   const app = d.boot();
@@ -434,7 +495,7 @@ test('the person stops it: Stop, pause while the judge reads, clear while a mess
   assert.equal(d.stopped.length, 1, 'the turn that message opened goes with the goal');
 });
 
-test('the process dies: in a turn, while the judge reads, or for having waited too long', async (t) => {
+test('the process dies: in a turn, while the judge reads, stopped or released during a wait', async (t) => {
   const d = daemon(t);
   const app = d.boot();
   await app.open('ship it');
@@ -452,7 +513,16 @@ test('the process dies: in a turn, while the judge reads, or for having waited t
   d.world.waits = ['mission'];
   await app.turn();
   await d.pass(HOUR);
+  // However long it waited, a stop is a stop.
   app.bus({ kind: 'mission_complete', status: 'terminated', reason: 'killed' });
+  d.is('paused', 'stopped');
+  await app.turn();
+  assert.equal(d.sent.length, 0);
+
+  await app.open('resume');
+  await app.turn();
+  await d.pass(HOUR);
+  app.bus({ kind: 'mission_complete', status: 'terminated', reason: 'killed', idle: true });
   d.is('active');
   d.world.judge = () => ({ verdict: 'not_met' });
   d.world.waits = [];

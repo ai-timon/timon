@@ -41,7 +41,7 @@
       { "key": "judgeModel", "type": "string", "label": "Model that checks the goal (empty: the provider's lightest)", "default": "" }
     ],
     "migrations": "lib/migrations",
-    "system": ["events", "git", "kit", "missions", "settings"],
+    "system": ["events", "git", "kit", "missions"],
     "license": { "required": false }
   }
 }

@@ -40,7 +40,12 @@ that runs a board task or a workflow.
 
 A quota does not stop it: the conversation goes on with the next provider of its
 fallback chain. Past `switchPercent` of a quota, it moves before the turn rather
-than in the middle of one, once per provider until that quota reopens.
+than in the middle of one, once per provider until that quota reopens. When that
+early move fails, the goal goes on where it was.
+
+While the goal waits for work the agent handed over, Timon may release the idle
+process: `mission_complete` then carries `idle`, and the goal stays active. Any
+other end of the process pauses it.
 
 A resume never takes the count of turns back. It moves a limit that was reached by
 one more of the same.

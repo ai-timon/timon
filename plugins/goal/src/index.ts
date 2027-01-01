@@ -27,7 +27,7 @@ export function apply(ctx: Context): void {
 
   // In nobody's name, and at once: these only stop.
   ctx.timon.events.on((event) => {
-    if (event.kind === 'mission_complete') engine.processEnded(event.missionId, event.status, event.reason ?? null);
+    if (event.kind === 'mission_complete') engine.processEnded(event.missionId, event.status, event.reason ?? null, event.idle === true);
     else if (event.kind === 'turn_started') engine.turnStarted(event.missionId);
     else if (event.kind === 'event' && event.type === 'turn_interrupted'
       // A steer also cuts the turn, to open another one with its instruction.

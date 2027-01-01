@@ -27,7 +27,7 @@ await stubCodexSignIn();
 await import('../../tests/helpers/claude-provider.js');
 const { createTestAccount, grantTestPermissions } = await import('../../tests/helpers/accounts.js');
 const { getHost } = await import('../host/index.js');
-const { spawnAgent, upsertAgent, getTurnState, interruptAgent, killAgent } = await import('../agent.js');
+const { spawnAgent, upsertAgent, getTurnState, interruptAgent, killAgent, reapStaleMissions } = await import('../agent.js');
 const { clearBackendCooldown } = await import('../backend-fallback.js');
 const { dbApi } = await import('../db.js');
 const { createHttpPlugin } = await import('../kernel/http-service.js');
@@ -47,7 +47,10 @@ type Launch = { child: ChildProcessWithoutNullStreams; args: readonly string[]; 
 const launches: Launch[] = [];
 const host = getHost();
 const originalSpawn = host.spawn;
+/** The next CLI does not start. */
+let broken = false;
 host.spawn = ((_cmd: string, args: readonly string[]) => {
+  if (broken) { broken = false; throw new Error('the CLI does not start'); }
   const child = new EventEmitter() as ChildProcessWithoutNullStreams;
   child.stdin = new PassThrough(); child.stdout = new PassThrough(); child.stderr = new PassThrough();
   child.pid = 4245; child.exitCode = null; child.signalCode = null;
@@ -67,9 +70,18 @@ app.use(express.json());
 registerRoutes(app);
 const root = new Context();
 await root.plugin(createHttpPlugin(app));
+/** Share of its quota each backend used. */
+const used: Record<string, number> = {};
+const daemon = daemonHost(root);
+const usage: typeof daemon.usage = {
+  ...daemon.usage,
+  get: async (backend) => ({
+    backend, usage: { windows: { five_hour: { utilization: used[backend] ?? 0, resets_at: new Date(Date.now() + 3_600_000).toISOString() } } },
+  }) as unknown as Awaited<ReturnType<typeof daemon.usage.get>>,
+};
 const loader = new PluginLoader(root, {
   dir: PLUGINS_DIR, publicKeys: [], plugins: () => ({}),
-  host: { ...daemonHost(root), models: { open: (scope) => modelsFor(scope, async (input) => { asked.push(input); return JSON.stringify(judge()); }) } },
+  host: { ...daemon, usage, models: { open: (scope) => modelsFor(scope, async (input) => { asked.push(input); return JSON.stringify(judge()); }) } },
   builtins: () => resolveBuiltins({ release: null }).filter((b) => b.pkg === '@timon-ai/plugin-goal'),
 });
 const [record] = await loader.update();
@@ -219,6 +231,69 @@ test('a quota that runs out moves the goal to the next provider, and pauses it o
   const goal = await goalOf(stuck.id) as { reason: string; reopensAt: number | null };
   assert.equal(goal.reason, 'quota');
   assert.ok((goal.reopensAt ?? 0) > Date.now(), 'and says when to come back');
+});
+
+test('an early move whose CLI does not start leaves the goal at work where it was', async (t) => {
+  t.after(() => { used.claude = 0; broken = false; });
+  const { id, launch } = await chat('codex');
+  await type(id, '/goal the build is clean');
+  used.claude = 92;
+  broken = true;
+  const count = launches.length;
+  work(launch, 'tests 12, fail 1');
+  await until(() => launches.length > count && getTurnState(id)?.turnActive === true, 'the turn on the same provider');
+  assert.equal(broken, false, 'the move was tried');
+  assert.equal((await goalOf(id))?.state, 'active');
+  assert.notEqual(dbApi.getMission(id)?.backend_override, 'codex');
+  const back = launches.at(-1)!;
+  const before = said(id).length;
+  emit(back, { type: 'system', subtype: 'init', session_id: `session-${id}` });
+  work(back, 'tests 12, fail 1');
+  await until(() => said(id).length > before + 1, 'the next message');
+  assert.equal(launches.length, count + 1, 'the same process, and no other move');
+});
+
+/** The goal waits for a task its agent created. */
+async function waiting(): Promise<{ id: string; task: string; launch: Launch }> {
+  const { id, launch } = await chat();
+  await type(id, '/goal the docs build');
+  const task = randomUUID();
+  dbApi.createTask(task, 'handed over', dbApi.getMission(id)!.agent_name, { type: 'code', creatorMissionId: id });
+  work(launch, 'handed over');
+  await until(async () => (await goalOf(id) as { waiting?: boolean } | null)?.waiting === true, 'the wait');
+  return { id, task, launch };
+}
+
+test('a conversation stopped after a long wait pauses its goal, and what comes next sends nothing', async (t) => {
+  const { id, task } = await waiting();
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 11 * 60_000 });
+  const stopped = await fetch(`${base}/api/missions/${id}`, { method: 'DELETE', headers: asAda });
+  const goal = await goalOf(id);
+  t.mock.timers.reset();
+  assert.equal(stopped.status, 200);
+  assert.deepEqual([goal?.state, goal?.reason], ['paused', 'stopped']);
+
+  dbApi.setTaskStatusOnly(task, 'DONE', 'done');
+  const [count, questions] = [launches.length, asked.length];
+  await type(id, 'What did you find?');
+  await until(() => launches.length > count && getTurnState(id)?.turnActive === true, 'the turn of the person');
+  const before = said(id).length;
+  emit(launches.at(-1)!, { type: 'system', subtype: 'init', session_id: `session-${id}` });
+  work(launches.at(-1)!, 'tests 12, fail 1');
+  await new Promise((resolve) => { setTimeout(resolve, 200); });
+  assert.equal(getTurnState(id)?.turnActive, false);
+  assert.equal(said(id).length, before + 1, 'the output of the tool, and no message');
+  assert.equal(asked.length, questions);
+});
+
+test('a process released for its idleness leaves the goal waiting for the work handed over', async () => {
+  const { id, launch } = await waiting();
+  // The reaper looks for the process: only one that exists is idle.
+  Object.assign(launch.child, { pid: process.pid });
+  reapStaleMissions([], Date.now() + 61 * 60_000);
+  await until(() => dbApi.getMission(id)?.status === 'terminated', 'the end of the process');
+  assert.equal(launch.child.exitCode, 0, 'released, not lost');
+  assert.equal((await goalOf(id))?.state, 'active');
 });
 
 test('a turn out of time is cut even when its agent ignores the request', async (t) => {
