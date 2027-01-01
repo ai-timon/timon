@@ -127,7 +127,7 @@ export function createLocalDictationEngine(store: Store, settings: () => VoiceSe
             if (!stopRequested && !failed) out.push({ type: 'error', code: 'busy', message: '', fatal: true });
             out.push({ type: 'stopped' });
             ended = true;
-            unsubscribe();
+            release();
             break;
         }
         for (const item of out) onEvent(item);
@@ -155,17 +155,22 @@ export function createLocalDictationEngine(store: Store, settings: () => VoiceSe
         void store.bridge.cancelDictation(id).catch(() => {});
         throw new LocalStartError('aborted');
       }
-      sessionId = id;
-      for (const event of pending.splice(0)) forward(event);
-
       const cancel = (): void => {
         if (ended) return;
         stopRequested = true;
         ended = true;
-        unsubscribe();
+        release();
         void store.bridge.cancelDictation(id).catch(() => {});
       };
-      signal.addEventListener('abort', cancel, { once: true });
+      // The caller's signal may outlive the session: an ended one must not stay on it.
+      const release = (): void => {
+        unsubscribe();
+        signal.removeEventListener('abort', cancel);
+      };
+      sessionId = id;
+      for (const event of pending.splice(0)) forward(event);
+      // `stopped` may have been among the pending events.
+      if (!ended) signal.addEventListener('abort', cancel, { once: true });
       return {
         feed(pcm) {
           if (!ended && !stopRequested) store.bridge.feed(id, pcm);

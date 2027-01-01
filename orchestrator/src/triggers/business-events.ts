@@ -28,7 +28,7 @@ import { parseIntegrationId } from '../plugins/integration-primitives.js';
 import { businessEventPayloadFields, type BusinessEventOrigin } from '../plugins/integration-registry.js';
 import type { PluginBusinessEvent } from '../plugins/integration-types.js';
 import { PLUGIN_OWNER_PREFIX } from '../users/api-tokens.js';
-import { fireTrigger } from './engine.js';
+import { fireTrigger, matchesTrigger } from './engine.js';
 import { rateLimiter } from './limiter.js';
 import { DEFAULT_RATE_LIMIT, isBusinessEventName } from './schema.js';
 import { getTriggerRow, listEnabledTriggers, recordDelivery, type TriggerRow } from './store.js';
@@ -60,11 +60,13 @@ export function createBusinessEventDelivery(allow = rateLimiter()): BusinessEven
     for (const trigger of listEnabledTriggers('event')) {
       if (trigger.source !== 'event' || trigger.config.event !== event.type) continue;
       if (trigger.ownerUserId !== owner || origin.triggerId === trigger.id) continue;
-      if (!allow([{ key: `trigger:${trigger.id}`, max: trigger.config.rate_limit ?? DEFAULT_RATE_LIMIT }])) {
-        recordDelivery({ triggerId: trigger.id, status: 'error', reason: 'rate limited', deliveryKey: event.id });
-        continue;
-      }
       try {
+        // An event the filter drops spends no budget: `fireTrigger` journals it as ignored.
+        if (matchesTrigger(trigger, { body, headers: {} })
+          && !allow([{ key: `trigger:${trigger.id}`, max: trigger.config.rate_limit ?? DEFAULT_RATE_LIMIT }])) {
+          recordDelivery({ triggerId: trigger.id, status: 'error', reason: 'rate limited', deliveryKey: event.id });
+          continue;
+        }
         // A copy per trigger: a burst held for coalescing keeps its own.
         fireTrigger(trigger, { body: structuredClone(body), headers: {} }, { deliveryKey: event.id });
       } catch (err) {

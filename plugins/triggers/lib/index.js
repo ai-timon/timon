@@ -150,9 +150,9 @@ function cadenceRefusal(def, row) {
   const problem = timon.triggers.scheduleCadenceProblem(def.config.cron, def.config.tz);
   return problem ? { status: 400, body: timon.kit.apiError("trigger_cadence_refused", problem, { detail: problem }) } : null;
 }
-function refusal(req, def, actions, grants, listensOnLoopback, stored = []) {
+function refusal(req, def, actions, grants, listensOnLoopback, stored = [], keepsScripts = false) {
   for (const action of actions) {
-    if (action.type === "script" && callerIsAgent(req)) return { status: 403, body: timon.kit.apiError("trigger_script_agent_refused", SCRIPT_AGENT_REFUSAL) };
+    if (action.type === "script" && callerIsAgent(req) && !keepsScripts) return { status: 403, body: timon.kit.apiError("trigger_script_agent_refused", SCRIPT_AGENT_REFUSAL) };
     if (action.type === "task") {
       const denied = timon.identity.delegationRefusal(req, action.agent);
       if (denied) return { status: 403, body: timon.kit.apiError("orchestration_denied", `task refused: ${denied}`, { detail: denied }) };
@@ -225,6 +225,12 @@ function createsUnattended(mission, owner) {
   if (owner.status !== "active") return false;
   if (!timon.identity.accountAllows(owner, timon.triggers.ACTION_PERMISSION.script)) return false;
   return timon.automations.missionBypasses(mission);
+}
+function keepsApprovedScripts(req, mission, row, actions, stored) {
+  const owner = req.auth?.user ?? null;
+  if (!mission || !owner || row.source === "webhook") return false;
+  if (canonical(actions) !== canonical(stored)) return false;
+  return createsUnattended(mission, owner) && timon.triggers.scriptApprovalState(stored, timon.triggers.getScriptPins(row.id)) === "approved";
 }
 function createUnattended(req, def, mission) {
   const acting = actingAgentOf(req);
@@ -572,15 +578,16 @@ function registerRoutes(app, options = {}) {
       return;
     }
     const previous = row.grants === null ? null : safeJson(row.grants) ?? [];
-    const mine = callerGrants(req);
+    const storedTrigger = timon.triggers.parseTrigger(row);
+    const stored = storedTrigger?.actions ?? [];
+    const keepsScripts = keepsApprovedScripts(req, bypass, row, actions, stored);
+    const mine = keepsScripts ? [...callerGrants(req), timon.triggers.ACTION_PERMISSION.script] : callerGrants(req);
     const pluginOwned = timon.triggers.ownedByPlugin(row);
     const switchOnly = Object.entries(patch.data).every(([key, value]) => value === void 0 || key === "enabled");
     const grants = row.created_by === "routine" ? null : switchOnly ? previous : pluginOwned ? previous ?? [] : callerIsAgent(req) ? mine.filter((g) => previous === null || previous.includes("*") || previous.includes(g)) : mine;
-    const storedTrigger = timon.triggers.parseTrigger(row);
-    const stored = storedTrigger?.actions ?? [];
     const switchedOff = guarded && row.enabled === 1 && def.enabled !== false && (!storedTrigger || behaviourOf({ ...def, slug: def.source === "webhook" ? def.slug : null, actions }) !== behaviourOf(storedTrigger));
     if (switchedOff) def = { ...def, enabled: false };
-    const refused = switchOnly && def.enabled === false ? null : cadenceRefusal(def, row) ?? refusal(req, def, actions, switchOnly ? mine : grants ?? mine, listensOnLoopback, stored);
+    const refused = switchOnly && def.enabled === false ? null : cadenceRefusal(def, row) ?? refusal(req, def, actions, switchOnly ? mine : grants ?? mine, listensOnLoopback, stored, keepsScripts);
     if (refused) {
       res.status(refused.status).json(refused.body);
       return;
@@ -626,6 +633,7 @@ function registerRoutes(app, options = {}) {
         origin: timon.automations.automationOriginOf(req)
       });
     }
+    if (bypass && keepsScripts && row.enabled !== 1) timon.automations.traceUnattended(bypass, updated, timon.triggers.getScriptPins(row.id));
     if (bypass) timon.identity.auditRequest(req, "trigger.update.unattended", row.id);
     res.json({
       trigger: publicTrigger(newSecret || newOutbound ? timon.triggers.getTriggerRow(row.id) : updated),

@@ -22,7 +22,7 @@
 import type { BusEvent } from '../bus.js';
 import { dbApi } from '../db.js';
 import { triggerOriginOfMission } from './actions.js';
-import { fireTrigger } from './engine.js';
+import { fireTrigger, matchesTrigger } from './engine.js';
 import { rateLimiter } from './limiter.js';
 import { DEFAULT_RATE_LIMIT, type EventKind } from './schema.js';
 import { getTriggerRow, listEnabledTriggers, recordDelivery, type Trigger } from './store.js';
@@ -187,12 +187,15 @@ export function createEventDispatcher(allow = rateLimiter()): EventDispatcher {
       if (event.originTriggerId === trigger.id) continue;
       if (trigger.source !== 'event' || trigger.config.event !== event.kind) continue;
       if (!sees(trigger, event.ownerUserId)) continue;
-      if (!allow([{ key: `trigger:${trigger.id}`, max: trigger.config.rate_limit ?? DEFAULT_RATE_LIMIT }])) {
-        recordDelivery({ triggerId: trigger.id, status: 'error', reason: 'rate limited' });
-        continue;
-      }
+      const input = { body: event.body, headers: {} };
       try {
-        fireTrigger(trigger, { body: event.body, headers: {} });
+        // An event the filter drops spends no budget: `fireTrigger` journals it as ignored.
+        if (matchesTrigger(trigger, input)
+          && !allow([{ key: `trigger:${trigger.id}`, max: trigger.config.rate_limit ?? DEFAULT_RATE_LIMIT }])) {
+          recordDelivery({ triggerId: trigger.id, status: 'error', reason: 'rate limited' });
+          continue;
+        }
+        fireTrigger(trigger, input);
       } catch (err) {
         recordDelivery({ triggerId: trigger.id, status: 'error', reason: (err as Error).message });
       }

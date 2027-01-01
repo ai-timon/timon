@@ -669,6 +669,13 @@ test('discarding the publication reopens the resolution; discarding the resoluti
 test('helpers: markers, the agent\'s answer, the sweep', async () => {
   assert.equal(hasConflictMarkers('a\n=======\nb'), true);
   assert.equal(hasConflictMarkers('a ======= b\n========\n'), false);
+  // Markers without a branch name, in a file with Windows line endings.
+  assert.equal(hasConflictMarkers('<<<<<<<\r\na\r\n=======\r\nb\r\n>>>>>>>\r\n'), true);
+  for (const mark of ['<', '|', '=', '>']) {
+    assert.equal(hasConflictMarkers(`a\r\n${mark.repeat(7)}\r\nb`), true, `7 × ${mark}`);
+    assert.equal(hasConflictMarkers(`a\r\n${mark.repeat(8)}\r\nb`), false, `8 × ${mark}`);
+    assert.equal(hasConflictMarkers(`a\n${mark.repeat(8)} main\nb`), false, `8 × ${mark}, named`);
+  }
   assert.equal(resolvedText('x <resolved>\nA\n</resolved> y'), 'A\n');
   assert.equal(resolvedText('<resolved>A'), null);
 

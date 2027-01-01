@@ -80,6 +80,22 @@ test('the matching rules ignore case and accents, and an application is a whole 
   assert.equal(firstElementMatching([node('Cancel', '0')], 'save'), undefined);
 });
 
+test('an application is matched with or without its ".exe" or ".app" suffix', () => {
+  assert.equal(appMatches({ name: 'mspaint.exe' }, 'mspaint'), true);
+  assert.equal(appMatches({ name: 'Code.exe' }, 'Code'), true);
+  assert.equal(appMatches({ name: 'Notepad' }, 'notepad.exe'), true);
+  assert.equal(appMatches({ name: 'NOTEPAD.EXE' }, 'notepad'), true);
+  assert.equal(appMatches({ name: 'Paint', exe: 'mspaint.exe' }, ' MSPaint '), true, 'the executable counts when the name differs');
+  assert.equal(appMatches({ name: 'Safari.app' }, 'Safari'), true);
+  assert.equal(appMatches({ name: 'Safari' }, 'Safari.app'), true);
+
+  assert.equal(appMatches({ name: 'Code.exe' }, 'Notepad'), false);
+  assert.equal(appMatches({ name: 'mspaint.exe' }, 'paint'), false, 'a part of a name is another application');
+  assert.equal(appMatches({ name: 'mspaint.exe' }, '.exe'), false, 'a suffix alone names nothing');
+  assert.equal(appMatches({ name: '.exe' }, '.exe'), false);
+  assert.equal(appMatches({ name: 'mspaint.exe' }, '  '), false);
+});
+
 test('pollUntil looks once for a timeout of 0 and never sleeps past the deadline', async () => {
   const clock = { t: 0, slept: [] as number[] };
   const tools = { now: () => clock.t, sleep: async (ms: number) => { clock.slept.push(ms); clock.t += ms; } };

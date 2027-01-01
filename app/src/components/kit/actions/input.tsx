@@ -6,14 +6,18 @@ import { t } from '@/lib/i18n';
 import { cn } from '../cn';
 import { description, fieldClass, InputField, type FieldCopy } from './input-field';
 
-export interface InputProps extends ComponentProps<'input'>, FieldCopy {
+export interface InputProps extends Omit<ComponentProps<'input'>, 'size'>, Omit<FieldCopy, 'label'> {
+  /** Omit when a SettingsRow names the field through `aria-labelledby`. */
+  label?: ReactNode;
+  /** `sm`: the height of a small Select, at the end of a SettingsRow. */
+  size?: 'md' | 'sm';
   icon?: ReactNode;
   /** A trailing icon action, such as Copy. */
   end?: ReactNode;
   loading?: boolean;
 }
 
-export function Input({ label, help, error, icon, end, loading, id, type = 'text', className, onKeyDown, ...props }: InputProps): ReactElement {
+export function Input({ label, size = 'md', help, error, icon, end, loading, id, type = 'text', className, onKeyDown, ...props }: InputProps): ReactElement {
   const generated = useId();
   const field = id ?? generated;
   return (
@@ -24,7 +28,7 @@ export function Input({ label, help, error, icon, end, loading, id, type = 'text
           aria-invalid={error ? true : props['aria-invalid']}
           aria-describedby={description(field, { help, error }, props['aria-describedby'])}
           aria-busy={loading || undefined}
-          className={cn(fieldClass(error, props.readOnly), 'kit-coarse:text-base', icon && 'ps-[calc(var(--kit-icon-size)+1.5rem)]',
+          className={cn(fieldClass(error, props.readOnly), 'kit-coarse:text-base', size === 'sm' && 'h-kit-button-height-sm px-3', icon && 'ps-[calc(var(--kit-icon-size)+1.5rem)]',
             error ? 'pe-[calc(var(--kit-icon-size)+1.5rem)]' : loading ? 'pe-[calc(38%+1.5rem)]' : end && 'pe-12', className)}
           onKeyDown={(event) => {
             onKeyDown?.(event);

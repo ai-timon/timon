@@ -32,6 +32,13 @@ function str(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
 }
 
+/** `str`, with an empty or blank string counted as absent: the head of a
+ *  fallback chain, where `''` would stop `??` from reaching the next source. */
+function nonBlank(value: unknown): string | null {
+  const text = str(value);
+  return text?.trim() ? text : null;
+}
+
 function num(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 }
@@ -64,7 +71,7 @@ export type ApprovalRequest = {
 };
 
 function approvalFields(payload: Record<string, unknown>): ApprovalRequest | null {
-  const id = str(payload.request_id) ?? str(payload.prompt_id);
+  const id = nonBlank(payload.request_id) ?? nonBlank(payload.prompt_id);
   if (!id) return null;
   const generation = payload.execution_generation;
   const choices = Array.isArray(payload.choices) ? payload.choices.filter((c): c is string => typeof c === 'string') : null;
@@ -80,7 +87,7 @@ function approvalFields(payload: Record<string, unknown>): ApprovalRequest | nul
 
 /** The id of an `approval.request` / `approval.responded` event. */
 export function approvalId(ev: Record<string, unknown>): string | null {
-  return str(ev.request_id) ?? str(ev.prompt_id);
+  return nonBlank(ev.request_id) ?? nonBlank(ev.prompt_id);
 }
 
 /** The approval an `approval.request` event carries. */
@@ -171,11 +178,11 @@ export class TurnMapper {
         return [...this.flush(), ...this.text(text)];
       }
       case 'reasoning.available': {
-        this.fallbackText = str(ev.text) ?? this.fallbackText;
+        this.fallbackText = nonBlank(ev.text) ?? this.fallbackText;
         return [];
       }
       case 'tool.started': {
-        const tool = str(ev.tool) ?? 'tool';
+        const tool = nonBlank(ev.tool) ?? 'tool';
         const id = `${this.idPrefix}-tool-${++this.toolCount}`;
         const queue = this.openTools.get(tool) ?? [];
         queue.push(id);
@@ -185,7 +192,7 @@ export class TurnMapper {
         return [...this.flush(), assistant([{ type: 'tool_use', id, name: tool, input: preview ? { preview } : {} }])];
       }
       case 'tool.completed': {
-        const tool = str(ev.tool) ?? 'tool';
+        const tool = nonBlank(ev.tool) ?? 'tool';
         const queue = this.openTools.get(tool);
         let id = queue?.shift();
         const out = this.flush();
@@ -199,8 +206,8 @@ export class TurnMapper {
         return out;
       }
       case 'subagent.start': {
-        const id = str(ev.subagent_id) ?? `${this.idPrefix}-subagent-${++this.toolCount}`;
-        const goal = str(ev.goal) ?? str(ev.preview) ?? '';
+        const id = nonBlank(ev.subagent_id) ?? `${this.idPrefix}-subagent-${++this.toolCount}`;
+        const goal = nonBlank(ev.goal) ?? nonBlank(ev.preview) ?? '';
         const input: Record<string, unknown> = { description: goal };
         for (const key of ['preview', 'model', 'task_index', 'task_count', 'depth'] as const) {
           if (ev[key] !== undefined && ev[key] !== null) input[key] = ev[key];
@@ -208,10 +215,10 @@ export class TurnMapper {
         return [...this.flush(), assistant([{ type: 'tool_use', id, name: SUBAGENT_TOOL, input, ...(goal ? { title: goal } : {}) }])];
       }
       case 'subagent.complete': {
-        const id = str(ev.subagent_id);
+        const id = nonBlank(ev.subagent_id);
         if (!id) return [];
-        const status = str(ev.status) ?? 'completed';
-        const summary = str(ev.summary) ?? status;
+        const status = nonBlank(ev.status) ?? 'completed';
+        const summary = nonBlank(ev.summary) ?? status;
         return [...this.flush(), toolResult(id, summary, status !== 'completed')];
       }
       default:
@@ -225,10 +232,10 @@ export class TurnMapper {
     this.ended = true;
     const out: NormalizedEvent[] = [];
     if (end.kind === 'completed') {
-      const final = (end.output ?? '') || this.buffer || (this.lastText ? '' : this.fallbackText);
+      const final = nonBlank(end.output) ?? nonBlank(this.buffer) ?? (this.lastText ? '' : this.fallbackText);
       this.buffer = '';
       out.push(...this.text(final));
-    } else if (end.kind === 'interrupted' && !this.buffer && !this.lastText && end.partial) {
+    } else if (end.kind === 'interrupted' && !this.buffer.trim() && !this.lastText && end.partial) {
       out.push(...this.text(end.partial));
     } else {
       out.push(...this.flush());
@@ -254,7 +261,7 @@ export class TurnMapper {
   /** The buffered answer as one persisted message. `replace` is what the agent
    *  said it streamed, when the buffer missed it (a resumed stream). */
   private flush(replace?: string): NormalizedEvent[] {
-    const text = this.buffer || replace || '';
+    const text = nonBlank(this.buffer) ?? replace ?? '';
     this.buffer = '';
     return this.text(text);
   }

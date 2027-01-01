@@ -71,12 +71,12 @@ function bashAllowed(entry: SkillEntry): boolean {
   return (entry.allowed_tools ?? []).some((t) => /^bash\b/i.test(t.trim()));
 }
 
-/** Replaces $ARGUMENTS, $1..$9 with the given arguments. */
+/** Replaces $ARGUMENTS, $1..$9 with the given arguments. In a single pass, so a
+ *  `$1` typed by the user is not expanded in turn; through a callback, so `$$`
+ *  or `$&` in their text is not read as a replacement pattern. */
 function substituteArgs(text: string, rest: string): string {
   const args = rest.length ? rest.split(/\s+/) : [];
-  return text
-    .replace(/\$ARGUMENTS\b/g, rest)
-    .replace(/\$([1-9])\b/g, (_m, n) => args[Number(n) - 1] ?? '');
+  return text.replace(/\$(?:ARGUMENTS|([1-9]))\b/g, (_m, n?: string) => (n ? args[Number(n) - 1] ?? '' : rest));
 }
 
 /** Runs the `` !`cmd` `` blocks and replaces each with its output. Gated by

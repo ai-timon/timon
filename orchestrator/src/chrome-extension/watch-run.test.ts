@@ -1,6 +1,9 @@
 /** The daemon's side of a watch: reading a page, comparing, telling the person; the tick that runs the due ones. */
 import { createTestAccount } from '../../tests/helpers/accounts.js';
 import { mkdtempSync } from 'node:fs';
+import http from 'node:http';
+import { syncBuiltinESMExports } from 'node:module';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -35,6 +38,53 @@ test('the daemon refuses addresses on this machine, before any connection', asyn
     assert.deepEqual(await readDaemon({ url, target: 'page', selector: null }), { ok: false, error: 'blocked_destination' }, url);
   }
   await assert.rejects(fetchPublicPage('http://localhost/'));
+});
+
+test('fetchPublicPage decodes the page with the charset its Content-Type declares', async (t) => {
+  const privet = '\u041f\u0440\u0438\u0432\u0435\u0442';
+  const cp1251 = Buffer.from([0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2]);
+  const utf8 = Buffer.from(privet, 'utf8');
+  let served = { contentType: '', body: cp1251 };
+  const server = http.createServer((_req, res) => {
+    if (served.contentType) res.setHeader('content-type', served.contentType);
+    res.end(served.body);
+  });
+  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const { port } = server.address() as AddressInfo;
+  // The guard refuses loopback: the page gets a public (documentation) address and only the socket goes to the local server.
+  const realRequest = http.request;
+  const toLocal = (options: http.RequestOptions, onResponse: (res: http.IncomingMessage) => void) =>
+    realRequest({ ...options, host: '127.0.0.1', port, lookup: undefined }, onResponse);
+  const mocked = t.mock.method(http, 'request', toLocal as typeof http.request);
+  syncBuiltinESMExports();
+  t.after(() => {
+    mocked.mock.restore();
+    syncBuiltinESMExports();
+    server.close();
+  });
+
+  const cases: Array<[contentType: string, body: Buffer]> = [
+    ['text/html; charset=windows-1251', cp1251],
+    ['text/html;charset=windows-1251;x=y', cp1251],
+    ['text/html; charset=windows-1251, text/html', cp1251],
+    ['text/html; charset="windows-1251"', cp1251],
+    ["text/html; charset='windows-1251'", cp1251],
+    ['text/html; charset = "windows-1251"', cp1251],
+    ['text/html; Charset="Windows-1251"; x=y', cp1251],
+    // Another parameter, an unusable value or no charset at all: utf-8.
+    ['text/html; mycharset=windows-1251', utf8],
+    ['text/html; charset="windows-1251', utf8],
+    ['text/html; charset="no-such-charset"', utf8],
+    ['text/html; charset="utf-8"', utf8],
+    ['text/html', utf8],
+    ['', utf8],
+  ];
+  for (const [contentType, body] of cases) {
+    await t.test(contentType || 'no Content-Type', async () => {
+      served = { contentType, body };
+      assert.equal((await fetchPublicPage('http://203.0.113.1/')).html, privet);
+    });
+  }
 });
 
 test('readDaemon names why a page cannot be read', async () => {

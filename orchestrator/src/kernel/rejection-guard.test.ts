@@ -153,7 +153,54 @@ test('attribution: a plugin frame anywhere in the stack wins, then a bundled mod
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('a failure repeating inside the window is counted, not printed; a plugin is notified once an hour', () => {
+// A plugin source is resolved with the rules of the running system, so each
+// path style is checked where it exists; the URL frames run everywhere.
+const PAREN_ROOTS = process.platform === 'win32'
+  ? ['C:\\Program Files (x86)\\Timon\\plugins\\demo', 'C:\\Users\\me\\projects (work)\\a (b) (c\\plugins\\demo']
+  : ['/opt/apps (prod)/plugins/demo', '/home/me/projects (work)/a (b) (c/plugins/demo'];
+
+for (const root of PAREN_ROOTS) {
+  test(`attribution: parentheses in the plugin path are not the frame's own (${root})`, () => {
+    const file = join(root, 'index.js');
+    const url = pathToFileURL(file).href;
+    const frames = [
+      `at run (${file}:12:5)`,
+      `at ${file}:12:5`,
+      `at async ${file}:12:5`,
+      `at async run (${file}:12:5)`,
+      `at Object.<anonymous> (${file}:12:5)`,
+      `at Object.run [as go] (${file}:12:5)`,
+      `at new Demo (${file}:12:5)`,
+      `at Demo.odd (name (${file}:12:5)`,
+      `at run (${url}:12:5)`,
+      `at async run (${url}?rev=3:12:5)`,
+      `at ${url}:12:5`,
+      `at new Foo (eval at bar (${file}:1:2), <anonymous>:1:2)`,
+      `at eval (eval at <anonymous> (${url}?rev=3:1:2), <anonymous>:1:2)`,
+      `at eval (eval at inner (eval at bar (${file}:1:2), <anonymous>:1:2), <anonymous>:3:4)`,
+      `at eval at bar (${file}:1:2), <anonymous>:1:2`,
+    ];
+    setPluginSource('demo', root);
+    try {
+      for (const frame of frames) {
+        const err = new Error('x');
+        err.stack = `Error: x\n    ${frame}`;
+        assert.deepEqual(rejectionOwner(err), { kind: 'plugin', id: 'demo' }, frame);
+      }
+      for (const frame of [
+        'at Array.map (<anonymous>)', 'at async Promise.all (index 0)', 'at run (native)',
+        'at process.processTicksAndRejections (node:internal/process/task_queues:104:5)',
+        `at run (${join(root, '..', 'other', 'index.js')}:12:5)`,
+      ]) {
+        const err = new Error('x');
+        err.stack = `Error: x\n    ${frame}`;
+        assert.deepEqual(rejectionOwner(err), { kind: 'core' }, frame);
+      }
+    } finally { clearPluginSource('demo'); }
+  });
+}
+
+test('a failure repeating inside the window is counted,not printed; a plugin is notified once an hour', () => {
   let now = 1_000_000;
   const lines: string[] = [];
   const notices: string[] = [];

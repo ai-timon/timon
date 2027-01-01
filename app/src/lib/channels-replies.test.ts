@@ -67,3 +67,28 @@ test('Telegram persists progress after each successful chunk and resumes at the 
     assert.deepEqual(sent.map(s => s[0]), ['a', 'b', 'b']); assert.equal(next, 2);
   } finally { globalThis.fetch = original; }
 });
+
+test('Telegram chunks never split a surrogate pair and add up to the original text', async () => {
+  const original = globalThis.fetch;
+  let sent: string[] = [];
+  globalThis.fetch = async (_url, init) => {
+    sent.push(JSON.parse(init!.body as string).text);
+    return new Response(JSON.stringify({ ok: true }));
+  };
+  const cases: { name: string; text: string; lengths: number[] }[] = [
+    { name: 'pair across the boundary', text: 'a'.repeat(3799) + '🚀' + 'b'.repeat(20), lengths: [3799, 22] },
+    { name: 'pair ending on the boundary', text: 'a'.repeat(3798) + '🚀' + 'b'.repeat(20), lengths: [3800, 20] },
+    { name: 'several emoji around the boundary', text: 'a'.repeat(3797) + '🚀🎉🔥' + 'b'.repeat(20), lengths: [3799, 24] },
+    { name: 'emoji across several boundaries', text: 'a' + '🚀'.repeat(4000) + 'b', lengths: [3799, 3800, 403] },
+  ];
+  try {
+    for (const { name, text, lengths } of cases) {
+      sent = [];
+      await sendMessage('secret', 42, text);
+      // With the `u` flag, only an unpaired surrogate matches.
+      assert.ok(sent.every(part => !/\p{Surrogate}/u.test(part)), `${name}: unpaired surrogate`);
+      assert.ok(sent.join('') === text, `${name}: text changed`);
+      assert.deepEqual(sent.map(part => part.length), lengths, name);
+    }
+  } finally { globalThis.fetch = original; }
+});

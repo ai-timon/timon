@@ -37,8 +37,12 @@ export type HomeLockHolder = { pid: number; startedAt: number; port?: number };
 
 export class HomeHeldError extends Error {
   constructor(readonly home: string, readonly holder: HomeLockHolder | null) {
+    // Must never throw: `holdHomeLock` takes any other error for a disk without locks and carries on.
+    // `toISOString()` does on a date out of range, and a damaged holder file can carry one.
+    const started = holder ? new Date(holder.startedAt) : null;
+    const since = started && Number.isFinite(started.getTime()) ? `, since ${started.toISOString()}` : '';
     const who = holder
-      ? `pid ${holder.pid}${holder.port ? `, port ${holder.port}` : ', port not open yet'}, since ${new Date(holder.startedAt).toISOString()}`
+      ? `pid ${holder.pid}${holder.port ? `, port ${holder.port}` : ', port not open yet'}${since}`
       : 'its pid is not known yet';
     super(`another Timon daemon already serves ${home} (${who}): this one stops without touching the data`);
     this.name = 'HomeHeldError';

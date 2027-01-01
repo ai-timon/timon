@@ -11,7 +11,12 @@ export async function streamBrowserDownload(req: Request, profileId: string, dow
   // every chunk of one download is read from the same place.
   const target = await resolveTarget(req);
   const abort = new AbortController();
-  req.signal.addEventListener('abort', () => abort.abort(), { once: true });
+  const onAbort = () => abort.abort();
+  // Called on every way out: the request's signal may outlive the download.
+  const cleanup = () => req.signal.removeEventListener('abort', onAbort);
+  // A signal that already fired never fires again: a listener would miss it.
+  if (req.signal.aborted) abort.abort();
+  else req.signal.addEventListener('abort', onAbort, { once: true });
   let offset = 0;
   async function read(): Promise<Chunk> {
     const response = await relayFetch(target, `/api/native-browser/${encodeURIComponent(profileId)}/command`, {
@@ -23,7 +28,7 @@ export async function streamBrowserDownload(req: Request, profileId: string, dow
   }
   let first: Chunk;
   try { first = await read(); }
-  catch (error) { return Response.json({ error: (error as Error).message }, { status: (error as { status?: number }).status ?? 502 }); }
+  catch (error) { cleanup(); return Response.json({ error: (error as Error).message }, { status: (error as { status?: number }).status ?? 502 }); }
   let pending: Chunk | null = first;
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -33,10 +38,10 @@ export async function streamBrowserDownload(req: Request, profileId: string, dow
         if (!bytes.length && !chunk.eof) throw new Error('Download did not advance');
         offset += bytes.length;
         if (bytes.length) controller.enqueue(bytes);
-        if (chunk.eof) controller.close();
-      } catch (error) { abort.abort(); controller.error(error); }
+        if (chunk.eof) { cleanup(); controller.close(); }
+      } catch (error) { cleanup(); abort.abort(); controller.error(error); }
     },
-    cancel() { abort.abort(); },
+    cancel() { cleanup(); abort.abort(); },
   });
   const name = first.name.replace(/[\r\n\x00-\x1f]/g, '').slice(0, 255) || 'download';
   return new Response(body, { headers: {

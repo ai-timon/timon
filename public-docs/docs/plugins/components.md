@@ -157,14 +157,14 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | --- | --- |
 | `Button` | `variant`, `size` (`sm`, `md`, `lg`), `icon`, `loading` |
 | `IconButton` | `aria-label`, `icon`, `tooltip={(trigger, name) => …}` |
-| `Input`, `Textarea` | `label`, `help`, `error`; `Textarea variant="with-counter" limit`, `note` for a few words facing the counter |
+| `Input`, `Textarea` | `label`, `help`, `error`; `Textarea variant="with-counter" limit`, `note` for a few words facing the counter; no label in a `SettingsRow`, and `Input size="sm"` there |
 | `Select` | `label`, `value`, `options` (with an `icon` if useful), `onValueChange`, `placeholder`, `sheet={(content, close) => <Sheet …>}` for phones; `size="sm"` and no label in a `SettingsRow` |
 | `PillTabs` | `aria-label`, `value`, `options` (with an `icon` if useful), `onValueChange`, `size` (`md`, `sm`, `xs` in a `SettingsRow`) |
 | `Switch` | `checked`, `onCheckedChange`, `label` |
 | `Checkbox`, `Radio` | `label`; `checked` (or `'mixed'`) / `options`, `onValueChange` |
 | `Slider` | `label`, `value`, `onValueChange`, `formatValue` |
 | `SearchTrigger` | `onOpen`; `label` when it does not look through everything; `globalShortcut={false}` if your screen already has one |
-| `StatusDot`, `StatusPill` | `state`: `working`, `waiting`, `done`, `blocked`, `idle` |
+| `StatusDot`, `StatusPill` | `state`: `working`, `waiting`, `done`, `blocked`, `idle`; `StatusDot label` for the words of that state in its place |
 | `Tag` | `family` (colour), `label`; `variant="clickable"` or `"removable"` |
 | `Count`, `Kbd` | `value` / children |
 | `Avatar` | `name`, `src`; `decorative` beside the written name |
@@ -173,7 +173,7 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | `StatePanel` | `variant`, then `title`, `description`, its action (`actionLabel`, `actionIcon`, `onAction`) or `onRetry` and `cause` |
 | `Table` | `label`, `columns` (`numeric`, `sortable`, `muted`), `rows`, `sort`, `onSort`; `variant="selectable"` adds `selected`, `onSelectionChange`, `checkbox` |
 | `ListRow` | `title`, `head`, `subtitle`, `time`, `status`, `onClick` or `href` |
-| `SettingsRow` | `title`, `description`, `variant`, `control={(props) => …}` |
+| `SettingsRow` | `title`, optional `description`, `variant` (`switch`, `select`, `segmented`, `stacked`, `field`, `action`, `value`, `link` with `onOpen`), `control={(props) => …}`; `head`, `aside` for quiet actions, `error`, `below`, `highlighted` |
 | `NotificationFeed` | `items` (each may carry an `action`, a small button under its text), `onOpen`, `onMarkRead` |
 | `Dialog` | `open`, `onOpenChange`, `title`, `action`, `onAction(formData)`, `icon` for an alert, `scene` for a creation |
 | `Sheet`, `Drawer` | `open`, `onOpenChange`, `title`, `actions`; `header` (`full`, `title`, `hidden`) and `icon` on a `Sheet` |

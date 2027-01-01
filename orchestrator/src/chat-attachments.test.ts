@@ -30,6 +30,25 @@ test('a client-supplied name can never escape the turn directory', () => {
   assert.equal(safeAttachmentName('x'.repeat(400)).length, 120);
 });
 
+test('leading dots are removed even when spaces come before or between them', () => {
+  for (const [raw, expected] of [
+    ['.env', 'env'],
+    [' .env', 'env'],
+    [' ..notes.txt', 'notes.txt'],
+    ['   .hidden', 'hidden'],
+    [' . .hidden', 'hidden'],
+    ['. .env', 'env'],
+    ['dir/ .env', 'env'],
+    [' .NUL.txt', '_NUL.txt'],
+    [' ... ', 'file'],
+    [' . ', 'file'],
+    // Only the edges are cleaned: inner dots and spaces belong to the name.
+    ['  my notes.v1. final.txt  ', 'my notes.v1. final.txt'],
+  ] as const) {
+    assert.equal(safeAttachmentName(raw), expected, JSON.stringify(raw));
+  }
+});
+
 test('any type is persisted verbatim and announced by its absolute path', () => {
   const files = persistChatAttachments('m-1', [
     { name: 'deck.pptx', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',

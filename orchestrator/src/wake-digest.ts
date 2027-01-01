@@ -396,16 +396,16 @@ export function presentInboxDigest(messages: DigestMessage[], options: DigestOpt
       continue;
     }
     segments.push({ from: shown(m.from_agent), at: m.created_at, mission_id: m.from_mission ?? null });
-    // Historical path, UNCHANGED: agent→agent messages `{title, body}` and
-    // non-JSON payload (free text). Both cases already worked.
+    // Agent→agent messages `{title, body}`. Anything without a text body (free
+    // text, other JSON) is shown raw: the reader has no other copy of it.
     let title = '';
-    let body = '';
+    let body = m.payload;
     try {
-      const p = JSON.parse(m.payload) as { kind?: string; title?: string; body?: string };
-      title = p.title ?? p.kind ?? '';
-      body = p.body ?? '';
+      const p = JSON.parse(m.payload) as { kind?: string; title?: string; body?: unknown } | null;
+      title = p?.title ?? p?.kind ?? '';
+      if (typeof p?.body === 'string') body = p.body;
     } catch {
-      body = m.payload;
+      // Free text: the raw payload is the body.
     }
     header(`── Message ${i++} (from \`${m.from_agent}\`)${title ? ` — ${title}` : ''} ──`, 'agentMessage');
     if (body) text(body);

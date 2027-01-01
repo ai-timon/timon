@@ -57,6 +57,76 @@ test('lines at exactly the cap pass', () => {
   assert.equal(c.overflows(), 0);
 });
 
+test('the \\r of a CRLF does not count toward the cap, in one chunk', () => {
+  const c = collect(10);
+  c.push('1234567890\r\nok\r\n');
+  assert.deepEqual(c.lines, ['1234567890', 'ok']);
+  assert.equal(c.overflows(), 0);
+});
+
+test('the \\r of a CRLF does not count toward the cap, wherever the chunks split', () => {
+  const splits = [
+    ['1234567890\r', '\nok\n'],
+    ['1234567890', '\r\nok\n'],
+    ['1234567890', '\r', '\nok\n'],
+    ['12345', '67890\r', '', '\nok\n'],
+    [...'1234567890\r\nok\n'],
+  ];
+  for (const chunks of splits) {
+    const c = collect(10);
+    for (const chunk of chunks) c.push(chunk);
+    assert.deepEqual(c.lines, ['1234567890', 'ok'], JSON.stringify(chunks));
+    assert.equal(c.overflows(), 0, JSON.stringify(chunks));
+  }
+});
+
+test('a \\r past the cap that no \\n follows is content, and overflows once', () => {
+  for (const chunks of [
+    ['1234567890\r', 'x\nok\n'],
+    ['1234567890\r', 'x', 'y', '\nok\n'],
+    ['1234567890\rx\nok\n'],
+  ]) {
+    const c = collect(10);
+    for (const chunk of chunks) c.push(chunk);
+    assert.deepEqual(c.lines, ['ok'], JSON.stringify(chunks));
+    assert.equal(c.overflows(), 1, JSON.stringify(chunks));
+  }
+});
+
+test('only one \\r belongs to the line ending: \\r\\r\\n past the cap overflows once', () => {
+  for (const chunks of [
+    ['1234567890\r\r\nok\n'],
+    ['1234567890\r', '\r\nok\n'],
+    ['1234567890\r', '\r', '\nok\n'],
+    ['1234567890\r\r', '\nok\n'],
+  ]) {
+    const c = collect(10);
+    for (const chunk of chunks) c.push(chunk);
+    assert.deepEqual(c.lines, ['ok'], JSON.stringify(chunks));
+    assert.equal(c.overflows(), 1, JSON.stringify(chunks));
+  }
+});
+
+test('a stream ending on a \\r at the cap stays pending until a \\n flushes it', () => {
+  // The splitter has no end-of-stream call: a caller that wants the last line
+  // pushes a '\n' itself, as the sub-agent runner does.
+  const c = collect(10);
+  c.push('1234567890\r');
+  c.push('');
+  assert.deepEqual(c.lines, []);
+  assert.equal(c.overflows(), 0);
+  c.push('\n');
+  assert.deepEqual(c.lines, ['1234567890']);
+  assert.equal(c.overflows(), 0);
+
+  const over = collect(10);
+  over.push('12345678901\r');
+  assert.equal(over.overflows(), 1, 'a line already past the cap does not wait for its ending');
+  over.push('\n');
+  assert.deepEqual(over.lines, []);
+  assert.equal(over.overflows(), 1);
+});
+
 test('preserves line content across fragments and a split CRLF', () => {
   const c = collect(10);
   c.push('  a');

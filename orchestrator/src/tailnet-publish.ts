@@ -112,6 +112,11 @@ export function servedPorts(payload: unknown): Set<number> {
   return ports;
 }
 
+/** The port an http(s) URL reaches: `URL.port` is empty when it is the scheme's default, even written out. */
+function effectivePort(url: URL): string {
+  return url.port || (url.protocol === 'https:' ? '443' : '80');
+}
+
 /** A root handler that forwards to this daemon on the loopback — `pairingAddress()`'s rule, on the daemon side. */
 export function daemonServeAddress(payload: unknown, daemonPort: number): { address: string; port: number } | null {
   for (const handler of parseTailscaleServe(payload)) {
@@ -125,7 +130,7 @@ export function daemonServeAddress(payload: unknown, daemonPort: number): { addr
       continue;
     }
     if (target.protocol !== 'http:' && target.protocol !== 'https:') continue;
-    if (!LOOPBACK_TARGET_HOSTS.has(target.hostname) || target.port !== String(daemonPort)) continue;
+    if (!LOOPBACK_TARGET_HOSTS.has(target.hostname) || effectivePort(target) !== String(daemonPort)) continue;
     return { address: vhost.origin, port: vhost.port === '' ? 443 : Number(vhost.port) };
   }
   return null;

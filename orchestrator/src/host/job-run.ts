@@ -185,18 +185,17 @@ export function holdMissionJob(
 ): Promise<string | null> {
   let attempt = missionJobs.get(missionId);
   if (!attempt) {
-    attempt = startHolder(launcher, options.name ?? missionJobName(missionId), options.start ?? nodeSpawn, options.readyMs ?? HOLD_READY_MS);
+    const evict = () => { if (missionJobs.get(missionId) === attempt) missionJobs.delete(missionId); };
+    // A holder that dies on its own (killed from outside) leaves a name nobody holds: the next turn makes a new one.
+    // `startHolder` listens from the spawn on: a listener added once ready would miss an exit that comes right after it.
+    attempt = startHolder(launcher, options.name ?? missionJobName(missionId), options.start ?? nodeSpawn, options.readyMs ?? HOLD_READY_MS, evict);
     missionJobs.set(missionId, attempt);
-    void attempt.then((job) => {
-      if (!job) { if (missionJobs.get(missionId) === attempt) missionJobs.delete(missionId); return; }
-      // A holder that dies on its own (killed from outside) leaves a name nobody holds: the next turn makes a new one.
-      job.holder.once('exit', () => { if (missionJobs.get(missionId) === attempt) missionJobs.delete(missionId); });
-    });
+    void attempt.then((job) => { if (!job) evict(); });
   }
   return attempt.then((job) => job?.name ?? null);
 }
 
-function startHolder(launcher: string, name: string, start: Hold, readyMs: number): Promise<MissionJob | null> {
+function startHolder(launcher: string, name: string, start: Hold, readyMs: number, onExit: () => void): Promise<MissionJob | null> {
   return new Promise((resolve) => {
     let holder: ChildProcess;
     try {
@@ -228,7 +227,10 @@ function startHolder(launcher: string, name: string, start: Hold, readyMs: numbe
     holder.stderr?.on('data', (chunk: Buffer | string) => { if (err.length < REFUSAL_KEEP) err += chunk.toString().slice(0, REFUSAL_KEEP - err.length); });
     holder.stdin?.on('error', () => { /* the holder is gone: its exit says so */ });
     holder.once('error', (error) => fail(error.message));
-    holder.once('exit', (code) => fail(err.trim().split(/\r?\n/)[0] || `exit ${code}`));
+    holder.once('exit', (code) => {
+      fail(err.trim().split(/\r?\n/)[0] || `exit ${code}`);
+      onExit();
+    });
   });
 }
 

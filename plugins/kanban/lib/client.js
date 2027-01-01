@@ -77,7 +77,7 @@ var KanbanPipelinesPage = part(lazy2(() => import("/api/ui/plugin-bundles/kanban
 var KanbanTodoColumn = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-kanban-todo-column-DNKG4WAN.js").then((m) => ({ default: m.KanbanTodoColumn }))));
 var ProjectTodoTile = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-project-todo-tile-XSODYWKU.js").then((m) => ({ default: m.ProjectTodoTile }))));
 var ProjectTodoWidget = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-project-todo-project-widget-343EJTT4.js").then((m) => ({ default: m.ProjectTodoWidget }))));
-var PullRequestsWidget = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-pull-requests-widget-TDBB3B2H.js").then((m) => ({ default: m.PullRequestsWidget }))));
+var PullRequestsWidget = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-pull-requests-widget-N3OWSGWS.js").then((m) => ({ default: m.PullRequestsWidget }))));
 var LandingWidget = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-landing-widget-OOKDBZLL.js").then((m) => ({ default: m.LandingWidget }))));
 var QueueRail = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-queue-rail-WMLPE5VR.js").then((m) => ({ default: m.QueueRail }))));
 var ProductKanbanCard = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-product-kanban-card-CZISTNOB.js").then((m) => ({ default: m.ProductKanbanCard }))));
@@ -85,7 +85,7 @@ var ProductTodoForm = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/cli
 var ProductTodoLanding = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-product-todo-landing-3ZY3QKPO.js").then((m) => ({ default: m.ProductTodoLanding }))));
 var ProductJobDialog = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-landing-preview-dialog-O27C2FT2.js").then((m) => ({ default: m.ProductJobDialog }))));
 var ProductPublishDialog = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-product-publish-dialog-GXEZM5TG.js").then((m) => ({ default: m.ProductPublishDialog }))));
-var ProductConflictDialog = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-product-conflict-dialog-ZNQ26QPT.js").then((m) => ({ default: m.ProductConflictDialog }))));
+var ProductConflictDialog = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-product-conflict-dialog-5NEBIRCY.js").then((m) => ({ default: m.ProductConflictDialog }))));
 var ProductPullRequestDialog = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-product-pull-request-dialog-M35L2YFH.js").then((m) => ({ default: m.ProductPullRequestDialog }))));
 var ProductPipelineEditor = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-product-pipeline-editor-4VVVO7K4.js").then((m) => ({ default: m.ProductPipelineEditor }))));
 var PullRequestSetting = row(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-pull-request-setting-L3YVGVGQ.js").then((m) => ({ default: m.PullRequestSetting }))));

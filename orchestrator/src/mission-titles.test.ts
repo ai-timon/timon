@@ -53,6 +53,43 @@ test('sanitizeTitle keeps one clean line, bounded', () => {
   assert.equal(sanitizeTitle('a'.repeat(200)).length, 80);
 });
 
+test('sanitizeTitle keeps the quotes that belong to a word of the title', () => {
+  for (const title of [
+    'Fix crash in `parseUrl`',
+    '`parseUrl` crashes on empty input',
+    'Handle "strict" mode',
+    'Fix bug in "auth"',
+    '"foo" and "bar"',
+    "'foo' and 'bar'",
+    '`foo` and `bar`',
+    '"Fix bug in "auth"',
+    '\u201cfoo\u201d and \u201cbar\u201d',
+    '\u00abfoo\u00bb and \u00abbar\u00bb',
+  ]) assert.equal(sanitizeTitle(title), title);
+  assert.equal(sanitizeTitle('Fix crash in `parseUrl`.'), 'Fix crash in `parseUrl`');
+});
+
+test('sanitizeTitle drops the pair of quotes around the whole title', () => {
+  for (const wrapped of [
+    '"Fix bug"', "'Fix bug'", '`Fix bug`', '"Fix bug".', '"`Fix bug`"', '""Fix bug""', '```Fix bug```',
+    '\u201cFix bug\u201d', '\u2018Fix bug\u2019', '\u00abFix bug\u00bb', '\u00ab\u00a0Fix bug\u00a0\u00bb', '\u00bbFix bug\u00ab',
+  ]) assert.equal(sanitizeTitle(wrapped), 'Fix bug', wrapped);
+  assert.equal(sanitizeTitle('"Fix "strict" mode"'), 'Fix "strict" mode');
+  assert.equal(sanitizeTitle('"Fix bug in "auth""'), 'Fix bug in "auth"');
+  assert.equal(sanitizeTitle("'Don't crash on empty input'"), "Don't crash on empty input");
+  assert.equal(sanitizeTitle('\u2018Don\u2019t crash\u2019'), 'Don\u2019t crash');
+  // A line of quotes alone (an opening code fence) is no title.
+  for (const bare of ['"', '""', '```']) assert.equal(sanitizeTitle(bare), '', bare);
+});
+
+test('sanitizeTitle drops the "Title:" prefix inside or outside the quotes', () => {
+  for (const raw of [
+    '"Title: Fix login bug."', '`Title: Fix login bug`', 'Title: "Fix login bug."', 'Title: "Fix login bug".',
+    '\u201cTitle: Fix login bug.\u201d', '"Title: `Fix login bug`"',
+  ]) assert.equal(sanitizeTitle(raw), 'Fix login bug', raw);
+  assert.equal(sanitizeTitle('Title: Fix crash in `parseUrl`'), 'Fix crash in `parseUrl`');
+});
+
 test('a manual or preset title is never overwritten by a generated or native one', () => {
   const manual = conversation();
   dbApi.setMissionTitle(manual, 'Mon titre');

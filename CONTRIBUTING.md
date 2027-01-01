@@ -101,7 +101,8 @@ example of it, a proper name) carries `french-ok: <reason>` on its line or one
 of the two above; a plugin's own `fr` translation table needs nothing.
 
 **Interface.** No monospace font outside code, no horizontal separator lines
-(`divide-y`, `border-t` between blocks, `<hr>`), no vertical line between two
+(`divide-y`, `border-t` between blocks, `<hr>`; the one exception is the faint
+line `SettingsSection` draws between the rows of a settings group), no vertical line between two
 side-by-side areas: areas are islands separated by spacing.
 `app/src/lib/ui-style-rules.test.ts` checks it.
 

@@ -132,6 +132,36 @@ for (const method of ['GET', 'HEAD']) {
   });
 }
 
+for (const method of ['DELETE', 'POST', 'PUT', 'PATCH']) {
+  // The second body is a template that fills to nothing: same request on the wire.
+  for (const [label, body] of [['untouched', ''], ['template', '{{input.absent}}']] as const) {
+    test(`${method} with an empty body (${label}) announces no content type`, async () => {
+      const { run: done, call } = await run(seed({ url: `${base}/json/empty-${method}-${label}`, method, body, allowPrivateNetwork: true }));
+      assert.equal(done.status, 'completed', call.error ?? '');
+      assert.equal(seen.method, method);
+      assert.equal(seen.url, `/json/empty-${method}-${label}`);
+      assert.equal(seen.body, '');
+      assert.equal(seen.headers?.['content-type'], undefined);
+    });
+  }
+}
+
+test('a filled body is still sent as JSON by default', async () => {
+  const { run: done, call } = await run(seed({ url: `${base}/json/filled`, method: 'POST', body: '{"ok":true}', allowPrivateNetwork: true }));
+  assert.equal(done.status, 'completed', call.error ?? '');
+  assert.equal(seen.url, '/json/filled');
+  assert.equal(seen.body, '{"ok":true}');
+  assert.equal(seen.headers?.['content-type'], 'application/json');
+});
+
+test('an empty body keeps the content type the node sets itself', async () => {
+  const { run: done, call } = await run(seed({ url: `${base}/json/own-type`, method: 'DELETE', body: '', headers: { 'Content-Type': 'text/plain' }, allowPrivateNetwork: true }));
+  assert.equal(done.status, 'completed', call.error ?? '');
+  assert.equal(seen.url, '/json/own-type');
+  assert.equal(seen.body, '');
+  assert.equal(seen.headers?.['content-type'], 'text/plain');
+});
+
 test('a secret the node cannot read fails the node instead of sending an empty header', async () => {
   const id = seed({ url: `${base}/plain`, headers: { Authorization: 'Bearer {{secrets.NOT_IN_THE_VAULT}}' }, allowPrivateNetwork: true });
   const { run: failed, call } = await run(id);

@@ -59,6 +59,14 @@ export function optionActor(o: AskUserOption): AskUserActor | null {
   return o.actor === 'agent' || o.actor === 'user' ? o.actor : null;
 }
 
+/**
+ * The value `map` holds itself under `key`. The key is a question's text, any
+ * wording an agent chose: "toString" must not read what every object inherits.
+ */
+function own<T>(map: Record<string, T>, key: string): T | undefined {
+  return Object.hasOwn(map, key) ? map[key] : undefined;
+}
+
 function pickedLabels(q: AskUserQuestion, pick: string | string[] | undefined): string[] {
   const labels = new Set((q.options ?? []).map((o) => o.label));
   const raw = Array.isArray(pick) ? pick : pick ? [pick] : [];
@@ -74,8 +82,8 @@ export function askQuestionAnswered(
   picks: Record<string, string | string[]>,
   custom: Record<string, string>,
 ): boolean {
-  if ((custom[q.question] ?? '').trim() !== '') return true;
-  return !isFreeTextQuestion(q) && pickedLabels(q, picks[q.question]).length > 0;
+  if ((own(custom, q.question) ?? '').trim() !== '') return true;
+  return !isFreeTextQuestion(q) && pickedLabels(q, own(picks, q.question)).length > 0;
 }
 
 /** False while one question still has neither a ticked option nor text. */
@@ -117,7 +125,7 @@ export function askFormStateFromAnswers(
   const strings = (v: unknown): string[] =>
     typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
   for (const q of questions) {
-    const raw = answers[q.question];
+    const raw = own(answers, q.question);
     const structured = raw !== null && typeof raw === 'object' && !Array.isArray(raw)
       ? (raw as { choice?: unknown; choices?: unknown; text?: unknown })
       : null;
@@ -143,12 +151,12 @@ export function buildAskAnswers(
 ): Record<string, AskAnswerValue> {
   const answers: Record<string, AskAnswerValue> = {};
   for (const q of questions) {
-    const text = (custom[q.question] ?? '').trim();
+    const text = (own(custom, q.question) ?? '').trim();
     if (isFreeTextQuestion(q)) {
       answers[q.question] = text;
       continue;
     }
-    const picked = pickedLabels(q, picks[q.question]);
+    const picked = pickedLabels(q, own(picks, q.question));
     if (q.multiSelect) {
       if (!text) answers[q.question] = picked;
       else answers[q.question] = picked.length ? { choices: picked, text } : { text };

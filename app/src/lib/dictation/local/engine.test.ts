@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert';
+import { getEventListeners } from 'node:events';
 import { test } from 'node:test';
 
 import type { DictationEvent } from '@/lib/dictation/contract';
@@ -18,7 +19,7 @@ function entry(id: string, codes: string[], mode: ModelListing['languages']['mod
   };
 }
 
-function fakeDesktop(options: { state?: SpeechState; listing?: ModelListing[] | null; start?: StartResult; settings?: Partial<VoiceSettings> } = {}) {
+function fakeDesktop(options: { state?: SpeechState; listing?: ModelListing[] | null; start?: StartResult; settings?: Partial<VoiceSettings>; stoppedDuringStart?: boolean } = {}) {
   const calls: string[] = [];
   const starts: StartRequest[] = [];
   const fed: string[] = [];
@@ -31,6 +32,7 @@ function fakeDesktop(options: { state?: SpeechState; listing?: ModelListing[] | 
       const result = options.start ?? { ok: true, sessionId: 's1' };
       // The desktop may speak before its answer lands.
       if (result.ok) emit({ type: 'partial', sessionId: result.sessionId, text: 'early' });
+      if (result.ok && options.stoppedDuringStart) emit({ type: 'stopped', sessionId: result.sessionId });
       return result;
     },
     feed: (sessionId: string) => { fed.push(sessionId); },
@@ -128,6 +130,55 @@ test('aborting the signal cancels the desktop session, and nothing follows', asy
   assert.deepEqual(fake.calls, ['cancel:s1']);
   assert.deepEqual(fake.fed, []);
   assert.deepEqual(run.events, [{ type: 'partial', text: 'early' }]);
+});
+
+const abortListeners = (signal: AbortSignal): number => getEventListeners(signal, 'abort').length;
+
+test('a finished session leaves no abort listener on a signal that outlives it', async () => {
+  const fake = fakeDesktop();
+  const run = startOptions();
+  for (let round = 0; round < 3; round += 1) {
+    const session = await fake.engine.start(run.options);
+    assert.equal(abortListeners(run.controller.signal), 1);
+    await session.stop();
+    fake.emit({ type: 'stopped', sessionId: 's1' });
+    assert.equal(abortListeners(run.controller.signal), 0);
+  }
+  run.controller.abort();
+  assert.deepEqual(fake.calls, ['stop:s1', 'stop:s1', 'stop:s1']);
+});
+
+test('a cancelled session leaves no abort listener, whether the caller or the signal cancels it', async () => {
+  const direct = fakeDesktop();
+  const first = startOptions();
+  const session = await direct.engine.start(first.options);
+  session.cancel();
+  assert.equal(abortListeners(first.controller.signal), 0);
+  first.controller.abort();
+  assert.deepEqual(direct.calls, ['cancel:s1']);
+
+  const aborted = fakeDesktop();
+  const second = startOptions();
+  await aborted.engine.start(second.options);
+  second.controller.abort();
+  assert.equal(abortListeners(second.controller.signal), 0);
+  assert.deepEqual(aborted.calls, ['cancel:s1']);
+});
+
+test('a session that stops before the start resolves never listens to the signal', async (t) => {
+  const fake = fakeDesktop({ stoppedDuringStart: true });
+  const run = startOptions();
+  const listen = t.mock.method(run.controller.signal, 'addEventListener');
+  await fake.engine.start(run.options);
+  assert.deepEqual(run.events, [
+    { type: 'partial', text: 'early' },
+    { type: 'error', code: 'busy', message: '', fatal: true },
+    { type: 'stopped' },
+  ]);
+  assert.equal(listen.mock.callCount(), 0);
+  assert.equal(abortListeners(run.controller.signal), 0);
+  run.controller.abort();
+  assert.deepEqual(fake.calls, []);
 });
 
 const CATALOG = (canary: ModelState['status'], parakeet: ModelState['status']) => [

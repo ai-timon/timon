@@ -117,6 +117,34 @@ test('the published version: a registry document or a plain-text endpoint, anyth
   assert.equal(await fetchLatestVersion({ npm: 'x' }, async () => { throw new Error('offline'); }), null);
 });
 
+test('a hyphen inside a prerelease identifier belongs to the version (#1017)', () => {
+  assert.equal(parseCliVersion('cli 0.115.0-alpha-1'), '0.115.0-alpha-1');
+  assert.equal(parseCliVersion('v1.2.3-beta-2.1'), '1.2.3-beta-2.1');
+  assert.equal(parseCliVersion('1.2.3-rc.10'), '1.2.3-rc.10');
+  assert.equal(parseCliVersion('1.2.3-alpha--1 (stable)'), '1.2.3-alpha--1');
+  // Punctuation after the version, and an empty identifier, are not part of it.
+  assert.equal(parseCliVersion('cli 1.2.3-alpha-1.'), '1.2.3-alpha-1');
+  assert.equal(parseCliVersion('cli 1.2.3-alpha..1'), '1.2.3-alpha');
+  assert.equal(parseCliVersion('cli 1.2.3 - stable'), '1.2.3');
+});
+
+test('a published version with a hyphenated prerelease is one, from either source (#1017)', async () => {
+  const answer = (body: string) => async () => ({ ok: true, status: 200, text: async () => body });
+  assert.equal(await fetchLatestVersion({ npm: '@openai/codex' }, answer('{"version":"0.115.0-alpha-1"}')), '0.115.0-alpha-1');
+  assert.equal(await fetchLatestVersion({ text: 'https://x.ai/cli/stable' }, answer('0.115.0-alpha-1\n')), '0.115.0-alpha-1');
+});
+
+test('a plain-text endpoint may prefix its version with v, and the version comes back without it (#1017)', async () => {
+  const latest = (body: string) => fetchLatestVersion({ text: 'https://x.ai/cli/stable' }, async () => ({ ok: true, status: 200, text: async () => body }));
+  assert.equal(await latest('v1.2.3\n'), '1.2.3');
+  assert.equal(await latest('v1.2.3-rc-1\n'), '1.2.3-rc-1');
+  // Still the whole body or nothing.
+  assert.equal(await latest('vv1.2.3'), null);
+  assert.equal(await latest('version v1.2.3'), null);
+  assert.equal(await latest('v1.2.3 is out'), null);
+  assert.equal(await latest(''), null);
+});
+
 test('an update is offered for the binary the daemon runs, and only for it', async () => {
   resetCliVersionsForTests();
   await refreshCliVersions(undefined, {

@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { act, missingNetwork, traefikUrl } from '../../../plugins/docker-supervision/src/docker.js';
+import { act, isInside, missingNetwork, portInfo, stripTrailingSlash, traefikUrl } from '../../../plugins/docker-supervision/src/docker.js';
 import { useTimon } from '../../../plugins/docker-supervision/src/timon.js';
 import { systemApi } from '../../tests/helpers/system-api.js';
 import { getHost, type ExecResult } from '../host/index.js';
@@ -78,6 +78,54 @@ test('composite rule: multiple hosts and side clauses are handled', () => {
 
 test('rule without Host (PathPrefix alone) → no made-up URL', () => {
   assert.equal(traefikUrl({ 'traefik.http.routers.app.rule': 'PathPrefix(`/api`)' }), null);
+});
+
+/* ── Compose directory → project ──────────────────────────────────────── */
+
+test('a Windows directory matches whatever its separators, case and trailing backslash', () => {
+  const cwd = 'C:\\Projects\\app';
+  for (const dir of ['C:\\Projects\\app', 'C:\\Projects\\app\\', 'C:/Projects/app', 'c:\\projects\\app', 'c:/projects/app/docker']) {
+    assert.ok(isInside(dir, cwd), dir);
+    assert.ok(isInside(dir, `${cwd}\\`), `${dir}, project with a trailing backslash`);
+  }
+  assert.ok(isInside('//server/share/app/infra', '\\\\Server\\Share\\app'), 'network share');
+  assert.ok(!isInside('C:\\Projects\\app-two', cwd), 'a sibling with the same prefix is another project');
+  assert.ok(!isInside('D:\\Projects\\app', cwd), 'another drive');
+  assert.ok(!isInside('C:\\Projects', cwd), 'a parent');
+});
+
+test('a project at the root of the disk owns its subfolders', () => {
+  assert.ok(isInside('/', '/'));
+  assert.ok(isInside('/app', '/'));
+  assert.ok(isInside('c:/app', 'C:\\'));
+  assert.ok(isInside('C:\\', 'c:/'));
+  assert.ok(!isInside('D:\\app', 'C:\\'));
+});
+
+test('a POSIX directory keeps its case and its backslashes', () => {
+  assert.ok(isInside('/srv/app/docker', '/srv/app/'));
+  assert.ok(!isInside('/srv/App', '/srv/app'));
+  assert.ok(!isInside('/srv/app\\docker', '/srv/app'), 'a backslash is a character of the name there');
+});
+
+test('the trailing separators go, never those of a root', () => {
+  assert.equal(stripTrailingSlash('C:\\Projects\\app\\'), 'C:\\Projects\\app');
+  assert.equal(stripTrailingSlash('C:/Projects/app//'), 'C:/Projects/app');
+  assert.equal(stripTrailingSlash('/srv/app/'), '/srv/app');
+  assert.equal(stripTrailingSlash('/srv/app\\'), '/srv/app\\');
+  for (const root of ['/', 'C:\\', 'C:/']) assert.equal(stripTrailingSlash(root), root);
+});
+
+/* ── Published ports ──────────────────────────────────────────────────── */
+
+test('only a TCP port gives an http URL, every port stays listed', () => {
+  const binding = (HostPort: string) => [{ HostIp: '0.0.0.0', HostPort }];
+  assert.deepEqual(
+    portInfo({ '51820/udp': binding('51820'), '53/udp': binding('5353'), '9000/sctp': binding('9000') }),
+    { labels: ['51820→51820', '5353→53', '9000→9000'], urls: [] },
+  );
+  assert.deepEqual(portInfo({ '8080/tcp': binding('8080') }), { labels: ['8080→8080'], urls: ['http://localhost:8080'] });
+  assert.deepEqual(portInfo({ '80': binding('8089') }), { labels: ['8089→80'], urls: ['http://localhost:8089'] });
 });
 
 /* ── TIM-0104: start on a deleted network ─────────────────────────────── */

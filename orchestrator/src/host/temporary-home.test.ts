@@ -38,6 +38,23 @@ test('#464: the real temporary folder of this machine, and the real home', () =>
   }
 });
 
+test('#1167: a folder whose name starts with two dots is still inside the temporary folder', () => {
+  const tmp = join(tmpdir(), 'timon-1167');
+  const under = (home: string) => underTemporaryDir(home, { tmp, realpath: none });
+  assert.equal(under(join(tmp, '..timon-test')), true);
+  assert.equal(under(join(tmp, '..timon-test', 'sub')), true);
+  assert.equal(under(join(tmp, '...')), true);
+  // The parent and its other children stay outside.
+  assert.equal(under(join(tmp, '..')), false);
+  assert.equal(under(join(tmp, '..', 'outside')), false);
+  assert.equal(under(join(tmp, '..', '..outside')), false);
+});
+
+test('#1167: another Windows drive stays outside', { skip: process.platform !== 'win32' && 'drives exist on Windows only' }, () => {
+  assert.equal(underTemporaryDir('D:\\..timon-test', { tmp: 'C:\\tmp', realpath: none }), false);
+  assert.equal(underTemporaryDir('C:\\tmp\\..timon-test', { tmp: 'C:\\tmp', realpath: none }), true);
+});
+
 test('#464: refused without the flag, a warning with it, silence elsewhere', () => {
   const opts = { platform: 'linux' as const, tmp: '/tmp', realpath: none };
   const refused = temporaryHomeNotice('/tmp/tmp.rc', false, opts);

@@ -52,6 +52,18 @@ test('decoding loops are collapsed, deliberate repetition survives', () => {
   assert.equal(cleanTranscript('lance les tests', voiced), 'lance les tests');
 });
 
+test('distinct punctuation tokens are not taken for a repeated group', () => {
+  const punctuation = ['-', '\u2014', '!', '?', '.', ','];
+  assert.deepEqual(collapseRepeats(punctuation), punctuation);
+});
+
+test('groups that differ only by their word boundaries are not a repeat', () => {
+  const words = ['a-b', 'c', 'a', 'b-c', 'a-b', 'c'];
+  assert.deepEqual(collapseRepeats(words), words);
+  // The same hyphenated group really repeated is still a loop.
+  assert.deepEqual(collapseRepeats(['a-b', 'c', 'a-b', 'c', 'a-b', 'c']), ['a-b', 'c']);
+});
+
 test('a Cohere credit is dropped by its prefix, even cut or followed by more', () => {
   for (const phantom of [
     'Sous-titrage Société Radio-Canada',

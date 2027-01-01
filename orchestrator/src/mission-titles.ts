@@ -102,18 +102,52 @@ export type MissionTitleDeps = {
   nativeTitle?: (mission: MissionRow) => Promise<string | null>;
 };
 
+/** A text between two quotes that go together: straight, backtick, curly, guillemets both ways. */
+const QUOTED = /^(?:".*"|'.*'|`.*`|\u201c.*\u201d|\u2018.*\u2019|\u00ab.*\u00bb|\u00bb.*\u00ab)$/;
+const ONLY_QUOTES = /^["'`\u201c\u201d\u2018\u2019\u00ab\u00bb]+$/;
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+
 /**
- * Makes one line of a model's answer: first non-empty line, surrounding quotes
- * and a trailing period dropped, whitespace collapsed, cut at the bound. Empty
- * when the model answered nothing usable (a refusal paragraph is still kept:
- * a long title is better than none, the cut bounds it).
+ * Drops one pair of quotes around the whole text; any other text comes back as
+ * is. The first and last characters must close each other: in `"foo" and "bar"`
+ * they belong to two different words, so the quotes met in between are matched too.
+ */
+function unwrapQuotes(text: string): string {
+  if (!QUOTED.test(text)) return text;
+  const open = text[0];
+  const close = text[text.length - 1];
+  const inner = text.slice(1, -1);
+  let depth = 1;
+  let prevOpened = true;
+  for (let i = 0; i < inner.length; i++) {
+    const c = inner[i];
+    const prev = inner[i - 1] ?? '';
+    // Inside a word, it is an apostrophe.
+    const quote = (c === open || c === close) && !(WORD_CHAR.test(prev) && WORD_CHAR.test(inner[i + 1] ?? ''));
+    if (!quote) { prevOpened = false; continue; }
+    // The same character opens and closes: what comes before it tells which.
+    prevOpened = open === close ? prevOpened || /[\s([{=]/.test(prev) : c === open;
+    depth += prevOpened ? 1 : -1;
+    if (depth === 0) return text;
+  }
+  return depth === 1 ? inner.trim() : text;
+}
+
+/**
+ * Makes one line of a model's answer: first non-empty line, the quotes around
+ * it, a `Title:` prefix and a trailing period dropped, whitespace collapsed,
+ * cut at the bound. Empty when the model answered nothing usable (a refusal
+ * paragraph is still kept: a long title is better than none, the cut bounds it).
  */
 export function sanitizeTitle(raw: string): string {
   const line = raw.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0) ?? '';
-  let t = line.replace(/^\s*(?:title\s*:\s*)?/i, '').replace(/\s+/g, ' ').trim();
-  // french-ok: French guillemets are among the quotes a model wraps a title in
-  t = t.replace(/^["'“”‘’«»`]+/, '').replace(/["'“”‘’«»`]+$/, '').trim();
-  t = t.replace(/[.。]+$/, '').trim();
+  let t = line.replace(/\s+/g, ' ');
+  // The prefix and the period may sit inside or outside the quotes: peel until nothing is left to drop.
+  for (let before = ''; before !== t;) {
+    before = t;
+    t = unwrapQuotes(t.replace(/^title\s*:\s*/i, '').replace(/[.\u3002]+$/, '').trim());
+  }
+  if (ONLY_QUOTES.test(t)) return '';
   if (t.length > MISSION_TITLE_MAX_CHARS) t = `${t.slice(0, MISSION_TITLE_MAX_CHARS - 1).trimEnd()}…`;
   return t;
 }

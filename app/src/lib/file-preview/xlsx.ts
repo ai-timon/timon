@@ -17,8 +17,9 @@ const BUILTIN_DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 28
 function isDateFormat(id: number, code: string | undefined): boolean {
   if (BUILTIN_DATE_FORMATS.has(id)) return true;
   if (!code) return false;
-  // Quoted text, escaped characters and [colour]/[locale] tags are not tokens.
-  const bare = code.replace(/"[^"]*"|\\.|\[[^\]]*\]/g, '');
+  // Quoted text, escaped characters, `_x` (a space as wide as x), `*x` (x
+  // repeated to fill the cell) and [colour]/[locale] tags are not tokens.
+  const bare = code.replace(/"[^"]*"|[\\_*].|\[[^\]]*\]/g, '');
   return /[ymdhs]/i.test(bare);
 }
 
@@ -30,13 +31,14 @@ function serialToText(serial: number, epoch1904: boolean): string {
   return Number.isInteger(serial) ? iso.slice(0, 10) : iso.slice(0, 16).replace('T', ' ');
 }
 
-/** "AB12" → column index 27. */
+/** "AB12" or "ab12" → column index 27; -1 when there is no column letter. */
 function columnOf(ref: string): number {
   let n = 0;
   for (const ch of ref) {
     const c = ch.charCodeAt(0);
-    if (c < 65 || c > 90) break;
-    n = n * 26 + (c - 64);
+    const upper = c >= 97 && c <= 122 ? c - 32 : c;
+    if (upper < 65 || upper > 90) break;
+    n = n * 26 + (upper - 64);
   }
   return n - 1;
 }
@@ -94,8 +96,8 @@ export async function openXlsx(zip: Zip): Promise<XlsxPreview> {
       const cells: string[] = [];
       let col = 0;
       for (const c of kids(row, 'c')) {
-        const ref = attr(c, 'r');
-        col = ref ? columnOf(ref) : col;
+        const at = columnOf(attr(c, 'r') ?? '');
+        if (at >= 0) col = at;
         if (col >= MAX_SHEET_COLUMNS) { truncated = true; col++; continue; }
         const t = attr(c, 't');
         const v = kid(c, 'v')?.textContent ?? '';

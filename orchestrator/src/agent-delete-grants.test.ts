@@ -190,3 +190,110 @@ test('the boot sweep settles agents deleted before the fix', () => {
 
   assert.deepEqual(sweepDeletedAgentGrants(), { secretGrants: 0, allowlists: 0, parked: 0, dropped: 0 }, 'idempotent');
 });
+
+function workflow(slug: string, nodes: Array<{ id: string; type: string }>, published?: Array<{ id: string; type: string }>): string {
+  const id = `id-${slug}`;
+  const now = Date.now();
+  const definition = (list: Array<{ id: string; type: string }>) => JSON.stringify({ nodes: list.map((node) => ({ ...node, config: {} })), edges: [] });
+  dbApi.insertWorkflow({
+    id, slug, name: slug, description: null, project: null, owner_user_id: null, draft: definition(nodes),
+    published_version: published ? 1 : null, enabled: 1, created_at: now, updated_at: now, agent_name: null,
+  });
+  if (published) dbApi.insertWorkflowVersion({ workflow_id: id, version: 1, definition: definition(published), published_at: now, published_by: null });
+  return id;
+}
+
+test('the boot sweep keeps the grants of a workflow\'s script and HTTP nodes, which have no agent folder', () => {
+  workflow('x', [{ id: 'y', type: 'script' }, { id: 'call', type: 'http' }, { id: 'inline', type: 'agent' }], [{ id: 'old', type: 'script' }]);
+  secret('NODE_TOKEN', [['agent', 'wf.x.y'], ['agent', 'wf.x.call'], ['agent', 'wf.x.old']]);
+  secret('STALE_TOKEN', [['agent', 'wf.x.inline'], ['agent', 'wf.x.absent'], ['agent', 'wf.never.y']]);
+
+  assert.equal(sweepDeletedAgentGrants().secretGrants, 3, 'a deleted inline agent, an unknown node and an unknown workflow');
+
+  assert.deepEqual(injected('wf.x.y'), ['EVERYONE', 'NODE_TOKEN']);
+  assert.deepEqual(injected('wf.x.call'), ['EVERYONE', 'NODE_TOKEN']);
+  assert.deepEqual(injected('wf.x.old'), ['EVERYONE', 'NODE_TOKEN'], 'the published version still runs a node the draft dropped');
+  assert.deepEqual(injected('wf.x.inline'), ['EVERYONE']);
+  assert.deepEqual(injected('wf.x.absent'), ['EVERYONE']);
+  assert.deepEqual(injected('wf.never.y'), ['EVERYONE']);
+});
+
+test('the boot sweep revokes the node grants a workflow deleted earlier left', () => {
+  const id = workflow('left', [{ id: 'y', type: 'script' }]);
+  secret('LEFT_TOKEN', [['agent', 'wf.left.y']]);
+  // As a deletion did before: the row left, the grants stayed.
+  db.prepare('DELETE FROM workflows WHERE id = ?').run(id);
+  assert.equal(sweepDeletedAgentGrants().secretGrants, 1);
+  assert.deepEqual(injected('wf.left.y'), ['EVERYONE']);
+});
+
+test('the boot sweep revokes the left node grants whose node id is no agent name, so a recreation gets nothing', () => {
+  const nodes = [{ id: 'odd name', type: 'script' }, { id: 'call/2', type: 'http' }, { id: 'two\nlines', type: 'script' }];
+  const names = nodes.map((node) => `wf.oddleft.${node.id}`);
+  const id = workflow('oddleft', nodes);
+  workflow('oddstay', nodes);
+  secret('ODD_TOKEN', [
+    ...names.map((name): [string, string] => ['agent', name]),
+    ['agent', 'wf.oddstay.odd name'], ['agent', 'wf.oddstay.call/2'],
+    // Neither a node's name nor an agent's: nothing says what it is, the sweep leaves it.
+    ['agent', 'some principal'], ['agent', 'wf. principal'],
+  ]);
+  for (const name of names) assert.deepEqual(injected(name), ['EVERYONE', 'ODD_TOKEN'], 'witness: granted before the deletion');
+  // As a deletion did before: the row left, the grants stayed.
+  db.prepare('DELETE FROM workflows WHERE id = ?').run(id);
+
+  assert.equal(sweepDeletedAgentGrants().secretGrants, names.length);
+  workflow('oddleft', nodes);
+
+  for (const name of names) assert.deepEqual(injected(name), ['EVERYONE'], name);
+  assert.deepEqual(injected('wf.oddstay.odd name'), ['EVERYONE', 'ODD_TOKEN'], 'a node of a workflow that stays');
+  assert.deepEqual(injected('wf.oddstay.call/2'), ['EVERYONE', 'ODD_TOKEN']);
+  assert.deepEqual(injected('some principal'), ['EVERYONE', 'ODD_TOKEN']);
+  assert.deepEqual(injected('wf. principal'), ['EVERYONE', 'ODD_TOKEN']);
+  assert.equal(sweepDeletedAgentGrants().secretGrants, 0, 'idempotent');
+});
+
+test('a workflow recreated under the same slug gets none of the old node grants', () => {
+  const id = workflow('twin', [{ id: 'y', type: 'script' }]);
+  // `wf.twin.a.b` is node `a.b` of `twin` and node `b` of `twin.a`: names may hold dots.
+  workflow('twin.a', [{ id: 'b', type: 'script' }]);
+  secret('TWIN_TOKEN', [['agent', 'wf.twin.y'], ['agent', 'wf.twin.a.b']]);
+
+  assert.equal(dbApi.deleteWorkflow(id), true);
+  workflow('twin', [{ id: 'y', type: 'script' }]);
+  sweepDeletedAgentGrants();
+
+  assert.deepEqual(injected('wf.twin.y'), ['EVERYONE']);
+  assert.deepEqual(injected('wf.twin.a.b'), ['EVERYONE', 'TWIN_TOKEN'], 'another workflow keeps its own');
+});
+
+test('deleting a workflow revokes the grant of a node an unpublished draft had dropped, with no sweep', () => {
+  const node = { id: 'y', type: 'script' };
+  const id = workflow('drafty', [node, { id: 'odd name', type: 'script' }]);
+  // Same letters, no dot: not a node of `drafty`.
+  workflow('drafty2', [node]);
+  secret('DRAFTY_TOKEN', [['agent', 'wf.drafty.y'], ['agent', 'wf.drafty.odd name'], ['agent', 'wf.drafty2.y'], ['project', 'wf.drafty.y']]);
+  dbApi.updateWorkflow(id, { draft: JSON.stringify({ nodes: [], edges: [] }) });
+
+  assert.equal(dbApi.deleteWorkflow(id), true);
+  workflow('drafty', [node]);
+
+  assert.deepEqual(injected('wf.drafty.y'), ['EVERYONE']);
+  assert.deepEqual(injected('wf.drafty.odd name'), ['EVERYONE'], 'a node id no agent could be named after');
+  assert.deepEqual(injected('wf.drafty2.y'), ['DRAFTY_TOKEN', 'EVERYONE']);
+  assert.equal((db.prepare(`SELECT COUNT(*) AS n FROM secret_grants WHERE scope_kind = 'project' AND scope_ref = 'wf.drafty.y'`).get() as { n: number }).n, 1, 'only agent grants go');
+});
+
+test('deleting a workflow settles the dotted names it shares a prefix with', () => {
+  const id = workflow('dot', [{ id: 'y', type: 'script' }]);
+  workflow('dot.a', [{ id: 'b', type: 'script' }, { id: 'inline', type: 'agent' }]);
+  // The inline agent of `dot.a`: a real agent, with its folder.
+  seed('wf.dot.a.inline');
+  secret('DOT_TOKEN', [['agent', 'wf.dot.a.b'], ['agent', 'wf.dot.a.inline'], ['agent', 'wf.dot.a.gone']]);
+
+  assert.equal(dbApi.deleteWorkflow(id), true);
+
+  assert.deepEqual(injected('wf.dot.a.b'), ['DOT_TOKEN', 'EVERYONE'], 'a node of a workflow that stays');
+  assert.deepEqual(injected('wf.dot.a.inline'), ['DOT_TOKEN', 'EVERYONE'], 'an agent that exists');
+  assert.deepEqual(injected('wf.dot.a.gone'), ['EVERYONE'], 'nobody has it any more: revoked rather than left for the next one');
+});

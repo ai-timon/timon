@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { emptyDraft, freeId, isIncomplete, joinCommandLine, slugOf, splitCommandLine, transportOf, type McpDraft } from './mcp-draft';
+import { emptyDraft, freeId, isIncomplete, joinCommandLine, liveBlanks, slugOf, splitCommandLine, transportOf, type McpDraft } from './mcp-draft';
 import { isPlaceholder, readMcpPaste, redactPaste, restorePaste } from './mcp-paste';
 
 function one(text: string): McpDraft {
@@ -199,6 +199,75 @@ test('a value kept by the daemon goes back as its mask', () => {
 test('a command line survives one field, both ways', () => {
   const parts = ['npx', '-y', 'C:\\Program Files\\x', 'a "quoted" word', '', "it's"];
   assert.deepEqual(splitCommandLine(joinCommandLine(parts)), parts);
+});
+
+test('a blank edited away is not held alive by one whose token begins the same', () => {
+  const blank = (token: string, label: string) => ({ token, label, secret: false, sealed: false, value: '' });
+  const blanks = [blank('••••', 'First'), blank('••••2', 'Second'), blank('••••3', 'Third')];
+  const labels = (draft: McpDraft) => liveBlanks(draft).map((live) => live.label);
+
+  const draft: McpDraft = { ...emptyDraft('stdio'), command: 'npx', args: ['--key', '••••2'], blanks: blanks.slice(0, 2) };
+  assert.deepEqual(liveBlanks(draft).map((live) => live.token), ['••••2']);
+  assert.equal(isIncomplete(draft), true);
+  draft.blanks[1]!.value = 'k';
+  assert.equal(isIncomplete(draft), false);
+
+  // The order is the one they are asked in, wherever they stand in the text.
+  assert.deepEqual(labels({ ...draft, args: ['••••3/••••', '••••2'], blanks }), ['First', 'Second', 'Third']);
+  assert.deepEqual(labels({ ...emptyDraft('http'), url: 'https://example.com/••••3', blanks }), ['Third']);
+});
+
+test('quotes inside an argument survive the field, even before a space', () => {
+  assert.deepEqual(splitCommandLine('npx "say \\"hi\\" it\'s ok" --flag'), ['npx', 'say "hi" it\'s ok', '--flag']);
+  assert.deepEqual(splitCommandLine('npx "a \\"b\\" c" "d \\"e\\" f"'), ['npx', 'a "b" c', 'd "e" f']);
+  for (const parts of [
+    ['say "hi" it\'s ok'],
+    ['npx', 'say "hi" it\'s ok', '--flag', 'an "other" one\'s here'],
+    ['C:\\Program Files\\App\\', 'say "hi" it\'s ok', 'D:\\My Data\\'],
+    ['"', '\'" ', '" \'', 'it\'s 5" wide'],
+    ['it\'s "hi" ok', 'D:\\My Data\\'],
+    ['it\'s 5" wide', 'D:\\My Data\\'],
+    ['my dir\\', 'other dir\\', 'dir\\', '--flag'],
+  ]) assert.deepEqual(splitCommandLine(joinCommandLine(parts)), parts);
+});
+
+test('any two arguments survive the field, whatever quotes and backslashes they hold', () => {
+  const chars = ['a', ' ', '"', "'", '\\'];
+  const upTo = (length: number): string[] => (length === 0
+    ? ['']
+    : ['', ...upTo(length - 1).flatMap((rest) => chars.map((char) => char + rest))]);
+  const args = [...new Set(upTo(3)), 'C:\\My Data\\', 'C:\\Data\\', '--dir=C:\\it\'s "x" y\\'];
+  for (const first of args) {
+    for (const second of args) {
+      const parts = [first, second];
+      const line = joinCommandLine(parts);
+      const back = splitCommandLine(line);
+      if (back.length !== 2 || back[0] !== first || back[1] !== second) assert.deepEqual(back, parts, line);
+    }
+  }
+});
+
+test('an escaped quote typed before a space is told from the end of a folder', () => {
+  const cases: [string, string[]][] = [
+    ['"say \\"hi\\" ok" "D:\\My Data\\"', ['say "hi" ok', 'D:\\My Data\\']],
+    ['"it\'s 5\\" wide" "D:\\My Data\\" --flag', ['it\'s 5" wide', 'D:\\My Data\\', '--flag']],
+    // The second argument is still being typed.
+    ['"C:\\Program Files\\App\\" "foo', ['C:\\Program Files\\App\\', 'foo']],
+    // Folders that do not look like a Windows path.
+    ['"my dir\\" --flag', ['my dir\\', '--flag']],
+    ['"my dir\\" "other dir\\"', ['my dir\\', 'other dir\\']],
+    ['"my dir\\" --to "D:\\My Data\\"', ['my dir\\', '--to', 'D:\\My Data\\']],
+  ];
+  for (const [line, words] of cases) assert.deepEqual(splitCommandLine(line), words, line);
+});
+
+test('a quoted Windows folder may end with a backslash', () => {
+  assert.deepEqual(splitCommandLine('"C:\\Program Files\\App\\" --flag'), ['C:\\Program Files\\App\\', '--flag']);
+  assert.deepEqual(splitCommandLine('x "C:\\Program Files\\App\\"'), ['x', 'C:\\Program Files\\App\\']);
+  assert.deepEqual(
+    splitCommandLine('"C:\\My App\\" --name "x y" "--dir=D:\\My Data\\" "last one"'),
+    ['C:\\My App\\', '--name', 'x y', '--dir=D:\\My Data\\', 'last one'],
+  );
 });
 
 test('the identifier comes from the name and takes no server’s place', () => {

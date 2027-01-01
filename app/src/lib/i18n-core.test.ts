@@ -53,6 +53,16 @@ test('Accept-Language: by weight then order, q=0 and * dropped', () => {
   assert.deepEqual(parseAcceptLanguage(null), []);
 });
 
+test('Accept-Language: the weight reads in either case, with spaces around the equals sign', () => {
+  assert.deepEqual(parseAcceptLanguage('ja;Q=0, en;Q=0.5, fr;Q=0.9'), ['fr', 'en']);
+  assert.deepEqual(parseAcceptLanguage('en;q = 0.5, de;q = 0.8'), ['de', 'en']);
+});
+
+test('Accept-Language: an unreadable or negative weight drops the language, one above 1 counts as 1', () => {
+  assert.deepEqual(parseAcceptLanguage('ja;q=high, fr;q=, de;q=-1, en;q=0.5'), ['en']);
+  assert.deepEqual(parseAcceptLanguage('en, fr;q=5'), ['en', 'fr']);
+});
+
 test('canonical tags', () => {
   assert.equal(canonicalTag('pt-br'), 'pt-BR');
   assert.equal(canonicalTag('EN'), 'en');

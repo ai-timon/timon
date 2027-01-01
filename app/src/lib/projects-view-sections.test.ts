@@ -98,6 +98,19 @@ test('a search unfolds every section it shows, and a section shown alone is unfo
   assert.equal(sectionFolded({ key: 'studio', resting: false, searching: false, alone: false, choices }), true, 'the choice survives the search');
 });
 
+test('a section named like an Object.prototype member keeps its default until it is folded by hand', () => {
+  for (const key of ['constructor', 'toString', 'valueOf', 'hasOwnProperty']) {
+    const at = { key, searching: false, alone: false };
+    assert.equal(sectionFolded({ ...at, resting: true, choices: {} }), true, `${key} resting`);
+    assert.equal(sectionFolded({ ...at, resting: false, choices: {} }), false, `${key} not resting`);
+    assert.equal(sectionFolded({ ...at, resting: true, choices: withFoldChoice({}, key, false) }), false, `${key} unfolded by hand`);
+    assert.equal(sectionFolded({ ...at, resting: false, choices: withFoldChoice({}, key, true) }), true, `${key} folded by hand`);
+  }
+  const stored = { key: 'constructor', searching: false, alone: false };
+  assert.equal(sectionFolded({ ...stored, resting: true, choices: parseFoldChoices('{"constructor":false}') }), false);
+  assert.equal(sectionFolded({ ...stored, resting: false, choices: parseFoldChoices('{"constructor":true}') }), true);
+});
+
 test('stored choices that do not read are no choices', () => {
   assert.deepEqual(parseFoldChoices(null), {});
   assert.deepEqual(parseFoldChoices('not json'), {});

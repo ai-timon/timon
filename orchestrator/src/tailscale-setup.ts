@@ -322,13 +322,17 @@ export class TailscaleSetup {
       }
     });
     up.onExit((code) => {
-      if (this.up === up) this.stopUp();
-      if (this.job === job && job.phase === 'waiting_login') {
+      // `stopUp()` lets go of the process before killing it: still held here means
+      // it ended by itself. Otherwise whoever stopped it already decided the job.
+      const active = this.up === up;
+      if (active) this.stopUp();
+      if (active && this.job === job && job.phase === 'waiting_login') {
         if (code === 0) job.phase = 'done';
-        // Killed by us (sign-in seen, timeout): `status()` already decided.
-        else if (code !== null) {
+        else {
           const failure = classifyUpOutput(output);
-          this.fail(job, failure, failure === 'permission' && this.deps.platform === 'linux' ? tailscaleManualOperatorCommand() : command, firstLine(output));
+          // No code: a signal from outside. What it printed is then usually the sign-in prompt, not a reason.
+          const detail = code === null ? 'tailscale up was terminated before the sign-in was completed' : firstLine(output);
+          this.fail(job, failure, failure === 'permission' && this.deps.platform === 'linux' ? tailscaleManualOperatorCommand() : command, detail);
         }
       }
       settle();

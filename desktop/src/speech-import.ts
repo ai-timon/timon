@@ -294,10 +294,15 @@ export async function importModelFolder(source: string, request: ImportRequest, 
         throw new ImportRefused('unsafe-graph', `${display(file.path)}: ${error.message}`, { file: display(file.path) });
       }
     }
-    for (const name of [...external].sort()) {
+    const weights = [...external].sort().flatMap((name) => {
       const file = listed.get(name);
-      if (!file || files.some((copied) => copied.path === name)) continue;
-      files.push({ role: 'data', path: name, sizeBytes: file.sizeBytes, sha256: await copyScannedFile(source, file, join(staging, name)) });
+      return !file || files.some((copied) => copied.path === name) ? [] : [file];
+    });
+    // Known only once the graphs are read. `free` was measured before anything was copied: it is compared to the whole model.
+    const extraWanted = weights.reduce((sum, file) => sum + file.sizeBytes, 0);
+    if (free !== null && free < wanted + extraWanted + DISK_MARGIN_BYTES) throw new ImportRefused('disk-full', 'Not enough free disk space for this model.');
+    for (const file of weights) {
+      files.push({ role: 'data', path: file.name, sizeBytes: file.sizeBytes, sha256: await copyScannedFile(source, file, join(staging, file.name)) });
     }
 
     const parsed = speechModelSchema.safeParse({

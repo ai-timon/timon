@@ -36,6 +36,16 @@ const TICK_BATCH = 6;
 export type Fetched = { status: number; contentType: string; html: string; tooLarge: boolean };
 export type PageFetcher = (url: string) => Promise<Fetched>;
 
+/**
+ * The `charset` parameter of a lowercased Content-Type, utf-8 without one.
+ * Servers also send it quoted or with spaces around `=`. An unquoted value ends
+ * at a comma too: a header sent twice arrives joined by one.
+ */
+function charsetOf(contentType: string): string {
+  const match = /(?:^|;)\s*charset\s*=\s*(?:"([^";]+)"|'([^';]+)'|([^\s;,"']+))/.exec(contentType);
+  return match?.[1] ?? match?.[2] ?? match?.[3] ?? 'utf-8';
+}
+
 /** The default fetcher: public hosts only, over http or https, with the size and the time capped. */
 export const fetchPublicPage: PageFetcher = async (url) => {
   const response = await guardedFetch(url, {
@@ -58,9 +68,8 @@ export const fetchPublicPage: PageFetcher = async (url) => {
   } else {
     await reader?.cancel().catch(() => {});
   }
-  const charset = /charset=([\w-]+)/.exec(contentType)?.[1] ?? 'utf-8';
   let decoder: TextDecoder;
-  try { decoder = new TextDecoder(charset); } catch { decoder = new TextDecoder('utf-8'); }
+  try { decoder = new TextDecoder(charsetOf(contentType)); } catch { decoder = new TextDecoder('utf-8'); }
   return { status: response.status, contentType, html: decoder.decode(Buffer.concat(chunks)), tooLarge };
 };
 

@@ -66,6 +66,42 @@ test('a plain failure is not a retry line, and an abandoned replay ends the seri
   assert.equal(ended.timonRetries, 1);
 });
 
+test('a replayed turn that ends on another error keeps the count of Timon retries', () => {
+  setLocale('en');
+  const failure = { cause: 'stream disconnected', provider_retries: 5, provider_max: 5, timon_retries: 0, timon_max: 3 };
+  const scheduled = lineOnResult(null, { is_error: true, transient_failure: failure, timon_retry: { attempt: 1, max: 3, delay_ms: 30000 } }, 'Codex')!;
+  const running = lineOnReplayStarted(scheduled, 1, 'Codex');
+  for (const result of [{ is_error: true }, { subtype: 'error_during_execution' }]) {
+    const ended = lineOnResult(running, result, 'Codex')!;
+    assert.equal(ended.state, 'exhausted');
+    assert.equal(ended.timonRetries, 1);
+    assert.equal(retryLineText(ended).title, 'Codex servers unreachable after 5 provider retries and 1 Timon retry');
+  }
+
+  // The provider retrying inside the replay does not lose the count either.
+  const retrying = lineOnProviderRetry(running, retry(1, 5), 'Codex');
+  assert.equal(lineOnResult(retrying, { is_error: true }, 'Codex')?.timonRetries, 1);
+
+  // A replay still in its countdown never ran: it is not counted.
+  assert.equal(lineOnResult(scheduled, { is_error: true }, 'Codex')?.timonRetries, 0);
+});
+
+test('an error without any Timon replay names the provider retries only', () => {
+  setLocale('en');
+  const line = lineOnProviderRetry(null, retry(2, 5), 'Codex');
+  const ended = lineOnResult(line, { is_error: true }, 'Codex')!;
+  assert.equal(ended.state, 'exhausted');
+  assert.equal('timonRetries' in ended, false);
+  assert.equal(retryLineText(ended).title, 'Codex servers unreachable after 5 retries');
+});
+
+test('a success after a Timon replay still recovers the series', () => {
+  setLocale('en');
+  const recovered = lineOnResult(lineOnReplayStarted(null, 2, 'Codex'), { is_error: false }, 'Codex')!;
+  assert.equal(recovered.state, 'recovered');
+  assert.equal(retryLineText(recovered).title, 'Reconnected after 2 retries');
+});
+
 test('the lines follow the locale', () => {
   setLocale('fr');
   try {

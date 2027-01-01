@@ -120,7 +120,10 @@ function headless(text) {
   });
 }
 function footless(text) {
-  return text.replace(/\[\s*([a-z_]+)$/i, (match, start) => SOUNDS.some((sound) => sound.startsWith(start.toLowerCase())) ? "" : match);
+  return text.replace(/\[\s*([a-z_][a-z_\s]*)$/i, (match, start) => {
+    const head = start.toLowerCase().replace(/\s+/g, " ");
+    return SOUNDS.some((sound) => sound.startsWith(head)) ? "" : match;
+  });
 }
 function withoutNoises(text) {
   if (!text.includes("[") && !text.includes("]")) return text;

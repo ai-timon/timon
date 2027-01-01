@@ -15,13 +15,21 @@ const HEADING = /^###\s+Highlights\s*$/i;
 const ANY_HEADING = /^#{1,6}\s/;
 const BULLET = /^\s*[-*+]\s+(.*)$/;
 
-/** Markdown marks off: links keep their text, emphasis and code their content. */
+/**
+ * Markdown marks off: links keep their text, emphasis and code their content.
+ * Code is set aside while the other marks go, its `_` and `*` being its own;
+ * a private-use character on each side of its index holds its place, so that
+ * emphasis around it still reads as one pair. Run once per highlight: a second
+ * pass would no longer know what was code.
+ */
 function plain(text: string): string {
+  const code: string[] = [];
   return text
+    .replace(/`([^`]*)`/g, (_mark, content: string) => `\uE000${code.push(content) - 1}\uE000`)
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/(\*\*|__)(.+?)\1/g, '$2')
-    .replace(/(^|[^\w*])[*_]([^*_\s][^*_]*?)[*_](?=$|[^\w*])/g, '$1$2')
-    .replace(/`([^`]*)`/g, '$1')
+    .replace(/(^|[^\w*])([*_])([^*_\s][^*_]*?)\2(?=$|[^\w*])/g, '$1$3')
+    .replace(/\uE000(\d+)\uE000/g, (_mark, index: string) => code[Number(index)] ?? '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -40,11 +48,11 @@ export function releaseHighlights(notes: string | null | undefined): string[] {
     if (ANY_HEADING.test(line)) break;
     const bullet = line.match(BULLET);
     if (bullet) {
-      items.push(plain(bullet[1] ?? ''));
+      items.push(bullet[1] ?? '');
     } else if (items.length > 0 && /^\s+\S/.test(line)) {
       // A bullet wrapped on the next line, indented.
-      items[items.length - 1] = plain(`${items[items.length - 1]} ${line}`);
+      items[items.length - 1] = `${items[items.length - 1]} ${line.trim()}`;
     }
   }
-  return items.filter((item) => item.length > 0).slice(0, HIGHLIGHTS_SHOWN).map(bounded);
+  return items.map(plain).filter((item) => item.length > 0).slice(0, HIGHLIGHTS_SHOWN).map(bounded);
 }

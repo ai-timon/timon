@@ -18,6 +18,31 @@ test('the value keeps the datetime-local shape both ways', () => {
   assert.equal(splitLocalValue('soon'), null);
 });
 
+test('a day the calendar does not have is refused, not moved to the next month', () => {
+  for (const value of ['2026-02-31T10:00', '2025-02-29T10:00', '2026-04-31T10:00', '2026-00-10T10:00', '2026-13-10T10:00', '2026-03-00T10:00', '2026-03-32T10:00']) {
+    assert.equal(splitLocalValue(value), null, value);
+  }
+  const leap = splitLocalValue('2024-02-29T23:59');
+  assert.ok(leap);
+  assert.equal(joinLocalValue(leap.date, leap.time), '2024-02-29T23:59');
+});
+
+test('a time outside 00:00–23:59 is refused', () => {
+  for (const value of ['2026-03-10T24:00', '2026-03-10T25:99', '2026-03-10T10:60']) {
+    assert.equal(splitLocalValue(value), null, value);
+  }
+  assert.equal(splitLocalValue('2026-03-10T00:00')?.time, '00:00');
+});
+
+test('joining never writes an invalid day or time', () => {
+  const day = new Date(2026, 2, 10);
+  assert.equal(joinLocalValue(new Date(NaN), '10:00'), '', 'an invalid day is no value');
+  for (const time of ['99:99', '24:00', '10:60']) {
+    assert.equal(joinLocalValue(day, time), '2026-03-10T09:00', `${time} falls back to 09:00`);
+  }
+  assert.equal(joinLocalValue(day, '23:59'), '2026-03-10T23:59');
+});
+
 test('a day picked in the calendar, then an hour, then cleared', async () => {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });

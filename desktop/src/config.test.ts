@@ -78,6 +78,24 @@ test('a wildcard listen address is dialled back to the loopback', () => {
   assert.equal(originOf({ host: '192.168.1.4', port: 3000 }), 'http://192.168.1.4:3000');
 });
 
+test('an IPv6 listen address gives an origin a URL parser accepts', () => {
+  for (const [host, hostname] of [['::1', '[::1]'], ['[::1]', '[::1]'], ['fd00::1', '[fd00::1]']] as const) {
+    const origin = originOf({ host, port: 3000 });
+    assert.equal(origin, `http://${hostname}:3000`);
+    assert.equal(new URL(origin).hostname, hostname);
+  }
+});
+
+test('a listen port above 65535 falls back to the default', () => {
+  for (const port of [65536, 70000]) {
+    const cfg = loadDesktopConfig(home({ daemon: { listen: { port } }, app: { listen: { port } } }));
+    assert.equal(cfg.daemon.listen.port, 3000);
+    assert.equal(cfg.app.listen.port, 3100);
+  }
+  const highest = loadDesktopConfig(home({ daemon: { listen: { port: 65535 } } }));
+  assert.equal(highest.daemon.listen.port, 65535);
+});
+
 /**
  * First launch of an INSTALLED package (step 5.6.3).
  *

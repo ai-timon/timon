@@ -100,3 +100,19 @@ test('#120: without a saved configuration, the folder holding the projects is of
   reset();
   assert.equal(previousWorkspacesRoot(), null);
 });
+
+test('#1163: a folder whose name starts with two dots is inside its parent', async () => {
+  const { commonParent } = await import('./onboarding-resume.js');
+  const root = join(TIMON_HOME, 'work');
+  assert.equal(commonParent([join(root, '..archive')]), root);
+  assert.equal(commonParent([join(root, '..archive'), join(root, 'app')]), root);
+  assert.equal(commonParent([join(root, 'app'), join(root, '..archive', 'deep')]), root);
+});
+
+test('#1163: a path outside the first parent still moves the common parent up', async () => {
+  const { commonParent } = await import('./onboarding-resume.js');
+  const root = join(TIMON_HOME, 'work');
+  // Relative to `work`, the second path is `../sibling`, then exactly `..`.
+  assert.equal(commonParent([join(root, 'app'), join(TIMON_HOME, 'sibling')]), TIMON_HOME);
+  assert.equal(commonParent([join(root, 'app', 'deep'), root]), root);
+});

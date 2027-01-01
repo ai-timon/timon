@@ -45,7 +45,9 @@
  * once, fingerprinted and stamped `approved_at` (maintainers' decision, 30/11/2026).
  * The same mode lifts the switch rule above for the triggers without a script:
  * saved as asked (on by default) and stamped `approved_at`, switched on by the
- * agent, and left on when the agent changes what it does.
+ * agent, and left on when the agent changes what it does. One with a script is
+ * switched on and edited too, never a webhook, while its actions stay as saved
+ * and its scripts are approved as they are now (`keepsApprovedScripts`).
  */
 import { randomUUID } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
@@ -259,13 +261,15 @@ function cadenceRefusal(def: TriggerDefinition, row: TriggerRow | null): Refusal
  * not re-validated by Workflows — with Workflows off, or the workflow since
  * unpublished, the trigger must still be renamable and switchable off. Its
  * grants are still checked, and every run re-checks it in full.
+ * `keepsScripts`: the caller is an agent allowed to keep these very scripts
+ * (`keepsApprovedScripts`); it lifts the script restriction and nothing else.
  */
 function refusal(
   req: Request, def: TriggerDefinition, actions: readonly TriggerAction[], grants: readonly string[] | null,
-  listensOnLoopback: () => boolean, stored: readonly TriggerAction[] = [],
+  listensOnLoopback: () => boolean, stored: readonly TriggerAction[] = [], keepsScripts = false,
 ): Refusal | null {
   for (const action of actions) {
-    if (action.type === 'script' && callerIsAgent(req)) return { status: 403, body: timon.kit.apiError('trigger_script_agent_refused', SCRIPT_AGENT_REFUSAL) };
+    if (action.type === 'script' && callerIsAgent(req) && !keepsScripts) return { status: 403, body: timon.kit.apiError('trigger_script_agent_refused', SCRIPT_AGENT_REFUSAL) };
     if (action.type === 'task') {
       const denied = timon.identity.delegationRefusal(req, action.agent);
       if (denied) return { status: 403, body: timon.kit.apiError('orchestration_denied', `task refused: ${denied}`, { detail: denied }) };
@@ -363,6 +367,23 @@ function createsUnattended(mission: MissionRow, owner: { id: string; status: str
   if (!timon.identity.accountAllows(owner, timon.triggers.ACTION_PERMISSION.script)) return false;
   return timon.automations.missionBypasses(mission);
 }
+
+/**
+ * May this mission switch on, or edit around its actions, a trigger that runs a
+ * script? Only one it could have created itself (`createsUnattended`, never a
+ * webhook source), whose actions stay exactly as saved and whose scripts are
+ * approved as their files are now: it never gets a script past its approval.
+ */
+function keepsApprovedScripts(
+  req: Request, mission: MissionRow | null, row: TriggerRow, actions: readonly TriggerAction[], stored: readonly TriggerAction[],
+): boolean {
+  const owner = req.auth?.user ?? null;
+  if (!mission || !owner || row.source === 'webhook') return false;
+  if (canonical(actions) !== canonical(stored)) return false;
+  return createsUnattended(mission, owner)
+    && timon.triggers.scriptApprovalState(stored, timon.triggers.getScriptPins(row.id)) === 'approved';
+}
+
 /**
  * The card's approval, given by the mission's mode instead of a person: the
  * same checks, the scripts fingerprinted now, `approved_at` stamped so the
@@ -677,7 +698,12 @@ export function registerRoutes(app: Router, options: { listensOnLoopback?: () =>
     const acting = actingAgentOf(req);
     if ('body' in acting) { res.status(acting.status).json(acting.body); return; }
     const previous = row.grants === null ? null : (safeJson(row.grants) as string[] | null) ?? [];
-    const mine = callerGrants(req);
+    const storedTrigger = timon.triggers.parseTrigger(row);
+    const stored = storedTrigger?.actions ?? [];
+    // The mission token never holds `scripts:run`, its owner's account does: the
+    // trigger keeps the one it had through the edit, and never gains it.
+    const keepsScripts = keepsApprovedScripts(req, bypass, row, actions, stored);
+    const mine = keepsScripts ? [...callerGrants(req), timon.triggers.ACTION_PERMISSION.script] : callerGrants(req);
     // A trigger a plugin owns never widens, whoever edits it: a superadmin's `*` would
     // let it read every account's events (and send them out through a webhook action).
     const pluginOwned = timon.triggers.ownedByPlugin(row);
@@ -694,24 +720,21 @@ export function registerRoutes(app: Router, options: { listensOnLoopback?: () =>
         : callerIsAgent(req)
           ? mine.filter((g) => previous === null || previous.includes('*') || previous.includes(g))
           : mine;
-    // A routine's NULL grants are unrestricted at run time; whoever edits it
-    // must still hold what it does.
-    const storedTrigger = timon.triggers.parseTrigger(row);
-    const stored = storedTrigger?.actions ?? [];
     // An agent reshaping an enabled trigger is an agent setting one up: off until the user looks.
     const switchedOff = guarded && row.enabled === 1 && def.enabled !== false && (!storedTrigger
       || behaviourOf({ ...def, slug: def.source === 'webhook' ? def.slug : null, actions }) !== behaviourOf(storedTrigger));
     if (switchedOff) def = { ...def, enabled: false };
     // Switching off is always allowed; switching on needs the caller to hold
-    // what it does, as saving it would.
+    // what it does, as saving it would. A routine's NULL grants are
+    // unrestricted at run time; whoever edits it must still hold what it does.
     const refused = switchOnly && def.enabled === false
       ? null
-      : cadenceRefusal(def, row) ?? refusal(req, def, actions, switchOnly ? mine : grants ?? mine, listensOnLoopback, stored);
+      : cadenceRefusal(def, row) ?? refusal(req, def, actions, switchOnly ? mine : grants ?? mine, listensOnLoopback, stored, keepsScripts);
     if (refused) { res.status(refused.status).json(refused.body); return; }
     if (def.source === 'webhook' && slugTaken(def.slug, row.id)) { res.status(409).json(timon.kit.apiError('trigger_slug_taken', `slug already used: ${def.slug}`, { slug: def.slug })); return; }
     // A person saving the actions (the editor sends them all) approves the
     // scripts as they are now; flipping the switch or renaming does not. An
-    // agent never gets here with a script (`refusal`).
+    // agent only gets here with scripts already approved, left as they were.
     const pinned = !byAgent && patch.data.actions !== undefined
       ? timon.triggers.pinScripts(actions, { actions: stored, pins: timon.triggers.getScriptPins(row.id) })
       : null;
@@ -752,6 +775,8 @@ export function registerRoutes(app: Router, options: { listensOnLoopback?: () =>
         kind: 'trigger_updated', row: timon.triggers.getTriggerRow(row.id) ?? updated, origin: timon.automations.automationOriginOf(req),
       });
     }
+    // Switched on without a person: the thread names the scripts that now run, as at their creation.
+    if (bypass && keepsScripts && row.enabled !== 1) timon.automations.traceUnattended(bypass, updated, timon.triggers.getScriptPins(row.id));
     if (bypass) timon.identity.auditRequest(req, 'trigger.update.unattended', row.id);
     res.json({
       trigger: publicTrigger(newSecret || newOutbound ? timon.triggers.getTriggerRow(row.id)! : updated),

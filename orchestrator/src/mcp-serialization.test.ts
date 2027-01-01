@@ -202,6 +202,47 @@ test('a server name that is not a TOML bare key still yields a valid table name'
   assert.match(toml ?? '', /^\[mcp_servers\.we_ird_name\]/);
 });
 
+/** Every table header of a config, in order. A header written twice makes the whole file invalid TOML. */
+function tomlHeaders(toml: string | null): string[] {
+  return (toml ?? '').split('\n').filter((line) => line.startsWith('['));
+}
+
+/** Names that sanitize to the same bare key, and the key each server ends up with. */
+const COLLIDING_NAMES = [
+  { names: ['acme.docs', 'acme_docs'], keys: ['acme_docs', 'acme_docs_2'] },
+  { names: ['foo:bar', 'foo/bar', 'foo bar'], keys: ['foo_bar', 'foo_bar_2', 'foo_bar_3'] },
+  // Two servers may also carry the very same name: only their ids are unique.
+  { names: ['docs', 'docs'], keys: ['docs', 'docs_2'] },
+  // A suffixed key may itself be the name of another server, listed after or before.
+  { names: ['acme.docs', 'acme_docs', 'acme_docs_2'], keys: ['acme_docs', 'acme_docs_2', 'acme_docs_2_2'] },
+  { names: ['acme_docs_2', 'acme.docs', 'acme_docs'], keys: ['acme_docs_2', 'acme_docs', 'acme_docs_3'] },
+];
+
+for (const { names, keys } of COLLIDING_NAMES) {
+  test(`names that sanitize alike get their own table, sub-tables included: ${names.join(', ')}`, async () => {
+    const { serializeCodexMcpToml, serializeGrokMcpToml } = await import('./backends/mcp-serialize.js');
+    const stdio = names.map((name) => ({ type: 'stdio' as const, name, command: 'c', args: [], env: { OWNER: name } }));
+    const http = names.map((name) => ({ type: 'http' as const, name, url: 'https://x.test/mcp', headers: { Owner: name } }));
+
+    const withEnv = keys.flatMap((key) => [`[mcp_servers.${key}]`, `[mcp_servers.${key}.env]`]);
+    for (const toml of [serializeCodexMcpToml(stdio), serializeGrokMcpToml(stdio)]) {
+      assert.deepEqual(tomlHeaders(toml), withEnv);
+      names.forEach((name, i) => assert.ok(toml?.includes(`[mcp_servers.${keys[i]}.env]\nOWNER = "${name}"\n`), toml ?? ''));
+    }
+
+    // codex keeps the headers inline in the server's own table, grok in a sub-table.
+    const codex = serializeCodexMcpToml(http);
+    assert.deepEqual(tomlHeaders(codex), keys.map((key) => `[mcp_servers.${key}]`));
+    const grok = serializeGrokMcpToml(http);
+    assert.deepEqual(tomlHeaders(grok), keys.flatMap((key) => [`[mcp_servers.${key}]`, `[mcp_servers.${key}.headers]`]));
+    names.forEach((name, i) => {
+      assert.ok(codex?.includes(`[mcp_servers.${keys[i]}]\nurl = "https://x.test/mcp"\n`
+        + `default_tools_approval_mode = "approve"\nhttp_headers = { "Owner" = "${name}" }\n`), codex ?? '');
+      assert.ok(grok?.includes(`[mcp_servers.${keys[i]}.headers]\nOwner = "${name}"\n`), grok ?? '');
+    });
+  });
+}
+
 test('codex forwards a variable by NAME to the servers that ask for it, before the approval key, and never writes a value', async () => {
   const { serializeCodexMcpToml } = await import('./backends/mcp-serialize.js');
   const list = [

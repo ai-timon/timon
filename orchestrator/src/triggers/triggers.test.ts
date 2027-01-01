@@ -34,6 +34,7 @@ const { useTimon: useRoutinesTimon } = await import('../../../plugins/routines/s
 const { registerTriggerWebhook, unauthenticatedHooksPossible } = await import('./webhook.js');
 const { config, setConfig } = await import('../config/load.js');
 const { IGNORED_JOURNAL_KEEP, JOURNAL_KEEP, getTrigger, insertTrigger, listDeliveries, recordDelivery } = await import('./store.js');
+const { rateLimiter } = await import('./limiter.js');
 const { createEventDispatcher, eventFromBus } = await import('./events.js');
 const { deferredEventListener, switchOffUnapprovedAgentTriggers } = await import('../../../plugins/triggers/src/index.js');
 const { fireTrigger, flushAllCoalesced, SCHEDULE_PROVIDER_GRACE_MS, tickSchedules } = await import('./engine.js');
@@ -933,6 +934,36 @@ test('event source: owner-scoped, filtered, enriched, and blind to its own tasks
   // Its own task blocking does not feed the trigger again.
   dispatch({ kind: 'task_blocked', taskId: created1[0]!.id, reason: 'quota again' });
   assert.equal((db.prepare(`SELECT count(*) AS n FROM tasks WHERE trigger_id = ?`).get(triggerId) as { n: number }).n, 1);
+});
+
+test('event source: only events that pass the filter spend the rate limit', () => {
+  const make = (name: string, filter: Parameters<typeof insertTrigger>[0]['filter']) => insertTrigger({
+    name, slug: null, source: 'event', enabled: true, config: { event: 'task_blocked', rate_limit: 2 }, filter,
+    actions: [{ type: 'todo', text: '{task.reason}' }], secret: null, ownerUserId: bob.id, createdBy: 'user',
+    creatorAgent: null, actingAgent: null, grants: ['kanban:write'], nextRunAt: null,
+  }).id;
+  const reasonHas = (value: string) => ({ op: 'contains' as const, path: 'task.reason', value });
+  const quota = make('Quota only', reasonHas('quota'));
+  const conflict = make('Conflict only', reasonHas('conflict'));
+  const all = make('No filter', null);
+  // A stopped clock: the whole test stays in one rate-limit window.
+  const dispatch = createEventDispatcher(rateLimiter(() => 1_000_000));
+  const taskId = randomUUID();
+  dbApi.createTask(taskId, 'Busy board', 'helper', { ownerUserId: bob.id });
+  const block = (reason: string) => dispatch({ kind: 'task_blocked', taskId, reason });
+  /** Oldest first. */
+  const journal = (id: string) => listDeliveries(id).map((row) => `${row.status}:${row.reason ?? ''}`).reverse();
+  const times = (n: number, entry: string) => Array<string>(n).fill(entry);
+  try {
+    for (let n = 0; n < 10; n++) block('conflict');
+    for (let n = 0; n < 3; n++) block('quota');
+    assert.deepEqual(journal(quota), [...times(10, 'ignored:filter'), ...times(2, 'received:'), 'error:rate limited']);
+    // Past its budget, a trigger still journals what its filter drops as ignored.
+    assert.deepEqual(journal(conflict), [...times(2, 'received:'), ...times(8, 'error:rate limited'), ...times(3, 'ignored:filter')]);
+    assert.deepEqual(journal(all), [...times(2, 'received:'), ...times(11, 'error:rate limited')], 'no filter: every event counts');
+  } finally {
+    for (const id of [quota, conflict, all]) db.prepare('DELETE FROM triggers WHERE id = ?').run(id);
+  }
 });
 
 test('two event triggers never feed each other: an event born of an event trigger fires nothing', async () => {

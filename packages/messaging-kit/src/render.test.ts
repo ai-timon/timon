@@ -61,6 +61,32 @@ test('Markdown for the relay is cut between blocks, and a code block that must b
   assert.equal(splitMarkdown('x'.repeat(1_200), 500).join('').replaceAll('\n', ''), 'x'.repeat(1_200));
 });
 
+test('a run of backticks of any length never closes the code it is in', () => {
+  for (let length = 1; length <= 8; length += 1) {
+    const run = '`'.repeat(length);
+    for (const [name, dialect] of Object.entries({ slack: slackDialect, discord: discordDialect })) {
+      const body = dialect.codeBlock(`a ${run} b`, '').slice('```\n'.length, -'\n```'.length);
+      assert.ok(!body.includes('```'), `${name}: a block with ${length}`);
+      assert.equal(body.replaceAll('\u200b', ''), `a ${run} b`, `${name}: nothing lost with ${length}`);
+      if (length < 3) assert.equal(body, `a ${run} b`, `${name}: ${length} left as is`);
+    }
+    const written = discordDialect.code(`a${run}b`).slice('`` '.length, -' ``'.length);
+    assert.ok(!written.includes('``'), `inline code with ${length}`);
+    assert.equal(written.replaceAll('\u200b', ''), `a${run}b`);
+    if (length === 1) assert.equal(written, 'a`b');
+  }
+});
+
+test('a line that starts with inline code does not open a code block when Markdown is cut', () => {
+  const pieces = splitMarkdown('```foo``` text\n' + 'hello world\n'.repeat(5), 40);
+  assert.ok(pieces.length > 1);
+  assert.equal(pieces.join('\n'), `\`\`\`foo\`\`\` text\n${'hello world\n'.repeat(5)}`.trimEnd());
+
+  // The info string of a tilde fence may hold backticks.
+  const tildes = splitMarkdown(`~~~ a\`b\n${'hello world\n'.repeat(5)}~~~`, 40);
+  assert.ok(tildes.length > 1 && tildes.every((piece) => piece.startsWith('~~~ a`b\n') && piece.endsWith('\n~~~')));
+});
+
 test('hostile text is rendered in a time proportional to its length', () => {
   const samples = ['*a ', '**a ', '`a ``b ', '[a](', '[', '***', '<https://a', '|-', '~~~', '((', '\\', '**_~~a'];
   const cost = (text: string): number => { const start = process.cpuUsage(); renderMarkdown(text, telegramDialect, 2_000); return process.cpuUsage(start).user; };

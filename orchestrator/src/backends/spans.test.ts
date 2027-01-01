@@ -224,6 +224,24 @@ test('input / output are cut to state.maxBytes and flagged as truncated', () => 
   assert.equal(spanPayload(null, 10), null);
 });
 
+test('truncation never leaves half of a surrogate pair before the mark', () => {
+  const short = spanPayload('a\u{1F600}\u{1F600}', 4);
+  assert.equal(short, 'a' + TRUNCATION_MARK);
+  assert.equal(short.isWellFormed(), true);
+
+  // Every budget, so that the cut lands on both halves of a pair, straight from
+  // the first slice as well as after several rounds of the shrinking loop.
+  const long = 'a' + '\u{1F600}'.repeat(100);
+  for (let maxBytes = 0; maxBytes <= 200; maxBytes += 1) {
+    const cut = spanPayload(long, maxBytes);
+    assert.ok(cut && cut.endsWith(TRUNCATION_MARK));
+    const prefix = cut.slice(0, -TRUNCATION_MARK.length);
+    assert.equal(cut.isWellFormed(), true, `well formed at ${maxBytes} bytes`);
+    assert.ok(long.startsWith(prefix));
+    assert.ok(Buffer.byteLength(prefix, 'utf8') <= maxBytes, `within ${maxBytes} bytes`);
+  }
+});
+
 test('unexpected payloads yield no ops and never throw', () => {
   const state = freshState();
   assert.deepEqual(streamJsonSpans({ type: 'assistant', payload: null }, state, 1), []);

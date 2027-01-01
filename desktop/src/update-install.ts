@@ -130,12 +130,15 @@ export async function replaceAppImage(
   }
   const staged = stagingPath(appImage);
   const backup = appImageBackupPath(appImage);
+  // Until this attempt replaces it, the backup belongs to an earlier update: a failure must not delete it.
+  let backupReplaced = false;
   try {
     await fs.rm(staged);
     await fs.copyFile(input.verified, staged);
     await fs.chmod(staged, mode | 0o755);
     if (await fs.sha256(staged) !== input.sha256) throw new Error('The new AppImage changed while it was copied.');
     await fs.rm(backup);
+    backupReplaced = true;
     try {
       await fs.link(appImage, backup);
     } catch {
@@ -144,7 +147,7 @@ export async function replaceAppImage(
     await fs.rename(staged, appImage);
   } catch (error) {
     await fs.rm(staged).catch(() => undefined);
-    await fs.rm(backup).catch(() => undefined);
+    if (backupReplaced) await fs.rm(backup).catch(() => undefined);
     throw error;
   }
   return { status: 'replaced', restore: () => fs.rename(backup, appImage) };

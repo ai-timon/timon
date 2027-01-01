@@ -52,6 +52,22 @@ test('known sounds go, whole or cut; other brackets stay', () => {
   assert.equal(isNoiseOnly('...'), false);
 });
 
+test('a sound of several words cut before its end is removed', () => {
+  for (const cut of ['[clears thro', '[clears  thro', '[clears ', '[throat clear', '[lip sma', '[Background noi']) {
+    assert.equal(withoutNoises(cut), '', cut);
+    assert.equal(isNoiseOnly(cut), true, cut);
+  }
+  assert.equal(withoutNoises('voila [background noi').trim(), 'voila');
+  assert.equal(isNoiseOnly('voila [background noi'), false);
+});
+
+test('an open bracket that starts no sound is kept', () => {
+  for (const text of ['[custom note', 'see [table 1', '[clears the table', '[back ', '[', '[   ']) {
+    assert.equal(withoutNoises(text), text, text);
+  }
+  assert.equal(isNoiseOnly('[custom note'), false);
+});
+
 test('an annotation cut in two shows nowhere', () => {
   const call = session().say('[sniff', 76_000, 76_400).say(']Ok, c\'est pas mal. Et du coup, la sphère…', 77_400, 80_200);
   const delegation = call.delegate(']Ok, c\'est pas mal. Et du coup, la sphère…');

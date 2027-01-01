@@ -3,7 +3,7 @@
  * them. Both ends read this: the routes that relay an agent's command, and the
  * machine that runs one for an agent of another daemon (`machines/`).
  */
-import { posix } from 'node:path';
+import { win32 } from 'node:path';
 import { z } from 'zod';
 
 // Logical points of the screenshot's frame: bounded so a bad value never reaches the desktop's input driver.
@@ -161,6 +161,8 @@ export function reducedArgs(command: ComputerCommand, body: unknown): Record<str
     return { ...(args.mark === undefined ? { id: args.id } : { mark: args.mark }), action: args.action, valueLength: args.value.length };
   }
   // A path can name the user's folders: the bundle's name is enough to tell which application.
-  if (command === 'open_app' && typeof args.app === 'string' && args.app.includes('/')) return { app: posix.basename(args.app), path: true };
+  // The command may be aimed at a computer of another system, so both separators count whatever this one runs:
+  // `win32.basename` splits on `/` as well as `\`.
+  if (command === 'open_app' && typeof args.app === 'string' && /[\\/]/.test(args.app)) return { app: win32.basename(args.app), path: true };
   return args;
 }

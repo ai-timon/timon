@@ -183,6 +183,43 @@ test('an entry point the package does not ship is an error', async () => {
   assert.equal(entry?.level, 'error');
 });
 
+test('a `browser` entry the package does not ship is an error; a shipped one, or an object map, is not', async () => {
+  const entries = async (browser: unknown, files: Files, pack: PackLister) =>
+    (await checkPluginFolder(pkg({ json: { browser }, files }), { ...BASE, pack })).findings.filter((f) => f.rule === 'entry');
+  const built: Files = { 'dist/client.js': 'export {};\n' };
+  const noNpm: PackLister = async () => null;
+
+  const missing = await entries('./lib/client.js', {}, DEFAULT_PACK);
+  assert.deepEqual(missing.map((f) => [f.level, f.file]), [['error', 'package.json']]);
+  assert.match(missing[0]?.message ?? '', /`browser` points at `\.\/lib\/client\.js`/);
+  assert.ok((missing[0]?.line ?? 0) > 1, 'the line of `"browser"`');
+
+  assert.equal((await entries('./dist/client.js', built, DEFAULT_PACK)).length, 1, 'on disk, not packed');
+  assert.equal((await entries('./dist/client.js', built, noNpm)).length, 1, 'on disk, outside `files`');
+  assert.deepEqual(await entries('./dist/client.js', built, packed(['package.json', 'lib/index.js', 'dist/client.js'])), []);
+  assert.deepEqual(await entries('dist/client.js', built, noNpm), [], 'npm always ships a `browser` written without `./`');
+  assert.deepEqual(await entries({ './lib/node.js': './lib/web.js' }, {}, DEFAULT_PACK), [], 'a replacement map is not an entry');
+});
+
+test('npm absent: `**` in `files` stands for whole folders, never for part of a name', async () => {
+  const shippedBy = async (files: string[], paths: string[]) => {
+    const dir = pkg({ json: { main: undefined, files }, files: Object.fromEntries(paths.map((p) => [p, ''])) });
+    const report = await checkPluginFolder(dir, { ...BASE, pack: async () => null });
+    return paths.filter((p) => report.packed.files.includes(p));
+  };
+  assert.deepEqual(
+    await shippedBy(['lib/**/index.js'], ['lib/index.js', 'lib/sub/index.js', 'lib/a/b/index.js', 'lib/not-index.js', 'lib/sub/not-index.js']),
+    ['lib/index.js', 'lib/sub/index.js', 'lib/a/b/index.js'],
+  );
+  assert.deepEqual(
+    await shippedBy(['*', '!**/secret.js'], ['secret.js', 'a/secret.js', 'a/b/secret.js', 'mysecret.js', 'a/mysecret.js']),
+    ['mysecret.js', 'a/mysecret.js'],
+  );
+  assert.deepEqual(await shippedBy(['lib/**'], ['lib/a.js', 'lib/a/b.js', 'library/a.js']), ['lib/a.js', 'lib/a/b.js']);
+  assert.deepEqual(await shippedBy(['**'], ['a.js', 'a/b/c.js']), ['a.js', 'a/b/c.js']);
+  assert.deepEqual(await shippedBy(['lib/a**.js'], ['lib/a.js', 'lib/abc.js', 'lib/ab/c.js']), ['lib/a.js', 'lib/abc.js']);
+});
+
 test('machine paths, repository files, personal emails and literal secret names are errors with their line', async () => {
   const dir = pkg({
     files: {

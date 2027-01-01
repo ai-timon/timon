@@ -8,7 +8,9 @@ import { description, fieldClass, fieldFill, InputField, type FieldCopy } from '
 
 const WARNING_FRACTION = 0.9;
 
-export type TextareaProps = ComponentProps<'textarea'> & FieldCopy & {
+export type TextareaProps = ComponentProps<'textarea'> & Omit<FieldCopy, 'label'> & {
+  /** Omit when a SettingsRow names the field through `aria-labelledby`. */
+  label?: ReactNode;
   /** A few words at the foot of the field, facing the counter: "Plain text". */
   note?: ReactNode;
 } & (

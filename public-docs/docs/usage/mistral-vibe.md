@@ -63,9 +63,20 @@ The agent's editor sets the mode a session opens with. During a mission, the per
 
 Replies stream into the chat and tool calls appear with their results. Timon's own tools (Kanban, questions, missions, memory) and the MCP servers configured for the agent, stdio and HTTP, are handed to Vibe when a session opens.
 
+## Usage gauge
+
+The **LLM quotas** widget and the strip under the chat composer show the share of your Vibe plan already used: the month, with the date it resets, and the week when Mistral reports one, with the day and time it resets.
+
+Timon reads no key of yours and calls no Mistral service for this: it starts the installed Vibe briefly and asks it its own `/usage` command, which calls no model and so uses none of your plan.
+
+- It needs Vibe **3.2.5** or later, and **3.2.8** or later for the week. With an older one, the gauge asks you to update it.
+- Timon reads it at most every 15 minutes (a minute after a failed reading). The widget's ↻ button reads it at once.
+- There is no gauge with a key billed by the token or a Codestral key, nor while Vibe's model is not a Mistral one.
+- With pay-as-you-go on, a limit already reached shows as full without its reset date: Vibe keeps answering, and Mistral bills it.
+- Signed out, the gauge says so: [sign in](#sign-in), then press ↻.
+
 ## Limitations
 
-- **No usage gauge.** Mistral publishes no endpoint for the usage left on a plan, so Timon shows none for Vibe. Check it in your Mistral account.
 - **Not yet tried on a tester's own account.** A first mission may still fail. Report what you see.
 - **Vibe's folder is read-only inside the fence.** A [fenced mission](mission-isolation.md) can read your home but not write it, and Vibe writes its settings, logs and session history in `~/.vibe`. If a mission stops on a refused write there, allow `~/.vibe` as writable for the agent under [Exceptions](mission-isolation.md#exceptions), or accept the card the chat offers for that folder.
 - **Timon does not know `~/.vibe` as a sign-in folder.** Missions running on the other backends are not kept from reading it. If you signed in with an API key and have no keyring, that key sits in `~/.vibe/.env`.

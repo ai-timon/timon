@@ -32,3 +32,21 @@ test('bounded to the last messages, and a corrupt row is skipped', () => {
   const rows = [row('user', { type: 'user', message: { content: 'a' } }), { type: 'user', payload: '{nope' }, row('user', { type: 'user', message: { content: 'b' } }), row('user', { type: 'user', message: { content: 'c' } })];
   assert.deepEqual(historyOf(rows, 2).map((m) => m.text), ['b', 'c']);
 });
+
+const abc = ['a', 'b', 'c'].map((content) => row('user', { type: 'user', message: { content } }));
+
+for (const limit of [0, -0, -1, -Infinity, NaN, 0.5]) {
+  test(`a limit of ${Object.is(limit, -0) ? '-0' : limit} asks for no message and returns none`, () => {
+    assert.deepEqual(historyOf(abc, limit), []);
+  });
+}
+
+test('a limit of one or more returns that many messages, or all of them when there are fewer', () => {
+  const texts = (limit?: number) => historyOf(abc, limit).map((m) => m.text);
+  assert.deepEqual(texts(1), ['c']);
+  assert.deepEqual(texts(2), ['b', 'c']);
+  assert.deepEqual(texts(2.9), ['b', 'c']);
+  assert.deepEqual(texts(1000), ['a', 'b', 'c']);
+  assert.deepEqual(texts(Infinity), ['a', 'b', 'c']);
+  assert.deepEqual(texts(), ['a', 'b', 'c']);
+});

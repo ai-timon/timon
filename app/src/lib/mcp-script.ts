@@ -109,7 +109,17 @@ function blocks(script: string, lookup: ShellLookup): McpDraft[] {
   });
 }
 
-const base = (word: string): string => word.split('/').pop()!;
+/** The name of a program, without its folder nor the extension Windows gives it. */
+const base = (word: string): string => (word.split(/[\\/]/).filter(Boolean).pop() ?? word)
+  .replace(/\.(?:exe|cmd|bat|ps1)$/i, '').toLowerCase();
+
+/**
+ * A Windows path typed without quotes, as cmd and PowerShell take it: read as
+ * POSIX shell, it would lose its backslashes. Only the program that starts a
+ * line, never its arguments; a path already escaped is left as it is.
+ */
+const WINDOWS_PROGRAM = /^[ \t]*[A-Za-z]:(?:\\[^\\\s"'`$;|&<>()]+)+(?=[ \t])/gm;
+const keepProgramPaths = (text: string): string => text.replace(WINDOWS_PROGRAM, (path) => path.replace(/\\/g, '\\\\'));
 
 /** `claude mcp add …`, wherever the program is; its output does not matter. */
 function declaration(words: readonly string[]): McpDraft[] {
@@ -122,7 +132,7 @@ const INSTALLS = /^(?:install|add|setup|init|login|configure|uninstall|remove)$|
 
 /** A server started with `npx`, told from a tool the script merely uses. */
 function npxServer(words: readonly string[]): McpDraft[] {
-  if (words[0] !== 'npx' || !words.some((word) => /(?:^|[^a-z])mcp(?:[^a-z]|$)/i.test(word))) return [];
+  if (base(words[0] ?? '') !== 'npx' || !words.slice(1).some((word) => /(?:^|[^a-z])mcp(?:[^a-z]|$)/i.test(word))) return [];
   return words.slice(1).some((word) => INSTALLS.test(word)) ? [] : readCommand(words);
 }
 
@@ -155,7 +165,7 @@ function withPastedKey(draft: McpDraft, install: InstallScript): McpDraft {
 
 /** The servers `script` declares, once started as the person pasted it; none when it is not readable. */
 export function readMcpScript(text: string, install: InstallScript): McpDraft[] {
-  const script = text.replace(/\r\n?/g, '\n');
+  const script = keepProgramPaths(text.replace(/\r\n?/g, '\n'));
   const given = givenValues(script, install);
   const first = readThrough(script, install, given, new Map());
   const { commands, documents, variables } = readThrough(script, install, given, first.variables);
@@ -169,7 +179,7 @@ export function readMcpScript(text: string, install: InstallScript): McpDraft[] 
     ...lines(commands).filter((words) => words[0] === 'echo' || words[0] === 'printf').map((words) => words.slice(1).join(' ')),
     ...documents,
   ].filter((said) => /\bmcp add/.test(said)).slice(0, MAX_FOUND)
-    .flatMap((said) => lines([...shellCommands(said.replace(/\\n/g, '\n'), lookup)]));
+    .flatMap((said) => lines([...shellCommands(keepProgramPaths(said.replace(/\\n/g, '\n')), lookup)]));
 
   const run = lines(commands);
   const finders: (() => McpDraft[])[] = [

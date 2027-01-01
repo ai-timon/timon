@@ -43,8 +43,52 @@ test('a proxy without the flag: the flag and the loopback exclusions are added',
   assert.deepEqual(envProxyChanges({ https_proxy: 'http://proxy:3128', NO_PROXY: 'corp.example' }), {
     NODE_USE_ENV_PROXY: '1',
     NO_PROXY: `corp.example,${LOOPBACK}`,
-    no_proxy: LOOPBACK,
+    no_proxy: `corp.example,${LOOPBACK}`,
   });
+});
+
+/** `process.env` as Windows has it: one slot per name, whatever the case. */
+function windowsEnv(initial: Record<string, string>): NodeJS.ProcessEnv {
+  const slot = (target: NodeJS.ProcessEnv, key: string | symbol): string | symbol =>
+    Object.keys(target).find((name) => name.toUpperCase() === String(key).toUpperCase()) ?? key;
+  return new Proxy<NodeJS.ProcessEnv>({ ...initial }, {
+    get: (target, key) => Reflect.get(target, slot(target, key)),
+    set: (target, key, value) => Reflect.set(target, slot(target, key), value),
+  });
+}
+
+const PROXIED = { HTTPS_PROXY: 'http://proxy:3128', NODE_USE_ENV_PROXY: '1' };
+
+test('the exclusions of the user reach both spellings, whichever one holds them', () => {
+  const cases: Array<[Record<string, string>, string]> = [
+    [{ NO_PROXY: 'corp.example' }, `corp.example,${LOOPBACK}`],
+    [{ no_proxy: 'internal.local' }, `internal.local,${LOOPBACK}`],
+    [{ No_Proxy: 'mixed.example' }, `mixed.example,${LOOPBACK}`],
+    [{ NO_PROXY: 'corp.example, shared.example', no_proxy: 'shared.example,internal.local' },
+      `corp.example,shared.example,internal.local,${LOOPBACK}`],
+    // The loopback already there is neither repeated nor moved.
+    [{ NO_PROXY: 'localhost,corp.example' }, 'localhost,corp.example,127.0.0.1,::1,[::1]'],
+  ];
+  for (const [env, expected] of cases) {
+    assert.deepEqual(envProxyChanges({ ...PROXIED, ...env }), { NO_PROXY: expected, no_proxy: expected });
+  }
+});
+
+test('a complete NO_PROXY is still copied to the missing no_proxy, then nothing is left to change', () => {
+  const complete = `corp.example,${LOOPBACK}`;
+  assert.deepEqual(envProxyChanges({ ...PROXIED, NO_PROXY: complete }), { no_proxy: complete });
+  assert.deepEqual(envProxyChanges({ ...PROXIED, NO_PROXY: complete, no_proxy: complete }), {});
+});
+
+test('Windows: both spellings share one slot, and the exclusions of the user stay in it', () => {
+  for (const name of ['NO_PROXY', 'no_proxy', 'No_Proxy']) {
+    const d = deps(windowsEnv({ HTTPS_PROXY: 'http://proxy:3128', [name]: 'corp.example' }), false);
+    assert.equal(enableEnvProxy(d), 'children-only');
+    assert.equal(d.env.NO_PROXY, `corp.example,${LOOPBACK}`);
+    assert.equal(d.env.no_proxy, `corp.example,${LOOPBACK}`);
+    assert.deepEqual(Object.keys(d.env).filter((key) => key.toUpperCase() === 'NO_PROXY'), [name]);
+    assert.equal(enableEnvProxy(d), 'unchanged');
+  }
 });
 
 test('POSIX: the daemon replaces itself once, with the same arguments and the new environment', () => {

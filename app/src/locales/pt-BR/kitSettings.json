@@ -1,0 +1,19 @@
+{
+  "kitSettings": {
+    "notANumber": "Digite um número",
+    "wholeNumber": "Digite um número inteiro",
+    "between": "Digite um número de {min} a {max}",
+    "atLeast": "Digite {min} ou mais",
+    "atMost": "Digite {max} ou menos",
+    "custom": "Personalizado",
+    "moreChoices": "Mais opções",
+    "decrease": "Diminuir",
+    "increase": "Aumentar",
+    "otherColor": "Outra cor",
+    "seeMore": "Ver mais",
+    "seeLess": "Ver menos",
+    "unsaved": "Alterações não salvas",
+    "changes": "{count, plural, one {# alteração} other {# alterações}}",
+    "save": "Salvar"
+  }
+}
