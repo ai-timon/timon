@@ -1148,32 +1148,27 @@
     "close": "Fermer",
     "unsavedKept": "Votre dernière modification n'est pas enregistrée. Enregistrez-la, ou fermez avec × ou Échap pour l'abandonner.",
     "category": {
-      "instructions": "Instructions",
       "interface": "Interface",
       "models": "Modèles IA",
       "missions": "Missions",
-      "resources": "Ressources",
       "memory": "Mémoire",
       "network": "Accès & réseau",
       "system": "Système",
       "secrets": "Secrets",
       "security": "Sécurité",
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "notifications": "Notifications",
+      "voice": "Voix",
+      "agents": "Agents"
     },
     "tab": {
       "plugins": {
         "developer": "Mode développeur"
       },
-      "instructions": {
-        "preamble": "Préambule Timon",
-        "global": "Instructions globales"
-      },
       "interface": {
         "appearance": "Apparence",
-        "language": "Langue",
-        "notifications": "Notifications",
-        "voice": "Voix",
-        "terminal": "Terminal"
+        "terminal": "Terminal",
+        "general": "Général"
       },
       "models": {
         "backends": "Fournisseurs",
@@ -1185,20 +1180,15 @@
       "missions": {
         "execution": "Exécution",
         "permissions": "Permissions",
-        "cleanup": "Nettoyage"
-      },
-      "resources": {
-        "confinement": "Confinement",
-        "schedule": "Jour / nuit"
+        "cleanup": "Nettoyage",
+        "capacity": "Capacité"
       },
       "memory": {
         "injection": "Injection",
         "capture": "Capture",
-        "synthesis": "Synthèse",
         "promotion": "Promotion & oubli",
-        "dreaming": "Rêves",
-        "scoring": "Scoring",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Travail de nuit"
       },
       "network": {
         "webui": "Interface web",
@@ -1223,6 +1213,16 @@
         "isolation": "Isolation des missions",
         "computer-use": "Contrôle de l'ordinateur dans Timon",
         "account-links": "Plugins liés"
+      },
+      "notifications": {
+        "alerts": "Notifications"
+      },
+      "voice": {
+        "dictation": "Dictée",
+        "calls": "Appels"
+      },
+      "agents": {
+        "instructions": "Instructions"
       }
     }
   },
@@ -1240,10 +1240,8 @@
       },
       "interface": {
         "appearance": "thème sombre clair mode couleurs palette apparence",
-        "language": "langue locale français anglais english traduction",
-        "notifications": "push alertes navigateur son badge",
-        "voice": "microphone micro voix dictée parole whisper gpt-live conversation appel appels",
-        "terminal": "shell console pty police"
+        "terminal": "shell console pty police",
+        "general": "langue locale français anglais english traduction taille zoom entrée file main"
       },
       "models": {
         "backends": "claude codex fournisseur llm api modèle défaut ordre abonnement compte connexion connecter reconnecter plusieurs chatgpt forfait code appareil ajouter catalogue registre acp endpoint compatible openai anthropic url clé secret coffre programme binaire cli chemin version mise à jour installer autoriser autorisation sécurité jeton activer désactiver réflexion fenêtre de contexte",
@@ -1252,27 +1250,18 @@
         "local-llm": "llm local petit modèle qwen ollama pi prompt outils mémoire profil contexte allégé",
         "quotas": "usage limites crédits abonnement forfait réinitialisation"
       },
-      "instructions": {
-        "preamble": "prompt système règles agents préambule",
-        "global": "prompt système règles langue style commit tous les agents claude.md agents.md consignes"
-      },
       "missions": {
         "execution": "simultanées parallèle missions vivantes limite réveil",
         "permissions": "autoriser approbation mode auto refuser outils délai",
-        "cleanup": "nettoyage worktree git supprimer inactif ancien délai bloqué silencieux budget tour"
-      },
-      "resources": {
-        "confinement": "ram mémoire cpu garde limite cgroup systemd préréglage",
-        "schedule": "jour nuit horaires nice quota cpu"
+        "cleanup": "nettoyage worktree git supprimer inactif ancien délai bloqué silencieux budget tour",
+        "capacity": "ram mémoire cpu garde limite cgroup systemd préréglage jour nuit horaires nice quota cpu simultanées parallèle plafond"
       },
       "memory": {
         "obsidian": "coffre notes second cerveau dossier chemin",
         "injection": "rappel injecter contexte digest prompt",
         "capture": "faits apprentissages extraire",
-        "synthesis": "synthèse règles nocturne",
         "promotion": "promouvoir oubli décroissance seuil demi-vie",
-        "dreaming": "rêves nuit idées opportunités",
-        "scoring": "score classement pertinence"
+        "night": "synthèse règles nocturne score classement pertinence rêves nuit idées opportunités"
       },
       "network": {
         "webui": "accès distant tailscale public port réseau local écoute mot de passe partage",
@@ -1297,6 +1286,16 @@
         "isolation": "sécurité isolation clôture bac à sable confinement landlock seatbelt mission sockets unix docker ssh agent exception imposer",
         "computer-use": "contrôle de l'ordinateur computer use agent écran voir fenêtre timon capture cliquer guider accès protégé complet approuver ses demandes",
         "account-links": "plugins qui agissent pour vous agir en mon nom compte lien lié autorisation autoriser demande accepter révoquer délier"
+      },
+      "notifications": {
+        "alerts": "push alertes navigateur son badge annonces volume vapid"
+      },
+      "voice": {
+        "dictation": "microphone micro voix dictée parole whisper gpt-live conversation appel appels",
+        "calls": "microphone micro voix dictée parole whisper gpt-live conversation appel appels sphère débit synthèse vocale tts"
+      },
+      "agents": {
+        "instructions": "prompt système règles langue style commit tous les agents claude.md agents.md consignes prompt système règles agents préambule"
       }
     },
     "rowKeywords": {

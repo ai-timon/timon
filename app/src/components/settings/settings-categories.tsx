@@ -3,7 +3,7 @@
 /** The categories of Settings: beside the page, folded to icons, or a page of their own on a phone. */
 import { useMemo, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import {
-  Award, Brain, Cpu, Gauge, Globe, KeyRound, LayoutPanelLeft, Puzzle, Rocket, ScrollText, Search, Shield, Wrench, type LucideIcon,
+  Award, Bell, Bot, Brain, Cpu, Globe, KeyRound, LayoutPanelLeft, Mic, Puzzle, Rocket, Search, Shield, Wrench, type LucideIcon,
 } from 'lucide-react';
 import { IconButton } from '@/components/kit/actions/icon-button';
 import { cn } from '@/components/kit/cn';
@@ -19,11 +19,12 @@ import { SettingsAccountEntry } from './settings-account';
 import { categoryLabel } from './settings-labels';
 
 const CATEGORY_ICONS: Readonly<Record<SettingsCategoryId, LucideIcon>> = {
-  instructions: ScrollText,
   interface: LayoutPanelLeft,
+  notifications: Bell,
+  voice: Mic,
+  agents: Bot,
   models: Cpu,
   missions: Rocket,
-  resources: Gauge,
   memory: Brain,
   network: Globe,
   system: Wrench,

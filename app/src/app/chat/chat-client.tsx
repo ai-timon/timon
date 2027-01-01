@@ -5954,7 +5954,7 @@ export function ChatClient({
       // one that would send the voice elsewhere (TODO #492).
       const failure = choiceFailure();
       toast.error(failure.message, {
-        action: { label: i18n('dictation.choice.openSettings'), onClick: () => { openSettingsFromAnywhere({ category: 'interface', tab: 'voice' }); } },
+        action: { label: i18n('dictation.choice.openSettings'), onClick: () => { openSettingsFromAnywhere({ category: 'voice', tab: 'dictation' }); } },
       });
       return;
     }

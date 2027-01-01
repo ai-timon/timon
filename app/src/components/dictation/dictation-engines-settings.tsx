@@ -60,7 +60,7 @@ export function DictationEnginesSettings({ navigation, overview }: {
     const title = page.engine.settingsPageTitle;
     return (
       <div className="max-w-2xl space-y-6 [overflow-wrap:anywhere]">
-        <Breadcrumb root={t('settingsDialog.tab.interface.voice')} name={title} onBack={navigation.back} />
+        <Breadcrumb root={t('settingsDialog.category.voice')} name={title} onBack={navigation.back} />
         <header className="flex items-center gap-4">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted">
             <Mic className="size-7" aria-hidden />

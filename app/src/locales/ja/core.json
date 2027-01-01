@@ -1099,28 +1099,23 @@
     "close": "閉じる",
     "unsavedKept": "最後の変更はまだ保存されていません。保存するか、× または Escape で閉じて破棄してください。",
     "category": {
-      "instructions": "指示",
       "interface": "インターフェース",
       "models": "AI モデル",
       "missions": "ミッション",
-      "resources": "リソース",
       "memory": "メモリ",
       "network": "アクセスとネットワーク",
       "system": "システム",
       "secrets": "シークレット",
-      "plugins": "プラグイン"
+      "plugins": "プラグイン",
+      "notifications": "通知",
+      "voice": "音声",
+      "agents": "エージェント"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Timon のプリアンブル",
-        "global": "グローバルな指示"
-      },
       "interface": {
         "appearance": "外観",
-        "language": "言語",
-        "notifications": "通知",
-        "voice": "音声",
-        "terminal": "ターミナル"
+        "terminal": "ターミナル",
+        "general": "一般"
       },
       "models": {
         "backends": "プロバイダー",
@@ -1131,20 +1126,15 @@
       "missions": {
         "execution": "実行",
         "permissions": "権限",
-        "cleanup": "クリーンアップ"
-      },
-      "resources": {
-        "confinement": "制限",
-        "schedule": "日中 / 夜間"
+        "cleanup": "クリーンアップ",
+        "capacity": "処理能力"
       },
       "memory": {
         "injection": "注入",
         "capture": "取り込み",
-        "synthesis": "統合",
         "promotion": "昇格と減衰",
-        "dreaming": "ドリーム",
-        "scoring": "スコアリング",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "夜間の処理"
       },
       "network": {
         "webui": "Web インターフェース",
@@ -1164,6 +1154,16 @@
       "secrets": {
         "vault": "保管庫",
         "connections": "接続"
+      },
+      "notifications": {
+        "alerts": "通知"
+      },
+      "voice": {
+        "dictation": "音声入力",
+        "calls": "通話"
+      },
+      "agents": {
+        "instructions": "指示"
       }
     }
   },
@@ -1178,10 +1178,8 @@
     "tabKeywords": {
       "interface": {
         "appearance": "テーマ ダーク ライト モード 色 配色 パレット 外観 見た目 スキン theme dark light colors",
-        "language": "言語 ロケール 日本語 英語 翻訳 language locale english translation",
-        "notifications": "プッシュ 通知 アラート ブラウザー サウンド 音 バッジ push alerts sound",
-        "voice": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話",
-        "terminal": "シェル コンソール ターミナル フォント shell console pty font"
+        "terminal": "シェル コンソール ターミナル フォント shell console pty font",
+        "general": "言語 ロケール 日本語 英語 翻訳 language locale english translation サイズ 拡大 Enter 手"
       },
       "models": {
         "backends": "claude codex プロバイダー LLM API モデル 既定 順序 provider model サブスクリプション アカウント サインイン ログイン 接続 再接続 複数 chatgpt プラン デバイスコード subscription account login add catalog registry acp endpoint compatible openai anthropic url api key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1189,27 +1187,18 @@
         "breaker": "サーキットブレーカー 無益なターン 待機 circuit breaker",
         "quotas": "使用量 上限 クレジット サブスクリプション プラン リセット usage limits credits"
       },
-      "instructions": {
-        "preamble": "システムプロンプト ルール エージェント プリアンブル system prompt preamble",
-        "global": "システムプロンプト ルール 言語 コミット スタイル すべてのエージェント claude.md agents.md system prompt"
-      },
       "missions": {
         "execution": "同時実行 並列 実行中 ミッション 上限 起動 スイープ concurrency parallel",
         "permissions": "承認 自動 モード 許可 拒否 ツール プロンプト タイムアウト approve allow deny",
-        "cleanup": "リーパー ワークツリー git 削除 アイドル 古い タイムアウト ハング 停止 無言 ターン 予算 reaper worktree idle"
-      },
-      "resources": {
-        "confinement": "RAM メモリ CPU ガード 上限 cgroup systemd プリセット memory guard",
-        "schedule": "日中 夜間 時間 nice CPU クォータ day night"
+        "cleanup": "リーパー ワークツリー git 削除 アイドル 古い タイムアウト ハング 停止 無言 ターン 予算 reaper worktree idle",
+        "capacity": "RAM メモリ CPU ガード 上限 cgroup systemd プリセット memory guard 日中 夜間 時間 nice CPU クォータ day night"
       },
       "memory": {
         "obsidian": "ボールト ノート セカンドブレイン フォルダー パス vault notes",
         "injection": "想起 注入 コンテキスト ダイジェスト プロンプト recall inject context",
         "capture": "事実 学び 抽出 facts learnings",
-        "synthesis": "統合 ルール 夜間 synthesize rules",
         "promotion": "昇格 減衰 忘却 半減期 しきい値 promote decay",
-        "dreaming": "ドリーム 夜 アイデア 機会 dreams ideas",
-        "scoring": "スコア ランク 関連性 score relevance"
+        "night": "統合 ルール 夜間 synthesize rules スコア ランク 関連性 score relevance ドリーム 夜 アイデア 機会 dreams ideas"
       },
       "network": {
         "webui": "リモートアクセス tailscale 公開 ポート LAN 待ち受け パスワード 共有 remote access public port",
@@ -1229,6 +1218,16 @@
       "secrets": {
         "vault": "API キー トークン パスワード 認証情報 保管庫 環境変数 api keys tokens credentials vault",
         "connections": "プラグイン 接続 サービス ゲートウェイ URL API キー 承認 ネットワーク plugin connections approval"
+      },
+      "notifications": {
+        "alerts": "プッシュ 通知 アラート ブラウザー サウンド 音 バッジ push alerts sound vapid"
+      },
+      "voice": {
+        "dictation": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話",
+        "calls": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話 tts"
+      },
+      "agents": {
+        "instructions": "システムプロンプト ルール 言語 コミット スタイル すべてのエージェント claude.md agents.md system prompt システムプロンプト ルール エージェント プリアンブル system prompt preamble"
       }
     },
     "rowKeywords": {

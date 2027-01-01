@@ -1099,28 +1099,23 @@
     "close": "닫기",
     "unsavedKept": "마지막 변경 사항이 아직 저장되지 않았습니다. 저장하거나 × 또는 Escape로 닫아 버리세요.",
     "category": {
-      "instructions": "지침",
       "interface": "인터페이스",
       "models": "AI 모델",
       "missions": "미션",
-      "resources": "리소스",
       "memory": "메모리",
       "network": "접근 및 네트워크",
       "system": "시스템",
       "secrets": "시크릿",
-      "plugins": "플러그인"
+      "plugins": "플러그인",
+      "notifications": "알림",
+      "voice": "음성",
+      "agents": "에이전트"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Timon 프리앰블",
-        "global": "전역 지침"
-      },
       "interface": {
         "appearance": "모양",
-        "language": "언어",
-        "notifications": "알림",
-        "voice": "음성",
-        "terminal": "터미널"
+        "terminal": "터미널",
+        "general": "일반"
       },
       "models": {
         "backends": "공급자",
@@ -1131,20 +1126,15 @@
       "missions": {
         "execution": "실행",
         "permissions": "권한",
-        "cleanup": "정리"
-      },
-      "resources": {
-        "confinement": "격리",
-        "schedule": "주간 / 야간"
+        "cleanup": "정리",
+        "capacity": "용량"
       },
       "memory": {
         "injection": "주입",
         "capture": "수집",
-        "synthesis": "종합",
         "promotion": "승격 및 감쇠",
-        "dreaming": "드림",
-        "scoring": "점수",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "야간 작업"
       },
       "network": {
         "webui": "웹 인터페이스",
@@ -1164,6 +1154,16 @@
       "secrets": {
         "vault": "볼트",
         "connections": "연결"
+      },
+      "notifications": {
+        "alerts": "알림"
+      },
+      "voice": {
+        "dictation": "받아쓰기",
+        "calls": "통화"
+      },
+      "agents": {
+        "instructions": "지침"
       }
     }
   },
@@ -1178,10 +1178,8 @@
     "tabKeywords": {
       "interface": {
         "appearance": "테마 어두운 밝은 모드 색상 색 팔레트 모양 스킨 theme dark light colors",
-        "language": "언어 로케일 한국어 영어 번역 language locale english translation",
-        "notifications": "푸시 알림 경고 브라우저 소리 배지 push alerts sound",
-        "voice": "마이크 음성 받아쓰기 대화 말하기 microphone speech dictation whisper gpt-live 통화",
-        "terminal": "셸 콘솔 터미널 글꼴 shell console pty font"
+        "terminal": "셸 콘솔 터미널 글꼴 shell console pty font",
+        "general": "언어 로케일 한국어 영어 번역 language locale english translation 크기 확대 Enter 손"
       },
       "models": {
         "backends": "claude codex 공급자 LLM API 모델 기본 순서 provider model 구독 계정 로그인 연결 다시 연결 여러 chatgpt 요금제 기기 코드 subscription account login add catalog registry acp endpoint compatible openai anthropic url api key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1189,27 +1187,18 @@
         "breaker": "회로 차단기 무익한 턴 대기 circuit breaker",
         "quotas": "사용량 한도 크레딧 구독 요금제 초기화 usage limits credits"
       },
-      "instructions": {
-        "preamble": "시스템 프롬프트 규칙 에이전트 프리앰블 system prompt preamble",
-        "global": "시스템 프롬프트 규칙 언어 커밋 스타일 모든 에이전트 claude.md agents.md system prompt"
-      },
       "missions": {
         "execution": "동시 실행 병렬 실행 중 미션 한도 깨우기 스윕 concurrency parallel",
         "permissions": "승인 자동 모드 허용 거부 도구 프롬프트 제한 시간 approve allow deny",
-        "cleanup": "리퍼 워크트리 git 삭제 유휴 오래된 제한 시간 멈춤 무응답 턴 예산 reaper worktree idle"
-      },
-      "resources": {
-        "confinement": "RAM 메모리 CPU 가드 한도 cgroup systemd 프리셋 memory guard",
-        "schedule": "주간 야간 시간 nice CPU 할당량 day night"
+        "cleanup": "리퍼 워크트리 git 삭제 유휴 오래된 제한 시간 멈춤 무응답 턴 예산 reaper worktree idle",
+        "capacity": "RAM 메모리 CPU 가드 한도 cgroup systemd 프리셋 memory guard 주간 야간 시간 nice CPU 할당량 day night"
       },
       "memory": {
         "obsidian": "볼트 노트 세컨드 브레인 폴더 경로 vault notes",
         "injection": "회상 주입 컨텍스트 요약 프롬프트 recall inject context",
         "capture": "사실 학습 추출 facts learnings",
-        "synthesis": "종합 규칙 야간 synthesize rules",
         "promotion": "승격 감쇠 망각 반감기 임계값 promote decay",
-        "dreaming": "드림 밤 아이디어 기회 dreams ideas",
-        "scoring": "점수 순위 관련성 score relevance"
+        "night": "종합 규칙 야간 synthesize rules 점수 순위 관련성 score relevance 드림 밤 아이디어 기회 dreams ideas"
       },
       "network": {
         "webui": "원격 접근 tailscale 공개 포트 LAN 수신 대기 비밀번호 공유 remote access public port",
@@ -1229,6 +1218,16 @@
       "secrets": {
         "vault": "API 키 토큰 비밀번호 자격 증명 볼트 환경 변수 api keys tokens credentials vault",
         "connections": "플러그인 연결 서비스 게이트웨이 URL API 키 승인 네트워크 plugin connections approval"
+      },
+      "notifications": {
+        "alerts": "푸시 알림 경고 브라우저 소리 배지 push alerts sound vapid"
+      },
+      "voice": {
+        "dictation": "마이크 음성 받아쓰기 대화 말하기 microphone speech dictation whisper gpt-live 통화",
+        "calls": "마이크 음성 받아쓰기 대화 말하기 microphone speech dictation whisper gpt-live 통화 tts"
+      },
+      "agents": {
+        "instructions": "시스템 프롬프트 규칙 언어 커밋 스타일 모든 에이전트 claude.md agents.md system prompt 시스템 프롬프트 규칙 에이전트 프리앰블 system prompt preamble"
       }
     },
     "rowKeywords": {

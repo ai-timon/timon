@@ -1128,28 +1128,23 @@
     "close": "关闭",
     "unsavedKept": "上次更改尚未保存。请保存，或点击 × 或按 Esc 关闭并放弃更改。",
     "category": {
-      "instructions": "指令",
       "interface": "界面",
       "models": "AI 模型",
       "missions": "任务会话",
-      "resources": "资源",
       "memory": "记忆",
       "network": "访问与网络",
       "system": "系统",
       "secrets": "密钥与凭据",
-      "plugins": "插件"
+      "plugins": "插件",
+      "notifications": "通知",
+      "voice": "语音",
+      "agents": "智能体"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Timon 前置指令",
-        "global": "全局指令"
-      },
       "interface": {
         "appearance": "外观",
-        "language": "语言",
-        "notifications": "通知",
-        "voice": "语音",
-        "terminal": "终端"
+        "terminal": "终端",
+        "general": "通用"
       },
       "models": {
         "backends": "提供商",
@@ -1160,20 +1155,15 @@
       "missions": {
         "execution": "执行",
         "permissions": "权限",
-        "cleanup": "清理"
-      },
-      "resources": {
-        "confinement": "资源限制",
-        "schedule": "日间与夜间"
+        "cleanup": "清理",
+        "capacity": "容量"
       },
       "memory": {
         "injection": "注入",
         "capture": "提取",
-        "synthesis": "综合整理",
         "promotion": "提升与衰减",
-        "dreaming": "梦境",
-        "scoring": "评分",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "夜间工作"
       },
       "network": {
         "webui": "网页界面",
@@ -1193,6 +1183,16 @@
       "secrets": {
         "vault": "保险库",
         "connections": "连接"
+      },
+      "notifications": {
+        "alerts": "通知"
+      },
+      "voice": {
+        "dictation": "听写",
+        "calls": "通话"
+      },
+      "agents": {
+        "instructions": "指令"
       }
     }
   },
@@ -1207,10 +1207,8 @@
     "tabKeywords": {
       "interface": {
         "appearance": "主题 深色 浅色 模式 颜色 调色板 外观 皮肤",
-        "language": "语言 区域 法语 英语 français 简体中文 翻译",
-        "notifications": "推送 提醒 浏览器 声音 角标",
-        "voice": "麦克风 话筒 语音 听写 whisper gpt-live 对话 讲话 通话",
-        "terminal": "shell 控制台 pty 字体"
+        "terminal": "shell 控制台 pty 字体",
+        "general": "语言 区域 法语 英语 français 简体中文 翻译 大小 缩放 回车 手"
       },
       "models": {
         "backends": "claude codex 提供商 llm api 模型 默认 顺序 订阅 账号 登录 连接 重连 多账号 chatgpt 套餐 设备代码 add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1218,27 +1216,18 @@
         "breaker": "熔断 无效轮次 暂停使用",
         "quotas": "用量 限额 点数 订阅 套餐 重置"
       },
-      "instructions": {
-        "preamble": "系统提示词 规则 智能体 前置指令",
-        "global": "系统提示词 规则 语言 提交风格 所有智能体 claude.md agents.md"
-      },
       "missions": {
         "execution": "并发 并行 活跃 任务会话 上限 唤醒 扫描",
         "permissions": "批准 审批 自动模式 允许 拒绝 工具 提示 超时",
-        "cleanup": "清理 工作树 git 删除 空闲 过期 超时 挂起 卡住 无响应 轮次 预算"
-      },
-      "resources": {
-        "confinement": "ram 内存 cpu 保护 限制 cgroup systemd 预设",
-        "schedule": "白天 夜间 时段 nice cpu 配额"
+        "cleanup": "清理 工作树 git 删除 空闲 过期 超时 挂起 卡住 无响应 轮次 预算",
+        "capacity": "ram 内存 cpu 保护 限制 cgroup systemd 预设 白天 夜间 时段 nice cpu 配额"
       },
       "memory": {
         "obsidian": "知识库 笔记 第二大脑 文件夹 路径",
         "injection": "检索 注入 上下文 摘要 提示词",
         "capture": "事实 经验 提取",
-        "synthesis": "综合整理 规则 每晚",
         "promotion": "提升 衰减 遗忘 半衰期 阈值",
-        "dreaming": "梦境 夜间 点子 机会",
-        "scoring": "评分 排序 相关性"
+        "night": "综合整理 规则 每晚 评分 排序 相关性 梦境 夜间 点子 机会"
       },
       "network": {
         "webui": "远程访问 tailscale 公网 端口 局域网 监听 密码 共享",
@@ -1258,6 +1247,16 @@
       "secrets": {
         "vault": "api 密钥 令牌 密码 凭据 保险库 环境变量",
         "connections": "插件 连接 服务 网关 url api 密钥 审批 网络"
+      },
+      "notifications": {
+        "alerts": "推送 提醒 浏览器 声音 角标 vapid"
+      },
+      "voice": {
+        "dictation": "麦克风 话筒 语音 听写 whisper gpt-live 对话 讲话 通话",
+        "calls": "麦克风 话筒 语音 听写 whisper gpt-live 对话 讲话 通话 tts"
+      },
+      "agents": {
+        "instructions": "系统提示词 规则 语言 提交风格 所有智能体 claude.md agents.md 系统提示词 规则 智能体 前置指令"
       }
     },
     "rowKeywords": {

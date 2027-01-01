@@ -1099,28 +1099,23 @@
     "close": "Chiudi",
     "unsavedKept": "L’ultima modifica non è ancora salvata. Salvala, oppure chiudi con × o Esc per scartarla.",
     "category": {
-      "instructions": "Istruzioni",
       "interface": "Interfaccia",
       "models": "Modelli IA",
       "missions": "Missioni",
-      "resources": "Risorse",
       "memory": "Memoria",
       "network": "Accesso e rete",
       "system": "Sistema",
       "secrets": "Segreti",
-      "plugins": "Plugin"
+      "plugins": "Plugin",
+      "notifications": "Notifiche",
+      "voice": "Voce",
+      "agents": "Agenti"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Preambolo di Timon",
-        "global": "Istruzioni globali"
-      },
       "interface": {
         "appearance": "Aspetto",
-        "language": "Lingua",
-        "notifications": "Notifiche",
-        "voice": "Voce",
-        "terminal": "Terminale"
+        "terminal": "Terminale",
+        "general": "Generale"
       },
       "models": {
         "backends": "Provider",
@@ -1131,20 +1126,15 @@
       "missions": {
         "execution": "Esecuzione",
         "permissions": "Permessi",
-        "cleanup": "Pulizia"
-      },
-      "resources": {
-        "confinement": "Confinamento",
-        "schedule": "Giorno / notte"
+        "cleanup": "Pulizia",
+        "capacity": "Capacità"
       },
       "memory": {
         "injection": "Iniezione",
         "capture": "Cattura",
-        "synthesis": "Sintesi",
         "promotion": "Promozione e decadimento",
-        "dreaming": "Sogni",
-        "scoring": "Punteggio",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Lavoro notturno"
       },
       "network": {
         "webui": "Interfaccia web",
@@ -1164,6 +1154,16 @@
       "secrets": {
         "vault": "Archivio",
         "connections": "Connessioni"
+      },
+      "notifications": {
+        "alerts": "Notifiche"
+      },
+      "voice": {
+        "dictation": "Dettatura",
+        "calls": "Chiamate"
+      },
+      "agents": {
+        "instructions": "Istruzioni"
       }
     }
   },
@@ -1178,10 +1178,8 @@
     "tabKeywords": {
       "interface": {
         "appearance": "tema scuro chiaro modalità colori palette aspetto skin dark light theme",
-        "language": "lingua locale francese inglese italiano traduzione language french english français translation",
-        "notifications": "push avvisi browser suono badge notifiche alerts sound",
-        "voice": "microfono mic voce dettatura whisper gpt-live conversazione parlare speech dictation conversation talk chiamata chiamate",
-        "terminal": "shell console pty font terminale"
+        "terminal": "shell console pty font terminale",
+        "general": "lingua locale francese inglese italiano traduzione language french english français translation dimensione zoom invio mano"
       },
       "models": {
         "backends": "claude codex provider llm api modello predefinito ordine model default order abbonamento account accesso login connetti riconnetti più chatgpt piano codice dispositivo subscription sign in plan device code add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1189,27 +1187,18 @@
         "breaker": "circuit breaker turni sterili escludi sterile turns sideline",
         "quotas": "limiti di utilizzo crediti abbonamento piano reset usage limits credits subscription plan"
       },
-      "instructions": {
-        "preamble": "prompt di sistema regole agenti preambolo system prompt rules agents preamble",
-        "global": "prompt di sistema regole lingua stile commit ogni agente system prompt rules language commit style every agent claude.md agents.md"
-      },
       "missions": {
         "execution": "concorrenza parallelo missioni attive limite risveglio concurrency parallel live missions limit wake sweep",
         "permissions": "approva approvazione modalità automatica consenti nega strumenti prompt timeout approve approval auto mode allow deny tools",
-        "cleanup": "reaper worktree git elimina inattivo vecchio timeout bloccato silenzioso turno budget delete idle old hung stuck silent turn"
-      },
-      "resources": {
-        "confinement": "ram memoria cpu guardia limite cgroup systemd preset memory guard limit",
-        "schedule": "giorno notte ore nice cpu quota day night hours"
+        "cleanup": "reaper worktree git elimina inattivo vecchio timeout bloccato silenzioso turno budget delete idle old hung stuck silent turn",
+        "capacity": "ram memoria cpu guardia limite cgroup systemd preset memory guard limit giorno notte ore nice cpu quota day night hours"
       },
       "memory": {
         "obsidian": "vault note secondo cervello cartella percorso notes second brain folder path",
         "injection": "richiamo iniezione contesto digest prompt recall inject context",
         "capture": "fatti apprendimenti estrazione facts learnings extract",
-        "synthesis": "sintesi sintetizza regole notturno synthesize rules nightly",
         "promotion": "promozione decadimento dimentica emivita soglia promote decay forget half-life threshold",
-        "dreaming": "sogni notte idee opportunità dreams night ideas opportunities",
-        "scoring": "punteggio classifica rilevanza score rank relevance"
+        "night": "sintesi sintetizza regole notturno synthesize rules nightly punteggio classifica rilevanza score rank relevance sogni notte idee opportunità dreams night ideas opportunities"
       },
       "network": {
         "webui": "accesso remoto tailscale pubblico porta lan ascolto password condividi remote access public port listen share",
@@ -1229,6 +1218,16 @@
       "secrets": {
         "vault": "chiavi api token password credenziali archivio variabili d’ambiente keys tokens passwords credentials vault environment variables",
         "connections": "connessioni plugin servizi gateway url chiave api approvazione rete plugin connections services key approval network"
+      },
+      "notifications": {
+        "alerts": "push avvisi browser suono badge notifiche alerts sound vapid"
+      },
+      "voice": {
+        "dictation": "microfono mic voce dettatura whisper gpt-live conversazione parlare speech dictation conversation talk chiamata chiamate",
+        "calls": "microfono mic voce dettatura whisper gpt-live conversazione parlare speech dictation conversation talk chiamata chiamate tts"
+      },
+      "agents": {
+        "instructions": "prompt di sistema regole lingua stile commit ogni agente system prompt rules language commit style every agent claude.md agents.md prompt di sistema regole agenti preambolo system prompt rules agents preamble"
       }
     },
     "rowKeywords": {

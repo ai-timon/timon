@@ -265,7 +265,7 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
     <SettingsSubpageScope tab={tab.id} onChange={onSubpage}>
       <TabContent
         tab={tab}
-        dictationEngine={tab.id === 'voice' ? target.dictationEngine : undefined}
+        dictationEngine={tab.kind === 'native' && tab.pane === 'dictation' ? target.dictationEngine : undefined}
         rows={tab.kind === 'plugin' ? [] : (tab.keys ?? []).flatMap((key) => byKey.get(key) ?? [])}
         drafts={drafts}
         saving={data.saving}

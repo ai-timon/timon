@@ -1148,32 +1148,27 @@
     "close": "Close",
     "unsavedKept": "Your last change is not saved yet. Save it, or close with × or Escape to discard it.",
     "category": {
-      "instructions": "Instructions",
       "interface": "Interface",
       "models": "AI models",
       "missions": "Missions",
-      "resources": "Resources",
       "memory": "Memory",
       "network": "Access & network",
       "system": "System",
       "secrets": "Secrets",
       "security": "Security",
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "notifications": "Notifications",
+      "voice": "Voice",
+      "agents": "Agents"
     },
     "tab": {
       "plugins": {
         "developer": "Developer mode"
       },
-      "instructions": {
-        "preamble": "Timon preamble",
-        "global": "Global instructions"
-      },
       "interface": {
         "appearance": "Appearance",
-        "language": "Language",
-        "notifications": "Notifications",
-        "voice": "Voice",
-        "terminal": "Terminal"
+        "terminal": "Terminal",
+        "general": "General"
       },
       "models": {
         "backends": "Providers",
@@ -1185,20 +1180,15 @@
       "missions": {
         "execution": "Execution",
         "permissions": "Permissions",
-        "cleanup": "Cleanup"
-      },
-      "resources": {
-        "confinement": "Confinement",
-        "schedule": "Day / night"
+        "cleanup": "Cleanup",
+        "capacity": "Capacity"
       },
       "memory": {
         "injection": "Injection",
         "capture": "Capture",
-        "synthesis": "Synthesis",
         "promotion": "Promotion & decay",
-        "dreaming": "Dreams",
-        "scoring": "Scoring",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Night work"
       },
       "network": {
         "webui": "Web interface",
@@ -1223,6 +1213,16 @@
         "isolation": "Mission isolation",
         "computer-use": "Computer use in Timon",
         "account-links": "Linked plugins"
+      },
+      "notifications": {
+        "alerts": "Notifications"
+      },
+      "voice": {
+        "dictation": "Dictation",
+        "calls": "Calls"
+      },
+      "agents": {
+        "instructions": "Instructions"
       }
     }
   },
@@ -1240,10 +1240,8 @@
       },
       "interface": {
         "appearance": "theme dark light mode colors palette look skin",
-        "language": "language locale french english français translation",
-        "notifications": "push alerts browser sound badge",
-        "voice": "microphone mic speech dictation whisper gpt-live conversation talk call calls",
-        "terminal": "shell console pty font"
+        "terminal": "shell console pty font",
+        "general": "language locale french english français translation size zoom enter key queue steer hand"
       },
       "models": {
         "backends": "claude codex provider llm api model default order subscription account sign in login connect reconnect several chatgpt plan device code add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1252,27 +1250,18 @@
         "local-llm": "local llm small model qwen ollama pi prompt tools memory preset context lean",
         "quotas": "usage limits credits subscription plan reset"
       },
-      "instructions": {
-        "preamble": "system prompt rules agents preamble",
-        "global": "system prompt rules language commit style every agent claude.md agents.md"
-      },
       "missions": {
         "execution": "concurrency parallel live missions limit wake sweep",
         "permissions": "approve approval auto mode allow deny tools prompt timeout",
-        "cleanup": "reaper worktree git delete idle old timeout hung stuck silent turn budget"
-      },
-      "resources": {
-        "confinement": "ram memory cpu guard limit cgroup systemd preset",
-        "schedule": "day night hours nice cpu quota"
+        "cleanup": "reaper worktree git delete idle old timeout hung stuck silent turn budget",
+        "capacity": "ram memory cpu guard limit cgroup systemd preset day night hours nice cpu quota concurrency parallel limit"
       },
       "memory": {
         "obsidian": "vault notes second brain folder path",
         "injection": "recall inject context digest prompt",
         "capture": "facts learnings extract",
-        "synthesis": "synthesize rules nightly",
         "promotion": "promote decay forget half-life threshold",
-        "dreaming": "dreams night ideas opportunities",
-        "scoring": "score rank relevance"
+        "night": "synthesize rules nightly score rank relevance dreams night ideas opportunities"
       },
       "network": {
         "webui": "remote access tailscale public port lan listen password share",
@@ -1297,6 +1286,16 @@
         "isolation": "security isolation fence sandbox confinement landlock seatbelt mission unix sockets docker ssh agent exception enforce",
         "computer-use": "computer use agent screen see timon window screenshot click guide me protected full access approve own requests",
         "account-links": "plugins acting for you act on my behalf account link linked authorization authorize request accept revoke unlink"
+      },
+      "notifications": {
+        "alerts": "push alerts browser sound badge announcements volume vapid"
+      },
+      "voice": {
+        "dictation": "microphone mic speech dictation whisper gpt-live conversation talk call calls",
+        "calls": "microphone mic speech dictation whisper gpt-live conversation talk call calls sphere pace tts"
+      },
+      "agents": {
+        "instructions": "system prompt rules language commit style every agent claude.md agents.md system prompt rules agents preamble"
       }
     },
     "rowKeywords": {

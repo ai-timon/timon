@@ -1099,28 +1099,23 @@
     "close": "Cerrar",
     "unsavedKept": "Tu último cambio aún no está guardado. Guárdalo o ciérralo con × o Esc para descartarlo.",
     "category": {
-      "instructions": "Instrucciones",
       "interface": "Interfaz",
       "models": "Modelos de IA",
       "missions": "Misiones",
-      "resources": "Recursos",
       "memory": "Memoria",
       "network": "Acceso y red",
       "system": "Sistema",
       "secrets": "Secretos",
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "notifications": "Notificaciones",
+      "voice": "Voz",
+      "agents": "Agentes"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Preámbulo de Timon",
-        "global": "Instrucciones globales"
-      },
       "interface": {
         "appearance": "Apariencia",
-        "language": "Idioma",
-        "notifications": "Notificaciones",
-        "voice": "Voz",
-        "terminal": "Terminal"
+        "terminal": "Terminal",
+        "general": "General"
       },
       "models": {
         "backends": "Proveedores",
@@ -1131,20 +1126,15 @@
       "missions": {
         "execution": "Ejecución",
         "permissions": "Permisos",
-        "cleanup": "Limpieza"
-      },
-      "resources": {
-        "confinement": "Confinamiento",
-        "schedule": "Día / noche"
+        "cleanup": "Limpieza",
+        "capacity": "Capacidad"
       },
       "memory": {
         "injection": "Inyección",
         "capture": "Captura",
-        "synthesis": "Síntesis",
         "promotion": "Promoción y desgaste",
-        "dreaming": "Sueños",
-        "scoring": "Puntuación",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Trabajo nocturno"
       },
       "network": {
         "webui": "Interfaz web",
@@ -1164,6 +1154,16 @@
       "secrets": {
         "vault": "Almacén",
         "connections": "Conexiones"
+      },
+      "notifications": {
+        "alerts": "Notificaciones"
+      },
+      "voice": {
+        "dictation": "Dictado",
+        "calls": "Llamadas"
+      },
+      "agents": {
+        "instructions": "Instrucciones"
       }
     }
   },
@@ -1178,10 +1178,8 @@
     "tabKeywords": {
       "interface": {
         "appearance": "tema oscuro claro modo colores paleta aspecto apariencia theme dark light",
-        "language": "idioma locale lengua traducción español inglés francés language french english",
-        "notifications": "push alertas avisos navegador sonido insignia notificaciones",
-        "voice": "micrófono micro voz dictado habla conversación hablar whisper gpt-live llamada llamadas",
-        "terminal": "shell consola pty fuente tipografía"
+        "terminal": "shell consola pty fuente tipografía",
+        "general": "idioma locale lengua traducción español inglés francés language french english tamaño zoom intro mano"
       },
       "models": {
         "backends": "claude codex proveedor llm api modelo predeterminado orden suscripción cuenta iniciar sesión login conectar reconectar varias chatgpt plan dispositivo código add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1189,27 +1187,18 @@
         "breaker": "cortacircuitos circuit breaker turnos estériles apartar",
         "quotas": "límites de uso créditos suscripción plan reinicio cuotas"
       },
-      "instructions": {
-        "preamble": "prompt del sistema reglas agentes preámbulo",
-        "global": "prompt del sistema reglas idioma estilo de commit cada agente claude.md agents.md"
-      },
       "missions": {
         "execution": "concurrencia paralelo misiones activas límite despertar barrido",
         "permissions": "aprobar aprobación modo automático permitir denegar herramientas prompt tiempo de espera",
-        "cleanup": "reaper worktree git eliminar inactiva antigua tiempo de espera colgada bloqueada silenciosa turno presupuesto"
-      },
-      "resources": {
-        "confinement": "ram memoria cpu protección límite cgroup systemd preset",
-        "schedule": "día noche horas nice cpu cuota"
+        "cleanup": "reaper worktree git eliminar inactiva antigua tiempo de espera colgada bloqueada silenciosa turno presupuesto",
+        "capacity": "ram memoria cpu protección límite cgroup systemd preset día noche horas nice cpu cuota"
       },
       "memory": {
         "obsidian": "vault notas segundo cerebro carpeta ruta",
         "injection": "recuerdo inyectar contexto resumen prompt",
         "capture": "hechos aprendizajes extraer",
-        "synthesis": "sintetizar reglas nocturna",
         "promotion": "promover desgaste olvidar vida media umbral",
-        "dreaming": "sueños noche ideas oportunidades",
-        "scoring": "puntuación clasificar relevancia"
+        "night": "sintetizar reglas nocturna puntuación clasificar relevancia sueños noche ideas oportunidades"
       },
       "network": {
         "webui": "acceso remoto tailscale público puerto lan escucha contraseña compartir",
@@ -1229,6 +1218,16 @@
       "secrets": {
         "vault": "claves api tokens contraseñas credenciales almacén variables de entorno",
         "connections": "conexiones de plugins servicios pasarela url clave api aprobación red"
+      },
+      "notifications": {
+        "alerts": "push alertas avisos navegador sonido insignia notificaciones vapid"
+      },
+      "voice": {
+        "dictation": "micrófono micro voz dictado habla conversación hablar whisper gpt-live llamada llamadas",
+        "calls": "micrófono micro voz dictado habla conversación hablar whisper gpt-live llamada llamadas tts"
+      },
+      "agents": {
+        "instructions": "prompt del sistema reglas idioma estilo de commit cada agente claude.md agents.md prompt del sistema reglas agentes preámbulo"
       }
     },
     "rowKeywords": {

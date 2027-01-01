@@ -73,36 +73,17 @@ export function TabContent({
   if (tab.kind === 'native') {
     const grafts = tab.grafts.map((group) => <NativeCategoryGraft key={group} group={group} />);
     switch (tab.pane) {
-      case 'language':
+      case 'general':
         return <><LanguageSettings />{grafts}</>;
-      case 'push':
-        return (
-          <div>
-            <DevicePushIntro />
-            {grafts}
-          </div>
-        );
-      case 'voice':
+      case 'dictation':
         return (
           <DictationEnginesSettings
             navigation={{
               requested: dictationEngine,
-              open: (id) => open({ category: 'interface', tab: 'voice', dictationEngine: id }),
-              back: () => select({ category: 'interface', tab: 'voice' }),
+              open: (id) => open({ category: 'voice', tab: 'dictation', dictationEngine: id }),
+              back: () => select({ category: 'voice', tab: 'dictation' }),
             }}
-            overview={(controls) => (
-              <div className="space-y-6">
-                {grafts}
-                <CallSphereStyleSettings />
-                <section className="max-w-2xl space-y-2" aria-labelledby="dictation-title">
-                  <h3 id="dictation-title" className="text-[13px] font-semibold tracking-[-0.01em]">{t('voiceSettings.title')}</h3>
-                  <div className="flex flex-col gap-4 rounded-xl bg-panel p-4">
-                    {controls}
-                    <VoiceDictationSettings />
-                  </div>
-                </section>
-              </div>
-            )}
+            overview={(controls) => <>{controls}<VoiceDictationSettings />{grafts}</>}
           />
         );
       case 'webui':
@@ -120,9 +101,7 @@ export function TabContent({
       case 'installation':
         return <SystemInstallationSettings />;
       case 'instructions':
-        return <GlobalInstructionsSettings />;
-      case 'preamble':
-        return <TimonPreambleSettings />;
+        return <><GlobalInstructionsSettings /><TimonPreambleSettings /></>;
       case 'fallback':
         return <><FallbackSettings />{grafts}</>;
       case 'secrets':
@@ -155,6 +134,8 @@ export function TabContent({
   }
   return (
     <div className="flex flex-col gap-5">
+      {tab.view === 'notifications' && <DevicePushIntro />}
+      {tab.view === 'calls' && <CallSphereStyleSettings />}
       {rows.length > 0 && (
         <SettingsSection>
           {rows.map((s) => (

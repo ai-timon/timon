@@ -19,6 +19,7 @@ import {
 
 const ROWS: SettingsRowLike[] = [
   { key: 'TIMON_MAX_LIVE_MISSIONS', group: 'Missions', advanced: false },
+  { key: 'TIMON_MAX_STEPS_PER_TURN', group: 'Missions', advanced: false },
   { key: 'TIMON_WAKE_SWEEP_MS', group: 'Wake', advanced: false },
   { key: 'TIMON_FALLBACK_ENABLED', group: 'LLM fallback', advanced: false },
   { key: 'TIMON_BREAKER_ENABLED', group: 'LLM fallback', advanced: false },
@@ -27,8 +28,12 @@ const ROWS: SettingsRowLike[] = [
   { key: 'TIMON_DIGEST_HOT_DAYS', group: 'Global digest', advanced: false },
   { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', group: 'Infra', advanced: false, owner: 'browser-recording' },
   { key: 'ACME_DB_PATH', group: 'Infra', advanced: false, owner: '@acme/studio' },
-  { key: 'TIMON_TTS_URL', group: 'Infra', advanced: false, owner: '@timon/tts' },
+  { key: 'TIMON_RADIO_URL', group: 'Infra', advanced: false, owner: '@timon/radio' },
 ];
+
+function rowOf(key: string): SettingsRowLike {
+  return ROWS.find((row) => row.key === key)!;
+}
 
 function input(over: Partial<SettingsLayoutInput> = {}): SettingsLayoutInput {
   return {
@@ -48,14 +53,14 @@ function tabIds(layout: ReturnType<typeof buildSettingsLayout>, category: string
 }
 
 test('the Obsidian vault lives under Memory, not Misc', () => {
-  assert.deepEqual(placeSetting(ROWS[4]!), { category: 'memory', tab: 'obsidian' });
+  assert.deepEqual(placeSetting(rowOf('TIMON_BRAIN_VAULT')), { category: 'memory', tab: 'obsidian' });
   // Whether agents write in the vault sits next to the vault itself.
   assert.deepEqual(placeSetting({ key: 'TIMON_VAULT_AGENT_WRITE', group: 'Misc', advanced: false }), { category: 'memory', tab: 'obsidian' });
 });
 
 test('LLM fallback splits into the quota switch and the breaker', () => {
-  assert.deepEqual(placeSetting(ROWS[2]!), { category: 'models', tab: 'fallback' });
-  assert.deepEqual(placeSetting(ROWS[3]!), { category: 'models', tab: 'breaker' });
+  assert.deepEqual(placeSetting(rowOf('TIMON_FALLBACK_ENABLED')), { category: 'models', tab: 'fallback' });
+  assert.deepEqual(placeSetting(rowOf('TIMON_BREAKER_ENABLED')), { category: 'models', tab: 'breaker' });
 });
 
 test('the local-LLM settings have their own tab under AI models', () => {
@@ -65,8 +70,8 @@ test('the local-LLM settings have their own tab under AI models', () => {
 });
 
 test('an owner with a functional home files there, any other owner under Plugins', () => {
-  assert.deepEqual(placeSetting(ROWS[7]!), { category: 'network', tab: 'browser' });
-  assert.deepEqual(placeSetting(ROWS[8]!), { category: 'plugins', tab: '@acme/studio' });
+  assert.deepEqual(placeSetting(rowOf('TIMON_BROWSER_RECORDING_RETENTION_DAYS')), { category: 'network', tab: 'browser' });
+  assert.deepEqual(placeSetting(rowOf('ACME_DB_PATH')), { category: 'plugins', tab: '@acme/studio' });
 });
 
 test('the built-in terminal switch sits in Interface › Terminal, where "terminal unavailable" points', () => {
@@ -77,7 +82,7 @@ test('the built-in terminal switch sits in Interface › Terminal, where "termin
 
 test('the Misc and Infra strays with a home leave Diagnostics', () => {
   assert.deepEqual(placeSetting({ key: 'TIMON_CHROME_PATH', group: 'Misc', advanced: true }), { category: 'network', tab: 'browser' });
-  assert.deepEqual(placeSetting({ key: 'DISPATCHER_INTERVAL_MS', group: 'Infra', advanced: true }), { category: 'missions', tab: 'execution' });
+  assert.deepEqual(placeSetting({ key: 'DISPATCHER_INTERVAL_MS', group: 'Infra', advanced: true }), { category: 'missions', tab: 'capacity' });
   assert.deepEqual(placeSetting({ key: 'TIMON_MCP_STDIO_BRIDGE', group: 'Misc', advanced: true }), { category: 'missions', tab: 'permissions' });
   assert.deepEqual(placeSetting({ key: 'TIMON_LOG_MAX_MB', group: 'Infra', advanced: false }), { category: 'system', tab: 'diagnostics' });
 });
@@ -94,7 +99,7 @@ test('Wake and Missions share one tab; the digest joins memory injection', () =>
   const missions = layout.find((c) => c.id === 'missions')!;
   const execution = missions.tabs.find((t) => t.id === 'execution');
   assert.ok(execution && execution.kind === 'rows');
-  assert.deepEqual(execution.keys, ['TIMON_MAX_LIVE_MISSIONS', 'TIMON_WAKE_SWEEP_MS']);
+  assert.deepEqual(execution.keys, ['TIMON_MAX_STEPS_PER_TURN', 'TIMON_WAKE_SWEEP_MS']);
   assert.deepEqual(tabIds(layout, 'memory'), ['injection', 'obsidian']);
 });
 
@@ -111,9 +116,9 @@ test('advanced rows are always listed, except under a preset that hides the zone
 
 test('the settings of a disabled owner plugin are hidden', () => {
   const layout = buildSettingsLayout(input({
-    pluginStates: new Map([['@acme/studio', 'disabled'], ['@timon/tts', 'active']]),
+    pluginStates: new Map([['@acme/studio', 'disabled'], ['@timon/radio', 'active']]),
   }));
-  assert.deepEqual(tabIds(layout, 'plugins'), ['@timon/tts']);
+  assert.deepEqual(tabIds(layout, 'plugins'), ['@timon/radio']);
 });
 
 test('owner tabs under Plugins carry the plugin label', () => {
@@ -162,29 +167,31 @@ test('the Providers tab follows the level: shown at full and own accounts, gone 
 });
 
 test('Plugins disappears when nothing lives there', () => {
-  const layout = buildSettingsLayout(input({ rows: ROWS.slice(0, 5) }));
+  const layout = buildSettingsLayout(input({ rows: ROWS.slice(0, 6) }));
   assert.equal(layout.some((c) => c.id === 'plugins'), false);
 });
 
 test('a graft alone keeps a native tab visible', () => {
   const layout = buildSettingsLayout(input({ rows: [], graftedGroups: new Set(['Resources']) }));
-  assert.deepEqual(tabIds(layout, 'resources'), ['confinement']);
+  assert.deepEqual(tabIds(layout, 'missions'), ['capacity']);
 });
 
-test('a dictation page stays on Voice and scoped plugin tabs keep their slash', () => {
-  const target = parseSettingsParam('interface/voice/acme-cloud');
-  assert.deepEqual(target, { category: 'interface', tab: 'voice', dictationEngine: 'acme-cloud' });
-  assert.equal(formatSettingsParam(target!), 'interface/voice/acme-cloud');
-  assert.equal(resolveSettingsTarget(target!, buildSettingsLayout(input()))?.tab.id, 'voice');
-  assert.deepEqual(parseSettingsParam('interface/voice/a/b'), { category: 'interface', tab: 'voice' });
+test('a dictation page stays on Dictation and scoped plugin tabs keep their slash', () => {
+  for (const raw of ['voice/dictation/acme-cloud', 'interface/voice/acme-cloud']) {
+    const target = parseSettingsParam(raw);
+    assert.deepEqual(target, { category: 'voice', tab: 'dictation', dictationEngine: 'acme-cloud' }, raw);
+    assert.equal(formatSettingsParam(target!), 'voice/dictation/acme-cloud');
+    assert.equal(resolveSettingsTarget(target!, buildSettingsLayout(input()))?.tab.id, 'dictation');
+  }
+  assert.deepEqual(parseSettingsParam('voice/dictation/a/b'), { category: 'voice', tab: 'dictation' });
   assert.deepEqual(parseSettingsParam('plugins/@scope/name'), { category: 'plugins', tab: '@scope/name' });
 });
 
-test('the Voice pane paints the grafts of settings.voice', () => {
+test('the Calls page paints the grafts of settings.voice', () => {
   const layout = buildSettingsLayout(input({ graftedGroups: new Set(['Voice']) }));
-  const voice = layout.find((c) => c.id === 'interface')?.tabs.find((tab) => tab.id === 'voice');
-  assert.ok(voice && voice.kind === 'native');
-  assert.deepEqual(voice.grafts, ['Voice']);
+  const calls = layout.find((c) => c.id === 'voice')?.tabs.find((tab) => tab.id === 'calls');
+  assert.ok(calls && calls.kind === 'rows' && calls.view === 'calls');
+  assert.deepEqual(calls.grafts, ['Voice']);
 });
 
 test('backup retention and the agent trash share System › Backups & trash, not Plugins', () => {
@@ -305,8 +312,8 @@ test('the deep-link param keeps a scoped plugin id whole', () => {
 });
 
 test('an unknown target falls back to the first visible category and tab', () => {
-  const layout = buildSettingsLayout(input());
-  const resolved = resolveSettingsTarget({ category: 'resources', tab: 'nope' }, layout);
+  const layout = buildSettingsLayout(input({ rows: [] }));
+  const resolved = resolveSettingsTarget({ category: 'plugins', tab: 'nope' }, layout);
   assert.equal(resolved?.category.id, layout[0]!.id);
   assert.equal(resolved?.tab.id, layout[0]!.tabs[0]!.id);
 });
@@ -317,21 +324,77 @@ test('legacy ?group= slugs map to their new home', () => {
   assert.deepEqual(legacyGroupTarget('@acme/job'), { category: 'plugins', tab: '@acme/job' });
 });
 
-test('the GPT-Live switch lives in the Voice pane, not in a tab of its own under Plugins', () => {
+test('the GPT-Live switch lives with the calls, not in a tab of its own under Plugins', () => {
   const row: SettingsRowLike = { key: 'TIMON_GPT_LIVE_ENABLED', group: 'Voice', advanced: false, owner: 'gpt-live' };
-  assert.deepEqual(placeSetting(row), { category: 'interface', tab: 'voice' });
+  assert.deepEqual(placeSetting(row), { category: 'voice', tab: 'calls' });
   const layout = buildSettingsLayout(input({ rows: [...ROWS, row] }));
   assert.ok(!tabIds(layout, 'plugins').includes('gpt-live'));
-  const voice = layout.find((c) => c.id === 'interface')?.tabs.find((t) => t.id === 'voice');
-  assert.equal(voice?.kind, 'native');
+  const calls = layout.find((c) => c.id === 'voice')?.tabs.find((t) => t.id === 'calls');
+  assert.ok(calls?.kind === 'rows');
+  assert.deepEqual(calls.keys, ['TIMON_GPT_LIVE_ENABLED']);
 });
 
-test('the instructions have a category of their own, third in the list', () => {
+test('the instructions are the first page of Agents', () => {
   const layout = buildSettingsLayout(input());
-  assert.equal(layout[2]!.id, 'instructions');
-  assert.deepEqual(layout[2]!.tabs.map((t) => [t.id, t.kind]), [['global', 'native'], ['preamble', 'native']]);
-  assert.equal(resolveSettingsTarget({ category: 'instructions', tab: null }, layout)?.tab.id, 'global');
-  assert.equal(parseSettingsParam('instructions')?.category, 'instructions');
+  assert.equal(resolveSettingsTarget({ category: 'agents', tab: null }, layout)?.tab.id, 'instructions');
+});
+
+test('Notifications and Calls are there without a row of the daemon, and keep those they have', () => {
+  const bare = buildSettingsLayout(input({ rows: [] }));
+  assert.deepEqual(tabIds(bare, 'notifications'), ['alerts']);
+  assert.deepEqual(tabIds(bare, 'voice'), ['dictation', 'calls']);
+  const placed: Record<string, [string, string | null]> = {
+    TIMON_NOTICES_CHECK: ['@timon/updates', 'notifications/alerts'],
+    TIMON_VAPID_SUBJECT: ['web-push', 'notifications/alerts'],
+    TIMON_VAPID_PUBLIC_KEY: ['web-push', 'notifications/alerts'],
+    TIMON_TTS_URL: ['tts', 'voice/calls'],
+  };
+  for (const [key, [owner, page]] of Object.entries(placed)) {
+    const place = placeSetting({ key, group: 'Infra', advanced: true, owner });
+    assert.equal(`${place.category}/${place.tab}`, page, key);
+  }
+});
+
+test('Missions › Capacity gathers what bounds the missions, whatever its group', () => {
+  for (const [key, group] of [
+    ['TIMON_MAX_LIVE_MISSIONS', 'Missions'], ['TIMON_MAX_PARALLEL', 'Missions'], ['TIMON_LOAD_THRESHOLD', 'Missions'],
+    ['TIMON_RESOURCE_GUARD_ENABLED', 'Resources'], ['TIMON_DAY_START_HOUR', 'Resources'], ['TIMON_DISK_MIN_FREE_MB', 'Resources'],
+    ['DISPATCHER_INTERVAL_MS', 'Infra'],
+  ] as const) {
+    assert.deepEqual(placeSetting({ key, group, advanced: false }), { category: 'missions', tab: 'capacity' }, key);
+  }
+  // The daemon files it with the resources; it is the size of a log.
+  assert.deepEqual(placeSetting({ key: 'TIMON_AGENT_LOG_MAX_MB', group: 'Resources', advanced: false }), { category: 'system', tab: 'diagnostics' });
+});
+
+test('the three jobs of the night share a page, whoever owns their rows', () => {
+  const rows: SettingsRowLike[] = [
+    { key: 'TIMON_MEMORY_SYNTH_ENABLED', group: 'Memory — synthesis', advanced: false },
+    { key: 'TIMON_SCORE_ENABLED', group: 'Scoring', advanced: false },
+    { key: 'TIMON_DREAM_ENABLED', group: 'Dreaming', advanced: false, owner: 'dreams' },
+  ];
+  const night = buildSettingsLayout(input({ rows })).find((c) => c.id === 'memory')?.tabs.find((t) => t.id === 'night');
+  assert.ok(night?.kind === 'rows');
+  assert.deepEqual(night.keys, rows.map((row) => row.key));
+  assert.deepEqual([...night.grafts].sort(), ['Dreaming', 'Memory — synthesis', 'Scoring']);
+});
+
+test('every address of the former window still opens the page that took it', () => {
+  const moved: Record<string, string> = {
+    'interface/language': 'interface/general',
+    'interface/notifications': 'notifications',
+    'interface/voice': 'voice/dictation',
+    instructions: 'agents/instructions',
+    'instructions/global': 'agents/instructions',
+    'instructions/preamble': 'agents/instructions',
+    resources: 'missions/capacity',
+    'resources/confinement': 'missions/capacity',
+    'resources/schedule': 'missions/capacity',
+    'memory/synthesis': 'memory/night',
+    'memory/scoring': 'memory/night',
+    'memory/dreaming': 'memory/night',
+  };
+  for (const [from, to] of Object.entries(moved)) assert.equal(formatSettingsParam(parseSettingsParam(from)!), to, from);
 });
 
 test('the Updates pane sits under System, after Installation, for every account', () => {
@@ -339,14 +402,14 @@ test('the Updates pane sits under System, after Installation, for every account'
   const row: SettingsRowLike = { key: 'TIMON_UPDATES_CHECK', group: 'Misc', advanced: false, owner: '@timon/updates' };
   const notices: SettingsRowLike = { key: 'TIMON_NOTICES_CHECK', group: 'Misc', advanced: false, owner: '@timon/updates' };
   assert.deepEqual(placeSetting(row), { category: 'system', tab: 'updates' });
-  assert.deepEqual(placeSetting(notices), { category: 'system', tab: 'updates' });
+  assert.deepEqual(placeSetting(notices), { category: 'notifications', tab: 'alerts' });
   const channel: SettingsRowLike = { key: 'TIMON_UPDATE_CHANNEL', group: 'Misc', advanced: false, owner: '@timon/updates' };
   assert.deepEqual(placeSetting(channel), { category: 'system', tab: 'updates' });
   const admin = buildSettingsLayout(input({ superadmin: true, rows: [row, notices], plugins }));
   assert.deepEqual(tabIds(admin, 'system'), ['installation', 'updates']);
   const member = buildSettingsLayout(input({ rows: [row, notices], plugins }));
   assert.deepEqual(tabIds(member, 'system'), ['updates']);
-  // Both switches are in the pane's menu: no tab of their own under Plugins.
+  // The switch is in the pane's menu: no tab of their own under Plugins.
   assert.equal(member.some((c) => c.id === 'plugins'), false);
   // The module off: its pane goes, and its rows with it.
   const off = buildSettingsLayout(input({ rows: [row, notices], plugins: [], pluginStates: new Map([['@timon/updates', 'disabled']]) }));
@@ -361,8 +424,8 @@ test('every category with tabs sits in exactly one nav group', () => {
 
 test('the categories read personal, agents, connections, this computer', () => {
   const order = [
-    'interface',
-    'models', 'instructions', 'memory', 'missions', 'resources',
+    'interface', 'notifications', 'voice',
+    'agents', 'models', 'memory', 'missions',
     'network', 'secrets', 'plugins',
     'security', 'system',
   ];

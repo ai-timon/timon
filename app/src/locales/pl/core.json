@@ -1099,28 +1099,23 @@
     "close": "Zamknij",
     "unsavedKept": "Twoja ostatnia zmiana nie jest jeszcze zapisana. Zapisz ją lub zamknij przez × albo Escape, aby ją odrzucić.",
     "category": {
-      "instructions": "Instrukcje",
       "interface": "Interfejs",
       "models": "Modele AI",
       "missions": "Misje",
-      "resources": "Zasoby",
       "memory": "Pamięć",
       "network": "Dostęp i sieć",
       "system": "System",
       "secrets": "Sekrety",
-      "plugins": "Wtyczki"
+      "plugins": "Wtyczki",
+      "notifications": "Powiadomienia",
+      "voice": "Głos",
+      "agents": "Agenci"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Preambuła Timon",
-        "global": "Instrukcje globalne"
-      },
       "interface": {
         "appearance": "Wygląd",
-        "language": "Język",
-        "notifications": "Powiadomienia",
-        "voice": "Głos",
-        "terminal": "Terminal"
+        "terminal": "Terminal",
+        "general": "Ogólne"
       },
       "models": {
         "backends": "Dostawcy",
@@ -1131,20 +1126,15 @@
       "missions": {
         "execution": "Wykonanie",
         "permissions": "Uprawnienia",
-        "cleanup": "Sprzątanie"
-      },
-      "resources": {
-        "confinement": "Izolacja",
-        "schedule": "Dzień / noc"
+        "cleanup": "Sprzątanie",
+        "capacity": "Wydajność"
       },
       "memory": {
         "injection": "Wstrzykiwanie",
         "capture": "Przechwytywanie",
-        "synthesis": "Synteza",
         "promotion": "Awans i wygaszanie",
-        "dreaming": "Sny",
-        "scoring": "Ocenianie",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Praca nocna"
       },
       "network": {
         "webui": "Interfejs webowy",
@@ -1164,6 +1154,16 @@
       "secrets": {
         "vault": "Sejf",
         "connections": "Połączenia"
+      },
+      "notifications": {
+        "alerts": "Powiadomienia"
+      },
+      "voice": {
+        "dictation": "Dyktowanie",
+        "calls": "Połączenia"
+      },
+      "agents": {
+        "instructions": "Instrukcje"
       }
     }
   },
@@ -1178,10 +1178,8 @@
     "tabKeywords": {
       "interface": {
         "appearance": "motyw ciemny jasny tryb kolory paleta wygląd skórka theme dark light",
-        "language": "język lokalizacja polski angielski francuski tłumaczenie language locale english",
-        "notifications": "push alerty przeglądarka dźwięk plakietka powiadomienia",
-        "voice": "mikrofon mowa dyktowanie whisper gpt-live rozmowa mówienie połączenie połączenia",
-        "terminal": "powłoka konsola pty czcionka shell"
+        "terminal": "powłoka konsola pty czcionka shell",
+        "general": "język lokalizacja polski angielski francuski tłumaczenie language locale english rozmiar powiększenie enter ręka"
       },
       "models": {
         "backends": "claude codex dostawca llm api model domyślny kolejność subskrypcja konto logowanie zaloguj połącz ponownie kilka chatgpt plan kod urządzenia add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1189,27 +1187,18 @@
         "breaker": "bezpiecznik jałowe tury odsunięcie circuit breaker",
         "quotas": "użycie limity kredyty subskrypcja plan reset"
       },
-      "instructions": {
-        "preamble": "prompt systemowy reguły agenci preambuła",
-        "global": "prompt systemowy reguły język styl commitów każdy agent claude.md agents.md"
-      },
       "missions": {
         "execution": "współbieżność równolegle aktywne misje limit wybudzenie przegląd",
         "permissions": "zatwierdzanie zgoda tryb auto zezwól odmów narzędzia prompt limit czasu",
-        "cleanup": "sprzątacz worktree git usuń bezczynne stare limit czasu zawieszone utknięte cicha tura budżet"
-      },
-      "resources": {
-        "confinement": "ram pamięć cpu strażnik limit cgroup systemd profil",
-        "schedule": "dzień noc godziny nice cpu limit"
+        "cleanup": "sprzątacz worktree git usuń bezczynne stare limit czasu zawieszone utknięte cicha tura budżet",
+        "capacity": "ram pamięć cpu strażnik limit cgroup systemd profil dzień noc godziny nice cpu limit"
       },
       "memory": {
         "obsidian": "sejf notatki drugi mózg folder ścieżka vault",
         "injection": "przywołanie wstrzykiwanie kontekst skrót prompt",
         "capture": "fakty wnioski wyodrębnianie",
-        "synthesis": "synteza reguły nocna",
         "promotion": "awans wygaszanie zapominanie okres półtrwania próg",
-        "dreaming": "sny noc pomysły okazje",
-        "scoring": "wynik ranking trafność"
+        "night": "synteza reguły nocna wynik ranking trafność sny noc pomysły okazje"
       },
       "network": {
         "webui": "zdalny dostęp tailscale publiczny port lan nasłuch hasło udostępnianie",
@@ -1229,6 +1218,16 @@
       "secrets": {
         "vault": "klucze api tokeny hasła dane logowania sejf zmienne środowiskowe",
         "connections": "wtyczka połączenia usługi brama url klucz api zatwierdzenie sieć"
+      },
+      "notifications": {
+        "alerts": "push alerty przeglądarka dźwięk plakietka powiadomienia vapid"
+      },
+      "voice": {
+        "dictation": "mikrofon mowa dyktowanie whisper gpt-live rozmowa mówienie połączenie połączenia",
+        "calls": "mikrofon mowa dyktowanie whisper gpt-live rozmowa mówienie połączenie połączenia tts"
+      },
+      "agents": {
+        "instructions": "prompt systemowy reguły język styl commitów każdy agent claude.md agents.md prompt systemowy reguły agenci preambuła"
       }
     },
     "rowKeywords": {

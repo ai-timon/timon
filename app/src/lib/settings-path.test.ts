@@ -55,12 +55,12 @@ function allStrings(): LocaleString[] {
 test('settingsPath composes the labels the Settings dialog shows', () => {
   try {
     setLocale('en');
-    assert.equal(settingsPath('interface', 'voice'), 'Settings → Interface → Voice');
+    assert.equal(settingsPath('voice', 'dictation'), 'Settings → Voice → Dictation');
     assert.match(localDictationErrorMessage('model-missing') ?? '', /Voice → Dictation → Models → Manage/);
     assert.equal(settingsPath('models', 'backends'), 'Settings → AI models → Providers');
     assert.equal(settingsPath('models'), 'Settings → AI models');
     setLocale('fr');
-    assert.equal(settingsPath('interface', 'voice'), 'Paramètres → Interface → Voix'); // french-ok: the French locale under test
+    assert.equal(settingsPath('voice', 'dictation'), 'Paramètres → Voix → Dictée'); // french-ok: the French locale under test
     assert.match(localDictationErrorMessage('init-failed') ?? '', /Voix → Dictée → Modèles → Gérer/);
     assert.equal(settingsPath('interface', 'terminal'), 'Paramètres → Interface → Terminal'); // french-ok: the French locale under test
   } finally {

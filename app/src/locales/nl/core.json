@@ -1099,28 +1099,23 @@
     "close": "Sluiten",
     "unsavedKept": "Je laatste wijziging is nog niet opgeslagen. Sla haar op, of sluit met × of Escape om haar te verwerpen.",
     "category": {
-      "instructions": "Instructies",
       "interface": "Interface",
       "models": "AI-modellen",
       "missions": "Missies",
-      "resources": "Middelen",
       "memory": "Geheugen",
       "network": "Toegang & netwerk",
       "system": "Systeem",
       "secrets": "Geheimen",
-      "plugins": "Plug-ins"
+      "plugins": "Plug-ins",
+      "notifications": "Meldingen",
+      "voice": "Spraak",
+      "agents": "Agents"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Timon-preambule",
-        "global": "Globale instructies"
-      },
       "interface": {
         "appearance": "Weergave",
-        "language": "Taal",
-        "notifications": "Meldingen",
-        "voice": "Spraak",
-        "terminal": "Terminal"
+        "terminal": "Terminal",
+        "general": "Algemeen"
       },
       "models": {
         "backends": "Providers",
@@ -1131,20 +1126,15 @@
       "missions": {
         "execution": "Uitvoering",
         "permissions": "Toestemmingen",
-        "cleanup": "Opruimen"
-      },
-      "resources": {
-        "confinement": "Begrenzing",
-        "schedule": "Dag / nacht"
+        "cleanup": "Opruimen",
+        "capacity": "Capaciteit"
       },
       "memory": {
         "injection": "Injectie",
         "capture": "Vastleggen",
-        "synthesis": "Synthese",
         "promotion": "Promotie & verval",
-        "dreaming": "Dromen",
-        "scoring": "Scoring",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Nachtwerk"
       },
       "network": {
         "webui": "Webinterface",
@@ -1164,6 +1154,16 @@
       "secrets": {
         "vault": "Kluis",
         "connections": "Verbindingen"
+      },
+      "notifications": {
+        "alerts": "Meldingen"
+      },
+      "voice": {
+        "dictation": "Dicteren",
+        "calls": "Oproepen"
+      },
+      "agents": {
+        "instructions": "Instructies"
       }
     }
   },
@@ -1178,10 +1178,8 @@
     "tabKeywords": {
       "interface": {
         "appearance": "thema donker licht modus kleuren palet uiterlijk weergave theme dark light",
-        "language": "taal landinstelling nederlands engels vertaling language locale",
-        "notifications": "push waarschuwingen browser geluid badge meldingen",
-        "voice": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen",
-        "terminal": "shell console pty lettertype"
+        "terminal": "shell console pty lettertype",
+        "general": "taal landinstelling nederlands engels vertaling language locale grootte zoom enter hand"
       },
       "models": {
         "backends": "claude codex provider llm api model standaard volgorde abonnement account aanmelden login koppelen opnieuw meerdere chatgpt plan apparaatcode add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1189,27 +1187,18 @@
         "breaker": "stroomonderbreker circuit breaker steriele beurten opzij",
         "quotas": "gebruik limieten credits abonnement plan reset"
       },
-      "instructions": {
-        "preamble": "systeemprompt regels agents preambule",
-        "global": "systeemprompt regels taal commit stijl elke agent claude.md agents.md"
-      },
       "missions": {
         "execution": "gelijktijdigheid parallel lopende missies limiet wekken sweep",
         "permissions": "goedkeuren goedkeuring auto modus toestaan weigeren tools prompt time-out",
-        "cleanup": "reaper worktree git verwijderen inactief oud time-out hangt stil beurt budget"
-      },
-      "resources": {
-        "confinement": "ram geheugen cpu bewaker limiet cgroup systemd voorinstelling",
-        "schedule": "dag nacht uren nice cpu quotum"
+        "cleanup": "reaper worktree git verwijderen inactief oud time-out hangt stil beurt budget",
+        "capacity": "ram geheugen cpu bewaker limiet cgroup systemd voorinstelling dag nacht uren nice cpu quotum"
       },
       "memory": {
         "obsidian": "vault notities second brain map pad",
         "injection": "ophalen injecteren context digest prompt",
         "capture": "feiten inzichten extraheren",
-        "synthesis": "synthese regels nachtelijk",
         "promotion": "promoveren verval vergeten halfwaardetijd drempel",
-        "dreaming": "dromen nacht ideeën kansen",
-        "scoring": "score rangorde relevantie"
+        "night": "synthese regels nachtelijk score rangorde relevantie dromen nacht ideeën kansen"
       },
       "network": {
         "webui": "externe toegang tailscale openbaar poort lan luisteren wachtwoord delen",
@@ -1229,6 +1218,16 @@
       "secrets": {
         "vault": "api sleutels tokens wachtwoorden inloggegevens kluis omgevingsvariabelen",
         "connections": "plug-in verbindingen diensten gateway url api sleutel goedkeuring netwerk"
+      },
+      "notifications": {
+        "alerts": "push waarschuwingen browser geluid badge meldingen vapid"
+      },
+      "voice": {
+        "dictation": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen",
+        "calls": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen tts"
+      },
+      "agents": {
+        "instructions": "systeemprompt regels taal commit stijl elke agent claude.md agents.md systeemprompt regels agents preambule"
       }
     },
     "rowKeywords": {
