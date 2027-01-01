@@ -849,7 +849,8 @@
     "outOfRange": "{min}~{max}",
     "belowMin": "{min} 이상",
     "aboveMax": "{max} 이하",
-    "secretConfigured": "시크릿 설정됨"
+    "secretConfigured": "시크릿 설정됨",
+    "restoreDefault": "기본값으로 되돌리기"
   },
   "devicesSettings": {
     "description": "다른 Timon 인터페이스에서 계정 권한으로 이 컴퓨터를 열 수 있는 기기입니다. 일회용 코드로 승인하고 언제든 취소할 수 있습니다.",
@@ -1090,7 +1091,9 @@
   "settingsDialog": {
     "backToSettings": "설정으로 돌아가기",
     "navGroup": {
+      "personal": "개인",
       "agents": "에이전트",
+      "connections": "연결",
       "machine": "이 컴퓨터"
     },
     "close": "닫기",
@@ -1239,7 +1242,9 @@
       "TIMON_GPT_LIVE_ENABLED": "음성 대화 openai 실시간 voice realtime",
       "TIMON_GPT_LIVE_PACE": "음성 대화 말하기 속도 느리게 빠르게",
       "TIMON_PERMISSION_FORM_TIMEOUT_MS": "양식 질문 만료 제한 시간 카운트다운 자율 timeout form"
-    }
+    },
+    "results": "검색 결과",
+    "tryAnother": "다른 단어로 검색해 보세요."
   },
   "fallbackSettings": {
     "preferred": "선호 공급자",

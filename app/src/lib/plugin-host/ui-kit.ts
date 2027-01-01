@@ -18,7 +18,7 @@ export * from './kit-components';
  * `docs/SDK-COMPAT.md`).
  */
 import { useSyncExternalStore } from 'react';
-import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-poll';
+import { settingsShown, subscribeSettingsOverlay } from '@/lib/secondary-poll';
 import { useDictationSettingsPage } from '@/lib/dictation/settings-page';
 import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
 import { AnchoredPopover } from '@/components/anchored-popover';
@@ -132,9 +132,9 @@ import { useWidgetAttention, useWidgetCount, useWidgetInFront, useWidgetMenu } f
 import { onAccountSwitch } from '@/lib/account-change';
 import { useStandaloneApp } from '@/components/standalone/standalone-app-context';
 
-/** A floating card can step aside while Settings owns the screen. */
+/** A floating card can step aside while Settings is on screen, as a dialog or in an island. */
 export function useSettingsOpen(): boolean {
-  return useSyncExternalStore(subscribeSettingsOverlay, settingsOverlayOpen, () => false);
+  return useSyncExternalStore(subscribeSettingsOverlay, settingsShown, () => false);
 }
 
 /** What `@timon/ui` exposes. One object, so `platform-globals` and the served

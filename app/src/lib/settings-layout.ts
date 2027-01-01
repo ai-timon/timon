@@ -1,6 +1,6 @@
 /**
- * Layout of the Settings dialog: categories, each split into horizontal
- * tabs. The daemon groups (`Memory — injection`, `Infra`…) are storage
+ * Layout of Settings: categories, each split into tabs, the parts of one page
+ * the reader scrolls through. The daemon groups (`Memory — injection`, `Infra`…) are storage
  * buckets, too fine and too mixed to be shown as-is; this table files each
  * row, graft slot and plugin pane into a (category, tab) pair.
  *
@@ -31,20 +31,18 @@ export type SettingsCategoryId =
   | 'security'
   | 'plugins';
 
-export type SettingsNavGroupId = 'workspace' | 'agents' | 'machine' | 'extensions';
+export type SettingsNavGroupId = 'personal' | 'agents' | 'connections' | 'machine';
 
 /**
- * The nav, in reading order: the person's own workspace, what shapes the
- * agents, what runs the machine, then plugins. Only the two middle groups are
- * named; the first and the last are one category each and the spacing around
- * them says enough. Grouping is display only: a URL names the category,
- * never its group.
+ * The nav, in reading order: the person's own screen, what shapes the agents,
+ * what Timon is connected to, what runs the machine. Grouping is display only:
+ * a URL names the category, never its group.
  */
-export const SETTINGS_NAV_GROUPS: readonly { id: SettingsNavGroupId; titled: boolean; categories: readonly SettingsCategoryId[] }[] = [
-  { id: 'workspace', titled: false, categories: ['interface'] },
-  { id: 'agents', titled: true, categories: ['models', 'instructions', 'memory', 'missions', 'resources'] },
-  { id: 'machine', titled: true, categories: ['network', 'secrets', 'security', 'system'] },
-  { id: 'extensions', titled: false, categories: ['plugins'] },
+export const SETTINGS_NAV_GROUPS: readonly { id: SettingsNavGroupId; categories: readonly SettingsCategoryId[] }[] = [
+  { id: 'personal', categories: ['interface'] },
+  { id: 'agents', categories: ['models', 'instructions', 'memory', 'missions', 'resources'] },
+  { id: 'connections', categories: ['network', 'secrets', 'plugins'] },
+  { id: 'machine', categories: ['security', 'system'] },
 ];
 
 export const SETTINGS_CATEGORY_IDS: readonly SettingsCategoryId[] = SETTINGS_NAV_GROUPS.flatMap((group) => group.categories);
@@ -358,7 +356,8 @@ export function buildSettingsLayout(input: SettingsLayoutInput): SettingsCategor
   const placedPlugins = new Set<string>();
 
   const categories: SettingsCategory[] = [];
-  for (const id of SETTINGS_CATEGORY_IDS) {
+  // Plugins last, wherever it reads: it lists the panes no other category took.
+  for (const id of [...SETTINGS_CATEGORY_IDS.filter((category) => category !== 'plugins'), 'plugins' as const]) {
     const tabs: SettingsTab[] = [];
     for (const tab of STATIC_TABS[id]) {
       const tabKey = `${id}/${tab.id}`;
@@ -422,7 +421,7 @@ export function buildSettingsLayout(input: SettingsLayoutInput): SettingsCategor
     }
     if (tabs.length > 0) categories.push({ id, tabs });
   }
-  return categories;
+  return categories.sort((a, b) => SETTINGS_CATEGORY_IDS.indexOf(a.id) - SETTINGS_CATEGORY_IDS.indexOf(b.id));
 }
 
 export type SettingsTarget = { category: SettingsCategoryId; tab: string | null; dictationEngine?: string };

@@ -318,25 +318,28 @@ function PasswordSection(): ReactElement {
   );
 }
 
-export function ProfileClient(): ReactElement {
+/** `embedded`: inside Settings, which has its own title, margins and scroll. */
+export function ProfileClient({ embedded = false }: { embedded?: boolean }): ReactElement {
   const me = useMe();
   const user = me?.user;
 
   if (!user) {
     return (
-      <div className="relative z-[1] p-7 text-sm text-muted-foreground">{t('route.loading')}</div>
+      <div className={embedded ? 'text-sm text-muted-foreground' : 'relative z-[1] p-7 text-sm text-muted-foreground'}>{t('route.loading')}</div>
     );
   }
 
   return (
-    <div className="relative z-[1] flex h-full flex-col gap-4 overflow-auto px-7 pt-5 pb-8">
-      <div>
-        <h1 className="m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          {t('profile.eyebrow')}
-        </h1>
-        <div className="mt-1 text-[22px] font-semibold -tracking-[0.01em]">{t('profile.title')}</div>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t('profile.description')}</p>
-      </div>
+    <div className={embedded ? 'min-w-0' : 'relative z-[1] flex h-full flex-col gap-4 overflow-auto px-7 pt-5 pb-8'}>
+      {!embedded && (
+        <div>
+          <h1 className="m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            {t('profile.eyebrow')}
+          </h1>
+          <div className="mt-1 text-[22px] font-semibold -tracking-[0.01em]">{t('profile.title')}</div>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t('profile.description')}</p>
+        </div>
+      )}
       <div className="grid max-w-3xl gap-4">
         <IdentitySection user={user} />
         <EmailSection user={user} unverified={me?.emailUnverified === true} />

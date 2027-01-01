@@ -849,7 +849,8 @@
     "outOfRange": "Tussen {min} en {max}",
     "belowMin": "Minstens {min}",
     "aboveMax": "Hooguit {max}",
-    "secretConfigured": "Geheim ingesteld"
+    "secretConfigured": "Geheim ingesteld",
+    "restoreDefault": "Standaardwaarde herstellen"
   },
   "devicesSettings": {
     "description": "Apparaten die deze machine kunnen openen vanuit een andere Timon-interface, met de rechten van je account. Autoriseer er een met een eenmalige code en trek de toegang in wanneer je wilt.",
@@ -1090,7 +1091,9 @@
   "settingsDialog": {
     "backToSettings": "Terug naar instellingen",
     "navGroup": {
+      "personal": "Persoonlijk",
       "agents": "Agents",
+      "connections": "Verbindingen",
       "machine": "Deze computer"
     },
     "close": "Sluiten",
@@ -1239,7 +1242,9 @@
       "TIMON_GPT_LIVE_ENABLED": "spraak gesprek openai realtime",
       "TIMON_GPT_LIVE_PACE": "spraak gesprek spreektempo snelheid langzaam snel",
       "TIMON_PERMISSION_FORM_TIMEOUT_MS": "formulier vraag verlopen time-out aftellen autonoom"
-    }
+    },
+    "results": "Resultaten",
+    "tryAnother": "Probeer een ander woord."
   },
   "fallbackSettings": {
     "preferred": "Voorkeursprovider",

@@ -16,6 +16,10 @@ export const NativeSettingsContext = createContext<{
   /** False when the preset hides the advanced settings zone. Native panes that
    *  host advanced settings honor it so they stay consistent with the rows. */
   includeAdvanced?: boolean;
+  /** Grows when the window's save bar kept something: a pane that read the settings itself reads them again. */
+  revision?: number;
+  /** The key of the row a search led to, lit for a moment. */
+  highlighted?: string | null;
 } | null>(null);
 
 /**

@@ -878,7 +878,8 @@
     "outOfRange": "应介于 {min} 和 {max} 之间",
     "belowMin": "不得小于 {min}",
     "aboveMax": "不得大于 {max}",
-    "secretConfigured": "已配置密钥"
+    "secretConfigured": "已配置密钥",
+    "restoreDefault": "恢复默认值"
   },
   "devicesSettings": {
     "description": "这些设备可通过另一个 Timon 界面，使用你的账号权限访问此计算机。你可以用一次性代码授权设备，也可以随时撤销授权。",
@@ -1119,7 +1120,9 @@
   "settingsDialog": {
     "backToSettings": "返回设置",
     "navGroup": {
+      "personal": "个人",
       "agents": "智能体",
+      "connections": "连接",
       "machine": "这台电脑"
     },
     "close": "关闭",
@@ -1268,7 +1271,9 @@
       "TIMON_GPT_LIVE_ENABLED": "语音 对话 openai 实时",
       "TIMON_GPT_LIVE_PACE": "语音 对话 语速 速度 慢 快",
       "TIMON_PERMISSION_FORM_TIMEOUT_MS": "表单 问题 到期 过期 超时 倒计时 自主"
-    }
+    },
+    "results": "搜索结果",
+    "tryAnother": "换个词试试。"
   },
   "fallbackSettings": {
     "preferred": "首选提供商",

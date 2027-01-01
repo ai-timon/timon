@@ -1,0 +1,97 @@
+'use client';
+
+/** The categories of Settings: beside the page, folded to icons, or a page of their own on a phone. */
+import { useMemo, type MouseEvent, type ReactElement, type ReactNode } from 'react';
+import {
+  Award, Brain, Cpu, Gauge, Globe, KeyRound, LayoutPanelLeft, Puzzle, Rocket, ScrollText, Search, Shield, Wrench, type LucideIcon,
+} from 'lucide-react';
+import { IconButton } from '@/components/kit/actions/icon-button';
+import { NavItem } from '@/components/kit/overlays/nav-item';
+import { SettingsNav } from '@/components/kit/settings/settings-nav';
+import { useMe } from '@/hooks/use-me';
+import { t } from '@/lib/i18n';
+import {
+  SETTINGS_NAV_GROUPS, type SettingsAccountView, type SettingsCategory, type SettingsCategoryId,
+} from '@/lib/settings-layout';
+import { useAccountLinks } from '@/lib/use-account-links';
+import { SettingsAccountEntry } from './settings-account';
+import { categoryLabel } from './settings-labels';
+
+const CATEGORY_ICONS: Readonly<Record<SettingsCategoryId, LucideIcon>> = {
+  instructions: ScrollText,
+  interface: LayoutPanelLeft,
+  models: Cpu,
+  missions: Rocket,
+  resources: Gauge,
+  memory: Brain,
+  network: Globe,
+  system: Wrench,
+  secrets: KeyRound,
+  security: Shield,
+  plugins: Puzzle,
+};
+
+/** A plain click moves Settings; any other (a new tab) keeps what the browser does with a link. */
+function plainClick(event: MouseEvent, run: () => void): void {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  run();
+}
+
+export function SettingsCategories({ mode, layout, current, superadmin, search, onSearch, onCategory, onAccount }: {
+  mode: 'full' | 'rail' | 'page';
+  layout: readonly SettingsCategory[];
+  /** What is being read; `null` while the page shows search results. */
+  current: SettingsCategoryId | SettingsAccountView | null;
+  superadmin: boolean;
+  /** The field, where there is room for it. Elsewhere a button opens it over the page. */
+  search: ReactNode;
+  onSearch: () => void;
+  onCategory: (id: SettingsCategoryId) => void;
+  onAccount: (view: SettingsAccountView) => void;
+}): ReactElement {
+  // A plugin waiting for the account's answer shows on Security, where it is given.
+  const { links } = useAccountLinks({ enabled: Boolean(useMe()?.user) });
+  const waiting = links?.filter(({ status }) => status === 'pending').length ?? 0;
+  const item = (id: SettingsCategoryId | 'license', label: string, Icon: LucideIcon, onOpen: () => void, count = 0) => (
+    <NavItem
+      key={id}
+      href={`?settings=${id}`}
+      variant={mode === 'rail' ? 'rail' : 'pinned'}
+      icon={<Icon />}
+      label={label}
+      // A phone shows the categories alone: none of them is the page on screen.
+      active={mode !== 'page' && current === id}
+      count={count}
+      countLabel={count > 0 ? t('session.pluginLinksWaiting', { count }) : undefined}
+      attention
+      onClick={(event) => plainClick(event, onOpen)}
+    />
+  );
+  // The layout drops empty categories; a group left without any drops too.
+  const groups = useMemo(() => SETTINGS_NAV_GROUPS.flatMap((group) => {
+    const categories = layout.filter((category) => group.categories.includes(category.id));
+    return categories.length > 0 ? [{ id: group.id, categories }] : [];
+  }), [layout]);
+  return (
+    <SettingsNav
+      label={t('settingsPage.categories')}
+      variant={mode}
+      className="pt-2"
+      search={mode === 'full' ? search : (
+        mode === 'rail'
+          ? <IconButton icon={<Search />} aria-label={t('settingsSearch.label')} title={t('settingsSearch.label')} onClick={onSearch} />
+          : <NavItem href="?settings=interface" icon={<Search />} label={t('settingsSearch.label')} className="[--kit-fill:var(--kit-surface-sunken)]"
+            onClick={(event) => plainClick(event, onSearch)} />
+      )}
+      top={<SettingsAccountEntry variant={mode} active={mode !== 'page' && current === 'profile'} onSelect={() => onAccount('profile')} />}
+      groups={groups.map((group) => ({
+        title: t(`settingsDialog.navGroup.${group.id}`),
+        items: group.categories.map((category) => item(
+          category.id, categoryLabel(category.id), CATEGORY_ICONS[category.id], () => onCategory(category.id), category.id === 'security' ? waiting : 0,
+        )),
+      }))}
+      footer={superadmin ? item('license', t('session.license'), Award, () => onAccount('license')) : undefined}
+    />
+  );
+}

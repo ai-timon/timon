@@ -21,6 +21,7 @@ import { DictationEnginesSettings } from '@/components/dictation/dictation-engin
 import { SecretsClient } from '@/plugins-client/secrets-vault/secrets-page';
 import { WebUiSettings } from '@/components/webui-settings';
 import { AccountLinksSettings } from '@/components/plugin-permissions/account-links-list';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { SettingsRow, type Setting } from '@/components/settings/settings-row';
 import { t } from '@/lib/i18n';
 import { SlotKeyed, useSlotEntries } from '@/lib/plugin-host/render';
@@ -44,6 +45,7 @@ export function TabContent({
   rows,
   drafts,
   saving,
+  highlighted,
   onDraft,
   onSave,
   superadmin,
@@ -54,6 +56,8 @@ export function TabContent({
   rows: Setting[];
   drafts: Record<string, string>;
   saving: string | null;
+  /** The row a search led to. */
+  highlighted: string | null;
   onDraft: (key: string, value: string) => void;
   onSave: (key: string, value: string | null) => void;
   superadmin: boolean;
@@ -150,19 +154,22 @@ export function TabContent({
     }
   }
   return (
-    // The same measure as the panes beside it (Installation, Web interface):
-    // on a wide dialog a control no longer sits a screen away from its label.
-    <div className="flex max-w-3xl flex-col">
-      {rows.map((s) => (
-        <SettingsRow
-          key={s.key}
-          setting={s}
-          draft={drafts[s.key]}
-          saving={saving === s.key}
-          onDraft={onDraft}
-          onSave={onSave}
-        />
-      ))}
+    <div className="flex flex-col gap-5">
+      {rows.length > 0 && (
+        <SettingsSection>
+          {rows.map((s) => (
+            <SettingsRow
+              key={s.key}
+              setting={s}
+              draft={drafts[s.key]}
+              saving={saving === s.key}
+              highlighted={highlighted === s.key}
+              onDraft={onDraft}
+              onSave={onSave}
+            />
+          ))}
+        </SettingsSection>
+      )}
       {tab.grafts.map((group) => <NativeCategoryGraft key={group} group={group} />)}
     </div>
   );

@@ -896,7 +896,8 @@
     "outOfRange": "Entre {min} et {max}",
     "belowMin": "Au moins {min}",
     "aboveMax": "Au plus {max}",
-    "secretConfigured": "Secret configuré"
+    "secretConfigured": "Secret configuré",
+    "restoreDefault": "Rétablir la valeur par défaut"
   },
   "devicesSettings": {
     "description": "Les appareils qui peuvent ouvrir cette machine depuis une autre interface Timon, avec les droits de votre compte. Autorisez-en un avec un code à usage unique, révoquez-le quand vous voulez.",
@@ -1139,7 +1140,9 @@
     "terminalAside": "Réglages fermés pour vous laisser le terminal.",
     "terminalBehind": "Le terminal s'est ouvert derrière les réglages. Enregistrez ou abandonnez votre modification, puis fermez les réglages pour l'atteindre.",
     "navGroup": {
+      "personal": "Personnel",
       "agents": "Agents",
+      "connections": "Connexions",
       "machine": "Cet ordinateur"
     },
     "close": "Fermer",
@@ -1308,7 +1311,9 @@
       "TIMON_GPT_LIVE_PACE": "voix conversation débit vitesse parole lent rapide",
       "TIMON_PERMISSION_FORM_TIMEOUT_MS": "formulaire question expiration délai minuteur compte à rebours autonome",
       "TIMON_ELICITATION_TIMEOUT_MS": "mcp confirmation confirmer élicitation serveur gmail agenda drive annuler expiration délai"
-    }
+    },
+    "results": "Résultats",
+    "tryAnother": "Essayez un autre mot."
   },
   "modelPool": {
     "title": "Réserve de modèles",

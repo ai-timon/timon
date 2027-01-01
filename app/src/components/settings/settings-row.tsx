@@ -1,13 +1,18 @@
 'use client';
 
 import type { ReactElement } from 'react';
-import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
+import { RotateCcw } from 'lucide-react';
 import { reportDirectoryPick, useDirectoryPicker } from '@/components/directory-browser';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/kit/actions/button';
+import { IconButton } from '@/components/kit/actions/icon-button';
+import { Input } from '@/components/kit/actions/input';
+import { PillTabs } from '@/components/kit/actions/pill-tabs';
+import { Select } from '@/components/kit/actions/select';
+import { Switch } from '@/components/kit/actions/switch';
+import { SettingsRow as Row } from '@/components/kit/display/settings-row';
+import { Tooltip } from '@/components/kit/overlays/tooltip';
 import { t } from '@/lib/i18n';
 import { settingCopy } from '@/lib/settings-copy';
-import { SegmentedChoice } from './row-controls';
 
 export type Setting = {
   key: string;
@@ -31,6 +36,9 @@ export type Setting = {
   max?: number | null;
 };
 
+/** More choices than this no longer fit beside their label as segments. */
+const SEGMENTS_MAX = 4;
+
 /** Inline sentence for a numeric draft outside the setting's bounds, null when
  *  it fits (or is not a number yet: the daemon names a type error itself). */
 export function settingRangeError(setting: Setting, draft: string): string | null {
@@ -45,28 +53,34 @@ export function settingRangeError(setting: Setting, draft: string): string | nul
   return null;
 }
 
+/**
+ * One setting of the daemon. A switch and a choice apply at once; what is typed
+ * waits as a draft for the window's save bar, or for Enter in the field.
+ */
 export function SettingsRow({
   setting,
   draft,
   saving,
+  highlighted,
   onDraft,
   onSave,
 }: {
   setting: Setting;
   draft: string | undefined;
   saving: boolean;
+  /** The row a search led to. */
+  highlighted?: boolean;
   onDraft: (key: string, value: string) => void;
   onSave: (key: string, value: string | null) => void;
 }): ReactElement {
   const label = settingCopy(setting.key, 'label', setting.label);
-  const description = settingCopy(setting.key, 'description', setting.description);
+  const copy = settingCopy(setting.key, 'description', setting.description);
   const unit = settingCopy(setting.key, 'unit', setting.unit);
   const locked = setting.source === 'env' || setting.source === 'config';
-  const choices = setting.options?.map(id => ({ id, label: settingCopy(setting.key, `options.${id}`, id) }));
-  const current = draft !== undefined ? draft : String(setting.value);
+  const choices = setting.options?.map((id) => ({ value: id, label: settingCopy(setting.key, `options.${id}`, id) }));
+  const current = draft ?? String(setting.value);
   const dirty = draft !== undefined && draft !== String(setting.value);
   const rangeError = dirty ? settingRangeError(setting, current) : null;
-  const canSave = dirty && rangeError === null;
   // The folder is read by the active machine's daemon: the OS dialog on this
   // computer's own daemon, its folder browser anywhere else (TIM-0136).
   const isDirectory = setting.input === 'directory';
@@ -77,128 +91,71 @@ export function SettingsRow({
     else reportDirectoryPick(picked);
   };
 
-  return (
-    <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[13px] font-medium leading-snug" title={setting.key}>{label}</span>
-          {setting.overridden && !locked && (
-            <span className="rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning">
-              {t('settingsPage.modified')}
-            </span>
-          )}
-          {locked && (
-            <span
-              className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-600 dark:text-sky-400"
-              title={setting.source === 'config' ? t('settingsPage.definedInConfig') : undefined}
-            >
-              {setting.source === 'config' ? t('settingsPage.definedInConfig') : t('settingsPage.forcedByEnv')}
-            </span>
-          )}
-        </div>
-        {description && (
-          <p className="mt-1 max-w-[65ch] text-[12px] leading-relaxed text-muted-foreground">
-            {description}
-          </p>
-        )}
-        {/* While the value is the default, the field already says it: the
-            default is worth a line only once it differs. The setting's key
-            stays one hover away on the label, and the search still finds it. */}
-        {/* Not for a switch: its position is the state, and "Default: false"
-            says nothing the Default button does not. */}
-        {setting.type !== 'bool' && String(setting.value) !== String(setting.default) && (
-          <p className="mt-1 text-[11px] text-muted-foreground/80">
-            {t('settingsPage.defaultValue', {
-              value: String(setting.default) === ''
-                ? t('settingsPage.empty')
-                : unit ? `${String(setting.default)} ${unit}` : choices?.find(choice => choice.id === setting.default)?.label ?? String(setting.default),
-            })}
-          </p>
-        )}
-      </div>
+  const common = {
+    title: label,
+    // The setting's key, one hover away; the search finds it too.
+    hint: setting.key,
+    description: copy || locked ? <>
+      {copy}
+      {locked && <span className="block">{t(setting.source === 'config' ? 'settingsPage.definedInConfig' : 'settingsPage.forcedByEnv')}</span>}
+    </> : undefined,
+    disabled: locked,
+    highlighted,
+    'data-setting': setting.key,
+    aside: setting.overridden && !locked ? (
+      // What a switch goes back to is the side it is not on.
+      <Tooltip label={setting.type === 'bool' ? t('settingsPage.restoreDefault') : t('settingsPage.defaultValue', { value: defaultText(setting, unit, choices) })}>
+        <IconButton size="sm" icon={<RotateCcw />} title="" aria-label={t('settingsPage.restoreDefault')} disabled={saving}
+          className="text-kit-muted-foreground" onClick={() => void onSave(setting.key, null)} />
+      </Tooltip>
+    ) : undefined,
+  };
 
-      <div className="flex shrink-0 flex-col items-end gap-1 self-start">
-        <div className={cn('flex gap-2', choices?.length ? 'flex-col items-end' : 'items-center')}>
-          {choices?.length ? (
-            <SegmentedChoice
-              name={setting.key}
-              label={label}
-              options={choices}
-              value={String(setting.value)}
-              disabled={locked || saving}
-              onChoose={(id) => void onSave(setting.key, id)}
-            />
-          ) : setting.type === 'bool' ? (
-            // The same switch as the panes around it (Appearance, Developer
-            // mode): one control for on/off across the whole dialog.
-            <Switch
-              checked={Boolean(setting.value)}
-              disabled={locked || saving}
-              aria-label={label}
-              className="my-1"
-              onCheckedChange={(checked) => void onSave(setting.key, checked ? 'true' : 'false')}
-            />
-          ) : (
-            <>
-              <input
-                type={setting.type === 'string' ? 'text' : 'number'}
-                step={setting.type === 'float' ? 'any' : undefined}
-                min={setting.type === 'string' ? undefined : setting.min ?? undefined}
-                max={setting.type === 'string' ? undefined : setting.max ?? undefined}
-                value={current}
-                aria-label={label}
-                disabled={locked}
-                aria-invalid={rangeError !== null || undefined}
-                onChange={(e) => onDraft(setting.key, e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && canSave) void onSave(setting.key, current); }}
-                className={cn(
-                  'h-7 rounded-md border border-border bg-field-page px-2 text-[12px] tabular-nums [@media_(pointer:coarse)]:text-[16px]',
-                  setting.type === 'string' ? 'w-56 max-w-full' : 'w-28',
-                  rangeError !== null && 'border-destructive',
-                  locked && 'opacity-50',
-                )}
-              />
-              {isDirectory && !locked && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-[12px]"
-                  disabled={saving}
-                  onClick={() => void browse()}
-                >
-                  {t('setupPage.browse')}
-                </Button>
-              )}
-              {isDirectory && directoryPicker.dialog}
-              {unit && <span className="text-[11px] text-muted-foreground">{unit}</span>}
-              {dirty && (
-                <Button
-                  size="sm"
-                  className="h-7 text-[12px]"
-                  disabled={saving || !canSave}
-                  onClick={() => void onSave(setting.key, current)}
-                >
-                  {t('settingsPage.save')}
-                </Button>
-              )}
-            </>
-          )}
-          {setting.overridden && !locked && (
-            <Button
-              variant="ghost"
+  if (choices?.length) {
+    const value = String(setting.value);
+    const choose = (id: string) => void onSave(setting.key, id);
+    return choices.length > SEGMENTS_MAX
+      ? <Row {...common} variant="select" control={(p) => <Select {...p} disabled={p.disabled || saving} size="sm" options={choices} value={value} onValueChange={choose} />} />
+      : <Row {...common} variant="segmented" control={({ disabled, ...p }) => (
+        <PillTabs {...p} aria-label={label} aria-disabled={disabled || saving || undefined} size="xs" options={choices} value={value} onValueChange={choose} />
+      )} />;
+  }
+  if (setting.type === 'bool') {
+    return <Row {...common} variant="switch" control={(p) => (
+      <Switch {...p} disabled={p.disabled || saving} checked={Boolean(setting.value)}
+        onCheckedChange={(checked) => void onSave(setting.key, checked ? 'true' : 'false')} />
+    )} />;
+  }
+  const text = setting.type === 'string';
+  return (
+    <Row {...common} variant={isDirectory ? 'stacked' : text ? 'select' : 'field'} error={rangeError ?? undefined}
+      control={(p) => (
+        <div className="flex min-w-0 items-center gap-2">
+          <div className={isDirectory ? 'min-w-0 flex-1' : text ? 'w-56 max-w-full' : 'w-28'}>
+            <Input
+              {...p}
               size="sm"
-              className="h-7 text-[12px] text-muted-foreground"
-              disabled={saving}
-              onClick={() => void onSave(setting.key, null)}
-            >
-              {t('settingsPage.defaultBtn')}
-            </Button>
-          )}
+              type={text ? 'text' : 'number'}
+              step={setting.type === 'float' ? 'any' : undefined}
+              min={text ? undefined : setting.min ?? undefined}
+              max={text ? undefined : setting.max ?? undefined}
+              value={current}
+              aria-invalid={rangeError !== null || undefined}
+              className={text ? undefined : 'tabular-nums'}
+              onChange={(event) => onDraft(setting.key, event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Enter' && dirty && !rangeError && !saving) void onSave(setting.key, current); }}
+            />
+          </div>
+          {unit && <span className="shrink-0 text-kit-small text-kit-muted-foreground">{unit}</span>}
+          {isDirectory && !locked && <Button size="sm" disabled={saving} onClick={() => void browse()}>{t('setupPage.browse')}</Button>}
+          {isDirectory && directoryPicker.dialog}
         </div>
-        {rangeError && (
-          <p role="alert" className="max-w-[28ch] text-right text-[11px] leading-snug text-destructive">{rangeError}</p>
-        )}
-      </div>
-    </div>
+      )} />
   );
+}
+
+function defaultText(setting: Setting, unit: string | null, choices: readonly { value: string; label: string }[] | undefined): string {
+  const value = String(setting.default);
+  if (value === '') return t('settingsPage.empty');
+  return choices?.find((choice) => choice.value === value)?.label ?? (unit ? `${value} ${unit}` : value);
 }

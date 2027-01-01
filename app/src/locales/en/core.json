@@ -896,7 +896,8 @@
     "outOfRange": "Between {min} and {max}",
     "belowMin": "At least {min}",
     "aboveMax": "At most {max}",
-    "secretConfigured": "Secret configured"
+    "secretConfigured": "Secret configured",
+    "restoreDefault": "Restore the default"
   },
   "devicesSettings": {
     "description": "Devices that can open this machine from another Timon interface, with your account's rights. Authorize one with a one-time code, revoke it whenever you want.",
@@ -1139,7 +1140,9 @@
     "terminalAside": "Settings closed so you can use the terminal.",
     "terminalBehind": "The terminal opened behind Settings. Save or discard your change, then close Settings to reach it.",
     "navGroup": {
+      "personal": "Personal",
       "agents": "Agents",
+      "connections": "Connections",
       "machine": "This computer"
     },
     "close": "Close",
@@ -1308,7 +1311,9 @@
       "TIMON_GPT_LIVE_PACE": "voice conversation speaking pace speed slow fast",
       "TIMON_PERMISSION_FORM_TIMEOUT_MS": "form question expire expiry timeout countdown autonomous",
       "TIMON_ELICITATION_TIMEOUT_MS": "mcp confirmation confirm elicitation server gmail calendar drive cancel expire timeout"
-    }
+    },
+    "results": "Results",
+    "tryAnother": "Try another word."
   },
   "modelPool": {
     "title": "Model pool",

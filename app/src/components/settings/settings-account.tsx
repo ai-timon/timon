@@ -1,45 +1,59 @@
 'use client';
 
 /**
- * The account, at the foot of Settings: who is signed in, then Profile,
- * Licence and Sign out. It used to be an avatar menu in the nav; the nav keeps
- * navigation, and everything about "me" lives with the other preferences.
+ * The account in Settings: who is signed in, at the top of the nav, and
+ * signing out, at the foot of their page. It used to be an avatar menu in the
+ * app's nav; that one keeps navigation, and everything about "me" lives with
+ * the other preferences.
  *
- * Profile and Licence open in the dialog's own pane, like a category. The
- * plugins acting for the account are a tab of Security, not an entry here.
+ * The plugins acting for the account are a tab of Security, not an entry here.
  */
 import { useState, type ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
-import { KeyRound, LogOut, UserRound } from 'lucide-react';
-import { UserAvatar } from '@/components/user-avatar';
+import { Button } from '@/components/kit/actions/button';
+import { Avatar } from '@/components/kit/display/avatar';
+import { ListRow } from '@/components/kit/display/list-row';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { NavItem } from '@/components/kit/overlays/nav-item';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { cn } from '@/components/kit/cn';
 import { useMe } from '@/hooks/use-me';
-import { actingUser } from '@/lib/auth';
-import { isPageSurfaceAllowed, useCapabilities } from '@/lib/capabilities';
+import type { PublicUser } from '@/lib/auth';
 import { forgetAllChatMissions } from '@/lib/chat-mission-cache';
 import { forgetAccountPrivateStorage } from '@/lib/account-private-storage';
-import type { SettingsAccountView } from '@/lib/settings-layout';
+import { clearSettingsDrafts } from '@/lib/settings-drafts';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
 
-const ACTIVE = 'bg-foreground/[0.08] font-medium text-foreground';
-const ROW = 'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-muted-foreground transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground motion-reduce:transition-none';
+const nameOf = (user: PublicUser): string => user.name.trim() || user.email;
 
-export function SettingsAccount({
-  className,
-  view,
-  onSelect,
-}: {
-  className?: string;
-  /** The account view on screen, if any. */
-  view: SettingsAccountView | null;
-  onSelect: (view: SettingsAccountView) => void;
+/** The signed-in account, over the categories. Opens its page. */
+export function SettingsAccountEntry({ variant, active, onSelect }: {
+  variant: 'full' | 'rail' | 'page';
+  active: boolean;
+  onSelect: () => void;
 }): ReactElement | null {
-  const me = useMe();
-  const caps = useCapabilities();
+  const user = useMe()?.user;
+  if (!user) return null;
+  const name = nameOf(user);
+  if (variant === 'rail') {
+    return (
+      <NavItem href="?settings=profile" variant="rail" label={t('session.account')} active={active}
+        icon={<Avatar name={name} src={user.avatar_url ?? undefined} size="dense" decorative />}
+        onClick={(event) => { event.preventDefault(); onSelect(); }} />
+    );
+  }
+  return (
+    <ListRow title={name} subtitle={t('session.account')} variant={active ? 'selected' : 'default'} onClick={onSelect}
+      head={<Avatar name={name} src={user.avatar_url ?? undefined} decorative />}
+      className={cn('shrink-0', variant === 'page' ? 'rounded-kit-card [--kit-fill:var(--kit-surface-1)]' : active && '[--kit-fill:var(--kit-surface-0)]')} />
+  );
+}
+
+/** Signing out, in its own group at the foot of the account's page. */
+export function SettingsSession(): ReactElement | null {
+  const user = useMe()?.user;
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-
-  const user = me?.user;
   if (!user) return null;
 
   async function logout(): Promise<void> {
@@ -48,6 +62,7 @@ export function SettingsAccount({
       await fetch('/api/ui/auth/logout', { method: 'POST' });
       // A soft navigation keeps this module alive for whoever signs in next.
       forgetAllChatMissions();
+      clearSettingsDrafts();
       // And the browser's storage outlives the session: drafts, recalled prompts, picked accounts.
       forgetAccountPrivateStorage();
       router.replace('/login');
@@ -56,32 +71,10 @@ export function SettingsAccount({
     }
   }
 
-  const label = user.name.trim() || user.email;
-
   return (
-    <div role="group" aria-label={t('session.account')} className={cn('space-y-0.5 pt-3', className)}>
-      <div className="flex items-center gap-2.5 px-2.5 pb-2">
-        <UserAvatar user={user} />
-        <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-[13px] text-foreground">{label}</span>
-          <span className="block truncate text-[11px] text-muted-foreground">{user.email}</span>
-        </span>
-      </div>
-      <button type="button" aria-current={view === 'profile' ? 'page' : undefined} onClick={() => onSelect('profile')} className={cn(ROW, view === 'profile' && ACTIVE)}>
-        <UserRound className="size-4 shrink-0" aria-hidden />
-        {t('session.profile')}
-      </button>
-      {/* The licence page is the active machine's: its admin decides. */}
-      {actingUser(me)?.is_superadmin && isPageSurfaceAllowed(caps, '/license') && (
-        <button type="button" aria-current={view === 'license' ? 'page' : undefined} onClick={() => onSelect('license')} className={cn(ROW, view === 'license' && ACTIVE)}>
-          <KeyRound className="size-4 shrink-0" aria-hidden />
-          {t('session.license')}
-        </button>
-      )}
-      <button type="button" disabled={busy} onClick={() => { void logout(); }} className={cn(ROW, 'disabled:opacity-50')}>
-        <LogOut className="size-4 shrink-0" aria-hidden />
-        {t('session.logout')}
-      </button>
-    </div>
+    <SettingsSection>
+      <SettingsRow variant="action" title={nameOf(user)} description={user.email}
+        control={(props) => <Button {...props} aria-labelledby={undefined} size="sm" disabled={busy} onClick={() => { void logout(); }}>{t('session.logout')}</Button>} />
+    </SettingsSection>
   );
 }

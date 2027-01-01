@@ -849,7 +849,8 @@
     "outOfRange": "Zwischen {min} und {max}",
     "belowMin": "Mindestens {min}",
     "aboveMax": "Höchstens {max}",
-    "secretConfigured": "Geheimnis konfiguriert"
+    "secretConfigured": "Geheimnis konfiguriert",
+    "restoreDefault": "Standard wiederherstellen"
   },
   "devicesSettings": {
     "description": "Geräte, die diesen Rechner von einer anderen Timon-Oberfläche aus öffnen können, mit den Rechten deines Kontos. Autorisiere eines mit einem Einmalcode und widerrufe es, wann du willst.",
@@ -1090,7 +1091,9 @@
   "settingsDialog": {
     "backToSettings": "Zurück zu den Einstellungen",
     "navGroup": {
+      "personal": "Persönlich",
       "agents": "Agenten",
+      "connections": "Verbindungen",
       "machine": "Dieser Computer"
     },
     "close": "Schließen",
@@ -1239,7 +1242,9 @@
       "TIMON_GPT_LIVE_ENABLED": "sprache unterhaltung openai realtime",
       "TIMON_GPT_LIVE_PACE": "sprache unterhaltung sprechtempo geschwindigkeit langsam schnell",
       "TIMON_PERMISSION_FORM_TIMEOUT_MS": "formular frage ablauf timeout countdown autonom"
-    }
+    },
+    "results": "Ergebnisse",
+    "tryAnother": "Versuche ein anderes Wort."
   },
   "fallbackSettings": {
     "preferred": "Bevorzugter Anbieter",

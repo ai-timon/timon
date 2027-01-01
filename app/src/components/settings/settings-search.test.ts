@@ -1,6 +1,6 @@
 /**
  * The search field and its results, over a small layout: typing narrows the
- * list live, a section opens its tab, a row is editable where it stands and
+ * list live, a section opens its tab, a row leads to where it is changed and
  * the cross empties the field.
  */
 import assert from 'node:assert/strict';
@@ -69,8 +69,9 @@ async function harness(env: Parameters<Parameters<typeof withDom>[0]>[0]) {
       React.createElement(SettingsSearchField, { value: query, onChange: setQuery }),
       results && React.createElement(SettingsSearchResultsView, {
         query, results, categoryLabel: (id: string) => id, tabLabel: (_c: string, tab: { id: string }) => tab.id,
-        onOpen: (target: unknown) => { opened.push(target); setQuery(''); },
-        renderRow: (key: string) => React.createElement('div', { 'data-row': key }, key),
+        onOpen: (target: unknown, row?: string) => { opened.push(row ? { target, row } : target); setQuery(''); },
+        rowCopy: (key: string) => ({ label: key, description: null }),
+        onClear: () => setQuery(''),
       }),
     );
   }
@@ -83,7 +84,7 @@ async function harness(env: Parameters<Parameters<typeof withDom>[0]>[0]) {
       input.dispatchEvent(new env.dom.window.Event('input', { bubbles: true }));
     });
   };
-  const rowsShown = () => Array.from(document.querySelectorAll('[data-row]')).map((el) => el.getAttribute('data-row'));
+  const rowsShown = () => Array.from(document.querySelectorAll('[data-hit^="TIMON_"]')).map((el) => el.getAttribute('data-hit'));
   return { input, type, rowsShown, opened };
 }
 
@@ -115,18 +116,23 @@ test('a section result opens its tab; the cross clears the field and the results
   await withDom(async (env) => {
     const { input, type, opened } = await harness(env);
     await type('cooldown');
-    const section = Array.from(document.querySelectorAll('section button')).find((b) => /fallback/.test(b.textContent ?? ''));
+    const section = document.querySelector<HTMLElement>('[data-hit="models/fallback"] button');
     assert.ok(section, 'the Auto switch pane is offered');
-    await env.React.act(async () => { (section as HTMLElement).click(); });
+    await env.React.act(async () => { section.click(); });
     assert.deepEqual(opened, [{ category: 'models', tab: 'fallback' }]);
     assert.equal(input.value, '');
+
+    await type('live');
+    assert.match(document.querySelector('section h3')?.textContent ?? '', /^missions › /, 'named by the place it sits in');
+    await env.React.act(async () => { document.querySelector<HTMLElement>('[data-hit="TIMON_MAX_LIVE_MISSIONS"] button')!.click(); });
+    assert.deepEqual(opened.slice(1), [{ target: { category: 'missions', tab: 'execution' }, row: 'TIMON_MAX_LIVE_MISSIONS' }], 'a row leads to itself');
 
     await type('live');
     const clear = document.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]');
     assert.ok(clear, 'a clear button once there is text');
     await env.React.act(async () => { clear.click(); });
     assert.equal(input.value, '');
-    assert.equal(document.querySelectorAll('[data-row]').length, 0);
+    assert.equal(document.querySelectorAll('[data-hit]').length, 0);
     assert.equal(document.querySelectorAll('button[aria-label="Clear search"]').length, 0);
   });
 });
