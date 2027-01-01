@@ -14,7 +14,7 @@
  */
 
 import { PassThrough } from 'node:stream';
-import { AcpTransport } from './transport.js';
+import { AcpTransport, type AcpTransportOptions } from './transport.js';
 
 /** What of a `ProviderConversation` this module uses. */
 export type AcpConversation = {
@@ -38,7 +38,7 @@ export type AcpConversationTransport = {
 };
 
 export function acpTransportOver(
-  conversation: AcpConversation, options: { requestTimeoutMs?: number } = {},
+  conversation: AcpConversation, options: Pick<AcpTransportOptions, 'requestTimeoutMs' | 'onSessionUpdate'> = {},
 ): AcpConversationTransport {
   const stdin = new PassThrough();
   const stdout = new PassThrough();
@@ -49,6 +49,7 @@ export function acpTransportOver(
   const transport = new AcpTransport({
     io: { stdin, stdout },
     ...(options.requestTimeoutMs !== undefined ? { requestTimeoutMs: options.requestTimeoutMs } : {}),
+    ...(options.onSessionUpdate ? { onSessionUpdate: options.onSessionUpdate } : {}),
   });
   let stopped: Promise<void> | null = null;
   return {

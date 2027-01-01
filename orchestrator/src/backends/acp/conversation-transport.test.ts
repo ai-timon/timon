@@ -54,6 +54,22 @@ test('requests go out as lines and the answers come back through onData', async 
   }
 });
 
+test('a probe that asks for them hears the session updates', async () => {
+  const agent = peer((line, say) => {
+    const m = JSON.parse(line) as { id: number };
+    say(`${JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's-1', update: {} } })}\n`);
+    say(`${JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: 1 } })}\n`);
+  });
+  const heard: unknown[] = [];
+  const channel = acpTransportOver(agent.conversation, { onSessionUpdate: (params) => heard.push(params) });
+  try {
+    await channel.transport.initialize();
+    assert.deepEqual(heard, [{ sessionId: 's-1', update: {} }]);
+  } finally {
+    await channel.stop();
+  }
+});
+
 test('a process that ends mid-request fails the request, it does not hang it', async () => {
   const agent = peer((_line, _say, end) => end());
   const channel = acpTransportOver(agent.conversation, { requestTimeoutMs: 5_000 });

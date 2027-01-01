@@ -36,7 +36,7 @@ import { createProviderBinary } from '../../backends/provider-binary.js';
 import { providerMcpPlan } from '../../backends/provider-mcp.js';
 import { PERMISSION_MODES, type PermissionMode } from '../../backends/permission-models.js';
 import { beginProviderSwap, registerProvider, registerTrustedProfile, ProviderDefinitionError } from '../../backends/registry.js';
-import type { BackendProfile } from '../../backends/types.js';
+import type { BackendProfile, ProfileRuntime, UsageProbeOptions } from '../../backends/types.js';
 import {
   ArchiveError, extractTarGz, extractZip, installRaw, type ExtractLimits, DEFAULT_EXTRACT_LIMITS,
 } from './archive.js';
@@ -49,6 +49,7 @@ import {
   acpRegistryPaths, hashTree, readState, writeState, type InstalledAgent,
 } from './store.js';
 import { authMethodViews, registrySignIn, type AuthMethodView } from './sign-in.js';
+import { createVibeUsage, VIBE_USAGE_CONVERSATION_MS } from './vibe-usage.js';
 
 export const ACP_REGISTRY_OWNER = 'acp-registry';
 const REGISTRY_MAX_BYTES = 5 * 1024 * 1024;
@@ -265,8 +266,22 @@ function defaultRegister(agent: InstalledAgent, command: string, icon: string | 
     // The one program this agent runs is the installed command, whatever label the definition declares it under.
     binary: { converse: (_label, args, options) => binary.api.converse(command, args, options) },
   }, registryAgentSpec(agent, command, icon));
-  // An ACP row has no field for the modes an agent is offered in: the definition carries them.
-  const definition = { ...defined, permission: { ...defined.permission, supportedModes: registrySupportedModes(agent.id) } };
+  // The one registry agent that can say what is left on the account's plan.
+  const planUsage = agent.id === 'mistral-vibe'
+    ? createVibeUsage({ open: () => binary.api.converse(command, agent.args, { timeoutMs: VIBE_USAGE_CONVERSATION_MS }) })
+    : null;
+  // An ACP row has no field for the modes an agent is offered in, nor for a gauge: the definition carries them.
+  const definition = {
+    ...defined,
+    permission: { ...defined.permission, supportedModes: registrySupportedModes(agent.id) },
+    ...(planUsage ? {
+      usage: {
+        // Another profile on this dialect brings its own environment, and may sign in to another account.
+        probe: async (profile?: ProfileRuntime, options?: UsageProbeOptions) =>
+          (profile && profile.id !== profileId ? null : planUsage(options)),
+      },
+    } : {}),
+  };
   let offProvider: () => void;
   try {
     offProvider = registerProvider(ACP_REGISTRY_OWNER, definition);
