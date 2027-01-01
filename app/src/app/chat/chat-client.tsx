@@ -1928,9 +1928,6 @@ export function ChatClient({
   // The person's pins older than the list (`?pinned=1`): kept apart too, for
   // the same reason — the bind picks by activity, never a pin of long ago.
   const [missionPins, setMissionPins] = useState<MissionSummary[]>([]);
-  // The list holds only its first rows (`?first=`), the rest on its way: the
-  // rail's filters and counts say so instead of "none".
-  const [missionsPartial, setMissionsPartial] = useState(false);
   // A title the daemon writes (generated as a first turn starts, renamed
   // from another tab) lands in the rail at once, without waiting for the poll.
   useEffect(() => sseOn('mission_title_changed', (ev) => {
@@ -3050,7 +3047,6 @@ export function ChatClient({
         setMissions(page.list);
         setMissionAncestors(page.ancestors);
         setMissionPins(page.pins);
-        setMissionsPartial(page.partial);
         if (!page.partial) missionsWholeFor.current = scope;
       };
       // The first read of a list asks for what fills a screen, then for the
@@ -6447,7 +6443,6 @@ export function ChatClient({
       missions: railMissions,
       missionAncestors,
       missionPins,
-      missionsPartial,
       delegations,
       currentMissionId,
       thinking,
@@ -6457,7 +6452,7 @@ export function ChatClient({
       onKill: killMission,
       onMissionsChanged: reloadMissions,
     }),
-    [agentId, agent, railSlug, agentRole, projectColor, projectIcon, railMissions, missionAncestors, missionPins, missionsPartial, delegations, currentMissionId, thinking, choisirMission, nouvelleConversation, newMission, killMission, reloadMissions],
+    [agentId, agent, railSlug, agentRole, projectColor, projectIcon, railMissions, missionAncestors, missionPins, delegations, currentMissionId, thinking, choisirMission, nouvelleConversation, newMission, killMission, reloadMissions],
   );
 
   // What only the mission sheet reads: a separate memo so the cost and tokens,

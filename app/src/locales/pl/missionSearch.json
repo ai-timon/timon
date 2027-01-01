@@ -1,0 +1,24 @@
+{
+  "missionSearch": {
+    "placeholder": "Szukaj",
+    "label": "Szukaj misji po id lub treści rozmowy",
+    "clear": "Wyczyść wyszukiwanie",
+    "searching": "Wyszukiwanie…",
+    "failed": "Wyszukiwanie nie powiodło się. Spróbuj ponownie za chwilę.",
+    "none": "Żadna misja nie pasuje do „{q}”.",
+    "indexing": "Historia jest wciąż indeksowana: starszych misji może brakować.",
+    "count": "{count, plural, one {# misja} few {# misje} many {# misji} other {# misji}}",
+    "archived": "Zarchiwizowana",
+    "byDate": "Szukaj po dacie",
+    "activeDay": "z misjami",
+    "range": "{from} – {to}",
+    "noneThen": "Brak misji.",
+    "countMore": "{count, plural, one {Najnowsza misja} few {# najnowsze misje} many {# najnowszych misji} other {# najnowszej misji}}",
+    "period": {
+      "today": "Dzisiaj",
+      "yesterday": "Wczoraj",
+      "week": "Ostatnie 7 dni",
+      "month": "Ten miesiąc"
+    }
+  }
+}

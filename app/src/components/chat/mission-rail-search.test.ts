@@ -1,162 +1,84 @@
-/**
- * The Missions widget's search field (TODO #1049): typing queries the
- * daemon's search, the results show a highlighted excerpt, the agent and the
- * date, a click reopens the mission, and an empty field gives the normal list
- * back. An archived mission carries its badge once the daemon says so.
- */
+/** The search of the missions list: words, dates, a group, and what its results offer. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { waitUntil } from '../../lib/test-wait';
+import { isSearching, missionSearchUrl, NO_SEARCH, periodShortcuts, readMissionSearchAnswer, resultMoment } from '@/lib/mission-rail-search';
+import { DAY, NOW, conversation, daemon, openRail } from './mission-rail.fixture';
 
-import type { MissionSummary } from './chat-types';
-import { missionSearchQuery, missionSearchUrl, readMissionSearchAnswer } from '../../lib/mission-rail-search';
+const found = (id: string, title: string, more: object = {}) => ({
+  mission_id: id, agent_name: 'demo.main', status: 'completed', started_at: NOW - 9 * DAY, ts: NOW - 2 * DAY, title, task_id: null, task_title: null,
+  mission: title, project: 'demo', match: 'text', role: 'user', fragments: 1, excerpt: [{ text: 'the ', match: false }, { text: 'code', match: true }], ...more,
+});
+const list = { pages: { '': { conversations: [conversation('m-1', 'Current')] } } };
 
-const requests: string[] = [];
+test('typing searches, a result opens its mission, clearing gives the list back', async () => {
+  const ui = await openRail(daemon({ ...list, found: [found('m-7', 'Coupons'), found('m-8', 'Older', { ts: NOW - 5 * DAY, archived: true })] }));
+  const results = () => ui.all('[data-mission-search-row]');
+  try {
+    await ui.until(() => !!ui.row('m-1'), 'the list');
+    await ui.type('code');
+    await ui.until(() => results().length === 2, 'the results');
+    assert.equal(ui.row('m-1'), null);
+    assert.equal(results()[0]!.querySelector('mark')?.textContent, 'code');
+    assert.ok(results()[1]!.hasAttribute('data-mission-archived'));
+    assert.equal(ui.all('[data-missions-section]').length, 2, 'one section per day');
+    await ui.click(results()[0]!.querySelector('button'));
+    assert.equal(ui.picked[0]?.id, 'm-7');
+    await ui.type('');
+    await ui.until(() => !!ui.row('m-1'), 'the list again');
+  } finally { await ui.close(); }
+});
 
-function install(key: string, value: unknown) {
-  Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
-}
+test('a day picked in the field\'s calendar searches without a word, and its tag takes it off', async () => {
+  const ui = await openRail(daemon({ ...list, found: [found('m-7', 'Coupons', { match: 'period', excerpt: [], active_at: NOW })] }));
+  try {
+    await ui.until(() => !!ui.row('m-1'), 'the list');
+    await ui.click(ui.all('button').find((node) => /date/i.test(node.getAttribute('aria-label') ?? '')));
+    const today = () => ui.all('button', document).find((node) => node.textContent?.trim() === 'Today');
+    await ui.until(() => !!today(), 'the calendar');
+    assert.ok(document.querySelector('[role="grid"]'));
+    await ui.until(() => ui.asked('/missions/days').length > 0, 'the days that had missions');
+    await ui.click(today());
+    await ui.until(() => ui.all('[data-mission-search-row]').length === 1, 'the results');
+    const url = new URL(ui.asked('/missions/find')[0]!.url, 'http://localhost');
+    assert.equal(url.searchParams.get('q'), null);
+    const since = Number(url.searchParams.get('since'));
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    assert.equal(since, midnight.getTime());
+    await ui.click(ui.host.querySelector('[data-mission-search-results] button'));
+    await ui.until(() => !!ui.row('m-1'), 'the list again');
+  } finally { await ui.close(); }
+});
 
-const RESULTS = {
-  q: 'mobile apps',
-  indexing: false,
-  results: [
-    {
-      mission_id: '51e1a754-0000-4000-8000-000000000001', agent_name: 'acme.main', status: 'completed',
-      started_at: 1, ts: Date.now() - 60_000, title: 'Mobile apps plan', task_id: null, task_title: null,
-      mission: 'plan the mobile apps', match: 'text', role: 'assistant', fragments: 3,
-      excerpt: [{ text: 'the ', match: false }, { text: 'mobile', match: true }, { text: ' apps ship', match: false }],
-    },
-    {
-      mission_id: '9a0b0c0d-0000-4000-8000-000000000002', agent_name: 'acme.coder', status: 'completed',
-      started_at: 1, ts: Date.now() - 120_000, title: 'Old mobile spike', task_id: null, task_title: null,
-      mission: 'spike', match: 'text', role: 'prompt', fragments: 1, archived: true,
-      excerpt: [{ text: 'mobile', match: true }],
-    },
-  ],
-};
-
-async function setupDom() {
-  const { JSDOM } = await import('jsdom');
-  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
-  for (const key of [
-    'window', 'self', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'Element', 'Node', 'NodeFilter',
-    'DocumentFragment', 'MutationObserver', 'CustomEvent', 'Event', 'InputEvent', 'MouseEvent', 'KeyboardEvent', 'getComputedStyle',
-    'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'sessionStorage',
-  ] as const) install(key, key === 'self' ? dom.window : (dom.window as unknown as Record<string, unknown>)[key]);
-  install('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-  install('IS_REACT_ACT_ENVIRONMENT', true);
-  install('fetch', async (input: string) => {
-    const url = String(input);
-    if (url.startsWith('/api/ui/missions/find')) {
-      requests.push(url);
-      return new Response(JSON.stringify(RESULTS), { status: 200, headers: { 'content-type': 'application/json' } });
-    }
-    return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
-  });
-  return dom;
-}
-
-function mission(id: string, title: string): MissionSummary {
-  return { id, mission: title, title, status: 'completed', running: false, started_at: 1, ended_at: 2 };
-}
-
-test('typing searches, a result reopens its mission, clearing gives the list back', async () => {
-  const dom = await setupDom();
-  const React = await import('react');
-  install('React', React);
-  const { createRoot } = await import('react-dom/client');
-  const { MissionRail } = await import('./mission-rail');
-  const picked: string[] = [];
-
-  const host = document.createElement('div');
-  document.body.appendChild(host);
-  const root = createRoot(host);
-  await React.act(async () => {
-    root.render(React.createElement(MissionRail, {
-      agentId: 'acme.main',
-      missions: [mission('m-list', 'A mission of the normal list')],
-      currentMissionId: null,
-      onPick: (id: string) => { picked.push(id); },
-      onNew: () => {},
-    }));
-  });
-  const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);
-  const input = () => document.querySelector<HTMLInputElement>('input[type="search"]');
-  const type = async (value: string) => {
-    const el = input()!;
-    const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!;
-    await React.act(async () => {
-      setter.call(el, value);
-      el.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
-    });
-  };
-
-  const toggle = () => document.querySelector<HTMLButtonElement>('[data-mission-search-toggle]')!;
-  const escape = async () => {
-    await React.act(async () => {
-      input()!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    });
-  };
-
-  await until(() => !!toggle(), 'the magnifier');
-  assert.equal(input(), null, 'the field hides behind the magnifier');
-  assert.equal(toggle().getAttribute('aria-pressed'), 'false');
-  await React.act(async () => { toggle().click(); });
-  await until(() => !!input(), 'the search field');
-  assert.equal(document.activeElement, input(), 'opening puts the cursor in the field');
-  assert.equal(toggle().getAttribute('aria-pressed'), 'true', 'the magnifier stays active while the field is open');
-  assert.ok(document.body.textContent?.includes('A mission of the normal list'));
-  assert.equal(requests.length, 0, 'an empty field asks nothing');
-
-  await type('mobile apps');
-  await until(() => document.querySelectorAll('[data-mission-search-row]').length === 2, 'the two results');
-  assert.equal(requests.length, 1, 'keystrokes are debounced into one request');
-  assert.ok(requests[0]?.includes('q=mobile+apps'));
-  assert.ok(!document.body.textContent?.includes('A mission of the normal list'), 'the results replace the list');
-
-  const first = document.querySelector<HTMLElement>('[data-mission-search-row="51e1a754-0000-4000-8000-000000000001"]')!;
-  assert.equal(first.querySelector('mark')?.textContent, 'mobile');
-  assert.ok(first.textContent?.includes('acme.main'), 'the agent is shown');
-  assert.ok(!first.querySelector('[data-mission-archived]'), 'a live mission carries no archive badge');
-  const archived = document.querySelector<HTMLElement>('[data-mission-search-row="9a0b0c0d-0000-4000-8000-000000000002"]')!;
-  assert.ok(archived.hasAttribute('data-mission-archived'), 'an archived mission carries its badge');
-
-  await React.act(async () => { first.querySelector<HTMLButtonElement>('button')!.click(); });
-  assert.deepEqual(picked, ['51e1a754-0000-4000-8000-000000000001']);
-
-  await React.act(async () => { toggle().click(); });
-  assert.ok(input(), 'a field holding a query does not close on the magnifier');
-  assert.equal(document.activeElement, input(), 'the magnifier brings the cursor back to it');
-
-  await type('   ');
-  await until(() => !!document.body.textContent?.includes('A mission of the normal list'), 'the normal list back');
-  assert.equal(document.querySelectorAll('[data-mission-search-row]').length, 0);
-
-  await escape();
-  assert.equal(input()?.value, '', 'Escape on a query empties the field');
-  assert.ok(input(), 'and keeps it open');
-  await escape();
-  assert.equal(input(), null, 'Escape on an empty field closes it');
-  assert.equal(document.activeElement, toggle(), 'the focus goes back to the magnifier');
-  assert.equal(toggle().getAttribute('aria-pressed'), 'false');
-
-  await React.act(async () => { toggle().click(); });
-  await until(() => !!input(), 'the field again');
-  await React.act(async () => { toggle().click(); });
-  assert.equal(input(), null, 'the magnifier closes an empty field');
-
-  await React.act(async () => { root.unmount(); });
-  host.remove();
+test('a search result restores or archives from its right-click menu', async () => {
+  const ui = await openRail(daemon({ ...list, found: [found('m-8', 'Older', { archived: true })] }));
+  try {
+    await ui.type('code');
+    const result = () => ui.host.querySelector('[data-mission-search-row="m-8"]');
+    await ui.until(() => !!result(), 'the result');
+    const open = () => ui.React.act(async () => { result()!.dispatchEvent(new ui.dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+    await open();
+    assert.equal(ui.item('Rename'), undefined, 'the rest of the menu would be a guess');
+    await ui.click(ui.item('Restore'));
+    await ui.until(() => !result()!.hasAttribute('data-mission-archived') && ui.asked('/m-8/unarchive').length === 1, 'the badge to go');
+    await open();
+    assert.ok(ui.item('Archive'));
+  } finally { await ui.close(); }
 });
 
 test('the query and the answer are read defensively', () => {
-  assert.equal(missionSearchQuery('   '), null);
-  assert.equal(missionSearchQuery(' 51e1 '), '51e1');
-  assert.equal(missionSearchUrl('"rate limit" bill*'), '/api/ui/missions/find?q=%22rate+limit%22+bill*&limit=30');
-  const answer = readMissionSearchAnswer({ results: [{ mission_id: 'x', agent_name: 'a', ts: 1 }, { nope: true }], indexing: true });
+  assert.equal(isSearching(NO_SEARCH), false);
+  assert.equal(isSearching({ ...NO_SEARCH, q: '  ' }), false);
+  assert.equal(isSearching({ ...NO_SEARCH, group: { id: 'jobs:shop', title: 'Shop' } }), true);
+  const query = new URL(missionSearchUrl({ q: ' code ', period: { from: '2026-12-24', to: '2026-12-26' }, group: { id: 'jobs:shop', title: 'Shop' } }, 'c1'), 'http://localhost').searchParams;
+  assert.deepEqual([query.get('q'), query.get('group'), query.get('before')], ['code', 'jobs:shop', 'c1']);
+  assert.equal(Number(query.get('since')), new Date(2026, 11, 24).getTime());
+  assert.equal(Number(query.get('until')), new Date(2026, 11, 27).getTime() - 1, 'the last day counts whole');
+  const answer = readMissionSearchAnswer({ results: [found('m-1', 'A', { excerpt: null }), { nope: 1 }, null], next: 4 });
   assert.equal(answer.results.length, 1);
-  assert.deepEqual(answer.results[0]?.excerpt, []);
-  assert.equal(answer.indexing, true);
-  assert.deepEqual(readMissionSearchAnswer(null), { results: [], indexing: false });
+  assert.deepEqual(answer.results[0]!.excerpt, []);
+  assert.equal(answer.next, null);
+  assert.deepEqual(readMissionSearchAnswer('x'), { results: [], indexing: false, next: null });
+  assert.equal(resultMoment({ ...answer.results[0]!, match: 'period', active_at: 7 }), 7);
+  assert.deepEqual(periodShortcuts(new Date(2027, 0, 1, 9)).map(({ period }) => `${period.from}/${period.to}`),
+    ['2027-01-01/2027-01-01', '2026-12-31/2026-12-31', '2026-12-26/2027-01-01', '2027-01-01/2027-01-01']);
 });

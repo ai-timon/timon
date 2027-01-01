@@ -1,0 +1,24 @@
+{
+  "missionSearch": {
+    "placeholder": "Zoeken",
+    "label": "Missies zoeken op id of op wat er is gezegd",
+    "clear": "Zoekopdracht wissen",
+    "searching": "Zoeken…",
+    "failed": "Zoeken is mislukt. Probeer het zo opnieuw.",
+    "none": "Geen missie komt overeen met “{q}”.",
+    "indexing": "De geschiedenis wordt nog geïndexeerd: oudere missies kunnen ontbreken.",
+    "count": "{count, plural, one {# missie} other {# missies}}",
+    "archived": "Gearchiveerd",
+    "byDate": "Zoeken op datum",
+    "activeDay": "met missies",
+    "range": "{from} – {to}",
+    "noneThen": "Geen missie gevonden.",
+    "countMore": "{count, plural, one {De nieuwste missie} other {De nieuwste # missies}}",
+    "period": {
+      "today": "Vandaag",
+      "yesterday": "Gisteren",
+      "week": "Laatste 7 dagen",
+      "month": "Deze maand"
+    }
+  }
+}
