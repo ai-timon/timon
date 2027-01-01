@@ -161,6 +161,11 @@ export const display: Record<string, Example> = {
         {tasks.slice(0, 4).filter((task, index) => index !== 3).map(({ tim, name, state, title }) => <ListRow key={name} title={name} head={<Tim name={tim} state={state} />} subtitle={title} time="10:24"
           status={<StatusPill state={state} />} variant={chosen === name ? 'selected' : 'default'} onClick={() => choose(name)} />)}
       </div></Surface></div></Row>
+      <Row label="In a narrow list: titles on two lines, and a second level"><div style={{ width: '100%', maxWidth: 300 }}><Surface pad={4}>
+        <ListRow title="Put the spring catalogue online before Friday" titleLines={2} head={<Tim name="indigo" state="working" />} subtitle="Indigo" time="14:32" />
+        <ListRow level={2} title="Layout and pictures of the opening article" titleLines={2} status={<StatusDot state="waiting" />} subtitle="Maple" time="14:08" />
+        <ListRow level={2} title="Shipping costs by country" titleLines={2} status={<StatusDot state="done" />} subtitle="Moss" time="10:15" />
+      </Surface></div></Row>
     </>;
   },
   SettingsRow() {
