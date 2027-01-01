@@ -7,6 +7,8 @@
  */
 import { useEffect, useId, useRef, type FormEvent, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { Button } from '@/components/kit/actions/button';
+import { cn } from '@/components/kit/cn';
+import { KIT_FOCUS } from '@/components/kit/states';
 import { t } from '@/lib/i18n';
 
 const FIELD = 'input:not(:disabled):not([type=hidden]):not([type=file]), select:not(:disabled), textarea:not(:disabled)';
@@ -28,7 +30,8 @@ export function RowForm({ title, description, children, submitLabel, disabled = 
   useEffect(() => {
     const node = form.current;
     const opener = document.activeElement;
-    node?.querySelector<HTMLElement>(FIELD)?.focus({ preventScroll: true });
+    // Nothing to fill in, only to read and accept: the form itself, never its button.
+    (node?.querySelector<HTMLElement>(FIELD) ?? node)?.focus({ preventScroll: true });
     node?.scrollIntoView?.({ block: 'nearest' });
     return () => {
       // Only when the focus would be lost with the form.
@@ -36,7 +39,7 @@ export function RowForm({ title, description, children, submitLabel, disabled = 
     };
   }, []);
   return (
-    <form {...data} ref={form} aria-labelledby={id} className="flex min-w-0 flex-col gap-4 py-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-kit-fast"
+    <form {...data} ref={form} tabIndex={-1} aria-labelledby={id} className={cn('flex min-w-0 flex-col gap-4 rounded-kit-item py-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-kit-fast', KIT_FOCUS)}
       onKeyDown={(event: KeyboardEvent) => {
         if (event.key !== 'Escape' || event.defaultPrevented || busy) return;
         event.preventDefault();

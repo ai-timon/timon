@@ -1,34 +1,34 @@
 'use client';
 
 /**
- * The confirmation a provider plugin's programs are allowed through: it names
- * every path the DAEMON resolved (never one typed here) and what the plugin
- * reads, and nothing is authorized before its confirm button. Shared by the
- * Providers settings and the Program section of a provider page.
+ * The confirmation a provider plugin's programs are allowed through, unfolded
+ * under the row that asks for it: it names every path the DAEMON resolved
+ * (never one typed here) and what the plugin reads, and nothing is authorized
+ * before its confirm button. Mounted only while it is open.
  */
 import { useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
 import { ConsentLines } from '@/components/provider-consent';
-import { Dialog } from '@/components/kit/overlays/dialog';
+import { RowForm } from '@/components/provider-page/row-form';
 import { authorizeProvider, pathsToAuthorize, type ProviderPlugin } from '@/lib/providers';
 import { t } from '@/lib/i18n';
 
-export function ProviderAuthorizeDialog({ provider, onClose, onAuthorized }: {
-  /** The provider to review; `null` keeps the dialog closed. */
-  provider: ProviderPlugin | null;
+export function ProviderAuthorizeForm({ provider, onClose, onAuthorized }: {
+  provider: ProviderPlugin;
   onClose: () => void;
   /** After the daemon granted the paths: read the provider again. */
-  onAuthorized: () => void | Promise<void>;
+  onAuthorized?: () => void | Promise<void>;
 }): ReactElement {
   const [busy, setBusy] = useState(false);
+  const paths = pathsToAuthorize(provider.binaries);
 
-  const authorize = async (target: ProviderPlugin): Promise<void> => {
+  const authorize = async (): Promise<void> => {
     setBusy(true);
     try {
-      await authorizeProvider(target.id, pathsToAuthorize(target.binaries));
+      await authorizeProvider(provider.id, paths);
       onClose();
-      toast.success(t('providersSettings.plugins.authorized', { name: target.label }));
-      await onAuthorized();
+      toast.success(t('providersSettings.plugins.authorized', { name: provider.label }));
+      await onAuthorized?.();
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -37,16 +37,16 @@ export function ProviderAuthorizeDialog({ provider, onClose, onAuthorized }: {
   };
 
   return (
-    <Dialog
-      open={provider !== null}
-      onOpenChange={(open) => { if (!open) onClose(); }}
-      title={provider ? t('providersSettings.plugins.authorizeTitle', { name: provider.label }) : ''}
+    <RowForm
+      data-authorize-form
+      title={t('providersSettings.plugins.authorizeTitle', { name: provider.label })}
       description={t('providersSettings.plugins.authorizeBody')}
-      action={t('providersSettings.plugins.authorizeConfirm')}
+      submitLabel={t('providersSettings.plugins.authorizeConfirm')}
       busy={busy}
-      onAction={() => { if (provider) void authorize(provider); }}
+      onSubmit={() => void authorize()}
+      onClose={onClose}
     >
-      {provider && <ConsentLines binaries={pathsToAuthorize(provider.binaries)} osCredentials={provider.osCredentials ?? []} credentialDirs={provider.credentialDirs ?? []} />}
-    </Dialog>
+      <ConsentLines binaries={paths} osCredentials={provider.osCredentials ?? []} credentialDirs={provider.credentialDirs ?? []} />
+    </RowForm>
   );
 }
