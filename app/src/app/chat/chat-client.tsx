@@ -203,7 +203,8 @@ import { createStreamPresentation, createStreamTextStore, type StreamTextStore }
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
 import { chipInput } from '@/lib/chat-post';
-import { ChatMediaSlot } from '@/components/chat/media-block';
+import { ChatMediaList, useMediaPacks } from '@/components/chat/media-block';
+import { packShownMedia, packStart } from '@/lib/media-pack';
 import { BlockResizeContext, type BlockResizeHandler } from '@/components/chat/block-resize';
 import { ChatDocumentHostProvider, ChatUiDocumentSlot, type ChatDocumentHost } from '@/components/chat/ui-document-block';
 import {
@@ -1464,7 +1465,12 @@ export function ChatClient({
   /** First mounted message of the thread (`lib/thread-window.ts`): a long
    *  mission only mounts its tail. `null` = the tail, not yet pinned. */
   const [threadAnchor, setThreadAnchor] = useState<string | null>(null);
-  const threadStart = threadWindowStart(messages, threadAnchor);
+  const windowStart = threadWindowStart(messages, threadAnchor);
+  const mediaPacks = useMediaPacks();
+  /** A pack that the window would cut is drawn from its first image. */
+  const threadStart = mediaPacks ? packStart(messages, windowStart) : windowStart;
+  /** The thread as drawn: only what is mounted is packed, so `threadStart` holds for both lists. */
+  const thread = useMemo(() => (mediaPacks ? packShownMedia(messages, threadStart) : messages), [mediaPacks, messages, threadStart]);
   // The setup conversation starts on the bootstrap turn (the skill, sent by the daemon): the
   // person must meet their agent, not an instruction they never wrote.
   const firstUserId = setup ? messages.find((m) => m.role === 'user')?.id ?? null : null;
@@ -1491,9 +1497,10 @@ export function ChatClient({
     if (signal) onSetupTrouble(signal);
   }, [messages, setup, onSetupTrouble]);
   useEffect(() => {
-    const pin = anchorToPin(messages, threadAnchor, threadStart);
+    // Not `threadStart`: 0 there, for a pack that opens the thread, would leave the window sliding.
+    const pin = anchorToPin(messages, threadAnchor, windowStart);
     if (pin) setThreadAnchor(pin);
-  }, [messages, threadAnchor, threadStart]);
+  }, [messages, threadAnchor, windowStart]);
   /** Distance from the bottom captured before older messages are mounted,
    *  restored right after so the line being read stays put. */
   const olderRestore = useRef<number | null>(null);
@@ -6515,7 +6522,7 @@ export function ChatClient({
     messages.length,
     threadStart > 0 || hasOlderHistory,
   );
-  const liveBubble = useMemo(() => liveBubbleOf(messages, writing), [messages, writing]);
+  const liveBubble = useMemo(() => liveBubbleOf(thread, writing), [thread, writing]);
   const faceState = bubbleState(activityState({ busy: thinking, tool: thinking ? thinkingHint : null, awaitingUser }), storedFace);
   const bubbleFace = useMemo<BubbleFace>(
     () => ({ agent: agent.name, look: face.look ?? null, live: liveBubble, state: faceState }),
@@ -6725,7 +6732,7 @@ export function ChatClient({
                     : loadingOlderHistory ? i18n('chatPage.loadingOlderMessages') : i18n('chatPage.loadOlderMessages')}
                 </button>
               )}
-              {messages.slice(threadStart).filter((m) => !(setup && m.id === firstUserId) && !(readOnly && isOwnerOnlyCard(m))).map((m) => (
+              {thread.slice(threadStart).filter((m) => !(setup && m.id === firstUserId) && !(readOnly && isOwnerOnlyCard(m))).map((m) => (
                 // It waits above the composer: here, only the fact that it was asked.
                 waitingIds.has(m.id) ? (
                   <AskedLine
@@ -7893,9 +7900,7 @@ function MessageBody({
             />
           )}
           {msg.annotations && <AnnotationCard card={msg.annotations} />}
-          {msg.media && missionId && msg.media.map((block) => (
-            <ChatMediaSlot key={block.file} block={block} missionId={missionId} />
-          ))}
+          {msg.media && missionId && <ChatMediaList blocks={msg.media} missionId={missionId} />}
           {/* Stacked groups the whole turn into one row, so it is decided
               HERE and not inside each call: a per-call component could only
               ever give back the column of lines the mode removes. */}

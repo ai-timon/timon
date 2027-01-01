@@ -11,6 +11,7 @@
  * The block is validated again here, field by field: an event payload is
  * data, and data from the stream is not trusted to be what the daemon wrote.
  */
+import { t } from './i18n';
 
 export type ChatMediaKind = 'image' | 'video';
 export type ChatMediaSource = 'file' | 'url' | 'data' | 'generated';
@@ -73,6 +74,30 @@ export function parseGeneratedMedia(items: unknown): ChatMediaBlock[] {
     out.push({ file: item.file, kind: 'image', mime: item.mime, source: 'generated' });
   }
   return out;
+}
+
+/** Where a block comes from, in words; also its name when it has no caption. */
+export function mediaProvenance(block: ChatMediaBlock): string {
+  if (block.source === 'generated') return t('chatMedia.generated');
+  if (block.source === 'url' && block.host) return t('chatMedia.fromHost', { host: block.host });
+  return t(block.kind === 'video' ? 'chatMedia.video' : 'chatMedia.image');
+}
+
+/** What a media is called: its caption, or where it comes from. */
+export function mediaName(block: ChatMediaBlock): string {
+  return block.caption || mediaProvenance(block);
+}
+
+/**
+ * Whether the file behind `url` is still there. A `<video>` reports a file
+ * that is gone and a format it cannot read with the same error.
+ */
+export async function mediaIsServed(url: string): Promise<boolean> {
+  try {
+    return (await fetch(url, { headers: { range: 'bytes=0-0' }, cache: 'no-store' })).ok;
+  } catch {
+    return false;
+  }
 }
 
 /** Same-origin, through the Next proxy. `file` is validated, the mission id
