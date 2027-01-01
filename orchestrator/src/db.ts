@@ -11118,7 +11118,40 @@ export const dbApi = {
   getWorkflow(id: string, viewer?: DbViewer | null): WorkflowRow | undefined { return rowVisible(db.prepare(`SELECT * FROM workflows WHERE id=? OR slug=?`).get(id,id) as WorkflowRow | undefined, viewer, 'workflows'); },
   listWorkflows(viewer?: DbViewer | null): WorkflowRow[] { const o=ownerSql(viewer,'workflows'); return db.prepare(`SELECT * FROM workflows WHERE ${o.sql} ORDER BY updated_at DESC`).all(...o.params) as WorkflowRow[]; },
   updateWorkflow(id: string, fields: Partial<Pick<WorkflowRow,'name'|'description'|'project'|'draft'|'enabled'|'agent_name'>>, viewer?: DbViewer | null): WorkflowRow | undefined { const row=this.getWorkflow(id,viewer); if(!row)return undefined; db.prepare(`UPDATE workflows SET name=COALESCE(?,name),description=COALESCE(?,description),project=COALESCE(?,project),draft=COALESCE(?,draft),enabled=COALESCE(?,enabled),agent_name=COALESCE(?,agent_name),updated_at=? WHERE id=?`).run(fields.name??null,fields.description??null,fields.project??null,fields.draft??null,fields.enabled??null,fields.agent_name??null,Date.now(),row.id); return this.getWorkflow(row.id,viewer); },
-  deleteWorkflow(id: string, viewer?: DbViewer | null): boolean { const row=this.getWorkflow(id,viewer); return !!row && db.prepare(`DELETE FROM workflows WHERE id=?`).run(row.id).changes > 0; },
+  /**
+   * Revokes the secret grants of its nodes too: matched by name, they would
+   * otherwise pass to a workflow created later under the same slug.
+   */
+  deleteWorkflow(id: string, viewer?: DbViewer | null): boolean {
+    const row = this.getWorkflow(id, viewer);
+    if (!row) return false;
+    return db.transaction(() => {
+      const before = this.listWorkflowSecretNames();
+      const deleted = db.prepare(`DELETE FROM workflows WHERE id=?`).run(row.id).changes > 0;
+      // Slugs and node ids may hold dots: a name another workflow also spells stays.
+      const kept = this.listWorkflowSecretNames();
+      for (const name of before) if (!kept.has(name)) this.deleteSecretGrantsForAgent(name);
+      return deleted;
+    })();
+  },
+  /**
+   * The names existing workflows read their secrets under, with no agent
+   * behind them: `wf.<slug>.<node>` for each script and HTTP node, in the draft
+   * or any stored version (a run in progress may be on an older one). Those are
+   * the node types that resolve secrets themselves in `workflows/engine.ts`.
+   */
+  listWorkflowSecretNames(): Set<string> {
+    const rows = db.prepare(
+      `SELECT DISTINCT 'wf.' || d.slug || '.' || json_extract(n.value, '$.id') AS name
+         FROM (SELECT slug, draft AS definition FROM workflows
+               UNION ALL
+               SELECT w.slug, v.definition FROM workflow_versions v JOIN workflows w ON w.id = v.workflow_id) d,
+              json_each(CASE WHEN json_valid(d.definition) THEN d.definition ELSE '{}' END, '$.nodes') n
+        WHERE n.type = 'object' AND json_extract(n.value, '$.type') IN ('script', 'http')
+          AND json_extract(n.value, '$.id') IS NOT NULL`,
+    ).all() as Array<{ name: string }>;
+    return new Set(rows.map((r) => r.name));
+  },
   /** Publishes: stores the version and makes it the one every non-draft run reads. */
   insertWorkflowVersion(row: WorkflowVersionRow): void { db.prepare(`INSERT INTO workflow_versions (workflow_id,version,definition,published_at,published_by) VALUES (?,?,?,?,?)`).run(row.workflow_id,row.version,row.definition,row.published_at,row.published_by); db.prepare(`UPDATE workflows SET published_version=?, updated_at=? WHERE id=?`).run(row.version,row.published_at,row.workflow_id); },
   /** Freezes a draft for a test run: stored so the run can reload it, never published. */

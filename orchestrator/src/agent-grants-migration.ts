@@ -8,8 +8,10 @@
  * A grant naming no agent on disk is revoked, whatever the reason: a deleted
  * agent, a trashed one (a restore does not bring grants back), or a name typed
  * before the agent existed — the very hole this closes. Plugin addresses
- * (`plugin:<id>`) are not agent names and are left alone. An own profile goes
- * to its agent's newest trash entry when there is one, is deleted otherwise;
+ * (`plugin:<id>`) are not agent names and are left alone. The script and HTTP
+ * nodes of a workflow read their secrets as `wf.<slug>.<node>`, a name with no
+ * folder by design: their grants stay as long as the workflow has the node, in
+ * its draft or a stored version. An own profile goes to its agent's newest trash entry when there is one, is deleted otherwise;
  * one parked under an entry that is gone (purged by hand on disk) is deleted.
  */
 import { existsSync } from 'node:fs';
@@ -34,8 +36,9 @@ export function sweepDeletedAgentGrants(): DeletedAgentGrantsSweep {
   // would look orphaned, and none is.
   if (!existsSync(AGENTS_DIR)) return out;
   const gone = (name: string) => isAgentName(name) && !existsSync(agentDir(name));
+  const workflowNames = dbApi.listWorkflowSecretNames();
   for (const ref of dbApi.listSecretGrantAgents()) {
-    if (gone(ref)) out.secretGrants += dbApi.deleteSecretGrantsForAgent(ref);
+    if (gone(ref) && !workflowNames.has(ref)) out.secretGrants += dbApi.deleteSecretGrantsForAgent(ref);
   }
   out.allowlists = rewriteAgentNameGrants((name) => !gone(name));
   const newest = new Map<string, string>();
