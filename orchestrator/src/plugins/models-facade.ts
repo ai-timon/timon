@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { loadConfig, type AgentConfig } from '../agent-config.js';
 import type { FallbackTarget } from '../backend-fallback.js';
 import { dbApi, type DbViewer } from '../db.js';
-import { redactText } from '../secrets/redact.js';
+import { redactDeep, redactText } from '../secrets/redact.js';
 import { scopedDb } from '../users/scoped-db.js';
 import { pluginCallForWaitingPerson } from './als.js';
 import { assertMaySpawn, PluginMissionError } from './missions-facade.js';
@@ -94,8 +94,8 @@ function answered<T>(text: string, schema: PluginModelQuestion<T>['schema'], ski
   if (!schema) return undefined as T;
   let value: unknown;
   try { value = jsonOf(text); } catch { throw new PluginModelError('bad_answer', 'the model did not answer with JSON', skipped); }
-  // The schema is the plugin's own: what it throws goes back to it.
-  try { return schema.parse(value); } catch (err) {
+  // The schema is the plugin's own: it reads the value masked, and what it throws goes back to it.
+  try { return schema.parse(redactDeep(value)); } catch (err) {
     throw new PluginModelError('bad_answer', `the schema refused the answer: ${(err as Error).message}`, skipped);
   }
 }
