@@ -57,4 +57,4 @@ When both a custom category and manifest fields exist, the custom occupant wins:
 | Push | `settings.notifications` |
 | Browser (Access & network) | `settings.browser` |
 
-Do not generate a slot name from its translated label: `settings.llmfallback` has no hyphen. Admission remains exact for each group. A deep link opens the Settings dialog over any page with `?settings=plugins/<plugin id>` (URL-encoded); older `/settings?group=<plugin id>` links still redirect there. See [Secrets](secrets.md) before handling secret fields.
+Do not generate a slot name from its translated label: `settings.llmfallback` has no hyphen. Admission remains exact for each group. A deep link opens Settings over any page with `?settings=plugins/<plugin id>` (URL-encoded); older `/settings?group=<plugin id>` links still redirect there. See [Secrets](secrets.md) before handling secret fields.
