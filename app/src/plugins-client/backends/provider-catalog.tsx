@@ -23,7 +23,6 @@ import {
 } from '@/lib/providers';
 import { filterAcpAgents } from '@/lib/provider-list';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
 
 /** The provider id the daemon's overview gives an installed catalogue agent (`provider-overview.ts`). */
 export function catalogProviderId(agentId: string): string {
@@ -105,8 +104,7 @@ export function ProviderCatalog({ onOpen }: {
           <Input size="sm" icon={<Search />} type="search" value={query} onChange={(event) => setQuery(event.target.value)}
             placeholder={t('providersSettings.acp.search')} aria-label={t('providersSettings.acp.search')} />
         </div>
-        <Button size="sm" variant="ghost" disabled={busy !== null || refreshing} onClick={() => void loadRegistry(true)}>
-          <RefreshCw aria-hidden className={cn('size-3.5', refreshing && 'animate-spin')} />
+        <Button size="sm" variant="ghost" disabled={busy !== null || refreshing} onClick={() => void loadRegistry(true)} icon={<RefreshCw className={refreshing ? 'animate-spin' : undefined} />}>
           {t('providersSettings.acp.refresh')}
         </Button>
       </div>
@@ -161,22 +159,19 @@ function CatalogRow({
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1">
         {action !== 'none' && (
-          <Button variant="primary" size="sm" disabled={busy !== null} onClick={onInstall}>
-            {action === 'verify' ? <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> : <Download className="h-3.5 w-3.5" aria-hidden />}
+          <Button variant="primary" size="sm" disabled={busy !== null} onClick={onInstall} icon={action === 'verify' ? <ShieldCheck /> : <Download />}>
             {working ? t('providersSettings.acp.installing') : t(`providersSettings.acp.${action}`)}
           </Button>
         )}
         {runnable && (
-          <Button size="sm" variant="ghost" disabled={busy !== null} aria-expanded={signIn !== null} onClick={onSignIn}>
-            <KeyRound className="h-3.5 w-3.5" aria-hidden />
+          <Button size="sm" variant="ghost" disabled={busy !== null} aria-expanded={signIn !== null} onClick={onSignIn} icon={<KeyRound />}>
             {asking
               ? t('providersSettings.acp.signIn.loading', { name: agent.name })
               : t(signIn ? 'providersSettings.acp.signIn.hide' : 'providersSettings.acp.signIn.show')}
           </Button>
         )}
         {agent.installed && (
-          <Button size="sm" variant="ghost" disabled={busy !== null} onClick={onRemove}>
-            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+          <Button size="sm" variant="ghost" disabled={busy !== null} onClick={onRemove} icon={<Trash2 />}>
             {t('providersSettings.acp.remove')}
           </Button>
         )}
@@ -228,8 +223,8 @@ function SignInMethods({ agentName, methods }: { agentName: string; methods: Acp
                 <div className="flex items-start gap-2">
                   {/* code-font: a command to copy into a terminal */}
                   <code className="min-w-0 flex-1 break-all rounded bg-kit-surface-2 px-2 py-1 font-mono text-kit-small">{method.command}</code>
-                  <Button size="sm" variant="ghost" onClick={() => copy(method.command ?? '')}>
-                    <Copy className="h-3.5 w-3.5" aria-hidden />{t('providersSettings.acp.signIn.copy')}
+                  <Button size="sm" variant="ghost" onClick={() => copy(method.command ?? '')} icon={<Copy />}>
+                    {t('providersSettings.acp.signIn.copy')}
                   </Button>
                 </div>
               </div>

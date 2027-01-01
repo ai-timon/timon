@@ -129,3 +129,20 @@ test('notifications: the announcements cannot be switched while the update check
     assert.equal(document.querySelector<HTMLButtonElement>('[role="switch"]')?.disabled, true);
   });
 });
+
+test('a delay kept in milliseconds is read and typed in the unit of its default', async () => {
+  await withDom(async ({ React, render }) => {
+    const { KeyRow, KeyRowsProvider } = await import('../settings-key-rows');
+    const settings = [
+      setting('TIMON_FALLBACK_COOLDOWN_MS', 9_000_000, { unit: 'ms', default: 18_000_000 }),
+      setting('TIMON_BREAKER_STERILE_MS', 2000, { unit: 'ms' }),
+      setting('TIMON_ODD_MS', 1500, { unit: 'ms' }),
+    ];
+    const { value, drafted } = page(settings);
+    await render(React.createElement(KeyRowsProvider, { value }, settings.map((one) => React.createElement(KeyRow, { key: one.key, id: one.key }))));
+    const field = (key: string) => document.querySelector<HTMLInputElement>(`[data-setting="${key}"] input`)!;
+    assert.deepEqual(settings.map((one) => [field(one.key).value, field(one.key).getAttribute('aria-valuetext')]), [['2.5', '2.5 h'], ['2', '2 s'], ['1500', '1500 ms']]);
+    await type(React, field('TIMON_FALLBACK_COOLDOWN_MS'), '3');
+    assert.deepEqual(drafted, [['TIMON_FALLBACK_COOLDOWN_MS', '10800000']]);
+  });
+});

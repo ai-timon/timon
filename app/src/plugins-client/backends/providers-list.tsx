@@ -27,7 +27,6 @@ import { defaultChoices, groupProviders, verifyProviders } from '@/lib/provider-
 import { apiErrorMessage } from '@/lib/api-error';
 import { sseOn } from '@/lib/sse-stream';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
 import { ProvidersReorder } from './providers-reorder';
 
 type Loaded =
@@ -99,17 +98,14 @@ export function ProvidersList({ onOpen, onAdd, readOnly = false }: {
           </div>
         )}
         {readOnly ? null : <>
-          <Button size="sm" variant={reordering ? 'primary' : 'ghost'} onClick={() => setReordering((on) => !on)}>
-            {reordering ? <Check aria-hidden className="size-3.5" /> : <ArrowUpDown aria-hidden className="size-3.5" />}
+          <Button size="sm" variant={reordering ? 'primary' : 'ghost'} onClick={() => setReordering((on) => !on)} icon={reordering ? <Check /> : <ArrowUpDown />}>
             {t(reordering ? 'providerList.reorder.done' : 'providerList.reorder.start')}
           </Button>
-          <Button size="sm" disabled={verifying} onClick={() => void verify()}>
-            <RefreshCw aria-hidden className={cn('size-3.5', verifying && 'animate-spin')} />
+          <Button size="sm" disabled={verifying} onClick={() => void verify()} icon={<RefreshCw className={verifying ? 'animate-spin' : undefined} />}>
             {t('providerList.verify.button')}
           </Button>
           {onAdd && !reordering ? (
-            <Button variant="primary" size="sm" onClick={onAdd} data-add-provider-button>
-              <Plus aria-hidden className="size-3.5" />
+            <Button variant="primary" size="sm" onClick={onAdd} data-add-provider-button icon={<Plus />}>
               {t('providerAdd.title')}
             </Button>
           ) : null}

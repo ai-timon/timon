@@ -15,7 +15,7 @@ import { Button } from '@/components/kit/actions/button';
 import { Breadcrumb } from '@/components/provider-page/provider-page';
 import type { AddProviderChoice } from '@/lib/providers';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import { blankForm, type CustomBackend } from './form';
 import { EndpointFields, MANAGE_API, VerdictLine, errorText, useEndpointDraft, type ProtocolOption } from './endpoint-form';
 import { ProviderCatalog } from './provider-catalog';
@@ -114,8 +114,7 @@ function AddEndpoint({ onAdded, onBack }: { onAdded: (providerId: string) => voi
         <EndpointFields form={form} protocols={protocols} patch={draft.patch} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={draft.busy} onClick={() => void draft.test()}>
-          {draft.verdict?.tone === 'ok' ? <CheckCircle2 aria-hidden className="size-3.5" /> : null}
+        <Button size="sm" disabled={draft.busy} onClick={() => void draft.test()} icon={draft.verdict?.tone === 'ok' ? <CheckCircle2 /> : null}>
           {t('backendsSettings.testButton')}
         </Button>
         <Button variant="primary" type="submit" size="sm" disabled={draft.busy}>{t('providerAdd.endpoint.submit')}</Button>

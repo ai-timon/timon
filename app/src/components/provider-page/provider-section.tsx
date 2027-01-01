@@ -6,7 +6,7 @@ import { IconButton } from '@/components/kit/actions/icon-button';
 import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 
 /**
  * The frame of one section of a provider page: a short label, then a card of
@@ -86,7 +86,7 @@ export function ProviderSettingRow({ title, status, leading, action, menu, menuL
           </div>
         ) : null}
       </div>
-      {children ? <div className="mt-3 space-y-3">{children}</div> : null}
+      {children ? <div className="mt-3 space-y-3 empty:hidden">{children}</div> : null}
     </div>
   );
 }

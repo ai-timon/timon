@@ -33,7 +33,8 @@
     "unit": {
       "seconds": "s",
       "minutes": "min",
-      "gb": "Go"
+      "gb": "Go",
+      "hours": "h"
     },
     "notifications": {
       "announcements": "Annonces de Timon",

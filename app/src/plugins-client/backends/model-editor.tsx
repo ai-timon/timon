@@ -24,7 +24,7 @@ import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/kit/actions/button';
 import { Input } from '@/components/kit/actions/input';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import { PictoPanel } from './picto-panel';
 import type { ReasoningControl } from '@/lib/backends';
 import { contextWindowTextOf, thinkingChoiceOf, type ModelDraft } from './form';
@@ -134,8 +134,7 @@ export function ModelEditor({ models, defaultModel, onChange, thinkingControls =
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <span className={LABEL}>{label === undefined ? t('backendsSettings.fields.models') : label}</span>
-        <Button size="sm" variant="ghost" onClick={add}>
-          <Plus aria-hidden className="size-3.5" />
+        <Button size="sm" variant="ghost" onClick={add} icon={<Plus />}>
           {t('backendsSettings.models.add')}
         </Button>
       </div>

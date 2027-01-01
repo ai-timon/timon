@@ -35,7 +35,7 @@ import { copyToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import { formatTime } from '@/lib/intl';
 import { useSignInFlow } from '@/lib/use-sign-in-flow';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import { useInlineConfirm } from './use-inline-confirm';
 
 const POLL_MS = 1500;
@@ -80,8 +80,7 @@ function LoginAddress({ url }: { url: string }): ReactElement {
         className="min-w-0 flex-1 select-all break-all text-kit-small leading-snug text-kit-muted-foreground underline-offset-2 hover:underline">
         {url}
       </a>
-      <Button size="sm" className="shrink-0" onClick={() => void copy()}>
-        {copied ? <Check className="size-3" aria-hidden /> : <Copy className="size-3" aria-hidden />}
+      <Button size="sm" className="shrink-0" onClick={() => void copy()} icon={copied ? <Check /> : <Copy />}>
         {copied ? t('backendAccounts.login.copied') : t('backendAccounts.login.copy')}
       </Button>
     </div>
@@ -551,8 +550,7 @@ export function BackendAccountsList({ backends, onChanged }: {
         </div>
       ) : (
         <div className="px-1 py-0.5">
-          <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
-            <Plus aria-hidden className="size-3.5" />
+          <Button size="sm" variant="ghost" onClick={() => setAdding(true)} icon={<Plus />}>
             {t('backendAccounts.add')}
           </Button>
         </div>

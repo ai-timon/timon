@@ -81,8 +81,7 @@ function KeyRow({ name, present, backendIds, onSaved, menu }: {
       title={t(present ? 'providerPage.apiKey.present' : 'providerPage.apiKey.absent')}
       status={<TonePill tone={present ? 'ready' : 'action'} className="flex">{t('providerPage.apiKey.entry', { name })}</TonePill>}
       action={(
-        <Button size="sm" aria-expanded={open} onClick={() => setOpen((on) => !on)}>
-          <KeyRound aria-hidden className="size-3.5" />
+        <Button size="sm" aria-expanded={open} onClick={() => setOpen((on) => !on)} icon={<KeyRound />}>
           {t(present ? 'providerPage.apiKey.replace' : 'providerPage.apiKey.add')}
         </Button>
       )}

@@ -779,7 +779,6 @@
   },
   "agentTrash": {
     "title": "Agenti eliminati",
-    "help": "Un agente eliminato attende qui con la sua configurazione, il prompt di sistema, i documenti di identità e la memoria. Ripristina lo rimette al suo posto con il suo nome.",
     "off": "Il cestino è disattivato: eliminare un agente è definitivo.",
     "keptForever": "Conservati finché non li elimini definitivamente.",
     "keptDays": "Eliminati definitivamente {days, plural, one {# giorno} other {# giorni}} dopo la loro eliminazione.",
@@ -792,7 +791,6 @@
     "restore": "Ripristina",
     "restoreLabel": "Ripristina {name}",
     "restored": "{name} ripristinato",
-    "purge": "Elimina definitivamente",
     "purgeLabel": "Elimina {name} definitivamente",
     "purgeConfirm": "Eliminare {name} definitivamente? I suoi file non potranno più essere recuperati.",
     "purged": "{name} eliminato definitivamente",
@@ -1236,7 +1234,6 @@
     "change": "Cambia il modello di riserva",
     "defaultModel": "Modello predefinito",
     "noneShort": "Nessuna ultima risorsa",
-    "description": "Quando un backend esaurisce la quota, le missioni e le attività che ne dipendono ripartono su un backend di riserva invece di morire a cascata.",
     "model": "Modello di riserva",
     "modelDescription": "Il backend e il modello usati come ultima risorsa quando né l’attività, né la serie, né la matrice di equivalenza dei modelli propongono una destinazione praticabile.",
     "backendDefault": "{backend} · modello predefinito",
@@ -2956,7 +2953,6 @@
         "none": "nessuna"
       }
     },
-    "intro": "Gestisci tutti i tuoi provider LLM e i loro modelli. Le modifiche si applicano senza riavviare Timon.",
     "saved": "Provider aggiornato.",
     "keyHintEdit": "Lascia vuoto per mantenere la chiave salvata. Digitarne una la sostituisce nell’archivio: non viene più mostrata.",
     "picto": {

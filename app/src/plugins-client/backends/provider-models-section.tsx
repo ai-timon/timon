@@ -26,7 +26,7 @@ import { useProviderPage } from '@/components/provider-page/provider-page-contex
 import type { ReasoningControl } from '@/lib/backends';
 import { formatContextWindow, parseContextWindow } from '@/lib/context-window';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import { contextWindowTextOf, modelsErrorKey, modelsPayload, type CustomBackend, type ModelDraft } from './form';
 import { ModelEditor, modelMatches } from './model-editor';
 import { PictoPanel } from './picto-panel';

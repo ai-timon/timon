@@ -825,7 +825,6 @@
   },
   "agentTrash": {
     "title": "Deleted agents",
-    "help": "A deleted agent waits here with its configuration, system prompt, identity docs and memory. Restore puts it back under its name.",
     "off": "The trash is off: deleting an agent is final.",
     "keptForever": "Kept until you delete them for good.",
     "keptDays": "Deleted for good {days, plural, one {# day} other {# days}} after their deletion.",
@@ -838,7 +837,6 @@
     "restore": "Restore",
     "restoreLabel": "Restore {name}",
     "restored": "{name} restored",
-    "purge": "Delete for good",
     "purgeLabel": "Delete {name} for good",
     "purgeConfirm": "Delete {name} for good? Its files cannot be recovered afterwards.",
     "purged": "{name} deleted for good",
@@ -1326,7 +1324,6 @@
     "change": "Change the fallback model",
     "defaultModel": "Default model",
     "noneShort": "No last resort",
-    "description": "When a backend runs out of quota, the missions and tasks that depend on it restart on a fallback backend instead of dying in a cascade.",
     "model": "Fallback model",
     "modelDescription": "The backend and model used as the last resort when neither the task, the series nor the model-equivalence matrix proposes a workable target.",
     "backendDefault": "{backend} · default model",
@@ -3506,7 +3503,6 @@
         "none": "none"
       }
     },
-    "intro": "Manage all your LLM providers and their models. Changes apply without restarting Timon.",
     "saved": "Provider updated.",
     "keyHintEdit": "Leave empty to keep the stored key. Typing one replaces it in the vault — it is never shown again.",
     "picto": {

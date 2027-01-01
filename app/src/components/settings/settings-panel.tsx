@@ -270,8 +270,8 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
     });
   }, []);
   const native = useMemo(
-    () => ({ resourceMemory: data.resourceMemory, refresh: data.load, includeAdvanced: data.includeAdvanced, revision: data.revision, highlighted: lit }),
-    [data.resourceMemory, data.load, data.includeAdvanced, data.revision, lit],
+    () => ({ resourceMemory: data.resourceMemory, refresh: data.load, onRefused, includeAdvanced: data.includeAdvanced, revision: data.revision, highlighted: lit }),
+    [data.resourceMemory, data.load, onRefused, data.includeAdvanced, data.revision, lit],
   );
 
   const pane = (tab: SettingsTab): ReactElement => (

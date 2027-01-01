@@ -159,18 +159,15 @@ function Program({ program, titled, plugin, authorization, busy, onReview, onRec
     : null;
 
   const action = canInstall ? (
-    <Button variant="primary" size="sm" disabled={running} onClick={() => void start()}>
-      {running ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Download className="size-3.5" aria-hidden />}
+    <Button variant="primary" size="sm" disabled={running} onClick={() => void start()} icon={running ? <Loader2 className="animate-spin" /> : <Download />}>
       {t(running ? 'providerPage.program.installing' : 'providerPage.program.install')}
     </Button>
   ) : authorization === 'authorize' ? (
-    <Button variant="primary" size="sm" disabled={busy} onClick={onReview}>
-      <ShieldAlert className="size-3.5" aria-hidden />
+    <Button variant="primary" size="sm" disabled={busy} onClick={onReview} icon={<ShieldAlert />}>
       {t('providerPage.program.authorization.review')}
     </Button>
   ) : canUpdate ? (
-    <Button size="sm" disabled={running} onClick={() => void start()}>
-      {running ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <ArrowUpCircle className="size-3.5" aria-hidden />}
+    <Button size="sm" disabled={running} onClick={() => void start()} icon={running ? <Loader2 className="animate-spin" /> : <ArrowUpCircle />}>
       {t(running ? 'providerPage.program.updating' : 'providerPage.program.update')}
     </Button>
   ) : null;
@@ -417,8 +414,7 @@ function PinnedPath({ program, pinKey }: { program: ProviderProgramView; pinKey:
             onChange={(event) => { setDraft(event.target.value); setError(null); }}
           />
         </div>
-        <Button size="sm" disabled={busy} onClick={() => void browse()}>
-          <FolderOpen className="h-3.5 w-3.5" aria-hidden />
+        <Button size="sm" disabled={busy} onClick={() => void browse()} icon={<FolderOpen />}>
           {t('binariesSettings.browse')}
         </Button>
         <Button variant="primary" type="submit" size="sm" disabled={busy || !trimmed || unchanged}>
@@ -466,8 +462,7 @@ function CatalogAgent({ name, agent }: { name: string; agent: NonNullable<Provid
         ? <TonePill tone={agent.state === 'tampered' ? 'blocked' : 'action'} className="flex">{t(`providerPage.program.catalog.state.${agent.state}`)}</TonePill>
         : <span className="tabular-nums">{t('providerPage.program.catalog.installed', { version: agent.version })}</span>}
       action={offered ? (
-        <Button size="sm" variant={broken ? 'primary' : 'secondary'} disabled={busy} onClick={() => void reinstall()}>
-          {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <ArrowUpCircle className="size-3.5" aria-hidden />}
+        <Button size="sm" variant={broken ? 'primary' : 'secondary'} disabled={busy} onClick={() => void reinstall()} icon={busy ? <Loader2 className="animate-spin" /> : <ArrowUpCircle />}>
           {busy
             ? t('providerPage.program.installing')
             : broken

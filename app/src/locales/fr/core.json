@@ -825,7 +825,6 @@
   },
   "agentTrash": {
     "title": "Agents supprimés",
-    "help": "Un agent supprimé attend ici avec sa configuration, son prompt système, ses documents d'identité et sa mémoire. Restaurer le remet sous son nom.",
     "off": "La corbeille est désactivée : supprimer un agent est définitif.",
     "keptForever": "Gardés jusqu'à ce que vous les supprimiez définitivement.",
     "keptDays": "Supprimés définitivement {days, plural, one {# jour} other {# jours}} après leur suppression.",
@@ -838,7 +837,6 @@
     "restore": "Restaurer",
     "restoreLabel": "Restaurer {name}",
     "restored": "{name} restauré",
-    "purge": "Supprimer définitivement",
     "purgeLabel": "Supprimer {name} définitivement",
     "purgeConfirm": "Supprimer {name} définitivement ? Ses fichiers ne pourront plus être récupérés.",
     "purged": "{name} supprimé définitivement",
@@ -1326,7 +1324,6 @@
     "change": "Changer le modèle de secours",
     "defaultModel": "Modèle par défaut",
     "noneShort": "Aucun dernier recours",
-    "description": "Quand un backend n'a plus de quota, les missions et tâches qui en dépendent redémarrent sur un backend de secours au lieu de mourir en cascade.",
     "model": "Modèle de secours",
     "modelDescription": "Le backend et le modèle utilisés en dernier recours quand ni la tâche, ni la série, ni la matrice d'équivalence ne propose de cible viable.",
     "backendDefault": "{backend} · modèle par défaut",
@@ -3506,7 +3503,6 @@
         "none": "aucune"
       }
     },
-    "intro": "Gérez tous vos fournisseurs LLM et leurs modèles. Les changements s’appliquent sans redémarrer Timon.",
     "saved": "Fournisseur mis à jour.",
     "keyHintEdit": "Laisser vide conserve la clé enregistrée. En saisir une la remplace dans le coffre — elle n'est jamais réaffichée.",
     "picto": {

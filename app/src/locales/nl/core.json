@@ -779,7 +779,6 @@
   },
   "agentTrash": {
     "title": "Verwijderde agents",
-    "help": "Een verwijderde agent wacht hier met zijn configuratie, systeemprompt, identiteitsdocumenten en geheugen. Herstellen zet hem terug onder zijn naam.",
     "off": "De prullenbak staat uit: een agent verwijderen is definitief.",
     "keptForever": "Bewaard tot je ze definitief verwijdert.",
     "keptDays": "Definitief verwijderd {days, plural, one {# dag} other {# dagen}} na hun verwijdering.",
@@ -792,7 +791,6 @@
     "restore": "Herstellen",
     "restoreLabel": "{name} herstellen",
     "restored": "{name} hersteld",
-    "purge": "Definitief verwijderen",
     "purgeLabel": "{name} definitief verwijderen",
     "purgeConfirm": "{name} definitief verwijderen? De bestanden zijn daarna niet meer terug te halen.",
     "purged": "{name} definitief verwijderd",
@@ -1236,7 +1234,6 @@
     "change": "Reservemodel wijzigen",
     "defaultModel": "Standaardmodel",
     "noneShort": "Geen laatste redmiddel",
-    "description": "Als een backend zijn quotum opmaakt, starten de missies en taken die ervan afhangen opnieuw op een reservebackend in plaats van als dominostenen om te vallen.",
     "model": "Reservemodel",
     "modelDescription": "De backend en het model die als laatste redmiddel dienen als noch de taak, noch de serie, noch de matrix van modelequivalenties een bruikbaar doel voorstelt.",
     "backendDefault": "{backend} · standaardmodel",
@@ -2956,7 +2953,6 @@
         "none": "geen"
       }
     },
-    "intro": "Beheer al je LLM-providers en hun modellen. Wijzigingen gelden zonder Timon te herstarten.",
     "saved": "Provider bijgewerkt.",
     "keyHintEdit": "Leeg laten om de opgeslagen sleutel te behouden. Een nieuwe vervangt hem in de kluis — hij wordt nooit meer getoond.",
     "picto": {

@@ -45,11 +45,9 @@ export function ProvidersSettings(): ReactElement {
     return <AddProvider choice={addProviderChoice(adding)} onChoose={navigation.choose} onBack={navigation.back} onAdded={navigation.show} />;
   }
   return (
-    <div>
-      <p className="m-0 text-kit-ui leading-relaxed text-kit-muted-foreground">{t(full ? 'backendsSettings.intro' : 'providerList.ownAccountsIntro')}</p>
-      <div className="mt-5">
-        {full ? <ProvidersList onOpen={navigation.open} onAdd={navigation.add} /> : <ProvidersList onOpen={navigation.open} readOnly />}
-      </div>
+    <div className="flex flex-col gap-5">
+      {full ? null : <p className="m-0 text-kit-ui leading-relaxed text-kit-muted-foreground">{t('providerList.ownAccountsIntro')}</p>}
+      {full ? <ProvidersList onOpen={navigation.open} onAdd={navigation.add} /> : <ProvidersList onOpen={navigation.open} readOnly />}
     </div>
   );
 }

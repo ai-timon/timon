@@ -27,7 +27,7 @@ export function Tile({ name, large = false }: { name: string; large?: boolean })
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center bg-muted font-semibold tracking-wide text-muted-foreground ${
+      className={`grid shrink-0 place-items-center bg-kit-surface-2 font-semibold tracking-wide text-kit-muted-foreground ${
         large ? 'h-11 w-11 rounded-xl text-[12.5px]' : 'h-9 w-9 rounded-lg text-[11px]'
       }`}
     >

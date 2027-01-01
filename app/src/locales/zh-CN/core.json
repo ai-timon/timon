@@ -807,7 +807,6 @@
   },
   "agentTrash": {
     "title": "已删除的智能体",
-    "help": "已删除的智能体及其配置、系统提示词、身份文档和记忆会保留在此处。恢复时会沿用原名称。",
     "off": "回收站已关闭，删除智能体后无法恢复。",
     "keptForever": "保留至手动永久删除。",
     "keptDays": "删除 {days} 天后将永久移除。",
@@ -820,7 +819,6 @@
     "restore": "恢复",
     "restoreLabel": "恢复 {name}",
     "restored": "已恢复 {name}",
-    "purge": "永久删除",
     "purgeLabel": "永久删除 {name}",
     "purgeConfirm": "确定永久删除 {name}？此操作无法恢复其文件。",
     "purged": "已永久删除 {name}",
@@ -1264,7 +1262,6 @@
     "change": "更改备用模型",
     "defaultModel": "默认模型",
     "noneShort": "无最终备用模型",
-    "description": "当某个后端的配额用尽时，依赖它的任务会话和任务会在备用后端上重新启动，避免相继失败。",
     "model": "备用模型",
     "modelDescription": "当任务、系列计划和等效模型矩阵都未能提供可用选项时，使用此处配置的后端和模型作为最后备选。",
     "backendDefault": "{backend} · 默认模型",
@@ -3021,7 +3018,6 @@
         "none": "不显示"
       }
     },
-    "intro": "管理所有大语言模型提供商及其模型。更改无需重启 Timon 即可生效。",
     "saved": "提供商已更新。",
     "keyHintEdit": "留空可保留已保存的密钥。输入新密钥将替换保险库中的旧密钥；保存后不会再显示。",
     "picto": {

@@ -28,7 +28,7 @@ import { Input } from '@/components/kit/actions/input';
 import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { useProviderPage } from '@/components/provider-page/provider-page-context';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import {
   destinationHost, outcomeMessage, settingsErrorKey, settingsPayload, testPayload,
   type BackendForm, type CustomBackend, type TestOutcome,
@@ -110,8 +110,7 @@ function BackendSettings({ backend, protocols, onSaved, onRemoved }: {
         title={<span className="truncate">{backend.label}</span>}
         status={<span className="block truncate">{host ? t('providerPage.settings.reaches', { host }) : t('providerPage.settings.shownAs')}</span>}
         action={handMade ? (
-          <Button size="sm" disabled={busy} aria-expanded={editing} onClick={() => setEditing((on) => !on)}>
-            <Pencil aria-hidden className="size-3.5" />
+          <Button size="sm" disabled={busy} aria-expanded={editing} onClick={() => setEditing((on) => !on)} icon={<Pencil />}>
             {t('providerPage.settings.edit')}
           </Button>
         ) : null}

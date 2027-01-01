@@ -3,7 +3,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { statusTone, type ProviderStatus, type StatusTone } from '@/lib/provider-overview';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 
 /** The one family of pastilles: green ready, yellow action needed, red blocked, grey switched off. */
 const DOT: Readonly<Record<StatusTone, string>> = {
@@ -28,7 +28,7 @@ export function TonePill({ tone, children, className, ...data }: {
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-2 text-kit-small text-kit-muted-foreground', className)} data-tone={tone} {...data}>
       <ToneDot tone={tone} />
-      <span className="truncate">{children}</span>
+      <span className="line-clamp-2 [overflow-wrap:anywhere]">{children}</span>
     </span>
   );
 }

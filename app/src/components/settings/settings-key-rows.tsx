@@ -52,6 +52,16 @@ export type NumberShape = {
   zero?: { label: string; start: number };
 };
 
+const DURATIONS = [[3_600_000, 'hours'], [60_000, 'minutes'], [1000, 'seconds']] as const;
+
+/** A delay the daemon keeps in milliseconds, in the largest unit that leaves its default whole. */
+function durationShape(setting: Setting): NumberShape | undefined {
+  const usual = Number(setting.default);
+  if (setting.unit !== 'ms' || !(usual > 0)) return undefined;
+  const found = DURATIONS.find(([scale]) => usual % scale === 0);
+  return found && { scale: found[0], unit: t(`settingsPages.unit.${found[1]}`) };
+}
+
 type Copy = { title?: string; description?: ReactNode };
 
 /** One setting, drawn from its type. */
@@ -60,7 +70,7 @@ export function KeyRow({ id, shape, ...copy }: { id: string; shape?: NumberShape
   const setting = page.rows.get(id);
   if (!setting) return null;
   if (setting.type === 'int' || setting.type === 'float') {
-    if (!setting.options?.length) return <NumberRow setting={setting} shape={shape} {...copy} />;
+    if (!setting.options?.length) return <NumberRow setting={setting} shape={shape ?? durationShape(setting)} {...copy} />;
   }
   return <SettingsRow setting={setting} {...copy} draft={page.drafts[id]} saving={page.saving === id} highlighted={page.highlighted === id}
     onDraft={page.onDraft} onSave={page.onSave} />;

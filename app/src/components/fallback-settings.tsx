@@ -25,14 +25,15 @@ import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { KIT_DISABLED, KIT_FIELD_FILL, KIT_FOCUS } from '@/components/kit/states';
 import { BrandMark } from '@/components/brand-mark';
 import { LlmMenu } from '@/components/chat/llm-menu';
-import { SettingsRow, type Setting } from '@/components/settings/settings-row';
+import { KeyRow, KeyRowsProvider } from '@/components/settings/settings-key-rows';
+import type { Setting } from '@/components/settings/settings-row';
 import { KEY_POOL, ModelPoolSettings } from '@/components/model-pool-settings';
 import { AccountStateBadge } from '@/components/account-state-badge';
 import { accountStateLabel, backendLabel, useBackendCatalog, type BackendName } from '@/lib/backends';
 import { NativeSettingsContext } from '@/lib/plugin-host/settings-graft';
 import { setSettingsDraft, settingsDrafts, useSettingsDrafts } from '@/lib/settings-drafts';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import { apiErrorMessage } from '@/lib/api-error';
 
 const KEY_PREFERRED = 'TIMON_PREFERRED_BACKEND';
@@ -43,7 +44,7 @@ const KEY_COOLDOWN = 'TIMON_FALLBACK_COOLDOWN_MS';
 const KEY_EXHAUSTED = 'TIMON_BACKEND_EXHAUSTED_COOLDOWN_MS';
 
 export function FallbackSettings(): ReactElement {
-  const { includeAdvanced, revision, refresh, highlighted } = useContext(NativeSettingsContext) ?? {};
+  const { includeAdvanced, revision, refresh, highlighted, onRefused } = useContext(NativeSettingsContext) ?? {};
   const [settings, setSettings] = useState<Setting[]>([]);
   // Shared with the window, whose save bar keeps what is typed here too.
   const { drafts } = useSettingsDrafts();
@@ -130,21 +131,13 @@ export function FallbackSettings(): ReactElement {
   }, [load]);
 
   const daemonRow = (row: Setting): ReactElement => (
-    <SettingsRow
-      key={row.key}
-      setting={row}
-      draft={drafts[row.key]}
-      saving={saving === row.key}
-      highlighted={highlighted === row.key}
-      onDraft={onDraft}
-      onSave={save}
-    />
+    <KeyRowsProvider key={row.key} value={{ rows: byKey, drafts, saving, highlighted: highlighted ?? null, onDraft, onSave: (key, value) => void save(key, value), onRefused }}>
+      <KeyRow id={row.key} />
+    </KeyRowsProvider>
   );
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <p className="m-0 text-kit-ui text-kit-muted-foreground">{t('fallbackSettings.description')}</p>
-
       <SettingsSection>
         {preferred && <PreferredProviderRow setting={preferred} busy={saving === KEY_PREFERRED} onSave={save} />}
         {enabled && daemonRow(enabled)}

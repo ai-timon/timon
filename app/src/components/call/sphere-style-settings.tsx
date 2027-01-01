@@ -10,7 +10,7 @@ import { useCallBubbles } from '@/lib/voice/bubble';
 import type { CallActivity } from '@/lib/voice/contract';
 import { callPluginLabel } from '@/lib/voice/destination';
 import { chooseSphereStyle, useSphereStyleId } from '@/lib/voice/sphere-choice';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import { useSphereLevels } from './call-sphere';
 import { SphereFigure } from './sphere-figure';
 import { useSphereStyles, type SphereStyle } from './sphere-styles';

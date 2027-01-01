@@ -90,7 +90,7 @@ export function NumberField({ value, onValueChange, unit, min, max, step = 1, in
   };
 
   if (zeroed) {
-    return <Select id={props.id} size="sm" disabled={disabled} sheet={sheet} className={cn('w-32', className)} value="zero"
+    return <Select id={props.id} size="sm" disabled={disabled} sheet={sheet} className={cn('min-w-32 max-w-56', className)} value="zero"
       aria-label={props['aria-label']} aria-labelledby={props['aria-labelledby']} aria-describedby={describedBy}
       options={[{ value: 'zero', label: zero.label }, { value: 'custom', label: t('kitSettings.custom') }]}
       onValueChange={() => { entering.current = true; onValueChange(zero.start); }} />;

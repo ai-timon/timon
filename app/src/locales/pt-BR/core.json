@@ -779,7 +779,6 @@
   },
   "agentTrash": {
     "title": "Agentes excluídos",
-    "help": "Um agente excluído aguarda aqui com sua configuração, prompt de sistema, documentos de identidade e memória. Restaurar o devolve com o mesmo nome.",
     "off": "A lixeira está desativada: excluir um agente é definitivo.",
     "keptForever": "Mantidos até você excluí-los definitivamente.",
     "keptDays": "Excluídos definitivamente {days, plural, one {# dia} other {# dias}} após a exclusão.",
@@ -792,7 +791,6 @@
     "restore": "Restaurar",
     "restoreLabel": "Restaurar {name}",
     "restored": "{name} restaurado",
-    "purge": "Excluir definitivamente",
     "purgeLabel": "Excluir {name} definitivamente",
     "purgeConfirm": "Excluir {name} definitivamente? Seus arquivos não poderão ser recuperados depois.",
     "purged": "{name} excluído definitivamente",
@@ -1236,7 +1234,6 @@
     "change": "Alterar o modelo de fallback",
     "defaultModel": "Modelo padrão",
     "noneShort": "Sem último recurso",
-    "description": "Quando um backend esgota a cota, as missões e tarefas que dependem dele reiniciam em um backend de fallback em vez de morrerem em cascata.",
     "model": "Modelo de fallback",
     "modelDescription": "O backend e o modelo usados como último recurso quando nem a tarefa, nem a série, nem a matriz de equivalência de modelos propõem um destino viável.",
     "backendDefault": "{backend} · modelo padrão",
@@ -2956,7 +2953,6 @@
         "none": "nenhuma"
       }
     },
-    "intro": "Gerencie todos os seus provedores de LLM e seus modelos. As alterações se aplicam sem reiniciar o Timon.",
     "saved": "Provedor atualizado.",
     "keyHintEdit": "Deixe vazio para manter a chave armazenada. Digitar uma a substitui no cofre — ela nunca é exibida de novo.",
     "picto": {

@@ -128,7 +128,7 @@ export function MissionIsolationSettings(): ReactElement {
   );
 
   return (
-    <SettingsSection title={t('missionIsolation.section')} data-testid="mission-isolation-settings">
+    <SettingsSection aria-label={t('missionIsolation.section')} data-testid="mission-isolation-settings">
       <SettingsRow
         variant="action"
         title={t('missionIsolation.status.title')}

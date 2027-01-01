@@ -16,7 +16,7 @@ import { Input } from '@/components/kit/actions/input';
 import type { ModelReasoning, ReasoningControl } from '@/lib/backends';
 import { t } from '@/lib/i18n';
 import { pickControl } from '@/lib/thinking-bar';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import { effectiveReasoning, parseLevels, thinkingChoiceOf, withThinkingChoice, type ModelDraft, type ThinkingChoice } from './form';
 import { HINT } from './type-scale';
 

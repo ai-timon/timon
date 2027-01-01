@@ -138,15 +138,13 @@ function ComputerRow({ connection, name, refresh }: { connection: ProviderOvervi
       title={t('providerPage.connection.computer')}
       status={state ? <TonePill tone={state.tone} className="flex">{t(state.key, { identity: host?.identity ?? '' })}</TonePill> : null}
       action={offerToken ? (
-        <Button variant="primary" size="sm" onClick={() => setSigningIn('token')} data-host-sign-in-offer="token">
-          <KeyRound aria-hidden className="size-3.5" />
+        <Button variant="primary" size="sm" onClick={() => setSigningIn('token')} data-host-sign-in-offer="token" icon={<KeyRound />}>
           {t('hostSignIn.token.createAction')}
         </Button>
       ) : offerConnect ? (
         <Button size="sm" variant={usesAccounts ? 'secondary' : 'primary'}
           disabled={!inApp && signInSend.sending}
-          onClick={inApp ? () => setSigningIn('login') : () => void connect()} data-host-sign-in-offer={inApp ? 'login' : undefined}>
-          <LogIn aria-hidden className="size-3.5" />
+          onClick={inApp ? () => setSigningIn('login') : () => void connect()} data-host-sign-in-offer={inApp ? 'login' : undefined} icon={<LogIn />}>
           {t(inApp ? 'providerClis.signIn' : 'providerPage.connection.connect')}
         </Button>
       ) : null}

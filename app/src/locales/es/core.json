@@ -779,7 +779,6 @@
   },
   "agentTrash": {
     "title": "Agentes eliminados",
-    "help": "Un agente eliminado espera aquí con su configuración, su prompt de sistema, sus documentos de identidad y su memoria. Restaurar lo devuelve con su nombre.",
     "off": "La papelera está desactivada: eliminar un agente es definitivo.",
     "keptForever": "Se conservan hasta que los elimines definitivamente.",
     "keptDays": "Se eliminan definitivamente {days, plural, one {# día} other {# días}} después de su eliminación.",
@@ -792,7 +791,6 @@
     "restore": "Restaurar",
     "restoreLabel": "Restaurar {name}",
     "restored": "{name} restaurado",
-    "purge": "Eliminar definitivamente",
     "purgeLabel": "Eliminar {name} definitivamente",
     "purgeConfirm": "¿Eliminar {name} definitivamente? Sus archivos no se podrán recuperar después.",
     "purged": "{name} eliminado definitivamente",
@@ -1236,7 +1234,6 @@
     "change": "Cambiar el modelo de respaldo",
     "defaultModel": "Modelo predeterminado",
     "noneShort": "Sin último recurso",
-    "description": "Cuando un backend se queda sin cuota, las misiones y tareas que dependen de él se reinician en un backend de respaldo en lugar de caer en cascada.",
     "model": "Modelo de respaldo",
     "modelDescription": "El backend y el modelo que se usan como último recurso cuando ni la tarea, ni la serie, ni la matriz de equivalencia de modelos proponen un destino viable.",
     "backendDefault": "{backend} · modelo predeterminado",
@@ -2956,7 +2953,6 @@
         "none": "ninguna"
       }
     },
-    "intro": "Gestiona todos tus proveedores de LLM y sus modelos. Los cambios se aplican sin reiniciar Timon.",
     "saved": "Proveedor actualizado.",
     "keyHintEdit": "Déjalo vacío para conservar la clave guardada. Escribir una la reemplaza en el almacén: no se vuelve a mostrar.",
     "picto": {

@@ -779,7 +779,6 @@
   },
   "agentTrash": {
     "title": "Usunięci agenci",
-    "help": "Usunięty agent czeka tutaj ze swoją konfiguracją, promptem systemowym, dokumentami tożsamości i pamięcią. Przywróć przywraca go pod jego nazwą.",
     "off": "Kosz jest wyłączony: usunięcie agenta jest ostateczne.",
     "keptForever": "Przechowywani, dopóki nie usuniesz ich na dobre.",
     "keptDays": "Usuwani na dobre po {days} dniach od usunięcia.",
@@ -792,7 +791,6 @@
     "restore": "Przywróć",
     "restoreLabel": "Przywróć {name}",
     "restored": "Przywrócono {name}",
-    "purge": "Usuń na dobre",
     "purgeLabel": "Usuń {name} na dobre",
     "purgeConfirm": "Usunąć {name} na dobre? Jego plików nie będzie można potem odzyskać.",
     "purged": "Usunięto {name} na dobre",
@@ -1236,7 +1234,6 @@
     "change": "Zmień model zapasowy",
     "defaultModel": "Model domyślny",
     "noneShort": "Brak ostatecznego wyjścia",
-    "description": "Gdy backendowi kończy się limit, zależne od niego misje i zadania startują ponownie na backendzie zapasowym, zamiast padać kaskadowo.",
     "model": "Model zapasowy",
     "modelDescription": "Backend i model używane w ostateczności, gdy ani zadanie, ani seria, ani macierz równoważności modeli nie proponuje działającego celu.",
     "backendDefault": "{backend} · model domyślny",
@@ -2956,7 +2953,6 @@
         "none": "brak"
       }
     },
-    "intro": "Zarządzaj wszystkimi dostawcami LLM i ich modelami. Zmiany działają bez ponownego uruchamiania Timon.",
     "saved": "Dostawca zaktualizowany.",
     "keyHintEdit": "Zostaw puste, aby zachować zapisany klucz. Wpisanie nowego zastępuje go w sejfie — nigdy nie zostanie pokazany ponownie.",
     "picto": {

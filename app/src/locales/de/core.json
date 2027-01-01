@@ -779,7 +779,6 @@
   },
   "agentTrash": {
     "title": "Gelöschte Agenten",
-    "help": "Ein gelöschter Agent wartet hier mit Konfiguration, System-Prompt, Identitätsdokumenten und Gedächtnis. Wiederherstellen bringt ihn unter seinem Namen zurück.",
     "off": "Der Papierkorb ist aus: Einen Agenten zu löschen ist endgültig.",
     "keptForever": "Aufbewahrt, bis du sie endgültig löschst.",
     "keptDays": "Werden {days, plural, one {# Tag} other {# Tage}} nach dem Löschen endgültig entfernt.",
@@ -792,7 +791,6 @@
     "restore": "Wiederherstellen",
     "restoreLabel": "{name} wiederherstellen",
     "restored": "{name} wiederhergestellt",
-    "purge": "Endgültig löschen",
     "purgeLabel": "{name} endgültig löschen",
     "purgeConfirm": "{name} endgültig löschen? Die Dateien lassen sich danach nicht wiederherstellen.",
     "purged": "{name} endgültig gelöscht",
@@ -1236,7 +1234,6 @@
     "change": "Ausweichmodell ändern",
     "defaultModel": "Standardmodell",
     "noneShort": "Kein letzter Ausweg",
-    "description": "Wenn ein Backend sein Kontingent aufgebraucht hat, starten die abhängigen Missionen und Aufgaben auf einem Ausweich-Backend neu, statt kaskadenartig zu sterben.",
     "model": "Ausweichmodell",
     "modelDescription": "Backend und Modell als letzter Ausweg, wenn weder die Aufgabe noch die Serie noch die Modelläquivalenz-Matrix ein brauchbares Ziel vorschlägt.",
     "backendDefault": "{backend} · Standardmodell",
@@ -2956,7 +2953,6 @@
         "none": "keine"
       }
     },
-    "intro": "Verwalte alle deine LLM-Anbieter und ihre Modelle. Änderungen gelten ohne Neustart von Timon.",
     "saved": "Anbieter aktualisiert.",
     "keyHintEdit": "Leer lassen, um den gespeicherten Schlüssel zu behalten. Ein eingegebener ersetzt ihn im Tresor — er wird nie wieder angezeigt.",
     "picto": {

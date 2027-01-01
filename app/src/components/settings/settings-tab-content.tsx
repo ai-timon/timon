@@ -23,8 +23,8 @@ import { DictationEnginesSettings } from '@/components/dictation/dictation-engin
 import { SecretsClient } from '@/plugins-client/secrets-vault/secrets-page';
 import { WebUiSettings } from '@/components/webui-settings';
 import { SettingsSection } from '@/components/kit/settings/settings-section';
-import { KeyRowsProvider } from '@/components/settings/settings-key-rows';
-import { SettingsRow, type Setting } from '@/components/settings/settings-row';
+import { KeyRow, KeyRowsProvider } from '@/components/settings/settings-key-rows';
+import type { Setting } from '@/components/settings/settings-row';
 import { t } from '@/lib/i18n';
 import { SlotKeyed } from '@/lib/plugin-host/render';
 import { NativeCategoryGraft } from '@/lib/plugin-host/settings-graft';
@@ -133,17 +133,7 @@ export function TabContent({
     <div className="flex flex-col gap-5">
       {rows.length > 0 && (
         <SettingsSection>
-          {rows.map((s) => (
-            <SettingsRow
-              key={s.key}
-              setting={s}
-              draft={drafts[s.key]}
-              saving={saving === s.key}
-              highlighted={highlighted === s.key}
-              onDraft={onDraft}
-              onSave={onSave}
-            />
-          ))}
+          <KeyRowsProvider value={page}>{rows.map((row) => <KeyRow key={row.key} id={row.key} />)}</KeyRowsProvider>
         </SettingsSection>
       )}
       {grafts}

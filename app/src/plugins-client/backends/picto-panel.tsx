@@ -20,7 +20,7 @@ import { firstImageFile } from '@/components/logo-field';
 import { LogoCropDialog, type LogoCropSource } from '@/components/logo-crop-dialog';
 import { isIconUrl } from '@/lib/project-visual';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import { toast } from 'sonner';
 
 /** The two halves of a picture, as the daemon stores them: a key of a logo we

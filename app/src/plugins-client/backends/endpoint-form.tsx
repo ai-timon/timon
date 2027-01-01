@@ -14,7 +14,7 @@ import { Input } from '@/components/kit/actions/input';
 import { Radio } from '@/components/kit/actions/radio';
 import { apiErrorMessage } from '@/lib/api-error';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import type { ReasoningControl } from '@/lib/backends';
 import {
   createPayload,
