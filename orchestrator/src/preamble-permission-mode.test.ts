@@ -105,10 +105,10 @@ for (const mode of ['bypassPermissions', 'auto', 'default']) {
 test('a write refused with Operation not permitted is named, with its setting', () => {
   const bypass = segmentsFor('bypassPermissions').backend.replace(/\s+/g, ' ');
   assert.match(bypass, /`Operation not permitted`\*\* on a write: usually the protection of Timon's files/);
-  assert.match(bypass, /setting Mission isolation to Off \(Settings → System → Security\)/);
+  assert.match(bypass, /setting Mission isolation to Off \(Settings → Security & data\)/);
   const auto = segmentsFor('auto').backend.replace(/\s+/g, ' ');
   assert.match(auto, /`Operation not permitted`\*\* on a write: usually Timon's mission fence/);
-  assert.match(auto, /extra folders, or see Mission isolation \(Settings → System → Security\)/);
+  assert.match(auto, /extra folders, or see Mission isolation \(Settings → Security & data\)/);
 });
 
 test('a mission switched to bypass shows the no-guard preamble in the injections view', () => {

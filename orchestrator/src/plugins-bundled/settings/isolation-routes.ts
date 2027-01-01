@@ -1,5 +1,5 @@
 /**
- * Mission isolation, the Settings › System › Security card:
+ * Mission isolation, the Settings › Security & data card:
  *
  *   GET /api/admin/isolation   → `IsolationSettingsState`
  *   PUT /api/admin/isolation   { filesystem?, unixSockets?, exceptions? } → `IsolationSettingsState`
