@@ -66,6 +66,7 @@ declare module '@deepseek-ai/cordis' {
     'timon/workflow_run'(ev: Extract<BusEvent, { kind: 'workflow_run' }>): void;
     'timon/workflow_proposal'(ev: Extract<BusEvent, { kind: 'workflow_proposal' }>): void;
     'timon/notifications_changed'(ev: Extract<BusEvent, { kind: 'notifications_changed' }>): void;
+    'timon/mission_groups_changed'(ev: Extract<BusEvent, { kind: 'mission_groups_changed' }>): void;
     'timon/plugins_changed'(ev: Extract<BusEvent, { kind: 'plugins_changed' }>): void;
     'timon/browser_recording'(ev: Extract<BusEvent, { kind: 'browser_recording' }>): void;
     'timon/browser_annotation'(ev: Extract<BusEvent, { kind: 'browser_annotation' }>): void;

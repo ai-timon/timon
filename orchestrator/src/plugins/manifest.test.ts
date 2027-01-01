@@ -679,6 +679,13 @@ test('a data source needs the contract that knows it', () => {
   assert.ok(ORDINARY_PLUGIN_PERMISSIONS.includes('data-sources:provide'), 'it reads nothing of Timon\'s');
 });
 
+test('a source of mission groups needs the contract that knows it', () => {
+  const provider = { permissions: ['mission-groups:provide'] };
+  assert.match(refusal(pkg({ ...provider, apiVersion: 44 })), /45/);
+  assert.ok(readManifest(pkg(provider)).ok);
+  assert.ok(ORDINARY_PLUGIN_PERMISSIONS.includes('mission-groups:provide'), 'it reads nothing of Timon\'s');
+});
+
 test('a call sphere style names its slot and its permission together, whatever the kind', () => {
   const style = { kind: 'behavior', client: { slots: ['call.sphere.style'] }, permissions: ['call:sphere'] };
   assert.match(refusal(pkg({ ...style, permissions: [] })), /call:sphere/);

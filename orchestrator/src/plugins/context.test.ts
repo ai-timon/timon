@@ -785,6 +785,29 @@ test('a data source needs its permission, and stops answering when its plugin un
   await root.fiber.dispose();
 });
 
+test('a source of mission groups needs its permission, and is withdrawn when its plugin unloads', async () => {
+  const root = new Context();
+  const { ctx, dispose } = await pluginFiber(root);
+  const registered: string[] = [];
+  let withdrawn = 0;
+  const host = fakeHost({
+    missionGroups: {
+      register: (pluginId) => {
+        registered.push(pluginId);
+        return { changed() {}, dispose() { withdrawn += 1; } };
+      },
+    },
+  });
+  const without = createPluginContext(ctx, { manifest: manifestOf('silent', []), version: '1.0.0' }, host);
+  assert.throws(() => without.missionGroups.register({ read: () => [] }), PluginPermissionError);
+  const plugin = createPluginContext(ctx, { manifest: manifestOf('goals', ['mission-groups:provide']), version: '1.0.0' }, host);
+  plugin.missionGroups.register({ read: () => [] });
+  assert.deepEqual(registered, ['goals']);
+  await dispose();
+  assert.equal(withdrawn, 1);
+  await root.fiber.dispose();
+});
+
 test('backends:register: the daemon keeps the spawn, the allowlist and the removal', async () => {
   const root = new Context();
   const { ctx, dispose } = await pluginFiber(root);

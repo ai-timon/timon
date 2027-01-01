@@ -47,6 +47,7 @@ import { createAccountProviderFacade } from './account-provider-facade.js';
 import { createPermissionSourceFacade } from './permission-source-facade.js';
 import { createProjectMembershipFacade } from './project-membership-facade.js';
 import { registerPluginSource } from '../data-sources/registry.js';
+import { registerMissionGroupSource } from '../mission-groups/registry.js';
 import { publishPluginRealtime } from './realtime.js';
 import express, { type Router } from 'express';
 import { z } from 'zod';
@@ -516,6 +517,7 @@ export type PluginHost = {
   voice?: typeof voiceFor;
   realtime?: { publish: typeof publishPluginRealtime };
   dataSources?: { register: typeof registerPluginSource };
+  missionGroups?: { register: typeof registerMissionGroupSource };
   /** Optional on legacy/test hosts; capabilities fail explicitly when unavailable. */
   integrations?: { open(pluginId: string, permissions: readonly PluginPermission[], options?: PluginIntegrationSessionOptions): PluginIntegrationSession };
   /**
@@ -1403,6 +1405,16 @@ export function createPluginContext(
         if (!host.dataSources) throw new Error('Data sources host unavailable');
         const handle = host.dataSources.register(id, definition);
         // Through `effect`: a source must stop answering when its plugin unloads.
+        ctx.effect(() => handle.dispose);
+        return handle;
+      },
+    },
+    missionGroups: {
+      register(source) {
+        assert('mission-groups:provide');
+        if (!host.missionGroups) throw new Error('Mission groups host unavailable');
+        const handle = host.missionGroups.register(id, source);
+        // Through `effect`, like a data source: no group outlives its plugin.
         ctx.effect(() => handle.dispose);
         return handle;
       },
@@ -2526,6 +2538,7 @@ export function daemonHost(ctx: Context): PluginHost {
     integrations: { open: openIntegrationSession },
     realtime: { publish: publishPluginRealtime },
     dataSources: { register: registerPluginSource },
+    missionGroups: { register: registerMissionGroupSource },
     mountRouter(prefix, router, owner) {
       const http = ctx.get('http') as { mount(p: string, r: Router, owner?: string): () => void } | undefined;
       if (!http) throw new Error('service `http` unavailable: the kernel is not mounted');

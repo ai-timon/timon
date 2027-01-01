@@ -280,6 +280,9 @@ export type BusEvent =
   // `notificationId` is set only when the ping announces a creation (native
   // triggers listen for exactly that), never on a read or a dismiss.
   | { kind: 'notifications_changed'; ownerUserId?: string | null; notificationId?: string }
+  // What the missions are for moved (`mission-groups/registry.ts`): a plugin's
+  // groups changed, came or went. `ownerUserId` null: for every account.
+  | { kind: 'mission_groups_changed'; ownerUserId: string | null }
   // A proposed write on a project's forge was created, edited, claimed,
   // published, failed or discarded (`forge-proposals.ts`). Ids only: the
   // screens read the proposal again behind its route (`projects:manage`).
