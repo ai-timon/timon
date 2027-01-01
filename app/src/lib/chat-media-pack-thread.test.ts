@@ -290,7 +290,7 @@ test('a folded chip gives its images back once opened, without calling the resul
   try {
     await chat.click(document.querySelector('.tool-chip')!);
     assert.deepEqual(chat.folded(), ['1 viewed']);
-    assert.equal(document.querySelector('.tool-result-empty'), null);
+    assert.equal(document.querySelectorAll('.tool-result-empty').length, 0);
   } finally { await chat.close(); }
 });
 
