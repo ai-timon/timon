@@ -6,8 +6,9 @@
  *   as soon as that read ends, so a slow daemon slows the screen down but never
  *   leaves it staler than one interval.
  * - Paused while nobody can see the page: the window hidden, or the Settings
- *   dialog open over it (not its island, which leaves the page in use). A read in flight is then dropped (its signal aborts)
- *   and the first read on return is immediate.
+ *   dialog open over it (not its island, which leaves the page in use). A read
+ *   in flight is then dropped (its signal aborts) and the first read on return
+ *   is immediate.
  *
  * Only background reads of lists opt into this. Mutations, permissions,
  * streams, saves and the work the daemon does stay as they are.
@@ -32,26 +33,6 @@ export function registerSettingsOverlay(): () => void {
     if (!active) return;
     active = false;
     if (--overlays === 0) for (const fn of listeners) fn();
-  };
-}
-
-let islands = 0;
-
-/** Settings is on screen, whichever way: over the page, or in an island of it. */
-export function settingsShown(): boolean {
-  return overlays > 0 || islands > 0;
-}
-
-/** Settings shows in an island: the page stays in use, so its polls go on. */
-export function registerSettingsIsland(): () => void {
-  islands += 1;
-  for (const fn of listeners) fn();
-  let active = true;
-  return () => {
-    if (!active) return;
-    active = false;
-    islands -= 1;
-    for (const fn of listeners) fn();
   };
 }
 

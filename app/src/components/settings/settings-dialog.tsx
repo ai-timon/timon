@@ -12,7 +12,6 @@ import { useIslandContent } from '@/components/islands/island-content';
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { isPageSurfaceAllowed, useCapabilities } from '@/lib/capabilities';
 import { t } from '@/lib/i18n';
-import { registerSettingsIsland } from '@/lib/secondary-poll';
 import { askDiscardSettingsDrafts, clearSettingsDrafts, useSettingsDrafts } from '@/lib/settings-drafts';
 import { parseSettingsIslandParams } from '@/lib/settings-island';
 import { parseSettingsParam } from '@/lib/settings-layout';
@@ -61,7 +60,7 @@ export function SettingsDialog(): ReactElement | null {
 
 /** Content of `@timon/settings:settings` (`plugins-client/settings.tsx`). */
 export function SettingsIsland(): ReactElement {
-  const { params, setParams, active } = useIslandContent();
+  const { params, setParams } = useIslandContent();
   const stored = typeof params.at === 'string' ? params.at : null;
   // Ahead of what the workspace stores, which waits for the reader to settle.
   const [at, setAt] = useState({ stored, here: stored });
@@ -75,7 +74,6 @@ export function SettingsIsland(): ReactElement {
     timer.current = setTimeout(() => write.current(parseSettingsIslandParams({ at: param })), REMEMBER_MS);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
-  useEffect(() => (active ? registerSettingsIsland() : undefined), [active]);
   // Fail closed, as the dialog does: a role can change while the island is open.
   const caps = useCapabilities();
   if (caps === null || !isPageSurfaceAllowed(caps, '/settings')) return <div className="h-full bg-kit-chrome" />;

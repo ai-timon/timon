@@ -149,7 +149,7 @@ function AcmePanel() {
 }
 ```
 
-`page.open()` adds a history entry at `?settings=interface/voice/<engine-id>`. A direct link opens the registered engine's page without selecting it or granting microphone access. `page.back()` returns to **Voice**. The hook returns `null` outside a panel with a declared page. Floating cards can use `useSettingsOpen()` from `@timon/ui` to stay out of the way while Settings is open.
+`page.open()` adds a history entry at `?settings=interface/voice/<engine-id>`. A direct link opens the registered engine's page without selecting it or granting microphone access. `page.back()` returns to **Voice**. The hook returns `null` outside a panel with a declared page. Floating cards can use `useSettingsOpen()` from `@timon/ui` to stay out of the way while Settings covers the page, as it does on a phone. It returns `false` while Settings is a window of the workspace: the page stays in use beside it.
 
 The user chooses the engine. **Automatic**, the default, uses Timon's own engine wherever it can run and a plugin's engine only where it cannot. When the user chooses your engine and it cannot run (it answers `unavailable`, or is not registered), Timon says so and never dictates with another engine instead. Choosing your engine is not consent: the consent card still asks before the microphone opens.
 
