@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ComputerCommandError, parseAllAppsScope, parseAllowedApps, parseComputerCommand } from './computer-use-protocol.js';
 import type { SystemCommand } from './computer-use-input.js';
-import { appMode, findWindow, focusWindow, isAppAllowed, isAppExcluded, listWindows, readForegroundApp, windowApp, windowBounds } from './computer-use-windows.js';
+import { appMode, findWindow, focusWindow, isAppAllowed, isAppExcluded, listWindows, readAccessibilityTitle, readForegroundApp, windowApp, windowBounds } from './computer-use-windows.js';
 
 test('the allow-list compares case-insensitively with the bundle id, the displayed name or the executable', () => {
   const app = { bundle: 'com.microsoft.VSCode', name: 'Visual Studio Code', exe: 'Code' };
@@ -121,6 +121,28 @@ test('macOS: the foreground application and the window list come from fixed JXA 
   assert.deepEqual(await listWindows('darwin', exec), []);
   assert.equal(await focusWindow('darwin', async (command) => { assert.equal(command.args.at(-1), '[12,3]'); return { stdout: 'ok' }; }, '12:3'), true);
   assert.equal(await focusWindow('darwin', exec, 'a:b'), false, 'a malformed id never reaches the script');
+});
+
+test('macOS: only a strict pid:windowId reaches the focus and title scripts', async () => {
+  const sent: string[] = [];
+  const exec = async (command: SystemCommand) => {
+    sent.push(command.args.at(-1)!);
+    return { stdout: '{"title":"Notes"}' };
+  };
+  const malformed = [
+    '', ':', '12', ':12', '1:', '1:2:3', '1:2:', ' 1:2', '1:2 ', '1: 2', '1:2\n', '1.5:2', '1:2.0', '1e2:3', '0x1:2',
+    '-1:2', '1:-2', '+1:2', '0:12', '00:12', 'a:b', '\u0661:2', '12345678901:2', '1:12345678901',
+  ];
+  for (const id of malformed) {
+    assert.equal(await focusWindow('darwin', exec, id), false, `focus ${JSON.stringify(id)}`);
+    assert.equal(await readAccessibilityTitle('darwin', exec, id), null, `title ${JSON.stringify(id)}`);
+  }
+  assert.deepEqual(sent, [], 'a malformed id never starts a process');
+  for (const [id, argument] of [['123:456', '[123,456]'], ['123:0', '[123,0]'], ['1:4294967295', '[1,4294967295]']] as const) {
+    assert.equal(await focusWindow('darwin', exec, id), true, id);
+    assert.equal(await readAccessibilityTitle('darwin', exec, id), 'Notes', id);
+    assert.deepEqual(sent.splice(0), [argument, argument], id);
+  }
 });
 
 test('a failing or garbled read gives no application', async () => {
