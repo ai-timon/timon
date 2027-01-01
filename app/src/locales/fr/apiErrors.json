@@ -140,7 +140,7 @@
     "compare_backend_refused": "Ce fournisseur ne peut pas répondre dans une comparaison : {detail}",
     "compare_model_refused": "Le modèle {model} n'appartient pas à {backend}.",
     "compare_not_found": "Cette comparaison n'existe plus.",
-    "archive_person_only":"Seule une personne connectée peut archiver une mission : l'archive est propre à chaque compte.",
+    "archive_person_only": "Seule une personne connectée peut archiver une mission : l'archive est propre à chaque compte.",
     "archive_body_invalid": "Cette demande d'archivage est mal formée.",
     "pin_person_only": "Seule une personne connectée peut épingler une mission : les épingles sont propres à chaque compte.",
     "pin_body_invalid": "Cette demande d'épinglage est mal formée.",

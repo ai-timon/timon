@@ -142,7 +142,7 @@
     "compare_backend_refused": "This provider cannot answer in a comparison: {detail}",
     "compare_model_refused": "The model {model} does not belong to {backend}.",
     "compare_not_found": "This comparison no longer exists.",
-    "archive_person_only":"Only a signed-in person can archive a mission: the archive belongs to each account.",
+    "archive_person_only": "Only a signed-in person can archive a mission: the archive belongs to each account.",
     "archive_body_invalid": "This archive request is malformed.",
     "pin_person_only": "Only a signed-in person can pin a mission: pins belong to each account.",
     "pin_body_invalid": "This pin request is malformed.",
