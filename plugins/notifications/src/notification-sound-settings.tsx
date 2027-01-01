@@ -1,7 +1,7 @@
-import { createElement, useEffect, useId, useRef, useState, type ReactElement } from 'react';
-import { FolderOpen, Play, X } from 'lucide-react';
-import { Switch } from '@timon/ui';
-import { toast } from '@timon/system';
+import { createElement, Fragment, useEffect, useRef, useState, type ReactElement } from 'react';
+import { FolderOpen, MoreHorizontal, Play, X } from 'lucide-react';
+import { KitIconButton, KitMenu, KitSelect, KitSettingsRow, KitSlider, KitSwitch } from '@timon/ui';
+import { SettingsSection, toast } from '@timon/system';
 import {
   CUSTOM_ACCEPT,
   CUSTOM_MAX_BYTES,
@@ -26,12 +26,9 @@ import {
 import { t } from './strings.js';
 import { useNotificationSoundPrefs } from './use-notification-sound-prefs.js';
 
-const SELECT = 'h-8 rounded-md border border-border bg-field-page px-2 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 [@media_(pointer:coarse)]:text-[16px]';
-
-/** Grafted in the Notifications pane of the settings (`settings.notifications`). */
+/** Grafted in Settings › Notifications (`settings.notifications`). */
 export function NotificationSoundSettings(): ReactElement {
   const { prefs, ready, setPrefs } = useNotificationSoundPrefs();
-  const id = useId();
   // The slider is a draft: storing every step of a drag would send a write
   // per pixel.
   const [volume, setVolume] = useState(prefs.volume);
@@ -49,36 +46,14 @@ export function NotificationSoundSettings(): ReactElement {
   };
 
   return (
-    <section
-      data-notification-sound-settings
-      aria-labelledby={`${id}-title`}
-      className="mt-4 max-w-2xl rounded-xl border border-border/60 bg-panel-card/80 px-4 py-3"
-    >
-      <h2 id={`${id}-title`} className="text-sm font-semibold">{t('notifications.sounds.title')}</h2>
-      <p className="mt-0.5 max-w-[65ch] text-xs text-muted-foreground">{t('notifications.sounds.hint')}</p>
-
-      <label className="mt-3 flex flex-col gap-1.5 text-xs" htmlFor={`${id}-volume`}>
-        <span className="flex justify-between font-medium text-muted-foreground">
-          {t('notifications.sounds.volume')}
-          <output className="tabular-nums">{volume === 0 ? t('notifications.sounds.muted') : `${volume} %`}</output>
-        </span>
-        <input
-          id={`${id}-volume`}
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={volume}
-          disabled={!ready}
-          onChange={(e) => setVolume(clampVolume(e.target.value))}
-          onPointerUp={commitVolume}
-          onKeyUp={commitVolume}
-          onBlur={commitVolume}
-          className="w-full accent-primary disabled:opacity-60"
-        />
-      </label>
-
-      <ul className="mt-3 space-y-2">
+    <SettingsSection data-notification-sound-settings title={t('notifications.sounds.title')} scope={t('notifications.sounds.scope')}>
+      <div className="px-4 py-3">
+        <KitSlider label={t('notifications.sounds.volume')} min={0} max={100} step={5} value={volume} disabled={!ready}
+          formatValue={(value: number) => (value === 0 ? t('notifications.sounds.muted') : `${value} %`)}
+          onValueChange={(value: number) => setVolume(clampVolume(value))}
+          onPointerUp={commitVolume} onKeyUp={commitVolume} onBlur={commitVolume} />
+        <p className="mt-1 text-kit-small text-kit-muted-foreground">{t('notifications.sounds.hint')}</p>
+      </div>
         {SOUND_EVENTS.map((event) => (
           <EventRow
             key={event}
@@ -105,8 +80,7 @@ export function NotificationSoundSettings(): ReactElement {
             }}
           />
         ))}
-      </ul>
-    </section>
+    </SettingsSection>
   );
 }
 
@@ -137,7 +111,6 @@ function EventRow({
   onImported: (name: string) => void;
   onCleared: () => void;
 }): ReactElement {
-  const id = useId();
   const picker = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const label = t(`notifications.sounds.event.${event}.label`);
@@ -160,97 +133,57 @@ function EventRow({
       if (picker.current) picker.current.value = '';
     }
   };
+  const listen = (): void => previewSound(sound, volume, event);
+  const more = t('notifications.sounds.more', { event: label });
   return (
-    <li data-sound-event={event} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-foreground/[0.03] px-3 py-2.5">
-      <Switch
-        id={`${id}-on`}
-        checked={enabled}
-        disabled={disabled}
-        onCheckedChange={onEnabled}
-        aria-label={t('notifications.sounds.enable', { event: label })}
-      />
-      <label htmlFor={`${id}-on`} className="min-w-0 flex-1 cursor-pointer">
-        <span className="block text-[13px] font-medium leading-snug">{label}</span>
-        <span className="block text-[12px] leading-snug text-muted-foreground">
-          {t(`notifications.sounds.event.${event}.description`)}
-        </span>
-      </label>
-      <div className="flex items-center gap-2">
-        <select
-          aria-label={t('notifications.sounds.sound')}
-          value={sound}
-          disabled={disabled || !enabled}
-          onChange={(e) => { if (isSoundChoice(e.target.value)) onSound(e.target.value); }}
-          className={SELECT}
-        >
-          {BUILTIN_SOUNDS.map((option) => (
-            <option key={option} value={option}>{t(`notifications.sounds.name.${option}`)}</option>
-          ))}
-          {customName !== null && (
-            <option value={CUSTOM_SOUND}>{customName || t('notifications.sounds.custom.option')}</option>
-          )}
-        </select>
-        <input
-          ref={picker}
-          type="file"
-          accept={CUSTOM_ACCEPT}
-          hidden
-          data-sound-file={event}
-          onChange={(e) => void onFile(e.target.files?.[0])}
-        />
-        <button
-          type="button"
-          data-sound-browse={event}
-          disabled={disabled || busy}
-          onClick={() => picker.current?.click()}
-          aria-label={t('notifications.sounds.custom.browse', { event: label })}
-          title={t('notifications.sounds.custom.browse', { event: label })}
-          className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-40"
-        >
-          <FolderOpen className="size-3.5" aria-hidden />
-        </button>
-        {customName !== null && (
-          <button
-            type="button"
-            data-sound-clear={event}
-            disabled={disabled || busy}
-            onClick={() => { void clearCustomSound(event).then((ok) => { if (ok) onCleared(); }); }}
-            aria-label={t('notifications.sounds.custom.clear', { name: customName || t('notifications.sounds.custom.option') })}
-            title={t('notifications.sounds.custom.clear', { name: customName || t('notifications.sounds.custom.option') })}
-            className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-40"
-          >
-            <X className="size-3.5" aria-hidden />
-          </button>
-        )}
-        <button
-          type="button"
-          data-sound-preview={event}
-          disabled={volume === 0}
-          onClick={() => previewSound(sound, volume, event)}
-          aria-label={t('notifications.sounds.listen', { sound: soundName })}
-          title={t('notifications.sounds.listen', { sound: soundName })}
-          className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-40"
-        >
-          <Play className="size-3.5" aria-hidden />
-        </button>
-      </div>
-      {toastSetting && (
-        <div className="flex basis-full items-center gap-x-4 pt-1">
-          <Switch
-            id={`${id}-toast`}
-            checked={toastSetting.enabled}
-            disabled={disabled}
-            onCheckedChange={toastSetting.onChange}
-            data-sound-toast={event}
+    <Fragment>
+      <KitSettingsRow
+        data-sound-event={event}
+        variant="switch"
+        title={label}
+        hint={t(`notifications.sounds.event.${event}.description`)}
+        aside={<>
+          <input
+            ref={picker}
+            type="file"
+            accept={CUSTOM_ACCEPT}
+            hidden
+            data-sound-file={event}
+            onChange={(e) => void onFile(e.target.files?.[0])}
           />
-          <label htmlFor={`${id}-toast`} className="min-w-0 flex-1 cursor-pointer">
-            <span className="block text-[13px] font-medium leading-snug">{t(`notifications.sounds.event.${event}.toast`)}</span>
-            <span className="block text-[12px] leading-snug text-muted-foreground">
-              {t(`notifications.sounds.event.${event}.toastDescription`)}
+          <KitMenu title={more} trigger={<KitIconButton size="sm" icon={<MoreHorizontal />} aria-label={more} disabled={disabled || busy} className="text-kit-muted-foreground" />}
+            groups={[{ items: [
+              { label: t('notifications.sounds.listen', { sound: soundName }), icon: <Play />, onSelect: listen, disabledReason: volume === 0 ? t('notifications.sounds.muted') : undefined },
+              { label: t('notifications.sounds.custom.browse', { event: label }), icon: <FolderOpen />, onSelect: () => picker.current?.click() },
+              ...(customName === null ? [] : [{
+                label: t('notifications.sounds.custom.clear', { name: customName || t('notifications.sounds.custom.option') }),
+                icon: <X />,
+                onSelect: () => { void clearCustomSound(event).then((ok) => { if (ok) onCleared(); }); },
+              }]),
+            ] }]} />
+          {/* No sound to choose for an event that makes none. */}
+          {enabled && (
+            <span className="me-2">
+              <KitSelect size="sm" className="max-w-40" aria-label={`${t('notifications.sounds.sound')} · ${label}`} value={sound} disabled={disabled}
+                onValueChange={(value: string) => { if (isSoundChoice(value)) onSound(value); }}
+                options={[
+                  ...BUILTIN_SOUNDS.map((option) => ({ value: option, label: t(`notifications.sounds.name.${option}`) })),
+                  ...(customName === null ? [] : [{ value: CUSTOM_SOUND, label: customName || t('notifications.sounds.custom.option') }]),
+                ]} />
             </span>
-          </label>
-        </div>
+          )}
+        </>}
+        control={(p) => <KitSwitch {...p} disabled={disabled} checked={enabled} onCheckedChange={onEnabled} />}
+      />
+      {toastSetting && (
+        <KitSettingsRow
+          data-sound-toast={event}
+          variant="switch"
+          title={t(`notifications.sounds.event.${event}.toast`)}
+          description={t(`notifications.sounds.event.${event}.toastDescription`)}
+          control={(p) => <KitSwitch {...p} disabled={disabled} checked={toastSetting.enabled} onCheckedChange={toastSetting.onChange} />}
+        />
       )}
-    </li>
+    </Fragment>
   );
 }

@@ -26,12 +26,11 @@
     },
     "sounds": {
       "title": "Sounds",
-      "hint": "A sound when something happens, for this account. One open tab or window plays it, once you have clicked in it.",
+      "hint": "One open tab or window plays them, once you have clicked in it",
       "volume": "Volume",
       "muted": "Muted",
       "sound": "Sound",
       "listen": "Listen to {sound}",
-      "enable": "Sound for “{event}”",
       "event": {
         "taskStarted": {
           "label": "Task started",
@@ -78,7 +77,9 @@
         "ping": "Ping",
         "rise": "Rise",
         "fall": "Fall"
-      }
+      },
+      "scope": "For you",
+      "more": "More actions for “{event}”"
     },
     "bell": {
       "open": "Notifications",

@@ -26,12 +26,11 @@
     },
     "sounds": {
       "title": "Töne",
-      "hint": "Ein Ton, wenn etwas passiert, für dieses Konto. Ein geöffneter Tab oder ein Fenster spielt ihn ab, sobald du hineingeklickt hast.",
+      "hint": "Ein geöffneter Tab oder ein Fenster spielt sie ab, sobald du hineingeklickt hast",
       "volume": "Lautstärke",
       "muted": "Stumm",
       "sound": "Ton",
       "listen": "{sound} anhören",
-      "enable": "Ton für „{event}“",
       "event": {
         "taskStarted": {
           "label": "Aufgabe gestartet",
@@ -78,7 +77,9 @@
         "ping": "Ping",
         "rise": "Aufstieg",
         "fall": "Abstieg"
-      }
+      },
+      "scope": "Für dich",
+      "more": "Weitere Aktionen für „{event}“"
     },
     "bell": {
       "open": "Benachrichtigungen",

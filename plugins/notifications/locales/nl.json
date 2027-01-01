@@ -26,12 +26,11 @@
     },
     "sounds": {
       "title": "Geluiden",
-      "hint": "Een geluid als er iets gebeurt, voor dit account. Eén geopend tabblad of venster speelt het af, zodra je erin hebt geklikt.",
+      "hint": "Eén geopend tabblad of venster speelt ze af, zodra je erin hebt geklikt",
       "volume": "Volume",
       "muted": "Gedempt",
       "sound": "Geluid",
       "listen": "{sound} beluisteren",
-      "enable": "Geluid voor ‘{event}’",
       "event": {
         "taskStarted": {
           "label": "Taak gestart",
@@ -78,7 +77,9 @@
         "ping": "Ping",
         "rise": "Stijgend",
         "fall": "Dalend"
-      }
+      },
+      "scope": "Voor jou",
+      "more": "Meer acties voor “{event}”"
     },
     "bell": {
       "open": "Meldingen",

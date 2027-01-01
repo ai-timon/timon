@@ -26,12 +26,11 @@
     },
     "sounds": {
       "title": "Suoni",
-      "hint": "Un suono quando succede qualcosa, per questo account. Lo riproduce una scheda o finestra aperta, dopo che ci hai fatto clic.",
+      "hint": "Li riproduce una scheda o finestra aperta, dopo che ci hai fatto clic",
       "volume": "Volume",
       "muted": "Disattivato",
       "sound": "Suono",
       "listen": "Ascolta {sound}",
-      "enable": "Suono per “{event}”",
       "event": {
         "taskStarted": {
           "label": "Attività avviata",
@@ -78,7 +77,9 @@
         "ping": "Ping",
         "rise": "Salita",
         "fall": "Discesa"
-      }
+      },
+      "scope": "Per te",
+      "more": "Altre azioni per «{event}»"
     },
     "bell": {
       "open": "Notifiche",

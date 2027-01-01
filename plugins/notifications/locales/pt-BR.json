@@ -26,12 +26,11 @@
     },
     "sounds": {
       "title": "Sons",
-      "hint": "Um som quando algo acontece, para esta conta. Uma aba ou janela aberta o reproduz, depois que você clicou nela.",
+      "hint": "Uma aba ou janela aberta os reproduz, depois que você clicou nela",
       "volume": "Volume",
       "muted": "Sem som",
       "sound": "Som",
       "listen": "Ouvir {sound}",
-      "enable": "Som para “{event}”",
       "event": {
         "taskStarted": {
           "label": "Tarefa iniciada",
@@ -78,7 +77,9 @@
         "ping": "Ping",
         "rise": "Subida",
         "fall": "Descida"
-      }
+      },
+      "scope": "Para você",
+      "more": "Mais ações para “{event}”"
     },
     "bell": {
       "open": "Notificações",

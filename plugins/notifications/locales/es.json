@@ -26,12 +26,11 @@
     },
     "sounds": {
       "title": "Sonidos",
-      "hint": "Un sonido cuando ocurre algo, para esta cuenta. Lo reproduce una pestaña o ventana abierta, una vez que has hecho clic en ella.",
+      "hint": "Los reproduce una pestaña o ventana abierta, una vez que has hecho clic en ella",
       "volume": "Volumen",
       "muted": "Silenciado",
       "sound": "Sonido",
       "listen": "Escuchar {sound}",
-      "enable": "Sonido para «{event}»",
       "event": {
         "taskStarted": {
           "label": "Tarea iniciada",
@@ -78,7 +77,9 @@
         "ping": "Ping",
         "rise": "Ascenso",
         "fall": "Descenso"
-      }
+      },
+      "scope": "Para ti",
+      "more": "Más acciones para «{event}»"
     },
     "bell": {
       "open": "Notificaciones",

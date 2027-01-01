@@ -26,12 +26,11 @@
     },
     "sounds": {
       "title": "Dźwięki",
-      "hint": "Dźwięk, gdy coś się dzieje, dla tego konta. Odtwarza go jedna otwarta karta lub okno, gdy już w nią klikniesz.",
+      "hint": "Odtwarza je jedna otwarta karta lub okno, gdy już w nią klikniesz",
       "volume": "Głośność",
       "muted": "Wyciszone",
       "sound": "Dźwięk",
       "listen": "Posłuchaj: {sound}",
-      "enable": "Dźwięk dla „{event}”",
       "event": {
         "taskStarted": {
           "label": "Zadanie rozpoczęte",
@@ -78,7 +77,9 @@
         "ping": "Ping",
         "rise": "Wznoszący",
         "fall": "Opadający"
-      }
+      },
+      "scope": "Dla Ciebie",
+      "more": "Więcej działań dla „{event}”"
     },
     "bell": {
       "open": "Powiadomienia",
