@@ -806,17 +806,7 @@
     "deletedToast": "Przeniesiono {name} do kosza"
   },
   "resourceMemory": {
-    "title": "Profile pamięci RAM",
-    "detected": "Wykryta pamięć RAM: {ram} GB · Domyślnie automatycznie: klasa {tier} GB (10% tolerancji na zarezerwowaną pamięć).",
-    "class": "Klasa RAM",
-    "mission": "Na misję",
-    "day": "Wszystkie misje, dzień",
-    "night": "Wszystkie misje, noc",
-    "apply": "Zastosuj profil pamięci {ram} GB",
-    "saving": "Zapisywanie…",
-    "gb": "{value} GB",
     "help": "Wybierz klasę RAM, aby zapisać te trzy limity. Każde pole możesz potem edytować. Wartości ze środowiska i konfiguracji mają pierwszeństwo. Limity aktualizują się przy następnym cyklu strażnika; obniżenie ich może zatrzymać proces, który już przekracza limit.",
-    "saved": "Profil zapisany. Obowiązujące wartości widać w polach powyżej.",
     "error": "Nie udało się zastosować ani ponownie wczytać profilu. Sprawdź ustawienia i spróbuj ponownie."
   },
   "settingsPage": {
@@ -824,7 +814,6 @@
     "saveError": "Nie udało się zapisać",
     "resetToDefault": "Przywróć domyślne",
     "saved": "Zapisano",
-    "notificationsDescription": "To urządzenie. Subskrypcja istnieje w tej przeglądarce, a nie jako ustawienie globalne.",
     "categories": "Kategorie",
     "selectCategory": "Kategoria",
     "modified": "zmienione",
@@ -1820,10 +1809,6 @@
   },
   "globalInstructions": {
     "title": "Instrukcje globalne",
-    "description": "Czego oczekujesz od każdego agenta; wysyłane przy każdym uruchomieniu zaraz po preambule Timon: twój język, sposób pisania commitów, sposób testowania. Reguły projektu należą do AGENTS.md projektu, reguły agenta — do jego dokumentów tożsamości.",
-    "path": "Plik: {path}",
-    "limit": "{tokens} · najwyżej {max} znaków",
-    "empty": "Jeszcze nic. Każdy agent zaczyna bez twoich instrukcji.",
     "loading": "Odczytywanie instrukcji…",
     "error": "Nie udało się odczytać instrukcji: {message}"
   },

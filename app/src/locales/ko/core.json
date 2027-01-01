@@ -806,17 +806,7 @@
     "deletedToast": "{name}을(를) 휴지통으로 옮겼습니다"
   },
   "resourceMemory": {
-    "title": "메모리 프리셋",
-    "detected": "감지된 RAM: {ram}GB · 자동 기본값: {tier}GB 등급 (예약된 RAM에 대해 10% 허용).",
-    "class": "RAM 등급",
-    "mission": "미션당",
-    "day": "전체 미션, 주간",
-    "night": "전체 미션, 야간",
-    "apply": "{ram}GB 메모리 프리셋 적용",
-    "saving": "저장 중…",
-    "gb": "{value}GB",
     "help": "RAM 등급을 고르면 이 세 가지 한도를 저장합니다. 각 필드는 나중에 편집할 수 있습니다. 환경 변수와 설정 파일 값이 우선합니다. 한도는 다음 가드 점검 때 갱신되며, 한도를 낮추면 이미 한도를 넘은 프로세스가 중지될 수 있습니다.",
-    "saved": "프리셋이 저장되었습니다. 실제 적용 값은 위 필드에 표시됩니다.",
     "error": "프리셋을 적용하거나 다시 불러올 수 없습니다. 설정을 확인한 뒤 다시 시도하세요."
   },
   "settingsPage": {
@@ -824,7 +814,6 @@
     "saveError": "저장할 수 없습니다",
     "resetToDefault": "기본값으로 재설정",
     "saved": "저장됨",
-    "notificationsDescription": "이 기기. 구독은 전역 설정이 아니라 이 브라우저에 저장됩니다.",
     "categories": "카테고리",
     "selectCategory": "카테고리",
     "modified": "수정됨",
@@ -1820,10 +1809,6 @@
   },
   "globalInstructions": {
     "title": "전역 지침",
-    "description": "모든 에이전트에게 바라는 것으로, 생성될 때마다 Timon 프리앰블 바로 다음에 전송됩니다: 사용할 언어, 커밋 작성 방식, 테스트 방법 등. 프로젝트 규칙은 프로젝트의 AGENTS.md에, 에이전트 고유 규칙은 그 정체성 문서에 둡니다.",
-    "path": "파일: {path}",
-    "limit": "{tokens} · 최대 {max}자",
-    "empty": "아직 아무것도 없습니다. 모든 에이전트는 내 지침 없이 시작합니다.",
     "loading": "지침을 읽는 중…",
     "error": "지침을 읽을 수 없습니다: {message}"
   },

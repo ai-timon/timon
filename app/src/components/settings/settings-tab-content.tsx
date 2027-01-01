@@ -1,11 +1,9 @@
 'use client';
 
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { DesktopUninstallSettings } from '@/components/desktop-uninstall-settings';
 import { SystemInstallationSettings } from '@/components/settings/system-installation-settings';
 import { FallbackSettings } from '@/components/fallback-settings';
-import { GlobalInstructionsSettings } from '@/plugins-client/settings/global-instructions-settings';
-import { TimonPreambleSettings } from '@/plugins-client/settings/timon-preamble-settings';
 import { PluginSettingsPane } from '@/components/plugin-settings-sections';
 import { PluginWebhooksPane } from '@/components/plugin-webhooks-pane';
 import { PrivacySettings, TelemetryOffSettings } from '@/components/settings/privacy-settings';
@@ -14,35 +12,31 @@ import { DevicesSettings } from '@/components/settings/devices-settings';
 import { DeveloperModeSettings } from '@/components/settings/developer-mode-settings';
 import { ComputerTimonAccessSettings } from '@/components/settings/computer-timon-access-settings';
 import { MissionIsolationSettings } from '@/components/settings/mission-isolation-settings';
+import { CallsPage } from '@/components/settings/pages/calls-page';
+import { CapacityPage } from '@/components/settings/pages/capacity-page';
 import { GeneralPage } from '@/components/settings/pages/general-page';
-import { CallSphereStyleSettings } from '@/components/call/sphere-style-settings';
+import { InstructionsPage } from '@/components/settings/pages/instructions-page';
+import { NightPage } from '@/components/settings/pages/night-page';
+import { NotificationsPage } from '@/components/settings/pages/notifications-page';
 import { VoiceDictationSettings } from '@/components/voice-dictation-settings';
 import { DictationEnginesSettings } from '@/components/dictation/dictation-engines-settings';
 import { SecretsClient } from '@/plugins-client/secrets-vault/secrets-page';
 import { WebUiSettings } from '@/components/webui-settings';
 import { AccountLinksSettings } from '@/components/plugin-permissions/account-links-list';
 import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { KeyRowsProvider } from '@/components/settings/settings-key-rows';
 import { SettingsRow, type Setting } from '@/components/settings/settings-row';
 import { t } from '@/lib/i18n';
-import { SlotKeyed, useSlotEntries } from '@/lib/plugin-host/render';
+import { SlotKeyed } from '@/lib/plugin-host/render';
 import { NativeCategoryGraft } from '@/lib/plugin-host/settings-graft';
-import type { SettingsTab } from '@/lib/settings-layout';
+import type { RowsViewId, SettingsTab } from '@/lib/settings-layout';
 import { useSettingsNavigation } from '@/lib/settings-navigation';
-
-/** Says what this device's push switch is; without the package that paints the switch, there is nothing to say. */
-function DevicePushIntro(): ReactElement | null {
-  if (!useSlotEntries('settings.notifications').some((entry) => entry.key === 'push')) return null;
-  return (
-    <p className="mb-4 max-w-[65ch] text-[13px] leading-snug text-muted-foreground">
-      {t('settingsPage.notificationsDescription')}
-    </p>
-  );
-}
 
 export function TabContent({
   tab,
   dictationEngine,
   rows,
+  updatesEnabled,
   drafts,
   saving,
   highlighted,
@@ -54,6 +48,8 @@ export function TabContent({
   tab: SettingsTab;
   dictationEngine?: string;
   rows: Setting[];
+  /** The update check, which the announcements come with. */
+  updatesEnabled: boolean;
   drafts: Record<string, string>;
   saving: string | null;
   /** The row a search led to. */
@@ -64,6 +60,7 @@ export function TabContent({
   onPluginsChanged: () => Promise<void>;
 }): ReactElement | null {
   const { open, select } = useSettingsNavigation();
+  const page = { rows: new Map(rows.map((row) => [row.key, row])), drafts, saving, highlighted, onDraft, onSave };
   if (tab.kind === 'plugin') {
     // The webhooks belong to the host: a plugin's own section cannot hide them.
     return tab.origin === 'occupant'
@@ -101,7 +98,7 @@ export function TabContent({
       case 'installation':
         return <SystemInstallationSettings />;
       case 'instructions':
-        return <><GlobalInstructionsSettings /><TimonPreambleSettings /></>;
+        return <InstructionsPage />;
       case 'fallback':
         return <><FallbackSettings />{grafts}</>;
       case 'secrets':
@@ -132,10 +129,12 @@ export function TabContent({
         );
     }
   }
+  const grafts = tab.grafts.map((group) => <NativeCategoryGraft key={group} group={group} />);
+  if (tab.view) {
+    return <KeyRowsProvider value={page}><RowsView view={tab.view} grafts={grafts} updatesEnabled={updatesEnabled} /></KeyRowsProvider>;
+  }
   return (
     <div className="flex flex-col gap-5">
-      {tab.view === 'notifications' && <DevicePushIntro />}
-      {tab.view === 'calls' && <CallSphereStyleSettings />}
       {rows.length > 0 && (
         <SettingsSection>
           {rows.map((s) => (
@@ -151,7 +150,17 @@ export function TabContent({
           ))}
         </SettingsSection>
       )}
-      {tab.grafts.map((group) => <NativeCategoryGraft key={group} group={group} />)}
+      {grafts}
     </div>
   );
+}
+
+/** The pages that place their rows themselves. */
+function RowsView({ view, grafts, updatesEnabled }: { view: RowsViewId; grafts: ReactNode; updatesEnabled: boolean }): ReactElement {
+  switch (view) {
+    case 'notifications': return <NotificationsPage grafts={grafts} updatesEnabled={updatesEnabled} />;
+    case 'calls': return <CallsPage grafts={grafts} />;
+    case 'capacity': return <><CapacityPage />{grafts}</>;
+    case 'night': return <NightPage grafts={grafts} />;
+  }
 }

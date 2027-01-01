@@ -853,17 +853,7 @@
     "deletedToast": "{name} moved to the trash"
   },
   "resourceMemory": {
-    "title": "Memory presets",
-    "detected": "Detected RAM: {ram} GB · Automatic default: {tier} GB class (10% tolerance for reserved RAM).",
-    "class": "RAM class",
-    "mission": "Per mission",
-    "day": "All missions, day",
-    "night": "All missions, night",
-    "apply": "Apply the {ram} GB memory preset",
-    "saving": "Saving…",
-    "gb": "{value} GB",
     "help": "Choose a RAM class to save these three limits. You can edit each field afterwards. Environment and configuration values keep priority. Limits update on the next guard tick; lowering them can stop a process already above the limit.",
-    "saved": "Preset saved. The effective values are shown in the fields above.",
     "error": "Could not apply or reload the preset. Check the settings and try again."
   },
   "settingsPage": {
@@ -871,7 +861,6 @@
     "saveError": "Could not save",
     "resetToDefault": "Reset to default",
     "saved": "Saved",
-    "notificationsDescription": "This device. The subscription lives in this browser, not as a global setting.",
     "categories": "Categories",
     "selectCategory": "Category",
     "modified": "modified",
@@ -1979,10 +1968,6 @@
   },
   "globalInstructions": {
     "title": "Global instructions",
-    "description": "What you want from every agent, sent at each spawn right after the Timon preamble: your language, how you want commits written, how you test. Project rules belong in the project's AGENTS.md, an agent's in its identity docs.",
-    "path": "File: {path}",
-    "limit": "{tokens} · at most {max} characters",
-    "empty": "Nothing yet. Every agent starts without instructions of yours.",
     "loading": "Reading the instructions…",
     "error": "Could not read the instructions: {message}"
   },

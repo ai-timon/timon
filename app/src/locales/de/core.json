@@ -806,17 +806,7 @@
     "deletedToast": "{name} in den Papierkorb verschoben"
   },
   "resourceMemory": {
-    "title": "Speichervorgaben",
-    "detected": "Erkannter RAM: {ram} GB · Automatischer Standard: Klasse {tier} GB (10 % Toleranz für reservierten RAM).",
-    "class": "RAM-Klasse",
-    "mission": "Pro Mission",
-    "day": "Alle Missionen, Tag",
-    "night": "Alle Missionen, Nacht",
-    "apply": "Speichervorgabe für {ram} GB anwenden",
-    "saving": "Wird gespeichert…",
-    "gb": "{value} GB",
     "help": "Wähle eine RAM-Klasse, um diese drei Grenzen zu speichern. Jedes Feld lässt sich danach anpassen. Werte aus Umgebung und Konfiguration haben Vorrang. Die Grenzen gelten ab dem nächsten Takt des Wächters; sie zu senken kann einen Prozess stoppen, der schon darüber liegt.",
-    "saved": "Vorgabe gespeichert. Die wirksamen Werte stehen in den Feldern oben.",
     "error": "Die Vorgabe konnte nicht angewendet oder neu geladen werden. Prüfe die Einstellungen und versuche es erneut."
   },
   "settingsPage": {
@@ -824,7 +814,6 @@
     "saveError": "Speichern fehlgeschlagen",
     "resetToDefault": "Auf Standard zurücksetzen",
     "saved": "Gespeichert",
-    "notificationsDescription": "Dieses Gerät. Das Abonnement lebt in diesem Browser, nicht als globale Einstellung.",
     "categories": "Kategorien",
     "selectCategory": "Kategorie",
     "modified": "geändert",
@@ -1820,10 +1809,6 @@
   },
   "globalInstructions": {
     "title": "Globale Anweisungen",
-    "description": "Was du von jedem Agenten willst, bei jedem Start direkt nach der Timon-Präambel gesendet: deine Sprache, wie Commits geschrieben werden sollen, wie du testest. Projektregeln gehören in die AGENTS.md des Projekts, die eines Agenten in seine Identitätsdokumente.",
-    "path": "Datei: {path}",
-    "limit": "{tokens} · höchstens {max} Zeichen",
-    "empty": "Noch nichts. Jeder Agent startet ohne deine Anweisungen.",
     "loading": "Anweisungen werden gelesen…",
     "error": "Die Anweisungen konnten nicht gelesen werden: {message}"
   },

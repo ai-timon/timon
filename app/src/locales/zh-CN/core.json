@@ -835,17 +835,7 @@
     "deletedToast": "已将 {name} 移至回收站"
   },
   "resourceMemory": {
-    "title": "运行内存预设",
-    "detected": "检测到的运行内存：{ram} GB · 自动选择的默认档位：{tier} GB（允许 10% 的内存预留偏差）。",
-    "class": "运行内存档位",
-    "mission": "每个任务会话",
-    "day": "所有任务会话（日间）",
-    "night": "所有任务会话（夜间）",
-    "apply": "应用 {ram} GB 运行内存预设",
-    "saving": "正在保存…",
-    "gb": "{value} GB",
     "help": "选择运行内存档位以保存这三项限制，之后仍可逐项修改。环境变量和配置文件中的值优先。限制会在下次资源检查时更新；降低限制可能会终止已超出新限制的进程。",
-    "saved": "已保存预设。上方字段显示当前生效的值。",
     "error": "无法应用或重新加载预设。请检查设置后重试。"
   },
   "settingsPage": {
@@ -853,7 +843,6 @@
     "saveError": "无法保存",
     "resetToDefault": "恢复默认值",
     "saved": "已保存",
-    "notificationsDescription": "仅适用于此设备。订阅保存在此浏览器中，不属于全局设置。",
     "categories": "类别",
     "selectCategory": "类别",
     "modified": "已修改",
@@ -1849,10 +1838,6 @@
   },
   "globalInstructions": {
     "title": "全局指令",
-    "description": "适用于所有智能体的要求，例如使用的语言、提交信息的写法和测试方式。每次启动时紧接在 Timon 前置指令之后发送。项目规则应写在项目的 AGENTS.md 中，智能体专属规则应写在其身份文档中。",
-    "path": "文件：{path}",
-    "limit": "{tokens} · 最多 {max} 个字符",
-    "empty": "尚无全局指令。智能体启动时不会收到你的全局指令。",
     "loading": "正在读取指令…",
     "error": "无法读取指令：{message}"
   },

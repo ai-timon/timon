@@ -148,7 +148,7 @@ test('a style that was removed is the default sphere, without a word', async (t)
       assert.equal(page.drawn(), null);
       await page.show('settings');
       assert.doesNotMatch(page.text(), /not available/);
-      assert.ok((page.$('input[type=radio]') as HTMLInputElement).checked);
+      assert.equal(page.$('[role=radio]')!.getAttribute('aria-checked'), 'true');
     });
   }
 });
@@ -192,42 +192,46 @@ test('the list of styles moves only the chosen orb and the one pointed at', asyn
     await page.until(() => page.gpu.live() === live);
   };
   await settle(1);
-  // Collapsed: the default one, two orbs keeping still and the chosen one, moving.
-  assert.equal(page.all('canvas[data-orb-still]').length, 2);
-  await page.act(() => page.$('button')!.click());
-  assert.equal(page.all('input[type=radio]').length, 12);
+  const more = () => page.$('button[aria-expanded]')!;
+  // Collapsed: the default one, four orbs keeping still and the chosen one, moving.
+  assert.equal(page.all('canvas[data-orb-still]').length, 4);
+  await page.act(() => more().click());
+  assert.equal(page.all('[role=radio]').length, 12);
   await settle(1);
   assert.equal(page.all('canvas[data-orb-still]').length, 10);
 
-  const card = page.all('label')[1]!;
-  const point = (type: string) => page.act(() => { card.dispatchEvent(new page.dom.window.MouseEvent(type, { bubbles: true })); });
+  const card = page.all('[role=radio]')[1]!;
+  const point = (type: string) => page.act(() => {
+    // React reads a leave from an `out` towards the outside.
+    card.dispatchEvent(new page.dom.window.MouseEvent(type, { bubbles: true, relatedTarget: type === 'pointerout' ? page.dom.window.document.body : null }));
+  });
   await point('pointerover');
   await settle(2);
   assert.equal(page.all('canvas[data-orb-still]').length, 9);
   await point('pointerout');
   await settle(1);
 
-  await page.act(() => page.$('button')!.click());
+  await page.act(() => more().click());
   await settle(1);
-  assert.equal(page.all('canvas[data-orb-still]').length, 2);
+  assert.equal(page.all('canvas[data-orb-still]').length, 4);
   await page.act(() => page.root.render(null));
   assert.equal(page.gpu.live(), 0);
 });
 
-test('four styles show at once, the chosen one among them, and the others on demand', async (t) => {
+test('six styles show at once, the chosen one among them, and the others on demand', async (t) => {
   const page = await mount(t, { stored: 'acme:tide' });
   t.after(grantClientPermissions('acme', ['call:sphere']));
   register({ slot: 'call.sphere.style', pluginId: 'acme', key: 'tide', sphere: { label: 'Tide' } }, () => 'Tide');
   announceAccount('eve');
   await page.show('settings');
-  const names = () => page.all('input[type=radio]').map((radio) => radio.nextElementSibling!.textContent);
-  const more = () => page.$('button')!;
+  const names = () => page.all('[role=radio]').map((radio) => radio.querySelector('[title]')!.textContent);
+  const more = () => page.$('button[aria-expanded]')!;
   const choose = (name: string) => page.act(async () => {
-    page.all('input[type=radio]')[names().indexOf(name)]!.click();
+    page.all('[role=radio]')[names().indexOf(name)]!.click();
     await page.choice.sphereChoiceSettled();
   });
 
-  assert.deepEqual(names(), ['Sun', 'Quantum', 'Bricks', 'Tide'], 'a plugin style further down takes the last place');
+  assert.deepEqual(names(), ['Sun', 'Quantum', 'Bricks', 'Pixels', 'Water light', 'Tide'], 'a plugin style further down takes the last place');
   assert.equal(more().textContent, 'See more');
   assert.equal(more().getAttribute('aria-expanded'), 'false');
 
@@ -239,29 +243,30 @@ test('four styles show at once, the chosen one among them, and the others on dem
 
   await choose('Radar');
   await page.act(() => more().click());
-  assert.deepEqual(names(), ['Sun', 'Quantum', 'Bricks', 'Radar']);
+  assert.deepEqual(names(), ['Sun', 'Quantum', 'Bricks', 'Pixels', 'Water light', 'Radar']);
   await choose('Sun');
-  assert.deepEqual(names(), ['Sun', 'Quantum', 'Bricks', 'Pixels']);
+  assert.deepEqual(names(), ['Sun', 'Quantum', 'Bricks', 'Pixels', 'Water light', 'Storm']);
 });
 
 test('the settings show every style, store the choice, and take it back when the daemon refuses', async (t) => {
   const page = await mount(t);
   announceAccount('eve');
   await page.show('settings');
-  assert.equal(page.all('input[type=radio]').length, 4);
-  await page.act(() => page.$('button')!.click());
-  const radios = () => page.all('input[type=radio]') as HTMLInputElement[];
-  assert.deepEqual(radios().map((radio) => radio.checked), [true, ...new Array<boolean>(11).fill(false)]);
+  assert.equal(page.all('[role=radio]').length, 6);
+  await page.act(() => page.$('button[aria-expanded]')!.click());
+  const radios = () => page.all('[role=radio]');
+  const checked = (radio: HTMLElement) => radio.getAttribute('aria-checked') === 'true';
+  assert.deepEqual(radios().map(checked), [true, ...new Array<boolean>(11).fill(false)]);
 
   await page.act(() => radios()[2]!.click());
   await page.choice.sphereChoiceSettled();
   assert.deepEqual(page.daemon.puts, ['bricks']);
-  assert.equal(radios()[2]!.checked, true);
+  assert.equal(checked(radios()[2]!), true);
   assert.equal(page.dom.window.localStorage.length, 1, 'the next call opens in it at once');
 
   page.daemon.refuse = true;
   await page.act(async () => { radios()[3]!.click(); await page.choice.sphereChoiceSettled(); });
-  assert.equal(radios()[2]!.checked, true);
+  assert.equal(checked(radios()[2]!), true);
 
   page.daemon.refuse = false;
   await page.act(async () => { radios()[0]!.click(); await page.choice.sphereChoiceSettled(); });
@@ -303,7 +308,7 @@ test('a plugin adds a style: it gets who is heard and how loud, nothing else', a
 
   await page.show('settings');
   assert.match(page.text(), /not available/);
-  await page.act(async () => { page.$('input[type=radio]')!.click(); await page.choice.sphereChoiceSettled(); });
+  await page.act(async () => { page.$('[role=radio]')!.click(); await page.choice.sphereChoiceSettled(); });
   assert.equal(page.daemon.style, null, 'the default can be chosen for good while the other is away');
 });
 

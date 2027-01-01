@@ -806,17 +806,7 @@
     "deletedToast": "{name} naar de prullenbak verplaatst"
   },
   "resourceMemory": {
-    "title": "Geheugenvoorinstellingen",
-    "detected": "Gedetecteerd RAM: {ram} GB · Automatische standaard: klasse {tier} GB (10% tolerantie voor gereserveerd RAM).",
-    "class": "RAM-klasse",
-    "mission": "Per missie",
-    "day": "Alle missies, overdag",
-    "night": "Alle missies, 's nachts",
-    "apply": "Geheugenvoorinstelling voor {ram} GB toepassen",
-    "saving": "Opslaan…",
-    "gb": "{value} GB",
     "help": "Kies een RAM-klasse om deze drie limieten op te slaan. Je kunt elk veld daarna aanpassen. Waarden uit de omgeving en de configuratie hebben voorrang. De limieten gelden vanaf de volgende tik van de bewaker; ze verlagen kan een proces stoppen dat er al boven zit.",
-    "saved": "Voorinstelling opgeslagen. De effectieve waarden staan in de velden hierboven.",
     "error": "De voorinstelling kon niet worden toegepast of herladen. Controleer de instellingen en probeer het opnieuw."
   },
   "settingsPage": {
@@ -824,7 +814,6 @@
     "saveError": "Opslaan mislukt",
     "resetToDefault": "Standaard herstellen",
     "saved": "Opgeslagen",
-    "notificationsDescription": "Dit apparaat. Het abonnement leeft in deze browser, niet als globale instelling.",
     "categories": "Categorieën",
     "selectCategory": "Categorie",
     "modified": "gewijzigd",
@@ -1820,10 +1809,6 @@
   },
   "globalInstructions": {
     "title": "Globale instructies",
-    "description": "Wat je van elke agent wilt, bij elke start meteen na de Timon-preambule verstuurd: je taal, hoe commits moeten worden geschreven, hoe je test. Projectregels horen in de AGENTS.md van het project, die van een agent in zijn identiteitsdocumenten.",
-    "path": "Bestand: {path}",
-    "limit": "{tokens} · hooguit {max} tekens",
-    "empty": "Nog niets. Elke agent begint zonder instructies van jou.",
     "loading": "Instructies lezen…",
     "error": "De instructies konden niet worden gelezen: {message}"
   },

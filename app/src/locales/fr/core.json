@@ -853,17 +853,7 @@
     "deletedToast": "{name} placé dans la corbeille"
   },
   "resourceMemory": {
-    "title": "Pré-réglages mémoire",
-    "detected": "RAM détectée : {ram} Go · Défaut automatique : classe {tier} Go (tolérance de 10 % pour la RAM réservée).",
-    "class": "Classe de RAM",
-    "mission": "Par mission",
-    "day": "Toutes les missions, jour",
-    "night": "Toutes les missions, nuit",
-    "apply": "Appliquer le pré-réglage mémoire {ram} Go",
-    "saving": "Enregistrement…",
-    "gb": "{value} Go",
     "help": "Choisissez une classe de RAM pour enregistrer ces trois plafonds. Chaque champ reste modifiable ensuite. Les valeurs d’environnement et de configuration restent prioritaires. Les limites changent au prochain passage du garde-fou ; les abaisser peut arrêter un processus qui les dépasse déjà.",
-    "saved": "Pré-réglage enregistré. Les valeurs effectives figurent dans les champs ci-dessus.",
     "error": "Impossible d’appliquer ou de recharger le pré-réglage. Vérifiez les réglages puis réessayez."
   },
   "settingsPage": {
@@ -871,7 +861,6 @@
     "saveError": "Enregistrement impossible",
     "resetToDefault": "Valeur par défaut rétablie",
     "saved": "Enregistré",
-    "notificationsDescription": "Cet appareil. L'abonnement vit dans ce navigateur, pas comme un réglage global.",
     "categories": "Catégories",
     "selectCategory": "Catégorie",
     "modified": "modifié",
@@ -1979,10 +1968,6 @@
   },
   "globalInstructions": {
     "title": "Instructions globales",
-    "description": "Ce que tu attends de chaque agent, envoyé à chaque lancement juste après le préambule Timon : ta langue, la façon d'écrire les commits, ta manière de tester. Les règles d'un projet vont dans son AGENTS.md, celles d'un agent dans ses docs d'identité.",
-    "path": "Fichier : {path}",
-    "limit": "{tokens} · {max} caractères au plus",
-    "empty": "Rien pour l'instant. Chaque agent démarre sans instruction de ta part.",
     "loading": "Lecture des instructions…",
     "error": "Impossible de lire les instructions : {message}"
   },

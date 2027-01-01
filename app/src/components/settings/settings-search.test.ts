@@ -125,7 +125,7 @@ test('a section result opens its tab; the cross clears the field and the results
     await type('live');
     assert.match(document.querySelector('section h3')?.textContent ?? '', /^missions › /, 'named by the place it sits in');
     await env.React.act(async () => { document.querySelector<HTMLElement>('[data-hit="TIMON_MAX_LIVE_MISSIONS"] button')!.click(); });
-    assert.deepEqual(opened.slice(1), [{ target: { category: 'missions', tab: 'execution' }, row: 'TIMON_MAX_LIVE_MISSIONS' }], 'a row leads to itself');
+    assert.deepEqual(opened.slice(1), [{ target: { category: 'missions', tab: 'capacity' }, row: 'TIMON_MAX_LIVE_MISSIONS' }], 'a row leads to itself');
 
     await type('live');
     const clear = document.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]');

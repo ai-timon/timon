@@ -806,17 +806,7 @@
     "deletedToast": "{name} movido para a lixeira"
   },
   "resourceMemory": {
-    "title": "Predefinições de memória",
-    "detected": "RAM detectada: {ram} GB · Padrão automático: classe de {tier} GB (tolerância de 10% para a RAM reservada).",
-    "class": "Classe de RAM",
-    "mission": "Por missão",
-    "day": "Todas as missões, dia",
-    "night": "Todas as missões, noite",
-    "apply": "Aplicar a predefinição de memória de {ram} GB",
-    "saving": "Salvando…",
-    "gb": "{value} GB",
     "help": "Escolha uma classe de RAM para salvar estes três limites. Você pode editar cada campo depois. Os valores de ambiente e de configuração mantêm a prioridade. Os limites são atualizados no próximo ciclo do guarda; reduzi-los pode encerrar um processo que já esteja acima do limite.",
-    "saved": "Predefinição salva. Os valores efetivos aparecem nos campos acima.",
     "error": "Não foi possível aplicar ou recarregar a predefinição. Verifique as configurações e tente novamente."
   },
   "settingsPage": {
@@ -824,7 +814,6 @@
     "saveError": "Não foi possível salvar",
     "resetToDefault": "Restaurar o padrão",
     "saved": "Salvo",
-    "notificationsDescription": "Este dispositivo. A assinatura fica neste navegador, não em uma configuração global.",
     "categories": "Categorias",
     "selectCategory": "Categoria",
     "modified": "modificada",
@@ -1820,10 +1809,6 @@
   },
   "globalInstructions": {
     "title": "Instruções globais",
-    "description": "O que você quer de todos os agentes, enviado a cada inicialização logo após o preâmbulo do Timon: seu idioma, como quer que os commits sejam escritos, como você testa. As regras de um projeto vão no AGENTS.md do projeto, as de um agente nos documentos de identidade dele.",
-    "path": "Arquivo: {path}",
-    "limit": "{tokens} · no máximo {max} caracteres",
-    "empty": "Nada ainda. Todo agente começa sem instruções suas.",
     "loading": "Lendo as instruções…",
     "error": "Não foi possível ler as instruções: {message}"
   },

@@ -806,17 +806,7 @@
     "deletedToast": "{name} movido a la papelera"
   },
   "resourceMemory": {
-    "title": "Preajustes de memoria",
-    "detected": "RAM detectada: {ram} GB · Valor automático por defecto: clase de {tier} GB (10 % de tolerancia para la RAM reservada).",
-    "class": "Clase de RAM",
-    "mission": "Por misión",
-    "day": "Todas las misiones, de día",
-    "night": "Todas las misiones, de noche",
-    "apply": "Aplicar el preajuste de memoria de {ram} GB",
-    "saving": "Guardando…",
-    "gb": "{value} GB",
     "help": "Elige una clase de RAM para guardar estos tres límites. Después puedes editar cada campo. Los valores del entorno y de la configuración mantienen la prioridad. Los límites se actualizan en el próximo ciclo del guardián; reducirlos puede detener un proceso que ya supere el límite.",
-    "saved": "Preajuste guardado. Los valores efectivos se muestran en los campos de arriba.",
     "error": "No se pudo aplicar ni recargar el preajuste. Revisa la configuración y vuelve a intentarlo."
   },
   "settingsPage": {
@@ -824,7 +814,6 @@
     "saveError": "No se pudo guardar",
     "resetToDefault": "Restablecer valor por defecto",
     "saved": "Guardado",
-    "notificationsDescription": "Este dispositivo. La suscripción vive en este navegador, no como ajuste global.",
     "categories": "Categorías",
     "selectCategory": "Categoría",
     "modified": "modificado",
@@ -1820,10 +1809,6 @@
   },
   "globalInstructions": {
     "title": "Instrucciones globales",
-    "description": "Lo que quieres de todos los agentes, enviado en cada arranque justo después del preámbulo de Timon: tu idioma, cómo quieres que se escriban los commits, cómo pruebas. Las reglas de un proyecto van en el AGENTS.md del proyecto; las de un agente, en sus documentos de identidad.",
-    "path": "Archivo: {path}",
-    "limit": "{tokens} · como máximo {max} caracteres",
-    "empty": "Todavía nada. Todos los agentes empiezan sin instrucciones tuyas.",
     "loading": "Leyendo las instrucciones…",
     "error": "No se pudieron leer las instrucciones: {message}"
   },
