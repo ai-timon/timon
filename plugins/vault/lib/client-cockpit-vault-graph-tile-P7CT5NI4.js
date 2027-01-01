@@ -5,7 +5,7 @@ import {
 } from "/api/ui/plugin-bundles/vault/client-chunk-UBNSBBUJ.js";
 import {
   VaultNotePanel
-} from "/api/ui/plugin-bundles/vault/client-chunk-7F7ZDXDI.js";
+} from "/api/ui/plugin-bundles/vault/client-chunk-NAAGCAOH.js";
 import {
   PackageScope,
   t
