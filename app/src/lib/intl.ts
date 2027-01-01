@@ -270,3 +270,15 @@ export function regionDisplayName(code: string, locale?: Locale): string | null 
 export function compareText(a: string, b: string, locale?: Locale): number {
   return collator(locale).compare(a, b);
 }
+
+const segmenter = typeof Intl.Segmenter === 'function'
+  ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+
+/**
+ * The characters a reader sees, whatever the language: a letter with its
+ * combining marks, a whole emoji. By code point where the runtime has no
+ * segmenter.
+ */
+export function graphemes(text: string): string[] {
+  return segmenter ? Array.from(segmenter.segment(text), (part) => part.segment) : [...text];
+}
