@@ -398,12 +398,16 @@ export function setLivePluginSpawnLimit(pluginId: string, limit: number | null |
 }
 
 /**
- * How many missions a plugin may start per window: its own limit, else the shared
- * one. `null` is no limit. `spawn.max: 0` refuses every plugin, own limit or not.
+ * How many missions a plugin may start per window: the limit the operator gave it,
+ * else the one the release gives a package it ships, else the shared one. `null` is
+ * no limit. `spawn.max: 0` refuses every plugin, own limit or not.
  */
 export function pluginSpawnLimit(pluginId: string): { max: number | null; sharedMax: number; ownMax?: number | null } {
   const { max: sharedMax, byPlugin } = config().pluginPolicy.spawn;
-  if (!Object.hasOwn(byPlugin, pluginId)) return { max: sharedMax, sharedMax };
+  if (!Object.hasOwn(byPlugin, pluginId)) {
+    const shipped = MOUNTED.get(pluginId)?.spawnLimit;
+    return { max: shipped === undefined || sharedMax === 0 ? sharedMax : shipped, sharedMax };
+  }
   const ownMax = byPlugin[pluginId]!;
   return { max: sharedMax === 0 ? 0 : ownMax, sharedMax, ownMax };
 }
@@ -421,6 +425,8 @@ const CLEARED = new Set<string>();
 export type PluginSpawnStanding = {
   trust: 'builtin' | 'signed' | 'unsigned';
   declaresSpawn: boolean;
+  /** From the release's own list, never from a manifest (`ResolvedBuiltin.spawnLimit`). */
+  spawnLimit?: number | null;
   httpHosts?: readonly string[];
   /** The `mcpServers` of a manifest that declares `mcp:attach`. */
   mcpServers?: PluginMcpServerDecl[];

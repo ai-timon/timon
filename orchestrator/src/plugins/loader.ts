@@ -166,6 +166,8 @@ export type Discovered = ({
   builtin?: BuiltinTrust;
   /** Built-in shipped switched off: no `plugins[<id>]` entry means disabled. */
   offByDefault?: true;
+  /** Built-in with a limit of its own on the missions it starts (`ResolvedBuiltin.spawnLimit`). */
+  spawnLimit?: number | null;
 };
 
 function readJson(file: string): unknown {
@@ -246,10 +248,10 @@ export function discoverPlugins(
   const out: Discovered[] = [];
   const seen = new Map<string, { pkg: string; builtin: boolean }>();
   const sources = [
-    ...builtins.map((b) => ({ pkg: b.pkg, dir: b.dir, builtin: b.trust, offByDefault: b.enabledByDefault === false })),
-    ...holdersFirst(root, installedPackages(root), holderOf).map((pkg) => ({ pkg, dir: join(root, 'node_modules', pkg), builtin: undefined, offByDefault: false })),
+    ...builtins.map((b) => ({ pkg: b.pkg, dir: b.dir, builtin: b.trust, offByDefault: b.enabledByDefault === false, spawnLimit: b.spawnLimit })),
+    ...holdersFirst(root, installedPackages(root), holderOf).map((pkg) => ({ pkg, dir: join(root, 'node_modules', pkg), builtin: undefined, offByDefault: false, spawnLimit: undefined })),
   ];
-  for (const { pkg, dir, builtin, offByDefault } of sources) {
+  for (const { pkg, dir, builtin, offByDefault, spawnLimit } of sources) {
     const file = join(dir, 'package.json');
     let json: { version?: string; main?: string } = {};
     if (!existsSync(file)) {
@@ -297,7 +299,7 @@ export function discoverPlugins(
       out.push({ pkg, dir, version, refusal: { code: 'manifest', message: `plugin \`${res.manifest.id}\`: ${hostProblem}` }, builtin });
       continue;
     }
-    out.push({ pkg, dir, version, entry: hostless ? null : declared, manifest: res.manifest, engineRange: nodeEngineRange(json), builtin, ...(offByDefault ? { offByDefault: true as const } : {}) });
+    out.push({ pkg, dir, version, entry: hostless ? null : declared, manifest: res.manifest, engineRange: nodeEngineRange(json), builtin, ...(offByDefault ? { offByDefault: true as const } : {}), ...(spawnLimit === undefined ? {} : { spawnLimit }) });
   }
   return out;
 }
@@ -1001,7 +1003,7 @@ export class PluginLoader {
 
       // A built-in does not change the composition: it mounts under a fixed
       // one too, which `withCompositionWrite` would refuse.
-      const access = { builtin: trusted, publisher: webhookPublisherOf(base), developer };
+      const access = { builtin: trusted, publisher: webhookPublisherOf(base), developer, spawnLimit: trusted ? d.spawnLimit : undefined };
       const mountIt = () => this.mount(id, d.entry!, d.dir, hot ? d.dir : null, d.manifest, d.version, config, signature, access);
       let failure = await (trusted ? mountIt() : withCompositionWrite(licenseState(), mountIt));
       if (failure?.reason === 'update-refused' && already) {
@@ -1209,7 +1211,7 @@ export class PluginLoader {
     version: string,
     config: Record<string, unknown>,
     signature: string,
-    { builtin, publisher, developer }: { builtin: boolean; publisher: PluginWebhookPublisher; developer: boolean },
+    { builtin, publisher, developer, spawnLimit }: { builtin: boolean; publisher: PluginWebhookPublisher; developer: boolean; spawnLimit?: number | null },
     revision?: string,
   ): Promise<{ reason: string; message: string } | null> {
     // The revision is what Node's ESM cache is keyed on, and it caches a module
@@ -1267,6 +1269,7 @@ export class PluginLoader {
     setPluginSpawnStanding(id, {
       trust: builtin ? 'builtin' : publisher.trust === 'signed' ? 'signed' : 'unsigned',
       declaresSpawn: spendsSubscriptions(manifest.permissions),
+      spawnLimit,
       httpHosts: manifest.permissions.includes('http:outbound') ? manifest.http?.hosts.map(({ host }) => host) : undefined,
       mcpServers: manifest.permissions.includes('mcp:attach') ? manifest.mcpServers : undefined,
     });
