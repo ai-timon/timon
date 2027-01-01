@@ -166,19 +166,21 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
   // A page and its sub-page share the body: the list comes back where it was left.
   // Followed as it scrolls: once the sub-page is painted, a shorter body has already lost it.
   const scrolledTo = useRef(0);
-  const left = useRef<number | null>(null);
-  const inSub = sub !== null;
+  const left = useRef<number[]>([]);
+  const depth = sub?.depth ?? 0;
+  const inSub = depth > 0;
   useLayoutEffect(() => {
     const node = body.current;
     if (!node) return;
-    if (inSub) {
-      left.current = scrolledTo.current;
+    // One place per level: a page may open another, and each comes back where it was.
+    if (depth > left.current.length) {
+      while (left.current.length < depth) left.current.push(scrolledTo.current);
       node.scrollTop = 0;
-    } else if (left.current !== null) {
-      node.scrollTop = left.current;
-      left.current = null;
+    } else if (depth < left.current.length) {
+      node.scrollTop = left.current[depth]!;
+      left.current.length = depth;
     }
-  }, [inSub]);
+  }, [depth]);
 
   const tabId = resolved?.tab.id ?? null;
   const firstTab = category?.tabs[0]?.id ?? null;

@@ -1,7 +1,7 @@
 'use client';
 
 /** What the technical panes of Settings share: their waiting state, their refusals, their sub-pages. */
-import type { ReactElement, ReactNode } from 'react';
+import { useLayoutEffect, type ReactElement, type ReactNode } from 'react';
 import { PageHeader } from '@/components/kit/settings/page-header';
 import { Skeleton } from '@/components/kit/display/skeleton';
 import { StatusDot, type Status } from '@/components/kit/display/status-dot';
@@ -55,6 +55,14 @@ export function SettingsSubpageView({ title, parent, onBack, children }: {
   children: ReactNode;
 }): ReactElement {
   const named = useSettingsSubpage({ title, parent, onBack });
+  // The row that opened the page takes the focus back, when the page only hid it.
+  useLayoutEffect(() => {
+    const opener = document.activeElement;
+    return () => queueMicrotask(() => {
+      const lost = !document.activeElement || document.activeElement === document.body;
+      if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    });
+  }, []);
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {!named && <PageHeader title={title} parent={parent} onBack={onBack} />}
