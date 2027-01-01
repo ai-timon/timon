@@ -25,6 +25,22 @@ test('loopback hosts are recognised, wildcards are not', () => {
   assert.equal(isLoopbackHost('192.168.1.20'), false);
 });
 
+test('a loopback host is recognised however the config spells it', () => {
+  for (const host of ['localhost', '[::1]', 'LOCALHOST', ' 127.0.0.1 ', ' [::1] ']) {
+    assert.equal(isLoopbackHost(host), true, JSON.stringify(host));
+  }
+});
+
+test('normalising a host never turns an exposed one into a loopback', () => {
+  const exposed = [
+    '0.0.0.0', '::', '[::]', ' [::] ', '192.168.1.5', 'example.com', '', ' ', '[]',
+    'localhost.evil.com', '127.0.0.1.evil.com', '[::1', '::1]', '[[::1]]',
+  ];
+  for (const host of exposed) {
+    assert.equal(isLoopbackHost(host), false, JSON.stringify(host));
+  }
+});
+
 test('only addresses a browser could try survive', () => {
   const rows = hostAddresses({
     lo: [iface('127.0.0.1', 'IPv4', true)],
