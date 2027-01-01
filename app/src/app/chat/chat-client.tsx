@@ -5581,6 +5581,8 @@ export function ChatClient({
     setMissionModel(pendingModelOverride ?? missionModel);
     setMissionReasoningEffort(pendingReasoningEffort ?? missionReasoningEffort);
     setCurrentMissionId(missionId);
+    // Whoever starts a mission controls it: no detail is read to say so.
+    setMissionAccess({ missionId, access: 'control' });
     freshStart.current = false;
     openStream(missionId);
     refreshMissions();
@@ -5906,6 +5908,7 @@ export function ChatClient({
           pinMissionInUrl(j.mission_id, agentId);
           contextSent.current = true;
           setCurrentMissionId(j.mission_id);
+          setMissionAccess({ missionId: j.mission_id, access: 'control' });
           freshStart.current = false;
           openStream(j.mission_id);
           refreshMissions();
