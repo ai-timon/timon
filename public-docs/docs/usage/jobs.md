@@ -65,6 +65,8 @@ others do not show there: have your agent link each piece as it starts it.
 
 Linked work also tells Timon which missions serve each workstream, without
 linking them one by one: see [Missions by goal](missions.md#missions-by-goal).
+The missions list shows them under their workstream, and its **…** menu puts a
+conversation in one by hand: see [The missions list](missions.md#the-missions-list).
 
 ## Let an agent keep them up to date
 

@@ -74,7 +74,7 @@ A conversation that launched the work of a group without being named by it is sh
 
 ## Let a person place a mission
 
-Add `assign` next to `read`, and the list of missions offers **Add to a workstream** on each conversation, and takes it out again:
+Add `assign` next to `read`, and the menu of each conversation in the missions list gets a **Workstream** entry, which puts it in one of your open groups and takes it out again:
 
 ```js
 ctx.missionGroups.register({
