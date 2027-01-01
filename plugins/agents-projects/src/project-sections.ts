@@ -99,7 +99,8 @@ export function sectionFolded({ key, resting, searching, alone, choices }: {
   choices: FoldChoices;
 }): boolean {
   if (searching || alone) return false;
-  return choices[key] ?? resting;
+  // Own keys only: a workspace may be called `constructor`, which every object inherits.
+  return Object.hasOwn(choices, key) ? choices[key] ?? resting : resting;
 }
 
 export function isAsleep(at: number, now: number): boolean {
