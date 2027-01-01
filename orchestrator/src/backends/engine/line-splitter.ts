@@ -3,7 +3,8 @@
  * of an unfinished line it keeps. A tool dumping a huge blob without a '\n'
  * would otherwise grow the buffer until the daemon runs out of heap, taking
  * every live mission with it. A line past the cap is dropped whole, up to its
- * terminating newline, and `onOverflow` fires once for it.
+ * terminating newline, and `onOverflow` fires once for it. The '\r' of a CRLF
+ * is part of the line ending, not of the line: it does not count toward the cap.
  */
 
 /** Same ceiling as the ACP transport: far above any real stream-json line
@@ -16,6 +17,7 @@ export type LineSplitterOptions = {
 };
 
 const BLOCK_CHARS = 64 * 1024;
+const CR = 13;
 
 type InputChunk = {
   text: string;
@@ -32,6 +34,9 @@ export function createLineSplitter(
   const fragments: string[] = [];
   let fragmentLength = 0;
   let lineLength = 0;
+  // Whether the pending line ends on a '\r': line ending or content, only the
+  // next character tells, so it does not count toward the cap until then.
+  let pendingCr = false;
   // Keep unread input in shared state so callbacks can push or throw mid-chunk.
   let head: InputChunk | undefined;
   let tail: InputChunk | undefined;
@@ -43,7 +48,10 @@ export function createLineSplitter(
     fragments.length = 0;
     fragmentLength = 0;
     lineLength = 0;
+    pendingCr = false;
   };
+
+  const pendingPastCap = () => lineLength - (pendingCr ? 1 : 0) > max;
 
   return (chunk) => {
     // The stream's data event can still supply a Buffer at runtime.
@@ -62,7 +70,8 @@ export function createLineSplitter(
 
         const length = text.length - offset;
         lineLength += length;
-        if (lineLength > max) continue;
+        pendingCr = text.charCodeAt(text.length - 1) === CR;
+        if (pendingPastCap()) continue;
         fragments.push(offset === 0 ? text : text.slice(offset));
         fragmentLength += length;
         // Bound the number of small fragments without copying earlier blocks.
@@ -76,7 +85,8 @@ export function createLineSplitter(
 
       head.offset = nl + 1;
       if (discarding) { discarding = false; continue; }
-      if (lineLength + (nl - offset) > max) {
+      const crlf = nl > offset ? text.charCodeAt(nl - 1) === CR : pendingCr;
+      if (lineLength + (nl - offset) - (crlf ? 1 : 0) > max) {
         clearLine();
         opts.onOverflow?.();
         continue;
@@ -92,7 +102,7 @@ export function createLineSplitter(
       if (!line.trim()) continue;
       onLine(line);
     }
-    if (lineLength > max) {
+    if (pendingPastCap()) {
       clearLine();
       if (!discarding) {
         discarding = true;
