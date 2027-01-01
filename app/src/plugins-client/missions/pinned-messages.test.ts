@@ -5,7 +5,8 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle } from '@/lib/island-bus';
-import { movePinnedMessages, openPinnedMessages, parsePinnedMessagesParams, PINNED_MESSAGES_ISLAND_TYPE } from '@/lib/pinned-messages-island';
+import { movePinnedMessages, parsePinnedMessagesParams, pinnedMessagesShown, PINNED_MESSAGES_ISLAND_TYPE, togglePinnedMessages } from '@/lib/pinned-messages-island';
+import type { ChatRailValue } from '@/components/chat/chat-rails';
 import { HOST_ROUTE, type IslandContent, type IslandParams, type IslandTab } from '@/lib/island-tree';
 
 const env = makeEnv();
@@ -37,19 +38,21 @@ afterEach(() => { withdraw(); withdraw = () => {}; });
 function workspace(tabs: IslandTab[], narrow = false) {
   const opened: { content: IslandContent; edge: string }[] = [];
   const activated: string[] = [];
+  const closed: string[] = [];
   const moved: { tab: string; params: IslandParams }[] = [];
   const handle: IslandWorkspaceHandle = {
     open: (content, edge) => { opened.push({ content, edge }); return true; },
     setParams: (tab, params) => { moved.push({ tab, params }); return true; },
     activate: (tab) => { activated.push(tab); },
-    close() {},
+    close: (tab) => { closed.push(tab); },
   };
   withdraw = announceIslandWorkspace(handle);
   publishIslandTabs(handle, tabs, narrow);
-  return { opened, activated, moved };
+  return { opened, activated, closed, moved };
 }
 
-async function paint(served: Served, params: IslandParams = { missionId: 'm1' }) {
+/** As the island of `params`, or as a card (`params: null`) of a page whose chat shows `page` (`null`: no chat). */
+async function paint(served: Served, params: IslandParams | null = { missionId: 'm1' }, page: string | null = null) {
   const { React, install } = await env;
   const calls: string[] = [];
   install('fetch', async (url: string) => {
@@ -67,17 +70,23 @@ async function paint(served: Served, params: IslandParams = { missionId: 'm1' })
   const { setLocale } = await import('@/lib/i18n');
   setLocale('en');
   const { IslandContentContext } = await import('@/components/islands/island-content');
-  const { PinnedMessagesIsland } = await import('./pinned-messages-island');
+  const { ChatRailProvider } = await import('@/components/chat/chat-rails');
+  const { PinnedMessages } = await import('./pinned-messages');
+  const { markConversationShown } = await import('@/lib/load-priority');
+  markConversationShown();
   const { createRoot } = await import('react-dom/client');
   const root = createRoot(document.getElementById('root')!);
   const settle = async () => {
     for (let i = 0; i < 4; i++) await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
   };
-  const island = {
+  const island = params && {
     islandId: 'i', tabId: 't', type: PINNED_MESSAGES_ISLAND_TYPE, params, setParams() {}, setTitle() {}, close() {}, focused: true, active: true, primary: true,
   };
   await React.act(async () => {
-    root.render(React.createElement(IslandContentContext.Provider, { value: island }, React.createElement(PinnedMessagesIsland)));
+    root.render(React.createElement(ChatRailProvider, {
+      value: page === null ? null : { currentMissionId: page } as ChatRailValue, info: null,
+      children: React.createElement(IslandContentContext.Provider, { value: island }, React.createElement(PinnedMessages)),
+    }));
   });
   await settle();
   return {
@@ -145,16 +154,45 @@ test('a click asks for the message and brings its chat forward, opening it again
   } finally { await second.done(); }
 });
 
-test('the panel opens once: beside the chat, as a tab on a phone, then it is only brought forward', () => {
+test('the button opens the panel beside the chat, as a tab on a phone; brings it forward when hidden; closes it when in front', () => {
   const page: IslandTab = { id: 'page', content: { type: HOST_ROUTE, params: {} } };
   const content = { type: PINNED_MESSAGES_ISLAND_TYPE, params: { missionId: null } };
   const wide = workspace([page]);
-  openPinnedMessages({ present: true, narrow: false, tabs: [page] }, null);
-  openPinnedMessages({ present: true, narrow: true, tabs: [page] }, null);
+  const bus = { present: true, narrow: false, tabs: [page], front: ['page'] };
+  togglePinnedMessages(bus, null);
+  togglePinnedMessages({ ...bus, narrow: true }, null);
   assert.deepEqual(wide.opened, [{ content, edge: 'right' }, { content, edge: 'center' }]);
-  openPinnedMessages({ present: true, narrow: false, tabs: [page, { id: 'pinned', content }] }, null);
-  assert.deepEqual(wide.activated, ['pinned']);
+  assert.equal(pinnedMessagesShown(bus, null), false);
+
+  const hidden = { ...bus, tabs: [page, { id: 'pinned', content }] };
+  assert.equal(pinnedMessagesShown(hidden, null), false);
+  togglePinnedMessages(hidden, null);
+  assert.deepEqual([wide.activated, wide.closed], [['pinned'], []]);
+
+  const shown = { ...hidden, front: ['page', 'pinned'] };
+  assert.equal(pinnedMessagesShown(shown, null), true);
+  assert.equal(pinnedMessagesShown(shown, 'm1'), false, 'the panel of another conversation');
+  togglePinnedMessages(shown, null);
+  assert.deepEqual([wide.activated, wide.closed], [['pinned'], ['pinned']]);
   assert.equal(wide.opened.length, 2);
+});
+
+test('as a card, the list is the one of the conversation on screen; a page without one says so', async () => {
+  const page: IslandTab = { id: 'page', content: { type: HOST_ROUTE, params: {} } };
+  const { activated } = workspace([page]);
+  const card = await paint({ pins: [AGENT_PIN] }, null, 'm1');
+  try {
+    assert.equal(card.rows().length, 1);
+    await card.click(document.querySelector('li button'));
+    assert.deepEqual(activated, ['page']);
+  } finally { await card.done(); }
+
+  // A card in an island of its own has params, none of which is a conversation.
+  const alone = await paint({ pins: [AGENT_PIN] }, { widget: 'plugin:@timon/missions:pinned-messages' });
+  try {
+    assert.equal(alone.text(), 'Open a conversation to see its pinned messages here.');
+    assert.deepEqual(alone.calls, []);
+  } finally { await alone.done(); }
 });
 
 test('the panel of an island\'s chat follows it to another conversation; the page\'s is left alone', () => {

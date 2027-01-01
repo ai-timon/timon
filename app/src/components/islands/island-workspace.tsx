@@ -757,9 +757,6 @@ export function IslandWorkspaceView({
     });
   }, [leaves, swipeTabs]);
   const columnWidgets = new Set(allTabs.map(widgetOfTab).filter((id): id is string => id !== null && isColumnWidget(id)));
-  useEffect(() => {
-    if (announce) publishIslandTabs(handle, allTabs, narrow);
-  }, [announce, handle, allTabs, narrow]);
 
   // ------------------------------------------------------------- geometry
   const folded = useMemo(() => new Set((tree.floats ?? []).filter((f) => f.minimized === true).map((f) => f.leaf.id)), [tree.floats]);
@@ -896,6 +893,13 @@ export function IslandWorkspaceView({
   const isVisible = (leaf: IslandLeaf, tab: IslandTab): boolean => (!painted
     ? tab.content.type === HOST_ROUTE
     : stacked ? tab.id === shownInStack : leaf.active === tab.id && !folded.has(leaf.id));
+  const front = leaves.flatMap((leaf) => leaf.tabs.filter((tab) => isVisible(leaf, tab)).map((tab) => tab.id));
+  const frontKey = front.join(' ');
+  useEffect(() => {
+    if (announce) publishIslandTabs(handle, allTabs, narrow, front);
+    // `front` is a new array at each render: its content decides.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [announce, handle, allTabs, narrow, frontKey]);
 
   // ------------------------------------------------- exclusive contents (Q10)
   // Only what is mounted AND shown competes: a hidden tab holds nothing.

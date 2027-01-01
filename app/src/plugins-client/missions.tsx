@@ -1,5 +1,6 @@
 'use client';
 
+import type { ComponentType } from 'react';
 import dynamic from 'next/dynamic';
 import { ISLAND_ICON_CHAT, ISLAND_ICON_NETWORK, ISLAND_ICON_PIN } from '@/lib/island-tab-icons';
 import { RecentMissions } from './starter-widgets';
@@ -32,7 +33,7 @@ const DelegationsWidget = dynamic(() => import('./missions/delegations-widget').
 // Framed by the host (`frame` left to `tile`): the props it is typed with never reach it.
 const EgressWidget = dynamic<WidgetProps>(() => import('./missions/egress-view').then((m) => m.EgressWidget), { ssr: false });
 const EgressIsland = dynamic(() => import('./missions/egress-view').then((m) => m.EgressIsland), { ssr: false });
-const PinnedMessagesIsland = dynamic(() => import('./missions/pinned-messages-island').then((m) => m.PinnedMessagesIsland), { ssr: false });
+const PinnedMessages = dynamic<WidgetProps>(() => import('./missions/pinned-messages').then((m) => m.PinnedMessages), { ssr: false });
 // The vault's card plus the "opened after the launch" lines (its own dates come from the vault).
 const MissionSecretsWidget = dynamic<WidgetProps>(() => import('./missions/mission-secrets-opened').then((m) => m.MissionSecretsCard), { ssr: false });
 const SeriesPlanDefaultSettings = dynamic(() => import('./missions/series-plan-default-settings').then((m) => m.SeriesPlanDefaultSettings), { ssr: false });
@@ -88,7 +89,11 @@ export const coreMissionsClient: BundledClientPlugin = {
         minWidth: 300,
       },
     }, EgressIsland);
-    // The messages the person pinned in a conversation, beside it.
+    // The messages the person pinned in the conversation on screen: a card, and
+    // the island the chat's button opens. Two entries for one list, as for the
+    // network above: a card only knows the page's conversation, and a chat in
+    // an island of its own has another.
+    registerWidget(ctx, { key: PINNED_MESSAGES_ISLAND_KEY, widget: { title: t('pinnedMessages.title'), icon: ISLAND_ICON_PIN, description: t('pinnedMessages.description'), zone: 'chat.right.widget', height: 280, minHeight: 140 }, Component: PinnedMessages });
     ctx.register({
       slot: 'island.content',
       key: PINNED_MESSAGES_ISLAND_KEY,
@@ -101,7 +106,8 @@ export const coreMissionsClient: BundledClientPlugin = {
         },
         volatileParams: ['missionId'],
       },
-    }, PinnedMessagesIsland);
+      // It reads no props: as a card it is handed some, as an island none.
+    }, PinnedMessages as ComponentType);
     // Which of working / turn done / open / interrupted a mission is: `running`
     // alone cannot tell a live process from a finished turn.
     ctx.register({ slot: 'mission.card.badge', order: 10 }, MissionLivenessBadge);

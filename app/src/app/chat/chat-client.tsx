@@ -6641,6 +6641,7 @@ export function ChatClient({
   const editApi = useMemo<ChatEditApi>(() => ({
     allowed: Boolean(currentMissionId && interactiveMission === currentMissionId
       && shownOwner && shownOwner.id === actingUser(viewer)?.id),
+    canPin: pinnable !== null,
     busy: thinking,
     agentName: agent.name,
     editingId,
@@ -6649,7 +6650,7 @@ export function ChatClient({
     submitEdit,
     undoableId,
     undo: undoRewind,
-  }), [currentMissionId, interactiveMission, shownOwner, viewer, thinking, agent.name, editingId, cancelEdit, submitEdit, undoableId, undoRewind]);
+  }), [currentMissionId, interactiveMission, shownOwner, viewer, pinnable, thinking, agent.name, editingId, cancelEdit, submitEdit, undoableId, undoRewind]);
 
   const body = (<ComposerReplyProvider value={replyApi}><ChatEditProvider value={editApi}>
       {/* The Working agents widget reads this chat's agent from the address

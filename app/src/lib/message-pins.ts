@@ -6,9 +6,8 @@
  * shared by the button under each message and the "Pinned" panel: a pin set in
  * one shows in the other.
  *
- * A conversation whose pins were never read has none to offer: no button under
- * its messages. That is how a Multichat cell stays as it is, and how a
- * conversation read through a share, which the daemon refuses, offers nothing.
+ * A conversation whose pins were never read, or that the daemon refuses (read
+ * through a share), has none to offer: no button under its messages.
  */
 
 import { useSyncExternalStore } from 'react';

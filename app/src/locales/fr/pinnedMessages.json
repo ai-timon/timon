@@ -1,6 +1,8 @@
 {
   "pinnedMessages": {
     "title": "Épinglés",
+    "description": "Les messages que vous avez épinglés dans la conversation affichée ; un clic ramène au message.",
+    "noConversation": "Ouvrez une conversation pour voir ici ses messages épinglés.",
     "empty": "Épinglez un message pour le retrouver ici d’un clic.",
     "unavailable": "Vous ne pouvez pas épingler de message dans cette conversation.",
     "loadFailed": "Impossible de charger les messages épinglés.",

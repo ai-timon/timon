@@ -4,7 +4,7 @@
  * on demand: the chat opens it without pulling it in.
  */
 
-import { activateIslandTab, islandTabOf, islandTabsOnScreen, openInIsland, setIslandTabParams, type IslandBusSnapshot } from './island-bus';
+import { activateIslandTab, closeIslandTab, islandTabOf, islandTabsOnScreen, openInIsland, setIslandTabParams, type IslandBusSnapshot } from './island-bus';
 import type { IslandParams } from './island-tree';
 
 export const PINNED_MESSAGES_ISLAND_KEY = 'pinned-messages';
@@ -24,11 +24,21 @@ export function parsePinnedMessagesParams(raw: unknown): IslandParams | null {
   return { missionId };
 }
 
-/** Opens the panel beside the chat, or shows the one already open. */
-export function openPinnedMessages(bus: IslandBusSnapshot, missionId: string | null): void {
-  const open = islandTabOf(bus, PINNED_MESSAGES_ISLAND_TYPE, (params) => params.missionId === missionId);
-  if (open) activateIslandTab(open.id);
-  else openInIsland({ type: PINNED_MESSAGES_ISLAND_TYPE, params: { missionId } }, { edge: bus.narrow ? 'center' : 'right' });
+const panelOf = (bus: IslandBusSnapshot, missionId: string | null) =>
+  islandTabOf(bus, PINNED_MESSAGES_ISLAND_TYPE, (params) => params.missionId === missionId);
+
+/** The panel of that conversation is open and in front. */
+export function pinnedMessagesShown(bus: IslandBusSnapshot, missionId: string | null): boolean {
+  const open = panelOf(bus, missionId);
+  return open !== null && bus.front?.includes(open.id) === true;
+}
+
+/** Opens the panel beside the chat, brings it forward when another tab hides it, closes it when it is in front. */
+export function togglePinnedMessages(bus: IslandBusSnapshot, missionId: string | null): void {
+  const open = panelOf(bus, missionId);
+  if (!open) openInIsland({ type: PINNED_MESSAGES_ISLAND_TYPE, params: { missionId } }, { edge: bus.narrow ? 'center' : 'right' });
+  else if (pinnedMessagesShown(bus, missionId)) closeIslandTab(open.id);
+  else activateIslandTab(open.id);
 }
 
 /** An island's chat moved to another conversation: the panel opened from it goes with it. */

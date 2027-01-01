@@ -63,6 +63,8 @@ export type ComposerReplyApi = {
 export type ChatEditApi = {
   /** The viewer's own interactive chat: the only one an edit is offered on. */
   allowed: boolean;
+  /** The viewer may pin the messages of this chat. */
+  canPin?: boolean;
   /** A turn is running: editing waits for it. */
   busy: boolean;
   agentName: string;
@@ -369,11 +371,13 @@ function EditAction() {
 }
 
 /** Pins this message for the person, or takes the pin off: the "Pinned" panel
- *  lists them. Absent where they may have no pins (`lib/message-pins.ts`). */
+ *  lists them. Absent where they may have no pins (`lib/message-pins.ts`), and
+ *  where the chat does not offer it: a Multichat cell, a shared conversation. */
 function PinAction() {
   const message = useChatMessage();
+  const canPin = useContext(ChatEditContext)?.canPin;
   const pins = useMessagePins(message?.missionId ?? null);
-  if (!message || message.eventId === null || message.missionId === null || pins === null || typeof pins === 'string') return null;
+  if (!canPin || !message || message.eventId === null || message.missionId === null || pins === null || typeof pins === 'string') return null;
   const { missionId, eventId } = message;
   const pinned = pins.pins.some((pin) => pin.eventId === eventId);
   return (

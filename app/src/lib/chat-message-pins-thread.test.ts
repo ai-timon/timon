@@ -141,19 +141,22 @@ test('a message is pinned and unpinned from under it, the person\'s and the agen
 test('"Pinned" opens the list of the conversation of the chat', async () => {
   const chat = await chatDom();
   try {
+    assert.equal(chat.button('Pinned')?.getAttribute('aria-pressed'), 'false');
     await chat.click(chat.button('Pinned'));
     assert.deepEqual(chat.opened, [{ type: '@timon/missions:pinned-messages', params: { missionId: 'm1' } }]);
   } finally { await chat.close(); }
 });
 
-test('a conversation read through a share, and a Multichat cell, offer neither', async () => {
+test('a conversation read through a share, and a Multichat cell, offer neither, even with its pins read elsewhere', async () => {
+  const { loadMessagePins } = await import('./message-pins');
   for (const options of [{ access: 'read' }, { compact: true }] as const) {
     const chat = await chatDom(options);
     try {
+      assert.deepEqual(chat.calls, [], 'the chat reads none');
+      await chat.React.act(async () => { await loadMessagePins('m1'); });
       assert.ok(chat.bubble(101), 'the conversation is on screen');
       assert.equal(chat.under(101, 'Pin'), null);
       assert.equal(chat.button('Pinned'), undefined);
-      assert.deepEqual(chat.calls, [], 'no pins are read');
     } finally { await chat.close(); }
   }
 });

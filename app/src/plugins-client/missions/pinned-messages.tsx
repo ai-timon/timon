@@ -1,19 +1,19 @@
 'use client';
 
 /**
- * The messages the person pinned in a conversation, beside it
- * (`lib/pinned-messages-island.ts`): who said it, when, and its opening words.
- * A click goes back to the message, the cross unpins it. The island carries the
- * title and the close button.
+ * The messages the person pinned in a conversation: who said it, when, and its
+ * opening words. A click goes back to the message, the cross unpins it. One
+ * list for two places, which carry its title: the island the chat's button
+ * opens (`lib/pinned-messages-island.ts`) and a widget.
  */
 
-import { useEffect, type ReactElement } from 'react';
+import { useContext, useEffect, type ReactElement } from 'react';
 import { X } from 'lucide-react';
 
 import { useChatRail } from '@/components/chat/chat-rails';
 import { humanSpeaker } from '@/components/chat/human-speaker';
 import { plainTextOf } from '@/components/chat/message-actions';
-import { useIslandContent } from '@/components/islands/island-content';
+import { IslandContentContext } from '@/components/islands/island-content';
 import { Button, IconButton } from '@/components/kit/actions';
 import { cn } from '@/components/kit/cn';
 import { StatePanel } from '@/components/kit/display';
@@ -25,18 +25,22 @@ import { chatIslandContent, CHAT_ISLAND_TYPE } from '@/lib/chat-island-params';
 import { t } from '@/lib/i18n';
 import { formatDateTime, formatRelativeTime } from '@/lib/intl';
 import { activateIslandTab, islandTabOf, openInIsland, showConversationIsland, useIslandBus } from '@/lib/island-bus';
+import { useAfterConversation } from '@/lib/load-priority';
 import { mdToSafeHtml } from '@/lib/markdown';
 import { loadMessagePins, setMessagePinned, useMessagePins, type MessagePins, type PinnedMessage } from '@/lib/message-pins';
 import { askMessageReveal } from '@/lib/message-reveal';
 
-export function PinnedMessagesIsland(): ReactElement {
-  const { params } = useIslandContent();
+export function PinnedMessages(): ReactElement {
+  // Only the island of a chat that has an island of its own names a
+  // conversation: everywhere else, it is the one of the page.
+  const asked = useContext(IslandContentContext)?.params.missionId;
+  const named = typeof asked === 'string' ? asked : null;
   const page = useChatRail();
   const bus = useIslandBus();
-  const named = typeof params.missionId === 'string' ? params.missionId : null;
+  const later = useAfterConversation();
   const missionId = named ?? page?.currentMissionId ?? null;
   const state = useMessagePins(missionId);
-  useEffect(() => { if (missionId) void loadMessagePins(missionId); }, [missionId]);
+  useEffect(() => { if (missionId && later) void loadMessagePins(missionId); }, [missionId, later]);
 
   const show = (agent: string, mission: string, eventId: number) => {
     askMessageReveal(mission, eventId);
@@ -47,6 +51,8 @@ export function PinnedMessagesIsland(): ReactElement {
   };
 
   const body = () => {
+    // A page without a chat, once it cannot be a chat still on its way.
+    if (!named && !page) return later ? <Note text={t('pinnedMessages.noConversation')} /> : null;
     if (missionId === null) return <Note text={t('pinnedMessages.empty')} />;
     if (state === null) return null;
     if (state === 'refused') return <Note text={t('pinnedMessages.unavailable')} />;

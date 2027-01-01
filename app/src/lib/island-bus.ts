@@ -49,6 +49,8 @@ export type IslandBusSnapshot = {
   narrow: boolean;
   /** The tabs of the workspace on screen, islands confounded. */
   tabs: readonly IslandTab[];
+  /** Those in front: the one each island shows, or the only one on screen where they are stacked. */
+  front?: readonly TabId[];
 };
 
 const EMPTY: IslandBusSnapshot = { present: false, narrow: false, tabs: [] };
@@ -73,14 +75,14 @@ export function announceIslandWorkspace(next: IslandWorkspaceHandle): () => void
 }
 
 /** Called by the announced workspace whenever its tabs or its mode change. */
-export function publishIslandTabs(owner: IslandWorkspaceHandle, tabs: readonly IslandTab[], narrow: boolean): void {
+export function publishIslandTabs(owner: IslandWorkspaceHandle, tabs: readonly IslandTab[], narrow: boolean, front: readonly TabId[] = []): void {
   if (handle !== owner) return;
-  if (snapshot.present && snapshot.narrow === narrow && sameTabs(snapshot.tabs, tabs)) return;
-  publish({ present: true, narrow, tabs });
+  if (snapshot.present && snapshot.narrow === narrow && sameItems(snapshot.tabs, tabs) && sameItems(snapshot.front ?? [], front)) return;
+  publish({ present: true, narrow, tabs, front });
 }
 
-function sameTabs(a: readonly IslandTab[], b: readonly IslandTab[]): boolean {
-  return a.length === b.length && a.every((tab, i) => tab === b[i]);
+function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
+  return a.length === b.length && a.every((item, i) => item === b[i]);
 }
 
 /** The choices of an "Open in a split" menu, in their order (§11). */

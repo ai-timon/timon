@@ -339,7 +339,9 @@ The agent does not receive a copy of the whole message. It receives the start of
 
 ### Pinned messages
 
-To find a message again without scrolling, choose **Pin** under it, whether the agent wrote it or you did. **Pinned**, at the top of the conversation, opens the list beside it: who wrote each message, when, and how it starts, the latest pin on top. On a phone, tap the agent in the top bar to find **Pinned** among the conversation's tools.
+To find a message again without scrolling, choose **Pin** under it, whether the agent wrote it or you did. **Pinned**, at the top of the conversation, opens the list beside it: who wrote each message, when, and how it starts, the latest pin on top. Click **Pinned** again to close the list. On a phone, tap the agent in the top bar to find **Pinned** among the conversation's tools.
+
+The same list is a widget, for those who want it always in sight: add **Pinned** to a column of the chat or to an island (**Customize interface** → **Add widget**). It follows the conversation on screen.
 
 Click a message of the list to go back to it, however old it is: it lights up for a moment. The cross in the list, or **Unpin** under the message, takes the pin off.
 

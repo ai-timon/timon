@@ -1893,6 +1893,30 @@ test('focus on an island of another kind keeps the previous primary', async (t) 
   assert.equal(document.querySelector<HTMLElement>('#route')!.dataset.primary, 'false');
 });
 
+test('the bus says which tabs are in front: the one each island shows, as it changes', async (t) => {
+  const w = await mount(t);
+  const React = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  let seen: unknown[] = [];
+  function Probe() {
+    const bus = w.bus.useIslandBus();
+    seen = (bus.front ?? []).map((id) => bus.tabs.find((tab) => tab.id === id)?.content.params.id ?? 'page');
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  await w.act(() => { root.render(React.createElement(Probe)); });
+
+  const content = (id: string) => ({ type: FAKE, params: { id } });
+  const base = w.tree.defaultIslandTree();
+  const beside = w.tree.insertAt(base, base.root.id, 'right', content('a')).tree;
+  await w.render(w.tree.addTab(beside, beside.focus!, content('b')).tree, true);
+  assert.deepEqual(seen, ['page', 'b'], '`a` is behind `b`');
+  const behind = w.bus.islandTabsOnScreen().find((tab) => tab.content.params.id === 'a')!;
+  await w.act(() => { w.bus.activateIslandTab(behind.id); });
+  assert.deepEqual(seen, ['page', 'a']);
+  await w.act(() => root.unmount());
+});
+
 test('opening a grid through the bus validates every cell and keeps the route and neighbouring content mounted', async (t) => {
   const w = await mount(t);
   const content = (id: string) => ({ type: FAKE, params: { id } });
