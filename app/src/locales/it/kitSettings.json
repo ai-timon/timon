@@ -1,0 +1,19 @@
+{
+  "kitSettings": {
+    "notANumber": "Inserisci un numero",
+    "wholeNumber": "Inserisci un numero intero",
+    "between": "Inserisci un numero tra {min} e {max}",
+    "atLeast": "Inserisci {min} o più",
+    "atMost": "Inserisci {max} o meno",
+    "custom": "Personalizzato",
+    "moreChoices": "Altre scelte",
+    "decrease": "Riduci",
+    "increase": "Aumenta",
+    "otherColor": "Altro colore",
+    "seeMore": "Mostra di più",
+    "seeLess": "Mostra meno",
+    "unsaved": "Modifiche non salvate",
+    "changes": "{count, plural, one {# modifica} other {# modifiche}}",
+    "save": "Salva"
+  }
+}

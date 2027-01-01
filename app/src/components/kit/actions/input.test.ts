@@ -35,3 +35,10 @@ test('Escape clears a controlled search even while loading and respects read-onl
   assert.equal(page.get<HTMLInputElement>('input').value, 'fixed');
   await page.unmount();
 });
+
+test('without a label, the field takes the name of its row', async () => {
+  const page = await mount(h('div', null, h('span', { id: 'row' }, 'Name'), h(Input, { size: 'sm', 'aria-labelledby': 'row' })));
+  assert.ok(!page.document.querySelector('label'));
+  assert.equal(page.get('input').getAttribute('aria-labelledby'), 'row');
+  await page.unmount();
+});

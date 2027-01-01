@@ -28,6 +28,22 @@ do not draw a stand-in.
 | `conversation/` | Conversation and decision cards | MessageBubble, ReplyQuote, ToolCard, CodeBlock, QueuedTurnsPanel, Composer, ComposerContext, ContextRing, AskBox, DecisionCard, PermissionCard, PlanCard, ElicitationCard |
 | `product/` | Agents, Kanban, quotas, home | AgentHead, AgentTab, AgentWheel, HomeAgents, WorkspaceDetails, KanbanColumn, KanbanCard, QuotaRings, QuotaPanel, HorizonScene, ScenePlaque, BrainPage |
 
+## Components added since
+
+A screen that moves to the library may need what no sheet covers. Reuse or
+extend first; a new component goes in `KIT_ADDITIONS` (`sheets.ts`), follows
+every rule here and waits for the maintainer's approval. Until then it stays
+out of `@timon/ui`, whose exports are promises to plugins.
+
+| Folder | Family | Components |
+|---|---|---|
+| `settings/` | Settings windows | SettingsNav, PageHeader, AnchorNav, ScrollFade, SettingsSection, Disclosure, NumberField, Stepper, ColorPicker, ChoiceGrid, InlineConfirm, SaveBar |
+
+`SettingsSection` draws the only line of the library, between two rows of one
+group. `ui-style-rules.test.ts` allows it there and nowhere else.
+
+## Close calls
+
 The close calls: `PillTabs` changes how one view is shown, so it is an input;
 `Tabs` goes to another view, so it is navigation. `SearchTrigger` is a button;
 the `CommandPalette` it opens is an overlay. `NotificationFeed` is a list of

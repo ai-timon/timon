@@ -14,7 +14,7 @@ import ts from 'typescript';
 import tailwindConfig from '../../../tailwind.config';
 import { cn } from './cn';
 import { KIT_COLORS, KIT_RADII, KIT_SHADOWS, KIT_SIZES } from './scale';
-import { KIT_SHEETS, type KitFamily } from './sheets';
+import { KIT_ADDITIONS, KIT_SHEETS, type KitFamily } from './sheets';
 
 const KIT = dirname(fileURLToPath(import.meta.url));
 const FAMILIES = Object.keys(KIT_SHEETS) as KitFamily[];
@@ -186,12 +186,23 @@ test('the README gives the same sheets to the same families', () => {
   }
 });
 
+test('the components added since have a name of their own and a row in the README', () => {
+  const readme = readFileSync(join(KIT, 'README.md'), 'utf8');
+  const known = new Set<string>(FAMILIES.flatMap((family) => [...KIT_SHEETS[family]]));
+  for (const [family, added] of Object.entries(KIT_ADDITIONS)) {
+    for (const name of added) { assert.ok(!known.has(name), `${name} exists already`); known.add(name); }
+    const row = readme.split('\n').find((line) => line.startsWith(`| \`${family}/\` |`));
+    assert.ok(row, `no row for ${family}`);
+    assert.deepEqual([...row.split('|')[3]!.matchAll(/\w+/g)].map((match) => match[0]).sort(), [...added].sort(), family);
+  }
+});
+
 test('a component is in its family, under its name, exported and tested', () => {
-  for (const family of FAMILIES) {
+  for (const [family, list] of Object.entries({ ...KIT_SHEETS, ...KIT_ADDITIONS })) {
     const dir = join(KIT, family);
     const index = readFileSync(join(dir, 'index.ts'), 'utf8');
     const stems = readdirSync(dir).filter((name) => name.endsWith('.tsx') && !name.includes('.test.')).map((name) => basename(name, '.tsx'));
-    const sheets = new Map<string, string>(KIT_SHEETS[family].map((sheet) => [kebab(sheet), sheet]));
+    const sheets = new Map<string, string>(list.map((sheet) => [kebab(sheet), sheet]));
     for (const stem of stems) {
       const sheet = sheets.get(stem);
       if (!sheet) {

@@ -170,6 +170,7 @@
   --kit-state-blocked: var(--kit-destructive);
   --kit-state-idle: var(--kit-muted-foreground);
   --kit-status-tint: 14%;
+  --kit-row-rule: 7%;
 
   /* Classification tags: never a state. */
   --kit-tag-teal: #24393e;
@@ -252,6 +253,7 @@
   --kit-state-blocked: var(--kit-destructive);
   --kit-state-idle: var(--kit-muted-foreground);
   --kit-status-tint: 8%;
+  --kit-row-rule: 9%;
 
   --kit-tag-teal: #deefec;
   --kit-tag-teal-ink: #316d67;
