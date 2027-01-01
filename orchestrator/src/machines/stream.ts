@@ -49,23 +49,44 @@ export class EventStreamParser {
   private buffer = '';
   private name = '';
   private data: string[] = [];
+  /** UTF-8 size of `data`, each value counted with the line feed that joins it. */
+  private dataBytes = 0;
+  /** The last chunk ended on a CR: a LF opening the next one belongs to it. */
+  private afterCr = false;
+  private oversized = false;
 
   constructor(private readonly dispatch: (name: string, data: string) => void, private readonly maxEventBytes: number) {}
 
-  /** Returns false once an event outgrew the cap: the caller cuts the stream. */
+  /**
+   * Returns false once an event outgrew the cap: the caller cuts the stream.
+   * That event is never dispatched, and every later call returns false too.
+   */
   push(chunk: string): boolean {
-    this.buffer += chunk;
+    if (this.oversized) return false;
+    if (chunk === '') return true;
+    // The CR already ended its line, so an event is not held back until the next chunk.
+    this.buffer += this.afterCr && chunk.startsWith('\n') ? chunk.slice(1) : chunk;
+    this.afterCr = chunk.endsWith('\r');
     let newline = this.buffer.search(/\r\n|\r|\n/);
     while (newline >= 0) {
       const line = this.buffer.slice(0, newline);
       const width = this.buffer.startsWith('\r\n', newline) ? 2 : 1;
       this.buffer = this.buffer.slice(newline + width);
+      // Before the line is read: a blank one dispatches, and the size is gone with it.
+      if (!this.fits(line)) return false;
       this.line(line);
       newline = this.buffer.search(/\r\n|\r|\n/);
     }
-    // What is still pending is one event being built: that is what the cap bounds.
-    const pending = this.buffer.length + this.data.reduce((total, part) => total + part.length, 0);
-    return pending <= this.maxEventBytes;
+    return this.fits(this.buffer);
+  }
+
+  /** The event being built plus the line being read: that is what the cap bounds. */
+  private fits(line: string): boolean {
+    if (this.dataBytes + Buffer.byteLength(line) <= this.maxEventBytes) return true;
+    this.oversized = true;
+    this.buffer = '';
+    this.data = [];
+    return false;
   }
 
   private line(line: string): void {
@@ -73,6 +94,7 @@ export class EventStreamParser {
       if (this.data.length > 0) this.dispatch(this.name || 'message', this.data.join('\n'));
       this.name = '';
       this.data = [];
+      this.dataBytes = 0;
       return;
     }
     if (line.startsWith(':')) return;
@@ -80,7 +102,10 @@ export class EventStreamParser {
     const field = colon < 0 ? line : line.slice(0, colon);
     const value = colon < 0 ? '' : line.slice(colon + 1).replace(/^ /, '');
     if (field === 'event') this.name = value;
-    else if (field === 'data') this.data.push(value);
+    else if (field === 'data') {
+      this.data.push(value);
+      this.dataBytes += Buffer.byteLength(value) + 1;
+    }
   }
 }
 

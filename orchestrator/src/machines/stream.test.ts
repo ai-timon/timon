@@ -23,6 +23,45 @@ test('the parser refuses one event larger than its cap, not many small ones', ()
   assert.equal(parser.push(`data: ${'x'.repeat(100)}`), false, 'one oversized event');
 });
 
+/** Feeds the chunks to one parser and returns what it dispatched. */
+function parsed(...chunks: string[]): Array<[string, string]> {
+  const seen: Array<[string, string]> = [];
+  const parser = new EventStreamParser((name, data) => seen.push([name, data]), 1024);
+  for (const chunk of chunks) assert.equal(parser.push(chunk), true);
+  return seen;
+}
+
+test('a CRLF split between two chunks is one line ending', () => {
+  const joined = [['patch', 'line1\nline2']];
+  assert.deepEqual(parsed('event: patch\r\ndata: line1\r', '\ndata: line2\r\n\r\n'), joined);
+  assert.deepEqual(parsed('event: patch\r\ndata: line1\r', '', '\ndata: line2\r\n\r\n'), joined, 'an empty chunk in between');
+  assert.deepEqual(parsed(...'event: patch\r\ndata: line1\r\ndata: line2\r\n\r\n'), joined, 'one character at a time');
+});
+
+test('a blank line next to a chunk boundary still ends the event', () => {
+  const two = [['a', '1'], ['message', '2']];
+  assert.deepEqual(parsed('event: a\r\ndata: 1\r\n\r', '\ndata: 2\r\n\r\n'), two, 'the blank line itself is split');
+  assert.deepEqual(parsed('event: a\r\ndata: 1\r', '\n\r\ndata: 2\r\n\r\n'), two, 'the line before it is split');
+  assert.deepEqual(parsed('event: a\rdata: 1\r', '\rdata: 2\r\r'), two, 'CR alone as the line ending');
+  assert.deepEqual(parsed('event: a\ndata: 1\n', '\ndata: 2\n\n'), two, 'LF alone as the line ending');
+});
+
+test('a complete event larger than the cap is refused, never dispatched', () => {
+  const oversized: Record<string, string> = {
+    'one line': `data: ${'x'.repeat(100)}\n\n`,
+    'many lines': `${`data: ${'x'.repeat(20)}\n`.repeat(5)}\n`,
+    'empty lines': `${'data:\n'.repeat(100)}\n`,
+    'multi-byte characters': `data: ${'€'.repeat(30)}\n\n`,
+  };
+  for (const [label, event] of Object.entries(oversized)) {
+    const seen: string[] = [];
+    const parser = new EventStreamParser((_name, data) => seen.push(data), 64);
+    assert.equal(parser.push(`data: before\n\n${event}data: after\n\n`), false, label);
+    assert.equal(parser.push('\n\ndata: later\n\n'), false, `${label}: the parser stays refused`);
+    assert.deepEqual(seen, ['before'], label);
+  }
+});
+
 const server = createServer((req, res) => {
   if (req.url === '/redirect') {
     res.writeHead(302, { location: 'http://169.254.169.254/' });
