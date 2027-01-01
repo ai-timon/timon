@@ -100,11 +100,16 @@ These choices are remembered for your account, except the role, which applies to
 The field at the top of the list finds a mission among all those your account can see, in every project:
 
 - type the start of its id (four characters at least, such as `51e1a754`), or the whole id, to find it by id;
+- type words of its title, or of its task's title, as the list shows it now;
 - type words to find the missions where they were said: in the first message or in what you and the agent wrote. Tool output is not searched. Several words must all appear, `"rate limit"` in quotes looks for the exact phrase, and `deploy*` for every word starting with `deploy`.
 
 There is one row per mission: its title, an excerpt with the words found highlighted (or the id, for a search by id), its agent and when it was said. Click a row to open the mission; Enter opens the first one. The icon on the right of a row copies the mission's id. Empty the field, or press Escape, to see the list again. While Timon is still indexing an older history, a line says that some missions may be missing.
 
 From the API, `GET /api/missions/find?q=<words or id>` returns the same rows (`limit` from 1 to 50, 30 by default, and optionally `agent` or `project`). Agents search with the `mission_search` tool.
+
+`since` and `until` keep the missions at work in a period: those that started in it or in which something was said. Each takes Unix milliseconds, an ISO date or a duration such as `7d`, with or without `q`. Without `q`, the missions of the period are listed, the last one that moved first, and `next` is passed back as `before` to read the next page, until it is `null`. Each row carries `match` (`id`, `title`, `text` or `period`), `active_at` (when the mission last moved within the period), its `project` and `conversation_id`, the mission at the head of its conversation.
+
+`GET /api/missions/days?month=2026-12&tz=Europe/Paris` returns in `days` the days of that month with at least one mission at work, such as `["2026-12-03", "2026-12-04"]`. `tz` is the time zone the days are counted in, the computer's by default; `agent` and `project` narrow it too.
 
 ### Reading the whole list through the API
 

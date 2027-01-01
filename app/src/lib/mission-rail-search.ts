@@ -2,7 +2,7 @@
  * The Missions widget's search (`GET /api/ui/missions/find`, TODO #1049).
  *
  * The daemon does the work: it finds the missions the viewer can open by id
- * (full or prefix) and by what was said in them, one row per mission, the
+ * (full or prefix), by title and by what was said in them, one row per mission, the
  * excerpt already split into highlighted parts. This module only builds the
  * request and reads the answer defensively: a field an older daemon does not
  * send (`archived`) is simply absent.
@@ -27,7 +27,8 @@ export type MissionSearchResult = {
   task_title: string | null;
   /** Start of the brief, for the title fallback (`lib/mission-title.ts`). */
   mission: string;
-  match: 'id' | 'text';
+  /** `period`: no words were asked, the mission was at work in the period. */
+  match: 'id' | 'title' | 'text' | 'period';
   role: 'prompt' | 'user' | 'assistant' | null;
   excerpt: MissionSearchExcerptPart[];
   fragments: number;
