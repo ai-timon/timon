@@ -21,7 +21,7 @@ import {
   type ItemAlert,
   type VaultItem,
 } from '@/lib/secrets-vault-view';
-import { VaultSelect } from './vault-select';
+import { NativeSelect } from '@/components/settings/native-select';
 
 export function Tile({ name, large = false }: { name: string; large?: boolean }): React.ReactElement {
   return (
@@ -192,7 +192,7 @@ export function FolderSelect({
     ) : null;
   const projects = (slugs: string[]): (React.ReactElement | null)[] => slugs.map((s) => option(`project:${s}`));
   return (
-    <VaultSelect
+    <NativeSelect
       aria-label={t('secretsPage.vault.folders')}
       value={folder}
       onChange={(e) => onFolder(e.target.value as FolderId)}
@@ -211,7 +211,7 @@ export function FolderSelect({
           {projects(g.projects)}
         </optgroup>
       ))}
-    </VaultSelect>
+    </NativeSelect>
   );
 }
 

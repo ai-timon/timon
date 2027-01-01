@@ -31,8 +31,8 @@ export function ProvidersSettings(): ReactElement {
   const adding = params?.get(ADD_PROVIDER_PARAM) ?? null;
   const navigation = useProviderNavigation();
   const access = useProviderAccess();
-  if (access === null) return <p className="pt-4 text-[13px] text-muted-foreground">{t('common.loading')}</p>;
-  if (access === 'none') return <p className="pt-4 text-[13px] text-muted-foreground" data-providers-hidden>{t('providerList.hidden')}</p>;
+  if (access === null) return <p className="m-0 text-kit-ui text-kit-muted-foreground">{t('common.loading')}</p>;
+  if (access === 'none') return <p className="m-0 text-kit-ui text-kit-muted-foreground" data-providers-hidden>{t('providerList.hidden')}</p>;
   const full = access === 'full';
   if (requested) {
     return (
@@ -45,9 +45,9 @@ export function ProvidersSettings(): ReactElement {
     return <AddProvider choice={addProviderChoice(adding)} onChoose={navigation.choose} onBack={navigation.back} onAdded={navigation.show} />;
   }
   return (
-    <div className="pt-4">
-      <p className="max-w-3xl text-[13px] leading-relaxed text-muted-foreground">{t(full ? 'backendsSettings.intro' : 'providerList.ownAccountsIntro')}</p>
-      <div className="mt-5 max-w-3xl">
+    <div>
+      <p className="m-0 text-kit-ui leading-relaxed text-kit-muted-foreground">{t(full ? 'backendsSettings.intro' : 'providerList.ownAccountsIntro')}</p>
+      <div className="mt-5">
         {full ? <ProvidersList onOpen={navigation.open} onAdd={navigation.add} /> : <ProvidersList onOpen={navigation.open} readOnly />}
       </div>
     </div>

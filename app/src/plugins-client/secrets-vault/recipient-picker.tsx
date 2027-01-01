@@ -5,7 +5,7 @@ import { useEffect, useMemo } from 'react';
 import { t } from '@/lib/i18n';
 import { RECIPIENT_LABEL_KEYS, type RecipientKind } from '@/lib/secrets';
 import type { VaultEnv } from './env';
-import { VaultSelect } from './vault-select';
+import { NativeSelect } from '@/components/settings/native-select';
 
 export type Recipient = { kind: RecipientKind; ref: string };
 
@@ -41,7 +41,7 @@ export function RecipientPicker({
 
   return (
     <div className="grid min-w-0 gap-2 [&:has(>*+*)]:sm:grid-cols-2">
-      <VaultSelect
+      <NativeSelect
         aria-label={t('secretsPage.recipient.kindLabel')}
         value={value.kind}
         onChange={(e) => onChange({ kind: e.target.value as RecipientKind, ref: '' })}
@@ -49,9 +49,9 @@ export function RecipientPicker({
         {kinds.map((k) => (
           <option key={k} value={k}>{t(RECIPIENT_LABEL_KEYS[k])}</option>
         ))}
-      </VaultSelect>
+      </NativeSelect>
       {value.kind === 'everyone' ? null : (
-        <VaultSelect
+        <NativeSelect
           aria-label={t('secretsPage.recipient.refLabel')}
           value={value.ref}
           onChange={(e) => onChange({ kind: value.kind, ref: e.target.value })}
@@ -60,7 +60,7 @@ export function RecipientPicker({
           {options.map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
           ))}
-        </VaultSelect>
+        </NativeSelect>
       )}
     </div>
   );

@@ -12,8 +12,8 @@
  * without alarm: missions run on the accounts.
  *
  * A provider whose host sign-in Timon can keep (`connection.host`, Claude)
- * signs this computer in in the app: "Sign in" opens the page-and-code
- * dialog, and the "…" menu goes back to the terminal's session or signs in
+ * signs this computer in in the app: "Sign in" unfolds the page-and-code
+ * steps, and the "…" menu goes back to the terminal's session or signs in
  * again. The command stays one click away ("Show the sign-in command").
  * When Timon runs as a macOS service outside the user's session, no sign-in
  * can be read there: the row says so and offers the long-lived token alone.
@@ -26,7 +26,7 @@
 import { useState, type ReactElement } from 'react';
 import { KeyRound, LogIn } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/kit/actions/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { CommandToRun } from '@/components/command-to-run';
 import { runSignInCommand, signInLabel, useSignInSend } from '@/components/provider-cli/provider-cli-cards';
@@ -37,7 +37,7 @@ import { TonePill } from '@/components/provider-page/provider-status-pill';
 import { BackendAccountsList } from '@/components/settings/backend-accounts-settings';
 import { fetchProviderClis } from '@/lib/provider-clis';
 import { forgetHostSignIn, type HostFlowKind } from '@/lib/host-sign-in';
-import { HostSignInDialog } from '@/components/provider-cli/host-sign-in-dialog';
+import { HostSignInPanel } from '@/components/provider-cli/host-sign-in-dialog';
 import type { ProviderOverview, StatusTone } from '@/lib/provider-overview';
 import { t } from '@/lib/i18n';
 
@@ -85,7 +85,7 @@ export function ConnectionSection(): ReactElement | null {
 
 function ComputerRow({ connection, name, refresh }: { connection: ProviderOverview['connection']; name: string; refresh: () => Promise<void> }): ReactElement {
   const [checking, setChecking] = useState(false);
-  const [dialog, setDialog] = useState<HostFlowKind | null>(null);
+  const [signingIn, setSigningIn] = useState<HostFlowKind | null>(null);
   const host = connection.host ?? null;
   // Signed in in the app, into Timon's folder, rather than with the terminal's command.
   const inApp = host?.browser === true;
@@ -138,14 +138,14 @@ function ComputerRow({ connection, name, refresh }: { connection: ProviderOvervi
       title={t('providerPage.connection.computer')}
       status={state ? <TonePill tone={state.tone} className="flex">{t(state.key, { identity: host?.identity ?? '' })}</TonePill> : null}
       action={offerToken ? (
-        <Button type="button" size="sm" className="h-8 gap-1.5" onClick={() => setDialog('token')} data-host-sign-in-offer="token">
+        <Button variant="primary" size="sm" onClick={() => setSigningIn('token')} data-host-sign-in-offer="token">
           <KeyRound aria-hidden className="size-3.5" />
           {t('hostSignIn.token.createAction')}
         </Button>
       ) : offerConnect ? (
-        <Button type="button" size="sm" variant={usesAccounts ? 'outline' : 'default'} className="h-8 gap-1.5"
+        <Button size="sm" variant={usesAccounts ? 'secondary' : 'primary'}
           disabled={!inApp && signInSend.sending}
-          onClick={inApp ? () => setDialog('login') : () => void connect()} data-host-sign-in-offer={inApp ? 'login' : undefined}>
+          onClick={inApp ? () => setSigningIn('login') : () => void connect()} data-host-sign-in-offer={inApp ? 'login' : undefined}>
           <LogIn aria-hidden className="size-3.5" />
           {t(inApp ? 'providerClis.signIn' : 'providerPage.connection.connect')}
         </Button>
@@ -153,11 +153,11 @@ function ComputerRow({ connection, name, refresh }: { connection: ProviderOvervi
       menu={<>
         <DropdownMenuItem disabled={checking} onSelect={() => void checkAgain()}>{t('providerPage.connection.checkAgain')}</DropdownMenuItem>
         {host?.kept ? <>
-          {inApp ? <DropdownMenuItem onSelect={() => setDialog('login')}>{t('providerPage.connection.reconnect')}</DropdownMenuItem> : null}
+          {inApp ? <DropdownMenuItem onSelect={() => setSigningIn('login')}>{t('providerPage.connection.reconnect')}</DropdownMenuItem> : null}
           <DropdownMenuItem onSelect={() => void backToTerminal()}>{t('hostSignIn.useTerminal')}</DropdownMenuItem>
         </> : null}
         {inApp && !host?.kept && connection.signedIn === true
-          ? <DropdownMenuItem onSelect={() => setDialog('login')}>{t('hostSignIn.useBrowser')}</DropdownMenuItem>
+          ? <DropdownMenuItem onSelect={() => setSigningIn('login')}>{t('hostSignIn.useBrowser')}</DropdownMenuItem>
           : null}
         {command !== null && connection.signedIn === true && !host?.kept
           ? <DropdownMenuItem disabled={signInSend.sending} onSelect={() => void connect()}>{t(inApp ? 'hostSignIn.reconnectTerminal' : 'providerPage.connection.reconnect')}</DropdownMenuItem>
@@ -168,24 +168,23 @@ function ComputerRow({ connection, name, refresh }: { connection: ProviderOvervi
       </>}
     >
       {steps !== null && command !== null ? (
-        <div className="space-y-2 rounded-md bg-background/60 p-3" data-sign-in-steps>
+        <div className="space-y-2 py-1" data-sign-in-steps>
           {steps !== 'shown'
-            ? <p role="status" className="m-0 text-xs text-muted-foreground">{signInLabel(`providerClis.signInOutcome.${steps}`, connection.signInThen)}</p>
+            ? <p role="status" className="m-0 text-kit-small text-kit-muted-foreground">{signInLabel(`providerClis.signInOutcome.${steps}`, connection.signInThen)}</p>
             : null}
           <CommandToRun command={command} label={signInLabel('providerClis.signInHint', connection.signInThen)} />
           <div className="flex flex-wrap gap-2 pt-1">
-            <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={checking} onClick={() => void checkAgain()}>
+            <Button size="sm" disabled={checking} onClick={() => void checkAgain()}>
               {t('providerPage.connection.checkAgain')}
             </Button>
-            <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setSteps(null)}>
+            <Button size="sm" variant="ghost" onClick={() => setSteps(null)}>
               {t('providerPage.connection.hideSteps')}
             </Button>
           </div>
         </div>
       ) : null}
-      {host ? (
-        <HostSignInDialog backend={host.backend} name={name} kind={dialog ?? 'login'} open={dialog !== null}
-          onOpenChange={(open) => { if (!open) setDialog(null); }} onDone={() => void refresh()} />
+      {host && signingIn ? (
+        <HostSignInPanel backend={host.backend} name={name} kind={signingIn} onClose={() => setSigningIn(null)} onDone={() => void refresh()} />
       ) : null}
     </ProviderSettingRow>
   );

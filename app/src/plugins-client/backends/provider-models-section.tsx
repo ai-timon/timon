@@ -5,7 +5,7 @@
  * `models`): what the provider serves and which of those the model selectors
  * offer, read as a list — one row per model with its label, its slug and a
  * switch, saved at once. A model is edited (label, picture, context window
- * and, for a provider added by hand, how it thinks) in a dialog from its row's
+ * and, for a provider added by hand, how it thinks) under its row, from its
  * menu; the whole list — reordering, several edits saved together — in an
  * explicit "Edit or reorder" mode that brings back the full editor.
  *
@@ -16,12 +16,11 @@ import { useState, type ReactElement } from 'react';
 import { Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandMark } from '@/components/brand-mark';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/kit/actions/button';
+import { RowForm } from '@/components/provider-page/row-form';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import { Input } from '@/components/kit/actions/input';
+import { Switch } from '@/components/kit/actions/switch';
 import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { useProviderPage } from '@/components/provider-page/provider-page-context';
 import type { ReasoningControl } from '@/lib/backends';
@@ -33,7 +32,6 @@ import { ModelEditor, modelMatches } from './model-editor';
 import { PictoPanel } from './picto-panel';
 import { patchBackend, useBackendDraft, useProviderBackends, type ProtocolOption } from './provider-backends';
 import { ThinkingPanel } from './thinking-panel';
-import { FIELD, LABEL } from './type-scale';
 
 type ModelList = { models: ModelDraft[]; defaultModel: string | null };
 
@@ -100,7 +98,7 @@ function BackendModels({ backend, protocols, query, onQuery, searchable, titled,
   const { draft, patch, dirty, reset, settle } = useBackendDraft(backend, modelsPayload);
   const [busy, setBusy] = useState(false);
   const [listing, setListing] = useState(false);
-  /** The model whose dialog is open: its slug, or `''` for a new one. */
+  /** The model whose form is open: its slug, or `''` for a new one. */
   const [editing, setEditing] = useState<string | null>(null);
   const shown = draft.models.filter((model) => !model.hidden).length;
   const total = draft.models.length;
@@ -147,7 +145,25 @@ function BackendModels({ backend, protocols, query, onQuery, searchable, titled,
     const kept = keptDefault ? draft.models.find((model) => model.slug === keptDefault) : undefined;
     if (kept) toast.info(t('providerPage.models.defaultKept', { name: kept.label || kept.slug }));
   };
-  const editedModel = editing === null ? null : draft.models.find((model) => model.slug === editing) ?? { slug: '', label: '' };
+  const form = (model: ModelDraft): ReactElement => (
+    <ModelForm
+      key={editing}
+      model={model}
+      fresh={editing === ''}
+      saved={draft.savedSlugs?.includes(model.slug) ?? false}
+      thinkingControls={thinkingControls}
+      busy={busy}
+      onCancel={() => setEditing(null)}
+      onSave={async (next) => {
+        const models = editing === ''
+          ? [next, ...draft.models]
+          : draft.models.map((entry) => (entry.slug === editing ? next : entry));
+        // A default is a slug: renaming the slug it points at carries it along.
+        const defaultModel = editing !== '' && draft.defaultModel === editing ? next.slug : draft.defaultModel ?? next.slug;
+        if (await commit({ models, defaultModel }, t('providerPage.models.saved'))) setEditing(null);
+      }}
+    />
+  );
 
   return (
     <div className="flex flex-col gap-0.5" data-provider-models={backend.id}>
@@ -155,7 +171,7 @@ function BackendModels({ backend, protocols, query, onQuery, searchable, titled,
         title={<span data-models-count>{t('providerPage.models.count', { shown, total })}</span>}
         status={titled ? backend.label : null}
         action={!listing && visible.length > 0 ? (
-          <Button type="button" size="sm" variant="ghost" className="h-8 text-xs" disabled={busy}
+          <Button size="sm" variant="ghost" disabled={busy}
             onClick={() => void setAllVisibility()}>
             {t(allShown ? 'providerPage.models.hideAll' : 'providerPage.models.showAll')}
           </Button>
@@ -165,14 +181,15 @@ function BackendModels({ backend, protocols, query, onQuery, searchable, titled,
           <DropdownMenuItem onSelect={() => setEditing('')}>{t('backendsSettings.models.add')}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setListing(true)}>{t('providerPage.models.editList')}</DropdownMenuItem>
         </>}
-      />
+      >
+        {editing === '' ? form({ slug: '', label: '' }) : null}
+      </ProviderSettingRow>
       {searchable && total > 0 ? (
-        <label className="relative mx-1 flex items-center">
-          <Search aria-hidden className="pointer-events-none absolute left-3 size-3.5 text-muted-foreground" />
+        <div className="px-4 pb-2">
           <Input type="search" value={query} onChange={(event) => onQuery(event.target.value)}
             aria-label={t('providerPage.models.search')} placeholder={t('providerPage.models.search')}
-            className="h-8 border-0 bg-background pl-8 text-[13px] md:text-[13px]" />
-        </label>
+            icon={<Search />} />
+        </div>
       ) : null}
 
       {listing ? (
@@ -187,19 +204,20 @@ function BackendModels({ backend, protocols, query, onQuery, searchable, titled,
             thinkingControls={thinkingControls}
           />
           <div className="flex items-center gap-2">
-            <Button size="sm" disabled={busy || !dirty} onClick={() => void saveList()}>{t('backendsSettings.save')}</Button>
+            <Button variant="primary" size="sm" disabled={busy || !dirty} onClick={() => void saveList()}>{t('backendsSettings.save')}</Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => { reset(); setListing(false); }}>{t('common.cancel')}</Button>
           </div>
         </div>
       ) : (
         <>
-          {total === 0 ? <p className="m-0 px-3 py-2.5 text-xs text-muted-foreground">{t('providerPage.models.empty')}</p> : null}
-          {total > 0 && visible.length === 0 ? <p className="m-0 px-3 py-2.5 text-xs text-muted-foreground">{t('backendsSettings.models.noMatch')}</p> : null}
+          {total === 0 ? <p className="m-0 px-3 py-2.5 text-kit-small text-kit-muted-foreground">{t('providerPage.models.empty')}</p> : null}
+          {total > 0 && visible.length === 0 ? <p className="m-0 px-3 py-2.5 text-kit-small text-kit-muted-foreground">{t('backendsSettings.models.noMatch')}</p> : null}
           {visible.map((model) => (
             <ModelRow key={model.slug} model={model} isDefault={model.slug === draft.defaultModel} busy={busy}
               onVisible={(on) => void commit(withVisibility(list, model.slug, !on))}
               onDefault={() => void commit({ models: draft.models.map((entry) => (entry.slug === model.slug ? { ...entry, hidden: false } : entry)), defaultModel: model.slug })}
               onEdit={() => setEditing(model.slug)}
+              form={editing === model.slug && model.slug !== '' ? form(model) : null}
               onRemove={() => {
                 const models = draft.models.filter((entry) => entry.slug !== model.slug);
                 void commit({ models, defaultModel: draft.defaultModel === model.slug ? models.find((entry) => !entry.hidden)?.slug ?? null : draft.defaultModel });
@@ -208,37 +226,16 @@ function BackendModels({ backend, protocols, query, onQuery, searchable, titled,
           ))}
         </>
       )}
-
-      <Dialog open={editedModel !== null} onOpenChange={(open) => { if (!open && !busy) setEditing(null); }}>
-        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto" data-model-dialog>
-          {editedModel ? (
-            <ModelForm
-              model={editedModel}
-              fresh={editing === ''}
-              saved={draft.savedSlugs?.includes(editedModel.slug) ?? false}
-              thinkingControls={thinkingControls}
-              busy={busy}
-              onCancel={() => setEditing(null)}
-              onSave={async (next) => {
-                const models = editing === ''
-                  ? [next, ...draft.models]
-                  : draft.models.map((entry) => (entry.slug === editing ? next : entry));
-                // A default is a slug: renaming the slug it points at carries it along.
-                const defaultModel = editing !== '' && draft.defaultModel === editing ? next.slug : draft.defaultModel ?? next.slug;
-                if (await commit({ models, defaultModel }, t('providerPage.models.saved'))) setEditing(null);
-              }}
-            />
-          ) : null}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
 
-function ModelRow({ model, isDefault, busy, onVisible, onDefault, onEdit, onRemove }: {
+function ModelRow({ model, isDefault, busy, form, onVisible, onDefault, onEdit, onRemove }: {
   model: ModelDraft;
   isDefault: boolean;
   busy: boolean;
+  /** Unfolded under the row while the model is edited. */
+  form: ReactElement | null;
   onVisible: (on: boolean) => void;
   onDefault: () => void;
   onEdit: () => void;
@@ -248,13 +245,13 @@ function ModelRow({ model, isDefault, busy, onVisible, onDefault, onEdit, onRemo
   return (
     <ProviderSettingRow
       data-model-row={model.slug}
-      className={cn(model.hidden && 'text-muted-foreground')}
+      className={cn(model.hidden && 'text-kit-muted-foreground')}
       leading={model.icon || model.brand ? <BrandMark icon={model.icon} brand={model.brand} className="size-4" /> : null}
       title={<>
         <span className="truncate">{name}</span>
         {/* code-font: a model id, as the CLI is given it */}
-        <code className="truncate font-mono text-xs font-normal text-muted-foreground">{model.slug}</code>
-        {isDefault ? <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-[11px] font-normal text-muted-foreground">{t('providerPage.models.default')}</span> : null}
+        <code className="truncate font-mono text-kit-small font-normal text-kit-muted-foreground">{model.slug}</code>
+        {isDefault ? <span className="shrink-0 rounded-full bg-kit-surface-2 px-2 py-0.5 text-kit-small font-normal text-kit-muted-foreground">{t('providerPage.models.default')}</span> : null}
       </>}
       action={(
         <Switch checked={!model.hidden} disabled={busy}
@@ -267,11 +264,13 @@ function ModelRow({ model, isDefault, busy, onVisible, onDefault, onEdit, onRemo
         <DropdownMenuItem onSelect={onEdit}>{t('providerPage.models.edit')}</DropdownMenuItem>
         <DropdownMenuItem variant="destructive" disabled={busy} onSelect={onRemove}>{t('backendsSettings.models.remove')}</DropdownMenuItem>
       </>}
-    />
+    >
+      {form}
+    </ProviderSettingRow>
   );
 }
 
-/** One model, in its dialog: what the list editor offers for a row, laid out as a form. */
+/** One model, under its row: what the list editor offers for a row, laid out as a form. */
 function ModelForm({ model, fresh, saved, thinkingControls, busy, onCancel, onSave }: {
   model: ModelDraft;
   fresh: boolean;
@@ -286,44 +285,34 @@ function ModelForm({ model, fresh, saved, thinkingControls, busy, onCancel, onSa
   const contextText = contextWindowTextOf(draft);
   const contextInvalid = parseContextWindow(contextText) === undefined;
   return (
-    // min-w-0: the dialog is a grid, whose column grows to its items' min-content width otherwise.
-    <form className="min-w-0 space-y-5" onSubmit={(event) => { event.preventDefault(); if (draft.slug.trim()) void onSave({ ...draft, slug: draft.slug.trim() }); }}>
-      <DialogHeader>
-        <DialogTitle className="text-base">{fresh ? t('backendsSettings.models.add') : t('providerPage.models.editTitle', { name: model.label || model.slug })}</DialogTitle>
-      </DialogHeader>
-      <div className="space-y-1.5">
-        <Label className={LABEL} htmlFor="model-slug">{t('backendsSettings.models.columnSlug')}</Label>
-        {/* code-font: a model id sent to the CLI */}
-        <Input id="model-slug" className={cn(FIELD, 'font-mono')} value={draft.slug} autoComplete="off" spellCheck={false} required
-          placeholder={t('backendsSettings.models.slugPlaceholder')} onChange={(event) => edit({ slug: event.target.value })} />
-      </div>
-      <div className="space-y-1.5">
-        <Label className={LABEL} htmlFor="model-label">{t('backendsSettings.models.columnLabel')}</Label>
-        <Input id="model-label" className={FIELD} value={draft.label} autoComplete="off"
-          placeholder={t('backendsSettings.models.labelPlaceholder')} onChange={(event) => edit({ label: event.target.value })} />
-      </div>
-      <div className="space-y-1.5">
-        <Label className={LABEL} htmlFor="model-context">{t('backendsSettings.models.contextWindow')}</Label>
-        <Input id="model-context" className={cn(FIELD, 'tabular-nums aria-[invalid=true]:border-destructive')} value={contextText}
-          autoComplete="off" spellCheck={false} aria-invalid={contextInvalid}
-          placeholder={draft.detectedContextWindow
-            ? t('backendsSettings.models.contextWindowDetected', { window: formatContextWindow(draft.detectedContextWindow) })
-            : t('backendsSettings.models.contextWindowAuto')}
-          onChange={(event) => edit({ contextWindowText: event.target.value })} />
-        <p className="m-0 text-xs text-muted-foreground">{t('backendsSettings.models.contextWindowHint')}</p>
-      </div>
-      <div className="space-y-1.5">
-        <span className={cn(LABEL, 'block')}>{t('backendsSettings.fields.picto')}</span>
+    <RowForm
+      data-model-form
+      title={fresh ? t('backendsSettings.models.add') : t('providerPage.models.editTitle', { name: model.label || model.slug })}
+      submitLabel={t('backendsSettings.save')}
+      busy={busy}
+      disabled={!draft.slug.trim() || contextInvalid}
+      onSubmit={() => void onSave({ ...draft, slug: draft.slug.trim() })}
+      onClose={onCancel}
+    >
+      {/* code-font: a model id sent to the CLI */}
+      <Input label={t('backendsSettings.models.columnSlug')} className="font-mono" value={draft.slug} autoComplete="off" spellCheck={false} required
+        placeholder={t('backendsSettings.models.slugPlaceholder')} onChange={(event) => edit({ slug: event.target.value })} />
+      <Input label={t('backendsSettings.models.columnLabel')} value={draft.label} autoComplete="off"
+        placeholder={t('backendsSettings.models.labelPlaceholder')} onChange={(event) => edit({ label: event.target.value })} />
+      <Input label={t('backendsSettings.models.contextWindow')} help={t('backendsSettings.models.contextWindowHint')} className="tabular-nums" value={contextText}
+        autoComplete="off" spellCheck={false} aria-invalid={contextInvalid}
+        placeholder={draft.detectedContextWindow
+          ? t('backendsSettings.models.contextWindowDetected', { window: formatContextWindow(draft.detectedContextWindow) })
+          : t('backendsSettings.models.contextWindowAuto')}
+        onChange={(event) => edit({ contextWindowText: event.target.value })} />
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="text-kit-ui text-kit-foreground">{t('backendsSettings.fields.picto')}</span>
         <PictoPanel value={{ icon: draft.icon ?? null, brand: draft.brand ?? null }}
           onChange={(picto) => edit({ icon: picto.icon ?? undefined, brand: picto.brand ?? undefined })} />
       </div>
       {thinkingControls ? (
         <ThinkingPanel model={draft} saved={saved} controls={thinkingControls} onChange={setDraft} />
       ) : null}
-      <DialogFooter className="gap-2 sm:gap-0">
-        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>{t('common.cancel')}</Button>
-        <Button type="submit" size="sm" disabled={busy || !draft.slug.trim() || contextInvalid}>{t('backendsSettings.save')}</Button>
-      </DialogFooter>
-    </form>
+    </RowForm>
   );
 }

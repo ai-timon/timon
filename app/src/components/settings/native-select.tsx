@@ -1,16 +1,16 @@
 'use client';
 
 /**
- * A native select in the clothes of a kit field. The kit's own list is drawn
- * over the page, out of reach of the modal dialog these steps are on the full
- * page; the browser's is not, and it groups its options.
+ * A native select in the clothes of a kit field, for a form. The kit's own list
+ * is drawn over the page, out of reach of a modal dialog; the browser's is not,
+ * and it groups its options.
  */
 import { useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { fieldClass, InputField } from '@/components/kit/actions/input-field';
 import { cn } from '@/components/kit/cn';
 
-export function VaultSelect({ label, help, className, children, ...props }: ComponentProps<'select'> & {
+export function NativeSelect({ label, help, className, children, ...props }: ComponentProps<'select'> & {
   /** Omit with an `aria-label`. */
   label?: ReactNode;
   help?: ReactNode;

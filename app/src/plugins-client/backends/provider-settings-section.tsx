@@ -4,7 +4,7 @@
  * The own-settings section of a provider page (`settings.provider.section`,
  * key `settings`), for a provider the user added by hand only: one row per
  * backend — its picture, its name in the selectors and the address it reaches
- * — with "Edit" opening a dialog that holds the name, the picture and, folded
+ * — with "Edit" unfolding a form that holds the name, the picture and, folded
  * under Advanced, the protocol, address and key. An official provider has
  * none of these to change: the section stays away from its page. A provider
  * plugin's own settings (the long-lived Claude token…) are its sections,
@@ -15,16 +15,16 @@
  * about the backend's file (a credential written in clear text) shows under
  * its row, in permanence: it is something to fix.
  */
-import { useId, useState, type ReactElement } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronRight, Pencil } from 'lucide-react';
+import { useState, type ReactElement } from 'react';
+import { AlertTriangle, CheckCircle2, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandMark } from '@/components/brand-mark';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/kit/actions/button';
+import { Disclosure } from '@/components/kit/settings/disclosure';
+import { RowForm } from '@/components/provider-page/row-form';
+import { useInlineConfirm } from '@/components/settings/use-inline-confirm';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
+import { Input } from '@/components/kit/actions/input';
 import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { useProviderPage } from '@/components/provider-page/provider-page-context';
 import { t } from '@/lib/i18n';
@@ -33,16 +33,16 @@ import {
   destinationHost, outcomeMessage, settingsErrorKey, settingsPayload, testPayload,
   type BackendForm, type CustomBackend, type TestOutcome,
 } from './form';
+import { ProtocolChoice } from './endpoint-form';
 import { PictoPanel } from './picto-panel';
 import { backendErrorText, CUSTOM_API, patchBackend, useBackendDraft, useProviderBackends, type ProtocolOption } from './provider-backends';
-import { FIELD, HINT, LABEL } from './type-scale';
 
 type Verdict = ReturnType<typeof outcomeMessage>;
 
 const TONE_CLASS: Readonly<Record<Verdict['tone'], string>> = {
-  ok: 'text-emerald-600 dark:text-emerald-400',
-  warn: 'text-warning',
-  error: 'text-destructive',
+  ok: 'text-kit-success',
+  warn: 'text-kit-warning',
+  error: 'text-kit-destructive',
 };
 
 /** A backend whose settings are the user's: added by hand, or one whose file warns about something. */
@@ -81,12 +81,13 @@ function BackendSettings({ backend, protocols, onSaved, onRemoved }: {
 }): ReactElement {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const confirm = useInlineConfirm();
   const handMade = !backend.origin || backend.origin === 'file';
   const host = handMade && backend.protocol && backend.baseUrl ? destinationHost(backend.baseUrl) : null;
 
   const remove = async (): Promise<void> => {
     const name = backend.label || backend.id;
-    if (!(await confirmAction({ title: t('backendsSettings.confirmRemove', { name }), confirmLabel: t('confirmDialog.remove'), destructive: true }))) return;
+    if (!(await confirm.ask({ title: t('backendsSettings.confirmRemove', { name }), confirmLabel: t('confirmDialog.remove'), destructive: true }))) return;
     setBusy(true);
     try {
       const res = await fetch(`${CUSTOM_API}/${encodeURIComponent(backend.id)}`, { method: 'DELETE', cache: 'no-store' });
@@ -99,18 +100,17 @@ function BackendSettings({ backend, protocols, onSaved, onRemoved }: {
   };
 
   return (
-    <>
       <ProviderSettingRow
         data-provider-settings={backend.id}
         leading={(
-          <span className="flex size-8 items-center justify-center rounded-lg bg-background">
+          <span className="flex size-8 items-center justify-center rounded-kit-item bg-kit-surface-2">
             <BrandMark icon={backend.icon ?? undefined} brand={backend.brand ?? undefined} className="size-4" />
           </span>
         )}
         title={<span className="truncate">{backend.label}</span>}
         status={<span className="block truncate">{host ? t('providerPage.settings.reaches', { host }) : t('providerPage.settings.shownAs')}</span>}
         action={handMade ? (
-          <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5" disabled={busy} onClick={() => setEditing(true)}>
+          <Button size="sm" disabled={busy} aria-expanded={editing} onClick={() => setEditing((on) => !on)}>
             <Pencil aria-hidden className="size-3.5" />
             {t('providerPage.settings.edit')}
           </Button>
@@ -122,20 +122,14 @@ function BackendSettings({ backend, protocols, onSaved, onRemoved }: {
         ) : null}
       >
         {backend.warnings.length > 0 ? backend.warnings.map((warning) => (
-          <p key={warning} className="m-0 flex items-start gap-1.5 text-xs text-warning" data-backend-warning>
+          <p key={warning} className="m-0 flex items-start gap-1.5 text-kit-small text-kit-warning" data-backend-warning>
             <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
             <span>{warning}</span>
           </p>
         )) : null}
+        {confirm.question()}
+        {editing ? <SettingsForm backend={backend} protocols={protocols} onSaved={onSaved} onClose={() => setEditing(false)} /> : null}
       </ProviderSettingRow>
-      {handMade ? (
-        <Dialog open={editing} onOpenChange={setEditing}>
-          <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto" data-provider-settings-dialog={backend.id}>
-            {editing ? <SettingsForm backend={backend} protocols={protocols} onSaved={onSaved} onClose={() => setEditing(false)} /> : null}
-          </DialogContent>
-        </Dialog>
-      ) : null}
-    </>
   );
 }
 
@@ -149,7 +143,6 @@ function SettingsForm({ backend, protocols, onSaved, onClose }: {
   const [busy, setBusy] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
-  const id = useId();
   const connection = connectionOf(draft);
   const host = connection ? destinationHost(draft.baseUrl) : null;
 
@@ -196,75 +189,40 @@ function SettingsForm({ backend, protocols, onSaved, onClose }: {
   };
 
   return (
-    // min-w-0: the dialog is a grid, whose column grows to its items' min-content width otherwise.
-    <div className="min-w-0 space-y-5">
-      <DialogHeader>
-        <DialogTitle className="text-base">{t('providerPage.settings.editTitle', { name: backend.label })}</DialogTitle>
-      </DialogHeader>
-      <div className="space-y-1.5">
-        <Label className={LABEL} htmlFor={`${id}-name`}>{t('providerPage.settings.name')}</Label>
-        <Input className={FIELD} id={`${id}-name`} value={draft.name} autoComplete="off"
-          onChange={(event) => edit({ name: event.target.value })} />
-      </div>
-      <div className="space-y-1.5">
-        <span className={cn(LABEL, 'block')}>{t('backendsSettings.fields.picto')}</span>
+    <RowForm
+      data-provider-settings-form={backend.id}
+      title={t('providerPage.settings.editTitle', { name: backend.label })}
+      submitLabel={t('backendsSettings.save')}
+      busy={busy}
+      disabled={!dirty}
+      onSubmit={() => void save()}
+      onClose={onClose}
+    >
+      <Input label={t('providerPage.settings.name')} value={draft.name} autoComplete="off" onChange={(event) => edit({ name: event.target.value })} />
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="text-kit-ui text-kit-foreground">{t('backendsSettings.fields.picto')}</span>
         <PictoPanel value={{ icon: draft.icon, brand: draft.brand }} onChange={(picto) => edit(picto)} />
       </div>
 
       {connection ? (
-        <div className="space-y-3">
-          <button type="button" aria-expanded={advanced} aria-controls={`${id}-advanced`} onClick={() => setAdvanced(!advanced)}
-            className="-ml-1 flex items-center gap-1 rounded px-1 text-[13px] font-medium hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-            <ChevronRight aria-hidden className={cn('size-3.5 transition-transform', advanced && 'rotate-90')} />
-            {t('providerPage.settings.advanced')}
-          </button>
-          {advanced ? (
-            <div id={`${id}-advanced`} className="space-y-4 rounded-md bg-muted p-3">
-              <p className={cn(HINT, 'm-0')}>{t('providerPage.settings.advancedHint')}</p>
-              <fieldset className="space-y-1.5">
-                <legend className={LABEL}>{t('backendsSettings.fields.protocol')}</legend>
-                <div className="flex flex-wrap gap-4 pt-1.5">
-                  {(['anthropic', 'openai-responses'] as const).map((protocol) => {
-                    const installed = protocols.find((option) => option.protocol === protocol)?.installed ?? true;
-                    return (
-                      <label key={protocol} className={cn('flex items-center gap-2 text-[13px]', !installed && 'opacity-50')}>
-                        <input type="radio" name={`${id}-protocol`} className="accent-primary" checked={draft.protocol === protocol}
-                          onChange={() => (installed ? edit({ protocol }) : toast.error(t('backendsSettings.errors.protocolUnavailable')))} />
-                        {t(`backendsSettings.protocols.${protocol}`)}
-                      </label>
-                    );
-                  })}
-                </div>
-                <p className={HINT}>{t(`backendsSettings.protocolHints.${draft.protocol}`)}</p>
-              </fieldset>
-              <div className="space-y-1.5">
-                <Label className={LABEL} htmlFor={`${id}-url`}>{t('backendsSettings.fields.baseUrl')}</Label>
-                <Input className={FIELD} id={`${id}-url`} type="url" inputMode="url" autoComplete="off" value={draft.baseUrl}
-                  onChange={(event) => edit({ baseUrl: event.target.value })} />
-                {host ? <p className={HINT}>{t('backendsSettings.destinationNotice', { host })}</p> : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label className={LABEL} htmlFor={`${id}-key`}>{t('backendsSettings.fields.key')}</Label>
-                <Input className={FIELD} id={`${id}-key`} type="password" autoComplete="off" value={draft.key}
-                  onChange={(event) => edit({ key: event.target.value })} />
-                <p className={HINT}>{t('backendsSettings.keyHintEdit')}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void test()}>
-                  {verdict?.tone === 'ok' ? <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" aria-hidden /> : null}
-                  {t('backendsSettings.testButton')}
-                </Button>
-                {verdict ? <span role="status" className={cn('text-xs', TONE_CLASS[verdict.tone])}>{t(verdict.key, verdict.vars)}</span> : null}
-              </div>
+        <Disclosure title={t('providerPage.settings.advanced')} open={advanced} onOpenChange={setAdvanced}>
+          <div className="flex min-w-0 flex-col gap-4">
+            <p className="m-0 text-kit-small text-kit-muted-foreground">{t('providerPage.settings.advancedHint')}</p>
+            <ProtocolChoice value={draft.protocol} protocols={protocols} onChange={(protocol) => edit({ protocol })} />
+            <Input type="url" inputMode="url" label={t('backendsSettings.fields.baseUrl')} autoComplete="off" value={draft.baseUrl}
+              help={host ? t('backendsSettings.destinationNotice', { host }) : undefined}
+              onChange={(event) => edit({ baseUrl: event.target.value })} />
+            <Input type="password" label={t('backendsSettings.fields.key')} autoComplete="off" value={draft.key}
+              help={t('backendsSettings.keyHintEdit')} onChange={(event) => edit({ key: event.target.value })} />
+            <div className="flex flex-wrap items-center gap-3">
+              <Button size="sm" disabled={busy} icon={verdict?.tone === 'ok' ? <CheckCircle2 /> : undefined} onClick={() => void test()}>
+                {t('backendsSettings.testButton')}
+              </Button>
+              {verdict ? <span role="status" className={cn('text-kit-small', TONE_CLASS[verdict.tone])}>{t(verdict.key, verdict.vars)}</span> : null}
             </div>
-          ) : null}
-        </div>
+          </div>
+        </Disclosure>
       ) : null}
-
-      <DialogFooter className="gap-2 sm:gap-0">
-        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>
-        <Button type="button" size="sm" disabled={busy || !dirty} onClick={() => void save()}>{t('backendsSettings.save')}</Button>
-      </DialogFooter>
-    </div>
+    </RowForm>
   );
 }

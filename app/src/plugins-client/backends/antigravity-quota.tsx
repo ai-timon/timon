@@ -23,8 +23,7 @@
 
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
+import { Switch } from '@/components/kit/actions/switch';
 import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { useProviderPage } from '@/components/provider-page/provider-page-context';
 import { hasAccountUsage, useBackendCatalog } from '@/lib/backends';
@@ -132,7 +131,7 @@ export function AntigravityQuotaPanel(): ReactElement | null {
           title={(
             <>
               <span>{title}</span>
-              <Badge variant="secondary" className="px-1.5 py-0 text-[11px] font-normal">{t('providerPage.antigravityQuota.experimental')}</Badge>
+              <span className="text-kit-small font-normal text-kit-muted-foreground">{t('providerPage.antigravityQuota.experimental')}</span>
             </>
           )}
           status={t(gauge ? 'providerPage.antigravityQuota.on' : 'providerPage.antigravityQuota.off')}

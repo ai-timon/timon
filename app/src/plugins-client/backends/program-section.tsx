@@ -19,9 +19,9 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { ArrowUpCircle, Download, ExternalLink, FolderOpen, Loader2, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/kit/actions/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
+import { Input } from '@/components/kit/actions/input';
 import { CommandToRun } from '@/components/command-to-run';
 import { reportDirectoryPick, useDirectoryPicker } from '@/components/directory-browser';
 import { InstallConsole } from '@/components/provider-cli/provider-cli-cards';
@@ -159,17 +159,17 @@ function Program({ program, titled, plugin, authorization, busy, onReview, onRec
     : null;
 
   const action = canInstall ? (
-    <Button type="button" size="sm" className="h-8 gap-1.5" disabled={running} onClick={() => void start()}>
+    <Button variant="primary" size="sm" disabled={running} onClick={() => void start()}>
       {running ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Download className="size-3.5" aria-hidden />}
       {t(running ? 'providerPage.program.installing' : 'providerPage.program.install')}
     </Button>
   ) : authorization === 'authorize' ? (
-    <Button type="button" size="sm" className="h-8 gap-1.5" disabled={busy} onClick={onReview}>
+    <Button variant="primary" size="sm" disabled={busy} onClick={onReview}>
       <ShieldAlert className="size-3.5" aria-hidden />
       {t('providerPage.program.authorization.review')}
     </Button>
   ) : canUpdate ? (
-    <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5" disabled={running} onClick={() => void start()}>
+    <Button size="sm" disabled={running} onClick={() => void start()}>
       {running ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <ArrowUpCircle className="size-3.5" aria-hidden />}
       {t(running ? 'providerPage.program.updating' : 'providerPage.program.update')}
     </Button>
@@ -197,30 +197,30 @@ function Program({ program, titled, plugin, authorization, busy, onReview, onRec
     >
       {job && (running || failed) ? <InstallConsole job={job} /> : null}
       {failed ? (
-        <p role="alert" className="m-0 whitespace-pre-wrap break-words text-xs text-destructive">
+        <p role="alert" className="m-0 whitespace-pre-wrap break-words text-kit-small text-kit-destructive">
           {failed.result?.reason ?? t('providerClis.failed')}
         </p>
       ) : null}
       {otherCopy ? (
-        <p className="m-0 text-xs text-warning [overflow-wrap:anywhere]" data-other-copy>{otherCopy}</p>
+        <p className="m-0 text-kit-small text-kit-warning [overflow-wrap:anywhere]" data-other-copy>{otherCopy}</p>
       ) : null}
       {advanced ? (
-        <div className="space-y-4 rounded-lg bg-background/60 p-3" data-program-advanced>
+        <div className="space-y-4 rounded-kit-item bg-kit-surface-2 p-3" data-program-advanced>
           {plugin ? (
-            <p className="m-0 text-xs text-muted-foreground">
+            <p className="m-0 text-kit-small text-kit-muted-foreground">
               {t('providerPage.program.plugin', { name: plugin.label, version: plugin.version })}
             </p>
           ) : null}
           {program.path ? (
             <div className="space-y-1">
-              <p className="m-0 text-xs">
-                <span className="text-muted-foreground">{t('providerPage.program.path')}</span>{' '}
+              <p className="m-0 text-kit-small">
+                <span className="text-kit-muted-foreground">{t('providerPage.program.path')}</span>{' '}
                 <span className="break-all" data-program-path>{program.path}</span>
               </p>
               {program.linkTarget || program.pinned ? (
-                <details className="text-xs">
-                  <summary className="cursor-pointer text-muted-foreground">{t('providerPage.program.pathDetails')}</summary>
-                  <div className="mt-1 space-y-1 text-muted-foreground">
+                <details className="text-kit-small">
+                  <summary className="cursor-pointer text-kit-muted-foreground">{t('providerPage.program.pathDetails')}</summary>
+                  <div className="mt-1 space-y-1 text-kit-muted-foreground">
                     {program.linkTarget ? (
                       <p className="m-0 break-all" data-program-link>{t('providerPage.program.link', { target: program.linkTarget })}</p>
                     ) : null}
@@ -231,14 +231,14 @@ function Program({ program, titled, plugin, authorization, busy, onReview, onRec
             </div>
           ) : null}
           {program.unsupportedVersion ? (
-            <p className="m-0 text-xs text-warning">
+            <p className="m-0 text-kit-small text-kit-warning">
               {t('providerClis.unsupportedVersion', { name: page?.provider.name ?? program.name, version: program.version ?? '' })}
             </p>
           ) : null}
           {authorization ? <Authorization authorization={authorization} reason={program.refusedReason} /> : null}
           {!running && (canInstall || canUpdate) && manual ? (
-            <details className="text-xs">
-              <summary className="cursor-pointer text-muted-foreground">{t('providerClis.manualSummary')}</summary>
+            <details className="text-kit-small">
+              <summary className="cursor-pointer text-kit-muted-foreground">{t('providerClis.manualSummary')}</summary>
               <CommandToRun command={manual} label={t('providerClis.manual')} />
             </details>
           ) : null}
@@ -261,13 +261,13 @@ function Authorization({ authorization, reason }: {
 }): ReactElement {
   return (
     <div className="space-y-1.5" data-program-authorization={authorization}>
-      <p className="m-0 text-xs font-medium text-foreground">{t('providerPage.program.authorization.title')}</p>
-      <TonePill tone={AUTHORIZATION_TONE[authorization]} className="text-foreground">
+      <p className="m-0 text-kit-small font-medium text-kit-foreground">{t('providerPage.program.authorization.title')}</p>
+      <TonePill tone={AUTHORIZATION_TONE[authorization]} className="text-kit-foreground">
         {t(`providerPage.program.authorization.${authorization}.label`)}
       </TonePill>
-      <p className="m-0 text-xs leading-relaxed text-muted-foreground">{t(`providerPage.program.authorization.${authorization}.body`)}</p>
+      <p className="m-0 text-kit-small leading-relaxed text-kit-muted-foreground">{t(`providerPage.program.authorization.${authorization}.body`)}</p>
       {authorization === 'refused' && reason ? (
-        <p className="m-0 break-words text-[11px] text-muted-foreground">{t('providerPage.program.authorization.refused.detail', { reason })}</p>
+        <p className="m-0 break-words text-kit-small text-kit-muted-foreground">{t('providerPage.program.authorization.refused.detail', { reason })}</p>
       ) : null}
     </div>
   );
@@ -389,10 +389,10 @@ function PinnedPath({ program, pinKey }: { program: ProviderProgramView; pinKey:
 
   return (
     <div className="space-y-2">
-      <p className="m-0 text-xs font-medium text-foreground">{t('providerPage.program.pin.title', { name: pinKey })}</p>
-      <p className="m-0 text-xs leading-relaxed text-muted-foreground">{t('providerPage.program.pin.description', { name: pinKey })}</p>
+      <p className="m-0 text-kit-small font-medium text-kit-foreground">{t('providerPage.program.pin.title', { name: pinKey })}</p>
+      <p className="m-0 text-kit-small leading-relaxed text-kit-muted-foreground">{t('providerPage.program.pin.description', { name: pinKey })}</p>
       {program.pin !== null && program.path === null ? (
-        <p className="m-0 break-all text-xs text-warning">{t('binariesSettings.brokenPin', { path: program.pin })}</p>
+        <p className="m-0 break-all text-kit-small text-kit-warning">{t('binariesSettings.brokenPin', { path: program.pin })}</p>
       ) : null}
       <form
         className="flex flex-wrap items-center gap-2"
@@ -403,35 +403,36 @@ function PinnedPath({ program, pinKey }: { program: ProviderProgramView; pinKey:
         }}
       >
         <label htmlFor={inputId} className="sr-only">{t('binariesSettings.pathLabel', { name: pinKey })}</label>
-        <Input
-          id={inputId}
-          className="h-8 min-w-[16rem] flex-1 text-xs"
-          value={draft}
-          spellCheck={false}
-          autoComplete="off"
-          placeholder={t('binariesSettings.placeholder', { example })}
-          disabled={busy}
-          aria-invalid={error !== null}
-          aria-describedby={error ? `${inputId}-error` : undefined}
-          onChange={(event) => { setDraft(event.target.value); setError(null); }}
-        />
-        <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 text-xs" disabled={busy} onClick={() => void browse()}>
+        <div className="min-w-[16rem] flex-1">
+          <Input
+            id={inputId}
+            size="sm"
+            value={draft}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder={t('binariesSettings.placeholder', { example })}
+            disabled={busy}
+            aria-invalid={error !== null}
+            aria-describedby={error ? `${inputId}-error` : undefined}
+            onChange={(event) => { setDraft(event.target.value); setError(null); }}
+          />
+        </div>
+        <Button size="sm" disabled={busy} onClick={() => void browse()}>
           <FolderOpen className="h-3.5 w-3.5" aria-hidden />
           {t('binariesSettings.browse')}
         </Button>
-        <Button type="submit" size="sm" className="h-8 text-xs" disabled={busy || !trimmed || unchanged}>
+        <Button variant="primary" type="submit" size="sm" disabled={busy || !trimmed || unchanged}>
           {t('binariesSettings.save')}
         </Button>
         {program.pin !== null ? (
-          <Button
-            type="button" size="sm" variant="ghost" className="h-8 text-xs" disabled={busy}
+          <Button size="sm" variant="ghost" disabled={busy}
             onClick={() => void work(() => unpinBinary(pinKey), t('binariesSettings.cleared', { name: program.name }))}
           >
             {t('binariesSettings.clear')}
           </Button>
         ) : null}
       </form>
-      {error ? <p id={`${inputId}-error`} className="m-0 text-xs text-destructive" role="alert">{error}</p> : null}
+      {error ? <p id={`${inputId}-error`} className="m-0 text-kit-small text-kit-destructive" role="alert">{error}</p> : null}
       {dialog}
     </div>
   );
@@ -465,7 +466,7 @@ function CatalogAgent({ name, agent }: { name: string; agent: NonNullable<Provid
         ? <TonePill tone={agent.state === 'tampered' ? 'blocked' : 'action'} className="flex">{t(`providerPage.program.catalog.state.${agent.state}`)}</TonePill>
         : <span className="tabular-nums">{t('providerPage.program.catalog.installed', { version: agent.version })}</span>}
       action={offered ? (
-        <Button type="button" size="sm" variant={broken ? 'default' : 'outline'} className="h-8 gap-1.5" disabled={busy} onClick={() => void reinstall()}>
+        <Button size="sm" variant={broken ? 'primary' : 'secondary'} disabled={busy} onClick={() => void reinstall()}>
           {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <ArrowUpCircle className="size-3.5" aria-hidden />}
           {busy
             ? t('providerPage.program.installing')

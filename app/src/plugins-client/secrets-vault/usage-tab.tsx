@@ -35,7 +35,7 @@ import {
 } from '@/lib/secrets';
 import { saveUsage } from './api';
 import type { useRun } from './use-run';
-import { VaultSelect } from './vault-select';
+import { NativeSelect } from '@/components/settings/native-select';
 
 export function UsageTab({ group, run }: { group: SecretGroup; run: ReturnType<typeof useRun> }): React.ReactElement {
   const stored = primaryRow(group) ?? group.rows[0]!;
@@ -114,14 +114,14 @@ function BrokerFields({ usage, onChange }: { usage: UsageEditor; onChange: (next
         />
       ) : (
         <>
-          <VaultSelect
+          <NativeSelect
             label={t('secretsPage.field.brokerPreset')}
             help={t(BROKER_PRESET_HINT_KEYS[usage.brokerPreset])}
             value={usage.brokerPreset}
             onChange={(e) => onChange(setUsagePreset(usage, e.target.value as BrokerPreset))}
           >
             {BROKER_PRESETS.map((preset) => <option key={preset} value={preset}>{t(BROKER_PRESET_LABEL_KEYS[preset])}</option>)}
-          </VaultSelect>
+          </NativeSelect>
 
           <Textarea
             label={t('secretsPage.field.brokerHosts')}

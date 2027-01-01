@@ -11,7 +11,7 @@
  */
 import { useEffect, useState, type ReactElement } from 'react';
 import { CheckCircle2, Globe, LayoutGrid, type LucideIcon } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/kit/actions/button';
 import { Breadcrumb } from '@/components/provider-page/provider-page';
 import type { AddProviderChoice } from '@/lib/providers';
 import { t } from '@/lib/i18n';
@@ -42,8 +42,8 @@ export function AddProvider({ choice, onChoose, onBack, onAdded }: {
     <div className="max-w-3xl space-y-6" data-add-provider={choice ?? ''}>
       <Breadcrumb name={t('providerAdd.title')} onBack={onBack} />
       <div className="space-y-1">
-        <h3 className="m-0 text-base font-semibold">{t('providerAdd.title')}</h3>
-        <p className="m-0 max-w-[70ch] text-[13px] leading-relaxed text-muted-foreground">{t('providerAdd.intro')}</p>
+        <h3 className="m-0 text-kit-ui font-semibold">{t('providerAdd.title')}</h3>
+        <p className="m-0 max-w-[70ch] text-kit-ui leading-relaxed text-kit-muted-foreground">{t('providerAdd.intro')}</p>
       </div>
       <div role="radiogroup" aria-label={t('providerAdd.title')} className="grid gap-3 sm:grid-cols-2">
         {CHOICES.map(({ id, Icon }) => {
@@ -51,15 +51,15 @@ export function AddProvider({ choice, onChoose, onBack, onAdded }: {
           return (
             <button key={id} type="button" role="radio" aria-checked={selected} data-add-choice={id} onClick={() => onChoose(id)}
               className={cn(
-                'flex items-start gap-3 rounded-xl bg-panel p-4 text-left transition-colors hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
+                'flex items-start gap-3 rounded-kit-card bg-kit-surface-1 p-4 text-left transition-colors hover:bg-kit-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-kit-ring',
                 selected && 'ring-2 ring-primary',
               )}>
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-kit-item bg-kit-surface-2">
                 <Icon aria-hidden className="size-4" />
               </span>
               <span className="min-w-0 space-y-0.5">
-                <span className="block text-[13px] font-semibold">{t(`providerAdd.choices.${id}.title`)}</span>
-                <span className="block text-xs leading-relaxed text-muted-foreground">{t(`providerAdd.choices.${id}.body`)}</span>
+                <span className="block text-kit-ui font-semibold">{t(`providerAdd.choices.${id}.title`)}</span>
+                <span className="block text-kit-small leading-relaxed text-kit-muted-foreground">{t(`providerAdd.choices.${id}.body`)}</span>
               </span>
             </button>
           );
@@ -100,25 +100,25 @@ function AddEndpoint({ onAdded, onBack }: { onAdded: (providerId: string) => voi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (error) return <p role="alert" className="m-0 text-[13px] text-destructive">{error}</p>;
+  if (error) return <p role="alert" className="m-0 text-kit-ui text-kit-destructive">{error}</p>;
   const form = draft.form;
-  if (!form) return <p className="m-0 text-[13px] text-muted-foreground">{t('common.loading')}</p>;
+  if (!form) return <p className="m-0 text-kit-ui text-kit-muted-foreground">{t('common.loading')}</p>;
   return (
     <form className="space-y-4" aria-labelledby="add-endpoint-title" data-add-endpoint
       onSubmit={(event) => { event.preventDefault(); void draft.save(); }}>
       <div className="space-y-1">
-        <h4 id="add-endpoint-title" className="m-0 text-sm font-semibold">{t('providerAdd.choices.endpoint.title')}</h4>
-        <p className="m-0 max-w-[70ch] text-xs leading-relaxed text-muted-foreground">{t('providerAdd.endpoint.hint')}</p>
+        <h4 id="add-endpoint-title" className="m-0 text-kit-ui font-semibold">{t('providerAdd.choices.endpoint.title')}</h4>
+        <p className="m-0 max-w-[70ch] text-kit-small leading-relaxed text-kit-muted-foreground">{t('providerAdd.endpoint.hint')}</p>
       </div>
-      <div className="rounded-xl bg-panel p-4">
+      <div className="rounded-kit-card bg-kit-surface-1 p-4">
         <EndpointFields form={form} protocols={protocols} patch={draft.patch} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="secondary" disabled={draft.busy} onClick={() => void draft.test()}>
-          {draft.verdict?.tone === 'ok' ? <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> : null}
+        <Button size="sm" disabled={draft.busy} onClick={() => void draft.test()}>
+          {draft.verdict?.tone === 'ok' ? <CheckCircle2 aria-hidden className="size-3.5" /> : null}
           {t('backendsSettings.testButton')}
         </Button>
-        <Button type="submit" size="sm" disabled={draft.busy}>{t('providerAdd.endpoint.submit')}</Button>
+        <Button variant="primary" type="submit" size="sm" disabled={draft.busy}>{t('providerAdd.endpoint.submit')}</Button>
         <VerdictLine verdict={draft.verdict} />
       </div>
     </form>

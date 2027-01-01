@@ -24,7 +24,7 @@ import { addCondition } from './api';
 import type { VaultEnv } from './env';
 import type { useRun } from './use-run';
 import { VaultStep } from './vault-frame';
-import { VaultSelect } from './vault-select';
+import { NativeSelect } from '@/components/settings/native-select';
 
 export type ConditionRequest = {
   group: SecretGroup;
@@ -92,26 +92,26 @@ export function ConditionDialog({
       </>}
     >
       {request?.kind ? null : (
-        <VaultSelect aria-label={t('secretsPage.condition.addTitle')} value={kind} onChange={(e) => setKind(e.target.value as ConditionKind)}>
+        <NativeSelect aria-label={t('secretsPage.condition.addTitle')} value={kind} onChange={(e) => setKind(e.target.value as ConditionKind)}>
           <option value="backend" disabled={env.backends.length === 0}>{t('secretsPage.condition.backendKind')}</option>
           <option value="expires_at">{t('secretsPage.condition.expiryKind')}</option>
-        </VaultSelect>
+        </NativeSelect>
       )}
       {kind === 'backend' ? (
-        <VaultSelect label={t('secretsPage.condition.backendKind')} help={t('secretsPage.condition.backendHint')} value={backend} onChange={(e) => setBackend(e.target.value)}>
+        <NativeSelect label={t('secretsPage.condition.backendKind')} help={t('secretsPage.condition.backendHint')} value={backend} onChange={(e) => setBackend(e.target.value)}>
           {env.backends.map((b) => (
             <option key={b.value} value={b.value}>{b.label}</option>
           ))}
-        </VaultSelect>
+        </NativeSelect>
       ) : (
         <Input type="date" label={t('secretsPage.condition.expiryKind')} help={t('secretsPage.condition.expiryHint')} value={day} onChange={(e) => setDay(e.target.value)} />
       )}
       {rows.length > 1 && !request?.row ? (
-        <VaultSelect label={t('secretsPage.condition.forValue')} value={rowId} onChange={(e) => setRowId(e.target.value)}>
+        <NativeSelect label={t('secretsPage.condition.forValue')} value={rowId} onChange={(e) => setRowId(e.target.value)}>
           {rows.map((r) => (
             <option key={r.id} value={r.id}>{rowLabel(r)}</option>
           ))}
-        </VaultSelect>
+        </NativeSelect>
       ) : null}
     </VaultStep>
   );
