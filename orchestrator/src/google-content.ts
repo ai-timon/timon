@@ -238,6 +238,21 @@ export function markGoogleToolResults(missionId: string, payload: unknown, now: 
   return { ...p, message: { ...p.message, content } };
 }
 
+/**
+ * Whether the content of a stored `tool_result` may still be read at `now`:
+ * `none` when it is not Google's, `live` before its deadline, `expired` once
+ * erased or due, even while the daily sweep has not reached it. A result
+ * stored without its mark is recognised by the trace of its call.
+ */
+export function googleResultAccess(missionId: string, block: Record<string, unknown>, storedAt: number, now: number = Date.now()): 'none' | 'live' | 'expired' {
+  const mark = block[GOOGLE_CONTENT_FIELD];
+  if (mark !== undefined) {
+    return isGoogleContentMark(mark) && mark.erased_at === undefined && mark.expires_at > now ? 'live' : 'expired';
+  }
+  if (typeof block.tool_use_id !== 'string' || !callFromTrace(missionId, block.tool_use_id)) return 'none';
+  return storedAt + googleRetentionMs() > now ? 'live' : 'expired';
+}
+
 /* ── Erasing ───────────────────────────────────────────────────────────── */
 
 export type GoogleEraseFilter = {
