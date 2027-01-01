@@ -35,7 +35,7 @@
         "taskStarted": {
           "label": "Taak gestart",
           "description": "Een van je Kanban-taken begint te draaien: één keer per taak, niet opnieuw bij een nieuwe poging. Vervolgstappen voor review, merge en documentatie blijven stil.",
-          "toast": "Ook een melding tonen",
+          "toast": "Melding wanneer een taak start",
           "toastDescription": "Een melding op het scherm met de titel van de taak, ook als het geluid uit staat."
         },
         "taskDone": {

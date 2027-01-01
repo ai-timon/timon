@@ -35,7 +35,7 @@
         "taskStarted": {
           "label": "Aufgabe gestartet",
           "description": "Eine deiner Kanban-Aufgaben beginnt zu laufen: einmal pro Aufgabe, nicht erneut bei einem neuen Versuch. Folgeschritte für Review, Merge und Doku bleiben stumm.",
-          "toast": "Auch eine Benachrichtigung zeigen",
+          "toast": "Benachrichtigung beim Start einer Aufgabe",
           "toastDescription": "Ein Hinweis auf dem Bildschirm mit dem Titel der Aufgabe, auch bei ausgeschaltetem Ton."
         },
         "taskDone": {

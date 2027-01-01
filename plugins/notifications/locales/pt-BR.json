@@ -35,7 +35,7 @@
         "taskStarted": {
           "label": "Tarefa iniciada",
           "description": "Uma tarefa Kanban sua começa a ser executada: uma vez por tarefa, não de novo quando ela é repetida. Revisões, merges e acompanhamentos de documentação ficam em silêncio.",
-          "toast": "Mostrar também uma notificação",
+          "toast": "Notificação ao iniciar uma tarefa",
           "toastDescription": "Um aviso na tela com o título da tarefa, mesmo com o som desativado."
         },
         "taskDone": {

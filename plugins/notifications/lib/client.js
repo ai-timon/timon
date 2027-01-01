@@ -6,7 +6,7 @@ import {
   useNotificationPrefs,
   visibleNotificationTotal,
   visibleNotificationTypes
-} from "/api/ui/plugin-bundles/notifications/client-chunk-4USYBZEO.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-AG2SSRRJ.js";
 import {
   CUSTOM_SOUND,
   HIDDEN_TAB_DELAY_MS,
@@ -21,13 +21,13 @@ import {
   soundTriggerOf,
   stopNotificationSounds,
   subscribeNotificationSoundPrefs
-} from "/api/ui/plugin-bundles/notifications/client-chunk-SGUHJB56.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-E6ZRLGB7.js";
 import {
   Bell,
   Check,
   Zap,
   t
-} from "/api/ui/plugin-bundles/notifications/client-chunk-FV3CQHQM.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-PANSROL5.js";
 
 // src/client.tsx
 import { createElement as createElement6, lazy, Suspense } from "react";
@@ -481,8 +481,8 @@ function playNotificationSounds() {
 // src/client.tsx
 var ROUTE = "/notifications";
 var PICTO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
-var Page = lazy(() => import("/api/ui/plugin-bundles/notifications/client-notifications-page-EUSDNHPH.js").then((m) => ({ default: m.NotificationsPage })));
-var Sounds = lazy(() => import("/api/ui/plugin-bundles/notifications/client-notification-sound-settings-7KNNYDCV.js").then((m) => ({ default: m.NotificationSoundSettings })));
+var Page = lazy(() => import("/api/ui/plugin-bundles/notifications/client-notifications-page-TM5M6XSZ.js").then((m) => ({ default: m.NotificationsPage })));
+var Sounds = lazy(() => import("/api/ui/plugin-bundles/notifications/client-notification-sound-settings-3H65EVHP.js").then((m) => ({ default: m.NotificationSoundSettings })));
 var NotificationsPage = () => /* @__PURE__ */ createElement6(Suspense, { fallback: null }, /* @__PURE__ */ createElement6(Page, null));
 var SoundSettings = () => /* @__PURE__ */ createElement6(Suspense, { fallback: null }, /* @__PURE__ */ createElement6(Sounds, null));
 function apply(ctx) {

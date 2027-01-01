@@ -35,7 +35,7 @@
         "taskStarted": {
           "label": "작업 시작됨",
           "description": "내 Kanban 작업이 실행을 시작할 때. 작업마다 한 번이며 재시도할 때는 울리지 않습니다. 리뷰, 병합, 문서 후속 작업은 조용합니다.",
-          "toast": "알림도 표시",
+          "toast": "작업 시작 알림",
           "toastDescription": "소리가 꺼져 있어도 작업 제목이 있는 화면 알림을 표시합니다."
         },
         "taskDone": {

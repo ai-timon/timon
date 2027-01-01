@@ -79,7 +79,6 @@ export function DictationEnginesSettings({ navigation, overview }: {
     : engine.id === inUse);
   const missing = choice.kind === 'engine' && !active;
   const value = choice.kind === 'engine' ? engineKey(choice.pluginId, choice.engineId) : choice.kind;
-  const autoLabel = route === 'web-speech' ? t('dictation.choice.webSpeech') : active?.engine.label;
   const choose = (next: DictationChoice) => {
     setDictationChoice(next);
     if (next.kind !== 'engine') return;
@@ -89,7 +88,7 @@ export function DictationEnginesSettings({ navigation, overview }: {
   };
 
   const unavailable = route.startsWith('unavailable');
-  const automatic = choice.kind === 'auto' ? autoLabel : undefined;
+  const automatic = choice.kind === 'auto' ? active?.engine.label : undefined;
   const destination = active ? voiceDestinationLine(engineDestination(active.pluginId, active.engine.id), machine)
     : route === 'web-speech' ? t('dictation.choice.webSpeechHint') : undefined;
   const options: SelectOption[] = [

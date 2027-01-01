@@ -35,7 +35,7 @@
         "taskStarted": {
           "label": "Tarea iniciada",
           "description": "Una tarea Kanban tuya empieza a ejecutarse: una vez por tarea, no de nuevo al reintentarla. Los seguimientos de revisión, merge y documentación permanecen en silencio.",
-          "toast": "Mostrar también una notificación",
+          "toast": "Notificación al iniciar una tarea",
           "toastDescription": "Un aviso en pantalla con el título de la tarea, incluso con el sonido desactivado."
         },
         "taskDone": {

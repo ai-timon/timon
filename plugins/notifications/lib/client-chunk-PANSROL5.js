@@ -159,7 +159,7 @@ var de_default = {
         taskStarted: {
           label: "Aufgabe gestartet",
           description: "Eine deiner Kanban-Aufgaben beginnt zu laufen: einmal pro Aufgabe, nicht erneut bei einem neuen Versuch. Folgeschritte für Review, Merge und Doku bleiben stumm.",
-          toast: "Auch eine Benachrichtigung zeigen",
+          toast: "Benachrichtigung beim Start einer Aufgabe",
           toastDescription: "Ein Hinweis auf dem Bildschirm mit dem Titel der Aufgabe, auch bei ausgeschaltetem Ton."
         },
         taskDone: {
@@ -268,7 +268,7 @@ var en_default = {
         taskStarted: {
           label: "Task started",
           description: "A Kanban task of yours starts running: once per task, not again when it is retried. Review, merge and doc follow-ups stay silent.",
-          toast: "Also show a notification",
+          toast: "Notification when a task starts",
           toastDescription: "An on-screen notice with the task's title, even with the sound off."
         },
         taskDone: {
@@ -377,7 +377,7 @@ var es_default = {
         taskStarted: {
           label: "Tarea iniciada",
           description: "Una tarea Kanban tuya empieza a ejecutarse: una vez por tarea, no de nuevo al reintentarla. Los seguimientos de revisión, merge y documentación permanecen en silencio.",
-          toast: "Mostrar también una notificación",
+          toast: "Notificación al iniciar una tarea",
           toastDescription: "Un aviso en pantalla con el título de la tarea, incluso con el sonido desactivado."
         },
         taskDone: {
@@ -486,7 +486,7 @@ var fr_default = {
         taskStarted: {
           label: "Task démarrée",
           description: "Une de vos tasks Kanban commence à s'exécuter : une fois par task, pas à chaque relance. Les suites de relecture, de merge et de doc restent silencieuses.",
-          toast: "Afficher aussi une notification",
+          toast: "Notification au démarrage d'une task",
           toastDescription: "Un avis à l'écran avec le titre de la task, même son coupé."
         },
         taskDone: {
@@ -595,7 +595,7 @@ var it_default = {
         taskStarted: {
           label: "Attività avviata",
           description: "Una tua attività Kanban inizia l’esecuzione: una volta per attività, non di nuovo ai tentativi successivi. I seguiti di revisione, merge e documentazione restano silenziosi.",
-          toast: "Mostra anche una notifica",
+          toast: "Notifica all'avvio di un'attività",
           toastDescription: "Un avviso a schermo con il titolo dell’attività, anche con il suono disattivato."
         },
         taskDone: {
@@ -704,7 +704,7 @@ var ja_default = {
         taskStarted: {
           label: "タスク開始",
           description: "あなたの Kanban タスクが実行を開始したとき。タスクごとに 1 回で、再試行時には鳴りません。レビュー、マージ、ドキュメントの後続タスクは鳴りません。",
-          toast: "通知も表示する",
+          toast: "タスク開始時の通知",
           toastDescription: "サウンドがオフでも、タスクのタイトルを画面に表示します。"
         },
         taskDone: {
@@ -813,7 +813,7 @@ var ko_default = {
         taskStarted: {
           label: "작업 시작됨",
           description: "내 Kanban 작업이 실행을 시작할 때. 작업마다 한 번이며 재시도할 때는 울리지 않습니다. 리뷰, 병합, 문서 후속 작업은 조용합니다.",
-          toast: "알림도 표시",
+          toast: "작업 시작 알림",
           toastDescription: "소리가 꺼져 있어도 작업 제목이 있는 화면 알림을 표시합니다."
         },
         taskDone: {
@@ -922,7 +922,7 @@ var nl_default = {
         taskStarted: {
           label: "Taak gestart",
           description: "Een van je Kanban-taken begint te draaien: één keer per taak, niet opnieuw bij een nieuwe poging. Vervolgstappen voor review, merge en documentatie blijven stil.",
-          toast: "Ook een melding tonen",
+          toast: "Melding wanneer een taak start",
           toastDescription: "Een melding op het scherm met de titel van de taak, ook als het geluid uit staat."
         },
         taskDone: {
@@ -1031,7 +1031,7 @@ var pl_default = {
         taskStarted: {
           label: "Zadanie rozpoczęte",
           description: "Twoje zadanie Kanban zaczyna się wykonywać: raz na zadanie, nie przy ponowieniu. Przeglądy, scalenia i dokumentacja pozostają ciche.",
-          toast: "Pokaż też powiadomienie",
+          toast: "Powiadomienie o rozpoczęciu zadania",
           toastDescription: "Komunikat na ekranie z tytułem zadania, nawet przy wyłączonym dźwięku."
         },
         taskDone: {
@@ -1140,7 +1140,7 @@ var pt_BR_default = {
         taskStarted: {
           label: "Tarefa iniciada",
           description: "Uma tarefa Kanban sua começa a ser executada: uma vez por tarefa, não de novo quando ela é repetida. Revisões, merges e acompanhamentos de documentação ficam em silêncio.",
-          toast: "Mostrar também uma notificação",
+          toast: "Notificação ao iniciar uma tarefa",
           toastDescription: "Um aviso na tela com o título da tarefa, mesmo com o som desativado."
         },
         taskDone: {
@@ -1249,7 +1249,7 @@ var zh_CN_default = {
         taskStarted: {
           label: "任务开始",
           description: "你的看板任务开始运行时播放。每个任务只播放一次，重试时不再播放，后续的审查、合并和文档任务也不会播放。",
-          toast: "同时显示通知",
+          toast: "任务开始时通知",
           toastDescription: "即使关闭提示音，也会在屏幕上显示包含任务标题的通知。"
         },
         taskDone: {

@@ -35,7 +35,7 @@
         "taskStarted": {
           "label": "Zadanie rozpoczęte",
           "description": "Twoje zadanie Kanban zaczyna się wykonywać: raz na zadanie, nie przy ponowieniu. Przeglądy, scalenia i dokumentacja pozostają ciche.",
-          "toast": "Pokaż też powiadomienie",
+          "toast": "Powiadomienie o rozpoczęciu zadania",
           "toastDescription": "Komunikat na ekranie z tytułem zadania, nawet przy wyłączonym dźwięku."
         },
         "taskDone": {

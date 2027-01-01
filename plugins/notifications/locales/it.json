@@ -35,7 +35,7 @@
         "taskStarted": {
           "label": "Attività avviata",
           "description": "Una tua attività Kanban inizia l’esecuzione: una volta per attività, non di nuovo ai tentativi successivi. I seguiti di revisione, merge e documentazione restano silenziosi.",
-          "toast": "Mostra anche una notifica",
+          "toast": "Notifica all'avvio di un'attività",
           "toastDescription": "Un avviso a schermo con il titolo dell’attività, anche con il suono disattivato."
         },
         "taskDone": {

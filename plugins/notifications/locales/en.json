@@ -35,7 +35,7 @@
         "taskStarted": {
           "label": "Task started",
           "description": "A Kanban task of yours starts running: once per task, not again when it is retried. Review, merge and doc follow-ups stay silent.",
-          "toast": "Also show a notification",
+          "toast": "Notification when a task starts",
           "toastDescription": "An on-screen notice with the task's title, even with the sound off."
         },
         "taskDone": {

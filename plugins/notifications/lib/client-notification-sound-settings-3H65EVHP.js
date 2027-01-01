@@ -14,14 +14,14 @@ import {
   previewSound,
   setEventSound,
   useNotificationSoundPrefs
-} from "/api/ui/plugin-bundles/notifications/client-chunk-SGUHJB56.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-E6ZRLGB7.js";
 import {
   Ellipsis,
   FolderOpen,
   Play,
   X,
   t
-} from "/api/ui/plugin-bundles/notifications/client-chunk-FV3CQHQM.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-PANSROL5.js";
 
 // src/notification-sound-settings.tsx
 import { createElement, Fragment, useEffect, useRef, useState } from "react";
