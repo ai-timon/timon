@@ -60,8 +60,11 @@
       "limitsValue": "{spawns} lancements et {sends} messages par heure, {running} missions à la fois"
     },
     "settings": {
-      "title": "Autorisations",
-      "empty": "Aucun plugin n’agit pour vous."
+      "title": "Plugins autorisés",
+      "empty": "Aucun plugin n’agit pour vous.",
+      "revokeConfirm": "{name} ne pourra plus agir pour vous.",
+      "answer": "Votre réponse",
+      "answerHint": "Vous pourrez révoquer cet accès à tout moment."
     },
     "rights": {
       "title": "Agit pour des comptes",

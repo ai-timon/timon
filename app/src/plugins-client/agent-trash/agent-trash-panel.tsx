@@ -29,7 +29,7 @@ async function errorOf(r: Response): Promise<string> {
 }
 
 /**
- * Deleted agents (TODO #476), grafted in Settings › System › Backups & trash
+ * Deleted agents (TODO #476), grafted in Settings › Security & data › Backups & trash
  * below the trash settings. Restore is open to `agents:manage`; deleting for
  * good is refused by the daemon to anything but a person.
  */

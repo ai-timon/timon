@@ -60,8 +60,11 @@
       "limitsValue": "{spawns} uruchomień i {sends} wiadomości na godzinę, {running} misji jednocześnie"
     },
     "settings": {
-      "title": "Autoryzacje",
-      "empty": "Żadna wtyczka nie działa w twoim imieniu."
+      "title": "Autoryzowane wtyczki",
+      "empty": "Żadna wtyczka nie działa w twoim imieniu.",
+      "revokeConfirm": "{name} nie będzie już mogła działać w Twoim imieniu.",
+      "answer": "Twoja odpowiedź",
+      "answerHint": "Możesz cofnąć ten dostęp w każdej chwili."
     },
     "rights": {
       "title": "Działa w imieniu kont",

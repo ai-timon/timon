@@ -1101,9 +1101,11 @@
       "missions": "Missionen",
       "resources": "Ressourcen",
       "memory": "Gedächtnis",
-      "network": "Zugriff & Netzwerk",
+      "network": "Geräte & Netzwerk",
+      "integrations": "Integrationen",
+      "tools": "Werkzeuge",
       "system": "System",
-      "secrets": "Geheimnisse",
+      "security": "Sicherheit & Daten",
       "plugins": "Plugins"
     },
     "tab": {
@@ -1115,8 +1117,7 @@
         "appearance": "Darstellung",
         "language": "Sprache",
         "notifications": "Benachrichtigungen",
-        "voice": "Sprache",
-        "terminal": "Terminal"
+        "voice": "Sprache"
       },
       "models": {
         "backends": "Anbieter",
@@ -1143,23 +1144,29 @@
         "obsidian": "Obsidian"
       },
       "network": {
-        "webui": "Weboberfläche",
         "devices": "Geräte",
         "mobile-app": "Mobile App",
-        "urls": "URLs & Push",
-        "browser": "Browser"
+        "machines": "Maschinen",
+        "webui": "Weboberfläche",
+        "urls": "Adressen"
       },
       "system": {
-        "installation": "Installation",
         "updates": "Updates",
-        "backup": "Backups & Papierkorb",
-        "diagnostics": "Protokolle & Aufbewahrung",
+        "installation": "Installation",
         "desktop": "Desktop-App",
-        "privacy": "Datenschutz"
+        "diagnostics": "Protokolle & Aufbewahrung"
       },
-      "secrets": {
-        "vault": "Tresor",
+      "integrations": {
         "connections": "Verbindungen"
+      },
+      "tools": {
+        "browser": "Browser",
+        "terminal": "Terminal"
+      },
+      "security": {
+        "vault": "Tresor",
+        "privacy": "Datenschutz",
+        "backup": "Backups & Papierkorb"
       }
     }
   },
@@ -1176,8 +1183,7 @@
         "appearance": "design dunkel hell modus farben palette aussehen theme dark light",
         "language": "sprache gebietsschema deutsch englisch übersetzung language locale",
         "notifications": "push warnungen browser ton badge benachrichtigung",
-        "voice": "mikrofon sprache diktat whisper gpt-live unterhaltung sprechen anruf anrufe",
-        "terminal": "shell konsole pty schrift"
+        "voice": "mikrofon sprache diktat whisper gpt-live unterhaltung sprechen anruf anrufe"
       },
       "models": {
         "backends": "claude codex anbieter provider llm api modell standard reihenfolge abo konto anmelden login verbinden neu verbinden mehrere chatgpt tarif gerätecode add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1208,23 +1214,28 @@
         "scoring": "bewertung rang relevanz"
       },
       "network": {
-        "webui": "fernzugriff tailscale öffentlich port lan lauschen passwort teilen",
         "devices": "gerät geräte gekoppelt kopplung code autorisieren widerrufen verbunden rechner fern telefon tablet sitzung",
         "mobile-app": "mobile app telefon handy smartphone iphone ios android qr-code relay tailscale cloudflare koppeln verbinden scannen benachrichtigungen",
-        "urls": "url domain traefik https http host origin push vapid",
-        "browser": "chrome devtools playwright proxy docker image web"
+        "webui": "fernzugriff tailscale öffentlich port lan lauschen passwort teilen",
+        "urls": "url domain traefik https http host origin push vapid"
       },
       "system": {
-        "installation": "version über installation dienst daemon aufgabe launchagent systemd pfad daten ordner log port export import backup update",
         "updates": "update aktualisierung neue version prüfen herunterladen installationsprogramm versionshinweise automatisch",
-        "backup": "backup sicherung archiv nachts wiederherstellen aufbewahren tage papierkorb gelöschter agent zurückholen rückgängig endgültig",
-        "diagnostics": "Diagnose logs debug sonstiges infra fehlersuche",
+        "installation": "version über installation dienst daemon aufgabe launchagent systemd pfad daten ordner log port export import backup update",
         "desktop": "deinstallieren entfernen löschen electron app",
-        "privacy": "datenschutz telemetrie analyse nutzung statistik anonym tracking abmelden"
+        "diagnostics": "Diagnose logs debug sonstiges infra fehlersuche"
       },
-      "secrets": {
-        "vault": "api schlüssel tokens passwörter zugangsdaten tresor umgebungsvariablen",
+      "integrations": {
         "connections": "plugin verbindungen dienste gateway url api schlüssel freigabe netzwerk"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright proxy docker image web",
+        "terminal": "shell konsole pty schrift"
+      },
+      "security": {
+        "vault": "api schlüssel tokens passwörter zugangsdaten tresor umgebungsvariablen",
+        "privacy": "datenschutz telemetrie analyse nutzung statistik anonym tracking abmelden",
+        "backup": "backup sicherung archiv nachts wiederherstellen aufbewahren tage papierkorb gelöschter agent zurückholen rückgängig endgültig"
       }
     },
     "rowKeywords": {

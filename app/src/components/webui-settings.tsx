@@ -13,7 +13,7 @@ import { remoteAccessCommands } from '@/lib/remote-access';
 import { isSecureOrigin, tailnetUrl, type WebUiAccessReport } from '@/lib/webui-access';
 
 /**
- * Settings › Access & network › Remote access: where this interface answers,
+ * Settings › Devices & network › Remote access: where this interface answers,
  * how to reach it from another device through Tailscale, and whether that is
  * safe.
  *

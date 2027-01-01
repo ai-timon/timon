@@ -6,7 +6,7 @@
  * saying whether the vault holds it, with "Add a key" or "Replace" opening a
  * small dialog. Write-only like the vault: a saved key is replaced, never
  * shown. Everything else about the entry (its grants, another scope, deleting
- * it) stays in Settings › Secrets, which the row's menu opens.
+ * it) stays in Settings › Security & data, which the row's menu opens.
  *
  * Painted only for a provider that expects a key.
  */
@@ -37,7 +37,7 @@ export function ApiKeySection(): ReactElement | null {
   const { provider } = page;
   const { secret } = provider;
   const backendIds = provider.backends.map((backend) => backend.id);
-  const openSecrets = <DropdownMenuItem onSelect={() => navigation.select({ category: 'secrets', tab: 'vault' })}>{t('providerPage.apiKey.openSecrets')}</DropdownMenuItem>;
+  const openSecrets = <DropdownMenuItem onSelect={() => navigation.select({ category: 'security', tab: 'vault' })}>{t('providerPage.apiKey.openSecrets')}</DropdownMenuItem>;
   return (
     <ProviderSection title={t('providerPage.apiKey.title')}>
       {secret.names.length === 0 ? (

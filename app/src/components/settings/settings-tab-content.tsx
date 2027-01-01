@@ -20,7 +20,6 @@ import { VoiceDictationSettings } from '@/components/voice-dictation-settings';
 import { DictationEnginesSettings } from '@/components/dictation/dictation-engines-settings';
 import { SecretsClient } from '@/plugins-client/secrets-vault/secrets-page';
 import { WebUiSettings } from '@/components/webui-settings';
-import { AccountLinksSettings } from '@/components/plugin-permissions/account-links-list';
 import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { SettingsRow, type Setting } from '@/components/settings/settings-row';
 import { t } from '@/lib/i18n';
@@ -134,8 +133,6 @@ export function TabContent({
         return <MissionIsolationSettings />;
       case 'computerTimonAccess':
         return <ComputerTimonAccessSettings />;
-      case 'accountLinks':
-        return <AccountLinksSettings />;
       case 'privacy':
         return (
           <div className="flex flex-col gap-8">

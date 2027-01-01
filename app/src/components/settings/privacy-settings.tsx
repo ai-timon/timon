@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Settings › System › Privacy, its own part: how long Timon keeps the mission
+ * Settings › Security & data › Privacy, its own part: how long Timon keeps the mission
  * history and the raw memory facts on the computer. One row per setting: what
  * the duration means at the left, the number at the right, which also offers
  * to keep everything. The rows come from the window's settings load, and save

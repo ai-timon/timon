@@ -1101,9 +1101,11 @@
       "missions": "Misje",
       "resources": "Zasoby",
       "memory": "Pamięć",
-      "network": "Dostęp i sieć",
+      "network": "Urządzenia i sieć",
+      "integrations": "Integracje",
+      "tools": "Narzędzia",
       "system": "System",
-      "secrets": "Sekrety",
+      "security": "Bezpieczeństwo i dane",
       "plugins": "Wtyczki"
     },
     "tab": {
@@ -1115,8 +1117,7 @@
         "appearance": "Wygląd",
         "language": "Język",
         "notifications": "Powiadomienia",
-        "voice": "Głos",
-        "terminal": "Terminal"
+        "voice": "Głos"
       },
       "models": {
         "backends": "Dostawcy",
@@ -1143,23 +1144,29 @@
         "obsidian": "Obsidian"
       },
       "network": {
-        "webui": "Interfejs webowy",
         "devices": "Urządzenia",
         "mobile-app": "Aplikacja mobilna",
-        "urls": "URL-e i push",
-        "browser": "Przeglądarka"
+        "machines": "Maszyny",
+        "webui": "Interfejs webowy",
+        "urls": "Adresy"
       },
       "system": {
-        "installation": "Instalacja",
         "updates": "Aktualizacje",
-        "backup": "Kopie zapasowe i kosz",
-        "diagnostics": "Logi i przechowywanie",
+        "installation": "Instalacja",
         "desktop": "Aplikacja desktopowa",
-        "privacy": "Prywatność"
+        "diagnostics": "Logi i przechowywanie"
       },
-      "secrets": {
-        "vault": "Sejf",
+      "integrations": {
         "connections": "Połączenia"
+      },
+      "tools": {
+        "browser": "Przeglądarka",
+        "terminal": "Terminal"
+      },
+      "security": {
+        "vault": "Sejf",
+        "privacy": "Prywatność",
+        "backup": "Kopie zapasowe i kosz"
       }
     }
   },
@@ -1176,8 +1183,7 @@
         "appearance": "motyw ciemny jasny tryb kolory paleta wygląd skórka theme dark light",
         "language": "język lokalizacja polski angielski francuski tłumaczenie language locale english",
         "notifications": "push alerty przeglądarka dźwięk plakietka powiadomienia",
-        "voice": "mikrofon mowa dyktowanie whisper gpt-live rozmowa mówienie połączenie połączenia",
-        "terminal": "powłoka konsola pty czcionka shell"
+        "voice": "mikrofon mowa dyktowanie whisper gpt-live rozmowa mówienie połączenie połączenia"
       },
       "models": {
         "backends": "claude codex dostawca llm api model domyślny kolejność subskrypcja konto logowanie zaloguj połącz ponownie kilka chatgpt plan kod urządzenia add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1208,23 +1214,28 @@
         "scoring": "wynik ranking trafność"
       },
       "network": {
-        "webui": "zdalny dostęp tailscale publiczny port lan nasłuch hasło udostępnianie",
         "devices": "urządzenie urządzenia sparowane parowanie kod autoryzuj odwołaj połączone maszyna zdalna telefon tablet sesja",
         "mobile-app": "aplikacja mobilna telefon smartfon iphone ios android kod qr przekaźnik tailscale cloudflare parowanie połącz skanuj powiadomienia",
-        "urls": "url domena traefik https http host źródło push vapid",
-        "browser": "chrome devtools playwright proxy docker obraz web przeglądarka"
+        "webui": "zdalny dostęp tailscale publiczny port lan nasłuch hasło udostępnianie",
+        "urls": "url domena traefik https http host źródło push vapid"
       },
       "system": {
-        "installation": "wersja informacje instalacja usługa demon zadanie launchagent systemd ścieżka dane folder log port eksport import kopia aktualizacja",
         "updates": "aktualizacja zaktualizuj nowa wersja sprawdź pobierz instalator informacje o wydaniu automatyczne",
-        "backup": "kopia zapasowa kopie archiwum nocna przywracanie przechowywanie retencja dni kosz usunięty agent odzyskaj cofnij wyczyść",
-        "diagnostics": "diagnostyka logi debugowanie różne infrastruktura rozwiązywanie problemów",
+        "installation": "wersja informacje instalacja usługa demon zadanie launchagent systemd ścieżka dane folder log port eksport import kopia aktualizacja",
         "desktop": "odinstaluj usuń skasuj electron aplikacja",
-        "privacy": "prywatność telemetria analityka statystyki użycia anonimowe śledzenie rezygnacja"
+        "diagnostics": "diagnostyka logi debugowanie różne infrastruktura rozwiązywanie problemów"
       },
-      "secrets": {
-        "vault": "klucze api tokeny hasła dane logowania sejf zmienne środowiskowe",
+      "integrations": {
         "connections": "wtyczka połączenia usługi brama url klucz api zatwierdzenie sieć"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright proxy docker obraz web przeglądarka",
+        "terminal": "powłoka konsola pty czcionka shell"
+      },
+      "security": {
+        "vault": "klucze api tokeny hasła dane logowania sejf zmienne środowiskowe",
+        "privacy": "prywatność telemetria analityka statystyki użycia anonimowe śledzenie rezygnacja",
+        "backup": "kopia zapasowa kopie archiwum nocna przywracanie przechowywanie retencja dni kosz usunięty agent odzyskaj cofnij wyczyść"
       }
     },
     "rowKeywords": {

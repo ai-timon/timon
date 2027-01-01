@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * Settings › Access & network › Devices: authorize a device with a one-time
+ * Settings › Devices & network › Devices: authorize a device with a one-time
  * pairing code, then see, rename and revoke the devices paired with the
  * signed-in account (multi-machine P2b). Core, not a Machines plugin pane: a
  * remote daemon must be able to authorize a device without that plugin.
  *
  * The other half of a pairing — entering a code another machine showed — is
- * the Machines plugin's (Settings → Plugins → Machines). This page points to
+ * the Machines plugin's (Settings → Devices & network → Machines). This page points to
  * it, or says why it is not there, through the core: the add-form request
  * (`lib/machines/add-request.ts`) and the local module state, never the plugin.
  */
@@ -398,7 +398,7 @@ export function DevicesSettings(): ReactElement {
     if (machines === null) return;
     if (!machines.on) { setExplainEntry(true); return; }
     requestAddMachine();
-    settings.select({ category: 'plugins', tab: MACHINES_PLUGIN });
+    settings.select({ category: 'network', tab: 'machines' });
   };
 
   const ordered = devices ? sortDevices(devices) : [];

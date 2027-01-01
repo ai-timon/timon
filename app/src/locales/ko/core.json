@@ -1101,9 +1101,11 @@
       "missions": "미션",
       "resources": "리소스",
       "memory": "메모리",
-      "network": "접근 및 네트워크",
+      "network": "기기 및 네트워크",
+      "integrations": "연동",
+      "tools": "도구",
       "system": "시스템",
-      "secrets": "시크릿",
+      "security": "보안 및 데이터",
       "plugins": "플러그인"
     },
     "tab": {
@@ -1115,8 +1117,7 @@
         "appearance": "모양",
         "language": "언어",
         "notifications": "알림",
-        "voice": "음성",
-        "terminal": "터미널"
+        "voice": "음성"
       },
       "models": {
         "backends": "공급자",
@@ -1143,23 +1144,29 @@
         "obsidian": "Obsidian"
       },
       "network": {
-        "webui": "웹 인터페이스",
         "devices": "기기",
         "mobile-app": "모바일 앱",
-        "urls": "URL 및 푸시",
-        "browser": "브라우저"
+        "machines": "컴퓨터",
+        "webui": "웹 인터페이스",
+        "urls": "주소"
       },
       "system": {
-        "installation": "설치",
         "updates": "업데이트",
-        "backup": "백업 및 휴지통",
-        "diagnostics": "로그 및 보존",
+        "installation": "설치",
         "desktop": "데스크톱 앱",
-        "privacy": "개인정보"
+        "diagnostics": "로그 및 보존"
       },
-      "secrets": {
-        "vault": "볼트",
+      "integrations": {
         "connections": "연결"
+      },
+      "tools": {
+        "browser": "브라우저",
+        "terminal": "터미널"
+      },
+      "security": {
+        "vault": "볼트",
+        "privacy": "개인정보",
+        "backup": "백업 및 휴지통"
       }
     }
   },
@@ -1176,8 +1183,7 @@
         "appearance": "테마 어두운 밝은 모드 색상 색 팔레트 모양 스킨 theme dark light colors",
         "language": "언어 로케일 한국어 영어 번역 language locale english translation",
         "notifications": "푸시 알림 경고 브라우저 소리 배지 push alerts sound",
-        "voice": "마이크 음성 받아쓰기 대화 말하기 microphone speech dictation whisper gpt-live 통화",
-        "terminal": "셸 콘솔 터미널 글꼴 shell console pty font"
+        "voice": "마이크 음성 받아쓰기 대화 말하기 microphone speech dictation whisper gpt-live 통화"
       },
       "models": {
         "backends": "claude codex 공급자 LLM API 모델 기본 순서 provider model 구독 계정 로그인 연결 다시 연결 여러 chatgpt 요금제 기기 코드 subscription account login add catalog registry acp endpoint compatible openai anthropic url api key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1208,23 +1214,28 @@
         "scoring": "점수 순위 관련성 score relevance"
       },
       "network": {
-        "webui": "원격 접근 tailscale 공개 포트 LAN 수신 대기 비밀번호 공유 remote access public port",
         "devices": "기기 페어링 코드 승인 취소 연결됨 컴퓨터 원격 휴대폰 태블릿 세션 device pairing",
         "mobile-app": "모바일 앱 휴대폰 스마트폰 iphone ios android qr 코드 릴레이 tailscale cloudflare 페어링 연결 스캔 알림",
-        "urls": "URL 도메인 traefik https http 호스트 출처 푸시 vapid domain host",
-        "browser": "chrome devtools playwright 프록시 docker 이미지 웹 proxy image"
+        "webui": "원격 접근 tailscale 공개 포트 LAN 수신 대기 비밀번호 공유 remote access public port",
+        "urls": "URL 도메인 traefik https http 호스트 출처 푸시 vapid domain host"
       },
       "system": {
-        "installation": "버전 정보 설치 서비스 데몬 작업 launchagent systemd 경로 데이터 폴더 로그 포트 내보내기 가져오기 백업 업데이트 version service daemon export import update",
         "updates": "업데이트 새 버전 확인 다운로드 설치 프로그램 릴리스 노트 자동 update",
-        "backup": "백업 아카이브 야간 복원 보관 보존 일수 휴지통 삭제된 에이전트 복구 실행 취소 영구 삭제 backup restore trash",
-        "diagnostics": "진단 로그 디버그 기타 인프라 문제 해결 logs debug",
+        "installation": "버전 정보 설치 서비스 데몬 작업 launchagent systemd 경로 데이터 폴더 로그 포트 내보내기 가져오기 백업 업데이트 version service daemon export import update",
         "desktop": "제거 삭제 electron 앱 uninstall remove",
-        "privacy": "개인정보 원격 측정 분석 사용 통계 익명 추적 거부 privacy telemetry analytics"
+        "diagnostics": "진단 로그 디버그 기타 인프라 문제 해결 logs debug"
       },
-      "secrets": {
-        "vault": "API 키 토큰 비밀번호 자격 증명 볼트 환경 변수 api keys tokens credentials vault",
+      "integrations": {
         "connections": "플러그인 연결 서비스 게이트웨이 URL API 키 승인 네트워크 plugin connections approval"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright 프록시 docker 이미지 웹 proxy image",
+        "terminal": "셸 콘솔 터미널 글꼴 shell console pty font"
+      },
+      "security": {
+        "vault": "API 키 토큰 비밀번호 자격 증명 볼트 환경 변수 api keys tokens credentials vault",
+        "privacy": "개인정보 원격 측정 분석 사용 통계 익명 추적 거부 privacy telemetry analytics",
+        "backup": "백업 아카이브 야간 복원 보관 보존 일수 휴지통 삭제된 에이전트 복구 실행 취소 영구 삭제 backup restore trash"
       }
     },
     "rowKeywords": {

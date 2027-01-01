@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * The account's own page: name, picture, login email, password, and the
- * licence key of the instance (`LicenseSection`), and who the account uses
- * Timon for, with the partner program application of an agency (`AgencyOfferRow`).
+ * The account's own page: name, picture, login email, password, the
+ * plugins acting for the account (`AccountLinksSettings`), the licence key of
+ * the instance (`LicenseSection`), and who the account uses Timon for, with the
+ * partner program application of an agency (`AgencyOfferRow`).
  *
  * Reachable by EVERY signed-in account (see `SELF_SERVICE_PAGES`), for the
  * same reason password rotation is: an identity one has to ask a superadmin to
@@ -23,6 +24,7 @@ import { SettingsRow } from '@/components/kit/display/settings-row';
 import { Menu } from '@/components/kit/overlays/menu';
 import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { LogoCropDialog, type LogoCropSource } from '@/components/logo-crop-dialog';
+import { AccountLinksSettings } from '@/components/plugin-permissions/account-links-settings';
 import { AgencyOfferRow } from '@/components/settings/agency-offer-row';
 import { PaneNote, PaneSkeleton } from '@/components/settings/settings-pane';
 import { joinName, splitName } from '@/components/user-avatar';
@@ -152,6 +154,7 @@ export function ProfileClient({ embedded = false, children }: { embedded?: boole
   const me = useMe();
   const user = me?.user;
   const [page, setPage] = useState<'email' | 'password' | 'license' | null>(null);
+  const [link, setLink] = useState<string | null>(null);
   const back = () => setPage(null);
   const parent = t(embedded ? 'session.account' : 'profile.title');
 
@@ -161,13 +164,15 @@ export function ProfileClient({ embedded = false, children }: { embedded?: boole
   else if (page === 'password') content = <PasswordPage parent={parent} onBack={back} />;
   else {
     const license = <LicenseSection canEdit={user.is_superadmin} embedded={embedded} entering={page === 'license'} onEntering={(entering) => setPage(entering ? 'license' : null)} />;
-    content = page === 'license' ? license : <>
+    const links = <AccountLinksSettings reading={link} onRead={setLink} parent={parent} />;
+    content = page === 'license' ? license : link !== null ? links : <>
       <IdentitySection user={user} />
       <SettingsSection title={t('profile.signInTitle')}>
         {me?.emailUnverified === true && <ConfirmEmailRow email={user.email} />}
         <SettingsRow variant="link" title={t('profile.emailTitle')} description={user.email} onOpen={() => setPage('email')} />
         <SettingsRow variant="link" title={t('session.changePassword')} onOpen={() => setPage('password')} />
       </SettingsSection>
+      {links}
       {license}
       <AgencyOfferRow />
       {children}
@@ -178,7 +183,7 @@ export function ProfileClient({ embedded = false, children }: { embedded?: boole
   return (
     <div className="relative z-[1] h-full overflow-auto px-4 pb-8 pt-5 sm:px-7">
       <div className="mx-auto flex max-w-[720px] flex-col gap-5">
-        {page === null && <h1 className="m-0 text-kit-h1 text-kit-foreground">{t('profile.title')}</h1>}
+        {page === null && link === null && <h1 className="m-0 text-kit-h1 text-kit-foreground">{t('profile.title')}</h1>}
         {content}
       </div>
     </div>

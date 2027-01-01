@@ -1101,9 +1101,11 @@
       "missions": "Missioni",
       "resources": "Risorse",
       "memory": "Memoria",
-      "network": "Accesso e rete",
+      "network": "Dispositivi e rete",
+      "integrations": "Integrazioni",
+      "tools": "Strumenti",
       "system": "Sistema",
-      "secrets": "Segreti",
+      "security": "Sicurezza e dati",
       "plugins": "Plugin"
     },
     "tab": {
@@ -1115,8 +1117,7 @@
         "appearance": "Aspetto",
         "language": "Lingua",
         "notifications": "Notifiche",
-        "voice": "Voce",
-        "terminal": "Terminale"
+        "voice": "Voce"
       },
       "models": {
         "backends": "Provider",
@@ -1143,23 +1144,29 @@
         "obsidian": "Obsidian"
       },
       "network": {
-        "webui": "Interfaccia web",
         "devices": "Dispositivi",
         "mobile-app": "App mobile",
-        "urls": "URL e push",
-        "browser": "Browser"
+        "machines": "Macchine",
+        "webui": "Interfaccia web",
+        "urls": "Indirizzi"
       },
       "system": {
-        "installation": "Installazione",
         "updates": "Aggiornamenti",
-        "backup": "Backup e cestino",
-        "diagnostics": "Log e conservazione",
+        "installation": "Installazione",
         "desktop": "App desktop",
-        "privacy": "Privacy"
+        "diagnostics": "Log e conservazione"
       },
-      "secrets": {
-        "vault": "Archivio",
+      "integrations": {
         "connections": "Connessioni"
+      },
+      "tools": {
+        "browser": "Browser",
+        "terminal": "Terminale"
+      },
+      "security": {
+        "vault": "Archivio",
+        "privacy": "Privacy",
+        "backup": "Backup e cestino"
       }
     }
   },
@@ -1176,8 +1183,7 @@
         "appearance": "tema scuro chiaro modalità colori palette aspetto skin dark light theme",
         "language": "lingua locale francese inglese italiano traduzione language french english français translation",
         "notifications": "push avvisi browser suono badge notifiche alerts sound",
-        "voice": "microfono mic voce dettatura whisper gpt-live conversazione parlare speech dictation conversation talk chiamata chiamate",
-        "terminal": "shell console pty font terminale"
+        "voice": "microfono mic voce dettatura whisper gpt-live conversazione parlare speech dictation conversation talk chiamata chiamate"
       },
       "models": {
         "backends": "claude codex provider llm api modello predefinito ordine model default order abbonamento account accesso login connetti riconnetti più chatgpt piano codice dispositivo subscription sign in plan device code add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1208,23 +1214,28 @@
         "scoring": "punteggio classifica rilevanza score rank relevance"
       },
       "network": {
-        "webui": "accesso remoto tailscale pubblico porta lan ascolto password condividi remote access public port listen share",
         "devices": "dispositivo dispositivi abbinato abbinamento codice autorizza revoca connesso macchina remoto telefono tablet sessione device devices paired pairing code authorize revoke connected machine remote phone session",
         "mobile-app": "app applicazione mobile telefono smartphone iphone ios android codice qr relay tailscale cloudflare abbinare collegare scansionare notifiche",
-        "urls": "url dominio traefik https http host origine push vapid domain origin",
-        "browser": "chrome devtools playwright proxy docker immagine web image"
+        "webui": "accesso remoto tailscale pubblico porta lan ascolto password condividi remote access public port listen share",
+        "urls": "url dominio traefik https http host origine push vapid domain origin"
       },
       "system": {
-        "installation": "versione informazioni installazione servizio daemon attività launchagent systemd percorso cartella dati log porta esporta importa backup aggiornamento version about installation service task path data folder port export import update",
         "updates": "aggiornamento aggiorna nuova versione controlla scarica programma di installazione note automatico",
-        "backup": "backup archivio notturno ripristina conserva conservazione giorni cestino eliminato agente recupera annulla svuota archive nightly restore keep retention days trash deleted agent recover undo purge",
-        "diagnostics": "diagnostica log debug varie infrastruttura risoluzione problemi logs misc infra troubleshooting",
+        "installation": "versione informazioni installazione servizio daemon attività launchagent systemd percorso cartella dati log porta esporta importa backup aggiornamento version about installation service task path data folder port export import update",
         "desktop": "disinstalla rimuovi elimina electron app uninstall remove delete",
-        "privacy": "privacy telemetria analisi utilizzo statistiche anonimo tracciamento disattiva telemetry analytics usage statistics anonymous tracking opt out"
+        "diagnostics": "diagnostica log debug varie infrastruttura risoluzione problemi logs misc infra troubleshooting"
       },
-      "secrets": {
-        "vault": "chiavi api token password credenziali archivio variabili d’ambiente keys tokens passwords credentials vault environment variables",
+      "integrations": {
         "connections": "connessioni plugin servizi gateway url chiave api approvazione rete plugin connections services key approval network"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright proxy docker immagine web image",
+        "terminal": "shell console pty font terminale"
+      },
+      "security": {
+        "vault": "chiavi api token password credenziali archivio variabili d’ambiente keys tokens passwords credentials vault environment variables",
+        "privacy": "privacy telemetria analisi utilizzo statistiche anonimo tracciamento disattiva telemetry analytics usage statistics anonymous tracking opt out",
+        "backup": "backup archivio notturno ripristina conserva conservazione giorni cestino eliminato agente recupera annulla svuota archive nightly restore keep retention days trash deleted agent recover undo purge"
       }
     },
     "rowKeywords": {

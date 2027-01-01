@@ -152,7 +152,7 @@ function ConnectionPage({ type, initial, approvalRequired, onChanged, onClose }:
     type, mode: initial ? 'edit' : 'create', initial, approvalRequired, submit, cancel: onClose,
   }), [approvalRequired, initial, onClose, submit, type]);
   return (
-    <SettingsSubpageView title={initial?.label ?? type.label} parent={t('settingsDialog.tab.secrets.connections')} onBack={onClose}>
+    <SettingsSubpageView title={initial?.label ?? type.label} parent={t('settingsDialog.tab.integrations.connections')} onBack={onClose}>
       {!initial && <p className="m-0 px-1 text-kit-ui text-kit-foreground-2">{t('pluginConnections.description')}</p>}
       {custom
         ? <ConnectionFormProvider value={context}><SlotKeyed name={FORM_SLOT} entryKey={type.id} /></ConnectionFormProvider>

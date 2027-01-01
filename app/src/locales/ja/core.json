@@ -1101,9 +1101,11 @@
       "missions": "ミッション",
       "resources": "リソース",
       "memory": "メモリ",
-      "network": "アクセスとネットワーク",
+      "network": "デバイスとネットワーク",
+      "integrations": "連携",
+      "tools": "ツール",
       "system": "システム",
-      "secrets": "シークレット",
+      "security": "セキュリティとデータ",
       "plugins": "プラグイン"
     },
     "tab": {
@@ -1115,8 +1117,7 @@
         "appearance": "外観",
         "language": "言語",
         "notifications": "通知",
-        "voice": "音声",
-        "terminal": "ターミナル"
+        "voice": "音声"
       },
       "models": {
         "backends": "プロバイダー",
@@ -1143,23 +1144,29 @@
         "obsidian": "Obsidian"
       },
       "network": {
-        "webui": "Web インターフェース",
         "devices": "デバイス",
         "mobile-app": "モバイルアプリ",
-        "urls": "URL とプッシュ",
-        "browser": "ブラウザー"
+        "machines": "マシン",
+        "webui": "Web インターフェース",
+        "urls": "アドレス"
       },
       "system": {
-        "installation": "インストール",
         "updates": "アップデート",
-        "backup": "バックアップとごみ箱",
-        "diagnostics": "ログと保持期間",
+        "installation": "インストール",
         "desktop": "デスクトップアプリ",
-        "privacy": "プライバシー"
+        "diagnostics": "ログと保持期間"
       },
-      "secrets": {
-        "vault": "保管庫",
+      "integrations": {
         "connections": "接続"
+      },
+      "tools": {
+        "browser": "ブラウザー",
+        "terminal": "ターミナル"
+      },
+      "security": {
+        "vault": "保管庫",
+        "privacy": "プライバシー",
+        "backup": "バックアップとごみ箱"
       }
     }
   },
@@ -1176,8 +1183,7 @@
         "appearance": "テーマ ダーク ライト モード 色 配色 パレット 外観 見た目 スキン theme dark light colors",
         "language": "言語 ロケール 日本語 英語 翻訳 language locale english translation",
         "notifications": "プッシュ 通知 アラート ブラウザー サウンド 音 バッジ push alerts sound",
-        "voice": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話",
-        "terminal": "シェル コンソール ターミナル フォント shell console pty font"
+        "voice": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話"
       },
       "models": {
         "backends": "claude codex プロバイダー LLM API モデル 既定 順序 provider model サブスクリプション アカウント サインイン ログイン 接続 再接続 複数 chatgpt プラン デバイスコード subscription account login add catalog registry acp endpoint compatible openai anthropic url api key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1208,23 +1214,28 @@
         "scoring": "スコア ランク 関連性 score relevance"
       },
       "network": {
-        "webui": "リモートアクセス tailscale 公開 ポート LAN 待ち受け パスワード 共有 remote access public port",
         "devices": "デバイス ペアリング コード 承認 取り消し 接続済み マシン リモート スマートフォン タブレット セッション device pairing",
         "mobile-app": "モバイル アプリ スマートフォン 携帯 iphone ios android qr コード リレー tailscale cloudflare ペアリング 接続 スキャン 通知",
-        "urls": "URL ドメイン traefik https http ホスト オリジン プッシュ vapid domain host",
-        "browser": "chrome devtools playwright プロキシ docker イメージ Web proxy image"
+        "webui": "リモートアクセス tailscale 公開 ポート LAN 待ち受け パスワード 共有 remote access public port",
+        "urls": "URL ドメイン traefik https http ホスト オリジン プッシュ vapid domain host"
       },
       "system": {
-        "installation": "バージョン 情報 インストール サービス デーモン タスク launchagent systemd パス データ フォルダー ログ ポート エクスポート インポート バックアップ 更新 version service daemon export import update",
         "updates": "アップデート 更新 新しいバージョン 確認 ダウンロード インストーラー リリースノート 自動 update",
-        "backup": "バックアップ アーカイブ 夜間 復元 保持 期間 日数 ごみ箱 削除 エージェント 回復 元に戻す 完全削除 backup restore trash",
-        "diagnostics": "診断 ログ デバッグ その他 インフラ トラブルシューティング logs debug",
+        "installation": "バージョン 情報 インストール サービス デーモン タスク launchagent systemd パス データ フォルダー ログ ポート エクスポート インポート バックアップ 更新 version service daemon export import update",
         "desktop": "アンインストール 削除 electron アプリ uninstall remove",
-        "privacy": "プライバシー テレメトリー 分析 使用状況 統計 匿名 トラッキング オプトアウト privacy telemetry analytics"
+        "diagnostics": "診断 ログ デバッグ その他 インフラ トラブルシューティング logs debug"
       },
-      "secrets": {
-        "vault": "API キー トークン パスワード 認証情報 保管庫 環境変数 api keys tokens credentials vault",
+      "integrations": {
         "connections": "プラグイン 接続 サービス ゲートウェイ URL API キー 承認 ネットワーク plugin connections approval"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright プロキシ docker イメージ Web proxy image",
+        "terminal": "シェル コンソール ターミナル フォント shell console pty font"
+      },
+      "security": {
+        "vault": "API キー トークン パスワード 認証情報 保管庫 環境変数 api keys tokens credentials vault",
+        "privacy": "プライバシー テレメトリー 分析 使用状況 統計 匿名 トラッキング オプトアウト privacy telemetry analytics",
+        "backup": "バックアップ アーカイブ 夜間 復元 保持 期間 日数 ごみ箱 削除 エージェント 回復 元に戻す 完全削除 backup restore trash"
       }
     },
     "rowKeywords": {

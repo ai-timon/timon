@@ -1,5 +1,5 @@
 /**
- * Settings › Security › Computer use in Timon: the level shown is the daemon's, full access is asked twice and stays
+ * Settings › Security & data › Computer use in Timon: the level shown is the daemon's, full access is asked twice and stays
  * said in amber, and a level the daemon refused is never shown as chosen.
  */
 import assert from 'node:assert/strict';

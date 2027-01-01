@@ -1,5 +1,5 @@
 /**
- * The navigation pilot graft of Settings › Access & network › Browser: off by
+ * The navigation pilot graft of Settings › Tools › Browser: off by
  * default, the daemon's list as the shared ModelPicker's filter, a pick
  * written as the body the daemon expects, the provider named before anything
  * is sent to it, a choice that survives a reload, and a refusal that keeps

@@ -1149,10 +1149,11 @@
       "missions": "Missions",
       "resources": "Resources",
       "memory": "Memory",
-      "network": "Access & network",
+      "network": "Devices & network",
+      "integrations": "Integrations",
+      "tools": "Tools",
       "system": "System",
-      "secrets": "Secrets",
-      "security": "Security",
+      "security": "Security & data",
       "plugins": "Plugins"
     },
     "tab": {
@@ -1167,8 +1168,7 @@
         "appearance": "Appearance",
         "language": "Language",
         "notifications": "Notifications",
-        "voice": "Voice",
-        "terminal": "Terminal"
+        "voice": "Voice"
       },
       "models": {
         "backends": "Providers",
@@ -1196,28 +1196,31 @@
         "obsidian": "Obsidian"
       },
       "network": {
-        "webui": "Web interface",
         "devices": "Devices",
         "mobile-app": "Mobile app",
-        "urls": "URLs & push",
-        "browser": "Browser"
+        "machines": "Machines",
+        "webui": "Web interface",
+        "urls": "Addresses"
       },
       "system": {
-        "installation": "Installation",
         "updates": "Updates",
-        "backup": "Backups & trash",
-        "diagnostics": "Logs & retention",
+        "installation": "Installation",
         "desktop": "Desktop app",
-        "privacy": "Privacy"
-      },
-      "secrets": {
-        "vault": "Vault",
-        "connections": "Connections"
+        "diagnostics": "Logs & retention"
       },
       "security": {
         "isolation": "Mission isolation",
         "computer-use": "Computer use in Timon",
-        "account-links": "Linked plugins"
+        "vault": "Vault",
+        "privacy": "Privacy",
+        "backup": "Backups & trash"
+      },
+      "integrations": {
+        "connections": "Connections"
+      },
+      "tools": {
+        "browser": "Browser",
+        "terminal": "Terminal"
       }
     }
   },
@@ -1237,8 +1240,7 @@
         "appearance": "theme dark light mode colors palette look skin",
         "language": "language locale french english français translation",
         "notifications": "push alerts browser sound badge",
-        "voice": "microphone mic speech dictation whisper gpt-live conversation talk call calls",
-        "terminal": "shell console pty font"
+        "voice": "microphone mic speech dictation whisper gpt-live conversation talk call calls"
       },
       "models": {
         "backends": "claude codex provider llm api model default order subscription account sign in login connect reconnect several chatgpt plan device code add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1270,28 +1272,31 @@
         "scoring": "score rank relevance"
       },
       "network": {
-        "webui": "remote access tailscale public port lan listen password share",
         "devices": "device devices paired pairing code authorize revoke connected machine remote phone tablet session",
         "mobile-app": "mobile app phone smartphone iphone ios android qr code relay tailscale cloudflare pair connect scan notifications",
-        "urls": "url domain traefik https http host origin push vapid",
-        "browser": "chrome devtools playwright proxy docker image web"
+        "machines": "machines other computer server pair pairing code add switch fleet remote",
+        "webui": "remote access tailscale public port lan listen password share",
+        "urls": "url domain traefik https http host origin push vapid"
       },
       "system": {
-        "installation": "version about installation service daemon task launchagent systemd path data folder log port export import backup update",
         "updates": "update upgrade new version release check download installer changelog notes automatic",
-        "backup": "backup backups archive nightly restore keep retention days trash deleted agent recover undo purge",
-        "diagnostics": "diagnostics logs debug misc infra troubleshooting retention",
+        "installation": "version about installation service daemon task launchagent systemd path data folder log port export import backup update",
         "desktop": "uninstall remove delete electron app",
-        "privacy": "privacy telemetry analytics usage statistics anonymous tracking opt out retention history delete keep data memory facts days"
-      },
-      "secrets": {
-        "vault": "api keys tokens passwords credentials vault environment variables",
-        "connections": "plugin connections services gateway url api key approval network"
+        "diagnostics": "diagnostics logs debug misc infra troubleshooting retention"
       },
       "security": {
         "isolation": "security isolation fence sandbox confinement landlock seatbelt mission unix sockets docker ssh agent exception enforce",
         "computer-use": "computer use agent screen see timon window screenshot click guide me protected full access approve own requests",
-        "account-links": "plugins acting for you act on my behalf account link linked authorization authorize request accept revoke unlink"
+        "vault": "api keys tokens passwords credentials vault environment variables",
+        "privacy": "privacy telemetry analytics usage statistics anonymous tracking opt out retention history delete keep data memory facts days",
+        "backup": "backup backups archive nightly restore keep retention days trash deleted agent recover undo purge"
+      },
+      "integrations": {
+        "connections": "plugin connections services gateway url api key approval network"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright proxy docker image web",
+        "terminal": "shell console pty font"
       }
     },
     "rowKeywords": {

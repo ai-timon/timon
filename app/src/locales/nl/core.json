@@ -1101,9 +1101,11 @@
       "missions": "Missies",
       "resources": "Middelen",
       "memory": "Geheugen",
-      "network": "Toegang & netwerk",
+      "network": "Apparaten & netwerk",
+      "integrations": "Integraties",
+      "tools": "Tools",
       "system": "Systeem",
-      "secrets": "Geheimen",
+      "security": "Beveiliging & gegevens",
       "plugins": "Plug-ins"
     },
     "tab": {
@@ -1115,8 +1117,7 @@
         "appearance": "Weergave",
         "language": "Taal",
         "notifications": "Meldingen",
-        "voice": "Spraak",
-        "terminal": "Terminal"
+        "voice": "Spraak"
       },
       "models": {
         "backends": "Providers",
@@ -1143,23 +1144,29 @@
         "obsidian": "Obsidian"
       },
       "network": {
-        "webui": "Webinterface",
         "devices": "Apparaten",
         "mobile-app": "Mobiele app",
-        "urls": "URL's & push",
-        "browser": "Browser"
+        "machines": "Machines",
+        "webui": "Webinterface",
+        "urls": "Adressen"
       },
       "system": {
-        "installation": "Installatie",
         "updates": "Updates",
-        "backup": "Back-ups & prullenbak",
-        "diagnostics": "Logs & bewaartermijn",
+        "installation": "Installatie",
         "desktop": "Desktopapp",
-        "privacy": "Privacy"
+        "diagnostics": "Logs & bewaartermijn"
       },
-      "secrets": {
-        "vault": "Kluis",
+      "integrations": {
         "connections": "Verbindingen"
+      },
+      "tools": {
+        "browser": "Browser",
+        "terminal": "Terminal"
+      },
+      "security": {
+        "vault": "Kluis",
+        "privacy": "Privacy",
+        "backup": "Back-ups & prullenbak"
       }
     }
   },
@@ -1176,8 +1183,7 @@
         "appearance": "thema donker licht modus kleuren palet uiterlijk weergave theme dark light",
         "language": "taal landinstelling nederlands engels vertaling language locale",
         "notifications": "push waarschuwingen browser geluid badge meldingen",
-        "voice": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen",
-        "terminal": "shell console pty lettertype"
+        "voice": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen"
       },
       "models": {
         "backends": "claude codex provider llm api model standaard volgorde abonnement account aanmelden login koppelen opnieuw meerdere chatgpt plan apparaatcode add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1208,23 +1214,28 @@
         "scoring": "score rangorde relevantie"
       },
       "network": {
-        "webui": "externe toegang tailscale openbaar poort lan luisteren wachtwoord delen",
         "devices": "apparaat apparaten gekoppeld koppelen code autoriseren intrekken verbonden machine extern telefoon tablet sessie",
         "mobile-app": "mobiele app telefoon smartphone iphone ios android qr-code relay tailscale cloudflare koppelen verbinden scannen meldingen",
-        "urls": "url domein traefik https http host origin push vapid",
-        "browser": "chrome devtools playwright proxy docker image web"
+        "webui": "externe toegang tailscale openbaar poort lan luisteren wachtwoord delen",
+        "urls": "url domein traefik https http host origin push vapid"
       },
       "system": {
-        "installation": "versie over installatie dienst daemon taak launchagent systemd pad gegevens map log poort export import back-up update",
         "updates": "update bijwerken nieuwe versie controleren downloaden installatieprogramma release-opmerkingen automatisch",
-        "backup": "back-up back-ups archief nachtelijk herstellen bewaren bewaartermijn dagen prullenbak verwijderde agent terughalen ongedaan definitief",
-        "diagnostics": "diagnose logs debug overig infra probleemoplossing",
+        "installation": "versie over installatie dienst daemon taak launchagent systemd pad gegevens map log poort export import back-up update",
         "desktop": "verwijderen deïnstalleren electron app",
-        "privacy": "privacy telemetrie analyse gebruik statistieken anoniem tracking afmelden"
+        "diagnostics": "diagnose logs debug overig infra probleemoplossing"
       },
-      "secrets": {
-        "vault": "api sleutels tokens wachtwoorden inloggegevens kluis omgevingsvariabelen",
+      "integrations": {
         "connections": "plug-in verbindingen diensten gateway url api sleutel goedkeuring netwerk"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright proxy docker image web",
+        "terminal": "shell console pty lettertype"
+      },
+      "security": {
+        "vault": "api sleutels tokens wachtwoorden inloggegevens kluis omgevingsvariabelen",
+        "privacy": "privacy telemetrie analyse gebruik statistieken anoniem tracking afmelden",
+        "backup": "back-up back-ups archief nachtelijk herstellen bewaren bewaartermijn dagen prullenbak verwijderde agent terughalen ongedaan definitief"
       }
     },
     "rowKeywords": {

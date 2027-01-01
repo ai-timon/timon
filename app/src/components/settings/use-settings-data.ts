@@ -155,7 +155,6 @@ export function useSettingsData(): SettingsData {
     desktop,
     secrets: hasSecrets,
     superadmin: actingUser(me)?.is_superadmin === true,
-    signedIn: Boolean(me?.user),
     // While the account is read, the tab stays: a link to a provider's page must not land on another tab.
     // The pane itself waits for the level (`providers-settings.tsx`).
     providers: providerAccess(me) ?? undefined,

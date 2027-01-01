@@ -1101,9 +1101,11 @@
       "missions": "Misiones",
       "resources": "Recursos",
       "memory": "Memoria",
-      "network": "Acceso y red",
+      "network": "Dispositivos y red",
+      "integrations": "Integraciones",
+      "tools": "Herramientas",
       "system": "Sistema",
-      "secrets": "Secretos",
+      "security": "Seguridad y datos",
       "plugins": "Plugins"
     },
     "tab": {
@@ -1115,8 +1117,7 @@
         "appearance": "Apariencia",
         "language": "Idioma",
         "notifications": "Notificaciones",
-        "voice": "Voz",
-        "terminal": "Terminal"
+        "voice": "Voz"
       },
       "models": {
         "backends": "Proveedores",
@@ -1143,23 +1144,29 @@
         "obsidian": "Obsidian"
       },
       "network": {
-        "webui": "Interfaz web",
         "devices": "Dispositivos",
         "mobile-app": "App móvil",
-        "urls": "URL y push",
-        "browser": "Navegador"
+        "machines": "Máquinas",
+        "webui": "Interfaz web",
+        "urls": "Direcciones"
       },
       "system": {
-        "installation": "Instalación",
         "updates": "Actualizaciones",
-        "backup": "Copias y papelera",
-        "diagnostics": "Registros y retención",
+        "installation": "Instalación",
         "desktop": "App de escritorio",
-        "privacy": "Privacidad"
+        "diagnostics": "Registros y retención"
       },
-      "secrets": {
-        "vault": "Almacén",
+      "integrations": {
         "connections": "Conexiones"
+      },
+      "tools": {
+        "browser": "Navegador",
+        "terminal": "Terminal"
+      },
+      "security": {
+        "vault": "Almacén",
+        "privacy": "Privacidad",
+        "backup": "Copias y papelera"
       }
     }
   },
@@ -1176,8 +1183,7 @@
         "appearance": "tema oscuro claro modo colores paleta aspecto apariencia theme dark light",
         "language": "idioma locale lengua traducción español inglés francés language french english",
         "notifications": "push alertas avisos navegador sonido insignia notificaciones",
-        "voice": "micrófono micro voz dictado habla conversación hablar whisper gpt-live llamada llamadas",
-        "terminal": "shell consola pty fuente tipografía"
+        "voice": "micrófono micro voz dictado habla conversación hablar whisper gpt-live llamada llamadas"
       },
       "models": {
         "backends": "claude codex proveedor llm api modelo predeterminado orden suscripción cuenta iniciar sesión login conectar reconectar varias chatgpt plan dispositivo código add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1208,23 +1214,28 @@
         "scoring": "puntuación clasificar relevancia"
       },
       "network": {
-        "webui": "acceso remoto tailscale público puerto lan escucha contraseña compartir",
         "devices": "dispositivo dispositivos emparejado emparejamiento código autorizar revocar conectado equipo remoto teléfono tableta sesión",
         "mobile-app": "app aplicación móvil teléfono smartphone iphone ios android código qr relé tailscale cloudflare emparejar conectar escanear notificaciones",
-        "urls": "url dominio traefik https http host origen push vapid",
-        "browser": "chrome devtools playwright proxy docker imagen web navegador"
+        "webui": "acceso remoto tailscale público puerto lan escucha contraseña compartir",
+        "urls": "url dominio traefik https http host origen push vapid"
       },
       "system": {
-        "installation": "versión acerca de instalación servicio daemon tarea launchagent systemd ruta carpeta de datos registro puerto exportar importar copia actualización",
         "updates": "actualización actualizar nueva versión comprobar descargar instalador notas automática",
-        "backup": "copia copias archivo nocturna restaurar conservar retención días papelera eliminado agente recuperar deshacer purgar",
-        "diagnostics": "diagnóstico registros logs depuración debug infra solución de problemas",
+        "installation": "versión acerca de instalación servicio daemon tarea launchagent systemd ruta carpeta de datos registro puerto exportar importar copia actualización",
         "desktop": "desinstalar quitar eliminar electron aplicación",
-        "privacy": "privacidad telemetría analítica estadísticas de uso anónimo seguimiento rechazar"
+        "diagnostics": "diagnóstico registros logs depuración debug infra solución de problemas"
       },
-      "secrets": {
-        "vault": "claves api tokens contraseñas credenciales almacén variables de entorno",
+      "integrations": {
         "connections": "conexiones de plugins servicios pasarela url clave api aprobación red"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright proxy docker imagen web navegador",
+        "terminal": "shell consola pty fuente tipografía"
+      },
+      "security": {
+        "vault": "claves api tokens contraseñas credenciales almacén variables de entorno",
+        "privacy": "privacidad telemetría analítica estadísticas de uso anónimo seguimiento rechazar",
+        "backup": "copia copias archivo nocturna restaurar conservar retención días papelera eliminado agente recuperar deshacer purgar"
       }
     },
     "rowKeywords": {

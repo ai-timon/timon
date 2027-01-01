@@ -62,7 +62,11 @@ test('settingsPath composes the labels the Settings dialog shows', () => {
     setLocale('fr');
     assert.equal(settingsPath('interface', 'voice'), 'Paramètres → Interface → Voix'); // french-ok: the French locale under test
     assert.match(localDictationErrorMessage('init-failed') ?? '', /Voix → Dictée → Modèles → Gérer/);
-    assert.equal(settingsPath('interface', 'terminal'), 'Paramètres → Interface → Terminal'); // french-ok: the French locale under test
+    assert.equal(settingsPath('tools', 'terminal'), 'Paramètres → Outils → Terminal'); // french-ok: the French locale under test
+    // A plugin built before the move still asks with the former address.
+    assert.equal(settingsPath('interface', 'terminal'), settingsPath('tools', 'terminal'));
+    assert.equal(settingsPath('system', 'security'), settingsPath('security', 'isolation'));
+    assert.equal(settingsPath('plugins'), 'Paramètres → Plugins'); // french-ok: the French locale under test
   } finally {
     setLocale('en');
   }

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Settings › Security › Computer use in Timon: whether agents that use the computer may see and act in Timon's own
+ * Settings › Security & data › Computer use in Timon: whether agents that use the computer may see and act in Timon's own
  * windows. Superadmin only, on the tab (`settings-layout.ts`) and on the daemon route.
  *
  * Full access is confirmed first and stays in amber afterwards: an agent can then approve its own requests.

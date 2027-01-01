@@ -213,7 +213,7 @@ test('the connections shortcut opens only the requested type once and never subm
     assert.fail('expected a redirect');
   };
   const path = await target(TYPE.id, '1');
-  assert.equal(new URL(path, 'http://localhost').searchParams.get('settings'), 'secrets/connections');
+  assert.equal(new URL(path, 'http://localhost').searchParams.get('settings'), 'integrations/connections');
   assert.doesNotMatch(await target(TYPE.id, '0'), /newConnection/);
   assert.doesNotMatch(await target('bad&key=credential', '1'), /newConnection|credential/);
   const ui = await mount({ path, occupant: true });

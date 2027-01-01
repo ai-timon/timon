@@ -60,8 +60,11 @@
       "limitsValue": "每小时启动 {spawns} 次、发送 {sends} 条消息，同时运行 {running} 个任务会话"
     },
     "settings": {
-      "title": "授权",
-      "empty": "没有插件代表你操作。"
+      "title": "已授权的插件",
+      "empty": "没有插件代表你操作。",
+      "revokeConfirm": "{name} 将无法再代表您操作。",
+      "answer": "您的答复",
+      "answerHint": "您可以随时撤销此访问权限。"
     },
     "rights": {
       "title": "代表账号操作",

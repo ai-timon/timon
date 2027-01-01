@@ -3,10 +3,11 @@
 /** The categories of Settings: beside the page, folded to icons, or a page of their own on a phone. */
 import { useMemo, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import {
-  Award, Brain, Cpu, Gauge, Globe, KeyRound, LayoutPanelLeft, Puzzle, Rocket, ScrollText, Search, Shield, Wrench, type LucideIcon,
+  Award, Brain, Cpu, Gauge, LayoutPanelLeft, MessagesSquare, MonitorSmartphone, Puzzle, Rocket, ScrollText, Search, Settings, ShieldCheck, Wrench, type LucideIcon,
 } from 'lucide-react';
 import { IconButton } from '@/components/kit/actions/icon-button';
 import { cn } from '@/components/kit/cn';
+import { ListRow } from '@/components/kit/display/list-row';
 import { NavItem } from '@/components/kit/overlays/nav-item';
 import { SettingsNav } from '@/components/kit/settings/settings-nav';
 import { useMe } from '@/hooks/use-me';
@@ -25,10 +26,11 @@ const CATEGORY_ICONS: Readonly<Record<SettingsCategoryId, LucideIcon>> = {
   missions: Rocket,
   resources: Gauge,
   memory: Brain,
-  network: Globe,
-  system: Wrench,
-  secrets: KeyRound,
-  security: Shield,
+  network: MonitorSmartphone,
+  integrations: MessagesSquare,
+  tools: Wrench,
+  system: Settings,
+  security: ShieldCheck,
   plugins: Puzzle,
 };
 
@@ -53,24 +55,30 @@ export function SettingsCategories({ mode, layout, current, license, className, 
   onCategory: (id: SettingsCategoryId) => void;
   onAccount: (view: SettingsAccountView) => void;
 }): ReactElement {
-  // A plugin waiting for the account's answer shows on Security, where it is given.
+  // A plugin waiting for the account's answer shows on the account, where it is given.
   const { links } = useAccountLinks({ enabled: Boolean(useMe()?.user) });
   const waiting = links?.filter(({ status }) => status === 'pending').length ?? 0;
-  const item = (id: SettingsCategoryId | 'license', label: string, Icon: LucideIcon, onOpen: () => void, count = 0) => (
+  const item = (id: SettingsCategoryId | 'license', label: string, Icon: LucideIcon, onOpen: () => void) => (mode === 'page' ? (
+    // The whole screen of a phone: rows a thumb can aim at. None of them is the page on screen.
+    <ListRow
+      key={id}
+      href={`?settings=${id}`}
+      title={label}
+      head={<span className="flex items-center justify-center text-kit-muted-foreground [&_svg]:size-kit-icon-size"><Icon /></span>}
+      className="min-h-kit-touch-target sm:min-h-kit-touch-target"
+      onClick={(event) => plainClick(event, onOpen)}
+    />
+  ) : (
     <NavItem
       key={id}
       href={`?settings=${id}`}
       variant={mode === 'rail' ? 'rail' : 'pinned'}
       icon={<Icon />}
       label={label}
-      // A phone shows the categories alone: none of them is the page on screen.
-      active={mode !== 'page' && current === id}
-      count={count}
-      countLabel={count > 0 ? t('session.pluginLinksWaiting', { count }) : undefined}
-      attention
+      active={current === id}
       onClick={(event) => plainClick(event, onOpen)}
     />
-  );
+  ));
   // The layout drops empty categories; a group left without any drops too.
   const groups = useMemo(() => SETTINGS_NAV_GROUPS.flatMap((group) => {
     const categories = layout.filter((category) => group.categories.includes(category.id));
@@ -87,11 +95,11 @@ export function SettingsCategories({ mode, layout, current, license, className, 
           : <NavItem href="?settings=interface" icon={<Search />} label={t('settingsSearch.label')} className="[--kit-fill:var(--kit-surface-sunken)]"
             onClick={(event) => plainClick(event, onSearch)} />
       )}
-      top={<SettingsAccountEntry variant={mode} active={mode !== 'page' && current === 'profile'} onSelect={() => onAccount('profile')} />}
+      top={<SettingsAccountEntry variant={mode} waiting={waiting} active={mode !== 'page' && current === 'profile'} onSelect={() => onAccount('profile')} />}
       groups={groups.map((group) => ({
         title: t(`settingsDialog.navGroup.${group.id}`),
         items: group.categories.map((category) => item(
-          category.id, categoryLabel(category.id), CATEGORY_ICONS[category.id], () => onCategory(category.id), category.id === 'security' ? waiting : 0,
+          category.id, categoryLabel(category.id), CATEGORY_ICONS[category.id], () => onCategory(category.id),
         )),
       }))}
       footer={license ? item('license', t('session.license'), Award, () => onAccount('license')) : undefined}

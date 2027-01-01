@@ -60,8 +60,11 @@
       "limitsValue": "{spawns} inícios e {sends} mensagens por hora, {running} missões ao mesmo tempo"
     },
     "settings": {
-      "title": "Autorizações",
-      "empty": "Nenhum plugin age por você."
+      "title": "Plugins autorizados",
+      "empty": "Nenhum plugin age por você.",
+      "revokeConfirm": "{name} não poderá mais agir em seu nome.",
+      "answer": "Sua resposta",
+      "answerHint": "Você pode revogar este acesso a qualquer momento."
     },
     "rights": {
       "title": "Age por contas",
