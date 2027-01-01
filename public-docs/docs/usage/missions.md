@@ -78,7 +78,7 @@ Many missions are not conversations you started: Kanban tasks, routines and trig
 
 **Automated** keeps everything except your own conversations. In the chat, untick **Automated missions** in the filter menu of the mission list to show only your own conversations; the mission you have open stays listed.
 
-The Missions table nests its rows the way the chat list groups them by orchestrator: a task, a wake-up or a sub-mission sits one level under the highest mission that launched it. When that mission is older than the table, or hidden by a filter, it is shown dimmed above its missions to place them, and not counted. A head you archived keeps its place, with the **Archived** badge; open it and choose **Restore** to put it back in your list. A small pin marks the missions you pinned. A wake-up that answers another agent's request sits under the mission that asked. Wake-ups saved before this grouping existed are placed the same way when Timon updates, if the mission they continue can be found for sure; the others stay on their own.
+The Missions table nests its rows the way the chat list groups them by orchestrator: a task, a wake-up or a sub-mission sits one level under the highest mission that launched it. When that mission is older than the table, or hidden by a filter, it is shown dimmed above its missions to place them, and not counted. A head you archived keeps its place, with the **Archived** badge; open it and choose **Restore** to put it back in your list. A small pin marks the missions you pinned. A wake-up that answers another agent's request sits under the mission that asked. The mission of a routine, a trigger or a task you created yourself stands on its own, and the work it starts sits under it. Wake-ups saved before this grouping existed are placed the same way when Timon updates, if the mission they continue can be found for sure; the others stay on their own.
 
 ## The missions list of the chat
 
@@ -141,6 +141,24 @@ When a plugin keeps your goals, as [Chantiers](jobs.md) does with its workstream
 
 `task_id` keeps the missions of one Kanban task, for example `GET /api/missions?task_id=<task id>`, and combines with `agent`, `project`, `status`, `origin` and `before`. Like every filter, it only returns the missions your account can see.
 
+### Reading the missions by conversation through the API
+
+`GET /api/missions` counts every run. `GET /api/missions/conversations` counts conversations instead: a mission nothing launched, with everything that descends from it. The conversation that moved last comes first, whichever of its missions moved. `limit` takes 1 to 100 (40 by default), and `has_more`, `next_cursor` and `before` page through the conversations as they do for the missions. `agent`, `project`, `origin` and `archived` filter them: `agent` and `project` keep a conversation as soon as one of its missions matches, `origin` and `archived` look at its first mission.
+
+Each of the `conversations` carries the fields of a mission, its `project`, and a `conversation` object:
+
+- `last_activity_at`: when anything in it last moved;
+- `state`: `waiting`, `working`, `failed` or `idle`, for the conversation itself without the works it started;
+- `works`: how many works it started (`total`), and how many are `waiting`, `working` or `failed`. A Kanban task counts as one work with its review, its merge, its documentation and its iterations, and it is `failed` while one of them is blocked and none runs. The single merge of a group of tasks is a work of its own;
+- `work_projects`: the projects these works run in;
+- `waiting`: everything in it that waits for a person, oldest first, however deep: its `kind` (`permission`, `question` or `approval`), its mission, its task and since when.
+
+The first page also carries `waiting_conversations`, every conversation where something waits for a person, even old or archived, and `pinned_conversations`, those you pinned. A conversation is never in two of these arrays at once. Neither comes with `archived=only`.
+
+`GET /api/missions/<id>/works` returns the works of one conversation: those that wait for a person first, then those in progress, those that failed, and the rest. Each has its `title`, `project`, `state`, `waiting`, the `step` its task is at, all its `missions`, and the `mission` to open. `limit` takes 1 to 200 (50 by default).
+
+Both only return what your account can see, and an anonymous request is refused (401).
+
 ### Pinning a mission
 
 To keep a mission at the top of the chat's Missions list, right-click it and choose **Pin**. Pinned missions come first, the most recently pinned on top, then the others by latest activity; a small pin marks them. A pinned mission stays at the top however long ago it ran. **Unpin**, in the same menu, sends it back among the others.
@@ -201,7 +219,7 @@ An anonymous request is refused (401), and a mission you cannot read answers 404
 The lists name a mission by its title, in this order of precedence:
 
 1. the one you typed (**Rename** in the chat list's right-click menu), or the one an agent gave it with the `mission_rename` tool: the most recent applies, and Timon never replaces it;
-2. the one its launcher gave it: a Kanban task's title, a workflow node, `timon spawn --title "Short name"` or the `title` of `mission_spawn`. A mission an agent delegates without a title is named after the mission that delegated it, `<parent title> – <role> – #<n>`, where the role is the one set on the agent and `n` counts the missions that parent delegated. If the parent has no title yet when it delegates, its missions get theirs as soon as it does. A mission Timon opens to wake an agent is named the same way when the list places it under another mission;
+2. the one its launcher gave it: a Kanban task's title, a workflow node, `timon spawn --title "Short name"` or the `title` of `mission_spawn`. A mission an agent delegates without a title is named after the mission that delegated it, `<parent title> – <role> – #<n>`, where the role is the one set on the agent and `n` counts the missions that parent delegated. If the parent has no title yet when it delegates, its missions get theirs as soon as it does. A mission Timon opens to wake an agent is named the same way when the list places it under a mission that has a title; otherwise it takes the title of the task whose result it brings, or the first line of the message it delivers, followed by `(+n)` when `n` more messages came with it;
 3. the one Timon generates for a conversation you opened, from your first messages only (up to three), as soon as the agent starts on your message.
 
 Without any, the first line of the message is shown. In the chat's mission list, a title takes up to two lines and ends with an ellipsis beyond; hover it to read it whole. Which model writes the generated titles, and whether they are generated at all, is chosen in [Settings → Missions](settings.md#conversation-titles).
