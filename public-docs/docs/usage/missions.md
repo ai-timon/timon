@@ -317,6 +317,30 @@ Each accepted steer returns how it landed: `method: "live"` when the agent reads
 
 An agent in a team is also held to its team: it can read, write to, steer, stop or change its own missions, those of the agents of its team, of the agent that launched it and of the agent it reports to. Any other mission answers `mission_not_found`, even one it launched itself. This does not limit you, nor an agent that is in no team.
 
+## Asking a side question
+
+To ask something about a conversation without disturbing the agent, start your message with `/btw`:
+
+```text
+/btw why did it choose a cache here?
+```
+
+The answer shows in a **Side question** panel above the message box. The agent keeps working, it sees neither the question nor the answer, and nothing is added to the conversation. It works at any moment: during a turn, between two turns, or while a question or a permission request waits for you, which `/btw` never answers.
+
+- Write in the panel's field to go on. Up to 20 earlier exchanges go along with each new question.
+- **Copy the answer** is next to each answer. When a question failed, **Ask again** sends it once more.
+- The cross, or Escape, closes the panel. `/btw` alone opens it again, with its exchanges.
+
+The answer comes from the conversation only, without any tool: it cannot read a file, run a command or change anything. To have something done, send an ordinary message.
+
+Good to know:
+
+- The exchanges stay in the page: they are kept when you look at another conversation, and gone when you reload.
+- One side question at a time per conversation. A question takes at most 4,000 characters and no attachment; a passage added with **Quote in chat** goes with it.
+- Each question is a call to the conversation's model and counts toward your subscription. With Claude, Timon asks the running session when it can, which is faster; otherwise it sends the conversation, shortened in the middle when it is very long.
+- Side questions are not available with a remote provider.
+- If you have a skill named `btw`, the built-in command wins in the chat.
+
 ## Copying and replying to a message
 
 Hover a message to show its buttons; each one says what it does when you point at it. Under an agent's message:
