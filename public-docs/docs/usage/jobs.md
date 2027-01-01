@@ -63,6 +63,9 @@ The two **outside workstreams** lists count whole conversations. If one
 conversation started several pieces of work and one of them is linked, the
 others do not show there: have your agent link each piece as it starts it.
 
+Linked work also tells Timon which missions serve each workstream, without
+linking them one by one: see [Missions by goal](missions.md#missions-by-goal).
+
 ## Let an agent keep them up to date
 
 Attach the **timon_workstreams** MCP server to the agent that leads your

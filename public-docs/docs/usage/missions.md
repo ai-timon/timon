@@ -111,6 +111,18 @@ From the API, `GET /api/missions/find?q=<words or id>` returns the same rows (`l
 
 `GET /api/missions/days?month=2026-12&tz=Europe/Paris` returns in `days` the days of that month with at least one mission at work, such as `["2026-12-03", "2026-12-04"]`. `tz` is the time zone the days are counted in, the computer's by default; `agent` and `project` narrow it too.
 
+### Missions by goal
+
+When a plugin keeps your goals, as [Chantiers](jobs.md) does with its workstreams, Timon knows which missions serve each of them. You link a task to a workstream, and its missions follow: the ones that ran it, its review and its merge, and what they started. Nothing has to be linked mission by mission.
+
+`GET /api/missions/groups` returns:
+
+- `groups`: the open ones, then those closed in the last 7 days (`all=1` for every one). Each has its `id`, `title`, `project`, `progress`, `note` (the next step), `closed_at`, the number of its `missions`, how many are `working`, the ids of those `waiting` for a person, and `last_activity_at`;
+- `memberships`: for each mission id, its `group` and how it was found (`via`): `mission`, `task`, `todo`, `series` or `parent`. A conversation that only launched the work is under `started`, possibly for several groups, and is not counted in `missions`. Pass `ids=<id>,<id>,…` (up to 200) to ask about these missions only; without it, the latest 2,000 missions of the groups returned are placed, and `truncated` is `true` when there are more;
+- `failing`: the plugins that did not answer, whose groups are missing.
+
+`GET /api/missions/find?group=<group id>` lists the missions of one group, the last one that moved first, and combines with `q`, `since`, `until`, `limit` and `before`. Without such a plugin, `groups` is empty. Plugin authors: [Group missions by goal](../plugins/mission-groups.md).
+
 ### Reading the whole list through the API
 
 `GET /api/missions` returns the newest missions first, 100 by default. `limit` takes 1 to 1000; a value outside that range, or not a whole number, is refused with a 400 instead of being cut down. Next to `missions`, the response carries `has_more` and `next_cursor`: while `has_more` is `true`, pass `next_cursor` back as `before` to read the next page, until `next_cursor` is `null`. The pages follow each other without a mission twice or a mission skipped.

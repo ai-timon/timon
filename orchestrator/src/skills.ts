@@ -671,7 +671,7 @@ Pages, by use: \`overview\`, \`quickstart\` (first plugin, start here),
 \`secrets\`, \`providers\`, \`dictation\`, \`voice\` (call engines, speech synthesis, the call bubble), \`call-sphere-style\` (an orb for the call sphere, complete on its own), \`mascot-pack\`, \`team\` (a team of agents as data), \`remote-mcp\`,
 \`ui-documents\`, \`questions-notifications\`, \`memory\`, \`projects-series-worktrees\`,
 \`forge\` (a project's GitHub repository), \`kanban-pipelines\` (pipelines, step kinds, approvals), \`agents\` (shipping skills), \`missions-control\`, \`screen-and-chat\`,
-\`browser\`, \`events\`, \`contracts\` (calls between plugins), \`kanban-sync\`, \`webhooks\`, \`integrations\`, \`data-sources\` (live figures in blank widgets),
+\`browser\`, \`events\`, \`contracts\` (calls between plugins), \`kanban-sync\`, \`webhooks\`, \`integrations\`, \`data-sources\` (live figures in blank widgets), \`mission-groups\` (missions shown by goal),
 \`connections\`, \`automations\`, \`administration\`, \`project-sharing\` (who may
 see and act on a project), \`components\` (which existing component answers
 which need: read it before you write any interface), \`ui-kit\` (translations),
