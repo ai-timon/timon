@@ -2212,7 +2212,6 @@
     "gone": "{name} 이라는 시크릿이 없습니다.",
     "saved": "시크릿이 저장되었습니다.",
     "confirmDelete": "{name}을(를) 삭제하시겠습니까? 이를 사용하는 에이전트는 접근 권한을 잃습니다.",
-    "confirmDeleteValue": "{name}의 이 값을 삭제할까요?",
     "notConfigured": "설정 안 됨",
     "newTitle": "새 시크릿",
     "newHint": "프로젝트, 에이전트 또는 플러그인에 열기 전까지 아무도 받지 않습니다.",
@@ -2333,10 +2332,8 @@
       "none": "사용 가능한 항목 없음"
     },
     "access": {
-      "receivedBy": "받는 대상",
       "remove": "제거",
-      "addRecipient": "추가",
-      "deleteValue": "이 값 삭제"
+      "addRecipient": "추가"
     },
     "apart": {
       "title": "별도 값",
@@ -2367,6 +2364,10 @@
         "erase": "삭제",
         "fill": "브라우저에 입력"
       }
+    },
+    "vault": {
+      "count": "{count, plural, other {시크릿 #개}}",
+      "countToCheck": "확인 필요 {count}개"
     }
   },
   "pluginsPage": {

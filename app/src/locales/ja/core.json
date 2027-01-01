@@ -2212,7 +2212,6 @@
     "gone": "{name} という名前のシークレットはありません。",
     "saved": "シークレットを保存しました。",
     "confirmDelete": "{name} を削除しますか？これを使っているエージェントはアクセスを失います。",
-    "confirmDeleteValue": "{name} のこの値を削除しますか？",
     "notConfigured": "未設定",
     "newTitle": "新しいシークレット",
     "newHint": "プロジェクト、エージェント、プラグインに公開するまで、誰も受け取りません。",
@@ -2333,10 +2332,8 @@
       "none": "選択肢がありません"
     },
     "access": {
-      "receivedBy": "受け取り先",
       "remove": "削除",
-      "addRecipient": "追加",
-      "deleteValue": "この値を削除"
+      "addRecipient": "追加"
     },
     "apart": {
       "title": "別の値",
@@ -2367,6 +2364,10 @@
         "erase": "消去",
         "fill": "ブラウザで入力"
       }
+    },
+    "vault": {
+      "count": "{count, plural, other {シークレット # 件}}",
+      "countToCheck": "要確認 {count} 件"
     }
   },
   "pluginsPage": {

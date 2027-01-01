@@ -2212,7 +2212,6 @@
     "gone": "Não há nenhum segredo chamado {name}.",
     "saved": "Segredo salvo.",
     "confirmDelete": "Excluir {name}? Os agentes que dependem dele perderão o acesso.",
-    "confirmDeleteValue": "Excluir este valor de {name}?",
     "notConfigured": "não configurado",
     "newTitle": "Novo segredo",
     "newHint": "Ninguém o recebe até você abri-lo a um projeto, um agente ou um plugin.",
@@ -2333,10 +2332,8 @@
       "none": "nenhum disponível"
     },
     "access": {
-      "receivedBy": "Recebido por",
       "remove": "Remover",
-      "addRecipient": "Adicionar",
-      "deleteValue": "Excluir este valor"
+      "addRecipient": "Adicionar"
     },
     "apart": {
       "title": "Um valor à parte",
@@ -2367,6 +2364,10 @@
         "erase": "Apagado",
         "fill": "Digitado no navegador"
       }
+    },
+    "vault": {
+      "count": "{count, plural, one {# segredo} other {# segredos}}",
+      "countToCheck": "{count} para verificar"
     }
   },
   "pluginsPage": {

@@ -2212,7 +2212,6 @@
     "gone": "Es gibt kein Geheimnis namens {name}.",
     "saved": "Geheimnis gespeichert.",
     "confirmDelete": "{name} löschen? Agenten, die darauf angewiesen sind, verlieren den Zugriff.",
-    "confirmDeleteValue": "Diesen Wert von {name} löschen?",
     "notConfigured": "nicht konfiguriert",
     "newTitle": "Neues Geheimnis",
     "newHint": "Niemand erhält es, bis Sie es für ein Projekt, einen Agenten oder ein Plugin öffnen.",
@@ -2333,10 +2332,8 @@
       "none": "keiner verfügbar"
     },
     "access": {
-      "receivedBy": "Erhalten von",
       "remove": "Entfernen",
-      "addRecipient": "Hinzufügen",
-      "deleteValue": "Diesen Wert löschen"
+      "addRecipient": "Hinzufügen"
     },
     "apart": {
       "title": "Ein eigener Wert",
@@ -2367,6 +2364,10 @@
         "erase": "Gelöscht",
         "fill": "Im Browser eingegeben"
       }
+    },
+    "vault": {
+      "count": "{count, plural, one {# Secret} other {# Secrets}}",
+      "countToCheck": "{count} zu prüfen"
     }
   },
   "pluginsPage": {

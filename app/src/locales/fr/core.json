@@ -2504,7 +2504,9 @@
       "close": "Fermer",
       "expand": "Ouvrir en grand",
       "search": "Rechercher",
-      "pick": "Choisissez un secret pour voir qui peut l’utiliser."
+      "pick": "Choisissez un secret pour voir qui peut l’utiliser.",
+      "count": "{count, plural, one {# secret} other {# secrets}}",
+      "countToCheck": "{count} à vérifier"
     },
     "import": {
       "button": "Importer un fichier .env",
@@ -2535,7 +2537,6 @@
     "gone": "Aucun secret ne s’appelle {name}.",
     "saved": "Secret enregistré.",
     "confirmDelete": "Supprimer {name} ? Les agents qui en dépendent perdront l'accès.",
-    "confirmDeleteValue": "Supprimer cette valeur de {name} ?",
     "notConfigured": "non configuré",
     "newTitle": "Nouveau secret",
     "newHint": "Personne ne le reçoit tant que vous ne l’ouvrez pas à un projet, un agent ou un plugin.",
@@ -2656,10 +2657,8 @@
       "none": "aucun disponible"
     },
     "access": {
-      "receivedBy": "Reçu par",
       "remove": "Retirer",
-      "addRecipient": "Ajouter",
-      "deleteValue": "Supprimer cette valeur"
+      "addRecipient": "Ajouter"
     },
     "apart": {
       "title": "Une valeur à part",

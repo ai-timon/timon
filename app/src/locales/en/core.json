@@ -2504,7 +2504,9 @@
       "close": "Close",
       "expand": "Open the full page",
       "search": "Search",
-      "pick": "Pick a secret to see who can use it."
+      "pick": "Pick a secret to see who can use it.",
+      "count": "{count, plural, one {# secret} other {# secrets}}",
+      "countToCheck": "{count} to check"
     },
     "import": {
       "button": "Import a .env file",
@@ -2535,7 +2537,6 @@
     "gone": "There is no secret named {name}.",
     "saved": "Secret saved.",
     "confirmDelete": "Delete {name}? Agents that rely on it will lose access.",
-    "confirmDeleteValue": "Delete this value of {name}?",
     "notConfigured": "not configured",
     "newTitle": "New secret",
     "newHint": "Nobody receives it until you open it to a project, an agent or a plugin.",
@@ -2656,10 +2657,8 @@
       "none": "none available"
     },
     "access": {
-      "receivedBy": "Received by",
       "remove": "Remove",
-      "addRecipient": "Add",
-      "deleteValue": "Delete this value"
+      "addRecipient": "Add"
     },
     "apart": {
       "title": "A separate value",

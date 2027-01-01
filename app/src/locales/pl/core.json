@@ -2212,7 +2212,6 @@
     "gone": "Nie ma sekretu o nazwie {name}.",
     "saved": "Sekret zapisany.",
     "confirmDelete": "Usunąć {name}? Agenci, którzy na nim polegają, stracą dostęp.",
-    "confirmDeleteValue": "Usunąć tę wartość sekretu {name}?",
     "notConfigured": "nieskonfigurowany",
     "newTitle": "Nowy sekret",
     "newHint": "Nikt go nie dostaje, dopóki nie udostępnisz go projektowi, agentowi lub pluginowi.",
@@ -2333,10 +2332,8 @@
       "none": "brak dostępnych"
     },
     "access": {
-      "receivedBy": "Dostają",
       "remove": "Usuń",
-      "addRecipient": "Dodaj",
-      "deleteValue": "Usuń tę wartość"
+      "addRecipient": "Dodaj"
     },
     "apart": {
       "title": "Osobna wartość",
@@ -2367,6 +2364,10 @@
         "erase": "Usunięty",
         "fill": "Wpisany w przeglądarce"
       }
+    },
+    "vault": {
+      "count": "{count, plural, one {# sekret} few {# sekrety} many {# sekretów} other {# sekretu}}",
+      "countToCheck": "{count} do sprawdzenia"
     }
   },
   "pluginsPage": {

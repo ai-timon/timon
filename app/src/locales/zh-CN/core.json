@@ -2272,7 +2272,6 @@
     "gone": "没有名为 {name} 的密钥。",
     "saved": "机密已保存。",
     "confirmDelete": "删除 {name}？依赖它的智能体将无法再访问它。",
-    "confirmDeleteValue": "删除 {name} 的这个值？",
     "notConfigured": "未配置",
     "newTitle": "新建机密",
     "newHint": "在你把它开放给项目、智能体或插件之前，没有人能收到。",
@@ -2393,10 +2392,8 @@
       "none": "无可选项"
     },
     "access": {
-      "receivedBy": "接收方",
       "remove": "移除",
-      "addRecipient": "添加",
-      "deleteValue": "删除此值"
+      "addRecipient": "添加"
     },
     "apart": {
       "title": "单独的值",
@@ -2427,6 +2424,10 @@
         "erase": "已清除",
         "fill": "在浏览器中输入"
       }
+    },
+    "vault": {
+      "count": "{count, plural, other {# 个密钥}}",
+      "countToCheck": "{count} 个待检查"
     }
   },
   "pluginsPage": {

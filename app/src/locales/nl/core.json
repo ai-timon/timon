@@ -2212,7 +2212,6 @@
     "gone": "Er is geen geheim met de naam {name}.",
     "saved": "Geheim opgeslagen.",
     "confirmDelete": "{name} verwijderen? Agents die erop rekenen, verliezen de toegang.",
-    "confirmDeleteValue": "Deze waarde van {name} verwijderen?",
     "notConfigured": "niet ingesteld",
     "newTitle": "Nieuw geheim",
     "newHint": "Niemand ontvangt het totdat u het opent voor een project, een agent of een plugin.",
@@ -2333,10 +2332,8 @@
       "none": "geen beschikbaar"
     },
     "access": {
-      "receivedBy": "Ontvangen door",
       "remove": "Verwijderen",
-      "addRecipient": "Toevoegen",
-      "deleteValue": "Deze waarde verwijderen"
+      "addRecipient": "Toevoegen"
     },
     "apart": {
       "title": "Een aparte waarde",
@@ -2367,6 +2364,10 @@
         "erase": "Gewist",
         "fill": "In de browser getypt"
       }
+    },
+    "vault": {
+      "count": "{count, plural, one {# geheim} other {# geheimen}}",
+      "countToCheck": "{count} te controleren"
     }
   },
   "pluginsPage": {

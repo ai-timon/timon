@@ -2,20 +2,12 @@
 
 /**
  * Adding a condition to a secret: "Only on <backend>" or "Until <date>". The
- * same dialog extends an expiry from the "To handle" section: the end date is
+ * same step extends an expiry from the "To handle" section: the end date is
  * one per value, so setting a new one replaces the old.
  */
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Button } from '@/components/kit/actions/button';
+import { Input } from '@/components/kit/actions/input';
 import { t } from '@/lib/i18n';
 import {
   dayOf,
@@ -30,8 +22,9 @@ import {
 } from '@/lib/secrets';
 import { addCondition } from './api';
 import type { VaultEnv } from './env';
-import { SELECT_CLASS } from './recipient-picker';
 import type { useRun } from './use-run';
+import { VaultStep } from './vault-frame';
+import { VaultSelect } from './vault-select';
 
 export type ConditionRequest = {
   group: SecretGroup;
@@ -84,54 +77,42 @@ export function ConditionDialog({
   }
 
   return (
-    <Dialog open={request !== null} onOpenChange={(open) => { if (!open && !run.busy) onClose(); }}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            {t(request?.kind === 'expires_at' ? 'secretsPage.condition.extendTitle' : 'secretsPage.condition.addTitle')}
-          </DialogTitle>
-          <DialogDescription>{request?.group.name ?? ''}</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4 text-[13.5px]">
-          {request?.kind ? null : (
-            <select className={SELECT_CLASS} value={kind} onChange={(e) => setKind(e.target.value as ConditionKind)}>
-              <option value="backend" disabled={env.backends.length === 0}>{t('secretsPage.condition.backendKind')}</option>
-              <option value="expires_at">{t('secretsPage.condition.expiryKind')}</option>
-            </select>
-          )}
-          {kind === 'backend' ? (
-            <label className="flex flex-col gap-1">
-              <span className="text-[12px] text-muted-foreground">{t('secretsPage.condition.backendHint')}</span>
-              <select className={SELECT_CLASS} value={backend} onChange={(e) => setBackend(e.target.value)}>
-                {env.backends.map((b) => (
-                  <option key={b.value} value={b.value}>{b.label}</option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <label className="flex flex-col gap-1">
-              <span className="text-[12px] text-muted-foreground">{t('secretsPage.condition.expiryHint')}</span>
-              <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="w-44" />
-            </label>
-          )}
-          {rows.length > 1 && !request?.row ? (
-            <label className="flex flex-col gap-1">
-              <span className="text-[12px] text-muted-foreground">{t('secretsPage.condition.forValue')}</span>
-              <select className={SELECT_CLASS} value={rowId} onChange={(e) => setRowId(e.target.value)}>
-                {rows.map((r) => (
-                  <option key={r.id} value={r.id}>{rowLabel(r)}</option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" disabled={run.busy} onClick={onClose}>{t('common.cancel')}</Button>
-          <Button disabled={run.busy || !ready} onClick={() => void submit()}>
-            {t(request?.kind === 'expires_at' ? 'secretsPage.condition.extend' : 'secretsPage.condition.add')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <VaultStep
+      open={request !== null}
+      title={t(request?.kind === 'expires_at' ? 'secretsPage.condition.extendTitle' : 'secretsPage.condition.addTitle')}
+      description={request?.group.name ?? ''}
+      busy={run.busy}
+      onClose={onClose}
+      onSubmit={() => void submit()}
+      footer={<>
+        <Button variant="ghost" disabled={run.busy} onClick={onClose}>{t('common.cancel')}</Button>
+        <Button type="submit" variant="primary" loading={run.busy} disabled={!ready}>
+          {t(request?.kind === 'expires_at' ? 'secretsPage.condition.extend' : 'secretsPage.condition.add')}
+        </Button>
+      </>}
+    >
+      {request?.kind ? null : (
+        <VaultSelect aria-label={t('secretsPage.condition.addTitle')} value={kind} onChange={(e) => setKind(e.target.value as ConditionKind)}>
+          <option value="backend" disabled={env.backends.length === 0}>{t('secretsPage.condition.backendKind')}</option>
+          <option value="expires_at">{t('secretsPage.condition.expiryKind')}</option>
+        </VaultSelect>
+      )}
+      {kind === 'backend' ? (
+        <VaultSelect label={t('secretsPage.condition.backendKind')} help={t('secretsPage.condition.backendHint')} value={backend} onChange={(e) => setBackend(e.target.value)}>
+          {env.backends.map((b) => (
+            <option key={b.value} value={b.value}>{b.label}</option>
+          ))}
+        </VaultSelect>
+      ) : (
+        <Input type="date" label={t('secretsPage.condition.expiryKind')} help={t('secretsPage.condition.expiryHint')} value={day} onChange={(e) => setDay(e.target.value)} />
+      )}
+      {rows.length > 1 && !request?.row ? (
+        <VaultSelect label={t('secretsPage.condition.forValue')} value={rowId} onChange={(e) => setRowId(e.target.value)}>
+          {rows.map((r) => (
+            <option key={r.id} value={r.id}>{rowLabel(r)}</option>
+          ))}
+        </VaultSelect>
+      ) : null}
+    </VaultStep>
   );
 }

@@ -5,9 +5,7 @@ import { useEffect, useMemo } from 'react';
 import { t } from '@/lib/i18n';
 import { RECIPIENT_LABEL_KEYS, type RecipientKind } from '@/lib/secrets';
 import type { VaultEnv } from './env';
-
-export const SELECT_CLASS =
-  'h-9 rounded-md border border-input bg-background px-2 text-[13px] [@media_(pointer:coarse)]:text-[16px]';
+import { VaultSelect } from './vault-select';
 
 export type Recipient = { kind: RecipientKind; ref: string };
 
@@ -42,9 +40,8 @@ export function RecipientPicker({
   }, [options]);
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <select
-        className={SELECT_CLASS}
+    <div className="grid min-w-0 gap-2 [&:has(>*+*)]:sm:grid-cols-2">
+      <VaultSelect
         aria-label={t('secretsPage.recipient.kindLabel')}
         value={value.kind}
         onChange={(e) => onChange({ kind: e.target.value as RecipientKind, ref: '' })}
@@ -52,10 +49,9 @@ export function RecipientPicker({
         {kinds.map((k) => (
           <option key={k} value={k}>{t(RECIPIENT_LABEL_KEYS[k])}</option>
         ))}
-      </select>
+      </VaultSelect>
       {value.kind === 'everyone' ? null : (
-        <select
-          className={`${SELECT_CLASS} min-w-[10rem]`}
+        <VaultSelect
           aria-label={t('secretsPage.recipient.refLabel')}
           value={value.ref}
           onChange={(e) => onChange({ kind: value.kind, ref: e.target.value })}
@@ -64,7 +60,7 @@ export function RecipientPicker({
           {options.map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
           ))}
-        </select>
+        </VaultSelect>
       )}
     </div>
   );
