@@ -122,9 +122,12 @@ export async function fetchCatalogArchive(entry: Pick<IndexVersion, 'url' | 'siz
       if (isRedirect(res.status)) {
         await res.body?.cancel().catch(() => undefined);
         if (options.licensed) throw new ArchiveError('redirect', 'the archive redirected a request made under licence');
+        // An empty address resolves to the current one: the same request would be repeated.
+        const location = res.headers.get('location')?.trim();
+        if (!location) throw new ArchiveError('redirect', 'the archive redirected without an address');
         let next: URL;
         try {
-          next = new URL(res.headers.get('location') ?? '', target);
+          next = new URL(location, target);
         } catch {
           throw new ArchiveError('redirect', 'the archive redirected to an invalid address');
         }
