@@ -131,6 +131,16 @@ test('the launch command is the package executable, the AppImage file, or Electr
   assert.equal(shortcutIsOf(ID, null), false);
 });
 
+test('Windows arguments: a trailing backslash never escapes the closing quote', () => {
+  assert.equal(windowsArgs(['C:\\My App\\', 'arg2']), '"C:\\My App\\\\" arg2');
+  assert.equal(windowsArgs(['C:\\My App\\\\', 'arg2']), '"C:\\My App\\\\\\\\" arg2');
+  // Backslashes are literal unless a quote follows: inner ones, and those of an unquoted argument, stay single.
+  assert.equal(windowsArgs(['C:\\My App\\bin', 'C:\\App\\', LINK]), `"C:\\My App\\bin" C:\\App\\ ${LINK}`);
+  // A quote is still refused rather than escaped, whatever precedes it.
+  assert.throws(() => windowsArgs(['a\\"b']), /quote/);
+  assert.throws(() => windowsArgs(['']), /empty/);
+});
+
 test('Linux: install writes the entry and tagged icons, a rename rewrites them, a repair restores them, uninstall removes them twice over', async () => {
   const root = sandbox();
   try {
