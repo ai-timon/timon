@@ -40,7 +40,7 @@ ctx.chatCommands.register({
 | `argumentHint` | Optional. What to type after the command, 100 characters at most. |
 | `run` | Called when the person sends the command. It has 30 seconds. |
 
-`run` receives `missionId`, `agent`, `args` (what follows the command), `newConversation` and a `signal`. It answers one of two things:
+`run` receives `missionId`, `agent`, `args` (what follows the command), `newConversation`, `locale` (the language the person reads Timon in, such as `fr` or `pt-BR`, to answer in it) and a `signal`. It answers one of two things:
 
 - `{ kind: 'done', message }`: the command is over. The agent receives nothing, and `message` is shown in the conversation (1,000 characters at most). Files attached to the message are dropped.
 - `{ kind: 'send', text, instructions }`: the agent receives a turn. `text` is what the conversation shows as the person's message; `instructions`, optional, goes before it, folded.

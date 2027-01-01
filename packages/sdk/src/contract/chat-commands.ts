@@ -14,6 +14,8 @@ export type PluginChatCommandCall = {
   readonly args: string;
   /** The command opens a conversation: nothing was said in it before. */
   readonly newConversation: boolean;
+  /** The language the person reads Timon in, to answer in it: `fr`, `pt-BR`. `en` when it is not known. */
+  readonly locale: string;
   /** Aborted after 30 seconds, and when the plugin unloads. */
   readonly signal: AbortSignal;
 };

@@ -5,7 +5,7 @@ import { loadRequestScope } from './next-request-scope-test';
 
 (globalThis as unknown as { AsyncLocalStorage: unknown }).AsyncLocalStorage = AsyncLocalStorage;
 
-test('login and binary proxy relay only the browser user-agent alongside session auth', async (ctx) => {
+test('login and binary proxy relay only the browser user-agent and its language alongside session auth', async (ctx) => {
   const requestAsyncStorage = await loadRequestScope();
   const { POST } = await import('../app/api/ui/auth/login/route');
   const { proxyBinary } = await import('./ui/proxy');
@@ -21,6 +21,7 @@ test('login and binary proxy relay only the browser user-agent alongside session
         'x-forwarded-for': '192.0.2.1', 'x-real-ip': '192.0.2.2', 'x-custom': 'private',
       });
       if (userAgent) headers.set('user-agent', userAgent);
+      if (session) headers.set('accept-language', 'fr-CA,en;q=0.5');
       await requestAsyncStorage.run({ headers, cookies: { get: (name: string) => name === 'timon_session' && session ? { value: session } : undefined } } as never, async () => {
         const response = await POST(new Request('http://localhost/api/ui/auth/login', {
           method: 'POST', body: JSON.stringify({ email: 'test@example.test', password: 'test' }),
@@ -31,6 +32,8 @@ test('login and binary proxy relay only the browser user-agent alongside session
       const expected = {
         ...(session ? { cookie: `timon_session=${session}` } : {}),
         ...(userAgent ? { 'user-agent': userAgent } : {}),
+        // The language Timon is shown in, never the browser's raw list.
+        'accept-language': session ? 'fr' : 'en',
       };
       assert.deepEqual(calls.at(-2)?.headers, { ...expected, 'content-type': 'application/json' });
       assert.deepEqual(calls.at(-1)?.headers, expected);

@@ -62,8 +62,10 @@ test('the command is told the conversation and the arguments, and runs in the na
   assert.deepEqual(outcome, { kind: 'done', receipt: { name: 'goal', plugin: 'goals', message: 'Goal set.' } });
   assert.equal(calls.length, 1);
   const { signal, ...call } = calls[0]!;
-  assert.deepEqual(call, { missionId: 'm-1', agent: 'timon.coder', args: 'ship it\nwith tests', newConversation: true, owner: ada.id });
+  assert.deepEqual(call, { missionId: 'm-1', agent: 'timon.coder', args: 'ship it\nwith tests', newConversation: true, locale: 'en', owner: ada.id });
   assert.equal(signal.aborted, false);
+  await runChatCommand('/goal', { ...person(ada), locale: 'pt-BR' }, HERE);
+  assert.equal(calls.at(-1)!.locale, 'pt-BR');
   assert.equal(await runChatCommand('please /goal ship it', person(ada), HERE), null, 'a command opens the message');
   assert.equal(await runChatCommand('/goals', person(ada), HERE), null);
   assert.equal(await runChatCommand('/other:goal x', person(ada), HERE), null, 'the plugin named is not the one that answers');

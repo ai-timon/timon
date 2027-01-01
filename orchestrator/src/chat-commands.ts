@@ -185,7 +185,7 @@ export async function runChatCommand(
       (signal) => {
         // Before the plugin's own listeners, which may run in this identity.
         signal.addEventListener('abort', settle, { once: true });
-        return command.run(Object.freeze({ missionId, agent, args, newConversation, signal }));
+        return command.run(Object.freeze({ missionId, agent, args, newConversation, locale: caller.locale ?? 'en', signal }));
       },
       { timeoutMs: RUN_TIMEOUT_MS, signals: [command.signal] },
     )).finally(settle);
