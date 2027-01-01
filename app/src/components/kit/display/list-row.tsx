@@ -6,6 +6,7 @@ import { cn } from '../cn';
 import { KIT_DISABLED, KIT_FILL, KIT_FOCUS_INSET } from '../states';
 
 const SWIPE_DISTANCE = 48;
+const LINES = { 1: 'block truncate', 2: 'line-clamp-2 break-words' } as const;
 
 type RowContent = {
   title: string;
@@ -19,6 +20,11 @@ type RowContent = {
   /** `start`: the dot has a column of its own before the head, as in the bell's list. */
   unreadColumn?: 'start' | 'end';
   read?: boolean;
+  /** `2`: what belongs to the row above it. Quieter and lower; the status and the line under the title wrap together. */
+  level?: 1 | 2;
+  /** How many lines each text may take before it is cut. */
+  titleLines?: 1 | 2;
+  subtitleLines?: 1 | 2;
   onSwipe?: () => void;
 };
 
@@ -42,12 +48,14 @@ function moveOption(event: KeyboardEvent<HTMLButtonElement>): void {
 }
 
 export function ListRow({
-  title, subtitle, status, time, head, variant = 'default', unread = variant === 'unread', unreadColumn = 'end', read, onSwipe, className, ...props
+  title, subtitle, status, time, head, variant = 'default', unread = variant === 'unread', unreadColumn = 'end', read, level = 1, titleLines = 1, subtitleLines = 1, onSwipe, className, ...props
 }: ListRowProps): ReactElement {
   const start = useRef<{ x: number; y: number } | null>(null);
   const selected = variant === 'selected';
+  const nested = level === 2;
   const classes = cn(
-    'flex min-h-16 w-full min-w-0 items-center gap-3 rounded-kit-item px-3 py-2 text-start sm:min-h-kit-list-row-height',
+    'flex w-full min-w-0 items-center gap-3 rounded-kit-item px-3 py-2 text-start',
+    nested ? 'min-h-kit-row-height kit-coarse:min-h-kit-touch-target' : 'min-h-16 sm:min-h-kit-list-row-height',
     'motion-safe:animate-in motion-safe:slide-in-from-top-1 motion-safe:[animation-duration:var(--kit-duration-base)] motion-safe:kit-press:scale-[.99]',
     '[&_[data-time]]:kit-hover:text-kit-muted-foreground [&_[data-secondary]]:kit-press:text-kit-foreground-2',
     selected ? '[--kit-fill:var(--kit-surface-4)]' : '[--kit-fill:transparent]',
@@ -61,11 +69,11 @@ export function ListRow({
       {leading && <span className="flex h-5 w-kit-dot-size shrink-0 items-center self-start">{unread && dot}</span>}
       {head && <span aria-hidden="true" className="size-8 shrink-0 [&>*]:size-full">{head}</span>}
       <span className="min-w-0 flex-1">
-        <span data-title="" className={cn('block truncate text-kit-ui', read && !unread ? 'font-medium text-kit-foreground-2' : 'font-semibold text-kit-foreground')}>{title}</span>
+        <span data-title="" className={cn(LINES[titleLines], 'text-kit-ui', (read || nested) && !unread ? 'font-medium text-kit-foreground-2' : 'font-semibold text-kit-foreground')}>{title}</span>
         {(subtitle != null || status) && (
-          <span className={cn('flex items-center gap-2', status && 'mt-0.5')}>
+          <span className={cn('flex items-center gap-2', nested && 'flex-wrap gap-y-0', status && 'mt-0.5')}>
             {status && <span className="flex shrink-0">{status}</span>}
-            {subtitle != null && <span data-secondary="" className="block min-w-0 truncate text-kit-small text-kit-muted-foreground">{subtitle}</span>}
+            {subtitle != null && <span data-secondary="" className={cn(LINES[subtitleLines], 'min-w-0 text-kit-small text-kit-muted-foreground')}>{subtitle}</span>}
           </span>
         )}
       </span>
