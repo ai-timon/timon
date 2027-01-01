@@ -50,10 +50,14 @@ export function persistentCopyOf(cookie: Cookie, now = Date.now()): CookiesSetDe
 
 /** One diagnostic line: name, domain and lifetime. Never the value. */
 export function describeCookie(cookie: Pick<Cookie, 'name' | 'domain' | 'session' | 'expirationDate'>): string {
-  const lifetime = cookie.session || cookie.expirationDate === undefined
-    ? 'session'
-    : new Date(cookie.expirationDate * 1000).toISOString();
+  const lifetime = cookie.session || cookie.expirationDate === undefined ? 'session' : describeExpiry(cookie.expirationDate);
   return `${cookie.name}@${cookie.domain ?? '?'} (${lifetime})`;
+}
+
+/** `toISOString` throws on a date out of range: one damaged cookie must not stop the profile from opening. */
+function describeExpiry(seconds: number): string {
+  const date = new Date(seconds * 1000);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : 'invalid expiry';
 }
 
 /** Profile summary for the shell log: counts always, names and expiry only on request. */

@@ -59,6 +59,21 @@ test('diagnostics name the cookie, its domain and lifetime, never its value', ()
   for (const line of [detailed, summary]) assert.ok(!line.includes('secret-value'));
 });
 
+test('an expiry no Date can hold is reported as invalid instead of throwing', () => {
+  const valid = cookie({ name: 'ct0', session: false, expirationDate: NOW / 1000 });
+  for (const expirationDate of [1e13, -1e13, NaN, Infinity]) {
+    const broken = cookie({ name: 'far', session: false, expirationDate });
+    assert.equal(describeCookie(broken), 'far@x.com (invalid expiry)', String(expirationDate));
+    assert.equal(
+      describeCookieJar([broken, valid], true),
+      `2 cookie(s), 0 session-only: far@x.com (invalid expiry), ct0@x.com (${new Date(NOW).toISOString()})`,
+      'the other cookies are still described',
+    );
+  }
+  // The last second a Date can represent is still a date.
+  assert.equal(describeCookie(cookie({ session: false, expirationDate: 8.64e12 })), 'auth@x.com (+275760-09-13T00:00:00.000Z)');
+});
+
 /** A cookie store that records the order of its calls and answers after a chosen delay (or never). */
 function fakeStore(jar: Cookie[], behaviour: { setDelay?: (index: number) => number; hang?: Set<'get' | 'set' | 'flush'>; failSet?: (index: number) => boolean } = {}) {
   const calls: string[] = [];
