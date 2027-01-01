@@ -16,7 +16,7 @@ calls the service once the destination is approved.
 ## Try it
 
 1. Install and enable the plugin.
-2. In **Settings › Secrets › Connections**, add an *Example service* with its URL
+2. In **Settings › Integrations › Connections**, add an *Example service* with its URL
    and key. The key goes to the daemon's vault and is never shown again.
 3. An administrator approves the address in the same pane (or the operator sets
    `pluginPolicy.http.connectionApproval: "owner"` to let users approve their own).

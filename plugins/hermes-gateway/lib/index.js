@@ -55,7 +55,7 @@ function retryAfter(response) {
 }
 function describeStatus(status, code, hermesMessage, profile) {
   if (status === 401 || status === 403) {
-    return profile === "default" ? "The Hermes gateway refused the API key. Check the key of your connection in Settings › Secrets › Connections." : `The Hermes gateway refused the API key for profile "${profile}". A profile has its own key: check it in Settings › Secrets › Connections.`;
+    return profile === "default" ? "The Hermes gateway refused the API key. Check the key of your connection in Settings › Integrations › Connections." : `The Hermes gateway refused the API key for profile "${profile}". A profile has its own key: check it in Settings › Integrations › Connections.`;
   }
   if (status === 404 && code !== "run_not_found") {
     return profile === "default" ? "The Hermes gateway does not serve this address. Check the URL of your connection, and that its API server is enabled." : `The Hermes gateway does not know the profile "${profile}". Check the profile name of your connection.`;
@@ -232,7 +232,7 @@ function sessionKeyFor(ownerUserId) {
 function usable(connection) {
   return connection.enabled && connection.approval === "approved";
 }
-var NO_CONNECTION = "No Hermes gateway is configured for your account: add one in Settings › Secrets › Connections.";
+var NO_CONNECTION = "No Hermes gateway is configured for your account: add one in Settings › Integrations › Connections.";
 var NOT_YOUR_CONNECTION = "This Hermes agent is tied to one gateway connection, and your account has no such connection: it was deleted, or it belongs to another account. Use your own Hermes agents (Settings › Hermes Gateway › Add my Hermes agents to Timon).";
 function pickConnection(mine, model) {
   const wanted = parseModel(model);
@@ -252,7 +252,7 @@ function pickConnection(mine, model) {
   const profile = wanted?.profile ?? null;
   const candidates = profile ? mine.filter((c) => connectionProfile(c) === profile) : mine;
   if (candidates.length === 0) {
-    throw new UserFacingError(`None of your Hermes gateway connections serves the profile "${profile}": add one with that profile in Settings › Secrets › Connections.`);
+    throw new UserFacingError(`None of your Hermes gateway connections serves the profile "${profile}": add one with that profile in Settings › Integrations › Connections.`);
   }
   const live = candidates.filter(usable);
   const pick = profile ? live[0] : live.find((c) => connectionProfile(c) === DEFAULT_PROFILE) ?? live[0];
@@ -261,12 +261,12 @@ function pickConnection(mine, model) {
 }
 function unusableReason(connection) {
   if (connection.approval === "pending") {
-    return "Your Hermes gateway connection is waiting for an administrator to approve its address (Settings › Secrets › Connections).";
+    return "Your Hermes gateway connection is waiting for an administrator to approve its address (Settings › Integrations › Connections).";
   }
   if (connection.approval === "rejected") {
-    return "An administrator refused the address of your Hermes gateway connection (Settings › Secrets › Connections).";
+    return "An administrator refused the address of your Hermes gateway connection (Settings › Integrations › Connections).";
   }
-  return "Your Hermes gateway connection is turned off (Settings › Secrets › Connections).";
+  return "Your Hermes gateway connection is turned off (Settings › Integrations › Connections).";
 }
 async function resolveTarget(connections, typeId, launch, model) {
   if (!launch || launch.kind !== "mission") {
@@ -286,7 +286,7 @@ async function resolveTarget(connections, typeId, launch, model) {
   }
   const pick = pickConnection(mine, model);
   const key = await connections.userSecret(owner, pick.id, SECRET_KEY);
-  if (!key) throw new UserFacingError("Your Hermes gateway connection has no API key: set it in Settings › Secrets › Connections.");
+  if (!key) throw new UserFacingError("Your Hermes gateway connection has no API key: set it in Settings › Integrations › Connections.");
   const profile = connectionProfile(pick);
   const { root, base } = targetUrls(pick.url, profile);
   return { root, base, profile, key, sessionKey: sessionKeyFor(owner) };
@@ -1286,7 +1286,7 @@ function apply(ctx) {
     defaultModel: "hermes/default",
     models: [{ slug: "hermes/default", label: "Hermes — default profile" }],
     slugPrefixes: ["hermes/"],
-    subscription: { note: "Runs on your own Hermes gateway: its models, its tools, its key (Settings › Secrets › Connections)." }
+    subscription: { note: "Runs on your own Hermes gateway: its models, its tools, its key (Settings › Integrations › Connections)." }
   });
   ctx.connections.registerType(connectionType());
   const router = ctx.router();
