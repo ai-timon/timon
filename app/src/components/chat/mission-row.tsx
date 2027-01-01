@@ -28,6 +28,7 @@ import { Slot, SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { MISSION_ROW_SLOT } from '@/lib/plugin-host/slots';
 import { HumanFace, humanSpeaker } from './human-speaker';
 import { MissionPinnedMark } from './mission-marks';
+import { MissionRowProvider, useMissionRow, type MissionRowValue } from './mission-row-context';
 import type { MissionSummary } from './chat-types';
 import { useWorks } from './use-mission-list';
 
@@ -71,29 +72,8 @@ function useHost(): MissionRowHost {
   return host;
 }
 
-/** What an occupant of `mission.row` draws. Every text is ready to show. */
-export type MissionRowValue = {
-  mission: ListedMission;
-  title: string;
-  agent: { name: string; label: string };
-  /** Named only when it is not the one the list is about. */
-  project: string | null;
-  /** The group of missions it belongs to, where the list does not already say it. */
-  group: string | null;
-  state: Status;
-  /** Why it deserves a look; null when it is at rest. */
-  stateLabel: string | null;
-  time: string;
-  selected: boolean;
-  open: () => void;
-};
-
-const MissionRowContext = createContext<(MissionRowValue & { head: ReactNode; marks: ReactNode; at: number }) | null>(null);
-
-/** Readable by a plugin that takes the slot. `null` outside a line. */
-export function useMissionRow(): MissionRowValue | null {
-  return useContext(MissionRowContext);
-}
+/** What the product's own line draws beside the words: nodes a plugin has no use for. */
+const ProductPartsContext = createContext<{ head: ReactNode; marks: ReactNode } | null>(null);
 
 export function waitLabel(waits: readonly MissionWait[]): string {
   const kind = waits[0]?.kind ?? 'question';
@@ -105,13 +85,13 @@ function timeOf(at: number, dated: boolean): string {
   return dated && dayOf(at) !== dayOf(Date.now()) ? formatDate(at, { day: 'numeric', month: 'short' }) : formatTime(at);
 }
 
-function stateOf(mission: ListedMission, host: MissionRowHost): { state: Status; label: string | null } {
+function stateOf(mission: ListedMission, host: MissionRowHost): { state: MissionRowValue['state']; label: string | null } {
   const waits = mission.conversation?.waiting ?? [];
   if (waits.length > 0) return { state: 'waiting', label: waitLabel(waits) };
   if (!mission.conversation && mission.pending_action_at) return { state: 'waiting', label: t('missionList.wait.permission') };
   const working = mission.id === host.currentMissionId && host.thinking !== undefined ? host.thinking : mission.conversation ? mission.conversation.state === 'working' : mission.turn_active === true;
   if (working) return { state: 'working', label: t('missionRail.working') };
-  return mission.conversation?.state === 'failed' ? { state: 'blocked', label: t('missionList.failed') } : { state: 'idle', label: null };
+  return mission.conversation?.state === 'failed' ? { state: 'failed', label: t('missionList.failed') } : { state: 'idle', label: null };
 }
 
 export function MissionRow({ mission, group = null, dated = false, where = 'conversation', attention = false, earlier, flat = false }: {
@@ -151,11 +131,11 @@ export function MissionRow({ mission, group = null, dated = false, where = 'conv
       : { id: mission.id, action: own?.action_id ?? mission.pending_action_id ?? null };
     host.onPick(target.id, target.action);
   };
-  const value = {
-    mission, title, agent: { name: agentName, label: identity.label }, project, group, state, stateLabel: label,
-    time: timeOf(at, dated), selected, open: onPick, at,
-    head: host.showAvatar ? <ActiveAgentAvatar identity={identity} state={working ? 'thinking' : 'idle'} size="md" /> : undefined,
-    marks: <Marks mission={mission} viewer={host.viewer} />,
+  const value: MissionRowValue = {
+    id: mission.id, title, agent: { name: agentName, label: identity.label }, project, group,
+    state, stateLabel: label, time: timeOf(at, dated), at, selected,
+    pinned: mission.pinned_at != null, archived: mission.archived === true,
+    works: mission.conversation?.works ?? NO_WORKS, open: onPick,
   };
 
   return (
@@ -171,9 +151,14 @@ export function MissionRow({ mission, group = null, dated = false, where = 'conv
       >
         {host.renaming?.id === mission.id ? host.renaming.field : (
           <>
-            <MissionRowContext.Provider value={value}>
-              {replaced ? <SlotSingle name={MISSION_ROW_SLOT} /> : <ProductMissionRow />}
-            </MissionRowContext.Provider>
+            <MissionRowProvider value={value}>
+              <ProductPartsContext.Provider value={{
+                head: host.showAvatar ? <ActiveAgentAvatar identity={identity} state={working ? 'thinking' : 'idle'} size="md" /> : undefined,
+                marks: <Marks mission={mission} viewer={host.viewer} />,
+              }}>
+                {replaced ? <SlotSingle name={MISSION_ROW_SLOT} /> : <ProductMissionRow />}
+              </ProductPartsContext.Provider>
+            </MissionRowProvider>
             <RowActions mission={mission} />
           </>
         )}
@@ -192,21 +177,24 @@ export function MissionRow({ mission, group = null, dated = false, where = 'conv
   );
 }
 
+const NO_WORKS = { total: 0, waiting: 0, working: 0, failed: 0 };
+const DOT: Record<MissionRowValue['state'], Status> = { waiting: 'waiting', working: 'working', failed: 'blocked', idle: 'idle' };
 const PANEL = 'mb-1 rounded-kit-card bg-kit-surface-1 p-1';
 
 /** The product's line, the fallback of `mission.row`. */
 export function ProductMissionRow(): ReactElement | null {
-  const row = useContext(MissionRowContext);
+  const row = useMissionRow();
+  const parts = useContext(ProductPartsContext);
   if (!row) return null;
   const words = [row.group, row.stateLabel && row.group ? null : row.agent.label, row.project].filter(Boolean).join(' · ');
   return (
     <ListRow
       title={row.title.slice(0, 200)}
       titleLines={2}
-      head={row.head}
+      head={parts?.head}
       variant={row.selected ? 'selected' : 'default'}
-      status={row.stateLabel ? <StatusDot state={row.state} label={row.stateLabel} /> : row.mission.archived ? <Tag family="sand" label={t('missionSearch.archived')} className="px-2" /> : undefined}
-      subtitle={<span className="flex min-w-0 items-center gap-1.5">{row.marks}<span className="truncate">{words}</span></span>}
+      status={row.stateLabel ? <StatusDot state={DOT[row.state]} label={row.stateLabel} /> : row.archived ? <Tag family="sand" label={t('missionSearch.archived')} className="px-2" /> : undefined}
+      subtitle={<span className="flex min-w-0 items-center gap-1.5">{parts?.marks}<span className="truncate">{words}</span></span>}
       time={<span title={formatDateTime(row.at)} suppressHydrationWarning>{row.time}</span>}
       onClick={row.open}
       className="px-2"
