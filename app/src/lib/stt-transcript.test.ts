@@ -35,6 +35,33 @@ test('partial overlap: only the new tail is glued', () => {
   );
 });
 
+test('a word that merely starts with the previous text is not a rewrite', () => {
+  assert.equal(mergeSegments(['cat', 'caterpillar']), 'cat caterpillar');
+});
+
+test('a word that is merely the tail of the last one is kept', () => {
+  assert.equal(mergeSegments(['check the dashboard', 'board']), 'check the dashboard board');
+});
+
+test('partial overlap across an apostrophe or a hyphen keeps every new word', () => {
+  assert.equal(mergeSegments(["we don't stop", "don't stop now"]), "we don't stop now");
+  assert.equal(mergeSegments(['a well-known', 'well-known fact']), 'a well-known fact');
+});
+
+test('an overlap that ends inside a compound keeps the rest of the compound', () => {
+  assert.equal(mergeSegments(['this is well', 'is well-Known fact']), 'this is well Known fact');
+  assert.equal(mergeSegments(['this is well', 'is well-known']), 'this is well known');
+});
+
+test('partial overlap: a token without any word does not count as one', () => {
+  assert.equal(mergeSegments(['ok un test', '- un test de voix']), 'ok un test de voix');
+  assert.equal(mergeSegments(['ok un test', 'un - test de voix']), 'ok un test de voix');
+});
+
+test('punctuation-only entries ignored', () => {
+  assert.equal(mergeSegments(['...', 'ok', ' - ', 'ok.', '?']), 'ok.');
+});
+
 test('empty entries ignored', () => {
   assert.equal(mergeSegments(['', null, '  ', 'ok', undefined]), 'ok');
 });
