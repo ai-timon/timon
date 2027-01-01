@@ -46,7 +46,8 @@ import { agentAvatarSchema, applyAgentAvatar } from '../agent-avatar.js';
 import { catalogKeeping, mascotPartCatalog, parseAgentAvatar, parseAgentLook, type AgentAvatarMode, type AgentLook } from '../agent-look.js';
 import { checkReportsTo } from '../reports-to.js';
 import { parseAgentDisplayName } from '../agent-display-name.js';
-import { mainSeatRemovalRefusal, renameAgentKeepingSeat } from '../main-agent.js';
+import { ORCHESTRATOR_ROLE_REFUSAL } from '../delegation-guard.js';
+import { isMainSeatName, mainAgentName, mainSeatRemovalRefusal, renameAgentKeepingSeat } from '../main-agent.js';
 import { agentConfigRefusal, RESTRICTED } from '../users/privileged-overrides.js';
 import { withWriteOrigin } from '../write-origin.js';
 import { pluginAgentOrigin } from './agent-origin.js';
@@ -227,6 +228,13 @@ export function agentsFor(scope: AgentCallerScope): ScopedAgents {
     }
   };
 
+  /** The main seat is found by name when nobody holds it: that name is a superadmin's to give, in person. */
+  const assertNotSeatName = (name: string, renamed: string | null = null): void => {
+    if ((scope.superadmin && !currentPluginCallerMission()) || !isMainSeatName(name)) return;
+    if (renamed !== null && mainAgentName()?.toLowerCase() === renamed.toLowerCase()) return;
+    throw new PluginAgentError('forbidden', `"${name}" is a name of the main orchestrator`);
+  };
+
   /** Config fields of an input, checked; `current` is the agent being edited. */
   const configOf = (fields: z.infer<typeof PatchSchema>, current: AgentConfig | null, selfName: string): Partial<AgentConfig> => {
     const cfg: Record<string, unknown> = {};
@@ -234,6 +242,9 @@ export function agentsFor(scope: AgentCallerScope): ScopedAgents {
       if (!getRole(fields.role)) throw new PluginAgentError('invalid', `unknown role: ${fields.role}`);
       if (fields.role === 'orchestrator' && !scope.superadmin) {
         throw new PluginAgentError('forbidden', 'only a superadmin may create or make an orchestrator');
+      }
+      if (fields.role === 'orchestrator' && current?.role !== 'orchestrator' && currentPluginCallerMission()) {
+        throw new PluginAgentError('forbidden', ORCHESTRATOR_ROLE_REFUSAL);
       }
       cfg.role = fields.role;
     }
@@ -370,6 +381,7 @@ export function agentsFor(scope: AgentCallerScope): ScopedAgents {
       if (existsSync(agentDir(canonicalAgentName(fields.name)))) {
         throw new PluginAgentError('conflict', `agent already exists: ${fields.name}`);
       }
+      assertNotSeatName(fields.name);
       if (fields.skills) checkSkills(fields.skills);
       const cfg = configOf(fields, null, fields.name) as AgentConfig;
       const { getAgent, upsertAgent } = await import('../agent.js');
@@ -427,6 +439,7 @@ export function agentsFor(scope: AgentCallerScope): ScopedAgents {
       if (agentNameKey(clash) !== agentNameKey(target) && existsSync(agentDir(clash))) {
         throw new PluginAgentError('conflict', `agent already exists: ${fresh}`);
       }
+      assertNotSeatName(fresh, target);
       const result = renameAgentKeepingSeat(target, fresh);
       if (!result.ok) throw new PluginAgentError('conflict', result.error ?? 'rename refused');
       const { getAgent } = await import('../agent.js');

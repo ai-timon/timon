@@ -40,10 +40,12 @@ import {
   type CwdWarning,
 } from '../project-service.js';
 import { listProjects, projectIcon, readRoles, type RoleSpec } from '../projects.js';
+import { missionDelegationRefusal } from '../delegation-guard.js';
 import { agentConfigRefusal, RESTRICTED } from '../users/privileged-overrides.js';
 import { agentVisibleTo, foldersOutOfReach } from '../users/agent-access.js';
 import { projectAllows, visibleProjectSlugs } from '../users/project-access.js';
 import { listWorkspaceRecords } from '../workspaces.js';
+import { currentPluginCallerMission } from './als.js';
 
 import type {
   PluginProject, PluginWorkspace, PluginProjectInput, PluginProjectPatch, PluginProjectWarning,
@@ -252,6 +254,13 @@ export function projectsFor(scope: ProjectCallerScope): ScopedProjects {
         if (fields.permissionMode !== undefined) {
           if (typeof fields.permissionMode !== 'string' || !fields.permissionMode) throw new PluginProjectError('invalid', 'role: permissionMode must be a non-empty string');
           rawSpec.permission_mode = fields.permissionMode;
+        }
+        // As on the route: a mission pins only an agent it may hand work to.
+        const mission = currentPluginCallerMission();
+        const held = readRoles(row.slug)[role as keyof ReturnType<typeof readRoles>]?.agent;
+        if (mission && held?.toLowerCase() !== fields.agent.trim().toLowerCase()) {
+          const refusal = missionDelegationRefusal(mission, fields.agent.trim());
+          if (refusal) throw new PluginProjectError('forbidden', refusal);
         }
         if (!scope.superadmin) {
           // A pin is applied at dispatch over the agent's own config: it may not hold more than its writer.
