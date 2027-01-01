@@ -72,6 +72,7 @@ Timon reads no key of yours and calls no Mistral service for this: it starts the
 - It needs Vibe **3.2.5** or later, and **3.2.8** or later for the week. With an older one, the gauge asks you to update it.
 - Timon reads it at most every 15 minutes (a minute after a failed reading). The widget's ↻ button reads it at once.
 - There is no gauge with a key billed by the token or a Codestral key, nor while Vibe's model is not a Mistral one.
+- With pay-as-you-go on, a limit already reached shows as full without its reset date: Vibe keeps answering, and Mistral bills it.
 - Signed out, the gauge says so: [sign in](#sign-in), then press ↻.
 
 ## Limitations
