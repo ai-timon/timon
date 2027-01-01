@@ -133,6 +133,10 @@ test('the detail says where the goal stands, and pauses, resumes and clears it',
   await page.press('Resume');
   assert.equal(page.pill()?.dataset.goalState, 'active');
 
+  goals.one = { ...GOAL, checks: [{ evidence: null, missing: null, unproven: true }] };
+  await page.moved('one');
+  assert.match(page.panel() ?? '', /Last checkThe goal looks met/);
+
   goals.one = { ...GOAL, state: 'met', reason: 'evidence', detail: '12 passed, 0 failed' };
   await page.moved('one');
   assert.match(page.panel() ?? '', /Proof12 passed, 0 failed/);

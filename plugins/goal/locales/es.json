@@ -27,6 +27,7 @@
     "waiting": "A la espera de una respuesta o de un trabajo que el agente encargó."
   },
   "vague": "Este objetivo es difícil de demostrar: nombra un comando o un resultado que muestre que se cumple.",
+  "unproven": "El objetivo parece cumplido, pero ninguna salida de herramienta del último turno lo demuestra.",
   "answer": {
     "goal": "Objetivo: {goal}",
     "turns": "Turnos: {turns}",

@@ -44,6 +44,7 @@ var de_default = {
     waiting: "Wartet auf eine Antwort oder auf Arbeit, die der Agent abgegeben hat."
   },
   vague: "Dieses Ziel ist schwer zu belegen: Nenne einen Befehl oder ein Ergebnis, das zeigt, dass es erreicht ist.",
+  unproven: "Das Ziel scheint erreicht, aber keine Werkzeugausgabe des letzten Turns beweist es.",
   answer: {
     goal: "Ziel: {goal}",
     turns: "Turns: {turns}",
@@ -146,6 +147,7 @@ var en_default = {
     waiting: "Waiting for an answer, or for work the agent handed over."
   },
   vague: "This goal is hard to prove: name a command or a result that shows it is met.",
+  unproven: "The goal looks met, but no tool output of the last turn proves it.",
   answer: {
     goal: "Goal: {goal}",
     turns: "Turns: {turns}",
@@ -248,6 +250,7 @@ var es_default = {
     waiting: "A la espera de una respuesta o de un trabajo que el agente encargó."
   },
   vague: "Este objetivo es difícil de demostrar: nombra un comando o un resultado que muestre que se cumple.",
+  unproven: "El objetivo parece cumplido, pero ninguna salida de herramienta del último turno lo demuestra.",
   answer: {
     goal: "Objetivo: {goal}",
     turns: "Turnos: {turns}",
@@ -350,6 +353,7 @@ var fr_default = {
     waiting: "En attente d'une réponse ou d'un travail que l'agent a confié."
   },
   vague: "Ce but est difficile à prouver : nommez une commande ou un résultat qui montre qu'il est atteint.",
+  unproven: "Le but semble atteint, mais aucune sortie d'outil du dernier tour ne le prouve.",
   answer: {
     goal: "But : {goal}",
     turns: "Tours : {turns}",
@@ -452,6 +456,7 @@ var it_default = {
     waiting: "In attesa di una risposta o di un lavoro affidato dall'agente."
   },
   vague: "Questo obiettivo è difficile da dimostrare: indica un comando o un risultato che mostri che è raggiunto.",
+  unproven: "L'obiettivo sembra raggiunto, ma nessun output degli strumenti dell'ultimo turno lo dimostra.",
   answer: {
     goal: "Obiettivo: {goal}",
     turns: "Turni: {turns}",
@@ -554,6 +559,7 @@ var ja_default = {
     waiting: "回答、またはエージェントが任せた作業を待っています。"
   },
   vague: "このゴールは証明が難しいものです。達成を示すコマンドや結果を挙げてください。",
+  unproven: "ゴールは達成されたようですが、直前のターンのツール出力にそれを証明するものがありません。",
   answer: {
     goal: "ゴール：{goal}",
     turns: "ターン：{turns}",
@@ -656,6 +662,7 @@ var ko_default = {
     waiting: "답변이나 에이전트가 맡긴 작업을 기다리고 있습니다."
   },
   vague: "이 목표는 입증하기 어렵습니다. 달성을 보여 주는 명령이나 결과를 적어 주세요.",
+  unproven: "목표가 달성된 것으로 보이지만, 마지막 턴의 도구 출력에는 이를 입증하는 내용이 없습니다.",
   answer: {
     goal: "목표: {goal}",
     turns: "턴: {turns}",
@@ -758,6 +765,7 @@ var nl_default = {
     waiting: "Wacht op een antwoord of op werk dat de agent heeft uitbesteed."
   },
   vague: "Dit doel is moeilijk te bewijzen: noem een opdracht of een resultaat dat laat zien dat het bereikt is.",
+  unproven: "Het doel lijkt bereikt, maar geen enkele tooluitvoer van de laatste beurt bewijst het.",
   answer: {
     goal: "Doel: {goal}",
     turns: "Beurten: {turns}",
@@ -860,6 +868,7 @@ var pl_default = {
     waiting: "Oczekiwanie na odpowiedź lub na pracę zleconą przez agenta."
   },
   vague: "Ten cel trudno udowodnić: podaj polecenie lub wynik, który pokaże, że został osiągnięty.",
+  unproven: "Cel wydaje się osiągnięty, ale żaden wynik narzędzia z ostatniej tury tego nie potwierdza.",
   answer: {
     goal: "Cel: {goal}",
     turns: "Tury: {turns}",
@@ -962,6 +971,7 @@ var pt_BR_default = {
     waiting: "Aguardando uma resposta ou um trabalho que o agente delegou."
   },
   vague: "Esta meta é difícil de comprovar: indique um comando ou um resultado que mostre que ela foi atingida.",
+  unproven: "A meta parece atingida, mas nenhuma saída de ferramenta do último turno comprova isso.",
   answer: {
     goal: "Meta: {goal}",
     turns: "Turnos: {turns}",
@@ -1064,6 +1074,7 @@ var zh_CN_default = {
     waiting: "正在等待答复，或等待智能体交出去的工作。"
   },
   vague: "这个目标难以证明：请写明能表明其达成的命令或结果。",
+  unproven: "目标似乎已达成，但上一轮的工具输出中没有任何内容能证明这一点。",
   answer: {
     goal: "目标：{goal}",
     turns: "轮次：{turns}",
@@ -1161,7 +1172,8 @@ var short = (text, max = 200) => {
 function describe(goal, words) {
   const { answer, fill, tag } = words;
   const last = goal.checks.at(-1);
-  const detail = goal.detail ?? (goal.state === "active" ? last?.missing : null);
+  const checked = last?.unproven ? words.unproven : goal.state === "active" ? last?.missing : null;
+  const detail = goal.detail ?? checked;
   const resumable = goal.state === "paused" || goal.state === "stalled" || goal.state === "limit";
   const doing = goal.checking ? words.doing.checking : goal.waiting ? words.doing.waiting : words.doing.working;
   return [
@@ -1354,7 +1366,11 @@ function createJudge(ctx) {
     const prompt = JSON.stringify({
       goal: condition,
       turn: transcriptOf(turn) || "(the turn shows nothing)",
-      previous: previous.map(({ verdict, missing, progress }) => ({ verdict, missing, progress }))
+      previous: previous.map(({ verdict, missing, unproven, progress }) => ({
+        verdict,
+        missing: unproven ? 'You said "met", but your evidence was in no tool output of that turn.' : missing,
+        progress
+      }))
     });
     for (let tries = 0; wanted(); ) {
       try {
@@ -1364,7 +1380,8 @@ function createJudge(ctx) {
           turn: number,
           verdict: unproven ? "not_met" : data.verdict,
           evidence: unproven ? null : line(data.evidence),
-          missing: unproven ? "The goal looks met, but no tool output of this turn proves it. Run the check again now and leave its output visible." : line(data.missing),
+          missing: unproven ? null : line(data.missing),
+          ...unproven ? { unproven } : {},
           progress: data.progress,
           checkable: data.checkable !== false
         };
@@ -1547,10 +1564,10 @@ ${RULES}
 
 ${bounds(goal)}`;
 var resumedOf = (goal) => ({ text: goal.condition, instructions: resumingOf(goal) });
-var nextTurnOf = (goal, missing) => ({
+var nextTurnOf = (goal, { missing, unproven }) => ({
   text: missing ?? goal.condition,
   instructions: [
-    "The goal is not met yet. Go on.",
+    unproven ? "The goal looks met, but no tool output of your last turn proves it. Run the check again now and leave its output visible." : "The goal is not met yet. Go on.",
     `Goal: ${goal.condition}`,
     RULES,
     bounds(goal),
@@ -1793,7 +1810,7 @@ function createEngine(ctx, store) {
     if (stalled >= goal.stallLimit) return stop(missionId, { state: "stalled", reason: "no_progress", detail: said.missing });
     if (elapsed(goal) >= goal.maxMs) return expire(missionId);
     tell(goal);
-    await send(goal, live, nextTurnOf(goal, said.missing), fresh);
+    await send(goal, live, nextTurnOf(goal, said), fresh);
   }
   return {
     /** At start-up. Nothing goes on by itself: whoever comes back decides. */

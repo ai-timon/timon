@@ -1,6 +1,6 @@
 import {
   t
-} from "/api/ui/plugin-bundles/goal/client-chunk-IVAXNQ47.js";
+} from "/api/ui/plugin-bundles/goal/client-chunk-23QNXISU.js";
 
 // src/settings.tsx
 import { createElement, useCallback, useEffect, useRef, useState } from "react";

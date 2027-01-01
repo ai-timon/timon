@@ -277,7 +277,7 @@ test('"met" needs the words of a tool, not those of the agent', async (t) => {
   d.world.judge = () => ({ verdict: 'met', evidence: 'All 42 tests pass' });
   await app.turn({ words: 'All 42 tests pass', output: 'Error: 3 tests failed' });
   d.is('active');
-  assert.match(d.sent.at(-1)!.text, /no tool output of this turn proves it/);
+  assert.match(d.sent.at(-1)!.instructions, /no tool output of your last turn proves it/);
   for (const evidence of [null, '', '  ', 'ok']) {
     d.world.judge = () => ({ verdict: 'met', evidence });
     await app.turn({ output: 'tests: looks ok to me' });
@@ -287,6 +287,26 @@ test('"met" needs the words of a tool, not those of the agent', async (t) => {
   await app.turn({ output: '\u001b[32mAll 42 tests pass\u001b[0m' });
   d.is('met', 'evidence');
   assert.equal(d.sent.length, 5);
+});
+
+test('"met" without a proof puts no English of ours in front of the person', async (t) => {
+  const d = daemon(t, { maxTurns: 2 });
+  const app = d.boot();
+  const condition = 'npm test se termine sans échec'; // french-ok: the goal of a French person
+  await app.open(condition);
+  d.world.judge = () => ({ verdict: 'met', evidence: 'never printed' });
+  await app.turn();
+  assert.deepEqual(d.sent.map(({ text }) => text), [condition]);
+  const french = /Dernière vérification : Le but semble atteint/; // french-ok: what a French screen reads
+  assert.match(app.type('', 'fr').message!, french);
+  assert.match(app.type('').message!, /Last check: The goal looks met/);
+  await app.turn();
+  const [, second] = d.asked.map(({ prompt }) => JSON.parse(prompt) as { previous: Array<{ missing: string }> });
+  assert.match(second!.previous[0]!.missing, /in no tool output/, 'the judge knows why its answer was refused');
+  // Stopped on such a check: nothing was kept in words, and it is still said.
+  d.is('limit', 'turns');
+  assert.equal(d.goal()?.detail, null);
+  assert.match(app.type('', 'fr').message!, french);
 });
 
 test('a file that says "goal met" ends the loop too early at worst', async (t) => {

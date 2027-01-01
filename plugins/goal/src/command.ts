@@ -20,7 +20,9 @@ const short = (text: string, max = 200): string => {
 export function describe(goal: GoalView, words: Words): string {
   const { answer, fill, tag } = words;
   const last = goal.checks.at(-1);
-  const detail = goal.detail ?? (goal.state === 'active' ? last?.missing : null);
+  // A goal that stopped right after such a check has no `detail`: there were no words to keep.
+  const checked = last?.unproven ? words.unproven : goal.state === 'active' ? last?.missing : null;
+  const detail = goal.detail ?? checked;
   const resumable = goal.state === 'paused' || goal.state === 'stalled' || goal.state === 'limit';
   const doing = goal.checking ? words.doing.checking : goal.waiting ? words.doing.waiting : words.doing.working;
   return [

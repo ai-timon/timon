@@ -27,6 +27,7 @@
     "waiting": "Wacht op een antwoord of op werk dat de agent heeft uitbesteed."
   },
   "vague": "Dit doel is moeilijk te bewijzen: noem een opdracht of een resultaat dat laat zien dat het bereikt is.",
+  "unproven": "Het doel lijkt bereikt, maar geen enkele tooluitvoer van de laatste beurt bewijst het.",
   "answer": {
     "goal": "Doel: {goal}",
     "turns": "Beurten: {turns}",

@@ -299,7 +299,7 @@ export function createEngine(ctx: Context, store: Store) {
     if (stalled >= goal.stallLimit) return stop(missionId, { state: 'stalled', reason: 'no_progress', detail: said.missing });
     if (elapsed(goal) >= goal.maxMs) return expire(missionId);
     tell(goal);
-    await send(goal, live, nextTurnOf(goal, said.missing), fresh);
+    await send(goal, live, nextTurnOf(goal, said), fresh);
   }
 
   return {
