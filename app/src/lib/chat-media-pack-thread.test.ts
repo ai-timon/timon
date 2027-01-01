@@ -358,6 +358,90 @@ test('a turn cut between two pages of the history is one again once the older pa
   } finally { await chat.close(); }
 });
 
+test('two turns on each side of the cut stay two, and a message in the cut one does not split it', async () => {
+  const older = async (before: Step[], after: Step[]) => {
+    const all = rows([...before, ...after]);
+    const chat = await openChat(all.slice(before.length), { older: all.slice(0, before.length) });
+    try {
+      await chat.click(Array.from(document.querySelectorAll('button')).find((b) => /older messages/i.test(b.textContent ?? ''))!);
+      await chat.live([]);
+      return chat.lines().map((line) => line.slice(1));
+    } finally { await chat.close(); forgetAllChatMissions(); }
+  };
+  const next = [user('Go on'), ...opens('next', '/shop/next.webp')];
+  assert.deepEqual(await older([...WORK, ends], next), [['1 created'], ['1 viewed']]);
+  assert.deepEqual(await older(WORK, next), [['4 viewed', '1 created']]);
+});
+
+test('closing the viewer after the turn folded its pile leaves the focus in the thread', async () => {
+  const chat = await openChat(rows([ASK, says('I look.'), ...opens('a', '/shop/a.webp')]));
+  try {
+    const pile = document.querySelector('[data-image-pile]') as HTMLElement;
+    await chat.click(pile);
+    await chat.live(rows([says('Done.'), ends], 20));
+    await chat.click(document.querySelector('dialog button[aria-label="Close"]')!);
+    await chat.live([]);
+    assert.equal(document.activeElement === document.body, false);
+  } finally { await chat.close(); }
+});
+
+test('with the calls in a list, closing it leaves the focus on the call the pile folded in', async () => {
+  const chat = await openChat(rows([ASK, says('I look.'), ...opens('a', '/shop/a.webp')]), { toolCalls: 'dropdown' });
+  try {
+    await chat.click(document.querySelector('[data-image-pile]')!);
+    await chat.live(rows([says('Done.'), ends], 20));
+    await chat.click(document.querySelector('dialog button[aria-label="Close"]')!);
+    await chat.live([]);
+    assert.equal(document.activeElement?.tagName, 'SUMMARY');
+  } finally { await chat.close(); }
+});
+
+/** The person writes while the agent works: the turn goes on, and a file read again is the same image. */
+const WRITTEN_TO = [
+  ASK, says('I look.'), ...opens('a', '/shop/a.webp', { data: 'same' }), ...opens('home', '/shop/home.png', { created: true }),
+  user('Check the lamp too'),
+  ...opens('a2', '/shop/a.webp', { data: 'same' }), ...opens('lamp', '/shop/lamp.webp'),
+];
+const lineTexts = (chat: Chat) => chat.lines().map((line) => line.slice(1));
+
+test('a message written during the turn leaves its images on one line, each counted once', async () => {
+  await bothWays(WRITTEN_TO.slice(0, 7), (chat, how) => assert.deepEqual(lineTexts(chat), [['1 viewed', '1 created']], `${how}: nothing said since`));
+  await bothWays(WRITTEN_TO, (chat, how) => assert.deepEqual(chat.lines(), [[3, '2 viewed', '1 created']], how));
+  await bothWays([...WRITTEN_TO, ends], (chat, how) => assert.deepEqual(chat.lines(), [[3, '1 created']], how), { idle: true });
+  await bothWays([...WRITTEN_TO, ends, user('And now?'), ...opens('next', '/shop/next.webp')], (chat, how) =>
+    assert.deepEqual(lineTexts(chat), [['1 created'], ['1 viewed']], `${how}: a message after the end opens another turn`));
+});
+
+test('an image shown after a message written during the turn is not counted as created either', async () => {
+  const showsHome = [step('assistant', { message: { content: [{ type: 'tool_use', id: 'show-1', name: 'mcp__timon__chat_show_media', input: { src: '/shop/home.png' } }] } }), media(1), answers('show-1')];
+  await bothWays([...WRITTEN_TO, ...showsHome], (chat, how) => assert.deepEqual(lineTexts(chat), [['2 viewed']], how));
+});
+
+test('only a real end closes the turn: a stop does, a redirection does not', async () => {
+  const cut = (reason?: string) => step('turn_interrupted', { resumable: true, turn_active: true, ...(reason ? { reason } : {}) });
+  const then = [user('The lamp instead'), ...opens('next', '/shop/next.webp')];
+  await bothWays([...WORK, cut(), ...then], (chat, how) => assert.deepEqual(lineTexts(chat), [['1 created'], ['1 viewed']], how));
+  await bothWays([...WORK, cut('steered'), ...then], (chat, how) => assert.deepEqual(lineTexts(chat), [['4 viewed', '1 created']], how));
+});
+
+test('a turn that ends on a pack of shown images is over for the next one', async () => {
+  await bothWays([...WORK, ...shows(1), ...shows(2), media(3), ends, user('Go on'), ...opens('next', '/shop/next.webp')], (chat, how) => {
+    assert.deepEqual(chat.shown(), [3], how);
+    assert.deepEqual(lineTexts(chat), [['1 created'], ['1 viewed']], how);
+  });
+});
+
+test('Google content that reaches its date while on screen leaves its pile', async () => {
+  const extra = { timon_google: { source: 'google', account: '0123456789abcdef', service: 'drive', expires_at: Date.now() + 1_500 } };
+  const chat = await openChat(rows([ASK, ...opens('g', null, { name: 'mcp__google__drive_read', extra })]));
+  try {
+    assert.equal(chat.lines().length, 1);
+    await new Promise((resolve) => setTimeout(resolve, 1_800));
+    await chat.live([]);
+    assert.deepEqual(chat.lines(), []);
+  } finally { await chat.close(); }
+});
+
 test('the images of a sub-agent stay out, as its calls do', async () => {
   const hidden = opens('sub', '/shop/bowls.webp').map((s) => ({ ...s, payload: { ...s.payload, parent_tool_use_id: 'task-1' } }));
   await bothWays([ASK, says('I delegate.'), ...hidden], (chat, how) => assert.deepEqual(chat.lines(), [], how));
