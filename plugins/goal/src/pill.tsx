@@ -118,7 +118,8 @@ export function GoalDetail({ missionId, goal, onCleared }: { missionId: string; 
   const doing = goal.checking ? 'checking' : goal.waiting ? 'waiting' : 'working';
   const attention = !active && goal.state !== 'met';
   const broken = BROKEN.has(goal.reason) && goal.detail;
-  const missing = goal.state === 'met' || broken ? null : goal.checks.at(-1)?.missing ?? null;
+  const last = goal.checks.at(-1);
+  const missing = goal.state === 'met' || broken ? null : last?.unproven ? t('unproven') : last?.missing ?? null;
   return (
     <div className="flex flex-col gap-3 p-3.5">
       <div className="flex items-start gap-2">

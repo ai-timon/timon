@@ -66,8 +66,11 @@ person's screen (`src/words.ts`). The line of the `/` menu is the app's, in
 `pluginsPage.packages.goal.commands` of `app/src/locales/<tag>/plugins.json`.
 
 The message that sends the agent back to work has two parts: what is missing, which
-the conversation shows, and the rules of the loop, folded under it
-(`src/messages.ts`).
+the conversation shows, and the rules of the loop, folded above it
+(`src/messages.ts`). The rules are in English; what the conversation shows is never
+Timon's own words. When the judge says `met` without a proof, the check carries
+`unproven` and no words: the conversation shows the goal again, and the detail and
+`/goal` say it from `locales/`.
 
 The package is listed with `"spawnLimit": null` in `orchestrator/builtin-plugins.json`:
 the limit of five missions an hour that bounds a plugin nobody watches would stop a

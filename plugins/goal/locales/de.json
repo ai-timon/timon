@@ -27,6 +27,7 @@
     "waiting": "Wartet auf eine Antwort oder auf Arbeit, die der Agent abgegeben hat."
   },
   "vague": "Dieses Ziel ist schwer zu belegen: Nenne einen Befehl oder ein Ergebnis, das zeigt, dass es erreicht ist.",
+  "unproven": "Das Ziel scheint erreicht, aber keine Werkzeugausgabe des letzten Turns beweist es.",
   "answer": {
     "goal": "Ziel: {goal}",
     "turns": "Turns: {turns}",

@@ -27,6 +27,7 @@
     "waiting": "Aguardando uma resposta ou um trabalho que o agente delegou."
   },
   "vague": "Esta meta é difícil de comprovar: indique um comando ou um resultado que mostre que ela foi atingida.",
+  "unproven": "A meta parece atingida, mas nenhuma saída de ferramenta do último turno comprova isso.",
   "answer": {
     "goal": "Meta: {goal}",
     "turns": "Turnos: {turns}",

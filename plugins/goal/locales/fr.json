@@ -27,6 +27,7 @@
     "waiting": "En attente d'une réponse ou d'un travail que l'agent a confié."
   },
   "vague": "Ce but est difficile à prouver : nommez une commande ou un résultat qui montre qu'il est atteint.",
+  "unproven": "Le but semble atteint, mais aucune sortie d'outil du dernier tour ne le prouve.",
   "answer": {
     "goal": "But : {goal}",
     "turns": "Tours : {turns}",

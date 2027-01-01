@@ -15,6 +15,8 @@ export type Check = {
   verdict: 'met' | 'not_met' | 'impossible';
   evidence: string | null;
   missing: string | null;
+  /** The judge said "met", and no tool output proves it. A name, not words: each screen says it in its language. */
+  unproven?: boolean;
   progress: boolean;
 };
 

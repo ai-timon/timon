@@ -3,7 +3,7 @@
  * `text` is what the person reads there, so it is never ours: the judge's remark,
  * in the language of the goal, or the goal itself.
  */
-import { elapsed, type Goal } from './store.js';
+import { elapsed, type Check, type Goal } from './store.js';
 
 const RULES = `How this works:
 - Another model checks the goal after each of your turns. It sees only what the turn shows, and believes no claim.
@@ -33,10 +33,12 @@ export type Message = { text: string; instructions: string };
 
 export const resumedOf = (goal: Goal): Message => ({ text: goal.condition, instructions: resumingOf(goal) });
 
-export const nextTurnOf = (goal: Goal, missing: string | null): Message => ({
+export const nextTurnOf = (goal: Goal, { missing, unproven }: Pick<Check, 'missing' | 'unproven'>): Message => ({
   text: missing ?? goal.condition,
   instructions: [
-    'The goal is not met yet. Go on.',
+    unproven
+      ? 'The goal looks met, but no tool output of your last turn proves it. Run the check again now and leave its output visible.'
+      : 'The goal is not met yet. Go on.',
     `Goal: ${goal.condition}`,
     RULES,
     bounds(goal),

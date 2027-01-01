@@ -22,7 +22,7 @@ export type Goal = {
   waiting: boolean;
   checking: boolean;
   vague: boolean;
-  checks: Array<{ evidence: string | null; missing: string | null }>;
+  checks: Array<{ evidence: string | null; missing: string | null; unproven?: boolean }>;
   /** When this page read it: the clock of a goal at work goes on from there. */
   readAt: number;
 };

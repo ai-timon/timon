@@ -15,7 +15,7 @@ import pl from '../locales/pl.json';
 import ptBR from '../locales/pt-BR.json';
 import zhCN from '../locales/zh-CN.json';
 
-type Table = Pick<typeof en, 'state' | 'reason' | 'doing' | 'vague' | 'answer'>;
+type Table = Pick<typeof en, 'state' | 'reason' | 'doing' | 'vague' | 'unproven' | 'answer'>;
 
 const TABLES: Record<string, Table> = { de, en, es, fr, it, ja, ko, nl, pl, 'pt-BR': ptBR, 'zh-CN': zhCN };
 

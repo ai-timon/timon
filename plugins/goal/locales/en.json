@@ -27,6 +27,7 @@
     "waiting": "Waiting for an answer, or for work the agent handed over."
   },
   "vague": "This goal is hard to prove: name a command or a result that shows it is met.",
+  "unproven": "The goal looks met, but no tool output of the last turn proves it.",
   "answer": {
     "goal": "Goal: {goal}",
     "turns": "Turns: {turns}",

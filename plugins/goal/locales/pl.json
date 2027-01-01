@@ -27,6 +27,7 @@
     "waiting": "Oczekiwanie na odpowiedź lub na pracę zleconą przez agenta."
   },
   "vague": "Ten cel trudno udowodnić: podaj polecenie lub wynik, który pokaże, że został osiągnięty.",
+  "unproven": "Cel wydaje się osiągnięty, ale żaden wynik narzędzia z ostatniej tury tego nie potwierdza.",
   "answer": {
     "goal": "Cel: {goal}",
     "turns": "Tury: {turns}",

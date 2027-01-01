@@ -66,7 +66,9 @@ export function createJudge(ctx: Context) {
     const prompt = JSON.stringify({
       goal: condition,
       turn: transcriptOf(turn) || '(the turn shows nothing)',
-      previous: previous.map(({ verdict, missing, progress }) => ({ verdict, missing, progress })),
+      previous: previous.map(({ verdict, missing, unproven, progress }) => ({
+        verdict, missing: unproven ? 'You said "met", but your evidence was in no tool output of that turn.' : missing, progress,
+      })),
     });
     for (let tries = 0; wanted();) {
       try {
@@ -76,9 +78,8 @@ export function createJudge(ctx: Context) {
           turn: number,
           verdict: unproven ? 'not_met' : data.verdict,
           evidence: unproven ? null : line(data.evidence),
-          missing: unproven
-            ? 'The goal looks met, but no tool output of this turn proves it. Run the check again now and leave its output visible.'
-            : line(data.missing),
+          missing: unproven ? null : line(data.missing),
+          ...(unproven ? { unproven } : {}),
           progress: data.progress,
           checkable: data.checkable !== false,
         };

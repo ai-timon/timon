@@ -1,6 +1,6 @@
 import {
   t
-} from "/api/ui/plugin-bundles/goal/client-chunk-IVAXNQ47.js";
+} from "/api/ui/plugin-bundles/goal/client-chunk-23QNXISU.js";
 
 // src/client.tsx
 import { createElement as createElement4, lazy, Suspense } from "react";
@@ -312,13 +312,14 @@ function GoalDetail({ missionId, goal, onCleared }) {
   const doing = goal.checking ? "checking" : goal.waiting ? "waiting" : "working";
   const attention = !active && goal.state !== "met";
   const broken = BROKEN.has(goal.reason) && goal.detail;
-  const missing = goal.state === "met" || broken ? null : goal.checks.at(-1)?.missing ?? null;
+  const last = goal.checks.at(-1);
+  const missing = goal.state === "met" || broken ? null : last?.unproven ? t("unproven") : last?.missing ?? null;
   return /* @__PURE__ */ createElement3("div", { className: "flex flex-col gap-3 p-3.5" }, /* @__PURE__ */ createElement3("div", { className: "flex items-start gap-2" }, /* @__PURE__ */ createElement3(StateIcon, { goal, className: cn("mt-0.5 size-4 shrink-0", attention ? "text-warning" : "text-primary") }), /* @__PURE__ */ createElement3("div", { className: "min-w-0" }, /* @__PURE__ */ createElement3("div", { className: "text-[13px] font-semibold leading-snug" }, t(`state.${goal.state}`)), /* @__PURE__ */ createElement3("p", { role: "status", className: "text-[12px] leading-snug text-muted-foreground" }, goal.reason ? t(`reason.${goal.reason}`) : t(`doing.${doing}`)))), /* @__PURE__ */ createElement3("p", { tabIndex: 0, "aria-label": t("pill.name"), className: cn(TEXT, "rounded-lg bg-foreground/[0.04] px-3 py-2") }, goal.condition), /* @__PURE__ */ createElement3("dl", { className: "flex gap-4" }, /* @__PURE__ */ createElement3(Figure, { name: t("detail.turns") }, goal.maxTurns === null ? goal.turns : t("detail.turnsOf", { turns: goal.turns, max: goal.maxTurns })), /* @__PURE__ */ createElement3(Figure, { name: t("detail.time") }, t("detail.timeOf", { spent: duration(elapsedAt(goal, now), locale), max: duration(goal.maxMs, locale) }))), goal.state === "met" && goal.detail && /* @__PURE__ */ createElement3(Said, { name: t("detail.proof") }, /* @__PURE__ */ createElement3("pre", { tabIndex: 0, className: cn(TEXT, "mt-1 rounded-lg bg-foreground/[0.04] px-3 py-2 font-mono text-[11.5px]") }, goal.detail)), broken && /* @__PURE__ */ createElement3(Said, { name: t("detail.error") }, /* @__PURE__ */ createElement3("p", { className: TEXT }, goal.detail)), missing && /* @__PURE__ */ createElement3(Said, { name: t("detail.missing") }, /* @__PURE__ */ createElement3("p", { className: TEXT }, missing)), goal.reopensAt !== null && goal.reopensAt > now && /* @__PURE__ */ createElement3("p", { className: "text-[12px] leading-snug text-muted-foreground" }, t("detail.reopens", { at: moment(goal.reopensAt, locale) })), goal.vague && !over(goal) && /* @__PURE__ */ createElement3("p", { className: "rounded-lg bg-warning/10 px-3 py-2 text-[12px] leading-snug text-warning" }, t("vague")), BOUNDED.has(goal.reason) && /* @__PURE__ */ createElement3("p", { className: "text-[12px] leading-snug text-muted-foreground" }, t("detail.moreOnResume")), /* @__PURE__ */ createElement3("div", { className: "flex justify-end gap-2" }, /* @__PURE__ */ createElement3(Button, { type: "button", size: "sm", variant: "ghost", disabled: busy, onClick: () => void act("clear") }, t("detail.clear")), !over(goal) && /* @__PURE__ */ createElement3(Button, { type: "button", size: "sm", variant: active ? "secondary" : "default", disabled: busy, onClick: () => void act(active ? "pause" : "resume") }, t(active ? "detail.pause" : "detail.resume"))));
 }
 
 // src/client.tsx
 var PLUGIN = "goal";
-var Settings = lazy(() => import("/api/ui/plugin-bundles/goal/client-settings-SBUPZ2AL.js").then((m) => ({ default: m.GoalSettings })));
+var Settings = lazy(() => import("/api/ui/plugin-bundles/goal/client-settings-5SYPPYNW.js").then((m) => ({ default: m.GoalSettings })));
 function apply(ctx) {
   ctx.effect(() => installPackageStyles(PLUGIN, styles_default));
   ctx.effect(() => connectGoals((path, init) => ctx.api(path, init)));
