@@ -214,7 +214,11 @@ export function createPluginOutbox(deps: PluginOutboxDeps): PluginOutboxHost & {
     if (row.auth_secret) {
       const value = deps.secret(row.plugin_id, row.auth_secret);
       if (value === undefined) return { error: 'auth secret unavailable', final: false };
-      headers[row.auth_header ?? 'authorization'] = row.auth_scheme ? `${row.auth_scheme} ${value}` : value;
+      const authHeader = (row.auth_header ?? 'authorization').toLowerCase();
+      // Header names ignore case: left in place, `X-Api-Key` beside
+      // `x-api-key` would be sent as one header holding both values.
+      for (const name of Object.keys(headers)) if (name.toLowerCase() === authHeader) delete headers[name];
+      headers[authHeader] = row.auth_scheme ? `${row.auth_scheme} ${value}` : value;
     }
     if (row.sign_secret) {
       const key = deps.secret(row.plugin_id, row.sign_secret);
@@ -233,7 +237,8 @@ export function createPluginOutbox(deps: PluginOutboxDeps): PluginOutboxHost & {
     };
   }
 
-  async function deliverOne(row: Row): Promise<boolean> {
+  /** One attempt. `retry` leaves the row waiting; the two others finish it. */
+  async function deliverOne(row: Row): Promise<'delivered' | 'failed' | 'retry'> {
     const built = request(row, Math.floor(now() / 1000));
     let error: string | null = null;
     let final = false;
@@ -251,13 +256,13 @@ export function createPluginOutbox(deps: PluginOutboxDeps): PluginOutboxHost & {
     const attempts = row.attempts + 1;
     if (!error) {
       db.prepare(`UPDATE plugin_outbox SET delivered_at = ?, attempts = ?, last_error = NULL WHERE seq = ?`).run(now(), attempts, row.seq);
-      return true;
+      return 'delivered';
     }
     const failed = final || attempts >= PLUGIN_OUTBOX_MAX_ATTEMPTS;
     db.prepare(`UPDATE plugin_outbox SET attempts = ?, next_at = ?, last_error = ?, failed_at = ? WHERE seq = ?`)
       .run(attempts, now() + backoffMs(attempts), error, failed ? now() : null, row.seq);
     if (failed) console.warn(`[plugin:${row.plugin_id}] outbox: gave up on ${row.id} after ${attempts} attempt(s) (${error})`);
-    return false;
+    return failed ? 'failed' : 'retry';
   }
 
   /**
@@ -280,13 +285,15 @@ export function createPluginOutbox(deps: PluginOutboxDeps): PluginOutboxHost & {
               WHERE p.plugin_id = o.plugin_id AND p.key = o.key AND p.seq < o.seq
                 AND p.delivered_at IS NULL AND p.failed_at IS NULL))
          ORDER BY o.seq LIMIT ?`);
-      // A delivered call frees the next one of its key: go round again, so
-      // an outcome and its closure leave in the same run.
+      // A call delivered or given up on frees the next one of its key: go
+      // round again, so an outcome and its closure leave in the same run.
       for (let round = 0; round < 10; round++) {
         const due = select.all(now(), JSON.stringify([...attached.keys()]), BATCH) as Row[];
         let progressed = false;
         for (const row of due) {
-          if (await deliverOne(row)) { delivered += 1; progressed = true; }
+          const outcome = await deliverOne(row);
+          if (outcome === 'delivered') delivered += 1;
+          if (outcome !== 'retry') progressed = true;
         }
         if (!progressed) break;
       }
