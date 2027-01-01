@@ -81,6 +81,18 @@ test('offline nothing is requested; a plain-http address or a redirect off https
   await assert.rejects(fetchCatalogArchive(ENTRY, { allowed: () => true, fetch: serve(BYTES, 500).fetch }), rejectsWith('http_status'));
 });
 
+test('a redirect without a Location header is refused after a single request', async () => {
+  const server = serve(BYTES, 302);
+  await assert.rejects(fetchCatalogArchive(ENTRY, { allowed: () => true, fetch: server.fetch }), rejectsWith('redirect'));
+  assert.deepEqual(server.requested, [ENTRY.url]);
+});
+
+test('a redirect with a blank Location header is refused after a single request', async () => {
+  const server = serve(BYTES, 302, { location: '   ' });
+  await assert.rejects(fetchCatalogArchive(ENTRY, { allowed: () => true, fetch: server.fetch }), rejectsWith('redirect'));
+  assert.deepEqual(server.requested, [ENTRY.url]);
+});
+
 test('an archive holding another plugin or another version is not the one announced', () => {
   assert.throws(() => readArchivePackage(BYTES, { id: 'acme-notes', version: '1.2.0' }), rejectsWith('wrong_package'));
   assert.throws(() => readArchivePackage(BYTES, { id: 'acme-other', version: '1.1.0' }), rejectsWith('wrong_package'));

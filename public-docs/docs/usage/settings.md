@@ -112,7 +112,11 @@ its exact ID, or opens **Edit or reorder the list**: the full editor, where the
 handle changes the order, saved with **Save**. An exact model ID is sent
 unchanged; a display label does not create an alias. Newly added models appear
 first and carry a **New** badge for seven days. Renaming one does not restart
-that period.
+that period. On Grok, an ID that is not in the Grok CLI catalogue (a beta you
+reach with an API key, for example) also needs a `[model.<id>]` table in your
+`~/.grok/config.toml`, as the Grok CLI documents for custom models. Timon copies
+those `[model.*]` and `[model_providers.*]` tables into each Grok mission; adding
+the ID here only makes it appear in the selectors.
 
 Its **Settings** section appears for a provider you added yourself: a row with
 its picture, its name and the address it reaches. **Edit** opens the name and

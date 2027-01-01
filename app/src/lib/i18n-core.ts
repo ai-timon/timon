@@ -101,9 +101,10 @@ export function parseAcceptLanguage(header: string | null | undefined): string[]
     .split(',')
     .map((part, index) => {
       const [tag = '', ...params] = part.trim().split(';');
-      const q = params.map((p) => p.trim()).find((p) => p.startsWith('q='));
-      const weight = q ? Number(q.slice(2)) : 1;
-      return { tag: tag.trim(), weight: Number.isFinite(weight) ? weight : 0, index };
+      // RFC 9110 §12.4.2: the name `q` has no case, and a weight never goes above 1.
+      const q = params.map((p) => /^q\s*=(.*)$/i.exec(p.trim())).find((match) => match !== null);
+      const weight = q ? Number(q[1]) : 1;
+      return { tag: tag.trim(), weight: Number.isFinite(weight) ? Math.min(weight, 1) : 0, index };
     })
     .filter((entry) => entry.weight > 0 && entry.tag !== '' && entry.tag !== '*')
     .sort((a, b) => b.weight - a.weight || a.index - b.index)

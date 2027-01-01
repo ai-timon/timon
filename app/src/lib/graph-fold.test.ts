@@ -32,6 +32,52 @@ test('a leaf never folds, and a cycle does not loop', () => {
   assert.deepEqual([...v.hidden], ['b']);
 });
 
+/** `chain('a', 'b', 'c')` links a → b → c. */
+const chain = (...names: string[]) => names.slice(1).map((target, i) => ({ source: names[i]!, target }));
+const visible = (all: string[], v: { hidden: Set<string> }) => all.filter((id) => !v.hidden.has(id));
+
+test('a cycle whose two nodes are folded keeps the first one visible', () => {
+  // The order of the ids decides, not the order of the links.
+  for (const loop of [chain('a', 'b', 'a'), chain('b', 'a', 'b')]) {
+    const v = foldView(['a', 'b'], loop, () => true);
+    assert.deepEqual([...v.hidden], ['b']);
+    assert.deepEqual([...v.hiddenBelow], [['a', 1]]);
+    assert.deepEqual([...v.hiddenOwner], [['b', 'a']]);
+  }
+});
+
+test('a fully folded cycle keeps one root, which owns the cycle and its tail', () => {
+  const all = ['a', 'b', 'c', 'd'];
+  const v = foldView(all, [...chain('a', 'b', 'c', 'a'), ...chain('c', 'd')], () => true);
+  assert.deepEqual(visible(all, v), ['a']);
+  assert.deepEqual([...v.hiddenBelow], [['a', 3]]);
+  assert.deepEqual([...v.hiddenOwner].sort(), [['b', 'a'], ['c', 'a'], ['d', 'a']]);
+});
+
+test('a folded node hanging below a folded cycle never becomes its root', () => {
+  const all = ['tail', 'leaf', 'a', 'b'];
+  const v = foldView(all, [...chain('a', 'b', 'a'), ...chain('b', 'tail', 'leaf')], () => true);
+  assert.deepEqual(visible(all, v), ['a']);
+  assert.deepEqual([...v.hiddenBelow], [['a', 3]]);
+  assert.equal(v.hiddenOwner.get('leaf'), 'a');
+});
+
+test('a folded ancestor outside the loop hides it whole', () => {
+  const all = ['a', 'b', 'root'];
+  const v = foldView(all, chain('root', 'a', 'b', 'a'), () => true);
+  assert.deepEqual(visible(all, v), ['root']);
+  assert.deepEqual([...v.hiddenBelow], [['root', 2]]);
+  assert.deepEqual([...v.hiddenOwner].sort(), [['a', 'root'], ['b', 'root']]);
+});
+
+test('two unrelated folded cycles keep one root each', () => {
+  const all = ['a', 'b', 'x', 'y'];
+  const v = foldView(all, [...chain('a', 'b', 'a'), ...chain('x', 'y', 'x')], () => true);
+  assert.deepEqual(visible(all, v), ['a', 'x']);
+  assert.deepEqual([...v.hiddenBelow], [['a', 1], ['x', 1]]);
+  assert.deepEqual([...v.hiddenOwner], [['b', 'a'], ['y', 'x']]);
+});
+
 test('overrides survive a corrupted entry and fall back to the default', () => {
   assert.equal(parseFoldOverrides('{not json').size, 0);
   assert.equal(parseFoldOverrides('[true]').size, 0);

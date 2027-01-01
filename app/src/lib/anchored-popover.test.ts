@@ -58,6 +58,23 @@ test('in the right sidebar it opens to the left', () => {
   inside(pos, 1280, 800);
 });
 
+test('beside an anchor scrolled past the top edge: the ceiling is measured from the clamped top', () => {
+  const pos = placePopover(box(10, -40, 60), { width: 1280, height: 600 }, { placement: 'beside', width: 352 });
+  assert.equal(pos.side, 'right');
+  assert.equal(pos.top, POPOVER_EDGE);
+  assert.equal(pos.maxHeight, 600 - 2 * POPOVER_EDGE);
+  inside(pos, 1280, 600);
+});
+
+test('beside an anchor scrolled past the bottom edge: the ceiling is measured from the clamped bottom', () => {
+  const pos = placePopover(box(10, 580, 60), { width: 1280, height: 600 }, { placement: 'beside', width: 352 });
+  assert.equal(pos.side, 'right');
+  assert.equal(pos.top, undefined);
+  assert.equal(pos.bottom, POPOVER_EDGE);
+  assert.equal(pos.maxHeight, 600 - 2 * POPOVER_EDGE);
+  inside(pos, 1280, 600);
+});
+
 test('beside on a phone, where no side has room: below, still on screen', () => {
   const pos = placePopover(box(10, 100), { width: 360, height: 640 }, { placement: 'beside', width: 352 });
   assert.equal(pos.side, 'below');

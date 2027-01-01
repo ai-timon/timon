@@ -117,10 +117,13 @@ export function collapseRepeats(words: readonly string[]): string[] {
     for (let n = 4; n >= 1 && !collapsed; n -= 1) {
       const minRuns = n === 1 ? 4 : 3;
       if (i + n * minRuns > words.length) continue;
-      const gram = norm.slice(i, i + n).join(' ');
-      if (gram === '') continue;
+      const gram = norm.slice(i, i + n);
+      // Punctuation normalizes to '': nothing left to tell one mark from another.
+      if (gram.every((token) => token === '')) continue;
       let runs = 1;
-      while (i + (runs + 1) * n <= words.length && norm.slice(i + runs * n, i + (runs + 1) * n).join(' ') === gram) runs += 1;
+      // Token by token: a normalized token may hold a space ("a-b" is "a b"),
+      // so joined groups with different word boundaries could look equal.
+      while (i + (runs + 1) * n <= words.length && gram.every((token, k) => norm[i + runs * n + k] === token)) runs += 1;
       if (runs >= minRuns) {
         out.push(...words.slice(i, i + n));
         i += runs * n;

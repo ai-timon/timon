@@ -46,7 +46,7 @@ export function startUsageReporting(host: ReporterHost, surface: UsageSurface, r
     const loadMs = host.loadMs?.();
     report({
       name: 'app_opened', surface, setupCompleted: !/^\/setup(?:\/|$)/.test(first),
-      ...(typeof loadMs === 'number' && loadMs >= 0 ? { loadMs: Math.round(loadMs) } : {}),
+      ...(typeof loadMs === 'number' && Number.isFinite(loadMs) && loadMs >= 0 ? { loadMs: Math.round(loadMs) } : {}),
     });
   }
   look();
@@ -58,6 +58,7 @@ export function startUsageReporting(host: ReporterHost, surface: UsageSurface, r
   const lastError = new Map<string, number>();
   const stopErrors = host.onError?.(() => {
     const path = host.location.pathname;
+    if (SIGNED_OUT.test(path)) return;
     const section = path.split('/')[1] ?? '';
     const now = host.now?.() ?? Date.now();
     if (now - (lastError.get(section) ?? -Infinity) < UI_ERROR_GAP_MS) return;

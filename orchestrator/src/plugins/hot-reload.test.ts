@@ -10,7 +10,8 @@ import '../test-home.js';
 import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { Module, createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +21,7 @@ import { Context } from '@deepseek-ai/cordis';
 const { createHttpPlugin } = await import('../kernel/http-service.js');
 const { PluginLoader } = await import('./loader.js');
 const { daemonHost } = await import('./context.js');
-const { HOOK_SOURCE, entryUrl } = await import('./hot-reload.js');
+const { HOOK_SOURCE, entryUrl, evictRequireCache, isPluginModule } = await import('./hot-reload.js');
 import type { ModuleSetting } from '../config/schema.js';
 
 const OK = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'ok');
@@ -110,6 +111,49 @@ test('TIM-0116: the resolve hook keeps a sub-module in the revision whatever the
   assert.doesNotMatch(foreign.url, /\?rev=/, 'a sibling directory is not part of the plugin');
   const dependency = await resolved(`${root}node_modules/dep/index.js`);
   assert.doesNotMatch(dependency.url, /\?rev=/, 'node_modules stays shared');
+});
+
+// The platform is passed in, so both rules are checked on every system.
+test('#1061: a cached module belongs to its plugin whatever the case on Windows, by exact case elsewhere', () => {
+  const windows = (file: string, dir = 'C:\\plugins\\foo') => isPluginModule(file, dir, 'win32');
+  assert.equal(windows('C:\\plugins\\foo\\index.js'), true);
+  assert.equal(windows('c:\\plugins\\foo\\index.js'), true, 'drive letter in the other case');
+  assert.equal(windows('C:\\Plugins\\Foo\\lib\\core.js'), true, 'folders in another case');
+  assert.equal(windows('C:\\plugins\\foo\\index.js', 'c:\\Plugins\\foo\\'), true, 'the directory in another case');
+  assert.equal(windows('c:\\plugins\\foo-bar\\index.js'), false, 'a sibling directory is not part of the plugin');
+  assert.equal(windows('c:\\plugins\\foo\\node_modules\\dep\\index.js'), false, 'node_modules stays shared');
+
+  for (const platform of ['linux', 'darwin'] as const) {
+    const unix = (file: string) => isPluginModule(file, '/plugins/foo', platform);
+    assert.equal(unix('/plugins/foo/index.js'), true);
+    assert.equal(unix('/plugins/Foo/index.js'), false, `${platform}: another case is another directory`);
+    assert.equal(unix('/plugins/foo-bar/index.js'), false);
+    assert.equal(unix('/plugins/foo/node_modules/dep/index.js'), false);
+  }
+});
+
+test('#1061: evicting a plugin from require.cache follows the path case rule of the system', () => {
+  const cache = createRequire(import.meta.url).cache;
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'timon-hot-reload-cjs-')));
+  const dir = join(root, 'plugins', 'foo');
+  mkdirSync(dir, { recursive: true });
+  const flipDrive = (path: string) => path.replace(/^[A-Za-z]:/, (d) => (d === d.toLowerCase() ? d.toUpperCase() : d.toLowerCase()));
+  const exact = join(dir, 'index.js');
+  // Without a drive letter (Linux, macOS) this is an ordinary file of the plugin.
+  const otherDrive = flipDrive(join(dir, 'drive.js'));
+  const otherFolders = join(root, 'Plugins', 'FOO', 'lib', 'core.js');
+  const sibling = join(root, 'plugins', 'foo-bar', 'index.js');
+  const dependency = join(dir, 'node_modules', 'dep', 'index.js');
+  const added = [exact, otherDrive, otherFolders, sibling, dependency];
+  try {
+    for (const file of added) cache[file] = new Module(file);
+    evictRequireCache(dir);
+    const left = added.filter((file) => file in cache);
+    assert.deepEqual(left, process.platform === 'win32' ? [sibling, dependency] : [otherFolders, sibling, dependency]);
+  } finally {
+    for (const file of added) delete cache[file];
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 /**

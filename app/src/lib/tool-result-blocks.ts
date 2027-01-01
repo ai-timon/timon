@@ -6,8 +6,9 @@
  */
 export function textOfBlocksString(content: string): string {
   const trimmed = content.trimStart();
-  // Cheap guard: only an array whose first element is a typed block is worth parsing.
-  if (!/^\[\s*\{\s*"type"\s*:/.test(trimmed)) return content;
+  // Cheap guard: only an array of objects naming a "type" is worth parsing. The key may sit anywhere: a server
+  // that sorts its JSON keys writes "text" or "data" before it.
+  if (!/^\[\s*\{/.test(trimmed) || !trimmed.includes('"type"')) return content;
   let parsed: unknown;
   try { parsed = JSON.parse(trimmed); } catch { return content; }
   if (!Array.isArray(parsed) || parsed.length === 0) return content;

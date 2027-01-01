@@ -38,3 +38,36 @@ test('the count matches the checkboxes the renderer draws', () => {
   const drawn = (mdToSafeHtml(md).match(/type="checkbox"/g) ?? []).length;
   assert.equal(countTaskItems(md), drawn);
 });
+
+/** The count equals what the renderer draws, and both equal `expected`. */
+function assertParity(md: string, expected: number): void {
+  const drawn = (mdToSafeHtml(md).match(/type="checkbox"/g) ?? []).length;
+  assert.equal(drawn, expected, 'boxes drawn by the renderer');
+  assert.equal(countTaskItems(md), expected, 'boxes found in the source');
+}
+
+test('inline code made of three backticks at the start of a line opens no fence', () => {
+  const md = '```foo``` bar\n\n- [ ] task\n';
+  assertParity(md, 1);
+  assert.equal(toggleTaskItem(md, 0), '```foo``` bar\n\n- [x] task\n');
+  assertParity('````a`\n\n- [ ] task\n', 1);
+});
+
+test('a tilde fence may carry backticks in its info string', () => {
+  assertParity('~~~ a`b`\n- [ ] code\n~~~\n\n- [ ] task\n', 1);
+});
+
+test('a fence outside the list ends it: indented code after it is no task', () => {
+  const md = '- [ ] a\n\n```\ncode\n```\n\n    - [ ] indented code\n\n- [ ] b\n';
+  assertParity(md, 2);
+  assert.equal(toggleTaskItem(md, 1), md.replace('- [ ] b', '- [x] b'));
+  // Two columns are not enough to belong to an item whose text starts at the third.
+  assertParity('1. [ ] a\n\n  ```\n  code\n  ```\n\n    - [ ] indented code\n', 1);
+});
+
+test('a fence inside a list item does not end the list', () => {
+  const md = '1. [ ] a\n\n   ```\n   code\n   ```\n\n    - [ ] nested\n\n2. [ ] b\n';
+  assertParity(md, 3);
+  assert.equal(toggleTaskItem(md, 1), md.replace('- [ ] nested', '- [x] nested'));
+  assertParity('- [ ] a\n  - [ ] b\n\n  ```\n  code\n  ```\n\n    - [ ] nested\n', 3);
+});

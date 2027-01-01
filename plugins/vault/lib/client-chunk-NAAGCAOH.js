@@ -43,7 +43,8 @@ function splitInline(raw) {
       continue;
     }
     if (ch === '"' || ch === "'") {
-      quote = ch;
+      const head = cur.trimStart();
+      if (head === "" || head.startsWith(ch)) quote = ch;
       cur += ch;
       continue;
     }
@@ -66,7 +67,8 @@ function parseVaultNote(raw) {
   const props = [];
   let current = null;
   for (const line of (m[1] ?? "").split(/\r?\n/)) {
-    if (!line.trim()) continue;
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
     const item = /^\s*-\s+(.*)$/.exec(line);
     if (item && current) {
       const v = unquote(item[1] ?? "");

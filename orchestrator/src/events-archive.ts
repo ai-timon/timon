@@ -92,16 +92,21 @@ export function pruneOldTraceSpans(now = Date.now(), maxRows = Number.POSITIVE_I
   return dbApi.pruneTraceSpans(now - days * 86_400_000, Math.min(1_000, maxRows), maxRows);
 }
 
+/** Spans deleted between two pauses, unless the caller gives a usable size. */
+const DEFAULT_SLICE_ROWS = 5_000;
+
 /** Same purge, handing the event loop back between two slices. An
  *  installation discovering the retention has hundreds of thousands of rows
  *  to remove, and better-sqlite3 holds the whole daemon while it writes. */
 export async function drainOldTraceSpans(opts: { now?: number; sliceRows?: number; pauseMs?: number; stopped?: () => boolean } = {}): Promise<number> {
-  const { now = Date.now(), sliceRows = 5_000, pauseMs = 200, stopped = () => false } = opts;
+  const { now = Date.now(), sliceRows = DEFAULT_SLICE_ROWS, pauseMs = 200, stopped = () => false } = opts;
+  // Below one row the loop never ends, and SQLite refuses a LIMIT that is not an integer.
+  const batchSize = Number.isFinite(sliceRows) && sliceRows >= 1 ? Math.floor(sliceRows) : DEFAULT_SLICE_ROWS;
   let dropped = 0;
   while (!stopped()) {
-    const slice = pruneOldTraceSpans(now, sliceRows);
+    const slice = pruneOldTraceSpans(now, batchSize);
     dropped += slice;
-    if (slice < sliceRows) break;
+    if (slice < batchSize) break;
     await new Promise((resolve) => setTimeout(resolve, pauseMs));
   }
   if (dropped) console.log(`[events-archive] ${dropped} trace span(s) removed`);

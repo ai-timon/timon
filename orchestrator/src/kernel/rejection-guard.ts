@@ -52,11 +52,30 @@ export function clearPluginSource(id: string): void {
   pluginSources.delete(id);
 }
 
+/**
+ * Where a frame's location opens: the first ` (` followed by an absolute path,
+ * a URL (or a drive) or an eval origin. A path may hold parentheses of its own
+ * (`Program Files (x86)`), and so may a function name: neither the last `(`
+ * nor the first one alone tells.
+ */
+const LOCATION_OPENS = / \((?=[\\/]|[a-z][a-z\d+.-]*:|eval at )/i;
+
 /** The file of a stack frame, without its `:line:col` and the hot-reload `?rev=` query. */
 function frameFile(line: string): string | null {
   const at = line.trim();
   if (!at.startsWith('at ')) return null;
-  const inner = at.endsWith(')') && at.includes('(') ? at.slice(at.lastIndexOf('(') + 1, -1) : at.slice(3).replace(/^async /, '');
+  let inner = at.slice(3).replace(/^async /, '');
+  if (inner.endsWith(')')) {
+    const opens = LOCATION_OPENS.exec(inner);
+    if (!opens) return null; // `(native)`, `(<anonymous>)`, `(index 0)`: no file
+    inner = inner.slice(opens.index + 2, -1);
+  }
+  // `eval at fn (<origin>), <anonymous>:1:2`: the file is the one that called eval.
+  while (inner.startsWith('eval at ')) {
+    const opens = LOCATION_OPENS.exec(inner);
+    if (!opens) return null;
+    inner = inner.slice(opens.index + 2).replace(/(:\d+:\d+)\).*$/, '$1');
+  }
   const location = inner.replace(/:\d+(:\d+)?$/, '');
   if (location.startsWith('file://')) {
     try { return fileURLToPath(location.replace(/[?#].*$/, '')); } catch { return null; }

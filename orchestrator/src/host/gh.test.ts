@@ -54,7 +54,7 @@ test('reads the login gh answers for, in the folder it was given', async () => {
 
 test('a missing gh, a failure, a timeout or a strange answer are refusals', async () => {
   assert.equal((await ghLogin(null, runner('missing').run)).ok, false);
-  const failed = await ghLogin(null, runner({ code: 1, stderr: 'HTTP 401: Bad credentials ghp_abcdefghijklmnopqrstuvwxyz0123' }).run);
+  const failed = await ghLogin(null, runner({ code: 1, stderr: `HTTP 401: Bad credentials ghp_${'x'.repeat(30)}` }).run);
   assert.equal(failed.ok, false);
   assert.ok(!failed.ok && failed.code === 'gh_failed' && !failed.reason.includes('ghp_') && failed.reason.includes('[redacted]'));
   const slow = await ghLogin(null, runner({ code: 1, timedOut: true }).run);
@@ -69,6 +69,42 @@ test('the config folder gh reads: the named one, else its own default order', ()
   assert.equal(ghConfigFolder(null, { XDG_CONFIG_HOME: join('/z') }, 'linux'), join('/z', 'gh'));
   assert.equal(ghConfigFolder(null, { APPDATA: join('/app') }, 'win32'), join('/app', 'GitHub CLI'));
   assert.equal(ghConfigFolder(null, { APPDATA: join('/app') }, 'linux'), join(homedir(), '.config', 'gh'));
+});
+
+test('a hosts.yml saved with a byte order mark reads like one without', () => {
+  const yml = '\uFEFFghe.example.com:\n    oauth_token: in-file\n    user: a\n';
+  const stat = () => ({ ino: 1n, size: 2n, mtimeNs: 3n });
+  assert.deepEqual(parseGhHosts(yml), ['ghe.example.com']);
+  assert.equal(ghForgeHost('/cfg', () => yml), 'ghe.example.com');
+  assert.equal(ghCredentialsStamp('/cfg', { stat, read: () => yml }), '1:2:3');
+});
+
+test('on Windows the config folder is found whatever the case of the variables', () => {
+  assert.equal(ghConfigFolder(null, { AppData: join('/app') }, 'win32'), join('/app', 'GitHub CLI'));
+  assert.equal(ghConfigFolder(null, { gh_config_dir: '/y', AppData: join('/app') }, 'win32'), '/y');
+  assert.equal(ghConfigFolder(null, { Xdg_Config_Home: join('/z') }, 'win32'), join('/z', 'gh'));
+  assert.equal(ghConfigFolder(null, { gh_config_dir: '/other', GH_CONFIG_DIR: '/exact' }, 'win32'), '/exact');
+  for (const platform of ['linux', 'darwin'] as const) {
+    assert.equal(
+      ghConfigFolder(null, { gh_config_dir: '/y', xdg_config_home: '/z' }, platform),
+      join(homedir(), '.config', 'gh'),
+      `${platform} variables are case-sensitive`,
+    );
+  }
+});
+
+test('on Windows a token in any case is removed, and the named folder is the only one left', () => {
+  const base = { Path: '/bin', gh_token: 't1', GitHub_Token: 't2', Gh_Enterprise_Token: 't3', gh_config_dir: '/old', gh_prompt_disabled: '0' };
+  assert.deepEqual(ghEnv('/work', base, 'win32'), {
+    Path: '/bin', GH_CONFIG_DIR: '/work', GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1',
+  });
+  assert.equal(base.gh_token, 't1', 'the environment it was given is left alone');
+  const own = ghEnv(null, base, 'win32');
+  assert.equal(own.gh_token, 't1', 'without a folder, gh keeps its own credentials');
+  assert.equal(own.gh_config_dir, '/old');
+  assert.deepEqual(ghEnv('/work', base, 'linux'), {
+    ...base, GH_CONFIG_DIR: '/work', GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1',
+  });
 });
 
 test('the credentials stamp follows hosts.yml: rewritten, replaced or gone', () => {

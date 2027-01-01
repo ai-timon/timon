@@ -24,6 +24,9 @@ export type TailscaleReport = {
   /** How to install tailscale on that machine, `null` when unknown. */
   installCommand: string | null;
   state: string | null;
+  /** The CLI gave no answer, but macOS lists Tailscale's VPN as connected: the
+   *  name and `serve` are unknown, not empty. Absent from an older daemon. */
+  vpnConnected?: boolean;
   dnsName: string | null;
   addresses: string[];
   serve: ServeHandler[];

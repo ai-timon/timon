@@ -108,10 +108,14 @@ export function sterileResultSignature(type: string, payload: unknown): string |
   const p = asRecord(payload);
   if (!p || p.is_error !== true) return null;
   if (p.num_turns !== 0 && p.num_turns !== 1) return null;
-  if (typeof p.duration_ms !== 'number' || p.duration_ms >= sterileMs()) return null;
+  if (typeof p.duration_ms !== 'number' || !Number.isFinite(p.duration_ms)
+    || p.duration_ms < 0 || p.duration_ms >= sterileMs()) return null;
   const usage = asRecord(p.usage);
   if (p.num_turns === 1 && !usage) return null;
-  const tokens = num(usage?.input_tokens) + num(usage?.output_tokens);
+  // `input_tokens` leaves out the cached part of the prompt: a turn served from
+  // the cache can report 0 there and still have reached the model.
+  const tokens = num(usage?.input_tokens) + num(usage?.output_tokens)
+    + num(usage?.cache_read_input_tokens) + num(usage?.cache_creation_input_tokens);
   if (tokens > 0 || num(p.total_cost_usd) > 0) return null;
   return `${p.num_turns} turn / 0 token / ${Math.round(p.duration_ms)} ms`;
 }

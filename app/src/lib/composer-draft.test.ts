@@ -236,6 +236,41 @@ test('the agent\'s latest conversation: early words follow it, an old new-conver
   }
 });
 
+test('an early draft is moved only once its new place has stored it', async () => {
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('', { url: 'http://localhost/' });
+  (globalThis as Record<string, unknown>).window = dom.window;
+  const { carryEarlyDraft, draftKey, loadDraft, saveDraft } = await import('./composer-draft');
+  const from = draftKey('sable');
+  const to = draftKey('sable', 'm-new');
+  saveDraft(from, 'words worth keeping');
+
+  const proto = dom.window.Storage.prototype;
+  const setItem = proto.setItem;
+  let refused = 0;
+  proto.setItem = function (this: Storage, key: string, value: string): void {
+    if (key === to) {
+      refused += 1;
+      throw new dom.window.DOMException('storage is full', 'QuotaExceededError');
+    }
+    setItem.call(this, key, value);
+  };
+  try {
+    const moved = carryEarlyDraft(from, to);
+    assert.equal(refused, 1, 'the write to the new key was attempted and refused');
+    assert.equal(loadDraft(from), 'words worth keeping', 'a refused write leaves the source draft alone');
+    assert.equal(loadDraft(to), '');
+    assert.equal(moved, null);
+  } finally {
+    proto.setItem = setItem;
+  }
+
+  // Room again: the same draft moves.
+  assert.equal(carryEarlyDraft(from, to), 'words worth keeping');
+  assert.equal(loadDraft(to), 'words worth keeping');
+  assert.equal(loadDraft(from), '');
+});
+
 test('an early draft never overwrites the one already waiting in the bound conversation', async () => {
   const h = await chatHarness();
   try {

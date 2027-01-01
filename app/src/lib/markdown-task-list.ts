@@ -7,21 +7,25 @@
  * does not make checkboxes of them.
  */
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+// CommonMark 4.5: a backtick fence has no backtick after it on its line, or it is inline code.
+const FENCE = /^ {0,3}(`{3,}(?!.*`)|~{3,})/;
 const ITEM = /^(\s*(?:[-*+]|\d{1,9}[.)])\s+\[)([ xX])(\]\s+\S)/;
-const LIST_MARKER = /^\s*(?:[-*+]|\d{1,9}[.)])\s/;
+const LIST_MARKER = /^(\s*(?:[-*+]|\d{1,9}[.)]))(\s+)/;
 
 /** Where each task item's state character sits in `source`, in order. */
 function taskItemOffsets(source: string): number[] {
   const offsets: number[] = [];
   let fence: { ch: string; len: number } | null = null;
   let inList = false;
+  // The column where the text of the outermost list item starts.
+  let itemText = 0;
   let afterBlank = true;
   let pos = 0;
   for (const line of source.split('\n')) {
     const start = pos;
     pos += line.length + 1;
     const blank = line.trim() === '';
+    const indent = /^ */.exec(line)![0].length;
     const fenceHit = FENCE.exec(line);
     if (fence) {
       // A closing fence uses the same character, at least as long, with nothing after it.
@@ -30,18 +34,24 @@ function taskItemOffsets(source: string): number[] {
     }
     if (fenceHit) {
       fence = { ch: fenceHit[1]![0]!, len: fenceHit[1]!.length };
+      // A fence that starts left of the item's text is not part of the item: it ends the list.
+      if (indent < itemText) inList = false;
       afterBlank = false;
       continue;
     }
     if (blank) { afterBlank = true; continue; }
-    const indent = /^ */.exec(line)![0].length;
     const tabbed = line.startsWith('\t');
     // Four columns of indent after a blank line, outside any list, is a code block.
     if ((indent >= 4 || tabbed) && afterBlank && !inList) continue;
     const m = ITEM.exec(line);
     if (m) offsets.push(start + m[1]!.length);
-    if (LIST_MARKER.test(line)) inList = true;
-    else if (indent === 0 && !tabbed) inList = false;
+    const marker = LIST_MARKER.exec(line);
+    if (marker) {
+      // Past four spaces, the item's text is indented code and starts one column after the marker.
+      const gap = marker[2]!.length > 4 ? 1 : marker[2]!.length;
+      if (!inList || indent < itemText) itemText = marker[1]!.length + gap;
+      inList = true;
+    } else if (indent === 0 && !tabbed) inList = false;
     afterBlank = false;
   }
   return offsets;

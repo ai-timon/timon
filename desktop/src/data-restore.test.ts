@@ -37,6 +37,16 @@ test('compareVersions matches the daemon', () => {
   assert.equal(compareVersions('1.0.0-alpha', '1.0.0-alpha.1'), -1);
 });
 
+test('compareVersions stays antisymmetric when numeric pre-release identifiers have leading zeros', () => {
+  assert.equal(compareVersions('1.0.0-rc.01', '1.0.0-rc.1'), 0);
+  assert.equal(compareVersions('1.0.0-rc.1', '1.0.0-rc.01'), 0);
+  assert.equal(compareVersions('1.0.0-rc.02', '1.0.0-rc.1'), 1);
+  assert.equal(compareVersions('1.0.0-rc.1', '1.0.0-rc.02'), -1);
+  // Equal numbers do not end the comparison: the next identifier decides.
+  assert.equal(compareVersions('1.0.0-rc.01.2', '1.0.0-rc.1.3'), -1);
+  assert.equal(compareVersions('1.0.0-rc.1.3', '1.0.0-rc.01.2'), 1);
+});
+
 test('an older version is offered the copy made before the newer one', () => {
   const home = afterUpdate();
   try {
@@ -64,6 +74,15 @@ test('Continue makes this version the owner of the data: the question is not ask
     assert.equal(readFileSync(join(home, 'data-version'), 'utf8'), '0.1.1\n');
     assert.equal(restoreOffer(home, '0.1.1'), null);
   } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test('Continue creates the data directory when it does not exist yet', () => {
+  const root = mkdtempSync(join(tmpdir(), 'timon-restore-'));
+  try {
+    const home = join(root, 'missing', '.timon');
+    keepCurrentData(home, '0.1.1');
+    assert.equal(readFileSync(join(home, 'data-version'), 'utf8'), '0.1.1\n');
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test('Restore writes a request for this version only, and the question is not asked again meanwhile', () => {

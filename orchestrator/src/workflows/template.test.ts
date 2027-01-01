@@ -26,6 +26,37 @@ test('a template still leaves what is not a path untouched and blanks an unknown
   assert.equal(interpolateTemplate('{{-1}} {{ 1abc }}', context), '{{-1}} {{ 1abc }}');
 });
 
+test('a path never reaches what an object inherits', () => {
+  for (const key of ['toString', 'constructor', 'hasOwnProperty', '__proto__', 'constructor.name']) {
+    const path = `nodes.agent-1.${key}`;
+    assert.equal(interpolateTemplate(`{{${path}}}`, context), '', path);
+    assert.equal(contextValue(context, path), undefined, path);
+    assert.equal(evaluateExpr(`exists ${path}`, context), false, path);
+  }
+  // A key the data really carries stays readable, whatever its name.
+  const own = JSON.parse('{"out":{"constructor":"Acme","toString":"text"}}') as unknown;
+  assert.equal(interpolateTemplate('{{out.constructor}} {{out.toString}}', own), 'Acme text');
+  // An object without a prototype is still data.
+  const bare: unknown = Object.assign(Object.create(null), { name: 'x' });
+  assert.equal(contextValue({ bare }, 'bare.name'), 'x');
+});
+
+test('a path reads an array element by its index, and nothing else of the array', () => {
+  const lists = {
+    nodes: { 'agent-1': { tags: ['alpha', 'beta'], items: [{ name: 'first' }, { name: 'second' }], grid: [[1, 2], [3, 4]] } },
+  };
+  assert.equal(interpolateTemplate('{{nodes.agent-1.tags.0}}', lists), 'alpha');
+  assert.equal(interpolateTemplate('{{nodes.agent-1.items.1.name}}', lists), 'second');
+  assert.equal(contextValue(lists, 'nodes.agent-1.grid.1.0'), 3);
+  assert.equal(evaluateExpr("nodes.agent-1.tags.0 == 'alpha'", lists), true);
+  assert.equal(evaluateExpr('exists nodes.agent-1.tags.2', lists), false);
+  for (const key of ['length', 'map', 'constructor', '__proto__', '99', '2', '-1', '00', '01', '1e0', '0x0', '']) {
+    const path = `nodes.agent-1.tags.${key}`;
+    assert.equal(interpolateTemplate(`{{${path}}}`, lists), '', path);
+    assert.equal(contextValue(lists, path), undefined, path);
+  }
+});
+
 test('a condition reads a node whose id carries a dash', () => {
   assert.equal(evaluateExpr("nodes.agent-1.status == 'ok'", context), true);
   assert.equal(evaluateExpr("nodes.agent-1.output.text contains 'draft'", context), true);

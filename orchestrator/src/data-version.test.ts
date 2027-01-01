@@ -59,6 +59,16 @@ test('compareVersions orders pre-releases by SemVer, never as strings: rc.10 com
   assert.equal(compareVersions('1.0.0-beta.11', '1.0.0-rc.1'), -1);
 });
 
+test('compareVersions stays antisymmetric when numeric pre-release identifiers have leading zeros', () => {
+  assert.equal(compareVersions('1.0.0-rc.01', '1.0.0-rc.1'), 0);
+  assert.equal(compareVersions('1.0.0-rc.1', '1.0.0-rc.01'), 0);
+  assert.equal(compareVersions('1.0.0-rc.02', '1.0.0-rc.1'), 1);
+  assert.equal(compareVersions('1.0.0-rc.1', '1.0.0-rc.02'), -1);
+  // Equal numbers do not end the comparison: the next identifier decides.
+  assert.equal(compareVersions('1.0.0-rc.01.2', '1.0.0-rc.1.3'), -1);
+  assert.equal(compareVersions('1.0.0-rc.1.3', '1.0.0-rc.01.2'), 1);
+});
+
 test('only packaged daemons protect their data', () => {
   assert.equal(packagedDaemon({}), false);
   assert.equal(packagedDaemon({ TIMON_DESKTOP_EMBEDDED: '1' }), true);

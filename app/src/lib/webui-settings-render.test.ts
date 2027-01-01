@@ -141,6 +141,25 @@ test('the WebUI tab reads the daemon, and answers the PWA question per origin', 
       assert.doesNotMatch(blank, /install\.sh/);
     });
 
+    await suite.test('only the VPN is known: connected, and nothing claimed about what is published', async () => {
+      const unread = { ...REPORT.tailscale, platform: 'darwin', state: null, dnsName: null, addresses: [], serve: [] };
+      const text = await render('http://timon.localhost/?settings=network%2Fwebui', () => Response.json({ ...REPORT, tailscale: { ...unread, vpnConnected: true } }));
+      assert.match(text, /Remote accessTailscale is connected/);
+      // Under the publish command, which could replace a handler, and in the details.
+      assert.equal(text.match(/Timon cannot read whether Tailscale already publishes something/g)?.length, 2);
+      assert.doesNotMatch(text, /Tailscale is stopped|Tailscale state|Remote accessReady|Not published yet|Nothing published/);
+      // Without that fact (or from an older daemon) nothing changes.
+      for (const report of [unread, { ...unread, vpnConnected: false }]) {
+        const stopped = await render('http://timon.localhost/?settings=network%2Fwebui', () => Response.json({ ...REPORT, tailscale: report }));
+        assert.match(stopped, /Remote accessTailscale is stopped/);
+        assert.match(stopped, /Nothing published/);
+      }
+      const up = { ...REPORT.tailscale, serve: [], vpnConnected: false };
+      const unpublished = await render('http://timon.localhost/?settings=network%2Fwebui', () => Response.json({ ...REPORT, tailscale: up }));
+      assert.match(unpublished, /Remote accessNot published yet/);
+      assert.match(unpublished, /Nothing published/);
+    });
+
     await suite.test('a refused read says so instead of showing an empty tab', async () => {
       const text = await render('http://timon.localhost/?settings=network%2Fwebui', () => Response.json({ error: 'nope' }, { status: 403 }));
       assert.match(text, /requires an administrator account/);

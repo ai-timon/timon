@@ -119,11 +119,16 @@ async function* chunks(res: Response): AsyncGenerator<string> {
  * once it has what it waited for, which stops the reading.
  */
 async function readMessages(res: Response, onMessage: (msg: JsonRpcMessage) => Promise<boolean>): Promise<boolean> {
-  const type = res.headers.get('content-type') ?? '';
+  const type = (res.headers.get('content-type') ?? '').toLowerCase();
   if (type.includes('text/event-stream')) {
     let buffer = '';
+    let afterCr = false;
     for await (const text of chunks(res)) {
-      buffer += text.replace(/\r\n/g, '\n');
+      if (!text) continue;
+      // A `\r` ends its line at once, without waiting for the next chunk: a
+      // `\n` opening that chunk is the rest of the same `\r\n`, not a new line.
+      buffer += (afterCr && text.startsWith('\n') ? text.slice(1) : text).replace(/\r\n?/g, '\n');
+      afterCr = text.endsWith('\r');
       for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n')) {
         const block = buffer.slice(0, end);
         buffer = buffer.slice(end + 2);

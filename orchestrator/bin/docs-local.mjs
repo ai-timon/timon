@@ -92,7 +92,11 @@ export function searchDocs(pages, query, limit = 8) {
     const title = page.title.toLowerCase();
     const description = (page.description ?? '').toLowerCase();
     const body = page.markdown.toLowerCase();
-    const headings = (page.markdown.match(/^#{1,6} .*$/gm) ?? []).join('\n').toLowerCase();
+    const headings = [...linesOutsideFences(page.markdown.split(/\r?\n/))]
+      .filter(([, line]) => /^#{1,6} /.test(line))
+      .map(([, line]) => line)
+      .join('\n')
+      .toLowerCase();
     let score = 0;
     let matched = 0;
     for (const t of needles) {
@@ -119,7 +123,9 @@ export function searchDocs(pages, query, limit = 8) {
 /**
  * The lines outside code blocks, as [index, line]. A fence closes only on a
  * bare run of its own character at least as long as the opening one: a page
- * that shows Markdown nests shorter or other fences inside.
+ * that shows Markdown nests shorter or other fences inside. As in CommonMark,
+ * a backtick run followed by another backtick on its line is an inline code
+ * span, not a fence, and a marker indented by four spaces opens nothing.
  */
 function* linesOutsideFences(lines) {
   let closing = null;
@@ -128,7 +134,7 @@ function* linesOutsideFences(lines) {
       if (closing.test(line)) closing = null;
       continue;
     }
-    const opening = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    const opening = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/.exec(line)?.[1];
     if (opening) closing = new RegExp(`^\\s*${opening[0]}{${opening.length},}\\s*$`);
     else yield [i, line];
   }
@@ -139,7 +145,7 @@ function* linesOutsideFences(lines) {
  * next heading of the same or a higher level. An empty heading matches nothing.
  */
 export function sectionOf(markdown, heading) {
-  const lines = markdown.split('\n');
+  const lines = markdown.split(/\r?\n/);
   const wanted = heading.toLowerCase().replace(/^#+\s*/, '').trim();
   if (!wanted) return null;
   let start = -1;
@@ -157,7 +163,7 @@ export function sectionOf(markdown, heading) {
 }
 
 function headingsOf(markdown) {
-  return [...linesOutsideFences(markdown.split('\n'))]
+  return [...linesOutsideFences(markdown.split(/\r?\n/))]
     .filter(([, line]) => /^#{2,3} /.test(line))
     .map(([, line]) => line.replace(/^#+\s*/, '').trimEnd());
 }

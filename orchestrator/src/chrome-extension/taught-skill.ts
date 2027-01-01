@@ -91,14 +91,28 @@ export function secretStep(steps: readonly TaughtStep[]): number {
 
 /** `chrome-<slug>`: lower-case ASCII, bounded. */
 export function skillIdFor(name: string, suffix = ''): string {
-  const slug = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'journey';
+  const slug = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+    .slice(0, 48).replace(/-+$/, '') || 'journey'; // the cut can land right after a word
   return `${TAUGHT_SKILL_PREFIX}${slug}${suffix}`;
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** The day of the week (0 is Sunday) in a time zone; this machine's when there is none or it is unknown. */
+function weekdayIn(now: Date, tz: string | undefined): number {
+  if (!tz) return now.getDay();
+  try {
+    const day = WEEKDAYS.indexOf(new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(now));
+    return day >= 0 ? day : now.getDay();
+  } catch {
+    return now.getDay(); // the route refuses an unknown zone itself, with a message for the person
+  }
 }
 
 /** The cron of a routine: five fields, local to its time zone. */
 export function cronOf(routine: z.infer<typeof RoutineBody>, now: Date = new Date()): string {
   const [hh, mm] = routine.at.split(':').map(Number);
-  const days = routine.every === 'weekday' ? '1-5' : routine.every === 'week' ? String(now.getDay()) : '*';
+  const days = routine.every === 'weekday' ? '1-5' : routine.every === 'week' ? String(weekdayIn(now, routine.tz)) : '*';
   return `${mm} ${hh} * * ${days}`;
 }
 

@@ -27,15 +27,18 @@ export function loadDraft(key: string): string {
   }
 }
 
-/** An empty draft removes its entry: sending must leave nothing behind. */
-export function saveDraft(key: string, text: string): void {
+/** An empty draft removes its entry: sending must leave nothing behind.
+ *  Returns whether the storage took the change. */
+export function saveDraft(key: string, text: string): boolean {
   const store = storage();
-  if (!store) return;
+  if (!store) return false;
   try {
     if (text === '') store.removeItem(key);
     else store.setItem(key, text);
+    return true;
   } catch {
     /* quota or disabled storage: the draft simply stays in memory */
+    return false;
   }
 }
 
@@ -47,13 +50,15 @@ export function saveDraft(key: string, text: string): void {
  * looked up). The bound conversation may then have another key (the mission
  * belongs to another agent, or the latest mission was found): the words
  * follow it. A draft already waiting there is never overwritten, and the
- * early key keeps the text in that case. Returns the moved text, or `null`.
+ * early key keeps the text in that case, as it does when the storage refuses
+ * the new entry (quota): it is then the only copy. Returns the moved text, or
+ * `null`.
  */
 export function carryEarlyDraft(from: string, to: string): string | null {
   if (from === to) return null;
   const text = loadDraft(from);
   if (text === '' || loadDraft(to) !== '') return null;
-  saveDraft(to, text);
+  if (!saveDraft(to, text)) return null;
   saveDraft(from, '');
   return text;
 }

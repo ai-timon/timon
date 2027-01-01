@@ -85,6 +85,41 @@ for (const [name, block] of Object.entries(nestedFences)) {
   });
 }
 
+test('an inline code span at the start of a line does not open a code block', () => {
+  const markdown = '# Page\n\n```foo``` is an inline code span.\n\n## Details\n\nThe details.\n';
+  assert.equal(sectionOf(markdown, 'Details'), '## Details\n\nThe details.\n');
+  const page: Page = { route: '/inline', file: 'inline.md', title: 'Page', description: '', section: 'Start', markdown };
+  assert.throws(() => readDoc([page], '/inline', 'missing'), /Headings: Details$/);
+});
+
+test('a tilde fence may carry backticks after it', () => {
+  const markdown = '# Page\n\n~~~md `title`\n## Fake\n~~~\n\n## Details\n\nThe details.\n';
+  assert.equal(sectionOf(markdown, 'fake'), null);
+  assert.equal(sectionOf(markdown, 'details'), '## Details\n\nThe details.\n');
+});
+
+test('a fence marker indented by four spaces does not open a code block', () => {
+  const markdown = '# Page\n\n    ```\n\n## Details\n\nThe details.\n';
+  assert.equal(sectionOf(markdown, 'details'), '## Details\n\nThe details.\n');
+});
+
+test('headings are found in a page with Windows line endings', () => {
+  const markdown = '# Page\r\n\r\n```sh\r\n# comment\r\n```\r\n\r\n## Details\r\n\r\nThe details.\r\n\r\n## Next\r\n';
+  assert.equal(sectionOf(markdown, 'details'), '## Details\n\nThe details.\n');
+  const page: Page = { route: '/crlf', file: 'crlf.md', title: 'Page', description: '', section: 'Start', markdown };
+  assert.throws(() => readDoc([page], '/crlf', 'missing'), /Headings: Details \| Next$/);
+});
+
+test('search: a comment in a code block is not scored as a heading', () => {
+  const page = (route: string, markdown: string): Page => ({ route, file: `${route.slice(1)}.md`, title: 'Page', description: '', section: 'Start', markdown });
+  // The comment page comes first in route order, so a tie would put it on top.
+  const comment = page('/a-comment', '# Page\n\n```sh\n# deploy\n```\n');
+  const heading = page('/b-heading', '# Page\n\n## Deploy\n\nText.\n');
+  const hits = searchDocs([comment, heading], 'deploy');
+  assert.deepEqual(hits.map((h) => h.route), ['/b-heading', '/a-comment']);
+  assert.ok(hits[0].score > hits[1].score);
+});
+
 test('the page list is grouped by section', () => {
   assert.equal(docsIndex(pages), '## Start\n- / — Timon documentation: Start here.\n\n## Installation\n- /installation/linux — Linux\n\n## Using Timon\n- /usage/agents — Agents: Permission mode and backends.\n');
 });

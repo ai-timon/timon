@@ -1482,6 +1482,7 @@ export function treeFromGrid(grid: GridShape, cells: readonly (IslandContent | n
 export function expandIslandFromGrid(tree: IslandTree, targetId: IslandId, grid: GridShape, cells: readonly (IslandContent | null)[]): IslandResult {
   const target = findLeaf(tree, targetId);
   if (!target) return refuse(tree, 'unknownTarget');
+  if (floatOf(tree, targetId)) return refuse(tree, 'floatEdge');
   const incoming = treeFromGrid(grid, cells);
   if (incoming.refused) return refuse(tree, incoming.refused === 'empty' ? 'unknownTarget' : incoming.refused);
   const first = collectLeaves(incoming.tree.root)[0]!;

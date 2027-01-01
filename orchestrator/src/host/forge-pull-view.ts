@@ -261,7 +261,8 @@ export function githubAvatarUrl(value: unknown): string | null {
   if (!AVATAR_PATH.test(url.pathname)) return null;
   const query = new URLSearchParams();
   for (const [key, val] of url.searchParams) {
-    const shape = AVATAR_QUERY[key];
+    // Own keys only: `?constructor=1` would otherwise find `Object` here.
+    const shape = Object.hasOwn(AVATAR_QUERY, key) ? AVATAR_QUERY[key] : undefined;
     if (!shape || !shape.test(val) || query.has(key)) return null;
     query.set(key, val);
   }
@@ -275,8 +276,18 @@ export function viewText(value: unknown, max: number): ViewText {
   return clean.length > max ? { text: clean.slice(0, max), truncated: true } : { text: clean, truncated: false };
 }
 
+/** A date and time, in UTC (`Z`) or with its offset (`+02:00`). */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/;
+
+/** `value` as the forge wrote it, offset included, when it names a real moment; '' otherwise. */
 function isoDate(value: unknown): string {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z?$/.test(value) ? value : '';
+  return typeof value === 'string' && ISO_DATE.test(value) && Number.isFinite(Date.parse(value)) ? value : '';
+}
+
+/** Oldest first, by the moment named: with offsets, the order of the texts is
+ *  not the order of the dates. An entry without a date comes first. */
+function byDate(a: { createdAt: string }, b: { createdAt: string }): number {
+  return (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0);
 }
 
 function optionalDate(value: unknown): string | null {
@@ -434,7 +445,7 @@ export function parsePullRequestPage(stdout: string): PullRequestPage | null {
   const comments = bounded(o.comments, commentOf, Number.MAX_SAFE_INTEGER).items;
   const reviewItems = bounded(o.reviews, reviewOf, Number.MAX_SAFE_INTEGER).items;
   // Oldest first, as the forge shows them; past the bound, the latest are kept.
-  const timeline = [...comments, ...reviewItems].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const timeline = [...comments, ...reviewItems].sort(byDate);
   const keptTimeline = timeline.slice(-VIEW_TIMELINE_LIMIT);
   const assignees = bounded(o.assignees, personOf, VIEW_PEOPLE_LIMIT);
   const requests = bounded(o.reviewRequests, personOf, VIEW_PEOPLE_LIMIT);
@@ -703,7 +714,7 @@ export function parsePullEventsPage(stdout: string, repo: string): PullEventsPag
   const pull = parsed.data.data.repository.pullRequest;
   const connection = pull.timelineItems;
   const events = connection.nodes.map(eventOf(repo)).filter((e): e is ViewEvent => e !== null)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .sort(byDate)
     .slice(-VIEW_EVENT_LIMIT);
   return { events, eventsMore: Math.max(0, connection.totalCount - events.length), avatars: avatarsOf(pull) };
 }

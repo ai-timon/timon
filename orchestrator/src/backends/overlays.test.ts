@@ -157,6 +157,34 @@ test('a discovered context window ranks last: the window the user typed, then th
   assert.equal(untouched[0]?.contextWindow, 50_000);
 });
 
+test('a removed model stays gone even when the saved preferences still list it', () => {
+  const base = [{ slug: 'm1', label: 'M1' }, { slug: 'm2', label: 'M2' }];
+  // Hand-added or not, discovered or not: the tombstone wins over the saved row.
+  for (const discovered of [null, [], base]) {
+    for (const row of [{ slug: 'm1', label: 'Mine' }, { slug: 'm1', addedAt: 1 }]) {
+      const result = mergeModelPreferences(base, discovered, [row, { slug: 'm2' }], ['m1']);
+      assert.deepEqual(result.map((model) => model.slug), ['m2']);
+    }
+  }
+});
+
+test('a null context window clears a declared one and goes back to the detected figure', () => {
+  const base = ['found', 'unknown', 'typed', 'renamed']
+    .map((slug) => ({ slug, label: slug, contextWindow: 64_000, contextWindowDeclared: true }));
+  const discovered = base.map(({ slug, label }) => ({ slug, label, ...(slug === 'found' ? { contextWindow: 200_000 } : {}) }));
+  const result = mergeModelPreferences(base, discovered, [
+    { slug: 'found', contextWindow: null }, { slug: 'unknown', contextWindow: null },
+    { slug: 'typed', contextWindow: 190_000 }, { slug: 'renamed', label: 'Mine' },
+  ]);
+  assert.deepEqual(result.map((model) => [model.slug, model.contextWindow, model.contextWindowDeclared]), [
+    ['found', 200_000, false],
+    ['unknown', undefined, false],
+    ['typed', 190_000, true],
+    // A row that says nothing about the window leaves the declared one alone.
+    ['renamed', 64_000, true],
+  ]);
+});
+
 /** A provider whose discovery answered `slugs`. The discovery state is a module cache keyed by
  *  profile id with no reset, so each test takes an id of its own. */
 async function withDiscovered(id: string, slugs: string[], run: () => void): Promise<void> {

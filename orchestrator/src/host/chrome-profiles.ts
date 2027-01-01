@@ -275,7 +275,9 @@ export function chromeLaunchCommand(profile: ChromeProfile, ctx: LaunchContext, 
     return { file: open, args, via: 'open' };
   }
   if (ctx.platform === 'win32') {
-    const startLine = `start "" ${browser.launcher} ${[...extra, profileArg(dir), ...page].map((a) => `"${a}"`).join(' ')}`;
+    // Unquoted, `start` would run the first word of "Google Chrome for Testing". SAFE_LAUNCHER already refused any quote.
+    const launcher = browser.launcher.includes(' ') ? `"${browser.launcher}"` : browser.launcher;
+    const startLine = `start "" ${launcher} ${[...extra, profileArg(dir), ...page].map((a) => `"${a}"`).join(' ')}`;
     const cmd = win32.join(ctx.env.SystemRoot || ctx.env.windir || 'C:\\Windows', 'System32', 'cmd.exe');
     if (ctx.session === 'graphical') {
       return { file: cmd, args: ['/d', '/c', startLine], windowsVerbatimArguments: true, via: 'start' };

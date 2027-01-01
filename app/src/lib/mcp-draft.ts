@@ -83,8 +83,15 @@ export function transportOf(draft: McpDraft): McpTransportBody {
 
 /** The blanks the address or the command still holds: one edited away is not asked any more. */
 export function liveBlanks(draft: McpDraft): McpBlank[] {
-  const texts = draft.type === 'http' ? [draft.url] : [draft.command, ...draft.args];
-  return draft.blanks.filter((blank) => texts.some((text) => text.includes(blank.token)));
+  let texts = draft.type === 'http' ? [draft.url] : [draft.command, ...draft.args];
+  const live = new Set<string>();
+  // Longest first, each one taken out once found: `••••2` alone does not hold `••••`.
+  for (const token of draft.blanks.map((blank) => blank.token).sort((a, b) => b.length - a.length)) {
+    if (!texts.some((text) => text.includes(token))) continue;
+    live.add(token);
+    texts = texts.map((text) => text.split(token).join(' '));
+  }
+  return draft.blanks.filter((blank) => live.has(blank.token));
 }
 
 /** Whether something is still to type before the server can be tried. */
@@ -141,28 +148,66 @@ export function freeId(name: string, taken: ReadonlySet<string>): string {
 
 /**
  * A command line as one field shows it, and back. Only what would change the
- * reading is quoted; a backslash stays a backslash, for Windows paths.
+ * reading is quoted; a backslash stays a backslash, for Windows paths. `\"` is
+ * never written, since it can be read two ways: single quotes take everything
+ * as it is, and an apostrophe steps out of them (`'it'"'"'s'`).
  */
 export function joinCommandLine(parts: readonly string[]): string {
   return parts.map((part) => {
-    if (part !== '' && !/[\s"']/.test(part)) return part;
-    if (!part.includes('"')) return `"${part}"`;
-    if (!part.includes("'")) return `'${part}'`;
-    return `"${part.replace(/"/g, '\\"')}"`;
+    if (part !== '' && !/[\s"']|\\$/.test(part)) return part;
+    if (!/"|\\$/.test(part)) return `"${part}"`;
+    return `'${part.replace(/'/g, `'"'"'`)}'`;
   }).join(' ');
 }
 
+/** A Windows path so far, alone or after `--dir=`. It cannot hold a `"`. */
+const isWindowsPath = (word: string): boolean => /(?:^|=)(?:[A-Za-z]:\\|\\\\)/.test(word) && !word.includes('"');
+
+/**
+ * Typed by hand, `\"` before a space either ends a folder
+ * (`"C:\My App\" --flag`) or is a quote inside the word (`"say \"hi\" to"`).
+ * It ends a Windows path and stays inside any other word; when the line does
+ * not read whole that way, it also ends a word wherever the rest then does.
+ */
 export function splitCommandLine(text: string): string[] {
+  const line = readWords(text, 0, (_at, word) => isWindowsPath(word));
+  if (line.whole) return line.words;
+  const ends = new Set<number>();
+  const endsWord = (at: number, word: string): boolean => ends.has(at) || isWindowsPath(word);
+  // Each answer needs the later ones, hence backwards.
+  for (let i = text.length - 3; i >= 0; i -= 1) {
+    if (text[i] === '\\' && text[i + 1] === '"' && /\s/.test(text[i + 2]!)
+      && readWords(text, i + 2, endsWord).whole) ends.add(i);
+  }
+  const other = readWords(text, 0, endsWord);
+  return other.whole ? other.words : line.words;
+}
+
+/**
+ * The words from `start`, which stands between two of them. `endsWord` says
+ * whether the `\"` found there, before a space, closes the quote. `whole` is
+ * false when a quote stays open, or closes right against more text: the sign
+ * that an opening quote was taken for a closing one.
+ */
+function readWords(
+  text: string,
+  start: number,
+  endsWord: (at: number, word: string) => boolean,
+): { words: string[]; whole: boolean } {
   const out: string[] = [];
   let word = '';
   let open = false;
+  let whole = true;
   let quote: '"' | "'" | null = null;
-  for (let i = 0; i < text.length; i += 1) {
+  for (let i = start; i < text.length; i += 1) {
     const char = text[i]!;
     const next = text[i + 1];
     if (quote) {
-      if (char === quote) quote = null;
-      else if (quote === '"' && char === '\\' && next === '"' && i + 2 < text.length && !/\s/.test(text[i + 2]!)) {
+      if (char === quote) {
+        quote = null;
+        if (next !== undefined && !/[\s"']/.test(next)) whole = false;
+      } else if (quote === '"' && char === '\\' && next === '"' && i + 2 < text.length
+        && !(/\s/.test(text[i + 2]!) && endsWord(i, word))) {
         word += '"';
         i += 1;
       } else word += char;
@@ -185,5 +230,5 @@ export function splitCommandLine(text: string): string[] {
     }
   }
   if (open) out.push(word);
-  return out;
+  return { words: out, whole: whole && !quote };
 }

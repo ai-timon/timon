@@ -61,12 +61,15 @@ export function flag(parent: Element | null, name: string): boolean {
   return v === null || !/^(0|false|off|none)$/i.test(v);
 }
 
-/** Relationship id → target, from a `.rels` part. */
+/** Relationship id → target, from a `.rels` part. External relationships (a
+ *  hyperlink, a linked file) are left out: they name no part of the archive. */
 export async function readRels(zip: { has(n: string): boolean; text(n: string): Promise<string> }, path: string): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (!zip.has(path)) return out;
   const root = parseXml(await zip.text(path));
   for (const rel of kids(root, 'Relationship')) {
+    const mode = attr(rel, 'TargetMode') ?? attr(rel, 'targetmode');
+    if (mode?.toLowerCase() === 'external') continue;
     const id = attr(rel, 'Id');
     const target = attr(rel, 'Target');
     if (id && target) out.set(id, target);
@@ -75,10 +78,12 @@ export async function readRels(zip: { has(n: string): boolean; text(n: string): 
 }
 
 /** A relationship target as a path inside the archive, relative to the part
- *  that declares it (`base` = its directory, no trailing slash). */
+ *  that declares it (`base` = its directory, no trailing slash). Some Windows
+ *  tools write targets with backslashes; archive names only use slashes. */
 export function resolveTarget(base: string, target: string): string {
-  const parts = target.startsWith('/') ? [] : base.split('/').filter(Boolean);
-  for (const seg of target.split('/')) {
+  const norm = target.replace(/\\/g, '/');
+  const parts = norm.startsWith('/') ? [] : base.replace(/\\/g, '/').split('/').filter(Boolean);
+  for (const seg of norm.split('/')) {
     if (seg === '' || seg === '.') continue;
     if (seg === '..') parts.pop();
     else parts.push(seg);
