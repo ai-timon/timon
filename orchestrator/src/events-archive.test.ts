@@ -280,3 +280,32 @@ test('TODO #631: the purge returns in slices and stops when asked to', async () 
   assert.equal(dbApi.listSpans(other).length, 1);
   pruneOldTraceSpans();
 });
+
+/** Drains `count` expired spans and counts the passes. `stopped` is asked once
+ *  per pass: the cap turns an endless loop into a failed assertion. */
+async function drainCounting(sliceRows: number, count: number) {
+  dbApi.pruneTraceSpans(Date.now()); // what the previous tests left behind
+  const old = Date.now() - 30 * DAY;
+  const mission = finishedMission(old);
+  dbApi.upsertSpans(Array.from({ length: count }, (_, i) => toolSpan(mission, `bounds-${i}-${mission}`, old + i)));
+  let passes = 0;
+  const dropped = await drainOldTraceSpans({
+    sliceRows, pauseMs: 1, stopped: () => { if (passes >= 20) return true; passes += 1; return false; },
+  });
+  return { dropped, passes, left: dbApi.listSpans(mission).length };
+}
+
+for (const sliceRows of [0, -10, Number.NaN, 0.5, Number.POSITIVE_INFINITY]) {
+  test(`#1095: a slice of ${sliceRows} rows falls back to the default size`, async () => {
+    assert.deepEqual(await drainCounting(sliceRows, 5), { dropped: 5, passes: 1, left: 0 });
+  });
+}
+
+test('#1095: an infinite slice still hands the event loop back every 5,000 rows', async () => {
+  assert.deepEqual(await drainCounting(Number.POSITIVE_INFINITY, 5_001), { dropped: 5_001, passes: 2, left: 0 });
+});
+
+test('#1095: a fractional slice is rounded down to whole rows', async () => {
+  // Two rows, two rows, then the last one: a short slice ends the purge.
+  assert.deepEqual(await drainCounting(2.9, 5), { dropped: 5, passes: 3, left: 0 });
+});
