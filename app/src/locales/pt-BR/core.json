@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, one {# pedido aguardando} other {# pedidos aguardando}}"
   },
   "profile": {
-    "eyebrow": "Conta",
     "title": "Perfil",
-    "description": "Seu nome, sua foto, o endereço com o qual você entra e sua senha.",
     "identityTitle": "Identidade",
     "identityDescription": "Como você aparece em toda a instância.",
+    "pictureTitle": "Foto",
+    "avatarAdjust": "Ajustar o enquadramento",
+    "signInTitle": "Login",
     "firstName": "Nome",
     "lastName": "Sobrenome",
-    "save": "Salvar",
-    "saving": "Salvando…",
     "saved": "Perfil atualizado.",
     "saveError": "Não foi possível atualizar o perfil.",
     "nameRequired": "Um nome é obrigatório.",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "Não foi possível copiar o link."
   },
   "licensePage": {
-    "eyebrow": "Conta",
     "title": "Licença",
-    "description": "Com o que esta instalação funciona e onde informar uma chave.",
     "currentTitle": "Licença atual",
     "plan": "Plano",
     "planUnnamed": "Plano sem nome",
@@ -473,6 +470,8 @@
     "noneTitle": "Free — nenhuma licença necessária",
     "noneDescription": "O Timon funciona localmente com todos os recursos e plugins, para um superadmin ativo. Nenhuma chave, cadastro ou renovação é necessário. Ative uma licença apenas para adicionar contas.",
     "buy": "Ver licenças em {domain}",
+    "offersTitle": "Outras ofertas",
+    "offersOpen": "Ver",
     "replaceTitle": "Substituir a licença",
     "machineTitle": "Esta máquina",
     "machineDescription": "Dê um nome a esta instalação para distingui-la das outras que compartilham a licença. O nome é definido uma única vez e não pode ser alterado.",
@@ -523,13 +522,10 @@
     "retry": "Tentar novamente"
   },
   "activate": {
-    "title": "Ativar o Timon",
-    "description": "Cole a chave de ativação que você recebeu (trocada com o servidor de licenças) ou um token de licença (verificado localmente, sem precisar de rede).",
     "rejected": "Licença rejeitada",
     "deviceMismatch": "este dispositivo é {device}",
     "installed": "Licença instalada — edição {edition}. Os módulos estão sendo atualizados agora.",
     "checking": "Verificando…",
-    "submit": "Instalar a licença",
     "downgradeConfirm": "Esta licença concede menos do que a instalada ({current} → {next}). Substituir mesmo assim?",
     "downgradeCancelled": "A licença atual foi mantida."
   },

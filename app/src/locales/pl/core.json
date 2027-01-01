@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, one {# prośba czeka} few {# prośby czekają} many {# próśb czeka} other {# prośby czeka}}"
   },
   "profile": {
-    "eyebrow": "Konto",
     "title": "Profil",
-    "description": "Twoje imię, zdjęcie, adres, którym się logujesz, i hasło.",
     "identityTitle": "Tożsamość",
     "identityDescription": "Jak jesteś widoczny w całej instancji.",
+    "pictureTitle": "Zdjęcie",
+    "avatarAdjust": "Dostosuj kadr",
+    "signInTitle": "Logowanie",
     "firstName": "Imię",
     "lastName": "Nazwisko",
-    "save": "Zapisz",
-    "saving": "Zapisywanie…",
     "saved": "Profil zaktualizowany.",
     "saveError": "Nie udało się zaktualizować profilu.",
     "nameRequired": "Nazwa jest wymagana.",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "Nie udało się skopiować linku."
   },
   "licensePage": {
-    "eyebrow": "Konto",
     "title": "Licencja",
-    "description": "Na czym działa ta instalacja i gdzie wpisać klucz.",
     "currentTitle": "Obecna licencja",
     "plan": "Plan",
     "planUnnamed": "Plan bez nazwy",
@@ -473,6 +470,8 @@
     "noneTitle": "Free — licencja niepotrzebna",
     "noneDescription": "Timon działa lokalnie ze wszystkimi funkcjami i wtyczkami dla jednego aktywnego superadministratora. Nie potrzeba klucza, rejestracji ani odnawiania. Aktywuj licencję tylko po to, by dodać konta.",
     "buy": "Zobacz licencje na {domain}",
+    "offersTitle": "Inne oferty",
+    "offersOpen": "Zobacz",
     "replaceTitle": "Zastąp licencję",
     "machineTitle": "Ta maszyna",
     "machineDescription": "Nadaj tej instalacji nazwę, aby odróżnić ją od innych korzystających z licencji. Nazwę ustawia się raz i nie można jej zmienić.",
@@ -523,13 +522,10 @@
     "retry": "Ponów"
   },
   "activate": {
-    "title": "Aktywuj Timon",
-    "description": "Wklej otrzymany klucz aktywacyjny (wymieniany z serwerem licencji) lub token licencji (weryfikowany lokalnie, bez sieci).",
     "rejected": "Licencja odrzucona",
     "deviceMismatch": "to urządzenie to {device}",
     "installed": "Licencja zainstalowana — edycja {edition}. Moduły są właśnie aktualizowane.",
     "checking": "Sprawdzanie…",
-    "submit": "Zainstaluj licencję",
     "downgradeConfirm": "Ta licencja daje mniej niż zainstalowana ({current} → {next}). Mimo to zastąpić?",
     "downgradeCancelled": "Zachowano obecną licencję."
   },

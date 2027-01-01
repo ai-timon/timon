@@ -451,15 +451,14 @@
     "pluginLinksWaiting": "{count, plural, one {# demande en attente} other {# demandes en attente}}"
   },
   "profile": {
-    "eyebrow": "Compte",
     "title": "Profil",
-    "description": "Votre nom, votre photo, l'adresse avec laquelle vous vous connectez, et votre mot de passe.",
     "identityTitle": "Identité",
     "identityDescription": "Ce que les autres voient de vous sur l'instance.",
+    "pictureTitle": "Photo",
+    "avatarAdjust": "Recadrer",
+    "signInTitle": "Connexion",
     "firstName": "Prénom",
     "lastName": "Nom",
-    "save": "Enregistrer",
-    "saving": "Enregistrement…",
     "saved": "Profil mis à jour.",
     "saveError": "Impossible de mettre à jour le profil.",
     "nameRequired": "Un nom est requis.",
@@ -498,16 +497,13 @@
     "licenseKeyHint": "Collez la clé d’activation reçue, ou un jeton de licence.",
     "licenseActivate": "Activer",
     "licenseReplace": "Remplacer",
-    "licenseInstalled": "Clé de licence enregistrée.",
     "licenseError": "Impossible d’enregistrer la clé de licence.",
     "licenseUnavailable": "Impossible de lire l’état de la licence.",
     "licenseAdminOnly": "Seul un administrateur peut saisir ou remplacer la clé.",
     "licenseDetails": "Détails de la licence"
   },
   "licensePage": {
-    "eyebrow": "Compte",
     "title": "Licence",
-    "description": "Ce sur quoi tourne cette installation, et où saisir une clé.",
     "currentTitle": "Licence en cours",
     "plan": "Forfait",
     "planUnnamed": "Forfait sans nom",
@@ -520,6 +516,8 @@
     "noneTitle": "Free — aucune licence nécessaire",
     "noneDescription": "Timon fonctionne localement avec toutes les fonctionnalités et tous les plugins, pour un superadmin actif. Aucune clé, inscription ni renouvellement nécessaire. Activez une licence uniquement pour ajouter des comptes.",
     "buy": "Voir les licences sur {domain}",
+    "offersTitle": "Autres offres",
+    "offersOpen": "Voir",
     "replaceTitle": "Remplacer la licence",
     "machineTitle": "Cette machine",
     "machineDescription": "Donnez un nom à cette installation pour la distinguer des autres qui partagent la licence. Le nom est posé une seule fois et n'est plus modifiable.",
@@ -570,13 +568,10 @@
     "retry": "Réessayer"
   },
   "activate": {
-    "title": "Activer Timon",
-    "description": "Collez la clé d'activation reçue (échangée avec le serveur de licences) ou un jeton de licence (vérifié localement, sans réseau).",
     "rejected": "Licence refusée",
     "deviceMismatch": "cet appareil est {device}",
     "installed": "Licence installée — édition {edition}. Les modules se mettent à jour.",
     "checking": "Vérification…",
-    "submit": "Installer la licence",
     "downgradeConfirm": "Cette licence accorde moins que celle installée ({current} → {next}). La remplacer quand même ?",
     "downgradeCancelled": "Licence actuelle conservée."
   },

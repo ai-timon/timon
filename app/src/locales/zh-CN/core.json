@@ -438,15 +438,14 @@
     "pluginLinksWaiting": "{count, plural, other {# 个请求待答复}}"
   },
   "profile": {
-    "eyebrow": "账号",
     "title": "个人资料",
-    "description": "管理你的姓名、头像、登录邮箱和密码。",
     "identityTitle": "个人信息",
     "identityDescription": "你在此实例中显示的个人信息。",
+    "pictureTitle": "头像",
+    "avatarAdjust": "调整裁剪",
+    "signInTitle": "登录",
     "firstName": "名",
     "lastName": "姓",
-    "save": "保存",
-    "saving": "正在保存…",
     "saved": "个人资料已更新。",
     "saveError": "无法更新个人资料。",
     "nameRequired": "请输入姓名。",
@@ -480,16 +479,13 @@
     "licenseKeyHint": "粘贴你收到的激活密钥或许可证令牌。",
     "licenseActivate": "激活",
     "licenseReplace": "更换",
-    "licenseInstalled": "许可证密钥已保存。",
     "licenseError": "无法保存许可证密钥。",
     "licenseUnavailable": "无法读取许可证状态。",
     "licenseAdminOnly": "只有管理员可以输入或更换密钥。",
     "licenseDetails": "许可证详情"
   },
   "licensePage": {
-    "eyebrow": "账号",
     "title": "许可证",
-    "description": "查看此实例使用的许可证，或输入许可证密钥。",
     "currentTitle": "当前许可证",
     "plan": "方案",
     "planUnnamed": "未命名方案",
@@ -502,6 +498,8 @@
     "noneTitle": "免费版，无需许可证",
     "noneDescription": "Timon 在本地运行，允许一个已启用的超级管理员账号使用全部功能和插件。无需密钥、注册或续订。只有在需要添加账号时才需激活许可证。",
     "buy": "在 {domain} 查看许可证",
+    "offersTitle": "其他方案",
+    "offersOpen": "查看",
     "replaceTitle": "更换许可证",
     "machineTitle": "此机器",
     "machineDescription": "为此实例命名，以便与共用同一许可证的其他实例区分。名称只能设置一次，之后不可更改。",
@@ -552,13 +550,10 @@
     "retry": "重试"
   },
   "activate": {
-    "title": "激活 Timon",
-    "description": "粘贴你收到的激活密钥（需连接许可证服务器兑换），或粘贴许可证令牌（在本地验证，无需联网）。",
     "rejected": "许可证被拒绝",
     "deviceMismatch": "当前设备为 {device}",
     "installed": "已安装许可证，版本为 {edition}。正在更新模块。",
     "checking": "正在验证…",
-    "submit": "安装许可证",
     "downgradeConfirm": "此许可证的权益少于当前许可证（{current} → {next}）。仍要更换吗？",
     "downgradeCancelled": "已保留当前许可证。"
   },

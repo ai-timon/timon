@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, other {# 件のリクエストが回答待ち}}"
   },
   "profile": {
-    "eyebrow": "アカウント",
     "title": "プロフィール",
-    "description": "名前、写真、サインインに使うメールアドレス、パスワード。",
     "identityTitle": "アイデンティティ",
     "identityDescription": "インスタンス全体でのあなたの表示方法。",
+    "pictureTitle": "写真",
+    "avatarAdjust": "切り抜きを調整",
+    "signInTitle": "サインイン",
     "firstName": "名",
     "lastName": "姓",
-    "save": "保存",
-    "saving": "保存中…",
     "saved": "プロフィールを更新しました。",
     "saveError": "プロフィールを更新できませんでした。",
     "nameRequired": "名前は必須です。",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "リンクをコピーできませんでした。"
   },
   "licensePage": {
-    "eyebrow": "アカウント",
     "title": "ライセンス",
-    "description": "このインストールのライセンスと、キーの入力場所。",
     "currentTitle": "現在のライセンス",
     "plan": "プラン",
     "planUnnamed": "名前のないプラン",
@@ -473,6 +470,8 @@
     "noneTitle": "Free — ライセンス不要",
     "noneDescription": "Timon は、アクティブなスーパー管理者 1 名であれば、すべての機能とプラグインをローカルで利用できます。キー、登録、更新は不要です。ライセンスを有効化するのは、アカウントを追加する場合だけです。",
     "buy": "{domain} でライセンスを見る",
+    "offersTitle": "ほかのプラン",
+    "offersOpen": "見る",
     "replaceTitle": "ライセンスを置き換え",
     "machineTitle": "このマシン",
     "machineDescription": "ライセンスを共有する他のインストールと区別できるよう、このインストールに名前を付けてください。名前は一度だけ設定でき、変更できません。",
@@ -523,13 +522,10 @@
     "retry": "再試行"
   },
   "activate": {
-    "title": "Timon を有効化",
-    "description": "受け取ったアクティベーションキー (ライセンスサーバーと交換) またはライセンストークン (ローカルで検証、ネットワーク不要) を貼り付けてください。",
     "rejected": "ライセンスが拒否されました",
     "deviceMismatch": "このデバイスは {device} です",
     "installed": "ライセンスをインストールしました — エディション {edition}。モジュールを更新しています。",
     "checking": "確認中…",
-    "submit": "ライセンスをインストール",
     "downgradeConfirm": "このライセンスはインストール済みのものより権利が少なくなります ({current} → {next})。それでも置き換えますか？",
     "downgradeCancelled": "現在のライセンスを維持しました。"
   },

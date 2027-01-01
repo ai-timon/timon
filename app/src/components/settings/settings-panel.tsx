@@ -215,7 +215,7 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
     if (answer) answer(false);
     else if (cancelInlineConfirm()) return true;
     else if (searching) stopSearch();
-    else if (back && !view) back();
+    else if (back) back();
     else return false;
     return true;
   };
@@ -316,8 +316,14 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
         }} />
     );
   } else if (view) {
-    header = <PageHeader title={t(view === 'profile' ? 'session.account' : 'session.license')} onBack={toHome} />;
-    content = view === 'profile' ? <><ProfileClient embedded /><SettingsSession /></> : <LicenseClient embedded />;
+    header = sub
+      ? <PageHeader title={sub.title ?? sub.parent} parent={sub.title ? sub.parent : undefined} onBack={sub.onBack} />
+      : <PageHeader title={t(view === 'profile' ? 'session.account' : 'session.license')} onBack={toHome} />;
+    content = (
+      <SettingsSubpageScope key={view} tab={view} onChange={onSubpage}>
+        {view === 'profile' ? <ProfileClient embedded><SettingsSession /></ProfileClient> : <LicenseClient embedded />}
+      </SettingsSubpageScope>
+    );
   } else if (loading || !category) {
     header = <PageHeader title={categoryLabel(target.category)} onBack={toHome} />;
     content = <RowsSkeleton />;

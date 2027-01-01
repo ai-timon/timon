@@ -451,15 +451,14 @@
     "pluginLinksWaiting": "{count, plural, one {# request waiting} other {# requests waiting}}"
   },
   "profile": {
-    "eyebrow": "Account",
     "title": "Profile",
-    "description": "Your name, your picture, the address you sign in with, and your password.",
     "identityTitle": "Identity",
     "identityDescription": "How you appear across the instance.",
+    "pictureTitle": "Picture",
+    "avatarAdjust": "Adjust the framing",
+    "signInTitle": "Sign-in",
     "firstName": "First name",
     "lastName": "Last name",
-    "save": "Save",
-    "saving": "Saving…",
     "saved": "Profile updated.",
     "saveError": "Could not update the profile.",
     "nameRequired": "A name is required.",
@@ -498,16 +497,13 @@
     "licenseKeyHint": "Paste the activation key you received, or a license token.",
     "licenseActivate": "Activate",
     "licenseReplace": "Replace",
-    "licenseInstalled": "License key saved.",
     "licenseError": "Could not save the license key.",
     "licenseUnavailable": "Could not read the license state.",
     "licenseAdminOnly": "Only an administrator can enter or replace the key.",
     "licenseDetails": "License details"
   },
   "licensePage": {
-    "eyebrow": "Account",
     "title": "License",
-    "description": "What this installation runs on, and where to enter a key.",
     "currentTitle": "Current license",
     "plan": "Plan",
     "planUnnamed": "Unnamed plan",
@@ -520,6 +516,8 @@
     "noneTitle": "Free — no license needed",
     "noneDescription": "Timon works locally with every feature and plugin, for one active superadmin. No key, registration or renewal is needed. Activate a license only to add accounts.",
     "buy": "View licences on {domain}",
+    "offersTitle": "Other offers",
+    "offersOpen": "View",
     "replaceTitle": "Replace the license",
     "machineTitle": "This machine",
     "machineDescription": "Give this installation a name so it can be told apart from the others sharing the licence. A name is set once and cannot be changed.",
@@ -570,13 +568,10 @@
     "retry": "Retry"
   },
   "activate": {
-    "title": "Activate Timon",
-    "description": "Paste the activation key you received (exchanged with the license server) or a license token (verified locally, no network needed).",
     "rejected": "License rejected",
     "deviceMismatch": "this device is {device}",
     "installed": "License installed — edition {edition}. Modules are updating now.",
     "checking": "Checking…",
-    "submit": "Install license",
     "downgradeConfirm": "This licence grants less than the one installed ({current} → {next}). Replace it anyway?",
     "downgradeCancelled": "Kept the current licence."
   },

@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, one {# verzoek wacht} other {# verzoeken wachten}}"
   },
   "profile": {
-    "eyebrow": "Account",
     "title": "Profiel",
-    "description": "Je naam, je foto, het adres waarmee je je aanmeldt en je wachtwoord.",
     "identityTitle": "Identiteit",
     "identityDescription": "Hoe je in de instantie verschijnt.",
+    "pictureTitle": "Foto",
+    "avatarAdjust": "Uitsnede aanpassen",
+    "signInTitle": "Inloggen",
     "firstName": "Voornaam",
     "lastName": "Achternaam",
-    "save": "Opslaan",
-    "saving": "Opslaan…",
     "saved": "Profiel bijgewerkt.",
     "saveError": "Het profiel kon niet worden bijgewerkt.",
     "nameRequired": "Een naam is verplicht.",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "De link kon niet worden gekopieerd."
   },
   "licensePage": {
-    "eyebrow": "Account",
     "title": "Licentie",
-    "description": "Waarop deze installatie draait en waar je een sleutel invoert.",
     "currentTitle": "Huidige licentie",
     "plan": "Abonnement",
     "planUnnamed": "Naamloos abonnement",
@@ -473,6 +470,8 @@
     "noneTitle": "Free — geen licentie nodig",
     "noneDescription": "Timon werkt lokaal met elke functie en plug-in, voor één actieve superadmin. Geen sleutel, registratie of verlenging nodig. Activeer alleen een licentie om accounts toe te voegen.",
     "buy": "Licenties bekijken op {domain}",
+    "offersTitle": "Andere aanbiedingen",
+    "offersOpen": "Bekijken",
     "replaceTitle": "Licentie vervangen",
     "machineTitle": "Deze machine",
     "machineDescription": "Geef deze installatie een naam zodat ze te onderscheiden is van de andere die de licentie delen. Een naam wordt één keer ingesteld en kan niet worden gewijzigd.",
@@ -523,13 +522,10 @@
     "retry": "Opnieuw proberen"
   },
   "activate": {
-    "title": "Timon activeren",
-    "description": "Plak de activeringssleutel die je hebt ontvangen (uitgewisseld met de licentieserver) of een licentietoken (lokaal gecontroleerd, geen netwerk nodig).",
     "rejected": "Licentie geweigerd",
     "deviceMismatch": "dit apparaat is {device}",
     "installed": "Licentie geïnstalleerd — editie {edition}. De modules worden nu bijgewerkt.",
     "checking": "Controleren…",
-    "submit": "Licentie installeren",
     "downgradeConfirm": "Deze licentie geeft minder dan de geïnstalleerde ({current} → {next}). Toch vervangen?",
     "downgradeCancelled": "Huidige licentie behouden."
   },

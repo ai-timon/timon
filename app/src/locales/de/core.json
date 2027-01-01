@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, one {# Anfrage wartet} other {# Anfragen warten}}"
   },
   "profile": {
-    "eyebrow": "Konto",
     "title": "Profil",
-    "description": "Dein Name, dein Bild, die Adresse, mit der du dich anmeldest, und dein Passwort.",
     "identityTitle": "Identität",
     "identityDescription": "Wie du in der Instanz erscheinst.",
+    "pictureTitle": "Bild",
+    "avatarAdjust": "Ausschnitt anpassen",
+    "signInTitle": "Anmeldung",
     "firstName": "Vorname",
     "lastName": "Nachname",
-    "save": "Speichern",
-    "saving": "Wird gespeichert…",
     "saved": "Profil aktualisiert.",
     "saveError": "Das Profil konnte nicht aktualisiert werden.",
     "nameRequired": "Ein Name ist erforderlich.",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "Der Link konnte nicht kopiert werden."
   },
   "licensePage": {
-    "eyebrow": "Konto",
     "title": "Lizenz",
-    "description": "Worauf diese Installation läuft und wo du einen Schlüssel eingibst.",
     "currentTitle": "Aktuelle Lizenz",
     "plan": "Tarif",
     "planUnnamed": "Unbenannter Tarif",
@@ -473,6 +470,8 @@
     "noneTitle": "Free — keine Lizenz nötig",
     "noneDescription": "Timon läuft lokal mit allen Funktionen und Plugins für einen aktiven Superadmin. Kein Schlüssel, keine Registrierung, keine Verlängerung nötig. Eine Lizenz brauchst du nur für weitere Konten.",
     "buy": "Lizenzen auf {domain} ansehen",
+    "offersTitle": "Weitere Angebote",
+    "offersOpen": "Ansehen",
     "replaceTitle": "Lizenz ersetzen",
     "machineTitle": "Dieser Rechner",
     "machineDescription": "Gib dieser Installation einen Namen, damit sie sich von den anderen unterscheiden lässt, die die Lizenz teilen. Ein Name wird einmal gesetzt und kann nicht geändert werden.",
@@ -523,13 +522,10 @@
     "retry": "Wiederholen"
   },
   "activate": {
-    "title": "Timon aktivieren",
-    "description": "Füge den erhaltenen Aktivierungsschlüssel (wird mit dem Lizenzserver getauscht) oder ein Lizenz-Token (lokal geprüft, ohne Netzwerk) ein.",
     "rejected": "Lizenz abgelehnt",
     "deviceMismatch": "dieses Gerät ist {device}",
     "installed": "Lizenz installiert — Edition {edition}. Die Module werden jetzt aktualisiert.",
     "checking": "Wird geprüft…",
-    "submit": "Lizenz installieren",
     "downgradeConfirm": "Diese Lizenz gewährt weniger als die installierte ({current} → {next}). Trotzdem ersetzen?",
     "downgradeCancelled": "Aktuelle Lizenz behalten."
   },

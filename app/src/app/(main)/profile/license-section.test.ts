@@ -38,9 +38,19 @@ async function render(canEdit: boolean, answers: (url: string, init?: RequestIni
   const { LicenseSection } = await import('./license-section');
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => answers(String(input), init)) as typeof fetch;
   const root = createRoot(document.getElementById('root')!);
-  await React.act(async () => { root.render(React.createElement(LicenseSection, { canEdit })); });
+  const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
+  const router = { bfcacheId: 'test', back() {}, forward() {}, refresh() {}, prefetch() {}, push() {}, replace() {} };
+  // The account holds which of its pages is open.
+  const Account = () => {
+    const [entering, onEntering] = React.useState(false);
+    return React.createElement(LicenseSection, { canEdit, entering, onEntering });
+  };
+  await React.act(async () => { root.render(React.createElement(AppRouterContext.Provider, { value: router }, React.createElement(Account))); });
   return {
     dom, React,
+    /** The row that opens a page is a button named by the text beside it. */
+    row: (name: string) => Array.from(document.querySelectorAll('button'))
+      .find((button) => document.getElementById(button.getAttribute('aria-labelledby') ?? '')?.textContent === name),
     async cleanup() {
       await React.act(async () => { root.unmount(); });
       globalThis.fetch = originalFetch;
@@ -65,6 +75,8 @@ test('a superadmin on Free sees the plan and enters a key through the activation
   try {
     const { dom, React } = view;
     assert.match(document.body.textContent ?? '', /Free/);
+    assert.ok(!document.querySelector('#profile-license-key'), 'no field before it is asked for');
+    await React.act(async () => { view.row('Enter a key')!.click(); });
     const field = document.querySelector<HTMLInputElement>('#profile-license-key');
     assert.ok(field, 'a superadmin gets the field');
     assert.equal(field.type, 'password');
@@ -80,6 +92,8 @@ test('a superadmin on Free sees the plan and enters a key through the activation
     });
     assert.deepEqual(sent, [{ url: '/api/ui/license/activate', method: 'POST', body: { key: 'TMN-AAAA-BBBB', force: false } }]);
     assert.match(document.body.textContent ?? '', /Timon Pro/);
+    assert.ok(!document.querySelector('#profile-license-key'), 'back on the account');
+    await React.act(async () => { view.row('Replace the key')!.click(); });
     assert.equal(document.querySelector<HTMLInputElement>('#profile-license-key')!.value, '');
   } finally { await view.cleanup(); }
 });
@@ -90,5 +104,6 @@ test('an account that is not superadmin sees the state, never the field', async 
     assert.match(document.body.textContent ?? '', /Timon Pro/);
     assert.ok(!document.querySelector('#profile-license-key'));
     assert.ok(!document.querySelector('form'));
+    assert.ok(!view.row('Enter a key') && !view.row('Replace the key'), 'nor a way to it');
   } finally { await view.cleanup(); }
 });

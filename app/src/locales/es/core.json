@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, one {# solicitud en espera} other {# solicitudes en espera}}"
   },
   "profile": {
-    "eyebrow": "Cuenta",
     "title": "Perfil",
-    "description": "Tu nombre, tu foto, la dirección con la que inicias sesión y tu contraseña.",
     "identityTitle": "Identidad",
     "identityDescription": "Cómo apareces en toda la instancia.",
+    "pictureTitle": "Foto",
+    "avatarAdjust": "Ajustar el encuadre",
+    "signInTitle": "Inicio de sesión",
     "firstName": "Nombre",
     "lastName": "Apellidos",
-    "save": "Guardar",
-    "saving": "Guardando…",
     "saved": "Perfil actualizado.",
     "saveError": "No se pudo actualizar el perfil.",
     "nameRequired": "Se requiere un nombre.",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "No se pudo copiar el enlace."
   },
   "licensePage": {
-    "eyebrow": "Cuenta",
     "title": "Licencia",
-    "description": "Con qué funciona esta instalación y dónde introducir una clave.",
     "currentTitle": "Licencia actual",
     "plan": "Plan",
     "planUnnamed": "Plan sin nombre",
@@ -473,6 +470,8 @@
     "noneTitle": "Free: no hace falta licencia",
     "noneDescription": "Timon funciona en local con todas las funciones y plugins, para un superadmin activo. No hace falta clave, registro ni renovación. Activa una licencia solo para añadir cuentas.",
     "buy": "Ver licencias en {domain}",
+    "offersTitle": "Otras ofertas",
+    "offersOpen": "Ver",
     "replaceTitle": "Reemplazar la licencia",
     "machineTitle": "Esta máquina",
     "machineDescription": "Ponle un nombre a esta instalación para distinguirla de las demás que comparten la licencia. El nombre se define una sola vez y no se puede cambiar.",
@@ -523,13 +522,10 @@
     "retry": "Reintentar"
   },
   "activate": {
-    "title": "Activar Timon",
-    "description": "Pega la clave de activación que recibiste (se intercambia con el servidor de licencias) o un token de licencia (se verifica en local, sin red).",
     "rejected": "Licencia rechazada",
     "deviceMismatch": "este dispositivo es {device}",
     "installed": "Licencia instalada: edición {edition}. Los módulos se están actualizando.",
     "checking": "Comprobando…",
-    "submit": "Instalar licencia",
     "downgradeConfirm": "Esta licencia concede menos que la instalada ({current} → {next}). ¿Reemplazarla de todos modos?",
     "downgradeCancelled": "Se conservó la licencia actual."
   },
