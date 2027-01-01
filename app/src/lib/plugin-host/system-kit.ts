@@ -104,6 +104,8 @@ export { useIslandGesture } from '@/lib/island-drag';
 export { useNativeViewsCovered } from '@/lib/native-view-cover';
 export { cachedUiZoom, readUiZoom, subscribeUiZoom } from '@/lib/ui-zoom';
 export { SegmentedChoice } from '@/components/settings/row-controls';
+// A group of `KitSettingsRow`, as the product's own pages draw them.
+export { SettingsSection } from '@/components/kit/settings/settings-section';
 export { pickLabel, type ModelPickerFilter } from '@/components/model-picker/picker-model';
 export { isValidAgentName, normalizeAgentName } from '@/lib/agent-name-rule';
 export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState } from '@/lib/browser-annotations';
