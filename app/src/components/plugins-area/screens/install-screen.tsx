@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * `/plugins/install`: the file being installed. The tab holds it, not the
+ * `/marketplace/install`: the file being installed. The tab holds it, not the
  * address: reloaded, or opened from a link, there is nothing to show and the
  * reader is taken to the marketplace.
  */

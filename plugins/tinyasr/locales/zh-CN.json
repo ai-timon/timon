@@ -1,0 +1,25 @@
+{
+  "engine": "TinyASR（实验性）",
+  "language": "口述语言",
+  "model": "模型：{language}",
+  "notDownloaded": "需下载 {size}",
+  "downloading": "正在下载… {received} / {total}",
+  "downloaded": "已下载，{size}",
+  "download": "下载",
+  "cancel": "取消",
+  "delete": "删除",
+  "retry": "重试",
+  "notAllowed": "你的账户无法更改设置。",
+  "unreachable": "Timon 无法读取 TinyASR 模型的状态。",
+  "unsupported": "此浏览器无法运行 TinyASR。",
+  "missingModel": "TinyASR 模型尚未下载（{language}）。请在“语音”设置中下载。",
+  "stillDownloading": "TinyASR 模型仍在下载中（{language}）。",
+  "errors": {
+    "network": "下载失败：网络未连接。请检查网络后重试。",
+    "http": "下载服务器拒绝了请求。请稍后重试。",
+    "stalled": "下载已停滞。请稍后重试。",
+    "integrity": "下载的文件与预期不符，已被删除。请重试以重新下载。",
+    "diskFull": "磁盘空间不足：模型需要 {size}。请释放一些空间后重试。",
+    "io": "无法将模型写入磁盘。请重试。"
+  }
+}

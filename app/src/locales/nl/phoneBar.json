@@ -1,0 +1,23 @@
+{
+  "phoneBar": {
+    "back": "Terug",
+    "open": "{name}: tabbladen en hulpmiddelen",
+    "sheet": "Tabbladen en hulpmiddelen",
+    "conversation": "Gesprek",
+    "agentsWorking": "{count} aan het werk",
+    "agentsWaiting": "{count, plural, one {# wacht op je} other {# wachten op je}}",
+    "atHand": "Agents bij de hand",
+    "closeWheel": "Sluiten",
+    "tabs": "Open tabbladen",
+    "stack": {
+      "questions": "{count, plural, one {# vraag} other {# vragen}}",
+      "decisions": "{count, plural, one {# beslissing} other {# beslissingen}}",
+      "queued": "{count} in de wachtrij",
+      "tools": "{count, plural, one {# tool actief} other {# tools actief}}",
+      "subagents": "{count, plural, one {# subagent} other {# subagents}}",
+      "missions": "{count, plural, one {# missie} other {# missies}}",
+      "unfold": "Details tonen",
+      "fold": "Details verbergen"
+    }
+  }
+}

@@ -98,6 +98,21 @@
     "spawnPayerNobody": "Nobody is named to pay for its missions: they are refused",
     "spawnTakeOver": "Use my subscription",
     "spawnTakingOver": "Saving…",
+    "spawnLimitChange": "Change the limit",
+    "spawnLimitTitle": "Mission limit",
+    "spawnLimitDescription": "How many missions {plugin} may start on its own. Applies at once.",
+    "spawnLimitChoice": "Limit",
+    "spawnLimitShared": "Same as every plugin",
+    "spawnLimitSharedHelp": "{max, plural, one {# mission} other {# missions}} per {minutes} min.",
+    "spawnLimitOwn": "A limit of its own",
+    "spawnLimitOwnField": "Missions per {minutes} min",
+    "spawnLimitOwnHelp": "0 refuses all its missions, even those you ask for.",
+    "spawnLimitInvalid": "Enter a whole number from 0 to {max}.",
+    "spawnLimitUnlimited": "No limit",
+    "spawnLimitSave": "Save",
+    "spawnLimitConfirmTitle": "Remove the limit for {plugin}?",
+    "spawnLimitConfirm": "It can then start as many missions as it wants, day and night. If it loops by mistake, it can use up your whole AI subscription.",
+    "spawnLimitConfirmAction": "Remove the limit",
     "rightsLoadError": "Plugin rights could not be loaded. Try again.",
     "mcpDetachFailed": "Timon could not detach the MCP server from the agent.",
     "grantTitle": "Allow plugin access",
@@ -170,6 +185,15 @@
     }
   },
   "pluginsPage": {
+    "calls": {
+      "audio": "call audio and replies",
+      "history": "call audio, replies and recent messages",
+      "text": "reply text",
+      "window": "this window only",
+      "machine": "active machine",
+      "route": "{engine} · {data} → {destination}",
+      "rtc": "{line} · WebRTC ({service})"
+    },
     "kind": {
       "widget": "Widget",
       "page": "Page",
@@ -181,6 +205,8 @@
       "behavior": "Backend",
       "provider": "Provider",
       "dictation": "Dictation",
+      "voice": "Voice calls",
+      "speech": "Text to speech",
       "bundle": "Bundle",
       "team": "Team"
     },
@@ -230,9 +256,9 @@
         "label": "Docker",
         "description": "Per-project container status and start/stop. Needs a container engine."
       },
-      "video-factory": {
-        "label": "Video factory",
-        "description": "Renders videos from a still and a prompt."
+      "discord": {
+        "label": "Discord",
+        "description": "Talk to an agent in Discord direct messages, channels and threads, with your own bot or the Timon app."
       },
       "orchestrator-self": {
         "label": "Daemon",
@@ -262,9 +288,17 @@
         "label": "Host terminal",
         "description": "Opens a terminal or the file manager on this machine."
       },
+      "slack": {
+        "label": "Slack",
+        "description": "Talk to an agent in direct messages and channel threads with your own Slack app or the Timon app."
+      },
       "telegram": {
         "label": "Telegram",
-        "description": "Talk to an agent from Telegram."
+        "description": "Talk to an agent in private chats, groups and topics, with your own bot or the Timon app."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Talk to an agent from WhatsApp, through Timon's relay."
       },
       "resources-guard": {
         "label": "Resource guard",
@@ -277,6 +311,10 @@
       "todo-outcomes": {
         "label": "TODO outcomes",
         "description": "Records how an idea ended and tells the person who asked for it."
+      },
+      "timon-remote-phone": {
+        "label": "Mobile app",
+        "description": "Follow your agents and answer them from the Timon mobile app."
       },
       "web-push": {
         "label": "Web push",
@@ -293,6 +331,10 @@
       "vault": {
         "label": "Vault",
         "description": "Shows your Obsidian notes as a graph."
+      },
+      "call": {
+        "label": "Voice calls",
+        "description": "Keeps a spoken conversation with an agent, whichever voice engine carries it. GPT-Live needs it."
       },
       "gpt-live": {
         "label": "GPT-Live voice",
@@ -321,6 +363,10 @@
       "agent-chat": {
         "label": "Agent chat",
         "description": "A card with one agent's conversation."
+      },
+      "blank-widget": {
+        "label": "Blank widget",
+        "description": "An empty card for your cockpit that an agent fills and updates when you ask."
       },
       "company": {
         "label": "Company",
@@ -381,6 +427,70 @@
       "chrome-extension": {
         "label": "Chrome extension",
         "description": "Talk to your agents from Chrome and lend them your tabs."
+      },
+      "provider-acp": {
+        "description": "Runs your agents on opencode, Hermes or Google Antigravity, with each one's own sign-in and providers."
+      },
+      "provider-claude": {
+        "description": "Runs your agents on your Claude subscription, through the Claude command line."
+      },
+      "provider-codex": {
+        "description": "Runs your agents on your ChatGPT subscription or an API key, through the Codex command line."
+      },
+      "provider-copilot": {
+        "description": "Runs your agents on your GitHub Copilot subscription, personal or company."
+      },
+      "provider-grok": {
+        "description": "Runs your agents on Grok Build, with your SuperGrok or X Premium+ subscription."
+      },
+      "provider-kimi-code": {
+        "description": "Runs your agents on Kimi Code, with your Kimi account."
+      },
+      "provider-kimi": {
+        "description": "Runs your agents on Moonshot's Kimi models, through the Claude command line."
+      },
+      "provider-llmtr": {
+        "description": "Runs your agents on LLMTR with your own API key."
+      },
+      "provider-ollama-cloud": {
+        "description": "Runs your agents on Ollama Cloud with your own Ollama API key."
+      },
+      "provider-ollama-local": {
+        "description": "Runs your agents on local models with Ollama. No cloud account needed."
+      },
+      "provider-pi": {
+        "description": "Runs your agents on Pi (pi.dev), with its own sign-in and the Allow or Deny card."
+      },
+      "provider-qwen": {
+        "description": "Runs your agents on Qwen Code, with its own sign-in and plan."
+      },
+      "provider-zai": {
+        "description": "Runs your agents on the GLM models from Z.ai, through the Claude command line."
+      },
+      "github-issues": {
+        "label": "GitHub issues",
+        "description": "Shows the GitHub issues of a project that carry a label, and turns the one you pick into a TO DO idea. Nothing is written on GitHub."
+      },
+      "hermes-gateway": {
+        "description": "Lets the Hermes agents on your own Hermes gateway answer in Timon like any other agent."
+      },
+      "jobs": {
+        "label": "Jobs",
+        "description": "Follow a request across projects, see what finished and find the decisions waiting for you."
+      },
+      "local-dictation": {
+        "label": "Local dictation",
+        "description": "Speech to text on this computer: what you say is never sent anywhere."
+      },
+      "tinyasr": {
+        "description": "Experimental dictation in English and French with a small model you download. Your voice stays in Timon's window."
+      },
+      "theme-timon": {
+        "description": "The Timon colours, dark and light."
+      },
+      "quota-monitor": {
+        "label": "AI quota monitor",
+        "description": "Follows how much of your AI accounts you have used, with a history and alert thresholds."
       }
     },
     "modules": {
@@ -496,6 +606,8 @@
       },
       "alreadyInstalled": "Version {version} is already installed. Installing replaces it.",
       "replacesPackage": "This id belonged to {pkg}, a different package that is no longer installed. Installing this one withdraws what {pkg} was granted: vault secrets, opened hosts, approvals. Its settings and stored data are deleted (secret settings must be typed again) and its data folder is moved to the trash. User connections go back to approval and their keys are deleted.",
+      "replacesInstalledPackage": "{pkg} is installed and uses the same id. Installing this one replaces it: {pkg} is uninstalled, and what it was granted is withdrawn, including vault secrets, opened hosts, approvals, Google account access and linked accounts. Grant again here or afterwards what this one needs. Its settings and stored data are deleted (secret settings must be typed again), its data folder is moved to the trash, its routines and triggers are switched off, and user connections go back to approval without their keys.",
+      "replaceInstalled": "Replace",
       "replaced": {
         "signedOverCopy": "This file is signed. It replaces the unsigned development copy installed here (version {version}); its data, settings and grants are kept.",
         "signedOverFolder": "This file is signed. It replaces the unsigned development copy that runs here from a folder on this machine (version {version}): Timon stops using that folder, and its files stay as they are. The plugin's data, settings and grants are kept.",
@@ -617,7 +729,9 @@
         "not-provider": "This plugin is not a provider.",
         "not-grantable": "A ticked secret cannot be granted from this sheet.",
         "conflict": "The vault refused the grant: a secret of this name is already granted there. Resolve it on the Secrets page.",
-        "unreviewed-acknowledgement-required": "This plugin was not reviewed by a person and asks for sensitive permissions: accept them on the install sheet first."
+        "unreviewed-acknowledgement-required": "This plugin was not reviewed by a person and asks for sensitive permissions: accept them on the install sheet first.",
+        "id-taken": "Another installed plugin uses the same id. Review the sheet before replacing it, or remove the installed one first.",
+        "replacement-unsigned": "This plugin is unsigned and would not load, so the installed one stays. Turn on developer mode first."
       },
       "pickFolderRemote": "Choose a plugin folder on the connected machine…",
       "pickArchiveRemote": "Choose a plugin archive on the connected machine…",
@@ -639,6 +753,8 @@
       "title": "Start missions",
       "lead": "Each mission it starts uses this machine’s AI subscriptions.",
       "quota": "At most {max, plural, one {# mission} other {# missions}} per {minutes} min, the limit every plugin shares.",
+      "quotaOwn": "At most {max, plural, one {# mission} other {# missions}} per {minutes} min, a limit set for this plugin.",
+      "quotaUnlimited": "No limit on the number of missions.",
       "allow": "Allow it to start missions",
       "allowHint": "Left unticked, its first mission is refused and a card asks you. You can allow it later from its sheet.",
       "state": {
@@ -720,6 +836,7 @@
         "backends": "Read or add AI providers",
         "workflows": "Read or run workflows",
         "transports": "Add a way to carry messages",
+        "contracts": "Work with other plugins through a shared contract",
         "connections": "Read or manage connections to outside services",
         "webhooks": "Receive calls from outside services",
         "agents": "Read or manage agents",
@@ -737,6 +854,11 @@
         "chat": "Add media or commands to the chat",
         "onboarding": "Read your onboarding answers",
         "dictation": "Provide a dictation engine",
+        "voiceEngine": "Hear your voice and speak during calls",
+        "speechEngine": "Read replies aloud",
+        "callBubble": "Show the call bubble and read recent turns",
+        "callSphere": "Draw the voice call sphere",
+        "dataSources": "Provide live data to your blank widgets",
         "forge": "Read or propose changes on code forges",
         "google": "Use your Google connection"
       },

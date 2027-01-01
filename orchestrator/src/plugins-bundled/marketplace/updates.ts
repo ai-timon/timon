@@ -16,6 +16,8 @@
  *   through the same staging and the same `installStaged` — unless the new
  *   version adds anything to what the person consented to: it then waits for
  *   them, and the notification says so.
+ * - A prepared update of a `community` plugin that asks for sensitive
+ *   permissions is confirmed only with `acknowledgeUnreviewed`, as an install.
  * - Before a version replaces another, the archive of the one installed is
  *   kept aside (`update-store.ts`). `rollback(id)` puts it back through
  *   `addPlugin`, the same npm name with the same signature trust: the plugin's
@@ -31,7 +33,7 @@ import type { CatalogIndexPayload, IndexPlugin, IndexVersion, MarketplaceChannel
 import { sensitivePermissions } from '../../plugins/manifest.js';
 import type { RevocationSubject, RevocationVerdict } from '../../plugins/marketplace/revocation.js';
 import { ArchiveError, readArchivePackage, type ArchiveErrorCode } from '../../plugins/marketplace/archive.js';
-import { pluginsRootArchiveName, type UpdateStore } from '../../plugins/marketplace/update-store.js';
+import { pluginsRootArchiveName, type KeptRelease, type UpdateStore } from '../../plugins/marketplace/update-store.js';
 import { ProDownloadError, type ProRefusalCode } from '../../plugins/marketplace/pro-download.js';
 import {
   compareMarketplaceVersions, consentSurface, diffSurface, findUpdates, updateKey,
@@ -65,6 +67,7 @@ export class UpdateError extends Error {
  */
 export type UpdateInstallPath = {
   stageCatalog(archive: Buffer): PluginPreview;
+  requireUnreviewedAcknowledgement(token: string, sensitive: readonly string[]): void;
   installStaged(token: string): Promise<AddResult>;
   discard(token: string): void;
 };
@@ -133,7 +136,7 @@ export type UpdateServiceDeps = {
   isRevoked?: (subject: RevocationSubject) => RevocationVerdict;
   /**
    * Bytes of a version's archive, size and SHA-256 checked against the index
-   * (`fetchCatalogArchive`, or `fetchProArchive` for a Pro plugin).
+   * (`fetchCatalogArchive`, or `LicensedCatalog.archive` for one under licence).
    */
   fetchArchive: (entry: IndexVersion, access: 'free' | 'pro') => Promise<Buffer>;
   installPath: () => UpdateInstallPath;
@@ -213,9 +216,15 @@ export class MarketplaceUpdates {
         id: plugin.id,
         version: plugin.version,
         auto: this.deps.store.autoEnabled(plugin.id),
-        rollback: this.deps.store.kept(plugin.id)?.version ?? null,
+        rollback: this.keptRunnable(plugin.id)?.version ?? null,
       })).sort((a, b) => a.id.localeCompare(b.id)),
     };
+  }
+
+  /** The release kept aside, unless it was revoked since: put back, it would be stopped at once. */
+  private keptRunnable(id: string): KeptRelease | null {
+    const kept = this.deps.store.kept(id);
+    return kept && !this.deps.isRevoked?.({ id, version: kept.version }).revoked ? kept : null;
   }
 
   /** The update offered for one plugin, for its gallery card; `null` when none. */
@@ -327,6 +336,8 @@ export class MarketplaceUpdates {
         this.log(`${id}: no archive of ${plugin.version} to keep, this update will have no rollback`);
       }
       const standing = { publisher: listed.publisher, trust: listed.trust, sensitive: sensitivePermissions(preview.permissions) };
+      // Unreviewed code asking for them, as at install (`marketplace/install.ts`): accepted again, granted before or not.
+      if (listed.trust === 'community') this.deps.installPath().requireUnreviewedAcknowledgement(preview.token, standing.sensitive);
       return { id, from: plugin.version, to: update.to.version, diff, preview, standing };
     });
   }
@@ -343,6 +354,11 @@ export class MarketplaceUpdates {
         if (update.addedPermissions.length > 0 || diff.requiresConsent) return 'consent';
         const path = this.deps.installPath();
         const preview = path.stageCatalog(archive);
+        // A release under another npm name uninstalls the one in place: a person says so.
+        if (preview.replacesInstalled) {
+          path.discard(preview.token);
+          return 'consent';
+        }
         if (!preview.installable) {
           path.discard(preview.token);
           this.log(`${update.id} ${update.to.version} not applied: ${preview.blocked ?? 'not installable'}`);
@@ -379,7 +395,7 @@ export class MarketplaceUpdates {
     return this.exclusive(id, async () => {
       const plugin = this.deps.installed().find((entry) => entry.id === id);
       if (!plugin) throw new UpdateError('not_installed', 'this plugin was not installed from the catalog');
-      const kept = this.deps.store.kept(id);
+      const kept = this.keptRunnable(id);
       if (!kept || kept.pkg !== plugin.pkg || kept.version === plugin.version) {
         throw new UpdateError('no_rollback', 'no previous version of this plugin is kept');
       }

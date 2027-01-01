@@ -1,0 +1,54 @@
+{
+  "new": {
+    "title": "Widget libre",
+    "description": "Une carte vide qu'un agent remplit à votre demande.",
+    "body": "Donnez un nom à cette carte, puis demandez à un agent de la remplir : un rapport, un tableau, un plan. C'est par ce nom que l'agent la retrouve.",
+    "create": "Ajouter le widget"
+  },
+  "card": {
+    "description": "Un de vos widgets libres."
+  },
+  "name": {
+    "label": "Nom",
+    "placeholder": "ex. Rapport du matin",
+    "default": "Mon widget"
+  },
+  "empty": {
+    "body": "Ce widget est vide. Demandez à l'un de vos agents de le remplir, par exemple :",
+    "example": "Remplis mon widget « {title} » avec les chiffres en direct de mes tâches et de mes tokens.",
+    "hint": "Les chiffres en direct se mettent à jour tout seuls. Ne redemandez que pour changer la page.",
+    "copy": "Copier cette demande",
+    "copied": "Copié"
+  },
+  "live": {
+    "on": "En direct",
+    "waiting": "Premières valeurs en cours…",
+    "filled": "Rempli par {agent}",
+    "failing": "« {source} » ne répond pas.",
+    "off": "« {source} » n'est pas disponible : son plugin est désactivé ou a été retiré.",
+    "denied": "Vous n'avez plus accès à « {source} ».",
+    "unreachable": "Timon ne répond pas. Ces valeurs ne sont peut-être plus à jour.",
+    "last": "Dernière valeur : {age}.",
+    "none": "Aucune valeur pour l'instant."
+  },
+  "edit": {
+    "open": "Renommer ou modifier",
+    "title": "Réglages du widget",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "empty": "Vider",
+    "delete": "Supprimer définitivement"
+  },
+  "emptyConfirm": {
+    "title": "Vider « {title} » ?",
+    "body": "La page écrite par l'agent est supprimée. La carte reste, et n'importe quel agent peut la remplir de nouveau."
+  },
+  "deleteConfirm": {
+    "title": "Supprimer « {title} » ?",
+    "body": "La carte et sa page sont supprimées définitivement. Pour seulement la retirer du cockpit, passez par le menu du widget."
+  },
+  "error": {
+    "tooMany": "Vous avez atteint la limite de 50 widgets libres. Supprimez-en un pour en ajouter un autre.",
+    "unreachable": "Timon ne répond pas. Réessayez."
+  }
+}

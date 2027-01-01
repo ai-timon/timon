@@ -69,7 +69,6 @@ test('what is written is valid JSON, and reloadable by the config loader', async
   const { loadConfig } = await import('./config/load.js');
   const cfg = loadConfig(f);
   assert.equal(cfg.edition, 'lite');
-  assert.equal(cfg.modules['@timon/video-factory'], false, 'personal video integration is opt-in');
   assert.equal(cfg.daemon.supervisor, 'none');
   assert.equal(cfg.host.binaries['claude'], '/opt/c');
 });

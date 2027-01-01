@@ -16,20 +16,36 @@ The host opens the connection, never the agent's daemon. You pair the agent's da
 
 **Both sides must agree.** This is the double consent:
 
-1. **On the agent's daemon**, a person points the agent at the host and lists the [applications](computer-use.md#choose-the-applications-it-may-use) it may use, as for a local agent.
+1. **On the agent's daemon**, a person points the agent at the host and gives it a [level](computer-use.md#choose-what-the-agent-may-do): **Read**, or **Read and write**. An agent set to **Read** changes nothing on the host either.
 2. **On the host**, a person turns on sharing for that machine and chooses which agents may control this computer, and in which applications and mode.
 
-A command goes through only if the application is on **both** lists. When the two lists give different modes, the stricter one wins: if either side says **background**, the agent works in the background. Neither side can widen what the other allows. Only a person can change either list: an agent cannot, whatever its account holds.
+Neither side can widen what the other allows. Only a person can change either one: an agent cannot, whatever its account holds.
 
-### All applications, on either side
+### Choose the applications on the host
 
-Both sides can also use [All applications](computer-use.md#allow-every-application) instead of a list. On the host, switch on **All applications** for an agent in that machine's **Computer sharing** settings: the agent may then drive every application of this computer except the ones in the exclusion list, which starts with password managers, terminals and Timon itself. The two sides combine like this:
+The host keeps its own list for each agent of the other machine, in that machine's **Computer sharing** settings. The list alone decides which applications the agent reaches: its level covers the whole computer, so it narrows nothing on that side.
 
-- **Both on**: every application except the exclusions of both sides together.
-- **Only the agent's side on**: the applications listed on the host, minus the agent's exclusions.
-- **Only the host's side on**: the applications on the agent's list, minus the host's exclusions.
+- **Listed applications**: the agent drives these only, each in the mode you choose. Name an application by its name, its executable or its bundle identifier, case apart.
+- **All applications**: the agent drives every application of this computer except the ones in the exclusion list, which starts with password managers, terminals and Timon itself. Turn it on only for an agent you trust: it can reach whatever is open on this computer, including windows you forgot about.
 
-An exclusion always wins, the stricter mode still applies, and an application reached through an "All applications" side takes the agent's default mode. Turn it on only for an agent you trust: it can reach whatever is open on this computer, including windows you forgot about. Timon's own windows stay off limits whatever the lists say.
+Password managers and Timon's own windows stay off limits whatever the list says.
+
+| | Foreground | Free pointer | Background |
+|---|---|---|---|
+| What the agent uses | Screenshots, mouse, keyboard, and accessibility | Captures of the application's window, clicks and keys sent to that window, and accessibility | Accessibility only (`computer_a11y_tree`, `computer_a11y_action`) |
+| The host's screen, mouse and keyboard | The agent takes them | Stay yours: the agent has its own pointer | Stay yours: you can keep working |
+| `focus_window` and `open_app` | Allowed | Allowed without bringing the window to the front | Refused (`computer_background_only`) |
+| Needs | Nothing | [Cua Driver](computer-use.md#use-cua-driver-as-the-engine) on the host, and an application that takes clicks and keys sent to its window | An application whose controls the system describes: most native ones, not games or canvas applications |
+
+With the free pointer, using the real screen, pointer or keyboard for that application is refused (`computer_virtual_only`). Without Cua Driver, the agent gets `computer_virtual_input_unsupported` and stops: it never falls back to your real pointer.
+
+### Actions that need a rule
+
+The person who chose the agent's level is not always in front of the host, so a shared computer stays stricter than the agent's own. Without an [action rule](computer-use.md#set-action-rules) on the agent's daemon:
+
+- clicks, double-clicks, drags and accessibility actions such as pressing a button or setting a value are refused; accessibility focus and scrolling into view are allowed;
+- Space, Enter, Delete, arrow keys, common shortcuts such as Ctrl+S, and text that presses one of them ask for a one-time confirmation in the agent's conversation, and are refused when nobody is there;
+- Tab and Shift+Tab are allowed, other shortcuts are refused.
 
 The [stop switch](computer-use.md#stop-it-at-any-time), the banner and the action journal work on the host as they do for a local agent.
 
@@ -40,7 +56,7 @@ You need the Machines plugin on the host, and an [account](multi-user.md) that o
 1. **On the agent's daemon**, open **Settings → Access & network → Devices** and choose **Authorize a new device**: a one-time code appears, valid 5 minutes (from a terminal on that machine: `timon device pair`). The daemon must be reachable over HTTPS from the host: see [Machines](machines.md#add-a-machine) and [Run Timon on a headless server](../installation/headless-server.md).
 2. **On the host**, open **Settings → Plugins → Machines** → **Add a machine**, and enter the agent's daemon address and the code. The host now holds a device token for the agent's daemon.
 3. **On the host**, open that machine's **Computer sharing** settings, turn on **Share this computer with this machine**, and add the agents that may control it, each with the applications they may use and their mode (foreground or background). A change applies to the next command, no restart needed. Turning sharing off closes the channel.
-4. **On the agent's daemon**, open the agent's settings, switch on **Computer use**, list its **Allowed applications**, and choose the host as its **Target computer**. The host's device appears in the list once it has connected.
+4. **On the agent's daemon**, open the agent's settings, choose its **Computer use** level, and choose the host next to **Control**. The host's device appears in the list once it has connected.
 
 Keep the Timon desktop app open on the host: it is what clicks and types. The host announces itself to the agent's daemon every 15 seconds and shows as connected in the agent's settings.
 
@@ -54,8 +70,10 @@ When the host cannot be reached, the agent gets a clear error instead of a silen
 |---|---|
 | `computer_host_offline` (HTTP 503) | The host has not announced itself for 45 seconds. The message names the computer: open Timon on it and turn on sharing with this machine. |
 | `computer_remote_not_allowed` (403) | The host's person has not allowed this agent. The message names the agent and the machine. |
-| `computer_app_not_allowed` (403) | The application is not on the host's list for this agent, or not on the agent's own list. |
-| `computer_background_only` (403) | One of the two sides allows the application in the background only. |
+| `computer_read_only` (403) | The agent's level is **Read**: it may look, not act. |
+| `computer_action_denied` (403) | The action [needs a rule](#actions-that-need-a-rule), or a rule refuses it. |
+| `computer_app_not_allowed` (403) | The application is not on the host's list for this agent. |
+| `computer_background_only` (403) | The host allows the application in the background only. |
 | `computer_stopped` (409) | The host's person stopped computer use. Only a person on the host resumes it. |
 | `computer_screen_locked` (409) | The host's screen is locked, asleep or taken by another user's session. The agent stops and warns; the host's person unlocks it. |
 | `computer_host_timeout` (504) | The host did not answer within 35 seconds. |

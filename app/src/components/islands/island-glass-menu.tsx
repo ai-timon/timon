@@ -30,7 +30,7 @@ export function IslandGlassSubmenu({ value, onChange, label, triggerClassName }:
 }): ReactElement {
   return (
     <DropdownMenuSub>
-      <DropdownMenuSubTrigger data-island-menu="glass" className={triggerClassName}>
+      <DropdownMenuSubTrigger data-tile-menu="glass" className={triggerClassName}>
         <Droplets className="size-4" aria-hidden />
         {label ?? t('islands.glass.menu')}
       </DropdownMenuSubTrigger>

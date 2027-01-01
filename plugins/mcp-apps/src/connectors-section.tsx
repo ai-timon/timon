@@ -6,9 +6,9 @@
  * paints the cards (`ConnectorCards`), through the `apps.card` slot.
  */
 import { createElement, useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { ConnectorCards, connectorCategories, onConnectorsChanged, type AppView } from '@timon/system';
+import { ConnectorCards, connectorCategories, Link, onConnectorsChanged, type AppView } from '@timon/system';
 import { useMcpTab } from '@timon/ui';
-import { sectionViews } from './order.js';
+import { HOME_PER_CATEGORY, sectionViews } from './order.js';
 import { t } from './strings.js';
 
 export function ConnectorsSection(): ReactElement | null {
@@ -46,8 +46,10 @@ export function ConnectorsSection(): ReactElement | null {
 
   const views = sectionViews(apps ?? [], { category, inSpace });
   const groups = connectorCategories()
-    .map(({ id, label }) => ({ id, label, items: views.filter((view) => view.category === id) }))
+    .map(({ id, label, href }) => ({ id, label, href, items: views.filter((view) => view.category === id) }))
     .filter(({ items }) => items.length > 0);
+  // The home holds every category: each shows a few, and leads to the rest.
+  const bounded = inSpace && !category;
 
   if (listedElsewhere) return null;
   if (failed && !apps) return <p className="mb-2 text-[12.5px] text-muted-foreground">{t('loadFailed')}</p>;
@@ -55,20 +57,31 @@ export function ConnectorsSection(): ReactElement | null {
 
   return (
     <div className="mb-8 flex flex-col gap-8" data-connectors-section>
-      {groups.map(({ id, label, items }) => (
+      {groups.map(({ id, label, href, items }) => (
         <section key={id} aria-label={label}>
           {/* The category's own view is already headed by its name. */}
           {!tab?.category && (
-            <h2
-              id={`mcp-connectors-${id}`}
-              data-toc={label}
-              data-toc-count={items.length}
-              className="m-0 mb-3 text-[18px] font-semibold -tracking-[0.01em]"
-            >
-              {label} <span className="ml-1 font-normal tabular-nums text-muted-foreground">{items.length}</span>
-            </h2>
+            <div className="mb-3 flex items-baseline gap-3">
+              <h2
+                id={`mcp-connectors-${id}`}
+                data-toc={label}
+                data-toc-count={items.length}
+                className="m-0 text-[18px] font-semibold -tracking-[0.01em]"
+              >
+                {label} <span className="ml-1 font-normal tabular-nums text-muted-foreground">{items.length}</span>
+              </h2>
+              {bounded && items.length > HOME_PER_CATEGORY && (
+                <Link
+                  href={href}
+                  aria-label={t('seeAllNamed', { name: label })}
+                  className="ml-auto text-[13px] font-medium text-primary hover:underline focus-visible:underline"
+                >
+                  {t('seeAll')}
+                </Link>
+              )}
+            </div>
           )}
-          <ConnectorCards apps={items} vaultOff={vaultOff} />
+          <ConnectorCards apps={bounded ? items.slice(0, HOME_PER_CATEGORY) : items} vaultOff={vaultOff} />
         </section>
       ))}
       <p className="m-0 max-w-[760px] text-[12px] leading-relaxed text-muted-foreground">{t('footer')}</p>

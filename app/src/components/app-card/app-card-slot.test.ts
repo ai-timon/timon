@@ -108,6 +108,19 @@ test('a logo is drawn from its path data in place of the monogram', () => {
   assert.doesNotMatch(html, /acme\.example"/, 'the source of the mark is not painted');
 });
 
+test('an image fills the tile from a data: address, in place of the monogram', () => {
+  resetSlotsForTests();
+  setLocale('en');
+  const withImage: AppView = {
+    ...VIEW,
+    icon: { ...VIEW.icon, image: { type: 'webp', data: 'UklGRg==', source: 'https://acme.example/icon.png' } },
+  };
+  const html = renderToStaticMarkup(createElement(AppCardHost, { value: value(withImage) }));
+  assert.match(html, /<img src="data:image\/webp;base64,UklGRg=="/);
+  assert.doesNotMatch(html, />Ac</);
+  assert.doesNotMatch(html, /acme\.example\/icon\.png/, 'the source of the picture is never loaded');
+});
+
 test('the monogram ink reads on its colour', () => {
   assert.equal(monogramInk('#FFD21E'), '#000000');
   assert.equal(monogramInk('#000000'), '#FFFFFF');

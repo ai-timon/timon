@@ -1,0 +1,87 @@
+{
+  "pluginsPlugin": {
+    "where": {
+      "title": "Wo es erscheint",
+      "everywhere": {
+        "name": "Überall",
+        "text": "Das Aussehen der gesamten Oberfläche"
+      },
+      "page": {
+        "name": "Eine Seite",
+        "text": "Mit eigenem Eintrag in der Navigation",
+        "at": "Mit eigenem Eintrag in der Navigation: {route}"
+      },
+      "nav": {
+        "name": "Die Navigation",
+        "text": "Ein Eintrag in der linken Leiste"
+      },
+      "widget": {
+        "name": "Ein Widget",
+        "text": "Fürs Cockpit oder neben einen Chat"
+      },
+      "island": {
+        "name": "Eine Insel",
+        "text": "Neben einem Gespräch geöffnet"
+      },
+      "conversation": {
+        "name": "Gespräche",
+        "text": "In den Nachrichten eines Chats"
+      },
+      "composer": {
+        "name": "Das Eingabefeld",
+        "text": "Wo du schreibst oder diktierst"
+      },
+      "model": {
+        "name": "Die Modellauswahl",
+        "text": "Im Eingabefeld und bei jedem Agenten"
+      },
+      "overlay": {
+        "name": "Über dem Bildschirm",
+        "text": "Eine schwebende Plakette, die du verschieben kannst"
+      },
+      "notices": {
+        "name": "Hinweise",
+        "text": "Die Banner und Dialoge, die dir etwas mitteilen"
+      },
+      "kanban": {
+        "name": "Kanban",
+        "text": "Auf den Aufgaben des Boards"
+      },
+      "agents": {
+        "name": "Agenten",
+        "text": "In den Agenten-Ansichten"
+      },
+      "projects": {
+        "name": "Projekte",
+        "text": "In den Projekt-Ansichten"
+      },
+      "plugins": {
+        "name": "Marketplace",
+        "text": "In den Ansichten des Marketplace"
+      },
+      "apps": {
+        "name": "Apps",
+        "text": "In der Liste der Apps"
+      },
+      "dialogs": {
+        "name": "Dialoge",
+        "text": "Die Bestätigungs- und Ordnerfenster"
+      },
+      "settings": {
+        "name": "Einstellungen",
+        "text": "Ein Abschnitt in den Einstellungen von Timon"
+      },
+      "providers": {
+        "name": "Anbieter",
+        "text": "In den Einstellungen deiner KI-Anbieter"
+      }
+    },
+    "permissions": {
+      "summary": "Was es darf",
+      "all": "Alle Berechtigungen ansehen",
+      "contacts": "Es kontaktiert {hosts}.",
+      "added": "Version {version} möchte außerdem",
+      "consent": "Ein Update, das mehr verlangt, wartet immer auf deine Zustimmung."
+    }
+  }
+}

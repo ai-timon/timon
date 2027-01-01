@@ -2,7 +2,7 @@
 import { createElement, useEffect, useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import {
-  ALL_FILTER, ChatLink, chatHref, machineScopedStorage, missionActivity, sharedGet, sseOn, startSecondaryPoll, taskRunView, useAgentLabels, useChatRail,
+  ALL_FILTER, ChatLink, chatHref, machineScopedStorage, missionActivity, RunningDots, sharedGet, sseOn, startSecondaryPoll, taskRunView, useAgentLabels, useChatRail,
   type TaskRunBy, type TaskRunView, type WidgetProps,
 } from '@timon/system';
 import { BrandMark, t, Tile, useBackendCatalog } from '@timon/ui';
@@ -197,11 +197,7 @@ export function QueueRail({ handle, className }: WidgetProps) {
             >
               <div className="flex min-w-0 items-center gap-2" title={run.title} data-task-runner={run.agent}>
                 {activity === 'thinking' ? (
-                  <span className="qr-thinking shrink-0" aria-label={t('agentsLayout.activityThinking')}>
-                    <span className="qr-dot" />
-                    <span className="qr-dot" />
-                    <span className="qr-dot" />
-                  </span>
+                  <RunningDots label={t('agentsLayout.activityThinking')} />
                 ) : activity === 'needs_action' ? (
                   <span className="qr-needs-action shrink-0" aria-label={t('agentsLayout.activityNeedsAction')}>⚠</span>
                 ) : (
@@ -291,24 +287,10 @@ export function QueueRail({ handle, className }: WidgetProps) {
       </div>{/* end scrollable content */}
       <style>{`
         .qr-card { transform: translateZ(0); }
-        .qr-thinking { display: inline-flex; align-items: center; gap: 3px; height: 10px; }
-        .qr-thinking .qr-dot {
-          width: 4px; height: 4px; border-radius: 50%;
-          background: hsl(var(--warning));
-          box-shadow: 0 0 6px hsl(var(--warning) / 0.6);
-          animation: qr-bounce 1.05s ease-in-out infinite;
-        }
-        .qr-thinking .qr-dot:nth-child(2) { animation-delay: 0.15s; }
-        .qr-thinking .qr-dot:nth-child(3) { animation-delay: 0.3s; }
-        @keyframes qr-bounce {
-          0%, 80%, 100% { transform: translateY(0); opacity: 0.55; }
-          40% { transform: translateY(-4px); opacity: 1; }
-        }
-
         .qr-needs-action {
           font-size: 10px;
-          color: #f59e0b;
-          text-shadow: 0 0 6px rgba(245,158,11,.7);
+          color: hsl(var(--warning));
+          text-shadow: 0 0 6px hsl(var(--warning) / 0.7);
           animation: qr-na-blink 1.4s ease-in-out infinite;
         }
         @keyframes qr-na-blink {
@@ -316,10 +298,10 @@ export function QueueRail({ handle, className }: WidgetProps) {
           50% { opacity: 0.3; }
         }
         .qr-validation-badge {
-          background: rgba(245,158,11,0.12);
-          border: 1px solid rgba(245,158,11,0.35);
-          color: #f59e0b;
-          text-shadow: 0 0 4px rgba(245,158,11,0.4);
+          background: hsl(var(--warning) / 0.1);
+          border: 1px solid hsl(var(--warning) / 0.4);
+          color: hsl(var(--warning));
+          text-shadow: 0 0 4px hsl(var(--warning) / 0.4);
           animation: qr-na-blink 1.4s ease-in-out infinite;
         }
 

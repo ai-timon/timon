@@ -108,7 +108,7 @@ export function GitRemoteCreateDialog({
               </Button>
             </div>
             {!isPrivate && (
-              <p className="text-[11px] text-amber-400">
+              <p className="text-[11px] text-warning">
                 {t('create.publicWarning')}{' '}
                 <code /* code-font: file name */ className="font-mono">.gitignore</code> {t('create.publicWarningEnd')}
               </p>

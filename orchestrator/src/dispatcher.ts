@@ -49,7 +49,10 @@ import { explainRefusal, mayDelegate } from './agent-orchestration.js';
 import { messageTime } from './message-dates.js';
 import { CONVENTION_ROLES, inheritedLlm, judgeNamedAgent, namedAgentBelongs, previewRoleAgent, resolveRoleAgentPreview, roleForTaskType, roleSeedCwd, type RoleAgentPreview } from './agent-seed.js';
 import { repairWaitStall } from './merge-gate.js';
-import { taskDepsGate } from './task-deps-gate.js';
+import { describeDepsWait, openBlockersReader, taskDepsGate } from './task-deps-gate.js';
+import { LONG_WAIT_MIN_PRIORITY, LongWaitTracker, sortByEffectivePriority } from './dispatch-priority.js';
+import { notifyLongWaits, type LongWait } from './wake.js';
+import { settingInt } from './settings.js';
 import {
   describeInterruption,
   interruptionMessage,
@@ -63,6 +66,7 @@ import {
 import { MissionFenceBlockedError, MissionFenceRefusedError, MissionRemoteExecutionRefusedError, profileLimits } from './resources.js';
 import { fenceMechanismName } from './fence-refusal.js';
 import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal } from './code-gate.js';
+import { refusedToolsCloseRefusal } from './refused-tools.js';
 import { pendingRootOf, taskAgentTypeOf, taskFallbackOf, taskRoleOf, taskRepoAgentOf, taskRunnerReason, taskStepAgentOf, userPipelineStepOf,userStepLlmOf, type StepLlm, type StepLlmCache, type UserPipelineStep } from './user-pipeline-step.js';
 import { isHumanStepKind, requiresApproval, type OutputField, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
 import { entryStepOf } from './pipeline-evaluator.js';
@@ -78,10 +82,10 @@ import { isMirrorTask } from './task-mirror.js';
 import { liveTaskHolder } from './task-launch-guard.js';
 import { worktreeIsDetaching } from './worktree-service.js';
 import {
-  backendResumeRoute, cooldownReason, fallbackFor, interruptionForCooldown, noteBackendRateLimit, redirectTaskSpawn, switchSeriesToFallback,
+  backendResumeRoute, cooldownReason, fallbackFor, holdingCooldowns, interruptionForCooldown, noteBackendRateLimit, redirectTaskSpawn, switchSeriesToFallback,
 } from './backend-fallback.js';
 import { hasPoolMiss, llmPool, notePoolMiss } from './backend-pool.js';
-import { BackendAccountError, launchObstacle } from './backends/account-launch.js';
+import { BackendAccountError, launchObstacle, ProviderSignedOutError } from './backends/account-launch.js';
 import { isRequestErrorEvent } from './backend-breaker.js';
 import { chainCapHold } from './verification-loop.js';
 import { resultFailureText } from './turn-retry.js';
@@ -1553,7 +1557,9 @@ export async function blockIfBaseUnavailable(
 ): Promise<boolean> {
   if (task.type !== 'code' && task.type !== 'merge') return false;
   const cfg = agentConfigOrNull(repoAgent);
-  const cwd = cfg?.cwd;
+  // A role agent shared between projects has no folder of its own: its task
+  // works in the project's repository, the one `worktreeSources` cuts from.
+  const cwd = cfg?.cwd ?? taskProjectCwd(task);
   if (!cwd) return false;
   // Use the same project to choose the landing and to record the PR branch.
   const project = taskProjectSlug(task, cfg);
@@ -2070,6 +2076,37 @@ function readyIds(candidates: readonly TaskRow[]): string[] {
   return candidates.filter((t) => !isMirrorTask(t) && taskDepsGate(t).ok).map((t) => t.id);
 }
 
+const longWaits = new LongWaitTracker();
+
+/**
+ * Reports, once per wait, the high-priority tasks held by their dependencies
+ * for longer than `TIMON_PRIORITY_WAIT_ALERT_MS` (#793). They stay PENDING: a
+ * wait the gate will end by itself is no reason to block a task. A task the
+ * gate refuses for good, or one a person or an account holds, is left to the
+ * dispatch loop, which says so its own way. Exported for its test.
+ */
+export function reportLongWaits(now = Date.now()): void {
+  const thresholdMs = settingInt('TIMON_PRIORITY_WAIT_ALERT_MS');
+  if (!(thresholdMs > 0)) return;
+  const waiting = new Map<string, { task: TaskRow; waitingFor: string }>();
+  for (const task of dbApi.listPendingReady()) {
+    if (task.priority < LONG_WAIT_MIN_PRIORITY) continue;
+    if (isMirrorTask(task) || holdsForPerson(task) || accountBlock(task.owner_user_id)) continue;
+    const gate = taskDepsGate(task);
+    if (gate.ok || gate.blockedReason) continue;
+    waiting.set(task.id, { task, waitingFor: describeDepsWait(task, gate) });
+  }
+  const due: LongWait[] = longWaits.observe(waiting.keys(), now, thresholdMs)
+    .map(({ taskId, waitedMs }) => ({ ...waiting.get(taskId)!, waitedMs }));
+  if (due.length === 0) return;
+  const told = new Set(notifyLongWaits(due));
+  for (const { task, waitedMs, waitingFor } of due) {
+    if (!told.has(task.id)) continue;
+    longWaits.markTold(task.id);
+    console.warn(`[dispatcher] task ${task.id} (priority ${task.priority}) waiting for ${Math.round(waitedMs / 60_000)} min: ${waitingFor}`);
+  }
+}
+
 /** The dispatch pass running, if any, and when it started. */
 let dispatchInFlight: { pass: Promise<void>; startedAt: number } | null = null;
 /** Past this, a pass is taken for stuck and no longer holds the next ones back. */
@@ -2117,6 +2154,13 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
   } catch (err) {
     console.error(`[dispatcher] requeue of backend-blocked tasks failed: ${(err as Error).message}`);
   }
+  // Before it too: a queue at its cap is what keeps a dependency waiting, and
+  // the loop below is not reached then.
+  try {
+    reportLongWaits();
+  } catch (err) {
+    console.error(`[dispatcher] report of long waits failed: ${(err as Error).message}`);
+  }
   // GLOBAL back-pressure (anti-freeze): past the cap of live missions
   // across all sources, or under overheating (loadavg), we dispatch
   // NOTHING this tick — we defer to the next one. Bounds actual
@@ -2147,7 +2191,9 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
   }
 
   const slots = MAX_PARALLEL() - inProgress;
-  const candidates = dbApi.listPendingReady();
+  // A task others wait for is taken at the priority of the most urgent of them:
+  // by its own, it stays behind work nobody needs while they are held (#793).
+  const candidates = sortByEffectivePriority(dbApi.listPendingReady(), openBlockersReader());
   let spawned = 0;
   // Repos with a merge already in progress. Recomputed each tick then
   // kept up to date along the loop, so we don't launch two in the same
@@ -2271,6 +2317,9 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
     const effectiveAgentName = routing.agent;
     const rerouted = effectiveAgentName !== task.agent_name;
     let claimed: TaskRow | null = null;
+    // The definition a root about to start is judged on, read below: a launch
+    // refused for its sign-in picks its way out on the same one.
+    let rootDefinition: PipelineDefinition | null = null;
 
     try {
       let taskExtraSkills: string[] = [];
@@ -2301,7 +2350,7 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
         blockIfPipelineUnresolved(task, pendingRoot.unresolvedPipelineId, pendingRoot.templateStep, pendingRoot.adjustmentProject);
         continue;
       }
-      const rootDefinition = pendingRoot?.definition ?? null;
+      rootDefinition = pendingRoot?.definition ?? null;
       // The agent whose folder this launch's git work happens in, resolved
       // ONCE from the definition read above, in the same synchronous stretch
       // as the routing that picked the mission's agent: the base check, the
@@ -2342,6 +2391,7 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
           declaredOnly: task.strict_agent === 1,
           taskId,
           critical: isCriticalTask(task),
+          agentName: effectiveAgentName,
         },
         // Fallback set explicitly on THIS task at creation — takes
         // priority over the series rule and the global setting (cf.
@@ -2536,7 +2586,18 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
       // the task's requeue budget and ended in a block nothing lifts (TIM-0134).
       if (err instanceof BackendExhaustedError) {
         spawnFailures.delete(taskId);
-        blockOnRefusedSpawn(task, err.backend);
+        blockOnRefusedSpawn(task, err.backend, err.model);
+        continue;
+      }
+      // The provider has no sign-in to launch on, now recorded: the next tick
+      // sends the task to its fallback. With none, it waits for the sign-in.
+      if (err instanceof ProviderSignedOutError) {
+        spawnFailures.delete(taskId);
+        if (taskResumeRoute(task, null, rootDefinition) === 'fallback') {
+          console.warn(`[dispatcher] task ${taskId} leaves on its fallback: nobody is signed in to ${err.backend}`);
+        } else {
+          blockOnUnusableAccount(task, err.backend, err);
+        }
         continue;
       }
       // Signed out or removed between the check above and the launch.
@@ -2669,9 +2730,9 @@ function blockOnUnusableAccount(task: TaskRow, backend: string | null, err: Back
 
 /** The block a spawn refused by the quota guard leads to. Leaves the same way as a
  *  mission that died of it: `requeueBackendBlockedTasks`, or the series moving. */
-function blockOnRefusedSpawn(task: TaskRow, backend: string): void {
+function blockOnRefusedSpawn(task: TaskRow, backend: string, model: string | null): void {
   const reason = interruptionForCooldown(backend);
-  const exact = reason === 'rate_limit' ? exactQuotaReopening(backend) : null;
+  const exact = reason === 'rate_limit' ? exactQuotaReopening(backend, model) : null;
   const detail = exact ? { rateLimitType: exact.window, resetsAt: exact.until } : undefined;
   const outcome = dbApi.setTaskInterrupted(
     task.id,
@@ -2865,11 +2926,17 @@ type QualifiedDeath = {
   quotaResetsAt: number | null;
 };
 
-/** The exact reopening the registry holds for a quota window on `backend`. */
-function exactQuotaReopening(backend: string | null | undefined, now = Date.now()): { until: number; window: string | null } | null {
-  const row = backend ? dbApi.getBackendCooldown(backend) : undefined;
-  if (row?.kind !== 'rate_limit' || row.until <= now || row.exact !== 1) return null;
-  return { until: row.until, window: row.quota_window };
+/** The exact reopening the registry holds for a quota window on `backend`, or on the
+ *  quota group of `model` there. The later one when it holds both: until then the
+ *  other still refuses the model. */
+function exactQuotaReopening(
+  backend: string | null | undefined,
+  model: string | null,
+): { until: number; window: string | null } | null {
+  const [latest] = holdingCooldowns(backend, model)
+    .filter((c) => c.kind === 'rate_limit' && c.exact)
+    .sort((a, b) => b.until - a.until);
+  return latest ? { until: latest.until, window: latest.window } : null;
 }
 
 /**
@@ -2880,8 +2947,8 @@ function exactQuotaReopening(backend: string | null | undefined, now = Date.now(
  * reaper finalises a stuck mission with no idea what the stream said. Those
  * causes replay the task after 2 min and count against its budget, so the retries
  * fell before the reopening. They become `rate_limit` when the mission's stream
- * says so, or when its backend is sidelined by a quota window right now: a replay
- * could only be refused at spawn, or fall on the same limit.
+ * says so, or when a quota window sidelines its backend, or its model's quota
+ * group there, right now: a replay could only be refused at spawn, or fall on the same limit.
  *
  * The exclusion alone proves nothing about THIS death (TODO #724): a real crash
  * reads the same, and a spawn can still start during an exclusion when the usage
@@ -2914,8 +2981,7 @@ function qualifyMissionDeath(
       kind: 'rate_limit', window: quota.rateLimitType, resetsAt: quota.resetsAt, source: 'event', pending: false,
     }, model);
   }
-  const row = backend ? dbApi.getBackendCooldown(backend) : undefined;
-  const sidelined = row?.kind === 'rate_limit' && row.until > Date.now();
+  const sidelined = holdingCooldowns(backend, model).some((c) => c.kind === 'rate_limit');
   const requalifiable = sidelined && (guessed === 'killed' || guessed === 'timeout' || guessed === 'crash');
   if (requalifiable && !quota) {
     if ((task.blind_quota_deaths ?? 0) >= MAX_BLIND_QUOTA_DEATHS) {
@@ -2930,7 +2996,7 @@ function qualifyMissionDeath(
   const reason = requalifiable ? 'rate_limit' : guessed;
   if (reason !== 'rate_limit') return { reason, detail: undefined, quotaResetsAt: null };
   const announced = quota?.resetsAt && quota.resetsAt > Date.now() ? quota.resetsAt : null;
-  const exact = exactQuotaReopening(backend);
+  const exact = exactQuotaReopening(backend, model);
   const quotaResetsAt = announced ?? exact?.until ?? null;
   return {
     reason,
@@ -3012,11 +3078,18 @@ function autoCloseContractRefusal(task: TaskRow): string | null {
  * must still be reviewable, the task that opens a job's pull request must have
  * opened it. A refused close goes BLOCKED with the reason, so the chain never
  * starts on a merge that did not happen or a review of nothing.
+ *
+ * Tools refused during the mission block it too (#687): an agent that got past
+ * them closes its task itself, so what is left here most likely stopped on
+ * them. They are named beside any other refusal, which they often explain (a
+ * pull request never opened because the push was refused). BLOCKED without an
+ * interruption cause, so nothing replays the task into the same refusals.
  */
 function autoCloseTask(task: TaskRow, missionId: string): 'DONE' | 'BLOCKED' {
-  const refusal = pullRequestCloseRefusal(task)
+  const unproven = pullRequestCloseRefusal(task)
     ?? mergeCloseRefusal(task, effectiveMergeSha(task, null, null)) ?? codeCloseRefusal(task)
     ?? autoCloseContractRefusal(task);
+  const refusal = [unproven, refusedToolsCloseRefusal(missionId)].filter(Boolean).join(' ');
   if (refusal) {
     dbApi.updateTaskStatus(task.id, 'BLOCKED', {
       blockedReason: `The mission ended without closing its task, and the automatic close was refused. ${refusal}`,
@@ -3313,6 +3386,31 @@ export function resetBackendRequeues(): void {
   backendWaitsLogged.clear();
 }
 
+/** By which way `task` could leave now (`backendResumeRoute`), judged on the backend its next spawn would use. */
+function taskResumeRoute(
+  task: TaskRow, reopenedAt: number | null, rootDefinition?: PipelineDefinition | null,
+): ReturnType<typeof backendResumeRoute> {
+  const agent = resolveTaskRouting(task).agent;
+  const spec = resolveRoleSpec(task, rootDefinition);
+  const cfg = loadConfig(agent);
+  return backendResumeRoute(
+    spec.backend ?? cfg.backend ?? defaultBackendName(),
+    {
+      seriesId: task.series_id,
+      scope: task.type,
+      planGroup: task.plan_group,
+      fromModel: spec.model ?? cfg.model ?? null,
+      ownerUserId: task.owner_user_id ?? null,
+      declaredOnly: task.strict_agent === 1,
+      taskId: task.id,
+      critical: isCriticalTask(task),
+      agentName: agent,
+    },
+    taskFallbackOf(task, userStepLlmOf(task, undefined, rootDefinition)),
+    reopenedAt,
+  );
+}
+
 /**
  * Requeues the tasks that ONLY their backend stopped (usage limit, account with
  * no credit, circuit breaker) as soon as they can leave again: the backend they
@@ -3352,24 +3450,7 @@ export function requeueBackendBlockedTasks(now = Date.now()): number {
     if (!reopened && now - task.updated_at < requeueBackoffMs(attempts + 1)) continue;
     let route: ReturnType<typeof backendResumeRoute>;
     try {
-      const agent = resolveTaskRouting(task).agent;
-      const spec = resolveRoleSpec(task);
-      const cfg = loadConfig(agent);
-      route = backendResumeRoute(
-        spec.backend ?? cfg.backend ?? defaultBackendName(),
-        {
-          seriesId: task.series_id,
-          scope: task.type,
-          planGroup: task.plan_group,
-          fromModel: spec.model ?? cfg.model ?? null,
-          ownerUserId: task.owner_user_id ?? null,
-          declaredOnly: task.strict_agent === 1,
-          taskId: task.id,
-          critical: isCriticalTask(task),
-        },
-        taskFallbackOf(task, userStepLlmOf(task)),
-        reopened ? reopensAt : null,
-      );
+      route = taskResumeRoute(task, reopened ? reopensAt : null);
     } catch (err) {
       // A backend that is no longer there (uninstalled, refused) is a block the
       // dispatcher would raise again at spawn: the task waits for a human.

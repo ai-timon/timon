@@ -128,6 +128,14 @@ switches it on by hand.
 
 ***
 
+### implements?
+
+> `optional` **implements?**: `string`[]
+
+API 39 — contracts of other plugins this plugin implements (`ctx.contracts.implement`), full names `<plugin>:<name>@<version>`. Requires `contracts:implement`.
+
+***
+
 ### keywords?
 
 > `optional` **keywords?**: `string`[]
@@ -138,7 +146,7 @@ API 38 — one to ten search words, at most 32 characters each.
 
 ### kind
 
-> **kind**: (`"widget"` \| `"page"` \| `"island"` \| `"overlay"` \| `"theme"` \| `"composer"` \| `"layout"` \| `"behavior"` \| `"provider"` \| `"dictation"` \| `"bundle"` \| `"team"`)[]
+> **kind**: (`"widget"` \| `"page"` \| `"island"` \| `"overlay"` \| `"theme"` \| `"composer"` \| `"layout"` \| `"behavior"` \| `"provider"` \| `"dictation"` \| `"voice"` \| `"speech"` \| `"bundle"` \| `"team"`)[]
 
 ***
 
@@ -293,6 +301,12 @@ API 15 — routes reachable without a session, under the plugin prefix. Requires
 
 ***
 
+### speech?
+
+> `optional` **speech?**: [`PluginSpeechDecl`](PluginSpeechDecl.md)
+
+***
+
 ### standalone?
 
 > `optional` **standalone?**: [`PluginStandaloneDecl`](PluginStandaloneDecl.md)
@@ -342,6 +356,12 @@ API 21 — `kind: team` only: the package file holding its `timon-agent-import` 
 > `optional` **title?**: `string`
 
 API 38 — long title of the plugin's page, one line of at most 100 characters; `label` stays the short name of cards.
+
+***
+
+### voice?
+
+> `optional` **voice?**: [`PluginVoiceDecl`](PluginVoiceDecl.md)
 
 ***
 

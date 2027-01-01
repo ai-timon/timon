@@ -13,7 +13,6 @@
     },
     "board": {
       "move": "Przenieś {title}",
-      "resize": "Zmień rozmiar {title}",
       "centerZone": "Środek kokpitu",
       "leftRail": "Lewa szyna kokpitu",
       "rightRail": "Prawa szyna kokpitu"

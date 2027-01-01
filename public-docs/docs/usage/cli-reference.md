@@ -59,9 +59,13 @@ Agents & missions:
   timon trace <traceId|missionId> [--json]
   timon trace backfill [--days N]         explicitly replay cold events into spans
 
-  timon agent create <name> [flags]       new agent (prompt via --prompt-file or stdin)
-  timon agent update <name> [flags]       partial update (omit prompt to leave unchanged)
-    flags: --backend NAME          --model SLUG   --permission-mode MODE
+  timon agent create <name> [flags]       new agent (needs a system prompt, see below)
+  timon agent update <name> [flags]       partial update: only the fields you pass change.
+    prompt: --prompt-file PATH | --prompt-stdin
+                                    Next to any setting flag below, stdin is read only with
+                                    --prompt-stdin. With the name alone, piped stdin REPLACES
+                                    the system prompt (update) or is it (create)
+    flags: --backend NAME         --model SLUG   --permission-mode MODE
            --reasoning-effort LEVEL (checked by the daemon against the model; null clears)
            --cwd PATH               --project SLUG
            --role ROLE              (coder, reviewer, merger, research, ops, librarian,
@@ -136,6 +140,9 @@ Agents & missions:
                                          forgets an installation; its agents stay unless
                                          --remove-agents moves them to the agent trash
 
+  timon mission report <done|blocked|needs_decision> --summary "..."
+                                         inside a delegated mission, once, at the end of its job: tell the
+                                         agent that delegated it how the job stands (1000 characters at most)
   timon mission summarize <id> [--force]  compress the mission transcript for cross-LLM continuation
   timon mission fork <id> --to <agent> [--message "..."]
                                          spawn a continuation on another agent, seeded with summary
@@ -200,6 +207,8 @@ Tasks (Kanban backlog):
   timon task retry <id> [--agent NAME] [--backend B --model M]
                                                runs a BLOCKED task again now (clears a quota wait), on another
                                                agent or backend if given; its chain is kept
+  timon task continue <id>                     one more repair round, from the latest review, for a chain
+                                               stopped on its review limit; for a person, not an agent
   timon task update <id> [--status ...] [--priority N] [--title ...] [--agent ...] [--type ...]
                    [--description D | --description-file PATH] [--preamble full|minimal|none]
   timon task delete <id> [--chain]           --chain: also the verification chain it heads
@@ -267,7 +276,8 @@ Pull requests (projects whose jobs land through one, see set-integration):
   timon pr open <task-id|series-id> --title TEXT [--body TEXT | --body-file PATH]
                                              checks the job's integration branch (account, remote URL,
                                              identity, messages, ignored files, public tree), pushes it
-                                             without force and opens its pull request; sec/ is refused
+                                             without force and opens its pull request, or pushes the
+                                             branch's new commits to the one already open; sec/ is refused
   timon pr branch <branch> [--series ID]       sequential job: cuts its integration branch from the remote's
                                              target and gives the pilot a worktree on it (default: THIS
                                              mission's series)
@@ -288,8 +298,12 @@ Pull requests (projects whose jobs land through one, see set-integration):
 Projects (agent roles per project):
   timon project list                           lists configured projects
   timon project roles <slug>                   shows the role→agent mapping
-  timon project set-role <slug> <role> <agent> [--backend NAME] [--model SLUG] [--permission-mode MODE] [--force]
+  timon project set-role <slug> <role> <agent> [--backend NAME] [--model SLUG] [--permission-mode MODE]
+                       [--mcp-servers a,b] [--force]
                                              sets the agent + model/permission for a role;
+                                             --mcp-servers (repeatable or comma-sep) replaces the role's
+                                             MCP servers, --mcp-servers= clears them, without it they are
+                                             kept;
                                              --force pins an agent whose cwd differs from the project's
   timon project get-integration <slug> [--check]
                                              how the project's Kanban jobs land (local merge or pull request);
@@ -313,6 +327,11 @@ Projects (agent roles per project):
                        [--default-pipeline ID]
                                              edits what you pass; an empty value clears workspace, speech, icon, kind
                                              and the default pipeline (new tasks and series start in it)
+  timon project remove <slug> [--agents detach|delete|move] [--to SLUG]
+                                             removes a project, never its working directory; refused while it
+                                             has agents unless --agents says what becomes of them: detach
+                                             (kept, no project), move (to the --to project) or delete
+                                             (identity and memory erased, cannot be undone)
   timon workspace list [--json]                workspaces with their lead agent and projects
   timon project demo                           creates the demo project (a small sample repository)
 
@@ -391,8 +410,11 @@ Notifications (human center — sidebar canvas):
 
 PROJECT TO DO (a project's idea notebook — nothing here is ever dispatched):
   timon project-todo list [--status open|done|promoted|all] [--project SLUG] [--limit N] [--json]
+                     [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
   timon project-todo add <text...> [--project SLUG] [--notes TEXT]
+                     [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
   timon project-todo update <id> [<text...>] [--project SLUG] [--notes TEXT] [--status open|done]
+                     [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
   timon project-todo done <id> [--undo]        checks / unchecks the idea
   timon project-todo promote <id> --agent NAME [--type TYPE] [--priority N] [--base REF] [--pipeline P]
                                                the idea becomes a PENDING task, and keeps the link to it
@@ -489,11 +511,18 @@ Memory (rules injected into agents — DIRECT write to the database):
   timon memory rule add <text…> [--scope agent|project|role|global] [--agent NAME]
                                [--project SLUG] [--role ROLE]
                                [--kind pitfall|decision|preference] [--tier normal|core]
-                               [--text-file PATH] [--json]
+                               [--attended-only] [--text-file PATH] [--json]
       defaults: --scope agent, --kind pitfall, agent = $TIMON_AGENT, project = $TIMON_PROJECT.
+      --attended-only: injected only in missions you take part in, never in an unattended one
+      (Kanban task, routine, trigger, delegated mission).
       An exact duplicate on the same scope is refused (exit 3).
   timon memory rule list [--scope …] [--agent NAME] [--project SLUG] [--json]
-  timon memory rule rm <id>
+  timon memory rule update <id> [<text…>] [--kind pitfall|decision|preference] [--tier normal|core]
+                               [--text-file PATH] [--keep-conversations] [--json]
+      edits the rule in place, under the same id. A new text makes the agents it reached start a
+      fresh conversation; --keep-conversations spares them when the meaning stays (a typo, a date).
+  timon memory rule rm <id> [--dry-run]        --dry-run deletes nothing and names the agents
+                                               that would start a fresh conversation
   timon memory search <query…>                 cross-cutting search (rules + facts)
   timon memory overview                        counters + pending proposals
   timon memory show <project|agent> <id> [file]  reads the reference .md files
@@ -514,7 +543,7 @@ Widget arrangement of the user's screen (an agent's mission owner):
                                              current arrangement → Layouts menu
 
 Computer use (an agent's mission, the user decides):
-  timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]
+  timon computer propose <agent> [--level off|read|write] [--machine NAME|ID] [--note TEXT]
                                              a card the user allows or refuses; nothing changes by itself
 
 Island workspace of the user's screen (an agent's mission owner):
@@ -527,7 +556,7 @@ Island workspace of the user's screen (an agent's mission owner):
                                              a card recalling a named arrangement on the view
   timon setup avatar|soul|team|tim|finish    the main agent's own setup conversation (refused elsewhere)
   timon navigate routes                      pages of the app an agent can send the user to
-  timon navigate go <path> [--param k=v]... [--note TEXT]
+  timon navigate go <path> [--param k=v]... [--note TEXT] [--suggest]
                                              ask the user to go there (a card they follow)
   timon ui-doc render <file.html> [--title TEXT] [--reply]
   timon ui-doc get <id>
@@ -550,6 +579,11 @@ Timon documentation (the pages of the installed version, read offline, no daemon
                                              pages that match, with an excerpt (same as docs_search)
   timon docs read [<route>] [--heading TEXT]  a page as Markdown, or one section of it; without a
                                              route, the list of every page (same as docs_read)
+
+Messaging connections:
+  timon connection places                    direct chats and groups your account opened to agents
+  timon connection post <connection> --place ID <text…> | --input-file F | --input-stdin
+                                             sends a message there (same as connection_post)
 
 Resources (anti-saturation guard for the machine):
   timon export [--out F] [--with-archive]    portable archive of ~/.timon (secrets excluded)
@@ -589,7 +623,9 @@ Plugin catalog (through the daemon; installs and updates need this machine's ter
                                              an unreviewed plugin's sensitive permissions need
                                              --accept-unreviewed with --yes
   timon plugin outdated [--json]             updates offered for the plugins installed from the catalog
-  timon plugin update <id> | --all [--yes]   updates; a version that asks for more is always asked
+  timon plugin update <id> | --all [--yes] [--accept-unreviewed]
+                                             updates; a version that asks for more is always asked,
+                                             unreviewed sensitive permissions as at install
   timon plugin rollback <id> [--yes]         puts back the version the last update replaced
 
 Web app served by the daemon (NEVER an orchestrator restart):
@@ -640,6 +676,7 @@ Remote daemon:
   timon daemon list                       profiles (url only, never the token)
 
 Daemon address: --daemon > TIMON_API > timon.config.json daemon.listen
+                > installed service's port (package only)
                 > desktop-bootstrap.json daemonPort > http://localhost:3000
                 Files are read under TIMON_HOME (default ~/.timon).
 Authentication: named profile token, otherwise TIMON_API_TOKEN or daemon-token.
@@ -779,18 +816,19 @@ usage: timon mcp account-connectors [blocked|allowed|removed]
 usage: timon mcp <list|get|put|rm|account-connectors> …
 ```
 
-### timon agent create name [--prompt-file PATH] [--backend …] [--model …] …
+### timon agent create name [--prompt-file PATH | --prompt-stdin] [--backend …] …
 
 ```text
-usage: timon agent create <name> [--prompt-file PATH] [--backend …] [--model …] …
-       (system prompt: pipe on stdin or pass --prompt-file)
+usage: timon agent create <name> [--prompt-file PATH | --prompt-stdin] [--backend …] [--model …] …
+       (next to other flags, stdin is read only with --prompt-stdin)
 ```
 
 ### timon agent update name [--timeout SECONDS] [--restart-missions] …
 
 ```text
-usage: timon agent update <name> [--timeout SECONDS] [--restart-missions] [--prompt-file PATH] [--backend …] [--model …] …
+usage: timon agent update <name> [--timeout SECONDS] [--restart-missions] [--prompt-file PATH | --prompt-stdin] [--backend …] [--model …] …
        (everything optional; supply only the fields to change)
+       (next to other settings, stdin replaces the system prompt only with --prompt-stdin)
 ```
 
 ### timon agent set-scope name NONE|SESSION|AGENT|GLOBAL
@@ -849,10 +887,10 @@ usage: timon mission search <text…> [--agent NAME] [--project SLUG]
 usage: timon mission egress <mission_id> [--limit N] [--before ID]
 ```
 
-### timon mission summarize|fork|search|reindex|permission-mode|egress …
+### timon mission report|summarize|fork|search|reindex|permission-mode|egress …
 
 ```text
-usage: timon mission <summarize|fork|search|reindex|permission-mode|egress> …
+usage: timon mission <report|summarize|fork|search|reindex|permission-mode|egress> …
 ```
 
 ### timon task get id
@@ -895,6 +933,12 @@ usage: timon task attach <id> --series ID|current
 
 ```text
 usage: timon task retry <id> [--agent NAME] [--backend B --model M]
+```
+
+### timon task continue id
+
+```text
+usage: timon task continue <id>
 ```
 
 ### timon task mark-as-done [id] --comment TEXT | --comment-file PATH | --comment-stdin
@@ -1034,7 +1078,7 @@ usage: timon task proposal get <id>
 ### timon task …
 
 ```text
-usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|attach|retry|update|delete|pipeline> …
+usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|attach|retry|continue|update|delete|pipeline> …
 ```
 
 ### timon series fallback set --scope orchestrator|code|review|merge|doc|chore|* 
@@ -1155,8 +1199,11 @@ usage: timon project roles <slug>
 
 ```text
 usage: timon project set-role <slug> <code|review|merge|research|doc|chore> <agent-name>
-       [--backend NAME] [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions] [--force]
+       [--backend NAME] [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions]
+       [--mcp-servers a,b] [--force]
        timon project set-role <slug> <role> ""   (to clear)
+       --mcp-servers (repeatable or comma-separated) replaces the role's MCP servers; --mcp-servers=
+       clears them; without it they are kept
        --force pins an agent whose cwd differs from the project's (a shared agent)
 ```
 
@@ -1164,6 +1211,13 @@ usage: timon project set-role <slug> <code|review|merge|research|doc|chore> <age
 
 ```text
 usage: timon project get-integration <slug> [--check]
+```
+
+### timon project remove slug [--agents detach|delete|move] [--to SLUG]
+
+```text
+usage: timon project remove <slug> [--agents detach|delete|move] [--to SLUG]
+       --to names the project the agents move to: required with --agents move, refused without it
 ```
 
 ### timon workspace list [--json]
@@ -1175,7 +1229,7 @@ usage: timon workspace list [--json]
 ### timon project …
 
 ```text
-usage: timon project <list|roles|set-role|get-integration|set-integration|card-timeout|usage|create|update|demo> …
+usage: timon project <list|roles|set-role|get-integration|set-integration|card-timeout|usage|create|update|remove|demo> …
 ```
 
 ### timon msg send to_agent payload...
@@ -1294,12 +1348,14 @@ usage: timon trigger <list|create|test|remove|proposals|approve|reject|approve-s
 
 ```text
 usage: timon project-todo add <text...> [--project SLUG] [--notes TEXT]
+       [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
 ```
 
 ### timon project-todo update id [text...] [--text TEXT] [--project SLUG] [--notes TEXT] …
 
 ```text
 usage: timon project-todo update <id> [<text...>] [--text TEXT] [--project SLUG] [--notes TEXT] [--status open|done]
+       [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
 ```
 
 ### timon project-todo done id [--undo]
@@ -1329,19 +1385,25 @@ usage: timon project-todo <list|add|update|done|promote|rm> …
 ### timon memory rule add text… [--scope agent|project|role|global] [--agent NAME] …
 
 ```text
-usage: timon memory rule add <text…> [--scope agent|project|role|global] [--agent NAME] [--project SLUG] [--role ROLE] [--kind pitfall|decision|preference] [--tier normal|core]
+usage: timon memory rule add <text…> [--scope agent|project|role|global] [--agent NAME] [--project SLUG] [--role ROLE] [--kind pitfall|decision|preference] [--tier normal|core] [--attended-only]
 ```
 
-### timon memory rule rm id
+### timon memory rule update id [text…] [--kind pitfall|decision|preference] …
 
 ```text
-usage: timon memory rule rm <id>
+usage: timon memory rule update <id> [<text…>] [--kind pitfall|decision|preference] [--tier normal|core] [--text-file PATH] [--keep-conversations] [--json]
 ```
 
-### timon memory rule add text… | list | rm id
+### timon memory rule rm id [--dry-run]
 
 ```text
-usage: timon memory rule <add <text…> | list | rm <id>>
+usage: timon memory rule rm <id> [--dry-run]
+```
+
+### timon memory rule add text… | list | update id [text…] | rm id [--dry-run]
+
+```text
+usage: timon memory rule <add <text…> | list | update <id> [<text…>] | rm <id> [--dry-run]>
 ```
 
 ### timon memory search query…
@@ -1356,10 +1418,10 @@ usage: timon memory search <query…>
 usage: timon memory show <project|agent> <id> [file]
 ```
 
-### timon memory rule add|list|rm | search query… | overview | show project|agent id …
+### timon memory rule add|list|update|rm | search query… | overview | show project|agent …
 
 ```text
-usage: timon memory <rule <add|list|rm> | search <query…> | overview | show <project|agent> <id> [file]>
+usage: timon memory <rule <add|list|update|rm> | search <query…> | overview | show <project|agent> <id> [file]>
 ```
 
 ### timon notify dismiss id… | --all [--type report|alert|action_required]
@@ -1399,10 +1461,10 @@ usage: timon docs search <words...> [--limit N] [--json]
        timon docs read [<route>] [--heading TEXT]
 ```
 
-### timon computer propose agent [--add APP]... [--remove APP]... [--enable|--disable] …
+### timon computer propose agent [--level off|read|write] [--machine NAME|ID] …
 
 ```text
-usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]
+usage: timon computer propose <agent> [--level off|read|write] [--machine NAME|ID] [--note TEXT]
 ```
 
 ### timon widgets preset-save name [--view PATH] [--project SLUG] [--replace]
@@ -1435,10 +1497,10 @@ usage: timon islands arrangement-save <name> [--view PATH] [--project SLUG] [--f
 usage: timon islands <get|propose|preset-save|arrangements|arrangement-save> [--view PATH] [--project SLUG]
 ```
 
-### timon navigate go path [--param k=v]... [--note TEXT]
+### timon navigate go path [--param k=v]... [--note TEXT] [--suggest]
 
 ```text
-usage: timon navigate go <path> [--param k=v]... [--note TEXT]
+usage: timon navigate go <path> [--param k=v]... [--note TEXT] [--suggest]
 ```
 
 ### timon navigate routes|go
@@ -1469,6 +1531,13 @@ usage: timon onboarding profile [set <developer|automation|beginner>]
 
 ```text
 usage: timon setup <avatar|soul|team --coder NAME --reviewer NAME|tim --name NAME --role ROLE [--job TEXT]|finish [--no-tour]>
+```
+
+### timon connection places
+
+```text
+usage: timon connection places
+       timon connection post <connection> --place ID <text…> | --input-file PATH | --input-stdin
 ```
 
 ### timon backup enable|status [--json]

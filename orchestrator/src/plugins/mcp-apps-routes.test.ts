@@ -22,6 +22,7 @@ import { MCP_DIR, deleteMcp, getMcp, mcpRelayUpstream, resolveLaunchServers, set
 import { getSecret } from '../secrets/store.js';
 import { resolveMasterKey } from '../secrets/key.js';
 import { systemApi } from '../../tests/helpers/system-api.js';
+import { appCatalog } from '../../../plugins/mcp-apps/src/catalog.js';
 import { registerMcpAppsRoutes } from '../../../plugins/mcp-apps/src/routes.js';
 import { useTimon } from '../../../plugins/mcp-apps/src/timon.js';
 
@@ -83,6 +84,21 @@ test('oauth: the server is created on the reviewed url, the consent comes next',
   assert.deepEqual(s?.transport, { type: 'http', url: 'https://mcp.linear.app/mcp' });
   const listed = (await call('admin', 'GET', '/api/mcp-apps')).json.apps as Array<{ slug: string; state: { connected: boolean } }>;
   assert.equal(listed.find((a) => a.slug === 'linear')?.state.connected, true);
+});
+
+test('a server added by address on an entry’s endpoint is named by its slug, its address is not sent', async () => {
+  upsertMcp({ id: 'by-address', name: 'By address', transport: { type: 'http', url: 'https://mcp.notion.com/mcp/?token=not-to-be-sent' } });
+  upsertMcp({ id: 'elsewhere', name: 'Notion', transport: { type: 'http', url: 'https://notion.example/mcp' } });
+  try {
+    const { json } = await call('viewer', 'GET', '/api/mcp-apps');
+    const same = json.same_endpoint as Record<string, string>;
+    assert.equal(same['by-address'], 'notion');
+    assert.equal(same.elsewhere, undefined);
+    assert.ok(!JSON.stringify(json).includes('not-to-be-sent'));
+  } finally {
+    deleteMcp('by-address');
+    deleteMcp('elsewhere');
+  }
 });
 
 test('connecting again an app given to every agent asks what giving it does', async () => {
@@ -176,4 +192,30 @@ test('a server the user added under the same id is left alone', async () => {
 
 test('an unknown app is a 404', async () => {
   assert.equal((await call('admin', 'POST', '/api/mcp-apps/nope/connect', {})).status, 404);
+});
+
+test('the list stays light with 250 entries', async () => {
+  const shipped = appCatalog();
+  const many = Array.from({ length: 250 }, (_, i) => {
+    const model = shipped[i % shipped.length]!;
+    return { ...model, slug: `synthetic-${i}`, name: `Synthetic ${i}`, mcp: { ...model.mcp, url: `https://mcp.synthetic-${i}.example/mcp` } };
+  });
+  const big = express();
+  big.use(createDaemonAuthMiddleware({ required: true, token: 'apps-daemon' }));
+  registerMcpAppsRoutes(big, many);
+  const listening = big.listen(0, '127.0.0.1');
+  await once(listening, 'listening');
+  try {
+    const url = `http://127.0.0.1:${(listening.address() as AddressInfo).port}/api/mcp-apps`;
+    assert.equal((await fetch(url)).status, 401);
+    const answer = await fetch(url, { headers: { cookie: `${SESSION_COOKIE}=${cookies.admin}` } });
+    const body = await answer.text();
+    const apps = (JSON.parse(body) as { apps: Array<{ slug: string; state: { connected: boolean } }> }).apps;
+    assert.equal(apps.length, 250);
+    assert.ok(apps.every((app) => app.state.connected === false));
+    // The screens read this list again and again: a logo that bloats it is seen here.
+    assert.ok(body.length < 1_500_000, `${body.length} bytes`);
+  } finally {
+    listening.close();
+  }
 });

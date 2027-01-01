@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Colonne",
+      "home": "Remettre à côté de la page",
+      "absent": "Cette colonne appartient à une page qui n'est pas ouverte ici. Fermez-la, ou ouvrez la page à côté."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "Le widget {widget} n'est pas disponible ici."
@@ -21,9 +26,11 @@
     },
     "tabs": "Onglets de l'îlot",
     "close": "Fermer",
+    "closeIsland": "Fermer cet îlot",
     "closeTab": "Fermer {title}",
     "detach": "Ouvrir dans une fenêtre",
     "resize": "Redimensionner",
+    "resizeLine": "Tirer dans n'importe quelle direction pour déplacer les deux lignes",
     "unavailable": "Contenu indisponible — {plugin}",
     "refused": {
       "maxIslands": "8 îlots au plus",
@@ -45,7 +52,12 @@
       "root": "{title} ouvert le long du bord de l'espace",
       "closed": "{title} fermé",
       "float": "{title} ouvert en popup",
-      "minimized": "{title} réduit"
+      "minimized": "{title} réduit",
+      "between": "{title} intercalé entre deux îlots",
+      "shown": "{title}, {position} sur {count}",
+      "swap": "{title} échangé avec {target}",
+      "column": "{title} placé dans la colonne latérale",
+      "slot": "{title} placé dans l'emplacement vide"
     },
     "openIn": {
       "menu": "Ouvrir dans un split",
@@ -71,16 +83,30 @@
       "top": "Empiler au-dessus de {target}",
       "bottom": "Empiler sous {target}",
       "center": "Ajouter un onglet à {target}",
-      "root": {
-        "left": "Nouvelle colonne à gauche",
-        "right": "Nouvelle colonne à droite",
-        "top": "Nouvelle rangée en haut",
-        "bottom": "Nouvelle rangée en bas"
+      "stack": "Empiler en onglets avec {target}",
+      "column": {
+        "left": "Colonne latérale à gauche",
+        "right": "Colonne latérale à droite"
       },
-      "float": "Ouvrir en popup (Alt)"
+      "swap": "Échanger avec {target}",
+      "slot": "Placer ici",
+      "root": {
+        "left": "Colonne sur toute la hauteur, à gauche",
+        "right": "Colonne sur toute la hauteur, à droite",
+        "top": "Rangée sur toute la largeur, en haut",
+        "bottom": "Rangée sur toute la largeur, en bas"
+      },
+      "float": "Ouvrir en popup (Alt)",
+      "between": {
+        "column": "Intercaler entre les deux, dans cette colonne",
+        "row": "Intercaler entre les deux, côte à côte"
+      }
     },
     "drag": {
-      "island": "Glisser pour déplacer cet îlot"
+      "island": "Glisser pour déplacer cet îlot",
+      "popup": "Glisser pour déplacer cette popup. Maintenir Maj en glissant pour l'ancrer.",
+      "dockKey": "Maj pour accrocher",
+      "dockEdge": "Aller sur un îlot ou vers un bord pour accrocher"
     },
     "chat": {
       "title": "Chat",
@@ -111,8 +137,8 @@
       "gone": "l'agencement « {name} » a été supprimé, rien n'a été modifié",
       "stale": "Cet agencement a été supprimé depuis la proposition : rien n'a été modifié."
     },
-    "menu": "Actions de l'îlot",
     "move": {
+      "island": "Déplacer cet îlot",
       "keys": "M : déplacer cet onglet · Maj+M : déplacer l'îlot",
       "start": "Déplacement de {title}. Les flèches choisissent l'îlot, Tab la place, Entrée dépose, Échap annule.",
       "hint": "Flèches : îlot · Tab : place · Entrée : déposer · Échap : annuler",
@@ -120,6 +146,11 @@
     },
     "file": {
       "title": "Fichier"
+    },
+    "slot": {
+      "label": "Emplacement vide",
+      "close": "Fermer cet emplacement vide",
+      "closed": "Emplacement vide fermé"
     },
     "popup": {
       "open": "Ouvrir {title} en popup",
@@ -130,6 +161,10 @@
       "minimize": "Réduire",
       "restore": "Rouvrir {title}",
       "minimized": "Popups réduites"
+    },
+    "header": {
+      "hide": "Masquer l'en-tête",
+      "show": "Toujours afficher l'en-tête"
     },
     "glass": {
       "menu": "Verre",

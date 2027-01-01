@@ -65,8 +65,8 @@ test("a person's step opens its form over the board, never the task its assignee
 });
 
 test("a plugin's mission card opens its sheet in the gallery, as the push payload does", () => {
-  assert.equal(notificationHref({ ...none, anchor: 'plugin-spawn:acme-bot' }), '/plugins?plugin=acme-bot');
-  assert.equal(notificationHref({ ...none, anchor: 'plugin-spawn:@acme/x' }), '/plugins?plugin=%40acme%2Fx');
+  assert.equal(notificationHref({ ...none, anchor: 'plugin-spawn:acme-bot' }), '/marketplace?plugin=acme-bot');
+  assert.equal(notificationHref({ ...none, anchor: 'plugin-spawn:@acme/x' }), '/marketplace?plugin=%40acme%2Fx');
 });
 
 test('a proposed GitHub publication opens its dialog, as the push payload does', () => {

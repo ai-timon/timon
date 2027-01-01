@@ -7,7 +7,7 @@ export function apply(ctx) {
   router.get('/hello', (_request, response) => {
     response.json({
       plugin: ctx.id,
-      greeting: ctx.settings.get('greeting') ?? 'Bonjour depuis un plugin',
+      greeting: ctx.settings.get('greeting') ?? 'Hello from a plugin',
     })
   })
 }

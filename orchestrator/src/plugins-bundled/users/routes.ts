@@ -54,10 +54,12 @@ import { assertLicenseCompatible } from '../../license/compliance.js';
 import { resolveChromeChoice } from '../../users/surfaces.js';
 import { installationTheme } from '../../users/public-theme.js';
 import { MODEL_FAVORITES_MAX, ModelFavoritesBodySchema } from '../../users/model-favorites.js';
+import { CallSphereStyleBodySchema } from '../../users/call-sphere-style.js';
 import { onboardingStep } from '../../onboarding-events.js';
 import { SeriesPlanDefaultBodySchema, normalizeSeriesPlanDefault } from '../../users/series-plan-default.js';
 import { PLAN_PRESET_NAME_MAX, PLAN_PRESETS_MAX, PlanPresetsBodySchema } from '../../users/plan-presets.js';
 import { DismissNoticeBodySchema, NoticesFirstOpenedBodySchema } from '../../users/dismissed-notices.js';
+import { TIMS_LIST_MAX, TimsListBodySchema } from '../../users/tims-list.js';
 import {
   SESSION_COOKIE,
   clearSessionCookie,
@@ -419,6 +421,35 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
   });
 
   /**
+   * The caller's arrangement of the TIMs list: its order, and the TIMs taken
+   * off it (display only, no agent is touched). Same authentication as the
+   * favourites: `requireAuth`, identity from `req.auth.user` only, a
+   * daemon-token with no account reads empty lists and cannot write.
+   */
+  app.get('/api/prefs/tims-list', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    res.json(dbApi.userTimsListGet(auth.user?.id));
+  });
+
+  /** Replaces the whole arrangement: `{ order: string[], hidden: string[] }`, agent names, zod-strict. */
+  app.put('/api/prefs/tims-list', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    const userId = auth.user?.id;
+    if (!userId) {
+      forbidden(req, res, { kind: 'account_required' });
+      return;
+    }
+    const parsed = TimsListBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(apiError('tims_list_invalid', `order and hidden must each be at most ${TIMS_LIST_MAX} agent names`, { max: TIMS_LIST_MAX }));
+      return;
+    }
+    res.json(dbApi.userTimsListSet(userId, parsed.data));
+  });
+
+  /**
    * The caller's model presets for the series planner (`kanban_plan`,
    * `docs/MODEL-PICKER.md` § Presets). Same authentication as the favourites:
    * `requireAuth`, identity from `req.auth.user` only, a daemon-token with no
@@ -482,6 +513,34 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
     }
     const value = parsed.data.value ? normalizeSeriesPlanDefault(parsed.data.value) : null;
     res.json({ value: dbApi.userSeriesPlanDefaultSet(userId, value) });
+  });
+
+  /**
+   * The look of the caller's voice call sphere. Same authentication as the
+   * favourites: `requireAuth`, identity from `req.auth.user` only, a
+   * daemon-token with no account reads `null` and cannot write.
+   */
+  app.get('/api/prefs/call-sphere', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    res.json({ style: dbApi.userCallSphereStyleGet(auth.user?.id) });
+  });
+
+  /** Body: `{ style: string | null }`, zod-strict. `null` goes back to the default sphere. */
+  app.put('/api/prefs/call-sphere', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    const userId = auth.user?.id;
+    if (!userId) {
+      forbidden(req, res, { kind: 'account_required' });
+      return;
+    }
+    const parsed = CallSphereStyleBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(apiError('call_sphere_invalid', 'style must be null or the id of a call sphere style'));
+      return;
+    }
+    res.json({ style: dbApi.userCallSphereStyleSet(userId, parsed.data.style) });
   });
 
   /**

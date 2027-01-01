@@ -1,0 +1,30 @@
+{
+  "kitOverlays": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "back": "Back",
+    "notifications": "Notifications",
+    "agents": "TIMs",
+    "conversations": "Conversations",
+    "actions": "Actions",
+    "pages": "Pages",
+    "expert": "Switch to Expert",
+    "seeAll": "See all {count}",
+    "results": "{count, plural, one {# result} other {# results}}",
+    "search": "Search",
+    "loading": "Loading conversations…",
+    "home": "Timon, Home",
+    "cockpit": "Timon, Cockpit",
+    "skip": "Skip to content",
+    "main": "Main",
+    "recent": "Recent",
+    "escape": "Esc",
+    "enter": "Enter",
+    "choose": "choose",
+    "open": "open",
+    "resultActions": "result actions",
+    "searchHint": "Search or run an action…",
+    "emptyTitle": "Nothing for “{query}”",
+    "emptyHint": "Try the name of a TIM, a page or a conversation."
+  }
+}

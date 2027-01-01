@@ -36,9 +36,8 @@
     "terms": "https://posthog.com/terms"
   },
   "registry": {
-    "name": "io.github.PostHog/mcp",
-    "proof": "documented",
-    "evidence": "https://posthog.com/docs/model-context-protocol"
+    "name": "com.posthog/mcp",
+    "proof": "domain"
   },
   "icon": {
     "monogram": "PH",

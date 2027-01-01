@@ -93,6 +93,20 @@ export function foldMissionUsage(
   until: number,
   into: Map<string, UsageTokens>,
 ): void {
+  eachTurn(startBackend, steps, (backend, at, turn) => {
+    if (at < since || at > until) return;
+    let bucket = into.get(backend);
+    if (!bucket) { bucket = emptyTokens(); into.set(backend, bucket); }
+    add(bucket, turn);
+  });
+}
+
+/** Every turn of a mission's history that reported its tokens: on which backend instance, when, and its own counters. */
+export function eachTurn(
+  startBackend: string,
+  steps: readonly UsageStep[],
+  visit: (backend: string, at: number, turn: Counters) => void,
+): void {
   let backend = startBackend;
   let previous: Counters | null = null;
   for (const step of steps) {
@@ -105,10 +119,7 @@ export function foldMissionUsage(
     const cumulative = step.cumulative === true;
     const turn = cumulative ? turnOf(step.usage, previous) : step.usage;
     if (cumulative) previous = step.usage;
-    if (step.at < since || step.at > until) continue;
-    let bucket = into.get(backend);
-    if (!bucket) { bucket = emptyTokens(); into.set(backend, bucket); }
-    add(bucket, turn);
+    visit(backend, step.at, turn);
   }
 }
 
@@ -117,7 +128,7 @@ function count(value: unknown): number {
 }
 
 type MissionRow = { id: string; agent_name: string; backend_override: string | null };
-type EventRow = {
+export type UsageEventRow = {
   type: string;
   timestamp: number;
   tin: unknown; tout: unknown; tread: unknown; tmake: unknown;
@@ -148,12 +159,17 @@ const eventsStmt = db.prepare(
     ORDER BY id ASC`,
 );
 
-function configuredBackend(row: MissionRow): string {
+function configuredBackend(row: Omit<MissionRow, 'id'>): string {
   if (row.backend_override) return row.backend_override;
   try { return loadConfig(row.agent_name).backend ?? defaultBackendName(); } catch { return defaultBackendName(); }
 }
 
-function stepsOf(events: readonly EventRow[]): UsageStep[] {
+/** The instance a mission began on. Where its first switch came from: its row only says where it is now. */
+export function startBackendOf(mission: Omit<MissionRow, 'id'>, events: readonly UsageEventRow[]): string {
+  return events.find((e) => e.type === 'backend_switch')?.previous_backend || configuredBackend(mission);
+}
+
+export function stepsOf(events: readonly UsageEventRow[]): UsageStep[] {
   const steps: UsageStep[] = [];
   for (const e of events) {
     if (e.type === 'backend_switch') {
@@ -176,11 +192,8 @@ function stepsOf(events: readonly EventRow[]): UsageStep[] {
 export function projectUsage(project: string, since: number, until: number = Date.now()): ProjectUsage {
   const byInstance = new Map<string, UsageTokens>();
   for (const mission of missionsStmt.all(project, since) as MissionRow[]) {
-    const events = eventsStmt.all(mission.id) as EventRow[];
-    // The mission began where its first switch came from; its row only says where it is now.
-    const firstSwitch = events.find((e) => e.type === 'backend_switch');
-    const start = firstSwitch?.previous_backend || configuredBackend(mission);
-    foldMissionUsage(start, stepsOf(events), since, until, byInstance);
+    const events = eventsStmt.all(mission.id) as UsageEventRow[];
+    foldMissionUsage(startBackendOf(mission, events), stepsOf(events), since, until, byInstance);
   }
   // Instances of one account (the same `claude@id`) are already one bucket; a bare id is the default sign-in.
   const rows: ProjectUsageRow[] = [...byInstance].map(([instance, tokens]) => {

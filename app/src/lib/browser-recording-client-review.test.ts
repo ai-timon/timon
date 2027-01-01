@@ -301,7 +301,7 @@ test('a manual frame step is shown as a warning naming the frame site, and does 
     await openReview(ui, 6);
     const frame = card(5)!;
     assert.equal(frame.dataset.manualStep, '');
-    assert.match(frame.className, /amber/, 'shown as a warning');
+    assert.match(frame.className, /warning/, 'shown as a warning');
     assert.match(frame.textContent ?? '', /Manual step: embedded frame \(https:\/\/js\.stripe\.com\)/);
     assert.match(frame.querySelector('[role="note"]')?.textContent ?? '', /pause here and ask you to do this part yourself/);
     assert.equal(card(6)?.querySelector('.font-medium')?.textContent, 'Manual step: embedded frame', 'no origin, no empty parentheses');

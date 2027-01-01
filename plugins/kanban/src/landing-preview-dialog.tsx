@@ -38,7 +38,7 @@ export const DIFF_LINE_CLASS: Record<DiffLineKind, string> = {
   context: 'text-foreground/85',
 };
 
-const NOTE = 'rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11.5px] text-amber-800 dark:text-amber-200';
+const NOTE = 'rounded-md bg-warning/10 px-2.5 py-1.5 text-[11.5px] text-warning';
 const ISLAND = 'rounded-lg bg-foreground/[0.035]';
 
 function FileDiff({ file, open, onToggle }: { file: PreviewFile; open: boolean; onToggle: () => void }) {
@@ -202,7 +202,7 @@ export function JobLinksIsland({ landing, openTodo, openMission }: {
 const CHECK_TONE: Record<CheckStatus, string> = {
   fail: 'bg-red-500/15 text-red-700 dark:text-red-300',
   pass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  pending: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  pending: 'bg-warning/10 text-warning',
   skipped: 'bg-foreground/[0.06] text-muted-foreground',
 };
 
@@ -240,7 +240,7 @@ export function JobChecksIsland({ landing }: { landing: Landing }): ReactElement
         )}
       </dl>
       {r?.running && (
-        <p data-repair-running="" className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+        <p data-repair-running="" className="flex items-center gap-1.5 text-xs text-warning">
           <LoaderCircle className="size-3.5 animate-spin [animation-duration:2s]" aria-hidden />
           {t('landings.repair.underWay', { kind: repairLabel(r.running.kind) })}
         </p>

@@ -4,8 +4,9 @@
  * Shared by the routes of the `memory` package and by what the daemon itself reads.
  */
 import { dbApi, type DbViewer, type MemoryRuleRow } from './db.js';
+import { MemoryRuleError } from './memory-rule-add.js';
 import { emitMemoryRuleEvent, type PluginMemoryActor } from './memory-rule-events.js';
-import { deleteMemoryRuleAndFence, reviseMemoryRule } from './memory-session-fence.js';
+import { agentsReachedByRule, deleteMemoryRuleAndFence, reviseMemoryRule, type ReviseOptions } from './memory-session-fence.js';
 import { listProjects } from './projects.js';
 import { settingNum } from './settings.js';
 import { scopedDb } from './users/scoped-db.js';
@@ -102,20 +103,42 @@ export function removeMemoryRule(
   return removed;
 }
 
+/**
+ * What `removeMemoryRule` would answer, without writing anything: no deletion,
+ * no fence, no audit line, no event. `undefined` when the rule does not exist.
+ */
+export function previewMemoryRuleRemoval(id: number): { rule: MemoryRuleRow; freshConversation: string[] } | undefined {
+  const rule = dbApi.getRule(id);
+  return rule && { rule, freshConversation: agentsReachedByRule(rule) };
+}
+
 /** `removeMemoryRule` for the callers that only need the deleted row. */
 export function deleteMemoryRule(id: number, actor: PluginMemoryActor = { kind: 'manual', id: null }): MemoryRuleRow | undefined {
   return removeMemoryRule(id, actor)?.rule;
 }
 
 /**
- * Manual edit of a rule. An edit that takes something away from the agents
- * (text, audience, deactivation) fences the agents the OLD rule reached, as a
- * deletion does; `freshConversation` names them. `undefined` when the rule
- * does not exist.
+ * Manual edit of a rule, which keeps its id. An edit that takes something away
+ * from the agents (text, audience, deactivation) fences the agents the OLD rule
+ * reached, as a deletion does; `freshConversation` names them.
+ * `keepConversations` spares them a rewording that keeps the meaning.
+ * `undefined` when the rule does not exist. Throws `MemoryRuleError` (409) when
+ * the new text is already another active rule of the same scope, as an addition
+ * does.
  */
 export function editMemoryRule(
   id: number,
   patch: Parameters<typeof dbApi.updateRule>[1],
+  opts: ReviseOptions = {},
 ): { rule: MemoryRuleRow; freshConversation: string[] } | undefined {
-  return reviseMemoryRule(id, patch);
+  const cur = dbApi.getRule(id);
+  if (!cur) return undefined;
+  if (patch.text !== undefined && patch.text !== cur.text) {
+    const { scope, project, agent, role, text, status } = { ...cur, ...patch };
+    const twin = status === 'active' ? dbApi.findActiveRuleByText({ scope, project, agent, role, text }) : undefined;
+    if (twin && twin.id !== id) {
+      throw new MemoryRuleError(`rule already present (id ${twin.id}) on this scope — nothing changed`, 409, twin);
+    }
+  }
+  return reviseMemoryRule(id, patch, opts);
 }

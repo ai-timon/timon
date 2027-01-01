@@ -84,7 +84,6 @@ import { ALL_WORKSPACES, WORKSPACE_PARAM, isInWorkspace } from './workspace-sele
 import { workspaceCardOrder, workspaceChoices, type AgentsWorkspaceSelector } from '@/lib/agents-workspace-selector';
 import { WorkspaceDock } from './workspace-dock';
 import { useSelectorMask } from './canvas-selector-mask';
-import { useAgentsTopRightInset } from './agents-widget-rails';
 import { AGENTS_SWITCH_HEIGHT_VAR } from './agents-view-selector';
 import { dragsAtOnce, touchPress, zoomTakes } from './canvas-touch-press';
 
@@ -2320,7 +2319,6 @@ export function AgentsClient() {
   const revealAgent = useCallback((name: string) => revealRef.current?.(name), []);
   useAgentsReveal(revealAgent);
   useSelectorMask(layerRef, shieldRef, rootRef, !!mobileBar);
-  const topRightInset = useAgentsTopRightInset();
 
   return (
     // `h-full`: the route's height, the viewport's alone, an island's in the workspace (§1).
@@ -2357,10 +2355,10 @@ export function AgentsClient() {
               <stop offset="60%" stopColor="hsl(var(--primary) / 0.10)" />
               <stop offset="100%" stopColor="hsl(var(--primary) / 0)" />
             </radialGradient>
-            <radialGradient id="g-halo-amber" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="rgba(245,158,11,.70)" />
-              <stop offset="60%" stopColor="rgba(245,158,11,.14)" />
-              <stop offset="100%" stopColor="rgba(245,158,11,0)" />
+            <radialGradient id="g-halo-warning" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="hsl(var(--warning) / 0.70)" />
+              <stop offset="60%" stopColor="hsl(var(--warning) / 0.14)" />
+              <stop offset="100%" stopColor="hsl(var(--warning) / 0)" />
             </radialGradient>
             {/* Light and shade of an empty workspace's globe, over its flat colour. */}
             <radialGradient id="g-sphere-light" cx="34%" cy="28%" r="62%">
@@ -2423,7 +2421,7 @@ export function AgentsClient() {
       )}
 
       {/* Marked for the corner fade, which measures it (cf. canvas-corner-fade). */}
-      <div data-agents-canvas-controls className={cn('fixed top-[calc(var(--timon-topbar-h)+12px)] z-[5] flex gap-2', topRightInset)}>
+      <div data-agents-canvas-controls className="fixed right-[22px] top-[calc(var(--timon-topbar-h)+12px)] z-[5] flex gap-2">
         {/* On a computer the style menu stands with the arrangements, at the bottom left. */}
         {mobileBar && selectedStyle && <CanvasStyleMenu
           styles={styles}
@@ -2570,12 +2568,12 @@ export function AgentsClient() {
            card (widgets scope) nor a faint surface on its island (island
            scope), and the reading column's card is no exception. */
         html:has(#graph) [class*='backdrop-blur'],
-        html:has(#graph) :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .timon-nav-rail, .widget-stack, .widget-frame > .widget-content > section)::before {
+        html:has(#graph) :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .timon-nav-rail, .widget-framed, .widget-frame > .widget-content > section)::before {
           -webkit-backdrop-filter: none !important;
           backdrop-filter: none !important;
         }
         html[data-glass]:has(#graph) :is(.timon-topbar-bar, .timon-topbar-agents, .timon-topbar-safe, .timon-nav-rail)::before { background: hsl(var(--chrome) / 0.92) !important; }
-        html[data-glass]:has(#graph) :is(.widget-stack, .widget-frame > .widget-content > section)::before,
+        html[data-glass]:has(#graph) :is(.widget-framed, .widget-frame > .widget-content > section)::before,
         html[data-glass]:has(#graph) .timon-glass-chat-card > div { background: hsl(var(--card) / 0.92) !important; }
         html:has(#graph) .timon-glass-chat-card > div { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
         /* No rim: links stop short of captions instead (cf. trimmed()). */
@@ -2608,12 +2606,12 @@ export function AgentsClient() {
         g.node[data-state='thinking'] .pulse-ring { stroke: hsl(var(--warning)); }
         g.node[data-state='thinking'] .pulse-ring.on { animation: ring-pulse 1.4s ease-out infinite; }
 
-        g.node[data-state='needs_action'] .pulse-ring { stroke: #f59e0b; }
+        g.node[data-state='needs_action'] .pulse-ring { stroke: hsl(var(--warning)); }
         g.node[data-state='needs_action'] .pulse-ring.on { animation: ring-pulse 1.1s ease-out infinite; }
         g.node[data-state='needs_action'] .halo { opacity: 0 !important; }
         g.node[data-state='needs_action'] .needs-action-halo { opacity: 0.95 !important; }
 
-        .needs-action-badge { fill: #f59e0b; visibility: hidden; filter: drop-shadow(0 0 5px rgba(245,158,11,.75)); }
+        .needs-action-badge { fill: hsl(var(--warning)); visibility: hidden; filter: drop-shadow(0 0 5px hsl(var(--warning) / 0.75)); }
         g.node[data-state='needs_action'] .needs-action-badge {
           visibility: visible;
           animation: na-badge-blink 1.5s ease-in-out infinite;

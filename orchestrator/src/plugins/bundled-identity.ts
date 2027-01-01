@@ -97,6 +97,8 @@ const LAYOUT_DECLARES: Record<string, SlotMode> = {
   'kanban.todo.badge': 'list',
   // Head of the MCP tab of Capabilities (the official connectors).
   'mcp.featured': 'list',
+  // Above what Discover offers, under its head (API 42).
+  'mcp.lead': 'list',
   // The built-in browser's chrome (TODO #461).
   'browser.toolbar': 'list',
   'browser.drawer': 'keyed',
@@ -115,6 +117,10 @@ const LAYOUT_DECLARES: Record<string, SlotMode> = {
   // Speech-to-text engines, keyed by engine (`kind: dictation`, API 14, TODO #484).
   // Declared at boot: an engine registers long before anyone dictates.
   'dictation.engine': 'keyed',
+  'voice.engine': 'keyed',
+  'speech.engine': 'keyed',
+  'call.bubble': 'single',
+  'call.sphere.style': 'keyed',
 };
 
 const FALLBACK: BundledIdentity = {
@@ -154,7 +160,7 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/http': page('/dashboard'),
   '@timon/users': identity('behavior'),
   // The shared pieces of the Plugins area are its own fallbacks.
-  '@timon/plugins': page('/plugins', ['nav.item', 'plugins.tile', 'plugins.row', 'plugins.install', 'plugins.empty', 'plugins.bento', 'plugins.types', 'plugins.pro']),
+  '@timon/plugins': page('/marketplace', ['nav.item', 'plugins.tile', 'plugins.row', 'plugins.install', 'plugins.empty', 'plugins.bento', 'plugins.types', 'plugins.pro']),
   '@timon/secrets-vault': page('/secrets', ['nav.item', 'chat.secret']),
   // The layout also paints the cockpit clock.
   '@timon/ui-layout': identity(['layout', 'widget'], { slots: ['root', 'cockpit.widget'], declares: LAYOUT_DECLARES }),

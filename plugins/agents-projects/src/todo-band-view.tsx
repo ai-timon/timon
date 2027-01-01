@@ -21,7 +21,7 @@ import {
 } from './todo-band.js';
 
 /** The one attention tint: muted enough not to glare on a dark background. */
-const ATTENTION_TINT = 'text-amber-700/80 dark:text-amber-300/70';
+const ATTENTION_TINT = 'text-warning';
 const BROKEN_TINT = 'text-red-600 dark:text-red-400/90';
 
 export function TodoBand({ boxes, active, onToggle }: {

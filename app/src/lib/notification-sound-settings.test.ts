@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ComponentType } from 'react';
 import { packagePart } from './package-client-test-dom';
+import { beginCallQuiet } from './voice/quiet';
 
 /**
  * The settings block: one row per event (switch, sound, listen), one volume.
@@ -157,5 +158,14 @@ test('"listen" plays the chosen sound from the click, which unlocks the audio', 
     assert.match(listen.getAttribute('aria-label') ?? '', /Chime/);
     await React.act(async () => { listen.click(); await Promise.resolve(); await Promise.resolve(); });
     assert.ok(started.includes(1), 'a buffer source was started');
+  });
+});
+
+test('"listen" still plays during a voice call: the person asked for it', async (t) => {
+  t.after(beginCallQuiet());
+  await withSettings(null, async (host, React, _calls, started) => {
+    const listen = host.querySelector<HTMLButtonElement>('[data-sound-preview="taskDone"]')!;
+    await React.act(async () => { listen.click(); await Promise.resolve(); await Promise.resolve(); });
+    assert.deepEqual(started, [1]);
   });
 });

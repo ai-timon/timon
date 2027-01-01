@@ -7,7 +7,7 @@
  * Nothing is shown when Hermes is not there, or when the account may not
  * import: the other sources stay the way in.
  */
-import React from 'react';
+import React, { createElement } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import * as ui from '@timon/ui';
 import { useAgentImport } from '../hooks.js';

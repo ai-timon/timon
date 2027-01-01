@@ -1,0 +1,25 @@
+{
+  "engine": "TinyASR (experimenteel)",
+  "language": "Gesproken taal",
+  "model": "Model: {language}",
+  "notDownloaded": "{size} te downloaden",
+  "downloading": "Downloaden… {received} van {total}",
+  "downloaded": "Gedownload, {size}",
+  "download": "Downloaden",
+  "cancel": "Annuleren",
+  "delete": "Verwijderen",
+  "retry": "Opnieuw proberen",
+  "notAllowed": "Je account kan de instellingen niet wijzigen.",
+  "unreachable": "Timon kon de status van de TinyASR-modellen niet lezen.",
+  "unsupported": "Deze browser kan TinyASR niet uitvoeren.",
+  "missingModel": "Het TinyASR-model is niet gedownload ({language}). Download het in de instellingen onder Spraak.",
+  "stillDownloading": "Het TinyASR-model wordt nog gedownload ({language}).",
+  "errors": {
+    "network": "De download is mislukt: geen verbinding. Controleer je netwerk en probeer het opnieuw.",
+    "http": "De downloadserver weigerde het verzoek. Probeer het later opnieuw.",
+    "stalled": "De download staat stil. Probeer het zo meteen opnieuw.",
+    "integrity": "Het gedownloade bestand is niet het verwachte en is verwijderd. Probeer het opnieuw om het nogmaals te downloaden.",
+    "diskFull": "Onvoldoende schijfruimte: het model heeft {size} nodig. Maak ruimte vrij en probeer het opnieuw.",
+    "io": "Het model kon niet naar schijf worden geschreven. Probeer het opnieuw."
+  }
+}

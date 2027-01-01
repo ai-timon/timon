@@ -11,6 +11,7 @@
  * SIGNED index: no page of the site, no price (the catalog is free).
  */
 import { BadgeCheck, Check, Info, ShieldCheck, Users } from 'lucide-react';
+import { permissionPicto } from '@/components/plugin-permissions/permission-picto';
 import { Badge } from '@/components/ui/badge';
 import { catalogRequirementText, type CatalogCheck, type CatalogChild, type CatalogFacts, type CatalogTrust } from '@/lib/plugin-install';
 import { plainPermissionLines } from '@/lib/plugin-permissions';
@@ -62,17 +63,23 @@ export function CatalogPermissionLines({ permissions, sensitive }: { permissions
   if (lines.length === 0) return <p className="m-0 text-[12px] text-muted-foreground">{t('pluginsPage.catalog.permissionsNone')}</p>;
   return (
     <ul className="m-0 list-none space-y-1 p-0 text-[12px] leading-relaxed" data-testid="catalog-permissions">
-      {lines.map((line) => (
-        <li
-          key={line.permissions.join(' ')}
-          title={line.permissions.join(', ')}
-          className={line.sensitive ? 'text-amber-900 dark:text-amber-200' : 'text-muted-foreground'}
-          data-sensitive={line.sensitive ? 'true' : undefined}
-        >
-          {line.key ? t(line.key) : line.permissions.join(', ')}
-          {line.sensitive && <span className="ml-1.5 font-medium">{t('pluginsPage.catalog.sensitive')}</span>}
-        </li>
-      ))}
+      {lines.map((line) => {
+        const Icon = permissionPicto(line);
+        return (
+          <li
+            key={line.permissions.join(' ')}
+            title={line.permissions.join(', ')}
+            className={cn('flex gap-1.5', line.sensitive ? 'text-warning' : 'text-muted-foreground')}
+            data-sensitive={line.sensitive ? 'true' : undefined}
+          >
+            <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">
+              {line.key ? t(line.key) : line.permissions.join(', ')}
+              {line.sensitive && <span className="ml-1.5 font-medium">{t('pluginsPage.catalog.sensitive')}</span>}
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -104,7 +111,7 @@ export function PluginInstallCatalog({ catalog, bundled }: { catalog: CatalogFac
             const Icon = passed ? Check : Info;
             return (
               <li key={check.check} className="flex gap-1.5" data-check={check.check}>
-                <Icon className={cn('mt-0.5 h-3.5 w-3.5 shrink-0', passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400')} aria-hidden />
+                <Icon className={cn('mt-0.5 h-3.5 w-3.5 shrink-0', passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-warning')} aria-hidden />
                 <span>{checkText(check)}</span>
               </li>
             );

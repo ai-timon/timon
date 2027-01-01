@@ -5,7 +5,7 @@
  */
 
 import { EGRESS_DEEP_LINK_PARAM } from './egress';
-import { allLeaves, routeParams, type IslandContent, type IslandParams, type IslandTree } from './island-tree';
+import { allLeaves, routeParams, shownIslandTree, type IslandContent, type IslandParams, type IslandTree } from './island-tree';
 import { isValidAgentName, normalizeAgentName } from './agent-name-rule';
 
 export const CHAT_ISLAND_KEY = 'chat';
@@ -67,14 +67,32 @@ export function routeChatParams(view: string, shown: RouteChat | null): IslandPa
 }
 
 /**
+ * Whether a panel of the view, other than its page, shows a chat of `agent`
+ * (on `missionId` when given): a folded popup or a tab behind another shows
+ * nothing.
+ */
+export function agentChatShown(tree: IslandTree, agent: string, missionId?: string): boolean {
+  return allLeaves(shownIslandTree(tree)).some((leaf) => {
+    const content = leaf.tabs.find((tab) => tab.id === leaf.active)?.content;
+    return content?.type === CHAT_ISLAND_TYPE && content.params.agent === agent
+      && (missionId === undefined || content.params.missionId === missionId);
+  });
+}
+
+/**
  * What the page's panel shows on `/chat?agent=<view>&mission=<urlMission>`,
  * `null` when the URL decides. The tree is shared by every agent of the
  * project (one `.islands` row per project): what was kept on one view is
- * never applied to another agent's. On its own view it wins over the URL's
- * mission when that mission is absent, the kept one, or already on screen in
- * another panel of the view: the top bar's tab of an agent names its running
- * conversation, which is the one beside. A link (`linked`: a highlight, a
- * network alert) or a conversation of the view nowhere on screen wins.
+ * never applied to another agent's. On its own view it applies when the URL
+ * names it, or when what the URL asks for is already on screen in another
+ * panel: the mission named (the top bar's tab of an agent names its running
+ * conversation, which is the one beside), else any chat of the view's agent.
+ * A link (`linked`: a highlight, a network alert) or a conversation of the
+ * view nowhere on screen wins.
+ *
+ * Opening an agent therefore always shows it. Rows stored before that rule
+ * may keep another agent's conversation beside a mere folded browser popup,
+ * and led there every time: they are read as keeping nothing.
  */
 export function routeChatOf(tree: IslandTree, view: string | null, urlMission: string | null, linked = false): RouteChat | null {
   if (!view) return null;
@@ -82,10 +100,9 @@ export function routeChatOf(tree: IslandTree, view: string | null, urlMission: s
   if (keptView !== view || typeof agent !== 'string' || typeof missionId !== 'string') return null;
   const kept = { agent, missionId };
   if (!routeChatParams(view, kept).view) return null;
-  if (!urlMission || urlMission === missionId) return kept;
+  if (urlMission === missionId) return kept;
   if (linked) return null;
-  const beside = allLeaves(tree).some((leaf) => leaf.tabs.some((tab) => tab.content.type === CHAT_ISLAND_TYPE && tab.content.params.missionId === urlMission));
-  return beside ? kept : null;
+  return agentChatShown(tree, view, urlMission || undefined) ? kept : null;
 }
 
 /**

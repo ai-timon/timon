@@ -87,7 +87,8 @@ const LEFTOVER_POLL_MS = 50;
 
 /**
  * A weekly quota moves slowly, and each reading is an `agy` process and a session: one every 15 minutes
- * at most keeps the probe's footprint close to a person's use. A person's ↻ still reads at once.
+ * at most keeps the probe's footprint close to a person's use. A person's ↻ still reads at once, and a
+ * reading older than a limit the account hit since is read again (`notBefore`).
  */
 const CACHE_TTL_MS = 15 * 60_000;
 /** A failure is asked again sooner, but never at the gauge's polling rate. */
@@ -198,31 +199,40 @@ export function sessionModels(result) {
 }
 
 /**
+ * The reasoning effort agy ends a model with: `Gemini Neon (High)`, `gemini-4-neon-high`. A
+ * separator is required before it, so a name that merely ends in those letters stays whole.
+ */
+const EFFORT_SUFFIX = /[\s(-](?:none|low|medium|high|xhigh|max)\)?\s*$/i;
+
+/**
  * Which group each of the session's models belongs to: a model is placed when its id or its name is
- * one of the names a SINGLE group lists. A model no group lists, or two groups list, is left out: its
- * limit then blocks the whole backend, which is today's behaviour, never a guess.
+ * one of the names a SINGLE group lists. A group lists a model once, while the session offers it once
+ * per effort: a model listed nowhere as it is written is looked up again without its effort. A model
+ * no group lists, or two groups list, is left out: its limit then blocks the whole backend, which is
+ * today's behaviour, never a guess.
  *
  * @param {ReadonlyMap<string, string[]>} namesByGroup
  * @param {readonly { id: string; name: string }[]} models
  * @returns {Record<string, string>}
  */
 function placeModels(namesByGroup, models) {
+  /** The groups that list one of these names. @param {string[]} candidates */
+  const ownersOf = (candidates) => {
+    const keys = new Set(candidates.map(comparable).filter((key) => key !== ''));
+    return [...namesByGroup].filter(([, names]) => names.some((name) => keys.has(comparable(name)))).map(([group]) => group);
+  };
   /** @type {Record<string, string>} */
   const placed = {};
-  for (const model of models) {
-    const keys = new Set([comparable(model.id), comparable(model.name)].filter((key) => key !== ''));
-    /** @type {string[]} */
-    const owners = [];
-    for (const [group, names] of namesByGroup) {
-      if (names.some((name) => keys.has(comparable(name)))) owners.push(group);
-    }
-    if (owners.length === 1) placed[model.id] = owners[0];
+  for (const { id, name } of models) {
+    let owners = ownersOf([id, name]);
+    if (owners.length === 0) owners = ownersOf([id.replace(EFFORT_SUFFIX, ''), name.replace(EFFORT_SUFFIX, '')]);
+    if (owners.length === 1) placed[id] = owners[0];
   }
   return placed;
 }
 
 /**
- * @typedef {{ utilization: number; resets_at: string; group?: string }} UsageWindow
+ * @typedef {{ utilization: number; resets_at: string | null; group?: string }} UsageWindow
  * @typedef {{ windows: Record<string, UsageWindow | null>; extra: null; modelGroups?: Record<string, string> }} AccountUsage
  * @typedef {{ state: 'ok'; usage: AccountUsage } | { state: 'pending' } | { state: 'invalid'; reason: string }} QuotaReading
  */
@@ -283,7 +293,9 @@ function windowDurationSeconds(text) {
  * probe fails rather than guess.
  *
  * `remainingFraction` absent from a bucket that has a reset time is read as 0 (exhausted): the
- * server speaks proto3 JSON, which leaves out a field at its zero value.
+ * server speaks proto3 JSON, which leaves out a field at its zero value. The other way round, a
+ * fraction with no reset time is a pool nobody has drawn on yet: its window is kept, with
+ * `resets_at: null`. A bucket with neither, or with an unreadable reset time, is unavailable.
  *
  * Every window carries its group (`group`: the group's own name), and `models`, what `session/new`
  * offered, puts each model it can in its group (`modelGroups`). The two meet on the model names the
@@ -339,11 +351,13 @@ export function parseQuotaSummary(payload, models = []) {
       const windowDuration = windowDurationSeconds(windowLabel);
       const duration = windowDuration !== Number.POSITIVE_INFINITY ? windowDuration : windowDurationSeconds(idLabel);
       const reset = typeof resetTime === 'string' ? Date.parse(resetTime) : Number.NaN;
-      // No reset time: neither the window nor the fraction can be stated, so the window shows as unavailable.
-      const win = Number.isFinite(reset)
+      const dated = Number.isFinite(reset);
+      // Without a reset time, an absent fraction is not a zero left out: nothing was stated.
+      const stated = dated || (resetTime === undefined && typeof remainingFraction === 'number');
+      const win = stated
         ? {
             utilization: Math.round(Math.max(0, Math.min(100, (1 - (typeof remainingFraction === 'number' ? remainingFraction : 0)) * 100)) * 10) / 10,
-            resets_at: new Date(reset).toISOString(),
+            resets_at: dated ? new Date(reset).toISOString() : null,
           }
         : null;
       parsedBuckets.push({ own, duration, reset, window: win });
@@ -944,13 +958,17 @@ export function createAntigravityUsage(opts) {
    * floor) skips the cache, a cached failure included; it never starts a second process while one runs.
    * A server that could not be stopped holds the failure until that ↻.
    *
+   * `notBefore` (the daemon re-checking an account that hit its limit then) only drops a reading taken
+   * earlier: a cached failure still answers, the held one included.
+   *
    * @param {ProbeProfile} profile
-   * @param {{ force?: boolean; now?: number }} [options]
+   * @param {{ force?: boolean; notBefore?: number; now?: number }} [options]
    * @returns {Promise<AccountUsage>}
    */
   async function getUsage(profile, options = {}) {
     const now = options.now ?? Date.now();
-    if (options.force !== true && cache) {
+    const outdated = cache?.usage !== undefined && options.notBefore !== undefined && cache.at < options.notBefore;
+    if (options.force !== true && cache && !outdated) {
       const ttl = cache.usage ? CACHE_TTL_MS : isUsageNotSignedInError(cache.error) ? SIGNED_OUT_TTL_MS : ERROR_TTL_MS;
       // A server left behind: each new reading could leave one more, so only the person decides when to retry.
       if (cache.held || now - cache.at < ttl) {
@@ -959,10 +977,12 @@ export function createAntigravityUsage(opts) {
       }
     }
     if (inFlight) return inFlight;
+    // A reading is dated from its start: a limit hit while agy was answering is newer than what it said.
+    const startedAt = Date.now();
     const request = (async () => {
       try {
         const usage = await probeOnce(profile);
-        cache = { at: Date.now(), usage };
+        cache = { at: startedAt, usage };
         return usage;
       } catch (error) {
         const err = error instanceof Error ? error : new Error('Antigravity quota unavailable');

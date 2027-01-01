@@ -26,7 +26,7 @@ const ROWS: SettingsRowLike[] = [
   { key: 'TIMON_LOG_SYSTEM_PROMPT', group: 'Misc', advanced: true },
   { key: 'TIMON_DIGEST_HOT_DAYS', group: 'Global digest', advanced: false },
   { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', group: 'Infra', advanced: false, owner: 'browser-recording' },
-  { key: 'VF_DB_PATH', group: 'Infra', advanced: false, owner: '@timon/video-factory' },
+  { key: 'ACME_DB_PATH', group: 'Infra', advanced: false, owner: '@acme/studio' },
   { key: 'TIMON_TTS_URL', group: 'Infra', advanced: false, owner: '@timon/tts' },
 ];
 
@@ -35,7 +35,7 @@ function input(over: Partial<SettingsLayoutInput> = {}): SettingsLayoutInput {
     rows: ROWS,
     includeAdvanced: true,
     pluginStates: new Map(),
-    pluginLabels: new Map([['@timon/video-factory', 'Video factory']]),
+    pluginLabels: new Map([['@acme/studio', 'Acme studio']]),
     plugins: [],
     graftedGroups: new Set(),
     desktop: false,
@@ -66,7 +66,7 @@ test('the local-LLM settings have their own tab under AI models', () => {
 
 test('an owner with a functional home files there, any other owner under Plugins', () => {
   assert.deepEqual(placeSetting(ROWS[7]!), { category: 'network', tab: 'browser' });
-  assert.deepEqual(placeSetting(ROWS[8]!), { category: 'plugins', tab: '@timon/video-factory' });
+  assert.deepEqual(placeSetting(ROWS[8]!), { category: 'plugins', tab: '@acme/studio' });
 });
 
 test('the built-in terminal switch sits in Interface › Terminal, where "terminal unavailable" points', () => {
@@ -111,16 +111,16 @@ test('advanced rows are always listed, except under a preset that hides the zone
 
 test('the settings of a disabled owner plugin are hidden', () => {
   const layout = buildSettingsLayout(input({
-    pluginStates: new Map([['@timon/video-factory', 'disabled'], ['@timon/tts', 'active']]),
+    pluginStates: new Map([['@acme/studio', 'disabled'], ['@timon/tts', 'active']]),
   }));
   assert.deepEqual(tabIds(layout, 'plugins'), ['@timon/tts']);
 });
 
 test('owner tabs under Plugins carry the plugin label', () => {
   const plugins = buildSettingsLayout(input()).find((c) => c.id === 'plugins')!;
-  const vf = plugins.tabs.find((t) => t.id === '@timon/video-factory');
-  assert.ok(vf && vf.kind === 'rows');
-  assert.equal(vf.ownerLabel, 'Video factory');
+  const studio = plugins.tabs.find((t) => t.id === '@acme/studio');
+  assert.ok(studio && studio.kind === 'rows');
+  assert.equal(studio.ownerLabel, 'Acme studio');
 });
 
 test('a mapped plugin pane lands in its category, a third-party one under Plugins', () => {
@@ -169,6 +169,15 @@ test('Plugins disappears when nothing lives there', () => {
 test('a graft alone keeps a native tab visible', () => {
   const layout = buildSettingsLayout(input({ rows: [], graftedGroups: new Set(['Resources']) }));
   assert.deepEqual(tabIds(layout, 'resources'), ['confinement']);
+});
+
+test('a dictation page stays on Voice and scoped plugin tabs keep their slash', () => {
+  const target = parseSettingsParam('interface/voice/acme-cloud');
+  assert.deepEqual(target, { category: 'interface', tab: 'voice', dictationEngine: 'acme-cloud' });
+  assert.equal(formatSettingsParam(target!), 'interface/voice/acme-cloud');
+  assert.equal(resolveSettingsTarget(target!, buildSettingsLayout(input()))?.tab.id, 'voice');
+  assert.deepEqual(parseSettingsParam('interface/voice/a/b'), { category: 'interface', tab: 'voice' });
+  assert.deepEqual(parseSettingsParam('plugins/@scope/name'), { category: 'plugins', tab: '@scope/name' });
 });
 
 test('the Voice pane paints the grafts of settings.voice', () => {
@@ -272,9 +281,9 @@ test('the installation tab only for the superadmin, first under System', () => {
 });
 
 test('Security holds the mission fence for the superadmin and the linked plugins for every signed-in account', () => {
-  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true, signedIn: true })), 'security'), ['isolation', 'account-links']);
+  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true, signedIn: true })), 'security'), ['isolation', 'computer-use', 'account-links']);
   assert.deepEqual(tabIds(buildSettingsLayout(input({ signedIn: true })), 'security'), ['account-links']);
-  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true })), 'security'), ['isolation']);
+  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true })), 'security'), ['isolation', 'computer-use']);
   // Nothing to show: no Security category at all.
   assert.equal(buildSettingsLayout(input()).some((c) => c.id === 'security'), false);
   assert.equal(tabIds(buildSettingsLayout(input({ superadmin: true, signedIn: true })), 'system').includes('security'), false);
@@ -367,4 +376,10 @@ test('a link to the tab of a module that became a package still opens it', () =>
   assert.equal(opened('machines'), 'machines');
   assert.equal(opened('@timon/marketplace'), '@timon/marketplace');
   assert.equal(opened('@timon/absent'), 'acme');
+});
+
+test('the mobile app opens by its address, by the name an agent can propose and by its former pane', () => {
+  for (const raw of ['network/mobile-app', 'mobile-app', 'plugins/timon-remote-phone']) {
+    assert.deepEqual(parseSettingsParam(raw), { category: 'network', tab: 'mobile-app' }, raw);
+  }
 });

@@ -40,6 +40,8 @@ The button at the top of the archive page turns on push (system) notifications f
 
 On an app added to the home screen (iPhone with iOS 16.4 or later, or a computer where the browser offers app badges), the icon also carries a badge: the number of push notifications still waiting on the device. It goes down as you open or dismiss them and disappears once the bell has nothing unread. Chrome on Android has no app badges, so it only shows the notification itself.
 
+The **Timon mobile app** (iPhone and Android) has notifications of its own, turned on in the app: an agent asks you a question, or finishes a reply. See [Notifications on your phone](mobile-app.md#notifications-on-your-phone).
+
 ## Sounds
 
 Timon can play a short sound when:
@@ -74,4 +76,5 @@ Good to know:
 - **Click once in Timon after opening it.** Browsers and the desktop app only allow a page to make sound after you have interacted with it. Until then that window stays silent.
 - **One window plays the sound.** With several tabs or windows of Timon open in the same browser (or the same desktop app), a single one plays it, preferably the one on screen. A tab in the background still plays when no Timon tab is on screen. The desktop app and a browser are kept apart, though: with both open, both play.
 - **Many tasks closing or starting at once give one sound** (and one notice), not one per task.
+- **Sounds stay off during a voice conversation**, in every tab and window of the browser that holds it. A sound already playing stops when the conversation starts to connect. The notifications still arrive, and the sounds you missed are not played afterwards. Push notifications on that browser come without their sound too, where the browser and the system allow it. The play button in the settings still works, and your other devices keep their sounds.
 - You only hear about the tasks and agents your account can see.

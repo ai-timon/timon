@@ -211,12 +211,28 @@ export type CreateInput = {
   id: string;
 };
 
+type CardCarriage = (mission: MissionRow, html: string) => string | undefined;
+let carriage: CardCarriage | undefined;
+/**
+ * What an agent should know about where its card can go beyond the app. The
+ * messaging runtime registers it: this module knows no messaging service.
+ */
+export function describeCardCarriage(describe: CardCarriage): () => void {
+  carriage = describe;
+  return () => { if (carriage === describe) carriage = undefined; };
+}
+function carriageNote(mission: MissionRow, html: string): string | undefined {
+  // A card is shown whatever this says, and whether it manages to say it.
+  try { return carriage?.(mission, html); }
+  catch { console.error('[ui-documents] could not tell where a card goes'); return; }
+}
+
 /**
  * Checks the caps, records the document and puts it in the conversation.
  * Who may call it is the caller's business (route, facade); what it accepts
- * is decided here, once.
+ * is decided here, once. `note`: something for the agent to read.
  */
-export function createUiDocument(input: CreateInput): { ok: true; row: UiDocumentRow } | CreateRefusal {
+export function createUiDocument(input: CreateInput): { ok: true; row: UiDocumentRow; note?: string } | CreateRefusal {
   const { mission } = input;
   if (!mission.owner_user_id) return { ok: false, status: 409, error: 'no_owner' };
   if (htmlBytes(input.html) > MAX_HTML_BYTES) return { ok: false, status: 413, error: 'document_too_large' };
@@ -263,7 +279,8 @@ export function createUiDocument(input: CreateInput): { ok: true; row: UiDocumen
       ownerUserId: row.owner_user_id,
     });
   }
-  return { ok: true, row };
+  const note = input.origin.kind === 'agent' ? carriageNote(mission, input.html) : undefined;
+  return { ok: true, row, ...(note ? { note } : {}) };
 }
 
 /** The resolution as the conversation keeps it: who and when, never the reply (D7). */

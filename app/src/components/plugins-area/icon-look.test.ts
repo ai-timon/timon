@@ -10,7 +10,7 @@ import { BRAND_COLORS, BRAND_KEYS } from '@/components/brand-mark';
 import { coverPaint, isNeutral } from '@/lib/cover-art';
 import { CATEGORY_HUES, PLUGIN_CATEGORIES } from '@/lib/plugin-categories';
 import { resetSlotsForTests } from '@/lib/plugin-host/slots';
-import { itemLook, pluginLook, type LogoLook, type TintedLook } from './icon-look';
+import { itemLook, MODULE_GROUP_HUES, pluginLook, type LogoLook, type TintedLook } from './icon-look';
 import { ItemTile } from './items/pieces';
 import { PluginTile } from './pieces';
 import { pluginCoverSource, type PluginFace } from './plugin-banner';
@@ -47,6 +47,14 @@ test('no icon at all: the category’s hue for both', () => {
   for (const category of PLUGIN_CATEGORIES) {
     assert.deepEqual(pluginLook({ category, brand: null }), { drawn: 'tinted', hue: CATEGORY_HUES[category] });
   }
+});
+
+test('a module of the product takes the hue of its group, not the one hue of its category', () => {
+  const hue = (id: string) => (pluginLook({ id, category: 'other', brand: null }) as TintedLook).hue;
+  const hues = [hue('@timon/missions'), hue('@timon/marketplace'), hue('@timon/db')];
+  assert.deepEqual(hues, [MODULE_GROUP_HUES.work, MODULE_GROUP_HUES.connections, MODULE_GROUP_HUES.foundation]);
+  assert.equal(new Set(hues).size, 3);
+  assert.equal(hue('acme-notes'), CATEGORY_HUES.other);
 });
 
 test('a provider’s logo keeps its brand’s colours, black and grey included', () => {

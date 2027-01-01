@@ -290,7 +290,7 @@ export function ActionOnlyToggle({ on, onToggle }: { on: boolean; onToggle: () =
       data-notification-action-only
       className={cn(
         'inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        on ? 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+        on ? 'bg-warning/10 text-warning hover:bg-warning/20' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
       )}
     >
       <Zap className="size-3" aria-hidden="true" />

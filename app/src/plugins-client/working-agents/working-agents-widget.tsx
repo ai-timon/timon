@@ -1,20 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useContext, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Tile } from '@/components/tile';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import { t } from '@/lib/i18n';
-import { useStoredLayout } from '@/hooks/use-stored-layout';
-import { usePreviousScope } from '@/hooks/use-previous-scope';
-import { rowHandover } from '@/lib/layout-handover';
-import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
-import { sharedStripScope } from '@/lib/workspace-scope';
+import { useStripClosed } from '@/hooks/use-strip-closed';
+import { useStripRow } from '@/hooks/use-strip-row';
 import { parsePinnedProjects, parsePinnedTabs, setPinnedTab, withPinnedProjects, withPinnedTabs } from '@/lib/strip-tabs';
 import type { ActiveAgent } from '@/lib/agent-state';
 import { activeAgentsNow, useActiveAgents } from '@/lib/active-agents';
-import { closeTab, reopenedTabs, updateClosedTabs, useClosedTabs, withoutTabs } from '@/lib/strip-closed';
+import { closeTab, updateClosedTabs } from '@/lib/strip-closed';
 import { agentIdentity, useAgentIdentities, type AgentIdentity } from '@/components/agent-avatar';
+import { PhoneMenuContext } from '@/lib/phone-bar';
 import { useProjectMeta } from '@/hooks/use-project-meta';
 import {
   groupWorkingTabs,
@@ -73,20 +71,7 @@ export function WorkingAgentsWidget({ orientation = 'vertical', compact = false,
       : agentIdentity(a, a.project ? projects.get(a.project) ?? null : null)
   );
 
-  // Pins and options: a habit of the account, one row for every view.
-  const { owner, previousOwner } = useWorkspaceLayout();
-  const [stripScope, setStripScope] = useState<{ owner: string; scope: string } | null>(null);
-  useEffect(() => {
-    if (!owner) { setStripScope(null); return; }
-    let alive = true;
-    void sharedStripScope(owner).then((scope) => { if (alive) setStripScope({ owner, scope }); });
-    return () => { alive = false; };
-  }, [owner]);
-  const previousStrip = usePreviousScope(previousOwner, sharedStripScope);
-  const { raw: row, ready, update: updateRow } = useStoredLayout(
-    stripScope?.owner === owner && previousStrip !== undefined ? stripScope.scope : null,
-    rowHandover(previousStrip),
-  );
+  const { raw: row, ready, update: updateRow } = useStripRow();
   const pins = parsePinnedTabs(row);
   const options = parseWorkingAgentsOptions(row);
   const setPins = (next: (pins: string[]) => string[]) => {
@@ -104,23 +89,16 @@ export function WorkingAgentsWidget({ orientation = 'vertical', compact = false,
     void updateRow((raw) => withWorkingAgentsOptions(raw, patch));
   };
 
-  // Tabs closed by hand, persisted and shared with every mount
-  // (cf. lib/strip-closed.ts): a reload must not bring back what was put away.
-  const closed = useClosedTabs();
+  const closed = useStripClosed(active);
   const dismiss = (a: ActiveAgent) => {
     updateClosedTabs((tabs) => closeTab(tabs, a, activeAgentsNow()));
   };
-  // A tab a newer mission brought back stays back: forget its close.
-  const reopened = reopenedTabs(closed, active).join('\n');
-  useEffect(() => {
-    if (!reopened) return;
-    updateClosedTabs((tabs) => withoutTabs(tabs, reopened.split('\n')));
-  }, [reopened]);
   // The open chat's agent keeps its tab, even once done: it is how one moves
   // back and forth while talking to it. Read from the address, so the widget
   // knows it wherever it is placed.
   const pathname = usePathname();
   const params = useSearchParams();
+  const onPhoneBar = useContext(PhoneMenuContext);
   const currentAgent = pathname === '/chat' ? params?.get('agent') || undefined : undefined;
   const currentMission = currentAgent ? params?.get('mission') || undefined : undefined;
 
@@ -298,6 +276,9 @@ export function WorkingAgentsWidget({ orientation = 'vertical', compact = false,
       style={horizontal ? { left: gap.at - 1 } : { top: gap.at - 1 }}
     />
   );
+
+  // The single bar of a phone has them all (`components/phone-agents.tsx`).
+  if (onPhoneBar) return null;
 
   const menu = <WorkingAgentsOptionsMenu options={options} onChange={setOptions} disabled={!ready} />;
 

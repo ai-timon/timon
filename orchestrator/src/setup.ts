@@ -90,6 +90,11 @@ export type SetupInput = {
    * configure nothing and look configured.
    */
   vaultPath?: string;
+  /**
+   * The person was told that nothing will answer until an AI is available, and
+   * goes on: the setup ends without a provider. Never written to the file.
+   */
+  withoutAi?: boolean;
   /** Injected by the tests; production reads the running configuration. */
   envDecisions?: EnvDecisions;
 };
@@ -106,7 +111,8 @@ export class SetupError extends Error {}
  * onboarding. `timon init` does not write it either: it creates the account
  * only, and says the web interface finishes the setup. The onboarding reads
  * the AI tools live, so one signed in over SSH is seen there, and
- * `POST /api/setup` still refuses to end a setup with none.
+ * `POST /api/setup` still refuses to end a setup with none, unless the person
+ * chose to go on without AI.
  */
 export function isFirstRun(file: string = CONFIG_FILE): boolean {
   return !existsSync(file);
@@ -184,8 +190,6 @@ export function applySetup(
   if (existed && !force) {
     throw new SetupError(`${file} already exists — setup refuses to overwrite it`);
   }
-  // Personal integrations are opt-in on a fresh installation.
-  cfg.modules = { ...(cfg.modules as Record<string, unknown> ?? {}), '@timon/video-factory': false };
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(cfg, null, 2)}\n`);
   // Writing does NOT arm step 5 any more (12/09/2026): only the end of a first
@@ -201,9 +205,12 @@ export function applySetup(
  * Setup ends with something to think with. The core starts with no provider
  * guaranteed, and an instance written without one only fails at the first
  * message. The pins submitted with the form count: they are about to be written.
+ * `withoutAi` goes through: refusing it would leave a machine with no AI on a
+ * screen it cannot pass, after a button that promised to.
  * Returns the refusal to show, or `null`.
  */
 export function noProviderForSetup(input: SetupInput, usable: (pins: Record<string, string>) => string[] = usableProviders): string | null {
+  if (input.withoutAi === true) return null;
   const pins: Record<string, string> = {};
   for (const [name, path] of Object.entries(input.binaries ?? {})) {
     if (typeof path === 'string' && path.trim() !== '') pins[name] = path.trim();

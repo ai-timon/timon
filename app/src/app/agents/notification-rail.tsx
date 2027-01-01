@@ -272,7 +272,7 @@ export function NotificationRail({ handle, className }: WidgetProps) {
                     t.key === 'alert'
                       ? 'bg-red-500/20 text-red-400'
                       : t.key === 'action_required'
-                      ? 'bg-amber-500/20 text-amber-400'
+                      ? 'bg-warning/10 text-warning'
                       : t.key === 'report'
                       ? 'bg-blue-500/20 text-blue-400'
                       : 'bg-muted/60 text-muted-foreground',

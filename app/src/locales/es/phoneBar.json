@@ -1,0 +1,23 @@
+{
+  "phoneBar": {
+    "back": "Volver",
+    "open": "{name}: pestañas y herramientas",
+    "sheet": "Pestañas y herramientas",
+    "conversation": "Conversación",
+    "agentsWorking": "{count} trabajando",
+    "agentsWaiting": "{count, plural, one {# te espera} other {# te esperan}}",
+    "atHand": "Agentes a mano",
+    "closeWheel": "Cerrar",
+    "tabs": "Pestañas abiertas",
+    "stack": {
+      "questions": "{count, plural, one {# pregunta} other {# preguntas}}",
+      "decisions": "{count, plural, one {# decisión} other {# decisiones}}",
+      "queued": "{count} en cola",
+      "tools": "{count, plural, one {# herramienta en curso} other {# herramientas en curso}}",
+      "subagents": "{count, plural, one {# subagente} other {# subagentes}}",
+      "missions": "{count, plural, one {# misión} other {# misiones}}",
+      "unfold": "Mostrar los detalles",
+      "fold": "Ocultar los detalles"
+    }
+  }
+}

@@ -119,7 +119,7 @@ function killableFetch() {
 
 function open(gw: FakeGateway, options: {
   conns?: Connections; model?: string | null; owner?: string | null; resume?: RemoteSessionResume;
-  resumeSession?: string | null; answers?: Answer[]; timing?: Timing; fetch?: typeof globalThis.fetch;
+  resumeSession?: string | null; answers?: Answer[]; timing?: Timing; fetch?: typeof globalThis.fetch; systemPrompt?: string;
 } = {}) {
   const conns = options.conns ?? connections([connection(gw)]);
   const dialect = plugin.createHermesDialect({
@@ -130,7 +130,7 @@ function open(gw: FakeGateway, options: {
   const fake = fakeHost(options.answers);
   const driver: SessionDriver = dialect.openSession({
     spawn: {
-      agentName: 'hermes.default', systemPrompt: 'You are terse.', message: '', resumeSession: options.resumeSession ?? null,
+      agentName: 'hermes.default', systemPrompt: options.systemPrompt ?? 'You are terse.', message: '', resumeSession: options.resumeSession ?? null,
       cfg: { model: options.model === undefined ? 'hermes/default' : options.model ?? undefined } as never, missionId: 'mission-1',
     },
     host: fake.host,
@@ -193,7 +193,7 @@ for (const version of ['0.21.0', '0.21.6']) {
     const run = gw.lastRun()!;
     assert.equal(run.sessionKey, 'timon:ada', 'one Hermes memory per Timon account');
     assert.equal(run.body.session_id, info.sessionId);
-    assert.equal(run.body.instructions, 'You are terse.');
+    assert.match(String(run.body.instructions), /^You are terse\./);
     const post = gw.requests.find((r) => r.method === 'POST' && r.path === '/v1/runs')!;
     assert.match(String(post.headers['idempotency-key']), /^timon-/);
     // The resume state: never the key, never the URL; run id during the turn, cleared after.
@@ -489,6 +489,37 @@ test('a profile is reached under /p/<profile>/ with its own key', () => withGate
   await assert.rejects(missing.driver.start(), /profile "writer"/);
 }));
 
+/** The instructions a gateway at `address` receives; the calls land on the fake one whatever the address. */
+async function instructionsAt(gw: FakeGateway, address: string, systemPrompt: string) {
+  const fetch: typeof globalThis.fetch = (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    return globalThis.fetch(new URL(`${url.pathname}${url.search}`, gw.url), init);
+  };
+  const { driver, saved } = open(gw, { conns: connections([connection(gw, { url: address })]), fetch, systemPrompt });
+  await driver.start();
+  await driver.prompt('hello');
+  driver.close();
+  assert.doesNotMatch(JSON.stringify(saved), /mission-1/, 'the resume state does not carry the mission');
+  return gw.lastRun()!.body.instructions as string | undefined;
+}
+
+test('a gateway on this machine is told the mission id, after the prompt or alone, and no credential', () => withGateway({}, async (gw) => {
+  for (const address of ['http://localhost:8642', 'http://127.0.0.1:8642', 'http://[::1]:8642']) {
+    const withPrompt = await instructionsAt(gw, address, 'You are terse.');
+    assert.match(withPrompt ?? '', /^You are terse\.\n\nTimon mission_id: mission-1 [^\n]*$/, address);
+    const alone = await instructionsAt(gw, address, '');
+    assert.match(alone ?? '', /^Timon mission_id: mission-1 [^\n]*$/, address);
+    for (const text of [withPrompt, alone]) assert.doesNotMatch(text ?? '', /gateway-default-key|token|bearer|password|secret/i);
+  }
+}));
+
+test('a gateway anywhere else gets the prompt unchanged, never the mission id', () => withGateway({}, async (gw) => {
+  for (const address of ['https://hermes.example.com', 'http://192.168.1.20:8642', 'http://100.64.0.7:8642', 'https://localhost.example.com']) {
+    assert.equal(await instructionsAt(gw, address, 'You are terse.'), 'You are terse.', address);
+    assert.equal(await instructionsAt(gw, address, ''), undefined, address);
+  }
+}));
+
 test('two gateways serving the same profile: each pinned model reaches ITS gateway, the old model the first one', async () => {
   const home = await startFakeGateway({ key: 'home-key-000000000001' });
   const work = await startFakeGateway({ key: 'work-key-000000000002' });
@@ -593,7 +624,90 @@ test('a 503 on submission is retried with the same key', () => withGateway({}, a
   driver.close();
 }));
 
-test('a gateway too old for the floor is refused at start, naming the version to install', () => withGateway({
+/** A fetch that holds every `POST /v1/runs` until the test answers it. */
+function heldAdmission() {
+  const held: Array<(response: Response) => void> = [];
+  const fetch: typeof globalThis.fetch = (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (init?.method !== 'POST' || !url.pathname.endsWith('/v1/runs')) return globalThis.fetch(input, init);
+    return new Promise((resolve) => { held.push(resolve); });
+  };
+  return { fetch, held };
+}
+
+for (const [status, retryHeaders] of [[429, { 'retry-after': '60' }], [503, {}]] as const) {
+  test(`STOP while the message is being sent: a ${status} ends the turn cancelled at once, without another attempt`, () => withGateway({}, async (gw) => {
+    const { fetch, held } = heldAdmission();
+    // Neither the backoff nor the grace period may be what ends the turn.
+    const { driver, emitted } = open(gw, { fetch, timing: { pollMs: 60_000, cancelGraceMs: 60_000 } });
+    try {
+      await driver.start();
+      let stopReason: string | null = null;
+      void driver.prompt('hello').then((outcome) => { stopReason = outcome.stopReason; }, () => undefined);
+      await until(() => held.length === 1, 'the submission to be in flight');
+      await driver.cancel();
+      assert.equal(stopReason, null, 'the submission is still unanswered');
+      held[0]!(new Response('{}', { status, headers: { 'content-type': 'application/json', ...retryHeaders } }));
+      await until(() => stopReason !== null, 'the turn to end', 2_000);
+      assert.equal(stopReason, 'cancelled');
+      assert.deepEqual(results(emitted).map((r) => r.subtype), ['cancelled']);
+      assert.equal(held.length, 1, 'the message is not submitted again');
+    } finally {
+      driver.close();
+    }
+  }));
+}
+
+test('the grace timer of a STOP never outlives its turn, and a second STOP replaces it', (t) => withGateway({}, async (gw) => {
+  const graceMs = 61_234;
+  const pending = new Set<unknown>();
+  const { setTimeout: realSet, clearTimeout: realClear } = globalThis;
+  t.mock.method(globalThis, 'setTimeout', (fn: () => void, ms?: number) => {
+    const timer = realSet(fn, ms);
+    if (ms === graceMs) pending.add(timer);
+    return timer;
+  });
+  t.mock.method(globalThis, 'clearTimeout', (timer?: NodeJS.Timeout) => {
+    pending.delete(timer);
+    realClear(timer);
+  });
+  const timing: Timing = { cancelGraceMs: graceMs, unreachableBudgetMs: 50 };
+
+  const confirmed = open(gw, { timing });
+  await confirmed.driver.start();
+  const turn = confirmed.driver.prompt('a slow one');
+  await until(() => confirmed.emitted.some((e) => e.type === 'assistant_delta'), 'the run to stream');
+  const stops = [confirmed.driver.cancel(), confirmed.driver.cancel()];
+  assert.equal(pending.size, 1, 'one timer for two STOPs');
+  await Promise.all(stops);
+  assert.equal((await turn).stopReason, 'cancelled');
+  assert.equal(pending.size, 0, 'cleared when the turn ends');
+  confirmed.driver.close();
+
+  const { fetch, held } = heldAdmission();
+  const closed = open(gw, { timing, fetch });
+  await closed.driver.start();
+  const rejected = assert.rejects(closed.driver.prompt('hello'));
+  await until(() => held.length === 1, 'the submission to be in flight');
+  await closed.driver.cancel();
+  assert.equal(pending.size, 1);
+  closed.driver.close();
+  await rejected;
+  assert.equal(pending.size, 0, 'cleared when the session closes');
+
+  const network = killableFetch();
+  const lost = open(gw, { timing, fetch: network.fetch });
+  await lost.driver.start();
+  const failed = assert.rejects(lost.driver.prompt('a slow one'), /lost contact/);
+  await until(() => lost.emitted.some((e) => e.type === 'assistant_delta'), 'the run to stream');
+  network.kill();
+  await lost.driver.cancel();
+  await failed;
+  assert.equal(pending.size, 0, 'cleared when the gateway is lost');
+  lost.driver.close();
+}));
+
+test('a gateway too old for the floor is refused at start, naming the version to install',() => withGateway({
   features: { run_submission: true, run_events_sse: true, run_status: true, run_stop: true, run_approval_response: true, runs_idempotency: { supported: true, durable: false } },
 }, async (gw) => {
   const { driver } = open(gw);

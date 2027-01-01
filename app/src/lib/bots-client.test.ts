@@ -39,7 +39,7 @@ test('the page, its menu entry and the rail come and go with the package and the
   };
   assert.deepEqual(await shown(), ['bots', 'bots', 'bots']);
   const { page } = slots.slotEntry('page', '/bots')!;
-  assert.deepEqual(page, { focusRing: false, bareRoute: true }, 'painted as a page, not as a set of panes');
+  assert.deepEqual(page, { bareRoute: true }, 'painted as a page, not as a set of panes');
   const { widget } = inList('cockpit.widget', 'rail')!;
   assert.deepEqual([widget?.title, widget?.height, widget?.minHeight, widget?.bareIslandOn, widget?.formerIds], ['TIMs', 420, 200, ['/bots'], ['plugin:@timon/bots:rail']]);
   assert.deepEqual(await shown({ pages: ['/chat'] }), [null, null, null]);
@@ -48,6 +48,13 @@ test('the page, its menu entry and the rail come and go with the package and the
   assert.deepEqual(await shown(), ['bots', null, 'bots'], '`ui.hidden` drops the entry alone');
   unmount();
   assert.deepEqual(read(), [null, null, null]);
+});
+
+test('who a TIM may talk to is not said above the very first conversation', () => {
+  assert.match(
+    readFileSync(join(process.cwd(), '..', 'plugins', 'bots', 'src', 'bots-page.tsx'), 'utf8'),
+    /chatMode !== 'welcome' && chatMode !== 'hold' && \(\s*<CloisonnementStrip/,
+  );
 });
 
 test('the menu of the rail is not modal: a plugin entry may open a dialog from it', () => {

@@ -45,6 +45,41 @@ function depIds(task: Pick<TaskRow, 'deps'>): string[] {
   }
 }
 
+/**
+ * The unfinished tasks a task waits for, as the gate above counts them: its
+ * open dependencies and, for a `code` dependency already DONE, the steps its
+ * chain still has to run (the review and the merge hold the dependent as the
+ * code did). Made for one pass over the queue: each chain is read once.
+ */
+export function openBlockersReader(): (task: TaskRow) => string[] {
+  const chains = new Map<string, TaskRow[]>();
+  return (task) => depIds(task).flatMap((depId) => {
+    const dep = dbApi.getTask(depId);
+    if (!dep) return [];
+    if (dep.status !== 'DONE') return [dep.id];
+    if (dep.type !== 'code') return [];
+    const rootId = dep.verification_root_id ?? dep.id;
+    let chain = chains.get(rootId);
+    if (!chain) chains.set(rootId, chain = dbApi.listChainSteps(rootId));
+    // A step of that same chain waits for its own dependency, not for the
+    // steps that come after it.
+    if (chain.some((step) => step.id === task.id)) return [];
+    return chain.filter((step) => step.status !== 'DONE').map((step) => step.id);
+  });
+}
+
+/** What a held task waits for, in words. The gate gives no reason for a
+ *  dependency that is simply not done: it is named here, with its state. */
+export function describeDepsWait(task: TaskRow, gate: Extract<DepGate, { ok: false }>): string {
+  if (gate.waitingFor) return gate.waitingFor;
+  const open = depIds(task).flatMap((depId) => {
+    const dep = dbApi.getTask(depId);
+    if (!dep) return [`task ${depId}, which no longer exists`];
+    return dep.status === 'DONE' ? [] : [`${dep.type} ${dep.id} (${dep.status}, priority ${dep.priority})`];
+  });
+  return open.length ? open.join(', ') : 'another review of the same code';
+}
+
 /** The user pipeline chain a task stands in, on its root's frozen copy. */
 const userChainOf: UserChainLookup = (dep) => {
   const row = dbApi.getTask(dep.id);

@@ -7,6 +7,7 @@
     "types": ["node"],
     "paths": {
       "express": ["../../orchestrator/node_modules/@types/express/index.d.ts"],
+      "ws": ["../../orchestrator/node_modules/@types/ws/index.d.ts"],
       "zod": ["../../orchestrator/node_modules/zod/index.d.ts"]
     }
   },

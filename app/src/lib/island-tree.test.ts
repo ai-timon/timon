@@ -32,15 +32,19 @@ import {
   minimizedFloats,
   openFloat,
   setFloatMinimized,
+  setTabLook,
   setTabParams,
   routeParams,
   setRouteParams,
   setFloatPinned,
   setLeafGlassScope,
+  setLeafHeaderHidden,
   shownIslandTree,
   leafOfTab,
   mergeLeaf,
   minFractions,
+  neighbourLevels,
+  onPixelGrid,
   moveLeaf,
   moveLeafToRoot,
   moveTab,
@@ -404,7 +408,28 @@ test('fitsMinimums and minFractions follow each island\'s minimum', () => {
   assert.ok(fitsMinimums(tree, { width: 568, height: 160 }, 8, minOf));
   assert.ok(!fitsMinimums(tree, { width: 567, height: 600 }, 8, minOf));
   const fractions = minFractions(tree.root as IslandSplit, 1008, 8, minOf);
-  assert.deepEqual(fractions, [0.28, 0.28]);
+  // A share counts the tile with one gap: (280 + 8) over (1008 + 8).
+  fractions.forEach((fraction) => assert.ok(Math.abs(fraction - 288 / 1016) < 1e-9));
+});
+
+test('boundaries level in two columns stay level at every size, however many tiles are above them', () => {
+  const l = (id: string): IslandNode => ({ id, kind: 'leaf', active: `${id}t`, tabs: [{ id: `${id}t`, content: term(id) }] });
+  const tree: IslandTree = { v: 1, focus: 'a', root: { id: 'row', kind: 'split', dir: 'row', ratios: [0.5, 0.5], children: [
+    { id: 'left', kind: 'split', dir: 'column', ratios: [0.6, 0.4], children: [l('a'), l('b')] },
+    { id: 'right', kind: 'split', dir: 'column', ratios: [0.2, 0.1, 0.3, 0.4], children: [l('c'), l('d'), l('e'), l('f')] },
+  ] } };
+  for (const height of [401, 768, 1007, 2160]) {
+    const { islands } = layoutRects(tree, { x: 8, y: 48, width: 1200, height }, 8);
+    assert.equal(onPixelGrid(islands.b!).y, onPixelGrid(islands.f!).y, `at ${height}px`);
+  }
+  const near = (actual: number[], expected: number[]) => {
+    assert.equal(actual.length, expected.length);
+    actual.forEach((v, i) => assert.ok(Math.abs(v - expected[i]!) < 1e-9));
+  };
+  near(neighbourLevels(tree, 'left'), [0.2, 0.3, 0.6]);
+  near(neighbourLevels(tree, 'right'), [0.6]);
+  assert.deepEqual(neighbourLevels(tree, 'row'), [], 'what it holds moves with it');
+  assert.deepEqual(neighbourLevels(tree, 'gone'), []);
 });
 
 test('dropRegionAt: 30 % edge bands, centre elsewhere, nearest edge in a corner', () => {
@@ -808,6 +833,37 @@ test('an island\'s glass scope is stored on its leaf and survives a round trip, 
   const floated = ok(floatLeaf(set, leafId, box));
   assert.equal(readIslandTree(JSON.parse(JSON.stringify(floated))).floats![0]!.leaf.glassScope, 'widgets');
   assert.equal(findLeaf(ok(moveLeafToRoot(floated, leafId, 'left')), leafId)?.glassScope, 'widgets');
+});
+
+test('a hidden header is stored on its island, follows it through a popup, and leaves no trace once shown', () => {
+  const { tree, leafId } = withTerminal();
+  const set = ok(setLeafHeaderHidden(tree, leafId, true));
+  assert.equal(setLeafHeaderHidden(set, leafId, true).tree, set, 'unchanged tree, nothing to persist');
+  const read = readIslandTree(JSON.parse(JSON.stringify(set)));
+  assert.deepEqual(allLeaves(read).filter((l) => l.headerHidden).map((l) => l.id), [leafId]);
+  assert.equal(findLeaf(ok(moveLeafToRoot(ok(floatLeaf(read, leafId, box)), leafId, 'left')), leafId)?.headerHidden, true);
+  assert.deepEqual(ok(setLeafHeaderHidden(set, leafId, false)), tree);
+  assert.equal(setLeafHeaderHidden(tree, 'nope', true).refused, 'unknownTarget');
+  const hostile = JSON.parse(JSON.stringify(set).replace('"headerHidden":true', '"headerHidden":"yes"'));
+  assert.equal(allLeaves(readIslandTree(hostile)).some((l) => 'headerHidden' in l), false);
+});
+
+test('the look of a tab is stored with it and follows it to a popup, into a stack and back', () => {
+  const { tree, leafId } = withTerminal();
+  const tabId = findLeaf(tree, leafId)!.active;
+  const lookOf = (from: typeof tree) => allLeaves(from).flatMap((l) => l.tabs).find((x) => x.id === tabId)?.look;
+  const set = ok(setTabLook(ok(setTabLook(tree, tabId, { transparent: true })), tabId, { borderless: false }));
+  assert.deepEqual(lookOf(set), { transparent: true, borderless: false }, 'one choice does not undo the other');
+  assert.equal(setTabLook(set, tabId, { transparent: true }).tree, set, 'unchanged tree, nothing to persist');
+  const read = readIslandTree(JSON.parse(JSON.stringify(set)));
+  assert.deepEqual(lookOf(read), { transparent: true, borderless: false });
+  const floated = ok(floatLeaf(read, leafId, box));
+  assert.deepEqual(lookOf(floated), { transparent: true, borderless: false });
+  assert.deepEqual(lookOf(ok(moveLeafToRoot(floated, leafId, 'left'))), { transparent: true, borderless: false });
+  assert.deepEqual(ok(setTabLook(set, tabId, { transparent: undefined, borderless: undefined })), tree, 'given up, it leaves no trace');
+  assert.equal(setTabLook(tree, 'nope', { transparent: true }).refused, 'unknownTarget');
+  const hostile = JSON.parse(JSON.stringify(set), (key, value: unknown) => (key === 'look' ? { transparent: 'yes', color: 'red' } : value));
+  assert.equal(allLeaves(readIslandTree(hostile)).some((l) => l.tabs.some((x) => 'look' in x)), false);
 });
 
 test('back to the default, the field goes away; the same choice twice changes nothing', () => {

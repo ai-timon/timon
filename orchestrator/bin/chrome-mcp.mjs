@@ -72,21 +72,21 @@ const tools = [
 /** The short descriptions of the compact catalogue (`mcp-compact.mjs`); the server instructions stay whole. */
 const COMPACT = {
   list_profiles: 'Profiles',
-  switch_profile: 'Use profile',
+  switch_profile: 'Use',
   tabs_context: 'Your tabs',
-  tabs_create: 'Open tab',
-  tabs_close: 'Close tab',
+  tabs_create: 'Open',
+  tabs_close: 'Close',
   navigate: 'Open URL',
-  get_page_text: 'Page text',
+  get_page_text: 'Read',
   read_page: 'Elements',
-  find: 'Find elements',
-  computer: 'Mouse/keys/screenshots',
+  find: 'Elements',
+  computer: 'Act',
   form_input: 'Set field',
-  upload_file: 'Attach files',
-  handle_dialog: 'Answer dialog',
-  wait_for: 'Wait for state',
-  downloads: 'Download/list files',
-  console_messages: 'Console log',
+  upload_file: 'Attach',
+  handle_dialog: 'Answer',
+  wait_for: 'State',
+  downloads: 'Or list',
+  console_messages: 'Log',
   network_requests: 'All or by id',
   javascript_exec: 'Run JS',
 };
@@ -139,5 +139,5 @@ const send = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
       send({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: String(error?.message ?? error) } });
     }
   });
-  lines.on('close', () => process.exit(0));
+  // No exit on 'close': stdin may end while calls are still running. Once they are answered nothing keeps the process alive.
 }

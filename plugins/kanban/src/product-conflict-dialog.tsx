@@ -23,7 +23,7 @@ import { DIFF_LINE_CLASS } from './landing-preview-dialog.js';
 
 const ISLAND = 'rounded-lg bg-foreground/[0.035]';
 const CHIP = 'inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-[10.5px] font-medium';
-const AMBER = 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
+const WARNING = 'bg-warning/10 text-warning';
 const GREEN = 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
 const MUTED = 'bg-foreground/[0.06] text-muted-foreground';
 const ERROR = 'text-[11.5px] text-red-600 dark:text-red-400';
@@ -34,7 +34,7 @@ const LINE_CLASS: Record<Exclude<ShownLine['kind'], 'gap'>, string> = {
   same: DIFF_LINE_CLASS.context,
   add: DIFF_LINE_CLASS.add,
   del: DIFF_LINE_CLASS.del,
-  marker: 'text-amber-700 dark:text-amber-300',
+  marker: 'text-warning',
   ours: DIFF_LINE_CLASS.context,
   base: 'text-muted-foreground',
   theirs: DIFF_LINE_CLASS.context,
@@ -124,7 +124,7 @@ function FileBlock({ file, base, open, busy, editing, suggestion, onChoose, onEd
           {file.path}<span className="font-normal text-muted-foreground"> · {t('forgeConflict.file.blocks', { count: blocks })}</span>
         </h3>
         {file.sensitive && (
-          <span data-conflict-sensitive="" title={t('forgeConflict.file.sensitiveHint')} className={cn(CHIP, AMBER)}>{t('forgeConflict.file.sensitive')}</span>
+          <span data-conflict-sensitive="" title={t('forgeConflict.file.sensitiveHint')} className={cn(CHIP, WARNING)}>{t('forgeConflict.file.sensitive')}</span>
         )}
         <span data-conflict-state={state} className={cn(CHIP, 'ml-auto', choice === null ? MUTED : GREEN)}>
           {t(`forgeConflict.file.state.${state}`, { base })}
@@ -261,7 +261,7 @@ export function ProductConflictDialog(): ReactElement | null {
           <span className="truncate">
             {conflict ? t('forgeConflict.title', { number: pull.number, branch }) : t('forgeConflict.titleLoading', { number: pull.number })}
           </span>
-          {conflict && <span data-conflict-count="" className={cn(CHIP, AMBER)}>{t('forgeConflict.files', { count: files.length })}</span>}
+          {conflict && <span data-conflict-count="" className={cn(CHIP, WARNING)}>{t('forgeConflict.files', { count: files.length })}</span>}
         </DialogTitle>
         <DialogDescription className="sr-only">{pull.title}</DialogDescription>
 

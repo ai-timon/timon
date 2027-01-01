@@ -43,7 +43,6 @@ export const LEGACY_IDS: Readonly<Record<string, string>> = Object.freeze({
   'web-app': '@timon/web-app',
   telegram: '@timon/telegram',
   tts: '@timon/tts',
-  'video-factory': '@timon/video-factory',
 });
 
 /**
@@ -67,6 +66,10 @@ export const RETIRED_IDS: ReadonlySet<string> = new Set([
   '@timon/agenda',
   'google-calendar',
   '@timon/google-calendar',
+  // The video production card left the product on 30/12/2026. The first setup
+  // wrote `"@timon/video-factory": false` in every new config until then.
+  'video-factory',
+  '@timon/video-factory',
 ]);
 
 /**
@@ -115,7 +118,6 @@ export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze(
   '@timon/browser-recording': 'browser-recording',
   '@timon/vault': 'vault',
   '@timon/orchestrator-self': 'orchestrator-self',
-  '@timon/video-factory': 'video-factory',
   '@timon/browser-annotations': 'browser-annotations',
   '@timon/docker-supervision': 'docker-supervision',
 });

@@ -54,7 +54,7 @@ export function needsAgreement(prepared: PreparedUpdate): boolean {
   const { diff, preview } = prepared;
   return diff.requiresConsent
     || addedByUpdate(diff).length > 0
-    || unreviewedCatalogRisk(preview).sensitive.length > 0
+    || unreviewedCatalogRisk({ ...preview, standing: prepared.standing }).sensitive.length > 0
     || stagedCatalogChildren(preview).length > 0
     || preview.signature.state === 'unsigned';
 }

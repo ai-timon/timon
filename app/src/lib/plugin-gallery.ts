@@ -32,6 +32,7 @@
  */
 import type { PluginCardData } from '@/components/plugin-card';
 import { t } from '@/lib/i18n';
+import { callLines } from '@/lib/voice/lines';
 import { declarationLines, readDictationDecl } from '@/lib/dictation/destination';
 import { activationErrorMessage } from '@/lib/license';
 import { parseApiError } from '@/lib/api-error';
@@ -90,6 +91,8 @@ export type PluginPublic = {
   settings: { key: string; type: string; label: string }[];
   /** `kind: dictation` only: where each engine sends the voice. Absent from older daemons. */
   dictation?: unknown;
+  voice?: unknown;
+  speech?: unknown;
   /**
    * A newer version on the catalog that this daemon can run (`@timon/marketplace`).
    * Absent when there is none, for a bundled module, while the module is off, and from older daemons.
@@ -226,11 +229,11 @@ export function toCardData(plugin: PluginPublic): PluginCardData {
  * stays installed with its data: it gets its own sentence, around the reason
  * the revocation list gives.
  */
-/** The colours of the refusal line: red for a revocation, amber for any other incident. */
+/** The colours of the refusal line: red for a revocation, the warning colour for any other incident. */
 export function blockedTone(plugin: Pick<PluginCardData, 'revoked'>): string {
   return plugin.revoked
     ? 'bg-destructive/10 text-destructive'
-    : 'bg-amber-500/10 text-amber-700 dark:text-amber-400';
+    : 'bg-warning/10 text-warning';
 }
 
 function refusalText(plugin: Pick<PluginPublic, 'reason' | 'error'>): string | null {
@@ -243,7 +246,7 @@ function refusalText(plugin: Pick<PluginPublic, 'reason' | 'error'>): string | n
 /** "Where your voice goes", from the manifest the daemon read; empty for any other plugin. */
 function voiceLines(plugin: PluginPublic): string[] {
   const decl = plugin.kind.includes('dictation') ? readDictationDecl(plugin.dictation) : null;
-  return decl ? declarationLines(decl) : [];
+  return [...(decl ? declarationLines(decl) : []), ...callLines(plugin)];
 }
 
 /**
@@ -342,7 +345,7 @@ export const GALLERY_PROVENANCES: readonly PluginProvenance[] = ['timon', 'marke
 
 /** Kind chips, same order as `PLUGIN_KINDS`. `behavior` displays as Backend. */
 export const GALLERY_TYPES = [
-  'widget', 'page', 'island', 'overlay', 'theme', 'composer', 'layout', 'behavior', 'provider', 'dictation', 'bundle', 'team',
+  'widget', 'page', 'island', 'overlay', 'theme', 'composer', 'layout', 'behavior', 'provider', 'dictation', 'voice', 'speech', 'bundle', 'team',
 ] as const;
 export type GalleryType = (typeof GALLERY_TYPES)[number];
 

@@ -10,16 +10,18 @@
   },
   "files": ["lib", "README.md", "SIGNATURE"],
   "devDependencies": {
-    "@timon-ai/sdk": "^0.38.0"
+    "@timon-ai/sdk": "^0.44.0"
   },
   "timon": {
     "id": "plugin-hello",
-    "apiVersion": 1,
+    "apiVersion": 15,
+    "kind": ["page", "widget"],
+    "route": "/hello",
     "label": "Hello",
-    "description": "One identity, two insertions: a nav entry and a widget. It is not a bundle.",
+    "description": "One identity, three insertions: a menu entry, its page and a widget. It is not a bundle.",
     "permissions": ["settings"],
     "client": {
-      "slots": ["nav.item", "cockpit.widget"],
+      "slots": ["nav.item", "page", "cockpit.widget"],
       "external": ["react", "@timon/ui"],
       "mode": "esm"
     },
@@ -28,7 +30,7 @@
         "key": "greeting",
         "type": "string",
         "label": "Greeting",
-        "default": "Bonjour depuis un plugin"
+        "default": "Hello from a plugin"
       }
     ],
     "license": { "required": false }

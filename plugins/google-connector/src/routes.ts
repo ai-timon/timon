@@ -9,7 +9,7 @@
  * accounts exist. No route answers a token.
  */
 import type { Request, Response, Router } from 'express';
-import type { GooglePluginConsentRequest } from '../../../orchestrator/src/google-plugin-consents.js';
+import type { GooglePluginConsentRequest } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 import {
   getGoogleAccount, googleAccountIdentity, GoogleAccountError, listGoogleAccounts,

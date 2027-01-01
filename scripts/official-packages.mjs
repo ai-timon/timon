@@ -18,5 +18,11 @@ export function officialPackages() {
   }).sort();
 }
 
+/** The packages those compile into themselves: product code too, without a build of its own. */
+const SHARED = ['messaging-kit'];
+
+/** The folders of both, absolute. */
+export const packageDirs = () => [...officialPackages().map((name) => join(PLUGINS, name)), ...SHARED.map((name) => join(PLUGINS, '..', 'packages', name))];
+
 /** Their `src/` folders, absolute. */
-export const officialPackageSources = () => officialPackages().map((name) => join(PLUGINS, name, 'src'));
+export const officialPackageSources = () => packageDirs().map((dir) => join(dir, 'src'));

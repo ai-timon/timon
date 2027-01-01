@@ -17,6 +17,11 @@
       "copy": "Copiar el comando",
       "copied": "Comando copiado al portapapeles.",
       "hint": "Se pega sin Enter: léelo y pulsa Enter tú mismo.",
+      "superseded": {
+        "elsewhere": "Ya se ejecutó desde otra conversación",
+        "here": "Ya se ejecutó desde otra tarjeta",
+        "open": "Abrir esa conversación"
+      },
       "state": {
         "allow": "Permitido: el agente lo ejecuta",
         "paste": "Pegado en un terminal",

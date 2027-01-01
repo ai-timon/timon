@@ -10,6 +10,7 @@ import { BUILD_INFO_FILE, buildInfoPath, readBuildInfo } from './build-info.mjs'
 import { stageGoogleAgentClient } from './google-agent-client.mjs';
 import { buildFence } from '../../native/timon-fence/build.mjs';
 import { buildJobRun } from '../../native/timon-job-run/build.mjs';
+import { signWindowsFile, winSigningConfig } from './win-signature.mjs';
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = resolve(desktop, '..');
@@ -219,6 +220,13 @@ export async function prepareDaemonRelease() {
     if (fence) console.log(`[release] mission launcher staged: ${fence}`);
     const jobRun = stageJobRun(stage);
     if (jobRun) console.log(`[release] job launcher staged: ${jobRun}`);
+    // Signed before the manifest hashes it: signing changes the file, and
+    // electron-builder.yml keeps electron-builder from signing it again.
+    const signing = jobRun ? winSigningConfig() : null;
+    if (signing) {
+      signWindowsFile(jobRun, signing);
+      console.log(`[release] job launcher signed: ${jobRun}`);
+    }
     const count = sealTree(stage, keys);
     rmSync(releaseDir, { recursive: true, force: true });
     renameSync(stage, releaseDir);

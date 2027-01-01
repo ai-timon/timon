@@ -50,6 +50,17 @@ test('the product\'s engines come first, then the others in registration order',
   assert.deepEqual(dictationEngines().map((entry) => entry.engine.id), ['local', 'acme']);
 });
 
+test('the desktop engine\'s package comes first too, a plugin that only takes its id does not', () => {
+  for (const [official, order] of [[true, ['local', 'acme']], [undefined, ['acme', 'local']]] as const) {
+    fresh();
+    grantClientPermissions('@acme/dictation', ['dictation:engine']);
+    grantClientPermissions('local-dictation', ['dictation:engine']);
+    register({ slot: DICTATION_ENGINE_SLOT, pluginId: '@acme/dictation', key: 'a', dictation: engine('acme') }, Panel);
+    register({ slot: DICTATION_ENGINE_SLOT, pluginId: 'local-dictation', key: 'local', official, dictation: engine('local') }, Panel);
+    assert.deepEqual(dictationEngines().map((entry) => entry.engine.id), order);
+  }
+});
+
 test('subscribing asks each engine once, and a new answer repaints', async () => {
   fresh();
   grantClientPermissions('@timon/settings', ['dictation:engine']);

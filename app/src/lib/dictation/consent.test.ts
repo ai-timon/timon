@@ -8,10 +8,13 @@ import { test } from 'node:test';
 
 import { setLocale } from '@/lib/i18n';
 import { MACHINE_ATTRIBUTE } from '@/lib/machines/machine-storage';
+import { grantClientPermissions, resetClientPermissionsForTests } from '@/lib/plugin-host/plugin-permissions';
+import { register, resetSlotsForTests } from '@/lib/plugin-host/slots';
 
 import { admitEngine, decideEngineConsent, engineConsent, forgetEngineConsent, type ConsentRequest } from './consent';
+import { DICTATION_ENGINE_SLOT } from './contract';
 import {
-  declarationLines, engineDestination, readDictationDecl, recordDictationDeclarations, voiceDestinationLine,
+  declarationLines, engineDestination, isProductEngine, LOCAL_DICTATION_PLUGIN, readDictationDecl, recordDictationDeclarations, voiceDestinationLine,
 } from './destination';
 
 class MemoryStorage implements Storage {
@@ -142,6 +145,48 @@ test('the product\'s own engine needs no consent: its voice stays on this comput
   assert.equal(engineConsent('@timon/settings', 'local'), 'not-needed');
   assert.equal(admitEngine({ pluginId: '@timon/settings', engineId: 'local', engineLabel: 'Timon' }, () => { throw new Error('no card'); }), 'go');
   assert.equal(voiceDestinationLine(engineDestination('@timon/settings', 'local')), 'Your voice stays on this computer.');
+});
+
+/** The desktop's engine as its package registers it; `official` is what the loader read from this computer's daemon. */
+function registerLocal(official: boolean | undefined): void {
+  resetSlotsForTests();
+  resetClientPermissionsForTests();
+  recordDictationDeclarations([
+    { id: LOCAL_DICTATION_PLUGIN, label: 'Local dictation', dictation: { engines: [{ id: 'local', runtime: 'page', egress: 'none' }], models: null } },
+  ]);
+  grantClientPermissions(LOCAL_DICTATION_PLUGIN, ['dictation:engine']);
+  register({
+    slot: DICTATION_ENGINE_SLOT, pluginId: LOCAL_DICTATION_PLUGIN, key: 'local', official,
+    dictation: {
+      id: 'local', label: 'Timon', languages: { codes: [], mode: 'auto' }, interim: 'live',
+      availability: async () => ({ state: 'ready' }),
+      start: async () => ({ feed: () => {}, stop: async () => {}, cancel: () => {} }),
+    },
+  }, () => null);
+}
+
+const LOCAL: ConsentRequest = { pluginId: LOCAL_DICTATION_PLUGIN, engineId: 'local', engineLabel: 'Timon' };
+
+test('a plugin that takes the id of the desktop engine\'s package is asked for like any third party', () => {
+  for (const official of [undefined, false]) {
+    registerLocal(official);
+    assert.equal(isProductEngine(LOCAL_DICTATION_PLUGIN), false);
+    assert.equal(engineConsent(LOCAL_DICTATION_PLUGIN, 'local'), 'ask');
+    assert.equal(admitEngine(LOCAL, () => true), 'asked');
+    assert.equal(engineDestination(LOCAL_DICTATION_PLUGIN, 'local').kind, 'window', 'what its manifest declares, not "on this computer"');
+  }
+  resetSlotsForTests();
+  assert.equal(isProductEngine(LOCAL_DICTATION_PLUGIN), false, 'nothing registered: the id alone proves nothing');
+  resetClientPermissionsForTests();
+});
+
+test('the desktop engine\'s own package needs no consent, as when it was compiled into the app', () => {
+  registerLocal(true);
+  assert.equal(engineConsent(LOCAL_DICTATION_PLUGIN, 'local'), 'not-needed');
+  assert.equal(admitEngine(LOCAL, () => { throw new Error('no card'); }), 'go');
+  assert.equal(voiceDestinationLine(engineDestination(LOCAL_DICTATION_PLUGIN, 'local')), 'Your voice stays on this computer.');
+  resetSlotsForTests();
+  resetClientPermissionsForTests();
 });
 
 test('the destination is said from the manifest, the machine named when known', () => {

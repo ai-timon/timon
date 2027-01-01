@@ -3,32 +3,12 @@
  * the package is applied. Imported rather than read from disk, so that they
  * ship inside the built file and are signed with it.
  *
- * Adding a publisher (docs/MCP-APPS.md §5): its JSON file in `catalog/`, one
- * import line here — `mcp-apps-catalog.test.ts` refuses a file left out.
+ * Adding a publisher (docs/MCP-APPS.md §5): its JSON file in `catalog/`, then
+ * `node scripts/gen-mcp-apps-index.mjs`, which writes `catalog-index.ts`, and
+ * the build of the package — `mcp-apps-catalog.test.ts` refuses a file left out.
  */
-import airtable from './catalog/airtable.json' with { type: 'json' };
-import atlassian from './catalog/atlassian.json' with { type: 'json' };
-import canva from './catalog/canva.json' with { type: 'json' };
-import cloudflare from './catalog/cloudflare.json' with { type: 'json' };
-import context7 from './catalog/context7.json' with { type: 'json' };
-import github from './catalog/github.json' with { type: 'json' };
-import gitlab from './catalog/gitlab.json' with { type: 'json' };
-import huggingface from './catalog/huggingface.json' with { type: 'json' };
-import linear from './catalog/linear.json' with { type: 'json' };
-import miro from './catalog/miro.json' with { type: 'json' };
-import monday from './catalog/monday.json' with { type: 'json' };
-import neon from './catalog/neon.json' with { type: 'json' };
-import notion from './catalog/notion.json' with { type: 'json' };
-import paypal from './catalog/paypal.json' with { type: 'json' };
-import posthog from './catalog/posthog.json' with { type: 'json' };
-import sentry from './catalog/sentry.json' with { type: 'json' };
-import stripe from './catalog/stripe.json' with { type: 'json' };
-import supabase from './catalog/supabase.json' with { type: 'json' };
-import vercel from './catalog/vercel.json' with { type: 'json' };
-import webflow from './catalog/webflow.json' with { type: 'json' };
+import { CATALOG_FILES } from './catalog-index.js';
 import { appEntrySchema, type AppEntry } from './schema.js';
-
-const RAW: readonly unknown[] = [airtable, atlassian, canva, cloudflare, context7, github, gitlab, huggingface, linear, miro, monday, neon, notion, paypal, posthog, sentry, stripe, supabase, vercel, webflow];
 
 function load(raw: readonly unknown[]): readonly AppEntry[] {
   const seen = new Set<string>();
@@ -45,7 +25,7 @@ function load(raw: readonly unknown[]): readonly AppEntry[] {
 let catalog: readonly AppEntry[] | null = null;
 
 export function appCatalog(): readonly AppEntry[] {
-  return (catalog ??= load(RAW));
+  return (catalog ??= load(CATALOG_FILES));
 }
 
 export function appEntry(slug: string): AppEntry | undefined {

@@ -33,11 +33,9 @@ export function tsxOf(appDir: string): string {
   return join(appDir, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 }
 
-/** The app's hand-written entry points: the HTTP server and the two channel
- *  workers. Mirrored by `ENTRIES` in `app/scripts/build-server.mjs`. */
+/** The app's HTTP server and queue worker. Mirrored by `ENTRIES` in `app/scripts/build-server.mjs`. */
 export const APP_ENTRIES = {
   server: { source: 'src/server.ts', compiled: 'server.cjs' },
-  'telegram-poll': { source: join('src', 'workers', 'telegram-poll.ts'), compiled: join('workers', 'telegram-poll.cjs') },
   'mission-watcher': { source: join('src', 'workers', 'mission-watcher.ts'), compiled: join('workers', 'mission-watcher.cjs') },
 } as const;
 export type AppEntry = keyof typeof APP_ENTRIES;

@@ -175,7 +175,7 @@ export function ProjectDefaultPipelineSetting(): ReactElement | null {
         </div>
         <p className="m-0 text-[11px] text-muted-foreground">{t('kanbanPipelines.projectDefault.hint')}</p>
         {refusal && (
-          <p role="status" data-project-default-refused={refusal.reason} className="m-0 text-[11px] text-amber-700 dark:text-amber-300">
+          <p role="status" data-project-default-refused={refusal.reason} className="m-0 text-[11px] text-warning">
             {t('kanbanPipelines.projectDefault.refused', { reason: defaultRefusalText(refusal) })}
           </p>
         )}

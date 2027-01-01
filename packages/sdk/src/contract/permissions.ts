@@ -73,6 +73,9 @@ export type PluginPermission =
   | 'events:publish'
   | 'events:publish:users'
   | 'events:listen'
+  | 'contracts:define'
+  | 'contracts:implement'
+  | 'contracts:call:users'
   | 'workflows:read'
   | 'workflows:run'
   | 'workflows:triggers:register'
@@ -118,6 +121,10 @@ export type PluginPermission =
   | 'chat:command'
   | 'onboarding:read'
   | 'dictation:engine'
+  | 'voice:engine'
+  | 'speech:engine'
+  | 'call:bubble'
+  | 'call:sphere'
   | 'forge:read'
   | 'forge:propose'
   | 'http:public-images'
@@ -126,7 +133,8 @@ export type PluginPermission =
   | 'kanban-pipelines:write'
   | 'kanban-pipelines:extend'
   | 'approvals:read'
-  | 'mcp:attach';
+  | 'mcp:attach'
+  | 'data-sources:provide';
 /**
  * A runtime request for a permission already declared in the manifest (API 26).
  * `mcp:attach` names a server of the manifest's `mcpServers` by its `id` and

@@ -145,6 +145,8 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   // runs `gh` and calls GitHub, and one tool name cannot be allowed for half its
   // arguments), `agent_extra_dirs` (the same tool adds and removes folders),
   // `chrome_tabs` (a tab lent from the side panel, on a turn the person typed).
+  // `connection_post` sends words off the machine, to people: the place is open,
+  // the message is still judged. `connection_places` only serves it.
   // `project_todo_promote` is NOT pre-allowed: promoting CREATES a task
   // immediately eligible for dispatch — exactly the gesture we want to see
   // go through a decision, and the incident of 2026-09-11 in person.
@@ -171,6 +173,9 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   // Posting a message in ITS chat: the daemon writes it only into the mission
   // the token belongs to, bounded (zod) and drawn by the markdown renderer.
   'mcp__timon__chat_post_message',
+  // Reporting the outcome of ITS own delegated job: the daemon takes it from the
+  // mission's own token only, and it wakes the agent that is waiting for it.
+  'mcp__timon__mission_report',
   // Reading back one message of a conversation the mission's token may read
   // (a reply's target, `reply-to.ts`): a read, scoped by the daemon.
   'mcp__timon__mission_message_get',
@@ -189,6 +194,10 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   'mcp__timon__widgets_get',
   'mcp__timon__widgets_propose',
   'mcp__timon__widgets_preset_save',
+  // A blank widget is one the person added for an agent to fill. The daemon refuses another account's and one
+  // another agent holds, and serves the page sandboxed, without network, like `ui_render`.
+  'mcp__timon__widgets_blank_get',
+  'mcp__timon__widgets_blank_write',
   // Same for computer use: the proposal is a card, and only a person's click widens an agent's access.
   'mcp__timon__computer_use_propose',
   // Same for a Kanban pipeline or step: the proposal is a card, only a person's click stores it.

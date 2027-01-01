@@ -206,12 +206,14 @@ export function missionWritableCause(path: string, options: MissionWritableOptio
       if (TIMON_HOME_EXECUTABLE_DIRS.some((dir) => pathWithin(platform, pathJoin(h, dir), p))) continue;
       return { kind: 'timon-home' };
     }
+    // A listed folder counts through its links too: `p` may be its resolved form.
+    const under = (root: string) =>
+      (platform === process.platform ? [root, canonical(root)] : [root]).some((r) => pathWithin(platform, r, p));
     for (const root of options.extraRoots ?? safeRoots()) {
-      if (pathWithin(platform, root, p)) return { kind: 'write-list', root };
+      if (under(root)) return { kind: 'write-list', root };
     }
     for (const root of options.alsoRoots ?? []) {
-      const spellings = platform === process.platform ? [root, canonical(root)] : [root];
-      if (spellings.some((r) => pathWithin(platform, r, p))) return { kind: 'also', root };
+      if (under(root)) return { kind: 'also', root };
     }
   }
   return null;

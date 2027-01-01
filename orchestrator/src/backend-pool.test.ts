@@ -19,18 +19,22 @@ process.env.TIMON_LOAD_THRESHOLD = '1000';
 await import('../tests/helpers/paid-license.js');
 
 const { dbApi } = await import('./db.js');
+const { bus } = await import('./bus.js');
 const accounts = await import('./backends/accounts.js');
 const { setSetting } = await import('./settings.js');
 const { POOL_SETTING } = await import('./backend-pool-config.js');
-const { llmPool, notePoolMiss, refreshPoolQuota, setPoolUsageForTest } = await import('./backend-pool.js');
+const { llmPool, notePoolMiss, quotaLeft, refreshPoolQuota, setPoolUsageForTest } = await import('./backend-pool.js');
+const { forgetQuotaGroups, rememberQuotaGroups } = await import('./backends/quota-groups.js');
 const {
   backendResumeRoute, clearBackendCooldown, fallbackFor, redirectIfStillDry, redirectTaskSpawn, switchSeriesToFallback,
 } = await import('./backend-fallback.js');
 const { setUsageProbeForTest } = await import('./backend-recheck.js');
 const { setBackendBinaryAvailabilityForTest } = await import('./backends/binary-check.js');
 const { setProviderSignInForTest } = await import('./backends/sign-in-state.js');
-const { dispatch, requeueBackendBlockedTasks } = await import('./dispatcher.js');
+const { dispatch, requeueBackendBlockedTasks, watchMissionComplete } = await import('./dispatcher.js');
+const { startWake } = await import('./wake.js');
 const { mountOfficialProviders, stubCliBinaries } = await import('../tests/helpers/official-providers.js');
+const { waitUntil } = await import('../tests/helpers/wait-until.js');
 // Grok only exists as a backend where its CLI is found: without a stub, these tests need it installed.
 await stubCliBinaries('grok');
 await mountOfficialProviders();
@@ -108,6 +112,29 @@ test('a usage reading that fails is an unknown quota, not a failure', async () =
   setPoolUsageForTest(async () => { throw new Error('503'); });
   await refreshPoolQuota('code');
   assert.equal(fallbackFor('claude', code())?.backend, 'codex');
+});
+
+test('a window with no reset time counts for what it states, a group nobody used has everything left', async () => {
+  pool({ default: THREE });
+  const usage = {
+    windows: {
+      'Gemini Models': { utilization: 70, resets_at: new Date(Date.now() + 3_600_000).toISOString(), group: 'Gemini Models' },
+      'Claude and GPT models': { utilization: 0, resets_at: null, group: 'Claude and GPT models' },
+      Spent: { utilization: 100, resets_at: null, group: 'Spent' },
+    },
+    extra: null,
+    modelGroups: { 'claude-opus': 'Claude and GPT models', 'gemini-flash': 'Gemini Models', 'spent-model': 'Spent' },
+  };
+  rememberQuotaGroups('codex', usage);
+  try {
+    setPoolUsageForTest(async (b) => (b === 'codex' ? usage : null));
+    await refreshPoolQuota('code');
+    assert.equal(quotaLeft('codex', 'claude-opus'), 100);
+    assert.equal(quotaLeft('codex', 'gemini-flash'), 30);
+    assert.equal(quotaLeft('codex', 'spent-model'), 0, 'no reset time is not a reset already past');
+  } finally {
+    forgetQuotaGroups();
+  }
 });
 
 test('one level down at most, and never for critical work', () => {
@@ -191,6 +218,50 @@ test('a series on a dry backend is freed, and no choice is written on its tasks'
   assert.equal(task.backend_override, 'claude');
   assert.equal(task.status, 'PENDING');
   dbApi.updateTaskStatus(id, 'DONE');
+});
+
+test('a task that lost its quota restarts on the second account without a stale blocked recap', async () => {
+  const model = 'gpt-6.2-sol';
+  pool({ default: [
+    { backend: 'codex', model, level: 'mid' },
+    { backend: spareId, model, level: 'mid' },
+  ] });
+  const pilot = randomUUID();
+  dbApi.createMission(pilot, 'a.main', 'pilot', undefined, robin.id);
+  dbApi.setMissionLlmOverrides(pilot, 'claude', 'sonnet');
+  const id = randomUUID();
+  const mission = randomUUID();
+  dbApi.createTask(id, 'work', 'a.coder', {
+    creatorMissionId: pilot, type: 'code', ownerUserId: robin.id, backendOverride: 'codex', modelOverride: model,
+  });
+  const seriesId = dbApi.seriesIdForMission(pilot)!;
+  dbApi.setSeriesFallback(seriesId, 'code', 'codex', model);
+  dbApi.setSeriesFallback(seriesId, 'orchestrator', 'codex', model);
+  dbApi.createMission(mission, 'a.coder', 'work', undefined, robin.id);
+  dbApi.setMissionLlmOverrides(mission, 'codex', model);
+  dbApi.assignTaskMission(id, mission);
+
+  const stopWake = startWake();
+  const stopWatching = watchMissionComplete();
+  const recapStatus = () => dbApi.latestTaskRecapStatus('orchestrator-wake', [id]).get(id);
+  try {
+    dry('codex');
+    const reason = dbApi.finishMission(mission, 'failed', 1, 'rate_limit');
+    bus.publish({ kind: 'mission_complete', missionId: mission, status: 'failed', exitCode: 1, reason });
+    assert.equal(recapStatus(), 'pending');
+    await waitUntil(() => dbApi.getTask(id)?.status === 'PENDING', 'automatic series requeue');
+
+    const task = dbApi.getTask(id)!;
+    assert.equal(task.backend_override, 'codex');
+    assert.deepEqual(await redirectTaskSpawn(task.backend_override, {
+      seriesId, scope: task.type, taskId: id, fromModel: task.model_override, ownerUserId: task.owner_user_id,
+    }), { backend: spareId, model });
+    assert.equal(recapStatus(), 'expired', 'the pilot must not act on a block that cleared');
+  } finally {
+    stopWatching();
+    stopWake();
+    dbApi.setTaskStatusOnly(id, 'DONE');
+  }
 });
 
 test('a refused account blocks its task once, with no mission, and lets it go when it is back', async () => {

@@ -61,10 +61,17 @@ export function profileForPlatform(
 }
 export const EditionSchema = z.enum(['expert', 'lite']);
 
-const ListenSchema = z.object({
-  host: z.string().default('127.0.0.1').describe("Listener address; use loopback for local-only access."),
-  port: z.number().int().positive().default(3000).describe("TCP listening port."),
-});
+/**
+ * The default port belongs to the field, not to a `prefault` of the block: a
+ * prefault only applies when `listen` is absent altogether, so a block naming
+ * `host` alone would fall back to the other block's port.
+ */
+function listenSchema(defaultPort: number) {
+  return z.object({
+    host: z.string().default('127.0.0.1').describe("Listener address; use loopback for local-only access."),
+    port: z.number().int().positive().default(defaultPort).describe("TCP listening port."),
+  });
+}
 
 /** `0.0.0.0` / `::` would be every interface again — the hole TODO #339 closed. */
 function isUnspecifiedAddress(value: string): boolean {
@@ -72,7 +79,7 @@ function isUnspecifiedAddress(value: string): boolean {
   return isIP(address) === 4 ? address === '0.0.0.0' : /^[0:]+$/.test(address);
 }
 
-const DaemonListenSchema = ListenSchema.extend({
+const DaemonListenSchema = listenSchema(3000).extend({
   /**
    * Extra addresses the daemon also binds, WITHOUT counting as exposed: auth
    * and cookies keep following `host`. Meant for one thing — the Docker bridge
@@ -238,7 +245,7 @@ export const AppSchema = z.object({
    * described in `docs/REBUILD.md`.
    */
   enabled: z.boolean().default(false).describe("Whether this feature is enabled."),
-  listen: ListenSchema.prefault({ host: '127.0.0.1', port: 3100 }).describe("Network listener configuration."),
+  listen: listenSchema(3100).prefault({}).describe("Network listener configuration."),
   publicUrl: z.string().default('http://timon.localhost').describe("Public URL through which users reach the web app."),
 });
 
@@ -305,9 +312,18 @@ export const SecretsSchema = z.object({
  */
 export const PluginPolicySchema = z.object({
   spawn: z.object({
-    /** Missions a single plugin may spawn per window. `0` refuses outright. */
-    max: z.number().int().nonnegative().default(5).describe("Maximum missions one plugin may spawn in a window; zero denies spawning."),
+    /** Missions a single plugin may spawn on its own per window. `0` refuses outright, a person's request included. */
+    max: z.number().int().nonnegative().default(5).describe("Maximum missions one plugin may spawn on its own in a window; zero denies spawning."),
     windowMs: z.number().int().positive().default(3_600_000).describe("Time window in milliseconds."),
+    /**
+     * A limit of its own for ONE plugin, keyed by plugin id, in place of `max`:
+     * `0` refuses it, a person's request included, `null` lifts the limit. It
+     * allows nothing by itself (the approval stays required), and `max: 0`
+     * still refuses every plugin.
+     */
+    byPlugin: z.record(z.string().min(1), z.number().int().nonnegative().nullable())
+      .default({})
+      .describe("Plugin ID to the missions that plugin may spawn on its own in a window, instead of max; zero denies it, null sets no limit. A max of zero still denies every plugin."),
     /**
      * Plugin ids allowed to spawn at all. A plugin absent from this list, and not
      * approved by its signature below, is refused and raises an `action_required`

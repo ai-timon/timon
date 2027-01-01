@@ -8,7 +8,8 @@
  * internet out of everything but what a connector needs:
  *  - `/mcp`, the endpoint (it authenticates with its own grants, `auth.ts`);
  *  - `/oauth/register`, `/oauth/token`, `/oauth/revoke`, the client's own steps;
- *  - the `.well-known` OAuth metadata a client reads first.
+ *  - the `.well-known` OAuth metadata a client reads first;
+ *  - `GET /favicon.ico`, a static image with no data: the connector's icon.
  * Everything else answers 404, the consent page `/oauth/authorize` included:
  * the person approving a client is on the tailnet.
  *
@@ -22,6 +23,9 @@
 import type { Request, Response } from 'express';
 
 export const FUNNEL_HEADER = 'tailscale-funnel-request';
+
+/** The only port Claude's servers go out to, hence the one Funnel opens (`funnel.ts`). */
+export const FUNNEL_PORT = 443;
 
 /** Exact spellings only: a path the allow-list does not name is refused, never normalised into one it does. */
 const FUNNEL_ALLOWED_PATHS = new RegExp([
@@ -40,8 +44,12 @@ export function isFunnelRequest(headers: Readonly<Record<string, string | string
   return Object.keys(headers).some((name) => name.toLowerCase() === FUNNEL_HEADER);
 }
 
+/** The one static file left open: a client looks the connector's icon up there (`icon.ts`). Read only. */
+const FUNNEL_ICON_PATH = /^\/favicon\.ico$/i;
+
 /** Whether a request that came through Funnel may reach `pathname` (no query string). */
-export function funnelMayReach(pathname: string): boolean {
+export function funnelMayReach(pathname: string, method = 'GET'): boolean {
+  if (FUNNEL_ICON_PATH.test(pathname)) return method === 'GET' || method === 'HEAD';
   return FUNNEL_ALLOWED_PATHS.test(pathname);
 }
 
@@ -53,8 +61,10 @@ export function pathnameOf(rawUrl: string | undefined): string {
 }
 
 /** Whether this request must be refused: it came through Funnel for a path a connector does not need. */
-export function funnelRefuses(headers: Readonly<Record<string, string | string[] | undefined>>, rawUrl: string | undefined): boolean {
-  return isFunnelRequest(headers) && !funnelMayReach(pathnameOf(rawUrl));
+export function funnelRefuses(
+  headers: Readonly<Record<string, string | string[] | undefined>>, rawUrl: string | undefined, method?: string,
+): boolean {
+  return isFunnelRequest(headers) && !funnelMayReach(pathnameOf(rawUrl), method);
 }
 
 /**
@@ -63,7 +73,7 @@ export function funnelRefuses(headers: Readonly<Record<string, string | string[]
  * before any credential is read.
  */
 export function refuseFunnelRequest(req: Request, res: Response): boolean {
-  if (!funnelRefuses(req.headers, req.originalUrl || req.url)) return false;
+  if (!funnelRefuses(req.headers, req.originalUrl || req.url, req.method)) return false;
   res.status(404).json({ error: 'not found' });
   return true;
 }

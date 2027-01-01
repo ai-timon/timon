@@ -13,7 +13,6 @@
     },
     "board": {
       "move": "Sposta {title}",
-      "resize": "Ridimensiona {title}",
       "centerZone": "Centro del cockpit",
       "leftRail": "Barra sinistra del cockpit",
       "rightRail": "Barra destra del cockpit"

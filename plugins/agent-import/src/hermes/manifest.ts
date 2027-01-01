@@ -176,7 +176,7 @@ function skillsOf(tree: SourceTree, warn: (text: string) => void): ManifestSkill
       warn(`more than ${LIMITS.skills} skills: ${skill.name} and the next ones are not imported.`);
       break;
     }
-    const content = textOf(tree.files.get(`${skill.dir}/${SKILL_FILE}`));
+    const content = textOf(tree.files.get(`${skill.dir}/${SKILL_FILE}`)); // portability: key of the archive's tree, always written with /
     if (content === null || !content.trim()) {
       warn(`skill ${skill.name} is not readable text: not imported.`);
       continue;
@@ -186,11 +186,11 @@ function skillsOf(tree: SourceTree, warn: (text: string) => void): ManifestSkill
       continue;
     }
 
-    const prefix = `${skill.dir}/`;
+    const prefix = `${skill.dir}/`; // portability: prefix of the archive's own paths, always written with /
     const companions: string[] = [];
     let hasCode = false;
     for (const path of paths) {
-      if (!path.startsWith(prefix) || path === `${skill.dir}/${SKILL_FILE}`) continue;
+      if (!path.startsWith(prefix) || path === `${skill.dir}/${SKILL_FILE}`) continue; // portability: key of the archive's tree, always written with /
       const rel = path.slice(prefix.length);
       if (CODE_EXT.test(rel) || rel.split('/')[0] === 'scripts') hasCode = true;
       if (isSafeRelativePath(rel) && companions.length < LIMITS.companions) companions.push(rel);

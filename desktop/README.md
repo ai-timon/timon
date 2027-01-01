@@ -265,12 +265,13 @@ Coordinates are in the pixels of the last screenshot; the shell converts them to
   - The daemon never journals the `value` of a `set_value`, only its length.
   - "All applications": an agent command may carry `allApps: true` with `excludedApps` (names, at most 200; required when on). Every application is
     then allowed, the unlisted ones in the command's `mode`, a listed one in its own; an excluded one is refused with `computer_app_excluded` (403),
-    an explicit entry included. Only a person turns it on in the daemon; the desktop never assumes an empty exclusion list.
+    an explicit entry included. The desktop never assumes an empty exclusion list. It is what the daemon sends for its own agents, whose one setting is a
+    level (`off`, `read`, `write`) the daemon enforces: the password managers are the exclusions. Lists and modes come from a shared computer's policy.
   - Timon pages: an agent's mouse and keyboard (`click`, `double_click`, `move`, `drag`, `type`, `key`, `scroll`) and its `a11y_action` are
     refused with `computer_timon_page` (403) when the window in front, or the window of the element, shows Timon, whatever its application
     and the allowed list: a title starting with `Timon` (case matters), or carrying the `host:port` of this home's app or daemon (loopback
-    spellings included). Only a person approves a card or a permission, and an injected click carries their session cookie. Screenshots and
-    `a11y_tree` stay open. Decision in `computer-use-timon-page.ts`; the title is read with the application in front (AXTitle of the focused
+    spellings included). Only a person approves a card or a permission, and an injected click carries their session cookie. A capture of such a
+    window, its `a11y_tree` and a `wait_for` on one of its elements are refused too. Decision in `computer-use-timon-page.ts`; the title is read with the application in front (AXTitle of the focused
     window on macOS, `GetWindowText` on Windows, `xdotool getwindowname` on Linux). A click lands on whatever is under the pointer, so each
     point a `click`, `double_click`, `move`, `scroll` or `drag` (both ends) aims at is also judged on the top-level window under it:
     `WindowFromPoint` + `GetAncestor(GA_ROOT)` on Windows, walking down the Z order past a click-through (`WS_EX_TRANSPARENT`, the ghost
@@ -278,6 +279,11 @@ Coordinates are in the pixels of the last screenshot; the shell converts them to
     sheet sits at the screen-saver level); the window manager's `_NET_CLIENT_LIST_STACKING` on Linux, topmost visible titled window whose
     frame holds the point (no pointer move). A window that cannot be read there passes (no `xprop`, no window manager), as an unreadable
     title in front does. On macOS an `a11y_action` is also judged on the AXTitle of its window.
+  - Timon, opened by the person: an agent command may carry `timonAccess` (`protected` or `full`; absent means off, the rule above, and any other
+    value is a 400). `full` skips every Timon refusal. `protected` keeps the usual engines out of Timon (`computer_timon_protected`, 403) and works
+    through the page instead (`computer-use-timon-surface.ts`): the interface declares its regions with `data-computer-access` (`act`, `see`,
+    `none`; undeclared is `none`), the guard in `preload.cts` judges each event as it lands, and a capture is kept only once the closed regions are
+    proven painted out. Only an interface page of this app, showing this computer's Timon, qualifies. The agent's level still applies.
 - Code: `desktop/src/computer-use-*.ts`. Scripts are fixed text fed with JSON; typed text never reaches a script or a shell.
 
 ## Uninstall

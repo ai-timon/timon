@@ -90,7 +90,7 @@ function OrchestratorSelfPanel() {
   if (!s) return null;
 
   const dotClass = s.building
-    ? 'bg-amber-400'
+    ? 'bg-warning'
     : s.active === 'active'
       ? 'bg-emerald-400'
       : s.active === 'failed'
@@ -138,7 +138,7 @@ function OrchestratorSelfPanel() {
           variant="outline"
           size="sm"
           className={`h-7 gap-1 px-2 text-[11px] ${
-            confirm === 'restart' ? 'border-amber-400/70 text-amber-500' : ''
+            confirm === 'restart' ? 'border-warning/70 text-warning' : ''
           }`}
           disabled={busy !== null || s.building}
           onClick={() => run('restart')}
@@ -151,7 +151,7 @@ function OrchestratorSelfPanel() {
           variant="outline"
           size="sm"
           className={`h-7 gap-1 px-2 text-[11px] ${
-            confirm === 'rebuild' ? 'border-amber-400/70 text-amber-500' : ''
+            confirm === 'rebuild' ? 'border-warning/70 text-warning' : ''
           }`}
           disabled={busy !== null || s.building}
           onClick={() => run('rebuild')}

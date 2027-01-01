@@ -21,6 +21,7 @@ import { startElicitationExpiry } from '../../elicitations.js';
 import { startCommandRequestExpiry } from '../../command-requests/requests.js';
 import { registerProposalRoute } from '../../command-requests/routes.js';
 import { startStdioBridgeLifecycle } from '../../mcp-stdio-bridges.js';
+import { startJobEvents } from '../../job-events.js';
 import { startWake } from '../../wake.js';
 import { startMissionTitles } from '../../mission-titles.js';
 import { purgeChatAttachmentsSteps } from '../../chat-attachments.js';
@@ -154,8 +155,8 @@ export function apply(ctx: Context): void {
   // The stdio MCP servers the daemon runs for a mission end with it (TODO #1071).
   ctx.effect(() => startStdioBridgeLifecycle());
 
-  // A conversation opened by hand gets a short title at the end of its first
-  // turn (TODO #358); automated missions never do. Off the turn's path.
+  // A conversation opened by hand gets a short title as its first turn
+  // starts (TODO #358); automated missions never do. Off the turn's path.
   ctx.effect(() => startMissionTitles().stop);
 
   // Missions' outbound traffic, journaled per mission, never blocked (TODO #590).
@@ -187,6 +188,8 @@ export function apply(ctx: Context): void {
   // and wakes it. It belongs to the missions, not to the board: without the
   // board, an agent still answers another agent.
   ctx.effect(() => startWake());
+  // Says when a whole job is over, to whoever follows a conversation without being its agent.
+  ctx.effect(() => startJobEvents());
 
   ctx.effect(() => startMissionCleanup());
 }

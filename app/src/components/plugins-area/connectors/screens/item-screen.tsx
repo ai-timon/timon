@@ -314,7 +314,7 @@ export function ConnectorItemScreen(): ReactElement {
   if (!entry) {
     const loading = source.status === 'idle' || source.status === 'loading';
     return (
-      <Screen testId="connectors-item" reading>
+      <Screen testId="connectors-item">
         <SourceNotice space="connectors" standing={source} />
         {loading && <Loading />}
         {source.status === 'ready' && <PluginEmptyState title={t('pluginsArea.items.noConnector')} />}
@@ -324,16 +324,19 @@ export function ConnectorItemScreen(): ReactElement {
 
   const holders = entry.holders;
   return (
-    <Screen testId="connectors-item" reading>
-      {outcome && (outcome.id === null || outcome.id === id) && (
-        <div className="mb-4">
-          <OutcomeBanner outcome={outcome} name={entry.item.name} />
-        </div>
-      )}
+    <Screen testId="connectors-item">
       <ItemPage
         value={{
           item: entry.item,
-          cover: <PluginCover source={connectorCover(entry)} />,
+          cover: (
+            <>
+              {/* Here and not above the page, whose first line stands beside the search. */}
+              {outcome && (outcome.id === null || outcome.id === id) && (
+                <div className="mb-4"><OutcomeBanner outcome={outcome} name={entry.item.name} /></div>
+              )}
+              <PluginCover source={connectorCover(entry)} />
+            </>
+          ),
           tile: <ItemTile value={connectorTile(entry, 'lg')} />,
           back: { label: t('pluginsArea.types.mcp'), run: back },
           action: <Gestures entry={entry} />,

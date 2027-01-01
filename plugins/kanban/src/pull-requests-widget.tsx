@@ -460,7 +460,7 @@ function Empty({ text }: { text: string }) {
 
 const VERDICT_TONE: Record<string, string> = {
   mergeable: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  changes_requested: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  changes_requested: 'bg-warning/10 text-warning',
   reject: 'bg-red-500/15 text-red-700 dark:text-red-300',
   product_decision: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
   none: 'bg-muted text-muted-foreground',
@@ -486,7 +486,7 @@ function VerdictChip({ badge }: { badge: ReviewBadge }) {
 }
 
 const BRANCH_CHIP_TONE = {
-  conflict: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  conflict: 'bg-warning/10 text-warning',
   behind: 'bg-foreground/[0.06] text-muted-foreground',
 } as const;
 

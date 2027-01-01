@@ -13,7 +13,7 @@
  * Every name here is one more thing a package depends on: list, never re-export
  * a whole module. `system-kit.test.ts` pins them.
  */
-import { createElement, Suspense, useCallback, type ComponentProps, type ComponentType } from 'react';
+import { createElement, useCallback, type ComponentProps, type ComponentType } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useChatRail } from '@/components/chat/chat-rails';
@@ -33,6 +33,7 @@ import { nameNavPage } from '@/lib/nav-labels';
 import { unavailableText, type PlanPipelineOption } from '@/lib/series-plan-pipelines';
 import { requestNavigation } from '@/lib/navigate-proposals';
 import { connectorCategoriesInOrder, connectorDomainKey } from '@/lib/plugin-browse';
+import { connectorsCategoryHref } from '@/lib/plugins-routes';
 import { useCapabilities } from '@/lib/capabilities';
 import { BRAND } from '@/lib/brand';
 import { fileViewer } from '@/lib/file-viewer';
@@ -123,7 +124,7 @@ export type { PoleRecord } from '@/app/agents/agents-client';
 export { useAgentsContentClass } from '@/app/agents/agents-widget-rails';
 export { dropConfirmText, dropDoneText } from '@/app/agents/drop-confirm';
 export { setProjectPole } from '@/app/agents/hierarchy-actions';
-export { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/app/agents/view-search-shortcut';
+export { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/lib/view-search-shortcut';
 export { deleteWorkspaceAfterConfirm } from '@/app/agents/workspace-directory';
 export { WorkspaceMenuSlot } from '@/app/agents/workspace-menu';
 export { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';
@@ -141,7 +142,7 @@ export { widgetButtonClass } from '@/components/widget-toolbar';
 export { useChatMcp, useChatSkills } from '@/components/chat/chat-rails';
 export { toast } from 'sonner';
 export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
-export { UiDocumentNote } from '@/components/chat/ui-document-block';
+export { SandboxedDocument, UiDocumentNote } from '@/components/chat/ui-document-block';
 export { apiErrorMessage, apiErrorMessageOrNull, responseErrorMessage } from '@/lib/api-error';
 export { copyToClipboard } from '@/lib/clipboard';
 export { TonePill } from '@/components/provider-page/provider-status-pill';
@@ -152,6 +153,7 @@ export {
   PRIVACY_DOCS_URL, fetchTelemetryPreference, putTelemetryPreference, telemetryStatusText, type TelemetryPreferenceView,
 } from '@/lib/telemetry-preference';
 export { reportUsage, usageSurface, type UsageEvent, type UsageSurface } from '@/lib/usage-events';
+export { useWidgetAbout } from '@/components/widget-host/widget-self';
 export { WIDGET_SELECT, WidgetButton } from '@/components/widget-toolbar';
 export { useAccess, useProviderAccess } from '@/hooks/use-me';
 export { responseErrorText } from '@/lib/permission-refusal';
@@ -168,6 +170,9 @@ export { useSeededIslands } from '@/hooks/use-seeded-islands';
 export { ISLAND_ICON_BROWSER, ISLAND_ICON_TERMINAL } from '@/lib/island-tab-icons';
 export { HOST_ROUTE, newIslandId, type DropRegion, type IslandContent, type IslandLeaf, type IslandParams, type IslandTab, type IslandTree, type TabId } from '@/lib/island-tree';
 export { settingsPath } from '@/lib/settings-path';
+// A phone paired over the tailnet is a device like another: the same codes, the same list, the same way to publish the daemon.
+export { issuePairingCode, listDevices, revokeDevice, type PairedDevice, type PairingCode } from '@/lib/devices';
+export { pairingAddress } from '@/lib/webui-access';
 export { detectTerminalPlatform, type TerminalKeyEvent, type TerminalPlatform } from '@/lib/terminal-keys';
 export {
   TERMINAL_SHOWN_EVENT, fetchTerminalStatus, onTerminalOpen, openTerminalWindow, scopeFromKey, scopeKey,
@@ -191,18 +196,39 @@ export { onAccountChange as onAccountAnnounced } from '@/lib/account-change';
 export const PRODUCT_NAME: string = BRAND.displayName;
 export { machineScopedStorage } from '@/lib/machines/machine-storage';
 export { mdToSafeHtml } from '@/lib/markdown';
-export { useSettingsNavigation } from '@/lib/settings-navigation';
+export { openSettingsFromAnywhere, useSettingsNavigation } from '@/lib/settings-navigation';
 export type { ProjectSignalProblem } from '@/components/project-signal/project-signal';
 export type { ProjectSignalLineTone } from '@/components/project-signal/signal-line';
 export type { ClientContext } from './loader';
 export type { WidgetProps } from '@/components/widget-host/widget-props';
 export { sseOn } from '@/lib/sse-stream';
+/** A list put in order by dragging: which gap the pointer means, and the names once one is placed there. */
+export { gapAt, placePinned } from '@/lib/strip-reorder';
+// A voice call: the microphone, the sound and the consent stay with the app, the package holds the conversation.
+export { CallSphere } from '@/components/call/call-sphere';
+export { callHost, hangUpCall, type CallHost, type CallLease, type CallLeaseEnd } from '@/lib/voice/lease';
+export { beginCallQuiet } from '@/lib/voice/quiet';
+export { chooseAccount, chooseEngine, chosenAccount, chosenEngine, type AccountChoice } from '@/lib/voice/choice';
+export { consentRequest, subscribeCallConsent } from '@/lib/voice/consent';
+export { callEngines, subscribeCallEngines } from '@/lib/voice/engines';
+export { registerCallControl, type CallControl, type CallControlEvent, type CallControlView, type CallInterlocutor } from '@/lib/voice/control';
+export type { CallTurn } from '@/lib/voice/thread';
+export type { PlaybackReport } from '@/lib/voice/call-device';
+export { CallOpenError } from '@/lib/voice/errors';
+// The question form on screen, so that a call can fill the very one the person sees.
+export {
+  changeQuestionForm, closeQuestionForm, onQuestionForm, openQuestionForm, questionForm, settleQuestionForm, type QuestionForm,
+} from '@/lib/question-forms';
+export type { EngineRef } from '@/lib/voice/declaration';
+export type {
+  CallActivity, CallCommands, CallView, VoiceAccount, VoiceEngine, VoiceEngineEvent, VoiceEngineSession, VoiceErrorCode, VoiceStartOptions, VoiceUtterance,
+} from '@/lib/voice/contract';
 
 // Loaded on demand: every page of the app loads this kit.
 /** A conversation, as the chat page shows it, inside a screen of the package. */
 export const ConversationView = dynamic(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
-/** The applications an agent may never drive on this computer, edited as a list. */
-export const ExcludedAppsDialog = dynamic(() => import('@/components/agent-editor/computer-use-all-apps').then((m) => m.ExcludedAppsDialog), { ssr: false });
+/** The applications another machine's agent may never drive on this computer, edited as a list. */
+export const ExcludedAppsDialog = dynamic(() => import('@/components/agent-editor/excluded-apps-dialog').then((m) => m.ExcludedAppsDialog), { ssr: false });
 /** The choice of several values by name: skills, servers. */
 export const ChipToggles = dynamic(() => import('@/components/task-form/task-form-parts').then((m) => m.ChipToggles), { ssr: false });
 /** The model of one step, and the browser profile it may use. */
@@ -235,17 +261,19 @@ export { AgentMenuActions, AgentPointerMenu } from '@/components/agent-editor/ag
 export { AgentMenuSlot } from '@/components/agent-editor/agent-menu-slot';
 
 // The app's own dialogs and fields, fetched when one opens.
+export const MakeReachable = dynamic(() => import('@/components/settings/devices-settings').then((m) => m.MakeReachable), { ssr: false });
 export const DuplicateAgentDialog = dynamic(() => import('@/components/duplicate-agent-dialog').then((m) => m.DuplicateAgentDialog), { ssr: false });
 export const RenameAgentDialog = dynamic(() => import('@/components/agent-editor/rename-agent-dialog').then((m) => m.RenameAgentDialog), { ssr: false });
 export const ProjectEditDialog = dynamic(() => import('@/components/project-edit-dialog').then((m) => m.ProjectEditDialog), { ssr: false });
 export const PoleDialog = dynamic(() => import('@/app/agents/pole-dialog').then((m) => m.PoleDialog), { ssr: false });
 export const LogoField = dynamic(() => import('@/components/logo-field').then((m) => m.LogoField), { ssr: false });
 
-const ChatClient = dynamic<{ forcedAgent: string; compact: boolean; chromeComplet: boolean }>(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
 /** The whole chat of one agent, as `/chat` shows it, for a card. A `key` on the agent keeps one's state out of the next. */
-export function AgentConversation({ agent }: { agent: string }) {
-  return createElement(Suspense, { fallback: null }, createElement(ChatClient, { forcedAgent: agent, compact: true, chromeComplet: true }));
-}
+export { EmbeddedConversation as AgentConversation } from '@/components/chat/embedded-conversation';
+/** The agents of a card of chats, on the single bar of a phone while that card is on screen; its children in place elsewhere. */
+export { PhoneBarAgents } from '@/components/phone-bar-agents';
+/** Whether the screen is a phone's, for what the `md:` variants cannot say: where a piece goes, not how it looks. */
+export { useMobile } from '@/hooks/use-mobile';
 
 // The welcome of the main agent, a step of the onboarding a page may host (`mainAgentChatMode` says when).
 export const MainAgentWelcome = dynamic(() => import('@/components/onboarding/main-agent-welcome').then((m) => m.MainAgentWelcome), { ssr: false });
@@ -303,9 +331,9 @@ export function openChat(agent: string, missionId: string): void {
 /** Official connectors as cards of the Connectors space. Loaded on demand: every page of the app loads this kit. */
 export const ConnectorCards = dynamic(() => import('@/components/plugins-area/connectors/connector-cards').then((m) => m.ConnectorCards), { ssr: false });
 
-/** The categories of the official connectors, named and ordered as the Connectors space's column does. */
-export function connectorCategories(): { id: AppCardCategory; label: string }[] {
-  return connectorCategoriesInOrder().map((id) => ({ id, label: t(connectorDomainKey(id)) }));
+/** The categories of the official connectors, named and ordered as the Connectors space's column does, each with its own view. */
+export function connectorCategories(): { id: AppCardCategory; label: string; href: string }[] {
+  return connectorCategoriesInOrder().map((id) => ({ id, label: t(connectorDomainKey(id)), href: connectorsCategoryHref(id) }));
 }
 
 /** Runs when a server is added, changed or removed, and while a consent runs elsewhere. Returns the way out. */
@@ -345,9 +373,11 @@ export function pipelineRefusal(option: PlanPipelineOption): string | null {
 }
 
 /** Fills a slot of one occupant by default: any plugin that takes the slot is painted instead, whichever came first. */
-export function registerDefaultOccupant(ctx: ClientContext, slot: string, Component: ComponentType): void {
+export function registerDefaultOccupant(
+  ctx: ClientContext, slot: string, Component: ComponentType, own: Pick<Parameters<ClientContext['slots']['register']>[0], 'bubble'> = {},
+): void {
   // `fallback` is the product's word, absent from the options a plugin is offered.
-  const options: Parameters<ClientContext['slots']['register']>[0] & { fallback: true } = { slot, fallback: true };
+  const options: Parameters<ClientContext['slots']['register']>[0] & { fallback: true } = { ...own, slot, fallback: true };
   ctx.slots.register(options, Component);
 }
 

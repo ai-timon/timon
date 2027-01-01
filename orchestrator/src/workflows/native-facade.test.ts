@@ -146,6 +146,41 @@ test('webhook slugs never collide, and a node may pick its own', () => {
   assert.equal(own.secret, null, 'no secret for an unauthenticated route');
 });
 
+test('a webhook republished from no authentication to a signed scheme gets a secret, then keeps it', () => {
+  const hookWith = (auth: string) => definitionOf([{ id: 'hook', type: 'trigger.webhook', config: { auth } }]);
+  const hasSecret = (workflowId: string) => workflowNodeTriggers(workflowId)[0]!.has_secret;
+  for (const [auth, format] of [['standard', /^whsec_/], ['github', /^[0-9a-f]{64}$/]] as const) {
+    const { row } = seed([{ id: 'hook', type: 'trigger.webhook', config: { auth: 'none' } }]);
+    syncWorkflowTriggers(row, hookWith('none'));
+    const open = triggersOf(row.id)[0]!;
+    assert.equal(open.secret, null);
+    syncWorkflowTriggers(row, hookWith('none'));
+    assert.equal(hasSecret(row.id), false, 'still no secret while the route stays unauthenticated');
+
+    syncWorkflowTriggers(row, hookWith(auth));
+    const signed = triggersOf(row.id)[0]!;
+    assert.equal(signed.id, open.id, 'the same trigger');
+    assert.equal(hasSecret(row.id), true);
+    const secret = getTrigger(signed.id)!.secret;
+    assert.match(secret ?? '', format);
+
+    syncWorkflowTriggers(row, hookWith(auth));
+    assert.equal(getTrigger(signed.id)!.secret, secret, 'republishing does not rotate the secret');
+    syncWorkflowTriggers(row, hookWith('none'));
+    syncWorkflowTriggers(row, hookWith(auth));
+    assert.equal(getTrigger(signed.id)!.secret, secret, 'nor does a detour through no authentication');
+  }
+});
+
+test('an unknown time zone is refused at check and at sync, nothing written', () => {
+  const { row } = seed([{ id: 'start', type: 'trigger.manual', config: {} }]);
+  const bad = definitionOf([{ id: 'cron', type: 'trigger.schedule', config: { cron: '0 9 * * *', tz: 'America/NewYork' } }]);
+  assert.throws(() => checkWorkflowTriggers(row, bad), /node cron: invalid time zone "America\/NewYork"/);
+  assert.throws(() => syncWorkflowTriggers(row, bad), /node cron: invalid time zone "America\/NewYork"/);
+  assert.equal(triggersOf(row.id).length, 0);
+  assert.doesNotThrow(() => checkWorkflowTriggers(row, definitionOf([{ id: 'cron', type: 'trigger.schedule', config: { cron: '0 9 * * *', tz: 'America/New_York' } }])));
+});
+
 test('an invalid cron or event kind is refused before anything is written, naming the node', () => {
   const { row } = seed([{ id: 'start', type: 'trigger.manual', config: {} }]);
   assert.throws(() => checkWorkflowTriggers(row, definitionOf([{ id: 'cron', type: 'trigger.schedule', config: { cron: 'every day' } }])), /node cron: invalid cron/);

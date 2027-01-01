@@ -1,22 +1,32 @@
 # Telegram
 
-Official Timon package: keeps the two workers of the inbound channels running
-beside the daemon, so you can talk to an agent from Telegram.
+Official Timon package: talk to an agent from Telegram, with your own bot or the
+Timon app. It ships with Timon **switched off** and can be removed like any
+plugin. How to use it: <https://docs.timon-ai.com/usage/telegram>.
 
-It ships with Timon **switched off** and can be removed like any plugin. Two
-pollers on one bot take each other's messages: before you switch it on, stop
-the `telegram-poll` and `reply-worker` services if you run them with Docker
-Compose. A channel is a file of `~/.timon/channels/`; removing the package
-leaves them where they are.
+It is built on `packages/messaging-kit`, which holds the conversations, the
+questions, who may talk, the relay and the settings.
 
-- `src/index.ts`: starts the workers, and stops them when the package leaves.
-- `src/workers.ts`: when they run, their environment, and their supervision.
+- `src/platform.ts`: the Bot API. One long poll per bot, and a place in the
+  queue kept across restarts. Another reader, or a webhook, is said and left
+  alone: insisting would take messages away from whoever reads the bot now.
+- `src/events.ts`: what an update means. A topic is a conversation, its group is
+  the place people are allowed in.
+- `src/cards.ts`: an agent's HTML card as a Telegram widget, with the bridge
+  that gives it `timon.submit`, the limits, and what the agent is told about
+  them. A tap comes back as a `widget_query`, answered at once.
+- `src/legacy.ts`: the bots the app read before, one file per channel in
+  `~/.timon/channels/`. Each becomes a connection, once; the files and the place
+  in the queue stay as an older version expects them.
+- `src/workers.ts`: the queue worker of the app (`app/src/workers/`), which still
+  serves the webhook channels and forwarded notifications.
+- `src/client.tsx`: the words of the settings.
 
-The workers themselves (`app/src/workers/`) belong to the app, which also
-receives the messages.
+`icon.svg` is a drawing of our own: Timon paints pictos in the colour of the
+theme.
 
-It is built on the system API (`ctx.timon`), which only packages signed by
-Timon receive: do not start a plugin of yours from it, see `examples/`.
+It uses the system API (`ctx.timon`), which only packages signed by Timon
+receive: do not start a plugin of yours from it, see `examples/`.
 
 `npm run build` writes `lib/`, which is committed. `npm run typecheck` checks
-the code.
+the code. Tests, against a local Bot API: `orchestrator/src/plugins/telegram.test.ts`.

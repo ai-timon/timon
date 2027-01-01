@@ -48,7 +48,6 @@ test('claude measures an account on its own directory, never the host\'s sign-in
   process.env.CLAUDE_CODE_OAUTH_TOKEN = 'host-token';
   const acct = account();
   const claude = claudeDialect.accountUsage!({ id: 'claude', cmd: 'claude', env: {}, account: acct });
-  // macOS keeps an account's sign-in in a keychain entry Timon does not read.
-  if (process.platform === 'darwin') assert.equal(await claude, null);
-  else await assert.rejects(claude, (error) => isUsageNotSignedInError(error));
+  // On macOS too: with no sign-in recorded in the directory, its keychain entry is not even read.
+  await assert.rejects(claude, (error) => isUsageNotSignedInError(error));
 });

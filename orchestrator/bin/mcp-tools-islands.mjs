@@ -10,13 +10,15 @@
  * parameter.
  */
 
+import { columnWidgetsProp, stacksProp, VIEW_DEFAULT } from './mcp-tools-widgets.mjs';
+
 const viewProp = {
   type: 'string',
-  description: 'View pathname: "/chat" (default: the chat of THIS mission), "/" (cockpit), "/kanban", "/terminal"… Every page with the top bar has its own workspace.',
+  description: `View pathname: "/chat", "/" (cockpit), "/kanban", "/terminal"… Every page with the top bar has its own workspace. ${VIEW_DEFAULT}`,
 };
 const projectProp = {
   type: 'string',
-  description: 'Project of the view. Default: your agent\'s project for /chat, none elsewhere. "" = no project.',
+  description: 'Project of the view. Default: the one of the current page when view is omitted too, else your agent\'s project for /chat and none elsewhere. "" = no project.',
 };
 const contentSchema = {
   type: 'object',
@@ -37,8 +39,9 @@ export const tools = [
       'The user\'s island workspace for one view (CLI `timon islands get`): the tree of islands (splits `row` = side by side, '
       + '`column` = stacked, with their ratios; each island a stack of tabs, the active one marked), the focused island, the '
       + 'limits (8 islands, 3 levels of split, 12 tabs per island, 32 tabs, 1 KiB of params per tab) and the content types '
-      + 'this account may open, with the params each declares. `host:route` is the view\'s own page: present exactly once. '
-      + 'Read it before islands_propose.',
+      + 'this account may open, with the params each declares. The cockpit grid and the side Columns appear once the user has '
+      + 'opened that page (and project). `host:route` is the page itself and is optional on the cockpit, where a tab with '
+      + 'params.empty is an empty place. Read it before islands_propose.',
     inputSchema: { type: 'object', properties: { view: viewProp, project: projectProp } },
   },
   {
@@ -54,12 +57,14 @@ export const tools = [
       + 'edge (`left`/`right`/`top`/`bottom`, a new island) or in it as a tab (`center`); `island` is an island id from '
       + 'islands_get, the focused island by default; a content already open (same session…) moves instead of doubling. '
       + '`layout` — the WHOLE workspace: `root` is a node, either an island {tabs: [content, …], active?: index} or a split '
-      + '{dir: "row"|"column", children: [node, …] (2+), ratios?: [weights]}; it must hold {type: "host:route"} exactly '
-      + 'once; `focus` is the path of child indexes to the island to focus ([1, 0]). Contents already on screen keep their '
+      + '{dir: "row"|"column", children: [node, …] (2+), ratios?: [weights]}; include {type: "host:route"} exactly '
+      + 'once except on the cockpit grid, where it is optional. `focus` is the path of child indexes to the island to focus ([1, 0]). Contents already on screen keep their '
       + 'place in memory (no reload); a tab the layout leaves out is closed on Apply, on every '
       + 'project the card names, and a terminal ends its shell: list every session to keep. Types and params from islands_get only: an unknown type, a type of a plugin the user '
       + 'was not granted, undeclared or invalid params, and anything past the limits are refused. `widgets` adds the view\'s '
-      + 'widget columns to the same card: one Apply sets the whole screen.',
+      + 'widget zones to the same card. To tile a Column, open @timon/ui-layout:widget-card with params.widget from widgets_get, '
+      + 'then set widgets.column_widgets and fill its tab zones in widgets.zones. A widget-zone with params.key "tools" can be '
+      + 'filled in widgets.zones as island.named-tools on that same card.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -93,11 +98,12 @@ export const tools = [
         widgets: {
           type: 'object',
           description: 'Optional: the same view\'s widget columns, applied in the SAME card as the islands — set a whole screen '
-            + 'up in one validation. Same fields as widgets_propose: `zones` ({zone: [widget ids]}), `columns`, `remove`.',
+            + 'up in one validation. Accepts the same changes as widgets_propose.',
           properties: {
             zones: { type: 'object' },
-            columns: { type: 'object' },
             remove: { type: 'array', items: { type: 'string' } },
+            stacks: stacksProp,
+            column_widgets: columnWidgetsProp,
           },
           additionalProperties: false,
         },
@@ -152,7 +158,7 @@ export const tools = [
     description:
       'Keeps an island layout under a name in the user\'s Island arrangements menu (CLI `timon islands arrangement-save`). Direct, '
       + 'no card: it changes nothing on screen and is never added to the main menu (the user does that, from the same menu). Either the CURRENT '
-      + 'islands of a view (`view`/`project`, default the chat of this mission) or a `layout` you write, in the format and '
+      + 'islands of a view (`view`/`project`, default the page the user is on) or a `layout` you write, in the format and '
       + 'with the checks of islands_propose. The day\'s state of each tab (a chat\'s conversation, a terminal\'s shell) is '
       + 'never kept. 12 arrangements per account, names up to 40 characters; an existing name is refused unless `replace` '
       + 'is true (same id, same page, new tree); a view showing nothing but its page is refused (`empty-tree`). The user\'s '
@@ -200,7 +206,10 @@ export const handlers = {
       if (args[key] !== undefined) body[key] = args[key];
     }
     const r = await call('POST', '/api/islands/proposals', body);
-    return { id: r.id, status: r.status, message: r.message, ...(r.warnings ? { warnings: r.warnings } : {}) };
+    return {
+      id: r.id, status: r.status, view: r.view, project: r.project, viewFrom: r.viewFrom, message: r.message,
+      ...(r.warnings ? { warnings: r.warnings } : {}),
+    };
   },
   async islands_preset_save(args, { call }) {
     const body = { name: args.name };

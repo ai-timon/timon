@@ -21,6 +21,7 @@ import { secretsEnvFor, systemEnv } from '../secrets/env.js';
 import { redactDeep } from '../secrets/redact.js';
 import { scriptNodeApproval, scriptNodeDenied } from './nodes/script.js';
 import { runHttpNode } from './nodes/http.js';
+import { scrubJson, scrubText } from './scrub.js';
 import { prepareWorkflowCoordinator, reportToWorkflowCoordinator } from './coordinator.js';
 import { kanbanPipelineNodeConfigSchema } from './nodes/kanban-pipeline-config.js';
 import { chainTasksOf, kanbanChainEnd, kanbanPipelineReasonText, startKanbanPipeline, type KanbanPipelineOutput } from './nodes/kanban-pipeline.js';
@@ -508,7 +509,7 @@ async function runNode(runId: string, nodeId: string, attempt: number, definitio
         const denied = scriptNodeDenied(workflow.owner_user_id) ?? (run.owner_user_id === workflow.owner_user_id ? null : scriptNodeDenied(run.owner_user_id));
         if (denied) throw new Error(denied);
         const secrets = secretsEnvFor({ agent: `wf.${workflow.slug}.${nodeId}`, project: workflow.project });
-        const env = Object.fromEntries((cfg.env ?? []).filter((name) => Object.hasOwn(secrets, name)).map((name) => [name, secrets[name]!])) as NodeJS.ProcessEnv;
+        const env = Object.fromEntries((cfg.env ?? []).filter((name) => Object.hasOwn(secrets, name)).map((name) => [name, secrets[name]!]));
         // Checked right before the spawn, nothing awaited in between: what
         // runs is what was read, and only what a person approved.
         const { cwd, problem } = scriptNodeApproval(workflow, cfg);
@@ -517,9 +518,11 @@ async function runNode(runId: string, nodeId: string, attempt: number, definitio
         // `loadSecretsAtBoot` puts there would reach any program a workflow names
         // (same rule as a trigger's script, `triggers/script-run.ts`).
         const result = await getHost().execAsync(cfg.bin, cfg.args ?? [], { cwd, env: { ...systemEnv(), TIMON_HOME, ...env }, timeout: cfg.timeoutMs ?? 30_000, maxBuffer: 1_048_576 });
-        if (result.code !== 0) throw new Error(String(redactDeep(`script failed (code ${result.code}): ${result.stderr}`)));
+        // Only what this node injected is replaced by name: the system variables
+        // next to it are no secret, and masking them would garble the output.
+        if (result.code !== 0) throw new Error(`script failed (code ${result.code}): ${scrubText(result.stderr, env)}`);
         try { output = JSON.parse(result.stdout); } catch { output = { text: result.stdout }; }
-        output = redactDeep(output);
+        output = scrubJson(output, env);
         break;
       }
       case 'http': {
@@ -695,27 +698,33 @@ function finishAgentNode(runId: string, nodeId: string, status: 'ok' | 'error' |
     publish(runId, nodeId, actualStatus);
     reportToWorkflowCoordinator(runId, `node:${nodeId}:${row.attempt}`, { node_id: nodeId, status, output, error, route: port }, row.mission_id ?? undefined);
   }
+  // Before `advance`, which claims the next nodes synchronously: a budget this
+  // node already spent must fail the run, not start them or complete it.
+  aggregateRunUsage(runId);
   void advance(runId);
 }
 
 export function completeWorkflowTurn(missionId: string, payload: unknown): void {
   const mission = dbApi.getMission(missionId); if (!mission?.workflow_run_id) return;
   if (!dbApi.getWorkflowRun(mission.workflow_run_id)) return;
-  if (mission.workflow_node_id === null) {
-    aggregateRunUsage(mission.workflow_run_id);
-    return;
-  }
-  const nodeId = missionNodeId(missionId, mission.workflow_run_id);
-  if (!nodeId) return;
-  const { definition } = load(mission.workflow_run_id);
-  const node = definition.nodes.find((item) => item.id === nodeId);
-  if (!node || node.config.completion === 'explicit') return;
-  if (resultFailed(payload)) finishAgentNode(mission.workflow_run_id, nodeId, 'error', resultFailureMessage(payload));
-  else {
-    const result = parseAgentOutput(payload);
-    finishAgentNode(mission.workflow_run_id, nodeId, 'ok', null, result.output, result.port);
-  }
+  if (mission.workflow_node_id !== null) settleNodeTurn(mission.workflow_run_id, missionId, payload);
+  // Every turn costs, the one that follows `workflow_node_done` included.
   aggregateRunUsage(mission.workflow_run_id);
+}
+
+/** What a turn's `result` decides for the node its mission runs. */
+function settleNodeTurn(runId: string, missionId: string, payload: unknown): void {
+  const nodeId = missionNodeId(missionId, runId);
+  // A turn a steer cut is not the node's answer: the turn that follows is.
+  if (!nodeId || (payload as { timon_steered?: unknown } | null)?.timon_steered === true) return;
+  const node = load(runId).definition.nodes.find((item) => item.id === nodeId);
+  if (!node) return;
+  if (resultFailed(payload)) finishAgentNode(runId, nodeId, 'error', resultFailureMessage(payload));
+  // An explicit node succeeds only through `completeWorkflowNode`.
+  else if (node.config.completion !== 'explicit') {
+    const result = parseAgentOutput(payload);
+    finishAgentNode(runId, nodeId, 'ok', null, result.output, result.port);
+  }
 }
 
 function resultFailed(payload: unknown): boolean {
@@ -736,6 +745,8 @@ export function failWorkflowMission(missionId: string, error: string): void {
   // A settled attempt can exit after the next one has taken over the node.
   const nodeId = missionNodeId(missionId, mission.workflow_run_id);
   if (nodeId) finishAgentNode(mission.workflow_run_id, nodeId, 'error', error);
+  // A turn cut or a mission that dies may never send a `result`: count it here.
+  if (dbApi.getWorkflowRun(mission.workflow_run_id)) aggregateRunUsage(mission.workflow_run_id);
 }
 
 export function completeWorkflowNode(runId: string, nodeId: string, output: unknown, route = 'done'): boolean {
@@ -757,7 +768,8 @@ export function answerWorkflowHuman(runId: string, nodeId: string, answer: strin
 }
 
 function aggregateRunUsage(runId: string): void {
-  const rows = latestNodes(dbApi.listWorkflowRunNodes(runId)).filter((row) => row.mission_id);
+  // Every attempt, not the latest: a retried or looped node was paid for each time.
+  const rows = dbApi.listWorkflowRunNodes(runId).filter((row) => row.mission_id);
   const missions = [...new Set(rows.map((row) => row.mission_id!))].map((id) => dbApi.getMission(id)).filter((item): item is NonNullable<typeof item> => !!item);
   const pilot = dbApi.listMissionsByTrace(runId).find((mission) => mission.workflow_run_id === runId && mission.workflow_node_id === null);
   if (pilot && !missions.some((mission) => mission.id === pilot.id)) missions.push(pilot);

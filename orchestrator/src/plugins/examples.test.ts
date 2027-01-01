@@ -223,12 +223,15 @@ test('plugin-quota-monitor: the whole product fits in the SDK', { concurrency: f
   });
 });
 
-test('plugin-hello: an `apiVersion 1` manifest still loads', async () => {
-  // The additive policy (sdk.1) in one test: the daemon implements contract
-  // 2, this template asks for 1, it runs.
+test('plugin-hello: the host route answers and the menu entry has its page', async () => {
   await withExample('plugin-hello', '@timon-ai/plugin-hello', async (url) => {
     const body = await (await fetch(url('/api/plugins/plugin-hello/hello'))).json() as { greeting: string };
-    assert.equal(body.greeting, 'Bonjour depuis un plugin');
+    assert.equal(body.greeting, 'Hello from a plugin');
+    const gallery = await (await fetch(url('/api/plugins/plugin-hello'))).json() as {
+      kind: string[]; client: { slots: string[] } | null;
+    };
+    assert.deepEqual(gallery.kind, ['page', 'widget']);
+    assert.deepEqual(gallery.client?.slots, ['nav.item', 'page', 'cockpit.widget']);
   });
 });
 
@@ -369,6 +372,17 @@ test('plugin-agents-canvas-style: a browser-only canvas style loads at API 23', 
     };
     assert.equal(gallery.state, 'active');
     assert.deepEqual(gallery.client?.slots, ['agents.canvas.style']);
+  });
+});
+
+test('plugin-call-sphere-style: a style of the call sphere loads at API 43, with its one permission', async () => {
+  await withExample('plugin-call-sphere-style', '@timon-ai/plugin-call-sphere-style', async (url) => {
+    const gallery = await (await fetch(url('/api/plugins/example-call-sphere-style'))).json() as {
+      state: string; permissions: string[]; client: { slots: string[] } | null;
+    };
+    assert.equal(gallery.state, 'active');
+    assert.deepEqual(gallery.permissions, ['call:sphere']);
+    assert.deepEqual(gallery.client?.slots, ['call.sphere.style']);
   });
 });
 
@@ -718,4 +732,20 @@ test('plugin-kanban-step: registers its step kind and proof at API 37; the step 
   // Unloaded with the plugin: a pipeline naming them now waits (`plugin_missing`).
   assert.equal(registeredStepKind('kanban-step-example:post_summary'), undefined);
   assert.equal(registeredProof('kanban-step-example:at_least'), undefined);
+});
+
+test('plugin-data-source: joins the catalogue at API 44, fails in the open without its settings, leaves with the plugin', async () => {
+  const { dbApi } = await import('../db.js');
+  const { createTestAccount } = await import('../../tests/helpers/accounts.js');
+  const { listDataSources, readDataSource } = await import('../data-sources/registry.js');
+  const owner = createTestAccount(dbApi, { email: 'data-source-example@example.test', name: 'Owner', passwordHash: 'x', isSuperadmin: true }).id;
+  const id = 'example-data-source/channel';
+  await withExample('plugin-data-source', '@timon-ai/plugin-data-source', async () => {
+    const listed = listDataSources(owner).find((source) => source.id === id);
+    assert.deepEqual([listed?.title, listed?.plugin, listed?.refreshSeconds], ['YouTube channel', 'example-data-source', 600]);
+    assert.deepEqual(listed?.sample, { channel: 'Acme Workshop', views: 128400, videos: 57, subscribers: 3120 });
+    const reading = await readDataSource(owner, id);
+    assert.deepEqual([reading.status, reading.title, reading.value], ['failing', 'YouTube channel', null], 'never a made-up figure');
+  });
+  assert.equal((await readDataSource(owner, id)).status, 'off');
 });

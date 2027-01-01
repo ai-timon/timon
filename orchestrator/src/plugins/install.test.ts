@@ -573,7 +573,10 @@ test('remove withdraws the mission approval and Kanban grants of the plugin and 
     ...before,
     daemon: { port: 4242 },
     pluginPolicy: {
-      spawn: { max: 3, windowMs: 1000, approved: ['example-bundle', 'someone-else', 'example-page', 'example-widget'] },
+      spawn: {
+        max: 3, windowMs: 1000, approved: ['example-bundle', 'someone-else', 'example-page', 'example-widget'],
+        byPlugin: { 'example-bundle': null, 'example-page': 40, 'someone-else': 12 },
+      },
       exec: { allow: ['rsync'] },
       kanban: {
         projects: {
@@ -592,7 +595,9 @@ test('remove withdraws the mission approval and Kanban grants of the plugin and 
   assert.deepEqual(removed.kanbanProjects.sort(), ['example-bundle/alpha', 'example-bundle/beta', 'example-page/gamma']);
   const after = readJson(f.config);
   const policy = after.pluginPolicy as { spawn: Json; exec: Json; kanban: Json; http: Json };
-  assert.deepEqual(policy.spawn, { max: 3, windowMs: 1000, approved: ['someone-else', 'example-widget'] }, 'a pre-existing child and a stranger stay approved, the quota is not touched');
+  assert.deepEqual(policy.spawn, {
+    max: 3, windowMs: 1000, approved: ['someone-else', 'example-widget'], byPlugin: { 'someone-else': 12 },
+  }, 'a pre-existing child and a stranger stay approved, the shared quota is not touched');
   assert.deepEqual(policy.kanban.projects, { 'example-widget': ['delta'], 'someone-else': ['epsilon'] });
   assert.deepEqual(policy.exec, { allow: ['rsync'] });
   assert.deepEqual(policy.http, { allow: ['shared.example'] });

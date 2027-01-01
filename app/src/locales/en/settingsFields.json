@@ -62,7 +62,7 @@
     },
     "TIMON_MISSION_TITLE_TIMEOUT_MS": {
       "label": "Title generation timeout",
-      "description": "A conversation you open gets a short title from a one-shot model call at the end of its first turn. Past this delay the call is killed and the mission keeps the first message as its label; nothing is retried.",
+      "description": "A conversation you open gets a short title from a one-shot model call as its first turn starts. Past this delay the call is killed, then tried once more at most; after that the mission keeps the first message as its label.",
       "unit": "ms"
     },
     "TIMON_SUMMARY_TIMEOUT_MS": {
@@ -626,10 +626,6 @@
     "TIMON_ALLOW_HTTP": {
       "label": "Allow remote access over HTTP",
       "description": "Local development only: without HTTPS, the remote token travels in the clear. Applied when the app restarts. An app served by Docker Compose ignores this setting: it reads TIMON_ALLOW_HTTP from its .env."
-    },
-    "VF_DB_PATH": {
-      "label": "video-factory database",
-      "description": "Empty disables the Video Factory connection."
     },
     "DISPATCHER_INTERVAL_MS": {
       "label": "Kanban dispatcher cadence",

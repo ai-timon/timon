@@ -14,6 +14,7 @@ import { moveEdge, sharesFromHeights, normalizedShares, widgetStacks, type Widge
 import { WidgetInsertion } from './widget-drop';
 import { Fragment } from 'react';
 import { useMobile } from '@/hooks/use-mobile';
+import { ResizeGrip } from '@/components/resize-grip';
 
 /** Space between two cards of a column, in px (`.widget-frame ~ .widget-frame`). */
 const CARD_GAP = 12;
@@ -57,8 +58,8 @@ function HeightEdge({ index, label, moveEdgeBy }: {
       tabIndex={0}
       className={cn(
         // In the 12px gap below the card (the next card's top margin).
-        'absolute inset-x-2 top-0.5 h-2 cursor-row-resize touch-none outline-none',
-        'after:absolute after:inset-x-0 after:top-1/2 after:h-0.5 after:-translate-y-1/2 after:rounded-full after:transition-colors',
+        'group absolute inset-x-2 top-0.5 h-2 cursor-row-resize touch-none outline-none',
+        'after:timon-fade-ends-x after:absolute after:inset-x-0 after:top-1/2 after:h-0.5 after:-translate-y-1/2 after:rounded-full after:transition-colors',
         'hover:after:bg-primary/50 focus-visible:after:bg-primary',
         active && 'after:bg-primary',
       )}
@@ -97,7 +98,9 @@ function HeightEdge({ index, label, moveEdgeBy }: {
         const step = (e.shiftKey ? 96 : 24) * (e.key === 'ArrowDown' ? 1 : -1);
         moveEdgeBy(index, null, step, true, true);
       }}
-    />
+    >
+      <ResizeGrip dir="column" active={active} />
+    </div>
   </div>;
 }
 
@@ -136,6 +139,7 @@ export function WidgetZone({
   revealWhenEditing = true,
   orientation = 'vertical',
   compact = false,
+  bring,
 }: {
   /** Id the placements are written under. */
   zone: ZoneId;
@@ -151,14 +155,16 @@ export function WidgetZone({
   orientation?: WidgetOrientation;
   /** Narrow column: widgets with a compact form paint it rather than their card. */
   compact?: boolean;
+  /** See `WidgetZoneDef.bring`. Stable, or the zone is declared again at each render. */
+  bring?: () => void;
 }) {
   const { widgetsOf, registerZone, dragging, editing, accepts, onShares, widget } =
     useWidgetHost();
   const mobile = useMobile();
   const horizontal = orientation === 'horizontal';
   const definition = useMemo<WidgetZoneDef>(
-    () => ({ id: zone, slot, label, ...(horizontal ? { orientation } : {}) }),
-    [zone, slot, label, horizontal, orientation],
+    () => ({ id: zone, slot, label, ...(horizontal ? { orientation } : {}), ...(bring ? { bring } : {}) }),
+    [zone, slot, label, horizontal, orientation, bring],
   );
   useEffect(() => registerZone(definition), [registerZone, definition]);
 
@@ -251,11 +257,11 @@ export function WidgetZone({
         : <p className="p-3 text-center text-xs text-muted-foreground">{label} · {t('widgets.dropHere')}</p>)}
       <SortableContext items={sortableIds} strategy={horizontal ? horizontalListSortingStrategy : verticalListSortingStrategy}>
         {docked && <div aria-hidden data-add-widget-spacer className="min-h-0 flex-1" />}
-        {stacks.map((members) => {
+        {stacks.map((members, index) => {
           const sharedIndex = shared.indexOf(members);
           return (
             <Fragment key={members[0]!.group ?? members[0]!.id}>
-              <WidgetInsertion id={members[0]!.id} zone={zone} horizontal={horizontal} />
+              <WidgetInsertion id={members[0]!.id} zone={zone} horizontal={horizontal} first={index === 0} />
               <WidgetCard
                 entry={head(members)}
                 members={members}

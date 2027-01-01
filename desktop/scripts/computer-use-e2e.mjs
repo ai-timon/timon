@@ -85,7 +85,8 @@ async function main() {
   const { startComputerUse, COMPUTER_STOP_SHORTCUT } = await import('../dist-e2e/computer-use-electron.js');
   // The test window lives in this process, next to the service: the app would rightly refuse it as
   // one of Timon's. Its windows are not Timon's here, until the guard case below says they are.
-  desktop = await startComputerUse(home, (key) => key, undefined, { ownPids: () => ownPids });
+  // On macOS the bundle names Timon too: an unpackaged Electron's bundle is the test window's own.
+  desktop = await startComputerUse(home, (key) => key, undefined, { ownPids: () => ownPids, ownBundle: () => null });
   const provider = JSON.parse(await readFile(join(home, 'computer-native', 'provider.json'), 'utf8'));
 
   async function send(command, args, actor = 'agent', label = command, allowedApps = ALLOWED, mode) {

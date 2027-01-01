@@ -46,7 +46,7 @@ import {
   SETUP_HANDOVER_CHANNEL, SETUP_RESTART_CHANNEL, SETUP_RESTART_STATUS_CHANNEL,
 } from './restart.js';
 import { queueAppImageRelaunch } from './appimage-restart.js';
-import { LEAVE as UNLOAD_LEAVE, unloadPrompt } from './unload-prompt.js';
+import { LEAVE as UNLOAD_LEAVE, unloadPrompt, watchUnloadCall } from './unload-prompt.js';
 import { daemonEnvOverrides, loadDesktopConfig, originOf, packagedFirstRun, resolveTimonHome, type DesktopConfig } from './config.js';
 import { liftConnectionLimit } from './connection-limit.js';
 import { confirmForeign, isTimon, probeHealth, unidentified, waitForHealth, type HealthResult } from './health.js';
@@ -124,7 +124,7 @@ import { UpdateDownloader } from './update-download.js';
 import { UPDATE_CHANNELS, UpdateController, localDaemonGet, registerUpdateIpc } from './update-ipc.js';
 import { checkLocalUpdatesIfStale } from './update-freshness.js';
 import { missionsAtStake, previousAppImage, readMissionCount, removeAppImageBackup, rollBackAppImage } from './update-install.js';
-import { nodeInstallerSystem, silentInstall, takeWindowsInstallFailure, windowHandle } from './update-installer.js';
+import { WINDOWS_NOT_UPDATED, nodeInstallerSystem, silentInstall, takeWindowsInstallFailure, windowHandle } from './update-installer.js';
 import { forgetInstalledUpdate, takeInstalledUpdate, updatePercentText, updateStepLabels } from './update-steps.js';
 import { aboutCopy, readThirdPartyNotices, registerAboutIpc, thirdPartyNoticesPath } from './about.js';
 import { showAboutWindow } from './about-window.js';
@@ -755,11 +755,13 @@ function createPage(record: AppWindow, machineId: string | null, url: string): P
     const items = contextMenuTemplate(params, contents, uiLocale(), pageLinkActions(contents));
     if (items.length > 0) Menu.buildFromTemplate(items).popup({ window: w });
   });
-  // A document with unsaved changes holds the page (TIM-0128). Electron would
-  // refuse the close, the reload or the quit without a word: ask instead.
-  // Uninstalling does not ask — the user already chose to leave.
+  // A document with unsaved changes (TIM-0128) or a voice call holds the page.
+  // Electron would refuse the close, the reload or the quit without a word: ask
+  // instead. Uninstalling does not ask — the user already chose to leave.
+  const heldByCall = watchUnloadCall(contents);
   contents.on('will-prevent-unload', (event) => {
-    if (uninstalling || dialog.showMessageBoxSync(w, unloadPrompt(uiLocale(), DISPLAY_NAME)) === UNLOAD_LEAVE) { event.preventDefault(); return; }
+    const call = heldByCall();
+    if (uninstalling || dialog.showMessageBoxSync(w, unloadPrompt(uiLocale(), DISPLAY_NAME, call)) === UNLOAD_LEAVE) { event.preventDefault(); return; }
     // The user stays: a page the shell was closing is kept.
     record.pages.keep(id);
     settlePage(page, 'kept');
@@ -1776,7 +1778,9 @@ function reportSilentInstallFailure(home: string): void {
   const failure = takeWindowsInstallFailure(join(home, 'updates'));
   if (!failure) return;
   console.log(`[updates] the silent installer of ${failure.version} ended with ${failure.outcome}: ${failure.reason}`);
-  void reportProblem({ type: 'warning', message: shellText(uiLocale())('update.failure'), detail: failure.reason });
+  const t = shellText(uiLocale());
+  const detail = failure.outcome === WINDOWS_NOT_UPDATED ? t('update.notUpdatedDetail', { version: failure.version }) : failure.reason;
+  void reportProblem({ type: 'warning', message: t('update.failure'), detail });
 }
 
 async function completeApprovedUpdate(cfg: DesktopConfig): Promise<void> {
@@ -2135,6 +2139,12 @@ async function main(): Promise<void> {
       const options = relaunchOptions(process.platform, process.env, process.argv);
       if (options.execPath) queueAppImageRelaunch(options.execPath, options.args, desktopHome); else app.relaunch(options);
       app.quit();
+    }, {
+      timonPages: () => liveWindows().flatMap((record) => {
+        const page = record.pages.active;
+        // A page still waiting for the interface shows the shell's own document: its origin tells it apart.
+        return page ? [{ window: record.window, view: page.view.view, origin: record.origin, otherMachine: page.machineId !== null && page.machineId !== LOCAL_MACHINE_ID }] : [];
+      }),
     })).close;
   } catch (error) {
     console.error('[computer-use] The computer-native service did not start.', error);

@@ -26,10 +26,11 @@
  * with CRLF on a Windows build machine keeps one identity on every OS), or, from
  * a daemon too old to publish it, `client.rev` — equal bytes, equal code.
  *
- * One package never follows the remote machine: `machines`, whose screens drive
- * the daemon of THIS computer (the switcher, the way back). It is mounted from
- * the local list alone, whether that machine lacks it, has it off or runs
- * another version, and a copy running there is never mounted beside it.
+ * Two packages never follow the remote machine: `machines`, whose screens drive
+ * the daemon of THIS computer (the switcher, the way back), and `local-dictation`,
+ * whose engine is this computer's desktop app. They are mounted from the local
+ * list alone, whether that machine lacks them, has them off or runs another
+ * version, and a copy running there is never mounted beside them.
  *
  * Bundled modules are untouched: their halves are compiled into this app and
  * the daemon publishes no `client` for them.
@@ -49,7 +50,7 @@ export interface PluginIdentity {
 }
 
 /** Packages of Timon whose browser half belongs to this computer, whatever machine is driven. */
-const ANCHORED_HERE: ReadonlySet<string> = new Set(['machines']);
+const ANCHORED_HERE: ReadonlySet<string> = new Set(['machines', 'local-dictation']);
 
 /** This computer's own copies of them. `client.system` is the daemon's word that Timon signed or ships it: another plugin that takes the id earns nothing. */
 export function anchoredHere<L extends PluginIdentity>(locals: readonly L[]): L[] {

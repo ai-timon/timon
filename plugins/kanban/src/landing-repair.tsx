@@ -55,7 +55,7 @@ export function RepairChip({ landing }: { landing: Landing }): ReactElement | nu
   if (r.running) {
     const title = t('landings.repair.runningTitle', { kind: repairLabel(r.running.kind), ...counts });
     return (
-      <span data-repair-chip="running" title={title} className={cn(CHIP, 'bg-amber-500/15 text-amber-700 dark:text-amber-300')}>
+      <span data-repair-chip="running" title={title} className={cn(CHIP, 'bg-warning/10 text-warning')}>
         <LoaderCircle className="size-3 animate-spin [animation-duration:2s]" aria-hidden />
         {t('landings.repair.running', counts)}
       </span>

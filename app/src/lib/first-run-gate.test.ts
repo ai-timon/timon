@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIRST_RUN_PATH, MAIN_AGENT_REPAIR_PATH, WELCOME_PATH, firstRunTarget, schemeFollowsSystem, firstRunScheme } from './first-run-gate';
+import { canOfferSetupRestart, FIRST_RUN_PATH, MAIN_AGENT_REPAIR_PATH, WELCOME_PATH, firstRunTarget, schemeFollowsSystem, firstRunScheme } from './first-run-gate';
 
 /**
  * The real journey of 04/09/2026, the one nobody had played: package
@@ -13,7 +13,7 @@ test('the "account created → home" journey goes through the onboarding', () =>
   // 2. Account created, the login page sends to the home page…
   assert.equal(firstRunTarget({ pathname: '/', firstRun: true }), FIRST_RUN_PATH);
   // 3. …and every other page of the product sends there too.
-  for (const page of ['/dashboard', '/missions', '/chat', '/plugins', '/settings/general']) {
+  for (const page of ['/dashboard', '/missions', '/chat', '/marketplace', '/settings/general']) {
     assert.equal(firstRunTarget({ pathname: page, firstRun: true }), FIRST_RUN_PATH);
   }
   // 4. Neither the journey nor the repair screen send back to themselves.
@@ -121,4 +121,13 @@ test('the onboarding opens dark for everyone, whatever the OS, until someone pic
     globals.window = { matchMedia: () => ({ matches: light }), sessionStorage: { getItem: () => null } };
     try { assert.equal(firstRunScheme(), 'dark', `OS ${light ? 'light' : 'dark'}: dark`); } finally { delete globals.window; }
   }
+});
+
+test('a browser offers a pending restart only once the daemon can accept it', () => {
+  const pending = { restartOnboarding: true };
+  assert.equal(canOfferSetupRestart(undefined), false);
+  assert.equal(canOfferSetupRestart({ ...pending, mainAgentOnboarding: true, teamOnboarding: true }), false);
+  assert.equal(canOfferSetupRestart({ ...pending, teamOnboarding: true }), false);
+  assert.equal(canOfferSetupRestart(pending), true);
+  assert.equal(canOfferSetupRestart({ restartOnboarding: false }), false);
 });

@@ -12,7 +12,7 @@
  * at a host of the caller's choosing.
  */
 import type { Request, Response, Router } from 'express';
-import type { McpSummary } from '../../../orchestrator/src/mcp.js';
+import type { McpSummary } from '../../../packages/sdk/system/index.js';
 import { appCatalog, appEntry, appServerId } from './catalog.js';
 import type { AppEntry } from './schema.js';
 import { timon } from './timon.js';
@@ -46,9 +46,38 @@ function viewOf(entry: AppEntry, servers: ReadonlyMap<string, McpSummary>): AppV
   };
 }
 
-export function listAppViews(): AppView[] {
+export function listAppViews(catalog: readonly AppEntry[] = appCatalog()): AppView[] {
+  // One read of the servers for the whole catalogue, whatever its size.
   const servers = new Map(timon.mcp.listMcp().map((s) => [s.id, s]));
-  return appCatalog().map((entry) => viewOf(entry, servers));
+  return catalog.map((entry) => viewOf(entry, servers));
+}
+
+/** An endpoint without what does not name it: user info, query, fragment and the last slash. */
+function endpoint(address: string): string | null {
+  try {
+    const url = new URL(address);
+    return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The servers a person added by address that reach an entry's own endpoint, by
+ * id: the list shows them with that service's mark. The slug only: a server's
+ * address may carry a key, and the list never sends one.
+ */
+export function sameEndpoint(catalog: readonly AppEntry[] = appCatalog()): Record<string, string> {
+  const slugs = new Map(catalog.map((entry) => [endpoint(entry.mcp.url), entry.slug]));
+  const found: Record<string, string> = {};
+  for (const { id, transport_type, app_slug } of timon.mcp.listMcp()) {
+    if (transport_type !== 'http' || app_slug) continue;
+    const transport = timon.mcp.getMcp(id)?.transport;
+    const address = transport?.type === 'http' ? endpoint(transport.url) : null;
+    const slug = address ? slugs.get(address) : undefined;
+    if (slug) found[id] = slug;
+  }
+  return found;
 }
 
 // A header value: no line break (header injection), a bound that no real key reaches.
@@ -74,18 +103,21 @@ function rejectAppWrite(req: Request, res: Response): boolean {
   return rejectIfDenied(req, res, 'mcp:manage');
 }
 
-export function registerMcpAppsRoutes(router: Router): void {
+/**
+ * `catalog`: what the list shows, the shipped one but for a test of its size.
+ * The default loads it here: a reviewed entry that no longer validates stops
+ * the package now, not a request later.
+ */
+export function registerMcpAppsRoutes(router: Router, catalog: readonly AppEntry[] = appCatalog()): void {
   const { apiError } = timon.kit;
   const { auditRequest, rejectOverride, requireAuth } = timon.identity;
   const { deleteMcp, getMcp, globalRefusal, upsertMcp } = timon.mcp;
   const { createSecret, deleteSecret, vaultEnabled } = timon.secrets;
   const connect = connectBody();
-  // A reviewed entry that no longer validates stops the package here, not a request later.
-  appCatalog();
 
   router.get('/api/mcp-apps', (req, res) => {
     if (!requireAuth(req, res)) return;
-    res.json({ apps: listAppViews(), vault: vaultEnabled() });
+    res.json({ apps: listAppViews(catalog), vault: vaultEnabled(), same_endpoint: sameEndpoint(catalog) });
   });
 
   router.post('/api/mcp-apps/:slug/connect', (req, res) => {

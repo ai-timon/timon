@@ -44,10 +44,12 @@ import { rowHandover } from '@/lib/layout-handover';
 import { leftoverNavScope, navPinnedOf, resolvedNavScope, sharedNavScope } from '@/lib/workspace-scope';
 import { useLayoutSeed, useSeededNavScope } from '@/components/layout-seeds';
 import { useColorScheme } from '@/components/theme-provider';
+import { computerAccess } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/brand-logo';
 import { toggleBrowserPanel } from '@/lib/browser-panel-bus';
 import { useBuiltInBrowser } from '@/lib/native-browser';
+import { useEmbeddedBrowserAgent } from '@/hooks/use-embedded-browser-agent';
 import { InstanceBadge, useInstance } from '@/components/instance-provider';
 import { NavChromeProvider, useNavExpandedHolds } from '@/components/nav-link';
 import { ChromeCorners } from '@/components/chrome-corners';
@@ -57,6 +59,7 @@ import { NavFooter } from '@/components/nav-footer';
 import { WidgetZone } from '@/components/widget-host/widget-zone';
 import { t } from '@/lib/i18n';
 import { NativeViewCover } from '@/lib/native-view-cover';
+import { phoneBarHostRef } from '@/lib/phone-bar';
 
 // No entry list left in this file since U.10: every row of the rail — the
 // main group, the divider, the secondary group — is a `nav.item` registered
@@ -74,6 +77,13 @@ const NAV_W_MOBILE = '0px';
 // Must match the Tailwind `md` breakpoint used on the desktop variants
 // below: both describe the same boundary.
 const MOBILE_MQ = '(max-width: 767px)';
+/**
+ * Every row of the drawer, whoever paints it (a plugin's own link, the machine
+ * switcher, an editor row): one height, a finger's. Never shrunk: rows that
+ * clip their label gave way to a list taller than the screen, down to 18px.
+ */
+const DRAWER_ROWS = 'flex shrink-0 flex-col gap-0.5 [&_:is(a,button)]:min-h-11 [&_:is(a,button)]:shrink-0 [&_:is(a,button)]:text-[14px]';
+const DRAWER_ROW = 'flex items-center gap-3 whitespace-nowrap rounded-md px-3 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
 
 // Set once a rail has hydrated in this document. Every later mount is a client
 // navigation, which has no server markup to match: it can paint its real state
@@ -225,7 +235,7 @@ export function VerticalNav({
       aria-label={editing ? t('nav.customizeDone') : t('nav.customize')}
       title={editing ? t('nav.customizeDone') : t('nav.customize')}
       className={cn(
-        'flex shrink-0 items-center gap-3 whitespace-nowrap rounded-md p-2 text-[12.5px] transition-colors hover:bg-muted hover:text-foreground',
+        labelled ? DRAWER_ROW : 'flex shrink-0 items-center gap-3 whitespace-nowrap rounded-md p-2 text-[12.5px] transition-colors hover:bg-muted hover:text-foreground',
         editing ? 'text-primary' : 'text-muted-foreground',
       )}
     >
@@ -242,11 +252,13 @@ export function VerticalNav({
 
   const isLight = mounted && resolvedTheme === 'light';
   const builtInBrowser = useBuiltInBrowser();
+  const embeddedBrowser = useEmbeddedBrowserAgent();
 
   return (
     <>
       {/* Desktop rail — unchanged: collapsed, expands on hover, pinnable. */}
       <nav
+        {...computerAccess('act')}
         ref={railRef}
         aria-label={t('nav.mainNav')}
         onMouseEnter={() => setHovered(true)}
@@ -325,6 +337,7 @@ export function VerticalNav({
       {/* Mobile drawer — enters from the right, under the thumb. Always
           mounted (translated off-screen): an unmounted drawer can't animate. */}
       <nav
+        {...computerAccess('act')}
         aria-label={t('nav.mainNav')}
         aria-hidden={!mobileOpen}
         className={cn(
@@ -334,7 +347,7 @@ export function VerticalNav({
       >
         {/* Always mounted: it covers the native browser view only while it slides in (TIM-0130). */}
         {mobileOpen && isMobile && <NativeViewCover />}
-        <div className="flex shrink-0 items-center justify-between px-3 py-2">
+        <div className="flex shrink-0 items-center justify-between py-0.5 pl-5 pr-1 pt-[calc(env(safe-area-inset-top,0px)+0.125rem)]">
           <div className="flex items-center gap-1.5">
             <BrandLogo className="h-5" alt={instance.displayName} />
             <InstanceBadge />
@@ -343,58 +356,70 @@ export function VerticalNav({
             type="button"
             onClick={() => closeRef.current?.()}
             aria-label={t('nav.closeMenu')}
-            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="grid size-11 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <X className="size-4" />
+            <X className="size-5" />
           </button>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2">
-          <NavChromeProvider value={{ expanded, forceLabel: true, ...items }}>
-            <NavItems stored={stored} onLayoutChange={onLayoutChange} onDraggingChange={setDragging} />
-          </NavChromeProvider>
-          <div className="mt-1">{editButton(true)}</div>
+        {/* One scroll for the whole menu, one gap between its groups (the same
+            as a separator's inside the list). */}
+        <div
+          data-nav-drawer=""
+          data-header-scroll="ignore"
+          className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-2 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-1"
+        >
+          {/* What the single bar of a phone does not show (`lib/phone-bar.ts`):
+              the quotas and the other widgets of the top bar. */}
+          {isMobile && <div ref={phoneBarHostRef.menu} data-phone-menu="" className="flex shrink-0 flex-wrap items-center gap-1 px-1.5 empty:hidden" />}
+
           {/* The mobile drawer renders no sidebar widget, plugin or native:
               they carry the same sort ids as the desktop rail, and the same id
               twice in one `DndContext` breaks drag and drop. A widget placed
               there therefore stays invisible on mobile. That already held for
               native ones; since the host also places slot entries, a
               `SlotRegion` here would paint them a second time. */}
-        </div>
+          <div className={DRAWER_ROWS}>
+            <NavChromeProvider value={{ expanded, forceLabel: true, ...items }}>
+              <NavItems stored={stored} onLayoutChange={onLayoutChange} onDraggingChange={setDragging} />
+            </NavChromeProvider>
+          </div>
 
-        <NavFooter expanded={expanded} forceLabel hidden={hidden} editing={editing} stored={stored} />
+          <NavFooter expanded={expanded} forceLabel hidden={hidden} editing={editing} stored={stored} className={DRAWER_ROWS} />
 
-        {/* The browser toggle and theme toggle live here on mobile: the
-            header doesn't have the width to carry them plus the hamburger. */}
-        {pathname === '/chat' && builtInBrowser && <button
-          type="button"
-          onClick={() => {
-            closeRef.current?.();
-            toggleBrowserPanel();
-          }}
-          className="mx-2 mt-1 flex shrink-0 items-center gap-3 whitespace-nowrap rounded-md px-3 py-2.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        >
-          <Globe className="size-4 shrink-0" />
-          <span>{t('nav.browser')}</span>
-        </button>}
-        {/* Always labelled in the drawer: no hover on a touch screen. No pin
-            either — the drawer has nothing to pin. */}
-        <button
-          type="button"
-          onClick={() => {
-            const scheme = isLight ? 'dark' : 'light';
-            setTheme(scheme);
-            void fetch('/api/ui/prefs', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scheme }) });
-          }}
-          className="mx-2 mt-1 flex shrink-0 items-center gap-3 whitespace-nowrap rounded-md px-3 py-2.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        >
-          {isLight ? <Moon className="size-4 shrink-0" /> : <Sun className="size-4 shrink-0" />}
-          <span>{isLight ? t('nav.darkTheme') : t('nav.lightTheme')}</span>
-        </button>
-        <div className="shrink-0 p-2">
-          <NavChromeProvider value={{ expanded, forceLabel: true }}>
-            <SettingsNavLink onOpen={() => closeRef.current?.()} />
-          </NavChromeProvider>
+          <div className={DRAWER_ROWS}>
+            {editButton(true)}
+            {/* The browser toggle and theme toggle live here on mobile: the
+                header doesn't have the width to carry them plus the hamburger. */}
+            {(pathname === '/chat' || embeddedBrowser) && builtInBrowser && <button
+              type="button"
+              onClick={() => {
+                closeRef.current?.();
+                toggleBrowserPanel();
+              }}
+              className={DRAWER_ROW}
+            >
+              <Globe className="size-4 shrink-0" />
+              <span>{t('nav.browser')}</span>
+            </button>}
+            {/* Always labelled in the drawer: no hover on a touch screen. No pin
+                either — the drawer has nothing to pin. */}
+            <button
+              type="button"
+              onClick={() => {
+                const scheme = isLight ? 'dark' : 'light';
+                setTheme(scheme);
+                void fetch('/api/ui/prefs', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scheme }) });
+              }}
+              className={DRAWER_ROW}
+            >
+              {isLight ? <Moon className="size-4 shrink-0" /> : <Sun className="size-4 shrink-0" />}
+              <span>{isLight ? t('nav.darkTheme') : t('nav.lightTheme')}</span>
+            </button>
+            <NavChromeProvider value={{ expanded, forceLabel: true }}>
+              <SettingsNavLink onOpen={() => closeRef.current?.()} />
+            </NavChromeProvider>
+          </div>
         </div>
       </nav>
     </>

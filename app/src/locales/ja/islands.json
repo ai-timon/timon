@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "ウィジェット"
     },
+    "pageColumn": {
+      "title": "列",
+      "home": "ページの横に戻す",
+      "absent": "この列は、ここで開いていないページのものです。閉じるか、横にそのページを開いてください。"
+    },
     "widgetCard": {
       "title": "ウィジェット",
       "missing": "ウィジェット {widget} はここでは利用できません。"
@@ -21,9 +26,11 @@
     },
     "tabs": "アイランドのタブ",
     "close": "閉じる",
+    "closeIsland": "このアイランドを閉じる",
     "closeTab": "{title} を閉じる",
     "detach": "ウィンドウで開く",
     "resize": "サイズを変更",
+    "resizeLine": "任意の方向にドラッグして両方の線を移動",
     "unavailable": "コンテンツを利用できません — {plugin}",
     "refused": {
       "maxIslands": "アイランドは最大 8 個",
@@ -45,7 +52,12 @@
       "root": "{title} をワークスペースの端に沿って開きました",
       "closed": "{title} を閉じました",
       "float": "{title} をポップアップとして開きました",
-      "minimized": "{title} を最小化しました"
+      "minimized": "{title} を最小化しました",
+      "between": "{title} を 2 つのアイランドの間に挿入しました",
+      "shown": "{title}、{count} 件中 {position} 件目",
+      "swap": "{title} と {target} を入れ替えました",
+      "column": "{title} をサイドカラムに配置しました",
+      "slot": "{title} を空きスペースに配置しました"
     },
     "openIn": {
       "menu": "分割して開く",
@@ -71,16 +83,30 @@
       "top": "{target} の上に重ねる",
       "bottom": "{target} の下に重ねる",
       "center": "{target} にタブを追加",
-      "root": {
-        "left": "左に新しい列",
-        "right": "右に新しい列",
-        "top": "上に新しい行",
-        "bottom": "下に新しい行"
+      "stack": "{target} とタブで重ねる",
+      "column": {
+        "left": "左のサイドカラム",
+        "right": "右のサイドカラム"
       },
-      "float": "ポップアップで開く (Alt)"
+      "swap": "{target} と入れ替え",
+      "slot": "ここに配置",
+      "root": {
+        "left": "左に全高の列",
+        "right": "右に全高の列",
+        "top": "上に全幅の行",
+        "bottom": "下に全幅の行"
+      },
+      "float": "ポップアップで開く (Alt)",
+      "between": {
+        "column": "この列の 2 つの間に挿入",
+        "row": "2 つの間に横並びで挿入"
+      }
     },
     "drag": {
-      "island": "ドラッグしてこのアイランドを移動"
+      "island": "ドラッグしてこのアイランドを移動",
+      "popup": "ドラッグしてこのポップアップを移動。Shift を押しながらドラッグするとドッキングできます。",
+      "dockKey": "Shift でドッキング",
+      "dockEdge": "アイランドの上か端に移動するとドッキング"
     },
     "chat": {
       "title": "チャット",
@@ -111,8 +137,8 @@
       "gone": "配置「{name}」は削除されたため、何も変更していません",
       "stale": "提案の後にこの配置が削除されたため、何も変更していません。"
     },
-    "menu": "アイランドの操作",
     "move": {
+      "island": "このアイランドを移動",
       "keys": "M: このタブを移動 · Shift+M: アイランドを移動",
       "start": "{title} を移動中。矢印キーでアイランド、Tab で場所を選び、Enter で配置、Escape でキャンセルします。",
       "hint": "矢印: アイランド · Tab: 場所 · Enter: 配置 · Esc: キャンセル",
@@ -120,6 +146,11 @@
     },
     "file": {
       "title": "ファイル"
+    },
+    "slot": {
+      "label": "空きスペース",
+      "close": "この空きスペースを閉じる",
+      "closed": "空きスペースを閉じました"
     },
     "popup": {
       "open": "{title} をポップアップで開く",
@@ -130,6 +161,10 @@
       "minimize": "最小化",
       "restore": "{title} を再表示",
       "minimized": "最小化したポップアップ"
+    },
+    "header": {
+      "hide": "ヘッダーを隠す",
+      "show": "ヘッダーを常に表示"
     },
     "glass": {
       "menu": "ガラス",

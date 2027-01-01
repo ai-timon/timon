@@ -552,6 +552,10 @@
   "appearance": {
     "title": "外観",
     "dockIconRow": "Timon 実行中のアイコン",
+    "phoneTitle": "このスマートフォン",
+    "hand": "持つ手",
+    "handRight": "右",
+    "handLeft": "左",
     "themeLayoutTitle": "テーマとレイアウト",
     "tintNative": "標準のグレー",
     "tintLightTitle": "ライトモードの色合い",
@@ -705,6 +709,10 @@
     "menu": {
       "title": "インターフェースをカスタマイズ",
       "addWidget": "ウィジェットを追加",
+      "addColumn": {
+        "left": "左のカラムを追加",
+        "right": "右のカラムを追加"
+      },
       "focusMode": "集中モード",
       "done": "完了",
       "presets": {
@@ -781,6 +789,8 @@
   },
   "browserToggle": {
     "close": "ブラウザーを折りたたむ",
+    "closeFor": "{agent} のブラウザーを折りたたむ",
+    "openFor": "{agent} のブラウザーを開く",
     "open": "ブラウザーを開く"
   },
   "agentTrash": {
@@ -971,6 +981,11 @@
     "countFailed": "失敗 {count}",
     "countRetrying": "再試行中 {count}",
     "countQueued": "待機中 {count}",
+    "listener": {
+      "connecting": "接続中",
+      "online": "オンライン",
+      "error": "未接続"
+    },
     "disabled": "無効",
     "handledBy": "担当: {agent}",
     "ownedBy": "所有者: {name}",
@@ -1101,7 +1116,7 @@
         "appearance": "外観",
         "language": "言語",
         "notifications": "通知",
-        "voice": "音声入力",
+        "voice": "音声",
         "terminal": "ターミナル"
       },
       "models": {
@@ -1131,6 +1146,7 @@
       "network": {
         "webui": "Web インターフェース",
         "devices": "デバイス",
+        "mobile-app": "モバイルアプリ",
         "urls": "URL とプッシュ",
         "browser": "ブラウザー"
       },
@@ -1161,7 +1177,7 @@
         "appearance": "テーマ ダーク ライト モード 色 配色 パレット 外観 見た目 スキン theme dark light colors",
         "language": "言語 ロケール 日本語 英語 翻訳 language locale english translation",
         "notifications": "プッシュ 通知 アラート ブラウザー サウンド 音 バッジ push alerts sound",
-        "voice": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live",
+        "voice": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話",
         "terminal": "シェル コンソール ターミナル フォント shell console pty font"
       },
       "models": {
@@ -1195,6 +1211,7 @@
       "network": {
         "webui": "リモートアクセス tailscale 公開 ポート LAN 待ち受け パスワード 共有 remote access public port",
         "devices": "デバイス ペアリング コード 承認 取り消し 接続済み マシン リモート スマートフォン タブレット セッション device pairing",
+        "mobile-app": "モバイル アプリ スマートフォン 携帯 iphone ios android qr コード リレー tailscale cloudflare ペアリング 接続 スキャン 通知",
         "urls": "URL ドメイン traefik https http ホスト オリジン プッシュ vapid domain host",
         "browser": "chrome devtools playwright プロキシ docker イメージ Web proxy image"
       },
@@ -1460,7 +1477,9 @@
       "taskBlocked": "タスクがブロックされました",
       "taskReturn": "タスクの更新",
       "missionReturn": "ミッションの報告",
-      "agentMessage": "エージェントのメッセージ"
+      "agentNote": "エージェントへの連絡",
+      "agentMessage": "エージェントのメッセージ",
+      "welcomeRetry": "利用上限後の再試行"
     },
     "returnCard": {
       "details": "詳細",
@@ -1471,6 +1490,8 @@
       "inProgress": "進行中",
       "missionEnded": "ミッション終了",
       "missionFailed": "ミッション失敗",
+      "needsDecision": "判断が必要",
+      "noConclusion": "結論なしで停止",
       "verdictPass": "承認",
       "verdictChanges": "変更を要求",
       "verdictUnknown": "判定なし",
@@ -1542,8 +1563,6 @@
     "sessionlessTurn": "{backend} はセッションを保持しません。各メッセージは以前のターンなしで始まります。",
     "triggerCreatedUnattended": "この会話はバイパスで動作しているため、トリガー「{name}」をカードなしで作成しました。実行内容: {scripts}。トリガーページで確認するか、オフにしてください。",
     "triggerCreatedUnattendedNoScript": "この会話はバイパスで動作しているため、トリガー「{name}」をカードなしで作成し、オンにしました。トリガーページで確認するか、オフにしてください。",
-    "computerUseGranted": "この会話はバイパスモードで動作しているため、確認なしで {agent} のコンピューター操作を許可しました：{apps}。",
-    "computerUseGrantedOff": "この会話はバイパスモードで動作しているため、確認なしで {agent} のコンピューター操作をオフにしました。",
     "askUserUnrenderable": "エージェントの質問フォームを表示できませんでした — {defect}",
     "invalidPayload": "無効なペイロード",
     "usageLimitReached": "使用量の上限に到達 — {errText}",
@@ -1661,30 +1680,27 @@
     "contextWindowUsedUnknown": "直前のターンで使用したコンテキストウィンドウ ({used} トークン — モデルのウィンドウは不明)",
     "leftRail": "チャットの左列",
     "rightRail": "チャットの右列",
-    "collapseRail": "レールを折りたたむ",
-    "collapseRailHint": "レールを折りたたむ — チャットの幅が広がります",
+    "collapseRail": "端に折りたたむ",
+    "collapseRailHint": "画面の端に折りたたむ — チャットの幅が広がります",
     "showRail": "折りたたんだ列を表示",
     "openLeftColumn": "左列を開く",
     "openRightColumn": "右列を開く",
     "openMissions": "ミッション一覧を開く",
     "missionsPanel": "ミッション",
+    "phonePages": "会話とその列",
     "swapColumns": "列を入れ替え",
     "columnMenu": "{column}: 列のメニュー",
     "swapColumnsHint": "チャットの 2 つの列を入れ替えます",
+    "moveColumn": "列を移動…",
+    "moveColumnHint": "矢印キーで移動します。マウスでは列の上端の線をドラッグします",
     "columnMenuHint": "右クリック: 列のオプション",
-    "columnTabs": "列のタブ",
-    "columnTab": "タブ {n}",
-    "columnTabEmpty": "タブ {n} — 空",
-    "columnTabCards": "タブ {n} — {titles}",
-    "addColumnTab": "この列にタブを追加",
-    "closeColumnTab": "このタブを閉じる",
-    "closeColumnTabHint": "このタブを閉じる — カードは最初のタブに移動します",
-    "resizeColumn": "{column}: サイズ変更 — ドラッグするか矢印キーを使います。もう一方の列も追従します。この列だけを変えるには Ctrl を押したまま操作します。ダブルクリックで既定の幅に戻ります",
+    "columnDragHint": "ドラッグ: 列を移動",
+    "resizeColumn": "{column}: サイズ変更 — ドラッグするか矢印キーを使います。Ctrl（Mac では ⌘）を押したまま操作すると、もう一方の列も左右対称に動きます。ダブルクリックで既定の幅に戻ります",
     "resizeThread": "会話: サイズ変更 — ドラッグするか矢印キーを使います。ダブルクリックで自動の幅に戻ります",
-    "addColumn": "列を追加",
-    "addColumnHint": "この列の横に 2 つ目の列を追加します — 画面が狭すぎるときはタブにまとめられます",
+    "addColumn": "横に列を追加",
+    "addColumnHint": "この列の横に 2 つ目の列を表示します — 画面が狭すぎるときは上部の短い線にまとめられます",
     "removeColumn": "この列を削除",
-    "removeColumnHint": "この列を削除 — カードは最初の列のタブに残ります",
+    "removeColumnHint": "この列を削除 — ウィジェットは最初の列の短い線の中に残ります",
     "secondColumn": "{column} — 2 列目",
     "noMissionForRole": "ロール「{role}」のミッションはありません。",
     "agentAwaitingAuth": "エージェントが承認を待っています — クリックして移動",
@@ -1725,6 +1741,7 @@
     "originMissionReturn": "ミッションの報告",
     "originDispatcher": "タスクの指示",
     "originFork": "フォーク",
+    "originChannel": "メッセージング",
     "originSystem": "システム",
     "handover": {
       "titleRecovery": "ネイティブセッションを利用できません",
@@ -2007,6 +2024,7 @@
     "permissionsSelfBadge": "独自に権限を管理",
     "permissionsSelfBadgeHint": "このエージェントはツール使用を自分で判断します: 自身の設定によるサンドボックスが適用され、TIMON は許可/拒否カードを表示しません。",
     "permissionModeLabel": "権限モード",
+    "permissionHintFree": "OpenCode の無料モデルでは、Timon はコマンドの実行前に確認します。バイパスモードでは確認なしで実行します。",
     "permissionModeIgnored": "このモードは無視されます: バックエンドは独自の権限設定を適用します。opencode の場合は、opencode.json ファイルの permission キーを編集してください。",
     "identifier": "技術的な識別子",
     "identifierHint": "フォルダー名。メッセージとタスクで使われます",
@@ -2029,6 +2047,10 @@
     "topbarCenterWidgets": "上部バーの中央"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "列",
+      "description": "1 か所に複数のウィジェット列をまとめます。各列に好きなものを積み重ね、上のバーで切り替えます。"
+    },
     "clock": {
       "title": "時計",
       "description": "時刻と日付。"
@@ -2083,6 +2105,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "列",
+      "numbered": "列 {n}",
+      "add": "列を追加",
+      "rename": "この列の名前を変更",
+      "remove": "この列を削除",
+      "name": "列の名前",
+      "placed": "{title} を列に配置しました。"
+    },
     "placeholder": {
       "title": "ここにウィジェットを",
       "add": "ウィジェットを追加",
@@ -2126,9 +2157,8 @@
       "dropped": "{title} を配置しました。",
       "cancelled": "{title} の移動をキャンセルしました。"
     },
-    "style": "ウィジェットの外観",
+    "style": "外観",
     "followSiteStyle": "サイトのスタイルに従う",
-    "settings": "ウィジェットの設定",
     "settingsFor": "{title} の設定",
     "delete": "削除",
     "removed": "{title} を削除しました",
@@ -2744,10 +2774,8 @@
       "close": "閉じる"
     },
     "choice": {
-      "title": "音声入力エンジン",
-      "intro": "{machine} で、チャットとコックピットの音声モードで音声入力を行うエンジン。",
+      "title": "エンジン",
       "auto": "自動",
-      "autoHint": "Timon 独自のエンジンを優先。ブラウザーでは、プラグインよりも先にブラウザーの認識機能を使います。",
       "webSpeech": "ブラウザー (Web Speech)",
       "webSpeechHint": "ブラウザーの音声認識機能。Chrome と Edge は音声をそれぞれのベンダーのサービスに送信します。",
       "unavailableOption": "{engine} (利用不可)",
@@ -2804,15 +2832,15 @@
       }
     },
     "settings": {
-      "title": "ローカルの音声入力 (デスクトップアプリ)",
+      "models": "モデル",
+      "manage": "管理",
       "description": "デスクトップアプリでは、音声入力はこのコンピューター上で実行され、音声が外部に出ることはありません。一度だけダウンロードする {size} の音声モデルを使います。",
       "descriptionNoSize": "デスクトップアプリでは、音声入力はこのコンピューター上で実行され、音声が外部に出ることはありません。一度だけダウンロードする音声モデルを使います。",
       "notDownloaded": "音声モデルはダウンロードされていません。",
       "delete": "音声モデルを削除"
     },
     "voice": {
-      "intro": "デスクトップアプリでは、音声入力はこのコンピューター上で実行され、音声が外部に出ることはありません。音声モデルは一度だけダウンロードされ、このコンピューターに保存されます。",
-      "language": "音声入力の言語",
+      "language": "言語",
       "auto": "自動",
       "languageHint": "音声入力の言語は {language} です。インストールされていれば、その言語に最も強いモデルを使います。",
       "languageAutoHint": "「自動」ではモデルが言語を推測します。短い文では英語に切り替わることがあります。",
@@ -2904,10 +2932,8 @@
   },
   "voiceSettings": {
     "title": "音声入力",
-    "graceHint": "言いよどんでも音声入力は続きます: {seconds} 秒間無音が続くか、停止するとすぐに終了します。",
     "pushToTalk": "キーを押している間だけ話す",
     "pushToTalkDescription": "キーを押している間は音声入力が開き、離すとすぐに閉じます。オフの場合は、マイクボタンで切り替えます。",
-    "key": "キー",
     "keyDescription": "押し続けたいキーを押してください。Escape でキャンセル。文字を入力するキーは使えません — メッセージの入力を妨げるためです。",
     "changeKey": "キーを変更",
     "capturing": "キーを押してください…",
@@ -3007,6 +3033,7 @@
       "ok": "エンドポイントが応答し、キーを受け付けました。",
       "okModels": "エンドポイントが応答し、キーを受け付けました — モデルが {count} 個見つかりました。",
       "keyRefused": "エンドポイントは応答しましたが、キーを拒否しました (HTTP {status})。",
+      "managementKey": "これは管理キーです。他のキーを管理するためのもので、モデルは実行できません。通常の API キーを作成して使用してください。",
       "unreachable": "このアドレスから応答がありません。",
       "unexpected": "エンドポイントはモデル一覧に HTTP {status} を返しました: キーを確認できませんでした。",
       "noListing": "エンドポイントは応答しましたが、このアドレスではモデルを一覧表示しません — 下で自分で指定してください。"
@@ -3045,38 +3072,16 @@
       "tasks": "待機中のタスク"
     }
   },
-  "gptLiveSettings": {
-    "title": "GPT-Live の会話",
-    "description": "自然なターン交代と割り込みで、ミッションと声で話せます。音声は OpenAI GPT-Live が担当し、作業と回答の記述はミッション自身のエージェントがチャットで行います。",
-    "enable": "会話モードを有効にする",
-    "enableDescription": "チャットのマイクの横に会話ボタンを追加します。試験的な機能です。Codex の ChatGPT サインインを使い、ご利用プランの上限内で動作します。",
-    "toggleFailed": "設定を変更できませんでした。",
-    "pace": "話す速さ",
-    "paceCalm": "ゆっくり",
-    "paceNormal": "標準",
-    "paceFast": "速い",
-    "codexChecking": "Codex を確認しています…",
-    "codexUnavailable": "Codex の状態を読み取れませんでした。",
-    "codexCliMissing": "このコンピューターに Codex CLI がインストールされていません。",
-    "codexCliOutdated": "Codex {version} は古すぎます。{required} 以降に更新してください。",
-    "codexNoAccount": "利用できる Codex アカウントがありません。",
-    "codexSignedOut": "Codex が ChatGPT でサインインしていません。",
-    "codexReady": "準備完了：ChatGPT のサインインを使用します（Codex {version}）。"
-  },
-  "gptLive": {
-    "start": "音声会話を開始 (GPT-Live)",
+  "voiceCall": {
+    "start": "音声会話を開始",
     "stop": "音声会話を終了",
     "connecting": "音声会話に接続中…",
     "live": "音声会話中",
-    "errorMic": "マイクへのアクセスが拒否されました。",
-    "errorGeneric": "音声会話を開始できませんでした: {detail}",
-    "errorDropped": "音声会話が中断されました。",
-    "mediaTitle": "Timon の音声会話",
-    "silent": "この端末では音声が再生されていません。",
-    "hear": "タップして音声を聞く",
-    "voiceTag": "音声",
-    "voiceUserHint": "GPT-Live の会話中に話した内容 (文字起こし)",
-    "voiceAgentHint": "GPT-Live が読み上げた内容"
+    "dictationStopped": "音声入力を停止しました: 音声通話がマイクを使用しています。",
+    "dictationBlocked": "音声通話がマイクを使用しています。音声入力するには通話を終了してください。",
+    "tag": "音声",
+    "userHint": "音声会話中に話した内容 (文字起こし)",
+    "agentHint": "音声会話中に読み上げた内容"
   },
   "triggersPage": {
     "actions": {
@@ -3153,7 +3158,8 @@
     },
     "failure": {
       "expired": "サインインに時間がかかりすぎたため停止しました。最初からやり直してください。",
-      "cancelled": "サインインはキャンセルされました。",
+      "cancelled": "このサインインは、Timon の別のウィンドウまたはタブから停止されました。最初からやり直してください。",
+      "lost": "このサインインは Timon に残っていません。別の場所でやり直されたか、Timon が再起動しました。最初からやり直してください。",
       "code_rejected": "プロバイダーがそのコードを拒否しました。最初からやり直し、新しいページのコードを貼り付けてください。",
       "duplicate": "このサブスクリプションは、このマシンの別のアカウントですでにサインインしています。",
       "mismatch": "このアカウントは {identity} のものです: そのサブスクリプションでサインインするか、別のアカウントを追加してください。",
@@ -3177,7 +3183,7 @@
   },
   "missionTitles": {
     "title": "会話のタイトル",
-    "description": "開いた会話には、最初の返信の終わりに短いタイトルが付き、ミッション一覧に表示されます。書くモデルを選んでください: 「自動」は会話のバックエンドで最も軽いモデルを使います。リモートで提供されるバックエンドではできません。",
+    "description": "開いた会話には、最初の返信が始まるときに短いタイトルが付き、ミッション一覧に表示されます。書くモデルを選んでください: 「自動」は会話のバックエンドで最も軽いモデルを使います。リモートで提供されるバックエンドではできません。",
     "quotaNote": "生成されるタイトルごとに選択したバックエンドのクォータまたはクレジットを消費し、会話の最初のメッセージがそのバックエンドに送信されます。",
     "model": "タイトルのモデル",
     "mode": "タイトルのモデル設定",
@@ -3238,6 +3244,10 @@
       "skip": "この手順をスキップ",
       "restart": "会話をやり直す",
       "skipFailed": "この手順をスキップできませんでした。しばらくしてからもう一度お試しください。",
+      "limit": {
+        "reached": "{name} が利用上限に達しました。",
+        "reachedUntil": "{name} が利用上限に達しました（再開: {time}）。"
+      },
       "tool_error": {
         "title": "アシスタントが Timon を使えません",
         "body": "リクエストが拒否されているため、アシスタントは自分のセットアップを完了できません。この手順をスキップしてください: 名前や性格は後からアシスタントのページで設定できます。"
@@ -3264,7 +3274,44 @@
     "voiceStop": "音声入力を停止",
     "send": "送信",
     "toTour": "Timon を見て回りましょう…",
-    "starting": "アシスタントを起動しています…",
+    "answerKept": "回答は保存されています。AI の準備ができしだい送信されます。",
+    "first": {
+      "asked": "{hello}{question}",
+      "hello": "{name}さん、こんにちは！",
+      "helloPlain": "こんにちは！",
+      "assist": {
+        "question": "何から始めましょうか？",
+        "week": "1 週間の予定を立てる",
+        "list": "ばらばらの ToDo リストを整理する",
+        "meeting": "会議の準備をする"
+      },
+      "code": {
+        "question": "どのプロジェクトを見ましょうか？",
+        "demo": "デモプロジェクト",
+        "demoHint": "私の仕事ぶりを見るための小さなプロジェクト",
+        "folder": "自分のコンピューターのフォルダー",
+        "folderHint": "パスを教えてください",
+        "page": "まだプロジェクトがないので、小さな Web ページを作る"
+      },
+      "watch": {
+        "question": "どのトピックを追いかけましょうか？",
+        "ai": "仕事における AI",
+        "news": "自分の業界のニュース",
+        "competitors": "競合他社"
+      },
+      "write": {
+        "question": "何を書きましょうか？",
+        "email": "書きにくいメール",
+        "post": "LinkedIn の投稿",
+        "minutes": "会議の議事録"
+      },
+      "custom": {
+        "question": "何をお手伝いしましょうか？",
+        "email": "メールを書く",
+        "week": "1 週間を整理する",
+        "show": "できることを見せて"
+      }
+    },
     "name": {
       "title": "アシスタントの名前は何にしますか？",
       "submit": "アシスタントに会う",
@@ -3279,6 +3326,15 @@
       "title": "アシスタントはまだ起動できません",
       "body": "Timon は AI モデルに接続できませんでした。{settingsPath} でモデルのアカウントが接続されているか確認してから、もう一度お試しください — またはこの手順をスキップして後で設定してください。",
       "retry": "もう一度試す"
+    },
+    "chooseAnother": "別の AI を選ぶ",
+    "failed": {
+      "signed_out": "{name} から応答がありませんでした。サインインしていません。",
+      "limit": "{name} から応答がありませんでした。現在、利用上限に達しています。",
+      "model": "{name} から応答がありませんでした。アシスタントのモデルは提供されていません。",
+      "unreachable": "{name} から応答がありませんでした。現在、サービスが応答していません。",
+      "missing": "{name} から応答がありませんでした。このコンピューターに見つかりません。",
+      "unknown": "{name} から応答がありませんでした。Timon は原因を特定できませんでした。"
     },
     "avatar": {
       "title": "写真を設定しますか？",
@@ -3321,6 +3377,25 @@
     "overlap": "重複実行を許可",
     "noAlert": "失敗時のアラートなし",
     "warning": "このプログラムはこのコンピューター上で、あなたの権限で、再確認なしに実行されます。ターミナルで自分でも実行するものだけを承認してください。"
+  },
+  "routineProposal": {
+    "badge": "ルーティン",
+    "title": "このルーティンを有効にしますか？",
+    "agent": "担当: {agent}",
+    "inZone": "{when}（{zone} の時刻）",
+    "project": "プロジェクト: {project}",
+    "taskType": "タスクの種類: {type}",
+    "tools": "追加ツール: {names}",
+    "skills": "追加スキル: {names}",
+    "mcpServers": "追加 MCP サーバー: {names}",
+    "strictAgent": "このエージェントのみで実行",
+    "turnOn": "有効にする",
+    "notNow": "今はしない",
+    "applied": "ルーティンを有効にしました",
+    "stateApplied": "有効",
+    "stale": "このカードは古くなっています。ルーティンが変更または削除されました。もう一度依頼するか、トリガーページで有効にしてください。",
+    "policyRefused": "現在の設定では、このエージェントはルーティンを実行できません。エージェントの役割と委任権限を確認してください。",
+    "forbidden": "このアカウントではルーティンを有効にできません（不足している権限: {reasons}）。"
   },
   "layoutProposal": {
     "alsoProjects": "同じページで次のプロジェクトにも適用: {names}。",
@@ -3595,6 +3670,15 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Timonを誰のために使いますか？",
+      "optional": "任意",
+      "loadFailed": "回答を読み込めませんでした",
+      "solo": "自分のため",
+      "team": "チームや会社のため",
+      "agency": "自分のエージェンシーやクライアントのため",
+      "failed": "回答を保存できませんでした。もう一度お試しください。"
+    },
     "label": "パートナー",
     "title": "パートナープログラム",
     "status": {

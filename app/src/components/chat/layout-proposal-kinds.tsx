@@ -13,7 +13,7 @@ import type { ComponentType, ReactElement } from 'react';
 import { LAYOUT_RECALLED_EVENT } from '@/lib/layout-presets';
 import { t } from '@/lib/i18n';
 import { loadLayout, saveLayout } from '@/lib/ui-layout-store';
-import { sharedNavScope, workspaceScope } from '@/lib/workspace-scope';
+import { FORMER_VIEWS, sharedNavScope, workspaceScope } from '@/lib/workspace-scope';
 import { NAV_PROPOSAL_KIND, parseNavProposal, withHidden } from '@/lib/nav-hidden';
 import { mergedNavRow } from '@/lib/nav-merged';
 import { NAV_SEPARATOR, navLayoutOf, proposedNavLayout, withNavLayout } from '@/lib/nav-order';
@@ -27,7 +27,9 @@ import {
 import type { WidgetConstraints } from '@/components/widget-host/widget-layout';
 import { ISLANDS_PROPOSAL_KIND, proposalScopes } from '@/lib/island-proposals';
 import { navigateHref, NAVIGATE_PROPOSAL_KIND, parseNavigateProposal } from '@/lib/navigate-proposals';
-import { applyIslands, checkIslands, IslandsClosingsElsewhere, IslandsPreview, prepareIslands } from './island-proposal-kind';
+import { applyIslands, checkIslands, computeIslands, IslandsClosingsElsewhere, IslandsPreview, prepareIslands, routeTitle } from './island-proposal-kind';
+import { boardWidgets, closedCards } from '@/components/cockpit/cockpit-bento';
+import { lentCards } from '@/lib/page-columns';
 import { TRIGGER_PROPOSAL_KIND, TRIGGER_PROPOSAL_RENDERER } from './trigger-proposal-kind';
 import { COMPUTER_USE_PROPOSAL_KIND, COMPUTER_USE_PROPOSAL_RENDERER } from './computer-use-proposal-kind';
 import { ISLAND_ARRANGEMENT_PROPOSAL_KIND, ISLAND_ARRANGEMENT_PROPOSAL_RENDERER } from './island-arrangement-proposal-kind';
@@ -74,20 +76,16 @@ export type ProposalKindRenderer = {
    * `label` is an i18n key; `navigate` pushes an address of the app.
    */
   secondary?: { label: string; run: (payload: unknown, navigate: (href: string) => void) => void };
-  /**
-   * Several ways to apply it (a computer-use card's scopes): one Apply button each, in this order,
-   * the choice sent with the claim. Null or absent: the single Apply button.
-   */
-  choicesOf?: (payload: unknown) => readonly { choice: string; label: string }[] | null;
-  /** The final state's wording once applied, when it depends on the payload (the scope picked): null falls back to the labels. */
-  appliedStateOf?: (payload: unknown) => string | null;
   /** The card's title when it names more than the proposer (the agent a proposal is about): null falls back to the labels. */
   titleOf?: (payload: unknown) => string | null;
+  /** Cards for the same item replace earlier offers. A stale offer has no actions. */
+  replacementKey?: (payload: unknown) => string | null;
   /** i18n keys of the card's words, for a kind that is not a screen arrangement (a trigger). */
   labels?: {
     badge?: string; title?: string; titleFrom?: string; applied?: string; stateApplied?: string; dismiss?: string; stale?: string;
     /** A refusal of the person's rights (403) the daemon words, `{reasons}` given. */
     forbidden?: string;
+    policyRefused?: string;
   };
 };
 
@@ -111,11 +109,21 @@ const VIEW_KEYS: Record<string, string> = {
 };
 
 function viewLabel(view: string): string {
-  return VIEW_KEYS[view] ? t(VIEW_KEYS[view]!) : view;
+  return VIEW_KEYS[view] ? t(VIEW_KEYS[view]!) : routeTitle(view);
 }
 
 /** A zone as a person reads it: a rail, a column, or a column's tab with its name. */
 function zoneLabel(p: WidgetsProposal, zone: string): string {
+  const [, columnKey, tabId] = /^columns\.([a-z0-9-]+)\.([a-z0-9]{1,8})$/.exec(zone) ?? [];
+  if (columnKey && tabId) {
+    const named = p.column_widgets?.[`plugin:@timon/ui-layout:${columnKey}`]?.tabs.find((tab) => tab.id === tabId)?.name;
+    const tab = named ?? `${t('layoutProposal.tab')} ${tabId}`;
+    if (columnKey.startsWith('column-chat-left')) return t('layoutProposal.zones.columnLeft', { tab });
+    if (columnKey.startsWith('column-chat-right')) return t('layoutProposal.zones.columnRight', { tab });
+    return t('layoutProposal.zones.column', { tab });
+  }
+  if (zone.startsWith('island.named-')) return t('layoutProposal.zones.widgetZone', { name: zone.slice('island.named-'.length) });
+  if (zone.startsWith('island.')) return t('islands.widgetZone.title');
   const names = p.columns?.names ?? {};
   const newTabs = newTabZones(p, () => '');
   const column = zone.startsWith('new:') ? newTabs.get(zone)?.replace(/#$/, '') : zone.includes('#') ? zone.slice(0, zone.indexOf('#')) : null;
@@ -190,6 +198,19 @@ function WidgetsPreview({ payload, titleOf }: { payload: unknown; titleOf: (id: 
       {(p.remove?.length ?? 0) > 0 && (
         <p className="text-[12px] text-muted-foreground">{t('layoutProposal.removed', { titles: p.remove!.map(titleOf).join(', ') })}</p>
       )}
+      {p.stacks?.map(({ widgets, active }) => (
+        <p key={widgets[0]} className="text-[12px] text-muted-foreground" data-widget-stack>
+          {widgets.map((id) => id === (active ?? widgets[0]) ? <strong key={id}>{titleOf(id)}</strong> : titleOf(id))
+            .flatMap((label, index) => index ? [' · ', label] : [label])}
+        </p>
+      ))}
+      {Object.entries(p.column_widgets ?? {}).map(([id, { tabs, active }]) => (
+        <p key={id} className="text-[12px] text-muted-foreground" data-column-widget={id}>
+          {titleOf(id)} · {tabs.map((tab) => tab.id === (active ?? tabs[0]?.id)
+            ? <strong key={tab.id}>{tab.name ?? tab.id}</strong> : tab.name ?? tab.id)
+            .flatMap((label, index) => index ? [' · ', label] : [label])}
+        </p>
+      ))}
       {lines.length > 0 && (
         <ul className="flex flex-col gap-0.5 text-[12px] text-muted-foreground">
           {lines.map((line) => <li key={line}>{line}</li>)}
@@ -205,7 +226,11 @@ function WidgetsPreview({ payload, titleOf }: { payload: unknown; titleOf: (id: 
  * through this browser's session, then announces a recall: every mounted
  * `useStoredLayout` re-reads, the chat's columns too — in drawer mode as well.
  */
-async function applyWidgets(payload: unknown, ctx: ApplyContext): Promise<ApplyResult> {
+async function applyWidgets(
+  payload: unknown,
+  ctx: ApplyContext,
+  board?: Parameters<typeof applyWidgetsProposal>[0]['board'],
+): Promise<ApplyResult> {
   const p = parseWidgetsProposal(payload);
   if (!p || !ctx.owner) return { ok: false, missing: [] };
   const key = await workspaceScope(ctx.owner, p.view, p.project ?? null);
@@ -217,6 +242,13 @@ async function applyWidgets(payload: unknown, ctx: ApplyContext): Promise<ApplyR
   // Writing on top of rows we failed to read would erase them.
   if (!w.ok || (c && !c.ok)) return { ok: false, missing: [] };
   let widgetsRaw = w.raw;
+  const former = FORMER_VIEWS[p.view];
+  if (widgetsRaw === null && former) {
+    const formerKey = await workspaceScope(ctx.owner, former, p.project ?? null);
+    const previous = await loadLayout({ scope: `${formerKey}.widgets`, storage: null });
+    if (!previous.ok) return { ok: false, missing: [] };
+    widgetsRaw = previous.raw;
+  }
   if (widgetsRaw === null) {
     const legacy = await loadLayout({ scope: 'cockpit', storage: null });
     widgetsRaw = legacy.ok ? legacy.raw : null;
@@ -228,10 +260,11 @@ async function applyWidgets(payload: unknown, ctx: ApplyContext): Promise<ApplyR
   }
   const stamp = Date.now().toString(36);
   const out = applyWidgetsProposal({
-    proposal: p, widgetsRaw, columnsRaw, constraints: ctx.constraints, suffix: (n) => `${stamp}${n}`,
+    proposal: p, widgetsRaw, columnsRaw, constraints: ctx.constraints, suffix: (n) => `${stamp}${n}`, board,
   });
-  const writes = [saveLayout(out.widgets, { scope: `${key}.widgets`, storage: null })];
-  if (out.columns) writes.push(saveLayout(out.columns, { scope: `${key}.columns`, storage: null }));
+  if (out.missing.length) return { ok: false, missing: out.missing };
+  const writes = [saveLayout(out.widgets, { scope: `${key}.widgets`, storage: null, version: { value: w.updatedAt } })];
+  if (out.columns) writes.push(saveLayout(out.columns, { scope: `${key}.columns`, storage: null, version: { value: c?.updatedAt } }));
   const ok = (await Promise.all(writes)).every(Boolean);
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(LAYOUT_RECALLED_EVENT));
   return { ok, missing: out.missing };
@@ -341,9 +374,18 @@ async function applyScreen(payload: unknown, ctx: ApplyContext): Promise<ApplyRe
   let ok = true;
   const missing: string[] = [];
   for (const scoped of proposalScopes(payload)) {
+    const computed = await computeIslands(scoped, ctx.owner);
+    if (!computed?.out.tree) return { ok: false, missing: computed?.out.dropped ?? [] };
+    const target = scoped as { view: string; project: string | null };
     const part = widgetPartOf(scoped);
-    const widgets = part ? await applyWidgets(part, ctx) : { ok: true, missing: [] };
-    const islands = await applyIslands(scoped, ctx);
+    const board = target.view === '/' ? {
+      shown: new Set([...boardWidgets(computed.out.tree)].filter((id) => !lentCards(computed.out.tree!).includes(id))),
+      removed: new Set(closedCards(computed.stored, computed.out.tree)),
+    } : undefined;
+    const widgets = part || board?.shown.size || board?.removed.size
+      ? await applyWidgets(part ?? target, ctx, board) : { ok: true, missing: [] };
+    if (!widgets.ok) return widgets;
+    const islands = await applyIslands(scoped, ctx, computed);
     ok = ok && widgets.ok && islands.ok;
     for (const title of [...widgets.missing, ...islands.missing]) if (!missing.includes(title)) missing.push(title);
   }

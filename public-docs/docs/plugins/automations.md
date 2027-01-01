@@ -43,7 +43,7 @@ Work that runs with nobody in front uses this machine's AI subscriptions, so it 
 | `ctx.pipelines.run` | In a background job, a webhook handler or an event handler | One per step, all or nothing |
 | `ctx.workflows.run` | In a webhook handler or an event handler | One per run |
 
-Until then the call fails with `code: 'forbidden'`, nothing is stored or started, and the operator sees a card naming the config line. A routine or a trigger left disabled can still be stored. A pipeline with more steps than `pluginPolicy.spawn.max` needs that limit raised to run outside a request. Tell your user the work is waiting rather than retrying in a loop.
+Until then the call fails with `code: 'forbidden'`, nothing is stored or started, and the operator sees a card naming the config line. A routine or a trigger left disabled can still be stored. A pipeline with more steps than your plugin's mission limit (`pluginPolicy.spawn.max`, or [its own](permissions.md#giving-one-plugin-its-own-mission-limit)) needs that limit raised to run outside a request. Tell your user the work is waiting rather than retrying in a loop.
 
 ## Routines
 

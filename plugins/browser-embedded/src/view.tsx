@@ -8,7 +8,7 @@ import {
   type PluginDrawer,
 } from '@timon/system';
 import { apiErrorMessage, cn, getLocale } from '@timon/ui';
-import { addressBarTarget, browserPanelBounds, detachedFrame, LANE_FOLLOW_QUIET_MS, laneCommandInput, laneLabel, laneToFollow, MAIN_BROWSER_LANE, nativeBrowserCommand, profileOptionLabel, profileOwnerLabel, SHARED_ORIGIN_WARNING, sharedLaneSites, shouldAutoClaim } from './browser.js';
+import { addressBarTarget, browserPanelBounds, detachedFrame, LANE_FOLLOW_QUIET_MS, laneCommandInput, laneLabel, laneToFollow, MAIN_BROWSER_LANE, nativeBrowserCommand, profileName, profileOptionLabel, profileOwnerLabel, SHARED_ORIGIN_WARNING, sharedLaneSites, shouldAutoClaim } from './browser.js';
 import { BrowserChromeSignin, chromeSigninReport, type ChromeSigninReason, type ChromeSigninStatus } from './chrome-signin.js';
 import { BrowserCredentials } from './credentials.js';
 import { DESKTOP_RES } from './display.js';
@@ -629,7 +629,7 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
       <div className="relative flex min-w-0 flex-1">
         {showLanes && <button type="button" className={cn('absolute inset-y-0 left-0.5 my-auto flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground', (drawer === 'lanes' || watchingLane) && 'text-foreground')} aria-label={watchingLane ? t('native.lanes.watching', { agent: watched ? laneLabel(watched) : t('native.lanes.agent') }) : t('native.lanes.choose')} title={watchingLane ? t('native.lanes.watching', { agent: watched ? laneLabel(watched) : t('native.lanes.agent') }) : t('native.lanes.choose')} aria-haspopup="dialog" aria-expanded={drawer === 'lanes'} onClick={() => setDrawer(drawer === 'lanes' ? null : 'lanes')}>
           {watchingLane ? <Bot className="size-3.5" /> : <Layers className="size-3.5" />}
-          {sharedSites.length > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-amber-500" />}
+          {sharedSites.length > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-warning" />}
         </button>}
         <input className={cn(field, 'h-7 w-full', showLanes && 'pl-8')} disabled={!status?.running || !controlled} value={url} onChange={(event) => setUrl(event.target.value)} aria-label={t('native.address')} placeholder="https://" /* i18n-exempt: URL scheme */ autoCapitalize="none" autoCorrect="off" spellCheck={false} />
       </div>
@@ -703,7 +703,8 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
       </label>
       <button type="button" className={button} disabled={!available || missionBound} aria-label={t('native.createProfile')} title={t('native.createProfile')} onClick={() => setCreating(!creating)}><Plus className="size-4" /></button>
               </div>
-    {profile && <p className="px-2 pt-1 text-[10px] text-muted-foreground">{t('native.profileOwner', { profile: profile.name, owner: profileOwnerLabel(profile.owner) })}</p>}
+    {profile && <p className="px-2 pt-1 text-[10px] text-muted-foreground">{t('native.profileOwner', { profile: profileName(profile), owner: profileOwnerLabel(profile.owner) })}</p>}
+    {profile?.scope_kind === 'general' && <p className="px-2 pt-1 text-[10px] text-muted-foreground">{t('native.generalProfileHint')}</p>}
     {missionForeign && <p role="status" className="px-2 py-1 text-[10px] text-muted-foreground">{t('native.foreignMission')}</p>}
     {missionBound && <p className="px-2 py-1 text-[10px] text-muted-foreground">{t('native.frozenProfile')} <a className="underline" href={`/edit?agent=${encodeURIComponent(agent)}`} onClick={(e) => { e.preventDefault(); openAgentEditor({ agent }); }}>{t('native.editAgent')}</a></p>}
     {creating && <form className="flex gap-1 p-1.5" onSubmit={(event) => { event.preventDefault(); void createProfile(); }}><input className={cn(field, 'flex-1')} autoFocus placeholder={t('native.profileName')} aria-label={t('native.profileName')} value={newProfileName} onChange={(event) => setNewProfileName(event.target.value)} /><button type="submit" className={button} disabled={!newProfileName.trim()}>{t('native.create')}</button></form>}

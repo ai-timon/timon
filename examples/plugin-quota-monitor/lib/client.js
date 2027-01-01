@@ -543,7 +543,7 @@ const PROSE = { maxWidth: '65ch' }
 function riskColor(value, warning, critical) {
   if (value === null || value === undefined) return 'hsl(var(--muted-foreground))'
   if (value >= critical) return 'hsl(var(--destructive))'
-  if (value >= warning) return 'hsl(var(--warning, 38 92% 50%))'
+  if (value >= warning) return 'hsl(var(--warning))'
   return 'hsl(var(--success, 142 71% 45%))'
 }
 
@@ -796,7 +796,7 @@ function QuotaRing({ value, outerValue = null, size = 34, brand, backend, label,
     h(BrandMark, { brand: logoBrand, className: 'size-full' })),
   stale ? h('span', {
     className: 'absolute -bottom-0.5 -right-0.5 grid size-3 place-items-center rounded-full bg-background',
-    style: { color: 'hsl(var(--warning, 38 92% 50%))' },
+    style: { color: 'hsl(var(--warning))' },
     title: t('stale'),
     'aria-label': t('stale'),
   }, h(RefreshIcon)) : null)
@@ -832,6 +832,8 @@ function errorLabel(error) {
 const SIX_DAYS_MS = 6 * 24 * 60 * 60 * 1000
 
 function resetLabel(iso, windowName) {
+  // A provider may state no reset time: `new Date(null)` would read as 1970.
+  if (!iso) return t('resetUnknown')
   const date = new Date(iso)
   if (!Number.isFinite(date.getTime())) return t('resetUnknown')
   const useCalendarDate = windowName === 'monthly' || date.getTime() - Date.now() > SIX_DAYS_MS
@@ -1260,7 +1262,9 @@ function makeWidget(store) {
     // lays them out on a line or in a column, the grip following); in a wide
     // zone it is the tile. Same store, so both forms show the same reading.
     if (compact || orientation === 'horizontal') {
-      return h(React.Fragment, null, h(QuotaCompact, { vertical: orientation !== 'horizontal' }), handle)
+      return h(React.Fragment, null,
+        h(QuotaCompact, { vertical: orientation !== 'horizontal' }),
+        handle)
     }
     const entries = (data && data.entries) || []
     const measured = entries.filter((entry) => entry.state === 'available').length

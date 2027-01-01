@@ -292,7 +292,7 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
                 autoFocus
               />
             </div>
-            <p className={cn('text-[11px]', issue && !manage.denied ? 'text-amber-400' : 'text-muted-foreground/70')}>
+            <p className={cn('text-[11px]', issue && !manage.denied ? 'text-warning' : 'text-muted-foreground/70')}>
               {manage.denied ?? (issue ? t(`remotes.issue.${issue}`) : t('remotes.urlHint'))}
             </p>
           </div>
@@ -301,7 +301,7 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
             <div
               className={cn(
                 'rounded-md p-2 text-[11.5px]',
-                notice.tone === 'warn' ? 'bg-amber-500/10 text-amber-400' : 'bg-emerald-500/10 text-emerald-400',
+                notice.tone === 'warn' ? 'bg-warning/10 text-warning' : 'bg-emerald-500/10 text-emerald-400',
               )}
               role="status"
             >

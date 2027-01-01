@@ -1,12 +1,12 @@
 /**
  * A mission in bypassPermissions ("No guardrails") may add a tool, a skill that
  * pre-authorises one or a stdio MCP server itself (the maintainer's decision of
- * 30/11/2026), and turn computer use on as `computer_use_propose` already does
- * there: it already runs any command on the host without a card, so the
+ * 30/11/2026): it already runs any command on the host without a card, so the
  * person-only rule protected nothing there. The grant needs the launching
  * account to be a superadmin or to hold `agents:privileged-config`, and leaves
  * an audit row. Anything else keeps the rule: another mode, an account without
- * the right, nobody, a browser session.
+ * the right, nobody, a browser session. The computer-use level is outside the
+ * grant: a signed-in person changes it, never a mission.
  *
  * Real auth middleware, isolated TIMON_HOME, witness on :0.
  */
@@ -172,72 +172,23 @@ test('a superadmin\'s mission in bypassPermissions does each gesture itself, and
   }
 });
 
-const screenGrants = (missionId: string) => dbApi.listEvents(missionId).filter((e) => e.type === 'computer_use_granted');
-const auditCount = () => dbApi.listAuditLog(1000).filter((row) => row.action === 'privileged.bypass_granted').length;
-
-test('in bypassPermissions agent_update turns computer use on, as computer_use_propose does: audited, with a line in the conversation', async () => {
-  const mission = missionOf('pilot.bypass', adminId);
+test('the computer-use level stays a person\'s in bypassPermissions too: the grant covers tools, not the screen', async () => {
   const name = fresh();
   await seedAgent(name, {});
-  const before = auditCount();
-  ok(await call('PATCH', `/api/agents/${name}/config`, mission.caller, {
-    computer_use: true, computer_use_apps: [{ app: 'TextEdit', mode: 'foreground' }], computer_use_mode: 'background', allowed_tools: ['Bash'],
-  }));
-  const cfg = loadConfig(name);
-  assert.equal(cfg.computer_use, true);
-  assert.equal(cfg.computer_use_mode, 'background');
-  assert.deepEqual(cfg.computer_use_apps, [{ app: 'TextEdit', mode: 'foreground' }]);
-  assert.deepEqual(cfg.allowed_tools, ['Bash']);
-  // One row for the screen, one for the tool.
-  assert.equal(auditCount() - before, 2);
-  const events = screenGrants(mission.id);
-  assert.equal(events.length, 1);
-  assert.deepEqual(JSON.parse(events[0]!.payload), {
-    agent: name, enabled: true, apps: [{ app: 'TextEdit', mode: 'foreground' }],
-    before: { enabled: false, apps: [] }, note: null, mode: 'bypassPermissions',
-  });
-});
-
-test('in bypassPermissions agent_create gives a new agent computer use, with the same line', async () => {
-  const mission = missionOf('pilot.bypass', adminId);
-  const name = fresh();
-  ok(await call('POST', '/api/agents', mission.caller, { name, system_prompt: 'p', config: { computer_use: true, computer_use_apps: ['Notes'] } }));
-  assert.equal(loadConfig(name).computer_use, true);
-  const events = screenGrants(mission.id);
-  assert.equal(events.length, 1);
-  assert.equal(JSON.parse(events[0]!.payload).agent, name);
-});
-
-test('a write that widens nothing on the screen leaves no line', async () => {
-  const mission = missionOf('pilot.bypass', adminId);
-  const name = fresh();
-  await seedAgent(name, {});
-  ok(await call('PATCH', `/api/agents/${name}/config`, mission.caller, { allowed_tools: ['Bash'], computer_use: false }));
-  assert.equal(screenGrants(mission.id).length, 0);
-});
-
-test('"All applications" and a malformed field stay refused in bypassPermissions, as computer_use_propose refuses them', async () => {
-  const name = fresh();
-  await seedAgent(name, {});
-  refused(await call('PATCH', `/api/agents/${name}/config`, adminBypass.caller, { computer_use: true, computer_use_all_apps: true }), /only a person turns it on/);
-  refused(await call('PATCH', `/api/agents/${name}/config`, adminBypass.caller, { computer_use: 'yes' }), /must be a boolean/);
+  for (const mission of [adminBypass, adminAuto, eveBypass]) {
+    for (const level of ['read', 'write']) {
+      refused(await call('PATCH', `/api/agents/${name}/config`, mission.caller, { computer_use: level }), /only a signed-in person changes it/);
+    }
+  }
+  // One refused field refuses the whole write: the tool does not get through beside it.
+  refused(await call('PATCH', `/api/agents/${name}/config`, adminBypass.caller, { computer_use: 'write', allowed_tools: ['Bash'] }), /only a signed-in person changes it/);
+  assert.equal((await call('PATCH', `/api/agents/${name}/config`, null, { computer_use: 'write' })).status, 401);
   assert.equal(loadConfig(name).computer_use, undefined);
-  assert.equal(loadConfig(name).computer_use_all_apps, undefined);
-});
-
-test('outside bypassPermissions, or for an account without the right, the screen stays a person\'s', async () => {
-  const name = fresh();
-  await seedAgent(name, { computer_use: true, computer_use_apps: ['Notes'] });
-  refused(await call('PATCH', `/api/agents/${name}/config`, adminAuto.caller, { computer_use_apps: ['Notes', 'Discord'] }), /adds Discord/);
-  refused(await call('PATCH', `/api/agents/${name}/config`, adminAuto.caller, { computer_use_mode: 'background' }), /computer_use_mode changes/);
-  const off = fresh();
-  await seedAgent(off, {});
-  refused(await call('PATCH', `/api/agents/${off}/config`, adminAuto.caller, { computer_use: true }), /computer_use turns on control/);
-  refused(await call('PATCH', `/api/agents/${off}/config`, eveBypass.caller, { computer_use: true }), /computer_use turns on control/);
-  assert.equal((await call('PATCH', `/api/agents/${off}/config`, null, { computer_use: true })).status, 401);
-  assert.equal(loadConfig(off).computer_use, undefined);
-  assert.deepEqual(loadConfig(name).computer_use_apps, ['Notes']);
-  assert.equal(screenGrants(adminAuto.id).length + screenGrants(eveBypass.id).length, 0);
+  assert.equal(loadConfig(name).allowed_tools, undefined);
+  const created = fresh();
+  refused(await call('POST', '/api/agents', adminBypass.caller, { name: created, system_prompt: 'p', config: { computer_use: 'read' } }), /only a signed-in person changes it/);
+  ok(await call('PATCH', `/api/agents/${name}/config`, adminBypass.caller, { computer_use: 'off', allowed_tools: ['Bash'] }));
+  assert.deepEqual(loadConfig(name).allowed_tools, ['Bash'], 'the level sent unchanged is no obstacle');
 });
 
 test('a mission in auto is refused every gesture', async () => {

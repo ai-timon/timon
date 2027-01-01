@@ -19,6 +19,9 @@
  *  - nothing here is part of the SDK. A signed package follows Timon's version
  *    with `requires`.
  *
+ * The packages compile against `packages/sdk/system/`, written by hand and not
+ * published: a name opened here is added there too (`package-contract.test.ts`).
+ *
  * Areas are imported when a package asks for them: this file stays free of the
  * daemon's modules, so the loader can import it without a cycle.
  */
@@ -46,6 +49,7 @@ const AREAS = {
   chrome: () => import('./chrome.js'),
   code: () => import('./code.js'),
   computer: () => import('./computer.js'),
+  'data-sources': () => import('./data-sources.js'),
   database: () => import('./database.js'),
   documents: () => import('./documents.js'),
   dreams: () => import('./dreams.js'),
@@ -79,6 +83,7 @@ const AREAS = {
   triggers: () => import('./triggers.js'),
   upkeep: () => import('./upkeep.js'),
   vault: () => import('./vault.js'),
+  voice: () => import('./voice.js'),
   workers: () => import('./workers.js'),
   workflows: () => import('./workflows.js'),
 } satisfies Record<string, () => Promise<SystemArea>>;

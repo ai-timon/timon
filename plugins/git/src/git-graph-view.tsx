@@ -57,7 +57,7 @@ function pillTitle(p: GraphPill): string {
 function Pill({ pill }: { pill: GraphPill }) {
   const base = 'inline-flex min-w-0 max-w-[9rem] shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[10px] leading-4';
   if (pill.kind === 'head') {
-    return <span className={cn(base, 'bg-amber-500/20 font-semibold text-amber-500')} title={pillTitle(pill)}>{t('detached')}</span>;
+    return <span className={cn(base, 'bg-warning/10 font-semibold text-warning')} title={pillTitle(pill)}>{t('detached')}</span>;
   }
   if (pill.kind === 'worktree') {
     return (

@@ -47,11 +47,8 @@
  */
 import type { Request, Response, Router } from 'express';
 import type { z as Zod } from 'zod';
-import type { IntegrationRow } from '../../../orchestrator/src/db.js';
-import type { PreviewDeps } from '../../../orchestrator/src/integration-preview.js';
-import type { LandDeps, LandRefusalCode } from '../../../orchestrator/src/integration-land.js';
+import type { IntegrationRow, LandDeps, LandRefusalCode, PreviewDeps, RepairDeps, RepairRefusalCode } from '../../../packages/sdk/system/index.js';
 import { refusalBody as prRefusalBody } from './pr-routes.js';
-import type { RepairDeps, RepairRefusalCode } from '../../../orchestrator/src/landing-repair.js';
 import { timon } from './timon.js';
 
 const { z } = timon.kit;

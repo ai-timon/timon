@@ -122,7 +122,7 @@ const { officialContext } = await import('../../tests/helpers/official-providers
 const { ctx } = await officialContext('provider-acp');
 const usageModule = await import('../../official-providers/provider-acp/lib/antigravity-usage.js') as {
   QUOTA_METHOD_PATH: string;
-  parseQuotaSummary(payload: unknown, models?: { id: string; name: string }[]): { state: 'ok'; usage: { windows: Record<string, { utilization: number; resets_at: string; group?: string } | null>; extra: null; modelGroups?: Record<string, string> } } | { state: 'pending' } | { state: 'invalid'; reason: string };
+  parseQuotaSummary(payload: unknown, models?: { id: string; name: string }[]): { state: 'ok'; usage: { windows: Record<string, { utilization: number; resets_at: string | null; group?: string } | null>; extra: null; modelGroups?: Record<string, string> } } | { state: 'pending' } | { state: 'invalid'; reason: string };
   sessionModels(result: unknown): { id: string; name: string }[];
   portFromLog(file: string): number | null;
   readCapped(response: Response, max: number): Promise<string | null>;
@@ -131,15 +131,16 @@ const usageModule = await import('../../official-providers/provider-acp/lib/anti
   probeLeftovers(dataDir: string, workspace: string, now?: number): Promise<string[]>;
   createAntigravityUsage(opts: {
     services: typeof ctx.provider; names: readonly string[]; env: Record<string, string>;
-    signIn: string; timeoutMs?: number; dataDir?: string;
+    signIn: string; timeoutMs?: number; dataDir?: string; fetchImpl?: typeof fetch;
   }): {
-    getUsage(profile?: { cmd?: string; env?: Record<string, string> }, options?: { force?: boolean; now?: number }): Promise<{ windows: Record<string, { utilization: number; resets_at: string; group?: string } | null>; extra: null; modelGroups?: Record<string, string> }>;
+    getUsage(profile?: { cmd?: string; env?: Record<string, string> }, options?: { force?: boolean; notBefore?: number; now?: number }): Promise<{ windows: Record<string, { utilization: number; resets_at: string | null; group?: string } | null>; extra: null; modelGroups?: Record<string, string> }>;
     signedIn(profile?: { cmd?: string; env?: Record<string, string> }, options?: { read?: boolean }): Promise<boolean | null>;
     forget(): void;
     leftoverSweep(): Promise<number> | null;
   };
 };
 const { isUsageNotSignedInError } = await import('../backends/usage-error.js');
+const { accountUsageProblems } = await import('../backends/account-usage.js');
 const { parseQuotaSummary, sessionModels, portFromLog, readCapped, createAntigravityUsage, QUOTA_METHOD_PATH, agyDataDir, uriNamesFolder, probeLeftovers } = usageModule;
 
 /** The answer captured from agy 1.5.9 on a Pro account (research of 14/11/2026), descriptions trimmed. */
@@ -193,6 +194,32 @@ test('a model is placed in the group whose description lists it, by its name or 
   });
 });
 
+test('a model offered once per effort is placed in the group that lists it without one', () => {
+  const groups = (gemini: string, others: string) => ({ response: { groups: [
+    { displayName: 'Gemini', description: `Models within this group: ${gemini}`, buckets: [{ remainingFraction: 1 }] },
+    { displayName: 'Others', description: `Models within this group: ${others}`, buckets: [{ remainingFraction: 1 }] },
+  ] } });
+  const placed = (payload: unknown, models: { id: string; name: string }[]) => {
+    const reading = parseQuotaSummary(payload, models);
+    return reading.state === 'ok' ? reading.usage.modelGroups : reading;
+  };
+  const efforts = ['none', 'low', 'medium', 'high', 'xhigh', 'max'];
+  // By the name (the id is no name the group lists), then by the id alone.
+  const byName = efforts.map((effort) => ({ id: `gemini-4-neon-${effort}`, name: `Gemini Neon (${effort[0].toUpperCase()}${effort.slice(1)})` }));
+  const byId = efforts.map((effort) => ({ id: `claude-opus-4-6-${effort}`, name: '' }));
+  assert.deepEqual(placed(groups('Gemini Neon', 'Claude Opus 4.6'), [...byName, ...byId]), Object.fromEntries([
+    ...byName.map(({ id }) => [id, 'Gemini']),
+    ...byId.map(({ id }) => [id, 'Others']),
+  ]));
+  // A name listed as it is written wins over the same name without its effort.
+  assert.deepEqual(placed(groups('Nova', 'Nova Max'), [{ id: 'nova-max', name: 'Nova Max' }, { id: 'nova-low', name: 'Nova (Low)' }]), {
+    'nova-max': 'Others', 'nova-low': 'Gemini',
+  });
+  // Two groups list it without its effort, or the letters are part of the name: not placed.
+  assert.equal(placed(groups('Nova', 'Nova'), [{ id: 'nova-high', name: 'Nova (High)' }]), undefined);
+  assert.equal(placed(groups('Nova', 'F'), [{ id: 'flow', name: 'Flow' }]), undefined);
+});
+
 test('a model two groups list, or an answer with no model, leaves modelGroups out: the whole backend stays the unit', () => {
   const twice = parseQuotaSummary({ response: { groups: [
     { displayName: 'A', description: 'Models: Shared One', buckets: [{ remainingFraction: 1, resetTime: '2026-11-21T09:11:45Z' }] },
@@ -233,15 +260,41 @@ test('a field of the wrong type is a changed shape: the probe fails rather than 
   }
 });
 
-test('an exhausted bucket (proto3 leaves the zero out) is full; a bucket without a reset time is unavailable, never zero', () => {
+test('an exhausted bucket (proto3 leaves the zero out) is full; a bucket that states nothing readable is unavailable, never zero', () => {
   const reading = parseQuotaSummary({ response: { groups: [
     { displayName: 'Gemini Models', buckets: [{ window: 'weekly', resetTime: '2026-11-21T09:11:45Z' }] },
-    { displayName: 'Claude and GPT models', buckets: [{ window: 'weekly', remainingFraction: 0.5 }] },
+    { displayName: 'Empty', buckets: [{}] },
+    { displayName: 'Unreadable', buckets: [{ window: 'weekly', remainingFraction: 0.5, resetTime: 'not-a-date' }] },
   ] } });
   assert.deepEqual(reading, { state: 'ok', usage: { windows: {
     'Gemini Models': { utilization: 100, resets_at: '2026-11-21T09:11:45.000Z', group: 'Gemini Models' },
-    'Claude and GPT models': null,
+    Empty: null,
+    Unreadable: null,
   }, extra: null } });
+});
+
+test('a fraction without a reset time is kept, with its group: a pool nobody has used yet is free, not unknown', () => {
+  const group = 'Claude and GPT models';
+  for (const [remainingFraction, utilization] of [[1, 0], [0.5, 50], [0, 100]] as const) {
+    const reading = parseQuotaSummary({ response: { groups: [
+      { displayName: group, description: 'Models within this group: Claude Opus 4.6', buckets: [{ window: 'weekly', remainingFraction }] },
+    ] } }, [{ id: 'claude-opus-4-6', name: 'Claude Opus 4.6' }]);
+    assert.deepEqual(reading, { state: 'ok', usage: {
+      windows: { [group]: { utilization, resets_at: null, group } },
+      extra: null,
+      modelGroups: { 'claude-opus-4-6': group },
+    } });
+    // What `getUsage` checks before it hands the reading over.
+    assert.deepEqual(accountUsageProblems(reading.state === 'ok' ? reading.usage : undefined), []);
+  }
+});
+
+test('buckets of one length are ordered by reset time, the one that states none last', () => {
+  const reading = parseQuotaSummary({ response: { groups: [{ displayName: 'G', buckets: [
+    { bucketId: 'undated', remainingFraction: 1 },
+    { bucketId: 'dated', remainingFraction: 1, resetTime: '2026-11-21T09:11:45Z' },
+  ] }] } });
+  assert.deepEqual(reading.state === 'ok' && Object.keys(reading.usage.windows), ['G (dated)', 'G (undated)']);
 });
 
 test('labels are cleaned and bounded, several buckets of a group are told apart, and twins never overwrite each other', () => {
@@ -608,6 +661,95 @@ test('a failure is cached too, so polling does not start agy every 30 s', { skip
   assert.equal(run.pids().length, 2);
 });
 
+/* ── A re-check of a sidelined account (`notBefore`), on every system ───────── */
+
+/**
+ * The probe over an agy played in this process, for the systems the stand-in script does not run on:
+ * `starts` counts the readings, `leavesServer` keeps its server listening once agy is gone (`leftover`).
+ */
+async function inProcessProbe(remaining: () => number) {
+  const { createServer } = await import('node:net');
+  const listen = async () => {
+    const server = createServer((socket) => socket.destroy());
+    await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', () => resolve()); });
+    return { port: (server.address() as { port: number }).port, close: () => new Promise((resolve) => { server.close(resolve); }) };
+  };
+  const agy = { starts: 0, leavesServer: false, leftover: null as Awaited<ReturnType<typeof listen>> | null };
+  const { runtime } = ctx.provider;
+  const services = {
+    binary: {
+      converse: async (_name: string, args: string[]) => {
+        agy.starts += 1;
+        const server = await listen();
+        if (agy.leavesServer) agy.leftover = server;
+        else await server.close();
+        writeFileSync(args[1]!, `Language server listening on random port at ${server.port} for HTTP\n`);
+        return { pid: null, exited: new Promise(() => undefined) };
+      },
+      probe: async () => ({ code: 0, timedOut: false }),
+    },
+    runtime: {
+      ...runtime,
+      acp: {
+        ...runtime.acp,
+        transportOver: () => ({
+          cwd: process.env.TIMON_HOME!,
+          transport: {
+            alive: false,
+            initialize: async () => ({}),
+            newSession: async () => ({ sessionId: 'in-process', result: {} }),
+          },
+          stop: async () => undefined,
+        }),
+      },
+    },
+  } as unknown as typeof ctx.provider;
+  const usage = createAntigravityUsage({
+    services, names: ['agy'], env: SWITCHES, signIn: SIGN_IN, dataDir: emptyAgyDir(),
+    fetchImpl: async () => Response.json({
+      response: { groups: [{ displayName: 'Gemini Models', buckets: [{ bucketId: 'w', window: 'weekly', remainingFraction: remaining(), resetTime: '2099-01-01T00:00:00Z' }] }] },
+    }),
+  });
+  return { agy, usage };
+}
+
+test('a re-check reads again past a reading older than the failure, and only past that one', async () => {
+  let remaining = 0.4;
+  const { agy, usage } = await inProcessProbe(() => remaining);
+  const used = async (options?: { force?: boolean; notBefore?: number; now?: number }) =>
+    (await usage.getUsage(undefined, options)).windows['Gemini Models']?.utilization;
+  const before = Date.now();
+  assert.equal(await used(), 60);
+  remaining = 0;
+  assert.equal(await used(), 60, 'polling keeps the cache');
+  assert.equal(await used({ notBefore: before }), 60, 'a reading taken since the failure answers');
+  assert.equal(agy.starts, 1);
+  const failure = Date.now() + 1;
+  while (Date.now() < failure) await new Promise((resolve) => setTimeout(resolve, 1));
+  assert.equal(await used({ notBefore: failure }), 100, 'the older reading does not');
+  assert.equal(agy.starts, 2);
+  assert.equal(await used({ notBefore: failure }), 100);
+  assert.equal(agy.starts, 2, 'one new reading per failure, then the cache again');
+});
+
+test('a re-check never retries a reading held by a server agy left: only the ↻ does', async () => {
+  const { agy, usage } = await inProcessProbe(() => 0.4);
+  agy.leavesServer = true;
+  try {
+    await assert.rejects(usage.getUsage(), { name: 'LeftoverServerError' });
+    const later = Date.now() + 60 * 60_000;
+    await assert.rejects(usage.getUsage(undefined, { notBefore: later, now: later }), { name: 'LeftoverServerError' });
+    assert.equal(agy.starts, 1, 'no agy started by the re-check');
+  } finally {
+    await agy.leftover?.close();
+  }
+  agy.leavesServer = false;
+  await usage.getUsage(undefined, { force: true });
+  assert.equal(agy.starts, 2, 'the ↻ reads again');
+  await usage.getUsage();
+  assert.equal(agy.starts, 2, 'and the hold is gone');
+});
+
 /* ── The conversations earlier versions left ──────────────────────────────── */
 
 const HOUR = 60 * 60_000;
@@ -766,8 +908,33 @@ test('the token file, where agy wrote one, answers at once: the Windows path is 
   const status = check(WIN_ENV);
   assert.ok(!(status instanceof Promise), 'synchronous: the doctor and the first-run screen read it too');
   assert.deepEqual(status, { ok: true, detail: 'agy keeps its sign-in in its own folder', signInCommand: null, path: WIN_TOKEN, source: 'file' });
-  assert.deepEqual(asked, [WIN_TOKEN]);
+  assert.deepEqual(asked, [`${WIN_TOKEN}-unified`, WIN_TOKEN]);
   assert.equal(ANTIGRAVITY_TOKEN_FILE, 'antigravity-oauth-token');
+});
+
+test('agy 1.6.2 renamed its token file: either name is a sign-in, the path is the file found, the newer one first', async () => {
+  const legacy = '/home/ada/.gemini/antigravity-cli/antigravity-oauth-token';
+  const unified = `${legacy}-unified`;
+  const statusWith = (files: string[]) => {
+    const asked: boolean[] = [];
+    const status = antigravityAuthStatus({
+      platform: 'linux',
+      exists: (path) => files.includes(path),
+      signedIn: async (_profile, options) => { asked.push(options.read); return false; },
+      readAllowed: () => true,
+    })({ HOME: '/home/ada' });
+    return { status, asked };
+  };
+  const cases: Array<[files: string[], path: string]> = [[[unified], unified], [[legacy], legacy], [[legacy, unified], unified]];
+  for (const [files, path] of cases) {
+    const { status, asked } = statusWith(files);
+    assert.deepEqual(status, { ok: true, detail: 'agy keeps its sign-in in its own folder', signInCommand: null, path, source: 'file' });
+    assert.deepEqual(asked, [], 'no agy started when a file answers');
+  }
+
+  const none = statusWith([]);
+  assert.deepEqual(await none.status, { ok: false, detail: 'agy has no saved sign-in', signInCommand: 'agy', path: legacy, source: null });
+  assert.deepEqual(none.asked, [true], 'neither file: agy itself is asked');
 });
 
 test('with no token file (Windows keeps it in the keychain) agy\'s own answer decides; unknown is never "signed out"', async () => {

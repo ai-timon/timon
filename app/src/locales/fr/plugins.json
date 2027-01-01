@@ -98,6 +98,21 @@
     "spawnPayerNobody": "Personne n’est désigné pour payer ses missions : elles sont refusées",
     "spawnTakeOver": "Utiliser mon abonnement",
     "spawnTakingOver": "Enregistrement…",
+    "spawnLimitChange": "Changer la limite",
+    "spawnLimitTitle": "Limite de missions",
+    "spawnLimitDescription": "Combien de missions {plugin} peut lancer de lui-même. S’applique tout de suite.",
+    "spawnLimitChoice": "Limite",
+    "spawnLimitShared": "La même que tous les plugins",
+    "spawnLimitSharedHelp": "{max, plural, one {# mission} other {# missions}} par {minutes} min.",
+    "spawnLimitOwn": "Une limite à lui",
+    "spawnLimitOwnField": "Missions par {minutes} min",
+    "spawnLimitOwnHelp": "0 refuse toutes ses missions, même celles que vous demandez.",
+    "spawnLimitInvalid": "Saisissez un nombre entier de 0 à {max}.",
+    "spawnLimitUnlimited": "Sans limite",
+    "spawnLimitSave": "Enregistrer",
+    "spawnLimitConfirmTitle": "Retirer la limite de {plugin} ?",
+    "spawnLimitConfirm": "Il pourra lancer autant de missions qu’il veut, jour et nuit. S’il tourne en boucle par erreur, il peut consommer tout votre abonnement IA.",
+    "spawnLimitConfirmAction": "Retirer la limite",
     "rightsLoadError": "Impossible de charger les droits du plugin. Réessayez.",
     "mcpDetachFailed": "Timon n’a pas pu détacher le serveur MCP de l’agent.",
     "grantTitle": "Autoriser un droit du plugin",
@@ -170,6 +185,15 @@
     }
   },
   "pluginsPage": {
+    "calls": {
+      "audio": "audio et réponses",
+      "history": "audio, réponses et messages récents",
+      "text": "texte des réponses",
+      "window": "cette fenêtre uniquement",
+      "machine": "machine active",
+      "route": "{engine} · {data} → {destination}",
+      "rtc": "{line} · WebRTC ({service})"
+    },
     "kind": {
       "widget": "Widget",
       "page": "Page",
@@ -181,6 +205,8 @@
       "behavior": "Backend",
       "provider": "Fournisseur",
       "dictation": "Dictée",
+      "voice": "Appels vocaux",
+      "speech": "Synthèse vocale",
       "bundle": "Bundle",
       "team": "Équipe"
     },
@@ -230,9 +256,9 @@
         "label": "Docker",
         "description": "L'état des conteneurs par projet, et leur marche/arrêt. Demande un moteur de conteneurs."
       },
-      "video-factory": {
-        "label": "Usine vidéo",
-        "description": "Rend une vidéo à partir d'une image et d'un prompt."
+      "discord": {
+        "label": "Discord",
+        "description": "Parlez à un agent en message privé, dans un salon ou un fil Discord, avec votre propre bot ou l’application Timon."
       },
       "orchestrator-self": {
         "label": "Daemon",
@@ -262,9 +288,17 @@
         "label": "Terminal hôte",
         "description": "Ouvre un terminal ou le gestionnaire de fichiers de cette machine."
       },
+      "slack": {
+        "label": "Slack",
+        "description": "Parlez à un agent en message privé ou dans un fil avec votre application Slack ou celle de Timon."
+      },
       "telegram": {
         "label": "Telegram",
-        "description": "Parlez à un agent depuis Telegram."
+        "description": "Parlez à un agent en message privé, dans un groupe ou un sujet, avec votre propre bot ou l’application Timon."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Parlez à un agent depuis WhatsApp, par le relais de Timon."
       },
       "resources-guard": {
         "label": "Garde-fous ressources",
@@ -277,6 +311,10 @@
       "todo-outcomes": {
         "label": "Issues des TODO",
         "description": "Note comment une idée a abouti et prévient la personne qui l'a demandée."
+      },
+      "timon-remote-phone": {
+        "label": "App mobile",
+        "description": "Suivez vos agents et répondez-leur depuis l’app mobile Timon."
       },
       "web-push": {
         "label": "Push web",
@@ -293,6 +331,10 @@
       "vault": {
         "label": "Vault",
         "description": "Affiche vos notes Obsidian sous forme de graphe."
+      },
+      "call": {
+        "label": "Appels vocaux",
+        "description": "Tient une conversation à voix haute avec un agent, quel que soit le moteur vocal. GPT-Live en a besoin."
       },
       "gpt-live": {
         "label": "Voix GPT-Live",
@@ -321,6 +363,10 @@
       "agent-chat": {
         "label": "Chat d'agent",
         "description": "Une carte avec la conversation d'un agent."
+      },
+      "blank-widget": {
+        "label": "Widget libre",
+        "description": "Une carte vide pour votre cockpit, qu'un agent remplit et met à jour à votre demande."
       },
       "company": {
         "label": "Company",
@@ -381,6 +427,70 @@
       "chrome-extension": {
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
+      },
+      "provider-acp": {
+        "description": "Fait tourner vos agents sur opencode, Hermes ou Google Antigravity, avec la connexion et les fournisseurs de chacun."
+      },
+      "provider-claude": {
+        "description": "Fait tourner vos agents sur votre abonnement Claude, par la ligne de commande Claude."
+      },
+      "provider-codex": {
+        "description": "Fait tourner vos agents sur votre abonnement ChatGPT ou une clé d'API, par la ligne de commande Codex."
+      },
+      "provider-copilot": {
+        "description": "Fait tourner vos agents sur votre abonnement GitHub Copilot, personnel ou d'entreprise."
+      },
+      "provider-grok": {
+        "description": "Fait tourner vos agents sur Grok Build, avec votre abonnement SuperGrok ou X Premium+."
+      },
+      "provider-kimi-code": {
+        "description": "Fait tourner vos agents sur Kimi Code, avec votre compte Kimi."
+      },
+      "provider-kimi": {
+        "description": "Fait tourner vos agents sur les modèles Kimi de Moonshot, par la ligne de commande Claude."
+      },
+      "provider-llmtr": {
+        "description": "Fait tourner vos agents sur LLMTR avec votre propre clé d'API."
+      },
+      "provider-ollama-cloud": {
+        "description": "Fait tourner vos agents sur Ollama Cloud avec votre propre clé d'API Ollama."
+      },
+      "provider-ollama-local": {
+        "description": "Fait tourner vos agents sur des modèles locaux avec Ollama. Aucun compte en ligne."
+      },
+      "provider-pi": {
+        "description": "Fait tourner vos agents sur Pi (pi.dev), avec sa propre connexion et la carte Autoriser ou Refuser."
+      },
+      "provider-qwen": {
+        "description": "Fait tourner vos agents sur Qwen Code, avec sa propre connexion et son offre."
+      },
+      "provider-zai": {
+        "description": "Fait tourner vos agents sur les modèles GLM de Z.ai, par la ligne de commande Claude."
+      },
+      "github-issues": {
+        "label": "Issues GitHub",
+        "description": "Affiche les issues GitHub d'un projet qui portent un label, et transforme celle que vous choisissez en idée TO DO. Rien n'est écrit sur GitHub."
+      },
+      "hermes-gateway": {
+        "description": "Les agents Hermes de votre passerelle Hermes répondent dans Timon comme n'importe quel autre agent."
+      },
+      "jobs": {
+        "label": "Chantiers",
+        "description": "Suivez une demande d'un projet à l'autre, voyez ce qui est terminé et retrouvez les décisions qui vous attendent."
+      },
+      "local-dictation": {
+        "label": "Dictée locale",
+        "description": "La voix transcrite sur cet ordinateur : ce que vous dites n'est envoyé nulle part."
+      },
+      "tinyasr": {
+        "description": "Dictée expérimentale en anglais et en français, avec un petit modèle à télécharger. Votre voix reste dans la fenêtre de Timon."
+      },
+      "theme-timon": {
+        "description": "Les couleurs de Timon, en sombre et en clair."
+      },
+      "quota-monitor": {
+        "label": "Suivi des quotas IA",
+        "description": "Suit la consommation de vos comptes d'IA, avec un historique et des seuils d'alerte."
       }
     },
     "modules": {
@@ -496,6 +606,8 @@
       },
       "alreadyInstalled": "La version {version} est déjà installée. L'installation la remplace.",
       "replacesPackage": "Cet identifiant appartenait à {pkg}, un autre paquet qui n'est plus installé. Installer celui-ci retire ce qui avait été accordé à {pkg} : secrets du coffre, hôtes ouverts, approbations. Ses réglages et ses données sont effacés (les réglages secrets devront être ressaisis) et son dossier de données part en corbeille. Les connexions des utilisateurs repassent en attente d'approbation et leurs clés sont effacées.",
+      "replacesInstalledPackage": "{pkg} est installé et utilise le même identifiant. Installer celui-ci le remplace : {pkg} est désinstallé et ce qui lui avait été accordé est retiré, notamment les secrets du coffre, les hôtes ouverts, les approbations, l'accès aux comptes Google et les comptes liés. Accordez ici ou ensuite ce dont celui-ci a besoin. Ses réglages et ses données sont effacés (les réglages secrets devront être ressaisis), son dossier de données part en corbeille, ses routines et déclencheurs sont désactivés, et les connexions des utilisateurs repassent en attente d'approbation sans leurs clés.",
+      "replaceInstalled": "Remplacer",
       "replaced": {
         "signedOverCopy": "Ce fichier est signé. Il remplace la copie de développement non signée installée ici (version {version}) ; ses données, ses réglages et ses autorisations sont conservés.",
         "signedOverFolder": "Ce fichier est signé. Il remplace la copie de développement non signée qui tourne ici depuis un dossier de cette machine (version {version}) : Timon n'utilisera plus ce dossier, et ses fichiers restent tels quels. Les données, les réglages et les autorisations du plugin sont conservés.",
@@ -617,7 +729,9 @@
         "not-provider": "Ce plugin n'est pas un fournisseur.",
         "not-grantable": "Un secret coché ne peut pas être accordé depuis cette fiche.",
         "conflict": "Le coffre a refusé l’accord : un secret de ce nom y est déjà accordé. Réglez-le sur la page Secrets.",
-        "unreviewed-acknowledgement-required": "Personne n'a relu ce plugin et il demande des permissions sensibles : acceptez-les d'abord sur la fiche d'installation."
+        "unreviewed-acknowledgement-required": "Personne n'a relu ce plugin et il demande des permissions sensibles : acceptez-les d'abord sur la fiche d'installation.",
+        "id-taken": "Un autre plugin installé utilise le même identifiant. Relisez la fiche avant de le remplacer, ou supprimez d'abord celui qui est installé.",
+        "replacement-unsigned": "Ce plugin n'est pas signé et ne serait pas chargé : celui qui est installé reste. Activez d'abord le mode développeur."
       },
       "pickFolderRemote": "Choisir un dossier de plugin sur la machine connectée…",
       "pickArchiveRemote": "Choisir une archive de plugin sur la machine connectée…",
@@ -639,6 +753,8 @@
       "title": "Lancer des missions",
       "lead": "Chaque mission qu’il lance consomme les abonnements IA de cette machine.",
       "quota": "{max, plural, one {# mission} other {# missions}} au plus par {minutes} min, la limite commune à tous les plugins.",
+      "quotaOwn": "{max, plural, one {# mission} other {# missions}} au plus par {minutes} min, une limite réglée pour ce plugin.",
+      "quotaUnlimited": "Aucune limite au nombre de missions.",
       "allow": "L’autoriser à lancer des missions",
       "allowHint": "Sans cette case, sa première mission est refusée et une carte vous le demande. Vous pourrez l’autoriser plus tard depuis sa fiche.",
       "state": {
@@ -720,6 +836,7 @@
         "backends": "Lire ou ajouter des fournisseurs d'IA",
         "workflows": "Lire ou lancer des workflows",
         "transports": "Ajouter un moyen d'acheminer des messages",
+        "contracts": "Travailler avec d'autres plugins par un contrat commun",
         "connections": "Lire ou gérer des connexions à des services extérieurs",
         "webhooks": "Recevoir des appels de services extérieurs",
         "agents": "Lire ou gérer des agents",
@@ -737,6 +854,11 @@
         "chat": "Ajouter des médias ou des commandes au chat",
         "onboarding": "Lire vos réponses d'accueil",
         "dictation": "Fournir un moteur de dictée",
+        "voiceEngine": "Écouter votre voix et parler pendant les appels",
+        "speechEngine": "Lire les réponses à voix haute",
+        "callBubble": "Afficher la bulle d’appel et lire les échanges récents",
+        "callSphere": "Dessiner la sphère des appels vocaux",
+        "dataSources": "Fournir des données en direct à vos widgets libres",
         "forge": "Lire ou proposer des changements sur des forges de code",
         "google": "Utiliser votre connexion Google"
       },

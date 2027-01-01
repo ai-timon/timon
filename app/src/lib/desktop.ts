@@ -19,11 +19,16 @@ declare global {
       openLogsFolder?: () => Promise<string>;
       /** Opens "About Timon" with the speech-model licences (TODO #582); absent from an older desktop. */
       openAbout?: () => Promise<void>;
+      /**
+       * Said inside `beforeunload` while a call is on (`lib/voice/unload-guard`): `true` when the call
+       * is all that holds the page, so the desktop asks about the call. Absent from an older desktop.
+       */
+      unloadHeldByCall?: (alone: boolean) => void;
       uninstall?: {
         info: () => Promise<{ home: string; platform: string; appImage: string | null }>;
         run: (request: { mode: 'keep' | 'delete'; confirmation: string; locale: string }) => Promise<{ cancelled: boolean }>;
       };
-      /** Local dictation (TODO #443); read through `plugins-client/local-dictation/desktop-speech`. Absent before it. */
+      /** Local dictation (TODO #443); read through `plugins/local-dictation/src/desktop-speech`. Absent before it. */
       speech?: unknown;
       /**
        * Download of a newer Timon (docs/AUTO-UPDATE.md P2): the shell reads the
@@ -88,7 +93,7 @@ declare global {
        */
       standaloneApp?: {
         setBadge: (count: number) => Promise<unknown>;
-        notify: (notification: { title: string; body?: string }) => Promise<unknown>;
+        notify: (notification: { title: string; body?: string; silent?: boolean }) => Promise<unknown>;
         /** The app as this computer's email app: `set(true)` asks the person in the desktop's dialog. Resolves to `{ active }`. */
         mailHandler?: {
           get: () => Promise<unknown>;

@@ -17,7 +17,6 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'lib/intl.ts': 'the helper itself',
   'lib/i18n-core.ts': 'language negotiation compares scripts with Intl.Locale; copied byte for byte into desktop/',
   'lib/stream-presentation.ts': 'grapheme segmentation of streamed text, independent of the language',
-  'plugins-client/local-dictation/model-view.ts': 'a bundled plugin held to the public surface: @timon/ui has no language-name formatter',
 };
 
 const RULES: ReadonlyArray<{ name: string; pattern: RegExp }> = [

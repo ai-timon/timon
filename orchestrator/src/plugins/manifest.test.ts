@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRAND } from '../brand.js';
 import {
-  readManifest, PLUGIN_API_VERSION, SLOT_API_VERSIONS, ALLOWED_INJECT, PLUGIN_PERMISSIONS, SENSITIVE_PLUGIN_PERMISSIONS, ORDINARY_PLUGIN_PERMISSIONS,
+  readManifest, PLUGIN_API_VERSION, SLOT_API_VERSIONS, ALLOWED_INJECT, PLUGIN_PERMISSIONS, SENSITIVE_PLUGIN_PERMISSIONS, ORDINARY_PLUGIN_PERMISSIONS, SIGNED_ONLY_PLUGIN_PERMISSIONS,
   dictationEgressLines, PluginManifestSchema, PLUGIN_KINDS,
   PROVIDER_CREDENTIAL_DIRS_MAX, PROVIDER_CREDENTIAL_DIRS_LEGACY_MAX, PROVIDER_CREDENTIAL_DIRS_API_VERSION,
   PRESENTATION_API_VERSION, PRESENTATION_FIELDS,
@@ -510,7 +510,7 @@ test('the permissions that act on other people\'s work or validate an action are
     'questions:answer', 'missions:control', 'missions:transcript', 'kanban:delete', 'kanban:read:project', 'triggers:write', 'triggers:execute',
     'routines:write', 'pipelines:write', 'pipelines:run', 'workflows:run', 'memory:write', 'chat:command', 'agents:manage', 'messages:send', 'host:exec',
     'projects:manage', 'memory:read', 'chat:media', 'secrets:read', 'mcp:issue', 'connections:users:read', 'accounts:manage', 'plugins:manage',
-    'browser:control', 'browser:annotations:read', 'browser:annotations:write', 'dictation:engine', 'connections:users:write',
+    'browser:control', 'browser:annotations:read', 'browser:annotations:write', 'dictation:engine', 'voice:engine', 'speech:engine', 'connections:users:write',
   ]) assert.ok((SENSITIVE_PLUGIN_PERMISSIONS as readonly string[]).includes(permission), permission);
   // Public documentation is not a secret.
   assert.ok(!(SENSITIVE_PLUGIN_PERMISSIONS as readonly string[]).includes('docs:read'));
@@ -649,6 +649,44 @@ test('`provider` is read only for `kind: provider`', () => {
   const res = readManifest(pkg({ provider: { binaries: [{ name: 'agent' }] } }));
   assert.ok(!res.ok);
   assert.match(res.message, /provider/);
+});
+
+test('call slots refuse missing rights, older APIs and inconsistent destinations', () => {
+  for (const kind of ['voice', 'speech']) {
+    const engine = { id: 'my-engine', runtime: 'page', egress: 'none' };
+    const base = { kind, permissions: [kind + ':engine'], client: { slots: [kind + '.engine'] }, [kind]: { engines: [engine] } };
+    for (const invalid of [{ permissions: [] }, { apiVersion: 39 }, { client: undefined }, { kind: 'behavior' },
+      { [kind]: undefined }, { [kind]: { engines: [] } }, { [kind]: { engines: [engine, engine] } }]) {
+      refusal(pkg({ ...base, ...invalid }));
+    }
+    for (const change of [{ runtime: 'daemon' }, { webrtc: 'Service' }, { egress: ['api.example.org'] },
+      { egress: 'daemon', webrtc: ' ' }, { context: 'everything' }, { id: '?' }]) {
+      refusal(pkg({ ...base, [kind]: { engines: [{ ...engine, ...change }] } }));
+    }
+    assert.ok(readManifest(pkg(base)).ok);
+  }
+  const bubble = { kind: 'overlay', client: { slots: ['call.bubble'] }, permissions: ['call:bubble'] };
+  refusal(pkg({ ...bubble, permissions: [] }));
+  refusal(pkg({ ...bubble, apiVersion: 39 }));
+  refusal(pkg({ ...bubble, kind: 'behavior' }));
+  assert.ok(readManifest(pkg(bubble)).ok);
+});
+
+test('a data source needs the contract that knows it', () => {
+  const provider = { permissions: ['data-sources:provide'] };
+  assert.match(refusal(pkg({ ...provider, apiVersion: 43 })), /44/);
+  assert.ok(readManifest(pkg(provider)).ok);
+  assert.ok(ORDINARY_PLUGIN_PERMISSIONS.includes('data-sources:provide'), 'it reads nothing of Timon\'s');
+});
+
+test('a call sphere style names its slot and its permission together, whatever the kind', () => {
+  const style = { kind: 'behavior', client: { slots: ['call.sphere.style'] }, permissions: ['call:sphere'] };
+  assert.match(refusal(pkg({ ...style, permissions: [] })), /call:sphere/);
+  assert.match(refusal(pkg({ ...style, client: undefined })), /call\.sphere\.style/);
+  assert.match(refusal(pkg({ ...style, apiVersion: 42 })), /43/);
+  assert.ok(readManifest(pkg(style)).ok);
+  assert.ok(readManifest(pkg({ ...style, kind: 'theme', client: { slots: ['theme', 'call.sphere.style'] } })).ok);
+  assert.ok(ORDINARY_PLUGIN_PERMISSIONS.includes('call:sphere'), 'it learns nothing of the conversation');
 });
 
 // --- kind: dictation (API 14, TODO #484). Refusals first: an engine hears the user's voice.
@@ -961,6 +999,35 @@ test('business events between plugins need API 22: a released host 21 refuses th
   }
   // The business events of API 3 stay open to a plugin that declared 3.
   assert.ok(readManifest(pkg({ apiVersion: 3, permissions: ['events:register', 'events:publish'] })).ok);
+});
+
+test('contracts between plugins need API 39, and implements needs its permission', () => {
+  const names = ['acme-notes:exporter@1', 'acme-notes:exporter@2'];
+  for (const permission of ['contracts:define', 'contracts:implement', 'contracts:call:users']) {
+    assert.match(refusal(pkg({ apiVersion: 38, permissions: [permission] })),
+      new RegExp(`permission \`${permission}\` needs \`apiVersion: 39\` or later`));
+    assert.ok(readManifest(pkg({ apiVersion: 39, permissions: [permission] })).ok);
+  }
+  assert.match(refusal(pkg({ apiVersion: 38, implements: names })), /`implements` needs `apiVersion: 39` or later/);
+  assert.match(refusal(pkg({ apiVersion: 39, implements: names })), /`implements` requires permission `contracts:implement`/);
+  const res = readManifest(pkg({ apiVersion: 39, permissions: ['contracts:implement'], implements: names }));
+  assert.ok(res.ok, res.ok ? '' : res.message);
+  assert.deepEqual(res.manifest.implements, names);
+  for (const bad of [['exporter'], ['acme-notes:exporter'], ['acme-notes:exporter@0'], ['acme-notes:*@1'], ['Acme:exporter@1'], [names[0], names[0]], 'acme-notes:exporter@1',
+    Array.from({ length: 51 }, (_, i) => `acme-notes:exporter@${i + 1}`)]) {
+    refusal(pkg({ apiVersion: 39, permissions: ['contracts:implement'], implements: bad }));
+  }
+  // Older manifests carry no trace of the field.
+  const old = readManifest(pkg({ apiVersion: 38 }));
+  assert.ok(old.ok && old.manifest.implements === undefined);
+});
+
+test('implementing and calling for a named account are sensitive, and implementing is for signed plugins', () => {
+  const sensitive: readonly string[] = SENSITIVE_PLUGIN_PERMISSIONS;
+  assert.ok(!sensitive.includes('contracts:define'));
+  assert.ok(sensitive.includes('contracts:implement'));
+  assert.ok(sensitive.includes('contracts:call:users'));
+  assert.deepEqual([...SIGNED_ONLY_PLUGIN_PERMISSIONS], ['contracts:implement']);
 });
 
 test('ctx.google needs API 22, the sensitive google:use permission and a google block, together', () => {

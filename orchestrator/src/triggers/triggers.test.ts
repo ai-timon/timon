@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 import type { RequestAuth } from '../users/identity.js';
+import type { Trigger } from './store.js';
 
 const { db, dbApi } = await import('../db.js');
 // Trigger secrets are sealed: the key goes to this test home's file, never to the OS keyring.
@@ -32,10 +33,10 @@ const { registerRoutes: registerRoutineRoutes } = await import('../../../plugins
 const { useTimon: useRoutinesTimon } = await import('../../../plugins/routines/src/timon.js');
 const { registerTriggerWebhook, unauthenticatedHooksPossible } = await import('./webhook.js');
 const { config, setConfig } = await import('../config/load.js');
-const { insertTrigger } = await import('./store.js');
+const { IGNORED_JOURNAL_KEEP, JOURNAL_KEEP, getTrigger, insertTrigger, listDeliveries, recordDelivery } = await import('./store.js');
 const { createEventDispatcher, eventFromBus } = await import('./events.js');
 const { deferredEventListener, switchOffUnapprovedAgentTriggers } = await import('../../../plugins/triggers/src/index.js');
-const { flushAllCoalesced, SCHEDULE_PROVIDER_GRACE_MS, tickSchedules } = await import('./engine.js');
+const { fireTrigger, flushAllCoalesced, SCHEDULE_PROVIDER_GRACE_MS, tickSchedules } = await import('./engine.js');
 const { ACTION_UNAVAILABLE, registerActionProvider } = await import('./actions.js');
 const { signGeneric } = await import('./signature.js');
 const { patchTodo } = await import('../kanban/todo-api.js');
@@ -766,7 +767,10 @@ test('an agent\'s routine is born off too: it cannot switch one on, and reshapin
   assert.equal(routine.next_run_at, null);
   assert.equal(created.body.needs_activation, true);
 
-  assert.equal((await api('PUT', `/api/routines/${id}`, { enabled: true }, 'agent-full')).status, 403);
+  // The person in front of the mission is asked instead (`routines-activation-card.test.ts`): it stays off.
+  const asked = await api('PUT', `/api/routines/${id}`, { enabled: true }, 'agent-full');
+  assert.equal(asked.body.needs_activation, true);
+  assert.equal(dbApi.getRoutine(id)!.enabled, 0);
   // The same row through the triggers API.
   assert.equal((await api('PATCH', `/api/triggers/${id}`, { enabled: true }, 'agent-full')).status, 403);
   assert.equal(dbApi.getRoutine(id)!.enabled, 0);
@@ -1264,6 +1268,53 @@ test('test route: dry run by default, execution on request, journal marked test'
   assert.equal((journal.body.deliveries as Array<{ status: string }>)[0]!.status, 'test');
   const rotated = await api('POST', `/api/triggers/${id}/secret`, {});
   assert.notEqual(rotated.body.secret, created.body.secret);
+});
+
+/** An event trigger whose filter only lets `{ pass: 'yes' }` through. */
+function filteredTrigger(): Trigger {
+  const { id } = insertTrigger({
+    name: `Filtered ${randomUUID().slice(0, 8)}`, slug: null, source: 'event', enabled: true, config: { event: 'todo_done' },
+    filter: { op: 'equals', path: 'pass', value: 'yes' }, actions: [{ type: 'notify', title: 'Passed' }],
+    secret: null, ownerUserId: admin.id, createdBy: 'user', creatorAgent: null, actingAgent: null, grants: ['*'], nextRunAt: null,
+  });
+  return getTrigger(id)!;
+}
+
+test('journal: a flood of ignored calls evicts older ignored calls only, never a run, an error or a refusal', async () => {
+  const trigger = filteredTrigger();
+  recordDelivery({ triggerId: trigger.id, status: 'rejected', reason: 'bad signature' });
+  recordDelivery({ triggerId: trigger.id, status: 'error', reason: 'rate limited' });
+  recordDelivery({ triggerId: trigger.id, status: 'error', reason: 'script: exit code 1', deliveryKey: 'script:run-1' });
+  assert.equal(fireTrigger(trigger, { body: { pass: 'yes' }, headers: {} }).status, 'received');
+  const real = ['received', 'error', 'error', 'rejected'];
+  for (let i = 1; i <= 250; i++) {
+    assert.equal(fireTrigger(trigger, { body: { pass: 'no' }, headers: {} }, { deliveryKey: `m-${i}` }).status, 'ignored');
+  }
+
+  // The default page, the one the full journal shows, still reaches the real calls.
+  const page = listDeliveries(trigger.id);
+  assert.deepEqual(page.filter((row) => row.status !== 'ignored').map((row) => row.status), real);
+  assert.ok(page.some((row) => row.delivery_key === 'script:run-1'));
+  const ignored = page.filter((row) => row.status === 'ignored');
+  assert.equal(ignored.length, IGNORED_JOURNAL_KEEP, 'ignored calls stay listed, within their own budget');
+  assert.equal(ignored[0]!.delivery_key, 'm-250', 'the newest are the ones kept');
+  assert.equal(ignored.at(-1)!.delivery_key, `m-${251 - IGNORED_JOURNAL_KEEP}`);
+  const route = await api('GET', `/api/triggers/${trigger.id}/deliveries`);
+  assert.deepEqual((route.body.deliveries as Array<{ id: number }>).map((row) => row.id), page.map((row) => row.id));
+});
+
+test('journal: real calls keep their own limit, leave the ignored ones alone, and every kept row can be listed', () => {
+  const trigger = filteredTrigger();
+  const other = filteredTrigger();
+  recordDelivery({ triggerId: other.id, status: 'received' });
+  for (let i = 0; i < IGNORED_JOURNAL_KEEP; i++) recordDelivery({ triggerId: trigger.id, status: 'ignored', reason: 'filter' });
+  for (let i = 1; i <= JOURNAL_KEEP + 5; i++) recordDelivery({ triggerId: trigger.id, status: 'received', deliveryKey: `r-${i}` });
+  const all = listDeliveries(trigger.id, 10_000);
+  const received = all.filter((row) => row.status === 'received');
+  assert.equal(received.length, JOURNAL_KEEP);
+  assert.equal(received.at(-1)!.delivery_key, 'r-6', 'the oldest go first');
+  assert.equal(all.length - received.length, IGNORED_JOURNAL_KEEP);
+  assert.equal(listDeliveries(other.id).length, 1, 'another trigger is untouched');
 });
 
 test('routines are schedule triggers: listed, editable within their shape', async () => {

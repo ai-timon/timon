@@ -10,9 +10,8 @@
 export const POPOVER_EDGE = 8;
 export const POPOVER_GAP = 6;
 
-/** `below`: under the anchor (the top bar). `beside`: next to it, on the side
- *  that has room (a vertical rail) — below when neither side has. */
-export type PopoverPlacement = 'below' | 'beside';
+/** `above` keeps the area under the anchor clear. `beside` uses a side with room. */
+export type PopoverPlacement = 'below' | 'above' | 'beside';
 
 /** `below` only: which edges line up with the anchor's. `end` (right edges) is
  *  the top bar's menus; `start` (left edges) suits an anchor on the left, like
@@ -74,7 +73,7 @@ export function placePopover(
   // Right edges aligned by default, as a menu of the top bar's right side has
   // always been; the clamp brings it back on screen for an anchor on the left.
   const left = clampLeft(align === 'start' ? anchor.left : anchor.right - width);
-  return fits(roomBelow, roomAbove, cap)
+  return placement !== 'above' && fits(roomBelow, roomAbove, cap)
     ? { side: 'below', left, top: anchor.bottom + POPOVER_GAP, width, maxHeight: ceiling(roomBelow) }
     : { side: 'above', left, bottom: viewport.height - anchor.top + POPOVER_GAP, width, maxHeight: ceiling(roomAbove) };
 }

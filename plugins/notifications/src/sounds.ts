@@ -1,7 +1,8 @@
 /** Sound notifications: a behavior (listen, play once across tabs) and its settings, grafted in the Notifications pane. */
 import { sseOn, toast } from '@timon/system';
+import { callInProgress, onCallStart } from '@timon/ui';
 import { restoreCustomSound } from './notification-custom-sounds.js';
-import { audioUnlocked, browserClaimEnv, installAudioUnlock, playSound } from './notification-sound-player.js';
+import { audioUnlocked, browserClaimEnv, installAudioUnlock, playSound, stopNotificationSounds } from './notification-sound-player.js';
 import { CUSTOM_SOUND, SOUND_EVENTS } from './notification-sounds.js';
 import { startNotificationSounds } from './sound-behavior.js';
 import { t } from './strings.js';
@@ -26,7 +27,10 @@ export function playNotificationSounds(): () => void {
       canPlay: audioUnlocked,
       visible: () => typeof document === 'undefined' || document.visibilityState === 'visible',
       claimEnv: browserClaimEnv,
+      inCall: callInProgress,
+      onCallStart,
       play: playSound,
+      stop: stopNotificationSounds,
       toast: (title) => { toast(t('notifications.sounds.toast.taskStarted'), title ? { description: title } : undefined); },
       wait: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
     }),

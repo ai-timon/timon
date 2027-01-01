@@ -13,35 +13,36 @@ The **Marketplace** menu entry opens one area that holds three kinds of things:
 - MCP connectors, the services your agents can act in, your MCP servers included, see [Official connectors](connectors.md);
 - skills, the instructions you give your agents, see [Skills](agents.md#skills).
 
-The types at the top of the page (**All**, **Applications**, **MCP connectors**, **Skills**, **AI providers**, **Appearance**) filter them, each with its count. You see only what your account may open: an account limited to skills, or to connectors, sees those alone, with no types to choose from.
+The types at the top of the page (**All**, **Applications**, **MCP connectors**, **Skills**, **AI providers**, **Appearance**) filter them, with their count where there is room. On a window too narrow for all six, an edge fades where the line hides some: swipe it, turn the mouse wheel over it, or press and pull it. You see only what your account may open: an account limited to skills, or to connectors, sees those alone, with no types to choose from.
 
-The area has one search, at the top of the side column (**Search everywhere**): it lists plugins, connectors and skills together. On **Installed**, **Connected**, **Timon modules** and a skill origin, it narrows the list on screen instead, and says so in the field; when nothing matches there, **Search the whole marketplace** looks everywhere for the same words.
+The area has one search, at the top right of every page (**Search everywhere**): it lists plugins, connectors and skills together. `Ctrl+F` or `Ctrl+K` (`Cmd+F` or `Cmd+K` on a Mac), `F3` and `/` put the cursor in it. When the types need the room, it folds to its icon and its key, and opens when you click it or press the key. On **Installed**, **Connected**, **Timon modules** and a skill origin, it narrows the list on screen instead, and says so in the field; when nothing matches there, **Search the whole marketplace** looks everywhere for the same words.
 
 Each view has its own address, so you can bookmark it or share it:
 
 | View | Address |
 | --- | --- |
-| Discover, Installed, Timon modules, Timon Pro | `/plugins`, `/plugins/installed`, `/plugins/modules`, `/plugins/pro` |
-| Search, a subject, a type, a plugin, a publisher | `/plugins/search?q=…`, `/plugins/category/<subject>`, `?type=<app\|mcp\|skill\|ai\|look>` on both, `/plugins/catalog/<id>`, `/plugins/publishers/<handle>` |
-| Connectors: home, Connected, a category, search, a connector or server | `/plugins/connectors`, then `/connected`, `/category/<category>`, `/search?q=…`, `/item/<id>` |
-| Add or edit an MCP server | `/plugins/connectors?new=1`, `/plugins/connectors?edit=<id>` |
-| Skills: home, an origin, Import, search, a skill | `/plugins/skills`, then `/origin/<timon\|global\|project\|plugin>`, `/import`, `/search?q=…`, `/item/<id>` |
-| Create a skill | `/plugins/skills?new=1` |
+| Discover, Installed, Timon modules, Timon Pro | `/marketplace`, `/marketplace/installed`, `/marketplace/modules`, `/marketplace/pro` |
+| Search, a subject, a type, a plugin, a publisher | `/marketplace/search?q=…`, `/marketplace/category/<subject>`, `?type=<app\|mcp\|skill\|ai\|look>` on both, `/marketplace/catalog/<id>`, `/marketplace/publishers/<handle>` |
+| Connectors: home, Connected, a category, search, a connector or server | `/marketplace/connectors`, then `/connected`, `/category/<category>`, `/search?q=…`, `/item/<id>` |
+| Add or edit an MCP server | `/marketplace/connectors?new=1`, `/marketplace/connectors?edit=<id>` |
+| Skills: home, an origin, Import, search, a skill | `/marketplace/skills`, then `/origin/<timon\|global\|project\|plugin>`, `/import`, `/search?q=…`, `/item/<id>` |
+| Create a skill | `/marketplace/skills?new=1` |
 
-Addresses from earlier versions still work: `/capabilities` (with `?tab=skills` or `?tab=mcp`), `/skills` and `/mcp` take you to the matching part, keeping their parameters, and the former `ai` and `appearance` categories lead to their type. `/mcp` also stays the address other AI tools connect to: only a browser opening it is sent to the MCP connectors.
+Addresses from earlier versions still work: the Marketplace used to be at `/plugins`, and every address under it leads to the same one under `/marketplace`, parameters kept, so bookmarks and saved layouts are unaffected. `/capabilities` (with `?tab=skills` or `?tab=mcp`), `/skills` and `/mcp` take you to the matching part, keeping their parameters, and the former `ai` and `appearance` categories lead to their type. `/mcp` also stays the address other AI tools connect to: only a browser opening it is sent to the MCP connectors.
 
 ## Around the area
 
 The side column, the same everywhere, leads to:
 
 - **Discover**, Timon's online catalog, see [Find and install plugins](find-and-install-plugins.md);
-- **Installed**, what you added to this computer, grouped into what needs a look, what has an update, what is on and what is off, then your connected MCP connectors and your skills;
+- **Installed**, what you added to this computer, grouped into what needs a look, what has an update, what is on and what is off, then your connected MCP connectors and your skills, with a link to the [Timon modules](#timon-modules) at the bottom;
 - **Timon Pro**, the plugins that need a paid licence, see [Timon Pro](find-and-install-plugins.md#timon-pro);
 - **What for**: the subjects that hold something, such as **Communication** or **Development**, plugins and MCP connectors together. A skill says no subject, so it is in none; with the **Skills** type on, **Origin** takes this place: **Timon**, **Global**, **Project** and **Plugins**;
-- **Timon modules**, the foundation of Timon, updated with it, which cannot be uninstalled;
-- **Install a file**, to [install a plugin from your computer](#install-a-plugin-from-your-computer), **Add an MCP server**, **Create a skill** and **Import** (the skills of your other tools).
+- **Install a file**, to [install a plugin from your computer](#install-a-plugin-from-your-computer).
 
-With the **Plugin catalog** plugin off, there is no **Discover**, the subjects list your installed plugins and the MCP connectors only, and nothing contacts the catalog. On a phone or a narrow window there is no column: the head of the page holds on two lines, the search with **+** (add an MCP server, create or import a skill, install a plugin file, open the Timon modules), then the views and **Filters**, which opens the types, then the subjects (the origins for skills) from the bottom. The filters in use show under it: tap one to remove it. The first line slides away while you scroll down, unless your system asks for reduced motion. Press `/` to start a search; each view has its own address, which **Back** returns to where you left it.
+The rest is added from its own page: **Add an MCP server** at the top of **MCP connectors**, and a skill at the top of **Skills**, where you create one or **Import** those of your other tools.
+
+With the **Plugin catalog** plugin off, there is no **Discover**, the subjects list your installed plugins and the MCP connectors only, and nothing contacts the catalog. On a phone or a narrow window there is no column: the head of the page holds on two lines, the search with **+** (install a plugin file), then the views and **Filters**, which opens the subjects (the origins for skills) from the bottom. The types have their own line under it; on the views without that line, such as **Installed**, **Filters** opens them too. The filters in use show under it: tap one to remove it. The first line slides away while you scroll down, unless your system asks for reduced motion. Each view has its own address, which **Back** returns to where you left it.
 
 A row shows the plugin's name, description and version, with one action. A disabled plugin stays listed so it can be enabled again. A plugin from the catalog carries its trust level (**Official**, **Verified** or **Community**, see [Find and install plugins](find-and-install-plugins.md)); a package without a signature says **Unsigned**. Click a row for [the plugin's page](find-and-install-plugins.md#a-plugins-page): its **Settings**, **Permissions** and **Versions** tabs, and [**Uninstall**](find-and-install-plugins.md#uninstall-a-plugin).
 
@@ -54,19 +55,19 @@ A row shows the plugin's name, description and version, with one action. A disab
 - **On** and **Off**, each with its switch. An unsigned plugin that runs in developer mode is listed here like any other, marked **Unsigned**. A built-in plugin this machine cannot run (Docker without a container engine, for example) is **Off**, and its row says what is missing.
 - **Removed**: the plugins shipped with Timon that you uninstalled, each with **Reinstall**. Only a superadmin sees this group.
 
-Under the plugins come your connected MCP connectors, then the skills: **Timon skills**, all of them, and **Other skills** (global, project and plugin ones), six at most with **See the N skills** for the rest.
+Under the plugins come your connected MCP connectors, then the skills: **Timon skills**, all of them, and **Other skills** (global, project and plugin ones), six at most with **See the N skills** for the rest. The last line, **Timon modules**, leads to the modules, with their number.
 
 The area's search narrows the list by name. When nothing matches, **Search the whole marketplace** looks everywhere for the same words.
 
 ### Timon modules
 
-These are the parts the rest stands on: accounts, agents, missions, settings, secrets, the marketplace, updates and the interface itself. Everything else that ships with Timon, the Kanban included, is a [built-in plugin](#built-in-plugins) you can uninstall.
+These are the parts the rest stands on: accounts, agents, missions, settings, secrets, the marketplace, updates and the interface itself. Open them from the bottom of **Installed**. Everything else that ships with Timon, the Kanban included, is a [built-in plugin](#built-in-plugins) you can uninstall.
 
 **Timon modules** groups the parts of Timon by use: **Work**, **Connections** and **Foundation**. A module Timon needs says **Always on**. A module that does not run says why: your licence does not include it, this machine lacks something it needs, or another module must be turned on first.
 
 ## Enable or disable
 
-Use the plugin's switch or the CLI with the **manifest ID**:
+Use the plugin's switch in **Installed**, **⋯ → Turn off** or **Turn on** at the top of its page, or the CLI with the **manifest ID**:
 
 ```bash
 timon plugin list
@@ -94,7 +95,7 @@ A built-in plugin can also run with part of it missing because this machine lack
 
 A plugin from Timon's catalog can also be **revoked** (the reason in red, plugin stopped, data kept) or have an **update** waiting: see [Revoked plugins](find-and-install-plugins.md#revoked-plugins) and [Updates](find-and-install-plugins.md#updates).
 
-With several accounts, a restricted role sees a card of the chat's columns only if it holds the card's permission: `widget:missions` for the missions list, mission details and agent tasks, `widget:workflows` for Trace, and `widget:git`, `widget:files-widget`, `widget:skills-widget`, `widget:mcp-widget`, `widget:docker-supervision`, `widget:orchestrator-self` or `widget:video-factory` for the others. It opens the card, not the plugin's page. Without `widget:git`, the branch shown above the message box is hidden too, and the project's branches, changes and commits cannot be read. Driving containers from a card also takes `projects:manage`, and restarting the daemon `settings:write`.
+With several accounts, a restricted role sees a card of the chat's columns only if it holds the card's permission: `widget:missions` for the missions list, mission details and agent tasks, `widget:workflows` for Trace, and `widget:git`, `widget:files-widget`, `widget:skills-widget`, `widget:mcp-widget`, `widget:docker-supervision` or `widget:orchestrator-self` for the others. It opens the card, not the plugin's page. Without `widget:git`, the branch shown above the message box is hidden too, and the project's branches, changes and commits cannot be read. Driving containers from a card also takes `projects:manage`, and restarting the daemon `settings:write`.
 
 ## Install a page as an app
 
@@ -156,11 +157,13 @@ For a plugin that brings an AI provider, the sheet lists the program it launches
 
 A plugin that supplies workspace content (the **Island** kind, shown under **Details** on its page) opens it in a tab or split beside the current page: see [Island content](../plugins/island.md).
 
-A plugin that starts missions has a **Start missions** block on its sheet: each mission uses this machine's AI subscriptions, within a limit every plugin shares (5 missions per hour by default). A plugin signed by its publisher is already allowed. For an unsigned one, tick **Allow it to start missions** to allow it with the install; left unticked, its first mission is refused and a notification asks you, with **Allow** on it. Once installed, the **Permissions** tab of the plugin's page lists it under **Rights**, on a **Start missions** row with **Allow** or **Withdraw**, and that notification opens the tab ([Review a plugin permission request](#review-a-plugin-permission-request)). See [Allowing an unsigned plugin to start missions](../plugins/permissions.md#allowing-an-unsigned-plugin-to-start-missions).
+A plugin that starts missions has a **Start missions** block on its sheet: each mission uses this machine's AI subscriptions, within a limit that is the same for every plugin unless you change it for one (5 missions per hour by default). The limit covers what the plugin starts on its own: a mission or a message that its page asks for in your signed-in session, and that the plugin starts before it begins to answer, does not count. A plugin signed by its publisher is already allowed. For an unsigned one, tick **Allow it to start missions** to allow it with the install; left unticked, its first mission is refused and a notification asks you, with **Allow** on it. Once installed, the **Permissions** tab of the plugin's page lists it under **Rights**, on a **Start missions** row with **Allow** or **Withdraw**, and that notification opens the tab ([Review a plugin permission request](#review-a-plugin-permission-request)). Once it is allowed, **Change the limit** on that row gives this plugin another number of missions, or no limit ([Giving one plugin its own mission limit](../plugins/permissions.md#giving-one-plugin-its-own-mission-limit)). See [Allowing an unsigned plugin to start missions](../plugins/permissions.md#allowing-an-unsigned-plugin-to-start-missions).
 
 Nothing is installed until you click **Install** (**Update** or **Reinstall** when the plugin is already there). Read the notice that closes the section: unsigned third-party plugins are not made, reviewed or guaranteed by Timon, and Timon is not responsible for what they do. Once installed, a plugin runs inside Timon with the rights of your account, so only install plugins from authors you trust.
 
 To update a plugin, install the newer folder or archive the same way: Timon replaces the installed release, keeps its data and settings, and applies the hosts and secrets ticked on the sheet. An archive holding the very version already installed is refused as already installed; remove the plugin first to install that version again. The exception is a plugin that runs from your own folder (`timon plugin add ./folder`): the archive takes its place, even at the same version. Timon then stops using that folder and leaves its files as they are. When a signed package replaces an unsigned copy of itself, its data, settings and grants are kept, and the page says so.
+
+A package published under another npm name is not an update, even with the same plugin id. When the plugin holding that id is installed, the sheet names it, says what goes with it, and the button reads **Replace**: it is uninstalled, what it was granted (vault secrets, opened hosts, approvals, Google account access, linked accounts, user connections) is withdrawn, its settings and stored data are deleted, its data folder is moved to the trash, and its routines and triggers are switched off. Tick on the same sheet what the new one needs. Two plugins never stay installed under one id: `timon plugin add` refuses the second one and names the first, and an automatic update that would change the package name waits for you.
 
 The plugin appears in Marketplace without restarting Timon. Its files are kept in the plugins folder (`~/.timon/plugins/` — on Windows `%USERPROFILE%\.timon\plugins\`), so you can delete the folder or archive you picked afterwards. Installing needs `npm`, which comes with Node.js, on the computer that runs Timon.
 
@@ -201,7 +204,7 @@ Drop a plugin folder or `.tgz` archive into the plugins folder and **Install a f
 timon plugin add ./my-plugin
 ```
 
-`timon plugin add` takes a folder, a `.tgz` or `.zip` archive, or an npm package name, and asks for confirmation before activating. A plugin that starts missions gets a second question, **Allow it to start missions?**; `--approve-spawn` answers yes from a script, and `--yes` alone never does. The missions the plugin starts in the background then act with your rights in Timon, as if you had started them; withdrawing the approval, or switching the plugin off, ends that at once. Host plugins run inside the daemon process. See [Testing and installation](../plugins/testing.md) for signature and developer-mode requirements.
+`timon plugin add` takes a folder, a `.tgz` or `.zip` archive, or an npm package name, and asks for confirmation before activating. Without a terminal to answer in, add `--yes`: otherwise nothing is installed and the command exits with code 1. A plugin that starts missions gets a second question, **Allow it to start missions?**; `--approve-spawn` answers yes from a script, and `--yes` alone never does. The missions the plugin starts in the background then act with your rights in Timon, as if you had started them; withdrawing the approval, or switching the plugin off, ends that at once. Host plugins run inside the daemon process. See [Testing and installation](../plugins/testing.md) for signature and developer-mode requirements.
 
 ### From the catalog
 

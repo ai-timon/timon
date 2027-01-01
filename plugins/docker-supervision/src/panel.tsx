@@ -124,7 +124,7 @@ function DockerPanel({ slug }: { slug: string | null }) {
     <div className="p-3">
       <PanelHeader
         dotClass={
-          running ? 'bg-emerald-400' : d.state === 'partial' ? 'bg-amber-400' : 'bg-muted-foreground/40'
+          running ? 'bg-emerald-400' : d.state === 'partial' ? 'bg-warning' : 'bg-muted-foreground/40'
         }
       />
 

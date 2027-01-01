@@ -49,10 +49,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
-import type { ApiErrorBody } from '../../../orchestrator/src/api-error.js';
-import type { MissionRow } from '../../../orchestrator/src/db.js';
-import type { LayoutProposalRow, LayoutProposalStatus } from '../../../orchestrator/src/system-api/proposals.js';
-import type { ScriptPin, TriggerAction, TriggerDefinition, TriggerRow, TriggerSource } from '../../../orchestrator/src/system-api/triggers.js';
+import type {
+  ApiErrorBody, LayoutProposalRow, LayoutProposalStatus, MissionRow, ScriptPin, TriggerAction, TriggerDefinition,
+  TriggerRow, TriggerSource,
+} from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 const TRIGGERS_PERMISSION = 'triggers:manage';
@@ -666,8 +666,9 @@ export function registerRoutes(app: Router, options: { listensOnLoopback?: () =>
       // `PUT /api/routines/:id`, rather than failing at every tick.
       const wasStrict = routine?.strict_agent === 1;
       if (routine && (strictAsked ?? wasStrict)
-        && (!wasStrict || only.agent !== routine.agent_name || only.task_type !== routine.task_type)) {
-        const refusal = timon.routines.routineStrictRefusal({ agent_name: only.agent, task_type: only.task_type });
+        && (!wasStrict || only.agent !== routine.agent_name || only.task_type !== routine.task_type
+          || (only.project ?? null) !== routine.project)) {
+        const refusal = timon.routines.routineStrictRefusal({ agent_name: only.agent, task_type: only.task_type, project: only.project });
         if (refusal) { res.status(400).json(timon.kit.apiError('routine_strict_agent_refused', refusal, { detail: refusal })); return; }
       }
     }

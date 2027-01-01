@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 /**
  * Minimal channel between the topbar's "Browser" button (rendered in
@@ -38,10 +38,53 @@ export function announceBrowserAnnotationsPosted(posted: BrowserAnnotationsPoste
 }
 
 /**
- * The conversation the chat page shows for `agent`, as it publishes it; `null` while no chat of
- * that agent is on screen. `missionId: null` is the chat on "New conversation".
+ * The conversations another page than the chat shows (the cockpit's cards), the last one used at the
+ * end: with several cards on screen, "Open the browser" means the agent the person is talking to.
+ */
+type EmbeddedConversation = BrowserMissionContext & { key: string };
+let embedded: readonly EmbeddedConversation[] = [];
+const embeddedListeners = new Set<() => void>();
+
+function publishEmbedded(next: readonly EmbeddedConversation[]): void {
+  embedded = next;
+  for (const listener of embeddedListeners) listener();
+}
+
+/** Showing a conversation counts as using it: picking another agent on a card mounts a new one. */
+export function showEmbeddedConversation(key: string, context: BrowserMissionContext): void {
+  const entry = { key, agent: context.agent, missionId: context.missionId };
+  publishEmbedded(embedded.some((shown) => shown.key === key)
+    ? embedded.map((shown) => (shown.key === key ? entry : shown))
+    : [...embedded, entry]);
+}
+
+export function touchEmbeddedConversation(key: string): void {
+  const entry = embedded.find((shown) => shown.key === key);
+  if (!entry || embedded.at(-1) === entry) return;
+  publishEmbedded([...embedded.filter((shown) => shown !== entry), entry]);
+}
+
+export function hideEmbeddedConversation(key: string): void {
+  if (embedded.some((shown) => shown.key === key)) publishEmbedded(embedded.filter((shown) => shown.key !== key));
+}
+
+function subscribeEmbedded(listener: () => void): () => void {
+  embeddedListeners.add(listener);
+  return () => embeddedListeners.delete(listener);
+}
+
+/** The agent of the embedded conversation used last, `null` when the page shows none. */
+export function useEmbeddedChatAgent(): string | null {
+  return useSyncExternalStore(subscribeEmbedded, () => embedded.at(-1)?.agent ?? null, () => null);
+}
+
+/**
+ * The conversation on screen for `agent`: the chat page's, as it publishes it, else the one a card
+ * of the cockpit shows; `null` while there is none. `missionId: null` is the chat on "New
+ * conversation".
  */
 export function useChatConversation(agent: string): BrowserMissionContext | null {
+  const card = useSyncExternalStore(subscribeEmbedded, () => embedded.filter((shown) => shown.agent === agent).at(-1) ?? null, () => null);
   const [context, setContext] = useState<BrowserMissionContext | null>(null);
   useEffect(() => {
     const onContext = (event: Event) => {
@@ -56,7 +99,7 @@ export function useChatConversation(agent: string): BrowserMissionContext | null
     window.dispatchEvent(new CustomEvent(BROWSER_PANEL_CONTEXT_QUERY));
     return () => window.removeEventListener(BROWSER_PANEL_CONTEXT, onContext);
   }, [agent]);
-  return context?.agent === agent ? context : null;
+  return context?.agent === agent ? context : card;
 }
 
 /**

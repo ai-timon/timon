@@ -1,6 +1,6 @@
 /**
- * Both halves of every official package type-check against the app and the
- * daemon. One compilation per half, not one per package or per set of import
+ * Both halves of every official package, and of the packages those compile into
+ * themselves, type-check against the app and the daemon. One compilation per half, not one per package or per set of import
  * aliases, and one test file per half: each compilation loads the whole app or
  * the whole daemon, most of a minute on a hosted runner, and a test file is
  * given two. Sharing the aliases would hide one a package uses without
@@ -11,13 +11,12 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { basename, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import ts from 'typescript';
-import { officialPackages } from '../../../scripts/official-packages.mjs';
+import { packageDirs } from '../../../scripts/official-packages.mjs';
 
 const REPO = resolve(process.cwd(), '..');
-const PLUGINS = join(REPO, 'plugins');
 const TSC = join(REPO, 'orchestrator', 'node_modules', 'typescript', 'bin', 'tsc');
 
 type Aliases = Record<string, string[]>;
@@ -28,15 +27,19 @@ type Config = { include: string[]; compilerOptions: { baseUrl?: string; paths?: 
 /** The packages whose configuration says the same thing, include and aliases aside. */
 function groups(half: string): Group[] {
   const found = new Map<string, Group>();
-  for (const name of officialPackages()) {
-    const file = join(PLUGINS, name, half);
+  for (const dir of packageDirs()) {
+    const name = basename(dir);
+    const file = join(dir, half);
     if (!existsSync(file)) continue;
-    const { include, compilerOptions: { paths = {}, ...options }, ...rest } = JSON.parse(readFileSync(file, 'utf8')) as Config;
+    // Read as the compiler reads it: a tsconfig may hold comments.
+    const { config, error } = ts.readConfigFile(file, ts.sys.readFile);
+    assert.equal(error, undefined, `${file}: ${ts.flattenDiagnosticMessageText(error?.messageText, ' ')}`);
+    const { include, compilerOptions: { paths = {}, ...options }, ...rest } = config as Config;
     const key = `${half} ${JSON.stringify({ ...rest, options })}`;
     const group: Group = found.get(key) ?? { half, names: [], extends: file, include: new Set<string>(), paths: {}, packages: [] };
     group.names.push(name);
-    for (const path of include) group.include.add(resolve(PLUGINS, name, path));
-    const base = resolve(PLUGINS, name, options.baseUrl ?? '.');
+    for (const path of include) group.include.add(resolve(dir, path));
+    const base = resolve(dir, options.baseUrl ?? '.');
     for (const [alias, targets] of Object.entries(paths)) {
       const full = targets.map((target) => resolve(base, target));
       assert.deepEqual(group.paths[alias] ?? full, full, `${file}: "${alias}" points elsewhere than in the other packages`);

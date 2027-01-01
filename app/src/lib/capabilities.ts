@@ -15,6 +15,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { currentPath } from './moved-pages';
 
 export type ModuleState = {
   id: string;
@@ -55,9 +56,8 @@ export type Capabilities = {
   teamOnboarding?: boolean;
   /** Step 3 (naming the main agent) is still unanswered. */
   mainAgentOnboarding?: boolean;
-  /** Step 5: the daemon is still the process that wrote `timon.config.json`,
-   *  so it has not read it. The wizard holds on `/setup/restart` until a new
-   *  process answers. */
+  /** The first setup wrote a value the daemon reads only at startup, and no new
+   *  process has answered since: the top bar's banner offers the restart. */
   restartOnboarding?: boolean;
   beta?: boolean;
   /** The licence on the daemon lets a layout plugin replace the whole
@@ -94,7 +94,6 @@ const ZONE_MODULE: Record<string, string> = {
   'chat.panel.skills': '@timon/skills-widget',
   'chat.panel.mcp': '@timon/mcp-widget',
   'chat.panel.orchestrator-self': '@timon/orchestrator-self',
-  'chat.panel.video-factory': '@timon/video-factory',
   'chat.panel.browser': '@timon/browser-embedded',
   'chat.terminal': '@timon/terminal-native',
   'nav.terminal': '@timon/terminal-web',
@@ -237,7 +236,8 @@ export function isPageSurfaceAllowed(caps: Capabilities | null, pathname: string
   if (SELF_SERVICE_PAGES.includes(pathname)) return true;
   if (surfacesUnrestricted(caps)) return true;
   const pages = caps!.surfaces && 'pages' in caps!.surfaces ? caps!.surfaces.pages : [];
-  return pages.includes(pathname);
+  // A machine of an earlier version still names a moved page by its old address.
+  return pages.some((page) => currentPath(page) === pathname);
 }
 
 /**

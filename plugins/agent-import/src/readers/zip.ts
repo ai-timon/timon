@@ -89,7 +89,7 @@ function crc32(bytes: Uint8Array): number {
 
 // Code page 850, bytes 0x80–0xFF.
 const CP850_HIGH = // french-ok: the code page's own accented letters, byte for byte
-  'ÇüéâäàåçêëèïîìÄÅ' + 'ÉæÆôöòûùÿÖÜø£Ø×ƒ' + 'áíóúñÑªº¿®¬½¼¡«»' + '░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐'
+  'ÇüéâäàåçêëèïîìÄÅ' + 'ÉæÆôöòûùÿÖÜø£Ø×ƒ' + 'áíóúñÑªº¿®¬½¼¡«»' + '░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐' // i18n-exempt: the code page's own accented letters, byte for byte, not words
   + '└┴┬├─┼ãÃ╚╔╩╦╠═╬¤' + 'ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀' + 'ÓßÔÒõÕµþÞÚÛÙýÝ¯´' + '­±‗¾¶§÷¸°¨·¹³²■ ';
 
 const CP850 = Array.from(CP850_HIGH);

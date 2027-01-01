@@ -25,6 +25,10 @@
       "source": "official-providers/provider-ollama-cloud"
     },
     {
+      "pkg": "@timon-ai/provider-ollama-local",
+      "source": "official-providers/provider-ollama-local"
+    },
+    {
       "pkg": "@timon-ai/provider-claude",
       "source": "official-providers/provider-claude"
     },
@@ -78,10 +82,6 @@
       "source": "../plugins/docker-supervision"
     },
     {
-      "pkg": "@timon-ai/plugin-video-factory",
-      "source": "../plugins/video-factory"
-    },
-    {
       "pkg": "@timon-ai/plugin-orchestrator-self",
       "source": "../plugins/orchestrator-self"
     },
@@ -100,6 +100,10 @@
     {
       "pkg": "@timon-ai/plugin-todo-outcomes",
       "source": "../plugins/todo-outcomes"
+    },
+    {
+      "pkg": "@timon-ai/plugin-jobs",
+      "source": "../plugins/jobs"
     },
     {
       "pkg": "@timon-ai/plugin-web-push",
@@ -138,8 +142,23 @@
       "source": "../plugins/terminal-native"
     },
     {
+      "pkg": "@timon-ai/plugin-discord",
+      "source": "../plugins/discord",
+      "enabledByDefault": false
+    },
+    {
+      "pkg": "@timon-ai/plugin-slack",
+      "source": "../plugins/slack",
+      "enabledByDefault": false
+    },
+    {
       "pkg": "@timon-ai/plugin-telegram",
       "source": "../plugins/telegram",
+      "enabledByDefault": false
+    },
+    {
+      "pkg": "@timon-ai/plugin-whatsapp",
+      "source": "../plugins/whatsapp",
       "enabledByDefault": false
     },
     {
@@ -149,6 +168,10 @@
     {
       "pkg": "@timon-ai/plugin-vault",
       "source": "../plugins/vault"
+    },
+    {
+      "pkg": "@timon-ai/plugin-call",
+      "source": "../plugins/call"
     },
     {
       "pkg": "@timon-ai/plugin-gpt-live",
@@ -177,6 +200,10 @@
     {
       "pkg": "@timon-ai/plugin-agent-chat",
       "source": "../plugins/agent-chat"
+    },
+    {
+      "pkg": "@timon-ai/plugin-blank-widget",
+      "source": "../plugins/blank-widget"
     },
     {
       "pkg": "@timon-ai/plugin-company",
@@ -225,12 +252,24 @@
       "enabledByDefault": false
     },
     {
+      "pkg": "@timon-ai/plugin-mobile-app",
+      "source": "../plugins/mobile-app"
+    },
+    {
       "pkg": "@timon-ai/plugin-projects",
       "source": "../plugins/projects"
     },
     {
       "pkg": "@timon-ai/plugin-chrome-extension",
       "source": "../plugins/chrome-extension"
+    },
+    {
+      "pkg": "@timon-ai/plugin-local-dictation",
+      "source": "../plugins/local-dictation"
+    },
+    {
+      "pkg": "@timon-ai/plugin-tinyasr",
+      "source": "../plugins/tinyasr"
     }
   ]
 }

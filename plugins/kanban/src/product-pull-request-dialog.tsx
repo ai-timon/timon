@@ -47,7 +47,7 @@ import { branchLock, reviewBadge, type PullActionId, type PullActions, type Pull
 
 const ISLAND = 'rounded-lg bg-foreground/[0.035]';
 const CHIP = 'inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium tabular-nums';
-const NOTE = 'rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11.5px] text-amber-800 dark:text-amber-200';
+const NOTE = 'rounded-md bg-warning/10 px-2.5 py-1.5 text-[11.5px] text-warning';
 const MUTED_CHIP = 'bg-foreground/[0.06] text-muted-foreground';
 /** Diff lines painted per file, and for the whole tab: a huge diff would freeze the window. */
 const FILE_LINES_SHOWN = 1500;
@@ -85,7 +85,7 @@ const STATE_TONE: Record<string, string> = {
 
 const REVIEW_TONE: Record<string, string> = {
   approved: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  changes_requested: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  changes_requested: 'bg-warning/10 text-warning',
   review_required: MUTED_CHIP,
   commented: MUTED_CHIP,
   dismissed: MUTED_CHIP,
@@ -95,7 +95,7 @@ const REVIEW_TONE: Record<string, string> = {
 const CHECK_TONE: Record<PageCheck['status'], string> = {
   fail: 'text-red-600 dark:text-red-400',
   pass: 'text-emerald-600 dark:text-emerald-400',
-  pending: 'text-amber-600 dark:text-amber-400',
+  pending: 'text-warning',
   skipped: 'text-muted-foreground',
 };
 
@@ -286,7 +286,7 @@ function ThreadChips({ thread }: { thread: PageThread }) {
   return (
     <>
       <span data-pull-thread-state={thread.resolved ? 'resolved' : 'open'}
-        className={cn(CHIP, thread.resolved ? MUTED_CHIP : 'bg-amber-500/15 text-amber-700 dark:text-amber-300')}>
+        className={cn(CHIP, thread.resolved ? MUTED_CHIP : 'bg-warning/10 text-warning')}>
         {t(thread.resolved ? 'pullRequests.detail.thread.resolved' : 'pullRequests.detail.thread.open')}
       </span>
       {thread.outdated && <span className={cn(CHIP, MUTED_CHIP)}>{t('pullRequests.detail.thread.outdated')}</span>}
@@ -320,7 +320,7 @@ type BoxLine = { icon: typeof CircleCheck; tone: string };
 
 const TONE = {
   good: 'text-emerald-600 dark:text-emerald-400',
-  warn: 'text-amber-600 dark:text-amber-400',
+  warn: 'text-warning',
   bad: 'text-red-600 dark:text-red-400',
   quiet: 'text-muted-foreground',
 } as const;

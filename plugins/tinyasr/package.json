@@ -1,0 +1,42 @@
+{
+  "name": "@timon-ai/plugin-tinyasr",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md", "NOTICE"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "tinyasr",
+    "apiVersion": 39,
+    "categories": ["voice"],
+    "kind": ["dictation"],
+    "label": "TinyASR",
+    "description": "Experimental dictation in English and French with a small model you download. Your voice stays in Timon's window.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": ["dictation:engine"],
+    "system": ["host", "identity", "kit"],
+    "dictation": {
+      "engines": [
+        { "id": "tinyasr", "runtime": "page", "egress": "none" }
+      ]
+    },
+    "client": {
+      "slots": ["dictation.engine"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

@@ -60,7 +60,7 @@ test('the strip frosts its own copy the same way the layer frosts the wallpaper'
 // of the glass may keep a literal radius or alpha, or it stops following them.
 test('every frosted surface reads the blur, the alpha and the tone of Appearance', () => {
   const start = css.indexOf('/* Frosted glass (Settings → Appearance).');
-  const end = css.indexOf('/* Tabs are a segmented control');
+  const end = css.indexOf('/* End of frosted glass. */');
   assert.ok(start >= 0 && end > start);
   const glass = css.slice(start, end);
   assert.doesNotMatch(glass, /blur\(\d+px\)/, 'a literal blur radius');

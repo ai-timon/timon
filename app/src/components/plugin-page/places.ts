@@ -44,6 +44,7 @@ const SLOTS: Readonly<Record<string, PlaceId>> = {
   'cockpit.widget': 'widget',
   'island.content': 'island',
   overlay: 'overlay',
+  'call.sphere.style': 'overlay',
   notices: 'notices',
   'notices.card': 'notices',
   'updates.banner': 'notices',
@@ -84,6 +85,11 @@ const KINDS: Readonly<Record<string, PlaceId>> = {
 
 function placeOfSlot(slot: string): PlaceId | null {
   return SLOTS[slot] ?? FAMILIES.find(([prefix]) => slot.startsWith(prefix))?.[1] ?? null;
+}
+
+/** The slots this version cannot name: another plugin's, or a newer Timon's. */
+export function unnamedSlots(slots: readonly string[]): string[] {
+  return slots.filter((slot) => placeOfSlot(slot) === null);
 }
 
 export function pluginPlaces(manifest: {

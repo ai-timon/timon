@@ -29,6 +29,11 @@ let runtime: { supervised: boolean } | undefined;
 const triggerKey = (trigger: WorkflowTrigger) => JSON.stringify([trigger.workflow_id, trigger.node_id]);
 const report = (error: unknown) => console.error('[workflows] plugin trigger failed', redactDeep(error instanceof Error ? error.message : String(error)));
 
+/** Only for a run that was created: a deduplicated or skipped event is not a run. */
+function markTriggerRun(trigger: WorkflowTrigger): void {
+  db.prepare('UPDATE workflow_triggers SET last_run_at=? WHERE workflow_id=? AND node_id=?').run(Date.now(), trigger.workflow_id, trigger.node_id);
+}
+
 function cleanupResource(handle: ArmedTrigger, dispose: PluginIntegrationDisposer): Promise<void> {
   const pending = callIntegration(() => runPluginRequest(handle.identity, dispose), {
     timeoutMs: handle.lease.definition.timeoutMs,
@@ -83,11 +88,11 @@ function start(trigger: WorkflowTrigger, current: NonNullable<ReturnType<typeof 
       const latest = currentHandle(handle);
       const event = eventInput(input);
       runIntegrationCallback(lease.pluginId, handle.ownerUserId, () => {
-        launchTrigger(trigger, latest, runtime!.supervised, event.payload, {
+        const run = launchTrigger(trigger, latest, runtime!.supervised, event.payload, {
           key: JSON.stringify([lease.id, event.id]),
           meta: { ...event, type: lease.id, identity: { ownerUserId: handle.ownerUserId } },
         });
-        db.prepare('UPDATE workflow_triggers SET last_run_at=? WHERE workflow_id=? AND node_id=?').run(Date.now(), trigger.workflow_id, trigger.node_id);
+        if (run) markTriggerRun(trigger);
       });
     },
   })), {
@@ -164,12 +169,14 @@ export function deliverBusinessEventToWorkflows(event: PluginBusinessEvent): str
       const node = current?.definition.nodes.find((item) => item.id === trigger.node_id);
       if (!current || current.workflow.enabled !== 1 || current.workflow.owner_user_id !== ownerUserId
         || node?.config.event !== event.type || (node.config.connectionId !== undefined && node.config.connectionId !== connectionId)) continue;
-      if (typeof node.config.filter === 'string' && !evaluateExpr(node.config.filter, event)) continue;
+      // A cleared form field is saved as an empty string: that means "no filter".
+      if (typeof node.config.filter === 'string' && node.config.filter.trim().length > 0 && !evaluateExpr(node.config.filter, event)) continue;
       const run = launchTrigger(trigger, current, generation.supervised, event.payload, {
         key: JSON.stringify([event.type, connectionId ?? null, event.id]), meta: event,
       });
-      if (run) runs.push(run.id);
-      db.prepare('UPDATE workflow_triggers SET last_run_at=? WHERE workflow_id=? AND node_id=?').run(Date.now(), trigger.workflow_id, trigger.node_id);
+      if (!run) continue;
+      runs.push(run.id);
+      markTriggerRun(trigger);
     } catch (error) { failures.push(error); report(error); }
   }
   // Retrying after a partial failure reuses persisted source keys, so successful

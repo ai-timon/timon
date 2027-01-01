@@ -29,15 +29,8 @@ export type ComputerUnavailableReason =
 export type PermissionKind = 'accessibility' | 'screen';
 export type MouseButton = 'left' | 'right' | 'middle';
 
-/**
- * The application a refusal is about, so the daemon can offer the person to allow it from the
- * conversation. `needs`: the mode the refused command required, `any` when reading through
- * accessibility would have been enough. Never sent for an excluded application nor for Timon itself.
- */
-export type RefusedApp = { name?: string; bundle?: string; exe?: string; needs: 'foreground' | 'any' };
-
 export class ComputerCommandError extends Error {
-  constructor(message: string, readonly statusCode = 400, readonly code = 'invalid_command', readonly app?: RefusedApp) {
+  constructor(message: string, readonly statusCode = 400, readonly code = 'invalid_command') {
     super(message);
   }
 }
@@ -73,7 +66,6 @@ export type ComputerCommand =
   | { command: 'wait_for'; condition: WaitForCondition; timeoutMs: number }
   | { command: 'a11y_tree'; windowId?: string; maxDepth: number; maxNodes: number; query?: string }
   | ({ command: 'a11y_action'; action: A11yAction; value?: string } & ({ id: string; mark?: undefined } | { mark: number; id?: undefined }))
-  | { command: 'a11y_probe_app'; windowId: string }
   | { command: 'wait'; ms: number }
   | { command: 'stop' }
   | { command: 'resume' }
@@ -95,7 +87,7 @@ export type ComputerCommand =
   | { command: 'restore_timon' };
 
 const NAMES = new Set(['status', 'screenshot', 'cursor_position', 'move', 'click', 'double_click', 'drag',
-  'type', 'key', 'scroll', 'list_windows', 'focus_window', 'open_app', 'wait_for', 'a11y_tree', 'a11y_action', 'a11y_probe_app', 'wait', 'stop', 'resume', 'request_permissions', 'reset_permission', 'repair_permissions', 'cua_install', 'cua_update', 'cua_grant', 'cursor_settings', 'restart_app',
+  'type', 'key', 'scroll', 'list_windows', 'focus_window', 'open_app', 'wait_for', 'a11y_tree', 'a11y_action', 'wait', 'stop', 'resume', 'request_permissions', 'reset_permission', 'repair_permissions', 'cua_install', 'cua_update', 'cua_grant', 'cursor_settings', 'restart_app',
   'minimize_timon', 'restore_timon']);
 
 export type ComputerRequest = ComputerCommand
@@ -215,6 +207,19 @@ export function parseComputerMode(value: unknown): ComputerUseMode {
   throw new ComputerCommandError('"mode" must be "foreground", "virtual" or "background".');
 }
 
+/**
+ * What an agent may do in Timon's own windows, the setting of the daemon that drives this computer: nothing (`off`),
+ * the regions the interface declares (`protected`), or everything (`full`), its own requests included.
+ */
+export type TimonAccess = 'off' | 'protected' | 'full';
+
+/** As the daemon sends it with each agent command. Absent (an older daemon) is off; anything unknown is refused. */
+export function parseTimonAccess(value: unknown): TimonAccess {
+  if (value === undefined || value === null) return 'off';
+  if (value === 'off' || value === 'protected' || value === 'full') return value;
+  throw new ComputerCommandError('"timonAccess" must be "off", "protected" or "full".');
+}
+
 export function parseComputerActor(value: unknown): ComputerActor {
   if (value === 'agent' || value === 'human') return value;
   throw new ComputerCommandError('"actor" must be "agent" or "human".');
@@ -326,10 +331,6 @@ export function parseComputerCommand(name: unknown, rawArgs: unknown): ComputerC
         if (args.query.trim()) out.query = args.query;
       }
       return out;
-    }
-    case 'a11y_probe_app': {
-      if (typeof args.windowId !== 'string' || !/^[A-Za-z0-9:_.-]{1,64}$/.test(args.windowId)) throw new ComputerCommandError('"windowId" must be a window id returned by list_windows.');
-      return { command: 'a11y_probe_app', windowId: args.windowId };
     }
     case 'a11y_action': {
       // An element id of a11y_tree, or the number of a mark of the last annotated capture: one of the two.

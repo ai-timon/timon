@@ -51,7 +51,7 @@ export function publishTone(v: PublishView): 'red' | 'amber' | 'green' {
   return 'green';
 }
 
-export const TONE_DOT = { red: 'bg-red-400', amber: 'bg-amber-400', green: 'bg-emerald-400' } as const;
+export const TONE_DOT = { red: 'bg-red-400', amber: 'bg-warning', green: 'bg-emerald-400' } as const;
 
 /**
  * The remote a push of `branch` reaches when none is named — the daemon's own

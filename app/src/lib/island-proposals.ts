@@ -41,6 +41,7 @@ export type IslandsProposal = {
   project: string | null;
   layout?: { root: ProposedNode; focus?: number[] };
   open?: { content: ProposedContent; edge: OpenEdge; island?: string };
+  legacyColumns?: boolean;
 };
 
 const EDGES: readonly OpenEdge[] = ['left', 'right', 'top', 'bottom', 'center'];
@@ -82,7 +83,10 @@ export function parseIslandsProposal(raw: unknown): IslandsProposal | null {
     if (!root) return null;
     const focus = Array.isArray(raw.layout.focus) && raw.layout.focus.every((n) => typeof n === 'number')
       ? raw.layout.focus as number[] : undefined;
-    return { view: raw.view, project, layout: { root, ...(focus ? { focus } : {}) } };
+    const zones = isRecord(raw.widgets) && isRecord(raw.widgets.zones) ? Object.keys(raw.widgets.zones) : [];
+    const legacyColumns = isRecord(raw.widgets) && (isRecord(raw.widgets.columns) || zones.some((zone) =>
+      /^(chat|agents)\.(left|right)\.widget(?:#|$)/.test(zone)));
+    return { view: raw.view, project, layout: { root, ...(focus ? { focus } : {}) }, ...(legacyColumns ? { legacyColumns } : {}) };
   }
   if (isRecord(raw.open)) {
     const content = readContent(raw.open.content);
@@ -140,6 +144,8 @@ function buildLayout(
   layout: NonNullable<IslandsProposal['layout']>,
   current: IslandTree,
   types: ReadonlyMap<string, KnownType>,
+  view: string,
+  legacyColumns: boolean | undefined,
 ): IslandsApplied {
   const dropped: string[] = [];
   const added: string[] = [];
@@ -155,8 +161,8 @@ function buildLayout(
   // An island keeps its id when one of its tabs stays in it: an `open` still
   // waiting on its card, which targets that island, is not made stale.
   const islandOfTab = new Map(collectLeaves(current.root).flatMap((leaf) => leaf.tabs.map((tab) => [tab.id, leaf.id] as const)));
-  // An island that keeps its id keeps the glass its menu set (`glassScope`).
-  const glassOfIsland = new Map(collectLeaves(current.root).flatMap((leaf) => (leaf.glassScope ? [[leaf.id, leaf.glassScope] as const] : [])));
+  // An island that keeps its id keeps what its menu set: its glass, its hidden header.
+  const leafOfIsland = new Map(collectLeaves(current.root).map((leaf) => [leaf.id, leaf] as const));
   const usedIslands = new Set<string>();
   const used = new Set<string>();
   const tabFor = (content: IslandContent): IslandTab => {
@@ -166,7 +172,7 @@ function buildLayout(
     const found = reusable.find((tab) => !used.has(tab.id) && tab.content.type === content.type && same(tab.content));
     if (found) {
       used.add(found.id);
-      return { id: found.id, content };
+      return { ...found, content };
     }
     const tab = { id: newIslandId(), content };
     added.push(tab.id);
@@ -184,13 +190,14 @@ function buildLayout(
       if (!tabs.length) return null;
       const kept = tabs.map((tab) => islandOfTab.get(tab.id)).find((id): id is string => id !== undefined && !usedIslands.has(id));
       if (kept) usedIslands.add(kept);
-      const glassScope = kept ? glassOfIsland.get(kept) : undefined;
+      const { glassScope, headerHidden } = (kept ? leafOfIsland.get(kept) : undefined) ?? {};
       const leaf: IslandLeaf = {
         id: kept ?? newIslandId(),
         kind: 'leaf',
         tabs,
         active: (tabs[node.active ?? 0] ?? tabs[0]!).id,
         ...(glassScope ? { glassScope } : {}),
+        ...(headerHidden ? { headerHidden } : {}),
       };
       leafIds.push({ path: path.join('.'), id: leaf.id });
       return leaf;
@@ -208,14 +215,18 @@ function buildLayout(
     return { id: newIslandId(), kind: 'split', dir: node.dir, children, ratios: ratios.map((r) => r / sum) };
   };
   const root = build(layout.root, []);
-  if (!root) return { tree: null, dropped, added };
+  if (!root || dropped.length) return { tree: null, dropped, added };
   const focusPath = layout.focus?.join('.');
   const focus = leafIds.find((l) => l.path === focusPath)?.id
     ?? collectLeaves(root).find((leaf) => leaf.tabs.some((tab) => tab.content.type === HOST_ROUTE))?.id
     ?? null;
   // The popups stay where they are: the proposal describes the docked tree.
   // A popup whose every tab the layout took in is dropped by the normalisation.
-  return { tree: normalizeIslandTree({ v: 1, root, focus, ...(current.floats ? { floats: current.floats } : {}) }), dropped, added };
+  const pageless = view === '/' && !collectLeaves(root).some((leaf) => leaf.tabs.some((tab) => tab.content.type === HOST_ROUTE));
+  const sideColumnsMigrated = !legacyColumns && (view === '/chat' || view === '/agents') ? true : undefined;
+  return { tree: normalizeIslandTree({
+    v: 1, root, focus, floats: current.floats, sideColumnsMigrated, ...(pageless ? { pageless } : {}),
+  }), dropped, added };
 }
 
 /**
@@ -229,7 +240,7 @@ export function applyIslandsProposal(
   current: IslandTree,
   types: ReadonlyMap<string, KnownType>,
 ): IslandsApplied {
-  if (proposal.layout) return buildLayout(proposal.layout, current, types);
+  if (proposal.layout) return buildLayout(proposal.layout, current, types, proposal.view, proposal.legacyColumns);
   const open = proposal.open!;
   const clean = cleanContent(open.content, types);
   if (!clean) return { tree: null, dropped: [types.get(open.content.type)?.title ?? open.content.type], added: [] };

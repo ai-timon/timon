@@ -29,7 +29,7 @@ on the plugin's realtime topic `issues`, to the idea's owner only: the
 widget reads its list again.
 
 The browser half (`src/client.tsx`, built into `lib/client.js` by
-`npm run build:client`) paints the Issues widget of the "Git" stack (one row
+`npm run build`) paints the Issues widget of the "Git" stack (one row
 per issue, the import as an icon, the rest in "…"), the Issue window (the
 issue's text as outside data, then Import; "+" reads a number or a link
 first) and the project's row under "Integrations" in its settings (the label,

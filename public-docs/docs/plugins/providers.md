@@ -1267,13 +1267,21 @@ person pressed the refresh button of the gauge: if your probe caches its answer
 a cached failure included. Timon only sets it on an explicit refresh, at most
 once every few seconds per provider.
 
+`options.notBefore` (epoch milliseconds) is set when Timon re-checks, on its own,
+an account that hit its limit at that instant: a cached reading taken earlier must
+not answer, or the account would look open again while it is still out of quota. A
+cached failure still answers. You only need it if your probe caches a reading for
+more than two minutes.
+
 The four rules the helpers make easy, and the bench checks:
 
 - `utilization` is a **percentage between 0 and 100**, not a 0..1 ratio. `usageWindow`
   returns `null` for a value outside that range, and `percentOf(used, limit)` clamps
   and returns `null` without a usable limit.
 - `resets_at` is an **ISO 8601 instant**. `usageWindow` accepts a `Date`, an ISO
-  string or epoch **milliseconds**; multiply epoch seconds first.
+  string or epoch **milliseconds**; multiply epoch seconds first. When your provider
+  states the consumption without a reset time, build the window yourself with
+  `resets_at: null`; a reader of `usage.list()` must expect it.
 - **Unknown is `null`.** A window you cannot state is `null`; a probe that cannot
   answer at all resolves `null`. A zero would be drawn as an empty gauge, which
   tells the user they have a full quota.

@@ -6,10 +6,11 @@
  * that silently drops a field (`privacy` spelt `privacey`) ships a card without
  * its policy link.
  */
+import { APP_CATEGORIES } from './categories.js';
+import { RASTER_MAX_BYTES, RASTER_TYPES, rasterProblem } from './raster.js';
 import { timon } from './timon.js';
 
-export const APP_CATEGORIES = ['code', 'data', 'design', 'productivity', 'business'] as const;
-export type AppCategory = typeof APP_CATEGORIES[number];
+export { APP_CATEGORIES, type AppCategory } from './categories.js';
 
 /** Built on the daemon's zod, which the package only has once applied. */
 function build() {
@@ -47,16 +48,23 @@ function build() {
     z.object({ type: z.literal('none') }).strict(),
   ]);
 
+  const registryName = z.string().regex(/^[A-Za-z0-9.-]+\/[A-Za-z0-9._-]+$/);
+
   /**
    * Why the entry is the publisher's own (docs/MCP-APPS.md §2). `domain`: the
    * registry verified the namespace by domain and the endpoint is hosted on that
    * domain. `documented`: the namespace is verified (domain or GitHub
    * organisation) but the endpoint lives elsewhere; `evidence` is a page of the
-   * publisher that names the endpoint.
+   * publisher that names the endpoint. `publisher`: the server is not in the
+   * registry, so there is no `name`; `evidence` is a page of the publisher's own
+   * site that gives the endpoint's address. Whose site it is, is checked by
+   * `scripts/mcp-apps-catalog.mjs` (`evidenceProblems`), run over every entry by
+   * its test.
    */
   const registry = z.discriminatedUnion('proof', [
-    z.object({ name: z.string().regex(/^[A-Za-z0-9.-]+\/[A-Za-z0-9._-]+$/), proof: z.literal('domain') }).strict(),
-    z.object({ name: z.string().regex(/^[A-Za-z0-9.-]+\/[A-Za-z0-9._-]+$/), proof: z.literal('documented'), evidence: https }).strict(),
+    z.object({ name: registryName, proof: z.literal('domain') }).strict(),
+    z.object({ name: registryName, proof: z.literal('documented'), evidence: https }).strict(),
+    z.object({ proof: z.literal('publisher'), evidence: https }).strict(),
   ]);
 
   return z.object({
@@ -78,10 +86,13 @@ function build() {
     registry,
     /**
      * The brand tile: `color` is its background, `monogram` what a card paints
-     * when there is no `logo`. `logo` is the publisher's mark as SVG path data,
-     * painted with `fill` or, without it, in the ink that reads on `color`.
+     * when there is no mark. The mark is one of two things. `logo` is SVG path
+     * data, painted with `fill` or, without it, in the ink that reads on `color`.
      * Path data rather than SVG markup: a card draws `<path d>` itself, so a
-     * reviewed file can never carry a script or an external reference.
+     * reviewed file can never carry a script or an external reference. `image`,
+     * for a publisher without a usable SVG, is their PNG or WebP icon carried in
+     * the entry as base64 (`raster.ts`), so that no screen fetches it; it fills
+     * the tile.
      */
     icon: z.object({
       monogram: z.string().regex(/^[A-Za-z0-9]{1,2}$/),
@@ -95,7 +106,16 @@ function build() {
         /** Where the mark was taken from: Simple Icons (CC0 drawings) or the publisher's own site. */
         source: https,
       }).strict().optional(),
-    }).strict(),
+      image: z.object({
+        type: z.enum(RASTER_TYPES),
+        // The base64 alphabet alone: an address can never stand here.
+        data: z.string().min(1).max(Math.ceil(RASTER_MAX_BYTES / 3) * 4).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+        /** The publisher's file the picture was made from, by resizing only. */
+        source: https,
+      }).strict()
+        .refine((image) => rasterProblem(image.type, image.data) === null, 'not an acceptable image (raster.ts)')
+        .optional(),
+    }).strict().refine((icon) => !(icon.logo && icon.image), 'one mark: a logo or an image, not both'),
     /**
      * Colours of the banner at the head of the connector's page, when the logo's
      * own do not say the brand (a white tile, a second brand colour). The first

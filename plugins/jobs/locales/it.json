@@ -1,0 +1,77 @@
+{
+  "widget": {
+    "title": "Filoni di lavoro",
+    "description": "I tuoi obiettivi in corso in tutti i progetti: avanzamento, prossimo passo e ciò che ti attende."
+  },
+  "section": {
+    "turn": "Tocca a te",
+    "active": "In corso",
+    "queued": "Prossimi",
+    "blocked": "Bloccati fuori dai filoni di lavoro",
+    "working": "In corso fuori dai filoni di lavoro",
+    "finished": "Conclusi questa settimana"
+  },
+  "empty": {
+    "turn": "Nessuna decisione da prendere",
+    "active": "Nessun filone di lavoro attivo. Un agente può aprirne uno se glielo chiedi."
+  },
+  "filter": {
+    "label": "Filtra per progetto",
+    "all": "Tutti i progetti"
+  },
+  "turn": {
+    "delivery": "Consegna da confermare",
+    "decision": "Decisione",
+    "person": "Azione tua",
+    "step": "Passo da approvare",
+    "publish": "Pubblicazione da approvare",
+    "question": "Domanda",
+    "series_plan": "Piano da approvare"
+  },
+  "next": {
+    "blocked": "Bloccato: {reason}",
+    "waitingOn": "In attesa di: {what}"
+  },
+  "progress": {
+    "milestones": "{validated}/{total, plural, one {# traguardo} other {# traguardi}}",
+    "none": "Nessun traguardo"
+  },
+  "missions": {
+    "waiting": "In attesa"
+  },
+  "milestone": {
+    "validated": "convalidato",
+    "ready": "lavoro fatto, da convalidare"
+  },
+  "state": {
+    "waiting": "Tocca a te",
+    "blocked": "Bloccato",
+    "working": "In corso",
+    "done": "Fatto"
+  },
+  "link": {
+    "task": "Attività",
+    "mission": "Missione",
+    "series": "Serie",
+    "todo": "TO DO",
+    "pull_request": "Richiesta di modifica"
+  },
+  "delivery": {
+    "question": "Questo filone di lavoro è consegnato?",
+    "confirm": "Conferma la consegna",
+    "decline": "Non ancora"
+  },
+  "detail": {
+    "doneWhen": "Concluso quando",
+    "milestones": "Traguardi",
+    "work": "Lavoro collegato",
+    "conversation": "Apri la conversazione"
+  },
+  "finished": {
+    "more": "{count, plural, one {Mostra un altro} other {Mostra altri #}}",
+    "less": "Mostra meno"
+  },
+  "loading": "Caricamento…",
+  "retry": "Riprova",
+  "unreachable": "Timon non risponde."
+}

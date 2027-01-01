@@ -12,10 +12,12 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactElement } from 'react';
 import { ISLAND_CONTENT_SLOT, islandContentTypes, useIslandContentTypes, type IslandContentType } from '@/components/islands/island-content';
 import { ISLANDS_SUFFIX } from '@/components/islands/island-workspace';
+import { islandDisplayScope, islandDisplaySource } from '@/components/islands/use-island-snapshot';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
 import { t } from '@/lib/i18n';
 import {
   HOST_ROUTE,
+  WIDGET_CARD_TYPE,
   defaultIslandTree,
   isDefaultIslandTree,
   readIslandTree,
@@ -50,8 +52,8 @@ function useStoredIslands(proposal: IslandsProposal | null, owner: string | null
     let alive = true;
     void (async () => {
       const key = await workspaceScope(owner, proposal.view, proposal.project);
-      const loaded = await loadLayout({ scope: `${key}.${ISLANDS_SUFFIX}`, storage: null });
-      if (alive) setStored({ key, tree: loaded.ok ? readIslandTree(loaded.raw) : defaultIslandTree() });
+      const loaded = await readProposalTree(key, proposal.view);
+      if (alive) setStored({ key, tree: loaded?.stored ?? defaultIslandTree() });
     })();
     return () => { alive = false; };
   }, [proposal, owner]);
@@ -110,7 +112,7 @@ export function Schematic({ node, grow, added, titleOf }: {
     <div
       className={cn(
         'flex min-h-0 min-w-0 flex-col gap-0.5 overflow-hidden rounded-md px-1.5 py-1 text-[10.5px] leading-tight',
-        fresh ? 'bg-primary/15 text-foreground ring-1 ring-primary/40' : 'bg-muted/70 text-muted-foreground',
+        fresh ? 'bg-primary/25 text-foreground' : 'bg-muted/70 text-muted-foreground',
       )}
       style={style}
       data-island-preview={fresh ? 'new' : 'kept'}
@@ -130,7 +132,7 @@ function openSentence(p: IslandsProposal, title: string): string {
 }
 
 /** The workspace the proposal makes of the view's stored tree, drawn to scale. */
-export function IslandsPreview({ payload }: { payload: unknown; titleOf: (id: string) => string }): ReactElement {
+export function IslandsPreview({ payload, titleOf: widgetTitle }: { payload: unknown; titleOf: (id: string) => string }): ReactElement {
   const proposal = useMemo(() => parseIslandsProposal(payload), [payload]);
   const { owner } = useWorkspaceLayout();
   const registered = useIslandContentTypes();
@@ -147,11 +149,13 @@ export function IslandsPreview({ payload }: { payload: unknown; titleOf: (id: st
 
   const titleOf = (tab: IslandTab): string => (tab.content.type === HOST_ROUTE
     ? routeTitle(proposal.view)
-    : known.get(tab.content.type)?.title ?? t('islands.unavailable', { plugin: tab.content.type }));
+    : tab.content.type === WIDGET_CARD_TYPE && typeof tab.content.params.widget === 'string'
+      ? widgetTitle(tab.content.params.widget)
+      : known.get(tab.content.type)?.title ?? t('islands.unavailable', { plugin: tab.content.type }));
   const added = new Set(applied?.added ?? []);
   // Apply ends these (a terminal, its shell): the owner reads it before clicking.
   const closing = stored && applied?.tree ? closingTabs(stored, applied.tree, screen.tabs, known) : [];
-  const openTitle = proposal.open ? known.get(proposal.open.content.type)?.title ?? proposal.open.content.type : '';
+  const openTitle = proposal.open ? titleOf({ id: '', content: proposal.open.content }) : '';
   return (
     <div className="flex flex-col gap-2" data-proposal-preview="islands">
       <span className="text-[11.5px] text-muted-foreground">{t('layoutProposal.view', { view: routeTitle(proposal.view) })}</span>
@@ -203,27 +207,40 @@ export function IslandsClosingsElsewhere({ payload }: { payload: unknown }): Rea
 }
 
 /** The proposal applied to the view's row as it is now, or `null` when that row cannot be read. */
-async function computeIslands(payload: unknown, owner: string | null) {
+async function readProposalTree(viewKey: string, view: string) {
+  const scope = `${viewKey}.${ISLANDS_SUFFIX}`;
+  const [loaded, display] = await Promise.all([
+    loadLayout({ scope, storage: null }),
+    loadLayout({ scope: islandDisplayScope(viewKey), storage: null }),
+  ]);
+  if (!loaded.ok) return null;
+  const published = display.raw as { source?: unknown; tree?: unknown } | null;
+  const raw = display.ok && typeof published?.source === 'string' && published.source === await islandDisplaySource(loaded.raw)
+    ? published.tree : loaded.raw;
+  return { scope, stored: readIslandTree(raw, { board: view === '/', workspaceKey: viewKey }), version: { value: loaded.updatedAt } };
+}
+
+export async function computeIslands(payload: unknown, owner: string | null) {
   const p = parseIslandsProposal(payload);
   if (!p || !owner) return null;
   const viewKey = await workspaceScope(owner, p.view, p.project);
-  const scope = `${viewKey}.${ISLANDS_SUFFIX}`;
-  const loaded = await loadLayout({ scope, storage: null });
+  const loaded = await readProposalTree(viewKey, p.view);
   // Writing on top of a row we failed to read would erase it.
-  if (!loaded.ok) return null;
+  if (!loaded) return null;
   const types = knownTypes(islandContentTypes(slotEntries(ISLAND_CONTENT_SLOT)));
-  const stored = readIslandTree(loaded.raw);
-  return { viewKey, scope, stored, out: applyIslandsProposal(p, stored, types) };
+  return { viewKey, ...loaded, out: applyIslandsProposal(p, loaded.stored, types) };
 }
 
 /** Before the claim: a type's `parseParams`, or the drag's own bounds, may refuse what the daemon let through. */
 export async function checkIslands(payload: unknown, ctx: { owner: string | null }): Promise<string | null> {
-  const computed = await computeIslands(payload, ctx.owner);
-  if (!computed) return t('islands.proposal.unreadable');
-  if (!computed.out.tree) {
-    return computed.out.dropped.length
-      ? t('islands.proposal.refusedParams', { titles: computed.out.dropped.join(', ') })
-      : t('islands.proposal.noFit');
+  for (const scoped of proposalScopes(payload)) {
+    const computed = await computeIslands(scoped, ctx.owner);
+    if (!computed) return t('islands.proposal.unreadable');
+    if (!computed.out.tree) {
+      return computed.out.dropped.length
+        ? t('islands.proposal.refusedParams', { titles: computed.out.dropped.join(', ') })
+        : t('islands.proposal.noFit');
+    }
   }
   return null;
 }
@@ -257,13 +274,14 @@ export async function prepareIslands(payload: unknown, ctx: { owner: string | nu
 export async function applyIslands(
   payload: unknown,
   ctx: { owner: string | null; releases?: ReadonlyMap<string, () => void> },
+  computed?: Awaited<ReturnType<typeof computeIslands>>,
 ): Promise<{ ok: boolean; missing: string[] }> {
-  const computed = await computeIslands(payload, ctx.owner);
+  computed ??= await computeIslands(payload, ctx.owner);
   if (!computed?.out.tree) return { ok: false, missing: computed?.out.dropped ?? [] };
-  const { scope, out } = computed;
-  const ok = isDefaultIslandTree(out.tree!)
-    ? await eraseLayout({ scope, storage: null })
-    : await saveLayout(out.tree, { scope, storage: null });
+  const { scope, out, version } = computed;
+  const ok = isDefaultIslandTree(out.tree!) && !out.tree!.sideColumnsMigrated
+    ? await eraseLayout({ scope, storage: null, version })
+    : await saveLayout(out.tree, { scope, storage: null, version });
   if (ok) ctx.releases?.get(scope)?.();
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(LAYOUT_RECALLED_EVENT));
   return { ok, missing: out.dropped };

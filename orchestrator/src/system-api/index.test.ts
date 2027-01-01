@@ -31,7 +31,7 @@ const SURFACE: Record<string, string[]> = {
   automations: ['automationOriginOf', 'bypassMission', 'emitAutomationEvent', 'missionBypasses', 'traceUnattended', 'unattendedMessage'],
   backends: [
     'BackendAccountError', 'backendCatalog', 'backendRunsMinimalPrompt', 'canAnswerNow', 'catalogBackend', 'missionLaunchBackend',
-    'resolveLaunchBackend', 'signInFolder',
+    'ownSignIns', 'resolveLaunchBackend', 'signInFolder',
   ],
   browser: [
     'NATIVE_BROWSER_COMMAND_TIMEOUT_MS', 'NativeBrowserError', 'browserCommandTimeout', 'browserErrorBody', 'browserResultUnknown',
@@ -84,12 +84,14 @@ const SURFACE: Record<string, string[]> = {
   ],
   computer: [
     'API_ERROR_CODE', 'HOST_POLL_MAX_S', 'NativeComputerError', 'SCHEMAS', 'accessOf', 'actionRules', 'announceHost', 'appOfResult',
-    'callNativeComputer', 'commandTimeout', 'completeCommand', 'computerErrorBody', 'dispatchToHost', 'forgetConversationGrants', 'getHost',
-    'isAutonomousMission', 'isComputerCommand', 'isDesktopMissing', 'isGuardedComputerCommand', 'journalArgs', 'journalOfAgent',
-    'journalOfMission', 'listHosts', 'machineDisplayName', 'mission', 'nextCommand', 'offerAfterRefusal', 'parseGuardedComputerCommand',
-    'preparedAction', 'proposeComputerUse', 'readThumbnail', 'recordJournal', 'reducedArgs', 'refusalOfferMessage', 'registerProposalKind',
-    'requestPermission', 'saveThumbnail', 'timonPageMessage', 'withoutThumbData',
+    'callNativeComputer', 'commandTimeout', 'completeCommand', 'computerErrorBody', 'dispatchToHost', 'getHost',
+    'isAutonomousMission', 'isComputerCommand', 'isDesktopMissing', 'isGuardedComputerCommand', 'isReadingCommand', 'journalArgs', 'journalOfAgent',
+    'journalOfMission', 'listHosts', 'machineDisplayName', 'mission', 'nextCommand', 'parseGuardedComputerCommand',
+    'preparedAction', 'proposeComputerUse', 'readThumbnail', 'recordJournal', 'reducedArgs', 'registerProposalKind',
+    'requestPermission', 'saveThumbnail', 'setTimonAccess', 'timonAccess', 'timonAccessBody', 'timonPageMessage',
+    'withoutThumbData',
   ],
+  'data-sources': ['clean', 'list', 'onChange', 'read'],
   database: ['openReadOnly'],
   documents: [
     'CreateBody', 'DocumentId', 'HtmlFileError', 'ListQuery', 'MAX_DOCUMENTS_PER_MISSION', 'MAX_HTML_BYTES', 'MAX_REPLY_BYTES',
@@ -148,7 +150,7 @@ const SURFACE: Record<string, string[]> = {
     'accountCrew', 'agentCwd', 'agentProject', 'agentRequeueDelayMs', 'agentRequeueRefusal', 'alreadyPromoted', 'announceProjectUpdated',
     'applyTodoClosure', 'attachmentHeaders', 'attachmentStream', 'automationOriginOf', 'backendCatalog', 'backendRefusal', 'boardOn',
     'chainCapHold', 'checkScheduledAtPlausibility', 'checkStepClose', 'clearSeriesFallbackRule', 'clearSeriesRoleChoice', 'closeHumanStepWith',
-    'closeTask', 'codeAwaitsMerge', 'codeCloseRefusal', 'countTaskAttachments', 'createKanbanPipeline', 'createPipeline', 'createStepTemplate',
+    'closeTask', 'codeAwaitsMerge', 'codeCloseRefusal', 'continueCappedChain', 'countTaskAttachments', 'createKanbanPipeline', 'createPipeline', 'createStepTemplate',
     'createTaskFromBody', 'crossProjectRefusal', 'db', 'delegatingAgent', 'deleteKanbanPipeline', 'deletePipeline', 'deleteProjectAdjustment',
     'deleteStepTemplate', 'deleteTaskAttachment', 'deleteTodoAttachment', 'describeIssues', 'describeStepOutputIssues', 'dispatchWaitOf',
     'duplicateKanbanPipeline', 'duplicateStepTemplate', 'effectiveMergeSha', 'emitAutomationEvent', 'emitKanbanPipelineEvent',
@@ -159,7 +161,7 @@ const SURFACE: Record<string, string[]> = {
     'listSeriesFallbackRules', 'listSeriesRoleChoices', 'listStepTemplates', 'listTaskWindow', 'listTasksCut', 'listTodoAttachments',
     'llmChoiceRefusal', 'loadConfig', 'locatedIssues', 'mayCloseHumanStep', 'mergeCloseRefusal', 'mergedShaRefusal', 'missionComesFromTask',
     'missionLlm', 'missionProjectOf', 'normalizeTaskStatusInput', 'orchestratorForProject', 'overrideAuthority', 'ownMissionTaskId',
-    'parseAttachSeriesBody', 'parseMarkMergedBody', 'parseStrictBody', 'parseTaskCloseBody', 'parseTaskCreateBody', 'parseTaskRetryBody',
+    'parseAttachSeriesBody', 'parseMarkMergedBody', 'parseStrictBody', 'parseTaskCloseBody', 'parseTaskContinueBody', 'parseTaskCreateBody', 'parseTaskRetryBody',
     'parseTaskUpdateBody', 'parseTodoLink', 'parseTodoProgress', 'parseTodoUrgency', 'patchTodo', 'pendingPermissionSummaries',
     'pipelineProjectFor', 'pipelineProjects', 'pipelineRunVisibleTo', 'pipelineUnavailable', 'pipelineVisibleTo', 'pipelineWritableBy',
     'preambleToStore', 'previewRoleAgent', 'previewTaskRouting', 'projectDefaultPipeline', 'projectRoleRefusal', 'projectsByDefaultPipeline',
@@ -186,14 +188,14 @@ const SURFACE: Record<string, string[]> = {
   ],
   mcp: ['deleteMcp', 'getMcp', 'globalRefusal', 'listMcp', 'upsertMcp'],
   memory: [
-    'AGENT_DOC_MAX_BYTES', 'MemoryRuleError', 'addMemoryRule', 'decideProposal', 'deleteDoc', 'deleteMemory', 'deleteProjectMemory',
+    'AGENT_DOC_MAX_BYTES', 'MemoryRuleError', 'RULE_KINDS', 'RULE_SCOPES', 'addMemoryRule', 'decideProposal', 'deleteDoc', 'deleteMemory', 'deleteProjectMemory',
     'editMemoryRule', 'getProposal', 'getRule', 'groupedLearnings', 'listAudit', 'listDocs', 'listMemory', 'listProjectMemory', 'listRules',
-    'memoryOverview', 'readDoc', 'readMemory', 'readProjectMemory', 'removeMemoryRule', 'runBackfill', 'runSynthesisNow', 'searchMemoryHits',
-    'start', 'writeDoc', 'writeMemory', 'writeProjectMemory',
+    'memoryOverview', 'previewMemoryRuleRemoval', 'readDoc', 'readMemory', 'readProjectMemory', 'removeMemoryRule', 'runBackfill',
+    'runSynthesisNow', 'searchMemoryHits', 'start','writeDoc', 'writeMemory', 'writeProjectMemory',
   ],
   missions: [
     'BackendExhaustedError', 'answersElicitations', 'attended', 'authorizeSubagent', 'backendOf', 'events', 'exists', 'get',
-    'notifyResourceKill', 'record', 'runSubagent', 'sendTurn', 'spawn', 'stream',
+    'notifyResourceKill', 'originOf', 'record', 'runSubagent', 'sendTurn', 'spawn', 'stream',
   ],
   notifications: [
     'DISMISS_ON', 'agentsOf', 'centreOf', 'closePushFor', 'create', 'daemonMessage', 'dismiss', 'presentationsOf', 'resolveAnchor', 'soundsDir',
@@ -247,9 +249,11 @@ const SURFACE: Record<string, string[]> = {
   vault: [
     'DEFAULT_VAULT_EXCLUDES', 'addVault', 'configuredVaults', 'declaredVaults', 'isExcluded', 'isInsideRoot', 'removeVault', 'setVaultExcludes',
   ],
+  voice: ['answer', 'begin', 'end', 'follow', 'onPage'],
   workers: [
-    'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelsDir', 'config',
-    'daemonMessage', 'home', 'nodeRuntime', 'supervise',
+    'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelChats', 'channelCursor',
+    'channelImported', 'channelsDir', 'config',
+    'daemonMessage', 'home', 'importChannel', 'nodeRuntime', 'supervise',
   ],
   workflows: [
     'SCRIPT_NODE_AGENT_REFUSAL', 'abortPluginExecutors', 'acceptWorkflowProposal', 'answerWorkflowHuman', 'armWorkflowTriggers',

@@ -84,16 +84,29 @@ export function volumeGain(volume: number): number {
   return v * v;
 }
 
-function startBuffer(ctx: AudioContext, buffer: AudioBuffer, volume: number): void {
+/** The notification sounds playing in this tab. A preview is not one: the person asked for it. */
+const playing = new Set<AudioBufferSourceNode>();
+
+/** Cuts the notification sounds playing in this tab, and leaves a preview alone. */
+export function stopNotificationSounds(): void {
+  for (const source of playing) {
+    // Disconnected too: a context the browser suspended would let the sound out when it resumes.
+    try { source.stop(); source.disconnect(); } catch { /* already over */ }
+  }
+  playing.clear();
+}
+
+function startBuffer(ctx: AudioContext, buffer: AudioBuffer, volume: number): AudioBufferSourceNode {
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   const gain = ctx.createGain();
   gain.gain.value = volumeGain(volume);
   source.connect(gain).connect(ctx.destination);
   source.start();
+  return source;
 }
 
-function start(ctx: AudioContext, id: SoundId, volume: number): void {
+function start(ctx: AudioContext, id: SoundId, volume: number): AudioBufferSourceNode {
   let buffer = buffers.get(id);
   if (!buffer) {
     const samples = renderSound(id, ctx.sampleRate);
@@ -101,7 +114,7 @@ function start(ctx: AudioContext, id: SoundId, volume: number): void {
     buffer.getChannelData(0).set(samples);
     buffers.set(id, buffer);
   }
-  startBuffer(ctx, buffer, volume);
+  return startBuffer(ctx, buffer, volume);
 }
 
 export type CustomDecode =
@@ -135,30 +148,37 @@ export function hasCustomSound(event: SoundEvent): boolean {
   return customBuffers.has(event);
 }
 
-/** Plays if the tab is unlocked; `false` when it could not. An imported sound
+/** Starts a sound if the tab is unlocked; `null` when it could not. An imported sound
  *  that is not decoded (yet) plays the event's built-in default instead. */
-export function playSound(choice: SoundChoice, volume: number, event?: SoundEvent): boolean {
-  if (!context || context.state !== 'running') return false;
+function startSound(choice: SoundChoice, volume: number, event?: SoundEvent): AudioBufferSourceNode | null {
+  if (!context || context.state !== 'running') return null;
   try {
     if (choice === CUSTOM_SOUND) {
       const custom = event ? customBuffers.get(event) : undefined;
-      if (custom) { startBuffer(context, custom, volume); return true; }
-      start(context, event ? DEFAULT_NOTIFICATION_SOUND_PREFS.events[event].sound as SoundId : 'chime', volume);
-      return true;
+      if (custom) return startBuffer(context, custom, volume);
+      return start(context, event ? DEFAULT_NOTIFICATION_SOUND_PREFS.events[event].sound as SoundId : 'chime', volume);
     }
-    start(context, choice, volume);
-    return true;
+    return start(context, choice, volume);
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** Plays a notification's sound, which `stopNotificationSounds` can cut; `false` when it could not. */
+export function playSound(choice: SoundChoice, volume: number, event?: SoundEvent): boolean {
+  const source = startSound(choice, volume, event);
+  if (!source) return false;
+  playing.add(source);
+  source.onended = () => { playing.delete(source); };
+  return true;
 }
 
 /** The settings' "listen" button: called from a click, so it may unlock. */
 export function previewSound(id: SoundChoice, volume: number, event?: SoundEvent): void {
   const ctx = ensureContext();
   if (!ctx) return;
-  if (ctx.state === 'running') { playSound(id, volume, event); return; }
-  void ctx.resume().then(() => { playSound(id, volume, event); }).catch(() => { /* no audio device */ });
+  if (ctx.state === 'running') { startSound(id, volume, event); return; }
+  void ctx.resume().then(() => { startSound(id, volume, event); }).catch(() => { /* no audio device */ });
 }
 
 // ── Cross-tab claim ──────────────────────────────────────────────────────
@@ -253,4 +273,5 @@ export function resetNotificationSoundPlayerForTest(): void {
   context = null;
   buffers.clear();
   customBuffers.clear();
+  playing.clear();
 }

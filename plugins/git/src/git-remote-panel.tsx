@@ -216,7 +216,7 @@ export function GitPublish({ g, repo = null, repoName = null }: {
                   {g.branches.map((b) => (
                     <SelectItem key={b.name} value={b.name} className="text-[12px]">
                       {b.name}
-                      {!b.upstream && <span className="ml-1 text-[10px] text-amber-400">{t('publish.noUpstream')}</span>}
+                      {!b.upstream && <span className="ml-1 text-[10px] text-warning">{t('publish.noUpstream')}</span>}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -224,9 +224,9 @@ export function GitPublish({ g, repo = null, repoName = null }: {
             ) : (
               <span className="flex min-w-0 items-center gap-1">
                 <GitBranch className="size-3 shrink-0 text-muted-foreground/70" />
-                <span className={cn('truncate', detached && 'text-amber-400')}>{g.branch ?? t('detached')}</span>
+                <span className={cn('truncate', detached && 'text-warning')}>{g.branch ?? t('detached')}</span>
                 {published && !g.upstream && g.branch && (
-                  <span className="shrink-0 text-[10px] text-amber-400">· {t('publish.noUpstream')}</span>
+                  <span className="shrink-0 text-[10px] text-warning">· {t('publish.noUpstream')}</span>
                 )}
               </span>
             )}
@@ -238,7 +238,7 @@ export function GitPublish({ g, repo = null, repoName = null }: {
             <span className="text-muted-foreground">
               {detached ? t('publish.ahead') : t('publish.toPush')}
             </span>
-            <span className={cn('tabular-nums', warn && 'text-amber-400')} title={countTitle}>
+            <span className={cn('tabular-nums', warn && 'text-warning')} title={countTitle}>
               {countText}
             </span>
           </>

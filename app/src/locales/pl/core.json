@@ -552,6 +552,10 @@
   "appearance": {
     "title": "Wygląd",
     "dockIconRow": "Ikona podczas działania Timona",
+    "phoneTitle": "Na tym telefonie",
+    "hand": "Ręka",
+    "handRight": "Prawa",
+    "handLeft": "Lewa",
     "themeLayoutTitle": "Motyw i układ",
     "tintNative": "Natywne szarości",
     "tintLightTitle": "Odcień trybu jasnego",
@@ -705,6 +709,10 @@
     "menu": {
       "title": "Dostosuj interfejs",
       "addWidget": "Dodaj widżet",
+      "addColumn": {
+        "left": "Dodaj lewą kolumnę",
+        "right": "Dodaj prawą kolumnę"
+      },
       "focusMode": "Tryb skupienia",
       "done": "Gotowe",
       "presets": {
@@ -781,6 +789,8 @@
   },
   "browserToggle": {
     "close": "Zwiń przeglądarkę",
+    "closeFor": "Zwiń przeglądarkę agenta {agent}",
+    "openFor": "Otwórz przeglądarkę agenta {agent}",
     "open": "Otwórz przeglądarkę"
   },
   "agentTrash": {
@@ -971,6 +981,11 @@
     "countFailed": "nieudane: {count}",
     "countRetrying": "ponawiane: {count}",
     "countQueued": "oczekujące: {count}",
+    "listener": {
+      "connecting": "Łączenie",
+      "online": "Online",
+      "error": "Brak połączenia"
+    },
     "disabled": "Wyłączona",
     "handledBy": "Obsługuje: {agent}",
     "ownedBy": "Należy do: {name}",
@@ -1101,7 +1116,7 @@
         "appearance": "Wygląd",
         "language": "Język",
         "notifications": "Powiadomienia",
-        "voice": "Dyktowanie głosowe",
+        "voice": "Głos",
         "terminal": "Terminal"
       },
       "models": {
@@ -1131,6 +1146,7 @@
       "network": {
         "webui": "Interfejs webowy",
         "devices": "Urządzenia",
+        "mobile-app": "Aplikacja mobilna",
         "urls": "URL-e i push",
         "browser": "Przeglądarka"
       },
@@ -1161,7 +1177,7 @@
         "appearance": "motyw ciemny jasny tryb kolory paleta wygląd skórka theme dark light",
         "language": "język lokalizacja polski angielski francuski tłumaczenie language locale english",
         "notifications": "push alerty przeglądarka dźwięk plakietka powiadomienia",
-        "voice": "mikrofon mowa dyktowanie whisper gpt-live rozmowa mówienie",
+        "voice": "mikrofon mowa dyktowanie whisper gpt-live rozmowa mówienie połączenie połączenia",
         "terminal": "powłoka konsola pty czcionka shell"
       },
       "models": {
@@ -1195,6 +1211,7 @@
       "network": {
         "webui": "zdalny dostęp tailscale publiczny port lan nasłuch hasło udostępnianie",
         "devices": "urządzenie urządzenia sparowane parowanie kod autoryzuj odwołaj połączone maszyna zdalna telefon tablet sesja",
+        "mobile-app": "aplikacja mobilna telefon smartfon iphone ios android kod qr przekaźnik tailscale cloudflare parowanie połącz skanuj powiadomienia",
         "urls": "url domena traefik https http host źródło push vapid",
         "browser": "chrome devtools playwright proxy docker obraz web przeglądarka"
       },
@@ -1460,7 +1477,9 @@
       "taskBlocked": "Zadanie zablokowane",
       "taskReturn": "Aktualizacja zadania",
       "missionReturn": "Powrót misji",
-      "agentMessage": "Wiadomość agenta"
+      "agentNote": "Informacja dla agenta",
+      "agentMessage": "Wiadomość agenta",
+      "welcomeRetry": "Ponowna próba po osiągnięciu limitu użycia"
     },
     "returnCard": {
       "details": "Szczegóły",
@@ -1471,6 +1490,8 @@
       "inProgress": "W toku",
       "missionEnded": "Misja zakończona",
       "missionFailed": "Misja nieudana",
+      "needsDecision": "Wymaga decyzji",
+      "noConclusion": "Zatrzymana bez wniosku",
       "verdictPass": "Zatwierdzono",
       "verdictChanges": "Zażądano zmian",
       "verdictUnknown": "Brak werdyktu",
@@ -1542,8 +1563,6 @@
     "sessionlessTurn": "{backend} nie przechowuje sesji: każda wiadomość zaczyna się bez wcześniejszych tur.",
     "triggerCreatedUnattended": "Wyzwalacz „{name}” utworzono bez karty, bo ta rozmowa działa w trybie Pomiń. Uruchamia {scripts}. Sprawdź go lub wyłącz na stronie Wyzwalacze.",
     "triggerCreatedUnattendedNoScript": "Wyzwalacz „{name}” utworzono i włączono bez karty, bo ta rozmowa działa w trybie Pomiń. Sprawdź go lub wyłącz na stronie Wyzwalacze.",
-    "computerUseGranted": "Computer use dozwolone dla {agent} bez pytania, ponieważ ta rozmowa działa w trybie Pomiń: {apps}.",
-    "computerUseGrantedOff": "Computer use wyłączone dla {agent} bez pytania, ponieważ ta rozmowa działa w trybie Pomiń.",
     "askUserUnrenderable": "Nie udało się wyświetlić formularza pytań agenta — {defect}",
     "invalidPayload": "nieprawidłowe dane",
     "usageLimitReached": "Osiągnięto limit użycia — {errText}",
@@ -1661,30 +1680,27 @@
     "contextWindowUsedUnknown": "okno kontekstu użyte przez ostatnią turę ({used} tokenów — nieznane okno modelu)",
     "leftRail": "Lewa kolumna czatu",
     "rightRail": "Prawa kolumna czatu",
-    "collapseRail": "Zwiń szynę",
-    "collapseRailHint": "Zwiń szynę — czat odzyskuje szerokość",
+    "collapseRail": "Zwiń do krawędzi",
+    "collapseRailHint": "Zwiń do krawędzi ekranu — czat odzyskuje szerokość",
     "showRail": "Pokaż zwiniętą kolumnę",
     "openLeftColumn": "Otwórz lewą kolumnę",
     "openRightColumn": "Otwórz prawą kolumnę",
     "openMissions": "Otwórz listę misji",
     "missionsPanel": "Misje",
+    "phonePages": "Rozmowa i jej kolumny",
     "swapColumns": "Zamień kolumny",
     "columnMenu": "{column}: menu kolumny",
     "swapColumnsHint": "Zamień miejscami dwie kolumny czatu",
+    "moveColumn": "Przenieś kolumnę…",
+    "moveColumnHint": "Przenieś strzałkami; myszą przeciągnij kreskę u góry kolumny",
     "columnMenuHint": "Prawy klik: opcje kolumny",
-    "columnTabs": "Karty kolumny",
-    "columnTab": "Karta {n}",
-    "columnTabEmpty": "Karta {n} — pusta",
-    "columnTabCards": "Karta {n} — {titles}",
-    "addColumnTab": "Dodaj kartę do tej kolumny",
-    "closeColumnTab": "Zamknij tę kartę",
-    "closeColumnTabHint": "Zamknij tę kartę — jej zawartość przejdzie do pierwszej karty",
-    "resizeColumn": "{column}: zmiana rozmiaru — przeciągnij lub użyj strzałek; druga kolumna podąża, przytrzymaj Ctrl, by zmienić tylko tę; dwuklik przywraca domyślną szerokość",
+    "columnDragHint": "Przeciągnij: przenieś kolumnę",
+    "resizeColumn": "{column}: zmiana rozmiaru — przeciągnij lub użyj strzałek; przytrzymaj Ctrl (⌘ na Macu), by druga kolumna poruszała się lustrzanie; dwuklik przywraca domyślną szerokość",
     "resizeThread": "Rozmowa: zmiana rozmiaru — przeciągnij lub użyj strzałek; dwuklik przywraca automatyczną szerokość",
-    "addColumn": "Dodaj kolumnę",
-    "addColumnHint": "Dodaj drugą kolumnę obok tej — zwija się do karty, gdy ekran jest za wąski",
+    "addColumn": "Dodaj kolumnę obok",
+    "addColumnHint": "Pokaż drugą kolumnę obok tej — gdy ekran jest za wąski, zwija się do kresek u góry",
     "removeColumn": "Usuń tę kolumnę",
-    "removeColumnHint": "Usuń tę kolumnę — jej zawartość zostanie w karcie pierwszej kolumny",
+    "removeColumnHint": "Usuń tę kolumnę — jej widżety zostaną pod kreską pierwszej kolumny",
     "secondColumn": "{column} — druga kolumna",
     "noMissionForRole": "Brak misji dla roli „{role}”.",
     "agentAwaitingAuth": "Agent czeka na autoryzację — kliknij, aby tam przejść",
@@ -1725,6 +1741,7 @@
     "originMissionReturn": "powrót misji",
     "originDispatcher": "instrukcja zadania",
     "originFork": "rozwidlenie",
+    "originChannel": "komunikator",
     "originSystem": "system",
     "handover": {
       "titleRecovery": "Natywna sesja niedostępna",
@@ -2007,6 +2024,7 @@
     "permissionsSelfBadge": "Sam zarządza uprawnieniami",
     "permissionsSelfBadgeHint": "Ten agent sam decyduje o użyciu narzędzi: obowiązuje piaskownica ustawiona w jego konfiguracji, a TIMON nie pokazuje dla niego karty Zezwól/Odmów.",
     "permissionModeLabel": "Tryb uprawnień",
+    "permissionHintFree": "W bezpłatnym modelu OpenCode Timon pyta o zgodę przed wykonaniem poleceń. Tryb bez ograniczeń pozwala na nie bez potwierdzenia.",
     "permissionModeIgnored": "Ten tryb jest ignorowany: backend stosuje własną konfigurację uprawnień. Dla opencode edytuj klucz permission w jego pliku opencode.json.",
     "identifier": "Identyfikator techniczny",
     "identifierHint": "nazwa folderu, używana przez wiadomości i zadania",
@@ -2029,6 +2047,10 @@
     "topbarCenterWidgets": "Środek górnego paska"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Kolumna",
+      "description": "Kilka kolumn widżetów w jednym miejscu: w każdej ułóż, co chcesz, i przełączaj je kreskami u góry."
+    },
     "clock": {
       "title": "Zegar",
       "description": "Godzina i data."
@@ -2083,6 +2105,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Kolumny",
+      "numbered": "Kolumna {n}",
+      "add": "Dodaj kolumnę",
+      "rename": "Zmień nazwę tej kolumny",
+      "remove": "Usuń tę kolumnę",
+      "name": "Nazwa kolumny",
+      "placed": "Umieszczono w kolumnie: {title}."
+    },
     "placeholder": {
       "title": "Twój widżet tutaj",
       "add": "Dodaj widżet",
@@ -2126,9 +2157,8 @@
       "dropped": "Upuszczono {title}.",
       "cancelled": "Anulowano przenoszenie {title}."
     },
-    "style": "Wygląd widżetu",
+    "style": "Wygląd",
     "followSiteStyle": "Zgodnie ze stylem witryny",
-    "settings": "Ustawienia widżetu",
     "settingsFor": "Ustawienia {title}",
     "delete": "Usuń",
     "removed": "Usunięto {title}",
@@ -2744,10 +2774,8 @@
       "close": "Zamknij"
     },
     "choice": {
-      "title": "Silnik dyktowania",
-      "intro": "Który silnik dyktuje w czacie i w trybie głosowym kokpitu na {machine}.",
+      "title": "Silnik",
       "auto": "Automatycznie",
-      "autoHint": "Najpierw własny silnik Timon; w przeglądarce rozpoznawanie przeglądarki przed jakąkolwiek wtyczką.",
       "webSpeech": "Przeglądarka (Web Speech)",
       "webSpeechHint": "Rozpoznawanie mowy twojej przeglądarki. Chrome i Edge wysyłają głos do usługi swojego producenta.",
       "unavailableOption": "{engine} (niedostępny)",
@@ -2804,15 +2832,15 @@
       }
     },
     "settings": {
-      "title": "Lokalne dyktowanie (aplikacja desktopowa)",
+      "models": "Modele",
+      "manage": "Zarządzaj",
       "description": "W aplikacji desktopowej dyktowanie działa na tym komputerze: twój głos nigdy go nie opuszcza. Używa modelu mowy o rozmiarze {size}, pobieranego jednorazowo.",
       "descriptionNoSize": "W aplikacji desktopowej dyktowanie działa na tym komputerze: twój głos nigdy go nie opuszcza. Używa modelu mowy pobieranego jednorazowo.",
       "notDownloaded": "Model mowy nie jest pobrany.",
       "delete": "Usuń model mowy"
     },
     "voice": {
-      "intro": "W aplikacji desktopowej dyktowanie działa na tym komputerze: twój głos nigdy go nie opuszcza. Modele mowy są pobierane jednorazowo i przechowywane na tym komputerze.",
-      "language": "Język dyktowania",
+      "language": "Język",
       "auto": "Auto",
       "languageHint": "Dyktowanie w języku: {language}. Gdy jest zainstalowany, używany jest model, który zna go najlepiej.",
       "languageAutoHint": "Auto pozwala modelowi zgadywać język; przy krótkim zdaniu może przełączyć się na angielski.",
@@ -2903,11 +2931,9 @@
     "hint": "Język systemu podąża za językiem przeglądarki lub komputera. Zmiana przeładowuje stronę."
   },
   "voiceSettings": {
-    "title": "Dyktowanie głosowe",
-    "graceHint": "Dyktowanie pozostaje otwarte mimo zawahania: kończy się samo po {seconds} s ciszy albo gdy tylko je zatrzymasz.",
+    "title": "Dyktowanie",
     "pushToTalk": "Przytrzymaj klawisz, aby mówić",
     "pushToTalkDescription": "Dyktowanie otwiera się, gdy klawisz jest wciśnięty, i zamyka po jego zwolnieniu. Bez tego przycisk mikrofonu je włącza i wyłącza.",
-    "key": "Klawisz",
     "keyDescription": "Naciśnij klawisz, który chcesz przytrzymywać. Escape anuluje. Klawisze wpisujące tekst są odrzucane — zakłóciłyby pisanie wiadomości.",
     "changeKey": "Zmień klawisz",
     "capturing": "Naciśnij klawisz…",
@@ -3007,6 +3033,7 @@
       "ok": "Punkt końcowy odpowiada i akceptuje klucz.",
       "okModels": "Punkt końcowy odpowiada i akceptuje klucz — znalezione modele: {count}.",
       "keyRefused": "Punkt końcowy odpowiada, ale odrzuca klucz (HTTP {status}).",
+      "managementKey": "To klucz do zarządzania: służy tylko do zarządzania innymi kluczami i nie może uruchomić modelu. Utwórz zwykły klucz API i użyj go.",
       "unreachable": "Brak odpowiedzi pod tym adresem.",
       "unexpected": "Punkt końcowy odpowiada HTTP {status} na listowanie modeli: nie udało się sprawdzić klucza.",
       "noListing": "Punkt końcowy odpowiada, ale nie wymienia modeli pod tym adresem — wpisz je sam poniżej."
@@ -3045,38 +3072,16 @@
       "tasks": "Oczekujące zadania"
     }
   },
-  "gptLiveSettings": {
-    "title": "Rozmowa GPT-Live",
-    "description": "Rozmawiaj z misją na głos, z naturalnym zabieraniem głosu i przerywaniem. Głos obsługuje OpenAI GPT-Live; pracę nadal wykonuje agent misji i zapisuje odpowiedź w czacie.",
-    "enable": "Włącz tryb rozmowy",
-    "enableDescription": "Dodaje w czacie przycisk rozmowy obok mikrofonu. Funkcja eksperymentalna: korzysta z logowania ChatGPT w Codex, w ramach limitów Twojego planu.",
-    "toggleFailed": "Nie udało się zmienić ustawienia.",
-    "pace": "Tempo mówienia",
-    "paceCalm": "Spokojne",
-    "paceNormal": "Normalne",
-    "paceFast": "Szybkie",
-    "codexChecking": "Sprawdzanie Codex…",
-    "codexUnavailable": "Nie udało się odczytać stanu Codex.",
-    "codexCliMissing": "Codex CLI nie jest zainstalowany na tym komputerze.",
-    "codexCliOutdated": "Codex {version} jest za stary: zaktualizuj go do wersji {required} lub nowszej.",
-    "codexNoAccount": "Nie masz konta Codex, którego można użyć.",
-    "codexSignedOut": "Codex nie jest zalogowany przez ChatGPT.",
-    "codexReady": "Gotowe: używane jest Twoje logowanie ChatGPT (Codex {version})."
-  },
-  "gptLive": {
-    "start": "Rozpocznij rozmowę głosową (GPT-Live)",
+  "voiceCall": {
+    "start": "Rozpocznij rozmowę głosową",
     "stop": "Zakończ rozmowę głosową",
     "connecting": "Łączenie rozmowy głosowej…",
     "live": "Trwa rozmowa głosowa",
-    "errorMic": "Odmówiono dostępu do mikrofonu.",
-    "errorGeneric": "Nie udało się rozpocząć rozmowy głosowej: {detail}",
-    "errorDropped": "Rozmowa głosowa została przerwana.",
-    "mediaTitle": "Rozmowa głosowa z Timon",
-    "silent": "Głos nie jest odtwarzany na tym urządzeniu.",
-    "hear": "Dotknij, aby usłyszeć głos",
-    "voiceTag": "głos",
-    "voiceUserHint": "Wypowiedziane podczas rozmowy GPT-Live (transkrypcja)",
-    "voiceAgentHint": "Powiedziane na głos przez GPT-Live"
+    "dictationStopped": "Dyktowanie zatrzymane: rozmowa głosowa używa mikrofonu.",
+    "dictationBlocked": "Rozmowa głosowa używa mikrofonu. Zakończ ją, aby dyktować.",
+    "tag": "głos",
+    "userHint": "Wypowiedziane podczas rozmowy głosowej (transkrypcja)",
+    "agentHint": "Powiedziane na głos podczas rozmowy głosowej"
   },
   "triggersPage": {
     "actions": {
@@ -3153,7 +3158,8 @@
     },
     "failure": {
       "expired": "Logowanie trwało zbyt długo i zostało przerwane. Zacznij od nowa.",
-      "cancelled": "Logowanie zostało anulowane.",
+      "cancelled": "To logowanie zostało zatrzymane w innym oknie lub karcie Timon. Zacznij od nowa.",
+      "lost": "Timon nie ma już tego logowania: rozpoczęto je ponownie gdzie indziej albo Timon uruchomił się ponownie. Zacznij od nowa.",
       "code_rejected": "Dostawca odrzucił ten kod. Zacznij od nowa i wklej kod z nowej strony.",
       "duplicate": "Ta subskrypcja jest już zalogowana pod innym kontem na tej maszynie.",
       "mismatch": "To konto należy do {identity}: zaloguj się tą subskrypcją lub dodaj inne konto.",
@@ -3177,7 +3183,7 @@
   },
   "missionTitles": {
     "title": "Tytuły rozmów",
-    "description": "Otwarta przez ciebie rozmowa dostaje krótki tytuł pod koniec pierwszej odpowiedzi, widoczny na listach misji. Wybierz, który model go pisze: Automatycznie bierze najlżejszy model backendu rozmowy; backend obsługiwany zdalnie nie może tego zrobić.",
+    "description": "Otwarta przez ciebie rozmowa dostaje krótki tytuł na początku pierwszej odpowiedzi, widoczny na listach misji. Wybierz, który model go pisze: Automatycznie bierze najlżejszy model backendu rozmowy; backend obsługiwany zdalnie nie może tego zrobić.",
     "quotaNote": "Każdy wygenerowany tytuł zużywa limit lub kredyty wybranego backendu, a pierwsza wiadomość rozmowy jest wysyłana do tego backendu.",
     "model": "Model tytułów",
     "mode": "Ustawienie modelu tytułów",
@@ -3238,6 +3244,10 @@
       "skip": "Pomiń ten krok",
       "restart": "Zacznij rozmowę od nowa",
       "skipFailed": "Nie udało się pominąć tego kroku. Spróbuj ponownie za chwilę.",
+      "limit": {
+        "reached": "Limit użycia {name} został wyczerpany.",
+        "reachedUntil": "Limit użycia {name} został wyczerpany (ponownie dostępne: {time})."
+      },
       "tool_error": {
         "title": "Twój asystent nie może używać Timon",
         "body": "Jego żądania są odrzucane, więc nie może dokończyć swojej konfiguracji. Pomiń ten krok: nazwę i charakter możesz mu nadać później, na jego stronie."
@@ -3264,7 +3274,44 @@
     "voiceStop": "Zatrzymaj dyktowanie",
     "send": "Wyślij",
     "toTour": "Rozejrzyjmy się po Timon…",
-    "starting": "Budzenie asystenta…",
+    "answerKept": "Twoja odpowiedź jest zachowana. Zostanie wysłana, gdy tylko AI będzie gotowa.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Cześć, {name}!",
+      "helloPlain": "Cześć!",
+      "assist": {
+        "question": "Od czego zaczynamy?",
+        "week": "Zaplanować mój tydzień",
+        "list": "Uporządkować chaotyczną listę zadań",
+        "meeting": "Przygotować spotkanie"
+      },
+      "code": {
+        "question": "Któremu projektowi się przyjrzymy?",
+        "demo": "Projekt demonstracyjny",
+        "demoHint": "Malutki projekt, żeby zobaczyć mnie przy pracy",
+        "folder": "Folder na moim komputerze",
+        "folderHint": "Podajesz mi jego ścieżkę",
+        "page": "Nie mam jeszcze projektu: zróbmy małą stronę internetową"
+      },
+      "watch": {
+        "question": "Jaki temat mam dla ciebie śledzić?",
+        "ai": "Sztuczna inteligencja w pracy",
+        "news": "Nowości z mojej branży",
+        "competitors": "Moja konkurencja"
+      },
+      "write": {
+        "question": "Co piszemy?",
+        "email": "Delikatny e-mail",
+        "post": "Post na LinkedIn",
+        "minutes": "Notatka ze spotkania"
+      },
+      "custom": {
+        "question": "Co mogę dla ciebie zrobić?",
+        "email": "Napisać e-mail",
+        "week": "Zorganizować mój tydzień",
+        "show": "Pokaż mi, co potrafisz"
+      }
+    },
     "name": {
       "title": "Jak ma się nazywać twój asystent?",
       "submit": "Poznaj swojego asystenta",
@@ -3279,6 +3326,15 @@
       "title": "Twój asystent nie może jeszcze wystartować",
       "body": "Timon nie mógł połączyć się z modelem AI. Sprawdź, czy konto modelu jest połączone w {settingsPath}, i spróbuj ponownie — albo pomiń ten krok i zajmij się tym później.",
       "retry": "Spróbuj ponownie"
+    },
+    "chooseAnother": "Wybierz inną AI",
+    "failed": {
+      "signed_out": "Brak odpowiedzi od {name}: żadne konto nie jest zalogowane.",
+      "limit": "Brak odpowiedzi od {name}: limit użycia został na razie wyczerpany.",
+      "model": "Brak odpowiedzi od {name}: model twojego asystenta nie jest tam dostępny.",
+      "unreachable": "Brak odpowiedzi od {name}: usługa w tej chwili nie odpowiada.",
+      "missing": "Brak odpowiedzi od {name}: nie znaleziono programu na tym komputerze.",
+      "unknown": "Brak odpowiedzi od {name}, a Timon nie zdołał ustalić przyczyny."
     },
     "avatar": {
       "title": "Czy chcesz dać mi zdjęcie?",
@@ -3321,6 +3377,25 @@
     "overlap": "nakładające się wykonania dozwolone",
     "noAlert": "bez alertu przy niepowodzeniu",
     "warning": "Ten program będzie działał na tym komputerze z twoimi uprawnieniami, bez ponownego pytania. Zatwierdzaj tylko to, co sam uruchomiłbyś w terminalu."
+  },
+  "routineProposal": {
+    "badge": "rutyna",
+    "title": "Włączyć tę rutynę?",
+    "agent": "Wykonuje: {agent}",
+    "inZone": "{when} (czas: {zone})",
+    "project": "Projekt: {project}",
+    "taskType": "Rodzaj zadania: {type}",
+    "tools": "Dodatkowe narzędzia: {names}",
+    "skills": "Dodatkowe umiejętności: {names}",
+    "mcpServers": "Dodatkowe serwery MCP: {names}",
+    "strictAgent": "Tylko z tym agentem",
+    "turnOn": "Włącz",
+    "notNow": "Nie teraz",
+    "applied": "Rutyna włączona",
+    "stateApplied": "Włączona",
+    "stale": "Ta karta jest nieaktualna: rutyna została zmieniona lub usunięta. Poproś o nią ponownie albo włącz ją na stronie Wyzwalacze.",
+    "policyRefused": "Przy obecnych ustawieniach ten agent nie może uruchomić rutyny. Sprawdź jego rolę i uprawnienia do delegowania zadań.",
+    "forbidden": "Twoje konto nie może włączyć rutyny (brak uprawnienia: {reasons})."
   },
   "layoutProposal": {
     "alsoProjects": "Zastosowano też do tej samej strony dla: {names}.",
@@ -3595,6 +3670,15 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Dla kogo używasz Timona?",
+      "optional": "Opcjonalnie",
+      "loadFailed": "Nie udało się wczytać odpowiedzi",
+      "solo": "Dla siebie",
+      "team": "Dla mojego zespołu lub firmy",
+      "agency": "Dla mojej agencji lub moich klientów",
+      "failed": "Nie udało się zapisać twojej odpowiedzi. Spróbuj ponownie."
+    },
     "label": "Partnerzy",
     "title": "Program partnerski",
     "status": {

@@ -31,6 +31,7 @@ import {
   type SetStateAction,
 } from 'react';
 import {
+  ArrowDownToLine,
   ArrowUp,
   AudioLines,
   Loader2,
@@ -43,6 +44,7 @@ import {
   SquareTerminal,
   X,
 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
@@ -53,7 +55,7 @@ import {
   type PendingFile,
 } from '@/lib/attachments';
 import { t as i18n } from '@/lib/i18n';
-import type { GptLiveState } from '@/lib/gpt-live/use-gpt-live';
+import type { ComposerCall } from '@/app/chat/use-chat-call';
 import { BRAND } from '@/lib/brand';
 import { BrandMark } from '@/components/brand-mark';
 import { LlmMenu, type SwitchContextChoice } from '@/components/chat/llm-menu';
@@ -75,6 +77,8 @@ import { QuoteSelection } from './quote-selection';
 import { ReplyStrip } from './reply-quote';
 import { NewMissionMenu, type NewMissionOptions } from './new-mission-menu';
 import { ComposerProjectMenu } from './composer-project-menu';
+import { RecentMissionsButton } from './recent-missions-button';
+import { composerColumnClass } from './composer-stack';
 import { isModuleExplicitlyOn, isModuleOn, isWidgetSurfaceAllowed, isZoneVisible, useCapabilities, type Capabilities } from '@/lib/capabilities';
 import { fetchTerminalStatus, openConversationTerminal } from '@/lib/terminal-web';
 import { backendLabel, capabilitiesFor, isAccountInstance, nativeCompactFor, useBackendCatalog, type BackendName } from '@/lib/backends';
@@ -84,13 +88,18 @@ import { declareSlot, register, slotKind } from '@/lib/plugin-host/slots';
 import { contextLimitFor, nextStandardLimit } from './chat-format';
 import { AccountUsageStatus } from '@/components/account-usage-status';
 import { useProviderAccess } from '@/hooks/use-me';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { asFieldText, asInsertMarkup, spliceText } from '@/lib/text-splice';
 import { useAfterConversation } from '@/lib/load-priority';
 import { agentGitId, useGit } from '@/lib/git-store';
 import { projectSlugOf } from '@/lib/project-slug';
 import { GitBranchPicker } from './git-branch-picker';
-import { COMPOSER_MAX_HEIGHT, fitTextarea, observeTextareaWidth } from '@/lib/textarea-autosize';
+import { COMPOSER_MAX_HEIGHT, COMPOSER_MAX_HEIGHT_CSS, fitTextarea, observeTextareaWidth, revealCaret } from '@/lib/textarea-autosize';
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
 import { textWithQuotes, useDraftText, type ComposerDraftSetter, type ComposerDraftStore, type ComposerQuote } from '@/lib/composer-draft';
+import { setPhonePanel, usePhoneCorner } from '@/lib/phone-bar';
+import { usePhoneHand } from '@/lib/phone-hand';
+import { useComposerEngaged } from './use-composer-engaged';
 import { useSlashMenu } from './use-slash-menu';
 import type {
   Agent,
@@ -134,6 +143,17 @@ export type ChatComposerValue = {
   /** Density and width, decided by the page (multichat, sidepanel). */
   dense: boolean;
   narrow: boolean;
+  /** On a phone: one line until the person writes. */
+  phone?: boolean;
+  /**
+   * The corner kept for the button of a phone's agents (`phone-wheel.tsx`):
+   * `here` when this composer is on screen and holds it, `away` when it floats
+   * over the page beside this one. The room stays either way, or a swipe would
+   * lay the composer out under the finger. Absent: no such button.
+   */
+  phoneCorner?: 'here' | 'away' | null;
+  /** Where the strip above the field is painted instead: the top bar's sheet of a phone (`lib/phone-bar.ts`). */
+  headerHost?: HTMLElement | null;
   input: string;
   /** `store: false`: shown, not kept as the draft (a recalled prompt). */
   setInput: ComposerDraftSetter;
@@ -179,8 +199,8 @@ export type ChatComposerValue = {
   audioLevels: number[];
   visualizerActive: boolean;
   missionCwd: string | null;
-  /** GPT-Live conversation: null while the feature is off or has no key. */
-  gptLive: { state: GptLiveState; toggle: () => void } | null;
+  /** The voice call of this conversation: null without an engine to carry one. */
+  call: ComposerCall | null;
   thinking: boolean;
   stopping: boolean;
   turnResumable: boolean;
@@ -189,12 +209,9 @@ export type ChatComposerValue = {
   onNewConversation: () => void;
   /** The project's agents the New button offers instead (TODO #344). */
   newMission?: NewMissionOptions | null;
-  /** The page's buttons that open its side columns as drawers, when the
-   *  chat is too narrow to show them: drawn on each side of the tab. */
-  columnToggles?: ComposerColumnToggles | null;
+  /** Switches to a recent mission when the page has no reachable Missions widget. */
+  onPickRecentMission?: (id: string, permId?: string | null) => void;
 };
-
-export type ComposerColumnToggles = { left?: ReactNode; right?: ReactNode };
 
 /**
  * What the page hands the slot. The draft's text, the caret and the slash
@@ -325,6 +342,16 @@ function QuoteSelectionAction() {
   return <QuoteSelection key={c.currentMissionId} threadRef={c.threadRef} composerRef={c.taRef} onQuote={onQuote} />;
 }
 
+/**
+ * The buttons of a pending file's chip: shown under a mouse, after a tap on
+ * the chip on a touch screen, and while the keyboard is on one of them, which
+ * then shows its ring. Hidden, they take no click, so a first tap on the chip
+ * only shows them. On touch, hover cannot be what shows them: Chrome applies
+ * the hover of a tap before it picks the element the tap clicks, so the
+ * buttons would take that first tap.
+ */
+const CHIP_ACTION = 'pointer-events-none absolute top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-muted-foreground opacity-0 outline-none transition-opacity hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:fine)]:group-hover:pointer-events-auto [@media_(pointer:fine)]:group-hover:opacity-100 group-data-[actions=shown]:pointer-events-auto group-data-[actions=shown]:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100';
+
 /** The chat input. Without a context (outside the chat) it paints nothing. */
 function ChatComposer() {
   const c = useContext(ChatComposerContext);
@@ -332,6 +359,8 @@ function ChatComposer() {
   /** Drop overlay. Declared before the early return: a hook cannot sit
    *  behind a conditional. */
   const [dragging, setDragging] = useState(false);
+  /** The pending file whose chip was tapped: its buttons show (`CHIP_ACTION`). */
+  const [chipShown, setChipShown] = useState<string | null>(null);
   const catalog = useBackendCatalog();
   const promptHistory = usePromptHistory(c?.agent.name || null);
   const taRef = c?.taRef;
@@ -351,6 +380,11 @@ function ChatComposer() {
     if (!el) return;
     return observeTextareaWidth(el, COMPOSER_MAX_HEIGHT);
   }, [taRef]);
+  const dock = useRef<HTMLDivElement>(null);
+  const { engaged, handlers } = useComposerEngaged(c?.phone === true, dock, taRef);
+  const hand = usePhoneHand();
+  const [corner, setCorner] = useState<HTMLElement | null>(null);
+  usePhoneCorner(c?.phoneCorner === 'here' ? corner : null);
   if (!c) return null;
   const {
     agent, liveStats, currentMissionId, pendingModelOverride, pendingBackendOverride,
@@ -360,13 +394,19 @@ function ChatComposer() {
     pendingFiles, setPendingFiles, addAnyFiles, capturePastedText, setCaret,
     slashOpen, slashSuggestions, slashSel, setSlashSel, setSlashDismissed, acceptSlash,
     recording, toggleDictation, dictationUnavailable, audioLevels, visualizerActive, missionCwd,
-    gptLive, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
-    columnToggles,
+    call, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
+    onPickRecentMission, phone = false, headerHost = null,
   } = c;
+  /** The side where the button of the agents has its room. */
+  const cornerSide = phone && c.phoneCorner ? hand : null;
   // Declared by the backend: a remote agent cannot open a file announced by
   // its path on this disk. Images still go inline (paste, drop).
   const acceptsFiles = capabilitiesFor(catalog, effBackend).attachments;
   const hasDraft = !!input.trim() || quotes.length > 0 || pendingImages.length > 0 || pendingFiles.length > 0 || boxed.length > 0;
+  // On a phone the field, the call and the microphone share one line until the
+  // person writes; the same elements throughout, so the field keeps its focus
+  // and its keyboard when the other controls come.
+  const resting = phone && !engaged && !hasDraft && !reply && !recording && !dragging;
   // `send` empties the field: the prompt is taken before it goes.
   // `alternate` = Ctrl/Cmd+Enter: while the agent works, the other of steer
   // and queue than Enter does.
@@ -381,25 +421,101 @@ function ChatComposer() {
     setQuotes((draft) => draft.filter((quote) => quote.id !== id));
     taRef?.current?.focus({ preventScroll: true });
   };
-  const workingPlaceholder = thinking
+  /**
+   * A Pasted chip put back into the field, where the text can be read and
+   * edited: at the selection, as the paste would have gone, then the chip
+   * goes. The browser's own editing command keeps the insertion on the
+   * field's undo stack, so one Ctrl+Z / Cmd+Z takes it out again (the chip
+   * does not come back); its `input` event reaches `onChange`, which stores
+   * the draft as for typing.
+   *
+   * `insertHTML` of the escaped text rather than `insertText`: Chrome's
+   * `insertText` costs about the square of the line count (2,000 lines 2 s,
+   * 5,400 lines 15 s of frozen page), while `insertHTML` takes the paste's
+   * path, linear (500,000 characters in about 50 ms) and undone the same way.
+   */
+  const insertPasted = (file: PendingFile) => {
+    const el = taRef?.current;
+    if (!el || !file.text) return;
+    el.focus({ preventScroll: true });
+    const text = asFieldText(file.text);
+    const expected = spliceText(el.value, el.selectionStart, el.selectionEnd, text);
+    // The field must then hold exactly the expected text: an engine that
+    // reads the markup its own way is corrected below.
+    const inserted = typeof document.execCommand === 'function'
+      && document.execCommand('insertHTML', false, asInsertMarkup(text))
+      && el.value === expected.value;
+    if (inserted) {
+      // Chrome leaves the caret before a final line break when the text goes
+      // in at the end of the field: the next key would land on the line above.
+      el.setSelectionRange(expected.caret, expected.caret);
+    } else {
+      // No editing command (an engine without it, a test DOM), or a result
+      // other than the text: the value is set by hand, out of the browser's
+      // undo stack.
+      promptHistory.reset();
+      setInput(expected.value);
+    }
+    setCaret(expected.caret);
+    setPendingFiles((s) => s.filter((x) => x.id !== file.id));
+    // Once the field has its new text and height: the caret, then the view on it.
+    requestAnimationFrame(() => {
+      const field = taRef?.current;
+      if (!field) return;
+      field.setSelectionRange(expected.caret, expected.caret);
+      revealCaret(field);
+    });
+  };
+  const workingPlaceholder = thinking && !resting
     ? i18n(appearance.enterWhileWorking === 'steer' ? 'chatPage.workingHintSteer' : 'chatPage.workingHintQueue', {
       mod: detectTerminalPlatform() === 'mac' ? '⌘' : 'Ctrl',
     })
     : placeholder;
-  const liveOn = gptLive !== null && gptLive.state !== 'idle';
-  // The sphere over the input no longer says what the session is doing: this
-  // button, which ends it, is the one place that names its state.
-  const gptLiveLabel = !gptLive || gptLive.state === 'idle'
-    ? i18n('gptLive.start')
-    : gptLive.state === 'connecting'
-      ? i18n('gptLive.connecting')
-      : `${i18n('gptLive.live')} · ${i18n('gptLive.stop')}`;
-  // During a call the composer recedes behind the sphere, unless something is
-  // being written in it (globals.css holds the focus and pointer cases).
-  const voiceCall = !liveOn ? undefined : hasDraft || reply || recording || dragging ? 'writing' : 'quiet';
+  const liveOn = call !== null && call.state !== 'idle';
+  // The sphere does not say what the call is doing: this button, which ends
+  // it, names its state.
+  const callConnects = call?.state === 'connecting' || call?.state === 'reconnecting';
+  const callLabel = !call || call.state === 'idle'
+    ? i18n('voiceCall.start')
+    : callConnects
+      ? i18n('voiceCall.connecting')
+      : `${i18n('voiceCall.live')} · ${i18n('voiceCall.stop')}`;
+
+  const sendButton = (
+    <SendButton
+      onClick={() => submit()}
+      disabled={!canSend || !hasDraft}
+      label={canSend ? i18n('chatPage.send') : i18n('chatPage.sendWhenLoaded')}
+    />
+  );
+  const stopButton = (
+    <ActionButton
+      onClick={() => void stopTurn()}
+      disabled={stopping}
+      label={i18n('chatPage.interruptTurn')}
+      title={turnResumable
+        ? i18n('chatPage.interruptTurnResumable')
+        : i18n('chatPage.interruptTurnFinal')}
+      tone="stop"
+    >
+      <Square className="size-3 fill-current" />
+    </ActionButton>
+  );
+
+  const header = (
+    <ComposerHeader
+      agent={agent}
+      cwd={missionCwd ?? agent.cwd ?? null}
+      compact={dense}
+      narrow={narrow}
+      sheet={headerHost !== null}
+      onNewConversation={headerHost ? () => { setPhonePanel(null); onNewConversation(); } : onNewConversation}
+      newMission={newMission}
+    />
+  );
 
   return (
-    <div data-composer-dock="" data-send-ready={canSend ? 'true' : 'false'} data-voice-call={voiceCall} className={cn(
+    <div ref={dock} {...(phone ? handlers : {})} data-composer-dock="" data-composer-rest={resting ? '' : undefined} data-send-ready={canSend ? 'true' : 'false'} className={cn(
       // shrink-0: without this, a height-constrained flex-col (short
       // viewport) clipped the composer — and with it the small
       // decorative strip, pushed out of view below the fold. Only
@@ -419,15 +535,7 @@ function ChatComposer() {
       // touched the cell's coloured outline.
       dense ? "px-1.5 pb-1.5" : "px-[var(--chat-pad,0.375rem)] pb-1.5 md:pb-3 lg:pb-4",
     )}>
-      <ComposerHeader
-        agent={agent}
-        cwd={missionCwd ?? agent.cwd ?? null}
-        compact={dense}
-        narrow={narrow}
-        onNewConversation={onNewConversation}
-        newMission={newMission}
-        columnToggles={columnToggles}
-      />
+      {headerHost ? createPortal(header, headerHost) : header}
       <div
         onDragOver={(e) => {
           // Only a file drag arms the overlay: dragging selected text inside
@@ -449,9 +557,9 @@ function ChatComposer() {
           const files = Array.from(e.dataTransfer.files ?? []);
           if (files.length) await addAnyFiles(files);
         }}
-        data-voice-surface={dense ? undefined : ''}
         className={cn(
         "relative z-10 transition-colors",
+        resting && "flex items-center",
         dense
           ? "bg-transparent"
           : cn(
@@ -466,11 +574,21 @@ function ChatComposer() {
               // Borderless keeps a TRANSPARENT border rather than none:
               // dropping the 1px would move the whole input by one pixel
               // the moment the option is ticked.
-              appearance.showInputBorder
+              // A phone's is told by its fill alone, whatever the option: the
+              // surface that stands out from the page in each theme.
+              phone
+                ? "border border-transparent bg-muted [:root.light_&]:bg-card"
+                : appearance.showInputBorder
                 ? "border border-border focus-within:border-primary/50"
                 : "border border-transparent",
+              resting && cornerSide && (cornerSide === 'left' ? 'pl-[54px]' : 'pr-[54px]'),
             ),
       )}>
+    {/* Out of the flow, at the same place at rest and while writing: what is
+        beside it leaves its room. */}
+    {cornerSide && (
+      <div ref={setCorner} data-composer-corner={cornerSide} className={cn('absolute bottom-1.5 z-10 size-11', cornerSide === 'left' ? 'left-1.5' : 'right-1.5')} />
+    )}
     {dragging && (
       <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center rounded-2xl border-2 border-dashed border-primary/60 bg-primary/5">
         <span className="text-xs font-medium text-primary">{i18n('chatPage.dropToAttach')}</span>
@@ -501,7 +619,9 @@ function ChatComposer() {
           return (
             <div
               key={f.id}
-              className="group relative flex max-w-[220px] items-center gap-2 rounded-md border border-border bg-muted/30 py-1.5 pl-2 pr-7"
+              data-actions={chipShown === f.id ? 'shown' : undefined}
+              onClick={() => setChipShown(f.id)}
+              className={cn('group relative flex max-w-[220px] items-center gap-2 rounded-md border border-border bg-muted/30 py-1.5 pl-2', pasted ? 'pr-12' : 'pr-7')}
               title={pasted ? `${f.size} characters` : `${f.mediaType} · ${fmtAttachmentSize(f.size)}`}
             >
               {pasted
@@ -515,10 +635,29 @@ function ChatComposer() {
                     : fmtAttachmentSize(f.size)}
                 </div>
               </div>
+              {pasted && (
+                <TooltipProvider delayDuration={300}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() => insertPasted(f)}
+                        // An empty title hides the chip's own here: two tooltips at once otherwise.
+                        title=""
+                        className={cn(CHIP_ACTION, 'right-6')}
+                        aria-label={i18n('chatPage.insertPasted')}
+                      >
+                        <ArrowDownToLine className="size-3" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">{i18n('chatPage.insertPasted')}</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
               <button
                 type="button"
                 onClick={() => setPendingFiles((s) => s.filter((x) => x.id !== f.id))}
-                className="absolute right-1 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"
+                className={cn(CHIP_ACTION, 'right-1')}
                 aria-label={i18n('chatPage.removeAttachment')}
               >
                 <X className="size-3" />
@@ -528,7 +667,7 @@ function ChatComposer() {
         })}
       </div>
     )}
-    <div className="relative flex items-end gap-2">
+    <div className={cn("relative flex items-end", phone ? 'gap-1' : 'gap-2', resting && "min-w-0 flex-1")}>
       {slashOpen && (
         <SlashPopup
           items={slashSuggestions}
@@ -648,10 +787,22 @@ function ChatComposer() {
         onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         placeholder={workingPlaceholder}
         rows={1}
-        data-voice-fade=""
-        className="w-full resize-none overscroll-contain border-0 bg-transparent px-1 py-2 text-[13.5px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/70 [@media_(pointer:coarse)]:text-[16px]"
-        style={{ minHeight: 24, maxHeight: COMPOSER_MAX_HEIGHT }}
+        className={cn(
+          "w-full resize-none overscroll-contain border-0 bg-transparent px-1 py-2 text-[13.5px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/70 [@media_(pointer:coarse)]:text-[16px]",
+          // A long agent name must not wrap the hint onto a second line.
+          resting && "overflow-hidden whitespace-nowrap",
+        )}
+        style={{ minHeight: 24, maxHeight: COMPOSER_MAX_HEIGHT_CSS }}
       />
+      {/* On a phone, sending is at the top right of the field, on its first
+        * line, clear of the button of the agents; there while the field is
+        * empty too, or the first letter would narrow it. At rest, only the
+        * stop of a running turn. */}
+      {phone && !recording && (hasDraft || thinking || !resting) && (
+        <div data-composer-send="" className={cn('shrink-0', resting ? 'self-center' : 'mr-1.5 mt-[5px] self-start')}>
+          {thinking && !hasDraft ? stopButton : sendButton}
+        </div>
+      )}
     </div>
     {/* Toolbar BELOW the textarea, full width: avoids any overlap on
       * mobile since the input field no longer has to share its line
@@ -660,8 +811,15 @@ function ChatComposer() {
       * around the send button. */}
     {/* Measured as a container: the pills fold on the bar's own width,
       * so a phone and a narrow island on a desktop both get it. */}
-    <div className="flex items-center justify-between gap-2 pt-1 [container-type:inline-size]">
+    <div className={cn(
+      "flex items-center",
+      resting ? "shrink-0" : "justify-between gap-2 [container-type:inline-size]",
+      // As high as the button of the agents, and clear of it.
+      cornerSide ? "min-h-11" : !resting && "pt-1",
+      !resting && cornerSide && (cornerSide === 'left' ? 'pl-[46px]' : 'pr-12'),
+    )}>
       <ComposerSettingsPills
+        hidden={resting}
         agent={agent}
         liveStats={liveStats}
         currentMissionId={currentMissionId}
@@ -678,8 +836,6 @@ function ChatComposer() {
         onOpenLlm={() => setLlmOpen(true)}
       />
       <div className="flex shrink-0 items-center gap-0.5">
-        {/* Two groups fade during a voice call, around the button that ends it. */}
-        <div data-voice-fade="" className="flex shrink-0 items-center gap-0.5">
         {recording && (
           <div
             className="mr-1 flex h-8 items-center gap-2 rounded-full bg-destructive/10 px-2.5 text-xs font-medium text-destructive"
@@ -732,7 +888,7 @@ function ChatComposer() {
         )}
         {/* The explanation sits on a wrapper: a disabled button gets no hover
           * in every browser, so its own title may never show. */}
-        <span title={acceptsFiles ? undefined : i18n('chatPage.attachImagesOnly')}>
+        <span hidden={resting || (phone && recording)} title={acceptsFiles ? undefined : i18n('chatPage.attachImagesOnly')}>
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
@@ -744,32 +900,40 @@ function ChatComposer() {
             <Paperclip className="size-4" />
           </button>
         </span>
-        </div>
-        {gptLive && (
+        {call && (
           <button
             type="button"
-            onClick={gptLive.toggle}
-            data-voice-keep=""
+            onClick={call.toggle}
+            data-call-button=""
             className={cn(
               'relative grid size-8 place-items-center rounded-full transition-colors',
               liveOn
                 ? 'bg-primary/15 text-primary'
                 : 'text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground',
             )}
-            title={gptLiveLabel}
-            aria-label={gptLiveLabel}
+            title={callLabel}
+            aria-label={callLabel}
             aria-pressed={liveOn}
           >
-            {gptLive.state === 'connecting'
+            {callConnects
               ? <Loader2 className="size-4 animate-spin" />
-              : <AudioLines className={cn('size-4', gptLive.state === 'live' && 'motion-safe:animate-pulse')} />}
+              : <AudioLines className={cn('size-4', liveOn && 'motion-safe:animate-pulse')} />}
           </button>
         )}
-        <div data-voice-fade="" className="flex shrink-0 items-center gap-0.5">
+        {onPickRecentMission && <RecentMissionsButton
+          key={agent.name}
+          agent={agent.name}
+          missionId={currentMissionId}
+          thinking={thinking}
+          onPick={onPickRecentMission}
+          composerRef={dock}
+          className={ICON_BUTTON}
+        />}
         <Slot name="chat.composer.action" />
         {/* One button, four faces, picked by what the next tap should do:
           * stop the dictation under way, send what is written, stop the
-          * running turn, or start a dictation. */}
+          * running turn, or start a dictation. On a phone, the first and the
+          * last only: the two others are beside the field. */}
         {recording ? (
           <ActionButton
             onClick={toggleDictation}
@@ -778,21 +942,7 @@ function ChatComposer() {
           >
             <MicOff className="size-4" />
           </ActionButton>
-        ) : hasDraft ? (
-          <SendButton onClick={() => submit()} disabled={!canSend} label={canSend ? i18n('chatPage.send') : i18n('chatPage.sendWhenLoaded')} />
-        ) : thinking ? (
-          <ActionButton
-            onClick={() => void stopTurn()}
-            disabled={stopping}
-            label={i18n('chatPage.interruptTurn')}
-            title={turnResumable
-              ? i18n('chatPage.interruptTurnResumable')
-              : i18n('chatPage.interruptTurnFinal')}
-            tone="stop"
-          >
-            <Square className="size-3 fill-current" />
-          </ActionButton>
-        ) : (
+        ) : !phone && hasDraft ? sendButton : !phone && thinking ? stopButton : (
           // Shown even when dictation cannot run here: the tap says why.
           <ActionButton
             onClick={toggleDictation}
@@ -804,7 +954,6 @@ function ChatComposer() {
             <Mic className="size-4" />
           </ActionButton>
         )}
-        </div>
       </div>
     </div>
     <input
@@ -1152,17 +1301,18 @@ function ComposerHeader({
   cwd,
   compact,
   narrow,
+  sheet,
   onNewConversation,
   newMission,
-  columnToggles,
 }: {
   agent: Agent;
   cwd: string | null;
   compact: boolean;
   narrow: boolean;
+  /** In the sheet of a phone's top bar: a plain line, its buttons a finger's size. */
+  sheet: boolean;
   onNewConversation: () => void;
   newMission?: NewMissionOptions | null;
-  columnToggles?: ComposerColumnToggles | null;
 }) {
   const appearance = useChatAppearance();
   // The cwd's branch comes from the shared Git store: a checkout in the Git
@@ -1176,25 +1326,22 @@ function ComposerHeader({
   // is that project's repository before it offers to switch its branches.
   const g = useGit('agent', gitOn && later ? agentGitId(agent.name, gitSlug) : null).data;
 
-  const sides = !compact && columnToggles && (columnToggles.left || columnToggles.right);
   return (
-    <div className={cn(
-      !compact && !narrow && 'mx-auto max-w-[calc(var(--chat-col,780px)+48px)]',
-      // The column buttons flank the tab, outside it, on its own line: they
-      // no longer float over the thread's last line.
-      sides && 'relative z-0 -mb-3 flex items-start gap-1',
-    )}>
-      {sides && <div className="flex shrink-0 gap-1 pt-0.5">{columnToggles.left}</div>}
-      <div data-voice-fade="" className={cn(
+    <div className={compact || sheet ? undefined : composerColumnClass(narrow)}>
+      <div data-composer-header="" className={cn(
         'group/composer-bar relative z-0 flex items-center justify-between gap-2 tabular-nums text-muted-foreground',
-        compact
+        sheet
+          ? 'text-[13px] text-foreground/80 [&_button]:min-h-10 [&_button]:min-w-10 [&_svg]:size-[1.125rem]'
+          : compact
           ? 'px-1 pb-1 pt-0.5 text-[9.5px]'
           : cn(
-              sides ? 'min-w-0 flex-1' : 'mx-3 -mb-3',
-              'rounded-t-xl bg-foreground/[0.05] px-3 pb-[1.125rem] pt-1.5 text-[11.5px]',
-              // Outlined with the card, a shade softer than its edge. Its foot
-              // hides under the card, so the two outlines never double.
-              appearance.showInputBorder ? 'border border-border/60' : 'border border-transparent',
+              // As wide as the card, and 1rem under it: past the card's rounded
+              // corners, which would open on the thread otherwise. Opaque:
+              // the stack's last floor slips under it. Never outlined:
+              // `showInputBorder` is the field's own border. The strongest fill
+              // of the stack, which fades from here up: the caption grey would
+              // be too pale on it in light.
+              '-mb-4 rounded-t-xl bg-[var(--timon-tray-tab)] px-3 pb-[1.375rem] pt-1.5 text-[11.5px] text-foreground/70',
             ),
       )}>
         <div className="flex min-w-0 items-center gap-1.5">
@@ -1224,7 +1371,6 @@ function ComposerHeader({
           </NewMissionMenu>
         </div>
       </div>
-      {sides && <div className="flex shrink-0 gap-1 pt-0.5">{columnToggles.right}</div>}
     </div>
   );
 }
@@ -1237,6 +1383,7 @@ function ComposerHeader({
  *   during the mission it switches the thread.
  */
 function ComposerSettingsPills({
+  hidden = false,
   agent,
   liveStats,
   currentMissionId,
@@ -1252,6 +1399,8 @@ function ComposerSettingsPills({
   onReasoningEffort,
   onOpenLlm,
 }: {
+  /** A phone's composer at rest: kept mounted, out of sight. */
+  hidden?: boolean;
   agent: Agent;
   liveStats: LiveStats;
   currentMissionId: string | null;
@@ -1281,18 +1430,16 @@ function ComposerSettingsPills({
   const catalog = useBackendCatalog();
   const appearance = useChatAppearance();
   const [effortBusy, setEffortBusy] = useState(false);
-  const modelShort = effModel.replace(/^claude-/, '').replace(/-\d{8}$/, '');
+  const effEntry = catalog.backends.find((b) => b.id === effBackend);
+  const catalogued = effEntry?.models.find((m) => m.slug === effModel);
+  const modelShort = catalogued?.label || effModel.replace(/^claude-/, '').replace(/-\d{8}$/, '');
 
   // The current pair may not be cataloged (versioned slug, custom
   // provider with no list): we then display `backend · model` rather than
   // just the model name, which would be ambiguous.
-  const catalogued = catalog.backends.some(
-    (b) => b.id === effBackend && b.models.some((m) => m.slug === effModel),
-  );
   // A subscription account shares its models with its backend: without its
   // name, `opus` on the Perso account and on the Pro one read the same. An
   // account the catalogue no longer lists reads as unavailable, not as its id.
-  const effEntry = catalog.backends.find((b) => b.id === effBackend);
   const llmLabel = !catalogued && effBackend
     ? `${isAccountInstance(effBackend) ? backendLabel(catalog, effBackend) : effBackend} · ${modelShort}`
     : effEntry?.account
@@ -1323,7 +1470,7 @@ function ComposerSettingsPills({
   }
 
   return (
-    <div data-voice-fade="" className="flex min-w-0 items-center gap-1.5">
+    <div className={cn("min-w-0 items-center gap-1.5", hidden ? "hidden" : "flex")}>
       {appearance.showModel && (
         <LlmMenu
           backend={effBackend}
@@ -1344,6 +1491,7 @@ function ComposerSettingsPills({
               currentMissionId
                 ? i18n('chatPage.changeLlm')
                 : i18n('chatPage.backendModelOfConv'),
+              effModel,
               // The selected alias (`opus`) doesn't say which version is
               // actually running: the CLI's `system:init` does.
               liveStats.model && liveStats.model !== effModel
@@ -1534,7 +1682,7 @@ const UsageStrip = memo(function UsageStrip({
   const providers = useProviderAccess();
   if (accountUsage?.kind === 'disconnected' || accountUsage?.kind === 'error') {
     return (
-      <div data-voice-fade="" className={cn(
+      <div className={cn(
         'relative z-0 -mt-2 shrink-0 overflow-x-auto rounded-b-xl bg-card px-3 pb-1 pt-2.5 text-[10px] tabular-nums shadow-md scrollbar-none',
         !wide && 'mx-auto max-w-[calc(var(--chat-col,780px)+48px)]',
       )}>
@@ -1558,7 +1706,7 @@ const UsageStrip = memo(function UsageStrip({
   };
 
   return (
-    <div data-voice-fade="" className={cn(
+    <div className={cn(
       'relative z-0 -mt-2 flex shrink-0 items-center justify-center gap-x-4 gap-y-1 overflow-x-auto whitespace-nowrap rounded-b-xl bg-card px-3 pb-1 pt-2.5 text-[10px] tabular-nums text-muted-foreground shadow-md scrollbar-none',
       !wide && 'mx-auto max-w-[calc(var(--chat-col,780px)+48px)]',
     )}>

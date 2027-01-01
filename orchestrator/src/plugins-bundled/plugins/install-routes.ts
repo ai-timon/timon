@@ -5,7 +5,7 @@
  *   GET    /api/plugins/-/install/candidates      packages dropped in ~/.timon/plugins, not installed
  *   POST   /api/plugins/-/install/stage           { source: 'path', path } | { source: 'detected', name } → preview
  *   POST   /api/plugins/-/install/upload          raw .tgz or .zip bytes → preview (sniffed, never the name/MIME)
- *   POST   /api/plugins/-/install/confirm         { token, confirm: true, authorizeExec?, authorizeExecChildren?, vault?, vaultChildren?, approveSpawn?, acknowledgeUnreviewed? } → `addPlugin`
+ *   POST   /api/plugins/-/install/confirm         { token, confirm: true, authorizeExec?, authorizeExecChildren?, vault?, vaultChildren?, approveSpawn?, acknowledgeUnreviewed?, replacePackage? } → `addPlugin`
  *   DELETE /api/plugins/-/install/staged/:token   drop a preview
  *   POST   /api/plugins/-/install/error-context   the masked context packet of a failed step, for "Ask an agent to fix this" (#236)
  *
@@ -24,8 +24,9 @@ import { z } from 'zod';
 import { entitledTo, LicenseCapabilityError, licenseState, whiteLabelAllowed } from '../../license/index.js';
 import { PLUGIN_INSTALL_PREFIX, PLUGIN_UPLOAD_MAX_BYTES } from '../../plugins/install-path.js';
 import { MAX_BUNDLE_CHILDREN, PluginInstallSources, PluginSourceError } from '../../plugins/install-sources.js';
-import { PluginAlreadyInstalledError, PluginEngineError, heldForWhiteLabel } from '../../plugins/install.js';
+import { PluginAlreadyInstalledError, PluginEngineError, PluginIdTakenError, heldForWhiteLabel } from '../../plugins/install.js';
 import { missingLicenseFeatures } from '../../plugins/loader.js';
+import { loaderFromApp } from '../../plugins/runtime.js';
 import { forbidden, isPersonAuth } from '../../users/identity.js';
 import { buildErrorContext, errorContextInput, errorContextPrompt } from '../../error-context.js';
 import { TIMON_HOME } from '../../paths.js';
@@ -116,6 +117,8 @@ const confirmSchema = z.object({
    * permissions: the person read them and accepts them. Refused (428) without it.
    */
   acknowledgeUnreviewed: z.literal(true).optional(),
+  /** The installed package of the same id the preview said this one replaces (`replacesInstalled`). */
+  replacePackage: z.string().min(1).max(214).optional(),
 }).strict();
 const tokenSchema = z.string().regex(/^[a-f0-9]{48}$/);
 
@@ -161,6 +164,11 @@ function sendError(res: Response, err: unknown, context: string): void {
   // The message names Node versions and the package, nothing of the machine's folders.
   if (err instanceof PluginEngineError) {
     res.status(422).json({ error: 'node-engine', message: err.message });
+    return;
+  }
+  // Names packages and an id, nothing of the machine's folders.
+  if (err instanceof PluginIdTakenError) {
+    res.status(409).json({ error: 'id-taken', message: err.message });
     return;
   }
   // Names the package and its version, nothing of the machine's folders.
@@ -224,7 +232,7 @@ export function registerInstallRoutes(router: Router): void {
   router.post(`${PLUGIN_INSTALL_PREFIX}/confirm`, async (req, res) => {
     if (!requireConfirmer(req, res, (req.body as { token?: unknown } | undefined)?.token)) return;
     const body = confirmSchema.safeParse(req.body ?? {});
-    if (!body.success) return void res.status(400).json({ error: 'invalid-body', message: 'expected `{ token, confirm: true, authorizeExec?: string[], authorizeExecChildren?: [{ id, pkg, version, paths }], vault?: { secrets, hosts }, vaultChildren?: [{ id, pkg, version, secrets, hosts }], approveSpawn?: boolean, acknowledgeUnreviewed?: true }`' });
+    if (!body.success) return void res.status(400).json({ error: 'invalid-body', message: 'expected `{ token, confirm: true, authorizeExec?: string[], authorizeExecChildren?: [{ id, pkg, version, paths }], vault?: { secrets, hosts }, vaultChildren?: [{ id, pkg, version, secrets, hosts }], approveSpawn?: boolean, acknowledgeUnreviewed?: true, replacePackage?: string }`' });
     // The missions run on the subscription of the person who ticked the box:
     // the daemon token, which may confirm a catalog preview, names nobody.
     if (body.data.approveSpawn && !isPersonAuth(req.auth)) {
@@ -242,6 +250,8 @@ export function registerInstallRoutes(router: Router): void {
         vaultChildren: body.data.vaultChildren,
         approveSpawn: body.data.approveSpawn,
         acknowledgeUnreviewed: body.data.acknowledgeUnreviewed === true,
+        replacePackage: body.data.replacePackage,
+        reload: async () => { await loaderFromApp(req.app)?.update(); },
       });
       if (result.spawnApproved) {
         // Its missions run on the subscription of the person who ticked the box (`spawn-approver.ts`).

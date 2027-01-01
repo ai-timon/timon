@@ -273,7 +273,7 @@ test('the Pipeline menu is the app\'s dropdown, in three groups: the pipelines (
   try {
     assert.ok(!document.querySelector('select'), 'not the browser\'s native select');
     const trigger = menu('Card');
-    assert.match(trigger.className, /border-input/, 'a bordered field');
+    assert.match(trigger.className, /\bborder-0\b/, 'a field told by its fill, no outline');
     assert.ok(trigger.querySelector('svg'), 'with its chevron');
     assert.equal(trigger.getAttribute('aria-expanded'), 'false');
     await r.click(trigger);
@@ -1453,10 +1453,10 @@ test('a bloc on a pipeline that opens a pull request shows it read-only but for 
       await openIntegration(r);
       assert.ok(segment('plan-branch-kind', 'new'), 'the branch can change');
       assert.equal(card('merge').getAttribute('aria-checked'), 'true');
-      assert.match(card('merge').textContent!, /“Open a pull request” step opens its pull request/);
+      assert.match(card('merge').textContent!, /“Pull request” step opens its pull request/);
       assert.equal(card('keep').disabled, true, 'the end cannot');
       assert.equal(card('target').disabled, true);
-      assert.match(bloc('A').querySelector('[data-testid="bloc-branch-hint"]')!.textContent!, /“Open a pull request” step decides the end/);
+      assert.match(bloc('A').querySelector('[data-testid="bloc-branch-hint"]')!.textContent!, /“Pull request” step decides the end/);
       assert.ok(branchPanel()!.querySelector('[data-testid="plan-resolves-issues"]'), 'its pull request may resolve the issues');
       await r.launch();
       assert.deepEqual(r.answers[0]!.blocs, { A: { kind: 'pipeline', pipeline: 'to-forge' } });

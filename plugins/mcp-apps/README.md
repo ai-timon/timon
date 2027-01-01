@@ -7,9 +7,11 @@ It ships with Timon and can be removed like any plugin. A connector already
 connected is an ordinary MCP server of the daemon: it stays, and works, without
 the package.
 
-- `src/catalog/`: the reviewed entries, one JSON file per publisher. The build
-  puts them inside `lib/index.js`. `node scripts/mcp-apps-catalog.mjs check`
-  compares them with the public registry.
+- `src/catalog/`: the reviewed entries, one JSON file per publisher. After
+  adding or removing one, `node scripts/gen-mcp-apps-index.mjs` rewrites
+  `src/catalog-index.ts` (never edit it) and the build puts them inside
+  `lib/index.js`. `node scripts/mcp-apps-catalog.mjs check` compares them with
+  the public registry.
 - `src/schema.ts`, `src/catalog.ts`: what an entry must say, checked when the
   package starts.
 - `src/routes.ts`: the daemon half, under `/api/mcp-apps`.

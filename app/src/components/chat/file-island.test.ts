@@ -32,7 +32,7 @@ test('parseFileIslandParams: a Windows path is spelled with forward slashes (TIM
   assert.equal(parseFileIslandParams({ agentId: 'a', path: 'docs\\..\\..\\x' }), null, 'still never out of the folder');
 });
 
-async function mount(ctx: TestContext) {
+async function mount(ctx: TestContext, { announce = false } = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/kanban', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -96,6 +96,7 @@ async function mount(ctx: TestContext) {
       React.createElement(IslandWorkspaceView, {
         tree: current,
         onTree: (next: IslandTree) => { latest = next; set(next); },
+        announce,
         route: React.createElement('div', { id: 'route' }, 'the page'),
         className: 'timon-island flex min-h-0 flex-1 flex-col',
       }),
@@ -212,7 +213,7 @@ test('a drag held by the file tree rises over the workspace only outside the tre
 // ------------------------------------------- unsaved changes on close (TIM-0128)
 
 async function twoFiles(t: TestContext) {
-  const w = await mount(t);
+  const w = await mount(t, { announce: true });
   const base = w.tree.defaultIslandTree();
   // One island beside the page, two files in it: a.md shown, b.txt behind it (unmounted).
   const one = w.tree.insertAt(base, base.root.id, 'right', w.island.fileIslandContent('ada', 'docs/a.md')).tree;
@@ -227,6 +228,14 @@ async function twoFiles(t: TestContext) {
   const del = (path: string) => w.act(() => {
     handle(path).dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }));
   });
+  const closeIsland = async () => {
+    const tab = handle('docs/a.md');
+    await w.act(() => { tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+    const close = document.querySelector<HTMLElement>('[data-tile-menu="close-island"]');
+    assert.ok(close, 'the tab menu offers to close the island');
+    await w.act(() => { close.click(); });
+    await w.flush();
+  };
   const dialog = () => document.querySelector<HTMLElement>('[data-unsaved-document]');
   const choose = async (choice: 'save' | 'discard' | 'cancel') => {
     await w.act(() => { dialog()!.querySelector<HTMLElement>(`[data-unsaved-choice="${choice}"]`)!.click(); });
@@ -241,7 +250,7 @@ async function twoFiles(t: TestContext) {
   t.after(() => {
     for (const path of ['docs/a.md', 'docs/b.txt']) { const tab = tabOf(path); if (tab) w.island.putDocumentDraftForTests(tab.id, null); }
   });
-  return { w, tabOf, del, dialog, choose, dirty, leafId };
+  return { w, tabOf, del, dialog, choose, dirty, closeIsland };
 }
 
 test('a clean document closes without a question', async (t) => {
@@ -306,28 +315,23 @@ test('Save succeeds: the file is written and the tab closes', async (t) => {
 });
 
 test('closing the island of a modified document asks, and Cancel keeps every tab', async (t) => {
-  const { tabOf, dialog, choose, dirty, leafId, w } = await twoFiles(t);
+  const { tabOf, dialog, choose, dirty, closeIsland } = await twoFiles(t);
   dirty('docs/b.txt', 'beta edited');
-  const cross = document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-island-close]`);
-  assert.ok(cross, 'the island has its own close');
-  await w.act(() => { cross!.click(); });
-  await w.flush();
+  await closeIsland();
   assert.ok(dialog(), 'asked');
   await choose('cancel');
   assert.ok(tabOf('docs/a.md') && tabOf('docs/b.txt'), 'both tabs stay');
-  await w.act(() => { document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-island-close]`)!.click(); });
-  await w.flush();
+  await closeIsland();
   await choose('discard');
   assert.equal(tabOf('docs/a.md'), undefined);
   assert.equal(tabOf('docs/b.txt'), undefined);
 });
 
 test('closing the island of two modified documents: Don\'t save on the first, Cancel on the second keeps both, and both drafts', async (t) => {
-  const { tabOf, dialog, choose, dirty, leafId, w } = await twoFiles(t);
+  const { tabOf, dialog, choose, dirty, closeIsland, w } = await twoFiles(t);
   const a = dirty('docs/a.md', 'alpha edited');
   const b = dirty('docs/b.txt', 'beta edited');
-  await w.act(() => { document.querySelector<HTMLElement>(`[data-island="${leafId}"] [data-island-close]`)!.click(); });
-  await w.flush();
+  await closeIsland();
   assert.match(dialog()!.textContent ?? '', /a\.md/, 'the first tab is asked first');
   await choose('discard');
   assert.match(dialog()!.textContent ?? '', /b\.txt/, 'then the second');

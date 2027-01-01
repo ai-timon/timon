@@ -9,11 +9,11 @@ The catalog is the **Plugin catalog** plugin (`@timon/marketplace`), on by defau
 
 ## Discover plugins
 
-Open **Marketplace**: it starts on **Discover**. The area holds plugins, MCP connectors (see [Official connectors](connectors.md)) and skills, what your agents know how to do (see [Agents](agents.md)). The **types** at the top filter what you see: **All**, **Applications**, **MCP connectors**, **Skills**, **AI providers** and **Appearance**, each with its count. The side column has one search, then **Discover**, **Installed**, and **What for**: the subjects that hold something, such as **Communication**, **Development** or **Payments**, plugins and MCP connectors together. A type and a subject combine, except **Skills**, which says no subject. You see only what your account may open. On a narrow window the column becomes a band at the top. Press `/` to start a search.
+Open **Marketplace**: it starts on **Discover**. The area holds plugins, MCP connectors (see [Official connectors](connectors.md)) and skills, what your agents know how to do (see [Agents](agents.md)). The **types** at the top filter what you see: **All**, **Applications**, **MCP connectors**, **Skills**, **AI providers** and **Appearance**, each with its count. The side column has one search, then **Discover**, **Installed**, and **What for**: the subjects that hold something, such as **Communication**, **Development** or **Finance**, plugins and MCP connectors together. A type and a subject combine, except **Skills**, which says no subject. You see only what your account may open. On a narrow window the column becomes a band at the top. Press `/` to start a search.
 
 **Discover** opens on a mosaic of large cards:
 
-- two plugins put forward, the ones the catalog designates, else **Timon Mail** and **Growth Studio**. **View plugin** opens its page, where you install it or open it; a plugin that is neither installed nor listed says **Coming soon**. While the catalog cannot be read, a plugin you do not have says instead that the catalog is not available for now;
+- two plugins put forward, the ones the catalog designates, else **Timon Mail** and **Growth Studio**, each under its logo with a capture of its screen. **View plugin** opens its page, where you install it or open it; a plugin that is neither installed nor listed says **Coming soon**. While the catalog cannot be read, a plugin you do not have says instead that the catalog is not available for now;
 - **Connect your tools**, **Your AI subscriptions**, **Teach them your trade** and **Talk instead of typing**, which lead to the connectors, the AI providers, the skills and the voice plugins. A card shows only when your account may open where it leads and there is something there;
 - up to four categories of plugins, with how many each holds.
 
@@ -46,13 +46,13 @@ Timon keeps a copy of the catalog on this computer. Offline, or when the catalog
 
 Click a card or a row to open the plugin's page. Every plugin has one, whether it comes from the catalog, is installed, or both.
 
-At the top: its name, its publisher, its trust level, how many times it was installed when the catalog says it, one main action (**Install**, **Update to** a newer version, or **Open** for a plugin with a page of its own) and, once installed, its switch. A warning says when nobody at Timon reviewed the code, when a signature is missing, when the plugin was revoked or needs a newer Timon, and when the page is a copy kept from before the catalog became unreachable.
+At the top: its name, its publisher, its trust level, how many times it was installed when the catalog says it, and one main action (**Install**, **Update to** a newer version, **Open** for a plugin with a page of its own, else **Settings** when it has some). Once the plugin is installed, **⋯** beside it holds **Turn off** and **Uninstall**. A plugin turned off says **Turned off** beside its name and offers **Turn on**. A warning says when nobody at Timon reviewed the code, when a signature is missing, when the plugin was revoked or needs a newer Timon, and when the page is a copy kept from before the catalog became unreachable.
 
 Below, up to four tabs, each with its own address:
 
 - **Overview**: screenshots, the README shown on your computer (Timon removes scripts, styles and images from it, loads nothing from elsewhere, and opens its links in your browser), and **Where it appears**, a small drawing of Timon with the places the plugin shows in. That part is drawn from what the installed package declares, so it shows once the plugin is installed. For an installed plugin, **What it brings to your agents** lists the skills it created and the connectors it declared, each leading to its page; a catalog page of a plugin you have not installed lists none, since the catalog does not announce them. Then what a bundle brings, the agents of a team pack and other plugins of the same category;
 - **Settings**, for an installed plugin: one line per setting with its value and **Change**, its webhooks, where a team pack is set up, **Install as an app**, and **Uninstall** at the bottom;
-- **Permissions**: what it asks for in plain words, the sensitive permissions first and the hosts it contacts named. A superadmin also allows or withdraws its rights there;
+- **Permissions**: what it asks for in plain words, each with its own icon, the sensitive permissions first and the hosts it contacts named. A superadmin also allows or withdraws its rights there;
 - **Versions**: the release notes, the installed version marked, and **Revert to** the version an update replaced.
 
 The publisher's name leads to their page: the plugins they publish in the catalog, their website, and a link to their page on timon-ai.com.
@@ -97,7 +97,7 @@ A version that needs a newer Timon than yours is not offered: the page says **Re
 
 ## Updates
 
-Timon compares the plugins you installed from the catalog with the catalog about a minute after it starts, then every 6 hours. When newer versions appear, you get **one** notification that lists them all, and **Installed**, in the side column, shows how many are waiting. You are not told twice about the same versions.
+Timon compares the plugins you installed from the catalog with the catalog about a minute after it starts, then every 6 hours. When newer versions appear, you get **one** notification that lists them all, and **Installed**, in the side column, shows how many are waiting. You are not told twice about the same versions. To look right away, open **Installed** and click **Check for updates**.
 
 - Only a plugin installed from the catalog is compared. A plugin installed from a file or a folder is not, even if the catalog signed it.
 - Only a version Timon can run is offered. One that needs a newer Timon, or a Node.js version Timon does not run plugins on, is not. A version withdrawn by its publisher or revoked by Timon is not offered either.
@@ -105,15 +105,17 @@ Timon compares the plugins you installed from the catalog with the catalog about
 
 Updates are **manual**: nothing is installed until you confirm it, on the consent sheet. The sheet names the publisher and their trust level (Official, Verified or Community), as at install, and lists what the plugin may do in plain words. An update that asks for more than you agreed to — a new permission, a new network host, a new program, a new secret, or taking over the whole screen — says so first. An update keeps the plugin's data, settings and grants, and applies without restarting Timon.
 
+When the new version of a Community plugin asks for a sensitive permission, the sheet asks you to accept it with the same box as at [install](#install-a-plugin), even if you already accepted it for the installed version: the new code has not been reviewed either. **Update all** leaves such a plugin for you to confirm. A plugin you switched to automatic updates still updates by itself as long as the new version asks for nothing more.
+
 ## Go back to the previous version
 
 Timon keeps the version an update replaced, one per plugin. To put it back, open the **Versions** tab of the plugin's page and click **Revert to**, or run `timon plugin rollback <id>`. The plugin comes back with its data and settings. A version you went back from is never installed again by itself: it waits until you update by hand.
 
 ## Revoked plugins
 
-Timon can revoke a plugin of the catalog, for example when a version turns out to be malicious. It keeps a signed list of revoked plugins: it reads the last copy it received when it starts, then asks for a newer one every 6 hours.
+Timon can revoke a plugin of the catalog, for example when a version turns out to be malicious. It keeps a signed list of revoked plugins: it reads the last copy it received when it starts, then asks for a newer one every hour, and each time you click **Check for updates**.
 
-A revoked plugin stops at once, without a restart: its pages, widgets and routes disappear, and the reason Timon gives shows in red. It stays installed and **its data is kept**: if the revocation is lifted, it runs again by itself. You get one notification per batch of revoked plugins, with the command that uninstalls each one (`timon plugin remove <npm name>`). Nothing is uninstalled for you.
+As soon as that list names it, a revoked plugin stops, without a restart: its pages, widgets and routes disappear, and the reason Timon gives shows in red. It stays installed and **its data is kept**: if the revocation is lifted, it runs again by itself. You get one notification per batch of revoked plugins, with the command that uninstalls each one (`timon plugin remove <npm name>`). Nothing is uninstalled for you.
 
 - The list also reaches a plugin installed from a file or a folder when the catalog signed it. A plugin the catalog never signed, or one you load unsigned in developer mode, is never affected.
 - Timon asks for the list only while at least one installed plugin comes from the catalog, even if you turned the **Plugin catalog** plugin off.
@@ -132,11 +134,11 @@ timon plugin update kanban-stats      # or --all
 timon plugin rollback kanban-stats    # put back the version the last update replaced
 ```
 
-The terminal shows the same facts as the consent sheet and asks before installing anything. `--yes` skips the question, except for an update that asks for more than you agreed to: that one is always asked. A Community plugin is shown as **UNVERIFIED**; if it asks for a sensitive permission, the terminal asks a second time, and `--yes` alone installs nothing: add `--accept-unreviewed` once you have read those permissions. When the catalog cannot be reached, or the **Plugin catalog** plugin is off, the command says so in one sentence. A `timon plugin install` started by an agent in a mission is refused.
+The terminal shows the same facts as the consent sheet and asks before installing anything. `--yes` skips the question, except for an update that asks for more than you agreed to: that one is always asked. A Community plugin is shown as **UNVERIFIED**; if it asks for a sensitive permission, the terminal asks a second time, and `--yes` alone installs or updates nothing: add `--accept-unreviewed` once you have read those permissions. When the catalog cannot be reached, or the **Plugin catalog** plugin is off, the command says so in one sentence. A `timon plugin install` started by an agent in a mission is refused.
 
 ## What the catalog learns
 
-Browsing the catalog sends no account and no identifier of yours: Timon downloads the signed list of plugins and the pages you open. Downloading a Timon Pro plugin is the exception: your licence goes with that one request, so the catalog can check it. A catalog set by your organisation with `TIMON_MARKETPLACE_URL` never receives it. If you share [usage statistics](privacy.md), Timon also counts each install and uninstall of a catalog plugin, by its name and version only, without the random identifier of your installation. Turn statistics off and nothing is counted.
+Without a licence, browsing the catalog sends no account and no identifier of yours: Timon downloads the signed list of plugins and the pages you open. With an active licence, that licence goes with the requests to Timon's own catalog, so it can show and deliver the plugins reserved to it: Timon Pro plugins, and those offered to beta testers first. A catalog set by your organisation with `TIMON_MARKETPLACE_URL` never receives it. If you share [usage statistics](privacy.md), Timon also counts each install and uninstall of a catalog plugin, by its name and version only, without the random identifier of your installation. Turn statistics off and nothing is counted.
 
 ## For plugin authors
 

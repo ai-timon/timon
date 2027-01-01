@@ -43,10 +43,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import { loadConfig } from '../agent-config.js';
-import { listAgents } from '../agent.js';
+import { listedAgentProject, listedAgentProjects } from '../agent.js';
 import { agentRequeueDelayMs, agentRequeueRefusal, isCorrection } from '../crash-loop.js';
 import {
-  db, dbApi, isTaskType, normalizeTaskStatusInput, taskProjectOf, type DbViewer, type TaskExternalRefRow, type TaskRow,
+  db, dbApi, isTaskType, normalizeTaskStatusInput, taskProjectOf, withoutAsker, type DbViewer, type TaskExternalRefRow, type TaskRow,
   type TaskType,
 } from '../db.js';
 import type { ProjectAction } from '../users/project-access.js';
@@ -73,11 +73,13 @@ import {
   backendRefusal, isPlausibleGitRef, pipelineRefusal, planGroupRefusal, projectRefusal,
 } from '../kanban/task-field-guards.js';
 import { linkSchema } from '../kanban/todo-api.js';
+import { LineageInputError, taskLineage } from './lineage.js';
 
 import type {
   PluginTask, PluginTaskLink, PluginTaskLinkInput, PluginTaskInput, PluginTaskPatch, PluginTaskFilter,
   PluginTaskDoneInput, PluginTaskErrorCode,
 } from './sdk-contract/tasks.js';
+import type { PluginTaskLineage, PluginTaskLineageOptions } from './sdk-contract/lineage.js';
 export type {
   PluginTask, PluginTaskLink, PluginTaskLinkInput, PluginTaskInput, PluginTaskPatch, PluginTaskFilter,
   PluginTaskDoneInput, PluginTaskErrorCode,
@@ -103,6 +105,8 @@ export type TaskCallerScope = {
   superadmin: boolean;
   /** Projects a job may read beyond its own tasks (`grantedKanbanProjects`). */
   projects: readonly string[];
+  /** The manifest declares `missions:transcript`: a lineage says why a mission is blocked. */
+  transcript?: boolean;
   /**
    * The account link the task is opened through (`account-links-facade.ts`):
    * written in the task's `source_meta`, so the plugin's standby holds a
@@ -114,6 +118,7 @@ export type TaskCallerScope = {
 export type ScopedTasks = {
   get(id: string): PluginTask | undefined;
   list(filter?: PluginTaskFilter): PluginTask[];
+  lineage(id: string, opts?: PluginTaskLineageOptions): PluginTaskLineage | undefined;
   create(input: PluginTaskInput): PluginTask;
   /** Create, or return the task already tied to one of `links`. */
   ensure(input: PluginTaskInput, links: readonly PluginTaskLinkInput[]): { task: PluginTask; created: boolean };
@@ -153,7 +158,7 @@ function stringList(name: string, v: unknown): string[] | undefined {
 /** A row as a plugin reads it, with its links. Used by the facade and the events. */
 export function toPluginTask(t: TaskRow): PluginTask {
   return {
-    ...t, mirror: isMirrorTask(t), links: dbApi.listTaskExternalRefs([t.id]).map(toLink),
+    ...withoutAsker(t), mirror: isMirrorTask(t), links: dbApi.listTaskExternalRefs([t.id]).map(toLink),
     attachment_count: countTaskAttachments([t]).get(t.id) ?? 0,
   } as PluginTask;
 }
@@ -161,7 +166,7 @@ export function toPluginTask(t: TaskRow): PluginTask {
 /** The project of a task: explicit, else the one of its agent (as the board derives it). */
 export function projectOfTask(t: Pick<TaskRow, 'project' | 'agent_name'>): string | null {
   if (t.project) return t.project;
-  return listAgents().find((a) => a.name === t.agent_name)?.project ?? null;
+  return listedAgentProject(t.agent_name);
 }
 
 export function tasksFor(scope: TaskCallerScope): ScopedTasks {
@@ -175,7 +180,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
   let agentProjects: Map<string, string | null> | undefined;
   const projectOf = (t: TaskRow): string | null => {
     if (t.project) return t.project;
-    agentProjects ??= new Map(listAgents().map((a) => [a.name, a.project ?? null]));
+    agentProjects ??= listedAgentProjects();
     return agentProjects.get(t.agent_name) ?? null;
   };
 
@@ -443,9 +448,12 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
         if (!(ALL_STATUSES as readonly string[]).includes(status)) throw new PluginTaskError('invalid', `invalid status \`${String(raw)}\``);
         return status as TaskRow['status'];
       });
+      const limit = filter.limit === undefined ? MAX_LIST : Math.min(Math.max(Math.trunc(filter.limit) || 0, 0), MAX_LIST);
       const seen = new Map<string, TaskRow>();
       for (const status of statuses) {
-        for (const t of scoped.listTasks(status)) seen.set(t.id, t);
+        // A project is derived from the agent, in JS: every row is needed to filter on it.
+        const own = filter.project === undefined ? scoped.listFirstTasks(status, { mirror: filter.mirror, limit }) : scoped.listTasks(status);
+        for (const t of own) seen.set(t.id, t);
         if (granted.size > 0) {
           for (const t of dbApi.listTasks(status)) {
             const project = projectOf(t);
@@ -457,7 +465,6 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       if (filter.project !== undefined) rows = rows.filter((t) => projectOf(t) === filter.project);
       if (filter.mirror !== undefined) rows = rows.filter((t) => isMirrorTask(t) === filter.mirror);
       rows.sort((a, b) => b.priority - a.priority || a.created_at - b.created_at);
-      const limit = filter.limit === undefined ? MAX_LIST : Math.min(Math.max(Math.trunc(filter.limit) || 0, 0), MAX_LIST);
       const page = rows.slice(0, limit);
       const links = new Map<string, PluginTaskLink[]>();
       for (const l of dbApi.listTaskExternalRefs(page.map((t) => t.id))) {
@@ -466,8 +473,19 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       }
       const attachments = countTaskAttachments(page);
       return page.map((t) => ({
-        ...t, mirror: isMirrorTask(t), links: links.get(t.id) ?? [], attachment_count: attachments.get(t.id) ?? 0,
+        ...withoutAsker(t), mirror: isMirrorTask(t), links: links.get(t.id) ?? [], attachment_count: attachments.get(t.id) ?? 0,
       }) as PluginTask);
+    },
+
+    lineage(id, opts) {
+      if (!scope.viewer) throw new PluginTaskError('forbidden', 'the lineage of a task needs an authenticated account');
+      if (!text(id) || !TASK_ID.test(id)) return undefined;
+      try {
+        return taskLineage({ viewer: scope.viewer, projects: [...granted], transcript: scope.transcript === true }, id, opts);
+      } catch (err) {
+        if (err instanceof LineageInputError) throw new PluginTaskError('invalid', err.message);
+        throw err;
+      }
     },
 
     create: (input) => {

@@ -25,7 +25,7 @@ export function ProposalChip({ proposals, onOpen, className }: {
       title={t('forgePublish.title')}
       aria-label={`${label} · ${t('forgePublish.title')}`}
       className={cn(
-        'inline-flex h-5 shrink-0 items-center gap-1 rounded-md bg-amber-500/15 px-1.5 text-[10.5px] font-medium tabular-nums text-amber-700 hover:bg-amber-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-300',
+        'inline-flex h-5 shrink-0 items-center gap-1 rounded-md bg-warning/10 px-1.5 text-[10.5px] font-medium tabular-nums text-warning hover:bg-warning/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         className,
       )}
     >

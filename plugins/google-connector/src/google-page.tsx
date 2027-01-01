@@ -170,7 +170,7 @@ export function GoogleConnectorView({ params, go }: {
   const account = accountId && answer ? answer.accounts.find((a) => a.id === accountId) ?? null : null;
 
   const trail: { label: string; onClick?: () => void }[] = [
-    { label: t('breadcrumbRoot'), onClick: () => go('/plugins/connectors') },
+    { label: t('breadcrumbRoot'), onClick: () => go('/marketplace/connectors') },
     { label: t('name'), onClick: accountId || consentId ? toList : undefined },
   ];
   if (account) trail.push({ label: account.email });

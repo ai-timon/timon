@@ -160,10 +160,11 @@ export function NoticesHost(): ReactElement {
       {notices.length > 0 && !standalone && (
         // `--timon-notices-bottom`: a page that paints a bar of its own in this
         // corner (the view selector of `/agents`) sets it, so the cards stack
-        // above the bar instead of covering it.
+        // above the bar instead of covering it. `--timon-phone-room-b`: the
+        // same for the button of a phone's agents.
         <section
           aria-label={t('notices.region')}
-          className="pointer-events-none fixed bottom-[var(--timon-notices-bottom,0.75rem)] left-[calc(var(--timon-nav-w)+0.75rem)] z-40 flex w-[380px] max-w-[calc(100vw-var(--timon-nav-w)-1.5rem)] flex-col gap-2.5"
+          className="pointer-events-none fixed bottom-[max(var(--timon-notices-bottom,0.75rem),var(--timon-phone-room-b,0px))] left-[calc(var(--timon-nav-w)+0.75rem)] z-40 flex w-[380px] max-w-[calc(100vw-var(--timon-nav-w)-1.5rem)] flex-col gap-2.5"
           data-notices=""
         >
           {notices.map((notice) => (

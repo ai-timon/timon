@@ -1,4 +1,5 @@
-import { machineLocalStorage } from '@/lib/machines/machine-storage';
+import { MAX_FIELD, forgetChoiceMemory, readStoredChoice, storeChoice } from '../audio/choice';
+import { LOCAL_DICTATION_PLUGIN } from './destination';
 
 /**
  * The dictation engine the user chose (TODO #492), kept per machine through
@@ -29,55 +30,29 @@ export const AUTO_CHOICE: DictationChoice = { kind: 'auto' };
 
 const STORAGE_KEY = 'timon.dictation.engine';
 const VERSION = 1;
-const MAX_FIELD = 214;
 
 type Stored = { v: typeof VERSION; choice: DictationChoice; resetFrom?: string };
 
 const listeners = new Set<() => void>();
-/** This window's state when storage is out of reach (private mode). */
-let memory: Stored | null = null;
 
-function text(value: unknown): string | null {
-  return typeof value === 'string' && value.length > 0 && value.length <= MAX_FIELD ? value : null;
-}
-
-function readChoice(value: unknown): DictationChoice | null {
-  if (value === null || typeof value !== 'object') return null;
-  const v = value as Record<string, unknown>;
-  if (v.kind === 'auto' || v.kind === 'web-speech') return { kind: v.kind };
-  if (v.kind !== 'engine') return null;
-  const pluginId = text(v.pluginId);
-  const engineId = text(v.engineId);
-  const label = text(v.label);
-  return pluginId && engineId && label ? { kind: 'engine', pluginId, engineId, label } : null;
+/**
+ * The desktop's engine was registered by `@timon/settings` before it became a
+ * package: a choice kept from then names the package from now on. Read this way
+ * rather than rewritten, so an older Timon still finds the choice it wrote.
+ */
+function sinceMoved(choice: DictationChoice): DictationChoice {
+  return choice.kind === 'engine' && choice.pluginId === '@timon/settings' && choice.engineId === 'local'
+    ? { ...choice, pluginId: LOCAL_DICTATION_PLUGIN }
+    : choice;
 }
 
 function readStored(): Stored {
-  if (memory) return memory;
-  let raw: string | null = null;
-  try { raw = machineLocalStorage()?.getItem(STORAGE_KEY) ?? null; } catch { raw = null; }
-  if (!raw) return { v: VERSION, choice: AUTO_CHOICE };
-  try {
-    const parsed = JSON.parse(raw) as Partial<Stored> | null;
-    // Out of shape = never chosen: `auto` is what the product did before.
-    const choice = parsed?.v === VERSION ? readChoice(parsed.choice) : null;
-    if (!choice) return { v: VERSION, choice: AUTO_CHOICE };
-    const resetFrom = text(parsed?.resetFrom);
-    return resetFrom ? { v: VERSION, choice, resetFrom } : { v: VERSION, choice };
-  } catch {
-    return { v: VERSION, choice: AUTO_CHOICE };
-  }
+  const stored = readStoredChoice(STORAGE_KEY);
+  return stored?.choice ? { ...stored, choice: sinceMoved(stored.choice) } : { v: VERSION, choice: AUTO_CHOICE };
 }
 
 function writeStored(stored: Stored): void {
-  try {
-    const storage = machineLocalStorage();
-    if (!storage) throw new Error('no storage');
-    storage.setItem(STORAGE_KEY, JSON.stringify(stored));
-    memory = null;
-  } catch {
-    memory = stored;
-  }
+  storeChoice(STORAGE_KEY, stored);
   for (const listener of [...listeners]) listener();
 }
 
@@ -127,5 +102,5 @@ export function subscribeDictationChoice(listener: () => void): () => void {
 
 /** Test seam: forget this window's in-memory state. */
 export function resetDictationChoiceForTests(): void {
-  memory = null;
+  forgetChoiceMemory(STORAGE_KEY);
 }

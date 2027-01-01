@@ -15,6 +15,7 @@ import { t } from './i18n';
 
 /** Permissions said apart from their family: what they open is not what the family does. */
 const OWN_LINE: Readonly<Record<string, string>> = {
+  'voice:engine': 'voiceEngine', 'speech:engine': 'speechEngine', 'call:bubble': 'callBubble', 'call:sphere': 'callSphere',
   'http:outbound': 'httpOutbound',
   'http:public': 'httpPublic',
   'http:public-images': 'httpPublicImages',
@@ -32,12 +33,16 @@ const FAMILIES: Readonly<Record<string, string>> = {
   pipelines: 'pipelines', notify: 'notify', storage: 'storage', settings: 'settings', secrets: 'secrets',
   accounts: 'accounts', plugins: 'plugins', system: 'system', backup: 'backup', browser: 'browser',
   docs: 'docs', license: 'license', users: 'users', events: 'events', realtime: 'realtime', usage: 'usage',
-  backends: 'backends', workflows: 'workflows', transports: 'transports', connections: 'connections',
+  backends: 'backends', workflows: 'workflows', transports: 'transports', contracts: 'contracts', connections: 'connections',
   webhooks: 'webhooks', agents: 'agents', messages: 'messages', skills: 'skills', 'mcp-servers': 'mcpServers',
   'ui-documents': 'uiDocuments', questions: 'questions', notifications: 'notifications', memory: 'memory',
   projects: 'projects', series: 'series', worktrees: 'worktrees', layout: 'layout', chat: 'chat',
   onboarding: 'onboarding', dictation: 'dictation', forge: 'forge', google: 'google',
+  'data-sources': 'dataSources',
 };
+
+/** Every sentence this client knows, by the last part of its key: each has its picto. */
+export const PERMISSION_LINE_NAMES: readonly string[] = [...new Set([...Object.values(OWN_LINE), ...Object.values(FAMILIES)])];
 
 export type PermissionLine = {
   /** i18n key of the sentence; `null` for a permission this client does not know (shown by its id). */

@@ -1,7 +1,8 @@
 /**
  * The Google connector in the Connectors space (`mcp.featured`): one card that
  * says how many accounts are connected and opens the connector's page, where
- * every setting lives. Nothing is configured from the card.
+ * every setting lives. Nothing is configured from the card. The home offers it
+ * while no account is connected; the list of what is connected has it after.
  */
 
 import { createElement, type ReactElement } from 'react';
@@ -31,10 +32,14 @@ export function GoogleConnectorRow(): ReactElement | null {
   // No Google client in this install either: the connector does not exist here.
   // It belongs to no category of the official connectors.
   if (tab?.category || state.kind !== 'ready' || connectorAbsent(state.answer.connector) || !googleRowMatches(tab?.query ?? '')) return null;
+  const connected = state.answer.accounts.length > 0;
+  if (tab && (tab.connectedOnly ? !connected : connected && !tab.query)) return null;
   const status = connectorStatus(state.answer);
   return (
-    <section aria-labelledby="mcp-google-connector" className="mb-8" data-google-connector-row>
-      <h2 id="mcp-google-connector" data-toc={t('title')} className="m-0 mb-3 text-[18px] font-semibold -tracking-[0.01em]">
+    <section aria-labelledby="mcp-google-connector" className={tab?.connectedOnly ? undefined : 'mb-8'} data-google-connector-row>
+      {/* Among what is connected, the card follows the servers it holds, under their heading. */}
+      <h2 id="mcp-google-connector" data-toc={tab?.connectedOnly ? undefined : t('title')}
+        className={tab?.connectedOnly ? 'sr-only' : 'm-0 mb-3 text-[18px] font-semibold -tracking-[0.01em]'}>
         {t('title')}
       </h2>
       <button type="button" onClick={() => go(GOOGLE_CONNECTOR_ROUTE)}

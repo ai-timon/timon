@@ -552,6 +552,10 @@
   "appearance": {
     "title": "Weergave",
     "dockIconRow": "Pictogram terwijl Timon draait",
+    "phoneTitle": "Op deze telefoon",
+    "hand": "Hand",
+    "handRight": "Rechts",
+    "handLeft": "Links",
     "themeLayoutTitle": "Thema en indeling",
     "tintNative": "Standaard grijstinten",
     "tintLightTitle": "Tint van de lichte modus",
@@ -705,6 +709,10 @@
     "menu": {
       "title": "Interface aanpassen",
       "addWidget": "Widget toevoegen",
+      "addColumn": {
+        "left": "Linkerkolom toevoegen",
+        "right": "Rechterkolom toevoegen"
+      },
       "focusMode": "Focusmodus",
       "done": "Klaar",
       "presets": {
@@ -781,6 +789,8 @@
   },
   "browserToggle": {
     "close": "Browser inklappen",
+    "closeFor": "Browser van {agent} inklappen",
+    "openFor": "Browser van {agent} openen",
     "open": "Browser openen"
   },
   "agentTrash": {
@@ -971,6 +981,11 @@
     "countFailed": "{count} mislukt",
     "countRetrying": "{count} opnieuw bezig",
     "countQueued": "{count} wachtend",
+    "listener": {
+      "connecting": "Verbinden",
+      "online": "Online",
+      "error": "Niet verbonden"
+    },
     "disabled": "Uitgeschakeld",
     "handledBy": "Behandeld door {agent}",
     "ownedBy": "Hoort bij {name}",
@@ -1101,7 +1116,7 @@
         "appearance": "Weergave",
         "language": "Taal",
         "notifications": "Meldingen",
-        "voice": "Spraakdictee",
+        "voice": "Spraak",
         "terminal": "Terminal"
       },
       "models": {
@@ -1131,6 +1146,7 @@
       "network": {
         "webui": "Webinterface",
         "devices": "Apparaten",
+        "mobile-app": "Mobiele app",
         "urls": "URL's & push",
         "browser": "Browser"
       },
@@ -1161,7 +1177,7 @@
         "appearance": "thema donker licht modus kleuren palet uiterlijk weergave theme dark light",
         "language": "taal landinstelling nederlands engels vertaling language locale",
         "notifications": "push waarschuwingen browser geluid badge meldingen",
-        "voice": "microfoon spraak dictee whisper gpt-live gesprek praten",
+        "voice": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen",
         "terminal": "shell console pty lettertype"
       },
       "models": {
@@ -1195,6 +1211,7 @@
       "network": {
         "webui": "externe toegang tailscale openbaar poort lan luisteren wachtwoord delen",
         "devices": "apparaat apparaten gekoppeld koppelen code autoriseren intrekken verbonden machine extern telefoon tablet sessie",
+        "mobile-app": "mobiele app telefoon smartphone iphone ios android qr-code relay tailscale cloudflare koppelen verbinden scannen meldingen",
         "urls": "url domein traefik https http host origin push vapid",
         "browser": "chrome devtools playwright proxy docker image web"
       },
@@ -1460,7 +1477,9 @@
       "taskBlocked": "Taak geblokkeerd",
       "taskReturn": "Taakupdate",
       "missionReturn": "Missieterugkoppeling",
-      "agentMessage": "Agentbericht"
+      "agentNote": "Bericht aan de agent",
+      "agentMessage": "Agentbericht",
+      "welcomeRetry": "Nieuwe poging na de gebruikslimiet"
     },
     "returnCard": {
       "details": "Details",
@@ -1471,6 +1490,8 @@
       "inProgress": "Bezig",
       "missionEnded": "Missie beëindigd",
       "missionFailed": "Missie mislukt",
+      "needsDecision": "Beslissing nodig",
+      "noConclusion": "Gestopt zonder conclusie",
       "verdictPass": "Goedgekeurd",
       "verdictChanges": "Wijzigingen gevraagd",
       "verdictUnknown": "Geen oordeel",
@@ -1542,8 +1563,6 @@
     "sessionlessTurn": "{backend} houdt geen sessie bij: elk bericht begint zonder de eerdere beurten.",
     "triggerCreatedUnattended": "Trigger “{name}” zonder kaart aangemaakt, omdat dit gesprek in Omzeilen draait. Hij voert {scripts} uit. Bekijk of schakel hem uit op de pagina Triggers.",
     "triggerCreatedUnattendedNoScript": "Trigger “{name}” zonder kaart aangemaakt en ingeschakeld, omdat dit gesprek in Omzeilen draait. Bekijk of schakel hem uit op de pagina Triggers.",
-    "computerUseGranted": "Computer use toegestaan voor {agent} zonder te vragen, omdat dit gesprek in de modus Omzeilen draait: {apps}.",
-    "computerUseGrantedOff": "Computer use uitgezet voor {agent} zonder te vragen, omdat dit gesprek in de modus Omzeilen draait.",
     "askUserUnrenderable": "Het vraagformulier van de agent kon niet worden getoond — {defect}",
     "invalidPayload": "ongeldige payload",
     "usageLimitReached": "Gebruikslimiet bereikt — {errText}",
@@ -1661,30 +1680,27 @@
     "contextWindowUsedUnknown": "contextvenster gebruikt door de laatste beurt ({used} tokens — venster van het model onbekend)",
     "leftRail": "Linkerkolom van de chat",
     "rightRail": "Rechterkolom van de chat",
-    "collapseRail": "Balk inklappen",
-    "collapseRailHint": "Balk inklappen — de chat krijgt de breedte terug",
+    "collapseRail": "Naar de rand inklappen",
+    "collapseRailHint": "Naar de rand van het scherm inklappen — de chat krijgt de breedte terug",
     "showRail": "Ingeklapte kolom tonen",
     "openLeftColumn": "Linkerkolom openen",
     "openRightColumn": "Rechterkolom openen",
     "openMissions": "Missielijst openen",
     "missionsPanel": "Missies",
+    "phonePages": "Het gesprek en de kolommen",
     "swapColumns": "Kolommen omwisselen",
     "columnMenu": "{column}: kolommenu",
     "swapColumnsHint": "Twee chatkolommen omwisselen",
+    "moveColumn": "Kolom verplaatsen…",
+    "moveColumnHint": "Verplaats met de pijltjestoetsen; sleep met de muis de lijn bovenaan",
     "columnMenuHint": "Rechtsklik: kolomopties",
-    "columnTabs": "Kolomtabbladen",
-    "columnTab": "Tabblad {n}",
-    "columnTabEmpty": "Tabblad {n} — leeg",
-    "columnTabCards": "Tabblad {n} — {titles}",
-    "addColumnTab": "Een tabblad aan deze kolom toevoegen",
-    "closeColumnTab": "Dit tabblad sluiten",
-    "closeColumnTabHint": "Dit tabblad sluiten — de kaarten gaan naar het eerste tabblad",
-    "resizeColumn": "{column}: grootte wijzigen — sleep of gebruik de pijltjestoetsen; de andere kolom volgt, houd Ctrl ingedrukt om alleen deze te wijzigen; dubbelklik herstelt de standaardbreedte",
+    "columnDragHint": "Slepen: kolom verplaatsen",
+    "resizeColumn": "{column}: grootte wijzigen — sleep of gebruik de pijltjestoetsen; houd Ctrl (⌘ op een Mac) ingedrukt om de andere kolom gespiegeld mee te bewegen; dubbelklik herstelt de standaardbreedte",
     "resizeThread": "Gesprek: grootte wijzigen — sleep of gebruik de pijltjestoetsen; dubbelklik herstelt de automatische breedte",
-    "addColumn": "Kolom toevoegen",
-    "addColumnHint": "Een tweede kolom naast deze toevoegen — die wordt een tabblad als het scherm te smal is",
+    "addColumn": "Kolom ernaast toevoegen",
+    "addColumnHint": "Een tweede kolom naast deze tonen — als het scherm te smal is, klapt die in de streepjes bovenaan",
     "removeColumn": "Deze kolom verwijderen",
-    "removeColumnHint": "Deze kolom verwijderen — de kaarten blijven in een tabblad van de eerste kolom",
+    "removeColumnHint": "Deze kolom verwijderen — de widgets blijven, achter een streepje van de eerste kolom",
     "secondColumn": "{column} — tweede kolom",
     "noMissionForRole": "Geen missies voor de rol ‘{role}’.",
     "agentAwaitingAuth": "De agent wacht op toestemming — klik om erheen te gaan",
@@ -1725,6 +1741,7 @@
     "originMissionReturn": "missieterugkoppeling",
     "originDispatcher": "taakbriefing",
     "originFork": "afsplitsing",
+    "originChannel": "berichtendienst",
     "originSystem": "systeem",
     "handover": {
       "titleRecovery": "Native sessie niet beschikbaar",
@@ -2007,6 +2024,7 @@
     "permissionsSelfBadge": "Beheert zijn eigen toestemmingen",
     "permissionsSelfBadgeHint": "Deze agent beslist zelf over toolgebruik: de sandbox van zijn eigen configuratie geldt, en TIMON toont voor hem geen Toestaan/Weigeren-kaart.",
     "permissionModeLabel": "Toestemmingsmodus",
+    "permissionHintFree": "Bij een gratis OpenCode-model vraagt Timon toestemming voor opdrachten. In de bypassmodus worden ze zonder toestemming uitgevoerd.",
     "permissionModeIgnored": "Deze modus wordt genegeerd: de backend past zijn eigen toestemmingsconfiguratie toe. Voor opencode bewerk je de sleutel permission van zijn bestand opencode.json.",
     "identifier": "Technische identificatie",
     "identifierHint": "mapnaam, gebruikt door berichten en taken",
@@ -2029,6 +2047,10 @@
     "topbarCenterWidgets": "Midden van de bovenbalk"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Kolom",
+      "description": "Meerdere widgetkolommen op één plek: stapel in elke kolom wat je wilt en wissel met de streepjes bovenaan."
+    },
     "clock": {
       "title": "Klok",
       "description": "De tijd en de datum."
@@ -2083,6 +2105,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Kolommen",
+      "numbered": "Kolom {n}",
+      "add": "Kolom toevoegen",
+      "rename": "Deze kolom hernoemen",
+      "remove": "Deze kolom verwijderen",
+      "name": "Naam van de kolom",
+      "placed": "{title} in de kolom geplaatst."
+    },
     "placeholder": {
       "title": "Jouw widget hier",
       "add": "Widget toevoegen",
@@ -2126,9 +2157,8 @@
       "dropped": "{title} neergezet.",
       "cancelled": "Verplaatsen van {title} geannuleerd."
     },
-    "style": "Weergave van de widget",
+    "style": "Weergave",
     "followSiteStyle": "De stijl van de site volgen",
-    "settings": "Widgetinstellingen",
     "settingsFor": "Instellingen van {title}",
     "delete": "Verwijderen",
     "removed": "{title} verwijderd",
@@ -2744,10 +2774,8 @@
       "close": "Sluiten"
     },
     "choice": {
-      "title": "Dicteerengine",
-      "intro": "Welke engine dicteert in de chat en in de spraakmodus van de cockpit, op {machine}.",
+      "title": "Engine",
       "auto": "Automatisch",
-      "autoHint": "Eerst de eigen engine van Timon; in een browser de spraakherkenning van de browser vóór elke plug-in.",
       "webSpeech": "Browser (Web Speech)",
       "webSpeechHint": "De spraakherkenning van je browser. Chrome en Edge sturen de stem naar de dienst van hun leverancier.",
       "unavailableOption": "{engine} (niet beschikbaar)",
@@ -2804,15 +2832,15 @@
       }
     },
     "settings": {
-      "title": "Lokaal dicteren (desktopapp)",
+      "models": "Modellen",
+      "manage": "Beheren",
       "description": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Het gebruikt een spraakmodel van {size}, één keer gedownload.",
       "descriptionNoSize": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Het gebruikt een spraakmodel dat één keer wordt gedownload.",
       "notDownloaded": "Het spraakmodel is niet gedownload.",
       "delete": "Spraakmodel verwijderen"
     },
     "voice": {
-      "intro": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Spraakmodellen worden één keer gedownload en op deze computer bewaard.",
-      "language": "Dicteertaal",
+      "language": "Taal",
       "auto": "Auto",
       "languageHint": "Er wordt gedicteerd in het {language}. Het model dat die taal het best kent, wordt gebruikt als het is geïnstalleerd.",
       "languageAutoHint": "Auto laat het model de taal raden; bij een korte zin kan het naar Engels overschakelen.",
@@ -2903,11 +2931,9 @@
     "hint": "Systeemtaal volgt de taal van je browser of computer. Wijzigen herlaadt de pagina."
   },
   "voiceSettings": {
-    "title": "Spraakdictee",
-    "graceHint": "Het dictee blijft open bij een aarzeling: het eindigt vanzelf na {seconds} seconden stilte, of zodra je het stopt.",
+    "title": "Dictee",
     "pushToTalk": "Een toets ingedrukt houden om te praten",
     "pushToTalkDescription": "Het dictee opent zolang de toets is ingedrukt en sluit zodra je hem loslaat. Zonder deze optie schakelt de microfoonknop het aan en uit.",
-    "key": "Toets",
     "keyDescription": "Druk op de toets die je wilt vasthouden. Escape annuleert. Toetsen die tekst typen worden geweigerd — ze zouden het typen van een bericht verstoren.",
     "changeKey": "Toets wijzigen",
     "capturing": "Druk op een toets…",
@@ -3007,6 +3033,7 @@
       "ok": "Het endpoint antwoordt en accepteert de sleutel.",
       "okModels": "Het endpoint antwoordt en accepteert de sleutel — {count} modellen gevonden.",
       "keyRefused": "Het endpoint antwoordt, maar weigert de sleutel (HTTP {status}).",
+      "managementKey": "Dit is een beheersleutel: die beheert alleen andere sleutels en kan geen model uitvoeren. Maak een gewone API-sleutel aan en gebruik die.",
       "unreachable": "Geen antwoord op dit adres.",
       "unexpected": "Het endpoint antwoordt HTTP {status} op een modellijst: de sleutel kon niet worden gecontroleerd.",
       "noListing": "Het endpoint antwoordt, maar toont op dit adres geen modellen — vul ze hieronder zelf in."
@@ -3045,38 +3072,16 @@
       "tasks": "Wachtende taken"
     }
   },
-  "gptLiveSettings": {
-    "title": "GPT-Live-gesprek",
-    "description": "Praat hardop met een missie, met natuurlijke beurtwisselingen en onderbrekingen. OpenAI GPT-Live draagt de stem; de eigen agent van de missie doet nog steeds het werk en schrijft het antwoord in de chat.",
-    "enable": "Gespreksmodus inschakelen",
-    "enableDescription": "Voegt in de chat een gespreksknop naast de microfoon toe. Experimenteel: werkt met je ChatGPT-aanmelding in Codex, binnen de limieten van je abonnement.",
-    "toggleFailed": "De instelling kon niet worden gewijzigd.",
-    "pace": "Spreektempo",
-    "paceCalm": "Rustig",
-    "paceNormal": "Normaal",
-    "paceFast": "Snel",
-    "codexChecking": "Codex controleren…",
-    "codexUnavailable": "De status van Codex kon niet worden gelezen.",
-    "codexCliMissing": "De Codex CLI is niet geïnstalleerd op deze computer.",
-    "codexCliOutdated": "Codex {version} is te oud: werk bij naar {required} of nieuwer.",
-    "codexNoAccount": "Je hebt geen Codex-account om te gebruiken.",
-    "codexSignedOut": "Codex is niet aangemeld met ChatGPT.",
-    "codexReady": "Klaar: je ChatGPT-aanmelding wordt gebruikt (Codex {version})."
-  },
-  "gptLive": {
-    "start": "Een spraakgesprek starten (GPT-Live)",
+  "voiceCall": {
+    "start": "Een spraakgesprek starten",
     "stop": "Spraakgesprek beëindigen",
     "connecting": "Spraakgesprek verbinden…",
     "live": "Spraakgesprek bezig",
-    "errorMic": "Toegang tot de microfoon is geweigerd.",
-    "errorGeneric": "Het spraakgesprek kon niet starten: {detail}",
-    "errorDropped": "Het spraakgesprek is onderbroken.",
-    "mediaTitle": "Spraakgesprek met Timon",
-    "silent": "De stem wordt niet afgespeeld op dit apparaat.",
-    "hear": "Tik om de stem te horen",
-    "voiceTag": "stem",
-    "voiceUserHint": "Uitgesproken tijdens een GPT-Live-gesprek (transcriptie)",
-    "voiceAgentHint": "Hardop gezegd door GPT-Live"
+    "dictationStopped": "Dicteren gestopt: een spraakgesprek gebruikt de microfoon.",
+    "dictationBlocked": "Een spraakgesprek gebruikt de microfoon. Beëindig het om te dicteren.",
+    "tag": "stem",
+    "userHint": "Uitgesproken tijdens een spraakgesprek (transcriptie)",
+    "agentHint": "Hardop gezegd tijdens een spraakgesprek"
   },
   "triggersPage": {
     "actions": {
@@ -3153,7 +3158,8 @@
     },
     "failure": {
       "expired": "De aanmelding duurde te lang en is gestopt. Begin opnieuw.",
-      "cancelled": "De aanmelding is geannuleerd.",
+      "cancelled": "Deze aanmelding is gestopt vanuit een ander venster of tabblad van Timon. Begin opnieuw.",
+      "lost": "Timon heeft deze aanmelding niet meer: ze is elders opnieuw gestart, of Timon is herstart. Begin opnieuw.",
       "code_rejected": "De provider weigerde die code. Begin opnieuw en plak de code van de nieuwe pagina.",
       "duplicate": "Dit abonnement is op deze machine al onder een ander account aangemeld.",
       "mismatch": "Dit account hoort bij {identity}: meld je aan met dat abonnement, of voeg een ander account toe.",
@@ -3177,7 +3183,7 @@
   },
   "missionTitles": {
     "title": "Titels van gesprekken",
-    "description": "Een gesprek dat je opent, krijgt aan het eind van het eerste antwoord een korte titel, getoond in de missielijsten. Kies welk model hem schrijft: Automatisch neemt het lichtste model van de backend van het gesprek; een extern geleverde backend kan dat niet.",
+    "description": "Een gesprek dat je opent, krijgt aan het begin van het eerste antwoord een korte titel, getoond in de missielijsten. Kies welk model hem schrijft: Automatisch neemt het lichtste model van de backend van het gesprek; een extern geleverde backend kan dat niet.",
     "quotaNote": "Elke gegenereerde titel gebruikt het quotum of tegoed van de gekozen backend, en het eerste bericht van het gesprek wordt naar die backend gestuurd.",
     "model": "Titelmodel",
     "mode": "Instelling van het titelmodel",
@@ -3238,6 +3244,10 @@
       "skip": "Deze stap overslaan",
       "restart": "Gesprek opnieuw starten",
       "skipFailed": "Deze stap kon niet worden overgeslagen. Probeer het zo opnieuw.",
+      "limit": {
+        "reached": "{name} heeft de gebruikslimiet bereikt.",
+        "reachedUntil": "{name} heeft de gebruikslimiet bereikt (weer beschikbaar: {time})."
+      },
       "tool_error": {
         "title": "Je assistent kan Timon niet gebruiken",
         "body": "Zijn verzoeken worden geweigerd, dus hij kan zijn configuratie niet afronden. Sla deze stap over: je kunt hem later op zijn pagina een naam en karakter geven."
@@ -3264,7 +3274,44 @@
     "voiceStop": "Dictee stoppen",
     "send": "Versturen",
     "toTour": "Laten we even rondkijken in Timon…",
-    "starting": "Je assistent wordt gewekt…",
+    "answerKept": "Je antwoord is bewaard. Het wordt verstuurd zodra er een AI klaar is.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Hallo {name}!",
+      "helloPlain": "Hallo!",
+      "assist": {
+        "question": "Waar beginnen we mee?",
+        "week": "Mijn week plannen",
+        "list": "Een rommelige takenlijst ordenen",
+        "meeting": "Een vergadering voorbereiden"
+      },
+      "code": {
+        "question": "Welk project bekijken we?",
+        "demo": "Het demoproject",
+        "demoHint": "Een piepklein project om mij aan het werk te zien",
+        "folder": "Een map op mijn computer",
+        "folderHint": "Je geeft me het pad",
+        "page": "Ik heb nog geen project: laten we een kleine webpagina maken"
+      },
+      "watch": {
+        "question": "Welk onderwerp zal ik voor je volgen?",
+        "ai": "Kunstmatige intelligentie op het werk",
+        "news": "Het nieuws uit mijn vakgebied",
+        "competitors": "Mijn concurrenten"
+      },
+      "write": {
+        "question": "Wat schrijven we?",
+        "email": "Een lastige e-mail",
+        "post": "Een LinkedIn-bericht",
+        "minutes": "Het verslag van een vergadering"
+      },
+      "custom": {
+        "question": "Wat kan ik voor je doen?",
+        "email": "Een e-mail schrijven",
+        "week": "Mijn week organiseren",
+        "show": "Laat me zien wat je kunt"
+      }
+    },
     "name": {
       "title": "Hoe moet je assistent heten?",
       "submit": "Maak kennis met je assistent",
@@ -3279,6 +3326,15 @@
       "title": "Je assistent kan nog niet starten",
       "body": "Timon kon geen AI-model bereiken. Controleer of je modelaccount is gekoppeld in {settingsPath} en probeer het opnieuw — of sla deze stap over en regel het later.",
       "retry": "Opnieuw proberen"
+    },
+    "chooseAnother": "Andere AI kiezen",
+    "failed": {
+      "signed_out": "{name} heeft niet geantwoord: er is geen account aangemeld.",
+      "limit": "{name} heeft niet geantwoord: de gebruikslimiet is voorlopig bereikt.",
+      "model": "{name} heeft niet geantwoord: het model van je assistent wordt er niet aangeboden.",
+      "unreachable": "{name} heeft niet geantwoord: de dienst reageert op dit moment niet.",
+      "missing": "{name} heeft niet geantwoord: het is niet gevonden op deze computer.",
+      "unknown": "{name} heeft niet geantwoord, en Timon kon niet achterhalen waarom."
     },
     "avatar": {
       "title": "Wil je me een foto geven?",
@@ -3321,6 +3377,25 @@
     "overlap": "overlappende runs toegestaan",
     "noAlert": "geen waarschuwing bij fout",
     "warning": "Dit programma draait op deze computer met jouw rechten, zonder het opnieuw te vragen. Keur alleen goed wat je zelf in een terminal zou uitvoeren."
+  },
+  "routineProposal": {
+    "badge": "routine",
+    "title": "Deze routine inschakelen?",
+    "agent": "Uitgevoerd door {agent}",
+    "inZone": "{when} (tijd van {zone})",
+    "project": "Project: {project}",
+    "taskType": "Soort taak: {type}",
+    "tools": "Extra tools: {names}",
+    "skills": "Extra skills: {names}",
+    "mcpServers": "Extra MCP-servers: {names}",
+    "strictAgent": "Alleen met deze agent",
+    "turnOn": "Inschakelen",
+    "notNow": "Niet nu",
+    "applied": "Routine ingeschakeld",
+    "stateApplied": "Ingeschakeld",
+    "stale": "Deze kaart is verouderd: de routine is gewijzigd of verwijderd. Vraag er opnieuw om of schakel haar in op de pagina Triggers.",
+    "policyRefused": "Deze agent kan de routine met de huidige instellingen niet uitvoeren. Controleer de rol van de agent en de rechten voor het delegeren van taken.",
+    "forbidden": "Je account mag geen routine inschakelen (ontbrekende machtiging: {reasons})."
   },
   "layoutProposal": {
     "alsoProjects": "Ook toegepast op dezelfde pagina voor: {names}.",
@@ -3595,6 +3670,15 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Voor wie gebruik je Timon?",
+      "optional": "Optioneel",
+      "loadFailed": "Je antwoord kon niet worden geladen",
+      "solo": "Voor mezelf",
+      "team": "Voor mijn team of bedrijf",
+      "agency": "Voor mijn bureau of mijn klanten",
+      "failed": "Je antwoord kon niet worden opgeslagen. Probeer het opnieuw."
+    },
     "label": "Partners",
     "title": "Partnerprogramma",
     "status": {

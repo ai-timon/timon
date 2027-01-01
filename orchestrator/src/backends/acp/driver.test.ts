@@ -301,6 +301,51 @@ test('a silent turn is stopped: the result says why', async () => {
   assert.match(String(r.error), /produced nothing for too long/);
 });
 
+test('a silent turn carries a structured mark, whether the agent obeys the cancel or not (#793)', async () => {
+  // `hang` ignores the cancel, `slow` answers it: the two ways out of the race.
+  for (const scenario of ['hang', 'slow']) {
+    const { driver, events } = launch({ turnIdleTimeoutMs: 60, cancelGraceMs: scenario === 'hang' ? 60 : 5_000 });
+    await driver.start();
+    events.length = 0;
+    await driver.prompt(scenario);
+    const r = result(events);
+    assert.equal(r.idle_timeout, true, scenario);
+    assert.equal(r.idle_ms, 60, scenario);
+    assert.equal(r.is_error, true, scenario);
+  }
+});
+
+test('a turn that ends on its own, fails or is stopped by hand carries no idle mark (#793)', async () => {
+  const { driver, events } = launch();
+  await driver.start();
+  for (const scenario of ['hello', 'slow', 'die']) {
+    events.length = 0;
+    const turn = driver.prompt(scenario);
+    if (scenario === 'slow') {
+      await new Promise((r) => setTimeout(r, 50));
+      await driver.cancel();
+    }
+    await turn.catch(() => undefined);
+    const r = result(events);
+    assert.equal('idle_timeout' in r, false, scenario);
+    assert.equal('idle_ms' in r, false, scenario);
+  }
+});
+
+test('a stop by hand just before the silence limit stays a stop: the limit passing meanwhile changes nothing (#793)', async () => {
+  // The agent ignores the cancel, so the turn outlives the silence limit.
+  const { driver, events } = launch({ turnIdleTimeoutMs: 300, cancelGraceMs: 900 });
+  await driver.start();
+  events.length = 0;
+  const turn = driver.prompt('hang');
+  await driver.cancel();
+  await turn;
+  const r = result(events);
+  assert.equal(r.subtype, 'cancelled');
+  assert.equal(r.is_error, false);
+  assert.equal('idle_timeout' in r, false);
+});
+
 test('a turn that keeps talking is not cut by the silence limit', async () => {
   const { driver, events } = launch({ turnIdleTimeoutMs: 5_000 });
   await driver.start();
@@ -310,6 +355,21 @@ test('a turn that keeps talking is not cut by the silence limit', async () => {
 });
 
 /* ── Agent death ────────────────────────────────────────────────────────── */
+
+test('a turn the agent fails says why when the agent does, and the session stays usable', async () => {
+  const { driver, events } = launch();
+  await driver.start();
+  events.length = 0;
+  await driver.prompt('fail');
+  assert.equal(result(events).is_error, true);
+  assert.equal(result(events).error, 'session/prompt: Internal error: Stream exceeded its 900000ms cap');
+  events.length = 0;
+  await driver.prompt('fail bare');
+  assert.equal(result(events).error, 'session/prompt: Internal error');
+  events.length = 0;
+  await driver.prompt('hello');
+  assert.equal(result(events).is_error, false);
+});
 
 test('an agent that dies mid-turn: one error result, prompt rejects, the next one too', async () => {
   const { driver, events } = launch();

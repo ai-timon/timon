@@ -97,8 +97,8 @@ test("without the Kanban, a person's step opens the notification centre, or its 
 });
 
 test("a plugin's mission card opens its sheet in the gallery, where it is allowed", () => {
-  assert.equal(notificationHref({ ...none, anchor: 'plugin-spawn:acme-bot' }), '/plugins?plugin=acme-bot');
-  assert.equal(notificationHref({ ...none, anchor: 'plugin-spawn:@acme/x' }), '/plugins?plugin=%40acme%2Fx');
+  assert.equal(notificationHref({ ...none, anchor: 'plugin-spawn:acme-bot' }), '/marketplace?plugin=acme-bot');
+  assert.equal(notificationHref({ ...none, anchor: 'plugin-spawn:@acme/x' }), '/marketplace?plugin=%40acme%2Fx');
 });
 
 test('a proposed GitHub publication opens its dialog, named by project and id', () => {

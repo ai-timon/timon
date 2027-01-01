@@ -17,6 +17,8 @@ const Id = schema((z) => z.string().min(1).max(200));
 const Sdp = schema((z) => z.object({ threadId: ThreadId(), sdp: z.string().min(1).max(MAX_SDP_CHARS) }));
 const Turn = schema((z) => z.object({ threadId: ThreadId(), turn: z.object({ id: Id() }) }));
 const Failure = schema((z) => z.object({ threadId: ThreadId(), message: z.string() }));
+const Refusal = schema((z) => z.object({ threadId: ThreadId(), error: z.object({ message: z.string() }) }));
+const NOT_RUNNING = 'conversation is not running';
 const Closed = schema((z) => z.object({ threadId: ThreadId(), reason: z.string().nullable().optional() }));
 const Item = schema((z) => z.object({ threadId: ThreadId(), item: z.object({ type: z.string().max(100) }).passthrough() }));
 const HandoffRequest = schema((z) => z.object({ handoff_id: Id(), input_transcript: z.string().optional() }));
@@ -86,6 +88,13 @@ export function readNotice(method: string, params: unknown): CodexNotice | null 
       const parsed = Failure().safeParse(params);
       return parsed.success ? { kind: 'failed', ...parsed.data } : { kind: 'unknown', type: safeType(method) };
     }
+    // Words given to a session that is gone are accepted, then refused here.
+    case 'error': {
+      const parsed = Refusal().safeParse(params);
+      return parsed.success && parsed.data.error.message === NOT_RUNNING
+        ? { kind: 'closed', threadId: parsed.data.threadId, reason: NOT_RUNNING }
+        : null;
+    }
     case 'thread/realtime/closed': {
       const parsed = Closed().safeParse(params);
       return parsed.success
@@ -102,9 +111,15 @@ export function readNotice(method: string, params: unknown): CodexNotice | null 
 
 export type CodexFailure = 'usage_limit' | 'refused' | 'incompatible' | 'failed';
 
+/**
+ * The words Codex has for an account with nothing left. Never a bare "limit
+ * reached": it also says so of its connections and of its agents.
+ */
+const USAGE = /usage[ _-]?limit|rate[ _-]?limit|spend(?:ing)?[ _-]?(?:cap|limit)|credits?[ _-](?:limit|depleted)|out of credits|quota|too many requests|\b429\b/i;
+
 /** Which sentence the user gets for what the CLI or the service answered. */
 export function classifyFailure(message: string, rpcCode: number | null = null): CodexFailure {
-  if (/usage[ _-]?limit|rate[ _-]?limit|quota|\b429\b/i.test(message)) return 'usage_limit';
+  if (USAGE.test(message)) return 'usage_limit';
   if (/\b40[13]\b|unauthori[sz]ed|forbidden|refused|not (?:allowed|available|eligible|enabled)/i.test(message)) return 'refused';
   if (rpcCode === -32601 || rpcCode === -32602 || /unknown variant|unknown field|missing field|method not found|requires experimentalApi|unexpected argument|unknown feature/i.test(message)) {
     return 'incompatible';

@@ -10,7 +10,7 @@
  */
 import type { Request, Response, Router } from 'express';
 import type { z as Zod } from 'zod';
-import type { ExtensionTool } from '../../../orchestrator/src/chrome-extension/autonomous.js';
+import type { ExtensionTool } from '../../../packages/sdk/system/index.js';
 import { timon, type Timon } from './timon.js';
 
 const { z } = timon.kit;

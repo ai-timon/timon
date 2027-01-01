@@ -30,7 +30,7 @@ const CHIP = 'inline-flex items-center gap-1 rounded-md border px-1.5 py-px text
 
 const LANDING_CLASS: Record<TodoLandingState, string> = {
   branch: 'border-transparent bg-foreground/[0.06] text-muted-foreground',
-  pending: 'border-transparent bg-amber-500/[0.14] text-amber-700 dark:text-amber-300',
+  pending: 'border-transparent bg-warning/10 text-warning',
   open: 'border-transparent bg-emerald-500/[0.12] text-emerald-700 dark:text-emerald-400',
   merged: 'border-transparent bg-violet-500/[0.12] text-violet-700 dark:text-violet-300',
   closed: 'border-transparent bg-rose-500/[0.12] text-rose-700 dark:text-rose-300',

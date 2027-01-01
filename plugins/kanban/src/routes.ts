@@ -7,24 +7,17 @@
  */
 import express, { type Router } from 'express';
 import type { z as Zod } from 'zod';
-import type { AgentConfig } from '../../../orchestrator/src/agent.js';
-import type { dbApi, MissionRunnerRow, TaskDeleteOutcome, TaskDeleteResult, TaskRow, TaskStatus, TaskType } from '../../../orchestrator/src/db.js';
-import type { scopedDb } from '../../../orchestrator/src/users/scoped-db.js';
-import type { SeriesLlmChoice, TaskLlmCache, TaskRouting } from '../../../orchestrator/src/dispatcher.js';
-import type { FallbackRuleInput } from '../../../orchestrator/src/series-service.js';
-import type { Pipeline, PipelineDefinition } from '../../../orchestrator/src/pipelines.js';
-import type { RoleSpec } from '../../../orchestrator/src/projects.js';
+import type {
+  AgentConfig, DispatchWait, FallbackRuleInput, LinkRow, MissionRunnerRow, Notify, PendingPermissionSummary, Pipeline,
+  PipelineDefinition, ProjectMatch, QueryRow, RoleSpec, SeriesLlmChoice, TaskDeleteOutcome, TaskDeleteResult,
+  TaskListScope, TaskLlmCache, TaskRouting, TaskRow, TaskStatus, TaskType,
+} from '../../../packages/sdk/system/index.js';
 import { approvalDetail, approvalView, pendingApprovalsByTask, type ApprovalView } from './approval-routes.js';
 import { awaitingPersonView, pendingHumanStepsByTask, personDetail, type AwaitingPersonView } from './human-step-routes.js';
-import type { Notify } from '../../../orchestrator/src/integration-poller.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { checkStepClose } from '../../../orchestrator/src/kanban/step-output-close.js';
 import { parsePipelineCreateBody, parsePipelineRunBody, parsePipelineUpdateBody } from './pipeline-body.js';
-import type { PendingPermissionSummary } from '../../../orchestrator/src/permissions.js';
-import type { DispatchWait } from '../../../orchestrator/src/dispatch-wait.js';
-import type { LinkRow, ProjectMatch, QueryRow, TaskListScope } from '../../../orchestrator/src/kanban/task-list-query.js';
-import { timon } from './timon.js';
+import { timon, type Timon } from './timon.js';
 
 const { z } = timon.kit;
 
@@ -70,7 +63,7 @@ export function boardStatusRow<T extends TaskRow>(task: T): T {
  */
 function readablePendingPermissions(
   tasks: readonly TaskRow[],
-  scope: ReturnType<typeof scopedDb>,
+  scope: ReturnType<Timon['kanban']['scopedDb']>,
 ): Map<string, PendingPermissionSummary> {
   const summaries = timon.kanban.pendingPermissionSummaries();
   if (summaries.size === 0) return summaries;
@@ -386,7 +379,7 @@ function rejectCappedRequeue(req: express.Request, res: express.Response, task: 
   timon.identity.auditRequest(req, 'task.requeue_refused', task.id);
   const reason = hold.rootId === task.id
     ? hold.reason
-    : `Chain root ${hold.rootId} reached the review cap: no round of this chain can be queued. ${timon.kanban.CAP_WAY_OUT}`;
+    : `Chain root ${hold.rootId} reached the review cap: no round of this chain can be queued. ${hold.wayOut}`;
   res.status(409).json(timon.kit.apiError('verification_cap_held', `task refused: ${reason}`));
   return true;
 }
@@ -403,7 +396,7 @@ function rejectUnprovenClose(res: express.Response, task: TaskRow, sha: string |
   return false;
 }
 
-export type { TaskCreateBody } from '../../../orchestrator/src/kanban/task-create-body.js';
+export type { TaskCreateBody } from '../../../packages/sdk/system/index.js';
 
 /**
  * A pipeline's steps carry the extras a task does: an agent's token that adds a
@@ -1323,14 +1316,56 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     // Clears the blocked reason, the interruption cause and the quota wait with
     // the status, so the dispatcher no longer holds the task for the reopening.
     timon.kanban.db.updateTaskStatus(task.id, 'PENDING');
+    timon.kanban.db.recordManualRetry(task.id);
     if (retrier === null) timon.kanban.db.resetTaskRequeues(task.id);
     timon.identity.auditRequest(req, 'task.retry', `${task.id}${reassigned ? ` agent:${agent}` : ''}${body.backend_override ? ` backend:${body.backend_override}` : ''}`);
     res.json({ task: scope.getTask(task.id) });
   });
 
+  // One more repair round, from the latest review, for a chain stopped on its
+  // review limit (#602). `id` is any task of the chain. A person's decision: an
+  // agent that could grant itself rounds would make the limit void.
+  app.post('/api/tasks/:id/continue', (req, res) => {
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
+    const params = z.object({ id: z.string().min(1).max(255).regex(/^[A-Za-z0-9_-]+$/) }).safeParse(req.params);
+    if (!params.success) { res.status(400).json(timon.kit.apiError('task_invalid', 'Invalid task identifier.')); return; }
+    const parsed = timon.kanban.parseTaskContinueBody(req.body ?? {});
+    if (!parsed.ok) { res.status(400).json(timon.kit.apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
+    const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
+    const task = scope.getTask(params.data.id);
+    const root = task?.verification_root_id ? scope.getTask(task.verification_root_id) : task;
+    if (!root) { res.status(404).json(timon.kit.apiError('not_found', 'not found')); return; }
+    if (timon.kanban.rejectCrossProject(req, res, root)) return;
+    if (timon.kanban.delegatingAgent(req) !== null) {
+      timon.identity.auditRequest(req, 'task.continue_refused', root.id);
+      res.status(403).json(timon.kit.apiError('task_continue_person_only',
+        'task refused: only a person can continue a chain past its review limit'));
+      return;
+    }
+    if (timon.kanban.rejectTaskProjectRole(req, res, root, 'launch')) return;
+    if (timon.kanban.rejectTaskLaunch(req, res, root.project, root.agent_name)) return;
+    const continued = timon.kanban.continueCappedChain(root.id);
+    if (!continued.ok) {
+      res.status(409).json(timon.kit.apiError('task_continue_refused', `task refused: ${continued.reason}`, { detail: continued.reason }));
+      return;
+    }
+    timon.identity.auditRequest(req, 'task.continue', `${root.id} round:${continued.iteration} repair:${continued.repairId}`);
+    res.json({ task: scope.getTask(continued.repairId), root_task_id: root.id, review_task_id: continued.reviewId });
+  });
+
   app.get('/api/tasks/:id', (req, res) => {
     const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
-    const task = scope.getTask(req.params.id);
+    let task = scope.getTask(req.params.id);
+    if (!task) {
+      const matches = scope.findTasksByIdPrefix(req.params.id);
+      if (matches.length > 1) {
+        const detail = `several tasks have an id starting with ${req.params.id}, use the full id`;
+        res.status(409).json(timon.kit.apiError('task_body_invalid', detail, { detail }));
+        return;
+      }
+      task = matches[0];
+    }
     if (!task) { res.status(404).json(timon.kit.apiError('not_found', 'not found')); return; }
     const { backend, model, runner } = taskExecution(task);
     // Inherited ones included: an iteration works with its root's files.
@@ -1453,7 +1488,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     // A user pipeline step's contract, on the closing to DONE only: the sha it
     // hands over goes through the checks above as if the body had sent it.
     const closingDone = timon.kanban.normalizeTaskStatusInput(body.status) === 'DONE' && task.status !== 'DONE';
-    let accepted: Extract<ReturnType<typeof checkStepClose>, { ok: true }>['accepted'] = null;
+    let accepted: Extract<ReturnType<Timon['kanban']['checkStepClose']>, { ok: true }>['accepted'] = null;
     if (body.output !== undefined && !closingDone) {
       const detail = 'output is only read when the call closes the task as DONE';
       res.status(400).json(timon.kit.apiError('step_output_unexpected', detail, { detail }));
@@ -1546,7 +1581,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
             byPerson: timon.identity.isPersonAuth(req.auth),
           });
         } else {
-          timon.kanban.db.updateTaskStatus(req.params.id, nextStatus as Parameters<typeof dbApi.updateTaskStatus>[1], {
+          timon.kanban.db.updateTaskStatus(req.params.id, nextStatus as Parameters<Timon['kanban']['db']['updateTaskStatus']>[1], {
             blockedReason: body.blocked_reason,
             doneComment: body.done_comment,
           });

@@ -4,6 +4,7 @@
       "profile": "Browser profile",
       "inherit": "Inherit profile",
       "noAccess": "No browser access",
+      "generalProfile": "Agents without a project",
       "profileHint": "One isolated profile. Cookies and access from other profiles are never merged."
     },
     "annotations": {

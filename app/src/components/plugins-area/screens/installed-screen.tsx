@@ -2,23 +2,26 @@
 
 /**
  * What this machine has installed, grouped by what it asks of the reader: to
- * check, to update, on, off. The modules of the product have their own screen.
+ * check, to update, on, off. The modules of the product have their own screen,
+ * which the last line leads to.
  */
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { BRAND } from '@/lib/brand';
 import { t } from '@/lib/i18n';
-import { fetchCatalogVersions } from '@/lib/marketplace';
+import { checkForUpdates, fetchCatalogVersions } from '@/lib/marketplace';
 import { GALLERY_PROVENANCES, GALLERY_TYPES, kindLabel, matchesFilter, type GalleryType, type PluginProvenance } from '@/lib/plugin-gallery';
 import { attentionReason, releaseNoteLine, type PendingUpdate, type UpdateOutcome } from '@/lib/plugin-installed';
 import { removedPluginWords } from '@/lib/plugin-gallery';
 import { searchTerms } from '@/lib/plugin-search';
-import { fold, groupInstalled, matchesName, type InstalledGroup, type PluginView } from '@/lib/plugin-view';
+import { fold, groupInstalled, matchesName, moduleViews, type InstalledGroup, type PluginView } from '@/lib/plugin-view';
 import {
-  CONNECTORS_CONNECTED, installedHref, pluginHref, PLUGINS_HOME, PLUGINS_PRO, SKILLS_HOME, skillsOriginHref, spaceSearchHref,
+  CONNECTORS_CONNECTED, installedHref, pluginHref, PLUGINS_HOME, PLUGINS_MODULES, PLUGINS_PRO, SKILLS_HOME, skillsOriginHref,
+  spaceSearchHref,
 } from '@/lib/plugins-routes';
 import { cn } from '@/lib/utils';
 import { SourceNotice } from '../also-in';
@@ -89,7 +92,9 @@ function rowView(view: PluginView, group: InstalledGroup, note: string | undefin
   if (group === 'attention' || view.state === 'blocked') {
     // The reason says it: no second line under it saying the same.
     const signed = view.state === 'blocked' ? null : view.card.signed;
-    return { ...view, description: null, refusal: attentionReason(view), card: { ...view.card, signed, awaitingApproval: false } };
+    // A revoked plugin is being judged: what it was for stays beside why it stopped.
+    const description = view.revoked ? view.description : null;
+    return { ...view, description, refusal: attentionReason(view), card: { ...view.card, signed, awaitingApproval: false } };
   }
   if (group === 'updates') {
     return { ...view, description: note ?? view.description, refusal: outcome?.kind === 'failed' ? outcome.message : null };
@@ -105,7 +110,11 @@ export function attentionHref(view: PluginView): string {
 function RowAction({ view, group, updating }: { view: PluginView; group: InstalledGroup; updating: boolean }): ReactElement | null {
   const router = useRouter();
   const { canInstall } = usePluginsArea();
-  if (group === 'attention') {
+  // A new version is the way out of most troubles (revoked, wrong API): offered
+  // right here. Not for want of a licence or of an approval, which no version gives.
+  const updates = canInstall && (group === 'updates' || (group === 'attention' && Boolean(view.update)
+    && view.installed?.reason !== 'skipped:unlicensed' && view.card.awaitingApproval !== true));
+  if (group === 'attention' && !updates) {
     return (
       <Button type="button" size="sm" variant="secondary" aria-label={t('pluginsInstalled.viewNamed', { name: view.name })} onClick={() => router.push(attentionHref(view))}>
         {t('pluginsInstalled.view')}
@@ -121,7 +130,7 @@ function RowAction({ view, group, updating }: { view: PluginView; group: Install
     );
   }
   // Only a superadmin updates: everyone else keeps the switch.
-  if (group === 'updates' && canInstall) return <InstallAction view={view} />;
+  if (updates) return <InstallAction view={view} />;
   return <EnableSwitch view={view} />;
 }
 
@@ -147,6 +156,49 @@ function SkillGroup({ group, title, count, manage, children }: {
       </header>
       {children}
     </section>
+  );
+}
+
+/** The one way to the modules of the product: there whatever the list holds. */
+function ModulesLink(): ReactElement {
+  const count = moduleViews(usePluginsArea().views).length;
+  return (
+    <p className="m-0 mt-10">
+      <Link
+        href={PLUGINS_MODULES}
+        className="rounded text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {t('pluginsArea.sidebar.modules')}
+        {count > 0 && <span className="ml-1.5 tabular-nums">{count}</span>}
+      </Link>
+    </p>
+  );
+}
+
+/** Asks the catalog now, instead of at the daemon's next round. */
+function CheckUpdates(): ReactElement {
+  const { reload, retryCatalog } = usePluginsArea();
+  const [checking, setChecking] = useState(false);
+  const check = async (): Promise<void> => {
+    setChecking(true);
+    try {
+      const { count, refresh } = await checkForUpdates();
+      if (refresh === 'failed' || refresh === 'offline') toast.warning(t('pluginsInstalled.checkKeptCopy'));
+      else toast.success(count > 0 ? t('pluginsInstalled.checkFound', { count }) : t('pluginsInstalled.checkNone'));
+      retryCatalog();
+      // The answer is said: a list that fails to reload keeps what it shows.
+      await reload().catch(() => {});
+    } catch (error) {
+      toast.error(t('pluginsInstalled.checkFailed'), { description: error instanceof Error ? error.message : undefined });
+    } finally {
+      setChecking(false);
+    }
+  };
+  return (
+    <Button type="button" size="sm" variant="secondary" disabled={checking} onClick={() => { void check(); }}>
+      {checking && <Loader2 className="animate-spin" aria-hidden />}
+      {t(checking ? 'pluginsInstalled.checking' : 'pluginsInstalled.check')}
+    </Button>
   );
 }
 
@@ -199,7 +251,7 @@ export function InstalledScreen(): ReactElement {
 
   return (
     <Screen testId="plugins-installed">
-      <ScreenHead title={t('pluginsInstalled.title')} />
+      <ScreenHead title={t('pluginsInstalled.title')} aside={catalogOn && canInstall ? <CheckUpdates /> : null} />
       {pluginsOnly && (
         <div className="mt-4 flex flex-wrap gap-1.5">
           {legacy.p !== 'all' && <FilterChip label={t(`pluginsPage.provenance.${legacy.p}`)} onRemove={() => write({ p: 'all' })} />}
@@ -301,6 +353,7 @@ export function InstalledScreen(): ReactElement {
           )}
         </SkillGroup>
       )}
+      <ModulesLink />
     </Screen>
   );
 }

@@ -552,6 +552,10 @@
   "appearance": {
     "title": "Darstellung",
     "dockIconRow": "Symbol, während Timon läuft",
+    "phoneTitle": "Auf diesem Telefon",
+    "hand": "Hand",
+    "handRight": "Rechts",
+    "handLeft": "Links",
     "themeLayoutTitle": "Design und Layout",
     "tintNative": "Native Grautöne",
     "tintLightTitle": "Tönung im hellen Modus",
@@ -705,6 +709,10 @@
     "menu": {
       "title": "Oberfläche anpassen",
       "addWidget": "Widget hinzufügen",
+      "addColumn": {
+        "left": "Linke Spalte hinzufügen",
+        "right": "Rechte Spalte hinzufügen"
+      },
       "focusMode": "Fokusmodus",
       "done": "Fertig",
       "presets": {
@@ -781,6 +789,8 @@
   },
   "browserToggle": {
     "close": "Browser einklappen",
+    "closeFor": "Browser von {agent} einklappen",
+    "openFor": "Browser von {agent} öffnen",
     "open": "Browser öffnen"
   },
   "agentTrash": {
@@ -971,6 +981,11 @@
     "countFailed": "{count} fehlgeschlagen",
     "countRetrying": "{count} in Wiederholung",
     "countQueued": "{count} wartend",
+    "listener": {
+      "connecting": "Verbindung wird aufgebaut",
+      "online": "Online",
+      "error": "Nicht verbunden"
+    },
     "disabled": "Deaktiviert",
     "handledBy": "Bearbeitet von {agent}",
     "ownedBy": "Gehört {name}",
@@ -1101,7 +1116,7 @@
         "appearance": "Darstellung",
         "language": "Sprache",
         "notifications": "Benachrichtigungen",
-        "voice": "Diktat",
+        "voice": "Sprache",
         "terminal": "Terminal"
       },
       "models": {
@@ -1131,6 +1146,7 @@
       "network": {
         "webui": "Weboberfläche",
         "devices": "Geräte",
+        "mobile-app": "Mobile App",
         "urls": "URLs & Push",
         "browser": "Browser"
       },
@@ -1161,7 +1177,7 @@
         "appearance": "design dunkel hell modus farben palette aussehen theme dark light",
         "language": "sprache gebietsschema deutsch englisch übersetzung language locale",
         "notifications": "push warnungen browser ton badge benachrichtigung",
-        "voice": "mikrofon sprache diktat whisper gpt-live unterhaltung sprechen",
+        "voice": "mikrofon sprache diktat whisper gpt-live unterhaltung sprechen anruf anrufe",
         "terminal": "shell konsole pty schrift"
       },
       "models": {
@@ -1195,6 +1211,7 @@
       "network": {
         "webui": "fernzugriff tailscale öffentlich port lan lauschen passwort teilen",
         "devices": "gerät geräte gekoppelt kopplung code autorisieren widerrufen verbunden rechner fern telefon tablet sitzung",
+        "mobile-app": "mobile app telefon handy smartphone iphone ios android qr-code relay tailscale cloudflare koppeln verbinden scannen benachrichtigungen",
         "urls": "url domain traefik https http host origin push vapid",
         "browser": "chrome devtools playwright proxy docker image web"
       },
@@ -1460,7 +1477,9 @@
       "taskBlocked": "Aufgabe blockiert",
       "taskReturn": "Aufgaben-Update",
       "missionReturn": "Missionsrückmeldung",
-      "agentMessage": "Agentennachricht"
+      "agentNote": "Hinweis an den Agenten",
+      "agentMessage": "Agentennachricht",
+      "welcomeRetry": "Neuer Versuch nach dem Nutzungslimit"
     },
     "returnCard": {
       "details": "Details",
@@ -1471,6 +1490,8 @@
       "inProgress": "In Arbeit",
       "missionEnded": "Mission beendet",
       "missionFailed": "Mission fehlgeschlagen",
+      "needsDecision": "Entscheidung nötig",
+      "noConclusion": "Ohne Ergebnis beendet",
       "verdictPass": "Freigegeben",
       "verdictChanges": "Änderungen angefordert",
       "verdictUnknown": "Kein Urteil",
@@ -1542,8 +1563,6 @@
     "sessionlessTurn": "{backend} hält keine Sitzung: Jede Nachricht beginnt ohne die früheren Turns.",
     "triggerCreatedUnattended": "Trigger „{name}“ ohne Karte erstellt, da diese Unterhaltung im Modus Umgehen läuft. Er führt {scripts} aus. Prüfe ihn oder schalte ihn auf der Seite Trigger aus.",
     "triggerCreatedUnattendedNoScript": "Trigger „{name}“ ohne Karte erstellt und eingeschaltet, da diese Unterhaltung im Modus Umgehen läuft. Prüfe ihn oder schalte ihn auf der Seite Trigger aus.",
-    "computerUseGranted": "Computer Use für {agent} ohne Rückfrage erlaubt, da diese Unterhaltung im Modus Umgehen läuft: {apps}.",
-    "computerUseGrantedOff": "Computer Use für {agent} ohne Rückfrage ausgeschaltet, da diese Unterhaltung im Modus Umgehen läuft.",
     "askUserUnrenderable": "Das Frageformular des Agenten konnte nicht angezeigt werden — {defect}",
     "invalidPayload": "ungültige Nutzdaten",
     "usageLimitReached": "Nutzungslimit erreicht — {errText}",
@@ -1661,30 +1680,27 @@
     "contextWindowUsedUnknown": "vom letzten Turn genutztes Kontextfenster ({used} Tokens — Fenster des Modells unbekannt)",
     "leftRail": "Linke Chatspalte",
     "rightRail": "Rechte Chatspalte",
-    "collapseRail": "Leiste einklappen",
-    "collapseRailHint": "Leiste einklappen — der Chat gewinnt die Breite zurück",
+    "collapseRail": "An den Rand einklappen",
+    "collapseRailHint": "An den Bildschirmrand einklappen — der Chat gewinnt die Breite zurück",
     "showRail": "Eingeklappte Spalte anzeigen",
     "openLeftColumn": "Linke Spalte öffnen",
     "openRightColumn": "Rechte Spalte öffnen",
     "openMissions": "Missionsliste öffnen",
     "missionsPanel": "Missionen",
+    "phonePages": "Die Unterhaltung und ihre Spalten",
     "swapColumns": "Spalten tauschen",
     "columnMenu": "{column}: Spaltenmenü",
     "swapColumnsHint": "Die beiden Chatspalten tauschen",
+    "moveColumn": "Spalte verschieben…",
+    "moveColumnHint": "Mit den Pfeiltasten verschieben; mit der Maus die Linie oben an der Spalte ziehen",
     "columnMenuHint": "Rechtsklick: Spaltenoptionen",
-    "columnTabs": "Spalten-Tabs",
-    "columnTab": "Tab {n}",
-    "columnTabEmpty": "Tab {n} — leer",
-    "columnTabCards": "Tab {n} — {titles}",
-    "addColumnTab": "Dieser Spalte einen Tab hinzufügen",
-    "closeColumnTab": "Diesen Tab schließen",
-    "closeColumnTabHint": "Diesen Tab schließen — seine Karten wandern in den ersten Tab",
-    "resizeColumn": "{column}: Größe ändern — ziehen oder Pfeiltasten verwenden; die andere Spalte folgt, Strg halten, um nur diese zu ändern; Doppelklick stellt die Standardbreite wieder her",
+    "columnDragHint": "Ziehen: Spalte verschieben",
+    "resizeColumn": "{column}: Größe ändern — ziehen oder Pfeiltasten verwenden; mit gehaltener Strg-Taste (⌘ auf dem Mac) bewegt sich die andere Spalte gespiegelt mit; Doppelklick stellt die Standardbreite wieder her",
     "resizeThread": "Unterhaltung: Größe ändern — ziehen oder Pfeiltasten verwenden; Doppelklick stellt die automatische Breite wieder her",
-    "addColumn": "Spalte hinzufügen",
-    "addColumnHint": "Eine zweite Spalte neben dieser hinzufügen — bei zu schmalem Bildschirm wird sie zu einem Tab",
+    "addColumn": "Spalte daneben hinzufügen",
+    "addColumnHint": "Eine zweite Spalte neben dieser anzeigen — bei zu schmalem Bildschirm klappt sie in die Striche oben ein",
     "removeColumn": "Diese Spalte entfernen",
-    "removeColumnHint": "Diese Spalte entfernen — ihre Karten bleiben in einem Tab der ersten Spalte",
+    "removeColumnHint": "Diese Spalte entfernen — ihre Widgets bleiben hinter einem Strich der ersten Spalte",
     "secondColumn": "{column} — zweite Spalte",
     "noMissionForRole": "Keine Missionen für die Rolle „{role}“.",
     "agentAwaitingAuth": "Der Agent wartet auf eine Freigabe — klicken, um hinzugehen",
@@ -1725,6 +1741,7 @@
     "originMissionReturn": "Missionsrückmeldung",
     "originDispatcher": "Aufgabenbriefing",
     "originFork": "Abzweigung",
+    "originChannel": "Messenger",
     "originSystem": "System",
     "handover": {
       "titleRecovery": "Native Sitzung nicht verfügbar",
@@ -2007,6 +2024,7 @@
     "permissionsSelfBadge": "Verwaltet seine Berechtigungen selbst",
     "permissionsSelfBadgeHint": "Dieser Agent entscheidet selbst über Tool-Nutzungen: Es gilt die Sandbox seiner eigenen Konfiguration, und TIMON zeigt für ihn keine Erlauben/Ablehnen-Karte.",
     "permissionModeLabel": "Berechtigungsmodus",
+    "permissionHintFree": "Bei einem kostenlosen OpenCode-Modell fragt Timon vor jedem Befehl nach. Im Bypass-Modus laufen Befehle ohne Zustimmung.",
     "permissionModeIgnored": "Dieser Modus wird ignoriert: Das Backend wendet seine eigene Berechtigungskonfiguration an. Für opencode bearbeite den Schlüssel permission seiner Datei opencode.json.",
     "identifier": "Technische Kennung",
     "identifierHint": "Ordnername, von Nachrichten und Aufgaben verwendet",
@@ -2029,6 +2047,10 @@
     "topbarCenterWidgets": "Mitte der oberen Leiste"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Spalte",
+      "description": "Mehrere Widget-Spalten an einem Platz: Staple in jeder, was du möchtest, und wechsle mit den Strichen oben."
+    },
     "clock": {
       "title": "Uhr",
       "description": "Uhrzeit und Datum."
@@ -2083,6 +2105,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Spalten",
+      "numbered": "Spalte {n}",
+      "add": "Spalte hinzufügen",
+      "rename": "Diese Spalte umbenennen",
+      "remove": "Diese Spalte entfernen",
+      "name": "Name der Spalte",
+      "placed": "{title} in die Spalte gelegt."
+    },
     "placeholder": {
       "title": "Dein Widget hier",
       "add": "Widget hinzufügen",
@@ -2126,9 +2157,8 @@
       "dropped": "{title} abgelegt.",
       "cancelled": "Verschieben von {title} abgebrochen."
     },
-    "style": "Widget-Darstellung",
+    "style": "Darstellung",
     "followSiteStyle": "Dem Seitenstil folgen",
-    "settings": "Widget-Einstellungen",
     "settingsFor": "Einstellungen von {title}",
     "delete": "Löschen",
     "removed": "{title} entfernt",
@@ -2744,10 +2774,8 @@
       "close": "Schließen"
     },
     "choice": {
-      "title": "Diktat-Engine",
-      "intro": "Welche Engine im Chat und im Sprachmodus des Cockpits auf {machine} diktiert.",
+      "title": "Engine",
       "auto": "Automatisch",
-      "autoHint": "Zuerst die eigene Engine von Timon; im Browser die Spracherkennung des Browsers vor jedem Plugin.",
       "webSpeech": "Browser (Web Speech)",
       "webSpeechHint": "Die Spracherkennung deines Browsers. Chrome und Edge senden die Stimme an den Dienst ihres Herstellers.",
       "unavailableOption": "{engine} (nicht verfügbar)",
@@ -2804,15 +2832,15 @@
       }
     },
     "settings": {
-      "title": "Lokales Diktat (Desktop-App)",
+      "models": "Modelle",
+      "manage": "Verwalten",
       "description": "In der Desktop-App läuft das Diktat auf diesem Computer: Deine Stimme verlässt ihn nie. Es nutzt ein Sprachmodell von {size}, einmalig heruntergeladen.",
       "descriptionNoSize": "In der Desktop-App läuft das Diktat auf diesem Computer: Deine Stimme verlässt ihn nie. Es nutzt ein einmalig heruntergeladenes Sprachmodell.",
       "notDownloaded": "Das Sprachmodell ist nicht heruntergeladen.",
       "delete": "Sprachmodell löschen"
     },
     "voice": {
-      "intro": "In der Desktop-App läuft das Diktat auf diesem Computer: Deine Stimme verlässt ihn nie. Sprachmodelle werden einmalig heruntergeladen und auf diesem Computer behalten.",
-      "language": "Diktatsprache",
+      "language": "Sprache",
       "auto": "Auto",
       "languageHint": "Das Diktat ist auf {language}. Das Modell, das die Sprache am besten kennt, wird verwendet, wenn es installiert ist.",
       "languageAutoHint": "Auto lässt das Modell die Sprache erraten; bei einem kurzen Satz kann es zu Englisch wechseln.",
@@ -2904,10 +2932,8 @@
   },
   "voiceSettings": {
     "title": "Diktat",
-    "graceHint": "Das Diktat bleibt bei einem Zögern offen: Es endet von selbst nach {seconds} Sekunden Stille oder sobald du es stoppst.",
     "pushToTalk": "Zum Sprechen eine Taste halten",
     "pushToTalkDescription": "Das Diktat öffnet sich, solange die Taste gedrückt ist, und schließt sich beim Loslassen. Ohne diese Option schaltet die Mikrofon-Schaltfläche es um.",
-    "key": "Taste",
     "keyDescription": "Drücke die Taste, die du halten willst. Escape bricht ab. Tasten, die Text schreiben, werden abgelehnt — sie würden das Tippen einer Nachricht stören.",
     "changeKey": "Taste ändern",
     "capturing": "Drücke eine Taste…",
@@ -3007,6 +3033,7 @@
       "ok": "Der Endpunkt antwortet und akzeptiert den Schlüssel.",
       "okModels": "Der Endpunkt antwortet und akzeptiert den Schlüssel — {count} Modelle gefunden.",
       "keyRefused": "Der Endpunkt antwortet, lehnt aber den Schlüssel ab (HTTP {status}).",
+      "managementKey": "Das ist ein Verwaltungsschlüssel: Er verwaltet nur andere Schlüssel und kann kein Modell ausführen. Erstelle einen normalen API-Schlüssel und verwende diesen.",
       "unreachable": "Keine Antwort unter dieser Adresse.",
       "unexpected": "Der Endpunkt antwortet auf eine Modellabfrage mit HTTP {status}: Der Schlüssel konnte nicht geprüft werden.",
       "noListing": "Der Endpunkt antwortet, listet unter dieser Adresse aber keine Modelle — benenne sie unten selbst."
@@ -3045,38 +3072,16 @@
       "tasks": "Ausstehende Aufgaben"
     }
   },
-  "gptLiveSettings": {
-    "title": "GPT-Live-Unterhaltung",
-    "description": "Sprich laut mit einer Mission, mit natürlichem Sprecherwechsel und Unterbrechungen. OpenAI GPT-Live trägt die Stimme; der eigene Agent der Mission erledigt weiter die Arbeit und schreibt die Antwort in den Chat.",
-    "enable": "Unterhaltungsmodus aktivieren",
-    "enableDescription": "Fügt im Chat neben dem Mikrofon eine Schaltfläche für Gespräche hinzu. Experimentell: läuft über Ihre ChatGPT-Anmeldung in Codex, im Rahmen der Limits Ihres Abos.",
-    "toggleFailed": "Die Einstellung konnte nicht geändert werden.",
-    "pace": "Sprechtempo",
-    "paceCalm": "Ruhig",
-    "paceNormal": "Normal",
-    "paceFast": "Schnell",
-    "codexChecking": "Codex wird geprüft…",
-    "codexUnavailable": "Der Status von Codex konnte nicht gelesen werden.",
-    "codexCliMissing": "Die Codex-CLI ist auf diesem Computer nicht installiert.",
-    "codexCliOutdated": "Codex {version} ist zu alt: Aktualisieren Sie auf {required} oder neuer.",
-    "codexNoAccount": "Ihnen steht kein Codex-Konto zur Verfügung.",
-    "codexSignedOut": "Codex ist nicht mit ChatGPT angemeldet.",
-    "codexReady": "Bereit: Ihre ChatGPT-Anmeldung wird verwendet (Codex {version})."
-  },
-  "gptLive": {
-    "start": "Sprachunterhaltung starten (GPT-Live)",
+  "voiceCall": {
+    "start": "Sprachunterhaltung starten",
     "stop": "Sprachunterhaltung beenden",
     "connecting": "Sprachunterhaltung wird verbunden…",
     "live": "Sprachunterhaltung läuft",
-    "errorMic": "Der Mikrofonzugriff wurde verweigert.",
-    "errorGeneric": "Die Sprachunterhaltung konnte nicht starten: {detail}",
-    "errorDropped": "Die Sprachunterhaltung wurde unterbrochen.",
-    "mediaTitle": "Timon-Sprachunterhaltung",
-    "silent": "Die Stimme wird auf diesem Gerät nicht abgespielt.",
-    "hear": "Tippen, um die Stimme zu hören",
-    "voiceTag": "Stimme",
-    "voiceUserHint": "Während einer GPT-Live-Unterhaltung gesprochen (Transkription)",
-    "voiceAgentHint": "Von GPT-Live laut gesagt"
+    "dictationStopped": "Diktat beendet: Ein Sprachanruf nutzt das Mikrofon.",
+    "dictationBlocked": "Ein Sprachanruf nutzt das Mikrofon. Beenden Sie ihn, um zu diktieren.",
+    "tag": "Stimme",
+    "userHint": "Während einer Sprachunterhaltung gesprochen (Transkription)",
+    "agentHint": "Während einer Sprachunterhaltung laut gesagt"
   },
   "triggersPage": {
     "actions": {
@@ -3153,7 +3158,8 @@
     },
     "failure": {
       "expired": "Die Anmeldung hat zu lange gedauert und wurde gestoppt. Beginne von vorn.",
-      "cancelled": "Die Anmeldung wurde abgebrochen.",
+      "cancelled": "Diese Anmeldung wurde in einem anderen Timon-Fenster oder -Tab gestoppt. Beginne von vorn.",
+      "lost": "Timon hat diese Anmeldung nicht mehr: Sie wurde anderswo neu gestartet, oder Timon wurde neu gestartet. Beginne von vorn.",
       "code_rejected": "Der Anbieter hat diesen Code abgelehnt. Beginne von vorn und füge den Code der neuen Seite ein.",
       "duplicate": "Dieses Abo ist auf diesem Rechner bereits unter einem anderen Konto angemeldet.",
       "mismatch": "Dieses Konto gehört {identity}: Melde dich mit diesem Abo an oder füge ein anderes Konto hinzu.",
@@ -3177,7 +3183,7 @@
   },
   "missionTitles": {
     "title": "Titel der Unterhaltungen",
-    "description": "Eine Unterhaltung, die du öffnest, erhält am Ende ihrer ersten Antwort einen kurzen Titel, der in den Missionslisten erscheint. Wähle, welches Modell ihn schreibt: Automatisch nimmt das leichteste Modell des Backends der Unterhaltung; ein entfernt bereitgestelltes Backend kann das nicht.",
+    "description": "Eine Unterhaltung, die du öffnest, erhält zu Beginn ihrer ersten Antwort einen kurzen Titel, der in den Missionslisten erscheint. Wähle, welches Modell ihn schreibt: Automatisch nimmt das leichteste Modell des Backends der Unterhaltung; ein entfernt bereitgestelltes Backend kann das nicht.",
     "quotaNote": "Jeder erzeugte Titel verbraucht Kontingent oder Guthaben des gewählten Backends, und die erste Nachricht der Unterhaltung wird an dieses Backend gesendet.",
     "model": "Titelmodell",
     "mode": "Einstellung des Titelmodells",
@@ -3238,6 +3244,10 @@
       "skip": "Diesen Schritt überspringen",
       "restart": "Unterhaltung neu starten",
       "skipFailed": "Dieser Schritt konnte nicht übersprungen werden. Versuche es gleich erneut.",
+      "limit": {
+        "reached": "{name} hat das Nutzungslimit erreicht.",
+        "reachedUntil": "{name} hat das Nutzungslimit erreicht (wieder verfügbar: {time})."
+      },
       "tool_error": {
         "title": "Dein Assistent kann Timon nicht nutzen",
         "body": "Seine Anfragen werden abgelehnt, daher kann er seine Einrichtung nicht abschließen. Überspringe diesen Schritt: Name und Charakter kannst du später auf seiner Seite festlegen."
@@ -3264,7 +3274,44 @@
     "voiceStop": "Diktat stoppen",
     "send": "Senden",
     "toTour": "Schauen wir uns in Timon um…",
-    "starting": "Dein Assistent wird geweckt…",
+    "answerKept": "Deine Antwort ist gespeichert. Sie wird gesendet, sobald eine KI bereit ist.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Hallo {name}!",
+      "helloPlain": "Hallo!",
+      "assist": {
+        "question": "Womit fangen wir an?",
+        "week": "Meine Woche planen",
+        "list": "Eine chaotische To-do-Liste sortieren",
+        "meeting": "Ein Meeting vorbereiten"
+      },
+      "code": {
+        "question": "Welches Projekt sehen wir uns an?",
+        "demo": "Das Demoprojekt",
+        "demoHint": "Ein winziges Projekt, um mir bei der Arbeit zuzusehen",
+        "folder": "Ein Ordner auf meinem Computer",
+        "folderHint": "Du gibst mir den Pfad",
+        "page": "Ich habe noch kein Projekt: Lass uns eine kleine Webseite erstellen"
+      },
+      "watch": {
+        "question": "Welches Thema soll ich für dich verfolgen?",
+        "ai": "Künstliche Intelligenz im Beruf",
+        "news": "Neuigkeiten aus meiner Branche",
+        "competitors": "Meine Konkurrenz"
+      },
+      "write": {
+        "question": "Was schreiben wir?",
+        "email": "Eine heikle E-Mail",
+        "post": "Einen LinkedIn-Beitrag",
+        "minutes": "Das Protokoll eines Meetings"
+      },
+      "custom": {
+        "question": "Was kann ich für dich tun?",
+        "email": "Eine E-Mail schreiben",
+        "week": "Meine Woche organisieren",
+        "show": "Zeig mir, was du kannst"
+      }
+    },
     "name": {
       "title": "Wie soll dein Assistent heißen?",
       "submit": "Lerne deinen Assistenten kennen",
@@ -3279,6 +3326,15 @@
       "title": "Dein Assistent kann noch nicht starten",
       "body": "Timon konnte kein KI-Modell erreichen. Prüfe, ob dein Modellkonto unter {settingsPath} verbunden ist, und versuche es erneut — oder überspringe diesen Schritt und kläre es später.",
       "retry": "Wiederholen"
+    },
+    "chooseAnother": "Andere KI wählen",
+    "failed": {
+      "signed_out": "{name} hat nicht geantwortet: Es ist kein Konto angemeldet.",
+      "limit": "{name} hat nicht geantwortet: Das Nutzungslimit ist vorerst erreicht.",
+      "model": "{name} hat nicht geantwortet: Das Modell deines Assistenten wird dort nicht angeboten.",
+      "unreachable": "{name} hat nicht geantwortet: Der Dienst reagiert gerade nicht.",
+      "missing": "{name} hat nicht geantwortet: Das Programm wurde auf diesem Computer nicht gefunden.",
+      "unknown": "{name} hat nicht geantwortet, und Timon konnte den Grund nicht feststellen."
     },
     "avatar": {
       "title": "Möchtest du mir ein Bild geben?",
@@ -3321,6 +3377,25 @@
     "overlap": "überlappende Läufe erlaubt",
     "noAlert": "keine Warnung bei Fehler",
     "warning": "Dieses Programm läuft auf diesem Computer mit deinen Rechten, ohne erneut zu fragen. Gib nur frei, was du selbst in einem Terminal ausführen würdest."
+  },
+  "routineProposal": {
+    "badge": "Routine",
+    "title": "Diese Routine einschalten?",
+    "agent": "Übernommen von {agent}",
+    "inZone": "{when} (Zeitzone {zone})",
+    "project": "Projekt: {project}",
+    "taskType": "Aufgabentyp: {type}",
+    "tools": "Zusätzliche Tools: {names}",
+    "skills": "Zusätzliche Skills: {names}",
+    "mcpServers": "Zusätzliche MCP-Server: {names}",
+    "strictAgent": "Läuft nur mit diesem Agenten",
+    "turnOn": "Einschalten",
+    "notNow": "Nicht jetzt",
+    "applied": "Routine eingeschaltet",
+    "stateApplied": "Eingeschaltet",
+    "stale": "Diese Karte ist veraltet: Die Routine wurde geändert oder gelöscht. Bitte erneut darum oder schalte sie auf der Seite „Trigger“ ein.",
+    "policyRefused": "Dieser Agent kann die Routine mit den aktuellen Einstellungen nicht ausführen. Prüfe seine Rolle und die Berechtigungen zur Delegation.",
+    "forbidden": "Dein Konto darf keine Routine einschalten (fehlende Berechtigung: {reasons})."
   },
   "layoutProposal": {
     "alsoProjects": "Auch auf dieselbe Seite angewendet für: {names}.",
@@ -3595,6 +3670,15 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Für wen nutzt du Timon?",
+      "optional": "Optional",
+      "loadFailed": "Deine Antwort konnte nicht geladen werden",
+      "solo": "Für mich",
+      "team": "Für mein Team oder Unternehmen",
+      "agency": "Für meine Agentur oder meine Kunden",
+      "failed": "Deine Antwort konnte nicht gespeichert werden. Versuche es noch einmal."
+    },
     "label": "Partner",
     "title": "Partnerprogramm",
     "status": {

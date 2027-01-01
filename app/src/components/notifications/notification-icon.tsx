@@ -70,8 +70,8 @@ export function notificationIcon(n: NotificationKindInput): LucideIcon {
 
 /** The colour of a kind: on the badge only, readable in both themes. */
 export function notificationTone(type: NotificationKindInput['type'], urgent: boolean): string {
-  if (type === 'action_required') return 'bg-amber-500/15 text-amber-600 dark:text-amber-400';
-  if (type === 'alert') return urgent ? 'bg-red-500/15 text-red-600 dark:text-red-400' : 'bg-orange-500/15 text-orange-600 dark:text-orange-400';
+  if (type === 'action_required') return 'bg-warning/10 text-warning';
+  if (type === 'alert') return urgent ? 'bg-red-500/15 text-red-600 dark:text-red-400' : 'bg-warning/10 text-warning';
   return 'bg-sky-500/15 text-sky-600 dark:text-sky-400';
 }
 

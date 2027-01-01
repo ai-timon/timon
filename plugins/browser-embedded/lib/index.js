@@ -484,7 +484,7 @@ function agentProfile(req, agentQuery) {
   const project = timon.browser.resolveBrowserProject({
     agentProject: cfg?.project,
     agentCwd: cfg?.cwd,
-    requested: typeof req.query.project === "string" ? req.query.project : null
+    requested: !agentName && typeof req.query.project === "string" ? req.query.project : null
   });
   return timon.browser.resolveBrowserProfile({ ownerUserId: timon.identity.viewerFromRequest(req)?.id ?? null, agentName, project });
 }
@@ -849,7 +849,13 @@ function registerNativeBrowserRoutes(app, deps = {}) {
   app.get("/api/native-browser/profiles", handle((req) => {
     if (req.auth?.kind === "api-token") return { profiles: [missionProfile(req)] };
     const viewer = timon.identity.viewerFromRequest(req);
-    return { profiles: timon.browser.listBrowserProfiles(viewer).map((profile) => withOwner(profile, viewer)) };
+    const owner = viewer?.id ?? null;
+    let profiles = timon.browser.listBrowserProfiles(viewer);
+    if (timon.identity.isPersonAuth(req.auth) && !profiles.some((profile) => profile.scope_kind === "general" && profile.owner_user_id === owner)) {
+      timon.browser.resolveBrowserProfile({ ownerUserId: owner });
+      profiles = timon.browser.listBrowserProfiles(viewer);
+    }
+    return { profiles: profiles.map((profile) => withOwner(profile, viewer)) };
   }));
   app.post("/api/native-browser/profiles", handle((req) => {
     operatorOnly(req);

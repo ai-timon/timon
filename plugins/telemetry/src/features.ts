@@ -64,14 +64,14 @@ export function featureOf(method: string, template: string | null): Feature | nu
 /** API areas, the first segment after `/api/` of a route template. */
 export const API_AREAS = [
   'admin', 'agent-look', 'agent-roles', 'agent-trash', 'agents', 'app', 'appearance', 'audit-log', 'auth', 'backends',
-  'backup', 'bots', 'browser', 'capabilities', 'chat', 'chrome-agent', 'chrome-extension', 'chrome-tabs', 'company', 'computer', 'devices', 'docker', 'doctor', 'dreams', 'elicitations', 'events',
+  'backup', 'bots', 'browser', 'call', 'capabilities', 'chat', 'chrome-agent', 'chrome-extension', 'chrome-tabs', 'company', 'computer', 'current-view', 'devices', 'docker', 'doctor', 'dreams', 'elicitations', 'events',
   'files', 'forge', 'git', 'git-remote', 'global-instructions', 'google', 'gpt-live', 'graph', 'grepai', 'groups',
   'health', 'host', 'human', 'integrations', 'invitations', 'islands', 'kanban', 'layout', 'license', 'machines', 'marketplace',
   'mcp', 'mcp-apps', 'memory', 'messages', 'mission-titles', 'missions', 'native-browser', 'nav', 'navigate', 'notifications',
   'onboarding', 'orchestrator', 'partners', 'permissions', 'pipelines', 'plugin-connections', 'plugins', 'prefs', 'project-todo',
   'projects', 'push', 'remote-access', 'roles', 'routines', 'secrets', 'series', 'settings', 'setup', 'skill-attachments',
   'skill-weights', 'skills', 'standalone-apps', 'stats', 'stop', 'stream', 'subagents', 'tasks', 'teams', 'telemetry', 'terminal', 'todo-outcomes',
-  'trace', 'triggers', 'ui-documents', 'update', 'updates', 'uploads', 'usage', 'users', 'vault', 'video-factory',
+  'trace', 'triggers', 'ui-documents', 'update', 'updates', 'uploads', 'usage', 'users', 'vault',
   'webui-access', 'widgets', 'workflows', 'workspaces', 'other',
 ] as const;
 export type ApiArea = (typeof API_AREAS)[number];
@@ -159,7 +159,7 @@ export function causeOf(status: number, errorCode: string | null, errorText: str
  */
 export const PAGE_SECTIONS = [
   'home', 'activate', 'activity', 'agents', 'agents-grid', 'apps', 'bots', 'brain', 'capabilities', 'chat', 'confirm-email',
-  'dashboard', 'dreams', 'edit', 'events', 'groups', 'invite', 'islands', 'kanban', 'license', 'login', 'mcp',
+  'dashboard', 'dreams', 'edit', 'events', 'groups', 'invite', 'islands', 'kanban', 'license', 'login', 'marketplace', 'mcp',
   'memory', 'messages', 'missions', 'multichat', 'notifications', 'oauth', 'onboarding', 'pipelines', 'plugins', 'profile', 'projects',
   'remote', 'roles', 'secrets', 'settings', 'setup', 'skills', 'standalone', 'terminal', 'trace', 'users', 'verify-email', 'workflows', 'plugin',
 ] as const;

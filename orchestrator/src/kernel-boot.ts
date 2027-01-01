@@ -89,6 +89,7 @@ import { createHttpPlugin } from './kernel/http-service.js';
 import { createHostPlugin } from './kernel/host-service.js';
 import { apply as applyBusBridge } from './kernel/bus-bridge.js';
 import { auditActivation } from './kernel/activation-audit.js';
+import { watchUnloading } from './kernel/unloading.js';
 import {
   licensedModulesOf, planEntries, toLoaderEntries,
   type EntryDecision, type ModuleDescriptor,
@@ -101,8 +102,10 @@ import { attachBundledReconciler, createBundledReconciler } from './kernel/bundl
 import { PluginLoader, configuredPlugins, fromMarketplace } from './plugins/loader.js';
 import { marketplaceCacheDir } from './plugins/marketplace/store.js';
 import { sharedMarketplaceStore } from './plugins/marketplace/shared.js';
-import { MarketplaceClient } from './plugins/marketplace/client.js';
-import { ALERTS_FILE, RevocationWatch } from './plugins/marketplace/revocation-watch.js';
+import { MarketplaceClient, catalogBaseUrl } from './plugins/marketplace/client.js';
+import { LicensedCatalog } from './plugins/marketplace/licensed.js';
+import { installedLicence } from './plugins/marketplace/pro-download.js';
+import { ALERTS_FILE, RevocationWatch, setLiveRevocationWatch } from './plugins/marketplace/revocation-watch.js';
 import { closePluginSpawnCards, narrowLivePluginGrants } from './plugins/policy.js';
 import { expectPluginTree, pluginTreeSettled, settlePluginTree } from './plugins/plugin-activity.js';
 import { resumePluginWork, suspendPluginWork } from './plugins/plugin-standby.js';
@@ -193,11 +196,12 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   traceBootStep('config, licence and module plan ready');
 
   // The mission scopes a previous daemon left running are not in this service's
-  // cgroup: systemd did not end them with it. Swept before any module or plugin
-  // mounts, so none of the missions of this process can be among them, and long
-  // before the zombie sweep marks their missions dead. Here rather than in the
-  // `resources-guard` package: it mounts late, can be switched on in the middle
-  // of a day's work, and removing it must not leave agents nobody reads.
+  // cgroup: systemd did not end them with it. Listed before any module or plugin
+  // mounts, so none of the missions of this process can be among them, and asked
+  // to stop without being waited for: the boot goes on, and what ignores the
+  // stop is killed behind it. Here rather than in the `resources-guard` package:
+  // it mounts late, can be switched on in the middle of a day's work, and
+  // removing it must not leave agents nobody reads.
   sweepMissionScopes('boot-time');
 
   const app = express();
@@ -253,7 +257,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   ctx.baseUrl = new URL('./', import.meta.url).href;
 
   // Same scopes, same reason, at the stop: before the modules are released.
-  ctx.effect(() => onDaemonShutdown(() => sweepMissionScopes('shutdown')));
+  ctx.effect(() => onDaemonShutdown(() => sweepMissionScopes('shutdown'), 'mission scope sweep'));
 
   await ctx.plugin(Timer);
   await ctx.plugin(createHttpPlugin(app, { upgradeAuth, unserved: absentPackageAnswer({ records: () => loaderFromApp(app)?.list() ?? null }) }));
@@ -298,15 +302,18 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
     const marketplaceDir = marketplaceCacheDir(TIMON_HOME);
     // The catalog client without the module: the same address and offline switch
     // the module reads, so a catalog the module would not reach is not reached here either.
+    const catalogUrl = (): string => settingStr('TIMON_MARKETPLACE_URL');
+    const catalogAllowed = (): boolean => !settingBool('TIMON_OFFLINE');
     const revocationClient = new MarketplaceClient({
-      baseUrl: () => settingStr('TIMON_MARKETPLACE_URL'),
-      allowed: () => !settingBool('TIMON_OFFLINE'),
+      baseUrl: catalogUrl,
+      allowed: catalogAllowed,
+      licensed: new LicensedCatalog({ allowed: catalogAllowed, catalog: () => catalogBaseUrl(catalogUrl()), licence: installedLicence() }),
     });
     const revocationWatch: RevocationWatch = new RevocationWatch({
       // The module's store: one holder of the replay floors in `state.json`,
       // and an index always checked against the revocations already accepted.
       store: sharedMarketplaceStore(),
-      source: () => revocationClient.document('revocations'),
+      source: () => revocationClient.revocations(),
       hasMarketplacePlugins: () => loader.list().some((record) => fromMarketplace(record, PLUGIN_PUBLIC_KEYS)),
       apply: () => loader.update(),
       staleAfterDays: () => settingInt('TIMON_MARKETPLACE_REVOCATION_STALE_DAYS'),
@@ -361,7 +368,8 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
       // and triggers pause; back when it is active again (TODO #1378).
       onActivity: ({ activated, deactivated }) => {
         for (const { id, cause } of deactivated) {
-          try { suspendPluginWork(id, cause, killAgent); } catch (err) {
+          // Its work is on hold, not given up: its pilots take their returns again once it is back.
+          try { suspendPluginWork(id, cause, (missionId, origin) => killAgent(missionId, { ...origin, resumable: true })); } catch (err) {
             console.warn(`[plugins] ${id}: could not hold its work: ${(err as Error).message}`);
           }
           // Its accepted account links read as suspended now; the holders and the plugin hear it.
@@ -395,6 +403,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
     loader.watch();
     // After the first pass, never before: the fetch never holds the boot back.
     revocationWatch.start();
+    setLiveRevocationWatch(revocationWatch);
   } catch (err) {
     console.warn('[plugins] cannot load plugins:', (err as Error).message);
   }
@@ -595,9 +604,15 @@ function startMissionSearchBackfill(): () => void {
 // The stop signals are caught before the boot: one arriving mid-boot still
 // exits through `process.exit`, with whatever tree exists by then.
 let root: Context | null = null;
+let unreleased = (): string[] => [];
 installDaemonShutdown({
   signals: stopSignalsFor(process.platform),
-  release: async () => { await root?.fiber.dispose(); },
+  release: async () => {
+    if (!root) return;
+    unreleased = watchUnloading(root);
+    await root.fiber.dispose();
+  },
+  pendingModules: () => unreleased(),
 });
 // Every module of the daemon is evaluated by now, `db.ts` and its migrations included.
 traceBootStep('modules loaded, database open');

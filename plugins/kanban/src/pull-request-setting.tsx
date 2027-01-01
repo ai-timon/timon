@@ -43,7 +43,7 @@ function NoticeLine({ notice, attr }: { notice: Notice; attr: string }): ReactEl
     <p
       role="status"
       {...{ [attr]: notice.tone }}
-      className={cn('text-[11.5px]', notice.tone === 'ok' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400')}
+      className={cn('text-[11.5px]', notice.tone === 'ok' ? 'text-emerald-600 dark:text-emerald-400' : 'text-warning')}
     >
       {notice.text}
     </p>

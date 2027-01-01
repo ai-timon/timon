@@ -89,10 +89,16 @@ async function tailwindConfig() {
   return module.exports.default ?? module.exports;
 }
 
-/** The packages whose sources this one compiles into itself (`'../../<name>/src/…'`): their classes are its own too. */
+/**
+ * The packages whose sources this one compiles into itself: their classes are its own too. Another
+ * plugin (`'../../<name>/src/…'`) or a shared package (`'../../../packages/<name>/src/…'`).
+ */
 function borrowed(dir) {
   const sources = readdirSync(join(dir, 'src')).filter((name) => /\.tsx?$/.test(name)).map((name) => readFileSync(join(dir, 'src', name), 'utf8'));
-  return [...new Set(sources.flatMap((text) => [...text.matchAll(/'\.\.\/\.\.\/([\w-]+)\/src\//g)].map((match) => join(dir, '..', match[1]))))].sort();
+  return [...new Set(sources.flatMap((text) => [
+    ...[...text.matchAll(/'\.\.\/\.\.\/([\w-]+)\/src\//g)].map((match) => join(dir, '..', match[1])),
+    ...[...text.matchAll(/'(?:\.\.\/)+packages\/([\w-]+)\/src\//g)].map((match) => join(ROOT, 'packages', match[1])),
+  ]))].sort();
 }
 
 export async function packageStyles(dir, id) {
@@ -117,18 +123,89 @@ export async function packageStyles(dir, id) {
   return root.toString().split('\n').map((line) => line.trim()).filter(Boolean).join('\n');
 }
 
+/**
+ * The source of an entry: `src/<name>.ts` or `.tsx` is compiled, `src/<name>.js`
+ * is copied as it stands — a half written as plain JavaScript has no build to
+ * verify, only a source to keep equal to what ships (`plugins/theme-timon`).
+ */
+function sourceOf(dir, name) {
+  for (const ext of ['ts', 'tsx', 'js']) {
+    const file = `src/${name}.${ext}`;
+    if (existsSync(join(dir, file))) return { file, ext };
+  }
+  return null;
+}
+
+/**
+ * The entries a package publishes besides its two halves, from `exports`
+ * (`./hooks`: what a third party imports without importing the plugin).
+ */
+function extraEntries(pkg) {
+  return Object.entries(pkg.exports ?? {})
+    .filter(([key, value]) => key !== '.' && key !== './client' && typeof value === 'string' && value.startsWith('./lib/'))
+    .map(([, value]) => basename(value, '.js'));
+}
+
+/**
+ * The licences of the libraries a build inlined, as one comment to end its entry
+ * with, the parts loaded on demand included. `legalComments` keeps only the
+ * comments a library wrote in its own code, and most write none, or name their
+ * licence without its text: each licence asks for that text in every copy.
+ */
+function licenceNotices(dir, metafile) {
+  const libraries = new Map();
+  for (const output of Object.values(metafile.outputs)) {
+    for (const [input, { bytesInOutput }] of Object.entries(output.inputs)) {
+      const found = bytesInOutput > 0 && input.match(/^(.*node_modules\/)((?:@[^/]+\/)?[^/]+)\//);
+      if (found) libraries.set(found[2], resolve(dir, found[1], found[2]));
+    }
+  }
+  // Keyed by text: the modules of one project share one licence.
+  const texts = new Map();
+  for (const name of [...libraries.keys()].sort()) {
+    const folder = libraries.get(name);
+    const file = readdirSync(folder).sort().find((entry) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(entry));
+    if (!file) throw new Error(`${name} is bundled and has no licence file in ${folder}`);
+    const text = readFileSync(join(folder, file), 'utf8').replaceAll('\r\n', '\n').replaceAll('*/', '* /').trim();
+    texts.set(text, [...(texts.get(text) ?? []), name]);
+  }
+  if (!texts.size) return '';
+  return `/*! Licences of the bundled libraries\n\n${[...texts].map(([text, names]) => `${names.join(', ')}\n\n${text}`).join('\n\n----\n\n')}\n*/\n`;
+}
+
 /** Output path, relative to the package → content. */
 export async function buildPackage(dir) {
   const { build } = fromApp('esbuild');
-  const { timon } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+  const { timon } = pkg;
   const outputs = {};
   // Same bytes from any folder: esbuild names each source by its path from here, links not followed.
-  const common = { absWorkingDir: dir, bundle: true, write: false, format: 'esm', target: 'es2022', charset: 'utf8', logLevel: 'silent', legalComments: 'none', preserveSymlinks: true };
-  if (existsSync(join(dir, 'src', 'index.ts'))) {
-    const { outputFiles } = await build({ ...common, entryPoints: ['src/index.ts'], platform: 'node' });
-    outputs['lib/index.js'] = outputFiles[0].text;
-  }
-  if (existsSync(join(dir, 'src', 'client.tsx'))) {
+  // The package's tsconfig is read for its `paths`: a dependency resolves from
+  // the package's own tree unless a path names another. A package without a
+  // lockfile points its paths at the copies the daemon and the app lock: what
+  // it installs for itself follows the registry, and `lib/` would go stale with
+  // no source changed (`plugins/agent-import`).
+  // A library a half bundles keeps its notices: its own comments at the end of
+  // each file, and its licence at the end of the entry (`licenceNotices`).
+  const common = { absWorkingDir: dir, bundle: true, write: false, format: 'esm', target: 'es2022', charset: 'utf8', logLevel: 'silent', legalComments: 'eof', metafile: true, preserveSymlinks: true };
+  const entry = async (name, options) => {
+    const source = sourceOf(dir, name);
+    if (!source) return;
+    if (source.ext === 'js') { outputs[`lib/${name}.js`] = readFileSync(join(dir, source.file), 'utf8'); return; }
+    const { outputFiles, metafile } = await build({ ...common, ...options, entryPoints: [source.file] });
+    outputs[`lib/${name}.js`] = outputFiles[0].text + licenceNotices(dir, metafile);
+  };
+  // The daemon half. `.md` travels as the text an installed package ships, and
+  // `module` is the node builtin: a dependency that asks for the npm package of
+  // that name would get a polyfill of its own.
+  await entry('index', { platform: 'node', loader: { '.md': 'text' }, alias: { module: 'node:module' } });
+  // An entry the browser imports (`./hooks`): the client's compilation without
+  // its styles or its chunks, `react` among what the platform serves.
+  for (const name of extraEntries(pkg)) await entry(name, { ...BROWSER });
+  const client = sourceOf(dir, 'client');
+  if (client?.ext === 'js') {
+    outputs['lib/client.js'] = readFileSync(join(dir, client.file), 'utf8');
+  } else if (client) {
     const styles = {
       name: 'timon-styles',
       setup(b) {
@@ -136,13 +213,14 @@ export async function buildPackage(dir) {
         b.onLoad({ filter: /.*/, namespace: 'timon' }, async () => ({ contents: await packageStyles(dir, timon.id), loader: 'text' }));
       },
     };
-    const { outputFiles } = await build({
-      ...common, entryPoints: ['src/client.tsx'], outdir: 'lib', splitting: true, chunkNames: 'client-[name]-[hash]',
+    const { outputFiles, metafile } = await build({
+      ...common, entryPoints: [client.file], outdir: 'lib', splitting: true, chunkNames: 'client-[name]-[hash]',
       // An address and not a relative path: `client.js` is itself served under `/<id>?rev=…`.
       publicPath: `/api/ui/plugin-bundles/${timon.id}`,
       ...BROWSER, plugins: [REACT_FOR_LIBRARIES, styles],
     });
     for (const file of outputFiles) outputs[`lib/${basename(file.path)}`] = file.text;
+    outputs['lib/client.js'] += licenceNotices(dir, metafile);
   }
   return outputs;
 }

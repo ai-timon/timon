@@ -44,7 +44,7 @@ function paint(installed: PluginPublic[], query = ''): string {
   const router = { push: () => {}, replace: () => {}, back: () => {}, forward: () => {}, refresh: () => {}, prefetch: () => {} } as never;
   return renderToStaticMarkup(
     createElement(AppRouterContext.Provider, { value: router },
-      createElement(PathnameContext.Provider, { value: '/plugins/modules' },
+      createElement(PathnameContext.Provider, { value: '/marketplace/modules' },
         createElement(SearchParamsContext.Provider, { value: new URLSearchParams(query) },
           createElement(PluginsAreaProvider, { value }, createElement(ModulesScreen))))),
   );

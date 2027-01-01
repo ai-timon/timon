@@ -39,7 +39,8 @@ export async function packageSurfaces(name: string): Promise<{ surfaces: Registe
   return { surfaces, dispose: () => { for (const dispose of leave.reverse()) dispose(); } };
 }
 
-const packageDir = (name: string): string => resolve(process.cwd(), '..', 'plugins', name);
+/** A plugin by its name, or a shared package by its path in the repository (`packages/messaging-kit`). */
+const packageDir = (name: string): string => resolve(process.cwd(), '..', ...(name.includes('/') ? name.split('/') : ['plugins', name]));
 const manifestOf = (name: string): Manifest['timon'] => (JSON.parse(readFileSync(join(packageDir(name), 'package.json'), 'utf8')) as Manifest).timon;
 
 /** What the platform serves, and the reading of an import from it. */
@@ -64,7 +65,7 @@ async function platform(name: string): Promise<{ bind: (code: string) => string 
 
 /** Writes the files as one ES module folder, there until the process ends: a part is read when its screen opens. */
 function writeModules(name: string, files: Record<string, string>): string {
-  const tmp = mkdtempSync(join(tmpdir(), `timon-package-${name}-`));
+  const tmp = mkdtempSync(join(tmpdir(), `timon-package-${name.replaceAll('/', '-')}-`));
   process.once('exit', () => rmSync(tmp, { recursive: true, force: true }));
   writeFileSync(join(tmp, 'package.json'), '{"type":"module"}');
   for (const [file, code] of Object.entries(files)) writeFileSync(join(tmp, file), code);

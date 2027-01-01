@@ -3,7 +3,7 @@ title: HTML cards in the chat
 sidebar_position: 3.5
 ---
 
-An agent can show you more than text: a table, a chart, a preview or a form appears as an **HTML card** in the mission's conversation. When the agent asks for it, the card waits for your answer and sends it back to the agent. The agent creates the card with its `ui_render` tool; you do not install or enable anything.
+An agent can show you more than text: a table, a chart, a preview or a form appears as an **HTML card** in the mission's conversation. When the agent asks for it, the card waits for your answer and sends it back to the agent. The agent creates the card with its `ui_render` tool; you do not install or enable anything. To keep a page in your cockpit after the conversation, use a [blank widget](blank-widget.md).
 
 ## What you see
 
@@ -86,6 +86,8 @@ await timon.fullscreen(true);              // false to come back inline
 ```
 
 With `reply: true`, the tool waits a short while and returns the answer, or `status: "pending"`: the answer will then come back as a message, and the agent should not show the document again. `ui_document_get` reads a document's state (`shown`, `pending`, `answered`, `dismissed`). Inside a mission the same is available as `timon ui-doc render <file.html> [--title TEXT] [--reply]` and `timon ui-doc get <id>`.
+
+A page that scrolls gets Timon's thin scrollbar, in the theme's colours. A page that styles its own keeps it.
 
 A refused `path` tells the agent why: `path_outside_roots` when the path as written is outside the mission's working folder, `path_hidden_segment` when it goes through a hidden folder such as `.git` or `.timon`, `not_found` when no readable file is there. A symlink that leads outside the working folder or into a hidden folder answers `not_found` too, whether its target exists or not: links that leave the folder are not followed. The agent can then move the file or pass `html` instead.
 

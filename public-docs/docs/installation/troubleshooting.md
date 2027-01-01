@@ -150,7 +150,7 @@ The one-line install avoids it: from an administrator window, File Explorer open
 
 ## Windows blocks the installer (Smart App Control)
 
-The installer is not signed yet, so Windows **Smart App Control** can block it. Workaround: turn Smart App Control off in **Windows Security**, then run the installer. (TIM-0034)
+Installers up to version 0.1.18 are not signed, so Windows **Smart App Control** can block them: download a later release, signed by **Timon** (the file's **Properties → Digital Signatures** tab names the publisher). To keep an unsigned one, turn Smart App Control off in **Windows Security**, then run the installer. (TIM-0034)
 
 ## Notification area icon could not be loaded
 

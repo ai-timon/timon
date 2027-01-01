@@ -19,6 +19,21 @@ const Message = schema((z) => z.object({
 const MAX_LINE_CHARS = 4 * 1024 * 1024;
 const KILL_AFTER_MS = 2_000;
 
+/**
+ * What the CLI logs may quote what was said: of its lines, only these are ever
+ * read. They say how the link of a session was lost, and where the process
+ * crashed, never on what.
+ */
+const LINK_LINE = /realtime websocket (?:closed|received close frame|receive failed|read failed)[^\r\n]*|live sideband transport lost[^\r\n]*|panicked at \S+/;
+/** Just what makes the CLI log those. */
+export const LINK_LOG = 'warn,codex_api::endpoint::realtime_websocket=info';
+const KEPT_LINES = 4;
+
+export function linkLine(line: string): string | null {
+  const found = LINK_LINE.exec(line.replace(/\u001b\[[0-9;]*m/g, ''));
+  return found ? found[0].replace(/\s*\b(?:call_id|url)[=:]\s*\S+/g, '').replace(/\b(?:https?|wss?):\/\/\S+/g, '[address]').slice(0, 160) : null;
+}
+
 export class RpcError extends Error {
   constructor(readonly rpcCode: number | null, message: string) {
     super(message);
@@ -28,8 +43,8 @@ export class RpcError extends Error {
 
 export type AppServerHandlers = {
   notification: (method: string, params: unknown) => void;
-  /** The process is gone, whoever ended it. */
-  exit: () => void;
+  /** The process is gone, whoever ended it. `how`: its code or its signal. */
+  exit: (how: string) => void;
 };
 
 type Pending = {
@@ -40,6 +55,10 @@ type Pending = {
 
 export class AppServer {
   private buffer = '';
+  private logRest = '';
+  private logged: string[] = [];
+  /** Why this side closed the process, when nobody asked it to. */
+  private refusal: string | null = null;
   private nextId = 0;
   private readonly pending = new Map<number, Pending>();
   private gone = false;
@@ -53,15 +72,30 @@ export class AppServer {
     this.exited = new Promise((resolve) => { this.markExited = resolve; });
     child.stdout?.setEncoding('utf8');
     child.stdout?.on('data', (chunk: string) => this.read(chunk));
-    // Drained and dropped: what the CLI logs there may quote what was said.
-    child.stderr?.resume();
+    child.stderr?.setEncoding('utf8');
+    child.stderr?.on('data', (chunk: string) => this.readLog(chunk));
     // A process that died between two writes raises EPIPE on its stdin: an
     // unhandled stream error would take the daemon down with it.
     child.stdin?.on('error', () => {});
     child.stdout?.on('error', () => {});
     child.stderr?.on('error', () => {});
-    child.on('error', () => this.end());
-    child.on('exit', () => this.end());
+    child.on('error', (error: NodeJS.ErrnoException) => this.end(error.code ?? 'it could not run'));
+    child.on('exit', (code, signal) => this.end(signal ? `signal ${signal}` : `code ${code}`));
+  }
+
+  /** What the CLI last logged of its link, oldest first. */
+  linkLines(): readonly string[] {
+    return this.logged;
+  }
+
+  private readLog(chunk: string): void {
+    const lines = (this.logRest + chunk).split('\n');
+    // A line without an end is not kept whole: only its start could be of use.
+    this.logRest = lines.pop()!.slice(0, 2_000);
+    for (const line of lines) {
+      const link = linkLine(line);
+      if (link) this.logged = [...this.logged, link].slice(-KEPT_LINES);
+    }
   }
 
   request(method: string, params: unknown, timeoutMs: number): Promise<unknown> {
@@ -106,6 +140,7 @@ export class AppServer {
       this.receive(line);
     }
     if (this.buffer.length > MAX_LINE_CHARS) {
+      this.refusal = `it sent a line of ${this.buffer.length} characters`;
       this.buffer = '';
       this.close();
     }
@@ -139,12 +174,12 @@ export class AppServer {
     this.pending.clear();
   }
 
-  private end(): void {
+  private end(how: string): void {
     if (this.gone) return;
     this.gone = true;
     if (this.killTimer) clearTimeout(this.killTimer);
     this.failPending();
-    this.handlers.exit();
+    this.handlers.exit(this.refusal ?? how);
     this.markExited();
   }
 }

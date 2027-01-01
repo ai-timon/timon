@@ -61,7 +61,7 @@ function paint(Component: () => ReactElement, value: PluginsArea, query = ''): s
   const router = { push: () => {}, replace: () => {}, back: () => {}, forward: () => {}, refresh: () => {}, prefetch: () => {} } as never;
   return renderToStaticMarkup(
     createElement(AppRouterContext.Provider, { value: router },
-      createElement(PathnameContext.Provider, { value: '/plugins/installed' },
+      createElement(PathnameContext.Provider, { value: '/marketplace/installed' },
         createElement(SearchParamsContext.Provider, { value: new URLSearchParams(query) },
           createElement(PluginsAreaProvider, { value }, createElement(Component))))),
   );
@@ -95,6 +95,33 @@ test('the groups in their order, each row with its one action', () => {
   assert.equal(html.match(/>Needs your approval</g)?.length, 1);
   assert.match(html, />Update all</);
   assert.doesNotMatch(html, /data-plugin-row="@timon\/memory"/, 'the modules have their own screen');
+});
+
+test('a plugin that does not run offers its update when there is one, the reason still said', () => {
+  resetUpdateAllForTests();
+  const revoked: PluginPublic = { ...outdated('stopped'), state: 'skipped', reason: 'skipped:revoked', error: 'By mistake.', description: 'Keeps your notes.' };
+  const html = paint(InstalledScreen, area([revoked]));
+  assert.match(html, />Keeps your notes\.</, 'a revoked row still says what the plugin was for');
+  assert.deepEqual([...html.matchAll(/data-group="(\w+)"/g)].map((match) => match[1]), ['attention']);
+  assert.match(html, /data-plugin-install="update"/);
+  assert.match(html, />1\.0\.0 → 1\.1\.0</);
+
+  const without = [
+    paint(InstalledScreen, area([revoked], { canInstall: false })),
+    paint(InstalledScreen, area([{ ...revoked, reason: 'skipped:unlicensed' }])),
+    paint(InstalledScreen, area([{ ...revoked, update: undefined }])),
+  ];
+  for (const page of without) {
+    assert.doesNotMatch(page, /data-plugin-install="update"/);
+    assert.match(page, /aria-label="View /);
+  }
+});
+
+test('the check for updates is offered with the catalog on, to who may install', () => {
+  const installed = [installedPlugin('on-one', '1.0.0')];
+  assert.match(paint(InstalledScreen, area(installed)), />Check for updates</);
+  assert.doesNotMatch(paint(InstalledScreen, area(installed, { canInstall: false })), />Check for updates</);
+  assert.doesNotMatch(paint(InstalledScreen, area(installed, { catalogOn: false })), />Check for updates</);
 });
 
 test('no "Update all" for one update, for agreements only, or without the right to install', () => {
@@ -197,6 +224,16 @@ test('a refusal of the daemon after the install is a failure, said', async () =>
   const outcome = await applyWithoutNewAgreement('a', deps([], { confirm: async () => refusedOutcome }));
   assert.equal(outcome.kind, 'failed');
   assert.match(outcome.kind === 'failed' ? outcome.message : '', /skipped:import/);
+});
+
+test('an unreviewed update with a sensitive permission is left for the person to accept', async () => {
+  const standing = { publisher: 'acme', trust: 'community', sensitive: ['host:exec'] } as const;
+  const log: string[] = [];
+  const outcome = await applyWithoutNewAgreement('a', deps(log, {
+    prepare: async (id) => ({ ...prepared(id), standing: { ...standing, sensitive: [...standing.sensitive] } }),
+  }));
+  assert.deepEqual(outcome, { kind: 'consent' });
+  assert.deepEqual(log, ['discard token-a']);
 });
 
 test('Update all confirms only what asks for nothing new, and a failure stops nothing', async () => {

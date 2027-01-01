@@ -5,7 +5,7 @@
  * catalogue's section (`mcp.featured`): connect, sign in, disconnect, remove,
  * the form of a server, and what the publisher's consent page answered.
  */
-import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import type { AppCardValue } from '@/components/app-card/app-card-context';
@@ -65,7 +65,9 @@ export function ConnectorActionsProvider({ children }: { children: ReactNode }):
   const [wanted, setWanted] = useState<{ id: string | null } | null>(null);
   const returnFocus = useReturnFocus();
 
-  const entry = useCallback((id: string) => items.find((candidate) => candidate.item.id === id), [items]);
+  // Every card asks for its entry: looked up by id, not searched for in the whole list each time.
+  const byId = useMemo(() => new Map(items.map((candidate) => [candidate.item.id, candidate])), [items]);
+  const entry = useCallback((id: string) => byId.get(id), [byId]);
 
   const announce = useCallback((next: OAuthOutcome): void => {
     setAnnounced({ outcome: next, path: window.location.pathname });

@@ -37,7 +37,7 @@ test('an item names its plugin, and links only to a page this account has', () =
   assert.deepEqual(item.providedBy, { id: 'mail', name: 'mail', href: null });
   const [known] = withProviders([{ item }], [{ id: 'mail', name: 'Mail' } as PluginView]);
   assert.equal(known!.item.author, 'Provided by Mail');
-  assert.deepEqual(known!.item.providedBy, { id: 'mail', name: 'Mail', href: '/plugins/catalog/mail' });
+  assert.deepEqual(known!.item.providedBy, { id: 'mail', name: 'Mail', href: '/marketplace/catalog/mail' });
   const [gone] = withProviders([{ item }], []);
   assert.equal(gone!.item, item, 'an uninstalled plugin is named, never linked');
 });

@@ -22,7 +22,7 @@ const { registerRoutes } = await import('../../../plugins/ui-documents/src/route
 const { useTimon: useDocuments } = await import('../../../plugins/ui-documents/src/timon.js');
 const { systemApi: documentsApi } = await import('../../tests/helpers/system-api.js');
 useDocuments(await documentsApi('ui-documents'));
-const { createUiDocument, MAX_HTML_BYTES, MAX_DOCUMENTS_PER_MISSION, UI_DOCUMENT_EVENT } = await import('../ui-documents/model.js');
+const { createUiDocument, describeCardCarriage, MAX_HTML_BYTES, MAX_DOCUMENTS_PER_MISSION, UI_DOCUMENT_EVENT } = await import('../ui-documents/model.js');
 const { purgeUiDocumentsOnce } = await import('../ui-documents/purge.js');
 const { db, dbApi } = await import('../db.js');
 const { setRedactionSource } = await import('../secrets/redact.js');
@@ -103,6 +103,18 @@ test.describe('ui documents', { concurrency: false }, () => {
     const events = dbApi.listEvents('m-a').filter((e) => e.type === UI_DOCUMENT_EVENT);
     assert.ok(events.some((e) => JSON.parse(e.payload).id === out.id), 'the card is in the conversation');
     assert.ok(!events.some((e) => e.payload.includes('<p>Pick</p>')), 'without the HTML');
+  });
+
+  test('what the daemon says about a card reaches the agent with the answer of ui_render', async () => {
+    const stop = describeCardCarriage(() => 'Too large to be sent.');
+    try {
+      const res = await send('POST', '', agentOf('m-b'), { title: 'Pick one', html: HTML });
+      assert.equal(((await res.json()) as { message?: string }).message, 'Too large to be sent.');
+    } finally {
+      stop();
+    }
+    const res = await send('POST', '', agentOf('m-b'), { title: 'Pick one', html: HTML });
+    assert.ok(!('message' in (await res.json() as object)));
   });
 
   test('another mission\'s token and another account get a 404', async () => {

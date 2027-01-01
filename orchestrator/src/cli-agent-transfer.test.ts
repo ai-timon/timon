@@ -9,12 +9,13 @@ import { createTestAccount, grantTestPermissions } from '../tests/helpers/accoun
 import './test-home.js';
 import '../tests/helpers/paid-license.js';
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
+import { after, test, type TestContext } from 'node:test';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
@@ -187,12 +188,122 @@ test('import --hermes <profile>: only the named profile, the same preview, quest
 
     const done = await cli(['agent', 'import', '--hermes', `c${tag}`, '--yes', '--json'], owner, work);
     assert.equal(done.code, 0, done.err);
-    assert.match(done.out, /"status": "created"/);
-    const agent = /"agent": "([^"]+)"/.exec(done.out)?.[1];
-    assert.ok(agent, done.out);
+    const result = JSON.parse(done.out) as { agents: { status: string; agent: string }[] };
+    assert.equal(result.agents[0]?.status, 'created');
+    const agent = result.agents[0].agent;
     assert.match(readDoc(agent, 'SOUL.md') ?? '', new RegExp(`Coder ${tag}`));
     assert.ok(!`${done.out}${done.err}`.match(/[A-Za-z0-9_-]{43}/), 'the staging token is never printed');
   });
+});
+
+type ImportRun = { out: string; err: string; code: number | null; routes: string[] };
+const transfer = await import('../bin/cli-agent-transfer.mjs') as {
+  cmdAgentImport(argv: string[], io: unknown): Promise<void>;
+  askLine(question: string, streams: { input: PassThrough; output: PassThrough }): Promise<string>;
+};
+
+/**
+ * `timon agent import` in this process, with a terminal that answers `ask`; the
+ * routes it reached, in order. `replies` stands in for the daemon on a route.
+ */
+async function importHere(
+  t: TestContext, args: string[], ask: () => Promise<string>, replies: Record<string, () => Response> = {}, isTTY = true,
+): Promise<ImportRun> {
+  const run: ImportRun = { out: '', err: '', code: null, routes: [] };
+  const real = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (url: string | URL, init?: RequestInit) => {
+    const route = new URL(String(url)).pathname.replace('/api/plugins/agent-import/', '');
+    run.routes.push(route);
+    return replies[route]?.() ?? real(url, init);
+  });
+  await transfer.cmdAgentImport(args, {
+    api: () => API, headers: () => ({ authorization: `Bearer ${owner}` }), takeFlag: () => undefined, cwd: () => work,
+    readFile: (path: string) => readFileSync(path), isTTY: () => isTTY, ask,
+    out: (s: string) => { run.out += s; }, err: (s: string) => { run.err += s; }, exit: (code: number) => { run.code = code; },
+  });
+  return run;
+}
+
+async function archiveOfOne(): Promise<{ name: string; file: string }> {
+  const name = `cli-j-${randomUUID().slice(0, 6)}`;
+  upsertAgent({ name, system_prompt: `You are ${name}.`, config: { role: 'coder', backend: 'claude' } });
+  const exported = await cli(['agent', 'export', name, '--out', `${name}.zip`], owner, work);
+  assert.equal(exported.code, 0, exported.err);
+  return { name, file: `${name}.zip` };
+}
+
+const never = async (): Promise<string> => { throw new Error('no question expected'); };
+
+test('import --json prints one JSON document, whatever the outcome', async (t) => {
+  const { name, file } = await archiveOfOne();
+  type Unapplied = { status: string; applied: boolean; preview: { agents: { displayName: string }[] } };
+
+  await t.test('no terminal and no --yes: the preview', async (t) => {
+    const run = await importHere(t, [file, '--json'], never, {}, false);
+    assert.equal(run.code, 64);
+    assert.equal((JSON.parse(run.out) as Unapplied['preview']).agents[0]?.displayName, name);
+    assert.equal(run.routes.at(-1), 'discard');
+  });
+
+  await t.test('declined: the preview is read on stderr, nothing is applied', async (t) => {
+    const run = await importHere(t, [file, '--json'], async () => 'n');
+    const said = JSON.parse(run.out) as Unapplied;
+    assert.deepEqual([run.code, said.status, said.applied], [null, 'cancelled', false]);
+    assert.equal(said.preview.agents[0]?.displayName, name);
+    assert.match(run.err, new RegExp(`create +${name}`));
+    assert.ok(!run.routes.includes('apply'));
+    assert.equal(run.routes.at(-1), 'discard');
+  });
+
+  await t.test('nothing to import', async (t) => {
+    const preview = { agents: [{ action: 'skip', displayName: name }] };
+    const run = await importHere(t, [file, '--json'], never, { preview: () => Response.json({ preview }) });
+    assert.deepEqual(JSON.parse(run.out), { status: 'skipped', applied: false, preview });
+    assert.equal(run.code, null);
+    assert.equal(run.routes.at(-1), 'discard');
+  });
+
+  await t.test('imported', async (t) => {
+    const run = await importHere(t, [file, '--json'], async () => 'y');
+    const result = JSON.parse(run.out) as { agents: { status: string }[] };
+    assert.equal(result.agents[0]?.status, 'created', run.err);
+  });
+});
+
+test('an import interrupted at the question, or failed by the daemon, discards its staged token', async (t) => {
+  const { file } = await archiveOfOne();
+
+  await t.test('interrupted', async (t) => {
+    const run = await importHere(t, [file, '--json'], async () => { throw new Error('interrupted'); });
+    assert.equal(run.code, 130);
+    assert.equal(run.out, '');
+    assert.match(run.err, /interrupted/);
+    assert.ok(!run.routes.includes('apply'));
+    assert.equal(run.routes.at(-1), 'discard');
+  });
+
+  await t.test('apply fails, and the discard after it: the first error is the one said', async (t) => {
+    const run = await importHere(t, [file, '--yes', '--json'], never, {
+      apply: () => Response.json({ error: 'disk full' }, { status: 500 }),
+      discard: () => { throw new Error('daemon gone'); },
+    });
+    assert.equal(run.code, 2);
+    assert.equal(run.out, '');
+    assert.match(run.err, /the import failed — disk full/);
+    assert.deepEqual(run.routes.slice(-2), ['apply', 'discard']);
+  });
+});
+
+test('the question returns the line typed, and rejects at the end of input', async () => {
+  const typed = { input: new PassThrough(), output: new PassThrough() };
+  const answer = transfer.askLine('Import? ', typed);
+  typed.input.write('y\n');
+  assert.equal(await answer, 'y');
+
+  const closed = { input: new PassThrough(), output: new PassThrough() };
+  const none = transfer.askLine('Import? ', closed);
+  closed.input.end();
+  await assert.rejects(none, /interrupted/);
 });
 
 test('export-skill prints the skill, writes it with --out, and never replaces a file without --force', async () => {

@@ -1,0 +1,23 @@
+{
+  "phoneBar": {
+    "back": "Indietro",
+    "open": "{name}: schede e strumenti",
+    "sheet": "Schede e strumenti",
+    "conversation": "Conversazione",
+    "agentsWorking": "{count} al lavoro",
+    "agentsWaiting": "{count, plural, one {# ti aspetta} other {# ti aspettano}}",
+    "atHand": "Agenti a portata di mano",
+    "closeWheel": "Chiudi",
+    "tabs": "Schede aperte",
+    "stack": {
+      "questions": "{count, plural, one {# domanda} other {# domande}}",
+      "decisions": "{count, plural, one {# decisione} other {# decisioni}}",
+      "queued": "{count} in coda",
+      "tools": "{count, plural, one {# strumento in corso} other {# strumenti in corso}}",
+      "subagents": "{count, plural, one {# subagente} other {# subagenti}}",
+      "missions": "{count, plural, one {# missione} other {# missioni}}",
+      "unfold": "Mostra i dettagli",
+      "fold": "Nascondi i dettagli"
+    }
+  }
+}

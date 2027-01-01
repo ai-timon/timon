@@ -5,6 +5,7 @@ import { assertAccountMayAct } from './users/account-access.js';
 import { assertMissionProjectOpen } from './users/project-work.js';
 import { noteProviderSignedIn, noteProviderSignedOut } from './backends/sign-in-state.js';
 import { assertLicensedExecution, licenseState } from './license/index.js';
+import { keepsChosenAi, SETUP_CHANNEL } from './onboarding-ai-choice.js';
 import { initializeTeamOnboarding } from './onboarding-team-state.js';
 import { missionTeamScope } from './team-scope.js';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
@@ -40,12 +41,13 @@ import {
 import { projectOfTask, registeredProjects, resolveBrowserProject, taskIdOfMission, taskIdOfSource } from './browser-project.js';
 import { missionRunsTask, missionTaskIds } from './mission-tasks.js';
 import { resolveMissionCwd } from './mission-cwd.js';
-import { noteToolCalls, noteToolResults, projectSeriesIds, writeTargetsOf, type WriteScope } from './cross-project-writes.js';
+import { isFileReadCall, noteToolCalls, noteToolResults, projectSeriesIds, writeTargetsOf, type WriteScope } from './cross-project-writes.js';
 import { markGoogleToolResults, noteGoogleToolUses } from './google-content.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
 import { buildGlobalDigest } from './global-digest.js';
-import { enqueueMissionReturn } from './mission-return.js';
+import { enqueueMissionReturn, isDelegatedJob, recordTurnInput } from './mission-return.js';
+import { isChromeOrigin } from './chrome-extension/origin.js';
 import { nameDelegatedMission } from './mission-title-delegated.js';
 import { builtInBrowserOn } from './browser-mcp.js';
 import { moduleActive } from './kernel/module-state.js';
@@ -56,6 +58,7 @@ import { redactDeep, redactText } from './secrets/redact.js';
 import { readSkillsContent, readSkillsAllowedTools } from './skills.js';
 import { anyProfilePaired } from './chrome-extension/autonomous.js';
 import { computerUseSection } from './computer-use-method.js';
+import { timonAccess } from './computer-use/timon-access.js';
 import { describeSkill } from './skill-registry.js';
 import { listSkillFiles, remoteSkillFiles, REMOTE_SKILL_FILES_BUDGET, REMOTE_SKILL_FILES_PROMPT_BUDGET, skillFilesOnDisk } from './skill-files.js';
 import {
@@ -93,6 +96,7 @@ import { assertUsableCwd, CwdUnusableError } from './cwd-check.js';
 import { catalogKeeping, mascotPartCatalog, parseAgentAvatar, parseAgentLook, readAgentAvatar, readAgentLook, type AgentAvatarMode, type AgentLook } from './agent-look.js';
 import { parseAgentDisplayName, readAgentDisplayName } from './agent-display-name.js';
 import { bestRateLimit, isOverloadedEvent } from './rate-limit.js';
+import { IDLE_TIMEOUT, idleStopOf, silenceText, type IdleStop, type IdleTimeoutEvent } from './idle-timeout.js';
 import {
   classifyTurnFailure, isFailedResult, resultFailureText, tallyProviderRetry, turnRetryDelayMs, turnRetryPrompt,
   type ProviderRetryTally, type TransientFailureFields,
@@ -163,7 +167,9 @@ import { closeLaunchSeal, openLaunchSeal } from './backends/launch-seal.js';
 import { assertSpawnPinned, buildSealedSpawn } from './backends/sealed-spawn.js';
 import { parkProviderScratch } from './backends/provider-scratch.js';
 import { packageCacheEnv } from './backends/package-cache-env.js';
-import { launchBackendName, launchForMission, replaceMissionLaunch, resolveLaunchBackend } from './backends/account-launch.js';
+import { launchBackendName, launchForMission, missionLaunchBackend, ProviderSignedOutError, replaceMissionLaunch, resolveLaunchBackend } from './backends/account-launch.js';
+import { setBackendAccountStatus } from './backends/accounts.js';
+import { isUsageNotSignedInError } from './backends/usage-error.js';
 import { servedIconUrl } from './uploads.js';
 import { storedExtraDirs, type AgentExtraDir } from './agent-extra-dirs.js';
 import { missionExtraDirs } from './project-extra-dirs.js';
@@ -341,14 +347,9 @@ import {
   loadSystemPrompt,
   isValidAgentName,
   validName,
-  storedComputerUseAllApps,
-  storedComputerUseApps,
-  storedComputerUseExcludedApps,
-  storedComputerUseMode,
   storedComputerUseMachine,
-  type ComputerUseApp,
-  type ComputerUseMode,
 } from './agent-config.js';
+import { settleComputerUse, storedComputerUse, type ComputerUseLevel } from './computer-use/level.js';
 
 // The ACP runtime is shared with the published SDK, so it learns from the daemon which missions are fenced.
 setAcpFenceSource(missionFenced);
@@ -475,7 +476,7 @@ export type RunningAgent = {
   /** Fence refusals already recorded for this process, by path (`noteFenceRefusalIn`). */
   fenceRefusals?: Map<string, FenceRefusal>;
   /** Tool calls of this process by id, to know what produced an output (`noteFenceToolCalls`). */
-  fenceToolCalls?: Map<string, { mcp: boolean; readOnly: boolean }>;
+  fenceToolCalls?: Map<string, FenceToolCall>;
   /** A refusal naming no path was already said for this process (`noteFenceSuspicionIn`). */
   fenceSuspected?: boolean;
   /** Model requested DURING an active turn, to apply at `result`. A hot
@@ -857,8 +858,8 @@ type PreambleContext = {
    *  a Chrome profile is paired and the backend gets Timon's servers. Only then is it described. */
   chrome?: boolean;
   /** The `timon-computer` server is handed to this mission (same condition as `providerMcpPlan`):
-   *  only then is the computer-use method sent, so an agent without it never reads about it. */
-  computer?: boolean;
+   *  only then is the computer-use method sent, worded for the level, so an agent without it never reads about it. */
+  computer?: ComputerUseLevel;
   /** The mission runs in the no-guard mode (`bypassPermissions`, Codex's
    *  `danger-full-access`): nothing arbitrates its tool uses, so the preamble
    *  must not send it to ask for a permission it already holds. */
@@ -867,6 +868,8 @@ type PreambleContext = {
   latitude?: ModeLatitude;
   /** The agent the preamble is built for, when it has a display name: the user calls it by that name, tools by its identifier. */
   named?: { name: string; displayName: string };
+  /** Another agent delegated the mission, and it has the tool to report the outcome (`mission_report`). */
+  delegated?: boolean;
 };
 
 /**
@@ -1113,12 +1116,7 @@ ${moduleActive(KANBAN_MODULE_ID) ? '' : boardAbsentNote()}| Goal | Tool |
 | Park an idea, promote later | \`project_todo_add\`, then \`project_todo_promote\` |
 | Delegate to an isolated agent | \`mission_spawn\` (or \`timon spawn\`) |
 | Search past missions/read trace | \`mission_search\` / \`trace_get\` |
-| Rearrange widgets | \`widgets_get\`, then \`widgets_propose\` (user applies card) |
 | Request computer use | \`computer_use_propose\` (user accepts or refuses card) |
-| Split screen into islands | \`islands_get\`, then \`islands_propose\` (user applies card) |
-| Name an island layout | \`islands_arrangements_list\`, then \`islands_arrangement_save\` |
-| Apply layout to view | \`islands_propose\` with \`arrangement: <id>\` |
-| Direct user to app page | \`ui_routes\`, then \`ui_navigate\` (user follows card) |
 | Save a lasting rule | \`memory_rule_add\` |
 | Cron, webhook or event | \`trigger_create\`, check with \`trigger_test\` |
 
@@ -1134,6 +1132,25 @@ ${moduleActive(KANBAN_MODULE_ID) ? '' : boardAbsentNote()}| Goal | Tool |
 - **Never** call the \`Task\` / \`Agent\` / \`advisor\` tools: the sub-agent's stream and \`advisor\`'s
   forwarded transcript land in your context and are re-paid at every turn. Delegate with
   \`mission_spawn\` (skill \`timon-delegate\`) or ask the user.
+
+## The user's screen (layout and pages)
+
+- **Which page**: \`islands_get\` / \`widgets_get\` without \`view\` nor \`project\` answer with both and
+  \`viewFrom\`: \`current-page\` is what the user is looking at; \`default\` means unknown: your
+  mission's chat, not "this page".
+- **Read before you propose**, and pass back the \`view\` and \`project\` you read (they may move).
+  \`islands_get\`: islands, splits, tabs, popups, content types. \`widgets_get\`: widget zones, cards
+  (same \`stack\` = tabs of one card), \`column_widgets\` (tabs of each Column).
+- **Change**: \`islands_propose\` places tiles and tabs (\`open\` adds one; \`layout\` replaces the WHOLE
+  workspace: a tab left out is closed, its terminal shell ended). \`widgets_propose\` moves cards,
+  stacks and Column tabs; \`islands_propose\` with \`widgets\` does both. Saved arrangements:
+  \`islands_arrangements_list\`, \`islands_arrangement_save\`, \`islands_propose { arrangement }\`.
+  A proposal is a card: nothing changes until the user applies it, even in a voice call.
+- **Go to a page**: \`ui_routes\`, then \`ui_navigate\`: a card, but in a voice call or guided tour the
+  page opens at once (in a call, \`suggest: true\` asks first: use it when it is your idea).
+- **"The page of project X"** is usually its chat: arrange it with \`view: "/chat"\`, \`project: "X"\`.
+  To show it, \`ui_navigate\` \`/chat\` with \`{mission}\` of an agent of X: \`{project}\` alone opens the
+  main agent's chat.
 
 `;
 }
@@ -1185,7 +1202,7 @@ ${!builtInBrowserOn() ? '' : ctx.timonMcp ? timonBrowserBullet() : timonBrowserB
   never at a hard-coded path of the system's shared temporary folder: it is this mission's own
   folder, which Timon removes when the mission ends. Nothing to clean up yourself: no \`rm -rf\`
   on a temporary path.
-${NATIVE_EDITS_BULLET}${ctx.computer && ctx.timonMcp ? `\n${computerUseSection()}` : ''}${ctx.pilot && ctx.timonMcp ? pilotSection() : ''}
+${NATIVE_EDITS_BULLET}${ctx.computer && ctx.computer !== 'off' && ctx.timonMcp ? `\n${computerUseSection(ctx.computer, timonAccess())}` : ''}${ctx.pilot && ctx.timonMcp ? pilotSection() : ''}
 ${ctx.timonMcp ? timonOfficialTools() : ''}`;
 }
 
@@ -1282,8 +1299,8 @@ Use Timon's memory, not the memory files of the CLI that runs you (they belong t
 session). To note a pitfall, decision or preference: \`timon memory rule add "<one actionable
 sentence>"\` (or the \`memory_rule_add\` tool) — live at once, no rebuild. It targets you by default
 (\`--scope agent --kind pitfall\`); widen with \`--scope project [--project SLUG]\`, \`--scope role --role
-coder\` or \`--scope global\`; \`--tier core\` injects it every time. Read or remove:
-\`timon memory rule list\` / \`rm <id>\`. Raw facts go to
+coder\` or \`--scope global\`; \`--tier core\` injects it every time. Read, reword or
+remove: \`timon memory rule list\` / \`update <id>\` / \`rm <id>\`. Raw facts go to
 \`${timonPath('agents', '<your-name>', 'memory', 'learnings.jsonl')}\` (one JSON line
 \`{"kind":"decision|pitfall|preference","text":"…"}\`). **Memory \`.md\` files inject NOTHING** (\`pieges.md\`
 is dead; a project's \`memory/instructions.md\` / \`decisions.md\` are references to \`Read\`): a rule that
@@ -1294,7 +1311,8 @@ otherwise list \`${timonPath('agents')}\`.
 }
 
 function timonPreambleTail(ctx: PreambleContext): string {
-  return (ctx.timonMcp ? timonAskingTheUser(ctx.unguarded) : timonAskingInText(ctx.unguarded)) + `## Scheduling
+  return (ctx.timonMcp ? timonAskingTheUser(ctx.unguarded) : timonAskingInText(ctx.unguarded))
+    + (ctx.delegated ? DELEGATED_JOB : '') + `## Scheduling
 
 Before any \`scheduled_at\`, \`CronCreate\`, \`ScheduleWakeup\` or time wording ("in 2h", "at 11pm"), run
 \`date\` (or your OS's equivalent): the runtime context gives the date, never the time, and a timestamp
@@ -1339,6 +1357,13 @@ lists, run the checks, commit locally.
 
 `;
 }
+
+/** Only for a mission another agent delegated: no other one has an outcome to report. */
+const DELEGATED_JOB = `**Another agent delegated this job to you.** When the job is over, and not at each turn, call \`mission_report\`
+once (\`done\`, \`blocked\` or \`needs_decision\`) with a summary of a few lines: that agent reads the summary, and
+opens your final message only if it needs the details.
+
+`;
 
 /** The no-guard mode (decided 30/11/2026): Timon asks nothing more than a free shell
  *  would. A rule the user wrote in their own instructions is theirs and still holds. */
@@ -1398,7 +1423,7 @@ ${hostOsBullet()}
 ${NATIVE_EDITS_BULLET}${ctx.timonMcp ? commandsBullet(latitude) : ''}
 ## Acting and asking the user
 
-${asking}`;
+${asking}${ctx.delegated ? DELEGATED_JOB : ''}`;
 }
 
 /**
@@ -1452,7 +1477,17 @@ export type MemoryInjection = {
  *  so the view can never drift from what the agent actually receives. */
 const NO_MEMORY_INJECTION: MemoryInjection = Object.freeze({ globalDigest: '', rules: [], pitfalls: [], slug: null, role: null });
 
-export function collectMemoryInjection(agentName: string, cfg: AgentConfig, missionText = ''): MemoryInjection {
+/**
+ * `taskProject`: the project of the task the mission runs, for an agent without one (`projectForMission`).
+ * `attended`: a person takes part in the mission (`dbApi.missionAttended`). Without it, the attended-only rules stay out.
+ */
+export function collectMemoryInjection(
+  agentName: string,
+  cfg: AgentConfig,
+  missionText = '',
+  taskProject?: string | null,
+  attended = false,
+): MemoryInjection {
   const empty: MemoryInjection = { globalDigest: '', rules: [], pitfalls: [], slug: null, role: null };
   // The module first, the setting second. This code reads `dbApi` directly: the
   // `memory_*` tables belong to `@timon/db` and stay readable while the
@@ -1460,7 +1495,7 @@ export function collectMemoryInjection(agentName: string, cfg: AgentConfig, miss
   // rules for a module the user switched off.
   if (!moduleActive(MEMORY_MODULE_ID)) return empty;
   if (!settingBool('TIMON_MEMORY_INJECTION_ENABLED')) return empty;
-  const slug = cfg.project ?? projectFromCwd(cfg.cwd);
+  const slug = projectForMission(cfg, taskProject);
   const role = cfg.role ?? null; // agent's trade → cross-cutting role rules
   // Cross-project digest: gated on the FLAG (not on project==null) → works
   // for _main AND every project-less specialist agent. Placed first
@@ -1494,12 +1529,12 @@ export function collectMemoryInjection(agentName: string, cfg: AgentConfig, miss
     // exactly when it is needed — a "run the targeted tests" rule must
     // reach a mission that does not mention tests. Volume is bounded
     // (≤5 per project today).
-    const projectCore = slug ? dbApi.coreRulesForProject(slug) : [];
+    const projectCore = slug ? dbApi.coreRulesForProject(slug, { includeAttendedOnly: attended }) : [];
     const core = dbApi.searchRules(missionText, {
-      project: slug, agent: agentName, role, includeGlobal: true, tier: 'core', limit: CORE_CAP,
+      project: slug, agent: agentName, role, includeGlobal: true, includeAttendedOnly: attended, tier: 'core', limit: CORE_CAP,
     });
     const normal = dbApi.searchRules(missionText, {
-      project: slug, agent: agentName, role, includeGlobal: true, tier: 'normal', limit: normalN,
+      project: slug, agent: agentName, role, includeGlobal: true, includeAttendedOnly: attended, tier: 'normal', limit: normalN,
     });
     const seen = new Set<number>();
     const picked: MemoryRuleRow[] = [];
@@ -1647,11 +1682,32 @@ export function parseExtraSkills(json: string | null | undefined): string[] {
   } catch { return []; }
 }
 
-/** The skills an agent spawns with, its attachments resolved (skill-attachments.ts). */
-export function resolveSpawnSkills(agentName: string, cfg: AgentConfig, forcedSkills: string[] = [], draft?: AgentSkillsDraft): ResolvedSkill[] {
+/**
+ * The project whose skills, extra folders and memory a mission gets: its
+ * agent's, or the project of the task it runs when the agent has none (#636).
+ * A shared agent works in a task's worktree, whose path under the Timon home
+ * names no project. The task comes last so an agent attached to a project keeps
+ * it, and a mission without a task still gets no project.
+ */
+export function projectForMission(cfg: Pick<AgentConfig, 'project' | 'cwd'>, taskProject: string | null | undefined): string | null {
+  return cfg.project || projectFromCwd(cfg.cwd) || taskProject || null;
+}
+
+/**
+ * The skills an agent spawns with, its attachments resolved
+ * (skill-attachments.ts). `taskProject` is the project of the task the mission
+ * runs, absent when the agent is looked at outside a mission.
+ */
+export function resolveSpawnSkills(
+  agentName: string,
+  cfg: AgentConfig,
+  forcedSkills: string[] = [],
+  draft?: AgentSkillsDraft,
+  taskProject?: string | null,
+): ResolvedSkill[] {
   return resolveAgentSkills({
     agent: agentName,
-    project: cfg.project ?? projectFromCwd(cfg.cwd),
+    project: projectForMission(cfg, taskProject),
     role: cfg.role ?? null,
     draft,
   }, forcedSkills);
@@ -1663,8 +1719,14 @@ export function resolveSpawnSkills(agentName: string, cfg: AgentConfig, forcedSk
  * thus carries its own permission prerequisites without being copied on every
  * agent.
  */
-function missionGrants(agentName: string, cfg: AgentConfig, forcedSkills: string[], extraAllowedJson: string | null | undefined): string[] {
-  const skillAllowed = readSkillsAllowedTools(resolveSpawnSkills(agentName, cfg, forcedSkills).map((sk) => sk.id));
+function missionGrants(
+  agentName: string,
+  cfg: AgentConfig,
+  forcedSkills: string[],
+  extraAllowedJson: string | null | undefined,
+  taskProject: string | null,
+): string[] {
+  const skillAllowed = readSkillsAllowedTools(resolveSpawnSkills(agentName, cfg, forcedSkills, undefined, taskProject).map((sk) => sk.id));
   let extraAllowed: string[] = [];
   if (extraAllowedJson) {
     try {
@@ -1686,7 +1748,9 @@ export function missionToolRules(missionId: string, agentName: string): AgentToo
   const cfg = loadConfig(agentName);
   const row = dbApi.getMission(missionId);
   if (row?.cwd_override) cfg.cwd = row.cwd_override;
-  const grants = missionGrants(agentName, cfg, parseExtraSkills(row?.extra_skills), row?.extra_allowed_tools);
+  const grants = missionGrants(
+    agentName, cfg, parseExtraSkills(row?.extra_skills), row?.extra_allowed_tools, projectOfTask(taskIdOfMission(row)),
+  );
   // The Google tools above the granted level, as a spawn hides them from a CLI: an ACP agent is told of
   // no rule, so its gate refuses them instead. The servers are the mission's own, composed as the spawn does.
   applyMissionMcpServers(cfg, row);
@@ -1796,8 +1860,9 @@ export function buildSkillsBlock(
   forcedSkills: string[],
   caps: BackendCapabilities,
   draft?: AgentSkillsDraft,
+  taskProject?: string | null,
 ): { block: string; skills: NonNullable<PromptSegment['skills']> } {
-  const resolved = resolveSpawnSkills(agentName, cfg, forcedSkills, draft);
+  const resolved = resolveSpawnSkills(agentName, cfg, forcedSkills, draft, taskProject);
   if (resolved.length === 0) return { block: '', skills: [] };
   const found = new Map(readSkillsContent(resolved.map((s) => s.id)).map((s) => [s.id, s.content]));
   const skills: NonNullable<PromptSegment['skills']> = [];
@@ -1862,6 +1927,12 @@ export type PromptLaunch = {
   readOnly?: boolean;
   /** How much of Timon's preamble the launch asked for (`preamble-mode.ts`); absent is `full`. */
   preamble?: PreambleMode | null;
+  /** Another agent delegated it and waits for its outcome (`isDelegatedJob`). */
+  delegated?: boolean;
+  /** The project of the task the mission runs: an agent without a project gets that project's skills and memory. */
+  taskProject?: string | null;
+  /** A person takes part in the mission: it gets the attended-only memory rules too. Absent is unattended. */
+  attended?: boolean;
 };
 
 /**
@@ -1884,7 +1955,9 @@ export function buildPromptSegments(
   // `model_override`), so this is the model that will actually run.
   const model = cfg.model ?? null;
   const base = withCurrentCloseFlags(draft.systemPrompt ?? loadSystemPrompt(agentName));
-  const { block: skillsBlock, skills } = buildSkillsBlock(agentName, cfg, forcedSkills, backendCapabilities(backend.name), draft.skills);
+  const { block: skillsBlock, skills } = buildSkillsBlock(
+    agentName, cfg, forcedSkills, backendCapabilities(backend.name), draft.skills, launch.taskProject,
+  );
   // Role block: the role's default directives + the agent's custom ones.
   // Placed after the TIMON preamble and before system-prompt.md so the
   // model sees its trade first, then its specific personality. Memory comes
@@ -1908,7 +1981,8 @@ export function buildPromptSegments(
   // mode changed mid-mission reaches the preamble with the CLI's relaunch.
   const mode = resolvedPermissionModeFor(backend.name, cfg.permission_mode);
   const unguarded = runsUnguarded(mode);
-  const inj = readOnly ? NO_MEMORY_INJECTION : collectMemoryInjection(agentName, cfg, missionText);
+  const inj = readOnly ? NO_MEMORY_INJECTION
+    : collectMemoryInjection(agentName, cfg, missionText, launch.taskProject, launch.attended === true);
   const vault = readOnly ? '' : configuredVaultRoot();
   const memory = formatMemoryInjection(inj);
   const shownAs = readAgentDisplayName(cfg.display_name);
@@ -1941,10 +2015,12 @@ export function buildPromptSegments(
         || (Array.isArray(cfg.orchestrates) ? cfg.orchestrates.length > 0 : cfg.orchestrates === '*'),
       timonMcp: backendCapabilities(backend.name).timonMcp,
       chrome: backendCapabilities(backend.name).timonMcp && anyProfilePaired(),
-      computer: backendCapabilities(backend.name).timonMcp && cfg.computer_use === true,
+      computer: backendCapabilities(backend.name).timonMcp ? storedComputerUse(cfg) : 'off',
       unguarded,
       latitude: modeLatitude(mode, backend.permissionModel),
       ...(shownAs ? { named: { name: agentName, displayName: shownAs } } : {}),
+      // A read-only mission is handed no Timon tool of its own.
+      delegated: launch.delegated === true && !readOnly && backendCapabilities(backend.name).timonMcp,
     };
     push('preamble', preambleMode === 'minimal' ? timonPreambleMinimal(preambleContext) : timonPreamble(memoryOn, preambleContext));
     push('backend', backendContextBlock(backend, model, mode, vault));
@@ -2028,6 +2104,8 @@ export function appendAgentLog(agentName: string, entry: unknown): void {
 }
 
 export type SpawnOptions = {
+  /** One explicit request from the setup browser. Never saved on the mission. */
+  welcomeRetry?: boolean;
   /**
    * Another machine causes the mission (`remote-origin.ts`): set by the call
    * path alone (a plugin's `remote`), never from a request body. The mark goes
@@ -2063,6 +2141,9 @@ export type SpawnOptions = {
    *  what the spawn source implies (`originFromSpawnSource`); callers that
    *  know the real sender (wake digest) pass it explicitly. */
   origin?: UserEventOrigin | null;
+  /** The mission carries on a conversation a person had (`missions.user_engaged`).
+   *  Marked before the first launch, whose prompt depends on it. */
+  userEngaged?: boolean;
   /** Display-only sectioning of that first message (a slash expansion folds
    *  the inlined skill away). Carries no sender: the bubble stays the
    *  human's. */
@@ -2121,9 +2202,11 @@ export type SpawnOptions = {
    * TODO #358): a task title, a workflow node, the `title` of `mission_spawn`
    * or `timon spawn --title`. Written before the first turn; an automatic title
    * never overwrites it. Null or absent: a conversation the user opened gets a
-   * generated one at the end of its first turn.
+   * generated one as its first turn starts.
    */
   title?: string | null;
+  /** What the thread opens on, before its first turn: an exchange Timon held itself (`onboarding-first-answer.ts`). */
+  openingEvents?: ReadonlyArray<{ type: string; payload: object }>;
 };
 
 /** Effective backend of a mission: its override, otherwise the agent's config. */
@@ -2292,6 +2375,7 @@ export async function spawnAgent(
     opts.traceId ?? null,
     opts.workflow ?? null,
   );
+  if (opts.userEngaged) dbApi.markMissionUserEngaged(missionId);
   dbApi.setMissionBrowserProfile(missionId, browserProfile?.id ?? null);
   if (typeof opts.title === 'string' && opts.title.trim()) {
     dbApi.setMissionPresetTitle(missionId, opts.title.replace(/\s+/g, ' ').trim().slice(0, 200));
@@ -2333,6 +2417,7 @@ export async function spawnAgent(
   if (opts.mcpServersOverride !== undefined) {
     dbApi.setMissionMcpOverride(missionId, opts.mcpServersOverride);
   }
+  for (const event of opts.openingEvents ?? []) dbApi.insertEvent(missionId, event.type, event.payload);
   const resumeSession = resolveSpawnResume(agentName, missionId, opts.explicitResume, opts.backendOverride, ownerUserId);
   bus.publish({ kind: 'mission_started', missionId, agent: agentName, channel: source?.channel ?? null, ownerUserId, at: Date.now() });
   try {
@@ -2340,6 +2425,7 @@ export async function spawnAgent(
       missionId, agentName, message: mission,
       images: opts.images, resumeSession, logUser: true, logMessage: opts.logMessage,
       reportUnsupportedImages: source?.channel.startsWith('plugin:'),
+      welcomeRetry: opts.welcomeRetry,
       origin: opts.origin ?? originFromSpawnSource(source),
       presentation: opts.presentation,
     });
@@ -2372,6 +2458,8 @@ export async function spawnAgent(
  * relaunch and the steer restart, so none of them reads it as a crash.
  */
 function launchFailureCause(err: unknown): InterruptionReason | null {
+  // Nobody is signed in: the provider is out of service, its CLI did not crash.
+  if (err instanceof ProviderSignedOutError) return 'backend_unavailable';
   // Same for a path the fence refuses (`fencePreflight`): the thread's `fence_refused` names it.
   // And for an `env node` CLI with no Node the host vouches for: a replay meets the same machine.
   return err instanceof CwdUnusableError || err instanceof MissionFenceBlockedError || err instanceof NoTrustedNodeError
@@ -2387,12 +2475,15 @@ function launchFailureCause(err: unknown): InterruptionReason | null {
  */
 export class BackendExhaustedError extends Error {
   readonly backend: string;
-  constructor(backend: string) {
+  /** The model refused: the exclusion may cover its quota group alone. */
+  readonly model: string | null;
+  constructor(backend: string, model: string | null = null) {
     // "No quota" only when the provider said so: a breaker cooldown is not a quota (TIM-0111).
     const why = cooldownReason(backend);
     super(`backend ${backend} ${why === 'out of quota' ? 'has no quota' : `is ${why}`} — turn refused before spawn`);
     this.name = 'BackendExhaustedError';
     this.backend = backend;
+    this.model = model;
   }
 }
 
@@ -2520,8 +2611,10 @@ export function missionFenceTarget(input: {
     timonRead: [...(attachments ? [attachments] : []), ...missionTaskAttachmentDirs(input.missionId)],
     // Read again from the agent's config file and the project's row, like
     // `agentCwd`: the folders a person gave the agent or its project, each
-    // checked again at this launch.
-    extraDirs: missionExtraDirs(input.agentName, input.project || null),
+    // checked again at this launch. The task's project counts here as it does
+    // for the backend: a folder the CLI is told of must not be refused by its
+    // fence. `project` above stays the agent's, it opens more than folders.
+    extraDirs: missionExtraDirs(input.agentName, input.project || projectOfTask(taskIdOfMission(dbApi.getMission(input.missionId)))),
   };
 }
 
@@ -2618,10 +2711,19 @@ async function launchMissionProcess(
     // Whatever failed — the plugin's `buildSpawn`, the launcher, the spawn itself — the
     // references of a launch that never reached a process must not outlive it.
     if (seal) closeLaunchSeal(seal);
-    throw err;
+    throw isUsageNotSignedInError(err) ? signedOutLaunch(backend.name, err.message) : err;
   } finally {
     prepared();
   }
+}
+
+/** The provider found no sign-in to launch on: recorded where the next choice of a backend
+ *  reads it, the account's row or the host's verdict, like a turn its CLI refused to authenticate. */
+function signedOutLaunch(backend: string, message: string): ProviderSignedOutError {
+  const { accountId } = splitBackendInstance(backend);
+  if (accountId) setBackendAccountStatus(accountId, 'reauth');
+  else noteProviderSignedOut(backend);
+  return new ProviderSignedOutError(backend, message);
 }
 
 /** How the daemon's runtime is checked before a launch; replaced by a test to simulate a runtime that fails. */
@@ -2899,6 +3001,7 @@ export function mergeMissionSkills(skills: string[] | undefined, extraSkills: st
  * the backend's resume mechanism).
  */
 async function spawnTurn(args: {
+  welcomeRetry?: boolean;
   missionId: string;
   agentName: string;
   message: string;
@@ -2936,6 +3039,7 @@ async function spawnTurn(args: {
   const missionRow = dbApi.getMission(missionId);
   // From the first turn on: the dispatcher links the task to the row only after the spawn (#1366).
   const missionTaskId = taskIdOfMission(missionRow);
+  const taskProject = projectOfTask(missionTaskId);
   // Exclude this turn when deciding whether any prior context survived.
   const historyEventId = dbApi.getLastEventId(missionId);
   assertAccountMayAct(missionRow?.owner_user_id);
@@ -3030,12 +3134,13 @@ async function spawnTurn(args: {
   // goes through cleanly.
   // The registry only records the last failure: the backend is re-tested
   // before the refusal (backend-recheck.ts), never taken at its word.
-  if (await whileTurnPrepares(missionId, () => backendStillDry(cfg.backend, { claimTrial: true }, cfg.model))) {
+  const welcomeRetry = args.welcomeRetry && missionRow?.source_channel === SETUP_CHANNEL;
+  if (await whileTurnPrepares(missionId, () => backendStillDry(cfg.backend, { claimTrial: true, welcomeRetry }, cfg.model))) {
     // The registry knows WHY this backend is sidelined (quota window, account
     // with no credit, circuit breaker): we record that cause rather than
     // flattening all three into a usage limit.
     dbApi.setMissionInterrupted(missionId, interruptionForCooldown(cfg.backend));
-    throw new BackendExhaustedError(cfg.backend ?? 'unknown');
+    throw new BackendExhaustedError(cfg.backend ?? 'unknown', cfg.model ?? null);
   }
   // The mode the backend really honours: one that declares its supported modes
   // (`PermissionStrategy.supportedModes`) runs an `auto` it leaves out in
@@ -3062,14 +3167,14 @@ async function spawnTurn(args: {
   // a file or send what it read — and, below, on a launch with no shell, no file read and no write.
   const readOnlyTools = isConversionSource(missionRow?.source_meta);
   // No screen either: `providerMcpPlan` leaves the computer server out, so the preamble must not describe it.
-  if (readOnlyTools) { cfg.mcp_servers = []; cfg.computer_use = false; }
+  if (readOnlyTools) { cfg.mcp_servers = []; cfg.computer_use = 'off'; }
   // A read-only mission reaches no MCP server either: Timon's own tools write
   // through the API, an agent's server or a connector could write anywhere.
   // The tool that leaves Claude Code's plan mode is refused too: an approved plan would switch the
   // session to a writing mode without a relaunch. A dialect that knows no such tool ignores the name.
   if (readOnlyMission) {
     cfg.mcp_servers = [];
-    cfg.computer_use = false;
+    cfg.computer_use = 'off';
     // The web is a way out: a fetched URL or a search query carries what the mission read.
     cfg.disallowed_tools = [...new Set([...(cfg.disallowed_tools ?? []), 'ExitPlanMode', ...READ_ONLY_WEB_TOOLS])];
   }
@@ -3111,7 +3216,7 @@ async function spawnTurn(args: {
   // A read-only mission keeps none: a pre-allowed write tool must not outlive the `plan` mode.
   if (readOnlyMission) cfg.allowed_tools = [];
   else {
-    const grants = missionGrants(agentName, cfg, forcedSkills, missionRow?.extra_allowed_tools);
+    const grants = missionGrants(agentName, cfg, forcedSkills, missionRow?.extra_allowed_tools, taskProject);
     if (grants.length) cfg.allowed_tools = [...new Set([...(cfg.allowed_tools ?? []), ...grants])];
   }
   // Backend resolved BEFORE the prompt: the preamble describes its
@@ -3140,6 +3245,9 @@ async function spawnTurn(args: {
   const systemPrompt = buildEffectivePrompt(agentName, cfg, backend, message, forcedSkills, {
     readOnly: Boolean(readOnlyMission),
     preamble: storedPreambleMode(missionRow?.preamble),
+    delegated: !!missionRow && isDelegatedJob(missionRow),
+    taskProject,
+    attended: dbApi.missionAttended(missionId),
   });
 
   // Resolve memory dir based on scope. Create it if needed.
@@ -3173,7 +3281,7 @@ async function spawnTurn(args: {
     // A mission that reads no file is handed no folder either (its CLI still gets the `TMPDIR`).
     ...(tmpDir && !readOnlyTools && !readOnlyCommands ? { tmpDir } : {}),
     // Nor does a read-only mission get the agent's extra folders: its working directory is its ground.
-    ...(readOnlyTools || readOnlyMission ? {} : extraDirsOpt(agentName, cfg.project ?? projectFromCwd(cfg.cwd) ?? null, missionId)),
+    ...(readOnlyTools || readOnlyMission ? {} : extraDirsOpt(agentName, projectForMission(cfg, taskProject), missionId)),
     // A backend that cannot use Timon's MCP servers is not handed them.
     // Nor a read-only mission: Timon's own tools write through the API.
     ...(backendCapabilities(backend.name).timonMcp && !readOnlyMission ? {} : { timonMcp: false }),
@@ -3227,6 +3335,8 @@ async function spawnTurn(args: {
   if (!reattach) bus.publish({ kind: 'turn_started', missionId, at: agent.turnSince });
   const logInput = (): void => {
     if (logUser) logUserInput(agent, args.logMessage ?? message, images, origin, args.presentation);
+    // Without an input of its own, a launch replays the turn or moves it to another provider.
+    if (!reattach && !(logUser && typedByPerson(origin))) noteReturnOwed(missionId, origin, !logUser && !!args.onStarted);
   };
   let resolveStart!: () => void;
   let rejectStart!: (err: Error) => void;
@@ -3259,12 +3369,11 @@ async function spawnTurn(args: {
       return true;
     },
   } : undefined;
-  // New turn → new return owed. The flag is per TURN, not per mission: a mission
-  // relaunched in place (`timon send`) must be able to report again. A
-  // reattached session starts no turn: the return it owes, if any, is the
-  // interrupted turn's, already armed before the restart.
+  // The flag is per TURN, not per mission: a mission relaunched in place
+  // (`timon send`) must be able to report again. A reattached session starts no
+  // turn: the return it owes, if any, is the interrupted turn's.
   if (!reattach) {
-    try { dbApi.markMissionReturnNotified(missionId, false); } catch {}
+    openTurn(missionId, origin, dbApi.missionAwaitsSteer(missionId));
     // A new session saves its own state; the previous one's would reattach a
     // session this launch replaced.
     if (remote) dbApi.setMissionRemoteResume(missionId, null);
@@ -3563,7 +3672,7 @@ async function spawnTurn(args: {
         kind: 'mission_complete', missionId, status,
         exitCode: exitCode ?? 1, ts: Date.now(),
       });
-      notifyParentOnComplete(missionId, status);
+      notifyParentOnComplete(missionId, status, intent === 'idle');
       // The mission is over for good: what its CLI started and left running goes with it. A one-shot
       // turn that only ended (the `else` below) keeps it, the next turn resumes the same mission.
       endMissionLeftovers(missionId, agent);
@@ -3745,6 +3854,23 @@ export function registerCompactionHook(hook: CompactionHook | null): void {
   compactionHook = hook;
 }
 
+/** How a message opens its turn, shared by `sendToAgent` and `respawnWithResume`. */
+export type TurnSendOptions = {
+  /** The message is a command of the agent (native compaction). */
+  agentCommand?: boolean;
+  /** A mission without a session continues from its recorded thread; only a
+   *  message written in that thread asks for it (it costs quota). */
+  replayContext?: boolean;
+  /** False for a prompt Timon wrote for the agent alone: the thread keeps no
+   *  user message nobody typed. Default true. */
+  logUser?: boolean;
+  /** The caller already holds the mission in `backendSwitches`, so that nothing
+   *  else gets in between its change and this message. */
+  switchHeld?: boolean;
+  /** The message replays the welcome of the setup mission (`BuildSpawnOpts.welcomeRetry`). */
+  welcomeRetry?: boolean;
+};
+
 export async function sendToAgent(
   missionId: string,
   input: string,
@@ -3753,10 +3879,7 @@ export async function sendToAgent(
   presentation?: PromptPresentation | null,
   /** What the thread keeps instead of `input` (see `spawnTurn`'s `logMessage`). */
   logMessage?: string,
-  /** `agentCommand`: `input` is a command of the agent (native compaction).
-   *  `replayContext`: a mission without a session continues from its recorded
-   *  thread; only a message written in that thread asks for it (it costs quota). */
-  turn: { agentCommand?: boolean; replayContext?: boolean } = {},
+  turn: TurnSendOptions = {},
 ): Promise<SendOutcome> {
   assertLicensedExecution(licenseState());
   {
@@ -3764,7 +3887,9 @@ export async function sendToAgent(
     assertAccountMayAct(sendRow?.owner_user_id);
     assertMissionProjectOpen(sendRow);
   }
-  if (backendSwitches.has(missionId) || compactionHook?.isActive(missionId)) return 'turn_in_flight';
+  const claimed = (): boolean =>
+    (backendSwitches.has(missionId) && !turn.switchHeld) || compactionHook?.isActive(missionId) === true;
+  if (claimed()) return 'turn_in_flight';
   // A new input starts a new turn: a replay still waiting would answer a
   // request nobody is asking any more.
   if (origin?.turn_retry === undefined) cancelTurnRetry(missionId);
@@ -3783,22 +3908,24 @@ export async function sendToAgent(
   }
   if (live) {
     if (live.backend.persistentProcess) {
+      const welcomeRetry = turn.welcomeRetry && dbApi.getMission(missionId)?.source_channel === SETUP_CHANNEL;
       if (isBackendCoolingDownFor(live.backend.name, modelOfAgent(live))
-        && await backendStillDry(live.backend.name, { claimTrial: !live.turnActive }, modelOfAgent(live))) {
+        && await backendStillDry(live.backend.name, { claimTrial: !live.turnActive, welcomeRetry }, modelOfAgent(live))) {
         if (live.turnActive) return 'turn_in_flight';
         dbApi.setMissionInterrupted(missionId, interruptionForCooldown(live.backend.name));
-        throw new BackendExhaustedError(live.backend.name);
+        throw new BackendExhaustedError(live.backend.name, modelOfAgent(live));
       }
       // The re-test may have awaited a usage probe: the process can have
       // exited meanwhile, and a message written to a dead session is lost.
       if (running.get(missionId) !== live) return 'no_live_process';
       if (!live.turnActive && (permissionModeStale(live) || relaunchRequested(live))) {
-        return await relaunchWithPermissionMode(live, cleaned, images, origin, presentation, logMessage);
+        return await relaunchWithPermissionMode(live, cleaned, images, origin, presentation, logMessage, welcomeRetry, turn.logUser);
       }
-      logUserInput(live, logMessage ?? cleaned, images, origin, presentation);
+      if (turn.logUser !== false) logUserInput(live, logMessage ?? cleaned, images, origin, presentation);
       live.session?.send(cleaned, images);
       // New turn starts now — claude will work until it emits `result`.
-      beginTurn(live);
+      beginTurn(live, origin);
+      if (!typedByPerson(origin)) noteReturnOwed(missionId, origin);
       live.budgetSince = live.turnSince;
       return 'delivered';
     }
@@ -3808,7 +3935,7 @@ export async function sendToAgent(
   }
   // Another sender may have claimed the next turn while we waited for exit,
   // before its new process is registered in `running`.
-  if (backendSwitches.has(missionId) || compactionHook?.isActive(missionId)) return 'turn_in_flight';
+  if (claimed()) return 'turn_in_flight';
   // Mission is between turns. For one-shot backends, re-spawn into the
   // same missionId with the provider's session id for context resume.
   const m = dbApi.getMission(missionId);
@@ -3855,11 +3982,12 @@ export async function sendToAgent(
     message: cleaned,
     images,
     resumeSession: m.session_id,
-    logUser: true,
+    logUser: turn.logUser !== false,
     logMessage,
     origin,
     presentation,
     agentCommand: turn.agentCommand,
+    welcomeRetry: turn.welcomeRetry,
   };
   // Two sends can wake on the same exit. Claim the session before the first
   // await in the launch, until the new process is registered in `running`.
@@ -3993,6 +4121,8 @@ async function relaunchWithPermissionMode(
   origin: UserEventOrigin | null | undefined,
   presentation: PromptPresentation | null | undefined,
   logMessage?: string,
+  welcomeRetry?: boolean,
+  logUser = true,
 ): Promise<SendOutcome> {
   const missionId = live.missionId;
   const m = dbApi.getMission(missionId);
@@ -4005,12 +4135,13 @@ async function relaunchWithPermissionMode(
     if (dbApi.getMission(missionId)?.status !== 'running') dbApi.reopenMission(missionId);
     try {
       await spawnTurn({
+        welcomeRetry,
         missionId,
         agentName: m.agent_name,
         message,
         images,
         resumeSession: m.session_id,
-        logUser: true,
+        logUser,
         logMessage,
         origin,
         presentation,
@@ -4072,10 +4203,9 @@ export async function respawnWithResume(
   presentation?: PromptPresentation | null,
   /** What the thread keeps instead of `message` (see `spawnTurn`'s `logMessage`). */
   logMessage?: string,
-  /** Cf. `sendToAgent`. */
-  turn: { agentCommand?: boolean; replayContext?: boolean } = {},
+  turn: TurnSendOptions = {},
 ): Promise<boolean> {
-  if (backendSwitches.has(missionId) || compactionHook?.isActive(missionId)) return false;
+  if ((backendSwitches.has(missionId) && !turn.switchHeld) || compactionHook?.isActive(missionId)) return false;
   const live = running.get(missionId);
   if (live && (!live.terminationIntent || await outliveStoppingProcess(live))) return false; // still alive → sendToAgent
   const m = dbApi.getMission(missionId);
@@ -4091,11 +4221,12 @@ export async function respawnWithResume(
     message,
     images,
     resumeSession: m.session_id,
-    logUser: true,
+    logUser: turn.logUser !== false,
     logMessage,
     origin,
     presentation,
     agentCommand: turn.agentCommand,
+    welcomeRetry: turn.welcomeRetry,
   };
   try {
     // Checked BEFORE the row is reopened or its context replayed (#567): a
@@ -4462,8 +4593,12 @@ export class ContextTooLargeError extends Error {
 
 export type BackendSwitchOutcome = {
   /** `backend` = actual switch. `model` = same backend, we delegated to
-   *  `setMissionModel` (no respawn, no session loss). */
+   *  `setMissionModel` (no session loss). */
   mode: 'backend' | 'model';
+  /** Whether the switch opened a turn, carrying the message it was given. Always
+   *  for another backend. On the same one, false without a message or when
+   *  nothing changed: the message is still the caller's to deliver. */
+  turnStarted: boolean;
   backend: BackendName;
   previousBackend: BackendName;
   model: string | null;
@@ -4753,6 +4888,112 @@ function stopProcessAndWait(agent: RunningAgent, graceMs = PROCESS_EXIT_GRACE_MS
 }
 
 /**
+ * Changes the model of a mission on its own backend, then sends `opts.message`
+ * as the first turn on it: the same conversation, its session resumed.
+ *
+ * The order protects the message. A process that cannot change model live is
+ * stopped first, or it would answer on the model being left (dry, for a quota
+ * fallback). A one-shot CLI still exiting is waited out before the model is
+ * written: what it reports last must not be charged to the new model's quota
+ * group. The mission is held like a backend switch throughout, so a second
+ * refusal of the same turn cannot start another fallback meanwhile.
+ *
+ * Throws when the message did not go out, with the previous model restored.
+ */
+async function switchModelAndSend(
+  m: MissionRow,
+  backend: BackendName,
+  model: string,
+  opts: {
+    message?: string | null;
+    images?: ImageAttachment[];
+    logMessage?: string;
+    inputOrigin?: UserEventOrigin | null;
+    inputPresentation?: PromptPresentation | null;
+  } & SwitchOrigin,
+): Promise<ModelSwitchOutcome> {
+  const missionId = m.id;
+  const refuseBusy = (): void => {
+    if (running.get(missionId)?.turnActive || compactionHook?.isActive(missionId)) {
+      throw new TurnInFlightError(
+        'a turn is in progress — wait for it to finish (or stop it) before changing model',
+      );
+    }
+  };
+  refuseBusy();
+  backendSwitches.add(missionId);
+  try {
+    // Refused while nothing has moved, like a backend switch.
+    const launch = missionLaunchBackend(missionId) ?? backend;
+    if (await backendStillDry(launch, { claimTrial: false }, model)) throw new BackendExhaustedError(launch, model);
+    const first = running.get(missionId);
+    if (first && !first.backend.persistentProcess && !first.turnActive) await waitForOneShotExit(first);
+    // The CLI may have opened a turn of its own during those waits.
+    refuseBusy();
+    const live = running.get(missionId);
+    const cfg = loadConfig(m.agent_name);
+    const cwd = launchCwdOf(m, cfg, backend);
+    if (cwd && !live?.backend.setModel) refuseUnusableCwd(missionId, backend, cwd);
+
+    const before = dbApi.getMission(missionId) ?? m;
+    let stopped = false;
+    const stop = async (agent: RunningAgent): Promise<void> => {
+      stopped = true;
+      agent.switching = true;
+      agent.terminationIntent = 'stopped';
+      await stopProcessAndWait(agent);
+    };
+    let out: ModelSwitchOutcome | null = null;
+    try {
+      if (live && !live.backend.setModel) await stop(live);
+      out = await setMissionModel(missionId, model, opts);
+      if (!out) throw new Error('mission not found');
+      const unconfirmed = out.status === 'persisted' ? running.get(missionId) : undefined;
+      if (unconfirmed) await stop(unconfirmed);
+
+      const turn: TurnSendOptions = {
+        replayContext: true,
+        // Same rule as a backend switch: only an input that has an author is kept.
+        logUser: opts.inputOrigin !== undefined,
+        switchHeld: true,
+      };
+      const input = [opts.message ?? '', opts.images, opts.inputOrigin, opts.inputPresentation, opts.logMessage, turn] as const;
+      const sent = await sendToAgent(missionId, ...input);
+      if (sent === 'delivered') return out;
+      if (sent === 'no_live_process' && await respawnWithResume(missionId, ...input)) return out;
+      throw sent === 'cwd_unusable'
+        ? new Error('the working directory of this mission cannot be used')
+        : new TurnInFlightError('the conversation is busy — the message was not sent, try again in a moment');
+    } catch (err) {
+      // A live process that took the new model keeps it: the row must say so.
+      if (out?.status !== 'applied') {
+        const why = stderrExcerpt((err as Error).message);
+        dbApi.restoreMissionHandover(before);
+        // The thread announced the new model: it must follow the row back.
+        const previous = missionModel(cfg, before);
+        if (out && previous) {
+          logModelSwitch(missionId, {
+            model: previous, previous_model: model, status: 'next_turn', reason: 'the turn on the new model did not start', backend,
+          });
+        }
+        logBackendSwitchFailed(missionId, { backend, previous_backend: backend, model, reason: why });
+        console.warn(`[agent] mission ${missionId.slice(0, 8)}: model switch to ${model} on ${backend} failed, state restored: ${logField(why)}`);
+      }
+      // As for a backend switch: left `running` without its process, the row
+      // would be closed as an orphan.
+      if (stopped && !running.has(missionId) && dbApi.getMission(missionId)?.status === 'running') {
+        const reason = dbApi.finishMission(missionId, 'terminated', 0, 'killed');
+        bus.publish({ kind: 'mission_complete', missionId, status: 'terminated', exitCode: 0, reason });
+        notifyParentOnComplete(missionId, 'terminated', true);
+      }
+      throw err;
+    }
+  } finally {
+    backendSwitches.delete(missionId);
+  }
+}
+
+/**
  * Switches a mission to an OTHER backend without forking it.
  *
  * Session stores are disjoint from one provider to another: no resume is
@@ -4776,6 +5017,9 @@ export async function switchMissionBackend(
     backend: string;
     model?: string | null;
     message?: string | null;
+    /** Images of `message`. They only go through on the same backend: another
+     *  one restarts from a text prompt. */
+    images?: ImageAttachment[];
     /** What the thread keeps of `message`, when the agent reads more than the
      *  human wrote (a posted batch of browser annotations). */
     logMessage?: string;
@@ -4815,15 +5059,18 @@ export async function switchMissionBackend(
     );
   }
 
-  // Same backend: nothing to tear down. A simple model change keeps the
-  // session AND the process — going through the switch would be a
-  // regression.
+  // Same backend: a simple model change keeps the session — going through the
+  // switch would be a regression. A message given with it opens the first turn
+  // on the new model; with nothing to change it is left to the caller, or a
+  // fallback onto the very pair that is dry would loop.
   if (backend === previousBackend) {
-    const out = model && model !== previousModel
-      ? await setMissionModel(missionId, model, opts)
-      : null;
+    const sends = !!opts.message?.trim() || !!opts.images?.length;
+    const out = !model || model === previousModel ? null
+      : sends ? await switchModelAndSend(m, backend, model, opts)
+        : await setMissionModel(missionId, model, opts);
     return {
       mode: 'model',
+      turnStarted: !!out && sends,
       backend,
       previousBackend,
       model: out?.model ?? previousModel,
@@ -4851,8 +5098,8 @@ export async function switchMissionBackend(
   // is, with no notice to take back. Not claiming the trial slot: the spawn
   // this leads to claims it (cf. `backendStillDry`).
   const targetLaunch = resolveLaunchBackend(backend, m.owner_user_id);
-  if (await backendStillDry(targetLaunch.backend, { claimTrial: false }, missionModel(cfg, m))) {
-    throw new BackendExhaustedError(targetLaunch.backend);
+  if (await backendStillDry(targetLaunch.backend, { claimTrial: false }, model)) {
+    throw new BackendExhaustedError(targetLaunch.backend, model);
   }
   // Same place, same reason (#567): a folder gone for good must refuse
   // before the live process is stopped, its backend's scratch folders
@@ -4989,7 +5236,8 @@ export async function switchMissionBackend(
     if (live && before.status === 'running') {
       const stopped = dbApi.finishMission(missionId, 'terminated', 0, 'killed');
       bus.publish({ kind: 'mission_complete', missionId, status: 'terminated', exitCode: 0, reason: stopped });
-      notifyParentOnComplete(missionId, 'terminated');
+      // Nobody stopped the job: what it awaits still resumes the conversation.
+      notifyParentOnComplete(missionId, 'terminated', true);
     }
     throw err;
   }
@@ -4997,6 +5245,7 @@ export async function switchMissionBackend(
 
   return {
     mode: 'backend',
+    turnStarted: true,
     backend,
     previousBackend,
     model,
@@ -5017,6 +5266,10 @@ export async function switchMissionBackend(
  * now names one. Ids only, never a token or a message body.
  */
 export type KillOrigin = {
+  /** Closing a process because its turn failed, not a deliberate stop by the user. */
+  failed?: boolean;
+  /** Only the process goes: the conversation still takes the returns of the tasks it pilots. */
+  resumable?: boolean;
   /** The code path: `DELETE /api/missions/:id`, `kanban: task closed`… */
   source: string;
   /** Who asked, when a request did (`requestActor`). */
@@ -5037,6 +5290,38 @@ export function describeKillOrigin(origin: KillOrigin): string {
     origin.actor ? `actor ${logField(origin.actor)}` : null,
     origin.detail ? `(${logField(origin.detail)})` : null,
   ].filter(Boolean).join(' ');
+}
+
+/** Tasks named in the log line of a stop. The event lists them all. */
+const ORPHANED_TASKS_LOGGED = 10;
+
+/**
+ * Says which open tasks a stop leaves without a pilot, in the log and in the
+ * thread. They are left as they are: another mission can take them over. The
+ * event also tells `wake.ts` not to bring back a pilot stopped on purpose.
+ */
+function reportOrphanedTasks(missionId: string, origin: KillOrigin): void {
+  if (origin.resumable) return;
+  try {
+    // A second stop while the process exits says nothing new.
+    if (dbApi.orphanedTasksStop(missionId)) return;
+    const tasks = dbApi.listOpenTasksOwnedByMission(missionId);
+    if (tasks.length === 0) return;
+    const named = tasks.slice(0, ORPHANED_TASKS_LOGGED).map((t) => `${t.id.slice(0, 8)} ${t.status}`).join(', ');
+    const more = tasks.length > ORPHANED_TASKS_LOGGED ? `, and ${tasks.length - ORPHANED_TASKS_LOGGED} more` : '';
+    console.warn(`[orphaned-tasks] mission ${missionId.slice(0, 8)} stopped with ${tasks.length} open task(s) left without a pilot: ${named}${more}`);
+    const payload = {
+      type: 'orphaned_tasks',
+      mission_status: origin.failed ? 'failed' : 'terminated',
+      source: logField(origin.source),
+      tasks,
+    };
+    const row = dbApi.insertEvent(missionId, 'orphaned_tasks', payload);
+    bus.publish({ kind: 'event', missionId, type: 'orphaned_tasks', timestamp: row.timestamp, payload });
+  } catch (err) {
+    // The mission is already stopped: a note that fails must not make the stop fail.
+    console.warn(`[orphaned-tasks] mission ${missionId.slice(0, 8)}: could not report its open tasks: ${(err as Error).message}`);
+  }
 }
 
 /**
@@ -5063,14 +5348,17 @@ export function killAgent(missionId: string, origin: KillOrigin): 'killed' | 'cl
   if (!agent) {
     const m = dbApi.getMission(missionId);
     if (!m || m.status !== 'running') return abortedCompaction ? 'killed' : 'not_found';
-    const reason = dbApi.finishMission(missionId, 'terminated', 0, 'killed');
-    bus.publish({ kind: 'mission_complete', missionId, status: 'terminated', exitCode: 0, reason });
-    notifyParentOnComplete(missionId, 'terminated');
+    const status = origin.failed ? 'failed' : 'terminated';
+    const exitCode = origin.failed ? 1 : 0;
+    const reason = dbApi.finishMission(missionId, status, exitCode, origin.failed ? 'crash' : 'killed');
+    bus.publish({ kind: 'mission_complete', missionId, status, exitCode, reason });
+    notifyParentOnComplete(missionId, status);
     console.warn(`[kill] mission ${missionId.slice(0, 8)} (${m.agent_name}) had no process — row closed, ${describeKillOrigin(origin)}`);
+    reportOrphanedTasks(missionId, origin);
     return abortedCompaction ? 'killed' : 'closed';
   }
   console.warn(`[kill] mission ${missionId.slice(0, 8)} (${agent.agentName}) stopped, ${describeKillOrigin(origin)}`);
-  agent.terminationIntent = 'stopped'; // deliberate stop → terminal `completed`, not `failed`
+  agent.terminationIntent = origin.failed ? 'bounced' : 'stopped';
   agent.handle.kill('SIGTERM');
   // The backend lets go of what it holds in memory for this process. The
   // per-mission folder stays: it holds codex's rollout, and the mission can
@@ -5078,7 +5366,17 @@ export function killAgent(missionId: string, origin: KillOrigin): 'killed' | 'cl
   // (`stopClosedTaskMission`), and the next message to it resumed a thread
   // whose rollout had just been deleted ("no rollout found", TIM-0111).
   agent.backend.dispose?.(missionId);
+  reportOrphanedTasks(missionId, origin);
   return 'killed';
+}
+
+/** `killAgent`, then the end of its process: for a caller about to start the
+ *  conversation that replaces it. `false` when the process outlived even SIGKILL. */
+export async function killAgentAndWait(missionId: string, origin: KillOrigin): Promise<boolean> {
+  const live = running.get(missionId);
+  killAgent(missionId, origin);
+  if (live) await stopProcessAndWait(live);
+  return !running.has(missionId);
 }
 
 /**
@@ -5179,6 +5477,7 @@ export async function steerMission(
     // The instruction is part of the conversation: it shows in the thread, and a
     // resumed session finds it in the transcript.
     logUserInput(live, cleaned, undefined, origin ?? null, presentation ?? null);
+    if (!typedByPerson(origin)) noteReturnOwed(missionId, origin);
     return { outcome: 'steered', method: 'live' };
   }
 
@@ -5204,6 +5503,41 @@ export async function steerMission(
   }
 
   return restartTurnWith(live, cleaned, images, origin, presentation);
+}
+
+/**
+ * How a message would reach a mission right now. `idle`: no turn runs. `stdin`:
+ * a persistent line CLI reads what is written to it between two steps, so as
+ * soon as the tool call in progress returns. `closed`: nothing is read before
+ * the turn ends (one process per turn, or a session that queues its prompts).
+ */
+export function midTurnInput(missionId: string): 'idle' | 'stdin' | 'closed' {
+  const live = running.get(missionId);
+  if (!live?.turnActive) return 'idle';
+  return live.backend.persistentProcess && !live.session?.speaksProtocol ? 'stdin' : 'closed';
+}
+
+/**
+ * Records a person's message whose text the agent reads elsewhere, in the result
+ * of the tool call its turn is waiting on (`form-delivery.ts`): in the thread it
+ * is a message like any other, sent once. False when no turn is there to read it.
+ */
+export function recordMidTurnMessage(
+  missionId: string,
+  text: string,
+  origin?: UserEventOrigin | null,
+  presentation?: PromptPresentation | null,
+): boolean {
+  assertLicensedExecution(licenseState());
+  const mission = dbApi.getMission(missionId);
+  assertAccountMayAct(mission?.owner_user_id);
+  assertMissionProjectOpen(mission);
+  const live = running.get(missionId);
+  if (!live?.turnActive || live.terminationIntent || live.switching) return false;
+  if (backendSwitches.has(missionId) || compactionHook?.isActive(missionId)) return false;
+  logUserInput(live, text.replace(/\n+$/, ''), undefined, origin, presentation);
+  openTurn(missionId, origin, true);
+  return true;
 }
 
 /** How long a steered protocol turn may take to acknowledge its cancel. */
@@ -5509,22 +5843,26 @@ function noteFenceRefusalIn(agent: RunningAgent, output: string, readOnly = fals
   return refusal;
 }
 
+/** What a tool call is, as far as reading a fence refusal in its result goes (`noteFenceToolCalls`). */
+type FenceToolCall = { mcp: boolean; readOnly: boolean; fileRead: boolean };
+
 /**
  * Remembers what each tool call of an `assistant` event is, so its result can be read
  * accordingly: the output of an MCP tool (`mission_status` carries another mission's text) is
- * never scanned, and a call that writes nothing cannot have been refused a write.
+ * never scanned, a call that writes nothing cannot have been refused a write, and what a
+ * file-read tool returns when it succeeds is the file's own content.
  */
 function noteFenceToolCalls(agent: RunningAgent, payload: unknown): void {
   const content = (payload as { message?: { content?: unknown } } | null)?.message?.content;
   if (!Array.isArray(content)) return;
-  const calls = agent.fenceToolCalls ?? new Map<string, { mcp: boolean; readOnly: boolean }>();
+  const calls = agent.fenceToolCalls ?? new Map<string, FenceToolCall>();
   agent.fenceToolCalls = calls;
-  for (const block of content as Array<{ type?: unknown; id?: unknown; name?: unknown; input?: unknown }>) {
+  for (const block of content as Array<{ type?: unknown; id?: unknown; name?: unknown; input?: unknown; acp_kind?: unknown }>) {
     if (block?.type !== 'tool_use' || typeof block.id !== 'string' || typeof block.name !== 'string') continue;
     if (calls.size >= 200) calls.delete(calls.keys().next().value as string);
     let readOnly = false;
     try { readOnly = writeTargetsOf(block.name, block.input, agent.writeScope?.cwd ?? process.cwd()).length === 0; } catch { /* unknown shape: not read-only */ }
-    calls.set(block.id, { mcp: block.name.startsWith('mcp__'), readOnly });
+    calls.set(block.id, { mcp: block.name.startsWith('mcp__'), readOnly, fileRead: isFileReadCall(block) });
   }
 }
 
@@ -5592,11 +5930,13 @@ export function missionWriteScope(missionId: string): WriteScope | null {
     cwdOverride: mission.cwd_override, agentCwd: cfg.cwd,
     taskProject: projectOfTask(mission.task_id), agentProject: cfg.project,
   });
-  const agentProject = cfg.project ?? projectFromCwd(cfg.cwd) ?? null;
+  // From the mission's folder, like the launch: an agent's own folder does not
+  // decide for a task that runs in a worktree of another project.
+  const project = projectForMission({ project: cfg.project, cwd: cwd ?? undefined }, projectOfTask(taskIdOfMission(mission)));
   return {
     cwd,
     projects: scopeProjects(mission.task_id, cfg.project, cfg.cwd ?? null, cwd),
-    extraDirs: missionExtraDirs(mission.agent_name, agentProject),
+    extraDirs: missionExtraDirs(mission.agent_name, project),
     seriesId: pilotSeriesOf(missionId) ?? null,
     tmpDir: missionTmpPath(TIMON_HOME, missionId),
   };
@@ -5621,12 +5961,8 @@ export function missionPermissionModel(missionId: string): PermissionModel | nul
  * DIED. Posted to its inbox via `agent_messages` → the pilot sees it on its next
  * wake-up and can react (check the result, chain the follow-up).
  *
- * This is the FALLBACK path, no longer the nominal one: a mission that finished
- * its turn has already reported (`wake.ts handleMissionTurnComplete`, or
- * `handleTaskDone` when it ran a task), and `enqueueMissionReturn` stays silent
- * on the strength of `missions.return_notified`. What is left here is exactly
- * the death that follows NO complete turn — crash, SIGTERM mid-turn, `killAgent`
- * — which is the only case where the pilot still has everything to learn.
+ * The fallback must distinguish a stop from releasing an idle process.
+ * Both end as terminated, but only a stop interrupts delegated work.
  *
  * All errors are caught locally: a failing notification must NEVER block a
  * mission's cleanup.
@@ -5634,9 +5970,10 @@ export function missionPermissionModel(missionId: string): PermissionModel | nul
 function notifyParentOnComplete(
   missionId: string,
   status: 'completed' | 'failed' | 'terminated',
+  idle = false,
 ): void {
   try {
-    enqueueMissionReturn(missionId, status);
+    enqueueMissionReturn(missionId, status, idle);
   } catch (err) {
     process.stderr.write(
       `[notify] failed for ${missionId.slice(0, 8)}: ${(err as Error).message}\n`,
@@ -5669,7 +6006,7 @@ export function runningCountForAgent(agentName: string): number {
 export async function restartMissionProcess(missionId: string, waitMs = 10_000): Promise<boolean> {
   const ra = running.get(missionId);
   if (!ra) return false;
-  ra.terminationIntent = 'stopped'; // a relaunch, not an error
+  ra.terminationIntent = 'idle'; // a relaunch: only the process goes, not the job
   ra.handle.kill('SIGTERM');
   const deadline = Date.now() + waitMs;
   while (running.get(missionId) === ra && Date.now() < deadline) {
@@ -5683,7 +6020,7 @@ export function killRunningForAgent(agentName: string, opts: { except?: string }
   for (const [missionId, ra] of running) {
     // `except`: the mission whose own tool call made the change, still waiting for its answer.
     if (ra.agentName === agentName && missionId !== opts.except) {
-      ra.terminationIntent = 'stopped'; // config reload, not an error
+      ra.terminationIntent = 'idle'; // config reload: only the process goes, not the job
       ra.handle.kill('SIGTERM');
       n++;
       // We don't delete from `running` here — the exit handler will fire
@@ -5822,9 +6159,8 @@ const AUTONOMOUS_CHANNELS = new Set([
   // behind it either: without this a sub-mission stayed alive
   // indefinitely after its turn ended (incident 2026-07-27: a
   // coder held a process for 12h after delivering). The idle
-  // reap only frees the SLOT: the return went out at the end of the turn
-  // (`wake.ts handleMissionTurnComplete`), so the `terminated` it produces
-  // notifies nothing — `missions.return_notified` has already been posted.
+  // reap only frees the slot. A mission still waiting for delegated work
+  // can resume in place when its next return arrives.
   'agent',
 ]);
 
@@ -5983,8 +6319,9 @@ export async function reattachRemoteMissions(): Promise<Set<string>> {
 }
 
 /**
- * Boot sweep: fails every mission a previous daemon left `running`, except the
+ * Boot sweep: ends every mission a previous daemon left `running`, except the
  * remote ones this boot reattached (`keep`), and announces each end on the bus.
+ * A mission cut at work fails; one idle between two turns ends without a cause.
  *
  * A mission whose turn was still open also gets a persisted `turn_interrupted`
  * (reason `daemon_restarted`) BEFORE its end is announced (TIM-0119). The bus
@@ -6014,8 +6351,8 @@ export function sweepZombieMissions(keep: ReadonlySet<string> = new Set(), boote
       reason: 'daemon_restarted',
     });
   }
-  for (const { id, reason } of swept) {
-    bus.publish({ kind: 'mission_complete', missionId: id, status: 'failed', exitCode: -1, reason });
+  for (const { id, status, exitCode, reason } of swept) {
+    bus.publish({ kind: 'mission_complete', missionId: id, status, exitCode, reason });
   }
   return swept.map((s) => s.id);
 }
@@ -6060,7 +6397,7 @@ export function reapStaleMissions(processTable?: readonly ProcessEntry[], now = 
         ? liveDone && !live.switching && !live.terminationIntent
         : now - (dbApi.lastEventAt(m.id) ?? m.started_at) >= REAP_ORPHAN_GRACE_MS();
       if (canClose && workflowMissionDone(m, run)) {
-        killAgent(m.id, { source: 'workflow: work ended' });
+        killAgent(m.id, { source: 'workflow: work ended', resumable: true });
         idled++;
         continue;
       }
@@ -6089,7 +6426,7 @@ export function reapStaleMissions(processTable?: readonly ProcessEntry[], now = 
         dbApi.confirmClosureIgnoredReap(m.id);
         const reason = dbApi.finishMission(m.id, 'terminated', 0, 'killed');
         bus.publish({ kind: 'mission_complete', missionId: m.id, status: 'terminated', exitCode: 0, reason });
-        notifyParentOnComplete(m.id, 'terminated');
+        notifyParentOnComplete(m.id, 'terminated', true);
         console.log(
           `[reaper] autonomous one-shot mission ${m.id.slice(0, 8)} (${m.agent_name}, ${backendName}) ` +
             `has no process, idle for ${Math.round((now - lastActivity) / 60000)} min → terminated`,
@@ -6351,21 +6688,10 @@ export type AgentSummary = {
   created_by: string | null;
   /** Folders outside `cwd` its missions may read or write (`agent-extra-dirs.ts`), as stored. */
   extra_dirs: AgentExtraDir[];
-  /** Whether a person let this agent control the host's screen, mouse and keyboard. */
-  computer_use: boolean;
-  /** Applications the agent may control while computer use is on, each with the mode it is driven in. */
-  computer_use_apps: ComputerUseApp[];
-  /**
-   * The default mode of a bare name: 'background' = accessibility only, the user's screen, mouse and keyboard
-   * are never touched; 'virtual' = the application's own window, the user keeps the real pointer and keyboard.
-   */
-  computer_use_mode: ComputerUseMode;
+  /** What a person let this agent do with the computer it drives: nothing, look, or look and act. */
+  computer_use: ComputerUseLevel;
   /** Device id of the machine whose screen this agent controls; null = the machine it runs on. */
   computer_use_machine: string | null;
-  /** Every application is allowed but the excluded ones; only a person turns it on. */
-  computer_use_all_apps: boolean;
-  /** Never driven while `computer_use_all_apps` is on; the defaults until a person edits them. */
-  computer_use_excluded_apps: string[];
 };
 
 export type AgentDetails = AgentSummary & { system_prompt: string };
@@ -6444,12 +6770,8 @@ export function getAgent(name: string): AgentDetails | null {
     reasoning_effort: cfg.reasoningEffort ?? null,
     created_by: cfg.created_by ?? null,
     extra_dirs: storedExtraDirs(cfg),
-    computer_use: cfg.computer_use === true,
-    computer_use_apps: storedComputerUseApps(cfg),
-    computer_use_mode: storedComputerUseMode(cfg),
+    computer_use: storedComputerUse(cfg),
     computer_use_machine: storedComputerUseMachine(cfg),
-    computer_use_all_apps: storedComputerUseAllApps(cfg),
-    computer_use_excluded_apps: storedComputerUseExcludedApps(cfg),
   };
 }
 
@@ -6542,13 +6864,15 @@ export function upsertAgent(input: {
     // tool denials, which must survive unless explicitly replaced or cleared.
     for (const key of [
       'reports_to', 'team', 'orchestrator', 'orchestrates', 'directives', 'created_by', 'uid',
-      'look', 'avatar', 'extra_dirs', 'computer_use', 'computer_use_apps', 'computer_use_mode',
-      'computer_use_all_apps', 'computer_use_excluded_apps', 'computer_use_machine', 'display_name',
+      'look', 'avatar', 'extra_dirs', 'computer_use_machine', 'display_name',
       'memory_scope', 'disallowed_tools', 'no_account_connectors',
     ] as const) {
       if (!(key in config) && current[key] !== undefined) (config as Record<string, unknown>)[key] = current[key];
     }
+    // Read through its migration: the applications that decide it are not carried over.
+    if (config.computer_use === undefined && current.computer_use !== undefined) config.computer_use = storedComputerUse(current);
   }
+  settleComputerUse(config);
   // Null or an empty id points the agent back at its own machine: the key is dropped, not stored.
   if ('computer_use_machine' in config && storedComputerUseMachine(config) === null) delete config.computer_use_machine;
   settleLook(config, before?.config.look);
@@ -6705,6 +7029,7 @@ export function patchAgentConfig(
   if ('avatar' in patch && fields.avatar === undefined) delete next.avatar;
   if ('display_name' in patch && fields.display_name === undefined) delete next.display_name;
   delete next.skills;
+  settleComputerUse(next);
   if ('computer_use_machine' in patch && storedComputerUseMachine(next) === null) delete next.computer_use_machine;
   writeSkillsOf(name, sentSkills, current.skills);
   writeFileSync(agentConfig(name), JSON.stringify(next, null, 2));
@@ -6761,6 +7086,8 @@ export function deleteAgent(name: string, opts: { purge?: boolean; deletedBy?: s
   // An agent recreated under the same name must not inherit what its owner
   // once let the old one do without asking.
   dbApi.deleteApprovalRulesForAgent(name);
+  // Nor its place in the TIMs lists, or its absence from them.
+  dbApi.dropAgentFromTimsLists(name);
   // Same for what it was given access to (TODO #668): a secret or a browser
   // profile is granted by name, so a grant left behind would open it to the
   // next agent of that name. Not kept for a restore either: giving them back
@@ -7331,8 +7658,8 @@ checks so you can't accidentally clobber an agent on create:
 
 \`\`\`bash
 # Create (fails if the agent already exists). Prompt comes from stdin
-# (heredoc) or --prompt-file PATH. Config flags are optional.
-timon agent create codex_helper \\
+# (heredoc, with --prompt-stdin) or --prompt-file PATH. Config flags are optional.
+timon agent create codex_helper --prompt-stdin \\
   --backend codex \\
   --permission-mode auto \\
   --cwd "${exampleCwd}" <<'PROMPT'
@@ -7340,8 +7667,8 @@ You are a coding sidekick. Be terse.
 PROMPT
 
 # Update (fails if the agent doesn't exist). Pass only the fields to
-# change — others are preserved. Omit stdin/--prompt-file to leave the
-# system prompt untouched.
+# change — others are preserved. Next to them, the system prompt changes
+# only with --prompt-file or --prompt-stdin.
 timon agent update codex_helper --model <slug listed by \`timon backends\`>
 \`\`\`
 
@@ -7474,6 +7801,21 @@ function listedAgentFolders(): string[] {
   );
 }
 
+const listedProjectOf = (cfg: AgentConfig): string | null => cfg.project ?? projectFromCwd(cfg.cwd);
+
+/** The `project` that `listAgents` gives an agent, reading its config file alone. Null for an unknown agent. */
+export function listedAgentProject(name: string): string | null {
+  // The exact folder name, as in the list: a case-insensitive disk would answer for another spelling.
+  if (!isValidAgentName(name) || findAgentFolder(name) !== name) return null;
+  return listedProjectOf(loadListedAgentConfig(name));
+}
+
+/** The same for every agent. `listAgents` also builds each one's profile, skills and
+ *  servers: ~100 ms for 150 agents, on the event loop. */
+export function listedAgentProjects(): Map<string, string | null> {
+  return new Map(listedAgentFolders().map((name) => [name, listedProjectOf(loadListedAgentConfig(name))]));
+}
+
 /** Agents per backend id, as `listAgents` would count them (same folders, same
  *  implicit default), without building every agent's profile or reading skills. */
 export function agentBackendCounts(): Map<string, number> {
@@ -7518,7 +7860,7 @@ export function listAgents(): AgentSummary[] {
       has_system_prompt: existsSync(agentSystemPrompt(name)),
       reports_to: cfg.reports_to,
       team: cfg.team ?? null,
-      project: cfg.project ?? projectFromCwd(cfg.cwd),
+      project: listedProjectOf(cfg),
       memory_scope: cfg.memory_scope ?? 'NONE',
       ephemeral: cfg.ephemeral === true,
       orchestrator: cfg.orchestrator === true || cfg.role === 'orchestrator',
@@ -7536,12 +7878,8 @@ export function listAgents(): AgentSummary[] {
       reasoning_effort: cfg.reasoningEffort ?? null,
       created_by: cfg.created_by ?? null,
       extra_dirs: storedExtraDirs(cfg),
-      computer_use: cfg.computer_use === true,
-      computer_use_apps: storedComputerUseApps(cfg),
-      computer_use_mode: storedComputerUseMode(cfg),
+      computer_use: storedComputerUse(cfg),
       computer_use_machine: storedComputerUseMachine(cfg),
-      computer_use_all_apps: storedComputerUseAllApps(cfg),
-      computer_use_excluded_apps: storedComputerUseExcludedApps(cfg),
     });
   }
   return out;
@@ -7936,7 +8274,12 @@ function openMissionSession(
     emit,
     requestPermission: host.requestPermission,
     onTurnStart: () => {
-      if (!agent.turnActive) bus.publish({ kind: 'turn_started', missionId, at: Date.now() });
+      if (!agent.turnActive) {
+        // The agent can open this turn itself. That asks for no new return, but
+        // one still owed must not leave in the middle of it.
+        try { dbApi.openMissionTurn(missionId, false); } catch {}
+        bus.publish({ kind: 'turn_started', missionId, at: Date.now() });
+      }
       agent.quotaTurnEnded = false;
       agent.turnActive = true;
       agent.turnSince = Date.now();
@@ -7966,6 +8309,7 @@ function fallbackRejectedChat(agent: RunningAgent): void {
   // Task and workflow runners own their retries and terminal transitions.
   if (!mission || mission.status !== 'running' || mission.task_id || mission.workflow_run_id
       || dbApi.getTaskByMission(agent.missionId)) return;
+  if (keepsChosenAi(mission)) return;
   const target = fallbackFor(agent.backend.name, {
     seriesId: dbApi.seriesIdForMission(agent.missionId) ?? agent.missionId,
     scope: 'orchestrator',
@@ -7985,11 +8329,33 @@ function fallbackRejectedChat(agent: RunningAgent): void {
   });
 }
 
+/** `origin` names the sender of every input but a person's. */
+function typedByPerson(origin: UserEventOrigin | null | undefined): boolean {
+  return !origin?.from || isChromeOrigin(origin);
+}
+
+/** Record that a turn opens. `redirects`: the input joins the turn in progress. A
+ *  person who redirects the agent does not ask it to answer its pilot twice. */
+function openTurn(missionId: string, origin: UserEventOrigin | null | undefined, redirects: boolean): void {
+  try { dbApi.openMissionTurn(missionId, !(redirects && typedByPerson(origin))); } catch {}
+}
+
+/** The input is stored: the mission may owe its pilot a return (`mission-wait.ts`). */
+function noteReturnOwed(missionId: string, origin: UserEventOrigin | null | undefined, resumed = false): void {
+  try {
+    // A chat reports to nobody at the end of its turns.
+    const m = dbApi.getMission(missionId);
+    if (m && isAutonomousMission(m)) recordTurnInput(missionId, origin, resumed);
+  } catch (err) {
+    console.warn(`[return] ${missionId.slice(0, 8)}: ${(err as Error).message}`);
+  }
+}
+
 /** A turn begins on a live persistent process, whoever opened it. */
-function beginTurn(live: RunningAgent): void {
-  // Same rearming as at spawn: this turn owes its own return.
-  try { dbApi.markMissionReturnNotified(live.missionId, false); } catch {}
+function beginTurn(live: RunningAgent, origin?: UserEventOrigin | null): void {
   const wasActive = live.turnActive;
+  // Same rearming as at spawn.
+  openTurn(live.missionId, origin, wasActive);
   live.turnActive = true;
   live.turnSince = Date.now();
   if (!wasActive) bus.publish({ kind: 'turn_started', missionId: live.missionId, at: live.turnSince });
@@ -8021,6 +8387,8 @@ function selfOpenedTurn(agent: RunningAgent, type: string): boolean {
 
 function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   const { type, payload } = ev;
+  // Only the host's checked media route can put a file in a messaging reply.
+  if (type === 'media') return;
   // The session driver's `onActivity` already stamped the raw line; this covers a
   // protocol driver, which emits events and has no raw line to report.
   agent.lastOutputAt = Date.now();
@@ -8220,6 +8588,11 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   // on: the 30-day retention and a disconnect erase them by that mark.
   if (type === 'assistant') noteGoogleToolUses(agent.missionId, payload);
   else if (type === 'user') stored = markGoogleToolResults(agent.missionId, stored);
+  // Before the row of the `result`: the last event of an ended turn stays its
+  // `result` (the death autopsy reads it), and "repeated" looks at the previous one.
+  // A turn we were cutting anyway is our gesture, not a silent agent.
+  const idleStop = type === 'result' && !steered && !echo && !agent.terminationIntent ? idleStopOf(payload) : null;
+  if (idleStop) journalIdleStop(agent, idleStop, replaying);
   // What the previous `result` saved, read before this one replaces it (token budget baseline).
   const tokenBudget = settingNum('TIMON_MISSION_TOKEN_BUDGET');
   const prior = type === 'result' && tokenBudget > 0 ? dbApi.getMission(agent.missionId) : undefined;
@@ -8268,9 +8641,10 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   // right after the output that met it, instead of only when a turn bounces (TODO #1167). Outside a
   // turn a tool output is history, not something this process just met.
   if (type === 'user' && agent.turnActive && agent.fence?.state === 'fenced') {
-    for (const { id, text } of toolResultEntries(payload)) {
+    for (const { id, text, isError } of toolResultEntries(payload)) {
       const call = id ? agent.fenceToolCalls?.get(id) : undefined;
-      if (call?.mcp) continue;
+      // A file read that succeeded returns the file: a refusal it quotes was never met here (#845).
+      if (call?.mcp || (call?.fileRead && !isError)) continue;
       if (noteFenceRefusalIn(agent, text, call?.readOnly ?? false)) break;
     }
   }
@@ -8341,6 +8715,21 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     missionId: agent.missionId, type, ts: row.timestamp, payload: stored,
   });
   if (type === 'result') fallbackRejectedChat(agent);
+}
+
+/** One event per turn stopped for its silence, in the journal and on the bus:
+ *  `wake.ts` decides whether the mission's pilot has to hear of it. */
+function journalIdleStop(agent: RunningAgent, stop: IdleStop, retrying: boolean): void {
+  const { missionId } = agent;
+  const payload: IdleTimeoutEvent = {
+    type: IDLE_TIMEOUT, idle_ms: stop.idle_ms, retrying, repeated: dbApi.lastIdleStop(missionId) !== null,
+  };
+  console.warn(
+    `[idle-timeout] ${missionId.slice(0, 8)} (${agent.agentName}, ${agent.backend.name}) turn stopped, silent ${silenceText(stop)}`
+    + (retrying ? ', Timon replays it' : ''),
+  );
+  const row = dbApi.insertEvent(missionId, IDLE_TIMEOUT, payload);
+  bus.publish({ kind: 'event', missionId, type: IDLE_TIMEOUT, timestamp: row.timestamp, payload, id: row.id });
 }
 
 /* ── Replaying a turn the provider dropped (TODO #459) ──────────────────── */

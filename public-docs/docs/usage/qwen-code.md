@@ -54,10 +54,13 @@ In **Auto**, Qwen Code's own judge decides. Reads and edits inside the project g
 
 What Qwen Code asks about appears as an **Allow / Deny** card, or is settled by Timon's permission mode without one, like on the other backends. When Qwen Code offers it, **Always allow** lets Qwen Code remember the approval on its side.
 
+A tool listed whole in the agent's `disallowed_tools` (`Bash`, `WebFetch`…) is not offered to the model at all: Timon passes it to Qwen Code with `--exclude-tools`. Qwen Code groups some tools: refusing `Edit` also removes file writing, and refusing `Read` also removes search and folder listing. A rule on some calls only, such as `Bash(rm *)`, leaves the tool available, and Timon applies it when Qwen Code asks. For the sessions it starts, Timon also turns off Qwen Code's follow-up suggestions and its automatic memory (auto-memory and auto-dream), which would send extra requests after every answer. Your own Qwen Code settings files are not changed.
+
 Replies stream into the chat and tool calls appear with their results. **Stop** in a chat ends the current turn and keeps the conversation; after a restart, the mission reopens its Qwen Code session. Timon's own tools (Kanban, questions, missions, memory) and the MCP servers configured for the agent, stdio and HTTP, reach Qwen Code.
 
 ## Limitations
 
 - **Not yet tried on a tester's own account.** Timon was checked against Qwen Code 0.28.4 and a scripted stand-in, not a full session on a Qwen OAuth or Coding Plan account, so a first mission may still fail. How Qwen Code's **Auto** classifier behaves when Timon drives it follows Qwen Code's documentation and has not been measured yet. Report what you see.
+- **Repeated requests are not shown.** When a model takes longer to start answering than Qwen Code's time limit, Qwen Code sends the same request again without telling Timon: the mission only shows as running. With a slow local model, raise the limit in Qwen Code's own settings: `model.generationConfig.timeout`, in milliseconds, or the `generationConfig` of that model if you listed it under `modelProviders`.
 - **No live model switch.** A model change applies from the next session.
 - **No quota gauge.** Timon does not display your remaining usage.

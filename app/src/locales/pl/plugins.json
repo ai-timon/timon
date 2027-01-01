@@ -132,15 +132,15 @@
     "modules": {
       "@timon/db": {
         "label": "Baza danych",
-        "description": "Magazyn SQLite i jego zimne archiwum. Wszystko inne go wstrzykuje, aby schemat był aktualny przed pierwszym odczytem."
+        "description": "Przechowuje Twoje dane na tym komputerze."
       },
       "@timon/settings": {
         "label": "Ustawienia",
-        "description": "Strona ustawień produktu i tabela, z której czytają inne moduły."
+        "description": "Strona ustawień Timon."
       },
       "@timon/http": {
         "label": "HTTP i statystyki",
-        "description": "Wspólna aplikacja Express, uwierzytelnianie proxy UI i panel statystyk."
+        "description": "Udostępnia interfejs i pokazuje statystyki aktywności."
       },
       "@timon/users": {
         "label": "Konto",
@@ -148,39 +148,43 @@
       },
       "@timon/plugins": {
         "label": "Marketplace",
-        "description": "Wymienia dołączone moduły i pakiety zewnętrzne oraz zapisuje ich stan wł./wył."
+        "description": "Pozwala przeglądać wtyczki i moduły oraz włączać je i wyłączać."
       },
       "@timon/secrets-vault": {
         "label": "Sekrety",
-        "description": "Zapieczętowany sejf sekretów. Wartości nigdy nie opuszczają demona jawnym tekstem."
+        "description": "Przechowuje zaszyfrowane hasła i klucze."
       },
       "@timon/ui-layout": {
         "label": "Układ",
-        "description": "Obudowa aplikacji: nawigacja, górny pasek, szyny kokpitu, warstwa nakładek. Wymienna — zajmuje slot root."
+        "description": "Układa ekrany: menu, górny pasek i kolumny."
       },
       "@timon/ui-theme": {
         "label": "Motyw",
-        "description": "Tokeny kolorów produktu. Zajmuje slot theme; wyłączenie go zostawia obudowę bez kolorów."
+        "description": "Kolory Timon."
       },
       "@timon/backends": {
         "label": "Dostawcy LLM",
-        "description": "Katalog dostawców modeli językowych i ich poświadczeń."
+        "description": "Łączy dostawców AI, na których działają Twoi agenci."
       },
       "@timon/agents": {
         "label": "Agenci",
-        "description": "Lista agentów, umiejętności i serwery MCP. Strony: /agents, /skills, /mcp."
+        "description": "Twoi agenci, ich skille i połączenia."
       },
       "@timon/missions": {
         "label": "Misje",
-        "description": "Uruchamia, śledzi i zapisuje misje. Strony: /missions, /multichat, /messages."
+        "description": "Uruchamia, śledzi i przechowuje rozmowy Twoich agentów."
       },
       "@timon/web-app": {
         "label": "Aplikacja webowa",
-        "description": "Uruchamia UI Next.js jako proces potomny demona zamiast przez Compose."
+        "description": "Uruchamia interfejs WWW Timon."
       },
       "@timon/marketplace": {
         "label": "Katalog wtyczek",
-        "description": "Przegląda podpisany przez Timon katalog wtyczek online na timon-ai.com i przechowuje go do użytku offline. Po wyłączeniu nic nie łączy się ze stroną, a Marketplace pokazuje tylko zainstalowane wtyczki."
+        "description": "Internetowy katalog wtyczek. Po wyłączeniu Timon nigdy się z nim nie łączy."
+      },
+      "@timon/updates": {
+        "label": "Aktualizacje Timon",
+        "description": "Informuje o nowej wersji Timon, nie wysyłając nic o Tobie."
       }
     },
     "install": {
@@ -312,6 +316,8 @@
       "title": "Uruchamianie misji",
       "lead": "Każda uruchomiona misja zużywa subskrypcje AI tego komputera.",
       "quota": "Najwyżej {max, plural, one {# misja} few {# misje} many {# misji} other {# misji}} na {minutes} min, wspólny limit wszystkich wtyczek.",
+      "quotaOwn": "Najwyżej {max, plural, one {# misja} few {# misje} many {# misji} other {# misji}} na {minutes} min, osobny limit tej wtyczki.",
+      "quotaUnlimited": "Bez limitu liczby misji.",
       "allow": "Zezwól na uruchamianie misji",
       "allowHint": "Bez zaznaczenia pierwsza misja zostanie odrzucona, a karta poprosi o decyzję. Możesz zezwolić później na stronie szczegółów.",
       "state": {
@@ -437,6 +443,7 @@
         "backends": "Czytać lub dodawać dostawców AI",
         "workflows": "Czytać lub uruchamiać przepływy pracy",
         "transports": "Dodać sposób przenoszenia wiadomości",
+        "contracts": "Współpracować z innymi wtyczkami przez wspólny kontrakt",
         "connections": "Czytać lub zarządzać połączeniami z usługami zewnętrznymi",
         "webhooks": "Odbierać wywołania z usług zewnętrznych",
         "agents": "Czytać lub zarządzać agentami",
@@ -454,8 +461,51 @@
         "chat": "Dodawać do czatu multimedia lub polecenia",
         "onboarding": "Czytać Twoje odpowiedzi z wprowadzenia",
         "dictation": "Udostępniać silnik dyktowania",
+        "callSphere": "Rysowanie kuli rozmów głosowych",
+        "dataSources": "Dostarczanie danych na żywo do Twoich pustych widżetów",
         "forge": "Czytać lub proponować zmiany na platformach z kodem",
-        "google": "Używać Twojego połączenia z Google"
+        "google": "Używać Twojego połączenia z Google",
+        "approvals": "Widzieć zatwierdzenia czekające na jej własnych zadaniach",
+        "kanbanPipelines": "Czytać lub zmieniać potoki Kanban albo dodawać do nich kroki",
+        "voiceEngine": "Słyszeć Twój głos i mówić podczas rozmów",
+        "speechEngine": "Czytać odpowiedzi na głos",
+        "callBubble": "Pokazywać dymek rozmowy i czytać ostatnie wypowiedzi"
+      },
+      "beta": "Beta",
+      "checksTitle": "Sprawdzone na tym komputerze",
+      "checks": {
+        "indexSigned": "Wpis w katalogu jest podpisany przez Timon i aktualny",
+        "archiveDigest": "Pobrany plik jest identyczny z podpisanym przez katalog",
+        "packageSignature": "Pliki mają podpis katalogu ({keyId})",
+        "publisherSignature": "Wydawca podpisał to, co wysłał",
+        "notRevoked": "Nieunieważniona",
+        "compatible": "Działa z tym Timon (Node {node})",
+        "reviewed": "Kod przejrzał człowiek",
+        "automated": "Bez przeglądu przez człowieka: tylko automatyczne kontrole"
+      },
+      "childAbsent": "Nie ma jej w katalogu: pakiet instaluje się bez niej.",
+      "childGrantsLater": "To kliknięcie niczego jej nie przyznaje: o to, czego potrzebuje, zapyta jej własna strona.",
+      "childRefused": {
+        "revoked": "Unieważniona przez katalog: nie zostanie zainstalowana.",
+        "other": "Niedostępna na tym komputerze: nie zostanie zainstalowana."
+      },
+      "childrenTitle": "Instalowane też z katalogu",
+      "errors": {
+        "catalog-off": "Katalog wtyczek jest wyłączony w tym Timon.",
+        "catalog-empty": "Katalog wtyczek nie został jeszcze odczytany. Spróbuj za chwilę.",
+        "not-in-catalog": "Tej wtyczki nie ma w katalogu.",
+        "version-not-found": "Katalog nie oferuje tej wersji.",
+        "yanked": "Wydawca wycofał tę wersję.",
+        "revoked": "Katalog unieważnił tę wtyczkę: nie zostanie zainstalowana.",
+        "incompatible": "Ta wersja nie działa z tym Timon.",
+        "download-failed": "Nie udało się pobrać wtyczki. Sprawdź połączenie i spróbuj ponownie.",
+        "size-mismatch": "Pobrany plik nie ma rozmiaru podanego przez katalog: został odrzucony.",
+        "sha256-mismatch": "Pobrany plik to nie ten, który podpisał katalog: został odrzucony.",
+        "catalog-mismatch": "Pakiet to nie ten, który podpisał katalog: został odrzucony."
+      },
+      "requires": {
+        "api": "Wymaga Timon nowszego niż {version}.",
+        "node": "Wymaga Node {range}; ten Timon uruchamia wtyczki na Node {node}."
       }
     },
     "discover": {
@@ -471,9 +521,9 @@
         "label": "Docker",
         "description": "Stan kontenerów projektu oraz uruchamianie i zatrzymywanie. Wymaga silnika kontenerów."
       },
-      "video-factory": {
-        "label": "Fabryka wideo",
-        "description": "Renderuje filmy z obrazu i promptu."
+      "discord": {
+        "label": "Discord",
+        "description": "Rozmawiaj z agentem w wiadomościach prywatnych, kanałach i wątkach Discorda, przez własnego bota lub aplikację Timon."
       },
       "orchestrator-self": {
         "label": "Demon",
@@ -494,6 +544,10 @@
       "tts": {
         "label": "Mowa",
         "description": "Zamiana tekstu na mowę dla wyników misji."
+      },
+      "timon-remote-phone": {
+        "label": "Aplikacja mobilna",
+        "description": "Śledź swoich agentów i odpowiadaj im z aplikacji mobilnej Timon."
       },
       "web-push": {
         "label": "Web push",
@@ -523,9 +577,17 @@
         "label": "Terminal hosta",
         "description": "Otwiera terminal lub menedżer plików maszyny w oknie pulpitu. Wymaga sesji graficznej."
       },
+      "slack": {
+        "label": "Slack",
+        "description": "Rozmawiaj z agentem w wiadomościach prywatnych i wątkach za pomocą własnej aplikacji Slack lub aplikacji Timon."
+      },
       "telegram": {
         "label": "Telegram",
-        "description": "Przychodzący kanał Telegram: rozmawiaj z agentem z czatu."
+        "description": "Rozmawiaj z agentem w czatach prywatnych, grupach i tematach, przez własnego bota lub aplikację Timon."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Rozmawiaj z agentem w WhatsApp przez przekaźnik Timon."
       },
       "resources-guard": {
         "label": "Strażnik zasobów",
@@ -534,6 +596,10 @@
       "vault": {
         "label": "Sejf",
         "description": "Sejf Obsidian: kafelek grafu w kokpicie i dysk /brain."
+      },
+      "call": {
+        "label": "Rozmowy głosowe",
+        "description": "Prowadzi rozmowę głosową z agentem, niezależnie od silnika głosowego. GPT-Live tego wymaga."
       },
       "gpt-live": {
         "label": "Głos GPT-Live",
@@ -562,6 +628,10 @@
       "agent-chat": {
         "label": "Czat z agentem",
         "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
+      },
+      "blank-widget": {
+        "label": "Pusty widżet",
+        "description": "Pusta karta w kokpicie, którą agent wypełnia i aktualizuje na Twoją prośbę."
       },
       "company": {
         "label": "Firma",
@@ -610,6 +680,86 @@
       "projects": {
         "label": "Projekty",
         "description": "Twoje projekty w skrócie, ich aktywność i zużycie."
+      },
+      "provider-acp": {
+        "description": "Uruchamia Twoich agentów na opencode, Hermes lub Google Antigravity, z ich własnym logowaniem i dostawcami."
+      },
+      "provider-claude": {
+        "description": "Uruchamia Twoich agentów w ramach subskrypcji Claude, przez wiersz poleceń Claude."
+      },
+      "provider-codex": {
+        "description": "Uruchamia Twoich agentów w ramach subskrypcji ChatGPT lub klucza API, przez wiersz poleceń Codex."
+      },
+      "provider-copilot": {
+        "description": "Uruchamia Twoich agentów w ramach subskrypcji GitHub Copilot, prywatnej lub firmowej."
+      },
+      "provider-grok": {
+        "description": "Uruchamia Twoich agentów na Grok Build, z subskrypcją SuperGrok lub X Premium+."
+      },
+      "provider-kimi-code": {
+        "description": "Uruchamia Twoich agentów na Kimi Code, z Twoim kontem Kimi."
+      },
+      "provider-kimi": {
+        "description": "Uruchamia Twoich agentów na modelach Kimi od Moonshot, przez wiersz poleceń Claude."
+      },
+      "provider-llmtr": {
+        "description": "Uruchamia Twoich agentów na LLMTR z Twoim kluczem API."
+      },
+      "provider-ollama-cloud": {
+        "description": "Uruchamia Twoich agentów na Ollama Cloud z Twoim kluczem API Ollama."
+      },
+      "provider-ollama-local": {
+        "description": "Uruchamia Twoich agentów na lokalnych modelach przez Ollama. Konto w chmurze nie jest potrzebne."
+      },
+      "provider-pi": {
+        "description": "Uruchamia Twoich agentów na Pi (pi.dev), z jego logowaniem i kartą Zezwól lub Odmów."
+      },
+      "provider-qwen": {
+        "description": "Uruchamia Twoich agentów na Qwen Code, z jego logowaniem i planem."
+      },
+      "provider-zai": {
+        "description": "Uruchamia Twoich agentów na modelach GLM od Z.ai, przez wiersz poleceń Claude."
+      },
+      "github-issues": {
+        "label": "Zgłoszenia GitHub",
+        "description": "Pokazuje zgłoszenia GitHub projektu z wybraną etykietą i zamienia wskazane w pomysł TO DO. Nic nie jest zapisywane na GitHubie."
+      },
+      "hermes-gateway": {
+        "description": "Agenci Hermes z Twojej bramy Hermes odpowiadają w Timon jak każdy inny agent."
+      },
+      "jobs": {
+        "label": "Zlecenia",
+        "description": "Śledź prośbę w różnych projektach, zobacz, co gotowe, i znajdź decyzje, które na Ciebie czekają."
+      },
+      "local-dictation": {
+        "label": "Lokalne dyktowanie",
+        "description": "Mowa na tekst na tym komputerze: to, co mówisz, nigdzie nie jest wysyłane."
+      },
+      "tinyasr": {
+        "description": "Eksperymentalne dyktowanie po angielsku i francusku z małym modelem do pobrania. Twój głos zostaje w oknie Timon."
+      },
+      "theme-timon": {
+        "description": "Kolory Timon, ciemne i jasne."
+      },
+      "quota-monitor": {
+        "label": "Monitor limitów AI",
+        "description": "Pokazuje zużycie Twoich kont AI, z historią i progami ostrzeżeń."
+      },
+      "agent-import": {
+        "label": "Import agentów",
+        "description": "Przenieś agentów z Hermes, Grok Bot, innego narzędzia lub innego Timon: najpierw podgląd, potem import."
+      },
+      "computer-use": {
+        "label": "Obsługa komputera",
+        "description": "Pozwala uprawnionemu agentowi sterować myszą i klawiaturą tego komputera przez aplikację na pulpit. Wyłączone dla każdego agenta, dopóki ktoś tego nie włączy."
+      },
+      "google-connector": {
+        "label": "Google dla agentów",
+        "description": "Połącz konto Google, aby agenci korzystali z Gmaila, Kalendarza i Dysku przez serwery Google, z dostępem wybranym dla każdej usługi."
+      },
+      "chrome-extension": {
+        "label": "Rozszerzenie Chrome",
+        "description": "Rozmawiaj z agentami z Chrome i udostępniaj im swoje karty."
       }
     }
   },

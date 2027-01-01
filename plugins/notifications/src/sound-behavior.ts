@@ -26,7 +26,13 @@ export type SoundBehaviorDeps = {
   canPlay: () => boolean;
   visible: () => boolean;
   claimEnv: () => ClaimEnv;
+  /** A voice call is on in this browser: only the sound is held, the rest arrives. */
+  inCall: () => Promise<boolean>;
+  /** A call begins to connect, in any tab of this browser. */
+  onCallStart: (listener: () => void) => () => void;
   play: (sound: SoundChoice, volume: number, event: SoundEvent) => boolean;
+  /** Cuts what `play` started. */
+  stop: () => void;
   /** The on-screen notice of a task start. */
   toast: (title: string) => void;
   wait: (ms: number) => Promise<void>;
@@ -43,10 +49,16 @@ export function startNotificationSounds(deps: SoundBehaviorDeps): () => void {
     if (!setting.enabled) return;
     // A tab that cannot play must not take the sound from one that can.
     if (!deps.canPlay()) return;
+    // Dropped, never kept for later: the end of a call plays nothing it missed.
+    if (await deps.inCall()) return;
     if (!deps.visible()) await deps.wait(HIDDEN_TAB_DELAY_MS);
     if (!alive || !deps.canPlay()) return;
     if (!(await claimSound(trigger.key, trigger.event, deps.claimEnv()))) return;
-    if (alive) deps.play(setting.sound, prefs.volume, trigger.event);
+    // A call may have begun while this tab waited its turn.
+    if (await deps.inCall()) return;
+    if (!alive || !deps.play(setting.sound, prefs.volume, trigger.event)) return;
+    // The call may have begun between that answer and the sound: its signal then found nothing to cut.
+    if (await deps.inCall()) deps.stop();
   };
 
   const toast = async (trigger: SoundTrigger, prefs: NotificationSoundPrefs): Promise<void> => {
@@ -68,8 +80,11 @@ export function startNotificationSounds(deps: SoundBehaviorDeps): () => void {
   const stops = STREAM_EVENTS.map((type) => deps.on(type, (event) => {
     if (typeof event.data === 'string') void handle(type, event.data);
   }));
+  stops.push(deps.onCallStart(deps.stop));
   return () => {
     alive = false;
     for (const stop of stops) stop();
+    // Nothing would cut it any more if a call began.
+    deps.stop();
   };
 }

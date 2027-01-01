@@ -1,6 +1,6 @@
 /**
  * The private `CODEX_HOME` of one voice call: the sign-in of the account the
- * caller's Codex missions run on, a configuration with every tool off, and an
+ * call runs on (`accounts.ts`), a configuration with every tool off, and an
  * empty working folder. Nothing of the user's own Codex setup (MCP servers,
  * plugins, hooks, AGENTS.md) is in it.
  *
@@ -16,11 +16,10 @@ import {
   statSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { schema, timon } from '../timon.js';
 
-const AUTH_FILE = 'auth.json';
+export const AUTH_FILE = 'auth.json';
 /** Where the sign-in came from, so a folder left by a crash can give it back. */
 const SOURCE_MARKER = '.timon-auth-source';
 const MAX_AUTH_BYTES = 1024 * 1024;
@@ -30,17 +29,6 @@ const AuthJson = schema((z) => z.object({
   tokens: z.object({ access_token: z.string().min(1) }).passthrough().nullable().optional(),
   last_refresh: z.string().nullable().optional(),
 }).passthrough());
-
-/**
- * The `auth.json` of the subscription the caller's Codex missions run on: their
- * account, the host sign-in Timon keeps, else the CLI's own. Throws the
- * account's refusal (`BackendAccountError`), never falls back on another one.
- */
-export function codexAuthFile(userId: string | null): string {
-  const dir = timon.backends.signInFolder('codex', userId)
-    ?? resolve(process.env.CODEX_AUTH_DIR || join(homedir(), '.codex'));
-  return join(dir, AUTH_FILE);
-}
 
 function readAuth(path: string): { bytes: Buffer; json: ReturnType<ReturnType<typeof AuthJson>['parse']> } | null {
   try {

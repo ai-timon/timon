@@ -20,7 +20,13 @@ export type AppView = {
   mcp: { url: string };
   auth: { type: 'oauth' } | { type: 'none' } | { type: 'key'; help_url: string; label: Localized };
   links: { website: string; privacy: string; terms: string };
-  icon: { monogram: string; color: string; logo?: AppCardLogo & { source: string } };
+  icon: {
+    monogram: string;
+    color: string;
+    logo?: AppCardLogo & { source: string };
+    /** The publisher's icon, when the entry has no path data: base64 of its file. */
+    image?: { type: 'png' | 'webp'; data: string; source: string };
+  };
   /** The colours of the page's banner, where the mark's own do not say the brand. */
   palette?: string[];
   state: {
@@ -59,11 +65,16 @@ export function appCardApp(view: AppView, viewerLocale: string): AppCardApp {
       ? { type: 'key', label: view.auth.label[locale], helpUrl: view.auth.help_url }
       : { type: view.auth.type },
     links: view.links,
-    icon: view.icon.logo
-      ? { monogram: view.icon.monogram, color: view.icon.color, logo: { viewBox: view.icon.logo.viewBox, paths: view.icon.logo.paths } }
-      : { monogram: view.icon.monogram, color: view.icon.color },
+    icon: cardIcon(view.icon),
     mcpId: view.state.mcp_id,
   };
+}
+
+/** An image stays inside the answer that brought it: a `data:` address, nothing to fetch. */
+function cardIcon({ monogram, color, logo, image }: AppView['icon']): AppCardApp['icon'] {
+  if (logo) return { monogram, color, logo: { viewBox: logo.viewBox, paths: logo.paths } };
+  if (image) return { monogram, color, image: `data:image/${image.type};base64,${image.data}` };
+  return { monogram, color };
 }
 
 /** What a card shows, from the daemon's state and the gesture under way. */

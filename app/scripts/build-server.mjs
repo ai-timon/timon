@@ -34,7 +34,6 @@ const appDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  *  `APP_ENTRIES` in `orchestrator/src/web-app/launch.ts`. */
 const ENTRIES = [
   { source: join('src', 'server.ts'), out: 'server.cjs' },
-  { source: join('src', 'workers', 'telegram-poll.ts'), out: join('workers', 'telegram-poll.cjs') },
   { source: join('src', 'workers', 'mission-watcher.ts'), out: join('workers', 'mission-watcher.cjs') },
 ];
 

@@ -9,7 +9,7 @@ const TONE: Record<MachineStatus, string> = {
   unreachable: 'bg-destructive',
   unauthorized: 'bg-destructive',
   tls_error: 'bg-destructive',
-  error: 'bg-amber-500',
+  error: 'bg-warning',
   unknown: 'bg-muted-foreground/50',
 };
 

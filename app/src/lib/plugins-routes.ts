@@ -3,9 +3,9 @@
  * area had before it kept working (notifications, settings links, bookmarks).
  *
  * The area holds three spaces, each with its own rights. Connectors and Skills
- * live under `/plugins/connectors` and `/plugins/skills`: no plugin page can
- * collide, they are under `/plugins/catalog`, and `plugins` is a route no
- * plugin may claim.
+ * live under `/marketplace/connectors` and `/marketplace/skills`: no plugin page can
+ * collide, they are under `/marketplace/catalog`, and `marketplace` is a route no
+ * plugin may claim. `/plugins`, the address until now, is redirected here.
  */
 import type { AppCardCategory } from '@/components/app-card/app-card-context';
 import type { AreaSpace } from './area-spaces';
@@ -15,14 +15,14 @@ import {
 } from './plugin-browse';
 import type { PluginCategory } from './plugin-categories';
 
-export const PLUGINS_HOME = '/plugins';
-export const PLUGINS_INSTALLED = '/plugins/installed';
-export const PLUGINS_MODULES = '/plugins/modules';
-export const PLUGINS_SEARCH = '/plugins/search';
+export const PLUGINS_HOME = '/marketplace';
+export const PLUGINS_INSTALLED = '/marketplace/installed';
+export const PLUGINS_MODULES = '/marketplace/modules';
+export const PLUGINS_SEARCH = '/marketplace/search';
 /** The Timon Pro offer. */
-export const PLUGINS_PRO = '/plugins/pro';
+export const PLUGINS_PRO = '/marketplace/pro';
 /** The page of a file being installed. It shows what the tab holds: reloaded, it leads home. */
-export const PLUGINS_INSTALL = '/plugins/install';
+export const PLUGINS_INSTALL = '/marketplace/install';
 
 export const TRUST_FILTERS = ['all', 'official', 'verified', 'community'] as const;
 export type TrustFilter = (typeof TRUST_FILTERS)[number];
@@ -65,7 +65,7 @@ function withQuery(path: string, entries: Array<[string, string | null]>): strin
 }
 
 export function listHref(domain: BrowseDomain | null, filters: Partial<ListFilters> = {}): string {
-  return filtersHref(domain ? `/plugins/category/${domain}` : PLUGINS_SEARCH, filters);
+  return filtersHref(domain ? `/marketplace/category/${domain}` : PLUGINS_SEARCH, filters);
 }
 
 /** Where a plugin category leads: its domain, or the type it is (`ai`, `appearance`). */
@@ -76,7 +76,7 @@ export function categoryHref(category: PluginCategory, filters: Partial<ListFilt
 }
 
 /**
- * `/plugins/category/ai` and `…/appearance` are types now: where those two
+ * `/marketplace/category/ai` and `…/appearance` are types now: where those two
  * addresses lead, `null` for any other category.
  */
 export function legacyCategoryTarget(category: string, params: Params): string | null {
@@ -157,10 +157,10 @@ export function modulesHref(q = ''): string {
  * which an ingress refuses.
  */
 export function pluginHref(id: string): string {
-  return `/plugins/catalog/${id.split('/').map((part) => encodeURIComponent(part).replace(/^%40/, '@')).join('/')}`;
+  return `/marketplace/catalog/${id.split('/').map((part) => encodeURIComponent(part).replace(/^%40/, '@')).join('/')}`;
 }
 
-/** The id of `/plugins/catalog/[...id]`, the old encoded form (`%40scope%2Fname`) included. */
+/** The id of `/marketplace/catalog/[...id]`, the old encoded form (`%40scope%2Fname`) included. */
 export function pluginIdFromSegments(segments: readonly string[]): string {
   return segments.map((part) => {
     try { return decodeURIComponent(part); } catch { return part; }
@@ -168,7 +168,7 @@ export function pluginIdFromSegments(segments: readonly string[]): string {
 }
 
 /**
- * Where `/plugins?…` leads now, or `null` when `/plugins` itself is the answer.
+ * Where `/marketplace?…` leads now, or `null` when `/marketplace` itself is the answer.
  * The old gallery kept its whole state in the query of this one address.
  */
 export function legacyTarget(params: Params): string | null {
@@ -212,10 +212,10 @@ export function pluginsLocation(pathname: string): PluginsLocation {
 
 // ── The spaces ──────────────────────────────────────────────────────────────
 
-export const CONNECTORS_HOME = '/plugins/connectors';
-export const CONNECTORS_CONNECTED = '/plugins/connectors/connected';
-export const SKILLS_HOME = '/plugins/skills';
-export const SKILLS_IMPORT = '/plugins/skills/import';
+export const CONNECTORS_HOME = '/marketplace/connectors';
+export const CONNECTORS_CONNECTED = '/marketplace/connectors/connected';
+export const SKILLS_HOME = '/marketplace/skills';
+export const SKILLS_IMPORT = '/marketplace/skills/import';
 
 export const SPACE_HOMES: Readonly<Record<AreaSpace, string>> = {
   plugins: PLUGINS_HOME,
@@ -231,7 +231,9 @@ export function isSkillOrigin(value: string): value is SkillOrigin {
   return (SKILL_ORIGINS as readonly string[]).includes(value);
 }
 
-export const CONNECTOR_CATEGORIES: readonly AppCardCategory[] = ['code', 'data', 'design', 'productivity', 'business'];
+export const CONNECTOR_CATEGORIES: readonly AppCardCategory[] = [
+  'code', 'data', 'design', 'productivity', 'business', 'marketing', 'research', 'automation',
+];
 
 export function isConnectorCategory(value: string): value is AppCardCategory {
   return (CONNECTOR_CATEGORIES as readonly string[]).includes(value);

@@ -17,8 +17,101 @@
  */
 
 declare module '@timon/ui' {
+  /** API 40. Available inside the active call.bubble occupant. */
+  export function useCallBubble(): import('./voice.js').CallBubbleContext;
+
+  /** Client API 43. Available inside a component registered in `call.sphere.style`. */
+  export function useCallSphere(): import('./voice.js').CallSphereContext;
+
+  /**
+   * A voice call is connecting or on, in any tab or window of this browser
+   * (client API 40). Ask just before you play a sound of your own, and drop the
+   * sound when it answers `true`: keeping it for later would play it in a burst
+   * once the call is over. A muted microphone is still a call. A call the same
+   * person holds in another browser, in another app window or on another device
+   * counts too while Timon is open here, a moment after it begins. Never rejects.
+   */
+  export function callInProgress(): Promise<boolean>;
+
+  /**
+   * Calls `listener` when a voice call begins to connect, in any tab or window
+   * of this browser, or on another client of the same person (client API 40):
+   * stop there the sound your plugin is playing. Ask `callInProgress` too: a
+   * call already on is not always announced. Returns the unsubscribe: call it
+   * from the disposer `apply` returns.
+   */
+  export function onCallStart(listener: () => void): () => void;
+
   /** A component the product owns, rendered by the host's React. */
   export type PlatformComponent = (props: Record<string, unknown>) => unknown;
+
+  /** API 43. The flat component library. Existing unprefixed components keep their original props. */
+  export const KitButton: PlatformComponent;
+  export const KitIconButton: PlatformComponent;
+  export const KitInput: PlatformComponent;
+  export const KitTextarea: PlatformComponent;
+  export const KitSelect: PlatformComponent;
+  export const KitPillTabs: PlatformComponent;
+  export const KitSwitch: PlatformComponent;
+  export const KitCheckbox: PlatformComponent;
+  export const KitRadio: PlatformComponent;
+  export const KitSlider: PlatformComponent;
+  export const KitSearchTrigger: PlatformComponent;
+  export const KitStatusDot: PlatformComponent;
+  export const KitStatusPill: PlatformComponent;
+  export const KitTag: PlatformComponent;
+  export const KitCount: PlatformComponent;
+  export const KitKbd: PlatformComponent;
+  export const KitAvatar: PlatformComponent;
+  export const KitProgress: PlatformComponent;
+  export const KitSkeleton: PlatformComponent;
+  export const KitStatePanel: PlatformComponent;
+  export const KitTable: PlatformComponent;
+  export const KitListRow: PlatformComponent;
+  export const KitSettingsRow: PlatformComponent;
+  export const KitNotificationFeed: PlatformComponent;
+  export const KitDialog: PlatformComponent;
+  export const KitSheet: PlatformComponent;
+  export const KitDrawer: PlatformComponent;
+  export const KitPopover: PlatformComponent;
+  export const KitMenu: PlatformComponent;
+  export const KitContextMenu: PlatformComponent;
+  export const KitTooltip: PlatformComponent;
+  export const KitToast: PlatformComponent;
+  export const KitCommandPalette: PlatformComponent;
+  export const KitIsland: PlatformComponent;
+  export const KitTopBar: PlatformComponent;
+  export const KitVerticalNav: PlatformComponent;
+  export const KitNavItem: PlatformComponent;
+  export const KitTabs: PlatformComponent;
+  export const KitLogo: PlatformComponent;
+  export const KitIslandWorkspace: PlatformComponent;
+  export const KitMessageBubble: PlatformComponent;
+  export const KitReplyQuote: PlatformComponent;
+  export const KitToolCard: PlatformComponent;
+  export const KitCodeBlock: PlatformComponent;
+  export const KitQueuedTurnsPanel: PlatformComponent;
+  export const KitComposer: PlatformComponent;
+  export const KitComposerContext: PlatformComponent;
+  export const KitContextRing: PlatformComponent;
+  export const KitAskBox: PlatformComponent;
+  export const KitDecisionCard: PlatformComponent;
+  export const KitPermissionCard: PlatformComponent;
+  export const KitPlanCard: PlatformComponent;
+  export const KitElicitationCard: PlatformComponent;
+  export const KitAgentHead: PlatformComponent;
+  export const KitAgentTab: PlatformComponent;
+  export const KitAgentWheel: PlatformComponent;
+  export const KitHomeAgents: PlatformComponent;
+  export const KitWorkspaceDetails: PlatformComponent;
+  export const KitKanbanColumn: PlatformComponent;
+  export const KitKanbanCard: PlatformComponent;
+  export const KitQuotaRings: PlatformComponent;
+  export const KitQuotaPanel: PlatformComponent;
+  export const KitHorizonScene: PlatformComponent;
+  export const KitScenePlaque: PlatformComponent;
+  export const KitBrainPage: PlatformComponent;
+  export const KitAgentTabList: PlatformComponent;
 
   /** Renders whatever plugins registered in a slot this surface declares. */
   export const Slot: PlatformComponent;
@@ -89,6 +182,19 @@ declare module '@timon/ui' {
    * Client API 6: a plugin importing it declares `"apiVersion": 6`.
    */
   export const AnchoredPopover: PlatformComponent;
+
+  /**
+   * On a phone, the top bar is one line on every page and the widgets
+   * placed on it wait in the menu. What a widget wraps in this stays on the bar:
+   * the bell, an alert. Keep it to one icon. Props: `children`,
+   * and `only` for something shown on that bar and nowhere else (a shorter form
+   * of what the widget already paints in place). Without `only`, the children
+   * are painted in place everywhere else.
+   * Client API 42: a plugin naming it in braces declares `"apiVersion": 42`; one
+   * that also runs on an older Timon reads the module as a namespace and tests
+   * `ui.PhoneBarItem`.
+   */
+  export const PhoneBarItem: PlatformComponent;
 
   /**
    * For a floating surface you mount yourself (your own portal, Radix or
@@ -1760,12 +1866,18 @@ declare module '@timon/ui' {
   export function formatList(items: readonly string[], type?: 'and' | 'or', locale?: string): string;
   /** The language's text order, for `array.sort((a, b) => compareText(a, b))`. */
   export function compareText(a: string, b: string, locale?: string): number;
+  /**
+   * What an official connector is for. `business` is finance, payments and back office. New values
+   * may be added with the catalogue: paint an unknown one as a connector with no category.
+   */
+  export type AppCardCategory =
+    'code' | 'data' | 'design' | 'productivity' | 'business' | 'marketing' | 'research' | 'automation';
   /** An entry of the Apps catalogue, its texts in the viewer's language. Client API 15. */
   export type AppCardApp = {
     slug: string;
     name: string;
     publisher: string;
-    category: 'code' | 'data' | 'design' | 'productivity' | 'business';
+    category: AppCardCategory;
     tagline: string;
     description: string;
     examples: readonly string[];
@@ -1777,12 +1889,15 @@ declare module '@timon/ui' {
     /**
      * The brand tile: `color` is its background. `logo` (since 4 November 2026) is the
      * publisher's mark as SVG path data in `viewBox`; a path without `fill` takes the ink
-     * that reads on `color`. Without `logo`, paint `monogram`.
+     * that reads on `color`. `image` (since 26 December 2026) is the publisher's icon as a
+     * `data:` address, sent instead of `logo`: it fills the tile. With neither, paint
+     * `monogram`.
      */
     icon: {
       monogram: string;
       color: string;
       logo?: { viewBox: string; paths: readonly { d: string; fill?: string }[] };
+      image?: string;
     };
     /** The MCP server it is connected under (`app-<slug>`). */
     mcpId: string;
@@ -1802,7 +1917,7 @@ declare module '@timon/ui' {
    */
   export function useMcpTab(): {
     query: string;
-    category?: 'code' | 'data' | 'design' | 'productivity' | 'business';
+    category?: AppCardCategory;
     connectedOnly?: boolean;
   } | null;
   export function useAppCard(): {
@@ -2681,9 +2796,10 @@ declare module '@timon/ui' {
     name: string;
     /**
      * The mark of a connector of the catalog, on its publisher's colour: path
-     * data, or the monogram when `mark` is `null`. `null` for any other item.
+     * data in `mark`, or a `data:` address in `image` that fills the tile, or
+     * with neither the monogram. `null` for any other item.
      */
-    logo: { color: string; monogram: string; mark: { viewBox: string; paths: { d: string; fill?: string }[] } | null } | null;
+    logo: { color: string; monogram: string; mark: { viewBox: string; paths: { d: string; fill?: string }[] } | null; image?: string } | null;
     /** The hue of a tile without a logo, in degrees. */
     hue: number;
     size: 'sm' | 'md' | 'lg';
@@ -2867,6 +2983,53 @@ declare module '@timon/ui' {
   };
   /** The value of `connectors.access` (client API 38); `null` outside the slot. */
   export function useConnectorAccess(): ConnectorAccessValue | null;
+  /** A place of a messaging service (client API 41). */
+  export type MessagingPlace = { id: string; name?: string; kind: 'direct' | 'group' };
+  /** `members`: only the people allowed there, or anyone who can write there. `post`: an agent may write there on its own. */
+  export type MessagingOpenPlace = MessagingPlace & { members: 'listed' | 'everyone'; post: boolean };
+  export type MessagingPerson = { id: string; name: string | null; place: MessagingPlace; at: number };
+  /** One connection of a transport, as its owner sets it up (client API 41). */
+  export type MessagingConnection = {
+    id: string;
+    pluginId: string;
+    transport: string;
+    agent: string;
+    enabled: boolean;
+    status: { state: 'off' | 'connecting' | 'online' | 'error'; reason: string | null; since: number; retryAt: number | null };
+    /** When the code being waited for stops working, or `null`. */
+    claimExpiresAt: number | null;
+    access: {
+      owner: { id: string; name: string | null } | null;
+      places: MessagingOpenPlace[];
+      people: MessagingPerson[];
+      requests: MessagingPerson[];
+      refused: MessagingPerson[];
+    };
+    /** What the transport can do; all false while its plugin is off. `hostAccess`: Timon's lists decide who may write. */
+    offers: { listens: boolean; choosesPlaces: boolean; posts: boolean; hostAccess: boolean };
+  };
+  /**
+   * The messaging connections of the signed-in person, for your plugin's
+   * settings (client API 41): read every few seconds, `pluginId` keeps those of
+   * one plugin. A refused gesture rejects with an `Error` already worded.
+   */
+  export function useMessagingConnections(pluginId?: string): {
+    connections: MessagingConnection[];
+    /** Nothing was read yet. */
+    loading: boolean;
+    /** The last read failed; `connections` holds the one before. */
+    failed: boolean;
+    refresh(): Promise<void>;
+    /** A one-use code, shown once: whoever sends it to the bot becomes the owner. An earlier one stops working. */
+    startClaim(connectionId: string): Promise<{ code: string; expiresAt: number }>;
+    forgetOwner(connectionId: string): Promise<void>;
+    /** Answers a request, or changes an answer. `forget` lets the person ask again. */
+    decide(connectionId: string, person: { place: string; sender: string }, decision: 'allow' | 'refuse' | 'forget'): Promise<void>;
+    /** The places the bot can see, a page at a time. */
+    availablePlaces(connectionId: string, cursor?: string): Promise<{ places: MessagingPlace[]; cursor?: string }>;
+    setPlace(connectionId: string, place: MessagingOpenPlace): Promise<void>;
+    removePlace(connectionId: string, placeId: string): Promise<void>;
+  };
   /** The attachments of `skills.recipients` (client API 38); `null` outside the slot. */
   export function useSkillRecipients(): SkillRecipientsValue | null;
   /** The agents of `skills.holders` (client API 38); `null` outside the slot. */
@@ -2877,9 +3040,9 @@ declare module '@timon/ui' {
    * Register it with `widget.liveCount` so it stays mounted, hidden, behind
    * the tab in front, and its tab stays true.
    *
-   * Publishes the number shown on the widget's tab (nothing for `null` or 0).
-   * Returns whether the host shows it: when it does not (a card alone), paint
-   * it next to your own title.
+   * Publishes the number shown on the widget's tab, or by its title in the
+   * header of its card (nothing for `null` or 0). Returns whether the host
+   * shows it: when it does not, paint it next to your own title.
    */
   export function useWidgetCount(count: number | null | undefined): boolean;
   /**
@@ -2888,7 +3051,7 @@ declare module '@timon/ui' {
    * approve"), `null` clears it. Returns whether the host shows it.
    */
   export function useWidgetAttention(label: string | null | undefined): boolean;
-  /** One action a stacked widget hands to its menu (the gear, a right click on the tabs). */
+  /** One action a stacked widget hands to its menu (its arrow, a right click on the tabs). */
   export type WidgetMenuItem = {
     key: string;
     label: string;
@@ -3493,6 +3656,14 @@ declare module '@timon/ui' {
     updateAvailable: boolean;
     [field: string]: unknown;
   };
+  /** Whether Settings is on screen, so a floating card can step aside (client API 40). */
+  export function useSettingsOpen(): boolean;
+  /** Inside a dictation.engine panel with settingsPageTitle, null elsewhere (client API 40). */
+  export function useDictationSettingsPage(): {
+    isOpen: boolean;
+    open(): void;
+    back(): void;
+  } | null;
   /**
    * The page of one provider a `settings.provider.section` occupant is painted
    * on (client API 16), in Settings › AI models › Providers. `null` outside it.

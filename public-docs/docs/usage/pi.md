@@ -72,8 +72,7 @@ Write the few lines the agent needs in its `system-prompt.md`. An agent that nee
 ## Limitations
 
 - **Not yet tried with a tester's own provider.** Timon was checked against a real Pi with a scripted stand-in for the model provider, not with a real subscription or API key, so a first mission may still fail. Report what you see.
-- **Conversation titles come from another backend.** With Pi as the only backend, conversations keep their default title.
-- **No web tools in background jobs.** When Timon summarizes a conversation or runs Dreaming on Pi, Pi gets no tool at all: it answers from the text alone.
+- **No web tools in background jobs.** When Timon summarizes or titles a conversation, or runs Dreaming, on Pi, Pi gets no tool at all: it answers from the text alone.
 - **No quota gauge.** Timon does not display your remaining usage.
 - **An MCP server's confirmation requests are declined.** When a server asks you to confirm an action (before sending a mail or trashing a file, for example), Pi answers no for you: the tool call ends at once with a refusal the agent reads, instead of waiting.
 - **Auto mode is Accept edits.** Auto hands each action to the CLI's own judge, and Pi has none: a Pi agent set to Auto, or given no mode, runs in **Accept edits**, and new Pi agents start there.

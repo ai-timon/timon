@@ -168,7 +168,7 @@ function Row({ agent, roster, projects, tags }: {
   const shown = useAgentLabel(agent.name);
   return (
     <>
-      <FramedFace visage={agentFace(agent.name, roster, projects)} className="size-7" glyphClassName="text-[11px]" />
+      <FramedFace visage={agentFace(agent.name, roster, projects)} className="size-7" size={28} glyphClassName="text-[11px]" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[12.5px] font-medium">{shown}</span>
         {(agent.project || agent.role) && (
@@ -245,7 +245,7 @@ export function OrchestrationSection({ agent, roster, teams = [], projects = [],
           data-orchestration-state={dirty ? 'unsaved' : inherited ? 'inherited' : 'explicit'}
           className={cn(
             'rounded-full border px-2 py-0.5 text-[11px] font-semibold',
-            dirty ? 'border-amber-500/50 text-amber-600' : inherited ? 'border-border text-muted-foreground' : 'border-primary/50 text-primary',
+            dirty ? 'border-warning/40 text-warning' : inherited ? 'border-border text-muted-foreground' : 'border-primary/50 text-primary',
           )}
         >
           {state}

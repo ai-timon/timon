@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Coluna",
+      "home": "Devolver ao lado da página",
+      "absent": "Esta coluna pertence a uma página que não está aberta aqui. Feche-a ou abra a página ao lado."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "O widget {widget} não está disponível aqui."
@@ -21,9 +26,11 @@
     },
     "tabs": "Abas da ilha",
     "close": "Fechar",
+    "closeIsland": "Fechar esta ilha",
     "closeTab": "Fechar {title}",
     "detach": "Abrir em uma janela",
     "resize": "Redimensionar",
+    "resizeLine": "Arraste em qualquer direção para mover as duas linhas",
     "unavailable": "Conteúdo indisponível — {plugin}",
     "refused": {
       "maxIslands": "No máximo 8 ilhas",
@@ -45,7 +52,12 @@
       "root": "{title} aberto na borda do espaço de trabalho",
       "closed": "{title} fechado",
       "float": "{title} aberto como pop-up",
-      "minimized": "{title} minimizado"
+      "minimized": "{title} minimizado",
+      "between": "{title} inserido entre duas ilhas",
+      "shown": "{title}, {position} de {count}",
+      "swap": "{title} trocado com {target}",
+      "column": "{title} colocado na coluna lateral",
+      "slot": "{title} colocado no espaço vazio"
     },
     "openIn": {
       "menu": "Abrir em uma divisão",
@@ -71,16 +83,30 @@
       "top": "Empilhar acima de {target}",
       "bottom": "Empilhar abaixo de {target}",
       "center": "Adicionar uma aba a {target}",
-      "root": {
-        "left": "Nova coluna à esquerda",
-        "right": "Nova coluna à direita",
-        "top": "Nova linha no topo",
-        "bottom": "Nova linha na base"
+      "stack": "Empilhar em abas com {target}",
+      "column": {
+        "left": "Coluna lateral à esquerda",
+        "right": "Coluna lateral à direita"
       },
-      "float": "Abrir como pop-up (Alt)"
+      "swap": "Trocar com {target}",
+      "slot": "Colocar aqui",
+      "root": {
+        "left": "Coluna de altura total, à esquerda",
+        "right": "Coluna de altura total, à direita",
+        "top": "Linha de largura total, no topo",
+        "bottom": "Linha de largura total, na base"
+      },
+      "float": "Abrir como pop-up (Alt)",
+      "between": {
+        "column": "Inserir entre os dois, nesta coluna",
+        "row": "Inserir entre os dois, lado a lado"
+      }
     },
     "drag": {
-      "island": "Arraste para mover esta ilha"
+      "island": "Arraste para mover esta ilha",
+      "popup": "Arraste para mover este pop-up. Segure Shift ao arrastar para fixá-lo.",
+      "dockKey": "Shift para fixar",
+      "dockEdge": "Leve até uma ilha ou uma borda para fixar"
     },
     "chat": {
       "title": "Chat",
@@ -111,8 +137,8 @@
       "gone": "o arranjo “{name}” foi excluído, nada foi alterado",
       "stale": "Este arranjo foi excluído desde a proposta: nada foi alterado."
     },
-    "menu": "Ações da ilha",
     "move": {
+      "island": "Mover esta ilha",
       "keys": "M: mover esta aba · Shift+M: mover a ilha",
       "start": "Movendo {title}. As setas escolhem a ilha, Tab o lugar, Enter solta, Escape cancela.",
       "hint": "Setas: ilha · Tab: lugar · Enter: soltar · Esc: cancelar",
@@ -120,6 +146,11 @@
     },
     "file": {
       "title": "Arquivo"
+    },
+    "slot": {
+      "label": "Espaço vazio",
+      "close": "Fechar este espaço vazio",
+      "closed": "Espaço vazio fechado"
     },
     "popup": {
       "open": "Abrir {title} como pop-up",
@@ -130,6 +161,10 @@
       "minimize": "Minimizar",
       "restore": "Mostrar {title} novamente",
       "minimized": "Pop-ups minimizados"
+    },
+    "header": {
+      "hide": "Ocultar cabeçalho",
+      "show": "Sempre mostrar o cabeçalho"
     },
     "glass": {
       "menu": "Vidro",

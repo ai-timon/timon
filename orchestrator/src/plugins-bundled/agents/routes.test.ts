@@ -3,7 +3,7 @@
  * require the matching permission. Ephemeral no longer trusts
  * `X-TIMON-Agent`. Isolated TIMON_HOME, witness on 127.0.0.1:0.
  */
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync, unlinkSync, utimesSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync, unlinkSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -409,7 +409,8 @@ test('the Files viewer serves raw bytes by magic bytes, inside the agent cwd onl
 });
 
 test('desktop-open answers the confined path of a previewable document, to a signed-in session only', async () => {
-  const cwd = mkdtempSync(join(tmpdir(), 'timon-files-open-'));
+  // Its real path, the form the route answers with: macOS's temporary folder is behind a link.
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'timon-files-open-')));
   writeFileSync(join(cwd, 'report.xlsx'), zipOf(['[Content_Types].xml', 'xl/workbook.xml']));
   writeFileSync(join(cwd, 'doc.pdf'), '%PDF-1.4\n%fake\n');
   // A picture renamed `.exe`: its bytes pass the viewer, its extension would make the OS run it.
@@ -705,19 +706,27 @@ test('GET /api/agents/active lists running and recently ended missions, scoped t
   // 10 min ago is still inside its 30 min window.
   dbApi.createMission('active-running', 'active.runner', 'x', undefined, adaId);
   dbApi.createMission('active-recent', 'active.recent', 'x', undefined, adaId);
+  dbApi.createMission('active-failed', 'active.failed', 'x', undefined, adaId);
+  dbApi.finishMission('active-failed', 'failed', 1, 'crash');
   dbApi.createMission('active-old', 'active.old', 'x', undefined, adaId);
   dbApi.createMission('active-admin', 'active.admin', 'x', undefined, adminId);
+  dbApi.createMission('active-routine', 'active.routine', 'x', undefined, adaId);
+  db.prepare(`UPDATE missions SET source_channel = 'routine' WHERE id = 'active-routine'`).run();
   const end = db.prepare(`UPDATE missions SET status = 'completed', ended_at = ? WHERE id = ?`);
   end.run(now - 10 * 60 * 1000, 'active-recent');
   end.run(now - 3 * 60 * 60 * 1000, 'active-old');
 
   const namesFor = async (cookie?: string) => {
     const res = await call('GET', '/api/agents/active', cookie ? { cookie } : {});
-    return { status: res.status, names: ((res.json as { agents?: { name: string; state: string; started_at: number }[] })?.agents ?? []) };
+    return { status: res.status, names: ((res.json as { agents?: { name: string; state: string; started_at: number; failed?: boolean; attended: boolean }[] })?.agents ?? []) };
   };
 
   const ada = await namesFor(adaCookie);
   assert.equal(ada.status, 200);
+  const attended = Object.fromEntries(ada.names.map((a) => [a.name, a.attended]));
+  assert.equal(attended['active.runner'], true, 'a conversation in progress');
+  assert.equal(attended['active.routine'], false, 'nobody takes part in a routine');
+  assert.equal(attended['active.recent'], false, 'a conversation that ended is no longer in progress');
   const adaStates = Object.fromEntries(ada.names.map((a) => [a.name, a.state]));
   // The strip keys a closed tab on the mission's start, which turns do not move.
   const started = (id: string) => (db.prepare('SELECT started_at FROM missions WHERE id = ?').get(id) as { started_at: number }).started_at;
@@ -726,8 +735,21 @@ test('GET /api/agents/active lists running and recently ended missions, scoped t
   assert.equal(adaStarts['active.recent'], started('active-recent'));
   assert.equal(adaStates['active.runner'], 'idle');
   assert.equal(adaStates['active.recent'], 'done');
+  assert.equal(ada.names.find((a) => a.name === 'active.failed')?.failed, true);
   assert.equal(adaStates['active.old'], undefined, 'a mission ended hours ago is not active');
   assert.equal(adaStates['active.admin'], undefined, "another user's mission stays invisible");
+
+  // A note to read and a request to answer: only the request calls for a turn.
+  for (const kind of ['msg', 'request'] as const) {
+    dbApi.enqueueMessage({
+      id: `active-${kind}`, fromMission: 'active-recent', fromAgent: 'active.recent', toAgent: 'active.runner', toMission: 'active-running', kind, payload: 'x',
+    });
+  }
+  const { agents } = (await call('GET', '/api/agents/active', { cookie: adaCookie })).json as {
+    agents: { name: string; pending_messages: number; pending_deliverable: number; pending_informational: number }[];
+  };
+  const runner = agents.find((a) => a.name === 'active.runner')!;
+  assert.deepEqual([runner.pending_messages, runner.pending_deliverable, runner.pending_informational], [2, 1, 1]);
 
   const eve = await namesFor(eveCookie);
   assert.equal(eve.status, 200);

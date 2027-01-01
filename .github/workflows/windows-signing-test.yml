@@ -1,0 +1,64 @@
+# Proves the Windows code signing without a release: started by hand from main,
+# it signs a throwaway program with the same module a release uses, checks the
+# signature, and keeps nothing. Run it after a change of the Azure settings, or
+# when a release fails to sign. It installs no dependency.
+name: Windows signing test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    name: sign a throwaway program
+    if: github.repository == 'ai-timon/timon' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    # Holds the Azure variables, and restricts the run to main.
+    environment: release-build
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The .NET Framework compiler every Windows runner carries: the program
+      # starts unsigned.
+      - name: Build a throwaway program
+        shell: pwsh
+        run: |
+          Set-Content -Path "$env:RUNNER_TEMP\probe.cs" -Value 'class Probe { static void Main() {} }'
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$env:RUNNER_TEMP\probe.exe" "$env:RUNNER_TEMP\probe.cs"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Sign in to Azure for code signing
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign it and check the signature
+        shell: bash
+        env:
+          TIMON_WIN_SIGN_ENDPOINT: ${{ vars.TIMON_WIN_SIGN_ENDPOINT }}
+          TIMON_WIN_SIGN_ACCOUNT: ${{ vars.TIMON_WIN_SIGN_ACCOUNT }}
+          TIMON_WIN_SIGN_PROFILE: ${{ vars.TIMON_WIN_SIGN_PROFILE }}
+        run: |
+          node --input-type=module -e '
+            import { join } from "node:path";
+            import { pathToFileURL } from "node:url";
+            const sign = await import(pathToFileURL(join(process.cwd(), "desktop", "scripts", "win-signature.mjs")).href);
+            const config = sign.winSigningConfig();
+            if (!config) throw new Error("the signing variables of release-build are missing");
+            const file = join(process.env.RUNNER_TEMP, "probe.exe");
+            sign.signWindowsFile(file, config);
+            const report = sign.readSignatures([file]);
+            const problems = sign.signatureProblems(report, [file]);
+            if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
+            console.log(`signed by ${report[0].subject}, valid and timestamped`);
+          '

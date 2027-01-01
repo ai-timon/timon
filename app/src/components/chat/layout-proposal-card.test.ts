@@ -161,17 +161,14 @@ test('a computer-use proposal shows the access now and after, and Allow writes n
   await w.render(proposal({
     id: 'p-computer', kind: 'computer-use', agent: 'timon.main', note: 'Answer the community',
     payload: {
-      agent: 'support.tim', addApps: [{ app: 'Discord', mode: 'foreground' }, { app: 'Notes', mode: 'background' }], removeApps: ['Slack'], enable: true,
-      before: { enabled: false, apps: [{ app: 'Notepad', mode: 'background' }, { app: 'Slack', mode: 'foreground' }], defaultMode: 'foreground' }, expiresAt: Date.now() + 60_000,
+      agent: 'support.tim', level: 'write', before: { level: 'read', machine: { id: null, name: null } }, expiresAt: Date.now() + 60_000,
     },
   }));
   const text = document.body.textContent ?? '';
-  assert.match(text, /Allow support\.tim to control Discord \(foreground\), Notes \(background\) with computer use/);
-  assert.match(text, /Computer use off/);
-  assert.match(text, /Allowed applications: Notepad \(background\), Slack \(foreground\)/);
-  assert.match(text, /Computer use on/);
-  assert.match(text, /Allowed applications: Notepad \(background\), Discord \(foreground\), Notes \(background\) · removed: Slack/);
-  assert.match(text, /each application in the mode shown/);
+  assert.match(text, /Allow support\.tim to read and control the computer/);
+  assert.deepEqual(Array.from(document.querySelectorAll('[data-computer-proposal-level]'), (node) => node.textContent), ['Read', 'Read and write']);
+  assert.match(text, /in every application, without asking you along the way/);
+  assert.ok(!document.querySelector('[data-computer-proposal-machine]'), 'the computer is shown only when it changes');
   assert.deepEqual(w.buttons(), ['applied', 'dismissed']);
   assert.match(document.querySelector('button[data-decision="applied"]')!.textContent ?? '', /Allow/);
   // The daemon writes the agent's config in the claim: the browser's part ends there.
@@ -186,47 +183,23 @@ test('a computer-use proposal that names a computer shows it before and after', 
   await w.render(proposal({
     id: 'p-machine', kind: 'computer-use', agent: 'timon.main',
     payload: {
-      agent: 'vps.tim', addApps: [], removeApps: [], enable: true, machine: { id: 'dev-1', name: 'MacBook de Flash' },
-      before: { enabled: true, apps: [], defaultMode: 'foreground', machine: { id: null, name: null } }, expiresAt: Date.now() + 60_000,
+      agent: 'vps.tim', machine: { id: 'dev-1', name: 'MacBook de Flash' },
+      before: { level: 'read', machine: { id: null, name: null } }, expiresAt: Date.now() + 60_000,
     },
   }));
   const shown = Array.from(document.querySelectorAll('[data-computer-proposal-machine]'), (node) => node.textContent);
   assert.deepEqual(shown, ['Computer driven: the computer it runs on', 'Computer driven: MacBook de Flash']);
 });
 
-test('a computer-use card raised after a refusal offers this conversation or always, and sends the scope picked', async (t) => {
-  const w = await mount(t);
-  const payload = {
-    agent: 'support.tim', addApps: [{ app: 'Discord', mode: 'foreground' }], removeApps: [],
-    before: { enabled: true, apps: [], defaultMode: 'foreground' }, expiresAt: Date.now() + 60_000,
-    auto: { app: 'Discord', bundle: 'com.hnc.Discord', exe: null },
-  };
-  await w.render(proposal({ id: 'p-refused', kind: 'computer-use', agent: 'support.tim', note: null, payload }));
-  const text = document.body.textContent ?? '';
-  assert.match(text, /An action on Discord was refused/);
-  assert.match(text, /Identifier: com\.hnc\.Discord/);
-  assert.match(text, /until this conversation ends/);
-  const choices = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-choice]'), (b) => [b.dataset.choice, b.textContent]);
-  assert.deepEqual(choices, [['conversation', 'For this conversation'], ['always', 'Always']]);
-  assert.deepEqual(w.buttons(), ['applied', 'applied', 'dismissed']);
-  await w.click('applied', () => w.calls.some((c) => c.url.includes('/resolve')), 'the scope to be sent');
-  await w.until(() => true, 'the claim to settle');
-  const sent = w.calls.find((c) => c.url.includes('/resolve'))?.body as { decision: string; choice?: string };
-  assert.equal(sent.decision, 'applied');
-  assert.equal(sent.choice, 'conversation');
-  assert.equal(w.calls.filter((c) => c.method === 'PUT').length, 0);
-});
-
-test('a computer-use card allowed for this conversation says so', async (t) => {
+test('a computer-use card that asked for applications one by one says it comes from an earlier version', async (t) => {
   const w = await mount(t);
   await w.render(proposal({
-    id: 'p-allowed', kind: 'computer-use', agent: 'support.tim', note: null, status: 'applied', resolvedAt: 2,
+    id: 'p-old', kind: 'computer-use', agent: 'support.tim', note: null, status: 'applied', resolvedAt: 2,
     payload: {
       agent: 'support.tim', addApps: [{ app: 'Discord', mode: 'foreground' }], removeApps: [],
       before: { enabled: true, apps: [], defaultMode: 'foreground' }, expiresAt: Date.now() + 60_000,
-      auto: { app: 'Discord', bundle: null, exe: null }, scope: 'conversation',
     },
   }));
-  assert.match(document.body.textContent ?? '', /Allowed for this conversation/);
-  assert.doesNotMatch(document.body.textContent ?? '', /until this conversation ends/);
+  assert.ok(document.querySelector('[data-computer-proposal-outdated]'));
+  assert.match(document.body.textContent ?? '', /Change what support\.tim may do with the computer/);
 });

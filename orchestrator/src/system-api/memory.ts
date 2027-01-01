@@ -10,8 +10,8 @@ import { seedObjectives } from '../global-digest.js';
 import { runBackfill } from '../memory-backfill.js';
 import { startMemoryCapture } from '../memory-capture.js';
 import { backfillMemoryFromFiles } from '../memory-migrate.js';
-import { editMemoryRule, memoryOverview, removeMemoryRule, searchMemoryHits } from '../memory-queries.js';
-import { MemoryRuleError, addMemoryRule } from '../memory-rule-add.js';
+import { editMemoryRule, memoryOverview, previewMemoryRuleRemoval, removeMemoryRule, searchMemoryHits } from '../memory-queries.js';
+import { MemoryRuleError, RULE_KINDS, RULE_SCOPES, addMemoryRule } from '../memory-rule-add.js';
 import { runSynthesisNow, startMemorySynthesizer } from '../memory-synthesize.js';
 import { deleteProjectMemory, listProjectMemory, readProjectMemory, writeProjectMemory } from '../projects.js';
 import type { DbViewer } from '../users/owned.js';
@@ -25,7 +25,7 @@ export function open({ ctx }: SystemScope) {
     AGENT_DOC_MAX_BYTES, listDocs, readDoc, writeDoc, deleteDoc,
     listProjectMemory, readProjectMemory, writeProjectMemory, deleteProjectMemory,
 
-    MemoryRuleError, addMemoryRule, editMemoryRule, removeMemoryRule,
+    MemoryRuleError, RULE_KINDS, RULE_SCOPES, addMemoryRule, editMemoryRule, removeMemoryRule, previewMemoryRuleRemoval,
     getRule: dbApi.getRule, listRules: dbApi.listRules,
 
     groupedLearnings: dbApi.groupedLearnings,

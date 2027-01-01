@@ -60,8 +60,8 @@ export const RUN_SEQUENCE_TOOL = {
 };
 
 /** What a model sees in the compact catalogue: the step fields are written out, the nested schema is not. */
-export const RUN_SEQUENCE_COMPACT = 'Run known steps: {op:expect|wait,condition,uid|selector|text|url,origin}'
-  + ' {op:fill,uid,value} {op:click,uid|x,y} {op:upload,files}.';
+export const RUN_SEQUENCE_COMPACT = 'Known steps: {op:expect|wait,condition,uid|selector|text|url,origin}'
+  + ' {op:fill,uid,value} {op:click,uid|x,y} {op:upload,files}';
 
 const ALLOWED = {
   expect: ['origin', 'url', 'condition', 'uid', 'selector', 'text', 'timeout'],
@@ -81,11 +81,17 @@ function parseUrl(value) {
 
 function condition(raw, index, { forExpect }) {
   const { condition: name, uid, selector, text, url, timeout } = raw;
-  if (name === undefined) return undefined;
+  if (name === undefined) {
+    // Dropped silently, these fields would make a check that never ran look like it passed.
+    if ([uid, selector, text, timeout].some((value) => value !== undefined)) throw invalid(index, 'uid, selector, text and timeout require a condition.');
+    return undefined;
+  }
   if (!CONDITIONS.includes(name)) throw invalid(index, `condition must be one of ${CONDITIONS.join(', ')}.`);
   if (uid !== undefined && !isUid(uid)) throw invalid(index, 'use an element uid from take_snapshot.');
   if (selector !== undefined && (typeof selector !== 'string' || !selector.trim() || selector.length > 1024)) throw invalid(index, 'invalid selector.');
-  if ((name === 'text') !== (typeof text === 'string' && text.length > 0 && text.length <= 4096)) throw invalid(index, 'text goes with the text condition only.');
+  if (name === 'text') {
+    if (typeof text !== 'string' || !text.length || text.length > 4096) throw invalid(index, 'the text condition needs a text of 1 to 4096 characters.');
+  } else if (text !== undefined) throw invalid(index, 'text goes with the text condition only.');
   // On an expectation, `url` is checked against the address bar; on a wait, it is the url condition.
   const urlCondition = !forExpect && name === 'url';
   if (urlCondition !== (!forExpect && url !== undefined)) throw invalid(index, 'url goes with the url condition only.');
@@ -227,7 +233,7 @@ export async function runSequence(plan, io) {
   const read = async () => { state = await io.status(Math.max(1, remaining())); };
   try { await read(); } catch (error) {
     stop(0, reasonOf(error, io.signal, io.timeoutNote), error);
-    return { completed: 0, steps: done, stopped, final: null };
+    return { completed: 0, actions: 0, steps: done, stopped, final: null };
   }
   const tabId = state?.activeTabId;
   const origin = originOf(activeTab(state)?.url);

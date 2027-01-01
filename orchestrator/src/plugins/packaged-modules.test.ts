@@ -209,7 +209,6 @@ const PACKAGES: Package[] = [
     seed: nothingStored,
   },
   { module: '@timon/grepai', route: '/api/grepai/cycle', seed: watcherIntent },
-  { module: '@timon/video-factory', route: '/api/video-factory/progress', seed: nothingStored },
   { module: '@timon/terminal-native', route: '/api/terminal', seed: nothingStored },
   {
     module: '@timon/vault',
@@ -235,7 +234,7 @@ const PACKAGES: Package[] = [
   { module: '@timon/ui-documents', route: '/api/ui-documents', seed: aDocument },
   { module: '@timon/computer-use', route: '/api/computer/hosts', seed: nothingStored },
   { module: '@timon/workflows', route: '/api/workflows', seed: workflowRow },
-  { module: '@timon/gpt-live', route: '/api/gpt-live/status', seed: nothingStored },
+  { module: '@timon/gpt-live', route: null, seed: nothingStored },
   { module: '@timon/memory', route: '/api/memory/rules', seed: aRule },
   { module: '@timon/dreams', route: '/api/dreams/config', seed: nothingStored },
   { module: '@timon/tts', route: null, seed: nothingStored },
@@ -321,7 +320,9 @@ const PACKAGES: Package[] = [
 const allShipped = resolveBuiltins({ release: null });
 
 const manifestOf = (builtin: { dir: string }) => (JSON.parse(readFileSync(join(builtin.dir, 'package.json'), 'utf8')) as { timon: { id: string; requires?: Record<string, string> } }).timon;
-const requiredPackages = (builtin: { dir: string }) => Object.keys(manifestOf(builtin).requires ?? {}).filter((name) => name in PACKAGED_MODULES);
+/** The shipped packages this one requires, by plugin id, whether it names them so or as the module they were. */
+const requiredPackages = (builtin: { dir: string }) => Object.keys(manifestOf(builtin).requires ?? {})
+  .map((name) => PACKAGED_MODULES[name] ?? name).filter((id) => allShipped.some((b) => manifestOf(b).id === id));
 
 /** An install on disk: its config and its plugins folder survive each `boot`. */
 function home(t: TestContext) {
@@ -415,7 +416,7 @@ for (const { module, route, seed, offByDefault } of PACKAGES) {
   const builtin = allShipped.find((b) => manifestOf(b).id === id)!;
   // Alone, but for the packages it requires: the others register process-wide things a second boot would trip on.
   const needs = requiredPackages(builtin);
-  const shipped = [builtin, ...allShipped.filter((b) => needs.includes(formerModuleId(manifestOf(b).id) ?? ''))];
+  const shipped = [builtin, ...allShipped.filter((b) => needs.includes(manifestOf(b).id))];
 
   test(`${id}: removed, absent after a restart, back from the shipped copy with its data`, async (t) => {
     const install = home(t);
@@ -505,7 +506,7 @@ for (const { module, route, seed, offByDefault } of PACKAGES) {
     setLicenseState({ ...fixed, modules: ['@timon/missions'] });
     install.write(on);
     assert.equal((await daemon.record(id))?.reason, 'skipped:unlicensed');
-    setLicenseState({ ...fixed, modules: [module, ...needs] });
+    setLicenseState({ ...fixed, modules: [module, ...needs.flatMap((need) => formerModuleId(need) ?? [])] });
     const included = await daemon.record(id);
     assert.equal(included?.state, 'active', included?.error ?? '');
 
@@ -534,4 +535,21 @@ test('the org chart ships switched off, and the option that showed it as a modul
   assert.equal(await state({ enabled: true }), 'disabled');
   assert.equal(await state({ ui: true }), 'active');
   assert.equal(await state({ ui: true, enabled: false }), 'disabled');
+});
+
+test('GPT-Live runs with the call package, off without it, and comes back with it', async (t) => {
+  const install = home(t);
+  const daemon = await boot(t, install, allShipped.filter((b) => ['call', 'gpt-live'].includes(manifestOf(b).id)));
+  const states = async () => [(await daemon.record('call'))?.state, (await daemon.record('gpt-live'))?.state];
+  assert.deepEqual(await states(), ['active', 'active']);
+  const claims = daemon.claims('call');
+  assert.ok(claims.length > 0);
+  assert.deepEqual(shippedRoutes(allShipped.find((b) => manifestOf(b).id === 'call')!.dir).map((r) => routeClaimKey(r.method, '/', r.path)).sort(), claims);
+  install.write({ plugins: { call: false } });
+  const [call, voice] = await states();
+  assert.equal(call, 'disabled');
+  assert.notEqual(voice, 'active');
+  assert.match((await daemon.record('gpt-live'))?.error ?? (await daemon.record('gpt-live'))?.reason ?? '', /call/);
+  install.write({});
+  assert.deepEqual(await states(), ['active', 'active']);
 });

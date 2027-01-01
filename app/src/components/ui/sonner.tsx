@@ -1,6 +1,7 @@
 "use client"
 
 import { useColorScheme } from "@/components/theme-provider"
+import { BESIDE_SETTINGS } from "@/lib/settings-cutout"
 import { Toaster as Sonner } from "sonner"
 
 type ToasterProps = React.ComponentProps<typeof Sonner>
@@ -20,6 +21,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
   const { scheme: theme } = useColorScheme()
 
   return (
+    // Toasts answer while Settings is open: "Back to settings", an undo.
+    <div className="contents" {...BESIDE_SETTINGS}>
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
@@ -40,6 +43,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       {...props}
     />
+    </div>
   )
 }
 

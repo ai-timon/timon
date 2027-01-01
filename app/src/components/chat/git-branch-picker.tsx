@@ -216,7 +216,7 @@ function WorktreeRow({ w }: { w: PickerWorktree }) {
           </span>
           {w.main && <span className={cn(TAG, 'bg-muted text-muted-foreground')}>{t('gitWidget.picker.main')}</span>}
           {w.here && <span className={cn(TAG, 'bg-primary/15 text-primary')}>{t('gitWidget.picker.here')}</span>}
-          {w.locked && <span className={cn(TAG, 'bg-amber-500/15 text-amber-400')}>{t('gitWidget.picker.locked')}</span>}
+          {w.locked && <span className={cn(TAG, 'bg-warning/10 text-warning')}>{t('gitWidget.picker.locked')}</span>}
           {w.prunable && <span className={cn(TAG, 'bg-rose-500/15 text-rose-400')}>{t('gitWidget.picker.missing')}</span>}
         </div>
         <div className="truncate text-[10px] text-muted-foreground/50">

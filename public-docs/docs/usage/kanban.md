@@ -224,9 +224,9 @@ A bloc done in this mission, or not launched this round, shows only its **Pipeli
 
 The **Models** tab has a column per role the pipeline's steps run on, with a **Model** row and a **Fallback** row, and your presets above them; a step run by a person has a column that says so instead. A bloc that goes to a new mission has a single column, the mission's model (its fallback is the one of the mission you are talking to). A change applies to that bloc only, and **Reset** puts the pipeline's models back.
 
-The **Integration** tab, for a bloc on the Kanban of a job with a project, says how the bloc's work reaches the project, as its pipeline's [integration](#a-pipelines-integration) and the project's setting decide. It shows three choices as cards, each with one line saying what happens to the work, the pipeline's own marked **what the pipeline says**: **Directly in `main`**, **On a branch, merged into `main` at the end** (through a pull request in a project that lands through pull requests, or the pipeline's **Open a pull request** step), or **On a branch, kept**. It reads **None** for a pipeline that does not touch the repository. Hover the tab to see the branch by name. Each pipeline of the plan gets a branch of its own: the first is named after the job's title, a further one adds the pipeline's id (`feat/add-csv-export-careful`), and two blocs sent to the same pipeline share it (the tab says which bloc it is shared with). A later round of the series carries on with the branch its pipeline already has.
+The **Integration** tab, for a bloc on the Kanban of a job with a project, says how the bloc's work reaches the project, as its pipeline's [integration](#a-pipelines-integration) and the project's setting decide. It shows three choices as cards, each with one line saying what happens to the work, the pipeline's own marked **what the pipeline says**: **Directly in `main`**, **On a branch, merged into `main` at the end** (through a pull request in a project that lands through pull requests, or the pipeline's **Pull request** step), or **On a branch, kept**. It reads **None** for a pipeline that does not touch the repository. Hover the tab to see the branch by name. Each pipeline of the plan gets a branch of its own: the first is named after the job's title, a further one adds the pipeline's id (`feat/add-csv-export-careful`), and two blocs sent to the same pipeline share it (the tab says which bloc it is shared with). A later round of the series carries on with the branch its pipeline already has.
 
-Pick another card to change the integration for this series only. When the work goes on a branch, the branch shows under the cards: **New**, a name you type after the project's prefix, or **Existing**, a branch the repository already has, each checked as you go (see [Choose the job's branch and where it ends](pull-requests.md#choose-the-jobs-branch-and-where-it-ends)). A pipeline that works on a branch cannot be sent directly to the target from here, and a pipeline whose **Open a pull request** step decides the end lets you change only the branch; both say so on the card they leave disabled. A change applies to the pipeline, so every bloc on that pipeline shows it; the tab says it is for this series only, and **Back to the pipeline's** undoes it. **Resolves its issues entirely** sits in the same tab when a pull request will be opened. The pipeline itself is not changed.
+Pick another card to change the integration for this series only. When the work goes on a branch, the branch shows under the cards: **New**, a name you type after the project's prefix, or **Existing**, a branch the repository already has, each checked as you go (see [Choose the job's branch and where it ends](pull-requests.md#choose-the-jobs-branch-and-where-it-ends)). A pipeline that works on a branch cannot be sent directly to the target from here, and a pipeline whose **Pull request** step decides the end lets you change only the branch; both say so on the card they leave disabled. A change applies to the pipeline, so every bloc on that pipeline shows it; the tab says it is for this series only, and **Back to the pipeline's** undoes it. **Resolves its issues entirely** sits in the same tab when a pull request will be opened. The pipeline itself is not changed.
 
 A bloc the agent thinks is not ready (a decision or an answer is missing) opens dimmed, set to **Not ready, we talk again**, with what is missing. Type your answer in the field under it: the agent reads it with the result. You can still send that bloc, or hold back one the agent proposed. The card does not move a task from one bloc to another: if a bloc is cut wrong, hold it back, say why in its field, and the agent comes back with other blocs.
 
@@ -433,7 +433,7 @@ pipelines](#custom-pipelines)).
 | --- | --- | --- |
 | `full` | Code, review, merge, doc | Code proceeds through automatic review and merge stages |
 | `code-self` | Code and self-merge | The coding agent integrates its own branch and supplies the merge SHA |
-| `code-group` | Code in parts, one grouped merge | Coding tasks form a group integrated by a designated final merge task |
+| `code-group` | Code in parts, merge once | Coding tasks form a group integrated by a designated final merge task |
 
 ![With changes in Git, full runs code, review, merge and optional docs. A review can send changes back for up to three coding rounds. The other built-ins skip automatic review. Job integration can keep a branch, merge it or open a pull request.](/img/diagrams/kanban-pipeline.svg)
 
@@ -446,6 +446,16 @@ first task and use **Mark as merged** with the merge commit: the task is done an
 the tasks that depend on it start. Otherwise, create a new coding task with the
 latest review feedback and point dependent tasks at the new task. The original
 chain keeps its reports and reviews.
+
+To have the coder answer the last review instead, run
+`timon task continue TASK_ID` in a terminal, with the id of any task of the
+chain. Timon creates one repair round on the same branch with the latest
+feedback, and merges only if its new review passes. The tasks that depend on the
+chain stay attached and keep waiting. The limit does not move: if that review
+also requests changes, the chain stops again, and you can continue it once more.
+Running the command twice never starts two rounds. Only a person can continue a
+chain, so Timon refuses the command from an agent. In a custom pipeline, a chain
+stopped by a step's visit budget cannot be continued.
 
 A project can also land its jobs through a pull request instead of a local merge: see [Land a job through a pull request](pull-requests.md).
 
@@ -476,13 +486,15 @@ The board works without Git installed, but the `code`, `review` and `merge` task
 
 Every task agent receives the `timon-task` skill, and the `timon-worktree` skill when its task runs in a worktree: they tell it how to close its task, write a review verdict and integrate a branch. Each is a short text pasted into the task, with reference files next to it (`references/…`: creating and scheduling tasks, pipelines, landing, the merger's steps) that the agent reads only when its task needs them. Both ship with Timon and appear in **Marketplace → Skills**; Timon never overwrites a copy you edited, nor a reference file you edited, and puts back one you deleted.
 
-Inspect a task with `timon task get TASK_ID` and its Git context with `timon worktree info TASK_ID`. Record a precise completion comment; for longer text use `--comment-file`.
+Inspect a task with `timon task get TASK_ID` and its Git context with `timon worktree info TASK_ID`. Both also accept the start of the id, 8 characters or more, when it matches only one task you can see. Record a precise completion comment; for longer text use `--comment-file`.
 
 ```bash
 timon task done TASK_ID --comment-file result.md --merged-sha FULL_MERGE_SHA
 ```
 
 Only close work after it is actually complete. A `code-self` task requires the full 40-character merge SHA: without it the task stays blocked, and `timon task done` / `timon task mark-as-done` print its real status and the reason, then exit with an error. Use `timon task block TASK_ID --reason "…"` when a real blocker remains.
+
+When a mission ends without its agent closing the task, Timon closes it as done, with a comment saying so. If tool calls were refused during that mission (by its permission mode, by a rule, by you, or because nobody answered the permission card in time), the task is **Blocked** instead, and its reason names the refused tools: allow what the work needs, then move the task back to Pending.
 
 Timon checks a `merge` task before closing it as done: the branch it integrates must be in its base branch, and the merge SHA must be in the base, contain that branch and not be recorded already on another task. Otherwise the closing is refused with what to do. When the branch was already in the base before the merge task started, close it with the full SHA of the branch head.
 
@@ -526,9 +538,9 @@ while the board shows one project, it names that project's agents:
   steps) sit after it, marked **once per job**;
 - on each step card, its title and icon, who runs it in plain words
   (**run by a Reviewer agent**; for a step saved before agent types, **run by
-  acme.reviewer, the review agent of the project**, or **run by test-coder**
+  acme.reviewer, the project's review agent**, or **run by test-coder**
   for an agent the step names), an instructions badge (**no instructions** or **own
-  instructions**) and a **Leaves when** band with its proofs in plain words;
+  instructions**) and a **Done when** band with its proofs in plain words;
   what a kind always does (a review only when the branch has changes, a merge
   only in a Git project, a doc only when an agent holds the librarian role)
   shows as grey lines;
@@ -549,17 +561,18 @@ Selecting a step opens it in the inspector, from top to bottom: its **Built-in
 behaviour** (not editable); **Run by**, the agent type that runs it or **A
 person**, and for an agent type its **Repository** and **Passes when**, each
 with one line on what the choice means ([Steps run by an agent
-type](#steps-run-by-an-agent-type)); the **Agent** (**Model, backend**,
+type](#steps-run-by-an-agent-type)); the **Agent** (**Model and backend**,
 **Fallback**, **Instructions for this step**, then the **Generated context**,
 **Workspace rules** and **Closing rules** Timon adds itself, shown locked);
-what it **Hands over**; when it **Leaves when**; and where it goes **Then**.
+what it **Hands over**; what it needs to be **Done when**; and where it goes
+**Then**.
 There is no kind to choose: what Timon does with the step follows from its
 repository setting.
 
 A built-in opens read-only, with **Duplicate to edit**. In a pipeline of your
 own you can rename it, insert a step with the **+** on an arrow (**Insert a
 step**: each step template by its icon and name, the built-in code, review,
-merge and doc steps, **Person's step** ([A person's step](#a-persons-step))
+merge and doc steps, **Manual step** ([A person's step](#a-persons-step))
 and the steps of **your step library**, linked to their template; the menu
 ends with **Create a new step type…**, which opens the **Steps** tab on a new
 template while your pipeline's changes wait: **Save** brings you back with a
@@ -574,7 +587,7 @@ passes**: any other step, an earlier one included), its **Max rounds** and its
 starts a pipeline from scratch, **Delete** removes one after a confirmation.
 
 A new pipeline starts empty: its canvas holds only **Add the first step**,
-which opens the same list as every **+** (the built-in steps, **Person's
+which opens the same list as every **+** (the built-in steps, **Manual
 step**, your step library, **Create a new step type…**). Nothing is filled in
 for you. **Save** on a pipeline with no step is refused, with a line under the
 canvas saying a step is needed. A duplicate keeps the copied steps.
@@ -623,25 +636,26 @@ replaced and takes no arrow. Clicking it opens the **Integration** panel in
 place of the step's settings, with one choice among four, each with a line
 saying what happens to the work:
 
-- **As the project** (the default): the project's integration setting decides.
+- **Same as the project** (the default): the project's integration setting
+  decides.
 - **Directly in the target**: no shared branch; each part starts from the
   project's target branch and lands there.
 - **On a branch, merged into the target at the end**: the job's parts gather
   on one branch, named after the job's title, which lands in the target the
   way the project lands (a merge on your machine, or a pull request in a
   project set to pull requests).
-- **On a branch, kept**: the parts gather on one branch, and the work stays
-  there until you land it from the **Jobs** widget.
+- **On a branch, left unmerged**: the parts gather on one branch, and the work
+  stays there until you land it from the **My PRs** widget.
 
-The planner card uses the same sentences, with the project's target branch
-named in place of "the target".
+The planner card names the project's target branch in place of "the target",
+and calls the last choice **On a branch, kept**.
 
-**As the project** keeps what a pipeline always did: the project's
+**Same as the project** keeps what a pipeline always did: the project's
 integration setting decides ([Land a job through a pull request](pull-requests.md)).
 A project that lands through pull requests then gets one branch per job and
 its pull request; a project that merges locally gets no job branch, each part
 merging into the target. The built-ins follow the project and open read-only:
-duplicate one to choose another integration. A pipeline with an **Open a pull
+duplicate one to choose another integration. A pipeline with a **Pull
 request** step always works on a branch and ends with its pull request: the
 panel shows it read-only, and the marker says the step above opens the pull
 request. A pipeline with no step that touches the repository has no marker
@@ -650,7 +664,7 @@ and no integration.
 The integration is saved with the steps. In a pipeline file of `timon task
 pipeline`, it is `"landing": { "branch": "job" | "target", "finish": "merge" |
 "keep" }` beside the steps; it is refused on a pipeline with no step that
-touches the repository, as `target` beside **Open a pull request**, and with
+touches the repository, as `target` beside **Pull request**, and with
 `finish` beside `target`. A chain freezes it with the rest of its pipeline.
 
 A project does not adjust a pipeline's integration: it already has its own
@@ -730,8 +744,8 @@ line says who runs it.
 
 **In the editor.** Such a step shows the agent type it stands for: its
 post's (the `review` post is the reviewer type), or the role of the agent it
-names. A line under **Run by** says what it was saved with, and **Run it by
-the … type** (or picking a type) converts it: its post and named agent go,
+names. A line under **Run by** says what it was saved with, and **Use the …
+type** (or picking a type) converts it: its post and named agent go,
 its repository setting and pass rule follow from its kind and proofs, and its
 arrows stay. Until you save, it keeps running as written. The editor no longer
 offers a kind, another post or a named agent. A doc step keeps running on the
@@ -893,11 +907,11 @@ field: **Run by**, an agent type (with **Repository** and **Passes when**,
 filled in from the type and editable, then its models and instructions; [Steps
 run by an agent type](#steps-run-by-an-agent-type)) or **A person** (who
 answers, the instructions they read, and a preview of the form they fill in),
-what it **Hands over** and when it **Leaves when**. There is no kind to
+what it **Hands over** and what it needs to be **Done when**. There is no kind to
 choose. The agent types are the roles of your instance: **Manage agent types**
 under the picker opens the roles page, where you create one. A template saved
-with a kind or a named agent says so under the picker, with **Run it by the
-… type** to convert it. The template's name, badges and actions sit in one bar
+with a kind or a named agent says so under the picker, with **Use the …
+type** to convert it. The template's name, badges and actions sit in one bar
 above its fields, as in the Pipelines tab. Where the chain goes next is not
 set here: each pipeline that uses the step sets it. **Save** writes a new
 version from the one you opened (a field you clear goes back to its default);
@@ -999,7 +1013,7 @@ Each step has these fields:
 | `terminal` | The step whose completion ends the chain and releases the tasks waiting on it |
 | `instructions` | Text for the agent that runs the step |
 | `output` | The contract: the fields the step's agent hands over (**Hands over**), each typed and required or not |
-| `proof` | What lets the step leave (**Leaves when**): a review's verdict (`review_verdict`), a merge's commit (`merged_sha`), your approval (`approved_by_human`), the forge's state on a wait step (`checks_green`, `pr_merged`) or a plugin's proof |
+| `proof` | What lets the step leave (**Done when**): a review's verdict (`review_verdict`), a merge's commit (`merged_sha`), your approval (`approved_by_human`), the forge's state on a wait step (`checks_green`, `pr_merged`) or a plugin's proof |
 | `backend`, `model`, `fallbackBackend`, `fallbackModel` | The models of the step's task ([Instructions and models of a step](#instructions-and-models-of-a-step)) |
 | `scope` | `part` (the default): the step runs in each part's chain. `job`: it runs once per job, after every part ([Steps run once per job](#steps-run-once-per-job)) |
 | `createdBy` | Who creates a job step: `daemon` (the default) or `pilot`, the orchestrator of the job, from the plan's commands |
@@ -1245,7 +1259,7 @@ with the reason, instead of asking someone else: choose another assignee in
 the pipeline, or a superadmin closes the step once the task is back in the
 queue.
 
-In the pipeline editor, the **+** on an arrow inserts a **Person's step** with
+In the pipeline editor, the **+** on an arrow inserts a **Manual step** with
 a decision (`approve` passes, `changes_requested` fails) and an optional
 comment, or one of your person's templates. Its inspector shows, in place of
 an agent: **Who answers** (**The chain's owner**, or **A specific person…**,
@@ -1261,7 +1275,7 @@ On the board, the step's card sits in the [Needs you](#needs-you) column. It
 says **Waiting for your answer** to the person who may answer it (with its
 deadline, when it has one) and **Waiting for a person** to anyone else,
 without naming them. **Answer** opens the step's instructions and its form,
-and **Send the answer** closes the step. A required field left empty, or one
+and **Send answer** closes the step. A required field left empty, or one
 the contract refuses, is said on the field; a step that no longer waits
 (answered, past its deadline, its task moved) closes the dialog and says so.
 
@@ -1282,7 +1296,7 @@ A person's step is the general way to put someone in a chain. When an agent
 does the work and you only decide whether it goes on, add your approval to
 its step instead. Any part step of your own pipeline can leave only once you
 approve it: in the
-editor, **Leaves when → Add a proof: Approved by you**, or `{"id":
+editor, **Done when → Add a proof: Approved by you**, or `{"id":
 "approved_by_human"}` in the step's `proof`. It names no field, a step has one
 at most, and the built-ins never carry it.
 
@@ -1352,7 +1366,7 @@ instructions and hand nothing over; a definition that gives them one is
 refused. Their proofs are `checks_green` (on `wait_checks`) and `pr_merged`
 (on `wait_remote_merge`), which name no field.
 
-**Pull request** can also wait for your approval (**Approved by you before
+**Pull request** can also wait for your approval (**Approve before
 pushing**, the `approved_by_human` proof): the job's pull request task then
 waits on the board until you approve it, and nothing of the job is pushed or
 opened before, whoever asks (the task's own `timon pr open`, or the board's
@@ -1390,7 +1404,7 @@ series on another branch changes nothing for it.
 A pipeline that pushes and opens pull requests is a decision you take: the
 first time you save one (a new one, a duplicate, or one that gains **Pull
 request**), the editor asks you to allow it, and Timon records who allowed it
-and when, shown on the pipeline (**Writes on GitHub**). That record is written
+and when, shown on the pipeline (**Writes to GitHub**). That record is written
 by Timon from your signed-in session (or the operator's CLI), never from what
 is sent: a duplicate keeps the steps and records whoever duplicates it.
 
@@ -1654,6 +1668,18 @@ Each return is a card:
 
 Everything written for the orchestrator (task id, full comment, review JSON) sits behind **Details**. The orchestrator still receives all the returns of a batch together, in one message, once the reviews and merges that follow its coding tasks are done too.
 
+The orchestrator is not woken for every finished task. It is woken when it has something to decide or to launch:
+
+- a task is blocked, or a review does not pass;
+- a chain stops before its next step, or a merge has no commit to show for it;
+- a sequence of dependent tasks reaches its end and nothing that follows it is on the board yet;
+- the whole batch is finished: it then gets one summary;
+- the last independent task of a series ends.
+
+Independent tasks of one series, with no `group_id` and no dependency, count as a batch: when one ends well while others still run, its return waits for them. An orchestrator that starts new work after each result therefore hears of them together, later than before. A task that is alone in its series, or in no series, is reported as soon as its chain ends. Documentation tasks and tasks scheduled for later do not make a finished task wait, and two series of the same orchestrator do not wait for each other.
+
+The other returns wait and arrive with the next one of these. If nothing in the series can move on by itself any more, for example because the remaining tasks wait behind a blocked one or for a person, they are delivered without waiting. Mirrored tickets and queued tasks whose account is suspended do not delay delivery. Even without a series or a pilot mission, a blocked task brings along the waiting returns from its own batch.
+
 Returns go to the orchestrator of the task's series, and so does the alert of a task blocked before any agent started it (a branch that already exists, for example), even when another orchestrator is your main agent. A task an orchestrator creates with `kanban_add`, or with `timon task create` from its own terminal, belongs to its series. A task created otherwise (from the board, or by a raw call to the API) belongs to none: its returns go to the project's orchestrator, or to your main agent when the project has none, and its reviews use the project's roles instead of the series' ones. Your main agent also hears of a series task when its orchestrator is gone (mission or agent deleted); the message then says who piloted the series, so that it does not take another orchestrator's work for its own. An agent a project role pins to a task type (`timon project set-role`) is never taken for the project's orchestrator, and an agent created without a role is an orchestrator: give a coder or a reviewer its role with `timon agent create|update --role`. To attach such a task to a series, with the reviews, merge and documentation tasks of its chain, run `timon task attach TASK_ID --series SERIES_ID` (the series id, or the id of the orchestrator mission piloting it; `--series current` from inside that mission), or ask the orchestrator to use `kanban_attach_series`.
 
 
@@ -1666,6 +1692,8 @@ An agent that ends its turn with its task still open is asked twice whether it i
 An agent can no longer restart such a task as it is: it has to change its agent, backend or model in the same update (clearing a backend or model the task was pinned to counts, the project's default then applies), and its restart waits a few minutes. After six failures, only you can restart it, by setting it back to Pending from the Kanban or with `timon task update <id> --status PENDING` in a terminal. Your restart starts at once and gives the task a fresh set of retries. Fix the cause shown in the reason first: restarting a task without changing anything gives the same failure.
 
 A task blocked by a usage limit waits for the quota to reopen, and restarts on its own after that. To run it now instead, run `timon task retry TASK_ID` (agents: `kanban_retry`): the task goes back to Pending at once, the wait is cleared, and it keeps its place in its chain (review round, series, branch and worktree). Add `--agent NAME` to run it on another agent, or `--backend NAME --model SLUG` (both, taken from `timon backends`) to run it on another backend. Only a Blocked task can be retried; any other status is refused. A retry from an agent follows the same limits as a restart through `timon task update` (see below).
+
+`timon task get TASK_ID` (agents: `kanban_get`) says how often that was done: `manual_retry_count` is the number of accepted retries, from you or from an agent, and `last_manual_retry_at` the time of the last one, in milliseconds since 1970. A refused retry, an automatic restart, a review round or a move back to Pending from the board or with `timon task update` does not change them, and they stay once the task is done. On a task created before Timon kept this count, `manual_retry_count` is `null`: unknown, not zero.
 
 Interruptions caused by a usage limit, an account without credit or a backend that is unavailable are not counted: those tasks move to their fallback plan, or restart on their own once the backend reopens. The exception is a task whose mission keeps stopping while its backend is out of quota, with no sign of the limit in that mission's own output: after three such stops, the next ones count as ordinary failures.
 
@@ -1698,6 +1726,10 @@ The delay before an autonomous mission's Allow / Deny card is refused comes from
 Timon holds back new tasks while the machine is busy: the one-minute load is above the threshold (`TIMON_LOAD_THRESHOLD` per core, 0.9 by default), the live-mission cap (`TIMON_MAX_LIVE_MISSIONS`) or the parallel-task cap (`TIMON_MAX_PARALLEL`) is reached, or the disk is almost full. A pending task that is ready to run says so on its card: **Waiting to start: machine load 9.9 > 5.4 for 7 min**, **Waiting to start: 4/4 missions running**, **Waiting to start: 8/8 tasks running** or **Waiting to start: disk almost full**. The line goes as soon as the task starts. A task that still waits for one of its dependencies does not show it: it waits for that task, not for the machine.
 
 `timon task get TASK_ID` reports the same hold: a `dispatch_wait` field in its JSON (`code`, `reason`, `since`, and the figures: `load1` and `threshold`, or `current` and `max`), and one line on stderr. `timon task list` carries the field on every held task, and agents read it with `kanban_get` and `kanban_list`. `timon health` prints the load threshold next to the current load, and a `dispatch` line while the whole queue is held, with its reason and since when; `timon health --json` returns them as `loadThreshold` and `dispatchHold`.
+
+Pending tasks start in order of priority, then age. A task that others wait for takes the highest priority among them, directly or through a chain of dependencies: a priority 1 task that a priority 5 task depends on starts before an unrelated priority 3 task. The priority shown on its card does not change.
+
+When a pending task of priority 4 or 5 has waited on its dependencies for 15 minutes, the agent that pilots it is told once, with what the task waits for. The task stays pending and starts by itself when its dependencies are done. Change the delay with `TIMON_PRIORITY_WAIT_ALERT_MS` (in milliseconds, 0 turns it off).
 
 ## Detach a task's worktree
 

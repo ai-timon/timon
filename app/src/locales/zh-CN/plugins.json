@@ -132,7 +132,7 @@
     "packages": {
       "agent-import": {
         "label": "导入智能体",
-        "description": "从 Hermes、Grok Bot、其他智能体工具或另一套 Timon 导入智能体。先预览将创建的内容，再确认导入。"
+        "description": "从 Hermes、Grok Bot、其他工具或另一个 Timon 带入你的智能体：先预览将创建的内容，再导入。"
       },
       "browser-annotations": {
         "label": "浏览器批注",
@@ -142,9 +142,9 @@
         "label": "Docker",
         "description": "按项目查看容器状态、启动或停止容器。需要容器引擎。"
       },
-      "video-factory": {
-        "label": "视频工厂",
-        "description": "根据静态图片和提示词生成视频。"
+      "discord": {
+        "label": "Discord",
+        "description": "使用你自己的机器人或 Timon 应用，在 Discord 私信、频道和子区中与智能体对话。"
       },
       "orchestrator-self": {
         "label": "守护进程",
@@ -165,6 +165,10 @@
       "tts": {
         "label": "语音朗读",
         "description": "将任务会话的文本输出转为语音。"
+      },
+      "timon-remote-phone": {
+        "label": "移动应用",
+        "description": "在 Timon 移动应用中查看并回复你的智能体。"
       },
       "web-push": {
         "label": "Web 推送",
@@ -194,9 +198,17 @@
         "label": "主机终端",
         "description": "在桌面窗口中打开设备的终端或文件管理器。需要图形会话。"
       },
+      "slack": {
+        "label": "Slack",
+        "description": "使用自己的 Slack 应用或 Timon 应用，通过私信和消息串与智能体对话。"
+      },
       "telegram": {
         "label": "Telegram",
-        "description": "接收来自 Telegram 的消息，让你在聊天中与智能体对话。"
+        "description": "使用你自己的机器人或 Timon 应用，在私聊、群组和话题中与智能体对话。"
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "通过 Timon 中继，在 WhatsApp 中与智能体对话。"
       },
       "resources-guard": {
         "label": "资源守卫",
@@ -205,6 +217,10 @@
       "vault": {
         "label": "知识库",
         "description": "Obsidian 知识库：在控制台中显示关系图，并提供 /brain 圆盘入口。"
+      },
+      "call": {
+        "label": "语音通话",
+        "description": "无论使用哪种语音引擎，都由它维持与智能体的语音对话。GPT-Live 需要它。"
       },
       "gpt-live": {
         "label": "GPT-Live 语音",
@@ -233,6 +249,10 @@
       "agent-chat": {
         "label": "智能体聊天",
         "description": "每张卡片对应一个智能体的聊天。每个实例都可以选择智能体，以及头像下方列出的子智能体。"
+      },
+      "blank-widget": {
+        "label": "空白小组件",
+        "description": "控制台里的一张空白卡片，由智能体按你的要求填写和更新。"
       },
       "company": {
         "label": "组织",
@@ -281,64 +301,140 @@
       "projects": {
         "label": "项目",
         "description": "项目一览，以及它们的活动和用量。"
+      },
+      "provider-acp": {
+        "description": "在 opencode、Hermes 或 Google Antigravity 上运行你的智能体，使用它们各自的登录和服务商。"
+      },
+      "provider-claude": {
+        "description": "通过 Claude 命令行，用你的 Claude 订阅运行智能体。"
+      },
+      "provider-codex": {
+        "description": "通过 Codex 命令行，用你的 ChatGPT 订阅或 API 密钥运行智能体。"
+      },
+      "provider-copilot": {
+        "description": "用你的个人或企业 GitHub Copilot 订阅运行智能体。"
+      },
+      "provider-grok": {
+        "description": "用 SuperGrok 或 X Premium+ 订阅，在 Grok Build 上运行智能体。"
+      },
+      "provider-kimi-code": {
+        "description": "用你的 Kimi 账户，在 Kimi Code 上运行智能体。"
+      },
+      "provider-kimi": {
+        "description": "通过 Claude 命令行，使用月之暗面的 Kimi 模型运行智能体。"
+      },
+      "provider-llmtr": {
+        "description": "用你自己的 API 密钥，在 LLMTR 上运行智能体。"
+      },
+      "provider-ollama-cloud": {
+        "description": "用你自己的 Ollama API 密钥，在 Ollama Cloud 上运行智能体。"
+      },
+      "provider-ollama-local": {
+        "description": "通过 Ollama 在本地模型上运行智能体，无需云账户。"
+      },
+      "provider-pi": {
+        "description": "在 Pi（pi.dev）上运行智能体，使用它自己的登录和“允许或拒绝”卡片。"
+      },
+      "provider-qwen": {
+        "description": "在 Qwen Code 上运行智能体，使用它自己的登录和套餐。"
+      },
+      "provider-zai": {
+        "description": "通过 Claude 命令行，使用 Z.ai 的 GLM 模型运行智能体。"
+      },
+      "github-issues": {
+        "label": "GitHub 议题",
+        "description": "显示项目中带有指定标签的 GitHub 议题，并把你选中的那条变成 TO DO 想法。不会向 GitHub 写入任何内容。"
+      },
+      "hermes-gateway": {
+        "description": "你自己 Hermes 网关上的 Hermes 智能体，像其他智能体一样在 Timon 中回复。"
+      },
+      "jobs": {
+        "label": "事项",
+        "description": "跨项目跟进一个请求，查看已完成的内容和等待你决定的事项。"
+      },
+      "local-dictation": {
+        "label": "本地听写",
+        "description": "在这台电脑上把语音转成文字：你说的话不会发送到任何地方。"
+      },
+      "tinyasr": {
+        "description": "使用需下载的小型模型进行英语和法语听写（实验性）。你的语音不会离开 Timon 的窗口。"
+      },
+      "theme-timon": {
+        "description": "Timon 的配色，深色和浅色。"
+      },
+      "quota-monitor": {
+        "label": "AI 用量监控",
+        "description": "跟踪你的 AI 账户用量，附带历史记录和提醒阈值。"
+      },
+      "computer-use": {
+        "label": "电脑操控",
+        "description": "让有权限的智能体通过桌面应用操控这台电脑的鼠标和键盘。默认对所有智能体关闭，需由人开启。"
+      },
+      "google-connector": {
+        "label": "智能体的 Google",
+        "description": "连接 Google 账户，让智能体通过 Google 自己的服务器使用 Gmail、日历和云端硬盘，每项服务的权限由你选择。"
+      },
+      "chrome-extension": {
+        "label": "Chrome 扩展",
+        "description": "在 Chrome 中与智能体对话，并把标签页借给它们。"
       }
     },
     "modules": {
       "@timon/db": {
         "label": "数据库",
-        "description": "SQLite 数据存储及其冷归档。其他模块均将其作为依赖注入，确保首次读取前数据库架构已更新。"
+        "description": "把你的数据保存在这台电脑上。"
       },
       "@timon/settings": {
         "label": "设置",
-        "description": "应用的设置页面，以及供其他模块读取的设置表。"
+        "description": "Timon 的设置页面。"
       },
       "@timon/http": {
         "label": "HTTP 与统计",
-        "description": "共享的 Express 应用、界面代理身份验证和统计仪表盘。"
+        "description": "提供界面并显示活动数据。"
       },
       "@timon/users": {
         "label": "账户",
-        "description": "管理你的账户、登录会话和登录界面。"
+        "description": "你的账户、会话和登录界面。"
       },
       "@timon/plugins": {
         "label": "Marketplace",
-        "description": "列出随应用提供的模块和第三方插件包，并保存其启用状态。"
+        "description": "查看插件和模块，并启用或停用它们。"
       },
       "@timon/secrets-vault": {
         "label": "机密",
-        "description": "密封的机密保管库。机密值绝不会以明文形式离开守护进程。"
+        "description": "加密保存你的密码和密钥。"
       },
       "@timon/ui-layout": {
         "label": "布局",
-        "description": "应用的界面框架，包括导航栏、顶栏、控制台侧栏和浮层。占用根插槽，可以替换。"
+        "description": "安排界面布局：菜单、顶栏和分栏。"
       },
       "@timon/ui-theme": {
         "label": "主题",
-        "description": "应用的配色标记。占用主题插槽；停用后，界面框架将不再应用配色。"
+        "description": "Timon 的配色。"
       },
       "@timon/backends": {
         "label": "大语言模型提供商",
-        "description": "语言模型提供商及其凭据的目录。"
+        "description": "连接运行智能体的 AI 服务商。"
       },
       "@timon/agents": {
         "label": "智能体",
-        "description": "智能体名册、技能和 MCP 服务器。页面：/agents、/skills、/mcp。"
+        "description": "你的智能体、它们的技能和连接。"
       },
       "@timon/missions": {
         "label": "任务会话",
-        "description": "启动、跟踪和记录任务会话。页面：/missions、/multichat、/messages。"
+        "description": "启动、跟踪并保存与智能体的对话。"
       },
       "@timon/web-app": {
         "label": "Web 应用",
-        "description": "将 Next.js 界面作为守护进程的子进程启动，而不使用 Compose。"
+        "description": "运行 Timon 的网页界面。"
       },
       "@timon/updates": {
         "label": "Timon 更新",
-        "description": "当你所用的更新渠道发布较新版本时，显示横幅，提供发行说明和适用于当前系统的安装程序。此插件只读取 timon-ai.com 上经过签名的列表，不会发送你的任何信息，可在设置中关闭。"
+        "description": "有新版本时提醒你，不会发送任何关于你的信息。"
       },
       "@timon/marketplace": {
         "label": "插件目录",
-        "description": "浏览 timon-ai.com 上由 Timon 签名的在线插件目录，并保存以便离线使用。关闭后不会连接该网站，图库只列出已安装的插件。"
+        "description": "在线插件目录。关闭后，Timon 绝不会连接它。"
       }
     },
     "install": {
@@ -470,6 +566,8 @@
       "title": "启动任务会话",
       "lead": "它启动的每个任务会话都会消耗本机的 AI 订阅。",
       "quota": "每 {minutes} 分钟最多 {max, plural, other {# 个}}任务会话（所有插件共用的上限）。",
+      "quotaOwn": "每 {minutes} 分钟最多 {max, plural, other {# 个}}任务会话（此插件单独的上限）。",
+      "quotaUnlimited": "任务会话数量不设上限。",
       "allow": "允许它启动任务会话",
       "allowHint": "不勾选时，它的第一个任务会话会被拒绝，并弹出卡片询问你。之后可在它的详情页中允许。",
       "state": {
@@ -595,6 +693,7 @@
         "backends": "读取或添加 AI 提供商",
         "workflows": "读取或运行工作流",
         "transports": "添加一种消息传递方式",
+        "contracts": "通过共同的契约与其他插件协作",
         "connections": "读取或管理与外部服务的连接",
         "webhooks": "接收外部服务的调用",
         "agents": "读取或管理代理",
@@ -612,8 +711,51 @@
         "chat": "向聊天添加媒体或命令",
         "onboarding": "读取你的初始设置回答",
         "dictation": "提供听写引擎",
+        "callSphere": "绘制语音通话球体",
+        "dataSources": "为你的空白小组件提供实时数据",
         "forge": "读取或提议代码托管平台上的更改",
-        "google": "使用你的 Google 连接"
+        "google": "使用你的 Google 连接",
+        "approvals": "查看自身任务上等待中的审批",
+        "kanbanPipelines": "读取或更改看板流水线，或向其添加步骤",
+        "voiceEngine": "在通话中听取你的声音并发言",
+        "speechEngine": "朗读回复",
+        "callBubble": "显示通话气泡并读取最近的对话"
+      },
+      "beta": "测试版",
+      "checksTitle": "已在本机检查",
+      "checks": {
+        "indexSigned": "目录条目由 Timon 签名且为最新",
+        "archiveDigest": "下载内容与目录签名的内容一致",
+        "packageSignature": "文件带有目录签名（{keyId}）",
+        "publisherSignature": "发布者对提交的内容进行了签名",
+        "notRevoked": "未被撤销",
+        "compatible": "可在此 Timon 上运行（Node {node}）",
+        "reviewed": "代码经过人工审查",
+        "automated": "未经人工审查：仅有自动检查"
+      },
+      "childAbsent": "不在目录中：套件将在没有它的情况下安装。",
+      "childGrantsLater": "本次点击不会授予它任何权限：它需要的权限在它自己的页面上请求。",
+      "childRefused": {
+        "revoked": "已被目录撤销：未安装。",
+        "other": "此电脑不提供：未安装。"
+      },
+      "childrenTitle": "同时从目录安装",
+      "errors": {
+        "catalog-off": "此 Timon 上的插件目录已关闭。",
+        "catalog-empty": "尚未读取插件目录，请稍后再试。",
+        "not-in-catalog": "该插件不在目录中。",
+        "version-not-found": "目录不提供此版本。",
+        "yanked": "发布者已撤回此版本。",
+        "revoked": "目录已撤销该插件：不会安装。",
+        "incompatible": "此版本无法在此 Timon 上运行。",
+        "download-failed": "无法下载插件。请检查网络后重试。",
+        "size-mismatch": "下载大小与目录公布的不符：已丢弃。",
+        "sha256-mismatch": "下载内容并非目录签名的内容：已丢弃。",
+        "catalog-mismatch": "软件包并非目录签名的版本：已丢弃。"
+      },
+      "requires": {
+        "api": "需要比 {version} 更新的 Timon。",
+        "node": "需要 Node {range}；此 Timon 使用 Node {node} 运行插件。"
       }
     },
     "discover": {

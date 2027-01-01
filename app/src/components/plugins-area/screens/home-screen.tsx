@@ -1,6 +1,6 @@
 'use client';
 
-/** `/plugins`: Discover while the marketplace is on, else what is installed. */
+/** `/marketplace`: Discover while the marketplace is on, else what is installed. */
 import type { ReactElement } from 'react';
 import { usePluginsArea } from '../area-data';
 import { Loading, Screen } from '../screen-parts';

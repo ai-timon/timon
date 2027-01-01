@@ -74,16 +74,20 @@ export function resetForcedUsageProbes(): void {
  * Usage for the account that serves `backend`. Throw only when the probe exists
  * and fails — "unsupported" and "not signed in" are valid responses, not
  * errors. See `UsageProbeOptions` and `FORCED_PROBE_FLOOR_MS` for `options.force`.
+ *
+ * `options.notBefore` needs no floor and never starts it, so a re-check cannot
+ * swallow a person's ↻: the reading it asks for is itself recent enough to
+ * answer the next one from the cache.
  */
 export async function getBackendUsage(
   name: BackendName | null | undefined,
   options?: UsageProbeOptions,
 ): Promise<UsageReport> {
   const backend = getBackend(name);
-  return probeBackend(backend, forceGranted(backend.name, options));
+  return probeBackend(backend, forceGranted(backend.name, options), options?.notBefore);
 }
 
-async function probeBackend(backend: Backend, force: boolean): Promise<UsageReport> {
+async function probeBackend(backend: Backend, force: boolean, notBefore?: number): Promise<UsageReport> {
   if (!backend.accountUsage) {
     return {
       backend: backend.name,
@@ -92,9 +96,11 @@ async function probeBackend(backend: Backend, force: boolean): Promise<UsageRepo
     };
   }
   try {
-    // No argument at all when not forced: a probe sees exactly the call it saw
-    // before the option existed.
-    const usage = await (force ? backend.accountUsage({ force: true }) : backend.accountUsage());
+    // No argument at all when nothing is asked: a probe sees exactly the call it
+    // saw before the options existed.
+    const usage = await (force
+      ? backend.accountUsage({ force: true })
+      : notBefore === undefined ? backend.accountUsage() : backend.accountUsage({ notBefore }));
     if (!usage) {
       return {
         backend: backend.name,

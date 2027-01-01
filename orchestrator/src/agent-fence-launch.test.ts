@@ -32,7 +32,7 @@ process.on('exit', () => {
 
 const { mountOfficialProviders } = await import('../tests/helpers/official-providers.js');
 const { getHost } = await import('./host/index.js');
-const { deleteAgent, missionFenceTarget, renameAgent, spawnAgent, upsertAgent } = await import('./agent.js');
+const { deleteAgent, isRunning, missionFenceTarget, missionWriteScope, renameAgent, spawnAgent, upsertAgent } = await import('./agent.js');
 const { config, setConfig } = await import('./config/load.js');
 const { TIMON_HOME } = await import('./paths.js');
 const { missionFenced } = await import('./mission-fence-state.js');
@@ -235,6 +235,49 @@ test('a conversation opens the files of an idea staged after its launch, not the
   assert.equal(opened.length, 1, 'the folder the launch already opened holds the copy');
   assert.equal(opened[0], join(REAL_HOME, 'uploads', 'chat', chat.missionId));
   assert.ok(![...chat.policy.ro, ...chat.policy.rw].some((p) => p.startsWith(join(REAL_HOME, 'uploads', 'todos'))));
+});
+
+test('a shared agent gets the skills and extra folders of its task\'s project, never another project\'s (#636)', async () => {
+  const { dbApi } = await import('./db.js');
+  const { createProject } = await import('./projects.js');
+  const { setProjectExtraDirs } = await import('./project-extra-dirs.js');
+  const { putSkillAttachment } = await import('./skill-attachments.js');
+  const { upsertSkill } = await import('./skills.js');
+  const folders = { p: join(ROOT, 'extra-p'), q: join(ROOT, 'extra-q') };
+  for (const [key, path] of Object.entries(folders)) {
+    mkdirSync(path);
+    createProject(`shared-${key}`, { name: `Shared ${key}` });
+    setProjectExtraDirs(`shared-${key}`, [{ path, mode: 'write' }]);
+    const skill = `shared-skill-${key}`;
+    upsertSkill(skill, `---\nname: ${skill}\ndescription: Procedure of ${key}.\n---\n\n# Skill\n`);
+    putSkillAttachment({ skill, scope: 'project', target: `shared-${key}`, mode: 'include', exclude: false });
+  }
+  upsertAgent({
+    name: 'shared.coder', system_prompt: 'shared', config: { backend: 'codex', skills: [], memory_scope: 'NONE' },
+  });
+  dbApi.createTask('shared-task', 'work on P', 'shared.coder', { type: 'code', project: 'shared-p' });
+  dbApi.createTask('shared-task-none', 'work on nothing', 'shared.coder', { type: 'code' });
+
+  const cases: Array<[string, Parameters<typeof launch>[1], string[]]> = [
+    ['a task of P', { channel: 'dispatcher', meta: { task_id: 'shared-task' } }, [folders.p]],
+    ['a task without a project', { channel: 'dispatcher', meta: { task_id: 'shared-task-none' } }, []],
+    ['a chat', undefined, []],
+    ['another source naming the task', { channel: 'web', meta: { task_id: 'shared-task' } }, []],
+  ];
+  for (const [label, source, expected] of cases) {
+    const run = await launch('shared.coder', source, { cwdOverride: WT });
+    const given = () => (missionWriteScope(run.missionId)?.extraDirs ?? []).map((d) => d.path);
+    assert.deepEqual(given(), expected, `${label}: what the live process was launched with`);
+    assert.deepEqual(run.policy.rw.filter((p) => Object.values(folders).includes(p)), expected, `${label}: its fence`);
+    assert.ok(!run.policy.ro.some((p) => Object.values(folders).includes(p)), label);
+    const sent = `${run.args.join('\n')}\n${String(run.child.stdin.read() ?? '')}`;
+    assert.ok(sent.includes('ping'), `${label}: the prompt was sent`);
+    assert.equal(sent.includes('shared-skill-p'), expected.length > 0, `${label}: the skill of P in the prompt`);
+    assert.ok(!sent.includes('shared-skill-q'), `${label}: the skill of Q never`);
+    end(run.child);
+    assert.ok(!isRunning(run.missionId), `${label}: the process is gone`);
+    assert.deepEqual(given(), expected, `${label}: read again from the mission's row`);
+  }
 });
 
 test('a relaunched pilot is granted the series it has taken over', async () => {
@@ -478,6 +521,35 @@ test('codex\'s wrapped reads never raise a card that grants a write (#625)', POS
   const refusals = await eventsOf(missionId, 'fence_refused', 100);
   assert.deepEqual(refusals.map((r) => [r.path, r.access]), [[refused, 'read']]);
   end(child);
+});
+
+test('a file read that succeeds never raises the refusal its content quotes (#845)', POSIX_ONLY, async () => {
+  const folder = join(TIMON_HOME, 'run');
+  const [quoted, denied, printed] = ['quoted', 'denied', 'printed'].map((name) => join(folder, `${name}-refusal.txt`)) as [string, string, string];
+  mkdirSync(folder, { recursive: true });
+  for (const file of [quoted, denied, printed]) writeFileSync(file, 'not for missions');
+  upsertAgent({
+    name: 'fence.files',
+    system_prompt: 'files — does nothing.',
+    config: { backend: 'claude', model: 'opus', cwd: WT, skills: [], memory_scope: 'NONE' },
+  });
+  try {
+    const { missionId, child } = await launch('fence.files');
+    const call = (id: string, name: string, input: object, text: string, isError: boolean): void => {
+      child.stdout.write(codexLine({ type: 'assistant', message: { id: `msg-${id}`, role: 'assistant', content: [{ type: 'tool_use', id, name, input }] } }));
+      child.stdout.write(codexLine({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text, is_error: isError }] } }));
+    };
+    // A saved log of another mission: read whole, it quotes a refusal this one never met.
+    call('t1', 'Read', { file_path: join(WT, 'output.txt') }, `     1\tcat: ${quoted}: Permission denied\n`, false);
+    // The read itself refused, then a command that ends well and prints its refusal: both are real.
+    call('t2', 'Read', { file_path: denied }, `EACCES: permission denied, open '${denied}'`, true);
+    call('t3', 'Bash', { command: `cat ${printed}; true` }, `cat: ${printed}: Permission denied\n`, false);
+    const refusals = await eventsOf(missionId, 'fence_refused', 100);
+    assert.deepEqual(refusals.map((r) => r.path), [denied, printed]);
+    end(child);
+  } finally {
+    deleteAgent('fence.files');
+  }
 });
 
 test('a refusal naming no path, in a turn that fails, names the fence and its setting once', async () => {

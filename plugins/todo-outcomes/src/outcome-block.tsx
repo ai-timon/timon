@@ -181,13 +181,13 @@ export function OutcomeBlock() {
           className={cn(TEXTAREA, noteTooLong && 'border-destructive')}
         />
         <div className="mt-1 flex items-baseline justify-between gap-3 text-[11px]">
-          <span className="text-amber-500">{t('publicNoteWarning')}</span>
+          <span className="text-warning">{t('publicNoteWarning')}</span>
           <span className={cn('shrink-0 tabular-nums', noteTooLong ? 'text-destructive' : 'text-muted-foreground')}>
             {(noteValue ?? '').length}/{TODO_PUBLIC_NOTE_MAX}
           </span>
         </div>
         {noteOnlyWarning && (
-          <span className="mt-0.5 block text-[11px] text-amber-600">{t('noteOnlyWarning')}</span>
+          <span className="mt-0.5 block text-[11px] text-warning">{t('noteOnlyWarning')}</span>
         )}
       </Champ>
 

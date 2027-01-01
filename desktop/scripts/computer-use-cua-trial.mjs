@@ -180,13 +180,18 @@ async function main() {
   if (!v || compare(v, MIN_VERSION) < 0) {
     throw new TrialError(`Cua Driver ${v ? v.join('.') : '(unreadable version)'} is older than ${MIN_VERSION.join('.')}: run \`cua-driver update --apply\`.`);
   }
+  // Cua Driver 0.86 replaced get_screen_size and get_cursor_position with get_desktop_state (see cuaProtocol in
+  // src/computer-use-cua.ts).
+  const modernTools = compare(v, [0, 86, 0]) >= 0;
+  const [displayTool, displayArgs] = modernTools ? ['get_desktop_state', { metadata_only: 'display' }] : ['get_screen_size', {}];
+  const [pointerTool, pointerArgs] = modernTools ? ['get_desktop_state', { metadata_only: 'pointer' }] : ['get_cursor_position', {}];
   // Telemetry is on by default in Cua; Timon (and this trial) never want it.
   const telemetry = await run(binary, ['telemetry', 'status']);
   if (!/disabled/i.test(telemetry.stdout)) await run(binary, ['telemetry', 'disable']);
 
   const ep = endpoint();
   let daemon = null;
-  const ping = async () => { try { await rawCall(ep.path, 'get_screen_size', {}, 3_000); return true; } catch { return false; } };
+  const ping = async () => { try { await rawCall(ep.path, displayTool, displayArgs, 3_000); return true; } catch { return false; } };
   if (!(await ping())) {
     daemon = spawn(binary, ep.explicit ? ['serve', '--socket', ep.path] : ['serve'], { detached: false, stdio: 'ignore', windowsHide: true });
     daemon.on('error', () => {});
@@ -224,7 +229,7 @@ async function main() {
     };
 
     const frontBefore = await frontPid();
-    const mouseBefore = await call('get_cursor_position', {}, 'get_cursor_position');
+    const mouseBefore = await call(pointerTool, pointerArgs, 'read pointer position');
     log(`Before: pointer at (${mouseBefore.x}, ${mouseBefore.y}); front application: ${frontBefore ? `${frontBefore.app} (pid ${frontBefore.pid})` : 'unknown on this desktop'}.`);
 
     // 1. Open the calculator without bringing it forward.
@@ -256,7 +261,7 @@ async function main() {
       for (let i = 0; i < 6; i++) { await sleep(250); front = await frontPid(); if (front?.pid === frontBefore.pid) break; }
     }
     const frontBase = await frontPid();
-    const mouseBase = await rawCall(ep.path, 'get_cursor_position', { session: SESSION }).then((r) => parse('get_cursor_position', r));
+    const mouseBase = await rawCall(ep.path, pointerTool, { session: SESSION, ...pointerArgs }).then((r) => parse(pointerTool, r));
     if (uwpActivated && frontBase && frontBefore && frontBase.pid !== frontBefore.pid) check('calculator in the background', 'skip', `UWP activated by Windows at launch (${frontBefore.app} → ${frontBase.app}), could not refocus: noted, not a failure of the driver`);
     else if (uwpActivated) check('calculator in the background', 'pass', `launched app was activated by Windows, front restored to ${frontBase?.app}`);
     else if (frontBase?.pid === launchedPid && sys === 'linux') check('calculator in the background', 'skip', 'GNOME puts a newly launched window in front: noted, not a failure of the driver');
@@ -293,7 +298,7 @@ async function main() {
     if (shown === null) check('12 × 7 = 84', 'skip', 'this calculator does not expose its result in the accessibility tree (GNOME shows it in text areas the tree leaves empty)');
     else check('12 × 7 = 84', shown === '84' ? 'pass' : 'fail', `the calculator shows ${shown}`);
 
-    const mouseAfter = await rawCall(ep.path, 'get_cursor_position', { session: SESSION }).then((r) => parse('get_cursor_position', r));
+    const mouseAfter = await rawCall(ep.path, pointerTool, { session: SESSION, ...pointerArgs }).then((r) => parse(pointerTool, r));
     const moved = mouseAfter.x !== mouseBase.x || mouseAfter.y !== mouseBase.y;
     check('real pointer unchanged', moved ? 'fail' : 'pass', moved ? `from (${mouseBase.x}, ${mouseBase.y}) to (${mouseAfter.x}, ${mouseAfter.y})` : `still at (${mouseAfter.x}, ${mouseAfter.y})`);
 

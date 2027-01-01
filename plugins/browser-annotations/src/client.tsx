@@ -204,7 +204,7 @@ export function BrowserAnnotateControl() {
 
 function StatusBadge({ meta }: { meta: BrowserAnnotationMeta }) {
   const tone = meta.status === 'draft' ? 'bg-muted text-muted-foreground' : meta.status === 'pending' ? 'bg-primary/10 text-primary'
-    : meta.status === 'resolved' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400';
+    : meta.status === 'resolved' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-warning/10 text-warning';
   return <span data-annotation-status={meta.status} className={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium', tone)}>{t(`status.${meta.status}`)}</span>;
 }
 

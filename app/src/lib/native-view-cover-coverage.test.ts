@@ -33,6 +33,7 @@ const COVERS = /\bNativeViewCover\b|\bcoverNativeViews\(/;
 
 /** Portals that float nothing interactive above the islands. */
 const PORTAL_EXEMPT: Record<string, string> = {
+  'components/call/call-guard.tsx': 'part of the call frame, whose host covers the view while it is over one',
   'app/agents/agents-client.tsx': 'mascots and bar slots portalled into elements of the page, in place',
   'components/agent-editor/agent-menu.tsx': 'portals an empty trigger anchor; the menu is the ui/ wrapper',
   'plugins/bots/src/bots-rail.tsx': 'portals an empty trigger anchor; the menu is the ui/ wrapper',
@@ -40,9 +41,15 @@ const PORTAL_EXEMPT: Record<string, string> = {
   'components/background/background-provider.tsx': 'the wallpaper, under everything',
   'components/chat/quote-selection.tsx': 'a passing button beside every text selection, like a tooltip',
   'components/window-frame.tsx': 'the window controls, drawn for good in the title strip',
+  'components/topbar.tsx': 'the bar\'s own icons, moved into the single bar of a phone, in place',
+  'components/phone-bar-item.tsx': 'a widget\'s icon in the single bar of a phone, in place',
+  'components/phone-bar-agents.tsx': 'the agents of a chat card in the single bar of a phone, in place',
+  'components/chat/composer.tsx': 'the composer\'s header, moved into the single bar of a phone, in place',
   'components/islands/island-drop-layer.tsx': 'drawn during an island drag, which detaches the view itself (useIslandGesture)',
   'components/islands/island-workspace.tsx': 'the window-move layer (useIslandGesture) and the folded popups\' tray (deliberately out)',
   'app/agents/workspace-sheet.tsx': 'the sheet is SteppedSheet, which poses the marker in bottom-sheet.tsx',
+  'components/islands/widget-card-island.tsx': 'a widget left its column as a tile, painted inside the place of its island',
+  'components/widget-host/column-view.tsx': 'a Column strip portalled into the chrome of its own island',
 };
 
 /** Radix content that hands its marker to whoever fills it. */

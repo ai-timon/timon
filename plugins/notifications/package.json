@@ -16,7 +16,7 @@
   },
   "timon": {
     "id": "notifications",
-    "apiVersion": 38,
+    "apiVersion": 40,
     "categories": ["development"],
     "kind": ["page", "widget"],
     "label": "Notifications",

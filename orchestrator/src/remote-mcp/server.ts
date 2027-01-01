@@ -18,6 +18,7 @@ import {
 } from '../users/api-tokens.js';
 import { isUserGrant, type McpGrant } from './auth.js';
 import { loadMcpCatalog, type McpCatalog, type McpToolDef, type McpToolEnv } from './catalog.js';
+import { SERVER_ICONS } from './icon.js';
 import { revalidateOAuthGrant } from './oauth-store.js';
 import { revalidateRemoteMcpGrant, scopeAllows, type RemoteMcpGrant } from './tokens.js';
 
@@ -53,6 +54,7 @@ export const MISSION_ONLY_TOOLS: ReadonlySet<string> = new Set([
   'computer_use_propose',
   'islands_propose',
   'kanban_mark_as_done', 'kanban_mark_as_failed',
+  'mission_report',
   'nav_propose', 'ui_navigate',
   'secret_list', 'secret_request',
   'setup_create_tim', 'setup_finish', 'setup_recruit_team', 'setup_request_avatar', 'setup_set_soul',
@@ -163,7 +165,8 @@ export async function handleRemoteMcpMessage(msg: unknown, grant: McpGrant): Pro
         result: {
           protocolVersion: isSupportedProtocolVersion(asked) ? asked : REMOTE_MCP_PROTOCOL_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'timon', version: '1.0.0' },
+          // Without an icon of ours, a client shows the one of the address's domain (the tunnel's).
+          serverInfo: { name: 'timon', version: '1.0.0', icons: SERVER_ICONS },
         },
       };
     }

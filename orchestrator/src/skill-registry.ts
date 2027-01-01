@@ -126,21 +126,28 @@ export function parseFrontmatter(content: string): { fm: ParsedFrontmatter; body
   return { fm, body };
 }
 
-/** Displayable title: `name` from the frontmatter, otherwise the first `# heading`, otherwise the id. */
-function deriveTitle(content: string, fm: ParsedFrontmatter, fallback: string): string {
+/**
+ * Displayable title: `name` from the frontmatter, otherwise the first
+ * `# heading` of the body, otherwise the id. Never searched in the frontmatter,
+ * where a `# …` line is a YAML comment.
+ */
+function deriveTitle(body: string, fm: ParsedFrontmatter, fallback: string): string {
   if (fm.name) return fm.name;
-  const h = /^#\s+(.+)$/m.exec(content);
+  const h = /^#\s+(.+)$/m.exec(body);
   return h ? h[1]!.trim() : fallback;
 }
 
 const DESCRIPTION_MAX = 500;
+
+/** A YAML block scalar (`description: >`) is read as its marker only: not a description. */
+const BLOCK_SCALAR_MARKER = /^[>|][+-]?$/;
 
 /**
  * The frontmatter description, else the first paragraph of the body, whole: a
  * hard-wrapped line is not where the sentence ends.
  */
 function deriveDescription(body: string, fm: ParsedFrontmatter): string {
-  if (fm.description) return fm.description;
+  if (fm.description && !BLOCK_SCALAR_MARKER.test(fm.description)) return fm.description;
   const lines = body.split('\n').map((line) => line.trim());
   const start = lines.findIndex((line) => line !== '' && !line.startsWith('#'));
   if (start < 0) return '';
@@ -152,12 +159,11 @@ function deriveDescription(body: string, fm: ParsedFrontmatter): string {
 /**
  * The one line a skill gets in an agent's catalogue: its frontmatter
  * `description` (standard Agent Skills field), else the first paragraph. On
- * one line, because a folded YAML description (`>`) is read as its marker only.
+ * one line and capped, whichever of the two it comes from.
  */
 export function describeSkill(content: string): string {
   const { fm, body } = parseFrontmatter(content);
-  const folded = fm.description === '>' || fm.description === '|' || fm.description === '>-' || fm.description === '|-';
-  const text = deriveDescription(body, folded ? {} : fm).replace(/\s+/g, ' ').trim();
+  const text = deriveDescription(body, fm).replace(/\s+/g, ' ').trim();
   return text.length > DESCRIPTION_MAX ? `${text.slice(0, DESCRIPTION_MAX - 1)}…` : text;
 }
 
@@ -220,7 +226,7 @@ function readSkillFolder(
   if (!ID_RE.test(id)) return null;
   return {
     id,
-    title: deriveTitle(content, fm, name),
+    title: deriveTitle(body, fm, name),
     description: deriveDescription(body, fm),
     source, format: source === 'timon' ? 'timon' : 'claude-skill', scope,
     path: file, editable,
@@ -262,7 +268,7 @@ function scanCommandDir(
     const { fm, body } = parseFrontmatter(content);
     out.push({
       id,
-      title: deriveTitle(content, fm, parts[parts.length - 1]!),
+      title: deriveTitle(body, fm, parts[parts.length - 1]!),
       description: deriveDescription(body, fm),
       source, format: 'claude-cmd', scope,
       path: file, editable,
@@ -411,7 +417,7 @@ function scanTimon(): SkillEntry[] {
     const plugin = pluginOfOrigin(skillCreator(id));
     out.push({
       id,
-      title: deriveTitle(content, fm, id),
+      title: deriveTitle(body, fm, id),
       description: deriveDescription(body, fm),
       source: 'timon', format: 'timon', scope: 'global',
       path: file, editable: true,

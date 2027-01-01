@@ -134,12 +134,16 @@ function registerRoutes(app, opts = {}) {
     }
     timon.identity.auditRequest(req, "ui.document.create", created.row.id);
     const id = created.row.id;
+    const told = (message) => {
+      const lines = message && created.note ? `${message} ${created.note}` : message ?? created.note;
+      return lines ? { message: lines } : {};
+    };
     if (created.row.status !== "pending") {
-      res.status(201).json({ id, status: created.row.status, document: timon.documents.projectUiDocument(created.row, reader) });
+      res.status(201).json({ id, status: created.row.status, document: timon.documents.projectUiDocument(created.row, reader), ...told() });
       return;
     }
     if (timon.documents.isAutonomousMission(mission)) {
-      res.status(202).json({ id, status: "pending", message: timon.documents.UNATTENDED_REPLY });
+      res.status(202).json({ id, status: "pending", ...told(timon.documents.UNATTENDED_REPLY) });
       return;
     }
     req.setTimeout(0);
@@ -149,11 +153,11 @@ function registerRoutes(app, opts = {}) {
     const settled = await timon.documents.waitForDocumentReply(id, waitMs(permissionModel(mission.id)), gone.signal);
     if (res.writableEnded || res.destroyed) return;
     if (!settled || settled.status === "pending") {
-      res.status(202).json({ id, status: "pending", message: timon.documents.PENDING_REPLY });
+      res.status(202).json({ id, status: "pending", ...told(timon.documents.PENDING_REPLY) });
       return;
     }
     const view = timon.documents.projectUiDocument(settled, reader);
-    res.json({ id, status: settled.status, ..."reply" in view ? { reply: view.reply } : {}, message: timon.documents.documentReplyText(settled) });
+    res.json({ id, status: settled.status, ..."reply" in view ? { reply: view.reply } : {}, ...told(timon.documents.documentReplyText(settled)) });
   });
   app.post("/api/ui-documents/:id/reply", (req, res) => {
     const auth = req.auth;

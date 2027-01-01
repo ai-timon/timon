@@ -86,7 +86,7 @@ function PendingRepoMark({ slug, repo, name }: { slug: string; repo: string; nam
       aria-label={label}
       className="flex size-5 shrink-0 items-center justify-center rounded-md hover:bg-muted"
     >
-      <span className="size-1.5 rounded-full bg-amber-400" aria-hidden />
+      <span className="size-1.5 rounded-full bg-warning" aria-hidden />
     </button>
   );
 }
@@ -146,13 +146,13 @@ function HeadLine({ repoId, remote, publishOn }: { repoId: string | null; remote
   const showRemote = publishOn && !!remote && remote.state !== 'no-cwd' && remote.state !== 'not-a-repo';
   return (
     <div data-git-head="" className="flex h-8 min-w-0 shrink-0 items-center gap-1.5 pl-3 pr-1.5 text-[11px]">
-      <GitBranch className={cn('size-3.5 shrink-0', detached ? 'text-amber-400' : 'text-primary')} aria-hidden />
-      <span className={cn('min-w-0 truncate font-semibold', detached ? 'text-amber-400' : 'text-foreground')}>
+      <GitBranch className={cn('size-3.5 shrink-0', detached ? 'text-warning' : 'text-primary')} aria-hidden />
+      <span className={cn('min-w-0 truncate font-semibold', detached ? 'text-warning' : 'text-foreground')}>
         {detached ? t('detached') : branch ?? (loading ? '…' : '—')}
       </span>
       {changes > 0 && (
         <span
-          className="shrink-0 rounded-full bg-amber-500/25 px-1.5 text-[10px] font-bold tabular-nums text-amber-400"
+          className="shrink-0 rounded-full bg-warning/10 px-1.5 text-[10px] font-bold tabular-nums text-warning"
           title={t('status.changes', { count: changes })}
         >
           {changes}

@@ -15,7 +15,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
-import type { MissionRow, PermissionModel, UiDocumentReader } from '../../../orchestrator/src/system-api/documents.js';
+import type { MissionRow, PermissionModel, UiDocumentReader } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
 export type UiDocumentRouteOptions = {
@@ -132,13 +132,18 @@ export function registerRoutes(app: Router, opts: UiDocumentRouteOptions = {}): 
     // The content stays out of the audit trail: it may quote a secret.
     timon.identity.auditRequest(req, 'ui.document.create', created.row.id);
     const id = created.row.id;
+    // What the daemon has to tell the agent about this card goes with every answer.
+    const told = (message?: string) => {
+      const lines = message && created.note ? `${message} ${created.note}` : message ?? created.note;
+      return lines ? { message: lines } : {};
+    };
     if (created.row.status !== 'pending') {
-      res.status(201).json({ id, status: created.row.status, document: timon.documents.projectUiDocument(created.row, reader) });
+      res.status(201).json({ id, status: created.row.status, document: timon.documents.projectUiDocument(created.row, reader), ...told() });
       return;
     }
     if (timon.documents.isAutonomousMission(mission)) {
       // Not waited for, not forgotten either: an answer given while the mission runs reaches it.
-      res.status(202).json({ id, status: 'pending', message: timon.documents.UNATTENDED_REPLY });
+      res.status(202).json({ id, status: 'pending', ...told(timon.documents.UNATTENDED_REPLY) });
       return;
     }
     req.setTimeout(0);
@@ -149,11 +154,11 @@ export function registerRoutes(app: Router, opts: UiDocumentRouteOptions = {}): 
     const settled = await timon.documents.waitForDocumentReply(id, waitMs(permissionModel(mission.id)), gone.signal);
     if (res.writableEnded || res.destroyed) return;
     if (!settled || settled.status === 'pending') {
-      res.status(202).json({ id, status: 'pending', message: timon.documents.PENDING_REPLY });
+      res.status(202).json({ id, status: 'pending', ...told(timon.documents.PENDING_REPLY) });
       return;
     }
     const view = timon.documents.projectUiDocument(settled, reader);
-    res.json({ id, status: settled.status, ...('reply' in view ? { reply: view.reply } : {}), message: timon.documents.documentReplyText(settled) });
+    res.json({ id, status: settled.status, ...('reply' in view ? { reply: view.reply } : {}), ...told(timon.documents.documentReplyText(settled)) });
   });
 
   // The owner's answer, from the card: what the document's `submit` sent.

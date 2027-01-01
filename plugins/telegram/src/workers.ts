@@ -1,53 +1,21 @@
-/** The two channel workers: when they run, with which environment, and what keeps them alive. */
+/** The app still drains webhooks, pending replies and forwarded notifications. */
 import { existsSync, readdirSync } from 'node:fs';
-import type { Host } from '../../../orchestrator/src/host/index.js';
-import type { NodeRuntime, TimonConfig } from '../../../orchestrator/src/system-api/workers.js';
+import type { Host, NodeRuntime, TimonConfig } from '../../../packages/sdk/system/index.js';
 import { timon } from './timon.js';
 
-/** The two workers, in Compose order. */
-export const WORKERS = ['telegram-poll', 'mission-watcher'] as const;
-export type Worker = (typeof WORKERS)[number];
+export const WORKERS = ['mission-watcher'] as const;
 
-/** A configured channel is a `.json` in `~/.timon/channels/`. With none,
- *  both workers would run idle. */
 export function hasChannels(dir = timon.workers.channelsDir): boolean {
-  if (!existsSync(dir)) return false;
-  return readdirSync(dir).some((f) => f.endsWith('.json'));
+  return existsSync(dir) && readdirSync(dir).some(f => f.endsWith('.json'));
 }
 
-/**
- * A worker's environment.
- *
- * `{ ...process.env, … }` rather than a minimal object like `web-app`: Node
- * REPLACES the child's environment when `env` is passed, and these workers
- * need `PATH`, `HOME` and above all the bot tokens, which live in variables
- * named by the channel config (`bot_token_env`) — they can't be enumerated
- * from here.
- *
- * The URLs, meanwhile, can't be copied from Compose: `app:3100` and
- * `host.docker.internal:3000` only exist inside the Docker network. On the
- * host, it's the loopback.
- */
-export function envOf(cfg: TimonConfig, worker: Worker): NodeJS.ProcessEnv {
+export function envOf(cfg: TimonConfig): NodeJS.ProcessEnv {
   return {
-    ...process.env,
-    NODE_ENV: 'production',
-    TIMON_HOME: timon.workers.home,
-    // The bot token may live in the vault; the environment still wins.
-    ...timon.workers.botSecretEnv(),
-    ...(worker === 'telegram-poll'
-      ? { APP_URL: `http://127.0.0.1:${cfg.app.listen.port}` }
-      : { ORCHESTRATOR_URL: `http://127.0.0.1:${cfg.daemon.listen.port}`, TIMON_PUBLIC_URL: cfg.app.publicUrl }),
+    ...process.env, NODE_ENV: 'production', TIMON_HOME: timon.workers.home, ...timon.workers.botSecretEnv(),
+    ORCHESTRATOR_URL: `http://127.0.0.1:${cfg.daemon.listen.port}`, TIMON_PUBLIC_URL: cfg.app.publicUrl,
   };
 }
 
-/**
- * Launches both workers and keeps them alive. Returns the stop function.
- *
- * Same Node as the app server: a packaged daemon hands its own Electron
- * binary (`ELECTRON_RUN_AS_NODE`), because a tester's machine often has no
- * `node` on its PATH — the workers never started there.
- */
 export function superviseWorkers(host: Host, cfg: TimonConfig, appDir: string, node: NodeRuntime = timon.workers.nodeRuntime(cfg)): () => void {
   const { appEntryArgs, daemonMessage, MAX_RESTARTS, RESTART_WINDOW_MS, supervise } = timon.workers;
   const stops = WORKERS.map((worker) => {
@@ -56,10 +24,10 @@ export function superviseWorkers(host: Host, cfg: TimonConfig, appDir: string, n
       label: `telegram/${worker}`,
       command: node.command,
       args: appEntryArgs(appDir, worker),
-      spawn: { cwd: appDir, env: { ...envOf(cfg, worker), ...node.env }, stdio: 'inherit' },
+      spawn: { cwd: appDir, env: { ...envOf(cfg), ...node.env }, stdio: 'inherit' },
       alert: {
         title: `The Telegram worker ${worker} stopped starting`,
-        body: (why) => `${MAX_RESTARTS} restarts without staying up ${RESTART_WINDOW_MS / 1000}s (${why}). Telegram messages are no longer picked up; check the bot tokens (\`~/.timon/secrets.env\`) and the daemon logs.`,
+        body: (why) => `${MAX_RESTARTS} restarts without staying up ${RESTART_WINDOW_MS / 1000}s (${why}). Check the channel queue and daemon logs.`,
         message: (why) => daemonMessage('telegram_worker_stopped', { worker, restarts: MAX_RESTARTS, seconds: RESTART_WINDOW_MS / 1000, why }),
       },
     });

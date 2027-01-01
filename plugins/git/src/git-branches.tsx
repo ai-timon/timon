@@ -132,7 +132,7 @@ export function GitBranches({
                     )}
                     {unpublished.has(b.name) && (
                       <span
-                        className="shrink-0 rounded bg-amber-500/15 px-1 text-[9px] font-semibold text-amber-400"
+                        className="shrink-0 rounded bg-warning/10 px-1 text-[9px] font-semibold text-warning"
                         title={t('branches.localOnlyTitle')}
                       >
                         {t('branches.localOnly')}

@@ -23,6 +23,7 @@ import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
 import { registerComputerRoutes } from '../../../plugins/computer-use/src/routes.js';
 import { useTimon } from '../../../plugins/computer-use/src/timon.js';
 import { systemApi } from '../../tests/helpers/system-api.js';
+import { COMPUTER_SECRET_APPS } from '../computer-use/level.js';
 import { getHost, resetHostsForTests, setHostTimingForTests } from '../computer-use/hosts.js';
 
 const alice = createTestAccount(dbApi, { email: 'hosts-alice@example.test', name: 'Alice', passwordHash: 'unused' });
@@ -48,11 +49,10 @@ function agentWith(name: string, config: object): string {
   return issueMissionApiToken(mission);
 }
 const remoteToken = agentWith('remote-agent', {
-  computer_use: true, computer_use_machine: mac.id, computer_use_mode: 'background',
-  computer_use_apps: ['Notes', { app: 'Discord', mode: 'foreground' }],
+  computer_use: 'write', computer_use_machine: mac.id,
 });
-const ghostToken = agentWith('ghost-agent', { computer_use: true, computer_use_machine: 'no-such-device', computer_use_apps: ['Notes'] });
-const localToken = agentWith('local-agent', { computer_use: true, computer_use_apps: ['Notes'] });
+const ghostToken = agentWith('ghost-agent', { computer_use: 'write', computer_use_machine: 'no-such-device' });
+const localToken = agentWith('local-agent', { computer_use: 'write' });
 
 const app = express();
 app.use(createDaemonAuthMiddleware({ required: true, token: 'hosts-test-daemon' }));
@@ -141,7 +141,8 @@ test('a remote click reaches the host queue only with an explicit rule', async (
   assert.ok(commandId);
   assert.deepEqual(rest, {
     agent: 'remote-agent', missionId: next.json.missionId, command: 'click', args: { x: 3, y: 4 },
-    allowedApps: [{ app: 'Notes', mode: 'background' }, { app: 'Discord', mode: 'foreground' }], mode: 'background',
+    // The agent brings no list of its own: the shared computer's person decides, application by application.
+    allowedApps: [], mode: 'foreground', allApps: true, excludedApps: [...COMPUTER_SECRET_APPS],
   });
   assert.deepEqual((await call('POST', '/hosts/result', 'mac', { id: next.json.id, ok: true, result: { clicked: true } })).json, { ok: true });
   const done = await sent;

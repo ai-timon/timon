@@ -412,16 +412,6 @@ test('pixel and keyboard actions need the application in front allowed in the fo
   await none.run('list_windows');
 });
 
-test('a refusal names the application and the mode it needed, so the person can allow it from the conversation', async () => {
-  await assert.rejects(setup({}, ['Notes']).run('click', { x: 1, y: 1 }), (e: ComputerCommandError) =>
-    e.code === 'computer_app_not_allowed' && e.app?.name === 'TextEdit' && e.app.bundle === 'com.apple.TextEdit' && e.app.needs === 'foreground');
-  await assert.rejects(setup({}, [{ app: 'TextEdit', mode: 'background' }]).run('screenshot'), (e: ComputerCommandError) =>
-    e.code === 'computer_background_only' && e.app?.name === 'TextEdit' && e.app.needs === 'foreground');
-  // Timon itself is never offered: its own bundle names it.
-  await assert.rejects(setup({ bundleId: () => 'com.apple.TextEdit' }, ['Notes']).run('click', { x: 1, y: 1 }), (e: ComputerCommandError) =>
-    e.code === 'computer_app_not_allowed' && e.app === undefined);
-});
-
 test('focus_window is judged on the application of the window it targets', async () => {
   const windows = [
     { id: '10:1', title: 'Notes', app: 'TextEdit', bundle: 'com.apple.TextEdit', focused: true },
@@ -452,21 +442,6 @@ test('a bare name takes the default mode of the agent, an object its own', async
   await service.handle('agent', click, ['TextEdit']);
   await assert.rejects(service.handle('agent', click, ['TextEdit'], 'background'), (e: ComputerCommandError) => e.code === 'computer_background_only');
   await service.handle('agent', click, [{ app: 'TextEdit', mode: 'foreground' }], 'background');
-});
-
-test('a11y_probe_app is a person\'s command and judges the tree', async () => {
-  const window = { path: '0', role: 'window', name: 'W', enabled: true, actions: [] };
-  const button = (path: string) => ({ path, role: 'button', name: 'B', enabled: true, actions: ['press'] });
-  const a11y = createFakeA11yBackend({
-    '10:1': [window, button('0.0'), button('0.1'), { ...button('0.2'), role: 'textfield', actions: ['set_value'] }],
-    '20:1': [window],
-    '30:1': [window, button('0.0')],
-  });
-  const { run } = setup({ a11y });
-  assert.deepEqual(await run('a11y_probe_app', { windowId: '10:1' }, 'human'), { nodes: 4, actionable: 3, verdict: 'rich' });
-  assert.deepEqual(await run('a11y_probe_app', { windowId: '20:1' }, 'human'), { nodes: 1, actionable: 0, verdict: 'empty' });
-  assert.deepEqual(await run('a11y_probe_app', { windowId: '30:1' }, 'human'), { nodes: 2, actionable: 1, verdict: 'poor' });
-  await assert.rejects(run('a11y_probe_app', { windowId: '10:1' }), (e: ComputerCommandError) => e.code === 'forbidden');
 });
 
 test('a window screenshot captures only its rectangle, and later coordinates are pixels of that image', async () => {
@@ -616,6 +591,28 @@ test('"All applications": an unlisted application is driven in the default mode,
   await assert.rejects(service.handle('agent', click, [{ app: 'TextEdit', mode: 'foreground' }], 'foreground', { mode: 'foreground', excluded: ['com.apple.textedit'] }),
     (e: ComputerCommandError) => e.code === 'computer_app_excluded' && e.statusCode === 403 && /TextEdit/.test(e.message), 'an exclusion wins over an explicit entry');
   await service.handle('human', click, [], 'foreground', { mode: 'foreground', excluded: ['TextEdit'] });
+});
+
+test('"All applications": a click without a capture never lands in an excluded application behind the window in front', async () => {
+  const typed: SystemCommand[] = [];
+  const vault = { id: '50:1', pid: 50, title: 'Vault', app: '1Password', bundle: 'com.1password.1password', focused: false, bounds: { x: 0, y: 0, width: 300, height: 300 } };
+  const service = new ComputerUseService({
+    platform: 'darwin', env: {}, display: () => display, cursor: () => ({ x: 0, y: 0 }), capture: async () => Buffer.from([0xff, 0xd8]),
+    screenPermission: () => 'granted', sleep: async () => {}, a11y: createFakeA11yBackend({}, 'unsupported'),
+    exec: async (command) => {
+      if (isForegroundRead(command)) return { stdout: JSON.stringify(FRONT) };
+      if (isWindowAtRead(command)) return { stdout: JSON.stringify({ id: vault.id, pid: vault.pid, title: vault.title }) };
+      if (command.args.some((arg) => arg.includes('CGWindowListCopyWindowInfo'))) return { stdout: JSON.stringify([vault]) };
+      if (command.args.at(4)?.startsWith('[{"t":')) typed.push(command);
+      return { stdout: 'true' };
+    },
+  });
+  const click = parseComputerCommand('click', { x: 1, y: 1 });
+  await assert.rejects(service.handle('agent', click, [], 'foreground', { mode: 'foreground', excluded: ['1Password'] }),
+    (e: ComputerCommandError) => e.code === 'computer_app_excluded' && /1Password/.test(e.message));
+  assert.deepEqual(typed, []);
+  await service.handle('agent', click, [], 'foreground', { mode: 'foreground', excluded: ['Bitwarden'] });
+  assert.equal(typed.length, 1);
 });
 
 test('reset_permission is reserved to people and runs tccutil with the app\'s own bundle id, without a shell', async () => {

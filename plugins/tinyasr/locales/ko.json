@@ -1,0 +1,25 @@
+{
+  "engine": "TinyASR (실험적)",
+  "language": "말하는 언어",
+  "model": "모델: {language}",
+  "notDownloaded": "다운로드 크기 {size}",
+  "downloading": "다운로드 중… {total} 중 {received}",
+  "downloaded": "다운로드됨, {size}",
+  "download": "다운로드",
+  "cancel": "취소",
+  "delete": "삭제",
+  "retry": "다시 시도",
+  "notAllowed": "이 계정으로는 설정을 변경할 수 없습니다.",
+  "unreachable": "TinyASR 모델의 상태를 읽을 수 없습니다.",
+  "unsupported": "이 브라우저에서는 TinyASR을 실행할 수 없습니다.",
+  "missingModel": "TinyASR 모델이 다운로드되지 않았습니다 ({language}). 음성 설정에서 다운로드하세요.",
+  "stillDownloading": "TinyASR 모델을 아직 다운로드하는 중입니다 ({language}).",
+  "errors": {
+    "network": "다운로드 실패: 연결 없음. 네트워크를 확인한 뒤 다시 시도하세요.",
+    "http": "다운로드 서버가 요청을 거부했습니다. 나중에 다시 시도하세요.",
+    "stalled": "다운로드가 멈췄습니다. 잠시 후 다시 시도하세요.",
+    "integrity": "다운로드한 파일이 예상한 파일과 달라 삭제했습니다. 다시 시도하면 다시 다운로드합니다.",
+    "diskFull": "디스크 공간이 부족합니다: 모델에 {size}이(가) 필요합니다. 공간을 확보한 뒤 다시 시도하세요.",
+    "io": "모델을 디스크에 쓸 수 없습니다. 다시 시도하세요."
+  }
+}

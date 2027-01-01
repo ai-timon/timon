@@ -26,7 +26,7 @@ const alice = createTestAccount(dbApi, { email: 'computer-thumbs@example.test', 
 const cookie = randomUUID();
 dbApi.createSession({ tokenHash: hashSessionToken(cookie), userId: alice.id, expiresAt: Date.now() + 60_000 });
 mkdirSync(agentDir('thumbs-agent'), { recursive: true });
-writeFileSync(agentConfig('thumbs-agent'), JSON.stringify({ computer_use: true }));
+writeFileSync(agentConfig('thumbs-agent'), JSON.stringify({ computer_use: 'write' }));
 const missionId = randomUUID();
 dbApi.createMission(missionId, 'thumbs-agent', 'test', undefined, alice.id);
 const token = issueMissionApiToken(missionId);

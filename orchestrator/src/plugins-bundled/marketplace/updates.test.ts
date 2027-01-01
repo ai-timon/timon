@@ -77,9 +77,11 @@ type Harness = {
   waves: UpdateWave[];
   /** Archives the stub serves, by `id@version`. */
   served: Map<string, Buffer>;
-  plugins: Array<{ id: string; versions: IndexVersion[]; access?: 'pro' }>;
+  plugins: Array<{ id: string; versions: IndexVersion[]; access?: 'pro'; trust?: 'official' | 'verified' | 'community' }>;
   /** What the Pro download answers instead of the archive. */
   proRefusal: { code: ProRefusalCode | null };
+  /** The revoked versions, by `id@version`. */
+  revoked: Set<string>;
   installedVersion(id: string): string | null;
 };
 
@@ -115,9 +117,10 @@ function harness(): Harness {
   };
   const index = (): CatalogIndexPayload => ({
     schema: 1, kind: 'catalog-index', seq: 1, generatedAt: '2026-12-01T00:00:00Z', expiresAt: '2026-12-02T00:00:00Z',
-    plugins: plugins.map((plugin) => ({ id: plugin.id, publisher: 'acme-tools', trust: 'verified', access: plugin.access, latest: { stable: null, beta: null }, versions: plugin.versions })),
+    plugins: plugins.map((plugin) => ({ id: plugin.id, publisher: 'acme-tools', trust: plugin.trust ?? 'verified', access: plugin.access, latest: { stable: null, beta: null }, versions: plugin.versions })),
   });
   const proRefusal: Harness['proRefusal'] = { code: null };
+  const revoked = new Set<string>();
   const service = new MarketplaceUpdates({
     store: new UpdateStore(join(home, 'marketplace')),
     index,
@@ -125,6 +128,9 @@ function harness(): Harness {
     channel: () => 'stable',
     apiVersion: 29,
     node: '22.11.0',
+    isRevoked: ({ id, version }) => (revoked.has(`${id}@${version}`)
+      ? { revoked: true, entryId: 'rev-test', target: { type: 'plugin', pluginId: id ?? '', version: version ?? '*' }, reason: 'security', message: 'test', revokedAt: '2026-12-01T00:00:00Z', matches: [] }
+      : { revoked: false }),
     fetchArchive: async (version, access) => {
       if (access === 'pro' && proRefusal.code) throw new ProDownloadError(proRefusal.code);
       const owner = plugins.find((plugin) => plugin.versions.includes(version));
@@ -139,7 +145,7 @@ function harness(): Harness {
     log: () => undefined,
   });
   return {
-    root, config, service, sources, waves, served, plugins, proRefusal,
+    root, config, service, sources, waves, served, plugins, proRefusal, revoked,
     installedVersion: (id) => installed().find((plugin) => plugin.id === id)?.version ?? null,
   };
 }
@@ -226,6 +232,36 @@ test('a manual update is staged on the gallery path; its confirmation lands it w
   assert.equal(plugin?.rollback, '1.0.0');
 });
 
+test('a community update asking for a sensitive permission is confirmed only with the acknowledgement', async () => {
+  const h = harness();
+  const asks = { permissions: ['agents:manage'] };
+  const community = async (id: string, trust: 'community' | 'verified', timon: Json = asks) => {
+    await install(h, id, '1.0.0', timon);
+    publish(h, id, '1.1.0', timon, { permissions: (timon.permissions ?? []) as string[] });
+    h.plugins.find((plugin) => plugin.id === id)!.trust = trust;
+    return h.service.prepare(id);
+  };
+
+  // Granted at install already: the new code is still unreviewed.
+  const prepared = await community('acme-notes', 'community');
+  assert.equal(prepared.diff.requiresConsent, false);
+  await assert.rejects(h.sources.installStaged(prepared.preview.token), { status: 428, code: 'unreviewed-acknowledgement-required' });
+  assert.equal(h.installedVersion('acme-notes'), '1.0.0', 'refused before anything is written');
+  assert.equal((await h.sources.installStaged(prepared.preview.token, { acknowledgeUnreviewed: true })).refused, null);
+  assert.equal(h.installedVersion('acme-notes'), '1.1.0');
+
+  // Reviewed, or nothing sensitive asked: the token alone confirms.
+  const reviewed = await community('acme-board', 'verified');
+  assert.equal((await h.sources.installStaged(reviewed.preview.token)).refused, null);
+  const harmless = await community('acme-quiet', 'community', { permissions: ['notify'] });
+  assert.equal((await h.sources.installStaged(harmless.preview.token)).refused, null);
+
+  // Automatic updates, switched on by a person, ask only for what is new (decision 13).
+  publish(h, 'acme-notes', '1.2.0', asks, asks);
+  h.service.setAuto('acme-notes', true);
+  assert.deepEqual((await h.service.check()).applied, ['acme-notes']);
+});
+
 test('rollback puts the previous version back with its data and settings, and auto-update leaves it', async () => {
   const h = harness();
   await install(h, 'acme-notes', '1.0.0');
@@ -251,6 +287,23 @@ test('rollback puts the previous version back with its data and settings, and au
   assert.equal(item?.held, true);
   // One archive kept: the version rolled back from, to undo the rollback.
   assert.equal(h.service.list().plugins.find((entry) => entry.id === 'acme-notes')?.rollback, '1.1.0');
+});
+
+test('a kept version revoked since is neither offered nor put back', async () => {
+  const h = harness();
+  await install(h, 'acme-notes', '1.0.0');
+  publish(h, 'acme-notes', '1.1.0');
+  h.service.setAuto('acme-notes', true);
+  await h.service.check();
+  const offered = () => h.service.list().plugins.find((entry) => entry.id === 'acme-notes')?.rollback;
+  h.revoked.add('acme-notes@1.1.0');
+  assert.equal(offered(), '1.0.0', 'the way out of a revoked version');
+  await h.service.rollback('acme-notes');
+  assert.equal(offered(), null);
+  await assert.rejects(h.service.rollback('acme-notes'), (error: unknown) => error instanceof UpdateError && error.code === 'no_rollback');
+  assert.equal(h.installedVersion('acme-notes'), '1.0.0');
+  h.revoked.clear();
+  assert.equal(offered(), '1.1.0', 'back once the revocation is lifted');
 });
 
 test('a version the daemon cannot run is not offered, and a rollback without a kept version is refused', async () => {

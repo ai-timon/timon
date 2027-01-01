@@ -599,6 +599,10 @@
   "appearance": {
     "title": "Apparence",
     "dockIconRow": "Icône pendant que Timon tourne",
+    "phoneTitle": "Sur ce téléphone",
+    "hand": "Main",
+    "handRight": "Droite",
+    "handLeft": "Gauche",
     "themeLayoutTitle": "Thème et disposition",
     "tintNative": "Gris natifs",
     "tintLightTitle": "Teinte du mode clair",
@@ -752,6 +756,10 @@
     "menu": {
       "title": "Personnaliser l’interface",
       "addWidget": "Ajouter un widget",
+      "addColumn": {
+        "left": "Ajouter la colonne de gauche",
+        "right": "Ajouter la colonne de droite"
+      },
       "focusMode": "Mode focus",
       "done": "Terminer",
       "presets": {
@@ -828,6 +836,8 @@
   },
   "browserToggle": {
     "close": "Replier le navigateur",
+    "closeFor": "Replier le navigateur de {agent}",
+    "openFor": "Ouvrir le navigateur de {agent}",
     "open": "Ouvrir le navigateur"
   },
   "agentTrash": {
@@ -1018,6 +1028,11 @@
     "countFailed": "{count} en échec",
     "countRetrying": "{count} en reprise",
     "countQueued": "{count} en attente",
+    "listener": {
+      "connecting": "Connexion en cours",
+      "online": "En ligne",
+      "error": "Non connectée"
+    },
     "disabled": "Désactivée",
     "handledBy": "Traité par {agent}",
     "ownedBy": "Appartient à {name}",
@@ -1154,7 +1169,7 @@
         "appearance": "Apparence",
         "language": "Langue",
         "notifications": "Notifications",
-        "voice": "Dictée vocale",
+        "voice": "Voix",
         "terminal": "Terminal"
       },
       "models": {
@@ -1185,6 +1200,7 @@
       "network": {
         "webui": "Interface web",
         "devices": "Appareils",
+        "mobile-app": "App mobile",
         "urls": "URLs & push",
         "browser": "Navigateur"
       },
@@ -1202,6 +1218,7 @@
       },
       "security": {
         "isolation": "Isolation des missions",
+        "computer-use": "Contrôle de l'ordinateur dans Timon",
         "account-links": "Plugins liés"
       }
     }
@@ -1222,7 +1239,7 @@
         "appearance": "thème sombre clair mode couleurs palette apparence",
         "language": "langue locale français anglais english traduction",
         "notifications": "push alertes navigateur son badge",
-        "voice": "microphone micro voix dictée parole whisper gpt-live conversation",
+        "voice": "microphone micro voix dictée parole whisper gpt-live conversation appel appels",
         "terminal": "shell console pty police"
       },
       "models": {
@@ -1257,6 +1274,7 @@
       "network": {
         "webui": "accès distant tailscale public port réseau local écoute mot de passe partage",
         "devices": "appareil appareils appairage appairer code autoriser révoquer connectés machine distant téléphone tablette session",
+        "mobile-app": "app application mobile téléphone smartphone iphone ios android qr code relais tailscale cloudflare appairer appairage associer connecter scanner notifications",
         "urls": "url domaine traefik https http hôte origine push vapid",
         "browser": "chrome devtools playwright proxy docker image web navigateur"
       },
@@ -1274,6 +1292,7 @@
       },
       "security": {
         "isolation": "sécurité isolation clôture bac à sable confinement landlock seatbelt mission sockets unix docker ssh agent exception imposer",
+        "computer-use": "contrôle de l'ordinateur computer use agent écran voir fenêtre timon capture cliquer guider accès protégé complet approuver ses demandes",
         "account-links": "plugins qui agissent pour vous agir en mon nom compte lien lié autorisation autoriser demande accepter révoquer délier"
       }
     },
@@ -1585,7 +1604,9 @@
       "taskBlocked": "Tâche bloquée",
       "taskReturn": "Suivi de tâche",
       "missionReturn": "Retour de mission",
-      "agentMessage": "Message d'agent"
+      "agentNote": "Note pour l'agent",
+      "agentMessage": "Message d'agent",
+      "welcomeRetry": "Nouvel essai après la limite d’utilisation"
     },
     "returnCard": {
       "details": "Détails",
@@ -1596,6 +1617,8 @@
       "inProgress": "En cours",
       "missionEnded": "Mission terminée",
       "missionFailed": "Mission en échec",
+      "needsDecision": "Décision attendue",
+      "noConclusion": "Arrêtée sans conclusion",
       "verdictPass": "Approuvée",
       "verdictChanges": "Corrections demandées",
       "verdictUnknown": "Sans verdict",
@@ -1613,17 +1636,18 @@
     "attachmentsSkipped": "Non joints au message : {names}.",
     "imageStack": "{count, plural, one {# image} other {# images}}",
     "pendingImageAlt": "Image jointe",
+    "insertPasted": "Insérer dans le message",
     "removeAttachment": "Retirer la pièce jointe",
     "attachFile": "Joindre un fichier",
     "attachImagesOnly": "Ce backend n’accepte que des images : collez ou déposez une image.",
     "attachmentsUnsupported": "{backend} n’accepte pas de fichiers joints (images seulement). Retirez-les, ou passez sur un backend local.",
     "dropToAttach": "Déposez pour joindre",
     "slashPopupHelp": "Skills & commandes · ↑↓ naviguer · ⏎/⇥ insérer · échap fermer",
-    "imagesLostOnSwitch": "Les images jointes n'ont pas suivi la bascule — renvoie-les si besoin.",
-    "backendSwitched": "{from} n'a plus de quota — conversation reprise sur {backend}, ton message est parti dessus.{lost}",
+    "imagesLostOnSwitch": "Les images jointes n'ont pas suivi la bascule — renvoyez-les si besoin.",
+    "backendSwitched": "{from} n'a plus de quota — conversation reprise sur {backend}, votre message est parti dessus.{lost}",
     "theBackend": "le backend",
     "reopensAt": "réouverture vers {time}",
-    "quotaExhausted": "{backend} n'a plus de quota{when}. Ton message part dès la reprise.",
+    "quotaExhausted": "{backend} n'a plus de quota{when}. Votre message part dès la reprise.",
     "untitled": "(sans titre)",
     "copyFailed": "Copie impossible (presse-papier refusé par le navigateur)",
     "copied": "Copié",
@@ -1647,13 +1671,13 @@
     "turnCutByRestart": "tour interrompu : Timon a redémarré",
     "conversationResumable": "la conversation reste reprenable — le prochain message repart avec le contexte",
     "hardStop": "ARRÊT DÉFINITIF : ce backend ne sait pas reprendre sa session, le prochain message repartira de zéro",
-    "spawnFailedMissing": "Le CLI {backend} n'a pas pu démarrer : la commande `{binary}` est introuvable sur cette machine. Installe-la, ou indique son chemin à Timon avec `host.binaries.{binary}` dans la configuration.",
-    "spawnFailedNotExecutable": "Le CLI {backend} n'a pas pu démarrer : `{binary}` existe mais n'est pas exécutable. Corrige ses permissions, ou indique une autre copie à Timon avec `host.binaries.{binary}` dans la configuration.",
-    "spawnFailedUnknown": "Le CLI {backend} n'a pas pu démarrer : impossible de lancer `{binary}`. Vérifie qu'il est installé, ou indique son chemin à Timon avec `host.binaries.{binary}` dans la configuration.",
-    "spawnFailedCwdMissing": "La mission n'a pas pu démarrer : son dossier de travail {cwd} n'existe pas sur cette machine. Restaure le dossier, ou change le dossier de l'agent ou de son projet.",
-    "spawnFailedTaskWorktreeGone": "La mission n'a pas pu démarrer : sa tâche est terminée et Timon a nettoyé sa copie de travail {cwd}. Envoie un nouveau travail à l'orchestrateur, ou ouvre une nouvelle tâche ; Timon ne la recréera pas.",
-    "spawnFailedCwdDenied": "La mission n'a pas pu démarrer : Timon n'a pas le droit d'ouvrir son dossier de travail {cwd}. Donne à Timon l'accès à ce dossier, ou change le dossier de l'agent ou de son projet.",
-    "spawnFailedCwdNotDirectory": "La mission n'a pas pu démarrer : son dossier de travail {cwd} est un fichier, pas un dossier. Change le dossier de l'agent ou de son projet.",
+    "spawnFailedMissing": "Le CLI {backend} n'a pas pu démarrer : la commande `{binary}` est introuvable sur cette machine. Installez-la, ou indiquez son chemin à Timon avec `host.binaries.{binary}` dans la configuration.",
+    "spawnFailedNotExecutable": "Le CLI {backend} n'a pas pu démarrer : `{binary}` existe mais n'est pas exécutable. Corrigez ses permissions, ou indiquez une autre copie à Timon avec `host.binaries.{binary}` dans la configuration.",
+    "spawnFailedUnknown": "Le CLI {backend} n'a pas pu démarrer : impossible de lancer `{binary}`. Vérifiez qu'il est installé, ou indiquez son chemin à Timon avec `host.binaries.{binary}` dans la configuration.",
+    "spawnFailedCwdMissing": "La mission n'a pas pu démarrer : son dossier de travail {cwd} n'existe pas sur cette machine. Restaurez le dossier, ou changez le dossier de l'agent ou de son projet.",
+    "spawnFailedTaskWorktreeGone": "La mission n'a pas pu démarrer : sa tâche est terminée et Timon a nettoyé sa copie de travail {cwd}. Envoyez un nouveau travail à l'orchestrateur, ou ouvrez une nouvelle tâche ; Timon ne la recréera pas.",
+    "spawnFailedCwdDenied": "La mission n'a pas pu démarrer : Timon n'a pas le droit d'ouvrir son dossier de travail {cwd}. Donnez à Timon l'accès à ce dossier, ou changez le dossier de l'agent ou de son projet.",
+    "spawnFailedCwdNotDirectory": "La mission n'a pas pu démarrer : son dossier de travail {cwd} est un fichier, pas un dossier. Changez le dossier de l'agent ou de son projet.",
     "fenceRefusedTimonHome": "{stage, select, launch {Mission non lancée : la} other {La}} clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne laisse pas cette mission {access, select, write {écrire dans} other {lire}} {path}, dont sa CLI {backend} a besoin. C’est un défaut de Timon, pas de votre configuration : signalez-le. Contournement : passez l’isolation des missions sur Désactivé dans {settingsPath}, puis relancez la mission.",
     "fenceRefusedTimonHomeKept": "La clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne laisse pas cette mission {access, select, write {écrire dans} other {lire}} {path}. C’est voulu : la clôture tient toujours les fichiers de Timon (sa configuration, ses secrets et ses jetons) hors de portée des missions ; rien n’est à changer.",
     "fenceRefusedGrantable": "{stage, select, launch {Mission non lancée : la} other {La}} clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne laisse pas cette mission {access, select, write {écrire dans} other {lire}} {path}, dont sa CLI {backend} a besoin. Pour l’autoriser, ajoutez le dossier aux exceptions en écriture de cet agent dans {settingsPath} ; cela vaut dès la mission suivante.",
@@ -1662,7 +1686,7 @@
     "fenceRefusedProtectedUnguarded": "{stage, select, launch {Mission non lancée : la} other {La}} clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne laisse pas cette mission {access, select, write {écrire dans} other {lire}} {path}, dont sa CLI {backend} a besoin. Même en accès complet, la clôture tient ce dossier hors de portée des missions (un autre home de Timon, ou un chemin listé dans host.isolation.deny) ; voir {settingsPath}.",
     "fenceSuspectedUnguarded": "La CLI {backend} s’est arrêtée sur « {said} » sans nommer de chemin. Cette mission tourne en accès complet : la clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne tient hors de sa portée que les fichiers de Timon, ce qui n’est la cause que si la commande y a touché. Passer l’isolation des missions sur Désactivé dans {settingsPath} lève aussi cette protection.",
     "fenceSuspected": "La CLI {backend} s’est arrêtée sur « {said} » sans nommer de chemin. Cette mission tourne dans la clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}), qui l’a peut-être refusé : ajoutez le dossier dont l’agent a besoin à ses dossiers supplémentaires, sur la page de l’agent, ou voyez l’isolation des missions dans {settingsPath}.",
-    "backendFailed": "Le backend {backend} s'est arrêté sans répondre (code de sortie {code}). Vérifie qu'il est connecté et autorisé à tourner sur cette machine.",
+    "backendFailed": "Le backend {backend} s'est arrêté sans répondre (code de sortie {code}). Vérifiez qu'il est connecté et autorisé à tourner sur cette machine.",
     "backendFailedDetail": "Ses derniers mots : {detail}",
     "backendFailedMission": "Mission {missionId}",
     "backendFailedSession": "Mission {missionId} · session {sessionId}",
@@ -1672,15 +1696,13 @@
     "noPriorContext": "aucun contexte antérieur à transmettre",
     "contextTailOnly": "résumé impossible — seule la FIN du transcript a traversé{reason}",
     "backendNotice": "backend {from}{target} — {ctx}",
-    "backendSwitchFailed": "Le passage de {from} à {target} a échoué : {reason}. La conversation reste sur {from}, tu peux réessayer.",
+    "backendSwitchFailed": "Le passage de {from} à {target} a échoué : {reason}. La conversation reste sur {from}, vous pouvez réessayer.",
     "modelNotApplied": "{backend} n'a pas pris le modèle {model} : {reason}. Cette mission tourne sur {active}.",
     "modelNotAppliedDefault": "{backend} n'a pas pris le modèle {model} : {reason}. Cette mission tourne sur le modèle par défaut de l'agent.",
     "effortNotApplied": "{backend} n'a pas pris le niveau de réflexion {effort} : {reason}. Le niveau par défaut du modèle s'applique.",
     "sessionlessTurn": "{backend} ne garde pas de session : chaque message repart sans les tours précédents.",
     "triggerCreatedUnattended": "Déclencheur « {name} » créé sans carte, car cette conversation tourne en Sans garde-fou. Il lance {scripts}. Relisez-le ou coupez-le sur la page Déclencheurs.",
     "triggerCreatedUnattendedNoScript": "Déclencheur « {name} » créé et allumé sans carte, car cette conversation tourne en Sans garde-fou. Relisez-le ou coupez-le sur la page Déclencheurs.",
-    "computerUseGranted": "Computer use autorisé pour {agent} sans demander, car cette conversation tourne en mode Sans garde-fou : {apps}.",
-    "computerUseGrantedOff": "Computer use coupé pour {agent} sans demander, car cette conversation tourne en mode Sans garde-fou.",
     "askUserUnrenderable": "Le formulaire de question de l'agent n'a pas pu être affiché — {defect}",
     "invalidPayload": "payload invalide",
     "usageLimitReached": "Limite d'usage atteinte — {errText}",
@@ -1725,7 +1747,7 @@
     "interruptTurn": "Interrompre le tour",
     "agentHasOneQuestion": "L'agent a une question :",
     "agentHasQuestions": "L'agent a quelques questions :",
-    "yourAnswer": "Ta réponse…",
+    "yourAnswer": "Votre réponse…",
     "askActorAgent": "Agent",
     "askActorUser": "Vous",
     "askTab": "Question {n}",
@@ -1734,13 +1756,13 @@
     "permExpiresIn": "Expire dans {time}",
     "permExpiring": "Expiration…",
     "permExpiresHint": "Mission autonome : sans réponse d'ici là, l'agent continue sans elle.",
-    "askFreeTextLabel": "Tes propres mots",
-    "askFreeTextPlaceholder": "Ajoute une remarque, ou réponds avec tes propres mots…",
+    "askFreeTextLabel": "Vos propres mots",
+    "askFreeTextPlaceholder": "Ajoutez une remarque, ou répondez avec vos propres mots…",
     "askAnswered": "répondu",
     "askExpired": "expiré",
     "askCancelled": "annulé",
     "formNotDisplayable": "Formulaire non affichable — payload absent",
-    "formNotDisplayableBody": "{agentName} attend une réponse à un formulaire dont les questions ne sont pas parvenues jusqu'à cette carte. Rien ne t'est demandé tant qu'elles ne sont pas là.",
+    "formNotDisplayableBody": "{agentName} attend une réponse à un formulaire dont les questions ne sont pas parvenues jusqu'à cette carte. Rien ne vous est demandé tant qu'elles ne sont pas là.",
     "recovering": "Récupération…",
     "retryLoad": "Réessayer de charger",
     "reAskAgent": "Redemander à l'agent",
@@ -1817,30 +1839,27 @@
     "contextWindowUsedUnknown": "fenêtre de contexte utilisée par le dernier tour ({used} tokens — fenêtre du modèle inconnue)",
     "leftRail": "Colonne gauche du chat",
     "rightRail": "Colonne droite du chat",
-    "collapseRail": "Replier le rail",
-    "collapseRailHint": "Replier le rail — le chat récupère la largeur",
+    "collapseRail": "Replier sur le bord",
+    "collapseRailHint": "Replier sur le bord de l'écran — le chat récupère la largeur",
     "showRail": "Afficher la colonne repliée",
     "openLeftColumn": "Ouvrir la colonne de gauche",
     "openRightColumn": "Ouvrir la colonne de droite",
     "openMissions": "Ouvrir la liste des missions",
     "missionsPanel": "Missions",
+    "phonePages": "La conversation et ses colonnes",
     "swapColumns": "Inverser les colonnes",
     "columnMenu": "{column} : menu de la colonne",
     "swapColumnsHint": "Inverser les deux colonnes du chat",
+    "moveColumn": "Déplacer la colonne…",
+    "moveColumnHint": "La déplacer avec les flèches du clavier ; à la souris, glisser le trait en haut de la colonne",
     "columnMenuHint": "Clic droit : options de la colonne",
-    "columnTabs": "Onglets de la colonne",
-    "columnTab": "Onglet {n}",
-    "columnTabEmpty": "Onglet {n} — vide",
-    "columnTabCards": "Onglet {n} — {titles}",
-    "addColumnTab": "Ajouter un onglet à cette colonne",
-    "closeColumnTab": "Fermer cet onglet",
-    "closeColumnTabHint": "Fermer cet onglet — ses cartes passent dans le premier onglet",
-    "resizeColumn": "{column} : redimensionner — glisser, ou flèches du clavier ; l'autre colonne suit, maintenir Ctrl pour ne redimensionner que celle-ci ; double-clic pour la largeur par défaut",
+    "columnDragHint": "Glisser : déplacer la colonne",
+    "resizeColumn": "{column} : redimensionner — glisser, ou flèches du clavier ; maintenir Ctrl (⌘ sur Mac) pour que l'autre colonne bouge en miroir ; double-clic pour la largeur par défaut",
     "resizeThread": "Conversation : redimensionner — glisser, ou flèches du clavier ; double-clic pour la largeur automatique",
-    "addColumn": "Ajouter une colonne",
-    "addColumnHint": "Ajouter une deuxième colonne à côté de celle-ci — elle se replie en onglet si l'écran est trop étroit",
+    "addColumn": "Ajouter une colonne à côté",
+    "addColumnHint": "Afficher une deuxième colonne à côté de celle-ci — si l'écran est trop étroit, elle se replie dans les traits du haut",
     "removeColumn": "Retirer cette colonne",
-    "removeColumnHint": "Retirer cette colonne — ses cartes restent dans un onglet de la première colonne",
+    "removeColumnHint": "Retirer cette colonne — ses widgets restent, derrière un trait de la première colonne",
     "secondColumn": "{column} — deuxième colonne",
     "noMissionForRole": "Aucune mission pour le métier « {role} ».",
     "agentAwaitingAuth": "L'agent attend une autorisation — clique pour y aller",
@@ -1881,6 +1900,7 @@
     "originMissionReturn": "retour de mission",
     "originDispatcher": "brief de task",
     "originFork": "fork",
+    "originChannel": "messagerie",
     "originSystem": "système",
     "handover": {
       "titleRecovery": "Session native indisponible",
@@ -1893,7 +1913,7 @@
       "titleFallback": "Repli automatique",
       "fallbackExplained": "Le backend précédent n'avait plus de quota — la conversation a continué sur celui-ci, contexte conservé.",
       "fallbackRepointed": "Le backend précédent n'avait plus de quota — la conversation s'est arrêtée et continuera sur celui-ci.",
-      "contextPending": "Arrêtée, pas relancée : la conversation enregistrée passe à ce backend avec ton prochain message ici",
+      "contextPending": "Arrêtée, pas relancée : la conversation enregistrée passe à ce backend avec votre prochain message ici",
       "defaultModel": "modèle par défaut",
       "effectApplied": "Actif immédiatement",
       "effectQueued": "Appliqué à la fin du tour en cours",
@@ -2216,6 +2236,7 @@
     "permissionsSelfBadge": "Gère ses permissions lui-même",
     "permissionsSelfBadgeHint": "Cet agent décide seul de ses tool uses : c'est le bac à sable de sa propre configuration qui s'applique, et TIMON n'affiche aucune carte Allow/Deny pour lui.",
     "permissionModeLabel": "Mode de permission",
+    "permissionHintFree": "Avec un modèle gratuit d’OpenCode, Timon demande votre accord avant chaque commande. Le mode sans garde-fous les autorise sans confirmation.",
     "permissionModeIgnored": "Ce mode est ignoré : le backend applique sa propre configuration de permissions. Pour opencode, modifiez la clé permission de son fichier opencode.json.",
     "permissionModeRunsAsPlan": "Ce backend ne sait pas exécuter {mode} : l'agent tourne en plan (lecture seule). Choisissez l'un des modes qu'il prend en charge.",
     "permissionModeRunsAsAcceptEdits": "Ce backend n'a pas de juge à lui : l'agent tourne en Accepter les modifs.",
@@ -2244,8 +2265,12 @@
     "close": "Fermer"
   },
   "widgetCatalog": {
+    "column": {
+      "title": "Colonne",
+      "description": "Plusieurs colonnes de widgets au même endroit : empilez ce que vous voulez dans chacune, et passez de l’une à l’autre avec les tirets du haut."
+    },
     "jobs": {
-      "title": "Chantiers",
+      "title": "Mes PR",
       "description": "Les chantiers Kanban qui atterrissent par une pull request, rangés par ce qu'ils attendent : état, contrôles, et aperçu du diff avant le push."
     },
     "clock": {
@@ -2311,6 +2336,15 @@
     }
   },
   "widgets": {
+    "column": {
+      "columns": "Colonnes",
+      "numbered": "Colonne {n}",
+      "add": "Ajouter une colonne",
+      "rename": "Renommer cette colonne",
+      "remove": "Retirer cette colonne",
+      "name": "Nom de la colonne",
+      "placed": "{title} placé dans la colonne."
+    },
     "placeholder": {
       "title": "Votre widget ici",
       "add": "Ajouter un widget",
@@ -2354,9 +2388,8 @@
       "dropped": "{title} posé.",
       "cancelled": "Déplacement de {title} annulé."
     },
-    "style": "Apparence du widget",
+    "style": "Apparence",
     "followSiteStyle": "Suivre le style du site",
-    "settings": "Réglages du widget",
     "settingsFor": "Réglages de {title}",
     "delete": "Supprimer",
     "removed": "{title} retiré",
@@ -2464,6 +2497,7 @@
       "addApart": "+ Une autre valeur pour un projet, un agent ou un plugin",
       "delete": "Supprimer ce secret",
       "close": "Fermer",
+      "expand": "Ouvrir en grand",
       "search": "Rechercher",
       "pick": "Choisissez un secret pour voir qui peut l’utiliser."
     },
@@ -3288,10 +3322,8 @@
       "close": "Fermer"
     },
     "choice": {
-      "title": "Moteur de dictée",
-      "intro": "Le moteur qui dicte dans le chat et dans le mode vocal du cockpit, sur {machine}.",
+      "title": "Moteur",
       "auto": "Automatique",
-      "autoHint": "Le moteur de Timon d'abord ; dans un navigateur, la reconnaissance du navigateur avant tout plugin.",
       "webSpeech": "Navigateur (Web Speech)",
       "webSpeechHint": "La reconnaissance de votre navigateur. Chrome et Edge envoient la voix au service de leur éditeur.",
       "unavailableOption": "{engine} (indisponible)",
@@ -3348,15 +3380,15 @@
       }
     },
     "settings": {
-      "title": "Dictée locale (application desktop)",
+      "models": "Modèles",
+      "manage": "Gérer",
       "description": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un modèle vocal de {size}, téléchargé une seule fois.",
       "descriptionNoSize": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un modèle vocal, téléchargé une seule fois.",
       "notDownloaded": "Le modèle vocal n'est pas téléchargé.",
       "delete": "Supprimer le modèle vocal"
     },
     "voice": {
-      "intro": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Les modèles vocaux sont téléchargés une seule fois et restent sur cet ordinateur.",
-      "language": "Langue de dictée",
+      "language": "Langue",
       "auto": "Auto",
       "languageHint": "La dictée se fait en {language}. Le modèle qui la connaît le mieux est utilisé dès qu'il est installé.",
       "languageAutoHint": "Auto laisse le modèle deviner la langue ; il peut passer à l'anglais sur une phrase courte.",
@@ -3447,11 +3479,9 @@
     "hint": "La langue du système suit celle de votre navigateur ou de votre ordinateur. La changer recharge la page."
   },
   "voiceSettings": {
-    "title": "Dictée vocale",
-    "graceHint": "La dictée traverse les hésitations : elle se termine d'elle-même après {seconds} secondes de silence, ou dès que vous l'arrêtez.",
-    "pushToTalk": "Maintenir une touche pour parler",
+    "title": "Dictée",
+    "pushToTalk": "Maintenir une touche",
     "pushToTalkDescription": "La dictée s'ouvre tant que la touche est maintenue et se ferme dès qu'elle est relâchée. Sans ce mode, le bouton micro fait la bascule.",
-    "key": "Touche",
     "keyDescription": "Appuyez sur la touche à maintenir. Échap annule. Les touches qui écrivent sont refusées — elles casseraient la saisie d'un message.",
     "changeKey": "Changer la touche",
     "capturing": "Appuyez sur une touche…",
@@ -3552,6 +3582,7 @@
       "ok": "Le point d'accès répond et accepte la clé.",
       "okModels": "Le point d'accès répond et accepte la clé — {count} modèles trouvés.",
       "keyRefused": "Le point d'accès répond, mais refuse la clé (HTTP {status}).",
+      "managementKey": "C'est une clé de gestion : elle ne sert qu'à gérer d'autres clés et ne peut pas faire tourner un modèle. Créez une clé d'API ordinaire et utilisez-la.",
       "unreachable": "Aucune réponse à cette adresse.",
       "unexpected": "Le point d'accès répond HTTP {status} à la liste des modèles : la clé n'a pas pu être vérifiée.",
       "noListing": "L'endpoint répond mais n'énumère aucun modèle à cette adresse — saisissez-les vous-même ci-dessous."
@@ -3590,38 +3621,16 @@
       "tasks": "Tasks en attente"
     }
   },
-  "gptLiveSettings": {
-    "title": "Conversation GPT-Live",
-    "description": "Parlez à une mission à voix haute, avec des tours de parole naturels et la possibilité de couper. OpenAI GPT-Live porte la voix ; l'agent de la mission fait toujours le travail et écrit sa réponse dans le chat.",
-    "enable": "Activer le mode conversation",
-    "enableDescription": "Ajoute un bouton conversation à côté du micro dans le chat. Expérimental : passe par votre connexion ChatGPT dans Codex, dans les limites de votre abonnement.",
-    "toggleFailed": "Le réglage n'a pas pu être modifié.",
-    "pace": "Débit de la voix",
-    "paceCalm": "Calme",
-    "paceNormal": "Normal",
-    "paceFast": "Rapide",
-    "codexChecking": "Vérification de Codex…",
-    "codexUnavailable": "L’état de Codex n’a pas pu être lu.",
-    "codexCliMissing": "Le CLI Codex n’est pas installé sur cet ordinateur.",
-    "codexCliOutdated": "Codex {version} est trop ancien : passez à la version {required} ou plus récente.",
-    "codexNoAccount": "Vous n’avez aucun compte Codex utilisable.",
-    "codexSignedOut": "Codex n’est pas connecté avec ChatGPT.",
-    "codexReady": "Prêt : votre connexion ChatGPT est utilisée (Codex {version})."
-  },
-  "gptLive": {
-    "start": "Démarrer une conversation vocale (GPT-Live)",
+  "voiceCall": {
+    "start": "Démarrer une conversation vocale",
     "stop": "Terminer la conversation vocale",
     "connecting": "Connexion de la conversation vocale…",
     "live": "Conversation vocale en cours",
-    "errorMic": "L'accès au micro a été refusé.",
-    "errorGeneric": "La conversation vocale n'a pas pu démarrer : {detail}",
-    "errorDropped": "La conversation vocale a été interrompue.",
-    "mediaTitle": "Conversation vocale Timon",
-    "silent": "La voix ne sort pas sur cet appareil.",
-    "hear": "Toucher pour entendre la voix",
-    "voiceTag": "voix",
-    "voiceUserHint": "Dit pendant une conversation GPT-Live (transcription)",
-    "voiceAgentHint": "Dit à voix haute par GPT-Live"
+    "dictationStopped": "Dictée arrêtée : un appel vocal utilise le micro.",
+    "dictationBlocked": "Un appel vocal utilise le micro. Terminez-le pour dicter.",
+    "tag": "voix",
+    "userHint": "Dit pendant une conversation vocale (transcription)",
+    "agentHint": "Dit à voix haute pendant une conversation vocale"
   },
   "triggersPage": {
     "actions": {
@@ -3699,7 +3708,8 @@
     },
     "failure": {
       "expired": "La connexion a pris trop de temps et a été arrêtée. Recommence.",
-      "cancelled": "La connexion a été annulée.",
+      "cancelled": "Cette connexion a été arrêtée depuis une autre fenêtre ou un autre onglet de Timon. Recommence.",
+      "lost": "Timon n’a plus cette connexion : elle a été relancée ailleurs, ou Timon a redémarré. Recommence.",
       "code_rejected": "Le fournisseur a refusé ce code. Recommence et colle le code de la nouvelle page.",
       "duplicate": "Cet abonnement est déjà connecté sous un autre compte sur cette machine.",
       "mismatch": "Ce compte appartient à {identity} : connecte-toi avec cet abonnement, ou ajoute un autre compte.",
@@ -3728,7 +3738,7 @@
   },
   "missionTitles": {
     "title": "Titres des conversations",
-    "description": "Une conversation que vous ouvrez reçoit un titre court à la fin de sa première réponse, affiché dans les listes de missions. Choisissez le modèle qui l'écrit : Automatique prend le modèle le plus léger du backend de la conversation ; un backend servi à distance ne peut pas le faire.",
+    "description": "Une conversation que vous ouvrez reçoit un titre court dès le début de sa première réponse, affiché dans les listes de missions. Choisissez le modèle qui l'écrit : Automatique prend le modèle le plus léger du backend de la conversation ; un backend servi à distance ne peut pas le faire.",
     "quotaNote": "Chaque titre généré consomme le quota ou les crédits du backend choisi, et le premier message de la conversation est envoyé à ce backend.",
     "model": "Modèle des titres",
     "mode": "Réglage du modèle des titres",
@@ -3837,6 +3847,10 @@
       "skip": "Passer cette étape",
       "restart": "Relancer la conversation",
       "skipFailed": "Impossible de passer cette étape. Réessayez dans un instant.",
+      "limit": {
+        "reached": "{name} a atteint sa limite d’utilisation.",
+        "reachedUntil": "{name} a atteint sa limite d’utilisation (de nouveau disponible : {time})."
+      },
       "tool_error": {
         "title": "Votre assistant ne peut pas utiliser Timon",
         "body": "Ses requêtes sont refusées : il ne peut pas finir de se configurer. Passez cette étape, vous pourrez lui donner un nom et un caractère plus tard, depuis sa page."
@@ -3863,7 +3877,44 @@
     "voiceStop": "Arrêter la dictée",
     "send": "Envoyer",
     "toTour": "On fait le tour de Timon…",
-    "starting": "Réveil de votre assistant…",
+    "answerKept": "Votre réponse est gardée. Elle partira dès qu’une IA sera prête.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Bonjour {name} !",
+      "helloPlain": "Bonjour !",
+      "assist": {
+        "question": "Par quoi commençons-nous ?",
+        "week": "Planifier ma semaine",
+        "list": "Trier une liste de tâches en vrac",
+        "meeting": "Préparer une réunion"
+      },
+      "code": {
+        "question": "Quel projet regardons-nous ?",
+        "demo": "Le projet de démonstration",
+        "demoHint": "Un tout petit projet pour me voir travailler",
+        "folder": "Un dossier de mon ordinateur",
+        "folderHint": "Vous me donnez son chemin",
+        "page": "Je n’ai pas encore de projet : créons une petite page web"
+      },
+      "watch": {
+        "question": "Quel sujet voulez-vous que je suive pour vous ?",
+        "ai": "L’intelligence artificielle au travail",
+        "news": "L’actualité de mon métier",
+        "competitors": "Mes concurrents"
+      },
+      "write": {
+        "question": "Qu’écrivons-nous ?",
+        "email": "Un e-mail délicat",
+        "post": "Un post LinkedIn",
+        "minutes": "Le compte rendu d’une réunion"
+      },
+      "custom": {
+        "question": "Que puis-je faire pour vous ?",
+        "email": "Écrire un e-mail",
+        "week": "Organiser ma semaine",
+        "show": "Montrez-moi ce que vous savez faire"
+      }
+    },
     "name": {
       "title": "Comment voulez-vous appeler votre assistant ?",
       "submit": "Faire sa connaissance",
@@ -3878,6 +3929,16 @@
       "title": "Votre assistant ne peut pas encore démarrer",
       "body": "Timon n'a pas pu joindre un modèle d'IA. Vérifiez que votre compte est connecté dans {settingsPath}, puis réessayez — ou passez cette étape et réglez-la plus tard.",
       "retry": "Réessayer"
+    },
+    "chooseAnother": "Choisir une autre IA",
+    "failed": {
+      "signed_out": "{name} n’a pas répondu : aucun compte n’y est connecté.",
+      "limit": "{name} n’a pas répondu : sa limite d’utilisation est atteinte pour le moment.",
+      "model": "{name} n’a pas répondu : il ne propose pas le modèle choisi pour votre assistant.",
+      "unreachable": "{name} n’a pas répondu : son service ne répond pas pour le moment.",
+      "missing": "{name} n’a pas répondu : il est introuvable sur cet ordinateur.",
+      "freeRules": "OpenCode 2.x ne charge pas les règles que Timon impose aux modèles gratuits. Rien n’a été envoyé. Choisissez une autre IA ou utilisez OpenCode 1.x avec Timon.",
+      "unknown": "{name} n’a pas répondu, et Timon n’a pas pu savoir pourquoi."
     },
     "avatar": {
       "title": "Voulez-vous me donner une photo ?",
@@ -3903,37 +3964,24 @@
   },
   "computerProposal": {
     "badge": "computer use",
-    "titleApps": "Autoriser {target} à contrôler {apps} en computer use",
-    "titleEnable": "Autoriser {target} à contrôler l'ordinateur",
-    "titleMachine": "Laisser {target} piloter {machine} avec le contrôle de l'ordinateur",
+    "titleRead": "Autoriser {target} à lire l'ordinateur",
+    "titleWrite": "Autoriser {target} à lire et contrôler l'ordinateur",
+    "titleOff": "Désactiver le computer use de {target}",
+    "titleMachine": "Laisser {target} utiliser {machine} en computer use",
     "machine": "Ordinateur piloté : {machine}",
     "machineOwn": "l'ordinateur sur lequel il tourne",
-    "titleChange": "Modifier ce que {target} peut contrôler en computer use",
+    "titleChange": "Modifier ce que {target} peut faire sur l'ordinateur",
     "now": "Actuellement",
     "after": "Après",
-    "on": "Computer use activé",
-    "off": "Computer use désactivé",
-    "apps": "Applications autorisées : {apps}",
-    "noApps": "aucune",
-    "modeForeground": "premier plan",
-    "modeVirtual": "pointeur libre",
-    "modeBackground": "arrière-plan",
-    "removed": "retirée : {apps}",
-    "openAs": "« {typed} » est ouverte sous le nom « {name} » sur cet ordinateur.",
-    "reminder": "L'agent pourra piloter chaque application dans le mode indiqué : au premier plan, il peut cliquer et taper quand l'application est devant ; en arrière-plan, il lit et active seulement les éléments par l'accessibilité.",
+    "reminderRead": "L'agent verra toutes les applications ouvertes, sans rien modifier.",
+    "reminderWrite": "L'agent cliquera et tapera dans toutes les applications, sans rien vous demander en cours de route.",
+    "outdated": "Cette demande vient d'une version précédente, qui autorisait les applications une par une. L'agent peut la refaire.",
     "allow": "Autoriser",
     "refuse": "Refuser",
     "applied": "Computer use mis à jour",
     "stateApplied": "Autorisé — accès mis à jour",
     "stale": "Cette demande ne peut pas être appliquée : {reasons}",
-    "expired": "Cette demande a expiré : demandez à l'agent de la proposer de nouveau.",
-    "refused": "Une action sur {app} a été refusée, car l'agent ne peut pas la piloter dans ce mode. Autorisez-la, et l'agent reprend là où il s'est arrêté.",
-    "identifier": "Identifiant : {id}",
-    "allowConversation": "Pour cette conversation",
-    "allowAlways": "Toujours",
-    "scopes": "Pour cette conversation : jusqu'à la fin de cette conversation, sans changer les réglages de l'agent. Toujours : ajoutée aux applications autorisées de l'agent.",
-    "stateConversation": "Autorisée pour cette conversation",
-    "stateAlways": "Autorisée pour toujours — accès mis à jour"
+    "expired": "Cette demande a expiré : demandez à l'agent de la proposer de nouveau."
   },
   "triggerProposal": {
     "badge": "script",
@@ -3954,6 +4002,25 @@
     "overlap": "exécutions simultanées autorisées",
     "noAlert": "pas d'alerte en cas d'échec",
     "warning": "Ce programme s'exécutera sur cet ordinateur avec vos droits, sans redemander. N'approuvez que ce que vous lanceriez vous-même dans un terminal."
+  },
+  "routineProposal": {
+    "badge": "routine",
+    "title": "Activer cette routine ?",
+    "agent": "Confiée à {agent}",
+    "inZone": "{when} (heure de {zone})",
+    "project": "Projet : {project}",
+    "taskType": "Type de tâche : {type}",
+    "tools": "Outils ajoutés : {names}",
+    "skills": "Skills ajoutés : {names}",
+    "mcpServers": "Serveurs MCP ajoutés : {names}",
+    "strictAgent": "Seulement avec cet agent",
+    "turnOn": "Activer",
+    "notNow": "Pas maintenant",
+    "applied": "Routine activée",
+    "stateApplied": "Activée",
+    "stale": "Cette carte n’est plus à jour : la routine a changé ou a été supprimée. Redemandez-la, ou activez-la depuis la page Triggers.",
+    "policyRefused": "Cet agent ne peut pas exécuter la routine avec les réglages actuels. Vérifiez son rôle et les autorisations de délégation.",
+    "forbidden": "Votre compte ne peut pas activer une routine (permission manquante : {reasons})."
   },
   "layoutProposal": {
     "alsoProjects": "Appliquée aussi à la même page pour : {names}.",
@@ -3995,7 +4062,11 @@
       "agentsLeft": "Agents, rail gauche",
       "agentsRight": "Agents, rail droit",
       "chatLeft": "colonne gauche",
-      "chatRight": "colonne droite"
+      "chatRight": "colonne droite",
+      "column": "Colonne · {tab}",
+      "columnLeft": "Colonne de gauche · {tab}",
+      "columnRight": "Colonne de droite · {tab}",
+      "widgetZone": "Zone de widgets · {name}"
     },
     "applied": "Agencement appliqué",
     "missing": "Non chargés dans ce navigateur, laissés en l'état : {titles}",
@@ -4298,6 +4369,29 @@
       "unsupportedAppImage": "Ce serveur fait tourner une AppImage : remplacez son fichier sur la machine pour le mettre à jour."
     }
   },
+  "computerTimonAccess": {
+    "section": "Contrôle de l'ordinateur dans Timon",
+    "title": "Les agents dans les fenêtres de Timon",
+    "saved": "Accès à Timon mis à jour",
+    "forbidden": "Seul le superadmin, connecté à l'application, peut voir et modifier ce réglage.",
+    "loadError": "Ce réglage n'a pas pu être chargé. Vérifiez que Timon tourne, puis rechargez la page.",
+    "saveError": "Le réglage n'a pas pu être enregistré. Réessayez.",
+    "level": {
+      "off": "Désactivé",
+      "protected": "Accès protégé",
+      "full": "Accès complet"
+    },
+    "hint": {
+      "off": "Les agents qui utilisent l'ordinateur ne voient pas Timon et n'y touchent pas.",
+      "protected": "Les agents qui ont Timon dans leurs applications autorisées peuvent le voir et vous guider. Cartes et modes de permission, secrets, comptes et réglages leur restent cachés.",
+      "full": "Les agents qui ont Timon dans leurs applications autorisées peuvent tout faire ici comme vous, y compris approuver leurs propres demandes."
+    },
+    "confirmFull": {
+      "title": "Donner aux agents un accès complet à Timon ?",
+      "description": "Toutes les protections sont levées. Un agent qui utilise l'ordinateur peut alors cliquer sur Autoriser pour ses propres demandes, changer ses permissions, ouvrir vos secrets et modifier ce réglage. Choisissez l'accès protégé si vous voulez seulement être guidé.",
+      "confirm": "Donner l'accès complet"
+    }
+  },
   "missionIsolation": {
     "section": "Isolation des missions",
     "forbidden": "Seul le superadmin, connecté à l'application, peut voir et modifier l'isolation des missions.",
@@ -4439,7 +4533,7 @@
     "tokenOnlyHint": "Timon tourne en service hors de votre session, où cette connexion est illisible : les missions tournent sur un jeton longue durée."
   },
   "landings": {
-    "title": "Chantiers",
+    "title": "Mes PR",
     "groups": {
       "attention": "À traiter",
       "review": "En revue",
@@ -4876,6 +4970,15 @@
     "savedProject": "Dossiers enregistrés : ils s'appliquent aux prochaines missions du projet"
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Pour qui utilisez-vous Timon ?",
+      "optional": "Facultatif",
+      "loadFailed": "Impossible de lire votre réponse",
+      "solo": "Pour moi",
+      "team": "Pour mon équipe ou mon entreprise",
+      "agency": "Pour mon agence / mes clients",
+      "failed": "Votre réponse n’a pas pu être enregistrée. Réessayez."
+    },
     "label": "Partenaires",
     "title": "Programme partenaires",
     "status": {

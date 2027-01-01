@@ -29,6 +29,15 @@ import { UninstallRow } from './uninstall-row';
 /** The ids a manifest can take: a module of the product has none of these rows. */
 const PACKAGE_ID = /^[a-z0-9-]{3,40}$/;
 
+/** Whether the tab holds something to set, uninstalling and the app to install aside. */
+export function useHasSettings(view: PluginView | null): boolean {
+  const ownPane = useSlotEntries('settings.section').some((entry) => entry.key === view?.id);
+  if (!view?.installed) return false;
+  const { installed, card, id } = view;
+  return installed.settings.length > 0 || ownPane || card.kinds.includes('provider') || card.kinds.includes('team')
+    || (PACKAGE_ID.test(id) && (installed.webhooks?.length ?? 0) > 0);
+}
+
 export function SettingsTab({ view, canUninstall, onRemoved }: {
   view: PluginView;
   canUninstall: boolean;
@@ -82,7 +91,7 @@ export function SettingsTab({ view, canUninstall, onRemoved }: {
           )}
         </ProviderSection>
       )}
-      {webhooks && <PluginWebhooksPane pluginId={view.id} />}
+      {webhooks && <PluginWebhooksPane pluginId={view.id} className="" />}
       {isTeam && <PluginTeamInstallations pluginId={view.id} label={view.name} canInstall={view.card.enabled === true} />}
       {offersApp && <StandaloneInstallSection pluginId={view.id} view={standalone.view} onOpen={() => setAppOpen(true)} />}
       {!hasRows && !webhooks && !isTeam && !hasApp && (

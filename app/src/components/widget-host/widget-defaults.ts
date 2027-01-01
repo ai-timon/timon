@@ -1,6 +1,6 @@
 import { MAIN_AGENT_WIDGET_ID } from '@/lib/main-agent-card';
 import { ADD_WIDGET_IDS } from './add-widget';
-import { mergeLayout, inheritedPlacement, inheritedSource, type WidgetConstraints, type WidgetLayout } from './widget-layout';
+import { mergeLayout, moveWidget, inheritedPlacement, inheritedSource, type WidgetConstraints, type WidgetLayout } from './widget-layout';
 
 /**
  * What a view looks like before anyone has touched it.
@@ -24,12 +24,14 @@ type Starter = Omit<WidgetLayout, 'id' | 'removed'>;
 const [ADD_WIDGET, ADD_WIDGET_2] = ADD_WIDGET_IDS as [string, string];
 
 /**
- * The "Git" stack: one card, one tab per widget, Branches in front. Each
- * widget stays its plugin's own (the packages `git`, `kanban` and `github-issues`;
- * any plugin's widget could be there): the stack is an arrangement, not a merge, and any of them
- * can be moved out or removed like any widget. A widget added to this list
- * later joins the stack as its last tab on the views stored before it
- * (`joinedStarterStack`); one whose plugin is off simply never registers.
+ * The "Git" stack: one card, one tab per widget, Branches in front. A fresh
+ * chat no longer opens on it; the views stored while it did still show it, and
+ * this table is what they are read with (`storedStacks`). Each widget stays its
+ * plugin's own (the packages `git`, `kanban` and `github-issues`): the stack is
+ * an arrangement, not a merge, and any of them can be moved out or removed like
+ * any widget. A widget added to this list later joins the stack as its last tab
+ * on those views (`joinedStarterStack`); one whose plugin is off simply never
+ * registers.
  */
 const GIT_STACK = [
   'plugin:git:branches',
@@ -40,24 +42,28 @@ const GIT_STACK = [
   'plugin:github-issues:issues',
 ] as const;
 
-function gitStack(rail: string, from: number): Record<string, Starter> {
-  return Object.fromEntries(GIT_STACK.map((id, i) => [id, {
-    rail, rang: from + i, hauteur: 320, heightMode: 'fill', fillPercent: 66, group: 'stack:git', ...(i === 0 ? { activeTab: true } : {}),
-  } satisfies Starter]));
-}
+const STORED_CHAT_STACKS: Readonly<Record<string, Starter>> = Object.fromEntries(GIT_STACK.map((id, i) => [id, {
+  rail: 'chat.right.widget', rang: i, hauteur: 320, heightMode: 'fill', fillPercent: 66, group: 'stack:git', ...(i === 0 ? { activeTab: true } : {}),
+} satisfies Starter]));
 
 /**
- * A fresh install's arrangements, kept short on purpose (the maintainer's request of
- * 05/11/2026): a few cards that say what each view is for, and a dashed
- * "Your widget here" (`add-widget.ts`) where the person's own will go.
+ * A fresh install's arrangements, kept short on purpose: a few cards that say
+ * what each view is for (the maintainer's layout of 31/12/2026).
+ *
+ * A card whose plugin is off on this install never registers, and its column
+ * shares its height among the rest: the workstreams come with the `jobs`
+ * plugin, and the recent missions take the whole centre without it.
  */
 const STARTERS: Record<string, Record<string, Starter>> = {
   '/': {
-    'plugin:@timon/agents:notifications': { rail: 'gauche', rang: 0, hauteur: 520, heightMode: 'fill', fillPercent: 66, borderless: true, transparent: true },
-    [ADD_WIDGET]: { rail: 'gauche', rang: 1, hauteur: 160, heightMode: 'fill', fillPercent: 34 },
-    [MAIN_AGENT_WIDGET_ID]: { rail: 'centre', rang: 0, hauteur: 520, heightMode: 'fill', borderless: true, transparent: true },
-    'plugin:kanban:todo': { rail: 'droite', rang: 0, hauteur: 320, heightMode: 'fill', fillPercent: 50, borderless: true, transparent: true },
-    'plugin:kanban:tasks': { rail: 'droite', rang: 1, hauteur: 400, heightMode: 'fill', fillPercent: 50, borderless: true, transparent: true },
+    [MAIN_AGENT_WIDGET_ID]: { rail: 'gauche', rang: 0, hauteur: 520, heightMode: 'fill', borderless: true, transparent: true },
+    'plugin:jobs:workstreams': { rail: 'centre', rang: 0, hauteur: 420, heightMode: 'fill', fillPercent: 60, borderless: true, transparent: true },
+    'plugin:@timon/missions:recent': { rail: 'centre', rang: 1, hauteur: 300, heightMode: 'fill', fillPercent: 40, borderless: true, transparent: true },
+    // The clock keeps its own height; the two others weigh what makes it that
+    // height in the grid too (`heightOf`, `cockpit-bento.ts`).
+    'plugin:@timon/ui-layout:clock': { rail: 'droite', rang: 0, hauteur: 140, borderless: true, transparent: true },
+    'plugin:@timon/agents:notifications': { rail: 'droite', rang: 1, hauteur: 520, heightMode: 'fill', fillPercent: 42, borderless: true, transparent: true },
+    'plugin:kanban:tasks': { rail: 'droite', rang: 2, hauteur: 400, heightMode: 'fill', fillPercent: 42, borderless: true, transparent: true },
   },
   // The agents canvas starts bare: one "Your widget here" at the foot of
   // each column, at its own height (`widget-zone.tsx`, `docked`).
@@ -65,15 +71,13 @@ const STARTERS: Record<string, Record<string, Starter>> = {
     [ADD_WIDGET]: { rail: 'agents.left.widget', rang: 0, hauteur: 160 },
     [ADD_WIDGET_2]: { rail: 'agents.right.widget', rang: 0, hauteur: 160 },
   },
-  // A project's chat: its missions and files on the left; on the right, the
-  // "Git" stack and the containers. A card whose module is off on this
-  // install simply never registers, and the column shares its height among
-  // the rest; a stack left with one widget shows it as a lone card.
+  // A project's chat: its missions on the left; on the right one card, its
+  // files and its TO DO as two tabs. With one of the two plugins off, the
+  // other shows as a lone card. Git, Docker and MCP wait in the widget window.
   '/chat': {
-    'plugin:@timon/missions:Missions': { rail: 'chat.left.widget', rang: 0, hauteur: 300, heightMode: 'fill', fillPercent: 50 },
-    'plugin:files-widget:Files': { rail: 'chat.left.widget', rang: 1, hauteur: 300, heightMode: 'fill', fillPercent: 50 },
-    ...gitStack('chat.right.widget', 0),
-    'plugin:docker-supervision:docker': { rail: 'chat.right.widget', rang: GIT_STACK.length, hauteur: 260, heightMode: 'fill', fillPercent: 34 },
+    'plugin:@timon/missions:Missions': { rail: 'chat.left.widget', rang: 0, hauteur: 300, heightMode: 'fill' },
+    'plugin:files-widget:Files': { rail: 'chat.right.widget', rang: 0, hauteur: 300, heightMode: 'fill', group: 'stack:project', activeTab: true },
+    'plugin:kanban:project-todo': { rail: 'chat.right.widget', rang: 1, hauteur: 300, heightMode: 'fill', group: 'stack:project' },
   },
 };
 
@@ -114,6 +118,55 @@ export function isChatZone(zone: unknown): boolean {
  */
 function chatStartersFor(view: string, chatZonesMounted: boolean): Record<string, Starter> {
   return chatZonesMounted && view !== CHAT_VIEW ? STARTERS[CHAT_VIEW] ?? {} : {};
+}
+
+/**
+ * The stacks a stored row may hold without its view starting on them any more.
+ * Only these take newcomers in: a stack the starters make today is no reason to
+ * add a tab to one the person built around the same widget.
+ */
+function storedStacks(view: string, chatZonesMounted: boolean): Readonly<Record<string, Starter>> {
+  return chatZonesMounted || view === CHAT_VIEW ? STORED_CHAT_STACKS : {};
+}
+
+/**
+ * The row already laid a chat out: it shows a card in one of its columns, or
+ * holds one taken out of there. A removed card in the column it registers for
+ * says nothing: that is where every card the view never placed is stored. Such
+ * a row is the person's, and takes no card the starters gained since.
+ */
+function hasLaidOutChat(raw: readonly unknown[], byId: ReadonlyMap<string, WidgetConstraints>): boolean {
+  return raw.some((item) => {
+    const { id, rail, removed } = (item ?? {}) as Partial<WidgetLayout>;
+    return isChatZone(rail) && (removed !== true || (id !== undefined && byId.has(id) && byId.get(id)!.defaultZone !== rail));
+  });
+}
+
+/**
+ * Brings back a side column that was emptied: the widgets it starts with that
+ * are nowhere on the view, as they were laid out there. One the person moved
+ * elsewhere stays where they put it. With none left to bring back, "Your widget
+ * here" holds the column, ready to be filled.
+ */
+export function rebuildColumn(
+  layout: WidgetLayout[],
+  view: string,
+  zone: string,
+  chatZonesMounted: boolean,
+  shown: (id: string) => boolean = () => true,
+): WidgetLayout[] {
+  const starters: Record<string, Starter> = { ...chatStartersFor(view, chatZonesMounted), ...STARTERS[view] };
+  const missing = layout
+    .filter((w) => w.removed && starters[w.id]?.rail === zone && shown(w.id))
+    .sort((a, b) => starters[a.id]!.rang - starters[b.id]!.rang);
+  if (missing.length > 0) {
+    const placed = missing.reduce((l, w) => moveWidget(l, w.id, zone, null), layout);
+    const back = new Set(missing.map((w) => w.id));
+    return placed.map((w) => (back.has(w.id) ? { ...w, ...starters[w.id], rang: w.rang, hauteur: Math.max(w.hauteur, starters[w.id]!.hauteur) } : w));
+  }
+  const holders = layout.filter((w) => ADD_WIDGET_IDS.includes(w.id));
+  const holder = holders.find((w) => w.removed) ?? holders[0];
+  return holder ? moveWidget(layout, holder.id, zone, null) : layout;
 }
 
 /**
@@ -216,13 +269,13 @@ export function mergeWorkspaceWidgets(
   view: string,
   chatZonesMounted = false,
 ): WidgetLayout[] {
-  const chatStarters = chatStartersFor(view, chatZonesMounted);
+  const byId = new Map(constraints.map(c => [c.id, c]));
+  const chatStarters = Array.isArray(raw) && hasLaidOutChat(raw, byId) ? {} : chatStartersFor(view, chatZonesMounted);
   if (Array.isArray(raw) && Object.keys(chatStarters).length > 0) raw = raw.map((item) => reseedFromChat(item, chatStarters));
   const existing = Array.isArray(raw);
   const known = new Set(existing ? (raw as unknown[]).map(item => (item as { id?: unknown } | null)?.id) : []);
   const starters = STARTERS[view] ?? {};
-  const templates = { ...chatStarters, ...starters };
-  const byId = new Map(constraints.map(c => [c.id, c]));
+  const templates = storedStacks(view, chatZonesMounted);
   const fresh = mergeLayout(null, constraints).filter(widget => !known.has(widget.id));
   const heirs = inheritedPlaces(raw, fresh, byId, templates);
   // What the row shows, before the newcomers: its own places, read back

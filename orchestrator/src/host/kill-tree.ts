@@ -243,7 +243,10 @@ export function environHoldsEntry(environ: string, entry: string): boolean {
   return false;
 }
 
-/** The pids whose line of `ps -E -o pid=,command=` (environment appended to the command) holds `entry` as a word. */
+/**
+ * The pids whose line of `ps -E -o pid=,command=` (environment appended to the command) holds `entry` as a word.
+ * macOS leaves out the environment of the programs it ships (`/bin/sleep`, `/bin/sh`): one that left the group is not found.
+ */
 export function markedPidsFromPs(stdout: string, entry: string): number[] {
   const out: number[] = [];
   for (const line of stdout.split(/\r?\n/)) {

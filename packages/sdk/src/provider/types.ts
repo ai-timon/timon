@@ -402,6 +402,9 @@ export type SessionStore = (typeof SESSION_STORES)[number];
  *
  * `utilization` is a PERCENTAGE in [0, 100], not a 0..1 ratio.
  *
+ * `resets_at` is an ISO-8601 instant, or `null` when the provider states the
+ * consumption without a reset time (a reserve nobody has drawn on yet).
+ *
  * `group`: the quota group this window measures, for a provider whose account
  * holds several independent reserves (one per family of models). An opaque id
  * the provider chooses, shared by every window of the group and by
@@ -409,7 +412,7 @@ export type SessionStore = (typeof SESSION_STORES)[number];
  */
 export type UsageWindow = {
     utilization: number;
-    resets_at: string;
+    resets_at: string | null;
     group?: string;
 };
 export type AccountUsage = {
@@ -438,9 +441,16 @@ export type AccountUsage = {
  * the provider again. Polling never sets it — the cache is what keeps a
  * provider's usage endpoint from answering 429. A probe that ignores the
  * option stays correct, only slower to show a fresh figure.
+ *
+ * `notBefore` (ms epoch) is the daemon's own re-check of a sidelined account:
+ * a cached reading taken before that instant must not answer, since the account
+ * hit its limit after it. Unlike `force`, nobody is there to act: a cached
+ * failure still answers, one held until a person retries above all. A probe
+ * that caches for two minutes or less may ignore it.
  */
 export type UsageProbeOptions = {
     force?: boolean;
+    notBefore?: number;
 };
 /**
  * Custom provider declared to a CLI that knows how to consume one (today:

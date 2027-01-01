@@ -118,7 +118,7 @@ function GraphNodeBox<T extends SeriesTask>({
           // Held downstream of a blocked task: attenuated, because it is not
           // late by its own doing and reading it as a problem is a mistake.
           node.blockedUpstream && 'opacity-45',
-          node.inCycle && 'border-amber-500/70',
+          node.inCycle && 'border-warning/70',
           node.focused && 'ring-2 ring-primary ring-offset-2 ring-offset-background',
         )}
         style={{ height: NODE_H }}
@@ -127,7 +127,7 @@ function GraphNodeBox<T extends SeriesTask>({
           <span className={cn('size-2 flex-none rounded-sm', STATUS_DOT[task.status])} />
           {task.type && <RoleBadge role={task.type} size="xs" uppercase={false} />}
           {iteration > 1 && (
-            <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1 tabular-nums text-[9.5px] text-amber-500">
+            <span className="rounded border border-warning/40 bg-warning/10 px-1 tabular-nums text-[9.5px] text-warning">
               {t('seriesGraph.iteration', { n: iteration })}
             </span>
           )}
@@ -264,7 +264,7 @@ export function SeriesGraphDialog<T extends SeriesTask>({
           </header>
 
           {(graph.hasCycle || graph.ignoredDeps > 0) && (
-            <div className="flex flex-wrap gap-3 bg-amber-500/10 px-4 py-1.5 text-[11.5px] text-amber-500">
+            <div className="flex flex-wrap gap-3 bg-warning/10 px-4 py-1.5 text-[11.5px] text-warning">
               {graph.hasCycle && (
                 <span>{t('seriesGraph.cycleWarning', { count: graph.cycleIds.length })}</span>
               )}
