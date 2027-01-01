@@ -24,6 +24,9 @@ export type TailscaleReport = {
   /** How to install tailscale on that machine, `null` when unknown. */
   installCommand: string | null;
   state: string | null;
+  /** The CLI gave no answer, but macOS lists Tailscale's VPN as connected: the
+   *  name and `serve` are unknown, not empty. Absent from an older daemon. */
+  vpnConnected?: boolean;
   dnsName: string | null;
   addresses: string[];
   serve: ServeHandler[];
@@ -120,7 +123,9 @@ export function pairingAddress(report: unknown): string | null {
       continue;
     }
     if (target.protocol !== 'http:' && target.protocol !== 'https:') continue;
-    if (!LOOPBACK_HOSTS.has(target.hostname) || target.port !== String(port)) continue;
+    // `URL` empties `port` when it is the scheme's default.
+    const targetPort = target.port || (target.protocol === 'https:' ? '443' : '80');
+    if (!LOOPBACK_HOSTS.has(target.hostname) || targetPort !== String(port)) continue;
     // `origin` drops a `:443` the serve status spells out.
     return vhost.origin;
   }

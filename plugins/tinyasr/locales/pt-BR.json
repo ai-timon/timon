@@ -1,0 +1,25 @@
+{
+  "engine": "TinyASR (experimental)",
+  "language": "Idioma falado",
+  "model": "Modelo: {language}",
+  "notDownloaded": "{size} para baixar",
+  "downloading": "Baixando… {received} de {total}",
+  "downloaded": "Baixado, {size}",
+  "download": "Baixar",
+  "cancel": "Cancelar",
+  "delete": "Excluir",
+  "retry": "Tentar novamente",
+  "notAllowed": "Sua conta não pode alterar as configurações.",
+  "unreachable": "O Timon não conseguiu ler o estado dos modelos do TinyASR.",
+  "unsupported": "Este navegador não consegue executar o TinyASR.",
+  "missingModel": "O modelo do TinyASR não foi baixado ({language}). Baixe-o nas configurações de Voz.",
+  "stillDownloading": "O modelo do TinyASR ainda está sendo baixado ({language}).",
+  "errors": {
+    "network": "O download falhou: sem conexão. Verifique sua rede e tente novamente.",
+    "http": "O servidor de download recusou a requisição. Tente novamente mais tarde.",
+    "stalled": "O download travou. Tente novamente daqui a pouco.",
+    "integrity": "O arquivo baixado não é o esperado e foi excluído. Tente novamente para baixá-lo de novo.",
+    "diskFull": "Espaço em disco insuficiente: o modelo precisa de {size}. Libere espaço e tente novamente.",
+    "io": "Não foi possível gravar o modelo no disco. Tente novamente."
+  }
+}

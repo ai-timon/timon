@@ -20,9 +20,15 @@ export type Preview = { path: string; kind: PreviewKind; images?: readonly strin
 export type FilesGone = { agentId: string | null; path: string };
 const goneListeners = new Set<(gone: FilesGone) => void>();
 
-/** `path` is `root` or lies under it. */
+/**
+ * `path` is `root` or lies under it. The daemon may run on Windows: `\` and `/`
+ * separate alike. An empty `root` is no folder, nothing lies under it.
+ */
 export function isUnderPath(path: string, root: string): boolean {
-  return path === root || path.startsWith(root + '/');
+  if (!path || !root) return false;
+  // Both end with one separator: `/a/bc` is not under `/a/b`, and a root (`/`, `C:\`) keeps its own.
+  const asFolder = (p: string): string => p.replace(/\\/g, '/').replace(/\/*$/, '/');
+  return asFolder(path).startsWith(asFolder(root));
 }
 
 /**

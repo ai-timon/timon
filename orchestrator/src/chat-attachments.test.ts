@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import test from 'node:test';
 
 process.env.TIMON_HOME ??= mkdtempSync(join(tmpdir(), 'timon-attach-'));
@@ -30,6 +30,25 @@ test('a client-supplied name can never escape the turn directory', () => {
   assert.equal(safeAttachmentName('x'.repeat(400)).length, 120);
 });
 
+test('leading dots are removed even when spaces come before or between them', () => {
+  for (const [raw, expected] of [
+    ['.env', 'env'],
+    [' .env', 'env'],
+    [' ..notes.txt', 'notes.txt'],
+    ['   .hidden', 'hidden'],
+    [' . .hidden', 'hidden'],
+    ['. .env', 'env'],
+    ['dir/ .env', 'env'],
+    [' .NUL.txt', '_NUL.txt'],
+    [' ... ', 'file'],
+    [' . ', 'file'],
+    // Only the edges are cleaned: inner dots and spaces belong to the name.
+    ['  my notes.v1. final.txt  ', 'my notes.v1. final.txt'],
+  ] as const) {
+    assert.equal(safeAttachmentName(raw), expected, JSON.stringify(raw));
+  }
+});
+
 test('any type is persisted verbatim and announced by its absolute path', () => {
   const files = persistChatAttachments('m-1', [
     { name: 'deck.pptx', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -43,6 +62,59 @@ test('any type is persisted verbatim and announced by its absolute path', () => 
   assert.match(files[0]!.path, /[\\/]uploads[\\/]chat[\\/]m-1[\\/][0-9a-f-]{36}[\\/]deck\.pptx$/);
   // No whitelist: an unknown mime keeps its bytes, it does not lose the file.
   assert.equal(files[1]!.mime, 'application/octet-stream');
+});
+
+/** Saves one file per name, each with its own content, and checks that none replaced another. */
+function persistNames(missionId: string, names: readonly unknown[]) {
+  const files = persistChatAttachments(missionId, names.map((name, i) => (
+    { name, data: Buffer.from(`content ${i}`).toString('base64') })));
+  assert.deepEqual(files.map((f) => readFileSync(f.path, 'utf8')), names.map((_, i) => `content ${i}`));
+  assert.deepEqual(files.map((f) => basename(f.path)), files.map((f) => f.name), 'the name announced is the one on disk');
+  return files;
+}
+
+test('files of one turn that share a name are all kept, and all discarded', () => {
+  const files = persistNames('m-same', [
+    'a/index.ts', 'b/index.ts', undefined, undefined, 'README.md', 'readme.md', 'index-2.ts', 'index.ts',
+  ]);
+  assert.deepEqual(files.map((f) => f.name), [
+    'index.ts', 'index-2.ts', 'file', 'file-2', 'README.md', 'readme-2.md', 'index-2-2.ts', 'index-3.ts',
+  ]);
+  if (process.platform !== 'win32') assert.equal(statSync(files[0]!.path).mode & 0o777, 0o600);
+  discardChatAttachments(files);
+  for (const file of files) assert.equal(existsSync(file.path), false);
+  assert.deepEqual(readdirSync(join(TIMON_HOME_DIR, 'uploads', 'chat', 'm-same')), []);
+});
+
+test('a numbered name keeps its extension and stays within 120 characters', () => {
+  assert.deepEqual(persistNames('m-noext', ['Makefile', 'Makefile']).map((f) => f.name), ['Makefile', 'Makefile-2']);
+  const long = `${'x'.repeat(116)}.pdf`;
+  assert.deepEqual(persistNames('m-long', [long, long]).map((f) => f.name), [long, `${'x'.repeat(114)}-2.pdf`]);
+  // An "extension" that fills the whole name leaves no stem to number.
+  const longExt = `a.${'y'.repeat(118)}`;
+  assert.deepEqual(persistNames('m-longext', [longExt, longExt]).map((f) => f.name), [longExt, `a.${'y'.repeat(116)}-2`]);
+});
+
+test('a name Windows refuses or rewrites is made safe on every system', () => {
+  const cases = [
+    ['CON', '_CON'],
+    ['NUL.txt', '_NUL.txt'],
+    ['nul .tar.gz', '_nul .tar.gz'],
+    ['LPT1.pdf', '_LPT1.pdf'],
+    ['com9', '_com9'],
+    ['report.', 'report'],
+    ['notes. . ', 'notes'],
+    [' ..', 'file'],
+    ['console.log', 'console.log'],
+    ['com10', 'com10'],
+    // The cut at 120 characters must not bring either problem back.
+    [`${'x'.repeat(119)}.pdf`, 'x'.repeat(119)],
+    [`CON${' '.repeat(130)}x`, '_CON'],
+  ] as const;
+  for (const [raw, expected] of cases) assert.equal(safeAttachmentName(raw), expected);
+  const files = persistNames('m-windows', cases.map(([raw]) => raw));
+  // Listed, not only opened: a device name opens without ever creating a file.
+  assert.deepEqual(readdirSync(dirname(files[0]!.path)).sort(), files.map((f) => f.name).sort());
 });
 
 test('an oversized or empty payload is skipped, the rest of the turn goes out, and the skip is reported', () => {
@@ -118,6 +190,8 @@ test('a voice context travels inside the delegated turn, folded under its own la
   assert.equal(parts[0]!.text, 'Lance les tests');
   assert.equal(parts[1]!.label, 'voiceContext');
   assert.match(turn.text, /<voice_conversation>\nUser: on parle du build[\s\S]*<\/voice_conversation>\nThe user is talking to you by voice/);
+  assert.match(turn.text, /Keep the call free[\s\S]*delegated mission or a Kanban task[\s\S]*agent_recv_messages/);
+  assert.doesNotMatch(composeChatTurn({ expanded: 'Lance les tests' }, []).text, /Keep the call free/, 'a typed message carries no such rule');
   assert.deepEqual(voiceContextParts('   '), []);
   assert.deepEqual(voiceContextParts(42), []);
   assert.ok(voiceContextParts('z'.repeat(MAX_VOICE_CONTEXT_CHARS + 500))[0]!.text.includes('z'.repeat(MAX_VOICE_CONTEXT_CHARS) + '\n</voice'));

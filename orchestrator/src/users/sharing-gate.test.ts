@@ -25,11 +25,14 @@ const { dbApi } = await import('../db.js');
 const { AGENTS_DIR } = await import('../paths.js');
 const { createProject } = await import('../projects.js');
 const { registerProjectMembershipSource } = await import('./project-access.js');
-const { createProjectSharingGate, sharingActionOf, sharingTargetOf } = await import('./sharing-gate.js');
+const { createProjectSharingGate, missionPathTargetOf, missionSendTargetOf, sharingActionOf, sharingTargetOf } = await import('./sharing-gate.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
 const { registerRoutes: registerAgentRoutes } = await import('../plugins-bundled/agents/routes.js');
-const { registerRoutes: registerMemoryRoutes } = await import('../plugins-bundled/memory/routes.js');
-const { registerRoutes: registerProjectRoutes } = await import('../plugins-bundled/projects/routes.js');
+const { registerRoutes: registerMemoryRoutes } = await import('../../../plugins/memory/src/routes.js');
+const { useTimon } = await import('../../../plugins/memory/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('memory'));
+const { registerProjectRoutes } = await import('../plugins-bundled/agents/project-routes.js');
 
 const root = createTestAccount(dbApi, { email: 'gate-root@test.local', name: 'Root', passwordHash: 'unused', isSuperadmin: true });
 const alice = createTestAccount(dbApi, { email: 'gate-alice@test.local', name: 'Alice', passwordHash: 'unused' });
@@ -144,6 +147,45 @@ test('only the exact fixed routes are left alone, never a name that looks like o
     ['PUT', '/api/agents/%6Dain', 'main'],
   ] as const) {
     assert.equal(sharingTargetOf(method, path)?.key, key, `${method} ${path}`);
+  }
+});
+
+test('a message to a mission names a mission, not an agent; every other path under the prefix stays an agent\'s', () => {
+  const id = '0b6f1c1e-6f0e-4a55-9a43-0d3c5a1f7e21';
+  for (const path of [`/api/agents/${id}/send`, `/API/Agents/${id}/Send/`]) {
+    assert.equal(missionSendTargetOf('POST', path), id, path);
+    assert.equal(sharingTargetOf('POST', path), null, path);
+  }
+  for (const [method, path] of [
+    ['GET', '/api/agents/y.coder/send'], ['PUT', '/api/agents/y.coder/send'], ['POST', '/api/agents/y.coder/send/more'],
+    ['POST', '/api/agents/y.coder/docs/send'], ['POST', '/api/agents/y.coder'],
+    // Express matches the raw path: an escaped `send` is not that route.
+    ['POST', '/api/agents/y.coder/%73end'],
+  ] as const) {
+    assert.equal(missionSendTargetOf(method, path), null, `${method} ${path}`);
+    assert.equal(sharingTargetOf(method, path)?.key, 'y.coder', `${method} ${path}`);
+  }
+  assert.equal(missionSendTargetOf('POST', '/api/agents/%E0%A4%A/send'), null, 'a malformed escape is the route\'s to refuse');
+});
+
+test('a path under /api/missions names its mission, except the exact collections', () => {
+  for (const [method, path] of [
+    ['GET', '/api/missions/m-1'], ['DELETE', '/api/missions/m-1/'], ['POST', '/API/Missions/m-1/Steer'],
+    ['PUT', '/api/missions/m-1/shares/u-1'], ['POST', '/api/missions/m%2D1/a-route-added-later'],
+  ] as const) {
+    assert.equal(missionPathTargetOf(method, path), 'm-1', `${method} ${path}`);
+    assert.equal(sharingTargetOf(method, path), null, `${method} ${path}`);
+  }
+  // Another method, a sub-route or an escaped name is a mission's to Express too.
+  assert.equal(missionPathTargetOf('DELETE', '/api/missions/latest'), 'latest');
+  assert.equal(missionPathTargetOf('GET', '/api/missions/latest/spans'), 'latest');
+  assert.equal(missionPathTargetOf('GET', '/api/missions/%73earch'), 'search');
+  for (const [method, path] of [
+    ['GET', '/api/missions'], ['POST', '/api/missions'], ['GET', '/api/missions/latest'], ['HEAD', '/api/missions/Search/'],
+    ['POST', '/api/missions/search/reindex'], ['POST', '/api/missions/delegate'], ['GET', '/api/agents/m-1'],
+    ['GET', '/api/missions/%E0%A4%A'],
+  ] as const) {
+    assert.equal(missionPathTargetOf(method, path), null, `${method} ${path}`);
   }
 });
 

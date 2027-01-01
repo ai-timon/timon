@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Spalte",
+      "home": "Zurück neben die Seite",
+      "absent": "Diese Spalte gehört zu einer Seite, die hier nicht geöffnet ist. Schließen Sie sie oder öffnen Sie die Seite daneben."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "Das Widget {widget} ist hier nicht verfügbar."
@@ -21,9 +26,11 @@
     },
     "tabs": "Insel-Tabs",
     "close": "Schließen",
+    "closeIsland": "Diese Insel schließen",
     "closeTab": "{title} schließen",
     "detach": "In einem Fenster öffnen",
     "resize": "Größe ändern",
+    "resizeLine": "In eine beliebige Richtung ziehen, um beide Linien zu verschieben",
     "unavailable": "Inhalt nicht verfügbar — {plugin}",
     "refused": {
       "maxIslands": "Höchstens 8 Inseln",
@@ -45,7 +52,12 @@
       "root": "{title} am Rand des Arbeitsbereichs geöffnet",
       "closed": "{title} geschlossen",
       "float": "{title} als Pop-up geöffnet",
-      "minimized": "{title} minimiert"
+      "minimized": "{title} minimiert",
+      "between": "{title} zwischen zwei Inseln eingefügt",
+      "shown": "{title}, {position} von {count}",
+      "swap": "{title} mit {target} getauscht",
+      "column": "{title} in der Seitenspalte abgelegt",
+      "slot": "{title} auf dem freien Platz abgelegt"
     },
     "openIn": {
       "menu": "In einer Teilung öffnen",
@@ -71,16 +83,30 @@
       "top": "Über {target} stapeln",
       "bottom": "Unter {target} stapeln",
       "center": "Tab zu {target} hinzufügen",
-      "root": {
-        "left": "Neue Spalte links",
-        "right": "Neue Spalte rechts",
-        "top": "Neue Zeile oben",
-        "bottom": "Neue Zeile unten"
+      "stack": "Als Tabs mit {target} stapeln",
+      "column": {
+        "left": "Seitenspalte links",
+        "right": "Seitenspalte rechts"
       },
-      "float": "Als Pop-up öffnen (Alt)"
+      "swap": "Mit {target} tauschen",
+      "slot": "Hier ablegen",
+      "root": {
+        "left": "Neue Spalte links, volle Höhe",
+        "right": "Neue Spalte rechts, volle Höhe",
+        "top": "Neue Zeile oben, volle Breite",
+        "bottom": "Neue Zeile unten, volle Breite"
+      },
+      "float": "Als Pop-up öffnen (Alt)",
+      "between": {
+        "column": "Dazwischen einfügen, in dieser Spalte",
+        "row": "Dazwischen einfügen, nebeneinander"
+      }
     },
     "drag": {
-      "island": "Ziehen, um diese Insel zu verschieben"
+      "island": "Ziehen, um diese Insel zu verschieben",
+      "popup": "Ziehen, um dieses Pop-up zu verschieben. Beim Ziehen die Umschalttaste halten, um es anzudocken.",
+      "dockKey": "Umschalttaste zum Andocken",
+      "dockEdge": "Zum Andocken auf eine Insel oder an einen Rand ziehen"
     },
     "chat": {
       "title": "Chat",
@@ -111,8 +137,8 @@
       "gone": "die Anordnung „{name}“ wurde gelöscht, nichts wurde geändert",
       "stale": "Diese Anordnung wurde seit dem Vorschlag gelöscht: Nichts wurde geändert."
     },
-    "menu": "Insel-Aktionen",
     "move": {
+      "island": "Diese Insel verschieben",
       "keys": "M: diesen Tab verschieben · Umschalt+M: die Insel verschieben",
       "start": "{title} wird verschoben. Pfeiltasten wählen die Insel, Tab den Platz, Enter legt ab, Escape bricht ab.",
       "hint": "Pfeile: Insel · Tab: Platz · Enter: ablegen · Esc: abbrechen",
@@ -120,6 +146,11 @@
     },
     "file": {
       "title": "Datei"
+    },
+    "slot": {
+      "label": "Freier Platz",
+      "close": "Diesen freien Platz schließen",
+      "closed": "Freier Platz geschlossen"
     },
     "popup": {
       "open": "{title} als Pop-up öffnen",
@@ -130,6 +161,10 @@
       "minimize": "Minimieren",
       "restore": "{title} wieder anzeigen",
       "minimized": "Minimierte Pop-ups"
+    },
+    "header": {
+      "hide": "Kopfzeile ausblenden",
+      "show": "Kopfzeile immer anzeigen"
     },
     "glass": {
       "menu": "Glas",
@@ -157,13 +192,6 @@
       "earlier": "{title} nach links",
       "later": "{title} nach rechts",
       "moved": "{title} verschoben"
-    }
-  },
-  "terminal": {
-    "island": {
-      "marker": "Im Arbeitsbereich öffnen",
-      "openedThere": "Diese Sitzung ist im Arbeitsbereich geöffnet.",
-      "show": "Anzeigen"
     }
   }
 }

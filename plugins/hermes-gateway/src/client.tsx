@@ -4,7 +4,7 @@
  * the connection form (the product's generic one, built from the connection
  * type), and creates the agents of the connected profiles.
  */
-import React from 'react';
+import React, { createElement } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import * as ui from '@timon/ui';
 import type { ClientContext } from '@timon-ai/sdk';
@@ -30,7 +30,7 @@ type Report = { created: string[]; updated: string[]; kept: string[]; skipped: s
 
 const DOT: Record<Connection['state'], string> = {
   ok: 'hsl(142 71% 40%)',
-  pending: 'hsl(38 92% 50%)',
+  pending: 'hsl(var(--warning))',
   off: 'hsl(var(--muted-foreground))',
   error: 'hsl(var(--destructive))',
 };

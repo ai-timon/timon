@@ -12,9 +12,10 @@ import { config } from './config/load.js';
 import { fenceAccess, resolveFence, systemWritableFolders, type FencePolicy } from './host/isolation.js';
 import { registerLaunchProvenance } from './backends/launch-provenance.js';
 import { installedProgramOf } from './mission-fence-target.js';
+import { isFileReadCall } from './cross-project-writes.js';
 import {
   fencePreflight, fenceRefusal, fenceRefusalInOutput, fenceRefusalMessage, fenceSuspicionMessage, launchFenceNeeds,
-  pathlessRefusalIn, toolResultTexts,
+  pathlessRefusalIn, toolResultEntries, toolResultTexts,
 } from './fence-refusal.js';
 
 const ROOT = realpathSync.native(mkdtempSync(join(tmpdir(), 'timon-fence-refusal-')));
@@ -162,6 +163,11 @@ test('no write refusal is inferred from a path that merely shares a line with th
   // A refused read still counts for a read-only command.
   const token = join(TH, 'daemon-token');
   assert.deepEqual(fenceRefusalInOutput(`cat: ${token}: Permission denied`, p, { osAllows: yes, readOnly: true }), { path: token, access: 'read' });
+  // A refused listing is a read even when the command also writes (#625).
+  const shared = join(HOME, '.local', 'share');
+  for (const listing of [`ls: cannot open directory '${shared}': Permission denied`, `Error: EACCES: permission denied, scandir '${shared}'`]) {
+    assert.equal(fenceRefusalInOutput(listing, p, { osAllows: yes }), null, listing);
+  }
 });
 
 test('the structured refusal: Timon home and credentials are never grantable, the rest is', () => {
@@ -204,6 +210,50 @@ test('the structured refusal: Timon home and credentials are never grantable, th
   assert.equal(cache.grantable, true);
   assert.match(fenceRefusalMessage(cache), /writable exceptions in Settings › System › Security/);
   assert.deepEqual(cache.setting, { category: 'system', tab: 'security' });
+});
+
+test('the Timon home itself and another agent\'s folder are refused on purpose, never a defect (#845)', () => {
+  const base = { stage: 'run' as const, mechanism: 'landlock' as const, missionId: MISSION, agent: 'a', backend: 'codex', timonHome: TH, home: HOME, access: 'read' as const };
+  const intended = [TH, join(TH, 'agents'), join(TH, 'agents', 'b'), join(TH, 'agents', 'b', 'config.json'), join(TH, 'agents', 'ab', 'SOUL.md')];
+  for (const unguarded of [false, true]) {
+    const p = policy({ unguarded });
+    for (const path of intended) {
+      const refusal = fenceRefusal({ ...base, policy: p, path });
+      assert.equal(refusal.timonHome, true, path);
+      assert.equal(refusal.kept, true, path);
+      assert.equal(refusal.grantable, false, path);
+      const said = fenceRefusalMessage(refusal);
+      assert.doesNotMatch(said, /defect of Timon/, path);
+      assert.match(said, unguarded ? /protection of Timon's files \(Landlock\)/ : /This is intended/, path);
+      if (!unguarded) assert.doesNotMatch(said, /Mission isolation/, 'never offers to turn the fence off');
+    }
+    // The mission's own agent folder is granted: a refusal there is a hole.
+    const own = fenceRefusal({ ...base, policy: p, path: join(TH, 'agents', 'a', 'SOUL.md') });
+    assert.equal(own.kept, false);
+    assert.match(fenceRefusalMessage(own), /defect of Timon/);
+  }
+  // Handed to the CLI by Timon at launch, another agent's folder is still a defect.
+  assert.match(fenceRefusalMessage(fenceRefusal({ ...base, policy: policy(), stage: 'launch', path: join(TH, 'agents', 'b') })), /defect of Timon/);
+});
+
+test('a file read is told from a command, by the tool\'s name or its ACP kind (#845)', () => {
+  for (const name of ['Read', 'read_file', 'view_file', 'view', 'read_many_files']) {
+    assert.equal(isFileReadCall({ name, input: { file_path: '/x' } }), true, name);
+  }
+  assert.equal(isFileReadCall({ name: 'output.txt', acp_kind: 'read', input: {} }), true, 'an ACP call is named by its title');
+  assert.equal(isFileReadCall({ name: 'cat /x', acp_kind: 'read', input: { command: 'cat /x' } }), false, 'a command, whatever its kind');
+  for (const name of ['Bash', 'exec_command', 'Grep', 'Edit', 'ReadyCheck', 'mcp__notes__read']) {
+    assert.equal(isFileReadCall({ name, input: { command: 'cat /x' } }), false, name);
+    assert.equal(isFileReadCall({ name, input: {} }), false, name);
+  }
+  assert.equal(isFileReadCall({}), false);
+});
+
+test('a tool result says whether the tool failed', () => {
+  const result = (extra: object) => toolResultEntries({ message: { content: [{ type: 'tool_result', tool_use_id: 'a', content: 'x', ...extra }] } });
+  assert.deepEqual(result({ is_error: true }), [{ id: 'a', text: 'x', isError: true }]);
+  assert.deepEqual(result({ is_error: false }), [{ id: 'a', text: 'x', isError: false }]);
+  assert.deepEqual(result({}), [{ id: 'a', text: 'x', isError: false }]);
 });
 
 test('the text of each tool result of a normalised user event, as a string or as text blocks', () => {

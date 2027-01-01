@@ -22,6 +22,7 @@ import { CronExpressionParser } from 'cron-parser';
 import { db, dbApi, taskProjectOf, type RoutineExtras, type RoutineRow, type TaskType } from './db.js';
 import type { ExportResult } from './export.js';
 import type { BackupReply, BackupRequest } from './backup-worker.js';
+import { BACKUP_ROUTINE_ID } from './backup-routine-id.js';
 import { backupsDir, BackupSpaceError, listBackupArchives, pruneArchives, type BackupRetention } from './backup-archives.js';
 import { config } from './config/load.js';
 import { bus } from './bus.js';
@@ -35,6 +36,7 @@ import { pluginActivity } from './plugins/plugin-activity.js';
 import { PLUGIN_OWNER_PREFIX } from './users/api-tokens.js';
 import { accountBlock, accountHolds, AccountInactiveError } from './users/account-access.js';
 import { projectWorkRefusal } from './users/project-work.js';
+import { strictAgentRefusal } from './dispatcher.js';
 import type { BackupArchive } from './plugins/sdk-contract/backup.js';
 export type { BackupArchive } from './plugins/sdk-contract/backup.js';
 export { backupArchiveName, backupsDir, BackupSpaceError, listBackupArchives,
@@ -52,7 +54,19 @@ export type CreateRoutineInput = {
   project?: string | null;
   /** The account creating it; its tasks and missions run on its behalf. */
   ownerUserId?: string | null;
+  /** Its tasks run on `agent_name` or not at all (`tasks.strict_agent`). Default false. */
+  strict_agent?: boolean;
 } & RoutineExtras;
+
+/**
+ * Why the tasks of a strict routine would be blocked at dispatch, or null.
+ * Judged on the task the tick opens: on the routine's project, else the agent's.
+ */
+export function routineStrictRefusal(r: { agent_name: string; task_type?: TaskType; project?: string | null }): string | null {
+  return strictAgentRefusal({
+    agent_name: r.agent_name, type: r.task_type ?? 'chore', project: r.project ?? null, creator_mission_id: null,
+  });
+}
 
 /** A stored extras list, read as none when it is missing or malformed. */
 function storedList(raw: string | null): string[] {
@@ -78,6 +92,24 @@ export function routineTaskExtras(r: Pick<RoutineRow, keyof RoutineExtras>): {
     extraMcpServers: storedList(r.extra_mcp_servers),
     extraAllowedTools: storedList(r.extra_allowed_tools),
   };
+}
+
+/** The Kanban task a routine opens, under the id the caller chose. */
+export function openRoutineTask(taskId: string, r: RoutineRow): void {
+  dbApi.createTask(taskId, r.name, r.agent_name, {
+    description: r.prompt,
+    type: r.task_type,
+    priority: 3,
+    // Without it, an agent attached to no project loses the project's roles
+    // and the MCP servers they give.
+    project: r.project,
+    // The routine's creator: the task, and the mission it starts, run on
+    // that account's behalf.
+    ownerUserId: r.owner_user_id,
+    strictAgent: r.strict_agent === 1,
+    ...routineTaskExtras(r),
+  });
+  dbApi.setTaskRoutine(taskId, r.id);
 }
 
 /** Computes the next tick of a cron expression. Throws if invalid. */
@@ -112,6 +144,7 @@ export function createRoutine(input: CreateRoutineInput): RoutineRow {
     extra_skills: input.extra_skills ?? null,
     extra_mcp_servers: input.extra_mcp_servers ?? null,
     extra_allowed_tools: input.extra_allowed_tools ?? null,
+    strict_agent: input.strict_agent === true,
     last_run_at: null,
     next_run_at: nextAt,
   });
@@ -148,13 +181,13 @@ export function updateRoutine(
     extra_skills: fields.extra_skills,
     extra_mcp_servers: fields.extra_mcp_servers,
     extra_allowed_tools: fields.extra_allowed_tools,
+    strict_agent: fields.strict_agent,
     next_run_at: nextAt,
   });
   return dbApi.getRoutine(id)!;
 }
 
-/** Stable id: `timon backup enable` is idempotent, not a new UUID. */
-export const BACKUP_ROUTINE_ID = 'timon-backup-nightly';
+export { BACKUP_ROUTINE_ID };
 export const BACKUP_CRON = '30 3 * * *';
 /** Default of `TIMON_BACKUP_KEEP`; the setting decides (`backupRetention`). */
 export const BACKUP_KEEP = 7;
@@ -398,27 +431,62 @@ export function applyBackupDefault(): 'created' | 'kept' | 'already' {
 }
 
 /**
+ * How long the daemon waits for a backup worker before killing it, as for an
+ * export. Without a limit, a worker stuck on `tar` or held by an antivirus kept
+ * the backup reserved, and every later night was skipped without a word until
+ * the daemon restarted.
+ */
+export const BACKUP_WORKER_TIMEOUT_MS = 30 * 60_000;
+
+/** Test seams only: the daemon passes neither. */
+export type BackupChildOptions = { timeoutMs?: number; worker?: URL };
+
+/**
  * Archive under `$TIMON_HOME/backups/` (never a test's real `~/.timon`:
  * `TIMON_HOME` is the process's). Secrets excluded, like `timon export`.
+ * What a killed worker leaves unfinished is removed by the next attempt.
  */
-function backupInChild(when: number, occurrence: number | null): Promise<BackupReply> {
+function backupInChild(when: number, occurrence: number | null, seams: BackupChildOptions = {}): Promise<BackupReply> {
+  const timeoutMs = seams.timeoutMs ?? BACKUP_WORKER_TIMEOUT_MS;
+  const limitText = timeoutMs >= 60_000 ? `${Math.round(timeoutMs / 60_000)} min` : `${Math.round(timeoutMs / 1000)} s`;
   const request: BackupRequest = { when, occurrence, retention: backupRetention(), tarPin: config().host.binaries.tar ?? null };
   const sourceMode = import.meta.url.endsWith('.ts');
   return new Promise((accept, reject) => {
-    const child = fork(new URL(sourceMode ? './backup-worker.ts' : './backup-worker.js', import.meta.url), [], {
+    let settled = false;
+    let timer: NodeJS.Timeout | undefined;
+    const fail = (err: Error): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      // A send that failed leaves a worker that may still write: stop it too.
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+      reject(err);
+    };
+    const child = fork(seams.worker ?? new URL(sourceMode ? './backup-worker.ts' : './backup-worker.js', import.meta.url), [], {
       execPath: process.execPath,
       execArgv: sourceMode ? ['--import', 'tsx'] : [],
       env: { ...process.env, TIMON_HOME: resolve(TIMON_HOME) },
       stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
     });
+    // Fails here rather than on 'close': a worker the system cannot end at once
+    // must not keep the backup reserved either.
+    timer = setTimeout(() => {
+      fail(new Error(`Backup worker gave no answer within ${limitText} and was stopped`));
+    }, timeoutMs);
+    timer.unref();
     let reply: BackupReply | undefined;
     child.once('message', (message: BackupReply) => { reply = message; });
-    child.once('error', reject);
+    // `on`, not `once`: a refused kill emits a second 'error', which would throw unheard.
+    child.on('error', fail);
     child.once('close', (code, signal) => {
-      if (code === 0 && reply) accept(reply);
-      else reject(new Error(`Backup worker exited without proof (${signal ?? code})`));
+      if (code === 0 && reply) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        accept(reply);
+      } else fail(new Error(`Backup worker exited without proof (${signal ?? code})`));
     });
-    child.send(request, (err) => { if (err) reject(err); });
+    child.send(request, (err) => { if (err) fail(err); });
   });
 }
 
@@ -461,12 +529,12 @@ function giveUpBackupOccurrence(occurrence: number, err: unknown, attempts: numb
   noteBackupGivenUp(err, attempts);
 }
 
-async function tickBackup(occurrence: number): Promise<void> {
+async function tickBackup(occurrence: number, seams: BackupChildOptions): Promise<void> {
   if (backupReserved) return;
   if (backupRetry?.occurrence === occurrence && Date.now() < backupRetry.retryAt) return;
   backupReserved = true;
   try {
-    const reply = await backupInChild(Date.now(), occurrence);
+    const reply = await backupInChild(Date.now(), occurrence, seams);
     if (reply.state === 'busy') return;
     if (reply.state === 'blocked') throw backupError(reply);
     const committed = db.transaction(() => {
@@ -517,23 +585,25 @@ async function tickBackup(occurrence: number): Promise<void> {
   }
 }
 
-/** What a routine's save checks (`plugins-bundled/routines/routes.ts`): it opens tasks. */
+/** What a routine's save checks (`plugins/routines/src/routes.ts`): it opens tasks. */
 const ROUTINE_TASK_PERMISSION = 'kanban:write';
 
 /**
  * Throws when the account that owns a routine may not have it run now:
  * disabled, suspended by the licence, without the right its save needed, or
- * no longer able to launch work on the project of the routine's agent.
+ * no longer able to launch work on the project its task lands on: the
+ * routine's own, else its agent's.
  */
-export function assertRoutineOwnerMayRun(ownerUserId: string | null, agentName?: string): void {
+export function assertRoutineOwnerMayRun(ownerUserId: string | null, agentName?: string, project?: string | null): void {
   const block = accountBlock(ownerUserId);
   if (block === 'inactive') throw new AccountInactiveError();
   if (block === 'suspended') throw new Error('not permitted: the licence no longer serves the routine\'s account');
   if (!accountHolds(ownerUserId, ROUTINE_TASK_PERMISSION)) {
     throw new Error(`not permitted: the routine's account no longer holds ${ROUTINE_TASK_PERMISSION}`);
   }
-  if (agentName && projectWorkRefusal(ownerUserId, taskProjectOf({ project: null, agent_name: agentName }))) {
-    throw new Error('not permitted: the routine\'s account may no longer launch work on its agent\'s project');
+  if ((agentName || project)
+    && projectWorkRefusal(ownerUserId, taskProjectOf({ project: project ?? null, agent_name: agentName ?? '' }))) {
+    throw new Error('not permitted: the routine\'s account may no longer launch work on the routine\'s project');
   }
 }
 
@@ -544,11 +614,11 @@ export function assertRoutineOwnerMayRun(ownerUserId: string | null, agentName?:
  *
  * The backup routine opens NO task: the export runs here.
  */
-export async function tickRoutines(): Promise<void> {
+export async function tickRoutines(backupSeams: BackupChildOptions = {}): Promise<void> {
   const due = dbApi.listDueRoutines();
   await Promise.all(due.map(async (r) => {
     if (r.id === BACKUP_ROUTINE_ID) {
-      if (r.next_run_at !== null && Number.isSafeInteger(r.next_run_at)) await tickBackup(r.next_run_at);
+      if (r.next_run_at !== null && Number.isSafeInteger(r.next_run_at)) await tickBackup(r.next_run_at, backupSeams);
       return;
     }
     const now = Date.now();
@@ -567,18 +637,14 @@ export async function tickRoutines(): Promise<void> {
       // An account's routine runs while that account may act and still holds
       // the right its save was checked against; otherwise this occurrence is
       // skipped, and the next one asks again.
-      assertRoutineOwnerMayRun(r.owner_user_id, r.agent_name);
+      assertRoutineOwnerMayRun(r.owner_user_id, r.agent_name, r.project);
+      // Checked on save, judged again here: the agent may have been deleted
+      // or given another role since. The refusal is this occurrence's failed
+      // delivery (Triggers page), not one more BLOCKED task at every tick.
+      const refusal = r.strict_agent === 1 ? routineStrictRefusal(r) : null;
+      if (refusal) throw new Error(refusal);
       const taskId = randomUUID();
-      dbApi.createTask(taskId, r.name, r.agent_name, {
-        description: r.prompt,
-        type: r.task_type,
-        priority: 3,
-        // The routine's creator: the task, and the mission it starts, run on
-        // that account's behalf.
-        ownerUserId: r.owner_user_id,
-        ...routineTaskExtras(r),
-      });
-      dbApi.setTaskRoutine(taskId, r.id);
+      openRoutineTask(taskId, r);
       console.log(`[routines] ${r.id} (${r.name}) → task ${taskId}`);
       recordDelivery({ triggerId: r.id, status: 'received', result: [{ type: 'task', ok: true, id: taskId }] });
       // Moves next_run_at forward — based on "now" so that a routine
@@ -591,10 +657,11 @@ export async function tickRoutines(): Promise<void> {
       console.error(`[routines] tick failed for ${r.id}:`, (err as Error).message);
       recordDelivery({ triggerId: r.id, status: 'error', reason: (err as Error).message });
       // Move next_run_at forward anyway so as not to loop on the same
-      // broken routine on every tick (30s).
+      // broken routine on every tick (30s). Not a run: last_run_at keeps the
+      // last one that opened a task.
       try {
         const nextAt = nextRunFromCron(r.cron_expr);
-        dbApi.markRoutineRun(r.id, now, nextAt);
+        dbApi.updateRoutine(r.id, { next_run_at: nextAt });
       } catch { /* */ }
     }
   }));
@@ -629,7 +696,8 @@ export function startRoutines(): () => void {
     if (r.enabled === 1 && r.next_run_at === null) {
       try {
         const nextAt = nextRunFromCron(r.cron_expr);
-        dbApi.markRoutineRun(r.id, r.last_run_at ?? Date.now(), nextAt);
+        // Planned, not run: last_run_at stays as it is, empty included.
+        dbApi.updateRoutine(r.id, { next_run_at: nextAt });
       } catch (err) {
         console.warn(`[routines] invalid cron for ${r.id}: ${(err as Error).message}`);
       }

@@ -2,7 +2,8 @@
  * TODO #476 — deleting an agent moves it to a dated trash, restorable, purged
  * after the configured retention.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -304,6 +305,149 @@ test('an entry from before: the migration moves its rows in, then restore and pu
 
   assert.equal(purgeAgentTrashEntry(purged), true);
   assert.deepEqual(ownRows('sk.legacy2'), []);
+});
+
+// Issue #865 — a move that fails leaves nothing half done.
+type FsFaults = Partial<Pick<typeof fs, 'renameSync' | 'cpSync' | 'rmSync'>>;
+
+/** Runs `fn` with some `node:fs` functions replaced, as the modules under test see them. */
+function withFs(faults: FsFaults, fn: () => void): void {
+  const real = { renameSync: fs.renameSync, cpSync: fs.cpSync, rmSync: fs.rmSync };
+  Object.assign(fs, faults);
+  syncBuiltinESMExports();
+  try {
+    fn();
+  } finally {
+    Object.assign(fs, real);
+    syncBuiltinESMExports();
+  }
+}
+
+function fsError(code: string): NodeJS.ErrnoException {
+  return Object.assign(new Error(`${code}: simulated`), { code });
+}
+
+const lockedRename = (() => { throw fsError('EPERM'); }) as typeof fs.renameSync;
+
+/** A copy that writes one file, then hits a full disk. */
+const partialCopy = ((_from: string, to: string) => {
+  mkdirSync(to, { recursive: true });
+  writeFileSync(join(to, 'config.json'), '{}');
+  throw fsError('ENOSPC');
+}) as typeof fs.cpSync;
+
+/** A removal of `target` that takes SOUL.md, then hits a locked file. Others go through. */
+function lockedRemoval(target: string): typeof fs.rmSync {
+  const real = fs.rmSync;
+  return ((path: string, opts?: fs.RmOptions) => {
+    if (path !== target) { real(path, opts); return; }
+    real(join(target, 'SOUL.md'), { force: true });
+    throw fsError('EBUSY');
+  }) as typeof fs.rmSync;
+}
+
+function assertWhole(dir: string, name: string): void {
+  assert.equal(readFileSync(join(dir, 'SOUL.md'), 'utf8'), `soul of ${name}`);
+  assert.equal(readFileSync(join(dir, 'system-prompt.md'), 'utf8'), `prompt of ${name}`);
+  assert.ok(existsSync(join(dir, 'memory', 'learnings.jsonl')));
+}
+
+function trashFolders(): string[] {
+  return existsSync(AGENT_TRASH_DIR) ? fs.readdirSync(AGENT_TRASH_DIR).sort() : [];
+}
+
+function trashedId(name: string): string {
+  seed(name);
+  deleteAgent(name);
+  return listAgentTrash().find((e) => e.name === name)!.id;
+}
+
+test('a deletion whose copy fails halfway leaves the agent whole and no trash folder', () => {
+  seed('fail.copy');
+  const before = trashFolders();
+  withFs({ renameSync: lockedRename, cpSync: partialCopy }, () => {
+    assert.throws(() => deleteAgent('fail.copy'), /ENOSPC/);
+  });
+  assertWhole(agentDir('fail.copy'), 'fail.copy');
+  assert.deepEqual(trashFolders(), before);
+  assert.equal(deleteAgent('fail.copy'), true, 'a second try goes through');
+});
+
+test('a deletion whose source is locked puts back the files already removed', () => {
+  seed('fail.lock');
+  const before = trashFolders();
+  withFs({ renameSync: lockedRename, rmSync: lockedRemoval(agentDir('fail.lock')) }, () => {
+    assert.throws(() => deleteAgent('fail.lock'), /EBUSY/);
+  });
+  assertWhole(agentDir('fail.lock'), 'fail.lock');
+  assert.deepEqual(trashFolders(), before);
+});
+
+test('the trash copy is kept when the damaged source cannot be repaired', () => {
+  seed('fail.repair');
+  const source = agentDir('fail.repair');
+  const realCopy = fs.cpSync;
+  const copyOnce = ((from: string, to: string, opts: fs.CopySyncOptions) => {
+    if (to === source) throw fsError('ENOSPC');
+    realCopy(from, to, opts);
+  }) as typeof fs.cpSync;
+  withFs({ renameSync: lockedRename, cpSync: copyOnce, rmSync: lockedRemoval(source) }, () => {
+    assert.throws(() => deleteAgent('fail.repair'), /whole copy is in/);
+  });
+  const entry = listAgentTrash().find((e) => e.name === 'fail.repair');
+  assert.ok(entry, 'the only whole copy stays reachable');
+  assertWhole(join(AGENT_TRASH_DIR, entry.id, 'agent'), 'fail.repair');
+});
+
+test('a restore that fails leaves no partial agent: the next one goes through', () => {
+  const id = trashedId('fail.restore');
+  const payload = join(AGENT_TRASH_DIR, id, 'agent');
+  for (const [faults, error] of [
+    [{ renameSync: lockedRename, cpSync: partialCopy }, /ENOSPC/],
+    [{ renameSync: lockedRename, rmSync: lockedRemoval(payload) }, /EBUSY/],
+  ] as const) {
+    withFs(faults, () => { assert.throws(() => restoreAgent(id), error); });
+    assert.equal(existsSync(agentDir('fail.restore')), false);
+    assertWhole(payload, 'fail.restore');
+  }
+  assert.equal(restoreAgent(id).ok, true);
+  assertWhole(agentDir('fail.restore'), 'fail.restore');
+});
+
+test('an entry folder that cannot be removed does not fail the restore, and is purged later', () => {
+  seed('fail.cleanup');
+  attach('fail.cleanup');
+  deleteAgent('fail.cleanup');
+  const entry = listAgentTrash().find((e) => e.name === 'fail.cleanup')!;
+  const dir = join(AGENT_TRASH_DIR, entry.id);
+  withFs({ rmSync: lockedRemoval(dir) }, () => {
+    assert.equal(restoreAgent(entry.id).ok, true);
+  });
+  assertWhole(agentDir('fail.cleanup'), 'fail.cleanup');
+  assert.deepEqual(ownRows('fail.cleanup'), ATTACHED, 'the rest of the restore ran');
+  assert.ok(existsSync(dir));
+  assert.equal(getAgentTrashEntry(entry.id), null);
+  assert.ok(purgeExpiredAgentTrash(entry.deleted_at + 31 * 86_400_000).includes(entry.id));
+  assert.equal(existsSync(dir), false);
+});
+
+test('an entry without its agent folder is not offered, keeps what is parked under it, and can be purged', async () => {
+  const { sweepDeletedAgentMemory } = await import('./agent-memory-trash.js');
+  const { db } = await import('./db.js');
+  const id = trashedId('ghost');
+  fs.rmSync(join(AGENT_TRASH_DIR, id, 'agent'), { recursive: true });
+  assert.ok(!listAgentTrash().some((e) => e.id === id));
+  assert.equal(getAgentTrashEntry(id), null);
+  const r = restoreAgent(id);
+  assert.equal(r.ok === false && r.code, 'not_found');
+
+  db.prepare('INSERT INTO learnings (agent, kind, text, ts) VALUES (?, ?, ?, ?)').run(`trash:${id}`, 'pitfall', 'parked', Date.now());
+  sweepDeletedAgentMemory();
+  const parked = db.prepare('SELECT COUNT(*) AS n FROM learnings WHERE agent = ?').get(`trash:${id}`) as { n: number };
+  assert.equal(parked.n, 1, 'the boot sweep does not take it for abandoned');
+
+  assert.equal(purgeAgentTrashEntry(id), true);
+  assert.equal(existsSync(join(AGENT_TRASH_DIR, id)), false);
 });
 
 test('the migration leaves the rows of a live agent holding the name again', () => {

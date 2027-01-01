@@ -1,0 +1,87 @@
+{
+  "pluginsPlugin": {
+    "where": {
+      "title": "Waar het verschijnt",
+      "everywhere": {
+        "name": "Overal",
+        "text": "Het uiterlijk van de hele interface"
+      },
+      "page": {
+        "name": "Een pagina",
+        "text": "Met een eigen item in de navigatie",
+        "at": "Met een eigen item in de navigatie: {route}"
+      },
+      "nav": {
+        "name": "De navigatie",
+        "text": "Een item in de linkerbalk"
+      },
+      "widget": {
+        "name": "Een widget",
+        "text": "Om op de cockpit of naast een chat te zetten"
+      },
+      "island": {
+        "name": "Een eiland",
+        "text": "Geopend naast een gesprek"
+      },
+      "conversation": {
+        "name": "Gesprekken",
+        "text": "In de berichten van een chat"
+      },
+      "composer": {
+        "name": "Het berichtvak",
+        "text": "Waar je typt of dicteert"
+      },
+      "model": {
+        "name": "De modelkiezer",
+        "text": "In het berichtvak en bij elke agent"
+      },
+      "overlay": {
+        "name": "Over het scherm",
+        "text": "Een zwevend label dat je kunt verplaatsen"
+      },
+      "notices": {
+        "name": "Meldingen",
+        "text": "De banners en vensters die je iets vertellen"
+      },
+      "kanban": {
+        "name": "Kanban",
+        "text": "Op de taken van het bord"
+      },
+      "agents": {
+        "name": "Agents",
+        "text": "In de agentschermen"
+      },
+      "projects": {
+        "name": "Projecten",
+        "text": "In de projectschermen"
+      },
+      "plugins": {
+        "name": "Marketplace",
+        "text": "In de schermen van de Marketplace"
+      },
+      "apps": {
+        "name": "Apps",
+        "text": "In de lijst met apps"
+      },
+      "dialogs": {
+        "name": "Dialoogvensters",
+        "text": "De bevestigings- en mapvensters"
+      },
+      "settings": {
+        "name": "Instellingen",
+        "text": "Een sectie in de instellingen van Timon"
+      },
+      "providers": {
+        "name": "Providers",
+        "text": "In de instellingen van je AI-providers"
+      }
+    },
+    "permissions": {
+      "summary": "Wat het kan doen",
+      "all": "Alle machtigingen bekijken",
+      "contacts": "Het maakt contact met {hosts}.",
+      "added": "Versie {version} vraagt ook om",
+      "consent": "Een update die meer vraagt, wacht altijd op je goedkeuring."
+    }
+  }
+}

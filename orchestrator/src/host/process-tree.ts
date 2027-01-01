@@ -46,16 +46,37 @@ export function parsePsOutput(stdout: string): ProcessEntry[] {
   return out;
 }
 
+/** RFC 4180 records: a quoted field may hold commas, line breaks and doubled
+ *  quotes. A last record cut inside a quoted field is dropped. */
+function csvRecords(text: string): string[][] {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (quoted) {
+      if (c !== '"') field += c;
+      else if (text[i + 1] === '"') { field += c; i++; }
+      else quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { record.push(field); field = ''; }
+    else if (c === '\n') { records.push([...record, field]); record = []; field = ''; }
+    else if (c !== '\r') field += c;
+  }
+  if (!quoted && (record.length > 0 || field)) records.push([...record, field]);
+  return records;
+}
+
 /** Windows, from `ConvertTo-Csv` of `Win32_Process` (ProcessId, ParentProcessId,
- *  Name, optionally CommandLine; a quote inside a field is doubled). */
+ *  Name, optionally CommandLine). PowerShell 5.1 writes a null command line as
+ *  nothing at all after the comma, and one with line breaks over several lines. */
 export function parseCimCsv(stdout: string): ProcessEntry[] {
   const out: ProcessEntry[] = [];
-  for (const line of stdout.split(/\r?\n/)) {
-    const m = /^"(\d+)","(\d+)","([^"]*)"(?:,"((?:[^"]|"")*)")?\s*$/.exec(line.trim());
-    if (!m) continue;
-    const entry: ProcessEntry = { pid: Number(m[1]), ppid: Number(m[2]), name: m[3]! };
-    if (m[4]) entry.cmd = m[4].replace(/""/g, '"');
-    out.push(entry);
+  for (const [pid, ppid, name, cmd] of csvRecords(stdout.replace(/^\uFEFF/, ''))) {
+    // The header, a blank line, a cut record.
+    if (!/^\d+$/.test(pid ?? '') || !/^\d+$/.test(ppid ?? '') || !name) continue;
+    out.push({ pid: Number(pid), ppid: Number(ppid), name, ...(cmd ? { cmd } : {}) });
   }
   return out;
 }
@@ -142,8 +163,12 @@ export async function readProcessTable(host: TableHost): Promise<ProcessEntry[]>
   try {
     if (host.platform === 'linux') return await readProcTable();
     if (host.platform === 'win32') {
-      const r = await host.execAsync('powershell', ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_TABLE_SCRIPT], { timeout: 10_000 });
-      return r.code === 0 ? parseCimCsv(r.stdout.replace(/^\uFEFF/, '')) : [];
+      const r = await host.execAsync('powershell', ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_TABLE_SCRIPT], {
+        timeout: 10_000,
+        // Node's default is 1 MiB, and one Windows command line may be 32 KiB: past the limit the whole table is lost.
+        maxBuffer: 16 * 1024 * 1024,
+      });
+      return r.code === 0 ? parseCimCsv(r.stdout) : [];
     }
     const r = await host.execAsync('ps', ['-A', '-o', 'pid=,ppid=,comm='], { timeout: 5_000 });
     if (r.code !== 0) return [];
@@ -187,14 +212,18 @@ export function descendantsOf(table: readonly ProcessEntry[], rootPid: number): 
  * The process the backend CLI really is. A launcher pid is not always it: on
  * Windows a shim the adapter cannot start directly runs through `cmd.exe`
  * (`kill-tree.ts`), so the pid we hold is `cmd.exe` and the CLI is its only child.
+ * Before either, a mission's CLI is started by `timon-job-run.exe` (`job-run.ts`),
+ * which runs one program; Windows hangs the console's `conhost.exe` beside it.
+ * Any other shape is not a launcher we know: the walk stops there.
  */
 export function cliProcessPid(table: readonly ProcessEntry[], spawnedPid: number, platform: NodeJS.Platform): number {
   if (platform !== 'win32') return spawnedPid;
   let pid = spawnedPid;
   for (let hops = 0; hops < 4; hops++) {
-    const self = table.find((p) => p.pid === pid);
-    if (!self || self.name.toLowerCase() !== 'cmd.exe') break;
-    const kids = descendantsOf(table, pid).filter((p) => p.ppid === pid);
+    const launcher = table.find((p) => p.pid === pid)?.name.toLowerCase();
+    if (launcher !== 'cmd.exe' && launcher !== 'timon-job-run.exe') break;
+    const kids = descendantsOf(table, pid).filter((p) => p.ppid === pid
+      && !(launcher === 'timon-job-run.exe' && p.name.toLowerCase() === 'conhost.exe'));
     if (kids.length !== 1) break;
     pid = kids[0]!.pid;
   }
@@ -229,24 +258,70 @@ const LANGUAGE_SERVER =
   /^(?:[\w.@-]*-(?:langserver|language-server)|langserver\.index|language_server|gopls|rust-analyzer|clangd|jdtls|solargraph|omnisharp|pylsp|ruby-lsp|terraform-ls)(?:\.(?:cmd|bat|exe|js|mjs|cjs))?$/;
 const LAUNCHERS = new Set(['node', 'node.exe', 'bun', 'bun.exe', 'deno', 'deno.exe', 'python', 'python3', 'python.exe']);
 
+// Launcher options whose value is the next word, which is not the script.
+// Python's `-m` is absent on purpose: the word after it is what runs.
+const PYTHON_VALUE_OPTIONS = new Set(['-W', '-X', '--check-hash-based-pycs']);
+const JS_VALUE_OPTIONS = new Set([
+  '-r', '--require', '--import', '--loader', '--experimental-loader', '--preload', '-C', '--conditions',
+  '--env-file', '--env-file-if-exists', '--inspect-port', '--debug-port', '--input-type', '--title',
+  '--max-old-space-size', '--max-semi-space-size', '--max-http-header-size', '--stack-size', '--stack-trace-limit',
+  '--unhandled-rejections', '--disable-warning', '--redirect-warnings', '--trace-event-categories',
+  '--dns-result-order', '--diagnostic-dir', '--icu-data-dir', '--openssl-config', '--watch-path', '--cwd',
+]);
+// Options after which the launcher runs inline code, or stdin (`-`): no script.
+const PYTHON_INLINE = /^-(?:[bBdEhiIOPqRsSuvVx]*c.*)?$/;
+const JS_INLINE = /^-(?:e|p|pe|-eval(?:=.*)?|-print(?:=.*)?)?$/;
+
+/** The script (or Python module) a launcher runs, from the words after it. */
+function launcherScript(program: string, args: string[]): string | undefined {
+  const python = program.startsWith('python');
+  const inline = python ? PYTHON_INLINE : JS_INLINE;
+  const valueOptions = python ? PYTHON_VALUE_OPTIONS : JS_VALUE_OPTIONS;
+  for (let i = 0; i < args.length; i++) {
+    const word = args[i]!;
+    if (word === '--') return args[i + 1];
+    if (inline.test(word)) return undefined;
+    if (!word.startsWith('-')) return word;
+    if (valueOptions.has(word)) i++;
+  }
+  return undefined;
+}
+
+// A quoted word that is one Windows path with spaces, not a command line: no
+// option, second path or executable before a space.
+const SPACED_PATH = /^(?:[a-z]:|\\)\\(?!.*(?:\s[-\\/]|\s[a-z]:|\.(?:cmd|bat|exe|com)\s))/i;
+
+function isLanguageServerWords(words: string[], depth = 0): boolean {
+  const program = wordBase(words[0] ?? '');
+  if (LANGUAGE_SERVER.test(program)) return true;
+  const rest = words.slice(1);
+  if (program === 'cmd' || program === 'cmd.exe') {
+    const c = rest.findIndex((w) => /^\/c$/i.test(w));
+    if (c < 0 || depth >= 2) return false;
+    const inner = rest.slice(c + 1);
+    const first = inner[0];
+    // Chained commands (`gopls version & npm run dev`) may be real work.
+    if (first === undefined || inner.some((w) => /[&|]/.test(w))) return false;
+    if (!/\s/.test(first)) return isLanguageServerWords(inner, depth + 1);
+    return (SPACED_PATH.test(first) && isLanguageServerWords(inner, depth + 1))
+      || isLanguageServerWords([...commandWords(first), ...inner.slice(1)], depth + 1);
+  }
+  if (LAUNCHERS.has(program)) {
+    const script = launcherScript(program, rest);
+    return script !== undefined && LANGUAGE_SERVER.test(wordBase(script));
+  }
+  return false;
+}
+
 /** True when the process runs a language server: its program, the script a
  *  launcher runs, or what `cmd /c` runs. A mere mention in an argument
  *  (`npm test -- langserver`) does not count. */
 export function isLanguageServer(e: ProcessEntry): boolean {
-  if (!e.cmd) return LANGUAGE_SERVER.test(e.name.toLowerCase());
-  const words = commandWords(e.cmd);
-  const program = wordBase(words[0] ?? '');
-  if (LANGUAGE_SERVER.test(program) || LANGUAGE_SERVER.test(e.name.toLowerCase())) return true;
-  const rest = words.slice(1);
-  if (program === 'cmd' || program === 'cmd.exe') {
-    const c = rest.findIndex((w) => /^\/c$/i.test(w));
-    return c >= 0 && rest[c + 1] !== undefined && LANGUAGE_SERVER.test(wordBase(rest[c + 1]!));
-  }
-  if (LAUNCHERS.has(program)) {
-    const script = rest.find((w) => !w.startsWith('-'));
-    return script !== undefined && LANGUAGE_SERVER.test(wordBase(script));
-  }
-  return false;
+  if (LANGUAGE_SERVER.test(e.name.toLowerCase())) return true;
+  if (!e.cmd) return false;
+  // `cmd /c "<line>"` drops the outer quotes when the line has quotes of its own.
+  const cmd = e.cmd.replace(/(\s\/c\s+)"(.*".*)"\s*$/i, '$1$2');
+  return isLanguageServerWords(commandWords(cmd));
 }
 
 /**

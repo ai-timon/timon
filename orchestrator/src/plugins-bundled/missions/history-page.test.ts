@@ -311,6 +311,21 @@ test('an older page carries the later resolutions of its cards', async () => {
   );
 });
 
+test('the prelude replays the background commands still listed before the cut', async () => {
+  const jobs = newMission();
+  const list = (...ids: string[]) => ({ type: 'system', subtype: 'background_tasks_changed', tasks: ids.map((task_id) => ({ task_id })) });
+  jobs.ins('system', list('old'));
+  const listed = jobs.ins('system', list('suite'));
+  for (let i = 0; i < 4; i++) jobs.ins('assistant', says(`step ${i}`));
+  const running = (await get(`/api/missions/${jobs.id}?tail=3`)).json.prelude!;
+  assert.deepEqual(running.events.map((e) => e.id), [listed], 'the newest list only');
+
+  jobs.ins('system', list());
+  for (let i = 0; i < 4; i++) jobs.ins('assistant', says(`later ${i}`));
+  const done = (await get(`/api/missions/${jobs.id}?tail=3`)).json.prelude!;
+  assert.deepEqual(done.events, [], 'an empty list leaves nothing to show');
+});
+
 // A mission that keeps growing between two openings of its chat.
 const grow = newMission();
 grow.ins('user', user('hello'));
@@ -621,6 +636,23 @@ test('a fence refusal that offers a folder waits like a card until answered; a n
   assert.deepEqual(settled.events.filter((e) => e.type === 'fence_refused'), []);
   const older = (await get(`/api/missions/${fenced.id}?tail=10&before=${offered + 1}`)).json;
   assert.deepEqual((older.resolutions ?? []).map((e) => `${e.type}:${String(e.payload.id)}`), ['fence_grant_resolved:fence-offer']);
+});
+
+test('a card that expired but still takes an answer comes back with its expiry, until the person writes again', async () => {
+  const night = newMission();
+  night.ins('user', user('go'));
+  const asked = night.ins('permission_request', { id: 'perm-late', tool_name: 'Bash' });
+  const expired = night.ins('permission_expired', { id: 'perm-late', late_answerable: true });
+  night.ins('permission_request', { id: 'perm-dead', tool_name: 'Bash' });
+  night.ins('permission_expired', { id: 'perm-dead' });
+  for (let i = 0; i < 4; i++) night.ins('assistant', says(`after ${i}`));
+  const waiting = (await get(`/api/missions/${night.id}?tail=2`)).json.prelude!;
+  assert.deepEqual(waiting.events.map((e) => [e.id, e.type]), [[asked, 'permission_request'], [expired, 'permission_expired']]);
+
+  night.ins('user', user('never mind'));
+  forgetFolds();
+  const moved = (await get(`/api/missions/${night.id}?tail=2`)).json.prelude!;
+  assert.deepEqual(moved.events.filter((e) => e.type.startsWith('permission_')), []);
 });
 
 test('a running subagent older than the page comes back after a reload until its finish, or its deadline, passes', async () => {

@@ -11,6 +11,9 @@
  * The account, the remote and its push URL come from the project's setting,
  * never from the request: the caller names the job, nothing else.
  *
+ * On a job whose pull request is already open, the same call pushes the
+ * commits its branch gained since forward to it (`updateOpenPullRequest`).
+ *
  * A branch under embargo (`sec/…`) is never pushed from here, whatever its
  * setting says: it lands by hand once the advisory is out.
  */
@@ -28,10 +31,23 @@ import {
 import { getHost } from './host/index.js';
 import { nodeRuntime } from './host/node-runtime.js';
 import type { ExecResult } from './host/types.js';
-import { concludeMerged, type Notify } from './integration-poller.js';
+import type { Notify } from './integration-poller.js';
+
+/**
+ * Loaded when a landing concludes, not with this module: the poller reaches the
+ * forge proposals, and a static edge closed an import cycle through the
+ * dispatcher (its dependency gate reads the job's pull request checks) that
+ * left registrations of those modules ahead of the module they register into.
+ */
+const concludeMerged: typeof import('./integration-poller.js').concludeMerged =
+  (...args) => import('./integration-poller.js').then((poller) => poller.concludeMerged(...args));
 import { integrationProject, integrationTaskProject } from './integration-project.js';
 import { readProjectIntegration, type ProjectIntegration } from './project-integration.js';
 import { issueLines, jobIssueClosings, pullRequestBody } from './issue-closing.js';
+import { plannedForcedPullRequest } from './job-landing-policy.js';
+import { jobTasksUnderWay } from './job-tasks.js';
+import { publicationRefusal } from './publication-approval.js';
+import { taskRepoAgentOf } from './user-pipeline-step.js';
 import { notifyIntegrationOutcome } from './wake.js';
 
 export const PR_CHECKS = [
@@ -79,6 +95,9 @@ export type PrOpenOutcome =
       pr: PullRequestRef;
       /** True when the forge already had this pull request open. */
       existing: boolean;
+      /** True when the job's pull request was already open and this call pushed
+       *  new commits to it; its title and description are left as they are. */
+      updated: boolean;
       branch: string;
       target: string;
       repository: string;
@@ -203,6 +222,40 @@ function chainIdsOf(seriesId: string | null, extra: string[]): string[] {
   return [...ids];
 }
 
+/**
+ * The integration row of a task's branch. The dispatch keys it by the folder
+ * the git work happens in (`blockIfBaseUnavailable`): the one of the agent its
+ * pipeline step runs on, else the task's own agent's, else the project's, since
+ * a role agent shared between projects has none or works elsewhere. Each is
+ * tried in that order. When none holds the branch, its name decides, only if a
+ * single row of the task's project carries it: a pull request is never opened
+ * on a guess.
+ */
+function integrationRowOf(
+  task: TaskRow,
+  branch: string,
+  agentCwd: (name: string) => string | null,
+): { row: IntegrationRow } | Refusal {
+  const folders = new Set([
+    agentCwd(taskRepoAgentOf(task)),
+    agentCwd(task.agent_name),
+    task.project ? dbApi.getProjectRow(task.project)?.cwd : null,
+  ].filter((cwd): cwd is string => !!cwd));
+  for (const repo of folders) {
+    const row = dbApi.getIntegration(repo, branch);
+    if (row) return { row };
+  }
+  const matches = dbApi.listIntegrationsByBranch(branch)
+    .filter((r) => !task.project || !r.project || r.project === task.project);
+  if (matches.length === 1) return { row: matches[0]! };
+  if (matches.length > 1) {
+    return refuse(409, 'pr_refused', `several repositories have a branch ${branch}: Timon cannot tell which one this task works in`);
+  }
+  return folders.size === 0
+    ? refuse(409, 'pr_refused', `the folder of agent ${task.agent_name} is unknown`)
+    : refuse(409, 'pr_refused', `${branch} was never created by Timon: dispatch the job first`);
+}
+
 function resolveFromTask(task: TaskRow, agentCwd: (name: string) => string | null): Resolved | Refusal {
   if (task.integration_mode !== 'pr') {
     return task.integration_mode === 'branch'
@@ -211,10 +264,9 @@ function resolveFromTask(task: TaskRow, agentCwd: (name: string) => string | nul
   }
   const branch = task.base_branch;
   if (!branch) return refuse(409, 'pr_refused', 'the task has no integration branch yet: dispatch the job first');
-  const repo = agentCwd(task.agent_name);
-  if (!repo) return refuse(409, 'pr_refused', `the folder of agent ${task.agent_name} is unknown`);
-  const row = dbApi.getIntegration(repo, branch);
-  if (!row) return refuse(409, 'pr_refused', `${branch} was never created by Timon: dispatch the job first`);
+  const found = integrationRowOf(task, branch, agentCwd);
+  if ('ok' in found) return found;
+  const { row } = found;
   const project = row.project ?? task.project ?? integrationTaskProject(row, task);
   return { row, chainIds: chainIdsOf(task.series_id, [task.id]), project };
 }
@@ -284,9 +336,9 @@ type BranchCommit = {
   message: string;
 };
 
-async function readBranchCommits(repo: string, range: string): Promise<BranchCommit[] | null> {
+async function readBranchCommits(repo: string, ...revisions: string[]): Promise<BranchCommit[] | null> {
   const format = ['%h', '%an', '%ae', '%cn', '%ce', '%B'].join(FIELD);
-  const r = await gitRead(repo, ['log', '--no-color', `--format=${format}${RECORD}`, range]);
+  const r = await gitRead(repo, ['log', '--no-color', `--format=${format}${RECORD}`, ...revisions]);
   if (r.code !== 0) return null;
   return r.stdout
     .split(RECORD)
@@ -301,6 +353,8 @@ async function readBranchCommits(repo: string, range: string): Promise<BranchCom
 function checkIdentity(
   expected: { name: string; email: string } | null,
   commits: readonly BranchCommit[] | null,
+  /** Only the commits an open pull request does not hold yet were read. */
+  unpublishedOnly: boolean,
 ): PrCheck {
   if (!expected) return { name: 'commit_identity', ok: false, detail: 'the repository configures no user.name and user.email to compare the commits with' };
   if (!commits) return { name: 'commit_identity', ok: false, detail: 'cannot read the commits of the branch' };
@@ -310,7 +364,10 @@ function checkIdentity(
     || c.committerName !== expected.name
     || c.committerEmail !== expected.email
   ));
-  if (wrong.length === 0) return { name: 'commit_identity', ok: true, detail: `every commit is by ${expected.name} <${expected.email}>` };
+  if (wrong.length === 0) {
+    const which = unpublishedOnly ? 'every commit not yet on the pull request' : 'every commit';
+    return { name: 'commit_identity', ok: true, detail: `${which} is by ${expected.name} <${expected.email}>` };
+  }
   const shown = wrong.slice(0, 5).map((c) => c.hash).join(', ');
   return {
     name: 'commit_identity',
@@ -342,15 +399,57 @@ function checkText(title: string, body: string, chainIds: readonly string[]): Pr
 const PRIVATE_PATHS_CHUNK = 200;
 
 /**
- * Paths of the diff that the repository's own ignore rules cover: force-added
- * files that were meant to stay out of it. For Timon this is `docs/`, the
- * maintainers' internal repository, which the public one ignores.
+ * The files each commit adds or modifies, with the short hashes of those
+ * commits; null when git cannot tell. `-c` lists for a merge only what differs
+ * from every parent, so what the merge itself wrote: a file it takes from one
+ * side is that side's commit, listed on its own, or the target's, public
+ * already. Read as `--raw`, whose `:` line always precedes its path, so no file
+ * name can pass for a commit.
  */
-async function checkPrivatePaths(repo: string, range3: string): Promise<PrCheck> {
-  const diff = await gitRead(repo, ['diff', '--name-only', '-z', '--no-renames', range3]);
-  if (diff.code !== 0) return { name: 'private_paths', ok: false, detail: 'cannot list the files the branch changes' };
-  const paths = diff.stdout.split('\0').filter(Boolean);
-  if (paths.length === 0) return { name: 'private_paths', ok: true, detail: 'the branch changes no file' };
+async function pathsByCommit(repo: string, revisions: readonly string[]): Promise<Map<string, string[]> | null> {
+  const r = await gitRead(repo, [
+    'log', '--no-color', '--no-show-signature', '--format=%h', '--raw', '-z', '-c', '--root', '--no-renames', '--diff-filter=d', ...revisions,
+  ]);
+  if (r.code !== 0) return null;
+  const byPath = new Map<string, string[]>();
+  let hash = '';
+  const tokens = r.stdout.split('\0');
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i]!.trim();
+    if (!token) continue;
+    if (!token.startsWith(':')) {
+      hash = token;
+      continue;
+    }
+    i += 1;
+    const path = tokens[i];
+    if (!path) return null;
+    byPath.set(path, [...(byPath.get(path) ?? []), hash]);
+  }
+  return byPath;
+}
+
+/**
+ * Paths the branch would publish that the repository's own ignore rules cover:
+ * force-added files that were meant to stay out of it. For Timon this is
+ * `docs/`, the maintainers' internal repository, which the public one ignores.
+ *
+ * Both the net diff and every commit are read: a push sends the whole history,
+ * so a file a later commit removed is published all the same. `published` is
+ * what the open pull request already holds: refusing its commits again would
+ * protect nothing and end every later push, the one removing the file included.
+ *
+ * Deleted paths are left out: a deletion publishes nothing, and it is how a
+ * repository stops tracking such a file.
+ */
+async function checkPrivatePaths(repo: string, target: string, head: string, published: string | null): Promise<PrCheck> {
+  const [diff, byCommit] = await Promise.all([
+    gitRead(repo, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', `${target}...${head}`]),
+    pathsByCommit(repo, [`${target}..${head}`, ...(published ? [`^${published}`] : [])]),
+  ]);
+  if (diff.code !== 0 || !byCommit) return { name: 'private_paths', ok: false, detail: 'cannot list the files the branch changes' };
+  const paths = [...new Set([...diff.stdout.split('\0').filter(Boolean), ...byCommit.keys()])];
+  if (paths.length === 0) return { name: 'private_paths', ok: true, detail: 'the branch adds or modifies no file' };
   // Real file paths, never a folder spec ending in a slash: git matches such a
   // spec against a blank CRLF line or a line of spaces of the .gitignore, a
   // false positive on every folder. git still honours a rule that ignores a
@@ -358,17 +457,26 @@ async function checkPrivatePaths(repo: string, range3: string): Promise<PrCheck>
   // diff stays within the command line limits with a bounded number of calls.
   const ignored: string[] = [];
   for (let i = 0; i < paths.length; i += PRIVATE_PATHS_CHUNK) {
-    const r = await gitRead(repo, ['check-ignore', '--no-index', '--', ...paths.slice(i, i + PRIVATE_PATHS_CHUNK)]);
+    // Accents unquoted, so that a path answered here is found among the commits'.
+    const r = await gitRead(repo, ['-c', 'core.quotePath=false', 'check-ignore', '--no-index', '--', ...paths.slice(i, i + PRIVATE_PATHS_CHUNK)]);
     // 0: some are ignored, 1: none is; anything else is an error, which refuses.
     if (r.code === 1) continue;
-    if (r.code !== 0) return { name: 'private_paths', ok: false, detail: 'cannot check the files of the diff against the ignore rules' };
+    if (r.code !== 0) return { name: 'private_paths', ok: false, detail: 'cannot check the files of the branch against the ignore rules' };
     ignored.push(...r.stdout.split('\n').map((l) => l.trim()).filter(Boolean));
   }
-  if (ignored.length === 0) return { name: 'private_paths', ok: true, detail: 'no file of the diff is one the repository ignores' };
+  if (ignored.length === 0) return { name: 'private_paths', ok: true, detail: 'no file the branch adds or modifies is one the repository ignores' };
+  const shown = ignored.slice(0, 5).map((path) => {
+    const commits = byCommit.get(path);
+    if (!commits) return path;
+    return `${path} in ${commits.slice(0, 5).join(', ')}${commits.length > 5 ? ', …' : ''}`;
+  });
   return {
     name: 'private_paths',
     ok: false,
-    detail: `the diff carries files the repository ignores, which must stay private (${ignored.slice(0, 5).join(', ')})`,
+    // Without a commit left to push, a commit that removes the files is enough.
+    detail: `the branch carries files the repository ignores, which must stay private (${shown.join('; ')})${ignored.some((path) => byCommit.has(path))
+      ? '; a later commit that removes them leaves them in the history that is pushed: a person has to rewrite the branch without them (Timon never rewrites it)'
+      : ''}`,
   };
 }
 
@@ -409,34 +517,31 @@ async function checkPublicTree(
 
 /** The remote branch, if any, must be contained in the local one: the push
  *  then only moves it forward. A remote that moved on its own is never
- *  overwritten; it is merged into the local branch first, by hand. */
+ *  overwritten; it is merged into the local branch first, by hand.
+ *
+ *  `published` is the remote's head as read here, only when the check passed:
+ *  what it reaches is on the forge already. Never a tracking ref, which may be
+ *  stale and name commits the remote no longer has. */
 async function checkRemoteBranch(
   repo: string, transport: GitTransport, url: string, remote: string, branch: string, head: string, dryRun = false,
-): Promise<PrCheck> {
+): Promise<{ check: PrCheck; published: string | null }> {
+  const failed = (detail: string) => ({ check: { name: 'remote_branch', ok: false, detail } as PrCheck, published: null });
+  const passed = (detail: string, published: string | null) => ({ check: { name: 'remote_branch', ok: true, detail } as PrCheck, published });
+  const moved = `${branch} moved on the remote: merge it into the local branch first (it is never overwritten)`;
   const read = await transport.remoteBranchSha(url, branch);
-  if (!read.ok) return { name: 'remote_branch', ok: false, detail: `cannot read ${branch} on the remote: ${read.reason}` };
-  if (read.sha === null) return { name: 'remote_branch', ok: true, detail: `${branch} is not on the remote yet` };
-  if (read.sha === head) return { name: 'remote_branch', ok: true, detail: `${branch} is already pushed at this commit` };
+  if (!read.ok) return failed(`cannot read ${branch} on the remote: ${read.reason}`);
+  if (read.sha === null) return passed(`${branch} is not on the remote yet`, null);
+  if (read.sha === head) return passed(`${branch} is already pushed at this commit`, read.sha);
   if (!(await refSha(repo, read.sha))) {
     // Every ancestor of the local head is in the repository: a remote commit
     // it lacks cannot be one, so the preview knows the answer without a fetch.
-    if (dryRun) {
-      return {
-        name: 'remote_branch',
-        ok: false,
-        detail: `${branch} moved on the remote: merge it into the local branch first (it is never overwritten)`,
-      };
-    }
+    if (dryRun) return failed(moved);
     const fetched = await transport.fetchBranch(url, branch, `refs/remotes/${remote}/${branch}`);
-    if (!fetched.ok) return { name: 'remote_branch', ok: false, detail: `cannot fetch ${branch} from the remote: ${fetched.reason}` };
+    if (!fetched.ok) return failed(`cannot fetch ${branch} from the remote: ${fetched.reason}`);
   }
   return (await isAncestor(repo, read.sha, head))
-    ? { name: 'remote_branch', ok: true, detail: `the push moves ${branch} forward` }
-    : {
-        name: 'remote_branch',
-        ok: false,
-        detail: `${branch} moved on the remote: merge it into the local branch first (it is never overwritten)`,
-      };
+    ? passed(`the push moves ${branch} forward`, read.sha)
+    : failed(moved);
 }
 
 export type PrChecksInput = {
@@ -530,10 +635,9 @@ export async function runPrChecks(input: PrChecksInput): Promise<{ checks: PrChe
     checks.push(text());
   } else {
     const range = `${target}..${head}`;
-    const [expectedIdentity, commits, privatePathsCheck, publicTreeCheck, remoteBranchCheck] = await Promise.all([
+    const [expectedIdentity, commits, publicTreeCheck, remoteBranch] = await Promise.all([
       repositoryIdentity(repo),
       readBranchCommits(repo, range),
-      checkPrivatePaths(repo, `${target}...${head}`),
       dryRun
         ? Promise.resolve<PrCheck>({ name: 'public_tree', ok: true, skipped: true, detail: 'runs a script of the repository: checked only when the pull request is opened' })
         : checkPublicTree(repo, branch, input.publicTree),
@@ -542,20 +646,42 @@ export async function runPrChecks(input: PrChecksInput): Promise<{ checks: PrChe
     checks.push(commits && commits.length > 0
       ? { name: 'commits', ok: true, detail: `${commits.length} commit(s) beyond ${row.remote}/${row.target}` }
       : { name: 'commits', ok: false, detail: commits ? `${branch} brings nothing beyond ${row.remote}/${row.target}` : 'cannot count the commits of the branch' });
-    checks.push(checkIdentity(expectedIdentity, commits));
+    // What an open pull request already holds is published, a person's commits
+    // included (made on the forge's site, "Update branch"): refusing them would
+    // protect nothing and end every later push. Identity is then asked of what
+    // this push would add, a local merge of those commits included.
+    const published = row.state === 'open' ? remoteBranch.published : null;
+    const identityCommits = published ? await readBranchCommits(repo, range, `^${published}`) : commits;
+    checks.push(checkIdentity(expectedIdentity, identityCommits, published !== null));
     checks.push(checkMessages(commits, chainIds));
     checks.push(text());
-    checks.push(privatePathsCheck);
+    checks.push(await checkPrivatePaths(repo, target, head, published));
     checks.push(publicTreeCheck);
-    checks.push(remoteBranchCheck);
+    checks.push(remoteBranch.check);
   }
   return { checks, head };
 }
 
 // ─── The action ─────────────────────────────────────────────────────────────
 
+/**
+ * The Kanban planner landed this job through a pull request: a pipeline with
+ * an `open_pr` step does so in a project that otherwise merges locally
+ * (`plan-landing.ts`). Read from the job's own record, keyed by its branch
+ * (`job-landing-policy.ts`), so a later plan of the same series on another
+ * branch never takes it away; the series' record of that very branch still
+ * answers (a job whose branch was not named when it was planned).
+ * Only the daemon writes either record, when a person answered the planner.
+ */
+function plannedPullRequest(row: IntegrationRow): boolean {
+  if (plannedForcedPullRequest(row)) return true;
+  if (!row.series_id) return false;
+  const planned = dbApi.getSeriesPlanLanding(row.series_id, row.branch);
+  return planned?.mode === 'pr' && (planned.repo === null || planned.repo === row.repo);
+}
+
 function settingRefusal(setting: ProjectIntegration, row: IntegrationRow): string | null {
-  if (setting.mode !== 'pr') return 'the project does not land through pull requests (mode "local")';
+  if (setting.mode !== 'pr' && !plannedPullRequest(row)) return 'the project does not land through pull requests (mode "local")';
   if (setting.forge !== 'github') return `forge ${setting.forge} cannot open pull requests`;
   if (!setting.account) return 'the project names no GitHub account (account)';
   if (!setting.remote_url) return 'the project names no push URL for its remote (remote_url)';
@@ -607,8 +733,59 @@ function resolveTarget(
 }
 
 /**
- * Checks, pushes the job's integration branch and opens its pull request.
- * Nothing reaches the forge before every check passed.
+ * `openPullRequest` on a job whose pull request is already open: pushes the
+ * branch forward when it holds commits the pull request lacks
+ * (`pushIntegrationUpdate`: the opening's checks minus the text, never forced).
+ * A branch with nothing new, or that no longer contains the pull request's
+ * head, is refused and nothing moves.
+ *
+ * Refused while a task of the job still waits or runs, as the landing gesture
+ * is (`integration-land.ts`): its work would be left out. The job's own pull
+ * request task does not count when it is the caller: it runs to publish.
+ */
+async function updateOpenPullRequest(
+  request: PrOpenRequest, { row, chainIds, project }: Resolved, deps: PrOpenDeps,
+): Promise<PrOpenOutcome> {
+  const alreadyOpen = `a pull request is already open for ${row.branch}${row.pr_url ? `: ${row.pr_url}` : ''}`;
+  const unchanged = (why: string): Refusal => refuse(409, 'pr_refused', `${alreadyOpen}; nothing was pushed: ${why}`);
+  if (row.pr_number === null || !row.pr_url) return unchanged('its number or address is not recorded');
+  const resolvedSetting = pullRequestSetting(row, project);
+  if ('refusal' in resolvedSetting) return unchanged(resolvedSetting.refusal);
+
+  const isCaller = (t: TaskRow): boolean =>
+    request.target === 'task' && t.id === request.id && t.type === 'merge' && t.landing === 'pr';
+  const running = jobTasksUnderWay(row).filter((t) => !isCaller(t));
+  if (running.length > 0) {
+    return unchanged(`${running.length} task(s) of the job are still waiting or running, push the branch once they are done`);
+  }
+
+  const out = await pushIntegrationUpdate({ ...row, project }, chainIds, deps);
+  if (!out.ok) {
+    if (out.busy) return refuse(409, 'pr_open_busy', out.reason);
+    if (out.stage === 'precheck') return refuse(409, 'pr_precheck_failed', out.reason, out.checks);
+    if (out.stage === 'push') return refuse(502, 'pr_push_failed', out.reason, out.checks);
+    return unchanged(out.reason);
+  }
+  if (!out.pushed) return unchanged('it already holds every commit of the branch');
+  console.log(`[pr-open] ${row.branch}: new commits pushed to its open pull request #${row.pr_number}`);
+  return {
+    ok: true,
+    pr: { number: row.pr_number, url: row.pr_url },
+    existing: true,
+    updated: true,
+    branch: row.branch,
+    target: row.target,
+    repository: resolvedSetting.repository,
+    head_sha: out.head_sha,
+    checks: out.checks,
+    issues: [],
+  };
+}
+
+/**
+ * Checks, pushes the job's integration branch and opens its pull request, or
+ * pushes the branch forward to the one already open. Nothing reaches the forge
+ * before every check passed.
  */
 export async function openPullRequest(request: PrOpenRequest, deps: PrOpenDeps = {}): Promise<PrOpenOutcome> {
   const resolved = resolveTarget(request.target, request.id, deps.agentCwd ?? defaultAgentCwd);
@@ -619,9 +796,7 @@ export async function openPullRequest(request: PrOpenRequest, deps: PrOpenDeps =
   if (row.branch.startsWith('sec/') || row.mode === 'branch') {
     return refuse(409, 'pr_refused', `${row.branch} is under embargo or lands by hand: Timon never pushes it`);
   }
-  if (row.state === 'open') {
-    return refuse(409, 'pr_refused', `a pull request is already open for ${row.branch}${row.pr_url ? `: ${row.pr_url}` : ''}`);
-  }
+  if (row.state === 'open') return updateOpenPullRequest(request, resolved, deps);
   const reopening = row.state === 'closed' && request.reopen === true;
   if (row.state !== 'branch' && !reopening) {
     return refuse(409, 'pr_refused', `the pull request of ${row.branch} is already ${row.state}`);
@@ -629,6 +804,10 @@ export async function openPullRequest(request: PrOpenRequest, deps: PrOpenDeps =
   const resolvedSetting = pullRequestSetting(row, project);
   if ('refusal' in resolvedSetting) return refuse(409, 'pr_refused', resolvedSetting.refusal);
   const { setting, remoteUrl, account, repository } = resolvedSetting;
+  // A pipeline whose `open_pr` waits for a person: nothing is checked on the
+  // forge, pushed or opened before they approved, whoever asks.
+  const unapproved = publicationRefusal(row);
+  if (unapproved) return refuse(409, 'pr_refused', unapproved);
 
   const release = claimIntegrationBusy(row.repo, row.branch);
   if (!release) return refuse(409, 'pr_open_busy', `a pull request is already being opened for ${row.branch}`);
@@ -676,6 +855,7 @@ export async function openPullRequest(request: PrOpenRequest, deps: PrOpenDeps =
       ok: true,
       pr: created.pr,
       existing: created.existing,
+      updated: false,
       branch,
       target: row.target,
       repository,
@@ -885,7 +1065,7 @@ export async function reconcilePullRequest(
   }
 }
 
-// ─── Pushing a repair ───────────────────────────────────────────────────────
+// ─── Pushing to an open pull request ────────────────────────────────────────
 
 export type PrUpdateOutcome =
   | { ok: true; pushed: true; head_sha: string; checks: PrCheck[] }
@@ -895,14 +1075,17 @@ export type PrUpdateOutcome =
       /** `precheck`: a check refused, pushing again changes nothing until the
        *  branch does. `push`: the remote did not take it, which may pass. */
       stage: 'refused' | 'precheck' | 'push';
+      /** Set when another call holds the branch: a `push` that never started. */
+      busy?: true;
       reason: string;
       checks?: PrCheck[];
     };
 
 /**
- * Pushes the integration branch of an open pull request forward, once a
- * repair's chain integrated new commits into it (`landing-repair.ts`). The
- * same checks as the opening run first, the text aside, and nothing is pushed
+ * Pushes the integration branch of an open pull request forward, once new
+ * commits were integrated into it: a repair's chain (`landing-repair.ts`), the
+ * landing gesture (`integration-land.ts`) or `updateOpenPullRequest`. The same
+ * checks as the opening run first, the text aside, and nothing is pushed
  * until every one passed; the push is never forced, so a remote branch that
  * moved on its own refuses it. The pull request itself is not touched: the
  * forge shows the new commits on it.
@@ -927,7 +1110,7 @@ export async function pushIntegrationUpdate(row: IntegrationRow, chainIds: reado
     };
   }
   const release = claimIntegrationBusy(row.repo, row.branch);
-  if (!release) return { ok: false, stage: 'push', reason: `${row.branch} is already being pushed` };
+  if (!release) return { ok: false, stage: 'push', busy: true, reason: `${row.branch} is already being pushed` };
   try {
     const forge = (deps.forge ?? ((dir) => githubForge(dir, deps.runners)))(resolved.setting.gh_config_dir);
     const transport = (deps.transport ?? ((r) => gitTransport(r, deps.runners)))(row.repo);

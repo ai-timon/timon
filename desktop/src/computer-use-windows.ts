@@ -243,6 +243,14 @@ function pidOf(value: unknown): number | undefined {
   return typeof pid === 'number' && Number.isSafeInteger(pid) && pid > 0 ? pid : undefined;
 }
 
+/** A macOS window id (`<pid>:<CGWindowID>`, plain digits as the window list prints them) as its two numbers, or null. */
+function parseDarwinWindowId(id: string): [pid: number, number: number] | null {
+  const match = /^(\d{1,10}):(\d{1,10})$/.exec(id);
+  if (!match) return null;
+  const pid = Number(match[1]);
+  return pid > 0 ? [pid, Number(match[2])] : null;
+}
+
 /** A rectangle as a script printed it: four finite numbers and a size of at least one point, or nothing. */
 function boundsOf(value: unknown): WindowBounds | undefined {
   if (!value || typeof value !== 'object') return undefined;
@@ -510,10 +518,10 @@ export async function readWindowAt(platform: InputPlatform, exec: Exec, point: S
  */
 export async function readAccessibilityTitle(platform: InputPlatform, exec: Exec, id: string): Promise<string | null> {
   if (platform !== 'darwin') return null;
-  const [pid, number] = id.split(':').map(Number);
-  if (!Number.isInteger(pid) || !Number.isInteger(number)) return null;
+  const target = parseDarwinWindowId(id);
+  if (!target) return null;
   try {
-    return titleOf((await exec(macCommand(MAC_WINDOW_TITLE_SCRIPT, [pid, number]))).stdout);
+    return titleOf((await exec(macCommand(MAC_WINDOW_TITLE_SCRIPT, target))).stdout);
   } catch { return null; }
 }
 
@@ -603,9 +611,9 @@ export async function windowApp(platform: InputPlatform, exec: Exec, id: string)
 /** Brings window `id` forward. Resolves false when the system did not (Windows reports it). */
 export async function focusWindow(platform: InputPlatform, exec: Exec, id: string): Promise<boolean> {
   if (platform === 'darwin') {
-    const [pid, number] = id.split(':').map(Number);
-    if (!Number.isInteger(pid) || !Number.isInteger(number)) return false;
-    return (await exec(macCommand(MAC_FOCUS_SCRIPT, [pid, number]))).stdout.trim() !== 'gone';
+    const target = parseDarwinWindowId(id);
+    if (!target) return false;
+    return (await exec(macCommand(MAC_FOCUS_SCRIPT, target))).stdout.trim() !== 'gone';
   }
   if (platform === 'win32') {
     const answer = parseJson((await exec(windowsQueryCommand({ q: 'focus', id }))).stdout) as { ok?: unknown } | undefined;

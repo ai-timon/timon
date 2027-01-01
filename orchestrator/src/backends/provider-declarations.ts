@@ -401,6 +401,8 @@ export type ProviderDeclarations = {
   readonly localEnv?: LocalEnvPolicy;
   /** Does the CLI bring the hosted-account connectors on top of Timon's MCP servers? Default no. */
   readonly hostedConnectors?: boolean;
+  /** Cf. `Dialect.hostedConnectorsFor`: the answer for one profile, from the variables it declares. Absent = `hostedConnectors`. */
+  hostedConnectorsFor?(env: Readonly<Record<string, string>>): boolean;
   readonly browserToolsHint?: string;
   readonly permissionsHint?: string;
   /**
@@ -446,6 +448,8 @@ export function expandDirectory(template: string, ctx: TemplateContext): string 
   }
   if (!root) return null;
   if (rest.some((segment) => /^\$\{/.test(segment))) return null;
+  // `C:` alone (`C:/Tools` once split, or `${SystemDrive}`) is relative to the drive's current folder: name its root.
+  if (ctx.platform === 'win32' && /^[A-Za-z]:$/.test(root)) root += '\\';
   // A Windows-style root joins with the Windows separator; a POSIX-looking one (a simulated machine) keeps `/`.
   const join = ctx.platform === 'win32' && win32.isAbsolute(root) && !posix.isAbsolute(root) ? win32.join : posix.join;
   return join(root, ...rest.filter((segment) => segment !== ''));
@@ -712,6 +716,7 @@ export function declarationProblems(declares: unknown, ownId?: string): string[]
   }
   if (declares.accounts !== undefined) problems.push(...accountsProblems(declares.accounts));
   if (declares.authStatus !== undefined && typeof declares.authStatus !== 'function') problems.push('`declares.authStatus` must be a function');
+  if (declares.hostedConnectorsFor !== undefined && typeof declares.hostedConnectorsFor !== 'function') problems.push('`declares.hostedConnectorsFor` must be a function');
   if (declares.modelCache !== undefined
     && !(isRecord(declares.modelCache) && typeof declares.modelCache.slugs === 'function' && typeof declares.modelCache.levels === 'function'
       && (declares.modelCache.models === undefined || typeof declares.modelCache.models === 'function'))) {

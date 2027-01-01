@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
-  CuaClient, CuaError, cuaBinaryCandidates, cuaSessionLabel, cuaSocketPath, cuaVersionAtLeast, findCuaDriver,
+  CuaClient, CuaError, cuaBinaryCandidates, cuaProtocol, cuaSessionLabel, cuaSocketPath, cuaVersionAtLeast, findCuaDriver,
   parseCuaVersion, parseReply, parseCuaPermissions, cuaAppBundle, realCuaDeps, type CuaDeps,
 } from './computer-use-cua.js';
 
@@ -84,6 +84,54 @@ test('compares versions', () => {
   assert.equal(cuaVersionAtLeast([0, 74, 0], '0.73.7'), true);
   assert.equal(cuaVersionAtLeast([0, 72, 99], '0.73.7'), false);
   assert.equal(cuaVersionAtLeast([1, 0, 0], '0.73.7'), true);
+});
+
+const LEGACY_PROTOCOL = { maxImageDimension: false, modernTools: false, hoverTool: false };
+
+/** The five drivers the protocol is checked on, with the liveness probe each one answers. */
+const PROTOCOLS = [
+  { version: '0.73.7', protocol: LEGACY_PROTOCOL, probe: { name: 'get_screen_size', args: {} } },
+  { version: '0.81.1', protocol: LEGACY_PROTOCOL, probe: { name: 'get_screen_size', args: {} } },
+  { version: '0.82.0', protocol: { ...LEGACY_PROTOCOL, maxImageDimension: true }, probe: { name: 'get_screen_size', args: {} } },
+  { version: '0.86.0', protocol: { maxImageDimension: true, modernTools: true, hoverTool: false }, probe: { name: 'get_desktop_state', args: { metadata_only: 'display' } } },
+  { version: '0.87.0', protocol: { maxImageDimension: true, modernTools: true, hoverTool: true }, probe: { name: 'get_desktop_state', args: { metadata_only: 'display' } } },
+];
+
+test('the protocol follows the version, and an unknown version gets the oldest one', () => {
+  for (const { version, protocol } of PROTOCOLS) assert.deepEqual(cuaProtocol(parseCuaVersion(version)), protocol, version);
+  assert.deepEqual(cuaProtocol([0, 85, 1]), cuaProtocol([0, 82, 0]));
+  assert.deepEqual(cuaProtocol([1, 0, 0]), cuaProtocol([0, 87, 0]));
+  assert.deepEqual(cuaProtocol(null), LEGACY_PROTOCOL);
+});
+
+for (const { version, protocol, probe } of PROTOCOLS) {
+  test(`Cua Driver ${version}: a live daemon is recognised by the probe this version knows`, async () => {
+    // A daemon answers a tool it does not have as the real one does, which must not read as "alive".
+    const f = fakeCua({ version, tool: (name) => (name === probe.name || name === 'list_apps' ? ok({}) : JSON.stringify({ ok: false, error: `Unknown tool: ${name}`, exit_code: 64 })) });
+    const client = new CuaClient(f.deps, { startTimeoutMs: 20 });
+    assert.deepEqual(client.protocol, LEGACY_PROTOCOL, 'nothing is known before the version is read');
+    const session = client.session('m1');
+    await session.call('list_apps');
+    assert.deepEqual(f.state.calls[0], probe);
+    assert.equal(f.state.starts.length + f.state.launches.length, 0, 'the running daemon is reused');
+    assert.deepEqual(client.protocol, protocol);
+    assert.deepEqual(session.protocol, protocol);
+  });
+}
+
+test('a driver updated while Timon runs is spoken to in its new protocol once its daemon has restarted', async () => {
+  const options = { version: '0.81.1' };
+  const f = fakeCua(options);
+  const session = new CuaClient(f.deps).session('m1');
+  await session.call('list_apps');
+  assert.equal(session.protocol.modernTools, false);
+
+  options.version = '0.87.0';
+  f.state.alive = false;
+  f.state.calls.length = 0;
+  await session.call('list_apps');
+  assert.equal(session.protocol.hoverTool, true);
+  assert.deepEqual(f.state.calls.map((c) => c.name), ['get_desktop_state', 'list_apps']);
 });
 
 test('absent driver is a typed error with an install hint', async () => {

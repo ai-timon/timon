@@ -10,6 +10,25 @@ test('narrow threshold: the lg breakpoint, or the docked shell one', async () =>
   assert.equal(showsDrawers(1024), false);
 });
 
+test('phone pages: the columns on their side of the conversation, in their order, none for an empty one', async () => {
+  const { phonePages } = await import('../components/chat/chat-columns');
+  const left = { side: 'left' as const, column: 'l', zones: [['l'], ['l#2']] };
+  const right = { side: 'right' as const, column: 'r', zones: [['r'], ['r#2']] };
+  assert.deepEqual(phonePages([left, right]), ['l', 'l#2', 'chat', 'r#2', 'r'], 'a second column is on the thread\'s side');
+  assert.deepEqual(phonePages([{ ...left, zones: [] }, { ...right, zones: [] }]), ['chat']);
+  assert.deepEqual(phonePages([left, { ...right, zones: [] }], [], true), ['missions', 'l', 'l#2', 'chat']);
+  // Moved to the far left on the computer: it is the furthest page there.
+  assert.deepEqual(
+    phonePages([{ ...left, zones: [['l']] }, { ...right, zones: [['r']] }], [{ zone: 'r', side: 'left' }]),
+    ['r', 'l', 'chat'],
+  );
+  assert.deepEqual(
+    phonePages([{ ...left, zones: [['l', 'l#t'], ['l#2']] }, { ...right, zones: [['r', 'r#t'], ['r#2']] }]),
+    ['l', 'l#t', 'l#2', 'chat', 'r#2', 'r', 'r#t'],
+    'the tabs of a column follow each other in their order, on both sides',
+  );
+});
+
 /**
  * A narrow chat, wired as the page wires it: each column that holds a card is
  * a panel of the island with its real tabs and cards — the second column one
@@ -125,6 +144,7 @@ test('narrow chat: each column is an island panel with its own tabs and cards', 
     assert.deepEqual(seen.gutters, [0, 0], 'the thread reserves nothing');
     assert.ok(panel('left'), 'a column collapsed on the wide screen is still a panel here');
     assert.equal(panel('right')?.getAttribute('aria-hidden'), 'true', 'mounted closed');
+    assert.equal(panel('right')!.style.contentVisibility, 'hidden', 'and skipped by the browser: its rows cost the page nothing');
     assert.equal(panel('right')?.querySelectorAll('[role="tab"]').length, 2, 'its real tabs, second column folded in');
     assert.deepEqual(cardsIn(panel('right')), ['plugin:fixture:a']);
     assert.deepEqual(cardsIn(panel('left')), ['plugin:fixture:m']);
@@ -133,6 +153,7 @@ test('narrow chat: each column is an island panel with its own tabs and cards', 
     await React.act(async () => { seen.open('right'); });
     assert.equal(panel('right')?.getAttribute('aria-hidden'), null);
     assert.equal(panel('right')?.getAttribute('data-open'), 'true');
+    assert.ok(!panel('right')!.style.contentVisibility, 'laid out in the commit that opens it');
     assert.equal(panel('left')?.getAttribute('aria-hidden'), 'true', 'one panel at a time');
 
     // Its tabs are live: the second tab shows its own card.
@@ -145,6 +166,8 @@ test('narrow chat: each column is an island panel with its own tabs and cards', 
       document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     });
     assert.equal(panel('right')?.getAttribute('aria-hidden'), 'true', 'Escape closes it');
+    assert.ok(!panel('right')!.style.contentVisibility, 'still painted while it slides out');
+    await until(() => panel('right')!.style.contentVisibility === 'hidden', 'the closed panel to be skipped again');
 
     // A swipe towards the panel's edge closes it; a vertical move or a mouse
     // drag (text selection) does not.

@@ -16,12 +16,12 @@ import { IntegrationReceiptsSettings } from './integration-receipts';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 
 const FORM_SLOT = 'settings.connection.form';
-const input = 'h-7 w-full rounded-md border border-border bg-background px-2 text-[12px] [@media_(pointer:coarse)]:text-[16px]';
+const input = 'h-7 w-full rounded-md border border-border bg-field-page px-2 text-[12px] [@media_(pointer:coarse)]:text-[16px]';
 
 function StatusChip({ connection }: { connection: UserConnection }): ReactElement {
   const tone = !connection.enabled ? 'bg-muted text-muted-foreground'
     : connection.approval === 'approved' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-      : connection.approval === 'rejected' ? 'bg-destructive/15 text-destructive' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
+      : connection.approval === 'rejected' ? 'bg-destructive/15 text-destructive' : 'bg-warning/10 text-warning';
   return (
     <span className={cn('rounded-full px-2 py-0.5 text-[11px]', tone)}>
       {connection.enabled ? t(`pluginConnections.status.${connection.approval}`) : t('pluginConnections.status.disabled')}
@@ -68,7 +68,7 @@ function GenericForm({ type, initial, approvalRequired, onSubmit, onCancel }: {
   };
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="space-y-3 rounded-md bg-muted/30 p-3">
+    <form onSubmit={(event) => void submit(event)} className="space-y-3 rounded-md bg-panel/30 p-3">
       <label className="block space-y-1">
         <span className="text-[12px] font-medium">{t('pluginConnections.label')}</span>
         <input className={input} value={label} maxLength={80} required onChange={(e) => setLabel(e.target.value)} />
@@ -104,7 +104,7 @@ function GenericForm({ type, initial, approvalRequired, onSubmit, onCancel }: {
         </span>
       </label>
       {editing && approvalRequired && (
-        <p role="note" className={cn('text-[11px] leading-snug', reapproval ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground')}>
+        <p role="note" className={cn('text-[11px] leading-snug', reapproval ? 'text-warning' : 'text-muted-foreground')}>
           {t(reapproval ? 'pluginConnections.reapprovalNow' : 'pluginConnections.reapprovalHint')}
         </p>
       )}
@@ -154,7 +154,7 @@ function ConnectionRow({ connection, onChanged, onEdit }: { connection: UserConn
   };
   const usable = connection.enabled && connection.approval === 'approved';
   return (
-    <div className="flex flex-col gap-2 rounded-md bg-muted/30 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-2 rounded-md bg-panel/30 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="truncate text-[13px] font-medium">{connection.label}</span>
@@ -271,7 +271,7 @@ function Approvals({ rows, types, onChanged }: { rows: UserConnection[]; types: 
       <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('pluginConnections.approvalsDescription')}</p>
       {ordered.length === 0 && <p className="text-[12px] text-muted-foreground">{t('pluginConnections.noRequests')}</p>}
       {ordered.map((row) => (
-        <div key={row.id} className="flex flex-col gap-2 rounded-md bg-muted/30 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+        <div key={row.id} className="flex flex-col gap-2 rounded-md bg-panel/30 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="truncate text-[13px] font-medium">{row.label}</span>

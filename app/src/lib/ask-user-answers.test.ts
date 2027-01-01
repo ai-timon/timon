@@ -113,6 +113,41 @@ test('stored answers are read defensively: unknown labels dropped, a bare text k
   assert.deepEqual(askFormStateFromAnswers([choice], {}), { picks: { [choice.question]: '' }, custom: {} });
 });
 
+for (const name of ['toString', 'constructor']) {
+  const openNamed: AskUserQuestion = { question: name };
+  const choiceNamed: AskUserQuestion = { question: name, options: [{ label: 'Both' }, { label: 'None' }] };
+  const multiNamed: AskUserQuestion = { ...choiceNamed, multiSelect: true };
+
+  test(`a question worded "${name}" has no answer until one is given`, () => {
+    for (const q of [openNamed, choiceNamed, multiNamed]) {
+      assert.equal(askQuestionAnswered(q, {}, {}), false);
+      assert.equal(askFormComplete([q], {}, {}), false);
+    }
+    assert.deepEqual(buildAskAnswers([openNamed], {}, {}), { [name]: '' });
+    assert.deepEqual(buildAskAnswers([choiceNamed], {}, {}), { [name]: '' });
+    assert.deepEqual(buildAskAnswers([multiNamed], {}, {}), { [name]: [] });
+    assert.deepEqual(askFormStateFromAnswers([openNamed], {}), { picks: {}, custom: { [name]: '' } });
+    assert.deepEqual(askFormStateFromAnswers([choiceNamed], {}), { picks: { [name]: '' }, custom: {} });
+    assert.deepEqual(askFormStateFromAnswers([multiNamed], {}), { picks: { [name]: [] }, custom: {} });
+  });
+
+  test(`a question worded "${name}" keeps the answer it was given`, () => {
+    assert.equal(askQuestionAnswered(openNamed, {}, { [name]: 'mine' }), true);
+    assert.equal(askQuestionAnswered(choiceNamed, { [name]: 'Both' }, {}), true);
+    const cases: Array<[AskUserQuestion, Record<string, string | string[]>, Record<string, string>, unknown]> = [
+      [openNamed, {}, { [name]: 'mine' }, 'mine'],
+      [choiceNamed, { [name]: 'Both' }, {}, 'Both'],
+      [choiceNamed, { [name]: 'Both' }, { [name]: 'later' }, { choice: 'Both', text: 'later' }],
+      [multiNamed, { [name]: ['Both', 'None'] }, {}, ['Both', 'None']],
+    ];
+    for (const [q, picks, custom, expected] of cases) {
+      const answers = buildAskAnswers([q], picks, custom);
+      assert.deepEqual(answers, { [name]: expected });
+      assert.deepEqual(askFormStateFromAnswers([q], answers), { picks, custom });
+    }
+  });
+}
+
 test('only the two listed actors give a badge', () => {
   assert.equal(optionActor({ label: 'a', actor: 'agent' }), 'agent');
   assert.equal(optionActor({ label: 'a', actor: 'user' }), 'user');

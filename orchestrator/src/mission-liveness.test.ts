@@ -22,6 +22,7 @@ process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-liveness-test-'));
 const { missionLiveness } = await import('./mission-liveness.js');
 const { db, dbApi } = await import('./db.js');
 const { registerRoutes } = await import('./plugins-bundled/missions/routes.js');
+const { callsForTurn } = await import('./wake.js');
 
 const base = { status: 'running', process_alive: true, turn_active: false, turn_complete: false, interrupted_reason: null };
 
@@ -56,7 +57,7 @@ test('an unknown stored cause is not an interruption', () => {
   assert.deepEqual(r, { liveness: 'ended', interrupted_reason: null });
 });
 
-type Listed = { id: string; liveness?: string; turn_complete?: boolean; interrupted_reason?: string | null; pending_messages?: number; open_deliveries?: number };
+type Listed = { id: string; liveness?: string; turn_complete?: boolean; interrupted_reason?: string | null; pending_messages?: number; pending_deliverable?: number; pending_informational?: number; open_deliveries?: number };
 
 async function get<T>(path: string): Promise<T> {
   const app = express();
@@ -119,6 +120,23 @@ test('a mission closed with a cause lists as interrupted with that cause', async
   assert.equal(detail.interrupted_reason, 'killed');
 });
 
+test('a usage limit is said by a field of its own, any other cause leaves it empty', async () => {
+  type Limited = { usage_limit: { ai: string; resets_at: number | null } | null };
+  const id = randomUUID();
+  dbApi.createMission(id, 'ghost-agent', 'a brief');
+  dbApi.setMissionLlmOverrides(id, 'dry-backend', null);
+  const read = async () => (await get<Limited>(`/api/missions/${id}?view=status`)).usage_limit;
+  assert.equal(await read(), null);
+  for (const reason of ['rate_limit', 'exhausted'] as const) {
+    dbApi.setMissionInterrupted(id, reason);
+    assert.deepEqual(await read(), { ai: 'dry-backend', resets_at: null }, reason);
+  }
+  for (const reason of ['stopped', 'crash', 'backend_unavailable', 'overloaded'] as const) {
+    dbApi.setMissionInterrupted(id, reason);
+    assert.equal(await read(), null, reason);
+  }
+});
+
 test('the agent inbox is not credited to a finished mission, only what names it', async () => {
   const id = randomUUID();
   dbApi.createMission(id, 'inbox-agent', 'a brief');
@@ -129,4 +147,47 @@ test('the agent inbox is not credited to a finished mission, only what names it'
   assert.equal((await get<Listed>(`/api/missions/${id}?view=status`)).pending_messages, 2);
   dbApi.finishMission(id, 'completed', 0);
   assert.equal((await get<Listed>(`/api/missions/${id}?view=status`)).pending_messages, 1);
+});
+
+test('pending messages that call for a turn are counted apart from the ones to read', async () => {
+  const sender = randomUUID();
+  dbApi.createMission(sender, 'pilot', 'pilot brief');
+  const asked = randomUUID();
+  dbApi.enqueueMessage({ id: asked, fromMission: sender, fromAgent: 'pilot', toAgent: 'nobody', kind: 'request', payload: 'question' });
+
+  type Message = Partial<Parameters<typeof dbApi.enqueueMessage>[0]>;
+  const cases: { name: string; message: Message; deliverable: 0 | 1 }[] = [
+    { name: 'free message', message: { kind: 'msg' }, deliverable: 0 },
+    { name: 'notification', message: { kind: 'notification' }, deliverable: 0 },
+    { name: 'uncorrelated response', message: { kind: 'response' }, deliverable: 0 },
+    { name: 'recap not written by the wake-loop', message: { kind: 'msg', payload: JSON.stringify({ kind: 'wake_recap' }) }, deliverable: 0 },
+    { name: 'request', message: { kind: 'request' }, deliverable: 1 },
+    { name: 'correlated response', message: { kind: 'response', inReplyTo: asked }, deliverable: 1 },
+    { name: 'task return', message: { kind: 'notification', payload: JSON.stringify({ kind: 'task_closed', task_id: 't' }) }, deliverable: 1 },
+    { name: 'mission return', message: { kind: 'notification', payload: JSON.stringify({ kind: 'mission_complete' }) }, deliverable: 1 },
+    { name: 'wake recap', message: { kind: 'notification', fromAgent: 'orchestrator-wake', payload: JSON.stringify({ kind: 'wake_recap' }) }, deliverable: 1 },
+  ];
+  const all = randomUUID();
+  dbApi.createMission(all, 'split-agent', 'a brief');
+  for (const { name, message, deliverable } of cases) {
+    const id = randomUUID();
+    dbApi.createMission(id, 'split-agent', 'a brief');
+    for (const toMission of [id, all]) {
+      const queued = dbApi.enqueueMessage({
+        id: randomUUID(), fromMission: sender, fromAgent: 'pilot', toAgent: 'split-agent', toMission, payload: 'text', ...message,
+      });
+      // The count and the wake-loop answer to one rule.
+      assert.equal(callsForTurn(queued), deliverable === 1, name);
+    }
+    const detail = await get<Listed>(`/api/missions/${id}?view=status`);
+    assert.equal(detail.pending_deliverable, deliverable, name);
+    assert.equal(detail.pending_informational, 1 - deliverable, name);
+    assert.equal(detail.pending_messages, 1, name);
+  }
+
+  const { missions } = await get<{ missions: Listed[] }>('/api/missions');
+  const row = missions.find((m) => m.id === all)!;
+  assert.equal(row.pending_deliverable, 5);
+  assert.equal(row.pending_informational, 4);
+  assert.equal(row.pending_messages, 9);
 });

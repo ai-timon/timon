@@ -12,8 +12,10 @@
  * installed. Verified on agy 1.5.9 with a Pro account; the method is internal to agy and versioned
  * with it, so every field is checked and an answer we cannot read is an error, never a zero.
  *
- * Security. That local server has NO authentication while it lives (any local process that knows the
- * port may call it). Hence:
+ * Security. Before agy 1.6.0 that local server had NO authentication (any local process that knows the
+ * port may call it); since 1.6.0 it enforces a CSRF token, which each probe sets itself (a fresh random
+ * `ANTIGRAVITY_SERVER_CSRF_TOKEN` for its own agy, sent as `x-codeium-csrf-token`), so only the probe
+ * can call it. Older agy ignores both, hence the other precautions stay:
  *  - a throwaway process per probe, started through the daemon (`binary.converse`: declared program,
  *    system whitelist plus the backend's own variables, a deadline, stopped with its tree, and with the
  *    plugin), stopped in `finally` on every path; never a mission's process, never a resident one;
@@ -40,6 +42,7 @@
  *
  * `docs/SECURITY.md` and `public-docs/docs/usage/antigravity.md` describe the same mechanism.
  */
+import { randomUUID } from 'node:crypto';
 import { closeSync, existsSync, lstatSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, statSync, chmodSync } from 'node:fs';
 import { connect } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
@@ -57,6 +60,13 @@ const SERVER_PID_LINE = /Starting language server process with pid (\d{1,10})\b/
 
 /** Whole probe, start to kill. Measured: port after ~0.1 s, quota after ~1.1 s. */
 const PROBE_TIMEOUT_MS = 10_000;
+/**
+ * agy >= 1.6.0 refuses a Connect call that lacks its CSRF token (HTTP 401 "missing CSRF token"). The
+ * server reads the token it accepts from this variable at start; the same value goes in the header.
+ * agy 1.5.x knows neither and ignores both.
+ */
+const CSRF_ENV = 'ANTIGRAVITY_SERVER_CSRF_TOKEN';
+const CSRF_HEADER = 'x-codeium-csrf-token';
 /** The daemon's own deadline on the process, should this module's never fire. */
 const CONVERSATION_BACKSTOP_MS = 15_000;
 /** Each ACP request; the whole probe stays under `PROBE_TIMEOUT_MS`. */
@@ -77,7 +87,8 @@ const LEFTOVER_POLL_MS = 50;
 
 /**
  * A weekly quota moves slowly, and each reading is an `agy` process and a session: one every 15 minutes
- * at most keeps the probe's footprint close to a person's use. A person's ↻ still reads at once.
+ * at most keeps the probe's footprint close to a person's use. A person's ↻ still reads at once, and a
+ * reading older than a limit the account hit since is read again (`notBefore`).
  */
 const CACHE_TTL_MS = 15 * 60_000;
 /** A failure is asked again sooner, but never at the gauge's polling rate. */
@@ -188,31 +199,40 @@ export function sessionModels(result) {
 }
 
 /**
+ * The reasoning effort agy ends a model with: `Gemini Neon (High)`, `gemini-4-neon-high`. A
+ * separator is required before it, so a name that merely ends in those letters stays whole.
+ */
+const EFFORT_SUFFIX = /[\s(-](?:none|low|medium|high|xhigh|max)\)?\s*$/i;
+
+/**
  * Which group each of the session's models belongs to: a model is placed when its id or its name is
- * one of the names a SINGLE group lists. A model no group lists, or two groups list, is left out: its
- * limit then blocks the whole backend, which is today's behaviour, never a guess.
+ * one of the names a SINGLE group lists. A group lists a model once, while the session offers it once
+ * per effort: a model listed nowhere as it is written is looked up again without its effort. A model
+ * no group lists, or two groups list, is left out: its limit then blocks the whole backend, which is
+ * today's behaviour, never a guess.
  *
  * @param {ReadonlyMap<string, string[]>} namesByGroup
  * @param {readonly { id: string; name: string }[]} models
  * @returns {Record<string, string>}
  */
 function placeModels(namesByGroup, models) {
+  /** The groups that list one of these names. @param {string[]} candidates */
+  const ownersOf = (candidates) => {
+    const keys = new Set(candidates.map(comparable).filter((key) => key !== ''));
+    return [...namesByGroup].filter(([, names]) => names.some((name) => keys.has(comparable(name)))).map(([group]) => group);
+  };
   /** @type {Record<string, string>} */
   const placed = {};
-  for (const model of models) {
-    const keys = new Set([comparable(model.id), comparable(model.name)].filter((key) => key !== ''));
-    /** @type {string[]} */
-    const owners = [];
-    for (const [group, names] of namesByGroup) {
-      if (names.some((name) => keys.has(comparable(name)))) owners.push(group);
-    }
-    if (owners.length === 1) placed[model.id] = owners[0];
+  for (const { id, name } of models) {
+    let owners = ownersOf([id, name]);
+    if (owners.length === 0) owners = ownersOf([id.replace(EFFORT_SUFFIX, ''), name.replace(EFFORT_SUFFIX, '')]);
+    if (owners.length === 1) placed[id] = owners[0];
   }
   return placed;
 }
 
 /**
- * @typedef {{ utilization: number; resets_at: string; group?: string }} UsageWindow
+ * @typedef {{ utilization: number; resets_at: string | null; group?: string }} UsageWindow
  * @typedef {{ windows: Record<string, UsageWindow | null>; extra: null; modelGroups?: Record<string, string> }} AccountUsage
  * @typedef {{ state: 'ok'; usage: AccountUsage } | { state: 'pending' } | { state: 'invalid'; reason: string }} QuotaReading
  */
@@ -273,7 +293,9 @@ function windowDurationSeconds(text) {
  * probe fails rather than guess.
  *
  * `remainingFraction` absent from a bucket that has a reset time is read as 0 (exhausted): the
- * server speaks proto3 JSON, which leaves out a field at its zero value.
+ * server speaks proto3 JSON, which leaves out a field at its zero value. The other way round, a
+ * fraction with no reset time is a pool nobody has drawn on yet: its window is kept, with
+ * `resets_at: null`. A bucket with neither, or with an unreadable reset time, is unavailable.
  *
  * Every window carries its group (`group`: the group's own name), and `models`, what `session/new`
  * offered, puts each model it can in its group (`modelGroups`). The two meet on the model names the
@@ -329,11 +351,13 @@ export function parseQuotaSummary(payload, models = []) {
       const windowDuration = windowDurationSeconds(windowLabel);
       const duration = windowDuration !== Number.POSITIVE_INFINITY ? windowDuration : windowDurationSeconds(idLabel);
       const reset = typeof resetTime === 'string' ? Date.parse(resetTime) : Number.NaN;
-      // No reset time: neither the window nor the fraction can be stated, so the window shows as unavailable.
-      const win = Number.isFinite(reset)
+      const dated = Number.isFinite(reset);
+      // Without a reset time, an absent fraction is not a zero left out: nothing was stated.
+      const stated = dated || (resetTime === undefined && typeof remainingFraction === 'number');
+      const win = stated
         ? {
             utilization: Math.round(Math.max(0, Math.min(100, (1 - (typeof remainingFraction === 'number' ? remainingFraction : 0)) * 100)) * 10) / 10,
-            resets_at: new Date(reset).toISOString(),
+            resets_at: dated ? new Date(reset).toISOString() : null,
           }
         : null;
       parsedBuckets.push({ own, duration, reset, window: win });
@@ -792,9 +816,10 @@ export function createAntigravityUsage(opts) {
    * @param {number} port
    * @param {number} stopAt
    * @param {readonly { id: string; name: string }[]} models what `session/new` offered
+   * @param {string} csrfToken the token this probe gave its own agy; never logged, never in a URL
    * @returns {Promise<AccountUsage>}
    */
-  async function readQuota(port, stopAt, models) {
+  async function readQuota(port, stopAt, models, csrfToken) {
     const url = `http://127.0.0.1:${port}${QUOTA_METHOD_PATH}`;
     for (;;) {
       const left = stopAt - Date.now();
@@ -804,7 +829,7 @@ export function createAntigravityUsage(opts) {
       try {
         response = await fetchImpl(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1' },
+          headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1', [CSRF_HEADER]: csrfToken },
           body: '{}',
           redirect: 'error',
           signal: AbortSignal.timeout(Math.min(left, HTTP_TIMEOUT_MS)),
@@ -858,6 +883,9 @@ export function createAntigravityUsage(opts) {
     let agyPid = null;
     // The mission's environment: the profile's, then the row's own (the billed switches, emptied).
     const env = { ...(profile?.env ?? {}), ...opts.env };
+    // A fresh secret per probe, known to this process and its own agy only: the server then answers
+    // nobody else on the port. Kept out of `env`, which also feeds the `conversations clean` calls.
+    const csrfToken = randomUUID();
     /** The probe's own session, the only conversation it may delete; null until agy names it. */
     /** @type {string | null} */
     let sessionId = null;
@@ -868,7 +896,7 @@ export function createAntigravityUsage(opts) {
       let conversation;
       try {
         conversation = await binary.converse(name, ['--log-file', logFile, 'acp'], {
-          env,
+          env: { ...env, [CSRF_ENV]: csrfToken },
           timeoutMs: CONVERSATION_BACKSTOP_MS,
         });
       } catch {
@@ -892,7 +920,7 @@ export function createAntigravityUsage(opts) {
         const opened = await openSession(open.transport, open.cwd);
         sessionId = opened.sessionId;
         const port = await waitForPort(logFile, () => exited, stopAt);
-        return readQuota(port, stopAt, opened.models);
+        return readQuota(port, stopAt, opened.models, csrfToken);
       })();
       run.catch(() => undefined);
       try {
@@ -930,13 +958,17 @@ export function createAntigravityUsage(opts) {
    * floor) skips the cache, a cached failure included; it never starts a second process while one runs.
    * A server that could not be stopped holds the failure until that ↻.
    *
+   * `notBefore` (the daemon re-checking an account that hit its limit then) only drops a reading taken
+   * earlier: a cached failure still answers, the held one included.
+   *
    * @param {ProbeProfile} profile
-   * @param {{ force?: boolean; now?: number }} [options]
+   * @param {{ force?: boolean; notBefore?: number; now?: number }} [options]
    * @returns {Promise<AccountUsage>}
    */
   async function getUsage(profile, options = {}) {
     const now = options.now ?? Date.now();
-    if (options.force !== true && cache) {
+    const outdated = cache?.usage !== undefined && options.notBefore !== undefined && cache.at < options.notBefore;
+    if (options.force !== true && cache && !outdated) {
       const ttl = cache.usage ? CACHE_TTL_MS : isUsageNotSignedInError(cache.error) ? SIGNED_OUT_TTL_MS : ERROR_TTL_MS;
       // A server left behind: each new reading could leave one more, so only the person decides when to retry.
       if (cache.held || now - cache.at < ttl) {
@@ -945,10 +977,12 @@ export function createAntigravityUsage(opts) {
       }
     }
     if (inFlight) return inFlight;
+    // A reading is dated from its start: a limit hit while agy was answering is newer than what it said.
+    const startedAt = Date.now();
     const request = (async () => {
       try {
         const usage = await probeOnce(profile);
-        cache = { at: Date.now(), usage };
+        cache = { at: startedAt, usage };
         return usage;
       } catch (error) {
         const err = error instanceof Error ? error : new Error('Antigravity quota unavailable');

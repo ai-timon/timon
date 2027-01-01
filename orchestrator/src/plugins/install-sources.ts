@@ -32,32 +32,36 @@
  * not listed: npm could not install it in place.
  *
  * What never leaves this module: an absolute path, or the bytes of a file the
- * manifest did not name. The preview carries parsed manifest fields, the
- * signature verdict, and the icon/cover the manifest declares, inlined as
- * `data:` URLs once confined to the package (`realpath` included — a symlink
- * in a dropped folder must not turn the preview into a file reader).
+ * manifest did not name, its README and changelog aside. The preview carries
+ * parsed manifest fields, the signature verdict, the images the manifest
+ * declares, inlined as `data:` URLs once confined to the package (`realpath`
+ * included — a symlink in a dropped folder must not turn the preview into a
+ * file reader), and those two texts as written: the screen sanitises them.
  */
 import { randomBytes } from 'node:crypto';
 import {
-  cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync,
+  closeSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, rmSync, statSync,
+  writeFileSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { CONFIG_FILE, config } from '../config/load.js';
 import { getHost } from '../host/index.js';
-import { assertCompositionMutable } from '../license/capabilities.js';
-import { mutationLicenseState } from '../license/runtime.js';
+import { assertCompositionMutable, mutationLicenseState } from '../license/index.js';
 import { PLUGINS_DIR, TIMON_HOME } from '../paths.js';
-import { resolveBuiltins } from './builtin.js';
+import { presentBuiltins } from './removed-builtins.js';
 import { resolveCoverFile } from './covers.js';
 import { checkProviderBinaries, ExecGrantError, grantProviderBinaries, providerBinaryRequests, removeAllowEntries, type ProviderBinaryRequest } from './exec-grants.js';
-import { addPlugin, isLocalSpec, PluginEngineError, registryPackageName, type AddResult, type InstallOptions } from './install.js';
+import { addPlugin, isLocalSpec, PluginEngineError, PluginIdTakenError, registryPackageName, type AddResult, type InstallOptions } from './install.js';
 import {
   dictationModelsProblem, discoverPlugins, hasHostHalf, installedPackages, isPureTeamPack, readTeamDocument, standaloneIconProblem,
-  teamDocumentProblem,
+  teamDocumentProblem, type Discovered,
 } from './loader.js';
 import type { TeamDocument } from './team-document.js';
-import { currentNodeRuntime, nodeEngineProblem } from './node-engine.js';
-import { dictationEgressLines, readManifest, type PluginDictationEngineDecl, type PluginManifest } from './manifest.js';
+import { currentNodeRuntime, nodeEngineProblem, nodeEngineRange } from './node-engine.js';
+import { pluginCategories, type PluginCategory } from './categories.js';
+import {
+  dictationHostProblem, dictationEgressLines, PLUGIN_API_VERSION, readManifest, sensitivePermissions, type PluginDictationEngineDecl, type PluginManifest,
+} from './manifest.js';
 import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed, unsignedTeamPackLoads, type PluginPublicKey } from './pubkey.js';
 import { verifyPluginDirectory } from './signature.js';
 import {
@@ -73,7 +77,7 @@ import { extractZip, isZip, ZipError } from './zip-reader.js';
 /** Why a source cannot be staged. `status` is the HTTP answer. */
 export class PluginSourceError extends Error {
   constructor(
-    readonly status: 400 | 404 | 409 | 413 | 422,
+    readonly status: 400 | 404 | 409 | 413 | 422 | 428,
     readonly code: string,
     message: string,
   ) {
@@ -82,13 +86,21 @@ export class PluginSourceError extends Error {
   }
 }
 
+/**
+ * Whose key signed a package, from the daemon's own key list and never from a
+ * name the package writes: the maintainers (`timon`), or the catalog, which
+ * also signs what it only checked automatically (`catalog`).
+ */
+export type PluginSigner = 'timon' | 'catalog';
+
 export type SignatureVerdict =
-  | { state: 'signed'; keyId: string }
+  | { state: 'signed'; keyId: string; signer: PluginSigner }
   /** `loads`: whether the daemon would mount it today (developer mode, licence). */
   | { state: 'unsigned'; loads: boolean }
   | { state: 'tampered' };
 
-export type PluginOrigin = 'upload' | 'path' | 'detected';
+/** `catalog`: an archive the daemon downloaded from the plugin catalog and checked against its signed index. */
+export type PluginOrigin = 'upload' | 'path' | 'detected' | 'catalog';
 
 /**
  * One `contains` entry of a bundle, before anything is installed (TODO #660):
@@ -118,6 +130,8 @@ export type BundleChildPreview = {
   /** Same as `PluginPreview.provider`; `null` when it is not a provider, or will not load. */
   provider: PluginPreview['provider'];
   /** Same as `PluginPreview.dictation`; `null` when it takes no voice, or will not load. */
+  voice?: PluginManifest['voice'];
+  speech?: PluginManifest['speech'];
   dictation: PluginPreview['dictation'];
   /** Same as `PluginPreview.replaces`, for this child (TODO #684). */
   replaces: string | null;
@@ -173,6 +187,9 @@ export type TeamPreview = {
   warnings: string[];
 };
 
+/** A text file of the package, as its author wrote it (Markdown): cut at {@link TEXT_MAX_BYTES}. */
+export type PreviewText = { text: string; truncated: boolean };
+
 export type PluginPreview = {
   token: string;
   origin: PluginOrigin;
@@ -191,6 +208,8 @@ export type PluginPreview = {
   declares: Record<string, string>;
   modifies: string[];
   contains: string[];
+  /** Installing it may put code in the daemon's process ({@link mayRunInDaemon}); `true` when the manifest is refused. */
+  runsInDaemon: boolean;
   settings: string[];
   webhooks: string[];
   /**
@@ -206,6 +225,8 @@ export type PluginPreview = {
    * `lines`, the same said in one English sentence per engine, for a sheet that
    * has no translation of its own (`dictationEgressLines`).
    */
+  voice?: PluginManifest['voice'];
+  speech?: PluginManifest['speech'];
   dictation: { engines: PluginDictationEngineDecl[]; models: string | null; lines: string[] } | null;
   /**
    * The secrets and hosts the manifest names (`secrets`, `http.hosts`, TODO #599),
@@ -228,6 +249,24 @@ export type PluginPreview = {
   /** `data:` URLs, never a path. */
   icon: string | null;
   cover: string | null;
+  /** Empty for a package of the catalog, whose page shows them; so are `readme` and `changelog`. */
+  screenshots: string[];
+  readme: PreviewText | null;
+  changelog: PreviewText | null;
+  /** Of `permissions`, the sensitive ones. */
+  sensitive: string[];
+  /** Where it is filed, never empty for a manifest that reads. */
+  categories: PluginCategory[];
+  /** Banner colours, `#rrggbb` only. */
+  palette: string[] | null;
+  /** `https://` addresses; `support` may be an e-mail address. */
+  homepage: string | null;
+  repository: string | null;
+  support: string | null;
+  /** `license` of the `package.json`: the author's word. */
+  packageLicense: string | null;
+  /** What it needs of Timon, beside what this Timon has. */
+  requires: { apiVersion: number; daemonApiVersion: number; node: string | null } | null;
   signature: SignatureVerdict;
   manifestError: string | null;
   /**
@@ -235,10 +274,16 @@ export type PluginPreview = {
    * (TODO #763): the refusal, naming both versions. `null` otherwise.
    */
   engineError: string | null;
-  /** Version already installed under the same id or npm name. */
-  installed: { version: string } | null;
-  /** npm name of the package gone from this id: what it was granted goes when this one lands (`package-binding.ts`). */
+  /**
+   * Version already installed under the same id or npm name. `linked`: this very
+   * package runs from a folder outside the plugins folder (`timon plugin add
+   * ./folder`). Installing swaps the link; the folder's files are not touched.
+   */
+  installed: { version: string; linked: boolean } | null;
+  /** npm name of the package this one takes the id from: what it was granted goes when this one lands (`package-binding.ts`). */
   replaces: string | null;
+  /** `replaces` is still installed: confirming uninstalls it, and the click must name it (`replacePackage`). */
+  replacesInstalled: boolean;
   /**
    * This signed package is the release of the unsigned copy of its own name on
    * record: an update, its data, settings and grants kept (`keepsPluginData`).
@@ -246,7 +291,7 @@ export type PluginPreview = {
   updatesUnsigned: boolean;
   /** `false` with `blocked` set when the Install button must stay off. */
   installable: boolean;
-  blocked: 'manifest' | 'tampered' | 'node-engine' | null;
+  blocked: 'manifest' | 'tampered' | 'node-engine' | 'already-installed' | null;
 };
 
 export type PluginCandidate = {
@@ -283,6 +328,12 @@ type Staged = {
    * package itself lands there. Empty for every other source.
    */
   siblings?: StagedSibling[];
+  /**
+   * Sensitive permissions of a catalog package no person reviewed
+   * (`community`), set by the catalog installer: the confirmation must say it
+   * read them (`acknowledgeUnreviewed`), whoever confirms.
+   */
+  unreviewedSensitive?: string[];
 };
 
 type StagedSibling = { dir: string; pkg: string; rel: string };
@@ -290,7 +341,15 @@ type StagedSibling = { dir: string; pkg: string; rel: string };
 /** Where a package's files are, to read its bundle's children from. */
 type ChildSource = Pick<Staged, 'dir' | 'format' | 'install' | 'siblings'>;
 
-type ConfirmAdd = (preview: Pick<AddResult, 'id' | 'version' | 'signature' | 'updatesUnsigned'> & { manifest: PluginManifest }) => Promise<boolean>;
+type ConfirmAdd = (preview: Pick<AddResult, 'id' | 'version' | 'signature' | 'updatesUnsigned'> & { manifest: PluginManifest; runsInDaemon: boolean }) => Promise<boolean>;
+
+/**
+ * A browser-only package or a data pack puts nothing in the daemon. A bundle
+ * counts whatever its own files are: what it brings is installed with it.
+ */
+function mayRunInDaemon(dir: string, json: unknown, manifest: PluginManifest): boolean {
+  return manifest.kind.includes('bundle') || hasHostHalf(dir, json, manifest);
+}
 
 /** A child as read, with the manifest the preview does not hand out. */
 type ChildRead = { preview: BundleChildPreview; manifest: PluginManifest | null; takenOver: boolean };
@@ -323,6 +382,12 @@ const MAX_STAGED = 10;
 const MAX_SCANNED = 200;
 const ICON_MAX_BYTES = 64 * 1024;
 const COVER_MAX_BYTES = 2 * 1024 * 1024;
+/** Each screenshot is held to the cover's bound, and all of them to this one: they travel in one answer. */
+const SCREENSHOTS_MAX = 8;
+const SCREENSHOTS_MAX_BYTES = 8 * 1024 * 1024;
+const TEXT_MAX_BYTES = 256 * 1024;
+const README_RE = /^readme(\.(md|markdown|txt))?$/i;
+const CHANGELOG_RE = /^(changelog|changes|history)(\.(md|markdown|txt))?$/i;
 const ARCHIVE_RE = /\.(tgz|tar\.gz)$/i;
 /** Accepted from a picked path, never listed from the drop folder (see the header). */
 const ZIP_RE = /\.zip$/i;
@@ -379,6 +444,30 @@ export class PluginInstallSources {
   stageUpload(archive: Buffer): PluginPreview {
     this.sweep();
     return this.stageArchive(archive, 'upload');
+  }
+
+  /**
+   * An archive downloaded from the plugin catalog, whose SHA-256 the caller
+   * already compared with the signed index (`marketplace/install.ts`). Staged
+   * exactly as an upload: same readers, same preview, same `installStaged`.
+   */
+  stageCatalog(archive: Buffer): PluginPreview {
+    this.sweep();
+    return this.stageArchive(archive, 'catalog');
+  }
+
+  /**
+   * The `SIGNATURE` of a staged package, as the admission reads it, or `null`
+   * when it has none that verifies. What the catalog compares with the signed
+   * index (content hash, signing key) and with its revocation list (publisher
+   * key); never a path.
+   */
+  stagedSignature(token: string): { hash: string; keyId: string; publisherKeyId: string | null } | null {
+    const staged = TOKEN_RE.test(token) ? this.staged.get(token) : undefined;
+    if (!staged) return null;
+    const verdict = verifyPluginDirectory(staged.dir, this.keys);
+    if (!verdict.ok) return null;
+    return { hash: verdict.signature.hash, keyId: verdict.signature.keyId, publisherKeyId: verdict.signature.publisher?.keyId ?? null };
   }
 
   private stageArchive(archive: Buffer, origin: PluginOrigin): PluginPreview {
@@ -476,6 +565,28 @@ export class PluginInstallSources {
     }
   }
 
+  /**
+   * Where a staged preview came from; `null` for a token unknown or expired.
+   * The confirmation route reads it: the operator's CLI confirms only what the
+   * catalog staged.
+   */
+  stagedOrigin(token: string): PluginOrigin | null {
+    const staged = TOKEN_RE.test(token) ? this.staged.get(token) : undefined;
+    return staged?.origin ?? null;
+  }
+
+  /**
+   * Marks a staged catalog package as unreviewed with sensitive permissions:
+   * `installStaged` then refuses it unless the confirmation acknowledges them.
+   * Only the catalog sets it, from the SIGNED index's trust level. An empty
+   * list, or a token unknown or expired, changes nothing.
+   */
+  requireUnreviewedAcknowledgement(token: string, sensitive: readonly string[]): void {
+    const staged = TOKEN_RE.test(token) ? this.staged.get(token) : undefined;
+    if (!staged || sensitive.length === 0) return;
+    staged.unreviewedSensitive = [...sensitive];
+  }
+
   /** Throws away a preview nobody confirmed. Unknown tokens are a no-op. */
   discard(token: string): void {
     const staged = TOKEN_RE.test(token) ? this.staged.get(token) : undefined;
@@ -488,9 +599,18 @@ export class PluginInstallSources {
   async installStaged(
     token: string,
     opts: {
-      authorizeExec?: readonly string[]; authorizeExecChildren?: readonly ChildExecConsent[]; vault?: VaultConsent; vaultChildren?: readonly ChildVaultConsent[];
+      authorizeExec?: readonly string[];
+      authorizeExecChildren?: readonly ChildExecConsent[];
+      vault?: VaultConsent;
+      vaultChildren?: readonly ChildVaultConsent[];
       /** The sheet's "Start missions" box was ticked: the id goes into `pluginPolicy.spawn.approved` with the install. */
       approveSpawn?: boolean;
+      /** The person read the sensitive permissions of an unreviewed catalog package and accepts them. */
+      acknowledgeUnreviewed?: boolean;
+      /** The installed package of the same id the sheet said it replaces (`replacesInstalled`). */
+      replacePackage?: string;
+      /** One loader pass, so that a replaced package still running lets go of its data folder. */
+      reload?: () => Promise<void>;
     } = {},
   ): Promise<AddResult & {
     vaultGranted: VaultGranted | null; vaultChildren: ChildVaultOutcome[] | null; authorizeExecChildren: ChildExecOutcome[] | null;
@@ -500,7 +620,13 @@ export class PluginInstallSources {
     this.sweep();
     const staged = TOKEN_RE.test(token) ? this.staged.get(token) : undefined;
     if (!staged) throw new PluginSourceError(404, 'expired', 'this preview has expired — pick the plugin again');
-    if (staged.blocked) {
+    // Before anything is written; the preview stays, so the same sheet can be confirmed again.
+    if (staged.unreviewedSensitive?.length && opts.acknowledgeUnreviewed !== true) {
+      throw new PluginSourceError(428, 'unreviewed-acknowledgement-required',
+        `no person reviewed this plugin and it asks for sensitive permissions (${staged.unreviewedSensitive.join(', ')}): confirm with acknowledgeUnreviewed`);
+    }
+    // The very release installed is judged by the install itself: it may have been removed since.
+    if (staged.blocked && staged.blocked !== 'already-installed') {
       throw new PluginSourceError(422, staged.blocked, staged.blocked === 'tampered'
         ? 'the signature does not match the files: this package was altered'
         : staged.blocked === 'node-engine' && staged.engineError
@@ -515,7 +641,19 @@ export class PluginInstallSources {
     let vaultPlan: VaultGrantPlan | null = null;
     let childGrants: ChildGrant[] | null = null;
     let childExec: ChildExecGrant[] | null = null;
-    const takenOver = parsed.ok && this.takesOver(parsed.manifest.id, staged.pkg, staged.dir);
+    const holder = parsed.ok ? this.installedHolder(parsed.manifest.id, staged.pkg) : null;
+    if (parsed.ok && holder) {
+      if (opts.replacePackage !== holder.pkg) {
+        throw new PluginSourceError(409, 'id-taken', `\`${holder.pkg}\` is installed under the id \`${parsed.manifest.id}\` and installing this one replaces it: `
+          + `confirm it from the app, or remove it first (timon plugin remove ${holder.pkg})`);
+      }
+      const signature = this.signatureOf(staged.dir, parsed.manifest);
+      // A package that would not mount takes the id from nobody, and uninstalls nothing.
+      if (signature.state === 'unsigned' && !signature.loads) {
+        throw new PluginSourceError(422, 'replacement-unsigned', `this package is unsigned and would not load: \`${holder.pkg}\` stays installed. Turn developer mode on first.`);
+      }
+    }
+    const takenOver = parsed.ok && (holder !== null || this.takesOver(parsed.manifest.id, staged.pkg, staged.dir));
     if (parsed.ok) {
       try {
         if (opts.vault !== undefined) vaultPlan = planVaultGrants(parsed.manifest, opts.vault, { takenOver });
@@ -552,20 +690,26 @@ export class PluginInstallSources {
         throw new PluginSourceError(404, 'expired', 'this preview has expired — pick the plugin again');
       }
     }
-    // Written before npm runs, so the plugin's first job already finds them.
     let vaultUndo: VaultGrantUndo | null = null;
     let vaultGranted: VaultGranted | null = null;
     // `true` once this click wrote the approval: the file did not hold it before.
     let spawnWritten = false;
-    if ((vaultPlan || approveSpawn) && parsed.ok) {
+    const writeConsent = async (): Promise<void> => {
+      if (!(vaultPlan || approveSpawn) || !parsed.ok) return;
       try {
         // Now, not at the loader's next pass: that pass would take this consent
         // for what the previous package held, and withdraw it.
         if (takenOver) {
-          settlePluginPackage(parsed.manifest.id, {
+          const settle = () => settlePluginPackage(parsed.manifest.id, {
             ...this.packageOf(staged.pkg, staged.dir),
-            secretSettings: parsed.manifest.settings.filter((s) => s.type === 'secret').map((s) => s.key),
+            secretSettings: secretSettingKeys(parsed.manifest),
           }, configFile);
+          // A replaced package may still run, and hold its data folder open (Windows).
+          try { settle(); } catch (err) {
+            if (!holder || !opts.reload) throw err;
+            await opts.reload();
+            settle();
+          }
         }
         if (vaultPlan) ({ undo: vaultUndo, granted: vaultGranted } = applyVaultGrants(vaultPlan, configFile));
         if (approveSpawn) spawnWritten = !grantPluginPolicyScope(parsed.manifest, SPAWN_SCOPE, { file: configFile }).before;
@@ -576,6 +720,18 @@ export class PluginInstallSources {
         if (err instanceof PluginPolicyGrantError) throw new PluginSourceError(err.status, err.code, err.message);
         throw err;
       }
+    };
+    // Written before npm runs, so the plugin's first job already finds them.
+    // Not when an installed package is being replaced: what it holds must stay
+    // its own until the newcomer has landed.
+    if (!holder) await writeConsent();
+    // A holder no pass has seen yet goes on record: a pass running while npm
+    // does then leaves the id where it is, and the replacement withdraws.
+    else if (parsed.ok && !boundPluginPackage(parsed.manifest.id)) {
+      settlePluginPackage(parsed.manifest.id, {
+        ...this.packageOf(holder.pkg, holder.dir),
+        secretSettings: secretSettingKeys(holder.manifest),
+      }, configFile);
     }
     const rollback = (): void => {
       removeAllowEntries(added, configFile);
@@ -590,12 +746,13 @@ export class PluginInstallSources {
     this.staged.delete(token);
     try {
       const spec = this.persist(staged);
-      const result = await addPlugin(spec, this.pluginsRoot, this.opts.install ?? {});
+      const result = await addPlugin(spec, this.pluginsRoot, { ...this.opts.install, ...(holder ? { replaces: holder.pkg } : {}) });
       // The plugin did not land: the authorization was for it, not for the machine.
       if (result.refused !== null) {
         rollback();
         return { ...result, vaultGranted: null, vaultChildren: null, authorizeExecChildren: null, spawnApproved: false };
       }
+      if (holder) await writeConsent();
       return {
         ...result,
         vaultGranted,
@@ -616,13 +773,22 @@ export class PluginInstallSources {
   }
 
   /**
+   * Another installed package holding the id, which installing `pkg` replaces on
+   * the person's word (`installedHolder`); `null` without one, or for a built-in,
+   * which always stays.
+   */
+  private installedHolder(id: string, pkg: string): (Discovered & { manifest: PluginManifest }) | null {
+    const holder = discoverPlugins(this.pluginsRoot, presentBuiltins({ config: this.opts.install?.config, builtins: this.opts.install?.builtins }))
+      .find((d) => !('refusal' in d) && d.manifest.id === id);
+    return holder && !('refusal' in holder) && !holder.builtin && holder.pkg !== pkg ? holder : null;
+  }
+
+  /**
    * Installing this package takes the id from the one on record, which left the
-   * disk. Another package still holding the id says nothing yet: two cannot share
-   * it (`discoverPlugins`), and only the loader's pass knows which one stays. A
-   * built-in always stays.
+   * disk. A holder still installed is `installedHolder`'s answer, not this one.
    */
   private takesOver(id: string, pkg: string, dir: string): boolean {
-    const holder = discoverPlugins(this.pluginsRoot, this.opts.install?.builtins ?? resolveBuiltins())
+    const holder = discoverPlugins(this.pluginsRoot, presentBuiltins({ config: this.opts.install?.config, builtins: this.opts.install?.builtins }))
       .find((d) => !('refusal' in d) && d.manifest.id === id);
     if (holder && (holder.builtin || holder.pkg !== pkg)) return false;
     return pluginPackageChanged(id, this.packageOf(pkg, dir));
@@ -647,7 +813,8 @@ export class PluginInstallSources {
       const json = packageJsonOf(dir);
       const res = json ? readManifest(json) : null;
       // A `models` pack a link takes out of the package: the loader refuses it like a bad manifest.
-      if (!res?.ok || dictationModelsProblem(dir, res.manifest) || teamDocumentProblem(dir, res.manifest)
+      if (!res?.ok || dictationHostProblem(res.manifest, hasHostHalf(dir, json, res.manifest))
+        || dictationModelsProblem(dir, res.manifest) || teamDocumentProblem(dir, res.manifest)
         || standaloneIconProblem(dir, res.manifest)) continue;
       // Last one wins, as in `expandBundle`.
       provided.set(res.manifest.id, { pkg: name, dir, json, version: typeof json?.version === 'string' ? json.version : '0.0.0', manifest: res.manifest });
@@ -682,6 +849,8 @@ export class PluginInstallSources {
           signature,
           vault: loads ? pluginVaultRequests(child.manifest, { takenOver }) : null,
           provider: loads ? providerPreview(child.manifest) : null,
+          ...(loads && child.manifest.voice && { voice: child.manifest.voice }),
+          ...(loads && child.manifest.speech && { speech: child.manifest.speech }),
           dictation: loads ? dictationPreview(child.manifest) : null,
           replaces: takenOver ? boundPluginPackage(id)?.pkg ?? null : null,
           engineError,
@@ -711,7 +880,10 @@ export class PluginInstallSources {
 
   private signatureOf(dir: string, manifest: PluginManifest | null = null): SignatureVerdict {
     const verdict = verifyPluginDirectory(dir, this.keys);
-    if (verdict.ok) return { state: 'signed', keyId: verdict.signature.keyId };
+    if (verdict.ok) {
+      const { keyId } = verdict.signature;
+      return { state: 'signed', keyId, signer: this.keys.find((key) => key.keyId === keyId)?.marketplace ? 'catalog' : 'timon' };
+    }
     if (verdict.code === 'tampered') return { state: 'tampered' };
     // The loader's rule: a pure team pack with no SIGNATURE at all does not wait for developer mode.
     const pureTeam = manifest !== null && isPureTeamPack(manifest) && verdict.message === 'SIGNATURE absent';
@@ -941,7 +1113,7 @@ export class PluginInstallSources {
       try {
         return await install(folder);
       } catch (err) {
-        if (err instanceof PluginEngineError) rmSync(folder, { recursive: true, force: true });
+        if (err instanceof PluginEngineError || err instanceof PluginIdTakenError) rmSync(folder, { recursive: true, force: true });
         throw err;
       }
     } finally {
@@ -959,6 +1131,7 @@ export class PluginInstallSources {
     const { manifest } = res;
     return confirm({
       id: manifest.id, version: typeof json.version === 'string' ? json.version : '0.0.0', manifest,
+      runsInDaemon: mayRunInDaemon(dir, json, manifest),
       signature: signature.ok ? { ok: true, keyId: signature.signature.keyId } : signature,
       updatesUnsigned: signature.ok && signsUnsignedCopy(boundPluginPackage(manifest.id), { pkg: json.name, trust: 'signed' }),
     });
@@ -1031,7 +1204,8 @@ export class PluginInstallSources {
     const res = readManifest(json);
     // A `models` pack a link takes out of the package is refused like a bad manifest:
     // the form of the path was checked, not where it leads.
-    const modelsProblem = res.ok ? dictationModelsProblem(dir, res.manifest) ?? standaloneIconProblem(dir, res.manifest) : null;
+    const modelsProblem = res.ok ? dictationHostProblem(res.manifest, hasHostHalf(dir, json, res.manifest))
+      ?? dictationModelsProblem(dir, res.manifest) ?? standaloneIconProblem(dir, res.manifest) : null;
     // The team document too: admission reads it, pack rules included, before anything lands.
     const team = res.ok && !modelsProblem ? readTeamDocument(dir, res.manifest) : null;
     const packageProblem = modelsProblem ?? team?.problem ?? null;
@@ -1042,8 +1216,13 @@ export class PluginInstallSources {
     const engineError = manifest && hasHostHalf(dir, json, manifest)
       ? nodeEngineProblem(json, manifest.id, this.opts.install?.runtime ?? currentNodeRuntime())
       : null;
-    const blocked = !manifest ? 'manifest' : signature.state === 'tampered' ? 'tampered' : engineError ? 'node-engine' : null;
-    const takenOver = manifest !== null && this.takesOver(manifest.id, pkg, dir);
+    const blocked = !manifest ? 'manifest' : signature.state === 'tampered' ? 'tampered' : engineError ? 'node-engine'
+      // Said before the click: `addPackage` would refuse it (`PluginAlreadyInstalledError`).
+      : origin !== 'catalog' && this.sameReleaseInstalled(source, pkg, version) ? 'already-installed' : null;
+    const holder = manifest ? this.installedHolder(manifest.id, pkg) : null;
+    const takenOver = manifest !== null && (holder !== null || this.takesOver(manifest.id, pkg, dir));
+    // The catalog's page already shows these: its install sheet does not need them.
+    const page = origin !== 'catalog';
     return {
       token,
       origin,
@@ -1061,9 +1240,12 @@ export class PluginInstallSources {
       declares: manifest?.declares ?? {},
       modifies: manifest?.modifies ?? [],
       contains: manifest?.contains ?? [],
+      runsInDaemon: manifest ? mayRunInDaemon(dir, json, manifest) : true,
       settings: (manifest?.settings ?? []).map((s) => s.label),
       webhooks: (manifest?.webhooks ?? []).map((w) => w.name),
       provider: manifest ? providerPreview(manifest) : null,
+      ...(manifest?.voice && { voice: manifest.voice }),
+      ...(manifest?.speech && { speech: manifest.speech }),
       dictation: manifest ? dictationPreview(manifest) : null,
       vault: manifest ? pluginVaultRequests(manifest, { takenOver }) : null,
       spawn: manifest && declaresSpawn(manifest)
@@ -1074,11 +1256,23 @@ export class PluginInstallSources {
       licenseRequired: manifest?.license.required ?? false,
       icon: manifest?.icon ? inlineImage(dir, manifest.icon, ICON_MAX_BYTES) : null,
       cover: manifest?.cover ? inlineImage(dir, manifest.cover, COVER_MAX_BYTES) : null,
+      screenshots: page ? inlineScreenshots(dir, manifest?.screenshots ?? []) : [],
+      readme: page ? packageText(dir, README_RE) : null,
+      changelog: page ? packageText(dir, CHANGELOG_RE) : null,
+      sensitive: sensitivePermissions(manifest?.permissions ?? []),
+      categories: manifest ? pluginCategories(manifest.categories, manifest.kind) : [],
+      palette: manifest?.palette ?? null,
+      homepage: manifest?.homepage ?? null,
+      repository: manifest?.repository ?? null,
+      support: manifest?.support ?? null,
+      packageLicense: (typeof json.license === 'string' && plainText(json.license, 80)) || null,
+      requires: manifest ? { apiVersion: manifest.apiVersion, daemonApiVersion: PLUGIN_API_VERSION, node: nodeEngineRange(json) } : null,
       signature,
       manifestError: res.ok ? packageProblem : res.message,
       engineError,
       installed,
-      replaces: takenOver ? boundPluginPackage(manifest.id)?.pkg ?? null : null,
+      replaces: holder?.pkg ?? (takenOver ? boundPluginPackage(manifest.id)?.pkg ?? null : null),
+      replacesInstalled: holder !== null,
       updatesUnsigned: manifest !== null && signature.state === 'signed'
         && signsUnsignedCopy(boundPluginPackage(manifest.id), { pkg, trust: 'signed' }),
       installable: blocked === null,
@@ -1100,10 +1294,34 @@ export class PluginInstallSources {
     return { pkgs, ids, versions };
   }
 
-  private installedVersion(pkg: string, id: string | null): { version: string } | null {
+  private installedVersion(pkg: string, id: string | null): PluginPreview['installed'] {
     const index = this.installedIndex();
     const version = index.versions.get(pkg) ?? (id ? index.versions.get(`id:${id}`) : undefined);
-    return version === undefined ? null : { version };
+    return version === undefined ? null : { version, linked: index.versions.has(pkg) && this.linkedOutside(pkg) };
+  }
+
+  /**
+   * A tarball npm would lay over the same release, changing nothing. A folder (an
+   * extracted zip too) is copied again, and a link is swapped for the archive.
+   */
+  private sameReleaseInstalled({ install, format }: ChildSource, pkg: string, version: string): boolean {
+    const tarball = install.kind === 'archive' || (install.kind === 'in-place' && format === 'archive');
+    if (!tarball || this.installedIndex().versions.get(pkg) !== version) return false;
+    try {
+      return !lstatSync(join(this.pluginsRoot, 'node_modules', pkg)).isSymbolicLink();
+    } catch { return false; }
+  }
+
+  /**
+   * npm links a local folder. One inside the plugins folder is Timon's own copy
+   * of a picked folder, which an install may replace: only a folder elsewhere is
+   * someone's working copy.
+   */
+  private linkedOutside(pkg: string): boolean {
+    const path = join(this.pluginsRoot, 'node_modules', pkg);
+    try {
+      return lstatSync(path).isSymbolicLink() && !within(realpathSync.native(path), realRoot(this.pluginsRoot));
+    } catch { return false; }
   }
 
   /** Top-level entries of the drop folder that may hold a package. */
@@ -1264,11 +1482,12 @@ function teamPreview(document: TeamDocument): TeamPreview {
 }
 
 function dictationPreview(manifest: PluginManifest): PluginPreview['dictation'] {
-  if (!manifest.kind.includes('dictation') || !manifest.dictation) return null;
+  const lines = dictationEgressLines(manifest);
+  if (!manifest.dictation) return lines.length ? { engines: [], models: null, lines } : null;
   return {
     engines: manifest.dictation.engines.map((e) => ({ ...e, egress: Array.isArray(e.egress) ? [...e.egress] : e.egress })),
     models: manifest.dictation.models ?? null,
-    lines: dictationEgressLines(manifest),
+    lines,
   };
 }
 
@@ -1276,6 +1495,8 @@ function dictationPreview(manifest: PluginManifest): PluginPreview['dictation'] 
 function providerKey(manifest: PluginManifest): string {
   return JSON.stringify({ kind: manifest.kind.includes('provider'), provider: manifest.provider ?? null });
 }
+
+const secretSettingKeys = (manifest: PluginManifest): string[] => manifest.settings.filter((s) => s.type === 'secret').map((s) => s.key);
 
 /** A verdict as a comparable string: the same key, or the same absence of one. */
 function signatureKey(verdict: SignatureVerdict): string {
@@ -1327,6 +1548,61 @@ function inlineImage(dir: string, declared: string, maxBytes: number): string | 
   // gallery's mask already accepts; raster covers go base64.
   if (resolved.contentType === 'image/svg+xml') return `data:image/svg+xml,${encodeURIComponent(bytes.toString('utf8'))}`;
   return `data:${resolved.contentType};base64,${bytes.toString('base64')}`;
+}
+
+/** `rel` inside `dir` with no link on the way: a file of the package itself, or `null`. */
+function plainFile(dir: string, rel: string): string | null {
+  const file = confinedFile(dir, rel);
+  if (!file) return null;
+  try {
+    let at = dir;
+    for (const segment of relative(dir, resolve(dir, rel)).split(sep)) {
+      at = join(at, segment);
+      if (lstatSync(at).isSymbolicLink()) return null;
+    }
+    return file;
+  } catch { return null; }
+}
+
+/** The stills the manifest declares, in its order, until one bound is reached. */
+function inlineScreenshots(dir: string, declared: readonly string[]): string[] {
+  const out: string[] = [];
+  let left = SCREENSHOTS_MAX_BYTES;
+  for (const rel of new Set(declared)) {
+    if (out.length >= SCREENSHOTS_MAX) break;
+    const file = plainFile(dir, rel);
+    const size = file ? statSync(file).size : Infinity;
+    if (size > left) continue;
+    const image = inlineImage(dir, rel, COVER_MAX_BYTES);
+    if (!image) continue;
+    left -= size;
+    out.push(image);
+  }
+  return out;
+}
+
+/** The README or the changelog at the root of the package, Markdown first; `null` when there is none to read. */
+function packageText(dir: string, name: RegExp): PreviewText | null {
+  try {
+    const found = readdirSync(dir).filter((entry) => name.test(entry)).sort();
+    const entry = found.find((candidate) => /\.(md|markdown)$/i.test(candidate)) ?? found[0];
+    const file = entry ? plainFile(dir, entry) : null;
+    if (!file) return null;
+    const bytes = Buffer.alloc(TEXT_MAX_BYTES + 1);
+    const fd = openSync(file, 'r');
+    let read = 0;
+    try {
+      for (let got = -1; got !== 0 && read < bytes.length; read += got) got = readSync(fd, bytes, read, bytes.length - read, null);
+    } finally { closeSync(fd); }
+    const truncated = read > TEXT_MAX_BYTES;
+    const kept = bytes.subarray(0, Math.min(read, TEXT_MAX_BYTES));
+    // A binary file under that name is not a text to show.
+    if (kept.includes(0)) return null;
+    let text = kept.toString('utf8').replace(/^\uFEFF/, '');
+    // Cut on a line: half a line, or half a character, reads as damage.
+    if (truncated) text = text.slice(0, Math.max(text.lastIndexOf('\n'), 0));
+    return text.trim() ? { text, truncated } : null;
+  } catch { return null; }
 }
 
 /**

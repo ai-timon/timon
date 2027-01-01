@@ -9,6 +9,8 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -140,10 +142,16 @@ for (const way of ['scope', 'mark'] as const) {
     const daemonPid = join(dir, `setsid-daemon-${way}`);
     const where = join(dir, `setsid-cgroup-${way}`);
     for (const file of [heldPid, daemonPid, where]) rmSync(file, { force: true });
-    // `setsid` forks when it leads its group, so `sh -c` writes the pid that stays.
+    // macOS has the call but no such command: the system's Perl makes it.
+    const setsid = process.platform === 'darwin' ? `perl -e 'use POSIX (); POSIX::setsid() > 0 or die; exec @ARGV'` : 'setsid';
+    // Node, not `sleep`: macOS shows no one the environment of its own programs, so the mark is not seen on them.
+    // It writes its own pid: `setsid` forks when it leads its group, and the mark shows once Node runs.
+    const linger = join(dir, 'linger.mjs');
+    writeFileSync(linger, `import { writeFileSync } from 'node:fs';\nwriteFileSync(process.argv[2], String(process.pid));\nsetTimeout(() => {}, 8_000);\n`);
+    const node = `"${process.execPath}" "${linger}"`;
     const file = stub(`escapes-${way}`, [
-      `setsid sh -c 'echo $$ > "${heldPid}"; exec sleep 8' &`,
-      `setsid sh -c 'sleep 8 >/dev/null 2>&1 </dev/null & echo $! > "${daemonPid}"' </dev/null >/dev/null 2>&1`,
+      `${setsid} ${node} "${heldPid}" &`,
+      `${setsid} sh -c '${node} "${daemonPid}" >/dev/null 2>&1 </dev/null &' </dev/null >/dev/null 2>&1`,
       `cat /proc/self/cgroup > "${where}" 2>/dev/null`,
       `while [ ! -s "${heldPid}" ] || [ ! -s "${daemonPid}" ]; do sleep 0.01; done`,
       'echo done',
@@ -158,7 +166,8 @@ for (const way of ['scope', 'mark'] as const) {
       daemon = readPid(daemonPid);
       assert.equal(result.code, 0);
       assert.equal(result.stdout, 'done\n');
-      assert.ok(took < 2_500, `returned after ${took} ms`);
+      // Two Node starts, then the answer: well before the call's own limit, and the 8 s they stay.
+      assert.ok(took < 4_000, `returned after ${took} ms`);
       if (way === 'scope') assert.match(readFileSync(where, 'utf8'), /-exec-[0-9a-f]{8}\.scope$/m, 'the launch ran in a scope of its own');
       assert.ok(await stopsRunning(held), `setsid child ${held}, which held stdout, survived`);
       assert.ok(await stopsRunning(daemon), `double-forked daemon ${daemon} survived`);
@@ -580,3 +589,37 @@ test('Windows: a program the launcher could not start is the answer, not a reaso
   assert.match(result.stderr, /CreateProcess failed/);
   assert.deepEqual(launchers, [LAUNCHER]);
 });
+
+/**
+ * A program stopped for printing too much can take a while to die (`taskkill` that is slow to answer). The
+ * limits it would have run into meanwhile are not why it was stopped. Fake program and fake clock: the
+ * same on every system.
+ */
+for (const { limit, opts, dyingMs } of [
+  { limit: 'stall limit', opts: { stallTimeout: 300 }, dyingMs: 1_000 },
+  { limit: 'overall limit', opts: {}, dyingMs: 4_500 },
+]) {
+  test(`too much output is no timeout, even when the program outlives the ${limit} while it is ended`, async (t) => {
+    const host = getHost();
+    const stdout = new PassThrough();
+    const stderr = new PassThrough();
+    const program = Object.assign(new EventEmitter(), child(() => {}, 4242), { stdout, stderr });
+    t.mock.property(host, 'platform', 'win32');
+    t.mock.method(host, 'spawn', () => program);
+    const taskkill = t.mock.method(host, 'execAsync', () => new Promise<ExecResult>(() => {}));
+    t.mock.method(console, 'warn', () => {});
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+
+    const answer = execTree(process.execPath, [], { timeout: 5_000, maxBuffer: 8, ...opts });
+    await settled();
+    stdout.emit('data', 'far too much');
+    assert.equal(taskkill.mock.callCount(), 1, 'stopped at once');
+    stderr.emit('data', 'more');
+    t.mock.timers.tick(dyingMs);
+    program.emit('exit', null);
+    program.emit('close');
+
+    assert.deepEqual(await answer, { code: 1, stdout: 'far too ', stderr: 'more' });
+    assert.equal(taskkill.mock.callCount(), 1);
+  });
+}

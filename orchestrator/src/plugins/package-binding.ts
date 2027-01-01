@@ -44,6 +44,8 @@ import { closePluginSpawnCards, forgetLivePluginGrants } from './policy.js';
 import { closePluginMcpAttachRequests, withdrawPluginMcpConsents } from './mcp-attach.js';
 import { withdrawPluginUserConnections } from './user-connections-host.js';
 import { revokePluginAccountLinks } from './account-links-store.js';
+import { dropGooglePluginConsentsOf } from '../google-plugin-consents.js';
+import { dropGooglePluginGrantsOf } from '../google-plugin-grants.js';
 import type { PluginWebhookPublisher } from './webhooks.js';
 
 /**
@@ -133,6 +135,8 @@ export type PluginTakeover = {
   httpHosts: string[];
   secretGrants: string[];
   spawnApproval: boolean;
+  /** The previous package had a mission limit of its own. */
+  spawnLimit: boolean;
   kanbanProjects: string[];
   /** Ids of the user connections sent back to approval, their keys deleted. */
   connections: string[];
@@ -149,6 +153,8 @@ export type PluginTakeover = {
   mcpServers: string[];
   /** Ids of the account links the previous package held, waiting or accepted, now revoked. */
   accountLinks: string[];
+  /** Google accounts the previous package had been let into, now withdrawn. */
+  googleGrants: number;
 };
 
 /** Thrown on a file the entries may still sit in: the package must not mount yet. */
@@ -215,7 +221,7 @@ function withdrawGrants(id: string, previous: PluginPackage, next: PluginPackage
   };
   step(undefined, () => assertConfigReadable(file));
   const httpHosts = step<string[]>([], () => forgetPluginHttpHosts(id, file));
-  const policy = step({ spawn: false, projects: [] as string[] }, () => forgetPluginPolicyGrants(id, file));
+  const policy = step({ spawn: false, limit: false, projects: [] as string[] }, () => forgetPluginPolicyGrants(id, file));
   // `narrowLivePluginGrants` keeps its copy when the file fails the schema: this one does not ask.
   if (file === CONFIG_FILE) step(undefined, () => forgetLivePluginGrants(id));
   const secretGrants = step<string[]>([], () => revokePluginSecretGrants(id));
@@ -224,6 +230,11 @@ function withdrawGrants(id: string, previous: PluginPackage, next: PluginPackage
   const mcpServers = step<string[]>([], () => withdrawPluginMcpConsents(id));
   // Same: a holder accepted the previous package acting for their account, not this one.
   const accountLinks = step<string[]>([], () => revokePluginAccountLinks(id));
+  // Same: a person allowed the previous package into their Google account.
+  const googleGrants = step(0, () => {
+    dropGooglePluginConsentsOf(id);
+    return dropGooglePluginGrantsOf(id);
+  });
   // A built-in renamed by a release is still the product: a grant can be given
   // again, but what it keeps under `@settings/` (saved browser passwords) cannot.
   const productRename = previous.trust === 'builtin' && next.trust === 'builtin';
@@ -234,8 +245,8 @@ function withdrawGrants(id: string, previous: PluginPackage, next: PluginPackage
   const automations = step<PluginAutomations>({ routines: [], triggers: [], pipelines: [] }, () => disablePluginAutomations(id));
   if (failures.length) throw new Error(`cannot withdraw what was granted to the previous package \`${previous.pkg}\`: ${failures.join('; ')}`);
   return {
-    previous, httpHosts, secretGrants, spawnApproval: policy.spawn, kanbanProjects: policy.projects, connections, secretSettings,
-    settings: storage.settings, storage: storage.storage, dataDir, automations, mcpServers, accountLinks,
+    previous, httpHosts, secretGrants, spawnApproval: policy.spawn, spawnLimit: policy.limit, kanbanProjects: policy.projects,
+    connections, secretSettings, settings: storage.settings, storage: storage.storage, dataDir, automations, mcpServers, accountLinks, googleGrants,
   };
 }
 
@@ -245,10 +256,12 @@ function describeTakeover(t: PluginTakeover): string[] {
   if (t.secretGrants.length) lines.push(`vault grants withdrawn: ${t.secretGrants.join(', ')}`);
   if (t.httpHosts.length) lines.push(`hosts closed: ${t.httpHosts.join(', ')}`);
   if (t.spawnApproval) lines.push('mission approval withdrawn (pluginPolicy.spawn.approved)');
+  if (t.spawnLimit) lines.push('mission limit back to the shared one (pluginPolicy.spawn.byPlugin)');
   if (t.kanbanProjects.length) lines.push(`Kanban projects no longer readable: ${t.kanbanProjects.join(', ')}`);
   if (t.connections.length) lines.push(`user connections sent back to approval, their keys deleted: ${t.connections.join(', ')}`);
   if (t.mcpServers.length) lines.push(`MCP servers detached from agents and deleted: ${t.mcpServers.join(', ')}`);
   if (t.accountLinks.length) lines.push(`account links revoked: ${t.accountLinks.join(', ')}`);
+  if (t.googleGrants) lines.push(`access to Google accounts withdrawn: ${t.googleGrants}`);
   if (t.secretSettings.length) lines.push(`secret settings deleted, to be typed again: ${t.secretSettings.join(', ')}`);
   if (t.settings.length) lines.push(`settings deleted: ${t.settings.join(', ')}`);
   if (t.storage) lines.push(`stored entries deleted: ${t.storage}`);

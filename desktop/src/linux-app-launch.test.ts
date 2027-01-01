@@ -136,6 +136,36 @@ test('a start that dies before its lock is caught; a relay or a slow start is no
   assert.ok(polls > 10);
 });
 
+test('an exit during the last wait is still seen', async () => {
+  // Runs one start whose process does `onLastWait` during the final wait of the budget.
+  const lastWait = 50;
+  const startedWith = async (onLastWait: (exit: () => void, takeLock: () => void) => void): Promise<boolean> => {
+    let holder: number | null = null;
+    let waits = 0;
+    let exit: () => void = () => undefined;
+    const exited = new Promise<void>((done) => { exit = done; });
+    const apps = new LinuxAppProcesses({
+      userData: '/nowhere', command: { file: '/opt/Timon/timon-desktop', args: [] },
+      start: async () => ({ exited }),
+      holder: () => holder,
+      sleep: async () => {
+        waits += 1;
+        if (waits === lastWait) onLastWait(exit, () => { holder = 77; });
+      },
+      log: () => undefined,
+    });
+    const result = await apps.started(ID, exited);
+    assert.equal(waits, lastWait, 'the event happened during the last wait');
+    return result;
+  };
+  // Died without the lock: the caller must open the window elsewhere.
+  assert.equal(await startedWith((exit) => exit()), false);
+  // Left after handing over: a process holds the lock.
+  assert.equal(await startedWith((exit, takeLock) => { takeLock(); exit(); }), true);
+  // Alive all along, without the lock yet: a slow start.
+  assert.equal(await startedWith(() => undefined), true);
+});
+
 test('a Timon run without Chromium\'s sandbox starts its apps the same way', () => {
   assert.deepEqual(inheritedSwitches((name) => name === 'no-sandbox'), ['--no-sandbox']);
   assert.deepEqual(inheritedSwitches(() => false), []);

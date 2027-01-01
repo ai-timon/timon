@@ -54,6 +54,7 @@ test('computer MCP lists its tools and warns about screenshots, tokens and passw
   const text = result.tools.map((x: any) => x.description).join(' ');
   assert.match(text, /screenshot/i);
   assert.match(text, /Never type a password/);
+  assert.match(text, /With read access only, every call that acts is refused \(computer_read_only\)/);
   assert.match(text, /save tokens/);
   assert.match(text, /Read the window first with computer_a11y_tree and act by element\. If the element is missing from the tree, take a screenshot with marks: true and act by mark number; click in pixels only when there is no mark either\./);
 });

@@ -11,6 +11,8 @@ import test from 'node:test';
  */
 const mounts = { list: 0, plain: 0, third: 0 };
 let reloads = 0;
+let quietRenders = 0;
+let renderPage: () => void = () => {};
 const seenTabbed: boolean[] = [];
 
 async function mountStack(stored: Array<{ id: string } & Record<string, unknown>>) {
@@ -44,7 +46,14 @@ async function mountStack(stored: Array<{ id: string } & Record<string, unknown>
   const { WidgetHost } = await import('../components/widget-host/widget-host');
   const { WidgetZone } = await import('../components/widget-host/widget-zone');
   const { useWidgetAttention, useWidgetCount, useWidgetInFront, useWidgetMenu } = await import('../components/widget-host/widget-self');
+  const { useSortable } = await import('@dnd-kit/sortable');
   const h = React.createElement;
+  // The page around the zone, which renders for reasons of its own.
+  function PageOf() {
+    const [, again] = React.useReducer((n: number) => n + 1, 0);
+    renderPage = again;
+    return h(WidgetZone, { zone: 'droite', slot: 'cockpit.widget', label: 'Cockpit' });
+  }
 
   // A list that counts its rows and hands its reload button to the menu.
   function List() {
@@ -68,8 +77,17 @@ async function mountStack(stored: Array<{ id: string } & Record<string, unknown>
     return h('p', { 'data-third-body': '', 'data-front': String(front) }, 'third');
   }
 
+  // A widget that renders for its contexts alone: what its card tells it, and the zone's drag order.
+  const Quiet = React.memo(function Quiet() {
+    quietRenders += 1;
+    useWidgetCount(1);
+    useSortable({ id: 'plugin:@timon/fixture:quiet' });
+    return h('p', { 'data-quiet-body': '' }, 'quiet');
+  }, () => true);
+
   resetSlotsForTests();
   declareSlot('cockpit.widget', 'list');
+  register({ slot: 'cockpit.widget', pluginId: '@timon/fixture', key: 'quiet', widget: { title: 'Quiet' } }, Quiet as never);
   register({ slot: 'cockpit.widget', pluginId: '@timon/fixture', key: 'list', widget: { title: 'Pull requests', tabTitle: 'PR', liveCount: true, frame: 'none' } }, List as never);
   register({ slot: 'cockpit.widget', pluginId: '@timon/fixture', key: 'plain', widget: { title: 'Plain' } }, Plain as never);
   register({ slot: 'cockpit.widget', pluginId: 'third', key: 'x', widget: { title: 'Third party', tabTitle: 'T', liveCount: true } }, Third as never);
@@ -80,7 +98,7 @@ async function mountStack(stored: Array<{ id: string } & Record<string, unknown>
     root.render(h(PathnameContext.Provider, { value: '/' },
       h(SearchParamsContext.Provider, { value: new URLSearchParams() },
         h(WorkspaceLayoutProvider, null,
-          h(WidgetHost, null, h(WidgetZone, { zone: 'droite', slot: 'cockpit.widget', label: 'Cockpit' }))))));
+          h(WidgetHost, null, h(PageOf))))));
   });
   await until(() => document.querySelectorAll('[data-widget-id]').length > 0, 'the stored cards to be painted');
   const cleanup = async () => {
@@ -94,7 +112,7 @@ const reset = () => { mounts.list = 0; mounts.plain = 0; mounts.third = 0; reloa
 const tab = (id: string) => document.querySelector<HTMLElement>(`[id="tab-plugin:${id}"]`);
 const menuEntries = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]'));
 
-test('a stacked widget shows its short name and its count on its tab, and stays mounted behind', async () => {
+test('a stacked widget keeps its explicit tab name and its count, and stays mounted behind', async () => {
   reset();
   const { React, until, cleanup } = await mountStack([
     { id: 'plugin:@timon/fixture:plain', rail: 'droite', rang: 0, hauteur: 200, group: 'stack:t:1', activeTab: true },
@@ -106,11 +124,11 @@ test('a stacked widget shows its short name and its count on its tab, and stays 
     const listTab = tab('@timon/fixture:list')!;
     assert.equal(listTab.querySelector('[data-tab-title]')?.textContent, 'PR');
     assert.equal(listTab.querySelector('[data-tab-count]')?.textContent, '7');
-    assert.equal(listTab.getAttribute('title'), 'Pull requests', 'the full name stays in the tooltip');
+    assert.equal(listTab.getAttribute('title'), 'Pull requests');
     assert.equal(listTab.getAttribute('aria-label'), 'Pull requests 7');
     await until(() => !!tab('third:x')?.querySelector('[data-tab-attention]'), 'the third party\'s dot');
     const thirdTab = tab('third:x')!;
-    assert.equal(thirdTab.querySelector('[data-tab-title]')?.textContent, 'T', 'a third party has its short name too');
+    assert.equal(thirdTab.querySelector('[data-tab-title]')?.textContent, 'T');
     assert.equal(thirdTab.querySelector('[data-tab-count]')?.textContent, '2');
     assert.equal(thirdTab.getAttribute('title'), 'Third party · 1 to approve', 'the tooltip names what waits');
     assert.equal(thirdTab.getAttribute('aria-label'), 'Third party 2 · 1 to approve');
@@ -133,7 +151,7 @@ test('a stacked widget shows its short name and its count on its tab, and stays 
   }
 });
 
-test('a stacked widget hands its header button to the menu; alone, it keeps it and its count', async () => {
+test('a stacked widget hands its header button to the menu; alone, it keeps it and the card says its count', async () => {
   reset();
   const stacked = await mountStack([
     { id: 'plugin:@timon/fixture:list', rail: 'droite', rang: 0, hauteur: 200, group: 'stack:t:1', activeTab: true },
@@ -158,30 +176,63 @@ test('a stacked widget hands its header button to the menu; alone, it keeps it a
   const alone = await mountStack([{ id: 'plugin:@timon/fixture:list', rail: 'droite', rang: 0, hauteur: 200 }]);
   try {
     assert.ok(!document.querySelector('[role="tab"]'));
+    assert.ok(!document.querySelector('[data-tile-tab-scrollbar]'), 'a single title needs no scrollbar');
     assert.ok(document.querySelector('[data-own-reload]'), 'alone, the header keeps its button');
-    assert.ok(document.querySelector('[data-own-count]'), 'and the widget paints its count by its title');
+    await alone.until(() => document.querySelector('.widget-header [data-tile-count]')?.textContent === '7', 'the count by the title of the card');
+    assert.ok(!document.querySelector('[data-own-count]'), 'which the widget does not say again');
   } finally {
     await alone.cleanup();
   }
 });
 
-test('the tab strip goes tight only when a title would be cut', async () => {
-  const { JSDOM } = await import('jsdom');
-  const dom = new JSDOM('<div class="widget-tablist"><button role="tab"><span data-tab-title>Branches</span></button><button role="tab"><span data-tab-title>Chantiers</span></button></div>');
-  const list = dom.window.document.querySelector<HTMLElement>('.widget-tablist')!;
-  const titles = Array.from(list.querySelectorAll<HTMLElement>('[data-tab-title]'));
-  const size = (el: HTMLElement, scroll: number, client: number) => {
-    Object.defineProperty(el, 'scrollWidth', { value: scroll, configurable: true });
-    Object.defineProperty(el, 'clientWidth', { value: client, configurable: true });
-  };
-  const { fitTabs } = await import('../components/widget-host/widget-card');
-  size(titles[0]!, 52, 52); size(titles[1]!, 53, 53);
-  fitTabs(list);
-  assert.equal(list.dataset.tight, undefined, 'room enough: the roomy form');
-  size(titles[1]!, 60, 53);
-  fitTabs(list);
-  assert.equal(list.dataset.tight, '', 'a title cut: tight');
-  size(titles[1]!, 53, 53);
-  fitTabs(list);
-  assert.equal(list.dataset.tight, undefined, 'room again: back to roomy');
+test('a page that renders again tells its widgets nothing new: a widget that depends on nothing else stays put', async () => {
+  reset();
+  const { React, until, cleanup } = await mountStack([
+    { id: 'plugin:@timon/fixture:quiet', rail: 'droite', rang: 0, hauteur: 200 },
+    { id: 'plugin:@timon/fixture:plain', rail: 'droite', rang: 1, hauteur: 200 },
+  ]);
+  try {
+    await until(() => !!document.querySelector('[data-quiet-body]'), 'the widget to be painted');
+    const before = quietRenders;
+    for (let i = 0; i < 3; i += 1) await React.act(async () => { renderPage(); });
+    assert.equal(quietRenders, before);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('the widget strip hides its native scrollbar, uses the wheel only while it can move, and fades the hidden edges', async () => {
+  const { React, cleanup } = await mountStack([
+    { id: 'plugin:@timon/fixture:list', rail: 'droite', rang: 0, hauteur: 200, group: 'stack:t:1', activeTab: true },
+    { id: 'plugin:@timon/fixture:plain', rail: 'droite', rang: 1, hauteur: 200, group: 'stack:t:1' },
+  ]);
+  try {
+    const strip = document.querySelector<HTMLElement>('[data-tile-tab-strip]')!;
+    assert.ok(strip.classList.contains('scrollbar-none'), 'the native scrollbar cannot take any of the pill row');
+    const Window = strip.ownerDocument.defaultView!;
+    Object.defineProperties(strip, { clientWidth: { value: 100 }, scrollWidth: { value: 200 } });
+    const wheel = async (deltaY: number, deltaX = 0, ctrlKey = false) => {
+      const event = new Window.WheelEvent('wheel', { deltaY, deltaX, ctrlKey, bubbles: true, cancelable: true });
+      await React.act(async () => {
+        strip.dispatchEvent(event);
+        strip.dispatchEvent(new Window.Event('scroll'));
+      });
+      return event.defaultPrevented;
+    };
+    assert.equal(await wheel(-40), false);
+    assert.equal(strip.dataset.hiddenLeft, undefined);
+    assert.equal(strip.dataset.hiddenRight, 'true');
+    assert.equal(await wheel(40, 80), false, 'native horizontal gestures keep their behavior');
+    assert.equal(await wheel(40, 0, true), false, 'browser zoom keeps its gesture');
+    assert.equal(await wheel(40), true);
+    assert.equal(strip.scrollLeft, 40);
+    assert.equal(strip.dataset.hiddenLeft, 'true');
+    assert.equal(strip.dataset.hiddenRight, 'true');
+    assert.equal(await wheel(100), true);
+    assert.equal(strip.scrollLeft, 100);
+    assert.equal(strip.dataset.hiddenRight, undefined);
+    assert.equal(await wheel(40), false, 'the page may scroll again at the end of the strip');
+  } finally {
+    await cleanup();
+  }
 });

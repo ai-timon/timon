@@ -51,6 +51,9 @@ export interface ProxyTarget {
    *  validated by the route): the push actions answer for the machine that
    *  notified. Absent: the active machine, or local for an anchored path. */
   readonly machine?: string;
+  /** The browser request's own signal, for a call the daemon should drop when
+   *  the person leaves. */
+  readonly signal?: AbortSignal;
 }
 
 /** One upstream call to the request's target daemon. Routes that build their
@@ -121,7 +124,7 @@ export async function proxyJson(
   // Next 14's fetch() memoises responses by URL by default; that's poison for
   // a proxy to a stateful service. Force a fresh upstream hit every time.
   const headers = await browserProxyHeaders();
-  const init: RequestInit = { method, headers, cache: 'no-store' };
+  const init: RequestInit = { method, headers, cache: 'no-store', ...(to.signal ? { signal: to.signal } : {}) };
   if (body !== undefined) {
     headers['content-type'] = 'application/json';
     init.body = JSON.stringify(body);
@@ -156,9 +159,8 @@ export async function proxyRawBody(
   to: ProxyTarget = {},
 ): Promise<Response> {
   const headers = { ...(await browserProxyHeaders()), ...bodyHeaders };
-  const init: RequestInit | StreamingInit = body === null
-    ? { method, headers, cache: 'no-store' }
-    : { method, headers, body, duplex: 'half', cache: 'no-store' };
+  const base: RequestInit = { method, headers, cache: 'no-store', ...(to.signal ? { signal: to.signal } : {}) };
+  const init: RequestInit | StreamingInit = body === null ? base : { ...base, body, duplex: 'half' };
   const started = performance.now();
   return relayedAnswer(await relay(path, init, to), started);
 }
@@ -216,6 +218,7 @@ export async function proxyBinary(path: string, opts: { securityHeaders?: boolea
   const upstream = await relay(path, {
     headers: await browserProxyHeaders(),
     cache: 'no-store',
+    ...(opts.signal ? { signal: opts.signal } : {}),
   }, { machine: opts.machine });
   const buf = await upstream.arrayBuffer();
   const headers = new Headers({
@@ -343,29 +346,34 @@ export async function proxySse(path: string, request: Request): Promise<Response
   // each chunk as soon as it arrives from upstream — that is what keeps the
   // event-stream sidebar live instead of silent for seconds.
   const reader = upstream.body.getReader();
+  // The abort, the consumer's cancel and the pending read can each end the
+  // stream, and the read always settles after the other two: only the first
+  // may touch the controller, which throws once it is closed.
+  let closed = false;
+  const finish = (settle?: () => void): void => {
+    if (closed) return;
+    closed = true;
+    release();
+    settle?.();
+  };
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       closeDownstream = () => {
-        try { controller.close(); } catch { /* already closed or cancelled */ }
+        finish(() => controller.close());
         void reader.cancel().catch(() => {});
       };
     },
     async pull(controller) {
       try {
         const { value, done } = await reader.read();
-        if (done) {
-          release();
-          controller.close();
-          return;
-        }
-        controller.enqueue(value);
+        if (done) finish(() => controller.close());
+        else if (!closed) controller.enqueue(value);
       } catch (err) {
-        release();
-        controller.error(err);
+        finish(() => controller.error(err));
       }
     },
     cancel(reason) {
-      release();
+      finish();
       reader.cancel(reason).catch(() => {});
     },
   });

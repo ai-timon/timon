@@ -63,3 +63,15 @@ test('context windows are also indexed under their short slug', () => {
     { 'claude-sonnet-4-5-20250929': 200000, 'claude-sonnet-4-5': 200000 },
   );
 });
+
+test('a short alias never replaces a window reported under that very key, in either order', () => {
+  const short = (slug: string) => slug.replace(/\[1m\]$/, '');
+  const expected = { 'claude-opus-4-6': 200000, 'claude-opus-4-6[1m]': 1000000 };
+  assert.deepEqual(contextWindowsWithShortKeys({ 'claude-opus-4-6': 200000, 'claude-opus-4-6[1m]': 1000000 }, short), expected, 'base first');
+  assert.deepEqual(contextWindowsWithShortKeys({ 'claude-opus-4-6[1m]': 1000000, 'claude-opus-4-6': 200000 }, short), expected, 'variant first');
+  assert.deepEqual(
+    contextWindowsWithShortKeys({ 'claude-opus-4-6[1m]': 1000000 }, short),
+    { 'claude-opus-4-6[1m]': 1000000, 'claude-opus-4-6': 1000000 },
+    'without the base key, the alias is still filled',
+  );
+});

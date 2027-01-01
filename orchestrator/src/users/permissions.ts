@@ -9,6 +9,7 @@
  * circuits on `is_superadmin` and the daemon-token is already
  * `isSuperadmin` on the request.
  */
+import { currentPermission } from '../moved-pages.js';
 
 const PERMISSION_RE = /^-?(?:\*|[^\s:*]+)(?::(?:\*|[^\s:*]+))*$/;
 
@@ -84,9 +85,15 @@ function splitGrants(permissions: readonly string[]): SplitGrants {
 export function grantsAllow(permissions: readonly string[], request: string): boolean {
   if (!isPermissionRequest(request)) return false;
   const { grants, denies } = splitGrants(permissions);
-  if (denies.some((d) => permissionDenies(d, request))) return false;
-  return grants.some((g) => permissionCovers(g, request));
+  if (denies.some((d) => deniesNow(d, request))) return false;
+  return grants.some((g) => coversNow(g, request));
 }
+
+// A moved page matches under either of its names (`moved-pages.ts`).
+const coversNow = (pattern: string, request: string): boolean =>
+  permissionCovers(currentPermission(pattern), currentPermission(request));
+const deniesNow = (pattern: string, request: string): boolean =>
+  permissionDenies(currentPermission(pattern), currentPermission(request));
 
 export type GrantsExplanation = {
   request: string;
@@ -118,8 +125,8 @@ export function explainGrantsAll(permissions: readonly string[], requests: reado
 
 function explainSplit({ grants, denies, ignored }: SplitGrants, request: string): GrantsExplanation {
   if (!isPermissionRequest(request)) return { request, allowed: false, grantedBy: [], deniedBy: [], ignored: [...ignored] };
-  const deniedBy = [...new Set(denies.filter((d) => permissionDenies(d, request)))].map((d) => `-${d}`);
-  const grantedBy = [...new Set(grants.filter((g) => permissionCovers(g, request)))];
+  const deniedBy = [...new Set(denies.filter((d) => deniesNow(d, request)))].map((d) => `-${d}`);
+  const grantedBy = [...new Set(grants.filter((g) => coversNow(g, request)))];
   return { request, allowed: deniedBy.length === 0 && grantedBy.length > 0, grantedBy, deniedBy, ignored: [...ignored] };
 }
 
@@ -145,6 +152,17 @@ export function userAllows(
 export const EGRESS_PROXY_TOKEN_SCOPE = 'egress-proxy';
 
 /**
+ * Stored in `api_tokens.scope` for the credential of a read-only mission's
+ * message server (`read-only-messages.ts`): it opens that one route and is no
+ * API identity, so `getLiveApiToken` never resolves it. Here for the same
+ * reason as the egress scope.
+ */
+export const READ_ONLY_MESSAGE_TOKEN_SCOPE = 'read-only-message';
+
+/** Scopes that open one door of their own and never the REST API. */
+export const SINGLE_DOOR_TOKEN_SCOPES: readonly string[] = [EGRESS_PROXY_TOKEN_SCOPE, READ_ONLY_MESSAGE_TOKEN_SCOPE];
+
+/**
  * Stored in `api_tokens.scope` for the one-call credential the MCP endpoint
  * mints when an outside client, approved by a person through OAuth
  * (`remote-mcp/oauth-store.ts`), runs a tool. It acts as that person, but
@@ -168,7 +186,7 @@ export const REMOTE_MCP_USER_TOKEN_SCOPE = 'remote-mcp-user';
  * account rewrite the agent, the permission mode or the tools of its tasks.
  * TODO #787 extended it to the other Kanban writes: closing another task,
  * mark-merged, the worktree and merged-sha routes, pipelines. A mission keeps
- * closing the task it runs without it (`plugins-bundled/kanban/own-task.ts`).
+ * closing the task it runs without it (`kanban/own-task.ts`).
  *
  * Verified developer-owner missions bypass this cap (agent-permissions.ts).
  * `missions:spawn` is deliberately absent: an injected agent must not
@@ -222,7 +240,7 @@ export const REMOTE_MCP_USER_TOKEN_SCOPE = 'remote-mcp-user';
  *
  * `triggers:manage` (TODO #216): an agent may create a trigger, but the
  * trigger's actions are frozen to what the token itself holds, and an agent
- * can never create an unauthenticated webhook (`plugins-bundled/triggers`).
+ * can never create an unauthenticated webhook (`plugins/triggers`).
  *
  * `missions:stop`: an orchestrator told "STOP" by its user must be able to
  * turn it into the technical stop (`POST /api/stop`). Owner-bounded like every

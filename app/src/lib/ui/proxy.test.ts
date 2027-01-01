@@ -17,11 +17,13 @@ let handler: Handler = (_req, res) => {
 const server = createServer((req, res) => handler(req, res));
 
 let proxyJson!: (method: string, path: string, body?: unknown) => Promise<Response>;
+let proxyRawBody!: typeof import('./proxy').proxyRawBody;
+let proxyBinary!: typeof import('./proxy').proxyBinary;
 
 test.before(async () => {
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
   process.env.ORCHESTRATOR_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  ({ proxyJson } = await import('./proxy'));
+  ({ proxyJson, proxyRawBody, proxyBinary } = await import('./proxy'));
 });
 
 test.after(() => {
@@ -155,6 +157,34 @@ for (const status of [204, 205, 304]) {
     assert.equal(res.body, null);
     assert.equal(res.headers.get('cache-control'), 'no-store');
     assert.match(res.headers.get('set-cookie') ?? '', /timon_session=renewed/);
+  });
+}
+
+const bytes = () => new ReadableStream<Uint8Array>({
+  start(controller) {
+    controller.enqueue(PNG_BYTES);
+    controller.close();
+  },
+});
+const signalled: Array<[string, (signal: AbortSignal) => Promise<Response>]> = [
+  ['proxyRawBody with a body', (signal) => proxyRawBody('POST', '/hang', bytes(), { 'content-type': 'image/png' }, { signal })],
+  ['proxyRawBody without a body', (signal) => proxyRawBody('POST', '/hang', null, {}, { signal })],
+  ['proxyBinary', (signal) => proxyBinary('/hang', { signal })],
+];
+for (const [name, call] of signalled) {
+  test(`${name} drops the daemon request when the caller's signal aborts`, async () => {
+    const gone = new AbortController();
+    let dropped!: () => void;
+    const closed = new Promise<void>((done) => { dropped = done; });
+    handler = (_req, res) => {
+      res.on('close', dropped);
+      // An answer that arrives anyway proves the signal was ignored.
+      const late = setTimeout(() => res.end('late'), 500);
+      res.on('close', () => clearTimeout(late));
+      gone.abort();
+    };
+    await assert.rejects(call(gone.signal), { name: 'AbortError' });
+    await closed;
   });
 }
 

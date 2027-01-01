@@ -1,6 +1,7 @@
 /**
  * Module `@timon/agents` — the agents themselves: CRUD, roles, skills,
- * MCP servers, an agent's files, and the graph tying it all together.
+ * MCP servers, an agent's files, the projects they are filed under, and the
+ * graph tying it all together.
  * Tier `core`: without agents, TIMON has nothing to drive.
  *
  * Routes extracted verbatim from `index.ts` (step 1.4).
@@ -8,6 +9,13 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { ModuleManifest } from '../../kernel/registry.js';
 import { registerRoutes } from './routes.js';
+import { registerProjectRoutes } from './project-routes.js';
+import { registerProjectExtraDirsRoutes } from './project-extra-dirs-routes.js';
+import { registerProjectCardTimeoutRoutes } from './project-card-timeout-routes.js';
+import { bus } from '../../bus.js';
+import { dbApi } from '../../db.js';
+import { loadConfig } from '../../agent-config.js';
+import { projectFromCwd } from '../../task-project.js';
 import { holdLegacyMissionServersToPublic, migrateMcpHeadersToVault, migrateMcpOAuthTokensToVault, relabelLocalClaudeStubs } from '../../mcp.js';
 import { whenProvidersLoaded } from '../../backends/registry.js';
 import { seedDefaultAgent } from '../../agent.js';
@@ -18,6 +26,7 @@ import { migrateConfigSkills, migrateTrashedAgentSkills } from '../../agent-skil
 import { sweepDeletedAgentGrants } from '../../agent-grants-migration.js';
 import { migrateInjectedMcpStubs } from '../../injected-mcp-migration.js';
 import { replayLatestInit } from '../../init-replay.js';
+import { announceBlockedAccountConnectors } from '../../account-connectors-notice.js';
 import { whenHttpListening } from '../../http-ready.js';
 import { reconcileMainSeat, watchMainSeat } from '../../main-seat.js';
 import { purgeExpiredAgentTrash } from '../../agent-trash.js';
@@ -40,6 +49,26 @@ export function apply(ctx: Context): void {
   // Mounted at the root: the routes already carry their public prefix,
   // moving them would break the front proxy, the CLI and the agents.
   registerRoutes(ctx.http.router());
+  registerProjectRoutes(ctx.http.router());
+  registerProjectExtraDirsRoutes(ctx.http.router());
+  registerProjectCardTimeoutRoutes(ctx.http.router());
+
+  // A project's `last_activity`: touched on every finished mission, never by
+  // hand. The slug is resolved from the mission's agent (config or cwd).
+  ctx.effect(() => {
+    const onEvent = (ev: { kind?: string; missionId?: string }) => {
+      if (ev.kind !== 'mission_complete' || !ev.missionId) return;
+      try {
+        const m = dbApi.getMission(ev.missionId);
+        if (!m) return;
+        const cfg = loadConfig(m.agent_name);
+        const slug = cfg.project ?? projectFromCwd(cfg.cwd);
+        if (slug) dbApi.touchProjectActivity(slug);
+      } catch { /* best-effort */ }
+    };
+    bus.on('event', onEvent);
+    return () => void bus.off('event', onEvent);
+  });
 
   ctx.effect(() => {
     let active = true;
@@ -107,7 +136,12 @@ export function apply(ctx: Context): void {
       // the claude.ai connectors at the next agent spawn, so not at all
       // after a plain restart. Once the API listens: on a large home the search reads the whole
       // events table, and the start used to wait for it (`init-replay.ts`).
-      cancelReplay = whenHttpListening(() => { void replayLatestInit(() => !active); });
+      cancelReplay = whenHttpListening(() => {
+        // After the replay, which may be what first records the account connectors.
+        void replayLatestInit(() => !active).then(() => {
+          if (active) announceBlockedAccountConnectors();
+        }).catch((err: Error) => console.warn(`[agents] account connectors notice failed: ${err.message}`));
+      });
     }).catch((error: Error) => console.error(`[agents] initialization failed: ${error.message}`));
     return () => { active = false; cancelReplay(); };
   });
@@ -118,7 +152,7 @@ export function apply(ctx: Context): void {
 
   // Google content agents read expires after 30 days and a disconnect's
   // revocation is retried until Google answers (Workspace AI Tools Addendum):
-  // here, not in `@timon/google-connector`, so switching it off stops neither.
+  // here, not in the Google connector's package, so removing it stops neither.
   ctx.effect(() => startGoogleRetention());
 
   // Deleted agents past their retention leave the trash: once at boot, then

@@ -24,6 +24,15 @@ export function hasNonAscii(value: string): boolean {
 export type SpeechModelsCandidate = { dir: string; shared: { root: string } | null };
 
 /**
+ * Whether a Windows path is absolute on its own: `C:\…` or `\\server\share…`.
+ * `win32.isAbsolute` also accepts `\ProgramData`, which depends on the current
+ * drive of the process; its parsed root is a lone separator.
+ */
+function hasDriveOrShare(path: string): boolean {
+  return win32.isAbsolute(path) && win32.parse(path).root.length > 1;
+}
+
+/**
  * Candidate directories for the models, best first. The Timon home is the
  * natural place; on Windows a home with a non-ASCII character (`C:\Users\Zoé`)
  * cannot be used, because sherpa-onnx 1.12 opens model files with narrow-char
@@ -49,9 +58,10 @@ export function speechModelsDirPlan(
   ];
   const candidates: SpeechModelsCandidate[] = [];
   for (const root of roots) {
-    if (!root || hasNonAscii(root) || !win32.isAbsolute(root)) continue;
+    if (!root || hasNonAscii(root) || !hasDriveOrShare(root)) continue;
     const dir = win32.join(root, 'Timon', 'speech-models', key);
-    if (!candidates.some((c) => c.dir === dir)) candidates.push({ dir, shared: { root: win32.resolve(root) } });
+    // Windows paths ignore case: two spellings of one folder are one candidate.
+    if (!candidates.some((c) => c.dir.toLowerCase() === dir.toLowerCase())) candidates.push({ dir, shared: { root: win32.resolve(root) } });
   }
   candidates.push({ dir: preferred, shared: null });
   return candidates;

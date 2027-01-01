@@ -3,10 +3,6 @@
     "common": {
       "loading": "Wczytywanie…"
     },
-    "dreams": {
-      "pending": "oczekujące: {count}",
-      "empty": "Brak oczekujących snów"
-    },
     "accountUsage": {
       "disconnected": "Niezalogowano",
       "connectCliThen": "Zaloguj się do {name} z CLI: uruchom {command}, a następnie {then}.",
@@ -17,7 +13,6 @@
     },
     "board": {
       "move": "Przenieś {title}",
-      "resize": "Zmień rozmiar {title}",
       "centerZone": "Środek kokpitu",
       "leftRail": "Lewa szyna kokpitu",
       "rightRail": "Prawa szyna kokpitu"

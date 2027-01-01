@@ -1,0 +1,23 @@
+{
+  "phoneBar": {
+    "back": "Zurück",
+    "open": "{name}: Tabs und Werkzeuge",
+    "sheet": "Tabs und Werkzeuge",
+    "conversation": "Unterhaltung",
+    "agentsWorking": "{count} bei der Arbeit",
+    "agentsWaiting": "{count, plural, one {# wartet auf Sie} other {# warten auf Sie}}",
+    "atHand": "Agenten zur Hand",
+    "closeWheel": "Schließen",
+    "tabs": "Offene Tabs",
+    "stack": {
+      "questions": "{count, plural, one {# Frage} other {# Fragen}}",
+      "decisions": "{count, plural, one {# Entscheidung} other {# Entscheidungen}}",
+      "queued": "{count} in der Warteschlange",
+      "tools": "{count, plural, one {# Werkzeug läuft} other {# Werkzeuge laufen}}",
+      "subagents": "{count, plural, one {# Subagent} other {# Subagenten}}",
+      "missions": "{count, plural, one {# Mission} other {# Missionen}}",
+      "unfold": "Details anzeigen",
+      "fold": "Details ausblenden"
+    }
+  }
+}

@@ -121,6 +121,12 @@ const npm: NpmRunner = async (args, cwd) => {
   const spec = args[args.length - 1] as string;
   const pkgFile = join(root, 'package.json');
   const pkg = JSON.parse(readFileSync(pkgFile, 'utf8')) as { dependencies?: Record<string, string> };
+  if (args[0] === 'uninstall') {
+    rmSync(join(root, 'node_modules', spec), { recursive: true, force: true });
+    delete pkg.dependencies?.[spec];
+    writeFileSync(pkgFile, JSON.stringify(pkg));
+    return;
+  }
   const tmp = mkdtempSync(join(tmpdir(), 'npm-x-'));
   const source = spec.endsWith('.tgz') ? (extractTarGz(readFileSync(spec), tmp), tmp) : spec;
   const name = (JSON.parse(readFileSync(join(source, 'package.json'), 'utf8')) as { name: string }).name;
@@ -243,8 +249,9 @@ test('upload: a signed archive is previewed, then installed only on confirmation
   assert.equal(preview.json.label, `Demo ${serial}`);
   assert.equal(preview.json.author, 'Acme');
   assert.deepEqual(preview.json.permissions, ['usage:read']);
-  assert.deepEqual(preview.json.signature, { state: 'signed', keyId: 'test-install' });
+  assert.deepEqual(preview.json.signature, { state: 'signed', keyId: 'test-install', signer: 'timon' });
   assert.equal(preview.json.installable, true);
+  assert.equal(typeof preview.json.runsInDaemon, 'boolean', 'the CLI warns about the daemon from it');
   assert.match(String(preview.json.icon), /^data:image\/svg\+xml,/);
   assert.equal(npmCalls.length, before, 'nothing is installed by a preview');
   for (const secret of [PC, PLUGINS, STAGING, TIMON_HOME]) {
@@ -262,6 +269,26 @@ test('upload: a signed archive is previewed, then installed only on confirmation
 
   const again = await call('POST', '/confirm', { token: preview.json.token, confirm: true });
   assert.equal(again.status, 404, 'a token installs once');
+});
+
+test('confirm: replacing an installed package of the same id takes its name in `replacePackage`', async () => {
+  const id = 'acme-twice';
+  const first = await call('POST', '/upload', tgzOf(pluginFolder({ name: 'timon-twice', id })));
+  await call('POST', '/confirm', { token: first.json.token, confirm: true });
+
+  const preview = await call('POST', '/upload', tgzOf(pluginFolder({ name: '@acme/twice', id })));
+  assert.equal(preview.json.replaces, 'timon-twice');
+  assert.equal(preview.json.replacesInstalled, true);
+
+  const silent = await call('POST', '/confirm', { token: preview.json.token, confirm: true });
+  assert.equal(silent.status, 409, silent.text);
+  assert.equal(silent.json.error, 'id-taken');
+
+  const done = await call('POST', '/confirm', { token: preview.json.token, confirm: true, replacePackage: 'timon-twice' });
+  assert.equal(done.status, 200, done.text);
+  assert.equal(done.json.ok, true);
+  const installed = Object.keys((JSON.parse(readFileSync(join(PLUGINS, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies);
+  assert.ok(installed.includes('@acme/twice') && !installed.includes('timon-twice'), installed.join(', '));
 });
 
 test('confirmation must say so: `confirm: true` is required', async () => {
@@ -690,7 +717,7 @@ test('zip: a signed plugin zipped by the Finder is previewed, then installed as 
   assert.equal(preview.status, 201, preview.text);
   assert.equal(preview.json.format, 'archive');
   assert.equal(preview.json.label, `Demo ${serial}`);
-  assert.deepEqual(preview.json.signature, { state: 'signed', keyId: 'test-install' }, 'Finder metadata is not part of the package');
+  assert.deepEqual(preview.json.signature, { state: 'signed', keyId: 'test-install', signer: 'timon' }, 'Finder metadata is not part of the package');
   assert.equal(npmCalls.length, before, 'nothing is installed by a preview');
   for (const secret of [PC, PLUGINS, STAGING, TIMON_HOME]) {
     assert.ok(!preview.text.includes(secret), `the preview leaks ${secret}`);
@@ -1005,6 +1032,8 @@ test('vault: the same release uploaded again is refused as already installed, be
 
   const preview = await call('POST', '/upload', archive);
   assert.equal(preview.status, 201, preview.text);
+  assert.equal(preview.json.blocked, 'already-installed', 'said before the click');
+  assert.equal(preview.json.installable, false);
   const res = await call('POST', '/confirm', {
     token: preview.json.token, confirm: true, vault: consentOf(preview.json.vault as VaultPreview, [`api.acme-${n}.test`]),
   });
@@ -1809,6 +1838,17 @@ test('spawn: the ticked box allows it in the same gesture; an unticked one write
   assert.equal(res.json.spawnApproved, false);
   assert.ok(!spawnSection().approved?.includes(left.id));
   assert.equal(recordedApprover(left.id), null);
+});
+
+test('spawn: the daemon token may confirm a catalog preview, never tick the box (403), nothing installed', async () => {
+  const { dir, id } = spawner(true);
+  const preview = sources.stageCatalog(tgzOf(dir));
+  const calls = npmCalls.length;
+  const res = await call('POST', '/confirm', { token: preview.token, confirm: true, approveSpawn: true }, 'daemon');
+  assert.equal(res.status, 403, res.text);
+  assert.equal(npmCalls.length, calls);
+  assert.ok(!spawnSection().approved?.includes(id));
+  await call('DELETE', `/staged/${preview.token}`, undefined, 'daemon');
 });
 
 test('spawn: a box the manifest gives no ground for is a 400, nothing installed', async () => {

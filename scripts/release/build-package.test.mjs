@@ -289,7 +289,7 @@ test('inspect: a clean checkout on CI with keys has no blocker', () => {
   assert.ok(lines.every((line) => !line.includes(keys)), 'the plan never prints where the keys are');
   assert.equal(state.google, null);
   assert.ok(lines.some((line) => /^google +no agent client: the Google connector will say it is not available/.test(line)));
-  assert.ok(lines.includes('3. remove any orchestrator/src/plugins-bundled/google-connector/agent-client.generated.json (git-ignored)'));
+  assert.ok(lines.includes('3. remove any orchestrator/src/google-agent-client.generated.json (git-ignored)'));
 });
 
 test('inspect: the Google agent client comes from the build variables, never printed', () => {
@@ -303,7 +303,7 @@ test('inspect: the Google agent client comes from the build variables, never pri
   assert.deepEqual(state.google, { clientId: GOOGLE_ENV[GOOGLE_AGENT_CLIENT_ENV.clientId], clientSecret: GOOGLE_ENV[GOOGLE_AGENT_CLIENT_ENV.clientSecret] });
   const lines = describe(state, opts);
   assert.ok(lines.some((line) => line.startsWith(`google    agent client from ${GOOGLE_AGENT_CLIENT_ENV.clientId}`)));
-  assert.ok(lines.includes('3. write orchestrator/src/plugins-bundled/google-connector/agent-client.generated.json (git-ignored)'));
+  assert.ok(lines.includes('3. write orchestrator/src/google-agent-client.generated.json (git-ignored)'));
   for (const value of Object.values(GOOGLE_ENV)) assert.ok(lines.every((line) => !line.includes(value)), 'a value in the plan');
   // Half a pair, or a value in the wrong variable, stops the build before npm ci.
   const half = inspect(opts, { env: { CI: 'true', [GOOGLE_AGENT_CLIENT_ENV.clientSecret]: 'test-only-secret-0123456789' }, platform: 'linux', arch: 'x64' });
@@ -431,4 +431,29 @@ test('--require-mac-signature stops a macOS build that would not be signed and n
   const lines = describe(inspect(make(['--require-mac-signature']), { env: { CI: 'true', ...MAC_SECRETS }, platform: 'darwin', arch: 'x64' }), make(['--require-mac-signature']));
   assert.ok(lines.some((line) => /^signing .*notarized by electron-builder; a Developer ID signature and a notarization ticket are required$/.test(line)));
   for (const value of Object.values(MAC_SECRETS)) assert.ok(lines.every((line) => !line.includes(value)), 'a secret value in the plan');
+});
+
+const AZURE_ENV = { TIMON_WIN_SIGN_ENDPOINT: 'https://example.codesigning.azure.net/', TIMON_WIN_SIGN_ACCOUNT: 'account', TIMON_WIN_SIGN_PROFILE: 'profile' };
+
+test('a Windows build signs with Azure Artifact Signing when its settings are given', () => {
+  const signing = signingEnv(AZURE_ENV, 'win32');
+  assert.equal(signing.mode, 'azure');
+  assert.deepEqual(signing.problems, []);
+  assert.equal(signingEnv(AZURE_ENV, 'linux').mode, 'none');
+  assert.match(signingEnv({ TIMON_WIN_SIGN_ACCOUNT: 'account' }, 'win32').problems[0], /go together/);
+  const plan = buildPlan({ checkout: join(tmpdir(), 'co'), platform: 'win32', keys: { privateKey: 'k', publicKey: 'p' }, work: join(tmpdir(), 'w'), signing });
+  assert.ok(plan.at(-1).args.includes('--config.win.azureSignOptions.certificateProfileName=profile'));
+  for (const step of plan.slice(0, -1)) assert.ok(step.args.every((arg) => !arg.includes('azureSignOptions')));
+});
+
+test('--require-windows-signature stops a build without signing settings', () => {
+  const checkout = fakeCheckout('0.1.8');
+  const keys = scratch();
+  writeFileSync(join(keys, 'dev-release.key.pem'), 'k');
+  writeFileSync(join(keys, 'dev-release.pub.pem'), 'p');
+  const opts = parseArgs(['--version', '0.1.9-rc.1', '--channel', 'beta', '--checkout', checkout, '--key-dir', keys, '--require-windows-signature']);
+  const blocked = inspect(opts, { env: { CI: 'true' }, platform: 'win32', arch: 'x64' });
+  assert.equal(blocked.blockers.length, 1);
+  assert.match(blocked.blockers[0], /signed Windows package is required/);
+  assert.deepEqual(inspect(opts, { env: { CI: 'true', ...AZURE_ENV }, platform: 'win32', arch: 'x64' }).blockers, []);
 });

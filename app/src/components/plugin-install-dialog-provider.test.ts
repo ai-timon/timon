@@ -79,9 +79,21 @@ test('provider sheet: consent lines, resolved path, authorization only when tick
     assert.match(dialog().querySelector('[data-testid="replaces-package"]')?.textContent ?? '', /@acme\/previous.*withdraws what @acme\/previous was granted/);
     assert.ok(!dialog().querySelector('[data-testid="updates-unsigned"]'), 'a takeover is no update');
 
+    // Still installed under the same id: named, what goes with it, and the button says what the click does.
+    await render({ ...preview(null), replaces: 'timon-previous', replacesInstalled: true, installed: { version: '1.0.0', linked: false } });
+    assert.match(dialog().querySelector('[data-testid="replaces-package"]')?.textContent ?? '', /timon-previous is installed and uses the same id.*timon-previous is uninstalled/);
+    assert.doesNotMatch(dialog().textContent ?? '', /Installing replaces it\./, 'one line about the replaced package, not two');
+    assert.equal(dialog().querySelector('[data-testid="install-action"]')?.textContent, 'Replace');
+
     await render({ ...preview(null), updatesUnsigned: true });
-    assert.match(dialog().querySelector('[data-testid="updates-unsigned"]')?.textContent ?? '', /Update from an unsigned copy.*kept/);
+    assert.match(dialog().querySelector('[data-testid="updates-unsigned"]')?.textContent ?? '', /This file is signed\. An unsigned development copy.*data, settings and grants are kept/);
     assert.ok(!dialog().querySelector('[data-testid="replaces-package"]'), 'an update withdraws nothing');
+
+    // The very release installed: said before the click, not refused after it.
+    await render({ ...preview(null), format: 'archive', installed: { version: '1.0.0', linked: false }, installable: false, blocked: 'already-installed' });
+    assert.match(dialog().querySelector('[data-testid="already-installed"]')?.textContent ?? '', /already installed.*remove it first/);
+    assert.doesNotMatch(dialog().textContent ?? '', /Installing replaces it/);
+    assert.equal(dialog().querySelector<HTMLButtonElement>('[data-testid="install-action"]')?.disabled, true);
 
     // TODO #763: the daemon's Node is too old for this package — said, and the button stays off.
     await render({ ...preview(null), installable: false, blocked: 'node-engine', engineError: 'plugin `acme-provider` requires Node >=22.5 (engines.node), but this Timon daemon runs Node 20.18.3.' });

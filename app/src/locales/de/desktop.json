@@ -134,7 +134,19 @@
       "message": "Du hast ungespeicherte Änderungen.",
       "detail": "Ein geöffnetes Dokument hat ungespeicherte Änderungen. Sie gehen verloren, wenn du fortfährst.",
       "leave": "Ohne Speichern verlassen",
-      "stay": "Bleiben"
+      "stay": "Bleiben",
+      "callMessage": "Ein Anruf läuft.",
+      "callDetail": "Wenn du fortfährst, wird aufgelegt.",
+      "hangUp": "Auflegen und verlassen"
+    },
+    "pageHealth": {
+      "hangMessage": "Dieses Fenster reagiert nicht.",
+      "hangDetail": "Die Seite antwortet nicht mehr. Warte ab oder lade sie neu. Nicht gespeicherte Änderungen darin gehen verloren.",
+      "goneMessage": "Dieses Fenster funktioniert nicht mehr.",
+      "goneDetail": "Sein Prozess wurde unerwartet beendet ({reason}). Lade die Seite neu, um fortzufahren.",
+      "reload": "Neu laden",
+      "wait": "Weiter warten",
+      "dismiss": "Nicht jetzt"
     },
     "backup": {
       "partial": "Timon hat deine Daten vor dem Update gesichert, aber nicht deine Plugins.",
@@ -190,6 +202,7 @@
       },
       "bytes": "{copied, number} / {total, number} Bytes",
       "failure": "Das Update wurde nicht abgeschlossen.",
+      "notUpdatedDetail": "Das Installationsprogramm wurde ohne Fehler beendet, aber Version {version} wurde nicht installiert: Timon läuft weiterhin in der vorherigen Version. Installiere das Update erneut; schlägt es wieder fehl, starte zuerst den Computer neu oder führe das Installationsprogramm von Timon selbst aus.",
       "stillStarting": "Timon braucht länger als erwartet zum Starten.",
       "stillStartingDetail": "Das Update ist abgeschlossen und deine Daten wurden migriert, aber der Dienst hat noch nicht geantwortet. Beende Timon und öffne es in einer Minute erneut; antwortet es nach ein paar Minuten immer noch nicht, führe die Support-Diagnose aus.",
       "failureDetail": "Der Dienst wurde eventuell ersetzt und die Freigabe gespeichert. Hat die Migration begonnen, können sich Daten geändert haben. Es wurde keine automatische Rücksetzung der Daten durchgeführt. Lies die Meldung unten, beende Timon und öffne es erneut.",

@@ -12,6 +12,7 @@ import {
   SETTINGS_CATEGORY_IDS,
   SETTINGS_NAV_GROUPS,
   STATIC_TABS,
+  type SettingsCategory,
   type SettingsLayoutInput,
   type SettingsRowLike,
 } from './settings-layout';
@@ -24,8 +25,8 @@ const ROWS: SettingsRowLike[] = [
   { key: 'TIMON_BRAIN_VAULT', group: 'Misc', advanced: false },
   { key: 'TIMON_LOG_SYSTEM_PROMPT', group: 'Misc', advanced: true },
   { key: 'TIMON_DIGEST_HOT_DAYS', group: 'Global digest', advanced: false },
-  { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', group: 'Infra', advanced: false, owner: '@timon/browser-recording' },
-  { key: 'VF_DB_PATH', group: 'Infra', advanced: false, owner: '@timon/video-factory' },
+  { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', group: 'Infra', advanced: false, owner: 'browser-recording' },
+  { key: 'ACME_DB_PATH', group: 'Infra', advanced: false, owner: '@acme/studio' },
   { key: 'TIMON_TTS_URL', group: 'Infra', advanced: false, owner: '@timon/tts' },
 ];
 
@@ -34,7 +35,7 @@ function input(over: Partial<SettingsLayoutInput> = {}): SettingsLayoutInput {
     rows: ROWS,
     includeAdvanced: true,
     pluginStates: new Map(),
-    pluginLabels: new Map([['@timon/video-factory', 'Video factory']]),
+    pluginLabels: new Map([['@acme/studio', 'Acme studio']]),
     plugins: [],
     graftedGroups: new Set(),
     desktop: false,
@@ -57,15 +58,21 @@ test('LLM fallback splits into the quota switch and the breaker', () => {
   assert.deepEqual(placeSetting(ROWS[3]!), { category: 'models', tab: 'breaker' });
 });
 
+test('the local-LLM settings have their own tab under AI models', () => {
+  assert.deepEqual(placeSetting({ key: 'TIMON_LOCAL_LLM_PRESET', group: 'Local LLM', advanced: false }), { category: 'models', tab: 'local-llm' });
+  const rows = [...ROWS, { key: 'TIMON_LOCAL_LLM_PRESET', group: 'Local LLM', advanced: false }];
+  assert.ok(tabIds(buildSettingsLayout(input({ rows })), 'models').includes('local-llm'));
+});
+
 test('an owner with a functional home files there, any other owner under Plugins', () => {
   assert.deepEqual(placeSetting(ROWS[7]!), { category: 'network', tab: 'browser' });
-  assert.deepEqual(placeSetting(ROWS[8]!), { category: 'plugins', tab: '@timon/video-factory' });
+  assert.deepEqual(placeSetting(ROWS[8]!), { category: 'plugins', tab: '@acme/studio' });
 });
 
 test('the built-in terminal switch sits in Interface › Terminal, where "terminal unavailable" points', () => {
-  const row: SettingsRowLike = { key: 'TIMON_TERMINAL_WEB_ENABLED', group: 'Terminal', advanced: false, owner: '@timon/terminal-web' };
+  const row: SettingsRowLike = { key: 'TIMON_TERMINAL_WEB_ENABLED', group: 'Terminal', advanced: false, owner: 'terminal-web' };
   assert.deepEqual(placeSetting(row), { category: 'interface', tab: 'terminal' });
-  assert.ok(!tabIds(buildSettingsLayout(input({ rows: [...ROWS, row] })), 'plugins').includes('@timon/terminal-web'));
+  assert.ok(!tabIds(buildSettingsLayout(input({ rows: [...ROWS, row] })), 'plugins').includes('terminal-web'));
 });
 
 test('the Misc and Infra strays with a home leave Diagnostics', () => {
@@ -104,16 +111,16 @@ test('advanced rows are always listed, except under a preset that hides the zone
 
 test('the settings of a disabled owner plugin are hidden', () => {
   const layout = buildSettingsLayout(input({
-    pluginStates: new Map([['@timon/video-factory', 'disabled'], ['@timon/tts', 'active']]),
+    pluginStates: new Map([['@acme/studio', 'disabled'], ['@timon/tts', 'active']]),
   }));
   assert.deepEqual(tabIds(layout, 'plugins'), ['@timon/tts']);
 });
 
 test('owner tabs under Plugins carry the plugin label', () => {
   const plugins = buildSettingsLayout(input()).find((c) => c.id === 'plugins')!;
-  const vf = plugins.tabs.find((t) => t.id === '@timon/video-factory');
-  assert.ok(vf && vf.kind === 'rows');
-  assert.equal(vf.ownerLabel, 'Video factory');
+  const studio = plugins.tabs.find((t) => t.id === '@acme/studio');
+  assert.ok(studio && studio.kind === 'rows');
+  assert.equal(studio.ownerLabel, 'Acme studio');
 });
 
 test('a mapped plugin pane lands in its category, a third-party one under Plugins', () => {
@@ -164,6 +171,15 @@ test('a graft alone keeps a native tab visible', () => {
   assert.deepEqual(tabIds(layout, 'resources'), ['confinement']);
 });
 
+test('a dictation page stays on Voice and scoped plugin tabs keep their slash', () => {
+  const target = parseSettingsParam('interface/voice/acme-cloud');
+  assert.deepEqual(target, { category: 'interface', tab: 'voice', dictationEngine: 'acme-cloud' });
+  assert.equal(formatSettingsParam(target!), 'interface/voice/acme-cloud');
+  assert.equal(resolveSettingsTarget(target!, buildSettingsLayout(input()))?.tab.id, 'voice');
+  assert.deepEqual(parseSettingsParam('interface/voice/a/b'), { category: 'interface', tab: 'voice' });
+  assert.deepEqual(parseSettingsParam('plugins/@scope/name'), { category: 'plugins', tab: '@scope/name' });
+});
+
 test('the Voice pane paints the grafts of settings.voice', () => {
   const layout = buildSettingsLayout(input({ graftedGroups: new Set(['Voice']) }));
   const voice = layout.find((c) => c.id === 'interface')?.tabs.find((tab) => tab.id === 'voice');
@@ -173,8 +189,8 @@ test('the Voice pane paints the grafts of settings.voice', () => {
 
 test('backup retention and the agent trash share System › Backups & trash, not Plugins', () => {
   const rows: SettingsRowLike[] = [
-    { key: 'TIMON_BACKUP_KEEP', group: 'Backup', advanced: false, owner: '@timon/routines' },
-    { key: 'TIMON_BACKUP_MAX_AGE_DAYS', group: 'Backup', advanced: false, owner: '@timon/routines' },
+    { key: 'TIMON_BACKUP_KEEP', group: 'Backup', advanced: false, owner: 'routines' },
+    { key: 'TIMON_BACKUP_MAX_AGE_DAYS', group: 'Backup', advanced: false, owner: 'routines' },
     { key: 'TIMON_AGENT_TRASH_ENABLED', group: 'Agent trash', advanced: false, owner: '@timon/agents' },
     { key: 'TIMON_AGENT_TRASH_RETENTION_DAYS', group: 'Agent trash', advanced: false, owner: '@timon/agents' },
   ];
@@ -186,7 +202,7 @@ test('backup retention and the agent trash share System › Backups & trash, not
   assert.deepEqual(tab.grafts, ['Backup', 'Agent trash']);
   assert.equal(layout.some((c) => c.id === 'plugins'), false);
   // Routines off: the backup rows go with it, the trash stays.
-  const off = buildSettingsLayout(input({ rows, pluginStates: new Map([['@timon/routines', 'disabled']]) }));
+  const off = buildSettingsLayout(input({ rows, pluginStates: new Map([['routines', 'disabled']]) }));
   const offTab = off.find((c) => c.id === 'system')?.tabs.find((t) => t.id === 'backup');
   assert.ok(offTab && offTab.kind === 'rows');
   assert.deepEqual(offTab.keys, ['TIMON_AGENT_TRASH_ENABLED', 'TIMON_AGENT_TRASH_RETENTION_DAYS']);
@@ -198,18 +214,18 @@ test('the retention settings live in System › Privacy, above the telemetry pan
     { key: 'TIMON_LEARNINGS_RETENTION_DAYS', group: 'Infra', advanced: false },
     { key: 'TIMON_LOG_RETENTION_DAYS', group: 'Infra', advanced: false },
   ];
-  const telemetry = { id: '@timon/telemetry', origin: 'occupant' as const, label: 'Privacy' };
+  const telemetry = { id: 'telemetry', origin: 'occupant' as const, label: 'Privacy' };
   const layout = buildSettingsLayout(input({ rows, plugins: [telemetry] }));
   const system = layout.find((c) => c.id === 'system');
   const privacy = system?.tabs.find((t) => t.id === 'privacy');
   assert.ok(privacy && privacy.kind === 'native' && privacy.pane === 'privacy');
   assert.deepEqual(privacy.keys, ['TIMON_EVENTS_RETENTION_DAYS', 'TIMON_LEARNINGS_RETENTION_DAYS']);
-  assert.deepEqual(privacy.hosted, { pluginId: '@timon/telemetry', origin: 'occupant' });
+  assert.deepEqual(privacy.hosted, { pluginId: 'telemetry', origin: 'occupant' });
   const diagnostics = system?.tabs.find((t) => t.id === 'diagnostics');
   assert.ok(diagnostics && diagnostics.kind === 'rows');
   assert.deepEqual(diagnostics.keys, ['TIMON_LOG_RETENTION_DAYS']);
   assert.equal(layout.some((c) => c.id === 'plugins'), false, 'the hosted pane does not show again under Plugins');
-  assert.deepEqual(legacyGroupTarget('@timon/telemetry'), { category: 'system', tab: 'privacy' });
+  assert.deepEqual(legacyGroupTarget('telemetry'), { category: 'system', tab: 'privacy' });
 
   // Telemetry off: the retention rows keep the tab alive; with neither, it goes.
   const alone = buildSettingsLayout(input({ rows }));
@@ -224,20 +240,20 @@ test('telemetry turned off: Privacy keeps a stand-in for it, even without retent
     .find((c) => c.id === 'system')?.tabs.find((t) => t.id === 'privacy');
 
   for (const state of ['disabled', 'skipped', 'failed']) {
-    const off = privacyOf({ rows, pluginStates: new Map([['@timon/telemetry', state]]) });
+    const off = privacyOf({ rows, pluginStates: new Map([['telemetry', state]]) });
     assert.ok(off && off.kind === 'native', state);
     assert.equal(off.hosted, undefined, state);
-    assert.deepEqual(off.hostedOff, { pluginId: '@timon/telemetry', state }, state);
+    assert.deepEqual(off.hostedOff, { pluginId: 'telemetry', state }, state);
   }
 
   // The stand-in alone keeps the tab: the user must find where telemetry went.
-  const alone = privacyOf({ rows: [], pluginStates: new Map([['@timon/telemetry', 'disabled']]) });
+  const alone = privacyOf({ rows: [], pluginStates: new Map([['telemetry', 'disabled']]) });
   assert.ok(alone && alone.kind === 'native');
-  assert.deepEqual(alone.hostedOff, { pluginId: '@timon/telemetry', state: 'disabled' });
+  assert.deepEqual(alone.hostedOff, { pluginId: 'telemetry', state: 'disabled' });
 
   // Running (its half mounted), or not in the catalogue yet: no stand-in.
-  const telemetry = { id: '@timon/telemetry', origin: 'occupant' as const, label: 'Privacy' };
-  const on = privacyOf({ rows, plugins: [telemetry], pluginStates: new Map([['@timon/telemetry', 'active']]) });
+  const telemetry = { id: 'telemetry', origin: 'occupant' as const, label: 'Privacy' };
+  const on = privacyOf({ rows, plugins: [telemetry], pluginStates: new Map([['telemetry', 'active']]) });
   assert.ok(on && on.kind === 'native' && on.hostedOff === undefined);
   const unknown = privacyOf({ rows });
   assert.ok(unknown && unknown.kind === 'native' && unknown.hostedOff === undefined);
@@ -265,9 +281,9 @@ test('the installation tab only for the superadmin, first under System', () => {
 });
 
 test('Security holds the mission fence for the superadmin and the linked plugins for every signed-in account', () => {
-  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true, signedIn: true })), 'security'), ['isolation', 'account-links']);
+  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true, signedIn: true })), 'security'), ['isolation', 'computer-use', 'account-links']);
   assert.deepEqual(tabIds(buildSettingsLayout(input({ signedIn: true })), 'security'), ['account-links']);
-  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true })), 'security'), ['isolation']);
+  assert.deepEqual(tabIds(buildSettingsLayout(input({ superadmin: true })), 'security'), ['isolation', 'computer-use']);
   // Nothing to show: no Security category at all.
   assert.equal(buildSettingsLayout(input()).some((c) => c.id === 'security'), false);
   assert.equal(tabIds(buildSettingsLayout(input({ superadmin: true, signedIn: true })), 'system').includes('security'), false);
@@ -302,10 +318,10 @@ test('legacy ?group= slugs map to their new home', () => {
 });
 
 test('the GPT-Live switch lives in the Voice pane, not in a tab of its own under Plugins', () => {
-  const row: SettingsRowLike = { key: 'TIMON_GPT_LIVE_ENABLED', group: 'Voice', advanced: false, owner: '@timon/gpt-live' };
+  const row: SettingsRowLike = { key: 'TIMON_GPT_LIVE_ENABLED', group: 'Voice', advanced: false, owner: 'gpt-live' };
   assert.deepEqual(placeSetting(row), { category: 'interface', tab: 'voice' });
   const layout = buildSettingsLayout(input({ rows: [...ROWS, row] }));
-  assert.ok(!tabIds(layout, 'plugins').includes('@timon/gpt-live'));
+  assert.ok(!tabIds(layout, 'plugins').includes('gpt-live'));
   const voice = layout.find((c) => c.id === 'interface')?.tabs.find((t) => t.id === 'voice');
   assert.equal(voice?.kind, 'native');
 });
@@ -350,4 +366,20 @@ test('the categories read workspace, agents, this computer, plugins', () => {
     'network', 'secrets', 'security', 'system',
     'plugins',
   ]);
+});
+
+test('a link to the tab of a module that became a package still opens it', () => {
+  const tab = (id: string): SettingsCategory['tabs'][number] => ({ id, kind: 'plugin', pluginId: id, origin: 'manifest', label: id });
+  const layout: SettingsCategory[] = [{ id: 'plugins', tabs: [tab('acme'), tab('@timon/marketplace'), tab('machines')] }];
+  const opened = (id: string) => resolveSettingsTarget({ category: 'plugins', tab: id }, layout)?.tab.id;
+  assert.equal(opened('@timon/machines'), 'machines');
+  assert.equal(opened('machines'), 'machines');
+  assert.equal(opened('@timon/marketplace'), '@timon/marketplace');
+  assert.equal(opened('@timon/absent'), 'acme');
+});
+
+test('the mobile app opens by its address, by the name an agent can propose and by its former pane', () => {
+  for (const raw of ['network/mobile-app', 'mobile-app', 'plugins/timon-remote-phone']) {
+    assert.deepEqual(parseSettingsParam(raw), { category: 'network', tab: 'mobile-app' }, raw);
+  }
 });

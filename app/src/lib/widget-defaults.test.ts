@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mergeWorkspaceWidgets, workspaceWidgets } from '../components/widget-host/widget-defaults';
-import type { WidgetConstraints } from '../components/widget-host/widget-layout';
+import { mergeWorkspaceWidgets, rebuildColumn, workspaceWidgets } from '../components/widget-host/widget-defaults';
+import { moveWidget, removeWidget, type WidgetConstraints, type WidgetLayout } from '../components/widget-host/widget-layout';
 import { MAIN_AGENT_WIDGET_ID } from './main-agent-card';
 import { ADD_WIDGET_IDS, isAddWidgetPlaceholder } from '../components/widget-host/add-widget';
 
@@ -9,51 +9,61 @@ import { ADD_WIDGET_IDS, isAddWidgetPlaceholder } from '../components/widget-hos
  *  view must land in the palette, not on the board. */
 const ids = [
   MAIN_AGENT_WIDGET_ID,
-  'plugin:@timon/agents:notifications', 'plugin:@timon/agents:tasks', 'plugin:@timon/ui-layout:clock',
-  'plugin:@timon/missions:Missions', 'plugin:@timon/workflows:trace', 'plugin:@timon/files-widget:Files',
-  'plugin:@timon/kanban:project-todo', 'plugin:@timon/kanban:todo',
-  'plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish',
-  'plugin:@timon/kanban:pull-requests', 'plugin:@timon/kanban:landings', 'plugin:github-issues:issues',
+  'plugin:@timon/agents:notifications', 'plugin:kanban:tasks', 'plugin:@timon/ui-layout:clock',
+  'plugin:@timon/missions:Missions', 'plugin:workflows:trace', 'plugin:files-widget:Files',
+  'plugin:kanban:project-todo', 'plugin:kanban:todo',
+  'plugin:git:branches', 'plugin:git:graph', 'plugin:git:publish',
+  'plugin:kanban:pull-requests', 'plugin:kanban:landings', 'plugin:github-issues:issues',
   ...ADD_WIDGET_IDS,
-  'plugin:@timon/docker-supervision:docker', 'plugin:@timon/skills-widget:skills', 'plugin:@timon/mcp-widget:mcp',
-  'plugin:@timon/projects:overview', 'plugin:@timon/agents:team', 'plugin:@timon/video-factory:video',
+  'plugin:docker-supervision:docker', 'plugin:skills-widget:skills', 'plugin:mcp-widget:mcp',
+  'plugin:projects:overview', 'plugin:@timon/agents:team',
+  'plugin:jobs:workstreams', 'plugin:@timon/missions:recent',
 ];
 const constraints: WidgetConstraints[] = ids.map(id => ({ id, defaultHeight: 260, minHeight: 76, defaultZone: 'gauche', defaultRank: 0 }));
 
-test('a fresh install opens on the short arrangement the product ships (05/11/2026)', () => {
+/** A `/chat` row as it was stored while a fresh chat opened on the Git stack and Docker. */
+const GIT_TABS = [
+  'plugin:git:branches', 'plugin:git:graph', 'plugin:git:publish',
+  'plugin:kanban:pull-requests', 'plugin:kanban:landings', 'plugin:github-issues:issues',
+];
+const formerChat = (): WidgetLayout[] => {
+  const placed: WidgetLayout[] = [
+    { id: 'plugin:@timon/missions:Missions', rail: 'chat.left.widget', rang: 0, hauteur: 300, heightMode: 'fill', fillPercent: 50 },
+    { id: 'plugin:files-widget:Files', rail: 'chat.left.widget', rang: 1, hauteur: 300, heightMode: 'fill', fillPercent: 50 },
+    ...GIT_TABS.map((id, i): WidgetLayout => ({
+      id, rail: 'chat.right.widget', rang: i, hauteur: 320, heightMode: 'fill', fillPercent: 66, group: 'stack:git', ...(i === 0 ? { activeTab: true } : {}),
+    })),
+    { id: 'plugin:docker-supervision:docker', rail: 'chat.right.widget', rang: 6, hauteur: 260, heightMode: 'fill', fillPercent: 34 },
+  ];
+  const shown = new Set(placed.map(w => w.id));
+  return [...placed, ...ids.filter(id => !shown.has(id)).map((id, i): WidgetLayout => ({ id, rail: 'gauche', rang: i, hauteur: 260, removed: true }))];
+};
+
+test('a fresh install opens on the arrangement the product ships (31/12/2026)', () => {
   const [add, add2] = ADD_WIDGET_IDS;
   const cockpit = mergeWorkspaceWidgets(null, constraints, '/').filter(w => !w.removed);
-  // The centre of the cockpit is the main agent's chat: that IS the first
-  // screen of the product, and a starter that named anything else would give
-  // a new install a board with no conversation on it.
-  const center = cockpit.find(w => w.rail === 'centre');
-  assert.equal(center?.id, MAIN_AGENT_WIDGET_ID);
-  assert.equal(center?.heightMode, 'fill');
   const column = (cards: typeof cockpit, rail: string) => cards.filter(w => w.rail === rail).sort((a, b) => a.rang - b.rang);
   const byRail = (rail: string) => column(cockpit, rail).map(w => w.id);
   const shares = (cards: typeof cockpit, rail: string) => column(cards, rail).map(w => w.fillPercent);
-  assert.deepEqual(byRail('gauche'), ['plugin:@timon/agents:notifications', add]);
-  assert.deepEqual(shares(cockpit, 'gauche'), [66, 34], 'the notifications take two thirds, "Your widget here" the rest');
-  assert.deepEqual(byRail('centre'), [MAIN_AGENT_WIDGET_ID]);
-  assert.deepEqual(byRail('droite'), ['plugin:@timon/kanban:todo', 'plugin:@timon/agents:tasks']);
-  assert.deepEqual(shares(cockpit, 'droite'), [50, 50]);
-  // Frameless and transparent: the cockpit's cards sit on the background
-  // rather than in boxes; the dashed placeholder draws its own outline.
-  assert.ok(cockpit.filter(w => !isAddWidgetPlaceholder(w.id)).every(w => w.borderless && w.transparent));
+  // The main agent's chat comes first: it is what a phone, or a window too
+  // small for the grid, opens on.
+  assert.deepEqual(byRail('gauche'), [MAIN_AGENT_WIDGET_ID]);
+  assert.equal(column(cockpit, 'gauche')[0]!.heightMode, 'fill');
+  assert.deepEqual(byRail('centre'), ['plugin:jobs:workstreams', 'plugin:@timon/missions:recent']);
+  assert.deepEqual(shares(cockpit, 'centre'), [60, 40]);
+  assert.deepEqual(byRail('droite'), ['plugin:@timon/ui-layout:clock', 'plugin:@timon/agents:notifications', 'plugin:kanban:tasks']);
+  assert.deepEqual(shares(cockpit, 'droite'), [undefined, 42, 42]);
+  const clock = column(cockpit, 'droite')[0]!;
+  assert.deepEqual([clock.heightMode, clock.hauteur], [undefined, 140], 'the clock keeps its compact height');
+  assert.ok(cockpit.every(w => w.borderless && w.transparent), 'the cards sit on the background rather than in boxes');
 
   const chat = mergeWorkspaceWidgets(null, constraints, '/chat').filter(w => !w.removed);
   const short = (rail: string) => column(chat, rail).map(w => w.id.split(':').at(-1));
-  assert.deepEqual(short('chat.left.widget'), ['Missions', 'Files']);
-  assert.deepEqual(shares(chat, 'chat.left.widget'), [50, 50]);
-  assert.deepEqual(short('chat.right.widget'), ['branches', 'graph', 'publish', 'pull-requests', 'landings', 'issues', 'docker']);
-  // The "Git" stack: one card of six tabs, Branches in front, then Docker.
-  const stack = column(chat, 'chat.right.widget').filter(w => w.group);
-  assert.equal(stack.length, 6);
-  assert.equal(new Set(stack.map(w => w.group)).size, 1, 'one stack');
-  assert.deepEqual(stack.filter(w => w.activeTab).map(w => short('chat.right.widget')[column(chat, 'chat.right.widget').indexOf(w)]), ['branches']);
-  assert.ok(stack.every(w => w.heightMode === 'fill' && w.fillPercent === 66), 'the stack takes two thirds');
-  assert.equal(column(chat, 'chat.right.widget').at(-1)?.fillPercent, 34, 'Docker the rest');
-  assert.ok(chat.filter(w => w.rail === 'chat.left.widget').every(w => !w.group), 'no stack on the left');
+  assert.deepEqual(short('chat.left.widget'), ['Missions']);
+  assert.deepEqual(short('chat.right.widget'), ['Files', 'project-todo']);
+  const right = column(chat, 'chat.right.widget');
+  assert.ok(right[0]!.group && right[0]!.group === right[1]!.group, 'one card, two tabs');
+  assert.deepEqual(right.map(w => w.activeTab === true), [true, false], 'Files in front');
 
   const canvas = mergeWorkspaceWidgets(null, constraints, '/agents').filter(w => !w.removed);
   assert.deepEqual(canvas.map(w => [w.rail, w.id]).sort(), [['agents.left.widget', add], ['agents.right.widget', add2]].sort(),
@@ -61,7 +71,7 @@ test('a fresh install opens on the short arrangement the product ships (05/11/20
   assert.ok(canvas.every(w => w.heightMode !== 'fill'), 'alone in its column, a placeholder keeps its own height');
 
   // Nothing shipped places these, on any view.
-  for (const gone of ['video-factory', 'clock', 'trace', 'skills', 'mcp', 'project-todo']) {
+  for (const gone of ['trace', 'skills', 'mcp', 'docker', 'git:', 'kanban:todo']) {
     assert.ok([...cockpit, ...chat, ...canvas].every(w => !w.id.includes(gone)), gone);
   }
   assert.ok(chat.every(w => w.id !== MAIN_AGENT_WIDGET_ID));
@@ -75,18 +85,46 @@ test('saved placements survive and new plugins stay in the palette', () => {
   assert.ok(mergeWorkspaceWidgets([], constraints, '/').every(w => w.removed));
 });
 
+test('a layout saved with the removed video card loads without it, its neighbours in place', () => {
+  const docker = 'plugin:docker-supervision:docker';
+  const skills = 'plugin:skills-widget:skills';
+  for (const video of ['plugin:video-factory:video', 'plugin:@timon/video-factory:video']) {
+    const saved = [
+      { id: docker, rail: 'chat.right.widget', rang: 0, hauteur: 200, group: 'stack:mine:1' },
+      { id: video, rail: 'chat.right.widget', rang: 1, hauteur: 240, group: 'stack:mine:1', activeTab: true },
+      { id: skills, rail: 'chat.right.widget', rang: 2, hauteur: 300 },
+    ];
+    const merged = mergeWorkspaceWidgets(saved, constraints, '/chat');
+    assert.ok(merged.every(w => w.id !== video), video);
+    const right = merged.filter(w => !w.removed && w.rail === 'chat.right.widget').sort((a, b) => a.rang - b.rang);
+    assert.deepEqual(right.map(w => [w.id, w.hauteur]), [[docker, 200], [skills, 300]]);
+  }
+});
+
 test('a starter never places a widget this install does not have', () => {
-  // The chat arrangement names modules that a lite install, or a machine
-  // without Docker, simply never registers. What is absent from the
-  // catalogue is absent from the board — and the stack it belonged to keeps
-  // its other tabs rather than breaking.
-  const partial = constraints.filter(c => c.id !== 'plugin:@timon/docker-supervision:docker' && !c.id.startsWith('plugin:@timon/kanban:')
-    && c.id !== 'plugin:github-issues:issues');
-  const chat = mergeWorkspaceWidgets(null, partial, '/chat').filter(w => !w.removed);
-  assert.ok(chat.every(w => !w.id.includes('docker')));
-  const right = chat.filter(w => w.rail === 'chat.right.widget');
-  assert.deepEqual(right.map(w => w.id), ['plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish']);
-  assert.equal(right.filter(w => w.activeTab).length, 1, 'the Git stack keeps its front tab without the Kanban');
+  // The arrangements name plugins a person may have switched off: what is
+  // absent from the catalogue is absent from the board.
+  const without = (...gone: string[]) => constraints.filter(c => !gone.includes(c.id));
+  const shown = (catalog: WidgetConstraints[], view: string, rail: string) =>
+    mergeWorkspaceWidgets(null, catalog, view).filter(w => !w.removed && w.rail === rail).map(w => w.id);
+  assert.deepEqual(shown(without('plugin:jobs:workstreams'), '/', 'centre'), ['plugin:@timon/missions:recent']);
+  assert.deepEqual(shown(without('plugin:kanban:project-todo'), '/chat', 'chat.right.widget'), ['plugin:files-widget:Files']);
+  assert.deepEqual(shown(without('plugin:files-widget:Files'), '/chat', 'chat.right.widget'), ['plugin:kanban:project-todo']);
+});
+
+test('a layout stored on the former arrangement is read as it was left', () => {
+  const chat = formerChat();
+  const places = (layout: WidgetLayout[]) => layout.filter(w => !w.removed).map(w => [w.id, w.rail, w.group, w.fillPercent]).sort();
+  assert.deepEqual(places(mergeWorkspaceWidgets(chat, constraints, '/chat')), places(chat));
+  // The same chat laid out on another view: the TO DO, stored as never placed, stays away.
+  assert.deepEqual(places(mergeWorkspaceWidgets(chat, constraints, '/kanban', true)), places(chat));
+  // A card this row never named does not join the stack the person built around Files.
+  const todo = 'plugin:kanban:project-todo';
+  const stacked = chat.filter(w => w.id !== todo).map(w => (w.id.endsWith(':Files') || w.id.endsWith(':Missions') ? { ...w, group: 'stack:mine:1' } : w));
+  assert.equal(mergeWorkspaceWidgets(stacked, constraints, '/chat').find(w => w.id === todo)?.removed, true);
+  // A chat whose cards were all taken out stays bare.
+  const bare = chat.map(w => ({ ...w, removed: true }));
+  assert.ok(mergeWorkspaceWidgets(bare, constraints, '/kanban', true).every(w => w.removed));
 });
 
 test('a scope that has not answered yet paints nothing, an answered empty one paints the starters', () => {
@@ -95,7 +133,7 @@ test('a scope that has not answered yet paints nothing, an answered empty one pa
   assert.deepEqual(workspaceWidgets(null, false, constraints, '/'), []);
   assert.deepEqual(workspaceWidgets([{ id: constraints[0]!.id, rail: 'droite', rang: 0, hauteur: 420 }], false, constraints, '/'), []);
   const fresh = workspaceWidgets(null, true, constraints, '/').filter(w => !w.removed);
-  assert.equal(fresh.length, 5, 'notifications and "Your widget here", the main agent, TODO and Tasks');
+  assert.equal(fresh.length, 6, 'the main agent, the workstreams, the recent missions, the clock, the notifications and the tasks');
   const stored = workspaceWidgets([{ id: constraints[0]!.id, rail: 'droite', rang: 0, hauteur: 420 }], true, constraints, '/');
   assert.equal(stored.find(w => w.id === constraints[0]!.id)?.hauteur, 420);
 });
@@ -143,45 +181,46 @@ test('a renamed widget takes over the place its former id had on screen', () => 
 test('a chat opened on another view starts from the places of /chat, then keeps its own (Q14)', () => {
   // A view whose row exists: every card it did not place is stored taken out.
   const kanban = mergeWorkspaceWidgets(null, constraints, '/kanban');
-  const stored = kanban.filter(w => w.id !== 'plugin:@timon/docker-supervision:docker');
+  const stored = kanban.filter(w => w.id !== 'plugin:kanban:project-todo');
   // No chat zone mounted: nothing changes, nothing chat-like is claimed.
   const without = mergeWorkspaceWidgets(stored, constraints, '/kanban');
   assert.ok(without.filter(w => w.rail.startsWith('chat.')).every(w => w.removed), 'no chat places without a chat');
 
   const withChat = mergeWorkspaceWidgets(stored, constraints, '/kanban', true).filter(w => !w.removed);
   assert.deepEqual(withChat.filter(w => w.rail === 'chat.left.widget').map(w => w.id.split(':').at(-1)),
-    ['Missions', 'Files'], 'stored as taken out by default: placed like on /chat');
-  assert.equal(withChat.filter(w => w.rail === 'chat.right.widget').length, 7, 'absent from the row: placed too');
+    ['Missions'], 'stored as taken out by default: placed like on /chat');
+  assert.deepEqual(withChat.filter(w => w.rail === 'chat.right.widget').map(w => w.id.split(':').at(-1)).sort(),
+    ['Files', 'project-todo'], 'absent from the row: placed too');
 });
 
 test('a card removed from a chat column of a view stays removed there (Q14)', () => {
   const kanban = mergeWorkspaceWidgets(null, constraints, '/kanban', true);
-  const removed = kanban.map(w => (w.id === 'plugin:@timon/docker-supervision:docker' ? { ...w, removed: true } : w));
-  assert.equal(removed.find(w => w.id === 'plugin:@timon/docker-supervision:docker')!.rail, 'chat.right.widget');
+  const removed = kanban.map(w => (w.id === 'plugin:kanban:project-todo' ? { ...w, removed: true } : w));
+  assert.equal(removed.find(w => w.id === 'plugin:kanban:project-todo')!.rail, 'chat.right.widget');
   const again = mergeWorkspaceWidgets(removed, constraints, '/kanban', true);
-  assert.equal(again.find(w => w.id === 'plugin:@timon/docker-supervision:docker')!.removed, true);
+  assert.equal(again.find(w => w.id === 'plugin:kanban:project-todo')!.removed, true);
   // A card the view shows elsewhere is not moved: one card, one place.
-  const elsewhere = removed.map(w => (w.id === 'plugin:@timon/files-widget:Files' ? { ...w, rail: 'gauche', removed: undefined } : w));
-  assert.equal(mergeWorkspaceWidgets(elsewhere, constraints, '/kanban', true).find(w => w.id === 'plugin:@timon/files-widget:Files')!.rail, 'gauche');
+  const elsewhere = removed.map(w => (w.id === 'plugin:files-widget:Files' ? { ...w, rail: 'gauche', removed: undefined } : w));
+  assert.equal(mergeWorkspaceWidgets(elsewhere, constraints, '/kanban', true).find(w => w.id === 'plugin:files-widget:Files')!.rail, 'gauche');
 });
 
 test('/chat keeps its own rule: a stored row is not re-seeded', () => {
   const stored = mergeWorkspaceWidgets(null, constraints, '/chat').map(w => (w.rail.startsWith('chat.') ? { ...w, rail: 'gauche', removed: true } : w));
   const merged = mergeWorkspaceWidgets(stored, constraints, '/chat', true);
-  assert.ok(merged.filter(w => w.id === 'plugin:@timon/files-widget:Files').every(w => w.removed));
+  assert.ok(merged.filter(w => w.id === 'plugin:files-widget:Files').every(w => w.removed));
 });
 
 test('the Skills and MCP cards take over their places and their tab stack under @timon/agents (TODO #357)', () => {
-  const skills = 'plugin:@timon/skills-widget:skills';
-  const mcp = 'plugin:@timon/mcp-widget:mcp';
+  const skills = 'plugin:skills-widget:skills';
+  const mcp = 'plugin:mcp-widget:mcp';
   const stack = 'stack:chat.right.skills:1';
   const stored = [
     { id: 'plugin:@timon/agents:skills', rail: 'chat.right.widget', rang: 1, hauteur: 300, group: stack },
     { id: 'plugin:@timon/agents:mcp', rail: 'chat.right.widget', rang: 2, hauteur: 300, group: stack, activeTab: true },
   ];
   const renamed: WidgetConstraints[] = [
-    { id: skills, defaultHeight: 260, minHeight: 140, defaultZone: 'gauche', defaultRank: 0, formerIds: ['plugin:@timon/agents:skills'] },
-    { id: mcp, defaultHeight: 220, minHeight: 120, defaultZone: 'gauche', defaultRank: 0, formerIds: ['plugin:@timon/agents:mcp'] },
+    { id: skills, defaultHeight: 260, minHeight: 140, defaultZone: 'gauche', defaultRank: 0, formerIds: ['plugin:@timon/skills-widget:skills', 'plugin:@timon/agents:skills'] },
+    { id: mcp, defaultHeight: 220, minHeight: 120, defaultZone: 'gauche', defaultRank: 0, formerIds: ['plugin:@timon/mcp-widget:mcp', 'plugin:@timon/agents:mcp'] },
   ];
   const merged = mergeWorkspaceWidgets(stored, renamed, '/chat', true);
   const s = merged.find(w => w.id === skills)!;
@@ -196,7 +235,7 @@ test('the Skills and MCP cards take over their places and their tab stack under 
 
 test('TODO #278: the Git widgets take over the place of the former publication card, else of the Git panel', () => {
   const former = ['plugin:@timon/git:repository', 'plugin:@timon/git:git-remote', 'plugin:@timon/git:Git'];
-  const parts = ['plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish'];
+  const parts = ['plugin:git:branches', 'plugin:git:graph', 'plugin:git:publish'];
   const withFormer = constraints.map(c => parts.includes(c.id) ? { ...c, formerIds: former } : c);
   const both = [
     { id: 'plugin:@timon/git:Git', rail: 'chat.left.widget', rang: 3, hauteur: 300 },
@@ -212,9 +251,9 @@ test('TODO #278: the Git widgets take over the place of the former publication c
 
 test('the Git card of a stored chat becomes the Git stack, at its place and height, with the pull requests and jobs', () => {
   const former = ['plugin:@timon/git:repository', 'plugin:@timon/git:git-remote', 'plugin:@timon/git:Git'];
-  const parts = ['plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish'];
-  const kanban = ['plugin:@timon/kanban:pull-requests', 'plugin:@timon/kanban:landings', 'plugin:github-issues:issues'];
-  const docker = 'plugin:@timon/docker-supervision:docker';
+  const parts = ['plugin:git:branches', 'plugin:git:graph', 'plugin:git:publish'];
+  const kanban = ['plugin:kanban:pull-requests', 'plugin:kanban:landings', 'plugin:github-issues:issues'];
+  const docker = 'plugin:docker-supervision:docker';
   const withFormer = constraints.map(c => parts.includes(c.id) ? { ...c, formerIds: former } : c);
   // A chat row stored before the split: the Git card under Docker, the
   // pull request widgets never named (they shipped with the stack).
@@ -246,38 +285,38 @@ test('the Git card of a stored chat becomes the Git stack, at its place and heig
 });
 
 test('a widget added to the Git stack later joins it where the person moved it', () => {
-  const docker = 'plugin:@timon/docker-supervision:docker';
+  const docker = 'plugin:docker-supervision:docker';
   const stack = 'stack:mine:4';
   // The Git widgets moved into the left column, stacked there with Docker;
   // the jobs widget unknown to the row.
-  const stored = mergeWorkspaceWidgets(null, constraints, '/chat')
-    .filter(w => w.id !== 'plugin:@timon/kanban:landings')
-    .map(w => (w.id.startsWith('plugin:@timon/git:') || w.id === 'plugin:@timon/kanban:pull-requests' || w.id === 'plugin:github-issues:issues' || w.id === docker
+  const stored = formerChat()
+    .filter(w => w.id !== 'plugin:kanban:landings')
+    .map(w => (w.id.startsWith('plugin:git:') || w.id === 'plugin:kanban:pull-requests' || w.id === 'plugin:github-issues:issues' || w.id === docker
       ? { ...w, rail: 'chat.left.widget', group: stack, activeTab: w.id === docker ? true : undefined, rang: 10 + w.rang }
       : w));
   const merged = mergeWorkspaceWidgets(stored, constraints, '/chat');
-  const jobs = merged.find(w => w.id === 'plugin:@timon/kanban:landings')!;
+  const jobs = merged.find(w => w.id === 'plugin:kanban:landings')!;
   assert.equal(jobs.rail, 'chat.left.widget');
   assert.equal(jobs.group, stack);
   assert.ok(!jobs.activeTab && !jobs.removed);
   const tabs = merged.filter(w => !w.removed && w.group === stack).sort((a, b) => a.rang - b.rang).map(w => w.id);
-  assert.equal(tabs.at(-1), 'plugin:@timon/kanban:landings', 'at the end of the stack');
+  assert.equal(tabs.at(-1), 'plugin:kanban:landings', 'at the end of the stack');
 
   // A sibling taken out of every stack makes no new stack around it.
   const loose = stored.map(w => (w.group === stack ? { ...w, group: undefined, activeTab: undefined } : w));
-  assert.equal(mergeWorkspaceWidgets(loose, constraints, '/chat').find(w => w.id === 'plugin:@timon/kanban:landings')?.removed, true);
+  assert.equal(mergeWorkspaceWidgets(loose, constraints, '/chat').find(w => w.id === 'plugin:kanban:landings')?.removed, true);
 });
 
 test('Issues joins a Git stack stored before it, as its last tab, behind the one in front', () => {
   const issues = 'plugin:github-issues:issues';
   // A view saved with the five-tab stack, the person having brought Pull requests to the front.
-  const stored = mergeWorkspaceWidgets(null, constraints, '/chat')
+  const stored = formerChat()
     .filter(w => w.id !== issues)
-    .map(w => (w.group ? { ...w, activeTab: w.id === 'plugin:@timon/kanban:pull-requests' ? true : undefined } : w));
+    .map(w => (w.group ? { ...w, activeTab: w.id === 'plugin:kanban:pull-requests' ? true : undefined } : w));
   const merged = mergeWorkspaceWidgets(stored, constraints, '/chat');
   const tabs = merged.filter(w => !w.removed && w.group === 'stack:git').sort((a, b) => a.rang - b.rang);
   assert.deepEqual(tabs.map(w => w.id.split(':').at(-1)), ['branches', 'graph', 'publish', 'pull-requests', 'landings', 'issues']);
-  assert.deepEqual(tabs.filter(w => w.activeTab).map(w => w.id), ['plugin:@timon/kanban:pull-requests'], 'the tab in front stays in front');
+  assert.deepEqual(tabs.filter(w => w.activeTab).map(w => w.id), ['plugin:kanban:pull-requests'], 'the tab in front stays in front');
   // Without the plugin, the widget never registers: the stack keeps its five tabs.
   const without = mergeWorkspaceWidgets(stored, constraints.filter(c => c.id !== issues), '/chat');
   assert.equal(without.filter(w => !w.removed && w.group === 'stack:git').length, 5);
@@ -327,7 +366,7 @@ test('a card split into several widgets hands its place to all of them, as one s
     ...constraints,
     ...parts.map((id, i) => ({ id, defaultHeight: 200, minHeight: 100, defaultZone: 'droite', defaultRank: 10 + i, formerIds: [card] })),
   ];
-  const docker = 'plugin:@timon/docker-supervision:docker';
+  const docker = 'plugin:docker-supervision:docker';
   const stored = [
     { id: card, rail: 'chat.right.widget', rang: 0, hauteur: 340, heightMode: 'fill', fillPercent: 60 },
     { id: docker, rail: 'chat.right.widget', rang: 1, hauteur: 260 },
@@ -357,4 +396,25 @@ test('a card split into several widgets hands its place to all of them, as one s
   // The card had been taken out: so are its parts, nothing comes back.
   const away = mergeWorkspaceWidgets([{ ...stored[0]!, removed: true }, stored[1]!], split, '/chat');
   assert.ok(parts.every((id) => away.find((w) => w.id === id)?.removed === true));
+});
+
+test('an emptied column comes back with the widgets it starts with, except the ones placed elsewhere', () => {
+  const zone = 'chat.right.widget';
+  const start = mergeWorkspaceWidgets(null, constraints, '/chat');
+  const inColumn = (layout: typeof start) => layout.filter(w => !w.removed && w.rail === zone).sort((a, b) => a.rang - b.rang).map(w => w.id);
+  const [first, second] = inColumn(start);
+  const empty = removeWidget(removeWidget(start, first!), second!);
+  assert.deepEqual(inColumn(empty), []);
+  assert.deepEqual(inColumn(rebuildColumn(empty, '/chat', zone, true)), [first, second]);
+
+  const elsewhere = removeWidget(moveWidget(start, first!, 'chat.left.widget', null), second!);
+  const back = rebuildColumn(elsewhere, '/chat', zone, true);
+  assert.deepEqual(inColumn(back), [second]);
+  assert.equal(back.find(w => w.id === first)!.rail, 'chat.left.widget');
+
+  // Nothing of its own left to bring back: "Your widget here" holds it.
+  const moved = moveWidget(moveWidget(start, first!, 'chat.left.widget', null), second!, 'chat.left.widget', null);
+  const held = inColumn(rebuildColumn(moved, '/chat', zone, true));
+  assert.equal(held.length, 1);
+  assert.ok(isAddWidgetPlaceholder(held[0]!));
 });

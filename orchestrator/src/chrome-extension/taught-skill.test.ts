@@ -17,6 +17,13 @@ test('the skill id is a bounded lower-case slug under the chrome- prefix', () =>
   assert.ok(skillIdFor('x'.repeat(200)).length <= 'chrome-'.length + 48);
 });
 
+test('a name cut right after a word leaves no trailing hyphen, nor a double one before a suffix', () => {
+  const word = 'x'.repeat(47); // the separator is the 48th character
+  assert.equal(skillIdFor(`${word} tail`), `chrome-${word}`);
+  assert.equal(skillIdFor(`${word} tail`, '-2'), `chrome-${word}-2`);
+  assert.equal(skillIdFor(`${word} tail`, '-3'), `chrome-${word}-3`);
+});
+
 test('the rendered skill carries standard frontmatter and declares no tools to pre-authorise', () => {
   const parsed = TeachBody.parse({ ...base, description: 'Line one\nline two' });
   const text = renderTaughtSkill('chrome-pay-the-rent', parsed);
@@ -51,4 +58,16 @@ test('a routine becomes a five-field cron', () => {
   assert.equal(cronOf({ every: 'day', at: '07:05' }), '5 7 * * *');
   assert.equal(cronOf({ every: 'weekday', at: '18:00' }), '0 18 * * 1-5');
   assert.equal(cronOf({ every: 'week', at: '09:00' }, new Date(2026, 10, 28)), '0 9 * * 6');
+});
+
+test('a weekly routine runs on the day it is in its own time zone', () => {
+  const now = new Date('2026-10-13T02:00:00Z'); // still Monday in Los Angeles, already Tuesday in Tokyo
+  assert.equal(cronOf({ every: 'week', at: '09:00', tz: 'America/Los_Angeles' }, now), '0 9 * * 1');
+  assert.equal(cronOf({ every: 'week', at: '09:00', tz: 'Asia/Tokyo' }, now), '0 9 * * 2');
+});
+
+test('an unknown time zone falls back to the day of this machine instead of throwing', () => {
+  const now = new Date('2026-10-13T02:00:00Z');
+  assert.equal(cronOf({ every: 'week', at: '09:00', tz: 'Not/AZone' }, now), `0 9 * * ${now.getDay()}`);
+  assert.equal(cronOf({ every: 'week', at: '09:00', tz: '' }, now), `0 9 * * ${now.getDay()}`);
 });

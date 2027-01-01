@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { placePopover, placeSheet, wantsSheet, type PopoverAlign, type PopoverPlacement, type PopoverPosition, type Viewport } from '@/lib/popover-placement';
+import { usePackageScope } from '@/lib/plugin-host/package-scope';
 import { NativeViewCover } from '@/lib/native-view-cover';
 
 /**
@@ -32,6 +33,8 @@ export function AnchoredPopover({
   open,
   onClose,
   anchorRef,
+  verticalAnchorRef,
+  focusOnOpen = false,
   placement = 'below',
   align = 'end',
   width = 352,
@@ -45,9 +48,12 @@ export function AnchoredPopover({
   open: boolean;
   onClose: () => void;
   anchorRef: RefObject<HTMLElement | null>;
-  /** `below` (a line, the top bar) or `beside` (a column). */
+  /** Position vertically against a larger surface while staying aligned with its trigger. */
+  verticalAnchorRef?: RefObject<HTMLElement | null>;
+  /** Give a keyboard user a place to tab into the portaled controls. */
+  focusOnOpen?: boolean;
   placement?: PopoverPlacement;
-  /** `below` only: `end` lines the right edges up (default), `start` the left ones. */
+  /** `end` lines the right edges up (default), `start` the left ones. */
   align?: PopoverAlign;
   /** Preferred width in px; a narrower window gets the window minus 16px. */
   width?: number;
@@ -66,6 +72,7 @@ export function AnchoredPopover({
   children?: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const scope = usePackageScope();
   const [pos, setPos] = useState<PopoverPosition | null>(null);
   const [area, setArea] = useState<Required<Viewport> | null>(null);
   // The latest `onClose` without re-subscribing the listeners on every render
@@ -81,26 +88,35 @@ export function AnchoredPopover({
       if (e?.target instanceof Node && panel.current?.contains(e.target)) return;
       const anchor = anchorRef.current?.getBoundingClientRect();
       if (!anchor) return;
+      const vertical = verticalAnchorRef?.current?.getBoundingClientRect() ?? anchor;
       const visible: Required<Viewport> = vv
         ? { top: vv.offsetTop, left: vv.offsetLeft, width: vv.width, height: vv.height }
         : { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight };
       setArea(visible);
       setPos(sheet && wantsSheet(visible, coarsePointer())
         ? placeSheet(visible, { maxHeight })
-        : placePopover(anchor, visible, { placement, align, width, maxHeight }));
+        : placePopover({ left: anchor.left, right: anchor.right, top: vertical.top, bottom: vertical.bottom }, visible, { placement, align, width, maxHeight }));
     };
     place();
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     vv?.addEventListener('resize', place);
     vv?.addEventListener('scroll', place);
+    const resize = verticalAnchorRef?.current && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => place()) : null;
+    if (resize && verticalAnchorRef?.current) resize.observe(verticalAnchorRef.current);
     return () => {
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
       vv?.removeEventListener('resize', place);
       vv?.removeEventListener('scroll', place);
+      resize?.disconnect();
     };
-  }, [open, anchorRef, placement, align, width, maxHeight, sheet]);
+  }, [open, anchorRef, verticalAnchorRef, placement, align, width, maxHeight, sheet]);
+
+  const shown = open && pos !== null && area !== null;
+  useLayoutEffect(() => {
+    if (shown && focusOnOpen) panel.current?.focus({ preventScroll: true });
+  }, [shown, focusOnOpen]);
 
   useEffect(() => {
     if (!open) return;
@@ -137,9 +153,11 @@ export function AnchoredPopover({
       <NativeViewCover />
       <div
         ref={panel}
+        {...scope}
         id={id}
         role="dialog"
         aria-label={label}
+        tabIndex={focusOnOpen ? -1 : undefined}
         data-side={pos.side}
         style={style}
         className={cn(

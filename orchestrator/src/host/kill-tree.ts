@@ -243,7 +243,10 @@ export function environHoldsEntry(environ: string, entry: string): boolean {
   return false;
 }
 
-/** The pids whose line of `ps -E -o pid=,command=` (environment appended to the command) holds `entry` as a word. */
+/**
+ * The pids whose line of `ps -E -o pid=,command=` (environment appended to the command) holds `entry` as a word.
+ * macOS leaves out the environment of the programs it ships (`/bin/sleep`, `/bin/sh`): one that left the group is not found.
+ */
 export function markedPidsFromPs(stdout: string, entry: string): number[] {
   const out: number[] = [];
   for (const line of stdout.split(/\r?\n/)) {
@@ -313,6 +316,53 @@ function markedLeftovers(host: Pick<Host, 'platform' | 'exec' | 'execAsync'>, to
     endNow: () => {
       for (let pass = 0; pass < SWEEP_PASSES; pass++) if (!endAll(markedPidsSync(host, entry))) return;
     },
+  };
+}
+
+/* ── spawnTree ─────────────────────────────────────────────────────────────── */
+
+export type SpawnedTree = {
+  child: ChildProcess;
+  /** Ends the program and everything it started (SIGKILL). Never rejects; safe to call twice. */
+  end(): Promise<void>;
+};
+
+/** How long the sweep of what a spawned tree left may take. */
+const TREE_END_MS = 2_000;
+
+/**
+ * `execTree` for a program that has to be talked to: stdio piped, contained the
+ * same way (scope, mark or job). No deadline of its own: the caller calls `end`
+ * on every path.
+ */
+export async function spawnTree(name: string, args: string[], opts: Pick<SpawnOpts, 'cwd' | 'env'>): Promise<SpawnedTree> {
+  const host = getHost();
+  const posix = host.platform !== 'win32';
+  const deadline = Date.now() + SCOPE_PROBE_MS * 2;
+  const unit = posix && await scopeUsableBy(host, deadline) ? scopeUnit() : null;
+  const token = posix && !unit ? randomBytes(16).toString('hex') : null;
+  const leftovers = unit ? scopeLeftovers(host, unit) : token ? markedLeftovers(host, token) : null;
+  const launcher = posix ? null : await usableJobRun(deadline);
+  const env = token ? { ...(opts.env ?? process.env), [EXEC_TREE_MARK]: token } : opts.env;
+  const child = host.spawn(name, args, {
+    ...(opts.cwd ? { cwd: opts.cwd } : {}),
+    ...(env ? { env } : {}),
+    ...(unit ? { scope: unit } : {}),
+    ...(launcher ? { jobRun: launcher } : {}),
+    stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
+    detached: posix,
+  });
+  const endNow = () => { stopProcessGroup(child, 'SIGKILL'); leftovers?.endNow(); };
+  if (posix && child.pid) trackCall(endNow);
+  let ending: Promise<void> | undefined;
+  return {
+    child,
+    end: () => ending ??= (async () => {
+      stopProcessGroup(child, 'SIGKILL');
+      await leftovers?.end(Date.now() + TREE_END_MS);
+      liveCalls.delete(endNow);
+    })(),
   };
 }
 
@@ -437,6 +487,9 @@ function runTree(host: Host, name: string, args: string[], opts: ExecTreeOpts, l
     const stop = () => {
       if (stopped) return;
       stopped = true;
+      // Why it was stopped is settled: a limit reached while it dies must not turn an overflow into a timeout.
+      clearTimeout(limit);
+      clearTimeout(stall);
       stopProcessGroup(child, 'SIGKILL', host.platform);
     };
     // Once. POSIX as soon as the program is over or stopped. Windows once its root has exited: the sweep
@@ -470,9 +523,11 @@ function runTree(host: Host, name: string, args: string[], opts: ExecTreeOpts, l
     rearmStall();
 
     const keep = (held: string, chunk: string): string => {
-      rearmStall();
       const next = held + chunk;
-      if (next.length <= opts.maxBuffer) return next;
+      if (next.length <= opts.maxBuffer) {
+        rearmStall();
+        return next;
+      }
       overflowed = true;
       stop();
       if (posix) clean();

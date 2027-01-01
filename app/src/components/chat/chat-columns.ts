@@ -297,6 +297,9 @@ export function activeTab(c: ChatColumns, column: string): string {
   return chosen && tabsOf(c, column).includes(chosen) ? chosen : column;
 }
 
+/** Zone of the tab a suffix names in a column. */
+export const tabZone = (column: string, suffix: string): string => `${column}${TAB_SEPARATOR}${suffix}`;
+
 /**
  * Opens a tab at the end of the column and shows it.
  *
@@ -306,7 +309,7 @@ export function activeTab(c: ChatColumns, column: string): string {
  * plugin returns.
  */
 export function addTab(c: ChatColumns, column: string, suffix: string): ChatColumns {
-  const zone = `${column}${TAB_SEPARATOR}${suffix}`;
+  const zone = tabZone(column, suffix);
   if (!c.ordre.includes(column) || !isTabOf(zone, column) || tabsOf(c, column).includes(zone)) return withPatch(c, {});
   return withPatch(c, {
     onglets: { ...c.onglets, [column]: [...(c.onglets?.[column] ?? []), zone] },
@@ -342,6 +345,46 @@ export function removeTab(c: ChatColumns, column: string, zone: string): ChatCol
     else active[column] = previous;
   }
   return withPatch(c, { onglets: { ...c.onglets, [column]: rest }, actifs: active });
+}
+
+/**
+ * What a side is as a "Column" (`widget-host/column-view.tsx`): each of its
+ * tabs is one of its columns, in the same order, the first being the side's own
+ * zone. Read from the row as it is and never written back: an older version
+ * finds what it left, and an arrangement or a proposal written in tabs applies
+ * as before.
+ */
+export function sideColumns(tabs: readonly string[], names: Readonly<Record<string, string>> | undefined): { id: string; name?: string }[] {
+  return tabs.map((zone) => ({ id: zone, ...(names?.[zone] ? { name: names[zone] } : {}) }));
+}
+
+/**
+ * Which column of a side takes the widgets of one that is closed: the one
+ * before it, the next for the first. The second column stands beside them: it
+ * is only asked when there is no other. `null`: it is the last one.
+ */
+export function heirOf(c: ChatColumns, column: string, zone: string): string | null {
+  const tabs = tabsOf(c, column);
+  const own = tabs.filter((z) => z === zone || z !== secondOf(c, column));
+  const list = own.length > 1 ? own : tabs;
+  const at = list.indexOf(zone);
+  return at < 0 ? null : list[at === 0 ? 1 : at - 1] ?? null;
+}
+
+/**
+ * Closes a column of a side, whose widgets went to `heir`. The first one is
+ * the side's own zone, which cannot go: it takes the place of its heir, name
+ * and widgets included, and the heir's zone is the one closed. Nothing changes
+ * when either is gone already, closed by another window.
+ */
+export function closeColumn(c: ChatColumns, column: string, zone: string, heir: string): ChatColumns {
+  const tabs = tabsOf(c, column);
+  if (zone === heir || !tabs.includes(zone) || !tabs.includes(heir)) return withPatch(c, {});
+  const front = activeTab(c, column);
+  const closed = zone === column ? heir : zone;
+  const kept = zone === column ? column : heir;
+  const next = nameTab(removeTab(c, column, closed), kept, c.noms?.[heir] ?? null);
+  return selectTab(next, column, front === zone || front === heir ? kept : front);
 }
 
 /** Narrowest a column gets: below this, the cards stop reading. */
@@ -402,7 +445,7 @@ export function secondOf(c: ChatColumns, column: string): string | null {
  */
 export function addSecond(c: ChatColumns, column: string, suffix: string): ChatColumns {
   if (secondOf(c, column) !== null) return withPatch(c, {});
-  const zone = `${column}${TAB_SEPARATOR}${suffix}`;
+  const zone = tabZone(column, suffix);
   const opened = addTab(c, column, suffix);
   if (!tabsOf(opened, column).includes(zone)) return opened;
   return withPatch(opened, {
@@ -424,9 +467,9 @@ export function detachSecond(c: ChatColumns, column: string): ChatColumns {
 /** Room the thread keeps, whatever the columns ask for. */
 export const THREAD_MIN = 480;
 /** Gap between a column and the screen edge, or the thread on the left. */
-const EDGE = 16;
+export const EDGE = 16;
 /** Gap between two columns of a side, and between the column and the thread on the right. */
-const GAP = 12;
+export const GAP = 12;
 
 /** What a side asks for, before the screen has its say. */
 export type SideRequest = {
@@ -531,6 +574,38 @@ export function planRails(
     right: placements.get('right') ?? null,
     slack: measured ? Math.max(0, free()) : Number.POSITIVE_INFINITY,
   };
+}
+
+/** The page of the conversation among those a phone swipes through, and that of the missions list no column holds. */
+export const CHAT_PAGE = 'chat';
+export const MISSIONS_PAGE = 'missions';
+
+/**
+ * The pages of a phone, from left to right: every column where it stands on a
+ * computer, the conversation in the middle. A column that was moved out of the
+ * chat (`beside`, from left to right) keeps the side it was moved to; it is
+ * further out than those at home, which touch the thread. The tabs of a column
+ * are pages that follow each other, read from left to right on both sides.
+ */
+export function phonePages(
+  sides: readonly {
+    side: ColumnSide;
+    column: string;
+    /** The tabs it shows, column by column from the edge of the screen towards the thread. Empty: no page. */
+    zones: readonly (readonly string[])[];
+  }[],
+  beside: readonly { zone: string; side: ColumnSide }[] = [],
+  missions = false,
+): string[] {
+  const placed = new Map(beside.map(({ zone, side }) => [zone, side]));
+  const pagesOf = (at: ColumnSide): string[] => {
+    const moved = beside.flatMap(({ zone, side }) => (side === at ? sides.filter((s) => s.column === zone) : []));
+    const home = sides.filter((s) => s.side === at && !placed.has(s.column));
+    return at === 'left'
+      ? [...moved, ...home].flatMap((s) => s.zones.flat())
+      : [...home, ...moved].flatMap((s) => [...s.zones].reverse().flat());
+  };
+  return [...(missions ? [MISSIONS_PAGE] : []), ...pagesOf('left'), CHAT_PAGE, ...pagesOf('right')];
 }
 
 /** Below this width the columns stop floating beside the thread: each one

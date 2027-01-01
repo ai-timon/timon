@@ -33,6 +33,23 @@ test('a progress bar keeps its last state, colours and blank lines go', () => {
   assert.deepEqual(log.lines, ['Installing Claude Code', ' 100%', 'Done']);
 });
 
+test('a redraw made only of escape sequences does not erase the text before it', () => {
+  const shown = (raw: string): string[] => {
+    const log = new ConsoleLog();
+    log.push(raw);
+    log.flush();
+    return log.lines;
+  };
+  assert.deepEqual(shown('Error: download failed\r\u001b[0m\n'), ['Error: download failed']);
+  assert.deepEqual(shown('Installing 10%\rInstalling 90%\r\u001b[2K\n'), ['Installing 90%']);
+  assert.deepEqual(shown('\u001b[32m10%\r\u001b[32m100%\r\u001b[0m\r\n'), ['100%']);
+  assert.deepEqual(shown('10%\r50%\r100%\n'), ['100%']);
+  // The line still open when the process ends goes through the same choice.
+  assert.deepEqual(shown('Error: no space left\r\u001b[0m'), ['Error: no space left']);
+  // Nothing readable on the line: no blank line is added.
+  assert.deepEqual(shown('\u001b[2K\r\u001b[0m\n'), []);
+});
+
 test('the console is bounded: the oldest lines go, and how many is said', () => {
   const log = new ConsoleLog();
   for (let i = 0; i < 320; i += 1) log.push(`line ${i}\n`);
@@ -94,7 +111,7 @@ test('a job: one per CLI, joined while it runs, its verdict kept once it ends', 
   assert.equal(calls, 1);
   assert.equal(first.state, 'running');
   assert.equal(second.startedAt, first.startedAt);
-  assert.throws(() => startCliInstall('opencode', { ...deps, platform: 'win32' }), /no official installer/);
+  assert.throws(() => startCliInstall('hermes-acp', { ...deps, platform: 'win32' }), /no standalone installer/);
   (finish as (() => void) | null)?.();
   const result = await cliInstallDone('claude');
   assert.equal(result?.ok, false);

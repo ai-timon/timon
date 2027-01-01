@@ -94,15 +94,21 @@ test('the agent\'s own Chrome window is injected into every mission once a profi
   assert.equal(chrome?.role, 'chrome');
   assert.equal(chrome?.type === 'stdio' && chrome.args[0]?.endsWith('chrome-mcp.mjs'), true);
   assert.equal(chrome?.type === 'stdio' && chrome.env.TIMON_MISSION_ID, 'mission-486', 'the mission\'s own identity, so the daemon knows the agent');
+  const { resetActiveModules, setPackagedStates } = await import('../kernel/module-state.js');
+  setPackagedStates(new Map());
+  try {
+    assert.ok(!(await names(open)).includes('chrome'), 'the plugin that carries the commands to Chrome is off or uninstalled');
+  } finally { resetActiveModules(); }
   assert.ok(!(await names({ ...open, timonMcp: false })).includes('chrome'), 'a backend without Timon\'s servers gets none');
   assert.ok(!(await names(spawn)).includes('chrome'), 'a mission that must read no file gets no browser');
 });
 
 test('computer use: the server is injected only for an agent that turned it on, never in a read-only mission', async () => {
-  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: true } as BuildSpawnOpts['cfg'], readOnlyTools: false };
+  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: 'write' } as BuildSpawnOpts['cfg'], readOnlyTools: false };
   const names = async (opts: BuildSpawnOpts) => (await providerMcpPlan({ spawn: opts, seal: undefined, node: packaged })).servers.filter((s) => s.role === 'computer');
   assert.equal((await names({ ...spawn })).length, 0, 'absent = off');
-  assert.equal((await names({ ...on, cfg: { ...on.cfg, computer_use: false } as BuildSpawnOpts['cfg'] })).length, 0);
+  assert.equal((await names({ ...on, cfg: { ...on.cfg, computer_use: 'off' } as BuildSpawnOpts['cfg'] })).length, 0);
+  assert.equal((await names({ ...on, cfg: { ...on.cfg, computer_use: 'read' } as BuildSpawnOpts['cfg'] })).length, 1, 'an agent that only looks needs it too');
   assert.equal((await names({ ...on, readOnlyTools: true })).length, 0, 'read-only mission');
   const [server] = await names(on);
   assert.equal(server?.name, 'timon-computer');
@@ -112,7 +118,7 @@ test('computer use: the server is injected only for an agent that turned it on, 
 });
 
 test('computer use: claude and codex are both handed the server', async () => {
-  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: true } as BuildSpawnOpts['cfg'], readOnlyTools: false };
+  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: 'write' } as BuildSpawnOpts['cfg'], readOnlyTools: false };
   const plan = await providerMcpPlan({ spawn: on, seal: undefined, node: packaged });
   const servers = plan.servers.filter((s) => s.role === 'computer');
   const json = JSON.parse(serializeMcpJson(servers) ?? '{}') as { mcpServers: Record<string, unknown> };
@@ -121,7 +127,7 @@ test('computer use: claude and codex are both handed the server', async () => {
 });
 
 test('compactCatalog: Timon\'s own servers are told to list the compact catalogue, and only when asked', async () => {
-  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: true } as BuildSpawnOpts['cfg'], readOnlyTools: false };
+  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: 'write' } as BuildSpawnOpts['cfg'], readOnlyTools: false };
   const flags = async (compactCatalog?: boolean) => {
     const plan = await providerMcpPlan({ spawn: on, seal: undefined, node: packaged, ...(compactCatalog === undefined ? {} : { options: { compactCatalog } }) });
     return Object.fromEntries(plan.servers.map((s) => [s.name, s.type === 'stdio' ? s.env.TIMON_MCP_COMPACT : undefined]));
@@ -140,7 +146,7 @@ test('toolset core: the `timon` server is told the profile of the mission, task 
   // At launch the task is named by the mission's source only; the task row names its mission later.
   dbApi.createMission('mission-toolset-task', 'witness', 'brief', { channel: 'dispatcher', meta: { task_id: taskId } });
   dbApi.createMission('mission-toolset-chat', 'witness', 'hello', { channel: 'web' });
-  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: true } as BuildSpawnOpts['cfg'], readOnlyTools: false };
+  const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: 'write' } as BuildSpawnOpts['cfg'], readOnlyTools: false };
   const flags = async (missionId: string, toolset?: 'full' | 'core') => {
     const options = toolset === undefined ? {} : { options: { toolset } };
     const plan = await providerMcpPlan({ spawn: { ...on, missionId }, seal: undefined, node: packaged, ...options });
@@ -158,5 +164,61 @@ test('toolset core: the `timon` server is told the profile of the mission, task 
 
   for (const toolset of [undefined, 'full'] as const) {
     for (const [name, flag] of Object.entries(await flags('mission-toolset-task', toolset))) assert.equal(flag, undefined, `${name}: every tool by default`);
+  }
+});
+
+test('toolset core: a bare agent is served the local profile, whatever the kind of mission', async () => {
+  const bare: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, prompt_mode: 'bare' } as BuildSpawnOpts['cfg'], readOnlyTools: false };
+  const plan = await providerMcpPlan({ spawn: { ...bare, missionId: 'mission-bare-local' }, seal: undefined, node: packaged, options: { toolset: 'core' } });
+  const timon = plan.servers.find((server) => server.name === 'timon');
+  assert.equal(timon?.type === 'stdio' ? timon.env.TIMON_MCP_TOOLSET : undefined, 'local');
+  const full = await providerMcpPlan({ spawn: { ...bare, cfg: { ...bare.cfg, prompt_mode: 'full' }, missionId: 'mission-bare-local' }, seal: undefined, node: packaged, options: { toolset: 'core' } });
+  const other = full.servers.find((server) => server.name === 'timon');
+  assert.equal(other?.type === 'stdio' ? other.env.TIMON_MCP_TOOLSET : undefined, 'chat');
+});
+
+test('a bare agent is handed no browser server; a full one with a resolved profile is', async () => {
+  const withProfile = { ...spawn.cfg, browser_profile_id: null } as BuildSpawnOpts['cfg'];
+  const names = async (mode: 'bare' | 'full') => (await providerMcpPlan({
+    spawn: { ...spawn, cfg: { ...withProfile, prompt_mode: mode } as BuildSpawnOpts['cfg'], readOnlyTools: false }, seal: undefined, node: packaged,
+  })).servers.map((server) => server.name);
+  assert.ok((await names('full')).includes('timon-browser'));
+  const bare = await names('bare');
+  assert.ok(!bare.includes('timon-browser'));
+  assert.ok(bare.includes('timon'), 'Timon\'s own server stays');
+});
+
+test('a bare agent has no forms server, unless the CLI routes its permission prompts there', async () => {
+  const bare = { ...spawn, cfg: { ...spawn.cfg, prompt_mode: 'bare' } as BuildSpawnOpts['cfg'], readOnlyTools: false };
+  const without = await providerMcpPlan({ spawn: bare, seal: undefined, node: packaged });
+  assert.ok(!without.servers.some((server) => server.role === 'forms'));
+  const routed = await providerMcpPlan({ spawn: bare, seal: undefined, node: packaged, options: { permissionPrompt: true } });
+  assert.ok(routed.servers.some((server) => server.role === 'forms'));
+  const full = await providerMcpPlan({ spawn: { ...bare, cfg: { ...bare.cfg, prompt_mode: 'full' } }, seal: undefined, node: packaged });
+  assert.ok(full.servers.some((server) => server.role === 'forms'), 'a full agent keeps them');
+});
+
+test('the local-LLM profile reaches the plan: families, browser and forms follow the levers', async () => {
+  const { invalidateSettingsCache } = await import('../settings.js');
+  const bare = { ...spawn, cfg: { ...spawn.cfg, prompt_mode: 'bare', browser_profile_id: null } as BuildSpawnOpts['cfg'], readOnlyTools: false };
+  const plan = async () => providerMcpPlan({ spawn: { ...bare, missionId: 'mission-lever' }, seal: undefined, node: packaged, options: { toolset: 'core' } });
+  try {
+    process.env.TIMON_LOCAL_LLM_PRESET = 'wide';
+    invalidateSettingsCache();
+    const wide = await plan();
+    const timon = wide.servers.find((server) => server.name === 'timon');
+    assert.equal(timon?.type === 'stdio' ? timon.env.TIMON_MCP_TOOLSET : undefined, 'local');
+    assert.match(timon?.type === 'stdio' ? timon.env.TIMON_MCP_LOCAL_FAMILIES ?? '' : '', /kanban/);
+    assert.ok(wide.servers.some((server) => server.name === 'timon-browser'), 'wide gives the browser back');
+    assert.ok(wide.servers.some((server) => server.role === 'forms'));
+    process.env.TIMON_LOCAL_LLM_PRESET = 'compact';
+    invalidateSettingsCache();
+    const compact = await plan();
+    const small = compact.servers.find((server) => server.name === 'timon');
+    assert.equal(small?.type === 'stdio' ? small.env.TIMON_MCP_LOCAL_FAMILIES : 'x', undefined, 'no family on compact');
+    assert.ok(!compact.servers.some((server) => server.name === 'timon-browser'));
+  } finally {
+    delete process.env.TIMON_LOCAL_LLM_PRESET;
+    invalidateSettingsCache();
   }
 });

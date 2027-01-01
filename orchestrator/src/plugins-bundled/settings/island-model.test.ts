@@ -102,6 +102,20 @@ test('a type that declares no params is let through with a warning, not silently
   assert.match(result.warnings.join('\n'), /declares no params/);
 });
 
+test('the empty places of the cockpit take no island from the limit', () => {
+  const card = (id: string, params: Record<string, unknown>) =>
+    ({ id, kind: 'leaf', active: `t${id}`, tabs: [{ id: `t${id}`, content: { type: '@timon/ui-layout:widget-card', params } }] });
+  const problems = (empty: boolean) => {
+    const children = Array.from({ length: 8 }, (_, i) => card(`leaf${i}`, { widget: `plugin:acme:w${i}`, ...(empty && i === 7 ? { empty: true } : {}) }));
+    const stored = readStoredTree({ v: 1, focus: 'leaf0', pageless: true, root: { id: 'row', kind: 'split', dir: 'row', ratios: children.map(() => 1), children } });
+    const parsed = parseIslandsProposal({ view: '/', open: { content: board({ id: 'q3' }), edge: 'right' } });
+    assert.ok(parsed?.success);
+    return validateIslandsProposal(parsed.data, { ...ctx, current: stored }).problems.map((p) => p.code);
+  };
+  assert.deepEqual(problems(false), ['max_islands']);
+  assert.deepEqual(problems(true), []);
+});
+
 test('a layout holds the page exactly once, within the bounds', () => {
   const route = { tabs: [{ type: HOST_ROUTE }] };
   const leaf = { tabs: [board({ id: 'q' })] };
@@ -158,6 +172,28 @@ test('a param key is any 1 to 64 characters, as in the engine', () => {
   assert.deepEqual(validateIslandsProposal(parsed.data, { ...ctx, snapshot: dashed }).problems, []);
   assert.equal(parseIslandsProposal({ view: '/', open: { content: { type: 'a:b', params: { ['x'.repeat(65)]: 1 } }, edge: 'right' } })?.success, false);
   assert.equal(parseIslandsProposal({ view: '/', open: { content: { type: 'a:b', params: { 'a\nb': 1 } }, edge: 'right' } })?.success, false);
+});
+
+test('a param named like an Object.prototype member and declared by no one is refused', () => {
+  for (const name of ['constructor', 'toString', 'hasOwnProperty']) {
+    assert.deepEqual(codes({ open: { content: board({ id: 'q3', [name]: 'x' }), edge: 'right' } }), ['invalid_params'], name);
+  }
+});
+
+test('a declared param named like an Object.prototype member is read from the proposal only', () => {
+  const check = (params: Record<string, unknown>, required = false) => {
+    const named: StoredIslandSnapshot = { at: 1, types: [{ type: '@acme/board:board', title: 'Board', params: {
+      toString: { type: 'string', required, maxLength: 4 },
+    } }] };
+    const parsed = parseIslandsProposal({ view: '/', open: { content: board(params), edge: 'right' } });
+    assert.ok(parsed?.success);
+    return validateIslandsProposal(parsed.data, { ...ctx, snapshot: named }).problems.map((p) => p.message);
+  };
+  assert.deepEqual(check({}), []);
+  assert.deepEqual(check({}, true), ['open.content: param toString is required']);
+  assert.deepEqual(check({ toString: 'ok' }), []);
+  assert.deepEqual(check({ toString: 1 }), ['open.content: param toString must be a string']);
+  assert.deepEqual(check({ toString: 'too long' }), ['open.content: param toString is longer than 4']);
 });
 
 test('a preset drops the volatile params of each tab, in the tree and in the popups, and nothing else', () => {

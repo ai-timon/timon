@@ -323,6 +323,29 @@ export function accountCacheSlugs(backend: string): ReadonlySet<string> | null {
   return slugs ? new Set(slugs) : null;
 }
 
+/**
+ * The thinking levels the provider declares for its own models that `entry` no
+ * longer lists (hidden or removed by the user), by slug. A versioned slug
+ * (`claude-opus-5-6`) takes its family's levels from them: hiding the alias
+ * must not take the setting away. Undefined when there is nothing to add, or
+ * on a backend that claims no versioned slug.
+ */
+export function unlistedReasoningLevels(
+  entry: Pick<CatalogBackend, 'id' | 'models' | 'slugPrefixes'>,
+): Record<string, string[]> | undefined {
+  if (!entry.slugPrefixes?.length) return undefined;
+  staticCatalogEntries();
+  const base = baseBackendId(entry.id);
+  const account = (modelCaches.get(base) ?? modelCaches.get(entry.id))?.levels() ?? null;
+  const listed = new Set(entry.models.map((model) => model.slug));
+  const declared = installedProfiles().find((profile) => profile.id === base)?.models ?? [];
+  const unlisted = declared.flatMap((model): [string, string[]][] => {
+    const levels = account?.get(model.slug) ?? model.supportedReasoningLevels;
+    return !listed.has(model.slug) && levels?.length ? [[model.slug, [...levels]]] : [];
+  });
+  return unlisted.length ? Object.fromEntries(unlisted) : undefined;
+}
+
 /** Catalogue with the discovered models substituted, WITHOUT side effects: it is
  *  the view the resolutions read (`catalogBackend`, `catalogClaimsModel`,
  *  `backendIdForModel`), which must stay purely local and synchronous —
@@ -506,8 +529,9 @@ function staticCatalogEntries(): CatalogBackend[] {
     // `custom` = profile redirected to a third-party endpoint: the dialect's probe
     // may exist, but it measures the first-party account (see
     // `claudeDialect.accountUsage`, which returns null in that case). So it is announced
-    // as absent instead of promising a gauge that will stay empty.
-    accountUsage: !!dialect.accountUsage && !profile.custom,
+    // as absent instead of promising a gauge that will stay empty. A profile that brought
+    // its own dialect (an agent of the ACP registry) is no redirection: the probe is its own.
+    accountUsage: !!dialect.accountUsage && (!profile.custom || profile.id === profile.dialect),
     ...(dialect.permissionsByAgent?.(profile.id) ? { selfManagedPermissions: true } : {}),
     ...(dialect.appliesPermissionMode ? { permissionModeApplied: true } : {}),
     ...withSupportedModes(profileSupportedModes(profile, dialect)),

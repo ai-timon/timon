@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseVaultNote, wikilinkLabel, wikilinkTarget } from './vault-frontmatter';
+import { parseVaultNote, wikilinkLabel, wikilinkTarget } from '../../../plugins/vault/src/vault-frontmatter';
 
 test('parseVaultNote reads scalars, inline lists and body', () => {
   const { props, body } = parseVaultNote(
@@ -27,6 +27,40 @@ test('parseVaultNote does not break wikilinks on their inner commas', () => {
 test('parseVaultNote reads a dash list under a bare key', () => {
   const { props } = parseVaultNote('---\naliases:\n  - disc\n  - disque\n---\ncorps');
   assert.deepEqual(props[0], { key: 'aliases', values: ['disc', 'disque'], list: true });
+});
+
+test('parseVaultNote keeps an apostrophe inside an unquoted inline item literal', () => {
+  const { props } = parseVaultNote(
+    "---\ntags: [l'architecture, api, backend]\nrelated: [[[Bob's plan]], [[next]]]\n---\nbody",
+  );
+  assert.deepEqual(
+    props.map((p) => [p.key, p.values]),
+    [
+      ['tags', ["l'architecture", 'api', 'backend']],
+      ['related', ["[[Bob's plan]]", '[[next]]']],
+    ],
+  );
+});
+
+test('parseVaultNote keeps the commas of quoted inline items', () => {
+  const { props } = parseVaultNote('---\ntags: ["a, b", \'c, d\', e]\n---\nbody');
+  assert.deepEqual(props[0]?.values, ['a, b', 'c, d', 'e']);
+});
+
+test('parseVaultNote does not split a quoted item after an escaped quote', () => {
+  const { props } = parseVaultNote('---\ntags: [\'it\'\'s a, b\', "say \\"hi\\", you", c]\n---\nbody');
+  assert.equal(props[0]?.values.length, 3);
+  assert.equal(props[0]?.values[2], 'c');
+});
+
+test('parseVaultNote skips YAML comment lines', () => {
+  const { props } = parseVaultNote(
+    '---\n# comment\n# draft: true\ntype: topic\naliases:\n  - disc\n  # old: name\n# - gone\n  - disque\n---\n# Title: kept\n',
+  );
+  assert.deepEqual(props, [
+    { key: 'type', values: ['topic'], list: false },
+    { key: 'aliases', values: ['disc', 'disque'], list: true },
+  ]);
 });
 
 test('parseVaultNote without front matter returns the text intact', () => {

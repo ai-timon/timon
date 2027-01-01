@@ -12,7 +12,7 @@
  * The list is read again when an imported idea moves elsewhere: the host half
  * says so on the plugin's realtime topic.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import * as ui from '@timon/ui';
 import type { ClientContext, WidgetChromeProps } from '@timon-ai/sdk';
@@ -371,10 +371,13 @@ function IssuesWidget({ api, handle, className }: { api: Api } & Partial<WidgetC
   const left = load.kind === 'ready' && enabled ? toImport(load.list.issues) : null;
   const countOnTab = ui.useWidgetCount(left);
   const subtitle = left !== null && !countOnTab ? String(left) : undefined;
-  // Stacked, the reload goes to the widget's menu, like the Jobs tab's: the tab strip has no room for it.
-  const refreshInMenu = ui.useWidgetMenu(useMemo(() => (project ? [{
-    key: 'refresh', label: t('refresh'), icon: <Icon d={ICONS.refresh} />, onSelect: () => { void reload(); },
-  }] : []), [project, reload]));
+  // How many issues are hidden is never a line of the list: it is said by the action that reviews them.
+  const review = project && enabled && hidden > 0 ? t('settings.reviewHidden', { count: hidden }) : null;
+  // Stacked, the actions go to the widget's menu, like the Jobs tab's: the tab strip has no room for them.
+  const actionsInMenu = ui.useWidgetMenu(useMemo(() => [
+    ...(project ? [{ key: 'refresh', label: t('refresh'), icon: <Icon d={ICONS.refresh} />, onSelect: () => { void reload(); } }] : []),
+    ...(review ? [{ key: 'review-hidden', label: review, icon: <Icon d={ICONS.show} />, onSelect: () => setReviewing(true) }] : []),
+  ], [project, reload, review]));
 
   const actions = (
     <>
@@ -384,7 +387,12 @@ function IssuesWidget({ api, handle, className }: { api: Api } & Partial<WidgetC
           <button type="button" data-issues-add="" onClick={() => setOpened({ lookup: true })} title={t('importByNumber')} aria-label={t('importByNumber')} className={ICON_BUTTON}>
             <Icon d={ICONS.plus} />
           </button>
-          {!refreshInMenu && (
+          {!actionsInMenu && review && (
+            <button type="button" data-issues-review="" onClick={() => setReviewing(true)} title={review} aria-label={review} className={ICON_BUTTON}>
+              <Icon d={ICONS.show} />
+            </button>
+          )}
+          {!actionsInMenu && (
             <button type="button" data-issues-refresh="" onClick={() => void reload()} disabled={load.kind === 'loading'} title={t('refresh')} aria-label={t('refresh')} className={ICON_BUTTON}>
               <Icon d={ICONS.refresh} />
             </button>
@@ -440,14 +448,6 @@ function IssuesWidget({ api, handle, className }: { api: Api } & Partial<WidgetC
             />
           ))}
         </ul>
-      )}
-      {project && enabled && hidden > 0 && (
-        <div data-issues-hidden="" className="flex items-center justify-between gap-2 px-1 pt-2 text-[11px] text-muted-foreground">
-          <span className="tabular-nums">{t('hiddenCount', { count: hidden })}</span>
-          <button type="button" data-issues-review="" onClick={() => setReviewing(true)} className="rounded-md px-1.5 py-0.5 font-medium text-foreground/80 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-            {t('reviewHidden')}
-          </button>
-        </div>
       )}
       {reviewing && project && (
         <HiddenDialog api={api} project={project} onClose={() => setReviewing(false)} onChanged={() => { void reload(true); }} />

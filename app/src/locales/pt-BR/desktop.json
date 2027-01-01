@@ -134,7 +134,19 @@
       "message": "Você tem alterações não salvas.",
       "detail": "Um documento que você abriu tem alterações não salvas. Elas serão perdidas se você continuar.",
       "leave": "Sair sem salvar",
-      "stay": "Ficar"
+      "stay": "Ficar",
+      "callMessage": "Há uma chamada em andamento.",
+      "callDetail": "Se você continuar, a chamada será encerrada.",
+      "hangUp": "Desligar e sair"
+    },
+    "pageHealth": {
+      "hangMessage": "Esta janela não está respondendo.",
+      "hangDetail": "A página parou de responder. Aguarde ou recarregue. O que você não salvou nela será perdido.",
+      "goneMessage": "Esta janela parou de funcionar.",
+      "goneDetail": "O processo dela foi encerrado inesperadamente ({reason}). Recarregue a página para continuar.",
+      "reload": "Recarregar",
+      "wait": "Continuar aguardando",
+      "dismiss": "Agora não"
     },
     "backup": {
       "partial": "O Timon fez backup dos seus dados antes de atualizá-los, mas não dos seus plugins.",
@@ -190,6 +202,7 @@
       },
       "bytes": "{copied, number} / {total, number} bytes",
       "failure": "A atualização não foi concluída.",
+      "notUpdatedDetail": "O instalador terminou sem erros, mas a versão {version} não foi instalada: o Timon continua na anterior. Instale a atualização novamente; se falhar de novo, reinicie o computador primeiro ou execute você mesmo o instalador do Timon.",
       "stillStarting": "O Timon está demorando mais que o esperado para iniciar.",
       "stillStartingDetail": "A atualização foi concluída e seus dados foram migrados, mas o serviço ainda não respondeu. Saia do Timon e abra-o novamente em um minuto; se ele ainda não responder após alguns minutos, execute o diagnóstico de suporte.",
       "failureDetail": "O serviço pode ter sido substituído e a aprovação registrada. Se a migração começou, os dados podem ter sido alterados. Nenhuma reversão automática dos dados foi realizada. Leia a mensagem abaixo, depois saia e abra o Timon novamente.",

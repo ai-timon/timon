@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
 import {
   isLayoutSurfaceAllowed,
   isModuleOn,
@@ -12,7 +12,8 @@ import { AppFrame } from './ui-layout';
 import { PluginBoundary } from './plugin-boundary';
 import { register, slotEntries, slotKind, slotVersion, subscribeSlots } from './slots';
 import { NEXT_ROUTER_KEY } from './page-slot';
-import { ModulePageGate } from './module-page-gate';
+import { LoadingScreen, ModulePageGate } from './module-page-gate';
+import { pluginsSynced, subscribePluginSync } from './loader';
 import { t } from '@/lib/i18n';
 
 /**
@@ -24,6 +25,18 @@ import { t } from '@/lib/i18n';
 export function registerProductLayout(caps: Capabilities | null): (() => void) | undefined {
   if (!isModuleOn(caps, UI_LAYOUT_MODULE) || !isLayoutSurfaceAllowed(caps, UI_LAYOUT_MODULE)) return;
   return register({ slot: 'root', pluginId: UI_LAYOUT_MODULE, fallback: true }, AppFrame);
+}
+
+const NextTree = createContext<React.ReactNode>(null);
+
+/**
+ * The Next subtree, read from context so that this component keeps ONE identity.
+ * A component made anew for each `children` was a new type to React: a
+ * navigation that handed the layout a fresh subtree unmounted the whole page,
+ * its own header and sidebar included, and painted it again from nothing.
+ */
+function NextPage(): React.ReactElement {
+  return <ModulePageGate>{useContext(NextTree)}</ModulePageGate>;
 }
 
 /**
@@ -45,17 +58,27 @@ export function SlotRoot({ children }: { children: React.ReactNode }): React.Rea
   const uiLayoutOn = isModuleOn(caps, UI_LAYOUT_MODULE)
     && isLayoutSurfaceAllowed(caps, UI_LAYOUT_MODULE);
   useSyncExternalStore(subscribeSlots, slotVersion, slotVersion);
+  const settled = useSyncExternalStore(subscribePluginSync, pluginsSynced, () => false);
   const pageDeclared = slotKind('page') === 'keyed';
 
   useEffect(() => registerProductLayout(caps), [caps, uiLayoutOn]);
   useEffect(() => {
-    if (!slotEntries('root').length || !pageDeclared) return;
-    const Page = () => <ModulePageGate>{children}</ModulePageGate>;
-    try { return register({ slot: 'page', pluginId: 'next-router', key: NEXT_ROUTER_KEY }, Page); } catch { return; }
-  }, [children, pageDeclared]);
+    if (!pageDeclared) return;
+    try { return register({ slot: 'page', pluginId: 'next-router', key: NEXT_ROUTER_KEY }, NextPage); } catch { return; }
+  }, [pageDeclared]);
 
   const root = slotEntries('root')[0];
-  if (!root) return <div className="p-6 text-sm text-muted-foreground">{t('slotRoot.noLayout')}</div>;
+  if (!root) {
+    // The layout registers in an effect: the server's HTML, and the page until its
+    // scripts run, have none yet. It is missing for good only once the daemon said
+    // it is off and every plugin that could take its place has had its turn.
+    if (caps === null || uiLayoutOn || !settled) return <div className="flex h-dvh flex-col"><LoadingScreen /></div>;
+    return <div className="p-6 text-sm text-muted-foreground">{t('slotRoot.noLayout')}</div>;
+  }
   const Root = root.Component;
-  return <PluginBoundary pluginId={root.pluginId}><Root /></PluginBoundary>;
+  return (
+    <NextTree.Provider value={children}>
+      <PluginBoundary pluginId={root.pluginId}><Root /></PluginBoundary>
+    </NextTree.Provider>
+  );
 }

@@ -453,6 +453,23 @@ test('a thought that would never end is bounded', () => {
   assert.match(text, /reasoning truncated/);
 });
 
+test('a turn stopped for its silence says so in fields of its own, any other end does not (#793)', () => {
+  const finish = (outcome: Parameters<InstanceType<typeof AcpEventMapper>['finishTurn']>[0]): Rec => {
+    const mapper = new AcpEventMapper();
+    mapper.beginTurn();
+    return mapper.finishTurn(outcome).at(-1)!.payload as Rec;
+  };
+  const idle = finish({ stopReason: 'cancelled', error: 'silent', idleTimeoutMs: 1_800_000 });
+  assert.equal(idle.idle_timeout, true);
+  assert.equal(idle.idle_ms, 1_800_000);
+  assert.equal(idle.is_error, true);
+  assert.equal(idle.error, 'silent');
+  for (const outcome of [{ stopReason: 'end_turn' }, { stopReason: 'cancelled' }, { error: 'agent stopped' }]) {
+    const other = finish(outcome);
+    assert.equal('idle_timeout' in other || 'idle_ms' in other, false, JSON.stringify(outcome));
+  }
+});
+
 test('a shell call is Bash whatever field names its command line: agy\'s CommandLine too (#587)', async () => {
   const { toolName } = await import('./events.js');
   const agy = { CommandLine: 'df -h', WaitMsBeforeAsync: 5000, toolSummary: 'Check disk space' };

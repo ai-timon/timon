@@ -62,7 +62,7 @@
     },
     "TIMON_MISSION_TITLE_TIMEOUT_MS": {
       "label": "Title generation timeout",
-      "description": "A conversation you open gets a short title from a one-shot model call at the end of its first turn. Past this delay the call is killed and the mission keeps the first message as its label; nothing is retried.",
+      "description": "A conversation you open gets a short title from a one-shot model call as its first turn starts. Past this delay the call is killed, then tried once more at most; after that the mission keeps the first message as its label.",
       "unit": "ms"
     },
     "TIMON_SUMMARY_TIMEOUT_MS": {
@@ -82,6 +82,10 @@
     "TIMON_PREFERRED_BACKEND": {
       "label": "Preferred provider",
       "description": "Provider a new agent, mission or chat runs on when nothing else names one, as long as it is active and signed in. Empty (default) = the first active provider that is signed in."
+    },
+    "TIMON_LLM_POOL": {
+      "label": "Model pool",
+      "description": "Connections and models Timon may move work to when the planned one is unavailable, as JSON lists per kind of work. At each launch it takes a usable one of the same level with the most quota left, and never leaves the list. Empty (default) = the single fallback below."
     },
     "TIMON_FALLBACK_BACKEND": {
       "label": "Fallback backend (last resort)",
@@ -563,7 +567,7 @@
     },
     "TIMON_VAULT_MCP_SERVER": {
       "label": "Notes connector kept for task agents",
-      "description": "Id of one external MCP server, as the MCP page lists it (for example the account connector that serves your notes). Task agents and the librarian keep it; every other account connector stays off for them. Empty = none."
+      "description": "Id of one external MCP server, as Marketplace → MCP connectors lists it (for example the account connector that serves your notes). Task agents and the librarian keep it; every other account connector stays off for them. Empty = none."
     },
     "TIMON_PREAPPROVED_MCP_TOOLS": {
       "label": "MCP tools allowed without asking",
@@ -623,10 +627,6 @@
       "label": "Allow remote access over HTTP",
       "description": "Local development only: without HTTPS, the remote token travels in the clear. Applied when the app restarts. An app served by Docker Compose ignores this setting: it reads TIMON_ALLOW_HTTP from its .env."
     },
-    "VF_DB_PATH": {
-      "label": "video-factory database",
-      "description": "Empty disables the Video Factory connection."
-    },
     "DISPATCHER_INTERVAL_MS": {
       "label": "Kanban dispatcher cadence",
       "unit": "ms"
@@ -677,7 +677,11 @@
     },
     "TIMON_GPT_LIVE_ENABLED": {
       "label": "GPT-Live conversation mode",
-      "description": "Adds a live voice conversation button to the chat composer. Uses the OPENAI_GPT_LIVE_API_KEY secret, billed per minute by OpenAI."
+      "description": "Adds a live voice conversation button to the chat composer. Experimental: it runs on the ChatGPT sign-in of the Codex CLI, on your subscription."
+    },
+    "TIMON_GPT_LIVE_PACE": {
+      "label": "Voice speaking pace",
+      "description": "How quickly the voice talks in a live conversation. It is asked of the voice model when a call opens, so it applies from the next call."
     }
   }
 }

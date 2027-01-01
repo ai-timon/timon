@@ -7,7 +7,7 @@
  * it offers dead models and hides the new ones.
  *
  * The profile therefore declares a `modelsEndpoint`, and this module keeps a refreshed
- * view of it. Three intended properties:
+ * view of it. Four intended properties:
  *
  *   - **The static list stays the fallback reference.** Network down, endpoint
  *     failing, unreadable answer: `profile.models` is served. A discovery that
@@ -20,8 +20,14 @@
  *     of a request: the reads (`discoveredModels`) are synchronous and
  *     return the current state, possibly still empty at the very first call.
  *     The catalogue thus stays readable while the discovery runs.
+ *   - **A restart forgets nothing.** The last list found is kept on disk
+ *     (`model-discovery-cache.ts`) and served until a probe of this run answers:
+ *     a profile that names no model would otherwise refuse, for as long as that
+ *     takes, the models its agents are already set to. It covers the ACP agents
+ *     too: what `acp/models.ts` finds comes through here.
  */
 
+import { discoveryOrigin, readCachedDiscovery, writeCachedDiscovery } from './model-discovery-cache.js';
 import { normalizeDiscoveredModels } from './model-ids.js';
 import type { CatalogModel } from './catalog.js';
 import type { BackendProfile, DiscoveredModel } from './types.js';
@@ -35,8 +41,11 @@ const FETCH_TIMEOUT_MS = 8_000;
 
 type Entry = {
   /** Merged models (discovered + static metadata), or null as long as
-   *  no discovery has succeeded. */
+   *  no discovery has succeeded, in this run or a previous one. */
   models: CatalogModel[] | null;
+  /** Set while `models` is the list a previous run saved: where that list came
+   *  from (`discoveryOrigin`). Undefined once this run found its own. */
+  restoredFrom?: string | null;
   /** Date of the last attempt, success or not — it bounds the
    *  TTL, otherwise a durably failing endpoint would be hit again in a loop. */
   attemptedAt: number;
@@ -67,18 +76,29 @@ function entryOf(id: string): Entry {
   let e = state.get(id);
   if (!e) {
     e = { models: null, attemptedAt: 0, inflight: null, lastError: null };
+    const saved = readCachedDiscovery(id);
+    if (saved) {
+      // Without the profile's metadata: the catalogue grafts it by slug on every read.
+      e.models = saved.models.map((m): CatalogModel => ({ ...m, label: m.slug }));
+      e.restoredFrom = saved.origin;
+    }
     state.set(id, e);
   }
   return e;
 }
 
+/** Forgets what this process learned, as a restart does; the saved lists stay. For tests. */
+export function forgetDiscoveredModels(): void {
+  state.clear();
+}
+
 /**
  * Models discovered for this profile, or null if the discovery gave nothing
- * (never attempted, endpoint missing, failure). The caller then falls back on
- * `profile.models`.
+ * (never attempted, endpoint missing, failure) and no previous run saved a list.
+ * The caller then falls back on `profile.models`.
  */
 export function discoveredModels(profileId: string): CatalogModel[] | null {
-  return state.get(profileId)?.models ?? null;
+  return entryOf(profileId).models;
 }
 
 /** Last discovery error for this profile, for diagnosis purposes. */
@@ -185,8 +205,16 @@ async function fetchSlugs(profile: BackendProfile): Promise<string[]> {
  * a failure leaves the previous state in place and is merely noted.
  */
 export function refreshModels(profile: BackendProfile, force = false, discover?: Discoverer): Promise<void> {
-  if (!profile.modelsEndpoint && !discover) return Promise.resolve();
   const e = entryOf(profile.id);
+  const discoverable = !!profile.modelsEndpoint || !!discover;
+  const origin = discoveryOrigin(profile);
+  // The saved list answers for the source it came from: a profile pointed elsewhere since,
+  // or that no longer discovers anything, must not keep the old offer in front of its own.
+  if (e.restoredFrom !== undefined && (!discoverable || e.restoredFrom !== origin)) {
+    e.models = null;
+    e.restoredFrom = undefined;
+  }
+  if (!discoverable) return Promise.resolve();
   if (e.inflight) return e.inflight;
   if (!force && Date.now() - e.attemptedAt < TTL_MS) return Promise.resolve();
   e.inflight = (async () => {
@@ -194,8 +222,13 @@ export function refreshModels(profile: BackendProfile, force = false, discover?:
       const found = profile.modelsEndpoint
         ? (await fetchSlugs(profile)).map((slug): DiscoveredModel => ({ slug }))
         : await discoverSlugs(discover!);
-      e.models = merge(profile, found);
+      const models = merge(profile, found);
+      e.models = models;
+      e.restoredFrom = undefined;
       e.lastError = null;
+      // What the upstream said, in the catalogue's order: its first model may be the default.
+      const reported = new Map(found.map((m) => [m.slug, m]));
+      writeCachedDiscovery(profile.id, { origin, models: models.map((m) => reported.get(m.slug)!) });
     } catch (err) {
       // Deliberately silent beyond the `lastError` field: an unreachable
       // provider is a mundane event, and the catalogue keeps serving
@@ -214,11 +247,11 @@ export function refreshModels(profile: BackendProfile, force = false, discover?:
 
 /**
  * Launches (without waiting) the refresh of every profile that exposes an
- * endpoint, or whose dialect can query its CLI. Called at boot and on each read of the catalogue: the read returns
+ * endpoint, or whose dialect can query its CLI; `refreshModels` leaves the others alone. Called at boot and on each read of the catalogue: the read returns
  * the current state right away, the next one will benefit from the result.
  */
 export function refreshAll(sources: DiscoverySource[], force = false): void {
   for (const { profile, discover } of sources) {
-    if (profile.modelsEndpoint || discover) void refreshModels(profile, force, discover);
+    void refreshModels(profile, force, discover);
   }
 }

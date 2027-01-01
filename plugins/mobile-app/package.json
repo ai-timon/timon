@@ -1,0 +1,52 @@
+{
+  "name": "@timon-ai/plugin-mobile-app",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "timon-remote-phone",
+    "apiVersion": 38,
+    "categories": ["communication"],
+    "kind": ["behavior"],
+    "label": "Mobile app",
+    "description": "Follow your agents and answer them from the Timon mobile app.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "keywords": ["phone", "mobile", "ios", "android", "relay", "remote"],
+    "homepage": "https://docs.timon-ai.com/usage/mobile-app",
+    "permissions": [
+      "storage",
+      "http:outbound",
+      "events:subscribe",
+      "missions:read",
+      "plugins:read",
+      "questions:read"
+    ],
+    "http": {
+      "hosts": [
+        { "host": "relay.timon-ai.com", "why": "Reach the relay Timon runs, when you choose it. It carries encrypted messages only." },
+        { "host": "api.cloudflare.com", "why": "Set up or update your own relay on your Cloudflare account, with the key you paste. The key is not kept." },
+        { "host": "*.workers.dev", "why": "Reach your own Cloudflare relay, at the workers.dev address created on your account." },
+        { "host": "exp.host", "why": "Notify the phones that asked for it, without any text of your conversations." }
+      ]
+    },
+    "system": ["identity", "kit", "missions", "workers"],
+    "client": {
+      "slots": ["settings.section"],
+      "external": ["react", "@timon/ui", "@timon/api", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": { "required": false }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "kitSettings": {
+    "notANumber": "Enter a number",
+    "wholeNumber": "Enter a whole number",
+    "between": "Enter a number from {min} to {max}",
+    "atLeast": "Enter {min} or more",
+    "atMost": "Enter {max} or less",
+    "custom": "Custom",
+    "moreChoices": "More choices",
+    "decrease": "Decrease",
+    "increase": "Increase",
+    "otherColor": "Other color",
+    "seeMore": "See more",
+    "seeLess": "See less",
+    "unsaved": "Unsaved changes",
+    "changes": "{count, plural, one {# change} other {# changes}}",
+    "save": "Save"
+  }
+}

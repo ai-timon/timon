@@ -18,8 +18,8 @@ import { config } from './config/load.js';
 import { dbApi } from './db.js';
 import { authIsRequired } from './plugins-bundled/http/auth.js';
 import { getHost } from './host/index.js';
-import { tailscaleCliOpts } from './host/tailscale-cli.js';
-import type { ExecResult } from './host/types.js';
+import { tailscaleCliOpts, tailscaleVpnConnected } from './host/tailscale-cli.js';
+import type { ExecResult, Host } from './host/types.js';
 import { whichBin } from './doctor.js';
 import { installCommandFor, linuxRelease, readOsRelease, type Machine } from './host/machine.js';
 
@@ -46,8 +46,11 @@ function isTailscaleAddress(address: string): boolean {
   return a === 100 && b >= 64 && b <= 127;
 }
 
+/** Reads the host the way `listen-hosts.ts` binds it, so the tab never reports
+ *  as exposed a `[::1]` or `LOCALHOST` listener that is loopback-only. */
 export function isLoopbackHost(host: string): boolean {
-  return LOOPBACK.has(host);
+  const trimmed = host.trim().toLowerCase();
+  return LOOPBACK.has(trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1) : trimmed);
 }
 
 export type NetworkAddress = {
@@ -100,11 +103,16 @@ export type TailscaleReport = {
   installCommand: string | null;
   /** `BackendState`: `Running`, `Stopped`, `NeedsLogin`… `null` if unreadable. */
   state: string | null;
+  /** The CLI gave no answer, but macOS lists Tailscale's VPN as connected: the
+   *  state, name, addresses, `serve` and `funnel` are unknown, not empty. */
+  vpnConnected: boolean;
   /** This node's name on the tailnet, trailing dot stripped. */
   dnsName: string | null;
   addresses: string[];
   /** `tailscale serve` handlers, empty when nothing is served. */
   serve: ServeHandler[];
+  /** The `host:port` pairs of the serve config open to the internet (Funnel). */
+  funnel: string[];
   /** What the CLI printed instead of the JSON asked for (exit 0), `null` otherwise. */
   error: string | null;
 };
@@ -114,28 +122,29 @@ const TAILSCALE_TIMEOUT_MS = 10_000;
 /** `tailscale status --json`, tolerant of every way it can fail: an absent
  *  binary, a stopped daemon and a version that changed its output all mean the
  *  same thing to the tab — no tailnet fact to show, and no error to raise. */
-function tailscaleJson(bin: string, args: string[]): unknown | null {
-  const read = readTailscaleJson(bin, args);
+function tailscaleJson(host: Pick<Host, 'exec'>, bin: string, args: string[]): unknown | null {
+  const read = readTailscaleJson(host, bin, args);
   return read.ok ? read.value : null;
 }
 
 /**
  * Same, but tells apart the one failure the tab must show: an exit 0 with a
  * text that is not JSON — the macOS app bundle started as its GUI says so
- * there, and reading it as "not connected" would hide why.
+ * there, and reading it as "not connected" would hide why. `silent`: it
+ * failed without an answer (stderr may hold the host's note on the signal).
  */
-function readTailscaleJson(bin: string, args: string[]): { ok: true; value: unknown } | { ok: false; error: string | null } {
+function readTailscaleJson(host: Pick<Host, 'exec'>, bin: string, args: string[]): { ok: true; value: unknown } | { ok: false; error: string | null; silent: boolean } {
   let r: ExecResult;
   try {
-    r = getHost().exec(bin, args, tailscaleCliOpts(bin, { timeout: TAILSCALE_TIMEOUT_MS }));
+    r = host.exec(bin, args, tailscaleCliOpts(bin, { timeout: TAILSCALE_TIMEOUT_MS }));
   } catch {
-    return { ok: false, error: null };
+    return { ok: false, error: null, silent: true };
   }
-  if (r.code !== 0) return { ok: false, error: null };
+  if (r.code !== 0) return { ok: false, error: null, silent: r.stdout.trim() === '' };
   try {
     return { ok: true, value: JSON.parse(r.stdout) as unknown };
   } catch {
-    return { ok: false, error: unreadableOutput(r.stdout, r.stderr) };
+    return { ok: false, error: unreadableOutput(r.stdout, r.stderr), silent: false };
   }
 }
 
@@ -178,6 +187,13 @@ export function parseTailscaleServe(payload: unknown): ServeHandler[] {
   return rows;
 }
 
+/** The `host:port` pairs of a serve config that are open to the internet. */
+export function parseTailscaleFunnel(payload: unknown): string[] {
+  const allowed = (payload as { AllowFunnel?: Record<string, unknown> } | null)?.AllowFunnel;
+  if (!allowed || typeof allowed !== 'object') return [];
+  return Object.entries(allowed).filter(([, on]) => on === true).map(([host]) => host);
+}
+
 /** The two facts `installCommandFor` needs, read on the daemon's machine —
  *  the same pair `diagnose()` builds, and for the same reason: the install
  *  command depends on the distribution, not on the browser asking. */
@@ -186,20 +202,26 @@ export function hostMachine(): Machine {
   return { platform: process.platform, packageManager: linux?.packageManager ?? null };
 }
 
-export function tailscaleReport(): TailscaleReport {
-  const base = { platform: process.platform, installCommand: installCommandFor('tailscale', hostMachine()) };
-  const { path } = whichBin('tailscale', config().host.binaries);
-  if (!path) return { installed: false, ...base, state: null, dnsName: null, addresses: [], serve: [], error: null };
-  const read = readTailscaleJson(path, ['status', '--json']);
+export function tailscaleReport(
+  path: string | null = whichBin('tailscale', config().host.binaries).path,
+  host: Pick<Host, 'exec'> = getHost(),
+  platform: NodeJS.Platform = process.platform,
+): TailscaleReport {
+  const base = { platform, installCommand: installCommandFor('tailscale', hostMachine()) };
+  if (!path) return { installed: false, ...base, state: null, vpnConnected: false, dnsName: null, addresses: [], serve: [], funnel: [], error: null };
+  const read = readTailscaleJson(host, path, ['status', '--json']);
   const status = parseTailscaleStatus(read.ok ? read.value : null);
+  // Only ask once the backend is up: on a stopped tailscaled this call
+  // blocks until its own timeout for an answer we already know is empty.
+  const served = status.state === 'Running' ? tailscaleJson(host, path, ['serve', 'status', '--json']) : null;
   return {
     installed: true,
     ...base,
     ...status,
+    vpnConnected: !read.ok && read.silent && tailscaleVpnConnected(host, platform),
     error: read.ok ? null : read.error,
-    // Only ask once the backend is up: on a stopped tailscaled this call
-    // blocks until its own timeout for an answer we already know is empty.
-    serve: status.state === 'Running' ? parseTailscaleServe(tailscaleJson(path, ['serve', 'status', '--json'])) : [],
+    serve: parseTailscaleServe(served),
+    funnel: parseTailscaleFunnel(served),
   };
 }
 

@@ -149,12 +149,16 @@ export function mergeOlderMessages<T extends { id: string }>(older: readonly T[]
   return [...head, ...current.filter((message) => !moved.has(message.id))];
 }
 
-/** The context windows of the prelude, also under the short slug the gauge asks with. */
+/**
+ * The context windows of the prelude, also under the short slug the gauge asks
+ * with. A window reported under that very key wins over the alias of a variant,
+ * whatever the order of the keys.
+ */
 export function contextWindowsWithShortKeys(windows: Record<string, number>, short: (slug: string) => string): Record<string, number> {
-  const out: Record<string, number> = {};
+  const out: Record<string, number> = { ...windows };
   for (const [key, value] of Object.entries(windows)) {
-    out[key] = value;
-    out[short(key)] = value;
+    const alias = short(key);
+    if (!Object.hasOwn(windows, alias)) out[alias] = value;
   }
   return out;
 }

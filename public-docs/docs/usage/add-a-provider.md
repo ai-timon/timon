@@ -13,10 +13,14 @@ You can add a language-model provider yourself — no plugin, no restart. It wor
 If your provider speaks neither, there are three ways forward:
 
 - **It is an agent of the [ACP registry](../plugins/providers.md#agents-from-the-acp-registry)** (opencode, Hermes, Cursor, [Mistral Vibe](mistral-vibe.md)… as listed there): open **Settings → AI models → Providers**, choose **Add a provider**, then **From the catalog**, pick it, and Timon downloads, checks and runs it for you. No plugin to write.
-- **Someone already wrote a provider plugin for it**: install it from the Plugins gallery. The install sheet shows the program it will launch, with the path Timon found on your machine, and one tick allows exactly that program.
+- **Someone already wrote a provider plugin for it**: install it from Marketplace. The install sheet shows the program it will launch, with the path Timon found on your machine, and one tick allows exactly that program.
 - **You want to share your endpoint, or write a provider yourself**: [Write a provider](../plugins/providers.md) covers sharing a declarative pack with no code, and writing a provider for a CLI, an ACP agent or a remote service.
 
 Adding or removing a backend is reserved to a superadmin, and to a person: a backend decides where the prompts of every mission run on it are sent, so an agent is refused even when its account is a superadmin's.
+
+## Ollama on this computer
+
+Timon detects the Ollama program on the computer running its service. Start Ollama on its default port (11434) and download a model that supports tools and the Responses API. Timon uses the Codex CLI to run the agent against that local endpoint. This requires neither a ChatGPT account nor an Ollama Cloud key. Choose a downloaded model to keep prompts local. Models marked as cloud models run on an external service.
 
 ## From Settings
 
@@ -35,8 +39,11 @@ On third-party Anthropic-compatible endpoints, Timon turns off Claude Code's Too
 
 - the endpoint answers and accepts the key — the models it lists are proposed alongside the ones you entered;
 - the endpoint answers but refuses the key;
+- the key is a management key, which cannot run a model (OpenRouter only): create a regular API key and use that one;
 - nothing answers at this address;
 - the endpoint answers with another status (often `404`: it has no model listing). The key could not be checked, which does not mean it is wrong.
+
+OpenRouter lists its models to anyone, with or without a valid key. For an OpenRouter address, **Test** therefore makes a second call, to the endpoint that describes the key.
 
 **Add this provider** saves it and opens its page in the list of providers. It is selectable immediately, in every place where you choose a model. On that page, **Models** changes its models, and **Settings** its name, picture and, under **Advanced**, its address and key. Leave the key field empty to keep the saved key. **Remove this provider**, in **Settings**, also deletes its key from the vault.
 

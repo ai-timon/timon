@@ -38,12 +38,14 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watchFil
 import { join, resolve, sep } from 'node:path';
 import type { Context, Fiber } from '@deepseek-ai/cordis';
 import { z } from 'zod';
-import { CONFIG_FILE } from '../config/load.js';
+import { CONFIG_FILE, editionPreset } from '../config/load.js';
 import { ModuleSettingSchema, type ModuleSetting } from '../config/schema.js';
+import { getHost } from '../host/index.js';
 import { PLUGINS_DIR } from '../paths.js';
-import { fixedComposition, withCompositionWrite } from '../license/capabilities.js';
-import { licenseState } from '../license/runtime.js';
+import type { Assert } from '../type-equality.js';
+import { covers, fixedComposition, licenseCurrentlyValid, licenseState, withCompositionWrite } from '../license/index.js';
 import { BundleRegistry } from './bundles.js';
+import { boundPluginPackage } from './package-binding.js';
 import { CoverRegistry } from './covers.js';
 import { dictationHostProblem, forbiddenInject, readManifest, type ManifestErrorCode, type PluginManifest } from './manifest.js';
 import { parseTeamDocument, type TeamDocument } from './team-document.js';
@@ -56,9 +58,15 @@ import { settlePluginTree } from './plugin-activity.js';
 import type { PluginInactiveCause } from './plugin-standby.js';
 import { closePluginMcpAttachRequests, reconcilePluginMcpConsents } from './mcp-attach.js';
 import { currentNodeRuntime, nodeEngineProblem, nodeEngineRange, type NodeRuntimeFacts } from './node-engine.js';
+import { degradation, PACKAGE_RECOMMENDS } from '../kernel/degradation.js';
+import { canonicalizeIds, formerModuleId, packagedSettings, SOLD_PACKAGES } from '../kernel/legacy-ids.js';
+import { loadSystemAreas, systemAccess, systemRefusal } from '../system-api/index.js';
 import { PLUGIN_PUBLIC_KEYS, type PluginPublicKey } from './pubkey.js';
-import { verifyPluginDirectory } from './signature.js';
+import { verifyPluginDirectory, type PluginSignature } from './signature.js';
+import { marketplaceKeys } from './marketplace/envelope.js';
+import type { RevocationSubject, RevocationVerdict } from './marketplace/revocation.js';
 import type { BuiltinTrust, ResolvedBuiltin } from './builtin.js';
+import { dependencyOrder, unmetDependency, unmetHost, type RunningVersions } from './dependencies.js';
 import { mountProviderPack, type PackProfileStatus } from './provider-pack.js';
 import { entryUrl, evictRequireCache, treeStamp } from './hot-reload.js';
 import { setPluginSource } from '../kernel/rejection-guard.js';
@@ -73,8 +81,22 @@ import { beginProviderSwap, HotUpdateRefusedError, inactiveProfiles, installedPr
  * `id`, so two packages claiming the same id would silently trample each other;
  * the second is rejected, never merged. `node-engine`: the package's
  * `engines.node` excludes the Node the daemon runs on (TODO #763).
+ * `migration`: the plugin's own database could not be brought to its version.
+ * `revoked` (API 38): the marketplace's signed revocation list names the
+ * package, its version, its publisher key or its hash; it stays installed and
+ * keeps its data, it just never runs (`revocationSubject`, option `revocations`).
+ * `dependency` (API 38): something its manifest `requires` does not run, or is
+ * too old (`dependencies.ts`); it stays installed and starts once that does.
+ *
+ * The SDK publishes these as `PluginSkipReason`, held equal at compilation
+ * (`manifest-contract-guards.ts`): renaming one changes `/api/capabilities`.
  */
-export type PluginSkipCode = ManifestErrorCode | 'import' | 'duplicate-id' | 'unsigned' | 'tampered' | 'unlicensed' | 'node-engine';
+export const PLUGIN_SKIP_CODES = [
+  'manifest', 'api-version', 'forbidden-inject', 'import', 'duplicate-id', 'unsigned', 'tampered', 'unlicensed',
+  'node-engine', 'migration', 'revoked', 'dependency',
+] as const;
+export type PluginSkipCode = (typeof PLUGIN_SKIP_CODES)[number];
+type _ManifestCodesAreSkipCodes = Assert<ManifestErrorCode extends PluginSkipCode ? true : false>;
 
 export type PluginState = 'active' | 'failed' | 'disabled' | 'skipped';
 
@@ -114,6 +136,8 @@ export type PluginStatus = {
    * installed package.
    */
   builtin?: true;
+  /** It runs, but a missing host capability takes part of it away (`kernel/degradation.ts`). */
+  warning?: string;
 };
 
 /** What a third-party plugin exports from its host half (§10.3). */
@@ -123,7 +147,7 @@ type PluginModule = {
   apply?: (ctx: PluginContext, config: Record<string, unknown>) => void | Promise<void>;
 };
 
-type Discovered = ({
+export type Discovered = ({
   pkg: string;
   dir: string;
   version: string;
@@ -162,6 +186,45 @@ export function installedPackages(root: string = PLUGINS_DIR): string[] {
   }
 }
 
+/** The id a package folder declares, `null` when it has no readable manifest. */
+export function declaredPluginId(dir: string): string | null {
+  try {
+    const res = readManifest(readJson(join(dir, 'package.json')));
+    return res.ok ? res.manifest.id : null;
+  } catch { return null; }
+}
+
+/** Installed packages other than `except` whose manifest declares `id`. */
+export function otherClaimants(root: string, id: string, except: string): string[] {
+  return installedPackages(root).filter((pkg) => pkg !== except && declaredPluginId(join(root, 'node_modules', pkg)) === id);
+}
+
+/** Which package is on record for an id (`package-binding.ts`), `null` when none is. */
+export type PluginHolder = (id: string) => string | null;
+
+const recordedHolder: PluginHolder = (id) => boundPluginPackage(id)?.pkg ?? null;
+
+/**
+ * Installed packages, the one on record for its id first. Two packages claiming
+ * one id never settle it on their npm names: the one that holds what was granted
+ * keeps it until it leaves. The record is read only when two of them meet.
+ */
+function holdersFirst(root: string, packages: string[], holderOf: PluginHolder): string[] {
+  const claims = new Map<string, string[]>();
+  for (const pkg of packages) {
+    const id = declaredPluginId(join(root, 'node_modules', pkg));
+    if (id !== null) claims.set(id, [...(claims.get(id) ?? []), pkg]);
+  }
+  const holders = new Set<string>();
+  for (const [id, claimants] of claims) {
+    if (claimants.length < 2) continue;
+    const held = holderOf(id);
+    if (held !== null && claimants.includes(held)) holders.add(held);
+  }
+  if (holders.size === 0) return packages;
+  return [...packages.filter((p) => holders.has(p)), ...packages.filter((p) => !holders.has(p))];
+}
+
 /**
  * Reads installed packages and validates their manifests without importing a
  * line of their code. This is P.1's requirement: a manifest must never be
@@ -172,14 +235,19 @@ export function installedPackages(root: string = PLUGINS_DIR): string[] {
  *
  * Built-in plugins are read FIRST, so their ids win: a user who also
  * installed one under `~/.timon/plugins/` sees that copy refused as a
- * duplicate, with the way to remove it.
+ * duplicate, with the way to remove it. Between two installed packages, the one
+ * on record for the id wins (`holdersFirst`).
  */
-export function discoverPlugins(root: string = PLUGINS_DIR, builtins: readonly ResolvedBuiltin[] = []): Discovered[] {
+export function discoverPlugins(
+  root: string = PLUGINS_DIR,
+  builtins: readonly ResolvedBuiltin[] = [],
+  holderOf: PluginHolder = recordedHolder,
+): Discovered[] {
   const out: Discovered[] = [];
   const seen = new Map<string, { pkg: string; builtin: boolean }>();
   const sources = [
     ...builtins.map((b) => ({ pkg: b.pkg, dir: b.dir, builtin: b.trust, offByDefault: b.enabledByDefault === false })),
-    ...installedPackages(root).map((pkg) => ({ pkg, dir: join(root, 'node_modules', pkg), builtin: undefined, offByDefault: false })),
+    ...holdersFirst(root, installedPackages(root), holderOf).map((pkg) => ({ pkg, dir: join(root, 'node_modules', pkg), builtin: undefined, offByDefault: false })),
   ];
   for (const { pkg, dir, builtin, offByDefault } of sources) {
     const file = join(dir, 'package.json');
@@ -207,7 +275,7 @@ export function discoverPlugins(root: string = PLUGINS_DIR, builtins: readonly R
     if (previous) {
       const message = previous.builtin
         ? `\`${res.manifest.id}\` is built into Timon, which runs its own copy — this one is ignored and can be removed with \`timon plugin remove ${pkg}\``
-        : `id \`${res.manifest.id}\` is already claimed by \`${previous.pkg}\` — two plugins cannot share an id (storage, routes, and data directory depend on it)`;
+        : `id \`${res.manifest.id}\` is already claimed by \`${previous.pkg}\` — two plugins cannot share an id (storage, routes, and data directory depend on it). Remove one of the two (\`timon plugin remove ${pkg}\` drops this one)`;
       out.push({ pkg, dir, version, refusal: { code: 'duplicate-id', message }, builtin });
       continue;
     }
@@ -371,6 +439,17 @@ export function teamDocumentProblem(dir: string, manifest: Pick<PluginManifest, 
 }
 
 /**
+ * What the config still says, under `modules`, of the modules that became
+ * packages. The preset of the edition counts too, and the user's file wins
+ * over it, as for any module.
+ */
+export function formerModuleSettings(raw: { modules?: unknown; edition?: unknown }): Record<string, unknown> {
+  const table = (value: unknown) => (typeof value === 'object' && value !== null ? canonicalizeIds({ ...value as Record<string, unknown> }) : {});
+  const preset = typeof raw.edition === 'string' ? editionPreset(raw.edition) : {};
+  return packagedSettings({ ...table(preset['modules']), ...table(raw.modules) });
+}
+
+/**
  * Re-reads `plugins` FROM DISK on every call.
  *
  * Not `config()`: daemon configuration is memoized for the process lifetime,
@@ -385,8 +464,11 @@ export function teamDocumentProblem(dir: string, manifest: Pick<PluginManifest, 
 export function configuredPlugins(file: string = CONFIG_FILE): Record<string, ModuleSetting> {
   if (!existsSync(file)) return {};
   try {
-    const raw = readJson(file) as { plugins?: unknown };
-    const parsed = z.record(z.string(), ModuleSettingSchema).safeParse(raw.plugins ?? {});
+    const raw = readJson(file) as { plugins?: unknown; modules?: unknown; edition?: unknown };
+    const former = formerModuleSettings(raw);
+    const parsed = z.record(z.string(), ModuleSettingSchema).safeParse(
+      typeof raw.plugins === 'object' && raw.plugins !== null ? { ...former, ...raw.plugins } : raw.plugins ?? former,
+    );
     if (parsed.success) return parsed.data;
     console.warn(`[plugins] invalid \`plugins\` section in ${file} — ignored`);
   } catch (err) {
@@ -402,7 +484,8 @@ export function configuredPlugins(file: string = CONFIG_FILE): Record<string, Mo
  * `timon plugin add` of a bundle (§10.12), not an option of the child plugin.
  * Leaving it in would hand a plugin a key it never declared AND make the
  * marker part of `signature()` below — writing or clearing provenance would
- * then remount a perfectly running plugin.
+ * then remount a perfectly running plugin. `removed` (`removed-builtins.ts`) is
+ * the same kind of note.
  */
 /**
  * Does this plugin replace the whole interface? Read on both fields: the
@@ -431,8 +514,53 @@ export function licenseFeaturesRefusal(id: string, missing: readonly string[]): 
 function settingOf(v: ModuleSetting | undefined, offByDefault = false): { enabled: boolean; config: Record<string, unknown> } {
   if (v === undefined || v === 'auto') return { enabled: !offByDefault, config: {} };
   if (typeof v === 'boolean') return { enabled: v, config: {} };
-  const { enabled, installedBy: _installedBy, ...rest } = v as Record<string, unknown>;
+  const { enabled, installedBy: _installedBy, removed: _removed, ...rest } = v as Record<string, unknown>;
   return { enabled: offByDefault ? enabled === true : enabled !== false, config: rest };
+}
+
+const isForcedOn = (v: ModuleSetting | undefined): boolean => v === true || (typeof v === 'object' && v !== null && v.enabled === true);
+
+/** What the loader asks of the revocation list in force (`marketplace/revocation-watch.ts`). */
+export type RevocationChecker = { isRevoked(subject: RevocationSubject): RevocationVerdict };
+
+/**
+ * What the marketplace revocation list can name of an installed package
+ * (CDC F-UPD-6, F-UPD-7), from the signature its admission verified; `null`
+ * for a package without one, which no entry can reach.
+ *
+ * The content hash and the keys are read whatever the package came through
+ * (a file, a folder): they designate exactly what the marketplace signed. The
+ * id and version only count for a package a marketplace key signed: ids are
+ * not reserved outside the marketplace, and a `(id, *)` entry must never
+ * switch off the private plugin of someone who happened to pick the same id.
+ */
+export function revocationSubject(
+  id: string,
+  version: string,
+  signature: PluginSignature | null,
+  keys: readonly PluginPublicKey[],
+): RevocationSubject | null {
+  if (!signature) return null;
+  return {
+    contentHash: signature.hash,
+    keyId: signature.keyId,
+    ...(signature.publisher ? { publisherKeyId: signature.publisher.keyId } : {}),
+    ...(isMarketplaceKey(signature.keyId, keys) ? { id, version } : {}),
+  };
+}
+
+/** A key of the registry flagged `marketplace: true`. */
+export function isMarketplaceKey(keyId: string, keys: readonly PluginPublicKey[]): boolean {
+  return marketplaceKeys(keys).some((key) => key.keyId === keyId);
+}
+
+/**
+ * Whether an installed package came from the marketplace: its admitted
+ * signature is a marketplace key's. A revoked one still counts — the list
+ * must keep being read for its revocation to be lifted (decision 8).
+ */
+export function fromMarketplace(record: Pick<PluginStatus, 'signature' | 'builtin'>, keys: readonly PluginPublicKey[]): boolean {
+  return record.builtin !== true && record.signature !== null && isMarketplaceKey(record.signature.keyId, keys);
 }
 
 /** The package loaded under an id. Trust as this pass judged it, not as a list shows it. */
@@ -486,6 +614,12 @@ export type PluginLoaderOptions = {
   settlePackage?: (id: string, pkg: PluginPackageIdentity) => void;
   /** Injectable keys for tests and rotation. */
   publicKeys?: readonly PluginPublicKey[];
+  /**
+   * The marketplace revocation list in force, re-read on every update: a
+   * package it names is `skipped:revoked`, unmounted like a disabled one and
+   * left installed with its data. Absent or `null`: nothing is revoked.
+   */
+  revocations?: () => RevocationChecker | null;
   /** Re-read on every update so developer mode follows the config. */
   allowUnsigned?: () => boolean;
   /** Allowlist from the license verified before boot. */
@@ -507,7 +641,7 @@ export type PluginLoaderOptions = {
   /**
    * Plugins shipped with the product, re-resolved on every update so a file
    * altered while the daemon runs loses its trust. The daemon passes
-   * `resolveBuiltins`; none by default, so a test tree sees only its fixtures.
+   * `presentBuiltins`; none by default, so a test tree sees only its fixtures.
    */
   builtins?: () => readonly ResolvedBuiltin[];
   /**
@@ -517,6 +651,13 @@ export type PluginLoaderOptions = {
    * model missions: nothing is ever in flight.
    */
   backendsInFlight?: () => ReadonlySet<string>;
+  /**
+   * The bundled modules running now, by id, with the version of Timon they are
+   * part of: what `requires` finds under `@timon/…`. Absent: none.
+   */
+  modules?: () => RunningVersions;
+  /** What the machine offers, read against `hostCapabilities`. The host adapter's own unless a test injects one. */
+  hostCapabilities?: () => readonly string[];
   /** The Node host halves run on, read against `engines.node`. This process's own unless a test injects one. */
   runtime?: NodeRuntimeFacts;
 };
@@ -612,6 +753,9 @@ export class PluginLoader {
       return [dir, treeStamp(dir)] as const;
     }));
     const discovered = discoverPlugins(this.dir, this.opts.builtins?.() ?? []);
+    const keys = this.opts.publicKeys ?? PLUGIN_PUBLIC_KEYS;
+    // Read once: every package of a pass is judged against the same list.
+    const revocations = this.opts.revocations?.() ?? null;
     // Rebuilt by this pass: a plugin disabled, removed or skipped while its
     // update waited must not keep the retry timer alive.
     this.deferred.clear();
@@ -619,7 +763,11 @@ export class PluginLoader {
     const keep = new Set<string>();
     const covered = new Set<string>();
 
-    for (const d of discovered) {
+    const modules = this.opts.modules?.() ?? new Map<string, string>();
+    // What a plugin requires is settled before it, so that its state is known.
+    const { ordered, loops } = dependencyOrder(discovered, (d) => ('refusal' in d ? null : d.manifest));
+
+    for (const d of ordered) {
       if ('refusal' in d) {
         // A rejected package has no reliable id: index it by its npm name.
         await this.unmount(d.pkg);
@@ -641,7 +789,7 @@ export class PluginLoader {
       // Admission before the license gate so `signed` is known even on an
       // unlicensed skip — the gallery's Verified tab is about the signature,
       // not about whether this install may run the plugin.
-      const admission = verifyPluginDirectory(d.dir, this.opts.publicKeys ?? PLUGIN_PUBLIC_KEYS);
+      const admission = verifyPluginDirectory(d.dir, keys);
       const base: PluginStatus = {
         id, pkg: d.pkg, dir: d.dir, version: d.version,
         state: 'active', reason: null, error: null,
@@ -657,10 +805,37 @@ export class PluginLoader {
       const trusted = d.builtin?.ok === true;
       const untrusted = d.builtin && !d.builtin.ok ? `built-in plugin not vouched for by the release (${d.builtin.message}); ` : '';
 
+      // First of the refusals: whatever else holds the package back, the card
+      // must say Timon revoked it. A built-in ships with the release, which a
+      // new release replaces; the list does not reach it. Nothing is settled
+      // and nothing is deleted: its data waits for a lifted revocation.
+      const subject = trusted ? null : revocationSubject(id, d.version, admission.ok ? admission.signature : null, keys);
+      const verdict = subject && revocations ? revocations.isRevoked(subject) : null;
+      if (verdict?.revoked) {
+        await this.unmount(id);
+        records.push({ ...base, state: 'skipped', reason: 'skipped:revoked', error: verdict.message });
+        console.warn(`[plugins] ${id}@${d.version} revoked by the marketplace (${verdict.entryId}, ${verdict.reason}): ${verdict.message}`);
+        continue;
+      }
+
       if (!trusted && fixedComposition(licenseState())) {
         await this.unmount(id);
         records.push({ ...base, state: 'skipped', reason: 'skipped:unlicensed', error: 'This licence has a fixed bundled composition; external plugins cannot run.' });
         continue;
+      }
+      // A module that became a package stays what the offer includes or not, shipped or installed.
+      const former = formerModuleId(id);
+      if (former) {
+        const state = licenseState();
+        // The two rules of `planEntries`: a fixed composition names all it runs, any other only what is sold.
+        const included = fixedComposition(state)
+          ? licenseCurrentlyValid(state) && state.modules !== '*' && covers(state.modules, former)
+          : !SOLD_PACKAGES.includes(former) || covers(state.modules, former);
+        if (!included) {
+          await this.unmount(id);
+          records.push({ ...base, state: 'skipped', reason: 'skipped:unlicensed', error: 'not included in this licence' });
+          continue;
+        }
       }
       // Before the signature admission on purpose: developer mode lets an
       // unsigned package through, and must not open the whole interface with it.
@@ -699,6 +874,16 @@ export class PluginLoader {
         await this.unmount(id);
         records.push({ ...base, state: 'skipped', reason: `skipped:${admission.code}`, error: untrusted + admission.message });
         console.warn(`[plugins] ${id} ignored (${admission.code}): ${untrusted}${admission.message}`);
+        continue;
+      }
+
+      // Read from who vouches for the files, never from the manifest: neither an
+      // ordinary signature nor developer mode opens the daemon's internals.
+      const internal = systemRefusal(id, d.manifest.system, systemAccess({ shipped: trusted, keyId: base.signature?.keyId ?? null }, keys));
+      if (internal) {
+        await this.unmount(id);
+        records.push({ ...base, state: 'skipped', reason: 'skipped:forbidden-inject', error: internal });
+        console.warn(`[plugins] ${id} ignored (forbidden-inject): ${internal}`);
         continue;
       }
 
@@ -742,6 +927,22 @@ export class PluginLoader {
         records.push({ ...base, state: 'disabled', reason: neverEnabled ? 'built in but switched off until you enable it' : 'disabled in timon.config.json' });
         continue;
       }
+
+      // After the switch on purpose: a plugin nobody wants on is "disabled",
+      // whatever it lacks. Its data and its grants wait, as for a revoked one.
+      // As for a module, a person who switched it on by hand knows better than the detection.
+      const forced = isForcedOn(wanted[id]);
+      const offered = this.opts.hostCapabilities ?? (() => getHost().capabilities());
+      const unmet = unmetDependency(d.manifest, records, modules, loops.get(id))
+        ?? (forced || !d.manifest.hostCapabilities ? null : unmetHost(d.manifest, offered()));
+      if (unmet) {
+        await this.unmount(id);
+        records.push({ ...base, state: 'skipped', reason: 'skipped:dependency', error: unmet });
+        console.warn(`[plugins] ${id} ignored (dependency): ${unmet}`);
+        continue;
+      }
+      const reduced = Object.hasOwn(PACKAGE_RECOMMENDS, id) ? degradation({ recommends: PACKAGE_RECOMMENDS[id] }, new Set(offered())) : null;
+      if (reduced) base.warning = reduced;
 
       keep.add(id);
       // Lets an unhandled rejection from its files be put on its name. Not
@@ -852,6 +1053,10 @@ export class PluginLoader {
     for (const before of this.records) {
       if (before.manifest && !onDisk.has(before.pkg)) this.opts.onRemoved?.(before.id);
     }
+
+    // Dependencies set the order of the pass, not the one people read.
+    const listed = new Map(discovered.map((d, index) => [d.pkg, index]));
+    records.sort((a, b) => listed.get(a.pkg)! - listed.get(b.pkg)!);
 
     this.records = records;
     this.settleActivity(records);
@@ -1065,12 +1270,22 @@ export class PluginLoader {
       httpHosts: manifest.permissions.includes('http:outbound') ? manifest.http?.hosts.map(({ host }) => host) : undefined,
       mcpServers: manifest.permissions.includes('mcp:attach') ? manifest.mcpServers : undefined,
     });
+    let system: Awaited<ReturnType<typeof loadSystemAreas>> | undefined;
+    try {
+      // Admission granted them (`systemRefusal`).
+      if (manifest.system) system = await loadSystemAreas(manifest.system);
+    } catch (err) {
+      setPluginSpawnStanding(id, null);
+      closeSql?.close();
+      closePublicPaths?.();
+      return this.fail(id, 'failed', `system API not ready: ${(err as Error).message}`);
+    }
     // Isolated context: even an `inject` that escaped the check resolves no
     // internal service (second line of defense, see P.2).
     const fiber = isolateForPlugin(this.root).plugin({
       name: `plugin:${id}`,
       apply: (ctx: Context) => apply(
-        createPluginContext(ctx, { manifest, version, config, builtin, publisher, developer, sqlDb: sqlFacade }, this.opts.host),
+        createPluginContext(ctx, { manifest, version, config, builtin, publisher, developer, sqlDb: sqlFacade, system: system?.open({ pluginId: id, root: this.root, ctx }) }, this.opts.host),
         config,
       ),
     });

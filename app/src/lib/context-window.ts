@@ -1,6 +1,6 @@
 /**
  * A context window as a person types it in Settings → AI models → Providers: `200k`,
- * `1M`, `1.05m`, `128000`, `128 000`. Kept apart from the form so the parsing
+ * `1M`, `1.05m`, `128000`, `128 000`, `128,000`. Kept apart from the form so the parsing
  * is tested without a DOM (TODO #175).
  */
 
@@ -13,8 +13,12 @@ export const CONTEXT_WINDOW_MAX = 100_000_000;
  * or `undefined` when the text is not a window the daemon would accept.
  */
 export function parseContextWindow(text: string): number | null | undefined {
-  const compact = text.trim().replace(/[\s_]/g, '').replace(',', '.').toLowerCase();
-  if (!compact) return null;
+  const typed = text.replace(/[\s_]/g, '').toLowerCase();
+  if (!typed) return null;
+  // `128,000` groups thousands, `1,5M` is a decimal comma. A leading zero is
+  // never a group: `0,050M` stays 0.05M.
+  const grouped = /^[1-9]\d{0,2}(?:,\d{3})+[km]?(?:tokens?)?$/.test(typed);
+  const compact = grouped ? typed.replace(/,/g, '') : typed.replace(',', '.');
   const match = /^(\d+(?:\.\d+)?)([km]?)(?:tokens?)?$/.exec(compact);
   if (!match) return undefined;
   const unit = match[2] === 'm' ? 1_000_000 : match[2] === 'k' ? 1_000 : 1;

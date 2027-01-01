@@ -32,6 +32,34 @@ test('plain text: links keep their words, emphasis and code their content', () =
   ]);
 });
 
+/** The highlights of one section holding `bullets`, each written as given. */
+function read(...bullets: string[]): string[] {
+  return releaseHighlights(`### Highlights\n${bullets.map((bullet) => `- ${bullet}`).join('\n')}\n`);
+}
+
+test('inline code keeps its underscores and asterisks', () => {
+  assert.deepEqual(read('Run `__init__` first', '`_private_`', '`a_b_c`', '`*.ts` and `*.js`'), [
+    'Run __init__ first', '_private_', 'a_b_c', '*.ts and *.js',
+  ]);
+});
+
+test('emphasis and links around inline code lose their marks, the code keeps its own', () => {
+  assert.deepEqual(read('**Use `__init__` now**', '*see `_private_`*', '[`__all__`](https://docs.timon-ai.com/x)'), [
+    'Use __init__ now', 'see _private_', '__all__',
+  ]);
+});
+
+test('inline code in a wrapped bullet is kept too, on either line or across both', () => {
+  assert.deepEqual(read('Run `__init__`\n  then `_private_`\n  and restart', 'Run `npm\n  test` **right\n  now**'), [
+    'Run __init__ then _private_ and restart', 'Run npm test right now',
+  ]);
+});
+
+test('emphasis needs the same mark on both sides', () => {
+  assert.deepEqual(read('*foo_', '_foo*', '**foo__', '__foo**'), ['*foo_', '_foo*', '**foo__', '__foo**']);
+  assert.deepEqual(read('*italic*', '_italic_', '**bold**', '__bold__'), ['italic', 'italic', 'bold', 'bold']);
+});
+
 test('a wrapped bullet is one highlight; five at most; a long one is cut', () => {
   const many = Array.from({ length: 7 }, (_, i) => `- Item ${i + 1}`).join('\n');
   assert.deepEqual(releaseHighlights(`### Highlights\n- First half\n  and its end\n${many}`).slice(0, 2), ['First half and its end', 'Item 1']);

@@ -16,7 +16,7 @@
  * is deferred and serial per plugin.
  */
 import type { PluginPermission } from './manifest.js';
-import { runPluginRequest, type PluginRequestIdentity } from './als.js';
+import { outsidePluginRequest, runPluginRequest, type PluginRequestIdentity } from './als.js';
 import { onAutomationEvent, type RawAutomationEvent } from './automation-events.js';
 import { pipelineView } from './pipelines-facade.js';
 import { routineView } from './routines-facade.js';
@@ -135,7 +135,7 @@ class PluginAutomationEventHub {
         for (const handler of [...(this.handlers.get(ev.kind) ?? [])]) {
           const run = () => handler(ev);
           try {
-            await (identity ? runPluginRequest(identity, run) : run());
+            await (identity ? runPluginRequest(identity, run) : outsidePluginRequest(run));
           } catch (err) {
             console.error(`[plugin:${this.pluginId}] ${ev.kind} handler failed:`, (err as Error).message);
           }

@@ -13,6 +13,8 @@
 export type ActiveState = 'thinking' | 'needs_action' | 'done' | 'idle';
 
 export type ActiveAgent = {
+  /** Terminal failures share the rank and display window of completed missions. */
+  failed?: boolean;
   name: string;
   state: ActiveState;
   mission_id: string;
@@ -26,6 +28,9 @@ export type ActiveAgent = {
   interrupted_reason?: string | null;
   pending_messages?: number;
   open_deliveries?: number;
+  /** A person takes part in one of its running missions, as opposed to a task,
+   *  a routine or another agent's. Absent on an older daemon. */
+  attended?: boolean;
   project: string | null;
   emoji?: string | null;
   color?: string | null;

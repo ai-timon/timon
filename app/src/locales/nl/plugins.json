@@ -12,7 +12,8 @@
       "missionsSend": "Berichten naar je missies sturen",
       "missionsKill": "Je missies stoppen",
       "missionsSpawn": "Missies starten in jouw naam",
-      "kanbanAdd": "Taken aanmaken in jouw naam"
+      "kanbanAdd": "Taken aanmaken in jouw naam",
+      "messagesSend": "Berichten achterlaten voor je agenten"
     },
     "status": {
       "pending": "Wacht op antwoord tot {date}",
@@ -51,6 +52,7 @@
       "remote": "Vanaf een andere machine: {machine}",
       "status": "Status",
       "actions": "Hij zou kunnen",
+      "agents": "Agenten",
       "duration": "Duur",
       "days": "{days, plural, one {# dag} other {# dagen}} vanaf je antwoord",
       "daysUntil": "{days, plural, one {# dag} other {# dagen}}, tot {date}",
@@ -130,208 +132,66 @@
     "modules": {
       "@timon/db": {
         "label": "Database",
-        "description": "SQLite-opslag en zijn koude archief. Al het andere injecteert hem, zodat het schema vóór de eerste leesactie actueel is."
+        "description": "Bewaart je gegevens op deze machine."
       },
       "@timon/settings": {
         "label": "Instellingen",
-        "description": "Instellingenpagina van het product en de tabel waaruit andere modules lezen."
+        "description": "De instellingenpagina van Timon."
       },
       "@timon/http": {
         "label": "HTTP & statistieken",
-        "description": "Gedeelde Express-app, authenticatie van de UI-proxy en het statistiekendashboard."
+        "description": "Levert de interface en toont de activiteitscijfers."
       },
       "@timon/users": {
         "label": "Account",
-        "description": "Je account, de sessies en het inlogscherm."
+        "description": "Je account, de sessies en het aanmeldscherm."
       },
       "@timon/plugins": {
-        "label": "Plug-ingalerij",
-        "description": "Toont meegeleverde modules en pakketten van derden, en schrijft hun aan/uit-toestand."
+        "label": "Marketplace",
+        "description": "Laat je plug-ins en modules zien en ze in- of uitschakelen."
       },
       "@timon/secrets-vault": {
         "label": "Geheimen",
-        "description": "Verzegelde geheimenkluis. Waarden verlaten de daemon nooit leesbaar."
+        "description": "Bewaart je wachtwoorden en sleutels versleuteld."
       },
       "@timon/ui-layout": {
         "label": "Indeling",
-        "description": "De omlijsting van de app: navigatie, bovenbalk, cockpitbalken, overlaylaag. Vervangbaar — ze bezet de slot root."
+        "description": "Richt de schermen in: menu, bovenbalk en kolommen."
       },
       "@timon/ui-theme": {
         "label": "Thema",
-        "description": "Kleurtokens van het product. Bezet de slot theme; uitgeschakeld blijft de omlijsting ongekleurd."
+        "description": "De kleuren van Timon."
       },
       "@timon/backends": {
         "label": "LLM-providers",
-        "description": "Catalogus van providers van taalmodellen en hun inloggegevens."
+        "description": "Koppelt de AI-providers waarop je agents draaien."
       },
       "@timon/agents": {
         "label": "Agents",
-        "description": "Lijst met agents, skills en MCP-servers. Pagina's: /agents, /skills, /mcp."
+        "description": "Je agents, hun skills en hun verbindingen."
       },
       "@timon/missions": {
         "label": "Missies",
-        "description": "Start, volgt en legt missies vast. Pagina's: /missions, /multichat, /messages."
-      },
-      "@timon/projects": {
-        "label": "Projecten",
-        "description": "Projectregister: cwd, rollen en de koppeling van een map aan een agent."
-      },
-      "@timon/notifications": {
-        "label": "Meldingen",
-        "description": "Meldingencentrum in de app. Het kanaal waarmee agents je waarschuwen."
-      },
-      "@timon/web-push": {
-        "label": "Webpush",
-        "description": "Systeemmeldingen op je telefoon, via Web Push. Vereist het meldingencentrum en VAPID-sleutels."
-      },
-      "@timon/memory": {
-        "label": "Geheugen",
-        "description": "Regels voor het langetermijngeheugen en de controle van wat in missies wordt geïnjecteerd."
-      },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Takenbord: code, review, merge en de rest van de pipeline. De kolom « TO DO » bevat de ideeën die je parkeert — de orchestrator haalt daar nooit werk op."
-      },
-      "@timon/kanban-code": {
-        "label": "Codepipeline",
-        "description": "Geeft elke codetaak een eigen git-worktree en branch, en reviewt en merget hem daarna. Vereist de plug-in Git."
-      },
-      "@timon/git": {
-        "label": "Git",
-        "description": "De branches, checkout en GitHub-remote van je project, in de Git-kaarten van de chat. Werkt met of zonder Kanban; vereist git op deze machine."
-      },
-      "@timon/todo-outcomes": {
-        "label": "TODO-uitkomsten",
-        "description": "Geeft een TO DO-idee een uitkomst en een openbare notitie voor de auteur, gemeld via de gebeurtenis todo_resolved aan het kanaal waar het idee vandaan kwam. Zet Uitkomsten van ideeën aan in Instellingen om het te gebruiken."
-      },
-      "@timon/routines": {
-        "label": "Routines",
-        "description": "Geplande jobs: cron-achtige routines die zelf missies starten."
-      },
-      "@timon/triggers": {
-        "label": "Triggers",
-        "description": "Native triggers: een planning, een webhook of een interne gebeurtenis voert een TO DO-idee, een agenttaak of een melding uit."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Visuele automatiseringsflows, runs en hun volledige uitvoeringstrace."
-      },
-      "@timon/dreams": {
-        "label": "Dromen",
-        "description": "De nachtelijke ronde: verbeterpunten en kansen die de orchestrator voorstelt, en de projectscore die ze rangschikt."
-      },
-      "@timon/agent-chat": {
-        "label": "Agentchat",
-        "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
-      },
-      "@timon/resources-guard": {
-        "label": "Bewaker van middelen",
-        "description": "Voorkomt dat missie-cgroups zich opstapelen. Vereist systemd; zonder systemd schakelen twee daemons op dezelfde machine elkaar uit."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Obsidian-vault: de graaftegel in de cockpit en de schijf /brain."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Semantische index van een project. Vereist de grepai-binary en systemd om de watcher in leven te houden."
-      },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "Containerstatus per project en starten/stoppen. Vereist een container-engine."
-      },
-      "@timon/browser-embedded": {
-        "label": "Ingebouwde browser",
-        "description": "Chromium per project met een blijvend profiel, gepubliceerd via Traefik."
-      },
-      "@timon/browser-recording": {
-        "label": "Browseropname",
-        "description": "Een flow opnemen in de ingebouwde browser, nakijken en door een agent laten omzetten in een skill."
-      },
-      "@timon/browser-annotations": {
-        "label": "Browserannotaties",
-        "description": "Een element in de ingebouwde browser aanwijzen, zeggen wat er moet veranderen, en het naar een agent sturen."
-      },
-      "@timon/terminal-native": {
-        "label": "Hostterminal",
-        "description": "Opent de terminal of bestandsbeheerder van de machine in een desktopvenster. Vereist een grafische sessie."
-      },
-      "@timon/terminal-web": {
-        "label": "Ingebouwde terminal",
-        "description": "Een terminal in Timon — desktop, browser of telefoon — die een shell op deze machine draait. Voorbehouden aan accounts die er een mogen openen."
-      },
-      "@timon/ui-documents": {
-        "label": "Documenten in de chat",
-        "description": "Interactieve HTML-documenten die een agent, jij of een plug-in in een gesprek toont, geïsoleerd van Timon in een sandboxframe."
-      },
-      "@timon/orchestrator-self": {
-        "label": "Daemon",
-        "description": "De orchestrator herstarten en opnieuw bouwen vanuit de interface. Vereist systemd."
+        "description": "Start, volgt en bewaart de gesprekken van je agents."
       },
       "@timon/web-app": {
         "label": "Webapp",
-        "description": "Start de Next.js-interface als kindproces van de daemon, in plaats van via Compose."
+        "description": "Draait de webinterface van Timon."
       },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Inkomend Telegram-kanaal: praat vanuit een chat met een agent."
+      "@timon/marketplace": {
+        "label": "Plugincatalogus",
+        "description": "De online catalogus met plug-ins. Uitgeschakeld neemt Timon er nooit contact mee op."
       },
-      "@timon/tts": {
-        "label": "Spraak",
-        "description": "Tekst-naar-spraak voor de uitvoer van missies."
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live-stem",
-        "description": "Live spraakgesprek met een missie, aangedreven door OpenAI GPT-Live."
-      },
-      "@timon/video-factory": {
-        "label": "Videofabriek",
-        "description": "Rendert video's uit een stilstaand beeld en een prompt."
-      },
-      "@timon/telemetry": {
-        "label": "Gebruiksstatistieken",
-        "description": "Stuurt anonieme gebruiksstatistieken naar het Timon-team: welke functies worden gebruikt, hoe beurten verlopen, waar de configuratie stokt. Nooit je inhoud, namen of paden. Kan worden uitgezet in de privacyinstellingen."
-      },
-      "@timon/machines": {
-        "label": "Machines",
-        "description": "Andere Timon-machines aan deze koppelen en hun toegang in de kluis bewaren, om de interface van de ene machine naar de andere te wisselen. Uit tot je het aanzet."
-      },
-      "@timon/company": {
-        "label": "Company",
-        "description": "Orden je agents in een bewerkbaar organigram."
-      },
-      "@timon/agents-projects": {
-        "label": "Agents · Projecten",
-        "description": "Agents gegroepeerd per project. Los van het canvas uit te schakelen."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Je TIMs en de agents van je projecten, gegroepeerd per team en per project, met de chat van de gekozen agent."
-      },
-      "@timon/files-widget": {
-        "label": "Bestanden",
-        "description": "De kaart Bestanden van de chat: de bestanden van de werkmap van de agent doorbladeren en bewerken."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "De kaart Skills van de chat: de skills van de agent aan- en uitzetten."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "De kaart MCP van de chat: de MCP-servers van de agent aan- en uitzetten."
-      },
-      "@timon/mcp-apps": {
-        "label": "Officiële connectors",
-        "description": "De officiële connectors van het tabblad MCP: de externe MCP-servers van GitHub, Linear, Notion en andere uitgevers met één klik koppelen."
+      "@timon/updates": {
+        "label": "Timon-updates",
+        "description": "Meldt wanneer er een nieuwe versie van Timon is, zonder iets over jou te versturen."
       }
     },
     "install": {
       "sectionLabel": "Plug-in installeren",
-      "button": "Plug-in installeren",
       "reading": "Lezen…",
       "pickFolder": "Plug-inmap kiezen…",
       "pickArchive": "Een plug-inarchief kiezen (.tgz of .zip)…",
-      "hintDesktop": "Een plug-inmap, of het .tgz- of .zip-archief ervan. Je ziet de details voordat er iets wordt geïnstalleerd.",
       "available": "Gevonden in de plug-inmap, niet geïnstalleerd ({count})",
       "previewFailed": "Kan deze plug-in niet lezen",
       "pickerFailed": "De bestandskiezer kon niet worden geopend.",
@@ -356,7 +216,6 @@
       },
       "alreadyInstalled": "Versie {version} is al geïnstalleerd. Installeren vervangt haar.",
       "replacesPackage": "Deze id hoorde bij {pkg}, een ander pakket dat niet meer is geïnstalleerd. Dit pakket installeren trekt in wat aan {pkg} was toegekend: kluisgeheimen, geopende hosts, goedkeuringen. De instellingen en opgeslagen gegevens worden verwijderd (geheime instellingen moeten opnieuw worden ingevoerd) en de gegevensmap gaat naar de prullenbak. Gebruikersverbindingen gaan terug naar goedkeuring en hun sleutels worden verwijderd.",
-      "updatesUnsigned": "Update vanaf een niet-ondertekende kopie van dit pakket: gegevens, instellingen en toekenningen blijven behouden.",
       "childReplacesPackage": "{id}, meegebracht door deze bundel, neemt een id over die hoorde bij {pkg}, een ander pakket dat niet meer is geïnstalleerd. Installeren trekt in wat aan {pkg} was toegekend: kluisgeheimen, geopende hosts, goedkeuringen. De instellingen en opgeslagen gegevens worden verwijderd (geheime instellingen moeten opnieuw worden ingevoerd) en de gegevensmap gaat naar de prullenbak. Gebruikersverbindingen gaan terug naar goedkeuring en hun sleutels worden verwijderd.",
       "childrenAccess": {
         "title": "De plug-ins die deze bundel meebrengt",
@@ -446,17 +305,19 @@
         "refused": "Dit programma mag nooit door een plug-in worden uitgevoerd.",
         "not-provider": "Deze plug-in is geen provider.",
         "not-grantable": "Een aangevinkt geheim kan niet via dit blad worden toegekend.",
-        "conflict": "De kluis weigerde de toekenning: een geheim met deze naam is daar al toegekend. Los het op via de pagina Geheimen."
+        "conflict": "De kluis weigerde de toekenning: een geheim met deze naam is daar al toegekend. Los het op via de pagina Geheimen.",
+        "unreviewed-acknowledgement-required": "Niemand heeft deze plug-in nagekeken en hij vraagt gevoelige rechten: accepteer ze eerst op het installatievenster."
       },
       "pickFolderRemote": "Een plug-inmap kiezen op de verbonden machine…",
       "pickArchiveRemote": "Een plug-inarchief kiezen op de verbonden machine…",
-      "uploadArchive": "Een archief versturen vanaf deze computer…",
-      "hintRemote": "Een plug-inmap of het .tgz- of .zip-archief ervan op de machine waarmee dit venster is verbonden, of een archief verstuurd vanaf deze computer. Je ziet de details voordat er iets wordt geïnstalleerd."
+      "uploadArchive": "Een archief versturen vanaf deze computer…"
     },
     "spawn": {
       "title": "Missies starten",
       "lead": "Elke missie die het start, gebruikt de AI-abonnementen van deze computer.",
       "quota": "Hoogstens {max, plural, one {# missie} other {# missies}} per {minutes} min, de limiet die alle plugins delen.",
+      "quotaOwn": "Hoogstens {max, plural, one {# missie} other {# missies}} per {minutes} min, een eigen limiet voor deze plugin.",
+      "quotaUnlimited": "Geen limiet op het aantal missies.",
       "allow": "Toestaan dat het missies start",
       "allowHint": "Niet aangevinkt: de eerste missie wordt geweigerd en een kaart vraagt het u. U kunt het later toestaan vanaf de detailpagina.",
       "state": {
@@ -495,7 +356,6 @@
       "removeFailed": "De installatie kon niet worden verwijderd: {reason}",
       "trashFailed": "{count, plural, one {Deze agent kon} other {Deze agents konden}} niet naar de prullenbak: {names}",
       "members": "Team",
-      "insertsNone": "niets: een teampakket maakt alleen agents",
       "cardLine": "{names} · {count, plural, =0 {nog niet ingesteld} one {in # project} other {in # projecten}}",
       "from": "Uit {name} {version}",
       "fromDetail": "door {name} · geïnstalleerd op {date}",
@@ -503,7 +363,7 @@
       "pickTitle": "Al geïnstalleerde teams",
       "pickDescription": "Kies een ingeschakeld teampakket. Er wordt niets geïnstalleerd vóór de laatste stap van de assistent.",
       "pickEmpty": "Er is geen teampakket ingeschakeld.",
-      "pickBrowse": "Zoek er een in Plugins",
+      "pickBrowse": "Zoek er een in Marketplace",
       "pickLine": "{count, plural, one {# agent} other {# agents}} · {installed, plural, =0 {nog niet ingesteld} one {in # project} other {in # projecten}}",
       "roles": "Rollen",
       "rolesHint": "ingesteld in een nieuw project dat het team aanmaakt",
@@ -517,6 +377,389 @@
         "research": "Onderzoek",
         "doc": "Documentatie",
         "chore": "Klusjes"
+      }
+    },
+    "catalog": {
+      "publisher": "Gepubliceerd door {publisher}",
+      "trust": {
+        "official": "Officieel",
+        "verified": "Geverifieerd",
+        "community": "Community"
+      },
+      "trustHint": {
+        "official": "Gemaakt door het Timon-team.",
+        "verified": "Iemand heeft de code gelezen en de identiteit van de uitgever is gecontroleerd.",
+        "community": "Alleen automatische controles: niemand heeft de code al gelezen."
+      },
+      "disclaimerTitle": {
+        "official": "Plug-in van Timon",
+        "verified": "Plug-in van derden, nagekeken",
+        "community": "Niet geverifieerd"
+      },
+      "disclaimer": {
+        "official": "Gemaakt door het Timon-team. Na installatie draait hij in Timon met de rechten van je account.",
+        "verified": "Iemand heeft deze plug-in nagekeken voordat hij in de catalogus kwam, maar Timon garandeert niet wat hij doet. Na installatie draait hij in Timon met de rechten van je account.",
+        "community": "Timon heeft deze plug-in automatisch gecontroleerd en ondertekend, maar niemand bij Timon heeft de code nagekeken. Na installatie draait hij in Timon met de rechten van je account. Installeer alleen plug-ins van auteurs die je vertrouwt."
+      },
+      "unverifiedChild": "Een plug-in die deze bundel meebrengt is niet geverifieerd: automatisch gecontroleerd en ondertekend door Timon, maar door niemand nagekeken.",
+      "unreviewedRisk": {
+        "title": "Gevoelige rechten die niemand heeft nagekeken",
+        "body": "Niemand bij Timon heeft deze code nagekeken, en toch vraagt hij rechten die op je werk inwerken in plaats van het alleen te lezen:",
+        "accept": "Ik heb deze rechten gelezen en geef ze aan een plug-in die niemand heeft nagekeken"
+      },
+      "permissionsTitle": "Wat hij mag doen",
+      "permissionsNone": "Niets buiten zijn eigen onderdeel.",
+      "sensitive": "(gevoelig)",
+      "permission": {
+        "httpOutbound": "Toegang tot internet",
+        "httpPublic": "Pagina’s openen die iedereen kan bereiken, zonder aanmelden",
+        "httpPublicImages": "Afbeeldingen van openbare adressen tonen",
+        "hostExec": "Programma’s op deze computer uitvoeren",
+        "mcpIssue": "Agents toegang geven tot de tools van Timon",
+        "mcpAttach": "Vragen om zijn MCP-servers met je agents te verbinden",
+        "accountsActFor": "Handelen namens een account dat dit accepteert, ook als niemand is aangemeld",
+        "membershipSource": "Bepalen wie elk project kan bereiken",
+        "missions": "Agentmissies starten, lezen of bijsturen",
+        "kanban": "Kanban-taken lezen of wijzigen",
+        "todos": "De TO DO-lijst lezen of wijzigen",
+        "triggers": "Triggers lezen, wijzigen of activeren",
+        "routines": "Routines lezen of wijzigen",
+        "pipelines": "Pipelines lezen, wijzigen of uitvoeren",
+        "notify": "Je meldingen sturen",
+        "storage": "Eigen gegevens op deze computer bewaren",
+        "settings": "Eigen instellingen hebben",
+        "secrets": "Geheimen uit de kluis gebruiken",
+        "accounts": "Accounts lezen of beheren",
+        "plugins": "Andere plug-ins lezen of beheren",
+        "system": "De status en logboeken van Timon lezen",
+        "backup": "Back-ups lezen of beheren",
+        "browser": "De ingebouwde browser gebruiken",
+        "docs": "De documentatie van Timon lezen",
+        "license": "De licentie lezen",
+        "users": "De lijst met gebruikers lezen",
+        "events": "Gebeurtenissen van Timon ontvangen of publiceren",
+        "realtime": "Live-updates naar de interface sturen",
+        "usage": "Verbruik lezen of registreren",
+        "backends": "AI-aanbieders lezen of toevoegen",
+        "workflows": "Workflows lezen of uitvoeren",
+        "transports": "Een manier toevoegen om berichten te vervoeren",
+        "contracts": "Met andere plugins samenwerken via een gedeeld contract",
+        "connections": "Verbindingen met externe diensten lezen of beheren",
+        "webhooks": "Oproepen van externe diensten ontvangen",
+        "agents": "Agents lezen of beheren",
+        "messages": "Berichten tussen agents lezen of sturen",
+        "skills": "Skills lezen of wijzigen",
+        "mcpServers": "MCP-servers lezen of wijzigen",
+        "uiDocuments": "Documenten in de chat lezen of tonen",
+        "questions": "Vragen lezen of beantwoorden",
+        "notifications": "Meldingen lezen of wijzigen",
+        "memory": "Het geheugen van de agents lezen of wijzigen",
+        "projects": "Projecten lezen of beheren",
+        "series": "Taakreeksen lezen of beheren",
+        "worktrees": "Worktrees lezen of beheren",
+        "layout": "Indelingen van de interface lezen of voorstellen",
+        "chat": "Media of opdrachten aan de chat toevoegen",
+        "onboarding": "Je antwoorden bij de eerste start lezen",
+        "dictation": "Een dicteerengine leveren",
+        "callSphere": "De bol van spraakgesprekken tekenen",
+        "dataSources": "Live gegevens leveren aan je lege widgets",
+        "forge": "Wijzigingen op codeplatforms lezen of voorstellen",
+        "google": "Je Google-verbinding gebruiken",
+        "approvals": "De goedkeuringen zien die op zijn eigen taken wachten",
+        "kanbanPipelines": "Kanban-pipelines lezen of wijzigen, of er stappen aan toevoegen",
+        "voiceEngine": "Je stem horen en spreken tijdens gesprekken",
+        "speechEngine": "Antwoorden voorlezen",
+        "callBubble": "De gespreksbubbel tonen en recente beurten lezen"
+      },
+      "beta": "Bèta",
+      "checksTitle": "Op deze computer gecontroleerd",
+      "checks": {
+        "indexSigned": "De vermelding in de catalogus is door Timon ondertekend en actueel",
+        "archiveDigest": "De download is identiek aan die welke de catalogus heeft ondertekend",
+        "packageSignature": "De bestanden dragen de handtekening van de catalogus ({keyId})",
+        "publisherSignature": "De uitgever heeft ondertekend wat hij verstuurde",
+        "notRevoked": "Niet ingetrokken",
+        "compatible": "Werkt met deze Timon (Node {node})",
+        "reviewed": "Een persoon heeft de code nagekeken",
+        "automated": "Niet door een persoon nagekeken: alleen automatische controles"
+      },
+      "childAbsent": "Niet in de catalogus: de bundel wordt zonder geïnstalleerd.",
+      "childGrantsLater": "Met deze klik krijgt hij niets toegekend: wat hij nodig heeft, wordt op zijn eigen pagina gevraagd.",
+      "childRefused": {
+        "revoked": "Ingetrokken door de catalogus: niet geïnstalleerd.",
+        "other": "Niet aangeboden op deze computer: niet geïnstalleerd."
+      },
+      "childrenTitle": "Ook uit de catalogus geïnstalleerd",
+      "errors": {
+        "catalog-off": "De plug-incatalogus staat uit op deze Timon.",
+        "catalog-empty": "De plug-incatalogus is nog niet gelezen. Probeer het zo opnieuw.",
+        "not-in-catalog": "Deze plug-in staat niet in de catalogus.",
+        "version-not-found": "De catalogus biedt deze versie niet aan.",
+        "yanked": "De uitgever heeft deze versie teruggetrokken.",
+        "revoked": "De catalogus heeft deze plug-in ingetrokken: hij wordt niet geïnstalleerd.",
+        "incompatible": "Deze versie werkt niet met deze Timon.",
+        "download-failed": "De plug-in kon niet worden gedownload. Controleer de verbinding en probeer het opnieuw.",
+        "size-mismatch": "De download heeft niet de grootte die de catalogus aangaf: hij is weggegooid.",
+        "sha256-mismatch": "De download is niet die welke de catalogus heeft ondertekend: hij is weggegooid.",
+        "catalog-mismatch": "Het pakket is niet dat wat de catalogus heeft ondertekend: het is weggegooid."
+      },
+      "requires": {
+        "api": "Vereist een nieuwere Timon dan {version}.",
+        "node": "Vereist Node {range}; deze Timon draait plug-ins op Node {node}."
+      }
+    },
+    "discover": {
+      "updateAdds": "Update van {from} naar {to}. Deze versie vraagt meer dan wat is toegestaan: {list}.",
+      "updateAddsNothing": "Update van {from} naar {to}. Hij vraagt niets meer dan wat is toegestaan."
+    },
+    "packages": {
+      "browser-annotations": {
+        "label": "Browserannotaties",
+        "description": "Een element in de ingebouwde browser aanwijzen, zeggen wat er moet veranderen, en het naar een agent sturen."
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "Containerstatus per project en starten/stoppen. Vereist een container-engine."
+      },
+      "discord": {
+        "label": "Discord",
+        "description": "Praat met een agent in directe berichten, kanalen en threads van Discord, met je eigen bot of de Timon-app."
+      },
+      "orchestrator-self": {
+        "label": "Daemon",
+        "description": "De orchestrator herstarten en opnieuw bouwen vanuit de interface. Vereist systemd."
+      },
+      "browser-recording": {
+        "label": "Browseropname",
+        "description": "Een flow opnemen in de ingebouwde browser, nakijken en door een agent laten omzetten in een skill."
+      },
+      "todo-outcomes": {
+        "label": "TODO-uitkomsten",
+        "description": "Geeft een TO DO-idee een uitkomst en een openbare notitie voor de auteur, gemeld via de gebeurtenis todo_resolved aan het kanaal waar het idee vandaan kwam. Zet Uitkomsten van ideeën aan in Instellingen om het te gebruiken."
+      },
+      "terminal-web": {
+        "label": "Ingebouwde terminal",
+        "description": "Een terminal in Timon — desktop, browser of telefoon — die een shell op deze machine draait. Voorbehouden aan accounts die er een mogen openen."
+      },
+      "tts": {
+        "label": "Spraak",
+        "description": "Tekst-naar-spraak voor de uitvoer van missies."
+      },
+      "timon-remote-phone": {
+        "label": "Mobiele app",
+        "description": "Volg je agents en antwoord ze vanuit de mobiele Timon-app."
+      },
+      "web-push": {
+        "label": "Webpush",
+        "description": "Systeemmeldingen op je telefoon, via Web Push. Vereist het meldingencentrum en VAPID-sleutels."
+      },
+      "mcp-apps": {
+        "label": "Officiële connectors",
+        "description": "De officiële connectors van het tabblad MCP: de externe MCP-servers van GitHub, Linear, Notion en andere uitgevers met één klik koppelen."
+      },
+      "ui-documents": {
+        "label": "Documenten in de chat",
+        "description": "Interactieve HTML-documenten die een agent, jij of een plug-in in een gesprek toont, geïsoleerd van Timon in een sandboxframe."
+      },
+      "routines": {
+        "label": "Routines",
+        "description": "Geplande jobs: cron-achtige routines die zelf missies starten."
+      },
+      "git": {
+        "label": "Git",
+        "description": "De branches, checkout en GitHub-remote van je project, in de Git-kaarten van de chat. Werkt met of zonder Kanban; vereist git op deze machine."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Semantische index van een project. Vereist de grepai-binary en systemd om de watcher in leven te houden."
+      },
+      "terminal-native": {
+        "label": "Hostterminal",
+        "description": "Opent de terminal of bestandsbeheerder van de machine in een desktopvenster. Vereist een grafische sessie."
+      },
+      "slack": {
+        "label": "Slack",
+        "description": "Praat met een agent via privéberichten en threads met je eigen Slack-app of de Timon-app."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Praat met een agent in privéchats, groepen en onderwerpen, met je eigen bot of de Timon-app."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Praat met een agent vanuit WhatsApp, via de relay van Timon."
+      },
+      "resources-guard": {
+        "label": "Bewaker van middelen",
+        "description": "Voorkomt dat missie-cgroups zich opstapelen. Vereist systemd; zonder systemd schakelen twee daemons op dezelfde machine elkaar uit."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Obsidian-vault: de graaftegel in de cockpit en de schijf /brain."
+      },
+      "call": {
+        "label": "Spraakoproepen",
+        "description": "Houdt een gesproken gesprek met een agent bij, met welke spraakengine dan ook. GPT-Live heeft het nodig."
+      },
+      "gpt-live": {
+        "label": "GPT-Live-stem",
+        "description": "Live spraakgesprek met een missie, aangedreven door OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Dromen",
+        "description": "De nachtelijke ronde: verbeterpunten en kansen die de orchestrator voorstelt, en de projectscore die ze rangschikt."
+      },
+      "memory": {
+        "label": "Geheugen",
+        "description": "Regels voor het langetermijngeheugen en de controle van wat in missies wordt geïnjecteerd."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "De kaart MCP van de chat: de MCP-servers van de agent aan- en uitzetten."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "De kaart Skills van de chat: de skills van de agent aan- en uitzetten."
+      },
+      "files-widget": {
+        "label": "Bestanden",
+        "description": "De kaart Bestanden van de chat: de bestanden van de werkmap van de agent doorbladeren en bewerken."
+      },
+      "agent-chat": {
+        "label": "Agentchat",
+        "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
+      },
+      "blank-widget": {
+        "label": "Leeg widget",
+        "description": "Een lege kaart voor je cockpit, die een agent vult en bijwerkt wanneer je erom vraagt."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Orden je agents in een bewerkbaar organigram."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Takenbord: code, review, merge en de rest van de pipeline. De kolom « TO DO » bevat de ideeën die je parkeert — de orchestrator haalt daar nooit werk op."
+      },
+      "kanban-code": {
+        "label": "Codepipeline",
+        "description": "Geeft elke codetaak een eigen git-worktree en branch, en reviewt en merget hem daarna. Vereist git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Je TIMs en de agents van je projecten, gegroepeerd per team en per project, met de chat van de gekozen agent."
+      },
+      "telemetry": {
+        "label": "Gebruiksstatistieken",
+        "description": "Stuurt anonieme gebruiksstatistieken naar het Timon-team: welke functies worden gebruikt, hoe beurten verlopen, waar de configuratie stokt. Nooit je inhoud, namen of paden. Kan worden uitgezet in de privacyinstellingen."
+      },
+      "agents-projects": {
+        "label": "Agents · Projecten",
+        "description": "Agents gegroepeerd per project. Los van het canvas uit te schakelen."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Visuele automatiseringsflows, runs en hun volledige uitvoeringstrace."
+      },
+      "triggers": {
+        "label": "Triggers",
+        "description": "Native triggers: een planning, een webhook of een interne gebeurtenis voert een TO DO-idee, een agenttaak of een melding uit."
+      },
+      "browser-embedded": {
+        "label": "Ingebouwde browser",
+        "description": "Chromium per project met een blijvend profiel, gepubliceerd via Traefik."
+      },
+      "notifications": {
+        "label": "Meldingen",
+        "description": "Meldingencentrum in de app. Het kanaal waarmee agents je waarschuwen."
+      },
+      "machines": {
+        "label": "Machines",
+        "description": "Andere Timon-machines aan deze koppelen en hun toegang in de kluis bewaren, om de interface van de ene machine naar de andere te wisselen. Uit tot je het aanzet."
+      },
+      "projects": {
+        "label": "Projecten",
+        "description": "Je projecten in één oogopslag, hun activiteit en verbruik."
+      },
+      "provider-acp": {
+        "description": "Laat je agents draaien op opencode, Hermes of Google Antigravity, met hun eigen aanmelding en providers."
+      },
+      "provider-claude": {
+        "description": "Laat je agents draaien op je Claude-abonnement, via de Claude-opdrachtregel."
+      },
+      "provider-codex": {
+        "description": "Laat je agents draaien op je ChatGPT-abonnement of een API-sleutel, via de Codex-opdrachtregel."
+      },
+      "provider-copilot": {
+        "description": "Laat je agents draaien op je GitHub Copilot-abonnement, persoonlijk of zakelijk."
+      },
+      "provider-grok": {
+        "description": "Laat je agents draaien op Grok Build, met je SuperGrok- of X Premium+-abonnement."
+      },
+      "provider-kimi-code": {
+        "description": "Laat je agents draaien op Kimi Code, met je Kimi-account."
+      },
+      "provider-kimi": {
+        "description": "Laat je agents draaien op de Kimi-modellen van Moonshot, via de Claude-opdrachtregel."
+      },
+      "provider-llmtr": {
+        "description": "Laat je agents met je eigen API-sleutel draaien op LLMTR."
+      },
+      "provider-ollama-cloud": {
+        "description": "Laat je agents met je eigen Ollama-API-sleutel draaien op Ollama Cloud."
+      },
+      "provider-ollama-local": {
+        "description": "Laat je agents met Ollama op lokale modellen draaien. Geen cloudaccount nodig."
+      },
+      "provider-pi": {
+        "description": "Laat je agents draaien op Pi (pi.dev), met zijn eigen aanmelding en de kaart Toestaan of Weigeren."
+      },
+      "provider-qwen": {
+        "description": "Laat je agents draaien op Qwen Code, met zijn eigen aanmelding en abonnement."
+      },
+      "provider-zai": {
+        "description": "Laat je agents draaien op de GLM-modellen van Z.ai, via de Claude-opdrachtregel."
+      },
+      "github-issues": {
+        "label": "GitHub-issues",
+        "description": "Toont de GitHub-issues van een project met een bepaald label en maakt van de gekozen issue een TO DO-idee. Er wordt niets op GitHub geschreven."
+      },
+      "hermes-gateway": {
+        "description": "Je Hermes-agents op je eigen Hermes-gateway antwoorden in Timon zoals elke andere agent."
+      },
+      "jobs": {
+        "label": "Klussen",
+        "description": "Volg een verzoek over projecten heen, zie wat klaar is en vind de beslissingen die op je wachten."
+      },
+      "local-dictation": {
+        "label": "Lokaal dicteren",
+        "description": "Spraak naar tekst op deze computer: wat je zegt wordt nergens naartoe gestuurd."
+      },
+      "tinyasr": {
+        "description": "Experimenteel dicteren in het Engels en Frans met een klein model dat je downloadt. Je stem blijft in het venster van Timon."
+      },
+      "theme-timon": {
+        "description": "De kleuren van Timon, donker en licht."
+      },
+      "quota-monitor": {
+        "label": "AI-quotamonitor",
+        "description": "Volgt hoeveel je van je AI-accounts hebt gebruikt, met geschiedenis en waarschuwingsdrempels."
+      },
+      "agent-import": {
+        "label": "Agents importeren",
+        "description": "Haal je agents uit Hermes, Grok Bot, een andere tool of een andere Timon: eerst een voorbeeld, dan importeren."
+      },
+      "computer-use": {
+        "label": "Computerbediening",
+        "description": "Laat een bevoegde agent de muis en het toetsenbord van deze machine bedienen via de desktop-app. Uit voor elke agent tot iemand het aanzet."
+      },
+      "google-connector": {
+        "label": "Google voor agents",
+        "description": "Koppel een Google-account zodat je agents Gmail, Agenda en Drive via de servers van Google gebruiken, met de toegang die je per dienst kiest."
+      },
+      "chrome-extension": {
+        "label": "Chrome-extensie",
+        "description": "Praat vanuit Chrome met je agents en leen ze je tabbladen."
       }
     }
   },

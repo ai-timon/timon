@@ -12,9 +12,10 @@ import { config } from '../../config/load.js';
 import { setupPolicy, type SetupPolicy } from '../../users/setup-policy.js';
 import { consumeSetupToken, readOrCreateSetupToken, setupListenerExposed, verifySetupToken } from '../../users/setup-token.js';
 import { activate, LicenseServerError, type ClientOptions } from '../../license/client.js';
+import { LicenseCapabilityError, licenseState } from '../../license/index.js';
 import { installLicenseToken } from '../../license/license.js';
 import { writeLicenseKey, recordServerContact } from '../../license/refresh.js';
-import { licenseState, setLicenseState } from '../../license/runtime.js';
+import { setLicenseState } from '../../license/runtime.js';
 import { applyLicensedSurfaces } from '../../kernel/routes/license.js';
 import {
   dbApi,
@@ -48,15 +49,17 @@ import {
   viewerFromRequest,
   type PublicUser,
 } from '../../users/identity.js';
+import { agentVisibility } from '../../users/agent-access.js';
 import { assertLicenseCompatible } from '../../license/compliance.js';
-import { LicenseCapabilityError } from '../../license/capabilities.js';
 import { resolveChromeChoice } from '../../users/surfaces.js';
 import { installationTheme } from '../../users/public-theme.js';
 import { MODEL_FAVORITES_MAX, ModelFavoritesBodySchema } from '../../users/model-favorites.js';
+import { CallSphereStyleBodySchema } from '../../users/call-sphere-style.js';
 import { onboardingStep } from '../../onboarding-events.js';
 import { SeriesPlanDefaultBodySchema, normalizeSeriesPlanDefault } from '../../users/series-plan-default.js';
 import { PLAN_PRESET_NAME_MAX, PLAN_PRESETS_MAX, PlanPresetsBodySchema } from '../../users/plan-presets.js';
 import { DismissNoticeBodySchema, NoticesFirstOpenedBodySchema } from '../../users/dismissed-notices.js';
+import { TIMS_LIST_MAX, TimsListBodySchema } from '../../users/tims-list.js';
 import {
   SESSION_COOKIE,
   clearSessionCookie,
@@ -172,10 +175,14 @@ function notifySuperadmins(title: string, body: string, message: DaemonMessage):
  * screen (`users/provider-access.ts`): which of it the app paints at all.
  * `settings:write` hides "Check now" and the automatic-check switch of
  * Settings › System › Updates from a member who would only get a 403.
+ * `mcp:manage` hides the Connectors space's gestures (connect, add, edit,
+ * remove) from a member who may only read the servers.
+ * `kanban-pipelines:manage` opens the Kanban pipelines editor for writing;
+ * without it the editor stays read-only.
  */
 export const ME_CAN_PERMISSIONS = [
   'projects:manage', 'agents:manage', 'agents:privileged-config', 'providers:manage', 'providers:accounts',
-  'settings:write', 'forge:publish',
+  'settings:write', 'forge:publish', 'mcp:manage', 'kanban-pipelines:manage',
 ] as const;
 export type MeCan = Record<(typeof ME_CAN_PERMISSIONS)[number], boolean>;
 /**
@@ -183,10 +190,18 @@ export type MeCan = Record<(typeof ME_CAN_PERMISSIONS)[number], boolean>;
  * a paired device or a token gets `false` here, as it gets 403 there.
  */
 const SESSION_ONLY: ReadonlySet<string> = new Set(['forge:publish']);
+/**
+ * Rights their route refuses to every mission-bound token, whatever its
+ * lineage holds (`kanban-pipeline-routes.ts`: a pipeline decides what runs
+ * unattended), so `can` says no to a mission as the route does.
+ */
+const NEVER_A_MISSION: ReadonlySet<string> = new Set(['kanban-pipelines:manage']);
 
 function meCan(req: Request): MeCan {
   const can = {} as MeCan;
+  const mission = req.auth?.missionId != null;
   for (const permission of ME_CAN_PERMISSIONS) {
+    if (mission && NEVER_A_MISSION.has(permission)) { can[permission] = false; continue; }
     can[permission] = SESSION_ONLY.has(permission) ? sessionHoldsPermission(req, permission) : requestHasPermission(req, permission);
   }
   return can;
@@ -217,6 +232,9 @@ function mePayload(req: Request, signedOut = false): {
   emailUnverified: boolean;
   /** An invited person's session reaches nothing else until the code is in (`users/email-code-gate.ts`). */
   emailCodeRequired: boolean;
+  /** Projects shared with others are hidden from this account: it cannot act on
+   *  every agent at once. Absent otherwise. */
+  hiddenProjects?: true;
 } {
   const needsSetup = dbApi.countUsers() === 0;
   const user = signedOut ? null : req.auth?.user ?? null;
@@ -232,6 +250,7 @@ function mePayload(req: Request, signedOut = false): {
     welcome: meWelcome(user?.id ?? null),
     emailUnverified: user ? dbApi.userEmailUnverified(user.id) : false,
     emailCodeRequired: user ? dbApi.userEmailCodePending(user.id) : false,
+    ...(!signedOut && agentVisibility(viewerFromRequest(req)) !== null ? { hiddenProjects: true as const } : {}),
   };
 }
 
@@ -402,6 +421,35 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
   });
 
   /**
+   * The caller's arrangement of the TIMs list: its order, and the TIMs taken
+   * off it (display only, no agent is touched). Same authentication as the
+   * favourites: `requireAuth`, identity from `req.auth.user` only, a
+   * daemon-token with no account reads empty lists and cannot write.
+   */
+  app.get('/api/prefs/tims-list', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    res.json(dbApi.userTimsListGet(auth.user?.id));
+  });
+
+  /** Replaces the whole arrangement: `{ order: string[], hidden: string[] }`, agent names, zod-strict. */
+  app.put('/api/prefs/tims-list', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    const userId = auth.user?.id;
+    if (!userId) {
+      forbidden(req, res, { kind: 'account_required' });
+      return;
+    }
+    const parsed = TimsListBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(apiError('tims_list_invalid', `order and hidden must each be at most ${TIMS_LIST_MAX} agent names`, { max: TIMS_LIST_MAX }));
+      return;
+    }
+    res.json(dbApi.userTimsListSet(userId, parsed.data));
+  });
+
+  /**
    * The caller's model presets for the series planner (`kanban_plan`,
    * `docs/MODEL-PICKER.md` § Presets). Same authentication as the favourites:
    * `requireAuth`, identity from `req.auth.user` only, a daemon-token with no
@@ -465,6 +513,34 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
     }
     const value = parsed.data.value ? normalizeSeriesPlanDefault(parsed.data.value) : null;
     res.json({ value: dbApi.userSeriesPlanDefaultSet(userId, value) });
+  });
+
+  /**
+   * The look of the caller's voice call sphere. Same authentication as the
+   * favourites: `requireAuth`, identity from `req.auth.user` only, a
+   * daemon-token with no account reads `null` and cannot write.
+   */
+  app.get('/api/prefs/call-sphere', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    res.json({ style: dbApi.userCallSphereStyleGet(auth.user?.id) });
+  });
+
+  /** Body: `{ style: string | null }`, zod-strict. `null` goes back to the default sphere. */
+  app.put('/api/prefs/call-sphere', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    const userId = auth.user?.id;
+    if (!userId) {
+      forbidden(req, res, { kind: 'account_required' });
+      return;
+    }
+    const parsed = CallSphereStyleBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(apiError('call_sphere_invalid', 'style must be null or the id of a call sphere style'));
+      return;
+    }
+    res.json({ style: dbApi.userCallSphereStyleSet(userId, parsed.data.style) });
   });
 
   /**

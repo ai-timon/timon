@@ -32,6 +32,15 @@ function readEnv(env: NodeJS.ProcessEnv, name: string): string | undefined {
   return undefined;
 }
 
+/** The entries of `NO_PROXY` under every case it is spelled with, in order. */
+function readNoProxy(env: NodeJS.ProcessEnv): string[] {
+  return Object.entries(env)
+    .filter(([key]) => key.toUpperCase() === 'NO_PROXY')
+    .flatMap(([, value]) => (value ?? '').split(','))
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
 /**
  * The variables to add so Node honours the proxy of `env` and keeps the
  * loopback off it. `null` when no proxy is named. An explicit
@@ -41,11 +50,11 @@ export function envProxyChanges(env: NodeJS.ProcessEnv): Record<string, string> 
   if (!PROXY_VARS.some((name) => readEnv(env, name))) return null;
   const changes: Record<string, string> = {};
   if (!readEnv(env, 'NODE_USE_ENV_PROXY')) changes.NODE_USE_ENV_PROXY = '1';
+  // One list for both spellings: most clients read `no_proxy` first and ignore
+  // `NO_PROXY` once it is set, so neither may miss an entry of the other.
+  const exclusions = [...new Set([...readNoProxy(env), ...LOOPBACK_NO_PROXY])].join(',');
   for (const name of NO_PROXY_VARS) {
-    const current = env[name] ?? '';
-    const entries = current.split(',').map((entry) => entry.trim()).filter(Boolean);
-    const missing = LOOPBACK_NO_PROXY.filter((entry) => !entries.includes(entry));
-    if (missing.length > 0) changes[name] = [...entries, ...missing].join(',');
+    if (env[name] !== exclusions) changes[name] = exclusions;
   }
   return changes;
 }
@@ -75,7 +84,7 @@ export function enableEnvProxy(deps: EnvProxyDeps): EnvProxyOutcome {
   if (Object.keys(changes).length === 0) return 'unchanged';
   const flagAtLaunch = readEnv(deps.env, 'NODE_USE_ENV_PROXY');
   // Windows reads environment names without case: assigning `no_proxy` there
-  // writes `NO_PROXY` again, which is harmless.
+  // writes `NO_PROXY` again, which is harmless: both carry the same list.
   Object.assign(deps.env, changes);
   if (flagAtLaunch === undefined && deps.execve) {
     deps.execve(deps.execPath, [deps.execPath, ...deps.execArgv, ...deps.argv.slice(1)], deps.env);

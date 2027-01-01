@@ -16,6 +16,7 @@
  */
 import { bus, type BusEvent } from '../bus.js';
 import { dbApi } from '../db.js';
+import { outsidePluginRequest } from './als.js';
 import { projectView } from './projects-facade.js';
 
 import type {
@@ -86,7 +87,7 @@ class PluginProjectEventHub {
     try {
       for (let next = this.queue.shift(); next; next = this.queue.shift()) {
         for (const handler of [...(this.handlers.get(next.kind) ?? [])]) {
-          try { await handler(next); } catch (err) {
+          try { await outsidePluginRequest(() => handler(next)); } catch (err) {
             console.error(`[plugin:${this.pluginId}] ${next.kind} handler failed:`, (err as Error).message);
           }
         }

@@ -32,13 +32,13 @@ const MODES: readonly IsolationMode[] = ['auto', 'enforce', 'off'];
 
 const TONE: Record<IsolationTone, string> = {
   active: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  inactive: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  off: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  inactive: 'bg-warning/10 text-warning',
+  off: 'bg-warning/10 text-warning',
   altered: 'bg-destructive/15 text-destructive',
   refusing: 'bg-destructive/15 text-destructive',
 };
 
-const field = 'w-full rounded-md border border-border bg-background px-2 text-[12px] [@media_(pointer:coarse)]:text-[16px]';
+const field = 'w-full rounded-md border border-border bg-field-page px-2 text-[12px] [@media_(pointer:coarse)]:text-[16px]';
 
 export function MissionIsolationSettings(): ReactElement {
   const [state, setState] = useState<IsolationSettingsState | null>(null);
@@ -107,7 +107,7 @@ export function MissionIsolationSettings(): ReactElement {
   return (
     <section className="max-w-3xl space-y-2" data-testid="mission-isolation-settings">
       <h3 className="px-1 text-[12px] font-medium text-muted-foreground">{t('missionIsolation.section')}</h3>
-      <div className="rounded-xl bg-muted/40 px-4 py-1">
+      <div className="rounded-xl bg-panel/40 px-4 py-1">
         <Row
           title={<>
             <span>{t('missionIsolation.status.title')}</span>
@@ -116,8 +116,8 @@ export function MissionIsolationSettings(): ReactElement {
             </span>
           </>}
           status={<>
-            <span className={exposed ? 'text-amber-700 dark:text-amber-400' : undefined}>{isolationSummary(verdict)}</span>
-            {exposed && <span className="text-amber-700 dark:text-amber-400"> {t('missionIsolation.exposed')}</span>}
+            <span className={exposed ? 'text-warning' : undefined}>{isolationSummary(verdict)}</span>
+            {exposed && <span className="text-warning"> {t('missionIsolation.exposed')}</span>}
             {!exposed && verdict.gaps.length > 0 && <span> · {t('missionIsolation.gapCount', { count: verdict.gaps.length })}</span>}
           </>}
           action={
@@ -146,7 +146,7 @@ export function MissionIsolationSettings(): ReactElement {
                 {t(`missionIsolation.accounts.tone.${accounts.launch}`)}
               </span>
             </>}
-            status={<span className={accounts.launch === 'confined' ? undefined : 'text-amber-700 dark:text-amber-400'}>{accountsSummary(accounts)}</span>}
+            status={<span className={accounts.launch === 'confined' ? undefined : 'text-warning'}>{accountsSummary(accounts)}</span>}
             action={accounts.limits.length > 0 ? (
               <Button type="button" size="sm" variant="ghost" className="h-8" aria-expanded={accountDetails} onClick={() => setAccountDetails((open) => !open)}>
                 {t(accountDetails ? 'missionIsolation.hideDetails' : 'missionIsolation.showDetails')}
@@ -169,7 +169,7 @@ export function MissionIsolationSettings(): ReactElement {
                 {t(`missionIsolation.remote.tone.${remote.state}`)}
               </span>
             </>}
-            status={<span className={remote.state === 'qualified' ? undefined : 'text-amber-700 dark:text-amber-400'}>{remoteExecutionSummary(remote)}</span>}
+            status={<span className={remote.state === 'qualified' ? undefined : 'text-warning'}>{remoteExecutionSummary(remote)}</span>}
             action={null}
           />
         )}
@@ -191,7 +191,7 @@ export function MissionIsolationSettings(): ReactElement {
 
         <Row
           title={<label htmlFor="mission-isolation-sockets">{t('missionIsolation.sockets.title')}</label>}
-          status={<span className={socketsAllowed ? 'text-amber-700 dark:text-amber-400' : undefined}>
+          status={<span className={socketsAllowed ? 'text-warning' : undefined}>
             {t(socketsAllowed ? 'missionIsolation.sockets.allowed' : 'missionIsolation.sockets.denied')}
           </span>}
           action={
@@ -280,7 +280,7 @@ function ExceptionsDialog({ exceptions, onCancel, onSave }: {
         <div className="space-y-3">
           {drafts.length === 0 && <p className="m-0 text-[12px] text-muted-foreground">{t('missionIsolation.dialog.empty')}</p>}
           {drafts.map((draft, index) => (
-            <div key={index} className="space-y-2 rounded-lg bg-muted/50 p-3" data-exception-row={index}>
+            <div key={index} className="space-y-2 rounded-lg bg-panel/50 p-3" data-exception-row={index}>
               <div className="flex items-center gap-2">
                 <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-[11px] text-muted-foreground">
                   {t(`missionIsolation.dialog.kind.${draft.kind}`)}
@@ -330,7 +330,7 @@ function ExceptionsDialog({ exceptions, onCancel, onSave }: {
             </Button>
           </div>
           {problem && drafts.length > 0 && (
-            <p role="alert" className="m-0 flex items-start gap-1.5 text-[12px] text-amber-700 dark:text-amber-400">
+            <p role="alert" className="m-0 flex items-start gap-1.5 text-[12px] text-warning">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />{problem}
             </p>
           )}

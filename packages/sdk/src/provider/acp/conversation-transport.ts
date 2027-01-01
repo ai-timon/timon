@@ -14,7 +14,7 @@
  * speaks the protocol on top, so a probe a provider writes cannot start a
  * program the operator did not authorize.
  */
-import type { AcpTransport } from './transport.js';
+import type { AcpTransport, AcpTransportOptions } from './transport.js';
 /** What of a `ProviderConversation` this module uses. */
 export type AcpConversation = {
     /** The folder the process runs in: the daemon's own home. */
@@ -34,6 +34,4 @@ export type AcpConversationTransport = {
     /** Lets go of the protocol, then ends the daemon's process. Safe to call twice. */
     stop(): Promise<void>;
 };
-export declare function acpTransportOver(conversation: AcpConversation, options?: {
-    requestTimeoutMs?: number;
-}): AcpConversationTransport;
+export declare function acpTransportOver(conversation: AcpConversation, options?: Pick<AcpTransportOptions, 'requestTimeoutMs' | 'onSessionUpdate'>): AcpConversationTransport;

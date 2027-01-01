@@ -1,7 +1,7 @@
 /**
  * A command an agent asks the user to decide (`terminal_propose`), shown as a
  * card in the mission's conversation. Mirrors `CommandRequestView`
- * (orchestrator/src/plugins-bundled/terminal-web/command-requests.ts): the app
+ * (orchestrator/src/command-requests/requests.ts): the app
  * and the daemon are separate packages, no import possible.
  *
  * The daemon persists both the request (`command_request`) and its outcome
@@ -34,9 +34,20 @@ export type CommandRequestView = {
   /** The daemon forbids this command to every agent, and why: the card offers no `allow` and says so. */
   agentForbidden: 'timon' | 'machine' | null;
   status: CommandRequestStatus;
+  /** Set when the daemon closed the card because the same command ran from another one. */
+  supersededBy: SupersededBy | null;
   createdAt: number;
   resolvedAt: number | null;
 };
+
+/** The conversation that ran the command; `missionId` is null once it has been purged. */
+export type SupersededBy = { missionId: string | null; missionTitle: string };
+
+function parseSupersededBy(value: unknown): SupersededBy | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  return { missionId: str(v.missionId), missionTitle: str(v.missionTitle) ?? '' };
+}
 
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001f\u007f\u0080-\u009f\u2028\u2029]/;
@@ -81,6 +92,7 @@ export function parseCommandRequest(raw: unknown): CommandRequestView | null {
     choices,
     agentForbidden: p.agentForbidden === 'timon' || p.agentForbidden === 'machine' ? p.agentForbidden : null,
     status: isStatus(p.status) ? p.status : 'pending',
+    supersededBy: parseSupersededBy(p.supersededBy),
     createdAt: typeof p.createdAt === 'number' ? p.createdAt : 0,
     resolvedAt: typeof p.resolvedAt === 'number' ? p.resolvedAt : null,
   };
@@ -98,7 +110,7 @@ export function shellCardOf(raw: { shell_command?: unknown; choices?: unknown })
   return choices.includes('paste') ? { shell_command: command, choices } : null;
 }
 
-export type CommandResolution = { id: string; status: CommandDecision | 'done'; resolvedAt: number | null };
+export type CommandResolution = { id: string; status: CommandDecision | 'done'; resolvedAt: number | null; supersededBy?: SupersededBy };
 
 /** The payload of a `command_request_resolved` event, or null. */
 export function parseCommandResolution(raw: unknown): CommandResolution | null {
@@ -106,7 +118,11 @@ export function parseCommandResolution(raw: unknown): CommandResolution | null {
   const p = raw as Record<string, unknown>;
   const id = str(p.id);
   if (!id || !(isDecision(p.status) || p.status === 'done')) return null;
-  return { id, status: p.status, resolvedAt: typeof p.resolvedAt === 'number' ? p.resolvedAt : null };
+  const supersededBy = parseSupersededBy(p.supersededBy);
+  return {
+    id, status: p.status, resolvedAt: typeof p.resolvedAt === 'number' ? p.resolvedAt : null,
+    ...(supersededBy ? { supersededBy } : {}),
+  };
 }
 
 /**
@@ -117,7 +133,7 @@ export function applyResolution(request: CommandRequestView, resolution: Command
   if (request.id !== resolution.id) return request;
   const reported = request.status === 'paste' && resolution.status === 'done';
   if (request.status !== 'pending' && !reported) return request;
-  return { ...request, status: resolution.status, resolvedAt: resolution.resolvedAt };
+  return { ...request, status: resolution.status, resolvedAt: resolution.resolvedAt, supersededBy: resolution.supersededBy ?? null };
 }
 
 /**

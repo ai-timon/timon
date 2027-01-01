@@ -202,8 +202,10 @@ jobs:
     name: build
     needs: check
     if: needs.check.outputs.release == 'true' && github.ref == 'refs/heads/main'
+    # id-token: the Windows leg signs in to Azure to sign the package.
     permissions:
       contents: read
+      id-token: write
     uses: ./.github/workflows/build-packages.yml
     with:
       purpose: release

@@ -761,6 +761,30 @@ test('a usage probe provided by a plugin is removed when it unloads', async () =
   await root.fiber.dispose();
 });
 
+test('a data source needs its permission, and stops answering when its plugin unloads', async () => {
+  const root = new Context();
+  const { ctx, dispose } = await pluginFiber(root);
+  const registered: string[] = [];
+  let withdrawn = 0;
+  const host = fakeHost({
+    dataSources: {
+      register: (pluginId, { id }) => {
+        registered.push(`${pluginId}/${id}`);
+        return { changed() {}, dispose() { withdrawn += 1; } };
+      },
+    },
+  });
+  const source = { id: 'views', title: 'Views', description: 'A count.', sample: 1, schema: { parse: Number }, read: () => 1 };
+  const without = createPluginContext(ctx, { manifest: manifestOf('silent', []), version: '1.0.0' }, host);
+  assert.throws(() => without.dataSources.register(source), PluginPermissionError);
+  const plugin = createPluginContext(ctx, { manifest: { ...manifestOf('tube', ['data-sources:provide']) }, version: '1.0.0' }, host);
+  plugin.dataSources.register(source);
+  assert.deepEqual(registered, ['tube/views']);
+  await dispose();
+  assert.equal(withdrawn, 1);
+  await root.fiber.dispose();
+});
+
 test('backends:register: the daemon keeps the spawn, the allowlist and the removal', async () => {
   const root = new Context();
   const { ctx, dispose } = await pluginFiber(root);

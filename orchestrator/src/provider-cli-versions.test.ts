@@ -24,6 +24,9 @@ test('a version is read out of what each CLI prints', () => {
   assert.equal(parseCliVersion('codex-cli 0.159.0'), '0.159.0');
   assert.equal(parseCliVersion('grok 1.0.13 (5e9a58528b76) [stable]'), '1.0.13');
   assert.equal(parseCliVersion('GitHub Copilot CLI 1.0.105-beta.2.'), '1.0.105-beta.2');
+  assert.equal(parseCliVersion('opencode v2.6.7\n'), '2.6.7');
+  assert.equal(parseCliVersion('v1.19.6-beta.1'), '1.19.6-beta.1');
+  assert.equal(parseCliVersion('dev2.6.7'), null);
   assert.equal(parseCliVersion('command not found'), null);
 });
 
@@ -34,6 +37,44 @@ test('versions compare as releases, a prerelease below its release', () => {
   assert.equal(compareVersions('1.0.0', '1.0.0'), 0);
   assert.equal(compareVersions('1.0.0-beta.1', '1.0.0'), -1);
   assert.equal(compareVersions('1.0.0', '1.0.0-beta.1'), 1);
+});
+
+test('prereleases compare by SemVer precedence, never as strings (#884)', () => {
+  const ascending: Array<[string, string]> = [
+    ['0.2.0-rc.2', '0.2.0-rc.10'],
+    ['1.0.0-alpha', '1.0.0-alpha.1'],
+    ['1.0.0-alpha.1', '1.0.0-alpha.beta'],
+    // A hyphen inside the prerelease belongs to it.
+    ['1.0.0-alpha-1', '1.0.0-alpha-2'],
+  ];
+  for (const [older, newer] of ascending) {
+    assert.ok(compareVersions(newer, older) > 0, `${newer} is newer than ${older}`);
+    assert.ok(compareVersions(older, newer) < 0, `${older} is older than ${newer}`);
+  }
+  assert.equal(compareVersions('0.2.0-rc.10', '0.2.0-rc.10'), 0);
+  assert.equal(compareVersions('1.0.0-rc.1+build-5', '1.0.0-rc.1'), 0, 'build metadata has no precedence');
+});
+
+test('a failed check rejects for its caller only, and the next one runs (#884)', async () => {
+  resetCliVersionsForTests();
+  const unhandled: unknown[] = [];
+  const listen = (reason: unknown): void => { unhandled.push(reason); };
+  process.on('unhandledRejection', listen);
+  try {
+    const failing = { locate: () => { throw new Error('locate failed'); }, enabled: OFF };
+    const first = refreshCliVersions(undefined, failing);
+    assert.equal(refreshCliVersions(undefined, failing), first, 'concurrent callers share the run');
+    await assert.rejects(first, /locate failed/);
+    // Unhandled rejections are reported once the microtasks are drained.
+    await new Promise((resolve) => { setImmediate(resolve); });
+    assert.deepEqual(unhandled, []);
+
+    let located = 0;
+    await refreshCliVersions(undefined, { locate: () => { located += 1; return null; }, enabled: OFF });
+    assert.ok(located > 0, 'the failed run no longer stands for the next one');
+  } finally {
+    process.off('unhandledRejection', listen);
+  }
 });
 
 test('the registry is asked for a scoped package with its slash encoded', () => {
@@ -76,6 +117,34 @@ test('the published version: a registry document or a plain-text endpoint, anyth
   assert.equal(await fetchLatestVersion({ npm: 'x' }, async () => { throw new Error('offline'); }), null);
 });
 
+test('a hyphen inside a prerelease identifier belongs to the version (#1017)', () => {
+  assert.equal(parseCliVersion('cli 0.115.0-alpha-1'), '0.115.0-alpha-1');
+  assert.equal(parseCliVersion('v1.2.3-beta-2.1'), '1.2.3-beta-2.1');
+  assert.equal(parseCliVersion('1.2.3-rc.10'), '1.2.3-rc.10');
+  assert.equal(parseCliVersion('1.2.3-alpha--1 (stable)'), '1.2.3-alpha--1');
+  // Punctuation after the version, and an empty identifier, are not part of it.
+  assert.equal(parseCliVersion('cli 1.2.3-alpha-1.'), '1.2.3-alpha-1');
+  assert.equal(parseCliVersion('cli 1.2.3-alpha..1'), '1.2.3-alpha');
+  assert.equal(parseCliVersion('cli 1.2.3 - stable'), '1.2.3');
+});
+
+test('a published version with a hyphenated prerelease is one, from either source (#1017)', async () => {
+  const answer = (body: string) => async () => ({ ok: true, status: 200, text: async () => body });
+  assert.equal(await fetchLatestVersion({ npm: '@openai/codex' }, answer('{"version":"0.115.0-alpha-1"}')), '0.115.0-alpha-1');
+  assert.equal(await fetchLatestVersion({ text: 'https://x.ai/cli/stable' }, answer('0.115.0-alpha-1\n')), '0.115.0-alpha-1');
+});
+
+test('a plain-text endpoint may prefix its version with v, and the version comes back without it (#1017)', async () => {
+  const latest = (body: string) => fetchLatestVersion({ text: 'https://x.ai/cli/stable' }, async () => ({ ok: true, status: 200, text: async () => body }));
+  assert.equal(await latest('v1.2.3\n'), '1.2.3');
+  assert.equal(await latest('v1.2.3-rc-1\n'), '1.2.3-rc-1');
+  // Still the whole body or nothing.
+  assert.equal(await latest('vv1.2.3'), null);
+  assert.equal(await latest('version v1.2.3'), null);
+  assert.equal(await latest('v1.2.3 is out'), null);
+  assert.equal(await latest(''), null);
+});
+
 test('an update is offered for the binary the daemon runs, and only for it', async () => {
   resetCliVersionsForTests();
   await refreshCliVersions(undefined, {
@@ -109,7 +178,7 @@ test('opencode 2 is another generation: no update offered over it, whatever the 
   let asked = false;
   assert.equal(await installedBeyondSupportedMajor('claude', '/x/claude', async () => { asked = true; return '9.0.0'; }), false);
   assert.equal(asked, false);
-  assert.equal(await installedBeyondSupportedMajor('opencode', path, async () => '2.0.0'), true);
+  assert.equal(await installedBeyondSupportedMajor('opencode', path, async () => parseCliVersion('opencode v2.6.7')), true);
 });
 
 test('Kimi Code 2 is the supported generation: a 0.x is offered it, a 2.x is not held back', async () => {

@@ -7,6 +7,42 @@ Import shared components from `@timon/ui` so your plugin uses the same React ins
 
 Timon serves these modules to the browser; nothing installs them. To type-check a browser half against them, add `"types": ["@timon-ai/sdk/ui"]` to your `tsconfig.json` (or `/// <reference types="@timon-ai/sdk/ui" />` at the top of a file): `@timon-ai/sdk/ui` declares `@timon/ui`, `@timon/api`, `@timon/theme` and `@timon/navigate`. The components are typed loosely (the SDK does not depend on React); narrow them in your own code if you need to.
 
+## Flat components
+
+With `apiVersion: 43`, import the 64 components below by adding `Kit` to each name.
+For example, `import { KitButton, KitStatusPill } from '@timon/ui'`. Timon supplies
+the styles and the React instance. Keep both `react` and `@timon/ui` external.
+Existing imports such as `Button`, `Input`, `Switch`, `Select`, `Tooltip` and
+`Dialog` keep their original props and behavior.
+
+| Family | Component names before the `Kit` prefix |
+| --- | --- |
+| Actions | Button, IconButton, Input, Textarea, Select, PillTabs, Switch, Checkbox, Radio, Slider, SearchTrigger |
+| Display | StatusDot, StatusPill, Tag, Count, Kbd, Avatar, Progress, Skeleton, StatePanel, Table, ListRow, SettingsRow, NotificationFeed |
+| Overlays | Dialog, Sheet, Drawer, Popover, Menu, ContextMenu, Tooltip, Toast, CommandPalette, Island, TopBar, VerticalNav, NavItem, Tabs, Logo |
+| Conversation | MessageBubble, ReplyQuote, ToolCard, CodeBlock, QueuedTurnsPanel, Composer, ComposerContext, ContextRing, AskBox, DecisionCard, PermissionCard, PlanCard, ElicitationCard |
+| Product | AgentHead, AgentTab, AgentWheel, HomeAgents, WorkspaceDetails, KanbanColumn, KanbanCard, QuotaRings, QuotaPanel, HorizonScene, ScenePlaque, BrainPage |
+
+`KitDecisionCard`, `KitPermissionCard`, `KitPlanCard` and `KitElicitationCard`
+ask the user for something. While one waits, it belongs above the composer, stuck
+there, never in the scrolling conversation where it would go out of sight: give
+it to `KitComposer` as `waiting`.
+
+Two more exports help compose groups. Use `KitAgentTabList` to manage keyboard
+navigation and overflow, and `KitIslandWorkspace` to arrange islands.
+
+Before you build a control, read [Which component for which need](components.md):
+reuse comes first. To see them all with their states, install the gallery example,
+`timon plugin add ./examples/plugin-ui-gallery`, and open `/ui-gallery`.
+
+![The component gallery in the dark theme, on the Composer screen: a permission card waiting for an answer and two queued messages sit on the composer](/img/ui-kit/gallery.webp)
+
+![The component gallery in the light theme, on the Button screen: five variants in six states, then three heights](/img/ui-kit/gallery-light.webp)
+
+![The gallery's QuotaPanel screen: providers with a reading in two columns, one without a reading on a full row](/img/ui-kit/quota-panel.webp)
+
+## Shared primitives and hooks
+
 | Export | Use |
 | --- | --- |
 | `Slot`, `SlotKeyed` | Render extension points your component declares |
@@ -16,12 +52,14 @@ Timon serves these modules to the browser; nothing installs them. To type-check 
 | `DropdownMenu*`, `Tooltip*` | Menus and tooltips |
 | `AnchoredPopover` | Panel anchored to a button and kept inside the window — what a compact widget opens on click (see below). Requires `"apiVersion": 6` |
 | `NativeViewCover` | Brings a portal you mount yourself above the desktop's built-in browser (API 14; see [below](#nativeviewcover)) |
+| `PhoneBarItem` | Keeps one icon of your top-bar widget on the single top bar of a phone (API 42; see [below](#phonebaritem)) |
 | `useOpenInNewWindow` | Opens a page of the app in a new desktop window on the same machine; `null` outside the desktop app (API 14; see [below](#useopeninnewwindow)) |
 | `useStandaloneApp` | The window of a standalone app the page is shown in: `id`, `name`, `permissions`, `setTitle`, `setBadge`, `notify`, `mailHandler`; `null` everywhere else (API 30; see [Page](page.md#in-its-window)) |
 | `NavLink` | A `nav.item` entry drawn like the product's own: `href`, `label`, `icon` (a component taking `className`). It folds to its icon with the rail, lights on its route and stays inert while the menu is being customized (API 15) |
 | `useAgentMenuItem` | The agent an `agent.menu.item` entry is rendered for: `{ name, role }`, or `null` outside that slot (API 15) |
 | `useAgentsView` | The Agents page an `agents.view` occupant is painted in: `active` (the key of the view on screen), `views` (`key`, `label`, `icon`, in the selector's order), `select(key)`; `null` outside the page (API 23; see [Slots](slots.md#special-surfaces)) |
 | `useAgentsCanvasStyle` | Gives the Agents canvas its layout and optional SVG decoration from the selected `agents.canvas.style` occupant (API 23; see [Slots](slots.md#special-surfaces)) |
+| `useCallSphere` | Who is heard (`activity`) and how loud (`levels()`), for a `call.sphere.style` occupant (API 43; see [Add an orb to the call sphere](call-sphere-style.md)) |
 | `useAgentNodeCard` | The agent an `agents.node.card` occupant paints and what the card may do: `agent`, `canEdit`, `openedBy`, `openChat()`, `openSettings()`, `setModel(pick)`, `keepOpen(on)`, `close()`; `null` outside the card (API 23; see [Slots](slots.md#special-surfaces)) |
 | `useAgentsActionMenu` | The Agents page menu: `open`, `run(action)`, `close()` and `canOpenOrganization`; `null` outside the menu (API 23; see [Slots](slots.md#special-surfaces)) |
 | `useAgentsWorkspaceSelector` | The workspace selector of the Agents canvas, for an `agents.workspace.selector` occupant: `workspaces` (the choices, each with `key`, `kind`, `name`, `color`, `projects`, `agents`, `members`, optional `faces`), `active`, `select(key)`, `canManage`, `create()` and `edit(key)`; `null` outside the canvas (API 23; see [Slots](slots.md#special-surfaces)) |
@@ -48,7 +86,24 @@ Timon serves these modules to the browser; nothing installs them. To type-check 
 | `useConfirmDialog` | The `confirm.dialog` occupant's host: `title`, `description`, `confirmLabel`, `cancelLabel`, `destructive`, `confirm`, `cancel` (API 15; see [Slots](slots.md#special-surfaces)) |
 | `useUpdateStatus` | Deprecated since API 17: answers `null`, the `updates.banner` slot is no longer painted (see [Slots](slots.md#special-surfaces)) |
 | `useAppCard` | The `apps.card` occupant's host: `app`, `status`, `consentUrl`, `vaultOff`, `connect`, `disconnect` (API 15; see [Slots](slots.md#special-surfaces)) |
-| `useMcpTab` | The Connectors tab around an `mcp.featured` section: `{ query }`, its search (API 15; see [Slots](slots.md#special-surfaces)) |
+| `useMarketplaceCard` | The `marketplace.card` occupant's host: `entry`, `card`, `state`, `installedVersion`, `href`, `publisherHref`, `open`, `install` (or `null`), `installing` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `useMarketplacePage` | The plugin page a `marketplace.page` or `marketplace.plugin.section` occupant is painted for: `plugin`, `entry`, `readme`, `versions`, `state`, `update`, `rollback`, `canManage`, `busy`, `install`, `updateNow`, `revert`, `back` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `usePluginTile` | The `plugins.tile` occupant's host: `id`, `name`, `category`, `brand`, `iconUrl`, `imageUrl`, `size` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `usePluginRow` | The `plugins.row` occupant's host: `plugin`, `tile`, `meta`, `dense`, `href`, `open`, `action` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `usePluginInstallButton` | The `plugins.install` occupant's host: `id`, `name`, `step`, `run` (or `null`), `size` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `usePluginEmptyState` | The `plugins.empty` occupant's host: `title`, `text`, `action` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `usePluginCover` | The `plugins.cover` occupant's host: `kind`, `id`, `name`, `imageUrl`, `background`, `ink`, `mark` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `usePluginBento` | The `plugins.bento` occupant's host: `cards`, each with its words, `href`, `status`, `action`, `art` and place (API 38; see [Slots](slots.md#special-surfaces)) |
+| `usePluginTypes` | The `plugins.types` occupant's host: `types`, each with `label`, `count`, `href`, `current` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `usePluginPro` | The `plugins.pro` occupant's host: `variant`, `title`, `text`, `status`, `actions` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `useSkillHolders` | The `skills.holders` occupant's host: `skill`, `agents`, each with `held`, `note`, `adds`, `lacks`, `control` and `controlId` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `useConnectorAccess` | The `connectors.access` occupant's host: `mode`, `offersAll`, `setMode`, `listed`, `groups`, `disabled`, `check` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `useSkillRecipients` | The `skills.recipients` occupant's host: `open`, `toggle`, `count`, `groups`, `scopes`, `locked`, `add`, `change`, `remove` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `useMessagingConnections` | The signed-in person's messaging connections, for a transport's settings: `connections` (each with its state, owner, places, people, requests), `loading`, `failed`, `refresh`, `startClaim`, `forgetOwner`, `decide`, `availablePlaces`, `setPlace`, `removePlace` (API 41; see [Listening to a messaging service](integrations.md#listening-to-a-messaging-service-api-41)) |
+| `useItemTile` | The `items.tile` occupant's host: `kind`, `id`, `name`, `logo`, `hue`, `size` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `useItemRow` | The `items.row` occupant's host: `item`, `tile`, `meta`, `highlight`, `href`, `open`, `action` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `useItemPage` | The `items.page` occupant's host: `item`, `cover`, `tile`, `back`, `action`, `tabs`, `tab`, `selectTab`, `body`, `aside` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `useMcpTab` | The MCP connectors page around an `mcp.featured` section: `{ query, category, connectedOnly }`, what the view shows (API 15; see [Slots](slots.md#special-surfaces)) |
 | `usePageToc` | The `page.toc` occupant's host: `entries` (`id`, `label`, `level`, `count`), `active`, `go(id)` (API 15; see [Slots](slots.md#special-surfaces)) |
 | `useAgentMascot` | The `agent.mascot` occupant's host: `look` (`shape`, `color`, `eyes`, `acc`), `size`, `live`, `state`, `fit`, `shadow`, `label`, `reducedMotion` (API 15; see [Slots](slots.md#special-surfaces)) |
 | `useEmailCode` | The `email.code` occupant's host: `purpose`, `email`, `length`, `digits`, `input`, `state`, `attemptsLeft`, `message`, `resendIn`, `resending`, `resend`, `changeEmail` (API 15; see [Slots](slots.md#special-surfaces)) |
@@ -76,6 +131,8 @@ Timon serves these modules to the browser; nothing installs them. To type-check 
 | `DetailShell` | The inside of a Kanban item's window: `header`, the body as children, `rail` and `railLabel`, `attachments` and `attachmentsLabel`, `footer` (API 15) |
 | `DetailFrame` | The window around it: veil, focus kept inside and given back, Escape, a click outside. Props `labelledBy`, `onClose`, children. A `task.form` or `todo.form` occupant is already inside one (API 15) |
 | `confirmAction` | Asks a confirmation in Timon's own dialog, from anywhere: `await confirmAction({ title, description?, confirmLabel?, cancelLabel?, destructive? })` resolves `true` only on an explicit yes. Use it instead of the browser's `confirm()` (API 15) |
+| `callInProgress` | Whether the person has a voice call connecting or on, in this browser or on another client of theirs. Ask before you play a sound: `if (await callInProgress()) return` (API 40; see [Voice calls](voice.md#sounds-during-a-call)) |
+| `onCallStart` | Calls you when a voice call begins to connect, in this browser or on another client of the same person, so you stop the sound you are playing. Returns the unsubscribe (API 40; see [Voice calls](voice.md#sounds-during-a-call)) |
 | `useBackendCatalog`, `vendorLabel`, `isPickable`, `accountStateHint`, `byPower`, `matchesQuery`, `formatWindow` | The model catalogue and the helpers Timon's own picker uses: provider and account label, whether an account can run and why not, models most capable first, the search (pass a trimmed, lower-cased query), "1 M" / "200 k" (API 13) |
 | `useModelFavorites` | The signed-in account's favourite models, shared by every picker on screen: `favorites`, `ready`, `isFavorite`, `toggle` (API 13) |
 | `isNewModel`, `backendLimits`, `BackendLimitsBadge`, `AccountStateBadge` | What Timon's picker shows beyond the names: the "new" badge of a model added this week, the "Remote" / "Limited" chip of a provider, the chip of an account to sign in again (API 13) |
@@ -193,6 +250,30 @@ function Panel({ open, children }) {
 ```
 
 Mount it only while the surface is open: left mounted, it keeps the browser frozen on its capture, including for a surface you keep mounted and merely hide. Leave it out of tooltips, toasts and a persistent [overlay](overlay.md): they would freeze the browser for as long as they show. It is released on unmount, so unloading your plugin gives the browser back.
+
+## Swipes on a phone's cockpit
+
+On a phone, a sideways swipe on the cockpit turns to the neighbouring widget. An element that scrolls sideways (`overflow-x: auto` or `scroll`), a form field and a `role="slider"` keep their own gesture with nothing to do. For anything else that follows a finger sideways (a canvas, a chart you scrub, a drag handle), set the CSS `touch-action` it needs, `none` or `pan-y`: the swipe leaves every element that sets one of them alone.
+
+## PhoneBarItem
+
+Requires `"apiVersion": 42` in the manifest. To run on an older Timon too, import the module as a namespace and test `ui.PhoneBarItem`.
+
+On a phone, the top bar is a single line on every page and the widgets placed on it move to the menu. Wrap in `PhoneBarItem` the one icon that must stay on that line, such as a bell or an alert. Everywhere else (a tablet, a computer, **Edit Layout**), its children are painted in place.
+
+With `only: true`, the children show on that line and nowhere else: use it for a shorter form of what the widget already shows in place.
+
+```js
+import * as ui from '@timon/ui'
+
+function StatusWidget({ handle }) {
+  const alert = useAlert()
+  return h(React.Fragment, null,
+    h(StatusLine),
+    alert && ui.PhoneBarItem && h(ui.PhoneBarItem, { only: true }, h(AlertIcon)),
+    handle)
+}
+```
 
 ## useOpenInNewWindow
 

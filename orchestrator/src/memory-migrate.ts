@@ -66,8 +66,13 @@ export function backfillMemoryFromFiles(): void {
         if (!line.trim()) continue;
         let j: Record<string, unknown>;
         try { j = JSON.parse(line) as Record<string, unknown>; } catch { continue; }
+        // `null`, `123` or `[]` is valid JSON too: one such line must not stop the import.
+        if (!j || typeof j !== 'object' || Array.isArray(j)) continue;
         if (typeof j.kind !== 'string' || typeof j.text !== 'string' || !j.text) continue;
-        const ts = typeof j.ts === 'string' ? (Date.parse(j.ts) || Date.now()) : Date.now();
+        // A number is epoch milliseconds, as data-retention.ts reads these same files.
+        const ts = typeof j.ts === 'number' && Number.isFinite(j.ts) ? j.ts
+          : typeof j.ts === 'string' ? (Date.parse(j.ts) || Date.now())
+          : Date.now();
         const project = typeof j.project === 'string' ? j.project : null;
         dbApi.insertLearning({
           missionId: typeof j.missionId === 'string' ? j.missionId : null,

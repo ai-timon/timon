@@ -23,13 +23,15 @@ import { config } from '../../config/load.js';
 import { viewerFromRequest, type RequestAuth } from '../../users/identity.js';
 import { thirdPartyPluginVisible } from '../../users/surfaces.js';
 import { freeAccountAllowed, FREE_ACCOUNT_RESTRICTED_MESSAGE } from '../../users/free-access.js';
-import { EGRESS_PROXY_TOKEN_SCOPE } from '../../users/permissions.js';
+import { SINGLE_DOOR_TOKEN_SCOPES } from '../../users/permissions.js';
+import { authenticateReadOnlyMessage, isReadOnlyMessagePath } from '../../read-only-messages.js';
 import { emailCodePending, rejectPendingEmailCode } from '../../users/email-code-gate.js';
 import { INTEGRATION_INBOUND_PATH } from '../../plugins/integration-http-path.js';
 import { TRIGGER_HOOK_PATH } from '../../triggers/hook-path.js';
 import { PLUGIN_HOOK_PATH } from '../../plugins/webhook-path.js';
 import { authenticateRemoteMcp, isRemoteMcpPath } from '../../remote-mcp/auth.js';
 import { OAUTH_PUBLIC_ENDPOINTS } from '../../remote-mcp/oauth-routes.js';
+import { FAVICON_PUBLIC_ENDPOINTS } from '../../remote-mcp/icon.js';
 import { refuseWhileRemoteMcpOff } from '../../remote-mcp/switch.js';
 import { setupListenerExposed } from '../../users/setup-token.js';
 import { isDeviceToken, lookupDevice } from '../../users/devices.js';
@@ -97,6 +99,8 @@ const PUBLIC_ENDPOINTS: readonly { method: string; path: RegExp }[] = [
   // and revocation. None grants anything by itself: the code comes from a
   // person's approval on a session, and is bound to the client's PKCE secret.
   ...OAUTH_PUBLIC_ENDPOINTS,
+  // The product's own icon (`remote-mcp/icon.ts`).
+  ...FAVICON_PUBLIC_ENDPOINTS,
 ];
 
 /**
@@ -259,6 +263,7 @@ function apiTokenAuth(live: LiveApiToken): RequestAuth {
     actorId: live.actorId,
     permissions: live.permissions,
     missionId: live.token.mission_id,
+    ...(live.pluginOwner ? { pluginOwner: live.pluginOwner } : {}),
   };
 }
 
@@ -400,6 +405,11 @@ export function createDaemonAuthMiddleware(opts: {
       if (authenticateRemoteMcp(req, res)) next();
       return;
     }
+    // A read-only mission's message server: its own credential and nothing else (`read-only-messages.ts`).
+    if (isReadOnlyMessagePath(req.path)) {
+      if (authenticateReadOnlyMessage(req, res)) next();
+      return;
+    }
     // The Chrome extension's routes take its own token and nothing else, and answer its CORS.
     if (isChromeExtensionTokenPath(req.path)) {
       gateChromeExtension(req, res, next, hostAllowed(req.headers.host, hostPolicy()));
@@ -433,7 +443,8 @@ export function createDaemonAuthMiddleware(opts: {
       }
       // A mission's egress proxy credential opens the proxy, never a route —
       // not even the anonymous loopback of a machine with no account (TODO #590).
-      if (dbApi.getApiTokenByHash(hashSessionToken(given))?.scope === EGRESS_PROXY_TOKEN_SCOPE) {
+      // Same for a read-only mission's message credential outside its own path.
+      if (SINGLE_DOOR_TOKEN_SCOPES.includes(dbApi.getApiTokenByHash(hashSessionToken(given))?.scope ?? '')) {
         res.status(401).json({ error: 'unauthorized' });
         return;
       }

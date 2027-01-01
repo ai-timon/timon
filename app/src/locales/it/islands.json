@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widget"
     },
+    "pageColumn": {
+      "title": "Colonna",
+      "home": "Rimetti accanto alla pagina",
+      "absent": "Questa colonna appartiene a una pagina che qui non è aperta. Chiudila oppure apri la pagina accanto."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "Il widget {widget} non è disponibile qui."
@@ -21,9 +26,11 @@
     },
     "tabs": "Schede delle isole",
     "close": "Chiudi",
+    "closeIsland": "Chiudi quest’isola",
     "closeTab": "Chiudi {title}",
     "detach": "Apri in una finestra",
     "resize": "Ridimensiona",
+    "resizeLine": "Trascina in qualsiasi direzione per spostare entrambe le linee",
     "unavailable": "Contenuto non disponibile — {plugin}",
     "refused": {
       "maxIslands": "Al massimo 8 isole",
@@ -45,7 +52,12 @@
       "root": "{title} aperto lungo il bordo dell’area di lavoro",
       "closed": "{title} chiuso",
       "float": "{title} aperto come popup",
-      "minimized": "{title} ridotto a icona"
+      "minimized": "{title} ridotto a icona",
+      "between": "{title} inserito tra due isole",
+      "shown": "{title}, {position} di {count}",
+      "swap": "{title} scambiato con {target}",
+      "column": "{title} inserito nella colonna laterale",
+      "slot": "{title} inserito nello spazio vuoto"
     },
     "openIn": {
       "menu": "Apri in una divisione",
@@ -71,16 +83,30 @@
       "top": "Impila sopra {target}",
       "bottom": "Impila sotto {target}",
       "center": "Aggiungi una scheda a {target}",
-      "root": {
-        "left": "Nuova colonna a sinistra",
-        "right": "Nuova colonna a destra",
-        "top": "Nuova riga in alto",
-        "bottom": "Nuova riga in basso"
+      "stack": "Impila in schede con {target}",
+      "column": {
+        "left": "Colonna laterale a sinistra",
+        "right": "Colonna laterale a destra"
       },
-      "float": "Apri come popup (Alt)"
+      "swap": "Scambia con {target}",
+      "slot": "Metti qui",
+      "root": {
+        "left": "Colonna a tutta altezza, a sinistra",
+        "right": "Colonna a tutta altezza, a destra",
+        "top": "Riga a tutta larghezza, in alto",
+        "bottom": "Riga a tutta larghezza, in basso"
+      },
+      "float": "Apri come popup (Alt)",
+      "between": {
+        "column": "Inserisci tra i due, in questa colonna",
+        "row": "Inserisci tra i due, affiancati"
+      }
     },
     "drag": {
-      "island": "Trascina per spostare questa isola"
+      "island": "Trascina per spostare questa isola",
+      "popup": "Trascina per spostare questo popup. Tieni premuto Maiusc mentre trascini per ancorarlo.",
+      "dockKey": "Maiusc per ancorare",
+      "dockEdge": "Porta su un’isola o verso un bordo per ancorare"
     },
     "chat": {
       "title": "Chat",
@@ -111,8 +137,8 @@
       "gone": "la disposizione \"{name}\" è stata eliminata, nulla è stato modificato",
       "stale": "Questa disposizione è stata eliminata dopo la proposta: nulla è stato modificato."
     },
-    "menu": "Azioni dell’isola",
     "move": {
+      "island": "Sposta quest’isola",
       "keys": "M: sposta questa scheda · Shift+M: sposta l’isola",
       "start": "Spostamento di {title}. Le frecce scelgono l’isola, Tab la posizione, Invio la rilascia, Esc annulla.",
       "hint": "Frecce: isola · Tab: posizione · Invio: rilascia · Esc: annulla",
@@ -120,6 +146,11 @@
     },
     "file": {
       "title": "File"
+    },
+    "slot": {
+      "label": "Spazio vuoto",
+      "close": "Chiudi questo spazio vuoto",
+      "closed": "Spazio vuoto chiuso"
     },
     "popup": {
       "open": "Apri {title} come popup",
@@ -130,6 +161,10 @@
       "minimize": "Riduci a icona",
       "restore": "Mostra di nuovo {title}",
       "minimized": "Popup ridotti a icona"
+    },
+    "header": {
+      "hide": "Nascondi l’intestazione",
+      "show": "Mostra sempre l’intestazione"
     },
     "glass": {
       "menu": "Vetro",
@@ -157,13 +192,6 @@
       "earlier": "Sposta {title} a sinistra",
       "later": "Sposta {title} a destra",
       "moved": "{title} spostato"
-    }
-  },
-  "terminal": {
-    "island": {
-      "marker": "Apri nell’area di lavoro",
-      "openedThere": "Questa sessione è aperta nell’area di lavoro.",
-      "show": "Mostrala"
     }
   }
 }

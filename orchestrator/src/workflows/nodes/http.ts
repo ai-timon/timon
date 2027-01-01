@@ -14,8 +14,8 @@
 import { z } from 'zod';
 import { dbApi } from '../../db.js';
 import { DestinationRefusedError, guardedFetch } from '../../plugins/net-guard.js';
-import { redactDeep } from '../../secrets/redact.js';
 import { userAllows } from '../../users/permissions.js';
+import { scrubJson, scrubText } from '../scrub.js';
 import { interpolateTemplate } from '../template.js';
 
 export const HTTP_NODE_PERMISSION = 'http:outbound';
@@ -145,7 +145,12 @@ export async function runHttpNode(run: HttpNodeRun): Promise<HttpNodeOutput> {
   const headerContext = { ...(run.context as Record<string, unknown>), secrets };
   const headers = new Headers();
   for (const [name, value] of Object.entries(config.headers)) headers.set(name, interpolateTemplate(value, headerContext));
-  const body = config.body === undefined ? undefined : interpolateTemplate(config.body, run.context);
+  // The builder form saves an untouched body as '', and `Request` throws on any
+  // GET/HEAD body, even an empty one. The schema already refused a filled one.
+  // On the other methods an empty body, untouched or filled to nothing, is no
+  // body: strict servers answer 400 to an empty payload announced as JSON.
+  const bodyless = config.method === 'GET' || config.method === 'HEAD';
+  const body = bodyless || !config.body ? undefined : interpolateTemplate(config.body, run.context) || undefined;
   if (body !== undefined && !headers.has('content-type')) headers.set('content-type', 'application/json');
 
   const response = await guardedFetch(url, { method: config.method, headers, body, signal: AbortSignal.timeout(config.timeoutMs) }, {
@@ -158,6 +163,11 @@ export async function runHttpNode(run: HttpNodeRun): Promise<HttpNodeOutput> {
   if (contentType?.toLowerCase().includes('json') && text) {
     try { parsed = JSON.parse(text); } catch { parsed = text; }
   }
-  if (!response.ok) throw new Error(String(redactDeep(`HTTP ${response.status}: ${text.slice(0, 500)}`)));
-  return redactDeep({ status: response.status, headers: { 'content-type': contentType }, body: parsed });
+  // Scrubbed on the whole body, then cut: a value is never split by the cut.
+  if (!response.ok) throw new Error(`HTTP ${response.status}: ${scrubText(text, secrets).slice(0, 500)}`);
+  return {
+    status: response.status,
+    headers: { 'content-type': contentType === null ? null : scrubText(contentType, secrets) },
+    body: scrubJson(parsed, secrets),
+  };
 }

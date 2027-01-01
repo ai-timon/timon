@@ -9,8 +9,10 @@
  */
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
 import { forgetAllChatMissions } from './chat-mission-cache';
+import { fakeMedia } from './voice/call-media.fixture';
+import { registerCallControl, type CallControl, type CallControlEvent, type CallControlView, type CallInterlocutor } from './voice/control';
+import type { CallTurn } from './voice/thread';
 
 afterEach(() => forgetAllChatMissions());
 
@@ -125,42 +127,32 @@ const THREAD = {
   ]).flat(),
 };
 
-/**
- * A stand-in for the browser's WebRTC, enough for a GPT-Live session to open:
- * `sent` collects what the page puts on the event channel, `receive` plays an
- * event from OpenAI.
- */
-function fakeWebRtc() {
-  const sent: Record<string, unknown>[] = [];
-  let onMessage: ((event: { data: string }) => void) | null = null;
-  const channel = {
-    readyState: 'open',
-    send: (raw: string) => { sent.push(JSON.parse(raw) as Record<string, unknown>); },
-    close() {},
-    addEventListener(type: string, listener: (event: { data: string }) => void) { if (type === 'message') onMessage = listener; },
+/** The calls of the window, as a package answers for them: what the chat is told, and what it says back. */
+function fakeCalls() {
+  let view: CallControlView = { engine: 'Acme Voice', call: null };
+  let turns: readonly CallTurn[] = [];
+  const listeners = new Set<() => void>();
+  const eventListeners = new Set<(event: CallControlEvent) => void>();
+  const publish = () => { for (const listener of [...listeners]) listener(); };
+  const updates: CallInterlocutor[] = [];
+  const show = (next: CallControlView['call']) => { view = { ...view, call: next }; publish(); };
+  const control: CallControl = {
+    view: () => view,
+    turns: () => turns,
+    subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    onEvent(listener) { eventListeners.add(listener); return () => { eventListeners.delete(listener); }; },
+    start({ missionId, draftKey }) { show({ state: 'live', missionId, draftKey }); },
+    stop() { show(null); },
+    update(who) { updates.push(who); },
   };
-  class FakePeer {
-    iceGatheringState = 'complete';
-    localDescription: { sdp: string } | null = null;
-    addEventListener() {}
-    removeEventListener() {}
-    addTrack() {}
-    createDataChannel() { return channel; }
-    async createOffer() { return { type: 'offer', sdp: 'offer' }; }
-    async setLocalDescription() { this.localDescription = { sdp: 'offer' }; }
-    async setRemoteDescription() {}
-    close() {}
-  }
-  const stream = { getAudioTracks: () => [], getTracks: () => [] };
   return {
-    sent,
-    globals: {
-      RTCPeerConnection: FakePeer,
-      MediaStream: class {},
-      Audio: class { autoplay = false; srcObject: unknown = null; play() { return Promise.resolve(); } },
-      mediaDevices: { getUserMedia: async () => stream },
-    },
-    receive(event: Record<string, unknown>) { onMessage?.({ data: JSON.stringify(event) }); },
+    control,
+    publish,
+    show,
+    say(next: readonly CallTurn[]) { turns = next; publish(); },
+    tell(event: CallControlEvent) { for (const listener of [...eventListeners]) listener(event); },
+    /** The conversation the chat last said it shows. */
+    who: () => updates.at(-1)!,
   };
 }
 
@@ -171,7 +163,7 @@ function fakeWebRtc() {
 async function chatDom(opts: {
   thread?: typeof THREAD;
   agentRead?: Promise<void>;
-  live?: ReturnType<typeof fakeWebRtc>;
+  calls?: ReturnType<typeof fakeCalls>;
   search?: string;
   /** Browser speech recognition, for dictation. */
   speech?: unknown;
@@ -215,18 +207,7 @@ async function chatDom(opts: {
     dom.window.HTMLElement.prototype.getBoundingClientRect = () =>
       ({ width: 390, height: 800, top: 0, left: 0, right: 390, bottom: 800, x: 0, y: 0, toJSON() { return this; } });
   }
-  if (opts.live) {
-    // jsdom has no WebGL: the live sphere's 3D scene is left out, the session itself is not.
-    const { createRequire } = await import('node:module');
-    const nodeRequire = createRequire(resolve('src/lib/chat-typing-renders.test.ts'));
-    const sphere = nodeRequire.resolve('../components/cockpit/voice-sphere');
-    nodeRequire.cache[sphere] = { id: sphere, filename: sphere, loaded: true, exports: { __esModule: true, default: () => null } } as unknown as NodeJS.Module;
-    const { mediaDevices, ...rest } = opts.live.globals;
-    for (const [key, value] of Object.entries(rest)) install(key, value);
-    Object.defineProperty(dom.window.navigator, 'mediaDevices', { value: mediaDevices, configurable: true });
-    // The live sphere asks the window itself about reduced motion.
-    Object.defineProperty(dom.window, 'matchMedia', { value: globalThis.matchMedia, configurable: true });
-  }
+  const leaveCalls = opts.calls ? registerCallControl(opts.calls.control) : () => {};
   // React reports every commit to this hook, as it does to its DevTools.
   const commits: Renders[] = [];
   let previous = new Set<Fiber>();
@@ -250,8 +231,6 @@ async function chatDom(opts: {
     }
     if (url.startsWith('/api/ui/missions/m1?') && rewound && opts.afterRewind) return opts.afterRewind();
     if (url.startsWith('/api/ui/missions/m1?')) return Response.json(opts.thread ?? THREAD);
-    if (url.startsWith('/api/ui/gpt-live/status') && opts.live) return Response.json({ enabled: true, hasKey: true, secretName: 'openai', model: 'gpt-live' });
-    if (url.startsWith('/api/ui/gpt-live/session')) return Response.json({ sdp: 'answer' });
     if (url.startsWith('/api/ui/auth/me')) return Response.json({ user: { id: 'u-alex', email: 'alex@example.com', name: 'Alex', status: 'active', is_superadmin: false, created_at: 1, last_login_at: null, avatar_url: null } });
     if (url.startsWith('/api/ui/agents/')) await opts.agentRead;
     if (url.startsWith('/api/ui/skills')) return Response.json({ skills: [{ id: 'indigo-notes', title: 'Indigo notes', source: 'timon' }] });
@@ -312,6 +291,7 @@ async function chatDom(opts: {
     },
     async close() {
       await React.act(async () => { root.unmount(); });
+      leaveCalls();
       setLocale(locale);
       dom.window.close();
       for (const [key, descriptor] of saved) {
@@ -421,6 +401,183 @@ test('a streamed fragment renders its bubble, never the chat page nor its thread
   }
 });
 
+test('a voice call renders the page once for new words of the voice, never for words not shown', async () => {
+  const calls = fakeCalls();
+  const chat = await chatDom({ calls });
+  try {
+    const start = document.querySelector<HTMLButtonElement>('button[aria-label="Start a voice conversation"]');
+    assert.ok(start, 'the composer offers a voice call');
+    await chat.React.act(async () => { start.click(); });
+    await chat.settle();
+    const renders = (name: string) => chat.commits.reduce((n, commit) => n + (commit.get(name)?.count ?? 0), 0);
+
+    chat.commits.length = 0;
+    await chat.React.act(async () => { calls.publish(); calls.publish(); });
+    assert.equal(renders('ChatClient'), 0, 'the page did not render for words it does not show');
+
+    const asked: CallTurn = { id: 'v1', speaker: 'user', text: 'Indigo and Mousse sleep' };
+    let shown = 'Sable and Cannelle go well together';
+    const answer = (): CallTurn => ({ id: 'v2', speaker: 'voice', text: shown });
+    await chat.React.act(async () => { calls.say([asked, answer()]); });
+    await chat.settle();
+    for (const word of [' walks', ' in', ' the', ' garden']) {
+      shown += word;
+      chat.commits.length = 0;
+      await chat.React.act(async () => { calls.say([asked, answer()]); });
+      assert.ok((document.body.textContent ?? '').includes(shown), shown);
+      assert.equal(renders('ChatClient'), 1, `one page render for "${word}"`);
+      assert.equal(renders('Message'), 1, 'only the bubble being said rendered');
+    }
+
+    // The request is a message now: the bubbles of its words go, the others stay.
+    await chat.React.act(async () => { calls.say([answer()]); calls.tell({ type: 'delegated', ids: ['v1'] }); });
+    assert.doesNotMatch(document.body.textContent ?? '', /Indigo and Mousse sleep/);
+    assert.ok((document.body.textContent ?? '').includes(shown));
+  } finally {
+    await chat.close();
+  }
+});
+
+test('the call of another conversation draws nothing here and leaves the button as it is', async () => {
+  const calls = fakeCalls();
+  const chat = await chatDom({ calls });
+  try {
+    await chat.React.act(async () => {
+      calls.show({ state: 'live', missionId: 'elsewhere', draftKey: 'other' });
+      calls.say([{ id: 'v1', speaker: 'user', text: 'Indigo and Mousse sleep' }]);
+    });
+    assert.doesNotMatch(document.body.textContent ?? '', /Indigo and Mousse sleep/);
+    assert.equal(document.querySelector('[data-call-button]')!.getAttribute('aria-pressed'), 'false');
+  } finally {
+    await chat.close();
+  }
+});
+
+test('without a package for the calls, the composer offers none', async () => {
+  const chat = await chatDom();
+  try {
+    assert.ok(!document.querySelector('[data-call-button]'));
+  } finally {
+    await chat.close();
+  }
+});
+
+test('a conversation begun by voice gets its mission from the first spoken request, and shows it', async () => {
+  const calls = fakeCalls();
+  const chat = await chatDom({ calls, search: 'agent=sable' });
+  try {
+    await chat.React.act(async () => { document.querySelector<HTMLButtonElement>('[data-call-button]')!.click(); });
+    const { missionId, draftKey, blocked, launch } = calls.who();
+    assert.deepEqual([missionId, blocked, launch], [null, null, { resume_session_id: null }]);
+    await chat.React.act(async () => { calls.say([{ id: 'v1', speaker: 'user', text: 'Water the garden' }]); });
+    await chat.React.act(async () => { calls.tell({ type: 'sent', missionId: 'm-other', draftKey: 'another' }); });
+    assert.ok(!FakeStream.opened.some(({ url }) => url.includes('m-other')), 'the request of another conversation changes nothing here');
+
+    calls.show({ state: 'live', missionId: 'm-new', draftKey });
+    await chat.React.act(async () => {
+      calls.tell({ type: 'delegated', ids: ['v1'] });
+      calls.tell({ type: 'sent', missionId: 'm-new', draftKey });
+    });
+    await chat.settle();
+    assert.ok(FakeStream.opened.at(-1)?.url.startsWith('/api/ui/missions/m-new/stream'), 'the answer will show');
+    assert.deepEqual([calls.who().missionId, calls.who().draftKey], ['m-new', draftKey], 'the same conversation');
+    assert.equal(document.querySelector('[data-call-button]')!.getAttribute('aria-pressed'), 'true', 'the call is still this conversation\'s');
+    // A message typed now goes to that mission, not to one of its own.
+    for (const char of 'Also') await chat.type(char);
+    await chat.press('Enter');
+    await chat.settle();
+    assert.ok(chat.postUrls.includes('/api/ui/missions/m-new/send'));
+    assert.ok(!chat.postUrls.includes('/api/ui/missions'));
+  } finally {
+    await chat.close();
+  }
+});
+
+test('a call whose conversation has nothing written yet is found again on the page of its agent', async () => {
+  const calls = fakeCalls();
+  const first = await chatDom({ calls, search: 'agent=sable' });
+  try {
+    await first.React.act(async () => { document.querySelector<HTMLButtonElement>('[data-call-button]')!.click(); });
+    await first.React.act(async () => { calls.say([{ id: 'v1', speaker: 'user', text: 'Water the garden' }]); });
+  } finally {
+    await first.close();
+  }
+  assert.equal(calls.control.view().call?.missionId, null, 'leaving the page ends nothing');
+  const again = await chatDom({ calls, search: 'agent=sable' });
+  try {
+    assert.match(document.body.textContent ?? '', /Water the garden/);
+    assert.equal(document.querySelector('[data-call-button]')!.getAttribute('aria-pressed'), 'true');
+  } finally {
+    await again.close();
+  }
+});
+
+test('a call and the dictation never hold the microphone together', async (t) => {
+  const speech = fakeSpeech();
+  const calls = fakeCalls();
+  const chat = await chatDom({ calls, speech: speech.Recognition });
+  const { media, navigatorOf } = fakeMedia(t);
+  const { announceAccount } = await import('./account-change');
+  const { grantClientPermissions } = await import('./plugin-host/plugin-permissions');
+  const { register } = await import('./plugin-host/slots');
+  const { recordCallDeclarations } = await import('./voice/destination');
+  const { callConsentAsk, callHost, hangUpCall, mountCallStage } = await import('./voice/lease');
+  const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  let leave: Array<() => void> = [];
+  try {
+    media.install('navigator', navigatorOf(window.navigator));
+    recordCallDeclarations([{ id: 'acme', label: 'Acme', state: 'active', client: {}, voice: { engines: [{ id: 'puppet', runtime: 'page', egress: 'daemon' }] } }]);
+    leave = [grantClientPermissions('acme', ['voice:engine']), register({ slot: 'voice.engine', pluginId: 'acme', key: 'puppet', voice: {
+      id: 'puppet', label: 'Acme Voice', languages: { codes: [], mode: 'auto' }, capabilities: { bargeIn: true, verbatim: true },
+      availability: async () => ({ state: 'ready' }), start: async () => ({ say: async () => 'said', interrupt() {}, stop() {} }),
+    } }), mountCallStage({ confirmReplace: async () => true })];
+    announceAccount('rom');
+
+    await chat.React.act(async () => { button('Dictate a message')!.click(); });
+    await chat.React.act(async () => { speech.say('Ask Indigo'); });
+    assert.ok(button('Stop dictation'));
+    const opening = callHost.open({ engine: { pluginId: 'acme', engineId: 'puppet' } });
+    callConsentAsk()?.answer('granted');
+    await chat.React.act(async () => { assert.ok(await opening); });
+    await chat.settle();
+    assert.ok(!button('Stop dictation'), 'the call ends the dictation');
+    assert.equal(chat.textarea().value, 'Ask Indigo', 'what it wrote stays');
+
+    await chat.React.act(async () => {
+      chat.valueSetter.call(chat.textarea(), '');
+      chat.textarea().dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    await chat.React.act(async () => { button('Dictate a message')!.click(); });
+    assert.ok(!button('Stop dictation'), 'none starts during a call');
+    await chat.React.act(async () => { hangUpCall(); });
+    await chat.React.act(async () => { button('Dictate a message')!.click(); });
+    assert.ok(button('Stop dictation'), 'the microphone is free again');
+  } finally {
+    await chat.React.act(async () => { hangUpCall(); for (const off of leave.reverse()) off(); });
+    announceAccount(null);
+    recordCallDeclarations([]);
+    await chat.close();
+  }
+});
+
+test('a call floats over the chat: it takes no room there, and changes nothing but the button that ends it', async () => {
+  const chat = await chatDom({ calls: fakeCalls() });
+  try {
+    const button = () => document.querySelector<HTMLButtonElement>('[data-call-button]')!;
+    const parts = () => Array.from(document.querySelector('[data-chat-shell]')!.children, (node) => node.className);
+    const before = parts();
+    await chat.React.act(async () => { button().click(); });
+    await chat.settle();
+    assert.equal(button().getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(parts(), before);
+    await chat.React.act(async () => { button().click(); });
+    await chat.settle();
+    assert.equal(button().getAttribute('aria-pressed'), 'false');
+  } finally {
+    await chat.close();
+  }
+});
+
 test('the page sends what was typed, then the field and its stored draft are empty', async () => {
   const chat = await chatDom();
   try {
@@ -511,34 +668,20 @@ test('the field grows with the draft', async () => {
   }
 });
 
-test('a voice request handed over before the chat is ready is answered at once, never with a later typed turn', async () => {
+test('a call begun before the chat is ready is told to wait, then with which conversation it is', async () => {
   let release!: () => void;
   const agentRead = new Promise<void>((resolve) => { release = resolve; });
-  const live = fakeWebRtc();
-  const chat = await chatDom({ agentRead, live });
+  const calls = fakeCalls();
+  const chat = await chatDom({ agentRead, calls, search: 'agent=sable' });
   try {
-    const start = document.querySelector<HTMLButtonElement>('button[aria-label="Start a voice conversation (GPT-Live)"]');
-    assert.ok(start, 'the composer offers GPT-Live');
-    await chat.React.act(async () => { start.click(); });
-    await chat.settle();
-    await chat.React.act(async () => {
-      live.receive({ type: 'session.started' });
-      live.receive({ type: 'session.input_transcript.delta', delta: 'Ask Indigo about the garden' });
-      live.receive({ type: 'session.delegation.created', delegation: { id: 'd1' } });
-    });
-    await chat.settle();
-    const replies = () => live.sent.filter((event) => event.type === 'session.commentary.append' && event.delegation_id === 'd1');
-    assert.equal(replies().length, 1, 'GPT-Live hears at once that the chat cannot send yet');
-    assert.equal(replies()[0]!.content, 'You can send once the conversation is loaded');
-    assert.equal(chat.posts.some((body) => body.includes('Ask Indigo')), false, 'the request did not reach the mission');
-
+    await chat.React.act(async () => { document.querySelector<HTMLButtonElement>('[data-call-button]')!.click(); });
+    const { draftKey } = calls.who();
+    assert.equal(calls.who().blocked, 'loading', 'a request must not start a mission of its own yet');
     release();
     await chat.settle();
-    for (const char of 'Mousse') await chat.type(char);
-    assert.equal(await chat.press('Enter'), true);
-    await chat.settle();
-    assert.ok(chat.posts.some((body) => body.includes('Mousse')), 'the typed turn goes out');
-    assert.equal(replies().length, 1, 'nothing more is read aloud for the refused request');
+    assert.equal(calls.who().blocked, null);
+    assert.equal(calls.who().draftKey, draftKey, 'still the conversation the call is with');
+    assert.equal(document.querySelector('[data-call-button]')!.getAttribute('aria-pressed'), 'true');
   } finally {
     release();
     await chat.close();
@@ -754,6 +897,117 @@ test('on a phone, Enter breaks the line and the send button sends', async () => 
     assert.ok(chat.posts.some((body) => body.includes('Hello Cannelle')), 'the message goes out');
     assert.equal(chat.textarea().value, '');
   } finally {
+    await chat.close();
+  }
+});
+
+/** A paste in the chat's field, as the browser hands it to the page: text, or a file. */
+async function pasteInto(chat: Awaited<ReturnType<typeof chatDom>>, data: { text?: string; file?: File }) {
+  const event = new window.Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'clipboardData', {
+    value: {
+      items: data.file ? [{ kind: 'file', getAsFile: () => data.file }] : [],
+      getData: (type: string) => (type === 'text/plain' ? data.text ?? '' : ''),
+    },
+  });
+  await chat.React.act(async () => { chat.textarea().dispatchEvent(event); });
+  await chat.settle();
+}
+
+/** Clicks the first Pasted chip's insert button, then waits for the frame that places the caret. */
+async function insertFirstChip(chat: Awaited<ReturnType<typeof chatDom>>) {
+  const button = document.querySelector<HTMLButtonElement>('button[aria-label="Insert into the message"]');
+  assert.ok(button, 'a Pasted chip offers to insert');
+  await chat.React.act(async () => { button.click(); });
+  await chat.settle();
+  await chat.React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+}
+
+test('a Pasted chip goes back into the field at the caret, then leaves; a file chip has no such button', async () => {
+  const chat = await chatDom();
+  try {
+    const field = chat.textarea();
+    field.focus();
+    for (const char of 'Hello world') await chat.type(char);
+    field.setSelectionRange(5, 5);
+    const paste = (data: { text?: string; file?: File }) => pasteInto(chat, data);
+    const notes = Array.from({ length: 40 }, (_, i) => `Line ${i} of the made-up meeting notes`).join('\n');
+    assert.ok(notes.length >= 1200, 'long enough to become a chip');
+    await paste({ text: notes });
+    await paste({ file: new window.File(['%PDF-1.4'], 'brief.pdf', { type: 'application/pdf' }) });
+    const chips = () => document.querySelectorAll('[data-composer-dock] svg.lucide-clipboard-type').length;
+    const inserts = () => Array.from(document.querySelectorAll<HTMLButtonElement>('button[aria-label="Insert into the message"]'));
+    assert.equal(chips(), 1, 'the paste became a Pasted chip');
+    assert.ok(document.body.textContent?.includes('brief.pdf'), 'the file is a chip too');
+    assert.equal(inserts().length, 1, 'only the Pasted chip offers to insert');
+    assert.equal(field.value, 'Hello world', 'the field kept the typed words');
+    // jsdom has no editing command: this goes through the value set by hand,
+    // the path of a browser without `execCommand`.
+    await chat.React.act(async () => { inserts()[0]!.click(); });
+    await chat.settle();
+    // The caret is put back on the next frame, after React wrote the value.
+    await chat.React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    assert.equal(chat.textarea().value, `Hello${notes} world`, 'the text went in at the caret');
+    assert.equal(chat.textarea().selectionStart, 5 + notes.length, 'the caret is right after it');
+    assert.equal(chips(), 0, 'the Pasted chip left');
+    assert.ok(document.body.textContent?.includes('brief.pdf'), 'the file chip stayed');
+    assert.equal(document.activeElement, chat.textarea(), 'the focus is in the field');
+    // A clipboard with Windows line ends: the field only knows \n, and the caret counts in it.
+    const crlf = Array.from({ length: 60 }, (_, i) => `Row ${i} of the made-up export`).join('\r\n');
+    chat.textarea().setSelectionRange(0, 0);
+    await paste({ text: crlf });
+    await chat.React.act(async () => { inserts()[0]!.click(); });
+    await chat.settle();
+    await chat.React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    const lf = crlf.replace(/\r\n/g, '\n');
+    assert.equal(chat.textarea().value, `${lf}Hello${notes} world`, 'the text went in with \\n line ends');
+    assert.equal(chat.textarea().selectionStart, lf.length, 'the caret is right after it, counted without \\r');
+  } finally {
+    await chat.close();
+  }
+});
+
+test('with the editing command, the caret ends after the text even when the browser leaves it one short', async () => {
+  const chat = await chatDom();
+  // Chrome's `insertHTML` of a text that ends with a line break, at the end of
+  // the field, leaves the caret before that break: the stub does the same.
+  const calls: string[] = [];
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: (command: string, _ui: boolean, markup: string) => {
+      calls.push(command);
+      const ta = chat.textarea();
+      const text = markup.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+      const at = ta.selectionStart + text.length;
+      ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end');
+      ta.setSelectionRange(at - 1, at - 1);
+      ta.dispatchEvent(new window.Event('input', { bubbles: true }));
+      return true;
+    },
+  });
+  try {
+    chat.textarea().focus();
+    const block = (tag: string) => Array.from({ length: 60 }, (_, i) => `${tag}${i} <made-up> & notes`).join('\n') + '\n';
+    const a = block('A');
+    const b = block('B');
+    await pasteInto(chat, { text: a });
+    await pasteInto(chat, { text: b });
+    await insertFirstChip(chat);
+    assert.deepEqual(calls, ['insertHTML'], 'the editing command did the insertion');
+    assert.equal(chat.textarea().value, a, 'the text, markup characters included');
+    assert.equal(chat.textarea().selectionStart, a.length, 'the caret is after the final line break');
+    await insertFirstChip(chat);
+    assert.equal(chat.textarea().value, a + b, 'the second text starts on its own line');
+    assert.equal(chat.textarea().selectionStart, a.length + b.length);
+    // A key typed now goes in at the caret, as the browser would put it.
+    await chat.React.act(async () => {
+      const ta = chat.textarea();
+      ta.setRangeText('Z', ta.selectionStart, ta.selectionEnd, 'end');
+      ta.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    assert.equal(chat.textarea().value, `${a}${b}Z`, 'the next key goes after the last line break');
+  } finally {
+    delete (document as { execCommand?: unknown }).execCommand;
     await chat.close();
   }
 });

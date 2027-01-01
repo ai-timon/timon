@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { apiErrorMessage } from '@/lib/api-error';
 import { t as i18n } from '@/lib/i18n';
 import { permissionModeHint, permissionModeLabel } from '@/lib/permission-modes';
+import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { MENU_DIMMED, MENU_FOLLOWS } from '@/lib/menu-colours';
 
@@ -198,6 +199,7 @@ export function PermissionModeMenu({
           type="button"
           disabled={busy}
           data-testid="permission-mode-trigger"
+          {...PERSON_ONLY}
           title={kept ?? i18n('chatPage.permMode.title')}
           aria-label={i18n('chatPage.permMode.ariaLabel', { mode: permissionModeLabel(state.mode) })}
           aria-description={kept ?? undefined}

@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "위젯"
     },
+    "pageColumn": {
+      "title": "열",
+      "home": "페이지 옆으로 되돌리기",
+      "absent": "이 열은 여기에 열려 있지 않은 페이지에 속합니다. 열을 닫거나 옆에 해당 페이지를 여세요."
+    },
     "widgetCard": {
       "title": "위젯",
       "missing": "위젯 {widget}은(는) 여기서 사용할 수 없습니다."
@@ -21,9 +26,11 @@
     },
     "tabs": "아일랜드 탭",
     "close": "닫기",
+    "closeIsland": "이 아일랜드 닫기",
     "closeTab": "{title} 닫기",
     "detach": "창에서 열기",
     "resize": "크기 조정",
+    "resizeLine": "원하는 방향으로 드래그하여 두 선을 함께 이동",
     "unavailable": "콘텐츠를 사용할 수 없음 — {plugin}",
     "refused": {
       "maxIslands": "아일랜드는 최대 8개",
@@ -45,7 +52,12 @@
       "root": "{title}을(를) 워크스페이스 가장자리를 따라 열었습니다",
       "closed": "{title} 닫힘",
       "float": "{title}을(를) 팝업으로 열었습니다",
-      "minimized": "{title} 최소화됨"
+      "minimized": "{title} 최소화됨",
+      "between": "{title}을(를) 두 아일랜드 사이에 삽입했습니다",
+      "shown": "{title}, {count}개 중 {position}번째",
+      "swap": "{title}와(과) {target}의 자리를 바꿨습니다",
+      "column": "{title}을(를) 사이드 열에 놓았습니다",
+      "slot": "{title}을(를) 빈 공간에 놓았습니다"
     },
     "openIn": {
       "menu": "분할해서 열기",
@@ -71,16 +83,30 @@
       "top": "{target} 위에 쌓기",
       "bottom": "{target} 아래에 쌓기",
       "center": "{target}에 탭 추가",
-      "root": {
-        "left": "왼쪽에 새 열",
-        "right": "오른쪽에 새 열",
-        "top": "위쪽에 새 행",
-        "bottom": "아래쪽에 새 행"
+      "stack": "{target}와(과) 탭으로 쌓기",
+      "column": {
+        "left": "왼쪽 사이드 열",
+        "right": "오른쪽 사이드 열"
       },
-      "float": "팝업으로 열기 (Alt)"
+      "swap": "{target}와(과) 자리 바꾸기",
+      "slot": "여기에 놓기",
+      "root": {
+        "left": "왼쪽에 전체 높이 열",
+        "right": "오른쪽에 전체 높이 열",
+        "top": "위쪽에 전체 너비 행",
+        "bottom": "아래쪽에 전체 너비 행"
+      },
+      "float": "팝업으로 열기 (Alt)",
+      "between": {
+        "column": "이 열에서 둘 사이에 삽입",
+        "row": "둘 사이에 나란히 삽입"
+      }
     },
     "drag": {
-      "island": "드래그해서 이 아일랜드 이동"
+      "island": "드래그해서 이 아일랜드 이동",
+      "popup": "드래그해서 이 팝업 이동. Shift 키를 누른 채 드래그하면 도킹할 수 있습니다.",
+      "dockKey": "Shift 키로 도킹",
+      "dockEdge": "아일랜드 위나 가장자리로 옮기면 도킹"
     },
     "chat": {
       "title": "채팅",
@@ -111,8 +137,8 @@
       "gone": "배치 \"{name}\"이(가) 삭제되어 아무것도 바뀌지 않았습니다",
       "stale": "제안 이후 이 배치가 삭제되어 아무것도 바뀌지 않았습니다."
     },
-    "menu": "아일랜드 동작",
     "move": {
+      "island": "이 아일랜드 이동",
       "keys": "M: 이 탭 이동 · Shift+M: 아일랜드 이동",
       "start": "{title} 이동 중. 화살표 키로 아일랜드를, Tab으로 위치를 고르고, Enter로 놓으며, Escape로 취소합니다.",
       "hint": "화살표: 아일랜드 · Tab: 위치 · Enter: 놓기 · Esc: 취소",
@@ -120,6 +146,11 @@
     },
     "file": {
       "title": "파일"
+    },
+    "slot": {
+      "label": "빈 공간",
+      "close": "이 빈 공간 닫기",
+      "closed": "빈 공간을 닫았습니다"
     },
     "popup": {
       "open": "{title}을(를) 팝업으로 열기",
@@ -130,6 +161,10 @@
       "minimize": "최소화",
       "restore": "{title} 다시 표시",
       "minimized": "최소화된 팝업"
+    },
+    "header": {
+      "hide": "헤더 숨기기",
+      "show": "헤더 항상 표시"
     },
     "glass": {
       "menu": "유리",
@@ -157,13 +192,6 @@
       "earlier": "{title} 왼쪽으로 이동",
       "later": "{title} 오른쪽으로 이동",
       "moved": "{title} 이동됨"
-    }
-  },
-  "terminal": {
-    "island": {
-      "marker": "워크스페이스에서 열기",
-      "openedThere": "이 세션은 워크스페이스에 열려 있습니다.",
-      "show": "보기"
     }
   }
 }

@@ -25,6 +25,8 @@ import {
 import { join } from 'node:path';
 import { TIMON_HOME, expandPath, portablePath } from './paths.js';
 import { isInjectedMcpServer, isInjectedMcpStubId } from './injected-mcp.js';
+import { accountConnectorsBlocked, isHiddenAccountConnector } from './account-connectors.js';
+import { configuredVaultMcpServer } from './vault-root.js';
 import { grepaiIndexAvailable } from './grepai-module.js';
 import {
   serializeCodexMcpToml, serializeGrokMcpToml, serializeMcpJson, type McpLaunchServer,
@@ -37,7 +39,7 @@ import { SecretStoreError, createSecret, deleteSecret, readSecretValue, updateSe
 import { mcpRelayRoute } from './mcp-relay-route.js';
 import {
   googleMcpCredentials, googleMcpPublicOnly, googleMcpUrl, isGoogleMcpService,
-  type GoogleMcpBinding, type GoogleMcpCaller,
+  type GoogleMcpBinding, type GoogleMcpCaller, type GoogleMcpVariant,
 } from './mcp-google.js';
 import { pluginServesRoutes } from './plugins/plugin-route-dispatch.js';
 import { hasSecretArgs, maskSecretArgs, secretArgSpot } from './mcp-arg-secrets.js';
@@ -47,10 +49,10 @@ import {
 } from './mcp-oauth-store.js';
 import type { OAuthClient } from './plugins/sdk-contract/mcp-servers.js';
 import type {
-  McpExternalConfig, McpServer, McpSummary, McpHttpConfig, McpPluginConfig, McpSource, McpStdioConfig, OAuthStatus, OAuthTokens,
+  McpExternalConfig, McpScope, McpServer, McpSummary, McpHttpConfig, McpPluginConfig, McpSource, McpStdioConfig, OAuthStatus, OAuthTokens,
 } from './plugins/sdk-contract/mcp-servers.js';
 export type {
-  McpServer, McpSummary, McpExternalConfig, McpHttpConfig, McpPluginConfig, McpSource, McpStdioConfig, McpTransport, OAuthStatus,
+  McpScope, McpServer, McpSummary, McpExternalConfig, McpHttpConfig, McpPluginConfig, McpSource, McpStdioConfig, McpTransport, OAuthStatus,
 } from './plugins/sdk-contract/mcp-servers.js';
 
 /** A header whose value the vault holds: the secret's id, and what goes before its value (`Bearer `). */
@@ -117,6 +119,19 @@ export type McpStoredStdioConfig = McpStdioConfig & {
 /** A server as its file holds it (`McpServer` plus the storage-only fields). */
 export type McpStoredServer = Omit<McpServer, 'transport'> & {
   transport: McpStoredStdioConfig | McpStoredHttpConfig | McpExternalConfig | McpPluginConfig;
+  /**
+   * A Google server only: the tools each variant listed at a mission's start
+   * (`v1` lists the tools that act for the person, `v1self` leaves them out),
+   * so one variant's list never stands for the other's. `tools_cache` mirrors
+   * the `v1self` one, the narrower.
+   */
+  tools_cache_by_variant?: Partial<Record<GoogleMcpVariant, string[]>>;
+  /**
+   * A Google server only: every tool a mission ever saw on it. Never shrinks:
+   * a tool hidden from a mission leaves its list, and must stay known to stay
+   * hidden. Lets the connector hide a tool Google added that its table lacks.
+   */
+  tools_seen?: string[];
 };
 
 export const MCP_DIR = join(TIMON_HOME, 'mcp');
@@ -144,6 +159,58 @@ function readFileRecord(id: string): McpStoredServer | null {
 function writeFileRecord(server: McpStoredServer): void {
   mkdirSync(MCP_DIR, { recursive: true });
   writeFileSync(fpath(server.id), JSON.stringify(server, null, 2) + '\n');
+}
+
+/**
+ * Why `server` cannot be given to every agent, or null. What the harness loads
+ * itself and what Timon injects are not Timon's to hand out, and a Google
+ * account's server is granted by a person on one agent at a time.
+ */
+export function mcpScopeUnsupported(server: McpStoredServer): string | null {
+  if (server.transport.type === 'external' || isDiscoveredMcp(server)) return 'an account connector is loaded by the harness itself';
+  if ([server.id, server.name ?? ''].some((key) => key !== '' && (isInjectedMcpServer(key) || isInjectedMcpStubId(key)))) {
+    return 'Timon adds this server to sessions itself';
+  }
+  if (googleBindingOf(server)) return 'a Google account\'s server is given to one agent at a time';
+  return null;
+}
+
+/**
+ * The servers every agent gets (`McpServer.scope: 'all'`). The one place that
+ * reads the scope: a mission's set is composed from it (`mission-mcp-servers.ts`).
+ */
+export function globalMcpServerIds(): string[] {
+  if (!existsSync(MCP_DIR)) return [];
+  return readdirSync(MCP_DIR).flatMap((f) => {
+    if (!f.endsWith('.json')) return [];
+    const id = f.slice(0, -'.json'.length);
+    if (!ID_RE.test(id)) return [];
+    const server = readFileRecord(id);
+    return server?.scope === 'all' && !mcpScopeUnsupported(server) ? [id] : [];
+  }).sort((a, b) => a.localeCompare(b));
+}
+
+const globalListeners = new Set<() => void>();
+
+/** Told when what every agent gets changes, whoever wrote it: a route, a plugin, the Apps page. */
+export function onGlobalMcpChange(listener: () => void): () => void {
+  globalListeners.add(listener);
+  return () => { globalListeners.delete(listener); };
+}
+
+/** What a launch reads of a server: its observed state (status, tools) does not count. */
+function launchShape(server: McpStoredServer | null): string {
+  return server ? JSON.stringify([server.name, server.scope, server.public_only, server.transport]) : '';
+}
+
+function announceGlobalChange(before: McpStoredServer | null, after: McpStoredServer | null): void {
+  if (before?.scope !== 'all' && after?.scope !== 'all') return;
+  if (launchShape(before) === launchShape(after)) return;
+  for (const listener of globalListeners) {
+    try { listener(); } catch (err) {
+      console.warn(`[timon] mcp: a change of the servers of every agent was not applied: ${(err as Error).message}`);
+    }
+  }
 }
 
 /** The tokens a record still carries in its file: written before the vault held them. */
@@ -390,6 +457,23 @@ export function listMcp(): McpSummary[] {
 }
 
 /**
+ * What a person or an agent may be shown: `listMcp` without the account
+ * connectors once they are removed from Timon. The launch, the default
+ * exclusions and every cut keep reading `listMcp`.
+ */
+export function listVisibleMcp(): McpSummary[] {
+  return listMcp().filter((s) => !isHiddenAccountConnector(s));
+}
+
+/** The notes connector the user named (`TIMON_VAULT_MCP_SERVER`), when the global switch keeps agents from it. */
+export function blockedNotesConnector(): string | null {
+  const id = configuredVaultMcpServer();
+  if (!id || !ID_RE.test(id) || !accountConnectorsBlocked()) return null;
+  const server = readRaw(id);
+  return server?.source === 'claude_ai' ? server.name || id : null;
+}
+
+/**
  * What a freshly created agent starts without: every discovered account
  * connector, since each loads its whole tool catalogue into every turn. A
  * server Timon injects itself is never one of them, even if a stale entry for
@@ -405,6 +489,12 @@ export function defaultExcludedMcpIds(): string[] {
 export function getMcp(id: string): McpStoredServer | null {
   validId(id);
   return readRaw(id);
+}
+
+/** The daemon has just reached this server itself (`mcp-check-memory.ts`). */
+export function markMcpConnected(id: string): void {
+  const stored = getMcp(id);
+  if (stored) writeRaw({ ...stored, last_status: 'connected', last_seen_at: Date.now() });
 }
 
 /** What a masked secret becomes for a caller who may not manage MCP servers. */
@@ -535,6 +625,66 @@ export function missionTransport(
   return { transport: rest };
 }
 
+export type McpDraft =
+  | { transport: McpStdioConfig | McpHttpConfig; secrets: string[] }
+  /** `unreadable`: the stored value exists and the daemon cannot read it (vault, sign-in). */
+  | { refusal: string; unreadable?: string };
+
+/**
+ * A draft that is not saved yet, with the values its `***` stand for, under the
+ * rules of a save (`missionTransport`): a stored secret goes only where it was
+ * stored for. `secrets` are the values no answer may quote. Never leaves the daemon.
+ */
+export async function resolveMcpDraft(id: string | undefined, draft: McpStdioConfig | McpHttpConfig): Promise<McpDraft> {
+  const existing = id ? getMcp(id) : null;
+  const checked = missionTransport(existing, draft);
+  if ('refusal' in checked) return checked;
+  const transport = checked.transport;
+  if (transport.type === 'stdio') {
+    const stored = existing?.transport.type === 'stdio' && sameStdioTarget(existing.transport, transport) ? existing.transport : null;
+    const env = { ...(transport.env ?? {}) };
+    const args = [...(transport.args ?? [])];
+    const maskedKeys = Object.keys(env).filter((key) => env[key] === SECRET_MASK);
+    const maskedAt = maskedArgs(transport);
+    if (maskedKeys.length || maskedAt.length) {
+      const storedEnv = stored && stdioEnv(existing!.id, stored);
+      const storedArgs = stored && stdioArgs(existing!.id, stored);
+      if (!storedEnv || !storedArgs) return { refusal: 'the stored value cannot be read', unreadable: 'vault' };
+      for (const key of maskedKeys) env[key] = storedEnv[key]!;
+      for (const { index } of maskedAt) args[index] = storedArgs[index]!;
+    }
+    const argSecrets = args.flatMap((arg, i) => {
+      const spot = secretArgSpot(args, i);
+      return spot ? [arg.slice(spot.prefix.length)] : [];
+    });
+    return { transport: { type: 'stdio', command: transport.command, args, env }, secrets: [...Object.values(env), ...argSecrets] };
+  }
+  const typed = transport.headers ?? {};
+  const http = existing?.transport.type === 'http' && existing.transport.url === transport.url ? existing.transport : null;
+  let stored: Record<string, string> = {};
+  // A Google account's token is bound to the agent that calls: a check has none.
+  if (http && !http.google) {
+    if (relayedServer(existing!)) {
+      const upstream = await mcpRelayUpstream(existing!.id);
+      if (upstream && !('headers' in upstream)) return { refusal: 'the stored credentials cannot be used', unreadable: upstream.reason };
+      stored = upstream?.headers ?? {};
+    } else stored = http.headers ?? {};
+  }
+  const headers: Record<string, string> = {};
+  for (const [key, value] of Object.entries(typed)) {
+    const real = value === SECRET_MASK ? stored[key] : value;
+    if (real === undefined) return { refusal: maskedRefusal('headers', key, 'no stored value') };
+    headers[key] = real;
+  }
+  // What the daemon adds on its own for this server: the sign-in's bearer, an app's key.
+  const named = new Set(Object.keys(typed).map((key) => key.toLowerCase()));
+  for (const [key, value] of Object.entries(stored)) {
+    const own = (key.toLowerCase() === 'authorization' && http?.oauth) || (http?.header_secrets?.[key] && !http.header_secrets[key].typed);
+    if (own && !named.has(key.toLowerCase())) headers[key] = value;
+  }
+  return { transport: { type: 'http', url: transport.url, headers }, secrets: Object.values(headers) };
+}
+
 /** Why a masked header cannot keep its stored value at `url`; `null` when it can. */
 function maskedHeaderGap(stored: McpStoredServer['transport'] | null, url: string, header: string): string | null {
   if (stored?.type !== 'http' || stored.url !== url) return stored?.type === 'http' ? 'url changed' : 'no stored value';
@@ -557,6 +707,11 @@ function sameStdioTarget(stored: McpStoredServer['transport'] | null, incoming: 
   return stored?.type === 'stdio'
     && stored.command === incoming.command
     && JSON.stringify(publicArgs(stored)) === JSON.stringify(maskSecretArgs(incoming.args));
+}
+
+/** Whether `incoming` points where `stored` does: the same url, or the same command and arguments. */
+export function sameMcpTarget(stored: McpStoredServer['transport'], incoming: McpStdioConfig | McpHttpConfig): boolean {
+  return incoming.type === 'http' ? stored.type === 'http' && stored.url === incoming.url : sameStdioTarget(stored, incoming);
 }
 
 /** Why a masked credential argument cannot keep its stored value; `null` when it can. */
@@ -622,6 +777,10 @@ export type UpsertMcpInput = {
   headerSecrets?: McpStoredHttpConfig['header_secrets'];
   /** The Apps catalogue entry this server was connected from (`McpServer.app_slug`). */
   appSlug?: string;
+  /** `McpServer.scope`. Absent keeps the stored one: a write of the transport
+   *  never takes a server from the agents, nor gives it to them. The caller has
+   *  judged who may (`mcpGlobalRefusal`). */
+  scope?: McpScope;
 };
 
 export function upsertMcp(input: UpsertMcpInput): McpStoredServer {
@@ -712,7 +871,16 @@ export function upsertMcp(input: UpsertMcpInput): McpStoredServer {
     ...(input.createdBy ? { created_by: input.createdBy } : {}),
     ...(transport.type === 'http' && (input.publicOnly || input.createdBy) ? { public_only: !!input.publicOnly } : {}),
     ...(appSlug ? { app_slug: appSlug } : {}),
+    ...((input.scope ?? existing?.scope) === 'all' ? { scope: 'all' as const } : {}),
   };
+  if (merged.scope === 'all') {
+    const unsupported = mcpScopeUnsupported(merged);
+    if (unsupported) {
+      deleteRefs(sealed);
+      deleteRefs(sealedArgs);
+      throw new Error(`mcp ${input.id} cannot be given to every agent: ${unsupported}`);
+    }
+  }
   try {
     writeRaw(merged);
   } catch (err) {
@@ -724,7 +892,28 @@ export function upsertMcp(input: UpsertMcpInput): McpStoredServer {
   // Only once the new record is written: a failed write leaves the server
   // as it was, keys included.
   forgetUnreferencedKeys(input.id, existing, merged);
+  announceGlobalChange(existing, merged);
   return merged;
+}
+
+/**
+ * Gives a stored server to every agent, or back to those that list it, without
+ * rewriting anything else of it. `null` when there is no such server; throws
+ * when it is one that cannot be shared. The caller has judged who may.
+ */
+export function setMcpScope(id: string, scope: McpScope): McpStoredServer | null {
+  validId(id);
+  const existing = readRaw(id);
+  if (!existing) return null;
+  if (scope === 'all') {
+    const unsupported = mcpScopeUnsupported(existing);
+    if (unsupported) throw new Error(`mcp ${id} cannot be given to every agent: ${unsupported}`);
+  }
+  const { scope: _before, ...rest } = existing;
+  const next: McpStoredServer = scope === 'all' ? { ...rest, scope } : rest;
+  writeRaw(next);
+  announceGlobalChange(existing, next);
+  return next;
 }
 
 /** The keys the daemon set itself (an Apps connector's): kept across a save that does not name them. */
@@ -1140,6 +1329,7 @@ export function deleteMcp(id: string): boolean {
   forgetUnreferencedKeys(id, s, null);
   forgetMcpOAuthTokens(id);
   forgetOAuthFlows(id);
+  announceGlobalChange(s, null);
   return true;
 }
 
@@ -1182,7 +1372,7 @@ export function googleHiddenToolRules(ids: readonly string[]): string[] {
     const s = readRaw(id);
     const binding = s ? googleBindingOf(s) : null;
     if (!binding) continue;
-    for (const tool of credentials.hiddenTools(binding)) out.push(`mcp__${id}__${tool}`);
+    for (const tool of credentials.hiddenTools(binding, s?.tools_seen)) out.push(`mcp__${id}__${tool}`);
   }
   return out;
 }
@@ -1228,6 +1418,8 @@ export function putGoogleMcpServer(input: { id: string; name: string; descriptio
       last_seen_at: existing.last_seen_at,
       tools_cache: existing.tools_cache,
       tools_cached_at: existing.tools_cached_at,
+      ...(existing.tools_cache_by_variant ? { tools_cache_by_variant: existing.tools_cache_by_variant } : {}),
+      ...(existing.tools_seen ? { tools_seen: existing.tools_seen } : {}),
     } : {}),
   };
   if (same && existing && existing.name === next.name && existing.description === next.description) return true;
@@ -1490,11 +1682,14 @@ export function upsertPluginRouteMcp(input: UpsertPluginRouteMcpInput): McpStore
     tools_cached_at: existing?.tools_cached_at,
     source: 'timon',
     ...(input.createdBy ? { created_by: input.createdBy } : {}),
+    // A person's choice survives the plugin declaring its route again.
+    ...(existing?.scope === 'all' ? { scope: 'all' as const } : {}),
   };
   writeRaw(merged);
   // What the former transport kept in the vault (headers, variables, tokens) has no use left.
   forgetUnreferencedKeys(input.id, existing, merged);
   if (existing?.transport.type === 'http' && existing.transport.oauth) forgetMcpOAuthTokens(input.id);
+  announceGlobalChange(existing, merged);
   return merged;
 }
 
@@ -1802,7 +1997,7 @@ export async function buildGrokMcpToml(ids: string[]): Promise<string | null> {
  * where <server> is the original key from .mcp.json with non-alnum chars
  * replaced by underscores. We match by trying both the server name and the id.
  */
-export function refreshToolsCacheFromInit(initPayload: unknown): void {
+export function refreshToolsCacheFromInit(initPayload: unknown, missionId?: string): void {
   if (!initPayload || typeof initPayload !== 'object') return;
   const p = initPayload as Record<string, unknown>;
   const tools = Array.isArray(p.tools) ? (p.tools as unknown[]) : [];
@@ -1811,7 +2006,7 @@ export function refreshToolsCacheFromInit(initPayload: unknown): void {
     : [];
 
   // Index TIMON-managed entries by the claude key they'd surface as.
-  type Indexed = { id: string; raw: McpServer; claudeKey: string };
+  type Indexed = { id: string; raw: McpStoredServer; claudeKey: string };
   const timonByKey = new Map<string, Indexed>();
   if (existsSync(MCP_DIR)) {
     for (const f of readdirSync(MCP_DIR)) {
@@ -1846,6 +2041,8 @@ export function refreshToolsCacheFromInit(initPayload: unknown): void {
     const id = ('ext-' + key).toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
     if (!ID_RE.test(id)) continue;
     const source = discoveredSource(key);
+    // Removed from Timon: an init replayed at boot, or one of a launch made before, must not bring it back.
+    if (isHiddenAccountConnector({ source })) continue;
     const stub: McpServer = {
       id,
       name: key,
@@ -1862,18 +2059,34 @@ export function refreshToolsCacheFromInit(initPayload: unknown): void {
   // 2) For every server we now know about (managed + external), gather tools
   //    and update status from this init payload.
   for (const { raw, claudeKey } of timonByKey.values()) {
-    const prefix = 'mcp__' + claudeKey.replace(/[^A-Za-z0-9]+/g, '_') + '__';
+    // The CLI keeps a `-` of the key (`mcp__google-gmail-…__tool`) and turns anything else into `_`.
+    const prefixes = new Set([
+      'mcp__' + claudeKey.replace(/[^A-Za-z0-9_-]+/g, '_') + '__',
+      'mcp__' + claudeKey.replace(/[^A-Za-z0-9]+/g, '_') + '__',
+    ]);
     const myTools: string[] = [];
     for (const t of tools) {
-      if (typeof t === 'string' && t.startsWith(prefix)) {
-        myTools.push(t.slice(prefix.length));
-      }
+      const prefix = typeof t === 'string' ? [...prefixes].find((p) => t.startsWith(p)) : undefined;
+      if (typeof t === 'string' && prefix) myTools.push(t.slice(prefix.length));
     }
     const statusEntry = serversStatus.find(
       (s) => s.name === claudeKey || s.name === raw.name || s.name === raw.id,
     );
-    const next: McpServer = { ...raw };
-    if (myTools.length) {
+    const next: McpStoredServer = { ...raw };
+    const google = googleBindingOf(raw);
+    if (myTools.length && google) {
+      // A Google server lists other tools per variant: without the mission's
+      // variant the list is not kept, rather than passed off as the other's.
+      const variant = missionId ? googleMcpCredentials()?.variantOf?.(missionId) : undefined;
+      if (variant) {
+        myTools.sort();
+        next.tools_cache_by_variant = { ...raw.tools_cache_by_variant, [variant]: myTools };
+        const narrow = next.tools_cache_by_variant.v1self;
+        if (narrow) next.tools_cache = narrow;
+        next.tools_cached_at = Date.now();
+        next.tools_seen = [...new Set([...(raw.tools_seen ?? []), ...myTools])].sort();
+      }
+    } else if (myTools.length) {
       next.tools_cache = myTools.sort();
       next.tools_cached_at = Date.now();
     }

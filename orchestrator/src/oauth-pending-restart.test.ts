@@ -47,6 +47,7 @@ createTestAccount(dbApi, { email: 'robin@example.com', name: 'Robin', passwordHa
 
 /** The publisher, on its own server: it records what the token exchange sent. */
 const exchanges: URLSearchParams[] = [];
+const authorizations: (string | undefined)[] = [];
 const publisher = express();
 publisher.post('/mcp/strict', (_req, res) => {
   res.set('WWW-Authenticate', `Bearer resource_metadata="${issuer}/protected"`).sendStatus(401);
@@ -63,6 +64,7 @@ publisher.get('/.well-known/oauth-authorization-server', (_req, res) => {
 publisher.post('/register', (_req, res) => res.json({ client_id: 'dynamic' }));
 publisher.post('/token', express.urlencoded({ extended: false }), (req, res) => {
   exchanges.push(new URLSearchParams(req.body as Record<string, string>));
+  authorizations.push(req.headers.authorization);
   res.json({ access_token: 'at-after-restart', token_type: 'bearer', refresh_token: 'rt', expires_in: 1 });
 });
 const publisherServer = publisher.listen(0, '127.0.0.1');
@@ -161,6 +163,33 @@ test('a flow started before a restart completes after it', async () => {
   const replay = await callback({ state, code: SECRET_CODE });
   assert.equal(replay.status, 400);
   assert.equal(exchanges.length, 1, 'no second exchange');
+});
+
+test('a confidential client keeps its secret and its authentication method across a restart', async () => {
+  resetOAuthFlowsForTests();
+  exchanges.length = 0;
+  authorizations.length = 0;
+  const url = `${issuer}/mcp/confidential`;
+  const metadata = {
+    authorization_endpoint: `${issuer}/authorize`, token_endpoint: `${issuer}/token`,
+    token_endpoint_auth_methods_supported: ['client_secret_basic'],
+  };
+  const client = { client_id: 'client', client_secret: 'not-confidential', token_endpoint_auth_method: 'client_secret_basic' };
+  upsertMcp({ id: 'confidential', transport: { type: 'http', url } });
+  setMcpOAuth('confidential', { metadata, client, redirect_uri: oauthRedirectUri('', apiPort()) });
+  const state = (await start('confidential')).searchParams.get('state') ?? '';
+  assert.doesNotMatch(JSON.stringify(pendingFlowRowsForTests()), /not-confidential/, 'sealed with the flow');
+
+  restartOAuthFlowsForTests();
+  const { status, html } = await callback({ state, code: SECRET_CODE });
+  assert.equal(status, 200, html);
+  assert.deepEqual(authorizations, [`Basic ${Buffer.from('client:not-confidential').toString('base64')}`]);
+  assert.equal(exchanges[0]?.has('client_id'), false);
+  assert.equal(exchanges[0]?.has('client_secret'), false);
+  const saved = getMcp('confidential');
+  assert.ok(saved?.transport.type === 'http');
+  assert.equal(saved.transport.oauth?.client.token_endpoint_auth_method, 'client_secret_basic');
+  assert.deepEqual(saved.transport.oauth?.metadata.token_endpoint_auth_methods_supported, ['client_secret_basic']);
 });
 
 test('one resource follows MCP consent across restart, exchange and successive rotations', async () => {

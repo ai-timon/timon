@@ -195,15 +195,15 @@ export function masterKeyWitness(): {
   };
 }
 
-function vaultKey(): Buffer {
+function vaultKey(opts: Pick<MasterKeyOptions, 'keyring'> = {}): Buffer {
   if (!rotationChecked) {
     // Set before the call, not after: a genuinely unrecoverable vault must
     // report that once per operation, not loop on the same probe.
     rotationChecked = true;
-    recoverVaultRotation();
+    recoverVaultRotation(opts);
   }
   try {
-    return resolveMasterKey(masterKeyWitness());
+    return resolveMasterKey({ ...opts, ...masterKeyWitness() });
   } catch (e) {
     throw new SecretStoreError('unavailable', `secrets vault unavailable: ${(e as Error).message}`, e);
   }
@@ -753,8 +753,8 @@ export function recoverVaultRotation(opts: MasterKeyOptions = {}): 'none' | 'dis
     return 'discarded';
   }
   if (witnessOpensWith(witness, pending)) {
-    // Step 2 committed, step 3 did not. Finish the rename.
-    promotePendingKey();
+    // Step 2 committed, step 3 did not. Finish the promotion.
+    promotePendingKey(opts);
     return 'promoted';
   }
   throw new SecretStoreError(
@@ -764,10 +764,11 @@ export function recoverVaultRotation(opts: MasterKeyOptions = {}): 'none' | 'dis
   );
 }
 
-/** Internal seam for the crash-window test, and nothing else: it is the only
- *  way to observe a death between the commit and the promotion without killing
- *  the test runner. Never set by production code. */
-export interface RekeyOptions {
+/** Test seams, never set by production code. `keyring` is the one of
+ *  `MasterKeyOptions`: left out, the host decides. */
+export interface RekeyOptions extends Pick<MasterKeyOptions, 'keyring'> {
+  /** The only way to observe a death between the commit and the promotion
+   *  without killing the test runner. */
   afterCommit?: () => void;
 }
 
@@ -776,7 +777,8 @@ export interface RekeyOptions {
  *
  * 1. the new key is staged in `secret-key.next` — nothing is committed yet;
  * 2. every envelope is resealed under it in ONE transaction, and committed;
- * 3. the candidate is promoted onto `secret-key` by an atomic `rename`.
+ * 3. the candidate is promoted to where the live key sits: into the OS keyring,
+ *    or onto `secret-key` by an atomic `rename`.
  *
  * The staging in step 1 is what makes the crash between 2 and 3 survivable: the
  * key the rows are now under still exists on disk, so `recoverVaultRotation`
@@ -785,7 +787,7 @@ export interface RekeyOptions {
  * sealed under a key that existed nowhere. Two systems, no shared transaction.
  */
 export function rekeyVault(opts: RekeyOptions = {}): { rotated: number } {
-  const oldKey = vaultKey();
+  const oldKey = vaultKey(opts);
   const rows = dbApi.listSecrets();
   const pluginKv = sealedPluginKv();
   const newKey = randomBytes(MASTER_KEY_BYTES);
@@ -821,7 +823,7 @@ export function rekeyVault(opts: RekeyOptions = {}): { rotated: number } {
     throw e;
   }
   opts.afterCommit?.();
-  promotePendingKey();
+  promotePendingKey(opts);
   return { rotated: resealed.length + resealedKv.length + resealedColumns.length };
 }
 

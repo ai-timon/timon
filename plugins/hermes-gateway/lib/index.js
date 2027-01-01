@@ -1,4 +1,4 @@
-// ../plugins/hermes-gateway/src/gateway.ts
+// src/gateway.ts
 var MIN_VERSION = "0.21.0";
 var RECOMMENDED_VERSION = "0.21.6";
 var GatewayError = class extends Error {
@@ -27,6 +27,10 @@ function targetUrls(connectionUrl, profile) {
   const base = profile === "default" ? root : new URL(`p/${encodeURIComponent(profile)}/`, root);
   return { root, base };
 }
+var LOOPBACK_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+function isLoopback(url) {
+  return LOOPBACK_HOSTS.has(url.hostname);
+}
 function headers(target, extra = {}) {
   return {
     authorization: `Bearer ${target.key}`,
@@ -39,7 +43,7 @@ function record(value) {
 }
 function short(text, max = 200) {
   const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max)}\u2026` : flat;
+  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
 }
 function retryAfter(response) {
   const raw = response.headers.get("retry-after");
@@ -51,7 +55,7 @@ function retryAfter(response) {
 }
 function describeStatus(status, code, hermesMessage, profile) {
   if (status === 401 || status === 403) {
-    return profile === "default" ? "The Hermes gateway refused the API key. Check the key of your connection in Settings \u203A Secrets \u203A Connections." : `The Hermes gateway refused the API key for profile "${profile}". A profile has its own key: check it in Settings \u203A Secrets \u203A Connections.`;
+    return profile === "default" ? "The Hermes gateway refused the API key. Check the key of your connection in Settings › Secrets › Connections." : `The Hermes gateway refused the API key for profile "${profile}". A profile has its own key: check it in Settings › Secrets › Connections.`;
   }
   if (status === 404 && code !== "run_not_found") {
     return profile === "default" ? "The Hermes gateway does not serve this address. Check the URL of your connection, and that its API server is enabled." : `The Hermes gateway does not know the profile "${profile}". Check the profile name of your connection.`;
@@ -167,7 +171,7 @@ function compareVersions(a, b) {
   return 0;
 }
 
-// ../plugins/hermes-gateway/src/connection.ts
+// src/connection.ts
 var TYPE_NAME = "gateway";
 var TYPE_VERSION = 1;
 var SECRET_KEY = "apiKey";
@@ -228,8 +232,8 @@ function sessionKeyFor(ownerUserId) {
 function usable(connection) {
   return connection.enabled && connection.approval === "approved";
 }
-var NO_CONNECTION = "No Hermes gateway is configured for your account: add one in Settings \u203A Secrets \u203A Connections.";
-var NOT_YOUR_CONNECTION = "This Hermes agent is tied to one gateway connection, and your account has no such connection: it was deleted, or it belongs to another account. Use your own Hermes agents (Settings \u203A Hermes Gateway \u203A Add my Hermes agents to Timon).";
+var NO_CONNECTION = "No Hermes gateway is configured for your account: add one in Settings › Secrets › Connections.";
+var NOT_YOUR_CONNECTION = "This Hermes agent is tied to one gateway connection, and your account has no such connection: it was deleted, or it belongs to another account. Use your own Hermes agents (Settings › Hermes Gateway › Add my Hermes agents to Timon).";
 function pickConnection(mine, model) {
   const wanted = parseModel(model);
   if (wanted?.connectionId) {
@@ -238,7 +242,7 @@ function pickConnection(mine, model) {
     const serves = connectionProfile(pinned);
     if (serves !== wanted.profile) {
       throw new UserFacingError(
-        `Your Hermes gateway connection "${pinned.label}" now serves the profile "${serves}", not "${wanted.profile}": click "Add my Hermes agents to Timon" in Settings \u203A Hermes Gateway again.`
+        `Your Hermes gateway connection "${pinned.label}" now serves the profile "${serves}", not "${wanted.profile}": click "Add my Hermes agents to Timon" in Settings › Hermes Gateway again.`
       );
     }
     if (!usable(pinned)) throw new UserFacingError(unusableReason(pinned));
@@ -248,7 +252,7 @@ function pickConnection(mine, model) {
   const profile = wanted?.profile ?? null;
   const candidates = profile ? mine.filter((c) => connectionProfile(c) === profile) : mine;
   if (candidates.length === 0) {
-    throw new UserFacingError(`None of your Hermes gateway connections serves the profile "${profile}": add one with that profile in Settings \u203A Secrets \u203A Connections.`);
+    throw new UserFacingError(`None of your Hermes gateway connections serves the profile "${profile}": add one with that profile in Settings › Secrets › Connections.`);
   }
   const live = candidates.filter(usable);
   const pick = profile ? live[0] : live.find((c) => connectionProfile(c) === DEFAULT_PROFILE) ?? live[0];
@@ -257,12 +261,12 @@ function pickConnection(mine, model) {
 }
 function unusableReason(connection) {
   if (connection.approval === "pending") {
-    return "Your Hermes gateway connection is waiting for an administrator to approve its address (Settings \u203A Secrets \u203A Connections).";
+    return "Your Hermes gateway connection is waiting for an administrator to approve its address (Settings › Secrets › Connections).";
   }
   if (connection.approval === "rejected") {
-    return "An administrator refused the address of your Hermes gateway connection (Settings \u203A Secrets \u203A Connections).";
+    return "An administrator refused the address of your Hermes gateway connection (Settings › Secrets › Connections).";
   }
-  return "Your Hermes gateway connection is turned off (Settings \u203A Secrets \u203A Connections).";
+  return "Your Hermes gateway connection is turned off (Settings › Secrets › Connections).";
 }
 async function resolveTarget(connections, typeId, launch, model) {
   if (!launch || launch.kind !== "mission") {
@@ -282,7 +286,7 @@ async function resolveTarget(connections, typeId, launch, model) {
   }
   const pick = pickConnection(mine, model);
   const key = await connections.userSecret(owner, pick.id, SECRET_KEY);
-  if (!key) throw new UserFacingError("Your Hermes gateway connection has no API key: set it in Settings \u203A Secrets \u203A Connections.");
+  if (!key) throw new UserFacingError("Your Hermes gateway connection has no API key: set it in Settings › Secrets › Connections.");
   const profile = connectionProfile(pick);
   const { root, base } = targetUrls(pick.url, profile);
   return { root, base, profile, key, sessionKey: sessionKeyFor(owner) };
@@ -313,14 +317,18 @@ function connectionType() {
   };
 }
 
-// ../plugins/hermes-gateway/src/driver.ts
+// src/driver.ts
 import { randomUUID as randomUUID2 } from "node:crypto";
 
-// ../plugins/hermes-gateway/src/events.ts
+// src/events.ts
 import { randomUUID } from "node:crypto";
 var SUBAGENT_TOOL = "hermes_subagent";
 function str(value) {
   return typeof value === "string" ? value : null;
+}
+function nonBlank(value) {
+  const text = str(value);
+  return text?.trim() ? text : null;
 }
 function num(value) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
@@ -337,7 +345,7 @@ function parseEvent(data) {
   }
 }
 function approvalFields(payload) {
-  const id = str(payload.request_id) ?? str(payload.prompt_id);
+  const id = nonBlank(payload.request_id) ?? nonBlank(payload.prompt_id);
   if (!id) return null;
   const generation = payload.execution_generation;
   const choices = Array.isArray(payload.choices) ? payload.choices.filter((c) => typeof c === "string") : null;
@@ -351,7 +359,7 @@ function approvalFields(payload) {
   };
 }
 function approvalId(ev) {
-  return str(ev.request_id) ?? str(ev.prompt_id);
+  return nonBlank(ev.request_id) ?? nonBlank(ev.prompt_id);
 }
 function readApprovalEvent(ev) {
   return approvalFields(ev);
@@ -429,11 +437,11 @@ var TurnMapper = class {
         return [...this.flush(), ...this.text(text)];
       }
       case "reasoning.available": {
-        this.fallbackText = str(ev.text) ?? this.fallbackText;
+        this.fallbackText = nonBlank(ev.text) ?? this.fallbackText;
         return [];
       }
       case "tool.started": {
-        const tool = str(ev.tool) ?? "tool";
+        const tool = nonBlank(ev.tool) ?? "tool";
         const id = `${this.idPrefix}-tool-${++this.toolCount}`;
         const queue = this.openTools.get(tool) ?? [];
         queue.push(id);
@@ -443,7 +451,7 @@ var TurnMapper = class {
         return [...this.flush(), assistant([{ type: "tool_use", id, name: tool, input: preview ? { preview } : {} }])];
       }
       case "tool.completed": {
-        const tool = str(ev.tool) ?? "tool";
+        const tool = nonBlank(ev.tool) ?? "tool";
         const queue = this.openTools.get(tool);
         let id = queue?.shift();
         const out = this.flush();
@@ -455,8 +463,8 @@ var TurnMapper = class {
         return out;
       }
       case "subagent.start": {
-        const id = str(ev.subagent_id) ?? `${this.idPrefix}-subagent-${++this.toolCount}`;
-        const goal = str(ev.goal) ?? str(ev.preview) ?? "";
+        const id = nonBlank(ev.subagent_id) ?? `${this.idPrefix}-subagent-${++this.toolCount}`;
+        const goal = nonBlank(ev.goal) ?? nonBlank(ev.preview) ?? "";
         const input = { description: goal };
         for (const key of ["preview", "model", "task_index", "task_count", "depth"]) {
           if (ev[key] !== void 0 && ev[key] !== null) input[key] = ev[key];
@@ -464,10 +472,10 @@ var TurnMapper = class {
         return [...this.flush(), assistant([{ type: "tool_use", id, name: SUBAGENT_TOOL, input, ...goal ? { title: goal } : {} }])];
       }
       case "subagent.complete": {
-        const id = str(ev.subagent_id);
+        const id = nonBlank(ev.subagent_id);
         if (!id) return [];
-        const status = str(ev.status) ?? "completed";
-        const summary = str(ev.summary) ?? status;
+        const status = nonBlank(ev.status) ?? "completed";
+        const summary = nonBlank(ev.summary) ?? status;
         return [...this.flush(), toolResult(id, summary, status !== "completed")];
       }
       default:
@@ -480,10 +488,10 @@ var TurnMapper = class {
     this.ended = true;
     const out = [];
     if (end.kind === "completed") {
-      const final = (end.output ?? "") || this.buffer || (this.lastText ? "" : this.fallbackText);
+      const final = nonBlank(end.output) ?? nonBlank(this.buffer) ?? (this.lastText ? "" : this.fallbackText);
       this.buffer = "";
       out.push(...this.text(final));
-    } else if (end.kind === "interrupted" && !this.buffer && !this.lastText && end.partial) {
+    } else if (end.kind === "interrupted" && !this.buffer.trim() && !this.lastText && end.partial) {
       out.push(...this.text(end.partial));
     } else {
       out.push(...this.flush());
@@ -508,7 +516,7 @@ var TurnMapper = class {
   /** The buffered answer as one persisted message. `replace` is what the agent
    *  said it streamed, when the buffer missed it (a resumed stream). */
   flush(replace) {
-    const text = this.buffer || replace || "";
+    const text = nonBlank(this.buffer) ?? replace ?? "";
     this.buffer = "";
     return this.text(text);
   }
@@ -519,7 +527,7 @@ var TurnMapper = class {
   }
 };
 
-// ../plugins/hermes-gateway/src/sse.ts
+// src/sse.ts
 async function* readSse(body) {
   const decoder = new TextDecoder();
   const reader = body.getReader();
@@ -564,7 +572,7 @@ async function* readSse(body) {
   }
 }
 
-// ../plugins/hermes-gateway/src/driver.ts
+// src/driver.ts
 var DIALECT_ID = "hermes-gateway";
 var PROFILE_ID = "hermes-gateway";
 var DEFAULT_TIMING = {
@@ -594,6 +602,13 @@ function approvalChoice(allow, scope, choices) {
 function record4(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
+function runInstructions(target, systemPrompt, missionId) {
+  if (!missionId || !isLoopback(target.root)) return systemPrompt;
+  const line = `Timon mission_id: ${missionId} (this conversation's identifier, for the \`timon\` CLI if this machine has it).`;
+  return systemPrompt ? `${systemPrompt}
+
+${line}` : line;
+}
 function readable(err) {
   if (err instanceof UserFacingError || err instanceof GatewayError || err instanceof GatewayUnreachableError) return err.message;
   return "The Hermes gateway session failed.";
@@ -613,10 +628,14 @@ function sleep(ms, signal) {
     signal?.addEventListener("abort", done, { once: true });
   });
 }
+function clearCancelGrace(turn) {
+  if (turn.cancelGrace) clearTimeout(turn.cancelGrace);
+  turn.cancelGrace = null;
+}
 function hermesError(value) {
   const text = typeof value === "string" ? value : str2(record4(value)?.message);
   const flat = text?.replace(/\s+/g, " ").trim();
-  return flat ? `The Hermes run failed: ${flat.length > 300 ? `${flat.slice(0, 300)}\u2026` : flat}` : "The Hermes run failed.";
+  return flat ? `The Hermes run failed: ${flat.length > 300 ? `${flat.slice(0, 300)}…` : flat}` : "The Hermes run failed.";
 }
 function initEvent(sessionId, backend, model) {
   return {
@@ -711,10 +730,12 @@ var HermesDriver = class {
     if (!turn || turn.done) return;
     turn.cancelRequested = true;
     turn.wake.abort();
-    const grace = setTimeout(() => {
+    clearCancelGrace(turn);
+    turn.cancelGrace = setTimeout(() => {
+      turn.cancelGrace = null;
       if (!turn.done) this.finishTurn(turn, { kind: "cancelled" });
     }, this.timing.cancelGraceMs);
-    grace.unref?.();
+    turn.cancelGrace.unref?.();
     if (turn.runId) await this.stopRun(turn.runId);
   }
   close() {
@@ -723,6 +744,7 @@ var HermesDriver = class {
     const turn = this.turn;
     if (!turn || turn.done) return;
     turn.done = true;
+    clearCancelGrace(turn);
     turn.abort.abort();
     turn.wake.abort();
     if (turn.runId) void this.stopRun(turn.runId);
@@ -754,6 +776,7 @@ var HermesDriver = class {
       status = (await call(this.deps.fetch, this.target, "GET", `v1/runs/${encodeURIComponent(runId)}`)).body;
     } catch (err) {
       turn.done = true;
+      clearCancelGrace(turn);
       if (err instanceof GatewayError && err.status === 404) throw new Error(RUN_GONE);
       throw new Error(readable(err));
     }
@@ -771,6 +794,7 @@ var HermesDriver = class {
       abort: new AbortController(),
       wake: new AbortController(),
       cancelRequested: false,
+      cancelGrace: null,
       done: false,
       streamGone: false,
       approvals: /* @__PURE__ */ new Set()
@@ -784,6 +808,7 @@ var HermesDriver = class {
     } catch (err) {
       if (turn.done) return;
       turn.done = true;
+      clearCancelGrace(turn);
       turn.abort.abort();
       const settle = turn.settle;
       turn.settle = null;
@@ -793,8 +818,9 @@ var HermesDriver = class {
   /** `POST /v1/runs`, retried with the same key. Null when the turn ended here. */
   async admit(turn, text) {
     const target = this.target;
-    const systemPrompt = this.args.spawn.systemPrompt;
-    const body = { input: text, session_id: this.sessionId, ...systemPrompt ? { instructions: systemPrompt } : {} };
+    const { systemPrompt, missionId } = this.args.spawn;
+    const instructions = runInstructions(target, systemPrompt, missionId ?? this.args.launch?.missionId);
+    const body = { input: text, session_id: this.sessionId, ...instructions ? { instructions } : {} };
     const started = Date.now();
     let attempt = 0;
     for (; ; ) {
@@ -821,6 +847,10 @@ var HermesDriver = class {
         return runId;
       } catch (err) {
         if (turn.done || turn.abort.signal.aborted) return null;
+        if (turn.cancelRequested) {
+          this.finishTurn(turn, { kind: "cancelled" });
+          return null;
+        }
         if (err instanceof GatewayError && err.status === 429) {
           if (Date.now() - started >= this.timing.rateLimitBudgetMs) {
             this.finishTurn(turn, { kind: "failed", message: err.message });
@@ -1099,6 +1129,7 @@ var HermesDriver = class {
   finishTurn(turn, end) {
     if (turn.done) return;
     turn.done = true;
+    clearCancelGrace(turn);
     this.emitAll(turn.mapper.finish(end));
     turn.abort.abort();
     turn.wake.abort();
@@ -1148,7 +1179,7 @@ function createHermesDialect(deps) {
   };
 }
 
-// ../plugins/hermes-gateway/src/agents.ts
+// src/agents.ts
 function profileSlug(profile) {
   return profile.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[-._]+/, "") || "default";
 }
@@ -1225,7 +1256,7 @@ async function syncAgents(ctx, connections) {
   return report;
 }
 
-// ../plugins/hermes-gateway/src/index.ts
+// src/index.ts
 var name = "hermes-gateway";
 var AGENT_ERROR_STATUS = { invalid: 400, forbidden: 403, not_found: 404, conflict: 409 };
 function apply(ctx) {
@@ -1253,9 +1284,9 @@ function apply(ctx) {
     // is global, so nothing here may depend on a user.
     env: () => ({}),
     defaultModel: "hermes/default",
-    models: [{ slug: "hermes/default", label: "Hermes \u2014 default profile" }],
+    models: [{ slug: "hermes/default", label: "Hermes — default profile" }],
     slugPrefixes: ["hermes/"],
-    subscription: { note: "Runs on your own Hermes gateway: its models, its tools, its key (Settings \u203A Secrets \u203A Connections)." }
+    subscription: { note: "Runs on your own Hermes gateway: its models, its tools, its key (Settings › Secrets › Connections)." }
   });
   ctx.connections.registerType(connectionType());
   const router = ctx.router();

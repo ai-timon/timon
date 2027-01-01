@@ -95,7 +95,7 @@ function LinkRow({
       </button>
       {answer ? (
         <Button
-          type="button" size="icon" variant="ghost" className="mr-1 size-8 shrink-0 text-amber-600 hover:text-foreground dark:text-amber-300"
+          type="button" size="icon" variant="ghost" className="mr-1 size-8 shrink-0 text-warning hover:text-foreground"
           aria-haspopup="dialog"
           disabled={saving}
           aria-label={t('accountLinks.reviewOf', { name: title })}
@@ -302,7 +302,7 @@ function PluginAccountLinksDialog({
           <DialogDescription>{t('accountLinks.rights.dialogDescription')}</DialogDescription>
         </DialogHeader>
         {/* min-w-0: a grid child, else the truncated lines widen the dialog past its edge. */}
-        <div className="min-w-0 rounded-xl bg-muted p-1">
+        <div className="min-w-0 rounded-xl bg-panel p-1">
           <LinkRows
             links={links}
             titleOf={nameOf}

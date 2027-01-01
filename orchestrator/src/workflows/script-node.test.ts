@@ -24,7 +24,7 @@ const { getHost } = await import('../host/index.js');
 const { describeWorkflowError } = await import('./schema.js');
 const { proposeWorkflow } = await import('./proposals.js');
 const { assertScriptNodesAllowed, changedScriptNodes, pinWorkflowScripts, scriptNodeDenied } = await import('./nodes/script.js');
-const { registerRoutes } = await import('../plugins-bundled/workflows/routes.js');
+const { registerRoutes } = await import('../../../plugins/workflows/src/routes.js');
 
 function account(name: string, permissions: string[], superadmin = false) {
   const user = createTestAccount(dbApi, { email: `${name}-${randomUUID()}@example.test`, name, passwordHash: 'unused', isSuperadmin: superadmin });
@@ -143,6 +143,45 @@ test('a native script that exits after cancellation cannot write a result', asyn
   assert.equal(done.node.output, null);
 });
 
+/** Runs `program` with the named vault secrets in its environment. */
+async function runWithSecrets(program: string, secrets: Record<string, string>) {
+  for (const [name, value] of Object.entries(secrets)) {
+    dbApi.addSecretGrant(dbApi.createSecret({ name, value_enc: value, mode: 'inject' }).id, 'global');
+  }
+  const def = definition([{ id: 'job', type: 'script', config: { bin: process.execPath, args: ['-e', program], env: Object.keys(secrets) } }]);
+  return settle(createRun(seed(scripter.id, def, def), { trigger: { kind: 'manual' } }).id);
+}
+
+test('a short secret a script prints is replaced in the output and in the error', async () => {
+  const value = 'k7Zq9x';
+  const marker = '[secret SCRIPT_SHORT_KEY]';
+  const secrets = { SCRIPT_SHORT_KEY: value };
+
+  // The system variables next to the secret are no secret: they stay readable.
+  const json = await runWithSecrets("const key = process.env.SCRIPT_SHORT_KEY; console.log(JSON.stringify({ count: 2, list: [key, { [key]: `Key ${key}` }], home: process.env.TIMON_HOME }))", secrets);
+  assert.equal(json.run.status, 'completed', json.node.error ?? '');
+  assert.deepEqual(JSON.parse(json.node.output!), { count: 2, list: [marker, { [marker]: `Key ${marker}` }], home: process.env.TIMON_HOME });
+  assert.ok(!JSON.stringify(json).includes(value));
+
+  const text = await runWithSecrets("process.stdout.write('key=' + process.env.SCRIPT_SHORT_KEY)", secrets);
+  assert.deepEqual(JSON.parse(text.node.output!), { text: `key=${marker}` });
+
+  const failed = await runWithSecrets("process.stderr.write('bad key ' + process.env.SCRIPT_SHORT_KEY); process.exitCode = 3", secrets);
+  assert.equal(failed.run.status, 'failed');
+  assert.equal(failed.node.error, `script failed (code 3): bad key ${marker}`);
+  assert.ok(!JSON.stringify(failed).includes(value));
+});
+
+test('a secret a script prints JSON-escaped is replaced before the run error is cut', async () => {
+  const value = 'QWE"RTY\\UIOP\n0123456789';
+  // The run error is cut at 2000 characters, in the middle of the value.
+  const failed = await runWithSecrets("process.stderr.write('.'.repeat(1955) + JSON.stringify({ key: process.env.SCRIPT_ESCAPED_KEY })); process.exitCode = 1", { SCRIPT_ESCAPED_KEY: value });
+  assert.equal(failed.run.status, 'failed');
+  assert.equal(failed.node.error, `script failed (code 1): ${'.'.repeat(1955)}{"key":"[secret SCRIPT_ESCAPED_KEY]"}`);
+  assert.equal(failed.run.error?.length, 2000);
+  assert.ok(!failed.run.error?.includes('QWE'), failed.run.error ?? '');
+});
+
 const missionOf = (user: typeof plain) => { const id = randomUUID(); dbApi.createMission(id, PILOT, 'script node witness', undefined, user.id); return id; };
 const adminMission = missionOf(admin);
 const IDENTITIES: Record<string, RequestAuth> = {
@@ -155,6 +194,9 @@ const IDENTITIES: Record<string, RequestAuth> = {
 const app = express();
 app.use(express.json());
 app.use((req, _res, next) => { req.auth = IDENTITIES[req.header('x-test-as') ?? 'admin']; next(); });
+const { useTimon } = await import('../../../plugins/workflows/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('workflows'));
 registerRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');

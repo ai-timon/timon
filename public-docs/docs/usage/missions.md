@@ -25,19 +25,46 @@ timon wait MISSION_ID --timeout=120
 
 `timon send` continues the conversation without stopping a turn; to change course during one, see [Writing while the agent works](#writing-while-the-agent-works).
 
-The top bar has a tab for each agent at work: its avatar, with a ring pulsing around it while it works, its state (thinking, needs you, done) and the elapsed time. The cross at the top right hides the tab until the agent's next mission; the pin at the bottom right keeps the tab in the bar even when the agent is idle. On a phone, the tabs have their own bar under the menu bar, which stays at the top of the screen when the menu bar hides as you scroll.
+Each agent at work has a tab in the top bar. It shows the agent’s avatar, state (thinking, needs you, done or failed) and elapsed time. A ring pulses around the avatar while the agent works. The cross at the top right hides the tab until the agent’s next mission. The pin at the bottom right keeps the tab visible even when the agent is idle. On a phone, the agents are behind a button in the bottom corner: see [A conversation on a phone](#a-conversation-on-a-phone).
+
+If you group tabs by project, the project tab shows **failed** when a mission has failed and no other agent in the project is still working or waiting for you.
 
 To start a blank conversation, click the pen at the top of the missions list, **New conv** on the mission card, or the pen at the right of the strip above the message box. In a project with several agents, it opens the list of the project's agents — its main agent first, each with its role, the agent open already selected: press Enter to start over with it, or pick another agent to open a new mission with that one. An agent alone in its project, or with no project, starts over in one click.
 
+When the **Missions** widget is unavailable in the layout, use the three-line **Open the missions list** button in the message box. It opens the agent's 15 most recently launched missions outside the archive. The list opens above the box. Pick a mission to switch to it, or press Escape or click outside to dismiss the list.
+
 Press ↑ in the message box to bring back the prompts you already sent to this agent, one by one, and ↓ to come back toward the latest — past it, you find what you were typing. In a message shown on several lines, ↑ works from the start of the text and ↓ from its end; elsewhere the arrows move the cursor as usual, and they browse the `/` menu while it is open. The last 50 prompts per agent are kept in this browser only.
 
-When you scroll up to read earlier messages, a downward arrow button appears above the message box to jump straight back to the latest message; if the agent keeps replying while you read, the button expands to **New messages**.
+While the agent writes, the conversation follows its answer until you scroll up, even a little: it then stays where you leave it, and follows again once you are back at the end. When you scroll up to read earlier messages, a downward arrow button appears above the message box to jump straight back to the latest message; if the agent keeps replying while you read, the button expands to **New messages**.
 
-In the cockpit, the chat card shows its agents as one row of avatars, the one you are talking to larger. Click an avatar to switch the chat, or the **+** at the end of the row to add an agent from a searchable list. On the Agents page, the in-progress task list animates the «thinking» indicator on every mission being worked on.
+In the cockpit, the chat card shows its agents as one row of avatars, the one you are talking to larger. Click an avatar to switch the chat, or the **+** at the end of the row to add an agent from a searchable list. On a phone, these agents and the **+** are on the [wheel of the agents](#a-conversation-on-a-phone). On the Agents page, the in-progress task list animates the «thinking» indicator on every mission being worked on.
+
+### A conversation on a phone
+
+On a phone, the conversation gets the screen and the rest is one tap away:
+
+- **One bar at the top**, the same on every page: the Timon logo (it opens the cockpit), the agent on screen with its name, the notification bell and the menu. Tap the agent for the conversation's tools, such as the terminal or a new conversation, and for the tabs of the page. A page opened from another one also has a back arrow.
+- **The line under it** always names what is on screen: the title of the conversation, or the name of the column or widget you swiped to. A tap on it opens the same tools.
+- **The button of the agents** is in the bottom corner, under your thumb: inside the message box, or floating at the same place on a page without one. It wears the face of the agent on screen, and a number when other agents wait for you. Tap it to open the wheel of your agents: four are in sight, each with its name centred under its face, and you slide your thumb around the button to turn it to the next ones. It runs on when you flick it, and after the last agent comes the first again; with four agents or fewer it does not turn. They are the agents you pinned and those in a conversation with you, not the ones busy with tasks or routines (unless one has a question for you); the ones that wait for you come first, then those at work, each with a dot, then your pinned agents. Tap one to go to it, press and hold it to pin or hide it. A hidden agent comes back with its next mission. The main agent of a project is named after its project there: `atlas` for `atlas.main`. Every other agent is on the **Agents** page.
+- **Left-handed?** **Settings → Interface → Appearance → On this phone → Hand** puts that button in the left corner. The choice is kept on this phone only.
+- **On the cockpit**, while a chat card is on screen, the agents of that card that are not in the group come after them on the wheel, and a **+** next to its centre puts another one on the card; a tap on one of them changes the agent of the card.
+- **The menu** scrolls, with **LLM quotas** at its top.
+- **Above the message box**, one line counts what is there, such as "1 question · 1 mission". Tap it to unfold it. A new question or authorisation request unfolds it by itself, once.
+- **The message box** is one line: the field, the microphone and the button of the agents, plus stop while the agent works. Send comes at its top right when you tap the field, and the model, the permissions, the context gauge and the attachment button under it.
+
+Your layout is kept as it is: a tablet, a computer and **Edit Layout** show it in full. A phone held sideways is wide enough to get the tablet's display.
+
+#### The columns on a phone
+
+A chat opens on the conversation. Swipe to the next or previous Column in the layout. You can also tap the dots or open **Tabs and tools** in the top bar and choose a Column. Use the dashes at the top of a Column to switch between its groups of widgets.
+
+On a phone, the **Open the missions list** button is in the message box, so you can switch conversations without leaving the chat to find the widget. Opening or starting a mission from a Column returns you to the conversation.
+
+A swipe that starts on something that moves sideways itself (code, a table, a row of chips, a text field) or against the edge of the screen keeps its usual effect. That edge belongs to the Back gesture of Android and iOS, which a web page cannot turn off: start your swipe a little further in.
 
 ## Your conversations and automated missions
 
-The **Missions** table shows the total cost reported in USD. For a Claude mission, Timon carries that total across process restarts. When a turn stops before the provider reports its total, Timon keeps an estimate based on the token usage it has received for models with known prices.
+The **Missions** table shows the total cost reported in USD. For a Claude mission, Timon carries that total across process restarts. When a turn stops before the provider reports its total, Timon keeps an estimate based on the token usage it has received for models with known prices. For regional and global Amazon Bedrock inference profiles, Timon uses the underlying Claude model for this estimate.
 
 Many missions are not conversations you started: Kanban tasks, routines and triggers, an agent delegating to another or waking up on a message, Timon's own maintenance. A small icon before each title in the Missions table tells who started it (hover it for the label), and the **Origin** filter keeps only one kind:
 
@@ -156,13 +183,13 @@ An anonymous request is refused (401), and a mission you cannot read answers 404
 
 The lists name a mission by its title, in this order of precedence:
 
-1. the one you typed (**Rename** in the chat list's right-click menu), which nothing replaces;
-2. the one its launcher gave it: a Kanban task's title, a workflow node, `timon spawn --title "Short name"` or the `title` of `mission_spawn`. A mission an agent delegates without a title is named after the mission that delegated it, `<parent title> – <role> – #<n>`, where the role is the one set on the agent and `n` counts the missions that parent delegated. If the parent has no title yet when it delegates, its missions get theirs as soon as it does;
-3. the one Timon generates for a conversation you opened, from your first messages only (up to three), at the end of a reply.
+1. the one you typed (**Rename** in the chat list's right-click menu), or the one an agent gave it with the `mission_rename` tool: the most recent applies, and Timon never replaces it;
+2. the one its launcher gave it: a Kanban task's title, a workflow node, `timon spawn --title "Short name"` or the `title` of `mission_spawn`. A mission an agent delegates without a title is named after the mission that delegated it, `<parent title> – <role> – #<n>`, where the role is the one set on the agent and `n` counts the missions that parent delegated. If the parent has no title yet when it delegates, its missions get theirs as soon as it does. A mission Timon opens to wake an agent is named the same way when the list places it under another mission;
+3. the one Timon generates for a conversation you opened, from your first messages only (up to three), as soon as the agent starts on your message.
 
 Without any, the first line of the message is shown. In the chat's mission list, a title takes up to two lines and ends with an ellipsis beyond; hover it to read it whole. Which model writes the generated titles, and whether they are generated at all, is chosen in [Settings → Missions](settings.md#conversation-titles).
 
-The title of the conversation you are in is shown, centred and on one line, at the top of the chat (in the chat page, in a chat island and in each cell of the multichat); hover it to read it whole. Nothing is shown until the conversation has a title, and a rename appears at once. In an island, the tab reads `agent · title`. To hide it, untick **Conversation title** in **Customize interface**, then **Chat appearance**.
+The title of the conversation you are in is shown, centred and on one line, at the top of the chat (in the chat page, in a chat island and in each cell of the multichat); hover it to read it whole. On a phone, it has its own line in the [top bar](#a-conversation-on-a-phone). Nothing is shown until the conversation has a title, and a rename appears at once. In an island, the tab reads `agent · title`. To hide it, untick **Conversation title** in **Customize interface**, then **Chat appearance**; on a phone, its line then reads **Conversation**.
 
 The same right-click menu has **Copy ID**, Timon's own id of the mission, and **Copy CLI session ID**, the id of the session of the command-line tool that runs it (a Claude Code session, a Codex thread…), shown shortened beside the entry and copied in full. Give both when you report a problem. The entry is missing until the tool has started its session; a mission resumed later may carry a new one.
 
@@ -179,17 +206,49 @@ A mission shown as "running" is only an open conversation: the agent's process s
 
 A finished mission shows no badge. Next to the badge, a letter icon counts the messages still waiting in the agent's inbox and an arrow icon the requests it received and has not answered yet.
 
-When an agent delegates a mission without a Kanban task, it receives the outcome of the turn. If the turn ends in an error, the return says `failed` even if the session stays open. A later turn in the same session can still succeed.
+When an agent delegates a mission without a Kanban task, it gets one report when the work is ready. If the mission delegates further, it waits for its tasks and follow-ups, child missions and replies to requests. The agent reports after it has handled the last result. If the only tasks left are blocked, it can report the blockage. If the last task is deleted or a request expires, Timon can deliver the report without starting another turn.
+
+When you start a new turn by typing or dictating a message, the answer stays in that conversation. If the mission still owes a report to the agent that sent it, your turn does not replace that report: it leaves once, when nothing is pending any more. If your turn was the last one, the report gives the status without your private exchange. The same goes for work you asked for: when the mission reads the result of a task or a mission it started for you, its answer stays with you, even if it still owed a report. If one turn handles your work and the delegating agent's together, the report leaves without the text. If you redirect an agent during a delegated turn, the agent still reports the result to the agent that sent it. If that agent writes to the mission while it is answering you, it gets a report as well, also without your private exchange.
+
+If the mission puts a task back in the queue, Timon checks who asked for the original work and who asked for the retry. The automatic report includes the answer only if both requests came from the delegating agent. If either is unknown, the report omits the answer.
+
+Closing an idle process or restarting Timon while the mission waits sends no report, and the mission keeps waiting. A crash, a deliberate stop of the mission or an exhausted quota while work is pending reaches the delegating agent at once and counts as the report: results that come in later do not send a second one, unless Timon moves the job to a fallback provider and it goes on there. A turn that fails while work is pending is reported when that work is over. If you stop a turn without stopping the mission, the report never says `completed` for it. A delegated turn cut by a restart of Timon is reported as `failed`.
+
+The mission can also say how the job stands, with the `mission_report` tool or `timon mission report` and a summary of 1,000 characters at most. The delegating agent then receives the outcome, that summary and the command that opens the full report, at the end of the turn, even if you started that turn:
+
+| Outcome | When it reaches the delegating agent |
+|---|---|
+| `done` | Once nothing the mission started is still running. |
+| `blocked` | At the end of the turn, even if other work is still running. |
+| `needs_decision` | At the end of the turn, even if other work is still running. |
+
+If the mission reports twice in a turn, the last outcome counts. A new instruction from the delegating agent cancels an outcome that has not left yet. When that agent replies to a report, for instance to make the decision the mission asked for, its reply is a new instruction too: the mission reports again once it has acted on it. After `blocked` or `needs_decision`, results that come in later lead to a new report, except those of work you asked for, which stay in your conversation. A mission that says nothing keeps the ordinary report, with its last answer.
+
+A delegated mission can also go quiet without telling anyone how the job ended, for instance when your own message opened its last turn after it reported a blockage, or when a request it read is never answered. After 30 minutes with nothing left to wait for, Timon tells the delegating agent once that the job **stopped without a conclusion**. The delay counts across a restart. In the chat, the card of the report shows the outcome.
+
+An agent that talks to Timon through the Agent Client Protocol (opencode or Hermes, for example) can hang in the middle of a turn. After 30 minutes without a word from it, Timon stops the turn and tells the delegating agent why: in the mission's report, or in a separate warning when the mission runs a Kanban task that is still open or when Timon replays the turn. The warning is sent once, then again only if the agent answers and goes silent later. Time spent waiting for your answer to a card does not count.
 
 On the Agents graph, the ring still pulses for an agent at work; a small dot on the node marks the other cases: green for a finished turn, grey for an open mission, red for an interrupted one. Hover the dot for the detail.
 
 The same fields (`liveness`, `interrupted_reason`, `pending_messages`, `open_deliveries`) come back from `GET /api/missions` and `GET /api/missions/:id`, and `timon status` reads them from the mission.
 
+The API also splits `pending_messages` in two: `pending_deliverable` counts the messages that call for a turn of the agent (a request, the answer to a request, the result of a task or a mission), and `pending_informational` the ones that only wait to be read and never wake it.
+
 When the mission waits on a permission or a question, `GET /api/missions/:id` and `timon status` also carry `pending_permission`: the tool, when the request was raised, when it is refused automatically (`null` for a conversation, which waits for you), and how many requests wait. The command stays in the chat, on the request itself.
+
+`GET /api/missions/:id`, `timon status` and the `mission_status` tool also say how full the conversation's context window is, so an agent can hand its work over before it runs out of room:
+
+- `context_tokens`: the tokens the conversation held at its last step, cached prompt included. A subagent's own context does not count. `null` before the first answer.
+- `context_window`: the size of the model's context window in tokens, `null` when neither the agent CLI nor Timon's model list gives it.
+- `context_percent`: the share in use, with one decimal (`40.5`), `null` when either figure is missing.
+
+`tokens_in` and `tokens_out` answer another question: what the last finished turn used, a count that may leave the cached prompt out.
 
 A conversation left idle for a long time (an hour by default) has its process closed to free a slot; it stays in the list and keeps its session. Your next message, even one sent while that process is still shutting down, reopens the same mission with its context: the conversation never splits into a second mission on the same session.
 
 To interrupt work deliberately, use the mission's stop control or `timon kill MISSION_ID`. In the chat, the send button turns into a stop square while a turn runs and the message box is empty; once you type, it sends again (your message waits for the turn) and the stop square sits just before it. Interruption does not mean the requested work was completed: check files and task status before retrying.
+
+Stopping a mission does not cancel the Kanban tasks it launched. When some are still open, Timon records them in the mission's events and in the daemon log, and the answer of `timon kill`, of the `mission_kill` tool and of `DELETE /api/missions/<id>` lists them under `orphaned_tasks` (id, title, status, agent). The tasks carry on: the next result that needs an orchestrator opens a new mission of the same agent, which takes over the series, instead of reopening the one you stopped. To keep the stopped conversation in charge, send it a message.
 
 A tool call that had not finished when its turn ended (stopped, killed, or cut by a restart) is marked **interrupted** in the conversation, with a dashed outline in the compact view of tool calls. It is not running any more, even while the next turn is being prepared.
 
@@ -198,6 +257,10 @@ If Timon itself restarts while a turn is running (a crash, an update, the backgr
 If that session can no longer be found, Timon restarts the turn from the conversation it recorded. A **Native session unavailable** card in the chat says what the agent received: the recorded conversation, a summary, only its end, or nothing when no history exists. A long conversation is summarized rather than replayed whole, within the limit set for handovers.
 
 A backend that keeps no session at all, seen when a turn ends without reporting one, gets no replay and no card: each of its turns starts from your message alone, and a single line in the chat says so at the first such turn.
+
+## The running command
+
+While the agent runs a shell command, a strip above the message box shows it on its own: the command, what it is for and how long it has been running. A command the agent left running in the background keeps its line until it ends, also once the turn is over. Only Claude reports its background commands; with another backend, the strip covers the commands the turn is waiting on.
 
 ## Writing while the agent works
 
@@ -252,6 +315,8 @@ Once the agent has answered, you can send a follow-up immediately. For backends 
 
 Each accepted steer returns how it landed: `method: "live"` when the agent reads the instruction inside the turn, `method: "restart"` when the turn was stopped and the instruction opened the next one. An agent can only steer missions of the account it works for; any other mission does not exist as far as it is concerned.
 
+An agent in a team is also held to its team: it can read, write to, steer, stop or change its own missions, those of the agents of its team, of the agent that launched it and of the agent it reports to. Any other mission answers `mission_not_found`, even one it launched itself. This does not limit you, nor an agent that is in no team.
+
 ## Copying and replying to a message
 
 Hover a message to show its buttons; each one says what it does when you point at it. Under an agent's message:
@@ -285,6 +350,7 @@ timon stop project PROJECT_SLUG
 or **Stop everything** in the right-click menu of an agent's avatar in the chat card. For that agent, or for every agent of the project, Timon:
 
 - terminates the running missions;
+- cancels deferred reports from or to those agents, even if an idle process has already closed;
 - cancels the messages still waiting in their inboxes, and those they sent that were not delivered yet;
 - closes the requests they were answering, or waiting on, without sending an automatic reply;
 - moves their `PENDING` and `IN_PROGRESS` tasks to `BLOCKED`, with the reason "Stopped by …". A project stop also covers the project's tasks assigned to agents from elsewhere;
@@ -301,12 +367,22 @@ A stop only reaches your own missions, tasks, messages and triggers; an administ
 Paste an image into the message box, drop files on it, or use the paperclip. Images go to the model with your message; other files (PDF, spreadsheets, archives…) are saved on the machine that runs Timon, and the agent opens them with its own tools. Some backends accept images only: the chat says so when you add another file.
 
 - **Images are resized before sending**: longest side 2048 px, as JPEG, or PNG when the image has transparency. Models do not look at more detail than that. An image still larger than 8 MB afterwards is refused.
-- **One message carries at most 18 MB** of images, files and long pastes together. An attachment that would go past it is not added, and a message says how many were left out: send them in a second message.
+- **One message carries at most 18 MB** of images, files and long pastes kept as cards together. An attachment that would go past it is not added, and a message says how many were left out: send them in a second message.
+- **A long paste becomes a card**: from 1,200 characters, pasted text leaves the message box and shows as a **Pasted** card with its number of lines, so the box stays readable; it is sent with your message. To read or edit it before sending, hover the card (tap it on a phone) and choose **Insert into the message**: the text goes into the box where the cursor is, replacing any selected text, and the card goes. Where the browser allows it (Chrome does), **Ctrl+Z** (**Cmd+Z** on macOS) takes the inserted text out again in one step; elsewhere the text goes in without undo. The card does not come back.
 - **More than three images fold into a stack** that shows their number. Click it to see them all and remove one; click it again, click elsewhere or press Escape to fold it back.
+- **Check an image before sending it**: click its thumbnail (or select it with the keyboard and press Enter) to see it large, with its file name when the browser gives one; the **×** removes it without opening it. Zoom in, zoom out or fit it back with the buttons above the image, or with the <kbd>+</kbd>, <kbd>-</kbd> and <kbd>0</kbd> keys. When it is larger than the window, drag it with the mouse, swipe it on a touch screen, or scroll it. The images of the messages you sent open and zoom the same way.
 
 ## Images and videos in the chat
 
 An agent shows a picture or a video with its `chat_show_media` tool. It appears in the conversation as a card: click the preview to enlarge it, or use **Download**. Videos play in place.
+
+Images and videos shown one after the other in the same turn form a pack: the first one in front, the next ones showing behind it. Browse it with the arrow buttons, the left and right arrow keys once one of its buttons has the focus, or a swipe on a phone. A text, another action of the agent or an HTML card in between starts a new pack. A video your browser cannot play stays in the pack, with **Download** to open it in another app.
+
+An enlarged image fills the window. Opened from a pack, it gives access to all its images, and closing it leaves the pack on the last one you looked at:
+
+- **Zoom** with the buttons at the bottom, the mouse wheel, two fingers, a double click, or the `+` and `-` keys. `0` or **Fit to window** shows the whole image again.
+- **Move around a zoomed image** by dragging it, or with the arrow keys.
+- **Download** it from the top right corner, and close it with the cross or `Escape`.
 
 The agent can show:
 
@@ -372,25 +448,22 @@ A file can also sit **next to the page** you are on, in an island of its own, in
 
 Each file gets one tab, wherever it is: opening a file that is already in an island shows that tab. A picture, a video, a PDF or an Office document opens in the viewer with its **Download** button; a text file opens in the editor, with its **View** and **Edit** buttons and **Ctrl+S** (**Cmd+S** on macOS) to save while the island has the focus. Switching to another tab keeps what you typed. Closing a tab, or its island, with unsaved changes asks first: **Save** writes the file and closes the tab (it stays open if the save fails), **Don't save** closes it and drops the changes, **Cancel** keeps it open. Reloading or closing the window while a document has unsaved changes shows a warning. Closing a skill opened in an island asks the same way.
 
-When you rename, move or delete a file or a folder from the tree, the islands showing it close. **Open in a window**, in the island's header, sends the file back to the viewer window. The viewer window works the other way too: drag the handle (six dots) of its title bar onto the page, or use its **Place in the workspace** menu; the editor offers it once the file's changes are saved. Islands, tabs and gaps work as described in [Next to a page: split the screen](terminal.md#next-to-a-page-split-the-screen).
+When you rename, move or delete a file or a folder from the tree, the islands showing it close. **Open in a window**, in the island's menu (a button in the header of a popup), sends the file back to the viewer window. The viewer window works the other way too: drag the handle (six dots) of its title bar onto the page, or use its **Place in the workspace** menu; the editor offers it once the file's changes are saved. Islands, tabs and gaps work as described in [Next to a page: split the screen](terminal.md#next-to-a-page-split-the-screen).
 
-## Tabs in the chat's side columns
+## Columns beside a conversation
 
-Each side column of a chat can hold several tabs, so one column can switch between, say, a single widget filling the full height and three widgets sharing it. A column's commands are in the menu of its tab line, at the top of the column: right-click a tab (or focus it and press the Menu key or `Shift+F10`; on a touch screen, press and hold it) and choose **Add a tab to this column**, **Close this tab**, **Add a column** or **Remove this column**, **Swap the columns** or **Collapse rail**. A column with a single tab shows one thin bar there, which carries the same menu (a click opens it too). Unnamed tabs are thin bars as well, a named tab shows its name; hover a tab to see which widgets it holds, and click it to show it.
+The Columns beside a chat or a project's conversation are [Column widgets](settings.md#several-columns-in-one-widget). Each occupies its own island. Rest the pointer on a dash for one second or right-click it to reveal the toolbar. On a touch screen, tap the active dash.
 
-To put a widget in another tab, drag it onto that tab (tabs grow while you drag): it goes to the end of that tab. Widgets always share the whole height of their column, down to the bottom and never past it; drag the gap between two widgets to give one more room than the other. The edge sticks at 25 %, 33 %, 50 %, 67 %, 75 % and 100 % of the column; hold Shift to drag it freely. **Close this tab** closes the tab you right-clicked, whichever is shown; its widgets move to the first tab, which cannot be closed. Tabs follow their column when you swap the two columns, and are saved with your layout.
+- **Move** a Column by its header, or by its line of dashes beside a conversation, or with **Move** in its menu. Drop it next to another island, or stack it as a tab. Its widgets move with it.
+- **Resize** a docked Column by dragging the gap between islands. In a popup, **Minimize** takes it off screen and keeps a tab you can use to restore it.
+- **Close** the Column from its options to remove its island. Its widgets stay available. To reopen it, choose **Customize interface → Add widget**, find **Column** and use its add button or drag it into the layout.
+- **Drop a widget** into a Column or onto one of its dashes. Use the Column's **+** and options to add, rename or remove a group of widgets. Removing a group moves its widgets to the next available group.
 
-## Column width and a second column
+Saved side columns open as independent Columns with their widgets, group names and order. The old collapsed columns use the workspace's minimized tabs. The layout stores widths as shares of the docked area once you arrange the islands.
 
-Drag the inner edge of a side column — the one facing the conversation — to make it wider or narrower; a thin line shows under the pointer. The column on the other side follows by the same amount, so the screen stays symmetrical; hold `Ctrl` (`⌘` on macOS) while dragging to resize only the column you hold. You can also click the edge and use the left and right arrow keys (hold Shift for bigger steps), `Home` and `End` for the narrowest and widest. Double-click the edge to go back to the default width. Widths are saved with your layout.
+When the window is too narrow for the islands to stand side by side, use the workspace tabs to reach the Columns. Phone pages also support swiping. **Focus mode** shows the conversation first and keeps the other islands accessible in the tabs.
 
-The conversation itself can be made wider or narrower too: drag either edge of the text column (a thin line shows under the pointer just outside the messages). It stays centred, so both edges move. Double-click an edge to let the width follow the room the chat has again.
-
-On a wide screen, each side can show a second column beside the first. Right-click the tab line of the column and choose **Add a column**: an empty column opens next to it, on the conversation's side, and you drag widgets into it like anywhere else. To remove it, right-click the thin bar at its top and choose **Remove this column**: an empty one goes away, one that still holds widgets becomes a tab of the first column, widgets included.
-
-The conversation always keeps enough room. When the window gets too narrow, the second columns fold back into a tab of their first column (one tab per column), then the columns narrow; they come back as the window widens again.
-
-On a phone, or in a window too narrow for the columns to sit beside the conversation (a docked browser included), each column that holds widgets gets a button at the top of the conversation, on its own side. It opens the column as a panel inside the chat, with its tabs and widgets (press and hold a tab for the column's menu); tap outside it, swipe it towards its edge or press `Escape` to close it. If no column holds the **Missions** list, a separate button opens it.
+You can still resize the conversation's reading column in a wide chat. Drag either edge of the text column. Double-click an edge to return to the automatic width.
 
 ## Several conversations side by side
 
@@ -436,9 +509,13 @@ Only programs that use the `HTTP_PROXY` / `HTTPS_PROXY` variables go through the
 
 ## The built-in browser
 
+The browser is a plugin that ships with Timon (**Embedded browser**): you can [uninstall it](find-and-install-plugins.md#uninstall-a-plugin) and reinstall it. Without it, its buttons and its settings are gone and agents have no browser tools of their own; browser recording and browser annotations, built on it, stop too. Your profiles, their sign-ins and the saved passwords are kept.
+
 The browser opens in the same window as the terminal. It floats and moves by its title bar, or docks to the **left** or **right** of the app; docked, one more button chooses whether it sits **beside the content** (the chat makes room) or **over it**. Its place is remembered on each device. On a phone it fills the screen.
 
 The address bar accepts an address without `https://` (`google.fr`), and searches the web when you type words instead of an address.
+
+The browser button of the top bar (the globe, in the side menu on a phone) is on the chat page and on the cockpit. On the cockpit it opens the browser of the agent you are talking to: with several conversations on screen, the one you used last. The button's label names that agent, and the browser follows the conversation of its card.
 
 ### Next to the conversation
 
@@ -493,7 +570,9 @@ After each step, Timon reads the page again. The sequence stops at the first sur
 
 Agents drive the built-in browser with the `timon-browser` tools (`navigate_page`, `take_snapshot`, `click`, `fill`, `take_screenshot`…), the same tools as chrome-devtools-mcp, not with the `timon` tools. Each project keeps its own persistent profile, so logins survive between missions and when you quit and reopen Timon, including on sites that only keep you signed in until the browser closes. By default, each project has its own profile, and the browser panel and the agents of that project use the same one; a project is recognised from the agent's project field, the task it runs, or the folder it works in (including a folder registered outside a `projects` directory). Timon never takes over the name `chrome-devtools`: if you declare your own Chrome server, it keeps working next to the built-in browser, and stays available if the built-in one ever breaks. The browser needs no start: when it does not answer, `timon doctor --browser` says who should run it on that machine and how to repair it.
 
-An agent's browser panel follows the conversation the chat shows for that agent: the profile of that conversation's mission, or the agent's own profile on **New conversation** and when the chat is not on screen. Its options menu names the profile and its owner. A conversation started by someone else, another account or a plugin, never opens their profile, which holds their sign-ins: the panel shows your own profile for that agent and says so. Sign in there to share a session with your own missions.
+Agents that belong to no project, such as your main agent, share one profile of their own: **Agents without a project**. It is persistent like the others, so a site you sign in to there stays signed in for all of them. Each account has its own, and these agents never get the profile of a project just because you are looking at that project; when one of them runs a Kanban task of a project, that task uses the project's profile, like any work of that project. You find it in the browser's options menu and in the **Browser profile** choice of an agent, where you can also give an agent another profile or no browser at all.
+
+An agent's browser panel follows the conversation the chat, or a card of the cockpit, shows for that agent: the profile of that conversation's mission, or the agent's own profile on **New conversation** and when no conversation of that agent is on screen. Its options menu names the profile and its owner. A conversation started by someone else, another account or a plugin, never opens their profile, which holds their sign-ins: the panel shows your own profile for that agent and says so. Sign in there to share a session with your own missions.
 
 Agents can also debug the page you share with them: `list_console_messages` and `get_console_message` read the console and uncaught errors, `list_network_requests` and `get_network_request` inspect requests and responses, `emulate` throttles the network or the CPU, and `performance_start_trace` / `performance_stop_trace` return a summary of load timing and Core Web Vitals. Recording starts the first time an agent asks for it on a tab. Cookie and authorization headers are always hidden from the agent. A throttled page is throttled for you too, until the agent sets `emulate` back to `No emulation`.
 
@@ -510,6 +589,8 @@ The browser panel shows your own tabs. When agents browse on one of your profile
 #### Watch the agent work
 
 When the chat shows a conversation whose agent drives the browser, that agent's browser panel turns to the agent's tabs by itself: you see the page live, with the agent's pointer moving over it, while it clicks and types. A line under the tabs says whose tabs these are; its **Your tabs** button brings yours back. The panel waits while you are using it (a click or a key in the panel in the last few seconds, a menu open, or your own page in focus), so it never takes your tabs from under your hand. Once you went back to your tabs, the panel leaves them on screen until the agent's tabs close, when the mission ends or after 15 minutes without a browser command; the agent's next run, or a conversation with another mission, is followed again. Watching never changes the size of the page the agent works on. With a desktop app older than this version, the agent's page is shown by captures, about twice a second.
+
+You can act on the agent's page while it works, and you go first: your clicks and keys run before the agent's waiting commands. While you use the tabs, and for a few seconds after your last click, key or scroll, the agent can read the page but cannot change it: it is told you are using the browser, and takes a new look at the page before it goes on. Moving the pointer over the page does not stop the agent. A click or a keystroke made just as the agent switches to another tab is dropped rather than sent to a page you did not see: do it again on the tab now shown.
 
 A file a page downloads belongs to the mission whose tab started it: another mission on the same profile cannot list, read, cancel or delete it. Your panel sees every download of the profile.
 
@@ -548,6 +629,8 @@ Only cookies are copied. A site that keeps its sign-in in the page's own storage
 Chrome remembers its own sign-in, so running it again later is quick. Run it again if Google ends the session in the built-in browser.
 
 ## Choosing a model
+
+The button below the message box shows the model’s name when the catalogue provides one. Hover over the button to see the exact model identifier.
 
 Every place that lets you choose a model opens the same picker: the model chip of the chat bar, the agent editor's **LLM** tab, a Kanban task (its form and the chip on its card), a series' roles and fallbacks, a workflow's agent node, the fallback model of Auto switch and the conversation-title setting.
 
@@ -607,6 +690,18 @@ The steps show in the panel (summarising, opening the new conversation, compacti
 
 In the conversation, a compaction is one quiet line: the tokens before and after, **Show the summary** for the summary the agent continues from, or **Open the new conversation** after a summary into a new one.
 
+## When the agent waits for your answer
+
+A question, a job plan, a permission or a terminal command that stops the agent shows right above the message box, wherever you are in the conversation. Its place in the thread says that something was asked; click that line to come back to it. Once you have answered, the question and your answer are read there.
+
+- **Fold** it to one line to keep reading. The line shows the question and how many are left. Folding decides nothing, and it stays folded until the agent's turn is over.
+- A long form scrolls inside its own area, and its buttons stay in view.
+- When several cards wait, they come one at a time, oldest first, with the number of those behind.
+
+You do not have to answer a question to go on. Write a message instead, or say it in a voice conversation: it goes to the agent at once, and the form is set aside. The agent is told that you did not answer and what you wrote. The form stays in the thread, marked as set aside.
+
+Only a message from you does this. The report of a delegated mission, a scheduled wake-up or another agent's message leaves the form open. A permission is never set aside by a message: the agent reads it once you have allowed or denied the request.
+
 ## Answering a card after it expired
 
 A permission or question card of an unattended mission expires when nobody answers it in time (**Delay before auto-deny** in Settings), when the agent stops waiting for it, or when the mission ends. The agent then goes on without the answer, but the card is not lost: it shows **Expired, you can still answer**, with its usual buttons or form.
@@ -648,6 +743,10 @@ If the provider rejects a request because the selected model is unknown or the r
 ## When a subscription quota is exhausted
 
 Timon records backend cooldowns and consults the fallback plan before dispatching more work. A recorded cooldown is never taken at its word: before each new mission or message, Timon checks the backend again, against the account's real usage when it can read it (the same figures as the LLM Quota widget), otherwise with a single attempt every two minutes. A backend whose quota has reopened is used again at once. Timon never falls back onto a backend whose CLI is not installed on the machine. Task-specific choices take precedence; a series can define different fallbacks for its coordinator and task types. An explicit refusal to fall back remains a refusal.
+
+Instead of a single fallback, you can give Timon a **model pool**: the list of accounts and models it may use when the planned one is unavailable ([Settings → AI models → Auto switch](settings.md#model-pool)). It chooses again at each launch, so work returns to its planned model once that one is back.
+
+A task whose account is signed out or was deleted moves to the pool, or to a fallback you declared. With neither, it waits, you get one notification, and it starts on its own once the account works again. No empty conversation is created.
 
 A chat conversation whose backend rejects a turn for quota switches itself onto its fallback and continues the same conversation, with its history; your next message goes there too. If no fallback is available, the chat stays paused until the quota reopens.
 

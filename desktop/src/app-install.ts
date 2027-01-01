@@ -224,7 +224,8 @@ export function desktopEntryAppId(text: string): string | null {
 export function windowsArgs(args: readonly string[]): string {
   return args.map((arg) => {
     if (arg.length === 0 || /["\u0000-\u001f]/.test(arg)) throw new AppInstallError('unsafe_path', 'a shortcut argument is empty or holds a quote');
-    return /\s/.test(arg) ? `"${arg}"` : arg;
+    // `CommandLineToArgvW` reads `\"` as a literal quote: the final backslashes are doubled so the closing quote still closes.
+    return /\s/.test(arg) ? `"${arg.replace(/\\+$/, '$&$&')}"` : arg;
   }).join(' ');
 }
 

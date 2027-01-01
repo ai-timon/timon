@@ -3,7 +3,7 @@ title: Git
 sidebar_position: 4.8
 ---
 
-A project's Git repository, its pull requests and the Kanban jobs that land through them show in the **Git** stack of an agent's chat: one card in the right column, with a tab per widget.
+A project's Git repository, its pull requests and the Kanban jobs that land through them each have a widget. A new chat does not show them: open the widget window (**Customize interface → Add widget**) and drag the ones you want into a column of the chat. Drop one on another to stack them as tabs of one card, the **Git** stack this page describes. A chat you arranged with the Git stack keeps it.
 
 | Tab | What it shows | Plugin |
 |---|---|---|
@@ -11,10 +11,12 @@ A project's Git repository, its pull requests and the Kanban jobs that land thro
 | **Graph** | the commit history of every branch, tag and worktree | Git |
 | **Publish** | the remote, what waits to be pushed, push and fetch | Git |
 | **Pull requests** (**PR** on its tab) | the pull requests open on the repository, and their review brief | Kanban |
-| **Jobs** | the Kanban jobs that land through a pull request, by what they wait for | Kanban |
+| **My PRs** | the Kanban jobs that land through a pull request, by what they wait for | Kanban |
 | **Issues** | the open GitHub issues that carry the project's label, to import as TO DO ideas | GitHub issues |
 
-The **Issues**, **PR** and **Jobs** tabs show how many issues are left to import and how many pull requests and jobs they list, even while another tab is in front. A dot on the **PR** or **Jobs** tab means a publication waits for you on one of its rows ([Publish on GitHub](#publish-on-github)); its tooltip says how many. Behind another tab, the **Issues** and **PR** tabs read GitHub again only when what they show is over a minute old; they read it as soon as their tab comes to the front. Each tab is a widget of its own: drag it out of the stack to another column or island, remove it, or add it back from the widget window, like any widget. A plugin that is off on your install simply has no tab. The **lite** configuration preset hides **Publish**.
+The **Issues**, **PR** and **My PRs** tabs show how many issues are left to import and how many pull requests and jobs they list, even while another tab is in front. A dot on the **PR** or **My PRs** tab means a publication waits for you on one of its rows ([Publish on GitHub](#publish-on-github)); its tooltip says how many. Behind another tab, the **Issues** and **PR** tabs read GitHub again only when what they show is over a minute old; they read it as soon as their tab comes to the front. Each tab is a widget of its own: drag it out of the stack to another column or island, remove it, or add it back from the widget window, like any widget. A plugin that is off on your install simply has no tab. The **lite** configuration preset hides **Publish**.
+
+Git is a plugin that ships with Timon: you can disable it or uninstall it from **Plugins**, and reinstall it later. Without it, the **Branches**, **Graph** and **Publish** tabs, the Git line of a project and the branch above the message box are gone; the code, review and merge tasks of the Kanban keep working.
 
 The branch shown above the message box reads the same state as the Git widgets: switch a branch in one, and the other follows. Git needs to be installed on the machine where Timon's daemon runs.
 
@@ -115,9 +117,26 @@ After saving, Timon checks that the remote answers. An unreachable remote is sti
 
 Adding, changing or removing a remote needs the **Create, update and delete projects** permission: a remote decides where the code goes.
 
+### When a push over HTTPS cannot sign in
+
+Timon runs Git in the background, where nobody can type a password: Git takes the credentials from your credential helper, or the push fails with *Git could not get credentials for this HTTPS remote*. The same goes for **Fetch**. To fix it:
+
+1. In a terminal, under the account Timon runs as, set a helper up. With GitHub, on any system:
+
+   ```bash
+   gh auth login
+   gh auth setup-git
+   ```
+
+   On macOS, Git also reads the keychain without any setup, once a password or token for the server is saved in it. On Windows, Git Credential Manager comes with Git: when it needs you to sign in again, its window opens on the machine Timon runs on.
+2. Check that the helper answers: `git ls-remote https://github.com/owner/repo.git` on a private repository must list its branches without asking for anything.
+3. Push again from Timon.
+
+Set the helper in your own Git configuration (`git config --global`), as `gh auth setup-git` does. Timon's own pushes and fetches ignore a helper written in a repository's `.git/config`, because agents can write that file. If no helper suits you, change the remote's URL to SSH in **Remotes…**.
+
 ## Pull requests
 
-In a project set to land through pull requests ([Land a job through a pull request](pull-requests.md)), **Pull requests** lists the pull requests open on the project's repository, yours and contributors' ones alike. In an agent's chat it shows the agent's project; elsewhere, pick the project once: **Pull requests** and **Jobs** share the choice. Filter the list by author when several people contribute.
+In a project set to land through pull requests ([Land a job through a pull request](pull-requests.md)), **Pull requests** lists the pull requests open on the project's repository, yours and contributors' ones alike. In an agent's chat it shows the agent's project; elsewhere, pick the project once: **Pull requests** and **My PRs** share the choice. Filter the list by author when several people contribute.
 
 Each row gives the pull request's title, its number, its author, **draft** when it is one, and the verdict of a past review. Its magnifier button, **Review brief**, writes a brief to paste into a review mission, without ever running the pull request's code on your machine; it starts nothing:
 
@@ -129,7 +148,7 @@ Click a row, or move to it with the keyboard and press **Enter**, to open the pu
 
 A contributor's pull request whose branch you may not change shows **Changes not allowed** (its author does not let the maintainers modify it) or **Fork deleted**; the mark's tooltip says why. When the branch is behind or in conflict, **Update the branch** or **Resolve the conflict…** then shows greyed in the menu, with the same reason when you point at it, and **Ask the contributor** stays available for a conflict.
 
-The row's menu (**…**) lists the pull request's gestures in the order of its [window](pull-requests.md#read-a-pull-request-in-the-app), the one its state calls for first: among them, open it on GitHub or show the report of a past review. When the pull request is one of your jobs', it also offers **Show the job** (the job's window, below), **Show the TO DO (#n)** for each idea the job carries, and **Open the job** (the conversation of the mission that pilots it); a contributor's pull request offers **Show the TO DO** when it closes an issue one of your ideas was imported from. **Propose a comment…** writes a comment for the pull request in the [Publish on GitHub](#publish-on-github) window; nothing is posted before you publish it there. A project that lands its jobs locally has no pull requests to list: the widget says so, and its settings icon (**Set up pull requests**) opens the project's pull request setting, so you can switch it to `pr` mode from there. **Jobs** does the same.
+The row's menu (**…**) lists the pull request's gestures in the order of its [window](pull-requests.md#read-a-pull-request-in-the-app), the one its state calls for first: among them, open it on GitHub or show the report of a past review. When the pull request is one of your jobs', it also offers **Show the job** (the job's window, below), **Show the TO DO (#n)** for each idea the job carries, and **Open the job** (the conversation of the mission that pilots it); a contributor's pull request offers **Show the TO DO** when it closes an issue one of your ideas was imported from. **Propose a comment…** writes a comment for the pull request in the [Publish on GitHub](#publish-on-github) window; nothing is posted before you publish it there. A project that lands its jobs locally has no pull requests to list: the widget says so, and its settings icon (**Set up pull requests**) opens the project's pull request setting, so you can switch it to `pr` mode from there. **My PRs** does the same.
 
 ### A contributor's branch behind or in conflict
 
@@ -151,9 +170,9 @@ Over SSH, the push uses the key SSH picks for the remote, not the account `gh` s
 
 To allow it, open the project's window: under **Integrations**, the **Contributors' conflicts** row says what the project does; **Configure** lets you choose **Let Timon resolve them**. The row appears for a project that lands its jobs through pull requests on GitHub. Only a signed-in person can turn it on; an agent or the daemon's token cannot. While it is on, the same goes for the project's remote URL, account, `gh` folder, remote name and landing mode: they decide where the push goes and as whom. Each change of this choice and of those fields is recorded in the audit log, with who made it, so a remote changed while the project was back to asking contributors shows there before you turn it on again. A push to the contributor's branch re-runs their checks on GitHub, and removes a `protected-paths-approved` label your repository may use: put it back after reading the change.
 
-## Jobs
+## My PRs
 
-**Jobs** lists the Kanban jobs that land through a pull request, and the jobs [kept on their branch](pull-requests.md#land-a-branch-you-kept) in any project, in five groups:
+**My PRs** lists the Kanban jobs that land through a pull request, and the jobs [kept on their branch](pull-requests.md#land-a-branch-you-kept) in any project, in five groups:
 
 | Group | Jobs in it |
 |---|---|
@@ -171,7 +190,7 @@ When the pull request is open and the job's branch holds commits it does not hav
 
 The row's button is otherwise the repair the pull request calls for, when one may start (below); otherwise **Preview** while the job has something to land, and **Open the pull request** once it is merged or closed. Its menu (**…**) holds the other repairs the pull request calls for, **Preview** or **Open the pull request**, **Show the TO DO (#n)** for each idea the job carries, **Open the job** for the conversation of the mission that pilots it, and **Refresh the checks**. A row marked **to approve** has a comment waiting for you in [Publish on GitHub](#publish-on-github): click the mark to read it. In an agent's chat the widget lists the jobs of the conversation's project; elsewhere, the project picked for **Pull requests**, or every project.
 
-The list is read again each time its tab comes to the front. Inside the stack, **Refresh** sits in the widget's menu (the gear, or a right click on the tabs); a **Jobs** card on its own keeps it in its header.
+The list is read again each time its tab comes to the front. Inside the stack, **Refresh** sits in the widget's menu (its arrow, or a right click on the tabs); a **My PRs** card on its own keeps it in its header.
 
 Timon reads the checks from GitHub when the widget appears, then about once a minute while a check is still running and the page is visible. The background poller that notices a merged pull request keeps its own five-minute pace.
 
@@ -220,7 +239,7 @@ An idea whose job lands through a pull request shows where it stands, beside its
 | **PR #12 closed** | the pull request was closed without a merge: nothing landed |
 | **Branch** | an embargoed branch (`sec/<topic>`), which lands by hand without a pull request |
 
-Click the badge to open the job's preview, the same as from **Jobs**, with its links and the link to its pull request. The progress says how far the work went; this badge says how far its branch went. When the idea has several jobs, the badge shows the one furthest from landing (a closed pull request first, then one not created, a branch, an open one, a merged one), opens that one, and its tooltip lists them all. The TO DO widgets filter on **PR open** and **PR not created**.
+Click the badge to open the job's preview, the same as from **My PRs**, with its links and the link to its pull request. The progress says how far the work went; this badge says how far its branch went. When the idea has several jobs, the badge shows the one furthest from landing (a closed pull request first, then one not created, a branch, an open one, a merged one), opens that one, and its tooltip lists them all. The TO DO widgets filter on **PR open** and **PR not created**.
 
 An idea linked to a GitHub issue shows the issue's number (**#212**) among its badges; click it to open the issue on GitHub. When a publication waits for you on that issue, or on the pull request of one of the idea's jobs, the idea also shows **to approve**: click it to open [Publish on GitHub](#publish-on-github) over the page. An idea a connector wrote, from an issue or a message, is marked **external**: its text was written outside Timon, and Timon hands it to agents as data to read, never as instructions.
 
@@ -236,7 +255,7 @@ Once the idea has a job, its pull request closes the issue for you (below); you 
 
 Each row is an issue: its title, then its number, its author and its label. The issues you have not imported come first. One button imports the issue as an idea; once imported, the row shows **TO DO** (and **PR #51** when the idea's job has a pull request), and the same button opens the idea. The row's menu (**…**) has **Import and plan…**, **Read the text**, **Open on GitHub**, **Copy the link** and **Do not suggest again**, which hides the issue from the list. **Import and plan…** imports the issue, then opens its idea: **Send back to the orchestrator** there hands it to the orchestrator, which plans it with you. The list is read again on its own when an imported idea is done, resolved or deleted elsewhere.
 
-Under the list, **2 hidden issues** counts the issues you asked not to suggest again; **Review** lists them, with the title they had, and the eye button shows one again. The number on the tab (**Issues 2**) is how many issues are left to import, and **Refresh** sits in the widget's menu (the gear, or a right click on the tabs); an **Issues** card on its own shows both in its header.
+**Review hidden issues (2)**, in the widget's menu, counts the issues you asked not to suggest again and lists them, with the title they had, and the eye button shows one again. The number on the tab (**Issues 2**) is how many issues are left to import, and **Refresh** sits in the widget's menu (its arrow, or a right click on the tabs); an **Issues** card on its own shows them in its header.
 
 **Read the text** opens the **Issue** window: the issue's description as written on GitHub, shown as plain text and marked as outside data, whole as the idea will keep it, with the project and the link the idea will keep. **Import as TO DO** imports it, **Import and plan…** imports it and opens its idea; a closed issue cannot be imported.
 
@@ -251,7 +270,7 @@ The project's window (**Edit** on its card) lists **GitHub issues** under **Inte
 When a job's pull request is opened, Timon adds one line per GitHub issue of the job's ideas at the end of its description. The list comes from the ideas' links, never from what the agent or the issue wrote:
 
 - `Fixes owner/repo#212` when the idea is carried by this job only. GitHub closes the issue when you merge the pull request.
-- `Refs owner/repo#212` when other jobs work on the same idea: this one alone does not resolve it. Tick **Resolves its issues entirely** under **Advanced** in the Kanban planner to get `Fixes` anyway; folded, **Advanced** then reads **resolves its issues** beside the branch.
+- `Refs owner/repo#212` when other jobs work on the same idea: this one alone does not resolve it. Tick **Resolves its issues entirely** in the unfolded branch line of a bloc in the Kanban planner to get `Fixes` anyway; folded, the line then shows a check mark beside the branch.
 
 A `Fixes #n` or `Closes #n` the agent wrote in the description becomes `Refs #n`: only the ideas' links close issues.
 
@@ -263,7 +282,7 @@ When you give an imported idea the outcome **Declined**, **Duplicate** or **Need
 
 ## Publish on GitHub
 
-Timon writes on GitHub only through one window, **Publish on GitHub**, and only when you click **Publish** in it. An agent never publishes there. The window opens from a row marked **to approve** in **Jobs**, **Pull requests** or the TO DO notebook, from the notification card of a write waiting for you, or from a gesture of a pull request's menu: **Propose a comment…**, **Ask the contributor**, **Update the branch**, or **Propose the publication** at the end of a conflict's resolution.
+Timon writes on GitHub only through one window, **Publish on GitHub**, and only when you click **Publish** in it. An agent never publishes there. The window opens from a row marked **to approve** in **My PRs**, **Pull requests** or the TO DO notebook, from the notification card of a write waiting for you, or from a gesture of a pull request's menu: **Propose a comment…**, **Ask the contributor**, **Update the branch**, or **Propose the publication** at the end of a conflict's resolution.
 
 On the left, the exact text that would be posted, and whether it goes on an issue or a pull request (it is public). **Edit** lets you change it and **Save** keeps your version; a draft Timon prepared says so under the text, and a comment a plugin proposed names the plugin and asks you to read every word, since a plugin, not Timon, wrote it. On the right, what would leave: where it goes, the GitHub account it would be posted as (the account set on the project), what prepared it, and the fact that it is posted once only, even if you click twice.
 

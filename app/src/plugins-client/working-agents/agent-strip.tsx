@@ -10,7 +10,7 @@ import {
   STATE_VISUALS,
   type ActiveAgent,
 } from '@/lib/agent-state';
-import { ActiveAgentAvatar, AgentAvatar, type AgentIdentity } from '@/components/agent-avatar';
+import { ActiveAgentAvatar, type AgentIdentity } from '@/components/agent-avatar';
 import { useIslandBus } from '@/lib/island-bus';
 import { canDragToIsland, chatSplitActions, startChatIslandDrag } from '@/lib/chat-island-drag';
 import { chatHref } from '@/lib/chat-island-params';
@@ -143,7 +143,8 @@ export function AgentChip({
   drag?: TabDrag | null;
 }) {
   const vis = STATE_VISUALS[agent.state];
-  const stateLabel = t(`chatSurface.activeState.${agent.state}`);
+  const failed = agent.state === 'done' && agent.failed;
+  const stateLabel = failed ? t('chatSurface.activeState.failed') : t(vis.labelKey);
   const pendingLabel = agent.pending_count > 0 ? t('chatSurface.pendingCount', { count: agent.pending_count }) : '';
   // An idle chip is synthetic (current or pinned agent with no mission
   // running): its `at` measures nothing, so no counter.
@@ -250,7 +251,7 @@ export function AgentChip({
             )}
           </span>
           <span className="flex items-center gap-1">
-            <span className={cn('text-[9.5px] md:text-[10.5px]', vis.textClass)}>{stateLabel}</span>
+            <span className={cn('text-[9.5px] md:text-[10.5px]', failed ? 'text-destructive' : vis.textClass)}>{stateLabel}</span>
             {counted && <Elapsed at={agent.at} />}
           </span>
         </span>
@@ -296,8 +297,8 @@ export function AgentChip({
 
 /**
  * The tab's own entries of its right-click menu: the moves of a pinned tab
- * (the drag's keyboard and touch form), and — on the bare avatar, which has no
- * buttons — pin and close.
+ * (the drag's keyboard and touch form), and — on the bare avatar,
+ * which has no buttons — pin and close.
  */
 function tabMenuItems({ agent, name, pinned, onTogglePin, onDismiss, shape, pinMove }: {
   agent: ActiveAgent;

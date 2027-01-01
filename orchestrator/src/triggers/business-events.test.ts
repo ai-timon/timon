@@ -26,11 +26,13 @@ const { runPluginRequest } = await import('../plugins/als.js');
 const { openIntegrationSession } = await import('../plugins/integration-session.js');
 const { startPluginWorkflowTriggers } = await import('../workflows/plugin-triggers.js');
 const { createBusinessEventDelivery, eventTriggerUnavailable, startBusinessEventSource } = await import('./business-events.js');
+const { rateLimiter } = await import('./limiter.js');
 const { registerActionProvider } = await import('./actions.js');
 const { runWithTriggerOrigin, triggerOriginOfRunRecord } = await import('./origin.js');
 const { insertTrigger, listDeliveries, getTriggerRow, setTaskTrigger } = await import('./store.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
-const { registerRoutes } = await import('../plugins-bundled/triggers/routes.js');
+const { registerRoutes } = await import('../../../plugins/triggers/src/routes.js');
+(await import('../../../plugins/triggers/src/timon.js')).useTimon(await (await import('../../tests/helpers/system-api.js')).systemApi('triggers'));
 const { createBodyParser } = await import('../kernel/body-parser.js');
 
 const PUBLISHER = 'mail-publisher';
@@ -79,10 +81,11 @@ function sources() {
 }
 
 type Action = Parameters<typeof insertTrigger>[0]['actions'][number];
-function trigger(owner: string | null, opts: { event?: string; filter?: unknown; actions?: Action[]; grants?: string[] } = {}) {
+function trigger(owner: string | null, opts: { event?: string; filter?: unknown; actions?: Action[]; grants?: string[]; rateLimit?: number } = {}) {
   const name = `mail ${randomUUID().slice(0, 8)}`;
   return insertTrigger({
-    name, slug: null, source: 'event', enabled: true, config: { event: opts.event ?? EVENT },
+    name, slug: null, source: 'event', enabled: true,
+    config: { event: opts.event ?? EVENT, ...(opts.rateLimit ? { rate_limit: opts.rateLimit } : {}) },
     filter: (opts.filter ?? null) as never, actions: opts.actions ?? [{ type: 'todo', text: 'Mail: {payload.subject} ({event} #{id})' }],
     secret: null, ownerUserId: owner, createdBy: 'user', creatorAgent: null, actingAgent: null,
     grants: opts.grants ?? ['kanban:write', 'notify', 'workflows:run'], nextRunAt: null,
@@ -139,6 +142,29 @@ test('the event id is the delivery id: a republished event is a duplicate', asyn
   await pub.publish(alice.id, 'same', 'retry');
   assert.equal(todosOf(id).length, 1);
   assert.deepEqual(listDeliveries(id).map((row) => row.status), ['duplicate', 'received']);
+});
+
+test('only events that pass the filter spend the rate limit, and each keeps its delivery id', async () => {
+  await publisher();
+  const alice = account([PUBLISHER]);
+  const invoices = trigger(alice.id, { rateLimit: 2, filter: { op: 'equals', path: 'payload.subject', value: 'invoice' } });
+  const all = trigger(alice.id, { rateLimit: 2 });
+  // A stopped clock: the whole test stays in one rate-limit window.
+  const deliver = createBusinessEventDelivery(rateLimiter(() => 1_000_000));
+  const send = (id: string, subject: string) => deliver(
+    { id, type: EVENT, payload: { subject }, occurredAt: 1_000_000, identity: { ownerUserId: alice.id } }, PUBLISHER, { triggerId: null });
+  const spam = Array.from({ length: 10 }, (_, n) => `spam-${n}`);
+  for (const id of spam) send(id, 'newsletter');
+  for (const id of ['i-1', 'i-2', 'i-3']) send(id, 'invoice');
+  /** Oldest first. */
+  const journal = (id: string) => listDeliveries(id).map((row) => [row.status, row.reason, row.delivery_key]).reverse();
+  assert.deepEqual(journal(invoices), [
+    ...spam.map((id) => ['ignored', 'filter', id]),
+    ['received', null, 'i-1'], ['received', null, 'i-2'], ['error', 'rate limited', 'i-3'],
+  ]);
+  assert.deepEqual(journal(all).slice(0, 3), [
+    ['received', null, 'spam-0'], ['received', null, 'spam-1'], ['error', 'rate limited', 'spam-2'],
+  ], 'no filter: every event counts');
 });
 
 test('a background event reaches the named account listener and native trigger with Workflows off', async () => {

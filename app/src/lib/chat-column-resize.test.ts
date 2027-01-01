@@ -41,7 +41,8 @@ test('column width handle: keyboard, double-click and drag, on both sides', asyn
   const { WidgetHost } = await import('../components/widget-host/widget-host');
   const { ChatWidgetRail } = await import('../components/chat/chat-rails');
 
-  const calls: Array<[number, boolean] | 'reset'> = [];
+  const calls: Array<[number, boolean] | [number, boolean, number | null] | 'reset'> = [];
+  let twin: { width: number; max: number } | undefined;
   let side: 'left' | 'right' = 'left';
   let apart = false;
   const view = () => React.createElement(PathnameContext.Provider, { value: '/chat' },
@@ -56,7 +57,8 @@ test('column width handle: keyboard, double-click and drag, on both sides', asyn
             resize: {
               width: 300,
               max: 500,
-              onChange: (l: number, p: boolean) => { calls.push([l, p]); },
+              ...(twin ? { twin } : {}),
+              onChange: (l: number, p: boolean, other: number | null) => { calls.push(twin ? [l, p, other] : [l, p]); },
               onReset: () => { calls.push('reset'); },
             },
           })))));
@@ -66,11 +68,11 @@ test('column width handle: keyboard, double-click and drag, on both sides', asyn
   await React.act(async () => { root.render(view()); });
 
   const handle = () => document.querySelector<HTMLElement>('[role="separator"][aria-orientation="vertical"]');
-  const press = async (key: string, shiftKey = false) => {
-    await React.act(async () => { handle()!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, shiftKey, bubbles: true })); });
+  const press = async (key: string, shiftKey = false, ctrlKey = false) => {
+    await React.act(async () => { handle()!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, shiftKey, ctrlKey, bubbles: true })); });
   };
-  const pointer = async (type: string, clientX: number) => {
-    await React.act(async () => { handle()!.dispatchEvent(new dom.window.MouseEvent(type, { clientX, button: 0, bubbles: true })); });
+  const pointer = async (type: string, clientX: number, ctrlKey = false) => {
+    await React.act(async () => { handle()!.dispatchEvent(new dom.window.MouseEvent(type, { clientX, ctrlKey, button: 0, bubbles: true })); });
   };
   await until(() => handle() !== null, 'the column to paint its width handle');
 
@@ -108,6 +110,19 @@ test('column width handle: keyboard, double-click and drag, on both sides', asyn
     await until(() => calls.length > 1, 'the drag to show its width');
     await pointer('pointerup', 60);
     assert.deepEqual(calls.splice(0), [[284, true], [340, false], [340, true]], 'on the right, the column grows leftwards');
+
+    // Beside another column: independent, unless Ctrl is held.
+    side = 'left';
+    twin = { width: 320, max: 500 };
+    await React.act(async () => { root.render(view()); });
+    await press('ArrowRight');
+    await press('ArrowRight', false, true);
+    assert.deepEqual(calls.splice(0), [[316, true, null], [316, true, 336]], 'the other column only follows with Ctrl');
+    await pointer('pointerdown', 100);
+    await pointer('pointermove', 140, true);
+    await until(() => calls.length > 0, 'the mirrored drag to show its widths');
+    await pointer('pointerup', 140);
+    assert.deepEqual(calls.splice(0), [[340, false, 360], [340, true, 320]], 'Ctrl let go: the other column goes back');
 
     apart = true;
     await React.act(async () => { root.render(view()); });

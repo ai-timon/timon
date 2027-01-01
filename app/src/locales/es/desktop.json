@@ -134,7 +134,19 @@
       "message": "Tienes cambios sin guardar.",
       "detail": "Un documento que abriste tiene cambios sin guardar. Se perderán si continúas.",
       "leave": "Salir sin guardar",
-      "stay": "Quedarme"
+      "stay": "Quedarme",
+      "callMessage": "Hay una llamada en curso.",
+      "callDetail": "Si continúas, la llamada se colgará.",
+      "hangUp": "Colgar y salir"
+    },
+    "pageHealth": {
+      "hangMessage": "Esta ventana no responde.",
+      "hangDetail": "La página dejó de responder. Espera o recárgala. Lo que no hayas guardado en ella se perderá.",
+      "goneMessage": "Esta ventana dejó de funcionar.",
+      "goneDetail": "Su proceso terminó de forma inesperada ({reason}). Recarga la página para continuar.",
+      "reload": "Recargar",
+      "wait": "Seguir esperando",
+      "dismiss": "Ahora no"
     },
     "backup": {
       "partial": "Timon hizo una copia de tus datos antes de actualizarlos, pero no de tus plugins.",
@@ -190,6 +202,7 @@
       },
       "bytes": "{copied, number} / {total, number} bytes",
       "failure": "La actualización no se completó.",
+      "notUpdatedDetail": "El instalador terminó sin errores, pero la versión {version} no se instaló: Timon sigue en la anterior. Vuelve a instalar la actualización; si falla de nuevo, reinicia antes el ordenador o ejecuta tú mismo el instalador de Timon.",
       "stillStarting": "Timon tarda más de lo esperado en iniciarse.",
       "stillStartingDetail": "La actualización se completó y tus datos se migraron, pero el servicio aún no ha respondido. Cierra Timon y vuelve a abrirlo en un minuto; si tras unos minutos sigue sin responder, ejecuta el diagnóstico de soporte.",
       "failureDetail": "Puede que el servicio se haya reemplazado y la aprobación se haya registrado. Si la migración empezó, los datos pueden haber cambiado. No se hizo ninguna reversión automática de los datos. Lee el mensaje de abajo, cierra Timon y vuelve a abrirlo.",

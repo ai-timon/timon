@@ -5,16 +5,18 @@
  * then releases the module tree (each module's disposers: timers, listeners,
  * the telemetry queue flushed), then `process.exit(0)`. Exiting is the point:
  * a signal left to its default ends the process without an `exit` event, and
- * what records how the last run ended (`telemetry/runtime.ts`) then reads it
+ * what records how the last run ended (`plugins/telemetry/src/runtime.ts`) then reads it
  * as `unknown` at the next start.
  *
  * Before this module, only `resources-guard` caught the signals, and only
- * where systemd runs: macOS and Windows stopped by the default action. The
- * guard now registers its scope sweep as a step here instead.
+ * where systemd runs: macOS and Windows stopped by the default action. Its
+ * scope sweep is now a step the kernel boot registers here instead.
  *
  * Everything is bounded: a disposer that never settles must not keep a stopped
- * service alive, so after `graceMs` the daemon exits anyway. A second signal
- * while stopping exits at once.
+ * service alive, so after `graceMs` the daemon exits anyway, and says what was
+ * still pending. A second signal while stopping exits at once. The bound is a
+ * timer: a step or a disposer that blocks the event loop (a synchronous spawn)
+ * defeats it, so none may wait on another process that way.
  *
  * Windows delivers none of these signals to a daemon run by its scheduled task
  * or by the desktop: what ends them there is `taskkill /F` or TerminateProcess,
@@ -44,16 +46,27 @@ export type DaemonShutdownOptions = {
   log?: (line: string) => void;
   /** Tests: the steps to run; the registered ones by default. */
   steps?: () => readonly ShutdownStep[];
+  /** Names of the modules still being released, for the log of a stop that ran out of time. */
+  pendingModules?: () => readonly string[];
 };
 
 export const SHUTDOWN_GRACE_MS = 5_000;
 
 const steps = new Set<ShutdownStep>();
+const stepNames = new WeakMap<ShutdownStep, string>();
 
 /** Runs `step` when the daemon stops; the returned function takes it back. */
-export function onDaemonShutdown(step: ShutdownStep): () => void {
+export function onDaemonShutdown(step: ShutdownStep, name?: string): () => void {
   steps.add(step);
+  if (name) stepNames.set(step, name);
   return () => { steps.delete(step); };
+}
+
+/** The kinds of handles and requests still open, counted: what may hold a stop. */
+function activeResources(): string {
+  const counts = new Map<string, number>();
+  for (const kind of process.getActiveResourcesInfo()) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  return [...counts].map(([kind, n]) => (n > 1 ? `${kind} ×${n}` : kind)).join(', ');
 }
 
 const installed = new WeakSet<SignalSource>();
@@ -109,11 +122,27 @@ export function installDaemonShutdown(opts: DaemonShutdownOptions): () => void {
   const stop = (): void => {
     stopping = true;
     let timer: NodeJS.Timeout | undefined;
-    const deadline = new Promise<void>((resolve) => { timer = setTimeout(resolve, graceMs); });
+    let waitingFor = 'the shutdown steps';
+    let releasing = false;
+    const outOfTime = (): void => {
+      // Telling is never a reason to stay.
+      try {
+        const modules = releasing ? opts.pendingModules?.() ?? [] : [];
+        log(`[timon] shutdown: still waiting for ${waitingFor} after ${graceMs} ms, exiting anyway`
+          + `${modules.length ? ` — modules not released: ${modules.join(', ')}` : ''}`
+          + ` — still open: ${activeResources() || 'nothing'}`);
+      } catch (err) {
+        failed('the pending report', err);
+      }
+    };
+    const deadline = new Promise<void>((resolve) => { timer = setTimeout(() => { outOfTime(); resolve(); }, graceMs); });
     const work = (async () => {
       for (const step of stepsToRun()) {
+        waitingFor = `the step "${stepNames.get(step) ?? (step.name || 'unnamed')}"`;
         try { await step(); } catch (err) { failed('a step', err); }
       }
+      waitingFor = 'the module release';
+      releasing = true;
       try { await opts.release(); } catch (err) { failed('module release', err); }
     })();
     void Promise.race([work, deadline]).then(() => {

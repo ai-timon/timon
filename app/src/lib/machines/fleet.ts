@@ -29,7 +29,8 @@ import { LOCAL_MACHINE_ID } from './machine-id';
 import { t } from '../i18n';
 import { settingsPath } from '../settings-path';
 
-/** The bundled host module the Machines client half belongs to. */
+/** The package of the fleet: its id, and the one it has in the capabilities, from when it was a module. */
+export const MACHINES_PLUGIN = 'machines';
 export const MACHINES_MODULE = '@timon/machines';
 
 export type MachineStatus = 'unknown' | 'online' | 'unreachable' | 'unauthorized' | 'tls_error' | 'error';
@@ -156,7 +157,8 @@ function windowMachineBridge(): WindowMachineBridge | null {
  */
 export function enterActiveMachine(route = '/'): void {
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) window.location.reload();
+    // A call that refused this load says so with a `pageshow` of its own: not a restore.
+    if (event.persisted && event.isTrusted !== false) window.location.reload();
   }, { once: true });
   window.location.assign(route);
 }

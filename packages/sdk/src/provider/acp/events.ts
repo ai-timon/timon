@@ -59,6 +59,9 @@ export type AcpTurnOutcome = {
     usage?: AcpUsage | null;
     /** The turn failed (process died, request rejected). Wins over `stopReason`. */
     error?: string | null;
+    /** The driver stopped the turn after this much silence, ms. Absent for any
+     *  other end, a stop someone asked for included. */
+    idleTimeoutMs?: number;
 };
 export type AcpEventMapperOptions = {
     /** When set, updates of any other session are ignored. */

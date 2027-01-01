@@ -11,10 +11,10 @@ const wf = readWorkflow('build-packages.yml');
 
 test('build-packages.yml is only ever called by another workflow', () => {
   assert.deepEqual(wf.triggers().names, ['workflow_call']);
-  assert.match(wf.text, /^permissions:\n {2}contents: read\n/m);
   assert.deepEqual([...wf.jobs().keys()], ['build']);
-  assert.deepEqual(wf.blockOf('build', 'permissions').map((line) => line.trim()), ['contents: read']);
-  assert.doesNotMatch(wf.code, /write-all|read-all|:\s*write\s*$/m);
+  // No permissions of its own: the job gets exactly what its caller grants,
+  // so only release.yml gives it an OIDC token.
+  assert.doesNotMatch(wf.code, /permissions:|write-all|read-all|:\s*write\s*$/m);
 });
 
 test('the purpose alone decides the environment, the channel, the expiry and the signing', () => {
@@ -27,7 +27,7 @@ test('the purpose alone decides the environment, the channel, the expiry and the
   // First step: nothing is checked out nor installed for a malformed request.
   assert.match(wf.steps('build')[0].join('\n'), /name: Check the request/);
   const build = wf.stepNamed('build', 'Build the package');
-  assert.match(build, /args=\(--version "\$VERSION" --channel stable --no-expiry --output \.\.\/release-output\)\n(?:.*\n){1}\s+node scripts\/release\/build-package\.mjs "\$\{args\[@\]\}"\n {10}else\n {12}node scripts\/release\/build-package\.mjs --version "\$VERSION" --channel beta --expires "\$EXPIRES" --output \.\.\/release-output\n/);
+  assert.match(build, /args=\(--version "\$VERSION" --channel stable --no-expiry --output \.\.\/release-output\)\n(?:.*\n){2}\s+node scripts\/release\/build-package\.mjs "\$\{args\[@\]\}"\n {10}else\n {12}node scripts\/release\/build-package\.mjs --version "\$VERSION" --channel beta --expires "\$EXPIRES" --output \.\.\/release-output\n/);
   assert.doesNotMatch(wf.code, /--key-dir|--publish/);
 });
 
@@ -135,4 +135,17 @@ test('a release signs and notarizes the Mac packages on hosted runners once TIMO
   assert.equal(wf.steps('build').filter((s) => s.some((line) => /secrets\.TIMON_MAC_/.test(line))).length, 1);
   // The switch is read in three places only: the runner, the group, the requirement.
   assert.equal((wf.code.match(/vars\.TIMON_MAC_HOSTED_SIGNING/g) ?? []).length, 3);
+});
+
+test('only the Windows package of a release signs in to Azure and is signed', () => {
+  const login = wf.stepNamed('build', 'Sign in to Azure for code signing');
+  assert.match(login, /if: matrix\.os == 'windows' && inputs\.purpose == 'release'\n/);
+  assert.match(login, /uses: azure\/login@[0-9a-f]{40}$/m);
+  assert.doesNotMatch(login, /secrets\./);
+  assert.match(wf.stepNamed('build', 'Fetch the code signing token'), /if: matrix\.os == 'windows' && inputs\.purpose == 'release'\n/);
+  const build = wf.stepNamed('build', 'Build the package');
+  for (const name of ['TIMON_WIN_SIGN_ENDPOINT', 'TIMON_WIN_SIGN_ACCOUNT', 'TIMON_WIN_SIGN_PROFILE']) {
+    assert.ok(build.includes(`${name}: \${{ matrix.os == 'windows' && inputs.purpose == 'release' && vars.${name} || '' }}`), name);
+  }
+  assert.match(build, /if \[ "\$REQUIRE_WIN_SIGNATURE" = yes \]; then args\+=\(--require-windows-signature\); fi/);
 });

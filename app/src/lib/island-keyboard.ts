@@ -8,13 +8,16 @@
  * the same rectangle and pill.
  */
 
-import { collectLeaves, leafOfTab, type DropRegion, type IslandId, type IslandLayout, type IslandTree, type Rect, type TabId } from './island-tree';
-import type { IslandDragSource } from './island-drop';
+import { collectLeaves, findLeaf, isSlotLeaf, leafOfTab, type DropRegion, type IslandId, type IslandLayout, type IslandTree, type Rect, type TabId } from './island-tree';
+import type { IslandDragSource, IslandDropTarget } from './island-drop';
 
 export type IslandDirection = 'left' | 'right' | 'up' | 'down';
 
+/** A place of the "Move…" mode: a region of the island, or its title bar (`stack`). */
+export type MoveRegion = DropRegion | 'stack';
+
 /** The places Tab walks through on the target island, in order. */
-export const MOVE_REGIONS: readonly DropRegion[] = ['center', 'right', 'bottom', 'left', 'top'];
+export const MOVE_REGIONS: readonly MoveRegion[] = ['center', 'stack', 'right', 'bottom', 'left', 'top'];
 
 /** The arrow key a direction is read from, `null` for any other key. */
 export function arrowDirection(key: string): IslandDirection | null {
@@ -57,7 +60,7 @@ export function islandInDirection(layout: IslandLayout, from: IslandId, directio
 }
 
 /** The next (or previous) place of the "Move…" mode on the same island. */
-export function nextRegion(region: DropRegion, back = false): DropRegion {
+export function nextRegion(region: MoveRegion, back = false): MoveRegion {
   const at = MOVE_REGIONS.indexOf(region);
   const step = back ? -1 : 1;
   return MOVE_REGIONS[(Math.max(at, 0) + step + MOVE_REGIONS.length) % MOVE_REGIONS.length]!;
@@ -70,7 +73,14 @@ export function sourceIsland(tree: IslandTree, source: IslandDragSource): Island
   return tree.focus;
 }
 
-export type MoveTarget = { islandId: IslandId; region: DropRegion };
+export type MoveTarget = { islandId: IslandId; region: MoveRegion };
+
+/** The drop the mode stands for: a stack goes after the tabs already there. */
+export function dropOfMove(tree: IslandTree, { islandId, region }: MoveTarget): IslandDropTarget {
+  return region === 'stack'
+    ? { kind: 'island', islandId, region: 'center', index: findLeaf(tree, islandId)?.tabs.length ?? 0 }
+    : { kind: 'island', islandId, region };
+}
 
 /**
  * Where the mode starts: the centre of another island when there is one (the
@@ -89,10 +99,13 @@ export function initialMoveTarget(tree: IslandTree, layout: IslandLayout, source
 
 /**
  * The island the focus shortcut goes to: the next one in reading order (the
- * tree's), wrapping, or the previous one with `back`.
+ * tree's), wrapping, or the previous one with `back`. An empty place has no
+ * tab to give the focus to: it is passed over.
  */
 export function cycleIsland(tree: IslandTree, from: IslandId | null, back = false): IslandId {
-  const leaves = collectLeaves(tree.root);
+  const all = collectLeaves(tree.root);
+  const filled = all.filter((leaf) => !isSlotLeaf(leaf));
+  const leaves = filled.length > 0 ? filled : all;
   const at = leaves.findIndex((leaf) => leaf.id === from);
   if (at < 0) return leaves[back ? leaves.length - 1 : 0]!.id;
   return leaves[(at + (back ? -1 : 1) + leaves.length) % leaves.length]!.id;

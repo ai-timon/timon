@@ -30,6 +30,7 @@ import { join } from 'node:path';
 import { dbApi, type ProjectRow } from './db.js';
 import { resolveAnchor } from './notifications.js';
 import { loadConfig, type AgentConfig } from './agent.js';
+import { localDay } from './log-file.js';
 import { mainAgentName } from './main-agent.js';
 import { oneShotPrompt } from './summary.js';
 import { GLOBAL_MEMORY_DIR } from './paths.js';
@@ -215,10 +216,21 @@ export function setDreamEnabled(enabled: boolean): void {
   mkdirSync(GLOBAL_MEMORY_DIR, { recursive: true });
   writeFileSync(CONFIG_FILE, JSON.stringify({ enabled }, null, 2));
 }
+/** True when the parenthesis opened by the first character closes on the last one:
+ *  "(a (b) c)" is one group, "(a) and (b)" is not. */
+function isOneParenthesis(t: string): boolean {
+  if (!t.startsWith('(')) return false;
+  let depth = 0;
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '(') depth++;
+    else if (t[i] === ')' && --depth === 0) return i === t.length - 1;
+  }
+  return false;
+}
 /** A section content is "real" if it is neither empty nor a placeholder in (parentheses). */
-function realSection(s: string): string {
+export function realSection(s: string): string {
   const t = s.replace(/<!--[\s\S]*?-->/g, '').trim();
-  return !t || /^\(.*\)$/s.test(t) ? '' : t;
+  return !t || isOneParenthesis(t) ? '' : t;
 }
 /** Parses the file into {general, improve, opportunity}. Tolerates missing sections. */
 function parseInstructions(): { general: string; improve: string; opportunity: string } {
@@ -337,7 +349,7 @@ export function startDreamer(): () => void {
   let lastRunDay = '';
   const tick = () => {
     const now = new Date();
-    const day = now.toISOString().slice(0, 10);
+    const day = localDay(now); // same clock as the window below
     const h = now.getHours();
     if (day === lastRunDay) return;
     if (h < settingNum('TIMON_DREAM_HOUR') || h >= settingNum('TIMON_DREAM_HOUR') + settingNum('TIMON_DREAM_WINDOW_H')) return;

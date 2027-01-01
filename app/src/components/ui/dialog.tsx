@@ -4,7 +4,9 @@ import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 
+import { DIALOG_SCRIM } from "@/components/ui/dialog-scrim"
 import { cn } from "@/lib/utils"
+import { usePackageScope } from "@/lib/plugin-host/package-scope"
 import { t } from "@/lib/i18n"
 import { NativeViewCover } from "@/lib/native-view-cover"
 
@@ -22,12 +24,7 @@ const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn(
-      // A warm, lighter scrim in light: black at 80% turned the beige page a
-      // dirty grey. Dark keeps a deep one, a little lighter than before.
-      "timon-window-layer fixed inset-0 z-50 bg-[hsl(30_20%_12%/0.38)] dark:bg-black/70 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-      className
-    )}
+    className={cn(DIALOG_SCRIM, className)}
     {...props}
   />
 ))
@@ -41,19 +38,26 @@ const DialogContent = React.forwardRef<
     hideClose?: boolean
     /** Classes for the overlay, e.g. a stacking order above the app's other layers. */
     overlayClassName?: string
+    /** Wraps the surface inside the portal, for a dialog that holds its own
+     *  layer. A non-modal one paints its scrim there: Radix gives it none. */
+    wrap?: (surface: React.ReactElement) => React.ReactElement
   }
->(({ className, children, hideClose, overlayClassName, ...props }, ref) => (
+>(({ className, children, hideClose, overlayClassName, wrap = (surface) => surface, ...props }, ref) => {
+  const scope = usePackageScope()
+  return (
   <DialogPortal>
     <DialogOverlay className={overlayClassName} />
-    {/* No outline: the lifted surface and its shadow already set it off from
+    {wrap(
+    /* No outline: the lifted surface and its shadow already set it off from
         the scrim, and the 1px frame was the last outline left around a large
-        surface, plainly visible on dark. */}
+        surface, plainly visible on dark. */
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
         "timon-dialog-centred fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 bg-popover p-6 shadow-elev-3 duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg",
         className
       )}
+      {...scope}
       {...props}
     >
       <NativeViewCover />
@@ -63,8 +67,10 @@ const DialogContent = React.forwardRef<
         <span className="sr-only">{t('common.close')}</span>
       </DialogPrimitive.Close>}
     </DialogPrimitive.Content>
+    )}
   </DialogPortal>
-))
+)
+})
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
 const DialogHeader = ({

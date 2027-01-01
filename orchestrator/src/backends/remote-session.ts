@@ -16,19 +16,29 @@ import {
 
 export function deferredDriver(open: () => Promise<SessionDriver>): SessionDriver {
   let inner: SessionDriver | null = null;
+  let opening: Promise<SessionDriver> | null = null;
   let closed = false;
+  const closedError = (): Error => new Error('the session was closed before it opened');
+  // Shared by concurrent `start()` calls. It alone closes a driver that arrives
+  // after `close()`; once `inner` is set, `close()` does.
+  const openOnce = async (): Promise<SessionDriver> => {
+    const driver = await open();
+    if (closed) {
+      driver.close();
+      throw closedError();
+    }
+    inner = driver;
+    return driver;
+  };
   return {
     get info(): SessionInfo | null {
       return inner?.info ?? null;
     },
     async start(): Promise<SessionInfo> {
-      if (inner) return inner.start();
-      const driver = await open();
-      if (closed) {
-        driver.close();
-        throw new Error('the session was closed before it opened');
-      }
-      inner = driver;
+      if (closed) throw closedError();
+      const driver = inner ?? await (opening ??= openOnce().finally(() => { opening = null; }));
+      // `close()` may have run between the opening and this continuation.
+      if (closed) throw closedError();
       return driver.start();
     },
     prompt(text: string, images?: ImageAttachment[]): Promise<TurnOutcome> {

@@ -17,12 +17,14 @@
  */
 import { BUILTIN_DECLARATIONS, type CliLatestSource } from './backends/builtin-declarations.js';
 import { config } from './config/load.js';
+import { compareVersions as compareReleaseVersions } from './data-version.js';
 import { whichBin } from './doctor.js';
 import { otherBinaryCopies } from './host/binary-path.js';
 import { getHost } from './host/index.js';
 import { settingBool, settingInt } from './settings.js';
 
-const VERSION = /\b(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\b/;
+/** The prerelease is dot-separated SemVer identifiers, which may hold hyphens (`alpha-1`). */
+const VERSION = /\bv?(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)\b/;
 const VERSION_TIMEOUT_MS = 10_000;
 const FETCH_TIMEOUT_MS = 10_000;
 /** First check once the daemon has settled: boot has better things to do with the network. */
@@ -33,20 +35,12 @@ export function parseCliVersion(output: string): string | null {
   return VERSION.exec(output)?.[1] ?? null;
 }
 
-/** Semver order, enough for release versions: numbers first, a prerelease below its release. */
+/**
+ * SemVer precedence, a prerelease below its release and `rc.10` after `rc.2`. Every version here
+ * comes out of `parseCliVersion`; one that is no version would compare equal: no update to offer.
+ */
 export function compareVersions(a: string, b: string): number {
-  const [coreA = '', preA] = a.split('-', 2);
-  const [coreB = '', preB] = b.split('-', 2);
-  const partsA = coreA.split('.').map(Number);
-  const partsB = coreB.split('.').map(Number);
-  for (let i = 0; i < 3; i += 1) {
-    const diff = (partsA[i] ?? 0) - (partsB[i] ?? 0);
-    if (diff !== 0) return Math.sign(diff);
-  }
-  if (preA === preB) return 0;
-  if (preA === undefined) return 1;
-  if (preB === undefined) return -1;
-  return preA < preB ? -1 : 1;
+  return compareReleaseVersions(a, b) ?? 0;
 }
 
 /** The registry's `latest` document of a package, scope included (`@scope%2Fname`). */
@@ -67,9 +61,10 @@ export async function fetchLatestVersion(source: CliLatestSource, fetchImpl: Fet
       const version = (JSON.parse(body) as { version?: unknown }).version;
       return typeof version === 'string' && parseCliVersion(version) === version ? version : null;
     }
-    // The whole body is the version; anything else (a page, an error) is not one.
+    // The whole body is the version, `v` prefix allowed; anything else (a page, an error) is not one.
     const trimmed = body.trim();
-    return parseCliVersion(trimmed) === trimmed ? trimmed : null;
+    const parsed = parseCliVersion(trimmed);
+    return parsed !== null && (trimmed === parsed || trimmed === `v${parsed}`) ? parsed : null;
   } catch (error) {
     console.warn(`[provider-cli] latest version from ${url}: ${(error as Error).message}`);
     return null;
@@ -178,8 +173,11 @@ export function refreshCliVersions(names?: readonly string[], deps: VersionDeps 
     if (!online) published.clear();
     if (!names) lastCheckAt = Date.now();
   })();
-  if (!names) running = run.finally(() => { running = null; });
-  return run;
+  if (names) return run;
+  // The caller gets the very promise kept in `running`: a second one derived from `run` would
+  // reject with nobody listening.
+  running = run.finally(() => { running = null; });
+  return running;
 }
 
 /**

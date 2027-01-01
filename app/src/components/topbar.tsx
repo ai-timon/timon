@@ -1,14 +1,17 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Menu } from 'lucide-react';
+import { computerAccess } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/brand-logo';
 import { SetupRestartBanner } from '@/components/setup-restart-banner';
 import { LicenseLockReload } from '@/components/license-lock-reload';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { BrowserToggle } from '@/components/browser-toggle';
+import { PhoneBackButton, PhoneBarRow, PhoneBarSheet, PhoneBarTitle, PhoneCorner } from '@/components/phone-bar';
 import { VerticalNav } from '@/components/vertical-nav';
 import { InstanceBadge, useInstance } from '@/components/instance-provider';
 import { Slot } from '@/lib/plugin-host/render';
@@ -17,6 +20,7 @@ import { useWidgetEditing } from '@/components/widget-host/widget-host';
 import { TOPBAR_CENTER_ZONE } from '@/components/widget-host/widget-catalog';
 import { useMobile } from '@/hooks/use-mobile';
 import { t } from '@/lib/i18n';
+import { phoneBarHostRef, PhoneMenuContext, setPhonePanel, usePhoneBar } from '@/lib/phone-bar';
 import { WindowMachineName } from '@/components/window-frame';
 import { nextHeaderScrollState, topbarSlideFrames, TOPBAR_SLIDE } from '@/lib/header-scroll';
 
@@ -44,33 +48,66 @@ export function TopBar({
   const instance = useInstance();
   const headerRef = useRef<HTMLElement | null>(null);
   const [navOpen, setNavOpen] = useState(false);
-  const hiddenByScroll = useHideOnScroll(collapsed === undefined);
+  const phone = usePhoneBar();
+  const hiddenByScroll = useHideOnScroll(collapsed === undefined, phone.tabs?.position ?? null);
   const folded = collapsed ?? hiddenByScroll;
   const mobile = useMobile();
   const editing = useWidgetEditing();
+  // A phone gets ONE bar, the same on every page: the tabs go to the sheet it
+  // opens, the bar's widgets to the menu, the agents to the corner of the thumb
+  // (`lib/phone-bar.ts`). Not in Edit Layout, where each zone is a drop target
+  // in its own place.
+  const single = mobile && !editing;
+  useEffect(() => { if (folded) setPhonePanel(null); }, [folded]);
   // The middle of the bar is a widget zone, where the Working agents widget
-  // starts (TODO #479). From `md` it sits between the logo and the controls;
-  // on a phone it is a row of its own under the bar (see below). Mounted in
-  // ONE of the two places, picked after hydration: a zone is a drop target
-  // with an id, two of them would fight over it. No flash comes of it — the
-  // widgets only paint once the stored layout has answered, later still.
+  // starts (TODO #479). It sits between the logo and the controls. A phone's
+  // single bar has its own agents there (`PhoneAgents`): what else the zone
+  // holds waits in the menu, and Edit Layout gives it a row of its own under
+  // the bar (see below). Mounted in ONE of these places, picked after hydration:
+  // a zone is a drop target with an id, two of them would fight over it. No flash
+  // comes of it — the widgets only paint once the stored layout has answered,
+  // later still.
   //
   // The cards in it may shrink (`min-w-0`), unlike on the right-hand line: the
   // strip scrolls sideways inside its card instead of pushing the controls off.
-  const centerZone = (
+  const centerZone = (className: string) => (
     <WidgetZone
       zone={TOPBAR_CENTER_ZONE}
       slot="topbar.widget"
       orientation="horizontal"
       hideWhenEmpty
       label={t('layout.topbarCenterWidgets')}
-      className="flex h-full min-w-0 flex-1 items-center justify-center [&>.widget-frame>.widget-content]:min-w-0 [&>.widget-frame]:min-w-0 [&>.widget-frame]:shrink"
+      className={cn('flex h-full items-center', className)}
     />
   );
+  const centerStrip = 'min-w-0 flex-1 justify-center [&>.widget-frame>.widget-content]:min-w-0 [&>.widget-frame]:min-w-0 [&>.widget-frame]:shrink';
 
-  // The active-agents row on phones (empty:hidden) and the folding bar make
-  // the header's height variable — the row disappears outright when no agent
-  // is running.
+  // The bar's widget zone: the bell by default, and any widget with a flat form
+  // the user drops here in Edit Layout. One line, at the height of the controls
+  // next to it, so the band never grows and the phone fold keeps its fixed
+  // height. `topbar.item` stays beside it, unchanged, for plugins that register
+  // a plain control.
+  const barItems = (
+    <>
+      <WidgetZone
+        zone="topbar.widget"
+        slot="topbar.widget"
+        orientation="horizontal"
+        hideWhenEmpty
+        label={t('layout.topbarWidgets')}
+        className={cn(
+          'relative z-10 flex h-9 shrink-0 items-center gap-1',
+          // On a phone a wide card (the quotas) scrolls in place, down to
+          // the bell's own width: it would push the menu out of the screen.
+          !editing && 'max-md:min-w-0 max-md:shrink max-md:[&>.widget-frame]:min-w-9 max-md:[&>.widget-frame]:shrink max-md:[&>.widget-frame]:overflow-x-auto max-md:[&>.widget-frame]:[scrollbar-width:none]',
+        )}
+      />
+      <Slot name="topbar.item" />
+    </>
+  );
+
+  // The banners, the folding bar and, in Edit Layout on a phone, the agents
+  // row make the header's height variable.
   // Pages that overlay their content on the header (canvas,
   // fixed/absolute sidebars) can no longer rely on a fixed pixel value: we
   // publish the measured height as a global CSS variable, which those
@@ -126,6 +163,8 @@ export function TopBar({
   return (
     <>
     <header
+      // Seen, not touched: it carries the account, the machine and the built-in browser's switch.
+      {...computerAccess('see')}
       ref={headerRef}
       className="sticky top-0 z-20 w-full"
     >
@@ -178,44 +217,37 @@ export function TopBar({
             system's title bar, the row also keeps room at its ends for the
             window's buttons or the macOS traffic lights (both 0 elsewhere,
             see `components/window-frame.tsx`). */}
-        <div className="flex items-center gap-3 py-1.5 pl-[calc(0.75rem+var(--timon-window-lights-w,0px))] pr-[calc(0.75rem+var(--timon-window-controls-w,0px))] sm:pl-[calc(1rem+var(--timon-window-lights-w,0px))] sm:pr-[calc(1rem+var(--timon-window-controls-w,0px))]">
+        <div className={cn('flex items-center', single ? 'gap-1 py-0.5' : 'gap-3 py-1.5', 'pl-[calc(0.75rem+var(--timon-window-lights-w,0px))] pr-[calc(0.75rem+var(--timon-window-controls-w,0px))] sm:pl-[calc(1rem+var(--timon-window-lights-w,0px))] sm:pr-[calc(1rem+var(--timon-window-controls-w,0px))]')}>
+          {single && <PhoneBackButton />}
           <Link
             prefetch={false}
             href="/"
             aria-label={`${instance.displayName} — cockpit`}
-            className="relative z-10 flex shrink-0 items-center no-underline"
+            className={cn('relative z-10 flex shrink-0 items-center no-underline', single && 'h-11 pr-1.5')}
           >
             {/* Discreet on purpose: the mark is ~1.6× as wide as it is
                 tall, a small height already reads at a glance. */}
             <BrandLogo className="h-5 md:h-6" />
             {/* Only the development instance paints anything here. */}
-            <InstanceBadge className="ml-1.5" />
+            {!single && <InstanceBadge className="ml-1.5" />}
           </Link>
+          {single && <PhoneBarRow />}
           {/* The machine the window drives, as the system's title bar named
               it: only in a desktop window that has none. */}
           <WindowMachineName className="hidden md:block" />
           {/* From `md` the middle zone sits in the bar, between the logo and
-              the controls. On a phone it has its own row below (see after
-              this bar): only a spacer here, pushing the controls to the right. */}
+              the controls. Here for Edit Layout on a phone, where it has its own
+              row below, only a spacer pushes the controls to the right. */}
           <div className="hidden min-w-0 flex-1 self-stretch md:flex">
-            {!mobile && centerZone}
+            {!mobile && centerZone(centerStrip)}
           </div>
-          <div className="flex-1 md:hidden" />
+          {!single && <div className="flex-1 md:hidden" />}
           {extra}
-          {/* The bar's widget zone: the bell by default, and any widget with a
-              flat form the user drops here in Edit Layout. One line, at the
-              height of the controls next to it, so the band never grows and
-              the phone fold keeps its fixed height. `topbar.item` stays
-              beside it, unchanged, for plugins that register a plain control. */}
-          <WidgetZone
-            zone="topbar.widget"
-            slot="topbar.widget"
-            orientation="horizontal"
-            hideWhenEmpty
-            label={t('layout.topbarWidgets')}
-            className="relative z-10 flex h-9 shrink-0 items-center gap-1"
-          />
-          <Slot name="topbar.item" />
+          {/* The single bar of a phone keeps only what a widget puts there
+              itself (`PhoneBarItem`: the bell). */}
+          {single && phone.hosts.menu
+            ? createPortal(<PhoneMenuContext.Provider value={true}>{barItems}{centerZone('shrink-0')}</PhoneMenuContext.Provider>, phone.hosts.menu)
+            : barItems}
           {/* Mobile: the hamburger takes the place of the theme toggle,
               which moves into the drawer (see VerticalNav). */}
           <div className="hidden items-center md:flex">
@@ -227,32 +259,36 @@ export function TopBar({
             onClick={() => setNavOpen(true)}
             aria-label={t('nav.openMenu')}
             aria-expanded={navOpen}
-            className="relative z-10 shrink-0 rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
+            className={cn('relative z-10 grid shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden', single ? '-mr-2 size-11' : 'size-8')}
           >
-            <Menu className="size-4" />
+            <Menu className={single ? 'size-5' : 'size-4'} />
           </button>
         </div>
+        {single && <PhoneBarTitle />}
       </div>
       </div>
-      {/* Phones: the middle zone — the agent tabs — is a bar of its own,
-          under the menu bar. It lives in the same sticky header but outside
-          the part that folds, so it stays on screen when the menu bar hides
-          on scroll. No agent tab, no row (outside Edit Layout, where the
-          zone must stay reachable). */}
+      {/* Edit Layout on a phone: the middle zone has a row of its own under the
+          bar, wide enough to drop a widget on. In the same sticky header but
+          outside the part that folds. */}
       <div
         ref={rowRef}
-        className={cn(
-          'timon-topbar-agents flex bg-chrome px-2 pb-1.5 pt-0.5 empty:hidden md:hidden',
-          !editing && '[&:not(:has([data-agent-tab],[data-project-tab]))]:hidden',
-        )}
+        className="timon-topbar-agents flex bg-chrome px-2 pb-1.5 pt-0.5 empty:hidden md:hidden"
       >
-        {mobile && centerZone}
+        {mobile && editing && centerZone(centerStrip)}
       </div>
+      {single && <PhoneBarSheet />}
     </header>
+    {/* Not over the setup's inert backdrop, which paints this bar as a picture. */}
+    {single && banners && <PhoneCorner />}
     <VerticalNav mobileOpen={navOpen} onMobileClose={() => setNavOpen(false)} />
     </>
   );
 }
+
+/** What a person does to scroll, as opposed to a thread that scrolls by itself. */
+const GESTURES = ['touchmove', 'wheel', 'pointerdown', 'keydown'] as const;
+/** How long a scroll still belongs to the gesture before it. */
+const GESTURE_MS = 1500;
 
 /**
  * Hides the header when scrolling down, reveals it as soon as scrolling up
@@ -266,14 +302,25 @@ export function TopBar({
  *
  * The decision itself (thresholds, lock against the flicker of TIM-0060) lives
  * in `lib/header-scroll.ts`.
+ *
+ * `card`: the card a swipe turned to. It may have nothing to scroll, and the
+ * bar holding its tabs would never come back: each turn shows it again.
  */
-function useHideOnScroll(enabled: boolean): boolean {
+function useHideOnScroll(enabled: boolean, card: number | null): boolean {
   const [hidden, setHidden] = useState(false);
   // Position remembered PER container: several zones scroll
   // independently (conversation thread, missions rail…). A single
   // counter would read a jump between them as one giant scroll.
   const perEl = useRef<WeakMap<object, { lastY: number; upTravel: number }>>(new WeakMap());
   const shared = useRef({ hidden: false, lockUntil: 0 });
+  const lastGesture = useRef(Number.NEGATIVE_INFINITY);
+
+  useEffect(() => {
+    shared.current.hidden = false;
+    // A thread opening at its last message is not what the swipe scrolled.
+    lastGesture.current = Number.NEGATIVE_INFINITY;
+    setHidden(false);
+  }, [card]);
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return;
@@ -304,12 +351,18 @@ function useHideOnScroll(enabled: boolean): boolean {
         { y, range: el.scrollHeight - el.clientHeight, now: performance.now() },
       );
       perEl.current.set(el, { lastY: next.lastY, upTravel: next.upTravel });
+      // A conversation that opens at its end, or follows its answer, scrolls by
+      // itself: the bar only leaves for the person's own gesture.
+      if (next.hidden && !shared.current.hidden && performance.now() - lastGesture.current > GESTURE_MS) return;
       shared.current = { hidden: next.hidden, lockUntil: next.lockUntil };
       setHidden(next.hidden);
     };
 
+    const onGesture = () => { lastGesture.current = performance.now(); };
+    for (const type of GESTURES) document.addEventListener(type, onGesture, { capture: true, passive: true });
     document.addEventListener('scroll', onScroll, true);
     return () => {
+      for (const type of GESTURES) document.removeEventListener(type, onGesture, { capture: true });
       document.removeEventListener('scroll', onScroll, true);
       mq.removeEventListener('change', syncMq);
     };

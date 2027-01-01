@@ -9,6 +9,12 @@ export const PluginSignatureSchema = z.object({
   keyId: z.string().min(1),
   hash: z.string().regex(/^[a-f0-9]{64}$/),
   sig: z.string().min(1),
+  /**
+   * The publisher's own signature, which the marketplace keeps in the file it
+   * re-signs (CDC F-SIG-2). Only its `keyId` is read here, for a revocation of
+   * that publisher key; admission never depends on it.
+   */
+  publisher: z.looseObject({ keyId: z.string().min(1) }).optional().catch(undefined),
 });
 export type PluginSignature = z.infer<typeof PluginSignatureSchema>;
 
@@ -34,10 +40,13 @@ export function hashPluginDirectory(root: string): string {
  * signer gives the list `npm pack` ships, so a package signed in its working
  * folder verifies once installed from its archive. Sorting `/` paths orders
  * them as the native ones: no character sorts between `/` and `\`.
+ *
+ * The locale is fixed: left to the machine's, the order of the files, so the
+ * digest, changed with its language (`ch` sorts after `cz` in Czech).
  */
 export function hashPluginFiles(root: string, files: readonly string[]): string {
   const hash = createHash('sha256');
-  for (const name of [...files].sort((a, b) => a.localeCompare(b))) {
+  for (const name of [...files].sort((a, b) => a.localeCompare(b, 'en-US'))) {
     // A list from outside the folder must not reach a file beside it.
     if (!name || name.split('/').some((part) => part === '' || part === '.' || part === '..')) {
       throw new Error(`invalid path in the package list: ${name}`);

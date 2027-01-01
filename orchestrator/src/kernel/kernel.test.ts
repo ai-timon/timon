@@ -27,17 +27,6 @@ const { CATALOG } = await import('./catalog.js');
 /** Default config: no file, hence the current install. */
 const baseConfig = () => loadConfig('/nulle/part/timon.config.json');
 
-test('the real browser module is available on macOS without Docker or Traefik', async () => {
-  const descriptor = CATALOG.find((entry) => entry.id === '@timon/browser-embedded')!;
-  const { manifest } = await import('../plugins-bundled/browser-embedded/index.js');
-  assert.deepEqual(descriptor.requires, manifest.requires);
-  const [decision] = planEntries([descriptor], { config: baseConfig(), capabilities: ['gui'] });
-  assert.equal(decision?.disabled, false);
-  assert.deepEqual(decision?.missing, []);
-  const [unlicensed] = planEntries([descriptor], { config: baseConfig(), capabilities: ['gui'], licensed: [] });
-  assert.equal(unlicensed?.disabled, false, 'the browser is included without a paid licence');
-});
-
 test('the bridge republishes the bus events on the context, and goes away with its fiber', async () => {
   const root = new Context();
   const seen: string[] = [];
@@ -139,16 +128,16 @@ test('a route set by a module disappears when the module is unloaded', async () 
 
 test('the registry disables what the machine cannot do, and never the kernel', () => {
   const cfg = baseConfig();
-  cfg.modules['@timon/video-factory'] = false;
-  cfg.modules['@timon/browser-embedded'] = { enabled: true, port: 4444 };
+  cfg.modules['@timon/witness'] = false;
+  cfg.modules['@timon/updates'] = { enabled: true, port: 4444 };
 
   const decisions = planEntries(
     [
       { id: '@timon/db', name: './plugins-bundled/db/index.js', tier: 'core' },
       { id: '@timon/grepai', name: './plugins-bundled/grepai/index.js', tier: 'dev', requires: ['grepai', 'systemd'] },
       { id: '@timon/docker-supervision', name: './plugins-bundled/docker-supervision/index.js', tier: 'dev', requires: ['containers'] },
-      { id: '@timon/video-factory', name: './plugins-bundled/video-factory/index.js', tier: 'opt' },
-      { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: ['containers', 'gui'] },
+      { id: '@timon/witness', name: './plugins-bundled/witness/index.js', tier: 'opt' },
+      { id: '@timon/updates', name: './plugins-bundled/updates/index.js', tier: 'opt', requires: ['containers', 'gui'] },
     ],
     { config: cfg, capabilities: ['systemd', 'grepai'] },
   );
@@ -157,12 +146,12 @@ test('the registry disables what the machine cannot do, and never the kernel', (
   assert.equal(byId['@timon/db'].disabled, false);
   assert.equal(byId['@timon/grepai'].disabled, false, 'all its capabilities are there');
   assert.match(byId['@timon/docker-supervision'].reason ?? '', /containers/);
-  assert.equal(byId['@timon/video-factory'].reason, 'disabled in timon.config.json');
+  assert.equal(byId['@timon/witness'].reason, 'disabled in timon.config.json');
   // Forced to `true`: it runs despite the missing capabilities, but the gap
   // stays visible: it is a user choice, not an oversight of the system.
-  assert.equal(byId['@timon/browser-embedded'].disabled, false);
-  assert.deepEqual(byId['@timon/browser-embedded'].missing, ['containers', 'gui']);
-  assert.deepEqual(byId['@timon/browser-embedded'].config, { port: 4444 });
+  assert.equal(byId['@timon/updates'].disabled, false);
+  assert.deepEqual(byId['@timon/updates'].missing, ['containers', 'gui']);
+  assert.deepEqual(byId['@timon/updates'].config, { port: 4444 });
 
   const entries = toLoaderEntries(decisions);
   assert.deepEqual(entries.find((e) => e.id === '@timon/docker-supervision'), {
@@ -181,9 +170,9 @@ test('the options of a module go up into the capability report', () => {
   // in the tier nor in `ui.hidden`. Without this pass-through, the front end would need a
   // route per module to read a key the config already has.
   const cfg = baseConfig();
-  cfg.modules['@timon/vault'] = { enabled: true, surfaces: ['widget'] };
+  cfg.modules['@timon/updates'] = { enabled: true, surfaces: ['widget'] };
   const decisions = planEntries(
-    [{ id: '@timon/vault', name: './x.js', tier: 'std' }],
+    [{ id: '@timon/updates', name: './x.js', tier: 'std' }],
     { config: cfg, capabilities: [] },
   );
   const report = capabilitiesReport(decisions, { config: cfg, capabilities: [] });
@@ -220,10 +209,12 @@ test('the licence does not touch the free modules', () => {
   assert.equal(decision.disabled, false);
 });
 
-test('the sold modules of §10.7 are marked in the catalogue', () => {
-  // The marking lives in two files (the module manifest and the
-  // catalogue); this test is what keeps them from drifting apart silently.
-  const vendus = CATALOG.filter((m) => m.licensed).map((m) => m.id).sort();
+test('the sold modules of §10.7 are marked, in the catalogue or among the packages', async () => {
+  const { PACKAGED_MODULES, SOLD_PACKAGES } = await import('./legacy-ids.js');
+  // One that became a package is marked beside `PACKAGED_MODULES` instead:
+  // leaving the catalogue must not give it away.
+  const vendus = [...CATALOG.filter((m) => m.licensed).map((m) => m.id), ...SOLD_PACKAGES].sort();
+  for (const id of SOLD_PACKAGES) assert.ok(id in PACKAGED_MODULES, id);
   assert.deepEqual(vendus, ['@timon/dreams', '@timon/kanban-code', '@timon/machines']);
 });
 
@@ -233,14 +224,14 @@ test('the sold modules of §10.7 are marked in the catalogue', () => {
  * anything would turn a valid config into a dead key, without a word.
  */
 test('every catalogue module carries the @timon scope, and the aliases point into it', async () => {
-  const { LEGACY_IDS } = await import('./legacy-ids.js');
+  const { LEGACY_IDS, PACKAGED_MODULES } = await import('./legacy-ids.js');
   const ids = new Set(CATALOG.map((m) => m.id));
 
   for (const id of ids) assert.match(id, /^@timon\//, `${id} must carry the @timon scope`);
   assert.equal(ids.size, CATALOG.length, 'an id appears only once');
 
   for (const [legacy, current] of Object.entries(LEGACY_IDS)) {
-    assert.ok(ids.has(current), `the alias ${legacy} points at ${current}, missing from the catalogue`);
+    assert.ok(ids.has(current) || current in PACKAGED_MODULES, `the alias ${legacy} points at ${current}, neither in the catalogue nor a package`);
     assert.equal(ids.has(legacy), false, `${legacy} is an old id, it must no longer be in the catalogue`);
   }
 });
@@ -301,6 +292,41 @@ test('a config that still turns the removed agenda modules on loads, and the pla
   const plan = (config: typeof cfg) => planEntries(CATALOG, { config, capabilities: [] })
     .map((d) => `${d.id}:${d.disabled ? 'off' : 'on'}`);
   assert.deepEqual(plan(cfg), plan(baseConfig()), 'the retired keys switch nothing on or off');
+});
+
+// The video production card left the product on 30/12/2026. The first setup had
+// written its key in every config, and a person could also have set its database,
+// its plugin options and its hidden zone.
+test('a config that still names the removed video card loads, and nothing answers to it', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const { isRetiredModuleId, packagedSettings } = await import('./legacy-ids.js');
+  const { configuredPlugins } = await import('../plugins/loader.js');
+  const { dbApi } = await import('../db.js');
+  const { invalidateSettingsCache, resolve, resolveAll } = await import('../settings.js');
+  const file = join(mkdtempSync(join(tmpdir(), 'timon-retired-video-')), 'timon.config.json');
+  const modules = { 'video-factory': true, '@timon/video-factory': false };
+  writeFileSync(file, JSON.stringify({
+    modules,
+    plugins: { 'video-factory': { enabled: true, removed: true } },
+    settings: { VF_DB_PATH: '/data/videos.db' },
+    ui: { hidden: ['chat.panel.video-factory'] },
+  }));
+  const cfg = loadConfig(file, { readonly: true });
+  assert.deepEqual(cfg.ui.hidden, ['chat.panel.video-factory']);
+  for (const id of Object.keys(modules)) assert.equal(isRetiredModuleId(id), true, id);
+  assert.deepEqual(packagedSettings(modules), {}, 'the keys are not read as a setting of a plugin');
+  assert.doesNotThrow(() => configuredPlugins(file));
+  const plan = (config: typeof cfg) => planEntries(CATALOG, { config, capabilities: [] })
+    .map((d) => `${d.id}:${d.disabled ? 'off' : 'on'}`);
+  assert.deepEqual(plan(cfg), plan(baseConfig()), 'the retired keys switch nothing on or off');
+
+  dbApi.setSetting('VF_DB_PATH', '/data/videos.db');
+  invalidateSettingsCache();
+  assert.ok(resolveAll().length > 0, 'the stored path does not stop the settings from loading');
+  assert.equal(resolve('VF_DB_PATH'), undefined);
+  assert.equal(dbApi.getAllSettings().VF_DB_PATH, '/data/videos.db', 'what the person stored is left alone');
 });
 
 test('the audit names the missing service of a module left PENDING', async () => {

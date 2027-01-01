@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { isChatZone, mergeWorkspaceWidgets, workspaceWidgets } from './widget-defaults';
+import { isChatZone, mergeWorkspaceWidgets, rebuildColumn, workspaceWidgets } from './widget-defaults';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   DndContext,
@@ -39,13 +39,16 @@ import {
   resizeWidget,
   restoreWidget,
   distributeHeights,
+  hideWidgetHeader,
   removeWidget,
   removedWidgets,
   replaceWidget,
   pourZone,
+  placeInColumn,
   widgetsAllowedByConfig,
   widgetsOfZone,
   availableWidgets,
+  type ColumnPlace,
   type ZoneId,
   type WidgetLayout,
 } from './widget-layout';
@@ -56,8 +59,12 @@ import {
   DEFAULT_WIDGET_SLOTS,
   type WidgetZoneDef,
 } from './widget-dnd';
+import { COLUMN_DROP_PREFIX, COLUMN_WIDGET_SLOT, columnOfZone, columnZoneOf, isColumnWidget, LEGACY_CHAT_COLUMN_IDS, nestsColumns } from './column-widget';
+import { chatColumnPlacements, legacyAgentsColumns, legacyChatColumns } from '@/lib/chat-column-migration';
+import { columnsOf as columnsIn, columnTitle, showColumn, type CardColumns } from './widget-columns';
 import { useWidgetCatalog, type RenderableEntry } from './use-widget-catalog';
 import { usePublishWidgetSnapshot } from './use-widget-snapshot';
+import { withChatRailCards } from '@/components/chat/chat-rail-cards';
 
 // Fetched when the palette first opens (docs/BUNDLE-SIZE.md).
 const WidgetPalette = dynamic(() => import('./widget-palette').then((m) => m.WidgetPalette), { ssr: false });
@@ -85,12 +92,34 @@ const WidgetPalette = dynamic(() => import('./widget-palette').then((m) => m.Wid
 /** A tab (and the end of the bar after the last one) lies ON its card's
  *  docking target: without an explicit priority, aiming at the tab bar would
  *  dock instead of reorder. */
-const DROP_TARGETS = /^(tab:|tab-end:|dock:|insert:|rail:)/;
+const DROP_TARGETS = /^(tab:|tab-end:|dock:|insert:|rail:|column:)/;
 const TAB_TARGET = /^tab(-end)?:/;
 const hitsATab = (ids: readonly string[]) => ids.some((id) => TAB_TARGET.test(id));
 
+/**
+ * A "Column" card is a card with zones in it: a point over one of its columns
+ * is over the card too. The inner place wins; a "Column" in the hand sees none
+ * of them, and lands on the card or beside it.
+ */
+export function preferColumns<T extends { inner: boolean }>(hits: T[], dragged: string): T[] {
+  const inner = hits.filter((hit) => hit.inner);
+  return inner.length === 0 ? hits : isColumnWidget(dragged) ? hits.filter((hit) => !hit.inner) : inner;
+}
+
+const within: CollisionDetection = (args) => preferColumns(pointerWithin(args).flatMap((hit) => {
+  const { node } = (hit.data as { droppableContainer?: { node: { current: HTMLElement | null } } } | undefined)?.droppableContainer ?? {};
+  // dnd-kit still measures the part of a tab that extends out of its strip.
+  const strip = TAB_TARGET.test(String(hit.id)) ? node?.current?.closest('[data-tile-tab-strip]') : null;
+  const pointer = args.pointerCoordinates;
+  if (strip && pointer) {
+    const { left, right, top, bottom } = strip.getBoundingClientRect();
+    if (pointer.x < left || pointer.x > right || pointer.y < top || pointer.y > bottom) return [];
+  }
+  return [{ hit, inner: !!node?.current?.closest('[data-widget-columns]') }];
+}), widgetIdOfDrag(String(args.active.id))).map(({ hit }) => hit);
+
 const widgetCollision: CollisionDetection = (args) => {
-  const hits = pointerWithin(args);
+  const hits = within(args);
   if (hits.length) {
     const specific = hits.filter((hit) => DROP_TARGETS.test(String(hit.id)));
     const ids = specific.map((hit) => String(hit.id));
@@ -100,7 +129,7 @@ const widgetCollision: CollisionDetection = (args) => {
   if (args.pointerCoordinates) return [];
   // The keyboard getter positions the dragged rectangle's centre on a target.
   const centre = { x: args.collisionRect.left + args.collisionRect.width / 2, y: args.collisionRect.top + args.collisionRect.height / 2 };
-  const keyboardHits = pointerWithin({ ...args, pointerCoordinates: centre });
+  const keyboardHits = within({ ...args, pointerCoordinates: centre });
   return keyboardHits.filter((hit) => DROP_TARGETS.test(String(hit.id))).slice(0, 1);
 };
 
@@ -116,20 +145,32 @@ type WidgetHostValue = {
   paletteOpen: boolean;
   setPaletteOpen: (value: boolean) => void;
   zones: readonly WidgetZoneDef[];
-  /** Placed widgets of a zone, ordered, minus those whose module is off. */
+  /** Placed widgets of a zone, ordered, minus those whose module is off and those a tile shows (`lent`). */
   widgetsOf: (zone: ZoneId) => WidgetLayout[];
+  /** Widgets a tile of the page shows instead of their zone, where they keep their place. */
+  lent: ReadonlySet<string>;
+  lend: (ids: readonly string[]) => void;
   /** Declares a zone for as long as it is mounted. Returns its disposer. */
   registerZone: (zone: WidgetZoneDef) => () => void;
   /** Widget being dragged right now, `null` outside of a gesture. */
   dragging: string | null;
   /** Whether the widget being dragged may land in this zone. */
   accepts: (zone: WidgetZoneDef) => boolean;
+  /** A tab in the hand needs all the strips to stay under the pointer. */
+  draggingTab: boolean;
   /** Widgets taken out of the interface, i.e. the inventory to drag back from. */
   palette: WidgetLayout[];
   /** Catalog entry behind a placement: its title, its constraints, its body. */
   widget: (id: string) => RenderableEntry | undefined;
-  /** Takes a widget out of the interface. */
-  onRemove: (id: string) => void;
+  /** The stored row has an entry for this widget, placed or taken out. Without one, its absence is no one's choice. */
+  named: (id: string) => boolean;
+  /** Where a widget is placed on this view, and how it looks there; `undefined` once taken out. */
+  placement: (id: string) => WidgetLayout | undefined;
+  /** The stored placement of the view has answered; `ready`: it can be written too. */
+  known: boolean;
+  ready: boolean;
+  /** Takes a widget out of the interface. `onUndo` runs once the toast's Undo has put it back. */
+  onRemove: (id: string, onUndo?: () => void) => void;
   onReplace: (id: string, replacement: string) => void;
   /** Zone a click would put a removed widget back into, `null` if none is mounted. */
   restoreTargetOf: (id: string) => ZoneId | null;
@@ -142,7 +183,31 @@ type WidgetHostValue = {
   onDetach: (id: string) => void;
   /** `undefined` for a field removes the widget's own choice: it follows the site's again. */
   onStyle: (id: string, patch: { borderless?: boolean | undefined; transparent?: boolean | undefined; untitled?: boolean }) => void;
+  /** Hides the header of the card this widget is on until it is pointed at; a stack takes the choice whole. */
+  onHideHeader: (id: string, hidden: boolean) => void;
+  /** Whether a side column may hold all of these widgets. */
+  columnTakes: (ids: readonly string[], zone: ZoneId) => boolean;
+  /** Puts the widgets of a tile in a side column of the page; `false` when it does not take them. */
+  onPlaceInColumn: (ids: readonly string[], at: ColumnPlace) => boolean;
+  /** The side columns the page has emptied, each with the way to bring it back. */
+  emptyColumns: readonly EmptyColumn[];
+  /** The page says which of its columns hold nothing (`page-columns.tsx`). */
+  onEmptyColumns: (columns: readonly EmptyColumn[]) => void;
+  /** Brings an emptied column back with the widgets it starts with (`rebuildColumn`). */
+  onRebuildColumn: (zone: ZoneId) => void;
+  /** The columns of a "Column" card, placed or shown by a tile. */
+  columnsOf: (id: string) => CardColumns;
+  /** A gesture on them (`widget-columns.ts`), written at once. */
+  onColumns: (op: (layout: WidgetLayout[]) => WidgetLayout[]) => void;
+  /** The workspace has a place to adopt the legacy placements. */
+  setSideColumnsMounted: (mounted: boolean) => void;
+  sideColumnMigration?: { columns: ReturnType<typeof legacyChatColumns>; occupied: ReadonlySet<string>; ready: boolean };
 };
+
+/** `open` unfolds a column that was collapsed before it was emptied. */
+export type EmptyColumn = { zone: ZoneId; side: 'left' | 'right'; open?: () => void };
+
+const NO_EMPTY_COLUMN: readonly EmptyColumn[] = [];
 
 const WidgetHostContext = createContext<WidgetHostValue | null>(null);
 
@@ -151,6 +216,9 @@ export function useWidgetHost(): WidgetHostValue {
   if (!value) throw new Error('WidgetZone used outside of a WidgetHost');
   return value;
 }
+
+/** The same where a page may be painted without a host: `null` there. */
+export const useOptionalWidgetHost = (): WidgetHostValue | null => useContext(WidgetHostContext);
 
 /** Is a layout gesture under way (widget window open, widget in the hand)? False outside a host. */
 export function useWidgetEditing(): boolean {
@@ -161,7 +229,7 @@ export function useWidgetEditing(): boolean {
  *  covers more than a third of the window, scaled around the grab point so the
  *  pointer stays on the spot it picked up. `dx`/`dy` place the frame relative to
  *  the dragged node (a tab, for a stack). */
-type DragPreview = { node?: HTMLElement; /** Id of a widget that is not on screen (picked from the window): painted live. */ live?: string; w: number; h: number; dx: number; dy: number; gx: number; gy: number; scale: number };
+type DragPreview = { node?: HTMLElement; tab?: boolean; /** Id of a widget that is not on screen (picked from the window): painted live. */ live?: string; w: number; h: number; dx: number; dy: number; gx: number; gy: number; scale: number };
 const PREVIEW_MAX = 0.33;
 
 /** A stack's body drags as `frame:<id>` (its active tab already owns `<id>`):
@@ -187,7 +255,12 @@ function capturePreview(dragId: string, e: DragStartEvent): DragPreview | null {
   const node = frame.cloneNode(true) as HTMLElement;
   // A stack's copy keeps only the tab of the widget in hand: its siblings stay
   // where they are, and showing them in the hand suggested they came along.
-  node.querySelectorAll<HTMLElement>('[role="tab"]').forEach((other) => { if (other.id !== `tab-${id}`) other.remove(); });
+  const strip = node.querySelector(':scope > .widget-header [data-tile-tab-strip]');
+  strip?.querySelectorAll('[data-tile-tab]').forEach((other) => {
+    if (other.querySelector('[role="tab"]')?.id !== `tab-${id}`) other.remove();
+  });
+  strip?.removeAttribute('data-hidden-left');
+  strip?.removeAttribute('data-hidden-right');
   // Duplicated ids would break `aria-controls` and the tab lookups; the copy
   // must not answer dnd-kit or the dock queries either.
   node.removeAttribute('data-widget-id');
@@ -195,7 +268,7 @@ function capturePreview(dragId: string, e: DragStartEvent): DragPreview | null {
   node.style.opacity = '1';
   node.style.margin = '0';
   const scale = Math.min(1, (PREVIEW_MAX * window.innerWidth) / box.width, (PREVIEW_MAX * window.innerHeight) / box.height);
-  return { node, w: box.width, h: box.height, dx: box.left - origin.left, dy: box.top - origin.top, gx, gy, scale };
+  return { node, tab: tab !== null, w: box.width, h: box.height, dx: box.left - origin.left, dy: box.top - origin.top, gx, gy, scale };
 }
 
 const PREVIEW_CLASSES = 'pointer-events-none absolute overflow-hidden rounded-xl opacity-90 shadow-elev-2 ring-1 ring-primary/40';
@@ -223,7 +296,8 @@ function LivePreview({ preview, id }: { preview: DragPreview; id: string }) {
   const [empty, setEmpty] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el && el.childElementCount === 0) setEmpty(true);
+    // The scope a package paints in (`scopedToPackage`) is no content of its own.
+    if (el && Array.from(el.children).every((child) => child.matches('[data-timon-plugin]:empty'))) setEmpty(true);
   }, []);
   if (!entry) return null;
   return <div ref={ref} aria-hidden className={cn(PREVIEW_CLASSES, 'bg-background')} style={previewStyle(preview)}>
@@ -250,6 +324,8 @@ function previewFromWindow(e: DragStartEvent, height: number): DragPreview {
   return { live: widgetIdOfDrag(String(e.active.id)), w: PREVIEW_WIDTH, h: height, dx: px - 28 * scale, dy: py - 14 * scale, gx: 0, gy: 0, scale };
 }
 
+const NONE_LENT: ReadonlySet<string> = new Set();
+
 export function WidgetHost({ children }: { children: React.ReactNode }) {
   const catalog = useWidgetCatalog();
 
@@ -268,9 +344,19 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     // On `/agents`, the cards the former `/projects` page held come next (`FORMER_VIEWS`).
     workspaceRowHandover(workspace.previousKey, 'widgets', 'cockpit', workspace.formerKey),
   );
+  const [sideColumnsMounted, setSideColumnsMounted] = useState(false);
+  const chatView = sideColumnsMounted && workspace.view === '/chat' && !!workspace.key;
+  const agentsView = sideColumnsMounted && workspace.view === '/agents' && !!workspace.key;
+  const legacy = useStoredLayout(chatView ? `${workspace.key}.columns` : null, workspaceRowHandover(workspace.previousKey, 'columns', 'chat.columns'));
+  const legacyColumns = useMemo(() => {
+    if (agentsView) return legacyAgentsColumns();
+    return chatView && legacy.known ? legacyChatColumns(legacy.raw) : null;
+  }, [agentsView, chatView, legacy.known, legacy.raw]);
+  const chatPlacements = useMemo(() => legacyColumns && chatColumnPlacements(legacyColumns), [legacyColumns]);
   const [dragging, setDragging] = useState<string | null>(null);
   // The whole widget in the hand, not a label: a snapshot taken at pickup.
   const [preview, setPreview] = useState<DragPreview | null>(null);
+  const draggingTab = dragging !== null && preview?.tab === true;
   const removedRef = useRef<ReadonlySet<string>>(new Set());
   const [paletteOpen, setPaletteOpen] = useState(false);
   const editing = paletteOpen || dragging !== null;
@@ -280,7 +366,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
   // lose its zone depending on the order React runs effects in.
   const [zoneRegistrations, setZoneRegistrations] = useState<ReadonlyArray<{ token: number; zone: WidgetZoneDef }>>([]);
   const nextToken = useRef(0);
-  const zones = useMemo<readonly WidgetZoneDef[]>(() => {
+  const mountedZones = useMemo<readonly WidgetZoneDef[]>(() => {
     const byId = new Map<ZoneId, WidgetZoneDef>();
     for (const { zone } of zoneRegistrations) {
       const existing = byId.get(zone.id);
@@ -291,11 +377,35 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
   }, [zoneRegistrations]);
 
   // A chat open on a view that is not `/chat` starts from `/chat`'s places (Q14).
-  const chatZonesMounted = useMemo(() => zones.some((z) => isChatZone(z.id)), [zones]);
+  const chatZonesMounted = useMemo(() => mountedZones.some((z) => isChatZone(z.id)), [mountedZones]);
   const layout = useMemo(
-    () => workspaceWidgets(stored, known, catalog.entries, workspace.view, chatZonesMounted),
-    [stored, known, catalog, workspace.view, chatZonesMounted],
+    () => {
+      const placements = workspaceWidgets(stored, known, catalog.entries, workspace.view, chatZonesMounted);
+      return chatPlacements?.read(placements) ?? placements;
+    },
+    [stored, known, catalog, workspace.view, chatZonesMounted, chatPlacements],
   );
+  const sideColumnMigration = useMemo(() => {
+    if (!known || !legacyColumns || !chatPlacements) return undefined;
+    const occupied = new Set(layout.concat(chatPlacements.read(orphanPlacements(stored, catalog.entries))).flatMap((widget) => {
+      const column = widget.removed ? null : columnOfZone(widget.rail);
+      return column ? [column.widget] : [];
+    }));
+    if (chatView && stored === null) for (const id of LEGACY_CHAT_COLUMN_IDS.slice(0, 2)) occupied.add(id);
+    return { columns: legacyColumns, occupied, ready: ready && (!chatView || legacy.ready) };
+  }, [known, legacyColumns, chatPlacements, layout, stored, catalog, ready, chatView, legacy.ready]);
+  // A "Column" of this page paints nothing behind another tab, yet its widgets
+  // are placed: without its zones they would be offered in the widget window.
+  const zones = useMemo<readonly WidgetZoneDef[]>(() => {
+    const ids = new Set(mountedZones.map((z) => z.id));
+    const unseen = layout.filter((w) => isColumnWidget(w.id) && !w.removed && ids.has(w.rail))
+      .flatMap((w) => {
+        const { columns } = columnsIn(layout, w.id);
+        return columns.map((c) => ({ id: columnZoneOf(w.id, c.id), slot: COLUMN_WIDGET_SLOT, label: columnTitle(columns, c.id), hidden: true }));
+      })
+      .filter((zone) => !ids.has(zone.id));
+    return unseen.length === 0 ? mountedZones : [...mountedZones, ...unseen];
+  }, [mountedZones, layout]);
 
   /**
    * The only write path of the placement. `op` receives the merged layout,
@@ -307,14 +417,14 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
   const mutate = useCallback(
     (op: (l: WidgetLayout[]) => WidgetLayout[], write: boolean) => {
       updateLayout((raw: unknown) => {
-        const next = [
-          ...op(mergeWorkspaceWidgets(raw, catalog.entries, workspace.view, chatZonesMounted)),
+        const merged = mergeWorkspaceWidgets(raw, catalog.entries, workspace.view, chatZonesMounted);
+        return [
+          ...(chatPlacements ? chatPlacements.write(op(chatPlacements.read(merged))) : op(merged)),
           ...orphanPlacements(raw, catalog.entries),
         ];
-        return next;
       }, write);
     },
-    [catalog, updateLayout, workspace.view, chatZonesMounted],
+    [catalog, updateLayout, workspace.view, chatZonesMounted, chatPlacements],
   );
 
   /** Slots a widget declares, i.e. where admission will let it land. */
@@ -324,10 +434,15 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     [catalog],
   );
 
-  /** Admission of one widget into one zone: its slots, and its flat form. */
+  /**
+   * Admission of one widget into one zone: its slots, its flat form, and no
+   * "Column" in another. The side columns of a chat are some too; a card
+   * already placed in one stays there, it is only not taken any more.
+   */
   const admissible = useCallback(
     (widgetId: string, zone: WidgetZoneDef): boolean =>
-      zoneAcceptsWidget(declaredSlotsOf(widgetId), zone, catalog.byId.get(widgetId)?.bar === true),
+      !nestsColumns(widgetId, zone.id) && !(isColumnWidget(widgetId) && isChatZone(zone.id))
+      && zoneAcceptsWidget(declaredSlotsOf(widgetId), zone, catalog.byId.get(widgetId)?.bar === true),
     [declaredSlotsOf, catalog],
   );
 
@@ -341,6 +456,12 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     (id: string) => catalog.byId.get(id),
     [catalog],
   );
+  const namedIds = useMemo(
+    () => new Set(Array.isArray(stored) ? stored.map((item: unknown) => (item as { id?: unknown } | null)?.id) : []),
+    [stored],
+  );
+  const named = useCallback((id: string) => namedIds.has(id), [namedIds]);
+  const placement = useCallback((id: string) => layout.find((w) => w.id === id && !w.removed), [layout]);
 
   const registerZone = useCallback((zone: WidgetZoneDef) => {
     const token = nextToken.current++;
@@ -356,7 +477,10 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     // a `<button>`, dnd-kit sets its listeners on it, and the arrows move the drag
     // cursor from one card to the next, hence from one zone to the next, since
     // the collision detection is the same.
-    useSensor(KeyboardSensor, { coordinateGetter: widgetKeyboardCoordinates }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: widgetKeyboardCoordinates,
+      keyboardCodes: { start: ['Space', 'Enter', 'KeyM'], cancel: ['Escape'], end: ['Space', 'Enter', 'Tab'] },
+    }),
   );
 
   // A widget whose module is not running is removed from the layout BEFORE
@@ -376,13 +500,23 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     () => zones.map((z) => ({ id: z.id, slot: z.slot, ...(z.orientation ? { orientation: z.orientation } : {}) })),
     [zones],
   );
+  const publishedEntries = useMemo(() => withChatRailCards(catalog.entries, caps), [catalog, caps]);
   usePublishWidgetSnapshot({
-    owner: workspace.owner, entries: catalog.entries, visible: isVisible, view: workspace.view, zones: publishedZones,
+    owner: workspace.owner, entries: publishedEntries, visible: isVisible, view: workspace.view, zones: publishedZones,
   });
 
+  const [lent, setLent] = useState<ReadonlySet<string>>(NONE_LENT);
+  const lend = useCallback((ids: readonly string[]) => {
+    setLent((old) => (old.size === ids.length && ids.every((id) => old.has(id)) ? old : new Set(ids)));
+  }, []);
+  const layoutInZones = useMemo(
+    () => (lent.size === 0 ? layoutVisible : layoutVisible.filter((w) => !lent.has(w.id))),
+    [layoutVisible, lent],
+  );
+
   const widgetsOf = useCallback(
-    (zone: ZoneId) => widgetsOfZone(layoutVisible, zone),
-    [layoutVisible],
+    (zone: ZoneId) => widgetsOfZone(layoutInZones, zone),
+    [layoutInZones],
   );
 
   const accepts = useCallback(
@@ -401,13 +535,13 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
   const storedRef = useRef(stored);
   storedRef.current = stored;
   const onRemove = useCallback(
-    (id: string) => {
+    (id: string, onUndo?: () => void) => {
       const before = mergeWorkspaceWidgets(storedRef.current, catalog.entries, workspace.view, chatZonesMounted);
       mutate((l) => removeWidget(l, id), true);
       toast(t('widgets.removed', { title: catalog.byId.get(id)?.title ?? id }), {
         action: {
           label: t('widgets.undo'),
-          onClick: () => { if (!removedRef.current.has(id)) return; mutate((l) => restoreWidget(l, before, id), true); },
+          onClick: () => { if (!removedRef.current.has(id)) return; mutate((l) => restoreWidget(l, before, id), true); onUndo?.(); },
         },
       });
     },
@@ -437,12 +571,15 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
   // is the usual cross-container move, which follows its node from one parent
   // to another; freezing the inventory during the drag would render it twice,
   // hence two nodes registered under a single id.
-  const paletteWidgets = useMemo(() => availableWidgets(layoutVisible, zones.map(z => z.id)), [layoutVisible, zones]);
+  const paletteWidgets = useMemo(() => availableWidgets(layoutInZones, zones.map(z => z.id)).filter(({ id }) => (
+    !LEGACY_CHAT_COLUMN_IDS.includes(id) || sideColumnMigration?.occupied.has(id)
+  )), [layoutInZones, zones, sideColumnMigration]);
 
   /** Mounted zone that would take the widget back, its default zone by preference. */
   const restoreTargetOf = useCallback(
     (id: string): ZoneId | null => {
-      const allowed = zones.filter((z) => admissible(id, z));
+      // The page's own places: a "Column" is filled by hand.
+      const allowed = zones.filter((z) => columnOfZone(z.id) === null && admissible(id, z));
       const preferred = catalog.byId.get(id)?.defaultZone;
       // A click putting the card into a hidden tab would make it vanish
       // before the eyes of whoever just asked for it.
@@ -489,7 +626,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     const id = widgetIdOfDrag(String(e.active.id));
     const over = e.over ? String(e.over.id) : null;
     if (!over || dragging === null) return;
-    mutate((l) => {
+    const drop = (l: WidgetLayout[]): WidgetLayout[] => {
       // Drop after the last tab: the only way to put a widget from elsewhere at the
       // end of the stack, since a tab only orders around itself.
       if (over.startsWith('tab-end:')) {
@@ -518,7 +655,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       const insertion = over.startsWith('insert:');
       const targetId = docking ? over.slice(5) : insertion ? over.slice(7) : over;
       const target = l.find((w) => w.id === targetId && !w.removed);
-      const zone = /^(rail:|zone:)/.test(over) ? over.slice(5) : target?.rail;
+      const zone = /^(rail|zone|column):/.exec(over) ? over.slice(over.indexOf(':') + 1) : target?.rail;
       if (!zone || !canDrop(id, zone) || targetId === id) return l;
       if (docking && target) {
         const grouped = dockWidget(l, id, target.id);
@@ -527,8 +664,17 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
         return resizeWidget(grouped, id, Math.max(target.hauteur, minimum), minimum);
       }
       return moveWidget(l, id, zone, target?.id ?? null);
+    };
+    mutate((l) => {
+      const next = drop(l);
+      // Let go on the dash of a column, or in one opened on the way: it comes to the front, or the widget would vanish.
+      const column = next === l ? null : columnOfZone(next.find((w) => w.id === id)?.rail ?? '');
+      return column ? showColumn(next, column.widget, column.column) : next;
     }, true);
-  }, [mutate, canDrop, dragging, catalog]);
+    // The columns of a page keep the one in front in a row of their own (`chat-rails.tsx`).
+    const landed = drop(layout).find((w) => w.id === id && !w.removed)?.rail;
+    if (landed && columnOfZone(landed) === null) zones.find((z) => z.id === landed)?.bring?.();
+  }, [mutate, canDrop, dragging, catalog, layout, zones]);
 
   const onShares = useCallback((shares: ReadonlyArray<{ id: string; percent: number }>, persist: boolean) =>
     mutate((l) => distributeHeights(l, shares), persist), [mutate]);
@@ -549,6 +695,28 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       if ('transparent' in patch) { if (patch.transparent === undefined) delete next.transparentAt; else next.transparentAt = Date.now(); }
       return next;
     }), true), [mutate]);
+  const onHideHeader = useCallback((id: string, hidden: boolean) => mutate((l) => hideWidgetHeader(l, id, hidden), true), [mutate]);
+
+  // The column may be off screen, being empty: its slot, which is its own zone, answers for it.
+  const columnTakes = useCallback((ids: readonly string[], zone: ZoneId) => (
+    ready && ids.length > 0 && ids.every((id) => catalog.byId.has(id) && admissible(id, { id: zone, slot: columnOfZone(zone) ? COLUMN_WIDGET_SLOT : zone.split('#')[0]! }))
+  ), [ready, catalog, admissible]);
+  const columnsOf = useCallback((id: string) => columnsIn(layout, id), [layout]);
+  const onColumns = useCallback((op: (l: WidgetLayout[]) => WidgetLayout[]) => mutate(op, true), [mutate]);
+  const onPlaceInColumn = useCallback((ids: readonly string[], at: ColumnPlace) => {
+    if (!columnTakes(ids, at.zone)) return false;
+    const column = columnOfZone(at.zone);
+    mutate((l) => {
+      const placed = placeInColumn(l, ids, at);
+      return column ? showColumn(placed, column.widget, column.column) : placed;
+    }, true);
+    if (!column) zones.find((z) => z.id === at.zone)?.bring?.();
+    return true;
+  }, [columnTakes, mutate, zones]);
+  const [emptyColumns, onEmptyColumns] = useState<readonly EmptyColumn[]>(NO_EMPTY_COLUMN);
+  const onRebuildColumn = useCallback((zone: ZoneId) => {
+    mutate((l) => rebuildColumn(l, workspace.view, zone, chatZonesMounted || isChatZone(zone), isVisible), true);
+  }, [mutate, workspace.view, chatZonesMounted, isVisible]);
 
   // Hover has not changed state, so Escape only dismisses the preview.
   const onDragCancel = useCallback(() => setDragging(null), []);
@@ -577,8 +745,9 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       if (id.startsWith('tab:')) return t('widgets.groupWith', { title: titleOf(id.slice(4)) });
       if (id.startsWith('dock:')) return t('widgets.groupWith', { title: titleOf(id.slice(5)) });
       if (id.startsWith('insert:')) return t('widgets.insertBefore', { title: titleOf(id.slice(7)) });
-      if (!isZoneDropId(id)) return titleOf(id);
-      const zone = zones.find((z) => zoneDropId(z.id) === id);
+      const dash = id.startsWith(COLUMN_DROP_PREFIX);
+      if (!dash && !isZoneDropId(id)) return titleOf(id);
+      const zone = zones.find((z) => (dash ? `${COLUMN_DROP_PREFIX}${z.id}` : zoneDropId(z.id)) === id);
       return zone?.label ?? '';
     },
     [zones, titleOf],
@@ -603,34 +772,50 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     () => ({
       editing, paletteOpen, setPaletteOpen, zones,
       widgetsOf,
+      lent,
+      lend,
       registerZone,
       dragging,
+      draggingTab,
       accepts,
       palette: paletteWidgets,
       widget,
+      named,
+      placement,
+      known,
+      ready,
       onRemove,
       onReplace,
       restoreTargetOf,
       onRestore,
       onMergeZone,
       onShares,
-      onSelectTab, onDetach, onStyle,
+      onSelectTab, onDetach, onStyle, onHideHeader,
+      columnTakes, onPlaceInColumn, emptyColumns, onEmptyColumns, onRebuildColumn, columnsOf, onColumns, setSideColumnsMounted, sideColumnMigration,
     }),
     [
+      known,
+      ready,
       editing, paletteOpen, zones,
       widgetsOf,
+      lent,
+      lend,
       registerZone,
       dragging,
+      draggingTab,
       accepts,
       paletteWidgets,
       widget,
+      named,
+      placement,
       onRemove,
       onReplace,
       restoreTargetOf,
       onRestore,
       onMergeZone,
       onShares,
-      onSelectTab, onDetach, onStyle,
+      onSelectTab, onDetach, onStyle, onHideHeader,
+      columnTakes, onPlaceInColumn, emptyColumns, onEmptyColumns, onRebuildColumn, columnsOf, onColumns, sideColumnMigration,
     ],
   );
 

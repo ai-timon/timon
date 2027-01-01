@@ -90,6 +90,48 @@ test('the writer changes file at midnight and past its part size, and resumes th
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('after a purge of the first parts, the writer resumes the highest part left', () => {
+  const dir = scratch();
+  try {
+    const now = new Date(2026, 9, 13, 12);
+    const write = (text: string): string => {
+      const writer = new DatedLogWriter(dir, 'daemon', () => {}, () => now, 10);
+      assert.equal(writer.write(text), true);
+      writer.close();
+      return writer.current;
+    };
+    writeFileSync(join(dir, 'daemon-2026-10-13.log'), 'first567\n');
+    writeFileSync(join(dir, 'daemon-2026-10-13.2.log'), 'second78\n');
+    writeFileSync(join(dir, 'daemon-2026-10-13.3.log'), 'third\n');
+    // Neither another kind nor another day counts as a part of this file.
+    writeFileSync(join(dir, 'desktop-2026-10-13.7.log'), '');
+    writeFileSync(join(dir, 'daemon-2026-10-12.9.log'), '');
+    assert.deepEqual(
+      purgeLogs(dir, { days: 1, maxBytes: 10 }, now),
+      ['daemon-2026-10-12.9.log', 'daemon-2026-10-13.log', 'daemon-2026-10-13.2.log'],
+    );
+
+    assert.equal(write('new\n'), 'daemon-2026-10-13.3.log');
+    assert.equal(readFileSync(join(dir, 'daemon-2026-10-13.3.log'), 'utf8'), 'third\nnew\n');
+    assert.equal(write('last\n'), 'daemon-2026-10-13.4.log', 'a full highest part opens the next one');
+    assert.equal(existsSync(join(dir, 'daemon-2026-10-13.log')), false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a line written after a purge is the newest one, and the next purge deletes older lines first', () => {
+  const dir = scratch();
+  try {
+    const now = new Date(2026, 9, 13, 12);
+    writeFileSync(join(dir, 'daemon-2026-10-13.3.log'), 'old line 3\n');
+    const writer = new DatedLogWriter(dir, 'daemon', () => {}, () => now, 10);
+    writer.write('fresh\n');
+    writer.close();
+    assert.deepEqual(readRecentLines(dir, 'daemon', 2), ['fresh', 'old line 3']);
+    assert.deepEqual(purgeLogs(dir, { days: 14, maxBytes: 10 }, now), ['daemon-2026-10-13.3.log']);
+    assert.deepEqual(readRecentLines(dir, 'daemon', 2), ['fresh']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('recent lines come newest first, across days and parts', () => {
   const dir = scratch();
   try {
@@ -110,6 +152,41 @@ test('a tail read that starts mid-file drops the cut line', () => {
     writeFileSync(file, 'aaaaaaaaaa\nbb\ncc\n');
     assert.deepEqual(tailLines(file, 5, 5), ['cc']);
     assert.deepEqual(tailLines(file, 2), ['bb', 'cc']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a tail read that starts at or before a blank line keeps the first whole line', () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, 'daemon.log');
+    writeFileSync(file, 'old-line-1234567890\n\nonly-valid-line\n');
+    assert.deepEqual(tailLines(file, 5, 17), ['only-valid-line']);
+    writeFileSync(file, 'abcdef\n\nvalid-1\nvalid-2\n');
+    assert.deepEqual(tailLines(file, 5, 'def\n\nvalid-1\nvalid-2\n'.length), ['valid-1', 'valid-2']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a tail read of a CRLF file keeps the first whole line, even when it starts between CR and LF', () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, 'daemon.log');
+    writeFileSync(file, 'old-line-1234567890\r\n\r\nonly-valid-line\r\n');
+    const valid = 'only-valid-line\r\n';
+    for (const before of ['\n', '\r\n', '\n\r\n', '\r\n\r\n', '890\r\n\r\n']) {
+      assert.deepEqual(tailLines(file, 5, before.length + valid.length), ['only-valid-line'], JSON.stringify(before));
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a tail without a line break is only a fragment, a file read whole loses nothing', () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, 'daemon.log');
+    writeFileSync(file, 'one-long-line-without-end');
+    assert.deepEqual(tailLines(file, 5, 8), []);
+    assert.deepEqual(tailLines(file, 5), ['one-long-line-without-end']);
+    writeFileSync(file, '\nfirst\n\nsecond\n');
+    assert.deepEqual(tailLines(file, 5, statSync(file).size), ['first', 'second']);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

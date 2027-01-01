@@ -83,7 +83,7 @@ export function SettingsRow({
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] font-medium leading-snug" title={setting.key}>{label}</span>
           {setting.overridden && !locked && (
-            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+            <span className="rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning">
               {t('settingsPage.modified')}
             </span>
           )}
@@ -152,7 +152,7 @@ export function SettingsRow({
                 onChange={(e) => onDraft(setting.key, e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && canSave) void onSave(setting.key, current); }}
                 className={cn(
-                  'h-7 rounded-md border border-border bg-background px-2 text-[12px] tabular-nums [@media_(pointer:coarse)]:text-[16px]',
+                  'h-7 rounded-md border border-border bg-field-page px-2 text-[12px] tabular-nums [@media_(pointer:coarse)]:text-[16px]',
                   setting.type === 'string' ? 'w-56 max-w-full' : 'w-28',
                   rangeError !== null && 'border-destructive',
                   locked && 'opacity-50',

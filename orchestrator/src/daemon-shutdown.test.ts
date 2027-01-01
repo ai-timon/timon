@@ -70,6 +70,56 @@ test('a release that never settles does not hold the stop: the daemon exits afte
   r.uninstall();
 });
 
+/** Runs a stop that cannot finish and returns what it logged, once it has exited. */
+async function outOfTime(opts: {
+  steps?: readonly ShutdownStep[];
+  release?: () => Promise<void>;
+  pendingModules?: () => readonly string[];
+}): Promise<string[]> {
+  const proc = new EventEmitter();
+  const lines: string[] = [];
+  let exited!: () => void;
+  const done = new Promise<void>((resolve) => { exited = resolve; });
+  const uninstall = installDaemonShutdown({
+    proc, signals: ['SIGTERM'], graceMs: 20, exit: () => exited(), log: (line) => { lines.push(line); },
+    steps: () => opts.steps ?? [], release: opts.release ?? (() => {}),
+    ...(opts.pendingModules ? { pendingModules: opts.pendingModules } : {}),
+  });
+  proc.emit('SIGTERM', 'SIGTERM');
+  await done;
+  uninstall();
+  return lines.filter((line) => line.includes('still waiting'));
+}
+
+test('a step that never settles is named in the log, and the daemon still exits', async () => {
+  const takeBack = onDaemonShutdown(() => {}, 'mission scope sweep');
+  const hung: ShutdownStep = () => new Promise<void>(() => {});
+  const named = onDaemonShutdown(hung, 'hung step');
+  const [line, ...rest] = await outOfTime({ steps: [hung] });
+  assert.match(line!, /still waiting for the step "hung step" after 20 ms, exiting anyway/);
+  assert.match(line!, /still open: \S/);
+  assert.deepEqual(rest, []);
+  takeBack();
+  named();
+});
+
+test('a release that never settles logs the modules not released', async () => {
+  const [line] = await outOfTime({ release: () => new Promise<void>(() => {}), pendingModules: () => ['terminal', 'db'] });
+  assert.match(line!, /still waiting for the module release after 20 ms.*modules not released: terminal, db/);
+});
+
+test('a failing report is no reason to stay', async () => {
+  const lines = await outOfTime({
+    release: () => new Promise<void>(() => {}),
+    pendingModules: () => { throw new Error('tree gone'); },
+  });
+  assert.deepEqual(lines, []);
+});
+
+test('a stop that finishes in time reports nothing pending', async () => {
+  assert.deepEqual(await outOfTime({}), []);
+});
+
 test('a step or a release that throws is no reason to exit otherwise than 0', async () => {
   const order: string[] = [];
   const r = run({
@@ -165,12 +215,13 @@ test('each system listens for what it actually delivers, never SIGHUP where nohu
   assert.deepEqual(stopSignalsFor('win32'), ['SIGINT', 'SIGBREAK', 'SIGHUP']);
 });
 
-test('the daemon installs its stop before the boot, and resources-guard no longer exits on its own', () => {
+test('the daemon installs its stop before the boot, and the scope sweep is one of its steps', () => {
   const boot = readFileSync(new URL('./kernel-boot.ts', import.meta.url), 'utf8');
   const install = boot.indexOf('installDaemonShutdown({');
   assert.ok(install > 0 && install < boot.indexOf('root = await boot()'));
   assert.match(boot, /signals: stopSignalsFor\(process\.platform\)/);
-  const guard = readFileSync(new URL('./plugins-bundled/resources-guard/index.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(guard, /process\.(on|exit)\(/);
-  assert.match(guard, /onDaemonShutdown\(/);
+  // Registered by the boot, whatever plugin is installed: no agent outlives the daemon that read it.
+  assert.match(boot, /onDaemonShutdown\(\(\) => sweepMissionScopes\('shutdown'\), 'mission scope sweep'\)/);
+  const guard = readFileSync(new URL('../../plugins/resources-guard/src/index.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(guard, /process\.(on|exit)\(|stopMissionScopes/);
 });

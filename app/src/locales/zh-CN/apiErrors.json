@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "此通话球体样式无效。",
     "account_link_not_found": "此插件关联不存在，或不属于你。",
     "account_link_already_accepted": "此请求已被接受。",
     "account_link_ended": "此请求已被撤回或已答复。",
@@ -31,6 +32,7 @@
     "agent_name_taken": "已存在名为 {name} 的智能体。仅大小写或重音编码不同的名称视为同一个智能体。",
     "mission_not_found": "此任务会话已不存在。",
     "mission_not_running": "此任务会话没有正在运行的智能体。",
+    "mission_report_refused": "此任务会话没有可上报的结果。",
     "todo_not_found": "此想法已不存在。",
     "pipeline_not_found": "未找到流水线。",
     "pipeline_read_only": "这是系统共享流水线，只有超级管理员可以修改或删除。",
@@ -63,6 +65,7 @@
     "attachment_invalid": "附件无效。",
     "attachment_not_found": "未找到附件。",
     "attachment_write_failed": "无法保存文件。请重试。",
+    "todo_other_project": "此想法属于另一个项目。本对话只能打开其所在项目中想法的文件。",
     "sha_invalid": "提交 ID 必须包含 7 到 40 个十六进制字符。",
     "task_not_mergeable": "只有代码任务或合并任务才能标记为已合并。",
     "task_delete_failed": "无法删除任务。请重试。",

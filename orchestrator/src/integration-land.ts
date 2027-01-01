@@ -45,6 +45,7 @@ import { advanceBaseByReference } from './git-integration.js';
 import { getHost } from './host/index.js';
 import type { ExecResult } from './host/types.js';
 import { concludeMerged, mergeCommitOf, type Notify } from './integration-poller.js';
+import { jobTasks, jobTasksUnderWay, UNDER_WAY, type JobRef } from './job-tasks.js';
 import {
   openPullRequest, pushIntegrationUpdate, type PrOpenDeps, type PrOpenOutcome, type PrOpenRefusalCode,
 } from './pr-open.js';
@@ -108,7 +109,6 @@ function refuse(status: number, code: LandRefusalCode, reason: string, files?: s
 }
 
 const SHA = /^[0-9a-f]{40,64}$/;
-const UNDER_WAY: ReadonlySet<TaskRow['status']> = new Set(['PENDING', 'IN_PROGRESS']);
 
 async function git(cwd: string, args: string[], timeout = 30_000): Promise<ExecResult> {
   try {
@@ -126,28 +126,6 @@ async function refSha(repo: string, ref: string): Promise<string | null> {
 
 async function isAncestor(repo: string, ancestor: string, descendant: string): Promise<boolean> {
   return (await git(repo, ['merge-base', '--is-ancestor', ancestor, descendant])).code === 0;
-}
-
-type JobRef = Pick<IntegrationRow, 'branch' | 'project' | 'series_id'>;
-
-/** The tasks of the job: on its branch, or in its series and not given a base yet. */
-function jobTasks(row: JobRef): TaskRow[] {
-  const found = new Map<string, TaskRow>();
-  for (const t of dbApi.listTasksByBaseBranch(row.branch)) {
-    if (!row.project || !t.project || t.project === row.project) found.set(t.id, t);
-  }
-  if (row.series_id) {
-    for (const t of dbApi.listTasksBySeries(row.series_id)) {
-      const sameProject = !row.project || !t.project || t.project === row.project;
-      if (sameProject && (!t.base_branch || t.base_branch === row.branch)) found.set(t.id, t);
-    }
-  }
-  return [...found.values()];
-}
-
-/** The tasks of the job still waiting or running. */
-export function jobTasksUnderWay(row: JobRef): TaskRow[] {
-  return jobTasks(row).filter((t) => UNDER_WAY.has(t.status));
 }
 
 /**
@@ -171,17 +149,18 @@ export type KeptState = {
 };
 
 /**
- * The planner records one choice per series, its latest job's. An earlier job
- * of the same series (a pilot plans job after job) reads its own end from its
- * tasks: a last task that lands it (`--landing`) means `merge`, none means the
- * work was kept on the branch.
+ * The planner records one choice per job branch of a series. A job whose
+ * branch it has no record of, in a series it planned (an earlier job recorded
+ * before a series could hold several), reads its own end from its tasks: a
+ * last task that lands it (`--landing`) means `merge`, none means the work was
+ * kept on the branch.
  */
 function finishOf(view: JobRef): KeptState['finish'] {
-  const planned = view.series_id ? dbApi.getSeriesPlanLanding(view.series_id) : undefined;
-  if (!planned) return null;
-  if (planned.branch && planned.branch !== view.branch) {
-    return jobTasks(view).some((t) => t.landing) ? 'merge' : 'keep';
-  }
+  if (!view.series_id) return null;
+  const rows = dbApi.listSeriesPlanLandings(view.series_id);
+  if (rows.length === 0) return null;
+  const planned = rows.find((r) => r.branch === view.branch);
+  if (!planned) return jobTasks(view).some((t) => t.landing) ? 'merge' : 'keep';
   return planned.finish === 'merge' || planned.finish === 'keep' ? planned.finish : null;
 }
 

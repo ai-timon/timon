@@ -17,6 +17,7 @@ below exist for that reason.
 - **A translation?** Follow [CONTRIBUTING-TRANSLATIONS.md](CONTRIBUTING-TRANSLATIONS.md):
   you edit JSON files, you never touch TypeScript.
 - **A vulnerability?** Never in an issue: see [SECURITY.md](SECURITY.md).
+- **Using an AI coding agent?** See [contrib/skills/timon-pr-contrib/SKILL.md](contrib/skills/timon-pr-contrib/SKILL.md) for a reusable PR workflow and checklist.
 
 Your first pull request asks you to sign the [Contributor Licence
 Agreement](CLA.md), once, with a comment. [LICENSING.md](LICENSING.md)
@@ -46,6 +47,12 @@ reload on Linux, macOS and Windows, and for the fixed build used by Docker.
 Every feature is a plugin: the daemon side is a [Cordis](https://www.npmjs.com/package/@deepseek-ai/cordis)
 plugin, the screen side a slot occupant. A new surface registers in a slot; it
 is never wired into a component by hand.
+
+A module that can be switched off must also be removable, so nothing outside it
+imports its files: go through a service, an event, a slot or a shared contract.
+The imports and import cycles that predate this rule are listed in
+`scripts/module-boundaries.json`, a list that only shrinks. After a change of
+imports, `node scripts/module-boundaries.mjs` says what differs from it.
 
 ## Checks
 
@@ -94,7 +101,8 @@ example of it, a proper name) carries `french-ok: <reason>` on its line or one
 of the two above; a plugin's own `fr` translation table needs nothing.
 
 **Interface.** No monospace font outside code, no horizontal separator lines
-(`divide-y`, `border-t` between blocks, `<hr>`), no vertical line between two
+(`divide-y`, `border-t` between blocks, `<hr>`; the one exception is the faint
+line `SettingsSection` draws between the rows of a settings group), no vertical line between two
 side-by-side areas: areas are islands separated by spacing.
 `app/src/lib/ui-style-rules.test.ts` checks it.
 
@@ -114,6 +122,11 @@ licence and its attack surface: justify it in the pull request.
   `changes/README.md`). Do not edit `CHANGELOG.md`: the release writes it from
   the fragments, and two pull requests then never conflict on it. A change that
   alters what users do also updates `public-docs/`.
+- **A visible change comes with a screenshot.** If your pull request changes
+  anything a user can see, its description must show it: before and after for
+  an existing screen, desktop and phone when the layout differs, a short video
+  for an animation or a gesture. Use a test home with made-up data: no names,
+  emails, keys or private paths. A pull request without it is not reviewed.
 - Do not bump versions: releases are cut by the maintainers, as described in
   [`RELEASING.md`](RELEASING.md).
 - Every change reaches `main` through a pull request, the maintainers' own

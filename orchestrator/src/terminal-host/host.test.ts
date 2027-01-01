@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync } from 'node:fs';
-import { createServer, connect, type Server, type Socket } from 'node:net';
+import { createServer, connect, Socket, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HostConnectError, HostLink, HostRequestError } from './client.js';
@@ -271,11 +271,42 @@ test('an oversized line ends the connection', async () => {
   }
 });
 
+test('an oversized line that arrives with its newline ends the connection unread', () => {
+  // The chunk is emitted by hand: a real pipe may cut it before the newline,
+  // where the check on the unfinished rest already closes the connection.
+  const lineOf = (bytes: number): string => {
+    const empty = JSON.stringify({ t: 'in', data: '' });
+    return JSON.stringify({ t: 'in', data: 'x'.repeat(bytes - empty.length) });
+  };
+  const receive = (chunk: string): { frames: number; destroyed: boolean } => {
+    const socket = new Socket();
+    let frames = 0;
+    readFrames(socket, () => { frames++; });
+    socket.emit('data', chunk);
+    const { destroyed } = socket;
+    socket.destroy();
+    return { frames, destroyed };
+  };
+  assert.deepEqual(receive(`${lineOf(MAX_LINE_BYTES)}\n`), { frames: 1, destroyed: false });
+  assert.deepEqual(receive(`${lineOf(MAX_LINE_BYTES + 1)}\n`), { frames: 0, destroyed: true });
+  // The frames before the oversized line are still delivered, those after are not.
+  assert.deepEqual(receive(`{"t":"a"}\n${lineOf(MAX_LINE_BYTES + 1)}\n{"t":"b"}\n`), { frames: 1, destroyed: true });
+});
+
 test('output chunks never split a surrogate pair', () => {
   const text = `${'a'.repeat(3)}😀${'b'.repeat(3)}`;
   const parts = chunksOf(text, 4);
   assert.equal(parts.join(''), text);
   for (const p of parts) assert.doesNotMatch(p, /[\uD800-\uDBFF]$/);
+});
+
+test('output chunks always move forward, even with a size smaller than a surrogate pair', () => {
+  const pair = '\uD83D\uDE00';
+  assert.deepEqual(chunksOf(`a${pair}b`, 2), ['a', pair, 'b']);
+  assert.deepEqual(chunksOf(`${pair}a`, 1), [pair, 'a']);
+  assert.deepEqual(chunksOf(`a${pair}${pair}`, 1), ['a', pair, pair]);
+  assert.deepEqual(chunksOf(`${pair}a`, 0), [pair, 'a']);
+  assert.deepEqual(chunksOf('ab', -1), ['a', 'b']);
 });
 
 test('endpoints: a pipe per instance on Windows, a short private folder when the socket path is too long', () => {

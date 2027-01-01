@@ -28,8 +28,9 @@ import {
   type AcpContentBlock, type AcpElicitationResponse, type AcpSessionMcpServer, type AcpPermissionOption, type AcpPermissionRequest,
   type AcpPermissionResponse, type AcpRecord,
 } from './transport.js';
+import { redactText } from '../../secrets/redact.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
-import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName } from './events.js';
+import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName, type AcpTurnOutcome } from './events.js';
 import { acpExtensionCards, type AcpExtensionCards, type AcpExtensionHandler, type AcpPermissionHook } from './extensions.js';
 import type { PermissionMode } from '../permission-models.js';
 import { announcedAdditionalDirectories } from './additional-dirs.js';
@@ -197,16 +198,24 @@ function clip(text: string): string {
   return one.length > MAX_ERROR_CHARS ? `${one.slice(0, MAX_ERROR_CHARS)}…` : one;
 }
 
-/** Why the agent refused a setting, for the chat: its message, and the
- *  `data.details` it may put the actual reason in (Kimi Code answers a model
- *  it no longer has with "Internal error" and the reason there). */
+/**
+ * What the agent adds to its error (`data`, or its `details`). The ACP SDK answers any exception as
+ * "Internal error" and leaves the cause there: without it the chat only shows those two words.
+ */
+function errorDetails(err: AcpRpcError): string | null {
+  const details = str(err.data) ?? str(asRecord(err.data)?.details);
+  return details && !err.message.includes(details) ? redactText(details) : null;
+}
+
+/** What the agent answered instead of doing it, for the chat: its message, then the cause it left beside. */
 function refusal(err: AcpRpcError): string {
-  const details = str(asRecord(err.data)?.details);
-  return clip(details && !err.message.includes(details) ? `${err.message}: ${details}` : err.message);
+  const details = errorDetails(err);
+  return clip(details ? `${err.message}: ${details}` : err.message);
 }
 
 function describe(err: unknown): string {
-  if (err instanceof AcpRpcError || err instanceof AcpTransportError) return clip(err.message);
+  if (err instanceof AcpRpcError) return refusal(err);
+  if (err instanceof AcpTransportError) return clip(err.message);
   return 'the agent session failed unexpectedly';
 }
 
@@ -833,18 +842,17 @@ export class AcpSessionDriver implements SessionDriver {
         this.stuck = true;
         this.settle(turn, this.mapper.finishTurn({
           stopReason: 'cancelled',
-          ...(turn.timedOut ? { error: this.timeoutMessage() } : {}),
+          ...this.idleOutcome(turn),
         }));
         return { stopReason: 'cancelled' };
       }
       let stopReason = won.stopReason;
-      let error = turn.timedOut ? this.timeoutMessage() : undefined;
+      let error: string | undefined;
       if (compaction && stopReason === 'end_turn') {
         const ended = await this.compactionEnd(compaction);
         const notice = compaction.notice;
         if (ended === 'stopped') {
           stopReason = 'cancelled';
-          if (turn.timedOut) error = this.timeoutMessage();
         } else if (ended === 'timeout') {
           error = 'the agent did not say its compaction ended: the turn was closed, the compaction may still finish in the agent';
         } else if (notice?.state === 'done') {
@@ -854,6 +862,7 @@ export class AcpSessionDriver implements SessionDriver {
       this.settle(turn, this.mapper.finishTurn({
         stopReason,
         usage: won.usage,
+        ...this.idleOutcome(turn),
         ...(error ? { error } : {}),
       }));
       return { stopReason };
@@ -867,7 +876,9 @@ export class AcpSessionDriver implements SessionDriver {
         this.settle(turn, this.mapper.finishTurn({ stopReason: 'cancelled' }));
         throw new Error(message);
       }
-      this.settle(turn, this.mapper.finishTurn({ error: message }));
+      // An agent may answer the cancel of a silent turn with an error, or die of
+      // it: its own words stay, the silence is still what ended the turn.
+      this.settle(turn, this.mapper.finishTurn({ ...this.idleOutcome(turn), error: message }));
       // The agent answered with an error but is still there: the turn failed,
       // the session did not. A dead one is the runner's to handle.
       if (this.transport.alive) return { stopReason: 'error' };
@@ -919,6 +930,15 @@ export class AcpSessionDriver implements SessionDriver {
     return 'the agent produced nothing for too long: the turn was stopped';
   }
 
+  private idleLimit(): number {
+    return this.opts.turnIdleTimeoutMs ?? DEFAULT_TURN_IDLE_MS;
+  }
+
+  /** What a turn stopped for its silence adds to its outcome; nothing for any other. */
+  private idleOutcome(turn: Turn): Pick<AcpTurnOutcome, 'error' | 'idleTimeoutMs'> {
+    return turn.timedOut ? { error: this.timeoutMessage(), idleTimeoutMs: this.idleLimit() } : {};
+  }
+
   private buildPrompt(text: string, images?: ImageAttachment[]): AcpContentBlock[] {
     const blocks: AcpContentBlock[] = [];
     if (!this.systemSent) {
@@ -951,6 +971,9 @@ export class AcpSessionDriver implements SessionDriver {
   /** Asks the agent to stop, and gives up waiting if it does not. */
   private stop(turn: Turn): void {
     turn.cancelled = true;
+    // Left armed, it could fire during the grace period and pass a stop someone
+    // asked for off as a silent agent.
+    if (turn.idleTimer) { clearTimeout(turn.idleTimer); turn.idleTimer = null; }
     // Past the agent's reply to a compaction there is no prompt left to cancel: only the wait ends.
     if (turn.compaction?.wake) {
       turn.compaction.wake('stopped');
@@ -986,7 +1009,7 @@ export class AcpSessionDriver implements SessionDriver {
     const turn = this.turn;
     if (!turn) return;
     if (turn.idleTimer) { clearTimeout(turn.idleTimer); turn.idleTimer = null; }
-    const limit = this.opts.turnIdleTimeoutMs ?? DEFAULT_TURN_IDLE_MS;
+    const limit = this.idleLimit();
     if (limit <= 0 || this.pendingPermissions > 0 || turn.cancelled) return;
     turn.idleTimer = setTimeout(() => {
       turn.timedOut = true;

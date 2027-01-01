@@ -29,7 +29,7 @@ const HOST = 'api.example.test';
 const WILDCARD = '*.cdn.example.test';
 const SPAWN = { kind: 'missions:spawn' };
 // The quota every plugin shares, listed with the spawn right (the defaults).
-const QUOTA = { max: 5, windowMs: 3_600_000 };
+const QUOTA = { max: 5, sharedMax: 5, windowMs: 3_600_000 };
 const HTTP = { kind: 'http:outbound', host: HOST };
 const TOKEN = 'daemon-permission-test-token';
 const MISSION_TOKEN = 'mission-permission-test-token';
@@ -135,6 +135,7 @@ test('all endpoints require a superadmin session', async () => {
     assert.equal((await call(POLICY, SPAWN, auth)).status, status);
     assert.equal((await call(RIGHTS, undefined, auth)).status, status);
     assert.equal((await call(`${RIGHTS}/withdraw`, SPAWN, auth)).status, status);
+    assert.equal((await call(`${RIGHTS}/spawn-limit`, { limit: 'unlimited' }, auth)).status, status);
     assert.equal((await call(KANBAN_POLICY, { ...KANBAN, project: 'alpha' }, auth)).status, status);
     assert.equal((await call(`${KANBAN_RIGHTS}/withdraw`, { ...KANBAN, project: 'alpha' }, auth)).status, status);
     assert.equal((await call(KANBAN_RIGHTS, undefined, auth)).status, status);

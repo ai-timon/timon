@@ -16,6 +16,8 @@ import {
   insertAt,
   readIslandTree,
   setLeafGlassScope,
+  setLeafHeaderHidden,
+  setTabLook,
   type IslandParams,
   type IslandTree,
 } from './island-tree';
@@ -97,7 +99,8 @@ test('an island that keeps its id keeps the glass its menu chose; a new one foll
   const page = current.focus!;
   current = insertAt(current, page, 'right', { type: TERMINAL, params: { scope: null, sessionId: 's1' } }).tree;
   const shells = collectLeaves(current.root)[1]!.id;
-  current = setLeafGlassScope(current, shells, 'widgets').tree;
+  current = setLeafHeaderHidden(setLeafGlassScope(current, shells, 'widgets').tree, shells, true).tree;
+  current = setTabLook(current, collectLeaves(current.root)[1]!.active, { transparent: true }).tree;
   const proposal = parseIslandsProposal({
     view: '/',
     layout: { root: { dir: 'row', children: [{ tabs: [term('s1')] }, { tabs: [term('s2')] }, { tabs: [{ type: HOST_ROUTE }] }] } },
@@ -105,6 +108,8 @@ test('an island that keeps its id keeps the glass its menu chose; a new one foll
   const leaves = collectLeaves(applyIslandsProposal(proposal, current, types).tree!.root);
   assert.equal(leaves[0]!.id, shells);
   assert.equal(leaves[0]!.glassScope, 'widgets');
+  assert.deepEqual(leaves.map((leaf) => leaf.headerHidden), [true, undefined, undefined], 'and its hidden header');
+  assert.deepEqual(leaves.map((leaf) => leaf.tabs[0]!.look), [{ transparent: true }, undefined, undefined], 'and the look of its tab');
   assert.equal(leaves[1]!.glassScope, undefined);
   assert.equal(leaves[2]!.glassScope, undefined);
 });
@@ -136,13 +141,22 @@ test('a whole layout keeps the popups; a popup tab the layout names moves into i
   assert.ok(tree.floats!.find((f) => f.leaf.tabs[0]!.content.params.sessionId === 's9')!.pinned);
 });
 
-test('a content its type refuses is left out, by title', () => {
+test('a refused tab invalidates the whole proposal and names the content', () => {
   const proposal = parseIslandsProposal({
     view: '/', layout: { root: { dir: 'row', children: [{ tabs: [{ type: HOST_ROUTE }] }, { tabs: [{ type: TERMINAL, params: {} }] }] } },
   })!;
   const out = applyIslandsProposal(proposal, defaultIslandTree(), types);
   assert.deepEqual(out.dropped, ['Terminal']);
-  assert.equal(collectLeaves(out.tree!.root).length, 1);
+  assert.equal(out.tree, null);
+});
+
+test('an untouched workspace has a stable target before its tree is stored', () => {
+  const workspaceKey = 'v2.1234567890abcdef1234567890abcdef12345678';
+  const current = readIslandTree(null, { workspaceKey });
+  const open = parseIslandsProposal({ view: '/chat', open: { content: term('a'), edge: 'right', island: current.focus } })!;
+  const reloaded = readIslandTree(null, { workspaceKey });
+  assert.equal(reloaded.focus, current.focus);
+  assert.equal(collectLeaves(applyIslandsProposal(open, reloaded, types).tree!.root).length, 2);
 });
 
 test('`open` goes through the drag\'s operations: a split, a tab, an open session moved', () => {

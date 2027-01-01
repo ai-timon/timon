@@ -168,21 +168,35 @@ export function applyBackfillDecisions(
   };
   let coreActive = rules.filter((r) => r.tier === 'core').length;
   const stats = { updated: 0, merged: 0, archived: 0, kept: 0 };
+  // `rules` is a snapshot: what this pass already did to a rule is tracked here.
+  const processed = new Set<number>();
+  const archived = new Set<number>();
+  const archive = (rule: MemoryRuleRow): void => {
+    fresh(rule.id, { status: 'archived' });
+    archived.add(rule.id);
+    if (rule.tier === 'core') coreActive = Math.max(0, coreActive - 1);
+  };
   for (const d of decisions) {
-    const rule = byId.get(d.id)!;
+    // The model may repeat an id (the first decision wins) or invent one.
+    if (processed.has(d.id)) continue;
+    const rule = byId.get(d.id);
+    if (!rule) continue;
+    processed.add(d.id);
     const audit = { runId, scope, project: slug, agent: null as string | null };
     if (d.action === 'keep') { stats.kept++; continue; }
     if (d.action === 'archive') {
-      fresh(d.id, { status: 'archived' });
+      archive(rule);
       dbApi.logMemoryAudit({ ...audit, action: 'archive', ruleId: d.id, candidateText: rule.text, rationale: d.rationale ?? null });
       stats.archived++;
       continue;
     }
     if (d.action === 'merge') {
       const into = d.intoId != null ? byId.get(d.intoId) : undefined;
-      if (!into || into.id === d.id) { stats.kept++; continue; }
+      // Merged into an attended-only rule, a rule for every mission would be lost to the unattended ones.
+      // Merged into a rule this pass archived (mutual or chained merges), both would be gone.
+      if (!into || into.id === d.id || archived.has(into.id) || (into.attended_only && !rule.attended_only)) { stats.kept++; continue; }
       dbApi.bumpRuleSupport(into.id, rule.support || 1);
-      fresh(d.id, { status: 'archived' });
+      archive(rule);
       dbApi.logMemoryAudit({ ...audit, action: 'merge', ruleId: d.id, targetRuleId: into.id, candidateText: rule.text, rationale: d.rationale ?? null });
       stats.merged++;
       continue;
@@ -209,6 +223,9 @@ export function applyBackfillDecisions(
       }
     }
     if (Object.keys(patch).length === 0) { stats.kept++; continue; }
+    // `coreActive` counts the core rules of this scope: a demoted or moved one frees its slot.
+    const moved = patch.scope !== undefined && (patch.scope !== scope || (patch.project ?? null) !== slug);
+    if (rule.tier === 'core' && (patch.tier === 'normal' || moved)) coreActive = Math.max(0, coreActive - 1);
     fresh(d.id, patch);
     const act = patch.scope || patch.project !== undefined ? 'rescope' : 'retier';
     dbApi.logMemoryAudit({ ...audit, action: act, ruleId: d.id, candidateText: rule.text, rationale: d.rationale ?? null });

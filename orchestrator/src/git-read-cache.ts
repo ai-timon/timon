@@ -24,7 +24,15 @@ export class GitReadCache<T> {
       if (this.entries.get(key) === entry) this.entries.delete(key);
     };
     void result.then((value) => {
-      if (cacheable(value)) entry.expires = Date.now() + READ_TTL_MS;
+      let keep = false;
+      try {
+        keep = cacheable(value);
+      } catch {
+        // The caller has its value; a throw here only means it must not be kept.
+        // Caught in place, not by a chained catch, so that the entry is gone
+        // before the caller resumes.
+      }
+      if (keep) entry.expires = Date.now() + READ_TTL_MS;
       else forget();
     }, forget);
     return result;

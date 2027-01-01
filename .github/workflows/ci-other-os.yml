@@ -1,0 +1,139 @@
+# The daemon and app suites on macOS and Windows, on every push to main and by
+# hand (Actions tab, "Run workflow") on a branch. ci.yml runs the same suites on
+# Linux, the system that gates the merge.
+#
+# A workflow of its own, not jobs of ci.yml: `continue-on-error` only covers a
+# job that started, so a macOS part GitHub found no runner for turned the whole
+# CI run of main red with every Linux check green. Here it only marks this run.
+#
+# Every suite runs, whatever the push brings: no pull request runs these two
+# systems, they held the slowest runners. No secret is used: the jobs build and
+# test only.
+name: CI (macOS and Windows)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Its own group: sharing the one of ci.yml, each would cancel the other.
+concurrency:
+  group: ci-other-os-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The steps are those of the job of the same name in ci.yml, without the ones
+  # a documentation-only pull request needs (scripts/ci-changes.test.mjs holds
+  # the two together). Fewer parts than Linux: they would hold the runners the
+  # pull requests wait for. They report without blocking until their suites have
+  # been green for a while.
+  daemon:
+    name: ${{ matrix.os }} · daemon tests, part ${{ matrix.shard }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        shard: [1, 2]
+    env:
+      NODE_ENV: test
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # The runner context is not available in a job's env: the temporary home is set from a step.
+      - name: Temporary Timon home
+        shell: bash
+        run: echo "TIMON_HOME=${RUNNER_TEMP}/timon-home" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            orchestrator/package-lock.json
+            app/package-lock.json
+            desktop/package-lock.json
+
+      - name: Install the daemon
+        working-directory: orchestrator
+        run: npm ci --include=dev
+
+      - name: Install the web app
+        working-directory: app
+        run: npm ci --include=dev
+
+      # Daemon tests import desktop/src and the agent-import plugin, which carry their own dependencies.
+      - name: Install the desktop app
+        working-directory: desktop
+        run: npm ci --include=dev --ignore-scripts
+
+      - name: Install the agent-import plugin
+        working-directory: plugins/agent-import
+        run: npm install --no-audit --no-fund --ignore-scripts
+
+      - name: Typecheck the daemon
+        # Checked once, by the first part.
+        if: matrix.shard == 1
+        working-directory: orchestrator
+        run: npx tsc --noEmit
+
+      - name: Portability
+        # Checked once, by the first part.
+        if: matrix.shard == 1
+        run: node scripts/check-portability.mjs
+
+      - name: Test the daemon
+        working-directory: orchestrator
+        run: npm test -- --test-shard=${{ matrix.shard }}/2
+
+  app:
+    name: ${{ matrix.os }} · app tests, part ${{ matrix.shard }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        shard: [1]
+    env:
+      NODE_ENV: test
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # The runner context is not available in a job's env: the temporary home is set from a step.
+      - name: Temporary Timon home
+        shell: bash
+        run: echo "TIMON_HOME=${RUNNER_TEMP}/timon-home" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            orchestrator/package-lock.json
+            app/package-lock.json
+            desktop/package-lock.json
+
+      - name: Install the daemon
+        working-directory: orchestrator
+        run: npm ci --include=dev
+
+      - name: Install the web app
+        working-directory: app
+        run: npm ci --include=dev
+
+      - name: Typecheck the web app
+        # Checked once, by the first part.
+        if: matrix.shard == 1
+        working-directory: app
+        run: npm run typecheck
+
+      - name: Test the web app
+        working-directory: app
+        run: npm test -- --test-shard=${{ matrix.shard }}/1

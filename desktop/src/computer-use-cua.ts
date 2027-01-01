@@ -151,6 +151,25 @@ export function cuaVersionAtLeast(version: number[], minimum: string): boolean {
   return true;
 }
 
+/** What the installed driver calls things: tools and arguments were renamed, then removed, between releases. */
+export interface CuaProtocol {
+  /** 0.82: `get_window_state` takes `max_image_dimension`; `max_dimension` is refused as unknown. */
+  maxImageDimension: boolean;
+  /**
+   * 0.86: `get_screen_size`, `get_cursor_position`, `double_click`, `move_cursor` and the `set_agent_cursor_*`
+   * tools are gone, replaced by `get_desktop_state`, `click` and `set_agent_cursor`.
+   */
+  modernTools: boolean;
+  /** 0.87: a move without a press is `hover`; `click` no longer takes `button: "none"`. */
+  hoverTool: boolean;
+}
+
+/** The names a driver of this version understands. An unknown version gets the oldest ones. */
+export function cuaProtocol(version: number[] | null): CuaProtocol {
+  const since = (minimum: string): boolean => version !== null && cuaVersionAtLeast(version, minimum);
+  return { maxImageDimension: since('0.82.0'), modernTools: since('0.86.0'), hoverTool: since('0.87.0') };
+}
+
 // ── Effects, injectable ─────────────────────────────────────────────────────
 
 export interface CuaRunResult { code: number | null; stdout: string }
@@ -255,6 +274,10 @@ export class CuaClient {
   private readonly minVersion: string;
   private binary: string | null = null;
   private prepared: Promise<string> | null = null;
+  private currentProtocol: CuaProtocol = cuaProtocol(null);
+
+  /** The tool names of the installed driver, known once `ready()` has read its version. */
+  get protocol(): CuaProtocol { return this.currentProtocol; }
 
   constructor(deps: CuaDeps = realCuaDeps(), options: CuaClientOptions = {}) {
     this.deps = deps;
@@ -285,6 +308,17 @@ export class CuaClient {
         searched: cuaBinaryCandidates(this.deps.environment),
       });
     }
+    // Before the daemon is probed: the probe itself depends on the version.
+    await this.readVersion(binary);
+    await this.forceTelemetryOff(binary);
+    await this.ensureDaemon(binary);
+    await this.checkPermissionOwner(binary);
+    this.binary = binary;
+    return binary;
+  }
+
+  /** Refuses a driver older than the minimum, and keeps the protocol of the one that is installed. */
+  private async readVersion(binary: string): Promise<void> {
     const version = await this.deps.run(binary, ['--version'], 10_000);
     const parsed = parseCuaVersion(version.stdout);
     if (!parsed || !cuaVersionAtLeast(parsed, this.minVersion)) {
@@ -292,11 +326,7 @@ export class CuaClient {
         hint: 'Update it with `cua-driver update --apply`.',
       });
     }
-    await this.forceTelemetryOff(binary);
-    await this.ensureDaemon(binary);
-    await this.checkPermissionOwner(binary);
-    this.binary = binary;
-    return binary;
+    this.currentProtocol = cuaProtocol(parsed);
   }
 
   /**
@@ -356,7 +386,8 @@ export class CuaClient {
 
   private async ping(): Promise<boolean> {
     try {
-      await this.rawCall('get_screen_size', {}, 3_000);
+      if (this.protocol.modernTools) await this.rawCall('get_desktop_state', { metadata_only: 'display' }, 3_000);
+      else await this.rawCall('get_screen_size', {}, 3_000);
       return true;
     } catch (err) {
       if (err instanceof CuaError && err.code === 'refused') return true; // it answered
@@ -381,6 +412,8 @@ export class CuaClient {
     } catch (err) {
       if (!(err instanceof CuaError) || err.code !== 'daemon_lost' || !/ECONNREFUSED|ENOENT/.test(err.message)) throw err;
       this.prepared = null;
+      // The daemon may be gone because the driver was updated: its successor may speak another protocol.
+      await this.readVersion(this.binary ?? binary);
       await this.ensureDaemon(this.binary ?? binary);
       this.prepared = Promise.resolve(binary);
       return await this.rawCall(tool, args, timeoutMs);
@@ -418,6 +451,9 @@ export class CuaSession {
   private ended = false;
 
   constructor(private readonly client: CuaClient, readonly label: string, private readonly release: () => void = () => {}) {}
+
+  /** Read at each use, never copied: a session outlives an update of the driver. */
+  get protocol(): CuaProtocol { return this.client.protocol; }
 
   /**
    * Every call carries the session label, unless the caller set one on purpose. The driver refuses a

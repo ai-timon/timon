@@ -32,3 +32,14 @@ test('the desktop refuses the same app names as the daemon', () => {
     assert.equal(desktop.standaloneAppNameProblem(name), daemon.standaloneAppNameProblem(name), JSON.stringify(name));
   }
 });
+
+test('a Windows device name stays refused with spaces before its extension, as in the daemon', () => {
+  for (const name of ['CON .txt', 'nul   .app', 'COM1 .lnk', 'conin$ .txt', 'CON . .txt']) {
+    assert.match(desktop.standaloneAppNameProblem(name) ?? '', /Windows reserves/, name);
+    assert.equal(desktop.standaloneAppNameProblem(name), daemon.standaloneAppNameProblem(name), name);
+  }
+  for (const name of ['CON app', 'CON app.txt', 'Console.txt', 'Auxillary', 'Nulify.app', 'COM10 .txt']) {
+    assert.equal(desktop.standaloneAppNameProblem(name), null, name);
+    assert.equal(daemon.standaloneAppNameProblem(name), null, name);
+  }
+});

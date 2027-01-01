@@ -1,0 +1,54 @@
+{
+  "new": {
+    "title": "Widget livre",
+    "description": "Um cartão vazio que um agente preenche quando você pede.",
+    "body": "Dê um nome a este cartão e peça a um agente para preenchê-lo: um relatório, uma tabela, um plano. É pelo nome que o agente o encontra.",
+    "create": "Adicionar widget"
+  },
+  "card": {
+    "description": "Um dos seus widgets livres."
+  },
+  "name": {
+    "label": "Nome",
+    "placeholder": "ex.: Relatório da manhã",
+    "default": "Meu widget"
+  },
+  "empty": {
+    "body": "Este widget está vazio. Peça a qualquer um dos seus agentes para preenchê-lo, por exemplo:",
+    "example": "Preencha meu widget “{title}” com números ao vivo das minhas tarefas e do consumo de tokens.",
+    "hint": "Os números ao vivo se atualizam sozinhos. Peça de novo só para mudar a página.",
+    "copy": "Copiar este pedido",
+    "copied": "Copiado"
+  },
+  "live": {
+    "on": "Ao vivo",
+    "waiting": "Buscando os primeiros valores…",
+    "filled": "Preenchido por {agent}",
+    "failing": "“{source}” não está respondendo.",
+    "off": "“{source}” não está disponível: o plugin está desativado ou foi removido.",
+    "denied": "Você não tem mais acesso a “{source}”.",
+    "unreachable": "O Timon não está respondendo. Estes valores podem estar desatualizados.",
+    "last": "Último valor: {age}.",
+    "none": "Nenhum valor ainda."
+  },
+  "edit": {
+    "open": "Renomear ou editar",
+    "title": "Configurações do widget",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "empty": "Esvaziar",
+    "delete": "Excluir definitivamente"
+  },
+  "emptyConfirm": {
+    "title": "Esvaziar “{title}”?",
+    "body": "A página escrita pelo agente é excluída. O cartão fica, e qualquer agente pode preenchê-lo de novo."
+  },
+  "deleteConfirm": {
+    "title": "Excluir “{title}”?",
+    "body": "O cartão e a página são excluídos definitivamente. Para só tirá-lo do cockpit, use o menu do widget."
+  },
+  "error": {
+    "tooMany": "Você atingiu o limite de 50 widgets livres. Exclua um para adicionar outro.",
+    "unreachable": "O Timon não está respondendo. Tente de novo."
+  }
+}

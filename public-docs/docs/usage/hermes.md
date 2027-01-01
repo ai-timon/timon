@@ -42,7 +42,7 @@ With the **Accept edits** permission mode, Timon puts Hermes in its own Accept E
 
 Replies stream into the chat, tool calls appear with their results, and Hermes' reasoning — which can be long — shows as a single collapsed **Reasoning** block. **Stop** in a chat ends the current turn and keeps the conversation. After a restart, the mission reopens its Hermes session without replaying the old messages. Timon's own tools (Kanban, questions, missions, memory) and the MCP servers configured for the agent, stdio or HTTP, reach Hermes.
 
-**Compacting a conversation** and its summary when you switch it to another model run on the agent's own model, as does Dreaming for a Hermes agent: Timon starts Hermes for a short session with none of Timon's tools, then stops it. Each run leaves one session in Hermes' own history. Tool requests Hermes makes during it are refused. Conversation titles are not generated with Hermes: Timon uses another of your backends, or keeps the first message as the title.
+**Compacting a conversation** and its summary when you switch it to another model run on the agent's own model, as does Dreaming for a Hermes agent: Timon starts Hermes for a short session with none of Timon's tools, then stops it. Each run leaves one session in Hermes' own history. Tool requests Hermes makes during it are refused. [Conversation titles](settings.md#conversation-titles) are generated the same way, on the model that setting chooses.
 
 ## Limitations
 

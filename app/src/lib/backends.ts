@@ -38,6 +38,8 @@ export type CatalogModel = {
   contextWindowDeclared?: boolean;
   presetLabel?: string;
   presetRank?: number;
+  /** What the provider says the model is worth. Many declare nothing. */
+  tier?: 'flagship' | 'mid' | 'small';
 
   /** Supported reasoning levels (e.g. ["low", "medium", "high", "xhigh"]).
    *  Absent = no reasoning choice for this model. */
@@ -115,6 +117,9 @@ export type CatalogBackend = {
   defaultModel: string | null;
   custom?: boolean;
   slugPrefixes?: string[];
+  /** Levels the provider declares for its models that `models` no longer lists
+   *  (hidden or removed by the user), by slug. Read by `reasoningLevelsFor`. */
+  unlistedReasoningLevels?: Record<string, string[]>;
   /* ── Capabilities reported by the orchestrator ──────────────────────────
      Every UI adaptation to a backend goes through these fields. Comparing
      `backend.id` to a literal name is a bug in waiting: the registry is open,
@@ -469,18 +474,24 @@ export function modelLabel(cat: BackendCatalog, backend: BackendName, slug: stri
  * model), failing that the ones ALL the backend's models share. A slug no
  * prefix claims, or a model without levels, gets no slider: better no slider
  * than values the CLI would refuse.
+ *
+ * The provider's declarations count even for a model the user hid or removed.
+ * Mirror of `levelsFor` in the daemon's `reasoning-effort.ts`.
  */
 export function reasoningLevelsFor(cat: BackendCatalog, backend: BackendName, model: string): string[] {
   const b = cat.backends.find((item) => item.id === backend);
   if (!b || !model) return [];
-  const own = b.models.find((m) => m.slug === model)?.supportedReasoningLevels;
+  const unlisted = b.unlistedReasoningLevels ?? {};
+  const own = b.models.find((m) => m.slug === model)?.supportedReasoningLevels ?? unlisted[model];
   if (own) return own;
   if (!b.slugPrefixes?.some((prefix) => model.startsWith(prefix))) return [];
-  const withLevels = b.models.filter((m) => m.slug !== model && m.supportedReasoningLevels?.length);
+  const listed = b.models.flatMap((m): [string, string[]][] =>
+    m.slug !== model && m.supportedReasoningLevels?.length ? [[m.slug, m.supportedReasoningLevels]] : []);
+  const hidden = Object.entries(unlisted);
   const tokens = model.split('-');
-  const family = withLevels.filter((m) => tokens.includes(m.slug));
-  const pool = family.length > 0 ? family : withLevels;
-  const [first, ...rest] = pool.map((m) => m.supportedReasoningLevels ?? []);
+  const family = [...listed, ...hidden].filter(([slug]) => tokens.includes(slug));
+  const pool = family.length > 0 ? family : listed.length > 0 ? listed : hidden;
+  const [first, ...rest] = pool.map(([, levels]) => levels);
   if (!first) return [];
   return first.filter((level) => rest.every((levels) => levels.includes(level)));
 }
@@ -619,11 +630,21 @@ export function offeredPermissionModes<M extends string>(
   return supported ? all.filter((m) => keep.includes(m) || supported.includes(m)) : [...all];
 }
 
+/** A free model of an agent that settles its own permissions: Timon imposes its rules there. Only
+ * explicit free slugs are conclusive in the browser, the declared default standing for an empty one:
+ * the mission's Zen key is deliberately private to the host. */
+export function guardedFreeModel(entry: CatalogBackend | undefined, model: string): boolean {
+  if (!entry?.selfManagedPermissions) return false;
+  const slug = model.trim() || entry.defaultModel || '';
+  return slug === 'opencode/big-pickle' || (slug.startsWith('opencode/') && slug.endsWith('-free'));
+}
+
 /** Does the agent decide its permissions on its own? False while the
  *  catalogue is not loaded and for an unknown backend: a badge is only shown
  *  on an explicit declaration of the profile. */
-export function managesOwnPermissions(cat: BackendCatalog, backend: BackendName): boolean {
-  return cat.backends.find((b) => b.id === backend)?.selfManagedPermissions === true;
+export function managesOwnPermissions(cat: BackendCatalog, backend: BackendName, model?: string): boolean {
+  const entry = cat.backends.find((b) => b.id === backend);
+  return entry?.selfManagedPermissions === true && (model === undefined || !guardedFreeModel(entry, model));
 }
 
 /**

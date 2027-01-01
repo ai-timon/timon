@@ -28,27 +28,76 @@ function normalizeVerdict(raw: unknown): Verdict {
   return 'unknown';
 }
 
-/** Tries to extract structured feedback (`suggested_fixes`/`findings`) from a
- *  JSON block present in the comment, even if the JSON is truncated: first a
- *  strict parse, then a minimal repair (closing the open
- *  braces/brackets). Returns null if nothing usable. */
-function extractJsonFeedback(comment: string): string | null {
-  const start = comment.indexOf('{');
-  if (start < 0) return null;
-  const candidate = comment.slice(start);
-  for (const text of [candidate, repairTruncatedJson(candidate)]) {
-    if (!text) continue;
-    try {
-      const j = JSON.parse(text) as { suggested_fixes?: unknown; findings?: unknown };
-      const fix = typeof j.suggested_fixes === 'string' && j.suggested_fixes.trim()
-        ? j.suggested_fixes.trim() : null;
-      const find = Array.isArray(j.findings)
-        ? j.findings.map((f) => `- ${typeof f === 'string' ? f : JSON.stringify(f)}`).join('\n')
-        : null;
-      if (fix ?? find) return fix ?? find;
-    } catch { /* try the repaired variant, then give up */ }
+/** The structured details of a review comment. Both null when it carries
+ *  nothing usable. */
+export type ReviewDetails = { findings: string[] | null; suggested_fixes: string | null };
+
+/** Reads `findings` / `suggested_fixes` from the first JSON object of the
+ *  comment that carries either, whatever surrounds it (prose, a Markdown
+ *  fence). An object the comment cuts short gets a minimal repair (closing the
+ *  open braces/brackets).
+ *
+ *  Only a brace followed by a quote starts a candidate, which leaves out the
+ *  `{braces}` of the prose. A candidate is read whole or not at all: an object
+ *  nested in a broken report is one finding, not the report. */
+export function parseReviewJsonDetails(comment: string): ReviewDetails {
+  const opening = /\{\s*"/g;
+  for (let m = opening.exec(comment); m; m = opening.exec(comment)) {
+    const end = findObjectEnd(comment, m.index);
+    const text = end === null ? repairTruncatedJson(comment.slice(m.index)) : comment.slice(m.index, end);
+    const details = text ? readDetails(text) : null;
+    if (details) return details;
+    if (end === null) break;
+    opening.lastIndex = end;
+  }
+  return { findings: null, suggested_fixes: null };
+}
+
+/** The details of one JSON object. Null if it does not parse or has neither. */
+function readDetails(text: string): ReviewDetails | null {
+  try {
+    const j = JSON.parse(text) as { suggested_fixes?: unknown; findings?: unknown };
+    const fix = typeof j.suggested_fixes === 'string' && j.suggested_fixes.trim()
+      ? j.suggested_fixes.trim() : null;
+    const findings = Array.isArray(j.findings)
+      ? j.findings.map((f) => (typeof f === 'string' ? f : JSON.stringify(f)))
+      : null;
+    return fix !== null || (findings !== null && findings.length > 0) ? { findings, suggested_fixes: fix } : null;
+  } catch {
+    return null; // not JSON after all: the caller tries the next object
+  }
+}
+
+/** The index just after the brace that closes the object opened at `start`.
+ *  Ignores braces inside strings. Null if the text ends before it. */
+function findObjectEnd(text: string, start: number): number | null {
+  let depth = 0;
+  let inStr = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inStr) {
+      if (ch === '\\') i++;
+      else if (ch === '"') inStr = false;
+    } else if (ch === '"') inStr = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}' && --depth === 0) return i + 1;
   }
   return null;
+}
+
+/** The plain-text `suggested_fixes:` paragraph, the fallback when the JSON
+ *  block is missing or unusable. */
+export function parsePlainSuggestedFixes(comment: string): string | null {
+  const m = /suggested[ _-]?fixes\s*[:=]\s*([\s\S]+?)(?:\n\s*\n|$)/i.exec(comment);
+  return m ? m[1]!.trim() : null;
+}
+
+/** The feedback a JSON block gives the coder: the suggested fixes, else the
+ *  findings as a list. Null if nothing usable. */
+function extractJsonFeedback(comment: string): string | null {
+  const { findings, suggested_fixes: fix } = parseReviewJsonDetails(comment);
+  if (fix !== null) return fix;
+  return findings && findings.length > 0 ? findings.map((f) => `- ${f}`).join('\n') : null;
 }
 
 /** Closes the strings/arrays/objects left open by a truncation, to
@@ -96,16 +145,18 @@ export function parseReviewVerdict(comment: string | null): ParsedReview {
   // 1. Plain verdict token, anywhere (1st line of the new contract, or
   //    inline in a JSON, even truncated, as long as the key survives).
   // `"?` before the separator tolerates the JSON key form `"verdict":` (closing
-  // quote between the word and the `:`) as much as the free form `verdict:`.
-  const m = /verdict\s*"?\s*[:=]\s*"?(pass|approved?|lgtm|ok|changes[ _-]?requested|requests?[ _-]?changes|needs[ _-]?changes|changes[ _-]?needed|rejected?)"?/i.exec(comment);
+  // quote between the word and the `:`) as much as the free form `verdict:`;
+  // `\**` tolerates a key in Markdown bold.
+  // The value must be a whole token (`ok_with_changes` is not `ok`), and a
+  // quoted one must fill its quotes, unless the comment is cut right there.
+  const m = /verdict\**\s*"?\s*[:=]\s*("?)(pass|approved?|lgtm|ok|changes[ _-]?requested|requests?[ _-]?changes|needs[ _-]?changes|changes[ _-]?needed|rejected?)(?!-?\w)(?:\1|$)/i.exec(comment);
   if (m) {
-    const v = normalizeVerdict(m[1]);
+    const v = normalizeVerdict(m[2]);
     if (v === 'pass') return { verdict: 'pass', feedback: null };
     if (v === 'changes_requested') {
-      const fbMatch = /suggested[ _-]?fixes\s*[:=]\s*([\s\S]+?)(?:\n\s*\n|$)/i.exec(comment);
       return {
         verdict: 'changes_requested',
-        feedback: extractJsonFeedback(comment) ?? (fbMatch ? fbMatch[1]!.trim() : trimmed),
+        feedback: extractJsonFeedback(comment) ?? parsePlainSuggestedFixes(comment) ?? trimmed,
       };
     }
   }

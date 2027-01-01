@@ -1,7 +1,8 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import fs, { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DownloadError, downloadVerified, type Fetcher } from './download.js';
@@ -63,6 +64,109 @@ test('an HTTP error is reported without a partial file', async () => {
   const file = dest();
   await assert.rejects(() => downloadVerified('https://x.example/gone', file, { maxBytes: 100, fetchFn: serve({}) }), refused('http'));
   assert.equal(existsSync(file), false);
+});
+
+test('a download refused before it writes leaves the file already there alone', async () => {
+  const fetchFn = serve({
+    'https://x.example/lost': () => new Response(null, { status: 302 }),
+    'https://x.example/downgrade': () => new Response(null, { status: 302, headers: { location: 'http://x.example/a' } }),
+    'https://x.example/big': () => new Response('x', { headers: { 'content-length': '5000' } }),
+  });
+  const offline: Fetcher = async () => { throw new TypeError('fetch failed'); };
+  const cases: Array<[string, string, Fetcher]> = [
+    ['https://x.example/gone', 'http', fetchFn],
+    ['http://x.example/a', 'insecure', fetchFn],
+    ['https://x.example/lost', 'http', fetchFn],
+    ['https://x.example/downgrade', 'insecure', fetchFn],
+    ['https://x.example/big', 'too-large', fetchFn],
+    ['https://x.example/a', 'network', offline],
+  ];
+  for (const [url, code, fetcher] of cases) {
+    const file = dest();
+    writeFileSync(file, 'previous');
+    await assert.rejects(() => downloadVerified(url, file, { maxBytes: 100, fetchFn: fetcher }), refused(code), url);
+    assert.equal(readFileSync(file, 'utf8'), 'previous', url);
+  }
+});
+
+test('a download that fails once it writes removes the partial file', async () => {
+  let pulls = 0;
+  const fetchFn = serve({
+    'https://x.example/cut': () => new Response(new ReadableStream({
+      pull: (stream) => {
+        pulls += 1;
+        if (pulls === 1) stream.enqueue(new TextEncoder().encode('half'));
+        else stream.error(new Error('connection reset'));
+      },
+    })),
+    'https://x.example/f': () => new Response('hello'),
+  });
+  const cut = dest();
+  writeFileSync(cut, 'previous');
+  await assert.rejects(() => downloadVerified('https://x.example/cut', cut, { maxBytes: 100, fetchFn }), refused('network'));
+  assert.equal(existsSync(cut), false);
+  const mismatch = dest();
+  writeFileSync(mismatch, 'previous');
+  await assert.rejects(() => downloadVerified('https://x.example/f', mismatch, { maxBytes: 100, fetchFn, expectedSha256: 'a'.repeat(64) }), refused('checksum'));
+  assert.equal(existsSync(mismatch), false);
+});
+
+test('a refused answer has its body cancelled, so its connection is freed', async () => {
+  const cases: Array<[string, ResponseInit]> = [
+    ['http', { status: 500 }],
+    ['http', { status: 302 }],
+    ['insecure', { status: 302, headers: { location: 'http://x.example/a' } }],
+    ['too-large', { headers: { 'content-length': '5000' } }],
+  ];
+  for (const [code, init] of cases) {
+    let cancelled = 0;
+    // A cancellation that fails must not surface as an unhandled rejection.
+    const body = () => new ReadableStream({ cancel: () => { cancelled += 1; throw new Error('already closed'); } });
+    const fetchFn = serve({ 'https://x.example/a': () => new Response(body(), init) });
+    await assert.rejects(() => downloadVerified('https://x.example/a', dest(), { maxBytes: 100, fetchFn }), refused(code));
+    assert.equal(cancelled, 1, JSON.stringify(init));
+  }
+});
+
+/** Replaces `fs.writeSync` for the duration of `run`, for the module's named import too. */
+async function withWriteSync(fake: (fd: number, chunk: Uint8Array, offset: number, length: number) => number, run: () => Promise<void>): Promise<void> {
+  const mocked = mock.method(fs, 'writeSync', fake as typeof fs.writeSync);
+  syncBuiltinESMExports();
+  try { await run(); } finally {
+    mocked.mock.restore();
+    syncBuiltinESMExports();
+  }
+}
+
+test('a short write is completed, so the file holds everything the hash covers', async () => {
+  const realWrite = fs.writeSync;
+  let calls = 0;
+  const file = dest();
+  await withWriteSync((fd, chunk, offset, length) => {
+    calls += 1;
+    return realWrite(fd, chunk, offset, Math.min(3, length));
+  }, async () => {
+    const fetchFn = serve({ 'https://x.example/f': () => new Response('hello world') });
+    const out = await downloadVerified('https://x.example/f', file, { maxBytes: 100, fetchFn, expectedSha256: sha('hello world') });
+    assert.equal(out.bytes, 11);
+  });
+  assert.equal(calls, 4);
+  assert.equal(readFileSync(file, 'utf8'), 'hello world');
+});
+
+test('a write that makes no progress fails, removes the file and cancels the body', async () => {
+  let cancelled = 0;
+  const file = dest();
+  await withWriteSync(() => 0, async () => {
+    const body = () => new ReadableStream({
+      start: (stream) => stream.enqueue(new TextEncoder().encode('hello')),
+      cancel: () => { cancelled += 1; },
+    });
+    const fetchFn = serve({ 'https://x.example/f': () => new Response(body()) });
+    await assert.rejects(() => downloadVerified('https://x.example/f', file, { maxBytes: 100, fetchFn }), refused('network'));
+  });
+  assert.equal(existsSync(file), false);
+  assert.equal(cancelled, 1);
 });
 
 test('a network or system error names neither a file of this machine nor the address', async () => {

@@ -71,24 +71,24 @@ const tools = [
 
 /** The short descriptions of the compact catalogue (`mcp-compact.mjs`); the server instructions stay whole. */
 const COMPACT = {
-  list_profiles: 'Chrome profiles.',
-  switch_profile: 'Use a profile.',
-  tabs_context: 'Your tabs.',
-  tabs_create: 'Open a tab.',
-  tabs_close: 'Close a tab.',
-  navigate: 'Go to a URL.',
-  get_page_text: 'Page text.',
-  read_page: 'Page elements.',
-  find: 'Find elements.',
-  computer: 'Mouse, keyboard, screenshots.',
-  form_input: 'Set a field.',
-  upload_file: 'Attach files.',
-  handle_dialog: 'Answer a dialog.',
-  wait_for: 'Wait for something.',
-  downloads: 'Download or list files.',
-  console_messages: 'Console log.',
-  network_requests: 'Requests, or one by id.',
-  javascript_exec: 'Run JS.',
+  list_profiles: 'Profiles',
+  switch_profile: 'Use',
+  tabs_context: 'Your tabs',
+  tabs_create: 'Open',
+  tabs_close: 'Close',
+  navigate: 'Open URL',
+  get_page_text: 'Read',
+  read_page: 'Elements',
+  find: 'Elements',
+  computer: 'Act',
+  form_input: 'Set field',
+  upload_file: 'Attach',
+  handle_dialog: 'Answer',
+  wait_for: 'State',
+  downloads: 'Or list',
+  console_messages: 'Log',
+  network_requests: 'All or by id',
+  javascript_exec: 'Run JS',
 };
 const listed = compactRequested() ? compactTools(tools, COMPACT) : tools;
 
@@ -105,7 +105,7 @@ async function call(name, args) {
   }
   let body = null;
   try { body = await response.json(); } catch { /* not JSON: the status says enough */ }
-  if (response.status === 404 && !body?.code) throw new Error('The Chrome extension module is disabled on this Timon: no tool can be reached.');
+  if (response.status === 404 && !body?.code) throw new Error('The Chrome extension plugin is off or uninstalled on this Timon: no tool can be reached.');
   if (!response.ok) throw new Error(body?.error || `Chrome request failed (${response.status}).`);
   return Array.isArray(body?.content) ? body.content : [];
 }
@@ -139,5 +139,5 @@ const send = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
       send({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: String(error?.message ?? error) } });
     }
   });
-  lines.on('close', () => process.exit(0));
+  // No exit on 'close': stdin may end while calls are still running. Once they are answered nothing keeps the process alive.
 }

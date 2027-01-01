@@ -18,7 +18,7 @@ import { baseBackendId } from './backends/instance-id.js';
 import { implicitBackendName } from './backends/index.js';
 import type { AgentRoleId } from './agent-roles.js';
 import type { AgentAvatarMode, AgentLook } from './agent-look.js';
-import { isComputerUseMode, type ComputerUseMode } from './computer-use-mode.js';
+import type { ComputerUseLevel } from './computer-use/level.js';
 
 export type AgentConfig = {
   /**
@@ -46,28 +46,13 @@ export type AgentConfig = {
   /** undefined inherits; null disables browsing; a profile id is an explicit,
    * owner-checked assignment frozen when each mission starts. */
   browser_profile_id?: string | null;
-  /** The agent may drive the host's mouse and keyboard through the computer-use
-   *  tools (`timon-computer`). Absent = off. Turning it on is a person's act: an
-   *  agent's token cannot (`agentWideningRefusal`). */
-  computer_use?: boolean;
-  /** The only applications the agent may type or click in (bundle id, displayed name or
-   *  executable name, case ignored). Empty or absent = no keyboard or mouse action at all.
-   *  Widening it is a person's act, like `computer_use`. */
-  computer_use_apps?: ComputerUseAppEntry[];
-  /** How the agent drives the screen: `background` = accessibility only, never the user's screen,
-   *  mouse or keyboard. Absent = `foreground`. Changing it is a person's act, like `computer_use_apps`. */
-  computer_use_mode?: ComputerUseMode;
+  /** What the agent may do with the computer it drives, through the computer-use tools (`timon-computer`):
+   *  nothing, look, or look and act. Absent = off. Only a signed-in person changes it (`computerLevelDenied`).
+   *  Read it with `storedComputerUse`: a config saved before the levels still holds a boolean. */
+  computer_use?: ComputerUseLevel;
   /** Device id of the host (a machine of the fleet that shares its screen) this agent controls, or absent
    *  for the machine the agent runs on. Pointing an agent at another computer is a person's act. */
   computer_use_machine?: string | null;
-  /** Every application is allowed, the unlisted ones in `computer_use_mode`, minus `computer_use_excluded_apps`.
-   *  Absent = off. Only a person at the screen (a session or a paired device) turns it on: an agent's,
-   *  a mission's and the daemon's token cannot (`personOnlyComputerRefusal`). */
-  computer_use_all_apps?: boolean;
-  /** The applications never driven while `computer_use_all_apps` is on, an explicit entry included.
-   *  Absent or null = `DEFAULT_COMPUTER_USE_EXCLUDED_APPS` (null is how a save restores them, since an absent key keeps
-   *  the stored list). Removing an entry is a person's act, like turning the switch on. */
-  computer_use_excluded_apps?: string[] | null;
   /** DEFAULT LLM backend of the agent. 'claude' (default) = long-lived Claude
    *  CLI; 'codex' = one-shot OpenAI Codex CLI on the ChatGPT subscription.
    *  The agent is AGNOSTIC: this field is only a default, overridable per
@@ -109,6 +94,9 @@ export type AgentConfig = {
    *  user's claude.ai account — toggling one off means "block its tools
    *  via --disallowedTools for this agent". */
   excluded_mcp_servers?: string[];
+  /** Seals the whole claude.ai account-connector family for this agent, discovered or not yet
+   *  discovered (`excluded_mcp_servers` only names connectors Timon already knows). */
+  no_account_connectors?: boolean;
   /**
    * Project slug. If absent, we auto-derive it from `cwd` (first segment
    * under /workspace/). Use it to group agents across the UI and to scope
@@ -198,6 +186,13 @@ export type AgentConfig = {
    * front-matter. Default false. Editable through the UI (PATCH allow-list).
    */
   global_context?: boolean;
+  /**
+   * How much of Timon's own prompt the agent is sent. Absent or `full` is the product's prompt (preamble,
+   * global instructions, identity, role, skills, memory). `bare` sends the agent's own `system-prompt.md`
+   * and nothing else: for a small local model, whose context and prefill time a 20 000-token preamble
+   * would eat. It only narrows what the agent is told, so an agent may set it on itself.
+   */
+  prompt_mode?: 'full' | 'bare';
   /**
    * Who created the agent when it was not a person: `plugin:<id>` for an agent
    * made through `ctx.agents.create`. Protected key — only that facade writes
@@ -447,20 +442,6 @@ export function validName(name: string): void {
   if (!isValidAgentName(name)) throw new Error(`invalid agent name: ${name}`);
 }
 
-export {
-  COMPUTER_USE_MODES, computerUseModeRank, isComputerUseMode, loosestComputerUseMode, stricterComputerUseMode, type ComputerUseMode,
-} from './computer-use-mode.js';
-
-/** The mode as stored, read defensively: anything unknown is the foreground. */
-export function storedComputerUseMode(cfg: Pick<AgentConfig, 'computer_use_mode'>): ComputerUseMode {
-  return isComputerUseMode(cfg.computer_use_mode) ? cfg.computer_use_mode : 'foreground';
-}
-
-/** Why a `computer_use_mode` value is not acceptable, or null. */
-export function computerUseModeRefusal(value: unknown): string | null {
-  return isComputerUseMode(value) ? null : "computer_use_mode must be 'foreground', 'virtual' or 'background'";
-}
-
 /** The target machine as stored, read defensively: a non-empty id, or null for this machine. */
 export function storedComputerUseMachine(cfg: Pick<AgentConfig, 'computer_use_machine'>): string | null {
   const raw: unknown = cfg.computer_use_machine;
@@ -472,127 +453,4 @@ export function computerUseMachineRefusal(value: unknown): string | null {
   if (value === null || value === '') return null;
   if (typeof value === 'string' && value.trim() !== '' && value.length <= 200 && /^[A-Za-z0-9:_.-]+$/.test(value.trim())) return null;
   return 'computer_use_machine must be the id of a machine (letters, digits, - _ . :), or null for this machine';
-}
-
-export const COMPUTER_USE_APPS_MAX = 100;
-export const COMPUTER_USE_APP_MAX_LENGTH = 200;
-
-/** One entry of `computer_use_apps`: a bare name keeps the agent's default mode, an object carries its own. */
-export type ComputerUseAppEntry = string | { app: string; mode: ComputerUseMode };
-
-/** An allowed application with the mode it is driven in (the normalised form). */
-export type ComputerUseApp = { app: string; mode: ComputerUseMode };
-
-/**
- * The allowed applications as stored, read defensively and normalised: a bare name takes the
- * agent's default mode (`computer_use_mode`), an object keeps its own. Only non-empty names
- * survive; a repeated name keeps its first entry.
- */
-export function storedComputerUseApps(cfg: Pick<AgentConfig, 'computer_use_apps' | 'computer_use_mode'>): ComputerUseApp[] {
-  const raw: unknown = cfg.computer_use_apps;
-  if (!Array.isArray(raw)) return [];
-  const fallback = storedComputerUseMode(cfg);
-  const seen = new Set<string>();
-  const out: ComputerUseApp[] = [];
-  for (const entry of raw) {
-    let app: string;
-    let mode: ComputerUseMode = fallback;
-    if (typeof entry === 'string') app = entry.trim();
-    else if (entry && typeof entry === 'object' && typeof (entry as { app?: unknown }).app === 'string') {
-      app = (entry as { app: string }).app.trim();
-      const own = (entry as { mode?: unknown }).mode;
-      if (isComputerUseMode(own)) mode = own;
-    } else continue;
-    if (!app || seen.has(app.toLowerCase())) continue;
-    seen.add(app.toLowerCase());
-    out.push({ app, mode });
-    if (out.length >= COMPUTER_USE_APPS_MAX) break;
-  }
-  return out;
-}
-
-export const COMPUTER_USE_EXCLUDED_APPS_MAX = 200;
-
-/**
- * What "All applications" leaves out until a person edits the list: password managers, the usual
- * terminals of the three systems (a shell runs anything), and Timon itself (an agent would reach its
- * own permissions). Each application is named by every spelling the desktop may read for it: the
- * macOS bundle id, the displayed name, the executable name or the X11 window class.
- */
-export const DEFAULT_COMPUTER_USE_EXCLUDED_APPS: readonly string[] = Object.freeze([
-  // Password managers and key stores.
-  'KeePassXC', 'org.keepassxc.keepassxc', 'KeePass', 'KeeWeb',
-  '1Password', 'com.1password.1password', 'com.agilebits.onepassword7',
-  'Bitwarden', 'com.bitwarden.desktop',
-  'Dashlane', 'LastPass', 'Enpass', 'Proton Pass', 'ProtonPass', 'NordPass', 'RoboForm', 'Keeper Password Manager',
-  'Keychain Access', 'com.apple.keychainaccess', 'Passwords', 'com.apple.Passwords',
-  'Seahorse', 'org.gnome.seahorse.Application', 'kwalletmanager5', 'KWalletManager',
-  // Terminals.
-  'Terminal', 'com.apple.Terminal', 'iTerm2', 'com.googlecode.iterm2', 'Warp', 'dev.warp.Warp-Stable',
-  'Ghostty', 'com.mitchellh.ghostty', 'Alacritty', 'kitty', 'WezTerm', 'wezterm-gui', 'org.wezfurlong.wezterm',
-  'Hyper', 'Tabby',
-  'gnome-terminal', 'gnome-terminal-server', 'org.gnome.Terminal', 'kgx', 'org.gnome.Console', 'ptyxis', 'org.gnome.Ptyxis',
-  'konsole', 'xterm', 'uxterm', 'urxvt', 'rxvt', 'xfce4-terminal', 'tilix', 'terminator', 'mate-terminal', 'lxterminal',
-  'qterminal', 'foot', 'terminology', 'deepin-terminal', 'guake', 'yakuake', 'tilda', 'st',
-  'WindowsTerminal', 'Windows Terminal', 'wt', 'cmd', 'powershell', 'pwsh', 'Windows PowerShell', 'conhost', 'OpenConsole', 'mintty',
-  // Timon itself, packaged and run from the sources.
-  'Timon', 'com.timon.desktop', 'timon-desktop', 'timon-dev',
-]);
-
-/** The switch as stored, read defensively: only `true` turns it on. */
-export function storedComputerUseAllApps(cfg: Pick<AgentConfig, 'computer_use_all_apps'>): boolean {
-  return cfg.computer_use_all_apps === true;
-}
-
-/**
- * The excluded applications as stored, read defensively: the defaults when the field is absent or
- * not a list, the stored names otherwise (trimmed, non-empty, a repeated name once, case apart).
- */
-export function storedComputerUseExcludedApps(cfg: Pick<AgentConfig, 'computer_use_excluded_apps'>): string[] {
-  const raw: unknown = cfg.computer_use_excluded_apps;
-  if (!Array.isArray(raw)) return [...DEFAULT_COMPUTER_USE_EXCLUDED_APPS];
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const entry of raw) {
-    if (typeof entry !== 'string') continue;
-    const app = entry.trim();
-    if (!app || seen.has(app.toLowerCase())) continue;
-    seen.add(app.toLowerCase());
-    out.push(app);
-    if (out.length >= COMPUTER_USE_EXCLUDED_APPS_MAX) break;
-  }
-  return out;
-}
-
-/** Why a `computer_use_all_apps` value is not acceptable, or null. */
-export function computerUseAllAppsRefusal(value: unknown): string | null {
-  return typeof value === 'boolean' ? null : 'computer_use_all_apps must be a boolean';
-}
-
-/** Why a `computer_use_excluded_apps` value is not acceptable, or null. `null` restores the default list. */
-export function computerUseExcludedAppsRefusal(value: unknown): string | null {
-  if (value === null) return null;
-  const shape = `computer_use_excluded_apps must be null (the default list) or an array of non-empty names of at most ${COMPUTER_USE_APP_MAX_LENGTH} characters`;
-  if (!Array.isArray(value)) return shape;
-  if (value.some((entry) => typeof entry !== 'string' || entry.trim() === '' || entry.length > COMPUTER_USE_APP_MAX_LENGTH)) return shape;
-  if (value.length > COMPUTER_USE_EXCLUDED_APPS_MAX) return `computer_use_excluded_apps holds at most ${COMPUTER_USE_EXCLUDED_APPS_MAX} applications`;
-  return null;
-}
-
-/** Why a `computer_use_apps` value is not acceptable, or null. */
-export function computerUseAppsRefusal(value: unknown): string | null {
-  const shape = `computer_use_apps must be an array of non-empty names of at most ${COMPUTER_USE_APP_MAX_LENGTH} characters, `
-    + "each a string or an object { app, mode: 'foreground' | 'virtual' | 'background' }";
-  if (!Array.isArray(value)) return shape;
-  for (const entry of value) {
-    if (typeof entry === 'string') {
-      if (entry.trim() === '' || entry.length > COMPUTER_USE_APP_MAX_LENGTH) return shape;
-    } else if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
-      const { app, mode } = entry as { app?: unknown; mode?: unknown };
-      if (typeof app !== 'string' || app.trim() === '' || app.length > COMPUTER_USE_APP_MAX_LENGTH) return shape;
-      if (!isComputerUseMode(mode)) return shape;
-    } else return shape;
-  }
-  if (value.length > COMPUTER_USE_APPS_MAX) return `computer_use_apps holds at most ${COMPUTER_USE_APPS_MAX} applications`;
-  return null;
 }

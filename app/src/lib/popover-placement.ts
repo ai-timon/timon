@@ -10,9 +10,8 @@
 export const POPOVER_EDGE = 8;
 export const POPOVER_GAP = 6;
 
-/** `below`: under the anchor (the top bar). `beside`: next to it, on the side
- *  that has room (a vertical rail) — below when neither side has. */
-export type PopoverPlacement = 'below' | 'beside';
+/** `above` keeps the area under the anchor clear. `beside` uses a side with room. */
+export type PopoverPlacement = 'below' | 'above' | 'beside';
 
 /** `below` only: which edges line up with the anchor's. `end` (right edges) is
  *  the top bar's menus; `start` (left edges) suits an anchor on the left, like
@@ -60,11 +59,15 @@ export function placePopover(
       const left = side === 'right' ? anchor.right + POPOVER_GAP : anchor.left - POPOVER_GAP - width;
       // Level with the anchor, growing toward the larger half of the screen:
       // the bell at the foot of the nav rail opens upward, not into 80px.
-      const roomDown = viewport.height - anchor.top - POPOVER_EDGE;
-      const roomUp = anchor.bottom - POPOVER_EDGE;
+      // The room is measured from the clamped edges: an anchor scrolled partly
+      // out of view must not lend the panel the pixels that are off screen.
+      const top = Math.max(POPOVER_EDGE, anchor.top);
+      const bottom = Math.max(POPOVER_EDGE, viewport.height - anchor.bottom);
+      const roomDown = viewport.height - top - POPOVER_EDGE;
+      const roomUp = viewport.height - bottom - POPOVER_EDGE;
       return fits(roomDown, roomUp, cap)
-        ? { side, left, top: Math.max(POPOVER_EDGE, anchor.top), width, maxHeight: ceiling(roomDown) }
-        : { side, left, bottom: Math.max(POPOVER_EDGE, viewport.height - anchor.bottom), width, maxHeight: ceiling(roomUp) };
+        ? { side, left, top, width, maxHeight: ceiling(roomDown) }
+        : { side, left, bottom, width, maxHeight: ceiling(roomUp) };
     }
     // A phone: no side has the panel's width. Below, like the top bar.
   }
@@ -74,7 +77,7 @@ export function placePopover(
   // Right edges aligned by default, as a menu of the top bar's right side has
   // always been; the clamp brings it back on screen for an anchor on the left.
   const left = clampLeft(align === 'start' ? anchor.left : anchor.right - width);
-  return fits(roomBelow, roomAbove, cap)
+  return placement !== 'above' && fits(roomBelow, roomAbove, cap)
     ? { side: 'below', left, top: anchor.bottom + POPOVER_GAP, width, maxHeight: ceiling(roomBelow) }
     : { side: 'above', left, bottom: viewport.height - anchor.top + POPOVER_GAP, width, maxHeight: ceiling(roomAbove) };
 }

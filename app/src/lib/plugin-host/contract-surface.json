@@ -1,5 +1,5 @@
 {
-  "apiVersion": 33,
+  "apiVersion": 44,
   "clientContext": {
     "api": {
       "type": "function",
@@ -821,9 +821,373 @@
         "type": "export",
         "since": 24
       },
+      "usePipelineEditor": {
+        "type": "export",
+        "since": 37
+      },
       "useStandaloneApp": {
         "type": "export",
         "since": 30
+      },
+      "useItemPage": {
+        "type": "export",
+        "since": 38
+      },
+      "useItemRow": {
+        "type": "export",
+        "since": 38
+      },
+      "useItemTile": {
+        "type": "export",
+        "since": 38
+      },
+      "useMarketplaceCard": {
+        "type": "export",
+        "since": 38
+      },
+      "useMarketplacePage": {
+        "type": "export",
+        "since": 38
+      },
+      "usePluginBento": {
+        "type": "export",
+        "since": 38
+      },
+      "usePluginEmptyState": {
+        "type": "export",
+        "since": 38
+      },
+      "usePluginInstallButton": {
+        "type": "export",
+        "since": 38
+      },
+      "usePluginRow": {
+        "type": "export",
+        "since": 38
+      },
+      "usePluginTile": {
+        "type": "export",
+        "since": 38
+      },
+      "useSkillHolders": {
+        "type": "export",
+        "since": 38
+      },
+      "useSkillRecipients": {
+        "type": "export",
+        "since": 38
+      },
+      "useConnectorAccess": {
+        "type": "export",
+        "since": 38
+      },
+      "usePluginTypes": {
+        "type": "export",
+        "since": 38
+      },
+      "usePluginCover": {
+        "type": "export",
+        "since": 38
+      },
+      "usePluginPro": {
+        "type": "export",
+        "since": 38
+      },
+      "useCallBubble": {
+        "type": "export",
+        "since": 40
+      },
+      "callInProgress": {
+        "type": "export",
+        "since": 40
+      },
+      "useDictationSettingsPage": {
+        "type": "export",
+        "since": 40
+      },
+      "useSettingsOpen": {
+        "type": "export",
+        "since": 40
+      },
+      "onCallStart": {
+        "type": "export",
+        "since": 40
+      },
+      "useMessagingConnections": {
+        "type": "export",
+        "since": 41
+      },
+      "PhoneBarItem": {
+        "type": "export",
+        "since": 43
+      },
+      "KitAgentHead": {
+        "type": "export",
+        "since": 43
+      },
+      "KitAgentTab": {
+        "type": "export",
+        "since": 43
+      },
+      "KitAgentTabList": {
+        "type": "export",
+        "since": 43
+      },
+      "KitAgentWheel": {
+        "type": "export",
+        "since": 43
+      },
+      "KitAskBox": {
+        "type": "export",
+        "since": 43
+      },
+      "KitAvatar": {
+        "type": "export",
+        "since": 43
+      },
+      "KitBrainPage": {
+        "type": "export",
+        "since": 43
+      },
+      "KitButton": {
+        "type": "export",
+        "since": 43
+      },
+      "KitCheckbox": {
+        "type": "export",
+        "since": 43
+      },
+      "KitCodeBlock": {
+        "type": "export",
+        "since": 43
+      },
+      "KitCommandPalette": {
+        "type": "export",
+        "since": 43
+      },
+      "KitComposer": {
+        "type": "export",
+        "since": 43
+      },
+      "KitComposerContext": {
+        "type": "export",
+        "since": 43
+      },
+      "KitContextMenu": {
+        "type": "export",
+        "since": 43
+      },
+      "KitContextRing": {
+        "type": "export",
+        "since": 43
+      },
+      "KitCount": {
+        "type": "export",
+        "since": 43
+      },
+      "KitDecisionCard": {
+        "type": "export",
+        "since": 43
+      },
+      "KitDialog": {
+        "type": "export",
+        "since": 43
+      },
+      "KitDrawer": {
+        "type": "export",
+        "since": 43
+      },
+      "KitElicitationCard": {
+        "type": "export",
+        "since": 43
+      },
+      "KitHomeAgents": {
+        "type": "export",
+        "since": 43
+      },
+      "KitHorizonScene": {
+        "type": "export",
+        "since": 43
+      },
+      "KitIconButton": {
+        "type": "export",
+        "since": 43
+      },
+      "KitInput": {
+        "type": "export",
+        "since": 43
+      },
+      "KitIsland": {
+        "type": "export",
+        "since": 43
+      },
+      "KitIslandWorkspace": {
+        "type": "export",
+        "since": 43
+      },
+      "KitKanbanCard": {
+        "type": "export",
+        "since": 43
+      },
+      "KitKanbanColumn": {
+        "type": "export",
+        "since": 43
+      },
+      "KitKbd": {
+        "type": "export",
+        "since": 43
+      },
+      "KitListRow": {
+        "type": "export",
+        "since": 43
+      },
+      "KitLogo": {
+        "type": "export",
+        "since": 43
+      },
+      "KitMenu": {
+        "type": "export",
+        "since": 43
+      },
+      "KitMessageBubble": {
+        "type": "export",
+        "since": 43
+      },
+      "KitNavItem": {
+        "type": "export",
+        "since": 43
+      },
+      "KitNotificationFeed": {
+        "type": "export",
+        "since": 43
+      },
+      "KitPermissionCard": {
+        "type": "export",
+        "since": 43
+      },
+      "KitPillTabs": {
+        "type": "export",
+        "since": 43
+      },
+      "KitPlanCard": {
+        "type": "export",
+        "since": 43
+      },
+      "KitPopover": {
+        "type": "export",
+        "since": 43
+      },
+      "KitProgress": {
+        "type": "export",
+        "since": 43
+      },
+      "KitQueuedTurnsPanel": {
+        "type": "export",
+        "since": 43
+      },
+      "KitQuotaPanel": {
+        "type": "export",
+        "since": 43
+      },
+      "KitQuotaRings": {
+        "type": "export",
+        "since": 43
+      },
+      "KitRadio": {
+        "type": "export",
+        "since": 43
+      },
+      "KitReplyQuote": {
+        "type": "export",
+        "since": 43
+      },
+      "KitScenePlaque": {
+        "type": "export",
+        "since": 43
+      },
+      "KitSearchTrigger": {
+        "type": "export",
+        "since": 43
+      },
+      "KitSelect": {
+        "type": "export",
+        "since": 43
+      },
+      "KitSettingsRow": {
+        "type": "export",
+        "since": 43
+      },
+      "KitSheet": {
+        "type": "export",
+        "since": 43
+      },
+      "KitSkeleton": {
+        "type": "export",
+        "since": 43
+      },
+      "KitSlider": {
+        "type": "export",
+        "since": 43
+      },
+      "KitStatePanel": {
+        "type": "export",
+        "since": 43
+      },
+      "KitStatusDot": {
+        "type": "export",
+        "since": 43
+      },
+      "KitStatusPill": {
+        "type": "export",
+        "since": 43
+      },
+      "KitSwitch": {
+        "type": "export",
+        "since": 43
+      },
+      "KitTable": {
+        "type": "export",
+        "since": 43
+      },
+      "KitTabs": {
+        "type": "export",
+        "since": 43
+      },
+      "KitTag": {
+        "type": "export",
+        "since": 43
+      },
+      "KitTextarea": {
+        "type": "export",
+        "since": 43
+      },
+      "KitToast": {
+        "type": "export",
+        "since": 43
+      },
+      "KitToolCard": {
+        "type": "export",
+        "since": 43
+      },
+      "KitTooltip": {
+        "type": "export",
+        "since": 43
+      },
+      "KitTopBar": {
+        "type": "export",
+        "since": 43
+      },
+      "KitVerticalNav": {
+        "type": "export",
+        "since": 43
+      },
+      "KitWorkspaceDetails": {
+        "type": "export",
+        "since": 43
+      },
+      "useCallSphere": {
+        "type": "export",
+        "since": 43
       }
     },
     "api.js": {

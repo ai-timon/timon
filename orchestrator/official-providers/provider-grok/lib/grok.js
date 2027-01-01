@@ -66,8 +66,15 @@
  *     `.claude/settings*.json` (a claude agent reads them too), and Claude's
  *     machine-wide managed settings (`/etc/claude-code/…`), which an
  *     organisation deploys to bind every tool on the machine.
+ *
+ *  8. Custom models of the host `config.toml` (`[model.<id>]`,
+ *     `[model_providers.<id>]`) are copied into the mission's file. GROK_HOME
+ *     replaces `~/.grok` for the process: without this, `-m grok-5-beta` and
+ *     a live model switch answer "unknown model id". `[models]` (the default
+ *     model), MCP, UI, compat and marketplace stay out: those would override
+ *     Timon's.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createGrokUsage } from './usage.js';
@@ -284,7 +291,7 @@ function withRealHome(servers, home) {
         ? { ...server, env: { ...home, ...server.env } }
         : server);
 }
-export { privateHomeEnv, realHomeEnv, relayRcFiles, PRIVATE_HOME_DIR };
+export { privateHomeEnv, realHomeEnv, relayRcFiles, PRIVATE_HOME_DIR, hostCustomModelTables };
 
 /**
  * The plan's servers without the mission's token. The CLI starts its MCP servers with its own environment,
@@ -302,16 +309,74 @@ function withoutToken(plan) {
         : server);
 }
 /**
+ * Whether a TOML table header is a host custom-model table Timon should copy.
+ * `[model.foo]` and `[model_providers.foo]` (and their nested tables) yes;
+ * `[models]` (CLI defaults, including `default`) no — it starts with `models`,
+ * not `model.`.
+ *
+ * @param {string} header
+ */
+function isHostCustomModelHeader(header) {
+    return header === 'model'
+        || header.startsWith('model.')
+        || header === 'model_providers'
+        || header.startsWith('model_providers.');
+}
+/**
+ * The `[model.*]` and `[model_providers.*]` tables of a host Grok `config.toml`,
+ * as raw TOML (keys, comments and quoting kept). Empty when the file has none.
+ *
+ * TOML lets a header be indented. An indented one must start with a bare key: an
+ * indented `["a"]` is more likely the last row of a multi-line array.
+ *
+ * @param {string} text
+ */
+function hostCustomModelTables(text) {
+    const matches = [];
+    const re = /^(?:[ \t]+(?=\[\[?[ \t]*[A-Za-z_]))?\[\[?([^\]]+)\]\]?[ \t]*(?:#.*)?$/gm;
+    let m;
+    while ((m = re.exec(text)))
+        matches.push({ index: m.index, header: m[1].trim() });
+    const parts = [];
+    for (let i = 0; i < matches.length; i++) {
+        const cur = matches[i];
+        if (!isHostCustomModelHeader(cur.header))
+            continue;
+        const end = i + 1 < matches.length ? matches[i + 1].index : text.length;
+        parts.push(text.slice(cur.index, end).trimEnd());
+    }
+    return parts.length ? `${parts.join('\n\n')}\n` : '';
+}
+/**
+ * Host custom-model tables from `path`, or empty. A missing file is silent; a
+ * read error is logged without the file's contents (it may hold API keys).
+ *
+ * @param {string} path
+ * @param {{ warn(...args: unknown[]): void }} log
+ */
+function readHostCustomModelToml(path, log) {
+    try {
+        if (!existsSync(path))
+            return '';
+        return hostCustomModelTables(readFileSync(path, 'utf8'));
+    }
+    catch (error) {
+        log.warn(`grok: host custom models could not be copied (${error instanceof Error ? error.message : error})`);
+        return '';
+    }
+}
+/**
  * The base of the mission's `config.toml`: the discovery switches, the real home for the
  * agent's shell, then the servers Timon composed for this mission (`ctx.provider.mcp`,
- * serialized in grok's TOML). The mission's token is not in it (see `withoutToken`): this
- * plugin never holds it.
+ * serialized in grok's TOML), then the host's custom models. The mission's token is not
+ * in it (see `withoutToken`): this plugin never holds it.
  *
  * @param {string | null} servers
  * @param {Record<string, string>} realHome
+ * @param {string} [hostCustomModels]
  */
-function configToml(servers, realHome) {
-    return [compatToml(), shellPolicyToml(realHome), servers ?? ''].join('\n');
+function configToml(servers, realHome, hostCustomModels = '') {
+    return [compatToml(), shellPolicyToml(realHome), servers ?? '', hostCustomModels].filter((block) => block.length > 0).join('\n');
 }
 
 /**
@@ -419,7 +484,7 @@ export function createGrokProvider(services, log) {
         // forms server only serves its forms (a question, the Kanban planner).
         const realHome = realHomeEnv();
         const plan = await services.mcp(opts);
-        scratch.writeFile('config.toml', configToml(runtime.mcp.serializeGrokMcpToml(withRealHome(withoutToken(plan), realHome)), realHome));
+        scratch.writeFile('config.toml', configToml(runtime.mcp.serializeGrokMcpToml(withRealHome(withoutToken(plan), realHome)), realHome, readHostCustomModelToml(join(grokAuthSource(), 'config.toml'), log)));
         // The CLI's private home (see 7. above), rewritten on every turn like the rest: the
         // user's home can move between two turns (a daemon restarted with another HOME).
         for (const [name, content] of Object.entries(relayRcFiles(homedir())))

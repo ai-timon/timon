@@ -14,7 +14,13 @@ export type IslandId = string;
 export type TabId = string;
 export type IslandParams = Record<string, string | number | boolean | null>;
 export type IslandContent = { type: string; params: IslandParams };
-export type IslandTab = { id: TabId; content: IslandContent };
+/**
+ * What a tab was asked to look like (the Appearance entry of its menu). A
+ * field left out follows the look of where the tab is: a popup has an edge, a
+ * docked island none.
+ */
+export type TabLook = { borderless?: boolean; transparent?: boolean; untitled?: boolean };
+export type IslandTab = { id: TabId; content: IslandContent; look?: TabLook };
 export type IslandLeaf = {
   id: IslandId;
   kind: 'leaf';
@@ -22,14 +28,30 @@ export type IslandLeaf = {
   active: TabId;
   /** Where this island's glass sits (`lib/glass-scope.ts`); absent = the account's default. */
   glassScope?: GlassScope;
+  /**
+   * Its header stays out of sight until pointed at or reached by the keyboard.
+   * Docked only: a popup always shows its own, the way to move and close it,
+   * and finds this choice again once docked.
+   */
+  headerHidden?: true;
+  /** An empty place only: the island that left it, and comes back to it (`island-slot.ts`). */
+  heldFor?: SlotHolder;
+  /**
+   * Never stored: a column still in its page, lent to the tree for the length
+   * of a gesture (`page-columns.ts`). It counts in no limit, being part of its
+   * page.
+   */
+  home?: true;
 };
+/** `folded`: it was folded from there, not taken out as a popup, so showing it again puts it back. */
+export type SlotHolder = { island: IslandId; folded?: true };
 export type IslandSplit = {
   id: IslandId;
   kind: 'split';
   /** `row` lays its children side by side (columns), `column` stacks them. */
   dir: 'row' | 'column';
   children: IslandNode[];
-  /** One fraction per child, summing to 1: the same row reads right on 13" and 27". */
+  /** One fraction per child, summing to 1: the same row reads right on 13" and 27" (`childLength`). */
   ratios: number[];
 };
 export type IslandNode = IslandLeaf | IslandSplit;
@@ -50,7 +72,21 @@ export type IslandFloat = {
    */
   minimized?: boolean;
 };
-export type IslandTree = { v: 1; root: IslandNode; focus: IslandId | null; floats?: IslandFloat[] };
+export type IslandTree = {
+  v: 1;
+  root: IslandNode;
+  focus: IslandId | null;
+  floats?: IslandFloat[];
+  /** This view has adopted its legacy chat columns, even if they were all closed. */
+  sideColumnsMigrated?: true;
+  /**
+   * The view is a board: its page has nothing of its own to paint, so the
+   * route's tab only stands in while no other tab is docked. Asked by the view
+   * (`readIslandTree`'s option), never taken from a row alone: the same
+   * arrangement recalled on another view must show that view's page.
+   */
+  pageless?: true;
+};
 
 export type IslandEdge = 'top' | 'bottom' | 'left' | 'right';
 export type DropRegion = IslandEdge | 'center';
@@ -58,6 +94,31 @@ export type Rect = { x: number; y: number; width: number; height: number };
 
 /** Reserved to the host: the page the URL names. Unique per tree, never closed. */
 export const HOST_ROUTE = 'host:route';
+
+/** A widget of the catalog as an island: `params.widget` names it. */
+export const WIDGET_CARD_TYPE = '@timon/ui-layout:widget-card';
+
+/** A side column out of its page (`page-columns.ts`): `params.zone` names it. */
+export const PAGE_COLUMN_TYPE = '@timon/ui-layout:page-column';
+export const columnOf = (tab: IslandTab): string | null =>
+  (tab.content.type === PAGE_COLUMN_TYPE && typeof tab.content.params.zone === 'string' ? tab.content.params.zone : null);
+
+/**
+ * A widget taken out of a zone of the page to be a tile: `lent: true`. It
+ * keeps its place in that zone, which does not show it for as long as the
+ * tile does, and which has it back when the tile is closed.
+ */
+export const lentCardOf = (tab: IslandTab): string | null =>
+  (tab.content.type === WIDGET_CARD_TYPE && tab.content.params.lent === true && typeof tab.content.params.widget === 'string'
+    ? tab.content.params.widget : null);
+
+/**
+ * An empty place, kept in the tree so that its neighbours do not grow into it.
+ * Stored as a widget card carrying `empty: true`: a version that does not know
+ * the flag shows the card it names ("Your widget here") and loses nothing.
+ */
+export const isSlotTab = (tab: IslandTab): boolean => tab.content.type === WIDGET_CARD_TYPE && tab.content.params.empty === true;
+export const isSlotLeaf = (leaf: IslandLeaf): boolean => leaf.tabs.length > 0 && leaf.tabs.every(isSlotTab);
 
 /** What the screen and memory can bear, not what storage can (32 × 1 KiB < 64 KiB). */
 export const ISLAND_LIMITS = {
@@ -167,13 +228,25 @@ function byteLength(text: string): number {
  * tree, never a broken view. A tab whose type is not (or no longer)
  * registered is KEPT — the host paints it as waiting content — so switching a
  * plugin off never destroys an arrangement.
+ *
+ * `board`: the reader is a board's own view, which keeps a stored `pageless`.
+ * Any other reader gets the route's tab back.
  */
-export function readIslandTree(raw: unknown): IslandTree {
-  if (!isRecord(raw) || raw.v !== 1) return defaultIslandTree();
+export function readIslandTree(raw: unknown, { board = false, workspaceKey }: { board?: boolean; workspaceKey?: string | null } = {}): IslandTree {
+  const fallback = () => {
+    if (!workspaceKey) return defaultIslandTree();
+    // A card can target the untouched page across reloads, before it has a stored tree.
+    const suffix = workspaceKey.slice(3, 17);
+    return withIslandIds([ `t${suffix}`, `r${suffix}` ], defaultIslandTree);
+  };
+  if (!isRecord(raw) || raw.v !== 1) return fallback();
   const root = readNode(raw.root, 0);
-  if (!root) return defaultIslandTree();
+  if (!root) return fallback();
   const focus = typeof raw.focus === 'string' ? raw.focus : null;
-  return normalizeIslandTree({ v: 1, root, focus, floats: readFloats(raw.floats) });
+  return normalizeIslandTree({
+    v: 1, root, focus, floats: readFloats(raw.floats), ...(board && raw.pageless === true ? { pageless: true } : {}),
+    ...(raw.sideColumnsMigrated === true ? { sideColumnsMigrated: true } : {}),
+  });
 }
 
 /** Stored popups, read without trust: whatever is unreadable is dropped. */
@@ -222,6 +295,22 @@ function readId(value: unknown): string {
   return typeof value === 'string' && ID_PATTERN.test(value) ? value : newIslandId();
 }
 
+function readHolder(raw: unknown): SlotHolder | null {
+  if (!isRecord(raw) || typeof raw.island !== 'string' || !ID_PATTERN.test(raw.island)) return null;
+  return { island: raw.island, ...(raw.folded === true ? { folded: true } : {}) };
+}
+
+/** `undefined` when nothing was chosen: the field then stays out of the row. */
+function readLook(raw: unknown): TabLook | undefined {
+  if (!isRecord(raw)) return undefined;
+  const look: TabLook = {};
+  for (const key of ['borderless', 'transparent', 'untitled'] as const) {
+    const value = raw[key];
+    if (typeof value === 'boolean') look[key] = value;
+  }
+  return Object.keys(look).length > 0 ? look : undefined;
+}
+
 function readNode(raw: unknown, depth: number): IslandNode | null {
   if (!isRecord(raw) || depth > MAX_READ_DEPTH) return null;
   if (raw.kind === 'leaf') {
@@ -233,11 +322,13 @@ function readNode(raw: unknown, depth: number): IslandNode | null {
       if (typeof type !== 'string' || !TYPE_PATTERN.test(type)) continue;
       const params = sanitizeParams(rawTab.content.params);
       if (!params) continue;
-      tabs.push({ id: readId(rawTab.id), content: { type, params } });
+      const look = readLook(rawTab.look);
+      tabs.push({ id: readId(rawTab.id), content: { type, params }, ...(look ? { look } : {}) });
     }
     const active = typeof raw.active === 'string' ? raw.active : '';
     const glassScope = readGlassScope(raw.glassScope);
-    return { id: readId(raw.id), kind: 'leaf', tabs, active, ...(glassScope ? { glassScope } : {}) };
+    const heldFor = readHolder(raw.heldFor);
+    return { id: readId(raw.id), kind: 'leaf', tabs, active, ...(glassScope ? { glassScope } : {}), ...(raw.headerHidden === true ? { headerHidden: true } : {}), ...(heldFor ? { heldFor } : {}) };
   }
   if (raw.kind === 'split') {
     if (raw.dir !== 'row' && raw.dir !== 'column') return null;
@@ -263,10 +354,13 @@ function readNode(raw: unknown, depth: number): IslandNode | null {
  * Applied after every operation and on every read. Whatever the input, the
  * output is a tree the renderer can trust: no empty island, no one-child
  * split, no same-direction nesting, ratios summing to 1, unique ids, exactly
- * one route tab, and a focus that names an island.
+ * one route tab (none on a `pageless` tree that has other tabs docked), and a
+ * focus that names an island.
  */
 export function normalizeIslandTree(tree: IslandTree): IslandTree {
   const seen = new Set<string>();
+  const withoutRoute = tree.pageless === true
+    && collectLeaves(tree.root).some((leaf) => leaf.tabs.some((tab) => tab.content.type !== HOST_ROUTE));
   let routeSeen = false;
   const visit = (node: IslandNode): IslandNode | null => {
     if (seen.has(node.id)) return null;
@@ -276,15 +370,20 @@ export function normalizeIslandTree(tree: IslandTree): IslandTree {
       for (const tab of node.tabs) {
         if (seen.has(tab.id)) continue;
         if (tab.content.type === HOST_ROUTE) {
-          if (routeSeen) continue;
+          if (routeSeen || withoutRoute) continue;
           routeSeen = true;
         }
         seen.add(tab.id);
         tabs.push(tab);
       }
       if (tabs.length === 0) return null;
-      const active = tabs.some((tab) => tab.id === node.active) ? node.active : tabs[0]!.id;
-      return { ...node, tabs, active };
+      // A content that joins an empty place takes it: the place is not a tab
+      // beside it. The view's own page does not count, a board drops it.
+      const filled = tabs.some((tab) => !isSlotTab(tab) && tab.content.type !== HOST_ROUTE);
+      const kept = filled ? tabs.filter((tab) => !isSlotTab(tab)) : tabs;
+      const active = kept.some((tab) => tab.id === node.active) ? node.active : kept[0]!.id;
+      const { heldFor, ...rest } = node;
+      return { ...rest, tabs: kept, active, ...(heldFor && !filled ? { heldFor } : {}) };
     }
     const children: IslandNode[] = [];
     const weights: number[] = [];
@@ -309,11 +408,18 @@ export function normalizeIslandTree(tree: IslandTree): IslandTree {
     return { ...node, children, ratios: validRatios(weights, children.length) };
   };
   let root = visit(tree.root);
-  if (!root) return defaultIslandTree();
-  if (!routeSeen) {
+  if (!root) {
+    if (!tree.pageless) return defaultIslandTree();
+    // The last docked tab left a board: its page comes back, the popups stay.
+    root = defaultIslandTree().root;
+    routeSeen = true;
+  }
+  if (!routeSeen && !withoutRoute) {
     // The view must always be able to show its page (§1): first island, first place.
     const tab: IslandTab = { id: newIslandId(), content: routeContent() };
-    root = mapLeaves(root, (leaf, index) => (index === 0 ? { ...leaf, tabs: [tab, ...leaf.tabs] } : leaf));
+    const docked = collectLeaves(root);
+    const home = (docked.find((leaf) => !isSlotLeaf(leaf)) ?? docked[0]!).id;
+    root = mapLeaves(root, (leaf) => (leaf.id === home ? { ...leaf, tabs: [tab, ...leaf.tabs] } : leaf));
   }
   // Popups after the tree, so the tree wins any id clash. The route's page
   // never floats: its tab, if one got there, is dropped (the tree has one).
@@ -322,7 +428,7 @@ export function normalizeIslandTree(tree: IslandTree): IslandTree {
     if (floats.length >= MAX_FLOATS || seen.has(item.leaf.id)) continue;
     seen.add(item.leaf.id);
     const tabs = item.leaf.tabs.filter((tab) => {
-      if (tab.content.type === HOST_ROUTE || seen.has(tab.id)) return false;
+      if (tab.content.type === HOST_ROUTE || isSlotTab(tab) || seen.has(tab.id)) return false;
       seen.add(tab.id);
       return true;
     });
@@ -331,11 +437,23 @@ export function normalizeIslandTree(tree: IslandTree): IslandTree {
     floats.push({ ...item, leaf: { ...item.leaf, tabs, active }, rect: clampFloatRect(item.rect) });
   }
   const leaves = collectLeaves(root);
-  const named = (id: string | null): boolean => !!id && (leaves.some((leaf) => leaf.id === id) || floats.some((f) => f.leaf.id === id));
-  const focus = named(tree.focus)
-    ? tree.focus
-    : (leaves.find((leaf) => leaf.tabs.some((tab) => tab.content.type === HOST_ROUTE)) ?? leaves[0]!).id;
-  return floats.length > 0 ? { v: 1, root, focus, floats } : { v: 1, root, focus };
+  // An empty place never has the focus: what opens next would go into it unasked.
+  const named = (id: string | null): boolean => !!id && (leaves.some((leaf) => leaf.id === id && !isSlotLeaf(leaf)) || floats.some((f) => f.leaf.id === id));
+  const focus = named(tree.focus) ? tree.focus : mainLeaf(leaves).id;
+  return {
+    v: 1, root, focus, ...(floats.length > 0 ? { floats } : {}), ...(tree.pageless ? { pageless: true } : {}),
+    ...(tree.sideColumnsMigrated ? { sideColumnsMigrated: true } : {}),
+  };
+}
+
+/** The docked island the focus falls back to: the page's, else the first that holds something. */
+const mainLeaf = (leaves: readonly IslandLeaf[]): IslandLeaf =>
+  leaves.find((leaf) => leaf.tabs.some((tab) => tab.content.type === HOST_ROUTE)) ?? leaves.find((leaf) => !isSlotLeaf(leaf)) ?? leaves[0]!;
+
+/** A board with nothing but empty places is an empty board: its page comes back. Popups of its own may still return to theirs. */
+export function withoutLoneSlots(tree: IslandTree): IslandTree {
+  if (!tree.pageless || !collectLeaves(tree.root).every(isSlotLeaf) || tree.floats?.some((f) => !f.pinned)) return tree;
+  return normalizeIslandTree({ ...tree, root: defaultIslandTree().root });
 }
 
 function validRatios(raw: readonly number[], count: number): number[] {
@@ -346,7 +464,7 @@ function validRatios(raw: readonly number[], count: number): number[] {
   return raw.map((r) => r / sum);
 }
 
-function mapLeaves(node: IslandNode, fn: (leaf: IslandLeaf, index: number) => IslandLeaf): IslandNode {
+export function mapLeaves(node: IslandNode, fn: (leaf: IslandLeaf, index: number) => IslandLeaf): IslandNode {
   let index = 0;
   const walk = (n: IslandNode): IslandNode => {
     if (n.kind === 'leaf') return fn(n, index++);
@@ -422,11 +540,12 @@ export function countTabs(tree: IslandTree): number {
 type Metrics = { islands: number; depth: number; tabsPerIsland: number; tabs: number };
 
 function metrics(tree: IslandTree): Metrics {
-  const leaves = allLeaves(tree);
+  // An empty place costs the screen nothing: leaving one must not be what refuses a gesture.
+  const leaves = allLeaves(tree).filter((leaf) => !isSlotLeaf(leaf) && !leaf.home);
   return {
     islands: leaves.length,
     depth: splitDepth(tree.root),
-    tabsPerIsland: Math.max(...leaves.map((leaf) => leaf.tabs.length)),
+    tabsPerIsland: Math.max(0, ...leaves.map((leaf) => leaf.tabs.length)),
     tabs: leaves.reduce((n, leaf) => n + leaf.tabs.length, 0),
   };
 }
@@ -436,8 +555,8 @@ function metrics(tree: IslandTree): Metrics {
  * already over a limit (stored before the limit was lowered) can still be
  * rearranged or shrunk — only growing it further is refused.
  */
-function commit(before: IslandTree, candidate: IslandTree): IslandResult {
-  const tree = normalizeIslandTree(candidate);
+export function commit(before: IslandTree, candidate: IslandTree): IslandResult {
+  const tree = withoutLoneSlots(normalizeIslandTree(candidate));
   const a = metrics(before);
   const b = metrics(tree);
   const over = (key: keyof Metrics, limit: number) => b[key] > limit && b[key] > a[key];
@@ -460,7 +579,7 @@ const axisOf = (edge: IslandEdge): 'row' | 'column' => (edge === 'left' || edge 
 const before = (edge: IslandEdge): boolean => edge === 'left' || edge === 'top';
 
 /** Replaces the node `id` wherever it sits. */
-function replaceNode(node: IslandNode, id: IslandId, fn: (n: IslandNode) => IslandNode): IslandNode {
+export function replaceNode(node: IslandNode, id: IslandId, fn: (n: IslandNode) => IslandNode): IslandNode {
   if (node.id === id) return fn(node);
   if (node.kind === 'leaf') return node;
   return { ...node, children: node.children.map((child) => replaceNode(child, id, fn)) };
@@ -472,7 +591,7 @@ function replaceNode(node: IslandNode, id: IslandId, fn: (n: IslandNode) => Isla
  * sibling, otherwise target and incoming form a new split in the target's
  * place.
  */
-function placeAgainst(root: IslandNode, targetId: IslandId, edge: IslandEdge, incoming: IslandNode): IslandNode {
+export function placeAgainst(root: IslandNode, targetId: IslandId, edge: IslandEdge, incoming: IslandNode): IslandNode {
   const axis = axisOf(edge);
   const first = before(edge);
   const wrap = (target: IslandNode): IslandSplit => ({
@@ -500,6 +619,29 @@ function placeAgainst(root: IslandNode, targetId: IslandId, edge: IslandEdge, in
     return { ...node, children, ratios };
   };
   return walk(root);
+}
+
+/** The boundary between children `index` and `index + 1` of a split: where a content is inserted between two neighbours. */
+export type IslandSeam = { splitId: IslandId; index: number; dir: 'row' | 'column' };
+
+/** The split a seam names, or `null` once the tree has no such boundary. */
+function splitOfSeam(tree: IslandTree, splitId: IslandId, index: number): IslandSplit | null {
+  const node = findNode(tree.root, splitId);
+  return node?.kind === 'split' && index >= 0 && index + 1 < node.children.length ? node : null;
+}
+
+/** Puts `incoming` between two neighbours: a third of what they held together, taken from each pro rata. */
+function placeBetween(root: IslandNode, splitId: IslandId, index: number, incoming: IslandNode): IslandNode {
+  return replaceNode(root, splitId, (node) => {
+    if (node.kind !== 'split') return node;
+    const a = node.ratios[index] ?? 0;
+    const b = node.ratios[index + 1] ?? 0;
+    const children = [...node.children];
+    const ratios = [...node.ratios];
+    children.splice(index + 1, 0, incoming);
+    ratios.splice(index, 2, (a * 2) / 3, (a + b) / 3, (b * 2) / 3);
+    return { ...node, children, ratios };
+  });
 }
 
 /** Removes the node `id` from its parent split; the place goes to the siblings pro rata. */
@@ -574,10 +716,10 @@ function mapAllLeaves(tree: IslandTree, fn: (leaf: IslandLeaf) => IslandLeaf): I
   };
 }
 
-/** The tree without island `id`, wherever it sat; `null` when it is the whole tree. */
+/** The tree without island `id`, wherever it sat; `null` when it is the whole tree (a board gets its page back). */
 function withoutLeaf(tree: IslandTree, id: IslandId): IslandTree | null {
   if (floatOf(tree, id)) return { ...tree, floats: tree.floats!.filter((f) => f.leaf.id !== id) };
-  const root = detachNode(tree.root, id);
+  const root = detachNode(tree.root, id) ?? (tree.pageless ? defaultIslandTree().root : null);
   return root ? { ...tree, root } : null;
 }
 
@@ -630,7 +772,7 @@ export function tabsLeaving(
     ...(current.floats ?? []).filter((f) => !f.pinned).map((f) => f.leaf),
   ].flatMap((leaf) => leaf.tabs);
   return replaceable.filter((tab) => {
-    if (tab.content.type === HOST_ROUTE) return false;
+    if (tab.content.type === HOST_ROUTE || isSlotTab(tab)) return false;
     const same = sameContentAs(tab.content.params, singletonOf(tab.content.type));
     return !kept.some((other) => other.id === tab.id || (other.content.type === tab.content.type && same(other.content)));
   });
@@ -644,7 +786,7 @@ export type OpenOptions = {
 function existingTab(tree: IslandTree, content: IslandContent, options: OpenOptions): IslandTab | null {
   if (!options.existing) return null;
   for (const leaf of allLeaves(tree)) {
-    const tab = leaf.tabs.find((t) => t.content.type === content.type && options.existing!(t.content));
+    const tab = leaf.tabs.find((t) => t.content.type === content.type && !isSlotTab(t) && options.existing!(t.content));
     if (tab) return tab;
   }
   return null;
@@ -783,15 +925,63 @@ export function moveLeaf(tree: IslandTree, srcId: IslandId, targetId: IslandId, 
   return commit(tree, { ...stripped, root: placeAgainst(stripped.root, targetId, edge, leaf), focus: srcId });
 }
 
-/** The whole island dropped in the centre of another: its tabs join the target. */
-export function mergeLeaf(tree: IslandTree, srcId: IslandId, targetId: IslandId): IslandResult {
+/** A new island holding `content`, between two neighbours of a column or a row. */
+export function insertBetween(
+  tree: IslandTree,
+  splitId: IslandId,
+  index: number,
+  content: IslandContent,
+  options: OpenOptions = {},
+): IslandResult {
+  if (!splitOfSeam(tree, splitId, index)) return refuse(tree, 'unknownTarget');
+  const open = existingTab(tree, content, options);
+  if (open) return moveTabBetween(tree, open.id, splitId, index);
+  const leaf = newLeaf({ id: newIslandId(), content });
+  return commit(tree, { ...tree, root: placeBetween(tree.root, splitId, index, leaf), focus: leaf.id });
+}
+
+/** A tab out of its island, into one of its own between two neighbours. */
+export function moveTabBetween(tree: IslandTree, tabId: TabId, splitId: IslandId, index: number): IslandResult {
+  const source = leafOfTab(tree, tabId);
+  const tab = tabById(tree, tabId);
+  if (!source || !tab || !splitOfSeam(tree, splitId, index)) return refuse(tree, 'unknownTarget');
+  // Its island's only tab: the island itself moves, and keeps its id.
+  if (source.tabs.length === 1) return moveLeafBetween(tree, source.id, splitId, index);
+  const stripped = stripTab(tree, tabId);
+  const leaf = newLeaf(tab);
+  return commit(tree, { ...stripped, root: placeBetween(stripped.root, splitId, index, leaf), focus: leaf.id });
+}
+
+/** The whole island, docked or a popup, between two neighbours. It keeps its id. */
+export function moveLeafBetween(tree: IslandTree, leafId: IslandId, splitId: IslandId, index: number): IslandResult {
+  const leaf = findLeaf(tree, leafId);
+  const split = splitOfSeam(tree, splitId, index);
+  if (!leaf || !split) return refuse(tree, 'unknownTarget');
+  // One of the two neighbours itself: it is already there.
+  if (split.children[index]!.id === leafId || split.children[index + 1]!.id === leafId) return unchanged(tree);
+  if (floatOf(tree, leafId)) {
+    const floats = tree.floats!.filter((f) => f.leaf.id !== leafId);
+    return commit(tree, { ...tree, floats, root: placeBetween(tree.root, splitId, index, leaf), focus: leafId });
+  }
+  // An emptied stand-in holds its old place until `normalize` drops it: taking
+  // the island out first could shift the seam, or collapse the split it names.
+  const vacated = replaceNode(tree.root, leafId, () => ({ id: newIslandId(), kind: 'leaf', tabs: [], active: '' }));
+  return commit(tree, { ...tree, root: placeBetween(vacated, splitId, index, leaf), focus: leafId });
+}
+
+/** The whole island dropped on another: its tabs join the target's, from `index` on, or after them. */
+export function mergeLeaf(tree: IslandTree, srcId: IslandId, targetId: IslandId, index?: number): IslandResult {
   const source = findLeaf(tree, srcId);
   if (!source || !findLeaf(tree, targetId)) return refuse(tree, 'unknownTarget');
   if (srcId === targetId) return unchanged(tree);
   if (floatOf(tree, targetId) && refusesRoute(source)) return refuse(tree, 'routeTab');
   const next = mapAllLeaves(tree, (leaf) => {
     if (leaf.id === srcId) return { ...leaf, tabs: [] };
-    if (leaf.id === targetId) return { ...leaf, tabs: [...leaf.tabs, ...source.tabs], active: source.active };
+    if (leaf.id === targetId) {
+      const tabs = [...leaf.tabs];
+      tabs.splice(clampIndex(index, tabs.length), 0, ...source.tabs);
+      return { ...leaf, tabs, active: source.active };
+    }
     return leaf;
   });
   return commit(tree, { ...unfold(next, targetId), focus: targetId });
@@ -829,6 +1019,20 @@ export function setTabParams(tree: IslandTree, tabId: TabId, params: IslandParam
   };
 }
 
+/** Changes what `patch` names of a tab's look; it goes with the tab wherever the tab moves. */
+export function setTabLook(tree: IslandTree, tabId: TabId, patch: TabLook): IslandResult {
+  const tab = tabById(tree, tabId);
+  if (!tab) return refuse(tree, 'unknownTarget');
+  const look = readLook({ ...tab.look, ...patch });
+  if (JSON.stringify(look) === JSON.stringify(tab.look)) return unchanged(tree);
+  return {
+    tree: mapAllLeaves(tree, (leaf) => (leaf.tabs.some((x) => x.id === tabId)
+      ? { ...leaf, tabs: leaf.tabs.map((x) => (x.id === tabId ? { id: x.id, content: x.content, ...(look ? { look } : {}) } : x)) }
+      : leaf)),
+    refused: null,
+  };
+}
+
 /**
  * Sets where an island's glass sits, docked or a popup; `null` returns it to
  * the account's default (the field goes away, so the row reads as before).
@@ -842,6 +1046,21 @@ export function setLeafGlassScope(tree: IslandTree, leafId: IslandId, scope: Gla
       if (x.id !== leafId) return x;
       const { glassScope: _previous, ...rest } = x;
       return scope ? { ...rest, glassScope: scope } : rest;
+    }),
+    refused: null,
+  };
+}
+
+/** Hides an island's header until it is pointed at, or shows it again (the field goes away). */
+export function setLeafHeaderHidden(tree: IslandTree, leafId: IslandId, hidden: boolean): IslandResult {
+  const leaf = findLeaf(tree, leafId);
+  if (!leaf) return refuse(tree, 'unknownTarget');
+  if ((leaf.headerHidden === true) === hidden) return unchanged(tree);
+  return {
+    tree: mapAllLeaves(tree, (x) => {
+      if (x.id !== leafId) return x;
+      const { headerHidden: _previous, ...rest } = x;
+      return hidden ? { ...rest, headerHidden: true } : rest;
     }),
     refused: null,
   };
@@ -949,8 +1168,7 @@ export function setFloatMinimized(tree: IslandTree, leafId: IslandId, minimized:
 
 /** The island of the tree holding the route's page: never a popup. */
 function routeLeafId(tree: IslandTree): IslandId {
-  const leaves = collectLeaves(tree.root);
-  return (leaves.find((leaf) => refusesRoute(leaf)) ?? leaves[0]!).id;
+  return mainLeaf(collectLeaves(tree.root)).id;
 }
 
 /** The popups folded into the corner, in their order. */
@@ -1070,27 +1288,44 @@ export type IslandLayout = {
 };
 
 /**
+ * The length of a child holding `ratio` of a split `size` long. A share counts
+ * the tile WITH one gap, over the split plus one gap: a boundary then sits at
+ * the same height for the same shares, however many gaps are above it. Shares
+ * of the room left between the gaps would let two boundaries aligned at one
+ * window size drift apart, by up to a gap, at another.
+ */
+export function childLength(ratio: number, size: number, gap: number): number {
+  return Math.max(0, ratio * (size + gap) - gap);
+}
+
+/**
  * Rectangles of every island and gutter for a container `box`, from the tree
  * alone: contents are rendered flat and positioned over these (§8), so a
  * split never re-parents (and remounts) what it moves.
  */
 export function layoutRects(tree: IslandTree, box: Rect, gap: number): IslandLayout {
-  const out: IslandLayout = { islands: {}, gutters: [] };
+  const { nodes, gutters } = placeNodes(tree, box, gap);
+  return { islands: Object.fromEntries(collectLeaves(tree.root).map((leaf) => [leaf.id, nodes[leaf.id]!])), gutters };
+}
+
+function placeNodes(tree: IslandTree, box: Rect, gap: number): { nodes: Record<IslandId, Rect>; gutters: GutterRect[] } {
+  const nodes: Record<IslandId, Rect> = {};
+  const gutters: GutterRect[] = [];
   const walk = (node: IslandNode, rect: Rect) => {
-    if (node.kind === 'leaf') { out.islands[node.id] = rect; return; }
+    nodes[node.id] = rect;
+    if (node.kind === 'leaf') return;
     const horizontal = node.dir === 'row';
     const total = horizontal ? rect.width : rect.height;
-    const free = Math.max(0, total - gap * (node.children.length - 1));
     let offset = 0;
     node.children.forEach((child, i) => {
-      const size = free * (node.ratios[i] ?? 0);
+      const size = childLength(node.ratios[i] ?? 0, total, gap);
       const childRect = horizontal
         ? { x: rect.x + offset, y: rect.y, width: size, height: rect.height }
         : { x: rect.x, y: rect.y + offset, width: rect.width, height: size };
       walk(child, childRect);
       offset += size;
       if (i < node.children.length - 1) {
-        out.gutters.push({
+        gutters.push({
           splitId: node.id,
           index: i,
           dir: node.dir,
@@ -1104,7 +1339,41 @@ export function layoutRects(tree: IslandTree, box: Rect, gap: number): IslandLay
     });
   };
   walk(tree.root, box);
-  return out;
+  return { nodes, gutters };
+}
+
+/**
+ * Where, as fractions of the node `id`, a boundary between two tiles of the
+ * OTHER columns falls along its height, or of the other rows along its width
+ * when `id` is a row. The boundaries of the `moving` splits and those they
+ * hold are left out: they move too. Without a gap the layout is the shares
+ * themselves, so an edge set on one of these stays level at every size.
+ */
+export function neighbourLevels(tree: IslandTree, id: IslandId, moving: readonly IslandId[] = [id]): number[] {
+  const node = findNode(tree.root, id);
+  const { nodes, gutters } = placeNodes(tree, { x: 0, y: 0, width: 1, height: 1 }, 0);
+  const own = nodes[id];
+  if (!node || !own) return [];
+  const dir = node.kind === 'split' ? node.dir : 'column';
+  const [start, length] = dir === 'row' ? [own.x, own.width] : [own.y, own.height];
+  if (length <= 0) return [];
+  const held = moving.flatMap((split) => findNode(tree.root, split) ?? []);
+  return gutters
+    .filter((g) => g.dir === dir && !held.some((split) => findNode(split, g.splitId)))
+    .map((g) => ((dir === 'row' ? g.rect.x : g.rect.y) - start) / length)
+    .filter((level) => level > 0 && level < 1);
+}
+
+/**
+ * Edges on the browser's own grid (1/64 px). Two boundaries at one level are
+ * reached through different sums: the last bit of a float would otherwise
+ * paint one of them a pixel higher when the level falls on a half pixel.
+ */
+export function onPixelGrid(rect: Rect): Rect {
+  const at = (v: number) => Math.round(v * 64) / 64;
+  const x = at(rect.x);
+  const y = at(rect.y);
+  return { x, y, width: at(rect.x + rect.width) - x, height: at(rect.y + rect.height) - y };
 }
 
 export type MinSize = { width: number; height: number };
@@ -1133,10 +1402,10 @@ export function fitsMinimums(tree: IslandTree, box: Pick<Rect, 'width' | 'height
  * was rendered at.
  */
 export function minFractions(split: IslandSplit, size: number, gap: number, minOf: (leaf: IslandLeaf) => MinSize): number[] {
-  const free = Math.max(1, size - gap * (split.children.length - 1));
+  const whole = Math.max(1, size + gap);
   return split.children.map((child) => {
     const need = minimumSize(child, gap, minOf);
-    return (split.dir === 'row' ? need.width : need.height) / free;
+    return ((split.dir === 'row' ? need.width : need.height) + gap) / whole;
   });
 }
 
@@ -1213,6 +1482,7 @@ export function treeFromGrid(grid: GridShape, cells: readonly (IslandContent | n
 export function expandIslandFromGrid(tree: IslandTree, targetId: IslandId, grid: GridShape, cells: readonly (IslandContent | null)[]): IslandResult {
   const target = findLeaf(tree, targetId);
   if (!target) return refuse(tree, 'unknownTarget');
+  if (floatOf(tree, targetId)) return refuse(tree, 'floatEdge');
   const incoming = treeFromGrid(grid, cells);
   if (incoming.refused) return refuse(tree, incoming.refused === 'empty' ? 'unknownTarget' : incoming.refused);
   const first = collectLeaves(incoming.tree.root)[0]!;

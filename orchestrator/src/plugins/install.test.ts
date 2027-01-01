@@ -25,7 +25,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Context } from '@deepseek-ai/cordis';
 
-const { addPlugin, removePlugin, inventory, isLocalSpec, pluginProvenance, registryPackageName } = await import('./install.js');
+const { addPlugin, removePlugin, inventory, isLocalSpec, packageOfId, pluginProvenance, registryPackageName, resolvePackage } = await import('./install.js');
 import type { NpmRunner } from './install.js';
 const { PluginLoader } = await import('./loader.js');
 const { hashPluginDirectory } = await import('./signature.js');
@@ -37,6 +37,11 @@ const { UserConnectionService, UserConnectionStore } = await import('./user-conn
 import type { StoredUserConnection } from './user-connections.js';
 const { daemonUserConnectionHost, withdrawPluginUserConnections } = await import('./user-connections-host.js');
 const { DestinationRefusedError } = await import('./net-guard.js');
+const { addGooglePluginGrant, getGooglePluginGrant, listGooglePluginGrants } = await import('../google-plugin-grants.js');
+const { createGooglePluginConsent, getGooglePluginConsent } = await import('../google-plugin-consents.js');
+const { UpdateStore } = await import('./marketplace/update-store.js');
+const { marketplaceCacheDir } = await import('./marketplace/store.js');
+const { TIMON_HOME } = await import('../paths.js');
 
 const EXAMPLES = join(dirname(fileURLToPath(import.meta.url)), '../../../examples');
 
@@ -568,7 +573,10 @@ test('remove withdraws the mission approval and Kanban grants of the plugin and 
     ...before,
     daemon: { port: 4242 },
     pluginPolicy: {
-      spawn: { max: 3, windowMs: 1000, approved: ['example-bundle', 'someone-else', 'example-page', 'example-widget'] },
+      spawn: {
+        max: 3, windowMs: 1000, approved: ['example-bundle', 'someone-else', 'example-page', 'example-widget'],
+        byPlugin: { 'example-bundle': null, 'example-page': 40, 'someone-else': 12 },
+      },
       exec: { allow: ['rsync'] },
       kanban: {
         projects: {
@@ -587,7 +595,9 @@ test('remove withdraws the mission approval and Kanban grants of the plugin and 
   assert.deepEqual(removed.kanbanProjects.sort(), ['example-bundle/alpha', 'example-bundle/beta', 'example-page/gamma']);
   const after = readJson(f.config);
   const policy = after.pluginPolicy as { spawn: Json; exec: Json; kanban: Json; http: Json };
-  assert.deepEqual(policy.spawn, { max: 3, windowMs: 1000, approved: ['someone-else', 'example-widget'] }, 'a pre-existing child and a stranger stay approved, the quota is not touched');
+  assert.deepEqual(policy.spawn, {
+    max: 3, windowMs: 1000, approved: ['someone-else', 'example-widget'], byPlugin: { 'someone-else': 12 },
+  }, 'a pre-existing child and a stranger stay approved, the shared quota is not touched');
   assert.deepEqual(policy.kanban.projects, { 'example-widget': ['delta'], 'someone-else': ['epsilon'] });
   assert.deepEqual(policy.exec, { allow: ['rsync'] });
   assert.deepEqual(policy.http, { allow: ['shared.example'] });
@@ -945,31 +955,96 @@ test('an unsigned package is installed but reported as such', async () => {
   cleanup(f);
 });
 
-// ── Built-in plugins: disable-only ──────────────────────────────────────────
+// ── Built-in plugins: removed through a mark ────────────────────────────────
 
 const QUOTA = join(EXAMPLES, 'plugin-quota-monitor');
 const QUOTA_PKG = '@timon-ai/plugin-quota-monitor';
 const builtins = [{ pkg: QUOTA_PKG, dir: QUOTA, trust: { ok: true as const } }];
 
-test('remove refuses a built-in, by id or npm name, and names `disable`', async () => {
-  const f = fixture();
+test('remove of a built-in, by id or npm name, writes a mark and leaves its files and its options', async () => {
   for (const name of ['quota-monitor', QUOTA_PKG]) {
-    await assert.rejects(
-      removePlugin(name, f.root, { npm: f.npm, config: f.config, builtins }),
-      /built into Timon and cannot be removed — disable it instead: timon plugin disable quota-monitor/,
-    );
+    const f = fixture();
+    writeFileSync(f.config, JSON.stringify({ plugins: { 'quota-monitor': { every: 5 } }, pluginPolicy: { spawn: { approved: ['quota-monitor'] } } }));
+    const removed = await removePlugin(name, f.root, { npm: f.npm, config: f.config, builtins });
+    assert.deepEqual([removed.pkg, removed.spawnApprovals], [QUOTA_PKG, ['quota-monitor']], 'its approvals leave as for any plugin');
+    assert.deepEqual((readJson(f.config) as { plugins: unknown }).plugins, { 'quota-monitor': { every: 5, removed: true } });
+    assert.ok(existsSync(join(QUOTA, 'package.json')));
+    assert.deepEqual(f.calls, [], 'npm is never called');
+    await assert.rejects(removePlugin(name, f.root, { npm: f.npm, config: f.config, builtins }), /not found/, 'once is enough');
+    cleanup(f);
   }
-  assert.deepEqual(f.calls, [], 'npm is never called');
-  cleanup(f);
 });
 
-test('remove takes out a user copy of a built-in, never the built-in', async () => {
+test('remove takes out a user copy of a built-in first, then the built-in', async () => {
   const f = fixture();
   await addPlugin(QUOTA, f.root, { npm: f.npm, config: f.config });
   const removed = await removePlugin('quota-monitor', f.root, { npm: f.npm, config: f.config, builtins });
   assert.equal(removed.pkg, QUOTA_PKG);
   assert.ok(existsSync(join(QUOTA, 'package.json')), 'the built-in files are untouched');
-  await assert.rejects(removePlugin('quota-monitor', f.root, { npm: f.npm, config: f.config, builtins }), /built into Timon/);
+  assert.equal(pluginProvenance('quota-monitor', f.config), null);
+  assert.equal((readJson(f.config) as { plugins?: unknown }).plugins, undefined, 'the built-in was not marked');
+  cleanup(f);
+});
+
+test('remove of a user copy of a built-in leaves what the built-in was granted', async () => {
+  const f = fixture();
+  await addPlugin(QUOTA, f.root, { npm: f.npm, config: f.config });
+  const granted = { pluginPolicy: { http: { byPlugin: { 'quota-monitor': ['api.example'] } }, spawn: { approved: ['quota-monitor'] } } };
+  writeFileSync(f.config, JSON.stringify(granted));
+  const removed = await removePlugin('quota-monitor', f.root, { npm: f.npm, config: f.config, builtins });
+  assert.equal(removed.pkg, QUOTA_PKG);
+  assert.deepEqual([removed.httpHosts, removed.spawnApprovals], [[], []]);
+  assert.deepEqual(readJson(f.config), granted);
+  cleanup(f);
+});
+
+test('remove withdraws the plugin\'s access to Google accounts and its waiting requests', async () => {
+  const f = fixture();
+  await addPlugin(join(EXAMPLES, 'plugin-bundle'), f.root, { npm: f.npm, config: f.config });
+  addGooglePluginGrant('account-a', 'example-widget', ['scope-a'], null);
+  addGooglePluginGrant('account-a', 'someone-else', ['scope-a'], null);
+  const request = createGooglePluginConsent({ plugin: 'example-widget', pluginLabel: 'Widget', email: null, scopes: ['scope-b'], ownerUserId: null });
+
+  const removed = await removePlugin('example-bundle', f.root, { npm: f.npm, config: f.config });
+
+  assert.deepEqual(removed.googleGrants, ['example-widget']);
+  assert.equal(getGooglePluginGrant('account-a', 'example-widget'), null);
+  assert.equal(getGooglePluginConsent(request.id), null);
+  assert.deepEqual(listGooglePluginGrants('account-a').map((g) => g.plugin), ['someone-else']);
+  cleanup(f);
+});
+
+test('remove switches the plugin\'s automatic updates off, under a daemon that holds them', async () => {
+  const f = fixture();
+  await addPlugin(join(EXAMPLES, 'plugin-bundle'), f.root, { npm: f.npm, config: f.config });
+  // The daemon's own instance, alive across the removal.
+  const daemon = new UpdateStore(marketplaceCacheDir(TIMON_HOME));
+  daemon.setAuto('example-widget', true);
+  daemon.setAuto('someone-else', true);
+
+  const removed = await removePlugin('example-bundle', f.root, { npm: f.npm, config: f.config });
+
+  assert.deepEqual(removed.autoUpdates, ['example-widget']);
+  daemon.announce(['example-widget@9.9.9']);
+  assert.deepEqual(daemon.autoPlugins(), ['someone-else'], 'the daemon does not write the switch back');
+  cleanup(f);
+});
+
+test('a package naming another\'s npm name as its id does not take its place in a removal', async () => {
+  const f = fixture();
+  const pack = (name: string, id: string) => {
+    const dir = join(f.root, 'node_modules', name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0', timon: { id, apiVersion: 1, kind: ['behavior'] } }));
+    writeFileSync(join(dir, 'index.js'), 'export function apply() {}\n');
+  };
+  // `aaa-claimant` sorts first and takes `zzz-real` as its id.
+  pack('aaa-claimant', 'zzz-real');
+  pack('zzz-real', 'zzz-own');
+  writeFileSync(join(f.root, 'package.json'), JSON.stringify({ dependencies: { 'aaa-claimant': '1.0.0', 'zzz-real': '1.0.0' } }));
+  assert.equal(resolvePackage('zzz-real', f.root), 'zzz-real');
+  assert.equal(packageOfId('zzz-real', f.root), 'aaa-claimant');
+  assert.equal(resolvePackage('zzz-own', f.root), 'zzz-real');
   cleanup(f);
 });
 

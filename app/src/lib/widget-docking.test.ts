@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  insertionSide, moveStackTab, moveWidget, dockWidget, mergeLayout, placeAtStackEnd, restoreWidget, removeWidget, replaceWidget, selectWidgetTab,
+  insertionSide, moveStackTab, moveWidget, dockWidget, mergeLayout, placeAtStackEnd, placeInColumn, restoreWidget, removeWidget, replaceWidget, selectWidgetTab,
   widgetStacks, widgetsOfZone, type WidgetConstraints, type WidgetLayout,
 } from '../components/widget-host/widget-layout';
 
@@ -226,6 +226,11 @@ test('an edge between two cards trades height between them only, and sticks to t
   assert.deepEqual(moveEdge(h, mins, 0, 145, true), [450, 150, 300]);
   // A third of the column for the second card is a snap too (the complement side).
   assert.deepEqual(moveEdge([450, 150, 300], mins, 0, -148, true), [300, 300, 300]);
+  // A neighbouring column's boundary at 458px: the half (450), too close to it, gives way…
+  assert.deepEqual(moveEdge(h, mins, 0, 150, true, [458]), [458, 142, 300]);
+  assert.deepEqual(moveEdge(h, mins, 0, 150, false, [458]), [450, 150, 300], 'not when the magnet is off');
+  // …and is measured from the top of the column, not of the card.
+  assert.deepEqual(moveEdge(h, mins, 1, 55, true, [660]), [300, 360, 240]);
   // Floors hold.
   assert.deepEqual(moveEdge(h, mins, 0, 1000, false), [500, 100, 300]);
   // Shares in percent sum to 100 and land on the layout as `fill` cards.
@@ -250,4 +255,21 @@ test('the stored shares of a column are weights against each other: a card left 
   // Nothing usable: an even split rather than a column of zero-height cards.
   assert.deepEqual(normalizedShares([0, Number.NaN]), [50, 50]);
   assert.deepEqual(normalizedShares([]), []);
+});
+
+test('widgets that come back from a tile take their place in the column', () => {
+  const at = (ids: string[], place: 'stack' | 'replace' | 'before' | 'after' | 'end' | 'rebuild', card: string | null, zone = 'left') =>
+    placeInColumn(base(), ids, { zone, place, card });
+  assert.deepEqual(stacks(at(['e'], 'stack', 'b')), [['a'], ['b', 'e'], ['c'], ['d']]);
+  assert.deepEqual(stacks(at(['e'], 'before', 'b')), [['a'], ['e'], ['b'], ['c'], ['d']]);
+  assert.deepEqual(stacks(at(['e'], 'after', 'b')), [['a'], ['b'], ['e'], ['c'], ['d']]);
+  assert.deepEqual(stacks(at(['a'], 'after', 'e')), [['b'], ['c'], ['d'], ['e'], ['a']]);
+  assert.deepEqual(stacks(at(['a'], 'end', null)), [['b'], ['c'], ['d'], ['e'], ['a']]);
+  assert.deepEqual(stacks(at(['a', 'c'], 'rebuild', null, 'right'), 'right'), [['a', 'c']], 'the stack they were');
+  const replaced = at(['e'], 'replace', 'b');
+  assert.deepEqual(stacks(replaced), [['a'], ['e'], ['c'], ['d']]);
+  assert.equal(entry(replaced, 'b').removed, true);
+  assert.deepEqual(stacks(at(['b'], 'stack', 'b')), stacks(base()), 'onto itself: nothing');
+  const removed = placeInColumn(removeWidget(base(), 'e'), ['e'], { zone: 'left', place: 'stack', card: 'a' });
+  assert.deepEqual(stacks(removed), [['a', 'e'], ['b'], ['c'], ['d']], 'a removed one is back');
 });

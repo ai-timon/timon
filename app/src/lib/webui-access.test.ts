@@ -54,6 +54,17 @@ test('no pairing address without a root handler to this daemon on the loopback',
   assert.equal(pairingAddress({ error: 'forbidden' }), null);
 });
 
+test('a daemon on the default port of its scheme is recognised, spelled out or not', () => {
+  const at = (target: string, port: number) => pairingAddress(served([{ host: 'box.tail1.ts.net:8443', target }], port));
+  assert.equal(at('http://127.0.0.1:80', 80), 'https://box.tail1.ts.net:8443');
+  assert.equal(at('http://127.0.0.1', 80), 'https://box.tail1.ts.net:8443');
+  assert.equal(at('https://127.0.0.1:443', 443), 'https://box.tail1.ts.net:8443');
+  assert.equal(at('https://127.0.0.1', 443), 'https://box.tail1.ts.net:8443');
+  // The default port of the other scheme is another service.
+  assert.equal(at('http://127.0.0.1', 443), null);
+  assert.equal(at('https://127.0.0.1', 80), null);
+});
+
 test('what "Make this machine reachable" publishes is read back as the pairing address', () => {
   // `serve status` after `tailscale serve --bg --https=10000 http://127.0.0.1:3001`, flattened by the daemon.
   assert.equal(pairingAddress(served([

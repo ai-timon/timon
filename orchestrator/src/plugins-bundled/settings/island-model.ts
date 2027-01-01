@@ -33,6 +33,9 @@ export const ISLAND_LIMITS = {
 export const HOST_ROUTE = 'host:route';
 /** Suffix of a view's row: `<workspaceKey>.islands` (`island-workspace.tsx`). */
 export const ISLANDS_SUFFIX = 'islands';
+export const ISLAND_DISPLAY_PREFIX = 'island-view.';
+export const WIDGET_CARD_TYPE = '@timon/ui-layout:widget-card';
+export const WIDGET_ZONE_TYPE = '@timon/ui-layout:widget-zone';
 /** Where the owner's browser stores the registered content types. One row per account. */
 export const ISLAND_SNAPSHOT_SCOPE = 'islands.snapshot';
 /** 32 tabs of 1 KiB of params, plus the tree around them. */
@@ -183,7 +186,7 @@ export type StoredTab = { id: string; type: string; params: IslandParams };
 export type StoredNode =
   | { id: string | null; kind: 'leaf'; tabs: StoredTab[]; active: string | null }
   | { id: string | null; kind: 'split'; dir: 'row' | 'column'; children: StoredNode[]; ratios: number[] };
-export type StoredTree = { root: StoredNode; focus: string | null; customised: boolean };
+export type StoredTree = { root: StoredNode; focus: string | null; customised: boolean; popups?: StoredNode[] };
 
 /** What a view shows before anyone touched it: one island, the page. Its ids are minted per render. */
 export function defaultStoredTree(): StoredTree {
@@ -244,12 +247,36 @@ export function readStoredTree(raw: unknown): StoredTree {
   if (!root) return defaultStoredTree();
   const leaves = leavesOf(root);
   const focus = typeof raw.focus === 'string' && leaves.some((l) => l.id === raw.focus) ? raw.focus : leaves[0]?.id ?? null;
-  return { root, focus, customised: true };
+  const popups = Array.isArray(raw.floats) ? raw.floats.flatMap((float) => {
+    const leaf = isRecord(float) ? readNode(float.leaf, 0) : null;
+    return leaf?.kind === 'leaf' ? [leaf] : [];
+  }) : [];
+  return { root, focus, customised: true, popups };
 }
 
 export function leavesOf(node: StoredNode): Extract<StoredNode, { kind: 'leaf' }>[] {
   return node.kind === 'leaf' ? [node] : node.children.flatMap(leavesOf);
 }
+
+export function storedTabs(tree: StoredTree): StoredTab[] {
+  return [tree.root, ...tree.popups ?? []].flatMap((node) => leavesOf(node).flatMap((leaf) => leaf.tabs));
+}
+
+/** Every content the proposal names, with where it stands, as a refusal says it (`root.children[1].tabs[0]`). */
+export function proposedPlaces(p: IslandsProposal): { tab: IslandContentInput; where: string }[] {
+  const places = (node: LayoutNodeInput, path: string): { tab: IslandContentInput; where: string }[] => 'tabs' in node
+    ? node.tabs.map((tab, i) => ({ tab, where: `${path}.tabs[${i}]` }))
+    : node.children.flatMap((child, i) => places(child, `${path}.children[${i}]`));
+  return p.layout ? places(p.layout.root, 'root') : p.open ? [{ tab: p.open.content, where: 'open.content' }] : [];
+}
+
+export function proposedTabs(p: IslandsProposal): IslandContentInput[] {
+  return proposedPlaces(p).map((place) => place.tab);
+}
+
+/** An empty place of the cockpit's grid (`isSlotLeaf` of `island-tree.ts`): it counts against no bound. */
+const isEmptyPlace = (leaf: Extract<StoredNode, { kind: 'leaf' }>): boolean =>
+  leaf.tabs.every((tab) => tab.type === '@timon/ui-layout:widget-card' && tab.params.empty === true);
 
 /** Split levels above the deepest leaf (`splitDepth` of `island-tree.ts`). */
 export function storedDepth(node: StoredNode): number {
@@ -410,11 +437,13 @@ function checkContent(
     warn(`${where}: ${content.type} declares no params; the user's browser may refuse the ones given`);
     return;
   }
+  // Own keys only: a param may be called `constructor` or `toString`, which a
+  // plain lookup would find on Object.prototype.
   for (const name of Object.keys(params)) {
-    if (!known.params[name]) fail('invalid_params', `${where}: ${content.type} has no param ${name}`);
+    if (!Object.hasOwn(known.params, name)) fail('invalid_params', `${where}: ${content.type} has no param ${name}`);
   }
   for (const [name, spec] of Object.entries(known.params)) {
-    const problem = paramProblem(name, params[name], spec);
+    const problem = paramProblem(name, Object.hasOwn(params, name) ? params[name] : undefined, spec);
     if (problem) fail('invalid_params', `${where}: ${problem}`);
   }
 }
@@ -462,7 +491,9 @@ export function validateIslandsProposal(p: IslandsProposal, ctx: IslandProposalC
     if (m.islands > ISLAND_LIMITS.islands) fail('max_islands', `${m.islands} islands: at most ${ISLAND_LIMITS.islands}`);
     if (m.depth > ISLAND_LIMITS.depth) fail('max_depth', `${m.depth} levels of split: at most ${ISLAND_LIMITS.depth}`);
     if (m.tabs > ISLAND_LIMITS.tabs) fail('max_tabs', `${m.tabs} tabs: at most ${ISLAND_LIMITS.tabs}`);
-    if (m.routes !== 1) fail('route_tab', `the layout holds the view's page (${HOST_ROUTE}) exactly once, not ${m.routes} times`);
+    if (m.routes !== 1 && !(p.view === '/' && m.routes === 0)) {
+      fail('route_tab', `the layout holds the view's page (${HOST_ROUTE}) exactly once, not ${m.routes} times`);
+    }
     const walk = (node: LayoutNodeInput, path: string): void => {
       if ('tabs' in node) {
         if (node.active !== undefined && node.active >= node.tabs.length) fail('invalid_active', `${path}: no tab at index ${node.active}`);
@@ -483,16 +514,17 @@ export function validateIslandsProposal(p: IslandsProposal, ctx: IslandProposalC
   const open = p.open!;
   if (open.content.type === HOST_ROUTE) fail('route_tab', `the view's page (${HOST_ROUTE}) is already open; it cannot be opened twice`);
   checkContent(open.content, 'open.content', ctx, fail, warn);
-  const leaves = leavesOf(ctx.current.root);
+  const all = leavesOf(ctx.current.root);
+  const leaves = all.filter((leaf) => !isEmptyPlace(leaf));
   const targetId = open.island ?? ctx.current.focus;
-  if (open.island && !leaves.some((l) => l.id === open.island)) {
+  if (open.island && !all.some((l) => l.id === open.island)) {
     fail('unknown_island', `${open.island} is not an island of ${p.view}: read islands_get again`);
     return { problems, warnings };
   }
   const tabs = leaves.reduce((n, l) => n + l.tabs.length, 0);
   if (tabs + 1 > ISLAND_LIMITS.tabs) fail('max_tabs', `the view already holds ${tabs} tabs: at most ${ISLAND_LIMITS.tabs}`);
   if (open.edge === 'center') {
-    const leaf = leaves.find((l) => l.id === targetId) ?? leaves[0]!;
+    const leaf = all.find((l) => l.id === targetId) ?? leaves[0] ?? all[0]!;
     if (leaf.tabs.length + 1 > ISLAND_LIMITS.tabsPerIsland) fail('max_tabs_per_island', `that island already holds ${leaf.tabs.length} tabs: at most ${ISLAND_LIMITS.tabsPerIsland}`);
     return { problems, warnings };
   }
@@ -509,7 +541,7 @@ export function validateIslandsProposal(p: IslandsProposal, ctx: IslandProposalC
 }
 
 /** The tree as the agent reads it: titles from the snapshot, ids to target. */
-export function describeTree(tree: StoredTree, titleOf: (type: string) => string | null): unknown {
+export function describeTree(tree: StoredTree, titleOf: (type: string, params: IslandParams) => string | null): unknown {
   const describe = (node: StoredNode): unknown => {
     if (node.kind === 'leaf') {
       return {
@@ -517,8 +549,8 @@ export function describeTree(tree: StoredTree, titleOf: (type: string) => string
         tabs: node.tabs.map((t) => ({
           ...(t.id ? { id: t.id } : {}),
           type: t.type,
-          title: t.type === HOST_ROUTE ? 'The page of the view' : titleOf(t.type) ?? null,
-          params: t.params,
+          title: t.type === HOST_ROUTE ? 'The page of the view' : titleOf(t.type, t.params),
+          params: t.type === HOST_ROUTE || titleOf(t.type, t.params) !== null ? t.params : {},
           ...(t.id && t.id === node.active ? { active: true } : {}),
         })),
       };

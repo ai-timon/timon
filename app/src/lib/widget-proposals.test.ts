@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { WidgetConstraints, WidgetLayout } from '@/components/widget-host/widget-layout';
+import { widgetStacks, widgetsOfZone, type WidgetConstraints, type WidgetLayout } from '@/components/widget-host/widget-layout';
 import type { CatalogEntry } from '@/components/widget-host/widget-catalog';
 import { applyWidgetsProposal, buildWidgetSnapshot, newTabZones, parseWidgetsProposal } from './widget-proposals';
 
@@ -15,7 +15,7 @@ const c = (id: string, defaultZone = 'chat.right.widget'): WidgetConstraints =>
   ({ id, defaultHeight: 200, minHeight: 100, defaultZone, defaultRank: 0 });
 const GIT = 'plugin:@timon/git:Git';
 const MISSIONS = 'plugin:@timon/missions:Missions';
-const FILES = 'plugin:@timon/files-widget:Files';
+const FILES = 'plugin:files-widget:Files';
 const constraints = [c(GIT), c(MISSIONS, 'chat.left.widget'), c(FILES, 'chat.left.widget')];
 
 const row = (id: string, rail: string, rang: number, extra: Partial<WidgetLayout> = {}): WidgetLayout =>
@@ -50,6 +50,30 @@ test('a placement of an absent plugin survives, and a card this browser lacks is
   assert.ok((out.widgets as WidgetLayout[]).some((w) => w.id === ghost.id), 'an orphan placement is written back');
   assert.deepEqual(out.missing, ['plugin:acme-crm:other']);
   assert.deepEqual(placed(out.widgets, 'chat.right.widget'), [GIT]);
+});
+
+test('one proposal fills two Column tabs and moves former chat cards into an ordered stack', () => {
+  const column = 'plugin:@timon/ui-layout:column';
+  const out = applyWidgetsProposal({
+    proposal: {
+      view: '/chat',
+      column_widgets: { [column]: { tabs: [{ id: 'ops', name: 'Operations' }, { id: 'ref' }], active: 'ops' } },
+      zones: { 'columns.column.ops': [FILES, GIT], 'columns.column.ref': [MISSIONS] },
+      stacks: [{ widgets: [FILES, GIT], active: GIT }],
+    },
+    widgetsRaw: [row(MISSIONS, 'chat.left.widget', 0), row(FILES, 'chat.left.widget#old', 0)],
+    columnsRaw: { onglets: { 'chat.left.widget': ['chat.left.widget#old'] } },
+    constraints: [...constraints, c(column)],
+    suffix: String,
+  });
+  const layout = out.widgets as WidgetLayout[];
+  assert.deepEqual(layout.find((w) => w.id === column)?.columns, [{ id: 'ops', name: 'Operations' }, { id: 'ref' }]);
+  assert.equal(layout.find((w) => w.id === column)?.column, 'ops');
+  const [stack] = widgetStacks(widgetsOfZone(layout, 'columns.column.ops'));
+  assert.deepEqual(stack?.map((w) => w.id), [FILES, GIT]);
+  assert.equal(stack?.find((w) => w.activeTab)?.id, GIT);
+  assert.deepEqual(placed(layout, 'columns.column.ref'), [MISSIONS]);
+  assert.deepEqual(placed(layout, 'chat.left.widget#old'), []);
 });
 
 test('a new tab is opened, named, shown, and receives the cards meant for it', () => {

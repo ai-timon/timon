@@ -4,11 +4,17 @@
  * the truncated first message.
  *
  * Rank of the sources — see `mission-title-source.ts` —: manual > preset >
- * native > generated. At the end of each turn (`turn_complete`) of a mission
- * still in its title window, this module takes the CLI's own title when a
- * reader is given (`MissionTitleDeps.nativeTitle`), then, if there is none
- * and none was generated yet, runs a one-shot on `oneShotPrompt`
- * (`summary.ts`), never a parallel mission.
+ * native > generated. When a turn opens (`turn_started`), so that a long first
+ * turn does not leave the conversation nameless, and again when it ends
+ * (`turn_complete`, the safety net), for a mission still in its title window,
+ * this module takes the CLI's own title when a reader is given
+ * (`MissionTitleDeps.nativeTitle`), then, if there is none and none was
+ * generated yet, runs a one-shot on `oneShotPrompt` (`summary.ts`), never a
+ * parallel mission.
+ *
+ * `turn_started` and not `mission_started`: the latter is published before the
+ * launch is checked, so a mission refused for its quota, its folder or its
+ * backend would still spend a title call.
  *
  * No reader is wired by default: the session files are each provider's own
  * (Claude Code's `ai-title` lines, Codex's `session_index.jsonl`), the core
@@ -39,11 +45,13 @@
  *
  * Idempotence: `claimMissionTitleGeneration` is a conditional UPDATE taken
  * before the one-shot — a replayed turn, a second `turn_complete`, two daemons
- * racing on the same row: one generation at most. And the write of the result
- * goes through `setMissionTitleIfUnclaimed`, whose WHERE re-checks the rank:
+ * racing on the same row: one generation at a time. A one-shot that THREW (a
+ * timeout, a CLI that died) gives its claim back once, so a mission costs
+ * `TITLE_MAX_ATTEMPTS` calls at most; an empty answer is an answer, and is
+ * never asked again. And the write of the result goes through `setMissionTitleIfUnclaimed`, whose WHERE re-checks the rank:
  * a rename that lands while the one-shot runs wins the race whatever the order.
  */
-import { dbApi, type MissionRow } from './db.js';
+import { dbApi, lineageOfSourceMeta, type MissionRow } from './db.js';
 import { loadConfig, type AgentConfig } from './agent-config.js';
 import { bus, type BusEvent } from './bus.js';
 import { settingNum } from './settings.js';
@@ -56,6 +64,10 @@ export const MISSION_TITLE_MAX_CHARS = 80;
 const PROMPT_EXCERPT_CHARS = 2_000;
 /** A mission is titled while it holds at most this many messages from the human. */
 export const TITLE_WINDOW_MESSAGES = 3;
+/** Title calls a mission may cost: the first one, and one more if it failed. */
+export const TITLE_MAX_ATTEMPTS = 2;
+/** Missions whose failed title call is remembered; past it, the oldest is forgotten. */
+const FAILED_ATTEMPTS_KEPT = 1_000;
 
 export const TITLE_SYSTEM_PROMPT = `You name conversations for a list of past conversations.
 You never answer, carry out or comment on the conversation: you only name it.
@@ -90,25 +102,65 @@ export type MissionTitleDeps = {
   nativeTitle?: (mission: MissionRow) => Promise<string | null>;
 };
 
+/** A text between two quotes that go together: straight, backtick, curly, guillemets both ways. */
+const QUOTED = /^(?:".*"|'.*'|`.*`|\u201c.*\u201d|\u2018.*\u2019|\u00ab.*\u00bb|\u00bb.*\u00ab)$/;
+const ONLY_QUOTES = /^["'`\u201c\u201d\u2018\u2019\u00ab\u00bb]+$/;
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+
 /**
- * Makes one line of a model's answer: first non-empty line, surrounding quotes
- * and a trailing period dropped, whitespace collapsed, cut at the bound. Empty
- * when the model answered nothing usable (a refusal paragraph is still kept:
- * a long title is better than none, the cut bounds it).
+ * Drops one pair of quotes around the whole text; any other text comes back as
+ * is. The first and last characters must close each other: in `"foo" and "bar"`
+ * they belong to two different words, so the quotes met in between are matched too.
+ */
+function unwrapQuotes(text: string): string {
+  if (!QUOTED.test(text)) return text;
+  const open = text[0];
+  const close = text[text.length - 1];
+  const inner = text.slice(1, -1);
+  let depth = 1;
+  let prevOpened = true;
+  for (let i = 0; i < inner.length; i++) {
+    const c = inner[i];
+    const prev = inner[i - 1] ?? '';
+    // Inside a word, it is an apostrophe.
+    const quote = (c === open || c === close) && !(WORD_CHAR.test(prev) && WORD_CHAR.test(inner[i + 1] ?? ''));
+    if (!quote) { prevOpened = false; continue; }
+    // The same character opens and closes: what comes before it tells which.
+    prevOpened = open === close ? prevOpened || /[\s([{=]/.test(prev) : c === open;
+    depth += prevOpened ? 1 : -1;
+    if (depth === 0) return text;
+  }
+  return depth === 1 ? inner.trim() : text;
+}
+
+/**
+ * Makes one line of a model's answer: first non-empty line, the quotes around
+ * it, a `Title:` prefix and a trailing period dropped, whitespace collapsed,
+ * cut at the bound. Empty when the model answered nothing usable (a refusal
+ * paragraph is still kept: a long title is better than none, the cut bounds it).
  */
 export function sanitizeTitle(raw: string): string {
   const line = raw.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0) ?? '';
-  let t = line.replace(/^\s*(?:title\s*:\s*)?/i, '').replace(/\s+/g, ' ').trim();
-  // french-ok: French guillemets are among the quotes a model wraps a title in
-  t = t.replace(/^["'“”‘’«»`]+/, '').replace(/["'“”‘’«»`]+$/, '').trim();
-  t = t.replace(/[.。]+$/, '').trim();
+  let t = line.replace(/\s+/g, ' ');
+  // The prefix and the period may sit inside or outside the quotes: peel until nothing is left to drop.
+  for (let before = ''; before !== t;) {
+    before = t;
+    t = unwrapQuotes(t.replace(/^title\s*:\s*/i, '').replace(/[.\u3002]+$/, '').trim());
+  }
+  if (ONLY_QUOTES.test(t)) return '';
   if (t.length > MISSION_TITLE_MAX_CHARS) t = `${t.slice(0, MISSION_TITLE_MAX_CHARS - 1).trimEnd()}…`;
   return t;
 }
 
-/** The mission the user opened by hand — the only kind that gets a generated title. */
+/**
+ * The mission the user opened by hand — the only kind that gets a generated
+ * title. Several launchers write the lineage columns only once the spawn has
+ * returned: the source meta names the same lineage from the first instant.
+ */
 export function missionTitleEligible(mission: MissionRow): boolean {
   if (mission.task_id || mission.routine_id || mission.workflow_run_id || mission.parent_mission_id) return false;
+  const launchedFor = lineageOfSourceMeta(mission.source_meta);
+  if (launchedFor.parent || launchedFor.task || launchedFor.routine) return false;
   return dbApi.getMissionOrigin(mission.id) === 'user';
 }
 
@@ -121,15 +173,19 @@ export function titlePromptExcerpt(messages: string | readonly string[]): string
 
 /**
  * The text a human typed in one `user` event payload, or null: a tool result,
- * an image alone, or a message another agent or the daemon wrote (`origin`
- * with a sender — a bare `presentation` is still the human's own text).
+ * an image or a file alone, or a message another agent or the daemon wrote
+ * (`origin` with a sender — a bare `presentation` is still the human's own text).
  */
 export function humanMessageText(payload: string): string | null {
   let ev: unknown;
   try { ev = JSON.parse(payload); } catch { return null; }
   if (!ev || typeof ev !== 'object') return null;
-  const { message, origin } = ev as { message?: { content?: unknown }; origin?: { kind?: unknown; from?: unknown } };
+  const { message, origin } = ev as {
+    message?: { content?: unknown };
+    origin?: { kind?: unknown; from?: unknown; presentation?: { parts?: unknown } };
+  };
   if (origin && typeof origin.kind === 'string' && typeof origin.from === 'string' && origin.from) return null;
+  if (onlyAttachments(origin?.presentation?.parts)) return null;
   const content = message?.content;
   if (typeof content === 'string') return content.trim() ? content : null;
   if (!Array.isArray(content)) return null;
@@ -140,6 +196,12 @@ export function humanMessageText(payload: string): string | null {
   }
   const text = parts.join('\n').trim();
   return text ? text : null;
+}
+
+/** A file sent with no word: the only text is the block of paths Timon wrote (`attachmentParts`). */
+function onlyAttachments(parts: unknown): boolean {
+  return Array.isArray(parts) && parts.length > 0
+    && (parts as Array<{ kind?: unknown; label?: unknown } | null>).every((p) => p?.kind === 'instruction' && p.label === 'attachments');
 }
 
 /** A wake's kickoff is an agent's digest, even once the human wrote in the mission afterwards. */
@@ -176,14 +238,30 @@ export function missionInTitleWindow(missionId: string): boolean {
   return !!mission && missionHumanMessages(mission).length <= TITLE_WINDOW_MESSAGES;
 }
 
+/** Title calls that failed, per mission still owed a retry. In memory: a restart forgets them. */
+const failedAttempts = new Map<string, number>();
+
+/** Gives a failed call's claim back while the mission has a call left; otherwise the claim stays for good. */
+function releaseAfterFailure(missionId: string): void {
+  const failed = (failedAttempts.get(missionId) ?? 0) + 1;
+  failedAttempts.delete(missionId);
+  // The release is refused when a title landed during the call: nothing is owed any more.
+  if (failed >= TITLE_MAX_ATTEMPTS || !dbApi.releaseMissionTitleGeneration(missionId)) return;
+  failedAttempts.set(missionId, failed);
+  if (failedAttempts.size > FAILED_ATTEMPTS_KEPT) {
+    const oldest = failedAttempts.keys().next().value;
+    if (oldest !== undefined) failedAttempts.delete(oldest);
+  }
+}
+
 /**
- * Titles ONE mission at the end of one of its turns. Returns what happened:
+ * Titles ONE mission, when one of its turns opens or ends. Returns what happened:
  * `skipped` (already named by a person or a launcher, out of its title window,
  * automated, already generated with no native title to replace it, or
  * generation off), `native` (the CLI's own title was written), `written` (a
  * generated title), `kept` (the one-shot ran but a higher-ranked title had
  * landed meanwhile, or the answer was empty) or `failed` (the one-shot threw;
- * logged).
+ * logged, and the next call for this mission may try once more).
  */
 export async function generateMissionTitle(
   missionId: string,
@@ -223,24 +301,54 @@ export async function generateMissionTitle(
   const timeoutMs = settingNum('TIMON_MISSION_TITLE_TIMEOUT_MS');
   try {
     const raw = await (deps.oneShot ?? defaultOneShot)(mission.agent_name, cfg, titleOneShotMessage(excerpt), TITLE_SYSTEM_PROMPT, timeoutMs);
+    failedAttempts.delete(missionId);
     const title = sanitizeTitle(raw);
     if (!title) return 'kept';
     return dbApi.setMissionTitleIfUnclaimed(missionId, title, 'generated') ? 'written' : 'kept';
   } catch (err) {
     console.warn(`[mission-titles] ${missionId}: title generation failed: ${(err as Error).message}`);
+    releaseAfterFailure(missionId);
     return 'failed';
   }
 }
 
 /**
- * Listens for the end of a turn and titles the mission while it is in its
- * title window; and for a mission getting a title, to name its untitled
- * delegated children. Fire-and-forget: the turn's own handlers never wait for
- * the model. Returns the disposer; the pending generations are tracked so a
- * test can await them.
+ * Listens for the start and the end of a turn and titles the mission while it
+ * is in its title window; and for a mission getting a title, to name its
+ * untitled delegated children. Fire-and-forget: the turn's own handlers never
+ * wait for the model. Returns the disposer; the pending generations are tracked
+ * so a test can await them.
  */
 export function startMissionTitles(deps: MissionTitleDeps = {}): { stop: () => void; idle: () => Promise<void> } {
   const pending = new Set<Promise<unknown>>();
+  /** Missions being titled; true once another turn event came during the call. */
+  const inFlight = new Map<string, boolean>();
+  const track = (missionId: string, work: Promise<void>): void => {
+    const run = work
+      .catch((err) => { console.warn(`[mission-titles] ${missionId}: ${(err as Error).message}`); })
+      .finally(() => { pending.delete(run); });
+    pending.add(run);
+  };
+  // An event that comes during a call is replayed after it: the only turn may
+  // end before the call fails, and no later event would bring the retry.
+  const titleMission = async (missionId: string): Promise<void> => {
+    if (inFlight.has(missionId)) { inFlight.set(missionId, true); return; }
+    try {
+      do {
+        inFlight.set(missionId, false);
+        await generateMissionTitle(missionId, deps);
+      } while (inFlight.get(missionId));
+    } finally {
+      inFlight.delete(missionId);
+    }
+  };
+  // The event is published in the middle of the launch: once the launch has
+  // returned, the user's message is stored, the launcher has written the
+  // lineage, and a binary that does not exist has already failed the mission.
+  const titleOnceLaunched = async (missionId: string): Promise<void> => {
+    await new Promise<void>((resolve) => { setImmediate(resolve); });
+    if (dbApi.getMission(missionId)?.status === 'running') await titleMission(missionId);
+  };
   const onBus = (ev: BusEvent): void => {
     if (ev.kind === 'mission_title_changed') {
       if (!ev.title) return;
@@ -249,11 +357,9 @@ export function startMissionTitles(deps: MissionTitleDeps = {}): { stop: () => v
       }
       return;
     }
+    if (ev.kind === 'turn_started') { track(ev.missionId, titleOnceLaunched(ev.missionId)); return; }
     if (ev.kind !== 'turn_complete' || ev.outcome === 'failed' || ev.outcome === 'cancelled') return;
-    const run = generateMissionTitle(ev.missionId, deps)
-      .catch((err) => { console.warn(`[mission-titles] ${ev.missionId}: ${(err as Error).message}`); })
-      .finally(() => { pending.delete(run); });
-    pending.add(run);
+    track(ev.missionId, titleMission(ev.missionId));
   };
   bus.on('event', onBus);
   return {

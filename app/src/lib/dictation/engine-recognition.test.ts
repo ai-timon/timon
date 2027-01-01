@@ -4,9 +4,9 @@ import { test } from 'node:test';
 
 import { composeDictation, isFatalDictationError, sessionText } from '@/lib/stt-dictation';
 import { mergeSegments, readResults } from '@/lib/stt-transcript';
-import type { ModelState, SpeechBridge, SpeechEvent, SpeechState } from '@/plugins-client/local-dictation/desktop-speech';
-import { createLocalDictationEngine } from '@/plugins-client/local-dictation/engine';
-import { LocalEngineStore } from '@/plugins-client/local-dictation/local-engine';
+import type { ModelState, SpeechBridge, SpeechEvent, SpeechState } from '../../../../plugins/local-dictation/src/desktop-speech';
+import { createLocalDictationEngine } from '../../../../plugins/local-dictation/src/engine';
+import { LocalEngineStore } from '../../../../plugins/local-dictation/src/local-engine';
 
 import type { CaptureHandlers, MicrophoneCapture } from './audio-capture';
 import { CaptureError } from './audio-capture';

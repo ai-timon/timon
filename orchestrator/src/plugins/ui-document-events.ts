@@ -19,8 +19,8 @@ import {
   projectUiDocument,
   UI_DOCUMENT_EVENT,
   UI_DOCUMENT_RESOLVED_EVENT,
-} from '../plugins-bundled/ui-documents/model.js';
-import { runPluginRequest, type PluginRequestIdentity } from './als.js';
+} from '../ui-documents/model.js';
+import { outsidePluginRequest, runPluginRequest, type PluginRequestIdentity } from './als.js';
 import { todoEventAudience } from './todo-events.js';
 
 import type {
@@ -118,7 +118,7 @@ class PluginUiDocumentEventHub {
         for (const handler of [...(this.handlers.get(ev.kind) ?? [])]) {
           const run = () => handler(ev);
           try {
-            await (identity ? runPluginRequest(identity, run) : run());
+            await (identity ? runPluginRequest(identity, run) : outsidePluginRequest(run));
           } catch (err) {
             console.error(`[plugin:${this.pluginId}] ${ev.kind} handler failed:`, (err as Error).message);
           }

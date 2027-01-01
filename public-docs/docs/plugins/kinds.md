@@ -20,13 +20,13 @@ sidebar_position: 4
 | `bundle` | Installs `contains`; no browser half |
 | `team` | A [team of agents](team.md) as data (`team.manifest`, API 21). No slot; combines with any kind but `bundle` |
 
-A string is shorthand for a one-element list. A plugin can declare `['widget', 'overlay']` and register both surfaces in the same `apply`. They remain **one identity**. `plugin-hello` likewise registers navigation and a widget without becoming a bundle.
+A string is shorthand for a one-element list. A plugin can declare `['widget', 'overlay']` and register both surfaces in the same `apply`. They remain **one identity**. `plugin-hello` likewise registers a page, its menu entry (`NavLink` from `@timon/ui`, `key` set to the page's route) and a widget without becoming a bundle.
 
 A bundle is exclusive: it cannot combine `bundle` with another kind or include a browser half. Only bundles may declare nonempty `contains`. Each child keeps its own identity and independent toggle.
 
 ## Layouts and White Label
 
-A `layout` replaces the whole interface: navigation, top bar, rails and logo. It runs only under a licence that includes White Label. Without it, the plugin installs and stays listed, but `timon plugin list` shows it as `skipped:unlicensed`, **Plugins** says it needs a licence that includes White Label, and the standard interface stays. When the licence gains or loses White Label, the layout comes back or goes away on its own; the layout you chose in **Settings › Interface › Appearance** is kept. Themes, pages, widgets, overlays and every other kind stay open on Free.
+A `layout` replaces the whole interface: navigation, top bar, rails and logo. It runs only under a licence that includes White Label. Without it, the plugin installs and stays listed, but `timon plugin list` shows it as `skipped:unlicensed`, **Marketplace** says it needs a licence that includes White Label, and the standard interface stays. When the licence gains or loses White Label, the layout comes back or goes away on its own; the layout you chose in **Settings › Interface › Appearance** is kept. Themes, pages, widgets, overlays and every other kind stay open on Free.
 
 Only a `layout` may name `root`: a manifest that declares `root` in `client.slots` with another kind is refused (`` `client.slots` names `root` but `kind` is not `layout` ``).
 

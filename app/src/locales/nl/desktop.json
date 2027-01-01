@@ -134,7 +134,19 @@
       "message": "Je hebt niet-opgeslagen wijzigingen.",
       "detail": "Een document dat je hebt geopend, heeft niet-opgeslagen wijzigingen. Ze gaan verloren als je doorgaat.",
       "leave": "Verlaten zonder opslaan",
-      "stay": "Blijven"
+      "stay": "Blijven",
+      "callMessage": "Er is een gesprek bezig.",
+      "callDetail": "Als je doorgaat, wordt er opgehangen.",
+      "hangUp": "Ophangen en verlaten"
+    },
+    "pageHealth": {
+      "hangMessage": "Dit venster reageert niet.",
+      "hangDetail": "De pagina reageert niet meer. Wacht even of laad haar opnieuw. Wat je er niet hebt opgeslagen, gaat verloren.",
+      "goneMessage": "Dit venster werkt niet meer.",
+      "goneDetail": "Het proces is onverwacht gestopt ({reason}). Laad de pagina opnieuw om door te gaan.",
+      "reload": "Opnieuw laden",
+      "wait": "Blijven wachten",
+      "dismiss": "Niet nu"
     },
     "backup": {
       "partial": "Timon heeft je gegevens vóór de update geback-upt, maar niet je plug-ins.",
@@ -190,6 +202,7 @@
       },
       "bytes": "{copied, number} / {total, number} bytes",
       "failure": "De update is niet voltooid.",
+      "notUpdatedDetail": "Het installatieprogramma is zonder fout geëindigd, maar versie {version} is niet geïnstalleerd: Timon gebruikt nog de vorige. Installeer de update opnieuw; mislukt het weer, start dan eerst de computer opnieuw op of voer het installatieprogramma van Timon zelf uit.",
       "stillStarting": "Timon doet er langer dan verwacht over om te starten.",
       "stillStartingDetail": "De update is voltooid en je gegevens zijn gemigreerd, maar de dienst heeft nog niet geantwoord. Sluit Timon af en open het over een minuut opnieuw; antwoordt het na een paar minuten nog steeds niet, voer dan de supportdiagnose uit.",
       "failureDetail": "De dienst is misschien vervangen en de goedkeuring vastgelegd. Als de migratie is begonnen, kunnen gegevens zijn gewijzigd. Er is geen automatisch herstel van gegevens uitgevoerd. Lees het bericht hieronder, sluit Timon af en open het opnieuw.",

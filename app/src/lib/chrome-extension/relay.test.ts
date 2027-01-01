@@ -4,6 +4,7 @@
  * The witness daemon counts what reaches it: a refusal is proven by nothing arriving.
  */
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
 import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
@@ -137,6 +138,86 @@ test('the event stream is relayed as it comes, and closing it closes the daemon\
   const end = Date.now() + 2000;
   while (streamsOpen > 0 && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
   assert.equal(streamsOpen, 0, 'the daemon stream was released');
+});
+
+/** Runs `body` with `fetch` answered by `answer`, and hands it the signals the relay gave to the daemon's side. */
+async function withFetch(answer: () => Response, body: (upstreamSignals: AbortSignal[]) => Promise<void>): Promise<void> {
+  const original = globalThis.fetch;
+  const upstreamSignals: AbortSignal[] = [];
+  globalThis.fetch = async (_input, init) => {
+    assert.ok(init?.signal, 'the relay gives the daemon call a signal');
+    upstreamSignals.push(init.signal);
+    return answer();
+  };
+  try { await body(upstreamSignals); } finally { globalThis.fetch = original; }
+}
+
+const streamRequest = (signal?: AbortSignal) => new Request('https://timon.example.net/api/chrome-extension/autonomous/stream', { headers: bearer, signal });
+const abortListeners = (request: Request) => getEventListeners(request.signal, 'abort').length;
+const eventStream = (source: UnderlyingDefaultSource<Uint8Array>) =>
+  new Response(new ReadableStream<Uint8Array>(source, { highWaterMark: 0 }), { headers: { 'content-type': 'text/event-stream' } });
+
+test('a request already aborted never reaches the daemon and keeps no listener', async () => {
+  await withFetch(() => Response.json({ ok: true }), async (upstreamSignals) => {
+    const request = streamRequest(AbortSignal.abort());
+    const before = abortListeners(request);
+    const res = await relay(request);
+    assert.equal(res.status, 499);
+    assert.equal(res.body, null);
+    assert.equal(upstreamSignals.length, 0, 'the daemon was not asked');
+    assert.equal(abortListeners(request), before);
+    // The refusals still come first: an aborted request is not a way around them.
+    assert.equal((await ask('/api/chrome-extension/me', { signal: AbortSignal.abort() })).status, 401);
+  });
+});
+
+test('an event stream that ends drops its abort listener', async () => {
+  let sent = false;
+  const answer = () => eventStream({
+    pull(controller) {
+      if (sent) { controller.close(); return; }
+      sent = true;
+      controller.enqueue(new TextEncoder().encode('data: {}\n\n'));
+    },
+  });
+  await withFetch(answer, async (upstreamSignals) => {
+    const request = streamRequest();
+    const before = abortListeners(request);
+    const res = await relay(request);
+    assert.equal(abortListeners(request), before + 1, 'the open stream follows the client');
+    assert.equal(await res.text(), 'data: {}\n\n');
+    assert.equal(abortListeners(request), before);
+    assert.equal(upstreamSignals[0]!.aborted, true);
+  });
+});
+
+test('an event stream that fails drops its abort listener and passes the error on', async () => {
+  let fail!: (reason: Error) => void;
+  const answer = () => eventStream({ start(controller) { fail = (reason) => controller.error(reason); } });
+  await withFetch(answer, async (upstreamSignals) => {
+    const request = streamRequest();
+    const before = abortListeners(request);
+    const res = await relay(request);
+    assert.equal(abortListeners(request), before + 1);
+    fail(new Error('daemon went away'));
+    await assert.rejects(res.text(), /daemon went away/);
+    assert.equal(abortListeners(request), before);
+    assert.equal(upstreamSignals[0]!.aborted, true);
+  });
+});
+
+test('an event stream its reader cancels drops its abort listener and cancels the daemon\'s side', async () => {
+  let cancelled: unknown;
+  await withFetch(() => eventStream({ cancel(reason) { cancelled = reason; } }), async (upstreamSignals) => {
+    const request = streamRequest();
+    const before = abortListeners(request);
+    const res = await relay(request);
+    assert.equal(abortListeners(request), before + 1);
+    await res.body!.cancel('closed');
+    assert.equal(abortListeners(request), before);
+    assert.equal(upstreamSignals[0]!.aborted, true);
+    assert.equal(cancelled, 'closed');
+  });
 });
 
 test('a daemon that is down is a 502, not a hang', async () => {

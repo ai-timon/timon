@@ -223,12 +223,15 @@ test('plugin-quota-monitor: the whole product fits in the SDK', { concurrency: f
   });
 });
 
-test('plugin-hello: an `apiVersion 1` manifest still loads', async () => {
-  // The additive policy (sdk.1) in one test: the daemon implements contract
-  // 2, this template asks for 1, it runs.
+test('plugin-hello: the host route answers and the menu entry has its page', async () => {
   await withExample('plugin-hello', '@timon-ai/plugin-hello', async (url) => {
     const body = await (await fetch(url('/api/plugins/plugin-hello/hello'))).json() as { greeting: string };
-    assert.equal(body.greeting, 'Bonjour depuis un plugin');
+    assert.equal(body.greeting, 'Hello from a plugin');
+    const gallery = await (await fetch(url('/api/plugins/plugin-hello'))).json() as {
+      kind: string[]; client: { slots: string[] } | null;
+    };
+    assert.deepEqual(gallery.kind, ['page', 'widget']);
+    assert.deepEqual(gallery.client?.slots, ['nav.item', 'page', 'cockpit.widget']);
   });
 });
 
@@ -372,6 +375,17 @@ test('plugin-agents-canvas-style: a browser-only canvas style loads at API 23', 
   });
 });
 
+test('plugin-call-sphere-style: a style of the call sphere loads at API 43, with its one permission', async () => {
+  await withExample('plugin-call-sphere-style', '@timon-ai/plugin-call-sphere-style', async (url) => {
+    const gallery = await (await fetch(url('/api/plugins/example-call-sphere-style'))).json() as {
+      state: string; permissions: string[]; client: { slots: string[] } | null;
+    };
+    assert.equal(gallery.state, 'active');
+    assert.deepEqual(gallery.permissions, ['call:sphere']);
+    assert.deepEqual(gallery.client?.slots, ['call.sphere.style']);
+  });
+});
+
 test('plugin-page-toc: a browser-only replacement of `page.toc` loads at API 15', async () => {
   await withExample('plugin-page-toc', '@timon-ai/plugin-page-toc', async (url) => {
     const gallery = await (await fetch(url('/api/plugins/example-page-toc'))).json() as {
@@ -435,6 +449,38 @@ test('plugin-pull-request-dialog: a browser-only replacement of `kanban.pull.dia
     assert.equal(gallery.state, 'active');
     assert.deepEqual(gallery.kind, ['behavior']);
     assert.deepEqual(gallery.client?.slots, ['kanban.pull.dialog']);
+  });
+});
+
+test('plugin-marketplace-card: a browser-only replacement of `marketplace.card` loads at API 38', async () => {
+  await withExample('plugin-marketplace-card', '@timon-ai/plugin-marketplace-card', async (url) => {
+    const gallery = await (await fetch(url('/api/plugins/example-marketplace-card'))).json() as {
+      state: string; kind: string[]; client: { slots: string[] } | null;
+    };
+    assert.equal(gallery.state, 'active');
+    assert.deepEqual(gallery.kind, ['behavior']);
+    assert.deepEqual(gallery.client?.slots, ['marketplace.card', 'marketplace.plugin.section']);
+  });
+});
+
+test('plugin-gallery-pieces: a browser-only replacement of the Plugins area pieces loads at API 38', async () => {
+  await withExample('plugin-gallery-pieces', '@timon-ai/plugin-gallery-pieces', async (url) => {
+    const gallery = await (await fetch(url('/api/plugins/example-gallery-pieces'))).json() as {
+      state: string; client: { slots: string[] } | null;
+    };
+    assert.equal(gallery.state, 'active');
+    assert.deepEqual(gallery.client?.slots, ['plugins.tile', 'plugins.cover', 'plugins.row', 'plugins.install', 'plugins.empty', 'plugins.bento', 'plugins.types', 'plugins.pro', 'items.tile', 'items.row', 'items.page', 'skills.holders', 'skills.recipients', 'connectors.access']);
+  });
+});
+
+test('plugin-pipeline-editor: a browser-only replacement of `kanban.pipeline.editor` loads at API 37', async () => {
+  await withExample('plugin-pipeline-editor', '@timon-ai/plugin-pipeline-editor', async (url) => {
+    const gallery = await (await fetch(url('/api/plugins/example-pipeline-editor'))).json() as {
+      state: string; kind: string[]; client: { slots: string[] } | null;
+    };
+    assert.equal(gallery.state, 'active');
+    assert.deepEqual(gallery.kind, ['behavior']);
+    assert.deepEqual(gallery.client?.slots, ['kanban.pipeline.editor']);
   });
 });
 
@@ -651,4 +697,55 @@ test('plugin-google-mail: reads Gmail through ctx.google at API 22, never a toke
   } finally {
     withdraw();
   }
+});
+
+test('plugin-kanban-step: registers its step kind and proof at API 37; the step runs and its proof holds', async () => {
+  const { registeredProof, registeredStepKind } = await import('../kanban-step-registry.js');
+  const { runPluginStep } = await import('../plugin-job-steps.js');
+  const { pipelineDefinitionSchema } = await import('../pipeline-definition.js');
+  const { db } = await import('../db.js');
+  await withExample('plugin-kanban-step', '@timon-ai/plugin-kanban-step', async () => {
+    const kind = registeredStepKind('kanban-step-example:post_summary');
+    assert.equal(kind?.label, 'Post a summary');
+    assert.deepEqual(kind?.proofs, [{ id: 'kanban-step-example:at_least', field: 'parts' }]);
+    assert.equal(registeredProof('kanban-step-example:at_least')?.fieldType, 'number');
+    const definition = pipelineDefinitionSchema.parse({
+      id: 'with-summary', name: 'With a summary', version: 1, builtin: false,
+      steps: [
+        { id: 'code', kind: 'code', role: 'code', terminal: true },
+        {
+          id: 'summary', kind: 'kanban-step-example:post_summary', scope: 'job', config: { title: 'Release done' },
+          output: { parts: { type: 'number' } }, proof: [{ id: 'kanban-step-example:at_least', field: 'parts', settings: { min: 2 } }],
+        },
+      ],
+    });
+    const job = { id: 'job-1', project: null, pipeline: { id: 'with-summary', version: 1 }, outputs: {} };
+    const two = await runPluginStep(definition, definition.steps[1]!, { ...job, parts: [{ taskId: 'a', title: 'Export' }, { taskId: 'b', title: 'Import' }] });
+    assert.deepEqual(two, { status: 'passed', reason: null, output: { parts: 2 } });
+    // `ctx.notify` writes once its module is loaded.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const report = db.prepare(`SELECT title, body FROM notifications WHERE title = 'Release done' ORDER BY rowid DESC LIMIT 1`).get() as { body: string } | undefined;
+    assert.match(report?.body ?? '', /- Export\n- Import/);
+    const one = await runPluginStep(definition, definition.steps[1]!, { ...job, parts: [{ taskId: 'a', title: 'Export' }] });
+    assert.deepEqual([one.status, one.reason], ['failed', 'proof_failed'], 'its proof reads the minimum it is set with');
+  });
+  // Unloaded with the plugin: a pipeline naming them now waits (`plugin_missing`).
+  assert.equal(registeredStepKind('kanban-step-example:post_summary'), undefined);
+  assert.equal(registeredProof('kanban-step-example:at_least'), undefined);
+});
+
+test('plugin-data-source: joins the catalogue at API 44, fails in the open without its settings, leaves with the plugin', async () => {
+  const { dbApi } = await import('../db.js');
+  const { createTestAccount } = await import('../../tests/helpers/accounts.js');
+  const { listDataSources, readDataSource } = await import('../data-sources/registry.js');
+  const owner = createTestAccount(dbApi, { email: 'data-source-example@example.test', name: 'Owner', passwordHash: 'x', isSuperadmin: true }).id;
+  const id = 'example-data-source/channel';
+  await withExample('plugin-data-source', '@timon-ai/plugin-data-source', async () => {
+    const listed = listDataSources(owner).find((source) => source.id === id);
+    assert.deepEqual([listed?.title, listed?.plugin, listed?.refreshSeconds], ['YouTube channel', 'example-data-source', 600]);
+    assert.deepEqual(listed?.sample, { channel: 'Acme Workshop', views: 128400, videos: 57, subscribers: 3120 });
+    const reading = await readDataSource(owner, id);
+    assert.deepEqual([reading.status, reading.title, reading.value], ['failing', 'YouTube channel', null], 'never a made-up figure');
+  });
+  assert.equal((await readDataSource(owner, id)).status, 'off');
 });

@@ -5,6 +5,8 @@ sidebar_position: 8
 
 You installed Timon on a server (a VPS, a home server, a machine without a screen) and now you cannot open the web interface from your own computer or phone. That is the intended behaviour: **Timon only listens on the machine itself until you decide otherwise.** This page shows how to decide, safely. For the whole setup of a server that runs around the clock (service, updates, and driving it from the Timon on your computer), start with [Run Timon on a headless server](headless-server.md).
 
+This page is about opening Timon in a browser. To use the **Timon mobile app** on an iPhone or Android phone, you need this page in two cases only: to reach the interface of a server without a screen, where the QR code that connects the phone is shown, or to sign in to the app with the server address instead of a QR code. See [Mobile app](../usage/mobile-app.md).
+
 :::tip The short version
 1. On the server, make sure the web app runs: `timon app status`.
 2. From your computer, open an SSH tunnel and finish the [first run](first-run.md) through it ([below](#step-0-finish-the-first-run-through-an-ssh-tunnel)).
@@ -87,7 +89,7 @@ Method B changes nothing in Timon. Methods A, C and D add one line (`daemon.behi
 
 Open the interface through the tunnel of step 0, then **Settings → Access & network → Web interface**. The tab tells you, from the server's own point of view, what is done and what is missing:
 
-- **Remote access** shows *Tailscale not installed*, *Tailscale is stopped*, *Not published yet* or *Ready* (with the address to open).
+- **Remote access** shows *Tailscale not installed*, *Tailscale is stopped*, *Tailscale is connected* (Timon sees the connection but [not what it publishes](#troubleshooting)), *Not published yet* or *Ready* (with the address to open).
 - A numbered list gives the **exact commands for this server**, with the right port already filled in: install Tailscale, connect the server to your tailnet, publish Timon over HTTPS. Run them on the server; the tab ticks each step off by itself.
 - **Security** and **Install as an app** tell you whether the listener, the sign-in and the address are in the state you want.
 
@@ -135,7 +137,7 @@ sudo tailscale serve reset
 :::warning Serve, not Funnel
 `tailscale serve` shares with your tailnet only. **Tailscale Funnel** publishes the same service on the public internet: do not use it for Timon's web interface.
 
-If a Funnel does point at Timon, for instance so that Claude or ChatGPT on the web can reach the MCP address, Timon protects itself: a request that arrives through Funnel only reaches `/mcp` and the sign-in steps an AI connector needs (`/oauth/register`, `/oauth/token`, `/oauth/revoke` and the `.well-known` metadata). Every other address, the web interface, the API and the approval page `/oauth/authorize` included, answers `404`. You approve a connector from a device of your tailnet.
+To let Claude or ChatGPT reach Timon, use the button described in [Connect Timon to other AI tools](../usage/connect-ai-tools.md): it opens Funnel on the address you already have, after checking what it exposes. Whenever a Funnel points at Timon, Timon protects itself: a request that arrives through Funnel only reaches `/mcp` and the sign-in steps an AI connector needs (`/oauth/register`, `/oauth/token`, `/oauth/revoke` and the `.well-known` metadata), plus Timon's icon, `/favicon.ico`. Every other address, the web interface, the API and the approval page `/oauth/authorize` included, answers `404`. You approve a connector from a device of your tailnet.
 :::
 
 Remove devices you no longer use from the tailnet: every device on it can reach the sign-in page.
@@ -308,7 +310,7 @@ Only now edit `~/.timon/timon.config.json`:
 
 `0.0.0.0` means every interface, public ones included, which is why the firewall had to be right first. [Restart the daemon](#apply-a-configuration-change), then confirm from a machine **outside** the allowed addresses that `http://<server-ip>:3100` does not answer.
 
-If you set a specific address instead (for example `10.0.0.5`), the web interface answers on that address **only**: it no longer answers on `127.0.0.1`. Your SSH tunnel must then target `10.0.0.5:3100`, and integrations that call the web interface on the loopback, such as the Telegram channel, stop working. `0.0.0.0` avoids both.
+If you set a specific address instead (for example `10.0.0.5`), the web interface answers on that address **only**: it no longer answers on `127.0.0.1`. Your SSH tunnel must then target `10.0.0.5:3100`, and integrations that call the web interface on the loopback stop working. `0.0.0.0` avoids both.
 
 **Change `app.listen.host`, not `daemon.listen.host`.** The first one exposes the web interface, which has a sign-in page. The second one exposes the whole daemon API, which is for the command line, agents and the web interface itself. If you set the daemon beyond the loopback anyway, Timon requires authentication (`daemon.auth` cannot be `"off"`), refuses to create the first account without the daemon token, and forces the *Secure* flag on session cookies, which a plain-HTTP page cannot keep. A daemon bound beyond the loopback is for a private network only.
 
@@ -362,12 +364,16 @@ When the desktop app runs its own built-in daemon instead of a background servic
 
 Restart when no mission is running: it interrupts active work. See [Running in the background](background.md) for macOS and Windows, and [Configuration](configuration.md) for the file itself.
 
+## Connect other AI apps
+
+Claude, ChatGPT, Cursor and other AI apps can use Timon's tools from the same address, with `/mcp` at the end. This is off until you turn it on. See [Connect Timon to other AI tools](../usage/connect-ai-tools.md).
+
 ## Keep it safe
 
 - **Accounts first.** Create your account through the tunnel (step 0) before any other method. Check them with `timon user list`. To invite others, use the **Team** page of the Multi-user plugin.
 - **One strong password per person.** Sign-in attempts are throttled and locked out after repeated failures; that slows an attacker down, it does not replace a good password.
 - **Review who holds the terminal permission.** See [Who can open a terminal](../usage/terminal.md#who-can-open-a-terminal).
-- **Revoke what you no longer use:** devices on the tailnet, Access policies, `ufw` rules, tunnels.
+- **Revoke what you no longer use:** devices on the tailnet, AI apps you connected (**Marketplace → MCP connectors → Connected apps**), Access policies, `ufw` rules, tunnels.
 - **Run the check.** **Settings → Access & network → Web interface** shows *Security: Needs attention* when there is no account yet, when login is turned off, or when the daemon listens beyond the loopback without enforced login. `timon doctor` checks the host's tools and configuration.
 
 ## Troubleshooting
@@ -384,6 +390,7 @@ Restart when no mission is running: it interrupts active work. See [Running in t
 | The built-in terminal or live updates freeze behind nginx | WebSocket headers or buffering | Add the `Upgrade`, `Connection` and `proxy_buffering off` lines of [method C](#nginx) |
 | `tailscale serve` refuses to publish | HTTPS certificates or MagicDNS are not enabled for your tailnet | Enable both in the Tailscale admin console, then run the command again |
 | *Tailscale is stopped* in the Web interface tab | The server is not connected to the tailnet | Run `sudo tailscale up` on the server |
+| *Tailscale is connected* in the Web interface tab, but Timon cannot read what it publishes | On a Mac, the Mac App Store version of Tailscale does not let a background service run its command | Nothing to fix if your tailnet address already opens. To see the address in the tab, replace the app with the [standalone version of Tailscale](https://tailscale.com/kb/1065/macos-variants): remove the App Store version and restart the Mac first, the two cannot run together |
 | The tailnet address does not load from your phone | The phone is not signed into the same Tailscale account, or nothing is published | Check `tailscale serve status` on the server, and the Tailscale app on the phone |
 | First account refused: *Setup token missing or wrong* | A listener is not on the loopback, so the form asks for the one-time token | Run `timon setup-token` on the server and paste the result, or put the listeners back on `127.0.0.1`, restart, and create the account through the tunnel of step 0 |
 | The daemon does not start, exit code 2, the log mentions authentication being disabled on a non-loopback interface | `daemon.auth` is `"off"` while the daemon listens beyond the loopback | Remove the `auth` line (the default is `"auto"`), or set the host back to `127.0.0.1` |

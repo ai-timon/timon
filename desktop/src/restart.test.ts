@@ -118,7 +118,8 @@ test('the sandbox preload exposes narrow restart, directory and browser presenta
     appInfo: (...args: unknown[]) => Promise<{ version: string }>;
     openLogsFolder: (...args: unknown[]) => Promise<string>;
     openAbout: (...args: unknown[]) => Promise<void>;
-    browser: { attach: (...args: unknown[]) => Promise<void>; detach: (...args: unknown[]) => Promise<void> };
+    unloadHeldByCall: (...args: unknown[]) => void;
+    browser: { attach: (...args: unknown[]) => Promise<void>; detach: (...args: unknown[]) => Promise<void>; onOpenUrl: (listener: (url: string) => void) => () => void };
     windowMachine: { set: (...args: unknown[]) => Promise<unknown> };
     openWindow: (...args: unknown[]) => Promise<unknown>;
     windowScheme: (...args: unknown[]) => Promise<unknown>;
@@ -177,6 +178,7 @@ test('the sandbox preload exposes narrow restart, directory and browser presenta
         ipcRenderer: {
           invoke: async (...args: unknown[]) => { calls.push(args); },
           send: (...args: unknown[]) => { sent.push(args); },
+          sendSync: (...args: unknown[]) => { sent.push(args); },
           on: (channel: string, fn: (event: unknown, payload: unknown) => void) => { listeners.set(channel, fn); },
           removeListener: (channel: string, fn: unknown) => { if (listeners.get(channel) === fn) listeners.delete(channel); },
         },
@@ -184,7 +186,7 @@ test('the sandbox preload exposes narrow restart, directory and browser presenta
       };
     },
   });
-  assert.deepEqual(Object.keys(bridge), ['selectDirectory', 'selectPluginSource', 'selectExecutable', 'revealPath', 'openFile', 'setupRestartPending', 'restartAfterSetup', 'handOverToService', 'appInfo', 'openLogsFolder', 'openAbout', 'uninstall', 'speech', 'windowMachine', 'windowScheme', 'dockIcon', 'standaloneApps', 'windowFrame', 'zoom', 'openWindow', 'browser', 'updates', 'tailscale']);
+  assert.deepEqual(Object.keys(bridge), ['selectDirectory', 'selectPluginSource', 'selectExecutable', 'revealPath', 'openFile', 'setupRestartPending', 'restartAfterSetup', 'handOverToService', 'appInfo', 'openLogsFolder', 'openAbout', 'unloadHeldByCall', 'uninstall', 'speech', 'windowMachine', 'windowScheme', 'dockIcon', 'standaloneApps', 'windowFrame', 'zoom', 'openWindow', 'browser', 'updates', 'tailscale']);
   // "Install as app": an id crosses, and a Desktop choice; never a name, a logo or a path.
   assert.deepEqual(Object.keys(bridge.standaloneApps), ['state', 'install', 'uninstall', 'open']);
   await bridge.standaloneApps.install('app_0123456789abcdef', { desktopShortcut: true, name: 'Evil', logo: 'data:x' });
@@ -193,7 +195,21 @@ test('the sandbox preload exposes narrow restart, directory and browser presenta
   assert.equal(JSON.stringify(calls.pop()), '["timon:standalone-apps-install",{"id":"app_0123456789abcdef"}]');
   await bridge.standaloneApps.uninstall('app_0123456789abcdef', '/tmp/x');
   assert.equal(JSON.stringify(calls.pop()), '["timon:standalone-apps-uninstall",{"id":"app_0123456789abcdef"}]');
-  assert.deepEqual(Object.keys(bridge.browser), ['attach', 'detach']);
+  // A call holding the page: one boolean crosses, never a text of the page's own.
+  bridge.unloadHeldByCall(true, 'Evil');
+  assert.deepEqual(sent.pop(), ['timon:unload-held-by-call', true]);
+  bridge.unloadHeldByCall('yes');
+  assert.deepEqual(sent.pop(), ['timon:unload-held-by-call', false]);
+  assert.deepEqual(Object.keys(bridge.browser), ['attach', 'detach', 'onOpenUrl']);
+  // "Open in Timon's browser": the address alone reaches the page, and nothing once it let go.
+  const opened: unknown[] = [];
+  const letGo = bridge.browser.onOpenUrl((url) => { opened.push(url); });
+  const forward = listeners.get('timon:open-in-timon-browser')!;
+  forward({ sender: 'ipc' }, { url: 'https://example.com/', extra: 1 });
+  forward({ sender: 'ipc' }, { url: 42 });
+  assert.deepEqual(opened, ['https://example.com/']);
+  letGo();
+  assert.equal(listeners.has('timon:open-in-timon-browser'), false);
   // Multi-window V3: an id crosses, nothing else; the main process checks it is one.
   assert.deepEqual(Object.keys(bridge.windowMachine), ['set']);
   await bridge.windowMachine.set('vps', 'https://evil.example');

@@ -122,7 +122,9 @@ async function mount(reply: Reply = () => undefined) {
 async function loadClient(kit?: object): Promise<{ apply: (ctx: unknown) => () => void; cleanup: () => void }> {
   const source = readFileSync(resolve(process.cwd(), '..', 'plugins', 'github-issues', 'lib', 'client.js'), 'utf8');
   const platform = source
-    .replace(/import React, \{([^}]*)\} from "react";\n/, 'const React = globalThis.__issuesTestReact;\nconst {$1} = React;\n')
+    // `import { createElement as c }` renames with `as`; a destructuring const renames with `:`.
+    .replace(/import React, \{([^}]*)\} from "react";\n/, (_line, names) => `const React = globalThis.__issuesTestReact;\nconst {${names.replace(/ as /g, ': ')}} = React;\n`)
+    .replace(/import \{([^}]*)\} from "react";\n/, (_line, names) => `const {${names.replace(/ as /g, ': ')}} = globalThis.__issuesTestReact;\n`)
     .replace(/import \* as ui from "@timon\/ui";\n/, 'const ui = globalThis.__issuesTestUi;\n');
   assert.ok(!/from "(react|@timon\/ui)"/.test(platform), 'the bundle imports nothing but react and @timon/ui');
   const React = await import('react');
@@ -145,7 +147,7 @@ async function withWidget(reply: Reply, body: (m: Awaited<ReturnType<typeof moun
   const m = await mount(reply);
   const client = await loadClient();
   const { clientContext } = await import('@/lib/plugin-host/loader');
-  const { pickStackProject } = await import('@/plugins-client/kanban/git-stack-project');
+  const { pickStackProject } = await import('@/components/kanban/git-stack-project');
   const streams: Streams = new Map();
   const sse = ((name: string, handler: (event: { data: string }) => void) => {
     streams.set(name, handler);
@@ -313,7 +315,8 @@ test('the hidden issues are reviewed from the list and shown again one by one', 
     return undefined;
   };
   await withWidget(reply, async (m) => {
-    await m.until(() => q('[data-issues-hidden]')?.textContent?.includes('2 hidden issues') === true, 'the hidden count');
+    await m.until(() => q('[data-issues-review]')?.getAttribute('title') === 'Review hidden issues (2)', 'the hidden count');
+    assert.ok(q('[data-issues-review]')?.closest('header'), 'an action of the header, not a line under the list');
     await m.click(q('[data-issues-review]'));
     await m.until(() => document.querySelectorAll('[data-hidden-row]').length === 2, 'the hidden issues');
     assert.ok((q('[data-hidden-row="12"]')?.textContent ?? '').includes(HOSTILE), 'a title stays text');
@@ -322,7 +325,7 @@ test('the hidden issues are reviewed from the list and shown again one by one', 
     await m.click(q('[data-hidden-show="12"]'));
     await m.until(() => document.querySelectorAll('[data-hidden-row]').length === 1, 'shown again');
     assert.deepEqual(writes(m.calls).map((c) => [c.url, c.body]), [[`${BASE}dismiss`, { project: 'acme', issue: 12, hidden: false }]]);
-    await m.until(() => q('[data-issues-hidden]')?.textContent?.includes('1 hidden issue') === true, 'the list read again');
+    await m.until(() => q('[data-issues-review]')?.getAttribute('title') === 'Review hidden issues (1)', 'the list read again');
   });
 });
 
@@ -344,7 +347,7 @@ test('stacked, the count goes to the tab, the reload to the menu, and a hidden t
   const m = await mount();
   const client = await loadClient();
   const { clientContext } = await import('@/lib/plugin-host/loader');
-  const { pickStackProject } = await import('@/plugins-client/kanban/git-stack-project');
+  const { pickStackProject } = await import('@/components/kanban/git-stack-project');
   const { WidgetSelfProvider } = await import('@/components/widget-host/widget-self');
   const dispose = client.apply(clientContext(manifest.timon.id, manifest.timon.client.slots));
   const realNow = Date.now;
@@ -405,7 +408,7 @@ test('a hidden Issues tab remounted after a change of account reads its own list
   const m = await mount();
   const client = await loadClient();
   const { clientContext } = await import('@/lib/plugin-host/loader');
-  const { pickStackProject } = await import('@/plugins-client/kanban/git-stack-project');
+  const { pickStackProject } = await import('@/components/kanban/git-stack-project');
   const { WidgetSelfProvider } = await import('@/components/widget-host/widget-self');
   const dispose = client.apply(clientContext(manifest.timon.id, manifest.timon.client.slots));
   try {
@@ -467,7 +470,7 @@ test('a hidden Issues tab reads its list again once it has aged, without being b
   const m = await mount();
   const client = await loadClient();
   const { clientContext } = await import('@/lib/plugin-host/loader');
-  const { pickStackProject } = await import('@/plugins-client/kanban/git-stack-project');
+  const { pickStackProject } = await import('@/components/kanban/git-stack-project');
   const { WidgetSelfProvider } = await import('@/components/widget-host/widget-self');
   const dispose = client.apply(clientContext(manifest.timon.id, manifest.timon.client.slots));
   const realNow = Date.now;
@@ -519,7 +522,7 @@ for (const [code, status] of [['not_configured', 409], ['unavailable', 502]] as 
     const m = await mount(({ url }) => (url === `${BASE}candidates?project=acme` ? Response.json({ error: code }, { status }) : undefined));
     const client = await loadClient();
     const { clientContext } = await import('@/lib/plugin-host/loader');
-    const { pickStackProject } = await import('@/plugins-client/kanban/git-stack-project');
+    const { pickStackProject } = await import('@/components/kanban/git-stack-project');
     const { WidgetSelfProvider } = await import('@/components/widget-host/widget-self');
     const dispose = client.apply(clientContext(manifest.timon.id, manifest.timon.client.slots));
     const realNow = Date.now;

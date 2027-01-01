@@ -42,10 +42,6 @@ const nextConfig = {
   outputFileTracingRoot: appDir,
   turbopack: {
     root: turbopackRoot,
-    rules: {
-      // Turbopack recognises the CommonJS branches of these UMD wrappers.
-      '**/src/vendor/vault-graph/{graphology.umd.min,sigma.min}.js': { type: 'ecmascript' },
-    },
   },
   // Next allows localhost by default. The other loopback hosts also serve
   // the app, and Next checks the browser's Origin on HMR sockets.
@@ -108,18 +104,18 @@ const nextConfig = {
     // request.
     preloadEntriesOnStart: false,
   },
+  // The Marketplace was at `/plugins`: every address under it moves to the same
+  // one under `/marketplace`, query kept (the browser keeps the fragment).
+  // Temporary (307): a browser caches a 308 for good (see above).
+  async redirects() {
+    return [{ source: '/plugins/:path*', destination: '/marketplace/:path*', permanent: false }];
+  },
   // No redirect on `/` any more: the root serves the cockpit ((main)/page.tsx).
   // The redirect lived here because an old `src/app/page.tsx` only did
   // `redirect('/agents')` and its static prerender ended up baked into the
   // image as a 307 without Location — the PWA (start_url '/') opened blank.
   // The root now renders a real page, so the original cause is gone.
   webpack(config, { isServer }) {
-    // graphology/sigma UMD: CommonJS, not ESM. Without this webpack 5 parses
-    // them as modules and `this` is no longer `module.exports`.
-    config.module.rules.push({
-      test: /vendor\/vault-graph\/(graphology\.umd\.min|sigma\.min)\.js$/,
-      type: 'javascript/auto',
-    });
     // `scripts/measure-bundle.mjs` reads these: which files each route loads,
     // and WHAT a chunk carries. Opt-in: a regular build writes nothing more.
     if (!isServer && process.env.TIMON_BUNDLE_STATS === '1') {

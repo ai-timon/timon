@@ -1,0 +1,77 @@
+{
+  "widget": {
+    "title": "Werkstromen",
+    "description": "Je lopende doelen in alle projecten: voortgang, volgende stap en wat op jou wacht."
+  },
+  "section": {
+    "turn": "Jouw beurt",
+    "active": "Bezig",
+    "queued": "Hierna",
+    "blocked": "Geblokkeerd buiten de werkstromen",
+    "working": "Bezig buiten de werkstromen",
+    "finished": "Deze week afgerond"
+  },
+  "empty": {
+    "turn": "Geen beslissing te nemen",
+    "active": "Geen actieve werkstroom. Een agent kan er een openen als je het vraagt."
+  },
+  "filter": {
+    "label": "Filteren op project",
+    "all": "Alle projecten"
+  },
+  "turn": {
+    "delivery": "Oplevering te bevestigen",
+    "decision": "Beslissing",
+    "person": "Jouw actie",
+    "step": "Stap goed te keuren",
+    "publish": "Publicatie goed te keuren",
+    "question": "Vraag",
+    "series_plan": "Plan goed te keuren"
+  },
+  "next": {
+    "blocked": "Geblokkeerd: {reason}",
+    "waitingOn": "Wacht op: {what}"
+  },
+  "progress": {
+    "milestones": "{validated}/{total, plural, one {# mijlpaal} other {# mijlpalen}}",
+    "none": "Geen mijlpalen"
+  },
+  "missions": {
+    "waiting": "Wacht"
+  },
+  "milestone": {
+    "validated": "bevestigd",
+    "ready": "werk gedaan, te bevestigen"
+  },
+  "state": {
+    "waiting": "Jouw beurt",
+    "blocked": "Geblokkeerd",
+    "working": "Bezig",
+    "done": "Klaar"
+  },
+  "link": {
+    "task": "Taak",
+    "mission": "Missie",
+    "series": "Reeks",
+    "todo": "TO DO",
+    "pull_request": "Pull-request"
+  },
+  "delivery": {
+    "question": "Is deze werkstroom opgeleverd?",
+    "confirm": "Oplevering bevestigen",
+    "decline": "Nog niet"
+  },
+  "detail": {
+    "doneWhen": "Klaar wanneer",
+    "milestones": "Mijlpalen",
+    "work": "Gekoppeld werk",
+    "conversation": "Gesprek openen"
+  },
+  "finished": {
+    "more": "Nog {count} tonen",
+    "less": "Minder tonen"
+  },
+  "loading": "Laden…",
+  "retry": "Opnieuw proberen",
+  "unreachable": "Timon antwoordt niet."
+}

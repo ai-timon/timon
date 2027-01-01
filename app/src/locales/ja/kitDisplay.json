@@ -1,0 +1,18 @@
+{
+  "kitDisplay": {
+    "working": "作業中",
+    "done": "完了",
+    "waiting": "回答待ち",
+    "blocked": "ブロック中",
+    "idle": "待機中",
+    "remove": "{label} を削除",
+    "unread": "未読",
+    "soonFull": "まもなく上限です",
+    "almostFull": "ほぼ上限です",
+    "retry": "再試行",
+    "notifications": "通知",
+    "emptyFeed": "TIM からのお知らせがここに表示されます。",
+    "select": "{title} を選択",
+    "selectAll": "すべてを選択"
+  }
+}

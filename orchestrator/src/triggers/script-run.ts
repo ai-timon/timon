@@ -11,7 +11,7 @@
  *
  * What protects the host:
  *  - the action needs `scripts:run`, which no mission token holds, and an
- *    agent is refused outright (`plugins-bundled/triggers/routes.ts`);
+ *    agent is refused outright (`plugins/triggers/src/routes.ts`);
  *  - argv, no shell, nothing from a payload;
  *  - `cwd` inside a registered project, symlinks resolved, at every run;
  *  - the local files the command runs fingerprinted when a person saves or
@@ -35,9 +35,9 @@ import { stopProcessGroup } from '../host/kill-tree.js';
 import { createNotification } from '../notifications.js';
 import { TIMON_HOME } from '../paths.js';
 import { secretsEnvFor, systemEnv } from '../secrets/env.js';
-import { redactDeep } from '../secrets/redact.js';
 import { scriptPreviews } from '../script-preview.js';
 import { projectFromRegisteredCwd } from '../task-project.js';
+import { scrubText } from '../workflows/scrub.js';
 import { SCRIPT_DEFAULT_TIMEOUT_S, type TriggerAction } from './schema.js';
 import { disableTriggerRow, getScriptPins, recordDelivery, type ScriptPin, type Trigger } from './store.js';
 
@@ -256,13 +256,12 @@ function executable(command: string, cwd: string): string {
   return command.includes('/') || command.includes(sep) ? resolve(cwd, command) : command;
 }
 
-/** Literal replacement of every injected value, then the known token shapes. */
+/**
+ * What a script gives back, without the values it was handed: the same rules as
+ * a workflow's script node (longest value first, as is or JSON-escaped).
+ */
 export function scrubOutput(text: string, secrets: Record<string, string>): string {
-  let out = text;
-  for (const [name, value] of Object.entries(secrets)) {
-    if (value.length > 0) out = out.split(value).join(`[secret ${name}]`);
-  }
-  return redactDeep(out);
+  return scrubText(text, secrets);
 }
 
 function tail(text: string, max: number = SCRIPT_TAIL_CHARS): string {
@@ -367,6 +366,10 @@ export function startScript(trigger: Trigger, action: ScriptAction, index: numbe
   const missing = (action.env ?? []).filter((name) => !Object.hasOwn(granted, name));
   if (missing.length) { empty(`secret not granted to project ${place.project}: ${missing.join(', ')}`); return runId; }
   const secrets = Object.fromEntries((action.env ?? []).map((name) => [name, granted[name]!]));
+  // Node refuses such a variable with an error that quotes its value, cut and
+  // escaped in a way `scrubOutput` cannot match: named here instead.
+  const unusable = Object.keys(secrets).filter((name) => secrets[name]!.includes('\0'));
+  if (unusable.length) { empty(`could not start: secret with a null character: ${unusable.join(', ')}`); return runId; }
   const env: NodeJS.ProcessEnv = { ...systemEnv(), TIMON_HOME, ...secrets };
 
   let child: ChildProcess;
@@ -377,7 +380,7 @@ export function startScript(trigger: Trigger, action: ScriptAction, index: numbe
       detached: process.platform !== 'win32',
     });
   } catch (err) {
-    empty(`could not start: ${(err as Error).message}`);
+    empty(`could not start: ${scrubOutput((err as Error).message, secrets)}`);
     return runId;
   }
   busy.add(key);

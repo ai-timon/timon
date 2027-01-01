@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createElement as h } from 'react';
+import { mount } from '../test-support';
+import { Progress } from './progress';
+
+test('capacity thresholds are named in a separate live region and the value is bounded', async () => {
+  const meter = (value: number) => h(Progress, { label: 'Storage', variant: 'thresholds', value, max: 200 });
+  const page = await mount(meter(139));
+  const live = page.get('[aria-live="polite"]');
+  const bar = page.get('[role="progressbar"]');
+  assert.equal(live.textContent, '');
+  assert.equal(page.document.getElementById(bar.getAttribute('aria-labelledby')!)?.textContent, 'Storage');
+  await page.render(meter(140));
+  assert.equal(live.textContent, 'Soon full');
+  const message = live.firstChild;
+  await page.render(meter(155));
+  assert.equal(live.firstChild, message);
+  await page.render(meter(180));
+  assert.equal(live.textContent, 'Almost full');
+  assert.equal(bar.getAttribute('aria-valuetext'), '90%');
+  await page.render(meter(260));
+  assert.equal(bar.getAttribute('aria-valuenow'), '200');
+  await page.render(h(Progress, { label: 'Upload', variant: 'indeterminate' }));
+  assert.equal(bar.hasAttribute('aria-valuenow'), false);
+  assert.match(page.document.body.textContent!, /Working/);
+  await page.render(h(Progress, { label: 'Upload', variant: 'beam', value: 55, valueText: '11 of 20 files' }));
+  assert.equal(bar.getAttribute('aria-valuetext'), '11 of 20 files');
+  await page.unmount();
+});

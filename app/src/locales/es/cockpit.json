@@ -3,10 +3,6 @@
     "common": {
       "loading": "Cargando…"
     },
-    "dreams": {
-      "pending": "{count} {count, plural, one {pendiente} other {pendientes}}",
-      "empty": "Ningún sueño pendiente"
-    },
     "accountUsage": {
       "disconnected": "Sin sesión iniciada",
       "connectCliThen": "Inicia sesión en {name} desde la CLI: ejecuta {command} y luego {then}.",
@@ -17,7 +13,6 @@
     },
     "board": {
       "move": "Mover {title}",
-      "resize": "Cambiar el tamaño de {title}",
       "centerZone": "Centro del Cockpit",
       "leftRail": "Carril izquierdo del Cockpit",
       "rightRail": "Carril derecho del Cockpit"

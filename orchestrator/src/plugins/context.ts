@@ -39,12 +39,14 @@
  * makes the contract testable without spawning an agent and later allows a
  * plugin to run outside the daemon process without rewriting its surface.
  */
-import { createAccountLinksFacade } from './account-links-facade.js';
+import type { SystemApi } from '../system-api/index.js';
+import { assertMessagesHaveReader, createAccountLinksFacade } from './account-links-facade.js';
 import { isPluginAccountLinkEventKind, PLUGIN_ACCOUNT_LINK_EVENT_KINDS, subscribePluginAccountLinkEvent } from './account-link-events.js';
 import type { PluginAccountLinkEventKind, PluginAccountLinkEventMap } from './sdk-contract/account-links.js';
 import { createAccountProviderFacade } from './account-provider-facade.js';
 import { createPermissionSourceFacade } from './permission-source-facade.js';
 import { createProjectMembershipFacade } from './project-membership-facade.js';
+import { registerPluginSource } from '../data-sources/registry.js';
 import { publishPluginRealtime } from './realtime.js';
 import express, { type Router } from 'express';
 import { z } from 'zod';
@@ -53,7 +55,9 @@ import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Context } from '@deepseek-ai/cordis';
 import { bus } from '../bus.js';
-import { dbApi, type DbViewer } from '../db.js';
+import { dbApi, withoutAsker, type DbViewer, type MissionRow } from '../db.js';
+import { daemonAudioEngine } from './manifest.js';
+import { voiceFor } from './voice-facade.js';
 import { getHost } from '../host/index.js';
 import { PLUGIN_TOKEN_KEY_FILE, pluginDataDir } from '../paths.js';
 import { openPluginKvValue, readPluginSecret, sealPluginKvValue } from '../secrets/plugins.js';
@@ -61,8 +65,8 @@ import { PLUGIN_OWN_SECRET_KV_PREFIX } from '../secrets/store.js';
 import { systemEnv } from '../secrets/env.js';
 import { credentialDirProblem } from '../backends/provider-declarations.js';
 import { scopedDb } from '../users/scoped-db.js';
-import { TodoLinkError, todosFor, type ScopedTodoApi, type TodoCallerScope } from '../plugins-bundled/kanban/todo-api.js';
-import { promoteTodoFor } from '../plugins-bundled/kanban/todo-promote.js';
+import { TodoLinkError, todosFor, type ScopedTodoApi, type TodoCallerScope } from '../kanban/todo-api.js';
+import { promoteTodoFor } from '../kanban/todo-promote.js';
 import {
   collectBackendUsage, collectUsage, registerUsageCollector,
   type UsageCollector, type UsageEntry,
@@ -73,7 +77,8 @@ import {
 import { isRemoteDialect, type Dialect, type RemoteDialect, type UsageProbeOptions } from '../backends/types.js';
 import type { ProviderPluginContext } from '../backends/provider-plugin-context.js';
 import { providerServicesFor } from './provider-facade.js';
-import { thirdPartyPluginVisible } from '../users/surfaces.js';
+import { ownerViewer } from '../kanban-step-templates.js';
+import { releasePackageOpens, releasePackageOpensToMissions, thirdPartyPluginVisible } from '../users/surfaces.js';
 import { DICTATION_DAEMON_BODY_LIMIT, registerRouteBodyLimit } from './route-body-limit.js';
 import { registerPluginRouteHandler } from './plugin-route-dispatch.js';
 import { routeErrorHandler } from '../kernel/async-routes.js';
@@ -86,13 +91,13 @@ import {
   currentPluginUser,
   currentPluginViewer,
   identityFromRequest,
+  outsidePluginRequest,
   pluginCallerAllows,
   runPluginRequest,
   type PluginCaller,
   type PluginUser,
 } from './als.js';
-import { assertCompositionMutable } from '../license/capabilities.js';
-import { licenseState } from '../license/runtime.js';
+import { assertCompositionMutable, licenseState } from '../license/index.js';
 import { assertExecAllowed, assertFetchAllowed, assertSpawnAllowed, grantedKanbanProjects, PluginPolicyError, requestPluginHttpHost, requestPluginPolicyPermission } from './policy.js';
 import { maybeUserConnectionService, userConnectionService } from './user-connections.js';
 import { requestPluginMcpAttach } from './mcp-attach.js';
@@ -105,7 +110,7 @@ import {
   type PluginTaskLink, type PluginTaskLinkInput, type PluginTaskPatch, type ScopedTasks, type TaskCallerScope,
 } from './tasks-facade.js';
 import {
-  isPluginTodoEventKind, PLUGIN_TODO_EVENT_KINDS, subscribePluginTodoEvent, type PluginTodoEventHandler,
+  isPluginTodoEventKind, PLUGIN_TODO_EVENT_KINDS, subscribePluginTodoEvent, todoEventAudience, type PluginTodoEventHandler,
   type PluginTodoEventKind,
 } from './todo-events.js';
 import {
@@ -156,7 +161,7 @@ import {
   agentsFor, type AgentCallerScope, type PluginAgent, type PluginAgentAvatar, type PluginAgentDeleteOptions, type PluginAgentInput, type PluginAgentPatch, type PluginTeam, type PluginTeamInput, type ScopedAgents,
 } from './agents-facade.js';
 import {
-  assertMayLaunchOn, assertMaySpawn, assertReadOnlySpawn, assertRemoteSpawn, assertSpawnOverrides, missionControlFor, parseSpawnImages,
+  assertMayLaunchOn, assertMaySpawn, assertMissionCallAllowed, assertReadOnlySpawn, assertRemoteSpawn, assertSpawnOverrides, missionControlFor, parseNewConversation, parseSpawnImages,
   PluginMissionError, type MissionControlCallerScope, type PluginMissionForkInput,
   type PluginMissionSearchFilter, type PluginStopScope, type PluginTraceOptions, type ScopedMissionControl,
 } from './missions-facade.js';
@@ -183,6 +188,7 @@ import {
 import {
   seriesFor, type PluginSeriesFallbackInput, type PluginSeriesRoleInput, type ScopedSeries, type SeriesCallerScope,
 } from './series-facade.js';
+import type { PluginMissionLineageOptions, PluginTaskLineageOptions } from './sdk-contract/lineage.js';
 import {
   worktreesFor, type ScopedWorktrees, type WorktreeCallerScope,
 } from './worktrees-facade.js';
@@ -250,6 +256,19 @@ import {
 import type { PluginEventKind } from './sdk-contract/events.js';
 import { PLUGIN_EVENT_KINDS } from './event-kinds.js';
 import type { PluginPermission as ContractPluginPermission, PluginPermissions } from './sdk-contract/permissions.js';
+import {
+  approvalsFor, kanbanPipelinesFor, PluginKanbanPipelineError,
+  type ApprovalCallerScope, type KanbanPipelineCallerScope, type ScopedApprovals, type ScopedKanbanPipelines,
+} from './kanban-pipelines-facade.js';
+import {
+  isPluginApprovalEventKind, isPluginKanbanPipelineEventKind, PLUGIN_APPROVAL_EVENT_KINDS, PLUGIN_KANBAN_PIPELINE_EVENT_KINDS,
+  subscribePluginKanbanEvent, type PluginKanbanEventHandler, type PluginKanbanEventKind,
+} from './kanban-pipeline-event-hub.js';
+import type {
+  PluginApproval, PluginKanbanPipeline, PluginKanbanPipelineInput, PluginKanbanPipelinePatch,
+  PluginProofDefinition, PluginStepJob, PluginStepKindDefinition, PluginStepRunContext,
+} from './sdk-contract/kanban-pipelines.js';
+import { registerPluginProof, registerPluginStepKind, StepRegistryError } from '../kanban-step-registry.js';
 import type { Equals } from '../type-equality.js';
 import type { PluginAsyncEffectHandle, PluginEffect } from './sdk-contract/effects.js';
 import type { PluginExecResult, PluginSettingValue, PluginSqlDatabase, PluginStorage } from './sdk-contract/core.js';
@@ -304,7 +323,7 @@ export { PluginMemoryError } from './memory-facade.js';
 export type {
   PluginIslandsProposalInput, PluginLayoutErrorCode, PluginLayoutProposal, PluginLayoutProposalInput,
   PluginLayoutProposalKind, PluginLayoutReceipt, PluginLayoutSnapshot, PluginLayoutTarget, PluginNavProposalInput,
-  PluginNavigateInput, PluginPresetInput, PluginWidgetsProposalInput,
+  PluginNavigateInput, PluginPresetInput, PluginWidgetPlacement, PluginWidgetsProposalInput,
 } from './layout-facade.js';
 export { PluginLayoutError } from './layout-facade.js';
 export type {
@@ -494,7 +513,9 @@ export type PluginAdminHost = {
  * tests provide doubles.
  */
 export type PluginHost = {
+  voice?: typeof voiceFor;
   realtime?: { publish: typeof publishPluginRealtime };
+  dataSources?: { register: typeof registerPluginSource };
   /** Optional on legacy/test hosts; capabilities fail explicitly when unavailable. */
   integrations?: { open(pluginId: string, permissions: readonly PluginPermission[], options?: PluginIntegrationSessionOptions): PluginIntegrationSession };
   /**
@@ -510,8 +531,8 @@ export type PluginHost = {
   };
   missions: {
     spawn(input: PluginMissionInput & { channel: string; ownerUserId?: string | null; parentMissionId?: string }): Promise<string>;
-    get(id: string, viewer: DbViewer | null): unknown;
-    list(opts: { limit?: number; agents?: string[]; status?: string }, viewer: DbViewer | null): unknown[];
+    get(id: string, viewer: DbViewer | null, transcript: boolean): unknown;
+    list(opts: { limit?: number; agents?: string[]; status?: string }, viewer: DbViewer | null, transcript: boolean): unknown[];
   };
   kanban: {
     create(input: PluginTaskInput, scope: TaskCallerScope): unknown;
@@ -533,6 +554,14 @@ export type PluginHost = {
   routines?: { open(scope: RoutineCallerScope): ScopedRoutines };
   /** Pipelines a plugin may define and run (`pipelines-facade.ts`). Optional on test hosts. */
   pipelines?: { open(scope: PipelineCallerScope): ScopedPipelines };
+  /** The Kanban pipelines a plugin owns (`kanban-pipelines-facade.ts`). Optional on test hosts. */
+  kanbanPipelines?: { open(scope: KanbanPipelineCallerScope): ScopedKanbanPipelines };
+  /** The pending approvals of the caller's chains (`kanban-pipelines-facade.ts`). Optional on test hosts. */
+  approvals?: { open(scope: ApprovalCallerScope): ScopedApprovals };
+  /** Kanban pipeline and approval events for a plugin (`kanban-pipeline-event-hub.ts`). Optional on test hosts. */
+  kanbanEvents?: {
+    subscribe(pluginId: string, kind: PluginKanbanEventKind, handler: PluginKanbanEventHandler, readsProjects: boolean): () => void;
+  };
   /** Automation lifecycle events filtered and projected for a plugin (`automation-event-hub.ts`). Optional on test hosts. */
   automationEvents?: {
     subscribe(pluginId: string, kind: PluginAutomationEventKind, handler: PluginAutomationEventHandler): () => void;
@@ -710,6 +739,8 @@ export type PluginSpec = {
   developer?: boolean;
   /** The plugin's own database, opened and migrated by the loader before `apply` (API 15). */
   sqlDb?: PluginSqlDatabase;
+  /** The areas of the system API the loader granted (`system-api/index.ts`), as `ctx.timon`. */
+  system?: Partial<SystemApi>;
 };
 
 // ── Construction ──────────────────────────────────────────────────────────────
@@ -816,6 +847,7 @@ export function createPluginContext(
       unattended: job || pluginCallUnattended(),
       superadmin: !job && viewer?.isSuperadmin === true,
       projects: job && can('kanban:read:project') ? grantedKanbanProjects(id) : [],
+      transcript: can('missions:transcript'),
     };
   };
   const tasks = (permission: PluginPermission): ScopedTasks => {
@@ -845,7 +877,9 @@ export function createPluginContext(
   const missionControl = (permission: PluginPermission): ScopedMissionControl => {
     assert(permission);
     if (!host.missionControl) throw new Error('Mission control host unavailable');
-    return host.missionControl.open({ pluginId: id, viewer: currentPluginViewer(id), transcript: can('missions:transcript') });
+    return host.missionControl.open({
+      pluginId: id, viewer: currentPluginViewer(id), transcript: can('missions:transcript'), projects: taskScope().projects,
+    });
   };
 
   // The account of the REQUEST, reopened per call like the other facades: a job has none.
@@ -915,6 +949,42 @@ export function createPluginContext(
       pluginId: id, viewer, job, unattended: job || pluginCallUnattended(),
       superadmin: !job && viewer?.isSuperadmin === true, declared: [...granted],
     });
+  };
+
+  // Kanban pipelines (API 37): `read` is opened by `write` too; writing in a
+  // request also needs the account's `kanban-pipelines:manage`, as the routes.
+  const kanbanPipelines = (write: boolean): ScopedKanbanPipelines => {
+    composition();
+    const wanted: PluginPermission = write ? 'kanban-pipelines:write' : 'kanban-pipelines:read';
+    if (!can('kanban-pipelines:write') && (write || !can('kanban-pipelines:read'))) throw new PluginPermissionError(id, wanted);
+    const owner = currentPluginOwnerUserId(id);
+    // An anonymous request reads nothing, as with the other automation facades.
+    if (!owner) throw new PluginCallerError(id, wanted);
+    const job = owner === `plugin:${id}`;
+    const viewer = currentPluginViewer(id);
+    if (write && !job && !pluginCallerAllows(viewer, 'kanban-pipelines:manage')) throw new PluginCallerError(id, 'kanban-pipelines:manage');
+    if (!host.kanbanPipelines) throw new Error('Kanban pipeline host unavailable');
+    return host.kanbanPipelines.open({ pluginId: id, viewer: job ? null : viewer, job });
+  };
+  const approvals = (): ScopedApprovals => {
+    assert('approvals:read');
+    const owner = currentPluginOwnerUserId(id);
+    if (!owner) throw new PluginCallerError(id, 'approvals:read');
+    const job = owner === `plugin:${id}`;
+    if (!host.approvals) throw new Error('Approvals host unavailable');
+    return host.approvals.open({ pluginId: id, viewer: job ? null : currentPluginViewer(id), job, readsProjects: can('kanban:read:project') });
+  };
+  /** Registers a step kind or proof for the plugin's lifetime; its errors keep their message, never a value. */
+  const extend = <T>(register: () => { dispose: () => void } & T): (() => void) => {
+    assert('kanban-pipelines:extend');
+    let entry: { dispose: () => void } & T;
+    try { entry = register(); } catch (err) {
+      if (err instanceof StepRegistryError) throw new PluginKanbanPipelineError(err.code === 'conflict' ? 'conflict' : 'invalid', err.message);
+      throw err;
+    }
+    // Through `effect`: an unloaded plugin's kinds go with it, and a chain that
+    // still names them waits (`plugin_missing`).
+    return ctx.effect(() => entry.dispose);
   };
 
   // Workflows: reading is `workflows:read`; starting or cancelling is
@@ -1067,6 +1137,11 @@ export function createPluginContext(
     }
     return who;
   };
+  const linkingPlugin = {
+    pluginId: id,
+    trusted: spec.builtin === true || spec.publisher?.trust === 'signed' || spec.publisher?.trust === 'builtin',
+    assert,
+  };
   const agentDocs = (write: boolean): ScopedAgentDocs => {
     const permission: PluginPermission = write ? 'agents:docs:write' : 'agents:docs:read';
     const who = caller(permission, write ? ['agents:manage'] : ['agents:read', 'agents:manage']);
@@ -1154,13 +1229,21 @@ export function createPluginContext(
   let integrationSession: PluginIntegrationSession | undefined;
   let integrationClosed = false;
   ctx.effect(() => () => { integrationClosed = true; integrationSession?.dispose(); });
+  const vouched = spec.builtin === true || spec.developer === true
+    || spec.publisher?.trust === 'signed' || spec.publisher?.trust === 'builtin';
+  const openIntegrations = (): PluginIntegrationSession => {
+    if (!host.integrations) throw new Error('Integration host unavailable');
+    return integrationSession ??= host.integrations.open(id, [...granted], {
+      listens: spec.manifest.listens ?? [], implements: spec.manifest.implements ?? [], label: spec.manifest.label, trusted: vouched,
+      apiVersion: spec.manifest.apiVersion,
+    });
+  };
   const integration = (permission: PluginPermission): PluginIntegrationSession => {
     assert(permission);
     if (integrationClosed) throw new Error('Plugin integration session was unloaded');
     // Jobs act as this plugin. Requests and callbacks retain their own user.
     if (currentPluginOwnerUserId(id) !== `plugin:${id}`) assertPermission(permission);
-    if (!host.integrations) throw new Error('Integration host unavailable');
-    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
+    return openIntegrations();
   };
   // A request can target only its own account. A background job can name one.
   const scopedIntegrationOwner = (ownerUserId: string, permission: PluginPermission): string => {
@@ -1172,12 +1255,21 @@ export function createPluginContext(
   const userConnections = (permission: PluginPermission): PluginIntegrationSession => {
     assert(permission);
     if (integrationClosed) throw new Error('Plugin integration session was unloaded');
-    if (!host.integrations) throw new Error('Integration host unavailable');
-    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
+    return openIntegrations();
+  };
+  /**
+   * A contract call needs no grant of the account beyond both plugins, which the
+   * session checks: the permissions here are the plugin's, like a connection type's.
+   */
+  const contracts = userConnections;
+  const voice = () => {
+    assert('voice:engine');
+    if (!host.voice) throw new Error('Voice service unavailable');
+    return host.voice(id, spec.manifest.voice?.engines ?? [], dispose => ctx.effect(() => dispose));
   };
   const ownConnections = () => {
     const session = userConnections('connections:users:write');
-    if (!spec.builtin && !spec.developer && spec.publisher?.trust !== 'signed' && spec.publisher?.trust !== 'builtin') {
+    if (!vouched) {
       throw new PluginCallerError(id, 'connections:users:write');
     }
     return session;
@@ -1291,12 +1383,39 @@ export function createPluginContext(
     transports: {
       register(definition) { return integration('transports:register').registerTransport(definition); },
     },
+    voice: {
+      ownsCall(request, callId) { return voice().ownsCall(request, callId); },
+      onAnswer(engineId, say) { return voice().onAnswer(engineId, say); },
+      onCallEnded(listener) { return voice().onCallEnded(listener); },
+    },
+    contracts: {
+      define(definition) { return contracts('contracts:define').defineContract(definition); },
+      async implementers(contract, options) { return contracts('contracts:define').contractImplementers(contract, options); },
+      async call(contract, implementer, operation, request, options) {
+        return contracts('contracts:define').callContract(contract, implementer, operation, request, options);
+      },
+      implement(contract, handler) { return contracts('contracts:implement').implementContract(contract, handler); },
+      onImplementersChange(contract, listener) { return contracts('contracts:define').watchImplementers(contract, listener); },
+    },
+    dataSources: {
+      register(definition) {
+        assert('data-sources:provide');
+        if (!host.dataSources) throw new Error('Data sources host unavailable');
+        const handle = host.dataSources.register(id, definition);
+        // Through `effect`: a source must stop answering when its plugin unloads.
+        ctx.effect(() => handle.dispose);
+        return handle;
+      },
+    },
     connections: {
       async create(input) { return integration('connections:write').createConnection(integrationOwner(), input); },
       async get(connectionId) { return integration('connections:read').getConnection(integrationOwner(), connectionId); },
       async list() { return integration('connections:read').listConnections(integrationOwner()); },
       async receipts(connectionId, options) { return integration('connections:read').connectionReceipts(integrationOwner(), connectionId, options); },
       async update(connectionId, patch) { return integration('connections:write').updateConnection(integrationOwner(), connectionId, patch); },
+      async status(connectionId) { return integration('connections:read').connectionStatus(integrationOwner(), connectionId); },
+      async access(connectionId) { return integration('connections:read').connectionAccess(integrationOwner(), connectionId); },
+      async remove(connectionId) { integration('connections:write').removeConnection(integrationOwner(), connectionId); },
       async inboundPath(connectionId) {
         const connection = integration('connections:read').getConnection(integrationOwner(), connectionId);
         if (!connection) throw new Error('Connection not found');
@@ -1341,10 +1460,16 @@ export function createPluginContext(
           res.once('finish', endSession);
           res.once('close', endSession);
         }
+        // Read at each call, not on an event: the connection may already be closed here.
+        identity.answerStarted = () => res.headersSent || res.destroyed;
         runPluginRequest(identity, () => {
           // Same curtain as gallery / client.js (M.4): a hidden plugin
           // does not confirm its API exists. 404, not 403.
-          if (!(spec.builtin && prefix !== `${PLUGIN_ROUTE_PREFIX}/${id}`) && !thirdPartyPluginVisible(identity.viewer, id)) {
+          if (!(spec.builtin && prefix !== `${PLUGIN_ROUTE_PREFIX}/${id}`)
+            && !thirdPartyPluginVisible(identity.viewer, id)
+            && !releasePackageOpens(identity.viewer, { id, shipped: spec.builtin === true })
+            && !(identity.caller?.kind === 'mission'
+              && releasePackageOpensToMissions(ownerViewer(identity.ownerUserId), { id, shipped: spec.builtin === true }))) {
             res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
             return;
           }
@@ -1369,11 +1494,11 @@ export function createPluginContext(
         });
         ctx.effect(() => unregister);
       }
-      // Audio blocks of a daemon dictation engine: the parser must refuse an
+      // Audio blocks of a daemon engine: the parser must refuse an
       // oversized one before reading it, the plugin can only check it after.
       // A caller who may not see the plugin keeps the general limit, so a 413
       // does not confirm a hidden plugin exists (the router answers 404).
-      if (prefix === `${PLUGIN_ROUTE_PREFIX}/${id}` && spec.manifest.dictation?.engines.some((engine) => engine.runtime === 'daemon')) {
+      if (prefix === `${PLUGIN_ROUTE_PREFIX}/${id}` && daemonAudioEngine(spec.manifest)) {
         const unregister = registerRouteBodyLimit(id, (req) => (
           thirdPartyPluginVisible(identityFromRequest(req).viewer, id) ? DICTATION_DAEMON_BODY_LIMIT : undefined
         ));
@@ -1416,12 +1541,7 @@ export function createPluginContext(
       trusted: spec.builtin === true || spec.publisher?.trust === 'signed' || spec.publisher?.trust === 'builtin',
       onUnload: (fn) => { ctx.effect(() => fn); },
     }),
-    accountLinks: createAccountLinksFacade({
-      pluginId: id,
-      trusted: spec.builtin === true || spec.publisher?.trust === 'signed' || spec.publisher?.trust === 'builtin',
-      assert,
-      host,
-    }),
+    accountLinks: createAccountLinksFacade({ ...linkingPlugin, host }),
     sql: {
       // Checked at the call, like `storage.kv`: the facade itself is always there.
       prepare(sql: string) {
@@ -1557,15 +1677,22 @@ export function createPluginContext(
         assertMaySpawn(id, currentPluginViewer(id));
         const { images: rawImages, ...mission } = input;
         const images = parseSpawnImages(rawImages);
+        const newConversation = parseNewConversation(mission.newConversation);
         // Declaring `missions:spawn` says the plugin MAY spawn; the policy
         // says how often, and whether the operator ever agreed (audit #5). A
         // spawn burns the machine's AI subscription, so it is the one façade
         // where an unbounded loop costs real money.
-        await assertReadOnlySpawn(mission.agent, mission);
+        const readOnly = await assertReadOnlySpawn(mission.agent, mission);
+        // The mission writes to agents for the plugin: same permission and same caller's right as
+        // `ctx.messages.send`. Each send checks the account again (`read-only-messages.ts`).
+        if (typeof readOnly === 'object' && readOnly.agentMessages) {
+          mayCommunicate('messages:send', 'messages:send');
+          assertMessagesHaveReader(linkingPlugin, mission.agent, readOnly.agentMessages);
+        }
         assertMayLaunchOn(mission.agent, currentPluginViewer(id));
         assertSpawnOverrides(mission.agent, mission, currentPluginViewer(id));
         const remote = await assertRemoteSpawn(mission);
-        assertSpawnAllowed(id);
+        assertMissionCallAllowed(id);
         // `channel` is ENFORCED and never taken from the caller: this makes a
         // mission triggered by a plugin traceable back to it. Owner follows
         // the request caller, or `plugin:<id>` for a job (M.5 / M.7).
@@ -1577,10 +1704,13 @@ export function createPluginContext(
         try {
           return await host.missions.spawn({
             ...rest,
+            readOnly,
+            newConversation,
             ...(images ? { images } : {}),
             ...(remote ? { remote } : {}),
             channel: `plugin:${id}`,
-            ownerUserId: currentPluginOwnerUserId(id),
+            // Called by a mission of a plugin's job, it starts one that ends with that plugin too.
+            ownerUserId: currentPluginViewer(id)?.pluginOwner ?? currentPluginOwnerUserId(id),
             parentMissionId: currentPluginCallerMission(),
           });
         } catch (err) {
@@ -1591,11 +1721,11 @@ export function createPluginContext(
       },
       async get(missionId: string): Promise<unknown> {
         assert('missions:read');
-        return host.missions.get(missionId, currentPluginViewer(id));
+        return host.missions.get(missionId, currentPluginViewer(id), can('missions:transcript'));
       },
       async list(opts = {}): Promise<unknown[]> {
         assert('missions:read');
-        return host.missions.list(opts, currentPluginViewer(id));
+        return host.missions.list(opts, currentPluginViewer(id), can('missions:transcript'));
       },
       async send(missionId: string, text: string) { return missionControl('missions:control').send(missionId, text); },
       async kill(missionId: string) { return missionControl('missions:control').kill(missionId); },
@@ -1604,6 +1734,11 @@ export function createPluginContext(
       async search(q: string, filter?: PluginMissionSearchFilter) { return missionControl('missions:transcript').search(q, filter); },
       async stopScope(scope: PluginStopScope) { return missionControl('missions:control').stopScope(scope); },
       async rename(missionId: string, title: string | null) { return missionControl('missions:control').rename(missionId, title); },
+      async lineage(missionId: string, opts?: PluginMissionLineageOptions) {
+        // It carries both sides of the work, so it takes both reads.
+        assert('kanban:read');
+        return missionControl('missions:read').lineage(missionId, opts);
+      },
     },
     traces: {
       async get(traceId: string, opts?: PluginTraceOptions) { return missionControl('missions:read').traces.get(traceId, opts); },
@@ -1625,6 +1760,10 @@ export function createPluginContext(
         return host.kanban.list(filter.status as string | undefined, taskScope()) as PluginTask[];
       },
       async get(taskId: string): Promise<PluginTask | undefined> { return tasks('kanban:read').get(taskId); },
+      async lineage(taskId: string, opts?: PluginTaskLineageOptions) {
+        assert('missions:read');
+        return tasks('kanban:read').lineage(taskId, opts);
+      },
       async ensure(task: PluginTaskInput, links: readonly PluginTaskLinkInput[]) {
         return tasks('kanban:write').ensure(task, links);
       },
@@ -1709,6 +1848,43 @@ export function createPluginContext(
           },
         },
       },
+      pipelines: {
+        async list(): Promise<PluginKanbanPipeline[]> { return kanbanPipelines(false).list(); },
+        async get(pipelineId: string): Promise<PluginKanbanPipeline | undefined> { return kanbanPipelines(false).get(pipelineId); },
+        async create(input: PluginKanbanPipelineInput): Promise<PluginKanbanPipeline> { return kanbanPipelines(true).create(input); },
+        async update(pipelineId: string, patch: PluginKanbanPipelinePatch): Promise<PluginKanbanPipeline> {
+          return kanbanPipelines(true).update(pipelineId, patch);
+        },
+        async duplicate(pipelineId: string, input?: { id?: string; name?: string }): Promise<PluginKanbanPipeline> {
+          return kanbanPipelines(true).duplicate(pipelineId, input);
+        },
+        async delete(pipelineId: string): Promise<boolean> { return kanbanPipelines(true).delete(pipelineId); },
+        registerStepKind(kind: PluginStepKindDefinition): () => void {
+          return extend(() => {
+            const { run, ...declaration } = (kind ?? {}) as PluginStepKindDefinition;
+            // The step runs for the job's owner, as an event of that job would be
+            // delivered: inside their identity when they may use this plugin,
+            // else as the plugin's own job, which reaches nothing of theirs.
+            const asOwner = typeof run === 'function'
+              ? (stepCtx: PluginStepRunContext, job: PluginStepJob, ownerUserId: string | null) => {
+                const identity = ownerUserId ? todoEventAudience(id, ownerUserId) : undefined;
+                const call = () => run(stepCtx, job);
+                return identity ? runPluginRequest(identity, call) : outsidePluginRequest(call);
+              }
+              : undefined;
+            return registerPluginStepKind(id, spec.version, declaration, asOwner);
+          });
+        },
+        registerProof(proof: PluginProofDefinition): () => void {
+          return extend(() => {
+            const { check, ...declaration } = (proof ?? {}) as PluginProofDefinition;
+            return registerPluginProof(id, spec.version, declaration, typeof check === 'function' ? check : undefined);
+          });
+        },
+      },
+    },
+    approvals: {
+      async list(): Promise<PluginApproval[]> { return approvals().list(); },
     },
     triggers: {
       // The API 6 door first: a plugin that only declares `triggers:disable` is unchanged.
@@ -1913,7 +2089,7 @@ export function createPluginContext(
       },
     },
     events: {
-      on(kind: PluginEventKind | PluginTaskEventKind | PluginTodoEventKind | PluginUiDocumentEventKind | PluginQuestionEventKind | PluginMissionEventKind | PluginMemoryEventKind | PluginProjectEventKind | PluginAgentEventKind | PluginAutomationEventKind | PluginBrowserRecordingEventKind | PluginBrowserAnnotationEventKind | PluginGoogleEventKind | PluginAccountLinkEventKind, handler: (ev: never) => void | Promise<void>): () => void {
+      on(kind: PluginEventKind | PluginTaskEventKind | PluginTodoEventKind | PluginUiDocumentEventKind | PluginQuestionEventKind | PluginMissionEventKind | PluginMemoryEventKind | PluginProjectEventKind | PluginAgentEventKind | PluginAutomationEventKind | PluginBrowserRecordingEventKind | PluginBrowserAnnotationEventKind | PluginGoogleEventKind | PluginKanbanEventKind | PluginAccountLinkEventKind, handler: (ev: never) => void | Promise<void>): () => void {
         assert('events:subscribe');
         if (isPluginAccountLinkEventKind(kind)) {
           // The event names one of this plugin's links: receiving it is holding links.
@@ -1925,6 +2101,15 @@ export function createPluginContext(
           assert('google:use');
           // Delivered deferred and serially, a throw logged: the hub guards the handler itself.
           return ctx.effect(() => subscribePluginGoogleEvent<PluginGoogleEventKind>(id, kind, handler as (ev: PluginGoogleEventMap[PluginGoogleEventKind]) => void | Promise<void>));
+        }
+        if (isPluginKanbanPipelineEventKind(kind) || isPluginApprovalEventKind(kind)) {
+          // The event carries the pipeline or names the chain: receiving it is reading it.
+          if (isPluginApprovalEventKind(kind)) assert('approvals:read');
+          else if (!can('kanban-pipelines:write')) assert('kanban-pipelines:read');
+          const kanbanEvents = host.kanbanEvents;
+          if (!kanbanEvents) throw new Error('Kanban pipeline events host unavailable');
+          const readsProjects = can('kanban:read:project');
+          return ctx.effect(() => kanbanEvents.subscribe(id, kind, handler as PluginKanbanEventHandler, readsProjects));
         }
         if (isPluginBrowserAnnotationEventKind(kind)) {
           // The event carries the annotation's metadata: receiving it is reading annotations.
@@ -1951,6 +2136,8 @@ export function createPluginContext(
           // The event names a mission: receiving it is reading missions; the
           // transcript kinds carry what was said, which is a power of its own.
           assert(isPluginTranscriptEventKind(kind) ? 'missions:transcript' : 'missions:read');
+          // A job is most often a task: its title and its summary come from the Kanban.
+          if (kind === 'job_settled') assert('kanban:read');
           const missionEvents = host.missionEvents;
           if (!missionEvents) throw new Error('Mission events host unavailable');
           return ctx.effect(() => missionEvents.subscribe(id, kind, handler as PluginMissionEventHandler));
@@ -2009,7 +2196,7 @@ export function createPluginContext(
         if (!(PLUGIN_EVENT_KINDS as readonly string[]).includes(kind)) {
           throw new Error(
             `plugin \`${id}\`: event \`${kind}\` is not exposed to plugins `
-            + `(allowed: ${[...PLUGIN_EVENT_KINDS, ...PLUGIN_TASK_EVENT_KINDS, ...PLUGIN_TODO_EVENT_KINDS, ...PLUGIN_UI_DOCUMENT_EVENT_KINDS, ...PLUGIN_QUESTION_EVENT_KINDS, ...PLUGIN_MISSION_EVENT_KINDS, ...PLUGIN_MEMORY_EVENT_KINDS, ...PLUGIN_PROJECT_EVENT_KINDS, ...PLUGIN_AGENT_EVENT_KINDS, ...PLUGIN_AUTOMATION_EVENT_KINDS, ...PLUGIN_BROWSER_RECORDING_EVENT_KINDS, ...PLUGIN_BROWSER_ANNOTATION_EVENT_KINDS, ...PLUGIN_GOOGLE_EVENT_KINDS, ...PLUGIN_ACCOUNT_LINK_EVENT_KINDS].join(', ')})`,
+            + `(allowed: ${[...PLUGIN_EVENT_KINDS, ...PLUGIN_TASK_EVENT_KINDS, ...PLUGIN_TODO_EVENT_KINDS, ...PLUGIN_UI_DOCUMENT_EVENT_KINDS, ...PLUGIN_QUESTION_EVENT_KINDS, ...PLUGIN_MISSION_EVENT_KINDS, ...PLUGIN_MEMORY_EVENT_KINDS, ...PLUGIN_PROJECT_EVENT_KINDS, ...PLUGIN_AGENT_EVENT_KINDS, ...PLUGIN_AUTOMATION_EVENT_KINDS, ...PLUGIN_BROWSER_RECORDING_EVENT_KINDS, ...PLUGIN_BROWSER_ANNOTATION_EVENT_KINDS, ...PLUGIN_KANBAN_PIPELINE_EVENT_KINDS, ...PLUGIN_APPROVAL_EVENT_KINDS, ...PLUGIN_GOOGLE_EVENT_KINDS, ...PLUGIN_ACCOUNT_LINK_EVENT_KINDS].join(', ')})`,
           );
         }
         // Use `effect` rather than returning a bare `off`: a plugin that forgets
@@ -2246,6 +2433,9 @@ export function createPluginContext(
     });
   }
 
+  // Not in the SDK's types: only a package signed by Timon ever finds it.
+  if (spec.system) Object.defineProperty(pluginContext, 'timon', { value: spec.system, enumerable: true });
+
   return pluginContext;
 }
 
@@ -2315,6 +2505,16 @@ function daemonOutbox(): PluginOutboxHost {
   });
 }
 
+/** The agent's explanation is private both before the return and in the retained outcome. */
+function pluginMissionRow(row: MissionRow, transcript: boolean) {
+  const visible = withoutAsker(row);
+  if (!transcript) {
+    visible.outcome_summary = null;
+    visible.last_outcome_summary = null;
+  }
+  return visible;
+}
+
 /**
  * Real bindings. Heavy modules (`agent.js`, `notifications.js`) are imported
  * on demand: a plugin that never spawns a mission should not pull the
@@ -2322,8 +2522,10 @@ function daemonOutbox(): PluginOutboxHost {
  */
 export function daemonHost(ctx: Context): PluginHost {
   return {
+    voice: voiceFor,
     integrations: { open: openIntegrationSession },
     realtime: { publish: publishPluginRealtime },
+    dataSources: { register: registerPluginSource },
     mountRouter(prefix, router, owner) {
       const http = ctx.get('http') as { mount(p: string, r: Router, owner?: string): () => void } | undefined;
       if (!http) throw new Error('service `http` unavailable: the kernel is not mounted');
@@ -2348,16 +2550,19 @@ export function daemonHost(ctx: Context): PluginHost {
         // Checked by the facade (`assertRemoteSpawn`); `spawnAgent` drops any mark `meta` carries.
         // A plugin called by a remote mission starts remote work: the parent is filed after the launch.
         const remoteOrigin = input.remote ?? (input.parentMissionId ? dbApi.missionRemoteOrigin(input.parentMissionId) : null);
-        // Remote work may only read and notify: it never holds the operator's GitHub account to write issues.
+        // Remote work may only read and notify: it never holds the operator's GitHub account to write
+        // issues, nor writes to the operator's agents through an exception meant for local text.
         if (remoteOrigin && typeof input.readOnly === 'object') {
-          throw new PluginMissionError('invalid', 'a mission another machine causes takes no GitHub issue operations');
+          throw new PluginMissionError('invalid', 'a mission another machine causes takes no GitHub issue operations and no agent messages');
         }
         const missionId = await spawnAgent(input.agent, input.mission, { channel: input.channel, meta }, {
           ownerUserId: input.ownerUserId,
           remoteOrigin,
-          // A fresh conversation: off a request, every job of the plugin shares the owner `plugin:<id>`.
+          // A fresh conversation: off a request, every job of the plugin shares the owner `plugin:<id>`,
+          // so by default a spawn resumes the latest one the agent had for it.
+          ...(input.readOnly || input.newConversation ? { explicitResume: null } : {}),
           // Either form of `readOnly`: a scoped one is no less read-only.
-          ...(input.readOnly ? { permissionModeOverride: 'plan', explicitResume: null } : {}),
+          ...(input.readOnly ? { permissionModeOverride: 'plan' } : {}),
           modelOverride: input.model ?? null,
           backendOverride: input.backend ?? null,
           extraSkills: input.extraSkills,
@@ -2376,8 +2581,12 @@ export function daemonHost(ctx: Context): PluginHost {
         }
         return missionId;
       },
-      get: (missionId, viewer) => scopedDb(viewer).getMission(missionId),
-      list: (opts, viewer) => scopedDb(viewer).listMissions(opts.limit ?? 50, opts.agents, opts.status),
+      get: (missionId, viewer, transcript) => {
+        const row = scopedDb(viewer).getMission(missionId);
+        return row && pluginMissionRow(row, transcript);
+      },
+      list: (opts, viewer, transcript) => scopedDb(viewer).listMissions(opts.limit ?? 50, opts.agents, opts.status)
+        .map((row) => pluginMissionRow(row, transcript)),
     },
     kanban: {
       create: (input, scope) => tasksFor(scope).create(input),
@@ -2390,6 +2599,9 @@ export function daemonHost(ctx: Context): PluginHost {
     triggers: { open: triggersFor },
     routines: { open: routinesFor },
     pipelines: { open: pipelinesFor },
+    kanbanPipelines: { open: kanbanPipelinesFor },
+    approvals: { open: approvalsFor },
+    kanbanEvents: { subscribe: subscribePluginKanbanEvent },
     workflowRuns: { open: workflowsFor },
     automationEvents: { subscribe: subscribePluginAutomationEvent },
     agents: { open: agentsFor },
@@ -2450,8 +2662,9 @@ export function daemonHost(ctx: Context): PluginHost {
     },
     subscribe(kind, handler) {
       // The bus is connected READ-only: listen to its single channel and
-      // filter it. No facade exposes `bus.publish` (§6).
-      const onEvent = (ev: { kind: string }) => { if (ev.kind === kind) handler(ev); };
+      // filter it. No facade exposes `bus.publish` (§6). Delivered inside the
+      // emission, hence inside the request that publishes: leave it.
+      const onEvent = (ev: { kind: string }) => { if (ev.kind === kind) outsidePluginRequest(() => handler(ev)); };
       bus.on('event', onEvent);
       return () => void bus.off('event', onEvent);
     },

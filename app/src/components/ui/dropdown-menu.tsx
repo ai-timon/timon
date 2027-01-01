@@ -1,16 +1,35 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { Check, ChevronRight, Circle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { usePackageScope } from "@/lib/plugin-host/package-scope"
 import { NativeViewCover } from "@/lib/native-view-cover"
 import { withWindowBand } from "@/lib/window-band"
 
 const DropdownMenu = DropdownMenuPrimitive.Root
 
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
+
+/**
+ * The trigger of a menu opened by a right click: an unseen point under the
+ * pointer (client coordinates). Painted in <body>, because a `fixed` element
+ * inside an island or a glass card resolves against that box, not the window.
+ */
+function DropdownMenuPointerTrigger({ at }: { at: { x: number; y: number } }) {
+  return createPortal(
+    <DropdownMenuPrimitive.Trigger asChild>
+      <span aria-hidden data-menu-pointer="" style={{ position: "fixed", left: at.x, top: at.y, width: 0, height: 0 }} />
+    </DropdownMenuPrimitive.Trigger>,
+    document.body,
+  )
+}
+
+/** Where the content of such a menu goes: its corner by the pointer, never under it, so releasing the button picks nothing. */
+const POINTER_MENU_PLACE = { side: "right", align: "start", sideOffset: 2 } as const
 
 const DropdownMenuGroup = DropdownMenuPrimitive.Group
 
@@ -47,7 +66,9 @@ DropdownMenuSubTrigger.displayName =
 const DropdownMenuSubContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubContent>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent>
->(({ className, children, collisionPadding, ...props }, ref) => (
+>(({ className, children, collisionPadding, ...props }, ref) => {
+  const scope = usePackageScope()
+  return (
   <DropdownMenuPrimitive.SubContent
     ref={ref}
     collisionPadding={withWindowBand(collisionPadding)}
@@ -55,19 +76,23 @@ const DropdownMenuSubContent = React.forwardRef<
       "z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-elev-3 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-[--radix-dropdown-menu-content-transform-origin]",
       className
     )}
+    {...scope}
     {...props}
   >
     <NativeViewCover />
     {children}
   </DropdownMenuPrimitive.SubContent>
-))
+)
+})
 DropdownMenuSubContent.displayName =
   DropdownMenuPrimitive.SubContent.displayName
 
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, collisionPadding, children, ...props }, ref) => (
+>(({ className, sideOffset = 4, collisionPadding, children, ...props }, ref) => {
+  const scope = usePackageScope()
+  return (
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
       ref={ref}
@@ -78,13 +103,15 @@ const DropdownMenuContent = React.forwardRef<
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-[--radix-dropdown-menu-content-transform-origin]",
         className
       )}
+      {...scope}
       {...props}
     >
       <NativeViewCover />
       {children}
     </DropdownMenuPrimitive.Content>
   </DropdownMenuPrimitive.Portal>
-))
+)
+})
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
 
 /**
@@ -213,6 +240,8 @@ DropdownMenuShortcut.displayName = "DropdownMenuShortcut"
 export {
   DropdownMenu,
   DropdownMenuTrigger,
+  DropdownMenuPointerTrigger,
+  POINTER_MENU_PLACE,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuCheckboxItem,

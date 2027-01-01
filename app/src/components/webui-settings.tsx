@@ -50,7 +50,7 @@ export function WebUiSettings(): ReactElement {
   const commands = remoteAccessCommands(report.app);
   const tailnet = tailnetUrl(report.tailscale.dnsName);
   const { tailscale, security } = report;
-  const running = tailscale.installed && tailscale.state === 'Running';
+  const running = tailscale.installed && (tailscale.state === 'Running' || tailscale.vpnConnected === true);
   const published = tailscale.serve.length > 0;
   const remoteReady = running && published;
   const exposed = !security.daemon.loopbackOnly;
@@ -80,7 +80,9 @@ export function WebUiSettings(): ReactElement {
               ? t('webuiSettings.remoteAbsent')
               : !running
                 ? t('webuiSettings.remoteStopped')
-                : t('webuiSettings.remoteNotPublished')}
+                : tailscale.vpnConnected
+                  ? t('webuiSettings.remoteConnected')
+                  : t('webuiSettings.remoteNotPublished')}
           hint={remoteReady && tailnet ? (
             <a /* code-font: URL */ className="break-all font-mono underline" href={tailnet} rel="noreferrer noopener" target="_blank">
               {tailnet}
@@ -170,6 +172,7 @@ export function WebUiSettings(): ReactElement {
               <Note>{t('setupPage.remoteAccessTargetUnknown')}</Note>
             )}
             {published && <Note>{t('webuiSettings.step3Replace')}</Note>}
+            {tailscale.vpnConnected && <Note>{t('webuiSettings.serveUnknown')}</Note>}
           </Step>
           <Step n={4} done={false} title={t('webuiSettings.step4Title')}>
             {tailnet ? (
@@ -224,7 +227,7 @@ export function WebUiSettings(): ReactElement {
                 ))}
               </ul>
             ) : (
-              <Note>{t('webuiSettings.serveNone')}</Note>
+              <Note>{t(tailscale.vpnConnected ? 'webuiSettings.serveUnknown' : 'webuiSettings.serveNone')}</Note>
             )}
             <Note>{t('webuiSettings.serveHint')}</Note>
           </Fact>
@@ -266,7 +269,7 @@ type Tone = 'ok' | 'warn' | 'off' | 'neutral';
 
 const TONE_DOT: Readonly<Record<Tone, string>> = {
   ok: 'bg-emerald-500',
-  warn: 'bg-amber-500',
+  warn: 'bg-warning',
   off: 'bg-muted-foreground/40',
   neutral: 'bg-sky-500',
 };

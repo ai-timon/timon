@@ -84,6 +84,48 @@ test('the scrollback is bounded', () => {
   sessions.disposeAll();
 });
 
+test('a scrollback of 0 replays nothing, and the live stream still flows', () => {
+  const { spawn, ptys } = fakeSpawner();
+  const sessions = new TerminalSessions({ spawn, idleMs: () => 60_000, scrollbackChars: 0 });
+  const info = sessions.create('alice', base);
+  ptys[0]!.emit('SHOULD_NOT_BE_BUFFERED');
+  const r = recorder();
+  sessions.attach('alice', info.id, r.client);
+  assert.deepEqual(r.messages, []);
+  ptys[0]!.emit('live');
+  assert.deepEqual(r.messages, [{ type: 'output', data: 'live' }]);
+  const late = recorder();
+  sessions.attach('alice', info.id, late.client);
+  assert.deepEqual(late.messages, []);
+  sessions.disposeAll();
+});
+
+test('trimming the scrollback never leaves half of a surrogate pair at its start', () => {
+  const [high, low] = ['\u{1F600}'.slice(0, 1), '\u{1F600}'.slice(1)];
+  const cases: Array<{ name: string; max: number; emits: string[]; replay: string | null }> = [
+    { name: 'cut inside a single chunk', max: 3, emits: ['a\u{1F600}yz'], replay: 'yz' },
+    { name: 'a pair that fits is kept', max: 4, emits: ['a\u{1F600}yz'], replay: '\u{1F600}yz' },
+    { name: 'older chunks dropped, then the last one cut', max: 3, emits: ['old', 'a\u{1F600}yz'], replay: 'yz' },
+    { name: 'the dropped chunk held the first half', max: 3, emits: [`a${high}`, `${low}yz`], replay: 'yz' },
+    { name: 'same, with an empty chunk in between', max: 3, emits: [`a${high}`, '', `${low}yz`], replay: 'yz' },
+    { name: 'the size stays right after a cut', max: 3, emits: ['a\u{1F600}yz', '1', '2'], replay: '12' },
+    { name: 'the cut chunk is not dropped early', max: 3, emits: ['a\u{1F600}yz', '1'], replay: 'yz1' },
+    { name: 'nothing left but the second half', max: 1, emits: ['\u{1F600}'], replay: null },
+  ];
+  for (const { name, max, emits, replay } of cases) {
+    const { spawn, ptys } = fakeSpawner();
+    const sessions = new TerminalSessions({ spawn, idleMs: () => 60_000, scrollbackChars: max });
+    const info = sessions.create('alice', base);
+    for (const data of emits) ptys[0]!.emit(data);
+    const r = recorder();
+    sessions.attach('alice', info.id, r.client);
+    assert.deepEqual(r.messages, replay === null ? [] : [{ type: 'output', data: replay }], name);
+    // A lone surrogate does not survive UTF-8: the round trip proves there is none.
+    if (replay !== null) assert.equal(Buffer.from(replay, 'utf8').toString('utf8'), replay, name);
+    sessions.disposeAll();
+  }
+});
+
 test("a user never sees, attaches to nor kills someone else's session", () => {
   const { spawn, ptys } = fakeSpawner();
   const sessions = new TerminalSessions({ spawn, idleMs: () => 60_000 });

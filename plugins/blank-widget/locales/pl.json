@@ -1,0 +1,54 @@
+{
+  "new": {
+    "title": "Pusty widżet",
+    "description": "Pusta karta, którą agent wypełnia na Twoją prośbę.",
+    "body": "Nazwij tę kartę, a potem poproś agenta, aby ją wypełnił: raport, tabela, plan. Agent rozpoznaje kartę po nazwie.",
+    "create": "Dodaj widżet"
+  },
+  "card": {
+    "description": "Jeden z Twoich pustych widżetów."
+  },
+  "name": {
+    "label": "Nazwa",
+    "placeholder": "np. Poranny raport",
+    "default": "Mój widżet"
+  },
+  "empty": {
+    "body": "Ten widżet jest pusty. Poproś dowolnego agenta, aby go wypełnił, na przykład:",
+    "example": "Wypełnij mój widżet „{title}” danymi na żywo o moich zadaniach i zużyciu tokenów.",
+    "hint": "Dane na żywo aktualizują się same. Poproś ponownie tylko wtedy, gdy chcesz zmienić stronę.",
+    "copy": "Kopiuj tę prośbę",
+    "copied": "Skopiowano"
+  },
+  "live": {
+    "on": "Na żywo",
+    "waiting": "Pobieranie pierwszych wartości…",
+    "filled": "Wypełnione przez: {agent}",
+    "failing": "„{source}” nie odpowiada.",
+    "off": "„{source}” jest niedostępne: wtyczka jest wyłączona lub została usunięta.",
+    "denied": "Nie masz już dostępu do „{source}”.",
+    "unreachable": "Timon nie odpowiada. Te wartości mogą być nieaktualne.",
+    "last": "Ostatnia wartość: {age}.",
+    "none": "Nie ma jeszcze wartości."
+  },
+  "edit": {
+    "open": "Zmień nazwę lub edytuj",
+    "title": "Ustawienia widżetu",
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "empty": "Opróżnij",
+    "delete": "Usuń na zawsze"
+  },
+  "emptyConfirm": {
+    "title": "Opróżnić „{title}”?",
+    "body": "Strona napisana przez agenta zostanie usunięta. Karta zostaje i dowolny agent może ją znów wypełnić."
+  },
+  "deleteConfirm": {
+    "title": "Usunąć „{title}”?",
+    "body": "Karta i jej strona zostaną usunięte na zawsze. Aby tylko zdjąć ją z kokpitu, użyj menu widżetu."
+  },
+  "error": {
+    "tooMany": "Osiągnięto limit 50 pustych widżetów. Usuń jeden, aby dodać kolejny.",
+    "unreachable": "Timon nie odpowiada. Spróbuj ponownie."
+  }
+}

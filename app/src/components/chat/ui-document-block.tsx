@@ -7,7 +7,7 @@
  * neither the app, nor its cookies, nor the daemon's API.
  *
  * The thread paints the SLOT `chat.document`, not this card: the product
- * occupies it by default (`fallback`, client half of `@timon/ui-documents`)
+ * occupies it by default (`fallback`, the package `plugins/ui-documents/`)
  * and a plugin that declares the slot takes its place. The slot is declared
  * at boot (`slots.ts`), not by the cards: a replacement registers when the
  * plugins load, before any document is on screen, and must outlive every
@@ -30,7 +30,7 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { FileCode2, Maximize2, Minimize2 } from 'lucide-react';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { SlotSingle } from '@/lib/plugin-host/render';
 import { CHAT_DOCUMENT_SLOT } from '@/lib/plugin-host/slots';
 import { isModuleOn, useCapabilities } from '@/lib/capabilities';
@@ -130,48 +130,13 @@ export function ChatUiDocumentSlot({ document, missionId }: { document: UiDocume
   );
 }
 
-function UiDocumentNote({ title, note }: { title: string; note: string }) {
+/** One line in place of a document: closed, or out of reach. */
+export function UiDocumentNote({ title, note }: { title: string; note: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-card px-3.5 py-2.5 text-[12.5px] shadow-elev-1 dark:bg-surface-2" role="note">
       <span className="truncate font-medium text-foreground">{title}</span>
       <span className="text-muted-foreground">{note}</span>
     </div>
-  );
-}
-
-/** The product's card: title, state, and the document itself. Its state
- *  comes from the mission's events, `ui_document_resolved` included: both are
- *  persisted, so a replay already ends on the last one. */
-export function UiDocumentCard() {
-  const value = useUiDocument();
-  if (!value) return null;
-  const shown = value.document;
-  const titleId = `ui-doc-title-${shown.id}`;
-  if (shown.status === 'dismissed') return <UiDocumentNote title={shown.title} note={t('uiDocument.dismissed')} />;
-
-  return (
-    <section
-      role="group"
-      aria-labelledby={titleId}
-      data-ui-document={shown.status}
-      className="flex w-full min-w-0 flex-col gap-2 rounded-xl bg-card px-3 py-2.5 shadow-elev-1 dark:bg-surface-2"
-    >
-      <header className="flex min-w-0 items-center gap-2 text-[11.5px] text-muted-foreground">
-        <FileCode2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-        <span id={titleId} className="min-w-0 truncate font-medium text-foreground">{shown.title}</span>
-        {shown.status === 'answered' && (
-          <span className="shrink-0 rounded bg-[hsl(var(--success)/0.12)] px-1.5 py-0.5 text-[10px] text-[hsl(var(--success))]">
-            {t('uiDocument.answered')}
-          </span>
-        )}
-        {shown.status === 'pending' && (
-          <span className="shrink-0 rounded bg-[hsl(var(--info)/0.12)] px-1.5 py-0.5 text-[10px] text-[hsl(var(--info))]">
-            {t('uiDocument.pending')}
-          </span>
-        )}
-      </header>
-      <UiDocumentFrame />
-    </section>
   );
 }
 
@@ -242,7 +207,36 @@ function replyText(reply: unknown): string {
   try { return JSON.stringify(reply, null, 2) ?? ''; } catch { return ''; }
 }
 
-function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unknown; deliverable?: boolean }) {
+/**
+ * A document that lives outside a conversation (a blank widget's page): the
+ * same iframe, sandbox, bridge and focus rule, without the view a conversation
+ * keeps of it. It takes no answer, sends no message and never goes full
+ * screen. `src` is an app route that relays the daemon's isolation headers
+ * (`proxyUiDocument`); anything else is not painted. `fill` gives the document
+ * the height its card has and lets it scroll, instead of the height it asks for.
+ * A new content is a new `src`: the caller keys the element by it. `data` is
+ * posted to the page each time it is another object (`timon.onData` in it): the
+ * only way in for the figures of a page that has no network.
+ */
+export function SandboxedDocument({ id, title, src, fill = false, data }: {
+  id: string; title: string; src: string; fill?: boolean; data?: Record<string, unknown> | null;
+}) {
+  if (!src.startsWith('/api/ui/')) return null;
+  const document: UiDocumentBlock = {
+    id, title, status: 'shown', origin: { kind: 'plugin', id: null }, bridge: 'timon', height: null, expectsReply: false, createdAt: null,
+  };
+  return (
+    <ChatDocumentHostContext.Provider value={null}>
+      <UiDocumentContext.Provider value={{ document, missionId: '', src, bridge: 'timon' }}>
+        <LoadedDocumentFrame fill={fill} data={data} />
+      </UiDocumentContext.Provider>
+    </ChatDocumentHostContext.Provider>
+  );
+}
+
+function LoadedDocumentFrame({ initialReply, deliverable, fill = false, data }: {
+  initialReply?: unknown; deliverable?: boolean; fill?: boolean; data?: Record<string, unknown> | null;
+}) {
   const value = useUiDocument();
   const chat = useContext(ChatDocumentHostContext);
   const resize = useBlockResize();
@@ -254,6 +248,8 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
   const hostRef = useRef<McpAppHost | null>(null);
   const trackerRef = useRef<FrameFocusTracker | null>(null);
   const loads = useRef(0);
+  /** The window the bridge speaks to, the same one for as long as the iframe stays in its place. */
+  const windowRef = useRef<Window | null>(null);
   const headerTouchedAt = useRef(0);
   const pendingResize = useRef<{ delta: number; before: number | null } | null>(null);
   const frameRequest = useRef<number | null>(null);
@@ -282,6 +278,8 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
   // Read by the bridge's callbacks, which live as long as the iframe: never a stale value.
   const live = useRef({ doc, chat, missionId });
   live.current = { doc, chat, missionId };
+  const dataRef = useRef(data);
+  dataRef.current = data;
   answerRef.current = answer;
 
   const interacting = useCallback((): boolean =>
@@ -392,12 +390,11 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
     return modeRef.current;
   }, [id, setDisplayMode]);
 
-  // The bridge: messages from THIS iframe's window, from an opaque origin, only.
-  useEffect(() => {
-    const frame = frameRef.current;
-    if (!frame || !bridge) return;
+  /** A bridge at its first word, in place of the one before: a page that loads knows nothing yet, its figures included. */
+  const openBridge = useCallback(() => {
+    hostRef.current?.close();
     const host = createMcpAppHost({
-      post: (message) => frame.contentWindow?.postMessage(message, '*'),
+      post: (message) => frameRef.current?.contentWindow?.postMessage(message, '*'),
       context: () => currentContext(rootRef.current?.clientWidth ?? 0, modeRef.current, canFullscreen),
       onSizeChanged,
       onSubmit,
@@ -407,9 +404,40 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
       onRequestTeardown: () => setCollapsed(true),
     });
     hostRef.current = host;
+    if (dataRef.current) host.sendData(dataRef.current);
+  }, [onSizeChanged, onSubmit, onMessage, onOpenLink, onDisplayMode, canFullscreen]);
+
+  /**
+   * The iframe was moved in the page (its tab, or one beside it, dragged to
+   * another place): the browser loads its `src` again, in a NEW window. A
+   * document that navigates keeps its window, so this never excuses one that
+   * left. Checked at the first sign of life, message or `load`: the page's
+   * scripts speak before it is loaded.
+   */
+  const followMove = useCallback(() => {
+    const current = frameRef.current?.contentWindow ?? null;
+    if (!current || current === windowRef.current) return;
+    const moved = windowRef.current !== null;
+    windowRef.current = current;
+    loads.current = 0;
+    if (!moved) return;
+    askRef.current?.settle(false);
+    // The focus that entered the page before went with it: an answer needs a new one.
+    trackerRef.current?.leave();
+    setDisplayMode('inline', { returnFocus: false });
+    openBridge();
+  }, [openBridge, setDisplayMode]);
+
+  // The bridge: messages from THIS iframe's window, from an opaque origin, only.
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame || !bridge) return;
+    openBridge();
+    windowRef.current ??= frame.contentWindow;
     const onWindowMessage = (event: MessageEvent) => {
       if (event.source !== frame.contentWindow || event.origin !== 'null') return;
-      host.receive(event.data);
+      followMove();
+      hostRef.current?.receive(event.data);
     };
     window.addEventListener('message', onWindowMessage);
     // Theme and width reach the document as host-context-changed, never as a reload.
@@ -418,7 +446,7 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
       if (scheduled !== null) return;
       scheduled = requestAnimationFrame(() => {
         scheduled = null;
-        host.updateContext(currentContext(rootRef.current?.clientWidth ?? 0, modeRef.current, canFullscreen));
+        pushContext();
       });
     };
     const themeWatch = new MutationObserver(refresh);
@@ -426,14 +454,18 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
     const widthWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(refresh) : null;
     if (rootRef.current) widthWatch?.observe(rootRef.current);
     return () => {
-      host.close();
+      hostRef.current?.close();
       hostRef.current = null;
       window.removeEventListener('message', onWindowMessage);
       themeWatch.disconnect();
       widthWatch?.disconnect();
       if (scheduled !== null) cancelAnimationFrame(scheduled);
     };
-  }, [bridge, onSizeChanged, onSubmit, onMessage, onOpenLink, onDisplayMode, canFullscreen, collapsed]);
+  }, [bridge, openBridge, followMove, pushContext, collapsed]);
+
+  useEffect(() => {
+    if (data) hostRef.current?.sendData(data);
+  }, [data]);
 
   useEffect(() => () => {
     if (frameRequest.current !== null) cancelAnimationFrame(frameRequest.current);
@@ -513,15 +545,17 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
     return () => ctrl.abort();
   }, [status, id]);
 
-  // A second `load` is the document leaving the page Timon served: whatever
-  // loaded now is not Timon's to show, nor to speak for the document.
+  // A second `load` in the same window is the document leaving the page Timon
+  // served: whatever loaded now is not Timon's to show, nor to speak for the
+  // document.
   const onLoad = useCallback(() => {
+    followMove();
     loads.current += 1;
     if (loads.current < 2) return;
     hostRef.current?.close();
     setDisplayMode('inline', { returnFocus: false });
     setLeft(true);
-  }, [setDisplayMode]);
+  }, [followMove, setDisplayMode]);
 
   const enter = useCallback(() => {
     trackerRef.current?.arm();
@@ -566,8 +600,9 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
   const quietButton = 'rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
   return (
-    <div ref={rootRef} className="flex min-w-0 flex-col gap-1.5" data-ui-document-frame="" data-display-mode={mode}>
-      <div className="flex flex-wrap items-center gap-1">
+    <div ref={rootRef} className={fill ? 'relative flex min-h-40 min-w-0 flex-1 flex-col gap-1.5' : 'flex min-w-0 flex-col gap-1.5'} data-ui-document-frame="" data-display-mode={mode}>
+      {/* A card that gives its whole body to the document keeps the way in for the keyboard, over it once focused. */}
+      <div className={fill ? 'absolute left-1 top-1 z-10 rounded-md bg-popover shadow-elev-1 [&:not(:focus-within)]:sr-only' : 'flex flex-wrap items-center gap-1'}>
         <button ref={entryRef} type="button" onClick={enter} disabled={collapsed} className={quietButton}>
           {t('uiDocument.enter')}
         </button>
@@ -595,13 +630,13 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
         </div>
       ) : (
         // Holds the thread's place while the box is in the top layer.
-        <div style={fullscreen ? { height } : undefined}>
+        <div className={fill ? 'flex min-h-0 flex-1 flex-col' : undefined} style={fullscreen ? { height } : undefined}>
           <div
             ref={boxRef}
             data-ui-document-box=""
             className={fullscreen
               ? 'timon-below-window-band timon-window-layer fixed inset-0 z-[70] m-0 flex h-full max-h-none w-full max-w-none flex-col gap-2 bg-background p-3'
-              : 'relative flex w-full min-w-0 flex-col gap-1.5'}
+              : `relative flex w-full min-w-0 flex-col gap-1.5${fill ? ' min-h-0 flex-1' : ''}`}
           >
             {fullscreen && (
               <div className="flex min-w-0 items-center gap-2 rounded-lg bg-card px-3 py-1.5 shadow-elev-1 dark:bg-surface-2">
@@ -617,7 +652,9 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
                 </button>
               </div>
             )}
-            <div className={fullscreen ? 'relative min-h-0 flex-1 overflow-hidden rounded-lg bg-background' : 'relative w-full min-w-0 shrink-0 overflow-hidden rounded-lg bg-background'}>
+            <div className={fullscreen ? 'relative min-h-0 flex-1 overflow-hidden rounded-lg bg-background'
+              : fill ? 'relative min-h-0 w-full min-w-0 flex-1 overflow-hidden'
+                : 'relative w-full min-w-0 shrink-0 overflow-hidden rounded-lg bg-background'}>
               <iframe
                 ref={frameRef}
                 src={src}
@@ -625,8 +662,8 @@ function LoadedDocumentFrame({ initialReply, deliverable }: { initialReply?: unk
                 sandbox={UI_DOCUMENT_SANDBOX}
                 referrerPolicy="no-referrer"
                 onLoad={onLoad}
-                className="block w-full"
-                style={{ height: fullscreen ? '100%' : height, border: 0 }}
+                className={fill ? 'absolute inset-0 block w-full' : 'block w-full'}
+                style={{ height: fullscreen || fill ? '100%' : height, border: 0 }}
               />
               {focus.overlay && !focus.neutralized && (
                 <button

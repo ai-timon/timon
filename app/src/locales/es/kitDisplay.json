@@ -1,0 +1,18 @@
+{
+  "kitDisplay": {
+    "working": "Trabajando",
+    "done": "Terminado",
+    "waiting": "Esperando tu respuesta",
+    "blocked": "Bloqueado",
+    "idle": "Inactivo",
+    "remove": "Quitar {label}",
+    "unread": "Sin leer",
+    "soonFull": "Pronto se llenará",
+    "almostFull": "Casi lleno",
+    "retry": "Reintentar",
+    "notifications": "Notificaciones",
+    "emptyFeed": "Aquí verás las novedades de tus TIMs.",
+    "select": "Seleccionar {title}",
+    "selectAll": "Seleccionar todo"
+  }
+}

@@ -1,6 +1,15 @@
 /** Height cap of the chat composer, shared by the keystroke fit and the width observer. */
 export const COMPOSER_MAX_HEIGHT = 200;
 
+/**
+ * The same cap as CSS, lower on a short screen: with a phone's keyboard up,
+ * a long message at the full cap pushed the composer's buttons out of view.
+ * 340px is what surrounds the text at most there (the top bars, one floor of
+ * the stack, the composer's own rows). Two lines always show; past the cap the
+ * text scrolls in its box.
+ */
+export const COMPOSER_MAX_HEIGHT_CSS = `max(72px, min(${COMPOSER_MAX_HEIGHT}px, calc(var(--timon-vvh, 100dvh) - 340px)))`;
+
 /** Subset of HTMLTextAreaElement the fit needs, so tests can drive it without a DOM. */
 export interface FitTarget {
   style: { height: string };
@@ -70,4 +79,38 @@ export function observeTextareaWidth(el: FitTarget & Element, max: number): () =
     teardown.push(() => mo.disconnect());
   }
   return () => { for (const stop of teardown) stop(); };
+}
+
+/**
+ * Scroll the field so its caret shows.
+ *
+ * Chrome brings the caret into view after typing or a paste, not after a
+ * script's `execCommand`: a long insertion left the box on its first lines
+ * with the caret far below. The depth of the caret is read from a
+ * hidden copy of the field, as wide and styled the same, that holds only the
+ * text before it.
+ */
+export function revealCaret(el: HTMLTextAreaElement): void {
+  if (el.scrollHeight <= el.clientHeight) return;
+  const probe = el.cloneNode(false) as HTMLTextAreaElement;
+  probe.removeAttribute('id');
+  probe.removeAttribute('placeholder');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.tabIndex = -1;
+  Object.assign(probe.style, {
+    position: 'absolute', visibility: 'hidden', pointerEvents: 'none',
+    top: '0', left: '0', height: '0', minHeight: '0', maxHeight: 'none', width: `${el.offsetWidth}px`,
+  });
+  probe.value = el.value.slice(0, el.selectionEnd);
+  el.parentElement?.appendChild(probe);
+  const depth = probe.scrollHeight;
+  probe.remove();
+  // `depth` counts both paddings: the caret's line ends one bottom padding above it.
+  const style = getComputedStyle(el);
+  const padTop = parseFloat(style.paddingTop) || 0;
+  const padBottom = parseFloat(style.paddingBottom) || 0;
+  const lineBottom = depth - padBottom;
+  const lineTop = lineBottom - (parseFloat(style.lineHeight) || 20);
+  if (lineBottom + padBottom > el.scrollTop + el.clientHeight) el.scrollTop = lineBottom + padBottom - el.clientHeight;
+  else if (lineTop - padTop < el.scrollTop) el.scrollTop = Math.max(0, lineTop - padTop);
 }

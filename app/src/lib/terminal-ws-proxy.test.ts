@@ -5,13 +5,16 @@
  * refusal's status through instead of hanging the socket.
  */
 import { after, before, test } from 'node:test';
+import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Duplex } from 'node:stream';
 
 /** The daemon's own verifier: the relay and the daemon must agree on it. */
 interface DaemonProof {
@@ -315,6 +318,80 @@ test('a daemon that never answers the handshake is given up on, and the browser 
   assert.equal(await closedWithin(upstream, HANDSHAKE_TIMEOUT_MS * 4), true);
   assert.equal(await closedWithin(browser, 1000), true);
   assert.match(data, /^HTTP\/1\.1 502/);
+});
+
+// ---- an upstream error, before and after the upgrade ---------------------
+
+/** A socket that records what is written to it, and stays readable. */
+function recordingSocket(): { socket: Duplex; written: () => string } {
+  let data = '';
+  const socket = new Duplex({
+    read() {},
+    write(chunk: Buffer, _encoding, done) { data += chunk.toString(); done(); },
+  });
+  return { socket, written: () => data };
+}
+
+/** The upstream request, reduced to what the proxy uses: the test decides
+ *  when it answers or fails, an order real sockets do not guarantee. */
+class FakeUpstream extends EventEmitter {
+  readonly timeouts: number[] = [];
+  destroyCalls = 0;
+  setTimeout(ms: number): this { this.timeouts.push(ms); return this; }
+  destroy(): this { this.destroyCalls += 1; return this; }
+  write(): boolean { return true; }
+  end(): this { return this; }
+}
+
+async function proxyThroughFake(t: TestContext): Promise<{ upstream: FakeUpstream; socket: Duplex; written: () => string; listeners: () => number[] }> {
+  const upstream = new FakeUpstream();
+  t.mock.method(http, 'request', () => upstream as unknown as http.ClientRequest);
+  const { socket, written } = recordingSocket();
+  t.after(() => { socket.destroy(); });
+  const listeners = (): number[] => [socket.listenerCount('end'), socket.listenerCount('close')];
+  const idle = listeners();
+  const req = { headers: { host: 'timon.example:3101', cookie: 'timon_session=tok' } } as unknown as http.IncomingMessage;
+  await proxy.handleTerminalUpgrade(ID, req, socket, Buffer.alloc(0), HANDSHAKE_TIMEOUT_MS);
+  assert.deepEqual(upstream.timeouts, [HANDSHAKE_TIMEOUT_MS]);
+  assert.deepEqual(listeners(), idle.map((n) => n + 1));
+  return { upstream, socket, written, listeners: () => listeners().map((n, i) => n - idle[i]!) };
+}
+
+test('an upstream error before the upgrade answers 502 and releases the timer and the socket listeners', async (t) => {
+  const { upstream, socket, written, listeners } = await proxyThroughFake(t);
+  upstream.emit('error', new Error('connect ECONNREFUSED'));
+  assert.match(written(), /^HTTP\/1\.1 502 Bad Gateway\r\n/);
+  assert.equal(upstream.timeouts.at(-1), 0);
+  assert.deepEqual(listeners(), [0, 0]);
+  // Nothing is left that would act on the failed request.
+  socket.destroy();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(upstream.destroyCalls, 0);
+});
+
+test('an upstream error after the upgrade closes the terminal without writing a 502 into its stream', async (t) => {
+  const { upstream, socket, written } = await proxyThroughFake(t);
+  const shell = recordingSocket().socket as net.Socket;
+  shell.setTimeout = () => shell;
+  t.after(() => { shell.destroy(); });
+  upstream.emit('upgrade', { statusCode: 101, statusMessage: 'Switching Protocols', headers: {} }, shell, Buffer.from('$ '));
+  const stream = written();
+  assert.match(stream, /^HTTP\/1\.1 101 [\s\S]*\$ $/);
+  upstream.emit('error', new Error('socket hang up'));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(written(), stream);
+  assert.equal(socket.destroyed, true);
+  assert.equal(shell.destroyed, true);
+});
+
+test('an upstream error after a refusal leaves the refusal as it was sent', async (t) => {
+  const { upstream, socket, written } = await proxyThroughFake(t);
+  upstream.emit('response', { statusCode: 403, statusMessage: 'Forbidden', resume() {} });
+  upstream.emit('error', new Error('socket hang up'));
+  assert.match(written(), /^HTTP\/1\.1 403 Forbidden\r\n/);
+  assert.doesNotMatch(written(), /502/);
+  // Destroying it here could cut the refusal still being sent.
+  assert.equal(socket.destroyed, false);
 });
 
 test('an established terminal left idle past the handshake timeout stays connected', async () => {

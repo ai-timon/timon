@@ -46,8 +46,9 @@ import {
   SETUP_HANDOVER_CHANNEL, SETUP_RESTART_CHANNEL, SETUP_RESTART_STATUS_CHANNEL,
 } from './restart.js';
 import { queueAppImageRelaunch } from './appimage-restart.js';
-import { LEAVE as UNLOAD_LEAVE, unloadPrompt } from './unload-prompt.js';
+import { LEAVE as UNLOAD_LEAVE, unloadPrompt, watchUnloadCall } from './unload-prompt.js';
 import { daemonEnvOverrides, loadDesktopConfig, originOf, packagedFirstRun, resolveTimonHome, type DesktopConfig } from './config.js';
+import { liftConnectionLimit } from './connection-limit.js';
 import { confirmForeign, isTimon, probeHealth, unidentified, waitForHealth, type HealthResult } from './health.js';
 import {
   daemonEntryOf,
@@ -123,7 +124,7 @@ import { UpdateDownloader } from './update-download.js';
 import { UPDATE_CHANNELS, UpdateController, localDaemonGet, registerUpdateIpc } from './update-ipc.js';
 import { checkLocalUpdatesIfStale } from './update-freshness.js';
 import { missionsAtStake, previousAppImage, readMissionCount, removeAppImageBackup, rollBackAppImage } from './update-install.js';
-import { nodeInstallerSystem, silentInstall, takeWindowsInstallFailure, windowHandle } from './update-installer.js';
+import { WINDOWS_NOT_UPDATED, nodeInstallerSystem, silentInstall, takeWindowsInstallFailure, windowHandle } from './update-installer.js';
 import { forgetInstalledUpdate, takeInstalledUpdate, updatePercentText, updateStepLabels } from './update-steps.js';
 import { aboutCopy, readThirdPartyNotices, registerAboutIpc, thirdPartyNoticesPath } from './about.js';
 import { showAboutWindow } from './about-window.js';
@@ -131,6 +132,8 @@ import { appMenuTemplate, newWindowCopy, newWindowShortcut } from './app-menu.js
 import { contextMenuTemplate, type LinkActions } from './context-menu.js';
 import { launchedOtherBuild, shellBuild, staleShellCopy, type LaunchData } from './shell-build.js';
 import { shellLocalesDir, shellText, useShellLocales } from './shell-i18n.js';
+import { COOKIE_WATCHDOG_RELAUNCHED_ENV, startCookieWatchdog } from './cookie-watchdog.js';
+import { pageHealth } from './page-health.js';
 import { REINSTALL_URL, checkRuntime, describeRuntimeProblem, incompleteInstallDialog, runtimeDir, type RuntimeProblem } from './runtime-integrity.js';
 import { LOCALE_COOKIE, ShellLocale } from './shell-locale.js';
 import { devShellName } from './linux-desktop.js';
@@ -752,11 +755,13 @@ function createPage(record: AppWindow, machineId: string | null, url: string): P
     const items = contextMenuTemplate(params, contents, uiLocale(), pageLinkActions(contents));
     if (items.length > 0) Menu.buildFromTemplate(items).popup({ window: w });
   });
-  // A document with unsaved changes holds the page (TIM-0128). Electron would
-  // refuse the close, the reload or the quit without a word: ask instead.
-  // Uninstalling does not ask — the user already chose to leave.
+  // A document with unsaved changes (TIM-0128) or a voice call holds the page.
+  // Electron would refuse the close, the reload or the quit without a word: ask
+  // instead. Uninstalling does not ask — the user already chose to leave.
+  const heldByCall = watchUnloadCall(contents);
   contents.on('will-prevent-unload', (event) => {
-    if (uninstalling || dialog.showMessageBoxSync(w, unloadPrompt(uiLocale(), DISPLAY_NAME)) === UNLOAD_LEAVE) { event.preventDefault(); return; }
+    const call = heldByCall();
+    if (uninstalling || dialog.showMessageBoxSync(w, unloadPrompt(uiLocale(), DISPLAY_NAME, call)) === UNLOAD_LEAVE) { event.preventDefault(); return; }
     // The user stays: a page the shell was closing is kept.
     record.pages.keep(id);
     settlePage(page, 'kept');
@@ -794,8 +799,21 @@ function createPage(record: AppWindow, machineId: string | null, url: string): P
   contents.on('did-fail-load', (_event, errorCode, _desc, _url, isMainFrame) => {
     if (isMainFrame && isTransientLoadError(errorCode)) void startup.retry();
   });
+  // A page that freezes or whose renderer dies says so and offers a reload, instead of staying frozen or blank (TODO #1435).
+  const health = pageHealth({
+    t: () => shellText(uiLocale()),
+    title: DISPLAY_NAME,
+    log: (line) => console.log(`${line} (page ${id})`),
+    ask: (box) => w.isDestroyed() ? Promise.resolve({ response: box.cancelId }) : dialog.showMessageBox(w, box),
+    reload: () => { if (!contents.isDestroyed()) contents.reload(); },
+    ignoring: () => quitInProgress || uninstalling || record.closing || contents.isDestroyed() || w.isDestroyed(),
+  });
+  contents.on('unresponsive', health.unresponsive);
+  contents.on('responsive', health.responsive);
+  contents.on('render-process-gone', (_event, details) => health.renderProcessGone(details));
   // Everything the shell kept of the page goes with it: its listeners went with its webContents.
   contents.once('destroyed', () => {
+    health.dispose();
     record.pages.forget(id);
     if (!w.isDestroyed()) w.contentView.removeChildView(view);
     detachBrowser(id);
@@ -1760,7 +1778,9 @@ function reportSilentInstallFailure(home: string): void {
   const failure = takeWindowsInstallFailure(join(home, 'updates'));
   if (!failure) return;
   console.log(`[updates] the silent installer of ${failure.version} ended with ${failure.outcome}: ${failure.reason}`);
-  void reportProblem({ type: 'warning', message: shellText(uiLocale())('update.failure'), detail: failure.reason });
+  const t = shellText(uiLocale());
+  const detail = failure.outcome === WINDOWS_NOT_UPDATED ? t('update.notUpdatedDetail', { version: failure.version }) : failure.reason;
+  void reportProblem({ type: 'warning', message: t('update.failure'), detail });
 }
 
 async function completeApprovedUpdate(cfg: DesktopConfig): Promise<void> {
@@ -2119,6 +2139,12 @@ async function main(): Promise<void> {
       const options = relaunchOptions(process.platform, process.env, process.argv);
       if (options.execPath) queueAppImageRelaunch(options.execPath, options.args, desktopHome); else app.relaunch(options);
       app.quit();
+    }, {
+      timonPages: () => liveWindows().flatMap((record) => {
+        const page = record.pages.active;
+        // A page still waiting for the interface shows the shell's own document: its origin tells it apart.
+        return page ? [{ window: record.window, view: page.view.view, origin: record.origin, otherMachine: page.machineId !== null && page.machineId !== LOCAL_MACHINE_ID }] : [];
+      }),
     })).close;
   } catch (error) {
     console.error('[computer-use] The computer-native service did not start.', error);
@@ -2395,6 +2421,8 @@ const configuredAtLaunch = existsSync(join(desktopHome, 'timon.config.json'));
 // Also inherited by app.relaunch: never create or select another instance.
 process.env.TIMON_HOME = desktopHome;
 app.setPath('userData', shellUserData(desktopHome));
+// Here, at the top level: the switch counts only if set before any session exists.
+liftConnectionLimit(app.commandLine, originOf(loadDesktopConfig(desktopHome, { packaged: app.isPackaged }).app.listen));
 layoutKeeper = new WindowLayoutKeeper(readWindowLayout(desktopHome), {
   snapshot: () => liveWindows().map(savedWindow),
   write: (layout) => writeWindowLayout(desktopHome, layout),
@@ -2632,6 +2660,25 @@ function startShell(): void {
     log: (line) => console.log(`[desktop] late handover: ${line}`),
   });
   app.once('before-quit', () => lateAdoption.stop());
+  // Windows only, where the network service was seen to stop answering (TODO #1435): a store that misses two probes
+  // in a row relaunches the shell once. A quit also stops the browser profiles, whose cookies are copied first.
+  if (process.platform === 'win32') {
+    startCookieWatchdog({
+      probe: () => session.defaultSession.cookies.get({ name: 'timon-watchdog-probe' }),
+      relaunch: () => {
+        // Inherited by the relaunched shell: a store still stuck there is reported, not relaunched again.
+        process.env[COOKIE_WATCHDOG_RELAUNCHED_ENV] = '1';
+        const options = relaunchOptions(process.platform, process.env, process.argv);
+        if (options.execPath) queueAppImageRelaunch(options.execPath, options.args, desktopHome); else app.relaunch(options);
+        app.quit();
+        // A quit held by a stuck store must not keep the frozen shell alive: the relaunch is already queued.
+        setTimeout(() => app.exit(0), 20_000).unref();
+      },
+      log: (line) => console.log(line),
+      paused: () => quitInProgress || uninstalling || updateApproved,
+      alreadyRelaunched: process.env[COOKIE_WATCHDOG_RELAUNCHED_ENV] === '1',
+    });
+  }
   ipcMain.handle(SELECT_DIRECTORY_CHANNEL, async (event, defaultPath: unknown) => {
     const parent = senderWindow(event)?.window;
     return selectDirectory(senderOf(event), senderOrigin(event), defaultPath, (options) => dialog.showOpenDialog(parent!, options));

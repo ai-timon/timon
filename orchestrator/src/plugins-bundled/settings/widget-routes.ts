@@ -10,28 +10,36 @@
  * saving a preset writes the owner's own presets row, directly, as decided.
  */
 import type { Request, Response, Router } from 'express';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { getAgent } from '../../agent.js';
 import { splitCardMessage } from '../../chat-post.js';
 import { dbApi, type MissionRow, type UserRow } from '../../db.js';
+import { currentPath } from '../../moved-pages.js';
 import { galleryPlugins, loaderFromApp } from '../../plugins/runtime.js';
 import type { PluginPublic } from '../../plugins/public.js';
+import { PACKAGED_MODULES } from '../../kernel/legacy-ids.js';
 import { auditRequest } from '../../users/audit-actor.js';
 import { forbidden, viewerFromRequest, isPersonAuth } from '../../users/identity.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import type { DbViewer } from '../../users/owned.js';
 import { pluginVisible } from '../../users/surfaces.js';
+import { attendedView } from './current-view.js';
 import {
   createLayoutProposal,
   layoutProposalView,
-  PROPOSAL_PENDING_REPLY,
+  pendingReply,
+  refusalMessage,
   registerProposalKind,
+  shapeMessage,
   type AuditFn,
   type ProposalOrigin,
   type Reply,
 } from './layout-proposals.js';
-import { ISLAND_SNAPSHOT_SCOPE, ISLANDS_SUFFIX, presetStoredTree, readIslandSnapshot } from './island-model.js';
+import {
+  ISLAND_DISPLAY_PREFIX, ISLAND_SNAPSHOT_SCOPE, ISLANDS_SUFFIX, WIDGET_CARD_TYPE, WIDGET_ZONE_TYPE,
+  presetStoredTree, readIslandSnapshot, readStoredTree, storedTabs, type IslandContentInput,
+} from './island-model.js';
 import { LAYOUT_MAX_BYTES } from './routes.js';
 import {
   CHAT_COLUMNS,
@@ -45,13 +53,17 @@ import {
   WIDGETS_SUFFIX,
   WidgetsProposal,
   captureRows,
+  columnWidgetsOf,
+  columnZone,
   mergeSnapshot,
+  paintsOn,
   placementsOf,
   readColumns,
   readPresets,
   readSnapshot,
   savePreset,
   sharedPresetsKey,
+  sideColumnAliases,
   validateWidgetsProposal,
   visibleCatalog,
   workspaceKey,
@@ -60,6 +72,7 @@ import {
   type PluginAllowed,
   type ProposalProblem,
   type StoredSnapshot,
+  type ZoneDef,
 } from './widget-model.js';
 import { apiError } from '../../api-error.js';
 
@@ -76,10 +89,11 @@ function send(res: Response, reply: Reply): void {
 export type Caller = { owner: UserRow; mission: MissionRow | null };
 
 /**
- * The account a request acts for. An agent acts for its mission's owner, and
- * only through its own mission token; a browser for its signed-in user. The
- * daemon token (the operator's CLI) may read the operator's arrangement, never
- * write it: it names no account of its own.
+ * The account a request acts for. An agent acts for its mission's owner (for a
+ * plugin's mission, the person who allowed the plugin), and only through its own
+ * mission token; a browser for its signed-in user. The daemon token (the
+ * operator's CLI) may read the operator's arrangement, never write it: it names
+ * no account of its own.
  */
 export function callerOf(req: Request, res: Response, mode: 'read' | 'write'): Caller | null {
   const auth = req.auth;
@@ -87,7 +101,7 @@ export function callerOf(req: Request, res: Response, mode: 'read' | 'write'): C
   if (auth.kind === 'api-token' && auth.missionId) {
     // Through the token's own viewer, like every route reading a mission.
     const mission = scopedDb(viewerFromRequest(req)).getMission(auth.missionId);
-    const owner = mission?.owner_user_id ? dbApi.getUserById(mission.owner_user_id) : undefined;
+    const owner = mission && dbApi.missionAccount(mission.id);
     if (!mission || !owner) {
       res.status(409).json({ error: 'no_owner', message: 'this mission has no owner account whose screen it could arrange' });
       return null;
@@ -118,12 +132,16 @@ export function ownerViewer(owner: UserRow): DbViewer {
   };
 }
 
-/** What the owner may see: an active plugin their grants open. Never the mission token's cap. */
+/**
+ * What the owner may see: an active plugin their grants open. Never the mission
+ * token's cap. A content type keeps the id of a module that became a package
+ * (`@timon/terminal-web:session`): the package answers for it.
+ */
 export function allowedFor(owner: UserRow, plugins: readonly PluginPublic[]): PluginAllowed {
   const viewer = ownerViewer(owner);
   const byId = new Map(plugins.map((p) => [p.id, p]));
   return (pluginId) => {
-    const plugin = byId.get(pluginId);
+    const plugin = byId.get(pluginId) ?? byId.get(PACKAGED_MODULES[pluginId] ?? '');
     return !!plugin && plugin.state === 'active' && pluginVisible(plugin, viewer);
   };
 }
@@ -139,24 +157,100 @@ export function storedJson(owner: string, scope: string): unknown {
   try { return JSON.parse(row.value) as unknown; } catch { return null; }
 }
 
+/** The browser's derived tree applies only to the same stored island row. */
+export function islandLayoutOf(owner: string, key: string): { raw: unknown; rendered: boolean } {
+  const raw = storedJson(owner, `${key}.${ISLANDS_SUFFIX}`);
+  const row = dbApi.uiLayoutGetOwn(owner, ISLAND_DISPLAY_PREFIX + key);
+  if (!row) return { raw, rendered: false };
+  try {
+    const display = JSON.parse(row.value) as { source?: unknown; tree?: unknown };
+    const source = createHash('sha256').update(JSON.stringify(raw)).digest('hex');
+    if (display?.source === source && readStoredTree(display.tree).customised) {
+      return { raw: display.tree, rendered: true };
+    }
+  } catch { /* An unreadable display falls back to the stored tree. */ }
+  return { raw, rendered: false };
+}
+
+function widgetRowOf(owner: string, key: string, view: string, project: string | null): unknown {
+  return storedJson(owner, `${key}.${WIDGETS_SUFFIX}`)
+    ?? (view === '/agents' ? storedJson(owner, `${workspaceKey(owner, '/projects', project)}.${WIDGETS_SUFFIX}`) : null)
+    ?? storedJson(owner, 'cockpit');
+}
+
+function widgetState(
+  owner: string, view: string, project: string | null, snapshot: StoredSnapshot | null, allowed: PluginAllowed,
+  proposed: readonly IslandContentInput[] = [],
+) {
+  const key = workspaceKey(owner, view, project);
+  const columns = columnsOf(owner, key, view);
+  const catalog = visibleCatalog(snapshot, allowed).filter((w) => paintsOn(w.id, view));
+  const stored = widgetRowOf(owner, key, view, project);
+  const placed = placementsOf(stored, snapshot?.defaults[view], catalog);
+  const display = islandLayoutOf(owner, key);
+  const tabs = storedTabs(readStoredTree(display.raw));
+  const aliases = sideColumnAliases(view, columns);
+  if (display.rendered) {
+    for (const [from, to] of aliases) {
+      const cards = placed.byZone.get(from);
+      if (!cards) continue;
+      placed.byZone.set(to, [...cards, ...placed.byZone.get(to) ?? []]);
+      placed.byZone.delete(from);
+    }
+  }
+  const ids = new Set([...placed.byZone.values()].flatMap((cards) => cards.map((card) => card.id)));
+  const available = new Set(catalog.map((entry) => entry.id));
+  const islandWidgets = new Set<string>();
+  const extraZones: ZoneDef[] = [];
+  for (const tab of tabs) {
+    if (tab.type === WIDGET_CARD_TYPE && typeof tab.params.widget === 'string'
+      && tab.params.empty !== true && available.has(tab.params.widget)) islandWidgets.add(tab.params.widget);
+  }
+  for (const tab of [...tabs, ...proposed]) {
+    if (tab.type === WIDGET_CARD_TYPE && typeof tab.params?.widget === 'string' && available.has(tab.params.widget)) {
+      ids.add(tab.params.widget);
+    }
+    if (tab.type === WIDGET_ZONE_TYPE && allowed('@timon/ui-layout')) {
+      const name = tab.params?.key;
+      const id = typeof name === 'string' ? `named-${name}` : 'id' in tab ? tab.id : '';
+      if (id) extraZones.push({ id: `island.${id}`, slot: 'island.widget', orientation: 'vertical' });
+    }
+  }
+  const columnWidgets = columnWidgetsOf(ids, stored, placed.byZone, aliases, columns);
+  for (const [id, config] of Object.entries(columnWidgets)) {
+    for (const tab of config.tabs) extraZones.push({ id: columnZone(id, tab.id), slot: 'column.widget', orientation: 'vertical' });
+  }
+  return { columns, catalog, stored, placed, columnWidgets, extraZones, islandWidgets, display, aliases };
+}
+
 const Target = z.object({
   view: ViewPath.optional(),
   /** `''` = no project. */
   project: z.string().regex(/^([A-Za-z0-9][A-Za-z0-9._-]{0,63})?$/).optional(),
 }).strict();
 
+/** How the view of an answer was chosen, so an agent knows which page it is talking about. */
+export type ViewFrom = 'requested' | 'current-page' | 'default';
+export type ViewTarget = { view: string; project: string | null; viewFrom: ViewFrom };
+
 /**
- * The view an agent means when it says nothing: the chat of its own mission,
- * under its agent's project — the one the card is shown in. A browser means
- * the cockpit.
+ * The view an agent means when it says nothing: the page the person driving its
+ * mission is looking at. When that is unknown, or nobody drives it, the chat of
+ * its own mission, under its agent's project — the one the card is shown in. A
+ * browser means the cockpit.
+ *
+ * `follow: false`: for a plugin's card, which never learns where the person is.
  */
-export function targetOf(caller: Caller, view: string | undefined, project: string | null | undefined): { view: string; project: string | null } {
-  const v = view ?? (caller.mission ? '/chat' : '/');
-  if (project !== undefined) return { view: v, project: project || null };
-  if (v !== '/chat' || !caller.mission) return { view: v, project: null };
+export function targetOf(caller: Caller, view: string | undefined, project: string | null | undefined, follow = true): ViewTarget {
+  const current = view === undefined && follow ? attendedView(caller) : null;
+  const v = currentPath(view ?? current?.view ?? (caller.mission ? '/chat' : '/'));
+  const viewFrom: ViewFrom = view !== undefined ? 'requested' : current ? 'current-page' : 'default';
+  if (project !== undefined) return { view: v, project: project || null, viewFrom };
+  if (current) return { view: v, project: current.project, viewFrom };
+  if (v !== '/chat' || !caller.mission) return { view: v, project: null, viewFrom };
   let agentProject: string | null = null;
   try { agentProject = getAgent(caller.mission.agent_name)?.project ?? null; } catch { agentProject = null; }
-  return { view: v, project: agentProject };
+  return { view: v, project: agentProject, viewFrom };
 }
 
 /**
@@ -168,40 +262,63 @@ export function widgetPartProblems(
   target: { view: string; project: string | null },
   part: Omit<WidgetsProposal, 'view' | 'project'>,
   plugins: readonly PluginPublic[],
+  proposed?: readonly IslandContentInput[],
 ): ProposalProblem[] {
-  if (!part.zones && !part.remove && !part.columns) return [{ code: 'empty_widgets', message: '`widgets` changes nothing' }];
+  if (!part.zones && !part.remove && !part.columns && !part.column_widgets) return [{ code: 'empty_widgets', message: '`widgets` changes nothing' }];
   const proposal: WidgetsProposal = { ...part, view: target.view, project: target.project };
-  const key = workspaceKey(owner.id, proposal.view, proposal.project ?? null);
+  const snapshot = snapshotOf(owner);
+  const allowed = allowedFor(owner, plugins);
+  const state = widgetState(owner.id, proposal.view, proposal.project ?? null, snapshot, allowed, proposed);
   return validateWidgetsProposal(proposal, {
-    snapshot: snapshotOf(owner),
-    columns: columnsOf(owner.id, key, proposal.view),
-    allowed: allowedFor(owner, plugins),
+    snapshot, allowed, columns: state.columns, extraZones: state.extraZones,
   });
 }
 
+/**
+ * What a widgets-only card cannot change on a tiled page: it would read
+ * "applied" and show nothing. An islands card replaces the tiles, so it is free.
+ */
+function tiledProblems(owner: UserRow, proposal: WidgetsProposal, plugins: readonly PluginPublic[]): ProposalProblem[] {
+  const state = widgetState(owner.id, proposal.view, proposal.project ?? null, snapshotOf(owner), allowedFor(owner, plugins));
+  if (!state.display.rendered) return [];
+  const problems: ProposalProblem[] = [];
+  if (proposal.columns) {
+    problems.push({
+      code: 'columns_tiled',
+      message: 'the side columns of this page are tiles: set their tabs with column_widgets, move or close them with islands_propose',
+    });
+  }
+  // The cockpit grid follows its rails: a removed card loses its tile.
+  if (proposal.view === '/') return problems;
+  for (const id of proposal.remove ?? []) {
+    if (state.islandWidgets.has(id)) problems.push({ code: 'tiled_widget', message: `${id} is a tile of this page: close it with islands_propose` });
+  }
+  return problems;
+}
+
 function columnsOf(owner: string, key: string, view: string): ColumnsState | null {
-  return view === '/chat' ? readColumns(storedJson(owner, `${key}.${COLUMNS_SUFFIX}`)) : null;
+  return view === '/chat' ? readColumns(storedJson(owner, `${key}.${COLUMNS_SUFFIX}`) ?? storedJson(owner, 'chat.columns')) : null;
 }
 
 /** `GET /api/widgets`: the arrangement of a view, as the owner may see it. */
 export function readWidgets(caller: Caller, rawQuery: unknown, plugins: readonly PluginPublic[]): Reply {
   const q = Target.safeParse(rawQuery);
   if (!q.success) return { status: 400, body: { error: 'invalid_request', message: 'expected ?view=/path&project=slug' } };
-  const { view, project } = targetOf(caller, q.data.view, q.data.project);
+  const { view, project, viewFrom } = targetOf(caller, q.data.view, q.data.project);
   const owner = caller.owner.id;
   const snapshot = snapshotOf(caller.owner);
-  const key = workspaceKey(owner, view, project);
-  const columns = columnsOf(owner, key, view);
-  const catalog = visibleCatalog(snapshot, allowedFor(caller.owner, plugins));
-  const stored = storedJson(owner, `${key}.${WIDGETS_SUFFIX}`);
-  const placed = placementsOf(stored, snapshot?.defaults[view], catalog);
-  const zones = zonesOfView(view, snapshot, columns);
+  const { columns, catalog, stored, placed, columnWidgets, extraZones, islandWidgets, display, aliases } =
+    widgetState(owner, view, project, snapshot, allowedFor(caller.owner, plugins));
+  const staticZones = zonesOfView(view, snapshot, columns).filter((zone) =>
+    !zone.id.startsWith('columns.') && !zone.id.startsWith('island.') && (!display.rendered || !aliases.has(zone.id)));
+  const zones = [...new Map([...staticZones, ...extraZones].map((zone) => [zone.id, zone])).values()];
   const columnOfZone = (zone: string): string | null => CHAT_COLUMNS.find((c) => zone === c || zone.startsWith(`${c}#`)) ?? null;
   return {
     status: 200,
     body: {
       view,
       project,
+      viewFrom,
       customised: stored !== null,
       known: placed.known,
       snapshotAt: snapshot?.at ?? null,
@@ -215,7 +332,9 @@ export function readWidgets(caller: Caller, rawQuery: unknown, plugins: readonly
         ...(columns?.names[z.id] ? { name: columns.names[z.id] } : {}),
         widgets: placed.byZone.get(z.id) ?? [],
       })),
-      palette: placed.removed.map((id) => ({ id, title: catalog.find((w) => w.id === id)?.title ?? id })),
+      palette: placed.removed.filter((id) => !islandWidgets.has(id)).map((id) => ({ id, title: catalog.find((w) => w.id === id)?.title ?? id })),
+      islandWidgets: [...islandWidgets],
+      column_widgets: columnWidgets,
       catalog: catalog.map((w) => ({
         id: w.id,
         title: w.title,
@@ -224,7 +343,8 @@ export function readWidgets(caller: Caller, rawQuery: unknown, plugins: readonly
         compact: w.bar === true,
         zones: zones.filter((z) => z.orientation === 'vertical' || w.bar === true).map((z) => z.id),
       })),
-      columns,
+      // On a tiled page the old column state moves nothing: `column_widgets` and the islands say what shows.
+      ...(display.rendered ? {} : { columns }),
     },
   };
 }
@@ -245,32 +365,30 @@ export function proposeWidgets(
   const { note: rawNote, ...rest } = card.rest;
   const note = z.string().max(300).optional().safeParse(rawNote);
   const target = targetOf(caller, typeof rest.view === 'string' ? rest.view : undefined,
-    rest.project === null ? '' : typeof rest.project === 'string' ? rest.project : undefined);
+    rest.project === null ? '' : typeof rest.project === 'string' ? rest.project : undefined, !origin);
   const parsed = WidgetsProposal.safeParse({ ...rest, view: target.view, project: target.project });
   if (!parsed.success || !note.success) {
+    const issues = parsed.success ? [] : parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`);
     return {
       status: 400,
       body: {
         error: 'invalid_request',
-        message: 'expected { view?, project?, zones?: {zone: [widget ids]}, remove?: [ids], columns?: {...}, note? }',
-        issues: parsed.success ? [] : parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`),
+        message: shapeMessage('expected { view?, project?, zones?: {zone: [widget ids]}, remove?: [ids], stacks?, column_widgets?, note? }', issues),
+        issues,
       },
     };
   }
   const proposal = parsed.data;
-  if (!proposal.zones && !proposal.remove && !proposal.columns) {
+  if (!proposal.zones && !proposal.remove && !proposal.columns && !proposal.column_widgets) {
     return { status: 400, body: { error: 'empty_proposal', message: 'nothing to change' } };
   }
-  const snapshot = snapshotOf(caller.owner);
-  const key = workspaceKey(caller.owner.id, proposal.view, proposal.project ?? null);
-  const problems = validateWidgetsProposal(proposal, {
-    snapshot,
-    columns: columnsOf(caller.owner.id, key, proposal.view),
-    allowed: allowedFor(caller.owner, plugins),
-  });
+  const problems = [
+    ...widgetPartProblems(caller.owner, { ...proposal, project: proposal.project ?? null }, proposal, plugins),
+    ...tiledProblems(caller.owner, proposal, plugins),
+  ];
   if (problems.length) {
     const status = problems.some((p) => p.code === 'no_snapshot') ? 409 : 400;
-    return { status, body: { error: 'invalid_proposal', problems } };
+    return { status, body: { error: 'invalid_proposal', message: refusalMessage(problems), problems } };
   }
   const row = createLayoutProposal({
     id: randomUUID(),
@@ -283,7 +401,10 @@ export function proposeWidgets(
     origin,
   });
   audit('widgets.propose', row.id);
-  return { status: 202, body: { id: row.id, status: 'pending', message: PROPOSAL_PENDING_REPLY, proposal: layoutProposalView(row).payload } };
+  return {
+    status: 202,
+    body: { id: row.id, status: 'pending', ...target, message: pendingReply(caller.mission.id), proposal: layoutProposalView(row).payload },
+  };
 }
 
 const PresetBody = z.object({
@@ -301,7 +422,7 @@ const PresetBody = z.object({
 export function saveViewPreset(caller: Caller, rawBody: unknown, audit: AuditFn): Reply {
   const body = PresetBody.safeParse(rawBody ?? {});
   if (!body.success) return { status: 400, body: { error: 'invalid_request', message: 'expected { name, view?, project?, replace? }' } };
-  const { view, project } = targetOf(caller, body.data.view, body.data.project === null ? '' : body.data.project);
+  const { view, project, viewFrom } = targetOf(caller, body.data.view, body.data.project === null ? '' : body.data.project);
   const owner = caller.owner.id;
   const key = workspaceKey(owner, view, project);
   const prefix = `${key}.`;
@@ -340,6 +461,7 @@ export function saveViewPreset(caller: Caller, rawBody: unknown, audit: AuditFn)
     body: {
       ok: true,
       replaced: saved.replaced,
+      viewFrom,
       preset: { id: saved.preset.id, name: saved.preset.name, view, project, rows: Object.keys(scopes) },
     },
   };
@@ -356,12 +478,7 @@ export function registerWidgetRoutes(app: Router, opts: WidgetRouteOptions = {})
   const revalidate = (payload: unknown, owner: UserRow, req: Request): ProposalProblem[] => {
     const parsed = WidgetsProposal.safeParse(payload);
     if (!parsed.success) return [{ code: 'invalid_payload', message: 'the stored proposal no longer parses' }];
-    const key = workspaceKey(owner.id, parsed.data.view, parsed.data.project ?? null);
-    return validateWidgetsProposal(parsed.data, {
-      snapshot: snapshotOf(owner),
-      columns: columnsOf(owner.id, key, parsed.data.view),
-      allowed: allowedFor(owner, pluginsOf(req)),
-    });
+    return widgetPartProblems(owner, { ...parsed.data, project: parsed.data.project ?? null }, parsed.data, pluginsOf(req));
   };
   registerProposalKind(WIDGETS_KIND, { label: 'widget arrangement', tool: 'widgets_propose', revalidate });
 

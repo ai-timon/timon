@@ -397,6 +397,10 @@ function combineSystemAndUser(systemPrompt, message) {
     return `# Instructions\n${systemPrompt}\n\n# Task\n${message}`;
 }
 
+/** Stands in for the text of an image-only message: `codex exec` refuses a blank stdin ("No prompt
+ *  provided via stdin."), even when `-i` hands it images (#797). */
+const IMAGE_ONLY_PROMPT = 'See the attached image(s).';
+
 /**
  * What a resumed turn writes on stdin (#316). `sent` is what the thread already holds of the
  * instructions (`codexSentInstructions`), null when the preamble must be sent whole.
@@ -416,20 +420,23 @@ function combineSystemAndUser(systemPrompt, message) {
  * all (a compaction, a lost rollout) gets it whole, replay or not: an agent without its rules costs
  * more than the tokens.
  *
+ * A message sent alone may hold images and no text (`images`): `IMAGE_ONLY_PROMPT` stands in for it.
+ *
  * @param {string} systemPrompt
  * @param {string} message
  * @param {Set<string> | null} sent
- * @param {{ replay?: boolean }} [turn]
+ * @param {{ replay?: boolean, images?: boolean }} [turn]
  */
 export function resumedTurnInput(systemPrompt, message, sent, turn = {}) {
     if (!sent)
         return combineSystemAndUser(systemPrompt, message);
+    const alone = turn.images && !message.trim() ? IMAGE_ONLY_PROMPT : message;
     if (turn.replay)
-        return message;
+        return alone;
     const lines = systemPrompt.split('\n').map((l) => l.trim()).filter(Boolean);
     const added = [...new Set(lines.filter((l) => !sent.has(l)))];
     if (added.length === 0)
-        return message;
+        return alone;
     if (added.length * 2 > new Set(lines).size)
         return combineSystemAndUser(systemPrompt, message);
     return '# Instructions update\n'
@@ -447,6 +454,7 @@ export function resumedTurnInput(systemPrompt, message, sent, turn = {}) {
 export function createCodexProvider(services, log) {
     const { runtime } = services;
     const { getCodexAccountUsage, getCodexUsage } = createCodexUsage(runtime);
+    const { UsageNotSignedInError } = runtime.usage;
     const { discover: discoverModels } = createCodexModels(services, CODEX.binary.names[0]);
     /** `codex --version`, once per daemon lifetime; null when unknown. */
     let cliVersion;
@@ -622,16 +630,17 @@ export function createCodexProvider(services, log) {
             const account = services.account.of(profile);
             const accountAuth = account ? join(account.configDir, 'auth.json') : undefined;
             if (account && !existsSync(accountAuth)) {
-                throw new Error(profile.id.includes('@')
+                throw new UsageNotSignedInError(profile.id.includes('@')
                     ? `The codex account "${account.name}" is not signed in yet: sign it in before running missions on it.`
                     : 'The Codex sign-in kept by Timon is missing: sign in again from the Codex page (Settings, Providers).');
             }
             // A missing local login is a configuration error before any CLI starts,
-            // not a provider bounce: it must not trip the shared backend breaker.
+            // not a provider bounce: it must not trip the shared backend breaker. Typed,
+            // so the daemon moves the work to its fallback instead of replaying a crash.
             if (!profile.providerConfig && !account) {
                 const auth = inspectCodexAuth(env);
                 if (!auth.ok)
-                    throw new Error(auth.detail);
+                    throw new UsageNotSignedInError(auth.detail);
                 if (auth.source === 'environment')
                     apiKey = codexApiKey(env);
             }
@@ -649,6 +658,10 @@ export function createCodexProvider(services, log) {
                     args.push('--output-schema', scratch.resolve('output-schema.json'));
                 }
             }
+            // The user's own context is already out: CODEX_HOME (config, global AGENTS.md, memories, rules)
+            // is the mission's. What is left is the project's AGENTS.md, which the CLI reads from the cwd.
+            if (opts.userContext === false && !opts.minimalContext)
+                args.push('-c', 'project_doc_max_bytes=0');
             // exec-level options: they must come before the `resume` subcommand.
             if (opts.readOnlyTools) {
                 // No shell, no write and no file read, whatever the agent's mode: the read-only sandbox
@@ -703,7 +716,7 @@ export function createCodexProvider(services, log) {
                 // relaunched with resumeSession null, so it gets the full preamble again. The replay
                 // of a cut turn adds nothing to the instructions (#1367).
                 initialStdin: opts.resumeSession
-                    ? resumedTurnInput(opts.systemPrompt, opts.message, codexSentInstructions(scratch.path, opts.resumeSession), { replay })
+                    ? resumedTurnInput(opts.systemPrompt, opts.message, codexSentInstructions(scratch.path, opts.resumeSession), { replay, images: imagePaths.length > 0 })
                     : combineSystemAndUser(opts.systemPrompt, opts.message),
             };
         },

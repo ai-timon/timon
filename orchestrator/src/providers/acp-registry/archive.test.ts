@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, renameSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ArchiveError, extractTarGz, extractZip, installRaw, type IdentityProbe } from './archive.js';
@@ -78,16 +78,72 @@ test('tar.gz: relative links that stay inside the bundle are kept (macOS framewo
   assert.equal(readFileSync(join(up, 'bin', 'lib.so'), 'utf8'), 'so');
 });
 
+/** One PAX record, its length counted in UTF-8 bytes (itself included) as POSIX asks. */
+function paxEntry(body: string): string {
+  let n = Buffer.byteLength(body) + 3;
+  while (Buffer.byteLength(`${n} ${body}\n`) !== n) n += 1;
+  return `${n} ${body}\n`;
+}
+
 test('tar.gz: a long link target in a PAX record is read', { skip: !posix }, async () => {
   const target = `${'d'.repeat(60)}/${'e'.repeat(60)}/file`;
-  const record = (body: string) => { let n = body.length + 3; while (`${n} ${body}\n`.length !== n) n += 1; return `${n} ${body}\n`; };
   const dest = join(scratch(), 'out');
   await extractTarGz(archiveFile(buildTarGzWithModes([
     { path: target, data: 'deep' },
-    { path: 'PaxHeader', type: 'x', data: record(`linkpath=${target}`) },
+    { path: 'PaxHeader', type: 'x', data: paxEntry(`linkpath=${target}`) },
     { path: 'short', type: '2', link: 'ignored-by-pax' },
   ]), 'p.tar.gz'), dest);
   assert.equal(readlinkSync(join(dest, 'short')), target);
+});
+
+test('tar.gz: a non-ASCII PAX path is read without its trailing newline', async () => {
+  const dest = join(scratch(), 'out');
+  await extractTarGz(archiveFile(buildTarGzWithModes([
+    { path: 'PaxHeader', type: 'x', data: paxEntry('path=docs/caf\u00e9.txt') },
+    { path: 'ignored-by-pax', data: 'menu' },
+  ]), 'p.tar.gz'), dest);
+  assert.deepEqual(readdirSync(dest), ['docs']);
+  assert.deepEqual(readdirSync(join(dest, 'docs')), ['caf\u00e9.txt']);
+  assert.equal(readFileSync(join(dest, 'docs', 'caf\u00e9.txt'), 'utf8'), 'menu');
+});
+
+test('tar.gz: a PAX record that follows a non-ASCII one is found', async () => {
+  const commented = join(scratch(), 'out');
+  await extractTarGz(archiveFile(buildTarGzWithModes([
+    { path: 'PaxHeader', type: 'x', data: paxEntry('comment=привіт') + paxEntry('path=docs/real.txt') },
+    { path: 'ignored-by-pax', data: 'x' },
+  ]), 'c.tar.gz'), commented);
+  assert.deepEqual(readdirSync(commented), ['docs']);
+  assert.deepEqual(readdirSync(join(commented, 'docs')), ['real.txt']);
+
+  // In copy mode the link holds what its target holds, so this runs on Windows too.
+  const linked = join(scratch(), 'out');
+  await extractTarGz(archiveFile(buildTarGzWithModes([
+    { path: 'docs/target.txt', data: 'target' },
+    { path: 'PaxHeader', type: 'x', data: paxEntry('path=docs/caf\u00e9.txt') + paxEntry('linkpath=target.txt') },
+    { path: 'ignored-by-pax', type: '2', link: 'ignored-by-pax' },
+  ]), 'l.tar.gz'), linked, undefined, 'copy');
+  assert.deepEqual(readdirSync(join(linked, 'docs')).sort(), ['caf\u00e9.txt', 'target.txt']);
+  assert.equal(readFileSync(join(linked, 'docs', 'caf\u00e9.txt'), 'utf8'), 'target');
+});
+
+test('tar.gz: a malformed PAX record ends the block, and the header name is kept', async () => {
+  const cases: Array<[string, string]> = [
+    ['no space', 'path=evil'],
+    ['zero length', '0 path=evil\n'],
+    ['not only digits', '13x path=evil\n'],
+    ['shorter than its own prefix', '2 path=evil\n'],
+    ['past the end', '99 path=evil\n'],
+    ['no newline at the end', '13 path=evil!'],
+  ];
+  for (const [label, data] of cases) {
+    const dest = join(scratch(), 'out');
+    await extractTarGz(archiveFile(buildTarGzWithModes([
+      { path: 'PaxHeader', type: 'x', data },
+      { path: 'kept', data: 'x' },
+    ]), 'm.tar.gz'), dest);
+    assert.deepEqual(readdirSync(dest), ['kept'], label);
+  }
 });
 
 test('tar.gz: links that could leave the folder, or be written through, are refused', async () => {
@@ -372,6 +428,66 @@ test('zip: an entry cannot inflate past its declared size, nor the archive past 
   await rejects(() => extractZip(archiveFile(lying, 'l.zip'), join(scratch(), 'o')), 'too-large');
   const honest = archiveFile(buildZip([{ path: 'f', data: 'a'.repeat(4000) }]), 'h.zip');
   await rejects(() => extractZip(honest, join(scratch(), 'o'), { maxExpandedBytes: 1000, maxEntries: 10 }), 'too-large');
+});
+
+/** Rewrites fields of the first central directory entry. */
+function patchCentral(zip: Buffer, patch: { host?: number; mode?: number; flags?: number; compressedBy?: number }): Buffer {
+  const at = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+  if (patch.host !== undefined) zip.writeUInt8(patch.host, at + 5);
+  if (patch.mode !== undefined) zip.writeUInt32LE((patch.mode << 16) >>> 0, at + 38);
+  if (patch.flags !== undefined) zip.writeUInt16LE(patch.flags, at + 8);
+  if (patch.compressedBy !== undefined) zip.writeUInt32LE(zip.readUInt32LE(at + 20) + patch.compressedBy, at + 20);
+  return zip;
+}
+
+test('zip: Unix modes written by macOS (host 19) count like those of Unix (host 3)', async () => {
+  for (const host of [3, 19]) {
+    const dest = join(scratch(), 'o');
+    await extractZip(archiveFile(patchCentral(buildZip([{ path: 'agent', data: '#!/bin/sh\n' }]), { host, mode: 0o100755 }), 'm.zip'), dest);
+    assert.equal(readFileSync(join(dest, 'agent'), 'utf8'), '#!/bin/sh\n');
+    if (posix) assert.equal(statSync(join(dest, 'agent')).mode & 0o777, 0o755, `host ${host}`);
+    // Symbolic link, fifo, character device, block device, socket.
+    for (const mode of [0o120777, 0o010644, 0o020644, 0o060644, 0o140755]) {
+      const refused = join(scratch(), 'o');
+      const file = archiveFile(patchCentral(buildZip([{ path: 'l', data: '/etc/passwd' }]), { host, mode }), 'l.zip');
+      await rejects(() => extractZip(file, refused), 'link');
+      assert.deepEqual(readdirSync(refused), [], `host ${host}, mode ${mode.toString(8)}: nothing written`);
+    }
+  }
+});
+
+test('zip: an end record signature inside the comment is not taken for the record', async () => {
+  const zip = buildZip([{ path: 'f', data: 'hello' }]);
+  const comment = Buffer.alloc(64);
+  comment.writeUInt32LE(0x06054b50, 8);
+  zip.writeUInt16LE(comment.length, zip.length - 2);
+  const dest = join(scratch(), 'o');
+  await extractZip(archiveFile(Buffer.concat([zip, comment]), 'c.zip'), dest);
+  assert.equal(readFileSync(join(dest, 'f'), 'utf8'), 'hello');
+});
+
+test('zip: a directory or an entry out of bounds, and strong encryption, are refused', async () => {
+  const files = [{ path: 'f', data: 'a'.repeat(4000) }];
+  // One byte too many is enough: the entry would read into the directory, the directory into its end record.
+  await rejects(() => extractZip(archiveFile(patchCentral(buildZip(files), { compressedBy: 1 }), 'e.zip'), join(scratch(), 'o')), 'corrupt');
+  const wide = buildZip(files);
+  wide.writeUInt32LE(wide.readUInt32LE(wide.length - 10) + 1, wide.length - 10);
+  await rejects(() => extractZip(archiveFile(wide, 'd.zip'), join(scratch(), 'o')), 'corrupt');
+  await rejects(() => extractZip(archiveFile(patchCentral(buildZip(files), { flags: 0x40 }), 's.zip'), join(scratch(), 'o')), 'unsupported');
+});
+
+test('a file that cannot be read rejects instead of raising an uncaught error', async () => {
+  await rejects(() => extractTarGz(join(scratch(), 'absent.tar.gz'), join(scratch(), 'o')), 'corrupt');
+  // The zip is opened once for its directory, then again per entry: it goes away in between, as the limits are read.
+  const file = archiveFile(buildZip([{ path: 'f', data: 'a'.repeat(4000) }]), 'gone.zip');
+  const limits = {
+    maxExpandedBytes: 10_000,
+    get maxEntries() {
+      if (existsSync(file)) renameSync(file, `${file}.moved`);
+      return 10;
+    },
+  };
+  await rejects(() => extractZip(file, join(scratch(), 'o'), limits), 'corrupt');
 });
 
 test('raw program: installed under its own basename, executable', () => {

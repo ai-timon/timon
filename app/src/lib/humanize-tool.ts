@@ -24,12 +24,25 @@ import { BRAND } from '@/lib/brand';
 import { t } from '@/lib/i18n';
 
 /** Last segment of a path, to talk about `cart.tsx` and not
- *  `/home/user/webdev/.../src/components/cart.tsx`. */
+ *  `/home/user/webdev/.../src/components/cart.tsx`. Both separators count: the
+ *  path comes from the daemon's machine, which may run Windows. */
 function base(p: string): string {
-  const clean = p.replace(/\/+$/, '');
-  const seg = clean.split('/').filter(Boolean).pop();
-  return seg || p;
+  return p.split(/[/\\]/).filter(Boolean).pop() ?? p;
 }
+
+/** One shell word, whose quoted parts may contain spaces: `A="b c"`. */
+const WORD = `(?:"[^"]*"|'[^']*'|[^\\s"'])+`;
+/** The `docker [compose] exec` flags followed by a separate value. A short one
+ *  may close a cluster of boolean flags: `-itu root`. */
+const EXEC_VALUE_FLAG = '(?:-[ditT]*[euw]|--(?:user|workdir|env|env-file|detach-keys|index))';
+/** `docker [compose] exec [flags] <container> `, up to the inner command. Every
+ *  flag outside the list above stands alone: letting it take the next word
+ *  would swallow the service, then the command itself. */
+const EXEC_WRAPPER = new RegExp(
+  '^docker\\s+(?:compose\\s+)?(?:-p\\s+\\S+\\s+)?exec\\s+'
+  + `(?:(?:${EXEC_VALUE_FLAG}\\s+${WORD}|(?!${EXEC_VALUE_FLAG}\\s)-${WORD})\\s+)*`
+  + `(?!-)${WORD}\\s+(?=\\S)`,
+);
 
 /** Strips the prefixes that carry no intent: `cd X &&`, `sudo`, `time`, the
  *  trailing redirections and the leading env variables. */
@@ -47,9 +60,7 @@ function commandCore(cmd: string): string {
   // `docker compose exec -u sail app …`. Keeping the wrapper as the description
   // would say "runs a command in a container" for a migration, a test or a
   // composer install alike — the intent is inside.
-  const dex = /^docker\s+(compose\s+)?(-p\s+\S+\s+)?exec\s+((-\w+|--[\w-]+)(\s+\S+)?\s+)*\S+\s+(?<inner>.+)$/.exec(c);
-  if (dex?.groups?.inner) c = dex.groups.inner.trim();
-  return c;
+  return c.replace(EXEC_WRAPPER, '');
 }
 
 /** Description of a shell command. */
@@ -142,6 +153,7 @@ export function humanizeTool(
 
   switch (name) {
     case 'Bash':
+    case 'bash': // Codex's name for its shell.
       return d ? describeBash(d) : null;
     case 'Read':
       return d ? t('humanizeTool.readNamed', { name: base(d) }) : t('humanizeTool.readFile');

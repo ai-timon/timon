@@ -56,10 +56,11 @@ export type FenceRefusal = {
   /** The path lies in the Timon home, which no exception opens: a defect of Timon, unless `kept`. */
   timonHome: boolean;
   /**
-   * The path is under an entry of the Timon home the fence refuses on purpose
-   * (`isRefusedTimonEntry`: configuration, secrets, tokens, databases). Met by a
-   * running turn, such a refusal is the protection working, not a defect; any
-   * other path of the home (a hole in the folders it reopens) still is one.
+   * The path is one the fence refuses on purpose (`isKeptTimonPath`: the Timon
+   * home itself, its configuration, secrets, tokens and databases, another
+   * agent's folder). Met by a running turn, such a refusal is the protection
+   * working, not a defect; any other path of the home (a hole in the folders it
+   * reopens) still is one.
    */
   kept: boolean;
   /** Whether an exception may open it: never in the Timon home nor a credential folder. */
@@ -204,6 +205,13 @@ export function fencePreflight(
 
 /** Words a CLI or its runtime prints on a refused file operation. */
 const REFUSAL_WORDS = /operation not permitted|permission denied|\bEPERM\b|\bEACCES\b|os error (?:1|13)\b/i;
+/**
+ * A refused directory listing (`ls`, Node's `scandir`): a read, whatever else
+ * the command does. The policy can call such a folder readable while the kernel
+ * refuses to list it: Landlock grants the children of a folder that holds a
+ * refused one, never the folder itself.
+ */
+const LISTING_REFUSAL = /cannot (?:open|read) directory|\bscandir\b/i;
 /** An absolute POSIX path in a line of output: the fence exists on Linux and macOS only. */
 const POSIX_PATH = /(?:^|[\s'"`(=:,[{<])(\/[^\s'"`,;)\]}>]+)/g;
 
@@ -258,6 +266,7 @@ export function fenceRefusalInOutput(
   const allowed = options.osAllows ?? osAllows;
   for (const line of output.split('\n')) {
     if (!REFUSAL_WORDS.test(line)) continue;
+    const readOnly = options.readOnly || LISTING_REFUSAL.test(line);
     for (const match of line.matchAll(POSIX_PATH)) {
       const raw = match[1] ?? '';
       const path = raw.replace(/[.:]+$/, '');
@@ -266,7 +275,7 @@ export function fenceRefusalInOutput(
       if (!isRefusedPath(line, start, start + path.length)) continue;
       const access = accessOf(policy, path, options.realpath);
       if (!access.read && allowed(path, 'read')) return { path: resolve(path), access: 'read' };
-      if (!options.readOnly && access.read && !access.write && allowed(path, 'write')) return { path: resolve(path), access: 'write' };
+      if (!readOnly && access.read && !access.write && allowed(path, 'write')) return { path: resolve(path), access: 'write' };
     }
   }
   return null;
@@ -275,26 +284,31 @@ export function fenceRefusalInOutput(
 /** Beyond this much of one tool's output, a refusal is not looked for: a huge listing is read in part. */
 const TOOL_OUTPUT_SCAN_CHARS = 200_000;
 
+/** One tool result: the call it answers, its text, and whether the tool said it failed. */
+export type ToolResultEntry = { id: string | null; text: string; isError: boolean };
+
 /**
  * The text each tool result of a normalised `user` event carries (`content` as a
  * string, or as text blocks), cut to `TOOL_OUTPUT_SCAN_CHARS`. Every process
  * dialect reports its tool outputs this way (`stream-json-spans.ts`), codex's
  * command runs included.
  */
-export function toolResultEntries(payload: unknown): Array<{ id: string | null; text: string }> {
+export function toolResultEntries(payload: unknown): ToolResultEntry[] {
   const content = (payload as { message?: { content?: unknown } } | null)?.message?.content;
   if (!Array.isArray(content)) return [];
-  const entries: Array<{ id: string | null; text: string }> = [];
+  const entries: ToolResultEntry[] = [];
   for (const block of content) {
     if (block === null || typeof block !== 'object') continue;
-    const { type, content: inner, tool_use_id: id } = block as { type?: unknown; content?: unknown; tool_use_id?: unknown };
+    const { type, content: inner, tool_use_id: id, is_error: isError } = block as {
+      type?: unknown; content?: unknown; tool_use_id?: unknown; is_error?: unknown;
+    };
     if (type !== 'tool_result') continue;
     const text = typeof inner === 'string'
       ? inner
       : Array.isArray(inner)
         ? inner.flatMap((part) => (part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string' ? [(part as { text: string }).text] : [])).join('\n')
         : '';
-    if (text) entries.push({ id: typeof id === 'string' ? id : null, text: text.slice(0, TOOL_OUTPUT_SCAN_CHARS) });
+    if (text) entries.push({ id: typeof id === 'string' ? id : null, text: text.slice(0, TOOL_OUTPUT_SCAN_CHARS), isError: isError === true });
   }
   return entries;
 }
@@ -354,6 +368,19 @@ export function fenceSuspicionMessage(suspicion: FenceSuspicion): string {
     + 'add the folder the agent needs to its extra folders, or see Mission isolation in Settings › System › Security.';
 }
 
+/**
+ * Whether the fence refuses `path` on purpose, in the Timon home `home`: the home
+ * itself (only folders inside it are reopened, so it cannot be listed), an entry
+ * it never opens (`isRefusedTimonEntry`), or the agents' folders but the
+ * mission's own (`resolveFence` grants `agents/<agent>` alone).
+ */
+function isKeptTimonPath(home: string, path: string, agent: string | null): boolean {
+  if (path === home) return true;
+  if (!contains(home, path)) return false;
+  const [entry = '', owner] = relative(home, path).split(sep);
+  return isRefusedTimonEntry(entry) || (entry === 'agents' && (owner === undefined || owner !== agent));
+}
+
 /** The structured refusal, from what the launch knows. */
 export function fenceRefusal(input: {
   path: string;
@@ -372,10 +399,7 @@ export function fenceRefusal(input: {
   const real = realPathOf(path);
   const timonHomes = [resolve(input.timonHome), realPathOf(input.timonHome)];
   const inTimonHome = timonHomes.some((home) => contains(home, path) || contains(home, real));
-  const kept = timonHomes.some((home) => [path, real].some((candidate) => {
-    if (candidate === home || !contains(home, candidate)) return false;
-    return isRefusedTimonEntry(relative(home, candidate).split(sep)[0] ?? '');
-  }));
+  const kept = timonHomes.some((home) => [path, real].some((candidate) => isKeptTimonPath(home, candidate, input.agent)));
   const credential = input.policy.deny.some((denied) => contains(denied, path) || contains(denied, real));
   const userHome = resolve(input.home ?? homedir());
   const display = contains(userHome, path) ? join('~', relative(userHome, path)) : path;
@@ -416,8 +440,8 @@ export function fenceRefusalMessage(refusal: FenceRefusal): string {
   const when = refusal.stage === 'launch' ? 'Mission not started: the' : 'The';
   const head = `${when} mission fence (${fenceMechanismName(refusal.mechanism)}) does not let this mission ${verb} ${refusal.display}, which its ${refusal.backend} CLI needs`;
   const dropped = refusal.dropped ? ` (${refusal.dropped} when the fence was computed)` : '';
-  // A running turn that meets an entry the fence refuses on purpose (`timon doctor` reading the
-  // configuration) is the protection working: turning it off is no fix. Anything else of the home
+  // A running turn that meets a path the fence refuses on purpose (`timon doctor` reading the
+  // configuration, `ls ~/.timon`) is the protection working: turning it off is no fix. Anything else of the home
   // (at launch, or a hole in the folders it reopens) is a defect of Timon.
   // Unguarded, the fence keeps nothing else: naming the protection and the one setting that lifts it.
   if (refusal.unguarded && refusal.timonHome && refusal.stage === 'run' && refusal.kept) {

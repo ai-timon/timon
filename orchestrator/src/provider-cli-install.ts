@@ -74,10 +74,11 @@ export class ConsoleLog {
   }
 
   private add(raw: string): void {
-    const redraws = raw.replace(/\r$/, '').split('\r');
-    const last = [...redraws].reverse().find((segment) => segment.trim() !== '') ?? '';
-    const line = last.replace(ANSI, '').replace(/\s+$/, '');
-    if (!line.trim()) return;
+    // Cleaned before the choice: a line often ends on `\r` and a bare colour reset or
+    // erase code, which would win over the text and then leave nothing.
+    const redraws = raw.split('\r').map((segment) => segment.replace(ANSI, '').trimEnd());
+    const line = redraws.reverse().find((segment) => segment !== '');
+    if (!line) return;
     this.lines.push(line.length > MAX_LINE_LENGTH ? `${line.slice(0, MAX_LINE_LENGTH)}…` : line);
     if (this.lines.length > MAX_LINES) {
       this.lines.shift();
@@ -119,7 +120,8 @@ export function streamingExec(
       settled = true;
       clearTimeout(timer);
       log.flush();
-      resolve(result);
+      // Read on screen as the reason of a failure: without the installer's colours.
+      resolve({ ...result, stdout: result.stdout.replace(ANSI, ''), stderr: result.stderr.replace(ANSI, '') });
     };
     const timer = setTimeout(() => {
       const minutes = Math.round((opts.timeoutMs ?? INSTALL_TIMEOUT_MS) / 60_000);

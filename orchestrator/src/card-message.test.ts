@@ -37,12 +37,24 @@ const { registerNavRoutes } = await import('./plugins-bundled/settings/nav-route
 const { registerNavigateRoutes } = await import('./plugins-bundled/settings/navigate-routes.js');
 const { registerWidgetRoutes } = await import('./plugins-bundled/settings/widget-routes.js');
 const { registerIslandRoutes } = await import('./plugins-bundled/settings/island-routes.js');
-const { registerComputerRoutes } = await import('./plugins-bundled/computer-use/routes.js');
-const { registerProposalRoute } = await import('./plugins-bundled/terminal-web/proposals.js');
+const { registerComputerRoutes } = await import('../../plugins/computer-use/src/routes.js');
+const { useTimon: useComputer } = await import('../../plugins/computer-use/src/timon.js');
+const { systemApi: computerApi } = await import('../tests/helpers/system-api.js');
+useComputer(await computerApi('computer-use'));
+const { registerProposalRoute } = await import('./command-requests/routes.js');
 const { registerRoutes: registerSecretRoutes } = await import('./plugins-bundled/secrets-vault/routes.js');
-const { registerRoutes: registerUiDocumentRoutes } = await import('./plugins-bundled/ui-documents/routes.js');
-const { registerRoutes: registerWorkflowRoutes } = await import('./plugins-bundled/workflows/routes.js');
-const { registerRoutes: registerTriggerRoutes } = await import('./plugins-bundled/triggers/routes.js');
+const { registerRoutes: registerUiDocumentRoutes } = await import('../../plugins/ui-documents/src/routes.js');
+const { useTimon: useDocuments } = await import('../../plugins/ui-documents/src/timon.js');
+const { systemApi: documentsApi } = await import('../tests/helpers/system-api.js');
+useDocuments(await documentsApi('ui-documents'));
+const { useTimon: useWorkflows } = await import('../../plugins/workflows/src/timon.js');
+const { registerRoutes: registerWorkflowRoutes } = await import('../../plugins/workflows/src/routes.js');
+const { registerRoutes: registerTriggerRoutes } = await import('../../plugins/triggers/src/routes.js');
+(await import('../../plugins/triggers/src/timon.js')).useTimon(await (await import('../tests/helpers/system-api.js')).systemApi('triggers'));
+const { registerRoutes: registerRoutineRoutes } = await import('../../plugins/routines/src/routes.js');
+(await import('../../plugins/routines/src/timon.js')).useTimon(await computerApi('routines'));
+await import('../tests/helpers/board.js');
+const { registerKanbanProposalRoutes } = await import('../../plugins/kanban/src/kanban-proposal-routes.js');
 
 type CardTool = (typeof CARD_TOOLS)[number];
 
@@ -77,8 +89,11 @@ registerComputerRoutes(app, { call: async () => ({}) });
 registerProposalRoute(app, { waitMs: () => 1, permissionModel: () => 'mcp-bridge', deliverLate: () => {} });
 registerSecretRoutes(app);
 registerUiDocumentRoutes(app, { waitMs: () => 1 });
+useWorkflows(await computerApi('workflows'));
 registerWorkflowRoutes(app);
 registerTriggerRoutes(app, { listensOnLoopback: () => true });
+registerRoutineRoutes(app);
+registerKanbanProposalRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -112,7 +127,7 @@ await publish('/api/islands/snapshot', {
 });
 
 // The calling agent (its backend decides its permission level), and the one whose computer use is proposed.
-for (const [name, config] of [['card.agent', { backend: 'claude' }], ['card-target', { backend: 'claude', computer_use: false, computer_use_apps: [] }]] as const) {
+for (const [name, config] of [['card.agent', { backend: 'claude' }], ['card-target', { backend: 'claude', computer_use: 'off' }]] as const) {
   mkdirSync(agentDir(name), { recursive: true });
   writeFileSync(agentConfig(name), JSON.stringify(config));
 }
@@ -145,7 +160,7 @@ const CASES: Record<CardTool, { args: Record<string, unknown>; isCard: (ev: BusE
   terminal_propose: { args: { command: 'sudo systemctl restart nginx', note: 'needs root' }, isCard: eventOf('command_request') },
   ui_render: { args: { title: 'The plan', html: '<p>plan</p>' }, isCard: eventOf('ui_document') },
   secret_request: { args: { name: 'DEPLOY_TOKEN', reason: 'to deploy', lifetime: 'mission' }, isCard: eventOf('secret_request') },
-  computer_use_propose: { args: { agent: 'card-target', addApps: ['Discord'] }, isCard: eventOf('layout_proposal') },
+  computer_use_propose: { args: { agent: 'card-target', level: 'read' }, isCard: eventOf('layout_proposal') },
   widgets_propose: { args: { zones: { 'chat.right.widget': ['plugin:@timon/git:Git'] } }, isCard: eventOf('layout_proposal') },
   islands_propose: {
     args: { layout: { root: { dir: 'row', children: [{ tabs: [{ type: 'host:route' }] }, { tabs: [{ type: '@timon/terminal-web:session', params: { sessionId: 's1', scope: null } }] }], ratios: [2, 1] } } },
@@ -163,6 +178,28 @@ const CASES: Record<CardTool, { args: Record<string, unknown>; isCard: (ev: BusE
       source: 'schedule', name: 'nightly script', config: { cron: '*/5 7-22 * * *' },
       actions: [{ type: 'script', command: process.execPath, args: ['-e', '1'], cwd: projectDir }],
     },
+    isCard: eventOf('layout_proposal'),
+  },
+  routine_create: {
+    args: { name: 'morning digest', agent_name: 'card.agent', cron: '0 8 * * *', prompt: 'three points, with links' },
+    isCard: eventOf('layout_proposal'),
+  },
+  kanban_pipeline_propose: {
+    args: {
+      name: 'Card flow',
+      steps: [
+        { id: 'code', kind: 'code', role: 'code', on: { pass: 'merge' } },
+        {
+          id: 'merge', kind: 'merge', role: 'merge', terminal: true,
+          output: { merged_sha: { type: 'git_sha' } }, proof: [{ id: 'merged_sha', field: 'merged_sha' }],
+        },
+      ],
+      rationale: 'code then merge, no review',
+    },
+    isCard: eventOf('layout_proposal'),
+  },
+  kanban_step_propose: {
+    args: { template: { name: 'Card audit', executor: 'agent', kind: 'code', instructions: 'Look for secrets.' }, rationale: 'a security pass' },
     isCard: eventOf('layout_proposal'),
   },
 };

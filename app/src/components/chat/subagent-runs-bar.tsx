@@ -25,7 +25,7 @@ import {
   type SubagentRun,
   type SubagentRunStatus,
 } from '@/lib/subagent-runs';
-import { composerTrayClass } from './composer-trays';
+import { composerTrayClass, type TrayUrgency } from './composer-stack';
 import { fmtElapsedShort } from './tool-call';
 import { shortModelSlug } from './chat-format';
 
@@ -43,28 +43,40 @@ const STATUS_KEY: Record<SubagentRunStatus, string> = {
   cancelled: 'subagentRuns.status.cancelled',
 };
 
-/** The tone of a final state: a failure reads as one, a limit as a warning. */
-function statusTone(status: SubagentRunStatus): string {
+/** What a state asks of the person: a failure reads as one, a limit as a warning. */
+function statusUrgency(status: SubagentRunStatus): TrayUrgency | undefined {
   switch (status) {
     case 'failed':
     case 'refused':
-      return 'text-destructive';
+      return 'danger';
     case 'output_limit':
     case 'quota':
     case 'timeout':
-      return 'text-[hsl(var(--warning))]';
+      return 'warning';
     default:
-      return 'text-muted-foreground';
+      return undefined;
   }
+}
+
+const URGENCY_TEXT: Record<TrayUrgency, string> = { danger: 'text-destructive', warning: 'text-warning' };
+
+/** The tone of a final state. */
+function statusTone(status: SubagentRunStatus): string {
+  const urgency = statusUrgency(status);
+  return urgency ? URGENCY_TEXT[urgency] : 'text-muted-foreground';
+}
+
+/** The strip's own: the worst of its runs, those past `MAX_LINES` included. */
+function worstUrgency(runs: readonly SubagentRun[]): TrayUrgency | undefined {
+  const met = runs.map((run) => statusUrgency(run.status));
+  return met.includes('danger') ? 'danger' : met.includes('warning') ? 'warning' : undefined;
 }
 
 export function SubagentRunsBar({
   runs,
-  compact = false,
   now: fixedNow,
 }: {
   runs: readonly SubagentRun[];
-  compact?: boolean;
   /** Pins the clock (tests). Otherwise the bar reads the time at each render. */
   now?: number;
 }) {
@@ -86,14 +98,13 @@ export function SubagentRunsBar({
   const rest = visible.length - shown.length;
 
   return (
-    // A strip of `ComposerTrays`, which gives the gutters and the width: the
-    // same as the tool in flight, so they stack without a shift.
+    // A floor of `ComposerStack`, which gives the width and the background.
     <div
       role="group"
       aria-label={t('subagentRuns.group')}
       data-subagent-runs=""
-      className={cn(composerTrayClass(compact), 'flex min-w-0 flex-col gap-0.5 border-border/60 px-3 py-1')}
-      style={{ backgroundColor: 'hsl(var(--background))' }}
+      data-tray-urgency={worstUrgency(visible)}
+      className={cn(composerTrayClass(), 'flex min-w-0 flex-col justify-center gap-0.5 px-3 py-1.5')}
     >
       {shown.map((run) => {
         const running = run.status === 'running';

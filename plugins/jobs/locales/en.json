@@ -1,0 +1,77 @@
+{
+  "widget": {
+    "title": "Workstreams",
+    "description": "Your ongoing goals across projects: progress, next step and what waits for you."
+  },
+  "section": {
+    "turn": "Your turn",
+    "active": "In progress",
+    "queued": "Up next",
+    "blocked": "Blocked outside workstreams",
+    "working": "In progress outside workstreams",
+    "finished": "Finished this week"
+  },
+  "empty": {
+    "turn": "No decision to make",
+    "active": "No active workstream. An agent can open one when asked."
+  },
+  "filter": {
+    "label": "Filter by project",
+    "all": "All projects"
+  },
+  "turn": {
+    "delivery": "Delivery to confirm",
+    "decision": "Decision",
+    "person": "Your action",
+    "step": "Step to approve",
+    "publish": "Publication to approve",
+    "question": "Question",
+    "series_plan": "Plan to approve"
+  },
+  "next": {
+    "blocked": "Blocked: {reason}",
+    "waitingOn": "Waiting for: {what}"
+  },
+  "progress": {
+    "milestones": "{validated}/{total, plural, one {# milestone} other {# milestones}}",
+    "none": "No milestones"
+  },
+  "missions": {
+    "waiting": "Waiting"
+  },
+  "milestone": {
+    "validated": "validated",
+    "ready": "work done, to validate"
+  },
+  "state": {
+    "waiting": "Your turn",
+    "blocked": "Blocked",
+    "working": "In progress",
+    "done": "Done"
+  },
+  "link": {
+    "task": "Task",
+    "mission": "Mission",
+    "series": "Series",
+    "todo": "TO DO",
+    "pull_request": "Pull request"
+  },
+  "delivery": {
+    "question": "Is this workstream delivered?",
+    "confirm": "Confirm the delivery",
+    "decline": "Not yet"
+  },
+  "detail": {
+    "doneWhen": "Finished when",
+    "milestones": "Milestones",
+    "work": "Linked work",
+    "conversation": "Open the conversation"
+  },
+  "finished": {
+    "more": "Show {count} more",
+    "less": "Show less"
+  },
+  "loading": "Loading…",
+  "retry": "Try again",
+  "unreachable": "Timon does not answer."
+}

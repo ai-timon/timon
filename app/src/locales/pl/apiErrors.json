@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "Ten styl kuli rozmowy jest nieprawidłowy.",
     "account_link_not_found": "To powiązanie wtyczki nie istnieje lub nie należy do ciebie.",
     "account_link_already_accepted": "Ta prośba została już zaakceptowana.",
     "account_link_ended": "Ta prośba została wycofana lub już na nią odpowiedziano.",
@@ -30,6 +31,7 @@
     "agent_name_taken": "Agent o nazwie {name} już istnieje. Nazwy różniące się tylko wielkością liter lub kodowaniem akcentów oznaczają tego samego agenta.",
     "mission_not_found": "Ta misja już nie istnieje.",
     "mission_not_running": "Dla tej misji nie działa żaden agent.",
+    "mission_report_refused": "Ta misja nie ma wyniku do zgłoszenia.",
     "todo_not_found": "Ten pomysł już nie istnieje.",
     "pipeline_not_found": "Nie znaleziono potoku.",
     "pipeline_read_only": "To współdzielony potok systemowy: tylko superadministrator może go zmienić lub usunąć.",
@@ -61,6 +63,7 @@
     "attachment_invalid": "Nieprawidłowy załącznik.",
     "attachment_not_found": "Nie znaleziono załącznika.",
     "attachment_write_failed": "Nie udało się zapisać pliku. Spróbuj ponownie.",
+    "todo_other_project": "Ten pomysł należy do innego projektu. Ta rozmowa może otwierać tylko pliki pomysłów ze swojego projektu.",
     "sha_invalid": "Identyfikator commita musi mieć od 7 do 40 znaków szesnastkowych.",
     "task_not_mergeable": "Tylko zadanie typu code lub merge może zostać oznaczone jako scalone.",
     "task_delete_failed": "Nie udało się usunąć zadania. Spróbuj ponownie.",

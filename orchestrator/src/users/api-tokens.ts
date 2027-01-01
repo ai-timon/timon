@@ -2,9 +2,12 @@
  * Mission API tokens (Phase M.5, `docs/MULTI-USER.md` §6).
  *
  * A spawned agent authenticates as the user who launched the mission,
- * never as the daemon. Plugin jobs get a system identity (`plugin:<id>`)
- * that cannot pick up `:all` just by running inside the process. The CLI
- * keeps using the daemon-token — that is operator access, not a mission.
+ * never as the daemon. A mission of a plugin's job is owned by `plugin:<id>`
+ * and its token carries that scope with no user: `getLiveApiToken` resolves, at
+ * each request, the person who allowed the plugin (`plugins/spawn-approver.ts`)
+ * and applies the mission rules below to them. Nobody named: no grant. The
+ * plugin's own code never gets a token. The CLI keeps using the daemon-token —
+ * that is operator access, not a mission.
  *
  * The plaintext is returned once, injected as `TIMON_API_TOKEN`, and only
  * its hash is stored. A token lives as long as its mission, not its launch:
@@ -19,7 +22,7 @@
 import { randomBytes } from 'node:crypto';
 import { db, dbApi } from '../db.js';
 import { hashSessionToken } from './session.js';
-import { EGRESS_PROXY_TOKEN_SCOPE, REMOTE_MCP_USER_TOKEN_SCOPE } from './permissions.js';
+import { EGRESS_PROXY_TOKEN_SCOPE, READ_ONLY_MESSAGE_TOKEN_SCOPE, REMOTE_MCP_USER_TOKEN_SCOPE } from './permissions.js';
 
 export const SYSTEM_ACTOR_ID = 'system';
 export const PLUGIN_OWNER_PREFIX = 'plugin:';
@@ -68,6 +71,20 @@ export function issueMissionApiToken(missionId: string): string {
 }
 
 /**
+ * Called before a launch without `TIMON_API_TOKEN`: a third party's CLI, a remote
+ * session or a read-only mission. Keeping earlier tokens alive is for background jobs
+ * of a launch that had a token. A launch the mission is not trusted with must not
+ * leave them usable: a job that outlived its turn holds one in its environment,
+ * where a third party's process running as the same account can read it. Those
+ * jobs get 401 from now on. The egress credentials stay: they carry no grant, and
+ * a surviving job still sends its traffic through the proxy. A third party's
+ * launch issues its own sealed token AFTER this call (`launch-seal.ts`).
+ */
+export function revokeEarlierMissionTokens(missionId: string): number {
+  return dbApi.revokeApiTokensForMission(missionId, { keepScope: EGRESS_PROXY_TOKEN_SCOPE });
+}
+
+/**
  * The mission's egress proxy credential: what `HTTP(S)_PROXY` carries, so that
  * neither the daemon-token (an install with no account) nor the mission's API
  * token ever lands in a proxy URL — and a mission whose CLI is a third party's
@@ -94,6 +111,32 @@ export function missionOfEgressToken(token: string, now: number = Date.now()): s
   const row = dbApi.getApiTokenByHash(hashApiToken(token));
   if (!row || row.scope !== EGRESS_PROXY_TOKEN_SCOPE || !row.mission_id) return null;
   if (row.expires_at != null && row.expires_at <= now) return null;
+  return dbApi.getMission(row.mission_id)?.status === 'running' ? row.mission_id : null;
+}
+
+/**
+ * The credential of a scoped read-only mission's message server: no user, no
+ * grant, only the send route reads it (`missionOfReadOnlyMessageToken`). Every
+ * read-only launch revokes the previous one (`revokeEarlierMissionTokens`) and
+ * the mission's end takes the last.
+ */
+export function issueReadOnlyMessageToken(missionId: string): string {
+  const raw = issueApiTokenSecret();
+  dbApi.createApiToken({
+    tokenHash: hashApiToken(raw),
+    userId: null,
+    label: `read-only-message:${missionId}`,
+    scope: READ_ONLY_MESSAGE_TOKEN_SCOPE,
+    missionId,
+  });
+  return raw;
+}
+
+/** The running mission a read-only message credential belongs to, or `null`. */
+export function missionOfReadOnlyMessageToken(token: string): string | null {
+  if (!token) return null;
+  const row = dbApi.getApiTokenByHash(hashApiToken(token));
+  if (!row || row.scope !== READ_ONLY_MESSAGE_TOKEN_SCOPE || !row.mission_id) return null;
   return dbApi.getMission(row.mission_id)?.status === 'running' ? row.mission_id : null;
 }
 

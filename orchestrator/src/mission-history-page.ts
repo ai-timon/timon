@@ -15,7 +15,8 @@
  */
 import { z } from 'zod';
 import { dbApi, type EventRow } from './db.js';
-import { CHAT_VIEW_SQL, INIT_PREFIX, INIT_ROW_SQL, keepLatestState, likeContains, likePrefix } from './mission-events-view.js';
+import { lastContextSnapshot } from './mission-context-usage.js';
+import { CHAT_VIEW_SQL, INIT_PREFIX, INIT_ROW_SQL, keepLatestState, likeContains } from './mission-events-view.js';
 
 /** Rows of a page when `before=` comes without `tail=`. */
 export const HISTORY_PAGE_DEFAULT = 300;
@@ -257,34 +258,6 @@ function scan<T>(missionId: string, where: string, params: (string | number)[], 
   return dbApi.scanMissionEvents(missionId, { where: `(${where}) AND ${CHAT_VIEW_SQL}`, params, order, ...extra }) as T[];
 }
 
-/** The row an ACP agent's late context snapshot lands in (`acp/events.ts`). */
-const CONTEXT_USAGE_ROW_SQL = `type = 'system' AND payload LIKE ${likePrefix('{"type":"system","subtype":"context_usage"')}`;
-
-/** The context filled at the last snapshot before `cut`, with the window the
- *  runtime reported along with it (ACP agents), and the row it was read from. */
-function lastContextSnapshot(missionId: string, cut: number): { tokens: number; window: number; rowId: number | null } {
-  type Row = { id: number; type: string; sub: string | null; tin: number | null; tread: number | null; tmake: number | null; ctx: number | null; win: number | null };
-  const rows = scan<Row>(missionId, `id < ? AND (type IN ('assistant', 'result') OR (${CONTEXT_USAGE_ROW_SQL}))`, [cut], 'DESC', {
-    limit: 50,
-    columns: `id, type, json_extract(payload, '$.parent_tool_use_id') AS sub,
-      json_extract(payload, '$.message.usage.input_tokens') AS tin,
-      json_extract(payload, '$.message.usage.cache_read_input_tokens') AS tread,
-      json_extract(payload, '$.message.usage.cache_creation_input_tokens') AS tmake,
-      json_extract(payload, '$.context_tokens') AS ctx,
-      json_extract(payload, '$.context_window') AS win`,
-  });
-  for (const row of rows) {
-    if (row.type === 'assistant') {
-      if (row.sub) continue;
-      const snapshot = num(row.tin) + num(row.tread) + num(row.tmake);
-      if (snapshot > 0) return { tokens: snapshot, window: 0, rowId: row.id };
-    } else if (num(row.ctx) > 0) {
-      return { tokens: num(row.ctx), window: num(row.win), rowId: row.id };
-    }
-  }
-  return { tokens: 0, window: 0, rowId: null };
-}
-
 /** The words a typed `user` row carries, `null` when it is not one. */
 function typedText(row: EventRow): string | null {
   const payload = parse(row.payload);
@@ -486,7 +459,11 @@ export function clearPreludeFolds(): void {
   earlierFolds.clear();
 }
 
-/** Cards requested before `cut` and settled nowhere in the journal, with their updates. */
+/**
+ * Cards requested before `cut` that still wait for the person, with their
+ * updates: settled nowhere in the journal, or expired while nobody was there
+ * and still answerable, as long as the person has not written since.
+ */
 function pendingCards(missionId: string, cut: number): EventRow[] {
   type Req = { id: number; type: string; card: string | null; status: string | null; offer: string | null; deadline: number | null };
   const requests = scan<Req>(missionId, `id < ? AND type IN (${sqlList(CARD_REQUESTS)})`, [cut], 'ASC', {
@@ -500,13 +477,25 @@ function pendingCards(missionId: string, cut: number): EventRow[] {
     && (r.type !== 'fence_refused' || typeof r.offer === 'string')
     && (r.type !== SUBAGENT_STARTED || (typeof r.deadline === 'number' && r.deadline > now)));
   if (!open.length) return [];
-  const settled = new Set(scan<{ card: unknown }>(missionId, `type IN (${sqlList(CARD_RESOLUTIONS)})`, [], 'ASC', {
-    columns: `id, ${CARD_ID_SQL} AS card`,
-  }).map((r) => r.card));
-  const waiting = open.filter((r) => !settled.has(r.card));
+  const settled = new Set<unknown>();
+  // An expiry that still takes an answer settles nothing: its row says the card is late.
+  const late = new Map<unknown, number>();
+  for (const r of scan<{ id: number; card: unknown; late: number | null }>(missionId, `type IN (${sqlList(CARD_RESOLUTIONS)})`, [], 'ASC', {
+    columns: `id, ${CARD_ID_SQL} AS card, json_extract(payload, '$.late_answerable') AS late`,
+  })) {
+    if (r.late === 1) late.set(r.card, r.id);
+    else settled.add(r.card);
+  }
+  const unsettled = open.filter((r) => !settled.has(r.card));
+  // The person wrote since a late card was raised: they moved on, it stays in its place in the journal.
+  const firstLate = unsettled.find((r) => late.has(r.card));
+  const lastTyped = firstLate ? lastHumanRow(missionId, firstLate.id, Number.MAX_SAFE_INTEGER) ?? 0 : 0;
+  const waiting = unsettled.filter((r) => !late.has(r.card) || r.id > lastTyped);
   if (!waiting.length) return [];
   const ids = new Set<unknown>(waiting.map((r) => r.card));
-  const rows = waiting.flatMap((r) => scan<EventRow>(missionId, 'id = ?', [r.id], 'ASC'));
+  // An expiry past the cut comes with its own page.
+  const expiries = waiting.map((r) => late.get(r.card)).filter((id): id is number => id !== undefined && id < cut);
+  const rows = [...waiting.map((r) => r.id), ...expiries].flatMap((id) => scan<EventRow>(missionId, 'id = ?', [id], 'ASC'));
   const updates = scan<EventRow>(missionId, `id < ? AND type IN (${sqlList(CARD_UPDATES)})`, [cut], 'ASC')
     .filter((row) => ids.has(parse(row.payload)?.id));
   return [...rows, ...updates];
@@ -524,6 +513,21 @@ function lastRateLimits(missionId: string, cut: number): EventRow[] {
     kept.push(row);
   }
   return kept.reverse();
+}
+
+/**
+ * The last list the CLI gave of the commands it holds in the background, when it
+ * names one: a job started before the page still runs after a reload, and the
+ * chat shows it above the composer (`app/src/lib/running-commands.ts`).
+ */
+function backgroundCommands(missionId: string, cut: number): EventRow[] {
+  const [row] = scan<EventRow>(
+    missionId,
+    `id < ? AND type = 'system' AND payload LIKE ${likeContains('"subtype":"background_tasks_changed"')}`,
+    [cut], 'DESC', { limit: 1 },
+  );
+  const tasks = row ? parse(row.payload)?.tasks : null;
+  return row && Array.isArray(tasks) && tasks.length ? [row] : [];
 }
 
 /** The state a full replay would hold just before event `cut`. */
@@ -562,13 +566,13 @@ export function readHistoryPrelude(
   }
   const fold = preludeFold(missionId, cut);
   const [human] = fold.humanRowId === null ? [] : scan<EventRow>(missionId, 'id = ?', [fold.humanRowId], 'ASC');
-  const events = [...lastRateLimits(missionId, cut), ...pendingCards(missionId, cut)].sort((a, b) => a.id - b.id);
+  const events = [...lastRateLimits(missionId, cut), ...pendingCards(missionId, cut), ...backgroundCommands(missionId, cut)]
+    .sort((a, b) => a.id - b.id);
   const snapshot = lastContextSnapshot(missionId, cut);
   const contextWindows = { ...fold.contextWindows };
   // An ACP agent reports its window with each snapshot and names no model: it
   // is the observed model's, unless a switch came after it.
-  const snapshotRow = snapshot.rowId;
-  if (snapshot.window > 0 && observed && snapshotRow !== null && !switches.some((row) => row.id > snapshotRow)) {
+  if (snapshot?.window && observed && !switches.some((row) => row.id > snapshot.rowId)) {
     contextWindows[observed] = snapshot.window;
   }
   return {
@@ -579,7 +583,7 @@ export function readHistoryPrelude(
     stats: { ...fold.stats },
     totals: { ...fold.totals },
     context_windows: contextWindows,
-    last_context_tokens: snapshot.tokens,
+    last_context_tokens: snapshot?.tokens ?? 0,
     last_human_text: human ? typedText(human) : null,
     todo_tool_uses: fold.todo,
     events,

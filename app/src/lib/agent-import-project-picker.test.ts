@@ -66,6 +66,9 @@ function platform(): Promise<Platform> {
 
     const source = readFileSync(join(pluginDir, 'lib', 'client.js'), 'utf8');
     const bound = source
+      // `import { createElement as c }` renames with `as`; a destructuring const renames with `:`.
+      .replace(/^import (\w+), \{([^}]*)\} from "react";$/gm, (_line, def, names) => `const ${def} = globalThis.__projectPickerReact;\nconst {${names.replace(/ as /g, ': ')}} = globalThis.__projectPickerReact;`)
+      .replace(/^import \{([^}]*)\} from "react";$/gm, (_line, names) => `const {${names.replace(/ as /g, ': ')}} = globalThis.__projectPickerReact;`)
       .replace(/^import (\w+) from "react";$/gm, 'const $1 = globalThis.__projectPickerReact;')
       .replace(/^import \* as (\w+) from "@timon\/ui";$/gm, 'const $1 = globalThis.__projectPickerUi;');
     assert.doesNotMatch(bound, /^import /m, 'every import of the bundle is the platform\'s');

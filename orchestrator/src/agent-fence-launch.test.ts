@@ -32,10 +32,11 @@ process.on('exit', () => {
 
 const { mountOfficialProviders } = await import('../tests/helpers/official-providers.js');
 const { getHost } = await import('./host/index.js');
-const { deleteAgent, missionFenceTarget, renameAgent, spawnAgent, upsertAgent } = await import('./agent.js');
+const { deleteAgent, isRunning, missionFenceTarget, missionWriteScope, renameAgent, spawnAgent, upsertAgent } = await import('./agent.js');
 const { config, setConfig } = await import('./config/load.js');
 const { TIMON_HOME } = await import('./paths.js');
 const { missionFenced } = await import('./mission-fence-state.js');
+const { fenceAccess } = await import('./host/isolation.js');
 
 assert.ok((await mountOfficialProviders()).includes('provider-codex'));
 setConfig({ ...config(), host: { ...config().host, isolation: { ...config().host.isolation, filesystem: 'auto' } } });
@@ -221,6 +222,62 @@ test('a Kanban task mission reads the attachments of the idea its task carries, 
   const plain = await launch('fence.witness', { channel: 'dispatcher', meta: { task_id: 'no-idea' } });
   const chat = await launch();
   for (const policy of [plain.policy, chat.policy]) assert.ok(!reached(policy, ideas));
+});
+
+test('a conversation opens the files of an idea staged after its launch, not the idea\'s own folder', async () => {
+  const { saveTodoAttachment, stageTodoAttachments } = await import('./attachments.js');
+  const png = { name: 'mockup.png', data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]).toString('base64') };
+  saveTodoAttachment(703, png);
+  const chat = await launch();
+  const [copy] = stageTodoAttachments(703, chat.missionId);
+  assert.ok(copy);
+  const opened = chat.policy.ro.filter((p) => copy.path.startsWith(`${p}${sep}`));
+  assert.equal(opened.length, 1, 'the folder the launch already opened holds the copy');
+  assert.equal(opened[0], join(REAL_HOME, 'uploads', 'chat', chat.missionId));
+  assert.ok(![...chat.policy.ro, ...chat.policy.rw].some((p) => p.startsWith(join(REAL_HOME, 'uploads', 'todos'))));
+});
+
+test('a shared agent gets the skills and extra folders of its task\'s project, never another project\'s (#636)', async () => {
+  const { dbApi } = await import('./db.js');
+  const { createProject } = await import('./projects.js');
+  const { setProjectExtraDirs } = await import('./project-extra-dirs.js');
+  const { putSkillAttachment } = await import('./skill-attachments.js');
+  const { upsertSkill } = await import('./skills.js');
+  const folders = { p: join(ROOT, 'extra-p'), q: join(ROOT, 'extra-q') };
+  for (const [key, path] of Object.entries(folders)) {
+    mkdirSync(path);
+    createProject(`shared-${key}`, { name: `Shared ${key}` });
+    setProjectExtraDirs(`shared-${key}`, [{ path, mode: 'write' }]);
+    const skill = `shared-skill-${key}`;
+    upsertSkill(skill, `---\nname: ${skill}\ndescription: Procedure of ${key}.\n---\n\n# Skill\n`);
+    putSkillAttachment({ skill, scope: 'project', target: `shared-${key}`, mode: 'include', exclude: false });
+  }
+  upsertAgent({
+    name: 'shared.coder', system_prompt: 'shared', config: { backend: 'codex', skills: [], memory_scope: 'NONE' },
+  });
+  dbApi.createTask('shared-task', 'work on P', 'shared.coder', { type: 'code', project: 'shared-p' });
+  dbApi.createTask('shared-task-none', 'work on nothing', 'shared.coder', { type: 'code' });
+
+  const cases: Array<[string, Parameters<typeof launch>[1], string[]]> = [
+    ['a task of P', { channel: 'dispatcher', meta: { task_id: 'shared-task' } }, [folders.p]],
+    ['a task without a project', { channel: 'dispatcher', meta: { task_id: 'shared-task-none' } }, []],
+    ['a chat', undefined, []],
+    ['another source naming the task', { channel: 'web', meta: { task_id: 'shared-task' } }, []],
+  ];
+  for (const [label, source, expected] of cases) {
+    const run = await launch('shared.coder', source, { cwdOverride: WT });
+    const given = () => (missionWriteScope(run.missionId)?.extraDirs ?? []).map((d) => d.path);
+    assert.deepEqual(given(), expected, `${label}: what the live process was launched with`);
+    assert.deepEqual(run.policy.rw.filter((p) => Object.values(folders).includes(p)), expected, `${label}: its fence`);
+    assert.ok(!run.policy.ro.some((p) => Object.values(folders).includes(p)), label);
+    const sent = `${run.args.join('\n')}\n${String(run.child.stdin.read() ?? '')}`;
+    assert.ok(sent.includes('ping'), `${label}: the prompt was sent`);
+    assert.equal(sent.includes('shared-skill-p'), expected.length > 0, `${label}: the skill of P in the prompt`);
+    assert.ok(!sent.includes('shared-skill-q'), `${label}: the skill of Q never`);
+    end(run.child);
+    assert.ok(!isRunning(run.missionId), `${label}: the process is gone`);
+    assert.deepEqual(given(), expected, `${label}: read again from the mission's row`);
+  }
 });
 
 test('a relaunched pilot is granted the series it has taken over', async () => {
@@ -445,6 +502,54 @@ test('a path the fence refuses, met by a tool in a turn that goes on, is named i
   assert.equal(refusal?.timonHome, true);
   assert.equal(refusal?.grantable, false);
   end(child);
+});
+
+test('codex\'s wrapped reads never raise a card that grants a write (#625)', POSIX_ONLY, async () => {
+  // A file of the home: the policy reads it and does not write it, the daemon may. Never created.
+  const file = join(homedir(), 'timon-fence-never-made', 'notes.txt');
+  const refused = join(TIMON_HOME, 'run', 'wrapped-refusal.txt');
+  mkdirSync(join(TIMON_HOME, 'run'), { recursive: true });
+  writeFileSync(refused, 'not for missions');
+  const { missionId, child, policy } = await launch();
+  const { read, write } = fenceAccess(policy, file);
+  assert.deepEqual({ read, write }, { read: true, write: false });
+  child.stdout.write(codexLine({ type: 'thread.started', thread_id: 'thread-wrapped' }));
+  child.stdout.write(codexLine({ type: 'turn.started' }));
+  child.stdout.write(commandRun('item_1', `/bin/bash -lc 'cat ${file}'`, `cat: ${file}: Permission denied\n`));
+  child.stdout.write(commandRun('item_2', `/bin/bash -lc 'cat ${refused}'`, `cat: ${refused}: Permission denied\n`));
+  child.stdout.write(codexLine({ type: 'turn.completed', usage: { input_tokens: 900, output_tokens: 40 } }));
+  const refusals = await eventsOf(missionId, 'fence_refused', 100);
+  assert.deepEqual(refusals.map((r) => [r.path, r.access]), [[refused, 'read']]);
+  end(child);
+});
+
+test('a file read that succeeds never raises the refusal its content quotes (#845)', POSIX_ONLY, async () => {
+  const folder = join(TIMON_HOME, 'run');
+  const [quoted, denied, printed] = ['quoted', 'denied', 'printed'].map((name) => join(folder, `${name}-refusal.txt`)) as [string, string, string];
+  mkdirSync(folder, { recursive: true });
+  for (const file of [quoted, denied, printed]) writeFileSync(file, 'not for missions');
+  upsertAgent({
+    name: 'fence.files',
+    system_prompt: 'files — does nothing.',
+    config: { backend: 'claude', model: 'opus', cwd: WT, skills: [], memory_scope: 'NONE' },
+  });
+  try {
+    const { missionId, child } = await launch('fence.files');
+    const call = (id: string, name: string, input: object, text: string, isError: boolean): void => {
+      child.stdout.write(codexLine({ type: 'assistant', message: { id: `msg-${id}`, role: 'assistant', content: [{ type: 'tool_use', id, name, input }] } }));
+      child.stdout.write(codexLine({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text, is_error: isError }] } }));
+    };
+    // A saved log of another mission: read whole, it quotes a refusal this one never met.
+    call('t1', 'Read', { file_path: join(WT, 'output.txt') }, `     1\tcat: ${quoted}: Permission denied\n`, false);
+    // The read itself refused, then a command that ends well and prints its refusal: both are real.
+    call('t2', 'Read', { file_path: denied }, `EACCES: permission denied, open '${denied}'`, true);
+    call('t3', 'Bash', { command: `cat ${printed}; true` }, `cat: ${printed}: Permission denied\n`, false);
+    const refusals = await eventsOf(missionId, 'fence_refused', 100);
+    assert.deepEqual(refusals.map((r) => r.path), [denied, printed]);
+    end(child);
+  } finally {
+    deleteAgent('fence.files');
+  }
 });
 
 test('a refusal naming no path, in a turn that fails, names the fence and its setting once', async () => {

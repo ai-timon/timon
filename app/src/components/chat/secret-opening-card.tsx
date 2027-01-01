@@ -19,6 +19,7 @@ import { apiErrorMessage } from '@/lib/api-error';
 import { useMe } from '@/hooks/use-me';
 import { t } from '@/lib/i18n';
 import { openSecretTo, type SecretOpeningTarget, type SecretOpeningView } from '@/lib/secret-openings';
+import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 
 /** Stands for the name while the sentence is translated, so the name can be set in its own face. */
@@ -46,6 +47,7 @@ export function SecretOpeningCard({ opening, highlighted = false }: { opening: S
 
   return (
     <div
+      {...PERSON_ONLY}
       className={cn(
         'flex flex-col gap-2 rounded-xl rounded-tl-sm border border-border bg-card px-3.5 py-3 text-[13px] shadow-elev-1 dark:bg-surface-2',
         highlighted && 'ring-2 ring-ring',

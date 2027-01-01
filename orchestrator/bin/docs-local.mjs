@@ -92,7 +92,11 @@ export function searchDocs(pages, query, limit = 8) {
     const title = page.title.toLowerCase();
     const description = (page.description ?? '').toLowerCase();
     const body = page.markdown.toLowerCase();
-    const headings = (page.markdown.match(/^#{1,6} .*$/gm) ?? []).join('\n').toLowerCase();
+    const headings = [...linesOutsideFences(page.markdown.split(/\r?\n/))]
+      .filter(([, line]) => /^#{1,6} /.test(line))
+      .map(([, line]) => line)
+      .join('\n')
+      .toLowerCase();
     let score = 0;
     let matched = 0;
     for (const t of needles) {
@@ -116,17 +120,38 @@ export function searchDocs(pages, query, limit = 8) {
     }));
 }
 
-/** The part of a page under `heading` (case-insensitive substring), down to the next heading of the same or a higher level. */
+/**
+ * The lines outside code blocks, as [index, line]. A fence closes only on a
+ * bare run of its own character at least as long as the opening one: a page
+ * that shows Markdown nests shorter or other fences inside. As in CommonMark,
+ * a backtick run followed by another backtick on its line is an inline code
+ * span, not a fence, and a marker indented by four spaces opens nothing.
+ */
+function* linesOutsideFences(lines) {
+  let closing = null;
+  for (const [i, line] of lines.entries()) {
+    if (closing) {
+      if (closing.test(line)) closing = null;
+      continue;
+    }
+    const opening = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/.exec(line)?.[1];
+    if (opening) closing = new RegExp(`^\\s*${opening[0]}{${opening.length},}\\s*$`);
+    else yield [i, line];
+  }
+}
+
+/**
+ * The part of a page under `heading` (case-insensitive substring), down to the
+ * next heading of the same or a higher level. An empty heading matches nothing.
+ */
 export function sectionOf(markdown, heading) {
-  const lines = markdown.split('\n');
+  const lines = markdown.split(/\r?\n/);
   const wanted = heading.toLowerCase().replace(/^#+\s*/, '').trim();
-  let fence = false;
+  if (!wanted) return null;
   let start = -1;
   let level = 0;
-  for (let i = 0; i < lines.length; i++) {
-    if (/^\s*(```|~~~)/.test(lines[i])) fence = !fence;
-    if (fence) continue;
-    const m = /^(#{1,6})\s+(.*)$/.exec(lines[i]);
+  for (const [i, line] of linesOutsideFences(lines)) {
+    const m = /^(#{1,6})\s+(.*)$/.exec(line);
     if (!m) continue;
     if (start === -1) {
       if (m[2].toLowerCase().includes(wanted)) { start = i; level = m[1].length; }
@@ -138,7 +163,9 @@ export function sectionOf(markdown, heading) {
 }
 
 function headingsOf(markdown) {
-  return (markdown.match(/^#{2,3} .*$/gm) ?? []).map((h) => h.replace(/^#+\s*/, ''));
+  return [...linesOutsideFences(markdown.split(/\r?\n/))]
+    .filter(([, line]) => /^#{2,3} /.test(line))
+    .map(([, line]) => line.replace(/^#+\s*/, '').trimEnd());
 }
 
 /** Full page, or one section of it. Unknown route → error listing the closest routes. */

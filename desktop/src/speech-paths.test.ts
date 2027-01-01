@@ -29,6 +29,31 @@ test('a non-ASCII Windows home falls back to machine-wide ASCII roots, home last
   assert.deepEqual(skipped, ['C:\\Users\\Zoé\\.timon\\speech\\models']);
 });
 
+test('#1159: roots that differ only by case or separators give one candidate, the first spelling', () => {
+  const home = 'C:\\Users\\Zo\u00e9\\.timon';
+  for (const twin of ['c:\\programdata', 'c:/ProgramData', 'C:\\PROGRAMDATA\\']) {
+    const plan = speechModelsDirPlan(home, 'win32', { ProgramData: 'C:\\ProgramData', ALLUSERSPROFILE: twin });
+    assert.deepEqual(plan.map((c) => c.shared?.root ?? null), ['C:\\ProgramData', null], twin);
+    assert.ok(plan[0]?.dir.startsWith('C:\\ProgramData\\Timon\\speech-models\\'), twin);
+  }
+});
+
+test('#1159: a rooted path without a drive is skipped, a UNC share is kept', () => {
+  const home = 'C:\\Users\\Zo\u00e9\\.timon';
+  const homeOnly = [{ dir: `${home}\\speech\\models`, shared: null }];
+  // `\\ProgramData` names a server without a share: no usable root either.
+  for (const root of ['\\ProgramData', '/ProgramData', '\\', '\\\\ProgramData']) {
+    assert.deepEqual(speechModelsDirPlan(home, 'win32', { ProgramData: root }), homeOnly, root);
+  }
+  assert.deepEqual(speechModelsDirPlan(home, 'win32', { PUBLIC: '\\Users\\Public' }), homeOnly);
+  for (const root of ['\\\\server\\share', '\\\\server\\share\\data', '//server/share/data']) {
+    const plan = speechModelsDirPlan(home, 'win32', { ProgramData: root });
+    assert.equal(plan.length, 2, root);
+    assert.ok(plan[0]?.dir.startsWith('\\\\server\\share\\'), root);
+    assert.match(plan[0]?.dir ?? '', /\\Timon\\speech-models\\[0-9a-f]{16}$/);
+  }
+});
+
 test('the first directory that can be prepared wins', async () => {
   const tried: string[] = [];
   const logs: string[] = [];

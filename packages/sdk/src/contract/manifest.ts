@@ -13,7 +13,7 @@ import type { PluginPermission } from './permissions.js';
  * `apiVersion` is `<=` its own. The minor of `@timon-ai/sdk`'s version is this
  * number.
  */
-export const PLUGIN_API_VERSION = 33;
+export const PLUGIN_API_VERSION = 44;
 
 /**
  * What a plugin is; spelled out from `PLUGIN_KINDS`. Not exported by the SDK:
@@ -31,6 +31,8 @@ export type PluginKind =
   | 'behavior'
   | 'provider'
   | 'dictation'
+  | 'voice'
+  | 'speech'
   | 'bundle'
   | 'team';
 
@@ -106,6 +108,12 @@ export type PluginDictationEngineDecl = DictationShapes['engine'];
 
 /** What a `dictation` plugin says of itself (API 14). */
 export type PluginDictationDecl = DictationShapes['decl'];
+
+/** API 40. WebRTC destinations are disclosed separately from page connections. */
+export type PluginVoiceEngineDecl = { id: string; runtime: 'page' | 'daemon'; egress: 'none' | 'daemon' | string[]; webrtc?: string | undefined; context?: 'history' | undefined };
+export type PluginSpeechEngineDecl = { id: string; runtime: 'page' | 'daemon'; egress: 'none' | 'daemon' | string[]; webrtc?: string | undefined };
+export type PluginVoiceDecl = { engines: PluginVoiceEngineDecl[] };
+export type PluginSpeechDecl = { engines: PluginSpeechEngineDecl[] };
 
 /**
  * The parts a mascot pack adds (API 15), by look field: slugs, each stored in
@@ -213,6 +221,22 @@ export type PluginManifest = {
   cover?: string | undefined;
   icon?: string | undefined;
   screenshots: string[];
+  /** API 38 — long title of the plugin's page, one line of at most 100 characters; `label` stays the short name of cards. */
+  title?: string | undefined;
+  /** API 38 — one sentence for the marketplace's cards and search results, at most 200 characters. */
+  summary?: string | undefined;
+  /** API 38 — one to three lowercase slugs (`productivity`); the marketplace owns the list and files an unknown one under its default. */
+  categories?: string[] | undefined;
+  /** API 38 — one to ten search words, at most 32 characters each. */
+  keywords?: string[] | undefined;
+  /** API 38 — the plugin's website, an `https://` address. */
+  homepage?: string | undefined;
+  /** API 38 — the plugin's source repository, an `https://` address (not npm's `{ type, url }` object). */
+  repository?: string | undefined;
+  /** API 38 — where a user asks for help: an `https://` address or an e-mail address. */
+  support?: string | undefined;
+  /** API 38 — two to four `#rrggbb` colours of the banner on the plugin's page; an invalid list is ignored. */
+  palette?: string[] | undefined;
   permissions: PluginPermission[];
   client?: {
     slots: string[];
@@ -223,11 +247,28 @@ export type PluginManifest = {
   route?: string | undefined;
   modifies: string[];
   contains: string[];
+  /**
+   * API 38 — the plugins (by id) and Timon modules (`@timon/kanban`) this plugin cannot run
+   * without, each with the oldest version that will do (`{ "acme-calendar": "1.4.0" }`). One that is
+   * missing, switched off or older leaves this plugin installed and stopped, with
+   * `skipped:dependency`; it starts on its own once the dependency runs.
+   */
+  requires?: Record<string, string> | undefined;
+  /**
+   * API 38 — what the machine must offer for this plugin to run, as `timon doctor` names it. A plugin
+   * whose machine lacks one stays installed and stopped, with `skipped:dependency`, unless the person
+   * switches it on by hand.
+   */
+  hostCapabilities?: ('systemd' | 'containers' | 'gui' | 'git' | 'grepai' | 'uvx' | 'keyring')[] | undefined;
+  /** API 38 — reserved for packages signed by Timon: any other plugin that sets it is refused. */
+  system?: string[] | undefined;
   settings: PluginSetting[];
   webhooks?: PluginWebhookDecl[] | undefined;
   backends?: unknown[] | undefined;
   provider?: PluginProviderDecl | undefined;
   dictation?: PluginDictationDecl | undefined;
+  voice?: PluginVoiceDecl | undefined;
+  speech?: PluginSpeechDecl | undefined;
   mascot?: PluginMascotDecl | undefined;
   /** API 21 — `kind: team` only: the package file holding its `timon-agent-import` document. */
   team?: {
@@ -243,6 +284,8 @@ export type PluginManifest = {
   migrations?: string | undefined;
   /** API 22 — business events of other plugins listened to (`ctx.businessEvents.on`), full names `<plugin>:<name>@<version>`. Requires `events:listen`. */
   listens?: string[] | undefined;
+  /** API 39 — contracts of other plugins this plugin implements (`ctx.contracts.implement`), full names `<plugin>:<name>@<version>`. Requires `contracts:implement`. */
+  implements?: string[] | undefined;
   /** API 22 — the Google scopes `ctx.google` may ask for, and why. Requires `google:use`. */
   google?: PluginGoogleDecl | undefined;
   /** API 15 — routes reachable without a session, under the plugin prefix. Requires `http:public`. */
@@ -258,3 +301,13 @@ export type PluginManifest = {
     features?: string[] | undefined;
   };
 };
+
+/**
+ * API 38 — what the marketplace and a plugin's page show about it, read from its
+ * manifest: names, texts, pictures, colours and links. Files (`cover`, `icon`,
+ * `screenshots`) are paths inside the package, never URLs. The price is never
+ * part of it.
+ */
+export type PluginPresentation = Pick<PluginManifest,
+  'label' | 'title' | 'summary' | 'description' | 'author' | 'cover' | 'icon' | 'screenshots'
+  | 'categories' | 'keywords' | 'homepage' | 'repository' | 'support' | 'palette'>;

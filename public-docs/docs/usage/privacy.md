@@ -20,7 +20,7 @@ This applies however you installed Timon: the installed app and Timon run from i
 
 ### When it starts
 
-The first event, **App started**, leaves about 10 seconds after Timon starts, before any screen. The setup screen **Choose your LLM** says that statistics are sent, with a **Turn them off** link that switches them off at once; you can also do it later, see [Turning statistics off](#turning-statistics-off). After that, events wait in a short queue and leave in the background every 10 seconds.
+The first event, **App started**, leaves about 10 seconds after Timon starts, before any screen. The setup screen **Choose your AI** says that statistics are sent, with a **Turn them off** link that switches them off at once; you can also do it later, see [Turning statistics off](#turning-statistics-off). After that, events wait in a short queue and leave in the background every 10 seconds.
 
 ### What is sent
 
@@ -47,7 +47,7 @@ The events themselves, each with exactly what it adds:
 | Page viewed | each time you open another part of the app | which part, from a fixed list (for example *Agents* or *Settings*), and *plugin* for any other page; never the rest of the address |
 | Error in the app | an error in a part of the app, at most once a minute per part | which part, never the error |
 | Setup step | each setup step completed, skipped or failed; each confirmation code for the first account sent or not | the step, what happened, and who you said you use Timon for (*for me*, *for my team or company*, *for my agency or my clients*) once answered; for the code, whether it was a resend, or why it was not sent from a fixed list (*no internet connection*, *email service unavailable*, *too many emails*, *address refused*, *asked again too soon*…); for the first account, whether it was confirmed with its code or made from the command line. Never the address or the code |
-| Setup screen | each screen of the setup shown, and how you left it | the screen (for example *Choose your LLM*), and whether you went on, went back or it was skipped; on *Choose your LLM*, your choice (*subscription* or *local models*), the AI provider found ready if it ships with Timon (any other is *other*), or why none was (*not installed*, *signed out*, *list unreachable*). Never a key or an address. The screens before your account is created are sent too, with no account rank |
+| Setup screen | each screen of the setup shown, and how you left it | the screen (for example *Choose your AI*), and whether you went on, went back or it was skipped; on *Choose your AI*, your choice (*subscription* or *local models*), the AI provider you continued with if it ships with Timon (any other is *other*), or why none was (*not installed*, *signed out*, *list unreachable*). Never a key or an address. The screens before your account is created are sent too, with no account rank |
 | Who you use Timon for | when an account answers or changes it | that answer, nothing else |
 | Mission started, mission ended | each mission | the AI provider and model, where the mission comes from (you, a task, a routine, a trigger, another agent, a workflow, a plugin or Timon itself), whether another mission started it; at the end, whether it completed, failed or was stopped, and why from a fixed list (usage limit, stopped, timeout, crash) |
 | Turn started, turn completed | each agent turn | the provider, model and origin, whether a person's message came from the app or a messaging channel (never which one); at the end, how it ended, how long it took, and how many days after installation it ran |
@@ -58,6 +58,7 @@ The events themselves, each with exactly what it adds:
 | Request answered | an agent's question, plan or permission request answered or expired | the kind of request, whether it was allowed, refused or expired, who resolved it (you or Timon), and how long it waited, in ranges; for a permission, the built-in tool concerned. Never what it asked |
 | Task created, changed, completed | each Kanban task created, changing status, deleted or done | its kind (code, review, merge…), its pipeline and status; when done, how long it took in ranges, a review's verdict and whether the work was merged. Never its title |
 | Plugin | a plugin installed, removed, turned on or off | which plugin if it ships with Timon, otherwise only *third party* |
+| Catalog plugin installed, uninstalled | a plugin from the [plugin catalog](find-and-install-plugins.md#discover-plugins) installed or removed | its catalog name and version, and the few facts every event carries; sent **without** the random identifier of your installation, so the catalog can count installs without knowing who runs what |
 | Licence | a licence activated, renewed or lost | what happened, and why from a fixed list (expired, revoked…) |
 | Built-in browser | a recording or an annotation action | the kind and the action (for example *start* or *stop*) |
 | Feature used | each use of a listed feature: creating or deleting an agent, a project, a routine, a workflow, a trigger, a pipeline, a skill, an MCP server, a secret, a memory rule or a team; activating a licence; turning on backups; running a workflow or a pipeline; forking or interrupting a mission; dictating… | the feature, who used it (a person, an agent or the command line), whether it worked, and when it did not a short fixed code (for example *not found*, *account limit reached*) — never the error message |
@@ -67,7 +68,7 @@ The events themselves, each with exactly what it adds:
 | Licence page | the plans shown, the purchase link opened, an account refused because of the licence | what happened, and from where (for example the licence page or a banner) |
 | Statistics turned off or on | when you change the setting | on or off, and whether the app or the configuration file changed it |
 
-The AI model is sent only when it is one of the models Timon lists for that provider; any other is *other*, as is a provider you added yourself. A plugin you installed yourself is only ever counted as *third party*, never by name. Each event is checked against this list before it leaves: an event with anything else in it is dropped, never sent.
+The AI model is sent only when it is one of the models Timon lists for that provider; any other is *other*, as is a provider you added yourself. A plugin you installed yourself from a file or a folder is only ever counted as *third party*, never by name; only a plugin the catalog published, whose name the catalog already shows to everyone, is counted by name. Each event is checked against this list before it leaves: an event with anything else in it is dropped, never sent.
 
 ### What statistics never contain
 
@@ -91,7 +92,7 @@ Any one of these stops all sending:
 - **Settings → System → Privacy**: on the **Share anonymous usage statistics** row, click **Turn off** (or **Turn them off** on the setup screen). It takes effect at once, without restarting: what was waiting is dropped, one last message says you turned it off, and nothing leaves after it. An administrator of your Timon can change it; an agent cannot.
 - In `timon.config.json`: `"telemetry": { "enabled": false }`. This wins over the setting in the app.
 - The environment variable `TIMON_TELEMETRY=0`. This wins over everything else, and nothing is sent at all, not even the last message.
-- Turning off the **Usage statistics** plugin (`@timon/telemetry`) in **Settings → Plugins**. With the plugin off, nothing is sent at all. The **Share anonymous usage statistics** row stays in **Settings → System → Privacy** and says so: *Off: nothing is sent · The telemetry plugin is disabled*. The superadmin gets **Turn the plugin back on** there; anyone else only reads the state. A plugin Timon refused or failed to start reads *The telemetry plugin is not running*, with no button.
+- Turning off the **Usage statistics** plugin (`telemetry`) in **Settings → Plugins**, or uninstalling it. Either way, nothing is sent at all. With the plugin turned off, the **Share anonymous usage statistics** row stays in **Settings → System → Privacy** and says so: *Off: nothing is sent · The telemetry plugin is disabled*. The superadmin gets **Turn the plugin back on** there; anyone else only reads the state. A plugin Timon refused or failed to start reads *The telemetry plugin is not running*, with no button. With the plugin uninstalled, the row is gone; your choice is kept if you install it again.
 
 A value that is neither a clear yes nor a clear no (`"telemetry": { "enabled": "maybe" }`) is read as **off**. When the configuration file or the environment decides, the row in Settings says which one and offers no button; changing it from the app answers where to change it.
 
@@ -124,7 +125,7 @@ None of this travels with usage statistics, and turning them off does not change
 
 ## The partner program application
 
-If you said you use Timon for an agency, the setup screen, **Settings › License** and **Settings › Profile** let you apply to the partner program, with the same form as on the website. Nothing is sent unless you fill it in and tick the box yourself; it is a consent of its own, separate from usage statistics, so it is sent even when statistics are off.
+Setup, **Settings › License** and **Settings › Profile** ask an optional question, **Who do you use Timon for?** Answer **For my agency or my clients** and you can apply to the partner program there, with the same form as on the website. Nothing is sent unless you fill it in and tick the box yourself; it is a consent of its own, separate from usage statistics, so it is sent even when statistics are off.
 
 When you apply, Timon sends the Timon team, and nothing else:
 
@@ -139,6 +140,12 @@ When you apply, Timon sends the Timon team, and nothing else:
 The team uses this information to answer your application only. If your computer is offline, the application waits and is sent when Timon next starts or is back online. Timon keeps, in the Timon folder, your address while the application waits or is active, the rest of the form only until it is sent, and a withdrawal token the server returns; none of it ever goes into usage statistics.
 
 To withdraw, open **Settings › License** or **Settings › Profile**: the **Partner program** row shows whether your application was sent, and **Withdraw the application**, in its **…** menu, tells the Timon team to stop. If you are offline, the withdrawal waits and is sent as soon as possible.
+
+## The mobile app
+
+The [mobile app](mobile-app.md) is off until an administrator turns it on, and until then Timon contacts no relay and sends no notification about your agents. With a relay, your messages are encrypted between the phone and the computer: the relay sees the IP addresses, the times and the volume, never the content. With Tailscale there is no Timon relay.
+
+If you turn on the alerts in the app, each notification goes through Expo, then Apple or Google. It says that an agent asks a question or has replied, with technical identifiers of the agent and the conversation and, if your phone knows several Timons, the name of this one. It never holds the text of a message. [What the relay sees](mobile-app.md#what-the-relay-sees) gives the detail.
 
 ## What Timon keeps on your computer
 

@@ -134,7 +134,19 @@
       "message": "Masz niezapisane zmiany.",
       "detail": "Otwarty dokument ma niezapisane zmiany. Jeśli kontynuujesz, zostaną utracone.",
       "leave": "Wyjdź bez zapisywania",
-      "stay": "Zostań"
+      "stay": "Zostań",
+      "callMessage": "Trwa rozmowa.",
+      "callDetail": "Jeśli kontynuujesz, rozmowa zostanie zakończona.",
+      "hangUp": "Rozłącz i wyjdź"
+    },
+    "pageHealth": {
+      "hangMessage": "To okno nie odpowiada.",
+      "hangDetail": "Strona przestała odpowiadać. Poczekaj lub załaduj ją ponownie. Niezapisane w niej zmiany zostaną utracone.",
+      "goneMessage": "To okno przestało działać.",
+      "goneDetail": "Jego proces nieoczekiwanie się zakończył ({reason}). Załaduj stronę ponownie, aby kontynuować.",
+      "reload": "Załaduj ponownie",
+      "wait": "Czekaj dalej",
+      "dismiss": "Nie teraz"
     },
     "backup": {
       "partial": "Timon wykonał kopię zapasową twoich danych przed ich aktualizacją, ale nie twoich wtyczek.",
@@ -190,6 +202,7 @@
       },
       "bytes": "{copied, number} / {total, number} bajtów",
       "failure": "Aktualizacja nie została ukończona.",
+      "notUpdatedDetail": "Instalator zakończył się bez błędu, ale wersja {version} nie została zainstalowana: Timon nadal działa w poprzedniej. Zainstaluj aktualizację ponownie; jeśli znów się nie uda, najpierw uruchom ponownie komputer albo samodzielnie uruchom instalator Timon.",
       "stillStarting": "Uruchamianie Timon trwa dłużej niż zwykle.",
       "stillStartingDetail": "Aktualizacja się zakończyła, a dane zostały zmigrowane, ale usługa jeszcze nie odpowiedziała. Zamknij Timon i otwórz go ponownie za minutę; jeśli po kilku minutach nadal nie odpowiada, uruchom diagnostykę dla wsparcia.",
       "failureDetail": "Usługa mogła zostać zastąpiona, a zatwierdzenie zapisane. Jeśli migracja się rozpoczęła, dane mogły się zmienić. Nie wykonano automatycznego wycofania danych. Przeczytaj poniższy komunikat, a potem zamknij i ponownie otwórz Timon.",

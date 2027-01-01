@@ -256,6 +256,108 @@ test('without Timon\'s servers (timonMcp: false) the config declares none of the
   assert.match(toml, /\[compat\.claude\]/);
 });
 
+const { hostCustomModelTables } = await import('../../official-providers/provider-grok/lib/grok.js') as {
+  hostCustomModelTables(text: string): string;
+};
+
+test('hostCustomModelTables copies [model.*] and [model_providers.*], not [models] or MCP', () => {
+  const extracted = hostCustomModelTables([
+    '[cli]',
+    'auto_update = true',
+    '',
+    '[models]',
+    'default = "grok-5-beta"',
+    '',
+    '[ui]',
+    'permission_mode = "always-approve"',
+    '',
+    '[model.grok-5-beta]',
+    'model = "grok-5-beta"',
+    'base_url = "https://api.grok.com/v1"',
+    'api_key = "xai-test-key-not-real"',
+    'api_backend = "responses"',
+    'context_window = 576000',
+    '',
+    '[model_providers.gateway]',
+    'base_url = "https://gateway.example/v1"',
+    '',
+    '[mcp_servers.personal]',
+    'command = "npx"',
+    '',
+    '[compat.claude]',
+    'skills = true',
+  ].join('\n'));
+  assert.match(extracted, /\[model\.grok-5-beta\]/);
+  assert.match(extracted, /api_key = "xai-test-key-not-real"/);
+  assert.match(extracted, /\[model_providers\.gateway\]/);
+  assert.doesNotMatch(extracted, /\[models\]/);
+  assert.doesNotMatch(extracted, /default = "grok-5-beta"/);
+  assert.doesNotMatch(extracted, /\[mcp_servers/);
+  assert.doesNotMatch(extracted, /\[ui\]/);
+  assert.doesNotMatch(extracted, /\[compat/);
+  assert.doesNotMatch(extracted, /\[cli\]/);
+});
+
+test('hostCustomModelTables is empty when the host file has no custom models', () => {
+  assert.equal(hostCustomModelTables('[models]\ndefault = "grok-4.6"\n'), '');
+  assert.equal(hostCustomModelTables(''), '');
+});
+
+test('hostCustomModelTables reads indented headers and quoted ids, and keeps a multi-line array whole', () => {
+  const extracted = hostCustomModelTables([
+    '  [models]',
+    '  default = "grok-4.6"',
+    '  [model."grok-5.1-beta"]',
+    '  model = "grok-5.1-beta"',
+    '  rows = [',
+    '    ["a"],',
+    '    ["b"]',
+    '  ]',
+    '  context_window = 576000',
+    '\t[mcp_servers.personal]',
+    '\tcommand = "npx"',
+  ].join('\n'));
+  assert.equal(extracted, [
+    '  [model."grok-5.1-beta"]',
+    '  model = "grok-5.1-beta"',
+    '  rows = [',
+    '    ["a"],',
+    '    ["b"]',
+    '  ]',
+    '  context_window = 576000',
+    '',
+  ].join('\n'));
+});
+
+test('the mission config.toml receives the host custom models, not the host defaults or MCP', async () => {
+  const host = join(AUTH_DIR, 'config.toml');
+  writeFileSync(host, [
+    '[models]',
+    'default = "grok-5-beta"',
+    '',
+    '[model.grok-5-beta]',
+    'model = "grok-5-beta"',
+    'api_key = "xai-test-key-not-real"',
+    'api_backend = "responses"',
+    '',
+    '[mcp_servers.personal]',
+    'command = "npx"',
+  ].join('\n'));
+  try {
+    const sp = await provider.launch(opts({ cfg: { cwd: TMP_HOME, model: 'grok-5-beta', permission_mode: 'auto' } }), PROFILE);
+    const toml = readFileSync(join(sp.env!.GROK_HOME!, 'config.toml'), 'utf8');
+    assert.match(toml, /\[model\.grok-5-beta\]/);
+    assert.match(toml, /api_key = "xai-test-key-not-real"/);
+    assert.match(toml, /\[compat\.claude\]/);
+    assert.match(toml, /\[mcp_servers\.timon\]/);
+    assert.doesNotMatch(toml, /\[mcp_servers\.personal\]/);
+    assert.doesNotMatch(toml, /^\[models\]$/m);
+    assert.equal(argAfter(sp.args, '-m'), 'grok-5-beta');
+  } finally {
+    rmSync(host, { force: true });
+  }
+});
+
 /* ── The CLI's private home: no rule of ~/.claude/settings.json reaches a mission ── */
 
 const homeHelpers = await import('../../official-providers/provider-grok/lib/grok.js') as {

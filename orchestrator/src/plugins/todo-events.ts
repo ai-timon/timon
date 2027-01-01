@@ -24,7 +24,7 @@ import { bus, type BusEvent } from '../bus.js';
 import { dbApi } from '../db.js';
 import { currentTodoOrigin, type TodoOrigin } from '../todo-origin.js';
 import { PLUGIN_OWNER_PREFIX } from '../users/api-tokens.js';
-import { runPluginRequest, type PluginRequestIdentity } from './als.js';
+import { outsidePluginRequest, runPluginRequest, type PluginRequestIdentity } from './als.js';
 import { integrationRequestIdentity } from './integration-host.js';
 
 import type {
@@ -152,7 +152,7 @@ class PluginTodoEventHub {
         for (const handler of [...(this.handlers.get(ev.kind) ?? [])]) {
           const run = () => handler(ev);
           try {
-            await (identity ? runPluginRequest(identity, run) : run());
+            await (identity ? runPluginRequest(identity, run) : outsidePluginRequest(run));
           } catch (err) {
             console.error(`[plugin:${this.pluginId}] ${ev.kind} handler failed:`, (err as Error).message);
           }

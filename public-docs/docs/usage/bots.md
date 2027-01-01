@@ -23,4 +23,20 @@ The **TIMs** card is in the widget gallery: drop it on the cockpit, in a sidebar
 
 The bar at the foot of the list searches every agent of the list by name or role, and a project by its name, and holds **New TIM** (the agent editor), **New team** and **Import agents**.
 
-The **…** of a TIM, or a right click on it, opens its menu: **Move to a team** lists the teams (with **Back** to return), **Leave its team** takes it out, and **Export** downloads it alone as a `.zip` another Timon imports. You can also drag a TIM onto a team, or onto **No team**. Teams are for TIMs: an agent of a project is neither moved into a team nor dragged, and its menu only holds what plugins add there, such as **Export**. A right click on the empty space of the list offers **New TIM** and **New team**. The **…** of a team's heading, or a right click on it, renames or deletes the team; deleting a team keeps its TIMs.
+The **…** of a TIM, or a right click on it, opens its menu: **Move to a team** lists the teams (with **Back** to return), **Leave its team** takes it out, and **Export** downloads it alone as a `.zip` another Timon imports. You can also drag a TIM onto a team, or onto **No team**. Teams are for TIMs: an agent of a project is not moved into a team. A right click on the empty space of the list offers **New TIM** and **New team**. The **…** of a team's heading, or a right click on it, renames or deletes the team; deleting a team keeps its TIMs.
+
+## Put the list in your order
+
+Drag a TIM up or down to place it where you want: a line shows where it will land. **Move up** and **Move down** in its menu do the same from the keyboard or on a phone. The order applies inside a section, a team, **No team** or a project: teams and projects themselves stay in alphabetical order, and an agent of a project stays in its project. Drop a TIM on another team and it joins that team at the place you chose. Until you change the order of a section, its TIMs are listed by name; a new TIM then comes last. The main TIM stays pinned at the top. The order cannot be changed while you search, or in a folded project.
+
+## Remove a TIM from the list
+
+**Remove from this list**, in the menu of a TIM, only takes it off the list. The TIM itself is not touched: it keeps its memory, its conversations and its routines, keeps working, and is still in **Agents** and **Chat**. The main TIM cannot be removed.
+
+The TIMs you removed wait in **Removed from the list**, at the bottom of the list: open it and click the eye beside a TIM to add it back. A search finds them there too.
+
+The order and the removed TIMs belong to your account: you find them on the **TIMs** page, on every **TIMs** card and in any browser where you sign in, and another account keeps its own.
+
+## Switch it off or remove it
+
+TIMs is a plugin that ships with Timon: you can disable it or uninstall it from **Plugins**, and reinstall it later. Your TIMs, their teams and their conversations are kept, and you still reach them from **Agents** and **Chat**. Without it, Timon opens on the cockpit, and the welcome of your main TIM takes place on a screen of its own.

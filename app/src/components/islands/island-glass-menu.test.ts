@@ -42,7 +42,7 @@ async function mount(ctx: TestContext, { glass }: { glass: boolean }) {
   return { act, publishPageGlass };
 }
 
-const trigger = () => document.querySelector<HTMLElement>('[data-island-menu="glass"]');
+const trigger = () => document.querySelector<HTMLElement>('[data-tile-menu="glass"]');
 
 test('the page alone gets its Glass submenu in the Appearance menu, and it writes there', async (t) => {
   const w = await mount(t, { glass: true });

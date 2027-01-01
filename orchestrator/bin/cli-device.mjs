@@ -31,7 +31,9 @@ export function pairingAddress(report) {
       continue;
     }
     if (target.protocol !== 'http:' && target.protocol !== 'https:') continue;
-    if (!LOOPBACK_HOSTS.has(target.hostname) || target.port !== String(port)) continue;
+    // `URL` empties `port` when it is the scheme's default.
+    const targetPort = target.port || (target.protocol === 'https:' ? '443' : '80');
+    if (!LOOPBACK_HOSTS.has(target.hostname) || targetPort !== String(port)) continue;
     return vhost.origin;
   }
   return null;

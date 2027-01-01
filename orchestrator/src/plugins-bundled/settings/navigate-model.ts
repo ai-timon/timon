@@ -11,10 +11,11 @@
  * to exist. The product's own pages are filtered by the same grants
  * (`CorePageAllowed`): their list is public, so a page the owner cannot open is
  * refused outright rather than raised as a card that would end on a forbidden
- * screen. A path outside both lists is still accepted when it is shaped like a
- * view, and flagged so the agent knows it was not verified.
+ * screen. A path that neither the product nor one of those plugins provides is
+ * refused, so that no page is reported opened that does not exist.
  */
 import { z } from 'zod';
+import { currentPath } from '../../moved-pages.js';
 import type { PluginPublic } from '../../plugins/public.js';
 import { ViewPath, type ProposalProblem } from './widget-model.js';
 
@@ -23,22 +24,25 @@ export const CORE_ROUTES: ReadonlyArray<{
   path: string;
   title: string;
   params?: Record<string, string>;
+  /** The page whose grant opens this one, when the permissions name it otherwise. */
+  grant?: string;
+  /** The package that brings the page: without it running, there is no page to open. */
+  from?: string;
 }> = [
   { path: '/', title: 'Cockpit' },
-  { path: '/kanban', title: 'Kanban' },
-  { path: '/terminal', title: 'Terminal' },
+  { path: '/kanban', title: 'Kanban', from: 'kanban' },
+  { path: '/terminal', title: 'Terminal', from: 'terminal-web' },
   { path: '/chat', title: 'Chat', params: { mission: 'Mission id to open', project: 'Project slug' } },
   { path: '/multichat', title: 'Multichat' },
   { path: '/agents', title: 'Agents', params: { view: 'View to open: canvas (default), projects or workspaces' } },
   // Kept for the links written before the views merged: it lands on `/agents?view=projects`.
   { path: '/projects', title: 'Projects (the Projects view of Agents)' },
   { path: '/events', title: 'Events' },
-  { path: '/notifications', title: 'Notifications' },
   { path: '/missions', title: 'Missions' },
-  { path: '/pipelines', title: 'Pipelines' },
-  { path: '/skills', title: 'Skills' },
-  { path: '/mcp', title: 'MCP servers' },
-  { path: '/plugins', title: 'Plugins' },
+  { path: '/pipelines', title: 'Pipelines (legacy)' },
+  { path: '/marketplace', title: 'Marketplace (plugins)' },
+  { path: '/marketplace/connectors', title: 'Connectors and MCP servers (in Marketplace)', grant: '/mcp' },
+  { path: '/marketplace/skills', title: 'Skills (in Marketplace)', grant: '/skills' },
   { path: '/messages', title: 'Messages' },
   { path: '/dashboard', title: 'Dashboard' },
   { path: '/profile', title: 'Profile' },
@@ -48,13 +52,35 @@ export const CORE_ROUTES: ReadonlyArray<{
 
 const KNOWN = new Map(CORE_ROUTES.map((r) => [r.path, r]));
 
-/** Titles of the bundled pages that are menu entries but not `CORE_ROUTES` (`NAV_PAGES` mirror). */
+/**
+ * An address an agent may still have from before the three pages became one
+ * area, rewritten to where the page stands now. `tab` named the space on the
+ * former Capabilities page.
+ */
+export function movedRoute(p: NavigateProposalPayload): { payload: NavigateProposalPayload; warning: string | null } {
+  const { tab, ...params } = p.params ?? {};
+  const current = currentPath(p.path);
+  const to = current !== p.path ? current
+    : p.path === '/mcp' ? '/marketplace/connectors'
+    : p.path === '/skills' ? '/marketplace/skills'
+    : p.path !== '/capabilities' ? null
+    : tab === 'mcp' ? '/marketplace/connectors' : '/marketplace/skills';
+  if (!to) return { payload: p, warning: null };
+  return {
+    payload: { path: to, ...(Object.keys(params).length ? { params } : {}) },
+    warning: `${p.path} is now ${to}: the user is sent there.`,
+  };
+}
+
+/** Titles of the product's pages, of a module or of a package that took its place, that are menu entries but not `CORE_ROUTES` (`NAV_PAGES` mirror). */
 const BUNDLED_TITLES: Readonly<Record<string, string>> = {
   '/brain': 'Brain',
   '/bots': 'TIMs',
+  '/kanban/pipelines': 'Pipelines (of the Kanban)',
   '/triggers': 'Triggers',
   '/workflows': 'Workflows',
   '/dreams': 'Dreams',
+  '/notifications': 'Notifications',
 };
 
 /** A page of a plugin, as `ui_routes` lists it. */
@@ -94,7 +120,7 @@ export function pluginPages(plugins: readonly PluginPublic[], allowed: (pluginId
     const bundled = p.source === 'bundled';
     pages.set(path, {
       path,
-      title: cleanTitle(bundled ? BUNDLED_TITLES[path] ?? null : p.label, path),
+      title: cleanTitle(BUNDLED_TITLES[path] ?? (bundled ? null : p.label), path),
       origin: bundled ? 'bundled' : 'third-party',
       plugin: p.id,
     });
@@ -105,6 +131,13 @@ export function pluginPages(plugins: readonly PluginPublic[], allowed: (pluginId
 /** Whether the owner's page gate opens a page of the product (`pageOpenerFor`). */
 export type CorePageAllowed = (path: string) => boolean;
 const ANY_CORE_PAGE: CorePageAllowed = () => true;
+
+/** The product's pages nothing provides right now: their package is switched off or uninstalled. */
+export function pagesOff(plugins: readonly PluginPublic[]): ReadonlySet<string> {
+  const active = new Set(plugins.filter((p) => p.state === 'active').map((p) => p.id));
+  return new Set(CORE_ROUTES.filter((r) => r.from && !active.has(r.from)).map((r) => r.path));
+}
+const NONE_OFF: ReadonlySet<string> = new Set();
 
 /** Parameter values are plain identifiers: they end up in a query string the browser builds. */
 const ParamValue = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/);
@@ -118,32 +151,71 @@ export type NavigateProposalPayload = z.infer<typeof NavigateProposal>;
 export const NAVIGATE_PROPOSAL_MAX_BYTES = 2048;
 
 /**
+ * The product's pages that are real without being listed: the views of the
+ * Marketplace below its three listed pages, and the pages one reaches from
+ * another. A new page of the product is added here or in `CORE_ROUTES`, or
+ * `ui_navigate` refuses it.
+ */
+const MARKETPLACE_VIEWS = /^\/marketplace\/(installed|modules|search|pro|install|(category|publishers)\/[a-z0-9_-]+|catalog\/[a-z0-9_/-]+|connectors\/(connected|search|(category|item)\/[a-z0-9_-]+)|skills\/(import|search|(origin|item)\/[a-z0-9_-]+))$/;
+const UNLISTED_PAGES = /^\/(activity|agents-grid|apps|edit|onboarding|routines|secrets|triggers|setup(\/(agent|restart|team))?|remote\/sessions|settings\/connections|kanban\/pipelines|islands\/[a-z0-9_-]+)$/;
+
+/** The listed page a path is under, the closest one: its grant and its package are the path's. */
+function sectionOf(path: string): (typeof CORE_ROUTES)[number] | undefined {
+  return CORE_ROUTES
+    .filter((r) => r.path !== '/' && path.startsWith(`${r.path}/`)) // portability: an app URL
+    .sort((a, b) => b.path.length - a.path.length)[0];
+}
+
+/**
  * Problems that refuse the proposal, and warnings that go back to the agent.
- * `plugins` are the owner's plugin pages (`pluginPages`); without them (a stored
- * card revalidated) a plugin page is merely unverified, never refused. Likewise
- * `corePage`: a stored card is not refused for it, the browser's gate decides.
+ * `plugins` are the owner's plugin pages (`pluginPages`): with them, a path that
+ * neither the product nor one of them provides is refused. Without them (a
+ * stored card revalidated) it is merely unverified. Likewise `corePage`: a
+ * stored card is not refused for it, the browser's gate decides.
  */
 export function validateNavigateProposal(
   p: NavigateProposalPayload,
-  plugins: readonly PluginPage[] = [],
+  plugins?: readonly PluginPage[],
   corePage: CorePageAllowed = ANY_CORE_PAGE,
+  off: ReadonlySet<string> = NONE_OFF,
 ): { problems: ProposalProblem[]; warnings: string[] } {
   const problems: ProposalProblem[] = [];
   const warnings: string[] = [];
   const known = KNOWN.get(p.path);
+  /** A listed page's grant and package, `shown` being the path asked for. */
+  const gate = (route: (typeof CORE_ROUTES)[number], shown: string): void => {
+    if (!corePage(route.grant ?? route.path)) {
+      problems.push({ code: 'page_not_allowed', message: `the user's permissions do not open ${shown}: they would see a "not allowed" screen` });
+    } else if (off.has(route.path)) {
+      problems.push({ code: 'page_off', message: `${shown} is not there: the ${route.title} plugin is switched off or uninstalled` });
+    }
+  };
   if (!known) {
-    const page = plugins.find((x) => x.path === p.path);
-    if (!page) {
-      warnings.push(`${p.path} is not a page of the product nor of a plugin the user can open: it works only if something provides it.`);
-    } else if (Object.keys(p.params ?? {}).length) {
+    const page = plugins?.find((x) => x.path === p.path);
+    if (page) {
       // A manifest declares no parameters: they go through, unverified, as plain identifiers.
-      warnings.push(`${p.path} (plugin ${page.plugin}) declares no parameters: they are passed as they are.`);
+      if (Object.keys(p.params ?? {}).length) warnings.push(`${p.path} (plugin ${page.plugin}) declares no parameters: they are passed as they are.`);
+      return { problems, warnings };
+    }
+    // `/trace/<id>` comes with the Workflows package, which declares `/workflows`.
+    const trace = p.path.startsWith('/trace/') && !!plugins?.some((x) => x.path === '/workflows');
+    if (MARKETPLACE_VIEWS.test(p.path) || UNLISTED_PAGES.test(p.path) || trace) {
+      const section = sectionOf(p.path);
+      if (section) gate(section, p.path);
+      return { problems, warnings };
+    }
+    // A plugin may serve pages under its own, which its manifest does not name.
+    const parent = plugins?.find((x) => p.path.startsWith(`${x.path}/`)); // portability: an app URL
+    if (parent) {
+      warnings.push(`${p.path} is under the page of plugin ${parent.plugin}: it works only if that plugin serves it.`);
+    } else if (plugins) {
+      problems.push({ code: 'unknown_page', message: `${p.path} is not a page of the product nor of a plugin the user can open: read ui_routes` });
+    } else {
+      warnings.push(`${p.path} is not a page of the product nor of a plugin the user can open: it works only if something provides it.`);
     }
     return { problems, warnings };
   }
-  if (!corePage(p.path)) {
-    problems.push({ code: 'page_not_allowed', message: `the user's permissions do not open ${p.path}: they would see a "not allowed" screen` });
-  }
+  gate(known, p.path);
   for (const key of Object.keys(p.params ?? {})) {
     if (!known.params || !(key in known.params)) {
       problems.push({ code: 'unknown_param', message: `${p.path} takes no "${key}" parameter` });
@@ -164,9 +236,9 @@ export type DescribedRoute = {
  * What `ui_routes` lists: the product's pages the owner can open, then the
  * owner's plugin pages, each marked by origin.
  */
-export function describeRoutes(plugins: readonly PluginPage[] = [], corePage: CorePageAllowed = ANY_CORE_PAGE): DescribedRoute[] {
+export function describeRoutes(plugins: readonly PluginPage[] = [], corePage: CorePageAllowed = ANY_CORE_PAGE, off: ReadonlySet<string> = NONE_OFF): DescribedRoute[] {
   return [
-    ...CORE_ROUTES.filter((r) => corePage(r.path)).map((r) => ({ path: r.path, title: r.title, params: r.params ?? null, origin: 'core' as const, plugin: null })),
+    ...CORE_ROUTES.filter((r) => corePage(r.grant ?? r.path) && !off.has(r.path)).map((r) => ({ path: r.path, title: r.title, params: r.params ?? null, origin: 'core' as const, plugin: null })),
     ...plugins.map((p) => ({ path: p.path, title: p.title, params: null, origin: p.origin, plugin: p.plugin })),
   ];
 }

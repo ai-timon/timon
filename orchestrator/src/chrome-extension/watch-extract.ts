@@ -158,8 +158,11 @@ export function parseSelector(selector: string): Step[] | null {
     for (const p of (m[2] ?? '').matchAll(PART_RE)) {
       if (p[1]) compound.id = p[1];
       else if (p[2]) compound.classes.push(p[2]);
-      else if (p[3]) compound.attrs.push({ name: p[3].toLowerCase(), ...(p[4] ?? p[5] ?? p[6] ? { value: p[4] ?? p[5] ?? p[6]! } : {}) });
-      else if (p[7]) compound.nth = Number(p[7]);
+      else if (p[3]) {
+        // `[attr=""]` asks for an empty value; only `[attr]` asks for mere presence.
+        const attrVal = p[4] ?? p[5] ?? p[6];
+        compound.attrs.push({ name: p[3].toLowerCase(), ...(attrVal !== undefined ? { value: attrVal } : {}) });
+      } else if (p[7]) compound.nth = Number(p[7]);
     }
     steps.push({ compound, combinator });
     combinator = ' ';
@@ -286,6 +289,12 @@ export type Verdict = {
   number: number | null;
 };
 
+/** The threshold of a `below`, read like the page's price so both sides agree on the format. `parsePrice` ignores a minus sign: it is put back here. */
+function parseLimit(value: string): number | null {
+  const amount = parsePrice(value);
+  return amount !== null && /^\s*\p{Sc}?\s*-/u.test(value) ? -amount : amount;
+}
+
 /**
  * Whether this reading must alert. A `change` fires on every different reading after the first (the first is the baseline).
  * The other conditions fire when they BECOME true, so a price that stays low does not alert every fifteen minutes;
@@ -299,8 +308,8 @@ export function evaluate(spec: WatchSpec, text: string, previous: Previous): Ver
   }
   let met: boolean;
   if (spec.condition === 'below') {
-    const limit = Number((spec.value ?? '').replace(',', '.'));
-    met = number !== null && Number.isFinite(limit) && number < limit;
+    const limit = parseLimit(spec.value ?? '');
+    met = number !== null && limit !== null && number < limit;
   } else {
     const needle = normalize(spec.value ?? '').toLowerCase();
     const has = needle !== '' && normalize(text).toLowerCase().includes(needle);

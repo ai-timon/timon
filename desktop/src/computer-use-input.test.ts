@@ -24,6 +24,40 @@ test('key names: modifiers, aliases and refusals', () => {
   for (const bad of ['ctrl', 'a+b', 'ctrl+nope', 'ctrl+', '']) assert.throws(() => parseKeys(bad), ComputerCommandError, bad);
 });
 
+test('a literal space is the space key, and spaces around "+" stay ignored', () => {
+  assert.deepEqual(parseKeys(' '), { modifiers: [], key: 'space' });
+  assert.deepEqual(parseKeys('ctrl+ '), { modifiers: ['ctrl'], key: 'space' });
+  assert.deepEqual(parseKeys('ctrl + a'), { modifiers: ['ctrl'], key: 'a' });
+  // The plus key wins over the space when only blanks surround the last "+".
+  for (const plus of ['ctrl++', 'ctrl + +', 'ctrl+ +', 'ctrl++ ']) assert.deepEqual(parseKeys(plus), { modifiers: ['ctrl'], key: '+' }, plus);
+  for (const bad of ['', '   ', 'ctrl+', 'ctrl+   ']) assert.throws(() => parseKeys(bad), ComputerCommandError, JSON.stringify(bad));
+});
+
+test('the backslash key is accepted, alone and in a chord, on the three systems', () => {
+  assert.deepEqual(parseKeys('\\'), { modifiers: [], key: '\\' });
+  assert.deepEqual(parseKeys('cmd+\\'), { modifiers: ['meta'], key: '\\' });
+  assert.deepEqual(parseKeys('ctrl+\\'), { modifiers: ['ctrl'], key: '\\' });
+
+  const mac = (keys: string) => JSON.parse(buildInputCommand('darwin', { kind: 'key', keys }, retina).args[4]!);
+  assert.deepEqual(mac('\\'), [{ t: 'key', code: 42, flags: 0, down: true }, { t: 'key', code: 42, flags: 0, down: false }]);
+  assert.deepEqual(mac('cmd+\\'), [{ t: 'chord', s: '\\', using: ['command down'] }]);
+  assert.deepEqual(mac('ctrl+\\'), [{ t: 'chord', s: '\\', using: ['control down'] }]);
+
+  const windows = (keys: string) => {
+    const command = buildInputCommand('win32', { kind: 'key', keys }, retina);
+    assert.equal(command.worker!.input, command.env!.TIMON_CU_STEPS);
+    return JSON.parse(command.worker!.input).map((s: { vk: number; up: boolean }) => [s.vk, s.up]);
+  };
+  assert.deepEqual(windows('\\'), [[0xdc, false], [0xdc, true]]);
+  assert.deepEqual(windows('cmd+\\'), [[0x5b, false], [0xdc, false], [0xdc, true], [0x5b, true]]);
+  assert.deepEqual(windows('ctrl+\\'), [[0x11, false], [0xdc, false], [0xdc, true], [0x11, true]]);
+
+  const linux = (keys: string) => buildInputCommand('linux', { kind: 'key', keys }, retina).args;
+  assert.deepEqual(linux('\\'), ['key', '--clearmodifiers', '--', 'backslash']);
+  assert.deepEqual(linux('cmd+\\'), ['key', '--clearmodifiers', '--', 'super+backslash']);
+  assert.deepEqual(linux('ctrl+\\'), ['key', '--clearmodifiers', '--', 'ctrl+backslash']);
+});
+
 test('macOS: fixed script, steps as one JSON argument, text never in the script', () => {
   const command = buildInputCommand('darwin', { kind: 'type', text: NASTY }, retina);
   assert.equal(command.file, 'osascript');
@@ -39,7 +73,7 @@ test('macOS: fixed script, steps as one JSON argument, text never in the script'
 test('macOS: click, double click, drag, key, scroll steps', () => {
   const steps = (action: Parameters<typeof buildInputCommand>[1]) => JSON.parse(buildInputCommand('darwin', action, retina).args[4]!);
   assert.deepEqual(steps({ kind: 'click', x: 10, y: 20, button: 'right', count: 1 }),
-    [{ t: 'move', x: 10, y: 20 }, { t: 'down', b: 'right', n: 1 }, { t: 'up', b: 'right', n: 1 }]);
+    [{ t: 'move', x: 10, y: 20 }, { t: 'sleep', ms: 20 }, { t: 'down', b: 'right', n: 1 }, { t: 'sleep', ms: 20 }, { t: 'up', b: 'right', n: 1 }]);
   const double = steps({ kind: 'click', x: 1, y: 2, button: 'left', count: 2 });
   assert.deepEqual(double.filter((s: { t: string }) => s.t === 'down').map((s: { n: number }) => s.n), [1, 2]);
   const drag = steps({ kind: 'drag', fromX: 0, fromY: 0, toX: 80, toY: 40 });
@@ -57,6 +91,77 @@ test('macOS: click, double click, drag, key, scroll steps', () => {
   assert.deepEqual(steps({ kind: 'key', keys: 'Backspace' }), [{ t: 'key', code: 51, flags: 0, down: true }, { t: 'key', code: 51, flags: 0, down: false }]);
   // DOM scroll down is a negative wheel value.
   assert.deepEqual(steps({ kind: 'scroll', x: 5, y: 5, deltaX: 0, deltaY: 3 }).at(-1), { t: 'wheel', dx: 0, dy: -3 });
+});
+
+test('macOS: every pointer step is offset by the origin of a secondary display', () => {
+  type Step = { t: string; x?: number; y?: number };
+  const flat = { width: 1000, height: 800, scaleFactor: 2 };
+  const steps = (action: Parameters<typeof buildInputCommand>[1], origin: { originX?: number; originY?: number }, motion?: Parameters<typeof buildInputCommand>[3]) =>
+    JSON.parse(buildInputCommand('darwin', action, { ...flat, ...origin }, motion).args[4]!) as Step[];
+  const points = (list: Step[]) => list.filter((s) => s.t === 'move' || s.t === 'drag').map((s) => [s.x, s.y]);
+  const secondary = { originX: 1920, originY: 100 };
+
+  assert.deepEqual(points(steps({ kind: 'move', x: 10, y: 20 }, secondary)), [[1930, 120]]);
+  assert.deepEqual(points(steps({ kind: 'click', x: 10, y: 20, button: 'left', count: 2 }, secondary)), [[1930, 120]]);
+  assert.deepEqual(points(steps({ kind: 'scroll', x: 5, y: 6, deltaX: 0, deltaY: 3 }, secondary)), [[1925, 106]]);
+  assert.deepEqual(points(steps({ kind: 'drag', fromX: 0, fromY: 0, toX: 80, toY: 40 }, secondary)),
+    [[1920, 100], ...Array.from({ length: 8 }, (_, i) => [1920 + 10 * (i + 1), 100 + 5 * (i + 1)])]);
+  // A display to the left of the main one has a negative origin.
+  assert.deepEqual(points(steps({ kind: 'move', x: 10, y: 20 }, { originX: -1440, originY: -50 })), [[-1430, -30]]);
+
+  // The glide is offset as a whole: same path, moved by the origin.
+  const motion = { fromX: 0, fromY: 0, durationMs: 200 };
+  for (const action of [{ kind: 'move', x: 400, y: 200 }, { kind: 'click', x: 400, y: 200, button: 'left', count: 1 }] as const) {
+    const local = points(steps(action, {}, motion));
+    assert.equal(local.length, 13);
+    assert.deepEqual(points(steps(action, secondary, motion)), local.map(([x, y]) => [1920 + x!, 100 + y!]), action.kind);
+  }
+});
+
+/** Runs the real macOS script on a fake JXA bridge: what it posts and how long it waits, in order. */
+function runMacScript(action: Parameters<typeof buildInputCommand>[1]): Array<{ post: string } | { typed: string } | { wait: number }> {
+  const log: Array<{ post: string } | { typed: string } | { wait: number }> = [];
+  const bridge = new Proxy(() => undefined, {
+    get: (_target, name) => {
+      switch (name) {
+        case 'CGEventPost': return (_tap: unknown, event: string) => { log.push({ post: event }); };
+        case 'CGEventCreateMouseEvent': return (_source: unknown, type: string) => type;
+        case 'CGEventCreateKeyboardEvent': return (_source: unknown, code: number, down: boolean) => `key ${code} ${down ? 'down' : 'up'}`;
+        case 'CGEventCreateScrollWheelEvent2': return () => 'wheel';
+        case 'NSThread': return { sleepForTimeInterval: (seconds: number) => { log.push({ wait: Math.round(seconds * 1000) }); } };
+        case 'CGPointMake': case 'CGEventSetFlags': case 'CGEventSetIntegerValueField': return () => undefined;
+        default: return String(name);
+      }
+    },
+  });
+  const events = { keystroke: (text: string) => { log.push({ typed: text }); }, keyCode: (code: number) => { log.push({ typed: `code ${code}` }); } };
+  const script = new Function('ObjC', '$', 'Application', `${MAC_INPUT_SCRIPT}\nreturn run;`) as
+    (objc: unknown, dollar: unknown, application: unknown) => (argv: string[]) => string;
+  const run = script({ import: () => undefined }, bridge, () => events);
+  assert.equal(run([buildInputCommand('darwin', action, retina).args[4]!]), 'ok');
+  return log;
+}
+
+test('macOS: the script outlives the events it posted, or the system drops them with the process', () => {
+  for (const action of [
+    { kind: 'move', x: 1, y: 2 },
+    { kind: 'click', x: 1, y: 2, button: 'left', count: 1 },
+    { kind: 'click', x: 1, y: 2, button: 'left', count: 2 },
+    { kind: 'drag', fromX: 0, fromY: 0, toX: 80, toY: 40 },
+    { kind: 'key', keys: 'Backspace' },
+    { kind: 'scroll', x: 5, y: 5, deltaX: 0, deltaY: 3 },
+  ] as const) {
+    const last = runMacScript(action).at(-1)!;
+    assert.ok('wait' in last && last.wait >= 50, `${action.kind} ends on ${JSON.stringify(last)}`);
+  }
+  // System Events posts typed text itself and outlives the script: nothing to wait for.
+  assert.deepEqual(runMacScript({ kind: 'type', text: 'ok' }), [{ typed: 'ok' }]);
+});
+
+test('macOS: a click settles on its target, then holds the button before it lets go', () => {
+  const log = runMacScript({ kind: 'click', x: 1, y: 2, button: 'left', count: 1 });
+  assert.deepEqual(log.slice(0, 5), [
+    { post: 'kCGEventMouseMoved' }, { wait: 20 }, { post: 'kCGEventLeftMouseDown' }, { wait: 20 }, { post: 'kCGEventLeftMouseUp' }]);
 });
 
 test('Windows: fixed encoded script, steps in the environment, absolute normalised coordinates', () => {
@@ -135,7 +240,7 @@ test('the pointer glides to a click or a move on the three systems, and only the
   // macOS: intermediate moves, each followed by a pause, then the action's own steps unchanged.
   const mac = JSON.parse(buildInputCommand('darwin', { kind: 'click', x: 400, y: 200, button: 'left', count: 1 }, flat, motion).args[4]!) as Array<{ t: string; x?: number; ms?: number }>;
   assert.equal(mac.filter((s) => s.t === 'move').length, 13);
-  assert.deepEqual(mac.slice(-3), [{ t: 'move', x: 400, y: 200 }, { t: 'down', b: 'left', n: 1 }, { t: 'up', b: 'left', n: 1 }]);
+  assert.deepEqual(mac.slice(-5), [{ t: 'move', x: 400, y: 200 }, { t: 'sleep', ms: 20 }, { t: 'down', b: 'left', n: 1 }, { t: 'sleep', ms: 20 }, { t: 'up', b: 'left', n: 1 }]);
   assert.deepEqual(mac[1], { t: 'sleep', ms: 15 });
   const xs = mac.filter((s) => s.t === 'move').map((s) => s.x!);
   assert.deepEqual([...xs].sort((a, b) => a - b), xs, 'the pointer only goes forward');

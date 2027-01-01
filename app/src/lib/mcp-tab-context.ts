@@ -8,10 +8,15 @@
  */
 
 import { createContext, useContext } from 'react';
+import type { AppCardCategory } from '@/components/app-card/app-card-context';
 
 export type McpTabValue = {
-  /** What the user typed in the tab's search field, as typed. */
+  /** What the user searched for, as typed; empty outside the search view. */
   query: string;
+  /** The view shows the connectors of this category only. */
+  category?: AppCardCategory;
+  /** The view shows what is connected only. */
+  connectedOnly?: boolean;
 };
 
 const McpTabContext = createContext<McpTabValue | null>(null);
@@ -25,3 +30,9 @@ export function useMcpTab(): McpTabValue | null {
 
 /** The slot of the sections at the head of the MCP tab (declared at boot, `ui-layout.tsx`). */
 export const MCP_FEATURED_SLOT = 'mcp.featured';
+
+/**
+ * The slot above everything Discover offers, right under its head (declared at
+ * boot). Only Discover paints it: an occupant has no view to read.
+ */
+export const MCP_LEAD_SLOT = 'mcp.lead';

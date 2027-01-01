@@ -33,7 +33,8 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from 'node:path';
 import { z } from 'zod';
 import { TIMON_HOME, SKILLS_DIR, skillFile } from './paths.js';
-import { SkillExistsError, readToolsValue, writeSkillFile } from './skills.js';
+import { pluginOfOrigin } from './plugins/agent-origin.js';
+import { SKILL_CREATOR_MARK, SkillExistsError, readToolsValue, skillCreator, writeSkillFile } from './skills.js';
 
 export type SkillSource = 'timon' | 'claude-user' | 'project' | 'plugin';
 export type SkillFormat = 'timon' | 'claude-skill' | 'claude-cmd';
@@ -56,6 +57,8 @@ export type SkillEntry = {
   model?: string;
   /** A skill of higher precedence carries the same id → shadowed. */
   shadowed?: boolean;
+  /** Id of the Timon plugin that created this Timon skill (`ctx.skills`). */
+  provided_by?: string;
   size: number;
   updated_at: number;
 };
@@ -96,7 +99,12 @@ export function parseFrontmatter(content: string): { fm: ParsedFrontmatter; body
   // CRLF too: `$` in the key pattern below does not match before a `\r`.
   const lines = block.split('\n').map((line) => line.replace(/\r$/, ''));
 
-  const unquote = (s: string) => s.trim().replace(/^["']|["']$/g, '').trim();
+  // Only a matching pair wraps the value: a lone quote belongs to the text (`Runs "npm test"`).
+  const unquote = (s: string): string => {
+    const t = s.trim();
+    const quoted = t.length >= 2 && (t[0] === '"' || t[0] === "'") && t[t.length - 1] === t[0];
+    return quoted ? t.slice(1, -1).trim() : t;
+  };
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
@@ -123,30 +131,46 @@ export function parseFrontmatter(content: string): { fm: ParsedFrontmatter; body
   return { fm, body };
 }
 
-/** Displayable title: `name` from the frontmatter, otherwise the first `# heading`, otherwise the id. */
-function deriveTitle(content: string, fm: ParsedFrontmatter, fallback: string): string {
+/**
+ * Displayable title: `name` from the frontmatter, otherwise the first
+ * `# heading` of the body, otherwise the id. Never searched in the frontmatter,
+ * where a `# …` line is a YAML comment.
+ */
+function deriveTitle(body: string, fm: ParsedFrontmatter, fallback: string): string {
   if (fm.name) return fm.name;
-  const h = /^#\s+(.+)$/m.exec(content);
+  const h = /^#\s+(.+)$/m.exec(body);
   return h ? h[1]!.trim() : fallback;
 }
 
-/** First non-empty line of the body, truncated — fallback description. */
+const DESCRIPTION_MAX = 500;
+
+/** A YAML block scalar (`description: >`) is read as its marker only: not a description.
+ *  The marker may carry a chomping and an indentation indicator, in either order (`>2`, `|2-`, `>-2`). */
+const BLOCK_SCALAR_MARKER = /^[>|](?:[+-][1-9]?|[1-9][+-]?)?$/;
+
+/**
+ * The frontmatter description, else the first paragraph of the body, whole: a
+ * hard-wrapped line is not where the sentence ends.
+ */
 function deriveDescription(body: string, fm: ParsedFrontmatter): string {
-  if (fm.description) return fm.description;
-  const firstPara = body.replace(/^#.*$/m, '').trim().split('\n').find((l) => l.trim());
-  return firstPara ? firstPara.trim().slice(0, 200) : '';
+  if (fm.description && !BLOCK_SCALAR_MARKER.test(fm.description)) return fm.description;
+  const lines = body.split('\n').map((line) => line.trim());
+  const start = lines.findIndex((line) => line !== '' && !line.startsWith('#'));
+  if (start < 0) return '';
+  const end = lines.findIndex((line, i) => i > start && (line === '' || line.startsWith('#')));
+  const text = lines.slice(start, end < 0 ? undefined : end).join(' ');
+  return text.length > DESCRIPTION_MAX ? `${text.slice(0, DESCRIPTION_MAX - 1)}…` : text;
 }
 
 /**
  * The one line a skill gets in an agent's catalogue: its frontmatter
  * `description` (standard Agent Skills field), else the first paragraph. On
- * one line, because a folded YAML description (`>`) is read as its marker only.
+ * one line and capped, whichever of the two it comes from.
  */
 export function describeSkill(content: string): string {
   const { fm, body } = parseFrontmatter(content);
-  const folded = fm.description === '>' || fm.description === '|' || fm.description === '>-' || fm.description === '|-';
-  const text = deriveDescription(body, folded ? {} : fm).replace(/\s+/g, ' ').trim();
-  return text.length > 500 ? `${text.slice(0, 499)}…` : text;
+  const text = deriveDescription(body, fm).replace(/\s+/g, ' ').trim();
+  return text.length > DESCRIPTION_MAX ? `${text.slice(0, DESCRIPTION_MAX - 1)}…` : text;
 }
 
 /* ───────────────────────── scanners ───────────────────────── */
@@ -208,7 +232,7 @@ function readSkillFolder(
   if (!ID_RE.test(id)) return null;
   return {
     id,
-    title: deriveTitle(content, fm, name),
+    title: deriveTitle(body, fm, name),
     description: deriveDescription(body, fm),
     source, format: source === 'timon' ? 'timon' : 'claude-skill', scope,
     path: file, editable,
@@ -250,7 +274,7 @@ function scanCommandDir(
     const { fm, body } = parseFrontmatter(content);
     out.push({
       id,
-      title: deriveTitle(content, fm, parts[parts.length - 1]!),
+      title: deriveTitle(body, fm, parts[parts.length - 1]!),
       description: deriveDescription(body, fm),
       source, format: 'claude-cmd', scope,
       path: file, editable,
@@ -396,13 +420,15 @@ function scanTimon(): SkillEntry[] {
     const content = safeRead(file);
     if (content == null) continue;
     const { fm, body } = parseFrontmatter(content);
+    const plugin = pluginOfOrigin(skillCreator(id));
     out.push({
       id,
-      title: deriveTitle(content, fm, id),
+      title: deriveTitle(body, fm, id),
       description: deriveDescription(body, fm),
       source: 'timon', format: 'timon', scope: 'global',
       path: file, editable: true,
       allowed_tools: fm.allowed_tools,
+      ...(plugin ? { provided_by: plugin } : {}),
       size: st.size, updated_at: st.mtimeMs,
     });
   }
@@ -649,6 +675,8 @@ export function planSkillImport(entry: SkillEntry): SkillImportPlan {
         if (rel !== 'SKILL.md' && !sameFile(abs, entry.path)) plan.skipped.push(rel);
         continue;
       }
+      // A copied folder never says which plugin created the import.
+      if (rel.toLowerCase() === SKILL_CREATOR_MARK) { plan.skipped.push(rel); continue; }
       let st: import('node:fs').Stats;
       try { st = lstatSync(abs); } catch { plan.skipped.push(rel); continue; }
       if (st.isDirectory()) {

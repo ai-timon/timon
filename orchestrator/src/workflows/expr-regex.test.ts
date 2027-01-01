@@ -19,7 +19,7 @@ const { agentDir } = await import('../paths.js');
 const { evaluateExpr, refusedMatchesPattern, MAX_EXPR_LENGTH } = await import('./expr.js');
 const { createRun } = await import('./engine.js');
 const { parseWorkflowDefinition, parseWorkflowDraft } = await import('./schema.js');
-const { registerRoutes } = await import('../plugins-bundled/workflows/routes.js');
+const { registerRoutes } = await import('../../../plugins/workflows/src/routes.js');
 
 const PILOT = 'expr-regex-pilot';
 mkdirSync(agentDir(PILOT), { recursive: true });
@@ -53,6 +53,9 @@ const admin: RequestAuth = { kind: 'daemon-token', user: null, isSuperadmin: tru
 const app = express();
 app.use(express.json());
 app.use((req, _res, next) => { req.auth = admin; next(); });
+const { useTimon } = await import('../../../plugins/workflows/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('workflows'));
 registerRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -92,7 +95,56 @@ test('a refused or oversized pattern throws at run, like an invalid one', () => 
   // near the program cap fits a 4096-character subject, not twice.
   const heavy = 'a'.repeat(4000);
   assert.equal(evaluateExpr('v matches ".{1,999}"', { v: heavy }), true);
-  assert.throws(() => evaluateExpr('v matches ".{1,999}" or v matches "x.{1,999}"', { v: heavy }), /exceed the work/);
+  assert.throws(() => evaluateExpr('v matches ".{1,999}" and v matches "x.{1,999}"', { v: heavy }), /exceed the work/);
+});
+
+test('a missing or null operand never matches its own name', () => {
+  for (const ctx of [{}, { err: null }]) {
+    for (const text of ['def', 'undefined', 'ull', 'null', '']) {
+      for (const op of ['contains', 'matches']) {
+        assert.equal(evaluateExpr(`err ${op} "${text}"`, ctx), false, `err ${op} "${text}" on ${JSON.stringify(ctx)}`);
+      }
+    }
+  }
+  for (const op of ['contains', 'matches']) {
+    assert.equal(evaluateExpr(`v ${op} missing`, { v: 'undefined' }), false, op);
+    assert.equal(evaluateExpr(`v ${op} null`, { v: 'null' }), false, op);
+    // Other scalars are still compared as text.
+    assert.equal(evaluateExpr(`v ${op} 2`, { v: 123 }), true, op);
+    assert.equal(evaluateExpr(`v ${op} "als"`, { v: false }), true, op);
+  }
+  // A list holds the value itself: null is one it may hold.
+  assert.equal(evaluateExpr('v contains null', { v: [1, null] }), true);
+  assert.equal(evaluateExpr('v contains null', { v: ['null'] }), false);
+  // A broken pattern stays an error even when there is nothing to read.
+  assert.throws(() => evaluateExpr('err matches "["', {}), /unterminated character class/);
+});
+
+test('and/or do not evaluate the operand that cannot change the result', () => {
+  for (const [source, expected] of [
+    ['false and x matches "["', false],
+    ['true or x matches "["', true],
+    ['false and true and x matches "["', false],
+    ['true or false or x matches "["', true],
+    ['false and (true or x matches "[")', false],
+    ['false and (true and not x matches "[")', false],
+    ['true or not (x matches "[" and true)', true],
+    ['false and x matches "[" or true', true],
+    ['true or x matches "[" and false', true],
+  ] as const) assert.equal(evaluateExpr(source, { x: 'a' }), expected, source);
+  assert.throws(() => evaluateExpr('true and x matches "["', { x: 'a' }), /unterminated character class/);
+  assert.throws(() => evaluateExpr('false or x matches "["', { x: 'a' }), /unterminated character class/);
+  // The skipped operand spends none of the work budget either.
+  const heavy = 'a'.repeat(4000);
+  assert.equal(evaluateExpr('(true or v matches ".{1,999}") and v matches ".{1,999}"', { v: heavy }), true);
+});
+
+test('a syntax error in the operand that is not evaluated is still refused', () => {
+  assert.throws(() => evaluateExpr('false and (', {}), /unexpected end/);
+  assert.throws(() => evaluateExpr('true or', {}), /unexpected end/);
+  assert.throws(() => evaluateExpr('false and (x', {}), /missing \)/);
+  assert.throws(() => evaluateExpr('true or x y', {}), /unexpected token/);
+  assert.throws(() => evaluateExpr(String.raw`false and x == "\d"`, {}), SyntaxError);
 });
 
 test('a long subject is read whole: a small pattern sees past the filter cap', () => {
@@ -118,6 +170,41 @@ test('only a literal pattern is checked at save; a context pattern waits for the
   assert.equal(refusedMatchesPattern('v == "matches"'), null);
   assert.equal(refusedMatchesPattern('???'), null, 'a malformed expression still fails at run only');
   assert.match(refusedMatchesPattern(`v == "${'a'.repeat(MAX_EXPR_LENGTH)}"`) ?? '', /expression longer than/);
+});
+
+test('a single-quoted literal decodes its escapes like a double-quoted one', () => {
+  for (const [source, value] of [
+    [String.raw`'it\'s'`, "it's"],
+    [String.raw`'say "hi"'`, 'say "hi"'],
+    [String.raw`'say \"hi\"'`, 'say "hi"'],
+    [String.raw`'a\\"'`, 'a\\"'],
+    [String.raw`'a\\\'b'`, "a\\'b"],
+    [String.raw`'line1\nline2'`, 'line1\nline2'],
+    [String.raw`'\r\t\b\f\/'`, '\r\t\b\f/'],
+    [String.raw`'\u00e9'`, '\u00e9'],
+    [String.raw`'\\'`, '\\'],
+    [String.raw`'\\n'`, '\\n'],
+    [`''`, ''],
+  ] as const) {
+    assert.equal(evaluateExpr(`v == ${source}`, { v: value }), true, source);
+    assert.equal(evaluateExpr(`v contains ${source}`, { v: `<${value}>` }), true, source);
+  }
+  assert.equal(evaluateExpr(String.raw`v matches '^don\'t'`, { v: "don't stop" }), true);
+  assert.equal(evaluateExpr(String.raw`v matches '\"error\"'`, { v: '{"error":1}' }), true);
+  assert.equal(evaluateExpr(String.raw`v matches '^\\d+$'`, { v: '42' }), true);
+  // An escape JSON does not know is refused whichever quote is used.
+  assert.throws(() => evaluateExpr(String.raw`v matches '\d'`, { v: '4' }), SyntaxError);
+  assert.throws(() => evaluateExpr(String.raw`v matches "\d"`, { v: '4' }), SyntaxError);
+});
+
+test('the save-time check reads a single-quoted pattern as the run does', () => {
+  for (const pattern of [String.raw`'\"error\"'`, String.raw`'don\'t'`, `'"error"'`, String.raw`'^\\d+$'`]) {
+    assert.equal(refusedMatchesPattern(`v matches ${pattern}`), null, pattern);
+  }
+  assert.match(refusedMatchesPattern(String.raw`v matches '(\')\\1'`) ?? '', /matches pattern refused: backreferences/);
+  for (const pattern of [String.raw`'\d'`, String.raw`"\d"`]) {
+    assert.equal(refusedMatchesPattern(`v matches ${pattern}`), 'matches pattern is not a valid string literal', pattern);
+  }
 });
 
 test('a draft or a definition holding a refused pattern is refused, the node or edge blamed', () => {

@@ -1,0 +1,30 @@
+{
+  "kitOverlays": {
+    "close": "Schließen",
+    "cancel": "Abbrechen",
+    "back": "Zurück",
+    "notifications": "Benachrichtigungen",
+    "agents": "TIMs",
+    "conversations": "Unterhaltungen",
+    "actions": "Aktionen",
+    "pages": "Seiten",
+    "expert": "Zum Expertenmodus wechseln",
+    "seeAll": "Alle {count} anzeigen",
+    "results": "{count, plural, one {# Ergebnis} other {# Ergebnisse}}",
+    "search": "Suchen",
+    "loading": "Unterhaltungen werden geladen…",
+    "home": "Timon, Startseite",
+    "cockpit": "Timon, Cockpit",
+    "skip": "Zum Inhalt springen",
+    "main": "Hauptnavigation",
+    "recent": "Zuletzt verwendet",
+    "escape": "Esc",
+    "enter": "Enter",
+    "choose": "auswählen",
+    "open": "öffnen",
+    "resultActions": "Aktionen zum Ergebnis",
+    "searchHint": "Suchen oder eine Aktion starten…",
+    "emptyTitle": "Nichts zu „{query}“",
+    "emptyHint": "Probiere den Namen eines TIMs, einer Seite oder einer Unterhaltung."
+  }
+}

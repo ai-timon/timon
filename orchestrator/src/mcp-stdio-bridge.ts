@@ -43,11 +43,24 @@ export type StdioBridgeDeps = {
   maxBridges?: () => number;
   /** Whether a mission is over (or unknown): its bridges are given back when the cap is reached. */
   missionOver?: (missionId: string) => boolean;
+  /**
+   * The running bridges reached `SATURATION_WARN_RATIO` of the cap. Called once
+   * per climb: again only after they fell under `SATURATION_REARM_RATIO`.
+   */
+  onNearCap?: (running: number, cap: number) => void;
 };
 
 export const MAX_BRIDGES_PER_MISSION = 8;
 /** The cap when no `maxBridges` is given. */
 export const MAX_BRIDGES = 48;
+/** The share of the cap from which the daemon warns, before any mission loses a server. */
+export const SATURATION_WARN_RATIO = 0.75;
+/**
+ * The share under which the warning may be given again. Lower than the first:
+ * with a single threshold, missions that end and start around it would warn at
+ * every launch.
+ */
+export const SATURATION_REARM_RATIO = 0.6;
 const MAX_RESPAWNS = 3;
 const RESPAWN_WINDOW_MS = 60_000;
 /** A line of stdout past this is no MCP message: the process is stopped. */
@@ -96,6 +109,8 @@ type Exchange = {
   responses: JsonRpcMessage[];
   sink: Sink;
   done: () => void;
+  /** The client's own `initialize` in this exchange: its id key, and what settles the handshake. */
+  initialize?: { key: string; settle: (ok: boolean) => void };
 };
 
 export type BridgeStart = { ok: true } | { ok: false; reason: string };
@@ -103,10 +118,13 @@ export type BridgeStart = { ok: true } | { ok: false; reason: string };
 /** One running server: its process, its pending calls, its open streams. */
 export class StdioBridge {
   private child: ChildProcess | null = null;
+  /** The start under way: a second caller waits for the same answer. */
+  private starting: Promise<BridgeStart> | null = null;
   private buffer = '';
   private bufferBytes = 0;
   /** The server has seen an `initialize` and its `initialized` (the CLI's, or the bridge's own). */
   private initialized = false;
+  /** The `initialize` under way or answered; back to null when it fails, so that a later call tries again. */
   private handshake: Promise<boolean> | null = null;
   private readonly exchanges = new Set<Exchange>();
   private readonly byId = new Map<string, Exchange>();
@@ -126,8 +144,9 @@ export class StdioBridge {
     private readonly onGone: (bridge: StdioBridge) => void,
   ) {}
 
+  /** Started and not ended: a process the OS has not confirmed yet is not alive. */
   get alive(): boolean {
-    return this.child !== null && this.child.exitCode === null && this.child.signalCode === null;
+    return this.starting === null && this.child !== null && this.child.exitCode === null && this.child.signalCode === null;
   }
 
   private log(line: string): void {
@@ -138,6 +157,11 @@ export class StdioBridge {
   async start(): Promise<BridgeStart> {
     if (this.stopped) return { ok: false, reason: 'stopped' };
     if (this.alive) return { ok: true };
+    this.starting ??= this.launch().finally(() => { this.starting = null; });
+    return this.starting;
+  }
+
+  private async launch(): Promise<BridgeStart> {
     const now = (this.deps.now ?? Date.now)();
     while (this.spawns.length && now - this.spawns[0]! > RESPAWN_WINDOW_MS) this.spawns.shift();
     // The first start does not count: a server that crashes in a loop does.
@@ -156,6 +180,12 @@ export class StdioBridge {
     // Drained and dropped: a server may print its own environment.
     child.stderr?.on('data', () => undefined);
     for (const stream of [child.stdin, child.stdout, child.stderr]) stream?.on('error', () => undefined);
+    // A write it never read: its call would wait for an answer that cannot come.
+    child.stdin?.once('error', () => {
+      if (this.child !== child) return;
+      this.log('stopped: it no longer reads its input');
+      this.kill();
+    });
     child.once('exit', (code, signal) => {
       if (this.child !== child) return;
       this.child = null;
@@ -172,6 +202,11 @@ export class StdioBridge {
       if (this.child === child) this.child = null;
       return started;
     }
+    // Stopped while the OS was starting it: the first signal may have come before there was a process.
+    if (this.stopped || this.child !== child) {
+      this.end(child);
+      return { ok: false, reason: 'stopped' };
+    }
     this.deps.track?.(child, this.missionId);
     return started;
   }
@@ -187,9 +222,12 @@ export class StdioBridge {
     const child = this.child;
     this.child = null;
     this.failPending('stopped');
-    if (child && child.exitCode === null && child.signalCode === null) {
-      try { this.deps.stop(child); } catch { /* already gone */ }
-    }
+    if (child) this.end(child);
+  }
+
+  private end(child: ChildProcess): void {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    try { this.deps.stop(child); } catch { /* already gone */ }
   }
 
   private failPending(why: string): void {
@@ -243,6 +281,7 @@ export class StdioBridge {
       if (exchange) {
         this.byId.delete(key);
         exchange.waiting.delete(key);
+        if (exchange.initialize?.key === key) exchange.initialize.settle(!('error' in msg));
         if (exchange.sink.streaming) exchange.sink.send(msg);
         else exchange.responses.push(msg);
         if (exchange.waiting.size === 0) this.finish(exchange);
@@ -261,6 +300,8 @@ export class StdioBridge {
   private finish(exchange: Exchange): void {
     if (!this.exchanges.delete(exchange)) return;
     for (const key of exchange.waiting.keys()) this.byId.delete(key);
+    // No effect once its answer settled it.
+    exchange.initialize?.settle(false);
     exchange.done();
   }
 
@@ -272,30 +313,36 @@ export class StdioBridge {
     return true;
   }
 
+  /** Makes `handshake` the current one until it fails. */
+  private holdHandshake(handshake: Promise<boolean>): Promise<boolean> {
+    this.handshake = handshake;
+    void handshake.then((ok) => { if (!ok && this.handshake === handshake) this.handshake = null; });
+    return handshake;
+  }
+
   /** The bridge's own `initialize`, for a server whose CLI initialized a process that is gone. */
   private ensureInitialized(): Promise<boolean> {
     if (this.initialized) return Promise.resolve(true);
-    this.handshake ??= (async () => {
-      const id = `timon-bridge-init-${++this.internalSeq}`;
-      const answer = new Promise<JsonRpcMessage | null>((resolve) => {
-        const timer = setTimeout(() => { this.internal.delete(idKey(id)); resolve(null); }, HANDSHAKE_TIMEOUT_MS);
-        timer.unref?.();
-        this.internal.set(idKey(id), (msg) => { clearTimeout(timer); resolve(msg); });
-      });
-      const sent = this.write({
-        jsonrpc: '2.0', id, method: 'initialize',
-        params: { protocolVersion: HANDSHAKE_PROTOCOL, capabilities: {}, clientInfo: { name: 'timon-mcp-bridge', version: '1' } },
-      });
-      const msg = sent ? await answer : null;
-      if (!msg || 'error' in msg) {
-        this.handshake = null;
-        return false;
-      }
-      this.write({ jsonrpc: '2.0', method: 'notifications/initialized' });
-      this.initialized = true;
-      return true;
-    })();
-    return this.handshake;
+    return this.handshake ?? this.holdHandshake(this.initializeServer());
+  }
+
+  private async initializeServer(): Promise<boolean> {
+    const id = `timon-bridge-init-${++this.internalSeq}`;
+    const sent = this.write({
+      jsonrpc: '2.0', id, method: 'initialize',
+      params: { protocolVersion: HANDSHAKE_PROTOCOL, capabilities: {}, clientInfo: { name: 'timon-mcp-bridge', version: '1' } },
+    });
+    // Nothing is waited for unless it was sent: no timer, no entry left behind.
+    if (!sent) return false;
+    const msg = await new Promise<JsonRpcMessage | null>((resolve) => {
+      const timer = setTimeout(() => { this.internal.delete(idKey(id)); resolve(null); }, HANDSHAKE_TIMEOUT_MS);
+      timer.unref?.();
+      this.internal.set(idKey(id), (answer) => { clearTimeout(timer); resolve(answer); });
+    });
+    if (!msg || 'error' in msg) return false;
+    if (!this.write({ jsonrpc: '2.0', method: 'notifications/initialized' })) return false;
+    this.initialized = true;
+    return true;
   }
 
   /**
@@ -325,14 +372,16 @@ export class StdioBridge {
         return;
       }
     }
-    if (!initializing && !(await this.ensureInitialized())) {
+    // An answer to the server goes through at once: it may be what the server waits for to end its handshake.
+    const answering = this.handshake !== null && messages.every(isResponse);
+    if (!initializing && !answering && !(await this.ensureInitialized())) {
       unavailable(res, messages, batch, this.serverId);
       return;
     }
     const requests = messages.filter(isRequest);
     if (!requests.length) {
-      if (messages.some((m) => m.method === 'notifications/initialized')) this.initialized = true;
-      this.write(...messages);
+      const sent = this.write(...messages);
+      if (sent && messages.some((m) => m.method === 'notifications/initialized')) this.initialized = true;
       res.writeHead(202).end();
       return;
     }
@@ -350,9 +399,22 @@ export class StdioBridge {
     }
     for (const key of exchange.waiting.keys()) this.byId.set(key, exchange);
     this.exchanges.add(exchange);
-    res.on('close', () => this.finish(exchange));
-    if (initializing) this.handshake = Promise.resolve(true);
-    this.write(...messages);
+    const initialize = requests.find((m) => m.method === 'initialize');
+    if (initialize) {
+      const key = idKey(initialize.id as JsonRpcId);
+      void this.holdHandshake(new Promise<boolean>((settle) => { exchange.initialize = { key, settle }; }));
+    }
+    res.on('close', () => {
+      // The client left before its `initialize` was answered: how far the server got is unknown, the next call starts a clean one.
+      const abandoned = this.exchanges.has(exchange) && !!exchange.initialize && exchange.waiting.has(exchange.initialize.key);
+      this.finish(exchange);
+      if (abandoned) this.kill();
+    });
+    if (!this.write(...messages)) {
+      // The process ended since it was checked: no answer will come.
+      exchange.responses.push(...unavailableErrors(messages, this.serverId));
+      this.finish(exchange);
+    }
     await finished;
     if (res.writableEnded || res.destroyed) return;
     if (streaming) {
@@ -396,11 +458,14 @@ function json(res: ServerResponse, status: number, payload: unknown): void {
   res.end(JSON.stringify(payload));
 }
 
+function unavailableErrors(messages: JsonRpcMessage[], serverId: string): JsonRpcMessage[] {
+  return messages.filter(isRequest).map((m) => errorResponse(m.id as JsonRpcId, -32001, `MCP server ${serverId} could not be started: check it in Timon, under Marketplace → MCP connectors.`));
+}
+
 /** A server that cannot run: an error the model can read, never a 401 (which starts an OAuth flow). */
 function unavailable(res: ServerResponse, messages: JsonRpcMessage[], batch: boolean, serverId: string): void {
-  const requests = messages.filter(isRequest);
-  if (!requests.length) { res.writeHead(202).end(); return; }
-  const errors = requests.map((m) => errorResponse(m.id as JsonRpcId, -32001, `MCP server ${serverId} could not be started: check it on Timon's MCP servers page.`));
+  const errors = unavailableErrors(messages, serverId);
+  if (!errors.length) { res.writeHead(202).end(); return; }
   json(res, 200, batch ? errors : errors[0]);
 }
 
@@ -411,8 +476,22 @@ function bridgeKey(missionId: string, serverId: string): string {
 /** Every bridge of this daemon, by (mission, server). */
 export class StdioBridgeManager {
   private readonly bridges = new Map<string, StdioBridge>();
+  /** The near-cap warning was given and the load has not fallen back since. */
+  private nearCapWarned = false;
 
   constructor(private readonly deps: StdioBridgeDeps) {}
+
+  private cap(): number {
+    return Math.max(1, this.deps.maxBridges?.() ?? MAX_BRIDGES);
+  }
+
+  /** Warns once when the bridges that run come close to the cap. */
+  private warnNearCap(): void {
+    const cap = this.cap();
+    if (this.nearCapWarned || this.bridges.size < cap * SATURATION_WARN_RATIO) return;
+    this.nearCapWarned = true;
+    this.deps.onNearCap?.(this.bridges.size, cap);
+  }
 
   get size(): number {
     return this.bridges.size;
@@ -438,7 +517,9 @@ export class StdioBridgeManager {
     }
     const fresh = !bridge;
     if (!bridge) {
-      const cap = Math.max(1, this.deps.maxBridges?.() ?? MAX_BRIDGES);
+      const cap = this.cap();
+      // Read before this bridge is added: the load only climbs through here, so no fall is missed.
+      if (this.bridges.size < cap * SATURATION_REARM_RATIO) this.nearCapWarned = false;
       // A bridge whose mission ended without telling us still counts: give it back before refusing.
       if (this.bridges.size >= cap) this.releaseEnded();
       if (this.bridges.size >= cap) {
@@ -458,6 +539,7 @@ export class StdioBridgeManager {
       if (fresh) bridge.stop();
       return { reason: started.reason };
     }
+    if (fresh) this.warnNearCap();
     return { bridge };
   }
 

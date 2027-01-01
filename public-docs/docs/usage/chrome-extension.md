@@ -5,6 +5,8 @@ sidebar_position: 4.9
 
 The Timon side panel for Chrome lets you talk to your agents from any page, and lets your agents work in your browser when you allow it. Connecting takes about a minute, with nothing to type.
 
+Timon's half of it is a plugin that ships with Timon (**Chrome extension**): you can [uninstall it](find-and-install-plugins.md#uninstall-a-plugin) and reinstall it. Without it the panel no longer reaches Timon, its settings and the home card are gone, page watches stop and agents have no Chrome tools. Your connected profiles, kept pages and watches are kept. Creating a task or an idea from a page needs the Kanban plugin, and giving a taught journey a schedule needs the Triggers plugin: without them the panel says so.
+
 ## Connect Chrome
 
 ### For everyone
@@ -416,7 +418,7 @@ The panel writes down each step as you go:
 
 **Passwords and payment details are never read.** The panel does not read what you type in a password, card number, IBAN or one-time-code field: the step becomes a value that Timon asks you for every time, and nothing about it leaves your tab.
 
-Select **Stop recording** to review the steps. You can rename a step, delete one, add a wait, and turn any typed text into a value Timon asks you for each time (an account name, an order number). Then give the journey a name, pick the agent that should learn it, and select **Save as a skill**. Timon writes the journey into a skill, in readable steps with instructions to replay it, and attaches it to that agent. You can read and edit it from the Skills page of the app (its name starts with `chrome-`). Saving needs an account that may manage skills and agents.
+Select **Stop recording** to review the steps. You can rename a step, delete one, add a wait, and turn any typed text into a value Timon asks you for each time (an account name, an order number). Then give the journey a name, pick the agent that should learn it, and select **Save as a skill**. Timon writes the journey into a skill, in readable steps with instructions to replay it, and attaches it to that agent. You can read and edit it in **Marketplace → Skills** (its name starts with `chrome-`). Saving needs an account that may manage skills and agents.
 
 **Replay.** The steps are a guide, not a script: the agent works in a tab you lend it, looks at the page, and adapts when a button moved or a page is different. When something no longer makes sense (a login wall, a missing element) it tells you and asks. It never types a password or payment detail itself, each site still asks for your approval the first time, and you can stop the lending at any time. **Replay it now** opens a conversation with the tab already lent; send the message and the agent starts.
 

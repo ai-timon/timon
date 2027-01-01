@@ -1,10 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHROME_EXECUTABLE_NAMES, detectChromeBinary, type ChromeProbe } from './chrome-binary.js';
-
-// The Linux and macOS searches split PATH and join paths with the host's own
-// separators: they only run on a POSIX host.
-const POSIX_ONLY = process.platform === 'win32' && 'the Linux and macOS searches use the host separators';
+import { CHROME_EXECUTABLE_NAMES, detectChromeBinary, type ChromeFlavour, type ChromeProbe } from './chrome-binary.js';
 
 /** A fake disk: the files that exist, the symlinks, the first bytes of scripts. */
 function probeOf(files: string[], options: { links?: Record<string, string>; scripts?: Record<string, string> } = {}): ChromeProbe {
@@ -25,7 +21,7 @@ test('Windows: Chrome per machine, then per user, then Edge', () => {
   assert.ok(both.found && both.binary.path === chromeUser && both.binary.flavour === 'chrome');
 });
 
-test('macOS: the system Applications folder, then the one of the account', { skip: POSIX_ONLY }, () => {
+test('macOS: the system Applications folder, then the one of the account', () => {
   const user = '/Users/sam/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const found = detectChromeBinary({ platform: 'darwin', env: {}, homeDir: '/Users/sam', probe: probeOf([user]) });
   assert.ok(found.found && found.binary.path === user);
@@ -34,7 +30,7 @@ test('macOS: the system Applications folder, then the one of the account', { ski
   assert.ok(both.found && both.binary.path === system);
 });
 
-test('Linux: PATH order, Chrome before Edge before Chromium', { skip: POSIX_ONLY }, () => {
+test('Linux: PATH order, Chrome before Edge before Chromium', () => {
   const env = { PATH: '/usr/local/bin:/usr/bin' };
   const chromium = '/usr/bin/chromium';
   const edge = '/usr/bin/microsoft-edge';
@@ -47,7 +43,7 @@ test('Linux: PATH order, Chrome before Edge before Chromium', { skip: POSIX_ONLY
   assert.ok(all.found && all.binary.path === chrome);
 });
 
-test('Linux: a snap or flatpak Chromium is reported as confined, never launched', { skip: POSIX_ONLY }, () => {
+test('Linux: a snap or flatpak Chromium is reported as confined, never launched', () => {
   const env = { PATH: '/usr/bin' };
   const viaLink = detectChromeBinary({ platform: 'linux', env, probe: probeOf(['/usr/bin/chromium'], { links: { '/usr/bin/chromium': '/snap/chromium/3000/usr/lib/chromium-browser/chrome' } }) });
   assert.deepEqual(viaLink, { found: false, reason: 'confined' });
@@ -57,7 +53,7 @@ test('Linux: a snap or flatpak Chromium is reported as confined, never launched'
   assert.deepEqual(flatpak, { found: false, reason: 'confined' });
 });
 
-test('Linux: a confined Chromium does not hide a real Chrome that comes later', { skip: POSIX_ONLY }, () => {
+test('Linux: a confined Chromium does not hide a real Chrome that comes later', () => {
   const env = { PATH: '/usr/bin' };
   const found = detectChromeBinary({ platform: 'linux', env, probe: probeOf(['/usr/bin/chromium', '/opt/google/chrome/chrome'],
     { links: { '/usr/bin/chromium': '/snap/chromium/1/chrome' } }) });
@@ -76,7 +72,47 @@ test('TIMON_CHROME_PATH wins, even a binary under a snap the user vouches for', 
   assert.ok(found.found && found.binary.path === pinned && found.binary.flavour === 'chromium');
 });
 
-test('the detection never carries the path in its user-facing name', { skip: POSIX_ONLY }, () => {
+test('TIMON_CHROME_PATH: the flavour comes from the executable, not from the folders above it', () => {
+  const cases: Array<[NodeJS.Platform, string, ChromeFlavour]> = [
+    ['win32', 'C:\\knowledge\\chrome.exe', 'chrome'],
+    ['win32', 'C:/knowledge/chrome.exe', 'chrome'],
+    ['linux', '/home/edge-user/google-chrome', 'chrome'],
+    ['linux', '/opt/chromium-deps/google-chrome', 'chrome'],
+    ['linux', '/home/edge-user/chromium', 'chromium'],
+    ['linux', '/usr/bin/chromium-browser', 'chromium'],
+    ['linux', '/opt/microsoft/msedge/msedge', 'edge'],
+    ['linux', '/opt/chromium-deps/microsoft-edge-stable', 'edge'],
+    ['win32', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'edge'],
+    ['darwin', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', 'edge'],
+    ['darwin', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'chrome'],
+    ['darwin', '/Applications/Chromium.app/Contents/MacOS/Chromium', 'chromium'],
+    // Chromium's Windows installer names its executable chrome.exe.
+    ['win32', 'C:\\Users\\sam\\AppData\\Local\\Chromium\\Application\\chrome.exe', 'chromium'],
+  ];
+  for (const [platform, file, flavour] of cases) {
+    const found = detectChromeBinary({ platform, env: { TIMON_CHROME_PATH: file }, homeDir: '', probe: probeOf([file]) });
+    assert.ok(found.found, file);
+    assert.equal(found.binary.flavour, flavour, file);
+  }
+});
+
+test('Linux: an earlier PATH folder wins, whichever name the browser has there', () => {
+  const env = { PATH: '/usr/local/bin::/usr/bin' };
+  for (const [early, late] of [
+    ['google-chrome', 'google-chrome-stable'],
+    ['microsoft-edge', 'microsoft-edge-stable'],
+    ['chromium-browser', 'chromium'],
+  ]) {
+    const files = [`/usr/bin/${late}`, `/usr/local/bin/${early}`];
+    const found = detectChromeBinary({ platform: 'linux', env, probe: probeOf(files) });
+    assert.ok(found.found, early);
+    assert.equal(found.binary.path, `/usr/local/bin/${early}`);
+  }
+  const sameFolder = detectChromeBinary({ platform: 'linux', env, probe: probeOf(['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable']) });
+  assert.ok(sameFolder.found && sameFolder.binary.path === '/usr/bin/google-chrome-stable');
+});
+
+test('the detection never carries the path in its user-facing name', () => {
   const found = detectChromeBinary({ platform: 'linux', env: { PATH: '/home/sam/bin' }, probe: probeOf(['/home/sam/bin/google-chrome']) });
   assert.ok(found.found && found.binary.name === 'Google Chrome');
 });

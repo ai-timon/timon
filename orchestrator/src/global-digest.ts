@@ -35,11 +35,21 @@ const OBJECTIVES_TEMPLATE = `# My objectives
 ${OBJECTIVES_PLACEHOLDER}
 `;
 
-/** The template's placeholder, still unfilled. Also recognises the French one
- *  written by daemons before TODO #628: those files are never rewritten. */
+/** Nothing written yet: apart from the title, comments and section headings,
+ *  every line is the template's placeholder. One real objective is enough to make
+ *  the file filled, even with a placeholder left under it. Also recognises the
+ *  French one written by daemons before TODO #628: those files are never rewritten. */
 export function isObjectivesPlaceholder(body: string): boolean {
-  const t = body.trim();
-  return t.endsWith(OBJECTIVES_PLACEHOLDER) || t.endsWith(LEGACY_OBJECTIVES_PLACEHOLDER);
+  const lines = body
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/^#{1,6}[ \t].*$/m, '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const content = lines.filter((line) => !/^#{1,6}\s/.test(line));
+  // Headings below the title and nothing under them: the objectives are the headings.
+  if (!content.length) return lines.length === 0;
+  return content.every((line) => line === OBJECTIVES_PLACEHOLDER || line === LEGACY_OBJECTIVES_PLACEHOLDER);
 }
 
 /** Creates the objectives.md template if it does not exist. Called at boot. */
@@ -57,7 +67,7 @@ function readObjectives(): string | null {
     const raw = readFileSync(OBJECTIVES_FILE, 'utf8');
     // retire titre + commentaires HTML de gabarit
     const body = raw.replace(/<!--[\s\S]*?-->/g, '').replace(/^#.*$/m, '').trim();
-    if (!body || body === OBJECTIVES_PLACEHOLDER || body === LEGACY_OBJECTIVES_PLACEHOLDER) return null;
+    if (!body || isObjectivesPlaceholder(raw)) return null;
     // Generous cap: the objectives are the heart of the digest (the total cap of 2500 bounds
     // the whole). We do not want to trim the strategy before the project cards.
     const cap = 1400;
@@ -127,7 +137,7 @@ export function buildGlobalDigest(now: number = Date.now()): string {
     .sort((a, b) => (b.last_activity ?? 0) - (a.last_activity ?? 0));
   const hot = recent.slice(0, settingNum('TIMON_DIGEST_HOT_MAX'));
   const otherActive = recent.slice(settingNum('TIMON_DIGEST_HOT_MAX'));
-  const dormant = rows.length - recent.length;
+  const dormant = active.length - recent.length;
 
   const objectives = readObjectives();
   const sections: string[] = [];

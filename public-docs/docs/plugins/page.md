@@ -9,6 +9,18 @@ The supplied `plugin-page` registers `/example` and opens `example.widget` as a 
 
 Opening the declared route reaches the app's catch-all and renders the keyed entry without rebuilding the app.
 
+To put the page in the side menu, also declare `nav.item` and register it with the same route as its key. Draw the entry with `NavLink` from `@timon/ui` (API 15) rather than a button or a link of your own: it folds to its icon with the menu, lights on its page and can be moved or hidden like the product's entries. `plugin-hello` does it:
+
+```js
+import { NavLink } from '@timon/ui'
+
+const HelloNav = () => h(NavLink, { href: '/hello', label: 'Hello', icon: HelloIcon })
+
+ctx.slots.register({ slot: 'nav.item', key: '/hello' }, HelloNav)
+```
+
+See [Slots](slots.md) for the contract of `nav.item`.
+
 The product's routes are reserved, together with every path below them: `/chat`, `/settings`, `/kanban`, `/workflows/…` and the other pages of the app, even when the module that serves one is switched off. A manifest whose `route` falls under one is refused at install, and registering such a key in `page` throws. The `page` key must be a path starting with `/`. Pick a route named after your plugin, such as `/acme`; a route that only starts like a product word, such as `/kanban-pro`, is yours.
 
 ## Standalone apps
@@ -85,7 +97,7 @@ On macOS the installed app is an application of its own, in `~/Applications/Timo
 
 Whatever the manifest says, the window's page may write to the clipboard but never read it, and gets neither the microphone nor the camera, even where Timon's own window has them: a page that needs them keeps working in Timon. A frame of another origin inside your page gets nothing.
 
-Installing, renaming and uninstalling an app is the person's decision alone: they install it from your plugin's sheet with *Install as an app*, pick its name and logo, and Timon writes the launcher. *Uninstall as an app* removes the app and its launcher only: your plugin stays installed. Neither your plugin nor a mission can install, change or list the apps; inside the window, `useStandaloneApp()` is all your page sees of its own.
+Installing, renaming and uninstalling an app is the person's decision alone: they install it from the **Settings** tab of your plugin's page with *Install as an app*, pick its name and logo, and Timon writes the launcher. *Uninstall as an app* removes the app and its launcher only: your plugin stays installed. Neither your plugin nor a mission can install, change or list the apps; inside the window, `useStandaloneApp()` is all your page sees of its own.
 
 ## Layout authors
 

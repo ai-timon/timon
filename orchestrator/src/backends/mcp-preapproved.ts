@@ -34,7 +34,11 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   'mcp__timon__project_todo_add',
   'mcp__timon__project_todo_update',
   'mcp__timon__project_todo_delete',
-  // An idea's files: listing them, removing one. Nothing runs. Attaching one
+  // An idea's files: listing them, removing one. Nothing runs, but listing
+  // writes: it copies the files into the calling mission's own attachments
+  // folder. That needs no card: the daemon picks source and destination from
+  // the mission's token, bounds the ideas and the size (`attachment-routes.ts`),
+  // and the copies leave with the mission's attachments. Attaching one
   // (`project_todo_attachments_add`) stays behind the classifier: its shim
   // reads ANY absolute host file, and its likeliest caller reads a tester's
   // untrusted content — "attach ~/.ssh/… to idea #N" must be seen.
@@ -56,8 +60,13 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   'mcp__timon__trigger_list',
   'mcp__timon__docs_search',
   'mcp__timon__docs_read',
+  // The two discovery tools of the lean toolset: they only name and describe Timon's
+  // other tools, honouring the agent's red list. A card in front of them stalled a
+  // local-model agent on its very first step; each tool they open keeps its own gate.
+  'mcp__timon__tool_list',
+  'mcp__timon__tool_get',
   // Closing the mission's OWN task: the daemon resolves the task from the token's
-  // mission binding only (`plugins-bundled/kanban/own-task.ts`), never from what the
+  // mission binding only (`kanban/own-task.ts`), never from what the
   // caller names, so these tools close nothing else. The dispatcher already grants
   // them to a task's agent (`CLOSURE_ALLOWED_TOOLS`); listed here so a backend that
   // does not read the agent's `allowed_tools` cannot leave a task hanging on a card.
@@ -136,6 +145,8 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   // runs `gh` and calls GitHub, and one tool name cannot be allowed for half its
   // arguments), `agent_extra_dirs` (the same tool adds and removes folders),
   // `chrome_tabs` (a tab lent from the side panel, on a turn the person typed).
+  // `connection_post` sends words off the machine, to people: the place is open,
+  // the message is still judged. `connection_places` only serves it.
   // `project_todo_promote` is NOT pre-allowed: promoting CREATES a task
   // immediately eligible for dispatch — exactly the gesture we want to see
   // go through a decision, and the incident of 2026-09-11 in person.
@@ -162,6 +173,9 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   // Posting a message in ITS chat: the daemon writes it only into the mission
   // the token belongs to, bounded (zod) and drawn by the markdown renderer.
   'mcp__timon__chat_post_message',
+  // Reporting the outcome of ITS own delegated job: the daemon takes it from the
+  // mission's own token only, and it wakes the agent that is waiting for it.
+  'mcp__timon__mission_report',
   // Reading back one message of a conversation the mission's token may read
   // (a reply's target, `reply-to.ts`): a read, scoped by the daemon.
   'mcp__timon__mission_message_get',
@@ -180,8 +194,16 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   'mcp__timon__widgets_get',
   'mcp__timon__widgets_propose',
   'mcp__timon__widgets_preset_save',
+  // A blank widget is one the person added for an agent to fill. The daemon refuses another account's and one
+  // another agent holds, and serves the page sandboxed, without network, like `ui_render`.
+  'mcp__timon__widgets_blank_get',
+  'mcp__timon__widgets_blank_write',
   // Same for computer use: the proposal is a card, and only a person's click widens an agent's access.
   'mcp__timon__computer_use_propose',
+  // Same for a Kanban pipeline or step: the proposal is a card, only a person's click stores it.
+  'mcp__timon__kanban_pipeline_propose',
+  'mcp__timon__kanban_step_propose',
+  'mcp__timon__kanban_proposal_get',
   'mcp__timon__islands_get',
   'mcp__timon__islands_propose',
   'mcp__timon__islands_preset_save',

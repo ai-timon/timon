@@ -1,8 +1,9 @@
 /**
  * Which model titles a conversation (TODO #358, part C): the account's choice
  * wins over the instance setting, which wins over the shipped `auto`; a backend
- * served remotely is refused; an account never reads nor writes another's
- * choice; a value outside the eligible list is a 400.
+ * served remotely is refused, one driven through a session is not; an account
+ * never reads nor writes another's choice; a value outside the eligible list
+ * is a 400.
  *
  * `npm test -- src/mission-title-model.test.ts`
  */
@@ -29,9 +30,12 @@ const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth
 const { registerRoutes } = await import('./plugins-bundled/missions/routes.js');
 const { dbApi } = await import('./db.js');
 const { SESSION_COOKIE, hashSessionToken, issueSessionToken } = await import('./users/session.js');
-const { registerDialect, registerProfile } = await import('./backends/registry.js');
+const { activeProfiles, registerDialect, registerProfile } = await import('./backends/registry.js');
+const { getBackend } = await import('./backends/index.js');
+const { refreshModels } = await import('./backends/model-discovery.js');
 const { invalidateSettingsCache } = await import('./settings.js');
 const { memoryDialect } = await import('../tests/helpers/example-dialects.js');
+const { stubCliBinaries } = await import('../tests/helpers/official-providers.js');
 const {
   effectiveTitleModel, instanceTitleModel, lightestModel, parseTitleModelChoice, resolveMissionTitleLlm,
   serializeTitleModelChoice, titleBackends, titleChoiceRefusal,
@@ -41,6 +45,9 @@ const {
 registerDialect('title-model-test', 'memory-remote', memoryDialect);
 registerProfile('title-model-test', { id: 'faraway', dialect: 'memory-remote', label: 'Far away', defaultModel: null, models: [], env: {} });
 invalidateSettingsCache();
+
+// A backend driven through a session (ACP), active only with its CLI on the PATH.
+await stubCliBinaries('agy');
 
 const TOKEN = 'witness-title-model-daemon-token';
 const app = express();
@@ -85,6 +92,28 @@ test('a choice is one string: auto, off, or backend:model split at the first col
   assert.deepEqual(parseTitleModelChoice('ollama:qwen3:8b'), { kind: 'model', backend: 'ollama', model: 'qwen3:8b' });
   assert.deepEqual(parseTitleModelChoice(':x'), { kind: 'auto' }, 'a malformed string never names a backend');
   assert.equal(serializeTitleModelChoice({ backend: 'claude', model: 'haiku' }), 'claude:haiku');
+});
+
+// Before any test that lists the backends: that read asks each agent for its models, and this one gives the answer itself.
+test('a session-driven backend titles: it is eligible, a model it serves is accepted, auto stays on it', async (t) => {
+  t.after(() => { dbApi.userMissionTitleModelSet(ada.id, null); });
+  assert.equal(typeof getBackend('antigravity').openSession, 'function', 'the backend under test is driven through a session');
+
+  // Its models are not known yet: `null` leaves the choice to the agent, the title does not move to another backend.
+  dbApi.userMissionTitleModelSet(ada.id, 'auto');
+  assert.deepEqual(resolveMissionTitleLlm(missionOf(ada.id, 'antigravity')), { backend: 'antigravity', model: null });
+
+  const antigravity = activeProfiles().find((entry) => entry.profile.id === 'antigravity');
+  assert.ok(antigravity);
+  await refreshModels(antigravity.profile, true, async () => ['gemini-flash']);
+  assert.deepEqual(resolveMissionTitleLlm(missionOf(ada.id, 'antigravity')), { backend: 'antigravity', model: 'gemini-flash' });
+  assert.equal(titleChoiceRefusal({ backend: 'antigravity', model: 'gemini-flash' }), null);
+  assert.equal(titleChoiceRefusal({ backend: 'antigravity', model: 'no-such-model' })?.code, 'unknown_model');
+  dbApi.userMissionTitleModelSet(ada.id, 'antigravity:gemini-flash');
+  assert.deepEqual(resolveMissionTitleLlm(missionOf(ada.id, 'claude')), { backend: 'antigravity', model: 'gemini-flash' });
+
+  const view = titleBackends().find((b) => b.id === 'antigravity');
+  assert.deepEqual([view?.eligible, view?.reason], [true, undefined]);
 });
 
 test('auto picks the lightest tier of the backend; a remote backend is not eligible', () => {

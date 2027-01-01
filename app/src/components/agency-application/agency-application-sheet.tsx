@@ -143,7 +143,7 @@ export function AgencyApplicationSheet({ open, onOpenChange, accountEmail, onSen
             <select
               id={id('country')} name="country" autoComplete="country"
               value={draft.country} onChange={(event) => change('country', event.target.value)} {...describe('country')}
-              className="flex h-9 w-full rounded-md border border-input bg-muted/40 px-3 py-1 text-base focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm [@media_(pointer:coarse)]:text-[16px]"
+              className="flex h-9 w-full rounded-md border border-input bg-field/40 px-3 py-1 text-base focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm [@media_(pointer:coarse)]:text-[16px]"
             >
               <option value="">{t('agencyApplication.countryPlaceholder')}</option>
               {countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
@@ -174,7 +174,7 @@ export function AgencyApplicationSheet({ open, onOpenChange, accountEmail, onSen
           {failure && <p role="alert" className="text-[13px] text-destructive">{failure}</p>}
         </form>
         <SheetFooter className="gap-2 px-6 pb-6 pt-2">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>{t('agencyApplication.cancel')}</Button>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} data-agency-cancel>{t('agencyApplication.cancel')}</Button>
           <Button type="submit" form={formId} disabled={busy} data-agency-submit>
             {busy ? t('agencyApplication.sending') : t('agencyApplication.submit')}
           </Button>

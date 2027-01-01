@@ -7,6 +7,11 @@
     "widgetZone": {
       "title": "Widgets"
     },
+    "pageColumn": {
+      "title": "Columna",
+      "home": "Volver a poner junto a la página",
+      "absent": "Esta columna pertenece a una página que no está abierta aquí. Ciérrala o abre la página al lado."
+    },
     "widgetCard": {
       "title": "Widget",
       "missing": "El widget {widget} no está disponible aquí."
@@ -21,9 +26,11 @@
     },
     "tabs": "Pestañas de la isla",
     "close": "Cerrar",
+    "closeIsland": "Cerrar esta isla",
     "closeTab": "Cerrar {title}",
     "detach": "Abrir en una ventana",
     "resize": "Redimensionar",
+    "resizeLine": "Arrastra en cualquier dirección para mover ambas líneas",
     "unavailable": "Contenido no disponible — {plugin}",
     "refused": {
       "maxIslands": "8 islas como máximo",
@@ -45,7 +52,12 @@
       "root": "{title} se abrió en el borde del espacio de trabajo",
       "closed": "{title} cerrado",
       "float": "{title} se abrió como ventana emergente",
-      "minimized": "{title} minimizado"
+      "minimized": "{title} minimizado",
+      "between": "{title} se insertó entre dos islas",
+      "shown": "{title}, {position} de {count}",
+      "swap": "{title} se intercambió con {target}",
+      "column": "{title} se colocó en la columna lateral",
+      "slot": "{title} se colocó en el espacio vacío"
     },
     "openIn": {
       "menu": "Abrir en una división",
@@ -71,16 +83,30 @@
       "top": "Apilar encima de {target}",
       "bottom": "Apilar debajo de {target}",
       "center": "Añadir una pestaña a {target}",
-      "root": {
-        "left": "Nueva columna a la izquierda",
-        "right": "Nueva columna a la derecha",
-        "top": "Nueva fila arriba",
-        "bottom": "Nueva fila abajo"
+      "stack": "Apilar en pestañas con {target}",
+      "column": {
+        "left": "Columna lateral a la izquierda",
+        "right": "Columna lateral a la derecha"
       },
-      "float": "Abrir como ventana emergente (Alt)"
+      "swap": "Intercambiar con {target}",
+      "slot": "Colocar aquí",
+      "root": {
+        "left": "Columna a toda la altura, a la izquierda",
+        "right": "Columna a toda la altura, a la derecha",
+        "top": "Fila a todo el ancho, arriba",
+        "bottom": "Fila a todo el ancho, abajo"
+      },
+      "float": "Abrir como ventana emergente (Alt)",
+      "between": {
+        "column": "Insertar entre los dos, en esta columna",
+        "row": "Insertar entre los dos, uno al lado del otro"
+      }
     },
     "drag": {
-      "island": "Arrastra para mover esta isla"
+      "island": "Arrastra para mover esta isla",
+      "popup": "Arrastra para mover esta ventana emergente. Mantén pulsada la tecla Mayús al arrastrar para acoplarla.",
+      "dockKey": "Mayús para acoplar",
+      "dockEdge": "Lleva a una isla o a un borde para acoplar"
     },
     "chat": {
       "title": "Chat",
@@ -111,8 +137,8 @@
       "gone": "la disposición \"{name}\" se eliminó, no se cambió nada",
       "stale": "Esta disposición se eliminó después de la propuesta: no se cambió nada."
     },
-    "menu": "Acciones de la isla",
     "move": {
+      "island": "Mover esta isla",
       "keys": "M: mover esta pestaña · Shift+M: mover la isla",
       "start": "Moviendo {title}. Las flechas eligen la isla, Tab el lugar, Enter lo suelta, Escape cancela.",
       "hint": "Flechas: isla · Tab: lugar · Enter: soltar · Esc: cancelar",
@@ -120,6 +146,11 @@
     },
     "file": {
       "title": "Archivo"
+    },
+    "slot": {
+      "label": "Espacio vacío",
+      "close": "Cerrar este espacio vacío",
+      "closed": "Espacio vacío cerrado"
     },
     "popup": {
       "open": "Abrir {title} como ventana emergente",
@@ -130,6 +161,10 @@
       "minimize": "Minimizar",
       "restore": "Mostrar {title} de nuevo",
       "minimized": "Ventanas emergentes minimizadas"
+    },
+    "header": {
+      "hide": "Ocultar encabezado",
+      "show": "Mostrar siempre el encabezado"
     },
     "glass": {
       "menu": "Cristal",
@@ -157,13 +192,6 @@
       "earlier": "Mover {title} a la izquierda",
       "later": "Mover {title} a la derecha",
       "moved": "{title} movido"
-    }
-  },
-  "terminal": {
-    "island": {
-      "marker": "Abrir en el espacio de trabajo",
-      "openedThere": "Esta sesión está abierta en el espacio de trabajo.",
-      "show": "Mostrar"
     }
   }
 }

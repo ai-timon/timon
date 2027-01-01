@@ -12,7 +12,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { checkCwd, cwdProblem } from './cwd-check.js';
 import { basename, join, normalize, resolve, sep } from 'node:path';
 import { agentDir } from './paths.js';
-import { execFileHost } from './host/index.js';
+import { execFileHost, getHost } from './host/index.js';
 import { apiError } from './api-error.js';
 import { GitReadCache, invalidateGitReads } from './git-read-cache.js';
 
@@ -165,7 +165,15 @@ async function readGitInfo(cwd: string | null, projectCwd: string | null | undef
     !sameFolder && projectCwd && checkCwd(projectCwd).ok ? gitFact(projectCwd, ['rev-parse', '--git-common-dir']) : Promise.resolve(null),
   ]);
   if (!inside) return empty;
-  const worktree = gitDir && commonDir && gitDir !== commonDir ? basename(gitDir) : null;
+  // Either path may be relative to `cwd`: from a subfolder of the main checkout
+  // git prints an absolute git dir and a relative common dir, so the two are
+  // compared resolved. The name shown keeps its case, which `canonical()` drops
+  // on Windows.
+  const resolvedCommonDir = commonDir ? canonical(resolve(cwd, commonDir)) : null;
+  const resolvedGitDir = gitDir ? resolve(cwd, gitDir) : null;
+  const worktree = resolvedGitDir && resolvedCommonDir && canonical(resolvedGitDir) !== resolvedCommonDir
+    ? basename(resolvedGitDir)
+    : null;
 
   const info: GitInfo = {
     repo: true,
@@ -179,10 +187,31 @@ async function readGitInfo(cwd: string | null, projectCwd: string | null | undef
     // `--git-common-dir` may be relative to the folder it was asked from.
     // A project with no folder or no repository has no branch of the agent's
     // either: the agent is elsewhere.
-    info.foreignRepo = !commonDir || !projectCommonDir || !projectCwd
-      || canonical(resolve(cwd, commonDir)) !== canonical(resolve(projectCwd, projectCommonDir));
+    info.foreignRepo = !resolvedCommonDir || !projectCommonDir || !projectCwd
+      || resolvedCommonDir !== canonical(resolve(projectCwd, projectCommonDir));
   }
   return info;
+}
+
+/**
+ * The repository `cwd` belongs to, as one comparable path: its
+ * `--git-common-dir`, the same for the main checkout, a linked worktree and a
+ * subfolder of either, made canonical (`canonical()`). Null when the folder is
+ * missing, is no repository, or git cannot say. Synchronous: the Kanban
+ * pipeline availability (`pipeline-step-runner.ts`) is judged in request
+ * handlers and in the dispatcher's tick, which are synchronous there.
+ */
+export function repositoryOfSync(cwd: string | null | undefined): string | null {
+  if (!cwd || !checkCwd(cwd).ok) return null;
+  try {
+    const r = getHost().exec('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+      cwd, timeout: GIT_READ_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const dir = r.code === 0 ? r.stdout.trim() : '';
+    return dir ? canonical(resolve(cwd, dir)) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Sums `git diff --numstat`: `added<TAB>removed<TAB>path` per file, `-`

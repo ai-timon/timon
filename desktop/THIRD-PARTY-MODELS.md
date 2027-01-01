@@ -46,3 +46,22 @@ The ONNX files Timon downloads are an int8 export made for sherpa-onnx by a
 third party (csukuangfj2 on Hugging Face) from the upstream model; Timon does
 not modify them.
 ```
+
+## TinyASR (experimental)
+
+Offered by the built-in TinyASR plugin, which downloads it itself, at a pinned
+revision and checked against its pinned sha256, when the user asks for a
+language.
+
+- Upstream: TinyASR, recognizer and models — <https://github.com/dkaraush/tinyasr>, <https://huggingface.co/TelegramMessenger/TinyASR>
+- Files: `tinyasr.wasm`, `en-es-it-pt.tzf.gz`, `fr-de.tzf.gz`, unmodified
+- Licence: Apache License, Version 2.0 (Apache-2.0) — <https://www.apache.org/licenses/LICENSE-2.0>
+- Training data: primarily YODAS v3 by ESPnet, Creative Commons Attribution 3.0 (CC-BY-3.0) — <https://creativecommons.org/licenses/by/3.0/>
+
+## Silero VAD
+
+The voice detector TinyASR uses, downloaded with it.
+
+- Upstream: Silero Team, Silero VAD — <https://github.com/snakers4/silero-vad>
+- Files: `silero_vad.onnx.gz`, from the TinyASR model repository, unmodified
+- Licence: MIT (MIT) — <https://github.com/snakers4/silero-vad/blob/master/LICENSE>

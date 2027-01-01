@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Package, TriangleAlert, X } from 'lucide-react';
 import { ProjectBadge } from '@/components/project-badge';
+import { mcpGiven, toggledMcp } from '@/lib/mcp-grant';
 import { agentToOpen } from '@/lib/main-agent';
 import { RoleManager } from '@/components/role-manager';
 import { Button } from '@/components/ui/button';
@@ -29,12 +30,11 @@ import { agentPermissionMode, PermissionModeField } from './permission-mode-fiel
 import { AgentApprovals } from '@/components/agent-editor/agent-approvals';
 import { BackendLimitsBadge } from '@/components/backend-limits-badge';
 import { t } from '@/lib/i18n';
+import { accountConnectorsBlocked, type AccountConnectorsState } from '@/lib/account-connectors';
 import { ComputerJournal } from './computer-use-setup';
 import { ComputerUseTarget } from './computer-use-target';
-import { ComputerUseApps } from './computer-use-apps';
-import { ComputerUseAllApps } from './computer-use-all-apps';
-import { ComputerUseMode } from './computer-use-mode';
-import { computerAppMode, excludedAppsToSave, normalizeAllowedApps, normalizeExcludedApps, type AllowedApp, type ComputerAppMode } from '@/lib/computer-use';
+import { ComputerUseLevelRow } from './computer-use-level';
+import { computerUseLevel, type ComputerUseLevel } from '@/lib/computer-use';
 import { isValidAgentName, normalizeAgentName } from '@/lib/agent-name-rule';
 import { formatDate } from '@/lib/intl';
 import { packOrigin, provenanceByAgent, usePackInstallations } from '@/lib/team-packs';
@@ -45,6 +45,7 @@ import { agentLabel } from '@/lib/agent-label';
 import { agentSaveWarnings } from '@/lib/agent-save-warnings';
 import { BRAND } from '@/lib/brand';
 import { IdentityDocs } from '@/components/agent-editor/identity-docs';
+import { localLlmAfterPick } from '@/components/agent-editor/local-llm-default';
 import { ThinkingSlider, keepEffort } from '@/components/agent-editor/thinking-slider';
 import { thinkingBarFor, thinkingValues } from '@/lib/thinking-bar';
 import { AgentInjectionsTab } from '@/plugins-client/agent-injections/injections-tab';
@@ -83,8 +84,10 @@ import { deleteAgentAfterConfirm } from '@/components/agent-editor/delete-agent'
 import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { RoleSvg } from '@/components/role-svg';
 import { useCapabilities } from '@/lib/capabilities';
+import { useBuiltInBrowser } from '@/lib/native-browser';
 import { builtinMcpServers } from './builtin-mcp';
 import { sharedGet } from '@/lib/shared-read';
+import { installedHref } from '@/lib/plugins-routes';
 import { latestAnswers } from '@/lib/latest-answers';
 
 type AgentSummary = {
@@ -119,17 +122,12 @@ type AgentSummary = {
   directives?: string | null;
   /** Injects the cross-project digest (hot projects + goals) at spawn. */
   global_context?: boolean;
-  /** Lets the agent drive the desktop's mouse and keyboard (absent = off). */
-  computer_use?: boolean;
-  /** The applications the agent may click and type in (absent or empty = none). */
-  computer_use_apps?: (string | { app: string; mode: ComputerAppMode })[];
-  computer_use_mode?: ComputerAppMode;
+  /** 'bare' = local-LLM mode: lean prompt and toolset (absent = 'full'). */
+  prompt_mode?: 'full' | 'bare';
+  /** What the agent may do with the whole computer (absent = off); only a person changes it. */
+  computer_use?: ComputerUseLevel;
   /** Device id of the computer it controls; absent: the one the daemon runs on. */
   computer_use_machine?: string | null;
-  /** Every application but the excluded ones (absent = off); only a person turns it on. */
-  computer_use_all_apps?: boolean;
-  /** Never driven while all applications are allowed; the daemon serves the defaults until a person edits them. */
-  computer_use_excluded_apps?: string[];
   /** Explicit manager (the canvas sets it) and team of bots (an id). */
   reports_to?: string | null;
   team?: string | null;
@@ -196,6 +194,8 @@ type McpSummary = {
    *  Other/undefined = TIMON-managed (stdio/http defined in /mcp), opt-in
    *   via mcp_servers. */
   source?: string;
+  /** 'all' = given to all of Timon: on unless excluded, like the externals. */
+  scope?: 'all' | 'agents';
 };
 
 type Draft = {
@@ -230,13 +230,11 @@ type Draft = {
   role: string;
   /** Injects the cross-project digest at spawn (business agents / _main). */
   globalContext: boolean;
-  computerUse: boolean;
-  computerUseApps: AllowedApp[];
-  computerUseMode: ComputerAppMode;
+  /** Local-LLM mode: the agent launches with the lean `bare` prompt. */
+  localLlm: boolean;
+  computerUse: ComputerUseLevel;
   /** '' = this computer. */
   computerUseMachine: string;
-  computerUseAllApps: boolean;
-  computerUseExcludedApps: string[];
 };
 
 /** Auto-derive project slug from a cwd. Mirrors orchestrator helper. */
@@ -355,12 +353,9 @@ function toDraft(a: AgentSummary): Draft {
     look: lookOfAgent({ look: a.look, role: a.role }),
     role: a.role || '',
     globalContext: a.global_context ?? false,
-    computerUse: a.computer_use ?? false,
-    computerUseApps: normalizeAllowedApps(a.computer_use_apps, computerAppMode(a.computer_use_mode)),
-    computerUseMode: computerAppMode(a.computer_use_mode),
+    localLlm: a.prompt_mode === 'bare',
+    computerUse: computerUseLevel(a.computer_use),
     computerUseMachine: a.computer_use_machine ?? '',
-    computerUseAllApps: a.computer_use_all_apps === true,
-    computerUseExcludedApps: normalizeExcludedApps(a.computer_use_excluded_apps),
   };
 }
 
@@ -411,11 +406,14 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   const catalog = useBackendCatalog();
   // The built-in MCP servers a module brings only show while it runs.
   const caps = useCapabilities();
+  const builtInBrowser = useBuiltInBrowser();
   // The cwd is read by the active machine's daemon (TIM-0136).
   const directoryPicker = useDirectoryPicker();
   const [agents, setAgents] = useState<AgentSummary[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [mcpServers, setMcpServers] = useState<McpSummary[]>([]);
+  // The global switch over the claude.ai account connectors: it holds over each agent's picks.
+  const [connectorsBlocked, setConnectorsBlocked] = useState(false);
   const [roles, setRoles] = useState<RoleSpec[]>([]);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [teams, setTeams] = useState<{ id: string; name: string; color: string | null }[]>([]);
@@ -459,8 +457,10 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   const draftBackend = asBackend(draft?.backend);
   const subscription = catalog.backends.find((b) => b.id === draftBackend)?.subscription;
   const modelPick = agentModelPick(catalog, draftBackend, draft?.model);
-  const ownPermissions = managesOwnPermissions(catalog, draftBackend);
-  const permissionHintId = permissionHintKey(catalog, draftBackend);
+  const ownPermissions = managesOwnPermissions(catalog, draftBackend, draft?.model ?? '');
+  const permissionHintId = !ownPermissions && managesOwnPermissions(catalog, draftBackend)
+    ? 'editPage.permissionHintFree'
+    : permissionHintKey(catalog, draftBackend);
   const readsOnDemand = canReadSkillOnDemand(capabilitiesFor(catalog, draftBackend));
   const shownWeights = skillWeights ? weightsOnBackend(skillWeights, readsOnDemand, skillsPreview) : null;
   const permissionHint = permissionHintId ? t(permissionHintId) : null;
@@ -503,7 +503,10 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     // Skills are not read here: the effect on the draft's folder owns that
     // list (it adds the project's own), and an answer without the folder
     // landing after it would take them away.
-    catalog<McpSummary>('/api/ui/mcp', (j) => j.servers, setMcpServers);
+    catalog<McpSummary>('/api/ui/mcp', (j) => {
+      setConnectorsBlocked(accountConnectorsBlocked(j.account_connectors as AccountConnectorsState | undefined));
+      return j.servers;
+    }, setMcpServers);
     catalog<RoleSpec>('/api/ui/agent-roles', (j) => j.roles, setRoles);
     catalog<ProjectSummary>('/api/ui/projects', (j) => j.projects, setProjects);
     catalog<{ id: string; name: string; color: string | null }>('/api/ui/teams', (j) => j.teams, setTeams);
@@ -901,25 +904,12 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     updateDraft(list, next);
   }
 
-  /** Generic toggle for an MCP server. Externals (claude.ai) are enabled
-   *  by default → flipped in excludedMcp (opt-out). Internals
-   *  (TIMON-managed) are disabled by default → flipped in mcpServers
-   *  (opt-in). Mirrors the same logic in chat-client.tsx toggleMcp(). */
   function toggleMcp(id: string) {
-    if (!draft) return;
     const m = mcpServers.find((x) => x.id === id);
-    const external = m?.source === 'claude_ai' || m?.transport_type === 'external';
-    if (external) {
-      const ex = draft.excludedMcp.includes(id)
-        ? draft.excludedMcp.filter((x) => x !== id)
-        : [...draft.excludedMcp, id];
-      updateDraft('excludedMcp', ex);
-    } else {
-      const cur = draft.mcpServers.includes(id)
-        ? draft.mcpServers.filter((x) => x !== id)
-        : [...draft.mcpServers, id];
-      updateDraft('mcpServers', cur);
-    }
+    if (!draft || !m) return;
+    const next = toggledMcp(m, { mcp_servers: draft.mcpServers, excluded_mcp_servers: draft.excludedMcp });
+    if (next.mcp_servers) updateDraft('mcpServers', next.mcp_servers);
+    if (next.excluded_mcp_servers) updateDraft('excludedMcp', next.excluded_mcp_servers);
   }
 
   async function save() {
@@ -996,16 +986,12 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           role: draft.role || 'coder',
           reasoningEffort: draft.reasoningEffort || undefined,
           global_context: draft.globalContext || undefined,
-          // Always sent: an absent key keeps the stored value, so switching it off must say `false`.
+          // Always sent so that switching the mode off reaches the daemon.
+          prompt_mode: draft.localLlm ? 'bare' : 'full',
+          // Always sent: an absent key keeps the stored level, so switching it off must say `off`.
           computer_use: draft.computerUse,
-          // Always sent too: an empty list must say so, or the stored one is kept.
-          computer_use_apps: draft.computerUseApps,
-          computer_use_mode: draft.computerUseMode,
           // Always sent: back to this computer must say null, or the stored target is kept.
           computer_use_machine: draft.computerUseMachine || null,
-          computer_use_all_apps: draft.computerUseAllApps,
-          // null while the list is the default one: the agent keeps following the product's defaults.
-          computer_use_excluded_apps: excludedAppsToSave(draft.computerUseExcludedApps),
           // Left out otherwise: the daemon keeps the line drawn on the canvas.
           ...(dropsManager ? { reports_to: null } : {}),
         },
@@ -1152,7 +1138,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
             {fromPack && (
               <p className="m-0 mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                 <Link
-                  href={`/plugins?t=team&q=${encodeURIComponent(fromPack.id)}`}
+                  href={installedHref({ q: fromPack.id, t: 'team' })}
                   className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 font-medium text-primary hover:bg-primary/15"
                 >
                   <Package className="size-3" aria-hidden />
@@ -1200,7 +1186,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                 className={cn(
                   'shrink-0 whitespace-nowrap rounded-md px-3.5 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.1em] transition-all',
                   tab === step
-                    ? 'bg-background text-foreground shadow'
+                    ? 'bg-field-page text-foreground shadow'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -1392,7 +1378,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   onChange={(picked) => {
                     if (!picked) return;
                     const values = thinkingValues(thinkingBarFor(catalog, picked.backend, picked.model));
-                    setDraft((d) => (d ? { ...d, backend: picked.backend, model: picked.model, reasoningEffort: keepEffort(d.reasoningEffort, values) } : d));
+                    setDraft((d) => (d ? { ...d, backend: picked.backend, model: picked.model, reasoningEffort: keepEffort(d.reasoningEffort, values), localLlm: localLlmAfterPick(d.localLlm, wantsNew, d.backend, picked.backend) } : d));
                     setDirty(true);
                   }}
                 />
@@ -1475,9 +1461,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   )}
                 </div>
               </FormRow>
-              <FormRow label={t('browserPanel.native.profile')} hint={t('browserPanel.native.profileHint')}>
+              {builtInBrowser && <FormRow label={t('browserPanel.native.profile')} hint={t('browserPanel.native.profileHint')}>
                 <BrowserProfileSelect value={draft.browserProfileId} onChange={(value) => updateDraft('browserProfileId', value)} />
-              </FormRow>
+              </FormRow>}
               {/* Saved on their own, not with the draft: the daemon keeps them
                   behind a door of their own, which a person opens. */}
               {!wantsNew && selected?.name ? <AgentFoldersSection agents={[selected.name]} /> : null}
@@ -1553,6 +1539,20 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   </div>
                 )}
               </FormRow>
+              <FormRow label={t('editPage.localLlm')}>
+                <label className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 px-3.5 py-3">
+                  <Switch
+                    checked={draft.localLlm}
+                    onCheckedChange={(v) => updateDraft('localLlm', v)}
+                  />
+                  <div className="leading-tight">
+                    <div className="text-[13px] font-medium">{t('editPage.localLlmToggle')}</div>
+                    <div className="mt-0.5 text-[11.5px] text-muted-foreground">
+                      {t('editPage.localLlmHint')}
+                    </div>
+                  </div>
+                </label>
+              </FormRow>
               <FormRow label={t('editPage.globalContext')}>
                 <label className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 px-3.5 py-3">
                   <Switch
@@ -1589,7 +1589,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   {saveWarnings.map((warning) => (
                     <p
                       key={warning}
-                      className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200"
+                      className="flex items-start gap-1.5 rounded-md bg-warning/10 px-2.5 py-2 text-[12px] text-warning"
                     >
                       <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                       <span>{warning}</span>
@@ -1622,46 +1622,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                 />
               </FormRow>
               <FormRow label={t('editPage.computerUse')} hint={t('editPage.computerUseNeedsDesktop')}>
-                <label className="flex items-start gap-3 rounded-lg bg-muted/30 px-3.5 py-3">
-                  <Switch
-                    checked={draft.computerUse}
-                    onCheckedChange={(v) => updateDraft('computerUse', v)}
-                    aria-label={t('editPage.computerUseToggle')}
-                    data-computer-use-switch
-                  />
-                  <div className="leading-tight">
-                    <div className="text-[13px] font-medium">{t('editPage.computerUseToggle')}</div>
-                    <div className="mt-0.5 text-[11.5px] text-muted-foreground">{t('editPage.computerUseHint')}</div>
-                    <ul className="mt-1.5 list-disc pl-4 text-[11.5px] text-muted-foreground">
-                      <li>{t('editPage.computerUseMac')}</li>
-                      <li>{t('editPage.computerUseLinux')}</li>
-                    </ul>
-                  </div>
-                </label>
-                {draft.computerUse && <ComputerUseTarget machine={draft.computerUseMachine} onChange={(next) => updateDraft('computerUseMachine', next)} />}
-                {draft.computerUse && draft.name && <ComputerJournal agent={draft.name} />}
-                {draft.computerUse && <ComputerUseMode value={draft.computerUseMode} onChange={(next) => updateDraft('computerUseMode', next)} />}
-                {draft.computerUse && (
-                  <ComputerUseAllApps
-                    enabled={draft.computerUseAllApps}
-                    onEnabledChange={(next) => updateDraft('computerUseAllApps', next)}
-                    mode={draft.computerUseMode}
-                    onModeChange={(next) => updateDraft('computerUseMode', next)}
-                    excluded={draft.computerUseExcludedApps}
-                    onExcludedChange={(next) => updateDraft('computerUseExcludedApps', next)}
-                  />
-                )}
-                {draft.computerUse && <ComputerUseApps values={draft.computerUseApps} defaultMode={draft.computerUseMode} allApps={draft.computerUseAllApps} onChange={(next) => updateDraft('computerUseApps', next)} />}
-                {draft.computerUse && (
-                  <p
-                    role="note"
-                    data-computer-use-warning
-                    className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200"
-                  >
-                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                    <span>{t('editPage.computerUseWarning')}</span>
-                  </p>
-                )}
+                <ComputerUseLevelRow value={draft.computerUse} onChange={(next) => updateDraft('computerUse', next)} shared={!!draft.computerUseMachine} />
+                {draft.computerUse !== 'off' && <ComputerUseTarget machine={draft.computerUseMachine} onChange={(next) => updateDraft('computerUseMachine', next)} />}
+                {draft.computerUse !== 'off' && draft.name && <ComputerJournal agent={draft.name} />}
               </FormRow>
               {selected?.name && (
                 <FormRow label={t('agentApprovals.title')} hint={t('agentApprovals.hint')}>
@@ -1681,9 +1644,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               {skills.length === 0 ? (
                 <p className="text-[11.5px] text-muted-foreground/70">
                   {t('editPage.skillsEmpty')}{' '}
-                  <Link href="/skills" className="text-primary">
+                  <Link href="/marketplace/skills" className="text-primary">
                     {/* i18n-exempt: route path */}
-                    /skills
+                    /marketplace/skills
                   </Link>
                   .
                 </p>
@@ -1810,43 +1773,47 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               </div>
               <p className="text-[12px] text-muted-foreground">
                 {t('editPage.mcpIntro')}{' '}
-                <Link href="/mcp" className="text-primary">
+                <Link href="/marketplace/connectors" className="text-primary">
                   {/* i18n-exempt: route path */}
-                  /mcp
+                  /marketplace/connectors
                 </Link>
                 .
               </p>
               {mcpServers.length === 0 ? (
                 <p className="text-[11.5px] text-muted-foreground/70">
                   {t('editPage.mcpEmpty')}{' '}
-                  <Link href="/mcp" className="text-primary">
+                  <Link href="/marketplace/connectors" className="text-primary">
                     {/* i18n-exempt: route path */}
-                    /mcp
+                    /marketplace/connectors
                   </Link>
                   .
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
+                  {connectorsBlocked && mcpServers.some((s) => s.source === 'claude_ai') && (
+                    <p className="basis-full text-[11.5px] text-muted-foreground">{t('editPage.mcpAccountConnectorsBlocked')}</p>
+                  )}
                   {mcpServers.map((s) => {
-                    const external = s.source === 'claude_ai' || s.transport_type === 'external';
-                    // Externals: ON = not in excludedMcp. Internals: ON = in mcpServers.
-                    const on = external
-                      ? !draft.excludedMcp.includes(s.id)
-                      : draft.mcpServers.includes(s.id);
+                    const sealedOff = connectorsBlocked && s.source === 'claude_ai';
+                    const on = !sealedOff && mcpGiven(s, { mcp_servers: draft.mcpServers, excluded_mcp_servers: draft.excludedMcp });
                     return (
                       <button
                         key={s.id}
                         type="button"
                         onClick={() => toggleMcp(s.id)}
+                        disabled={sealedOff}
                         title={`${s.transport_type} · ${t('mcpPage.toolCount', { count: s.tools_count })}`}
                         className={cn(
-                          'rounded-md border px-2.5 py-1 text-[11.5px] transition-colors',
+                          'rounded-md border px-2.5 py-1 text-[11.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-60',
                           on
                             ? 'border-primary bg-primary/15 text-primary'
                             : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground',
                         )}
                       >
                         {s.name || s.id}
+                        {s.scope === 'all' && (
+                          <span className="ml-1.5 text-[10px] opacity-70">{t('connectorsSpace.access.all')}</span>
+                        )}
                         <span className="ml-1.5 text-[10px] opacity-70">
                           ({s.tools_count})
                         </span>
@@ -2059,7 +2026,7 @@ function SkillModeList({ checked, modes, weights, readsOnDemand, excluded, onCha
                     onClick={() => onChange(id, m)}
                     className={cn(
                       'rounded-full px-2.5 py-0.5 text-[11px] transition-colors disabled:cursor-default',
-                      mode === m ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground disabled:opacity-60 disabled:hover:text-muted-foreground',
+                      mode === m ? 'bg-field-page text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground disabled:opacity-60 disabled:hover:text-muted-foreground',
                     )}
                   >
                     {t(m === 'include' ? 'editPage.skillModeInclude' : 'editPage.skillModeImport')}
@@ -2068,7 +2035,7 @@ function SkillModeList({ checked, modes, weights, readsOnDemand, excluded, onCha
                 </div>
               </div>
               {leftOut.length > 0 && (
-                <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400" data-testid={`skill-left-out-${id}`}>
+                <p className="mt-1 text-[11px] text-warning" data-testid={`skill-left-out-${id}`}>
                   {t('editPage.skillFilesLeftOut', { n: leftOut.length, files: leftOut.join(', ') })}
                 </p>
               )}
@@ -2132,7 +2099,7 @@ function InheritedSkills({ skills, weights, readsOnDemand, saved, busy, excludin
                 {t(excluding === s.id ? 'editPage.skillExcluding' : 'editPage.skillExclude')}
               </Button>
               {leftOut.length > 0 && (
-                <p className="w-full text-[11px] text-amber-600 dark:text-amber-400" data-testid={`skill-left-out-${s.id}`}>
+                <p className="w-full text-[11px] text-warning" data-testid={`skill-left-out-${s.id}`}>
                   {t('editPage.skillFilesLeftOut', { n: leftOut.length, files: leftOut.join(', ') })}
                 </p>
               )}

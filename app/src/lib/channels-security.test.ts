@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { normalizeInbound, telegramHeaders, readInboundBody, InboundError } from './channels/inbound';
 import { verifyHmac } from './channels/hmac';
 import { validateChannelConfig } from './channels/config';
+import { ChannelStore } from './channels/store';
 import { replyWebhook } from './channels/transports/webhook';
 
 process.env.TEST_CHANNEL_TOKEN = 'test-secret';
@@ -44,6 +48,33 @@ test('inbound body is bounded while reading and configuration is validated', asy
   await assert.rejects(readInboundBody(new Request('http://test', { method: 'POST', body: 'x'.repeat(256 * 1024 + 1) })), rejects(413));
   assert.throws(() => validateChannelConfig({ ...telegram, allowed_chat_ids: ['42'] }));
   assert.throws(() => validateChannelConfig({ type: 'surprise', default_agent: 'a' }));
+  assert.throws(() => validateChannelConfig({ ...telegram, type: 'discord' }), /invalid channel type/);
+});
+
+test('an empty webhook event_id falls back to the body hash, so distinct messages are not dropped as duplicates', () => {
+  const cfg = { type: 'webhook' as const, default_agent: 'agent', hmac_secret_env: 'TEST_CHANNEL_TOKEN' };
+  const receive = (body: Record<string, unknown>) => {
+    const raw = JSON.stringify(body);
+    return normalizeInbound('hook', cfg, raw, new Headers({ 'x-timon-signature': createHmac('sha256', 'test-secret').update(raw).digest('hex') }));
+  };
+  const first = receive({ event_id: '', text: 'first' });
+  const second = receive({ event_id: '', text: 'second' });
+  assert.match(first.externalId ?? '', /^[0-9a-f]{64}$/);
+  assert.match(second.externalId ?? '', /^[0-9a-f]{64}$/);
+  assert.notEqual(first.externalId, second.externalId);
+  assert.equal(receive({ event_id: '', text: 'first' }).externalId, first.externalId);
+
+  const store = new ChannelStore(join(mkdtempSync(join(tmpdir(), 'channel-event-id-')), 'channels.db'));
+  try {
+    const accept = (inbound: typeof first) => store.accept(inbound, 'agent', inbound.externalId!).id;
+    const firstReceipt = accept(first);
+    assert.notEqual(accept(second), firstReceipt);
+    assert.equal(accept(receive({ event_id: '', text: 'first' })), firstReceipt);
+  } finally { store.close(); }
+
+  assert.match(receive({ text: 'no id' }).externalId ?? '', /^[0-9a-f]{64}$/);
+  assert.equal(receive({ event_id: 'evt:1', text: 'first' }).externalId, 'evt:1');
+  for (const event_id of [' ', '   ', 'has space', 'x'.repeat(201)]) assert.throws(() => receive({ event_id, text: 'first' }), rejects(400));
 });
 
 test('webhook senders cannot choose the callback destination or receive its token', async () => {

@@ -5,11 +5,11 @@
  * `127.0.0.1:0`, never the production :3000. A child is only `kill`ed if it
  * has a pid, never `0`.
  */
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import http from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-backup-test-'));
@@ -36,6 +36,7 @@ const {
   tickRoutines,
 } = await import('./routines.js');
 const { db, dbApi } = await import('./db.js');
+const { renameWhenUnlocked } = await import('./backup-worker.js');
 
 function seedConfig(): void {
   mkdirSync(join(HOME, 'agents', 'temoin'), { recursive: true });
@@ -193,7 +194,76 @@ test('tick of the backup routine: archive, zero Kanban tasks', async () => {
   assert.ok(row.next_run_at && row.next_run_at > Date.now());
 });
 
-test('tick of a normal routine still creates a task', async () => {
+/** A rename that refuses with each code in turn, then really renames. */
+function refusingRename(...codes: string[]): { rename: (from: string, to: string) => void; calls: () => number } {
+  let calls = 0;
+  return {
+    calls: () => calls,
+    rename: (from, to) => {
+      const code = codes[calls++];
+      if (code) throw Object.assign(new Error(`${code}: refused, rename`), { code });
+      renameSync(from, to);
+    },
+  };
+}
+
+function fileToRename(): { from: string; to: string } {
+  const dir = mkdtempSync(join(tmpdir(), 'timon-backup-rename-'));
+  const from = join(dir, 'archive.partial');
+  writeFileSync(from, 'archive');
+  return { from, to: join(dir, 'archive') };
+}
+
+test('a rename refused by a passing lock is retried and keeps the file', () => {
+  const { from, to } = fileToRename();
+  const { rename, calls } = refusingRename('EBUSY', 'EPERM');
+  renameWhenUnlocked(from, to, { rename });
+  assert.equal(calls(), 3);
+  assert.equal(readFileSync(to, 'utf8'), 'archive');
+  assert.ok(!existsSync(from));
+});
+
+test('a rename that stays locked fails once its attempts are spent', () => {
+  const { from, to } = fileToRename();
+  const { rename, calls } = refusingRename('EPERM', 'EPERM', 'EPERM');
+  assert.throws(() => renameWhenUnlocked(from, to, { rename, attempts: 2 }), { code: 'EPERM' });
+  assert.equal(calls(), 2);
+  assert.ok(existsSync(from));
+});
+
+test('a rename error that is not a lock fails at once', () => {
+  for (const code of ['ENOENT', 'EEXIST', 'EXDEV']) {
+    const { from, to } = fileToRename();
+    const { rename, calls } = refusingRename(code);
+    assert.throws(() => renameWhenUnlocked(from, to, { rename }), { code });
+    assert.equal(calls(), 1);
+  }
+});
+
+test('a scheduled backup survives a passing lock on its receipt and on its archive', async () => {
+  const receipt = '.nightly-backup.receipt.json';
+  rmSync(backupsDir(), { recursive: true, force: true });
+  enableBackupRoutine();
+  db.prepare('UPDATE triggers SET next_run_at = ? WHERE id = ?').run(1, BACKUP_ROUTINE_ID);
+  const log = join(mkdtempSync(join(tmpdir(), 'timon-backup-refusals-')), 'log');
+  const preload = pathToFileURL(fileURLToPath(new URL('../tests/helpers/rename-refusal-preload.mjs', import.meta.url))).href;
+  const saved = process.env.NODE_OPTIONS;
+  process.env.NODE_OPTIONS = `${saved ?? ''} --import=${preload}`.trim();
+  process.env.TIMON_TEST_RENAME_REFUSAL = log;
+  try { await tickRoutines(); }
+  finally {
+    if (saved === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = saved;
+    delete process.env.TIMON_TEST_RENAME_REFUSAL;
+  }
+  const files = readdirSync(backupsDir());
+  const archive = files.find((name) => name.endsWith('.tar.gz'));
+  assert.ok(archive, 'the archive is published');
+  assert.ok(files.includes(receipt));
+  assert.ok(!files.some((name) => /\.(partial|tmp)$/.test(name)));
+  assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), [receipt, receipt, archive, archive]);
+});
+
+test('tick of a normal routine still creates a task',async () => {
   const r = createRoutine({
     name: 'ping',
     agent_name: 'temoin',

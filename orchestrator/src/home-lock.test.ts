@@ -63,6 +63,42 @@ test('a holder that has not written its description yet is still refused', () =>
   }
 });
 
+test('a holder whose start time is damaged is still refused', () => {
+  // Raw JSON: a finite number beyond what a Date holds, one that parses to Infinity, NaN as
+  // JSON.stringify writes it, and no start time at all.
+  const damaged: [json: string, who: RegExp][] = [
+    ['{"pid":4242,"port":3999,"startedAt":1e16}', /\(pid 4242, port 3999\)/],
+    ['{"pid":4242,"port":3999,"startedAt":-1e16}', /\(pid 4242, port 3999\)/],
+    ['{"pid":4242,"port":3999,"startedAt":1e999}', /pid is not known yet/],
+    ['{"pid":4242,"port":3999,"startedAt":null}', /pid is not known yet/],
+    ['{"pid":4242,"port":3999}', /pid is not known yet/],
+  ];
+  for (const [json, who] of damaged) {
+    const home = freshHome();
+    const other = otherHolder(home, { pid: 4242, port: 3999 });
+    writeFileSync(homeLockHolderFile(home), json);
+    const warnings: string[] = [];
+    try {
+      assert.throws(() => holdHomeLock(home, { waitMs: 50, warn: (message) => warnings.push(message) }), (error: unknown) => {
+        assert.ok(error instanceof HomeHeldError, json);
+        assert.match(error.message, who, json);
+        return true;
+      }, json);
+      assert.deepEqual(warnings, [], json);
+    } finally {
+      other.close();
+      releaseHomeLock(home);
+      rmSync(home, { recursive: true, force: true });
+    }
+  }
+});
+
+test('the refusal gives a valid start time as an ISO date and leaves an invalid one out', () => {
+  const message = (startedAt: number): string => new HomeHeldError('home', { pid: 4242, port: 3999, startedAt }).message;
+  assert.match(message(1_700_000_000_000), /\(pid 4242, port 3999, since 2023-11-14T22:13:20\.000Z\)/);
+  for (const startedAt of [1e16, -1e16, NaN, Infinity]) assert.match(message(startedAt), /\(pid 4242, port 3999\)/);
+});
+
 test('the lock is taken, its port recorded, and given back on release', () => {
   const home = freshHome();
   try {

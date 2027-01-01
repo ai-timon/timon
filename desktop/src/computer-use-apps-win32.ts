@@ -85,9 +85,10 @@ export function parseAppx(stdout: string): AppxApp[] {
 export function windowsExeOf(app: Pick<CuaAppEntry, 'bundle' | 'path'>, appx: readonly AppxApp[]): string | null {
   const target = appxTarget(app.path);
   if (target) {
-    // A family compares without case, as Windows does; the application id must be the one launched.
+    // Both halves compare without case, as Windows does; the application id must still be the one launched, whole.
     const family = target.family.toLowerCase();
-    return appx.find((entry) => entry.family.toLowerCase() === family && entry.id === target.id)?.exe ?? null;
+    const id = target.id.toLowerCase();
+    return appx.find((entry) => entry.family.toLowerCase() === family && entry.id.toLowerCase() === id)?.exe ?? null;
   }
   return desktopExe(app.bundle);
 }

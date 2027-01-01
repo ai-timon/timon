@@ -8,11 +8,11 @@
 import './test-home.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
-import { spawn } from 'node:child_process';
+import { EventEmitter, once } from 'node:events';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
@@ -22,7 +22,7 @@ import { isBridgedStdioMcp, listMcp, mcpStdioBridgeLaunch, resolveLaunchServers,
 import { createMcpRelayMiddleware } from './mcp-relay-server.js';
 import { MCP_RELAY_HEADER, mcpRelayLaunchTarget } from './mcp-relay.js';
 import { serializeCodexMcpToml, serializeGrokMcpToml, serializeMcpJson } from './backends/mcp-serialize.js';
-import { StdioBridgeManager, MAX_BRIDGES, MAX_BRIDGES_PER_MISSION, type StdioBridgeSpec } from './mcp-stdio-bridge.js';
+import { StdioBridge, StdioBridgeManager, MAX_BRIDGES, MAX_BRIDGES_PER_MISSION, type StdioBridgeSpec } from './mcp-stdio-bridge.js';
 import { invalidateSettingsCache } from './settings.js';
 import { bridgeCap, leftOutMessage, startStdioBridge, startStdioBridgeLifecycle, stdioBridges } from './mcp-stdio-bridges.js';
 import { decodeDaemonMessage } from './daemon-message.js';
@@ -386,6 +386,222 @@ test('each reason of a left-out server maps to a cause the locales name', () => 
   for (const [reason, cause, max] of cases) {
     assert.deepEqual(leftOutMessage('s', reason).params, { serverId: 's', cause, max, detail: reason });
   }
+});
+
+// --- Reliability: a call always ends, a failed handshake is not kept, a start says what happened. ---
+
+// Its first `initialize` follows the mode; the state is a file, so that a restarted process knows it is the second.
+const MOODY = join(dir, 'moody-mcp.mjs');
+writeFileSync(MOODY, `
+import { createInterface } from 'node:readline';
+import { existsSync, writeFileSync } from 'node:fs';
+const [mode, state] = process.argv.slice(2);
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n');
+// Outlives its closed input: only the bridge ends it.
+setInterval(() => {}, 1000);
+let ready = false;
+let held = null;
+const accept = (id) => { ready = true; send({ jsonrpc: '2.0', id, result: { capabilities: {} } }); };
+createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line);
+  if (m.method === 'initialize') {
+    const first = !existsSync(state);
+    writeFileSync(state, 'seen');
+    if (first && mode === 'refuse') return send({ jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'refused' } });
+    if (first && mode === 'silent') return;
+    if (first && mode === 'slow') return setTimeout(() => accept(m.id), 300);
+    if (first && mode === 'ask') { held = m.id; return send({ jsonrpc: '2.0', id: 'ping', method: 'ping' }); }
+    return accept(m.id);
+  }
+  if (m.id === 'ping' && held !== null) return accept(held);
+  if (m.id === undefined || m.method === 'hang') return;
+  send({ jsonrpc: '2.0', id: m.id, result: { ready, pid: process.pid } });
+});
+`);
+
+let moodySeq = 0;
+
+/** One bridge on the moody server, behind an HTTP server of its own. */
+async function moody(mode: string) {
+  const children: ChildProcess[] = [];
+  const state = join(dir, `moody-state-${++moodySeq}`);
+  const bridge = new StdioBridge('m-moody', 's', 'fp', () => ({ command: process.execPath, args: [MOODY, mode, state], env: {}, cwd: CWD }), {
+    spawn: (spec) => {
+      const child = spawn(spec.command, spec.args, { env: childEnv, stdio: ['pipe', 'pipe', 'pipe'] });
+      children.push(child);
+      return child;
+    },
+    stop: (child) => child.kill('SIGTERM'),
+  }, () => undefined);
+  const web = express();
+  web.post('/x', express.raw({ type: '*/*' }), (req, res) => { void bridge.post(req, res, req.body as Buffer); });
+  const srv = web.listen(0, '127.0.0.1');
+  await once(srv, 'listening');
+  const { port } = srv.address() as AddressInfo;
+  const open = (body: unknown, accept = 'application/json') => {
+    const req = request({ host: '127.0.0.1', port, path: '/x', method: 'POST', headers: { 'content-type': 'application/json', accept } });
+    req.end(JSON.stringify(body));
+    return req;
+  };
+  const post = async (body: unknown, accept?: string): Promise<{ status: number; body: string }> => {
+    const [res] = await once(open(body, accept), 'response');
+    const chunks: Buffer[] = [];
+    for await (const chunk of res) chunks.push(chunk as Buffer);
+    return { status: res.statusCode, body: Buffer.concat(chunks).toString('utf8') };
+  };
+  const close = () => { bridge.stop(); srv.closeAllConnections(); srv.close(); };
+  return { bridge, children, open, post, close };
+}
+
+const LIST = { jsonrpc: '2.0', id: 7, method: 'tools/list' };
+const STREAM = 'application/json, text/event-stream';
+
+async function until(what: string, check: () => boolean): Promise<void> {
+  for (let i = 0; i < 200; i++) {
+    if (check()) return;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  assert.fail(`never happened: ${what}`);
+}
+
+test('a call the server can no longer read ends with an error, as JSON and as a stream', { timeout: 10_000 }, async () => {
+  const m = await moody('plain');
+  try {
+    assert.equal(JSON.parse((await m.post(LIST)).body).result.ready, true);
+    m.children[0]!.stdin!.destroy();
+    const plain = await m.post(LIST);
+    assert.equal(plain.status, 200);
+    assert.equal(JSON.parse(plain.body).id, 7);
+    assert.equal(JSON.parse(plain.body).error.code, -32001);
+    const streamed = await m.post(LIST, STREAM);
+    assert.equal(streamed.status, 200);
+    assert.equal(JSON.parse(streamed.body.split('data: ')[1]!).error.code, -32001);
+    const batch = JSON.parse((await m.post([LIST, { ...LIST, id: 8 }])).body) as Array<{ id: number }>;
+    assert.deepEqual(batch.map((a) => a.id), [7, 8]);
+  } finally { m.close(); }
+});
+
+test('a write that fails after it was accepted ends the pending call, and the next one gets a new process', { timeout: 10_000 }, async () => {
+  const m = await moody('plain');
+  try {
+    await m.post(LIST);
+    const pending = m.post({ jsonrpc: '2.0', id: 8, method: 'hang' });
+    await until('the call is pending', () => m.bridge['exchanges'].size === 1);
+    m.children[0]!.stdin!.destroy(new Error('EPIPE'));
+    assert.equal(JSON.parse((await pending).body).error.code, -32000);
+    const next = JSON.parse((await m.post(LIST)).body);
+    assert.equal(next.result.pid, m.children[1]!.pid);
+  } finally { m.close(); }
+});
+
+test('the bridge\'s own handshake that cannot be written leaves nothing waiting', { timeout: 10_000 }, async () => {
+  const m = await moody('plain');
+  try {
+    assert.deepEqual(await m.bridge.start(), { ok: true });
+    m.children[0]!.stdin!.destroy();
+    assert.equal(JSON.parse((await m.post(LIST)).body).error.code, -32001);
+    assert.equal(m.bridge['internal'].size, 0);
+    assert.equal(m.bridge['handshake'], null);
+  } finally { m.close(); }
+});
+
+test('a call sent while the client\'s initialize is under way waits for its answer', { timeout: 10_000 }, async () => {
+  const m = await moody('slow');
+  try {
+    const init = m.post(INIT);
+    await until('the initialize is pending', () => m.bridge['exchanges'].size === 1);
+    assert.equal(JSON.parse((await m.post(LIST)).body).result.ready, true);
+    assert.ok(JSON.parse((await init).body).result);
+  } finally { m.close(); }
+});
+
+test('an answer the server waits for during initialize reaches it', { timeout: 10_000 }, async () => {
+  const m = await moody('ask');
+  try {
+    const init = m.post(INIT, STREAM);
+    await until('the initialize is pending', () => m.bridge['exchanges'].size === 1);
+    // Let the server ask first: an answer that comes before its question is dropped.
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal((await m.post({ jsonrpc: '2.0', id: 'ping', result: {} })).status, 202);
+    assert.match((await init).body, /capabilities/);
+  } finally { m.close(); }
+});
+
+test('a client initialize the server refused is not kept: the next call initializes again', { timeout: 10_000 }, async () => {
+  const m = await moody('refuse');
+  try {
+    assert.equal(JSON.parse((await m.post(INIT)).body).error.message, 'refused');
+    assert.equal(m.bridge['handshake'], null);
+    assert.equal(JSON.parse((await m.post(LIST)).body).result.ready, true);
+  } finally { m.close(); }
+});
+
+test('a client initialize that cannot be written is not kept either', { timeout: 10_000 }, async () => {
+  const m = await moody('plain');
+  try {
+    await m.bridge.start();
+    m.children[0]!.stdin!.destroy();
+    assert.equal(JSON.parse((await m.post(INIT)).body).error.code, -32001);
+    assert.equal(m.bridge['handshake'], null);
+  } finally { m.close(); }
+});
+
+test('a client that leaves before its initialize is answered: the next call gets a clean process', { timeout: 10_000 }, async () => {
+  const m = await moody('silent');
+  try {
+    const req = m.open(INIT);
+    req.on('error', () => undefined);
+    await until('the initialize reached the server', () => existsSync(join(dir, `moody-state-${moodySeq}`)));
+    // Sent while it is pending: it ends with it instead of waiting for good.
+    const waiting = m.post(LIST);
+    await new Promise((r) => setTimeout(r, 200));
+    req.destroy();
+    assert.equal(JSON.parse((await waiting).body).error.code, -32001);
+    assert.equal(m.bridge['handshake'], null);
+    const answer = JSON.parse((await m.post(LIST)).body).result;
+    assert.deepEqual(answer, { ready: true, pid: m.children[1]!.pid });
+  } finally { m.close(); }
+});
+
+test('two starts at once give the same answer, from one process', { timeout: 10_000 }, async () => {
+  let spawned = 0;
+  const bridge = new StdioBridge('m-x', 's', 'fp', () => ({ command: join(dir, 'missing-binary'), args: [], env: {}, cwd: null }), {
+    spawn: (spec) => { spawned += 1; return spawn(spec.command, spec.args, { stdio: ['pipe', 'pipe', 'pipe'] }); },
+    stop: (child) => child.kill('SIGTERM'),
+  }, () => undefined);
+  const both = await Promise.all([bridge.start(), bridge.start()]);
+  assert.deepEqual(both, [{ ok: false, reason: 'ENOENT' }, { ok: false, reason: 'ENOENT' }]);
+  assert.equal(spawned, 1);
+  assert.equal(bridge.alive, false);
+});
+
+test('a bridge stopped while its process starts ends that process and says stopped', { timeout: 10_000 }, async () => {
+  // A child the OS confirms late: a signal sent before that reaches nothing.
+  const child = Object.assign(new EventEmitter(), { pid: undefined as number | undefined, exitCode: null, signalCode: null, stdin: null, stdout: null, stderr: null });
+  const signalled: Array<number | undefined> = [];
+  let tracked = 0;
+  const bridge = new StdioBridge('m-x', 's', 'fp', () => ({ command: 'x', args: [], env: {}, cwd: null }), {
+    spawn: () => child as unknown as ChildProcess,
+    stop: (c) => { signalled.push(c.pid); },
+    track: () => { tracked += 1; },
+  }, () => undefined);
+  const starting = bridge.start();
+  assert.equal(bridge.alive, false, 'not alive before the OS said so');
+  bridge.stop();
+  child.pid = 4242;
+  child.emit('spawn');
+  assert.deepEqual(await starting, { ok: false, reason: 'stopped' });
+  assert.equal(signalled.at(-1), 4242);
+  assert.equal(tracked, 0);
+
+  // The same with a real process.
+  const m = await moody('plain');
+  try {
+    const real = m.bridge.start();
+    m.bridge.stop();
+    assert.deepEqual(await real, { ok: false, reason: 'stopped' });
+    assert.ok(await waitGone(m.children[0]!.pid!));
+  } finally { m.close(); }
 });
 
 test('LOGS: the variable is never printed', () => {

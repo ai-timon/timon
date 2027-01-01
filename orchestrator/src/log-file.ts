@@ -229,8 +229,14 @@ export class DatedLogWriter {
     this.close();
     mkdirSync(this.dir, { recursive: true });
     // Resume the last part of the day after a restart rather than start a new one.
+    // The highest part on disk, not the first gap: a purge deletes the first parts.
     let part = from;
-    while (existsSync(join(this.dir, datedLogName(this.kind, day, part + 1)))) part += 1;
+    try {
+      for (const entry of readdirSync(this.dir)) {
+        const parsed = parseDatedLog(entry);
+        if (parsed && parsed.kind === this.kind && parsed.day === day) part = Math.max(part, parsed.part);
+      }
+    } catch { /* Folder not listable: start from the requested part. */ }
     let name = datedLogName(this.kind, day, part);
     if (existsSync(join(this.dir, name)) && statSync(join(this.dir, name)).size >= this.partBytes) {
       part += 1;
@@ -352,10 +358,11 @@ export function tailLines(file: string, count: number, maxBytes = 512 * 1024): s
     const fd = openSync(file, 'r');
     const buffer = Buffer.alloc(length);
     try { readSync(fd, buffer, 0, length, size - length); } finally { closeSync(fd); }
-    const lines = buffer.toString('utf8').split(/\r?\n/).filter((line) => line.trim() !== '');
-    // A read that started mid-file starts mid-line: drop that fragment.
+    const lines = buffer.toString('utf8').split(/\r?\n/);
+    // A read that started mid-file starts mid-line: drop that fragment. Before
+    // the blank lines go, as the fragment itself may be empty.
     if (length < size) lines.shift();
-    return lines.slice(-count);
+    return lines.filter((line) => line.trim() !== '').slice(-count);
   } catch {
     return [];
   }

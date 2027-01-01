@@ -12,8 +12,8 @@ import { t } from '@/lib/i18n';
 import { compareText } from '@/lib/intl';
 import { mainAgentOf } from '@/lib/main-agent';
 import { MENU_DIMMED } from '@/lib/menu-colours';
-import { FramedFace } from '@/plugins-client/agent-chat/agent-avatar';
-import { agentFace, type KnownProject } from '@/plugins-client/agent-chat/use-agents';
+import { FramedFace } from '@/components/agent-face';
+import { agentFace, type KnownProject } from '@/lib/installed-agents';
 import type { OrchestrationRosterEntry } from './orchestration-section';
 
 export type ReportingRosterEntry = OrchestrationRosterEntry & { display_name?: string | null; main?: boolean };
@@ -107,7 +107,7 @@ export function ReportingLine({ agent, roster, poles, projects = [], onChanged }
       <span className="text-[11.5px] font-medium text-muted-foreground">{t('orchestration.reportsTo.label')}</span>
       <div className="flex flex-col gap-2 rounded-lg bg-muted/30 px-3 py-2.5">
         <div className="flex items-center gap-3">
-          {shown && <FramedFace visage={agentFace(shown, roster, projects)} className="size-7" glyphClassName="text-[11px]" />}
+          {shown && <FramedFace visage={agentFace(shown, roster, projects)} className="size-7" size={28} glyphClassName="text-[11px]" />}
           <span className="flex min-w-0 flex-1 flex-col">
             <span data-reporting-line-value className="truncate text-[12.5px] font-medium">
               {shown ? labelOf(shown) : fallbackText}
@@ -149,7 +149,7 @@ export function ReportingLine({ agent, roster, poles, projects = [], onChanged }
           </DropdownMenu>
         </div>
         {state.outside && (
-          <div role="note" data-reporting-line-outside className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200">
+          <div role="note" data-reporting-line-outside className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-warning/10 px-2.5 py-2 text-[12px] text-warning">
             <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1">{t('orchestration.reportsTo.outside', { name: labelOf(state.outside) })}</span>
             <Button type="button" size="sm" variant="ghost" className="h-7" disabled={busy} data-reporting-line-reset onClick={() => void pick(null)}>

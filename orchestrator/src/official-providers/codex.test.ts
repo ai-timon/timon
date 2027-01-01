@@ -64,15 +64,19 @@ const userMessage = (text: string): string => row('response_item', { type: 'mess
 const COMPACTED = row('compacted', { message: '', replacement_history: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'summary' }] }] });
 
 /** Launches once to create the mission's CODEX_HOME, writes `rollout` there, then resumes the thread. */
-async function resumeWith(rollout: string[] | null, systemPrompt = 'sp'): Promise<string | null> {
-  const base = opts({ resumeSession: THREAD, systemPrompt });
+async function resumeLaunch(rollout: string[] | null, over: Partial<BuildSpawnOpts> = {}): ReturnType<Definition['launch']> {
+  const base = opts({ resumeSession: THREAD, ...over });
   const home = (await provider.launch({ ...base, resumeSession: null }, PROFILE)).env!.CODEX_HOME!;
   if (rollout) {
     const dir = join(home, 'sessions', '2026', '12', '05');
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, `rollout-2026-12-05T10-00-00-${THREAD}.jsonl`), `${rollout.join('\n')}\n`);
   }
-  return (await provider.launch(base, PROFILE)).initialStdin;
+  return provider.launch(base, PROFILE);
+}
+/** What that resumed turn writes on stdin. */
+async function resumeWith(rollout: string[] | null, systemPrompt = 'sp'): Promise<string | null> {
+  return (await resumeLaunch(rollout, { systemPrompt })).initialStdin;
 }
 const PREAMBLE = '# Instructions\nsp\n\n# Task\nm';
 
@@ -111,6 +115,25 @@ test('a preamble that changed since it was sent goes out as its new lines only, 
 test('a preamble that mostly changed is sent whole again (#316)', async () => {
   const rewritten = 'another agent\nanother role\nanother memory';
   assert.equal(await resumeWith([userMessage(PREAMBLE)], rewritten), `# Instructions\n${rewritten}\n\n# Task\nm`);
+});
+
+const PNG = { media_type: 'image/png', data: Buffer.from('only-image').toString('base64') };
+
+test('an image-only message on a resumed thread still writes a prompt on stdin, next to its image (#797)', async () => {
+  for (const message of ['', ' \n']) {
+    const spec = await resumeLaunch([userMessage(PREAMBLE)], { message, images: [PNG] });
+    assert.equal(spec.initialStdin, 'See the attached image(s).', JSON.stringify(message));
+    assert.deepEqual(spec.args.slice(-5, -1), ['resume', THREAD, '-', '-i']);
+    assert.equal(readFileSync(spec.args.at(-1)!, 'utf8'), 'only-image');
+  }
+});
+
+test('the stand-in prompt is for image-only messages alone: text goes out as written, and no image adds nothing (#797)', async () => {
+  const intact = [userMessage(PREAMBLE)];
+  assert.equal((await resumeLaunch(intact, { message: ' look ', images: [PNG] })).initialStdin, ' look ');
+  assert.equal((await resumeLaunch(intact, { message: '' })).initialStdin, '');
+  // The preamble, sent whole or as its new lines, is already a prompt.
+  assert.equal((await resumeLaunch(null, { message: '', images: [PNG] })).initialStdin, '# Instructions\nsp\n\n# Task\n');
 });
 
 const RESULT_OK = { type: 'result', payload: { type: 'result', subtype: 'success', is_error: false } } as const;
@@ -159,6 +182,14 @@ test('a replay into a thread that lost its preamble still gets it whole (#1367)'
   writeFileSync(join(dir, `rollout-2026-12-14T10-00-00-${THREAD}.jsonl`), `${[userMessage(PREAMBLE), COMPACTED].join('\n')}\n`);
   provider.lifecycle?.enrich?.(RESULT_FAILED, base.missionId);
   assert.equal((await provider.launch({ ...base, message: RETRY }, PROFILE)).initialStdin, `# Instructions\nsp\n\n# Task\n${RETRY}`);
+});
+
+test('an image-only message that follows a cut turn writes a prompt too (#797)', async () => {
+  const base = { missionId: 'mission-image-replay', message: '', images: [PNG] };
+  await resumeLaunch([userMessage(PREAMBLE)], base);
+  provider.lifecycle?.enrich?.(RESULT_FAILED, base.missionId);
+  const replay = await provider.launch(opts({ ...base, systemPrompt: 'sp\nrecalled', resumeSession: THREAD }), PROFILE);
+  assert.equal(replay.initialStdin, 'See the attached image(s).');
 });
 
 test('a mission of many turns, automatic retries included, holds its preamble once (#1367)', async () => {

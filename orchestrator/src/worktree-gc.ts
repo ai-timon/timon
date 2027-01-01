@@ -46,6 +46,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { loadConfig } from './agent.js';
+import { chainTasksOf } from './chain-code.js';
 import { dbApi, type TaskRow } from './db.js';
 import { settingBool, settingInt } from './settings.js';
 import { WORKTREES_ROOT, currentBranch, deleteBranchGuarded, removeWorktreeGuarded } from './worktree.js';
@@ -60,8 +61,11 @@ const exec = execFileHost;
 
 /** Main repo a worktree is attached to, read from the worktree
  *  itself: it is the only reliable source for an orphaned folder of which
- *  no task says any more which project it comes from. */
+ *  no task says any more which project it comes from. Its own `.git` is
+ *  required: git would otherwise climb to a repository the folder merely sits
+ *  in, such as a dotfiles repository in the user's home. */
 async function sourceRepoOf(worktreePath: string): Promise<string | null> {
+  if (!existsSync(join(worktreePath, '.git'))) return null;
   try {
     const r = await exec(
       'git',
@@ -75,15 +79,26 @@ async function sourceRepoOf(worktreePath: string): Promise<string | null> {
   }
 }
 
-/** `loadConfig` reads an on-disk JSON: a corrupted file must not make
- *  the whole cleanup pass fail. */
-function repoOfAgent(agentName: string): string | null {
+/**
+ * The repository a task's worktree and branch live in: its agent's folder,
+ * else its project's root, since a role agent shared between projects has no
+ * folder of its own (#700). Null when neither exists on disk.
+ *
+ * A deleted agent has no config file: `loadConfig` answers `{}` and the
+ * project's root is used too. A corrupted file throws instead: it must not
+ * make the whole cleanup pass fail, and it may name another folder, so none is
+ * guessed for it.
+ */
+function repoOfTask(task: TaskRow): string | null {
+  let agentCwd: string | null | undefined;
   try {
-    const cwd = loadConfig(agentName).cwd;
-    return cwd && existsSync(cwd) ? cwd : null;
+    agentCwd = loadConfig(task.agent_name).cwd;
   } catch {
     return null;
   }
+  if (agentCwd && existsSync(agentCwd)) return agentCwd;
+  const projectCwd = task.project ? dbApi.getProjectRow(task.project)?.cwd : null;
+  return projectCwd && existsSync(projectCwd) ? projectCwd : null;
 }
 
 async function branchExists(repo: string, branch: string): Promise<boolean> {
@@ -105,9 +120,9 @@ function noteFailure(path: string, label: string, reason: string, now: number): 
 /** `awaiting`: integrated into a branch that has not landed yet. */
 type Outcome = { disposed: number; kept: number; awaiting: number };
 
-/** The whole verification chain of `task` (code, reviews, merges). */
+/** The whole chain of `task` (code, reviews, merges, a user pipeline's steps). */
 function chainOf(task: TaskRow): TaskRow[] {
-  return dbApi.listVerificationChain(task.verification_root_id ?? task.id);
+  return chainTasksOf(task.verification_root_id ?? task.id);
 }
 
 /**
@@ -177,8 +192,14 @@ async function collectFromTasks(tasks: TaskRow[], graceMs: number, now: number, 
     // task that follows it; the ground is not pulled from under its feet.
     if (tooFresh(listed, graceMs, now)) continue;
 
-    const repo = repoOfAgent(listed.agent_name);
-    if (!repo) continue;
+    let repo = repoOfTask(listed);
+    if (!repo) {
+      // Neither the agent nor the project says where the repository is: the
+      // worktree itself does, and that is a fact, not a guess.
+      if (seen.has(listed.worktree_path)) continue;
+      repo = await sourceRepoOf(listed.worktree_path);
+      if (!repo) continue;
+    }
     let holders: string[] | undefined;
     if (!hasLanded(listed, repo)) {
       const integrated = integratedHolders(listed, repo);
@@ -246,7 +267,7 @@ async function collectDetachedBranches(tasks: TaskRow[], graceMs: number, now: n
     if (tooFresh(task, graceMs, now)) continue;
     if (claimed.has(task.branch_name)) continue;
 
-    const repo = repoOfAgent(task.agent_name);
+    const repo = repoOfTask(task);
     if (!repo) continue;
     let holders = taskHolders(task);
     if (!hasLanded(task, repo)) {
@@ -435,7 +456,7 @@ export async function reconcileStaleWorktrees(): Promise<void> {
 
   const disposed = fromTasks.disposed + detached.disposed + orphans.disposed;
   const kept = fromTasks.kept + detached.kept + orphans.kept;
-  const awaiting = fromTasks.awaiting + detached.awaiting;
+  const awaiting = fromTasks.awaiting + detached.awaiting + orphans.awaiting;
   if (disposed === 0 && kept === 0 && awaiting === 0) return;
 
   // The kept branches are told once per pass, aggregated: it is a piece of

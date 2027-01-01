@@ -4,13 +4,20 @@
  * The modal shell of Settings and its close cross. Closing is explicit (the
  * cross, Escape) or a click on the dimmed page around the dialog; a click
  * outside never discards a row still being typed, it says so instead.
+ *
+ * Modal for the page, not for the popups open over it: those show through the
+ * layer and keep working (`settings-cutout.ts`). Radix's own modal mode knows
+ * no exception (focus trap, pointer, scroll), hence `modal={false}` and the
+ * scrim and the `inert` page made here.
  */
-import { useEffect, useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { DIALOG_SCRIM } from '@/components/ui/dialog-scrim';
 import { t } from '@/lib/i18n';
 import { registerSettingsOverlay } from '@/lib/secondary-poll';
+import { cutoutClipPath, inertAround, isBesideSettings, useCutouts } from '@/lib/settings-cutout';
 import { captureSettingsReturn } from '@/lib/settings-navigation';
 import { TERMINAL_SHOWN_EVENT } from '@/lib/terminal-web';
 import { cn } from '@/lib/utils';
@@ -26,12 +33,35 @@ export function SettingsDialogFrame({
   children: ReactNode;
 }): ReactElement {
   // The lists under the window stop reading while nobody can see them.
-  useEffect(registerSettingsOverlay, []);
+  // Before the first paint: the popups answer with the place to leave them.
+  useLayoutEffect(registerSettingsOverlay, []);
   const steppedAside = useStepAsideForTerminal(onClose, unsavedRef);
+  // A state, not a ref: the portal mounts one render after this component.
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
+  const cutouts = useCutouts();
+  // Again when a popup opens, closes or folds: what is kept has changed.
+  const popups = cutouts.length;
+  useLayoutEffect(() => (layer ? inertAround(layer) : undefined), [layer, popups]);
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Dialog open modal={false} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent
         hideClose
+        wrap={(surface) => (
+          <div ref={setLayer} data-settings-layer="" className="timon-window-layer fixed inset-0 z-50" style={{ clipPath: cutoutClipPath(cutouts) }}>
+            <div
+              data-state="open"
+              className={DIALOG_SCRIM}
+              // The focus stays where it was, in a field for instance.
+              onMouseDown={(event) => event.preventDefault()}
+              onPointerDown={(event) => {
+                if (event.button !== 0 || event.ctrlKey) return;
+                if (unsavedRef.current) toast(t('settingsDialog.unsavedKept'));
+                else onClose();
+              }}
+            />
+            {surface}
+          </div>
+        )}
         // Focus lands on the dialog itself, not on its first category: opened
         // from a link or a reload, that button wore the keyboard ring as if it
         // had been tabbed to. Tab still reaches it first.
@@ -39,18 +69,11 @@ export function SettingsDialogFrame({
         // Stepping aside for a terminal: the focus belongs to the terminal now,
         // not to the button that opened it.
         onCloseAutoFocus={(event) => { if (steppedAside.current) event.preventDefault(); }}
-        onPointerDownOutside={(event) => {
-          const target = event.target;
-          // Toasts live in their own portal: a click on one is not a click on the page.
-          if (target instanceof Element && target.closest('[data-sonner-toaster]')) {
-            event.preventDefault();
-            return;
-          }
-          if (unsavedRef.current) {
-            event.preventDefault();
-            toast(t('settingsDialog.unsavedKept'));
-          }
-        }}
+        // Only the scrim closes: a click or the focus in a popup, in a menu it
+        // opened or on a toast is outside the dialog too.
+        onInteractOutside={(event) => event.preventDefault()}
+        // Escape typed in a popup is the popup's (it stops a reply, closes a list).
+        onEscapeKeyDown={(event) => { if (isBesideSettings(event.target)) event.preventDefault(); }}
         className={cn(
           'flex max-w-none gap-0 overflow-hidden p-0 outline-none focus-visible:outline-none',
           'top-[calc(50%+var(--timon-vvt,0px))] h-[var(--timon-vvh,100dvh)] w-screen rounded-none',
@@ -65,8 +88,8 @@ export function SettingsDialogFrame({
 
 /**
  * A terminal opened from Settings (a provider's "Sign in") is an island of
- * the page underneath: the modal would cover it and keep it from being typed
- * in, a higher z-index alone would not lift its focus trap. So the dialog
+ * the page underneath, and not always a popup: docked, it would be covered and
+ * could not be typed in. So the dialog
  * closes and a toast offers the way back to where it stood. A row still
  * holding an unsaved value keeps the dialog open: closing would discard it.
  */

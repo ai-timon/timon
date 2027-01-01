@@ -38,6 +38,15 @@ test('an element by selector: id path, class, attribute, nth-of-type, meta conte
   assert.deepEqual(read('body > span'), { found: false });
 });
 
+test('an empty attribute value matches only an empty attribute, not its mere presence', () => {
+  const page = '<span data-s="x">A</span><span data-s="">B</span>';
+  assert.deepEqual(readFromHtml(page, 'element', '[data-s=""]'), { found: true, text: 'B' });
+  assert.deepEqual(readFromHtml(page, 'element', "[data-s='']"), { found: true, text: 'B' });
+  assert.deepEqual(readFromHtml('<span data-s="x">A</span>', 'element', '[data-s=""]'), { found: false });
+  // Without a value, presence is still enough.
+  assert.deepEqual(readFromHtml(page, 'element', '[data-s]'), { found: true, text: 'A' });
+});
+
 test('a selector outside the supported subset is refused, not guessed', () => {
   assert.equal(readFromHtml(PAGE, 'element', 'div:hover'), null);
   assert.equal(readFromHtml(PAGE, 'element', 'a + b'), null);
@@ -70,6 +79,31 @@ test('below fires when it becomes true, then stays quiet while it holds', () => 
   assert.equal(evaluate(spec, 'sold out', { fingerprint: 'a', met: false }).met, false);
   // Already true at the first reading: tell at once.
   assert.equal(evaluate(spec, '50', { fingerprint: null, met: null }).triggered, true);
+});
+
+test('below reads its threshold in the same formats as the page price', () => {
+  const met = (value: string | null, text: string) =>
+    evaluate({ target: 'price', condition: 'below', value }, text, { fingerprint: null, met: null }).met;
+  assert.equal(met('1,000', '$500'), true);
+  assert.equal(met('1,000', '$1,500'), false);
+  assert.equal(met('1,299.99', '$1,200'), true);
+  assert.equal(met('1,299.99', '$1,300'), false);
+  assert.equal(met('1.299,99', '1.200 €'), true);
+  assert.equal(met('$500', '$499'), true);
+  assert.equal(met('$500', '$501'), false);
+  assert.equal(met('19,99', '19,98 €'), true);
+  assert.equal(met('19,99', '20 €'), false);
+});
+
+test('below without a usable threshold is never met', () => {
+  const met = (value: string | null, text: string) =>
+    evaluate({ target: 'price', condition: 'below', value }, text, { fingerprint: null, met: null }).met;
+  for (const value of ['', '   ', null, 'cheap']) {
+    assert.equal(met(value, '-5'), false);
+    assert.equal(met(value, '0'), false);
+  }
+  // A negative threshold keeps its sign: no amount read from a page is under it.
+  for (const value of ['-10', '-10,5', '-$10', '$-10']) assert.equal(met(value, '5'), false, value);
 });
 
 test('contains / not_contains compare without case or spacing', () => {

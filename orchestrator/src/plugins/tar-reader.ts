@@ -59,18 +59,26 @@ function octal(buf: Buffer, start: number, length: number): number {
   return Number.parseInt(raw, 8);
 }
 
-/** `path=` record of a pax extended header, the only key that matters here. */
+/**
+ * `path=` record of a pax extended header, the only key that matters here.
+ * POSIX counts a record (`<length> <key>=<value>\n`) in UTF-8 bytes, so it is
+ * cut out of the buffer, never out of the decoded string. Reading stops at the
+ * first malformed record: nothing says where the next one would start.
+ */
 function paxPath(data: Buffer): string | null {
   let offset = 0;
-  const text = data.toString('utf8');
-  while (offset < text.length) {
-    const space = text.indexOf(' ', offset);
+  while (offset < data.length) {
+    const space = data.indexOf(0x20, offset);
     if (space === -1) break;
-    const length = Number.parseInt(text.slice(offset, space), 10);
-    if (!Number.isFinite(length) || length <= 0) break;
-    const record = text.slice(space + 1, offset + length - 1);
+    const digits = data.toString('latin1', offset, space);
+    if (!/^[0-9]+$/.test(digits)) break;
+    const length = Number(digits);
+    const end = offset + length;
+    // The record holds at least its prefix, the space and the newline.
+    if (length <= space - offset + 1 || end > data.length || data[end - 1] !== 0x0a) break;
+    const record = data.subarray(space + 1, end - 1).toString('utf8');
     if (record.startsWith('path=')) return record.slice('path='.length);
-    offset += length;
+    offset = end;
   }
   return null;
 }
@@ -181,7 +189,7 @@ export function extractTarGz(archive: Buffer, dest: string, limits: TarLimits = 
 }
 
 /** Test helper and the reverse of the reader: a minimal ustar `.tgz`. */
-export function buildTarGz(files: ReadonlyArray<{ path: string; data?: string | Buffer; type?: '0' | '1' | '2' | '5'; link?: string }>): Buffer {
+export function buildTarGz(files: ReadonlyArray<{ path: string; data?: string | Buffer; type?: '0' | '1' | '2' | '5' | 'x'; link?: string }>): Buffer {
   const blocks: Buffer[] = [];
   for (const f of files) {
     const data = f.data === undefined ? Buffer.alloc(0) : Buffer.isBuffer(f.data) ? f.data : Buffer.from(f.data);

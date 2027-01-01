@@ -39,15 +39,21 @@ function agentRepo(agentName: string): string | null {
   }
 }
 
+function projectRepo(project: string | null): string | null {
+  return project ? dbApi.getProjectRow(project)?.cwd ?? null : null;
+}
+
 /**
- * The integration row the task's chain merges into. Keyed by the agent's
- * repository like the dispatcher records it; when that cannot be read (agent
- * renamed or gone), the branch alone decides if it is unambiguous within the
- * task's project.
+ * The integration row the task's chain merges into. Keyed by its repository
+ * like the dispatcher records it: the agent's folder, else the project's, since
+ * a role agent shared between projects has none of its own. An agent that is
+ * gone or whose config cannot be read uses the project's too: this is a lookup
+ * in the task's own project, no git work happens there. When no row is found
+ * that way, the branch alone decides if it is unambiguous within the project.
  */
 export function integrationOfTask(task: LandingTask, repo?: string | null): IntegrationRow | undefined {
   if (!usesIntegrationBranch(task.integration_mode) || !task.base_branch) return undefined;
-  const where = repo ?? agentRepo(task.agent_name);
+  const where = repo || agentRepo(task.agent_name) || projectRepo(task.project);
   if (where) {
     const exact = dbApi.getIntegration(where, task.base_branch);
     if (exact) return exact;

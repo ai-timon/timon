@@ -1,44 +1,36 @@
 'use client';
 
 import { useCallback, useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type TouchEvent } from 'react';
-import { ArrowLeftRight, Columns2, PanelLeftClose, PanelRightClose, Plus, X } from 'lucide-react';
+import { ArrowLeftRight, Columns2, Move, PanelLeftClose, PanelRightClose, Plus, X } from 'lucide-react';
 
 import { t as i18n } from '@/lib/i18n';
 import type { FileMenuItem } from './file-context-menu';
 import type { ColumnSide } from './chat-columns';
 
-/** What a column lets its menu do. Absent = the row is not offered. */
-export type ColumnCommands = {
+/** What a side of the chat lets a menu do, beyond what every "Column" does. Absent = the row is not offered. */
+export type SideCommands = {
   side: ColumnSide;
-  /** The column's zone, which is also its first tab: it cannot be closed. */
-  zone: string;
-  onAddTab?: () => void;
-  onCloseTab?: (zone: string) => void;
+  /** Opens a second "Column" beside this one. */
   onAddColumn?: () => void;
+  /** Takes this second one away. */
   onRemoveColumn?: () => void;
   onSwap?: () => void;
   onCollapse?: () => void;
+  /** Moves it with the arrow keys; the pointer drags the line of its dashes. */
+  onMove?: () => void;
 };
 
-/**
- * The rows of the column menu opened on the tab `target`: "close" acts on that
- * tab, the rest on the column as a whole.
- */
-export function columnMenuItems(c: ColumnCommands, target: string): FileMenuItem[] {
+export function sideMenuItems(c: SideCommands): FileMenuItem[] {
   const items: FileMenuItem[] = [];
-  const iconClass = 'size-3.5';
-  if (c.onAddTab) {
-    items.push({ key: 'add-tab', label: i18n('chatPage.addColumnTab'), icon: <Plus className={iconClass} aria-hidden />, onSelect: c.onAddTab });
-  }
-  const closeTab = c.onCloseTab;
-  if (closeTab && target !== c.zone) {
-    items.push({ key: 'close-tab', label: i18n('chatPage.closeColumnTab'), title: i18n('chatPage.closeColumnTabHint'), icon: <X className={iconClass} aria-hidden />, onSelect: () => closeTab(target) });
-  }
+  const iconClass = 'size-4';
   if (c.onAddColumn) {
-    items.push({ key: 'add-column', label: i18n('chatPage.addColumn'), title: i18n('chatPage.addColumnHint'), icon: <Columns2 className={iconClass} aria-hidden />, onSelect: c.onAddColumn });
+    items.push({ key: 'add-beside', label: i18n('chatPage.addColumn'), title: i18n('chatPage.addColumnHint'), icon: <Columns2 className={iconClass} aria-hidden />, onSelect: c.onAddColumn });
   }
   if (c.onRemoveColumn) {
-    items.push({ key: 'remove-column', label: i18n('chatPage.removeColumn'), title: i18n('chatPage.removeColumnHint'), icon: <X className={iconClass} aria-hidden />, onSelect: c.onRemoveColumn });
+    items.push({ key: 'remove-beside', label: i18n('chatPage.removeColumn'), title: i18n('chatPage.removeColumnHint'), icon: <X className={iconClass} aria-hidden />, onSelect: c.onRemoveColumn });
+  }
+  if (c.onMove) {
+    items.push({ key: 'move', label: i18n('chatPage.moveColumn'), title: i18n('chatPage.moveColumnHint'), icon: <Move className={iconClass} aria-hidden />, onSelect: c.onMove });
   }
   if (c.onSwap) {
     items.push({ key: 'swap', label: i18n('chatPage.swapColumns'), title: i18n('chatPage.swapColumnsHint'), icon: <ArrowLeftRight className={iconClass} aria-hidden />, onSelect: c.onSwap });
@@ -50,7 +42,20 @@ export function columnMenuItems(c: ColumnCommands, target: string): FileMenuItem
   return items;
 }
 
-/** How long a finger rests on a tab before its menu opens, in ms. */
+/**
+ * The menu of a page of a phone, one column to itself, opened from its dot:
+ * there is no line of dashes there to say the rest.
+ */
+export function phoneColumnMenuItems(c: SideCommands & { onAdd?: () => void; onRemove?: () => void }): FileMenuItem[] {
+  const iconClass = 'size-4';
+  return [
+    ...(c.onAdd ? [{ key: 'add-column', label: i18n('widgets.column.add'), icon: <Plus className={iconClass} aria-hidden />, onSelect: c.onAdd }] : []),
+    ...(c.onRemove ? [{ key: 'remove-column', label: i18n('widgets.column.remove'), icon: <X className={iconClass} aria-hidden />, onSelect: c.onRemove }] : []),
+    ...sideMenuItems(c),
+  ];
+}
+
+/** How long a finger rests on a dash before the menu opens, in ms. */
 export const LONG_PRESS_MS = 500;
 /** How far, in px, the finger may drift before the press stops being a press. */
 const MAX_DRIFT = 8;

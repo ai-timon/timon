@@ -1,6 +1,6 @@
 /**
  * What a drop in the island workspace does (`docs/ISLAND-WORKSPACE.md` §6, §9):
- * where the pointer is (`islandDropTargetAt`), what the preview covers
+ * where the pointer is (`tileTargetAt` of `island-slot.ts`), what the preview covers
  * (`dropPreviewRect`, `rootPreviewRect`) and which operation of the model the
  * drop is (`planIslandDrop`).
  *
@@ -11,18 +11,22 @@
 
 import {
   addTab,
-  dropRegionAt,
+  childLength,
   floatLeaf,
   floatOf,
   floatTab,
+  findNode,
   insertAt,
   insertAtRoot,
+  insertBetween,
   leafOfTab,
   openFloat,
   mergeLeaf,
   moveLeaf,
+  moveLeafBetween,
   moveLeafToRoot,
   moveTab,
+  moveTabBetween,
   moveTabToRoot,
   splitTab,
   type DropRegion,
@@ -32,6 +36,7 @@ import {
   type IslandLayout,
   type IslandNode,
   type IslandRefusal,
+  type IslandSeam,
   type IslandTree,
   type OpenOptions,
   type Rect,
@@ -44,11 +49,32 @@ export type IslandDragSource =
   | { kind: 'tab'; tabId: TabId }
   | { kind: 'island'; islandId: IslandId };
 
+/**
+ * A place in a side column of the page (`page-columns.ts`) or in a "Column"
+ * widget, for a tile of widgets that becomes widgets of the column.
+ */
+export type ColumnSpot = {
+  zone: string;
+  /** On a card, as a tab of it or in its place; above or below it; at the end of the column; or the column itself, gone since it was emptied. */
+  place: 'stack' | 'replace' | 'before' | 'after' | 'end' | 'rebuild';
+  /** The card aimed at, for the first four. */
+  card: string | null;
+  /** What the place is called: the card's title. */
+  title: string;
+  /** The side of the page the column stands on; none for one of a "Column" widget. */
+  side?: 'left' | 'right';
+  /** The card, or the column: in the coordinates of the gesture. */
+  rect: Rect;
+};
+
 /** Where it would land: an edge band of the whole workspace, or a region of one island. */
 export type IslandDropTarget =
   | { kind: 'root'; edge: IslandEdge }
+  | ({ kind: 'column' } & ColumnSpot)
   /** A popup of its own, at `rect` (fractions of the workspace): the drop that names no island. */
   | { kind: 'float'; rect: Rect }
+  /** Between two neighbours of a column (`dir` column) or of a row, taking room from both. */
+  | ({ kind: 'between' } & IslandSeam)
   /** `index`: over the tab bar, the place among the tabs (`center` only). */
   | { kind: 'island'; islandId: IslandId; region: DropRegion; index?: number };
 
@@ -60,9 +86,7 @@ export type IslandDropPlan = { tree: IslandTree; refused: IslandDropRefusal | nu
 /** A content from outside, checked against the registry: its params cleaned, its singleton rule. */
 export type ResolvedContent = { content: IslandContent; options: OpenOptions };
 
-/** Width of the bands along the workspace's own edges (§6). */
-export const ROOT_DROP_BAND = 24;
-/** The top band, over the tab bars of the top islands. */
+/** The sliver of the workspace's own top edge above the tab bars of the top islands. */
 export const ROOT_DROP_BAND_TOP = 6;
 
 /**
@@ -76,6 +100,8 @@ export function planIslandDrop(
   resolve: (content: IslandContent) => ResolvedContent | null,
 ): IslandDropPlan {
   let result: { tree: IslandTree; refused: IslandRefusal | null };
+  // The widget host places it, not the tree: whoever holds the columns does it (`island-workspace.tsx`).
+  if (target.kind === 'column') return { tree, refused: 'unknownTarget' };
   if (target.kind === 'float') {
     if (source.kind === 'content') {
       const resolved = resolve(source.content);
@@ -97,10 +123,12 @@ export function planIslandDrop(
     if (!resolved) return { tree, refused: 'unknownType' };
     const { content, options } = resolved;
     if (target.kind === 'root') result = insertAtRoot(tree, target.edge, content, options);
+    else if (target.kind === 'between') result = insertBetween(tree, target.splitId, target.index, content, options);
     else if (target.region === 'center') result = addTab(tree, target.islandId, content, target.index, options);
     else result = insertAt(tree, target.islandId, target.region, content, options);
   } else if (source.kind === 'tab') {
     if (target.kind === 'root') result = moveTabToRoot(tree, source.tabId, target.edge);
+    else if (target.kind === 'between') result = moveTabBetween(tree, source.tabId, target.splitId, target.index);
     else if (target.region === 'center') {
       const from = leafOfTab(tree, source.tabId);
       // Dropped on the body of its own island, with no place named: it is already there.
@@ -109,8 +137,9 @@ export function planIslandDrop(
     } else result = splitTab(tree, source.tabId, target.islandId, target.region);
   } else {
     if (target.kind === 'root') result = moveLeafToRoot(tree, source.islandId, target.edge);
+    else if (target.kind === 'between') result = moveLeafBetween(tree, source.islandId, target.splitId, target.index);
     else if (source.islandId === target.islandId) return { tree, refused: 'self' };
-    else if (target.region === 'center') result = mergeLeaf(tree, source.islandId, target.islandId);
+    else if (target.region === 'center') result = mergeLeaf(tree, source.islandId, target.islandId, target.index);
     else result = moveLeaf(tree, source.islandId, target.islandId, target.region);
   }
   if (result.refused) return { tree, refused: result.refused };
@@ -132,58 +161,34 @@ function sameShape(a: IslandNode, b: IslandNode): boolean {
     && a.children.every((child, i) => sameShape(child, b.children[i]!));
 }
 
-export type DropHitOptions = {
-  /** Height of an island's header: over it, a drop is a tab, at the place under the pointer. */
-  headerPx: number;
-  /** Width of the bands along the workspace's edges; 0 = none (one island: they would say the same). */
-  rootBand: number;
-  /** The place among the island's tabs at `x`, the dragged tab left out. */
-  tabIndexAt?: (islandId: IslandId, x: number) => number;
-  /** The islands that are popups: above the tree, and with no sides — only a centre. */
-  floatIds?: ReadonlySet<IslandId>;
-};
+/** The gap between two islands under a point, the nearest one where two meet. */
+export function seamAt(layout: IslandLayout, x: number, y: number, reach: number): IslandDropTarget | null {
+  let best: { seam: IslandSeam; distance: number } | null = null;
+  for (const { splitId, index, dir, rect } of layout.gutters) {
+    const row = dir === 'row';
+    const along = row ? y : x;
+    const from = row ? rect.y : rect.x;
+    if (along < from || along > from + (row ? rect.height : rect.width)) continue;
+    const across = row ? x : y;
+    const start = row ? rect.x : rect.y;
+    const distance = Math.max(0, start - across, across - start - (row ? rect.width : rect.height));
+    if (distance <= reach && (!best || distance < best.distance)) best = { seam: { splitId, index, dir }, distance };
+  }
+  return best && { kind: 'between', ...best.seam };
+}
 
-/**
- * Where a point of the workspace would drop, in the workspace's own
- * coordinates (those of `layoutRects`). `null` over a gutter or outside: no
- * target there.
- */
-export function islandDropTargetAt(
+/** The popup under a point, the last opened first: it has no sides, only a centre. */
+export function popupTargetAt(
   layout: IslandLayout,
-  box: Rect,
   x: number,
   y: number,
-  { headerPx, rootBand, tabIndexAt, floatIds }: DropHitOptions,
+  floatIds: ReadonlySet<IslandId>,
+  { headerPx, tabIndexAt }: { headerPx: number; tabIndexAt?: (islandId: IslandId, x: number) => number } = { headerPx: 0 },
 ): IslandDropTarget | null {
-  if (x < box.x || y < box.y || x > box.x + box.width || y > box.y + box.height) return null;
-  // Popups are above the tree: they answer before the bands and before what is under them.
-  if (floatIds && floatIds.size > 0) {
-    for (const [islandId, rect] of Object.entries(layout.islands).reverse()) {
-      if (!floatIds.has(islandId)) continue;
-      if (x < rect.x || x > rect.x + rect.width || y < rect.y || y > rect.y + rect.height) continue;
-      return { kind: 'island', islandId, region: 'center', index: headerPx > 0 && y < rect.y + headerPx ? tabIndexAt?.(islandId, x) : undefined };
-    }
-  }
-  if (rootBand > 0) {
-    // The top band is a sliver: below it sit the tab bars of the top islands,
-    // which a full band would leave almost out of reach.
-    const topBand = headerPx > 0 ? Math.min(rootBand, ROOT_DROP_BAND_TOP) : rootBand;
-    const bands: { edge: IslandEdge; distance: number; band: number }[] = [
-      { edge: 'left', distance: x - box.x, band: rootBand },
-      { edge: 'right', distance: box.x + box.width - x, band: rootBand },
-      { edge: 'top', distance: y - box.y, band: topBand },
-      { edge: 'bottom', distance: box.y + box.height - y, band: rootBand },
-    ];
-    const near = bands.filter((b) => b.distance < b.band).sort((a, b) => a.distance - b.distance)[0];
-    if (near) return { kind: 'root', edge: near.edge };
-  }
-  for (const [islandId, rect] of Object.entries(layout.islands)) {
+  for (const [islandId, rect] of Object.entries(layout.islands).reverse()) {
+    if (!floatIds.has(islandId)) continue;
     if (x < rect.x || x > rect.x + rect.width || y < rect.y || y > rect.y + rect.height) continue;
-    if (headerPx > 0 && y < rect.y + headerPx) {
-      // Over the tab bar a drop is always a tab, never an edge (§9).
-      return { kind: 'island', islandId, region: 'center', index: tabIndexAt?.(islandId, x) };
-    }
-    return { kind: 'island', islandId, region: dropRegionAt(bodyOf(rect, headerPx), x, y) };
+    return { kind: 'island', islandId, region: 'center', index: headerPx > 0 && y < rect.y + headerPx ? tabIndexAt?.(islandId, x) : undefined };
   }
   return null;
 }
@@ -200,6 +205,9 @@ function bodyOf(rect: Rect, headerPx: number): Rect {
 export function tabInsertIndex(tabs: readonly { id: TabId; left: number; width: number }[], x: number, dragged?: TabId): number {
   return tabs.filter((tab) => tab.id !== dragged && tab.left + tab.width / 2 < x).length;
 }
+
+/** The title bar of an island, for a drop that stacks on it. */
+export const barRect = (rect: Rect, headerPx: number): Rect => ({ ...rect, height: Math.min(headerPx, rect.height) });
 
 /** The place a drop on an island would take: half of it against an edge, its body in the centre. */
 export function dropPreviewRect(rect: Rect, region: DropRegion, headerPx: number): Rect {
@@ -232,83 +240,48 @@ export function rootPreviewRect(tree: IslandTree, box: Rect, edge: IslandEdge): 
   };
 }
 
-/** How close to the screen's edge a window moved by its handle must come to dock there (§12). */
-export const WINDOW_SNAP_PX = 24;
-
 /**
- * The edge of the screen a window being moved would dock to, if any: only a
- * pointer pressed against the viewport's border, never the middle of the page
- * (§12). The nearest edge wins in a corner.
+ * The place a drop between two neighbours would take, astride their gap: the
+ * third of each it is given (`placeBetween`). `null` once the layout has no
+ * such gap.
  */
-export function windowSnapEdgeAt(
-  x: number,
-  y: number,
-  viewport: { width: number; height: number },
-  band: number = WINDOW_SNAP_PX,
-): IslandEdge | null {
-  return windowSnapEdgesAt(x, y, viewport, band)[0] ?? null;
+export function betweenPreviewRect(tree: IslandTree, layout: IslandLayout, seam: IslandSeam): Rect | null {
+  const gutter = layout.gutters.find((g) => g.splitId === seam.splitId && g.index === seam.index);
+  const split = findNode(tree.root, seam.splitId);
+  if (!gutter || split?.kind !== 'split') return null;
+  const row = gutter.dir === 'row';
+  const gap = row ? gutter.rect.width : gutter.rect.height;
+  const first = childLength(split.ratios[seam.index] ?? 0, gutter.size, gap) / 3;
+  const second = childLength(split.ratios[seam.index + 1] ?? 0, gutter.size, gap) / 3;
+  return row
+    ? { ...gutter.rect, x: gutter.rect.x - first, width: first + gap + second }
+    : { ...gutter.rect, y: gutter.rect.y - first, height: first + gap + second };
 }
 
-/** Every screen edge the pointer presses against, nearest first: two in a corner. */
-export function windowSnapEdgesAt(
-  x: number,
-  y: number,
-  viewport: { width: number; height: number },
-  band: number = WINDOW_SNAP_PX,
-): IslandEdge[] {
-  if (viewport.width <= 0 || viewport.height <= 0) return [];
-  return ([
-    { edge: 'left', distance: x },
-    { edge: 'right', distance: viewport.width - x },
-    { edge: 'top', distance: y },
-    { edge: 'bottom', distance: viewport.height - y },
-  ] as { edge: IslandEdge; distance: number }[]).filter((b) => b.distance <= band).sort((a, b) => a.distance - b.distance).map((b) => b.edge);
+/** The place a drop in a column would take: the top of the card it becomes a tab of, half of it above or below, or all of it. */
+export function columnPreviewRect({ place, rect }: ColumnSpot, headerPx: number): Rect {
+  switch (place) {
+    case 'stack': return barRect(rect, headerPx);
+    case 'before': return dropPreviewRect(rect, 'top', headerPx);
+    case 'after': return dropPreviewRect(rect, 'bottom', headerPx);
+    default: return rect;
+  }
 }
-
-/**
- * What a window pressed against the screen's `edge` docks to, from where the
- * pointer is along that edge (`along`, in the workspace's coordinates: `x`
- * for the top and bottom, `y` for the sides). Around the middle of the edge,
- * the whole workspace (`root`); elsewhere, the island of the tree that touches
- * this edge under the pointer — stacking under one column, or beside one row
- * — and so in a corner. With one island along the edge, the two are the same
- * gesture: always the whole workspace. Popups (`exclude`) never count.
- */
-export function windowSnapTargetAt(
-  layout: IslandLayout,
-  box: Rect,
-  edge: IslandEdge,
-  along: number,
-  exclude: ReadonlySet<IslandId> = new Set(),
-): IslandDropTarget {
-  const root: IslandDropTarget = { kind: 'root', edge };
-  const horizontal = edge === 'top' || edge === 'bottom';
-  const touches = (r: Rect) => {
-    if (edge === 'top') return Math.abs(r.y - box.y) < 1;
-    if (edge === 'bottom') return Math.abs(r.y + r.height - (box.y + box.height)) < 1;
-    if (edge === 'left') return Math.abs(r.x - box.x) < 1;
-    return Math.abs(r.x + r.width - (box.x + box.width)) < 1;
-  };
-  const lane = Object.entries(layout.islands)
-    .filter(([id, r]) => !exclude.has(id) && touches(r))
-    .map(([islandId, r]) => ({ islandId, from: horizontal ? r.x : r.y, to: horizontal ? r.x + r.width : r.y + r.height }));
-  if (lane.length < 2) return root;
-  const start = horizontal ? box.x : box.y;
-  const length = horizontal ? box.width : box.height;
-  const middle = start + length / 2;
-  if (Math.abs(along - middle) <= Math.max(WINDOW_SNAP_MIDDLE_PX, length * 0.1)) return root;
-  const at = Math.min(start + length, Math.max(start, along));
-  const under = lane.find((s) => at >= s.from && at <= s.to)
-    ?? lane.reduce((best, s) => (Math.min(Math.abs(at - s.from), Math.abs(at - s.to)) < Math.min(Math.abs(at - best.from), Math.abs(at - best.to)) ? s : best));
-  return { kind: 'island', islandId: under.islandId, region: edge };
-}
-
-/** Half the stretch, around the middle of a screen edge, that docks to the whole workspace. */
-const WINDOW_SNAP_MIDDLE_PX = 60;
 
 /** The i18n key of the pill: what the drop would do, relative to its target. */
 export function dropLabelKey(target: IslandDropTarget): string {
   if (target.kind === 'float') return 'islands.drop.float';
+  if (target.kind === 'column') {
+    switch (target.place) {
+      case 'stack': return 'islands.drop.stack';
+      case 'before': return 'islands.drop.top';
+      case 'after': return 'islands.drop.bottom';
+      case 'rebuild': return `islands.drop.column.${target.side}`;
+      default: return 'islands.drop.slot';
+    }
+  }
+  if (target.kind === 'between') return `islands.drop.between.${target.dir}`;
+  if (target.kind === 'island' && target.index !== undefined) return 'islands.drop.stack';
   return target.kind === 'root' ? `islands.drop.root.${target.edge}` : `islands.drop.${target.region}`;
 }
 
@@ -318,6 +291,12 @@ export function sameDropTarget(a: IslandDropTarget | null, b: IslandDropTarget |
   if (a.kind === 'float' || b.kind === 'float') {
     return a.kind === 'float' && b.kind === 'float'
       && Math.abs(a.rect.x - b.rect.x) < 0.002 && Math.abs(a.rect.y - b.rect.y) < 0.002;
+  }
+  if (a.kind === 'column' || b.kind === 'column') {
+    return a.kind === 'column' && b.kind === 'column' && a.zone === b.zone && a.card === b.card && a.place === b.place;
+  }
+  if (a.kind === 'between' || b.kind === 'between') {
+    return a.kind === 'between' && b.kind === 'between' && a.splitId === b.splitId && a.index === b.index;
   }
   if (a.kind === 'root' || b.kind === 'root') return a.kind === b.kind && a.kind === 'root' && b.kind === 'root' && a.edge === b.edge;
   return a.islandId === b.islandId && a.region === b.region && a.index === b.index;

@@ -42,7 +42,7 @@ timon plugin list
 
 ## Select the instance
 
-The CLI automatically finds the local daemon from `timon.config.json`, then the desktop installation's saved port in `desktop-bootstrap.json`, under `TIMON_HOME` (normally `~/.timon`; see [Where Timon keeps its files](../installation/configuration.md#where-timon-keeps-its-files) for the Windows and macOS locations). If neither provides a usable address, the packaged command uses the port its background service gets before any configuration exists (`http://127.0.0.1:3010`), and a source installation falls back to `http://localhost:3000`.
+The CLI automatically finds the local daemon from `timon.config.json`, then the desktop installation's saved port in `desktop-bootstrap.json`, under `TIMON_HOME` (normally `~/.timon`; see [Where Timon keeps its files](../installation/configuration.md#where-timon-keeps-its-files) for the Windows and macOS locations). When the file names no `daemon.listen.port`, the packaged command reads the port of the installed background service, which keeps the one it got at installation, and `timon update apply` and `timon service install` keep that port. If none of these provides a usable address, the packaged command uses the port its background service gets before any configuration exists (`http://127.0.0.1:3010`), and a source installation falls back to `http://localhost:3000`.
 
 `--daemon` selects a URL or named profile and takes precedence over `TIMON_API`. Without the flag, `TIMON_API` overrides local discovery. Authentication uses the named profile's token when selected; otherwise it reads `TIMON_API_TOKEN` or the `daemon-token` file under the same home. Whether the target comes from `--daemon <url>` or `TIMON_API`, the local file token is only sent to the local daemon's own listener, with the same protocol and port and no path: its loopback address, or the IP address set in `daemon.listen.host` when the daemon listens on a LAN address that is still assigned to this computer. A host name in `daemon.listen.host`, or an address the computer no longer holds, never receives it: set `TIMON_API_TOKEN` in that case. For a remote URL, set `TIMON_API_TOKEN` explicitly or select a profile created with `timon daemon add`; otherwise the request is unauthenticated. Use a server-to-server token only in a trusted terminal or process; do not expose it in browser code.
 
@@ -54,7 +54,7 @@ Named daemon profiles are also supported. The generated CLI reference documents 
 
 ## Background jobs in a mission
 
-When Timon starts a mission process, its shell commands inherit that run's `TIMON_API_TOKEN` if one was issued. The token stays valid as long as the mission runs: a background job started in an earlier turn can still call Timon after a new run of the same mission replaces the process (a follow-up message, a child mission's return, a change of permission mode). Timon revokes every token of the mission when the mission ends. A background job that outlives its mission then gets `401 unauthorized`, even if the mission is reopened later. The CLI never falls back to the operator's token inside a mission.
+When Timon starts a mission process, its shell commands inherit that run's `TIMON_API_TOKEN` if one was issued. The token stays valid as long as the mission runs: a background job started in an earlier turn can still call Timon after a new run of the same mission replaces the process (a follow-up message, a child mission's return, a change of permission mode). There is one exception: when the mission switches to a provider plugin you installed from a third party, or runs as a read-only mission, Timon first revokes the tokens of the earlier runs, because the new process is not trusted with one. Background jobs from those runs then get `401 unauthorized`. Timon revokes every token of the mission when the mission ends. A background job that outlives its mission then gets `401 unauthorized`, even if the mission is reopened later. The CLI never falls back to the operator's token inside a mission.
 
 Prefer the foreground of the active run, or Timon's MCP tools, for steps whose result the mission waits for. If a resumed session reports `stopped` with `unfinished_at_resume`, the shell command may still be running. Its completion may go unnoticed. Check the process, its output and any changes it already made before repeating a step such as creating a project or starting a mission.
 
@@ -82,7 +82,7 @@ A route is the path of the page on this site (`/usage/cli`); a `.md` suffix or a
 
 ## Workflows
 
-`timon workflow` drives the workflows of the Workflows module from a terminal: graphs of nodes (agents, conditions, waits…) that run from a **published** version.
+`timon workflow` drives the workflows of the Workflows plugin from a terminal: graphs of nodes (agents, conditions, waits…) that run from a **published** version.
 
 ```bash
 timon workflow list                         # the workflows you can see

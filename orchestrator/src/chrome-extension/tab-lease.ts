@@ -62,7 +62,10 @@ export function tabOfRef(tokenId: string, missionId: string, ref: string): numbe
   return tabRef(tokenId, missionId, tabId) === ref ? tabId : null;
 }
 
-/** Replaces what one extension lends to one conversation. An empty list is a revocation. */
+/**
+ * Replaces what one extension lends to one conversation. An empty list is a revocation, and only of the
+ * sender's own lease: a browser that lends nothing must not take away the tabs another one lent.
+ */
 export function announce(tokenId: string, missionId: string, agent: string, tabs: LentTab[], now = Date.now()): void {
   const kept = new Map<number, LentTab>();
   for (const t of tabs.slice(0, LEASE_TABS_MAX)) kept.set(t.tabId, t);
@@ -70,7 +73,10 @@ export function announce(tokenId: string, missionId: string, agent: string, tabs
   if (before && before.tokenId === tokenId) {
     for (const id of before.tabs.keys()) if (!kept.has(id)) failPending(missionId, id, 'revoked', 'The person stopped lending this tab.');
   }
-  if (kept.size === 0) { leases.delete(missionId); return; }
+  if (kept.size === 0) {
+    if (before?.tokenId === tokenId) leases.delete(missionId);
+    return;
+  }
   leases.set(missionId, { tokenId, agent, tabs: kept, seenAt: now });
 }
 
@@ -124,7 +130,7 @@ export function endLease(missionId: string): void {
  * tab, 75 s without presence (the side panel closed: what really says the person is gone), or a
  * revoked extension token.
  */
-export function onConversationEvent(_ev: { kind: string; missionId?: string; status?: string }): void {
+export function onConversationEvent(_ev: { kind: string; missionId?: string | null; status?: string }): void {
   // Intentionally empty: see above.
 }
 
@@ -172,7 +178,18 @@ export function dispatch(
     }, timeoutMs);
     timer.unref?.();
     pending.set(id, { tokenId: lease.tokenId, missionId, tab, resolve, reject, timer });
-    for (const l of targets) l.push(command);
+    let delivered = false;
+    for (const l of targets) {
+      try {
+        l.push(command);
+        delivered = true;
+      } catch { /* a stream that just closed must not keep the command from the others */ }
+    }
+    // Nobody received it: refuse now rather than hold the agent until the deadline.
+    if (!delivered && pending.delete(id)) {
+      clearTimeout(timer);
+      reject(new TabLeaseError('tab_unreachable', 'The browser that lent this tab is not connected.'));
+    }
   });
 }
 

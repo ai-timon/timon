@@ -37,6 +37,7 @@ function fakeTailscale(opts: {
   platform?: NodeJS.Platform;
   binary?: string | null;
   daemonHost?: string;
+  daemonPort?: number;
 } = {}): Fake {
   const calls: string[][] = [];
   const serve = structuredClone(opts.serve ?? {}) as { TCP?: Record<string, unknown>; Web?: Record<string, unknown> };
@@ -44,7 +45,7 @@ function fakeTailscale(opts: {
     platform: opts.platform ?? 'linux',
     binary: opts.binary === undefined ? '/usr/bin/tailscale' : opts.binary,
     daemonHost: opts.daemonHost ?? '127.0.0.1',
-    daemonPort: 3001,
+    daemonPort: opts.daemonPort ?? 3001,
     async run(_binary, args) {
       calls.push(args);
       if (args[0] === 'status') return ok(JSON.stringify(opts.status ?? RUNNING));
@@ -247,6 +248,40 @@ test('the relay target is the loopback whatever wildcard the daemon binds', () =
 test('only a ROOT handler to the daemon port counts', () => {
   assert.equal(daemonServeAddress(ROM_SERVE, 3001), null);
   assert.equal(daemonServeAddress(ROM_SERVE, 3100)?.address, `https://${DNS}`);
+});
+
+/** A serve config whose root handler on 8443 forwards to `proxy`. */
+const rootHandler = (proxy: string) => ({
+  TCP: { 8443: { HTTPS: true } },
+  Web: { [`${DNS}:8443`]: { Handlers: { '/': { Proxy: proxy } } } },
+});
+
+test('a target on its scheme\'s default port is matched, written out or not', () => {
+  const found = { address: `https://${DNS}:8443`, port: 8443 };
+  assert.deepEqual(daemonServeAddress(rootHandler('http://127.0.0.1:80'), 80), found);
+  assert.deepEqual(daemonServeAddress(rootHandler('http://127.0.0.1'), 80), found);
+  assert.deepEqual(daemonServeAddress(rootHandler('https://127.0.0.1:443'), 443), found);
+  assert.deepEqual(daemonServeAddress(rootHandler('https://127.0.0.1'), 443), found);
+});
+
+test('the default port is the one of the target\'s own scheme', () => {
+  assert.equal(daemonServeAddress(rootHandler('http://127.0.0.1'), 443), null);
+  assert.equal(daemonServeAddress(rootHandler('https://127.0.0.1'), 80), null);
+  assert.equal(daemonServeAddress(rootHandler('http://127.0.0.1'), 3001), null);
+});
+
+test('a daemon on port 80: an existing handler is reused, nothing runs', async () => {
+  const fake = fakeTailscale({ daemonPort: 80, serve: rootHandler('http://127.0.0.1:80') });
+  const result = await publishDaemonOnTailnet(fake.deps);
+  assert.deepEqual(result, { ok: true, address: `https://${DNS}:8443`, port: 8443, reused: true });
+  assert.equal(serveCalls(fake).length, 0);
+});
+
+test('a daemon on port 80: a new publication is read back as a success', async () => {
+  const fake = fakeTailscale({ daemonPort: 80 });
+  const result = await publishDaemonOnTailnet(fake.deps);
+  assert.deepEqual(result, { ok: true, address: `https://${DNS}:8443`, port: 8443, reused: false });
+  assert.deepEqual(serveCalls(fake), [['serve', '--bg', '--https=8443', 'http://127.0.0.1:80']]);
 });
 
 test('output classification', () => {
