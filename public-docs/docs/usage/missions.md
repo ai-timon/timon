@@ -132,7 +132,7 @@ Each of the `conversations` carries the fields of a mission, its `project`, and 
 
 - `last_activity_at`: when anything in it last moved;
 - `state`: `waiting`, `working`, `failed` or `idle`, for the conversation itself without the works it started;
-- `works`: how many works it started (`total`), and how many are `waiting`, `working` or `failed`. A Kanban task counts as one work with its review, its merge, its documentation and its iterations;
+- `works`: how many works it started (`total`), and how many are `waiting`, `working` or `failed`. A Kanban task counts as one work with its review, its merge, its documentation and its iterations, and it is `failed` while one of them is blocked and none runs. The single merge of a group of tasks is a work of its own;
 - `work_projects`: the projects these works run in;
 - `waiting`: everything in it that waits for a person, oldest first, however deep: its `kind` (`permission`, `question` or `approval`), its mission, its task and since when.
 
