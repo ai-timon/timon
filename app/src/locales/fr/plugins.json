@@ -862,6 +862,7 @@
         "callBubble": "Afficher la bulle d’appel et lire les échanges récents",
         "callSphere": "Dessiner la sphère des appels vocaux",
         "dataSources": "Fournir des données en direct à vos widgets libres",
+        "missionGroups": "Regrouper vos missions par objectif",
         "forge": "Lire ou proposer des changements sur des forges de code",
         "google": "Utiliser votre connexion Google"
       },

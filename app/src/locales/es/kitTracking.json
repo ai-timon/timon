@@ -1,0 +1,9 @@
+{
+  "kitTracking": {
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente",
+    "today": "hoy",
+    "selected": "seleccionado",
+    "active": "con actividad"
+  }
+}

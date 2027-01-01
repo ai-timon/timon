@@ -545,6 +545,11 @@ export type {
   PluginDataSourceDefinition, PluginDataSourceHandle, PluginDataSourceRequest, PluginDataSources,
 } from './contract/data-sources.js';
 
+/** What missions are for, as a plugin keeps it (`ctx.missionGroups`), available from apiVersion 45. */
+export type {
+  PluginMissionGroup, PluginMissionGroupAssignment, PluginMissionGroupHandle, PluginMissionGroupRequest, PluginMissionGroups, PluginMissionGroupSource, PluginMissionGroupWork,
+} from './contract/mission-groups.js';
+
 /** Quota shapes carried by `ctx.usage` / `clientCtx.usage`. */
 export type { AccountUsage, UsageProbeOptions, UsageWindow } from './provider/types.js';
 

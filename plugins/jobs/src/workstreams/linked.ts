@@ -17,6 +17,8 @@ type Reading = Omit<ReadWork, 'link' | 'title'> & { title: string | null };
 type Target = Pick<WorkLink, 'kind' | 'ref'>;
 
 const LIMIT = 100;
+/** A chain is a handful of tasks, and its page comes with one as long of the whole series. */
+const CHAIN_LIMIT = 10;
 /** Work with nothing under it to run, wait or block. */
 const silent = (title: string | null, state: 'done' | 'unknown' = 'unknown', lastMovementAt: number | null = null): Reading =>
   ({ title, state, running: { tasks: 0, missions: 0 }, runningWork: [], waitingFor: [], blockers: [], lastMovementAt });
@@ -52,10 +54,10 @@ function gather(ctx: PluginContext) {
 
   async function addChain(id: string): Promise<Task | undefined> {
     await breathe();
-    const page = await ctx.kanban.lineage(id, { limit: LIMIT });
+    const page = await ctx.kanban.lineage(id, { limit: CHAIN_LIMIT });
     if (!page) return;
     await addTasks(await everyItem(page.chain, async chain =>
-      (await ctx.kanban.lineage(id, { limit: LIMIT, after: { chain } }))?.chain));
+      (await ctx.kanban.lineage(id, { limit: CHAIN_LIMIT, after: { chain } }))?.chain));
     return page.task;
   }
 

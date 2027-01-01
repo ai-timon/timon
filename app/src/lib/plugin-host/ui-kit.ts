@@ -106,6 +106,7 @@ import { DetailShell } from '@/components/detail-shell';
 import { DetailFrame } from '@/components/detail-frame';
 import { NavLink } from '@/components/nav-link';
 import { useKanbanCard } from '@/lib/kanban/kanban-card-context';
+import { useMissionRow } from '@/components/chat/mission-row-context';
 import { useTodoForm } from '@/lib/kanban/todo-form-context';
 import { useJobDialog } from '@/lib/kanban/job-dialog-context';
 import { usePublishDialog } from '@/lib/kanban/publish-dialog-context';
@@ -263,6 +264,8 @@ export const UI_KIT = {
   BoardCard, DetailShell, DetailFrame,
   // The item a `kanban.card` occupant paints (client API 15): a TO DO idea or a task, and its gestures.
   useKanbanCard,
+  // The conversation a `mission.row` occupant draws (client API 45): its words, its state, and `open`.
+  useMissionRow,
   // The TO DO idea form (client API 15, `todo.form`), the twin of `useTaskForm`: the idea,
   // and the gestures (save, hand off to the orchestrator, finish, close).
   useTodoForm,
@@ -370,7 +373,7 @@ export {
   DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuTrigger, formatAgeShort, formatDate, formatDateTime, formatNumber, formatRelativeTime, getLocale,
   HUD_SURFACE, Input, NativeViewCover, onCallStart, parseApiError, PhoneBarItem, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, Tile, Tooltip,
-  TooltipContent, TooltipProvider, TooltipTrigger, useBackendCatalog, useJobDialog, useKanbanCard, usePipelineEditor, useProjectSettings,
+  TooltipContent, TooltipProvider, TooltipTrigger, useBackendCatalog, useJobDialog, useKanbanCard, useMissionRow, usePipelineEditor, useProjectSettings,
   usePublishDialog, usePullRequestDialog, useTodoForm, useTodoItem, useTodoOpener, useWidgetAttention, useWidgetCount, useWidgetInFront,
   useWidgetMenu, useDictationSettingsPage,
 };

@@ -123,6 +123,7 @@ const sidebars: SidebarsConfig = {
         "plugins/remote-mcp",
         "plugins/ui-documents",
         "plugins/data-sources",
+        "plugins/mission-groups",
         "plugins/questions-notifications",
         "plugins/memory",
         "plugins/projects-series-worktrees",

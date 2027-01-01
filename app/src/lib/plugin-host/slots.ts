@@ -869,6 +869,14 @@ export const CHAT_READ_ONLY_SLOT = 'chat.read-only';
 export const MISSION_SHARE_SLOT = 'mission.share';
 
 /**
+ * Slot of a conversation's line in every missions list: the widget, the
+ * composer's short list, the Missions page, the pickers. The occupant reads
+ * `useMissionRow()` and draws the line; the menu, the drag and the works
+ * folded under it stay with the host. A boot slot like `kanban.card`.
+ */
+export const MISSION_ROW_SLOT = 'mission.row';
+
+/**
  * Slot of a Kanban item's tile (TODO #837): one TO DO idea or one task, in a
  * board column (`card`) or a TO DO widget's list (`row`). One slot for both
  * natures — the occupant reads `useKanbanCard()`, a union on `kind`. A boot
@@ -1201,6 +1209,7 @@ function declareBootSlots(): void {
   declareSlot(CHAT_ELICITATION_SLOT, 'single');
   declareSlot(CHAT_READ_ONLY_SLOT, 'single');
   declareSlot(MISSION_SHARE_SLOT, 'single');
+  declareSlot(MISSION_ROW_SLOT, 'single');
   // Deprecated, never painted: declared so that its former occupants still load.
   declareSlot(UPDATES_BANNER_SLOT, 'single');
   declareSlot(NOTICES_SLOT, 'list');

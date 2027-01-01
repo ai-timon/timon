@@ -2128,6 +2128,17 @@ agents. Errors carry a `code` (`PluginMessageErrorCode`).
 
 ***
 
+### missionGroups
+
+> **missionGroups**: [`PluginMissionGroups`](PluginMissionGroups.md)
+
+What the missions of an account are for (API 45), permission
+`mission-groups:provide`. The plugin names its groups and the work of each;
+Timon finds the missions behind that work, also through their tasks, and
+shows them together. The plugin learns nothing about them.
+
+***
+
 ### missions
 
 > **missions**: `object`

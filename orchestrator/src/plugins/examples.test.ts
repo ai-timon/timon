@@ -295,9 +295,10 @@ test('plugin-app-card: a browser-only replacement of `apps.card` loads at API 15
 
 for (const [dir, pkg, id, slot] of [
   ['plugin-kanban-card', '@timon-ai/plugin-kanban-card', 'example-kanban-card', 'kanban.card'],
+  ['plugin-mission-row', '@timon-ai/plugin-mission-row', 'example-mission-row', 'mission.row'],
   ['plugin-todo-form', '@timon-ai/plugin-todo-form', 'example-todo-form', 'todo.form'],
 ] as const) {
-  test(`${dir}: a browser-only replacement of \`${slot}\` loads at API 15`, async () => {
+  test(`${dir}: a browser-only replacement of \`${slot}\` loads`, async () => {
     await withExample(dir, pkg, async (url) => {
       const gallery = await (await fetch(url(`/api/plugins/${id}`))).json() as {
         state: string; kind: string[]; client: { slots: string[] } | null;

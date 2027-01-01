@@ -38,7 +38,7 @@ const FAMILIES: Readonly<Record<string, string>> = {
   'ui-documents': 'uiDocuments', questions: 'questions', notifications: 'notifications', memory: 'memory',
   projects: 'projects', series: 'series', worktrees: 'worktrees', layout: 'layout', chat: 'chat',
   onboarding: 'onboarding', dictation: 'dictation', forge: 'forge', google: 'google',
-  'data-sources': 'dataSources',
+  'data-sources': 'dataSources', 'mission-groups': 'missionGroups',
 };
 
 /** Every sentence this client knows, by the last part of its key: each has its picto. */
