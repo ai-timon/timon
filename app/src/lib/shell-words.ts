@@ -48,12 +48,14 @@ function parameter(body: string, lookup: ShellLookup, depth: number): string {
   const value = lookup(name);
   const open = /^[0-9@*#]$/.test(name) ? UNKNOWN : `\${${name}}`;
   if (rest === '') return value ?? open;
-  const other = /^:?([-=+])([\s\S]*)$/.exec(rest);
+  const other = /^(:?)([-=+])([\s\S]*)$/.exec(rest);
   if (other) {
-    const fallback = (): string => expand(other[2]!.replace(/^(["'])([\s\S]*)\1$/, '$2'), lookup, depth + 1);
-    if (other[1] === '+') return value ? fallback() : '';
+    const fallback = (): string => expand(other[3]!.replace(/^(["'])([\s\S]*)\1$/, '$2'), lookup, depth + 1);
+    // Only the colon makes an empty variable count as an unset one.
+    const hasValue = other[1] === ':' ? Boolean(value) : value !== undefined;
+    if (other[2] === '+') return hasValue ? fallback() : '';
     // An empty default says nothing: the variable stays open, to be asked for.
-    return value || fallback() || open;
+    return hasValue ? value! : fallback() || open;
   }
   const suffix = /^%%?([^*?[\]$`]+)$/.exec(rest)?.[1];
   if (value !== undefined && suffix) return value.endsWith(suffix) ? value.slice(0, -suffix.length) : value;
@@ -97,6 +99,8 @@ function doubleQuoted(text: string, from: number, lookup: ShellLookup): { value:
     if (char === '\\' && /["\\$`\n]/.test(text[i + 1] ?? '')) {
       if (text[i + 1] !== '\n') value += text[i + 1];
       i += 2;
+    } else if (char === '\\' && text[i + 1] === '\r' && text[i + 2] === '\n') {
+      i += 3;
     } else if (char === '$') {
       const read = dollar(text, i, lookup, 0);
       if (value.length < MAX_WORD) value += read.value;
