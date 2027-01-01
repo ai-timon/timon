@@ -47,6 +47,7 @@ import { issueLines, jobIssueClosings, pullRequestBody } from './issue-closing.j
 import { plannedForcedPullRequest } from './job-landing-policy.js';
 import { jobTasksUnderWay } from './job-tasks.js';
 import { publicationRefusal } from './publication-approval.js';
+import { taskRepoAgentOf } from './user-pipeline-step.js';
 import { notifyIntegrationOutcome } from './wake.js';
 
 export const PR_CHECKS = [
@@ -221,6 +222,40 @@ function chainIdsOf(seriesId: string | null, extra: string[]): string[] {
   return [...ids];
 }
 
+/**
+ * The integration row of a task's branch. The dispatch keys it by the folder
+ * the git work happens in (`blockIfBaseUnavailable`): the one of the agent its
+ * pipeline step runs on, else the task's own agent's, else the project's, since
+ * a role agent shared between projects has none or works elsewhere. Each is
+ * tried in that order. When none holds the branch, its name decides, only if a
+ * single row of the task's project carries it: a pull request is never opened
+ * on a guess.
+ */
+function integrationRowOf(
+  task: TaskRow,
+  branch: string,
+  agentCwd: (name: string) => string | null,
+): { row: IntegrationRow } | Refusal {
+  const folders = new Set([
+    agentCwd(taskRepoAgentOf(task)),
+    agentCwd(task.agent_name),
+    task.project ? dbApi.getProjectRow(task.project)?.cwd : null,
+  ].filter((cwd): cwd is string => !!cwd));
+  for (const repo of folders) {
+    const row = dbApi.getIntegration(repo, branch);
+    if (row) return { row };
+  }
+  const matches = dbApi.listIntegrationsByBranch(branch)
+    .filter((r) => !task.project || !r.project || r.project === task.project);
+  if (matches.length === 1) return { row: matches[0]! };
+  if (matches.length > 1) {
+    return refuse(409, 'pr_refused', `several repositories have a branch ${branch}: Timon cannot tell which one this task works in`);
+  }
+  return folders.size === 0
+    ? refuse(409, 'pr_refused', `the folder of agent ${task.agent_name} is unknown`)
+    : refuse(409, 'pr_refused', `${branch} was never created by Timon: dispatch the job first`);
+}
+
 function resolveFromTask(task: TaskRow, agentCwd: (name: string) => string | null): Resolved | Refusal {
   if (task.integration_mode !== 'pr') {
     return task.integration_mode === 'branch'
@@ -229,13 +264,9 @@ function resolveFromTask(task: TaskRow, agentCwd: (name: string) => string | nul
   }
   const branch = task.base_branch;
   if (!branch) return refuse(409, 'pr_refused', 'the task has no integration branch yet: dispatch the job first');
-  // A role agent shared between projects has no folder of its own: the dispatch
-  // then recorded the branch under the project's (`blockIfBaseUnavailable`).
-  const repo = agentCwd(task.agent_name)
-    ?? (task.project ? dbApi.getProjectRow(task.project)?.cwd ?? null : null);
-  if (!repo) return refuse(409, 'pr_refused', `the folder of agent ${task.agent_name} is unknown`);
-  const row = dbApi.getIntegration(repo, branch);
-  if (!row) return refuse(409, 'pr_refused', `${branch} was never created by Timon: dispatch the job first`);
+  const found = integrationRowOf(task, branch, agentCwd);
+  if ('ok' in found) return found;
+  const { row } = found;
   const project = row.project ?? task.project ?? integrationTaskProject(row, task);
   return { row, chainIds: chainIdsOf(task.series_id, [task.id]), project };
 }
