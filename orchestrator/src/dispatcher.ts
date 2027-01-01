@@ -45,6 +45,7 @@ import { pluginInactiveRefusal, pluginOfTask } from './plugins/plugin-standby-st
 import { projectWorkRefusal } from './users/project-work.js';
 import { permissionSourceHolder } from './users/permission-source.js';
 import { mainAgentName, orchestratorForProject } from './main-agent.js';
+import { fallbackOrchestratorMission } from './orchestrator-mission.js';
 import { explainRefusal, mayDelegate } from './agent-orchestration.js';
 import { messageTime } from './message-dates.js';
 import { CONVENTION_ROLES, inheritedLlm, judgeNamedAgent, namedAgentBelongs, previewRoleAgent, resolveRoleAgentPreview, roleForTaskType, roleSeedCwd, type RoleAgentPreview } from './agent-seed.js';
@@ -391,26 +392,6 @@ export function taskOrchestrator(
   // halves of the lineage would disagree again.
   const agent = findOrchestratorName(task);
   return { agent, missionId: fallbackOrchestratorMission(agent, linkedMissionId) };
-}
-
-/**
- * Orchestrator mission to use as `parent_mission_id` when the task has no
- * known creator (no `creator_mission_id`, or one naming a mission that no
- * longer exists: legacy tasks, or created outside an orchestrator mission). Best-effort: the orchestrator's
- * running mission, otherwise its most recent one. Returns null if no
- * mission is known.
- *
- * `linkedMissionId` is the mission the lineage is being written for, and is
- * never a candidate. A task given to the orchestrator agent itself is spawned
- * BEFORE its lineage is set, so the orchestrator's most recent running mission
- * is that very mission: picking it made the mission its own parent, and every
- * delegation downstream was then refused as a cycle.
- */
-function fallbackOrchestratorMission(orchestratorName: string | null, linkedMissionId: string | null): string | null {
-  if (!orchestratorName) return null;
-  const missions = dbApi.listMissions(20, [orchestratorName]).filter((m) => m.id !== linkedMissionId);
-  const running = missions.find((m) => m.status === 'running');
-  return (running ?? missions[0])?.id ?? null;
 }
 
 /** Last wait reason logged per task: the dispatcher ticks every few seconds,
