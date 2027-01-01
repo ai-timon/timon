@@ -221,17 +221,29 @@ export class TerminalSessions {
 
   private onOutput(session: Session, data: string): void {
     session.info.lastActivityAt = this.now();
+    this.remember(session, data);
+    for (const client of session.clients) client.send({ type: 'output', data });
+  }
+
+  /** Adds output to the scrollback, dropping the oldest past the limit. */
+  private remember(session: Session, data: string): void {
+    // Without this, a limit of 0 would keep everything: slice(-0) is slice(0).
+    if (this.scrollbackChars <= 0 || data.length === 0) return;
     session.chunks.push(data);
     session.size += data.length;
+    if (session.size <= this.scrollbackChars) return;
     while (session.size > this.scrollbackChars && session.chunks.length > 1) {
       session.size -= session.chunks.shift()!.length;
     }
-    if (session.size > this.scrollbackChars) {
-      const only = session.chunks[0]!.slice(-this.scrollbackChars);
-      session.chunks = [only];
-      session.size = only.length;
-    }
-    for (const client of session.clients) client.send({ type: 'output', data });
+    let first = session.chunks[0]!;
+    if (first.length > this.scrollbackChars) first = first.slice(-this.scrollbackChars);
+    // The cut may fall inside a surrogate pair, within a chunk or between two:
+    // the second half alone is not a character, so it goes too.
+    const code = first.charCodeAt(0);
+    if (code >= 0xdc00 && code <= 0xdfff) first = first.slice(1);
+    session.size -= session.chunks[0]!.length - first.length;
+    if (first.length > 0) session.chunks[0] = first;
+    else session.chunks.shift();
   }
 
   private onExit(session: Session, exitCode: number): void {
