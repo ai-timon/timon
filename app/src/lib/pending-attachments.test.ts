@@ -99,6 +99,24 @@ test('a turn takes the images aside and appends the text after the typed words',
   assert.equal(lib.attachmentsForTurn('only words', []).text, 'only words');
 });
 
+test('the notes on an image are kept, sent and removed with it', async () => {
+  const { lib, store } = await setup();
+  const notes = { count: 2, text: 'Notes on the image: 5 €\n1. a\n2. b' };
+  lib.depositAttachment('k', { kind: 'image', label: 'Shot', mediaType: 'image/png', base64: PNG, notes });
+  lib.resetPendingAttachmentsForTests();
+  const items = lib.listPendingAttachments('k');
+  const turn = lib.attachmentsForTurn('fix this', items);
+  assert.equal(turn.text, `fix this\n\n${notes.text}`);
+  assert.equal(turn.images.length, 1);
+  assert.equal(turn.textBytes, notes.text.length + 2, 'counted in bytes against the turn');
+  lib.removePendingAttachments('k', [items[0]!.id]);
+  assert.equal(lib.attachmentsForTurn('', lib.listPendingAttachments('k')).text, '');
+  const long = { count: 1, text: 'a'.repeat(lib.MAX_TEXT_ATTACHMENT_CHARS + 1) };
+  assert.deepEqual(lib.depositAttachment('k', { kind: 'image', label: 'Shot', mediaType: 'image/png', base64: PNG, notes: long }), { ok: false, reason: 'too-large' });
+  store.setItem('timon.pending-attachments.v1:bad', JSON.stringify([{ id: '1', label: 'x', createdAt: 1, size: 3, kind: 'image', mediaType: 'image/png', base64: 'AAAA', notes: 'text' }]));
+  assert.equal(lib.listPendingAttachments('bad').length, 0);
+});
+
 test('a deposit from another React tree shows in the right composer, and its removal too', async () => {
   const { lib, draftKey, dom } = await setup();
   const { createRoot } = await import('react-dom/client');
