@@ -2575,6 +2575,9 @@ CREATE TABLE IF NOT EXISTS mission_stats (
   last_result_model TEXT
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS idx_mission_stats_pending ON mission_stats(ready) WHERE ready = 0;
+-- The list of conversations walks the missions from the latest movement down
+-- (mission-conversations.ts) and stops at the end of its page.
+CREATE INDEX IF NOT EXISTS idx_mission_stats_activity ON mission_stats(last_event_at);
 CREATE TRIGGER IF NOT EXISTS mission_stats_on_mission AFTER INSERT ON missions BEGIN
   INSERT OR IGNORE INTO mission_stats (mission_id) VALUES (new.id);
 END;
@@ -9846,6 +9849,13 @@ export const dbApi = {
     const row = latestTurnEdgeStmt.get(missionId) as { type: string; payload: string } | undefined;
     if (row?.type !== 'result') return false;
     try { return isFailedResult(JSON.parse(row.payload)); } catch { return false; }
+  },
+  /** The mission's last turn went to its end and nothing was asked since: not
+   *  the opposite of `lastTurnFailed`, which a turn still open fails too. */
+  lastTurnSucceeded(missionId: string): boolean {
+    const row = latestTurnEdgeStmt.get(missionId) as { type: string; payload: string } | undefined;
+    if (row?.type !== 'result') return false;
+    try { return !isFailedResult(JSON.parse(row.payload)); } catch { return false; }
   },
   /** True when the mission's last turn ended on a failure Timon had scheduled
    *  for a replay (`timon_retry`, agent.ts) and nothing came after: no replay
