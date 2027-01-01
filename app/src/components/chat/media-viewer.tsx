@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Download, ImageOff, Maximize, Play, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 
 import { buttonClass, IconButton, type IconButtonProps } from '@/components/kit/actions';
 import { cn } from '@/components/kit/cn';
@@ -17,10 +17,10 @@ import { Tooltip } from '@/components/kit/overlays';
 import { CloseButton } from '@/components/kit/overlays/dialog-close';
 import { Layer } from '@/components/kit/overlays/dialog-layer';
 import { KIT_FILL, KIT_FOCUS_INSET } from '@/components/kit/states';
-import { watchOnScreen } from '@/components/mascot/use-on-screen';
 import { chatMediaDownloadUrl, chatMediaUrl, mediaIsServed, mediaName, mediaProvenance, type ChatMediaBlock } from '@/lib/chat-media';
 import { t } from '@/lib/i18n';
 import { formatPercent } from '@/lib/intl';
+import { MediaThumbnail } from './media-thumbnail';
 import { useImageZoom } from './use-image-zoom';
 import { useMediaSwipe } from './use-media-swipe';
 
@@ -390,21 +390,9 @@ function Thumbnail({ block, src, position, current, onPick }: {
   current: boolean;
   onPick: () => void;
 }) {
-  const button = useRef<HTMLButtonElement>(null);
-  // There is no smaller file to ask for: a long list loads what its strip
-  // shows, where `loading="lazy"` would fetch far past both ends.
-  const [seen, setSeen] = useState(false);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (seen || !button.current) return undefined;
-    const stop = watchOnScreen(button.current, (visible) => { if (visible) setSeen(true); });
-    if (!stop) setSeen(true);
-    return () => stop?.();
-  }, [seen]);
   return (
     // Out of the Tab order: the arrows already do the same, one item at a time.
     <button
-      ref={button}
       type="button"
       tabIndex={-1}
       onClick={onPick}
@@ -413,17 +401,7 @@ function Thumbnail({ block, src, position, current, onPick }: {
       aria-current={current || undefined}
       className={cn('shrink-0 rounded-kit-item p-1', KIT_FILL, KIT_FOCUS_INSET, current ? '[--kit-fill:var(--kit-control)]' : '[--kit-fill:transparent]')}
     >
-      <span className={cn(
-        'flex h-10 w-14 items-center justify-center overflow-hidden rounded-kit-inline bg-kit-surface-2 text-kit-foreground motion-safe:transition-opacity motion-safe:duration-kit-fast',
-        !current && 'opacity-50',
-      )}>
-        {block.kind === 'video' ? <Play aria-hidden="true" className="size-kit-icon-size" />
-          : failed ? <ImageOff aria-hidden="true" className="size-kit-icon-size" />
-          : seen && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={src} alt="" draggable={false} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="h-full w-full object-cover" />
-          )}
-      </span>
+      <MediaThumbnail src={src} kind={block.kind} className={cn('motion-safe:transition-opacity motion-safe:duration-kit-fast', !current && 'opacity-50')} />
     </button>
   );
 }
