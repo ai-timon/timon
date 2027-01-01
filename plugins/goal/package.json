@@ -1,0 +1,47 @@
+{
+  "name": "@timon-ai/plugin-goal",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": { ".": "./lib/index.js" },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+  },
+  "timon": {
+    "id": "goal",
+    "apiVersion": 45,
+    "categories": ["agents"],
+    "kind": ["behavior"],
+    "label": "Goal",
+    "description": "Keeps an agent working in a conversation until the goal you set is met and proven.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [
+      "chat:commands:register",
+      "events:subscribe",
+      "missions:control",
+      "missions:read",
+      "missions:transcript",
+      "models:ask",
+      "realtime:publish",
+      "settings",
+      "storage:sql",
+      "usage:read"
+    ],
+    "settings": [
+      { "key": "maxHours", "type": "number", "label": "Longest time a goal may run, in hours (24 at most)", "default": 4 },
+      { "key": "maxTurns", "type": "number", "label": "Most turns a goal may take (0: no limit)", "default": 0 },
+      { "key": "stallTurns", "type": "number", "label": "Turns in a row without progress before a goal stops (1 to 5)", "default": 3 },
+      { "key": "switchPercent", "type": "number", "label": "Share of a quota used before a goal moves to the next provider, in percent (50 to 95)", "default": 90 },
+      { "key": "judgeBackend", "type": "string", "label": "Provider that checks the goal (empty: the conversation's)", "default": "" },
+      { "key": "judgeModel", "type": "string", "label": "Model that checks the goal (empty: the provider's lightest)", "default": "" }
+    ],
+    "migrations": "lib/migrations",
+    "system": ["events", "git", "kit", "missions", "settings"],
+    "license": { "required": false }
+  }
+}

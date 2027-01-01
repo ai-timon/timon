@@ -1,0 +1,65 @@
+# Goal
+
+Official Timon package: `/goal <goal>` in a conversation sends the agent back to
+work after each turn, until another model finds in the turn the proof that the
+goal is met.
+
+| Typed | Effect |
+| --- | --- |
+| `/goal <goal>` | starts; typed twice to replace a goal that is not over |
+| `/goal` | where it stands |
+| `/goal pause`, `resume`, `clear` | as named; `clear` forgets the goal |
+
+Only the person the conversation belongs to can use it, and not in a conversation
+that runs a board task or a workflow.
+
+## How it works
+
+- `src/engine.ts`: the loop. Its header says why it always ends.
+- `src/judge.ts`: the question to the other model. `met` is accepted only with a
+  quote that `src/turn.ts` finds, word for word, in what a tool printed in that
+  turn.
+- `src/turn.ts`: what the judge reads. The end of a long output is kept: the result
+  of a test run is there.
+- `src/store.ts`, `lib/migrations/`: what survives a restart. The migrations are
+  written by hand, unlike the rest of `lib/`.
+- `src/command.ts`, `src/routes.ts`: the person's gestures, in the chat and under
+  `/api/plugins/goal`.
+
+| What stops it | State, reason |
+| --- | --- |
+| The proof is there | `met`, `evidence` |
+| The judge finds the goal out of reach | `impossible`, `impossible` |
+| `maxHours` of work, pauses left out (4 by default, 24 at most). The turn under way is cut | `limit`, `duration` |
+| `maxTurns`, when it is not 0 | `limit`, `turns` |
+| `stallTurns` turns in a row without progress: the judge sees none, and the repository did not move or came back to a known state | `stalled`, `no_progress` |
+| Every provider of the fallback chain is out of quota, or 10 turns in a row were cut short by one | `paused`, `quota` |
+| A turn fails, the judge does not answer, the agent does not start | `paused`, `turn_failed`, `judge_failed`, `send_failed` |
+| The person pauses it or stops the conversation | `paused`, `person`, `stopped` |
+| Timon restarts | `paused`, `restarted` |
+
+A quota does not stop it: the conversation goes on with the next provider of its
+fallback chain. Past `switchPercent` of a quota, it moves before the turn rather
+than in the middle of one, once per provider until that quota reopens.
+
+A resume never takes the count of turns back. It moves a limit that was reached by
+one more of the same.
+
+## For the screen
+
+`GET /api/plugins/goal/goals/:missionId` answers `{ goal }` (`GoalView` in
+`src/engine.ts`), and the realtime topic `changed` carries `{ missionId }`.
+`src/routes.ts` lists the gestures.
+
+The package is listed with `"spawnLimit": null` in `orchestrator/builtin-plugins.json`:
+the limit of five missions an hour that bounds a plugin nobody watches would stop a
+goal at its sixth turn. `pluginPolicy.spawn.byPlugin.goal` in `timon.config.json`
+still bounds it.
+
+It is built on the system API (`ctx.timon`), which only packages signed by Timon
+receive. `examples/plugin-chat-command` shows the same loop, reduced, on the public
+contract.
+
+`npm run build` writes `lib/`, which is committed. `npm run typecheck` checks the
+sources. The tests are `orchestrator/src/plugins/goal.test.ts` and
+`goal-engine.test.ts`.
