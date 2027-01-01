@@ -1,5 +1,5 @@
 import { config } from '../config/load.js';
-import type { PluginManifest } from './manifest.js';
+import { spendsSubscriptions, type PluginManifest } from './manifest.js';
 import { currentPluginMcpAttach, listPluginMcpAttachments } from './mcp-attach.js';
 import { pluginPermissionDecisions } from './permission-requests.js';
 import { samePluginHttpHost } from './policy-grants.js';
@@ -69,7 +69,7 @@ export function listPluginPolicyRights(manifest: PluginManifest) {
   ] : [];
 
   return [
-    ...(permissions.includes('missions:spawn') ? [spawn()] : []),
+    ...(spendsSubscriptions(permissions) ? [spawn()] : []),
     ...(permissions.includes('http:outbound') ? (manifest.http?.hosts ?? []).map(({ host }) => http(host)) : []),
     ...kanban,
     ...mcp,

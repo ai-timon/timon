@@ -47,6 +47,9 @@ import { createAccountProviderFacade } from './account-provider-facade.js';
 import { createPermissionSourceFacade } from './permission-source-facade.js';
 import { createProjectMembershipFacade } from './project-membership-facade.js';
 import { registerPluginSource } from '../data-sources/registry.js';
+import { registerChatCommand } from '../chat-commands.js';
+import { modelsFor, type ModelCallerScope } from './models-facade.js';
+import type { PluginModels } from './sdk-contract/models.js';
 import { publishPluginRealtime } from './realtime.js';
 import express, { type Router } from 'express';
 import { z } from 'zod';
@@ -163,7 +166,7 @@ import {
 import {
   assertMayLaunchOn, assertMaySpawn, assertMissionCallAllowed, assertReadOnlySpawn, assertRemoteSpawn, assertSpawnOverrides, missionControlFor, parseNewConversation, parseSpawnImages,
   PluginMissionError, type MissionControlCallerScope, type PluginMissionForkInput,
-  type PluginMissionSearchFilter, type PluginStopScope, type PluginTraceOptions, type ScopedMissionControl,
+  type PluginMissionSearchFilter, type PluginMissionSendOptions, type PluginStopScope, type PluginTraceOptions, type ScopedMissionControl,
 } from './missions-facade.js';
 import {
   isPluginMissionEventKind, isPluginTranscriptEventKind, PLUGIN_MISSION_EVENT_KINDS, subscribePluginMissionEvent,
@@ -516,6 +519,8 @@ export type PluginHost = {
   voice?: typeof voiceFor;
   realtime?: { publish: typeof publishPluginRealtime };
   dataSources?: { register: typeof registerPluginSource };
+  chatCommands?: { register: typeof registerChatCommand };
+  models?: { open(scope: ModelCallerScope): PluginModels };
   /** Optional on legacy/test hosts; capabilities fail explicitly when unavailable. */
   integrations?: { open(pluginId: string, permissions: readonly PluginPermission[], options?: PluginIntegrationSessionOptions): PluginIntegrationSession };
   /**
@@ -807,7 +812,9 @@ export function createPluginContext(
   const request: PluginPermissions['request'] = async (input) => {
     const parsed = permissionRequestSchema.safeParse(input);
     if (!parsed.success) throw new TypeError('Invalid plugin permission request');
-    assert(parsed.data.permission);
+    // One approval for everything that spends the machine's subscriptions (`policy.ts`).
+    if (parsed.data.permission !== 'missions:spawn' || !granted.has('models:ask')) assert(parsed.data.permission);
+    else composition();
     if (parsed.data.permission === 'mcp:attach') return requestPluginMcpAttach(spec.manifest, parsed.data);
     return requestPluginPolicyPermission(id, parsed.data);
   };
@@ -1407,6 +1414,22 @@ export function createPluginContext(
         return handle;
       },
     },
+    chatCommands: {
+      register(definition) {
+        assert('chat:commands:register');
+        if (!host.chatCommands) throw new Error('Chat commands host unavailable');
+        const handle = host.chatCommands.register(id, definition);
+        ctx.effect(() => handle.dispose);
+        return handle;
+      },
+    },
+    models: {
+      async ask(question) {
+        assert('models:ask');
+        if (!host.models) throw new Error('Models host unavailable');
+        return host.models.open({ pluginId: id, viewer: currentPluginViewer(id), ownerUserId: currentPluginOwnerUserId(id) }).ask(question);
+      },
+    },
     connections: {
       async create(input) { return integration('connections:write').createConnection(integrationOwner(), input); },
       async get(connectionId) { return integration('connections:read').getConnection(integrationOwner(), connectionId); },
@@ -1727,7 +1750,7 @@ export function createPluginContext(
         assert('missions:read');
         return host.missions.list(opts, currentPluginViewer(id), can('missions:transcript'));
       },
-      async send(missionId: string, text: string) { return missionControl('missions:control').send(missionId, text); },
+      async send(missionId: string, text: string, opts?: PluginMissionSendOptions) { return missionControl('missions:control').send(missionId, text, opts); },
       async kill(missionId: string) { return missionControl('missions:control').kill(missionId); },
       async summarize(missionId: string, opts?: { force?: boolean }) { return missionControl('missions:transcript').summarize(missionId, opts); },
       async fork(missionId: string, input: PluginMissionForkInput) { return missionControl('missions:control').fork(missionId, input); },
@@ -2526,6 +2549,8 @@ export function daemonHost(ctx: Context): PluginHost {
     integrations: { open: openIntegrationSession },
     realtime: { publish: publishPluginRealtime },
     dataSources: { register: registerPluginSource },
+    chatCommands: { register: registerChatCommand },
+    models: { open: modelsFor },
     mountRouter(prefix, router, owner) {
       const http = ctx.get('http') as { mount(p: string, r: Router, owner?: string): () => void } | undefined;
       if (!http) throw new Error('service `http` unavailable: the kernel is not mounted');

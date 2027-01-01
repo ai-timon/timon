@@ -32,6 +32,7 @@ declare module '@deepseek-ai/cordis' {
     'timon/event_delta'(ev: Extract<BusEvent, { kind: 'event_delta' }>): void;
     'timon/mission_complete'(ev: Extract<BusEvent, { kind: 'mission_complete' }>): void;
     'timon/turn_complete'(ev: Extract<BusEvent, { kind: 'turn_complete' }>): void;
+    'timon/turn_stranded'(ev: Extract<BusEvent, { kind: 'turn_stranded' }>): void;
     'timon/turn_started'(ev: Extract<BusEvent, { kind: 'turn_started' }>): void;
     'timon/onboarding_step'(ev: Extract<BusEvent, { kind: 'onboarding_step' }>): void;
     'timon/usage_kind_set'(ev: Extract<BusEvent, { kind: 'usage_kind_set' }>): void;

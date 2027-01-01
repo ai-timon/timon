@@ -60,6 +60,7 @@ What the window of a page installed as an app may do on the person's desktop (no
 | `mcp:issue` | **Sensitive.** Issue restricted tokens that give an agent on another machine Timon's tools for one running mission ([Timon tools for a remote agent](remote-mcp.md)) |
 | `realtime:publish` | Signal your browser half that data changed, to its owner account only ([Live updates](realtime.md)) |
 | `data-sources:provide` | Offer live figures to the blank widgets of the accounts that may use your plugin (`ctx.dataSources`, [Live data for blank widgets](data-sources.md)). Opens neither the network nor a secret. Requires `apiVersion: 44` |
+| `models:ask` | Ask a model one question, with no tool (`ctx.models`, [Chat commands and questions to a model](chat-commands.md)). It spends this machine's AI subscriptions: the operator's `pluginPolicy.spawn` approval applies, then a quota of its own, `pluginPolicy.models`, when no person is waiting for the answer. In a request the caller's account must hold `missions:spawn`. Requires `apiVersion: 45` |
 | `ui-documents:write`, `ui-documents:read` | Show HTML documents in a mission's conversation and take back your own (`ctx.ui.documents`); read the documents you can see, the answers to your own, and their events ([HTML documents in a conversation](ui-documents.md)). Requires `apiVersion: 9` |
 | `questions:read`, `questions:answer` | List the questions agents are waiting on and hear them open and close; answer one on the user's behalf (`questions:answer` is sensitive: it unblocks the agent) ([Questions and notifications](questions-notifications.md)). It also lets a messaging transport show those questions and take the answers ([Messaging](integrations.md#questions-and-permissions)). Requires `apiVersion: 10` |
 | `notifications:read`, `notifications:write` | List the notification centre and dismiss a notification (`ctx.notifications`; raising one stays `notify`) ([Questions and notifications](questions-notifications.md)). Requires `apiVersion: 10` |
@@ -69,6 +70,7 @@ What the window of a page installed as an app may do on the person's desktop (no
 | `worktrees:read`, `worktrees:manage` | Read, create and dispose the git worktree of a task you can see (`ctx.worktrees`). `worktrees:manage` is sensitive. Requires `apiVersion: 10` |
 | `layout:read`, `layout:propose`, `layout:presets` | Read the arrangement of the calling account's screen (`ctx.layout`), ask them to change it or to go to a page with a card they accept (`ctx.layout.*.propose`, `ctx.ui.navigate`), save a preset ([The screen and the chat](screen-and-chat.md)). Requires `apiVersion: 10` |
 | `chat:media`, `chat:command` | **Sensitive.** Show a media in a mission's conversation (an https source is a fetch: it also needs `http:outbound` and an allowed host); propose a command the owner may paste into their terminal (`ctx.chat`). Requires `apiVersion: 10` |
+| `chat:commands:register` | **Sensitive.** Answer slash commands of the chat (`ctx.chatCommands`, [Chat commands and questions to a model](chat-commands.md)): your plugin reads what a person types after its command, and may write the message their agent receives. Requires `apiVersion: 45` |
 | `onboarding:read` | Read the profile the calling account picked in the onboarding (`ctx.onboarding.profile()`). Requires `apiVersion: 10` |
 | `secrets:list`, `secrets:manage`, `secrets:broker` | **Sensitive.** List the vault without values; create, replace, grant and revoke secrets; call an API under a brokered identity ([Administration and system](administration.md)). Requires `apiVersion: 10` |
 | `accounts:read`, `accounts:manage` | **Sensitive.** Users, roles, groups and subscription-account sharing, for a superadmin's request only. Requires `apiVersion: 10` |
@@ -126,6 +128,7 @@ Some permissions act on other people's work, validate an action, hand out a secr
 | `questions:answer` | Validates dangerous tool requests on the owner's behalf. In a messaging transport, Timon checks who answers: a permission takes only the connection's owner. |
 | `chat:media` | Puts a picture or video in the owner's conversation; an https source makes the daemon fetch it. |
 | `chat:command` | Proposes a command the owner may paste into their terminal. |
+| `chat:commands:register` | Reads what a person types after its command in the chat, and may write the message their agent receives. |
 | `agents:docs:read` | An agent's instructions. |
 | `agents:docs:write` | Rewrites an agent's instructions. |
 | `agents:export` | The whole definition of any agent the account may read: instructions, documents, routines. |
@@ -193,6 +196,7 @@ The integration families require API 3; `realtime:publish` requires API 4; `todo
 {
   "pluginPolicy": {
     "spawn": {"approved": ["acme-weather"], "denied": [], "autoApproveSigned": true, "max": 5, "byPlugin": {"acme-weather": 20}, "windowMs": 3600000},
+    "models": {"max": 60, "windowMs": 3600000},
     "exec": {"allow": ["rsync"]},
     "http": {
       "allow": ["api.example.com", "*.example.com"],
@@ -218,6 +222,10 @@ None of them can be used by an agent, a mission or the plugin itself, so a plugi
 The `spawn` quota counts missions started. A message that goes on in a followed conversation starts none: it needs the same approval, and a plugin has 60 of them an hour per account.
 
 A `ctx.missions.spawn`, `send`, `fork` or `summarize` call made in a request from a signed-in person takes nothing from the quota until the plugin starts to answer that request: once the response has started (headers or a first chunk sent, as for a stream) or the connection has closed, calls count again. This holds for any request of a signed-in person, including one your page makes by itself. Jobs, webhooks, event handlers and mission tokens always count. The approval is needed in every case, and `max: 0` refuses these calls to a person too.
+
+### Questions to a model
+
+`ctx.models.ask` spends the same subscriptions, so the approval of `missions:spawn` covers it: a plugin approved for one is approved for the other, and `spawn.denied` or a mission limit of `0` refuses both. It takes nothing from the mission quota. Its own is `pluginPolicy.models`, 60 questions an hour by default for what the plugin asks on its own; a signed-in person's calls take nothing from it, a plugin whose mission limit is `null` has none here either, and `"max": 0` refuses every question.
 
 ### Giving one plugin its own mission limit
 
@@ -282,7 +290,8 @@ const answer = await ctx.permissions.request({
 });
 ```
 
-For `missions:spawn`, pass `permission` and `reason`. For `http:outbound`, also
+For `missions:spawn`, pass `permission` and `reason`; a plugin that declares only
+`models:ask` passes `missions:spawn` too, since one approval covers both. For `http:outbound`, also
 pass a hostname covered by `http.hosts` or a wildcard named there. A concrete
 hostname requests its exact entry if present, or the narrowest declared
 wildcard that covers it. Approval applies to that manifest entry.

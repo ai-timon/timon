@@ -115,8 +115,11 @@ import {
   isBackendCoolingDownFor,
   interruptionForCooldown,
   cooldownReason,
+  exactReopening,
   fallbackFor,
+  type FallbackTarget,
 } from './backend-fallback.js';
+import type { PluginTurnQuota as TurnQuota } from './plugins/sdk-contract/missions.js';
 import { backendStillDry } from './backend-recheck.js';
 import { defaultPermissionModeFor, losesModesUnderFence, noteMissionFenceAnswer, resolvedPermissionModeFor, supportedPermissionModesOf } from './backends/catalog.js';
 import { resolveSupportedPermissionMode } from './backends/permission-models.js';
@@ -3554,7 +3557,11 @@ async function spawnTurn(args: {
       // The cause observed on the stream (`exhausted` on a 402), never a
       // hardcoded `rate_limit`: it is what the Kanban will show.
       dbApi.setMissionInterrupted(missionId, agent.interruptedBy ?? 'rate_limit');
-      bus.publish({ kind: 'turn_complete', missionId, outcome: 'failed' });
+      bus.publish({
+        kind: 'turn_complete', missionId, outcome: 'failed',
+        // A queued request is a wait, not a refusal.
+        ...(agent.rateLimitPending ? {} : { quota: turnQuota(agent, false) }),
+      });
       return;
     }
     // Fresh-fallback: the backend exited because the session to resume
@@ -8298,25 +8305,42 @@ function openMissionSession(
   });
 }
 
-/** A rejected chat turn has no Kanban completion to trigger its fallback.
- *  Wait for `result`: changing backend while the provider is still producing
- *  output would cut a live turn and lose the final events of its transcript. */
-function fallbackRejectedChat(agent: RunningAgent): void {
+/** Where a rejected chat turn goes on, or null: it has no Kanban completion to trigger its fallback. */
+function rejectedChatTarget(agent: RunningAgent): FallbackTarget | null {
   if (!agent.rateLimited || agent.rateLimitPending || agent.terminationIntent
       || agent.switching || backendSwitches.has(agent.missionId)
-      || running.get(agent.missionId) !== agent) return;
+      || running.get(agent.missionId) !== agent) return null;
   const mission = dbApi.getMission(agent.missionId);
-  // Task and workflow runners own their retries and terminal transitions.
-  if (!mission || mission.status !== 'running' || mission.task_id || mission.workflow_run_id
-      || dbApi.getTaskByMission(agent.missionId)) return;
-  if (keepsChosenAi(mission)) return;
-  const target = fallbackFor(agent.backend.name, {
+  if (!mission || mission.status !== 'running' || !movesOnQuota(mission)) return null;
+  return fallbackFor(agent.backend.name, {
     seriesId: dbApi.seriesIdForMission(agent.missionId) ?? agent.missionId,
     scope: 'orchestrator',
     fromModel: missionModel(loadConfig(agent.agentName), mission),
     missionOwnerUserId: mission.owner_user_id ?? null,
   });
-  if (!target) return;
+}
+
+/** May Timon move this conversation to another backend when its quota is gone? Task and
+ *  workflow runners own their retries and terminal transitions. */
+export function movesOnQuota(mission: MissionRow): boolean {
+  return !mission.task_id && !mission.workflow_run_id && !dbApi.getTaskByMission(mission.id) && !keepsChosenAi(mission);
+}
+
+/** The quota that ended a turn, as the bus announces it (`BusEvent` `turn_complete`). */
+function turnQuota(agent: RunningAgent, continues: boolean): TurnQuota {
+  const model = modelOfAgent(agent);
+  return {
+    backend: agent.backend.name,
+    model,
+    kind: agent.interruptedBy === 'exhausted' ? 'exhausted' : 'rate_limit',
+    resetsAt: exactReopening(agent.backend.name, model),
+    continues,
+  };
+}
+
+/** Called on `result` only: changing backend while the provider is still producing
+ *  output would cut a live turn and lose the final events of its transcript. */
+function fallbackRejectedChat(agent: RunningAgent, target: FallbackTarget): void {
   void switchMissionBackend(agent.missionId, {
     backend: target.backend,
     model: target.model,
@@ -8326,6 +8350,8 @@ function fallbackRejectedChat(agent: RunningAgent): void {
       + 'Continue this same conversation and answer the latest user request in the context above.',
   }).catch((err: unknown) => {
     console.warn(`[fallback] chat ${agent.missionId.slice(0, 8)} could not switch: ${(err as Error).message}`);
+    // The turn was announced as going on elsewhere: whoever waits for that must hear that it does not.
+    bus.publish({ kind: 'turn_stranded', missionId: agent.missionId, quota: turnQuota(agent, false) });
   });
 }
 
@@ -8528,6 +8554,8 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   let echo = false;
   /** This `result` is the one that ends a turn stopped by the usage limit. */
   let quotaEnded = false;
+  /** Where the conversation goes once this rejected turn is stored. */
+  let rejectedTo: FallbackTarget | null = null;
   if (type === 'result') {
     if (transient) {
       const judged = judgeTransientTurn(agent, payload, unattended, !overloaded);
@@ -8672,11 +8700,17 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
       clearBackendCooldown(agent.backend.name, modelOfAgent(agent));
       dbApi.setMissionInterrupted(agent.missionId, null);
     }
+    // Chosen before the turn is announced, so the announcement says whether the conversation goes on.
+    rejectedTo = rejectedChatTarget(agent);
     if (steered) {
       if (!agent.switching) agent.steerCancelled = false;
       bus.publish({ kind: 'turn_complete', missionId: agent.missionId, outcome: 'cancelled' });
     } else if (!replaying && !echo) {
-      bus.publish({ kind: 'turn_complete', missionId: agent.missionId });
+      const unserved = agent.rateLimited && !agent.rateLimitPending && (rejectedTo !== null || rl !== null || isFailedResult(payload));
+      bus.publish({
+        kind: 'turn_complete', missionId: agent.missionId,
+        ...(unserved ? { quota: turnQuota(agent, rejectedTo !== null) } : {}),
+      });
     }
     if ((requestRefused || (sterile && !replaying)) && !echo && !steered) finalizeBouncedTask(agent);
     else if ((tripped || quotaEnded) && !echo && !steered) finalizeUnservedTask(agent);
@@ -8714,7 +8748,7 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   appendAgentLog(agent.agentName, {
     missionId: agent.missionId, type, ts: row.timestamp, payload: stored,
   });
-  if (type === 'result') fallbackRejectedChat(agent);
+  if (rejectedTo) fallbackRejectedChat(agent, rejectedTo);
 }
 
 /** One event per turn stopped for its silence, in the journal and on the bus:
