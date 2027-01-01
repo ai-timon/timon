@@ -247,6 +247,8 @@ import {
 import { t as i18n } from '@/lib/i18n';
 import { enqueue, editText, loadQueue, moveDown, moveUp, putBack, remove as removeQueued, saveQueue, takeHead, clear as clearQueued, type QueuedTurn } from '@/lib/queued-turns';
 import { QueuedTurnsPanel } from '@/components/chat/queued-turns-panel';
+import { askBtw, btwQuestion, openBtw, useBtwSummary, BTW_QUESTION_MAX } from '@/lib/btw';
+import { BtwPanel } from '@/components/chat/btw-panel';
 import { regionalTag } from '@/lib/intl';
 import { BRAND } from '@/lib/brand';
 import { formatMsgTime } from '@/lib/message-time';
@@ -1558,6 +1560,7 @@ export function ChatClient({
    *  rewound to: its new text, and the images the original carried. */
   const editedTurn = useRef<{ text: string; images: Array<{ media_type: string; data: string }> } | null>(null);
   const [currentMissionId, setCurrentMissionId] = useState<string | null>(null);
+  const btwSummary = useBtwSummary(currentMissionId);
   // Typing works from the first paint; sending waits for the conversation
   // and its agent (`lib/chat-send-ready.ts`).
   const opening = chatOpening(hostAgentId, missionParam);
@@ -2141,62 +2144,65 @@ export function ChatClient({
   const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
   const agentCwdRef = useRef<string | undefined>(undefined);
   agentCwdRef.current = agent.cwd;
+  const onContentClick = useCallback((ev: MouseEvent) => {
+    const target = ev.target as HTMLElement | null;
+    const btn = target?.closest?.('.copy-btn') as HTMLElement | null;
+    if (!btn) {
+      const image = ev.button === 0 ? clickedUserImage(target) : null;
+      if (image) {
+        ev.preventDefault();
+        setEnlargedImage(image);
+        return;
+      }
+      // A link to a file the agent made points at the machine it runs on and
+      // never works from a browser: open it in the Files viewer instead.
+      const link = target?.closest?.('a[href]') as HTMLAnchorElement | null;
+      const cwd = agentCwdRef.current;
+      if (!link || !cwd || ev.button !== 0) return;
+      const resolved = resolveFileLink(link.getAttribute('href') ?? '', [cwd]);
+      if (!resolved) return;
+      ev.preventDefault();
+      if (resolved.kind === 'outside') setExternalLink(resolved.path);
+      else void openAgentFile(agentId, resolved.path);
+      return;
+    }
+    ev.preventDefault();
+    // data-copy = text the DOM doesn't carry in plain form (truncated
+    // citation). Otherwise we read the block's <code>: textContent gives
+    // the exact code, stripped of hljs markup.
+    const text =
+      btn.dataset.copy ??
+      btn.parentElement?.querySelector('pre > code')?.textContent ??
+      '';
+    if (!text) return;
+    void copyToClipboard(text).then((ok) => {
+      if (!ok) {
+        toast.error(i18n('chatPage.copyFailed'));
+        return;
+      }
+      btn.classList.add('copied');
+      btn.setAttribute('title', i18n('chatPage.copied'));
+      btn.setAttribute('aria-label', i18n('chatPage.copied'));
+      if (btn.classList.contains('url-copy')) toast.success(i18n('chatPage.copied'));
+      window.setTimeout(() => {
+        btn.classList.remove('copied');
+        const label = btn.dataset.copyLabel ?? i18n('chatPage.copy');
+        btn.setAttribute('title', label);
+        btn.setAttribute('aria-label', label);
+      }, 1500);
+    });
+  }, [agentId]);
   useEffect(() => {
     const root = scrollRef.current;
     if (!root) return;
-    const onClick = (ev: MouseEvent) => {
-      const target = ev.target as HTMLElement | null;
-      const btn = target?.closest?.('.copy-btn') as HTMLElement | null;
-      if (!btn) {
-        const image = ev.button === 0 ? clickedUserImage(target) : null;
-        if (image) {
-          ev.preventDefault();
-          setEnlargedImage(image);
-          return;
-        }
-        // A link to a file the agent made points at the machine it runs on and
-        // never works from a browser: open it in the Files viewer instead.
-        const link = target?.closest?.('a[href]') as HTMLAnchorElement | null;
-        const cwd = agentCwdRef.current;
-        if (!link || !cwd || ev.button !== 0) return;
-        const resolved = resolveFileLink(link.getAttribute('href') ?? '', [cwd]);
-        if (!resolved) return;
-        ev.preventDefault();
-        if (resolved.kind === 'outside') setExternalLink(resolved.path);
-        else void openAgentFile(agentId, resolved.path);
-        return;
-      }
-      ev.preventDefault();
-      // data-copy = text the DOM doesn't carry in plain form (truncated
-      // citation). Otherwise we read the block's <code>: textContent gives
-      // the exact code, stripped of hljs markup.
-      const text =
-        btn.dataset.copy ??
-        btn.parentElement?.querySelector('pre > code')?.textContent ??
-        '';
-      if (!text) return;
-      void copyToClipboard(text).then((ok) => {
-        if (!ok) {
-          toast.error(i18n('chatPage.copyFailed'));
-          return;
-        }
-        btn.classList.add('copied');
-        btn.setAttribute('title', i18n('chatPage.copied'));
-        btn.setAttribute('aria-label', i18n('chatPage.copied'));
-        if (btn.classList.contains('url-copy')) toast.success(i18n('chatPage.copied'));
-        window.setTimeout(() => {
-          btn.classList.remove('copied');
-          const label = btn.dataset.copyLabel ?? i18n('chatPage.copy');
-          btn.setAttribute('title', label);
-          btn.setAttribute('aria-label', label);
-        }, 1500);
-      });
-    };
-    root.addEventListener('click', onClick);
-    return () => root.removeEventListener('click', onClick);
-  }, [agentId]);
+    root.addEventListener('click', onContentClick);
+    return () => root.removeEventListener('click', onContentClick);
+  }, [onContentClick]);
 
+  /** The answers of the side questions: outside the thread, same links and copy buttons. */
+  const btwAnswersRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => followAppLinks(() => scrollRef.current, router), [router]);
+  useEffect(() => followAppLinks(() => btwAnswersRef.current, router), [router]);
 
   // load agent details
   useEffect(() => {
@@ -5561,6 +5567,38 @@ export function ChatClient({
     // draft (TODO #468): its text after the user's words, its images with
     // theirs.
     const boxed = keepDraft ? [] : listPendingAttachments(draftOwner);
+    // A side question (`/btw`) never reaches the agent: taken here, before the
+    // steer, the queue and a form that waits. Refused, it stays in the field.
+    const aside = keepDraft ? null : btwQuestion(composerDraft.get());
+    if (aside !== null) {
+      const missionId = activeMissionId.current;
+      if (!missionId) {
+        toast(i18n('btw.noConversation'));
+        return;
+      }
+      if (!aside) {
+        openBtw(missionId);
+        setInput('');
+        return;
+      }
+      if (pendingImages.length > 0 || pendingFiles.length > 0 || boxed.length > 0) {
+        toast(i18n('btw.noAttachments'));
+        return;
+      }
+      const question = textWithQuotes(aside, quotes);
+      if (question.length > BTW_QUESTION_MAX) {
+        toast.error(i18n('apiErrors.aside_body_invalid', { max: BTW_QUESTION_MAX }));
+        return;
+      }
+      if (!askBtw(missionId, question)) {
+        openBtw(missionId);
+        toast(i18n('apiErrors.aside_in_progress'));
+        return;
+      }
+      setInput('');
+      setQuotes([]);
+      return;
+    }
     const draftText = replay !== null ? replay : textWithQuotes(composerDraft.get(), quotes);
     const fromBox = attachmentsForTurn(draftText.trim(), boxed);
     const txt = fromBox.text;
@@ -6817,6 +6855,7 @@ export function ChatClient({
             setup={setup}
             summary={phone ? {
               cards: readOnly ? [] : waitingCards.map((m) => ({ id: cardRequestId(m)!, form: waitingCardOf(m, currentMissionId, agentShown).form })),
+              aside: readOnly ? null : btwSummary,
               queued: queuedView.length,
               tools: inlineRunning ? 0 : barTools.length,
               subagents: subagentRuns.filter((run) => run.status === 'running').length,
@@ -6853,6 +6892,14 @@ export function ChatClient({
                           : null}
               </WaitingCardDock>
             ))}
+            {!readOnly && (
+              <BtwPanel
+                missionId={currentMissionId}
+                answersRef={btwAnswersRef}
+                onContentClick={onContentClick}
+                onDismiss={() => taRef.current?.focus({ preventScroll: true })}
+              />
+            )}
             <QueuedTurnsPanel
               turns={queuedView}
               onEdit={(id, txt) => setQueue(editText(queuedTurns.current, id, txt))}

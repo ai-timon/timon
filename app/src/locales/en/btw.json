@@ -1,0 +1,18 @@
+{
+  "btw": {
+    "title": "Side question",
+    "command": "Ask a side question without interrupting the agent",
+    "commandArgument": "<question>",
+    "commandBadge": "built-in",
+    "first": "Ask a side question…",
+    "followUp": "Ask a follow-up…",
+    "ask": "Ask",
+    "pending": "Answering…",
+    "copy": "Copy the answer",
+    "retry": "Ask again",
+    "close": "Close",
+    "unreachable": "The side question could not be sent. Check the connection, then try again.",
+    "noConversation": "Start the conversation first: a side question is about what was said in it.",
+    "noAttachments": "A side question takes no attachment. Remove it, or send an ordinary message."
+  }
+}

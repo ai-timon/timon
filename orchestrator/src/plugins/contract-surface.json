@@ -2540,6 +2540,7 @@
         "openSession?": "((args: SessionOpenArgs) => SessionDriver) | undefined",
         "isSessionNotFoundError?": "((stderr: string) => boolean) | undefined",
         "setModel?": "((proc: ChildProcessWithoutNullStreams, model: string) => Promise<boolean>) | undefined",
+        "aside?": "((proc: ChildProcessWithoutNullStreams, ask: AsideRequest) => Promise<string | null>) | undefined",
         "answerHostRequest?": "((proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer) => void) | undefined",
         "maxPromptBytes?": "number | undefined",
         "dispose?": "((missionId: string) => void) | undefined",
@@ -3542,6 +3543,7 @@
         "openRemoteSession?": "((args: Omit<RemoteSessionOpenArgs, \"profileId\" | \"env\" | \"launch\">) => SessionDriver) | undefined",
         "isSessionNotFoundError?": "((stderr: string) => boolean) | undefined",
         "setModel?": "((proc: ChildProcessWithoutNullStreams, model: string) => Promise<boolean>) | undefined",
+        "aside?": "((proc: ChildProcessWithoutNullStreams, ask: Omit<AsideRequest, \"profileId\">) => Promise<string | null>) | undefined",
         "answerHostRequest?": "((proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer) => void) | undefined",
         "maxPromptBytes?": "number | undefined",
         "nativeCompact?": "NativeCompact | undefined",
@@ -3610,6 +3612,7 @@
         "notFound?": "((stderr: string) => boolean) | undefined",
         "maxPromptBytes?": "number | undefined",
         "setModel?": "((io: SessionStdio, model: string) => Promise<boolean>) | undefined",
+        "aside?": "((io: SessionStdio, ask: AsideRequest) => Promise<string | null>) | undefined",
         "compact?": "NativeCompact | undefined",
         "rewind?": "((ctx: { readonly missionId: string; readonly sessionId: string; readonly events: readonly { readonly id: number; readonly type: string; readonly payload: string; }[]; readonly scratch: string | null; }) => Promise<{ readonly resume: string | null; readonly resumeAt?: string; }>) | undefined"
       }
@@ -4536,6 +4539,16 @@
         "rank?": "number | undefined",
         "contextWindow?": "number | undefined",
         "isDefault?": "boolean | undefined"
+      }
+    },
+    "AsideRequest": {
+      "since": 44,
+      "signature": "AsideRequest",
+      "members": {
+        "question": "string",
+        "history": "readonly { readonly question: string; readonly answer: string; }[]",
+        "profileId": "string",
+        "signal": "AbortSignal"
       }
     }
   },

@@ -108,7 +108,9 @@ import type {
   RateLimitInfo,
   SkillItem,
   SkillSource,
+  SlashItem,
 } from './chat-types';
+import { btwQuestion } from '@/lib/btw';
 import { apiErrorMessage } from '@/lib/api-error';
 
 /**
@@ -187,7 +189,7 @@ export type ChatComposerValue = {
   /** Reports the caret so the slash popup can open mid-sentence. */
   setCaret: Dispatch<SetStateAction<number>>;
   slashOpen: boolean;
-  slashSuggestions: SkillItem[];
+  slashSuggestions: SlashItem[];
   slashSel: number;
   setSlashSel: Dispatch<SetStateAction<number>>;
   setSlashDismissed: Dispatch<SetStateAction<boolean>>;
@@ -703,7 +705,9 @@ function ChatComposer() {
               setSlashSel((i) => (i - 1 + slashSuggestions.length) % slashSuggestions.length);
               return;
             }
-            if (e.key === 'Enter' || e.key === 'Tab') {
+            // `/btw` typed in full has nothing left to complete: Enter runs it, below.
+            const runs = e.key === 'Enter' && slashSuggestions[slashSel]!.source === 'builtin' && btwQuestion(input) === '';
+            if ((e.key === 'Enter' && !runs) || e.key === 'Tab') {
               e.preventDefault();
               acceptSlash(slashSuggestions[slashSel]!.id);
               return;
@@ -995,7 +999,7 @@ const SLASH_BADGE: Record<SkillSource, { label: string; cls: string }> = {
 function SlashPopup({
   items, selected, onHover, onPick,
 }: {
-  items: SkillItem[];
+  items: SlashItem[];
   selected: number;
   onHover: (i: number) => void;
   onPick: (id: string) => void;
@@ -1007,7 +1011,9 @@ function SlashPopup({
       </div>
       <ul className="max-h-[300px] overflow-auto py-1">
         {items.map((s, i) => {
-          const badge = SLASH_BADGE[s.source];
+          const badge = s.source === 'builtin'
+            ? { label: i18n('btw.commandBadge'), cls: 'bg-muted text-muted-foreground' }
+            : SLASH_BADGE[s.source];
           return (
             <li key={s.source + ':' + s.id}>
               <button
@@ -1035,7 +1041,7 @@ function SlashPopup({
                       {i18n('composerUsage.commandBadge')}
                     </span>
                   )}
-                  {s.format === 'claude-cmd' && s.argument_hint && (
+                  {(s.format === 'claude-cmd' || s.source === 'builtin') && s.argument_hint && (
                     // code-font: the command's argument syntax
                     <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground/60">{s.argument_hint}</span>
                   )}

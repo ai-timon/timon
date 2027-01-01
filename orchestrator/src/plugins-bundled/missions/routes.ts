@@ -49,6 +49,7 @@ import {
 } from '../../chat-attachments.js';
 import { attachmentsRefusal } from '../../backends/capabilities.js';
 import { forkMission, summarizeMission } from '../../summary.js';
+import { ASIDE_HISTORY_MAX, ASIDE_QUESTION_MAX_CHARS, AsideBodySchema, AsideError, askAside, type AsideAnswer } from '../../mission-aside.js';
 import { forkTitleFor } from '../../mission-title-fork.js';
 import { CompactBodySchema, compactOperation, defaultCompactDeps, startCompaction, type CompactDeps } from '../../mission-compact.js';
 import { join } from 'node:path';
@@ -457,6 +458,9 @@ const ForkBodySchema = z.object({
 /** What the fork route runs; a seam so its test spawns nothing. */
 export type ForkRunner = (opts: Parameters<typeof forkMission>[0]) => Promise<{ missionId: string; cached: boolean }>;
 
+/** What the side question route runs; a seam so its test asks no model. */
+export type AsideRunner = (mission: MissionRow, ask: z.infer<typeof AsideBodySchema>) => Promise<AsideAnswer>;
+
 /**
  * The account whose archive a request reads and writes: a person at a screen
  * (session, paired device). An agent, the CLI's daemon token or a plugin job
@@ -853,6 +857,7 @@ export function registerRoutes(
   delegate = createDelegationHandler(),
   compactDeps: CompactDeps = defaultCompactDeps(),
   runFork: ForkRunner = forkMission,
+  runAside: AsideRunner = askAside,
 ): void {
   /**
    * Technical stop of one agent or one project (`scope-stop.ts`). Explicit
@@ -1954,6 +1959,44 @@ export function registerRoutes(
       res.json(out);
     } catch (err) {
       res.status(400).json(apiError('fork_failed', (err as Error).message, { detail: (err as Error).message }));
+    }
+  });
+
+  /**
+   * A side question on a conversation (`/btw`, `mission-aside.ts`): one answer
+   * from its context, with no tool, and nothing written in it. Explicit
+   * authentication, then the control rule of the writes: an account the
+   * conversation is only shared with gets the 404 of a missing one.
+   */
+  app.post('/api/missions/:id/aside', async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const viewer = viewerFromRequest(req);
+    const mission = scopedDb(viewer).getMission(req.params.id as string);
+    if (!mission) {
+      res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    // The answer is a model call on the owner's quota: reading is not enough.
+    // `launch` on the agent's project, as for a fork, and the right to start
+    // work for an account that only reaches this row by reading every mission.
+    if (rejectIfAgentDenied(req, res, mission.agent_name, 'launch')) return;
+    if (viewer?.id !== mission.owner_user_id && rejectIfDenied(req, res, 'missions:spawn')) return;
+    const parsed = AsideBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(apiError('aside_body_invalid',
+        `expected { question (1 to ${ASIDE_QUESTION_MAX_CHARS} characters), history? (${ASIDE_HISTORY_MAX} { question, answer } at most) }`,
+        { max: ASIDE_QUESTION_MAX_CHARS }));
+      return;
+    }
+    try {
+      res.json(await runAside(mission, parsed.data));
+    } catch (err) {
+      const { message } = err as Error;
+      const reason = err instanceof AsideError ? err.reason : 'failed';
+      if (reason === 'in_progress') res.status(409).json(apiError('aside_in_progress', message));
+      else if (reason === 'remote_backend') res.status(422).json(apiError('aside_remote_backend', message));
+      else if (reason === 'timeout') res.status(504).json(apiError('aside_timeout', message));
+      else res.status(400).json(apiError('aside_failed', message, { detail: message }));
     }
   });
 
