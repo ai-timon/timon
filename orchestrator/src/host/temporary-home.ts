@@ -10,7 +10,7 @@
  */
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { relative, resolve, isAbsolute } from 'node:path';
+import { relative, resolve, isAbsolute, sep } from 'node:path';
 
 /** What lets `timon service install` write a service for a temporary home anyway. */
 export const ALLOW_TEMPORARY_HOME_FLAG = '--allow-temp-home';
@@ -31,7 +31,8 @@ function inside(parent: string, child: string, platform: NodeJS.Platform): boole
   // Windows and macOS compare paths without case by default.
   const fold = (value: string) => (platform === 'linux' ? value : value.toLowerCase());
   const rel = relative(fold(parent), fold(child));
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+  // Only a whole `..` segment leaves the parent: `..name` is a folder inside it.
+  return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
 /** Is `home` the OS temporary folder or somewhere below it? */
