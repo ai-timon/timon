@@ -16,12 +16,13 @@ import { join } from 'node:path';
 const { TimonConfigSchema } = await import('../config/schema.js');
 const { config, setConfig, resetConfig } = await import('../config/load.js');
 const {
-  assertExecAllowed, assertFetchAllowed, assertSpawnAllowed, assertSpawnApproved, hostCovers, narrowLivePluginGrants,
+  assertExecAllowed, assertFetchAllowed, assertModelAskAllowed, assertSpawnAllowed, assertSpawnApproved, hostCovers, narrowLivePluginGrants,
   resetPluginPolicyState, setPluginSpawnStanding, PluginPolicyError,
 } = await import('./policy.js');
 
 type PolicyInput = {
   spawn?: { max?: number; windowMs?: number; approved?: string[]; denied?: string[]; autoApproveSigned?: boolean; byPlugin?: Record<string, number | null> };
+  models?: { max?: number; windowMs?: number };
   exec?: { allow?: string[] };
   http?: { allow?: string[]; byPlugin?: Record<string, string[]> };
 };
@@ -175,6 +176,25 @@ test('max: 0 refuses an approved plugin outright', () => {
 });
 
 /* The distributor's signature stands for the consent (decision of 2026-11-02). */
+
+test('models:ask takes the approval of a mission, and a window of its own', () => {
+  const t0 = 1_000_000;
+  withPolicy({ spawn: { approved: [] } });
+  assert.throws(() => assertModelAskAllowed('p', true, t0), PluginPolicyError, 'not approved, even for a waiting person');
+  withPolicy({ spawn: { approved: ['p'], max: 1, windowMs: 1000 }, models: { max: 2, windowMs: 1000 } });
+  assertSpawnAllowed('p', t0);
+  assertModelAskAllowed('p', false, t0);
+  assertModelAskAllowed('p', false, t0);
+  assert.throws(() => assertModelAskAllowed('p', false, t0 + 1), /quota reached/);
+  assertModelAskAllowed('p', true, t0 + 1);
+  assertModelAskAllowed('p', false, t0 + 1100);
+  withPolicy({ spawn: { approved: ['p'], byPlugin: { p: null } }, models: { max: 1 } });
+  for (let i = 0; i < 3; i += 1) assertModelAskAllowed('p', false, t0);
+  withPolicy({ spawn: { approved: ['p'], byPlugin: { p: 0 } } });
+  assert.throws(() => assertModelAskAllowed('p', true, t0), /pluginPolicy\.spawn/);
+  withPolicy({ spawn: { approved: ['p'] }, models: { max: 0 } });
+  assert.throws(() => assertModelAskAllowed('p', true, t0), /pluginPolicy\.models\.max/);
+});
 
 test('missions:spawn: a signed plugin declaring it is approved without an entry', () => {
   withPolicy({});

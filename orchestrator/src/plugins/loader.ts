@@ -47,7 +47,7 @@ import { covers, fixedComposition, licenseCurrentlyValid, licenseState, withComp
 import { BundleRegistry } from './bundles.js';
 import { boundPluginPackage } from './package-binding.js';
 import { CoverRegistry } from './covers.js';
-import { dictationHostProblem, forbiddenInject, readManifest, type ManifestErrorCode, type PluginManifest } from './manifest.js';
+import { dictationHostProblem, forbiddenInject, readManifest, spendsSubscriptions, type ManifestErrorCode, type PluginManifest } from './manifest.js';
 import { parseTeamDocument, type TeamDocument } from './team-document.js';
 import { createPluginContext, isolateForPlugin, type PluginContext, type PluginHost } from './context.js';
 import { registerPluginPublicPaths } from './public-paths.js';
@@ -1266,7 +1266,7 @@ export class PluginLoader {
     // for the files; the publisher says `signed` only when the admission passed.
     setPluginSpawnStanding(id, {
       trust: builtin ? 'builtin' : publisher.trust === 'signed' ? 'signed' : 'unsigned',
-      declaresSpawn: manifest.permissions.includes('missions:spawn'),
+      declaresSpawn: spendsSubscriptions(manifest.permissions),
       httpHosts: manifest.permissions.includes('http:outbound') ? manifest.http?.hosts.map(({ host }) => host) : undefined,
       mcpServers: manifest.permissions.includes('mcp:attach') ? manifest.mcpServers : undefined,
     });

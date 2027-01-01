@@ -8,6 +8,7 @@ import { ASSISTANT_DELTA } from './backends/types.js';
 import { redactDeep } from './secrets/redact.js';
 import { dropRedactStream, flushRedactStream, redactStreamChunk } from './secrets/redact-stream.js';
 import type { ProjectEventOrigin } from './plugins/sdk-contract/origin.js';
+import type { PluginTurnQuota as TurnQuota } from './plugins/sdk-contract/missions.js';
 import type { PluginAccountLinkEndReason } from './plugins/sdk-contract/account-links.js';
 import type { AccountLinkBusEventName } from './plugins/account-links-store.js';
 import type { OnboardingStepAction, OnboardingStepDetail, OnboardingStepName } from './onboarding-events.js';
@@ -117,7 +118,11 @@ export type BusEvent =
   // `cancelled`: a steer stopped the turn and its instruction opens the next
   // one (`steerMission`). The turn is over on screen, not in the conversation:
   // whatever waits for the agent's answer waits for the next turn (TODO #568).
-  | { kind: 'turn_complete'; missionId: string; outcome?: 'completed' | 'failed' | 'cancelled' }
+  // `quota`: the turn stopped on an exhausted quota, whatever `outcome` says.
+  | { kind: 'turn_complete'; missionId: string; outcome?: 'completed' | 'failed' | 'cancelled'; quota?: TurnQuota }
+  // A turn announced as continuing on another backend (`quota.continues`) does
+  // not: the move failed. Only plugins read it, as a `turn_complete`.
+  | { kind: 'turn_stranded'; missionId: string; quota: TurnQuota }
   // A turn opened on a live process: the first one at launch, a follow-up
   // message, or a turn the CLI opened by itself. Several paths may announce
   // the same turn (a protocol driver confirms the launch turn): a listener

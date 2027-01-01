@@ -221,6 +221,7 @@ export type ChatComposerValue = {
 export type ChatComposerPageValue =
   Omit<ChatComposerValue, 'input' | keyof ReturnType<typeof useSlashMenu>> & {
     draft: ComposerDraftStore;
+    /** What the `/` menu offers: the skills, and the commands of the plugins. */
     allSkills: SkillItem[];
     /** Called when a slash is typed, so the page can start loading the skills. */
     onSlashTyped?: () => void;
@@ -1030,12 +1031,12 @@ function SlashPopup({
                   )}>
                     {badge.label}
                   </span>
-                  {s.format === 'claude-cmd' && (
+                  {(s.format === 'claude-cmd' || s.format === 'plugin-cmd') && (
                     <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {i18n('composerUsage.commandBadge')}
                     </span>
                   )}
-                  {s.format === 'claude-cmd' && s.argument_hint && (
+                  {(s.format === 'claude-cmd' || s.format === 'plugin-cmd') && s.argument_hint && (
                     // code-font: the command's argument syntax
                     <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground/60">{s.argument_hint}</span>
                   )}

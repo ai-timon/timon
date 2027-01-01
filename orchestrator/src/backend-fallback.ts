@@ -588,6 +588,9 @@ type FallbackScopeArg = {
   /** A `strict_agent` task: only a fallback someone declared (levels 1-2)
    *  may move it, as for an account instance (TODO #1383). */
   declaredOnly?: boolean;
+  /** `orchestrator` scope: nobody is stranded when nothing is found. A plugin's question, or a
+   *  conversation that stays where it is, raises no alert for its owner. */
+  quiet?: boolean;
   /** The task this launch is for: what already failed on it is not tried again. */
   taskId?: string | null;
   /** Critical work never moves to a weaker model (the pool only). */
@@ -789,7 +792,7 @@ export function fallbackFor(
         && !providerSignedOut(backend)
         && !launchObstacle(backend, scopeOwner(scope)),
     });
-    if (!picked && pilot && scope) alertPilotStranded(from, scope.fromModel, scope.seriesId, scopeOwner(scope) ?? null);
+    if (!picked && pilot && scope && !scope.quiet) alertPilotStranded(from, scope.fromModel, scope.seriesId, scopeOwner(scope) ?? null);
     return picked;
   }
   // An account is a choice of subscription (TODO #52): for a task, only a
@@ -829,7 +832,7 @@ export function fallbackFor(
 
   const global = globalTarget();
   if (global) return global;
-  if (pilot && scope) alertPilotStranded(from, scope.fromModel, scope.seriesId, owner ?? null);
+  if (pilot && scope && !scope.quiet) alertPilotStranded(from, scope.fromModel, scope.seriesId, owner ?? null);
   return null;
 }
 

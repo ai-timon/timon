@@ -1591,6 +1591,7 @@
     "workingHintQueue": "Invio mette in coda per il prossimo turno · {mod}+Invio guida",
     "steerUnavailableQueued": "questo agente non può essere reindirizzato in questo momento — messaggio in coda per la fine del turno",
     "messageQueuedInline": "messaggio in coda — partirà alla fine del turno corrente",
+    "commandDone": "/{name}: fatto",
     "voiceDictationUnavailable": "La dettatura vocale non è disponibile in questo browser.",
     "voiceDictationDesktopUnavailable": "La dettatura vocale non è disponibile in questa app desktop: aggiorna Timon, oppure questo computer non è supportato. Funziona quando Timon è aperto in Chrome o Edge.",
     "dictationUnavailable": "Dettatura non disponibile: {error}",

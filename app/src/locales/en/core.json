@@ -1733,6 +1733,7 @@
     "workingHintQueue": "Enter queues for the next turn · {mod}+Enter steers",
     "steerUnavailableQueued": "this agent cannot be redirected right now — message queued for the end of the turn",
     "messageQueuedInline": "message queued — it will go out at the end of the current turn",
+    "commandDone": "/{name}: done",
     "voiceDictationUnavailable": "Voice dictation is not available in this browser.",
     "voiceDictationDesktopUnavailable": "Voice dictation is not available in this desktop app: update Timon, or this computer is not supported. It works when Timon is opened in Chrome or Edge.",
     "dictationUnavailable": "Dictation unavailable: {error}",

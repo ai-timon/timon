@@ -20,6 +20,7 @@ const OWN_LINE: Readonly<Record<string, string>> = {
   'http:public': 'httpPublic',
   'http:public-images': 'httpPublicImages',
   'host:exec': 'hostExec',
+  'chat:commands:register': 'chatCommands',
   'mcp:issue': 'mcpIssue',
   'mcp:attach': 'mcpAttach',
   'accounts:act-for': 'accountsActFor',
@@ -38,7 +39,7 @@ const FAMILIES: Readonly<Record<string, string>> = {
   'ui-documents': 'uiDocuments', questions: 'questions', notifications: 'notifications', memory: 'memory',
   projects: 'projects', series: 'series', worktrees: 'worktrees', layout: 'layout', chat: 'chat',
   onboarding: 'onboarding', dictation: 'dictation', forge: 'forge', google: 'google',
-  'data-sources': 'dataSources',
+  'data-sources': 'dataSources', models: 'models',
 };
 
 /** Every sentence this client knows, by the last part of its key: each has its picto. */

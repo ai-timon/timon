@@ -859,6 +859,8 @@
         "callBubble": "Afficher la bulle d’appel et lire les échanges récents",
         "callSphere": "Dessiner la sphère des appels vocaux",
         "dataSources": "Fournir des données en direct à vos widgets libres",
+        "chatCommands": "Répondre aux commandes que vous tapez dans le chat",
+        "models": "Poser des questions à des modèles d'IA, sur vos abonnements",
         "forge": "Lire ou proposer des changements sur des forges de code",
         "google": "Utiliser votre connexion Google"
       },

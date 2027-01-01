@@ -1591,6 +1591,7 @@
     "workingHintQueue": "Enter zet in de wachtrij voor de volgende beurt · {mod}+Enter stuurt bij",
     "steerUnavailableQueued": "deze agent kan nu niet worden bijgestuurd — bericht in de wachtrij gezet voor het einde van de beurt",
     "messageQueuedInline": "bericht in de wachtrij — het gaat weg aan het einde van de huidige beurt",
+    "commandDone": "/{name}: klaar",
     "voiceDictationUnavailable": "Spraakdictee is niet beschikbaar in deze browser.",
     "voiceDictationDesktopUnavailable": "Spraakdictee is niet beschikbaar in deze desktopapp: werk Timon bij, of deze computer wordt niet ondersteund. Het werkt als Timon in Chrome of Edge is geopend.",
     "dictationUnavailable": "Dictee niet beschikbaar: {error}",

@@ -463,6 +463,8 @@
         "dictation": "Udostępniać silnik dyktowania",
         "callSphere": "Rysowanie kuli rozmów głosowych",
         "dataSources": "Dostarczanie danych na żywo do Twoich pustych widżetów",
+        "chatCommands": "Odpowiadać na polecenia wpisywane w czacie",
+        "models": "Zadawać pytania modelom AI w ramach Twoich subskrypcji",
         "forge": "Czytać lub proponować zmiany na platformach z kodem",
         "google": "Używać Twojego połączenia z Google",
         "approvals": "Widzieć zatwierdzenia czekające na jej własnych zadaniach",

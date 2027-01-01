@@ -381,6 +381,7 @@ import { CompactionTrace } from '@/components/chat/compaction-trace';
 import { chatHref } from '@/lib/chat-island-params';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { apiErrorMessage } from '@/lib/api-error';
+import { commandReceipt, commandRows, isCommandFailure, type ChatCommand } from '@/lib/chat-commands';
 import { isFenceRefusal } from '@/lib/mission-isolation';
 
 // Cards a few messages only carry, and the model dialog: fetched when one is
@@ -2373,6 +2374,8 @@ export function ChatClient({
 
   // Available skills + MCP servers for the side-panel pickers.
   const [allSkills, setAllSkills] = useState<SkillItem[]>([]);
+  const [chatCommands, setChatCommands] = useState<ChatCommand[]>([]);
+  const slashItems = useMemo(() => [...allSkills, ...commandRows(chatCommands, allSkills)], [allSkills, chatCommands]);
   const [allMcp, setAllMcp] = useState<McpItem[]>([]);
   const [accountConnectors, setAccountConnectors] = useState<AccountConnectorsState>();
   // Both are read on demand: until a read has finished, an empty list is
@@ -2871,6 +2874,10 @@ export function ChatClient({
       // A failed read counts as finished: the card then says "none", as before.
       if (!cancelled) setSkillsRead(true);
     });
+    void sharedGet('/api/ui/chat/commands').then(async (r) => {
+      const payload = r.ok ? await r.json() : { commands: [] };
+      if (!cancelled) setChatCommands(payload.commands || []);
+    }).catch(() => {});
     return () => { cancelled = true; };
   }, [agent.cwd, agentSettled, allowSkills]);
   useEffect(() => {
@@ -3782,7 +3789,8 @@ export function ChatClient({
       const res = await fetch('/api/ui/missions/' + mid + '/send', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ input: text + '\n' }),
+        // A page wrote this, not the person: it never runs a plugin's command.
+        body: JSON.stringify({ input: text + '\n', commands: false }),
       });
       // The agent is still talking: out at the end of its turn, like a typed message.
       if (res.status === 409) return queue(i18n('chatPage.messageQueuedInline'));
@@ -5137,6 +5145,18 @@ export function ChatClient({
     return body;
   }
 
+  /** Shows what a plugin answered to its command. `false` when the daemon's answer is about no command. */
+  function noteCommand(body: unknown): boolean {
+    const receipt = commandReceipt(body);
+    if (!receipt) return false;
+    const { name, message } = receipt;
+    setMessages((m) => [...m, {
+      id: crypto.randomUUID(), role: 'notice', t: nowTime(), content: '',
+      notice: message ? `/${name} · ${message}` : i18n('chatPage.commandDone', { name }),
+    }]);
+    return true;
+  }
+
   /**
    * Sends the oldest queued turn, if the previous turn is finished. Only
    * one at a time: the message immediately relaunches a turn, the
@@ -5183,9 +5203,11 @@ export function ChatClient({
         });
         return false;
       }
+      const sw = await r.json().catch(() => ({}) as Record<string, unknown>);
+      // A plugin answered it: no turn starts, so none will end to send the next one.
+      if (noteCommand(sw)) return flushQueuedTurn();
       setThinking(true);
       if (streamIsClosed(activeStream.current)) openStream(mid);
-      const sw = await r.json().catch(() => ({}) as Record<string, unknown>);
       if (sw.switched) noteBackendSwitch(sw, setMessages);
       return true;
     } catch {
@@ -5242,6 +5264,7 @@ export function ChatClient({
       });
       if (res.ok) {
         setQueue(removeQueued(queuedTurns.current, id));
+        noteCommand(await res.json().catch(() => null));
         return;
       }
       // The turn ended meanwhile: nothing left to steer, so the message goes
@@ -5618,6 +5641,9 @@ export function ChatClient({
       setReply(null);
     }
 
+    /** Nothing was sent: the text returns to the composer, unless something was written there since. */
+    const giveBack = (): void => { if (!keepDraft) setInput((now) => now || txt); };
+
     // The agent is working (TODO #488): the message either redirects the turn
     // now or waits for its end, as the user chose — never a parallel turn.
     const workingMid = activeMissionId.current;
@@ -5652,8 +5678,16 @@ export function ChatClient({
             ...replyField(replyTo),
           }),
         });
-        if (res.ok) return;
         const j = await res.json().catch(() => ({}) as Record<string, unknown>);
+        if (res.ok) {
+          noteCommand(j);
+          return;
+        }
+        if (isCommandFailure(j)) {
+          giveBack();
+          toast.error(apiErrorMessage(j));
+          return;
+        }
         if (isReplyRefusal(j)) {
           toast.error(i18n('chatPage.replyRefused'));
           return;
@@ -5694,6 +5728,10 @@ export function ChatClient({
           const body: unknown = JSON.parse(text);
           // A refusal the reader can act on is said in their words, not as a failed spawn.
           if (isFenceRefusal(body)) return apiErrorMessage(body, { status: res.status });
+          if (isCommandFailure(body)) {
+            giveBack();
+            return apiErrorMessage(body);
+          }
           detail = String((body as { error?: unknown }).error ?? text);
         } catch { detail = text; }
       } catch { /* no body */ }
@@ -5742,6 +5780,10 @@ export function ChatClient({
         });
         if (!res.ok) throw new Error(await spawnFailure(res));
         const j = await res.json();
+        if (noteCommand(j)) {
+          setThinking(thinking);
+          return;
+        }
         noteSkippedAttachments(j);
         showStartedMission(j.mission_id);
       } else {
@@ -5761,6 +5803,11 @@ export function ChatClient({
         if (res.status === 404 && !(await missionGone(res))) {
           await new Promise((resolve) => setTimeout(resolve, SEND_RETRY_DELAY_MS));
           res = await postSend();
+        }
+        // No turn starts for a command its plugin answered: the agent is as it was.
+        if (res.ok && noteCommand(await res.clone().json().catch(() => null))) {
+          setThinking(thinking);
+          return;
         }
         if (res.ok) {
           contextSent.current = true;
@@ -5839,6 +5886,7 @@ export function ChatClient({
         // the same session and split the thread (TIM-0167). Say what failed.
         if (!res.ok && !(await missionGone(res))) {
           const j: unknown = await res.clone().json().catch(() => null);
+          if (isCommandFailure(j)) giveBack();
           throw new Error(apiErrorMessage(j, { status: res.status }));
         }
         // The mission is gone. We fall back to a fresh spawn — keeping the
@@ -5854,6 +5902,10 @@ export function ChatClient({
           });
           if (!fresh.ok) throw new Error(await spawnFailure(fresh));
           const j = await fresh.json();
+          if (noteCommand(j)) {
+            setThinking(false);
+            return;
+          }
           noteSkippedAttachments(j);
           activeMissionId.current = j.mission_id;
           pinMissionInUrl(j.mission_id, agentId);
@@ -6929,7 +6981,7 @@ export function ChatClient({
               addAnyFiles,
               attachmentBox: draftOwner,
               capturePastedText,
-              allSkills,
+              allSkills: slashItems,
               onSlashTyped: onComposerEngaged,
               onComposerEngaged,
               recording,
