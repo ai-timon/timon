@@ -68,6 +68,7 @@ const FIXED_ROUTES: ReadonlySet<string> = new Set([
   'GET /api/missions/search',
   'POST /api/missions/search/reindex',
   'GET /api/missions/find',
+  'GET /api/missions/days',
   'GET /api/missions/shared',
 ]);
 

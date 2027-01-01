@@ -31,6 +31,7 @@ export type MissionReference = { table: string; column: string; fate: MissionRef
 export const MISSION_REFERENCES: readonly MissionReference[] = [
   // The conversation and what is derived from it.
   { table: 'mission_search', column: 'mission_id', fate: 'delete', why: 'search index; its FTS follows through the mission_search_ad trigger' },
+  { table: 'mission_titles', column: 'mission_id', fate: 'delete', why: 'search index of its title; its FTS follows by trigger' },
   { table: 'events', column: 'mission_id', fate: 'delete', why: 'the conversation itself' },
   { table: 'trace_spans', column: 'mission_id', fate: 'delete', why: 'the trace of its turns' },
   { table: 'mission_span_totals', column: 'mission_id', fate: 'delete', why: 'totals of its trace' },
