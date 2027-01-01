@@ -88,7 +88,7 @@ The Missions widget, the Missions page, the message box's popup, the cockpit's *
 
 From top to bottom, the list shows:
 
-- **For you**: what waits for your answer, your approval or a permission, the oldest first. It is there even when it sits deep in a conversation or in a folded workstream, and a click opens it on the card to answer.
+- **For you**: what waits for your answer, your approval or a permission, the oldest first. It is there even when it sits deep in a conversation or in a folded workstream, and a click opens it on the card to answer. A mission you archived comes back here, and only here, while it waits for you.
 - **Pinned**: the missions you [pinned](#pinning-a-mission).
 - **Workstreams**, when the [Chantiers](jobs.md) plugin is on: one row each, with its progress, its next step and how many of its missions wait for you. Click one to unfold its conversations, and the tasks started for it from elsewhere; your choice is remembered. The workstream of the open conversation unfolds by itself.
 - your other conversations, by day, the one that moved last first. **Show more** reads the older ones.
@@ -98,7 +98,7 @@ Without that plugin the list is the same, without the workstreams. When they can
 
 A line such as **5 tasks · 1 to see · 1 in progress** under a conversation unfolds what it started: what waits for you first, then what runs and what failed, each with its step (**Code**, **Review, round 2**…). The finished ones are behind one more click.
 
-Point at a row, or reach it with the keyboard, to pin it, stop it, or open its menu (**…**), which a right click also opens. On a phone, **…** is always there. The menu opens the conversation beside the page, renames, forks, shares, copies its id, pins, archives or deletes it. **Workstream** puts it in one of your open workstreams, or takes it out of the one you put it in; a conversation that is there through its task shows a check mark and stays.
+Point at a row, or reach it with the keyboard, to pin it, stop it, or open its menu (**…**), which a right click also opens. On a phone, **…** is always there. The menu opens the conversation beside the page, renames, forks, shares, copies its id, pins, archives or deletes it. Under a conversation, a task keeps the name it has on the board: only a mission an agent delegated can be renamed there. **Workstream** puts it in one of your open workstreams, or takes it out of the one you put it in; a conversation that is there through its task shows a check mark and stays.
 
 The funnel opens the filter menu, and wears a dot when a choice differs from the default:
 
