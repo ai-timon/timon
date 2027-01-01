@@ -618,6 +618,8 @@ export type BusEvent = {
   status: 'completed' | 'failed' | 'terminated';
   exitCode: number | null;
   reason?: InterruptionReason | null;
+  /** Only the process was released, between two turns or for a relaunch: nobody stopped the job. */
+  idle?: boolean;
 } | {
   kind: 'turn_complete';
   missionId: string;

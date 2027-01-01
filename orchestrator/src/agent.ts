@@ -3674,7 +3674,10 @@ async function spawnTurn(args: {
               : intent === 'idle' || intent === 'stopped' ? 'killed'
                 : requestRefused ? 'request_refused' : 'crash';
       const effectiveReason = dbApi.finishMission(missionId, status, exitCode ?? 1, reason);
-      bus.publish({ kind: 'mission_complete', missionId, status, exitCode: exitCode ?? 1, reason: effectiveReason });
+      bus.publish({
+        kind: 'mission_complete', missionId, status, exitCode: exitCode ?? 1, reason: effectiveReason,
+        ...(intent === 'idle' ? { idle: true } : {}),
+      });
       appendAgentLog(agentName, {
         kind: 'mission_complete', missionId, status,
         exitCode: exitCode ?? 1, ts: Date.now(),
@@ -6432,7 +6435,7 @@ export function reapStaleMissions(processTable?: readonly ProcessEntry[], now = 
         if (now - lastActivity < REAP_IDLE_MS()) continue;
         dbApi.confirmClosureIgnoredReap(m.id);
         const reason = dbApi.finishMission(m.id, 'terminated', 0, 'killed');
-        bus.publish({ kind: 'mission_complete', missionId: m.id, status: 'terminated', exitCode: 0, reason });
+        bus.publish({ kind: 'mission_complete', missionId: m.id, status: 'terminated', exitCode: 0, reason, idle: true });
         notifyParentOnComplete(m.id, 'terminated', true);
         console.log(
           `[reaper] autonomous one-shot mission ${m.id.slice(0, 8)} (${m.agent_name}, ${backendName}) ` +
