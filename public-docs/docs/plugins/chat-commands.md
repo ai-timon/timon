@@ -118,6 +118,8 @@ const { switched } = await ctx.missions.send(missionId, 'Go on.', { fallback: 'e
 - `exhausted`: if the provider has no quota left, the next one takes the conversation and the message.
 - `now`: the next one takes them at once, even if this one still answers. Use it to leave a provider before its quota runs out, for instance when `ctx.usage` shows a window almost full. With nowhere to go, the conversation stays. Remember which providers you left: two that are both almost full would otherwise send the conversation back and forth.
 
+`instructions` holds what only the agent needs to read, such as how to work and what to check. The conversation shows it folded, above your message.
+
 `switched` gives `from`, `backend` and `model` when the conversation moved. Without `fallback`, a dry provider fails with `backend_exhausted`, and the error carries `resetsAt`.
 
 A mission that runs a Kanban task or a workflow never moves this way: its pipeline decides.

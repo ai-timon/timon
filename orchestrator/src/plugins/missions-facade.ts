@@ -30,6 +30,7 @@ import { agentProjectAccess } from '../users/agent-access.js';
 import { projectAllows } from '../users/project-access.js';
 import { buildTraceView } from '../trace-view.js';
 import { parseTimeBound } from '../mission-search.js';
+import { composePrompt, MAX_INSTRUCTIONS_CHARS } from '../prompt-presentation.js';
 import { pluginCallerAllows, pluginCallForWaitingPerson } from './als.js';
 import { parseRemoteOrigin, REMOTE_MACHINE_MAX_CHARS, type RemoteOrigin } from '../remote-origin.js';
 import { assertSpawnAllowed, assertSpawnApproved, pluginSpawnLimit } from './policy.js';
@@ -307,7 +308,18 @@ export function missionControlFor(scope: MissionControlCallerScope): ScopedMissi
       if (fallback !== undefined && fallback !== 'exhausted' && fallback !== 'now') {
         throw new PluginMissionError('invalid', '`fallback` must be `exhausted` or `now`');
       }
+      const instructions = opts?.instructions;
+      if (instructions !== undefined && (typeof instructions !== 'string' || instructions.length > MAX_INSTRUCTIONS_CHARS)) {
+        throw new PluginMissionError('invalid', `\`instructions\` must be a string of at most ${MAX_INSTRUCTIONS_CHARS} characters`);
+      }
       assertMissionCallAllowed(pluginId);
+      // `sendToAgent` drops the trailing newlines, and a presentation that no longer matches its text shows all of it.
+      const composed = instructions?.trim()
+        ? composePrompt([
+          { kind: 'instruction', label: 'agentNote', text: `${instructions.trim()}\n\n---\n\n` },
+          { kind: 'text', text: text.trimEnd() },
+        ])
+        : { text, presentation: null };
       const {
         sendToAgent, respawnWithResume, switchMissionBackend, movesOnQuota, getTurnState, BackendExhaustedError, TurnInFlightError,
       } = await import('../agent.js');
@@ -327,7 +339,7 @@ export function missionControlFor(scope: MissionControlCallerScope): ScopedMissi
         });
         if (!target) return null;
         const switched = await switchMissionBackend(mission.id, {
-          backend: target.backend, model: target.model, message: text, inputOrigin: origin, cause: 'fallback', causeDetail: detail,
+          backend: target.backend, model: target.model, message: composed.text, inputOrigin: origin, inputPresentation: composed.presentation, cause: 'fallback', causeDetail: detail,
         });
         if (!switched?.turnStarted) throw new PluginMissionError('failed', `the conversation could not continue on ${target.backend}`);
         return { resumed: false, switched: { from, backend: target.backend, model: switched.model } };
@@ -340,13 +352,13 @@ export function missionControlFor(scope: MissionControlCallerScope): ScopedMissi
           const moved = from ? await moveOn(from, `plugin ${pluginId} left ${from} before its quota ran out`) : null;
           if (moved) return moved;
         }
-        const outcome = await sendToAgent(mission.id, text, undefined, origin);
+        const outcome = await sendToAgent(mission.id, composed.text, undefined, origin, composed.presentation);
         if (outcome === 'turn_in_flight') {
           throw new PluginMissionError('turn_in_progress', 'a turn is in progress — wait for it to finish before sending');
         }
         if (outcome === 'no_live_process') {
           // The process died but the mission and its provider session survive: resume in place.
-          const resumed = await respawnWithResume(mission.id, text, undefined, origin);
+          const resumed = await respawnWithResume(mission.id, composed.text, undefined, origin, composed.presentation);
           if (!resumed) throw new PluginMissionError('not_running', 'the mission has no live process and cannot be resumed');
           return { resumed: true };
         }

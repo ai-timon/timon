@@ -27,3 +27,13 @@ automatic ones. The mission keeps its id, its thread and its context.
 `resetsAt`, the reopening its provider announced, or null. Nothing moves for
 a mission of a task or a workflow, whose runner does it, nor for one kept on
 the AI a person chose.
+
+***
+
+### instructions?
+
+> `optional` **instructions?**: `string`
+
+API 45 — what the agent reads before `text`: how to work, what to check. The
+thread keeps it folded above the message, as a command's own instructions, so
+that the person reads `text` only. 50 000 characters at most.

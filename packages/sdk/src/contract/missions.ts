@@ -95,6 +95,12 @@ export type PluginMissionSendOptions = {
    * the AI a person chose.
    */
   fallback?: 'exhausted' | 'now';
+  /**
+   * API 45 — what the agent reads before `text`: how to work, what to check. The
+   * thread keeps it folded above the message, as a command's own instructions, so
+   * that the person reads `text` only. 50 000 characters at most.
+   */
+  instructions?: string;
 };
 
 export type PluginMissionSummary = { summary: string; cached: boolean };

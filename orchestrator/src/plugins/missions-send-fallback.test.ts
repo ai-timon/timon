@@ -130,6 +130,30 @@ test('`now` leaves a backend that still answers, and stays when there is nowhere
     err instanceof PluginMissionError && err.code === 'invalid');
 });
 
+test('`instructions` reach the agent with the message, and the thread keeps them folded above it', async () => {
+  const { id } = await chat();
+  const shown = () => dbApi.listEvents(id).filter((e) => e.type === 'user').map((e) => JSON.parse(e.payload) as {
+    message: { content: string }; timon_origin?: unknown;
+  }).filter((e) => JSON.stringify(e).includes(NEXT));
+  const folded = (payload: object) => {
+    const found = /"parts":(\[.*?\}\])/.exec(JSON.stringify(payload))?.[1];
+    return (JSON.parse(found ?? 'null') as Array<{ kind: string; text: string }> | null)?.map(({ kind, text }) => [kind, text.trim()]);
+  };
+  const expected = [['instruction', 'Run the tests first.\n\n---'], ['text', NEXT]];
+  const count = launches.length;
+  await control().send(id, NEXT, { instructions: 'Run the tests first.' });
+  assert.deepEqual(folded(shown()[0]!), expected);
+  emit(launches.at(-1)!, { type: 'result', subtype: 'success', is_error: false, result: 'Done.' });
+  // The same on the way to another backend.
+  const moved = await control().send(id, NEXT, { instructions: 'Run the tests first.', fallback: 'now' });
+  assert.equal(moved.switched?.backend, 'codex');
+  await until(() => reached(count).length >= 1, 'the message on the next backend');
+  assert.match(reached(count).map((l) => [...l.args, ...l.input].join('\n')).join('\n'), /Run the tests first\./);
+  assert.deepEqual(folded(shown().at(-1)!), expected);
+  await assert.rejects(control().send(id, NEXT, { instructions: 'x'.repeat(50_001) }), (err: unknown) =>
+    err instanceof PluginMissionError && err.code === 'invalid');
+});
+
 /** The quota refuses the turn under way. */
 function refuse(launch: Launch, id: string): void {
   emit(launch, { type: 'system', subtype: 'init', session_id: `session-${id}` });
