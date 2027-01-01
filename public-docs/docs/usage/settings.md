@@ -5,9 +5,9 @@ sidebar_position: 8
 
 Open **Settings** from the navigation rail, or press **Ctrl+,** (**Cmd+,** on macOS) from any page: it opens as a window over the page you are on, and the page stays usable. Move the window by its title bar, hold **Shift** while you drag to dock it beside the page, and use the menu at the top right to dock it, keep it on every page, or fold it. Close it with the **×** or the Back button. On a phone, and on a page that has no room for such a window, Settings covers the page instead; Escape closes it there too.
 
-The left column starts with your account, then groups the categories: **Interface**, **Notifications** and **Voice** under **Personal**; Agents, AI models, Memory and Missions under **Agents**; Access & network, Secrets and Plugins under **Connections**; Security and System under **This computer**. **License** is at the foot, for the superadmin. Made narrow, the column keeps only its icons; on a phone, the categories are the first page and the arrow beside a title goes back to them.
+The left column starts with your account, then groups the categories: **Interface**, **Notifications** and **Voice** under **Personal**; Agents, AI models, Memory and Missions under **Agents**; Devices & network, Integrations, Tools and Plugins under **Connections**; Security & data and System under **This computer**. **License** is at the foot, for the superadmin. Made narrow, the column keeps only its icons; on a phone, the categories are the first page and the arrow beside a title goes back to them.
 
-A category is one page: the links across its top jump to its parts and follow you as you scroll. A provider or a plugin opens a page of its own, with an arrow to go back. A plugin's settings appear in the category they concern, or under **Plugins** otherwise, and disappear while the plugin is disabled.
+A category is one page: the links across its top jump to its parts and follow you as you scroll. A provider or a plugin opens a page of its own, with an arrow to go back; so does a step that asks for more, such as a new secret or a restore. A plugin's settings appear in the category they concern, or under **Plugins** otherwise, and disappear while the plugin is disabled.
 
 ## Save a change
 
@@ -35,7 +35,7 @@ Timon sends it to every agent each time one starts, right after the Timon preamb
 
 ## Connections
 
-**Settings → Secrets → Connections** lists your own connections to the services plugins talk to, grouped by the plugin type that uses them. **Add a connection** asks for an address and the keys the plugin needs; keys go to the vault and are never shown again. A new address waits for an administrator's approval before the plugin can reach it; **Test** works once it is approved. Tick *This service is on my machine or local network* for an address on your computer, your LAN or Tailscale: without it, such addresses are refused, and plain `http://` is only accepted for those. **Edit** reopens the form on a connection with its current values; leave a key empty to keep it. A new address, or a change of the local network setting, waits for approval again. Administrators see every connection under **Approval requests**, with who asked and where it points, and approve, refuse or revoke it. Uninstalling a plugin with `timon plugin remove` keeps its connections but sends them back to approval and deletes their keys: after a reinstall, an administrator approves them again and each owner re-enters the key with **Edit**.
+**Settings → Integrations → Connections** lists your own connections to the services plugins talk to, grouped by the plugin type that uses them. **Add a connection** asks for an address and the keys the plugin needs; keys go to the vault and are never shown again. A new address waits for an administrator's approval before the plugin can reach it; **Test** works once it is approved. Tick *This service is on my machine or local network* for an address on your computer, your LAN or Tailscale: without it, such addresses are refused, and plain `http://` is only accepted for those. **Edit** reopens the form on a connection with its current values; leave a key empty to keep it. A new address, or a change of the local network setting, waits for approval again. Administrators see every connection under **Approval requests**, with who asked and where it points, and approve, refuse or revoke it. Uninstalling a plugin with `timon plugin remove` keeps its connections but sends them back to approval and deletes their keys: after a reinstall, an administrator approves them again and each owner re-enters the key with **Edit**.
 
 The same page has a **Messaging integrations** section as soon as a plugin has created a messaging connection for you. It shows, per connection, the messages waiting, being retried or given up on. A message that keeps failing is retried for about a day of daemon uptime; Timon then stops, sends you an alert and keeps the message for `TIMON_INTEGRATION_RECEIPT_RETENTION_DAYS` days (30 by default). Each entry shows the last error. **Replay** sends a message back to where it stopped: a mission already started is not started again, and a reply resumes where it left off. **Replay all** does it for a whole connection once the provider is back. **Discard** gives up on a failed message for good. Replaying and discarding need you to be signed in: an agent cannot do it for you.
 
@@ -103,7 +103,7 @@ access to the Providers screen (see [Several accounts](./multi-user.md#access-to
 
 The page of a provider (**Settings → AI models → Providers → _its name_**) has these sections, in this order, each shown only when it applies: **Connection**, **API key**, **Models**, **Program** and **Settings** (the provider's own settings, such as the Claude long-lived token). Its header says how many agents use it, and holds the switch that turns it on or off.
 
-Every section reads the same way: one row per thing to know, its state underneath, one button at the right for what to do next, and the other actions in the row's **…** menu. Fields open in a dialog or under their row only once you ask for them.
+Every section reads the same way: one row per thing to know, its state underneath, one button at the right for what to do next, and the other actions in the row's **…** menu. Fields open under their row only once you ask for them.
 
 Turning a provider off hides it from selectors and refuses new launches that
 explicitly name it. Timon shows the agents, routines and pending tasks that
@@ -143,7 +143,7 @@ their provider's control. On the Claude page, **Settings** holds the
 **Long-lived token** row: **Create** makes one in the app, through the same
 sign-in page and code as above (valid for a year, missions then never renew
 the sign-in); when Claude Code finishes the sign-in by itself in a browser it
-opened, the dialog ends on its own with no code to paste. **Renew** replaces it, and the row's **…** menu pastes one
+opened, the form closes on its own with no code to paste. **Renew** replaces it, and the row's **…** menu pastes one
 printed by `claude setup-token` in a terminal or removes it (see
 [macOS](../installation/macos.md#keep-timon-running-when-you-are-logged-out)).
 
@@ -155,7 +155,7 @@ Responses protocol (see [Add a provider](./add-a-provider.md#from-settings)).
 Nothing is read from the registry until you choose the catalog. Either way the
 new provider joins the list and opens on its own page.
 
-A model's **Edit** dialog also has a **context window** field. Its placeholder shows the
+A model's **Edit** form also has a **context window** field. Its placeholder shows the
 window Timon detected (for example `auto · 400k`). If the context gauge in the
 chat (the ring after the permission shield, with the maximum in its centre)
 shows the wrong limit for your plan or gateway, type the right one, such as
@@ -194,8 +194,8 @@ Providers that come with Timon are not asked for any authorization.
 
 Choose a provider in **Settings → AI models → Providers** to open its page. Two sections deal with how Timon reaches it, each shown only when it applies:
 
-- **Connection** has a **This computer** row saying whether this computer is signed in to the provider (**Signed in on this computer** or **Not signed in**). When it is not but one of your subscription accounts is, the row says missions use your subscription accounts: nothing to fix. **Connect** types the provider's sign-in command in Timon's terminal, or copies it when no terminal is open, then shows the command and its steps under the row; sign in through your browser, then click **Try again**. **Try again** and **Show the sign-in command** are also in the row's **…** menu. On the Claude and Codex pages, no terminal is needed: **Sign in** opens a dialog that walks you through the sign-in in your browser, and Timon keeps that sign-in in a folder of its own rather than in `~/.claude` or `~/.codex`. For Claude, the dialog gives the sign-in page to open and a field for the code that page shows at the end. For Codex, it gives the OpenAI page to open and a one-time code to enter there; the dialog notices by itself when you have approved it, with nothing to paste back. The row then reads **Signed in with Timon as** _your email_; its **…** menu signs in again, or **Use the terminal session instead** goes back to the sign-in of the provider's command-line tool in your terminal. A computer already signed in from a terminal (`~/.codex/auth.json` for Codex) keeps using it as is, and its menu offers **Sign in with the browser instead**. On macOS with missions fenced, a Claude sign-in made in a terminal cannot be renewed by a mission and can end up revoked: create the long-lived token (below) or sign in with the browser (see [Troubleshooting](../installation/troubleshooting.md#macos-the-claude-sign-in-of-the-terminal-is-revoked)). When the provider takes several subscriptions, each account is a row below, with the gestures described in [Subscription accounts](#subscription-accounts).
-- **API key** says whether the key the provider expects is in the vault (**Key saved** or **No key**). **Add a key** or **Replace** opens a dialog to paste it. The key is reserved to that provider and never shown again: a saved key can only be replaced. **Open Secrets**, in the row's **…** menu, leads to the vault for anything else, such as sharing the key or deleting it.
+- **Connection** has a **This computer** row saying whether this computer is signed in to the provider (**Signed in on this computer** or **Not signed in**). When it is not but one of your subscription accounts is, the row says missions use your subscription accounts: nothing to fix. **Connect** types the provider's sign-in command in Timon's terminal, or copies it when no terminal is open, then shows the command and its steps under the row; sign in through your browser, then click **Try again**. **Try again** and **Show the sign-in command** are also in the row's **…** menu. On the Claude and Codex pages, no terminal is needed: **Sign in** opens the steps under the row and walks you through the sign-in in your browser, and Timon keeps that sign-in in a folder of its own rather than in `~/.claude` or `~/.codex`. For Claude, the dialog gives the sign-in page to open and a field for the code that page shows at the end. For Codex, it gives the OpenAI page to open and a one-time code to enter there; the dialog notices by itself when you have approved it, with nothing to paste back. The row then reads **Signed in with Timon as** _your email_; its **…** menu signs in again, or **Use the terminal session instead** goes back to the sign-in of the provider's command-line tool in your terminal. A computer already signed in from a terminal (`~/.codex/auth.json` for Codex) keeps using it as is, and its menu offers **Sign in with the browser instead**. On macOS with missions fenced, a Claude sign-in made in a terminal cannot be renewed by a mission and can end up revoked: create the long-lived token (below) or sign in with the browser (see [Troubleshooting](../installation/troubleshooting.md#macos-the-claude-sign-in-of-the-terminal-is-revoked)). When the provider takes several subscriptions, each account is a row below, with the gestures described in [Subscription accounts](#subscription-accounts).
+- **API key** says whether the key the provider expects is in the vault (**Key saved** or **No key**). **Add a key** or **Replace** opens a field under the row to paste it. The key is reserved to that provider and never shown again: a saved key can only be replaced. **Open Secrets**, in the row's **…** menu, leads to the vault for anything else, such as sharing the key or deleting it.
 
 ### Model pool
 
@@ -237,16 +237,21 @@ How sign-in works, who may use which account, instance accounts, assigning an ac
 - **Paths**: the installation folder, the data folder, the configuration file, the logs folder (one file per day) and the daemon's service output — a file for the Windows and macOS services, the system journal for the Linux service (with the `journalctl` command to read it), the app's or the terminal's output otherwise.
 - **Export and import**: **Export my data** writes a portable archive to the data folder (secrets are never included) and shows its path. Importing replaces the database, so it cannot run while Timon runs: quit the app, then run the commands the tab lists, with your data folder filled in (replace `ARCHIVE.tar.gz` with your archive). See [Upgrading](../installation/upgrading.md) for what an import restores.
 
-## Security
+## Security & data
 
-**Security** gathers who may reach what on this computer. The category is there as soon as you are signed in.
+**Settings → Security & data** gathers who may reach what on this computer, and what Timon keeps. You see only the parts your account may open.
 
-- **Security › Mission isolation** shows whether missions run inside the operating system's fence on this computer, and sets the isolation mode (**Automatic**, **Required** or **Off**), Unix sockets, and exceptions for one agent or project. Only the superadmin sees this tab. See [Mission isolation](mission-isolation.md).
-- **Security › Linked plugins** lists the plugins you let act for your own account, and those still asking. Every signed-in account has this tab: it only shows your own links. See [A plugin that asks to act for you](plugins-gallery.md#a-plugin-that-asks-to-act-for-you).
+- **Mission isolation** shows whether missions run inside the operating system's fence on this computer, and sets the isolation mode (**Automatic**, **Required** or **Off**), Unix sockets, and exceptions for one agent or project. Only the superadmin sees this tab. See [Mission isolation](mission-isolation.md).
+- **Computer use in Timon** says what an agent may do in Timon's own windows. See [Computer use](computer-use.md).
+- **Vault** holds your secrets: open one, add one or import a file without leaving Settings. See [Secrets](secrets.md).
+- **Privacy** says what is kept and for how long. See [Privacy](privacy.md).
+- **Backups & trash** is described [below](#backups-and-the-agent-trash).
 
-## Backups and the agent trash (System)
+The plugins you let act for your own account are on your account's page, at the top of the left column, under **Authorized plugins**. See [A plugin that asks to act for you](plugins-gallery.md#a-plugin-that-asks-to-act-for-you).
 
-**System › Backups & trash** holds the safety net of your data.
+## Backups and the agent trash
+
+**Settings → Security & data → Backups & trash** holds the safety net of your data.
 
 - **Nightly backup**: Timon writes an archive of your data folder every night at 03:30, secrets excluded, under `backups/` in your data folder. It is on by default. A backup you turned off stays off; `timon backup enable` turns it back on and `timon backup status` shows the archives. It runs as a routine: it stops while the **Routines** plugin is uninstalled or switched off. The backup covers every account's data, so only a superadmin can see or switch it on.
   Timon verifies a backup before recording it as successful. Keep the hidden backup receipt with the archives: after a restart Timon uses it to finish recording the interrupted run without creating a second archive. If an archive exists without matching proof, Timon preserves it and logs the problem instead of overwriting it or recording a success.
@@ -272,7 +277,7 @@ Two settings bound what Timon keeps about finished missions. They are independen
 
 `TIMON_EVENTS_HOT_DAYS` (0 by default, off) moves older events to `archive/events.db`. They stay readable, but a standard export or backup no longer includes them unless you pass `--with-archive`, which is why it is off until you ask for it.
 
-`TIMON_EVENTS_RETENTION_DAYS` (180 by default) deletes for good, once a day, the history of a mission idle for that many days; past it, **Rebuild the timeline** has nothing left to rebuild from. `TIMON_LEARNINGS_RETENTION_DAYS` (0 by default, off) does the same for raw memory facts. Both are set in **Settings → System → Privacy**; see [Keeping less](privacy.md#keeping-less).
+`TIMON_EVENTS_RETENTION_DAYS` (180 by default) deletes for good, once a day, the history of a mission idle for that many days; past it, **Rebuild the timeline** has nothing left to rebuild from. `TIMON_LEARNINGS_RETENTION_DAYS` (0 by default, off) does the same for raw memory facts. Both are set in **Settings → Security & data → Privacy**; see [Keeping less](privacy.md#keeping-less).
 
 The same tab holds **Share anonymous usage statistics**: its row says whether statistics are sent, **Turn off** stops them at once without a restart, and its **…** menu shows what is sent and opens the privacy notice. When `TIMON_TELEMETRY` or `timon.config.json` decides, the row says which one and offers no button. The row belongs to the **Usage statistics** plugin: uninstalling it removes the row, and nothing is sent. See [Usage statistics](privacy.md#usage-statistics).
 
@@ -433,7 +438,7 @@ The main window of the desktop app has no title bar of its own: Timon's top bar 
 
 ## Interface language
 
-Timon is available in English, French, German, Spanish, Italian, Dutch, Polish, Portuguese (Brazil), Japanese, Korean and Simplified Chinese. By default it follows the language of your browser, or of your computer in the desktop app: a regional variant reads the closest language available (French for `fr-CA`, Brazilian Portuguese for `pt-PT`), and any other language falls back to English. Simplified Chinese is selected automatically for Simplified Chinese locales, not for Traditional Chinese locales. **Settings → Interface → Language** (under **General**) lists **System language** first, which shows the language it detected, then every language Timon ships, each in its own name; choose **简体中文** to pin Simplified Chinese. A text not yet translated in that language shows in English. Dates, times, numbers, sizes and relative times (« 3 min ago ») follow the chosen language too, in the time zone of your computer. Changing the language reloads the page. The choice is kept by this browser (or by the desktop app), not by your account, so the sign-in screen already uses it.
+Timon is available in English, French, German, Spanish, Italian, Dutch, Polish, Portuguese (Brazil), Japanese, Korean and Simplified Chinese. By default it follows the language of your browser, or of your computer in the desktop app: a regional variant reads the closest language available (French for `fr-CA`, Brazilian Portuguese for `pt-PT`), and any other language falls back to English. Simplified Chinese is selected automatically for Simplified Chinese locales, not for Traditional Chinese locales. **Settings → Interface → General → Language** lists **System language** first, which shows the language it detected, then every language Timon ships, each in its own name; choose **简体中文** to pin Simplified Chinese. A text not yet translated in that language shows in English. Dates, times, numbers, sizes and relative times (« 3 min ago ») follow the chosen language too, in the time zone of your computer. Changing the language reloads the page. The choice is kept by this browser (or by the desktop app), not by your account, so the sign-in screen already uses it.
 
 In the desktop app, the application's own menus, the tray icon menu, the Dock menu on macOS, the taskbar jump list on Windows, the startup and update windows and Timon's dialogs follow the same choice. Menus switch as soon as you pick a language; a window already open keeps its words until it is opened again.
 
@@ -527,7 +532,7 @@ Timon writes in its log (`[call] playback:`) what the player did, how smoothly t
 
 For a server or a VPS, [Remote access to the web interface](../installation/remote-access.md) compares the methods (Tailscale, SSH tunnel, reverse proxy, Cloudflare Tunnel) and lists the ports and firewall rules.
 
-To follow your agents from the Timon app of an iPhone or Android phone, open **Settings → Access & network → Mobile app**: see [Mobile app](mobile-app.md).
+To follow your agents from the Timon app of an iPhone or Android phone, open **Settings → Devices & network → Mobile app**: see [Mobile app](mobile-app.md).
 
 The remote-access panel and WebUI settings show a Tailscale Serve command when Timon manages a known local web listener. The command uses that listener's configured port, regardless of the browser address.
 

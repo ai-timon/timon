@@ -47,7 +47,7 @@ Anyone else who links a chat to your Timon with your link has to be allowed firs
 
 WhatsApp lets a service write to you only during the 24 hours after your last message.
 
-- **An answer that comes later is not sent.** It stays in Timon: the conversation holds the text, and **Messaging integrations**, in **Settings → Secrets → Connections**, gives the reason. Writing again opens the window for new answers, but never releases the late one.
+- **An answer that comes later is not sent.** It stays in Timon: the conversation holds the text, and **Messaging integrations**, in **Settings → Integrations → Connections**, gives the reason. Writing again opens the window for new answers, but never releases the late one.
 - **Messages the agent sends on its own** follow the same rule. They are off until you turn on **The agent may write there on its own**. Right after linking a chat, write once: until then Timon refuses such a message.
 
 ## When it does not work
