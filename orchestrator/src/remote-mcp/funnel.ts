@@ -78,7 +78,9 @@ function isTimonTarget(proxy: unknown, timonPorts: readonly number[]): boolean {
   if (typeof proxy !== 'string') return false;
   try {
     const url = new URL(proxy);
-    return url.protocol === 'http:' && LOOPBACK_TARGET_HOSTS.has(url.hostname) && timonPorts.some((port) => url.port === String(port));
+    // `URL.port` is empty for http's default port, even written out.
+    const effectivePort = url.port || '80';
+    return url.protocol === 'http:' && LOOPBACK_TARGET_HOSTS.has(url.hostname) && timonPorts.some((port) => effectivePort === String(port));
   } catch {
     return false;
   }

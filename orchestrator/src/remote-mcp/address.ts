@@ -66,6 +66,11 @@ function configuredPublicOrigin(): string | null {
   return publicHttpsOrigin(explicitAppOrigin()) ?? (configured === DEFAULT_APP_URL ? null : publicHttpsOrigin(configured));
 }
 
+/** `URL.port` is empty when the port is the scheme's default one, even written out. */
+function effectivePort(url: URL): string {
+  return url.port || (url.protocol === 'https:' ? '443' : '80');
+}
+
 /** A root `tailscale serve` handler forwarding to `port` on the loopback, as its https origin. */
 function tailnetOriginFor(handlers: readonly ServeHandler[], port: number): string | null {
   for (const handler of handlers) {
@@ -77,7 +82,7 @@ function tailnetOriginFor(handlers: readonly ServeHandler[], port: number): stri
       vhost = new URL(`https://${handler.host}`);
     } catch { continue; }
     if (target.protocol !== 'http:' && target.protocol !== 'https:') continue;
-    if (!LOOPBACK_TARGETS.has(target.hostname) || target.port !== String(port)) continue;
+    if (!LOOPBACK_TARGETS.has(target.hostname) || effectivePort(target) !== String(port)) continue;
     return vhost.origin;
   }
   return null;
