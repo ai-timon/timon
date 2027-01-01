@@ -46,12 +46,12 @@ import { agentDisplayNameRefusal, checkAgentDisplayName, type AgentDisplayNameRe
 import { normalizeAgentNameParam } from '../../agent-name-param.js';
 import { buildInjections } from '../../prompt-injections.js';
 import { isDelegatedJob } from '../../mission-return.js';
-import { chooseMainAgent, mainAgentName, mainSeatRemovalRefusal, mainSeatState, renameAgentKeepingSeat } from '../../main-agent.js';
+import { chooseMainAgent, isMainSeatName, mainAgentName, mainSeatRemovalRefusal, mainSeatState, renameAgentKeepingSeat } from '../../main-agent.js';
 import { noteMainAgentAiChoice } from '../../onboarding-main-agent.js';
 import { missionLiveness, type MissionLiveness } from '../../mission-liveness.js';
 import { checkReportsTo, patchDropsReportsTo } from '../../reports-to.js';
 import { orchestratesSchema, mayDelegate } from '../../agent-orchestration.js';
-import { delegatingAgent, effectiveOrchestration, UNKNOWN_CALLER } from '../../delegation-guard.js';
+import { delegatingAgent, effectiveOrchestration, orchestratorRoleRefusal, UNKNOWN_CALLER } from '../../delegation-guard.js';
 import { auditActor, auditRequest } from '../../users/audit-actor.js';
 import { agentTrashEnabled, agentTrashRetentionDays, getAgentTrashEntry, isAgentTrashId, listAgentTrash, purgeAgentTrashEntry, readTrashedAgentConfig, trashedAgentSkills } from '../../agent-trash.js';
 import { listPending as listPendingPermissions } from '../../permissions.js';
@@ -464,6 +464,18 @@ function reparentRefusal(req: express.Request, target: string, next: string | nu
   return null;
 }
 
+/**
+ * The main agent hands work to everybody, and an empty seat is found by name:
+ * an agent neither creates an agent under such a name nor gives it to another.
+ * `renamed` is the agent taking the name; the main agent keeps its own seat.
+ */
+function mainSeatNameRefusal(req: express.Request, name: string, renamed: string | null = null): string | null {
+  if (delegatingAgent(req) === null || !isMainSeatName(name)) return null;
+  const main = mainAgentName();
+  if (renamed !== null && main !== null && main.toLowerCase() === renamed.toLowerCase()) return null;
+  return `"${name}" is a name of the main orchestrator: only a person gives it`;
+}
+
 /** The mission whose token made this request, or null (a person, the CLI outside a mission). */
 function callerMissionId(req: express.Request): string | null {
   return req.auth?.kind === 'api-token' ? req.auth.missionId ?? null : null;
@@ -550,9 +562,10 @@ function recordComputerLevel(req: express.Request, agent: string, before: object
  * the trashed config is judged as a NEW agent's (`agentConfigRefusal` with no
  * current config) — tools, MCP servers, permission level, backend, directory —
  * and the delegation rights it carries obey the rules of the routes that write
- * them: `orchestrates` is never an agent's to set, the `orchestrator` flag is
- * the operator's alone. Without this, deleting an agent then restoring it
- * handed `agents:manage` the config `agents:privileged-config` guards.
+ * them: `orchestrates` and the orchestrator role are never an agent's to set,
+ * the `orchestrator` flag is the operator's alone. Without this, deleting an
+ * agent then restoring it handed `agents:manage` the config
+ * `agents:privileged-config` guards.
  */
 function trashRestoreRefusal(req: express.Request, id: string, cfg: Record<string, unknown> | null): string | null {
   const privileged = isPrivilegedCaller(req);
@@ -562,6 +575,9 @@ function trashRestoreRefusal(req: express.Request, id: string, cfg: Record<strin
   if (delegatingAgent(req) !== null && (delegates || cfg.orchestrator === true)) {
     return 'the trashed agent holds delegation rights (orchestrates / orchestrator): an agent cannot restore it, a person must';
   }
+  const role = orchestratorRoleRefusal(req, cfg.role, null)
+    ?? mainSeatNameRefusal(req, getAgentTrashEntry(id)?.name ?? id);
+  if (role) return `restoring this agent brings its delegation rights back: ${role}`;
   const widening = agentWideningDenied(req, cfg, null);
   if (widening) return `restoring this agent brings its tools and MCP servers back: ${widening}`;
   // Its migrated level, whatever shape the trashed config holds it in.
@@ -1132,6 +1148,8 @@ export function registerRoutes(app: express.IRouter): void {
       res.status(400).json(apiError('new_name_required', 'newName required'));
       return;
     }
+    const seatName = mainSeatNameRefusal(req, newName, req.params.name);
+    if (seatName) { rejectOverride(req, res, 'agent.role_denied', `agent:${req.params.name}`, seatName); return; }
     try {
       const r = renameAgentKeepingSeat(req.params.name, newName);
       if (!r.ok) {
@@ -1221,6 +1239,9 @@ export function registerRoutes(app: express.IRouter): void {
       const existing = existsSync(agentDir(body.name))
         ? (() => { try { return loadConfig(body.name!); } catch { return null; } })()
         : null;
+      const roleRefusal = orchestratorRoleRefusal(req, body.config?.role, existing?.role)
+        ?? (existing === null ? mainSeatNameRefusal(req, body.name) : null);
+      if (roleRefusal) { rejectOverride(req, res, 'agent.role_denied', `agent:${body.name}`, roleRefusal); return; }
       // Adding a tool or a stdio MCP server needs a person, whatever an
       // agent's token holds: checked before the privileged exemption, which a
       // developer-owner mission passes.
@@ -1282,7 +1303,7 @@ export function registerRoutes(app: express.IRouter): void {
         name: body.name,
         system_prompt: body.system_prompt,
         config: cfg,
-      });
+      }, delegatingAgent(req) !== null ? { defaultRole: null } : {});
       recordComputerLevel(req, body.name, existing, agent.computer_use);
       // After an explicit Save through the agent editor, the running processes
       // of the agent must respawn with the updated args (model, permission_mode,
@@ -1488,6 +1509,8 @@ export function registerRoutes(app: express.IRouter): void {
       const stored = loadConfig(req.params.name);
       if (rejectIfAgentPlacementDenied(req, res, patch, stored)) return;
       if (patch.cwd !== stored.cwd && rejectIfFolderOutOfReach(req, res, [patch.cwd])) return;
+      const roleRefusal = orchestratorRoleRefusal(req, patch.role, stored.role);
+      if (roleRefusal) { rejectOverride(req, res, 'agent.role_denied', `agent:${req.params.name}`, roleRefusal); return; }
       // `timon agent set-scope` and agent_set_scope send this; it used to be
       // dropped here, so the scope never changed.
       const computerShape = computerFieldsRefusal(patch);
