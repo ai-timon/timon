@@ -61,6 +61,17 @@ test('the manifest of the launched application gives the process, never a siblin
   assert.equal(windowsExeOf(byName('Microsoft Edge'), []), 'msedge.exe');
 });
 
+test('the package family and the application id match their manifest in any case, and another id still names no process', () => {
+  const exe = (aumid: string) => windowsExeOf({ path: `shell:appsFolder\\${aumid}` }, APPX);
+  for (const aumid of ['Microsoft.Paint_8wekyb3d8bbwe!app', 'Microsoft.Paint_8wekyb3d8bbwe!APP', 'microsoft.paint_8wekyb3d8bbwe!app']) {
+    assert.equal(exe(aumid), 'mspaint.exe', aumid);
+    assert.equal(windowsStoreExe(aumid, APPX), 'mspaint.exe', aumid);
+  }
+  assert.equal(exe('Contoso.Studio_abcdefghjkmnp!RECORDER'), 'recorder.exe', 'the sibling application keeps its own process');
+  assert.equal(exe('Microsoft.Paint_8wekyb3d8bbwe!Other'), null);
+  assert.equal(exe('Microsoft.Paint_8wekyb3d8bbwe!App2'), null, 'never a part of an id');
+});
+
 test('a process name finds its application, exactly; one process behind two launch targets is ambiguous', () => {
   const apps = listedWindowsApps(LIST_APPS);
   assert.deepEqual(findByExe(apps, 'mspaint.exe', APPX).map((hit) => hit.app.name), ['Paint']);
