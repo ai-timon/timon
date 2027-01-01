@@ -219,3 +219,16 @@ test('agentBinDirs: one entry per directory holding a detected agent CLI', () =>
   assert.deepEqual(dirs.sort(), ['/home/u/.local/bin', '/home/u/.npm-global/bin']);
   assert.deepEqual(agentBinDirs(() => null), []);
 });
+
+test('agentBinDirs: a CLI installed only under a declared alias counts (#997)', () => {
+  const dirs = agentBinDirs((name) => (name === 'hermes' ? '/home/user/.local/bin/hermes' : null));
+  assert.deepEqual(dirs, ['/home/user/.local/bin']);
+});
+
+test('agentBinDirs: every declared name is looked up, the canonical one first, without duplicates', () => {
+  const split: Record<string, string> = { 'hermes-acp': '/opt/hermes/bin/hermes-acp', hermes: '/home/user/.local/bin/hermes' };
+  assert.deepEqual(agentBinDirs((name) => split[name] ?? null), ['/opt/hermes/bin', '/home/user/.local/bin']);
+
+  const together: Record<string, string> = { 'hermes-acp': '/opt/hermes/bin/hermes-acp', hermes: '/opt/hermes/bin/hermes' };
+  assert.deepEqual(agentBinDirs((name) => together[name] ?? null), ['/opt/hermes/bin']);
+});
