@@ -40,7 +40,7 @@ function SortableModelRow({ id, children, below, locked }: { id: string; childre
       className="rounded-kit-item border border-border bg-kit-surface-2 p-1">
       <div className="flex flex-nowrap items-center gap-1">
         <button type="button" {...attributes} {...listeners} aria-label={t('backendsSettings.models.reorder')} disabled={locked}
-          className="shrink-0 touch-none rounded p-0.5 text-kit-muted-foreground hover:bg-kit-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-kit-ring disabled:opacity-40">
+          className="shrink-0 touch-none rounded p-0.5 text-kit-muted-foreground hover:text-kit-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-kit-ring disabled:opacity-40">
           <GripVertical className="size-3.5" />
         </button>
         {children}
@@ -190,8 +190,8 @@ export function ModelEditor({ models, defaultModel, onChange, thinkingControls =
             </>}>
               <Button
                 size="sm"
-                variant="ghost"
-                className={cn('size-7 shrink-0 p-0', picking === index && 'bg-kit-surface-2')}
+                variant={picking === index ? 'secondary' : 'ghost'}
+                className="size-7 shrink-0 p-0"
                 title={t('backendsSettings.picto.choose')}
                 aria-label={t('backendsSettings.picto.choose')}
                 aria-expanded={picking === index}
@@ -248,8 +248,8 @@ export function ModelEditor({ models, defaultModel, onChange, thinkingControls =
               {thinkingControls ? (
                 <Button
                   size="sm"
-                  variant="ghost"
-                  className={cn('size-7 shrink-0 p-0', thinking === index && 'bg-kit-surface-2')}
+                  variant={thinking === index ? 'secondary' : 'ghost'}
+                  className="size-7 shrink-0 p-0"
                   title={`${t('backendsSettings.thinking.open')}\n${reasoningText(model.reasoning)}`}
                   aria-label={t('backendsSettings.thinking.open')}
                   aria-expanded={thinking === index}

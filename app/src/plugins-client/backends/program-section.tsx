@@ -39,7 +39,7 @@ import {
 } from '@/lib/provider-overview';
 import { fetchProviders, installAcpAgent, providerToAuthorize, type ProviderPlugin } from '@/lib/providers';
 import { t } from '@/lib/i18n';
-import { ProviderAuthorizeDialog } from './provider-authorize-dialog';
+import { ProviderAuthorizeForm } from './provider-authorize-form';
 
 /** How often a running installer is read: often enough for its console to feel live. */
 const POLL_MS = 1000;
@@ -54,7 +54,8 @@ const AUTHORIZATION_TONE: Readonly<Record<ProgramAuthorization, StatusTone>> = {
 export function ProgramSection(): ReactElement | null {
   const page = useProviderPage();
   const [busy, setBusy] = useState(false);
-  const [reviewing, setReviewing] = useState<ProviderPlugin | null>(null);
+  /** What is being authorized, and the row it was asked from: one agreement covers every program of the plugin. */
+  const [reviewing, setReviewing] = useState<{ row: string; target: ProviderPlugin } | null>(null);
 
   if (!page) return null;
   const { provider } = page;
@@ -62,6 +63,8 @@ export function ProgramSection(): ReactElement | null {
   const pluginId = provider.pluginId;
 
   const recheck = async (): Promise<void> => {
+    // Its paths were resolved before this check.
+    setReviewing(null);
     setBusy(true);
     try {
       const [binaries] = await Promise.allSettled([recheckBinaries(), checkProviderClis()]);
@@ -76,13 +79,13 @@ export function ProgramSection(): ReactElement | null {
     }
   };
 
-  // The dialog shows what the daemon resolves at the click, never what the overview read earlier.
-  const review = async (): Promise<void> => {
+  // The form shows what the daemon resolves at the click, never what the overview read earlier.
+  const review = async (row: string): Promise<void> => {
     if (!pluginId) return;
     setBusy(true);
     try {
       const target = providerToAuthorize(await fetchProviders(), pluginId);
-      if (target) setReviewing(target);
+      if (target) setReviewing({ row, target });
       else await page.refresh();
     } catch (err) {
       toast.error((err as Error).message);
@@ -92,24 +95,24 @@ export function ProgramSection(): ReactElement | null {
   };
 
   return (
-    <>
-      <ProviderSection title={t('providerPage.program.title')}>
-        {provider.catalogAgent ? <CatalogAgent name={provider.name} agent={provider.catalogAgent} /> : null}
-        {provider.programs.map((program) => (
-          <Program
-            key={program.name}
-            program={program}
-            titled={provider.programs.length > 1 || provider.catalogAgent !== null}
-            plugin={provider.origin === 'plugin' ? provider.plugin : null}
-            authorization={shownAuthorization(provider, program)}
-            busy={busy}
-            onReview={() => void review()}
-            onRecheck={() => void recheck()}
-          />
-        ))}
-      </ProviderSection>
-      <ProviderAuthorizeDialog provider={reviewing} onClose={() => setReviewing(null)} onAuthorized={page.refresh} />
-    </>
+    <ProviderSection title={t('providerPage.program.title')}>
+      {provider.catalogAgent ? <CatalogAgent name={provider.name} agent={provider.catalogAgent} /> : null}
+      {provider.programs.map((program) => (
+        <Program
+          key={program.name}
+          program={program}
+          titled={provider.programs.length > 1 || provider.catalogAgent !== null}
+          plugin={provider.origin === 'plugin' ? provider.plugin : null}
+          authorization={shownAuthorization(provider, program)}
+          busy={busy}
+          // The page may have moved on to another provider since the click.
+          reviewing={reviewing?.row === program.name && reviewing.target.id === pluginId ? reviewing.target : null}
+          onReview={() => void review(program.name)}
+          onReviewed={() => setReviewing(null)}
+          onRecheck={() => void recheck()}
+        />
+      ))}
+    </ProviderSection>
   );
 }
 
@@ -127,7 +130,7 @@ export function programStatus(program: ProviderProgramView, state: ProgramState,
   return { tone: 'action', text: stateLabel(program, state) };
 }
 
-function Program({ program, titled, plugin, authorization, busy, onReview, onRecheck }: {
+function Program({ program, titled, plugin, authorization, busy, reviewing, onReview, onReviewed, onRecheck }: {
   program: ProviderProgramView;
   /** Several programs on the page: each row says whose it is. */
   titled: boolean;
@@ -135,7 +138,10 @@ function Program({ program, titled, plugin, authorization, busy, onReview, onRec
   plugin: ProviderOverview['plugin'];
   authorization: ProgramAuthorization | null;
   busy: boolean;
+  /** The plugin whose authorization is unfolded under this row. */
+  reviewing: ProviderPlugin | null;
   onReview: () => void;
+  onReviewed: () => void;
   onRecheck: () => void;
 }): ReactElement {
   const page = useProviderPage();
@@ -163,7 +169,9 @@ function Program({ program, titled, plugin, authorization, busy, onReview, onRec
       {t(running ? 'providerPage.program.installing' : 'providerPage.program.install')}
     </Button>
   ) : authorization === 'authorize' ? (
-    <Button variant="primary" size="sm" disabled={busy} onClick={onReview} icon={<ShieldAlert />}>
+    // `loading`, not `disabled`: the focus stays here, for the form to give it back when it closes.
+    <Button variant={reviewing ? 'secondary' : 'primary'} size="sm" loading={busy} aria-expanded={reviewing !== null}
+      onClick={reviewing ? onReviewed : onReview} icon={<ShieldAlert />}>
       {t('providerPage.program.authorization.review')}
     </Button>
   ) : canUpdate ? (
@@ -192,6 +200,9 @@ function Program({ program, titled, plugin, authorization, busy, onReview, onRec
         ) : null}
       </>}
     >
+      {reviewing && authorization === 'authorize' ? (
+        <ProviderAuthorizeForm provider={reviewing} onClose={onReviewed} onAuthorized={refresh} />
+      ) : null}
       {job && (running || failed) ? <InstallConsole job={job} /> : null}
       {failed ? (
         <p role="alert" className="m-0 whitespace-pre-wrap break-words text-kit-small text-kit-destructive">

@@ -94,27 +94,48 @@ function PictureRow({ user }: { user: PublicUser }): ReactElement {
   );
 }
 
-/** One half of the name. Saved on leaving the field, or on Enter. */
-function NameRow({ title, autoComplete, value, busy, onSave }: {
+/**
+ * One half of the name. Saved on leaving the field, or on Enter. The field
+ * stays open while it saves: disabling it would take the focus, and what is
+ * being typed, from someone who has just moved on to the other half.
+ */
+function NameRow({ title, autoComplete, value, onSave }: {
   title: string;
   autoComplete: string;
   value: string;
-  busy: boolean;
   /** `false`: refused, the field goes back to the saved name. */
   onSave: (value: string) => Promise<boolean>;
 }): ReactElement {
   const [draft, setDraft] = useState(value);
+  const saved = useRef(value);
+  /** The last value sent, so that Enter then leaving the field saves once. */
+  const asked = useRef(value);
+  const pending = useRef(0);
   // The saved name is the source of truth: another tab, or a superadmin
-  // renaming the account, must not be overwritten by a stale draft.
-  useEffect(() => { setDraft(value); }, [value]);
+  // renaming the account, must not be overwritten by a stale draft. The answer
+  // to this field's own save leaves alone what was typed since.
+  useEffect(() => {
+    saved.current = value;
+    if (pending.current > 0 || value === asked.current) return;
+    asked.current = value;
+    setDraft(value);
+  }, [value]);
   const commit = async (): Promise<void> => {
-    if (draft.trim() === value || busy) return;
-    if (!await onSave(draft)) setDraft(value);
+    const next = draft.trim();
+    setDraft(next);
+    if (next === asked.current) return;
+    asked.current = next;
+    pending.current += 1;
+    const done = await onSave(next);
+    pending.current -= 1;
+    if (done || asked.current !== next) return;
+    asked.current = saved.current;
+    setDraft((now) => (now.trim() === next ? saved.current : now));
   };
   return (
     <SettingsRow variant="select" title={title} control={(p) => (
       <div className="w-56 max-w-full">
-        <Input {...p} size="sm" autoComplete={autoComplete} value={draft} disabled={busy}
+        <Input {...p} size="sm" autoComplete={autoComplete} value={draft}
           onChange={(event) => setDraft(event.target.value)} onBlur={() => void commit()}
           onKeyDown={(event) => { if (event.key === 'Enter') void commit(); }} />
       </div>
@@ -122,29 +143,45 @@ function NameRow({ title, autoComplete, value, busy, onSave }: {
   );
 }
 
-function IdentitySection({ user }: { user: PublicUser }): ReactElement {
-  const { first, last } = splitName(user.name);
-  const [busy, setBusy] = useState(false);
+type NameHalves = ReturnType<typeof splitName>;
 
-  async function save(name: string): Promise<boolean> {
-    if (!name) { toast.error(t('profile.nameRequired')); return false; }
-    setBusy(true);
-    try {
-      await patchProfile({ name }, t('profile.saved'));
-      return true;
-    } catch (error) {
-      report(error);
-      return false;
-    } finally {
-      setBusy(false);
-    }
+export function IdentitySection({ user }: { user: PublicUser }): ReactElement {
+  // The halves as typed here, before and after the last save. The account holds
+  // one name: cutting it again would move the "Pierre" of "Jean Pierre" into the
+  // last name while that one is being typed.
+  const [typed, setTyped] = useState<readonly NameHalves[]>([]);
+  const shown = typed.find((halves) => joinName(halves.first, halves.last) === user.name) ?? splitName(user.name);
+  const saved = useRef(shown);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(() => { saved.current = shown; });
+
+  // One at a time: a save sends the whole name, so the second half has to be
+  // joined to what the first one left, or it would put the old one back.
+  function save(half: Partial<NameHalves>): Promise<boolean> {
+    const run = async (): Promise<boolean> => {
+      const next = { ...saved.current, ...half };
+      const name = joinName(next.first, next.last);
+      if (!name) { toast.error(t('profile.nameRequired')); return false; }
+      setTyped([saved.current, next]);
+      try {
+        await patchProfile({ name }, t('profile.saved'));
+        saved.current = next;
+        return true;
+      } catch (error) {
+        report(error);
+        return false;
+      }
+    };
+    const result = queue.current.then(run);
+    queue.current = result;
+    return result;
   }
 
   return (
     <SettingsSection title={t('profile.identityTitle')}>
       <PictureRow user={user} />
-      <NameRow title={t('profile.firstName')} autoComplete="given-name" value={first} busy={busy} onSave={(value) => save(joinName(value, last))} />
-      <NameRow title={t('profile.lastName')} autoComplete="family-name" value={last} busy={busy} onSave={(value) => save(joinName(first, value))} />
+      <NameRow title={t('profile.firstName')} autoComplete="given-name" value={shown.first} onSave={(first) => save({ first })} />
+      <NameRow title={t('profile.lastName')} autoComplete="family-name" value={shown.last} onSave={(last) => save({ last })} />
     </SettingsSection>
   );
 }
