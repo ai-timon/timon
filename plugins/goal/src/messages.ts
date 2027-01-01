@@ -12,7 +12,6 @@ const minutes = (ms: number): string => {
   const hours = Math.floor(total / 60);
   return hours === 0 ? `${total} min` : `${hours} h${total % 60 ? ` ${total % 60} min` : ''}`;
 };
-export { minutes as duration };
 
 function bounds(goal: Goal): string {
   const left = `about ${minutes(goal.maxMs - elapsed(goal))} left`;

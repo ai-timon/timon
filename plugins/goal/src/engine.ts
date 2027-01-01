@@ -29,9 +29,6 @@ const LOST_MS = 5 * 60_000;
 const CUT_MS = 2 * 60_000;
 const USAGE_MS = 10_000;
 
-/** What the conversation shows for `/goal resume`. */
-export const RESUME_TEXT = 'Resume the goal.';
-
 type Ending = Exclude<GoalState, 'active'>;
 type Stop = { state: Ending; reason: GoalReason; detail?: string | null; reopensAt?: number | null };
 
@@ -50,8 +47,8 @@ type Live = {
   moving: boolean;
   /** The process went while the goal waited: only a turn wakes it up, never the clock. */
   asleep: boolean;
-  /** The command's message, until the conversation shows it. `foreign`: the turn under way is not the goal's. */
-  expected: { text: string; foreign: boolean } | null;
+  /** The command's message, until the conversation shows it. `foreign`: the turn under way is not the goal's. `resumed`: by `/goal resume`. */
+  expected: { text: string; foreign: boolean; resumed: boolean } | null;
   idleSince: number;
   timer: NodeJS.Timeout | null;
 };
@@ -322,7 +319,7 @@ export function createEngine(ctx: Context, store: Store) {
 
     start(missionId: string, owner: string, condition: string): CommandAnswer {
       const goal = store.start(missionId, owner, condition, readLimits(ctx.settings));
-      const live = begin(goal, { text: condition, foreign: missions.turnActive(missionId) });
+      const live = begin(goal, { text: condition, foreign: missions.turnActive(missionId), resumed: false });
       background(missionId, live, async () => {
         const work = await git.gitWorkState(missions.cwdOf(missionId));
         if (work && lives.get(missionId) === live) store.newWork(missionId, work);
@@ -338,17 +335,18 @@ export function createEngine(ctx: Context, store: Store) {
       const goal = active(missionId);
       const live = lives.get(missionId);
       if (!goal || live?.expected?.text !== text) return null;
-      live.expected = { text, foreign: missions.turnActive(missionId) };
+      const { resumed } = live.expected;
+      live.expected = { text, foreign: missions.turnActive(missionId), resumed };
       live.idleSince = Date.now();
-      return { kind: 'send', text, instructions: text === RESUME_TEXT ? resumingOf(goal) : openingOf(goal) };
+      return { kind: 'send', text, instructions: resumed ? resumingOf(goal) : openingOf(goal) };
     },
 
-    /** By the command: its message opens the turn. */
-    resumeWith(missionId: string): CommandAnswer | null {
+    /** By the command: its message opens the turn, `text` is what the conversation shows. */
+    resumeWith(missionId: string, text: string): CommandAnswer | null {
       const goal = store.resume(missionId);
       if (goal?.state !== 'active') return null;
-      begin(goal, { text: RESUME_TEXT, foreign: missions.turnActive(missionId) });
-      return { kind: 'send', text: RESUME_TEXT, instructions: resumingOf(goal) };
+      begin(goal, { text, foreign: missions.turnActive(missionId), resumed: true });
+      return { kind: 'send', text, instructions: resumingOf(goal) };
     },
 
     /** By the button. A turn under way is the goal's from now on. */
