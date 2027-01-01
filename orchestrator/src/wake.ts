@@ -104,6 +104,8 @@ import {
 import { CwdUnusableError } from './cwd-check.js';
 import { discardLegacyWorkflowReturns, reconcileMissionReturns, recordTaskRestart, reportTurnEnd } from './mission-return.js';
 import { nameDelegatedMission } from './mission-title-delegated.js';
+import { missionNameOf } from './mission-title-fork.js';
+import { wakeTitle } from './wake-title.js';
 import { sharedAsker } from './mission-wait.js';
 import { cooldownReason, redirectIfStillDry } from './backend-fallback.js';
 import { agentDir } from './paths.js';
@@ -1290,6 +1292,7 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
     }
     // Read before the spawn, which may give the new row the same session id.
     const resumesUserSession = !redirect && resumesUserConversation(session);
+    const parentNamesIt = !!wakeParent && !!dbApi.getMission(wakeParent)?.title;
     const missionId = await spawnAgent(
       agent,
       prompt,
@@ -1305,6 +1308,10 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
         ownerUserId,
         remoteOrigin,
         userEngaged: resumesUserSession,
+        title: parentNamesIt ? null : wakeTitle(deliverable, {
+          mission: (id) => { const m = dbApi.getMission(id); return m ? missionNameOf(m) : null; },
+          sender: digestDisplayName,
+        }),
       },
     );
     // Placement only: no `parentAgent`, so `enqueueMissionReturn` never sends
@@ -1312,7 +1319,7 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
     if (wakeParent && wakeParent !== missionId) {
       dbApi.setMissionLineage(missionId, { parentMissionId: wakeParent });
       // `spawnAgent` was not given the parent, so it could not name the wake
-      // after it; without a title the lists show the raw digest.
+      // after it. A wake named after its messages keeps that name.
       nameDelegatedMission(missionId);
     }
     // Delivery = injection into the prompt. `spawnAgent` did NOT throw → the first
