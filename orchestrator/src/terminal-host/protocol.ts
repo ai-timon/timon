@@ -143,6 +143,7 @@ export function readFrames(socket: Socket, onFrame: (frame: Record<string, unkno
     while (newline >= 0) {
       const line = buffer.slice(0, newline);
       buffer = buffer.slice(newline + 1);
+      if (Buffer.byteLength(line) > MAX_LINE_BYTES) { socket.destroy(); return; }
       let frame: unknown;
       try { frame = JSON.parse(line); } catch { socket.destroy(); return; }
       if (!frame || typeof frame !== 'object' || Array.isArray(frame)) { socket.destroy(); return; }
@@ -154,15 +155,22 @@ export function readFrames(socket: Socket, onFrame: (frame: Record<string, unkno
   });
 }
 
+/** Cuts `data` into chunks of at most `size` characters (at least 1). A
+ *  surrogate pair stays whole, so with a size of 1 its chunk holds two. */
 export function chunksOf(data: string, size: number = OUTPUT_CHUNK_CHARS): string[] {
-  if (data.length <= size) return [data];
+  const step = Math.max(1, Math.floor(size));
+  if (data.length <= step) return [data];
   const out: string[] = [];
   let i = 0;
   while (i < data.length) {
-    let end = Math.min(data.length, i + size);
+    let end = Math.min(data.length, i + step);
     // Never split a surrogate pair: each chunk becomes its own message downstream.
     const last = data.charCodeAt(end - 1);
-    if (end < data.length && last >= 0xd800 && last <= 0xdbff) end -= 1;
+    if (end < data.length && last >= 0xd800 && last <= 0xdbff) {
+      // Stepping back from a pair that opens the chunk would leave it empty,
+      // and the loop would never end: take the whole pair instead.
+      end = end - 1 > i ? end - 1 : Math.min(data.length, i + 2);
+    }
     out.push(data.slice(i, end));
     i = end;
   }
