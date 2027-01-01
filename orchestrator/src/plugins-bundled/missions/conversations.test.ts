@@ -336,6 +336,48 @@ test('an account reads its own missions only: a parent it may not read does not 
   db.prepare('DELETE FROM missions WHERE id = ?').run(mine);
 });
 
+/** A follow-up made by hand: it names what it waits for in its deps alone. */
+function waitsFor(title: string, type: TaskType, deps: string[]): string {
+  const id = task(title, type, 'PENDING');
+  db.prepare('UPDATE tasks SET deps = ? WHERE id = ?').run(JSON.stringify(deps), id);
+  return id;
+}
+const stateByTitle = async (head: string): Promise<Record<string, string>> =>
+  Object.fromEntries((await worksOf(head)).works.map((w) => [w.title, w.state]));
+
+test('the one merge of a group hides neither the failure nor the end of the first code task', async () => {
+  const head = mission({ agent: 'blog.main', at: 26_000 });
+  const code = (title: string, status: TaskStatus, at: number): string => {
+    const id = task(title, 'code', status);
+    mission({ agent: 'shop.coder', parent: head, at, task: id, channel: 'dispatcher' });
+    return id;
+  };
+  const first = code('First', 'BLOCKED', 26_001);
+  const second = code('Second', 'IN_PROGRESS', 26_002);
+  const merge = waitsFor('Merge the group', 'merge', [first, second]);
+  const counts = async () => (await list()).conversations.find((c) => c.id === head)!.conversation.works;
+  assert.deepEqual(await stateByTitle(head), { First: 'failed', Second: 'working' });
+  assert.deepEqual(await counts(), { total: 2, waiting: 0, working: 1, failed: 1 });
+
+  db.prepare(`UPDATE tasks SET status = 'DONE' WHERE id = ?`).run(first);
+  assert.deepEqual(await stateByTitle(head), { First: 'done', Second: 'working' });
+
+  db.prepare(`UPDATE tasks SET status = 'DONE' WHERE id = ?`).run(second);
+  db.prepare(`UPDATE tasks SET status = 'IN_PROGRESS' WHERE id = ?`).run(merge);
+  mission({ agent: 'shop.coder', parent: head, at: 26_003, task: merge, channel: 'dispatcher' });
+  assert.deepEqual(await stateByTitle(head), { First: 'done', Second: 'done', 'Merge the group': 'working' }, 'once it runs, it is a work of its own');
+});
+
+test('a follow-up waiting behind a blocked task does not make its work look busy', async () => {
+  const head = mission({ agent: 'blog.main', at: 27_000 });
+  const code = task('Alone', 'code', 'BLOCKED');
+  mission({ agent: 'shop.coder', parent: head, at: 27_001, task: code, channel: 'dispatcher' });
+  waitsFor('review: alone', 'review', [code]);
+  assert.deepEqual(await stateByTitle(head), { Alone: 'failed' });
+  db.prepare(`UPDATE tasks SET status = 'DONE' WHERE id = ?`).run(code);
+  assert.deepEqual(await stateByTitle(head), { Alone: 'working' }, 'its review is next');
+});
+
 test('a chain of wakes twenty deep, and a cycle, each make one conversation', async () => {
   const top = mission({ agent: 'blog.main', at: 30_000, title: 'Deep' });
   let parent = top;

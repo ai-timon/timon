@@ -204,8 +204,11 @@ export function readConversations(viewer: DbViewer | null, live: LiveMissions) {
   // ── Task chains ───────────────────────────────────────────────────────────
   const tasks = new Map<string, ChainTask | null>();
   const loose = followedByDepSql();
+  // The one merge of a group waits for every code task of it: it follows none of
+  // them more than another, so it is a work of its own rather than the first's.
   const TASK = `SELECT id, title, type, status, iteration, mission_id,
-      COALESCE(parent_task_id, verification_root_id, CASE WHEN ${loose.applies} THEN ${loose.dep} END) AS follows FROM tasks`;
+      COALESCE(parent_task_id, verification_root_id, CASE WHEN ${loose.applies}
+        AND CASE WHEN json_valid(deps) THEN json_array_length(deps) END = 1 THEN ${loose.dep} END) AS follows FROM tasks`;
   /** Reads `rows` and every task they follow, one query per step up the chains. */
   const climbChains = (rows: readonly ChainTask[]): void => {
     for (const row of rows) tasks.set(row.id, row);
@@ -308,9 +311,12 @@ export function readConversations(viewer: DbViewer | null, live: LiveMissions) {
   const stateOf = (group: Group, waits: readonly PersonWait[]): WorkState => {
     if (waits.length) return 'waiting';
     const open = group.chain ? openStatuses(group.chain) : undefined;
-    if (group.members.some((m) => live.turnActive(m.id) || delegationOpen(m)) || open?.has('IN_PROGRESS') || open?.has('PENDING')) return 'working';
+    if (group.members.some((m) => live.turnActive(m.id) || delegationOpen(m)) || open?.has('IN_PROGRESS')) return 'working';
+    // Before PENDING: a follow-up waiting behind a blocked task will not start.
+    if (open?.has('BLOCKED')) return 'failed';
+    if (open?.has('PENDING')) return 'working';
     // A task says how it went; its first runs may have failed before the one that succeeded.
-    if (group.chain && tasks.get(group.chain)) return open?.has('BLOCKED') ? 'failed' : 'done';
+    if (group.chain && tasks.get(group.chain)) return 'done';
     // The conversation is where its last run left it, a delegation where its own mission did.
     const verdict = group.kind === 'mission' ? group.members.find((m) => m.id === group.key) : [...group.members].sort(later)[0];
     return verdict && failed(verdict) ? 'failed' : 'done';
