@@ -14,7 +14,7 @@ export const DIAGNOSTICS: readonly FakeRow[] = [
   { key: 'TIMON_BETA_SWITCH', type: 'bool', value: false, group: 'Zz bench' },
 ];
 
-export async function mountSettings(ctx: TestContext, { param, element, width = 0, rows: given = DIAGNOSTICS, user = false }: {
+export async function mountSettings(ctx: TestContext, { param, element, width = 0, rows: given = DIAGNOSTICS, user = false, pages }: {
   /** What `?settings=` holds; `null` for an address that does not say. */
   param: string | null;
   /** What to mount; absent, the dialog. */
@@ -24,6 +24,8 @@ export async function mountSettings(ctx: TestContext, { param, element, width = 
   rows?: readonly FakeRow[];
   /** Signed in, as the superadmin. */
   user?: boolean;
+  /** The only pages this viewer may see; absent, all of them. */
+  pages?: readonly string[];
 }) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: `http://localhost/${param === null ? '' : `?settings=${param}`}`, pretendToBeVisual: true });
@@ -60,7 +62,8 @@ export async function mountSettings(ctx: TestContext, { param, element, width = 
         resourceMemory: null,
       });
     }
-    if (url.startsWith('/api/ui/capabilities')) return json({ edition: 'community', profile: 'full', capabilities: [], modules: [], ui: { hidden: [], home: '/' }, kernel: true, developer: { unsignedPlugins: false } });
+    if (url.startsWith('/api/ui/capabilities')) return json({ edition: 'community', profile: 'full', capabilities: [], modules: [], ui: { hidden: [], home: '/' }, kernel: true, developer: { unsignedPlugins: false },
+      ...(pages && { surfaces: { pages, widgets: [], nav: [], plugins: [], themes: [], layouts: [] } }) });
     if (url.startsWith('/api/ui/plugins')) return json({ plugins: [] });
     if (url.startsWith('/api/ui/auth/me')) {
       return user
@@ -84,6 +87,7 @@ export async function mountSettings(ctx: TestContext, { param, element, width = 
   // The account and the capabilities are kept between two mounts: each test reads its own.
   const { refreshMe } = await import('@/hooks/use-me');
   await refreshMe();
+  (await import('@/lib/capabilities')).resetCapabilitiesCacheForTests();
 
   const history = dom.window.history;
   const native = { push: history.pushState.bind(history), replace: history.replaceState.bind(history) };

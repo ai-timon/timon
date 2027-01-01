@@ -81,6 +81,45 @@ test('a licence link from someone else falls back to the categories', async (t) 
   assert.ok(!w.link('License'));
 });
 
+test('a superadmin has no licence entry where the machine does not show that page', async (t) => {
+  const w = await mountSettings(t, { param: 'license', rows: ROWS, width: 1000, user: true, pages: ['/settings'] });
+  assert.ok(nav(w.doc), 'Settings itself is allowed');
+  assert.ok(!w.link('License'));
+  assert.notEqual(w.title(), 'License', 'nor from a pasted link');
+});
+
+test('a floating card steps aside for the dialog, not for the island it can be opened beside', async (t) => {
+  const probe = async (React: typeof import('react')) => {
+    const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
+    return React.createElement(function Card() { return React.createElement('output', null, String(UI_KIT.useSettingsOpen())); });
+  };
+  const shown = (doc: Document) => doc.querySelector('output')?.textContent;
+  await t.test('island', async (s) => {
+    const w = await mountSettings(s, {
+      param: 'resources', rows: ROWS, width: 1000,
+      element: async (React) => {
+        const { SettingsIsland } = await import('./settings-dialog');
+        const { IslandContentContext } = await import('@/components/islands/island-content');
+        const value = {
+          islandId: 'i1', tabId: 't1', type: '@timon/settings:settings', params: {}, setParams() {}, setTitle() {}, close() {},
+          focused: true, active: true, primary: true,
+        };
+        return React.createElement(IslandContentContext.Provider, { value }, React.createElement(SettingsIsland), await probe(React));
+      },
+    });
+    assert.equal(w.title(), 'Resources', 'Settings is on screen');
+    assert.equal(shown(w.doc), 'false');
+  });
+  await t.test('dialog', async (s) => {
+    const w = await mountSettings(s, {
+      param: 'resources', rows: ROWS, width: 1000,
+      element: async (React) => React.createElement('div', null, React.createElement((await import('./settings-dialog')).SettingsDialog), await probe(React)),
+    });
+    assert.equal(w.title(), 'Resources');
+    assert.equal(shown(w.doc), 'true');
+  });
+});
+
 test('a pane that shows a page of its own hands its name and its way back to the window', async (t) => {
   const { SettingsSubpageScope, useSettingsSubpage } = await import('./settings-subpage');
   const published: unknown[] = [];

@@ -60,6 +60,25 @@ test('closing over an unsaved value asks inside the window, and keeps it unless 
   assert.equal(w.doc.querySelectorAll('[role="dialog"]').length, 0);
 });
 
+test('on a phone, the categories keep the save bar and the question asked on closing', async (t) => {
+  const w = await mountSettings(t, { param: 'system/diagnostics', width: 360 });
+  await w.type(w.field(), 'Indigo');
+  await w.click(w.button('Back'));
+  assert.ok(!w.field(), 'the categories replaced the page');
+  assert.ok(w.button('Save'), 'what was typed still waits there');
+  await w.click(w.button('Close'));
+  assert.ok(w.button('Discard'), 'asked over the categories');
+  await w.click(w.button('Cancel'));
+  assert.equal(w.at(), 'system/diagnostics', 'still open');
+  await w.click(w.link('System'));
+  assert.equal(w.field()!.value, 'Indigo', 'still there to be saved');
+  await w.click(w.button('Back'));
+  await w.click(w.button('Close'));
+  await w.click(w.button('Discard'));
+  assert.equal(w.at(), null);
+  assert.deepEqual(w.puts, []);
+});
+
 test('Escape leaves what is on top first: the question, the search, then the window', async (t) => {
   const w = await mount(t);
   await w.type(w.field(), 'Indigo');

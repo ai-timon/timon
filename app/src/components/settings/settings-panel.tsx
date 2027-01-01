@@ -26,6 +26,7 @@ import { ScrollFade } from '@/components/kit/settings/scroll-fade';
 import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { useMe } from '@/hooks/use-me';
 import { actingUser } from '@/lib/auth';
+import { isPageSurfaceAllowed, useCapabilities } from '@/lib/capabilities';
 import { t } from '@/lib/i18n';
 import { NativeSettingsContext } from '@/lib/plugin-host/settings-graft';
 import { holdInPlace } from '@/lib/scroll-hold';
@@ -57,6 +58,13 @@ const HIGHLIGHT_MS = 1600;
 const FOLLOW_MS = 250;
 
 type Mode = 'full' | 'rail' | 'page';
+
+/** Centres the save bar on the page, past the width `SettingsNav` takes beside it. */
+const BAR_PLACE: Readonly<Record<Mode, string>> = {
+  full: 'bottom-6 end-4 start-[248px]',
+  rail: 'bottom-6 end-4 start-16',
+  page: 'inset-x-2 bottom-4',
+};
 
 function useMode(ref: RefObject<HTMLElement | null>): Mode {
   const [mode, setMode] = useState<Mode>('full');
@@ -95,6 +103,7 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
   const data = useSettingsData();
   const { layout, byKey, loading } = data;
   const superadmin = actingUser(useMe())?.is_superadmin === true;
+  const caps = useCapabilities();
   const { drafts, answer } = useSettingsDrafts();
   const root = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -115,10 +124,12 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
     setAt({ param, tab: scrolled ? at.tab : target.tab, jump: scrolled ? at.jump : at.jump + 1 });
     if (!scrolled) setHome(false);
   }
-  // Licence belongs to the superadmin; a pasted `?settings=license` from anyone
-  // else (or while the account is still loading) falls back to the categories.
+  // Licence belongs to the superadmin, where the machine shows that page; a
+  // pasted `?settings=license` from anyone else (or while the account is still
+  // loading) falls back to the categories.
+  const licenseAllowed = superadmin && isPageSurfaceAllowed(caps, '/license');
   const parsedView = parseSettingsAccountView(param);
-  const view = parsedView === 'license' && !superadmin ? null : parsedView;
+  const view = parsedView === 'license' && !licenseAllowed ? null : parsedView;
 
   const resolved = resolveSettingsTarget({ ...target, tab: at.tab }, layout);
   const category = resolved?.category ?? null;
@@ -240,6 +251,7 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
     const row = byKey.get(key);
     return row ? [{ row, value }] : [];
   });
+  const asking = waiting.length > 0 || answer !== null;
   const onDraft = useCallback((key: string, value: string) => {
     const row = byKey.get(key);
     setSettingsDraft(key, row && value === String(row.value) ? null : value);
@@ -280,7 +292,8 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
       mode={mode}
       layout={layout}
       current={searching ? null : view ?? category?.id ?? null}
-      superadmin={superadmin}
+      license={licenseAllowed}
+      className={mode === 'page' && asking ? 'pb-24' : undefined}
       search={mode === 'full' ? <SettingsSearchField value={query} onChange={setQuery} className="[--kit-fill:var(--kit-control)]" /> : null}
       onSearch={() => setSearchOpen(true)}
       onCategory={(id) => go({ category: id, tab: null })}
@@ -335,29 +348,30 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
 
   return (
     <NativeSettingsContext.Provider value={native}>
-      <div ref={root} data-settings-panel={mode} onKeyDown={onKeyDown} className={cn('flex min-h-0 min-w-0 flex-1 text-kit-foreground', mode === 'page' ? 'bg-kit-surface-0' : 'bg-kit-chrome')}>
+      <div ref={root} data-settings-panel={mode} onKeyDown={onKeyDown} className={cn('relative flex min-h-0 min-w-0 flex-1 text-kit-foreground', mode === 'page' ? 'bg-kit-surface-0' : 'bg-kit-chrome')}>
         {(mode !== 'page' || showHome) && categories}
         {!showHome && (
-          <div className={cn('relative flex min-h-0 min-w-0 flex-1 flex-col bg-kit-surface-0',
+          <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col bg-kit-surface-0',
             mode === 'page' ? 'pt-3 [--pad:12px]' : 'mb-2 me-2 rounded-kit-card pt-4 [--pad:24px]')}>
             <div className="shrink-0 px-[var(--pad)]"><div className="mx-auto max-w-[720px]">{header}</div></div>
             {/* One body per page, so that none opens scrolled where another was left. */}
             <ScrollFade key={searching ? 'search' : `${shown}/${plugin?.id ?? ''}`} ref={body} onScroll={(event) => { scrolledTo.current = event.currentTarget.scrollTop; }} className="flex-1 px-[var(--pad)] pb-24 pt-5">
               <div className="mx-auto flex max-w-[720px] flex-col gap-5">{content}</div>
             </ScrollFade>
-            {(waiting.length > 0 || answer) && (
-              <div className="pointer-events-none absolute inset-x-2 bottom-4 z-20 flex justify-center">
-                {answer ? (
-                  <div className="pointer-events-auto max-w-full rounded-kit-item bg-kit-surface-3 shadow-kit-3">
-                    <InlineConfirm message={t('confirmDialog.discardChanges')} confirmLabel={t('confirmDialog.discard')}
-                      onConfirm={() => answer(true)} onCancel={() => answer(false)} />
-                  </div>
-                ) : (
-                  <SaveBar className="pointer-events-auto" count={waiting.length} saving={data.savingDrafts}
-                    blocked={waiting.some(({ row, value }) => settingRangeError(row, value) !== null)}
-                    onCancel={clearSettingsDrafts} onSave={() => { void data.saveDrafts(); }} />
-                )}
+          </div>
+        )}
+        {/* Beside the page rather than in it: on a phone the categories replace the page, and what waits must still be answered there. */}
+        {asking && (
+          <div className={cn('pointer-events-none absolute z-20 flex justify-center', BAR_PLACE[mode])}>
+            {answer ? (
+              <div className="pointer-events-auto max-w-full rounded-kit-item bg-kit-surface-3 shadow-kit-3">
+                <InlineConfirm message={t('confirmDialog.discardChanges')} confirmLabel={t('confirmDialog.discard')}
+                  onConfirm={() => answer(true)} onCancel={() => answer(false)} />
               </div>
+            ) : (
+              <SaveBar className="pointer-events-auto" count={waiting.length} saving={data.savingDrafts}
+                blocked={waiting.some(({ row, value }) => settingRangeError(row, value) !== null)}
+                onCancel={clearSettingsDrafts} onSave={() => { void data.saveDrafts(); }} />
             )}
           </div>
         )}

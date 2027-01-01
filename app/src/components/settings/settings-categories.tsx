@@ -6,6 +6,7 @@ import {
   Award, Brain, Cpu, Gauge, Globe, KeyRound, LayoutPanelLeft, Puzzle, Rocket, ScrollText, Search, Shield, Wrench, type LucideIcon,
 } from 'lucide-react';
 import { IconButton } from '@/components/kit/actions/icon-button';
+import { cn } from '@/components/kit/cn';
 import { NavItem } from '@/components/kit/overlays/nav-item';
 import { SettingsNav } from '@/components/kit/settings/settings-nav';
 import { useMe } from '@/hooks/use-me';
@@ -38,12 +39,14 @@ function plainClick(event: MouseEvent, run: () => void): void {
   run();
 }
 
-export function SettingsCategories({ mode, layout, current, superadmin, search, onSearch, onCategory, onAccount }: {
+export function SettingsCategories({ mode, layout, current, license, className, search, onSearch, onCategory, onAccount }: {
   mode: 'full' | 'rail' | 'page';
   layout: readonly SettingsCategory[];
   /** What is being read; `null` while the page shows search results. */
   current: SettingsCategoryId | SettingsAccountView | null;
-  superadmin: boolean;
+  /** Whether this account may open the licence here. */
+  license: boolean;
+  className?: string;
   /** The field, where there is room for it. Elsewhere a button opens it over the page. */
   search: ReactNode;
   onSearch: () => void;
@@ -77,7 +80,7 @@ export function SettingsCategories({ mode, layout, current, superadmin, search, 
     <SettingsNav
       label={t('settingsPage.categories')}
       variant={mode}
-      className="pt-2"
+      className={cn('pt-2', className)}
       search={mode === 'full' ? search : (
         mode === 'rail'
           ? <IconButton icon={<Search />} aria-label={t('settingsSearch.label')} title={t('settingsSearch.label')} onClick={onSearch} />
@@ -91,7 +94,7 @@ export function SettingsCategories({ mode, layout, current, superadmin, search, 
           category.id, categoryLabel(category.id), CATEGORY_ICONS[category.id], () => onCategory(category.id), category.id === 'security' ? waiting : 0,
         )),
       }))}
-      footer={superadmin ? item('license', t('session.license'), Award, () => onAccount('license')) : undefined}
+      footer={license ? item('license', t('session.license'), Award, () => onAccount('license')) : undefined}
     />
   );
 }
