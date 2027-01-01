@@ -35,26 +35,26 @@ When both a custom category and manifest fields exist, the custom occupant wins:
 | Missions | `settings.missions` |
 | LLM fallback | `settings.llmfallback` |
 | Local LLM | `settings.localllm` |
-| Resources | `settings.resources` |
+| Resources (Missions › Capacity) | `settings.resources` |
 | Reaper | `settings.reaper` |
 | Worktrees | `settings.worktrees` |
 | Permissions | `settings.permissions` |
 | Wake | `settings.wake` |
 | Memory injection | `settings.memoryinjection` |
 | Memory capture | `settings.memorycapture` |
-| Memory synthesis | `settings.memorysynthesis` |
+| Memory synthesis (Memory › Night work) | `settings.memorysynthesis` |
 | Memory promotion | `settings.memorypromotion` |
 | Global digest | `settings.digest` |
-| Scoring | `settings.scoring` |
-| Dreaming | `settings.dreaming` |
+| Scoring (Memory › Night work) | `settings.scoring` |
+| Dreaming (Memory › Night work) | `settings.dreaming` |
 | Terminal | `settings.terminal` |
 | Misc | `settings.misc` |
 | Infra | `settings.infra` |
 | Backlog | `settings.backlog` |
-| Voice (Interface) | `settings.voice` |
+| Voice (Voice › Calls) | `settings.voice` |
 | Backup (System › Backups & trash) | `settings.backup` |
 | Agent trash (System › Backups & trash) | `settings.agenttrash` |
-| Push | `settings.notifications` |
+| Push (Notifications) | `settings.notifications` |
 | Browser (Access & network) | `settings.browser` |
 
 Do not generate a slot name from its translated label: `settings.llmfallback` has no hyphen. Admission remains exact for each group. A deep link opens Settings over any page with `?settings=plugins/<plugin id>` (URL-encoded); older `/settings?group=<plugin id>` links still redirect there. See [Secrets](secrets.md) before handling secret fields.

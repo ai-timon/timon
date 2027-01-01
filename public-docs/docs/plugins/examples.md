@@ -2823,7 +2823,7 @@ export function usageRisk(usage) {
 
 Source: `examples/plugin-dictation`. Manifest ID: `example-dictation`. Minimum API: **14**.
 
-API 14. Two stand-in engines in the dictation.engine slot, one per runtime a third party may use: example-page runs in the window and sends the voice nowhere (`egress: none`); example-daemon sends blocks of audio to the plugin's own routes through ctx.api (`egress: daemon`) and returns the text when the user stops. Neither recognises a word: each reports how much voiced audio it heard. Timon opens the microphone, picks the language and owns the draft; an engine only receives 16 kHz mono samples and reports events. The install sheet lists where each engine sends the voice, and both engines then appear under Settings › Interface › Voice dictation. `dictation-models.json` is a pack with one real model for Timon's own engine, offered under **From plugins** in the same settings. The folder also carries a conformance test built on `@timon-ai/provider-testing`, a test-only package; `files` keeps it out of the package.
+API 14. Two stand-in engines in the dictation.engine slot, one per runtime a third party may use: example-page runs in the window and sends the voice nowhere (`egress: none`); example-daemon sends blocks of audio to the plugin's own routes through ctx.api (`egress: daemon`) and returns the text when the user stops. Neither recognises a word: each reports how much voiced audio it heard. Timon opens the microphone, picks the language and owns the draft; an engine only receives 16 kHz mono samples and reports events. The install sheet lists where each engine sends the voice, and both engines then appear under Settings › Voice › Dictation. `dictation-models.json` is a pack with one real model for Timon's own engine, offered under **From plugins** in the same settings. The folder also carries a conformance test built on `@timon-ai/provider-testing`, a test-only package; `files` keeps it out of the package.
 
 Permissions: `dictation:engine`. Read the [related guide](dictation.md).
 
@@ -2908,7 +2908,7 @@ export function apply(ctx) {
 
 Source: `examples/plugin-call-sphere-style`. Manifest ID: `example-call-sphere-style`. Minimum API: **43**.
 
-API 43. A plugin that only adds an orb: Ripple, five green rings, in Settings › Interface › Voice › Call sphere, behind **See more**. The agent's voice ripples outwards from the centre, the person's inwards from the edge. The component reads who is heard and how loud from useCallSphere(), and nothing else about the call. It draws in an animation frame, and under reduced motion it keeps still and only its light changes. Its colours are fixed because it brings its own dark background; the comment beside them gives the theme tokens to use instead.
+API 43. A plugin that only adds an orb: Ripple, five green rings, in Settings › Voice › Calls › Call sphere, behind **See more**. The agent's voice ripples outwards from the centre, the person's inwards from the edge. The component reads who is heard and how loud from useCallSphere(), and nothing else about the call. It draws in an animation frame, and under reduced motion it keeps still and only its light changes. Its colours are fixed because it brings its own dark background; the comment beside them gives the theme tokens to use instead.
 
 Permissions: `call:sphere`. Read the [related guide](call-sphere-style.md).
 
