@@ -809,6 +809,34 @@ export function insertAt(
   return commit(tree, { ...tree, root: placeAgainst(tree.root, targetId, edge, leaf), focus: leaf.id });
 }
 
+/**
+ * `insertAt`, the new island taking `share` of the target's place instead of
+ * half of it. As when a gutter is dragged, neither goes under its minimum in
+ * `box`. A content already open only moves, as `insertAt` has it.
+ */
+export function insertAtShare(
+  tree: IslandTree,
+  targetId: IslandId,
+  edge: IslandEdge,
+  content: IslandContent,
+  share: number,
+  { box, gap, minOf }: { box: Rect; gap: number; minOf: (leaf: IslandLeaf) => MinSize },
+  options: OpenOptions = {},
+): IslandResult {
+  const opened = insertAt(tree, targetId, edge, content, options);
+  const id = opened.tree.focus;
+  if (opened.refused || existingTab(tree, content, options)) return opened;
+  const first = before(edge);
+  for (const { splitId, index, size } of layoutRects(opened.tree, box, gap).gutters) {
+    const split = findNode(opened.tree.root, splitId) as IslandSplit;
+    if (split.children[first ? index : index + 1]?.id !== id) continue;
+    const a = split.ratios[index]!;
+    const pair = a + split.ratios[index + 1]!;
+    return resizeAt(opened.tree, splitId, index, pair * (first ? share : 1 - share) - a, minFractions(split, size, gap, minOf));
+  }
+  return opened;
+}
+
 /** A full-height column (or full-width row) against an edge of the whole workspace. */
 export function insertAtRoot(
   tree: IslandTree,

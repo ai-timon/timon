@@ -10,6 +10,9 @@ import type { IslandParams } from './island-tree';
 export const PINNED_MESSAGES_ISLAND_KEY = 'pinned-messages';
 export const PINNED_MESSAGES_ISLAND_TYPE = `@timon/missions:${PINNED_MESSAGES_ISLAND_KEY}`;
 
+/** A short list beside the conversation, which keeps most of the room: about 340 px on a 1440 px screen. */
+const PANEL_SHARE = 0.32;
+
 // Same rule as a mission of `@timon/missions:chat` (`chat-island-params.ts`).
 const MISSION = /^[A-Za-z0-9_.:-]{1,128}$/;
 
@@ -36,7 +39,7 @@ export function pinnedMessagesShown(bus: IslandBusSnapshot, missionId: string | 
 /** Opens the panel beside the chat, brings it forward when another tab hides it, closes it when it is in front. */
 export function togglePinnedMessages(bus: IslandBusSnapshot, missionId: string | null): void {
   const open = panelOf(bus, missionId);
-  if (!open) openInIsland({ type: PINNED_MESSAGES_ISLAND_TYPE, params: { missionId } }, { edge: bus.narrow ? 'center' : 'right' });
+  if (!open) openInIsland({ type: PINNED_MESSAGES_ISLAND_TYPE, params: { missionId } }, { edge: bus.narrow ? 'center' : 'right', share: PANEL_SHARE });
   else if (pinnedMessagesShown(bus, missionId)) closeIslandTab(open.id);
   else activateIslandTab(open.id);
 }

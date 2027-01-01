@@ -584,6 +584,26 @@ test('an announced workspace opens a content next to the focused island, once', 
   assert.ok(w.mounts.includes('a'));
 });
 
+test('a content opened with a share takes it, held to its minimum, and the width set afterwards stays', async (t) => {
+  const w = await mount(t);
+  const width = (id: string) => parseFloat(document.querySelector<HTMLElement>(`[data-board="${id}"]`)!.parentElement!.style.width);
+  await w.render(w.tree.defaultIslandTree(), true);
+  await w.act(() => { w.bus.openInIsland({ type: FAKE, params: { id: 'half' } }, { edge: 'right' }); });
+  assert.equal(width('half'), 596, 'no share: half of the place');
+  for (const [edge, share, expected] of [['right', 0.3, 354.4], ['left', 0.3, 354.4], ['right', 0.1, 280]] as const) {
+    await w.set(w.tree.defaultIslandTree());
+    await w.act(() => { w.bus.openInIsland({ type: FAKE, params: { id: 'a' } }, { edge, share }); });
+    assert.ok(Math.abs(width('a') - expected) < 0.1, `${edge} ${share}: ${width('a')}`);
+  }
+  await w.act(() => { document.querySelector('[role="separator"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); });
+  const chosen = width('a');
+  assert.ok(chosen > 281, 'widened by hand');
+  // What is stored is the tree: read again, and asked for again, it is the same.
+  await w.set(w.tree.readIslandTree(JSON.parse(JSON.stringify(w.calls.at(-1)!.tree))));
+  await w.act(() => { w.bus.openInIsland({ type: FAKE, params: { id: 'a' } }, { edge: 'right', share: 0.1 }); });
+  assert.ok(Math.abs(width('a') - chosen) < 0.1);
+});
+
 test('the bus names the tab it opened, and re-targets it in place (TODO #819)', async (t) => {
   const w = await mount(t);
   assert.equal(w.bus.openIslandTab({ type: FAKE, params: { id: 'a' } }), null, 'no workspace: nothing opened');

@@ -37,18 +37,19 @@ afterEach(() => { withdraw(); withdraw = () => {}; });
 
 function workspace(tabs: IslandTab[], narrow = false) {
   const opened: { content: IslandContent; edge: string }[] = [];
+  const shares: (number | undefined)[] = [];
   const activated: string[] = [];
   const closed: string[] = [];
   const moved: { tab: string; params: IslandParams }[] = [];
   const handle: IslandWorkspaceHandle = {
-    open: (content, edge) => { opened.push({ content, edge }); return true; },
+    open: (content, edge, _pinned, share) => { opened.push({ content, edge }); shares.push(share); return true; },
     setParams: (tab, params) => { moved.push({ tab, params }); return true; },
     activate: (tab) => { activated.push(tab); },
     close: (tab) => { closed.push(tab); },
   };
   withdraw = announceIslandWorkspace(handle);
   publishIslandTabs(handle, tabs, narrow);
-  return { opened, activated, closed, moved };
+  return { opened, shares, activated, closed, moved };
 }
 
 /** As the island of `params`, or as a card (`params: null`) of a page whose chat shows `page` (`null`: no chat). */
@@ -162,6 +163,7 @@ test('the button opens the panel beside the chat, as a tab on a phone; brings it
   togglePinnedMessages(bus, null);
   togglePinnedMessages({ ...bus, narrow: true }, null);
   assert.deepEqual(wide.opened, [{ content, edge: 'right' }, { content, edge: 'center' }]);
+  assert.ok(wide.shares[0]! < 0.5, 'the conversation keeps most of the room');
   assert.equal(pinnedMessagesShown(bus, null), false);
 
   const hidden = { ...bus, tabs: [page, { id: 'pinned', content }] };

@@ -27,6 +27,7 @@ import {
   insertAt,
   newIslandId,
   insertAtRoot,
+  insertAtShare,
   isDefaultIslandTree,
   layoutRects,
   minimizedFloats,
@@ -117,6 +118,47 @@ test('a third column halves only its target: neighbours keep their size', () => 
   const three = ok(insertAt(two, aId, 'right', term('b')));
   assert.equal(shape(three.root), 'row(route,a,b)');
   assert.deepEqual((three.root as IslandSplit).ratios, [0.5, 0.25, 0.25]);
+});
+
+const widths = (tree: IslandTree, width: number) => {
+  const { islands } = layoutRects(tree, { x: 0, y: 0, width, height: 800 }, 8);
+  return collectLeaves(tree.root).map((leaf) => Math.round(islands[leaf.id]!.width));
+};
+const stageOf = (width: number) => ({ box: { x: 0, y: 0, width, height: 800 }, gap: 8, minOf: () => ({ width: 280, height: 160 }) });
+
+test('insertAtShare gives the new island its share of the target, on either side, neighbours untouched', () => {
+  const base = defaultIslandTree();
+  const right = ok(insertAtShare(base, rootLeafId(base), 'right', term('a'), 0.3, stageOf(1192)));
+  assert.equal(shape(right.root), 'row(route,a)');
+  assert.deepEqual(widths(right, 1192), [832, 352]);
+  const left = ok(insertAtShare(base, rootLeafId(base), 'left', term('a'), 0.3, stageOf(1192)));
+  assert.equal(shape(left.root), 'row(a,route)');
+  assert.deepEqual(widths(left, 1192), [352, 832]);
+
+  const two = ok(insertAt(base, rootLeafId(base), 'left', term('a')));
+  const three = ok(insertAtShare(two, two.root.kind === 'split' ? two.root.children[1]!.id : '', 'right', term('b'), 0.3, stageOf(2392)));
+  assert.equal(shape(three.root), 'row(a,route,b)');
+  assert.deepEqual(widths(three, 2392), [1192, 832, 352]);
+});
+
+test('insertAtShare keeps both islands at their minimum, and splits evenly where they cannot be', () => {
+  const base = defaultIslandTree();
+  const at = (share: number, width: number, edge: 'left' | 'right' = 'right') =>
+    widths(ok(insertAtShare(base, rootLeafId(base), edge, term('a'), share, stageOf(width))), width);
+  assert.deepEqual(at(0.3, 792), [504, 280], 'the new one is not narrower than its minimum');
+  assert.deepEqual(at(0.3, 792, 'left'), [280, 504]);
+  assert.deepEqual(at(0.9, 792), [280, 504], 'nor is the target');
+  assert.deepEqual(at(0.3, 392), [192, 192], 'no room for two minimums: as without a share');
+});
+
+test('insertAtShare moves a content already open as insertAt does, without resizing', () => {
+  const base = defaultIslandTree();
+  const open = ok(insertAt(base, rootLeafId(base), 'right', term('a')));
+  const options = { existing: () => true };
+  const again = ok(insertAtShare(open, rootLeafId(base), 'left', term('a'), 0.3, stageOf(1192), options));
+  const moved = ok(insertAt(open, rootLeafId(base), 'left', term('a'), options));
+  assert.equal(shape(again.root), shape(moved.root));
+  assert.deepEqual(widths(again, 1192), widths(moved, 1192));
 });
 
 test('right of an island already in a stack splits that island only (Q1 bis)', () => {
