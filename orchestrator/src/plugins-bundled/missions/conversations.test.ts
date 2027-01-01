@@ -32,6 +32,7 @@ const { upsertAgent } = await import('../../agent.js');
 const { expirePendingForMission, requestPermission } = await import('../../permissions.js');
 const { cancelMissionElicitations, openElicitation } = await import('../../elicitations.js');
 const { HOST_REQUEST } = await import('../../backends/types.js');
+const { registerMissionGroupSource } = await import('../../mission-groups/registry.js');
 const { missionsByActivitySql } = await import('../../mission-conversations.js');
 // Installs what tells the project of a mission from its agent.
 await import('../../users/agent-access.js');
@@ -421,4 +422,41 @@ test('the walk is led by the activity index, never by a sort of every mission', 
   const plan = (db.prepare(`EXPLAIN QUERY PLAN ${missionsByActivitySql('1=1')}`).all() as { detail: string }[]).map((p) => p.detail);
   assert.ok(plan.some((d) => /SEARCH st USING .*idx_mission_stats_activity/.test(d)), plan.join('\n'));
   assert.ok(!plan.some((d) => /SCAN (m|missions)\b/.test(d)), plan.join('\n'));
+});
+
+type GroupWorks = { conversations: Conversation[]; works: (Work & { conversation_id: string; conversation_title: string | null })[]; truncated: boolean };
+
+test('a group gives its own conversations whole, and the works of it that another conversation started', async () => {
+  const own = mission({ at: 500, title: 'Choose a payment provider' });
+  const archived = mission({ at: 400, title: 'Compare carriers' });
+  const helper = mission({ agent: 'blog.coder', parent: archived, at: 410, channel: 'agent' });
+  dbApi.setMissionArchived(nora.id, archived, true);
+  const read = (group: string, cookie?: string | null) => get<GroupWorks>(`/api/missions/groups/works?group=${group}`, cookie);
+  const source = registerMissionGroupSource('goals', { read: () => [
+    { id: 'shop', title: 'Shop', work: [{ kind: 'task', ref: cart }, { kind: 'mission', ref: own }, { kind: 'mission', ref: archived }] },
+    { id: 'empty', title: 'Empty', work: [] },
+  ] });
+  try {
+    const { status, json } = await read('goals:shop');
+    assert.equal(status, 200, JSON.stringify(json));
+    assert.deepEqual(json.conversations.map((c) => c.id), [own], 'an archived conversation stays out of it');
+    assert.equal(json.conversations[0]!.conversation.works.total, 0);
+    assert.deepEqual(json.works.map((w) => [w.title, w.state, w.mission!.id, w.missions.length, w.conversation_id, w.conversation_title]),
+      [['Keep the cart after sign-in', 'working', cartMerging, 3, launch, 'Launch the new shop']],
+      'a task and its follow-ups are one row, the other works of the conversation are not in it');
+    assert.equal(json.truncated, false);
+    // A card of a conversation a person leads has no deadline, so no second event: its helper asks.
+    await whileAsking([helper], async () => {
+      assert.deepEqual((await read('goals:shop')).json.conversations.map((c) => c.id).sort(), [own, archived].sort(), 'one that waits is never hidden');
+    });
+
+    assert.deepEqual((await read('goals:empty')).json, { conversations: [], works: [], truncated: false });
+    assert.equal((await read('goals:gone')).status, 404);
+    assert.equal((await read('goals')).status, 400);
+    assert.equal((await read('goals:shop', null)).status, 401);
+    const other = await read('goals:shop', basile.cookie);
+    assert.equal(other.status, 404, 'an account that may not use the plugin has none of its groups');
+  } finally {
+    source.dispose();
+  }
 });

@@ -145,6 +145,10 @@ function delegationOpen(m: Member): boolean {
   return m.status === 'running' && m.return_notified === 0 && !m.task_id && m.parent_agent !== null && m.parent_agent !== m.agent;
 }
 
+/** What waits, what runs, what failed, then the rest; the latest to move first in each. */
+const byState = (a: ConversationWork, b: ConversationWork): number => WORK_STATES.indexOf(a.state) - WORK_STATES.indexOf(b.state)
+  || later({ at: a.last_activity_at, id: a.id }, { at: b.last_activity_at, id: b.id });
+
 const later = (a: { at: number; id: string }, b: { at: number; id: string }): number => b.at - a.at || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
 
 /** The conversations `viewer` may read. One reader per request: it remembers what it read. */
@@ -476,8 +480,33 @@ export function readConversations(viewer: DbViewer | null, live: LiveMissions) {
 
     /** The works of a conversation: what waits, what runs, what failed, then the rest; the latest to move first in each. */
     works(root: string): ConversationWork[] {
-      return groupsOf(root).works.map(workOf).sort((a, b) => WORK_STATES.indexOf(a.state) - WORK_STATES.indexOf(b.state)
-        || later({ at: a.last_activity_at, id: a.id }, { at: b.last_activity_at, id: b.id }));
+      return groupsOf(root).works.map(workOf).sort(byState);
+    },
+
+    /**
+     * What a group of missions (`mission-groups/`) is made of, as the list shows
+     * it: the conversations that are its own, whole, and the works of the group
+     * that a conversation outside it started. `archivedFor` hides the
+     * conversations that person archived, never one that waits for them.
+     */
+    gathered(ids: readonly string[], archivedFor?: string): { roots: string[]; works: (ConversationWork & { conversation_id: string })[] } {
+      const wanted = new Set(ids);
+      const heads = rootsOfMissions(ids);
+      loadMembers(heads);
+      const roots: string[] = [];
+      const found: (ConversationWork & { conversation_id: string })[] = [];
+      for (const root of heads) {
+        const { own, works } = groupsOf(root);
+        if (own.members.some((m) => wanted.has(m.id))) {
+          const waits = () => waitsOf(own).length > 0 || works.some((work) => waitsOf(work).length > 0);
+          if (headPasses(root, { archivedFor }) || waits()) roots.push(root);
+        } else {
+          for (const work of works) {
+            if (work.members.some((m) => wanted.has(m.id))) found.push({ ...workOf(work), conversation_id: root });
+          }
+        }
+      }
+      return { roots: byPlace(roots), works: found.sort(byState) };
     },
   };
 }
