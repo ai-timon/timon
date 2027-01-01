@@ -70,7 +70,7 @@ export function ThinkingPanel({ model, saved, controls, className, onChange }: {
           what: detected || saved ? reasoningText(detected) : t('backendsSettings.thinking.pending'),
         })}
       </p>
-      <div role="radiogroup" aria-label={t('backendsSettings.thinking.choice')} className="flex flex-wrap gap-0.5 rounded-kit-item border border-border bg-kit-surface-2 p-0.5">
+      <div role="radiogroup" aria-label={t('backendsSettings.thinking.choice')} className="flex flex-wrap gap-0.5 rounded-kit-item border border-border bg-kit-surface-sunken p-0.5">
         {offered.map((option) => (
           <button
             key={option}
@@ -80,7 +80,7 @@ export function ThinkingPanel({ model, saved, controls, className, onChange }: {
             onClick={() => onChange(withThinkingChoice(model, option, option === 'levels' ? { levels: parseLevels(levelsText) } : {}))}
             className={cn(
               'rounded px-2.5 py-1 text-kit-small font-medium transition-colors',
-              option === choice ? 'bg-kit-surface-2 text-kit-foreground' : 'text-kit-muted-foreground hover:text-kit-foreground',
+              option === choice ? 'bg-kit-segment-active text-kit-foreground' : 'text-kit-muted-foreground hover:text-kit-foreground',
             )}
           >
             {t(`backendsSettings.thinking.choices.${option}`)}
