@@ -36,7 +36,7 @@ export function isLocalDictationError(code: string): code is LocalFatalError {
 }
 
 function modelsPath(): string {
-  return [settingsPath('interface', 'voice'), t('voiceSettings.title'), t('dictation.settings.models'), t('dictation.settings.manage')].join(' → ');
+  return [settingsPath('voice', 'dictation'), t('dictation.catalog.title')].join(' → ');
 }
 
 /** What to tell the user; null when the consent card already says it. */
@@ -46,7 +46,7 @@ export function localDictationErrorMessage(code: LocalFatalError): string | null
     case 'engine-consent':
       return null;
     case 'engine-not-allowed':
-      return t('dictation.errors.engineNotAllowed', { settingsPath: settingsPath('interface', 'voice') });
+      return t('dictation.errors.engineNotAllowed', { settingsPath: settingsPath('voice', 'dictation') });
     case 'engine-undeclared':
       return t('dictation.errors.engineUndeclared');
     case 'model-missing':

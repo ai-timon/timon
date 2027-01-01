@@ -8,6 +8,7 @@ import { apiErrorMessage } from '@/lib/api-error';
 import { actingUser } from '@/lib/auth';
 import { isZoneVisible, useCapabilities } from '@/lib/capabilities';
 import { desktopBridge } from '@/lib/desktop';
+import { GLOBAL_INSTRUCTIONS_DRAFT, saveGlobalInstructions } from '@/lib/global-instructions';
 import { t } from '@/lib/i18n';
 import { pluginGalleryLabel } from '@/lib/plugin-gallery';
 import { useSlotEntries } from '@/lib/plugin-host/render';
@@ -46,11 +47,11 @@ export type SettingsData = {
 };
 
 async function put(key: string, value: string | null): Promise<boolean> {
-  const response = await fetch('/api/ui/settings', {
+  const response = await (key === GLOBAL_INSTRUCTIONS_DRAFT && value !== null ? saveGlobalInstructions(value) : fetch('/api/ui/settings', {
     method: 'PUT',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ key, value }),
-  }).catch(() => null);
+  })).catch(() => null);
   if (response?.ok) return true;
   const body = await response?.json().catch(() => ({})) as { error?: string } | undefined;
   toast.error(apiErrorMessage(body ?? {}, t('settingsPage.saveError')));

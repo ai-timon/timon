@@ -556,7 +556,6 @@
     "hand": "Hand",
     "handRight": "Rechts",
     "handLeft": "Links",
-    "themeLayoutTitle": "Thema en indeling",
     "tintNative": "Standaard grijstinten",
     "tintLightTitle": "Tint van de lichte modus",
     "tintDarkTitle": "Tint van de donkere modus",
@@ -564,11 +563,7 @@
     "primaryTitle": "Accentkleur",
     "styleRow": "Stijl",
     "zoomRow": "Tekst en bediening",
-    "done": "Klaar",
-    "change": "Wijzigen",
     "zoomTitle": "Interfacegrootte",
-    "zoomIn": "Groter",
-    "zoomOut": "Kleiner",
     "zoomReset": "Herstellen",
     "zoomError": "De interfacegrootte kon niet worden gewijzigd.",
     "theme": "Thema",
@@ -577,14 +572,12 @@
     "emptyLayouts": "Geen indeling beschikbaar voor dit account.",
     "saveError": "Weergave kon niet worden opgeslagen",
     "styleTitle": "Stijl en kleur",
-    "primaryColor": "Eigen accentkleur",
     "primaryShades": "Accent in donkere en lichte modus",
     "primaryReset": "Kleur van de stijl gebruiken",
     "tintLevels": "Achtergrondniveaus afgeleid van deze kleur",
     "tintReset": "Standaard grijstinten gebruiken",
     "glassTitle": "Matglas",
     "glassChrome": "Widgets, bovenbalk en navigatie",
-    "glassBubbles": "Chatballonnen",
     "glassBlur": "Vervaging",
     "glassTransparency": "Transparantie",
     "glassTint": "Glaskleur",
@@ -632,10 +625,6 @@
     "glassScopeIsland": "Heel eiland",
     "glassScopeWidgets": "Widgets",
     "glassScopeBoth": "Beide",
-    "widgetsTitle": "Widgetstijl",
-    "widgetsBorderless": "Geen randen",
-    "widgetsTransparent": "Transparante achtergrond",
-    "mascotsTitle": "Mascottes",
     "mascotsAnimate": "Mascottes animeren",
     "mascotsStyle": "Stijl van de mascottes",
     "mascotsStyle3d": "3D",
@@ -685,7 +674,6 @@
       "color": "Achtergrondkleur",
       "themeColor": "Themakleur",
       "preview": "Voorbeeld",
-      "previewHint": "Dekkende panelen blijven leesbaar.",
       "patterns": {
         "hexagons": "Zeshoeken",
         "grid": "Raster",
@@ -818,17 +806,7 @@
     "deletedToast": "{name} naar de prullenbak verplaatst"
   },
   "resourceMemory": {
-    "title": "Geheugenvoorinstellingen",
-    "detected": "Gedetecteerd RAM: {ram} GB · Automatische standaard: klasse {tier} GB (10% tolerantie voor gereserveerd RAM).",
-    "class": "RAM-klasse",
-    "mission": "Per missie",
-    "day": "Alle missies, overdag",
-    "night": "Alle missies, 's nachts",
-    "apply": "Geheugenvoorinstelling voor {ram} GB toepassen",
-    "saving": "Opslaan…",
-    "gb": "{value} GB",
     "help": "Kies een RAM-klasse om deze drie limieten op te slaan. Je kunt elk veld daarna aanpassen. Waarden uit de omgeving en de configuratie hebben voorrang. De limieten gelden vanaf de volgende tik van de bewaker; ze verlagen kan een proces stoppen dat er al boven zit.",
-    "saved": "Voorinstelling opgeslagen. De effectieve waarden staan in de velden hierboven.",
     "error": "De voorinstelling kon niet worden toegepast of herladen. Controleer de instellingen en probeer het opnieuw."
   },
   "settingsPage": {
@@ -836,7 +814,6 @@
     "saveError": "Opslaan mislukt",
     "resetToDefault": "Standaard herstellen",
     "saved": "Opgeslagen",
-    "notificationsDescription": "Dit apparaat. Het abonnement leeft in deze browser, niet als globale instelling.",
     "categories": "Categorieën",
     "selectCategory": "Categorie",
     "modified": "gewijzigd",
@@ -1099,28 +1076,23 @@
     "close": "Sluiten",
     "unsavedKept": "Je laatste wijziging is nog niet opgeslagen. Sla haar op, of sluit met × of Escape om haar te verwerpen.",
     "category": {
-      "instructions": "Instructies",
       "interface": "Interface",
       "models": "AI-modellen",
       "missions": "Missies",
-      "resources": "Middelen",
       "memory": "Geheugen",
       "network": "Toegang & netwerk",
       "system": "Systeem",
       "secrets": "Geheimen",
-      "plugins": "Plug-ins"
+      "plugins": "Plug-ins",
+      "notifications": "Meldingen",
+      "voice": "Spraak",
+      "agents": "Agents"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Timon-preambule",
-        "global": "Globale instructies"
-      },
       "interface": {
         "appearance": "Weergave",
-        "language": "Taal",
-        "notifications": "Meldingen",
-        "voice": "Spraak",
-        "terminal": "Terminal"
+        "terminal": "Terminal",
+        "general": "Algemeen"
       },
       "models": {
         "backends": "Providers",
@@ -1131,20 +1103,15 @@
       "missions": {
         "execution": "Uitvoering",
         "permissions": "Toestemmingen",
-        "cleanup": "Opruimen"
-      },
-      "resources": {
-        "confinement": "Begrenzing",
-        "schedule": "Dag / nacht"
+        "cleanup": "Opruimen",
+        "capacity": "Capaciteit"
       },
       "memory": {
         "injection": "Injectie",
         "capture": "Vastleggen",
-        "synthesis": "Synthese",
         "promotion": "Promotie & verval",
-        "dreaming": "Dromen",
-        "scoring": "Scoring",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Nachtwerk"
       },
       "network": {
         "webui": "Webinterface",
@@ -1164,6 +1131,16 @@
       "secrets": {
         "vault": "Kluis",
         "connections": "Verbindingen"
+      },
+      "notifications": {
+        "alerts": "Meldingen"
+      },
+      "voice": {
+        "dictation": "Dicteren",
+        "calls": "Oproepen"
+      },
+      "agents": {
+        "instructions": "Instructies"
       }
     }
   },
@@ -1178,10 +1155,8 @@
     "tabKeywords": {
       "interface": {
         "appearance": "thema donker licht modus kleuren palet uiterlijk weergave theme dark light",
-        "language": "taal landinstelling nederlands engels vertaling language locale",
-        "notifications": "push waarschuwingen browser geluid badge meldingen",
-        "voice": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen",
-        "terminal": "shell console pty lettertype"
+        "terminal": "shell console pty lettertype",
+        "general": "taal landinstelling nederlands engels vertaling language locale grootte zoom enter hand"
       },
       "models": {
         "backends": "claude codex provider llm api model standaard volgorde abonnement account aanmelden login koppelen opnieuw meerdere chatgpt plan apparaatcode add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1189,27 +1164,18 @@
         "breaker": "stroomonderbreker circuit breaker steriele beurten opzij",
         "quotas": "gebruik limieten credits abonnement plan reset"
       },
-      "instructions": {
-        "preamble": "systeemprompt regels agents preambule",
-        "global": "systeemprompt regels taal commit stijl elke agent claude.md agents.md"
-      },
       "missions": {
         "execution": "gelijktijdigheid parallel lopende missies limiet wekken sweep",
         "permissions": "goedkeuren goedkeuring auto modus toestaan weigeren tools prompt time-out",
-        "cleanup": "reaper worktree git verwijderen inactief oud time-out hangt stil beurt budget"
-      },
-      "resources": {
-        "confinement": "ram geheugen cpu bewaker limiet cgroup systemd voorinstelling",
-        "schedule": "dag nacht uren nice cpu quotum"
+        "cleanup": "reaper worktree git verwijderen inactief oud time-out hangt stil beurt budget",
+        "capacity": "ram geheugen cpu bewaker limiet cgroup systemd voorinstelling dag nacht uren nice cpu quotum"
       },
       "memory": {
         "obsidian": "vault notities second brain map pad",
         "injection": "ophalen injecteren context digest prompt",
         "capture": "feiten inzichten extraheren",
-        "synthesis": "synthese regels nachtelijk",
         "promotion": "promoveren verval vergeten halfwaardetijd drempel",
-        "dreaming": "dromen nacht ideeën kansen",
-        "scoring": "score rangorde relevantie"
+        "night": "synthese regels nachtelijk score rangorde relevantie dromen nacht ideeën kansen"
       },
       "network": {
         "webui": "externe toegang tailscale openbaar poort lan luisteren wachtwoord delen",
@@ -1229,6 +1195,16 @@
       "secrets": {
         "vault": "api sleutels tokens wachtwoorden inloggegevens kluis omgevingsvariabelen",
         "connections": "plug-in verbindingen diensten gateway url api sleutel goedkeuring netwerk"
+      },
+      "notifications": {
+        "alerts": "push waarschuwingen browser geluid badge meldingen vapid"
+      },
+      "voice": {
+        "dictation": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen",
+        "calls": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen tts"
+      },
+      "agents": {
+        "instructions": "systeemprompt regels taal commit stijl elke agent claude.md agents.md systeemprompt regels agents preambule"
       }
     },
     "rowKeywords": {
@@ -1833,10 +1809,6 @@
   },
   "globalInstructions": {
     "title": "Globale instructies",
-    "description": "Wat je van elke agent wilt, bij elke start meteen na de Timon-preambule verstuurd: je taal, hoe commits moeten worden geschreven, hoe je test. Projectregels horen in de AGENTS.md van het project, die van een agent in zijn identiteitsdocumenten.",
-    "path": "Bestand: {path}",
-    "limit": "{tokens} · hooguit {max} tekens",
-    "empty": "Nog niets. Elke agent begint zonder instructies van jou.",
     "loading": "Instructies lezen…",
     "error": "De instructies konden niet worden gelezen: {message}"
   },
@@ -2822,7 +2794,6 @@
       "close": "Sluiten",
       "loading": "Toestand van de dicteerengine lezen…",
       "unavailable": "Lokaal dicteren is niet beschikbaar op deze computer.",
-      "progressLabel": "Download van het spraakmodel",
       "downloading": "Downloaden… {received} van {total}",
       "paused": "Gepauzeerd bij {received} van {total}",
       "verifying": "Gedownloade bestanden controleren…",
@@ -2838,11 +2809,9 @@
     },
     "settings": {
       "models": "Modellen",
-      "manage": "Beheren",
       "description": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Het gebruikt een spraakmodel van {size}, één keer gedownload.",
       "descriptionNoSize": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Het gebruikt een spraakmodel dat één keer wordt gedownload.",
-      "notDownloaded": "Het spraakmodel is niet gedownload.",
-      "delete": "Spraakmodel verwijderen"
+      "notDownloaded": "Het spraakmodel is niet gedownload."
     },
     "voice": {
       "language": "Taal",
@@ -2936,7 +2905,6 @@
     "hint": "Systeemtaal volgt de taal van je browser of computer. Wijzigen herlaadt de pagina."
   },
   "voiceSettings": {
-    "title": "Dictee",
     "pushToTalk": "Een toets ingedrukt houden om te praten",
     "pushToTalkDescription": "Het dictee opent zolang de toets is ingedrukt en sluit zodra je hem loslaat. Zonder deze optie schakelt de microfoonknop het aan en uit.",
     "keyDescription": "Druk op de toets die je wilt vasthouden. Escape annuleert. Toetsen die tekst typen worden geweigerd — ze zouden het typen van een bericht verstoren.",

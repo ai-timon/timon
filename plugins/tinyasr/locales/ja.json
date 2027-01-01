@@ -8,6 +8,7 @@
   "download": "ダウンロード",
   "cancel": "キャンセル",
   "delete": "削除",
+  "deleteConfirm": "このモデル（{language}）を削除しますか？",
   "retry": "再試行",
   "notAllowed": "このアカウントでは設定を変更できません。",
   "unreachable": "TinyASR モデルの状態を読み取れませんでした。",

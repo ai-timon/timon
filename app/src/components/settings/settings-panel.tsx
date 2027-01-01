@@ -31,6 +31,7 @@ import { t } from '@/lib/i18n';
 import { NativeSettingsContext } from '@/lib/plugin-host/settings-graft';
 import { holdInPlace } from '@/lib/scroll-hold';
 import { settingCopy } from '@/lib/settings-copy';
+import { GLOBAL_INSTRUCTIONS_DRAFT } from '@/lib/global-instructions';
 import { clearSettingsDrafts, registerSettingsPanel, setSettingsDraft, useSettingsDrafts } from '@/lib/settings-drafts';
 import { SETTINGS_RAIL_FROM } from '@/lib/settings-island';
 import {
@@ -249,7 +250,7 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
 
   const waiting = Object.entries(drafts).flatMap(([key, value]) => {
     const row = byKey.get(key);
-    return row ? [{ row, value }] : [];
+    return row || key === GLOBAL_INSTRUCTIONS_DRAFT ? [{ row, value }] : [];
   });
   const asking = waiting.length > 0 || answer !== null;
   const onDraft = useCallback((key: string, value: string) => {
@@ -265,8 +266,9 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
     <SettingsSubpageScope tab={tab.id} onChange={onSubpage}>
       <TabContent
         tab={tab}
-        dictationEngine={tab.id === 'voice' ? target.dictationEngine : undefined}
+        dictationEngine={tab.kind === 'native' && tab.pane === 'dictation' ? target.dictationEngine : undefined}
         rows={tab.kind === 'plugin' ? [] : (tab.keys ?? []).flatMap((key) => byKey.get(key) ?? [])}
+        updatesEnabled={byKey.get('TIMON_UPDATES_CHECK')?.value !== false}
         drafts={drafts}
         saving={data.saving}
         highlighted={lit}
@@ -370,7 +372,7 @@ export function SettingsPanel({ remembered, onPlace, escapeRef }: {
               </div>
             ) : (
               <SaveBar className="pointer-events-auto" count={waiting.length} saving={data.savingDrafts}
-                blocked={waiting.some(({ row, value }) => settingRangeError(row, value) !== null)}
+                blocked={waiting.some(({ row, value }) => row && settingRangeError(row, value) !== null)}
                 onCancel={clearSettingsDrafts} onSave={() => { void data.saveDrafts(); }} />
             )}
           </div>

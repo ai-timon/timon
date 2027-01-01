@@ -2,7 +2,6 @@
 
 import dynamic from 'next/dynamic';
 import type { BundledClientPlugin } from './types';
-import { ResourceMemoryPresets } from './settings/resource-memory-presets';
 import { CONFIRM_DIALOG_SLOT, DIRECTORY_PICKER_SLOT, NOTICE_CARD_SLOT, NOTICES_SLOT } from '@/lib/plugin-host/slots';
 import { ProductConfirmDialog } from '@/components/confirm-dialog/confirm-dialog';
 import { ProductNoticeCard } from '@/components/notices/notices-host';
@@ -67,7 +66,6 @@ export const coreSettingsClient: BundledClientPlugin = {
         },
       }, SettingsIsland);
     }
-    ctx.register({ slot: 'settings.resources' }, ResourceMemoryPresets);
     // Default occupant of `directory.picker` (a boot slot, TIM-0136): the folder
     // browser of the active machine's daemon, the route this module serves. A
     // plugin that takes the slot replaces it in Settings, projects and agents at

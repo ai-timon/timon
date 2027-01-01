@@ -45,7 +45,7 @@ export function createCallControl(realtime: Realtime): { control: CallControl; c
     // A refusal is kept, and the card is not shown again: say where it is undone.
     if (user && consentRequest(user, 'voice', chosen)?.decision === 'refused') {
       toast.error(t('refused', { engine: chosen.label }), {
-        action: { label: t('openSettings'), onClick: () => { openSettingsFromAnywhere({ category: 'interface', tab: 'voice' }); } },
+        action: { label: t('openSettings'), onClick: () => { openSettingsFromAnywhere({ category: 'voice', tab: 'calls' }); } },
       });
       return;
     }

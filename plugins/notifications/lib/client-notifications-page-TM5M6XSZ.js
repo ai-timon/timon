@@ -5,11 +5,11 @@ import {
   clampFeedMax,
   toggleNotificationType,
   useNotificationPrefs
-} from "/api/ui/plugin-bundles/notifications/client-chunk-PJIZHKYT.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-AG2SSRRJ.js";
 import {
   Bell,
   t
-} from "/api/ui/plugin-bundles/notifications/client-chunk-7YBK6OGF.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-PANSROL5.js";
 
 // src/notifications-page.tsx
 import { createElement as createElement2, useEffect as useEffect2, useState as useState2 } from "react";

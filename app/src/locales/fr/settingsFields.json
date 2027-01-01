@@ -3,7 +3,11 @@
     "TIMON_BROWSER_POINTER_MODE": {
       "label": "Vitesse du pointeur des agents",
       "description": "S’applique au prochain clic, survol ou glisser-déposer dans le navigateur intégré. Votre souris reste inchangée.",
-      "options": { "instant": "Instantané", "fast": "Rapide", "natural": "Naturel" }
+      "options": {
+        "instant": "Instantané",
+        "fast": "Rapide",
+        "natural": "Naturel"
+      }
     },
     "TIMON_MEMBERS_USE_HOST_SIGNIN": {
       "label": "Les membres peuvent utiliser la connexion IA de cet ordinateur",
@@ -26,6 +30,223 @@
     "TIMON_FALLBACK_GLOBAL_FIRST": {
       "label": "Essayer mon secours avant l’appariement automatique",
       "description": "Désactivé (par défaut) : le backend de secours ci-dessus passe en dernier, après la matrice d’équivalence de modèles, qui garde le niveau du modèle d’origine. Activé : quand un backend de secours est défini, il est essayé juste après les autres connexions du pilote et avant la matrice ; s’il est indisponible, la matrice prend le relais comme d’habitude. Les règles de tâche et de série restent prioritaires."
+    },
+    "TIMON_RESOURCE_GUARD_ENABLED": {
+      "label": "Confiner chaque mission",
+      "description": "Applique les plafonds de mémoire et de processeur"
+    },
+    "TIMON_MISSION_MEM_MAX_GB": {
+      "label": "Mémoire par mission",
+      "description": "Au-delà, cette mission seule est arrêtée",
+      "unit": "Go"
+    },
+    "TIMON_DISK_MIN_FREE_MB": {
+      "label": "Espace disque minimum",
+      "description": "En dessous, les tâches attendent"
+    },
+    "TIMON_HARD_MAX_LIVE_MISSIONS": {
+      "label": "Plafond absolu de missions",
+      "description": "Tous les lancements, chats compris. Automatique : le double du plafond de nuit"
+    },
+    "TIMON_LOAD_THRESHOLD": {
+      "label": "Charge par cœur avant ralentissement",
+      "description": "Moyenne sur une minute"
+    },
+    "DISPATCHER_INTERVAL_MS": {
+      "label": "Cadence de distribution des tâches"
+    },
+    "TIMON_PRIORITY_WAIT_ALERT_MS": {
+      "label": "Alerte d’attente d’une tâche prioritaire"
+    },
+    "TIMON_RESOURCE_WATCH_MS": {
+      "label": "Fréquence de surveillance",
+      "description": "Relit les plafonds et repère les missions arrêtées faute de mémoire"
+    },
+    "TIMON_MAX_LIVE_MISSIONS": {
+      "label": "Missions actives (nuit)",
+      "description": "Plafond des lancements automatiques. Une conversation ouverte par une personne n’y est pas soumise."
+    },
+    "TIMON_MAX_PARALLEL": {
+      "label": "Tâches Kanban en parallèle (nuit)",
+      "description": "Nombre de tâches Kanban distribuées en même temps."
+    },
+    "TIMON_DAY_START_HOUR": {
+      "label": "Début de journée",
+      "description": "Début des heures où les missions sont bridées. De 0 à 23.",
+      "unit": "h"
+    },
+    "TIMON_DAY_END_HOUR": {
+      "label": "Fin de journée",
+      "description": "Au-delà, les plafonds de nuit s’appliquent. De 0 à 24.",
+      "unit": "h"
+    },
+    "TIMON_DAY_CPU_QUOTA_PCT": {
+      "label": "Processeur des missions (jour)",
+      "description": "En % d’un cœur, pour toutes les missions ensemble.",
+      "unit": "%"
+    },
+    "TIMON_NIGHT_CPU_QUOTA_PCT": {
+      "label": "Processeur des missions (nuit)",
+      "description": "En % d’un cœur, pour toutes les missions ensemble.",
+      "unit": "%"
+    },
+    "TIMON_DAY_MEM_MAX_GB": {
+      "label": "Mémoire totale (jour)",
+      "description": "Plafond commun à toutes les missions.",
+      "unit": "Go"
+    },
+    "TIMON_NIGHT_MEM_MAX_GB": {
+      "label": "Mémoire totale (nuit)",
+      "description": "Plafond commun à toutes les missions.",
+      "unit": "Go"
+    },
+    "TIMON_DAY_NICE": {
+      "label": "Priorité processeur (jour)",
+      "description": "0 normale, 19 la plus basse."
+    },
+    "TIMON_NIGHT_NICE": {
+      "label": "Priorité processeur (nuit)",
+      "description": "0 normale, 19 la plus basse."
+    },
+    "TIMON_DAY_IONICE_CLASS": {
+      "label": "Priorité disque (jour)",
+      "description": "1 temps réel, 2 normale, 3 en veille."
+    },
+    "TIMON_NIGHT_IONICE_CLASS": {
+      "label": "Priorité disque (nuit)",
+      "description": "1 temps réel, 2 normale, 3 en veille."
+    },
+    "TIMON_DAY_MAX_LIVE_MISSIONS": {
+      "label": "Missions actives (jour)",
+      "description": "Abaisse le plafond général pendant la journée."
+    },
+    "TIMON_DAY_MAX_PARALLEL": {
+      "label": "Tâches Kanban en parallèle (jour)",
+      "description": "Abaisse la distribution des tâches pendant la journée."
+    },
+    "TIMON_MEMORY_SYNTH_MODEL": {
+      "label": "Synthèse : modèle"
+    },
+    "TIMON_MEMORY_SYNTH_AGENT": {
+      "label": "Synthèse : agent"
+    },
+    "TIMON_MEMORY_SYNTH_HOUR": {
+      "label": "Synthèse : heure de début",
+      "unit": "h"
+    },
+    "TIMON_MEMORY_SYNTH_WINDOW_H": {
+      "label": "Synthèse : fenêtre de lancement",
+      "unit": "h"
+    },
+    "TIMON_SCORE_MODEL": {
+      "label": "Évaluation : modèle"
+    },
+    "TIMON_SCORE_AGENT": {
+      "label": "Évaluation : agent"
+    },
+    "TIMON_SCORE_HOUR": {
+      "label": "Évaluation : heure de début",
+      "unit": "h"
+    },
+    "TIMON_SCORE_WINDOW_H": {
+      "label": "Évaluation : fenêtre de lancement",
+      "unit": "h"
+    },
+    "TIMON_DREAM_MODEL": {
+      "label": "Rêves : modèle"
+    },
+    "TIMON_DREAM_AGENT": {
+      "label": "Rêves : agent"
+    },
+    "TIMON_DREAM_HOUR": {
+      "label": "Rêves : heure de début",
+      "unit": "h"
+    },
+    "TIMON_DREAM_WINDOW_H": {
+      "label": "Rêves : fenêtre de lancement",
+      "unit": "h"
+    },
+    "TIMON_MEMORY_SYNTH_ENABLED": {
+      "label": "Synthèse nocturne de la mémoire",
+      "description": "Transforme les faits bruts en règles durables, projet par projet"
+    },
+    "TIMON_SCORE_ENABLED": {
+      "label": "Évaluation nocturne des projets",
+      "description": "Note chaque projet pour orienter l’attention. Les rêves s’en servent"
+    },
+    "TIMON_DREAM_ENABLED": {
+      "label": "Rêves nocturnes",
+      "description": "Propose des pistes à valider, sans jamais créer de tâche"
+    },
+    "TIMON_MEMORY_SYNTH_MIN_FACTS": {
+      "label": "Faits minimum",
+      "description": "En dessous, le projet est ignoré"
+    },
+    "TIMON_MEMORY_SYNTH_MAX_FACTS": {
+      "label": "Faits maximum par passage",
+      "description": "Limite le coût d’une nuit"
+    },
+    "TIMON_SCORE_STALE_DAYS": {
+      "label": "Réévaluer après",
+      "description": "Même sans activité récente",
+      "unit": "jours"
+    },
+    "TIMON_MEMORY_SYNTH_SPACING_MS": {
+      "label": "Pause entre deux projets",
+      "description": "Étale la consommation de crédits"
+    },
+    "TIMON_SCORE_SPACING_MS": {
+      "label": "Pause entre deux projets",
+      "description": "Étale la consommation de crédits"
+    },
+    "TIMON_DREAM_SPACING_MS": {
+      "label": "Pause entre deux rêves",
+      "description": "Étale la consommation de crédits"
+    },
+    "TIMON_DREAM_IMPROVE_TOP_N": {
+      "label": "Projets explorés par nuit",
+      "description": "Parmi les mieux notés"
+    },
+    "TIMON_DREAM_IMPROVE_PER_PROJECT": {
+      "label": "Pistes par projet",
+      "description": "Pour chaque projet exploré"
+    },
+    "TIMON_DREAM_OPP_MAX": {
+      "label": "Opportunités extérieures par nuit",
+      "description": "Trouvées par une recherche sur le web"
+    },
+    "TIMON_DREAM_MIN_PRIORITY": {
+      "label": "Priorité minimale d’un projet",
+      "description": "En dessous, le projet est ignoré"
+    },
+    "TIMON_DREAM_DEDUP_DAYS": {
+      "label": "Ne pas reproposer une piste avant",
+      "description": "Les mêmes idées reviendraient chaque nuit",
+      "unit": "jours"
+    },
+    "TIMON_DREAM_IMPROVE_TIMEOUT_MS": {
+      "label": "Durée maximale d’une piste d’amélioration",
+      "description": "Arrête un rêve bloqué"
+    },
+    "TIMON_DREAM_OPP_TIMEOUT_MS": {
+      "label": "Durée maximale d’une opportunité",
+      "description": "Plus longue : elle cherche sur le web"
+    },
+    "TIMON_NOTICES_CHECK": {
+      "label": "Afficher les annonces de Timon",
+      "description": "Nouveautés et avis importants, lus sur timon-ai.com avec la vérification des mises à jour. La requête ne porte ni licence, ni compte, ni identifiant de la machine."
+    },
+    "TIMON_VAPID_SUBJECT": {
+      "label": "Contact du serveur push",
+      "description": "Sujet VAPID"
+    },
+    "TIMON_VAPID_PUBLIC_KEY": {
+      "label": "Clé publique du serveur push",
+      "description": "Clé VAPID. La clé privée reste dans le coffre ou l’environnement"
+    },
+    "TIMON_TTS_URL": {
+      "label": "Service de synthèse vocale externe",
+      "description": "Vide : le service local"
     }
   }
 }

@@ -10,6 +10,8 @@ export interface Choice {
   value: string;
   label: string;
   preview: ReactNode;
+  /** A few words under the label, such as where the choice comes from. */
+  note?: string;
   disabled?: boolean;
 }
 
@@ -50,7 +52,8 @@ export function ChoiceGrid({ label, value, options, onValueChange, limit = optio
               chosen ? 'font-semibold text-kit-foreground [--kit-fill:var(--kit-surface-4)]' : 'text-kit-muted-foreground [--kit-fill:transparent] kit-hover:text-kit-foreground',
               KIT_FILL, KIT_FOCUS_INSET, KIT_DISABLED)}>
             <span aria-hidden="true" className="flex">{option.preview}</span>
-            <span className="max-w-full truncate">{option.label}</span>
+            <span className="max-w-full truncate" title={option.label}>{option.label}</span>
+            {option.note && <span className="-mt-2 max-w-full truncate text-kit-micro font-normal text-kit-muted-foreground" title={option.note}>{option.note}</span>}
           </button>;
         })}
       </div>
