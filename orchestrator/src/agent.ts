@@ -4704,6 +4704,28 @@ function clampTailToBytes(s: string, maxBytes: number): string {
 }
 
 /**
+ * The text a plan stands for: the whole thread, its summary, or its end when no
+ * summary that fits could be made. Never throws. `target` summarises when the
+ * backend of the conversation cannot.
+ */
+export async function renderSwitchContext(
+  missionId: string,
+  plan: SwitchContextPlan,
+  target: { backend: BackendName; model: string | null },
+): Promise<{ context: string; mode: SwitchContextMode }> {
+  if (plan.mode !== 'summary') return { context: plan.mode === 'transcript' ? plan.transcript : '', mode: plan.mode };
+  const { summarizeForSwitch } = await import('./summary.js');
+  // Even when auto always summarizes (threshold=0), a failed summarizer
+  // must not replay an unbounded transcript and consume the whole quota.
+  const budget = Math.min(plan.hardBytes, plan.thresholdTokens > 0 ? plan.thresholdTokens * 4 : 16_000);
+  try {
+    const { summary } = await summarizeForSwitch(missionId, target);
+    if (Buffer.byteLength(summary, 'utf8') <= budget) return { context: summary, mode: 'summary' };
+  } catch { /* the end of the thread beats no context at all */ }
+  return { context: clampTailToBytes(plan.transcript, budget), mode: 'tail' };
+}
+
+/**
  * Kickoff of a turn with no native session, built from the recorded thread and
  * announced in it (`context_recovery`). The history is this mission's, or that
  * of the mission a lost session came from when this one has none yet, and only
@@ -4721,7 +4743,7 @@ async function replayMissionContext(
   const cfg = loadConfig(mission.agent_name);
   const backend = mission.backend_override ?? cfg.backend ?? defaultBackendName();
   const model = missionModel(cfg, mission);
-  const { summarizeForSwitch, buildBackendSwitchKickoff, estimateTokens } = await import('./summary.js');
+  const { buildBackendSwitchKickoff, estimateTokens } = await import('./summary.js');
   let historyId = missionId;
   let plan = await planSwitchContext(missionId, backend, choice, throughEventId);
   if (plan.mode === 'none' && sourceMissionId && sourceMissionId !== missionId
@@ -4732,23 +4754,7 @@ async function replayMissionContext(
   // A summary demanded of an empty thread is no context at all: the turn goes
   // out alone, with no recovery notice announcing a loss that did not happen.
   if (plan.mode === 'none' && choice === 'summary') return null;
-  let mode: SwitchContextMode = plan.mode;
-  let context = plan.mode === 'transcript' ? plan.transcript : '';
-  // Even when auto always summarizes (threshold=0), a failed summarizer
-  // must not replay an unbounded transcript and consume the whole quota.
-  const budget = Math.min(plan.hardBytes, plan.thresholdTokens > 0 ? plan.thresholdTokens * 4 : 16_000);
-  if (mode === 'summary') {
-    try {
-      context = (await summarizeForSwitch(historyId, { backend, model })).summary;
-      if (Buffer.byteLength(context, 'utf8') > budget) {
-        context = clampTailToBytes(plan.transcript, budget);
-        mode = 'tail';
-      }
-    } catch {
-      context = clampTailToBytes(plan.transcript, budget);
-      mode = 'tail';
-    }
-  }
+  const { context, mode } = await renderSwitchContext(historyId, plan, { backend, model });
   const payload = { backend, model, context_mode: mode, context_tokens: estimateTokens(context) };
   const row = dbApi.insertEvent(missionId, 'context_recovery', payload);
   bus.publish({ kind: 'event', missionId, type: 'context_recovery', timestamp: row.timestamp, payload });
