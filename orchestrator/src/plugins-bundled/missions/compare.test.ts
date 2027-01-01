@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -30,15 +30,17 @@ const { db, dbApi } = await import('../../db.js');
 const { getHost } = await import('../../host/index.js');
 const { bus } = await import('../../bus.js');
 const { getBackend, backendNames } = await import('../../backends/index.js');
+const { registerProfile } = await import('../../backends/registry.js');
 const { clearBackendCooldown } = await import('../../backend-fallback.js');
 const agent = await import('../../agent.js');
 const { registerRoutes } = await import('./routes.js');
 const { registerCompareRoutes } = await import('./compare-routes.js');
 const { registerRoutes: registerHttpRoutes } = await import('../http/routes.js');
-const { readOnlyBackendRefusal, READ_ONLY_META_KEY } = await import('../../read-only-mission.js');
+const { readOnlyBackendRefusal, readOnlySourceMeta, READ_ONLY_META_KEY } = await import('../../read-only-mission.js');
 const { missionWorthCapturing } = await import('../../memory-capture.js');
 const { eventFromBus } = await import('../../triggers/events.js');
 const { usageByDay } = await import('../../usage-ledger.js');
+const { jsonOption, launchSettings } = await import('../../../tests/helpers/claude-settings.js');
 
 const PROJECT = mkdtempSync(join(tmpdir(), 'timon-compare-'));
 const owner = createTestAccount(dbApi, { email: 'alex@example.test', name: 'Alex', passwordHash: 'unused', isSuperadmin: true });
@@ -55,7 +57,11 @@ agent.upsertAgent({
 });
 
 type Child = ChildProcessWithoutNullStreams;
-type Launch = { opts: BuildSpawnOpts; args: string[]; child: Child; config: string; token: string | undefined };
+type Launch = {
+  opts: BuildSpawnOpts; args: string[]; child: Child; config: string; token: string | undefined;
+  /** Read at the launch: the files go with the process. */
+  settings: Record<string, unknown>; mcp: Record<string, unknown>;
+};
 let launches: Launch[] = [];
 const host = getHost();
 const originalSpawn = host.spawn;
@@ -78,7 +84,8 @@ host.spawn = ((_cmd: string, args: string[], options?: { env?: NodeJS.ProcessEnv
     ...args.flatMap((arg) => arg.startsWith('@') ? [arg.slice(1)] : []),
   ].filter((file) => existsSync(file));
   const config = files.map((file) => `# ${file}\n${readFileSync(file, 'utf8')}`).join('\n');
-  if (opts) launches.push({ opts, args: [...args], child, config, token: env.TIMON_API_TOKEN });
+  const mcp = args.includes('--mcp-config') ? jsonOption(args[args.indexOf('--mcp-config') + 1]!) : {};
+  if (opts) launches.push({ opts, args: [...args], child, config, token: env.TIMON_API_TOKEN, settings: launchSettings(args), mcp });
   return child;
 }) as typeof host.spawn;
 for (const name of ['claude', 'codex', 'grok', 'copilot']) {
@@ -156,6 +163,22 @@ const answer = (missionId: string, text = 'The migration.') => {
   emit(missionId, { type: 'result', subtype: 'success', is_error: false, result: text, total_cost_usd: 0.25, usage: { input_tokens: 10, output_tokens: 5 } });
 };
 
+const valueOf = (args: string[], flag: string) => args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
+/** Claude Code answers as the model asked, with its file readers as its only tools. */
+function assertReadersOnly({ args, settings, mcp, opts, token }: Launch, model: string): void {
+  assert.deepEqual(args.filter((arg) => arg === '--permission-mode'), ['--permission-mode']);
+  assert.equal(valueOf(args, '--permission-mode'), 'dontAsk', 'plan mode answers with another model');
+  assert.equal(valueOf(args, '--model'), model);
+  // The whole set offered to the model: Bash, Write and Edit are absent, not refused.
+  assert.deepEqual(args.filter((arg) => arg.startsWith('--tools')), ['--tools=Read,Glob,Grep']);
+  for (const flag of ['--restricted', '--strict-mcp-config', '--setting-sources=']) assert.ok(args.includes(flag), flag);
+  for (const flag of ['--permission-prompt-tool', '--allowedTools', '--add-dir']) assert.ok(!args.includes(flag), flag);
+  assert.deepEqual(mcp, { mcpServers: {} });
+  assert.deepEqual(settings.permissions, { blockReadsOutsideWorkingDirectories: true }, 'no allow rule');
+  assert.deepEqual(opts.cfg.allowed_tools ?? [], []);
+  assert.ok(!token);
+}
+
 beforeEach(() => {
   for (const { child } of launches) child.kill();
   launches = [];
@@ -166,7 +189,7 @@ beforeEach(() => {
 test('every accepted backend is launched read-only, with no MCP server, no grant and the same bytes', async () => {
   const origin = conversation();
   const offered = (await call<{ backends: string[] }>('GET', `/api/missions/${origin}/compare`)).json.backends;
-  assert.deepEqual([...offered].sort(), backendNames().filter((name) => readOnlyBackendRefusal(name) === null).sort());
+  assert.deepEqual([...offered].sort(), backendNames().filter((name) => readOnlyBackendRefusal(name) === null).sort(), 'no backend is lost to the stricter launch');
   for (const name of ['claude', 'codex', 'grok', 'copilot']) assert.ok(offered.includes(name), `${name} in ${offered.join(', ')}`);
 
   const prompts = new Set<string>();
@@ -179,7 +202,7 @@ test('every accepted backend is launched read-only, with no MCP server, no grant
       assert.equal(state, 'waiting');
       const { opts, args, config, token } = launchOf(mission_id);
       prompts.add(opts.message);
-      assert.equal(opts.cfg.permission_mode, 'plan', backend);
+      assert.equal(opts.cfg.permission_mode, backend === 'claude' ? 'dontAsk' : 'plan', backend);
       assert.equal(opts.cfg.model, model);
       assert.equal(opts.userContext, false);
       assert.equal(opts.resumeSession, null, 'never the session of the conversation');
@@ -191,10 +214,7 @@ test('every accepted backend is launched read-only, with no MCP server, no grant
       if (backend === 'copilot') assert.ok(args.includes('--deny-tool=write') && args.includes('--deny-tool=shell'));
       if (backend === 'grok') assert.equal(args[args.indexOf('--permission-mode') + 1], 'plan');
       assert.ok(!token, 'no token to act on Timon with');
-      if (backend === 'claude') {
-        assert.equal(args[args.indexOf('--permission-mode') + 1], 'plan');
-        assert.ok(args[args.indexOf('--disallowedTools') + 1]!.split(',').includes('ExitPlanMode'));
-      }
+      if (backend === 'claude') assertReadersOnly(launchOf(mission_id), model);
       if (backend === 'codex') assert.match(line, /read-only/);
       const row = dbApi.getMission(mission_id)!;
       const meta = JSON.parse(row.source_meta!) as Record<string, unknown>;
@@ -205,6 +225,47 @@ test('every accepted backend is launched read-only, with no MCP server, no grant
   }
   assert.equal(prompts.size, 1, 'one text for the four of them');
   assert.match([...prompts][0]!, /The plan is ready\.[\s\S]*Which risk matters most\?$/);
+});
+
+test('a claude answer keeps its model and its readers whatever the settings files allow, at every turn and after a change of mode', async () => {
+  // The agent pre-allows Bash, Write and Edit already; so do the files of the user and of the project.
+  const allow = JSON.stringify({ permissions: { allow: ['Bash', 'Write'] } });
+  const userDir = mkdtempSync(join(tmpdir(), 'timon-compare-user-'));
+  const before = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = userDir;
+  mkdirSync(join(PROJECT, '.claude'), { recursive: true });
+  for (const dir of [userDir, join(PROJECT, '.claude')]) writeFileSync(join(dir, 'settings.json'), allow);
+  try {
+    const r = await compare(conversation(), [{ backend: 'claude', model: 'opus' }, { backend: 'claude', model: 'haiku' }]);
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    for (const { mission_id, model } of r.json.candidates) assertReadersOnly(launchOf(mission_id), model);
+
+    const { mission_id } = r.json.candidates[1]!;
+    answer(mission_id);
+    for (const mode of ['bypassPermissions', 'plan', null]) {
+      dbApi.setMissionPermissionModeOverride(mission_id, mode);
+      launchOf(mission_id).child.kill();
+      await waitUntil(() => !agent.isRunning(mission_id), 'the process to end');
+      launches = [];
+      await agent.respawnWithResume(mission_id, 'And then?');
+      assert.equal(launches.length, 1, String(mode));
+      assert.equal(valueOf(launches[0]!.args, '--resume'), `s-${mission_id}`);
+      assertReadersOnly(launches[0]!, 'haiku');
+    }
+  } finally {
+    if (before === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = before;
+    rmSync(join(PROJECT, '.claude'), { recursive: true, force: true });
+    rmSync(userDir, { recursive: true, force: true });
+  }
+});
+
+test('the read-only mission of an extension stays in plan mode', async () => {
+  const missionId = randomUUID();
+  await agent.spawnAgent(AGENT, 'x', { channel: 'plugin:acme-support', meta: readOnlySourceMeta({}) }, { missionId, ownerUserId: owner.id });
+  const { args } = launchOf(missionId);
+  assert.equal(valueOf(args, '--permission-mode'), 'plan');
+  assert.deepEqual(args.filter((arg) => arg.startsWith('--tools')), []);
 });
 
 test('a long conversation is announced as a summary, the same one for each', async () => {
@@ -417,6 +478,17 @@ test('the compared missions appear in no list, and the conversation is left as i
     }
     assert.ok(seen.list.includes(origin));
   }
+  // The answers of the day add nothing to the agent's activity, for one account as for all.
+  const ofCompared = db.prepare(`SELECT COUNT(*) AS n FROM events WHERE mission_id IN (?, ?)`).get(...ids) as { n: number };
+  assert.ok(ofCompared.n > 0);
+  for (const scope of [null, viewer]) {
+    const counted = dbApi.getStats(scope).activityByAgent.find((one) => one.agent === AGENT)?.count;
+    const expected = db.prepare(
+      `SELECT COUNT(*) AS n FROM events e JOIN missions m ON m.id = e.mission_id
+        WHERE m.agent_name = ? AND m.source_channel <> 'compare' AND e.timestamp >= ?`,
+    ).get(AGENT, new Date().setHours(0, 0, 0, 0)) as { n: number };
+    assert.equal(counted, expected.n, 'activity by agent');
+  }
   const recent = await call<{ events: { mission_id: string }[] }>('GET', '/api/events/recent?limit=1000');
   assert.equal(recent.json.events.some((one) => ids.includes(one.mission_id)), false, 'recent events');
   const newest = (db.prepare(`SELECT MAX(started_at) AS at FROM missions WHERE id IN (?, ?)`).get(...ids) as { at: number }).at;
@@ -434,4 +506,34 @@ test('the compared missions appear in no list, and the conversation is left as i
   // What they cost stays counted.
   assert.equal(dbApi.getMission(ids[0]!)!.total_cost_usd, 0.25);
   assert.ok((usageByDay(null, 1) ?? []).length > 0);
+});
+
+// Last: a change of the registry rebuilds the backends, and drops the recording put around them above.
+test('another provider on the claude CLI answers on the same terms, or is refused when it cannot', async () => {
+  const profile = (id: string) => ({ id, dialect: 'claude', label: id, models: [], defaultModel: null, env: { ANTHROPIC_BASE_URL: 'https://models.example.test' } });
+  const undo = [
+    registerProfile('acme', profile('acme-cloud'), { trusted: true }),
+    registerProfile('acme', { ...profile('acme-plan-only'), supportedPermissionModes: ['plan', 'default'] }, { trusted: true }),
+  ];
+  const backend = getBackend('acme-cloud');
+  const build = backend.buildSpawn;
+  backend.buildSpawn = (opts) => { pending.push(opts); return build(opts); };
+  try {
+    const origin = conversation();
+    const { backends } = (await call<{ backends: string[] }>('GET', `/api/missions/${origin}/compare`)).json;
+    assert.ok(backends.includes('acme-cloud'), backends.join(', '));
+    const r = await compare(origin, [PAIRS[0], { backend: 'acme-cloud', model: 'acme-large' }]);
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    assertReadersOnly(launchOf(r.json.candidates[1]!.mission_id), 'acme-large');
+
+    assert.equal(readOnlyBackendRefusal('acme-plan-only'), null, 'fit for an extension, in plan mode');
+    assert.ok(!backends.includes('acme-plan-only'));
+    launches = [];
+    const refused = await compare(origin, [PAIRS[0], { backend: 'acme-plan-only', model: 'x' }]);
+    assert.deepEqual([refused.status, refused.json.code], [400, 'compare_backend_refused']);
+    assert.equal(launches.length, 0);
+  } finally {
+    backend.buildSpawn = build;
+    for (const one of undo) one();
+  }
 });

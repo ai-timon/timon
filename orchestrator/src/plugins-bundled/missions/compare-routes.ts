@@ -24,7 +24,7 @@ import {
 } from '../../agent.js';
 import { apiError, type ApiErrorBody } from '../../api-error.js';
 import { resolveLaunchBackend } from '../../backends/account-launch.js';
-import { catalogClaimsModel } from '../../backends/catalog.js';
+import { catalogClaimsModel, promptlessPermissionMode } from '../../backends/catalog.js';
 import { asBackendName, backendForModel, backendNames, getBackend, type BackendName } from '../../backends/index.js';
 import { bus } from '../../bus.js';
 import { COMPARE_CHANNEL, compareMarkOf, isCompareMission, type CompareMark } from '../../compare-missions.js';
@@ -32,7 +32,7 @@ import { db, dbApi, type MissionRow } from '../../db.js';
 import { lastTurnStatus } from '../../mission-return.js';
 import { missionBackend } from '../../mission-usage-limit.js';
 import { missionInTurn } from '../../mission-wait.js';
-import { READ_ONLY_PERMISSION_MODE, readOnlyBackendRefusal, readOnlySourceMeta } from '../../read-only-mission.js';
+import { comparedBackendRefusal, readOnlySourceMeta } from '../../read-only-mission.js';
 import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
 import { buildBackendSwitchKickoff } from '../../summary.js';
 import { auditRequest } from '../../users/audit-actor.js';
@@ -59,7 +59,7 @@ export type CandidateState = 'waiting' | 'writing' | 'done' | 'failed' | 'stoppe
 /** Why no comparison of this account can run on `backend`, `null` when one can. */
 function backendRefusal(backend: string, ownerUserId: string | null): string | null {
   if (!asBackendName(backend)) return `backend ${backend} is not available`;
-  const refusal = readOnlyBackendRefusal(backend);
+  const refusal = comparedBackendRefusal(backend);
   if (refusal) return refusal;
   try {
     resolveLaunchBackend(backend, ownerUserId);
@@ -115,7 +115,8 @@ async function launchAll(origin: MissionRow, message: string, choices: readonly 
     const launch = spawnAgent(origin.agent_name, prompt, { channel: COMPARE_CHANNEL, meta: readOnlySourceMeta({ compare: mark }) }, {
       missionId,
       explicitResume: null,
-      permissionModeOverride: READ_ONLY_PERMISSION_MODE,
+      // The mode every turn of it runs in, whatever this row says later (`spawnTurn`).
+      permissionModeOverride: promptlessPermissionMode(getBackend(backend)),
       backendOverride: backend,
       modelOverride: model,
       cwdOverride: origin.cwd_override ?? undefined,

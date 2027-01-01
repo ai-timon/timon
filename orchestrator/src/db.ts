@@ -6085,7 +6085,7 @@ const sparklineStmt = db.prepare(
 const activityByAgentStmt = db.prepare(
   `SELECT m.agent_name as agent, COUNT(e.id) as count
    FROM events e JOIN missions m ON e.mission_id = m.id
-   WHERE e.timestamp >= ?
+   WHERE e.timestamp >= ? AND ${notComparedSql('m.')}
    GROUP BY m.agent_name ORDER BY count DESC LIMIT 5`,
 );
 const taskCountsStmt = db.prepare(
@@ -11702,7 +11702,7 @@ export const dbApi = {
       ? db.prepare(
           `SELECT m.agent_name as agent, COUNT(e.id) as count
              FROM events e JOIN missions m ON e.mission_id = m.id
-            WHERE e.timestamp >= ? AND ${missionOwner.sql}
+            WHERE e.timestamp >= ? AND ${notComparedSql('m.')} AND ${missionOwner.sql}
             GROUP BY m.agent_name ORDER BY count DESC LIMIT 5`,
         ).all(todayMs, ...missionOwner.params)
       : activityByAgentStmt.all(todayMs)) as {
